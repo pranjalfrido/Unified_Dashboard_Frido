@@ -543,7 +543,7 @@ export default function BreakevenRoasCalculator({ productGroups = [], phone = fa
                   </div>
                 ) : (
                 // UI: wraps onto a second line instead of being cut off / scrolling sideways.
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, rowGap: 6, paddingTop: 4 }}>
+                <div style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'baseline', columnGap: 8, rowGap: 6, paddingTop: 4, overflow: 'hidden' }}>
                   {[
                     ['MRP', mrp != null ? `₹${mrp.toLocaleString('en-IN')}` : '—', false],
                     ['Listing', listingPrice !== '' ? `₹${Math.round(listingPrice).toLocaleString('en-IN')}` : '—', true],
@@ -557,9 +557,9 @@ export default function BreakevenRoasCalculator({ productGroups = [], phone = fa
                           <span style={{ width: 2, height: 16, background: '#d8dce1', borderRadius: 1, display: 'inline-block' }} />
                         </span>
                       )}
-                      <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4, whiteSpace: 'nowrap', flexShrink: 0 }}>
-                        <span style={{ fontSize: 17, fontWeight: 800, color: C.t1, fontVariantNumeric: 'tabular-nums' }}>{value}</span>
-                        <span style={{ fontSize: 12, fontWeight: 500, color: C.t3 }}>{label}</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 3, whiteSpace: 'nowrap', flexShrink: 0 }}>
+                        <span style={{ fontSize: 15, fontWeight: 800, color: C.t1, fontVariantNumeric: 'tabular-nums' }}>{value}</span>
+                        <span style={{ fontSize: 11, fontWeight: 500, color: C.t3 }}>{label}</span>
                       </span>
                     </Fragment>
                   ))}
