@@ -21076,7 +21076,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         // Fall back to live BQ only if date range doesn't match.
         const tryStatic = async () => {
           try {
-            const res = await authFetch('/logistics-data.json', { cache: 'no-cache' })
+            const res = await authFetch('/logistics-data.json')
             if (!res.ok) return false
             const json = await res.json()
             const ageMs = json.asOf ? Date.now() - new Date(json.asOf).getTime() : Infinity
@@ -21102,8 +21102,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       // filter changes on other tabs don't waste BQ quota on /api/customer.
       if (page === 'overview') {
         Promise.all([
-          authFetch('/sales-alloc-data.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          authFetch('/inv-data-7d.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          authFetch('/sales-alloc-data.json').then(r => r.ok ? r.json() : null).catch(() => null),
+          authFetch('/inv-data-7d.json').then(r => r.ok ? r.json() : null).catch(() => null),
           authFetch(`${API}/api/customer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start, end }) }).then(r => r.ok ? r.json() : null).catch(() => null),
         ]).then(([salesAlloc, invSnapshot, custData]) => {
           if (salesAlloc) setSalesAllocData(salesAlloc)
