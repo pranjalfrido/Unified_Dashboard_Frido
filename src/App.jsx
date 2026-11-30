@@ -20742,6 +20742,10 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // 50MB / 64MB download.
   const pnlFetchPromise = useRef(null)
   const pnlLastMonthFetchPromise = useRef(null)
+  // salesCutCacheRef / salesCutFetchPromise: the 18MB sales-data.json used for Overview/Sales/Ads
+  // even when the user has P&L access. pnl-data.json (47MB) is only fetched when P&L tab opens.
+  const salesCutCacheRef = useRef(null)
+  const salesCutFetchPromise = useRef(null)
   // Which static copy of the sales query this person may read (server rule: api/_permissionMap.js). P&L people read the
   // full P&L payload (pnl-data*.json); everyone else reads the sales cut (sales-data*.json: same numbers for Overview,
   // Sales and Ads, without the P&L detail). Someone with none of those pages reads neither.
@@ -20753,15 +20757,22 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   salesCacheFilesRef.current = salesCacheFiles
   const salesCacheWantedRef = useRef(salesCacheWanted)
   salesCacheWantedRef.current = salesCacheWanted
-  // Background prefetch: fires after mount via requestIdleCallback so the browser renders
-  // Overview/Sales first, then downloads the MTD PNL file quietly. The Last Month file
-  // (54MB) is NOT prefetched — it's fetched on demand only when the user selects that
-  // date range in the P&L tab, saving 54MB of bandwidth on every page load.
+  // Background prefetch: fires after mount via requestIdleCallback.
+  // P&L users get sales-data.json (18MB) prefetched for instant Overview/Sales.
+  // pnl-data.json (47MB) is fetched on demand only when P&L tab opens.
+  // pnl-data-lastmonth.json (54MB) is fetched on demand only when Last Month is selected.
   useEffect(() => {
     const run = () => {
       if (!salesCacheWantedRef.current) return
-      if (!pnlCacheRef.current && !pnlFetchPromise.current)
-        pnlFetchPromise.current = authFetch(salesCacheFilesRef.current.cur).then(r => r.ok ? r.json() : null).then(j => { if (j) pnlCacheRef.current = j; return j }).catch(() => null)
+      if (salesCacheFilesRef.current.full) {
+        // P&L user: prefetch the lightweight sales cut for Overview/Sales
+        if (!salesCutCacheRef.current && !salesCutFetchPromise.current)
+          salesCutFetchPromise.current = authFetch('/sales-data.json').then(r => r.ok ? r.json() : null).then(j => { if (j) salesCutCacheRef.current = j; return j }).catch(() => null)
+      } else {
+        // Non-P&L user: prefetch their sales cut (already the right file)
+        if (!pnlCacheRef.current && !pnlFetchPromise.current)
+          pnlFetchPromise.current = authFetch(salesCacheFilesRef.current.cur).then(r => r.ok ? r.json() : null).then(j => { if (j) pnlCacheRef.current = j; return j }).catch(() => null)
+      }
     }
     if (typeof requestIdleCallback !== 'undefined') requestIdleCallback(run, { timeout: 3000 })
     else setTimeout(run, 1000)
@@ -20897,7 +20908,24 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     const effectiveSubCh = extraFilters.subChannel
     const hasFilters = ch || Object.keys(extraFiltersWithoutSubCh).length > 0 || (effectiveSubCh && effectiveSubCh !== 'ShopifyIndia')
     if (!hasFilters) {
+      // For P&L users on non-P&L pages: use the lightweight sales-data.json (18MB) so
+      // Overview/Sales load instantly. pnl-data.json (47MB) is only fetched when P&L opens.
+      const needFullPnl = salesCacheFilesRef.current.full && page === 'pnl'
+      const useSalesCut = salesCacheFilesRef.current.full && page !== 'pnl'
       try {
+        if (useSalesCut) {
+          if (!salesCutCacheRef.current) {
+            if (!salesCutFetchPromise.current)
+              salesCutFetchPromise.current = authFetch('/sales-data.json').then(r => r.ok ? r.json() : null).then(j => { if (j) salesCutCacheRef.current = j; return j }).catch(() => null)
+            await salesCutFetchPromise.current
+          }
+          const c = salesCutCacheRef.current
+          if (c && c.mtdStart && c.mtdEnd && start === c.mtdStart && end === c.mtdEnd) {
+            if (reqId !== reqIdRef.current) return
+            if (c.subCatFirstOrderMap && Object.keys(c.subCatFirstOrderMap).length) setSubCatFirstOrderMap(c.subCatFirstOrderMap)
+            showSalesCut(c); return
+          }
+        } else {
         if (!pnlCacheRef.current) {
           // Reuse the background prefetch promise if already in-flight — prevents a second 50MB
           // download when the user clicks P&L before the idle-callback prefetch completes.
@@ -20917,6 +20945,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           setLoading(false); setFetchPending(false)
           return
         }
+        } // end else (needFullPnl)
       } catch (_) {}
       // Last Month static cache
       try {
