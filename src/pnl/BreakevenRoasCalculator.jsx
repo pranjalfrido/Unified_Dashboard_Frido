@@ -529,13 +529,13 @@ export default function BreakevenRoasCalculator({ productGroups = [], phone = fa
                   // Phone (PNL_REVIEW_FIXES.md §4): the four summary values as 2 × 2 chips
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
                     {[
-                      ['MRP', mrp != null ? `₹${mrp.toLocaleString('en-IN')}` : '—'],
-                      ['Listing', listingPrice !== '' ? `₹${Math.round(listingPrice).toLocaleString('en-IN')}` : '—'],
-                      ['COGS', cogs !== '' ? `₹${Math.round(cogs).toLocaleString('en-IN')}` : '—'],
-                      ['GST', `${gstPct}%`],
-                      ['Return %', `${((rtoPct || 0) + (cancelPct || 0) + (cirPct || 0)).toFixed(1)}%`],
-                    ].map(([label, value]) => (
-                      <div key={label} style={{ background: C.m.soft, borderRadius: 10, padding: '8px 10px', minWidth: 0 }}>
+                      ['MRP', mrp != null ? `₹${mrp.toLocaleString('en-IN')}` : '—', false],
+                      ['Listing', listingPrice !== '' ? `₹${Math.round(listingPrice).toLocaleString('en-IN')}` : '—', false],
+                      ['COGS', cogs !== '' ? `₹${Math.round(cogs).toLocaleString('en-IN')}` : '—', false],
+                      ['GST', `${gstPct}%`, false],
+                      ['Return %', `${((rtoPct || 0) + (cancelPct || 0) + (cirPct || 0)).toFixed(1)}%`, true],
+                    ].map(([label, value, wide]) => (
+                      <div key={label} style={{ background: C.m.soft, borderRadius: 10, padding: '8px 10px', minWidth: 0, ...(wide ? { gridColumn: 'span 2' } : {}) }}>
                         <div style={{ fontSize: 12, color: C.m.muted }}>{label}</div>
                         <div style={{ fontSize: 15, fontWeight: 700, color: C.m.ink, fontVariantNumeric: 'tabular-nums' }}>{value}</div>
                       </div>
