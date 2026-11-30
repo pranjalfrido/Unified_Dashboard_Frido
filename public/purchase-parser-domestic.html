@@ -263,11 +263,16 @@ function wrongFileChecks(x,inv){
 function build(x){
   const checks=[...x.colChecks], rows=[];
   const inv=x.vouchers.map(v=>{
-    const r=v.r, taxable=num(x.cell(r,x.ledger.c)?.v)||0, sign=taxable<0?-1:1;
-    const lines=v.lines.map(lr=>{const q=x.get(lr,"Quantity"), rt=x.get(lr,"Rate"), val=x.get(lr,"Value"); const qty=q?num(q.v):null, rate=rt?num(rt.v):null;
+    const r=v.r, taxableRaw=num(x.cell(r,x.ledger.c)?.v)||0;
+    const vtRaw=clean(x.get(r,"Voucher Type")?.v)||"";
+    const isReturn=/debit\s*note|credit\s*note|purchase\s*return/i.test(vtRaw);
+    const sign=isReturn?-1:taxableRaw<0?-1:1;
+    const taxable=Math.abs(taxableRaw)*sign;
+    const lines=v.lines.map(lr=>{const q=x.get(lr,"Quantity"), rt=x.get(lr,"Rate"), val=x.get(lr,"Value"); const qtyRaw=q?num(q.v):null, rate=rt?num(rt.v):null;
+      const qty=qtyRaw!==null?Math.abs(qtyRaw):null;
       const vv=val?num(val.v):null;
       let value=null, fromValue=false;
-      if(vv!==null){value=vv*sign; fromValue=(qty===null||rate===null);}
+      if(vv!==null){value=Math.abs(vv)*sign; fromValue=(qty===null||rate===null);}
       else if(qty!==null&&rate!==null){value=qty*rate*sign;}
       return {product:clean(x.get(lr,"Particulars")?.v),qty,rate,uom:unitFrom(q&&q.z)||unitFrom(rt&&rt.z),v:value,fromValue};});
     const blank=lines.filter(l=>l.v===null), known=lines.filter(l=>l.v!==null).reduce((a,l)=>a+l.v,0);
