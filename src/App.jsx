@@ -20730,15 +20730,13 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const pnlFetchPromise = useRef(null)
   const pnlLastMonthFetchPromise = useRef(null)
   // Background prefetch: fires after mount via requestIdleCallback so the browser renders
-  // Overview/Sales first, then downloads the PNL files quietly. By the time the user clicks
-  // the P&L tab the files are ready and it loads instantly — same as before, but without
-  // blocking the initial Overview/Sales render.
+  // Overview/Sales first, then downloads the MTD PNL file quietly. The Last Month file
+  // (54MB) is NOT prefetched — it's fetched on demand only when the user selects that
+  // date range in the P&L tab, saving 54MB of bandwidth on every page load.
   useEffect(() => {
     const run = () => {
       if (!pnlCacheRef.current && !pnlFetchPromise.current)
-        pnlFetchPromise.current = authFetch('/pnl-data.json').then(r => r.ok ? r.json() : null).then(j => { if (j) pnlCacheRef.current = j; return j }).catch(() => null)
-      if (!pnlCacheRef.lastMonth && !pnlLastMonthFetchPromise.current)
-        pnlLastMonthFetchPromise.current = authFetch('/pnl-data-lastmonth.json').then(r => r.ok ? r.json() : null).then(j => { if (j) pnlCacheRef.lastMonth = j; return j }).catch(() => null)
+        pnlFetchPromise.current = authFetch(salesCacheFilesRef.current.cur).then(r => r.ok ? r.json() : null).then(j => { if (j) pnlCacheRef.current = j; return j }).catch(() => null)
     }
     if (typeof requestIdleCallback !== 'undefined') requestIdleCallback(run, { timeout: 3000 })
     else setTimeout(run, 1000)
