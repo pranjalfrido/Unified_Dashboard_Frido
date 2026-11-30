@@ -25,6 +25,7 @@ import { THEMES, applyTheme, readStoredTheme, storeTheme, invalidateTokenCache }
 import { usePresenceHeartbeat, useLiveCount } from './presence.js'
 import { LivePill, LiveSheet } from './responsive/LiveUsers.jsx'
 import LoginPage from './LoginPage.jsx'
+import WeakPasswordGate, { WEAK_MAX_SKIPS } from './WeakPasswordGate.jsx'
 import ResetPasswordPage from './ResetPasswordPage.jsx'
 import ProfilePage from './ProfilePage.jsx'
 import CogsPage from './CogsPage.jsx'
@@ -20070,6 +20071,8 @@ function AppInner() {
   const [session, setSession] = useState(undefined) // undefined = loading, null = no session
   const [profile, setProfile] = useState(null)
   const [allowedTabs, setAllowedTabs] = useState(null)
+  // "Remind me later" on the set-a-stronger-password screen: holds until sign-out (the count of postponed logins is in the profile).
+  const [weakLater, setWeakLater] = useState(() => { try { return sessionStorage.getItem('frido.weakLater') === '1' } catch { return false } })
   const [kickedOut, setKickedOut] = useState(false) // true when booted due to login on another device
   const navigate = useNavigate()
   const location = useLocation()
@@ -20122,6 +20125,8 @@ function AppInner() {
   useEffect(() => {
     if (session === null) {
       clearProfileCache()
+      try { sessionStorage.removeItem('frido.weakLater') } catch { /* ignore */ }
+      setWeakLater(false)
       Object.keys(localStorage).filter(k => k.startsWith('frido.loginAt.')).forEach(k => localStorage.removeItem(k))
     }
   }, [session])
@@ -20223,6 +20228,14 @@ function AppInner() {
     <LoadingScreen />
   )
   if (session === 'recovery') return <ResetPasswordPage />
+
+  // Supabase reported at login that this password no longer meets the rules: ask for a stronger one.
+  // "Remind me later" is allowed for WEAK_MAX_SKIPS logins, then the screen cannot be skipped.
+  if (session && profile?.weak_password === true && (Number(profile.weak_skips) >= WEAK_MAX_SKIPS || !weakLater)) return (
+    <WeakPasswordGate session={session} profile={profile}
+      onFixed={() => { setProfile(p => ({ ...p, weak_password: false, weak_skips: 0 })); clearProfileCache() }}
+      onLater={n => { try { sessionStorage.setItem('frido.weakLater', '1') } catch { /* ignore */ } setWeakLater(true); setProfile(p => ({ ...p, weak_skips: n })) }} />
+  )
 
   // /login route: show login page if not authenticated; redirect to /overview if already logged in
   if (location.pathname === '/login') {
@@ -20729,12 +20742,24 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // 50MB / 64MB download.
   const pnlFetchPromise = useRef(null)
   const pnlLastMonthFetchPromise = useRef(null)
+  // Which static copy of the sales query this person may read (server rule: api/_permissionMap.js). P&L people read the
+  // full P&L payload (pnl-data*.json); everyone else reads the sales cut (sales-data*.json: same numbers for Overview,
+  // Sales and Ads, without the P&L detail). Someone with none of those pages reads neither.
+  const salesCacheFiles = hasPnlAccess(allowedTabs)
+    ? { cur: '/pnl-data.json', last: '/pnl-data-lastmonth.json', full: true }
+    : { cur: '/sales-data.json', last: '/sales-data-lastmonth.json', full: false }
+  const salesCacheWanted = !allowedTabs || allowedTabs.includes('overview') || hasSalesAccess(allowedTabs) || hasAdsAccess(allowedTabs) || hasPnlAccess(allowedTabs)
+  const salesCacheFilesRef = useRef(salesCacheFiles)
+  salesCacheFilesRef.current = salesCacheFiles
+  const salesCacheWantedRef = useRef(salesCacheWanted)
+  salesCacheWantedRef.current = salesCacheWanted
   // Background prefetch: fires after mount via requestIdleCallback so the browser renders
   // Overview/Sales first, then downloads the MTD PNL file quietly. The Last Month file
   // (54MB) is NOT prefetched — it's fetched on demand only when the user selects that
   // date range in the P&L tab, saving 54MB of bandwidth on every page load.
   useEffect(() => {
     const run = () => {
+      if (!salesCacheWantedRef.current) return
       if (!pnlCacheRef.current && !pnlFetchPromise.current)
         pnlFetchPromise.current = authFetch(salesCacheFilesRef.current.cur).then(r => r.ok ? r.json() : null).then(j => { if (j) pnlCacheRef.current = j; return j }).catch(() => null)
     }
@@ -20857,6 +20882,17 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     // subChannel:'ShopifyIndia' is the default D2C Overall state — not a real filter.
     // The static JSON was generated for all D2C (ShopifyIndia), so it still applies.
     // These are complete (unphased) payloads, cached as phase 'full': every section is ready.
+    // The sales cut (sales-data*.json) holds the 'fast', 'sales_detail' and 'ads_detail' groups, like three live responses
+    // merged: cached under those phase keys so nothing is asked again, then whatever else the page needs (Ads: the
+    // pnl_margin group) is loaded live as usual.
+    const showSalesCut = c => {
+      cacheSet(keyFor('fast'), c)
+      cacheSet(keyFor('sales_detail'), {})
+      cacheSet(keyFor('ads_detail'), {})
+      show(c, ['fast', 'sales_detail', 'ads_detail'])
+      setLoading(false); setFetchPending(false)
+      loadDetails()
+    }
     const { subChannel: _sc, ...extraFiltersWithoutSubCh } = extraFilters
     const effectiveSubCh = extraFilters.subChannel
     const hasFilters = ch || Object.keys(extraFiltersWithoutSubCh).length > 0 || (effectiveSubCh && effectiveSubCh !== 'ShopifyIndia')
@@ -20868,13 +20904,14 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           // Relative path, NOT ${API}-prefixed — static file in public/, served by the frontend's
           // own origin (Vite/Vercel CDN), never by the API server.
           if (!pnlFetchPromise.current)
-            pnlFetchPromise.current = authFetch('/pnl-data.json').then(r => r.ok ? r.json() : null).then(j => { if (j) pnlCacheRef.current = j; return j }).catch(() => null)
+            pnlFetchPromise.current = authFetch(salesCacheFilesRef.current.cur).then(r => r.ok ? r.json() : null).then(j => { if (j) pnlCacheRef.current = j; return j }).catch(() => null)
           await pnlFetchPromise.current
         }
         const c = pnlCacheRef.current
         if (c && c.mtdStart && c.mtdEnd && start === c.mtdStart && end === c.mtdEnd) {
           if (reqId !== reqIdRef.current) return
           if (c.subCatFirstOrderMap && Object.keys(c.subCatFirstOrderMap).length) setSubCatFirstOrderMap(c.subCatFirstOrderMap)
+          if (!salesCacheFilesRef.current.full) { showSalesCut(c); return }
           cacheSet(keyFor('full'), c)
           show(c, ['full'])
           setLoading(false); setFetchPending(false)
@@ -20886,13 +20923,14 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         if (!pnlCacheRef.lastMonth) {
           // Same dedup pattern — reuse in-flight promise if the prefetch already started.
           if (!pnlLastMonthFetchPromise.current)
-            pnlLastMonthFetchPromise.current = authFetch('/pnl-data-lastmonth.json').then(r => r.ok ? r.json() : null).then(j => { if (j) pnlCacheRef.lastMonth = j; return j }).catch(() => null)
+            pnlLastMonthFetchPromise.current = authFetch(salesCacheFilesRef.current.last).then(r => r.ok ? r.json() : null).then(j => { if (j) pnlCacheRef.lastMonth = j; return j }).catch(() => null)
           await pnlLastMonthFetchPromise.current
         }
         const lm = pnlCacheRef.lastMonth
         if (lm && lm.mtdStart && lm.mtdEnd && start === lm.mtdStart && end === lm.mtdEnd) {
           if (reqId !== reqIdRef.current) return
           if (lm.subCatFirstOrderMap && Object.keys(lm.subCatFirstOrderMap).length) setSubCatFirstOrderMap(lm.subCatFirstOrderMap)
+          if (!salesCacheFilesRef.current.full) { showSalesCut(lm); return }
           cacheSet(keyFor('full'), lm)
           show(lm, ['full'])
           setLoading(false); setFetchPending(false)
