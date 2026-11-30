@@ -21,6 +21,12 @@
   ],
   "headers": [
     {
+      "source": "/purchase-parser-(.*).html",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self'" }
+      ]
+    },
+    {
       "source": "/sw.js",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache" }
