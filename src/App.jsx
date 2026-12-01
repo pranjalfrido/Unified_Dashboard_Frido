@@ -103,6 +103,7 @@ const INVENTORY_DATE_THEME = {
 }
 import { ReferenceLine, LabelList, ScatterChart, Scatter } from 'recharts'
 import { authFetch } from './authFetch.js'
+import { loadDataFile } from './dataCache.js'
 
 // ── Logistics Page ────────────────────────────────────────────
 const COURIERS = ['Bluedart','Delhivery','Delhivery NDD','Ekart','ElasticRun','Safexpress','Shadowfax','Shiprocket','Skye Air','Swift','Urbane Bolt']
@@ -20757,6 +20758,15 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   salesCacheFilesRef.current = salesCacheFiles
   const salesCacheWantedRef = useRef(salesCacheWanted)
   salesCacheWantedRef.current = salesCacheWanted
+  // The big static files (src/dataCache.js): the copy this browser saved last time is shown at once when it covers the
+  // range on screen, the server is asked in the background whether the file changed, and a changed file is swapped in
+  // quietly (staticFreshRef, set below fetchData). A saved copy for another date window is never used: the page waits
+  // for the server, as before.
+  const staticFreshRef = useRef(null)
+  const staticAccept = c => !!c && c.mtdStart === filtersRef.current.start && c.mtdEnd === filtersRef.current.end
+  const assignStatic = (kind, j) => { if (kind === 'cut') salesCutCacheRef.current = j; else if (kind === 'last') pnlCacheRef.lastMonth = j; else pnlCacheRef.current = j }
+  const loadStatic = (url, kind) => loadDataFile(url, { accept: staticAccept, onFresh: j => staticFreshRef.current?.(kind, j) })
+    .then(j => { if (j) assignStatic(kind, j); return j }).catch(() => null)
   // Background prefetch: fires after mount via requestIdleCallback.
   // P&L users get sales-data.json (18MB) prefetched for instant Overview/Sales.
   // pnl-data.json (47MB) is fetched on demand only when P&L tab opens.
@@ -20767,11 +20777,11 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       if (salesCacheFilesRef.current.full) {
         // P&L user: prefetch the lightweight sales cut for Overview/Sales
         if (!salesCutCacheRef.current && !salesCutFetchPromise.current)
-          salesCutFetchPromise.current = authFetch('/sales-data.json').then(r => r.ok ? r.json() : null).then(j => { if (j) salesCutCacheRef.current = j; return j }).catch(() => null)
+          salesCutFetchPromise.current = loadStatic('/sales-data.json', 'cut')
       } else {
         // Non-P&L user: prefetch their sales cut (already the right file)
         if (!pnlCacheRef.current && !pnlFetchPromise.current)
-          pnlFetchPromise.current = authFetch(salesCacheFilesRef.current.cur).then(r => r.ok ? r.json() : null).then(j => { if (j) pnlCacheRef.current = j; return j }).catch(() => null)
+          pnlFetchPromise.current = loadStatic(salesCacheFilesRef.current.cur, 'cur')
       }
     }
     if (typeof requestIdleCallback !== 'undefined') requestIdleCallback(run, { timeout: 3000 })
@@ -20856,7 +20866,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     }
   }, [API])
 
-  const fetchData = useCallback(async (start, end, extraFilters = {}, keepPrev = false, force = false) => {
+  const fetchData = useCallback(async (start, end, extraFilters = {}, keepPrev = false, force = false, quiet = false) => {
     const ch = TAB_TO_CHANNEL[activeTabRef.current] || null
     const keyFor = phase => JSON.stringify({ start, end, ...extraFilters, channel: ch, phase })
     const reqKey = keyFor(null)
@@ -20884,7 +20894,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     const fastCached = !force && cacheGet(keyFor('fast'))
     if (fastCached) { show(assemble(fastCached), ['fast', ...cachedDetails()]); setLoading(false); setFetchPending(false); loadDetails(); return }
 
-    if (!keepPrev) setLoading(true)
+    if (!keepPrev && !quiet) setLoading(true)
     setError(null)
 
     // P&L static cache: serve instantly if no filters and dates match a pre-computed window.
@@ -20900,7 +20910,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       cacheSet(keyFor('fast'), c)
       cacheSet(keyFor('sales_detail'), {})
       cacheSet(keyFor('ads_detail'), {})
-      show(c, ['fast', 'sales_detail', 'ads_detail'])
+      // quiet = a changed static file swapped in behind a saved copy: keep the detail groups already merged on screen.
+      if (quiet) show(assemble(c), ['fast', ...cachedDetails()]); else show(c, ['fast', 'sales_detail', 'ads_detail'])
       setLoading(false); setFetchPending(false)
       loadDetails()
     }
@@ -20916,7 +20927,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         if (useSalesCut) {
           if (!salesCutCacheRef.current) {
             if (!salesCutFetchPromise.current)
-              salesCutFetchPromise.current = authFetch('/sales-data.json').then(r => r.ok ? r.json() : null).then(j => { if (j) salesCutCacheRef.current = j; return j }).catch(() => null)
+              salesCutFetchPromise.current = loadStatic('/sales-data.json', 'cut')
             await salesCutFetchPromise.current
           }
           const c = salesCutCacheRef.current
@@ -20932,7 +20943,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           // Relative path, NOT ${API}-prefixed — static file in public/, served by the frontend's
           // own origin (Vite/Vercel CDN), never by the API server.
           if (!pnlFetchPromise.current)
-            pnlFetchPromise.current = authFetch(salesCacheFilesRef.current.cur).then(r => r.ok ? r.json() : null).then(j => { if (j) pnlCacheRef.current = j; return j }).catch(() => null)
+            pnlFetchPromise.current = loadStatic(salesCacheFilesRef.current.cur, 'cur')
           await pnlFetchPromise.current
         }
         const c = pnlCacheRef.current
@@ -20952,7 +20963,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         if (!pnlCacheRef.lastMonth) {
           // Same dedup pattern — reuse in-flight promise if the prefetch already started.
           if (!pnlLastMonthFetchPromise.current)
-            pnlLastMonthFetchPromise.current = authFetch(salesCacheFilesRef.current.last).then(r => r.ok ? r.json() : null).then(j => { if (j) pnlCacheRef.lastMonth = j; return j }).catch(() => null)
+            pnlLastMonthFetchPromise.current = loadStatic(salesCacheFilesRef.current.last, 'last')
           await pnlLastMonthFetchPromise.current
         }
         const lm = pnlCacheRef.lastMonth
@@ -21007,6 +21018,19 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     }
     finally { if (reqId === reqIdRef.current) { setLoading(false); setFetchPending(false) } }
   }, [API, fetchDetailPhase])
+  // A changed static file arrived behind the saved copy that was shown: put it on screen the way fetchData would have
+  // (same rules: only when it covers the request on screen, no live filters, the page that reads that file).
+  staticFreshRef.current = (kind, j) => {
+    assignStatic(kind, j)
+    const req = lastReqRef.current
+    if (!req || rawKeyRef.current !== req.reqKey || j.mtdStart !== req.start || j.mtdEnd !== req.end) return
+    const { subChannel, ...rest } = req.extraFilters
+    if (req.ch || Object.keys(rest).length > 0 || (subChannel && subChannel !== 'ShopifyIndia')) return
+    const full = salesCacheFilesRef.current.full, pg = pageRef.current
+    if (kind === 'cut' ? !(full && pg !== 'pnl') : kind === 'cur' ? (full && pg !== 'pnl') : (pnlCacheRef.current && pnlCacheRef.current.mtdStart === req.start && pnlCacheRef.current.mtdEnd === req.end)) return
+    for (const p of ['full', 'fast']) clientCacheRef.current.delete(req.keyFor(p))
+    fetchData(req.start, req.end, req.extraFilters, false, false, true)
+  }
 
   // Detail-group status of the open page, for <DetailGate> (src/DetailGate.jsx): the page's main
   // group's { status, error, retry }, plus byPhase for every group the page loads. null = all in.
@@ -21076,12 +21100,14 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         // Fall back to live BQ only if date range doesn't match.
         const tryStatic = async () => {
           try {
-            const res = await authFetch('/logistics-data.json')
-            if (!res.ok) return false
-            const json = await res.json()
-            const ageMs = json.asOf ? Date.now() - new Date(json.asOf).getTime() : Infinity
-            const dateMatches = json.dateRange && json.dateRange.start === logRange.start && json.dateRange.end === logRange.end
-            if (ageMs <= 7 * 60 * 60 * 1000 && dateMatches && !json._placeholder && json.current) {
+            const usable = json => {
+              if (!json) return false
+              const ageMs = json.asOf ? Date.now() - new Date(json.asOf).getTime() : Infinity
+              const dateMatches = json.dateRange && json.dateRange.start === logRange.start && json.dateRange.end === logRange.end
+              return ageMs <= 7 * 60 * 60 * 1000 && dateMatches && !json._placeholder && !!json.current
+            }
+            const json = await loadDataFile('/logistics-data.json', { accept: usable, onFresh: j => { if (usable(j)) setLogisticsData(j.current) } })
+            if (usable(json)) {
               setLogisticsData(json.current)
               return true
             }
@@ -21102,8 +21128,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       // filter changes on other tabs don't waste BQ quota on /api/customer.
       if (page === 'overview') {
         Promise.all([
-          authFetch('/sales-alloc-data.json').then(r => r.ok ? r.json() : null).catch(() => null),
-          authFetch('/inv-data-7d.json').then(r => r.ok ? r.json() : null).catch(() => null),
+          loadDataFile('/sales-alloc-data.json', { onFresh: j => setSalesAllocData(j) }).catch(() => null),
+          loadDataFile('/inv-data-7d.json', { onFresh: j => setInvSnapshotData(j) }).catch(() => null),
           authFetch(`${API}/api/customer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start, end }) }).then(r => r.ok ? r.json() : null).catch(() => null),
         ]).then(([salesAlloc, invSnapshot, custData]) => {
           if (salesAlloc) setSalesAllocData(salesAlloc)
@@ -21185,14 +21211,15 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         // Same fix as pnl-data.json/pnl-data-lastmonth.json — relative path, not API-prefixed.
         // This is a static file in public/, served by the frontend's own origin, never the API
         // server; prefixing it with API (VITE_API_URL) 404'd every page load in local dev.
-        const res = await authFetch('/ads-data.json')
-        if (!res.ok) return
-        const json = await res.json()
-        if (gen !== adsLoadGenRef.current) return
-        adsCacheRef.current = json
-        if (cacheCovers(json)) {
-          injectAdsFromCache(json, start, end)
+        const apply = json => {
+          if (gen !== adsLoadGenRef.current) return
+          adsCacheRef.current = json
+          if (cacheCovers(json)) injectAdsFromCache(json, start, end)
         }
+        // A saved copy is shown only when it covers the selected range; a changed file replaces it quietly.
+        const json = await loadDataFile('/ads-data.json', { accept: cacheCovers, onFresh: apply })
+        if (!json) return
+        apply(json)
       } catch (_) { /* fall through — main rawRows.ads will be used if available */ }
     }
     load()

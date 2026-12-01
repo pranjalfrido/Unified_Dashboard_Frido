@@ -12,6 +12,7 @@ import { useInwardData, inwardFilterCount } from './inventory/useInward.js'
 import { thisMonthRange, fmtUnits, fmtRange } from './inventory/inwardUtils.js'
 import InvTabletBar from './inventory/mobile/InvTabletBar.jsx'
 import { authFetch } from './authFetch.js'
+import { loadDataFile } from './dataCache.js'
 
 // Inventory Health's Avg Sale/DOI always use useEndpoint's default trailing-7-day window
 // (getDefaultDates()) — no visible date picker for that tab, so those numbers always read
@@ -326,15 +327,16 @@ function useStaticInv(enabled = true, windowDays = 7) {
     setError(null)
     let staticOk = false
     try {
-      const res = await authFetch(`/inv-data-${windowDays}d.json`)
-      if (!res.ok) throw new Error(`static file missing (${res.status})`)
-      const json = await res.json()
+      // Saved copy (src/dataCache.js) is shown at once only while it passes the same 2 h age rule; a changed file
+      // replaces it quietly.
+      const fresh = j => !!j && !!j.asOf && Date.now() - new Date(j.asOf).getTime() <= 2 * 60 * 60 * 1000
+      const apply = j => { setData(j); if (j.avgSaleWindow) setDateFilters({ start: j.avgSaleWindow.start, end: j.avgSaleWindow.end }) }
+      const json = await loadDataFile(`/inv-data-${windowDays}d.json`, { accept: fresh, onFresh: j => { if (reqId === reqIdRef.current && fresh(j)) apply(j) } })
+      if (!json) throw new Error('static file missing')
       if (reqId !== reqIdRef.current) return
-      const ageMs = json.asOf ? Date.now() - new Date(json.asOf).getTime() : Infinity
-      if (ageMs > 2 * 60 * 60 * 1000) throw new Error('static file stale')
+      if (!fresh(json)) throw new Error('static file stale')
       staticOk = true
-      setData(json)
-      if (json.avgSaleWindow) setDateFilters({ start: json.avgSaleWindow.start, end: json.avgSaleWindow.end })
+      apply(json)
     } catch {
       if (staticOk) return // static loaded fine, no need to fallback
       // fallback: hit live API
