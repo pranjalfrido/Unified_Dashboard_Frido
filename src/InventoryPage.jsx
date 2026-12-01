@@ -153,6 +153,8 @@ function useStatic(staticPath, fallbackApiPath, fallbackBody = {}, enabled = tru
   const reqIdRef = useRef(0)
   const cachedRangeRef = useRef(null) // { start, end } of the static file's date range
   const cachedDataRef = useRef(null)  // the raw static JSON, so we can restore it when filters are cleared
+  const dataRef = useRef(null)        // what `data` holds now (read by the quiet swap of a changed static file)
+  dataRef.current = data
   const fallbackBodyRef = useRef(fallbackBody)
   const API = import.meta.env.VITE_API_URL || ''
 
@@ -198,26 +200,39 @@ function useStatic(staticPath, fallbackApiPath, fallbackBody = {}, enabled = tru
     const reqId = ++reqIdRef.current
     setLoading(true); setError(null)
     try {
-      const res = await authFetch(staticPath)
-      if (!res.ok) throw new Error(`static file missing (${res.status})`)
-      const json = await res.json()
-      if (reqId !== reqIdRef.current) return
-      const ageMs = json.asOf ? Date.now() - new Date(json.asOf).getTime() : Infinity
-      if (ageMs > 30 * 24 * 60 * 60 * 1000 || json._placeholder) throw new Error('static file stale or placeholder')
-      // Decode columnar rawRows with string interning (cols + dict + data → array-of-objects)
-      if (json.rawRowsCols && json.rawRowsData) {
-        const cols = json.rawRowsCols
-        const dict = json.rawRowsDict || {}
-        const strColCount = json.rawRowsDict ? Object.keys(dict).length : 0
-        json.rawRows = json.rawRowsData.map(r => {
-          const o = {}
-          cols.forEach((c, i) => {
-            o[c] = i < strColCount ? dict[c][r[i]] : r[i]
+      // Saved copy (src/dataCache.js): shown at once while it passes the same age rule; a changed file replaces it quietly.
+      const usable = j => !!j && !j._placeholder && !!j.asOf && Date.now() - new Date(j.asOf).getTime() <= 30 * 24 * 60 * 60 * 1000
+      const decode = j => {
+        // Decode columnar rawRows with string interning (cols + dict + data → array-of-objects)
+        if (j.rawRowsCols && j.rawRowsData) {
+          const cols = j.rawRowsCols
+          const dict = j.rawRowsDict || {}
+          const strColCount = j.rawRowsDict ? Object.keys(dict).length : 0
+          j.rawRows = j.rawRowsData.map(r => {
+            const o = {}
+            cols.forEach((c, i) => {
+              o[c] = i < strColCount ? dict[c][r[i]] : r[i]
+            })
+            return o
           })
-          return o
-        })
-        delete json.rawRowsCols; delete json.rawRowsDict; delete json.rawRowsData
+          delete j.rawRowsCols; delete j.rawRowsDict; delete j.rawRowsData
+        }
+        return j
       }
+      const json = await loadDataFile(staticPath, {
+        accept: usable,
+        onFresh: j => {
+          if (!usable(j)) return
+          const showing = dataRef.current === cachedDataRef.current // still on the default view: swap it in
+          decode(j)
+          cachedDataRef.current = j
+          if (showing) setData(j)
+        },
+      })
+      if (!json) throw new Error('static file missing')
+      if (reqId !== reqIdRef.current) return
+      if (!usable(json)) throw new Error('static file stale or placeholder')
+      decode(json)
       cachedDataRef.current = json
       setData(json)
       // end = max(order_date) - 1 (last complete day), start = end - 6 → 7-day window (default view)

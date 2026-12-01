@@ -104,6 +104,8 @@ const INVENTORY_DATE_THEME = {
 import { ReferenceLine, LabelList, ScatterChart, Scatter } from 'recharts'
 import { authFetch } from './authFetch.js'
 import { loadDataFile } from './dataCache.js'
+import { loadView } from './apiViews.js'
+import { startPreload } from './preload.js'
 
 // ── Logistics Page ────────────────────────────────────────────
 const COURIERS = ['Bluedart','Delhivery','Delhivery NDD','Ekart','ElasticRun','Safexpress','Shadowfax','Shiprocket','Skye Air','Swift','Urbane Bolt']
@@ -480,6 +482,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   const [rawPrevData, setRawPrevData] = useState(null)
   const [rawCodData, setRawCodData] = useState(null)   // cached COD BQ response for current date range
   const [rawPrepaidData, setRawPrepaidData] = useState(null) // cached Prepaid BQ response
+  const logisticsGenRef = useRef(0) // which Logistics request is on screen: a changed static file only swaps in for the latest
   const paymentPrefetchActive = useRef(false) // true while background COD/Prepaid fetch is in flight
   const [data, setData] = useState(null)
   const [prevData, setPrevData] = useState(null)
@@ -515,28 +518,29 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         try {
           // Fetch main + COD + Prepaid CDN files in parallel — single loading bar
           const stPrefix = singleShipmentType ? `${singleShipmentType}-` : ''
-          const [res, codRes, prepaidRes] = await Promise.all([
-            authFetch(staticFile),
-            canPrefetchPayment ? authFetch(`/logistics-data-${stPrefix}cod.json`) : Promise.resolve(null),
-            canPrefetchPayment ? authFetch(`/logistics-data-${stPrefix}prepaid.json`) : Promise.resolve(null),
+          // Saved copies (src/dataCache.js): shown at once when they match the range on screen and pass the same 7 h age
+          // rule; a changed file replaces them quietly (only while this request is still the one on screen).
+          const gen = ++logisticsGenRef.current
+          const usableMain = j => !!j && (j.asOf ? Date.now() - new Date(j.asOf).getTime() : Infinity) <= 7 * 60 * 60 * 1000 &&
+            !!j.dateRange && j.dateRange.start === filters.start && j.dateRange.end === filters.end && !j._placeholder && !!j.current
+          const sameRange = j => !!j?.current && j.dateRange?.start === filters.start && j.dateRange?.end === filters.end
+          const applyMain = j => {
+            setRawData(j.current)
+            setRawPrevData(j.previous || null)
+            try { localStorage.setItem('logistics_stale_v3', JSON.stringify({ current: j.current, previous: j.previous || null, dateRange: j.dateRange, savedAt: Date.now() })) } catch {}
+          }
+          const live = () => gen === logisticsGenRef.current
+          // Fetch main + COD + Prepaid files in parallel — single loading bar
+          const [json, codJson, prepaidJson] = await Promise.all([
+            loadDataFile(staticFile, { accept: usableMain, onFresh: j => { if (live() && usableMain(j)) applyMain(j) } }).catch(() => null),
+            canPrefetchPayment ? loadDataFile(`/logistics-data-${stPrefix}cod.json`, { accept: sameRange, onFresh: j => { if (live() && sameRange(j)) setRawCodData(j.current) } }).catch(() => null) : Promise.resolve(null),
+            canPrefetchPayment ? loadDataFile(`/logistics-data-${stPrefix}prepaid.json`, { accept: sameRange, onFresh: j => { if (live() && sameRange(j)) setRawPrepaidData(j.current) } }).catch(() => null) : Promise.resolve(null),
           ])
-          if (res.ok) {
-            // Parse all 3 in parallel before touching state — single render, single loading bar
-            const [json, codJson, prepaidJson] = await Promise.all([
-              res.json(),
-              codRes?.ok ? codRes.json().catch(() => null) : Promise.resolve(null),
-              prepaidRes?.ok ? prepaidRes.json().catch(() => null) : Promise.resolve(null),
-            ])
-            const ageMs = json.asOf ? Date.now() - new Date(json.asOf).getTime() : Infinity
-            const dateMatches = json.dateRange && json.dateRange.start === filters.start && json.dateRange.end === filters.end
-            if (ageMs <= 7 * 60 * 60 * 1000 && dateMatches && !json._placeholder && json.current) {
-              setRawData(json.current)
-              setRawPrevData(json.previous || null)
-              try { localStorage.setItem('logistics_stale_v3', JSON.stringify({ current: json.current, previous: json.previous || null, dateRange: json.dateRange, savedAt: Date.now() })) } catch {}
-              usedStatic = true
-              if (codJson?.current && codJson.dateRange?.start === filters.start && codJson.dateRange?.end === filters.end) setRawCodData(codJson.current)
-              if (prepaidJson?.current && prepaidJson.dateRange?.start === filters.start && prepaidJson.dateRange?.end === filters.end) setRawPrepaidData(prepaidJson.current)
-            }
+          if (json && usableMain(json)) {
+            applyMain(json)
+            usedStatic = true
+            if (sameRange(codJson)) setRawCodData(codJson.current)
+            if (sameRange(prepaidJson)) setRawPrepaidData(prepaidJson.current)
           }
         } catch { /* fall through to live API */ }
       }
@@ -17396,12 +17400,13 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
     prevCustFetchKey.current = custFetchKey
     setLoading(true)
     setCustError(null)
-    authFetch(`${API}/api/customer`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ start: filters.start, end: filters.end }),
-    })
-      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() })
+    // The hourly pre-built answer (public/customer-data.json) when it holds exactly this range, else the route, as before.
+    loadView('customer', { start: filters.start, end: filters.end })
+      .then(v => v || authFetch(`${API}/api/customer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ start: filters.start, end: filters.end }),
+      }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() }))
       .then(d => { setCustData(d); setLoading(false) })
       .catch(e => { setCustError(e.message); setLoading(false) })
   }, [custFetchKey])
@@ -20787,6 +20792,13 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     if (typeof requestIdleCallback !== 'undefined') requestIdleCallback(run, { timeout: 3000 })
     else setTimeout(run, 1000)
   }, [])
+  // Background preload (src/preload.js): once the profile is known, when idle, the lead data of the tabs this person may
+  // open is brought up to date in the saved copies, so those tabs open instantly. Only files their permissions allow.
+  useEffect(() => {
+    if (!session || session === 'recovery' || !profile) return
+    if (!profile.is_admin && allowedTabs === null) return // permissions not known: preload nothing
+    startPreload(profile.is_admin ? null : allowedTabs)
+  }, [session, profile, allowedTabs])
   const [inventoryDateControl, setInventoryDateControl] = useState(null)
   const [lFilters, setLFilters] = useState({ couriers: [], shipmentType: 'forward', sddNdd: 'all', paymentMode: [], zone: [], pickupState: [], dropState: [], dropCity: [], category: [], subCategory: [], weightSlabs: [] })
   const [costFilters, setCostFilters] = useState(EMPTY_COST_FILTERS)
@@ -21127,7 +21139,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       // Overview-only fetches — all fired in parallel, gated behind page==='overview' so
       // filter changes on other tabs don't waste BQ quota on /api/customer.
       if (page === 'overview') {
-        authFetch(`${API}/api/customer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start, end }) }).then(r => r.ok ? r.json() : null).catch(() => null)
+        loadView('customer', { start, end }).then(v => v || authFetch(`${API}/api/customer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start, end }) }).then(r => r.ok ? r.json() : null)).catch(() => null)
           .then(custData => { if (custData) setOverviewCustData(custData) })
         // The 45 MB allocation file and the inventory snapshot only feed secondary tiles: read them once the main
         // numbers (sales-data, fetched above) are on screen and the browser is idle, so they never compete with them.

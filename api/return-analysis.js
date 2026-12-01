@@ -1,4 +1,5 @@
 import { getBQ, buildQuery, netRevenueSelectFragment, computeNetRevenueMeasures, requestTimer } from './_bq.js'
+import { respCached } from './_respCache.js'
 
 // D2C – Return Analysis. Dedicated endpoint (mirrors api/returns.js's single-purpose style)
 // rather than growing api/bq.js further. Reuses buildQuery/netRevenueSelectFragment/
@@ -39,7 +40,7 @@ function shopifyWhere(filters) {
   return clauses.join(' AND ')
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   const timer = requestTimer('return-analysis')
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
@@ -537,3 +538,6 @@ export default async function handler(req, res) {
     res.status(500).json({ error: e.message })
   }
 }
+
+// 30 min answer cache per request (api/_respCache.js); the page permission was already checked in middleware.js.
+export default respCached('return-analysis', 30 * 60 * 1000, handler, { max: 16 })

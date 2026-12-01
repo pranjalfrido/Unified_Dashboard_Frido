@@ -203,3 +203,25 @@ async function run(url, key, uid, accept, onFresh, fetcher) {
   if (r.same) return parsed
   return r.data || null
 }
+
+// Background preload: bring the saved copy of a file up to date without reading it into the page (no JSON.parse), so the
+// first time its tab opens the file is already saved. Same rules as loadDataFile (per user, only a 200 is saved, 401/403
+// clear everything). Returns the number of characters downloaded (0 when the saved copy was already current).
+export async function prefetchDataFile(url, { fetcher = authFetch, uid: uidIn } = {}) {
+  const uid = uidIn ?? await currentUid()
+  if (!uid) return 0
+  const key = keyOf(uid, url)
+  await purgeOthers(uid)
+  let saved = null
+  try { saved = await backend().get(key) } catch { /* no saved copy */ }
+  try {
+    const res = await conditionalFetch(url, saved, (u, o) => fetcher(u, { ...o, priority: 'low' }))
+    if (res.status === 304) return 0
+    if (res.status === 401 || res.status === 403) { accessDenied(); return 0 }
+    if (!res.ok) return 0
+    const text = await res.text()
+    if (saved && text === saved.text) return 0
+    await save(key, uid, url, res, text)
+    return text.length
+  } catch { return 0 }
+}

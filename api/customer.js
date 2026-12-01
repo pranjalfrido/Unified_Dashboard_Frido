@@ -1,5 +1,6 @@
 ﻿import { getBQ, requestTimer, runQueriesLimited } from './_bq.js'
 import { getPool } from './_db.js'
+import { respCached } from './_respCache.js'
 
 // All queries use fact_all_platform_sales_report filtered to Shopify
 const TBL = '`frido-429506.production.fact_all_platform_sales_report`'
@@ -39,7 +40,7 @@ function crossSellTotals(rows) {
   return { cat: out(cat, 'firstCategory', 'secondCategory'), sub: out(sub, 'firstSubCategory', 'secondSubCategory'), subTop: [...top] }
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   const timer = requestTimer('customer')
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
@@ -1283,4 +1284,5 @@ LIMIT 50`)
   }
 }
 
-
+// 30 min answer cache per request (api/_respCache.js); the page permission was already checked in middleware.js.
+export default respCached('customer', 30 * 60 * 1000, handler, { max: 16 })

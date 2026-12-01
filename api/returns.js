@@ -1,6 +1,7 @@
 import { getBQ, requestTimer } from './_bq.js'
+import { respCached } from './_respCache.js'
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   const timer = requestTimer('returns')
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
@@ -195,3 +196,6 @@ SELECT
     res.status(500).json({ error: e.message })
   }
 }
+
+// 30 min answer cache per request (api/_respCache.js); the page permission was already checked in middleware.js.
+export default respCached('returns', 30 * 60 * 1000, handler, { max: 16 })

@@ -1,4 +1,5 @@
 import { getBQ } from './_bq.js'
+import { respCached } from './_respCache.js'
 
 // Packaging BOM's product dropdown: distinct (Category, Sub_category) pairs, live from BigQuery
 // item master — bypassing the Supabase-synced item_master table, which hit an unresolved RLS
@@ -6,7 +7,7 @@ import { getBQ } from './_bq.js'
 // from frido-429506.sharepoint_to_gcp.Frido_Item_Master__frido_item_sku_master avoids that
 // entirely, same source table as api/cogs-context.js's item_master CTE. "Packaging" category
 // is excluded — its own SKUs are packaging components, not real products with their own BOM.
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'GET only' })
   try {
     const bq = getBQ()
@@ -44,3 +45,6 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: e.message ?? String(e) })
   }
 }
+
+// 30 min answer cache per request (api/_respCache.js); the page permission was already checked in middleware.js.
+export default respCached('packaging-products', 30 * 60 * 1000, handler, { max: 4 })

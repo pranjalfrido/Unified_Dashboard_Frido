@@ -1,5 +1,6 @@
 import { getBQ, requestTimer } from './_bq.js'
 import { buildFacilityMaps, norm, normSku, cleanLabel, computeRowInventory, isPseudoSku, buildSkuMap, resolveMasterSkuKey, sortByLocationOrder, salesTypeFor } from './_inventory_shared.js'
+import { respCached } from './_respCache.js'
 
 // BigQuery NUMERIC columns come back as {value: "123.45"} objects, not plain numbers.
 const num = v => {
@@ -32,7 +33,7 @@ function quarterKey(dateStr) {
 }
 function yearKey(dateStr) { return dateStr.slice(0, 4) }
 
-export default async function salesAllocationHandler(req, res) {
+async function salesAllocationHandler(req, res) {
   const timer = requestTimer('sales-allocation')
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
@@ -773,3 +774,6 @@ export default async function salesAllocationHandler(req, res) {
     res.status(500).json({ error: e.message })
   }
 }
+
+// 30 min answer cache per request (api/_respCache.js); the page permission was already checked in middleware.js.
+export default respCached('sales-allocation', 30 * 60 * 1000, salesAllocationHandler, { max: 8 })
