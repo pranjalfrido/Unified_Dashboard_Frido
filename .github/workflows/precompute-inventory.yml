@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   precompute:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 45
 
     steps:
@@ -35,6 +35,8 @@ jobs:
           echo "UTC hour $H, refresh_cost=${{ inputs.refresh_cost }} -> full logistics cost rebuild: $RUN"
 
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/setup-node@v4
         with:
@@ -155,9 +157,12 @@ jobs:
         run: node scripts/generate-pnl-cache.mjs
 
       - name: Commit and push static data files
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}
           rm -rf /tmp/public_generated && cp -r public /tmp/public_generated
           git fetch origin main
           git reset --hard origin/main
