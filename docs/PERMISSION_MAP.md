@@ -74,6 +74,9 @@ There is no separate "manage" key in the permission tree for Cost Analytics, and
 | `/india-districts-full.json` | `any` | Map outlines (no business data) |
 | `/inv-data-7d.json` | `overview`, `inventory*` | Overview inventory tile, Inventory |
 | `^/inv-data(-\d+d)?\.json$` | `inventory*` | Inventory Health snapshots |
+| `/customer-data.json` | `overview`, `customer` | Pre-built /api/customer answers (this month, last month): same keys as the route |
+| `/oos-data.json` | `inventory*` | Pre-built /api/inventory-oos answer: same keys as the route |
+| `/return-analysis-data.json` | `overview`, `sales*` | Pre-built /api/return-analysis answers (this month, last month): same keys as the route |
 | `/inward-data.json` | `inventory*` | Inventory > Inward |
 | `/logistics-cost-data.json` | `logistics:cost*` | Cost Analytics cache |
 | `/logistics-data.json` | `overview`, `logistics` | Logistics cache (Overview tile + Performance) |

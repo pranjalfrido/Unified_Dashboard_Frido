@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import { rangeTouchesImmatureWindow, PROVISIONAL_MATURITY_CUTOFF_DAYS, exportCSV } from '../utils.js'
 import { authFetch } from '../authFetch.js'
+import { loadView } from '../apiViews.js'
 
 // Shared by the D2C Return Analysis page (desktop and mobile) and the Sales → D2C mobile entry
 // card (docs/responsive/RETURN_ANALYSIS_PLAN.md). Display helpers only: every number still comes
@@ -40,8 +41,10 @@ export function useReturnAnalysis({ filters, subCatFirstOrderMap = NO_AGE_MAP, t
       if (reqId !== reqIdRef.current) return
       setLoading(true)
       setError(null)
-      authFetch(`${API}/api/return-analysis`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-        .then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
+      // The hourly pre-built answer (public/return-analysis-data.json) when it holds exactly this request, else the route.
+      loadView('return-analysis', body)
+        .then(v => v || authFetch(`${API}/api/return-analysis`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+          .then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() }))
         .then(json => { if (reqId === reqIdRef.current) setData(json) })
         .catch(e => { if (reqId === reqIdRef.current) setError(e.message) })
         .finally(() => { if (reqId === reqIdRef.current) setLoading(false) })
