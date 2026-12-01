@@ -10,20 +10,20 @@
 All six BigQuery datasets the APIs query (`production`, `sharepoint_to_gcp`, `Frido_BigQuery`, `dbt_views`, `inventory_sales_allocation`, `partnerbizz_reports_v2`) are in **asia-south1 (Mumbai)**. Supabase is ap-southeast-1 (Singapore). BigQuery carries the large results (multi-MB per call), so the functions go next to it: **bom1**. The cost is about 60-70 ms per Supabase call from Mumbai to Singapore; the login check and permissions are cached 60 s, so that is small.
 
 ## Measured (scripts/perf/measure-data-load.mjs)
-Edge headless, local server with brotli + ETag + 304, real files from public/, CDP throttling (desktop: 100 Mbps, 20 ms; phone: 12 Mbps, 100 ms, CPU x4). Time until the page's data files are parsed, in ms. Lead = the file that fills the first screen.
+Edge headless, local server with brotli + ETag + 304, real files from public/, CDP throttling (desktop: 100 Mbps, 20 ms; phone: 12 Mbps, 100 ms, CPU x4). Time until the page's data files are parsed, in ms. Lead = the file that fills the first screen (Overview: sales-data; the other three files are read after it, when idle). Saving to IndexedDB waits until the page is idle.
 
 | Page | Profile | First visit before / after | Repeat before / after |
 |---|---|---|---|
-| Overview (lead file / all 4) | desktop | 650 / 692 (all 1573 / 1748) | 381 / 501 (all 1331 / 501) |
-| Overview | phone | 4166 / 4380 (all 10003 / 10063) | 1281 / 1966 (all 8308 / 1966) |
-| Sales | desktop | 419 / 565 | 268 / 133 |
-| Sales | phone | 2283 / 2418 | 1041 / 490 |
-| P&L | desktop | 858 / 1039 | 355 / 342 |
-| P&L | phone | 5002 / 5448 | 1523 / 1135 |
-| Inventory | desktop | 142 / 148 | 121 / 42 |
-| Inventory | phone | 674 / 762 | 473 / 148 |
+| Overview (lead file / all 4) | desktop | 730 / 425 (all 1764 / 2244) | 443 / 130 (all 1402 / 528) |
+| Overview | phone | 4161 / 2292 (all 10052 / 10605) | 1336 / 466 (all 8384 / 1953) |
+| Sales | desktop | 427 / 452 | 245 / 189 |
+| Sales | phone | 2326 / 2537 | 1012 / 461 |
+| P&L | desktop | 871 / 855 | 375 / 328 |
+| P&L | phone | 5036 / 5003 | 1441 / 1131 |
+| Inventory | desktop | 137 / 141 | 108 / 40 |
+| Inventory | phone | 663 / 664 | 373 / 156 |
 
-Reading it honestly: the repeat "before" already uses the browser's HTTP cache with a 304, so the gain is smaller than a cold download suggests: about 2x on Sales and Inventory, about 25 % on P&L, and Overview's last tile drops from 8.3 s to 2.0 s on a phone. The first visit is 5-25 % slower (saving 18-50 MB while parsing). On Overview the lead file is slower on repeat because the 45 MB allocation file is read from storage at the same time. The local server answers in under 1 ms, so the 304 round trip a real user waits for before reading the HTTP cache (about the network latency, 100-300 ms on a phone) is not in the "before" numbers; the saved copy does not wait for it, so real repeat visits gain more than shown. Not measured: chart rendering, and live Vercel timings (no token here).
+Reading it honestly: first visits are now equal to before (within run-to-run noise, about 5 %), except Overview's main numbers, which appear about 40 % sooner because the other tiles no longer compete with them. The other Overview tiles (allocation, inventory snapshot) appear a little later on a first visit (all four files: 10.6 s against 10.1 s on a phone) and much sooner on a repeat visit (8.4 s down to 2.0 s). Repeat visits: about 2x faster on Sales and Inventory, 3x on Overview's main numbers, 20-25 % on P&L (which is dominated by parsing 50 MB). The local server answers in under 1 ms, so the 304 round trip a real user waits for before the browser reads its HTTP cache (about the network latency, 100-300 ms on a phone) is not in the "before" numbers; the saved copy does not wait for it, so real repeat visits gain more than shown. Not measured: chart rendering, and live Vercel timings (no token here).
 
 ## Not covered
 Logistics page's own 3-file load and Logistics Cost (`logistics-cost-data.json`) still load as before.

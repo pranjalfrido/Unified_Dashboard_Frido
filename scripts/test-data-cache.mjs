@@ -1,7 +1,9 @@
 // Run: node scripts/test-data-cache.mjs  -- show-cached-then-refresh rules (src/dataCache.js), in-memory store, fake server.
-import { loadDataFile, clearDataCache, trimDataCache, _useStore, DATA_CACHE_VERSION } from '../src/dataCache.js'
+import { loadDataFile, clearDataCache, trimDataCache, _useStore, _setIdle, DATA_CACHE_VERSION } from '../src/dataCache.js'
 let fail = 0
 const T = (n, ok) => { if (!ok) fail++; console.log(ok ? 'PASS' : 'FAIL', n) }
+let idleRuns = 0, holdIdle = false, held = []
+_setIdle(resolve => { idleRuns++; if (holdIdle) held.push(resolve); else resolve() })
 const mem = new Map()
 _useStore({ get: async k => mem.get(k), put: async r => { mem.set(r.key, r) }, del: async k => { mem.delete(k) }, clear: async () => mem.clear(), keys: async () => [...mem.keys()] })
 globalThis.window = { sessionStorage: { getItem: () => null, setItem() {} }, location: { reload() { reloads++ } } }
@@ -27,6 +29,12 @@ let r = await loadDataFile(U, { uid: 'u1', fetcher })
 T('first visit: from the server', r.v === 1 && server.calls.length === 1 && !server.calls[0].inm)
 await sleep(10)
 T('saved after the first load', mem.has(`${DATA_CACHE_VERSION}|u1|${U}`))
+// saving waits for idle
+holdIdle = true; server.files['/z.json'] = { body: { z: 1 }, etag: '"z"' }
+await loadDataFile('/z.json', { uid: 'u1', fetcher }); await sleep(10)
+T('nothing is written until the page is idle', ![...mem.keys()].some(k => k.includes('/z.json')))
+holdIdle = false; held.forEach(f => f()); held = []; await sleep(10)
+T('written once idle', [...mem.keys()].some(k => k.includes('/z.json')))
 // repeat visit, unchanged
 server.calls = []; let fresh = null
 r = await loadDataFile(U, { uid: 'u1', fetcher, onFresh: d => { fresh = d } })

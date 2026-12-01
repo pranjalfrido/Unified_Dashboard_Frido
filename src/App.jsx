@@ -21127,15 +21127,16 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       // Overview-only fetches — all fired in parallel, gated behind page==='overview' so
       // filter changes on other tabs don't waste BQ quota on /api/customer.
       if (page === 'overview') {
-        Promise.all([
-          loadDataFile('/sales-alloc-data.json', { onFresh: j => setSalesAllocData(j) }).catch(() => null),
-          loadDataFile('/inv-data-7d.json', { onFresh: j => setInvSnapshotData(j) }).catch(() => null),
-          authFetch(`${API}/api/customer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start, end }) }).then(r => r.ok ? r.json() : null).catch(() => null),
-        ]).then(([salesAlloc, invSnapshot, custData]) => {
-          if (salesAlloc) setSalesAllocData(salesAlloc)
-          if (invSnapshot) setInvSnapshotData(invSnapshot)
-          if (custData) setOverviewCustData(custData)
-        })
+        authFetch(`${API}/api/customer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start, end }) }).then(r => r.ok ? r.json() : null).catch(() => null)
+          .then(custData => { if (custData) setOverviewCustData(custData) })
+        // The 45 MB allocation file and the inventory snapshot only feed secondary tiles: read them once the main
+        // numbers (sales-data, fetched above) are on screen and the browser is idle, so they never compete with them.
+        const loadTiles = () => {
+          loadDataFile('/sales-alloc-data.json', { onFresh: j => setSalesAllocData(j) }).then(j => { if (j) setSalesAllocData(j) }).catch(() => {})
+          loadDataFile('/inv-data-7d.json', { onFresh: j => setInvSnapshotData(j) }).then(j => { if (j) setInvSnapshotData(j) }).catch(() => {})
+        }
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(loadTiles, { timeout: 3000 })
+        else setTimeout(loadTiles, 1000)
       }
     }, debounceMs)
     return () => clearTimeout(debounceRef.current)

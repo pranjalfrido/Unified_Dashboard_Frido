@@ -19,7 +19,10 @@ writeFileSync(join(TMP, 'entry.js'), `import { loadDataFile } from '${join(ROOT,
 window.before = async urls => { const t0 = performance.now(); const out = {}
   await Promise.all(urls.map(async u => { const r = await fetch(u); const j = await r.json(); out[u] = performance.now() - t0; return j })); return out }
 window.after = async urls => { const t0 = performance.now(); const out = {}
-  await Promise.all(urls.map(async u => { const j = await loadDataFile(u, { uid: 'perf-user' }); out[u] = performance.now() - t0; return j })); return out }
+  const one = async u => { const j = await loadDataFile(u, { uid: 'perf-user' }); out[u] = performance.now() - t0; return j }
+  await one(urls[0]) // lead file first and shown; the other tiles are read once it is on screen (idle)
+  await new Promise(r => requestIdleCallback(r, { timeout: 3000 }))
+  await Promise.all(urls.slice(1).map(one)); return out }
 window.settle = ms => new Promise(r => setTimeout(r, ms))
 window.clearAll = () => new Promise(r => { const q = indexedDB.deleteDatabase('frido-data-cache'); q.onsuccess = q.onerror = q.onblocked = () => r() })
 `)
@@ -51,8 +54,8 @@ for (const [pname, prof] of Object.entries(PROFILES)) for (const [page, urls] of
   const ctx = await browser.newContext(); const pg = await ctx.newPage(); const cdp = await ctx.newCDPSession(pg)
   await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', prof.net); await cdp.send('Emulation.setCPUThrottlingRate', { rate: prof.cpu })
   const visit = async () => { await pg.goto(`http://localhost:${port}/`); return pg.evaluate(([m, u]) => window[m](u), [mode, urls]) }
-  const first = await visit(); await pg.evaluate(() => window.settle(1500)) // let the first visit finish saving
-  const repeat = await visit(); await pg.evaluate(() => window.settle(1500))
+  const first = await visit(); await pg.evaluate(() => window.settle(5000)) // let the first visit finish saving
+  const repeat = await visit(); await pg.evaluate(() => window.settle(5000))
   const first_ms = Math.max(...Object.values(first)), repeat_ms = Math.max(...Object.values(repeat))
   const lead = urls[0]
   rows.push({ profile: pname, page, mode, first_lead: first[lead], first_all: first_ms, repeat_lead: repeat[lead], repeat_all: repeat_ms })

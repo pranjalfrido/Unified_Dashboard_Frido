@@ -130,10 +130,20 @@ async function conditionalFetch(url, saved, fetcher) {
   return fetcher(url, { headers })
 }
 
+// Runs fn when the browser is idle (after the first paint and the parse that follows), at the latest after 4 s.
+let idleHook = null
+export function _setIdle(fn) { idleHook = fn } // tests
+const whenIdle = () => new Promise(resolve => {
+  if (idleHook) return idleHook(resolve)
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout: 4000 })
+  else setTimeout(resolve, 1500)
+})
+
 async function save(key, uid, url, res, text) {
   const etag = res.headers.get('etag') || null
   const lastModified = res.headers.get('last-modified') || null
   if (!etag && !lastModified) return // nothing to validate against later: a saved copy could never be proved current
+  await whenIdle() // after the page has what it needs: saving must never slow the first paint
   const at = Date.now()
   try {
     await backend().put({ key, uid, url, etag, lastModified, text, size: text.length, at })
