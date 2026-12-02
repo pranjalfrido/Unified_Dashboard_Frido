@@ -20,7 +20,7 @@ I took the option that changes no existing file or number in each case.
 6. **Permission key.** `pnl:product-cost` is added under P&L in `src/permissionTree.js`; admins always have it.
    - In production, `/api/product-cost` is admin-only because the middleware blocks any `/api` route with no rule in `api/_permissionMap.js`, a file I didn't touch. So **granting the key to a non-admin has no effect yet**: that needs one line in `_permissionMap.js`, which is your call.
    - Side effect: Profile → Team "N of M tabs" counts one more P&L tab.
-7. **Default range:** Apr 2026 → the latest month with domestic data (Sep 2026, which only runs to 15 Sep).
+7. **Default range:** Apr 2026 → the latest *complete* month with domestic data (Aug 2026). Sep 2026 only runs to 15 Sep, so it is marked partial and shown only when picked (see "Fixes before Phase 2").
 8. **Sales-based numbers** (weights, ASP, revenue rankings) use the last 60 days of `fact_all_platform_sales_report`, `SellingPrice_Exc_GST`, excluding Cancelled / RTO / Return / CIR. That's the same window and statuses as `api/cogs-context.js`, ex-GST.
 9. **Unmapped domestic names (the covers):** left out of COGS and listed in Gaps, as you asked.
 10. **Local preview** uses its own Vite config (`_pc_tools/vite.pc.config.mjs`, not committed). `vite.config.js`'s `/api` proxy also catches the frontend's own `api/_*.js` imports in dev, so `npm run dev` shows a blank page unless something serves port 3001. That problem is already on main; I didn't change `vite.config.js`.
@@ -88,6 +88,7 @@ New files:
 | `src/App.jsx` (+17 / −4) | Imports `ProductCostPage`. Adds `canProductCost` (admin or key). `/pnl/product-cost` renders the new page; a non-admin opening that URL gets their normal P&L. Passes `canProductCost` / `onProductCost` to `PnLPage` and `Topnav`. On the phone header: back to P&L on the new page, and a "Product Cost Analysis" item in the P&L ⋯ menu (only for those who can open it). | Route + entry points |
 | `src/pnl/PnLPage.jsx` (+4 / −1) | Two optional props. On laptop, the sub-page switch is shown above the channel tabs **only when `canProductCost`**. | Sub-page switch |
 | `src/permissionTree.js` (+3) | New leaf `pnl:product-cost` under P&L | Permission key |
+| `src/App.jsx` (fix 2, +1 / −1) | The laptop top bar's date picker condition also skips `/pnl/product-cost` | The header picker did nothing on this page |
 
 `api/cogs-monthly.js`, every P&L calculation, the uploaders, `product_cogs_monthly` and the database are untouched.
 
@@ -193,6 +194,29 @@ Each list downloads to Excel from the page (Gaps, collapsed, admins only).
 - **Response and timing:** the endpoint returns about 3.3 MB of JSON (Vercel compresses it; the cap is 4.5 MB). The first call takes about 12–15 s (BigQuery mapping + item master + 60-day sales); cached calls take about 0.4 s.
 - **Unnecessary P&L request:** `/pnl/product-cost` still triggers the P&L data load the app does for any `/pnl` URL. It isn't used on this page; skipping it would mean a bigger change to `App.jsx`'s data loading, so I left it.
 - **Live users:** local test sessions sent presence heartbeats to production through the proxy. The temp users were deleted afterwards, so their presence rows went with them.
+
+## Fixes before Phase 2 (2 Dec 2026)
+
+| # | Fix | Where |
+|---|---|---|
+| 0 | **The page didn't scroll.** Each page supplies its own scroll container (`.page-scroll` inside a full-height flex column); Channel-wise P&L has one, Product Cost had none, so the content was clipped and only the SKU table's inner box scrolled. It now wraps itself like Channel-wise P&L. The shared layout is unchanged. | `ProductCostPage.jsx` only |
+| 1 | **Partial months.** A month whose data stops before month-end is marked "partial (to 15 Sep)" on the tiles, the chart, the month pickers and the table. Its tiles show no ▲/▼ ("Not compared: partial month"); the Δ% column shows "—"; Cost movement says "Not compared". Months after the data are marked "no purchase data". The page opens on the **latest complete month** (Aug 2026). | `_productCostCalc.js` (`coverage`, `latestCompleteMonth`), `product-cost.js` (default end month), page |
+| 2 | **Header date picker** is hidden on Product Cost Analysis; the page has its own From / To months. It stays on Channel-wise P&L. | `App.jsx` (one condition in the laptop top bar) |
+| 3 | **Open gaps tile** shows the count by type: Unmapped names 231 · Sold, no cost 1,054 · No BOM 2,330 · Packaging, no cost 68 · Two SKUs 2. | page |
+| 4 | **Packaging coverage.** Under COGS composition: "Packaging BOM covers 15 of 2,345 SKUs sold (last 60 days)". In Gaps, no-BOM SKUs are grouped by sub-category and ranked by last-60-day revenue, so the top sub-categories come first. The download has one row per SKU with the sub-category's rank. | `_productCostCalc.js` (`bomSold`), page |
+
+The label says "to 15 Sep", not "to 14 Sep". The stored last date is 14 Sep, but that is the one-day-early value; Tally's export runs to 15 Sep.
+
+**Checks after the fixes**
+- `npm run build` passes; `npm test` 130 / 130.
+  - New: `src/pnl/ProductCostPage.test.js` renders the page in jsdom. It checks that the page sits in its own full-height `.page-scroll` with every section down to Gaps inside it (Gaps is the last section), plus the gaps split, BOM coverage, no-BOM grouping, and partial labels with no ▲/▼.
+  - Also 2 new tests for coverage / `bomSold` in `productCost.test.js`.
+- No new lint errors (`App.jsx` 352 = main).
+- **Browser checks (Playwright, temp admin, deleted after): 36 / 36.**
+  - **Laptop 1366, Chromium + WebKit:** Gaps is reached by mouse wheel, by trackpad-size wheel steps (including over the SKU table), by PageDown and by End; Tab + Enter opens Gaps. It opens on Aug 26; the header date picker is hidden here. Picking Sep shows "partial (to 15 Sep)" with no ▲/▼, the chart labels it "(partial)", the BOM coverage line shows, and the gaps tile shows the split.
+  - **Channel-wise P&L (D2C)** still scrolls to the bottom by wheel on main and on the branch. On the branch the page is 49 px taller for admins because of the sub-page switch. Its date picker is still there.
+  - **Phone 375, Chromium + WebKit:** the container scrolls to the Gaps summary, and it is set up for touch exactly like Channel-wise P&L (`overflow-y: auto`, `touch-action: auto`, no ancestor blocking touch). Headless Chromium's synthetic swipe doesn't move any `.page-scroll`, not even Channel-wise P&L's, so a literal swipe can't be automated here.
+- P&L before vs after re-run for Nov 2026: Overall 1,004, D2C 2,662, Amazon 2,198 figures, all identical on main and branch.
 
 ## Run the preview
 From `C:/wt-product-cost`: `bash _pc_tools/start.sh`. It starts the API on port 3201 (`/api/product-cost` from this branch, every other `/api` proxied to production) and the app on **http://127.0.0.1:5201**. Credentials are read from the main project folder as environment variables and not copied. The local tools in `_pc_tools/` are not committed.
