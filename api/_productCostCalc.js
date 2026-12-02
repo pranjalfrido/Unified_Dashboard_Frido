@@ -1,0 +1,355 @@
+// Product Cost Analysis: the domestic COGS calculation (docs/PRODUCT_COST_PROMPT.md, Phase 1). Pure functions, no I/O,
+// so api/product-cost.js stays a thin loader and src/pnl/productCost.test.js can check every rule on small fixtures.
+//
+// Rules (approved by Suraj):
+//   Lines        voucher type 'Purchase' only, qty > 0. Debit / credit notes and journals are ignored.
+//   Product rate per SKU per month = Σ value excl. GST ÷ Σ qty (every Tally name mapped to the SKU, all vendors).
+//                Month without a purchase → last rate carried forward. Before the first purchase → no cost.
+//   Packaging    same weighted rate per packaging SKU from the packaging ledger (carried forward); never bought in the
+//                ledger yet → packaging_sku_master.cost_per_unit ("master"); neither → missing. BOM cost override unused.
+//   Product packaging = Σ BOM qty_per_unit × packaging SKU cost. No BOM → 0, flagged.
+//   Direct exp % from src/config/cogsBands.js on product + packaging; COGS = (product + packaging) × (1 + %).
+//   Dates        the purchase-ledger uploader saves every date one day early (IST midnight → UTC). Rows uploaded before
+//                the uploader fix (or all rows while there is no fix) are moved +1 day here; stored rows are untouched.
+import { bandFor } from '../src/config/cogsBands.js'
+
+// Same normalisation as the October manual build (build_product_cost_v2_TMP.cjs), applied to both sides of the join.
+export function normName(s) {
+  return String(s || '')
+    .replace(/ï¿½|�/g, ' ')
+    .toLowerCase()
+    .replace(/['’′`]/g, '')
+    .replace(/[-_]/g, '-')
+    .replace(/\s*-\s*/g, '-')
+    .replace(/[^a-z0-9-]+/g, '')
+    .trim()
+}
+// SKU key used across the dashboard (api/cogs-context.js, _bq.js): upper case, only A-Z 0-9 and '-'.
+export const skuKey = s => String(s || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '')
+
+export const monthOf = ymd => String(ymd).slice(0, 7)
+export function addMonths(ym, n) {
+  const [y, m] = ym.split('-').map(Number)
+  const d = new Date(Date.UTC(y, m - 1 + n, 1))
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+}
+export function monthsBetween(a, b) {
+  const out = []
+  for (let m = a; m <= b; m = addMonths(m, 1)) out.push(m)
+  return out
+}
+export function addDays(ymd, n) {
+  const d = new Date(`${String(ymd).slice(0, 10)}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
+// The stored date, corrected for the uploader's one-day-early save (see the header). fixAt: ISO timestamp from which
+// uploads are saved correctly, or null while the uploader is unfixed (every row is corrected).
+export function correctedDate(date, insertedAt, fixAt) {
+  if (!date) return null
+  const d = String(date).slice(0, 10)
+  if (fixAt && insertedAt && new Date(insertedAt) >= new Date(fixAt)) return d
+  return addDays(d, 1)
+}
+
+const isPkgSku = (sku, pkgMasterKeys) => /-PKG$/i.test(sku) || pkgMasterKeys.has(skuKey(sku))
+
+// Tally name → SKU from Frido_Item_Master__productid_sku_mapping (rows with a blank / "not found" SKU dropped).
+// kind 'product' prefers a non-packaging SKU when a name maps to two; kind 'packaging' prefers the packaging one.
+export function buildResolver(mappingRows, pkgMasterKeys) {
+  // Exact (trimmed) name first; the normalised name only when there is no exact row. The sheet holds a few names
+  // twice with spelling variants that point at different SKUs, so normalising first would make them ambiguous.
+  const exact = new Map(), idx = new Map()
+  const add = (m, k, sku) => { if (!k) return; if (!m.has(k)) m.set(k, new Set()); m.get(k).add(sku) }
+  for (const r of mappingRows) {
+    const sku = String(r.masterskucode || '').trim()
+    if (!sku || sku.toLowerCase() === 'not found') continue
+    add(exact, String(r.productid || '').trim(), sku)
+    add(idx, normName(r.productid), sku)
+  }
+  const multi = new Map() // name → { skus, chosen by kind }
+  const memo = new Map()
+  function resolve(name, kind) {
+    const mk = `${kind}|${name}`
+    if (memo.has(mk)) return memo.get(mk)
+    const set = exact.get(String(name || '').trim()) || idx.get(normName(name))
+    let out
+    if (!set || !set.size) out = { sku: null, reason: 'unmapped' }
+    else if (set.size === 1) out = { sku: [...set][0] }
+    else {
+      const skus = [...set]
+      const pick = skus.filter(s => (kind === 'packaging' ? isPkgSku(s, pkgMasterKeys) : !isPkgSku(s, pkgMasterKeys)))
+      const sku = pick.length === 1 ? pick[0] : null
+      const k = String(name).trim()
+      const e = multi.get(k) || { name: k, skus, chosen: {} }
+      e.chosen[kind] = sku || 'unresolved (left out)'
+      multi.set(k, e)
+      out = sku ? { sku, multi: true } : { sku: null, reason: 'ambiguous' }
+    }
+    memo.set(mk, out)
+    return out
+  }
+  return { resolve, multi }
+}
+
+// Keep 'Purchase' lines with qty > 0, correct the date and attach the SKU. Returns { lines, unmapped } where unmapped
+// is grouped by Tally name with ₹ value (Purchase lines only).
+export function prepareLines(raw, resolver, kind, fixAt) {
+  const lines = []
+  const unmapped = new Map()
+  for (const r of raw) {
+    if (String(r.voucher_type || '').trim() !== 'Purchase') continue
+    const qty = Number(r.quantity)
+    const value = Number(r.line_item_gross_total_exc_gst)
+    if (!(qty > 0) || !Number.isFinite(value)) continue
+    const date = correctedDate(r.date, r.inserted_at, fixAt)
+    const { sku, reason } = resolver.resolve(r.product_name, kind)
+    if (!sku) {
+      const k = String(r.product_name || '').trim()
+      const u = unmapped.get(k) || { name: k, reason, value: 0, qty: 0, lines: 0, lastDate: null }
+      u.value += value; u.qty += qty; u.lines += 1
+      if (!u.lastDate || date > u.lastDate) u.lastDate = date
+      unmapped.set(k, u)
+      continue
+    }
+    lines.push({ sku, key: skuKey(sku), date, month: monthOf(date), name: String(r.product_name || '').trim(), vendor: String(r.vendor_name || '').trim() || '(no vendor)', voucher: String(r.voucher_no || '').trim(), qty, value })
+  }
+  return { lines, unmapped: [...unmapped.values()].sort((a, b) => b.value - a.value) }
+}
+
+// Per key per month: { qty, value, vendors: Map(vendor → { qty, value }) }.
+function monthly(lines) {
+  const by = new Map()
+  for (const l of lines) {
+    if (!by.has(l.key)) by.set(l.key, new Map())
+    const m = by.get(l.key)
+    const e = m.get(l.month) || { qty: 0, value: 0, vendors: new Map(), lastDate: null }
+    e.qty += l.qty; e.value += l.value
+    const v = e.vendors.get(l.vendor) || { qty: 0, value: 0 }
+    v.qty += l.qty; v.value += l.value
+    e.vendors.set(l.vendor, v)
+    if (!e.lastDate || l.date > e.lastDate) e.lastDate = l.date
+    m.set(l.month, e)
+  }
+  return by
+}
+
+// Weighted rate per month with carry-forward. Returns Map(month → { rate, basis: 'ledger'|'carried', from, qty, value, vendors })
+// for every month from the first purchase to lastMonth.
+export function rateSeries(byMonth, lastMonth) {
+  const out = new Map()
+  const first = [...byMonth.keys()].sort()[0]
+  if (!first) return out
+  let carry = null
+  for (const m of monthsBetween(first, lastMonth > first ? lastMonth : first)) {
+    const e = byMonth.get(m)
+    if (e && e.qty > 0) {
+      carry = { rate: e.value / e.qty, from: m, vendors: e.vendors }
+      out.set(m, { rate: carry.rate, basis: 'ledger', from: m, qty: e.qty, value: e.value, vendors: e.vendors })
+    } else if (carry) {
+      out.set(m, { rate: carry.rate, basis: 'carried', from: carry.from, qty: 0, value: 0, vendors: carry.vendors })
+    }
+  }
+  return out
+}
+
+export const toNum = v => {
+  if (v == null || v === '') return null
+  const n = Number(String(v).replace(/[^0-9.-]/g, ''))
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+const BASIS_RANK = { ledger: 0, carried: 1, master: 2, missing: 3 }
+
+// The full domestic calculation. Returns rows for the requested months plus everything the page's sections need.
+export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster, bom, itemMaster, sales60, current, startMonth, endMonth, fixAt = null }) {
+  const pkgMasterByKey = new Map(pkgMaster.map(p => [skuKey(p.packaging_sku), p]))
+  const resolver = buildResolver(mapping, new Set(pkgMasterByKey.keys()))
+  const dom = prepareLines(domesticRaw, resolver, 'product', fixAt)
+  const pkg = prepareLines(packagingRaw, resolver, 'packaging', fixAt)
+
+  const dataMonths = [...dom.lines, ...pkg.lines].map(l => l.month).sort()
+  const latestDataMonth = dom.lines.map(l => l.month).sort().at(-1) || null
+  const lastMonth = [endMonth, dataMonths.at(-1)].filter(Boolean).sort().at(-1)
+  const range = startMonth && endMonth ? monthsBetween(startMonth, endMonth) : []
+
+  // Packaging cost per packaging SKU per month.
+  const pkgMonthly = monthly(pkg.lines)
+  const pkgSeries = new Map([...pkgMonthly].map(([k, m]) => [k, rateSeries(m, lastMonth)]))
+  function pkgCost(key, month) {
+    const s = pkgSeries.get(key)?.get(month)
+    if (s) return { cost: s.rate, basis: s.basis, from: s.from }
+    const master = toNum(pkgMasterByKey.get(key)?.cost_per_unit)
+    if (master != null) return { cost: master, basis: 'master', from: null }
+    return { cost: null, basis: 'missing', from: null }
+  }
+
+  // BOM per product key.
+  const bomByKey = new Map()
+  for (const b of bom) {
+    const k = skuKey(b.product_code)
+    if (!k) continue
+    if (!bomByKey.has(k)) bomByKey.set(k, [])
+    bomByKey.get(k).push({ pkgSku: String(b.packaging_sku || '').trim(), pkgKey: skuKey(b.packaging_sku), qty: Number(b.qty_per_unit) || 0 })
+  }
+  function packagingFor(key, month) {
+    const lines = bomByKey.get(key)
+    if (!lines || !lines.length) return { cost: 0, basis: 'noBom', lines: [] }
+    let cost = 0, worst = 'ledger'
+    const detail = lines.map(l => {
+      const c = pkgCost(l.pkgKey, month)
+      if (c.cost != null) cost += c.cost * l.qty
+      if (BASIS_RANK[c.basis] > BASIS_RANK[worst]) worst = c.basis
+      const pm = pkgMasterByKey.get(l.pkgKey)
+      return { pkgSku: l.pkgSku, name: pm?.packaging_name || null, type: pm?.packaging_type || null, qty: l.qty, cost: c.cost, basis: c.basis, from: c.from }
+    })
+    return { cost, basis: worst, lines: detail }
+  }
+
+  // Product rate series + COGS per SKU per month.
+  const domMonthly = monthly(dom.lines)
+  const skuName = new Map()
+  for (const l of dom.lines) if (!skuName.has(l.key)) skuName.set(l.key, l.sku)
+  const curByKeyMonth = new Map()
+  for (const c of current || []) curByKeyMonth.set(`${skuKey(c.sku)}|${monthOf(c.month)}`, { cogs: Number(c.cogs), source: c.cogs_source })
+
+  const cogsAt = new Map() // key|month → row (all months, for prev-month lookups and trends)
+  for (const [key, byMonth] of domMonthly) {
+    const series = rateSeries(byMonth, lastMonth)
+    const im = itemMaster.get(key) || {}
+    for (const [m, s] of series) {
+      const p = packagingFor(key, m)
+      const base = s.rate + p.cost
+      const band = bandFor(base)
+      const dexp = band ? base * band.pct : 0
+      const vendors = [...s.vendors].sort((a, b) => b[1].value - a[1].value)
+      cogsAt.set(`${key}|${m}`, {
+        sku: skuName.get(key), key, name: im.name || null, cat: im.category || null, sub: im.sub_category || null, m,
+        qty: s.qty, spend: s.value, rate: s.rate, rateBasis: s.basis, rateFrom: s.from,
+        pack: p.cost, packBasis: p.basis, base, bandPct: band ? band.pct : null, dexp, cogs: base + dexp,
+        vendor: vendors[0]?.[0] || null, vendors: vendors.map(v => v[0]),
+      })
+    }
+  }
+
+  // Lean month rows (the SKU's name / category / sales go once into `skus`, keeping the response well under 4.5 MB).
+  const r4 = x => (x == null ? null : Math.round(x * 10000) / 10000)
+  const rows = [], skus = {}
+  for (const r of cogsAt.values()) {
+    if (!range.includes(r.m)) continue
+    const prev = cogsAt.get(`${r.key}|${addMonths(r.m, -1)}`)
+    const cur = curByKeyMonth.get(`${r.key}|${r.m}`)
+    if (!skus[r.key]) {
+      const s = sales60.get(r.key)
+      skus[r.key] = { sku: r.sku, name: r.name, cat: r.cat, sub: r.sub, rev60: s ? Math.round(s.revenue) : 0, qty60: s ? s.qty : 0 }
+    }
+    rows.push({ k: r.key, m: r.m, qty: r.qty, spend: Math.round(r.spend), rate: r4(r.rate), rb: r.rateBasis, rf: r.rateFrom,
+      pack: r4(r.pack), pb: r.packBasis, band: r.bandPct, dexp: r4(r.dexp), cogs: r4(r.cogs), vendor: r.vendor, nv: r.vendors.length,
+      prev: prev ? r4(prev.cogs) : null, prevRate: prev ? r4(prev.rate) : null, prevPack: prev ? r4(prev.pack) : null, prevBand: prev ? prev.bandPct : null, prevVendor: prev ? prev.vendor : null,
+      cur: cur ? r4(cur.cogs) : null, curSrc: cur ? cur.source : null })
+  }
+  rows.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.m < b.m ? -1 : 1))
+
+  // Spend per month: mapped vs unmapped (Purchase lines only), for KPIs and the source mix.
+  const spend = new Map(range.map(m => [m, { mapped: 0, unmapped: 0, skus: new Set() }]))
+  for (const l of dom.lines) { const s = spend.get(l.month); if (s) { s.mapped += l.value; s.skus.add(l.key) } }
+  for (const r of domesticRaw) {
+    if (String(r.voucher_type || '').trim() !== 'Purchase' || !(Number(r.quantity) > 0)) continue
+    const m = monthOf(correctedDate(r.date, r.inserted_at, fixAt))
+    const s = spend.get(m)
+    if (s && !resolver.resolve(r.product_name, 'product').sku) s.unmapped += Number(r.line_item_gross_total_exc_gst) || 0
+  }
+  const spendByMonth = range.map(m => ({ m, domestic: spend.get(m).mapped, unmappedDomestic: spend.get(m).unmapped, skus: spend.get(m).skus.size }))
+
+  // Vendor analysis over the requested range (domestic purchase lines).
+  const vend = new Map(), skuVend = new Map()
+  for (const l of dom.lines) {
+    if (!range.includes(l.month)) continue
+    const v = vend.get(l.vendor) || { vendor: l.vendor, spend: 0, skus: new Set(), lastDate: null }
+    v.spend += l.value; v.skus.add(l.key); if (!v.lastDate || l.date > v.lastDate) v.lastDate = l.date
+    vend.set(l.vendor, v)
+    if (!skuVend.has(l.key)) skuVend.set(l.key, new Map())
+    const sv = skuVend.get(l.key).get(l.vendor) || { qty: 0, value: 0 }
+    sv.qty += l.qty; sv.value += l.value
+    skuVend.get(l.key).set(l.vendor, sv)
+  }
+  const vendors = [...vend.values()].map(v => ({ vendor: v.vendor, spend: v.spend, skus: v.skus.size, lastDate: v.lastDate })).sort((a, b) => b.spend - a.spend)
+  const multiVendor = [], singleVendor = []
+  for (const [key, vm] of skuVend) {
+    const list = [...vm].map(([vendor, x]) => ({ vendor, qty: x.qty, spend: x.value, rate: x.value / x.qty })).sort((a, b) => a.rate - b.rate)
+    const total = list.reduce((a, x) => a + x.spend, 0)
+    const im = itemMaster.get(key) || {}
+    const base = { sku: skuName.get(key), key, name: im.name || null, sub: im.sub_category || null, cat: im.category || null, spend: total }
+    if (list.length > 1) {
+      const best = list[0].rate
+      multiVendor.push({ ...base, vendors: list.map(x => ({ ...x, gapPct: best > 0 ? (x.rate - best) / best : null })), saving: list.reduce((a, x) => a + (x.rate - best) * x.qty, 0) })
+    } else singleVendor.push({ ...base, vendor: list[0].vendor, rate: list[0].rate })
+  }
+  multiVendor.sort((a, b) => b.saving - a.saving)
+  singleVendor.sort((a, b) => b.spend - a.spend)
+
+  // Packaging: top items by spend over the range (mapped and unmapped Tally names).
+  const pkgItems = new Map()
+  for (const r of packagingRaw) {
+    if (String(r.voucher_type || '').trim() !== 'Purchase' || !(Number(r.quantity) > 0)) continue
+    const m = monthOf(correctedDate(r.date, r.inserted_at, fixAt))
+    if (!range.includes(m)) continue
+    const sku = resolver.resolve(r.product_name, 'packaging').sku
+    const k = sku ? skuKey(sku) : `name:${String(r.product_name).trim()}`
+    const e = pkgItems.get(k) || { pkgSku: sku, name: sku ? (pkgMasterByKey.get(skuKey(sku))?.packaging_name || String(r.product_name).trim()) : String(r.product_name).trim(), type: sku ? pkgMasterByKey.get(skuKey(sku))?.packaging_type || null : null, spend: 0, qty: 0 }
+    e.spend += Number(r.line_item_gross_total_exc_gst) || 0; e.qty += Number(r.quantity) || 0
+    pkgItems.set(k, e)
+  }
+  const packagingTop = [...pkgItems.values()].map(e => ({ ...e, rate: e.qty > 0 ? e.spend / e.qty : null })).sort((a, b) => b.spend - a.spend).slice(0, 25)
+
+  // BOM coverage: product SKUs costed in the range, and SKUs sold in the last 60 days, with / without a BOM.
+  const coverageKeys = new Set([...rows.map(r => r.k), ...[...sales60.keys()]])
+  const bomCoverage = [...coverageKeys].map(key => {
+    const im = itemMaster.get(key) || {}
+    const s = sales60.get(key)
+    return { sku: im.sku || skuName.get(key) || key, key, name: im.name || null, sub: im.sub_category || null, cat: im.category || null, hasBom: bomByKey.has(key), revenue60: s?.revenue || 0, qty60: s?.qty || 0 }
+  }).filter(x => x.cat !== 'Packaging').sort((a, b) => b.revenue60 - a.revenue60)
+
+  // Gaps.
+  const costedKeys = new Set([...cogsAt.values()].filter(r => r.m === endMonth).map(r => r.key))
+  const soldNoCost = [...sales60].filter(([key, s]) => !costedKeys.has(key) && s.revenue > 0).map(([key, s]) => {
+    const im = itemMaster.get(key) || {}
+    return { sku: im.sku || key, key, name: im.name || null, sub: im.sub_category || null, cat: im.category || null, revenue60: s.revenue, qty60: s.qty, current: curByKeyMonth.get(`${key}|${endMonth}`)?.cogs ?? null }
+  }).filter(x => x.cat !== 'Packaging').sort((a, b) => b.revenue60 - a.revenue60)
+  const boughtPkg = new Map()
+  for (const l of pkg.lines) { const e = boughtPkg.get(l.key) || { pkgSku: l.sku, spend: 0, names: new Set() }; e.spend += l.value; e.names.add(l.name); boughtPkg.set(l.key, e) }
+  const pkgNotInMaster = [...boughtPkg].filter(([k]) => !pkgMasterByKey.has(k)).map(([, e]) => ({ pkgSku: e.pkgSku, spend: e.spend, tallyNames: [...e.names].join(' | ') })).sort((a, b) => b.spend - a.spend)
+  const bomPkgKeys = new Set([...bomByKey.values()].flat().map(l => l.pkgKey))
+  const pkgNoCost = [...new Set([...bomPkgKeys, ...pkgMasterByKey.keys()])].filter(k => !pkgSeries.has(k) && toNum(pkgMasterByKey.get(k)?.cost_per_unit) == null).map(k => {
+    const pm = pkgMasterByKey.get(k)
+    return { pkgSku: pm?.packaging_sku || k, name: pm?.packaging_name || null, type: pm?.packaging_type || null, inBom: bomPkgKeys.has(k), inMaster: !!pm }
+  }).sort((a, b) => (b.inBom - a.inBom) || String(a.pkgSku).localeCompare(String(b.pkgSku)))
+
+  return {
+    rows, skus, range, latestDataMonth, spendByMonth,
+    vendors, multiVendor: multiVendor.slice(0, 200), singleVendor: singleVendor.slice(0, 200),
+    packagingTop, bomCoverage: bomCoverage.slice(0, 500),
+    gaps: {
+      unmappedDomestic: dom.unmapped, unmappedPackaging: pkg.unmapped, soldNoCost, noBom: bomCoverage.filter(x => !x.hasBom && x.revenue60 > 0),
+      pkgNotInMaster, pkgNoCost, multiSku: [...resolver.multi.values()],
+    },
+    // Internals for the per-SKU detail call (not sent in the summary).
+    _detail: { domLines: dom.lines, cogsAt, packagingFor },
+  }
+}
+
+// Drill-down for one SKU: the month's purchase lines, BOM lines with cost and source, and a 6-month trend.
+export function detailFor(calc, sku, month) {
+  const key = skuKey(sku)
+  const { domLines, cogsAt, packagingFor } = calc._detail
+  const lines = domLines.filter(l => l.key === key && l.month === month).map(l => ({ date: l.date, vendor: l.vendor, voucher: l.voucher, name: l.name, qty: l.qty, rate: l.value / l.qty, value: l.value })).sort((a, b) => (a.date < b.date ? -1 : 1))
+  const row = cogsAt.get(`${key}|${month}`) || null
+  const sourceMonth = row && row.rateBasis === 'carried' ? row.rateFrom : null
+  const sourceLines = sourceMonth ? domLines.filter(l => l.key === key && l.month === sourceMonth).map(l => ({ date: l.date, vendor: l.vendor, voucher: l.voucher, name: l.name, qty: l.qty, rate: l.value / l.qty, value: l.value })) : []
+  const trend = monthsBetween(addMonths(month, -5), month).map(m => {
+    const r = cogsAt.get(`${key}|${m}`)
+    return r ? { m, product: r.rate, extras: 0, packaging: r.pack, dexp: r.dexp, cogs: r.cogs, basis: r.rateBasis } : { m, product: null, extras: null, packaging: null, dexp: null, cogs: null, basis: 'none' }
+  })
+  return { sku, month, row, lines, sourceMonth, sourceLines, bom: packagingFor(key, month).lines, trend }
+}
