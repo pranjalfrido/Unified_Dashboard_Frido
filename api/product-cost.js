@@ -78,7 +78,7 @@ async function fetchAllBy(sb, table, cols, orderCols, apply = q => q) {
 
 const LEDGER_COLS = 'id, inserted_at, date, product_name, vendor_name, voucher_type, voucher_no, quantity, line_item_gross_total_exc_gst'
 
-async function loadBase(token) {
+export async function loadBase(token) {
   const sb = userClient(token)
   const bq = getBQ()
   const [domesticRaw, packagingRaw, pkgMaster, bom, mapping, items, sales] = await Promise.all([
@@ -106,7 +106,7 @@ async function loadBase(token) {
   return { domesticRaw, packagingRaw, pkgMaster, bom, mapping, itemMaster, sales60, loadedAt: new Date().toISOString() }
 }
 
-async function loadCurrent(token, startMonth, endMonth) {
+export async function loadCurrent(token, startMonth, endMonth) {
   const sb = userClient(token)
   return fetchAllBy(sb, 'product_cogs_monthly', 'sku, month, cogs, cogs_source', ['sku', 'month'],
     q => q.gte('month', `${addMonths(startMonth, -1)}-01`).lte('month', `${endMonth}-01`))
