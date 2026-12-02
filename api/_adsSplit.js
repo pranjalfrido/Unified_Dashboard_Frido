@@ -62,3 +62,67 @@ export function withAdsSplit(sql, start, end) {
   const ctes = adsSplitCTEs(start, end)
   return /^\s*WITH\s/i.test(body) ? body.replace(/^\s*WITH\s/i, `WITH ${ctes}, `) : `WITH ${ctes} ${body}`
 }
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+// Product attribution at DAY grain (Dec 2026) — the ONE rule every product / category view of ad
+// spend uses, so the Ads tab (live API path AND the 90-day static-cache path, which re-slices
+// daily rows in the browser) and the P&L all agree for any date range:
+//   product rows   -> their sub-category; category = the row's category when that (category,
+//                     sub-category) pair exists in the item master, else the sub-category's main
+//                     category. Unknown sub-category -> unattributed.
+//   category rows  -> spread over that category's sub-categories by each one's sales (excl. GST)
+//                     that day on the same channel; none that day -> last 7 days; none -> last 30
+//                     days; still none -> unattributed. (Trailing windows only, so a day's split
+//                     never depends on the date range being viewed.)
+//   all / blank / unattributed -> basis 'unattributed' (the Ads tab's "not linked to a product"
+//                     line; the P&L spreads it by revenue share as before).
+// ads_attr: report_date, platform, basis ('product' | 'category' | 'unattributed'), category,
+// sub_category, spend, impressions, clicks, orders, revenue. Sums back exactly to the fact table.
+export function adsAttribCTEs(start, end) {
+  const s = isoDate(start), e = isoDate(end)
+  return `${adsSplitCTEs(s, e)},
+_at_imrows AS (SELECT LOWER(TRIM(Category_Name)) AS catk, TRIM(Category_Name) AS cat, LOWER(TRIM(Sub_category)) AS subk, TRIM(Sub_category) AS sub FROM ${IM} WHERE Sub_category IS NOT NULL AND Category_Name IS NOT NULL AND TRIM(Sub_category) != '' AND TRIM(Category_Name) != ''),
+_at_pairs AS (SELECT DISTINCT catk, subk FROM _at_imrows),
+_at_catname AS (SELECT catk, ANY_VALUE(cat) AS cat FROM _at_imrows GROUP BY catk),
+_at_subname AS (SELECT subk, ANY_VALUE(sub) AS sub, APPROX_TOP_COUNT(catk, 1)[OFFSET(0)].value AS main_catk FROM _at_imrows GROUP BY subk),
+_at_prod AS (SELECT a.report_date, a.platform, LOWER(TRIM(a.product_name)) AS subk, TRIM(a.product_name) AS sub, LOWER(TRIM(a.category)) AS rcatk, TRIM(a.category) AS rcat, a.spend, a.impressions, a.clicks, a.orders, a.revenue FROM ads_split a WHERE COALESCE(a.target_type = 'product', FALSE)),
+_at_prod_res AS (SELECT p.report_date, p.platform, IF(sn.subk IS NULL, 'unattributed', 'product') AS basis, IF(sn.subk IS NULL, NULL, IF(pr.catk IS NOT NULL, p.rcat, mc.cat)) AS category, IF(sn.subk IS NULL, NULL, p.sub) AS sub_category, p.spend, p.impressions, p.clicks, p.orders, p.revenue FROM _at_prod p LEFT JOIN _at_subname sn ON sn.subk = p.subk LEFT JOIN _at_pairs pr ON pr.catk = p.rcatk AND pr.subk = p.subk LEFT JOIN _at_catname mc ON mc.catk = sn.main_catk),
+_at_cr AS (SELECT a.report_date, a.platform, ${SALES_CH('a.platform')} AS ch, LOWER(TRIM(a.product_name)) AS catk, SUM(a.spend) AS spend, SUM(a.impressions) AS impressions, SUM(a.clicks) AS clicks, SUM(a.orders) AS orders, SUM(a.revenue) AS revenue FROM ads_split a WHERE COALESCE(a.target_type = 'category', FALSE) GROUP BY a.report_date, a.platform, ch, catk),
+_at_imsku AS (SELECT ${SKU_KEY('Product_Code')} AS sku_key, ANY_VALUE(LOWER(TRIM(Category_Name))) AS catk, ANY_VALUE(LOWER(TRIM(Sub_category))) AS subk FROM ${IM} WHERE Product_Code IS NOT NULL AND TRIM(Product_Code) != '' AND Sub_category IS NOT NULL AND TRIM(Sub_category) != '' AND Category_Name IS NOT NULL AND TRIM(Category_Name) != '' GROUP BY sku_key),
+_at_cs AS (SELECT s.Channel AS ch, s.OrderDate AS d, im.catk, im.subk, GREATEST(SUM(s.SellingPrice_Exc_GST), 0) AS rev FROM ${SALES} s JOIN _at_imsku im ON ${SKU_KEY('s.masterskucode')} = im.sku_key WHERE s.OrderDate BETWEEN DATE_SUB(DATE '${s}', INTERVAL 29 DAY) AND '${e}' AND s.Country = 'India' AND s.Channel IN ('Amazon','Flipkart','Shopify','Zepto','Instamart','Myntra','Blinkit') AND NOT (s.Channel = 'Shopify' AND s.OrderId LIKE '%_EX%') AND im.catk IN (SELECT catk FROM _at_cr) GROUP BY ch, d, catk, subk),
+_at_cc AS (SELECT r.report_date, r.platform, r.catk, c.subk, SUM(IF(c.d = r.report_date, c.rev, 0)) AS dr, SUM(IF(c.d >= DATE_SUB(r.report_date, INTERVAL 6 DAY), c.rev, 0)) AS wr, SUM(c.rev) AS mr FROM _at_cr r JOIN _at_cs c ON c.ch = r.ch AND c.catk = r.catk AND c.d BETWEEN DATE_SUB(r.report_date, INTERVAL 29 DAY) AND r.report_date GROUP BY r.report_date, r.platform, r.catk, c.subk),
+_at_cw AS (SELECT report_date, platform, catk, subk, CASE WHEN SUM(dr) OVER w > 0 THEN dr / SUM(dr) OVER w WHEN SUM(wr) OVER w > 0 THEN wr / SUM(wr) OVER w WHEN SUM(mr) OVER w > 0 THEN mr / SUM(mr) OVER w ELSE 0 END AS wt FROM _at_cc WINDOW w AS (PARTITION BY report_date, platform, catk)),
+_at_cat_res AS (SELECT r.report_date, r.platform, IF(w.wt IS NULL, 'unattributed', 'category') AS basis, IF(w.wt IS NULL, NULL, cn.cat) AS category, IF(w.wt IS NULL, NULL, sn.sub) AS sub_category, r.spend * COALESCE(w.wt, 1) AS spend, r.impressions * COALESCE(w.wt, 1) AS impressions, r.clicks * COALESCE(w.wt, 1) AS clicks, r.orders * COALESCE(w.wt, 1) AS orders, r.revenue * COALESCE(w.wt, 1) AS revenue FROM _at_cr r LEFT JOIN (SELECT * FROM _at_cw WHERE wt > 0) w ON w.report_date = r.report_date AND w.platform = r.platform AND w.catk = r.catk LEFT JOIN _at_catname cn ON cn.catk = r.catk LEFT JOIN _at_subname sn ON sn.subk = w.subk),
+_at_rest AS (SELECT a.report_date, a.platform, 'unattributed' AS basis, CAST(NULL AS STRING) AS category, CAST(NULL AS STRING) AS sub_category, a.spend, a.impressions, a.clicks, a.orders, a.revenue FROM ads_split a WHERE NOT COALESCE(a.target_type IN ('product', 'category'), FALSE)),
+ads_attr AS (SELECT report_date, platform, basis, IF(LOWER(category) LIKE '%spare%', 'Others', category) AS category, IF(LOWER(category) LIKE '%spare%', 'Others', sub_category) AS sub_category, spend, impressions, clicks, orders, revenue FROM (SELECT * FROM _at_prod_res UNION ALL SELECT * FROM _at_cat_res UNION ALL SELECT * FROM _at_rest))`
+}
+
+// Daily ad spend by category / sub-category (Ads trend slicer, the Ads tab's cached category &
+// product tables, P&L daily spend lines). Unattributed spend: category 'Others', no sub-category.
+// Spend keeps paise: category spend is spread over many product rows, and whole-rupee rounding per
+// row would make a day's rows drift a few rupees off the day's real total.
+export function adsDailyByCategorySQL(start, end) {
+  return `WITH ${adsAttribCTEs(start, end)} SELECT CAST(report_date AS STRING) AS date, platform, COALESCE(category, 'Others') AS category, sub_category, ROUND(SUM(spend),2) AS spend, ROUND(SUM(impressions),0) AS impressions, ROUND(SUM(clicks),0) AS clicks, ROUND(SUM(orders),0) AS orders FROM ads_attr WHERE report_date BETWEEN '${isoDate(start)}' AND '${isoDate(end)}' GROUP BY date, platform, category, sub_category`
+}
+
+// Ad spend by product over the range (Ads tab live category & product tables, P&L per-product
+// marketing spend). product / category rows = the same day-grain attribution summed over the
+// range (identical to summing adsDailyByCategory); unattributed spend is spread over every
+// sub-category by its revenue share on that channel for the range (target_type 'all' — the Ads
+// tab shows it as one "not linked to a product" line; the P&L allocates it), exactly as before —
+// except that a channel with no sales yet in the range (Flipkart/Myntra report late) now keeps that
+// spend as one unspread row instead of silently dropping it.
+export function adsCategoryBreakdownSQL(start, end) {
+  const s = isoDate(start), e = isoDate(end)
+  return `WITH ${adsAttribCTEs(s, e)},
+im AS (SELECT DISTINCT LOWER(TRIM(Category_Name)) AS cat_key, CASE WHEN LOWER(TRIM(Category_Name)) LIKE '%spare%' THEN 'Others' ELSE Category_Name END AS Category_Name, LOWER(TRIM(Sub_category)) AS subcat_key, CASE WHEN LOWER(TRIM(Category_Name)) LIKE '%spare%' THEN 'Others' ELSE Sub_category END AS Sub_category FROM ${IM} WHERE Sub_category IS NOT NULL AND Category_Name IS NOT NULL AND TRIM(Sub_category) != '' AND TRIM(Category_Name) != ''),
+sales_rev_raw AS (SELECT s.Channel AS sales_platform, LOWER(TRIM(s.Category)) AS cat_key, LOWER(TRIM(s.SubCategory)) AS subcat_key, SUM(s.SellingPrice_Exc_GST) AS revenue FROM ${SALES} s WHERE s.OrderDate BETWEEN '${s}' AND '${e}' AND s.Channel IN ('Amazon','Flipkart','Shopify','Zepto','Instamart','Myntra','Blinkit') AND s.Country = 'India' AND NOT (s.Channel = 'Shopify' AND s.OrderId LIKE '%_EX%') GROUP BY sales_platform, cat_key, subcat_key),
+sales_rev AS (SELECT sr.* FROM sales_rev_raw sr JOIN im ON im.cat_key = sr.cat_key AND im.subcat_key = sr.subcat_key),
+platform_total_rev AS (SELECT sales_platform, SUM(revenue) AS total_rev FROM sales_rev GROUP BY sales_platform),
+attributed AS (SELECT platform, basis AS target_type, sub_category AS product_name, category, spend FROM ads_attr WHERE basis IN ('product', 'category')),
+all_bucket AS (SELECT platform, ${SALES_CH('platform')} AS sales_platform, SUM(spend) AS spend FROM ads_attr WHERE basis = 'unattributed' GROUP BY platform, sales_platform),
+all_attributed AS (SELECT ab.platform, 'all' AS target_type, im.Sub_category AS product_name, im.Category_Name AS category, ab.spend * SAFE_DIVIDE(COALESCE(sr.revenue,0), NULLIF(ptr.total_rev,0)) AS spend FROM all_bucket ab JOIN im ON TRUE LEFT JOIN sales_rev sr ON sr.sales_platform = ab.sales_platform AND sr.subcat_key = im.subcat_key AND sr.cat_key = im.cat_key LEFT JOIN platform_total_rev ptr ON ptr.sales_platform = ab.sales_platform WHERE ptr.total_rev > 0),
+all_unspread AS (SELECT ab.platform, 'all' AS target_type, CAST(NULL AS STRING) AS product_name, CAST(NULL AS STRING) AS category, ab.spend FROM all_bucket ab LEFT JOIN platform_total_rev ptr ON ptr.sales_platform = ab.sales_platform WHERE COALESCE(ptr.total_rev, 0) <= 0),
+combined AS (SELECT * FROM attributed UNION ALL SELECT * FROM all_attributed UNION ALL SELECT * FROM all_unspread)
+SELECT platform, target_type, product_name, category, SUM(spend) AS spend, 0 AS orders, 0 AS revenue, 0 AS clicks, 0 AS impressions, 0 AS ctr, 0 AS cpc, 0 AS roas FROM combined GROUP BY platform, target_type, product_name, category ORDER BY platform, spend DESC LIMIT 20000`
+}
