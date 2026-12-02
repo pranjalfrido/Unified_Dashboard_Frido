@@ -50,6 +50,9 @@ export const PERMISSION_TREE = [
           { key: 'pnl:myntra',        label: 'Myntra' },
           { key: 'pnl:international', label: 'International' },
           { key: 'pnl:offline',       label: 'Offline Sales' },
+          // P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md). Admins always have it. In production the API
+          // (/api/product-cost) is admin-only until a rule is added in api/_permissionMap.js.
+          { key: 'pnl:product-cost',  label: 'Product Cost Analysis' },
         ],
       },
     ],
