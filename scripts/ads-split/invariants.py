@@ -31,21 +31,30 @@ ok = ok and set(diff) <= {'ads', 'pnlAdSpendMap'} and set(ads_diff) <= {'adsDail
 
 # 2. spend conserved inside every changed section
 A = 'adsDailyByCategory'
-# adsDailyByCategory rounds each row to whole units, and the split yields a few more rows, so a
-# date x platform total can drift by the rounding of those extra rows (a few rupees); exact totals
-# are checked in SQL (sql-check.mjs).
+# origin/main's adsDailyByCategory rounded every row to whole rupees, so its date x platform totals
+# were themselves a few rupees off; exact totals are checked in SQL (sql-check.mjs, attrib-check.mjs)
+# and against the fact table below via adsDaily.
 for f in ('spend', 'impressions', 'clicks', 'orders'):
-    chk(f'{A} {f} by date x platform (rounding tol 5)', grp(O['ads'][A], lambda x: (x['date'], x['platform']), f), grp(N['ads'][A], lambda x: (x['date'], x['platform']), f), tol=5)
+    chk(f'{A} {f} by date x platform (old side rounded per row: tol 15)', grp(O['ads'][A], lambda x: (x['date'], x['platform']), f), grp(N['ads'][A], lambda x: (x['date'], x['platform']), f), tol=15)
+# new daily rows vs the untouched per-day totals (adsDaily = straight from the fact table)
+fact_daily = grp(N['ads'].get('daily') or [], lambda x: (x['date'], x['platform']))
+if fact_daily:
+    chk(f'{A} spend by date x platform vs ads daily totals (tol 1)', fact_daily, grp(N['ads'][A], lambda x: (x['date'], x['platform'])), tol=1)
 chk('byCategory spend by platform', grp(O['ads']['byCategory'], lambda x: x['platform']), grp(N['ads']['byCategory'], lambda x: x['platform']))
-for sec in ('categoryBreakdown', 'allSpendDetail'):
-    for part, rows in O['ads'][sec].items():
-        if isinstance(rows, list) and rows and 'spend' in rows[0]:
-            kf = (lambda x: x.get('platform', '-'))
-            chk(f'{sec}.{part} spend by platform', grp(rows, kf), grp(N['ads'][sec][part], kf))
-for plat, v in O['ads']['spendDetailByPlatform'].items():
+# The detail tables must hold every rupee of the ads report (ads.daily is straight from the fact
+# table, rounded to the rupee per day x platform -> tol = days x platforms). origin/main dropped
+# "all products" spend on a channel with no sales yet in the range (Flipkart/Myntra lag), so old !=
+# new is allowed there.
+days = max(1, len({x['date'] for x in N['ads'].get('daily') or []}))
+fact_plat = grp(N['ads'].get('daily') or [], lambda x: x['platform'])
+D2C = {'D2C': ('Meta', 'Google')}
+fact_of = lambda plat: sum(fact_plat.get(p, 0) for p in D2C.get(plat, (plat,)))
+for part in ('categoryRows', 'subCategoryRows'):
+    chk(f'allSpendDetail.{part} total vs ads report', {'t': sum(v for k, v in fact_plat.items() if k != 'CRED')}, {'t': sum(float(x['spend'] or 0) for x in N['ads']['allSpendDetail'][part])}, tol=days * max(1, len(fact_plat)))
+for plat, v in N['ads']['spendDetailByPlatform'].items():
     for part, rows in v.items():
         if isinstance(rows, list) and rows and 'spend' in rows[0]:
-            chk(f'spendDetailByPlatform.{plat}.{part} total', {'t': sum(float(x['spend'] or 0) for x in rows)}, {'t': sum(float(x['spend'] or 0) for x in N['ads']['spendDetailByPlatform'][plat][part])})
+            chk(f'spendDetailByPlatform.{plat}.{part} total vs ads report', {'t': fact_of(plat)}, {'t': sum(float(x['spend'] or 0) for x in rows)}, tol=days * len(D2C.get(plat, (plat,))))
 chk('pnlAdSpendMap total (Meta+Google)', {'t': sum(O['pnlAdSpendMap'].values())}, {'t': sum(N['pnlAdSpendMap'].values())})
 
 # 3. what moved

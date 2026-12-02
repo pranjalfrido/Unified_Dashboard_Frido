@@ -3,7 +3,7 @@ import { buildRollingRateMap, resolveDailySkuComponents, CHANNEL_COMPONENTS } fr
 import { getPool } from './_db.js'
 import { getStoreIdMap, getStoreCosts, getCostForMonth, storeNameFor } from './_store_pnl.js'
 import { getPhaseDef, pickPhaseFields } from './_bqPhases.js'
-import { withAdsSplit } from './_adsSplit.js'
+import { withAdsSplit, adsDailyByCategorySQL, adsCategoryBreakdownSQL } from './_adsSplit.js'
 import { loadSndRateSlabs, rateForWeight, loadFkSndRatecard, resolveFkRate } from './_sndRates.js'
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
@@ -1475,12 +1475,12 @@ export default async function handler(req, res) {
     // SubCategory item-master row ever gets real sales attributed to it. Filtering it out here
     // (Sub_category != '') plus the Sparepart->Others fold (for consistency with the canonical
     // item_master CTE used by the 4 sibling queries) closes both gaps.
-    // Dec 2026: (1) reads ads_split (api/_adsSplit.js) so multi-product campaigns ("A, B, C" in
-    // product_name) arrive already split per product; (2) product/category name matching prefers an
-    // EXACT match and only falls back to substring matching when there is none — substring-only
-    // matching sent e.g. "Orthotics Posture Corrector Pro" spend partly to "Orthotics Posture
-    // Corrector" and "Women's Cloud Comfort Sandal" partly to "Men's Cloud Comfort Sandal".
-    adsCategoryBreakdown: withAdsSplit(`WITH im AS (SELECT DISTINCT LOWER(TRIM(Category_Name)) AS cat_key, CASE WHEN LOWER(TRIM(Category_Name)) LIKE '%spare%' THEN 'Others' ELSE Category_Name END AS Category_Name, LOWER(TRIM(Sub_category)) AS subcat_key, CASE WHEN LOWER(TRIM(Category_Name)) LIKE '%spare%' THEN 'Others' ELSE Sub_category END AS Sub_category FROM \`frido-429506.sharepoint_to_gcp.Frido_Item_Master__frido_item_sku_master\` WHERE Sub_category IS NOT NULL AND Category_Name IS NOT NULL AND TRIM(Sub_category) != '' AND TRIM(Category_Name) != ''), ads_agg AS (SELECT platform, CASE WHEN platform IN ('Meta','Google') THEN 'Shopify' ELSE platform END AS sales_platform, COALESCE(NULLIF(TRIM(target_type),''), 'all') AS target_type, LOWER(TRIM(product_name)) AS product_name_key, SUM(spend) AS spend FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN '${start}' AND '${end}' GROUP BY platform, sales_platform, target_type, product_name_key), sales_rev_raw AS (SELECT s.Channel AS sales_platform, LOWER(TRIM(s.Category)) AS cat_key, LOWER(TRIM(s.SubCategory)) AS subcat_key, SUM(s.SellingPrice_Exc_GST) AS revenue FROM \`frido-429506.production.fact_all_platform_sales_report\` s WHERE s.OrderDate BETWEEN '${start}' AND '${end}' AND s.Channel IN ('Amazon','Flipkart','Shopify','Zepto','Instamart','Myntra','Blinkit') AND s.Country = 'India' AND NOT (s.Channel = 'Shopify' AND s.OrderId LIKE '%_EX%') GROUP BY sales_platform, cat_key, subcat_key), sales_rev AS (SELECT sr.* FROM sales_rev_raw sr JOIN im ON im.cat_key = sr.cat_key AND im.subcat_key = sr.subcat_key), platform_total_rev AS (SELECT sales_platform, SUM(revenue) AS total_rev FROM sales_rev GROUP BY sales_platform), platform_cat_rev AS (SELECT sales_platform, cat_key, SUM(revenue) AS cat_rev FROM sales_rev GROUP BY sales_platform, cat_key), product_join_raw AS (SELECT a.platform, a.sales_platform, a.product_name_key, a.spend, sc.subcat_key, sc.Sub_category, sc.Category_Name, sc.cat_key FROM ads_agg a LEFT JOIN im sc ON a.target_type = 'product' AND (sc.subcat_key = a.product_name_key OR STRPOS(sc.subcat_key, a.product_name_key) > 0 OR STRPOS(a.product_name_key, sc.subcat_key) > 0) WHERE a.target_type = 'product'), product_key_status AS (SELECT platform, sales_platform, product_name_key, ANY_VALUE(spend) AS spend, MAX(subcat_key IS NOT NULL) AS has_match, COALESCE(MAX(subcat_key = product_name_key), FALSE) AS has_exact FROM product_join_raw GROUP BY platform, sales_platform, product_name_key), product_unmatched AS (SELECT platform, sales_platform, product_name_key, spend FROM product_key_status WHERE NOT has_match), product_matched AS (SELECT pk.platform, pk.sales_platform, pk.product_name_key, pk.spend, pj.subcat_key, pj.Sub_category, pj.Category_Name, pj.cat_key FROM product_key_status pk JOIN product_join_raw pj USING (platform, sales_platform, product_name_key) WHERE pk.has_match AND pj.subcat_key IS NOT NULL AND (NOT pk.has_exact OR pj.subcat_key = pk.product_name_key)), product_rev_join AS (SELECT pm.*, COALESCE(sr.revenue,0) AS subcat_rev, SUM(COALESCE(sr.revenue,0)) OVER (PARTITION BY pm.platform, pm.product_name_key) AS matched_set_total_rev, COUNT(*) OVER (PARTITION BY pm.platform, pm.product_name_key) AS matched_set_size FROM product_matched pm LEFT JOIN sales_rev sr ON sr.sales_platform = pm.sales_platform AND sr.subcat_key = pm.subcat_key AND sr.cat_key = pm.cat_key), product_attributed AS (SELECT platform, 'product' AS target_type, Sub_category AS product_name, Category_Name AS category, spend * SAFE_DIVIDE(CASE WHEN matched_set_total_rev > 0 THEN subcat_rev ELSE 1 END, CASE WHEN matched_set_total_rev > 0 THEN matched_set_total_rev ELSE matched_set_size END) AS spend FROM product_rev_join), category_join_raw AS (SELECT a.platform, a.sales_platform, a.product_name_key, a.spend, sc.cat_key, sc.Category_Name FROM ads_agg a LEFT JOIN (SELECT DISTINCT cat_key, Category_Name FROM im) sc ON a.target_type = 'category' AND (sc.cat_key = a.product_name_key OR STRPOS(sc.cat_key, a.product_name_key) > 0 OR STRPOS(a.product_name_key, sc.cat_key) > 0) WHERE a.target_type = 'category'), category_key_status AS (SELECT platform, sales_platform, product_name_key, ANY_VALUE(spend) AS spend, MAX(cat_key IS NOT NULL) AS has_match, COALESCE(MAX(cat_key = product_name_key), FALSE) AS has_exact FROM category_join_raw GROUP BY platform, sales_platform, product_name_key), category_unmatched AS (SELECT platform, sales_platform, product_name_key, spend FROM category_key_status WHERE NOT has_match), category_matched AS (SELECT ck.platform, ck.sales_platform, ck.product_name_key, ck.spend, cj.cat_key, cj.Category_Name FROM category_key_status ck JOIN category_join_raw cj USING (platform, sales_platform, product_name_key) WHERE ck.has_match AND cj.cat_key IS NOT NULL AND (NOT ck.has_exact OR cj.cat_key = ck.product_name_key)), category_attributed AS (SELECT cm.platform, 'category' AS target_type, im.Sub_category AS product_name, im.Category_Name AS category, cm.spend * SAFE_DIVIDE(COALESCE(sr.revenue,0), NULLIF(pcr.cat_rev,0)) AS spend FROM category_matched cm JOIN im ON im.cat_key = cm.cat_key LEFT JOIN sales_rev sr ON sr.sales_platform = cm.sales_platform AND sr.subcat_key = im.subcat_key AND sr.cat_key = im.cat_key LEFT JOIN platform_cat_rev pcr ON pcr.sales_platform = cm.sales_platform AND pcr.cat_key = cm.cat_key WHERE pcr.cat_rev > 0), all_bucket AS (SELECT platform, sales_platform, spend FROM ads_agg WHERE target_type = 'all' UNION ALL SELECT platform, sales_platform, spend FROM product_unmatched UNION ALL SELECT platform, sales_platform, spend FROM category_unmatched), all_attributed AS (SELECT ab.platform, 'all' AS target_type, im.Sub_category AS product_name, im.Category_Name AS category, ab.spend * SAFE_DIVIDE(COALESCE(sr.revenue,0), NULLIF(ptr.total_rev,0)) AS spend FROM all_bucket ab JOIN im ON TRUE LEFT JOIN sales_rev sr ON sr.sales_platform = ab.sales_platform AND sr.subcat_key = im.subcat_key AND sr.cat_key = im.cat_key LEFT JOIN platform_total_rev ptr ON ptr.sales_platform = ab.sales_platform WHERE ptr.total_rev > 0), combined AS (SELECT * FROM product_attributed UNION ALL SELECT * FROM category_attributed UNION ALL SELECT * FROM all_attributed) SELECT platform, target_type, product_name, category, SUM(spend) AS spend, 0 AS orders, 0 AS revenue, 0 AS clicks, 0 AS impressions, 0 AS ctr, 0 AS cpc, 0 AS roas FROM combined GROUP BY platform, target_type, product_name, category ORDER BY platform, spend DESC LIMIT 20000`, start, end),
+    // Dec 2026: built by adsCategoryBreakdownSQL (api/_adsSplit.js) on the shared day-grain
+    // attribution (ads_attr) — product rows by EXACT item-master sub-category (substring matching
+    // used to move e.g. Posture Corrector Pro spend to Posture Corrector), category-targeted spend
+    // spread over the category's products by daily sales share — so it equals adsDailyByCategory
+    // summed over the range (the cached Ads path). Unattributed ('all') spread is unchanged.
+    adsCategoryBreakdown: adsCategoryBreakdownSQL(start, end),
     adsZeroOrder: `SELECT * FROM (SELECT platform, COALESCE(NULLIF(TRIM(product_name),''), NULLIF(TRIM(campaign_name),''), 'Unknown') AS product, campaign_name, ROUND(SUM(spend),0) AS spend, ROUND(SUM(orders),0) AS orders, ROUND(SUM(clicks),0) AS clicks, ROUND(SUM(impressions),0) AS impressions, ROUND(SAFE_DIVIDE(SUM(clicks),SUM(impressions))*100,2) AS ctr, ROUND(SAFE_DIVIDE(SUM(spend),SUM(clicks)),2) AS cpc FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN '${start}' AND '${end}' AND platform IN ('Google','Flipkart') GROUP BY platform, product, campaign_name) WHERE spend > 0 ORDER BY platform, spend DESC LIMIT 500`,
     // Flipkart is excluded here and queried separately via salesCategoryOrdersFk using the
     // fkStart/fkEnd-shifted window — Flipkart data lags the other channels, so on a range that
@@ -1522,7 +1522,7 @@ export default async function handler(req, res) {
     // impressions/clicks/orders added alongside spend (2026-09) so the Category/Sub-category
     // slicer can drive every KPI card, not just Spend/Revenue/ROAS — same columns adsByCategory
     // already sums from this table, just also broken out by date + sub_category here.
-    adsDailyByCategory: withAdsSplit(`WITH valid_cats AS (SELECT DISTINCT LOWER(TRIM(Category_Name)) AS cat_key FROM \`frido-429506.sharepoint_to_gcp.Frido_Item_Master__frido_item_sku_master\` WHERE Category_Name IS NOT NULL AND TRIM(Category_Name) != '') SELECT CAST(a.report_date AS STRING) AS date, a.platform, CASE WHEN vc.cat_key IS NOT NULL THEN a.category ELSE 'Others' END AS category, CASE WHEN vc.cat_key IS NOT NULL THEN NULLIF(TRIM(a.product_name),'') ELSE NULL END AS sub_category, ROUND(SUM(a.spend),0) AS spend, ROUND(SUM(a.impressions),0) AS impressions, ROUND(SUM(a.clicks),0) AS clicks, ROUND(SUM(a.orders),0) AS orders FROM \`frido-429506.production.fact_all_platform_ads_report\` a LEFT JOIN valid_cats vc ON LOWER(TRIM(a.category)) = vc.cat_key WHERE a.report_date BETWEEN '${start}' AND '${end}' GROUP BY date, platform, category, sub_category`, start, end),
+    adsDailyByCategory: adsDailyByCategorySQL(start, end),
     // Daily sales revenue by category/sub-category, mirroring salesCategoryOrders' item-master
     // join so category names line up with the ads side above and with the By Category table.
     // Canonical item_master join (SKU-keyed, Sparepart->Others fold) — previously this trusted
@@ -2207,7 +2207,7 @@ export default async function handler(req, res) {
     // Only the Flipkart Others-estimate patch applies when Flipkart is in scope (All or 'Flipkart').
     const buildSpendDetail = (platformFilter) => {
       const adsPlatforms = platformFilter === 'D2C' ? ['Meta', 'Google'] : platformFilter ? [platformFilter] : null
-      const salesChannels = platformFilter === 'D2C' ? ['Shopify'] : platformFilter ? [platformFilter] : null
+      const salesChannels = ['D2C', 'Meta', 'Google'].includes(platformFilter) ? ['Shopify'] : platformFilter ? [platformFilter] : null // Meta/Google ads sell on Shopify (same as the cached path's SAL_CHANS)
       const includesFlipkart = !platformFilter || platformFilter === 'Flipkart'
 
       // Fold "Sparepart" categories into "Others" — they're a small, miscellaneous bucket
@@ -2230,11 +2230,14 @@ export default async function handler(req, res) {
         if (!adCatMapAll[cat]) adCatMapAll[cat] = 0
         adCatMapAll[cat] += parseFloat(x.spend) || 0
       })
+      // Dec 2026: keyed category||product so every product row stays under the category its spend is
+      // counted in by the category table (the old product-only key took the category from the first
+      // sales match, or "Others" when the product had no sales in the range).
       const adSubCatMapAll = {}
       adsCB.filter(x => !isUnattributed(x)).forEach(x => {
-        const subCat = x.product_name.trim()
-        if (!adSubCatMapAll[subCat]) adSubCatMapAll[subCat] = 0
-        adSubCatMapAll[subCat] += parseFloat(x.spend) || 0
+        const key = `${normCat(x.category)}||${x.product_name.trim()}`
+        if (!adSubCatMapAll[key]) adSubCatMapAll[key] = 0
+        adSubCatMapAll[key] += parseFloat(x.spend) || 0
       })
       // Ad spend with no product_name at all (platform/account-level spend not tied to
       // any product) — this can't be joined to a sub-category, so it's tracked separately
@@ -2268,16 +2271,11 @@ export default async function handler(req, res) {
         // returns/cancel/CIR-adjusted netRevenue.
         roas: adCatMapAll[cat] > 0 ? v.revenue / adCatMapAll[cat] : 0,
       }))
-      // Any ad-spend category with no matching sales category at all — fold its spend into
-      // "Others" so the category table's total spend always reconciles to adCatMapAll's total.
-      const unmatchedCatSpend = Object.entries(adCatMapAll)
-        .filter(([cat]) => !catMap[cat])
-        .reduce((s, [, v]) => s + v, 0)
-      if (unmatchedCatSpend > 0) {
-        const others = categoryRowsAll.find(x => x.category === 'Others')
-        if (others) others.spend += unmatchedCatSpend
-        else categoryRowsAll.push({ category: 'Others', spend: unmatchedCatSpend, revenue: 0, netRevenue: 0, orders: 0, returns: 0, cancellations: 0, roas: 0 })
-      }
+      // Dec 2026: a category with ad spend but no sales in the range keeps its own row (₹0 revenue) instead of
+      // being folded into "Others", so product rows always sit under the same category as their spend and
+      // the result does not depend on how far a channel's sales have reported (Flipkart/Myntra lag).
+      Object.entries(adCatMapAll).filter(([cat, v]) => !catMap[cat] && v > 0)
+        .forEach(([cat, v]) => categoryRowsAll.push({ category: cat, spend: v, revenue: 0, netRevenue: 0, orders: 0, returns: 0, cancellations: 0, roas: 0 }))
       // D2: one "Unattributed" category row (spend only), so no category's ROAS carries it
       if (unmatchedProductSpend > 0) categoryRowsAll.push({ category: 'Unattributed', spend: unmatchedProductSpend, revenue: 0, netRevenue: 0, orders: 0, returns: 0, cancellations: 0, roas: 0 })
       // Flipkart / Myntra late-report estimates have no category / product breakdown: they are NOT
@@ -2318,32 +2316,29 @@ export default async function handler(req, res) {
       // represented — a sales-driven join silently drops any product_name with no matching
       // sub_category, which is what caused By Product spend to undercount vs the real total.
       const usedSalesKeys = new Set()
-      const spendMatchedRows = Object.keys(adSubCatMapAll).map(subCat => {
-        const spend = adSubCatMapAll[subCat] || 0
-        const matchKey = Object.keys(subCatMap).find(k => k.endsWith(`||${subCat}`))
-        if (matchKey) {
-          usedSalesKeys.add(matchKey)
-          const v = subCatMap[matchKey]
-          return {
-            category: v.category, subCategory: v.subCategory, spend,
+      const adKeys = Object.keys(adSubCatMapAll)
+      // sales for the same category||product first; else the same product under another sales category
+      const salesKeyFor = {}
+      adKeys.forEach(k => { if (subCatMap[k]) { salesKeyFor[k] = k; usedSalesKeys.add(k) } })
+      adKeys.forEach(k => {
+        if (salesKeyFor[k]) return
+        const subCat = k.slice(k.indexOf('||') + 2)
+        const alt = Object.keys(subCatMap).find(sk => !usedSalesKeys.has(sk) && sk.endsWith(`||${subCat}`))
+        if (alt) { salesKeyFor[k] = alt; usedSalesKeys.add(alt) }
+      })
+      const spendMatchedRows = adKeys.map(k => {
+        const subCat = k.slice(k.indexOf('||') + 2)
+        const category = k.slice(0, k.indexOf('||'))
+        const spend = adSubCatMapAll[k] || 0
+        const v = salesKeyFor[k] ? subCatMap[salesKeyFor[k]] : null
+        if (v) return {
+            category, subCategory: subCat, spend,
             revenue: Math.round(v.revenue), netRevenue: Math.round(netRevOf(v)), orders: Math.round(v.orders),
             returns: Math.round(v.returnRev), cancellations: Math.round(v.cancelRev),
             // ROAS = Revenue (Ex GST) ÷ Spend — matches the Platform Overview definition.
             roas: spend > 0 ? v.revenue / spend : 0,
           }
-        }
-        const v = subCatBySubOnly[subCat]
-        if (v) {
-          return {
-            category: normCat(rows.find(x => (x.sub_category || '').trim() === subCat)?.category), subCategory: subCat, spend,
-            revenue: Math.round(v.revenue), netRevenue: Math.round(netRevOf(v)), orders: Math.round(v.orders),
-            returns: Math.round(v.returnRev), cancellations: Math.round(v.cancelRev),
-            roas: spend > 0 ? v.revenue / spend : 0,
-          }
-        }
-        // No sales sub-category matches this ad product_name at all — fold into Others
-        // so its spend still reconciles rather than silently disappearing.
-        return { category: 'Others', subCategory: subCat, spend, revenue: 0, netRevenue: 0, orders: 0, returns: 0, cancellations: 0, roas: 0 }
+        return { category, subCategory: subCat, spend, revenue: 0, netRevenue: 0, orders: 0, returns: 0, cancellations: 0, roas: 0 }
       })
 
       // Sales sub-categories with zero matched ad spend still get a row (spend: 0) for completeness.
@@ -2368,7 +2363,7 @@ export default async function handler(req, res) {
       // straight into "Others" so By Category / By Product always foot to the KPI exactly.
       // without the Flipkart / Myntra estimates (their own labelled row in the Ads tab, D3)
       const estOf = c => (c === 'Flipkart' ? fkBlock.estTotalExcRev || 0 : c === 'Myntra' ? mnBlock.estTotalExcRev || 0 : 0)
-      const trueRevenue = platformFilter === 'D2C'
+      const trueRevenue = ['D2C', 'Meta', 'Google'].includes(platformFilter)
         ? (chMap['Shopify']?.excRev || 0)
         : platformFilter
           ? (chMap[platformFilter]?.excRev || 0) - estOf(platformFilter)

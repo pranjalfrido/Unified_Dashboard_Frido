@@ -21303,14 +21303,16 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         if (x.subCategory) {
           const cat = (x.category || 'Others').trim()
           adCatMap[cat] = (adCatMap[cat] || 0) + (x.spend || 0)
-          const prod = x.subCategory.trim()
+          // Dec 2026: keyed category||product so each product row stays under the category its
+          // spend is counted in (the category table) — same as api/bq.js buildSpendDetail
+          const prod = `${cat}||${x.subCategory.trim()}`
           adProdMap[prod] = (adProdMap[prod] || 0) + (x.spend || 0)
         } else {
           unmatchedProdSpend += (x.spend || 0)
         }
       })
       // Aggregate revenue by category and by subCategory from sales daily
-      const salCatMap = {}; const salProdMap = {}; const salProdCatMap = {}
+      const salCatMap = {}; const salProdMap = {}
       slicedSalDBC.filter(x => !salChans || salChans.includes(x.platform)).forEach(x => {
         const cat = (x.category || 'Others').trim()
         const sub = (x.subCategory || 'Unspecified').trim()
@@ -21319,35 +21321,36 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         const key = `${cat}||${sub}`
         if (!salProdMap[key]) salProdMap[key] = 0
         salProdMap[key] += (x.revenue || 0)
-        if (!salProdCatMap[sub]) salProdCatMap[sub] = cat
       })
       // Category rows
       const categoryRowsAll = Object.entries(salCatMap).map(([cat, rev]) => ({
         category: cat, spend: adCatMap[cat] || 0, revenue: Math.round(rev), netRevenue: Math.round(rev),
         orders: 0, returns: 0, cancellations: 0, roas: adCatMap[cat] > 0 ? rev / adCatMap[cat] : 0,
       }))
-      const unmatchedCatSpend = Object.entries(adCatMap).filter(([c]) => !salCatMap[c]).reduce((s, [, v]) => s + v, 0)
-      if (unmatchedCatSpend > 0) {
-        const oth = categoryRowsAll.find(x => x.category === 'Others')
-        if (oth) oth.spend += unmatchedCatSpend
-        else categoryRowsAll.push({ category: 'Others', spend: unmatchedCatSpend, revenue: 0, netRevenue: 0, orders: 0, returns: 0, cancellations: 0, roas: 0 })
-      }
+      // Dec 2026: a category with ad spend but no sales in the range keeps its own row (₹0 revenue) instead of
+      // being folded into "Others", so product rows always sit under the same category as their spend and
+      // the result does not depend on how far a channel's sales have reported (Flipkart/Myntra lag).
+      Object.entries(adCatMap).filter(([c, v]) => !salCatMap[c] && v > 0)
+        .forEach(([c, v]) => categoryRowsAll.push({ category: c, spend: v, revenue: 0, netRevenue: 0, orders: 0, returns: 0, cancellations: 0, roas: 0 }))
       if (unmatchedProdSpend > 0) categoryRowsAll.push({ category: 'Unattributed', spend: unmatchedProdSpend, revenue: 0, netRevenue: 0, orders: 0, returns: 0, cancellations: 0, roas: 0 })
       // Sub-category (product) rows — driven from ad spend
       const usedKeys = new Set()
-      const spendMatchedRows = Object.keys(adProdMap).map(prod => {
-        const spend = adProdMap[prod]
-        const matchKey = Object.keys(salProdMap).find(k => k.endsWith(`||${prod}`))
-        if (matchKey) {
-          usedKeys.add(matchKey)
-          const rev = salProdMap[matchKey]
-          const cat = matchKey.split('||')[0]
-          return { category: cat, subCategory: prod, spend, revenue: Math.round(rev), netRevenue: Math.round(rev), orders: 0, returns: 0, cancellations: 0, roas: spend > 0 ? rev / spend : 0 }
-        }
-        const cat = salProdCatMap[prod] || 'Others'
-        const rev = Object.entries(salProdMap).filter(([k]) => k.endsWith(`||${prod}`)).reduce((s, [, v]) => s + v, 0)
-        if (rev > 0) return { category: cat, subCategory: prod, spend, revenue: Math.round(rev), netRevenue: Math.round(rev), orders: 0, returns: 0, cancellations: 0, roas: spend > 0 ? rev / spend : 0 }
-        return { category: 'Others', subCategory: prod, spend, revenue: 0, netRevenue: 0, orders: 0, returns: 0, cancellations: 0, roas: 0 }
+      const adKeys = Object.keys(adProdMap)
+      // sales for the same category||product first; else the same product under another sales category
+      const salesKeyFor = {}
+      adKeys.forEach(k => { if (salProdMap[k] != null) { salesKeyFor[k] = k; usedKeys.add(k) } })
+      adKeys.forEach(k => {
+        if (salesKeyFor[k]) return
+        const sub = k.slice(k.indexOf('||') + 2)
+        const alt = Object.keys(salProdMap).find(sk => !usedKeys.has(sk) && sk.endsWith(`||${sub}`))
+        if (alt) { salesKeyFor[k] = alt; usedKeys.add(alt) }
+      })
+      const spendMatchedRows = adKeys.map(k => {
+        const spend = adProdMap[k]
+        const prod = k.slice(k.indexOf('||') + 2)
+        const cat = k.slice(0, k.indexOf('||'))
+        const rev = salesKeyFor[k] ? salProdMap[salesKeyFor[k]] : 0
+        return { category: cat, subCategory: prod, spend, revenue: Math.round(rev), netRevenue: Math.round(rev), orders: 0, returns: 0, cancellations: 0, roas: spend > 0 && rev > 0 ? rev / spend : 0 }
       })
       const unspentRows = Object.entries(salProdMap).filter(([k]) => !usedKeys.has(k)).map(([k, rev]) => {
         const [cat, sub] = k.split('||')
