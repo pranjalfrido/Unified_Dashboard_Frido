@@ -54,10 +54,19 @@ async function checkAccess(req) {
   return { status: 403, error: 'Product Cost Analysis is for admins' }
 }
 
+// One page, retried once after 2 s: Supabase's REST layer now and then answers "Could not query the database for the
+// schema cache. Retrying." for a moment.
+async function page(build) {
+  const first = await build()
+  if (!first.error) return first
+  await new Promise(r => setTimeout(r, 2000))
+  return build()
+}
+
 async function fetchAll(sb, table, cols, apply = q => q) {
   const out = []
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await apply(sb.from(table).select(cols)).order('id', { ascending: true, nullsFirst: true }).range(from, from + 999)
+    const { data, error } = await page(() => apply(sb.from(table).select(cols)).order('id', { ascending: true, nullsFirst: true }).range(from, from + 999))
     if (error) throw new Error(`${table}: ${error.message}`)
     out.push(...data)
     if (data.length < 1000) return out
@@ -67,9 +76,11 @@ async function fetchAll(sb, table, cols, apply = q => q) {
 async function fetchAllBy(sb, table, cols, orderCols, apply = q => q) {
   const out = []
   for (let from = 0; ; from += 1000) {
-    let q = apply(sb.from(table).select(cols))
-    for (const c of orderCols) q = q.order(c, { ascending: true })
-    const { data, error } = await q.range(from, from + 999)
+    const { data, error } = await page(() => {
+      let q = apply(sb.from(table).select(cols))
+      for (const c of orderCols) q = q.order(c, { ascending: true })
+      return q.range(from, from + 999)
+    })
     if (error) throw new Error(`${table}: ${error.message}`)
     out.push(...data)
     if (data.length < 1000) return out

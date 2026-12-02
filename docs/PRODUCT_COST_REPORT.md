@@ -218,6 +218,24 @@ The label says "to 15 Sep", not "to 14 Sep". The stored last date is 14 Sep, but
   - **Phone 375, Chromium + WebKit:** the container scrolls to the Gaps summary, and it is set up for touch exactly like Channel-wise P&L (`overflow-y: auto`, `touch-action: auto`, no ancestor blocking touch). Headless Chromium's synthetic swipe doesn't move any `.page-scroll`, not even Channel-wise P&L's, so a literal swipe can't be automated here.
 - P&L before vs after re-run for Nov 2026: Overall 1,004, D2C 2,662, Amazon 2,198 figures, all identical on main and branch.
 
+## Fresh domestic ledger + stockist buy-backs (2 Dec 2026)
+- **Fresh upload.** `purchase_ledger_domestic` was cleared, with a backup in the main folder (`purchase_ledger_domestic_BACKUP_before_clear_2026-12-02.json`, 11,246 rows). It was then re-uploaded from `Purchase ledger -ap-nov26.xls`, covering 1 Apr – 30 Nov 2026: 17,670 lines, 3,729 vouchers, ₹83.70 Cr.
+  - Checked voucher by voucher against the file, every Purchase voucher matches. The exceptions are 2 with a ₹200–261 round-off difference.
+  - The parser left out 2 Journal vouchers of 30 Nov with no product lines (₹28.13 L).
+  - Dates are again stored one day early; the calculation corrects them.
+- **Stockist buy-backs are left out of product cost** (approved).
+  - **Why:** a full review of all 86 vendors found exactly 2 whose rates run about 1.9× other vendors' for the same SKU: M/s Shriram Agencies_Stockist and Amit Agencies- Superstockist. They are also the only vendors with Frido's own FRP… voucher numbers. Their bills are stock bought back at near-selling prices, and with only 1–16 units in a month they set the whole month's rate (e.g. Travel Neck Pillow ₹800 vs factory ₹275).
+  - **Rule:** checked on every calculation, so new uploads are covered. A Purchase voucher is excluded when the vendor name contains "stockist" (so "Superstockist" too) **or** the voucher number starts with "FRP".
+  - **Today it excludes:** 3 vouchers, 45 lines, ₹3.16 L (FRP2526/015969, FRP2526/014769, FRP2526/014765).
+  - **Where it shows:** they are listed in Gaps ("Stockist buy-backs (excluded…)"), shown as a separate bar in Source mix, and the ledger itself is unchanged.
+  - **Effect:** affected SKUs use factory purchases only. E.g. Travel Neck Pillow Nov COGS ₹297 (was ₹864), Cuddle Pillow ₹990 (was ₹1,729), Wedge Plus ₹524 (was ₹1,268).
+  - **Limit:** a stockist with neither "stockist" in its name nor FRP numbering would not be excluded. It would still appear in the unusual-rate list below.
+- **New Gaps list: purchase lines at an unusual rate.** These are lines priced over 2× or under half the median rate of all the SKU's lines (SKUs with 3+ lines). They are **not excluded**, so real price changes stay in. Today 9 lines:
+  - **A likely typing error:** Butterfly Pillow Cover at ₹550 vs ₹175 (voucher 3004, 11 Nov), which is why FR-CBP-G1-COVER still shows ₹594.
+  - **Likely mapping issues:** Adjustable Wedge Max covers ₹480 (Silver Panacea) vs ₹120 (Restin); "Bare Foam - Travel Neck Pillow" ₹110 mapped to the finished pillow; "Mattress Topper Cover Only" mapped to a topper SKU; a "Lumbo Sacral Belt Without Case" line.
+- `api/product-cost.js` retries a Supabase read once when Supabase briefly answers "Could not query the database for the schema cache".
+- `npm test` 133 / 133 (+3 tests: buy-backs excluded and carried forward, excluded spend counted separately, outlier flag).
+
 ## Run the preview
 From `C:/wt-product-cost`: `bash _pc_tools/start.sh`. It starts the API on port 3201 (`/api/product-cost` from this branch, every other `/api` proxied to production) and the app on **http://127.0.0.1:5201**. Credentials are read from the main project folder as environment variables and not copied. The local tools in `_pc_tools/` are not committed.
 

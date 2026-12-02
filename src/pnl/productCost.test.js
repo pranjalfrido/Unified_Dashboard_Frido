@@ -140,3 +140,32 @@ describe('domestic COGS end to end', () => {
     expect(out.gaps.pkgNoCost.map(g => g.pkgSku)).toContain('FR-TAG-PKG')
   })
 })
+
+describe('stockist buy-backs and rate outliers', () => {
+  const mapping = [{ productid: 'Neck Pillow', masterskucode: 'FR-NP1' }]
+  const raw = [
+    line({ date: '2026-10-04', product_name: 'Neck Pillow', quantity: 100, line_item_gross_total_exc_gst: 27500, vendor_name: 'Factory A', voucher_no: '2545' }),
+    line({ date: '2026-10-11', product_name: 'Neck Pillow', quantity: 100, line_item_gross_total_exc_gst: 27500, vendor_name: 'Factory A', voucher_no: '2572' }),
+    line({ date: '2026-10-20', product_name: 'Neck Pillow', quantity: 10, line_item_gross_total_exc_gst: 9000, vendor_name: 'Factory B', voucher_no: '77' }),
+    // buy-backs: one by vendor name, one by FRP numbering only
+    line({ date: '2026-11-09', product_name: 'Neck Pillow', quantity: 3, line_item_gross_total_exc_gst: 2400.93, vendor_name: 'M/s Shriram Agencies_Stockist', voucher_no: 'FRP2526/015969' }),
+    line({ date: '2026-11-09', product_name: 'Neck Pillow', quantity: 2, line_item_gross_total_exc_gst: 1600, vendor_name: 'Some Distributor', voucher_no: 'FRP2526/999' }),
+  ]
+  const out = computeDomestic({ domesticRaw: raw, packagingRaw: [], mapping, pkgMaster: [], bom: [], itemMaster: new Map(), sales60: new Map(), current: [], startMonth: '2026-10', endMonth: '2026-11' })
+  const row = m => out.rows.find(r => r.k === 'FR-NP1' && r.m === m)
+  it('leaves buy-backs out of the rate, so November carries the factory rate', () => {
+    expect(row('2026-10').rate).toBeCloseTo((27500 * 2 + 9000) / 210, 3)
+    expect(row('2026-11')).toMatchObject({ rb: 'carried', rf: '2026-10' })
+  })
+  it('lists the excluded vouchers with the reason, and counts their spend separately', () => {
+    const ex = out.gaps.stockistExcluded.map(e => [e.voucher, e.reason])
+    expect(ex).toHaveLength(2)
+    expect(ex).toEqual(expect.arrayContaining([['FRP2526/015969', 'vendor is a stockist'], ['FRP2526/999', 'FRP voucher']]))
+    expect(out.spendByMonth.find(s => s.m === '2026-11')).toMatchObject({ domestic: 0, excludedDomestic: 4000.93 })
+  })
+  it('flags a line priced over 2x the SKU\'s other lines', () => {
+    // Factory B at 900/unit vs 275 on the other two lines
+    expect(out.gaps.rateOutliers.map(o => o.voucher)).toEqual(['77'])
+    expect(out.gaps.rateOutliers[0].ratio).toBeCloseTo(900 / 275, 4)
+  })
+})

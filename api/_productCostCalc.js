@@ -95,15 +95,28 @@ export function buildResolver(mappingRows, pkgMasterKeys) {
 
 // Keep 'Purchase' lines with qty > 0, correct the date and attach the SKU. Returns { lines, unmapped } where unmapped
 // is grouped by Tally name with ₹ value (Purchase lines only).
-export function prepareLines(raw, resolver, kind, fixAt) {
+// Stockist buy-backs (approved by Suraj, 2026-12-02): stock bought back from a stockist / superstockist at near-selling
+// prices, booked as a Purchase. Not a production cost, so left out of product cost (and listed in Gaps). Checked on
+// every calculation: the vendor name says stockist, or the voucher carries Frido's own FRP… numbering.
+export const isStockistBuyback = r => /stockist/i.test(String(r.vendor_name || '')) || /^FRP/i.test(String(r.voucher_no || '').trim())
+
+export function prepareLines(raw, resolver, kind, fixAt, { excludeStockist = false } = {}) {
   const lines = []
   const unmapped = new Map()
+  const excluded = new Map() // voucher → stockist buy-back summary
   for (const r of raw) {
     if (String(r.voucher_type || '').trim() !== 'Purchase') continue
     const qty = Number(r.quantity)
     const value = Number(r.line_item_gross_total_exc_gst)
     if (!(qty > 0) || !Number.isFinite(value)) continue
     const date = correctedDate(r.date, r.inserted_at, fixAt)
+    if (excludeStockist && isStockistBuyback(r)) {
+      const k = `${date}|${String(r.voucher_no || '').trim()}`
+      const e = excluded.get(k) || { date, vendor: String(r.vendor_name || '').trim(), voucher: String(r.voucher_no || '').trim(), lines: 0, qty: 0, value: 0, reason: /stockist/i.test(String(r.vendor_name || '')) ? 'vendor is a stockist' : 'FRP voucher' }
+      e.lines += 1; e.qty += qty; e.value += value
+      excluded.set(k, e)
+      continue
+    }
     const { sku, reason } = resolver.resolve(r.product_name, kind)
     if (!sku) {
       const k = String(r.product_name || '').trim()
@@ -115,7 +128,25 @@ export function prepareLines(raw, resolver, kind, fixAt) {
     }
     lines.push({ sku, key: skuKey(sku), date, month: monthOf(date), name: String(r.product_name || '').trim(), vendor: String(r.vendor_name || '').trim() || '(no vendor)', voucher: String(r.voucher_no || '').trim(), qty, value })
   }
-  return { lines, unmapped: [...unmapped.values()].sort((a, b) => b.value - a.value) }
+  return { lines, unmapped: [...unmapped.values()].sort((a, b) => b.value - a.value), excluded: [...excluded.values()].sort((a, b) => (a.date < b.date ? 1 : -1)) }
+}
+
+// Single purchase lines whose rate is more than 2× or under half the median rate of all the SKU's lines (3+ lines).
+// Not excluded (that would hide real price changes): listed in Gaps so a typing error or a wrong mapping can be fixed.
+export function rateOutliers(lines, hi = 2, lo = 0.5) {
+  const bySku = new Map()
+  for (const l of lines) { if (!bySku.has(l.key)) bySku.set(l.key, []); bySku.get(l.key).push(l) }
+  const med = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2 }
+  const out = []
+  for (const list of bySku.values()) {
+    if (list.length < 3) continue
+    const usual = med(list.map(o => o.value / o.qty))
+    for (const l of list) {
+      const rate = l.value / l.qty, ratio = usual > 0 ? rate / usual : null
+      if (ratio != null && (ratio > hi || ratio < lo)) out.push({ date: l.date, vendor: l.vendor, voucher: l.voucher, name: l.name, sku: l.sku, qty: l.qty, rate, usualRate: usual, ratio })
+    }
+  }
+  return out.sort((a, b) => Math.abs(Math.log(b.ratio)) - Math.abs(Math.log(a.ratio)))
 }
 
 // Per key per month: { qty, value, vendors: Map(vendor → { qty, value }) }.
@@ -166,7 +197,7 @@ const BASIS_RANK = { ledger: 0, carried: 1, master: 2, missing: 3 }
 export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster, bom, itemMaster, sales60, current, startMonth, endMonth, fixAt = null }) {
   const pkgMasterByKey = new Map(pkgMaster.map(p => [skuKey(p.packaging_sku), p]))
   const resolver = buildResolver(mapping, new Set(pkgMasterByKey.keys()))
-  const dom = prepareLines(domesticRaw, resolver, 'product', fixAt)
+  const dom = prepareLines(domesticRaw, resolver, 'product', fixAt, { excludeStockist: true })
   const pkg = prepareLines(packagingRaw, resolver, 'packaging', fixAt)
 
   const dataMonths = [...dom.lines, ...pkg.lines].map(l => l.month).sort()
@@ -265,15 +296,17 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
   rows.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.m < b.m ? -1 : 1))
 
   // Spend per month: mapped vs unmapped (Purchase lines only), for KPIs and the source mix.
-  const spend = new Map(range.map(m => [m, { mapped: 0, unmapped: 0, skus: new Set() }]))
+  const spend = new Map(range.map(m => [m, { mapped: 0, unmapped: 0, excluded: 0, skus: new Set() }]))
   for (const l of dom.lines) { const s = spend.get(l.month); if (s) { s.mapped += l.value; s.skus.add(l.key) } }
   for (const r of domesticRaw) {
     if (String(r.voucher_type || '').trim() !== 'Purchase' || !(Number(r.quantity) > 0)) continue
     const m = monthOf(correctedDate(r.date, r.inserted_at, fixAt))
     const s = spend.get(m)
-    if (s && !resolver.resolve(r.product_name, 'product').sku) s.unmapped += Number(r.line_item_gross_total_exc_gst) || 0
+    if (!s) continue
+    if (isStockistBuyback(r)) s.excluded += Number(r.line_item_gross_total_exc_gst) || 0
+    else if (!resolver.resolve(r.product_name, 'product').sku) s.unmapped += Number(r.line_item_gross_total_exc_gst) || 0
   }
-  const spendByMonth = range.map(m => ({ m, domestic: spend.get(m).mapped, unmappedDomestic: spend.get(m).unmapped, skus: spend.get(m).skus.size }))
+  const spendByMonth = range.map(m => ({ m, domestic: spend.get(m).mapped, unmappedDomestic: spend.get(m).unmapped, excludedDomestic: spend.get(m).excluded, skus: spend.get(m).skus.size }))
 
   // Vendor analysis over the requested range (domestic purchase lines).
   const vend = new Map(), skuVend = new Map()
@@ -348,6 +381,7 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
     gaps: {
       unmappedDomestic: dom.unmapped, unmappedPackaging: pkg.unmapped, soldNoCost, noBom: bomCoverage.filter(x => !x.hasBom && x.revenue60 > 0),
       pkgNotInMaster, pkgNoCost, multiSku: [...resolver.multi.values()],
+      stockistExcluded: dom.excluded, rateOutliers: rateOutliers(dom.lines),
     },
     // Internals for the per-SKU detail call (not sent in the summary).
     _detail: { domLines: dom.lines, cogsAt, packagingFor },

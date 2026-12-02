@@ -250,7 +250,7 @@ export default function ProductCostPage({ onChannelPnl }) {
         })}
         {tableRows.length > nRows && <button type="button" onClick={() => setNRows(n => n + 100)} style={{ minHeight: 44, borderRadius: 12, border: `1px solid ${M.line}`, background: M.card, color: M.green, fontSize: 13.5, fontWeight: 600, fontFamily: 'var(--font)' }}>Show more</button>}
         <div style={{ background: M.card, borderRadius: 14, padding: 12, fontSize: 13, color: M.ink }}>
-          <b>Gaps</b>: {gapSplit.map(([l, n]) => `${l} ${n.toLocaleString('en-IN')}`).join(' · ')}. Packaging BOM covers {d.bomSold.withBom.toLocaleString('en-IN')} of {d.bomSold.sold.toLocaleString('en-IN')} SKUs sold. Full lists on laptop.
+          <b>Gaps</b>: {gapSplit.map(([l, n]) => `${l} ${n.toLocaleString('en-IN')}`).join(' · ')}. Packaging BOM covers {d.bomSold.withBom.toLocaleString('en-IN')} of {d.bomSold.sold.toLocaleString('en-IN')} SKUs sold. {(d.gaps.stockistExcluded || []).length} stockist buy-back vouchers left out; {(d.gaps.rateOutliers || []).length} lines at an unusual rate. Full lists on laptop.
         </div>
         <BottomSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Filters">{filters}</BottomSheet>
         <BottomSheet open={!!pick} onClose={() => setPick(null)} title={pick?.k || ''} subtitle={pick ? `${skus[pick.k]?.name || ''} · ${monthLabel(pick.m)}` : ''}>
@@ -289,6 +289,7 @@ export default function ProductCostPage({ onChannelPnl }) {
               <Legend wrapperStyle={{ fontSize: 12 }} />
               <Bar dataKey="domestic" name="Domestic (mapped)" stackId="s" fill={C.acc} isAnimationActive={false} />
               <Bar dataKey="unmappedDomestic" name="Domestic (unmapped)" stackId="s" fill={C.border2} isAnimationActive={false} />
+              <Bar dataKey="excludedDomestic" name="Stockist buy-backs (excluded)" stackId="s" fill={C.amber.bd} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
           {months.some(m => cov(m).partial) && <div style={{ fontSize: 12, color: C.amber.tx, marginTop: 4 }}>{months.filter(m => cov(m).partial).map(m => `${monthLabel(m)}: ${partialTag(m)}`).join(' · ')}</div>}
@@ -428,6 +429,8 @@ export default function ProductCostPage({ onChannelPnl }) {
               noBomBySub.flatMap((g, i) => g.skus.map(x => ({ 'Sub-category rank': i + 1, 'Sub-category': g.sub, Category: g.cat, 'Sub-category revenue 60d ex-GST': g.revenue60, SKU: x.sku, Name: x.name, 'SKU revenue 60d ex-GST': x.revenue60 })))],
             ['Packaging SKUs bought but not in the packaging master', d.gaps.pkgNotInMaster, r => ({ 'Packaging SKU': r.pkgSku, 'Spend ₹': r.spend, 'Tally names': r.tallyNames }), [{ k: 'pkgSku', l: 'Packaging SKU' }, { k: 'spend', l: 'Spend', num: true, f: r => crore(r.spend) }, { k: 'tallyNames', l: 'Tally names', wrap: true }]],
             ['Packaging SKUs with no ledger and no master cost', d.gaps.pkgNoCost, r => ({ 'Packaging SKU': r.pkgSku, Name: r.name, Type: r.type, 'In a BOM': r.inBom ? 'Yes' : 'No' }), [{ k: 'pkgSku', l: 'Packaging SKU' }, { k: 'name', l: 'Name', wrap: true }, { k: 'inBom', l: 'In a BOM', f: r => (r.inBom ? 'Yes' : 'No') }]],
+            ['Stockist buy-backs (excluded from product cost: vendor is a stockist, or FRP… voucher)', d.gaps.stockistExcluded || [], r => ({ Date: r.date, Vendor: r.vendor, Voucher: r.voucher, Reason: r.reason, Lines: r.lines, Qty: r.qty, 'Value ₹': r.value }), [{ k: 'date', l: 'Date' }, { k: 'vendor', l: 'Vendor', wrap: true }, { k: 'voucher', l: 'Voucher' }, { k: 'lines', l: 'Lines', num: true }, { k: 'value', l: 'Value', num: true, f: r => crore(r.value) }, { k: 'reason', l: 'Why' }]],
+            ['Purchase lines at an unusual rate (over 2× or under half the SKU’s usual rate): check for a typing error or a wrong mapping', d.gaps.rateOutliers || [], r => ({ Date: r.date, Vendor: r.vendor, Voucher: r.voucher, 'Tally name': r.name, SKU: r.sku, Qty: r.qty, Rate: r.rate, 'Usual rate': r.usualRate, 'Times usual': r.ratio }), [{ k: 'date', l: 'Date' }, { k: 'sku', l: 'SKU' }, { k: 'name', l: 'Tally name', wrap: true }, { k: 'vendor', l: 'Vendor', wrap: true }, { k: 'voucher', l: 'Voucher' }, { k: 'rate', l: 'Rate', num: true, f: r => inr(r.rate) }, { k: 'usualRate', l: 'Usual', num: true, f: r => inr(r.usualRate) }, { k: 'ratio', l: '× usual', num: true, f: r => `${r.ratio.toFixed(2)}×` }]],
             ['Names mapped to two SKUs', d.gaps.multiSku, r => ({ 'Tally name': r.name, SKUs: r.skus.join(', '), 'Used for products': r.chosen.product || '', 'Used for packaging': r.chosen.packaging || '' }), [{ k: 'name', l: 'Tally name', wrap: true }, { k: 'skus', l: 'SKUs', f: r => r.skus.join(', ') }, { k: 'chosen', l: 'Used', wrap: true, f: r => Object.entries(r.chosen).map(([a, b]) => `${a}: ${b}`).join(' · ') }]],
           ].map(([title, list, toRow, cols, dlRows]) => (
             <div key={title}>
