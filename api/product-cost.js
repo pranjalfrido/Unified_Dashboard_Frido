@@ -126,7 +126,10 @@ export default async function handler(req, res) {
     const base = await cached('base', () => loadBase(access.token))
     if (!okMonth(endMonth)) {
       // Default end: the latest month with domestic purchase data (dates corrected).
-      endMonth = computeDomestic({ ...base, current: [], startMonth: '2026-04', endMonth: '2026-04', fixAt: PARSER_DATE_FIX_AT }).latestDataMonth || '2026-04'
+      // Default end: the latest COMPLETE month of domestic purchase data (dates corrected). A month whose data stops
+      // before month-end (e.g. Sep 2026, to 15 Sep) is partial and only shown when picked.
+      const probe = await cached('probe', async () => computeDomestic({ ...base, current: [], startMonth: '2026-04', endMonth: '2026-04', fixAt: PARSER_DATE_FIX_AT }))
+      endMonth = probe.latestCompleteMonth || probe.latestDataMonth || '2026-04'
     }
     if (!okMonth(startMonth) || startMonth > endMonth) return res.status(400).json({ error: 'startMonth / endMonth must be YYYY-MM, start ≤ end' })
     const calc = await cached(`calc|${startMonth}|${endMonth}`, async () => {

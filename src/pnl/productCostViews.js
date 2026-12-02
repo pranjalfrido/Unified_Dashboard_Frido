@@ -7,10 +7,12 @@ export const addMonths = (ym, n) => {
   const d = new Date(Date.UTC(y, m - 1 + n, 1))
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
 }
+// Fixed month names: some locales spell September "Sept".
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 export const monthLabel = ym => {
   if (!ym) return ''
   const [y, m] = ym.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' })
+  return `${MONTHS[m - 1]} ${String(y).slice(2)}`
 }
 export const inr = (v, d = 2) => (v == null || !Number.isFinite(Number(v)) ? '—' : `₹${Number(v).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d })}`)
 export const bandLabel = pct => COGS_BANDS.find(b => b.pct === pct)?.label || ''

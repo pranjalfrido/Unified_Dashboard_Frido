@@ -7,7 +7,7 @@ import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import BottomSheet from '../responsive/BottomSheet.jsx'
 import PnlSubPageSwitch from './PnlSubPageSwitch.jsx'
 import { DetailBody, CostWaterfall } from './ProductCostDetail.jsx'
-import { inr, filterRows, kpis, composition, movement, margin, newVsCurrent, packagingBySub, monthLabel, basisOf, packBasisLabel, addMonths } from './productCostViews.js'
+import { MONTHS, inr, filterRows, kpis, composition, movement, margin, newVsCurrent, packagingBySub, monthLabel, basisOf, packBasisLabel, addMonths } from './productCostViews.js'
 
 // P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md, Phase 1: Domestic). Admin-only. Reads /api/product-cost
 // only when this page is open. Nothing here changes any other page's numbers: the P&L keeps product_cogs_monthly.
@@ -43,16 +43,17 @@ function Section({ title, note, action, children, id, collapsible = false, defau
   )
 }
 
-function Tile({ label, value, sub, delta, invert = false, onClick }) {
+function Tile({ label, value, sub, delta, invert = false, onClick, partial }) {
   const good = delta == null ? null : invert ? delta < 0 : delta > 0
   return (
     <button type="button" onClick={onClick} disabled={!onClick} style={{ textAlign: 'left', background: C.card, border: `1px solid ${C.border}`, borderRadius: C.r.md, padding: '12px 14px', cursor: onClick ? 'pointer' : 'default', fontFamily: 'var(--font)', minWidth: 0, boxShadow: C.sh1 }}>
       <div style={{ fontSize: 12, fontWeight: 600, color: C.t2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</div>
+      {partial && <div style={{ fontSize: 12, fontWeight: 600, color: C.amber.tx }}>{partial}</div>}
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
         <span style={{ fontSize: 20, fontWeight: 600, color: C.t1, fontVariantNumeric: 'tabular-nums' }}>{value}</span>
         {delta != null && Number.isFinite(delta) && <span style={{ fontSize: 12, fontWeight: 700, color: delta === 0 ? C.t3 : good ? C.green.tx : C.red.tx }}>{delta > 0 ? '▲' : delta < 0 ? '▼' : ''}{Math.abs(delta * 100).toFixed(1)}%</span>}
       </div>
-      {sub && <div style={{ fontSize: 12, color: C.t3, marginTop: 2 }}>{sub}</div>}
+      {sub && <div style={{ fontSize: 12, color: C.t3, marginTop: 2, whiteSpace: 'normal' }}>{sub}</div>}
     </button>
   )
 }
@@ -117,7 +118,27 @@ export default function ProductCostPage({ onChannelPnl }) {
   const skus = d?.skus || {}
   const rowsAll = useMemo(() => (d ? filterRows(d.rows, skus, { ...f, month: null }) : []), [d, f]) // eslint-disable-line react-hooks/exhaustive-deps -- skus comes from d
   const monthRows = useMemo(() => rowsAll.filter(r => r.m === tableMonth), [rowsAll, tableMonth])
-  const gapsCount = d ? d.gaps.unmappedDomestic.length + d.gaps.soldNoCost.length + d.gaps.pkgNotInMaster.length + d.gaps.pkgNoCost.length + d.gaps.multiSku.length : 0
+  // Open gaps by type (the tile shows the split): unmapped names, sold with no cost, no BOM, packaging with no cost, two SKUs.
+  const gapSplit = d ? [
+    ['Unmapped names', d.gaps.unmappedDomestic.length + d.gaps.unmappedPackaging.length],
+    ['Sold, no cost', d.gaps.soldNoCost.length],
+    ['No BOM', d.gaps.noBom.length],
+    ['Packaging, no cost', d.gaps.pkgNoCost.length],
+    ['Two SKUs', d.gaps.multiSku.length],
+  ] : []
+  const gapsCount = gapSplit.reduce((a, [, n]) => a + n, 0)
+  // No-BOM SKUs grouped by sub-category, ranked by last-60-day revenue (where to enter BOMs first).
+  const noBomBySub = useMemo(() => {
+    if (!d) return []
+    const by = new Map()
+    for (const x of d.gaps.noBom) {
+      const k = x.sub || '(no sub-category)'
+      const e = by.get(k) || { sub: k, cat: x.cat, skus: [], revenue60: 0 }
+      e.skus.push(x); e.revenue60 += x.revenue60 || 0
+      by.set(k, e)
+    }
+    return [...by.values()].map(e => ({ ...e, skus: e.skus.sort((a, b) => b.revenue60 - a.revenue60) })).sort((a, b) => b.revenue60 - a.revenue60)
+  }, [d])
   const k = useMemo(() => (d ? kpis(rowsAll, skus, d.spendByMonth, d.endMonth, gapsCount) : null), [d, rowsAll, gapsCount]) // eslint-disable-line react-hooks/exhaustive-deps
   const comp = useMemo(() => composition(monthRows, skus), [monthRows]) // eslint-disable-line react-hooks/exhaustive-deps
   const mv = useMemo(() => movement(monthRows, skus), [monthRows]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -158,13 +179,19 @@ export default function ProductCostPage({ onChannelPnl }) {
   if (!d) return null
 
   const months = d.range
+  // Partial months: the latest data month when its data stops before month-end, and any month after the data.
+  const cov = m => d.coverage?.[m] || { partial: false }
+  const partialTag = m => { const c = cov(m); if (!c.partial) return ''; if (c.noData) return 'no purchase data'; const [, mm, dd] = c.lastDate.split('-'); return `partial (to ${+dd} ${MONTHS[+mm - 1]})` }
+  const mLabel = m => (cov(m).partial ? `${monthLabel(m)} · ${partialTag(m)}` : monthLabel(m))
+  const endPartial = cov(d.endMonth).partial, tablePartial = cov(tableMonth).partial
+  const noDelta = v => (endPartial ? null : v)
   const monthOpts = []
   for (let m = FIRST_MONTH; m <= addMonths(d.latestDataMonth || d.endMonth, 2); m = addMonths(m, 1)) monthOpts.push(m)
 
   const filters = (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
       <label style={{ fontSize: 12, color: C.t3 }}>From <select style={sel} value={range.start} onChange={e => setRange(r => ({ ...r, start: e.target.value }))}>{monthOpts.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</select></label>
-      <label style={{ fontSize: 12, color: C.t3 }}>To <select style={sel} value={d.endMonth} onChange={e => setRange(r => ({ ...r, end: e.target.value }))}>{monthOpts.filter(m => m >= range.start).map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</select></label>
+      <label style={{ fontSize: 12, color: C.t3 }}>To <select style={sel} value={d.endMonth} onChange={e => setRange(r => ({ ...r, end: e.target.value }))}>{monthOpts.filter(m => m >= range.start).map(m => <option key={m} value={m}>{monthLabel(m)}{m === d.latestDataMonth && d.lastDataDate && m === d.lastDataDate.slice(0, 7) && d.latestCompleteMonth !== m ? ' (partial)' : m > d.latestDataMonth ? ' (no data)' : ''}</option>)}</select></label>
       <div role="group" aria-label="Source" style={{ display: 'flex', gap: 4 }}>
         {[['domestic', 'Domestic'], ['import', 'Import'], ['inhouse', 'In-house']].map(([id, l]) => (
           <button key={id} type="button" aria-pressed={f.source === id} disabled={id !== 'domestic'} title={id !== 'domestic' ? 'Not available yet' : undefined}
@@ -181,12 +208,12 @@ export default function ProductCostPage({ onChannelPnl }) {
 
   const tiles = k && (
     <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr 1fr' : 'repeat(6, minmax(0,1fr))', gap: 10 }}>
-      <Tile label={`Purchase spend · ${monthLabel(d.endMonth)}`} value={crore(k.spend.value)} delta={k.spend.delta} sub="Domestic · Import & In-house soon" />
-      <Tile label="SKUs costed" value={k.skus.value.toLocaleString('en-IN')} delta={k.skus.prev ? (k.skus.value - k.skus.prev) / k.skus.prev : null} sub={`vs ${k.skus.prev.toLocaleString('en-IN')} in ${monthLabel(addMonths(d.endMonth, -1))}`} />
-      <Tile label="Purchase value mapped to a SKU" value={pctTxt(k.mapped.value)} delta={k.mapped.value != null && k.mapped.prev ? k.mapped.value - k.mapped.prev : null} sub="Domestic, this month" />
-      <Tile label="Avg COGS change vs last month" value={pctTxt(k.avgCogs.delta)} delta={k.avgCogs.delta} invert sub={`${k.avgCogs.n} SKUs, sales-weighted`} />
-      <Tile label="COGS % of selling price" value={pctTxt(k.cogsPct.value)} delta={k.cogsPct.value != null && k.cogsPct.prev ? k.cogsPct.value - k.cogsPct.prev : null} invert sub="Sales-weighted, last 60 days ASP" />
-      <Tile label="Open gaps" value={gapsCount.toLocaleString('en-IN')} sub="See Gaps below" onClick={() => document.getElementById('pc-gaps')?.scrollIntoView({ behavior: 'smooth' })} />
+      <Tile label={`Purchase spend · ${monthLabel(d.endMonth)}`} partial={partialTag(d.endMonth)} value={crore(k.spend.value)} delta={noDelta(k.spend.delta)} sub={endPartial ? 'Not compared: partial month' : 'Domestic · Import & In-house soon'} />
+      <Tile label="SKUs costed" partial={partialTag(d.endMonth)} value={k.skus.value.toLocaleString('en-IN')} delta={noDelta(k.skus.prev ? (k.skus.value - k.skus.prev) / k.skus.prev : null)} sub={endPartial ? 'Not compared: partial month' : `vs ${k.skus.prev.toLocaleString('en-IN')} in ${monthLabel(addMonths(d.endMonth, -1))}`} />
+      <Tile label="Purchase value mapped to a SKU" partial={partialTag(d.endMonth)} value={pctTxt(k.mapped.value)} delta={noDelta(k.mapped.value != null && k.mapped.prev ? k.mapped.value - k.mapped.prev : null)} sub={`Domestic, ${monthLabel(d.endMonth)}`} />
+      <Tile label="Avg COGS change vs last month" partial={partialTag(d.endMonth)} value={endPartial ? '—' : pctTxt(k.avgCogs.delta)} delta={noDelta(k.avgCogs.delta)} invert sub={endPartial ? 'Not compared: partial month' : `${k.avgCogs.n} SKUs, sales-weighted`} />
+      <Tile label="COGS % of selling price" partial={partialTag(d.endMonth)} value={pctTxt(k.cogsPct.value)} delta={noDelta(k.cogsPct.value != null && k.cogsPct.prev ? k.cogsPct.value - k.cogsPct.prev : null)} invert sub="Sales-weighted, last 60 days ASP" />
+      <Tile label="Open gaps" value={gapsCount.toLocaleString('en-IN')} sub={<span style={{ display: 'grid', gap: 1 }}>{gapSplit.map(([l, n]) => <span key={l} style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}><span>{l}</span><b style={{ fontWeight: 600, color: C.t2 }}>{n.toLocaleString('en-IN')}</b></span>)}</span>} onClick={() => document.getElementById('pc-gaps')?.scrollIntoView({ behavior: 'smooth' })} />
     </div>
   )
 
@@ -195,6 +222,9 @@ export default function ProductCostPage({ onChannelPnl }) {
   // ── Phone: KPIs, SKU cards, gaps summary. Filters in a bottom sheet. ──
   if (phone) {
     return (
+      // Own scroll container, like Channel-wise P&L: the app shell's content area does not scroll by itself.
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
+      <div className="page-scroll pc-scroll" style={{ padding: 0 }}>
       <div style={{ padding: '12px 12px calc(80px + var(--safe-bottom))', display: 'grid', gap: 12, background: M.bg }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: 13, color: M.muted }}>{monthLabel(d.startMonth)} – {monthLabel(d.endMonth)} · Domestic</span>
@@ -202,9 +232,9 @@ export default function ProductCostPage({ onChannelPnl }) {
         </div>
         {tiles}
         <div style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
-          {months.map(m => <button key={m} type="button" aria-pressed={m === tableMonth} onClick={() => setTableMonth(m)} style={{ flex: '0 0 auto', fontSize: 13, minHeight: 32, padding: '0 12px', borderRadius: 999, border: `1px solid ${m === tableMonth ? M.green : M.line}`, background: m === tableMonth ? M.green : M.card, color: m === tableMonth ? M.onGreen : M.ink, fontFamily: 'var(--font)' }}>{monthLabel(m)}</button>)}
+          {months.map(m => <button key={m} type="button" aria-pressed={m === tableMonth} onClick={() => setTableMonth(m)} style={{ flex: '0 0 auto', fontSize: 13, minHeight: 32, padding: '0 12px', borderRadius: 999, border: `1px solid ${m === tableMonth ? M.green : M.line}`, background: m === tableMonth ? M.green : M.card, color: m === tableMonth ? M.onGreen : M.ink, fontFamily: 'var(--font)' }}>{monthLabel(m)}{cov(m).partial ? ` · ${cov(m).noData ? 'no data' : 'partial'}` : ''}</button>)}
         </div>
-        <div style={{ fontSize: 13, color: M.muted }}>{tableRows.length.toLocaleString('en-IN')} SKUs · sorted by sales</div>
+        <div style={{ fontSize: 13, color: M.muted }}>{tableRows.length.toLocaleString('en-IN')} SKUs · sorted by sales{tablePartial ? ` · ${monthLabel(tableMonth)} ${partialTag(tableMonth)}` : ''}</div>
         {tableRows.slice(0, nRows).map(r => {
           const s = skus[r.k] || {}
           return (
@@ -220,18 +250,23 @@ export default function ProductCostPage({ onChannelPnl }) {
         })}
         {tableRows.length > nRows && <button type="button" onClick={() => setNRows(n => n + 100)} style={{ minHeight: 44, borderRadius: 12, border: `1px solid ${M.line}`, background: M.card, color: M.green, fontSize: 13.5, fontWeight: 600, fontFamily: 'var(--font)' }}>Show more</button>}
         <div style={{ background: M.card, borderRadius: 14, padding: 12, fontSize: 13, color: M.ink }}>
-          <b>Gaps</b>: {d.gaps.unmappedDomestic.length} unmapped Tally names · {d.gaps.soldNoCost.length} sold SKUs with no cost · {d.gaps.noBom.length} sold SKUs with no BOM. Full lists on laptop.
+          <b>Gaps</b>: {gapSplit.map(([l, n]) => `${l} ${n.toLocaleString('en-IN')}`).join(' · ')}. Packaging BOM covers {d.bomSold.withBom.toLocaleString('en-IN')} of {d.bomSold.sold.toLocaleString('en-IN')} SKUs sold. Full lists on laptop.
         </div>
         <BottomSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Filters">{filters}</BottomSheet>
         <BottomSheet open={!!pick} onClose={() => setPick(null)} title={pick?.k || ''} subtitle={pick ? `${skus[pick.k]?.name || ''} · ${monthLabel(pick.m)}` : ''}>
           {pick && <DetailBody sku={pick.k} month={pick.m} row={pickedRow} skuInfo={skus[pick.k]} />}
         </BottomSheet>
       </div>
+      </div>
+      </div>
     )
   }
 
   // ── Laptop ──
   return (
+    // Own scroll container, like Channel-wise P&L (PnLPage's .page-scroll): the content area does not scroll by itself.
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
+    <div className="page-scroll pc-scroll" style={{ padding: 0 }}>
     <div style={{ padding: '18px 24px 40px', display: 'grid', gap: 16, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <PnlSubPageSwitch active="product-cost" onChannel={onChannelPnl} />
@@ -246,7 +281,7 @@ export default function ProductCostPage({ onChannelPnl }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,3fr) minmax(0,2fr)', gap: 16 }}>
         <Section title="Source mix" note="Purchase spend ₹ by month, mapped to a SKU">
           <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={d.spendByMonth.map(x => ({ ...x, label: monthLabel(x.m) }))} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
+            <BarChart data={d.spendByMonth.map(x => ({ ...x, label: cov(x.m).partial ? `${monthLabel(x.m)} (partial)` : monthLabel(x.m) }))} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
               <CartesianGrid vertical={false} stroke={C.border} />
               <XAxis dataKey="label" tick={{ fontSize: 12, fill: C.t3 }} />
               <YAxis tick={{ fontSize: 12, fill: C.t3 }} width={60} tickFormatter={v => `${(v / 1e7).toFixed(1)} Cr`} />
@@ -256,9 +291,10 @@ export default function ProductCostPage({ onChannelPnl }) {
               <Bar dataKey="unmappedDomestic" name="Domestic (unmapped)" stackId="s" fill={C.border2} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
+          {months.some(m => cov(m).partial) && <div style={{ fontSize: 12, color: C.amber.tx, marginTop: 4 }}>{months.filter(m => cov(m).partial).map(m => `${monthLabel(m)}: ${partialTag(m)}`).join(' · ')}</div>}
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}><NotYet what="Import" /><NotYet what="In-house" /></div>
         </Section>
-        <Section title={`COGS composition · ${monthLabel(tableMonth)}`} note="Share of COGS, sales-weighted">
+        <Section title={`COGS composition · ${mLabel(tableMonth)}`} note="Share of COGS, sales-weighted">
           {comp ? (<>
             <div style={{ display: 'flex', height: 26, borderRadius: 6, overflow: 'hidden', marginBottom: 10 }}>
               {[['product', 'Product', C.acc], ['packaging', 'Packaging', C.acs], ['dexp', 'Direct expense', C.amber.bd]].map(([key, l, col]) => <div key={key} title={`${l} ${pctTxt(comp[key])}`} style={{ width: `${comp[key] * 100}%`, background: col }} />)}
@@ -267,6 +303,9 @@ export default function ProductCostPage({ onChannelPnl }) {
               <div key={l} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, padding: '3px 0', color: v == null ? C.t3 : C.t1 }}><span>{l}</span><span>{v == null ? 'Not available yet' : pctTxt(v)}</span></div>
             ))}
           </>) : <div style={{ fontSize: 12.5, color: C.t3 }}>No rows for this month.</div>}
+          <div style={{ fontSize: 12.5, color: C.t2, marginTop: 10, paddingTop: 8, borderTop: `1px solid ${C.border}` }}>
+            Packaging BOM covers <b>{d.bomSold.withBom.toLocaleString('en-IN')}</b> of <b>{d.bomSold.sold.toLocaleString('en-IN')}</b> SKUs sold (last 60 days). The rest have packaging ₹0 here.
+          </div>
         </Section>
       </div>
 
@@ -274,9 +313,9 @@ export default function ProductCostPage({ onChannelPnl }) {
         <CostWaterfall row={pickedRow} />
       </Section>
 
-      <Section title={`SKU cost table · ${monthLabel(tableMonth)}`} note={`${monthRows.length.toLocaleString('en-IN')} SKUs · click a row for purchase lines, BOM and trend`}
+      <Section title={`SKU cost table · ${mLabel(tableMonth)}`} note={`${monthRows.length.toLocaleString('en-IN')} SKUs · click a row for purchase lines, BOM and trend`}
         action={<div style={{ display: 'flex', gap: 8 }}>
-          <select style={sel} value={tableMonth} onChange={e => { setTableMonth(e.target.value); setNRows(100) }} aria-label="Month">{months.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</select>
+          <select style={sel} value={tableMonth} onChange={e => { setTableMonth(e.target.value); setNRows(100) }} aria-label="Month">{months.map(m => <option key={m} value={m}>{mLabel(m)}</option>)}</select>
           <button type="button" style={{ ...sel, cursor: 'pointer' }} onClick={() => download(`product_cost_${d.startMonth}_${d.endMonth}`, rowsAll.map(sheetRow))}>Download Excel (all months)</button>
         </div>}>
         <div style={{ overflow: 'auto', maxHeight: 560 }}>
@@ -297,7 +336,7 @@ export default function ProductCostPage({ onChannelPnl }) {
                     <td style={td} title={s.name}><b>{r.k}</b></td><td style={{ ...td, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }} title={s.sub}>{s.sub || '—'}</td><td style={td}>Domestic</td>
                     <td style={num}>{r.qty ? fmtQty(r.qty) : '—'}</td><td style={num}>{inr(r.rate)}</td><td style={{ ...num, color: C.t3 }}>—</td>
                     <td style={num}>{inr(r.pack)}</td><td style={num}>{r.band != null ? `${+(r.band * 100).toFixed(1)}%` : '—'}</td><td style={num}>{inr(r.dexp)}</td><td style={{ ...num, fontWeight: 700 }}>{inr(r.cogs)}</td>
-                    <td style={num}>{inr(r.prev)}</td><td style={{ ...num, color: dp > 0.001 ? C.red.tx : dp < -0.001 ? C.green.tx : C.t3 }}>{pctTxt(dp)}</td>
+                    <td style={num}>{inr(r.prev)}</td><td style={{ ...num, color: tablePartial ? C.t3 : dp > 0.001 ? C.red.tx : dp < -0.001 ? C.green.tx : C.t3 }} title={tablePartial ? 'Not compared: partial month' : undefined}>{tablePartial ? '—' : pctTxt(dp)}</td>
                     <td style={num}>{inr(r.cur)}</td><td style={{ ...num, color: vp == null ? C.t3 : Math.abs(vp) > 0.05 ? C.amber.tx : C.t2 }}>{pctTxt(vp)}</td>
                     <td style={td}><div style={{ display: 'flex', gap: 4 }}><Badge kind={r.rb}>{basisOf(r).label}</Badge><Badge kind={r.pb}>{packBasisLabel(r.pb)}</Badge></div></td>
                     <td style={num}>{s.rev60 ? crore(s.rev60) : '—'}</td>
@@ -317,8 +356,8 @@ export default function ProductCostPage({ onChannelPnl }) {
         </div>}
       </Section>
 
-      <Section title={`Cost movement · ${monthLabel(tableMonth)} vs ${monthLabel(addMonths(tableMonth, -1))}`} note="Top 10 COGS increases and decreases, with the main cause">
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+      <Section title={`Cost movement · ${mLabel(tableMonth)} vs ${monthLabel(addMonths(tableMonth, -1))}`} note="Top 10 COGS increases and decreases, with the main cause">
+        {tablePartial ? <div style={{ fontSize: 12.5, color: C.t3 }}>Not compared: {monthLabel(tableMonth)} is {partialTag(tableMonth)}. Pick a complete month in the SKU table.</div> : <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
           {[['Increases', mv.up], ['Decreases', mv.down]].map(([t, list]) => (
             <div key={t}><div style={{ fontSize: 12.5, fontWeight: 700, color: C.t2, marginBottom: 6 }}>{t}</div>
               <SimpleTable rows={list} max={10} onRow={openSku} cols={[
@@ -326,7 +365,7 @@ export default function ProductCostPage({ onChannelPnl }) {
                 { k: 'dPct', l: 'Δ%', num: true, f: r => <span style={{ color: r.d > 0 ? C.red.tx : C.green.tx }}>{pctTxt(r.dPct)}</span> }, { k: 'cause', l: 'Main cause' }]} />
             </div>
           ))}
-        </div>
+        </div>}
       </Section>
 
       <Section title="Vendor analysis" note={`Domestic purchases ${monthLabel(d.startMonth)} – ${monthLabel(d.endMonth)}`}>
@@ -384,15 +423,17 @@ export default function ProductCostPage({ onChannelPnl }) {
             ['Unmapped Tally names: domestic (left out of COGS)', d.gaps.unmappedDomestic, r => ({ 'Tally name': r.name, Reason: r.reason, 'Value ₹': r.value, Qty: r.qty, Lines: r.lines, 'Last purchase': r.lastDate }), [{ k: 'name', l: 'Tally name', wrap: true }, { k: 'value', l: 'Value', num: true, f: r => crore(r.value) }, { k: 'lastDate', l: 'Last purchase' }]],
             ['Unmapped Tally names: packaging', d.gaps.unmappedPackaging, r => ({ 'Tally name': r.name, Reason: r.reason, 'Value ₹': r.value, Qty: r.qty, 'Last purchase': r.lastDate }), [{ k: 'name', l: 'Tally name', wrap: true }, { k: 'value', l: 'Value', num: true, f: r => crore(r.value) }, { k: 'lastDate', l: 'Last purchase' }]],
             ['SKUs sold in the last 60 days with no cost (not bought domestically)', d.gaps.soldNoCost, r => ({ SKU: r.sku, Name: r.name, Category: r.cat, 'Sub-category': r.sub, 'Revenue 60d ex-GST': r.revenue60, 'Units 60d': r.qty60, 'Current P&L COGS': r.current }), [{ k: 'sku', l: 'SKU', f: r => <span title={r.name}>{r.sku}</span> }, { k: 'sub', l: 'Sub-category', wrap: true }, { k: 'revenue60', l: 'Revenue 60d', num: true, f: r => crore(r.revenue60) }]],
-            ['Product SKUs with no packaging BOM, by sales', d.gaps.noBom, r => ({ SKU: r.sku, Name: r.name, 'Sub-category': r.sub, 'Revenue 60d ex-GST': r.revenue60 }), [{ k: 'sku', l: 'SKU', f: r => <span title={r.name}>{r.sku}</span> }, { k: 'sub', l: 'Sub-category', wrap: true }, { k: 'revenue60', l: 'Revenue 60d', num: true, f: r => crore(r.revenue60) }]],
+            [`Product SKUs with no packaging BOM (${d.gaps.noBom.length.toLocaleString('en-IN')} SKUs), by sub-category, ranked by last-60-day revenue: sub-categories`, noBomBySub, null,
+              [{ k: 'sub', l: 'Sub-category', wrap: true }, { k: 'cat', l: 'Category' }, { k: 'n', l: 'SKUs without BOM', num: true, f: r => r.skus.length }, { k: 'revenue60', l: 'Revenue 60d', num: true, f: r => crore(r.revenue60) }, { k: 'top', l: 'Top SKUs', wrap: true, f: r => r.skus.slice(0, 3).map(x => x.sku).join(', ') }],
+              noBomBySub.flatMap((g, i) => g.skus.map(x => ({ 'Sub-category rank': i + 1, 'Sub-category': g.sub, Category: g.cat, 'Sub-category revenue 60d ex-GST': g.revenue60, SKU: x.sku, Name: x.name, 'SKU revenue 60d ex-GST': x.revenue60 })))],
             ['Packaging SKUs bought but not in the packaging master', d.gaps.pkgNotInMaster, r => ({ 'Packaging SKU': r.pkgSku, 'Spend ₹': r.spend, 'Tally names': r.tallyNames }), [{ k: 'pkgSku', l: 'Packaging SKU' }, { k: 'spend', l: 'Spend', num: true, f: r => crore(r.spend) }, { k: 'tallyNames', l: 'Tally names', wrap: true }]],
             ['Packaging SKUs with no ledger and no master cost', d.gaps.pkgNoCost, r => ({ 'Packaging SKU': r.pkgSku, Name: r.name, Type: r.type, 'In a BOM': r.inBom ? 'Yes' : 'No' }), [{ k: 'pkgSku', l: 'Packaging SKU' }, { k: 'name', l: 'Name', wrap: true }, { k: 'inBom', l: 'In a BOM', f: r => (r.inBom ? 'Yes' : 'No') }]],
             ['Names mapped to two SKUs', d.gaps.multiSku, r => ({ 'Tally name': r.name, SKUs: r.skus.join(', '), 'Used for products': r.chosen.product || '', 'Used for packaging': r.chosen.packaging || '' }), [{ k: 'name', l: 'Tally name', wrap: true }, { k: 'skus', l: 'SKUs', f: r => r.skus.join(', ') }, { k: 'chosen', l: 'Used', wrap: true, f: r => Object.entries(r.chosen).map(([a, b]) => `${a}: ${b}`).join(' · ') }]],
-          ].map(([title, list, toRow, cols]) => (
+          ].map(([title, list, toRow, cols, dlRows]) => (
             <div key={title}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                 <b style={{ fontSize: 12.5, color: C.t2 }}>{title} · {list.length.toLocaleString('en-IN')}</b>
-                <button type="button" style={{ ...sel, cursor: 'pointer' }} onClick={() => download(`gaps_${title.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 40)}`, list.map(toRow))}>Download</button>
+                <button type="button" style={{ ...sel, cursor: 'pointer' }} onClick={() => download(`gaps_${title.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 40)}`, dlRows || list.map(toRow))}>Download</button>
               </div>
               <SimpleTable rows={list} cols={cols} max={8} />
             </div>
@@ -400,6 +441,8 @@ export default function ProductCostPage({ onChannelPnl }) {
           <div><b style={{ fontSize: 12.5, color: C.t2 }}>Unallocated import charges</b><div style={{ marginTop: 6 }}><NotYet what="Import (Phase 2)" /></div></div>
         </div>
       </Section>
+    </div>
+    </div>
     </div>
   )
 }

@@ -173,6 +173,19 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
   const latestDataMonth = dom.lines.map(l => l.month).sort().at(-1) || null
   const lastMonth = [endMonth, dataMonths.at(-1)].filter(Boolean).sort().at(-1)
   const range = startMonth && endMonth ? monthsBetween(startMonth, endMonth) : []
+  // Data coverage: the last (corrected) date in the domestic ledger, any voucher type. The latest data month is
+  // partial when its data ends before month-end; months after it have no purchase data at all. Earlier months are
+  // complete (later data exists).
+  let lastDataDate = null
+  for (const r of domesticRaw) { const d = correctedDate(r.date, r.inserted_at, fixAt); if (d && (!lastDataDate || d > lastDataDate)) lastDataDate = d }
+  const monthEnd = ym => addDays(`${addMonths(ym, 1)}-01`, -1)
+  const coverage = {}
+  for (const m of range) {
+    if (!lastDataDate || m > monthOf(lastDataDate)) coverage[m] = { partial: true, noData: true, lastDate: lastDataDate }
+    else if (m === monthOf(lastDataDate) && lastDataDate < monthEnd(m)) coverage[m] = { partial: true, noData: false, lastDate: lastDataDate }
+    else coverage[m] = { partial: false }
+  }
+  const latestCompleteMonth = lastDataDate ? (lastDataDate < monthEnd(monthOf(lastDataDate)) ? addMonths(monthOf(lastDataDate), -1) : monthOf(lastDataDate)) : null
 
   // Packaging cost per packaging SKU per month.
   const pkgMonthly = monthly(pkg.lines)
@@ -327,9 +340,11 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
   }).sort((a, b) => (b.inBom - a.inBom) || String(a.pkgSku).localeCompare(String(b.pkgSku)))
 
   return {
-    rows, skus, range, latestDataMonth, spendByMonth,
+    rows, skus, range, latestDataMonth, latestCompleteMonth, lastDataDate, coverage, spendByMonth,
     vendors, multiVendor: multiVendor.slice(0, 200), singleVendor: singleVendor.slice(0, 200),
     packagingTop, bomCoverage: bomCoverage.slice(0, 500),
+    // Product SKUs sold in the last 60 days (revenue > 0) and how many of them have a packaging BOM.
+    bomSold: { sold: bomCoverage.filter(x => x.revenue60 > 0).length, withBom: bomCoverage.filter(x => x.revenue60 > 0 && x.hasBom).length },
     gaps: {
       unmappedDomestic: dom.unmapped, unmappedPackaging: pkg.unmapped, soldNoCost, noBom: bomCoverage.filter(x => !x.hasBom && x.revenue60 > 0),
       pkgNotInMaster, pkgNoCost, multiSku: [...resolver.multi.values()],

@@ -125,6 +125,15 @@ describe('domestic COGS end to end', () => {
     expect(row('FR-NP1', '2026-05').cur).toBe(60)
     expect(row('FR-NP1', '2026-06').prev).toBeCloseTo(row('FR-NP1', '2026-05').cogs, 4)
   })
+  it('marks the latest data month partial and the months after it as no data', () => {
+    // last stored date 2026-05-09 → corrected 10 May: May is partial, June has no data, April is the latest complete month
+    expect(out.coverage['2026-05']).toMatchObject({ partial: true, noData: false, lastDate: '2026-05-10' })
+    expect(out.coverage['2026-06']).toMatchObject({ partial: true, noData: true })
+    expect(out.latestCompleteMonth).toBe('2026-04')
+  })
+  it('counts sold SKUs with a packaging BOM', () => {
+    expect(out.bomSold).toEqual({ sold: 2, withBom: 1 })
+  })
   it('lists gaps', () => {
     expect(out.gaps.unmappedDomestic.map(u => u.name)).toEqual(['Seat Cover'])
     expect(out.gaps.soldNoCost.map(g => g.key)).toEqual(['FR-XX9'])
