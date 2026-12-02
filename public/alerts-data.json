@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T05:08:01.118Z",
+  "generatedAt": "2026-12-02T06:08:08.459Z",
   "logistics": {
     "windowStart": "2026-11-11",
     "windowEnd": "2026-11-17",
@@ -16,7 +16,7 @@
     "windowStart": "2026-11-12",
     "windowEnd": "2026-11-18",
     "rangeLabel": "Orders 12–18 Nov",
-    "gross": 61068071.32999965,
+    "gross": 61068071.329999655,
     "cancelPct": 5.05,
     "rtoPct": 8.92,
     "cirPct": 5.84,
