@@ -28,6 +28,7 @@ Each dashboard tab has its own API endpoint. The frontend sends `{ start, end, .
 ### API files (`api/`)
 - `_bq.js` — BigQuery client singleton (`getBQ()`) + `buildQuery()` which constructs the base CTE for the sales fact table with all filter logic. **All sales/ads queries go through this.**
 - `_db.js` — Postgres pool (currently unused by active routes)
+- `_adsSplit.js` — `withAdsSplit()`: campaigns mapped to several products (comma list in the campaign master's product_name) are split per product — Amazon SP/SD by the row's ASIN, otherwise by that day's sales share on the same channel (7-day, then equal fallback). Used by every ads query that breaks spend down by product/category (bq.js + scripts/generate-ads-cache.mjs); total-only queries read the fact table directly. Checks: `scripts/ads-split/`.
 - `_inventory_shared.js` — Pure JS utility functions for inventory calculations (DOI, stock status, dead stock). No BQ calls.
 - `bq.js` — Sales & Ads tab. Sends courier/shipmentType/category filters to BQ; zone/payment/state/city are filtered client-side in `App.jsx`.
 - `logistics.js` — Single massive BQ query with ~28 CTEs. Date filter uses `DATE(created_at)`. The `all_channels` CTE was removed — channels now come from `base` to avoid a second full table scan.
