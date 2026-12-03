@@ -63,7 +63,7 @@ export function Drawer({ open, onClose, title, sub, children, width = '40%' }) {
           <div style={{ minWidth: 0 }}><div style={{ ...T15, fontSize: 16 }}>{title}</div>{sub && <div style={{ ...muted, marginTop: 2 }}>{sub}</div>}</div>
           <button type="button" onClick={onClose} aria-label="Close" style={{ border: `1px solid ${C.border}`, background: C.card, borderRadius: 8, padding: '4px 10px', cursor: 'pointer', color: C.t2, fontSize: 13 }}>✕</button>
         </div>
-        <div style={{ flex: 1, overflow: 'auto', padding: '16px 20px 32px' }}>{children}</div>
+        <div style={{ flex: 1, overflow: 'auto', padding: '16px 20px 32px', minWidth: 0 }}>{children}</div>
       </div>
     </div>, document.body)
 }
@@ -439,7 +439,7 @@ export function GapList({ list, cols, toRow, name }) {
   const th = { position: 'sticky', top: 0, background: C.card, fontSize: 11.5, fontWeight: 700, color: C.t3, padding: '7px 8px', borderBottom: `1px solid ${C.border}`, whiteSpace: 'nowrap', cursor: 'pointer' }
   const td = { fontSize: 12.5, color: C.t1, padding: '6px 8px', borderBottom: `1px solid ${C.border}`, verticalAlign: 'top', fontVariantNumeric: 'tabular-nums' }
   return (
-    <div style={{ display: 'grid', gap: 10 }}>
+    <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <div style={{ display: 'flex', gap: 8 }}>
         <input type="search" value={q} onChange={e => { setQ(e.target.value); setPage(0) }} placeholder="Search this list" style={{ flex: 1, fontSize: 12.5, padding: '6px 10px', border: `1px solid ${C.border2}`, borderRadius: 8, background: C.card, color: C.t1 }} />
         <button type="button" onClick={() => download(`gaps_${name}`, rows.map(toRow))} style={{ fontSize: 12.5, padding: '5px 10px', borderRadius: 8, border: `1px solid ${C.border2}`, background: C.card, cursor: 'pointer', color: C.t1 }}>Download</button>

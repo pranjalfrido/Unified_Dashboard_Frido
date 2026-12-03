@@ -157,7 +157,7 @@ export function SkuDetail({ source = 'domestic', sku, month, row, skuInfo }) {
   const asp = skuInfo?.qty60 > 0 ? skuInfo.rev60 / skuInfo.qty60 : null
   const pct = asp && row ? row.cogs / asp : null
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
+    <div style={{ display: 'grid', gap: 18, gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <div>
         <div style={H}>COGS build-up · {monthLabel(month)} <span style={{ fontWeight: 400, color: C.t3 }}>{row ? `· ${basisOf(row).label} · ${packBasisLabel(row.pb)}${row.band != null ? ` · band ${bandLabel(row.band)}` : ''}` : ''}</span></div>
         <BuildUpBar row={row} />
@@ -185,7 +185,7 @@ export function ShipmentDetail({ id, base }) {
   if (loading) return <div style={T}>Loading shipment…</div>
   if (error || !data) return <div style={{ ...T, color: C.red.tx }}>{error || 'Not found'}</div>
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
+    <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <div style={{ fontSize: 12.5, color: C.t2 }}>{data.vendor} · ${Math.round(data.usd).toLocaleString('en-IN')} × {data.roe?.toFixed(2)} = goods {total(data.goods)} · duty {total(data.duty)} · freight {total(data.freight)} · CHA {total(data.cha)} · landed ÷ goods {(data.landed / data.goods).toFixed(3)}× · <b>{data.status === 'pending' ? 'charges pending' : data.status}</b></div>
       <div>
         <div style={H}>Lines</div>
