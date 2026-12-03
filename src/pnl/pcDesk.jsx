@@ -457,14 +457,15 @@ function VendorSpend({ vendors, single, singleTop }) {
 // cards: gap cards sorted by ₹ (server); extra: cards shown first (e.g. Import reconciliation). Up to 8; the 8th is
 // "N more" when there are more, opening the rest in the drawer.
 function HealthCard({ c, onOpen }) {
-  const n = c.value ? `${c.count.toLocaleString('en-IN')} ${c.kind === 'revenue' ? 'SKUs · revenue' : 'items'}` : 'items'
+  // c.big / c.small / c.bigColor override the value line (e.g. the Import reconciliation card).
+  const n = c.value ?`${c.count.toLocaleString('en-IN')} ${c.kind === 'revenue' ? 'SKUs · revenue' : 'items'}` : 'items'
   return (
     <button type="button" onClick={() => onOpen(c)} title={c.scope ? `Counts over: ${c.scope}` : undefined}
       style={{ display: 'block', textAlign: 'left', border: `1px solid ${TK.line}`, borderRadius: 12, padding: '12px 14px', background: TK.card, cursor: 'pointer', fontFamily: TK.text, color: TK.ink, minWidth: 0 }}>
       <div style={{ fontSize: 12.5, fontWeight: 600 }}>{c.title}</div>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, margin: '4px 0', minWidth: 0 }}>
-        <span style={{ ...F(700, 18, TK.display), ...NUM, whiteSpace: 'nowrap' }}>{c.value ? total(c.value) : c.count.toLocaleString('en-IN')}</span>
-        <span style={{ ...NUM, fontSize: 12, color: TK.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n}</span>
+        <span style={{ ...F(700, 18, TK.display), ...NUM, whiteSpace: 'nowrap', color: c.bigColor || TK.ink }}>{c.big ?? (c.value ? total(c.value) : c.count.toLocaleString('en-IN'))}</span>
+        <span style={{ ...NUM, fontSize: 12, color: TK.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.small ?? n}</span>
       </div>
       {c.scope && <div style={{ fontSize: 11.5, color: TK.muted, marginBottom: 2 }}>{c.scope[0].toUpperCase() + c.scope.slice(1)}</div>}
       <div style={{ fontSize: 11.5, color: TK.muted }}>Fix in <b style={{ color: TK.green, fontWeight: 600 }}>{c.fix}</b></div>

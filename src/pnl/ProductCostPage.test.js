@@ -118,10 +118,12 @@ describe('Product Cost Analysis page', () => {
     expect(text(document.querySelector('[role=dialog]'))).toContain('FR-CH1')
     act(() => root.unmount())
   })
-  it('Import: KPIs, landed by month, shipments + duty by sub-category, reconciliation card in Gaps, Journals note as small text', async () => {
+  it('Import (mockup skeleton): KPIs, landed by month, shipments + duty by sub-category, movement + vendors, reconciliation card in Data health, Journals note as small text', async () => {
     const { el, root } = await render('import')
     const t = text(el.querySelector('.page-scroll'))
-    for (const s of ['Goods spend', 'Landed ÷ goods', 'Duty % of goods', 'Freight + CHA % of goods', 'Shipments pending charges', 'Shipments with flagged links', 'Landed cost by month', 'Needs attention', 'SKU cost explorer', 'Shipments', 'Duty and charges by sub-category', 'Exchange rate', 'Reconciled to Tally ✓']) expect(t).toContain(s)
+    for (const s of ['Goods spend', 'Landed ÷ goods', 'Duty %', 'Freight + CHA %', 'Shipments pending', 'Shipments with flagged links', 'Landed cost by month', 'Needs attention', 'SKU cost explorer', 'Shipments', 'Duty and charges by sub-category', 'Cost movement', 'Import vendors', 'Data health', 'Reconciled to Tally ✓']) expect(t).toContain(s)
+    expect(el.querySelectorAll('.pc-kpi')).toHaveLength(6)
+    expect([...el.querySelector('.pc-bar2').querySelectorAll('button')].at(-1).textContent).toBe('Download Excel')
     expect(t).toContain('Includes forwarder Journals')
     expect(t).not.toContain('Journals excluded')
     act(() => root.unmount())
