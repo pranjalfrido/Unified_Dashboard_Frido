@@ -45,7 +45,7 @@ async function renderPage() {
   const el = document.createElement('div')
   document.body.appendChild(el)
   const root = createRoot(el)
-  await act(async () => { root.render(createElement(ProductCostPage, { onChannelPnl: () => {} })) })
+  await act(async () => { root.render(createElement(ProductCostPage, { onChannelPnl: () => {}, sub: 'domestic' })) })
   await act(async () => { await new Promise(r => setTimeout(r, 0)) })
   return { el, root }
 }

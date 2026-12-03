@@ -20572,7 +20572,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     if (seg0 === 'logistics') return { page: 'logistics', sub: null, sub2: null }
     if (seg0 === 'inventory') return { page: 'inventory', sub: seg1 === 'inventory_health' ? 'health' : seg1 === 'sales_allocation' ? 'sales' : (seg1 || 'health'), sub2: null }
     if (seg0 === 'sales') return { page: 'sales', sub: seg1 || 'all', sub2: seg2 || 'overall' }
-    if (seg0 === 'pnl') return { page: 'pnl', sub: seg1 || 'all', sub2: null }
+    // /pnl/product-cost/<overall|domestic|import|inhouse>: Product Cost Analysis sub-tabs (other P&L URLs have no sub2).
+    if (seg0 === 'pnl') return { page: 'pnl', sub: seg1 || 'all', sub2: seg1 === 'product-cost' ? seg2 : null }
     if (seg0 === 'ads') return { page: 'ads', sub: seg1 || null, sub2: null }
     return { page: seg0, sub: seg1, sub2: null }
   }
@@ -20592,7 +20593,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     else if (page === 'logistics') path = '/logistics/performance_analytics'
     else if (page === 'inventory') path = `/inventory/${sub === 'health' ? 'inventory_health' : sub === 'sales' ? 'sales_allocation' : (sub || 'inventory_health')}`
     else if (page === 'sales') path = sub2 ? `/sales/${sub || 'all'}/${sub2}` : `/sales/${sub || 'all'}`
-    else if (page === 'pnl') path = `/pnl/${sub || 'all'}`
+    else if (page === 'pnl') path = sub === 'product-cost' && sub2 ? `/pnl/product-cost/${sub2}` : `/pnl/${sub || 'all'}`
     else if (page === 'ads') path = sub ? `/ads/${sub}` : '/ads'
     else path = `/${page}`
     navigate(path)
@@ -21624,7 +21625,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
             </div>
           )}
           {page === 'sales' && data && hasSalesAccess(allowedTabs) && <SalesPage data={data} filters={filters} setFilters={setFilters} activeTab={activeTab} setActiveTab={setActiveTab} fetchData={fetchData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} shopifyView={shopifyView} setShopifyView={setShopifyView} d2cSubChannelFromUrl={d2cSubChannelFromUrl} onD2cSubChange={goToSalesSub} allowedTabs={allowedTabs} subCatFirstOrderMap={subCatFirstOrderMap} setPage={setPage} onMenu={setSalesMenu} />}
-          {page === 'pnl' && pnlActiveTab === 'product-cost' && <ProductCostPage onChannelPnl={() => setPnlActiveTab(defaultPnlTab)} />}
+          {page === 'pnl' && pnlActiveTab === 'product-cost' && <ProductCostPage onChannelPnl={() => setPnlActiveTab(defaultPnlTab)} sub={urlSub2} onSub={s => goTo('pnl', 'product-cost', s)} />}
           {page === 'pnl' && pnlActiveTab !== 'product-cost' && data && hasPnlAccess(allowedTabs) && <PnLPage canProductCost={canProductCost} onProductCost={() => setPnlActiveTab('product-cost')} data={data} filters={filters} setFilters={setFilters} activeTab={pnlActiveTab} setActiveTab={setPnlActiveTab} amzChannelView={pnlAmzView} setAmzChannelView={setPnlAmzView} offlineSub={pnlOfflineSub} setOfflineSub={setPnlOfflineSub} d2cSubCh={pnlD2cSubCh} setD2cSubCh={setPnlD2cSubCh} allowedTabs={allowedTabs} loadPeriod={loadPnlPeriod} />}
           {page === 'ads' && (adsCache || data) && hasAdsAccess(allowedTabs) && (
             <AdsTab data={adsCache ? { ...(data || {}), cred: (credIsCurrent ? data.cred : null) ?? (adsCachedMeta?.credCache?.byCategory?.length ? adsCachedMeta.credCache : null) ?? data?.cred ?? {}, chMap: data?.chMap || adsCachedChMap || {}, nOrders: data?.nOrders ?? adsCachedMeta?.nOrders ?? 0, nCusts: data?.nCusts ?? adsCachedMeta?.nCusts ?? 0, repeatCusts: data?.repeatCusts ?? adsCachedMeta?.repeatCusts ?? 0, shopify: data?.shopify || { totals: { orders: adsCachedMeta?.shopifyOrders || 0 } }, ads: { ...adsCache, byAdType: data?.ads?.byAdType || [], nCusts: data?.ads?.nCusts, repeatCusts: data?.ads?.repeatCusts } } : data} filters={filters} selPlatform={adsSelPlatform} setSelPlatform={setAdsSelPlatform} allowedTabs={allowedTabs} />

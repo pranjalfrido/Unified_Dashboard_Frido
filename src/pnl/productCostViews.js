@@ -95,9 +95,12 @@ export function kpis(rowsAll, skus, spendByMonth, endMonth, gapsCount) {
 // COGS composition (product · packaging · direct expense), sales-weighted where possible.
 export function composition(rows, skus) {
   const ww = r => w(r, skus) || 1
+  // Import duty and freight + CHA per unit (Overall rows: duty / fc; Import rows: duty / frt + cha; domestic: none).
+  const duty = r => r.duty || 0, fc = r => (r.fc ?? ((r.frt || 0) + (r.cha || 0))) || 0
   const product = sum(rows, r => r.rate * ww(r)), packaging = sum(rows, r => r.pack * ww(r)), dexp = sum(rows, r => r.dexp * ww(r))
-  const total = product + packaging + dexp
-  return total ? { product: product / total, duties: 0, freight: 0, packaging: packaging / total, dexp: dexp / total } : null
+  const duties = sum(rows, r => duty(r) * ww(r)), freight = sum(rows, r => fc(r) * ww(r))
+  const total = product + duties + freight + packaging + dexp
+  return total ? { product: product / total, duties: duties / total, freight: freight / total, packaging: packaging / total, dexp: dexp / total } : null
 }
 
 // Top 10 increases / decreases month on month, each with its main cause.
