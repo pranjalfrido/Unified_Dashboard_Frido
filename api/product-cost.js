@@ -27,15 +27,24 @@ import { kpis, composition } from '../src/pnl/productCostViews.js'
 export const PARSER_DATE_FIX_AT = null
 
 const TTL_MS = 10 * 60 * 1000
-const cache = new Map() // key → { at, value }
-const cached = async (key, fn) => {
-  const hit = cache.get(key)
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.value
-  const value = await fn()
-  cache.set(key, { at: Date.now(), value })
-  if (cache.size > 40) cache.delete(cache.keys().next().value)
+const cache = new Map() // key → { at, value: Promise }
+// The promise is stored before it settles, so concurrent requests (e.g. several tabs loading at once) share one
+// in-flight load instead of each starting their own. A failed load is dropped so the next request retries.
+const cached = (key, fn, store = cache, ttl = TTL_MS) => {
+  const hit = store.get(key)
+  if (hit && Date.now() - hit.at < ttl) return hit.value
+  const value = Promise.resolve().then(fn)
+  store.set(key, { at: Date.now(), value })
+  value.catch(() => { if (store.get(key)?.value === value) store.delete(key) })
+  if (store.size > 40) store.delete(store.keys().next().value)
   return value
 }
+
+// BigQuery results (mapping, item master, 60-day sales) change about once a day, so they are kept for 6 hours in their
+// own store (never evicted by the ledger/month keys); the Supabase ledgers keep the 10-minute TTL so a fresh upload
+// still shows within 10 minutes.
+export const BQ_TTL_MS = 6 * 60 * 60 * 1000
+const bqCache = new Map()
 
 function serviceClient() {
   const url = process.env.SUPABASE_PROJECT_URL, key = process.env.SUPABASE_SECRET_KEY
@@ -102,29 +111,54 @@ const IMPORT_COLS = 'id, inserted_at, date, product_name, vendor_name, voucher_t
 // Loaders take a Supabase client, or a user's token (then the caller's own login + RLS is used).
 const clientOf = x => (typeof x === 'string' ? userClient(x) : x)
 
-// Data every source needs: packaging ledger + master + BOM, the Tally-name → SKU mapping (BigQuery, the master), the
-// item master (category / sub-category) and the last 60 days of sales.
-export async function loadShared(x) {
-  const sb = clientOf(x)
-  const bq = getBQ()
-  const [packagingRaw, pkgMaster, bom, mapping, items, sales] = await Promise.all([
-    fetchAll(sb, 'purchase_ledger_packaging', LEDGER_COLS),
-    fetchAllBy(sb, 'packaging_sku_master', 'packaging_sku, packaging_type, packaging_name, cost_per_unit', ['packaging_sku']),
-    fetchAllBy(sb, 'packaging_bom', 'product_code, packaging_sku, qty_per_unit', ['product_code', 'packaging_sku']),
-    bq.query({ query: 'SELECT TRIM(productid) AS productid, TRIM(masterskucode) AS masterskucode FROM `frido-429506.sharepoint_to_gcp.Frido_Item_Master__productid_sku_mapping`' }).then(r => r[0]),
-    bq.query({ query: `
+// Start of the 60-day sales window as a date literal: the same day BigQuery's DATE_SUB(CURRENT_DATE(), INTERVAL 60 DAY)
+// gives (CURRENT_DATE() is UTC). A literal keeps the query text identical all day, so BigQuery's free result cache
+// serves every repeat until the sales table changes (CURRENT_DATE() would disable that cache).
+export function salesWindowStart(now = new Date()) {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 60))
+  return d.toISOString().slice(0, 10)
+}
+export const BQ_SQL = {
+  mapping: 'SELECT TRIM(productid) AS productid, TRIM(masterskucode) AS masterskucode FROM `frido-429506.sharepoint_to_gcp.Frido_Item_Master__productid_sku_mapping`',
+  items: `
       SELECT REGEXP_REPLACE(UPPER(TRIM(Product_Code)), r'[^A-Z0-9-]', '') AS sku_key, ANY_VALUE(TRIM(Product_Code)) AS sku, ANY_VALUE(TRIM(Name)) AS name,
         CASE WHEN LOWER(ANY_VALUE(Category_Name)) LIKE '%spare%' THEN 'Others' ELSE ANY_VALUE(TRIM(Category_Name)) END AS category,
         CASE WHEN LOWER(ANY_VALUE(Category_Name)) LIKE '%spare%' THEN 'Others' ELSE ANY_VALUE(TRIM(Sub_category)) END AS sub_category
       FROM \`frido-429506.sharepoint_to_gcp.Frido_Item_Master__frido_item_sku_master\`
-      WHERE Product_Code IS NOT NULL AND TRIM(Product_Code) != '' GROUP BY sku_key` }).then(r => r[0]),
-    // Last 60 days of sales, ex-GST (same window and statuses as api/cogs-context.js).
-    bq.query({ query: `
+      WHERE Product_Code IS NOT NULL AND TRIM(Product_Code) != '' GROUP BY sku_key`,
+  // Last 60 days of sales, ex-GST (same window and statuses as api/cogs-context.js).
+  sales: start => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) throw new Error('bad sales window start')
+    return `
       SELECT REGEXP_REPLACE(UPPER(TRIM(masterskucode)), r'[^A-Z0-9-]', '') AS sku_key, SUM(CAST(ItemQty AS FLOAT64)) AS qty, SUM(SellingPrice_Exc_GST) AS revenue
       FROM \`frido-429506.production.fact_all_platform_sales_report\`
-      WHERE OrderDate >= DATE_SUB(CURRENT_DATE(), INTERVAL 60 DAY) AND Order_Status NOT IN ('Cancelled', 'RTO', 'Return', 'CIR')
+      WHERE OrderDate >= DATE '${start}' AND Order_Status NOT IN ('Cancelled', 'RTO', 'Return', 'CIR')
         AND masterskucode IS NOT NULL AND TRIM(masterskucode) != ''
-      GROUP BY sku_key` }).then(r => r[0]),
+      GROUP BY sku_key`
+  },
+}
+async function queryBqShared() {
+  const bq = getBQ()
+  const [mapping, items, sales] = await Promise.all([
+    bq.query({ query: BQ_SQL.mapping }).then(r => r[0]),
+    bq.query({ query: BQ_SQL.items }).then(r => r[0]),
+    bq.query({ query: BQ_SQL.sales(salesWindowStart()) }).then(r => r[0]),
+  ])
+  return { mapping, items, sales }
+}
+// The BigQuery loader. Local check tools replace `load` with saved results so checks cost no BigQuery bytes.
+export const bqSource = { load: queryBqShared }
+export const bqShared = () => cached('bq', () => bqSource.load(), bqCache, BQ_TTL_MS)
+
+// Data every source needs: packaging ledger + master + BOM, the Tally-name → SKU mapping (BigQuery, the master), the
+// item master (category / sub-category) and the last 60 days of sales.
+export async function loadShared(x) {
+  const sb = clientOf(x)
+  const [packagingRaw, pkgMaster, bom, { mapping, items, sales }] = await Promise.all([
+    fetchAll(sb, 'purchase_ledger_packaging', LEDGER_COLS),
+    fetchAllBy(sb, 'packaging_sku_master', 'packaging_sku, packaging_type, packaging_name, cost_per_unit', ['packaging_sku']),
+    fetchAllBy(sb, 'packaging_bom', 'product_code, packaging_sku, qty_per_unit', ['product_code', 'packaging_sku']),
+    bqShared(),
   ])
   const itemMaster = new Map(items.map(r => [r.sku_key, r]))
   const sales60 = new Map(sales.filter(r => r.sku_key).map(r => [r.sku_key, { qty: Number(r.qty) || 0, revenue: Number(r.revenue) || 0 }]))

@@ -2,8 +2,31 @@
 
 Branch `feat/product-cost-analysis` (worktree `C:/wt-product-cost`), from `origin/main` at `5f1ee625`. Local commits only: nothing pushed or merged. Prompt: `docs/PRODUCT_COST_PROMPT.md`.
 
-## BigQuery cost (3 Dec 2026): proposal, waiting for Suraj's OK
-No code has been changed for this yet. Method:
+## BigQuery cost (3 Dec 2026): approved and built
+**Built:**
+- The 60-day sales query uses a date literal, `salesWindowStart()` = UTC `CURRENT_DATE() − 60`, which is the same window as before.
+- The three BigQuery results have their own 6-hour cache (`BQ_TTL_MS`, store `bqCache`), apart from the 10-minute Supabase cache.
+- `cached()` now stores the in-flight promise, so concurrent requests share one load. A failed load is dropped so the next request retries.
+- `bqSource.load` is the swap point for local tools.
+
+**Checks (0 BigQuery bytes):** all run on `_pc_tools/bq-fixture.json`.
+- That file holds today's three results: 17,130 mapping rows, 4,895 item-master rows and 2,347 sales SKUs, saved once at 11:53 IST, about 36 MB billed. `_pc_tools/bqfixture.mjs` loads it for every tool.
+- The local API shim now runs **without** a BigQuery key, so any stray query fails instead of billing.
+
+| Check | Result |
+|---|---|
+| Tests | 169 / 169 (3 new in `src/pnl/productCostBq.test.js`: UTC date matches `CURRENT_DATE() − 60`, including just after midnight IST; no `CURRENT_DATE` in the SQL; one shared in-flight load; cached 6 h; a failure is retried) |
+| Browser checks | 38 / 38 |
+| Layout checks | 23 / 23 |
+| 10-SKU check | identical to the review-round table |
+| Build, lint | pass, clean |
+
+The P&L compare was not re-run: P&L doesn't use this API, and the harness serves P&L from static files.
+
+**Trade-off:** a server instance can show 60-day sales up to 6 hours old. The mapping and item master change about once a day.
+
+### The analysis and proposal (as approved)
+What follows is the analysis and proposal as approved; it was written before the change above. Method:
 - 3 read-only queries on `region-asia-south1.INFORMATION_SCHEMA.JOBS_BY_PROJECT` for 3 Dec from 00:00 IST, run at about 11:45 IST.
 - Free dry runs and table-metadata reads.
 - Scripts: `_pc_tools/bqcost*.mjs`.
