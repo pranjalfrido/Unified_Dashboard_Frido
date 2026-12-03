@@ -519,3 +519,91 @@ All of these stay under 4.5 MB. The estimate assumes the SKU count keeps growing
 
 ### NavAI sync (CLAUDE.md rule)
 No change for NavAI: it doesn't read this page, and the P&L / `product_cogs_monthly` are unchanged. If product cost is added to NavAI later, its endpoint map needs the new actions (`rows`, `gaps`) and the vendor exclusion and Journals settings.
+
+
+## Redesign (3 Dec 2026)
+Prompt: `docs/PRODUCT_COST_REDESIGN_PROMPT.md`. Display and layout only; the only data change is the display-name fix (§8). Commits (local, not pushed):
+- `7da0f371` flyout + Overall / Domestic / Import laptop
+- `0113cf63` Import + Domestic check, drawer fix
+- `60e3d760` mobile
+- plus the report commit
+
+Screenshots are in `docs/product-cost/screens/` (main folder). They were taken on the no-login local harness, so they all show a red "API error 503" banner: the harness serves only `/api/product-cost`. With a real login the banner doesn't appear and the page starts about 60 px higher.
+
+### Decisions taken without Suraj
+1. **Month range in the top bar** uses the existing `MonthRangePicker` (presets Latest / Last 3 / Last 6 / FY to date / All, plus custom). Any pick is treated as a range from its first to its last month. One range is shared by all four sub-tabs. With nothing picked, each tab ends on its own latest complete month: Domestic Nov 26, Import and Overall Oct 26.
+2. **KPI sparklines** are the page's own KPI formulas computed month by month on the server, **without** the category / vendor filters. The headline values do follow the filters. That keeps the sparklines cheap (one series per tab).
+3. **"Data health" ₹ at stake** = purchase ₹ not in COGS: unmapped domestic + packaging + import names, plus import charges not linked. Revenue-type gaps (sold with no cost, no BOM) have their own gap cards with "revenue 60d", and aren't added to this figure because they're a different kind of ₹.
+4. **Cost colours:** spend, COGS and COGS % up = red, down = green. SKUs costed and value mapped up = green.
+5. **Cost movement causes:** Rate / Vendor / Duty / Packaging / Band. The page can't tell **FX** apart, because the SKU rows don't carry the $ price or the rate. FX shows in the Import tab's exchange-rate card and in Needs attention instead.
+6. **"Dom + Imp" tag** in Vendor opportunities: the Overall vendor list already includes import vendors (at landed rate), so a SKU bought both ways appears there with the tag. The separate one-row card is gone.
+7. **Packaging card:** the two lists ("missing a BOM by revenue" and "top packaging items") are stacked, not side by side, so neither is cut off and the card fills the row next to Vendors.
+8. **Column choices** (the SKU explorer's Columns menu) are remembered per browser (`localStorage`), per tab.
+9. **Gap lists** open in the right drawer on laptop and in a full-screen list on phones. They load when the first card is clicked.
+10. **Phone breakpoint < 1024 px** (as the prompt says), so tablets in portrait get the phone layout. The phone keeps the 4 source tabs in the green header, with the month pill and a filter icon. The quick-filter chips sit above the SKU list.
+11. **Channel-wise P&L:** `src/pnl/PnLPage.jsx` is back to exactly main's version (the 49 px switch row and its props are gone). `PnlSubPageSwitch.jsx` is deleted.
+
+### What moved where
+| Before | Now |
+|---|---|
+| "Channel-wise P&L / Product Cost Analysis" switch on the page | **P&L flyout in the sidebar** (same as Logistics / Customer); P&L stays highlighted on `/pnl/product-cost/*`; phones keep the header ‹ P&L and ⋯ entry |
+| From / To selects on the page | **Month-range picker in the top bar** (laptop); month pill in the green header (phone) |
+| Native `<select>` filters + "cost basis" dropdown | App `Dropdown`s (Category, Sub-category, Vendor) + search + "Filtered: … ✕ Clear"; cost basis became the quick-filter chips |
+| Long yellow preview banner | "Preview · not used in P&L ⓘ" pill next to the title (full text in the popover) |
+| 6 tiles incl. a 7-line gap breakdown | **KPI strip**: 6 equal tiles with sparkline + delta; Data health = ₹ at stake, click → Gaps |
+| Source mix + COGS composition (two cards) | **Where the money goes**: one card, toggle Spend by source / COGS composition by month |
+| (none) | **Needs attention**: up to 6 auto-generated lines, each clicks into a chip, card or the drawer |
+| SKU cost table, "Show more", inline drill-down | **SKU cost explorer**: chips, Columns chooser, 25 per page, sticky header, Excel (all months); row → **right drawer** |
+| Standalone COGS build-up section | Drawer: one labelled stacked bar |
+| Standalone Margin check section | COGS % of price column + "COGS > 50%" chip + margin line in the drawer |
+| Cost movement (two tables) | One card with an Increases / Decreases toggle and a cause chip |
+| Vendor analysis (4 lists) | **Vendor opportunities** (compact rows, expand for all vendors) + **Vendors** (top-10 bar + single-vendor risk) |
+| Packaging (3 tables) | **Packaging**: BOM coverage headline (% of revenue), missing-BOM sub-categories, top packaging items |
+| New vs current COGS (open) | Collapsed, one-line summary; open: diverging bars + biggest gaps with a "check mapping" tag over ±200% |
+| Gaps: long inline lists | **Gap cards sorted by ₹** (count, ₹, where to fix) → list in the drawer (search, sort, pages, download) |
+| Import: linking table section | A "Reconciled to Tally ✓ · L1 / L2 / L3 % · unallocated ₹" card in Gaps → drawer |
+| Import: shipments, sub-category and exchange-rate sections | Row 4: **Shipments** (click → drawer with lines + linked vouchers) / **Duty & charges by sub-category** with the exchange-rate trend |
+
+**Removed as duplicates:** the standalone COGS build-up, Margin check, the "Same SKU bought domestic and import" card, the Source mix "not available" chips (In-house is now in the chart tooltip), the Packaging % of COGS by sub-category table (BOM coverage is too low for it to mean anything yet), and the second copy of the gap counts in the tile.
+
+**Shared, not duplicated:** Overall and Domestic are the same component. Import uses the same header, filters, KPI strip, Needs attention, SKU explorer, drawer and gap cards. The SKU detail is the same component in the laptop drawer and the phone sheet.
+
+### Server additions (display only)
+In `/api/product-cost`, none of which changes any number:
+- `kpiSeries` (KPI formulas per month), `gapCards` (₹ and "where to fix" per gap type), `noBomBySub` (top 10);
+- `bomSold.revenue` / `revenueWithBom`, `singleVendorTotal`;
+- `action: 'shipment'` for the Import shipment drawer;
+- `cleanNames` (§8 display fix).
+
+### §8 Data fixes
+**Fixed (display only):** names with "ï¿½" or "�" now show "–" (e.g. "ErgoLuxe Executive Chair – Tan"). Garbled UTF-8 dashes and apostrophes ("â€"", "â€™") show "–" / "'". The stored names are unchanged.
+
+**Report only. These look like mapping or data errors:**
+
+- **FR-CNCBCW-B1** (Car Neck + Car Back + Car Wedge, Black): COGS ₹2,999.57 = **134.5%** of the ₹2,229.87 selling price; current P&L ₹983.75 (+204.9%). It's fed by 2 Tally names:
+  - "Frido Leather Car Comfort Bundle - Black" (Srilakshmi Exports, Phoenix Fashions; 200 units at ₹2,807.50)
+  - "Frido Leather Car Comfort Bundle - Beige" (Phoenix Fashions; 100 at ₹2,795.00)
+
+  The **Leather** bundle (and a Beige one) is mapped to the Black fabric 3-piece SKU, so the mapping is probably wrong.
+- **FR-AWS-M-8-B1 / FR-AWS-M-9-B1** (Active Walking shoe, Men's, Black 42 / 43): COGS ₹1,261.44 vs current ₹121.64 (**+937%**). Each is fed by its own size name: "Frido Active Walking shoe - Men's - Black - 42" / "- 43" (Shufab, ₹1,168.00 each). Every Black size (40–46) buys at ₹1,168. **Blue, Olive and White** of the same sizes buy at **₹230**, and their current P&L COGS is ₹1,271.68 (−80.5%). The current P&L has 42 / 43 Black at ₹121.64, so it's out of line with both the Black and the other colours. Check Tally first: ₹1,168 for Black vs ₹230 for the other colours, from the same vendor, looks like a rate or qty entry error. Then check the current ledger.
+- **FR-AWS-M-10-* / 11-***: Black ₹1,261.44 vs current ₹1,271.68 (−0.8%). Blue / Olive / White ₹248.40 vs current ₹1,271.68 (−80.5%). Same Tally pattern as above.
+- **Five Toe Socks, Carbon Ash (FR-FTS-CA-SM1 / FR-FTS-CA-LXL1):** this one is import, not mapping. The Jun 26 shipment SX26050701 (Haining Shanxin Sock) has only **20 units** of each size, at goods ₹118.40 / unit. The charges linked to it come to **₹788.99 / unit**, so landed = ₹916.87 vs current P&L ₹155.51 (**+489.6%**). A whole consignment's CHA / freight landed on a 20-pair sample line. The May shipment (1,480 units) gives ₹174.96. Worth checking which vouchers belong to that small invoice. The Import tab drawer lists them.
+- **FR-SRM-R1** (Smart Recliner Mattress): COGS ₹334.80 vs current ₹15,301.08 (**−97.8%**). Its only Tally name is "Frido Smart Recliner Mattress **Covers**" (Restin Designers, 622 at ₹296.33). Covers are mapped to the mattress SKU, so the mattress itself has no purchase. Same pattern as the recliner / seat-cover component question.
+
+### Checks
+| Check | Result |
+|---|---|
+| `npm test` | **164 / 164**. The page tests were rewritten for the new layout: 4 source tabs, default Overall, each tab fetches its own source, the month range is handed to the top bar, every section is present in order with Gaps last, the old sections are gone, gap cards → drawer, quick chips filter the table, row → drawer, Import sections + Journals note, In-house makes no call. |
+| `npm run build` | passes |
+| Lint (changed files) | clean. `npm run lint` still shows the errors already on main in files I didn't touch. |
+| P&L Nov 2026, before (main `d10c324c`) vs after | **identical**: Overall 1,002, D2C 2,648, Amazon 2,184 figures |
+| Channel-wise P&L look | **pixel-identical** to main at 1366×860 (PIL diff: none) on Overall, D2C, Amazon (`screens/pnl-nov-*.png`) |
+| Equal card heights per row (1366 and 1920) | KPI 104 px × 6; money / attention 300 / 300; movement / vendor opportunities 633 / 633; vendors / packaging 563 / 563; Import shipments / sub-category 430 / 430 |
+| First screen at 1366×768 | KPIs + Where the money goes + Needs attention fully visible, and the SKU explorer header starts at 647 px, inside the first screen even with the harness banner |
+| Phone 375 | every tab renders the header tabs, trend card, Needs attention, chips, SKU list and gap cards; no page errors |
+| Flyout | P&L hover shows Channel-wise P&L / Product Cost Analysis, active item highlighted (`screens/flyout-*.png`) |
+
+The screenshots were reviewed against the prompt. Three things were fixed before committing:
+- Row 2 overflowed its fixed height.
+- KPI values wrapped, and one label was cut off.
+- The drawer was wider than its panel, and the Packaging card was half empty with clipped text.
