@@ -1,24 +1,41 @@
 import { useEffect, useMemo, useState } from 'react'
 import MasterTrendCard from '../responsive/MasterTrendCard.jsx'
 import CompactRankRow from '../responsive/CompactRankRow.jsx'
-import MobileRankedList from '../responsive/MobileRankedList.jsx'
 import FullScreenList from '../responsive/FullScreenList.jsx'
+import BottomSheet from '../responsive/BottomSheet.jsx'
 import FilterSheet from '../responsive/FilterSheet.jsx'
+import InfoStrip from '../responsive/InfoStrip.jsx'
+import SegmentToggle from '../responsive/SegmentToggle.jsx'
+import FilteredStrip from '../responsive/FilteredStrip.jsx'
 import Skeleton from '../responsive/Skeleton.jsx'
+import { Card } from '../responsive/CardKit.jsx'
+import { rankItems } from '../responsive/rankSort.js'
 import { groupSumTrend } from '../responsive/trend.js'
-import { kpis, movement, margin, monthLabel, whereOf, asList } from './productCostViews.js'
-import { unit, total, pctTxt, signedPct, fmtDate } from './productCostFmt.js'
+import { monthLabel, addMonths, whereOf, asList, groupTree, movementAll, movementBySub, savingsBySub, sourceOf, valueBought, units60, grossProfit60 } from './productCostViews.js'
+import { unit, total, pctTxt, signedPct, fmtDate, fmtQty } from './productCostFmt.js'
 import { usePcPage } from './usePcPage.js'
-import { SkuDetail } from './ProductCostDetail.jsx'
-import { QUICK, TK, NUM, aspOf, dPct } from './pcDefs.jsx'
+import { useCostSummary, useImportSummary } from './pcSummary.js'
+import { SkuDetail, ShipmentDetail } from './ProductCostDetail.jsx'
+import { QUICK, PREVIEW_INFO } from './pcDefs.jsx'
+import { CogsPill, Chip, Row, Tile, SectionHead, ShowAll, BuildUp } from './pcPhoneKit.jsx'
+import { M, AMBER, AMBER_BG, AMBER_INK, GOOD, GOOD_BG, BAD, BAD_BG, NUMS, nSkus, signedTotal, pctColor, itemOfGroup, itemOfSku, costLines, buildUpOf } from './pcPhoneData.js'
 
-// Product Cost Analysis on phones and tablets (< 1024 px), per docs/responsive/MOBILE_DESIGN_SYSTEM.md: the green
-// header (App.jsx) carries the 4 source tabs, the month pill and the filter icon; here: MasterTrendCard for the KPIs,
-// Needs attention as CompactRankRows, the SKU table as MobileRankedList → bottom sheet, Gaps as cards → FullScreenList.
-// Same colour and type tokens as the laptop build (pcDefs TK; MOBILE_DESIGN_SYSTEM.md §1): white cards, radius 16, a
-// hairline green border, no heavy shadow; titles and big numbers in Plus Jakarta Sans; tabular figures.
-const card = { background: TK.card, borderRadius: 16, border: `1px solid ${TK.border}`, padding: 12 }
-const H2 = { fontFamily: TK.display, fontSize: 16, fontWeight: 700, color: TK.ink, margin: '0 0 6px' }
+// P&L → Product Cost Analysis on phones and tablets (< 1024 px): docs/PRODUCT_COST_MOBILE_PROMPT.md, mockups
+// docs/product-cost/mockup/mobile-1…4, MOBILE_DESIGN_SYSTEM.md. The green header (App.jsx) carries "Product Cost ▾", the
+// month pill, the filter icon, ⋯, the source chips and the "Filtered:" strip; tablets (769–1023 px) keep the laptop top
+// bar, so the source toggle / filter button / strip sit in a bar at the top of the page. Top to bottom: Preview strip,
+// MasterTrendCard, Needs attention, SKU cost, Cost movement, Vendor savings (Import: Shipments + Duty by sub-category),
+// Data health. Display only: KPIs and Needs attention come from pcSummary.js (the laptop's own computation); list figures
+// from the same helpers as the laptop table (groupTree / groupStats, movementBySub, savingsBySub).
+const TOP_SKU = 7, TOP_ATT = 4, TOP_MOVE = 4, TOP_SAVE = 3, TOP_SHIP = 4, TOP_DUTY = 6
+const PC_SOURCES = [{ id: 'overall', label: 'Overall' }, { id: 'domestic', label: 'Domestic' }, { id: 'import', label: 'Import' }, { id: 'inhouse', label: 'In-house' }]
+const SRC_OPTS = [{ id: 'D', label: 'Dom' }, { id: 'I', label: 'Imp' }, { id: 'DI', label: 'Dom, Imp' }, { id: 'carried', label: 'Carried' }]
+const CHIPS = [['all', 'All'], ['over50', 'COGS > 50%'], ['rising', 'Rising'], ['nobom', 'No BOM']]
+const FAINT = '#9aa29e'
+const TONE_DOT = { red: BAD, green: M.up, amber: AMBER }
+const scrollToId = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+const mon3 = m => monthLabel(m).split(' ')[0]
+const fullFooter = { background: M.green, color: '#fff', padding: '10px 14px calc(10px + var(--safe-bottom))' }
 
 // Gap list → full-screen list rows: name, a grey line, the ₹ (or count) that ranks it.
 const GAP_VAL = {
@@ -29,147 +46,492 @@ const GAP_VAL = {
 const gapName = x => x.sku || x.pkgSku || x.name || x.voucher || '—'
 const gapSub = x => [x.vendor, x.ledger, x.date && fmtDate(x.date), [x.sub, x.cat].filter(Boolean).join(' · '), x.reason].filter(Boolean).join(' · ')
 
-// Loading: the real phone layout as grey placeholders (shared Skeleton), no placeholder numbers.
-function PhoneSkeleton() {
+export default function PhoneView(props) {
+  if (props.source === 'inhouse') return <InhousePhone {...props} />
+  return props.source === 'import' ? <ImportPhone {...props} /> : <CostPhone {...props} />
+}
+
+// ── Page frame: tablet bar, scroll area, skeleton / error ─────────────────────
+function Frame({ shell, tablet, children }) {
   return (
-    <div className="page-scroll pc-scroll" style={{ padding: 0, background: TK.bg }}>
-      <div role="status" aria-label="Loading product costs" style={{ padding: '12px 12px 80px', display: 'grid', gap: 12 }}>
-        <Skeleton width="70%" height={12} label="" />
-        <div style={{ ...card, display: 'grid', gap: 10 }}>
-          <Skeleton width="45%" height={11} label="" /><Skeleton width="55%" height={26} label="" /><Skeleton width="100%" height={150} radius={10} label="" />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} width="100%" height={56} radius={12} label="" />)}</div>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
+      {tablet && <TabletBar {...tablet} />}
+      <div className="page-scroll pc-scroll pcm" style={{ padding: 0, background: M.bg }}>
+        <div style={{ padding: '12px 12px calc(84px + var(--safe-bottom))', display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr)', color: M.ink, fontFamily: 'var(--font)' }}>
+          {children}
         </div>
-        <div style={{ ...card, display: 'grid', gap: 12 }}>
-          <Skeleton width="40%" height={16} label="" />
-          {Array.from({ length: 4 }, (_, i) => <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><Skeleton width="62%" height={12} label="" /><Skeleton width={56} height={12} label="" /></div>)}
+      </div>
+      {shell}
+    </div>
+  )
+}
+// Tablets keep the laptop top bar (month range there), so the source toggle, filter button and strip sit here.
+function TabletBar({ source, onSub, filterCount = 0, onFilters, strip }) {
+  return (
+    <div className="pcm-tablet-bar" style={{ background: M.bg, padding: '12px 16px 0' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <SegmentToggle label="Product cost source" options={PC_SOURCES} value={source} onChange={onSub} />
+        <span style={{ flex: 1 }} />
+        {onFilters && <button type="button" onClick={onFilters} aria-label={filterCount ? `Filters (${filterCount} active)` : 'Filters'}
+          style={{ minHeight: 36, padding: '0 14px', borderRadius: 10, border: `1px solid ${filterCount ? M.green : M.line}`, background: '#fff', color: filterCount ? M.green : M.ink, fontSize: 13, fontWeight: 600, fontFamily: 'var(--font)', cursor: 'pointer' }}>
+          Filters{filterCount ? ` · ${filterCount}` : ''}</button>}
+      </div>
+      {strip?.items?.length > 0 && <div style={{ margin: '8px -16px 0' }}><FilteredStrip {...strip} tone="light" /></div>}
+    </div>
+  )
+}
+function PhoneSkeleton({ tablet }) {
+  const card = { background: M.card, borderRadius: M.radius.card, padding: 16, display: 'grid', gap: 10 }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
+      {tablet && <TabletBar {...tablet} />}
+      <div className="page-scroll pc-scroll pcm" style={{ padding: 0, background: M.bg }}>
+        <div role="status" aria-label="Loading product costs" className="pc-skeleton" style={{ padding: '12px 12px 84px', display: 'grid', gap: 12, pointerEvents: 'none' }}>
+          <Skeleton width="100%" height={32} radius={12} label="" />
+          <div style={{ ...card, height: 470, alignContent: 'start' }}>
+            <Skeleton width="45%" height={12} label="" /><Skeleton width="55%" height={26} label="" /><Skeleton width="100%" height={120} radius={10} label="" />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} width="100%" height={56} radius={12} label="" />)}</div>
+          </div>
+          <div style={{ ...card, height: 300, alignContent: 'start' }}>
+            <Skeleton width="40%" height={16} label="" />
+            {Array.from({ length: 4 }, (_, i) => <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><Skeleton width="62%" height={34} label="" /><Skeleton width={56} height={14} label="" /></div>)}
+          </div>
         </div>
       </div>
     </div>
   )
 }
 
-export default function PhoneView({ source, range, onEnd, filtersOpen, setFiltersOpen, onFilterCount }) {
-  const isImp = source === 'import', isAll = source === 'overall'
-  const p = usePcPage(source, range, onEnd)
-  const { d, loading, error, monthRows, skus, cov, month } = p
+function InhousePhone({ tabletBar, onSub }) {
+  return (
+    <Frame tablet={tabletBar ? { source: 'inhouse', onSub } : null}>
+      <Card title="In-house" sub="Phase 3">
+        <div style={{ fontSize: 13.5, lineHeight: 1.5, color: M.ink }}><b>Not available yet.</b> Products made in-house (raw material + conversion cost) come in Phase 3.</div>
+        <div style={{ fontSize: 12.5, color: M.muted, marginTop: 8 }}>Overall, Domestic and Import are ready: pick one above.</div>
+      </Card>
+    </Frame>
+  )
+}
+
+// ── Shared page state: filters (FilterSheet + header strip), sheets, full-screen lists ──
+function useShell(p, source, { onHeader }) {
+  const isAll = source === 'overall'
+  const [srcF, setSrcF] = useState('') // Overall: source filter of the SKU cost list ('' = all)
+  const [sheet, setSheet] = useState(null) // { type: 'sub' | 'sku' | 'mvsub' | 'save' | 'ship' | 'att' | 'level', ... }
+  const [full, setFull] = useState(null) // 'skus' | 'skus-search' | 'moves' | 'saves' | 'gapTypes' | 'ships' | 'duty'
   const [gapOpen, setGapOpen] = useState(null)
-  const nFilters = ['category', 'sub', 'vendor'].filter(k => asList(p.f[k]).length).length + ((p.f.search || '').trim() ? 1 : 0) + (p.chip !== 'all' ? 1 : 0)
-  useEffect(() => { onFilterCount?.(nFilters) }, [nFilters, onFilterCount])
-  const k = useMemo(() => (d && !isImp ? kpis(p.rowsAll, skus, isAll ? d.spendByMonth.map(x => ({ ...x, domestic: x.total, unmappedDomestic: x.unmappedTotal })) : d.spendByMonth, d.endMonth, 0) : null), [d, p.rowsAll, skus, isAll, isImp])
-  const mv = useMemo(() => movement(monthRows, skus), [monthRows, skus])
-  const mg = useMemo(() => margin(monthRows, skus), [monthRows, skus])
-  const quick = useMemo(() => (QUICK.find(q => q[0] === p.chip) || QUICK[0])[2], [p.chip])
-  const items = useMemo(() => monthRows.filter(r => quick(r, skus[r.k])).map(r => ({ ...r, s: skus[r.k] || {} })), [monthRows, skus, quick])
-
-  if (loading && !d) return <PhoneSkeleton />
-  if (error && !d) return <div style={{ padding: 16, color: TK.red, fontSize: 13 }}>Couldn't load Product Cost Analysis: {error}</div>
-  if (!d) return null
-
-  const endPartial = cov(d.endMonth).partial
-  const cards = d.gapCards || []
-  // KPI metrics with a monthly series (MasterTrendCard plots one point per month).
-  let metrics, rows
-  if (isImp) {
-    const lb = d.landedByMonth
-    rows = lb.map(x => ({ date: `${x.m}-01`, goods: x.goods, landed: x.landed, duty: x.duty, fc: x.freight + x.cha, pending: x.pending, flagged: x.flagged }))
-    const cur = lb.find(x => x.m === d.endMonth) || {}, prv = lb[lb.findIndex(x => x.m === d.endMonth) - 1]
-    const r = (a, b) => (a != null && b ? a / b : null)
-    const dl = (a, b) => (endPartial || a == null || !b ? null : (a - b) / b)
-    metrics = [
-      { key: 'goods', label: `Goods spend · ${monthLabel(d.endMonth)}`, tileLabel: 'Goods', value: total(cur.goods), delta: dl(cur.goods, prv?.goods), deltaNeutral: true, sub: `${cur.shipments || 0} shipments`, point: x => x.goods, fmtPoint: total },
-      { key: 'mult', label: 'Landed ÷ goods', tileLabel: 'Landed ÷ goods', value: r(cur.landed, cur.goods) ? `${r(cur.landed, cur.goods).toFixed(3)}×` : '—', delta: dl(r(cur.landed, cur.goods), r(prv?.landed, prv?.goods)), lowerIsBetter: true, point: x => r(x.landed, x.goods), fmtPoint: v => `${v.toFixed(3)}×` },
-      { key: 'duty', label: 'Duty % of goods', tileLabel: 'Duty %', value: pctTxt(r(cur.duty, cur.goods)), delta: endPartial || !prv ? null : r(cur.duty, cur.goods) - r(prv.duty, prv.goods), deltaPts: true, lowerIsBetter: true, point: x => r(x.duty, x.goods), fmtPoint: v => pctTxt(v) },
-      { key: 'fc', label: 'Freight + CHA % of goods', tileLabel: 'Frt + CHA %', value: pctTxt(r(cur.freight + cur.cha, cur.goods)), delta: endPartial || !prv ? null : r(cur.freight + cur.cha, cur.goods) - r(prv.freight + prv.cha, prv.goods), deltaPts: true, lowerIsBetter: true, point: x => r(x.fc, x.goods), fmtPoint: v => pctTxt(v) },
-      { key: 'pending', label: `Shipments pending charges · ${monthLabel(d.endMonth)}`, tileLabel: 'Pending', value: String(cur.pending || 0), deltasHidden: true, point: x => x.pending, fmtPoint: v => String(v) },
-      { key: 'flagged', label: `Shipments with flagged links · ${monthLabel(d.endMonth)}`, tileLabel: 'Flagged', value: String(cur.flagged || 0), deltasHidden: true, point: x => x.flagged, fmtPoint: v => String(v) },
-    ]
-  } else {
-    rows = (d.kpiSeries || []).map(x => ({ date: `${x.m}-01`, spend: x.spend, cogsPct: x.cogsPct, skus: x.skus, mapped: x.mapped, avgCogs: x.avgCogs }))
-    const atStake = cards.filter(c => ['unmappedDomestic', 'unmappedPackaging', 'unmappedImport', 'unallocated'].includes(c.key)).reduce((a, c) => a + c.value, 0)
-    metrics = [
-      { key: 'spend', label: `Purchase spend · ${monthLabel(d.endMonth)}`, tileLabel: 'Spend', value: total(k.spend.value), delta: endPartial ? null : k.spend.delta, deltaNeutral: true, sub: isAll ? 'Domestic + import landed' : 'Domestic', point: x => x.spend, fmtPoint: total },
-      { key: 'avgCogs', label: 'COGS / unit vs last month', tileLabel: 'COGS/unit Δ', value: endPartial || k.avgCogs.delta == null ? '—' : signedPct(k.avgCogs.delta), deltasHidden: true, point: x => x.avgCogs, fmtPoint: v => signedPct(v) },
-      { key: 'cogsPct', label: 'COGS % of selling price', tileLabel: 'COGS % price', value: pctTxt(k.cogsPct.value), delta: endPartial || k.cogsPct.value == null || k.cogsPct.prev == null ? null : k.cogsPct.value - k.cogsPct.prev, deltaPts: true, lowerIsBetter: true, point: x => x.cogsPct, fmtPoint: v => pctTxt(v) },
-      { key: 'skus', label: 'SKUs costed', tileLabel: 'SKUs', value: k.skus.value.toLocaleString('en-IN'), delta: endPartial || !k.skus.prev ? null : (k.skus.value - k.skus.prev) / k.skus.prev, deltaNeutral: true, point: x => x.skus, fmtPoint: v => Math.round(v).toLocaleString('en-IN') },
-      { key: 'mapped', label: 'Purchase value mapped', tileLabel: 'Mapped', value: pctTxt(k.mapped.value), delta: endPartial || k.mapped.value == null || k.mapped.prev == null ? null : k.mapped.value - k.mapped.prev, deltaPts: true, point: x => x.mapped, fmtPoint: v => pctTxt(v) },
-      { key: 'health', label: 'Data health', tileLabel: 'Data health', value: total(atStake), sub: 'purchase ₹ not in COGS', deltasHidden: true },
-    ]
+  const act = {
+    tableTo: chip => { p.setMonth(p.d.endMonth); p.setChip(chip); scrollToId('pc-skus') },
+    openSku: row => setSheet({ type: 'sku', row }),
+    scrollTo: scrollToId,
+    openGap: c => { p.openGap(c); setGapOpen(c) },
   }
-  // DeltaBadge takes a % number (12.3), not a fraction.
-  metrics = metrics.map(m => ({ ...m, delta: m.delta == null ? m.delta : m.delta * 100 }))
-
-  // Needs attention (same rules as laptop, shorter text).
-  const att = []
-  const openGap = c => { p.openGap(c); setGapOpen(c) }
-  if (isImp) {
-    // Same end month as the tiles; other periods are named.
-    const lb = d.landedByMonth, cur = lb.find(x => x.m === d.endMonth) || {}, endM = monthLabel(d.endMonth)
-    const c = key => cards.find(x => x.key === key)
-    if (cur.pending) att.push({ key: 'pending', name: `${cur.pending} shipments: charges pending · ${endM}`, value: total(d.shipments.filter(x => x.date.slice(0, 7) === d.endMonth && x.status === 'pending').reduce((a, x) => a + x.goods, 0)), onClick: c('pending') ? () => openGap(c('pending')) : undefined })
-    if (cur.flagged) att.push({ key: 'flagged', name: `${cur.flagged} shipments with a flagged link · ${endM}`, value: '', onClick: c('flagged') ? () => openGap(c('flagged')) : undefined })
-    if (c('unallocated')) att.push({ key: 'un', name: `${c('unallocated').count} charge lines not linked · all months`, value: total(c('unallocated').value), onClick: () => openGap(c('unallocated')) })
-    if (c('zeroDuty')) att.push({ key: 'zd', name: `${c('zeroDuty').count} SKUs with no duty · picked months`, value: total(c('zeroDuty').value), onClick: () => openGap(c('zeroDuty')) })
-  } else {
-    const weak = mg.filter(r => r.weak)
-    if (weak.length) att.push({ key: 'over50', name: `${weak.length} SKUs: COGS > 50% of price · ${monthLabel(month)}`, value: total(weak.reduce((a, r) => a + (r.s.rev60 || 0), 0)), onClick: () => p.setChip('over50') })
-    if (!cov(month).partial && mv.up[0]) att.push({ key: 'up', name: `Biggest increase: ${mv.up[0].k}`, value: signedPct(mv.up[0].dPct), valueColor: TK.red })
-    const saving = d.multiVendor.reduce((a, x) => a + (x.saving || 0), 0)
-    if (saving > 0) att.push({ key: 'vend', name: 'Saving at best vendor rates · picked months', value: total(saving) })
-    const nb = (d.noBomBySub || [])[0]; if (nb) att.push({ key: 'bom', name: `No packaging BOM: ${nb.sub}`, value: total(nb.revenue60), onClick: () => p.setChip('nobom') })
-    if (isAll) { const un = cards.find(x => x.key === 'unallocated'); if (un) att.push({ key: 'un', name: 'Import charges not linked · all months', value: total(un.value), onClick: () => openGap(un) }) }
-  }
-
-  const sorts = [
-    { key: 'sales', label: 'Sales 60d', value: r => r.s.rev60 || 0, format: r => total(r.s.rev60 || 0) },
-    { key: 'cogs', label: 'COGS', value: r => r.cogs, format: r => unit(r.cogs) },
-    { key: 'pct', label: 'COGS % price', value: r => { const a = aspOf(r.s); return a ? r.cogs / a : null }, format: r => { const a = aspOf(r.s); return a ? pctTxt(r.cogs / a) : '—' }, bar: 'bad' },
-    { key: 'd', label: 'Δ vs prev', value: r => dPct(r), format: r => signedPct(dPct(r)) },
+  // Header: filter count and the "Filtered:" strip (Category · Sub-category · Vendor · Source).
+  const sumOf = list => (list.length === 1 ? list[0] : `${list.length} selected`)
+  const items = [
+    ...['category', 'sub', 'vendor'].map(k => [k, asList(p.f[k])]).filter(([, l]) => l.length).map(([k, l]) => ({ key: k, label: { category: 'Category', sub: 'Sub-category', vendor: 'Vendor' }[k], text: sumOf(l) })),
+    ...(isAll && srcF ? [{ key: 'source', label: 'Source', text: SRC_OPTS.find(o => o.id === srcF)?.label || srcF }] : []),
   ]
+  const stripKey = JSON.stringify(items)
+  const strip = { items, onRemove: k => (k === 'source' ? setSrcF('') : p.setFilter(k, [])), onClear: () => { p.clearFilters(); setSrcF('') } }
+  useEffect(() => { onHeader?.({ count: items.length, strip }) }, [stripKey]) // eslint-disable-line react-hooks/exhaustive-deps -- the key covers the items
+  useEffect(() => () => onHeader?.(null), [onHeader])
   const filterRows = [
     { key: 'category', label: 'Category', noun: 'categories', options: p.cats.map(v => ({ value: v })) },
     { key: 'sub', label: 'Sub-category', noun: 'sub-categories', options: p.subs.map(v => ({ value: v })) },
     { key: 'vendor', label: 'Vendor', noun: 'vendors', options: p.vendors.map(v => ({ value: v })) },
-  ].map(r => { const sel = asList(p.f[r.key]); return { ...r, multi: true, selected: sel, set: sel.length > 0, summary: !sel.length ? 'All' : sel.length === 1 ? sel[0] : `${sel.length} selected`, onApply: v => p.setFilter(r.key, v || []) } })
-  const gapList = gapOpen && d.gaps ? d.gaps[gapOpen.key] || [] : []
-  const gv = gapOpen ? GAP_VAL[gapOpen.key] || (() => 0) : () => 0
+  ].map(r => { const sel = asList(p.f[r.key]); return { ...r, multi: true, selected: sel, set: sel.length > 0, summary: !sel.length ? 'All' : sumOf(sel), onApply: v => p.setFilter(r.key, v || []) } })
+  if (isAll) filterRows.push({ key: 'source', label: 'Source', noun: 'sources', multi: false, options: SRC_OPTS.map(o => ({ value: o.id, label: o.label })), selected: srcF ? [srcF] : [], set: !!srcF,
+    summary: srcF ? SRC_OPTS.find(o => o.id === srcF)?.label : 'All sources', onApply: v => setSrcF(v?.[0] || '') })
+  return { isAll, srcF, setSrcF, sheet, setSheet, full, setFull, gapOpen, setGapOpen, act, strip, filterRows, filterCount: items.length }
+}
 
+// ── Overall and Domestic ──────────────────────────────────────────────────────
+function CostPhone({ source, range, onEnd, filtersOpen, setFiltersOpen, onHeader, onSub, tabletBar, layout }) {
+  const p = usePcPage(source, range, onEnd)
+  const sh = useShell(p, source, { onHeader })
+  const sm = useCostSummary(p, source, sh.act)
+  const tablet = tabletBar ? { source, onSub, filterCount: sh.filterCount, onFilters: () => setFiltersOpen(true), strip: sh.strip } : null
+  if (p.loading && !p.d) return <PhoneSkeleton tablet={tablet} />
+  if (p.error && !p.d) return <Frame tablet={tablet}><Card title="Product cost"><div style={{ color: BAD, fontSize: 13 }}>Couldn't load Product Cost Analysis: {p.error}</div></Card></Frame>
+  if (!p.d || !sm) return null
+  const { d } = p
+  const nf = p.filtered
+  const t = Object.fromEntries(sm.tiles.map(x => [x.key, x]))
+  const pc = x => (x.raw?.v == null ? null : x.raw.v * 100)
+  const sub = x => [x.partial, x.sub].filter(Boolean).join(' · ')
+  const series = (sm.series || []).filter(x => x.m <= d.endMonth)
+  const rows = series.map(x => ({ date: `${x.m}-01`, spend: x.spend, avgCogs: x.avgCogs, cogsPct: x.cogsPct, skus: x.skus, mapped: x.mapped }))
+  const skusD = t.skus.raw?.v
+  const notF = { deltaText: 'not filtered', deltaColor: M.muted, valueColor: FAINT }
+  const metrics = [
+    { key: 'spend', label: t.spend.label, tileLabel: 'Spend', value: t.spend.value, delta: pc(t.spend), deltaNeutral: true, sub: sub(t.spend), def: t.spend.title, point: x => x.spend, fmtPoint: total },
+    { key: 'avgCogs', label: t.avgCogs.label, tileLabel: 'COGS/unit Δ', value: t.avgCogs.value, deltasHidden: true, sub: sub(t.avgCogs), point: x => x.avgCogs, fmtPoint: v => signedPct(v) },
+    { key: 'cogsPct', label: t.cogsPct.label, tileLabel: 'COGS % price', value: t.cogsPct.value, delta: pc(t.cogsPct), deltaPts: true, lowerIsBetter: true, sub: sub(t.cogsPct), point: x => x.cogsPct, fmtPoint: v => pctTxt(v) },
+    { key: 'skus', label: t.skus.label, tileLabel: 'SKUs costed', value: t.skus.value, ...(skusD == null ? { deltasHidden: true } : { deltaText: `${skusD >= 0 ? '▲' : '▼'}${Math.abs(skusD).toLocaleString('en-IN')}`, deltaColor: M.muted, deltaTextSuffix: ' vs prev' }), sub: sub(t.skus), point: x => x.skus, fmtPoint: v => Math.round(v).toLocaleString('en-IN') },
+    { key: 'mapped', label: t.mapped.label, tileLabel: 'Mapped', value: t.mapped.value, ...(nf ? notF : { delta: pc(t.mapped), deltaPts: true }), sub: sub(t.mapped), point: x => x.mapped, fmtPoint: v => pctTxt(v) },
+    { key: 'notInCogs', label: t.notInCogs.label, tileLabel: 'Not in COGS', value: t.notInCogs.value, ...(nf ? notF : { deltaText: t.notInCogs.delta, deltaColor: sm.cards.length ? M.down : M.muted }), sub: sub(t.notInCogs) },
+  ]
+  const ctx = { p, sh, source, isAll: sh.isAll, d, att: sm.att, openFilters: () => setFiltersOpen(true) }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
-      <div className="page-scroll pc-scroll" style={{ padding: 0, background: TK.bg }}>
-        <div style={{ padding: '12px 12px calc(80px + var(--safe-bottom))', display: 'grid', gap: 12, background: TK.bg, gridTemplateColumns: 'minmax(0, 1fr)', fontFamily: TK.text, color: TK.ink }}>
-          <div style={{ fontSize: 12.5, color: TK.muted }}>{isAll ? 'Domestic + import' : isImp ? 'Import' : 'Domestic'} · {monthLabel(d.startMonth)} – {monthLabel(d.endMonth)}{endPartial ? ' · latest month partial' : ''} · Preview, not used in P&L</div>
-          <MasterTrendCard metrics={metrics} rawRows={rows} groupTrend={groupSumTrend} start={`${d.startMonth}-01`} end={`${d.endMonth}-28`} granularity="monthly" layout="phone" />
-          <div style={card}>
-            <div style={H2}>Needs attention</div>
-            {att.length ? att.slice(0, 6).map((a, i) => <CompactRankRow key={a.key} name={a.name} value={a.value} valueColor={a.valueColor} onClick={a.onClick} last={i === Math.min(att.length, 6) - 1} />) : <div style={{ fontSize: 13, color: TK.muted }}>Nothing stands out this month.</div>}
-          </div>
-          <div style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
-            {QUICK.map(([key, l]) => <button key={key} type="button" aria-pressed={p.chip === key} onClick={() => p.setChip(key)}
-              style={{ flex: '0 0 auto', minHeight: 32, padding: '0 12px', borderRadius: 999, fontSize: 13, fontWeight: 600, fontFamily: TK.text, border: `1px solid ${p.chip === key ? TK.green : TK.line2}`, background: p.chip === key ? TK.green : TK.card, color: p.chip === key ? '#fff' : TK.ink }}>{l}</button>)}
-          </div>
-          <MobileRankedList title={`SKU costs · ${monthLabel(month)}`} noun="SKUs" items={items} itemKey={r => r.k} sorts={sorts} defaultSort="sales"
-            name={r => r.k} sub={r => whereOf(r.s)} secondary={r => `${isImp ? `landed ${unit(r.landed)}` : isAll && r.src ? r.src : ''}${r.prov ? ' · provisional' : ''}`}
-            searchText={r => `${r.k} ${r.s.sub || ''} ${r.s.cat || ''}`} groupOf={r => r.s.sub || '(no sub-category)'} topN={10}
-            emptyText={p.monthLoading ? 'Loading…' : 'No SKUs match'}
-            renderSheet={r => <SkuDetail source={source} sku={r.k} month={r.m} row={isImp ? { ...r, fc: (r.frt || 0) + (r.cha || 0) } : r} skuInfo={r.s} />} />
-          <div id="pc-gaps" style={card}>
-            <div style={H2}>Data health</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {cards.map(c => <button key={c.key} type="button" onClick={() => openGap(c)} style={{ textAlign: 'left', border: `1px solid ${TK.line}`, borderRadius: 12, background: TK.card, padding: 10, fontFamily: TK.text, minHeight: 84, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: TK.ink, lineHeight: 1.3 }}>{c.title}</span>
-                <span style={{ fontFamily: TK.display, fontSize: 18, fontWeight: 700, color: TK.ink, ...NUM }}>{c.value ? total(c.value) : c.count.toLocaleString('en-IN')}</span>
-                <span style={{ fontSize: 11.5, color: TK.muted, ...NUM }}>{c.count.toLocaleString('en-IN')} · Fix in <b style={{ color: TK.green, fontWeight: 600 }}>{c.fix}</b></span>
-              </button>)}
-            </div>
-          </div>
-        </div>
-      </div>
-      <FilterSheet open={!!filtersOpen} onClose={() => setFiltersOpen?.(false)} title="Product cost filters" rows={filterRows} resetLabel="Reset all" doneLabel="Show results"
-        onReset={() => { p.clearFilters(); p.setChip('all') }} />
-      <FullScreenList open={!!gapOpen} onClose={() => setGapOpen(null)} title={gapOpen?.title || ''} noun="items" items={gapList}
-        sorts={[{ key: 'v', label: gapOpen?.kind === 'revenue' ? 'Revenue 60d' : '₹', value: gv, format: x => total(gv(x)) }]} initialSort="v"
-        name={gapName} sub={gapSub} searchText={x => `${gapName(x)} ${gapSub(x)}`}
-        footer={() => (!d.gaps ? <div style={{ padding: 12, fontSize: 13, color: TK.muted }}>Loading the list…</div> : null)} />
+    <Frame tablet={tablet} shell={<Shell ctx={ctx} filtersOpen={filtersOpen} setFiltersOpen={setFiltersOpen} />}>
+      <PreviewStrip />
+      <MasterTrendCard key={`${source}|${nf}`} metrics={metrics} rawRows={rows} groupTrend={groupSumTrend} start={`${d.startMonth}-01`} end={`${d.endMonth}-28`} granularity="monthly" layout={layout} />
+      <Attention att={sm.att} endM={sm.endM} setSheet={sh.setSheet} />
+      <SkuCost ctx={ctx} />
+      <Movement ctx={ctx} />
+      <Savings ctx={ctx} list={sm.mvList} saving={sm.saving} rangeL={sm.rangeL} />
+      <Health ctx={ctx} cards={sm.cards} atStake={sm.atStake} />
+    </Frame>
+  )
+}
+
+// ── Import ────────────────────────────────────────────────────────────────────
+function ImportPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, onSub, tabletBar, layout }) {
+  const source = 'import'
+  const p = usePcPage(source, range, onEnd)
+  const sh = useShell(p, source, { onHeader })
+  const sm = useImportSummary(p, sh.act)
+  const tablet = tabletBar ? { source, onSub, filterCount: sh.filterCount, onFilters: () => setFiltersOpen(true), strip: sh.strip } : null
+  if (p.loading && !p.d) return <PhoneSkeleton tablet={tablet} />
+  if (p.error && !p.d) return <Frame tablet={tablet}><Card title="Import"><div style={{ color: BAD, fontSize: 13 }}>Couldn't load the Import view: {p.error}</div></Card></Frame>
+  if (!p.d || !sm) return null
+  const { d } = p
+  const t = Object.fromEntries(sm.tiles.map(x => [x.key, x]))
+  const pc = x => (x.raw?.v == null ? null : x.raw.v * 100)
+  const sub = x => [x.partial, x.sub].filter(Boolean).join(' · ')
+  const r = (a, b) => (a != null && b ? a / b : null)
+  const rows = sm.lbmList.filter(x => x.m <= d.endMonth).map(x => ({ date: `${x.m}-01`, goods: x.goods, mult: r(x.landed, x.goods), duty: r(x.duty, x.goods), fc: r((x.freight || 0) + (x.cha || 0), x.goods), pending: x.pending, flagged: x.flagged }))
+  const metrics = [
+    { key: 'goods', label: t.goods.label, tileLabel: 'Goods', value: t.goods.value, delta: pc(t.goods), deltaNeutral: true, sub: sub(t.goods), point: x => x.goods, fmtPoint: total },
+    { key: 'mult', label: t.mult.label, tileLabel: 'Landed ÷ goods', value: t.mult.value, delta: pc(t.mult), lowerIsBetter: true, sub: sub(t.mult), point: x => x.mult, fmtPoint: v => `${v.toFixed(3)}×` },
+    { key: 'duty', label: t.duty.label, tileLabel: 'Duty %', value: t.duty.value, delta: pc(t.duty), deltaPts: true, lowerIsBetter: true, sub: sub(t.duty), def: t.duty.title, point: x => x.duty, fmtPoint: v => pctTxt(v) },
+    { key: 'fc', label: t.fc.label, tileLabel: 'Frt + CHA %', value: t.fc.value, delta: pc(t.fc), deltaPts: true, lowerIsBetter: true, sub: sub(t.fc), point: x => x.fc, fmtPoint: v => pctTxt(v) },
+    { key: 'pending', label: t.pending.label, tileLabel: 'Pending', value: t.pending.value, deltasHidden: true, sub: sub(t.pending), point: x => x.pending, fmtPoint: v => String(Math.round(v)) },
+    { key: 'flagged', label: t.flagged.label, tileLabel: 'Flagged', value: t.flagged.value, deltasHidden: true, sub: sub(t.flagged), def: t.flagged.title, point: x => x.flagged, fmtPoint: v => String(Math.round(v)) },
+  ]
+  const ctx = { p, sh, source, isAll: false, d, att: sm.att, openFilters: () => setFiltersOpen(true) }
+  const q = (p.f.search || '').trim().toLowerCase()
+  const subRows = (d.bySub || []).filter(x => x.sub && !x.sub.startsWith('(')) // '(unmapped names)' is in Data health
+    .filter(x => (!asList(p.f.category).length || asList(p.f.category).includes(x.cat)) && (!asList(p.f.sub).length || asList(p.f.sub).includes(x.sub)) && (!q || `${x.sub} ${x.cat}`.toLowerCase().includes(q)))
+  return (
+    <Frame tablet={tablet} shell={<Shell ctx={ctx} filtersOpen={filtersOpen} setFiltersOpen={setFiltersOpen} />}>
+      <PreviewStrip />
+      <MasterTrendCard key={`${source}|${p.filtered}`} metrics={metrics} rawRows={rows} groupTrend={groupSumTrend} start={`${d.startMonth}-01`} end={`${d.endMonth}-28`} granularity="monthly" layout={layout} />
+      <Attention att={sm.att} endM={sm.endM} setSheet={sh.setSheet} />
+      <SkuCost ctx={ctx} />
+      <Movement ctx={ctx} />
+      <Shipments ctx={ctx} ships={sm.ships} />
+      <Duty ctx={ctx} subRows={subRows} rangeL={sm.rangeL} />
+      <Health ctx={ctx} cards={sm.cards} atStake={sm.atStake} />
+    </Frame>
+  )
+}
+
+// ── Sections ──────────────────────────────────────────────────────────────────
+function PreviewStrip() {
+  return <InfoStrip icon="ⓘ" text={<><b style={{ fontWeight: 700 }}>Preview</b> · Not used in P&amp;L yet · tap for details</>} detail={PREVIEW_INFO}
+    style={{ background: AMBER_BG, border: 'none', color: AMBER_INK, borderRadius: 12, padding: '8px 12px', minHeight: 36 }} />
+}
+
+function AttRow({ a, last, onPick }) {
+  const Tag = a.onClick ? 'button' : 'div'
+  return (
+    <Tag type={a.onClick ? 'button' : undefined} onClick={a.onClick ? () => onPick(a) : undefined} className="pcm-att"
+      style={{ display: 'flex', gap: 10, alignItems: 'flex-start', width: '100%', minHeight: 56, padding: '10px 0', border: 'none', borderBottom: last ? 'none' : `1px solid ${M.line}`, background: 'none', textAlign: 'left', fontFamily: 'var(--font)', color: M.ink, cursor: a.onClick ? 'pointer' : 'default' }}>
+      <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', marginTop: 6, flex: 'none', background: TONE_DOT[a.tone] || M.prev }} />
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'block', fontSize: M.type.listValue, fontWeight: 600, lineHeight: 1.3 }}>{a.text}</span>
+        <span style={{ display: 'block', fontSize: 12, color: M.muted, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.sub}</span>
+      </span>
+      {a.value && <span style={{ fontSize: M.type.listValue, fontWeight: 700, whiteSpace: 'nowrap', ...NUMS }}>{a.value}</span>}
+    </Tag>
+  )
+}
+function Attention({ att, endM, setSheet }) {
+  return (
+    <Card title="Needs attention" right={att.length > TOP_ATT && <button type="button" onClick={() => setSheet({ type: 'att' })} style={{ minHeight: 36, padding: '0 2px', border: 'none', background: 'none', color: M.green, fontSize: 13, fontWeight: 600, fontFamily: 'var(--font)', cursor: 'pointer' }}>All {att.length}</button>}
+      sub={`${endM} · tap a line for details`}>
+      {att.length ? att.slice(0, TOP_ATT).map((a, i) => <AttRow key={a.key} a={a} last={i === Math.min(att.length, TOP_ATT) - 1} onPick={x => x.onClick()} />)
+        : <div style={{ fontSize: 13, color: M.muted }}>Nothing stands out this month.</div>}
+    </Card>
+  )
+}
+
+// SKU cost: Sub-category · SKU, three totals, quick chips (+ Source ▾ on Overall), top rows, "Show all" → full list.
+// Rows, order and totals as the laptop table (default sort: sales 60 days, highest first; same chips and source filter).
+function useSkuItems(ctx, view) {
+  const { p, sh, isAll, d } = ctx
+  const { monthRows, skus, chip } = p
+  const srcF = sh.srcF, srcRange = d.srcRange
+  return useMemo(() => {
+    const f = (QUICK.find(q => q[0] === chip) || QUICK[0])[2]
+    const okSrc = r => { if (!isAll || !srcF) return true; const x = sourceOf(r, srcRange); return srcF === 'carried' ? x.carried : !x.carried && x.codes === srcF }
+    const rowsF = monthRows.filter(r => f(r, skus[r.k]) && okSrc(r))
+    const items = view === 'sub' ? groupTree(rowsF, skus, 'sub').map(n => itemOfGroup(n, srcRange, isAll)) : rowsF.map(r => itemOfSku(r, skus, srcRange, isAll))
+    const totals = rowsF.reduce((a, r) => { const s = skus[r.k]; return { value: a.value + valueBought(r), sales: a.sales + (s?.rev60 || 0), gp: a.gp + (grossProfit60(r, s) ?? 0), units: a.units + units60(s) } }, { value: 0, sales: 0, gp: 0, units: 0 })
+    return { rowsF, items: rankItems(items, it => it.sales), totals }
+  }, [monthRows, skus, chip, isAll, srcF, srcRange, view])
+}
+const SKU_SORTS = [
+  { key: 'sales', label: 'Sales 60d', value: it => it.sales }, { key: 'pct', label: 'COGS % price', value: it => it.pct }, { key: 'cogs', label: 'COGS / unit', value: it => it.cogs },
+  { key: 'd', label: 'Δ vs prev', value: it => it.d }, { key: 'value', label: 'Value bought', value: it => it.value },
+].map(s => ({ ...s, format: () => '' }))
+
+function SkuCost({ ctx }) {
+  const { p, sh, isAll } = ctx
+  const [view, setView] = useState('sub')
+  const { items, totals, rowsF } = useSkuItems(ctx, view)
+  const partial = p.cov(p.month).partial, prevLabel = mon3(addMonths(p.month, -1))
+  const noun = view === 'sub' ? 'sub-categories' : 'SKUs'
+  const open = it => (it.kind === 'sub' ? sh.setSheet({ type: 'sub', it }) : sh.setSheet({ type: 'sku', row: it.row }))
+  const row = (it, last) => { const [l1, l2] = costLines(it, { partial, prevLabel }); return <Row key={it.id} name={it.name} line1={l1} line2={l2} value={it.sales ? total(it.sales) : '—'} valueSub="sales 60d" chip={<CogsPill pct={it.pct} />} onClick={() => open(it)} last={last} /> }
+  const chips = (
+    <div role="group" aria-label="Filter the SKU list" style={{ display: 'flex', alignItems: 'center', overflowX: 'auto', scrollbarWidth: 'none' }}>
+      {CHIPS.map(([k, l]) => <Chip key={k} on={p.chip === k} onClick={() => p.setChip(k)}>{l}</Chip>)}
+      {!CHIPS.some(([k]) => k === p.chip) && <Chip on onClick={() => p.setChip('all')} label="Remove this filter">{(QUICK.find(q => q[0] === p.chip) || [])[1]} ✕</Chip>}
+      {isAll && <Chip on={!!sh.srcF} onClick={ctx.openFilters} label="Source filter">{sh.srcF ? `Source · ${(SRC_OPTS.find(o => o.id === sh.srcF) || {}).label}` : 'Source'} ▾</Chip>}
     </div>
   )
+  const toggle = <SegmentToggle label="SKU cost level" options={[{ id: 'sub', label: 'Sub-category' }, { id: 'sku', label: 'SKU' }]} value={view} onChange={setView} />
+  return (
+    <Card id="pc-skus" title={<span style={{ whiteSpace: 'nowrap' }}>SKU cost</span>}
+      right={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+        <button type="button" aria-label="Search SKUs and sub-categories" onClick={() => sh.setFull('skus-search')}
+          style={{ width: 44, height: 44, margin: '-4px', padding: 0, border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'var(--font)' }}>
+          <span style={{ width: 36, height: 36, borderRadius: 10, border: `1px solid ${M.line}`, background: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={M.ink} strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg></span>
+        </button>{toggle}</span>}
+      sub={`${monthLabel(p.month)}${partial ? ' (partial)' : ''} · ${items.length.toLocaleString('en-IN')} ${noun} · by sales 60d${partial ? '' : ` · Δ vs ${prevLabel}`}`}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8, margin: '4px 0 6px' }}>
+        <Tile label="Value bought" value={total(totals.value)} />
+        <Tile label="Sales 60d" value={total(totals.sales)} />
+        <Tile label="Gross profit" value={totals.units ? signedTotal(totals.gp) : '—'} color={totals.gp < 0 ? BAD : undefined} />
+      </div>
+      <div style={{ margin: '0 -16px', padding: '0 13px' }}>{chips}</div>
+      {p.monthLoading && !rowsF.length ? <div style={{ padding: '16px 0', fontSize: 13, color: M.muted }}>Loading {monthLabel(p.month)}…</div>
+        : !items.length ? <div style={{ padding: '16px 0', fontSize: 13, color: M.muted }}>No {noun} match.</div>
+          : items.slice(0, TOP_SKU).map((it, i) => row(it, i === Math.min(items.length, TOP_SKU) - 1))}
+      {items.length > TOP_SKU && <ShowAll onClick={() => sh.setFull('skus')}>Show all {items.length.toLocaleString('en-IN')} {noun}</ShowAll>}
+      <FullScreenList open={sh.full === 'skus' || sh.full === 'skus-search'} onClose={() => sh.setFull(null)} title={view === 'sub' ? 'Sub-categories' : 'SKUs'} noun={noun} items={items} sorts={SKU_SORTS} initialSort="sales"
+        name={it => it.name} searchText={it => `${it.name} ${it.sub || ''} ${it.cat || ''}`} autoFocusSearch={sh.full === 'skus-search'} tallChips
+        extraControls={<div style={{ marginTop: 6 }}><div>{toggle}</div><div style={{ marginTop: 2 }}>{chips}</div></div>}
+        renderRow={it => row(it, false)}
+        footer={l => {
+          const tt = l.reduce((a, it) => ({ value: a.value + (it.value || 0), sales: a.sales + (it.sales || 0), gp: a.gp + (it.gp || 0) }), { value: 0, sales: 0, gp: 0 })
+          return (
+            <div style={fullFooter}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: M.type.listValue, fontWeight: 700, ...NUMS }}><span>Total · {l.length.toLocaleString('en-IN')} {noun}</span><span>{total(tt.sales)} sales 60d</span></div>
+              <div style={{ fontSize: 12, opacity: 0.9, marginTop: 2, ...NUMS }}>Value bought {total(tt.value)} · gross profit {signedTotal(tt.gp)}</div>
+            </div>
+          )
+        }} />
+    </Card>
+  )
+}
+
+// Cost movement: Increases / Decreases, level from a small "Sub-category ▾" picker; top rows + "Show all".
+function Movement({ ctx }) {
+  const { p, sh } = ctx
+  const [dir, setDir] = useState('up')
+  const [level, setLevel] = useState('sub')
+  const skuMv = useMemo(() => movementAll(p.monthRows, p.skus), [p.monthRows, p.skus])
+  const subMv = useMemo(() => movementBySub(p.monthRows, p.skus), [p.monthRows, p.skus])
+  const list = level === 'sub' ? subMv[dir] : skuMv[dir]
+  const partial = p.cov(p.month).partial
+  const cmp = p.month ? `${mon3(p.month)} vs ${mon3(addMonths(p.month, -1))}` : ''
+  const noun = level === 'sub' ? 'sub-categories' : 'SKUs'
+  const delta = x => <span style={{ color: x.dPct > 0 ? BAD : GOOD }}>{signedPct(x.dPct)}</span>
+  const cause = c => <span style={{ display: 'inline-block', marginTop: 5, fontSize: 12, fontWeight: 600, color: '#3d4642', background: '#eceae6', borderRadius: 999, padding: '1px 8px' }}>{c}</span>
+  const row = (x, last) => (level === 'sub'
+    ? <Row key={x.key} name={x.sub} line1={`${nSkus(x.nMoved)} · ${unit(x.prev)} → ${unit(x.now)}`} value={delta(x)} chip={cause(x.cause)} onClick={() => sh.setSheet({ type: 'mvsub', x })} last={last} />
+    : <Row key={x.k} name={x.k} line1={whereOf(x.s) || '—'} line2={`${unit(x.prev)} → ${unit(x.cogs)}`} value={delta(x)} chip={cause(x.cause)} onClick={() => sh.setSheet({ type: 'sku', row: x })} last={last} />)
+  return (
+    <Card title="Cost movement" right={<SegmentToggle label="Direction" options={[{ id: 'up', label: 'Increases' }, { id: 'down', label: 'Decreases' }]} value={dir} onChange={setDir} />}>
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 4, fontSize: 12, color: M.muted, margin: '-6px 0 2px' }}>
+        <span>{cmp} · COGS per unit ·</span>
+        <button type="button" onClick={() => sh.setSheet({ type: 'level', level, setLevel })} aria-label={`Level: ${level === 'sub' ? 'Sub-category' : 'SKU'}. Change`}
+          style={{ minHeight: 36, padding: '0 2px', border: 'none', background: 'none', color: M.green, fontSize: 12.5, fontWeight: 600, fontFamily: 'var(--font)', cursor: 'pointer' }}>{level === 'sub' ? 'Sub-category' : 'SKU'} ▾</button>
+      </div>
+      {partial ? <div style={{ fontSize: 13, color: M.muted, padding: '8px 0' }}>Not compared: {monthLabel(p.month)} is a partial month.</div>
+        : !list.length ? <div style={{ fontSize: 13, color: M.muted, padding: '8px 0' }}>No {dir === 'up' ? 'increases' : 'decreases'} this month.</div>
+          : list.slice(0, TOP_MOVE).map((x, i) => row(x, i === Math.min(list.length, TOP_MOVE) - 1))}
+      {!partial && list.length > TOP_MOVE && <ShowAll onClick={() => sh.setFull('moves')}>Show all {list.length.toLocaleString('en-IN')} {noun}</ShowAll>}
+      <FullScreenList open={sh.full === 'moves'} onClose={() => sh.setFull(null)} title={`Cost ${dir === 'up' ? 'increases' : 'decreases'}`} noun={noun} items={list}
+        sorts={[{ key: 'd', label: 'Change', value: x => Math.abs(x.dPct), format: () => '' }]} initialSort="d" name={x => (level === 'sub' ? x.sub : x.k)}
+        searchText={x => (level === 'sub' ? `${x.sub} ${x.cat}` : `${x.k} ${whereOf(x.s)}`)} tallChips renderRow={x => row(x, false)} />
+    </Card>
+  )
+}
+
+// Vendor savings (Overall / Domestic): ₹ total in the header, top sub-categories, "Show all".
+function Savings({ ctx, list, saving, rangeL }) {
+  const { p, sh } = ctx
+  const bySub = useMemo(() => savingsBySub(list, p.skus), [list, p.skus])
+  const row = (x, last) => <Row key={x.key} name={x.sub} line1={`${nSkus(x.n)} with 2+ vendors · best ${x.bestVendor}`} line2={`${unit(x.lo)} – ${unit(x.hi)} · ${x.cat || '—'}`} value={total(x.saving)} onClick={() => sh.setSheet({ type: 'save', x })} last={last} />
+  return (
+    <Card id="pc-vendors" title="Vendor savings" right={<span style={{ fontSize: 16, fontWeight: 700, color: GOOD, ...NUMS }}>{total(saving)}</span>}
+      sub={`If every unit had been bought at the best rate · ${rangeL}`}>
+      {!bySub.length ? <div style={{ fontSize: 13, color: M.muted }}>No SKU was bought from more than one vendor.</div> : bySub.slice(0, TOP_SAVE).map((x, i) => row(x, i === Math.min(bySub.length, TOP_SAVE) - 1))}
+      {bySub.length > TOP_SAVE && <ShowAll onClick={() => sh.setFull('saves')}>Show all {bySub.length.toLocaleString('en-IN')}</ShowAll>}
+      <FullScreenList open={sh.full === 'saves'} onClose={() => sh.setFull(null)} title="Vendor savings" noun="sub-categories" items={bySub}
+        sorts={[{ key: 's', label: 'Saving', value: x => x.saving, format: () => '' }]} initialSort="s" name={x => x.sub} searchText={x => `${x.sub} ${x.cat} ${x.bestVendor}`} tallChips renderRow={x => row(x, false)}
+        footer={l => <div style={fullFooter}><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: M.type.listValue, fontWeight: 700, ...NUMS }}><span>Total · {l.length} sub-categories</span><span>{total(l.reduce((a, x) => a + x.saving, 0))}</span></div></div>} />
+    </Card>
+  )
+}
+
+const SHIP_STATUS = { complete: [GOOD, GOOD_BG, 'Complete'], pending: [AMBER, AMBER_BG, 'Charges pending'], flagged: [BAD, BAD_BG, 'Flagged'] }
+function Shipments({ ctx, ships }) {
+  const { sh } = ctx
+  const chip = s => { const x = SHIP_STATUS[s.status] || SHIP_STATUS.complete; return <span style={{ display: 'inline-block', marginTop: 5, fontSize: 12, fontWeight: 600, color: x[0], background: x[1], borderRadius: 999, padding: '1px 8px', whiteSpace: 'nowrap' }}>{x[2]}</span> }
+  const row = (s, last) => <Row key={s.id} name={s.voucher} line1={s.vendor} line2={`${fmtDate(s.date)} · landed ÷ goods ${s.mult ? `${s.mult.toFixed(3)}×` : '—'}`} value={total(s.goods)} valueSub="goods" chip={chip(s)} onClick={() => sh.setSheet({ type: 'ship', s })} last={last} />
+  return (
+    <Card title="Shipments" sub={`${ships.length} Import of Goods invoices · newest first`}>
+      {!ships.length ? <div style={{ fontSize: 13, color: M.muted }}>No shipment matches the filters.</div> : ships.slice(0, TOP_SHIP).map((s, i) => row(s, i === Math.min(ships.length, TOP_SHIP) - 1))}
+      {ships.length > TOP_SHIP && <ShowAll onClick={() => sh.setFull('ships')}>Show all {ships.length.toLocaleString('en-IN')}</ShowAll>}
+      <FullScreenList open={sh.full === 'ships'} onClose={() => sh.setFull(null)} title="Shipments" noun="shipments" items={ships}
+        sorts={[{ key: 'date', label: 'Newest', value: s => Date.parse(s.date) || 0, format: () => '' }, { key: 'goods', label: 'Goods', value: s => s.goods, format: () => '' }]} initialSort="date"
+        name={s => `${s.voucher} ${s.id}`} searchText={s => `${s.voucher} ${s.vendor} ${(s.skus || []).join(' ')}`} tallChips renderRow={s => row(s, false)} />
+    </Card>
+  )
+}
+
+function Duty({ ctx, subRows, rangeL }) {
+  const { sh } = ctx
+  const max = Math.max(...subRows.map(x => x.dutyPct || 0), 0) || 1
+  const line = (x, last) => <CompactRankRow key={x.sub} name={x.sub} value={`Duty ${pctTxt(x.dutyPct)}`} pct={x.mult ? `${x.mult.toFixed(3)}×` : '—'} barPct={((x.dutyPct || 0) / max) * 100} last={last} />
+  return (
+    <Card title="Duty by sub-category" sub={`${rangeL} · duty % of goods · landed ÷ goods`}>
+      {!subRows.length ? <div style={{ fontSize: 13, color: M.muted }}>No sub-category matches the filters.</div> : subRows.slice(0, TOP_DUTY).map((x, i) => line(x, i === Math.min(subRows.length, TOP_DUTY) - 1))}
+      {subRows.length > TOP_DUTY && <ShowAll onClick={() => sh.setFull('duty')}>Show all {subRows.length}</ShowAll>}
+      <FullScreenList open={sh.full === 'duty'} onClose={() => sh.setFull(null)} title="Duty by sub-category" noun="sub-categories" items={subRows}
+        sorts={[{ key: 'goods', label: 'Goods', value: x => x.goods, format: () => '' }, { key: 'duty', label: 'Duty %', value: x => x.dutyPct, format: () => '' }, { key: 'fc', label: 'Freight + CHA %', value: x => x.fcPct, format: () => '' }]} initialSort="goods"
+        name={x => x.sub} searchText={x => `${x.sub} ${x.cat || ''}`} tallChips
+        renderRow={x => <Row name={x.sub} line1={`Goods ${total(x.goods)} · ${nSkus(x.skus)} · ${x.cat || '—'}`} line2={`Duty ${pctTxt(x.dutyPct)} · F+CHA ${pctTxt(x.fcPct)}`} value={x.mult ? `${x.mult.toFixed(3)}×` : '—'} valueSub="landed ÷ goods" />} />
+    </Card>
+  )
+}
+
+// Data health: ₹ not in COGS in the header, the 4 largest gap types as cards, "All N gap types" → full list.
+function Health({ ctx, cards, atStake }) {
+  const { sh } = ctx
+  const card = c => (
+    <button key={c.key} type="button" onClick={() => sh.act.openGap(c)}
+      style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, minHeight: 96, textAlign: 'left', border: 'none', borderRadius: M.radius.tile, background: M.soft, padding: 10, fontFamily: 'var(--font)', color: M.ink, cursor: 'pointer' }}>
+      <span style={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{c.title}</span>
+      <span style={{ fontSize: 15, fontWeight: 700, ...NUMS }}>{c.value ? total(c.value) : c.count.toLocaleString('en-IN')}</span>
+      <span style={{ fontSize: 12, color: M.muted, marginTop: 'auto' }}>{/not filtered/.test(c.scope || '') ? 'not filtered · ' : ''}Fix in <b style={{ color: M.green, fontWeight: 600 }}>{c.fix}</b></span>
+    </button>
+  )
+  return (
+    <Card id="pc-gaps" title="Data health" right={atStake > 0 && <span style={{ fontSize: 13, fontWeight: 700, color: BAD, ...NUMS, whiteSpace: 'nowrap' }}>{total(atStake)} not in COGS</span>}>
+      {!cards.length ? <div style={{ fontSize: 13, color: M.muted }}>No gaps.</div>
+        : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>{cards.slice(0, 4).map(card)}</div>}
+      {cards.length > 4 && <ShowAll onClick={() => sh.setFull('gapTypes')}>All {cards.length} gap types</ShowAll>}
+      <FullScreenList open={sh.full === 'gapTypes'} onClose={() => sh.setFull(null)} title="Data health" noun="gap types" items={cards}
+        sorts={[{ key: 'v', label: '₹ at stake', value: c => c.value, format: () => '' }, { key: 'n', label: 'Count', value: c => c.count, format: () => '' }]} initialSort="v"
+        name={c => c.title} searchText={c => `${c.title} ${c.fix}`} tallChips
+        renderRow={c => <Row name={c.title} line1={`${c.count.toLocaleString('en-IN')} · Fix in ${c.fix}`} line2={c.scope ? c.scope[0].toUpperCase() + c.scope.slice(1) : ''} value={c.value ? total(c.value) : c.count.toLocaleString('en-IN')} onClick={() => sh.act.openGap(c)} />} />
+    </Card>
+  )
+}
+
+// ── Sheets, filter sheet and the gap list (one place, so only one sheet is open at a time) ──
+function Shell({ ctx, filtersOpen, setFiltersOpen }) {
+  const { p, sh, d } = ctx
+  const s = sh.sheet
+  const close = () => sh.setSheet(null)
+  const gap = sh.gapOpen
+  const gl = gap && d.gaps ? p.gapList(gap.key, d.gaps[gap.key] || []) || [] : []
+  const gv = gap ? GAP_VAL[gap.key] || (() => 0) : () => 0
+  let title = '', subtitle = '', body = null
+  if (s?.type === 'sub') ({ title, subtitle, body } = subSheet(ctx, s.it))
+  else if (s?.type === 'sku') ({ title, subtitle, body } = skuSheet(ctx, s.row, s.back))
+  else if (s?.type === 'mvsub') {
+    const x = s.x
+    title = x.sub; subtitle = `${x.cat || '—'} · ${nSkus(x.nMoved)} · ${unit(x.prev)} → ${unit(x.now)} (${signedPct(x.dPct)})`
+    body = <>{x.skus.map((r, i) => <Row key={r.k} name={r.k} line1={`${unit(r.prev)} → ${unit(r.cogs)} · ${r.cause}`} value={<span style={{ color: r.dPct > 0 ? BAD : GOOD }}>{signedPct(r.dPct)}</span>} onClick={() => sh.setSheet({ type: 'sku', row: r, back: s })} last={i === x.skus.length - 1} />)}</>
+  } else if (s?.type === 'save') {
+    const x = s.x
+    title = x.sub; subtitle = `${x.cat || '—'} · ${nSkus(x.n)} with 2+ vendors · ${total(x.saving)} at best rate`
+    body = <>{x.items.map(it => (
+      <div key={it.key || it.sku} style={{ borderBottom: `1px solid ${M.line}`, padding: '10px 0' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b style={{ fontSize: M.type.listValue }}>{it.sku}</b><b style={{ fontSize: M.type.listValue, ...NUMS }}>{total(it.saving)}</b></div>
+        {it.vendors.map(v => <div key={v.vendor + (v.source || '')} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto auto', gap: 8, fontSize: 12.5, color: M.ink, marginTop: 4, ...NUMS }}>
+          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.vendor}{v.source ? <span style={{ color: M.muted }}> · {v.source === 'import' ? 'Imp' : 'Dom'}</span> : ''}</span>
+          <b>{unit(v.rate)}</b><span style={{ width: 54, textAlign: 'right', color: v.gapPct ? BAD : GOOD }}>{v.gapPct ? `+${pctTxt(v.gapPct)}` : 'best'}</span></div>)}
+      </div>))}</>
+  } else if (s?.type === 'ship') {
+    title = s.s.voucher; subtitle = `${s.s.vendor} · shipment of ${fmtDate(s.s.date)}`
+    body = <ShipmentDetail id={s.s.id} base={{ startMonth: d.startMonth, endMonth: d.endMonth }} />
+  } else if (s?.type === 'att') {
+    title = 'Needs attention'; subtitle = `${ctx.att.length} lines`
+    body = <>{ctx.att.map((a, i) => <AttRow key={a.key} a={a} last={i === ctx.att.length - 1} onPick={x => { close(); setTimeout(() => x.onClick(), 350) }} />)}</>
+  } else if (s?.type === 'level') {
+    title = 'Cost movement level'
+    body = <div>{[['sub', 'Sub-category', 'Weighted by units sold'], ['sku', 'SKU', 'Each SKU on its own']].map(([id, l, dsc]) => (
+      <button key={id} type="button" aria-pressed={s.level === id} onClick={() => { s.setLevel(id); close() }}
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', minHeight: 52, padding: '6px 2px', border: 'none', borderTop: `1px solid ${M.line}`, background: 'none', textAlign: 'left', fontFamily: 'var(--font)', cursor: 'pointer', color: M.ink }}>
+        <span><span style={{ display: 'block', fontSize: 14, fontWeight: 600 }}>{l}</span><span style={{ display: 'block', fontSize: 12, color: M.muted }}>{dsc}</span></span>{s.level === id && <b style={{ color: M.green }}>✓</b>}</button>))}</div>
+  }
+  return (
+    <>
+      <BottomSheet open={!!s} onClose={close} title={title} subtitle={subtitle}>{body}</BottomSheet>
+      <FilterSheet open={!!filtersOpen} onClose={() => setFiltersOpen?.(false)} title="Product cost filters" rows={sh.filterRows} resetLabel="Reset all" doneLabel="Show results"
+        onReset={() => { p.clearFilters(); sh.setSrcF('') }} />
+      <FullScreenList open={!!gap} onClose={() => sh.setGapOpen(null)} title={gap?.title || ''} noun="items" items={gl}
+        sorts={[{ key: 'v', label: gap?.kind === 'revenue' ? 'Revenue 60d' : '₹', value: gv, format: x => total(gv(x)) }]} initialSort="v"
+        name={gapName} sub={gapSub} searchText={x => `${gapName(x)} ${gapSub(x)}`}
+        footer={() => (!d.gaps ? <div style={{ padding: 12, fontSize: 13, color: M.muted }}>Loading the list…</div> : null)} />
+    </>
+  )
+}
+
+// Stat tiles of the sub-category and SKU sheets (3 × 2).
+function statTiles(it) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8, marginBottom: 12 }}>
+      <Tile label="COGS / unit" value={unit(it.cogs)} />
+      <Tile label="ASP" value={it.asp == null ? '—' : unit(it.asp)} />
+      <Tile label="COGS % price" value={pctTxt(it.pct)} color={it.pct == null ? undefined : pctColor(it.pct)} />
+      <Tile label="Value bought" value={it.value > 0 ? total(it.value) : '—'} />
+      <Tile label="Units sold 60d" value={it.units ? fmtQty(it.units) : '—'} />
+      <Tile label="Gross profit" value={it.gp == null ? '—' : signedTotal(it.gp)} color={it.gp == null ? undefined : it.gp < 0 ? BAD : GOOD} />
+    </div>
+  )
+}
+// Sub-category sheet: 6 stat tiles, COGS build-up per unit, then its SKUs (tap → SKU sheet, with ‹ back).
+function subSheet(ctx, it) {
+  const { p, sh, source } = ctx
+  const partial = p.cov(p.month).partial, prevLabel = mon3(addMonths(p.month, -1))
+  const kids = rankItems(it.node.items.map(r => itemOfSku(r, p.skus, ctx.d.srcRange, ctx.isAll)), x => x.sales)
+  const rowsForBuild = source === 'import' ? it.node.items.map(r => ({ ...r, fc: (r.frt || 0) + (r.cha || 0) })) : it.node.items
+  return {
+    title: it.name,
+    subtitle: [nSkus(it.n), it.cat, it.src, monthLabel(p.month)].filter(Boolean).join(' · '),
+    body: <>
+      {statTiles(it)}
+      <SectionHead>COGS build-up · per unit</SectionHead>
+      <div style={{ margin: '6px 0 4px' }}><BuildUp parts={buildUpOf(rowsForBuild, p.skus)} /></div>
+      <SectionHead right="by sales 60d">SKUs</SectionHead>
+      {kids.map((k, i) => { const [, l2] = costLines(k, { partial, prevLabel }); return <Row key={k.id} name={k.name} line1={l2} value={k.sales ? total(k.sales) : '—'} chip={<CogsPill pct={k.pct} />} onClick={() => sh.setSheet({ type: 'sku', row: k.row, back: { type: 'sub', it } })} last={i === kids.length - 1} /> })}
+    </>,
+  }
+}
+// SKU sheet: the same stat tiles, then the laptop drawer's content (build-up, margin, purchase lines / shipments, BOM, trend).
+function skuSheet(ctx, row, back) {
+  const { p, sh, source } = ctx
+  const it = itemOfSku(row, p.skus, ctx.d.srcRange, ctx.isAll)
+  const r = source === 'import' ? { ...row, fc: (row.frt || 0) + (row.cha || 0) } : row
+  const backName = back?.type === 'sub' ? back.it.name : back?.type === 'mvsub' ? back.x.sub : null
+  return {
+    title: row.k,
+    subtitle: [whereOf(p.skus[row.k]), it.src, monthLabel(row.m)].filter(Boolean).join(' · '),
+    body: <>
+      {backName && <button type="button" onClick={() => sh.setSheet(back)} style={{ minHeight: 36, padding: 0, margin: '-6px 0 6px', border: 'none', background: 'none', color: M.green, fontSize: 13, fontWeight: 600, fontFamily: 'var(--font)', cursor: 'pointer' }}>‹ {backName}</button>}
+      {statTiles(it)}
+      <SkuDetail source={source} sku={row.k} month={row.m} row={r} skuInfo={p.skus[row.k]} />
+    </>,
+  }
 }

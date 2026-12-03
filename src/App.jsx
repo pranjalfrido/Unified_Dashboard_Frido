@@ -5163,7 +5163,8 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       const pc = pcCtrl
       const srcChips = [{ id: 'overall', label: 'Overall' }, { id: 'domestic', label: 'Domestic' }, { id: 'import', label: 'Import' }, { id: 'inhouse', label: 'In-house', dim: true }]
       return H({ title: 'Product Cost', sub: srcChips.find(c => c.id === (pc?.sub || 'overall'))?.label, switcher: pnlSwitcher('product-cost'),
-        date: pc?.months?.length ? <HeaderMonthPill label={monthsLabel(pc.value, pc.months, { short: true })} onClick={pc.openMonths} /> : null,
+        // Compact pill ("Apr–Oct") so "Product Cost ▾  Overall" fits; other ranges as Logistics → Cost ("Nov 25 – Feb 26").
+        date: pc?.months?.length ? <HeaderMonthPill label={(l => { const m = l.match(/^(\w{3}) – (\w{3}) \d{2}$/); return m ? `${m[1]}–${m[2]}` : l })(monthsLabel(pc.value, pc.months, { short: true }))} onClick={pc.openMonths} /> : null,
         filter: pc?.openFilters ? <HeaderFilterIcon count={pc.filterCount || 0} onClick={pc.openFilters} label="Product cost filters" /> : null,
         menu: { title: 'Product Cost', items: pc?.menu || [], note: pc?.menuNote },
         chips: srcChips, activeChip: pc?.sub || 'overall', onChip: id => pc?.onSub?.(id),

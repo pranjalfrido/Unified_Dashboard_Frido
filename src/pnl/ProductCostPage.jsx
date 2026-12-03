@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import { monthLabel, addMonths, basisOf, packBasisLabel, boughtByMonth } from './productCostViews.js'
 import { usePcPage } from './usePcPage.js'
-import { TK } from './pcDefs.jsx'
+import { TK, PREVIEW_INFO } from './pcDefs.jsx'
 import { useCostSummary } from './pcSummary.js'
 import ImportView from './ProductCostImport.jsx'
 import PhoneView from './pcPhone.jsx'
@@ -22,6 +22,10 @@ const monthsFrom = (a, b) => { const out = []; for (let m = a; m <= b; m = addMo
 export default function ProductCostPage({ sub, onSub, onCtrl }) {
   const bp = useBreakpoint()
   const phone = bp.width < 1024
+  // Phone layout below 1024 px. Tablets (769–1023, not a phone on its side) keep the laptop top bar, so the phone view adds
+  // its own source / filter bar; the trend card lays out per size.
+  const tabletBar = phone && bp.width > 768 && !bp.isPhoneLandscape
+  const layout = bp.isPhoneLandscape ? 'landscape' : tabletBar ? 'tablet' : 'phone'
   const tab = ['overall', 'domestic', 'import', 'inhouse'].includes(sub) ? sub : 'overall'
   const [range, setRange] = useState({ start: FIRST_MONTH, end: null })
   const [dataEnd, setDataEnd] = useState(null) // the end month the server picked (latest complete month)
@@ -38,7 +42,7 @@ export default function ProductCostPage({ sub, onSub, onCtrl }) {
   // Phone: month sheet and filter sheet are opened from the green header (App.jsx).
   const [monthsOpen, setMonthsOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [filterCount, setFilterCount] = useState(0)
+  const [hdr, setHdr] = useState(null) // phone view → green header: { count, strip }
   const openMonths = useCallback(() => setMonthsOpen(true), [])
   const openFilters = useCallback(() => setFiltersOpen(true), [])
   // SKU counts next to the source tabs (tabs loaded in this session) and the "Calculated" time for the top bar.
@@ -46,26 +50,17 @@ export default function ProductCostPage({ sub, onSub, onCtrl }) {
   const [calcAt, setCalcAt] = useState(null)
   const onInfo = useCallback((src, n, at) => { setCounts(c => (c[src] === n ? c : { ...c, [src]: n })); setCalcAt(at || null) }, [])
   // Top bar month picker (laptop) / phone header (sub-tabs, month pill, filter icon): handed to App.jsx.
-  useEffect(() => { onCtrl?.({ months, value, onApply, sub: tab, onSub: go, openMonths, openFilters: tab === 'inhouse' ? null : openFilters, filterCount, calculatedAt: calcAt }) }, [onCtrl, months, value, onApply, tab, go, openMonths, openFilters, filterCount, calcAt])
+  const filterCount = hdr?.count || 0, strip = hdr?.strip || null
+  useEffect(() => { onCtrl?.({ months, value, onApply, sub: tab, onSub: go, openMonths, openFilters: tab === 'inhouse' ? null : openFilters, filterCount, strip, menu: [], menuNote: PREVIEW_INFO, calculatedAt: calcAt }) }, [onCtrl, months, value, onApply, tab, go, openMonths, openFilters, filterCount, strip, calcAt])
   useEffect(() => () => onCtrl?.(null), [onCtrl])
   const view = { range, onEnd: setDataEnd, tab, onSub: go, counts, onInfo }
-  if (tab === 'inhouse') return phone ? <InhousePhone /> : <DeskMessage tab={tab} onSub={go} counts={counts} text={<><b style={{ color: TK.ink }}>In-house: not available yet.</b> Products made in-house (raw material + conversion cost) come in Phase 3.</>} />
+  if (tab === 'inhouse' && !phone) return <DeskMessage tab={tab} onSub={go} counts={counts} text={<><b style={{ color: TK.ink }}>In-house: not available yet.</b> Products made in-house (raw material + conversion cost) come in Phase 3.</>} />
   if (phone) return (<>
-    <PhoneView key={tab} source={tab} range={range} onEnd={setDataEnd} filtersOpen={filtersOpen} setFiltersOpen={setFiltersOpen} onFilterCount={setFilterCount} />
+    <PhoneView key={tab} source={tab} range={range} onEnd={setDataEnd} filtersOpen={filtersOpen} setFiltersOpen={setFiltersOpen} onHeader={setHdr} onSub={go} tabletBar={tabletBar} layout={layout} />
     <MonthRangePicker variant="sheet" open={monthsOpen} onClose={() => setMonthsOpen(false)} months={months} value={value} onApply={onApply} title="Purchase months" />
   </>)
   if (tab === 'import') return <ImportView key="import" {...view} />
   return <CostView key={tab} source={tab} {...view} />
-}
-
-function InhousePhone() {
-  return (
-    <div className="page-scroll pc-scroll" style={{ padding: 16, background: TK.bg }}>
-      <div style={{ background: TK.card, borderRadius: 16, border: `1px solid ${TK.border}`, padding: 20, fontSize: 13.5, color: TK.ink2 }}>
-        <b style={{ color: TK.ink }}>In-house: not available yet.</b> Products made in-house (raw material + conversion cost) come in Phase 3.
-      </div>
-    </div>
-  )
 }
 
 // ── Overall and Domestic ──────────────────────────────────────────────────────
