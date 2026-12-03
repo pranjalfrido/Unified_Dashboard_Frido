@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
-import { kpis, movement, margin, newVsCurrent, monthLabel, addMonths, basisOf, packBasisLabel, composition, boughtByMonth, whereOf } from './productCostViews.js'
-import { pctTxt, total, signedPct } from './productCostFmt.js'
+import { monthLabel, addMonths, basisOf, packBasisLabel, boughtByMonth } from './productCostViews.js'
 import { usePcPage } from './usePcPage.js'
-import { TK, aspOf, ptsTxt, toneOf } from './pcDefs.jsx'
+import { TK } from './pcDefs.jsx'
+import { useCostSummary } from './pcSummary.js'
 import ImportView from './ProductCostImport.jsx'
 import PhoneView from './pcPhone.jsx'
 import MonthRangePicker from '../responsive/MonthRangePicker.jsx'
@@ -17,7 +17,6 @@ import { DeskFrame, DeskMessage, DeskSkeleton, DCard, DRow, Seg, DLegend, KpiTil
 const FIRST_MONTH = '2026-04'
 const lastFullMonth = () => { const d = new Date(); return addMonths(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, -1) }
 const monthsFrom = (a, b) => { const out = []; for (let m = a; m <= b; m = addMonths(m, 1)) out.push(m); return out }
-const mon3 = m => monthLabel(m).split(' ')[0]
 
 // /pnl/product-cost → Overall; an unknown sub-tab also opens Overall.
 export default function ProductCostPage({ sub, onSub, onCtrl }) {
@@ -59,13 +58,6 @@ export default function ProductCostPage({ sub, onSub, onCtrl }) {
   return <CostView key={tab} source={tab} {...view} />
 }
 
-// No-BOM top sellers by sub-category from a (filtered) gap list, as the server's noBomBySub.
-function bySubOf(list) {
-  const by = new Map()
-  for (const x of list) { const k = x.sub || '(no sub-category)'; const e = by.get(k) || { sub: k, cat: x.cat || null, n: 0, revenue60: 0 }; e.n += 1; e.revenue60 += x.revenue60 || 0; by.set(k, e) }
-  return [...by.values()].sort((a, b) => b.revenue60 - a.revenue60)
-}
-
 function InhousePhone() {
   return (
     <div className="page-scroll pc-scroll" style={{ padding: 16, background: TK.bg }}>
@@ -83,20 +75,9 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
   const { d, loading, error, month, monthRows, skus, cov } = p
   const [money, setMoney] = useState('source')
   const exportRef = useRef(null) // the SKU table's current view → Excel (second bar's Download Excel)
-  const spendBy = useMemo(() => (d ? (isAll ? d.spendByMonth.map(x => ({ ...x, domestic: x.total, unmappedDomestic: x.unmappedTotal })) : d.spendByMonth) : []), [d, isAll])
-  const k = useMemo(() => (d ? kpis(p.rowsAll, skus, spendBy, d.endMonth, 0) : null), [d, p.rowsAll, skus, spendBy])
-  // With a filter on: KPI sparklines and both charts from every month's filtered rows (p.everyRows; until they arrive,
-  // the months already here). Purchases not mapped to a SKU have no category or vendor, so they drop out.
-  const fRows = p.filtered ? p.everyRows || p.rowsAll : null
-  const fSeries = useMemo(() => (fRows && d ? d.range.map(m => {
-    const kk = kpis(fRows, skus, spendBy, m, 0), at = fRows.filter(r => r.m === m)
-    return { m, spend: at.length ? kk.spend.value : null, avgCogs: kk.avgCogs.delta, cogsPct: kk.cogsPct.value, skus: at.length ? kk.skus.value : null, mapped: null, comp: composition(at, skus) }
-  }) : null), [fRows, d, skus, spendBy])
-  // KPIs and Needs attention use the end month of the picked range; table-month sections follow the SKU table's month.
-  const endRows = useMemo(() => (d ? p.rowsAll.filter(r => r.m === d.endMonth) : []), [d, p.rowsAll])
-  const mvEnd = useMemo(() => movement(endRows, skus), [endRows, skus])
-  const mgEnd = useMemo(() => margin(endRows, skus), [endRows, skus])
-  const nvcEnd = useMemo(() => newVsCurrent(endRows, skus), [endRows, skus])
+  // Tiles, Needs attention, gap cards: one computation shared with the phone view (pcSummary.js).
+  const act = { tableTo: chip => { p.setMonth(d.endMonth); p.setChip(chip); p.scrollTo('pc-skus') }, openSku: row => p.setDrawer({ type: 'sku', row }), scrollTo: p.scrollTo, openGap: p.openGap }
+  const sm = useCostSummary(p, source, act)
   const nEnd = useMemo(() => (d ? new Set(d.rows.filter(r => r.m === d.endMonth).map(r => r.k)).size : null), [d])
   useEffect(() => { if (d) onInfo?.(source, nEnd, d.loadedAt) }, [d, nEnd, source, onInfo])
 
@@ -104,45 +85,7 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
   if (error && !d) return <DeskMessage tab={tab} onSub={onSub} counts={counts} text={`Couldn't load Product Cost Analysis: ${error}`} error />
   if (!d) return null
 
-  const endPartial = cov(d.endMonth).partial
-  const series = fSeries || d.kpiSeries || []
-  const last7 = key => series.filter(x => x.m <= d.endMonth).slice(-7).map(x => x[key] ?? null)
-  const partialTag = endPartial ? (cov(d.endMonth).noData ? 'No purchase data yet' : 'Partial month') : null
-  const cards = p.gapCardsOf(d.gapCards || [])
-  const atStake = cards.filter(c => ['unmappedDomestic', 'unmappedPackaging', 'unmappedImport', 'unallocated'].includes(c.key)).reduce((a, c) => a + c.value, 0)
-  const endM = monthLabel(d.endMonth), prevM = monthLabel(addMonths(d.endMonth, -1)), rangeL = `${monthLabel(d.startMonth)} – ${endM}`
-  const spendD = endPartial ? null : k.spend.delta, skusD = endPartial || !k.skus.prev ? null : k.skus.value - k.skus.prev
-  const pctD = endPartial || k.cogsPct.value == null || k.cogsPct.prev == null ? null : k.cogsPct.value - k.cogsPct.prev
-  const mapD = endPartial || k.mapped.value == null || k.mapped.prev == null ? null : k.mapped.value - k.mapped.prev
-  const tiles = [
-    { label: `Purchase spend · ${mon3(d.endMonth)}`, value: total(k.spend.value), delta: spendD == null ? null : signedPct(spendD), tone: 'neutral', spark: last7('spend'), sub: isAll ? 'Domestic + import landed' : 'Domestic, mapped', partial: partialTag, title: 'Value bought in the month, as the SKU table: domestic at purchase value ex-GST, import at landed value with the charges linked to each SKU. Equals the table total for this month with no filters.' },
-    { label: `COGS / unit vs ${mon3(addMonths(d.endMonth, -1))}`, value: endPartial || k.avgCogs.delta == null ? '—' : signedPct(k.avgCogs.delta), spark: last7('avgCogs'), sub: `${k.avgCogs.n.toLocaleString('en-IN')} SKUs, by sales`, partial: partialTag },
-    { label: 'COGS % of price', value: pctTxt(k.cogsPct.value), delta: pctD == null ? null : ptsTxt(pctD), tone: toneOf(pctD, { invert: true }), spark: last7('cogsPct'), sub: 'Sales-weighted, 60 days' },
-    { label: 'SKUs costed', value: k.skus.value.toLocaleString('en-IN'), delta: skusD == null ? null : `${skusD >= 0 ? '+' : '−'}${Math.abs(skusD).toLocaleString('en-IN')}`, tone: 'neutral', spark: last7('skus'), sub: p.filtered ? 'In the filter' : `of ${(d.bomSold?.sold || 0).toLocaleString('en-IN')} SKUs sold` },
-    { label: 'Value mapped', value: pctTxt(k.mapped.value), delta: mapD == null ? null : ptsTxt(mapD), tone: toneOf(mapD), spark: last7('mapped'), sub: p.filtered ? 'All purchases' : 'Purchase ₹ matched', notFiltered: p.filtered },
-    { label: 'Not in COGS', value: total(atStake), delta: `${cards.length} gaps`, tone: cards.length ? 'bad' : 'neutral', sub: p.filtered ? 'All purchases' : 'See Data health below', notFiltered: p.filtered, onClick: () => p.scrollTo('pc-gaps') },
-  ]
-
-  // Needs attention: headline + grey sub-line + value; same end month as the KPI tiles, other scopes say so.
-  const tableTo = chip => { p.setMonth(d.endMonth); p.setChip(chip); p.scrollTo('pc-skus') }
-  const att = []
-  const weak = mgEnd.filter(r => r.weak)
-  if (weak.length) {
-    const top = [...weak].map(r => ({ r, x: aspOf(r.s) ? r.cogs / aspOf(r.s) : 0 })).sort((a, b) => b.x - a.x)[0]
-    att.push({ key: 'over50', tone: 'red', text: `${weak.length.toLocaleString('en-IN')} SKUs have COGS above 50% of price`, sub: `${total(weak.reduce((a, r) => a + (r.s.rev60 || 0), 0))} revenue (60 days)${top ? ` · top: ${top.r.k} at ${pctTxt(top.x)}` : ''} · ${endM}`, value: weak.length.toLocaleString('en-IN'), onClick: () => tableTo('over50') })
-  }
-  if (!endPartial && mvEnd.up[0]) { const u = mvEnd.up[0]; att.push({ key: 'up', tone: 'red', text: `Biggest cost increase: ${u.k}`, sub: `${whereOf(u.s) || '—'} · ${u.cause.toLowerCase()} change · ${endM} vs ${prevM}`, value: signedPct(u.dPct), onClick: () => p.setDrawer({ type: 'sku', row: u }) }) }
-  const mvList = p.filtered ? d.multiVendor.filter(x => p.keepSku(x.sku, () => x.vendors.map(v => v.vendor))) : d.multiVendor
-  const saving = mvList.reduce((a, x) => a + (x.saving || 0), 0)
-  if (saving > 0) { const v = mvList[0]; att.push({ key: 'vend', tone: 'green', text: 'Vendor savings at best rate', sub: `Top: ${v?.sku}, ${v?.vendors.length} vendors · ${rangeL}`, value: total(saving), onClick: () => p.scrollTo('pc-vendors') }) }
-  if (isAll) {
-    const un = cards.find(c => c.key === 'unallocated'), pend = cards.find(c => c.key === 'pending')
-    if (pend) att.push({ key: 'pend', tone: 'amber', text: `${pend.count} import shipments waiting for duty bills`, sub: `Cost provisional until linked · ${rangeL}`, value: total(pend.value), onClick: () => p.openGap(pend) })
-    if (un) att.push({ key: 'un', tone: 'amber', text: 'Import charges not linked to a shipment', sub: 'All uploaded months', value: total(un.value), onClick: () => p.openGap(un) })
-  }
-  const nb = !p.filtered ? d.noBomBySub || [] : d.gaps?.noBom ? bySubOf(p.gapList('noBom', d.gaps.noBom)) : []
-  if (nb.length) att.push({ key: 'bom', tone: 'amber', text: 'Top sellers without a packaging BOM', sub: `${nb[0].sub} first · sales 60 days`, value: total(nb[0].revenue60), onClick: () => tableTo('nobom') })
-  if (nvcEnd.skuVar[0]) { const g = nvcEnd.skuVar[0]; att.push({ key: 'gap', text: `Largest gap vs P&L COGS: ${g.k}`, sub: `${whereOf(g.s) || '—'} · ${endM}`, value: signedPct(g.varPct), onClick: () => p.setDrawer({ type: 'sku', row: g }) }) }
+  const { fRows, series, cards, atStake, endM, rangeL, tiles, att, mvList } = sm
 
   const srcOf = r => (!isAll ? 'Domestic' : r.src === 'both' ? 'Both' : r.src === 'import' ? 'Import' : 'Domestic')
   const extrasOf = r => (r.duty || 0) + (r.fc || 0)

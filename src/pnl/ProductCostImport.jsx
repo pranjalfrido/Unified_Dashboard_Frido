@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { C } from '../utils.js'
 import { monthLabel, basisOf, packBasisLabel, inr, asList } from './productCostViews.js'
-import { pctTxt, total, fmtDate, signedPct } from './productCostFmt.js'
+import { pctTxt, total, fmtDate } from './productCostFmt.js'
 import { ShipmentDetail } from './ProductCostDetail.jsx'
 import { usePcPage } from './usePcPage.js'
-import { TK, NUM, ptsTxt, toneOf } from './pcDefs.jsx'
+import { useImportSummary } from './pcSummary.js'
+import { TK, NUM } from './pcDefs.jsx'
 import { Drawer } from './pcParts.jsx'
 import { DeskFrame, DeskMessage, DeskSkeleton, DCard, DRow, DLegend, KpiTiles, StackBars, AttentionCard, SkuTable, MovementList, ImportVendors, DataHealth, ListRow, ProgList } from './pcDesk.jsx'
 
@@ -12,7 +13,6 @@ import { DeskFrame, DeskMessage, DeskSkeleton, DCard, DRow, DLegend, KpiTiles, S
 // per SKU from the import ledger: each Import of Goods invoice is a shipment, charge vouchers are linked to it (L1 same
 // date, L2 nearest 0–7 days, L3 before April); COGS = landed + packaging + band % × (goods + packaging). Display only.
 const STATUS = { complete: [TK.green, TK.greenBg, 'Complete'], pending: [TK.amberInk, TK.amberBg, 'Charges pending'], flagged: [TK.red, TK.redBg, 'Flagged'] }
-const mon3 = m => monthLabel(m).split(' ')[0]
 const allLink = { fontFamily: TK.text, fontWeight: 600, fontSize: 12, border: 'none', background: 'none', color: TK.green, cursor: 'pointer', padding: 0, alignSelf: 'flex-start', marginTop: 8 }
 
 export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo }) {
@@ -24,61 +24,13 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
   const exportRef = useRef(null) // the SKU table's current view → Excel
   const nEnd = useMemo(() => (d ? new Set(d.rows.filter(r => r.m === d.endMonth).map(r => r.k)).size : null), [d])
   useEffect(() => { if (d) onInfo?.('import', nEnd, d.loadedAt) }, [d, nEnd, onInfo])
-  // Filters (second bar) apply to the whole tab. Shipments: kept when one of their SKUs passes (vendor: the shipment's).
-  // Landed by month and the KPI tiles: from every month's filtered rows (qty × goods rate / duty / freight / CHA /
-  // landed per unit); goods not mapped to a SKU drop out.
-  const ships = useMemo(() => (!d ? [] : p.filtered ? d.shipments.filter(s => (s.skus || []).some(k => p.keepSku(k, () => [s.vendor]))) : d.shipments), [d, p])
-  const fRows = p.filtered ? p.everyRows || p.rowsAll : null
-  const lbmList = useMemo(() => {
-    if (!d) return []
-    if (!fRows) return d.landedByMonth
-    return d.range.map(m => {
-      const at = fRows.filter(r => r.m === m), sm = ships.filter(s => s.date.slice(0, 7) === m)
-      const t = f => at.reduce((a, r) => a + (r.qty || 0) * (f(r) || 0), 0)
-      const goods = t(r => r.rate)
-      return { m, goods, mappedGoods: goods, unmappedGoods: 0, duty: t(r => r.duty), freight: t(r => r.frt), cha: t(r => r.cha), landed: t(r => r.landed), shipments: sm.length, pending: sm.filter(s => s.status === 'pending').length, flagged: sm.filter(s => s.status === 'flagged').length }
-    })
-  }, [d, fRows, ships])
+  // Tiles, Needs attention, shipments, gap cards: one computation shared with the phone view (pcSummary.js).
+  const sm = useImportSummary(p, { openGap: p.openGap })
   if (loading && !d) return <DeskSkeleton tab={tab} onSub={onSub} counts={counts} />
   if (error && !d) return <DeskMessage tab={tab} onSub={onSub} counts={counts} text={`Couldn't load the Import view: ${error}`} error />
   if (!d) return null
 
-  const endPartial = cov(d.endMonth).partial
-  const lbm = new Map(lbmList.map(x => [x.m, x]))
-  const cur = lbm.get(d.endMonth) || {}
-  const prevM = lbmList[lbmList.findIndex(x => x.m === d.endMonth) - 1]
-  const ratio = (a, b) => (a != null && b ? a / b : null)
-  const ser = f => lbmList.filter(x => x.m <= d.endMonth).slice(-7).map(f)
-  const dl = (a, b) => (endPartial || a == null || b == null || !b ? null : (a - b) / b)
-  const pts = (a, b) => (endPartial || a == null || b == null ? null : a - b)
-  const j = d.journals || {}
-  const lgD = dl(ratio(cur.landed, cur.goods), ratio(prevM?.landed, prevM?.goods))
-  const dutyD = pts(ratio(cur.duty, cur.goods), ratio(prevM?.duty, prevM?.goods))
-  const fcD = pts(ratio((cur.freight || 0) + (cur.cha || 0), cur.goods), ratio((prevM?.freight || 0) + (prevM?.cha || 0), prevM?.goods))
-  const goodsD = dl(cur.goods, prevM?.goods)
-  const card = key => (d.gapCards || []).find(c => c.key === key)
-  const tiles = [
-    { label: `Goods spend · ${mon3(d.endMonth)}`, value: total(cur.goods), delta: goodsD == null ? null : signedPct(goodsD), tone: 'neutral', spark: ser(x => x.goods), sub: `${cur.shipments || 0} shipments in ${mon3(d.endMonth)}`, partial: endPartial ? 'Partial month' : null },
-    { label: 'Landed ÷ goods', value: ratio(cur.landed, cur.goods) ? `${ratio(cur.landed, cur.goods).toFixed(3)}×` : '—', delta: lgD == null ? null : signedPct(lgD), tone: toneOf(lgD, { invert: true }), spark: ser(x => ratio(x.landed, x.goods)), sub: 'Incl. duty, freight, CHA' },
-    { label: 'Duty %', value: pctTxt(ratio(cur.duty, cur.goods)), delta: dutyD == null ? null : ptsTxt(dutyD), tone: toneOf(dutyD, { invert: true }), spark: ser(x => ratio(x.duty, x.goods)), sub: 'All duties, of goods', title: 'Customs duty + SWS + CAIDC + Cess, as a share of goods' },
-    { label: 'Freight + CHA %', value: pctTxt(ratio((cur.freight || 0) + (cur.cha || 0), cur.goods)), delta: fcD == null ? null : ptsTxt(fcD), tone: toneOf(fcD, { invert: true }), spark: ser(x => ratio(x.freight + x.cha, x.goods)), sub: j.included ? 'Incl. forwarder Journals' : 'Journals excluded' },
-    { label: 'Shipments pending', value: (cur.pending || 0).toLocaleString('en-IN'), spark: ser(x => x.pending), sub: `of ${cur.shipments || 0} · cost provisional`, onClick: () => { const c = card('pending'); if (c) p.openGap(c) } },
-    { label: 'Flagged shipments', value: (cur.flagged || 0).toLocaleString('en-IN'), spark: ser(x => x.flagged), sub: `A charge > ${Math.round(d.settings.flagPct * 100)}% of goods`, title: `Shipments in ${monthLabel(d.endMonth)} with a linked charge over ${Math.round(d.settings.flagPct * 100)}% of their goods. All uploaded months: ${d.gapCounts?.flagged || 0} such links (Data health).`, onClick: () => { const c = card('flagged'); if (c) p.openGap(c) } },
-  ]
-
-  // Needs attention: the same end month as the KPI tiles; anything over another period says so.
-  const endM = monthLabel(d.endMonth), rangeL = `${monthLabel(d.startMonth)} – ${endM}`
-  const pendEnd = ships.filter(s => s.date.slice(0, 7) === d.endMonth && s.status === 'pending')
-  const att = []
-  const pend = card('pending')
-  if (cur.pending) att.push({ key: 'pend', tone: 'amber', text: `${cur.pending} of ${cur.shipments} shipments have no duty linked yet`, sub: `Cost provisional until linked · ${endM}`, value: total(pendEnd.reduce((a, s) => a + s.goods, 0)), onClick: pend ? () => p.openGap(pend) : undefined })
-  const fl = card('flagged')
-  if (cur.flagged) att.push({ key: 'flag', tone: 'amber', text: `${cur.flagged} shipments have a charge over ${Math.round(d.settings.flagPct * 100)}% of their goods`, sub: `Check the linked vouchers · ${endM}`, value: '', onClick: fl ? () => p.openGap(fl) : undefined })
-  const fx = (d.fxMonthly || []).find(x => x.m === d.endMonth)
-  if (fx && fx.impact != null && !endPartial) att.push({ key: 'fx', tone: fx.impact > 0 ? 'red' : 'green', text: `Exchange rate ${fx.roe?.toFixed(2)} vs ${fx.prevRoe?.toFixed(2)} the month before`, sub: `On $${Math.round(fx.usd).toLocaleString('en-IN')} of goods · ${endM}`, value: `${fx.impact > 0 ? '+' : '−'}${total(Math.abs(fx.impact))}` })
-  const un = card('unallocated'); if (un) att.push({ key: 'un', tone: 'amber', text: 'Charges not linked to any shipment', sub: `${un.count} lines · all uploaded months`, value: total(un.value), onClick: () => p.openGap(un) })
-  const zd = card('zeroDuty'); if (zd) att.push({ key: 'zd', text: `${zd.count} SKUs carry no duty: confirm exemption`, sub: rangeL, value: total(zd.value), onClick: () => p.openGap(zd) })
-  const um = card('unmappedImport'); if (um) att.push({ key: 'um', text: `${um.count} import names not mapped to a SKU`, sub: 'Left out of COGS · all uploaded months', value: total(um.value), onClick: () => p.openGap(um) })
+  const { ships, fRows, lbmList, j, tiles, att, cards, atStake, endM, rangeL } = sm
 
   const sheetRow = (r, sk) => {
     const s = sk[r.k] || {}
@@ -91,8 +43,6 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
   const sumR = k => linked.reduce((a, l) => a + (l[k] || 0), 0)
   const reconOk = d.linking.every(l => Math.abs(l.check) < 0.01)
   const reconCard = { key: 'recon', title: 'Linking and reconciliation', big: reconOk ? 'Reconciled to Tally ✓' : 'Not reconciled ✕', bigColor: reconOk ? TK.good : TK.red, small: '', scope: `L1 ${pctTxt(sumR('L1') / up)} · L2 ${pctTxt(sumR('L2') / up)} · L3 ${pctTxt(sumR('L3') / up)} · unallocated ${total(sumR('unallocated'))}`, fix: 'Accounts', onOpen: () => setRecon(true) }
-  const cards = p.gapCardsOf(d.gapCards || [])
-  const atStake = cards.filter(c => ['unmappedImport', 'unallocated'].includes(c.key)).reduce((a, c) => a + c.value, 0)
 
   const label = m => `${monthLabel(m)}${cov(m).partial ? '*' : ''}`
   const landedRows = lbmList.map(x => ({ key: x.m, label: label(x.m), parts: [
