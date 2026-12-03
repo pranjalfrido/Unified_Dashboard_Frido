@@ -841,3 +841,81 @@ What `p6check.mjs` covered:
 - the SKU drawer and all 14 / 9 / 9 gap and reconciliation drawers fit their width (no table wider than the drawer, no hidden column);
 - Import attention = tiles (pending 5 = 5, flagged 3 = 3);
 - phone: the header reads "Product Cost" and isn't cut, short labels are used, and there's no Preview pill.
+
+## UI rebuild to the approved mockup (3 Dec 2026)
+Spec: `docs/PRODUCT_COST_UI_PROMPT.md`; mockup: `docs/product-cost/mockup/product-cost-mockup.dc.html`.
+
+**Commits:** local only, not pushed.
+
+| Commit | What |
+|---|---|
+| `dee7ef83` | Overall |
+| `71a73e98` | Domestic fit |
+| `86771f0f` | Import |
+| `684448e5` | Phone tokens |
+
+**Scope:** display and layout only. No calculation, data, API or P&L change.
+
+**Checks: no live BigQuery.** The local API reads `_pc_tools/bq-fixture.json` and runs without a BigQuery key.
+
+### What changed
+- **Top bar** (`App.jsx`, product-cost only):
+  - Breadcrumb "P&L / Product Cost Analysis".
+  - The amber "Preview · not used in P&L" pill; its popover has the full note.
+  - "Calculated <date, time>" and the month-range picker.
+- **Second bar:**
+  - Source tabs with their SKU count; the active tab is bold with a 3 px green underline.
+  - Category / Sub-category / Vendor dropdowns and the search box.
+  - **Download Excel** as the green button at the very end of the bar (it was in the SKU card).
+  - It wraps on narrow screens.
+- **KPI strip:** 6 tiles. Uppercase label; 26 px value in Plus Jakarta Sans with tabular figures; delta pill on the value line; grey caption; 7-month sparkline.
+- **Row 2 (2fr + 1fr):**
+  - "Where the money goes": Spend by source / Cost build-up, CSS stacked bars in green shades plus beige for "not in COGS", total above each bar.
+  - Needs attention: up to 5 lines (headline, grey sub-line, value), "All N" opens the rest.
+  - The two cards end level.
+- **SKU cost explorer:**
+  - Mockup columns, with flags under the SKU ("carried from May", "provisional", "check mapping").
+  - Sticky header; the table scrolls inside its card (max 560 px); 50 rows per page; green filled chips.
+  - The column chooser is kept.
+- **Cost movement + Vendor savings:**
+  - Two-line rows; each list scrolls inside its card (max 340 px, top 10), and "Show all" opens the drawer.
+  - Vendor savings shows the ₹ total as its headline. Its drawer has a "Vendor spend" tab: the vendor list and single-vendor SKUs that used to be the Vendors card.
+- **Data health:**
+  - "₹X of purchases not in COGS" in the title.
+  - Up to 8 cards sorted by ₹ (label, value + count, scope, "Fix in …" in green); the 8th is "N more", opening the rest in a drawer.
+- **Import:**
+  - Its own KPIs; landed cost by month (goods / duty / freight / CHA in green shades, plus beige for unmapped goods).
+  - Shipments and Duty by sub-category as two equal scrolling cards, then Cost movement and Import vendors.
+  - The reconciliation card is inside Data health.
+- **Phone (< 1024 px):** same layout as before; page background, cards, titles, chips and Data health cards use the same tokens.
+- **Removed from the first view:** the Vendors bar chart, the Packaging card, the New vs current card and Import's exchange-rate chart. Packaging gaps stay in Data health; vendor spend moved to the Vendor savings drawer.
+- **Scrollbars:** every inner scroll area uses the global 3 px green scrollbar (`src/index.css`). No component sets its own.
+
+### Decisions taken without Suraj
+1. **Tab counts:** each tab shows its SKU count once it has been opened in the session. Each tab only loads its own source, so fetching the others just for a count would triple the load.
+2. **KPI value size:** 26 px, scaled down to a minimum of 22 px below about 1490 px wide (`clamp(22px, 1.75vw, 26px)`), so the delta pill stays on the value line at 1366. A pill that still doesn't fit wraps under the value, and the tiles stay equal height.
+3. **KPI columns:** from 1280 to 1439 px the 6 tiles are forced into one row (auto-fit gave 5 + 1); below 1280 they go 3 + 3, as the spec asks.
+4. **Needs attention lines:** each headline is capped at 2 lines and each sub-line at 1, with the full text on hover. This keeps row 2 on the first screen at 1366×768 on every tab.
+5. **"Cost build-up":** bars show shares (100% stacked), with no ₹ total above the bars, since a share has no total. The legend lists only the parts that are present.
+6. **"Not in COGS" bar segment** = unmapped domestic + unmapped import + stockist buy-backs, as in the mockup legend.
+7. **Import "Vendor savings":** the Import endpoint has no multi-vendor savings list, and computing one would be a calculation change. The slot shows **Import vendors by landed cost**, with a note pointing to the Overall tab for savings.
+8. **Import SKU table:** "Landed / unit" replaces the Source column. Goods rate, duty and freight + CHA per unit are in the column chooser.
+9. **New vs current COGS card removed:** it isn't in the mockup. The per-SKU gap is the "Gap" column plus the "Big gap vs P&L" chip.
+10. **Exchange-rate chart removed** from Import; the exchange-rate line stays in Needs attention.
+11. **Data health scope** (e.g. "all uploaded months") is a small line in each card, so cards say what they count over, as before.
+12. **SKU table width:** column minimums were tightened so the table fits without sideways scroll from about 1300 px. At 1280 it scrolls sideways inside its box, which the spec allows.
+13. **Phone chip strip:** it keeps its hidden scrollbar (swipe strip, pre-existing). It isn't one of the inner lists.
+14. **Phone "Gaps" card** renamed "Data health" to match the laptop.
+
+### Checks
+| Check | Result |
+|---|---|
+| Layout, `_pc_tools/ui/check.mjs`: Overall, Domestic, Import at 1920×1080, 1536×864, 1366×768 and 1280×720 | **95 / 95** (Overall 33, Import 33 in full runs; Overall + Domestic 62 in a combined re-run after the last fix). Each run checks: no horizontal page scroll; equal card heights per row; SKU table scrolls in its card with a sticky header; both lists scroll in their cards (max 340 px); Download Excel is the last item of the second bar; 6 KPI tiles (one row at 1366+); at 1366×768 and 1920×1080 the first screen shows the whole of row 2; no page errors. |
+| Phone 375 (Overall, Import) | loads, no horizontal scroll, no page errors |
+| Tests | **170 / 170** (page tests rewritten for the new layout: tabs with counts, KPI tiles, Download Excel last, sticky header, scrolling lists, Needs attention 5 + "All N", breadcrumb + Calculated) |
+| Build | passes |
+| Lint, changed files | product-cost files clean; `src/App.jsx` 352 errors / 27 warnings, same as `origin/main` (none added) |
+| P&L Nov 2026, `origin/main` vs branch (static data) | identical: Overall 1,002, D2C 2,647, Amazon 2,183 figures |
+| Screenshots | `docs/product-cost/screens/ui-<tab>-<width>-first.png` / `-full.png`: 1920 and 1366 first screen + full page, 1536 and 1280 first screen, 375 phone |
+
+**Not re-run:** the older browser scripts `_pc_tools/p5browser.mjs` and `p6check.mjs` look for the old markup (table rows, `.kpi-card`, `.stab`). `_pc_tools/ui/check.mjs` replaces them for this layout.
