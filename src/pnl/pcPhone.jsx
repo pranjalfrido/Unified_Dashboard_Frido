@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { C } from '../utils.js'
 import MasterTrendCard from '../responsive/MasterTrendCard.jsx'
 import CompactRankRow from '../responsive/CompactRankRow.jsx'
 import MobileRankedList from '../responsive/MobileRankedList.jsx'
@@ -10,14 +9,15 @@ import { kpis, movement, margin, monthLabel } from './productCostViews.js'
 import { unit, total, pctTxt, signedPct, fmtDate } from './productCostFmt.js'
 import { usePcPage } from './usePcPage.js'
 import { SkuDetail } from './ProductCostDetail.jsx'
-import { QUICK, aspOf, dPct } from './pcDefs.jsx'
+import { QUICK, TK, NUM, aspOf, dPct } from './pcDefs.jsx'
 
 // Product Cost Analysis on phones and tablets (< 1024 px), per docs/responsive/MOBILE_DESIGN_SYSTEM.md: the green
 // header (App.jsx) carries the 4 source tabs, the month pill and the filter icon; here: MasterTrendCard for the KPIs,
 // Needs attention as CompactRankRows, the SKU table as MobileRankedList → bottom sheet, Gaps as cards → FullScreenList.
-const M = C.m
-const card = { background: M.card, borderRadius: 14, boxShadow: M.cardShadow, padding: 12 }
-const H2 = { fontSize: 15, fontWeight: 700, color: M.ink, margin: '0 0 6px' }
+// Same colour and type tokens as the laptop build (pcDefs TK; MOBILE_DESIGN_SYSTEM.md §1): white cards, radius 16, a
+// hairline green border, no heavy shadow; titles and big numbers in Plus Jakarta Sans; tabular figures.
+const card = { background: TK.card, borderRadius: 16, border: `1px solid ${TK.border}`, padding: 12 }
+const H2 = { fontFamily: TK.display, fontSize: 16, fontWeight: 700, color: TK.ink, margin: '0 0 6px' }
 
 // Gap list → full-screen list rows: name, a grey line, the ₹ (or count) that ranks it.
 const GAP_VAL = {
@@ -41,8 +41,8 @@ export default function PhoneView({ source, range, onEnd, filtersOpen, setFilter
   const quick = useMemo(() => (QUICK.find(q => q[0] === p.chip) || QUICK[0])[2], [p.chip])
   const items = useMemo(() => monthRows.filter(r => quick(r, skus[r.k])).map(r => ({ ...r, s: skus[r.k] || {} })), [monthRows, skus, quick])
 
-  if (loading && !d) return <div style={{ padding: 16, color: M.muted, fontSize: 13 }}>Calculating product costs… (first load takes about 15 seconds)</div>
-  if (error && !d) return <div style={{ padding: 16, color: C.red.tx, fontSize: 13 }}>Couldn't load Product Cost Analysis: {error}</div>
+  if (loading && !d) return <div style={{ padding: 16, color: TK.muted, fontSize: 13 }}>Calculating product costs… (first load takes about 15 seconds)</div>
+  if (error && !d) return <div style={{ padding: 16, color: TK.red, fontSize: 13 }}>Couldn't load Product Cost Analysis: {error}</div>
   if (!d) return null
 
   const endPartial = cov(d.endMonth).partial
@@ -92,7 +92,7 @@ export default function PhoneView({ source, range, onEnd, filtersOpen, setFilter
   } else {
     const weak = mg.filter(r => r.weak)
     if (weak.length) att.push({ key: 'over50', name: `${weak.length} SKUs: COGS > 50% of price · ${monthLabel(month)}`, value: total(weak.reduce((a, r) => a + (r.s.rev60 || 0), 0)), onClick: () => p.setChip('over50') })
-    if (!cov(month).partial && mv.up[0]) att.push({ key: 'up', name: `Biggest increase: ${mv.up[0].k}`, value: signedPct(mv.up[0].dPct), valueColor: C.red.tx })
+    if (!cov(month).partial && mv.up[0]) att.push({ key: 'up', name: `Biggest increase: ${mv.up[0].k}`, value: signedPct(mv.up[0].dPct), valueColor: TK.red })
     const saving = d.multiVendor.reduce((a, x) => a + (x.saving || 0), 0)
     if (saving > 0) att.push({ key: 'vend', name: 'Saving at best vendor rates · picked months', value: total(saving) })
     const nb = (d.noBomBySub || [])[0]; if (nb) att.push({ key: 'bom', name: `No packaging BOM: ${nb.sub}`, value: total(nb.revenue60), onClick: () => p.setChip('nobom') })
@@ -115,17 +115,17 @@ export default function PhoneView({ source, range, onEnd, filtersOpen, setFilter
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
-      <div className="page-scroll pc-scroll" style={{ padding: 0 }}>
-        <div style={{ padding: '12px 12px calc(80px + var(--safe-bottom))', display: 'grid', gap: 12, background: M.bg, gridTemplateColumns: 'minmax(0, 1fr)' }}>
-          <div style={{ fontSize: 12.5, color: M.muted }}>{isAll ? 'Domestic + import' : isImp ? 'Import' : 'Domestic'} · {monthLabel(d.startMonth)} – {monthLabel(d.endMonth)}{endPartial ? ' · latest month partial' : ''} · Preview, not used in P&L</div>
+      <div className="page-scroll pc-scroll" style={{ padding: 0, background: TK.bg }}>
+        <div style={{ padding: '12px 12px calc(80px + var(--safe-bottom))', display: 'grid', gap: 12, background: TK.bg, gridTemplateColumns: 'minmax(0, 1fr)', fontFamily: TK.text, color: TK.ink }}>
+          <div style={{ fontSize: 12.5, color: TK.muted }}>{isAll ? 'Domestic + import' : isImp ? 'Import' : 'Domestic'} · {monthLabel(d.startMonth)} – {monthLabel(d.endMonth)}{endPartial ? ' · latest month partial' : ''} · Preview, not used in P&L</div>
           <MasterTrendCard metrics={metrics} rawRows={rows} groupTrend={groupSumTrend} start={`${d.startMonth}-01`} end={`${d.endMonth}-28`} granularity="monthly" layout="phone" />
           <div style={card}>
             <div style={H2}>Needs attention</div>
-            {att.length ? att.slice(0, 6).map((a, i) => <CompactRankRow key={a.key} name={a.name} value={a.value} valueColor={a.valueColor} onClick={a.onClick} last={i === Math.min(att.length, 6) - 1} />) : <div style={{ fontSize: 13, color: M.muted }}>Nothing stands out this month.</div>}
+            {att.length ? att.slice(0, 6).map((a, i) => <CompactRankRow key={a.key} name={a.name} value={a.value} valueColor={a.valueColor} onClick={a.onClick} last={i === Math.min(att.length, 6) - 1} />) : <div style={{ fontSize: 13, color: TK.muted }}>Nothing stands out this month.</div>}
           </div>
           <div style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
             {QUICK.map(([key, l]) => <button key={key} type="button" aria-pressed={p.chip === key} onClick={() => p.setChip(key)}
-              style={{ flex: '0 0 auto', minHeight: 32, padding: '0 12px', borderRadius: 999, fontSize: 13, fontFamily: 'var(--font)', border: `1px solid ${p.chip === key ? M.green : M.line}`, background: p.chip === key ? M.green : M.card, color: p.chip === key ? M.onGreen : M.ink }}>{l}</button>)}
+              style={{ flex: '0 0 auto', minHeight: 32, padding: '0 12px', borderRadius: 999, fontSize: 13, fontWeight: 600, fontFamily: TK.text, border: `1px solid ${p.chip === key ? TK.green : TK.line2}`, background: p.chip === key ? TK.green : TK.card, color: p.chip === key ? '#fff' : TK.ink }}>{l}</button>)}
           </div>
           <MobileRankedList title={`SKU costs · ${monthLabel(month)}`} noun="SKUs" items={items} itemKey={r => r.k} sorts={sorts} defaultSort="sales"
             name={r => r.k} sub={r => r.s.name || r.s.sub || ''} secondary={r => `${isImp ? `landed ${unit(r.landed)}` : isAll && r.src ? r.src : ''}${r.prov ? ' · provisional' : ''}`}
@@ -133,12 +133,12 @@ export default function PhoneView({ source, range, onEnd, filtersOpen, setFilter
             emptyText={p.monthLoading ? 'Loading…' : 'No SKUs match'}
             renderSheet={r => <SkuDetail source={source} sku={r.k} month={r.m} row={isImp ? { ...r, fc: (r.frt || 0) + (r.cha || 0) } : r} skuInfo={r.s} />} />
           <div id="pc-gaps" style={card}>
-            <div style={H2}>Gaps</div>
+            <div style={H2}>Data health</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {cards.map(c => <button key={c.key} type="button" onClick={() => openGap(c)} style={{ textAlign: 'left', border: `1px solid ${M.line}`, borderRadius: 12, background: M.card, padding: 10, fontFamily: 'var(--font)', minHeight: 84, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: M.ink, lineHeight: 1.3 }}>{c.title}</span>
-                <span style={{ fontSize: 15, fontWeight: 700, color: M.ink }}>{c.value ? total(c.value) : c.count.toLocaleString('en-IN')}</span>
-                <span style={{ fontSize: 12, color: M.muted }}>{c.count.toLocaleString('en-IN')} · fix in {c.fix}</span>
+              {cards.map(c => <button key={c.key} type="button" onClick={() => openGap(c)} style={{ textAlign: 'left', border: `1px solid ${TK.line}`, borderRadius: 12, background: TK.card, padding: 10, fontFamily: TK.text, minHeight: 84, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <span style={{ fontSize: 12.5, fontWeight: 600, color: TK.ink, lineHeight: 1.3 }}>{c.title}</span>
+                <span style={{ fontFamily: TK.display, fontSize: 18, fontWeight: 700, color: TK.ink, ...NUM }}>{c.value ? total(c.value) : c.count.toLocaleString('en-IN')}</span>
+                <span style={{ fontSize: 11.5, color: TK.muted, ...NUM }}>{c.count.toLocaleString('en-IN')} · Fix in <b style={{ color: TK.green, fontWeight: 600 }}>{c.fix}</b></span>
               </button>)}
             </div>
           </div>
@@ -149,7 +149,7 @@ export default function PhoneView({ source, range, onEnd, filtersOpen, setFilter
       <FullScreenList open={!!gapOpen} onClose={() => setGapOpen(null)} title={gapOpen?.title || ''} noun="items" items={gapList}
         sorts={[{ key: 'v', label: gapOpen?.kind === 'revenue' ? 'Revenue 60d' : '₹', value: gv, format: x => total(gv(x)) }]} initialSort="v"
         name={gapName} sub={gapSub} searchText={x => `${gapName(x)} ${gapSub(x)}`}
-        footer={() => (!d.gaps ? <div style={{ padding: 12, fontSize: 13, color: M.muted }}>Loading the list…</div> : null)} />
+        footer={() => (!d.gaps ? <div style={{ padding: 12, fontSize: 13, color: TK.muted }}>Loading the list…</div> : null)} />
     </div>
   )
 }
