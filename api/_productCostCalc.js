@@ -150,7 +150,7 @@ export function rateOutliers(lines, hi = 2, lo = 0.5) {
 }
 
 // Per key per month: { qty, value, vendors: Map(vendor → { qty, value }) }.
-function monthly(lines) {
+export function monthly(lines) {
   const by = new Map()
   for (const l of lines) {
     if (!by.has(l.key)) by.set(l.key, new Map())
@@ -193,6 +193,50 @@ export const toNum = v => {
 
 const BASIS_RANK = { ledger: 0, carried: 1, master: 2, missing: 3 }
 
+// Packaging cost per product SKU per month, shared by every source (domestic, import, overall):
+// Σ BOM qty_per_unit × packaging SKU cost (packaging ledger rate, carried forward; else master cost; else missing).
+export function packagingContext({ pkgLines, pkgMasterByKey, bom, lastMonth }) {
+  const pkgMonthly = monthly(pkgLines)
+  const pkgSeries = new Map([...pkgMonthly].map(([k, m]) => [k, rateSeries(m, lastMonth)]))
+  function pkgCost(key, month) {
+    const s = pkgSeries.get(key)?.get(month)
+    if (s) return { cost: s.rate, basis: s.basis, from: s.from }
+    const master = toNum(pkgMasterByKey.get(key)?.cost_per_unit)
+    if (master != null) return { cost: master, basis: 'master', from: null }
+    return { cost: null, basis: 'missing', from: null }
+  }
+  const bomByKey = new Map()
+  for (const b of bom) {
+    const k = skuKey(b.product_code)
+    if (!k) continue
+    if (!bomByKey.has(k)) bomByKey.set(k, [])
+    bomByKey.get(k).push({ pkgSku: String(b.packaging_sku || '').trim(), pkgKey: skuKey(b.packaging_sku), qty: Number(b.qty_per_unit) || 0 })
+  }
+  function packagingFor(key, month) {
+    const lines = bomByKey.get(key)
+    if (!lines || !lines.length) return { cost: 0, basis: 'noBom', lines: [] }
+    let cost = 0, worst = 'ledger'
+    const detail = lines.map(l => {
+      const c = pkgCost(l.pkgKey, month)
+      if (c.cost != null) cost += c.cost * l.qty
+      if (BASIS_RANK[c.basis] > BASIS_RANK[worst]) worst = c.basis
+      const pm = pkgMasterByKey.get(l.pkgKey)
+      return { pkgSku: l.pkgSku, name: pm?.packaging_name || null, type: pm?.packaging_type || null, qty: l.qty, cost: c.cost, basis: c.basis, from: c.from }
+    })
+    return { cost, basis: worst, lines: detail }
+  }
+  return { pkgSeries, bomByKey, packagingFor }
+}
+
+// COGS for one unit: band % picked on goods + packaging and applied to goods + packaging only (never to duty,
+// freight or CHA). extras = import duty + freight + CHA per unit (0 for domestic).
+export function cogsOf(goods, extras, pack) {
+  const base = goods + pack
+  const band = bandFor(base)
+  const dexp = band ? base * band.pct : 0
+  return { band: band ? band.pct : null, dexp, cogs: base + extras + dexp }
+}
+
 // The full domestic calculation. Returns rows for the requested months plus everything the page's sections need.
 export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster, bom, itemMaster, sales60, current, startMonth, endMonth, fixAt = null }) {
   const pkgMasterByKey = new Map(pkgMaster.map(p => [skuKey(p.packaging_sku), p]))
@@ -218,38 +262,7 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
   }
   const latestCompleteMonth = lastDataDate ? (lastDataDate < monthEnd(monthOf(lastDataDate)) ? addMonths(monthOf(lastDataDate), -1) : monthOf(lastDataDate)) : null
 
-  // Packaging cost per packaging SKU per month.
-  const pkgMonthly = monthly(pkg.lines)
-  const pkgSeries = new Map([...pkgMonthly].map(([k, m]) => [k, rateSeries(m, lastMonth)]))
-  function pkgCost(key, month) {
-    const s = pkgSeries.get(key)?.get(month)
-    if (s) return { cost: s.rate, basis: s.basis, from: s.from }
-    const master = toNum(pkgMasterByKey.get(key)?.cost_per_unit)
-    if (master != null) return { cost: master, basis: 'master', from: null }
-    return { cost: null, basis: 'missing', from: null }
-  }
-
-  // BOM per product key.
-  const bomByKey = new Map()
-  for (const b of bom) {
-    const k = skuKey(b.product_code)
-    if (!k) continue
-    if (!bomByKey.has(k)) bomByKey.set(k, [])
-    bomByKey.get(k).push({ pkgSku: String(b.packaging_sku || '').trim(), pkgKey: skuKey(b.packaging_sku), qty: Number(b.qty_per_unit) || 0 })
-  }
-  function packagingFor(key, month) {
-    const lines = bomByKey.get(key)
-    if (!lines || !lines.length) return { cost: 0, basis: 'noBom', lines: [] }
-    let cost = 0, worst = 'ledger'
-    const detail = lines.map(l => {
-      const c = pkgCost(l.pkgKey, month)
-      if (c.cost != null) cost += c.cost * l.qty
-      if (BASIS_RANK[c.basis] > BASIS_RANK[worst]) worst = c.basis
-      const pm = pkgMasterByKey.get(l.pkgKey)
-      return { pkgSku: l.pkgSku, name: pm?.packaging_name || null, type: pm?.packaging_type || null, qty: l.qty, cost: c.cost, basis: c.basis, from: c.from }
-    })
-    return { cost, basis: worst, lines: detail }
-  }
+  const { pkgSeries, bomByKey, packagingFor } = packagingContext({ pkgLines: pkg.lines, pkgMasterByKey, bom, lastMonth })
 
   // Product rate series + COGS per SKU per month.
   const domMonthly = monthly(dom.lines)
@@ -384,7 +397,7 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
       stockistExcluded: dom.excluded, rateOutliers: rateOutliers(dom.lines),
     },
     // Internals for the per-SKU detail call (not sent in the summary).
-    _detail: { domLines: dom.lines, cogsAt, packagingFor },
+    _detail: { domLines: dom.lines, cogsAt, packagingFor, domMonthly, skuName, lastMonth, resolver, bomByKey, curByKeyMonth },
   }
 }
 

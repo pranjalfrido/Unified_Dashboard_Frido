@@ -2,13 +2,16 @@
 import { createClient } from '@supabase/supabase-js'
 import { getBQ } from './_bq.js'
 import { computeDomestic, detailFor, addMonths } from './_productCostCalc.js'
+import { computeImport, detailImport, computeOverall, detailOverall } from './_importCostCalc.js'
 
-// P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md). Read-only: computes the domestic COGS per SKU per month on
-// request from the purchase ledgers, the Tally-name → SKU mapping (BigQuery, the master), the packaging master and BOM.
-// Nothing is written anywhere; product_cogs_monthly is only read, to compare. Runs only when the page is opened.
+// P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md). Read-only: computes COGS per SKU per month on request
+// from the purchase ledgers (domestic, import, packaging), the Tally-name → SKU mapping (BigQuery, the master), the
+// packaging master and BOM. Nothing is written anywhere; product_cogs_monthly is only read, to compare. Runs only when
+// the page is opened.
 //
-// POST { startMonth: 'YYYY-MM', endMonth: 'YYYY-MM', source?: 'domestic'|'import'|'inhouse'|'all' }
-//      { action: 'detail', sku, month }                    → drill-down for one SKU and month
+// POST { startMonth: 'YYYY-MM', endMonth: 'YYYY-MM', source?: 'domestic'|'import'|'overall'|'inhouse' }
+//      { action: 'detail', source, sku, month }            → drill-down for one SKU and month
+// Each source fetches only its own data (the Overall sub-tab needs both ledgers, the others one).
 // Access: active admins, or a user granted 'pnl:product-cost'. (In production the middleware already lets only admins
 // reach an /api route that has no rule in api/_permissionMap.js, which is the case for this one.)
 //
@@ -25,7 +28,7 @@ const cached = async (key, fn) => {
   if (hit && Date.now() - hit.at < TTL_MS) return hit.value
   const value = await fn()
   cache.set(key, { at: Date.now(), value })
-  if (cache.size > 12) cache.delete(cache.keys().next().value)
+  if (cache.size > 40) cache.delete(cache.keys().next().value)
   return value
 }
 
@@ -40,10 +43,11 @@ function userClient(token) {
   return createClient(url, anon, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { autoRefreshToken: false, persistSession: false } })
 }
 
-async function checkAccess(req) {
+// Who may call this route. `admin` is the service-role client (injected by the unit tests).
+export async function checkAccess(req, admin = null) {
   const token = String(req.headers?.authorization || '').replace(/^Bearer\s+/i, '')
   if (!token) return { status: 401, error: 'Unauthorized' }
-  const admin = serviceClient()
+  admin = admin || serviceClient()
   const { data: u, error } = await admin.auth.getUser(token)
   if (error || !u?.user) return { status: 401, error: 'Invalid session' }
   const { data: p } = await admin.from('user_profiles').select('is_admin, is_active').eq('user_id', u.user.id).maybeSingle()
@@ -88,12 +92,17 @@ async function fetchAllBy(sb, table, cols, orderCols, apply = q => q) {
 }
 
 const LEDGER_COLS = 'id, inserted_at, date, product_name, vendor_name, voucher_type, voucher_no, quantity, line_item_gross_total_exc_gst'
+const IMPORT_COLS = 'id, inserted_at, date, product_name, vendor_name, voucher_type, voucher_no, quantity, gross_total_usd, gross_total_rs, roe, ledger_name'
 
-export async function loadBase(token) {
-  const sb = userClient(token)
+// Loaders take a Supabase client, or a user's token (then the caller's own login + RLS is used).
+const clientOf = x => (typeof x === 'string' ? userClient(x) : x)
+
+// Data every source needs: packaging ledger + master + BOM, the Tally-name → SKU mapping (BigQuery, the master), the
+// item master (category / sub-category) and the last 60 days of sales.
+export async function loadShared(x) {
+  const sb = clientOf(x)
   const bq = getBQ()
-  const [domesticRaw, packagingRaw, pkgMaster, bom, mapping, items, sales] = await Promise.all([
-    fetchAll(sb, 'purchase_ledger_domestic', LEDGER_COLS),
+  const [packagingRaw, pkgMaster, bom, mapping, items, sales] = await Promise.all([
     fetchAll(sb, 'purchase_ledger_packaging', LEDGER_COLS),
     fetchAllBy(sb, 'packaging_sku_master', 'packaging_sku, packaging_type, packaging_name, cost_per_unit', ['packaging_sku']),
     fetchAllBy(sb, 'packaging_bom', 'product_code, packaging_sku, qty_per_unit', ['product_code', 'packaging_sku']),
@@ -114,48 +123,76 @@ export async function loadBase(token) {
   ])
   const itemMaster = new Map(items.map(r => [r.sku_key, r]))
   const sales60 = new Map(sales.filter(r => r.sku_key).map(r => [r.sku_key, { qty: Number(r.qty) || 0, revenue: Number(r.revenue) || 0 }]))
-  return { domesticRaw, packagingRaw, pkgMaster, bom, mapping, itemMaster, sales60, loadedAt: new Date().toISOString() }
+  return { packagingRaw, pkgMaster, bom, mapping, itemMaster, sales60, loadedAt: new Date().toISOString() }
+}
+export const loadDomesticRaw = x => fetchAll(clientOf(x), 'purchase_ledger_domestic', LEDGER_COLS)
+export const loadImportRaw = x => fetchAll(clientOf(x), 'purchase_ledger_import', IMPORT_COLS)
+
+// Domestic + shared (kept for the local check scripts).
+export async function loadBase(x) {
+  const sb = clientOf(x)
+  const [domesticRaw, shared] = await Promise.all([loadDomesticRaw(sb), loadShared(sb)])
+  return { domesticRaw, ...shared }
 }
 
-export async function loadCurrent(token, startMonth, endMonth) {
-  const sb = userClient(token)
-  return fetchAllBy(sb, 'product_cogs_monthly', 'sku, month, cogs, cogs_source', ['sku', 'month'],
+export async function loadCurrent(x, startMonth, endMonth) {
+  return fetchAllBy(clientOf(x), 'product_cogs_monthly', 'sku, month, cogs, cogs_source', ['sku', 'month'],
     q => q.gte('month', `${addMonths(startMonth, -1)}-01`).lte('month', `${endMonth}-01`))
 }
 
 const okMonth = m => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m)
+const SOURCES = ['domestic', 'import', 'overall', 'inhouse']
+
+// The calculation for one request, given a Supabase client to read with (the handler passes the caller's own login).
+// The drill-down (action 'detail') reuses the cached calculation.
+export async function runProductCost(body, sb) {
+  const { startMonth = '2026-04', source = 'domestic', action } = body || {}
+  let { endMonth } = body || {}
+  if (!SOURCES.includes(source)) return { status: 400, json: { error: `source must be one of ${SOURCES.join(', ')}` } }
+  if (source === 'inhouse') return { status: 200, json: { source, notAvailable: true, message: 'In-house is not available yet (Phase 3).' } }
+  const shared = await cached('shared', () => loadShared(sb))
+  const domRaw = source !== 'import' ? await cached('domRaw', () => loadDomesticRaw(sb)) : null
+  const impRaw = source !== 'domestic' ? await cached('impRaw', () => loadImportRaw(sb)) : null
+  const domFor = (s, e, current) => computeDomestic({ ...shared, domesticRaw: domRaw, current, startMonth: s, endMonth: e, fixAt: PARSER_DATE_FIX_AT })
+  const impFor = (s, e, current) => computeImport({ ...shared, importRaw: impRaw, current, startMonth: s, endMonth: e, fixAt: PARSER_DATE_FIX_AT })
+  if (!okMonth(endMonth)) {
+    // Default end: the latest COMPLETE month of purchase data (dates corrected). A month whose data stops before
+    // month-end is partial and only shown when picked. Overall: the earlier of the two sources.
+    const probe = await cached(`probe|${source}`, async () => {
+      if (source === 'domestic') return domFor('2026-04', '2026-04', [])
+      if (source === 'import') return impFor('2026-04', '2026-04', [])
+      const a = domFor('2026-04', '2026-04', []), b = impFor('2026-04', '2026-04', [])
+      return { latestCompleteMonth: [a.latestCompleteMonth, b.latestCompleteMonth].filter(Boolean).sort()[0], latestDataMonth: a.latestDataMonth }
+    })
+    endMonth = probe.latestCompleteMonth || probe.latestDataMonth || '2026-04'
+  }
+  if (!okMonth(startMonth) || startMonth > endMonth) return { status: 400, json: { error: 'startMonth / endMonth must be YYYY-MM, start ≤ end' } }
+  const current = await cached(`cur|${startMonth}|${endMonth}`, () => loadCurrent(sb, startMonth, endMonth))
+  const dom = source !== 'import' ? await cached(`dom|${startMonth}|${endMonth}`, async () => domFor(startMonth, endMonth, current)) : null
+  const imp = source !== 'domestic' ? await cached(`imp|${startMonth}|${endMonth}`, async () => impFor(startMonth, endMonth, current)) : null
+  const calc = source === 'domestic' ? dom : source === 'import' ? imp
+    : await cached(`all|${startMonth}|${endMonth}`, async () => computeOverall({ ...shared, dom, imp, current, startMonth, endMonth, fixAt: PARSER_DATE_FIX_AT }))
+  if (action === 'detail') {
+    const { sku, month } = body || {}
+    if (!sku || !okMonth(month)) return { status: 400, json: { error: 'sku and month (YYYY-MM) required' } }
+    const json = source === 'domestic' ? detailFor(dom, sku, month) : source === 'import' ? detailImport(imp, sku, month) : detailOverall(calc, dom, imp, detailFor, sku, month)
+    return { status: 200, json }
+  }
+  const { _detail, ...summary } = calc // eslint-disable-line no-unused-vars
+  return { status: 200, json: { ...summary, startMonth, endMonth, source, loadedAt: shared.loadedAt, dateFixAt: PARSER_DATE_FIX_AT,
+    sources: { domestic: true, import: true, overall: true, inhouse: false } } }
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' })
   let access
   try { access = await checkAccess(req) } catch (e) { return res.status(500).json({ error: e.message }) }
   if (!access.token) return res.status(access.status).json({ error: access.error })
-  const { startMonth = '2026-04', source = 'domestic', action } = req.body || {}
-  let { endMonth } = req.body || {}
-  if (source === 'import' || source === 'inhouse') return res.status(200).json({ source, notAvailable: true, message: source === 'import' ? 'Import is not available yet (Phase 2).' : 'In-house is not available yet (Phase 3).' })
   try {
-    const base = await cached('base', () => loadBase(access.token))
-    if (!okMonth(endMonth)) {
-      // Default end: the latest month with domestic purchase data (dates corrected).
-      // Default end: the latest COMPLETE month of domestic purchase data (dates corrected). A month whose data stops
-      // before month-end (e.g. Sep 2026, to 15 Sep) is partial and only shown when picked.
-      const probe = await cached('probe', async () => computeDomestic({ ...base, current: [], startMonth: '2026-04', endMonth: '2026-04', fixAt: PARSER_DATE_FIX_AT }))
-      endMonth = probe.latestCompleteMonth || probe.latestDataMonth || '2026-04'
-    }
-    if (!okMonth(startMonth) || startMonth > endMonth) return res.status(400).json({ error: 'startMonth / endMonth must be YYYY-MM, start ≤ end' })
-    const calc = await cached(`calc|${startMonth}|${endMonth}`, async () => {
-      const current = await loadCurrent(access.token, startMonth, endMonth)
-      return computeDomestic({ ...base, current, startMonth, endMonth, fixAt: PARSER_DATE_FIX_AT })
-    })
+    // Cached per process for 10 minutes; every caller passed the same access check, so the data is shared.
+    const out = await runProductCost(req.body, userClient(access.token))
     res.setHeader('Cache-Control', 'no-store')
-    if (action === 'detail') {
-      const { sku, month } = req.body || {}
-      if (!sku || !okMonth(month)) return res.status(400).json({ error: 'sku and month (YYYY-MM) required' })
-      return res.status(200).json(detailFor(calc, sku, month))
-    }
-    const { _detail, ...summary } = calc // eslint-disable-line no-unused-vars
-    return res.status(200).json({ ...summary, startMonth, endMonth, source: 'domestic', loadedAt: base.loadedAt, dateFixAt: PARSER_DATE_FIX_AT,
-      sources: { domestic: true, import: false, inhouse: false } })
+    return res.status(out.status).json(out.json)
   } catch (e) {
     console.error('product-cost error:', e)
     return res.status(500).json({ error: e.message ?? String(e) })

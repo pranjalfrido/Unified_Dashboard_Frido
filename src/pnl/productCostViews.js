@@ -26,6 +26,19 @@ export function packBasisLabel(pb) {
   return { ledger: 'Packaging: ledger', carried: 'Packaging: carried', master: 'Packaging: master fallback', missing: 'Packaging: cost missing', noBom: 'No BOM' }[pb] || pb
 }
 
+// Overall rows arrive without the previous month's numbers (marked hp) to keep the response small: rebuild them from
+// the same SKU's row for the month before, exactly as the server would have sent them.
+export function hydratePrev(rows) {
+  if (!rows.some(r => r.hp)) return rows
+  const at = new Map(rows.map(r => [`${r.k}|${r.m}`, r]))
+  return rows.map(r => {
+    if (!r.hp) return r
+    const p = at.get(`${r.k}|${addMonths(r.m, -1)}`)
+    const { hp, ...x } = r // eslint-disable-line no-unused-vars
+    return { ...x, prev: p ? p.cogs : null, prevRate: p ? p.rate : null, prevPack: p ? p.pack : null, prevBand: p ? p.band ?? null : null, prevVendor: p ? p.vendor ?? null : null }
+  })
+}
+
 export function filterRows(rows, skus, f) {
   const q = (f.search || '').trim().toLowerCase()
   return rows.filter(r => {
