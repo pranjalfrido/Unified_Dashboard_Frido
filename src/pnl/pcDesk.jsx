@@ -1,12 +1,14 @@
-import { useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dropdown } from '../components.jsx'
 import InfoPopover from '../responsive/InfoPopover.jsx'
 import Skeleton from '../responsive/Skeleton.jsx'
-import { monthLabel, movement } from './productCostViews.js'
-import { PC_TABS, QUICK, PREVIEW_INFO, GAP_COLS, TK, NUM, aspOf, dPct, vPct, extras } from './pcDefs.jsx'
+import { monthLabel, movement, aspInfo, groupTree, valueBought, units60, grossProfit60 } from './productCostViews.js'
+import { useBreakpoint } from '../responsive/useBreakpoint.js'
+import { PC_TABS, QUICK, PREVIEW_INFO, GAP_COLS, TK, NUM, dPct, vPct, extras } from './pcDefs.jsx'
+import { useProgressive } from './usePcPage.js'
 import { SkuDetail } from './ProductCostDetail.jsx'
 import { Drawer, GapList } from './pcParts.jsx'
-import { unit, total, pctTxt, signedPct, fmtQty } from './productCostFmt.js'
+import { unit, total, pctTxt, signedPct, fmtQty, download } from './productCostFmt.js'
 
 // Product Cost Analysis, laptop / desktop (≥ 1024 px), built to the approved mockup
 // (docs/PRODUCT_COST_UI_PROMPT.md, docs/product-cost/mockup/product-cost-mockup.dc.html). Display only: every number
@@ -274,127 +276,199 @@ export function AttentionCard({ items, note }) {
 }
 
 // ── SKU cost explorer ─────────────────────────────────────────────────────────
-function SplitBar({ r }) {
-  const parts = [['Product', r.rate || 0, TK.green], ['Import duty + freight', extras(r), TK.green3], ['Packaging', r.pack || 0, TK.green2], ['Direct expense', r.dexp || 0, TK.gold]]
-  const sum = parts.reduce((a, p) => a + p[1], 0)
+// View: Sub-category · SKU (default Sub-category). Sub-category rows expand to their SKUs; the category is shown on
+// each row and filtered with the second bar's Category dropdown. Quick-filter chips and search filter the SKUs first, so every group shows only its
+// matching SKUs and its counts follow. Sorting sorts within each level. Group figures: groupStats (productCostViews).
+function SplitBar({ parts: pp }) {
+  const parts = [['Product', pp.product, TK.green], ['Import duty + freight', pp.extras, TK.green3], ['Packaging', pp.pack, TK.green2], ['Direct expense', pp.dexp, TK.gold]]
+  const sum = parts.reduce((a, p) => a + (p[1] || 0), 0)
   if (!sum) return <span style={muted}>—</span>
   return (
-    <div title={parts.filter(p => p[1] > 0).map(p => `${p[0]} ${unit(p[1])}`).join(' · ')} style={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', background: TK.line }}>
+    <div title={parts.filter(p => p[1] > 0).map(p => `${p[0]} ${pctTxt(p[1] / sum)}`).join(' · ')} style={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', background: TK.line }}>
       {parts.map(p => (p[1] > 0 ? <div key={p[0]} style={{ width: `${(p[1] / sum) * 100}%`, background: p[2] }} /> : null))}
     </div>
   )
 }
+const rowSplit = r => ({ product: r.rate || 0, extras: extras(r), pack: r.pack || 0, dexp: r.dexp || 0 })
 const SRC = { domestic: ['Dom', TK.chip, TK.ink2], import: ['Imp', TK.greenBg, TK.green], both: ['Dom + Imp', TK.greenBg, TK.green] }
 const r0 = { textAlign: 'right', ...NUM }
-// [key, label, width, right?, sortValue(r, s), render(r, s), default?]
-function colsFor(source, partial, prevLabel) {
+const dash = <span style={{ color: TK.muted }}>—</span>
+const signed = (v, colour = true) => (v == null ? dash : <span style={{ color: !colour ? TK.ink2 : v > 0.0005 ? TK.red : v < -0.0005 ? TK.good : TK.muted }}>{signedPct(v)}</span>)
+const pctCell = p => (p == null ? dash : <span style={{ fontWeight: p > 0.5 ? 700 : 500, color: p > 0.5 ? TK.red : TK.ink }}>{pctTxt(p)}</span>)
+// Column: { k, label, w, right, def (shown by default), sv(r, s) SKU sort value, cell(r, s), gv(st) group sort value, gcell(g) }
+// wide: ≥ 1536 px. Below that, Cost split, P&L COGS and Gap vs P&L start hidden (Columns chooser) so the table fits at
+// 1366 without sideways scroll; the user's own choice is remembered.
+function colsFor(source, partial, prevLabel, wide) {
   const isImp = source === 'import', isAll = source === 'overall'
-  const pctOf = (r, s) => { const a = aspOf(s); return a ? r.cogs / a : null }
+  const pctOf = (r, s) => { const a = aspInfo(s); return a ? r.cogs / a.asp : null }
   return [
-    ['product', 'Product', 'minmax(220px, 2.6fr)', false, r => r.k, (r, s) => {
-      const p = pctOf(r, s), v = vPct(r)
-      const flags = [r.rb === 'carried' && r.rf ? `carried from ${mon3(r.rf)}` : null, r.prov ? 'provisional' : null, (p != null && p > 1) || (v != null && Math.abs(v) > 2) ? 'check mapping' : null].filter(Boolean)
-      return <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={s?.name || r.k}>{s?.name || r.k}</div><div style={{ fontSize: 11.5, color: TK.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.k}{flags.map(x => ` · ${x}`).join('')}</div></div>
-    }, true],
-    ...(isAll ? [['src', 'Source', '76px', false, r => r.src, r => { const x = SRC[r.src] || SRC.domestic; return <span style={{ fontSize: 11.5, fontWeight: 600, borderRadius: 6, padding: '2px 7px', background: x[1], color: x[2], whiteSpace: 'nowrap' }}>{x[0]}</span> }, true]] : []),
-    ['qty', 'Qty bought', '84px', true, r => r.qty || 0, r => (r.qty ? fmtQty(r.qty) : '—'), true],
-    ['split', 'Cost split', 'minmax(110px, 1fr)', false, r => r.cogs, r => <SplitBar r={r} />, true],
-    ...(isImp ? [['landed', 'Landed / unit', '100px', true, r => r.landed ?? -Infinity, r => unit(r.landed), true]] : []),
-    ['cogs', 'COGS / unit', '92px', true, r => r.cogs, r => <span style={{ fontWeight: 700 }}>{unit(r.cogs)}</span>, true],
-    ['dPct', `vs ${prevLabel}`, '76px', true, r => dPct(r) ?? -Infinity, r => { const d = dPct(r); if (partial || d == null) return <span style={{ color: TK.muted }}>—</span>; return <span style={{ color: d > 0.0005 ? TK.red : d < -0.0005 ? TK.good : TK.muted }}>{signedPct(d)}</span> }, true],
-    ['pct', 'COGS % price', '92px', true, (r, s) => pctOf(r, s) ?? -Infinity, (r, s) => { const p = pctOf(r, s); return p == null ? <span style={{ color: TK.muted }}>—</span> : <span style={{ fontWeight: p > 0.5 ? 700 : 500, color: p > 0.5 ? TK.red : TK.ink }}>{pctTxt(p)}</span> }, true],
-    ['cur', 'P&L COGS today', '112px', true, r => r.cur ?? -Infinity, r => <span style={{ color: TK.ink2 }}>{unit(r.cur)}</span>, true],
-    ['gap', 'Gap', '80px', true, r => vPct(r) ?? -Infinity, r => { const v = vPct(r); return <span style={{ color: TK.ink2 }}>{v == null ? '—' : signedPct(v)}</span> }, true],
-    ['sales', 'Sales 60d', '92px', true, (r, s) => s?.rev60 || 0, (r, s) => <span style={{ fontWeight: 600 }}>{s?.rev60 ? total(s.rev60) : '—'}</span>, true],
+    { k: 'product', label: 'Product', w: wide ? 'minmax(200px, 2.6fr)' : 'minmax(168px, 2.6fr)', def: true, sv: (r, s) => (s?.name || r.k).toLowerCase(), gv: () => 0 },
+    ...(isAll ? [{ k: 'src', label: 'Source', w: '64px', def: true, sv: r => r.src, cell: r => { const x = SRC[r.src] || SRC.domestic; return <span style={{ fontSize: 11.5, fontWeight: 600, borderRadius: 6, padding: '2px 7px', background: x[1], color: x[2], whiteSpace: 'nowrap' }}>{x[0]}</span> }, gv: () => 0, gcell: () => null }] : []),
+    { k: 'qty', label: 'Qty bought', w: '88px', right: true, def: true, sv: r => r.qty || 0, cell: r => (r.qty ? fmtQty(r.qty) : '—'), gv: st => st.qty, gcell: g => (g.stats.qty ? fmtQty(g.stats.qty) : '—') },
+    { k: 'value', label: 'Value bought', w: '100px', right: true, def: true, sv: r => valueBought(r), cell: r => { const v = valueBought(r); return v > 0 ? <span title="Bought this month: domestic at purchase value ex-GST, import at landed value">{total(v)}</span> : '—' }, gv: st => st.value, gcell: g => (g.stats.value > 0 ? total(g.stats.value) : '—') },
+    { k: 'split', label: 'Cost split', w: 'minmax(78px, 0.7fr)', def: wide, sv: r => r.cogs, cell: r => <SplitBar parts={rowSplit(r)} />, gv: st => st.avgCogs ?? -Infinity, gcell: g => <SplitBar parts={g.stats.split} /> },
+    ...(isImp ? [{ k: 'landed', label: 'Landed / unit', w: '96px', right: true, def: true, sv: r => r.landed ?? -Infinity, cell: r => unit(r.landed), gv: () => 0, gcell: () => null }] : []),
+    { k: 'cogs', label: 'COGS / unit', w: '88px', right: true, def: true, sv: r => r.cogs, cell: r => <span style={{ fontWeight: 700 }}>{unit(r.cogs)}</span>, gv: st => st.avgCogs ?? -Infinity, gcell: g => <span style={{ fontWeight: 700 }} title="Average, weighted by units sold">{unit(g.stats.avgCogs)}</span> },
+    { k: 'asp', label: 'ASP', w: '80px', right: true, def: true, sv: (r, s) => aspInfo(s)?.asp ?? -Infinity,
+      cell: (r, s) => { const a = aspInfo(s); return a ? <span title={`Selling price ex-GST, last ${a.days} days (${Math.round(a.units).toLocaleString('en-IN')} units)`}>{unit(a.asp)}{a.days === 60 && <span style={{ marginLeft: 4, fontSize: 10.5, fontWeight: 600, color: TK.muted, background: TK.chip, borderRadius: 4, padding: '0 4px' }}>60d</span>}</span> : dash },
+      gv: st => st.avgAsp ?? -Infinity, gcell: g => (g.stats.avgAsp == null ? dash : <span title="Average, weighted by units sold">{unit(g.stats.avgAsp)}</span>) },
+    { k: 'dPct', label: `vs ${prevLabel}`, w: '64px', right: true, def: true, sv: r => dPct(r) ?? -Infinity, cell: r => (partial ? dash : signed(dPct(r))), gv: st => st.dPct ?? -Infinity, gcell: g => (partial ? dash : signed(g.stats.dPct)) },
+    { k: 'pct', label: 'COGS % price', w: '96px', right: true, def: true, sv: (r, s) => pctOf(r, s) ?? -Infinity, cell: (r, s) => pctCell(pctOf(r, s)), gv: st => st.cogsPct ?? -Infinity, gcell: g => pctCell(g.stats.cogsPct) },
+    { k: 'cur', label: 'P&L COGS', w: '84px', right: true, def: wide, sv: r => r.cur ?? -Infinity, cell: r => <span style={{ color: TK.ink2 }}>{unit(r.cur)}</span>, gv: st => st.avgCur ?? -Infinity, gcell: g => <span style={{ color: TK.ink2 }} title="Average, weighted by units sold">{unit(g.stats.avgCur)}</span> },
+    { k: 'units', label: 'Units sold', w: '88px', right: true, def: true, sv: (r, s) => units60(s), cell: (r, s) => (units60(s) ? <span title="Units sold in the last 60 days">{fmtQty(units60(s))}</span> : '—'), gv: st => st.units60, gcell: g => (g.stats.units60 ? fmtQty(g.stats.units60) : '—') },
+    { k: 'sales', label: 'Sales 60d', w: '84px', right: true, def: true, sv: (r, s) => s?.rev60 || 0, cell: (r, s) => <span style={{ fontWeight: 600 }}>{s?.rev60 ? total(s.rev60) : '—'}</span>, gv: st => st.rev60, gcell: g => <span style={{ fontWeight: 600 }}>{g.stats.rev60 ? total(g.stats.rev60) : '—'}</span> },
+    { k: 'gp', label: 'Gross profit', w: '96px', right: true, def: true, sv: (r, s) => grossProfit60(r, s) ?? -Infinity, cell: (r, s) => { const v = grossProfit60(r, s); return v == null ? '—' : <span title="Last 60 days: sales − COGS / unit × units sold" style={{ color: v < 0 ? TK.red : TK.ink, fontWeight: 600 }}>{v < 0 ? '−' : ''}{total(Math.abs(v))}</span> }, gv: st => st.gp60 ?? -Infinity, gcell: g => { const v = g.stats.gp60; return v == null ? '—' : <span style={{ color: v < 0 ? TK.red : TK.ink, fontWeight: 600 }}>{v < 0 ? '−' : ''}{total(Math.abs(v))}</span> } },
     // Columns chooser (hidden by default)
-    ['rate', isImp ? 'Goods rate' : 'Product rate', '100px', true, r => r.rate ?? -Infinity, r => unit(r.rate), false],
-    ...(isImp ? [['duty', 'Duty / unit', '90px', true, r => r.duty || 0, r => unit(r.duty), false], ['fc', 'Freight + CHA', '100px', true, r => (r.frt || 0) + (r.cha || 0), r => unit((r.frt || 0) + (r.cha || 0)), false]] : []),
-    ...(isAll ? [['extras', 'Landed extras', '100px', true, r => extras(r), r => unit(extras(r)), false], ['dq', 'Domestic qty', '96px', true, r => r.dq || 0, r => fmtQty(r.dq || 0), false], ['iq', 'Import qty', '90px', true, r => r.iq || 0, r => fmtQty(r.iq || 0), false]] : []),
-    ['pack', 'Packaging ₹', '96px', true, r => r.pack || 0, r => unit(r.pack), false],
-    ['band', 'Band %', '70px', true, r => r.band ?? -1, r => (r.band != null ? `${+(r.band * 100).toFixed(1)}%` : '—'), false],
-    ['dexp', 'Direct exp ₹', '96px', true, r => r.dexp || 0, r => unit(r.dexp), false],
-    ['prev', `COGS ${prevLabel}`, '96px', true, r => r.prev ?? -Infinity, r => unit(r.prev), false],
-    ['vendor', 'Main vendor', 'minmax(140px, 1fr)', false, r => r.vendor || '', r => <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }} title={r.vendor}>{r.vendor || '—'}</span>, false],
+    { k: 'gap', label: 'Gap vs P&L', w: '84px', right: true, def: wide, sv: r => vPct(r) ?? -Infinity, cell: r => signed(vPct(r), false), gv: st => st.gap ?? -Infinity, gcell: g => signed(g.stats.gap, false) },
+    { k: 'rate', label: isImp ? 'Goods rate' : 'Product rate', w: '100px', right: true, sv: r => r.rate ?? -Infinity, cell: r => unit(r.rate) },
+    ...(isImp ? [{ k: 'duty', label: 'Duty / unit', w: '90px', right: true, sv: r => r.duty || 0, cell: r => unit(r.duty) }, { k: 'fc', label: 'Freight + CHA', w: '100px', right: true, sv: r => (r.frt || 0) + (r.cha || 0), cell: r => unit((r.frt || 0) + (r.cha || 0)) }] : []),
+    ...(isAll ? [{ k: 'extras', label: 'Landed extras', w: '100px', right: true, sv: r => extras(r), cell: r => unit(extras(r)) }, { k: 'dq', label: 'Domestic qty', w: '96px', right: true, sv: r => r.dq || 0, cell: r => fmtQty(r.dq || 0) }, { k: 'iq', label: 'Import qty', w: '90px', right: true, sv: r => r.iq || 0, cell: r => fmtQty(r.iq || 0) }] : []),
+    { k: 'pack', label: 'Packaging ₹', w: '96px', right: true, sv: r => r.pack || 0, cell: r => unit(r.pack) },
+    { k: 'band', label: 'Band %', w: '70px', right: true, sv: r => r.band ?? -1, cell: r => (r.band != null ? `${+(r.band * 100).toFixed(1)}%` : '—') },
+    { k: 'dexp', label: 'Direct exp ₹', w: '96px', right: true, sv: r => r.dexp || 0, cell: r => unit(r.dexp) },
+    { k: 'prev', label: `COGS ${prevLabel}`, w: '96px', right: true, sv: r => r.prev ?? -Infinity, cell: r => unit(r.prev) },
+    { k: 'vendor', label: 'Main vendor', w: 'minmax(140px, 1fr)', sv: r => r.vendor || '', cell: r => <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }} title={r.vendor}>{r.vendor || '—'}</span> },
   ]
 }
-const PAGE = 50
-export function SkuTable({ id, source, rows, skus, month, monthOptions, setMonth, monthLoading, partial, chip, setChip, onRow, pickedKey }) {
+// Excel rows for the current view: group rows and SKU rows, in the order shown (expanded or not, every SKU is included).
+function exportRowsOf(tree, skus, isAll) {
+  const out = []
+  const skuRow = (r, depth) => {
+    const s = skus[r.k] || {}, a = aspInfo(s)
+    out.push({ Level: 'SKU', Depth: depth, Category: s.cat || '', 'Sub-category': s.sub || '', SKU: r.k, Name: s.name || '', ...(isAll ? { Source: r.src || '' } : {}), 'Qty bought': r.qty ?? 0, 'Value bought ₹': valueBought(r),
+      'COGS / unit': r.cogs, 'ASP ex-GST': a?.asp ?? null, 'ASP window (days)': a?.days ?? null, 'COGS % of price': a ? r.cogs / a.asp : null, 'Δ% vs prev month': dPct(r), 'P&L COGS today': r.cur ?? null, 'Gap vs P&L': vPct(r), 'Units sold 60d': units60(s), 'Sales 60d ₹': s.rev60 || 0, 'Gross profit 60d ₹': grossProfit60(r, s),
+      'SKUs': 1, 'SKUs with COGS > 50%': a && r.cogs / a.asp > 0.5 ? 1 : 0 })
+  }
+  const walk = (nodes, depth) => {
+    for (const n of nodes) {
+      if (n.type === 'sku') { skuRow(n.r, depth); continue }
+      const st = n.stats
+      out.push({ Level: n.level === 'cat' ? 'Category' : 'Sub-category', Depth: depth, Category: n.cat || '', 'Sub-category': n.level === 'sub' ? n.name : '', SKU: '', Name: n.name, ...(isAll ? { Source: '' } : {}), 'Qty bought': st.qty, 'Value bought ₹': st.value,
+        'COGS / unit': st.avgCogs, 'ASP ex-GST': st.avgAsp, 'ASP window (days)': null, 'COGS % of price': st.cogsPct, 'Δ% vs prev month': st.dPct, 'P&L COGS today': st.avgCur, 'Gap vs P&L': st.gap, 'Units sold 60d': st.units60, 'Sales 60d ₹': st.rev60, 'Gross profit 60d ₹': st.gp60,
+        'SKUs': st.n, 'SKUs with COGS > 50%': st.over50 })
+      walk(n.children, depth + 1)
+    }
+  }
+  walk(tree, 0)
+  return out
+}
+// One SKU row / one group row of the SKU explorer (memoised; see SkuTable).
+const flagsOf = (r, s) => { const a = aspInfo(s), p = a ? r.cogs / a.asp : null, v = vPct(r); return [r.rb === 'carried' && r.rf ? `carried from ${mon3(r.rf)}` : null, (p != null && p > 1) || (v != null && Math.abs(v) > 2) ? 'check mapping' : null, r.prov ? 'provisional' : null].filter(Boolean) }
+const SkuRowView = memo(function SkuRowView({ r, depth, visible, grid, s, picked, onRow }) {
+  const where = [s?.cat, s?.sub].filter(Boolean).join(' › ')
+  const line = [r.k, where, ...flagsOf(r, s)].filter(Boolean).join(' · ')
+  return (
+    <div role="row" tabIndex={0} onClick={() => onRow(r)} onKeyDown={e => { if (e.key === 'Enter') onRow(r) }} className="pc-skurow"
+      style={{ ...grid, paddingLeft: 14 + depth * 22 + (depth ? 22 : 0), minHeight: 50, borderBottom: `1px solid ${TK.line}`, fontSize: 13, cursor: 'pointer', background: picked ? TK.navBg : undefined }}>
+      {visible.map(c => (c.k === 'product'
+        ? <div key="product" style={{ minWidth: 0 }}><div style={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={s?.name || r.k}>{s?.name || r.k}</div>
+          <div style={{ fontSize: 11.5, color: TK.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={line}>{line}</div></div>
+        : <div key={c.k} style={{ ...(c.right ? r0 : {}), minWidth: 0 }}>{c.cell ? c.cell(r, s) : null}</div>))}
+    </div>
+  )
+})
+const GroupRowView = memo(function GroupRowView({ n, depth, visible, grid, isOpen, view, onToggle }) {
+  const st = n.stats
+  return (
+    <div role="row" tabIndex={0} aria-expanded={isOpen} onClick={() => onToggle(n.key)} onKeyDown={e => { if (e.key === 'Enter') onToggle(n.key) }} className={`pc-grouprow pc-group-${n.level}`}
+      style={{ ...grid, paddingLeft: 14 + depth * 22, minHeight: 50, borderBottom: `1px solid ${TK.line}`, fontSize: 13, cursor: 'pointer', background: n.level === 'cat' ? '#fbfaf7' : undefined }}>
+      {visible.map(c => (c.k === 'product'
+        ? <div key="product" style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span aria-hidden="true" style={{ width: 14, flex: 'none', color: TK.muted, fontSize: 11, transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▶</span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}><span style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={n.name}>{n.name}</span>
+              {st.over50 > 0 && <span className="pc-over50" title="SKUs with COGS above 50% of the selling price" style={{ fontSize: 11, fontWeight: 600, color: TK.red, background: TK.redBg, borderRadius: 999, padding: '1px 6px', whiteSpace: 'nowrap', flex: 'none' }}>{st.over50} &gt; 50%</span>}</div>
+            <div style={{ fontSize: 11.5, color: TK.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...NUM }}>{st.n.toLocaleString('en-IN')} SKU{st.n === 1 ? '' : 's'}{view === 'sub' && n.cat ? ` · ${n.cat}` : ''}{n.level === 'cat' ? ` · ${n.children.length} sub-categor${n.children.length === 1 ? 'y' : 'ies'}` : ''}</div>
+          </div></div>
+        : <div key={c.k} style={{ ...(c.right ? r0 : {}), minWidth: 0 }}>{c.gcell ? c.gcell(n) : null}</div>))}
+    </div>
+  )
+})
+export function SkuTable({ id, source, rows, skus, month, monthOptions, setMonth, monthLoading, partial, chip, setChip, onRow, pickedKey, exportRef, exportName, onExportAll, exporting }) {
   const prevLabel = month ? mon3(prevMonth(month)) : 'prev'
-  const cols = useMemo(() => colsFor(source, partial, prevLabel), [source, partial, prevLabel])
-  const storeKey = `pc.cols2.${source}`
+  const wide = useBreakpoint().width >= 1536
+  const cols = useMemo(() => colsFor(source, partial, prevLabel, wide), [source, partial, prevLabel, wide])
+  const storeKey = `pc.cols4.${source}`
   const [shown, setShown] = useState(() => { try { const v = JSON.parse(localStorage.getItem(storeKey) || 'null'); if (Array.isArray(v)) return v } catch { /* */ } return null })
-  const visible = cols.filter(c => c[0] === 'product' || (shown ? shown.includes(c[0]) : c[6]))
+  const visible = useMemo(() => cols.filter(c => c.k === 'product' || (shown ? shown.includes(c.k) : c.def)), [cols, shown])
+  const [view, setView] = useState('sub')
+  const [open, setOpen] = useState(() => new Set())
   const [sort, setSort] = useState({ k: 'sales', dir: 'desc' })
-  const [page, setPage] = useState(0)
   const [colsOpen, setColsOpen] = useState(false)
   const counts = useMemo(() => Object.fromEntries(QUICK.map(([k, , f]) => [k, rows.filter(r => f(r, skus[r.k])).length])), [rows, skus])
   const quick = QUICK.filter(([k]) => k === 'all' || k === chip || counts[k] > 0)
-  const list = useMemo(() => {
-    const f = (QUICK.find(q => q[0] === chip) || QUICK[0])[2]
-    const col = cols.find(c => c[0] === sort.k) || cols.find(c => c[0] === 'sales')
-    return rows.filter(r => f(r, skus[r.k])).sort((a, b) => { const x = col[4](a, skus[a.k]), y = col[4](b, skus[b.k]); return (x < y ? -1 : x > y ? 1 : 0) * (sort.dir === 'asc' ? 1 : -1) })
-  }, [rows, skus, chip, sort, cols])
-  const pages = Math.max(1, Math.ceil(list.length / PAGE))
-  const pg = Math.min(page, pages - 1)
+  const filtered = useMemo(() => { const f = (QUICK.find(q => q[0] === chip) || QUICK[0])[2]; return rows.filter(r => f(r, skus[r.k])) }, [rows, skus, chip])
+  // Tree for the view, sorted within each level by the chosen column.
+  const tree = useMemo(() => {
+    const col = cols.find(c => c.k === sort.k) || cols.find(c => c.k === 'sales')
+    const val = n => (n.type === 'sku' ? col.sv(n.r, skus[n.r.k]) : col.k === 'product' ? n.name.toLowerCase() : (col.gv ? col.gv(n.stats) : 0))
+    const cmp = (a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * (sort.dir === 'asc' ? 1 : -1) }
+    const sortDeep = nodes => [...nodes].sort(cmp).map(n => (n.children ? { ...n, children: sortDeep(n.children) } : n))
+    return sortDeep(groupTree(filtered, skus, view))
+  }, [filtered, skus, view, sort, cols])
+  useEffect(() => { if (exportRef) exportRef.current = () => download(`${exportName || 'product_cost'}_${view === 'cat' ? 'by_category' : view === 'sub' ? 'by_subcategory' : 'by_sku'}_${month}`, exportRowsOf(tree, skus, source === 'overall')) }, [exportRef, exportName, tree, skus, view, month, source])
+  const allKeys = useMemo(() => { const ks = []; const walk = ns => ns.forEach(n => { if (n.type === 'group') { ks.push(n.key); walk(n.children) } }); walk(tree); return ks }, [tree])
+  const anyOpen = allKeys.some(k => open.has(k))
+  const toggle = useCallback(key => setOpen(o => { const x = new Set(o); if (x.has(key)) x.delete(key); else x.add(key); return x }), [])
+  const onRowRef = useRef(onRow)
+  useEffect(() => { onRowRef.current = onRow }, [onRow])
+  const onRowStable = useCallback(r => onRowRef.current(r), [])
   const toggleCol = k => {
-    const cur = shown || cols.filter(c => c[6]).map(c => c[0])
+    const cur = shown || cols.filter(c => c.def).map(c => c.k)
     const next = cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k]
     setShown(next); try { localStorage.setItem(storeKey, JSON.stringify(next)) } catch { /* */ }
   }
-  const grid = { display: 'grid', gridTemplateColumns: visible.map(c => c[2]).join(' '), columnGap: 12, alignItems: 'center', padding: '0 14px' }
-  const minW = visible.reduce((a, c) => a + (parseInt(c[2].replace(/^minmax\(/, ''), 10) || 0), 0) + 12 * (visible.length - 1) + 28
-  const sortLabel = { sales: 'sales (60 days)', cogs: 'COGS / unit', pct: 'COGS % of price', dPct: 'change vs last month', gap: 'gap vs P&L', qty: 'quantity' }[sort.k] || 'the chosen column'
-  const pageNums = [...new Set([0, 1, 2, pg - 1, pg, pg + 1, pages - 1].filter(x => x >= 0 && x < pages))].sort((a, b) => a - b)
-  const pbtn = on => ({ ...F(on ? 700 : 500, 12), border: 'none', background: 'none', color: on ? TK.green : TK.ink2, textDecoration: on ? 'underline' : 'none', cursor: 'pointer', padding: '2px 4px', ...NUM })
+  const grid = useMemo(() => ({ display: 'grid', gridTemplateColumns: visible.map(c => c.w).join(' '), columnGap: 12, alignItems: 'center', padding: '0 14px' }), [visible])
+  const minW = visible.reduce((a, c) => a + (parseInt(c.w.replace(/^minmax\(/, ''), 10) || 0), 0) + 12 * (visible.length - 1) + 28
+  const sortLabel = { sales: 'sales (60 days)', cogs: 'COGS / unit', asp: 'ASP', pct: 'COGS % of price', dPct: 'change vs last month', gap: 'gap vs P&L', qty: 'quantity', product: 'name' }[sort.k] || 'the chosen column'
+  const nGroups = view === 'sku' ? null : tree.length
+  // Totals of the SKUs shown (filters, chips and search applied): the sticky row under the header.
+  const totals = useMemo(() => filtered.reduce((a, r) => { const sk = skus[r.k]; return { qty: a.qty + (r.qty || 0), value: a.value + valueBought(r), units: a.units + units60(sk), gp: a.gp + (grossProfit60(r, sk) ?? 0) } }, { qty: 0, value: 0, units: 0, gp: 0 }), [filtered, skus])
+  const flat = useMemo(() => { const out = []; const walk = (ns, depth) => ns.forEach(n => { out.push([n, depth]); if (n.type === 'group' && open.has(n.key)) walk(n.children, depth + 1) }); walk(tree, 0); return out }, [tree, open])
+  const [shownN, onBoxScroll] = useProgressive(flat.length, `${view}|${chip}|${sort.k}|${sort.dir}|${month}|${rows.length}`)
+  // Rows are memoised: loading the next batch of rows while scrolling renders only the new rows.
   return (
-    <DCard id={id} title="SKU cost explorer"
-      note={monthLoading ? `Loading ${monthLabel(month)}…` : `${list.length.toLocaleString('en-IN')} SKUs costed in ${monthLabel(month)}${partial ? ' (partial month)' : ''} · sorted by ${sortLabel} · click a row for the full build-up`}
-      action={<div style={{ display: 'flex', gap: 8 }}>
-        <Dropdown value={month} onChange={v => { setMonth(v); setPage(0) }} options={monthOptions} style={{ fontSize: 12.5, padding: '6px 10px', borderRadius: 8, minHeight: 32, border: `1px solid ${TK.line2}`, color: TK.ink }} />
+    <DCard id={id}
+      title={<div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}><h2 style={H2}>SKU cost explorer</h2><span className="pc-sku-count" style={{ ...NUM, fontSize: 13, fontWeight: 600, color: TK.muted }}>{filtered.length.toLocaleString('en-IN')} SKUs{nGroups != null ? ` · ${nGroups.toLocaleString('en-IN')} ${view === 'cat' ? 'categories' : 'sub-categories'}` : ''}</span></div>}
+      note={monthLoading ? `Loading ${monthLabel(month)}…` : `Costed in ${monthLabel(month)}${partial ? ' (partial month)' : ''} · sorted by ${sortLabel} · click a ${view === 'sku' ? 'row for the full build-up' : 'group to open it, a SKU for its build-up'}`}
+      action={<div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <Seg value={view} onChange={v => { setView(v); setOpen(new Set()) }} options={[['sub', 'Sub-category'], ['sku', 'SKU']]} />
+        {view !== 'sku' && <button type="button" onClick={() => setOpen(anyOpen ? new Set() : new Set(allKeys))} style={{ ...F(600, 12), border: 'none', background: 'none', color: TK.green, cursor: 'pointer', padding: '0 4px', whiteSpace: 'nowrap' }}>{anyOpen ? 'Collapse all' : 'Expand all'}</button>}
+        <Dropdown value={month} onChange={v => setMonth(v)} options={monthOptions} style={{ fontSize: 12.5, padding: '6px 10px', borderRadius: 8, minHeight: 32, border: `1px solid ${TK.line2}`, color: TK.ink }} />
         <div style={{ position: 'relative' }}>
           <button type="button" onClick={() => setColsOpen(o => !o)} style={btn}>Columns ▾</button>
           {colsOpen && <div onMouseLeave={() => setColsOpen(false)} style={{ position: 'absolute', right: 0, top: '100%', marginTop: 4, zIndex: 50, background: TK.card, border: `1px solid ${TK.line}`, borderRadius: 10, boxShadow: '0 6px 20px rgba(0,0,0,.10)', padding: 8, minWidth: 210 }}>
-            {cols.filter(c => c[0] !== 'product').map(c => <label key={c[0]} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5, padding: '4px', cursor: 'pointer', color: TK.ink }}><input type="checkbox" checked={visible.some(v => v[0] === c[0])} onChange={() => toggleCol(c[0])} />{c[1]}</label>)}
+            {cols.filter(c => c.k !== 'product').map(c => <label key={c.k} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5, padding: '4px', cursor: 'pointer', color: TK.ink }}><input type="checkbox" checked={visible.some(v => v.k === c.k)} onChange={() => toggleCol(c.k)} />{c.label}</label>)}
           </div>}
         </div>
       </div>}>
       <div style={{ display: 'flex', gap: 8, margin: '14px 0', flexWrap: 'wrap' }}>
         {quick.map(([k, l]) => {
           const on = chip === k
-          return <button key={k} type="button" aria-pressed={on} onClick={() => { setChip(k); setPage(0) }}
+          return <button key={k} type="button" aria-pressed={on} onClick={() => setChip(k)}
             style={{ ...F(600, 12.5), borderRadius: 999, padding: '6px 12px', cursor: 'pointer', whiteSpace: 'nowrap', background: on ? TK.green : TK.card, color: on ? '#fff' : TK.ink, border: `1px solid ${on ? TK.green : TK.line2}` }}>
             {l} <span style={{ ...NUM, opacity: 0.7, marginLeft: 3 }}>{(k === 'all' ? rows.length : counts[k]).toLocaleString('en-IN')}</span></button>
         })}
       </div>
-      <div className="pc-skus-box" style={{ overflow: 'auto', maxHeight: 560, border: `1px solid ${TK.line}`, borderRadius: 10 }}>
+      <div className="pc-skus-box" onScroll={onBoxScroll} style={{ overflow: 'auto', maxHeight: 560, border: `1px solid ${TK.line}`, borderRadius: 10 }}>
         <div style={{ minWidth: minW }}>
           <div role="row" style={{ ...grid, position: 'sticky', top: 0, zIndex: 1, background: TK.head, height: 38, borderBottom: `1px solid ${TK.line2}`, fontSize: 11.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.03em', color: TK.muted }}>
-            {visible.map(c => <button key={c[0]} type="button" onClick={() => { setSort(s => ({ k: c[0], dir: s.k === c[0] && s.dir === 'desc' ? 'asc' : 'desc' })); setPage(0) }}
-              style={{ all: 'unset', cursor: 'pointer', textAlign: c[3] ? 'right' : 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 11.5, fontWeight: 600, letterSpacing: '.03em', textTransform: 'uppercase', color: sort.k === c[0] ? TK.ink : TK.muted }}>
-              {c[1]}{sort.k === c[0] ? (sort.dir === 'desc' ? ' ▾' : ' ▴') : ''}</button>)}
+            {visible.map(c => <button key={c.k} type="button" onClick={() => setSort(s => ({ k: c.k, dir: s.k === c.k && s.dir === 'desc' ? 'asc' : 'desc' }))}
+              style={{ all: 'unset', display: 'block', minWidth: 0, cursor: 'pointer', textAlign: c.right ? 'right' : 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 11.5, fontWeight: 600, letterSpacing: '.03em', textTransform: 'uppercase', color: sort.k === c.k ? TK.ink : TK.muted }}>
+              {c.label}{sort.k === c.k ? (sort.dir === 'desc' ? ' ▾' : ' ▴') : ''}</button>)}
           </div>
-          {list.slice(pg * PAGE, pg * PAGE + PAGE).map(r => {
-            const s = skus[r.k]
-            const picked = pickedKey === r.k
-            return (
-              <div key={r.k} role="row" tabIndex={0} onClick={() => onRow(r)} onKeyDown={e => { if (e.key === 'Enter') onRow(r) }} className="pc-skurow"
-                style={{ ...grid, minHeight: 50, borderBottom: `1px solid ${TK.line}`, fontSize: 13, cursor: 'pointer', background: picked ? TK.navBg : undefined }}>
-                {visible.map(c => <div key={c[0]} style={{ ...(c[3] ? r0 : { minWidth: 0 }), minWidth: 0 }}>{c[5](r, s)}</div>)}
-              </div>
-            )
-          })}
-          {!list.length && <div style={{ padding: 16, color: TK.muted }}>{monthLoading ? 'Loading…' : 'No SKUs match.'}</div>}
+          <div role="row" className="pc-total-row" style={{ ...grid, position: 'sticky', top: 38, zIndex: 1, background: TK.card, minHeight: 36, borderBottom: `1px solid ${TK.line2}`, fontSize: 13, fontWeight: 700 }}>
+            {visible.map(c => <div key={c.k} style={{ ...(c.right ? r0 : {}), minWidth: 0, whiteSpace: 'nowrap' }}>{c.k === 'product' ? <>Total <span style={{ fontWeight: 500, color: TK.muted }}>· {filtered.length.toLocaleString('en-IN')} SKUs shown</span></> : c.k === 'qty' ? (totals.qty ? fmtQty(totals.qty) : '—') : c.k === 'value' ? (totals.value > 0 ? total(totals.value) : '—') : c.k === 'units' ? (totals.units ? fmtQty(totals.units) : '—') : c.k === 'gp' ? (totals.units ? <span style={{ color: totals.gp < 0 ? TK.red : TK.ink }}>{totals.gp < 0 ? '−' : ''}{total(Math.abs(totals.gp))}</span> : '—') : null}</div>)}
+          </div>
+          {flat.slice(0, shownN).map(([n, depth]) => (n.type === 'sku'
+            ? <SkuRowView key={`${n.key}-${depth}`} r={n.r} depth={depth} visible={visible} grid={grid} s={skus[n.r.k]} picked={pickedKey === n.r.k} onRow={onRowStable} />
+            : <GroupRowView key={`${n.key}-${depth}`} n={n} depth={depth} visible={visible} grid={grid} isOpen={open.has(n.key)} view={view} onToggle={toggle} />))}
+          {!tree.length && <div style={{ padding: 16, color: TK.muted }}>{monthLoading ? 'Loading…' : 'No SKUs match.'}</div>}
         </div>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, fontSize: 12, color: TK.muted, flexWrap: 'wrap', gap: 8 }}>
-        <span>Cost split: <b style={{ color: TK.green }}>■</b> product <b style={{ color: TK.green3 }}>■</b> import duty + freight <b style={{ color: TK.green2 }}>■</b> packaging <b style={{ color: TK.gold }}>■</b> direct expense · packaging shows once a BOM exists</span>
-        <span style={{ ...NUM, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-          {list.length ? `${pg * PAGE + 1}–${Math.min(list.length, pg * PAGE + PAGE)} of ${list.length.toLocaleString('en-IN')}` : '0'}
-          {pages > 1 && <span style={{ marginLeft: 6 }}>·</span>}
-          {pages > 1 && <button type="button" disabled={pg === 0} onClick={() => setPage(pg - 1)} style={pbtn(false)} aria-label="Previous page">‹</button>}
-          {pages > 1 && pageNums.map((x, i) => <span key={x} style={{ display: 'inline-flex' }}>{i > 0 && x - pageNums[i - 1] > 1 && <span style={{ padding: '0 2px' }}>…</span>}<button type="button" onClick={() => setPage(x)} style={pbtn(x === pg)}>{x + 1}</button></span>)}
-          {pages > 1 && <button type="button" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)} style={pbtn(false)} aria-label="Next page">›</button>}
-        </span>
+        <span>Cost split: <b style={{ color: TK.green }}>■</b> product <b style={{ color: TK.green3 }}>■</b> import duty + freight <b style={{ color: TK.green2 }}>■</b> packaging <b style={{ color: TK.gold }}>■</b> direct expense · ASP: last 30 days ex-GST (<b style={{ fontWeight: 600 }}>60d</b> = fewer than 10 units, so 60 days) · group figures weighted by units sold</span>
+        {onExportAll && <button type="button" disabled={exporting} onClick={onExportAll} style={{ ...F(600, 12), border: 'none', background: 'none', color: TK.green, cursor: exporting ? 'wait' : 'pointer', padding: 0, whiteSpace: 'nowrap' }} title="Every SKU and month of the picked range, one row per SKU-month">{exporting ? 'Preparing Excel…' : 'All months (Excel)'}</button>}
       </div>
     </DCard>
   )

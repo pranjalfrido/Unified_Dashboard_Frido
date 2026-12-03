@@ -919,3 +919,152 @@ Spec: `docs/PRODUCT_COST_UI_PROMPT.md`; mockup: `docs/product-cost/mockup/produc
 | Screenshots | `docs/product-cost/screens/ui-<tab>-<width>-first.png` / `-full.png`: 1920 and 1366 first screen + full page, 1536 and 1280 first screen, 375 phone |
 
 **Not re-run:** the older browser scripts `_pc_tools/p5browser.mjs` and `p6check.mjs` look for the old markup (table rows, `.kpi-card`, `.stab`). `_pc_tools/ui/check.mjs` replaces them for this layout.
+
+## Fix round + grouped explorer, ASP, Value bought, units and gross profit (3 Dec 2026)
+**Commits:** `17aa048e` (loading skeleton, KPI fit, Data health titles, unmapped sub-category) and the commit for this section. Local only, not pushed.
+
+**BigQuery:**
+- **Checks:** no live BigQuery. Every check used `_pc_tools/bq-fixture.json`.
+- **One live run, as approved, to refresh that file:** **35.65 MB billed.** The sales query was 35.6 MB, the same as before: the 30-day figures are conditional sums in the same scan, with no second query. The mapping and item-master queries were BigQuery cache hits, billed 0.
+- **Unchanged:** the fixed date literals and the 6-hour cache.
+
+### Items 1–6
+1. **Screenshots after data loads:**
+   - Every screenshot and layout check now waits for real SKU or group rows, and refuses to save while the skeleton is visible (up to 3 tries).
+   - `ui-overall-1920-full.png` was re-taken with data.
+2. **Loading skeleton:**
+   - Laptop and phone both show the real layout as grey placeholders: 6 KPI tiles, chart bars, Needs attention lines, chips, table rows. It uses the app's shared `Skeleton` (`.m-skeleton` shimmer, the same as the other pages' loading states).
+   - Screenshot: `ui-loading-1366.png`.
+3. **KPI tiles:**
+   - Value + pill stay on one line, and no label or caption is cut, at 1280 and 1366 (checked by `_pc_tools/ui/check.mjs`).
+   - How: value size `clamp(19px, 1.6vw, 26px)`, a smaller pill, side padding 12 px, and shorter captions with the full text in a tooltip.
+   - The Import tile "Shipments with flagged links" is now **"Flagged shipments"**; its all-months link count is in the tooltip and in Data health.
+4. **Names:**
+   - Every product name is the SKU-master `Name` exactly as stored, in the SKU table, Needs attention, Cost movement, Vendor savings and the drawer. No Tally name is used, and no name is built.
+   - Odd names such as "AC - Frido Ultimate Mattress Topper - Queen / 75" x 60"" and "… Corrector - L Orthotics" are stored that way in the SKU master.
+   - 68 such names are listed in `docs/product-cost/item-master-name-issues.csv` (main folder) for fixing at source. 13 of them are word-for-word the same as a Tally name in the SKU mapping.
+   - The earlier approved repair of the broken "ï¿½" character is kept; it is the only change made to a stored name.
+5. **Import, Duty and charges by sub-category:** "(unmapped names)" is left out (it is in Data health).
+6. **Data health:**
+   - Card titles wrap to 2 lines.
+   - The last card is "N more gap types · Smaller amounts · open for the list".
+   - At most 4 cards per row, so 8 cards show as 2 rows of 4.
+
+### 7. SKU cost explorer: grouped view
+- **View toggle:** Sub-category · SKU, default Sub-category. Category was removed from the toggle in item 13; the Category dropdown in the second bar stays as the filter.
+- **Rows:** sub-category rows expand to their SKUs (chevron, indented), with "Expand all / Collapse all".
+  - Group row grey line: "N SKUs · Category"; badge "N > 50%" when any.
+  - SKU rows: the SKU-master name, then "SKU code · Category › Sub-category · flags".
+- **Group figures** (`groupStats`, unit-tested):
+  - Sums: Qty and Value bought, Units sold, Sales 60d, Gross profit.
+  - Weighted by units sold in each SKU's ASP window: COGS / unit, ASP, P&L COGS, the cost-split bar.
+  - COGS % price = Σ COGS × units ÷ Σ ASP × units.
+  - vs prev = Σ(COGS − prev) × units ÷ Σ prev × units. Gap the same against P&L COGS.
+- **Filters:** quick-filter chips and search filter the SKUs first, so each group shows only its matching SKUs and its counts follow.
+- **Sorting:** within each level (groups by their group figure, SKUs within a group by theirs).
+- **Download Excel** (green, second bar) **exports the current view:**
+  - every sub-category row, plus every SKU row with its category and sub-category, whether expanded or not;
+  - in SKU view, one row per SKU.
+  - The previous all-months export is kept as a small "All months (Excel)" link under the table.
+
+### 8. ASP column and COGS % of price
+- **ASP** = last 30 days' revenue ex-GST ÷ units, with the same excluded statuses as before (Cancelled, RTO, Return, CIR). It falls back to 60 days when fewer than 10 units sold in 30 days, marked with a small "60d" tag. It sits right after COGS / unit.
+- **COGS % of price** now uses this same ASP everywhere: the table, the KPI tile, the margin check / "COGS > 50%" chip, the drawer and the KPI sparkline. So the two always agree.
+  - **This is a number change**, as you asked. It was 60-day revenue ÷ 60-day units; it is now the 30-day ASP with the 60-day fallback.
+- **Top 20 SKUs by sales, Overall, Oct 26:**
+
+| SKU | SKU-master name | Units 30d | ASP old (60d) | ASP new | COGS % old | COGS % new | Change |
+|---|---|---|---|---|---|---|---|
+| FR-EEC-T1 | Frido ErgoLuxe Executive Chair – Tan | 256 | ₹26612 | ₹27445 | 44.8% | 43.4% | −1.4 pts |
+| FR-OPC-M1 | Frido Orthotics Posture Corrector M | 14910 | ₹525 | ₹523 | 22.1% | 22.2% | +0.1 pts |
+| FR-OPPC-L1 | Frido Orthotics Pro Posture Corrector - L Orthotics | 10252 | ₹750 | ₹755 | 17.8% | 17.6% | −0.1 pts |
+| FR-UCWSC-B1 | Frido Ultimate Car Wedge Seat Cushion - Black | 8662 | ₹914 | ₹930 | 31.6% | 31.1% | −0.5 pts |
+| FR-CNCBCW-B1 | Frido Car Neck Black Car Back Black Car Wedge Black | 1846 | ₹2230 | ₹2111 | 134.5% | 142.1% | +7.6 pts |
+| FR-OPC-L1 | Frido Orthotics Posture Corrector-L | 9904 | ₹523 | ₹523 | 23.6% | 23.6% | +0.0 pts |
+| FR-EEC-B1 | Frido ErgoLuxe Executive Chair – Black | 159 | ₹26873 | ₹27104 | 44.3% | 44.0% | −0.4 pts |
+| FR-UCBU-B1 | Frido Ultimate Car Backrest Cushion Black | 5460 | ₹952 | ₹954 | 36.1% | 36.0% | −0.1 pts |
+| FR-OPPC-M1 | Frido Orthotics Pro Posture Corrector - M | 7538 | ₹748 | ₹754 | 17.0% | 16.9% | −0.1 pts |
+| FR-TNP-CB1 | Frido Travel Neck Pillow Core Black | 2578 | ₹771 | ₹887 | 36.2% | 31.4% | −4.8 pts |
+| FR-UCZP-R1 | Frido Ultimate Cozy Pillow | 5425 | ₹501 | ₹531 | 38.6% | 36.4% | −2.1 pts |
+| FR-OHP-BK-L1 | Frido Orthotics Heel Protector - Black - L | 5563 | ₹530 | ₹554 | 50.3% | 48.0% | −2.2 pts |
+| FR-OPPC-XL1 | Frido Orthotics Pro Posture Corrector - XL | 4381 | ₹739 | ₹751 | 19.8% | 19.5% | −0.3 pts |
+| FR-IMP-EHP1 | Frido Electric Heating Pad | 650 | ₹2072 | ₹2084 | 32.9% | 32.7% | −0.2 pts |
+| FR-OHP-BK-S1 | Frido Orthotics Heel Protector - Black - S | 5320 | ₹542 | ₹557 | 47.7% | 46.4% | −1.3 pts |
+| FR-ULWC-PL-WG1 | Frido Ultimate Wedge Plus Cushion- White & Gray | 1459 | ₹1389 | ₹1521 | 46.0% | 42.0% | −4.0 pts |
+| FR-3DPPC-T1 | Frido 3D Posture Plus Ergonomic Chair-Tan | 141 | ₹13942 | ₹15023 | 56.1% | 52.1% | −4.0 pts |
+| FR-OPCS-W1 | Frido Orthotics Posture Corrector Seat - White | 973 | ₹2338 | ₹2417 | 28.0% | 27.1% | −0.9 pts |
+| FR-OPC-S1 | Frido Orthotics Posture Corrector - S | 5129 | ₹532 | ₹530 | 21.0% | 21.1% | +0.1 pts |
+| FR-TNP-SB1 | Frido Travel Neck Pillow Sapphire Blue | 2042 | ₹791 | ₹920 | 37.6% | 32.3% | −5.3 pts |
+- Most move by under a point. Where the last 30 days sold at a clearly different price than the 60-day average, the change is larger:
+  - Travel Neck Pillow (Core Black / Sapphire Blue): −4.8 / −5.3 pts.
+  - Car Comfort Bundle: +7.6 pts.
+
+### 9. No pagination
+- **SKU table:** the pager is gone. Every row lives in the card's own scroll box (max 560 px, sticky header, the app's 3 px scrollbar), like Inventory → Inventory Detail.
+  - The card title shows the count ("1,922 SKUs · N sub-categories").
+  - Rows render progressively as the box scrolls: 120 at first, then more near the end. There are no buttons and no page numbers.
+- **Data health lists in the drawer:** the pager is gone too. Each list has its own scroll box with a sticky header, rendered the same way.
+- **Excel:** still exports every row.
+- **Old components:** the old components that held the other pager were unused and are removed (`pcParts.jsx` keeps only Tag, Drawer and the gap list).
+
+### 12. Value bought
+- **The column:** right after Qty bought, at every level. It is the purchase ₹ in the table's selected month:
+  - domestic at purchase value ex-GST;
+  - import at landed value (goods + duty + freight + CHA);
+  - stockist buy-backs and unmapped names stay out, as in COGS.
+- **Format:** "—" when nothing was bought that month; ₹ L / Cr formatting; sortable; in the Excel export.
+- **Totals row:** a sticky row under the header shows total Qty bought, Value bought, Units sold and Gross profit for the rows shown, following filters, chips and search.
+- **Check vs the "Purchase spend" KPI** (end month, no filters):
+
+| Tab | Value bought total | KPI basis (mapped, not-in-COGS excluded) | Difference |
+|---|---|---|---|
+| Domestic (Nov 26) | ₹7.9965 Cr | ₹7.9965 Cr | ₹0.64 (rounding) |
+| Overall (Oct 26) | ₹19.18 Cr | ₹19.28 Cr | −₹10.02 L |
+| Import (Oct 26) | ₹4.78 Cr | ₹4.88 Cr (Overall's import part) | −₹10.02 L |
+
+- **Why Overall and Import differ by ₹10.02 L:**
+  - The chart and KPI split each month's import charges between mapped and unmapped goods pro rata to goods value: landed × mapped goods ÷ all goods (`computeOverall`, `spendByMonth`).
+  - The SKU rows carry the charges actually linked to each SKU's lines.
+  - Both are existing calculations and neither was changed. Value bought follows the SKU rows, so the column adds up down the table.
+
+### 13. View toggle
+- Sub-category · SKU only.
+- Sub-category rows show their category in the grey line; SKU rows keep "SKU code · Category › Sub-category".
+- Tests and Excel updated.
+
+### 14. Value bought "—"
+- When nothing was bought that month, the cell shows "—", not ₹0. That covers SKU and group rows and the totals row.
+
+### 17. Units sold (60d) and Gross profit (60d)
+- **No new BigQuery:** both use the 60-day units and revenue the sales query already returns.
+- **Units sold:** directly before Sales 60d.
+- **Gross profit:** directly after it, = Sales 60d − COGS / unit × units sold (60d), red when negative. Group rows are sums; the totals row shows both.
+- Sortable, in the Excel export, and unit-tested at SKU and group level.
+- **Check** (end month, all SKUs):
+
+| Tab | Gross profit total | Sales 60d − COGS of units sold |
+|---|---|---|
+| Overall (Oct 26) | ₹41.80 Cr | ₹70.03 Cr − ₹28.24 Cr = ₹41.80 Cr |
+| Domestic (Nov 26) | ₹33.52 Cr | ₹54.72 Cr − ₹21.20 Cr = ₹33.52 Cr |
+| Import (Oct 26) | ₹8.30 Cr | ₹15.42 Cr − ₹7.12 Cr = ₹8.30 Cr |
+
+### Decisions taken without Suraj (this round)
+1. **Gross profit** uses this month's COGS / unit for all 60-day units, as specified. It is a recent-cost view, not booked COGS.
+2. **Width:**
+   - At 1920 every default column shows without sideways scroll.
+   - Below 1536 px, Cost split, P&L COGS and Gap vs P&L start hidden (Columns chooser), and the product column's minimum is 176 px instead of 200. This keeps Import, the widest tab, within 1366.
+   - The user's own column choice is remembered (`pc.cols4.<tab>`).
+3. **Your two versions of item 17:** I followed the second, shorter one (Units sold + Gross profit). The first also had Margin / unit and Cost impact / month; say if you want those too.
+4. **Download Excel** exports the current view; the old all-months export stays as a small link under the table.
+
+### Checks (this round)
+| Check | Result |
+|---|---|
+| Tests | **181 / 181**. New: ASP rule (30 / 60 / none); COGS % KPI and margin check on the same ASP and weights; group figures; value bought per tab basis; units sold and gross profit at SKU and group level; Sub-category view, Expand / Collapse all, chips inside groups; Excel export of the current view; no pager; loading skeleton; sales query 30-day sums in one scan. |
+| Build | passes |
+| Lint, changed files | clean (14 product-cost files). `src/App.jsx` and `src/pnl/PnLPage.jsx` unchanged this round. |
+| Layout, `_pc_tools/ui/check.mjs` (Overall, Domestic, Import × 1920, 1366) | **80 / 80**. Each run checks: data loaded first; no horizontal page scroll; equal card heights; SKU table in its own box with sticky header and no sideways scroll; no column title cut; lists scroll in their cards; Download Excel last; KPI value + pill on one line, nothing cut; Data health text not cut; no pager anywhere; row 2 on the first screen at 1366×768 and 1920×1080. |
+| Scroll, `_pc_tools/ui/scrollcheck.mjs` (Overall, Domestic, Import × 1920, 1366) | **30 / 30**. Each run checks: SKU view scrolls to its last row (1,922 / 1,777 / 162 of 1,922 / 1,777 / 162); Sub-category view with Expand all scrolls to its last row; the largest Data health list in the drawer scrolls to its last row (2,329 of 2,329 on Overall and Domestic); no pager in the drawer. |
+| Smoothness while scrolling the full SKU table (headless Chromium, software rendering) | Typical frame 16.7 ms (60 fps); 95th percentile 16.8–33.3 ms. One frame of about 200–270 ms when the next batch of 120 rows is added (Overall and Domestic only; Import ≤ 50 ms). Rows are memoised, so a batch renders only its new rows; this cut the worst frame from ~730 ms. Smaller batches (60) were tried and were worse (more frequent pauses), so 120 stays. |
+| P&L | not re-run: nothing the P&L page uses changed this round (only product-cost files). Last run: identical to main. |
+| Screenshots | `docs/product-cost/screens/` (main folder): `ui-<tab>-1920-first/full.png`, `ui-<tab>-1366-first/full.png`, `ui-overall-<1920/1366>-subcategory-expanded.png` (every group expanded to its SKUs), `ui-loading-1366.png`. All taken after the data loaded. |

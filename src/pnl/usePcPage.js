@@ -34,3 +34,15 @@ export function usePcPage(source, range, onEnd) {
   return { d, loading, error, loadedMonths, loadGaps, monthLoading: !!month && !loadedMonths.has(month), f, setFilter, month, setMonth, chip, setChip, drawer, setDrawer, exporting, exportAll, skus, rowsAll, monthRows, cats, subs, vendors, cov, openGap, gapsError, monthOptions, scrollTo }
 }
 
+
+// Every row lives in its card's own scroll box (no pager). Long lists render progressively: the first `step` rows, then
+// more as the box nears its end, invisible to the user. resetKey (view / filter / sort) starts again from the top.
+export function useProgressive(total, resetKey, step = 120) {
+  const [st, setSt] = useState({ key: resetKey, n: step })
+  const n = st.key === resetKey ? st.n : step // a new view / filter / sort starts from the top
+  const onScroll = e => {
+    const el = e.currentTarget
+    if (el.scrollTop + el.clientHeight > el.scrollHeight - 900 && n < total) setSt({ key: resetKey, n: Math.min(total, n + step) })
+  }
+  return [Math.min(n, total), onScroll]
+}

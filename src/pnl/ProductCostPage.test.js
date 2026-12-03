@@ -8,6 +8,8 @@ import { computeDomestic } from '../../api/_productCostCalc.js'
 // Product Cost Analysis page (layout per docs/PRODUCT_COST_REDESIGN_PROMPT.md). Payloads are the real calculation on
 // small fixtures, shaped by the server's own summaryOf (end month rows, gap counts and cards, KPI series).
 vi.mock('../../api/_bq.js', () => ({ getBQ: () => ({}) }))
+const downloads = []
+vi.mock('./productCostFmt.js', async orig => ({ ...(await orig()), download: (name, rows) => downloads.push({ name, rows }) }))
 let id = 0
 const row = (ledger, o) => ({ id: ++id, inserted_at: '2026-12-02T10:00:00Z', voucher_type: 'Purchase', vendor_name: 'Vendor', ledger_name: ledger, ...o })
 const goods = (date, voucher, name, qty, rs) => row('Import of Goods', { date, voucher_no: voucher, product_name: name, quantity: qty, gross_total_rs: rs, gross_total_usd: rs / 85, roe: 85 })
@@ -105,17 +107,52 @@ describe('Product Cost Analysis page', () => {
     expect(text(dlg)).toMatch(/rows/)
     act(() => root.unmount())
   })
-  it('SKU explorer: quick-filter chips filter the table; a row opens the drawer', async () => {
+  it('SKU explorer, SKU view: quick-filter chips filter the table; a row opens the drawer; ASP column; no pager', async () => {
     const { el, root } = await render('domestic')
     const sk = el.querySelector('#pc-skus')
+    const seg = label => [...sk.querySelectorAll('button')].find(b => b.textContent === label)
+    await act(async () => { seg('SKU').click() })
     const rows = () => sk.querySelectorAll('.pc-skurow').length
     expect(rows()).toBe(2)
+    expect(text(sk)).toContain('ASP')
+    expect(text(sk.querySelector('.pc-sku-count'))).toBe('2 SKUs')
+    expect([...sk.querySelectorAll('button')].some(b => /^[‹›]$/.test(b.textContent))).toBe(false) // no pager
     const chip = [...sk.querySelectorAll('button')].find(b => b.textContent.startsWith('Rising > 10%'))
     await act(async () => { chip.click() })
     expect(rows()).toBe(1) // the chair: 500 → 700
     expect(chip.getAttribute('aria-pressed')).toBe('true')
     await act(async () => { sk.querySelector('.pc-skurow').click() })
     expect(text(document.querySelector('[role=dialog]'))).toContain('FR-CH1')
+    act(() => root.unmount())
+  })
+  it('SKU explorer grouped view: Sub-category by default (toggle Sub-category · SKU only); groups expand to SKUs; chips filter inside groups', async () => {
+    const { el, root } = await render('domestic')
+    const sk = el.querySelector('#pc-skus')
+    const btn = label => [...sk.querySelectorAll('button')].find(b => b.textContent === label)
+    // Default: Sub-category groups, collapsed
+    expect(btn('Sub-category').getAttribute('aria-pressed')).toBe('true')
+    const groups = () => [...sk.querySelectorAll('.pc-grouprow')]
+    expect(groups().length).toBe(2) // Chairs, Belts
+    expect(sk.querySelectorAll('.pc-skurow')).toHaveLength(0)
+    expect(text(groups()[0])).toMatch(/1 SKU/)
+    await act(async () => { groups()[0].click() })
+    expect(sk.querySelectorAll('.pc-skurow')).toHaveLength(1)
+    // SKU row: SKU-master name, then SKU code · Category › Sub-category
+    expect(text(sk.querySelector('.pc-skurow'))).toMatch(/FR-(CH|BT)1 · (Furniture › Chairs|Ortho › Belts)/)
+    // No Category view; each sub-category row names its category in the grey line
+    expect(btn('Category')).toBeUndefined()
+    expect(text(groups().find(g => /Chairs/.test(text(g))))).toMatch(/1 SKU · Furniture/)
+    // Collapse all, then Expand all opens every sub-category
+    await act(async () => { btn('Collapse all').click() })
+    expect(sk.querySelectorAll('.pc-skurow')).toHaveLength(0)
+    await act(async () => { btn('Expand all').click() })
+    expect(sk.querySelectorAll('.pc-group-sub').length).toBe(2)
+    expect(sk.querySelectorAll('.pc-skurow')).toHaveLength(2)
+    // A chip filters inside the groups: only the chair's group is left
+    const chip = [...sk.querySelectorAll('button')].find(b => b.textContent.startsWith('Rising > 10%'))
+    await act(async () => { chip.click() })
+    expect(sk.querySelectorAll('.pc-skurow')).toHaveLength(1)
+    expect(sk.querySelectorAll('.pc-group-sub')).toHaveLength(1)
     act(() => root.unmount())
   })
   it('Import (mockup skeleton): KPIs, landed by month, shipments + duty by sub-category, movement + vendors, reconciliation card in Data health, Journals note as small text', async () => {
@@ -170,6 +207,20 @@ describe('Product Cost Analysis page', () => {
     expect(sk.querySelector('.pc-row2').children).toHaveLength(2)
     expect(el.querySelectorAll('.m-skeleton').length).toBeGreaterThan(80)
     expect(text(el)).not.toMatch(/Calculating|15 seconds/)
+    act(() => root.unmount())
+  })
+  it('Download Excel exports the current view: group rows plus SKU rows with category and sub-category', async () => {
+    const { el, root } = await render('domestic')
+    downloads.length = 0
+    await act(async () => { [...el.querySelector('.pc-bar2').querySelectorAll('button')].at(-1).click() })
+    expect(downloads).toHaveLength(1)
+    expect(downloads[0].name).toMatch(/by_subcategory/)
+    const lv = downloads[0].rows.map(r => r.Level)
+    expect(lv.filter(l => l === 'Sub-category')).toHaveLength(2)
+    expect(lv.filter(l => l === 'SKU')).toHaveLength(2) // every SKU, expanded or not
+    const sku = downloads[0].rows.find(r => r.Level === 'SKU' && r.SKU === 'FR-CH1')
+    expect(sku.Category).toBe('Furniture'); expect(sku['Sub-category']).toBe('Chairs')
+    expect(sku).toHaveProperty('ASP ex-GST'); expect(sku).toHaveProperty('COGS % of price')
     act(() => root.unmount())
   })
   it('In-house: placeholder, no API call', async () => {

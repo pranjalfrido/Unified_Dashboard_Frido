@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
 import { authFetch } from '../authFetch.js'
 import { C } from '../utils.js'
-import { monthLabel, basisOf, packBasisLabel, bandLabel } from './productCostViews.js'
+import { monthLabel, basisOf, packBasisLabel, bandLabel, aspInfo } from './productCostViews.js'
 import { unit, total, fmtDate, pctTxt } from './productCostFmt.js'
 
 // Product Cost Analysis drill-down for one SKU and month: COGS build-up (one labelled stacked bar), the margin line,
@@ -164,7 +164,7 @@ function Trend({ trend }) {
 export function SkuDetail({ source = 'domestic', sku, month, row, skuInfo }) {
   const key = sku && month ? `${source}|${sku}|${month}` : null
   const { loading, data, error } = useApi(key, { action: 'detail', ...(source !== 'domestic' ? { source } : {}), sku, month })
-  const asp = skuInfo?.qty60 > 0 ? skuInfo.rev60 / skuInfo.qty60 : null
+  const aspI = aspInfo(skuInfo), asp = aspI?.asp ?? null
   const pct = asp && row ? row.cogs / asp : null
   return (
     <div style={{ display: 'grid', gap: 18, gridTemplateColumns: 'minmax(0, 1fr)' }}>
@@ -173,7 +173,7 @@ export function SkuDetail({ source = 'domestic', sku, month, row, skuInfo }) {
         <BuildUpBar row={row} />
       </div>
       <div style={{ fontSize: 12.5, color: C.t2 }}>
-        {asp ? <>Margin: COGS {unit(row?.cogs)} vs selling price {unit(asp)} (ex-GST, last 60 days) = <b style={{ color: pct > 0.5 ? C.red.tx : C.t1 }}>{pctTxt(pct)}</b> of price{pct > 0.5 ? ' (above 50%)' : ''}. </> : 'Not sold in the last 60 days. '}
+        {asp ? <>Margin: COGS {unit(row?.cogs)} vs selling price {unit(asp)} (ex-GST, last {aspI.days} days) = <b style={{ color: pct > 0.5 ? C.red.tx : C.t1 }}>{pctTxt(pct)}</b> of price{pct > 0.5 ? ' (above 50%)' : ''}. </> : 'Not sold in the last 60 days. '}
         {row?.cur > 0 && <>Current P&L COGS {unit(row.cur)} ({pctTxt((row.cogs - row.cur) / row.cur)}).</>}
       </div>
       {loading && <div style={T}>Loading purchase detail…</div>}

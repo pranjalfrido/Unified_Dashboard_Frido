@@ -1,4 +1,5 @@
 import { unit, total, pctTxt, fmtQty, fmtDate } from './productCostFmt.js'
+import { aspInfo } from './productCostViews.js'
 import { Tag } from './pcParts.jsx'
 
 // Product Cost Analysis: constants shared by the sub-tabs (tabs, quick filters, gap list columns, page info text).
@@ -21,7 +22,8 @@ export const NUM = { fontVariantNumeric: 'tabular-nums' }
 export const ptsTxt = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(1)} pts`
 export const toneOf = (delta, { invert = false, neutral = false } = {}) => (neutral || !delta ? 'neutral' : (invert ? delta > 0 : delta < 0) ? 'bad' : 'good')
 
-export const aspOf = s => (s?.qty60 > 0 && s.rev60 > 0 ? s.rev60 / s.qty60 : null)
+// Selling price ex-GST (30 days, or 60 when fewer than 10 units in 30): the same ASP as productCostViews.aspInfo.
+export const aspOf = s => aspInfo(s)?.asp ?? null
 export const dPct = r => (r.prev > 0 ? (r.cogs - r.prev) / r.prev : null)
 export const vPct = r => (r.cur > 0 ? (r.cogs - r.cur) / r.cur : null)
 export const extras = r => (r.duty || 0) + (r.fc ?? ((r.frt || 0) + (r.cha || 0)))

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { C } from '../utils.js'
 import { monthLabel, basisOf, packBasisLabel, inr } from './productCostViews.js'
 import { pctTxt, total, fmtDate, signedPct } from './productCostFmt.js'
@@ -22,6 +22,7 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
   const [recon, setRecon] = useState(false)
   const [allShip, setAllShip] = useState(false)
   const [allVend, setAllVend] = useState(false)
+  const exportRef = useRef(null) // the SKU table's current view → Excel
   const nEnd = useMemo(() => (d ? new Set(d.rows.filter(r => r.m === d.endMonth).map(r => r.k)).size : null), [d])
   useEffect(() => { if (d) onInfo?.('import', nEnd, d.loadedAt) }, [d, nEnd, onInfo])
   if (loading && !d) return <DeskSkeleton tab={tab} onSub={onSub} counts={counts} />
@@ -91,7 +92,7 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
   const td = { fontSize: 12.5, padding: '6px 6px', borderBottom: `1px solid ${C.border}`, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }
   const th = { ...td, fontSize: 11.5, fontWeight: 700, color: C.t3, position: 'sticky', top: 0, background: C.card }
   return (
-    <DeskFrame tab={tab} onSub={onSub} counts={counts} p={p} onExport={() => p.exportAll(sheetRow, `import_cost_${d.startMonth}_${d.endMonth}`)} extraDrawer={<>
+    <DeskFrame tab={tab} onSub={onSub} counts={counts} p={p} onExport={() => exportRef.current?.()} extraDrawer={<>
       <Drawer open={!!ship} onClose={() => setShip(null)} title={ship ? `${ship.voucher}` : ''} sub={ship ? `Shipment of ${fmtDate(ship.date)}` : ''}>{ship && <ShipmentDetail id={ship.id} base={{ startMonth: d.startMonth, endMonth: d.endMonth }} />}</Drawer>
       <Drawer open={recon} onClose={() => setRecon(false)} title="Linking quality and reconciliation" sub="Every uploaded row: ₹ linked by rule + unallocated = uploaded, to the paisa">
         <table style={{ borderCollapse: 'collapse', width: '100%' }}>
@@ -117,7 +118,8 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
         <AttentionCard items={att} note={`${endM} · click for the list`} />
       </DRow>
       <SkuTable id="pc-skus" source="import" rows={monthRows} skus={skus} month={month} monthOptions={p.monthOptions} setMonth={p.setMonth} monthLoading={p.monthLoading} partial={cov(month).partial}
-        chip={p.chip} setChip={p.setChip} onRow={r => p.setDrawer({ type: 'sku', row: { ...r, fc: (r.frt || 0) + (r.cha || 0) } })} pickedKey={p.drawer?.type === 'sku' ? p.drawer.row.k : null} />
+        chip={p.chip} setChip={p.setChip} onRow={r => p.setDrawer({ type: 'sku', row: { ...r, fc: (r.frt || 0) + (r.cha || 0) } })} pickedKey={p.drawer?.type === 'sku' ? p.drawer.row.k : null}
+        exportRef={exportRef} exportName="import_cost" exporting={p.exporting} onExportAll={() => p.exportAll(sheetRow, `import_cost_${d.startMonth}_${d.endMonth}`)} />
       <DRow>
         <DCard title="Shipments" note={`${d.shipments.length} Import of Goods invoices · newest first · click for the linked vouchers`}>
           <ScrollList className="pc-list pc-ships">{d.shipments.slice(0, 10).map(shipLine)}</ScrollList>

@@ -63,6 +63,17 @@ const pct = (a, b) => (b ? (a - b) / b : null)
 // Weight for "weighted" averages: units sold in the last 60 days, so best sellers count most.
 const w = (r, skus) => skus[r.k]?.qty60 || 0
 
+// Selling price (ASP) ex-GST: last 30 days' revenue ÷ units; if fewer than 10 units sold in 30 days, the last 60 days.
+// { asp, days: 30 | 60, units } or null. COGS % of price everywhere uses this same ASP (and these units as the weight),
+// so the ASP column and COGS % always agree.
+export const ASP_MIN_UNITS_30 = 10
+export function aspInfo(s) {
+  if (!s) return null
+  if (s.qty30 >= ASP_MIN_UNITS_30 && s.rev30 > 0) return { asp: s.rev30 / s.qty30, days: 30, units: s.qty30 }
+  if (s.qty60 > 0 && s.rev60 > 0) return { asp: s.rev60 / s.qty60, days: 60, units: s.qty60 }
+  return null
+}
+
 // KPI tiles for the end month vs the month before. rowsAll = filtered rows across months (no month filter).
 export function kpis(rowsAll, skus, spendByMonth, endMonth, gapsCount) {
   const prevMonth = addMonths(endMonth, -1)
@@ -76,11 +87,11 @@ export function kpis(rowsAll, skus, spendByMonth, endMonth, gapsCount) {
   const both = cur.filter(r => prevBy.has(r.k) && w(r, skus) > 0)
   const wavg = (list, get) => { const ww = sum(list, r => w(r, skus)); return ww ? sum(list, r => get(r) * w(r, skus)) / ww : null }
   const avgNow = wavg(both, r => r.cogs), avgPrev = wavg(both, r => prevBy.get(r.k).cogs)
-  // COGS % of selling price, sales-weighted (selling price ex-GST from the last 60 days).
+  // COGS % of selling price, sales-weighted: Σ COGS × units ÷ Σ ASP × units, with the ASP and units of aspInfo().
   const cogsPctOf = list => {
-    const sold = list.filter(r => skus[r.k]?.qty60 > 0 && skus[r.k]?.rev60 > 0)
-    const rev = sum(sold, r => skus[r.k].rev60)
-    return rev ? sum(sold, r => r.cogs * skus[r.k].qty60) / rev : null
+    const sold = list.map(r => [r, aspInfo(skus[r.k])]).filter(([, a]) => a)
+    const rev = sum(sold, ([, a]) => a.asp * a.units)
+    return rev ? sum(sold, ([r, a]) => r.cogs * a.units) / rev : null
   }
   return {
     spend: { value: s1.domestic, prev: s0.domestic, delta: pct(s1.domestic, s0.domestic) },
@@ -121,10 +132,10 @@ export function movement(rows, skus) {
   return { up, down }
 }
 
-// Margin check: COGS vs selling price (ex-GST, last 60 days), flag COGS > 50% of price, ranked by revenue.
+// Margin check: COGS vs selling price (ASP ex-GST, aspInfo), flag COGS > 50% of price, ranked by 60-day revenue.
 export function margin(rows, skus) {
-  return rows.filter(r => skus[r.k]?.qty60 > 0).map(r => {
-    const s = skus[r.k], asp = s.rev60 / s.qty60
+  return rows.filter(r => aspInfo(skus[r.k])).map(r => {
+    const s = skus[r.k], asp = aspInfo(s).asp
     return { ...r, s, asp, cogsPct: asp > 0 ? r.cogs / asp : null, weak: asp > 0 && r.cogs / asp > 0.5 }
   }).sort((a, b) => b.s.rev60 - a.s.rev60)
 }
@@ -157,4 +168,60 @@ export function packagingBySub(rows, skus) {
     by.set(k, e)
   }
   return [...by.values()].map(e => ({ ...e, pct: e.cogs ? e.pack / e.cogs : null })).sort((a, b) => b.pct - a.pct)
+}
+
+// ── SKU explorer grouped views (Category · Sub-category · SKU) ─────────────────
+// Group totals for a list of SKU rows. Averages are weighted by units sold in each SKU's ASP window (aspInfo().units),
+// so they agree with the ASP and COGS % columns; SKUs with no sales in that window carry no weight (avg COGS falls back
+// to a plain mean when none of the group's SKUs sold).
+// Units sold and gross profit over the last 60 days: Sales 60d − COGS / unit × units sold (60d). Null when nothing sold.
+export const units60 = s => s?.qty60 || 0
+export const grossProfit60 = (r, s) => (units60(s) > 0 ? (s.rev60 || 0) - (r.cogs || 0) * units60(s) : null)
+
+// Value bought in the row's month, on the basis of "Where the money goes": domestic at purchase value ex-GST, import at landed
+// value (goods + duty + freight + CHA). Overall rows already carry it as spend (domestic ₹ + import landed ₹); Import rows
+// carry goods only as spend, so qty × landed. Months with no purchase (carried forward) have no qty → 0.
+export const valueBought = r => (r.landed != null ? (r.qty || 0) * r.landed : r.spend ?? (r.qty || 0) * (r.rate || 0))
+export function groupStats(list, skus) {
+  let qty = 0, value = 0, rev60 = 0, sold60 = 0, gp60 = 0, over50 = 0, cogsW = 0, uAll = 0, aspW = 0, pctNum = 0, pctDen = 0, dNum = 0, dDen = 0, gNum = 0, gDen = 0, curW = 0, curU = 0
+  const split = { product: 0, extras: 0, pack: 0, dexp: 0 }
+  const anySold = list.some(r => (aspInfo(skus[r.k])?.units || 0) > 0)
+  for (const r of list) {
+    const s = skus[r.k] || {}, a = aspInfo(s), u = a ? a.units : 0
+    qty += r.qty || 0; value += valueBought(r); rev60 += s.rev60 || 0; sold60 += units60(s); gp60 += grossProfit60(r, s) ?? 0
+    if (a && r.cogs / a.asp > 0.5) over50 += 1
+    if (u > 0) {
+      cogsW += r.cogs * u; uAll += u; aspW += a.asp * u; pctNum += r.cogs * u; pctDen += a.asp * u
+      if (r.prev > 0) { dNum += (r.cogs - r.prev) * u; dDen += r.prev * u }
+      if (r.cur > 0) { gNum += (r.cogs - r.cur) * u; gDen += r.cur * u; curW += r.cur * u; curU += u }
+    }
+    const ww = anySold ? u : 1 // cost split weighted by units sold; equal weights when none of the group sold
+    split.product += (r.rate || 0) * ww; split.extras += ((r.duty || 0) + (r.fc ?? ((r.frt || 0) + (r.cha || 0)))) * ww
+    split.pack += (r.pack || 0) * ww; split.dexp += (r.dexp || 0) * ww
+  }
+  const n = list.length
+  return {
+    n, qty, value, rev60, units60: sold60, gp60: sold60 ? gp60 : null, over50, split,
+    avgCogs: uAll ? cogsW / uAll : n ? list.reduce((a, r) => a + (r.cogs || 0), 0) / n : null,
+    avgAsp: uAll ? aspW / uAll : null,
+    cogsPct: pctDen ? pctNum / pctDen : null,
+    dPct: dDen ? dNum / dDen : null,
+    gap: gDen ? gNum / gDen : null,
+    avgCur: curU ? curW / curU : null,
+  }
+}
+// Tree for a view: 'sku' → the rows; 'sub' → sub-category groups with their SKUs; 'cat' → categories → sub-categories →
+// SKUs. Category and sub-category come from the SKU master (skus[k].cat / .sub).
+export function groupTree(rows, skus, view) {
+  if (view === 'sku') return rows.map(r => ({ type: 'sku', key: r.k, r }))
+  const catOf = r => skus[r.k]?.cat || '(no category)', subOf = r => skus[r.k]?.sub || '(no sub-category)'
+  const subGroups = (list, cat) => {
+    const by = new Map()
+    for (const r of list) { const k = `${cat ?? catOf(r)}|${subOf(r)}`; (by.get(k) || by.set(k, []).get(k)).push(r) }
+    return [...by].map(([k, items]) => ({ type: 'group', level: 'sub', key: `s:${k}`, name: subOf(items[0]), cat: catOf(items[0]), items, stats: groupStats(items, skus), children: items.map(r => ({ type: 'sku', key: r.k, r })) }))
+  }
+  if (view === 'sub') return subGroups(rows)
+  const byCat = new Map()
+  for (const r of rows) { const c = catOf(r); (byCat.get(c) || byCat.set(c, []).get(c)).push(r) }
+  return [...byCat].map(([c, items]) => ({ type: 'group', level: 'cat', key: `c:${c}`, name: c, cat: c, items, stats: groupStats(items, skus), children: subGroups(items, c) }))
 }

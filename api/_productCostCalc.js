@@ -302,7 +302,7 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
     const cur = curByKeyMonth.get(`${r.key}|${r.m}`)
     if (!skus[r.key]) {
       const s = sales60.get(r.key)
-      skus[r.key] = { sku: r.sku, name: r.name, cat: r.cat, sub: r.sub, rev60: s ? Math.round(s.revenue) : 0, qty60: s ? s.qty : 0 }
+      skus[r.key] = { sku: r.sku, name: r.name, cat: r.cat, sub: r.sub, rev60: s ? Math.round(s.revenue) : 0, qty60: s ? s.qty : 0, rev30: s ? Math.round(s.revenue30 || 0) : 0, qty30: s ? s.qty30 || 0 : 0 }
     }
     rows.push({ k: r.key, m: r.m, qty: r.qty, spend: Math.round(r.spend), rate: r4(r.rate), rb: r.rateBasis, rf: r.rateFrom,
       pack: r4(r.pack), pb: r.packBasis, band: r.bandPct, dexp: r4(r.dexp), cogs: r4(r.cogs), vendor: r.vendor, nv: r.vendors.length,

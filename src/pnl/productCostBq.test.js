@@ -13,12 +13,18 @@ describe('product-cost BigQuery cost controls', () => {
     expect(pc.salesWindowStart(new Date('2026-03-01T00:00:00Z'))).toBe('2025-12-31')
   })
   it('the sales query uses a date literal (cacheable), same statuses and columns', () => {
-    const q = pc.BQ_SQL.sales('2026-10-04')
+    const q = pc.BQ_SQL.sales('2026-10-04', '2026-11-03')
     expect(q).toContain("OrderDate >= DATE '2026-10-04'")
     expect(q).not.toMatch(/CURRENT_DATE|CURRENT_TIMESTAMP/)
     expect(q).toContain("Order_Status NOT IN ('Cancelled', 'RTO', 'Return', 'CIR')")
-    expect(() => pc.BQ_SQL.sales("2026-10-04' OR 1=1 --")).toThrow()
-    expect(pc.BQ_SQL.sales('2026-10-04')).toBe(pc.BQ_SQL.sales('2026-10-04')) // identical text all day
+    expect(() => pc.BQ_SQL.sales("2026-10-04' OR 1=1 --", '2026-11-03')).toThrow()
+    expect(() => pc.BQ_SQL.sales('2026-10-04', "x' OR 1=1 --")).toThrow()
+    // 30-day ASP figures come from the same scan (conditional sums), not a second query
+    expect(q).toContain("SUM(IF(OrderDate >= DATE '2026-11-03', CAST(ItemQty AS FLOAT64), 0)) AS qty30")
+    expect(q).toContain("SUM(IF(OrderDate >= DATE '2026-11-03', SellingPrice_Exc_GST, 0)) AS revenue30")
+    expect(q.match(/FROM/g)).toHaveLength(1)
+    expect(pc.salesWindowStart(new Date('2026-12-03T06:00:00Z'), 30)).toBe('2026-11-03')
+    expect(pc.BQ_SQL.sales('2026-10-04', '2026-11-03')).toBe(pc.BQ_SQL.sales('2026-10-04', '2026-11-03')) // identical text all day
   })
   it('concurrent requests share one in-flight load; the result is kept 6 hours; a failure is retried', async () => {
     expect(pc.BQ_TTL_MS).toBe(6 * 60 * 60 * 1000)

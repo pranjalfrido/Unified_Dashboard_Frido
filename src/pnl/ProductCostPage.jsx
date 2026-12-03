@@ -75,6 +75,7 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
   const p = usePcPage(source, range, onEnd)
   const { d, loading, error, month, monthRows, skus, cov } = p
   const [money, setMoney] = useState('source')
+  const exportRef = useRef(null) // the SKU table's current view → Excel (second bar's Download Excel)
   const k = useMemo(() => (d ? kpis(p.rowsAll, skus, isAll ? d.spendByMonth.map(x => ({ ...x, domestic: x.total, unmappedDomestic: x.unmappedTotal })) : d.spendByMonth, d.endMonth, 0) : null), [d, p.rowsAll, skus, isAll])
   // KPIs and Needs attention use the end month of the picked range; table-month sections follow the SKU table's month.
   const endRows = useMemo(() => (d ? p.rowsAll.filter(r => r.m === d.endMonth) : []), [d, p.rowsAll])
@@ -144,7 +145,7 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
   const compRows = series.filter(x => x.comp).map(x => ({ key: x.m, label: label(x.m), totalText: '', parts: compParts.map(c => [c[1], x.comp[c[0]] || 0, c[2]]) }))
 
   return (
-    <DeskFrame tab={tab} onSub={onSub} counts={counts} p={p} onExport={() => p.exportAll(sheetRow, `product_cost_${source}_${d.startMonth}_${d.endMonth}`)}>
+    <DeskFrame tab={tab} onSub={onSub} counts={counts} p={p} onExport={() => exportRef.current?.()}>
       <KpiTiles tiles={tiles} />
       <DRow cols="minmax(0, 2fr) minmax(0, 1fr)" className="pc-row2">
         <DCard title="Where the money goes"
@@ -161,7 +162,8 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
         <AttentionCard items={att} note={`${endM} · click to filter the SKU table`} />
       </DRow>
       <SkuTable id="pc-skus" source={source} rows={monthRows} skus={skus} month={month} monthOptions={p.monthOptions} setMonth={p.setMonth} monthLoading={p.monthLoading} partial={cov(month).partial}
-        chip={p.chip} setChip={p.setChip} onRow={r => p.setDrawer({ type: 'sku', row: r })} pickedKey={p.drawer?.type === 'sku' ? p.drawer.row.k : null} />
+        chip={p.chip} setChip={p.setChip} onRow={r => p.setDrawer({ type: 'sku', row: r })} pickedKey={p.drawer?.type === 'sku' ? p.drawer.row.k : null}
+        exportRef={exportRef} exportName={`product_cost_${source}`} exporting={p.exporting} onExportAll={() => p.exportAll(sheetRow, `product_cost_${source}_${d.startMonth}_${d.endMonth}`)} />
       <DRow>
         <MovementList rows={monthRows} skus={skus} month={month} partial={cov(month).partial} onRow={r => p.setDrawer({ type: 'sku', row: r })} />
         <VendorSavings id="pc-vendors" list={d.multiVendor} vendors={d.vendors} single={d.singleVendorTotal} singleTop={d.singleVendor} rangeLabel={rangeL} />

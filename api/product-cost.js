@@ -114,8 +114,8 @@ const clientOf = x => (typeof x === 'string' ? userClient(x) : x)
 // Start of the 60-day sales window as a date literal: the same day BigQuery's DATE_SUB(CURRENT_DATE(), INTERVAL 60 DAY)
 // gives (CURRENT_DATE() is UTC). A literal keeps the query text identical all day, so BigQuery's free result cache
 // serves every repeat until the sales table changes (CURRENT_DATE() would disable that cache).
-export function salesWindowStart(now = new Date()) {
-  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 60))
+export function salesWindowStart(now = new Date(), days = 60) {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - days))
   return d.toISOString().slice(0, 10)
 }
 export const BQ_SQL = {
@@ -126,11 +126,13 @@ export const BQ_SQL = {
         CASE WHEN LOWER(ANY_VALUE(Category_Name)) LIKE '%spare%' THEN 'Others' ELSE ANY_VALUE(TRIM(Sub_category)) END AS sub_category
       FROM \`frido-429506.sharepoint_to_gcp.Frido_Item_Master__frido_item_sku_master\`
       WHERE Product_Code IS NOT NULL AND TRIM(Product_Code) != '' GROUP BY sku_key`,
-  // Last 60 days of sales, ex-GST (same window and statuses as api/cogs-context.js).
-  sales: start => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) throw new Error('bad sales window start')
+  // Last 60 days of sales, ex-GST (same window and statuses as api/cogs-context.js), plus the last 30 days of the same rows
+  // for the selling price (ASP): conditional sums in the same scan, so the bytes read don't change.
+  sales: (start, start30) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(start30)) throw new Error('bad sales window start')
     return `
-      SELECT REGEXP_REPLACE(UPPER(TRIM(masterskucode)), r'[^A-Z0-9-]', '') AS sku_key, SUM(CAST(ItemQty AS FLOAT64)) AS qty, SUM(SellingPrice_Exc_GST) AS revenue
+      SELECT REGEXP_REPLACE(UPPER(TRIM(masterskucode)), r'[^A-Z0-9-]', '') AS sku_key, SUM(CAST(ItemQty AS FLOAT64)) AS qty, SUM(SellingPrice_Exc_GST) AS revenue,
+        SUM(IF(OrderDate >= DATE '${start30}', CAST(ItemQty AS FLOAT64), 0)) AS qty30, SUM(IF(OrderDate >= DATE '${start30}', SellingPrice_Exc_GST, 0)) AS revenue30
       FROM \`frido-429506.production.fact_all_platform_sales_report\`
       WHERE OrderDate >= DATE '${start}' AND Order_Status NOT IN ('Cancelled', 'RTO', 'Return', 'CIR')
         AND masterskucode IS NOT NULL AND TRIM(masterskucode) != ''
@@ -142,7 +144,7 @@ async function queryBqShared() {
   const [mapping, items, sales] = await Promise.all([
     bq.query({ query: BQ_SQL.mapping }).then(r => r[0]),
     bq.query({ query: BQ_SQL.items }).then(r => r[0]),
-    bq.query({ query: BQ_SQL.sales(salesWindowStart()) }).then(r => r[0]),
+    bq.query({ query: BQ_SQL.sales(salesWindowStart(), salesWindowStart(new Date(), 30)) }).then(r => r[0]),
   ])
   return { mapping, items, sales }
 }
@@ -161,7 +163,7 @@ export async function loadShared(x) {
     bqShared(),
   ])
   const itemMaster = new Map(items.map(r => [r.sku_key, r]))
-  const sales60 = new Map(sales.filter(r => r.sku_key).map(r => [r.sku_key, { qty: Number(r.qty) || 0, revenue: Number(r.revenue) || 0 }]))
+  const sales60 = new Map(sales.filter(r => r.sku_key).map(r => [r.sku_key, { qty: Number(r.qty) || 0, revenue: Number(r.revenue) || 0, qty30: Number(r.qty30) || 0, revenue30: Number(r.revenue30) || 0 }]))
   return { packagingRaw, pkgMaster, bom, mapping, itemMaster, sales60, loadedAt: new Date().toISOString() }
 }
 export const loadDomesticRaw = x => fetchAll(clientOf(x), 'purchase_ledger_domestic', LEDGER_COLS)

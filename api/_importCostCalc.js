@@ -237,7 +237,7 @@ export function computeImport({ importRaw, packagingRaw, mapping, pkgMaster, bom
     const cur = curByKeyMonth.get(`${r.key}|${r.m}`)
     if (!skus[r.key]) {
       const s = sales60.get(r.key)
-      skus[r.key] = { sku: r.sku, name: r.name, cat: r.cat, sub: r.sub, rev60: s ? Math.round(s.revenue) : 0, qty60: s ? s.qty : 0 }
+      skus[r.key] = { sku: r.sku, name: r.name, cat: r.cat, sub: r.sub, rev60: s ? Math.round(s.revenue) : 0, qty60: s ? s.qty : 0, rev30: s ? Math.round(s.revenue30 || 0) : 0, qty30: s ? s.qty30 || 0 : 0 }
     }
     rows.push({ k: r.key, m: r.m, qty: r.qty, spend: Math.round(r.goods), rate: r4(r.rate), duty: r4(r.duty), frt: r4(r.frt), cha: r4(r.cha), landed: r4(r.landed),
       rb: r.rateBasis, rf: r.rateFrom, pack: r4(r.pack), pb: r.packBasis, band: r.band, dexp: r4(r.dexp), cogs: r4(r.cogs), prov: r.prov, nsh: r.nsh,
@@ -443,7 +443,7 @@ export function computeOverall({ dom, imp, packagingRaw, mapping, pkgMaster, bom
     const cur = curByKeyMonth.get(`${r.key}|${r.m}`)
     if (!skus[r.key]) {
       const s = sales60.get(r.key)
-      skus[r.key] = { sku: r.sku, name: r.name, cat: r.cat, sub: r.sub, rev60: s ? Math.round(s.revenue) : 0, qty60: s ? s.qty : 0 }
+      skus[r.key] = { sku: r.sku, name: r.name, cat: r.cat, sub: r.sub, rev60: s ? Math.round(s.revenue) : 0, qty60: s ? s.qty : 0, rev30: s ? Math.round(s.revenue30 || 0) : 0, qty30: s ? s.qty30 || 0 : 0 }
     }
     rows.push({ k: r.key, m: r.m, qty: r.qty, dq: r.dq, iq: r.iq, spend: Math.round(r.spend), rate: r4(r.rate), duty: r4(r.duty), fc: r4(r.fc), dRate: r4(r.dRate), iRate: r4(r.iRate), src: r.src,
       rb: r.rateBasis, rf: r.rateFrom, pack: r4(r.pack), pb: r.packBasis, band: r.band, dexp: r4(r.dexp), cogs: r4(r.cogs), prov: r.prov,
