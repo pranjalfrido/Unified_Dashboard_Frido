@@ -8,7 +8,7 @@ import { respCached } from './_respCache.js'
 
 const cache = new Map()
 const CACHE_TTL = 5 * 60 * 1000
-const CACHE_VERSION = 10 // 7: cancelByBucket counts each cancelled order once; 8: exchangeReasons counts orders; 9: reasonsBySubCategory (2026-10-26); 10: topProductsTypes/topProductsSkus (2026-10-30)
+const CACHE_VERSION = 11 // 11: byMonth follows category/subCategory (2026-12-03); 7: cancelByBucket counts each cancelled order once; 8: exchangeReasons counts orders; 9: reasonsBySubCategory (2026-10-26); 10: topProductsTypes/topProductsSkus (2026-10-30)
 
 function getCacheKey(body) {
   const { start, end, category, subCategory, subChannel, paymentType, topProductsPaymentType } = body
@@ -85,7 +85,9 @@ async function handler(req, res) {
     const twelveMoStartD = new Date(endMonthStartUTC)
     twelveMoStartD.setUTCMonth(twelveMoStartD.getUTCMonth() - 11)
     const twelveMoStartStr = twelveMoStartD.toISOString().slice(0, 10)
-    const twelveMoBase = buildQuery(twelveMoStartStr, end, { subChannel })
+    // Same page-level category / sub-category (incl. Product Launch) filter as every other section
+    // (Suraj 3 Dec 2026: the 12-month table used to show all of D2C whatever was picked).
+    const twelveMoBase = shopifyBase(twelveMoStartStr, end, filters)
 
     const catPaymentTypeClause = paymentType ? ` AND PaymentMode = '${paymentType.replace(/'/g, "''")}'` : ''
     const topProductsPaymentTypeClause = topProductsPaymentType ? ` AND PaymentMode = '${topProductsPaymentType.replace(/'/g, "''")}'` : ''
@@ -150,7 +152,7 @@ async function handler(req, res) {
           SUM(CASE WHEN Order_Status = 'Return' THEN ItemQty ELSE 0 END) AS return_qty,
           SUM(CASE WHEN Order_Status = 'Cancelled' THEN ItemQty ELSE 0 END) AS cancel_qty,
           SUM(CASE WHEN Order_Status = 'Exchange' THEN ItemQty ELSE 0 END) AS exch_qty
-        FROM q WHERE ${shopifyWhere({ subChannel })}
+        FROM q WHERE ${shWhere}
         GROUP BY month ORDER BY month`,
 
       // Payment-type breakdown — scoped by the page-level category/subCategory filter, same as
