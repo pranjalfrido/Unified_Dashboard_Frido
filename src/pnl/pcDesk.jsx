@@ -63,7 +63,7 @@ export function SecondBar({ tab, onSub, counts = {}, p, onExport }) {
       </div>
       {f && <div className="pc-filters" style={{ marginLeft: 'auto', display: 'flex', gap: 8, padding: '9px 0', flexWrap: 'wrap', alignItems: 'center' }}>
         <SearchableMultiSelect label="Category" options={p.cats} selected={asList(f.category)} onChange={v => p.setFilter('category', v)} {...SLICER} />
-        <SearchableMultiSelect label="Sub-category" options={p.subs} selected={asList(f.sub)} onChange={v => p.setFilter('sub', v)} {...SLICER} />
+        <SearchableMultiSelect label="Sub-category" options={p.subs} selected={asList(f.sub)} onChange={v => p.setFilter('sub', v)} selectedText={n => `Sub-cat · ${n}`} {...SLICER} />
         <SearchableMultiSelect label="Vendor" options={p.vendors} selected={asList(f.vendor)} onChange={v => p.setFilter('vendor', v)} {...SLICER} />
         <label style={{ display: 'flex', alignItems: 'center', border: `1px solid ${TK.line2}`, borderRadius: 8, padding: '0 10px', background: TK.card, height: SLICER.height, boxSizing: 'border-box' }}>
           <span style={{ position: 'absolute', left: -9999 }}>Search</span>
