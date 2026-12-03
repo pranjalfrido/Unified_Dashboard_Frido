@@ -42,6 +42,7 @@ import { hasPermission } from './permissionTree.js'
 import PnLPage from './pnl/PnLPage.jsx'
 import ProductCostPage from './pnl/ProductCostPage.jsx'
 import MonthRangePicker from './responsive/MonthRangePicker.jsx'
+import { monthsLabel } from './responsive/monthRange.js'
 import { usePnlTool, runPnlToolReset } from './pnl/pnlToolStore.js'
 import D2CReturnAnalysisTab from './sales/D2CReturnAnalysisTab.jsx'
 import AskFridoPage from './ask/AskFridoPage.jsx'
@@ -5151,8 +5152,14 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
         menu: { title: t.title, items: pnlTool.reset ? [{ id: 'reset', label: 'Reset', onSelect: runPnlToolReset }] : [] } })
     }
     if (page === 'pnl' && pnlActiveTab === 'product-cost') {
-      // P&L → Product Cost Analysis (admin-only): ‹ back to the channel P&L; the page has its own filters.
-      return H({ onBack: () => setPnlActiveTab('all'), backLabel: 'P&L', title: 'Product Cost', sub: 'P&L' })
+      // P&L → Product Cost Analysis (admin-only): ‹ back to the channel P&L; the 4 source tabs, the month pill and the
+      // filter icon come from the page (pcCtrl), like Logistics → Cost Analytics.
+      const pc = pcCtrl
+      return H({ onBack: () => setPnlActiveTab('all'), backLabel: 'P&L', title: 'Product Cost', sub: 'P&L',
+        date: pc?.months?.length ? <HeaderMonthPill label={monthsLabel(pc.value, pc.months, { short: true })} onClick={pc.openMonths} /> : null,
+        filter: pc?.openFilters ? <HeaderFilterIcon count={pc.filterCount || 0} onClick={pc.openFilters} /> : null,
+        subTabs: [{ id: 'overall', label: 'Overall' }, { id: 'domestic', label: 'Domestic' }, { id: 'import', label: 'Import' }, { id: 'inhouse', label: 'In-house' }],
+        activeSub: pc?.sub || 'overall', onSub: id => pc?.onSub?.(id) })
     }
     if (page === 'pnl') {
       // PNL_MASTER_PLAN.md Part B §4: the 13 channels as chips (amber dot = In progress: Overall, EBO,

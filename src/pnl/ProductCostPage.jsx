@@ -8,6 +8,7 @@ import { usePcPage } from './usePcPage.js'
 import { PREVIEW_INFO } from './pcDefs.jsx'
 import ImportView from './ProductCostImport.jsx'
 import PhoneView from './pcPhone.jsx'
+import MonthRangePicker from '../responsive/MonthRangePicker.jsx'
 import { Row, PcCard, Toggle, PcHeader, FilterRow, KpiStrip, Attention, SkuExplorer, MovementCard, VendorOppsCard, VendorsCard, PackagingCard, NewVsCurrentCard, GapsGrid, PcFrame, Waiting, Legend } from './pcParts.jsx'
 
 // P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md; layout per docs/PRODUCT_COST_REDESIGN_PROMPT.md).
@@ -37,12 +38,21 @@ export default function ProductCostPage({ sub, onSub, onCtrl }) {
   const subRef = useRef(onSub)
   useEffect(() => { subRef.current = onSub }, [onSub])
   const go = useCallback(id => subRef.current?.(id), [])
-  // Top bar month picker (laptop) / phone header (sub-tabs, month pill): handed to App.jsx.
-  useEffect(() => { onCtrl?.({ months, value, onApply, sub: tab, onSub: go }) }, [onCtrl, months, value, onApply, tab, go])
+  // Phone: month sheet and filter sheet are opened from the green header (App.jsx).
+  const [monthsOpen, setMonthsOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [filterCount, setFilterCount] = useState(0)
+  const openMonths = useCallback(() => setMonthsOpen(true), [])
+  const openFilters = useCallback(() => setFiltersOpen(true), [])
+  // Top bar month picker (laptop) / phone header (sub-tabs, month pill, filter icon): handed to App.jsx.
+  useEffect(() => { onCtrl?.({ months, value, onApply, sub: tab, onSub: go, openMonths, openFilters: tab === 'inhouse' ? null : openFilters, filterCount }) }, [onCtrl, months, value, onApply, tab, go, openMonths, openFilters, filterCount])
   useEffect(() => () => onCtrl?.(null), [onCtrl])
   const view = { range, onEnd: setDataEnd, tab, onSub: go }
   if (tab === 'inhouse') return <InhouseView phone={phone} tab={tab} onSub={go} />
-  if (phone) return <PhoneView key={tab} source={tab} range={range} onEnd={setDataEnd} />
+  if (phone) return (<>
+    <PhoneView key={tab} source={tab} range={range} onEnd={setDataEnd} filtersOpen={filtersOpen} setFiltersOpen={setFiltersOpen} onFilterCount={setFilterCount} />
+    <MonthRangePicker variant="sheet" open={monthsOpen} onClose={() => setMonthsOpen(false)} months={months} value={value} onApply={onApply} title="Purchase months" />
+  </>)
   if (tab === 'import') return <ImportView key="import" {...view} />
   return <CostView key={tab} source={tab} {...view} />
 }
