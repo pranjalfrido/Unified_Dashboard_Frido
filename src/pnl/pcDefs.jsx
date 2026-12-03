@@ -6,6 +6,21 @@ export const PREVIEW_INFO = 'Preview only: the P&L still uses the current COGS l
 
 export const PC_TABS = [['overall', 'Overall'], ['domestic', 'Domestic'], ['import', 'Import'], ['inhouse', 'In-house']]
 
+// Visual tokens of the approved mockup (docs/PRODUCT_COST_UI_PROMPT.md; MOBILE_DESIGN_SYSTEM.md §1). Page-scoped: the rest
+// of the app keeps its theme. Red / green only for bad / good, amber only for status.
+export const TK = {
+  bg: '#f4f2ed', card: '#fff', border: 'rgba(31,90,61,.08)', line: '#eeebe4', line2: '#d5dbd7', head: '#faf9f6',
+  ink: '#1c2420', ink2: '#3d4642', muted: '#5f6b65', faint: '#7b847f', slash: '#9aa29e',
+  green: '#1f5a3d', green2: '#4f8a68', green3: '#9cc4ad', green4: '#c9dccf', greenBg: '#e3efe8', navBg: '#e6efe9',
+  beige: '#e3e0d8', gold: '#d9b45a', chip: '#eef1ef',
+  red: '#c0392b', redBg: '#fbeae8', good: '#1f8a4c', goodBg: '#e6f3eb', amber: '#b7791f', amberBg: '#fbf3dc', amberInk: '#7a5a12',
+  text: "Inter, system-ui, sans-serif", display: "'Plus Jakarta Sans', Inter, sans-serif",
+}
+export const NUM = { fontVariantNumeric: 'tabular-nums' }
+// KPI delta pill: points text with a real minus sign, and the tone (grey for spend / volume; red / green for cost and mapping).
+export const ptsTxt = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(1)} pts`
+export const toneOf = (delta, { invert = false, neutral = false } = {}) => (neutral || !delta ? 'neutral' : (invert ? delta > 0 : delta < 0) ? 'bad' : 'good')
+
 export const aspOf = s => (s?.qty60 > 0 && s.rev60 > 0 ? s.rev60 / s.qty60 : null)
 export const dPct = r => (r.prev > 0 ? (r.cogs - r.prev) / r.prev : null)
 export const vPct = r => (r.cur > 0 ? (r.cogs - r.cur) / r.cur : null)

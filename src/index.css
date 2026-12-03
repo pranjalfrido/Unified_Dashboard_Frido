@@ -189,6 +189,14 @@ html,body{height:100%;background:var(--bg);font-family:var(--font);color:var(--t
 .page-scroll::-webkit-scrollbar{width:3px}
 .page-scroll::-webkit-scrollbar-thumb{background:rgba(31,90,61,.28);border-radius:3px}
 
+/* P&L → Product Cost Analysis, laptop / desktop (src/pnl/pcDesk.jsx). Inner scroll areas keep the global 3px bar above. */
+.pc-skurow:hover{background:#faf9f6}
+.pc-skurow:focus-visible{outline:2px solid #1f5a3d;outline-offset:-2px}
+@media (max-width:1279px){ .pc-row2{grid-template-columns:minmax(0,1fr)!important} }
+/* 6 KPI tiles: auto-fit 190px leaves 5 + 1 between 1280 and ~1400 px, so keep them in one row there; 3 + 3 below 1280. */
+@media (min-width:1280px) and (max-width:1439px){ .pc-kpis{grid-template-columns:repeat(6,minmax(0,1fr))!important} }
+@media (max-width:1279px){ .pc-kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important} }
+
 /* ── Responsive grids ──────────────────────── */
 .g-hero{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:12px}
 .g-kpi5{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}

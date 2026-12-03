@@ -41,6 +41,7 @@ import { supabase } from './supabase.js'
 import { hasPermission } from './permissionTree.js'
 import PnLPage from './pnl/PnLPage.jsx'
 import ProductCostPage from './pnl/ProductCostPage.jsx'
+import { PcCrumb, PcCalculated } from './pnl/pcDesk.jsx'
 import MonthRangePicker from './responsive/MonthRangePicker.jsx'
 import { monthsLabel } from './responsive/monthRange.js'
 import { usePnlTool, runPnlToolReset } from './pnl/pnlToolStore.js'
@@ -5268,7 +5269,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
             )}
           </>
         )}
-        <span className="tnav-title">{pageTitle}</span>
+        {page === 'pnl' && pnlActiveTab === 'product-cost' ? <PcCrumb /> : <span className="tnav-title">{pageTitle}</span>}
       </div>
       {/* Alerts bell — a persistent, global "is the business healthy" indicator, so it lives in
           the top nav (visible on every page, like a notification icon in any standard product
@@ -5308,7 +5309,8 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
         </div>
       )}
       {page === 'pnl' && pnlActiveTab === 'product-cost' && pcCtrl?.months?.length > 0 && (
-        <div className="tnav-right">
+        <div className="tnav-right" style={{ gap: 8 }}>
+          <PcCalculated at={pcCtrl.calculatedAt} />
           <MonthRangePicker months={pcCtrl.months} value={pcCtrl.value} onApply={pcCtrl.onApply} title="Purchase months" />
         </div>
       )}
