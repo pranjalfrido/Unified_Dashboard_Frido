@@ -4,6 +4,7 @@ import CompactRankRow from '../responsive/CompactRankRow.jsx'
 import MobileRankedList from '../responsive/MobileRankedList.jsx'
 import FullScreenList from '../responsive/FullScreenList.jsx'
 import FilterSheet from '../responsive/FilterSheet.jsx'
+import Skeleton from '../responsive/Skeleton.jsx'
 import { groupSumTrend } from '../responsive/trend.js'
 import { kpis, movement, margin, monthLabel } from './productCostViews.js'
 import { unit, total, pctTxt, signedPct, fmtDate } from './productCostFmt.js'
@@ -28,6 +29,25 @@ const GAP_VAL = {
 const gapName = x => (x.sku && x.name ? `${x.sku} · ${x.name}` : x.name || x.sku || x.pkgSku || x.voucher || '—')
 const gapSub = x => [x.vendor, x.ledger, x.date && fmtDate(x.date), x.sub, x.reason].filter(Boolean).join(' · ')
 
+// Loading: the real phone layout as grey placeholders (shared Skeleton), no placeholder numbers.
+function PhoneSkeleton() {
+  return (
+    <div className="page-scroll pc-scroll" style={{ padding: 0, background: TK.bg }}>
+      <div role="status" aria-label="Loading product costs" style={{ padding: '12px 12px 80px', display: 'grid', gap: 12 }}>
+        <Skeleton width="70%" height={12} label="" />
+        <div style={{ ...card, display: 'grid', gap: 10 }}>
+          <Skeleton width="45%" height={11} label="" /><Skeleton width="55%" height={26} label="" /><Skeleton width="100%" height={150} radius={10} label="" />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} width="100%" height={56} radius={12} label="" />)}</div>
+        </div>
+        <div style={{ ...card, display: 'grid', gap: 12 }}>
+          <Skeleton width="40%" height={16} label="" />
+          {Array.from({ length: 4 }, (_, i) => <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><Skeleton width="62%" height={12} label="" /><Skeleton width={56} height={12} label="" /></div>)}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function PhoneView({ source, range, onEnd, filtersOpen, setFiltersOpen, onFilterCount }) {
   const isImp = source === 'import', isAll = source === 'overall'
   const p = usePcPage(source, range, onEnd)
@@ -41,7 +61,7 @@ export default function PhoneView({ source, range, onEnd, filtersOpen, setFilter
   const quick = useMemo(() => (QUICK.find(q => q[0] === p.chip) || QUICK[0])[2], [p.chip])
   const items = useMemo(() => monthRows.filter(r => quick(r, skus[r.k])).map(r => ({ ...r, s: skus[r.k] || {} })), [monthRows, skus, quick])
 
-  if (loading && !d) return <div style={{ padding: 16, color: TK.muted, fontSize: 13 }}>Calculating product costs… (first load takes about 15 seconds)</div>
+  if (loading && !d) return <PhoneSkeleton />
   if (error && !d) return <div style={{ padding: 16, color: TK.red, fontSize: 13 }}>Couldn't load Product Cost Analysis: {error}</div>
   if (!d) return null
 

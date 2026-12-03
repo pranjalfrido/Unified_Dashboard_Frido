@@ -7,7 +7,7 @@ import { TK, aspOf, ptsTxt, toneOf } from './pcDefs.jsx'
 import ImportView from './ProductCostImport.jsx'
 import PhoneView from './pcPhone.jsx'
 import MonthRangePicker from '../responsive/MonthRangePicker.jsx'
-import { DeskFrame, DeskMessage, DCard, DRow, Seg, DLegend, KpiTiles, StackBars, AttentionCard, SkuTable, MovementList, VendorSavings, DataHealth } from './pcDesk.jsx'
+import { DeskFrame, DeskMessage, DeskSkeleton, DCard, DRow, Seg, DLegend, KpiTiles, StackBars, AttentionCard, SkuTable, MovementList, VendorSavings, DataHealth } from './pcDesk.jsx'
 
 // P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md; layout per docs/PRODUCT_COST_UI_PROMPT.md and the approved
 // mockup docs/product-cost/mockup/product-cost-mockup.dc.html). Admin-only. Four sub-tabs (/pnl/product-cost/<sub>):
@@ -84,7 +84,7 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
   const nEnd = useMemo(() => (d ? new Set(d.rows.filter(r => r.m === d.endMonth).map(r => r.k)).size : null), [d])
   useEffect(() => { if (d) onInfo?.(source, nEnd, d.loadedAt) }, [d, nEnd, source, onInfo])
 
-  if (loading && !d) return <DeskMessage tab={tab} onSub={onSub} counts={counts} text="Calculating product costs from the purchase ledgers… (first load takes about 15 seconds)" />
+  if (loading && !d) return <DeskSkeleton tab={tab} onSub={onSub} counts={counts} />
   if (error && !d) return <DeskMessage tab={tab} onSub={onSub} counts={counts} text={`Couldn't load Product Cost Analysis: ${error}`} error />
   if (!d) return null
 
@@ -99,11 +99,11 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
   const pctD = endPartial || k.cogsPct.value == null || k.cogsPct.prev == null ? null : k.cogsPct.value - k.cogsPct.prev
   const mapD = endPartial || k.mapped.value == null || k.mapped.prev == null ? null : k.mapped.value - k.mapped.prev
   const tiles = [
-    { label: `Purchase spend · ${mon3(d.endMonth)}`, value: total(k.spend.value), delta: spendD == null ? null : signedPct(spendD), tone: 'neutral', spark: last7('spend'), sub: isAll ? 'Domestic + import landed' : 'Domestic, mapped to a SKU', partial: partialTag },
-    { label: `COGS / unit vs ${mon3(addMonths(d.endMonth, -1))}`, value: endPartial || k.avgCogs.delta == null ? '—' : signedPct(k.avgCogs.delta), spark: last7('avgCogs'), sub: `${k.avgCogs.n.toLocaleString('en-IN')} SKUs, sales-weighted`, partial: partialTag },
+    { label: `Purchase spend · ${mon3(d.endMonth)}`, value: total(k.spend.value), delta: spendD == null ? null : signedPct(spendD), tone: 'neutral', spark: last7('spend'), sub: isAll ? 'Domestic + import landed' : 'Domestic, mapped', partial: partialTag },
+    { label: `COGS / unit vs ${mon3(addMonths(d.endMonth, -1))}`, value: endPartial || k.avgCogs.delta == null ? '—' : signedPct(k.avgCogs.delta), spark: last7('avgCogs'), sub: `${k.avgCogs.n.toLocaleString('en-IN')} SKUs, by sales`, partial: partialTag },
     { label: 'COGS % of price', value: pctTxt(k.cogsPct.value), delta: pctD == null ? null : ptsTxt(pctD), tone: toneOf(pctD, { invert: true }), spark: last7('cogsPct'), sub: 'Sales-weighted, 60 days' },
     { label: 'SKUs costed', value: k.skus.value.toLocaleString('en-IN'), delta: skusD == null ? null : `${skusD >= 0 ? '+' : '−'}${Math.abs(skusD).toLocaleString('en-IN')}`, tone: 'neutral', spark: last7('skus'), sub: `of ${(d.bomSold?.sold || 0).toLocaleString('en-IN')} SKUs sold` },
-    { label: 'Value mapped', value: pctTxt(k.mapped.value), delta: mapD == null ? null : ptsTxt(mapD), tone: toneOf(mapD), spark: last7('mapped'), sub: 'Purchases matched to a SKU' },
+    { label: 'Value mapped', value: pctTxt(k.mapped.value), delta: mapD == null ? null : ptsTxt(mapD), tone: toneOf(mapD), spark: last7('mapped'), sub: 'Purchase ₹ matched' },
     { label: 'Not in COGS', value: total(atStake), delta: `${cards.length} gaps`, tone: cards.length ? 'bad' : 'neutral', sub: 'See Data health below', onClick: () => p.scrollTo('pc-gaps') },
   ]
 

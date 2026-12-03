@@ -6,7 +6,7 @@ import { ShipmentDetail } from './ProductCostDetail.jsx'
 import { usePcPage } from './usePcPage.js'
 import { TK, NUM, ptsTxt, toneOf } from './pcDefs.jsx'
 import { Drawer } from './pcParts.jsx'
-import { DeskFrame, DeskMessage, DCard, DRow, DLegend, KpiTiles, StackBars, AttentionCard, SkuTable, MovementList, DataHealth, ListRow, ScrollList } from './pcDesk.jsx'
+import { DeskFrame, DeskMessage, DeskSkeleton, DCard, DRow, DLegend, KpiTiles, StackBars, AttentionCard, SkuTable, MovementList, DataHealth, ListRow, ScrollList } from './pcDesk.jsx'
 
 // P&L → Product Cost Analysis → Import (layout per docs/PRODUCT_COST_UI_PROMPT.md, same skeleton as Overall). Landed cost
 // per SKU from the import ledger: each Import of Goods invoice is a shipment, charge vouchers are linked to it (L1 same
@@ -24,7 +24,7 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
   const [allVend, setAllVend] = useState(false)
   const nEnd = useMemo(() => (d ? new Set(d.rows.filter(r => r.m === d.endMonth).map(r => r.k)).size : null), [d])
   useEffect(() => { if (d) onInfo?.('import', nEnd, d.loadedAt) }, [d, nEnd, onInfo])
-  if (loading && !d) return <DeskMessage tab={tab} onSub={onSub} counts={counts} text="Calculating import landed costs… (first load takes about 15 seconds)" />
+  if (loading && !d) return <DeskSkeleton tab={tab} onSub={onSub} counts={counts} />
   if (error && !d) return <DeskMessage tab={tab} onSub={onSub} counts={counts} text={`Couldn't load the Import view: ${error}`} error />
   if (!d) return null
 
@@ -43,12 +43,12 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
   const goodsD = dl(cur.goods, prevM?.goods)
   const card = key => (d.gapCards || []).find(c => c.key === key)
   const tiles = [
-    { label: `Goods spend · ${mon3(d.endMonth)}`, value: total(cur.goods), delta: goodsD == null ? null : signedPct(goodsD), tone: 'neutral', spark: ser(x => x.goods), sub: `${cur.shipments || 0} shipments · $ × invoice rate`, partial: endPartial ? 'Partial month' : null },
-    { label: 'Landed ÷ goods', value: ratio(cur.landed, cur.goods) ? `${ratio(cur.landed, cur.goods).toFixed(3)}×` : '—', delta: lgD == null ? null : signedPct(lgD), tone: toneOf(lgD, { invert: true }), spark: ser(x => ratio(x.landed, x.goods)), sub: 'Goods + duty + freight + CHA' },
-    { label: 'Duty %', value: pctTxt(ratio(cur.duty, cur.goods)), delta: dutyD == null ? null : ptsTxt(dutyD), tone: toneOf(dutyD, { invert: true }), spark: ser(x => ratio(x.duty, x.goods)), sub: 'CD + SWS + CAIDC + Cess, of goods' },
-    { label: 'Freight + CHA %', value: pctTxt(ratio((cur.freight || 0) + (cur.cha || 0), cur.goods)), delta: fcD == null ? null : ptsTxt(fcD), tone: toneOf(fcD, { invert: true }), spark: ser(x => ratio(x.freight + x.cha, x.goods)), sub: j.included ? 'Includes forwarder Journals' : 'Journals excluded' },
-    { label: 'Shipments pending', value: (cur.pending || 0).toLocaleString('en-IN'), spark: ser(x => x.pending), sub: `of ${cur.shipments || 0} in ${monthLabel(d.endMonth)} · cost provisional`, onClick: () => { const c = card('pending'); if (c) p.openGap(c) } },
-    { label: 'Shipments with flagged links', value: (cur.flagged || 0).toLocaleString('en-IN'), spark: ser(x => x.flagged), sub: `charge > ${Math.round(d.settings.flagPct * 100)}% of goods · ${d.gapCounts?.flagged || 0} links, all months`, onClick: () => { const c = card('flagged'); if (c) p.openGap(c) } },
+    { label: `Goods spend · ${mon3(d.endMonth)}`, value: total(cur.goods), delta: goodsD == null ? null : signedPct(goodsD), tone: 'neutral', spark: ser(x => x.goods), sub: `${cur.shipments || 0} shipments in ${mon3(d.endMonth)}`, partial: endPartial ? 'Partial month' : null },
+    { label: 'Landed ÷ goods', value: ratio(cur.landed, cur.goods) ? `${ratio(cur.landed, cur.goods).toFixed(3)}×` : '—', delta: lgD == null ? null : signedPct(lgD), tone: toneOf(lgD, { invert: true }), spark: ser(x => ratio(x.landed, x.goods)), sub: 'Incl. duty, freight, CHA' },
+    { label: 'Duty %', value: pctTxt(ratio(cur.duty, cur.goods)), delta: dutyD == null ? null : ptsTxt(dutyD), tone: toneOf(dutyD, { invert: true }), spark: ser(x => ratio(x.duty, x.goods)), sub: 'All duties, of goods', title: 'Customs duty + SWS + CAIDC + Cess, as a share of goods' },
+    { label: 'Freight + CHA %', value: pctTxt(ratio((cur.freight || 0) + (cur.cha || 0), cur.goods)), delta: fcD == null ? null : ptsTxt(fcD), tone: toneOf(fcD, { invert: true }), spark: ser(x => ratio(x.freight + x.cha, x.goods)), sub: j.included ? 'Incl. forwarder Journals' : 'Journals excluded' },
+    { label: 'Shipments pending', value: (cur.pending || 0).toLocaleString('en-IN'), spark: ser(x => x.pending), sub: `of ${cur.shipments || 0} · cost provisional`, onClick: () => { const c = card('pending'); if (c) p.openGap(c) } },
+    { label: 'Flagged shipments', value: (cur.flagged || 0).toLocaleString('en-IN'), spark: ser(x => x.flagged), sub: `A charge > ${Math.round(d.settings.flagPct * 100)}% of goods`, title: `Shipments in ${monthLabel(d.endMonth)} with a linked charge over ${Math.round(d.settings.flagPct * 100)}% of their goods. All uploaded months: ${d.gapCounts?.flagged || 0} such links (Data health).`, onClick: () => { const c = card('flagged'); if (c) p.openGap(c) } },
   ]
 
   // Needs attention: the same end month as the KPI tiles; anything over another period says so.
@@ -85,7 +85,7 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
   ] }))
   const statusChip = s => { const x = STATUS[s.status] || STATUS.complete; return <span style={{ fontSize: 11.5, fontWeight: 600, color: x[0], background: x[1], borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>{x[2]}</span> }
   const shipLine = s => <ListRow key={s.id} title={`${s.voucher} · ${s.vendor}`} titleAttr={`${s.voucher} · ${s.vendor}`} sub={`${fmtDate(s.date)} · landed ÷ goods ${s.mult ? `${s.mult.toFixed(3)}×` : '—'}`} mid={statusChip(s)} value={total(s.goods)} onClick={() => { setAllShip(false); setShip(s) }} />
-  const subRows = d.bySub || []
+  const subRows = (d.bySub || []).filter(x => x.sub && !x.sub.startsWith('(')) // '(unmapped names)' is in Data health
   const vendors = d.vendors || []
   const vendLine = v => <ListRow key={v.vendor} title={v.vendor} sub={`${v.shipments} shipments · ${v.skus} SKUs · last ${fmtDate(v.lastDate)}`} mid={<span style={{ ...NUM, fontSize: 12.5, color: TK.ink2, whiteSpace: 'nowrap' }}>goods {total(v.goods)}</span>} value={total(v.landed)} />
   const td = { fontSize: 12.5, padding: '6px 6px', borderBottom: `1px solid ${C.border}`, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }

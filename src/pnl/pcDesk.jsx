@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Dropdown } from '../components.jsx'
 import InfoPopover from '../responsive/InfoPopover.jsx'
+import Skeleton from '../responsive/Skeleton.jsx'
 import { monthLabel, movement } from './productCostViews.js'
 import { PC_TABS, QUICK, PREVIEW_INFO, GAP_COLS, TK, NUM, aspOf, dPct, vPct, extras } from './pcDefs.jsx'
 import { SkuDetail } from './ProductCostDetail.jsx'
@@ -95,6 +96,47 @@ export function DeskFrame({ tab, onSub, counts, p, onExport, children, extraDraw
     </div>
   )
 }
+// Loading state: the real layout with grey placeholders (the app's shared Skeleton / .m-skeleton shimmer), so nothing
+// jumps when the numbers arrive. No placeholder number is shown.
+const skCard = { background: TK.card, borderRadius: 16, border: `1px solid ${TK.border}`, padding: '18px 20px', boxSizing: 'border-box', minWidth: 0 }
+export function DeskSkeleton({ tab, onSub, counts }) {
+  return (
+    <DeskFrame tab={tab} onSub={onSub} counts={counts}>
+      <div role="status" aria-label="Loading product costs" className="pc-skeleton" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="pc-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} style={{ ...skCard, borderRadius: 14, padding: '14px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <Skeleton width="62%" height={11} label="" /><Skeleton width="72%" height={24} label="" /><Skeleton width="80%" height={11} label="" /><Skeleton width="100%" height={20} label="" />
+            </div>
+          ))}
+        </div>
+        <div className="pc-row2" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: 16 }}>
+          <div style={{ ...skCard, height: 404, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Skeleton width="34%" height={16} label="" /><Skeleton width="58%" height={11} label="" />
+            <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: 14, padding: '0 4px', borderBottom: `1px solid ${TK.line2}` }}>
+              {[38, 66, 78, 70, 82, 64, 90].map((h, i) => <div key={i} style={{ flex: 1, height: "100%", display: "flex", justifyContent: "center", alignItems: "flex-end" }}><Skeleton width="100%" height={`${h}%`} radius={4} label="" style={{ maxWidth: 64 }} /></div>)}
+            </div>
+          </div>
+          <div style={{ ...skCard, height: 404, display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <Skeleton width="48%" height={16} label="" />
+            {Array.from({ length: 5 }, (_, i) => <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center' }}><Skeleton width={8} height={8} round label="" /><div style={{ flex: 1, display: 'grid', gap: 6 }}><Skeleton width="85%" height={12} label="" /><Skeleton width="55%" height={10} label="" /></div><Skeleton width={52} height={14} label="" /></div>)}
+          </div>
+        </div>
+        <div style={{ ...skCard, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <Skeleton width="22%" height={16} label="" /><Skeleton width="44%" height={11} label="" />
+          <div style={{ display: 'flex', gap: 8 }}>{[56, 92, 92, 92, 70, 104, 110].map((w, i) => <Skeleton key={i} width={w} height={28} radius={999} label="" />)}</div>
+          <div style={{ border: `1px solid ${TK.line}`, borderRadius: 10, overflow: 'hidden' }}>
+            <div style={{ height: 38, background: TK.head, borderBottom: `1px solid ${TK.line2}` }} />
+            {Array.from({ length: 8 }, (_, i) => <div key={i} style={{ display: 'grid', gridTemplateColumns: '2.6fr 0.6fr 0.8fr 1fr 0.8fr 0.7fr 0.8fr 0.9fr 0.7fr 0.8fr', gap: 12, alignItems: 'center', padding: '0 14px', height: 50, borderBottom: `1px solid ${TK.line}` }}>
+              <div style={{ display: 'grid', gap: 6 }}><Skeleton width="70%" height={12} label="" /><Skeleton width="40%" height={10} label="" /></div>
+              {Array.from({ length: 9 }, (_, j) => <Skeleton key={j} width={j === 2 ? '100%' : '70%'} height={j === 2 ? 8 : 12} label="" style={{ justifySelf: j === 2 ? 'stretch' : 'end' }} />)}
+            </div>)}
+          </div>
+        </div>
+      </div>
+    </DeskFrame>
+  )
+}
 export function DeskMessage({ tab, onSub, counts, text, error }) {
   return (
     <DeskFrame tab={tab} onSub={onSub} counts={counts}>
@@ -153,12 +195,12 @@ export function KpiTiles({ tiles }) {
         const pill = PILL[t.tone || 'neutral']
         const El = t.onClick ? 'button' : 'div'
         return (
-          <El key={t.label} type={t.onClick ? 'button' : undefined} onClick={t.onClick} className="pc-kpi"
-            style={{ background: TK.card, border: `1px solid ${TK.border}`, borderRadius: 14, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'left', cursor: t.onClick ? 'pointer' : 'default', fontFamily: TK.text, minWidth: 0 }}>
+          <El key={t.label} type={t.onClick ? 'button' : undefined} onClick={t.onClick} className="pc-kpi" title={t.title}
+            style={{ background: TK.card, border: `1px solid ${TK.border}`, borderRadius: 14, padding: '14px 12px', display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'left', cursor: t.onClick ? 'pointer' : 'default', fontFamily: TK.text, minWidth: 0 }}>
             <div style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '.03em', textTransform: 'uppercase', color: TK.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.label}</div>
-            <div style={{ display: 'flex', alignItems: 'baseline', columnGap: 8, rowGap: 4, flexWrap: 'wrap', minWidth: 0 }}>
-              <span style={{ ...F(700, 26, TK.display), fontSize: 'clamp(22px, 1.75vw, 26px)', ...NUM, letterSpacing: '-.02em', color: TK.ink, whiteSpace: 'nowrap' }}>{t.value}</span>
-              {t.delta && <span className="pc-kpi-delta" style={{ fontSize: 12, fontWeight: 600, color: pill[0], background: pill[1], borderRadius: 999, padding: '2px 7px', whiteSpace: 'nowrap', ...NUM }}>{t.delta}</span>}
+            <div style={{ display: 'flex', alignItems: 'baseline', columnGap: 6, rowGap: 4, flexWrap: 'wrap', minWidth: 0 }}>
+              <span style={{ ...F(700, 26, TK.display), fontSize: 'clamp(19px, 1.6vw, 26px)', ...NUM, letterSpacing: '-.02em', color: TK.ink, whiteSpace: 'nowrap' }}>{t.value}</span>
+              {t.delta && <span className="pc-kpi-delta" style={{ fontSize: 11.5, fontWeight: 600, color: pill[0], background: pill[1], borderRadius: 999, padding: '1px 5px', whiteSpace: 'nowrap', ...NUM }}>{t.delta}</span>}
             </div>
             <div style={{ fontSize: 12, color: t.partial ? TK.amber : TK.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.partial || t.sub}</div>
             <Spark values={t.spark || []} />
@@ -458,11 +500,11 @@ function VendorSpend({ vendors, single, singleTop }) {
 // "N more" when there are more, opening the rest in the drawer.
 function HealthCard({ c, onOpen }) {
   // c.big / c.small / c.bigColor override the value line (e.g. the Import reconciliation card).
-  const n = c.value ?`${c.count.toLocaleString('en-IN')} ${c.kind === 'revenue' ? 'SKUs · revenue' : 'items'}` : 'items'
+  const n = c.value ?`${c.count.toLocaleString('en-IN')} ${c.kind === 'revenue' ? 'SKUs' : 'items'}` : 'items'
   return (
     <button type="button" onClick={() => onOpen(c)} title={c.scope ? `Counts over: ${c.scope}` : undefined}
       style={{ display: 'block', textAlign: 'left', border: `1px solid ${TK.line}`, borderRadius: 12, padding: '12px 14px', background: TK.card, cursor: 'pointer', fontFamily: TK.text, color: TK.ink, minWidth: 0 }}>
-      <div style={{ fontSize: 12.5, fontWeight: 600 }}>{c.title}</div>
+      <div style={{ fontSize: 12.5, fontWeight: 600, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={c.title}>{c.title}</div>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, margin: '4px 0', minWidth: 0 }}>
         <span style={{ ...F(700, 18, TK.display), ...NUM, whiteSpace: 'nowrap', color: c.bigColor || TK.ink }}>{c.big ?? (c.value ? total(c.value) : c.count.toLocaleString('en-IN'))}</span>
         <span style={{ ...NUM, fontSize: 12, color: TK.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.small ?? n}</span>
@@ -485,10 +527,10 @@ export function DataHealth({ cards, atStake, onOpen, extra = [] }) {
           <h2 style={H2}>Data health {atStake > 0 && <span style={{ ...NUM, fontSize: 14, color: TK.red, marginLeft: 6 }}>{total(atStake)} of purchases not in COGS</span>}</h2>
           <span style={muted}>Sorted by ₹ at stake · click for the list · each says where to fix it</span>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10, marginTop: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(max(230px, calc(25% - 8px)), 1fr))', gap: 10, marginTop: 12 }}>
           {all.slice(0, showN).map(c => <HealthCard key={c.key} c={c} onOpen={open} />)}
           {rest.length > 0 && <button type="button" onClick={() => setMore(true)} style={{ display: 'block', textAlign: 'left', border: `1px solid ${TK.line}`, borderRadius: 12, padding: '12px 14px', background: TK.card, cursor: 'pointer', fontFamily: TK.text, color: TK.ink }}>
-            <div style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{rest.length} more · {rest.slice(0, 2).map(c => c.title.toLowerCase()).join(', ')}…</div>
+            <div style={{ fontSize: 12.5, fontWeight: 600 }}>{rest.length} more gap type{rest.length > 1 ? 's' : ''}</div><div style={{ fontSize: 11.5, color: TK.muted, marginTop: 2 }} title={rest.map(c => c.title).join(', ')}>Smaller amounts · open for the list</div>
             <div style={{ margin: '4px 0' }}><span style={{ ...F(700, 18, TK.display), ...NUM }}>{total(rest.reduce((a, c) => a + (c.value || 0), 0))}</span></div>
             <div style={{ fontSize: 11.5, color: TK.muted }}>Fix in <b style={{ color: TK.green, fontWeight: 600 }}>see all</b></div>
           </button>}
