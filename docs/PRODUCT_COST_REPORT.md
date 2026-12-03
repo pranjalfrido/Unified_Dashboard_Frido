@@ -34,6 +34,7 @@ Everything else on the branch is a new file.
 - Admins, plus any user with `pnl:product-cost`.
 - In production, `/api/product-cost` is **admin-only** until a rule for it is added to `api/_permissionMap.js`, because the middleware blocks any `/api` route without a rule. That is a one-line change and your call.
 - The route reads Supabase with the caller's own login. A read-only check of the RLS policies (3 Dec) confirms `authenticated` can `SELECT` all six tables it reads (`purchase_ledger_domestic` / `_import` / `_packaging`, `packaging_sku_master`, `packaging_bom`, `product_cogs_monthly`), so no new grant is needed.
+- **Security (draft SQL ready, not applied: `docs/product-cost/ledger-rls.sql`, see the Polish round):** besides anon reads, the three `replace_voucher_lines_*` RPCs are `SECURITY DEFINER` and executable by `anon`, so ledger lines can be rewritten without a login. Apply the SQL before or with go-live.
 - **Found while checking (not changed):** the `anon` role can also `SELECT` the three purchase-ledger tables ("Anon can read purchase_ledger_*" policies, `qual = true`). That is pre-existing and unrelated to this page. Worth closing if those tables shouldn't be readable without a login.
 
 ### Date fix: steps to deploy and set `PARSER_DATE_FIX_AT`
@@ -59,6 +60,7 @@ The import part was applied 3-way because the import parser moved in PR #98. No 
 - [ ] Fill `DUTY_EXEMPT_SKUS` once the wheelchairs are confirmed duty-exempt.
 - [ ] Fix the mapping issues in the Redesign section (FR-CNCBCW-B1, AWS shoes, FR-SRM-R1); check the Five Toe Socks June shipment.
 - [ ] Upload the March 2026 import export (links ₹14.15 L of early-April charges, L3).
+- [ ] Review and apply `docs/product-cost/ledger-rls.sql` (anon reads + anon RPC writes), then run its checks.
 - [ ] NavAI: no change needed. It doesn't read this page; the P&L and `product_cogs_monthly` are unchanged.
 
 ### Checks on the rebased branch (3 Dec, after rebasing on `0f7dab04`)
@@ -66,7 +68,7 @@ The import part was applied 3-way because the import parser moved in PR #98. No 
 |---|---|
 | `npm test` | 164 / 164 |
 | `npm run build` | passes |
-| Lint (changed and new files, incl. `src/App.jsx`) | clean |
+| Lint | product-cost files clean; `src/App.jsx`: 352 errors / 27 warnings, the same counts as `origin/main` (none added). *Corrected 3 Dec: this line first said "incl. `src/App.jsx` clean", which was wrong.* |
 | P&L Nov 2026, `origin/main` `0f7dab04` vs branch | figures identical (Overall 1,002, D2C 2,647, Amazon 2,183) and screenshots pixel-identical |
 | Browser, local harness (no login, read-only) | **38 / 38** |
 
@@ -683,3 +685,63 @@ The screenshots were reviewed against the prompt. Three things were fixed before
 - Row 2 overflowed its fixed height.
 - KPI values wrapped, and one label was cut off.
 - The drawer was wider than its panel, and the Packaging card was half empty with clipped text.
+
+
+## Polish round (3 Dec 2026)
+Commit `afad30ea` (local, not pushed). Display only; no number changed.
+
+### Decisions taken without Suraj
+1. **Needs attention** measures its rows and shows only the ones that fit the card completely, at most 5; the rest are under "+N more" (opens all items in the drawer). The row was raised from 300 to **330 px** so 5 typical lines fit at 1366 and 1920. The KPIs, chart and Needs attention still fit the first screen at 1366×768. The BOM line now names only the top sub-category, so it stays at two lines.
+2. **Scope:** KPI tiles and Needs attention both use the **end month of the picked range**. Every attention line and every gap card says what it counts over: e.g. "Oct 26", "Apr 26 – Oct 26", "all uploaded months", "sold in the last 60 days", "picked months". The Cost movement and New vs current cards follow the SKU table's month and say which month.
+3. **Import counts:**
+   - The tile is now "Shipments with flagged links". It counts shipments, which is what it always counted; the sub-line gives the all-months link count (15).
+   - Needs attention uses the same end-month numbers as the tiles: pending 5 = 5, flagged shipments 3 = 3.
+   - The all-months lists (15 flagged links, 12 pending in the range) open from the line, and their drawer and card say "all uploaded months" / "picked months".
+4. **Neutral deltas:** purchase spend, goods spend and SKUs costed show a grey delta. Coloured (red = worse): COGS / unit, COGS % of price, landed ÷ goods, duty %, freight + CHA %, value mapped (green = up). The phone uses the same rules.
+5. **Source tabs:** the same full-width `.sales-tabs` bar as every other page (4 equal tabs, underline on the active one, 13 px). The page title and the "Preview · not used in P&L ⓘ" pill moved to the start of the filter row. The range text that sat at the end of the filter row is gone, because the range is in the top bar.
+6. **Drawer tables** wrap instead of scrolling sideways:
+   - Linked vouchers: 4 columns (ledger · voucher · date · flag / rule · days / to this SKU / voucher ₹).
+   - Purchase lines: 4 (date · voucher / vendor · Tally name / qty × rate / value).
+   - BOM: 4.
+   - Reconciliation: 5 (L1 / L2 / L3 and voucher counts stacked).
+   - Gap lists: text wraps, numbers stay on one line.
+
+   Uploaded totals in the reconciliation drawer are shown to the paisa.
+7. **Phone:** header title "Product Cost" (the "P&L" sub-label is gone, which is what cut it to "Product Cost P"). No Preview pill in the header. Short tile labels: Spend, COGS/unit Δ, COGS % price, SKUs, Mapped, Data health; Import: Goods, Landed ÷ goods, Duty %, Frt + CHA %, Pending, Flagged.
+
+### Security draft (not applied): `docs/product-cost/ledger-rls.sql`
+A read-only check of `pg_policies`, grants and functions found two openings.
+
+1. **Anonymous reads:** policies "Anon can read purchase_ledger_domestic / _import / _packaging" (`USING (true)`) plus a table `SELECT` grant to `anon`. Anyone with the public anon key can read every purchase line.
+2. **Anonymous writes (more serious):** `replace_voucher_lines_domestic / _import / _packaging` are `SECURITY DEFINER`, owned by `postgres` (so they bypass RLS), and executable by `anon` through `PUBLIC`. The anon key is embedded in `public/purchase-parser-*.html`, so anyone could delete and re-insert ledger lines without logging in.
+
+**What the SQL does:**
+- drops the three anon policies and revokes anon `SELECT`, keeping RLS on with the existing authenticated-only policies;
+- revokes `EXECUTE` on the three RPCs from `PUBLIC` / `anon` and grants it to `authenticated`;
+- includes read-only checks to run afterwards and an undo block.
+
+**Why the pages keep working:**
+- **Product Cost** reads with the caller's own login (`authenticated`), and the authenticated `SELECT` policy stays.
+- **The uploaders** only call the three RPCs, from a same-origin iframe. Their Supabase client uses the same project URL as the dashboard, so it shares the stored session (`sb-dkvxaekxyqjjxcjoidqz-auth-token`) and runs as `authenticated`.
+- **Nothing else reads these tables.** A grep of `api/`, `src/`, `scripts/`, `frido-data-connector/` and `public/` found no other reader, and `service_role` has no `SELECT` grant on them today.
+
+**How this was checked:** by reading the code and the catalog. The SQL was **not** run, not even inside a rolled-back transaction (no writes to Supabase). After applying it, run the checks at the end of the file and upload one small export on each uploader tab.
+
+### Checks (this round)
+| Check | Result |
+|---|---|
+| `npm test` | **166 / 166**. New: full-width `.stab` tabs, neutral spend delta, scope labels on attention lines and gap cards; Needs attention shows 5 and "+2 more" opens all 7 in the drawer. |
+| `npm run build` | passes |
+| Lint | the product-cost files (api, `src/pnl/ProductCost*`, `pc*`, `use*`, tests, config) are clean. `src/App.jsx` has **352 errors / 27 warnings, the same counts as `origin/main`'s `App.jsx`**: none added by this branch. The go-live checklist earlier said "`App.jsx` clean". That was wrong (I misread an empty output line), and it is corrected below. |
+| Layout checks (1366×768): `_pc_tools/p6check.mjs` | **23 / 23**. |
+| Browser checks: `_pc_tools/p5browser.mjs` | **38 / 38**: laptop 1366 + phone 375 (Chromium, WebKit), every tab to Gaps, drawers, month on demand, Import reconciliation = `SUM(gross_total_rs)` to the paisa (7 / 7), flyout, no page errors. |
+| P&L Nov 2026, `origin/main` `0f7dab04` vs branch | identical (Overall 1,002, D2C 2,647, Amazon 2,183 figures), screenshots pixel-identical. |
+| Screenshots | re-taken: `docs/product-cost/screens/` (1366, 1920, 375; first screen and full page per tab; flyout; SKU drawers per tab; reconciliation drawer; P&L before / after). |
+
+What `p6check.mjs` covered:
+- 4 equal full-width tabs on every tab;
+- Needs attention shows 5 rows, all inside the card, and "+N more" opens every item;
+- spend / volume deltas are neutral;
+- the SKU drawer and all 14 / 9 / 9 gap and reconciliation drawers fit their width (no table wider than the drawer, no hidden column);
+- Import attention = tiles (pending 5 = 5, flagged 3 = 3);
+- phone: the header reads "Product Cost" and isn't cut, short labels are used, and there's no Preview pill.
