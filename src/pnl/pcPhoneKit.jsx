@@ -54,7 +54,7 @@ export function Tile({ label, value, sub, color, onClick }) {
       {sub && <span style={{ display: 'block', fontSize: 12, color: M.muted, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</span>}
     </>
   )
-  const box = { display: 'block', minWidth: 0, background: M.soft, borderRadius: M.radius.tile, padding: '8px 10px', border: 'none', textAlign: 'left', fontFamily: 'var(--font)', color: M.ink }
+  const box = { display: 'block', minWidth: 0, background: M.soft, borderRadius: M.radius.tile, padding: '8px 8px', border: 'none', textAlign: 'left', fontFamily: 'var(--font)', color: M.ink }
   return onClick ? <button type="button" onClick={onClick} style={{ ...box, cursor: 'pointer' }}>{body}</button> : <div style={box}>{body}</div>
 }
 

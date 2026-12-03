@@ -1166,3 +1166,97 @@ Answers from Suraj: keep the "ï¿½" fix; item 17 stays as Units sold + Gross p
 | Filters `filtercheck.mjs`, 1366 and 1920 | **18 / 18** each (adds: end-month bar = tile; two "not filtered" tiles greyed; "Category · 2 selected" fits, measured from the real text width; search placeholder not cut; one line with two picks) |
 | BigQuery | none (fixture) |
 | Screenshots | re-taken: `ui-<tab>-<1920/1366>-first/full.png`, `ui-overall-<1920/1366>-filtered.png` (Pillows + Combo), `ui-<tab>-<1536/1280>-first.png`, `ui-overall-<1920/1366>-subcategory-expanded.png` |
+
+## Phone view (4 Dec 2026)
+
+Built per docs/PRODUCT_COST_MOBILE_PROMPT.md and the mockups `mobile-1…4`, below 1024 px. Display only: no calculation changed, fixture data, no BigQuery, nothing written anywhere, not pushed. Commits on `feat/product-cost-analysis` (local): `e240d532` header · `e4297346` shared KPI computation · `8463580e` Overall · `31438e82` Domestic / Import / In-house + laptop label + tests · this report.
+
+### What was built
+1. **P&L header, both P&L pages.** The title is the page switcher: "P&L ▾  Overall" and "Product Cost ▾  Overall". Tapping the title opens a small "Switch to" menu under it (icon, name, one-line description, ✓ on the current page; one tap switches).
+   - Built from one list, `src/pnl/pnlPages.js`, which the desktop sidebar flyout now also uses (same labels, so no visual change). Users who can open only one P&L page see no ▾.
+   - `MobilePageHeader` gets an optional `switcher` prop; without it, nothing changes.
+   - Channel-wise P&L at 390 px, compared with main: "P&L" and everything right of it (date pill, ⋯, channel chips) are pixel-identical. Only the ▾ is new, and "Overall" moves right to make room. The "Product Cost Analysis" item is removed from its ⋯ menu.
+   - Product Cost header: compact month pill ("Apr–Oct"), filter icon with count, ⋯, and source chips Overall · Domestic · Import · In-house. In-house is faded but can still be tapped. The "Filtered:" strip appears under the header when a filter is on.
+2. **Overall / Domestic**, top to bottom:
+   - Amber "Preview · Not used in P&L yet" strip; tap for the full note.
+   - MasterTrendCard: Purchase spend hero with Δ, monthly trend, and 6 tiles (Spend, COGS/unit Δ, COGS % price, SKUs costed, Mapped, Not in COGS). Tapping a tile switches the chart. With a filter on, Mapped and Not in COGS show "not filtered" with a greyed value.
+   - Needs attention: top 4 lines, and "All N" opens a sheet with every line.
+   - SKU cost card:
+     - search button and a Sub-category / SKU toggle;
+     - grey tiles: Value bought, Sales 60d, Gross profit;
+     - chips: All, COGS > 50%, Rising, No BOM, and Source ▾ (Overall only);
+     - top 7 rows, then "Show all N" opens a full-screen list with search, sort chips, filter chips and a total bar.
+   - Tapping a sub-category opens a sheet: 6 stat tiles, a COGS build-up bar per unit with a legend, then its SKUs. Tapping a SKU opens the SKU sheet: the same tiles plus the laptop drawer's content (build-up, margin, purchase lines or shipments, BOM, trend), with "‹ back" to the sub-category.
+   - Cost movement: Increases / Decreases, a small "Sub-category ▾" level picker, top 4 rows, and "Show all".
+   - Vendor savings: ₹ total in the header, top 3 rows, and "Show all". A row opens its SKUs with every vendor's rate.
+   - Data health: "₹ not in COGS" in the header, the 4 largest gap types as cards, and "All N gap types". A gap type opens its item list.
+3. **Import** uses the same layout, with:
+   - Goods spend as the hero and the laptop's 6 tiles;
+   - Shipments (top 4 with status chips; a row opens the shipment's linked vouchers);
+   - Duty by sub-category as CompactRankRows.
+4. **In-house:** a placeholder card.
+5. **Filters:** Category, Sub-category, Vendor and Source (Overall) are all set in FilterSheet + FilterPicker (search, Select all / Clear, picks pinned on top). Sub-category choices follow the picked categories.
+6. **Tablets (769–1023 px)** keep the laptop top bar, which has the month range, as Inventory does. The source toggle, a Filters button and the strip sit in a bar at the top of the page.
+7. **Laptop fix:** with 2+ sub-categories picked, the Sub-category filter button now reads "Sub-cat · 2" on this page only.
+8. **Numbers come from the laptop's own code.** The KPI tiles and Needs attention lines were moved, unchanged, out of the laptop views into `src/pnl/pcSummary.js`. Laptop and phone both call it. List rows use the same helpers as the laptop table (`groupTree`/`groupStats`, `movementBySub`, `savingsBySub`) with the same default order (sales 60 days, highest first).
+
+### Numbers: phone = laptop (same month, no filters; harness, fixture data)
+| Tab | 6 KPIs (phone = laptop) | Top 5 sub-category rows (order, name, Sales 60d) |
+|---|---|---|
+| Overall | ₹19.18 Cr · +0.3% · 38.3% · 1,922 · 93.4% · ₹10.25 Cr | identical: Cloud Comfort Arch Support Slippers ₹6.21 Cr, Orthotics Posture Corrector Pro ₹3.66 Cr, Men's Comfort Dual Strap Sandals ₹3.49 Cr, … |
+| Domestic | ₹8.00 Cr · +0.2% · 36.5% · 1,777 · 89.4% · ₹6.75 Cr | identical |
+| Import | ₹4.15 Cr · 1.317× · 13.7% · 18.1% · 5 · 3 | identical: ErgoLuxe Executive Chair ₹2.83 Cr, Orthotics Heel Protector ₹2.73 Cr, Active Knee Cap Support ₹85.3 L, … |
+
+The phone tests also check this on the test fixtures. They render the same page at 390 px and at 1366 px and compare the tile values and the top rows.
+
+### MOBILE_DESIGN_SYSTEM.md §5 checklist
+- [x] Uses `MobilePageHeader` (with the new switcher) and `MobileBottomNav`.
+- [x] All filters go through `FilterSheet` (Category, Sub-category, Vendor, Source); the strip shows the active ones.
+- [x] Top of the page is `MasterTrendCard`.
+- [x] Lists are mapped per §3: record lists use top N + `FullScreenList`; the duty breakdown uses `CompactRankRow`; no donuts and no wide tables in the page flow.
+- [x] Palette and type follow §1 (`C.m` tokens, shared components; selected tile = soft glow; amber only for status: Preview, COGS 40–50%, pending). Exception: grey tile labels are in sentence case (see decision 7).
+- [x] No resize on touch; no inner scroll box; no sideways page scroll (checked automatically at all six sizes).
+- [x] Numbers identical to the laptop (table above).
+- [x] Laptop 1366 and 1920 unchanged (first screens pixel-identical; see Checks).
+- [x] Screenshots at iPhone SE, iPhone 14, Pixel 7, small Android, landscape and iPad portrait.
+
+### Checks
+| Check | Result |
+|---|---|
+| Phone checklist `mcheck.mjs` | **54 / 54**. Six sizes (390×844 all 3 tabs; 375×667, 412×915, 360×740, 844×390, 820×1180 Overall), each checked for: no sideways scroll, no vertical scroll box in the page, text ≥ 11 px, buttons ≥ 36 px, tapping tiles doesn't resize the card, no page errors. Plus phone = laptop numbers for 3 tabs. |
+| Laptop pixel diff vs the pre-task commit `c1813a30` (served side by side, same session) | **First screens 8 / 8 identical** (4 tabs × 1366 and 1920). Full-page shots are identical when both pages have loaded. When they differ, one side caught the loading skeleton: the full-page capture resizes the window, the page reloads, and this happens in both trees (checked by eye). Every full page was identical at least once. |
+| Channel-wise P&L phone header vs main | Identical apart from the ▾ and "Overall" shifted right (region checks: x 0–50 and x 120–390 = 0 px difference). |
+| Layout `check.mjs` (laptop) | **169 / 169** |
+| Scroll `scrollcheck.mjs` (laptop, 3 tabs × 1366 / 1920) | **42 / 42** |
+| Filters `filtercheck.mjs`, 1366 and 1920 | **19 / 19** each; new check: "Sub-cat · 2" shown and not cut |
+| Tests | **208 / 208** (9 new in `productCostMobile.test.js`) |
+| Build / lint (changed files) | pass / clean (App.jsx: 379 problems before and after, none new; inventory/theme.jsx: the same 9 existing ones) |
+| BigQuery / Supabase | none / no writes |
+
+### Screenshots (main folder, `docs/product-cost/screens/`, prefix `m-`)
+- `m-<overall|domestic|import|inhouse>-390-first.png`, plus `-390-scrolled.png` (except In-house, which is one card).
+- `m-overall-<375x667|412x915|360x740|844x390|820x1180>-first.png` and `-scrolled.png`.
+- `m-overall-390-sheet-sub.png`, `-sheet-sku.png`, `-filtersheet.png`, `-fullscreen.png`, `-switch.png` (Product Cost "Switch to" open).
+- `m-pnl-channel-390-switch-open.png`, `m-pnl-channel-390-closed.png`, and `m-pnl-channel-390-main-before.png` (main, for comparison).
+
+The local preview's API serves only `/api/product-cost`, so the app's own sales request fails and shows an "API error 503" banner there. The real app doesn't show it, and the phone screenshots hide it. For the same reason, the channel P&L shots show that banner below the header; only the header is being compared.
+
+### Decisions taken without Suraj
+1. **"Sub-cat · 2":** the shared `SearchableMultiSelect` always adds " selected", so I gave it one optional prop, `selectedText`. Without it, the text is exactly as before, so Inventory Health and other pages are unchanged; a unit test checks the default text. Only Product Cost passes it.
+2. **Row component:** the SKU cost, movement, savings and shipment rows use the Inventory cost pattern (own row + `FullScreenList` `renderRow` + `BottomSheet`), not `MobileRankedList`. Its `RankedRow` has a rank number and bar, which doesn't match the mockup's three-line rows.
+3. **No dashed previous-period line:** the previous period for Apr–Oct 2026 would be Sep 2025–Mar 2026, and there is no purchase data before April 2026.
+4. **Import tiles:** the laptop's 6 tiles (Goods, Landed ÷ goods, Duty %, Freight + CHA %, Pending, Flagged). The spec also lists "SKUs", but the laptop has no SKUs tile on Import and the grid must stay even.
+5. **Non-% changes:** "SKUs costed" shows ▲193 (the laptop's +193) and "Not in COGS" shows "14 gaps". For this, `KpiTile` / `MasterTrendCard` get an optional `deltaText` (other pages unchanged).
+6. **Month pill:** shortened to "Apr–Oct" on this page (year dropped when both months are in the same year) so "Product Cost ▾  Overall" fits. Other ranges keep the usual format.
+7. **Grey tile labels:** sentence case ("Value bought", "Units sold 60d") so they aren't cut at 360 px; uppercase didn't fit three across.
+8. **Paise kept:** ₹/unit values keep paise as on the laptop (₹294.49); the mockup had rounded them.
+9. **Tablets (769–1023 px)** keep the laptop top bar (as Inventory), with a source / filter bar on the page. At 820 px, that top bar's "Preview" pill sits under the "live" pill. This was already the case before and was not changed.
+10. **Import Data health** on the phone has no reconciliation card (its content is a wide table); the gap types are all there.
+11. **Phone ⋯ menu:** the Preview note plus Send feedback. Excel download stays on the laptop.
+12. **Switching to P&L** from Product Cost goes to `/pnl/all`, as the old ‹ back button did.
+13. **Tap targets in two shared components** are unchanged because they are the same on every phone page: the trend card's ⓘ / ⋯ (28–30 px) and `SegmentToggle` tabs (32 px inside a 36 px group).
+
+### Left / follow-ups
+- The SKU sheet shows the laptop drawer's purchase-lines table, which wraps a lot at 390 px; it is readable but tight. A phone layout for it (one line per purchase) would be a small follow-up.
+- Chip rows scroll sideways when they don't fit (e.g. "Source ▾" at 390 px), as on Inventory.
+- NavAI: nothing to update. The connector has no Product Cost reference and no metric logic changed; the P&L header change is display only.
