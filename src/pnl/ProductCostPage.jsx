@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
-import { kpis, movement, margin, newVsCurrent, monthLabel, addMonths, basisOf, packBasisLabel, composition, valueBought, whereOf } from './productCostViews.js'
+import { kpis, movement, margin, newVsCurrent, monthLabel, addMonths, basisOf, packBasisLabel, composition, boughtByMonth, whereOf } from './productCostViews.js'
 import { pctTxt, total, signedPct } from './productCostFmt.js'
 import { usePcPage } from './usePcPage.js'
 import { TK, aspOf, ptsTxt, toneOf } from './pcDefs.jsx'
@@ -119,8 +119,8 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
     { label: `COGS / unit vs ${mon3(addMonths(d.endMonth, -1))}`, value: endPartial || k.avgCogs.delta == null ? '—' : signedPct(k.avgCogs.delta), spark: last7('avgCogs'), sub: `${k.avgCogs.n.toLocaleString('en-IN')} SKUs, by sales`, partial: partialTag },
     { label: 'COGS % of price', value: pctTxt(k.cogsPct.value), delta: pctD == null ? null : ptsTxt(pctD), tone: toneOf(pctD, { invert: true }), spark: last7('cogsPct'), sub: 'Sales-weighted, 60 days' },
     { label: 'SKUs costed', value: k.skus.value.toLocaleString('en-IN'), delta: skusD == null ? null : `${skusD >= 0 ? '+' : '−'}${Math.abs(skusD).toLocaleString('en-IN')}`, tone: 'neutral', spark: last7('skus'), sub: p.filtered ? 'In the filter' : `of ${(d.bomSold?.sold || 0).toLocaleString('en-IN')} SKUs sold` },
-    { label: 'Value mapped', value: pctTxt(k.mapped.value), delta: mapD == null ? null : ptsTxt(mapD), tone: toneOf(mapD), spark: last7('mapped'), sub: p.filtered ? 'All purchases (no filter)' : 'Purchase ₹ matched' },
-    { label: 'Not in COGS', value: total(atStake), delta: `${cards.length} gaps`, tone: cards.length ? 'bad' : 'neutral', sub: 'See Data health below', onClick: () => p.scrollTo('pc-gaps') },
+    { label: 'Value mapped', value: pctTxt(k.mapped.value), delta: mapD == null ? null : ptsTxt(mapD), tone: toneOf(mapD), spark: last7('mapped'), sub: p.filtered ? 'All purchases' : 'Purchase ₹ matched', notFiltered: p.filtered },
+    { label: 'Not in COGS', value: total(atStake), delta: `${cards.length} gaps`, tone: cards.length ? 'bad' : 'neutral', sub: p.filtered ? 'All purchases' : 'See Data health below', notFiltered: p.filtered, onClick: () => p.scrollTo('pc-gaps') },
   ]
 
   // Needs attention: headline + grey sub-line + value; same end month as the KPI tiles, other scopes say so.
@@ -152,15 +152,18 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
   }
 
   const label = m => `${monthLabel(m)}${cov(m).partial ? '*' : ''}`
-  // Filtered: domestic ₹ and import landed ₹ of the filtered rows (Overall rows split by dq × dRate / iq × iRate).
-  const domPart = r => (!isAll ? valueBought(r) : r.dq != null ? r.dq * (r.dRate || 0) : r.src === 'domestic' ? r.spend || 0 : 0)
-  const impPart = r => (r.iq != null ? r.iq * (r.iRate || 0) : r.src === 'import' ? r.spend || 0 : 0)
-  const spendRows = fRows ? d.range.map(m => { const at = fRows.filter(r => r.m === m); return { key: m, label: label(m), parts: [
-    ['Domestic', at.reduce((a, r) => a + domPart(r), 0), TK.green], ...(isAll ? [['Import (landed)', at.reduce((a, r) => a + impPart(r), 0), TK.green3]] : [])] } }) : d.spendByMonth.map(x => ({ key: x.m, label: label(x.m), parts: [
-    ['Domestic', x.domestic || 0, TK.green],
-    ...(isAll ? [['Import (landed)', x.import || 0, TK.green3]] : []),
-    ['Not in COGS', (x.unmappedDomestic || 0) + (isAll ? x.unmappedImport || 0 : 0) + (x.excludedDomestic || 0), TK.beige],
-  ] }))
+  // Mapped part of each bar on the SKU table's basis (Value bought: charges as linked to each SKU), so the end month's
+  // Domestic + Import equals the Purchase spend tile and the table total. Unfiltered: the server's boughtByMonth over every
+  // row, plus "Not in COGS" (unmapped, buy-backs) from spendByMonth. Filtered: the filtered rows, mapped only.
+  const bbm = fRows ? boughtByMonth(fRows, d.range, source) : d.boughtByMonth || boughtByMonth(p.rowsAll, d.range, source)
+  const spendRows = bbm.map(x => {
+    const sp = d.spendByMonth.find(y => y.m === x.m) || {}
+    return { key: x.m, label: label(x.m), parts: [
+      ['Domestic', x.domestic || 0, TK.green],
+      ...(isAll ? [['Import (landed)', x.import || 0, TK.green3]] : []),
+      ...(fRows ? [] : [['Not in COGS', (sp.unmappedDomestic || 0) + (isAll ? sp.unmappedImport || 0 : 0) + (sp.excludedDomestic || 0), TK.beige]]),
+    ] }
+  })
   const compParts = [['product', 'Product', TK.green], ...(isAll ? [['duties', 'Import duty', TK.green2], ['freight', 'Freight + CHA', TK.green3]] : []), ['packaging', 'Packaging', TK.green4], ['dexp', 'Direct expense', TK.gold]]
   const compRows = series.filter(x => x.comp).map(x => ({ key: x.m, label: label(x.m), totalText: '', parts: compParts.map(c => [c[1], x.comp[c[0]] || 0, c[2]]) }))
 
@@ -169,7 +172,7 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
       <KpiTiles tiles={tiles} />
       <DRow cols="minmax(0, 2fr) minmax(0, 1fr)" className="pc-row2">
         <DCard title="Where the money goes"
-          note={`${money === 'source' ? `Purchase spend by month, ₹ Cr · ${isAll ? 'domestic at purchase rate, import at landed cost' : 'domestic at purchase rate'}` : 'Share of COGS by part, sales-weighted'}${fRows ? ` · filtered, SKU-mapped purchases only${p.everyRows ? '' : ' · loading every month…'}` : ''}${loading ? ' · refreshing…' : ''}`}
+          note={`${money === 'source' ? `Purchase spend by month, ₹ Cr · ${isAll ? 'domestic at purchase rate, import landed with charges linked to each SKU (as the SKU table)' : 'domestic at purchase rate (as the SKU table)'}` : 'Share of COGS by part, sales-weighted'}${fRows ? ` · filtered, SKU-mapped purchases only${p.everyRows ? '' : ' · loading every month…'}` : ''}${loading ? ' · refreshing…' : ''}`}
           action={<Seg value={money} onChange={setMoney} options={[['source', 'Spend by source'], ['comp', 'Cost build-up']]} />}>
           {money === 'source' ? <>
             <DLegend items={[['Domestic', TK.green], ...(isAll ? [['Import (landed)', TK.green3]] : []), ...(fRows ? [] : [['Not in COGS (unmapped, buy-backs)', TK.beige]])]} />

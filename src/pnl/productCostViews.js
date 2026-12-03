@@ -279,6 +279,23 @@ export const grossProfit60 = (r, s) => (units60(s) > 0 ? (s.rev60 || 0) - (r.cog
 // value (goods + duty + freight + CHA). Overall rows already carry it as spend (domestic ₹ + import landed ₹); Import rows
 // carry goods only as spend, so qty × landed. Months with no purchase (carried forward) have no qty → 0.
 export const valueBought = r => (r.landed != null ? (r.qty || 0) * r.landed : r.spend ?? (r.qty || 0) * (r.rate || 0))
+// Value bought split into [domestic ₹, import landed ₹]. Overall rows: import = iq × iRate (landed rate), domestic = the
+// rest, so the two always add up to valueBought. Import tab rows: all import; Domestic tab rows: all domestic.
+export function boughtSplit(r, source) {
+  const v = valueBought(r)
+  if (source === 'import') return [0, v]
+  if (source === 'domestic') return [v, 0]
+  const imp = r.iq != null ? Math.min(v, r.iq * (r.iRate || 0)) : r.src === 'import' ? v : 0
+  return [v - imp, imp]
+}
+// Value bought per month, on the table's basis: [{ m, domestic, import, total }] (the "Where the money goes" bars).
+export function boughtByMonth(rows, months, source) {
+  return months.map(m => {
+    let dom = 0, imp = 0
+    for (const r of rows) if (r.m === m) { const [a, b] = boughtSplit(r, source); dom += a; imp += b }
+    return { m, domestic: dom, import: imp, total: dom + imp }
+  })
+}
 export function groupStats(list, skus) {
   let qty = 0, value = 0, rev60 = 0, sold60 = 0, gp60 = 0, over50 = 0, cogsW = 0, uAll = 0, aspW = 0, pctNum = 0, pctDen = 0, dNum = 0, dDen = 0, gNum = 0, gDen = 0, curW = 0, curU = 0
   const split = { product: 0, extras: 0, pack: 0, dexp: 0 }

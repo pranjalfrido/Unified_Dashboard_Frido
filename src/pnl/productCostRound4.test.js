@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { boughtCode, srcRangeOf, sourceOf, groupSourceOf, sourceRank, filterRows, kpis, valueBought, movementAll, movementBySub, savingsBySub, whereOf } from './productCostViews.js'
+import { boughtCode, srcRangeOf, sourceOf, groupSourceOf, sourceRank, filterRows, kpis, valueBought, movementAll, movementBySub, savingsBySub, whereOf, boughtSplit, boughtByMonth } from './productCostViews.js'
 
 // Items 11, 15, 16, 18, 19 (docs/PRODUCT_COST_REPORT.md, "Round 4").
 describe('Source (item 11): sources bought from in the picked month range', () => {
@@ -123,5 +123,24 @@ describe('Cost movement and Vendor savings by sub-category (item 16)', () => {
     expect(by.map(x => x.sub)).toEqual(['Belts', 'Neck'])
     expect(by[0]).toMatchObject({ saving: 1400, n: 2, bestVendor: 'V3', lo: 10, hi: 25, cat: 'Orthotics' })
     expect(by[0].items.map(x => x.sku)).toEqual(['B', 'A'])
+  })
+})
+
+describe('Where the money goes on the Value bought basis (final polish 1)', () => {
+  it('splits each row into domestic + import that add up to Value bought; the end month bar equals the spend tile', () => {
+    const rows = [
+      { k: 'A', m: '2026-10', qty: 10, dq: 10, spend: 1000, src: 'domestic', cogs: 1 },
+      { k: 'B', m: '2026-10', qty: 6, dq: 2, iq: 4, dRate: 100, iRate: 250, spend: 1200, src: 'both', cogs: 1 },
+      { k: 'C', m: '2026-10', qty: 3, iq: 3, iRate: 300, spend: 900, src: 'import', cogs: 1 },
+      { k: 'D', m: '2026-10', qty: 0, src: 'domestic', rb: 'carried', cogs: 1 },
+      { k: 'A', m: '2026-09', qty: 5, dq: 5, spend: 400, src: 'domestic', cogs: 1 },
+    ]
+    for (const r of rows) { const [a, b] = boughtSplit(r, 'overall'); expect(a + b).toBeCloseTo(valueBought(r), 9) }
+    expect(boughtSplit(rows[1], 'overall')).toEqual([200, 1000])
+    const bars = boughtByMonth(rows, ['2026-09', '2026-10'], 'overall')
+    expect(bars[1]).toEqual({ m: '2026-10', domestic: 1200, import: 1900, total: 3100 })
+    expect(bars[1].total).toBe(kpis(rows, {}, [], '2026-10', 0).spend.value)
+    expect(boughtSplit({ qty: 2, landed: 50 }, 'import')).toEqual([0, 100])
+    expect(boughtSplit({ qty: 2, spend: 80 }, 'domestic')).toEqual([80, 0])
   })
 })

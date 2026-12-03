@@ -223,6 +223,11 @@ describe('Product Cost Analysis page', () => {
     const sku = downloads[0].rows.find(r => r.Level === 'SKU' && r.SKU === 'FR-CH1')
     expect(sku.Category).toBe('Furniture'); expect(sku['Sub-category']).toBe('Chairs')
     expect(sku).toHaveProperty('ASP ex-GST'); expect(sku).toHaveProperty('COGS % of price')
+    // total row: Sales 60d = Σ of the SKUs shown (chair ₹1,000 + belt ₹900)
+    const { total } = await import('./productCostFmt.js')
+    const head = [...el.querySelectorAll('.pc-skus-box [role=row]:first-child button')].map(b => b.textContent.replace(/[ ▾▴]+$/, ''))
+    const cell = el.querySelector('.pc-total-row').children[head.indexOf('Sales 60d')]
+    expect(cell.textContent).toBe(total(1900))
     act(() => root.unmount())
   })
   it('naming (item 15): no SKU-master product name anywhere: tabs, groups expanded, drawers, tooltips, Excel exports', async () => {
@@ -277,6 +282,8 @@ describe('Product Cost Analysis page', () => {
       if (option) await act(async () => { opts.find(o => o.textContent.endsWith(option)).click() })
       return { panel, opts: opts.map(o => o.textContent.replace('✓', '')) }
     }
+    expect(slicer('Category').parentElement.style.width).toBe('172px') // wider than Inventory Health's, passed in
+    expect(el.querySelectorAll('.pc-kpi-nf')).toHaveLength(0) // no "not filtered" tag without a filter
     const { panel } = await pick('Category', 'Furniture')
     await act(async () => { [...panel.querySelectorAll('button')].find(b => b.textContent.startsWith('Apply')).click() })
     expect(el.querySelector('.pc-filtered').textContent).toContain('Category: Furniture')
@@ -284,6 +291,10 @@ describe('Product Cost Analysis page', () => {
     // the whole page follows: SKU table, KPI tiles
     expect(text(el.querySelector('.pc-sku-count'))).toMatch(/^1 SKUs/)
     expect([...el.querySelectorAll('.pc-kpi')].find(c => c.textContent.includes('SKUs costed')).textContent).toMatch(/SKUs costed1/)
+    // tiles the filter can't reach: greyed value + "not filtered" tag (Value mapped, Not in COGS only)
+    const nf = [...el.querySelectorAll('.pc-kpi')].filter(c => c.querySelector('.pc-kpi-nf'))
+    expect(nf.map(c => c.children[0].textContent)).toEqual(['Value mapped', 'Not in COGS'])
+    expect(nf[0].querySelector('.pc-kpi-value').style.color).toBe('rgb(123, 132, 127)')
     // sub-category choices follow the picked category
     const sub = await pick('Sub-category')
     expect(sub.opts).toEqual(['Chairs'])

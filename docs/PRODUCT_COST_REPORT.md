@@ -1129,3 +1129,40 @@ Answers from Suraj: keep the "ï¿½" fix; item 17 stays as Units sold + Gross p
 | BigQuery | none (fixture) |
 | NavAI | no change needed: the connector has no Product Cost endpoint, metric or test question |
 | Screenshots | `docs/product-cost/screens/`: `ui-<tab>-<1920/1536/1366/1280>-first.png`, `ui-<tab>-<1920/1366>-full.png`, `ui-<tab>-375-first.png`, `ui-overall-<1920/1366>-subcategory-expanded.png`, `ui-overall-<1920/1366>-filtered.png`, `ui-loading-1366.png` |
+
+## Final polish (3 Dec 2026)
+
+### 1. "Where the money goes" on the Value bought basis
+- The bars' mapped part (Domestic + Import) now uses the SKU table's basis: domestic at purchase value, import landed with the charges linked to each SKU. The server sends `boughtByMonth` ([{ m, domestic, import, total }], from every row of the range; `boughtSplit` / `boughtByMonth` in `productCostViews.js`). "Not in COGS" (unmapped, buy-backs) is unchanged and still stacked on top when no filter is on.
+
+| Overall, Oct 26 | ₹ |
+|---|---|
+| Chart bar, mapped part (Domestic ₹14.3964 Cr + Import ₹4.7833 Cr) | **₹19.1797 Cr** |
+| Purchase spend tile | **₹19.1797 Cr** |
+| SKU table total row, Value bought | **₹19.1797 Cr** |
+| (Before this change, the bar's mapped part was ₹19.2799 Cr) | |
+
+- Domestic, Nov 26: bar ₹7.9965 Cr = tile ₹7.9965 Cr = table ₹7.9965 Cr (unchanged: domestic has no linked charges).
+- Browser check: the October bar's tooltip reads Domestic ₹14.40 Cr + Import (landed) ₹4.78 Cr = ₹19.18 Cr = the tile.
+
+### 2. Filter button width
+- `SearchableMultiSelect` gets `width={172}` from this page (height 30). The shared component and Inventory Health are unchanged. 156 px and 164 px were tried first: at 156 the label was visibly cut ("Category · 2 select…"), and at 164 it was 1 px short. 172 leaves 135 px for a 121 px label.
+- To keep one line at 1366, the search box is narrower (124 px) with the placeholder "SKU or category" (it was cut before); its accessible label still says "Search SKU, sub-category or category".
+- Checked at 1920, 1536, 1366 and 1280: one line, Download Excel last. "Sub-category · 2 selected" (about 145 px) still ends in "…" at this width; only Category was asked for.
+
+### 3. SKU table total row
+- Sales 60d total added: Σ Sales 60d of the SKUs shown (filters, chips and search applied), next to Units sold and Gross profit.
+
+### 4. Tiles a filter can't reach
+- With a filter on, Value mapped and Not in COGS have a grey value, a grey change pill, a small "not filtered" tag and the caption "All purchases". The tag's tooltip explains why: purchases not mapped to a SKU have no category or vendor. With no filter, the tiles look as before.
+
+### Checks (final polish)
+| Check | Result |
+|---|---|
+| Tests | **199 / 199** (new: bar split adds up to Value bought and the end-month bar = the tile; Sales 60d total; "not filtered" tags only on those two tiles, greyed; slicer width 172) |
+| Build / lint (changed files) | pass / clean |
+| Layout `check.mjs`, 3 tabs × 1920, 1536, 1366, 1280 | **169 / 169** (slicers 172 × 30, one line, second bar one row) |
+| Scroll `scrollcheck.mjs`, 3 tabs × 1920, 1366 | **42 / 42** |
+| Filters `filtercheck.mjs`, 1366 and 1920 | **18 / 18** each (adds: end-month bar = tile; two "not filtered" tiles greyed; "Category · 2 selected" fits, measured from the real text width; search placeholder not cut; one line with two picks) |
+| BigQuery | none (fixture) |
+| Screenshots | re-taken: `ui-<tab>-<1920/1366>-first/full.png`, `ui-overall-<1920/1366>-filtered.png` (Pillows + Combo), `ui-<tab>-<1536/1280>-first.png`, `ui-overall-<1920/1366>-subcategory-expanded.png` |

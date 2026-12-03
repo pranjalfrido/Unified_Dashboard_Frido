@@ -42,8 +42,9 @@ export function PcCalculated({ at }) {
 
 // ── Second bar: source tabs + filters + search + Download Excel ───────────────
 // Filters: the app's SearchableMultiSelect (src/inventory/theme.jsx, as on Inventory Health), same size as Inventory
-// Health's slicers (122 × 30). They apply to the whole page; the picks show in the "Filtered:" strip under the bar.
-const SLICER = { width: 122, height: 30 }
+// Health's slicer height (30); width 172 (passed in, the component is unchanged) so "Category · 2 selected" fits. They
+// apply to the whole page; the picks show in the "Filtered:" strip under the bar.
+const SLICER = { width: 172, height: 30 }
 export function SecondBar({ tab, onSub, counts = {}, p, onExport }) {
   const f = p?.f
   return (
@@ -66,7 +67,7 @@ export function SecondBar({ tab, onSub, counts = {}, p, onExport }) {
         <SearchableMultiSelect label="Vendor" options={p.vendors} selected={asList(f.vendor)} onChange={v => p.setFilter('vendor', v)} {...SLICER} />
         <label style={{ display: 'flex', alignItems: 'center', border: `1px solid ${TK.line2}`, borderRadius: 8, padding: '0 10px', background: TK.card, height: SLICER.height, boxSizing: 'border-box' }}>
           <span style={{ position: 'absolute', left: -9999 }}>Search</span>
-          <input type="search" placeholder="Search SKU or category" value={f.search} onChange={e => p.setFilter('search', e.target.value)} style={{ border: 'none', outline: 'none', ...F(400, 12.5), width: 168, padding: 0, background: 'transparent', color: TK.ink }} />
+          <input type="search" placeholder="SKU or category" aria-label="Search SKU, sub-category or category" value={f.search} onChange={e => p.setFilter('search', e.target.value)} style={{ border: 'none', outline: 'none', ...F(400, 12.5), width: 124, padding: 0, background: 'transparent', color: TK.ink }} />
         </label>
         {onExport && <button type="button" disabled={p.exporting} onClick={onExport} style={{ ...F(600, 12.5), border: 'none', background: TK.green, color: '#fff', borderRadius: 8, padding: '0 14px', height: SLICER.height, cursor: p.exporting ? 'wait' : 'pointer', whiteSpace: 'nowrap' }}>{p.exporting ? 'Preparing Excel…' : 'Download Excel'}</button>}
       </div>}
@@ -219,10 +220,13 @@ export function KpiTiles({ tiles }) {
             style={{ background: TK.card, border: `1px solid ${TK.border}`, borderRadius: 14, padding: '14px 12px', display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'left', cursor: t.onClick ? 'pointer' : 'default', fontFamily: TK.text, minWidth: 0 }}>
             <div style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '.03em', textTransform: 'uppercase', color: TK.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.label}</div>
             <div style={{ display: 'flex', alignItems: 'baseline', columnGap: 6, rowGap: 4, flexWrap: 'wrap', minWidth: 0 }}>
-              <span style={{ ...F(700, 26, TK.display), fontSize: 'clamp(19px, 1.6vw, 26px)', ...NUM, letterSpacing: '-.02em', color: TK.ink, whiteSpace: 'nowrap' }}>{t.value}</span>
-              {t.delta && <span className="pc-kpi-delta" style={{ fontSize: 11.5, fontWeight: 600, color: pill[0], background: pill[1], borderRadius: 999, padding: '1px 5px', whiteSpace: 'nowrap', ...NUM }}>{t.delta}</span>}
+              <span className="pc-kpi-value" style={{ ...F(700, 26, TK.display), fontSize: 'clamp(19px, 1.6vw, 26px)', ...NUM, letterSpacing: '-.02em', color: t.notFiltered ? TK.faint : TK.ink, whiteSpace: 'nowrap' }}>{t.value}</span>
+              {t.delta && <span className="pc-kpi-delta" style={{ fontSize: 11.5, fontWeight: 600, color: t.notFiltered ? TK.faint : pill[0], background: t.notFiltered ? TK.chip : pill[1], borderRadius: 999, padding: '1px 5px', whiteSpace: 'nowrap', ...NUM }}>{t.delta}</span>}
             </div>
-            <div style={{ fontSize: 12, color: t.partial ? TK.amber : TK.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.partial || t.sub}</div>
+            {/* A tile the page filters can't reach (purchases with no SKU): greyed value and a "not filtered" tag. */}
+            <div style={{ fontSize: 12, color: t.partial ? TK.amber : TK.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {t.notFiltered && <span className="pc-kpi-nf" title="Purchases not mapped to a SKU have no category or vendor, so this number covers all purchases" style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '.02em', color: TK.ink2, background: TK.chip, border: `1px solid ${TK.line2}`, borderRadius: 4, padding: '0 5px', marginRight: 6 }}>not filtered</span>}
+              {t.partial || t.sub}</div>
             <Spark values={t.spark || []} />
           </El>
         )
@@ -454,7 +458,7 @@ export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions
   const sortLabel = { sales: 'sales (60 days)', cogs: 'COGS / unit', asp: 'ASP', pct: 'COGS % of price', dPct: 'change vs last month', gap: 'gap vs P&L', qty: 'quantity', product: 'SKU code', src: 'source' }[sort.k] || 'the chosen column'
   const nGroups = view === 'sku' ? null : tree.length
   // Totals of the SKUs shown (filters, chips and search applied): the sticky row under the header.
-  const totals = useMemo(() => filtered.reduce((a, r) => { const sk = skus[r.k]; return { qty: a.qty + (r.qty || 0), value: a.value + valueBought(r), units: a.units + units60(sk), gp: a.gp + (grossProfit60(r, sk) ?? 0) } }, { qty: 0, value: 0, units: 0, gp: 0 }), [filtered, skus])
+  const totals = useMemo(() => filtered.reduce((a, r) => { const sk = skus[r.k]; return { qty: a.qty + (r.qty || 0), value: a.value + valueBought(r), units: a.units + units60(sk), sales: a.sales + (sk?.rev60 || 0), gp: a.gp + (grossProfit60(r, sk) ?? 0) } }, { qty: 0, value: 0, units: 0, sales: 0, gp: 0 }), [filtered, skus])
   const flat = useMemo(() => { const out = []; const walk = (ns, depth) => ns.forEach(n => { out.push([n, depth]); if (n.type === 'group' && open.has(n.key)) walk(n.children, depth + 1) }); walk(tree, 0); return out }, [tree, open])
   const [shownN, onBoxScroll] = useProgressive(flat.length, `${view}|${chip}|${srcF}|${sort.k}|${sort.dir}|${month}|${rows.length}`)
   // Rows are memoised: loading the next batch of rows while scrolling renders only the new rows.
@@ -490,7 +494,7 @@ export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions
               {c.label}{sort.k === c.k ? (sort.dir === 'desc' ? ' ▾' : ' ▴') : ''}</button>)}
           </div>
           <div role="row" className="pc-total-row" style={{ ...grid, position: 'sticky', top: 38, zIndex: 1, background: TK.card, minHeight: 36, borderBottom: `1px solid ${TK.line2}`, fontSize: 13, fontWeight: 700 }}>
-            {visible.map(c => <div key={c.k} style={{ ...(c.right ? r0 : {}), minWidth: 0, whiteSpace: 'nowrap' }}>{c.k === 'product' ? <>Total <span style={{ fontWeight: 500, color: TK.muted }}>· {filtered.length.toLocaleString('en-IN')} SKUs shown</span></> : c.k === 'qty' ? (totals.qty ? fmtQty(totals.qty) : '—') : c.k === 'value' ? (totals.value > 0 ? total(totals.value) : '—') : c.k === 'units' ? (totals.units ? fmtQty(totals.units) : '—') : c.k === 'gp' ? (totals.units ? <span style={{ color: totals.gp < 0 ? TK.red : TK.ink }}>{totals.gp < 0 ? '−' : ''}{total(Math.abs(totals.gp))}</span> : '—') : null}</div>)}
+            {visible.map(c => <div key={c.k} style={{ ...(c.right ? r0 : {}), minWidth: 0, whiteSpace: 'nowrap' }}>{c.k === 'product' ? <>Total <span style={{ fontWeight: 500, color: TK.muted }}>· {filtered.length.toLocaleString('en-IN')} SKUs shown</span></> : c.k === 'qty' ? (totals.qty ? fmtQty(totals.qty) : '—') : c.k === 'value' ? (totals.value > 0 ? total(totals.value) : '—') : c.k === 'units' ? (totals.units ? fmtQty(totals.units) : '—') : c.k === 'sales' ? (totals.sales ? total(totals.sales) : '—') : c.k === 'gp' ? (totals.units ? <span style={{ color: totals.gp < 0 ? TK.red : TK.ink }}>{totals.gp < 0 ? '−' : ''}{total(Math.abs(totals.gp))}</span> : '—') : null}</div>)}
           </div>
           {flat.slice(0, shownN).map(([n, depth]) => (n.type === 'sku'
             ? <SkuRowView key={`${n.key}-${depth}`} r={n.r} depth={depth} visible={visible} grid={grid} s={skus[n.r.k]} picked={pickedKey === n.r.k} onRow={onRowStable} />

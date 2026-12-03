@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { getBQ } from './_bq.js'
 import { computeDomestic, detailFor, addMonths } from './_productCostCalc.js'
 import { computeImport, detailImport, computeOverall, detailOverall } from './_importCostCalc.js'
-import { kpis, composition, srcRangeOf } from '../src/pnl/productCostViews.js'
+import { kpis, composition, srcRangeOf, boughtByMonth } from '../src/pnl/productCostViews.js'
 
 // P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md). Read-only: computes COGS per SKU per month on request
 // from the purchase ledgers (domestic, import, packaging), the Tally-name → SKU mapping (BigQuery, the master), the
@@ -255,7 +255,7 @@ export function summaryOf(calc, endMonth, source) {
   for (const s of Object.values(skus)) if (s.sub) subs.set(s.sub, s.cat || null)
   return cleanNames({ ...rest, ...rowsFor(calc, rowMonths), rowMonths,
     gapCounts: Object.fromEntries(Object.entries(gaps).map(([k, v]) => [k, Array.isArray(v) ? v.length : 0])),
-    gapCards: gapCards(gaps), noBomBySub: noBomBySub(gaps.noBom || []), kpiSeries: kpiSeries(calc), srcRange: srcRangeOf(calc.rows, src),
+    gapCards: gapCards(gaps), noBomBySub: noBomBySub(gaps.noBom || []), kpiSeries: kpiSeries(calc), srcRange: srcRangeOf(calc.rows, src), boughtByMonth: boughtByMonth(calc.rows, calc.range, src),
     facets: { cats: [...new Set(Object.values(skus).map(s => s.cat).filter(Boolean))].sort(), subs: [...subs].map(([sub, cat]) => ({ sub, cat })).sort((a, b) => a.sub.localeCompare(b.sub)) } })
 }
 
