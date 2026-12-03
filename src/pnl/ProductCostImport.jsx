@@ -33,24 +33,29 @@ export default function ImportView({ range, onEnd, tab, onSub }) {
   const pts = (a, b) => (endPartial || a == null || b == null ? null : a - b)
   const j = d.journals || {}
   const tiles = [
-    { label: `Goods spend · ${monthLabel(d.endMonth)}`, value: total(cur.goods), delta: dl(cur.goods, prevM?.goods), invert: true, spark: ser(x => x.goods), sub: `${cur.shipments || 0} shipments · $ × invoice rate`, partial: endPartial ? 'partial month' : null },
+    { label: `Goods spend · ${monthLabel(d.endMonth)}`, value: total(cur.goods), delta: dl(cur.goods, prevM?.goods), neutral: true, spark: ser(x => x.goods), sub: `${cur.shipments || 0} shipments · $ × invoice rate`, partial: endPartial ? 'partial month' : null },
     { label: 'Landed ÷ goods', value: ratio(cur.landed, cur.goods) ? `${ratio(cur.landed, cur.goods).toFixed(3)}×` : '—', delta: dl(ratio(cur.landed, cur.goods), ratio(prevM?.landed, prevM?.goods)), invert: true, spark: ser(x => ratio(x.landed, x.goods)), sub: 'Goods + duty + freight + CHA' },
     { label: 'Duty % of goods', value: pctTxt(ratio(cur.duty, cur.goods)), delta: pts(ratio(cur.duty, cur.goods), ratio(prevM?.duty, prevM?.goods)), deltaPts: true, invert: true, spark: ser(x => ratio(x.duty, x.goods)), sub: 'CD + SWS + CAIDC + Cess' },
     { label: 'Freight + CHA % of goods', value: pctTxt(ratio((cur.freight || 0) + (cur.cha || 0), cur.goods)), delta: pts(ratio((cur.freight || 0) + (cur.cha || 0), cur.goods), ratio((prevM?.freight || 0) + (prevM?.cha || 0), prevM?.goods)), deltaPts: true, invert: true, spark: ser(x => ratio(x.freight + x.cha, x.goods)), sub: j.included ? 'Includes forwarder Journals' : 'Journals excluded' },
-    { label: 'Shipments pending charges', value: (cur.pending || 0).toLocaleString('en-IN'), spark: ser(x => x.pending), sub: `of ${cur.shipments || 0} · cost provisional`, onClick: () => { const c = (d.gapCards || []).find(x => x.key === 'pending'); if (c) p.openGap(c) } },
-    { label: 'Flagged links', value: (cur.flagged || 0).toLocaleString('en-IN'), spark: ser(x => x.flagged), sub: `charge > ${Math.round(d.settings.flagPct * 100)}% of goods · ${d.gapCounts?.flagged || 0} in all`, onClick: () => { const c = (d.gapCards || []).find(x => x.key === 'flagged'); if (c) p.openGap(c) } },
+    { label: 'Shipments pending charges', value: (cur.pending || 0).toLocaleString('en-IN'), spark: ser(x => x.pending), sub: `of ${cur.shipments || 0} in ${monthLabel(d.endMonth)} · cost provisional`, onClick: () => { const c = (d.gapCards || []).find(x => x.key === 'pending'); if (c) p.openGap(c) } },
+    { label: 'Shipments with flagged links', value: (cur.flagged || 0).toLocaleString('en-IN'), spark: ser(x => x.flagged), sub: `charge > ${Math.round(d.settings.flagPct * 100)}% of goods · ${d.gapCounts?.flagged || 0} links in all months`, onClick: () => { const c = (d.gapCards || []).find(x => x.key === 'flagged'); if (c) p.openGap(c) } },
   ]
 
   const cards = d.gapCards || []
   const card = key => cards.find(c => c.key === key)
+  // Needs attention: the same end month as the KPI tiles; anything over another period says so.
+  const endM = monthLabel(d.endMonth), rangeL = `${monthLabel(d.startMonth)} – ${endM}`
+  const pendEnd = d.shipments.filter(s => s.date.slice(0, 7) === d.endMonth && s.status === 'pending')
   const att = []
-  const pend = card('pending'); if (pend) att.push({ key: 'pend', tone: 'amber', text: <>{pend.count} shipments have no duty linked yet (cost provisional)</>, value: total(pend.value), onClick: () => p.openGap(pend) })
-  const fl = card('flagged'); if (fl) att.push({ key: 'flag', tone: 'amber', text: <>{fl.count} charge links are over {Math.round(d.settings.flagPct * 100)}% of the goods they cover</>, value: total(fl.value), onClick: () => p.openGap(fl) })
-  const un = card('unallocated'); if (un) att.push({ key: 'un', tone: 'amber', text: <>Charges not linked to any shipment ({un.count} lines)</>, value: total(un.value), onClick: () => p.openGap(un) })
+  const pend = card('pending')
+  if (cur.pending) att.push({ key: 'pend', tone: 'amber', text: <>{cur.pending} of {cur.shipments} shipments have no duty linked yet (cost provisional)</>, scope: endM, value: total(pendEnd.reduce((a, s) => a + s.goods, 0)), onClick: pend ? () => p.openGap(pend) : undefined })
+  const fl = card('flagged')
+  if (cur.flagged) att.push({ key: 'flag', tone: 'amber', text: <>{cur.flagged} shipments have a charge over {Math.round(d.settings.flagPct * 100)}% of their goods</>, scope: endM, value: '', onClick: fl ? () => p.openGap(fl) : undefined })
   const fx = (d.fxMonthly || []).find(x => x.m === d.endMonth)
-  if (fx && fx.impact != null && !endPartial) att.push({ key: 'fx', tone: fx.impact > 0 ? 'red' : undefined, text: <>Exchange rate {fx.roe?.toFixed(2)} vs {fx.prevRoe?.toFixed(2)} last month on ${Math.round(fx.usd).toLocaleString('en-IN')}</>, value: `${fx.impact > 0 ? '+' : '−'}${total(Math.abs(fx.impact))}` })
-  const zd = card('zeroDuty'); if (zd) att.push({ key: 'zd', text: <>{zd.count} SKUs carry no duty: confirm exemption</>, value: total(zd.value), onClick: () => p.openGap(zd) })
-  const um = card('unmappedImport'); if (um) att.push({ key: 'um', text: <>{um.count} import names not mapped to a SKU (left out of COGS)</>, value: total(um.value), onClick: () => p.openGap(um) })
+  if (fx && fx.impact != null && !endPartial) att.push({ key: 'fx', tone: fx.impact > 0 ? 'red' : undefined, text: <>Exchange rate {fx.roe?.toFixed(2)} vs {fx.prevRoe?.toFixed(2)} the month before, on ${Math.round(fx.usd).toLocaleString('en-IN')}</>, scope: endM, value: `${fx.impact > 0 ? '+' : '−'}${total(Math.abs(fx.impact))}` })
+  const un = card('unallocated'); if (un) att.push({ key: 'un', tone: 'amber', text: <>Charges not linked to any shipment ({un.count} lines)</>, scope: 'all uploaded months', value: total(un.value), onClick: () => p.openGap(un) })
+  const zd = card('zeroDuty'); if (zd) att.push({ key: 'zd', text: <>{zd.count} SKUs carry no duty: confirm exemption</>, scope: rangeL, value: total(zd.value), onClick: () => p.openGap(zd) })
+  const um = card('unmappedImport'); if (um) att.push({ key: 'um', text: <>{um.count} import names not mapped to a SKU (left out of COGS)</>, scope: 'all uploaded months', value: total(um.value), onClick: () => p.openGap(um) })
 
   const sheetRow = (r, sk) => {
     const s = sk[r.k] || {}
@@ -76,16 +81,20 @@ export default function ImportView({ range, onEnd, tab, onSub }) {
       <Drawer open={!!ship} onClose={() => setShip(null)} title={ship ? `${ship.voucher}` : ''} sub={ship ? `Shipment of ${fmtDate(ship.date)}` : ''}>{ship && <ShipmentDetail id={ship.id} base={{ startMonth: d.startMonth, endMonth: d.endMonth }} />}</Drawer>
       <Drawer open={recon} onClose={() => setRecon(false)} title="Linking quality and reconciliation" sub="Every uploaded row: ₹ linked by rule + unallocated = uploaded, to the paisa">
         <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-          <thead><tr>{['Ledger', 'Uploaded', 'L1', 'L2', 'L3', 'Unallocated', 'Check', 'Vouchers L1/L2/L3/none'].map((h, i) => <th key={h} style={{ ...th, textAlign: i ? 'right' : 'left' }}>{h}</th>)}</tr></thead>
-          <tbody>{d.linking.map(l => <tr key={l.ledger}><td style={{ ...td, whiteSpace: 'normal' }}>{l.ledger}</td><td style={{ ...td, textAlign: 'right' }}>{inr(l.uploaded)}</td><td style={{ ...td, textAlign: 'right' }}>{l.L1 == null ? '—' : total(l.L1)}</td><td style={{ ...td, textAlign: 'right' }}>{l.L2 == null ? '—' : total(l.L2)}</td><td style={{ ...td, textAlign: 'right' }}>{l.L3 == null ? '—' : total(l.L3)}</td><td style={{ ...td, textAlign: 'right' }}>{total(l.unallocated)}</td>
-            <td style={{ ...td, textAlign: 'right', color: Math.abs(l.check) < 0.01 ? C.green.tx : C.red.tx }}>{Math.abs(l.check) < 0.01 ? '✓ 0.00' : l.check}</td><td style={{ ...td, textAlign: 'right' }}>{l.part === 'goods' ? `${l.vouchers} shipments` : `${l.nL1}/${l.nL2}/${l.nL3}/${l.nNone}`}</td></tr>)}</tbody>
+          <thead><tr>{['Ledger', 'Uploaded ₹', 'Linked L1 · L2 · L3', 'Unallocated', 'Check'].map((h, i) => <th key={h} style={{ ...th, whiteSpace: 'normal', textAlign: i ? 'right' : 'left' }}>{h}</th>)}</tr></thead>
+          <tbody>{d.linking.map(l => <tr key={l.ledger}>
+            <td style={{ ...td, whiteSpace: 'normal' }}>{l.ledger}<div style={{ fontSize: 12, color: C.t3 }}>{l.part === 'goods' ? `${l.vouchers} shipments` : `vouchers ${l.nL1} / ${l.nL2} / ${l.nL3} / none ${l.nNone}`}</div></td>
+            <td style={{ ...td, textAlign: 'right' }}>{inr(l.uploaded)}</td>
+            <td style={{ ...td, textAlign: 'right', whiteSpace: 'normal' }}>{l.part === 'goods' ? '—' : <>{total(l.L1)}<div style={{ fontSize: 12, color: C.t3 }}>{total(l.L2)} · {total(l.L3)}</div></>}</td>
+            <td style={{ ...td, textAlign: 'right' }}>{total(l.unallocated)}</td>
+            <td style={{ ...td, textAlign: 'right', color: Math.abs(l.check) < 0.01 ? C.green.tx : C.red.tx }}>{Math.abs(l.check) < 0.01 ? '✓ 0.00' : l.check}</td></tr>)}</tbody>
         </table>
         <div style={{ fontSize: 12, color: C.t3, marginTop: 10 }}>{j.included ? 'Includes forwarder Journals (CHA / Freight booked as Journal vouchers).' : `Journals excluded: freight ${total(j.freight)}, CHA ${total(j.cha)}.`}</div>
       </Drawer>
     </>}>
-      <FilterRow f={p.f} setFilter={p.setFilter} cats={p.cats} subs={p.subs} vendors={p.vendors} right={<span style={{ fontSize: 12, color: C.t3 }}>Import · {monthLabel(d.startMonth)} – {monthLabel(d.endMonth)} · {j.included ? 'includes forwarder Journals' : 'Journals excluded'}{loading ? ' · refreshing…' : ''}</span>} />
+      <FilterRow f={p.f} setFilter={p.setFilter} cats={p.cats} subs={p.subs} vendors={p.vendors} right={<span style={{ fontSize: 12, color: C.t3 }}>{j.included ? 'Includes forwarder Journals' : 'Journals excluded'}{loading ? ' · refreshing…' : ''}</span>} />
       <KpiStrip tiles={tiles} />
-      <Row cols="minmax(0,2fr) minmax(0,1fr)" height={300}>
+      <Row cols="minmax(0,2fr) minmax(0,1fr)" height={330}>
         <PcCard title="Landed cost by month" note="By goods date · charges sit in the month of their goods">
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
             <Legend items={[['goods', 'Goods', C.acc], ['duty', 'Duty', C.blue.bd], ['freight', 'Freight', C.amber.bd], ['cha', 'CHA', C.acs]]} />

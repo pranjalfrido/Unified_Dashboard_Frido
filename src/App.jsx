@@ -5155,7 +5155,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       // P&L → Product Cost Analysis (admin-only): ‹ back to the channel P&L; the 4 source tabs, the month pill and the
       // filter icon come from the page (pcCtrl), like Logistics → Cost Analytics.
       const pc = pcCtrl
-      return H({ onBack: () => setPnlActiveTab('all'), backLabel: 'P&L', title: 'Product Cost', sub: 'P&L',
+      return H({ onBack: () => setPnlActiveTab('all'), backLabel: 'P&L', title: 'Product Cost',
         date: pc?.months?.length ? <HeaderMonthPill label={monthsLabel(pc.value, pc.months, { short: true })} onClick={pc.openMonths} /> : null,
         filter: pc?.openFilters ? <HeaderFilterIcon count={pc.filterCount || 0} onClick={pc.openFilters} /> : null,
         subTabs: [{ id: 'overall', label: 'Overall' }, { id: 'domestic', label: 'Domestic' }, { id: 'import', label: 'Import' }, { id: 'inhouse', label: 'In-house' }],

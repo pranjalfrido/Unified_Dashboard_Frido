@@ -255,25 +255,25 @@ function kpiSeries(calc) {
 // Gap cards: one per gap type, with the ₹ at stake and where it is fixed (sorted by ₹ on the page).
 const sumOf = (list, f) => (list || []).reduce((a, x) => a + (Number(f(x)) || 0), 0)
 const GAP_DEFS = [
-  ['unmappedDomestic', 'Unmapped Tally names: domestic', 'purchase', x => x.value, 'SKU mapping sheet'],
-  ['unmappedPackaging', 'Unmapped Tally names: packaging', 'purchase', x => x.value, 'SKU mapping sheet'],
-  ['unmappedImport', 'Unmapped Tally names: import', 'purchase', x => x.value, 'SKU mapping sheet'],
-  ['soldNoCost', 'Sold, no purchase cost', 'revenue', x => x.revenue60, 'Tally (purchase) / SKU mapping sheet'],
-  ['noBom', 'Sold with no packaging BOM', 'revenue', x => x.revenue60, 'Packaging BOM page'],
-  ['pkgNoCost', 'Packaging SKUs with no cost', 'none', () => 0, 'Packaging BOM page (master cost)'],
-  ['pkgNotInMaster', 'Packaging bought, not in master', 'purchase', x => x.spend, 'Packaging BOM page (master)'],
-  ['multiSku', 'Names mapped to two SKUs', 'none', () => 0, 'SKU mapping sheet'],
-  ['rateOutliers', 'Lines at an unusual rate', 'purchase', x => x.rate * x.qty, 'Tally'],
-  ['stockistExcluded', 'Excluded vendors (stockist buy-backs)', 'purchase', x => x.value, 'Accounts (vendor list in config)'],
-  ['unallocated', 'Import charges not linked', 'purchase', x => x.value, 'Accounts / earlier import export'],
-  ['flagged', 'Import links over 60% of goods', 'purchase', x => x.value, 'Accounts'],
-  ['partial', 'Import vouchers only partly linked', 'purchase', x => x.value - x.linked, 'Accounts'],
-  ['zeroDuty', 'Zero-duty import SKUs', 'purchase', x => x.goods, 'Accounts (confirm exemption)'],
-  ['pending', 'Import shipments, charges pending', 'purchase', x => x.goods, 'Accounts (duty bill)'],
+  ['unmappedDomestic', 'Unmapped Tally names: domestic', 'purchase', x => x.value, 'SKU mapping sheet', 'all uploaded months'],
+  ['unmappedPackaging', 'Unmapped Tally names: packaging', 'purchase', x => x.value, 'SKU mapping sheet', 'all uploaded months'],
+  ['unmappedImport', 'Unmapped Tally names: import', 'purchase', x => x.value, 'SKU mapping sheet', 'all uploaded months'],
+  ['soldNoCost', 'Sold, no purchase cost', 'revenue', x => x.revenue60, 'Tally (purchase) / SKU mapping sheet', 'sold in the last 60 days'],
+  ['noBom', 'Sold with no packaging BOM', 'revenue', x => x.revenue60, 'Packaging BOM page', 'sold in the last 60 days'],
+  ['pkgNoCost', 'Packaging SKUs with no cost', 'none', () => 0, 'Packaging BOM page (master cost)', 'packaging master and BOM today'],
+  ['pkgNotInMaster', 'Packaging bought, not in master', 'purchase', x => x.spend, 'Packaging BOM page (master)', 'all uploaded months'],
+  ['multiSku', 'Names mapped to two SKUs', 'none', () => 0, 'SKU mapping sheet', 'mapping sheet today'],
+  ['rateOutliers', 'Lines at an unusual rate', 'purchase', x => x.rate * x.qty, 'Tally', 'all uploaded months'],
+  ['stockistExcluded', 'Excluded vendors (stockist buy-backs)', 'purchase', x => x.value, 'Accounts (vendor list in config)', 'all uploaded months'],
+  ['unallocated', 'Import charges not linked', 'purchase', x => x.value, 'Accounts / earlier import export', 'all uploaded months'],
+  ['flagged', 'Import links over 60% of goods', 'purchase', x => x.value, 'Accounts', 'all uploaded months'],
+  ['partial', 'Import vouchers only partly linked', 'purchase', x => x.value - x.linked, 'Accounts', 'all uploaded months'],
+  ['zeroDuty', 'Zero-duty import SKUs', 'purchase', x => x.goods, 'Accounts (confirm exemption)', 'picked months'],
+  ['pending', 'Import shipments, charges pending', 'purchase', x => x.goods, 'Accounts (duty bill)', 'picked months'],
 ]
 function gapCards(gaps) {
   return GAP_DEFS.filter(([k]) => Array.isArray(gaps[k]) && gaps[k].length)
-    .map(([key, title, kind, f, fix]) => ({ key, title, kind, count: gaps[key].length, value: Math.round(sumOf(gaps[key], f)), fix }))
+    .map(([key, title, kind, f, fix, scope]) => ({ key, title, kind, count: gaps[key].length, value: Math.round(sumOf(gaps[key], f)), fix, scope }))
     .sort((a, b) => b.value - a.value || b.count - a.count)
 }
 function noBomBySub(list) {

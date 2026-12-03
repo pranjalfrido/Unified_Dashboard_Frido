@@ -56,23 +56,23 @@ export default function PhoneView({ source, range, onEnd, filtersOpen, setFilter
     const r = (a, b) => (a != null && b ? a / b : null)
     const dl = (a, b) => (endPartial || a == null || !b ? null : (a - b) / b)
     metrics = [
-      { key: 'goods', label: `Goods spend · ${monthLabel(d.endMonth)}`, tileLabel: 'Goods spend', value: total(cur.goods), delta: dl(cur.goods, prv?.goods), lowerIsBetter: true, sub: `${cur.shipments || 0} shipments`, point: x => x.goods, fmtPoint: total },
-      { key: 'mult', label: 'Landed ÷ goods', value: r(cur.landed, cur.goods) ? `${r(cur.landed, cur.goods).toFixed(3)}×` : '—', delta: dl(r(cur.landed, cur.goods), r(prv?.landed, prv?.goods)), lowerIsBetter: true, point: x => r(x.landed, x.goods), fmtPoint: v => `${v.toFixed(3)}×` },
-      { key: 'duty', label: 'Duty % of goods', value: pctTxt(r(cur.duty, cur.goods)), deltasHidden: true, point: x => r(x.duty, x.goods), fmtPoint: v => pctTxt(v) },
-      { key: 'fc', label: 'Freight + CHA %', value: pctTxt(r(cur.freight + cur.cha, cur.goods)), deltasHidden: true, point: x => r(x.fc, x.goods), fmtPoint: v => pctTxt(v) },
-      { key: 'pending', label: 'Shipments pending', value: String(cur.pending || 0), deltasHidden: true, point: x => x.pending, fmtPoint: v => String(v) },
-      { key: 'flagged', label: 'Flagged links', value: String(cur.flagged || 0), deltasHidden: true, point: x => x.flagged, fmtPoint: v => String(v) },
+      { key: 'goods', label: `Goods spend · ${monthLabel(d.endMonth)}`, tileLabel: 'Goods', value: total(cur.goods), delta: dl(cur.goods, prv?.goods), deltaNeutral: true, sub: `${cur.shipments || 0} shipments`, point: x => x.goods, fmtPoint: total },
+      { key: 'mult', label: 'Landed ÷ goods', tileLabel: 'Landed ÷ goods', value: r(cur.landed, cur.goods) ? `${r(cur.landed, cur.goods).toFixed(3)}×` : '—', delta: dl(r(cur.landed, cur.goods), r(prv?.landed, prv?.goods)), lowerIsBetter: true, point: x => r(x.landed, x.goods), fmtPoint: v => `${v.toFixed(3)}×` },
+      { key: 'duty', label: 'Duty % of goods', tileLabel: 'Duty %', value: pctTxt(r(cur.duty, cur.goods)), delta: endPartial || !prv ? null : r(cur.duty, cur.goods) - r(prv.duty, prv.goods), deltaPts: true, lowerIsBetter: true, point: x => r(x.duty, x.goods), fmtPoint: v => pctTxt(v) },
+      { key: 'fc', label: 'Freight + CHA % of goods', tileLabel: 'Frt + CHA %', value: pctTxt(r(cur.freight + cur.cha, cur.goods)), delta: endPartial || !prv ? null : r(cur.freight + cur.cha, cur.goods) - r(prv.freight + prv.cha, prv.goods), deltaPts: true, lowerIsBetter: true, point: x => r(x.fc, x.goods), fmtPoint: v => pctTxt(v) },
+      { key: 'pending', label: `Shipments pending charges · ${monthLabel(d.endMonth)}`, tileLabel: 'Pending', value: String(cur.pending || 0), deltasHidden: true, point: x => x.pending, fmtPoint: v => String(v) },
+      { key: 'flagged', label: `Shipments with flagged links · ${monthLabel(d.endMonth)}`, tileLabel: 'Flagged', value: String(cur.flagged || 0), deltasHidden: true, point: x => x.flagged, fmtPoint: v => String(v) },
     ]
   } else {
     rows = (d.kpiSeries || []).map(x => ({ date: `${x.m}-01`, spend: x.spend, cogsPct: x.cogsPct, skus: x.skus, mapped: x.mapped, avgCogs: x.avgCogs }))
     const atStake = cards.filter(c => ['unmappedDomestic', 'unmappedPackaging', 'unmappedImport', 'unallocated'].includes(c.key)).reduce((a, c) => a + c.value, 0)
     metrics = [
-      { key: 'spend', label: `Purchase spend · ${monthLabel(d.endMonth)}`, tileLabel: 'Purchase spend', value: total(k.spend.value), delta: endPartial ? null : k.spend.delta, lowerIsBetter: true, sub: isAll ? 'Domestic + import landed' : 'Domestic', point: x => x.spend, fmtPoint: total },
-      { key: 'avgCogs', label: 'COGS / unit vs last month', value: endPartial || k.avgCogs.delta == null ? '—' : signedPct(k.avgCogs.delta), deltasHidden: true, point: x => x.avgCogs, fmtPoint: v => signedPct(v) },
-      { key: 'cogsPct', label: 'COGS % of price', value: pctTxt(k.cogsPct.value), deltasHidden: true, point: x => x.cogsPct, fmtPoint: v => pctTxt(v) },
-      { key: 'skus', label: 'SKUs costed', value: k.skus.value.toLocaleString('en-IN'), delta: endPartial || !k.skus.prev ? null : (k.skus.value - k.skus.prev) / k.skus.prev, point: x => x.skus, fmtPoint: v => Math.round(v).toLocaleString('en-IN') },
-      { key: 'mapped', label: 'Value mapped', value: pctTxt(k.mapped.value), deltasHidden: true, point: x => x.mapped, fmtPoint: v => pctTxt(v) },
-      { key: 'health', label: 'Data health', value: total(atStake), sub: 'purchase ₹ not in COGS', deltasHidden: true },
+      { key: 'spend', label: `Purchase spend · ${monthLabel(d.endMonth)}`, tileLabel: 'Spend', value: total(k.spend.value), delta: endPartial ? null : k.spend.delta, deltaNeutral: true, sub: isAll ? 'Domestic + import landed' : 'Domestic', point: x => x.spend, fmtPoint: total },
+      { key: 'avgCogs', label: 'COGS / unit vs last month', tileLabel: 'COGS/unit Δ', value: endPartial || k.avgCogs.delta == null ? '—' : signedPct(k.avgCogs.delta), deltasHidden: true, point: x => x.avgCogs, fmtPoint: v => signedPct(v) },
+      { key: 'cogsPct', label: 'COGS % of selling price', tileLabel: 'COGS % price', value: pctTxt(k.cogsPct.value), delta: endPartial || k.cogsPct.value == null || k.cogsPct.prev == null ? null : k.cogsPct.value - k.cogsPct.prev, deltaPts: true, lowerIsBetter: true, point: x => x.cogsPct, fmtPoint: v => pctTxt(v) },
+      { key: 'skus', label: 'SKUs costed', tileLabel: 'SKUs', value: k.skus.value.toLocaleString('en-IN'), delta: endPartial || !k.skus.prev ? null : (k.skus.value - k.skus.prev) / k.skus.prev, deltaNeutral: true, point: x => x.skus, fmtPoint: v => Math.round(v).toLocaleString('en-IN') },
+      { key: 'mapped', label: 'Purchase value mapped', tileLabel: 'Mapped', value: pctTxt(k.mapped.value), delta: endPartial || k.mapped.value == null || k.mapped.prev == null ? null : k.mapped.value - k.mapped.prev, deltaPts: true, point: x => x.mapped, fmtPoint: v => pctTxt(v) },
+      { key: 'health', label: 'Data health', tileLabel: 'Data health', value: total(atStake), sub: 'purchase ₹ not in COGS', deltasHidden: true },
     ]
   }
   // DeltaBadge takes a % number (12.3), not a fraction.
@@ -82,17 +82,21 @@ export default function PhoneView({ source, range, onEnd, filtersOpen, setFilter
   const att = []
   const openGap = c => { p.openGap(c); setGapOpen(c) }
   if (isImp) {
-    for (const [key, text] of [['pending', n => `${n} shipments: charges pending`], ['flagged', n => `${n} links over 60% of goods`], ['unallocated', n => `${n} charge lines not linked`], ['zeroDuty', n => `${n} SKUs with no duty`]]) {
-      const c = cards.find(x => x.key === key); if (c) att.push({ key, name: text(c.count), value: total(c.value), onClick: () => openGap(c) })
-    }
+    // Same end month as the tiles; other periods are named.
+    const lb = d.landedByMonth, cur = lb.find(x => x.m === d.endMonth) || {}, endM = monthLabel(d.endMonth)
+    const c = key => cards.find(x => x.key === key)
+    if (cur.pending) att.push({ key: 'pending', name: `${cur.pending} shipments: charges pending · ${endM}`, value: total(d.shipments.filter(x => x.date.slice(0, 7) === d.endMonth && x.status === 'pending').reduce((a, x) => a + x.goods, 0)), onClick: c('pending') ? () => openGap(c('pending')) : undefined })
+    if (cur.flagged) att.push({ key: 'flagged', name: `${cur.flagged} shipments with a flagged link · ${endM}`, value: '', onClick: c('flagged') ? () => openGap(c('flagged')) : undefined })
+    if (c('unallocated')) att.push({ key: 'un', name: `${c('unallocated').count} charge lines not linked · all months`, value: total(c('unallocated').value), onClick: () => openGap(c('unallocated')) })
+    if (c('zeroDuty')) att.push({ key: 'zd', name: `${c('zeroDuty').count} SKUs with no duty · picked months`, value: total(c('zeroDuty').value), onClick: () => openGap(c('zeroDuty')) })
   } else {
     const weak = mg.filter(r => r.weak)
-    if (weak.length) att.push({ key: 'over50', name: `${weak.length} SKUs: COGS > 50% of price`, value: total(weak.reduce((a, r) => a + (r.s.rev60 || 0), 0)), onClick: () => p.setChip('over50') })
+    if (weak.length) att.push({ key: 'over50', name: `${weak.length} SKUs: COGS > 50% of price · ${monthLabel(month)}`, value: total(weak.reduce((a, r) => a + (r.s.rev60 || 0), 0)), onClick: () => p.setChip('over50') })
     if (!cov(month).partial && mv.up[0]) att.push({ key: 'up', name: `Biggest increase: ${mv.up[0].k}`, value: signedPct(mv.up[0].dPct), valueColor: C.red.tx })
     const saving = d.multiVendor.reduce((a, x) => a + (x.saving || 0), 0)
-    if (saving > 0) att.push({ key: 'vend', name: 'Saving at best vendor rates', value: total(saving) })
+    if (saving > 0) att.push({ key: 'vend', name: 'Saving at best vendor rates · picked months', value: total(saving) })
     const nb = (d.noBomBySub || [])[0]; if (nb) att.push({ key: 'bom', name: `No packaging BOM: ${nb.sub}`, value: total(nb.revenue60), onClick: () => p.setChip('nobom') })
-    if (isAll) { const un = cards.find(x => x.key === 'unallocated'); if (un) att.push({ key: 'un', name: 'Import charges not linked', value: total(un.value), onClick: () => openGap(un) }) }
+    if (isAll) { const un = cards.find(x => x.key === 'unallocated'); if (un) att.push({ key: 'un', name: 'Import charges not linked · all months', value: total(un.value), onClick: () => openGap(un) }) }
   }
 
   const sorts = [

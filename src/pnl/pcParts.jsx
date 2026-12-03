@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 import { C } from '../utils.js'
@@ -69,31 +69,38 @@ export function Drawer({ open, onClose, title, sub, children, width = '40%' }) {
 }
 
 // ── Header ────────────────────────────────────────────────────────────────────
-export function PcHeader({ tab, onSub, info }) {
+// The source tabs: the same full-width sub-tab bar as every other page (.sales-tabs / .stab, equal widths, underline).
+export function PcHeader({ tab, onSub }) {
   return (
-    <div className="sales-tabs" style={{ alignItems: 'center', gap: 4, padding: '0 14px' }}>
-      <span style={{ fontSize: 15, fontWeight: 700, color: C.t1, marginRight: 8, whiteSpace: 'nowrap' }}>Product Cost Analysis</span>
-      <InfoPopover text={info} title="Preview · not used in P&L" asChild label="About this page">
-        <span style={{ fontSize: 11.5, fontWeight: 600, color: C.t2, background: C.hov, border: `1px solid ${C.border}`, borderRadius: 999, padding: '2px 9px', marginRight: 14, whiteSpace: 'nowrap', cursor: 'pointer' }}>Preview · not used in P&L ⓘ</span>
-      </InfoPopover>
-      <div role="tablist" aria-label="Source" style={{ display: 'flex', alignSelf: 'stretch' }}>
-        {PC_TABS.map(([id, l]) => <button key={id} role="tab" aria-selected={tab === id} type="button" className={`stab${tab === id ? ' active' : ''}`} onClick={() => tab !== id && onSub(id)}>{l}</button>)}
-      </div>
+    <div className="sales-tabs" role="tablist" aria-label="Source">
+      {PC_TABS.map(([id, l]) => <button key={id} role="tab" aria-selected={tab === id} type="button" className={`stab${tab === id ? ' active' : ''}`} style={{ fontSize: 13 }} onClick={() => tab !== id && onSub(id)}>{l}</button>)}
     </div>
+  )
+}
+// Page title + "Preview · not used in P&L ⓘ" (full text in the popover); starts the filter row.
+export function PcTitle() {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginRight: 6 }}>
+      <span style={{ fontSize: 15, fontWeight: 700, color: C.t1, whiteSpace: 'nowrap' }}>Product Cost Analysis</span>
+      <InfoPopover text={PREVIEW_INFO} title="Preview · not used in P&L" asChild label="About this page">
+        <span style={{ fontSize: 11.5, fontWeight: 600, color: C.t2, background: C.hov, border: `1px solid ${C.border}`, borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap', cursor: 'pointer' }}>Preview · not used in P&L ⓘ</span>
+      </InfoPopover>
+    </span>
   )
 }
 
 // Category / Sub-category / Vendor dropdowns + search, and the "Filtered: … ✕ Clear" strip.
 export function FilterRow({ f, setFilter, cats, subs, vendors, right }) {
-  const ddStyle = { fontSize: 12.5, padding: '6px 10px', borderRadius: 8, minWidth: 150, maxWidth: 220, minHeight: 32 }
+  const ddStyle = { fontSize: 12.5, padding: '6px 10px', borderRadius: 8, minWidth: 140, maxWidth: 200, minHeight: 32 }
   const active = [['category', 'Category'], ['sub', 'Sub-category'], ['vendor', 'Vendor'], ['search', 'Search']].filter(([k]) => f[k])
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <PcTitle />
       <Dropdown value={f.category} onChange={v => setFilter('category', v)} options={[{ id: '', label: 'All categories' }, ...cats.map(c => ({ id: c, label: c }))]} style={ddStyle} />
       <Dropdown value={f.sub} onChange={v => setFilter('sub', v)} options={[{ id: '', label: 'All sub-categories' }, ...subs.map(c => ({ id: c, label: c }))]} style={ddStyle} />
       <Dropdown value={f.vendor} onChange={v => setFilter('vendor', v)} options={[{ id: '', label: 'All vendors' }, ...vendors.map(c => ({ id: c, label: c }))]} style={{ ...ddStyle, maxWidth: 260 }} />
       <input type="search" placeholder="Search SKU, name, sub-category" value={f.search} onChange={e => setFilter('search', e.target.value)}
-        style={{ fontSize: 12.5, padding: '6px 10px', border: `1px solid ${C.border2}`, borderRadius: 8, background: C.card, color: C.t1, minWidth: 220, minHeight: 32, fontFamily: 'var(--font)' }} />
+        style={{ fontSize: 12.5, padding: '6px 10px', border: `1px solid ${C.border2}`, borderRadius: 8, background: C.card, color: C.t1, minWidth: 190, minHeight: 32, fontFamily: 'var(--font)' }} />
       {active.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.t3 }}>
           <span>Filtered:</span>
@@ -107,13 +114,19 @@ export function FilterRow({ f, setFilter, cats, subs, vendors, right }) {
 }
 
 // ── KPI strip ─────────────────────────────────────────────────────────────────
-// tiles: [{ label, value, delta (fraction), invert (cost: up = red), deltaPts, sub, spark: [numbers], onClick, partial }]
+// tiles: [{ label, value, delta (fraction), invert (cost: up = red), neutral (spend / volume: grey, no good / bad), deltaPts,
+//          sub, spark: [numbers], onClick, partial }]
+const deltaText = t => (t.deltaPts ? `${t.delta > 0 ? '+' : ''}${(t.delta * 100).toFixed(1)} pts` : signedPct(t.delta))
 export function KpiStrip({ tiles }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))`, gap: G, height: 104 }}>
       {tiles.map(t => (
         <KPICard key={t.label} label={t.label} value={<span style={{ whiteSpace: 'nowrap' }}>{t.value}</span>} valueSize={20} gap={2} onClick={t.onClick}
-          badge={t.delta != null && Number.isFinite(t.delta) ? <Delta value={t.delta} invert={t.invert}>{t.deltaPts ? `${t.delta > 0 ? '+' : ''}${(t.delta * 100).toFixed(1)} pts` : signedPct(t.delta)}</Delta> : null}
+          badge={t.delta != null && Number.isFinite(t.delta)
+            ? (t.neutral
+              ? <span className="kpi-delta" style={{ background: 'var(--hov)', color: C.t2 }} title="Spend / volume: neither good nor bad"><span className="dot" />{deltaText(t)}</span>
+              : <Delta value={t.delta} invert={t.invert}>{deltaText(t)}</Delta>)
+            : null}
           sub={t.partial ? <span style={{ color: C.amber.tx }}>{t.partial}</span> : t.sub}
           spark={t.spark && t.spark.filter(v => v != null).length > 1 ? t.spark.map(v => ({ v: v ?? 0 })) : null} sparkKey={t.label}
           style={{ justifyContent: 'center', height: '100%', boxSizing: 'border-box', padding: '10px 14px' }} />
@@ -123,23 +136,52 @@ export function KpiStrip({ tiles }) {
 }
 
 // ── Needs attention ───────────────────────────────────────────────────────────
-// items: [{ key, text, value, tone, onClick }], max 6.
-export function Attention({ items }) {
+// items: [{ key, text, scope, value, tone, onClick }]. The card shows the first 5 in full (they fit the row); the
+// rest open in the drawer from "+N more". scope: what the line counts over (e.g. "Oct 26", "all uploaded months").
+const SHOWN = 5
+function AttentionRow({ it, first, onPick }) {
   return (
-    <PcCard title="Needs attention" note={items.length ? `${items.length} item${items.length > 1 ? 's' : ''}` : ''}>
-      {!items.length && <div style={muted}>Nothing stands out this month.</div>}
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'auto' }}>
-        {items.slice(0, 6).map((it, i) => (
-          <button key={it.key} type="button" onClick={it.onClick} disabled={!it.onClick}
-            style={{ display: 'flex', alignItems: 'baseline', gap: 10, textAlign: 'left', padding: '6px 2px', border: 'none', borderTop: i ? `1px solid ${C.border}` : 'none', background: 'none', cursor: it.onClick ? 'pointer' : 'default', fontFamily: 'var(--font)', width: '100%' }}>
-            <span style={{ width: 6, height: 6, borderRadius: 3, background: it.tone === 'red' ? C.red.bd : it.tone === 'amber' ? C.amber.bd : C.acm, flexShrink: 0, transform: 'translateY(-2px)' }} />
-            <span style={{ flex: 1, fontSize: 12.5, color: C.t1, lineHeight: 1.35, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{it.text}</span>
-            {it.value && <span style={{ fontSize: 12.5, fontWeight: 700, color: it.tone === 'red' ? C.red.tx : C.t1, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{it.value}</span>}
-            {it.onClick && <span style={{ color: C.t3, fontSize: 12 }}>›</span>}
-          </button>
-        ))}
-      </div>
-    </PcCard>
+    <button type="button" onClick={it.onClick ? () => { onPick?.(); it.onClick() } : undefined} disabled={!it.onClick}
+      style={{ display: 'flex', alignItems: 'baseline', gap: 10, textAlign: 'left', padding: '6px 2px', border: 'none', borderTop: first ? 'none' : `1px solid ${C.border}`, background: 'none', cursor: it.onClick ? 'pointer' : 'default', fontFamily: 'var(--font)', width: '100%' }}>
+      <span style={{ width: 6, height: 6, borderRadius: 3, background: it.tone === 'red' ? C.red.bd : it.tone === 'amber' ? C.amber.bd : C.acm, flexShrink: 0, transform: 'translateY(-2px)' }} />
+      <span style={{ flex: 1, fontSize: 12.5, color: C.t1, lineHeight: 1.35 }}>{it.text}{it.scope && <span style={{ color: C.t3 }}> · {it.scope}</span>}</span>
+      {it.value && <span style={{ fontSize: 12.5, fontWeight: 700, color: it.tone === 'red' ? C.red.tx : C.t1, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{it.value}</span>}
+      {it.onClick && <span style={{ color: C.t3, fontSize: 12 }}>›</span>}
+    </button>
+  )
+}
+export function Attention({ items }) {
+  const [all, setAll] = useState(false)
+  // Show only the rows that fit the card completely (at most 5); measured, because a long line can wrap to 3 lines.
+  const boxRef = useRef(null)
+  const [fit, setFit] = useState(SHOWN)
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      let n = 0
+      for (const el of box.children) { if (el.offsetTop + el.offsetHeight <= box.clientHeight + 1) n += 1; else break }
+      setFit(Math.max(1, Math.min(SHOWN, n)))
+    }
+    const ro = new ResizeObserver(measure)
+    ro.observe(box)
+    return () => ro.disconnect()
+  }, [items])
+  const shown = Math.min(fit, items.length)
+  const more = items.length - shown
+  return (
+    <>
+      <PcCard title="Needs attention" note={items.length ? `${items.length} item${items.length > 1 ? 's' : ''}` : ''}
+        action={more > 0 ? <button type="button" onClick={() => setAll(true)} style={{ fontSize: 12.5, border: 'none', background: 'none', color: C.acc, cursor: 'pointer', textDecoration: 'underline', fontFamily: 'var(--font)' }}>+{more} more</button> : null}>
+        {!items.length && <div style={muted}>Nothing stands out this month.</div>}
+        <div ref={boxRef} className="pc-attention" style={{ display: 'flex', flexDirection: 'column', position: 'relative', height: '100%', overflow: 'hidden' }}>
+          {items.slice(0, SHOWN).map((it, i) => <div key={it.key} style={{ visibility: i < shown ? 'visible' : 'hidden' }}><AttentionRow it={it} first={!i} /></div>)}
+        </div>
+      </PcCard>
+      <Drawer open={all} onClose={() => setAll(false)} title="Needs attention" sub={`${items.length} items`}>
+        {items.map((it, i) => <AttentionRow key={it.key} it={it} first={!i} onPick={() => setAll(false)} />)}
+      </Drawer>
+    </>
   )
 }
 
@@ -415,7 +457,8 @@ export function GapsGrid({ cards, extra, onOpen, loading }) {
         {cards.map(c => (
           <button key={c.key} type="button" onClick={() => onOpen(c)} style={{ textAlign: 'left', background: C.card, border: `1px solid ${C.border}`, borderRadius: C.r.md, boxShadow: C.sh1, padding: '12px 14px', cursor: 'pointer', fontFamily: 'var(--font)', display: 'flex', flexDirection: 'column', gap: 4, minHeight: 104 }}>
             <span style={{ fontSize: 12.5, fontWeight: 700, color: C.t1 }}>{c.title}</span>
-            <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span style={{ fontSize: 20, fontWeight: 600, color: C.t1, fontVariantNumeric: 'tabular-nums' }}>{c.value ? total(c.value) : c.count.toLocaleString('en-IN')}</span><span style={muted}>{c.value ? `${c.count.toLocaleString('en-IN')} ${c.kind === 'revenue' ? 'SKUs · revenue 60d' : 'items'}` : 'items'}</span></span>
+            <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span style={{ fontSize: 20, fontWeight: 600, color: C.t1, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{c.value ? total(c.value) : c.count.toLocaleString('en-IN')}</span><span style={muted}>{c.value ? `${c.count.toLocaleString('en-IN')} ${c.kind === 'revenue' ? 'SKUs · revenue 60d' : 'items'}` : 'items'}</span></span>
+            {c.scope && <span style={muted}>{c.scope}</span>}
             <span style={{ ...muted, marginTop: 'auto' }}>Fix in: <b style={{ color: C.t2, fontWeight: 600 }}>{c.fix}</b></span>
           </button>
         ))}
@@ -436,8 +479,8 @@ export function GapList({ list, cols, toRow, name }) {
     return r
   }, [list, q, sort, cols])
   const pages = Math.max(1, Math.ceil(rows.length / PAGE)), pg = Math.min(page, pages - 1)
-  const th = { position: 'sticky', top: 0, background: C.card, fontSize: 11.5, fontWeight: 700, color: C.t3, padding: '7px 8px', borderBottom: `1px solid ${C.border}`, whiteSpace: 'nowrap', cursor: 'pointer' }
-  const td = { fontSize: 12.5, color: C.t1, padding: '6px 8px', borderBottom: `1px solid ${C.border}`, verticalAlign: 'top', fontVariantNumeric: 'tabular-nums' }
+  const th = { position: 'sticky', top: 0, background: C.card, fontSize: 11.5, fontWeight: 700, color: C.t3, padding: '7px 8px', borderBottom: `1px solid ${C.border}`, whiteSpace: 'normal', cursor: 'pointer' }
+  const td = { fontSize: 12.5, color: C.t1, padding: '6px 8px', borderBottom: `1px solid ${C.border}`, verticalAlign: 'top', fontVariantNumeric: 'tabular-nums', whiteSpace: 'normal', overflowWrap: 'anywhere' }
   return (
     <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <div style={{ display: 'flex', gap: 8 }}>
@@ -447,7 +490,7 @@ export function GapList({ list, cols, toRow, name }) {
       <div style={muted}>{rows.length.toLocaleString('en-IN')} rows</div>
       <table style={{ borderCollapse: 'collapse', width: '100%' }}>
         <thead><tr>{cols.map(c => <th key={c[0]} style={{ ...th, textAlign: c[3] ? 'right' : 'left' }} onClick={() => setSort(s => ({ k: c[0], dir: s.k === c[0] && s.dir === 'desc' ? 'asc' : 'desc' }))}>{c[1]}{sort.k === c[0] ? (sort.dir === 'desc' ? ' ▾' : ' ▴') : ''}</th>)}</tr></thead>
-        <tbody>{rows.slice(pg * PAGE, pg * PAGE + PAGE).map((x, i) => <tr key={i}>{cols.map(c => <td key={c[0]} style={{ ...td, textAlign: c[3] ? 'right' : 'left' }}>{c[2] ? c[2](x) : x[c[0]] ?? '—'}</td>)}</tr>)}</tbody>
+        <tbody>{rows.slice(pg * PAGE, pg * PAGE + PAGE).map((x, i) => <tr key={i}>{cols.map(c => <td key={c[0]} style={{ ...td, textAlign: c[3] ? 'right' : 'left', ...(c[3] ? { whiteSpace: 'nowrap', overflowWrap: 'normal' } : {}) }}>{c[2] ? c[2](x) : x[c[0]] ?? '—'}</td>)}</tr>)}</tbody>
       </table>
       {pages > 1 && <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
         <PageBtn disabled={pg === 0} onClick={() => setPage(pg - 1)}>‹</PageBtn><span style={{ ...muted, alignSelf: 'center' }}>{pg + 1} / {pages}</span><PageBtn disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)}>›</PageBtn>

@@ -58,18 +58,24 @@ const td = { fontSize: 12.5, color: C.t1, padding: '6px 8px', borderBottom: `1px
 const num = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }
 const RULE = { L1: 'L1 same date', L2: 'L2 nearest', L3: 'L3 before Apr' }
 
+// Linked charge vouchers. Fits the drawer: ledger / voucher / date / flag stack in the first column, rule + days in
+// the second, amounts right-aligned; text wraps, so no column is ever hidden.
 function VoucherTable({ links, toSku = true }) {
+  const w = { ...td, whiteSpace: 'normal', overflowWrap: 'anywhere' }
   return (
-    <div style={{ overflowX: 'auto' }}>
-      <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-        <thead><tr><th style={th}>Ledger</th><th style={th}>Voucher</th><th style={th}>Date</th><th style={th}>Rule</th><th style={{ ...th, textAlign: 'right' }}>Days</th>{toSku && <th style={{ ...th, textAlign: 'right' }}>To this SKU</th>}<th style={{ ...th, textAlign: 'right' }}>Voucher</th><th style={th}>Flag</th></tr></thead>
-        <tbody>
-          {links.map((c, i) => <tr key={i}><td style={td}>{c.ledger}</td><td style={td}>{c.voucher}</td><td style={td}>{fmtDate(c.date)}</td><td style={td}>{RULE[c.rule] || '—'}</td><td style={num}>{c.days ?? '—'}</td>{toSku && <td style={num}>{total(c.toSku)}</td>}<td style={num}>{total(c.value)}</td>
-            <td style={{ ...td, color: c.flag ? C.amber.tx : C.t3 }}>{c.flag === 'over60' ? `${(c.ratio * 100).toFixed(0)}% of goods: check` : c.flag === 'partial' ? 'Part not linked' : ''}</td></tr>)}
-          {!links.length && <tr><td style={td} colSpan={8}>No charge vouchers linked yet.</td></tr>}
-        </tbody>
-      </table>
-    </div>
+    <table style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}>
+      <colgroup><col /><col style={{ width: 96 }} />{toSku && <col style={{ width: 88 }} />}<col style={{ width: 88 }} /></colgroup>
+      <thead><tr><th style={{ ...th, whiteSpace: 'normal' }}>Ledger · voucher · date</th><th style={{ ...th, whiteSpace: 'normal' }}>Rule · days after goods</th>{toSku && <th style={{ ...th, textAlign: 'right', whiteSpace: 'normal' }}>To this SKU</th>}<th style={{ ...th, textAlign: 'right', whiteSpace: 'normal' }}>Voucher ₹</th></tr></thead>
+      <tbody>
+        {links.map((c, i) => <tr key={i}>
+          <td style={w}>{c.ledger}<div style={{ fontSize: 12, color: C.t3 }}>{c.voucher} · {fmtDate(c.date)}</div>{c.flag && <div style={{ fontSize: 12, color: C.amber.tx }}>{c.flag === 'over60' ? `${(c.ratio * 100).toFixed(0)}% of goods: check` : 'Part not linked'}</div>}</td>
+          <td style={w}>{RULE[c.rule] || 'not linked'}{c.days != null && <div style={{ fontSize: 12, color: C.t3 }}>{c.days} day{c.days === 1 ? '' : 's'}</div>}</td>
+          {toSku && <td style={num}>{total(c.toSku)}</td>}
+          <td style={num}>{total(c.value)}</td>
+        </tr>)}
+        {!links.length && <tr><td style={td} colSpan={4}>No charge vouchers linked yet.</td></tr>}
+      </tbody>
+    </table>
   )
 }
 
@@ -99,15 +105,19 @@ function Lines({ data, overall }) {
   return (
     <div>
       <div style={H}>{overall ? 'Domestic purchase lines' : 'Purchase lines'}{!data.lines?.length && data.sourceMonth ? ` · none this month, rate carried from ${monthLabel(data.sourceMonth)}` : ''}</div>
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-          <thead><tr><th style={th}>Date</th><th style={th}>Vendor</th><th style={th}>Voucher</th><th style={th}>Tally name</th><th style={{ ...th, textAlign: 'right' }}>Qty</th><th style={{ ...th, textAlign: 'right' }}>Rate</th><th style={{ ...th, textAlign: 'right' }}>Value</th></tr></thead>
-          <tbody>
-            {lines.map((l, i) => <tr key={i}><td style={td}>{fmtDate(l.date)}</td><td style={{ ...td, whiteSpace: 'normal' }}>{l.vendor}</td><td style={td}>{l.voucher}</td><td style={{ ...td, whiteSpace: 'normal' }}>{l.name}</td><td style={num}>{l.qty.toLocaleString('en-IN')}</td><td style={num}>{unit(l.rate)}</td><td style={num}>{total(l.value)}</td></tr>)}
-            {!lines.length && <tr><td style={td} colSpan={7}>No purchase lines.</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      <table style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}>
+        <colgroup><col style={{ width: 92 }} /><col /><col style={{ width: 104 }} /><col style={{ width: 84 }} /></colgroup>
+        <thead><tr><th style={{ ...th, whiteSpace: 'normal' }}>Date · voucher</th><th style={{ ...th, whiteSpace: 'normal' }}>Vendor · Tally name</th><th style={{ ...th, textAlign: 'right', whiteSpace: 'normal' }}>Qty × rate</th><th style={{ ...th, textAlign: 'right' }}>Value</th></tr></thead>
+        <tbody>
+          {lines.map((l, i) => <tr key={i}>
+            <td style={{ ...td, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{fmtDate(l.date)}<div style={{ fontSize: 12, color: C.t3 }}>{l.voucher}</div></td>
+            <td style={{ ...td, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{l.vendor}<div style={{ fontSize: 12, color: C.t3 }}>{l.name}</div></td>
+            <td style={{ ...num, whiteSpace: 'normal' }}>{l.qty.toLocaleString('en-IN')}<div style={{ fontSize: 12, color: C.t3 }}>× {unit(l.rate)}</div></td>
+            <td style={num}>{total(l.value)}</td>
+          </tr>)}
+          {!lines.length && <tr><td style={td} colSpan={4}>No purchase lines.</td></tr>}
+        </tbody>
+      </table>
     </div>
   )
 }
@@ -117,11 +127,11 @@ function Bom({ bom }) {
     <div>
       <div style={H}>Packaging BOM</div>
       {bom.length ? (
-        <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-          <thead><tr><th style={th}>Packaging SKU</th><th style={th}>Name</th><th style={{ ...th, textAlign: 'right' }}>Qty / unit</th><th style={{ ...th, textAlign: 'right' }}>Cost / unit</th><th style={th}>Cost from</th></tr></thead>
+        <table style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}>
+          <thead><tr><th style={{ ...th, whiteSpace: 'normal' }}>Packaging SKU · name</th><th style={{ ...th, textAlign: 'right', width: 70 }}>Qty / unit</th><th style={{ ...th, textAlign: 'right', width: 86 }}>Cost / unit</th><th style={{ ...th, width: 130, whiteSpace: 'normal' }}>Cost from</th></tr></thead>
           <tbody>{bom.map((b, i) => (
-            <tr key={i}><td style={td}>{b.pkgSku}</td><td style={{ ...td, whiteSpace: 'normal' }}>{b.name || '—'}</td><td style={num}>{b.qty}</td><td style={num}>{unit(b.cost)}</td>
-              <td style={td}>{b.basis === 'ledger' ? 'Packaging ledger' : b.basis === 'carried' ? `Ledger, carried from ${monthLabel(b.from)}` : b.basis === 'master' ? 'Master (fallback)' : 'Missing'}</td></tr>
+            <tr key={i}><td style={{ ...td, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{b.pkgSku}<div style={{ fontSize: 12, color: C.t3 }}>{b.name || '—'}</div></td><td style={num}>{b.qty}</td><td style={num}>{unit(b.cost)}</td>
+              <td style={{ ...td, whiteSpace: 'normal' }}>{b.basis === 'ledger' ? 'Packaging ledger' : b.basis === 'carried' ? `Ledger, carried from ${monthLabel(b.from)}` : b.basis === 'master' ? 'Master (fallback)' : 'Missing'}</td></tr>
           ))}</tbody>
         </table>
       ) : <div style={T}>No packaging BOM for this SKU, so packaging is ₹0.</div>}
@@ -189,9 +199,9 @@ export function ShipmentDetail({ id, base }) {
       <div style={{ fontSize: 12.5, color: C.t2 }}>{data.vendor} · ${Math.round(data.usd).toLocaleString('en-IN')} × {data.roe?.toFixed(2)} = goods {total(data.goods)} · duty {total(data.duty)} · freight {total(data.freight)} · CHA {total(data.cha)} · landed ÷ goods {(data.landed / data.goods).toFixed(3)}× · <b>{data.status === 'pending' ? 'charges pending' : data.status}</b></div>
       <div>
         <div style={H}>Lines</div>
-        <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-          <thead><tr><th style={th}>SKU / Tally name</th><th style={{ ...th, textAlign: 'right' }}>Qty</th><th style={{ ...th, textAlign: 'right' }}>Goods</th><th style={{ ...th, textAlign: 'right' }}>Duty</th><th style={{ ...th, textAlign: 'right' }}>Freight</th><th style={{ ...th, textAlign: 'right' }}>CHA</th></tr></thead>
-          <tbody>{data.lines.map((l, i) => <tr key={i}><td style={{ ...td, whiteSpace: 'normal' }}><b>{l.sku || 'unmapped'}</b><div style={{ color: C.t3, fontSize: 12 }}>{l.name}</div></td><td style={num}>{Math.round(l.qty).toLocaleString('en-IN')}</td><td style={num}>{total(l.goods)}</td><td style={num}>{total(l.duty)}</td><td style={num}>{total(l.freight)}</td><td style={num}>{total(l.cha)}</td></tr>)}</tbody>
+        <table style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}>
+          <thead><tr><th style={{ ...th, whiteSpace: 'normal' }}>SKU / Tally name</th><th style={{ ...th, textAlign: 'right' }}>Qty</th><th style={{ ...th, textAlign: 'right' }}>Goods</th><th style={{ ...th, textAlign: 'right' }}>Duty</th><th style={{ ...th, textAlign: 'right' }}>Freight</th><th style={{ ...th, textAlign: 'right' }}>CHA</th></tr></thead>
+          <tbody>{data.lines.map((l, i) => <tr key={i}><td style={{ ...td, whiteSpace: 'normal', overflowWrap: 'anywhere' }}><b>{l.sku || 'unmapped'}</b><div style={{ color: C.t3, fontSize: 12 }}>{l.name}</div></td><td style={num}>{Math.round(l.qty).toLocaleString('en-IN')}</td><td style={num}>{total(l.goods)}</td><td style={num}>{total(l.duty)}</td><td style={num}>{total(l.freight)}</td><td style={num}>{total(l.cha)}</td></tr>)}</tbody>
         </table>
       </div>
       <div><div style={H}>Linked charge vouchers</div><VoucherTable links={data.links} toSku={false} /></div>

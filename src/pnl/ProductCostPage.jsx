@@ -79,9 +79,13 @@ function CostView({ source, range, onEnd, tab, onSub }) {
   const { d, loading, error, month, monthRows, skus, cov } = p
   const [money, setMoney] = useState('source')
   const k = useMemo(() => (d ? kpis(p.rowsAll, skus, isAll ? d.spendByMonth.map(x => ({ ...x, domestic: x.total, unmappedDomestic: x.unmappedTotal })) : d.spendByMonth, d.endMonth, 0) : null), [d, p.rowsAll, skus, isAll])
-  const mv = useMemo(() => movement(monthRows, skus), [monthRows, skus])
-  const mg = useMemo(() => margin(monthRows, skus), [monthRows, skus])
+  // Table-month sections (movement, new vs current) follow the SKU table's month; KPIs and Needs attention use the
+  // end month of the picked range, so the two always agree.
   const nvc = useMemo(() => newVsCurrent(monthRows, skus), [monthRows, skus])
+  const endRows = useMemo(() => (d ? p.rowsAll.filter(r => r.m === d.endMonth) : []), [d, p.rowsAll])
+  const mvEnd = useMemo(() => movement(endRows, skus), [endRows, skus])
+  const mgEnd = useMemo(() => margin(endRows, skus), [endRows, skus])
+  const nvcEnd = useMemo(() => newVsCurrent(endRows, skus), [endRows, skus])
 
   if (loading && !d) return <Waiting tab={tab} onSub={onSub} text="Calculating product costs from the purchase ledgers… (first load takes about 15 seconds)" />
   if (error && !d) return <Waiting tab={tab} onSub={onSub} text={`Couldn't load Product Cost Analysis: ${error}`} error />
@@ -94,29 +98,32 @@ function CostView({ source, range, onEnd, tab, onSub }) {
   const cards = d.gapCards || []
   const atStake = cards.filter(c => ['unmappedDomestic', 'unmappedPackaging', 'unmappedImport', 'unallocated'].includes(c.key)).reduce((a, c) => a + c.value, 0)
   const tiles = [
-    { label: `Purchase spend · ${monthLabel(d.endMonth)}`, value: total(k.spend.value), delta: endPartial ? null : k.spend.delta, invert: true, spark: last6('spend'), sub: isAll ? 'Domestic + import landed' : 'Domestic, mapped to a SKU', partial: partialTag },
+    { label: `Purchase spend · ${monthLabel(d.endMonth)}`, value: total(k.spend.value), delta: endPartial ? null : k.spend.delta, neutral: true, spark: last6('spend'), sub: isAll ? 'Domestic + import landed' : 'Domestic, mapped to a SKU', partial: partialTag },
     { label: 'COGS / unit vs last month', value: endPartial || k.avgCogs.delta == null ? '—' : signedPct(k.avgCogs.delta), spark: last6('avgCogs'), sub: `${k.avgCogs.n.toLocaleString('en-IN')} SKUs, sales-weighted`, partial: partialTag },
     { label: 'COGS % of selling price', value: pctTxt(k.cogsPct.value), delta: endPartial || k.cogsPct.value == null || k.cogsPct.prev == null ? null : k.cogsPct.value - k.cogsPct.prev, deltaPts: true, invert: true, spark: last6('cogsPct'), sub: 'Sales-weighted, last 60 days ASP' },
-    { label: 'SKUs costed', value: k.skus.value.toLocaleString('en-IN'), delta: endPartial || !k.skus.prev ? null : (k.skus.value - k.skus.prev) / k.skus.prev, spark: last6('skus'), sub: `of ${(d.bomSold?.sold || 0).toLocaleString('en-IN')} SKUs sold (60 days)` },
+    { label: 'SKUs costed', value: k.skus.value.toLocaleString('en-IN'), delta: endPartial || !k.skus.prev ? null : (k.skus.value - k.skus.prev) / k.skus.prev, neutral: true, spark: last6('skus'), sub: `of ${(d.bomSold?.sold || 0).toLocaleString('en-IN')} SKUs sold (60 days)` },
     { label: 'Purchase value mapped', value: pctTxt(k.mapped.value), delta: endPartial || k.mapped.value == null || k.mapped.prev == null ? null : k.mapped.value - k.mapped.prev, deltaPts: true, spark: last6('mapped'), sub: `${isAll ? 'Domestic + import' : 'Domestic'} to a SKU` },
     { label: 'Data health', value: total(atStake), sub: `purchase ₹ not in COGS · ${cards.length} gap types ›`, onClick: () => p.scrollTo('pc-gaps') },
   ]
 
-  // Needs attention: one sentence each, click → a quick filter, a card or the drawer.
-  const tableTo = chip => { p.setChip(chip); p.scrollTo('pc-skus') }
+  // Needs attention: one sentence each, click → a quick filter, a card or the drawer. Scope shown on every line:
+  // the end month (same as the KPI tiles), the picked range, or all uploaded months.
+  const endM = monthLabel(d.endMonth), rangeL = `${monthLabel(d.startMonth)} – ${endM}`
+  const tableTo = chip => { p.setMonth(d.endMonth); p.setChip(chip); p.scrollTo('pc-skus') }
   const att = []
-  const weak = mg.filter(r => r.weak)
-  if (weak.length) att.push({ key: 'over50', tone: 'red', text: <>{weak.length} SKUs have COGS above 50% of selling price</>, value: `${total(weak.reduce((a, r) => a + (r.s.rev60 || 0), 0))} rev`, onClick: () => tableTo('over50') })
-  if (!cov(month).partial && mv.up[0]) att.push({ key: 'up', tone: 'red', text: <>Biggest cost increase: <b>{mv.up[0].k}</b> ({mv.up[0].cause.toLowerCase()})</>, value: signedPct(mv.up[0].dPct), onClick: () => p.setDrawer({ type: 'sku', row: mv.up[0] }) })
+  const weak = mgEnd.filter(r => r.weak)
+  if (weak.length) att.push({ key: 'over50', tone: 'red', text: <>{weak.length} SKUs have COGS above 50% of selling price</>, scope: endM, value: `${total(weak.reduce((a, r) => a + (r.s.rev60 || 0), 0))} rev`, onClick: () => tableTo('over50') })
+  if (!endPartial && mvEnd.up[0]) att.push({ key: 'up', tone: 'red', text: <>Biggest cost increase: <b>{mvEnd.up[0].k}</b> ({mvEnd.up[0].cause.toLowerCase()})</>, scope: `${endM} vs prev`, value: signedPct(mvEnd.up[0].dPct), onClick: () => p.setDrawer({ type: 'sku', row: mvEnd.up[0] }) })
   const saving = d.multiVendor.reduce((a, x) => a + (x.saving || 0), 0)
-  if (saving > 0) att.push({ key: 'vend', text: <>Saving at best vendor rates (top: <b>{d.multiVendor[0]?.sku}</b>)</>, value: total(saving), onClick: () => p.scrollTo('pc-vendors') })
+  if (saving > 0) att.push({ key: 'vend', text: <>Saving at best vendor rates (top <b>{d.multiVendor[0]?.sku}</b>)</>, scope: rangeL, value: total(saving), onClick: () => p.scrollTo('pc-vendors') })
   if (isAll) {
     const un = cards.find(c => c.key === 'unallocated'), pend = cards.find(c => c.key === 'pending')
-    if (un || pend) att.push({ key: 'imp', tone: 'amber', text: <>Import: {un ? `${total(un.value)} charges not linked` : ''}{un && pend ? ', ' : ''}{pend ? `${pend.count} shipments with charges pending` : ''}</>, value: pend ? total(pend.value) : '', onClick: () => p.openGap(un || pend) })
+    if (pend) att.push({ key: 'pend', tone: 'amber', text: <>Import: {pend.count} shipments with charges pending</>, scope: rangeL, value: total(pend.value), onClick: () => p.openGap(pend) })
+    if (un) att.push({ key: 'un', tone: 'amber', text: <>Import charges not linked to a shipment</>, scope: 'all uploaded months', value: total(un.value), onClick: () => p.openGap(un) })
   }
   const nb = d.noBomBySub || []
-  if (nb.length) att.push({ key: 'bom', tone: 'amber', text: <>No packaging BOM: top sellers in <b>{nb.slice(0, 2).map(x => x.sub).join(', ')}</b></>, value: `${total(nb.slice(0, 2).reduce((a, x) => a + x.revenue60, 0))} rev`, onClick: () => tableTo('nobom') })
-  if (nvc.skuVar[0]) att.push({ key: 'gap', text: <>Largest gap vs current P&L COGS: <b>{nvc.skuVar[0].k}</b></>, value: signedPct(nvc.skuVar[0].varPct), onClick: () => p.setDrawer({ type: 'sku', row: nvc.skuVar[0] }) })
+  if (nb.length) att.push({ key: 'bom', tone: 'amber', text: <>No packaging BOM, top: <b>{nb[0].sub}</b></>, scope: 'sales 60 days', value: `${total(nb[0].revenue60)} rev`, onClick: () => tableTo('nobom') })
+  if (nvcEnd.skuVar[0]) att.push({ key: 'gap', text: <>Largest gap vs current P&L COGS: <b>{nvcEnd.skuVar[0].k}</b></>, scope: endM, value: signedPct(nvcEnd.skuVar[0].varPct), onClick: () => p.setDrawer({ type: 'sku', row: nvcEnd.skuVar[0] }) })
 
   const srcOf = r => (!isAll ? 'Domestic' : r.src === 'both' ? 'Both' : r.src === 'import' ? 'Import' : 'Domestic')
   const extrasOf = r => (r.duty || 0) + (r.fc || 0)
@@ -127,9 +134,9 @@ function CostView({ source, range, onEnd, tab, onSub }) {
 
   return (
     <PcFrame tab={tab} onSub={onSub} p={p}>
-      <FilterRow f={p.f} setFilter={p.setFilter} cats={p.cats} subs={p.subs} vendors={p.vendors} right={<span style={{ fontSize: 12, color: C.t3 }}>{isAll ? 'Domestic + import' : 'Domestic purchases'} · {monthLabel(d.startMonth)} – {monthLabel(d.endMonth)}{loading ? ' · refreshing…' : ''}</span>} />
+      <FilterRow f={p.f} setFilter={p.setFilter} cats={p.cats} subs={p.subs} vendors={p.vendors} right={loading ? <span style={{ fontSize: 12, color: C.t3 }}>refreshing…</span> : null} />
       <KpiStrip tiles={tiles} />
-      <Row cols="minmax(0,2fr) minmax(0,1fr)" height={300}>
+      <Row cols="minmax(0,2fr) minmax(0,1fr)" height={330}>
         <PcCard title="Where the money goes" note={money === 'source' ? 'Purchase spend by month' : 'Share of COGS, sales-weighted'} action={<Toggle value={money} onChange={setMoney} options={[['source', 'Spend by source'], ['comp', 'COGS composition by month']]} />}>
           {money === 'source' ? <SpendChart data={d.spendByMonth} isAll={isAll} cov={cov} /> : <CompChart series={series} isAll={isAll} />}
         </PcCard>
