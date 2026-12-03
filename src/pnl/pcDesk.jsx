@@ -204,7 +204,10 @@ function AttLine({ it, onPick }) {
     <button type="button" onClick={it.onClick ? () => { onPick?.(); it.onClick() } : undefined} disabled={!it.onClick}
       style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 0', border: 'none', borderTop: `1px solid ${TK.line}`, background: 'none', width: '100%', textAlign: 'left', cursor: it.onClick ? 'pointer' : 'default', color: TK.ink, fontFamily: TK.text }}>
       <span style={{ width: 8, height: 8, borderRadius: '50%', marginTop: 5, flex: 'none', background: DOT[it.tone] || TK.green3 }} />
-      <span style={{ flex: 1, fontSize: 13, lineHeight: 1.35, minWidth: 0 }}>{it.text}{it.sub && <span style={{ display: 'block', fontSize: 11.5, color: TK.muted, marginTop: 2 }}>{it.sub}</span>}</span>
+      <span style={{ flex: 1, fontSize: 13, lineHeight: 1.35, minWidth: 0 }} title={typeof it.text === 'string' ? `${it.text}${it.sub ? `\n${it.sub}` : ''}` : undefined}>
+        <span style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{it.text}</span>
+        {it.sub && <span style={{ display: 'block', fontSize: 11.5, color: TK.muted, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.sub}</span>}
+      </span>
       {it.value && <span style={{ ...F(700, 14, TK.display), ...NUM, whiteSpace: 'nowrap', color: it.tone === 'red' ? TK.red : TK.ink }}>{it.value}</span>}
     </button>
   )
