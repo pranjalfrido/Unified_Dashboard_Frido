@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import { C } from '../utils.js'
-import { monthLabel, basisOf, packBasisLabel } from './productCostViews.js'
+import { monthLabel, basisOf, packBasisLabel, inr } from './productCostViews.js'
 import { pctTxt, total, fmtDate } from './productCostFmt.js'
 import { ShipmentDetail } from './ProductCostDetail.jsx'
 import { usePcPage } from './usePcPage.js'
@@ -77,7 +77,7 @@ export default function ImportView({ range, onEnd, tab, onSub }) {
       <Drawer open={recon} onClose={() => setRecon(false)} title="Linking quality and reconciliation" sub="Every uploaded row: ₹ linked by rule + unallocated = uploaded, to the paisa">
         <table style={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead><tr>{['Ledger', 'Uploaded', 'L1', 'L2', 'L3', 'Unallocated', 'Check', 'Vouchers L1/L2/L3/none'].map((h, i) => <th key={h} style={{ ...th, textAlign: i ? 'right' : 'left' }}>{h}</th>)}</tr></thead>
-          <tbody>{d.linking.map(l => <tr key={l.ledger}><td style={{ ...td, whiteSpace: 'normal' }}>{l.ledger}</td><td style={{ ...td, textAlign: 'right' }}>{total(l.uploaded)}</td><td style={{ ...td, textAlign: 'right' }}>{l.L1 == null ? '—' : total(l.L1)}</td><td style={{ ...td, textAlign: 'right' }}>{l.L2 == null ? '—' : total(l.L2)}</td><td style={{ ...td, textAlign: 'right' }}>{l.L3 == null ? '—' : total(l.L3)}</td><td style={{ ...td, textAlign: 'right' }}>{total(l.unallocated)}</td>
+          <tbody>{d.linking.map(l => <tr key={l.ledger}><td style={{ ...td, whiteSpace: 'normal' }}>{l.ledger}</td><td style={{ ...td, textAlign: 'right' }}>{inr(l.uploaded)}</td><td style={{ ...td, textAlign: 'right' }}>{l.L1 == null ? '—' : total(l.L1)}</td><td style={{ ...td, textAlign: 'right' }}>{l.L2 == null ? '—' : total(l.L2)}</td><td style={{ ...td, textAlign: 'right' }}>{l.L3 == null ? '—' : total(l.L3)}</td><td style={{ ...td, textAlign: 'right' }}>{total(l.unallocated)}</td>
             <td style={{ ...td, textAlign: 'right', color: Math.abs(l.check) < 0.01 ? C.green.tx : C.red.tx }}>{Math.abs(l.check) < 0.01 ? '✓ 0.00' : l.check}</td><td style={{ ...td, textAlign: 'right' }}>{l.part === 'goods' ? `${l.vouchers} shipments` : `${l.nL1}/${l.nL2}/${l.nL3}/${l.nNone}`}</td></tr>)}</tbody>
         </table>
         <div style={{ fontSize: 12, color: C.t3, marginTop: 10 }}>{j.included ? 'Includes forwarder Journals (CHA / Freight booked as Journal vouchers).' : `Journals excluded: freight ${total(j.freight)}, CHA ${total(j.cha)}.`}</div>
