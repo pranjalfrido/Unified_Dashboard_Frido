@@ -359,7 +359,7 @@ export default function PnLMobileView({
         </Card>
       )}
       {margin && cm1Rule && (
-        <Card title="Biggest fixes" right={<span style={{ fontSize: 12, color: M.muted }}>₹ CM1 below {margin.bars.cm1}%</span>}>
+        <Card title="Biggest fixes" right={<span style={{ fontSize: 12, color: M.muted }}>CM1 below {margin.bars.cm1}%</span>}>
           <BiggestFixes items={cm1Rule.items} bar={margin.bars.cm1} variant="mobile" onSimulate={simulate} onAll={() => setFixesOpen(true)} />
         </Card>
       )}
@@ -405,8 +405,9 @@ export default function PnLMobileView({
         valueColor={p => (p.y < (margin?.bars.cm1 ?? 0) ? M.down : undefined)} {...productListProps} />
       {/* All biggest fixes */}
       <FullScreenList open={fixesOpen} onClose={() => setFixesOpen(false)} title="Biggest fixes" noun="products" items={cm1Rule?.items || []}
-        sorts={[{ key: 'impact', label: '₹ CM1 gap', value: x => -x.impact, format: x => fmt(x.impact), bar: 'bad' }]}
-        sub={x => `CM1 ${pctTxt(x.row.cm1Pct)} · GM ${pctTxt(x.row.gmPct)} · COGS ${pctTxt(x.row.cogsPct)}`} valueColor={() => M.down} {...productListProps} />
+        sorts={[{ key: 'impact', label: `₹ short of ${margin?.bars.cm1 ?? ''}% CM1`, value: x => -x.impact, format: x => fmt(x.row.cm1), bar: 'warn' }]}
+        sub={x => `${fmt(Math.abs(x.impact))} short of ${margin?.bars.cm1 ?? ''}% · CM1 ${pctTxt(x.row.cm1Pct)} · COGS ${pctTxt(x.row.cogsPct)}`}
+        valueColor={x => (x.row.cm1 < 0 ? M.down : undefined)} {...productListProps} />
       {/* Category → its products */}
       <FullScreenList open={!!catOpen} onClose={() => setCatOpen(null)} title={catOpen || ''} noun="products" items={(fvRows || []).filter(r => r.cat === catOpen)}
         sorts={sorts} initialSort="gross" {...listProps} onSelect={r => openProduct(rowKey(r))} />
