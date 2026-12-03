@@ -1,6 +1,82 @@
-# Product Cost Analysis: Phase 0 + Phase 1 (Domestic) + Phase 2 (Import) report
+# Product Cost Analysis: report (Phase 0–2, review round, redesign, go-live)
 
 Branch `feat/product-cost-analysis` (worktree `C:/wt-product-cost`), from `origin/main` at `5f1ee625`. Local commits only: nothing pushed or merged. Prompt: `docs/PRODUCT_COST_PROMPT.md`.
+
+## Go-live checklist (3 Dec 2026)
+Branch `feat/product-cost-analysis`, **rebased on `origin/main` `0f7dab04`** (3 Dec). Local only, not pushed. The pre-rebase state is kept as `backup/product-cost-pre-rebase-2026-12-03`. The date-fix branch `fix/purchase-date-ist` is separate (see the steps below).
+
+### Existing files changed
+Everything else on the branch is a new file.
+
+| File | Diff | Why |
+|---|---|---|
+| `src/App.jsx` | +84 −9 | P&L flyout in the sidebar (Channel-wise P&L / Product Cost Analysis, shown only with `pnl:product-cost`); `/pnl/product-cost/<sub>` routing (`parseUrl` `sub2`, `goTo`); `ProductCostPage` render; top-bar month picker and phone header (source tabs, month pill, filter icon) for the page via `pcCtrl`; the top-bar date picker is hidden on this page. |
+| `src/permissionTree.js` | +3 −0 | `pnl:product-cost` permission key under P&L. |
+
+- **Unchanged vs main:** `src/pnl/PnLPage.jsx` (Channel-wise P&L is pixel-identical); every uploader; `api/cogs-monthly.js`; `api/_permissionMap.js`; `vite.config.js`; `vercel.json`.
+- **New API route:** `api/product-cost.js`. The project is on Vercel Pro, so the 12-function cap doesn't apply.
+
+### Config settings and current values
+| Setting | File | Value | Meaning |
+|---|---|---|---|
+| `IMPORT_INCLUDE_JOURNALS` | `src/config/importCost.js` | `true` | CHA / Freight Journal vouchers count as landed cost |
+| `DUTY_EXEMPT_SKUS` | `src/config/importCost.js` | `[]` (empty) | Confirmed duty-exempt SKUs; a shipment of only these is final, not "charges pending" |
+| `LINK_MAX_DAYS` | `src/config/importCost.js` | `7` | L2: charge dated 0–7 days after the goods |
+| `FLAG_CHARGE_PCT` | `src/config/importCost.js` | `0.6` | Flag a link whose charge is over 60% of the goods it covers |
+| `IMPORT_FIRST_MONTH` | `src/config/importCost.js` | `'2026-04'` | First month shown; earlier shipments are used for linking (L3) and carry-forward only |
+| `EXCLUDED_VENDORS` | `src/config/productCostVendors.js` | `[]` (empty) | Vendors left out of product cost (besides names containing "stockist") |
+| `COGS_BANDS` | `src/config/cogsBands.js` | 8 / 8 / 8 / 7 / 6 / 3 / 1.5 % (≤₹500 … >₹25K) | Direct-expense band on goods + packaging per unit |
+| `PARSER_DATE_FIX_AT` | `api/product-cost.js` | `null` | All stored purchase dates are shifted +1 day (see below) |
+| `TTL_MS` | `api/product-cost.js` | 10 min | Server cache of the loaded data and calculations |
+| First month offered | `src/pnl/ProductCostPage.jsx` (`FIRST_MONTH`) | `'2026-04'` | Start of the month picker |
+
+### Access
+- Admins, plus any user with `pnl:product-cost`.
+- In production, `/api/product-cost` is **admin-only** until a rule for it is added to `api/_permissionMap.js`, because the middleware blocks any `/api` route without a rule. That is a one-line change and your call.
+- The route reads Supabase with the caller's own login. A read-only check of the RLS policies (3 Dec) confirms `authenticated` can `SELECT` all six tables it reads (`purchase_ledger_domestic` / `_import` / `_packaging`, `packaging_sku_master`, `packaging_bom`, `product_cogs_monthly`), so no new grant is needed.
+- **Found while checking (not changed):** the `anon` role can also `SELECT` the three purchase-ledger tables ("Anon can read purchase_ledger_*" policies, `qual = true`). That is pre-existing and unrelated to this page. Worth closing if those tables shouldn't be readable without a login.
+
+### Date fix: steps to deploy and set `PARSER_DATE_FIX_AT`
+Branch `fix/purchase-date-ist` (worktree `C:/wt-date-fix`, commit `236f32ce`, from `origin/main` `0f7dab04`) applies `docs/product-cost/phase0-parser-date-fix.patch`. It touches the three purchase uploaders only:
+
+| File | Diff |
+|---|---|
+| domestic | +4 −1 |
+| import | +5 −2 |
+| packaging | +4 −1 |
+
+The import part was applied 3-way because the import parser moved in PR #98. No `toISOString().slice(0,10)` is left. Not pushed.
+
+1. **Choose how to treat the rows already stored** (all are one day early). Do this at the same time as the deploy, because `replace_voucher_lines_*` delete by date + voucher no, and a re-upload after the fix would otherwise add a second copy of every voucher.
+   - **(a)** Clear the three tables and re-upload every Tally export after the deploy. This is the cleanest option; backups first, as on 2 Dec.
+   - **(b)** Shift the stored dates +1 day once, in SQL, in the same window as the deploy: `UPDATE purchase_ledger_domestic SET date = date + 1;` and the same for `_import` and `_packaging`. That's a write, so it needs your OK. If you use (b), set `PARSER_DATE_FIX_AT` to a time **before** the oldest `inserted_at`, so that no row is shifted again.
+2. Merge `fix/purchase-date-ist` and let Vercel deploy. The repo is private: a datateam-authored merge deploys with the next bot cache commit, or you redeploy manually.
+3. **With option (a):** set `PARSER_DATE_FIX_AT` in `api/product-cost.js` to the deploy time, in ISO UTC, e.g. `'2026-12-05T06:30:00Z'`. Rows uploaded from then on are used as stored; older rows keep the +1 day. Once everything has been re-uploaded after the deploy, the shift no longer applies to any row.
+4. **Check:** upload one known Tally export (e.g. 1–15 Sep domestic). The page's purchase lines for a voucher should show the Tally date, and the "Partial (to …)" month label should match the export's last date.
+
+### Before merging this branch
+- [ ] Decide on the `api/_permissionMap.js` rule (non-admins).
+- [ ] Fill `DUTY_EXEMPT_SKUS` once the wheelchairs are confirmed duty-exempt.
+- [ ] Fix the mapping issues in the Redesign section (FR-CNCBCW-B1, AWS shoes, FR-SRM-R1); check the Five Toe Socks June shipment.
+- [ ] Upload the March 2026 import export (links ₹14.15 L of early-April charges, L3).
+- [ ] NavAI: no change needed. It doesn't read this page; the P&L and `product_cogs_monthly` are unchanged.
+
+### Checks on the rebased branch (3 Dec, after rebasing on `0f7dab04`)
+| Check | Result |
+|---|---|
+| `npm test` | 164 / 164 |
+| `npm run build` | passes |
+| Lint (changed and new files, incl. `src/App.jsx`) | clean |
+| P&L Nov 2026, `origin/main` `0f7dab04` vs branch | figures identical (Overall 1,002, D2C 2,647, Amazon 2,183) and screenshots pixel-identical |
+| Browser, local harness (no login, read-only) | **38 / 38** |
+
+The browser checks covered laptop 1366 and phone 375 in Chromium and WebKit:
+- every sub-tab loads with no page errors and scrolls to Gaps;
+- gap cards and SKU rows open the drawer;
+- another month loads on demand;
+- the phone SKU bottom sheet opens;
+- the Import reconciliation equals `SUM(gross_total_rs)` for all 7 ledgers (✓ 0.00);
+- the P&L flyout shows both sub-pages.
 
 ## Flags
 - **Vercel function limit:** not reached. The project is on the Pro plan, which has no 12-function cap; there were already 24 API routes, and `api/product-cost.js` makes 25.
