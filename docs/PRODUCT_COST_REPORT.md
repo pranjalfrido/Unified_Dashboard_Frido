@@ -2,6 +2,79 @@
 
 Branch `feat/product-cost-analysis` (worktree `C:/wt-product-cost`), from `origin/main` at `5f1ee625`. Local commits only: nothing pushed or merged. Prompt: `docs/PRODUCT_COST_PROMPT.md`.
 
+## BigQuery cost (3 Dec 2026): proposal, waiting for Suraj's OK
+No code has been changed for this yet. Method:
+- 3 read-only queries on `region-asia-south1.INFORMATION_SCHEMA.JOBS_BY_PROJECT` for 3 Dec from 00:00 IST, run at about 11:45 IST.
+- Free dry runs and table-metadata reads.
+- Scripts: `_pc_tools/bqcost*.mjs`.
+
+### 1. What used today's quota
+**Total billed 3 Dec 00:00 – ~11:45 IST: 1,276 GiB.**
+
+**When the quota ran out:** the quota hit is the project-wide custom `QueryUsagePerDay`. The first `quotaExceeded` errors came at 10:00–11:00 IST, for every account (dashboard SA, dev-analytics SA, dbt, Pranjal, Tushar, Suraj).
+
+**Which code used it.** The 4 biggest queries were 755 GiB, 59% of the total.
+
+| Query / code | Account | Jobs | Billed |
+|---|---|---|---|
+| `latest_shipment_rows` (not in this repo; another app) | `frido-dev-analytics-dashboard` SA | 2 (09:30 IST) | **265 GiB** |
+| `shelfwise_inventory_corrected` rebuild, `scripts/refresh_inventory_snapshot_hourly.mjs` (hourly workflow) | `for-quickcomm-automation` (= `sa_key.json`, shared by the dashboard, the crons and local runs) | 12, hourly | **258 GiB** (21.5 GiB each) |
+| Logistics base query, `api/logistics.js` / `scripts/generate-logistics-cache.mjs` | same | 226, about 19 at :07 every hour | **213 GiB** |
+| dbt models (`fact_all_platform…`, Clickpost, Unicommerce…) | `dbt-user` | 54 | 175 GiB |
+| `fact_shopify_inventory` rebuild | Tushar | 12, hourly | 85 GiB |
+| Sales base with `pincode_master` CTE, `api/_bq.js` `buildQuery` (`/api/bq` and the caches) | `for-quickcomm-automation` | 22,646 (20,158 BQ cache hits) | 82 GiB |
+| OOS loss (`api/data/inventory_oos.sql`) | same | 11 | 22 GiB |
+| Suraj's scheduled CTAS (putaway, Amazon spend, GRN, PO…) | Suraj | 27 | 28 GiB |
+| **Product cost, `api/product-cost.js`** | `for-quickcomm-automation` (local shim only; not deployed) | 128 (42 cold loads × 3) | **1.26 GiB (0.1%)** |
+
+By account, `for-quickcomm-automation` used about 646 GiB, of which:
+- 262 GiB were the hourly table rebuilds;
+- most of the rest was the hourly caches and dashboard queries.
+
+The dashboard, the GitHub crons and local runs all use this one service account, so production dashboard traffic can't be told apart from the crons by account. The query text and the hourly :01 / :07 pattern show that most of it is the crons.
+
+**My testing today:**
+- **Product-cost API:** 42 cold loads billed 1.26 GiB. The mapping and item-master queries were all BQ cache hits, so free. The 60-day sales query was billed about 30 MB on every cold load, because `CURRENT_DATE()` stops BigQuery from caching it. The last 4 failed with `quotaExceeded` at 11:xx.
+- **Browser checks and P&L comparisons:** they ran on the no-login harness, where P&L reads the static `pnl-data*.json` and the shim refuses every other `/api` call. They did not query BigQuery.
+
+### 2. Product-cost queries: dry runs
+| Query (`loadShared`) | Scanned | Table |
+|---|---|---|
+| Tally-name → SKU mapping (2 columns) | 0.7 MB | 1.4 MB, 17,130 rows, changes about daily |
+| Item master (5 columns, `GROUP BY sku_key`) | 0.5 MB | 2.1 MB, 5,019 rows |
+| Last 60 days of sales (5 columns, `OrderDate` partition-pruned) | **35.6 MB** | 2,810 MB, 7.7 M rows, rewritten once a day by dbt |
+
+On-demand billing charges at least 10 MB for each table a query reads. So a cold load is billed about **56 MB** when none of the three hits the BQ cache, and about **36 MB** when only the sales query misses. That second case is what happened every time today.
+
+**Queries per tab load (cold cache):** the three run once together, under one cache key (`shared`). This is the same for Overall, Domestic and Import; In-house runs none. Warm instance (within 10 min): 0. Every other read on the page goes to Supabase, not BigQuery.
+
+The queries are already narrow: only the needed columns, and the sales read is partition-pruned (35.6 MB of 2,810 MB). There is little left to gain from columns or partitions. The cost comes from repeating the query: there is no result cache, and the server cache lasts only 10 minutes.
+
+### 3. Proposal: cut product-cost's BigQuery cost by 10× or more
+Neither change alters any number.
+
+1. **Fixed date in the 60-day query.** Compute the start date in JS as the same UTC `CURRENT_DATE() − 60` and send it as a literal, `OrderDate >= DATE '2026-10-04'`, so the window stays identical.
+   - The query text is then the same all day, so BigQuery's free result cache serves every repeat until the fact table changes (once a day, last change 2 Dec 04:56 UTC).
+   - Effect: one billed run of about 36 MB per day instead of one per cold load.
+2. **A separate 6-hour cache for the three BigQuery results.**
+   - Key `bq-shared`, kept apart from the 10-minute Supabase ledger cache so freshly uploaded ledgers still show within 10 minutes.
+   - Concurrent requests share the same in-flight promise, so 3 tabs loading at once send one set of queries, not three.
+   - The mapping and item master change about once a day and the 60-day sales once a day, so 6 hours loses nothing.
+3. **Not recommended:**
+   - Reading from `production.inventory_sales_window` (11.6 MB) or `inventory_sales_90d` (0.1 MB). Neither has ex-GST revenue or the same status filter, so the numbers would change.
+   - A static precompute in the hourly cron: 24 runs a day would cost more than on-demand.
+
+**Expected:**
+- Today's 42 cold loads: from 1.26 GiB to about 36–56 MB, roughly **25–35× less**.
+- Normal use: at most one billed run a day per query (about 56 MB/day worst case), plus 0 for every cached repeat.
+- Tests: an added unit test that the literal date equals `CURRENT_DATE() − 60` (UTC); the 10-SKU check and P&L compare re-run on cached/mock data only.
+
+**Context:** even a 100× cut here saves about 1 GiB/day. The quota is used up by the hourly `shelfwise_inventory_corrected` rebuild (21.5 GiB × 12), the hourly logistics cache queries (213 GiB) and the other app's `latest_shipment_rows` query (265 GiB in 2 jobs). Cutting those is outside this branch; I can size them if you want.
+
+**Testing rule from 3 Dec:** browser checks and P&L comparisons use cached or mock data unless Suraj says otherwise.
+- The harness already keeps P&L on static files.
+- For product cost, the local shim will read the three BigQuery results from a saved local file (`_pc_tools/`, untracked, saved once from today's results) instead of querying BigQuery. That way a full check run costs 0 bytes.
+
 ## Go-live checklist (3 Dec 2026)
 Branch `feat/product-cost-analysis`, **rebased on `origin/main` `0f7dab04`** (3 Dec). Local only, not pushed. The pre-rebase state is kept as `backup/product-cost-pre-rebase-2026-12-03`. The date-fix branch `fix/purchase-date-ist` is separate (see the steps below).
 
