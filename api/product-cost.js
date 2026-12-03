@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { getBQ } from './_bq.js'
 import { computeDomestic, detailFor, addMonths } from './_productCostCalc.js'
 import { computeImport, detailImport, computeOverall, detailOverall } from './_importCostCalc.js'
+import { kpis, composition } from '../src/pnl/productCostViews.js'
 
 // P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md). Read-only: computes COGS per SKU per month on request
 // from the purchase ledgers (domestic, import, packaging), the Tally-name → SKU mapping (BigQuery, the master), the
@@ -180,14 +181,19 @@ export async function runProductCost(body, sb) {
     const { sku, month } = body || {}
     if (!sku || !okMonth(month)) return { status: 400, json: { error: 'sku and month (YYYY-MM) required' } }
     const json = source === 'domestic' ? detailFor(dom, sku, month) : source === 'import' ? detailImport(imp, sku, month) : detailOverall(calc, dom, imp, detailFor, sku, month)
-    return { status: 200, json }
+    return { status: 200, json: cleanNames(json) }
   }
   if (action === 'rows') {
     const { month } = body || {}
     if (!okMonth(month)) return { status: 400, json: { error: 'month (YYYY-MM) required' } }
-    return { status: 200, json: { month, ...rowsFor(calc, [month]) } }
+    return { status: 200, json: cleanNames({ month, ...rowsFor(calc, [month]) }) }
   }
-  if (action === 'gaps') return { status: 200, json: { gaps: calc.gaps } }
+  if (action === 'gaps') return { status: 200, json: cleanNames({ gaps: calc.gaps }) }
+  if (action === 'shipment') {
+    // Import: one shipment's lines and every charge voucher linked to it (Shipments table → drawer).
+    if (source !== 'import' || !imp) return { status: 400, json: { error: 'shipment is for source import' } }
+    return { status: 200, json: cleanNames(shipmentDetail(imp, String(body?.id || ''))) }
+  }
   return { status: 200, json: { ...summaryOf(calc, endMonth), startMonth, endMonth, source, loadedAt: shared.loadedAt, dateFixAt: PARSER_DATE_FIX_AT,
     sources: { domestic: true, import: true, overall: true, inhouse: false } } }
 }
@@ -208,9 +214,88 @@ export function summaryOf(calc, endMonth) {
   const rowMonths = [endMonth].filter(m => calc.range.includes(m))
   const subs = new Map()
   for (const s of Object.values(skus)) if (s.sub) subs.set(s.sub, s.cat || null)
-  return { ...rest, ...rowsFor(calc, rowMonths), rowMonths,
+  return cleanNames({ ...rest, ...rowsFor(calc, rowMonths), rowMonths,
     gapCounts: Object.fromEntries(Object.entries(gaps).map(([k, v]) => [k, Array.isArray(v) ? v.length : 0])),
-    facets: { cats: [...new Set(Object.values(skus).map(s => s.cat).filter(Boolean))].sort(), subs: [...subs].map(([sub, cat]) => ({ sub, cat })).sort((a, b) => a.sub.localeCompare(b.sub)) } }
+    gapCards: gapCards(gaps), noBomBySub: noBomBySub(gaps.noBom || []), kpiSeries: kpiSeries(calc),
+    facets: { cats: [...new Set(Object.values(skus).map(s => s.cat).filter(Boolean))].sort(), subs: [...subs].map(([sub, cat]) => ({ sub, cat })).sort((a, b) => a.sub.localeCompare(b.sub)) } })
+}
+
+// Display fix: Tally / item-master names carry a broken character ("Chair ï¿½ Tan"). Every `name` / `tallyNames` string
+// in a response shows "–" instead. Stored data and the calculation are untouched.
+const BAD_CHAR = /\s*(?:ï¿½|\uFFFD)\s*/g
+// Also UTF-8 dashes / quotes read as Windows-1252 ("â€“", "â€”", "â€™").
+export const cleanName = s => (typeof s === 'string' ? s.replace(BAD_CHAR, ' – ').replace(/\s*â€[“”"–—]\s*/g, ' – ').replace(/â€[™˜]/g, "'").replace(/\s{2,}/g, ' ').trim() : s)
+export function cleanNames(o) {
+  if (Array.isArray(o)) return o.map(cleanNames)
+  if (o && typeof o === 'object' && !(o instanceof Date)) {
+    const out = {}
+    for (const [k, v] of Object.entries(o)) out[k] = (k === 'name' || k === 'tallyNames') && typeof v === 'string' ? cleanName(v) : cleanNames(v)
+    return out
+  }
+  return o
+}
+
+// KPI sparklines: the page's own KPI formulas (src/pnl/productCostViews.js) month by month, unfiltered.
+function kpiSeries(calc) {
+  const spend = calc.spendByMonth
+    ? calc.spendByMonth.map(x => (x.total != null ? { ...x, domestic: x.total, unmappedDomestic: x.unmappedTotal } : x))
+    : null
+  return calc.range.map(m => {
+    const out = { m }
+    if (spend) {
+      const k = kpis(calc.rows, calc.skus, spend, m, 0)
+      Object.assign(out, { spend: k.spend.value, mapped: k.mapped.value, avgCogs: k.avgCogs.delta, cogsPct: k.cogsPct.value, skus: k.skus.value })
+    }
+    const c = composition(calc.rows.filter(r => r.m === m), calc.skus)
+    if (c) out.comp = c
+    return out
+  })
+}
+
+// Gap cards: one per gap type, with the ₹ at stake and where it is fixed (sorted by ₹ on the page).
+const sumOf = (list, f) => (list || []).reduce((a, x) => a + (Number(f(x)) || 0), 0)
+const GAP_DEFS = [
+  ['unmappedDomestic', 'Unmapped Tally names: domestic', 'purchase', x => x.value, 'SKU mapping sheet'],
+  ['unmappedPackaging', 'Unmapped Tally names: packaging', 'purchase', x => x.value, 'SKU mapping sheet'],
+  ['unmappedImport', 'Unmapped Tally names: import', 'purchase', x => x.value, 'SKU mapping sheet'],
+  ['soldNoCost', 'Sold, no purchase cost', 'revenue', x => x.revenue60, 'Tally (purchase) / SKU mapping sheet'],
+  ['noBom', 'Sold with no packaging BOM', 'revenue', x => x.revenue60, 'Packaging BOM page'],
+  ['pkgNoCost', 'Packaging SKUs with no cost', 'none', () => 0, 'Packaging BOM page (master cost)'],
+  ['pkgNotInMaster', 'Packaging bought, not in master', 'purchase', x => x.spend, 'Packaging BOM page (master)'],
+  ['multiSku', 'Names mapped to two SKUs', 'none', () => 0, 'SKU mapping sheet'],
+  ['rateOutliers', 'Lines at an unusual rate', 'purchase', x => x.rate * x.qty, 'Tally'],
+  ['stockistExcluded', 'Excluded vendors (stockist buy-backs)', 'purchase', x => x.value, 'Accounts (vendor list in config)'],
+  ['unallocated', 'Import charges not linked', 'purchase', x => x.value, 'Accounts / earlier import export'],
+  ['flagged', 'Import links over 60% of goods', 'purchase', x => x.value, 'Accounts'],
+  ['partial', 'Import vouchers only partly linked', 'purchase', x => x.value - x.linked, 'Accounts'],
+  ['zeroDuty', 'Zero-duty import SKUs', 'purchase', x => x.goods, 'Accounts (confirm exemption)'],
+  ['pending', 'Import shipments, charges pending', 'purchase', x => x.goods, 'Accounts (duty bill)'],
+]
+function gapCards(gaps) {
+  return GAP_DEFS.filter(([k]) => Array.isArray(gaps[k]) && gaps[k].length)
+    .map(([key, title, kind, f, fix]) => ({ key, title, kind, count: gaps[key].length, value: Math.round(sumOf(gaps[key], f)), fix }))
+    .sort((a, b) => b.value - a.value || b.count - a.count)
+}
+function noBomBySub(list) {
+  const by = new Map()
+  for (const x of list) {
+    const k = x.sub || '(no sub-category)'
+    const e = by.get(k) || { sub: k, cat: x.cat || null, n: 0, revenue60: 0, top: [] }
+    e.n += 1; e.revenue60 += x.revenue60 || 0; if (e.top.length < 3) e.top.push(x.sku)
+    by.set(k, e)
+  }
+  return [...by.values()].sort((a, b) => b.revenue60 - a.revenue60).slice(0, 10)
+}
+
+// One import shipment with its lines (SKU / Tally name, qty, goods and each charge part) and linked vouchers.
+function shipmentDetail(imp, id) {
+  const s = imp._detail.shipById.get(id)
+  if (!s) return { error: 'not found', id }
+  const linkOut = imp._detail.linkOut
+  const links = imp._detail.links.filter(l => l.shipments.includes(id)).map(linkOut).sort((a, b) => (a.date < b.date ? -1 : 1))
+  const r2 = x => Math.round(x * 100) / 100
+  const lines = s.lines.map(g => ({ sku: g.sku, name: g.name, qty: g.qty, usd: r2(g.usd), goods: r2(g.value), duty: r2(g.parts.customDuty + g.parts.sws + g.parts.caidc + g.parts.cess), freight: r2(g.parts.freight), cha: r2(g.parts.cha) }))
+  return { id, date: s.date, voucher: s.voucher, vendor: s.vendor, roe: s.roe, usd: r2(s.usd), goods: r2(s.goods), duty: r2(s.duty), freight: r2(s.parts.freight), cha: r2(s.parts.cha), landed: r2(s.landed), status: s.status, lines, links }
 }
 
 export default async function handler(req, res) {

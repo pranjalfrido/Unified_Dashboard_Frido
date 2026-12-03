@@ -393,7 +393,10 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
     vendors, multiVendor: multiVendor.slice(0, 200), singleVendor: singleVendor.slice(0, 200),
     packagingTop, bomCoverage: bomCoverage.slice(0, 500),
     // Product SKUs sold in the last 60 days (revenue > 0) and how many of them have a packaging BOM.
-    bomSold: { sold: bomCoverage.filter(x => x.revenue60 > 0).length, withBom: bomCoverage.filter(x => x.revenue60 > 0 && x.hasBom).length },
+    bomSold: { sold: bomCoverage.filter(x => x.revenue60 > 0).length, withBom: bomCoverage.filter(x => x.revenue60 > 0 && x.hasBom).length,
+      revenue: bomCoverage.reduce((a, x) => a + (x.revenue60 > 0 ? x.revenue60 : 0), 0), revenueWithBom: bomCoverage.reduce((a, x) => a + (x.revenue60 > 0 && x.hasBom ? x.revenue60 : 0), 0) },
+    // Display only: how many SKUs have a single vendor and their spend (the list itself is cut at 200).
+    singleVendorTotal: { n: singleVendor.length, spend: singleVendor.reduce((a, x) => a + x.spend, 0) },
     gaps: {
       unmappedDomestic: dom.unmapped, unmappedPackaging: pkg.unmapped, soldNoCost, noBom: bomCoverage.filter(x => !x.hasBom && x.revenue60 > 0),
       pkgNotInMaster, pkgNoCost, multiSku: [...resolver.multi.values()],

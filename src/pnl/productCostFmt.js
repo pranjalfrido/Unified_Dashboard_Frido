@@ -16,3 +16,11 @@ export function download(name, rows) {
   XLSX.writeFile(wb, `${name}.xlsx`)
 }
 
+
+// Redesign number rules (docs/PRODUCT_COST_REDESIGN_PROMPT.md §6): unit costs ₹ with 0 decimals at ₹1,000 and above,
+// 2 below; totals in ₹ L / Cr; percentages 1 decimal; dates "31 May 26".
+export const unit = v => (v == null || !Number.isFinite(Number(v)) ? '—' : `₹${Number(v).toLocaleString('en-IN', { minimumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2, maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 })}`)
+export const total = v => (v == null || !Number.isFinite(Number(v)) ? '—' : Math.abs(v) >= 1e7 ? `₹${(v / 1e7).toFixed(2)} Cr` : Math.abs(v) >= 1e5 ? `₹${(v / 1e5).toFixed(1)} L` : `₹${Math.round(v).toLocaleString('en-IN')}`)
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+export const fmtDate = ymd => { if (!ymd) return '—'; const [y, m, d] = String(ymd).slice(0, 10).split('-').map(Number); return `${d} ${MON[m - 1]} ${String(y).slice(2)}` }
+export const signedPct = (v, d = 1) => (v == null || !Number.isFinite(v) ? '—' : `${v > 0 ? '+' : ''}${(v * 100).toFixed(d)}%`)

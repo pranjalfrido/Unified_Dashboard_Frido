@@ -108,10 +108,12 @@ export function movement(rows, skus) {
   const list = rows.filter(r => r.prev > 0 && r.cogs !== r.prev).map(r => {
     const dRate = r.rate - (r.prevRate ?? r.rate), dPack = r.pack - (r.prevPack ?? r.pack)
     const bandEffect = (r.band ?? 0) !== (r.prevBand ?? 0) ? (r.rate + r.pack) * ((r.band ?? 0) - (r.prevBand ?? 0)) : 0
-    const parts = [['rate', Math.abs(dRate)], ['packaging', Math.abs(dPack)], ['band', Math.abs(bandEffect)]].sort((a, b) => b[1] - a[1])
+    // Import rows: duty + freight / CHA per unit changed (landed − goods rate, vs the month before). Domestic: none.
+    const dExtras = r.landed != null && r.prevLanded != null && r.prevRate != null ? (r.landed - r.rate) - (r.prevLanded - r.prevRate) : 0
+    const parts = [['rate', Math.abs(dRate)], ['packaging', Math.abs(dPack)], ['band', Math.abs(bandEffect)], ['extras', Math.abs(dExtras)]].sort((a, b) => b[1] - a[1])
     let cause = parts[0][0]
     if (cause === 'rate' && r.prevVendor && r.vendor && r.prevVendor !== r.vendor) cause = 'vendor'
-    const label = { rate: 'Rate change', vendor: 'Vendor change', packaging: 'Packaging', band: 'Band change' }[cause]
+    const label = { rate: 'Rate', vendor: 'Vendor', packaging: 'Packaging', band: 'Band', extras: 'Duty' }[cause]
     return { ...r, s: skus[r.k] || {}, d: r.cogs - r.prev, dPct: (r.cogs - r.prev) / r.prev, cause: label }
   })
   const up = list.filter(x => x.d > 0).sort((a, b) => b.dPct - a.dPct).slice(0, 10)

@@ -523,7 +523,10 @@ export function computeOverall({ dom, imp, packagingRaw, mapping, pkgMaster, bom
     rows, skus, range, latestDataMonth: [dom.latestDataMonth, imp.latestDataMonth].filter(Boolean).sort().at(-1) || null, latestCompleteMonth, lastDataDate, coverage,
     spendByMonth, vendors, multiVendor: multiVendor.slice(0, 200), singleVendor: singleVendor.slice(0, 200), bothSources: bothSources.slice(0, 300),
     packagingTop: dom.packagingTop, bomCoverage: bomCoverage.slice(0, 500),
-    bomSold: { sold: bomCoverage.filter(x => x.revenue60 > 0).length, withBom: bomCoverage.filter(x => x.revenue60 > 0 && x.hasBom).length },
+    bomSold: { sold: bomCoverage.filter(x => x.revenue60 > 0).length, withBom: bomCoverage.filter(x => x.revenue60 > 0 && x.hasBom).length,
+      revenue: bomCoverage.reduce((a, x) => a + (x.revenue60 > 0 ? x.revenue60 : 0), 0), revenueWithBom: bomCoverage.reduce((a, x) => a + (x.revenue60 > 0 && x.hasBom ? x.revenue60 : 0), 0) },
+    // Display only: how many SKUs have a single vendor and their spend (the list itself is cut at 200).
+    singleVendorTotal: { n: singleVendor.length, spend: singleVendor.reduce((a, x) => a + x.spend, 0) },
     journals: imp.journals,
     gaps: {
       unmappedDomestic: dom.gaps.unmappedDomestic, unmappedPackaging: dom.gaps.unmappedPackaging, unmappedImport: imp.gaps.unmappedImport, soldNoCost,

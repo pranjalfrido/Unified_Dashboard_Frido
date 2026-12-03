@@ -132,7 +132,7 @@ describe('domestic COGS end to end', () => {
     expect(out.latestCompleteMonth).toBe('2026-04')
   })
   it('counts sold SKUs with a packaging BOM', () => {
-    expect(out.bomSold).toEqual({ sold: 2, withBom: 1 })
+    expect(out.bomSold).toMatchObject({ sold: 2, withBom: 1, revenue: 7000, revenueWithBom: 2000 })
   })
   it('lists gaps', () => {
     expect(out.gaps.unmappedDomestic.map(u => u.name)).toEqual(['Seat Cover'])

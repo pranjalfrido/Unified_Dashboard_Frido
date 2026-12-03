@@ -1,0 +1,44 @@
+import { unit, total, pctTxt, fmtQty, fmtDate } from './productCostFmt.js'
+import { Tag } from './pcParts.jsx'
+
+// Product Cost Analysis: constants shared by the sub-tabs (tabs, quick filters, gap list columns, page info text).
+export const PREVIEW_INFO = 'Preview only: the P&L still uses the current COGS ledger (product_cogs_monthly); nothing here changes it. Purchase dates are shifted +1 day to undo the uploader\'s one-day-early save. Overall blends domestic and import per SKU per month: (domestic ₹ + import landed ₹) ÷ total qty; a SKU bought from one source uses that source. Import landed cost includes forwarder Journals (CHA / Freight). Direct expense band % is applied on goods + packaging.'
+
+export const PC_TABS = [['overall', 'Overall'], ['domestic', 'Domestic'], ['import', 'Import'], ['inhouse', 'In-house']]
+
+export const aspOf = s => (s?.qty60 > 0 && s.rev60 > 0 ? s.rev60 / s.qty60 : null)
+export const dPct = r => (r.prev > 0 ? (r.cogs - r.prev) / r.prev : null)
+export const vPct = r => (r.cur > 0 ? (r.cogs - r.cur) / r.cur : null)
+export const extras = r => (r.duty || 0) + (r.fc ?? ((r.frt || 0) + (r.cha || 0)))
+export const QUICK = [
+  ['all', 'All', () => true],
+  ['over50', 'COGS > 50%', (r, s) => { const a = aspOf(s); return a ? r.cogs / a > 0.5 : false }],
+  ['rising', 'Rising > 10%', r => dPct(r) > 0.1],
+  ['falling', 'Falling > 10%', r => dPct(r) < -0.1],
+  ['nobom', 'No BOM', r => r.pb === 'noBom'],
+  ['carried', 'Carried forward', r => r.rb === 'carried'],
+  ['prov', 'Provisional (import)', r => !!r.prov],
+  ['biggap', 'Big gap vs P&L (> 25%)', r => { const v = vPct(r); return v != null && Math.abs(v) > 0.25 }],
+]
+
+
+// Column sets for each gap list: [key, label, render?, right?, sortValue?] and the download row.
+const nm = x => <span style={{ whiteSpace: 'normal' }}>{x.name}</span>
+export const GAP_COLS = {
+  unmappedDomestic: [[['name', 'Tally name', nm], ['value', 'Purchase ₹', x => total(x.value), true], ['qty', 'Qty', x => fmtQty(x.qty), true], ['lastDate', 'Last purchase', x => fmtDate(x.lastDate)]], x => ({ 'Tally name': x.name, 'Value ₹': x.value, Qty: x.qty, Lines: x.lines, 'Last purchase': x.lastDate, Reason: x.reason })],
+  unmappedPackaging: [[['name', 'Tally name', nm], ['value', 'Purchase ₹', x => total(x.value), true], ['lastDate', 'Last purchase', x => fmtDate(x.lastDate)]], x => ({ 'Tally name': x.name, 'Value ₹': x.value, Qty: x.qty, 'Last purchase': x.lastDate })],
+  unmappedImport: [[['name', 'Tally name', nm], ['value', 'Goods ₹', x => total(x.value), true], ['charges', 'Charges ₹', x => total(x.charges), true], ['lastDate', 'Last purchase', x => fmtDate(x.lastDate)]], x => ({ 'Tally name': x.name, 'Goods ₹': x.value, 'Charges linked ₹': x.charges, Qty: x.qty, 'Last purchase': x.lastDate })],
+  soldNoCost: [[['sku', 'SKU'], ['name', 'Name', nm], ['sub', 'Sub-category'], ['revenue60', 'Revenue 60d', x => total(x.revenue60), true]], x => ({ SKU: x.sku, Name: x.name, Category: x.cat, 'Sub-category': x.sub, 'Revenue 60d ex-GST': x.revenue60, 'Units 60d': x.qty60, 'Current P&L COGS': x.current })],
+  noBom: [[['sku', 'SKU'], ['name', 'Name', nm], ['sub', 'Sub-category'], ['revenue60', 'Revenue 60d', x => total(x.revenue60), true]], x => ({ SKU: x.sku, Name: x.name, Category: x.cat, 'Sub-category': x.sub, 'Revenue 60d ex-GST': x.revenue60 })],
+  pkgNoCost: [[['pkgSku', 'Packaging SKU'], ['name', 'Name', nm], ['inBom', 'In a BOM', x => (x.inBom ? 'Yes' : 'No')]], x => ({ 'Packaging SKU': x.pkgSku, Name: x.name, Type: x.type, 'In a BOM': x.inBom ? 'Yes' : 'No' })],
+  pkgNotInMaster: [[['pkgSku', 'Packaging SKU'], ['spend', 'Spend', x => total(x.spend), true], ['tallyNames', 'Tally names', x => <span style={{ whiteSpace: 'normal' }}>{x.tallyNames}</span>]], x => ({ 'Packaging SKU': x.pkgSku, 'Spend ₹': x.spend, 'Tally names': x.tallyNames })],
+  multiSku: [[['name', 'Tally name', nm], ['skus', 'SKUs', x => x.skus.join(', ')], ['chosen', 'Used', x => Object.entries(x.chosen).map(([a, b]) => `${a}: ${b}`).join(' · ')]], x => ({ 'Tally name': x.name, SKUs: x.skus.join(', ') })],
+  rateOutliers: [[['date', 'Date', x => fmtDate(x.date)], ['sku', 'SKU'], ['vendor', 'Vendor', x => <span style={{ whiteSpace: 'normal' }}>{x.vendor}</span>], ['rate', 'Rate', x => unit(x.rate), true], ['usualRate', 'Usual', x => unit(x.usualRate), true], ['ratio', '× usual', x => `${x.ratio.toFixed(2)}×`, true]], x => ({ Date: x.date, Vendor: x.vendor, Voucher: x.voucher, 'Tally name': x.name, SKU: x.sku, Qty: x.qty, Rate: x.rate, 'Usual rate': x.usualRate, 'Times usual': x.ratio })],
+  stockistExcluded: [[['date', 'Date', x => fmtDate(x.date)], ['vendor', 'Vendor', x => <span style={{ whiteSpace: 'normal' }}>{x.vendor}</span>], ['voucher', 'Voucher'], ['value', '₹', x => total(x.value), true], ['reason', 'Why']], x => ({ Date: x.date, Vendor: x.vendor, Voucher: x.voucher, Reason: x.reason, Lines: x.lines, Qty: x.qty, 'Value ₹': x.value })],
+  unallocated: [[['date', 'Date', x => fmtDate(x.date)], ['ledger', 'Ledger'], ['voucher', 'Voucher'], ['name', 'Product', nm], ['value', '₹', x => total(x.value), true], ['reason', 'Why', x => <span style={{ whiteSpace: 'normal' }}>{x.reason}</span>]], x => ({ Ledger: x.ledger, Date: x.date, Voucher: x.voucher, Type: x.type, Party: x.vendor, 'Tally name': x.name, SKU: x.sku, '₹': x.value, Reason: x.reason })],
+  flagged: [[['date', 'Date', x => fmtDate(x.date)], ['ledger', 'Ledger'], ['voucher', 'Voucher'], ['value', '₹', x => total(x.value), true], ['ratio', '÷ goods', x => pctTxt(x.ratio, 0), true], ['shipments', 'Shipment', x => x.shipments.join(' + ')]], x => ({ Ledger: x.ledger, Date: x.date, Voucher: x.voucher, Party: x.vendor, '₹': x.value, Rule: x.rule, 'Days after goods': x.days, Shipments: x.shipments.join(' + '), 'Charge ÷ goods': x.ratio })],
+  partial: [[['date', 'Date', x => fmtDate(x.date)], ['ledger', 'Ledger'], ['voucher', 'Voucher'], ['value', '₹', x => total(x.value), true], ['linked', 'Linked', x => total(x.linked), true]], x => ({ Ledger: x.ledger, Date: x.date, Voucher: x.voucher, '₹': x.value, 'Linked ₹': x.linked })],
+  zeroDuty: [[['sku', 'SKU'], ['name', 'Name', nm], ['goods', 'Goods', x => total(x.goods), true], ['shipments', 'Shipments', null, true], ['pendingShipments', 'Pending', null, true], ['exempt', 'Exempt (confirmed)', x => (x.exempt ? <Tag tone="green">Yes</Tag> : <Tag>No</Tag>)]], x => ({ SKU: x.sku, Name: x.name, 'Sub-category': x.sub, 'Goods ₹': x.goods, Qty: x.qty, Shipments: x.shipments, 'Shipments with charges pending': x.pendingShipments, 'Exempt (confirmed)': x.exempt ? 'Yes' : 'No' })],
+  pending: [[['date', 'Date', x => fmtDate(x.date)], ['voucher', 'Invoice'], ['vendor', 'Vendor', x => <span style={{ whiteSpace: 'normal' }}>{x.vendor}</span>], ['goods', 'Goods', x => total(x.goods), true], ['skus', 'SKUs', x => <span style={{ whiteSpace: 'normal' }}>{x.skus.join(', ')}</span>]], x => ({ Date: x.date, Invoice: x.voucher, Vendor: x.vendor, 'Goods ₹': x.goods, 'Freight ₹': x.freight, 'CHA ₹': x.cha, SKUs: x.skus.join(', ') })],
+}
+

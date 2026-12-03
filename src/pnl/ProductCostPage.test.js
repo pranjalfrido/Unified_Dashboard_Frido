@@ -1,98 +1,125 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { createElement } from 'react'
+import { createElement, act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { act } from 'react'
+import { computeImport, computeOverall } from '../../api/_importCostCalc.js'
+import { computeDomestic } from '../../api/_productCostCalc.js'
 
-// P&L → Product Cost Analysis page structure (fixes before Phase 2):
-//  - the page sits in its own scroll container (.page-scroll inside a full-height flex column, like Channel-wise P&L),
-//    with every section down to Gaps inside it;
-//  - a partial month is labelled and never shows ▲/▼; the page opens on the latest complete month (server default);
-//  - the Open gaps tile shows the split by type; COGS composition shows BOM coverage; no-BOM gaps are grouped by
-//    sub-category. (Real wheel / keyboard / touch scrolling is checked in a browser, see docs/PRODUCT_COST_REPORT.md.)
+// Product Cost Analysis page (layout per docs/PRODUCT_COST_REDESIGN_PROMPT.md). Payloads are the real calculation on
+// small fixtures, shaped by the server's own summaryOf (end month rows, gap counts and cards, KPI series).
+vi.mock('../../api/_bq.js', () => ({ getBQ: () => ({}) }))
+let id = 0
+const row = (ledger, o) => ({ id: ++id, inserted_at: '2026-12-02T10:00:00Z', voucher_type: 'Purchase', vendor_name: 'Vendor', ledger_name: ledger, ...o })
+const goods = (date, voucher, name, qty, rs) => row('Import of Goods', { date, voucher_no: voucher, product_name: name, quantity: qty, gross_total_rs: rs, gross_total_usd: rs / 85, roe: 85 })
+const charge = (ledger, date, voucher, name, rs, o = {}) => row(ledger, { date, voucher_no: voucher, product_name: name, gross_total_rs: rs, ...o })
+const dom = (date, name, qty, value, vendor = 'Dom V') => ({ id: ++id, inserted_at: '2026-12-02T10:00:00Z', voucher_type: 'Purchase', vendor_name: vendor, voucher_no: `D${id}`, date, product_name: name, quantity: qty, line_item_gross_total_exc_gst: value })
+const mapping = [{ productid: 'Heel Pad', masterskucode: 'FR-HP1' }, { productid: 'Chair ï¿½ Tan', masterskucode: 'FR-CH1' }, { productid: 'Belt', masterskucode: 'FR-BT1' }]
+const shared = {
+  packagingRaw: [], mapping, pkgMaster: [], bom: [],
+  itemMaster: new Map([['FR-HP1', { name: 'Heel Pad', category: 'Foot', sub_category: 'Heel' }], ['FR-CH1', { name: 'ErgoLuxe Chair ï¿½ Tan', category: 'Furniture', sub_category: 'Chairs' }], ['FR-BT1', { name: 'Belt', category: 'Ortho', sub_category: 'Belts' }]]),
+  sales60: new Map([['FR-HP1', { qty: 10, revenue: 5000 }], ['FR-CH1', { qty: 2, revenue: 1000 }], ['FR-BT1', { qty: 5, revenue: 900 }]]), current: [{ sku: 'FR-CH1', month: '2026-06-01', cogs: 300, cogs_source: 'actual' }],
+  startMonth: '2026-05', endMonth: '2026-06',
+}
+const importRaw = [goods('2026-05-09', 'INV1', 'Heel Pad', 100, 17000), charge('Custom Duty', '2026-05-09', 'BE1', 'Heel Pad', 3400),
+  charge('Freight Charges ( Import of Goods)', '2026-05-09', 'J1', 'Heel Pad', 900, { voucher_type: 'Journal' }), goods('2026-06-09', 'INV2', 'Mystery part', 5, 999)]
+const domesticRaw = [dom('2026-05-09', 'Chair ï¿½ Tan', 2, 1000), dom('2026-06-09', 'Chair ï¿½ Tan', 2, 1400), dom('2026-05-09', 'Belt', 10, 2000), dom('2026-06-09', 'Belt', 10, 2000, 'Other V'), dom('2026-06-20', 'Seat cover', 3, 300)]
+let summaryOf, cleanNames
+const calcs = {}
+const calls = []
+vi.mock('../authFetch.js', () => ({
+  authFetch: vi.fn(async (url, o) => {
+    const b = JSON.parse(o.body); calls.push(b)
+    const c = calcs[b.source || 'domestic']
+    const json = b.action === 'rows' ? cleanNames({ month: b.month, rows: c.rows.filter(r => r.m === b.month), skus: c.skus })
+      : b.action === 'gaps' ? cleanNames({ gaps: c.gaps })
+        : b.action === 'detail' ? { trend: [], bom: [], lines: [], sourceLines: [], shipments: [] }
+          : { ...summaryOf(c, '2026-06'), startMonth: '2026-05', endMonth: '2026-06', source: b.source, loadedAt: '2026-12-03T10:00:00Z' }
+    return { ok: true, status: 200, json: async () => json }
+  }),
+}))
 
-const payload = (endMonth) => ({
-  startMonth: '2026-08', endMonth, range: endMonth === '2026-09' ? ['2026-08', '2026-09'] : ['2026-08'],
-  latestDataMonth: '2026-09', latestCompleteMonth: '2026-08', lastDataDate: '2026-09-15',
-  coverage: { '2026-08': { partial: false }, '2026-09': { partial: true, noData: false, lastDate: '2026-09-15' } },
-  loadedAt: '2026-12-02T12:00:00Z',
-  skus: { 'FR-A1': { sku: 'FR-A1', name: 'Pillow A', cat: 'Pillows', sub: 'Neck', rev60: 100000, qty60: 500 } },
-  rows: [
-    { k: 'FR-A1', m: '2026-08', qty: 10, spend: 1000, rate: 100, rb: 'ledger', rf: '2026-08', pack: 10, pb: 'ledger', band: 0.08, dexp: 8.8, cogs: 118.8, vendor: 'V1', nv: 1, prev: 110, prevRate: 95, prevPack: 10, prevBand: 0.08, prevVendor: 'V1', cur: 120, curSrc: 'actual' },
-    { k: 'FR-A1', m: '2026-09', qty: 5, spend: 600, rate: 120, rb: 'ledger', rf: '2026-09', pack: 10, pb: 'ledger', band: 0.08, dexp: 10.4, cogs: 140.4, vendor: 'V1', nv: 1, prev: 118.8, prevRate: 100, prevPack: 10, prevBand: 0.08, prevVendor: 'V1', cur: 125, curSrc: 'actual' },
-  ],
-  spendByMonth: [{ m: '2026-08', domestic: 1000, unmappedDomestic: 100, skus: 1 }, { m: '2026-09', domestic: 600, unmappedDomestic: 0, skus: 1 }].filter(x => endMonth === '2026-09' || x.m === '2026-08'),
-  vendors: [{ vendor: 'V1', spend: 1600, skus: 1, lastDate: '2026-09-15' }], multiVendor: [], singleVendor: [],
-  packagingTop: [], bomCoverage: [], bomSold: { sold: 40, withBom: 3 },
-  gaps: {
-    unmappedDomestic: [{ name: 'Seat Cover', value: 500, lastDate: '2026-08-02' }], unmappedPackaging: [{ name: 'Film', value: 50 }],
-    soldNoCost: [{ sku: 'FR-X', sub: 'Other', revenue60: 10 }],
-    noBom: [{ sku: 'FR-B1', name: 'Chair B', sub: 'Chairs', cat: 'Furniture', revenue60: 900 }, { sku: 'FR-B2', name: 'Chair C', sub: 'Chairs', cat: 'Furniture', revenue60: 50 }, { sku: 'FR-C1', name: 'Belt', sub: 'Belts', cat: 'Orthotics', revenue60: 400 }],
-    pkgNotInMaster: [], pkgNoCost: [{ pkgSku: 'FR-TAG-PKG' }], multiSku: [],
-  },
-})
-
-let nextPayload = payload('2026-08')
-vi.mock('../authFetch.js', () => ({ authFetch: vi.fn(async () => ({ ok: true, status: 200, json: async () => nextPayload })) }))
-
-beforeAll(() => {
+beforeAll(async () => {
   globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  ;({ summaryOf, cleanNames } = await import('../../api/product-cost.js'))
+  calcs.import = computeImport({ ...shared, importRaw })
+  calcs.domestic = computeDomestic({ ...shared, domesticRaw })
+  calcs.overall = computeOverall({ ...shared, dom: calcs.domestic, imp: calcs.import })
 })
-
-async function renderPage() {
+async function render(sub, onSub = () => {}, onCtrl) {
   const { default: ProductCostPage } = await import('./ProductCostPage.jsx')
-  const el = document.createElement('div')
-  document.body.appendChild(el)
+  const el = document.createElement('div'); document.body.appendChild(el)
   const root = createRoot(el)
-  await act(async () => { root.render(createElement(ProductCostPage, { onChannelPnl: () => {}, sub: 'domestic' })) })
-  await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+  await act(async () => { root.render(createElement(ProductCostPage, { sub, onSub, onCtrl })) })
+  for (let i = 0; i < 4; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)) })
   return { el, root }
 }
+const text = el => el.textContent
 
 describe('Product Cost Analysis page', () => {
-  it('scrolls in its own container, with every section down to Gaps inside it', async () => {
-    nextPayload = payload('2026-08')
-    const { el, root } = await renderPage()
-    const scroller = el.querySelector('.page-scroll')
-    expect(scroller).toBeTruthy()
-    // the wrapper fills the content area so .page-scroll (flex:1; overflow-y:auto) gets a bounded height
-    expect(scroller.parentElement.style.height).toBe('100%')
-    expect(scroller.parentElement.style.flexDirection).toBe('column')
+  it('opens Overall by default with 4 source tabs, asks for its own source only, and hands the month range to the top bar', async () => {
+    calls.length = 0
+    const onSub = vi.fn(), onCtrl = vi.fn()
+    const { el, root } = await render(undefined, onSub, onCtrl)
+    expect([...el.querySelectorAll('[role=tab]')].map(t => t.textContent)).toEqual(['Overall', 'Domestic', 'Import', 'In-house'])
+    expect(el.querySelector('[role=tab][aria-selected=true]').textContent).toBe('Overall')
+    expect(new Set(calls.map(c => c.source))).toEqual(new Set(['overall']))
+    const ctrl = onCtrl.mock.calls.filter(c => c[0]).at(-1)[0]
+    expect(ctrl.months[0]).toBe('2026-04')
+    expect(ctrl.sub).toBe('overall')
+    await act(async () => { [...el.querySelectorAll('[role=tab]')].find(t => t.textContent === 'Import').click() })
+    expect(onSub).toHaveBeenCalledWith('import')
+    act(() => root.unmount())
+  })
+  it('Overall: KPI strip, money + attention, SKU explorer, movement + vendors, vendors + packaging, new vs current, gaps last; no old sections', async () => {
+    const { el, root } = await render('overall')
+    const sc = el.querySelector('.page-scroll')
+    const t = text(sc)
+    for (const s of ['Purchase spend', 'COGS / unit vs last month', 'COGS % of selling price', 'SKUs costed', 'Purchase value mapped', 'Data health', 'Where the money goes', 'Needs attention', 'SKU cost explorer', 'Cost movement', 'Vendor opportunities', 'Vendors', 'Packaging', 'New vs current COGS', 'Gaps']) expect(t).toContain(s)
+    for (const s of ['COGS build-up', 'Margin check', 'Same SKU bought domestic and import', 'Channel-wise P&L']) expect(t).not.toContain(s)
+    expect(sc.lastElementChild.lastElementChild.id).toBe('pc-gaps')
+    expect(text(el)).toContain('Preview · not used in P&L')
+    expect(t).not.toMatch(/ï¿½/)
+    act(() => root.unmount())
+  })
+  it('Gaps are cards sorted by ₹ at stake; a card opens its list in the drawer', async () => {
+    const { el, root } = await render('domestic')
     const gaps = el.querySelector('#pc-gaps')
-    expect(gaps).toBeTruthy()
-    expect(scroller.contains(gaps)).toBe(true)
-    for (const t of ['SKU cost table', 'Cost movement', 'Vendor analysis', 'Packaging', 'Margin check', 'New vs current COGS']) expect(scroller.textContent).toContain(t)
-    // the last section really is Gaps
-    const sections = [...scroller.querySelectorAll('section')]
-    expect(sections.at(-1).id).toBe('pc-gaps')
+    const cards = [...gaps.querySelectorAll('button')]
+    expect(cards.length).toBeGreaterThan(1)
+    expect(text(cards[0])).toContain('Fix in')
+    await act(async () => { cards[0].click() })
+    for (let i = 0; i < 3; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+    const dlg = document.querySelector('[role=dialog]')
+    expect(dlg).toBeTruthy()
+    expect(text(dlg)).toMatch(/rows/)
     act(() => root.unmount())
   })
-
-  it('shows the gaps split, BOM coverage and no-BOM SKUs grouped by sub-category', async () => {
-    nextPayload = payload('2026-08')
-    const { el, root } = await renderPage()
-    const text = el.textContent
-    for (const t of ['Unmapped names', 'Sold, no cost', 'No BOM', 'Packaging, no cost', 'Two SKUs']) expect(text).toContain(t)
-    expect(text).toContain('Packaging BOM covers 3 of 40 SKUs sold')
-    // open Gaps: the no-BOM list is by sub-category, biggest revenue first (Chairs 950 before Belts 400)
-    const btn = [...el.querySelectorAll('button')].find(b => b.textContent.startsWith('▸ Gaps'))
-    await act(async () => { btn.click() })
-    const t2 = el.querySelector('#pc-gaps').textContent
-    expect(t2).toContain('by sub-category')
-    expect(t2.indexOf('Chairs')).toBeLessThan(t2.indexOf('Belts'))
+  it('SKU explorer: quick-filter chips filter the table; a row opens the drawer', async () => {
+    const { el, root } = await render('domestic')
+    const sk = el.querySelector('#pc-skus')
+    const rows = () => sk.querySelectorAll('tbody tr').length
+    expect(rows()).toBe(2)
+    const chip = [...sk.querySelectorAll('button')].find(b => b.textContent.startsWith('Rising > 10%'))
+    await act(async () => { chip.click() })
+    expect(rows()).toBe(1) // the chair: 500 → 700
+    await act(async () => { sk.querySelector('tbody tr').click() })
+    expect(text(document.querySelector('[role=dialog]'))).toContain('FR-CH1')
     act(() => root.unmount())
   })
-
-  it('labels a partial month and shows no ▲/▼ for it', async () => {
-    nextPayload = payload('2026-09')
-    const { el, root } = await renderPage()
-    const tiles = [...el.querySelectorAll('button')].filter(b => /Purchase spend|SKUs costed|Avg COGS change|COGS % of selling/.test(b.textContent))
-    expect(tiles.length).toBeGreaterThan(0)
-    for (const t of tiles) {
-      expect(t.textContent).toContain('partial (to 15 Sep)')
-      expect(t.textContent).not.toMatch(/[▲▼]/)
-    }
+  it('Import: KPIs, landed by month, shipments + duty by sub-category, reconciliation card in Gaps, Journals note as small text', async () => {
+    const { el, root } = await render('import')
+    const t = text(el.querySelector('.page-scroll'))
+    for (const s of ['Goods spend', 'Landed ÷ goods', 'Duty % of goods', 'Freight + CHA % of goods', 'Shipments pending charges', 'Flagged links', 'Landed cost by month', 'Needs attention', 'SKU cost explorer', 'Shipments', 'Duty and charges by sub-category', 'Exchange rate', 'Reconciled to Tally ✓']) expect(t).toContain(s)
+    expect(t).toContain('includes forwarder Journals')
+    expect(t).not.toContain('Journals excluded')
+    act(() => root.unmount())
+  })
+  it('In-house: placeholder, no API call', async () => {
+    calls.length = 0
+    const { el, root } = await render('inhouse')
+    expect(text(el)).toContain('In-house: not available yet')
+    expect(calls).toHaveLength(0)
     act(() => root.unmount())
   })
 })
