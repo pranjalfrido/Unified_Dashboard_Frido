@@ -6,7 +6,7 @@ import FullScreenList from '../responsive/FullScreenList.jsx'
 import FilterSheet from '../responsive/FilterSheet.jsx'
 import Skeleton from '../responsive/Skeleton.jsx'
 import { groupSumTrend } from '../responsive/trend.js'
-import { kpis, movement, margin, monthLabel } from './productCostViews.js'
+import { kpis, movement, margin, monthLabel, whereOf, asList } from './productCostViews.js'
 import { unit, total, pctTxt, signedPct, fmtDate } from './productCostFmt.js'
 import { usePcPage } from './usePcPage.js'
 import { SkuDetail } from './ProductCostDetail.jsx'
@@ -26,8 +26,8 @@ const GAP_VAL = {
   pkgNotInMaster: x => x.spend, rateOutliers: x => x.rate * x.qty, stockistExcluded: x => x.value, unallocated: x => x.value, flagged: x => x.value,
   partial: x => x.value - x.linked, zeroDuty: x => x.goods, pending: x => x.goods, pkgNoCost: () => 0, multiSku: () => 0,
 }
-const gapName = x => (x.sku && x.name ? `${x.sku} · ${x.name}` : x.name || x.sku || x.pkgSku || x.voucher || '—')
-const gapSub = x => [x.vendor, x.ledger, x.date && fmtDate(x.date), x.sub, x.reason].filter(Boolean).join(' · ')
+const gapName = x => x.sku || x.pkgSku || x.name || x.voucher || '—'
+const gapSub = x => [x.vendor, x.ledger, x.date && fmtDate(x.date), [x.sub, x.cat].filter(Boolean).join(' · '), x.reason].filter(Boolean).join(' · ')
 
 // Loading: the real phone layout as grey placeholders (shared Skeleton), no placeholder numbers.
 function PhoneSkeleton() {
@@ -53,7 +53,7 @@ export default function PhoneView({ source, range, onEnd, filtersOpen, setFilter
   const p = usePcPage(source, range, onEnd)
   const { d, loading, error, monthRows, skus, cov, month } = p
   const [gapOpen, setGapOpen] = useState(null)
-  const nFilters = ['category', 'sub', 'vendor', 'search'].filter(k => p.f[k]).length + (p.chip !== 'all' ? 1 : 0)
+  const nFilters = ['category', 'sub', 'vendor'].filter(k => asList(p.f[k]).length).length + ((p.f.search || '').trim() ? 1 : 0) + (p.chip !== 'all' ? 1 : 0)
   useEffect(() => { onFilterCount?.(nFilters) }, [nFilters, onFilterCount])
   const k = useMemo(() => (d && !isImp ? kpis(p.rowsAll, skus, isAll ? d.spendByMonth.map(x => ({ ...x, domestic: x.total, unmappedDomestic: x.unmappedTotal })) : d.spendByMonth, d.endMonth, 0) : null), [d, p.rowsAll, skus, isAll, isImp])
   const mv = useMemo(() => movement(monthRows, skus), [monthRows, skus])
@@ -129,7 +129,7 @@ export default function PhoneView({ source, range, onEnd, filtersOpen, setFilter
     { key: 'category', label: 'Category', noun: 'categories', options: p.cats.map(v => ({ value: v })) },
     { key: 'sub', label: 'Sub-category', noun: 'sub-categories', options: p.subs.map(v => ({ value: v })) },
     { key: 'vendor', label: 'Vendor', noun: 'vendors', options: p.vendors.map(v => ({ value: v })) },
-  ].map(r => ({ ...r, multi: false, selected: p.f[r.key] ? [p.f[r.key]] : [], set: !!p.f[r.key], summary: p.f[r.key] || 'All', onApply: v => p.setFilter(r.key, v?.[0] || '') }))
+  ].map(r => { const sel = asList(p.f[r.key]); return { ...r, multi: true, selected: sel, set: sel.length > 0, summary: !sel.length ? 'All' : sel.length === 1 ? sel[0] : `${sel.length} selected`, onApply: v => p.setFilter(r.key, v || []) } })
   const gapList = gapOpen && d.gaps ? d.gaps[gapOpen.key] || [] : []
   const gv = gapOpen ? GAP_VAL[gapOpen.key] || (() => 0) : () => 0
 
@@ -148,8 +148,8 @@ export default function PhoneView({ source, range, onEnd, filtersOpen, setFilter
               style={{ flex: '0 0 auto', minHeight: 32, padding: '0 12px', borderRadius: 999, fontSize: 13, fontWeight: 600, fontFamily: TK.text, border: `1px solid ${p.chip === key ? TK.green : TK.line2}`, background: p.chip === key ? TK.green : TK.card, color: p.chip === key ? '#fff' : TK.ink }}>{l}</button>)}
           </div>
           <MobileRankedList title={`SKU costs · ${monthLabel(month)}`} noun="SKUs" items={items} itemKey={r => r.k} sorts={sorts} defaultSort="sales"
-            name={r => r.k} sub={r => r.s.name || r.s.sub || ''} secondary={r => `${isImp ? `landed ${unit(r.landed)}` : isAll && r.src ? r.src : ''}${r.prov ? ' · provisional' : ''}`}
-            searchText={r => `${r.k} ${r.s.name || ''} ${r.s.sub || ''}`} groupOf={r => r.s.sub || '(no sub-category)'} topN={10}
+            name={r => r.k} sub={r => whereOf(r.s)} secondary={r => `${isImp ? `landed ${unit(r.landed)}` : isAll && r.src ? r.src : ''}${r.prov ? ' · provisional' : ''}`}
+            searchText={r => `${r.k} ${r.s.sub || ''} ${r.s.cat || ''}`} groupOf={r => r.s.sub || '(no sub-category)'} topN={10}
             emptyText={p.monthLoading ? 'Loading…' : 'No SKUs match'}
             renderSheet={r => <SkuDetail source={source} sku={r.k} month={r.m} row={isImp ? { ...r, fc: (r.frt || 0) + (r.cha || 0) } : r} skuInfo={r.s} />} />
           <div id="pc-gaps" style={card}>
@@ -165,7 +165,7 @@ export default function PhoneView({ source, range, onEnd, filtersOpen, setFilter
         </div>
       </div>
       <FilterSheet open={!!filtersOpen} onClose={() => setFiltersOpen?.(false)} title="Product cost filters" rows={filterRows} resetLabel="Reset all" doneLabel="Show results"
-        onReset={() => { ['category', 'sub', 'vendor', 'search'].forEach(k2 => p.setFilter(k2, '')); p.setChip('all') }} />
+        onReset={() => { p.clearFilters(); p.setChip('all') }} />
       <FullScreenList open={!!gapOpen} onClose={() => setGapOpen(null)} title={gapOpen?.title || ''} noun="items" items={gapList}
         sorts={[{ key: 'v', label: gapOpen?.kind === 'revenue' ? 'Revenue 60d' : '₹', value: gv, format: x => total(gv(x)) }]} initialSort="v"
         name={gapName} sub={gapSub} searchText={x => `${gapName(x)} ${gapSub(x)}`}

@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { getBQ } from './_bq.js'
 import { computeDomestic, detailFor, addMonths } from './_productCostCalc.js'
 import { computeImport, detailImport, computeOverall, detailOverall } from './_importCostCalc.js'
-import { kpis, composition } from '../src/pnl/productCostViews.js'
+import { kpis, composition, srcRangeOf } from '../src/pnl/productCostViews.js'
 
 // P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md). Read-only: computes COGS per SKU per month on request
 // from the purchase ledgers (domestic, import, packaging), the Tally-name → SKU mapping (BigQuery, the master), the
@@ -230,7 +230,7 @@ export async function runProductCost(body, sb) {
     if (source !== 'import' || !imp) return { status: 400, json: { error: 'shipment is for source import' } }
     return { status: 200, json: cleanNames(shipmentDetail(imp, String(body?.id || ''))) }
   }
-  return { status: 200, json: { ...summaryOf(calc, endMonth), startMonth, endMonth, source, loadedAt: shared.loadedAt, dateFixAt: PARSER_DATE_FIX_AT,
+  return { status: 200, json: { ...summaryOf(calc, endMonth, source), startMonth, endMonth, source, loadedAt: shared.loadedAt, dateFixAt: PARSER_DATE_FIX_AT,
     sources: { domestic: true, import: true, overall: true, inhouse: false } } }
 }
 
@@ -244,7 +244,10 @@ function rowsFor(calc, months) {
 
 // The summary: everything except the per-month rows (end month only; the page fetches the month before for KPIs) and the Gaps lists (counts
 // only). Filter choices (categories / sub-categories) come from every SKU in the range.
-export function summaryOf(calc, endMonth) {
+// srcRange: { sku: 'D' | 'I' | 'DI' } = the sources each SKU was bought from in the range (every month, not only the
+// end month), for the Source column; SKUs not bought in the range are left out (carried forward).
+export function summaryOf(calc, endMonth, source) {
+  const src = source || (calc.rows.some(r => r.landed != null) ? 'import' : calc.rows.some(r => r.src) ? 'overall' : 'domestic')
   const { _detail, rows, skus, gaps, ...rest } = calc // eslint-disable-line no-unused-vars
   // End month only: a month's rows grow with every SKU ever bought (carried forward), so one month per response.
   const rowMonths = [endMonth].filter(m => calc.range.includes(m))
@@ -252,7 +255,7 @@ export function summaryOf(calc, endMonth) {
   for (const s of Object.values(skus)) if (s.sub) subs.set(s.sub, s.cat || null)
   return cleanNames({ ...rest, ...rowsFor(calc, rowMonths), rowMonths,
     gapCounts: Object.fromEntries(Object.entries(gaps).map(([k, v]) => [k, Array.isArray(v) ? v.length : 0])),
-    gapCards: gapCards(gaps), noBomBySub: noBomBySub(gaps.noBom || []), kpiSeries: kpiSeries(calc),
+    gapCards: gapCards(gaps), noBomBySub: noBomBySub(gaps.noBom || []), kpiSeries: kpiSeries(calc), srcRange: srcRangeOf(calc.rows, src),
     facets: { cats: [...new Set(Object.values(skus).map(s => s.cat).filter(Boolean))].sort(), subs: [...subs].map(([sub, cat]) => ({ sub, cat })).sort((a, b) => a.sub.localeCompare(b.sub)) } })
 }
 

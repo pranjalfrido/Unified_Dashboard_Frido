@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { C } from '../utils.js'
-import { monthLabel, basisOf, packBasisLabel, inr } from './productCostViews.js'
+import { monthLabel, basisOf, packBasisLabel, inr, asList } from './productCostViews.js'
 import { pctTxt, total, fmtDate, signedPct } from './productCostFmt.js'
 import { ShipmentDetail } from './ProductCostDetail.jsx'
 import { usePcPage } from './usePcPage.js'
 import { TK, NUM, ptsTxt, toneOf } from './pcDefs.jsx'
 import { Drawer } from './pcParts.jsx'
-import { DeskFrame, DeskMessage, DeskSkeleton, DCard, DRow, DLegend, KpiTiles, StackBars, AttentionCard, SkuTable, MovementList, DataHealth, ListRow, ScrollList } from './pcDesk.jsx'
+import { DeskFrame, DeskMessage, DeskSkeleton, DCard, DRow, DLegend, KpiTiles, StackBars, AttentionCard, SkuTable, MovementList, ImportVendors, DataHealth, ListRow, ProgList } from './pcDesk.jsx'
 
 // P&L → Product Cost Analysis → Import (layout per docs/PRODUCT_COST_UI_PROMPT.md, same skeleton as Overall). Landed cost
 // per SKU from the import ledger: each Import of Goods invoice is a shipment, charge vouchers are linked to it (L1 same
@@ -21,20 +21,34 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
   const [ship, setShip] = useState(null)
   const [recon, setRecon] = useState(false)
   const [allShip, setAllShip] = useState(false)
-  const [allVend, setAllVend] = useState(false)
   const exportRef = useRef(null) // the SKU table's current view → Excel
   const nEnd = useMemo(() => (d ? new Set(d.rows.filter(r => r.m === d.endMonth).map(r => r.k)).size : null), [d])
   useEffect(() => { if (d) onInfo?.('import', nEnd, d.loadedAt) }, [d, nEnd, onInfo])
+  // Filters (second bar) apply to the whole tab. Shipments: kept when one of their SKUs passes (vendor: the shipment's).
+  // Landed by month and the KPI tiles: from every month's filtered rows (qty × goods rate / duty / freight / CHA /
+  // landed per unit); goods not mapped to a SKU drop out.
+  const ships = useMemo(() => (!d ? [] : p.filtered ? d.shipments.filter(s => (s.skus || []).some(k => p.keepSku(k, () => [s.vendor]))) : d.shipments), [d, p])
+  const fRows = p.filtered ? p.everyRows || p.rowsAll : null
+  const lbmList = useMemo(() => {
+    if (!d) return []
+    if (!fRows) return d.landedByMonth
+    return d.range.map(m => {
+      const at = fRows.filter(r => r.m === m), sm = ships.filter(s => s.date.slice(0, 7) === m)
+      const t = f => at.reduce((a, r) => a + (r.qty || 0) * (f(r) || 0), 0)
+      const goods = t(r => r.rate)
+      return { m, goods, mappedGoods: goods, unmappedGoods: 0, duty: t(r => r.duty), freight: t(r => r.frt), cha: t(r => r.cha), landed: t(r => r.landed), shipments: sm.length, pending: sm.filter(s => s.status === 'pending').length, flagged: sm.filter(s => s.status === 'flagged').length }
+    })
+  }, [d, fRows, ships])
   if (loading && !d) return <DeskSkeleton tab={tab} onSub={onSub} counts={counts} />
   if (error && !d) return <DeskMessage tab={tab} onSub={onSub} counts={counts} text={`Couldn't load the Import view: ${error}`} error />
   if (!d) return null
 
   const endPartial = cov(d.endMonth).partial
-  const lbm = new Map(d.landedByMonth.map(x => [x.m, x]))
+  const lbm = new Map(lbmList.map(x => [x.m, x]))
   const cur = lbm.get(d.endMonth) || {}
-  const prevM = d.landedByMonth[d.landedByMonth.findIndex(x => x.m === d.endMonth) - 1]
+  const prevM = lbmList[lbmList.findIndex(x => x.m === d.endMonth) - 1]
   const ratio = (a, b) => (a != null && b ? a / b : null)
-  const ser = f => d.landedByMonth.filter(x => x.m <= d.endMonth).slice(-7).map(f)
+  const ser = f => lbmList.filter(x => x.m <= d.endMonth).slice(-7).map(f)
   const dl = (a, b) => (endPartial || a == null || b == null || !b ? null : (a - b) / b)
   const pts = (a, b) => (endPartial || a == null || b == null ? null : a - b)
   const j = d.journals || {}
@@ -54,7 +68,7 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
 
   // Needs attention: the same end month as the KPI tiles; anything over another period says so.
   const endM = monthLabel(d.endMonth), rangeL = `${monthLabel(d.startMonth)} – ${endM}`
-  const pendEnd = d.shipments.filter(s => s.date.slice(0, 7) === d.endMonth && s.status === 'pending')
+  const pendEnd = ships.filter(s => s.date.slice(0, 7) === d.endMonth && s.status === 'pending')
   const att = []
   const pend = card('pending')
   if (cur.pending) att.push({ key: 'pend', tone: 'amber', text: `${cur.pending} of ${cur.shipments} shipments have no duty linked yet`, sub: `Cost provisional until linked · ${endM}`, value: total(pendEnd.reduce((a, s) => a + s.goods, 0)), onClick: pend ? () => p.openGap(pend) : undefined })
@@ -68,7 +82,7 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
 
   const sheetRow = (r, sk) => {
     const s = sk[r.k] || {}
-    return { SKU: r.k, Name: s.name, Category: s.cat, 'Sub-category': s.sub, Month: r.m, Qty: r.qty, 'Goods rate': r.rate, 'Duty / unit': r.duty, 'Freight / unit': r.frt, 'CHA / unit': r.cha, 'Landed rate': r.landed,
+    return { SKU: r.k, Category: s.cat, 'Sub-category': s.sub, Month: r.m, Qty: r.qty, 'Goods rate': r.rate, 'Duty / unit': r.duty, 'Freight / unit': r.frt, 'CHA / unit': r.cha, 'Landed rate': r.landed,
       Packaging: r.pack, 'Band %': r.band, 'Direct exp ₹': r.dexp, COGS: r.cogs, 'Prev month COGS': r.prev, 'Δ% vs prev': r.prev > 0 ? (r.cogs - r.prev) / r.prev : null, 'Current P&L COGS': r.cur, 'Variance % vs current': r.cur > 0 ? (r.cogs - r.cur) / r.cur : null,
       Basis: basisOf(r).label, 'Packaging basis': packBasisLabel(r.pb), Status: r.prov ? 'Provisional: charges pending' : 'Final', Shipments: r.nsh, 'Main vendor': r.vendor }
   }
@@ -77,17 +91,19 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
   const sumR = k => linked.reduce((a, l) => a + (l[k] || 0), 0)
   const reconOk = d.linking.every(l => Math.abs(l.check) < 0.01)
   const reconCard = { key: 'recon', title: 'Linking and reconciliation', big: reconOk ? 'Reconciled to Tally ✓' : 'Not reconciled ✕', bigColor: reconOk ? TK.good : TK.red, small: '', scope: `L1 ${pctTxt(sumR('L1') / up)} · L2 ${pctTxt(sumR('L2') / up)} · L3 ${pctTxt(sumR('L3') / up)} · unallocated ${total(sumR('unallocated'))}`, fix: 'Accounts', onOpen: () => setRecon(true) }
-  const cards = d.gapCards || []
+  const cards = p.gapCardsOf(d.gapCards || [])
   const atStake = cards.filter(c => ['unmappedImport', 'unallocated'].includes(c.key)).reduce((a, c) => a + c.value, 0)
 
   const label = m => `${monthLabel(m)}${cov(m).partial ? '*' : ''}`
-  const landedRows = d.landedByMonth.map(x => ({ key: x.m, label: label(x.m), parts: [
+  const landedRows = lbmList.map(x => ({ key: x.m, label: label(x.m), parts: [
     ['Goods', x.mappedGoods ?? x.goods ?? 0, TK.green], ['Duty', x.duty || 0, TK.green2], ['Freight', x.freight || 0, TK.green3], ['CHA', x.cha || 0, TK.green4], ['Goods not mapped to a SKU', x.unmappedGoods || 0, TK.beige],
   ] }))
   const statusChip = s => { const x = STATUS[s.status] || STATUS.complete; return <span style={{ fontSize: 11.5, fontWeight: 600, color: x[0], background: x[1], borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>{x[2]}</span> }
   const shipLine = s => <ListRow key={s.id} title={`${s.voucher} · ${s.vendor}`} titleAttr={`${s.voucher} · ${s.vendor}`} sub={`${fmtDate(s.date)} · landed ÷ goods ${s.mult ? `${s.mult.toFixed(3)}×` : '—'}`} mid={statusChip(s)} value={total(s.goods)} onClick={() => { setAllShip(false); setShip(s) }} />
+  const q = (p.f.search || '').trim().toLowerCase()
   const subRows = (d.bySub || []).filter(x => x.sub && !x.sub.startsWith('(')) // '(unmapped names)' is in Data health
-  const vendors = d.vendors || []
+    .filter(x => (!asList(p.f.category).length || asList(p.f.category).includes(x.cat)) && (!asList(p.f.sub).length || asList(p.f.sub).includes(x.sub)) && (!q || `${x.sub} ${x.cat}`.toLowerCase().includes(q)))
+  const vendors = (d.vendors || []).filter(v => !asList(p.f.vendor).length || asList(p.f.vendor).includes(v.vendor))
   const vendLine = v => <ListRow key={v.vendor} title={v.vendor} sub={`${v.shipments} shipments · ${v.skus} SKUs · last ${fmtDate(v.lastDate)}`} mid={<span style={{ ...NUM, fontSize: 12.5, color: TK.ink2, whiteSpace: 'nowrap' }}>goods {total(v.goods)}</span>} value={total(v.landed)} />
   const td = { fontSize: 12.5, padding: '6px 6px', borderBottom: `1px solid ${C.border}`, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }
   const th = { ...td, fontSize: 11.5, fontWeight: 700, color: C.t3, position: 'sticky', top: 0, background: C.card }
@@ -106,39 +122,32 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
         </table>
         <div style={{ fontSize: 12, color: C.t3, marginTop: 10 }}>{j.included ? 'Includes forwarder Journals (CHA / Freight booked as Journal vouchers).' : `Journals excluded: freight ${total(j.freight)}, CHA ${total(j.cha)}.`}</div>
       </Drawer>
-      <Drawer open={allShip} onClose={() => setAllShip(false)} title="Shipments" sub={`${d.shipments.length} Import of Goods invoices · ${rangeL}`}><div className="pc-list">{d.shipments.map(shipLine)}</div></Drawer>
-      <Drawer open={allVend} onClose={() => setAllVend(false)} title="Import vendors" sub={`By landed cost · ${rangeL}`}><div className="pc-list">{vendors.map(vendLine)}</div></Drawer>
+      <Drawer open={allShip} onClose={() => setAllShip(false)} title="Shipments" sub={`${ships.length} Import of Goods invoices · ${rangeL}`}><ProgList className="pc-list-all" items={ships} render={shipLine} maxHeight="calc(100vh - 170px)" resetKey="ships" /></Drawer>
     </>}>
       <KpiTiles tiles={tiles} />
       <DRow cols="minmax(0, 2fr) minmax(0, 1fr)" className="pc-row2">
-        <DCard title="Landed cost by month" note={`₹ Cr, by goods date · charges sit in the month of their goods · ${j.included ? 'includes forwarder Journals' : 'Journals excluded'}${loading ? ' · refreshing…' : ''}`}>
-          <DLegend items={[['Goods', TK.green], ['Duty', TK.green2], ['Freight', TK.green3], ['CHA', TK.green4], ['Goods not mapped to a SKU', TK.beige]]} />
+        <DCard title="Landed cost by month" note={`₹ Cr, by goods date · charges sit in the month of their goods · ${j.included ? 'includes forwarder Journals' : 'Journals excluded'}${fRows ? ` · filtered, SKU-mapped goods only${p.everyRows ? '' : ' · loading every month…'}` : ''}${loading ? ' · refreshing…' : ''}`}>
+          <DLegend items={[['Goods', TK.green], ['Duty', TK.green2], ['Freight', TK.green3], ['CHA', TK.green4], ...(fRows ? [] : [['Goods not mapped to a SKU', TK.beige]])]} />
           <StackBars rows={landedRows} />
         </DCard>
         <AttentionCard items={att} note={`${endM} · click for the list`} />
       </DRow>
-      <SkuTable id="pc-skus" source="import" rows={monthRows} skus={skus} month={month} monthOptions={p.monthOptions} setMonth={p.setMonth} monthLoading={p.monthLoading} partial={cov(month).partial}
+      <SkuTable id="pc-skus" source="import" rows={monthRows} skus={skus} srcRange={d.srcRange} month={month} monthOptions={p.monthOptions} setMonth={p.setMonth} monthLoading={p.monthLoading} partial={cov(month).partial}
         chip={p.chip} setChip={p.setChip} onRow={r => p.setDrawer({ type: 'sku', row: { ...r, fc: (r.frt || 0) + (r.cha || 0) } })} pickedKey={p.drawer?.type === 'sku' ? p.drawer.row.k : null}
         exportRef={exportRef} exportName="import_cost" exporting={p.exporting} onExportAll={() => p.exportAll(sheetRow, `import_cost_${d.startMonth}_${d.endMonth}`)} />
       <DRow>
-        <DCard title="Shipments" note={`${d.shipments.length} Import of Goods invoices · newest first · click for the linked vouchers`}>
-          <ScrollList className="pc-list pc-ships">{d.shipments.slice(0, 10).map(shipLine)}</ScrollList>
-          {d.shipments.length > 10 && <button type="button" onClick={() => setAllShip(true)} style={allLink}>Show all {d.shipments.length}</button>}
+        <DCard title="Shipments" note={`${ships.length} Import of Goods invoices · newest first · click for the linked vouchers`}>
+          <ProgList className="pc-list pc-ships" items={ships} render={shipLine} resetKey={`ships|${ships.length}`} empty="No shipment matches the filters." />
+          {ships.length > 0 && <button type="button" onClick={() => setAllShip(true)} style={allLink}>Show all {ships.length}</button>}
         </DCard>
         <DCard title="Duty and charges by sub-category" note={`${rangeL} · duty % and freight + CHA % of goods`}>
-          <ScrollList className="pc-list pc-subs">
-            {subRows.map(x => <ListRow key={x.sub} title={x.sub} titleAttr={x.sub} sub={`Goods ${total(x.goods)} · ${x.skus} SKUs`}
-              mid={<span style={{ ...NUM, fontSize: 12.5, color: TK.ink2, whiteSpace: 'nowrap' }}>Duty {pctTxt(x.dutyPct)} · F+CHA {pctTxt(x.fcPct)}</span>} value={x.mult ? `${x.mult.toFixed(3)}×` : '—'} />)}
-          </ScrollList>
+          <ProgList className="pc-list pc-subs" items={subRows} resetKey={`subs|${subRows.length}`} empty="No sub-category matches the filters." render={x => <ListRow key={x.sub} title={x.sub} titleAttr={`${x.sub} · ${x.cat || ''}`} sub={`Goods ${total(x.goods)} · ${x.skus} SKUs · ${x.cat || '—'}`}
+            mid={<span style={{ ...NUM, fontSize: 12.5, color: TK.ink2, whiteSpace: 'nowrap' }}>Duty {pctTxt(x.dutyPct)} · F+CHA {pctTxt(x.fcPct)}</span>} value={x.mult ? `${x.mult.toFixed(3)}×` : '—'} />} />
         </DCard>
       </DRow>
       <DRow>
         <MovementList rows={monthRows} skus={skus} month={month} partial={cov(month).partial} onRow={r => p.setDrawer({ type: 'sku', row: { ...r, fc: (r.frt || 0) + (r.cha || 0) } })} />
-        <DCard title="Import vendors" note={`${vendors.length} vendors by landed cost · ${rangeL} · savings at best rate are on the Overall tab`}
-          action={<span style={{ fontFamily: TK.display, fontWeight: 700, fontSize: 18, ...NUM, color: TK.ink }}>{total(vendors.reduce((a, v) => a + (v.landed || 0), 0))}</span>}>
-          <ScrollList className="pc-list pc-vendors">{vendors.slice(0, 10).map(vendLine)}</ScrollList>
-          {vendors.length > 10 && <button type="button" onClick={() => setAllVend(true)} style={allLink}>Show all {vendors.length}</button>}
-        </DCard>
+        <ImportVendors rows={monthRows} skus={skus} month={month} vendors={vendors} rangeLabel={rangeL} vendLine={vendLine} onRow={r => p.setDrawer({ type: 'sku', row: { ...r, fc: (r.frt || 0) + (r.cha || 0) } })} />
       </DRow>
       <DataHealth cards={cards} atStake={atStake} onOpen={p.openGap} extra={[reconCard]} />
     </DeskFrame>

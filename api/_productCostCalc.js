@@ -390,7 +390,7 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
 
   return {
     rows, skus, range, latestDataMonth, latestCompleteMonth, lastDataDate, coverage, spendByMonth,
-    vendors, multiVendor: multiVendor.slice(0, 200), singleVendor: singleVendor.slice(0, 200),
+    vendors, multiVendor, singleVendor: singleVendor.slice(0, 200),
     packagingTop, bomCoverage: bomCoverage.slice(0, 500),
     // Product SKUs sold in the last 60 days (revenue > 0) and how many of them have a packaging BOM.
     bomSold: { sold: bomCoverage.filter(x => x.revenue60 > 0).length, withBom: bomCoverage.filter(x => x.revenue60 > 0 && x.hasBom).length,

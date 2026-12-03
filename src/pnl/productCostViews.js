@@ -39,23 +39,64 @@ export function hydratePrev(rows) {
   })
 }
 
+// Page filters. category / sub / vendor are lists (empty = all; a plain string still works). Search matches the SKU code,
+// sub-category and category (never the SKU-master product name, which the page does not show).
+export const asList = v => (Array.isArray(v) ? v : v ? [v] : [])
 export function filterRows(rows, skus, f) {
   const q = (f.search || '').trim().toLowerCase()
+  const cats = asList(f.category), subs = asList(f.sub), vends = asList(f.vendor)
   return rows.filter(r => {
     const s = skus[r.k] || {}
     if (f.month && r.m !== f.month) return false
-    if (f.category && s.cat !== f.category) return false
-    if (f.sub && s.sub !== f.sub) return false
-    if (f.vendor && r.vendor !== f.vendor) return false
+    if (cats.length && !cats.includes(s.cat)) return false
+    if (subs.length && !subs.includes(s.sub)) return false
+    if (vends.length && !vends.includes(r.vendor)) return false
     if (f.basis) {
       if (f.basis === 'ledger' && r.rb !== 'ledger') return false
       if (f.basis === 'carried' && r.rb !== 'carried') return false
       if (['master', 'missing', 'noBom'].includes(f.basis) && r.pb !== f.basis) return false
     }
-    if (q && !(r.k.toLowerCase().includes(q) || String(s.name || '').toLowerCase().includes(q) || String(s.sub || '').toLowerCase().includes(q))) return false
+    if (q && !(r.k.toLowerCase().includes(q) || String(s.sub || '').toLowerCase().includes(q) || String(s.cat || '').toLowerCase().includes(q))) return false
     return true
   })
 }
+// A SKU's place in words: "Sub-category · Category" (the page never shows the SKU-master product name).
+export const whereOf = s => [s?.sub, s?.cat].filter(Boolean).join(' · ')
+
+// Source (item 11): every source a SKU was bought from in the picked month range, in a fixed order Dom, Imp, In-house.
+// The server sends srcRange { sku: 'D' | 'I' | 'DI' } for SKUs bought in the range (boughtCode, over every month of the
+// range). A SKU with no purchase in the range is carried forward: it shows the source of the rate in use, marked carried.
+export const SRC_ORDER = [['D', 'Dom'], ['I', 'Imp'], ['H', 'In-house']]
+export function boughtCode(r, source) {
+  if (r.rb === 'carried' || !(r.qty > 0)) return ''
+  if (source === 'domestic') return 'D'
+  if (source === 'import') return 'I'
+  const d = r.dq > 0 || (r.dq == null && (r.src === 'domestic' || r.src === 'both')), i = r.iq > 0 || (r.iq == null && (r.src === 'import' || r.src === 'both'))
+  return `${d ? 'D' : ''}${i ? 'I' : ''}`
+}
+export function srcRangeOf(rows, source) {
+  const out = {}
+  for (const r of rows) { const c = boughtCode(r, source); if (c) out[r.k] = (out[r.k] || '') + c }
+  for (const k of Object.keys(out)) out[k] = SRC_ORDER.map(x => x[0]).filter(x => out[k].includes(x)).join('')
+  return out
+}
+const codeOfRow = r => (r.src === 'both' ? 'DI' : r.src === 'import' ? 'I' : r.src === 'inhouse' ? 'H' : 'D')
+// { codes: 'DI', text: 'Dom, Imp', carried: false } for one SKU row (r: the row in the table month).
+export function sourceOf(r, srcRange) {
+  const got = srcRange?.[r.k]
+  const codes = got || codeOfRow(r)
+  return { codes, text: SRC_ORDER.filter(x => codes.includes(x[0])).map(x => x[1]).join(', '), carried: !got }
+}
+// A group: union of its SKUs' bought sources; when none was bought in the range, the union of the carried sources.
+export function groupSourceOf(list, srcRange) {
+  const each = list.map(r => sourceOf(r, srcRange))
+  const bought = each.filter(x => !x.carried), use = bought.length ? bought : each
+  const set = new Set(use.flatMap(x => [...x.codes]))
+  const codes = SRC_ORDER.map(x => x[0]).filter(x => set.has(x)).join('')
+  return { codes, text: SRC_ORDER.filter(x => set.has(x[0])).map(x => x[1]).join(', '), carried: !bought.length && list.length > 0 }
+}
+// Sort value: bought before carried, then Dom < Dom, Imp < Imp.
+export const sourceRank = x => (x.carried ? 10 : 0) + ({ D: 1, DI: 2, I: 3, H: 4 }[x.codes] || 5)
 
 const sum = (a, f) => a.reduce((x, r) => x + (f(r) || 0), 0)
 const pct = (a, b) => (b ? (a - b) / b : null)
@@ -93,8 +134,12 @@ export function kpis(rowsAll, skus, spendByMonth, endMonth, gapsCount) {
     const rev = sum(sold, ([, a]) => a.asp * a.units)
     return rev ? sum(sold, ([r, a]) => r.cogs * a.units) / rev : null
   }
+  // Purchase spend on the basis of the SKU table's Value bought (valueBought: domestic at purchase value, import landed
+  // with the charges linked to each SKU), so the tile equals the table total. The month before counts only when its rows
+  // are here (the page loads them); otherwise no change is shown.
+  const spendNow = sum(cur, valueBought), spendPrev = prev.length ? sum(prev, valueBought) : null
   return {
-    spend: { value: s1.domestic, prev: s0.domestic, delta: pct(s1.domestic, s0.domestic) },
+    spend: { value: spendNow, prev: spendPrev, delta: spendPrev == null ? null : pct(spendNow, spendPrev) },
     skus: { value: new Set(cur.map(r => r.k)).size, prev: new Set(prev.map(r => r.k)).size },
     mapped: { value: mappedPct(s1), prev: mappedPct(s0) },
     avgCogs: { value: avgNow, prev: avgPrev, delta: pct(avgNow, avgPrev), n: both.length },
@@ -114,8 +159,12 @@ export function composition(rows, skus) {
   return total ? { product: product / total, duties: duties / total, freight: freight / total, packaging: packaging / total, dexp: dexp / total } : null
 }
 
-// Top 10 increases / decreases month on month, each with its main cause.
+// Top 10 increases / decreases month on month, each with its main cause (movementAll: every one).
 export function movement(rows, skus) {
+  const all = movementAll(rows, skus)
+  return { up: all.up.slice(0, 10), down: all.down.slice(0, 10) }
+}
+export function movementAll(rows, skus) {
   const list = rows.filter(r => r.prev > 0 && r.cogs !== r.prev).map(r => {
     const dRate = r.rate - (r.prevRate ?? r.rate), dPack = r.pack - (r.prevPack ?? r.pack)
     const bandEffect = (r.band ?? 0) !== (r.prevBand ?? 0) ? (r.rate + r.pack) * ((r.band ?? 0) - (r.prevBand ?? 0)) : 0
@@ -127,9 +176,57 @@ export function movement(rows, skus) {
     const label = { rate: 'Rate', vendor: 'Vendor', packaging: 'Packaging', band: 'Band', extras: 'Duty' }[cause]
     return { ...r, s: skus[r.k] || {}, d: r.cogs - r.prev, dPct: (r.cogs - r.prev) / r.prev, cause: label }
   })
-  const up = list.filter(x => x.d > 0).sort((a, b) => b.dPct - a.dPct).slice(0, 10)
-  const down = list.filter(x => x.d < 0).sort((a, b) => a.dPct - b.dPct).slice(0, 10)
+  const up = list.filter(x => x.d > 0).sort((a, b) => b.dPct - a.dPct)
+  const down = list.filter(x => x.d < 0).sort((a, b) => a.dPct - b.dPct)
   return { up, down }
+}
+
+// Cost movement by sub-category (item 16): COGS / unit vs the month before, weighted by units sold (the ASP window's
+// units, as in the SKU table's group rows; equal weights when none of the sub-category's SKUs sold). Only SKUs with a
+// cost in both months count. Increases: weighted change > 0; decreases: < 0. cause = the most common cause among its
+// SKUs that moved; skus = those SKUs (movementAll rows), largest change first.
+export function movementBySub(rows, skus) {
+  const all = movementAll(rows, skus)
+  const moved = new Map([...all.up, ...all.down].map(x => [x.k, x]))
+  const by = new Map()
+  for (const r of rows) {
+    if (!(r.prev > 0)) continue
+    const s = skus[r.k] || {}, key = `${s.cat || ''}|${s.sub || '(no sub-category)'}`
+    const e = by.get(key) || { key, sub: s.sub || '(no sub-category)', cat: s.cat || '', list: [] }
+    e.list.push(r); by.set(key, e)
+  }
+  const out = []
+  for (const e of by.values()) {
+    const u = r => aspInfo(skus[r.k])?.units || 0
+    const anySold = e.list.some(r => u(r) > 0), ww = r => (anySold ? u(r) : 1)
+    const W = sum(e.list, ww)
+    if (!W) continue
+    const now = sum(e.list, r => r.cogs * ww(r)) / W, prev = sum(e.list, r => r.prev * ww(r)) / W
+    const mv = e.list.map(r => moved.get(r.k)).filter(Boolean).sort((a, b) => Math.abs(b.dPct) - Math.abs(a.dPct))
+    if (!mv.length || Math.abs(now - prev) < 1e-9) continue
+    const causes = new Map(); for (const x of mv) causes.set(x.cause, (causes.get(x.cause) || 0) + 1)
+    const cause = [...causes].sort((a, b) => b[1] - a[1])[0][0]
+    out.push({ key: e.key, sub: e.sub, cat: e.cat, n: e.list.length, nMoved: mv.length, prev, now, dPct: (now - prev) / prev, cause, skus: mv })
+  }
+  return { up: out.filter(x => x.dPct > 0).sort((a, b) => b.dPct - a.dPct), down: out.filter(x => x.dPct < 0).sort((a, b) => a.dPct - b.dPct) }
+}
+
+// Vendor savings by sub-category (item 16): ₹ saving at the best rate summed over its SKUs bought from 2+ vendors; best
+// vendor = the best-rate vendor carrying the most of that saving; rate range = lowest to highest rate paid over its SKUs.
+export function savingsBySub(list, skus) {
+  const by = new Map()
+  for (const x of list) {
+    const s = skus[x.sku] || {}, sub = s.sub || x.sub || '(no sub-category)', cat = s.cat || x.cat || ''
+    const key = `${cat}|${sub}`
+    const e = by.get(key) || { key, sub, cat, saving: 0, items: [], best: new Map(), lo: Infinity, hi: -Infinity }
+    e.saving += x.saving || 0; e.items.push(x)
+    const b = x.vendors[0]; if (b) e.best.set(b.vendor, (e.best.get(b.vendor) || 0) + (x.saving || 0))
+    for (const v of x.vendors) { if (v.rate < e.lo) e.lo = v.rate; if (v.rate > e.hi) e.hi = v.rate }
+    by.set(key, e)
+  }
+  return [...by.values()].map(e => ({ key: e.key, sub: e.sub, cat: e.cat, saving: e.saving, n: e.items.length, items: [...e.items].sort((a, b) => (b.saving || 0) - (a.saving || 0)),
+    bestVendor: [...e.best].sort((a, b) => b[1] - a[1])[0]?.[0] || '', lo: Number.isFinite(e.lo) ? e.lo : null, hi: Number.isFinite(e.hi) ? e.hi : null }))
+    .sort((a, b) => b.saving - a.saving)
 }
 
 // Margin check: COGS vs selling price (ASP ex-GST, aspInfo), flag COGS > 50% of price, ranked by 60-day revenue.

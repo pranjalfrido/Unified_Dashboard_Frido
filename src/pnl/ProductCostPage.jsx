@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
-import { kpis, movement, margin, newVsCurrent, monthLabel, addMonths, basisOf, packBasisLabel } from './productCostViews.js'
+import { kpis, movement, margin, newVsCurrent, monthLabel, addMonths, basisOf, packBasisLabel, composition, valueBought, whereOf } from './productCostViews.js'
 import { pctTxt, total, signedPct } from './productCostFmt.js'
 import { usePcPage } from './usePcPage.js'
 import { TK, aspOf, ptsTxt, toneOf } from './pcDefs.jsx'
@@ -59,6 +59,13 @@ export default function ProductCostPage({ sub, onSub, onCtrl }) {
   return <CostView key={tab} source={tab} {...view} />
 }
 
+// No-BOM top sellers by sub-category from a (filtered) gap list, as the server's noBomBySub.
+function bySubOf(list) {
+  const by = new Map()
+  for (const x of list) { const k = x.sub || '(no sub-category)'; const e = by.get(k) || { sub: k, cat: x.cat || null, n: 0, revenue60: 0 }; e.n += 1; e.revenue60 += x.revenue60 || 0; by.set(k, e) }
+  return [...by.values()].sort((a, b) => b.revenue60 - a.revenue60)
+}
+
 function InhousePhone() {
   return (
     <div className="page-scroll pc-scroll" style={{ padding: 16, background: TK.bg }}>
@@ -76,7 +83,15 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
   const { d, loading, error, month, monthRows, skus, cov } = p
   const [money, setMoney] = useState('source')
   const exportRef = useRef(null) // the SKU table's current view → Excel (second bar's Download Excel)
-  const k = useMemo(() => (d ? kpis(p.rowsAll, skus, isAll ? d.spendByMonth.map(x => ({ ...x, domestic: x.total, unmappedDomestic: x.unmappedTotal })) : d.spendByMonth, d.endMonth, 0) : null), [d, p.rowsAll, skus, isAll])
+  const spendBy = useMemo(() => (d ? (isAll ? d.spendByMonth.map(x => ({ ...x, domestic: x.total, unmappedDomestic: x.unmappedTotal })) : d.spendByMonth) : []), [d, isAll])
+  const k = useMemo(() => (d ? kpis(p.rowsAll, skus, spendBy, d.endMonth, 0) : null), [d, p.rowsAll, skus, spendBy])
+  // With a filter on: KPI sparklines and both charts from every month's filtered rows (p.everyRows; until they arrive,
+  // the months already here). Purchases not mapped to a SKU have no category or vendor, so they drop out.
+  const fRows = p.filtered ? p.everyRows || p.rowsAll : null
+  const fSeries = useMemo(() => (fRows && d ? d.range.map(m => {
+    const kk = kpis(fRows, skus, spendBy, m, 0), at = fRows.filter(r => r.m === m)
+    return { m, spend: at.length ? kk.spend.value : null, avgCogs: kk.avgCogs.delta, cogsPct: kk.cogsPct.value, skus: at.length ? kk.skus.value : null, mapped: null, comp: composition(at, skus) }
+  }) : null), [fRows, d, skus, spendBy])
   // KPIs and Needs attention use the end month of the picked range; table-month sections follow the SKU table's month.
   const endRows = useMemo(() => (d ? p.rowsAll.filter(r => r.m === d.endMonth) : []), [d, p.rowsAll])
   const mvEnd = useMemo(() => movement(endRows, skus), [endRows, skus])
@@ -90,21 +105,21 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
   if (!d) return null
 
   const endPartial = cov(d.endMonth).partial
-  const series = d.kpiSeries || []
+  const series = fSeries || d.kpiSeries || []
   const last7 = key => series.filter(x => x.m <= d.endMonth).slice(-7).map(x => x[key] ?? null)
   const partialTag = endPartial ? (cov(d.endMonth).noData ? 'No purchase data yet' : 'Partial month') : null
-  const cards = d.gapCards || []
+  const cards = p.gapCardsOf(d.gapCards || [])
   const atStake = cards.filter(c => ['unmappedDomestic', 'unmappedPackaging', 'unmappedImport', 'unallocated'].includes(c.key)).reduce((a, c) => a + c.value, 0)
   const endM = monthLabel(d.endMonth), prevM = monthLabel(addMonths(d.endMonth, -1)), rangeL = `${monthLabel(d.startMonth)} – ${endM}`
   const spendD = endPartial ? null : k.spend.delta, skusD = endPartial || !k.skus.prev ? null : k.skus.value - k.skus.prev
   const pctD = endPartial || k.cogsPct.value == null || k.cogsPct.prev == null ? null : k.cogsPct.value - k.cogsPct.prev
   const mapD = endPartial || k.mapped.value == null || k.mapped.prev == null ? null : k.mapped.value - k.mapped.prev
   const tiles = [
-    { label: `Purchase spend · ${mon3(d.endMonth)}`, value: total(k.spend.value), delta: spendD == null ? null : signedPct(spendD), tone: 'neutral', spark: last7('spend'), sub: isAll ? 'Domestic + import landed' : 'Domestic, mapped', partial: partialTag },
+    { label: `Purchase spend · ${mon3(d.endMonth)}`, value: total(k.spend.value), delta: spendD == null ? null : signedPct(spendD), tone: 'neutral', spark: last7('spend'), sub: isAll ? 'Domestic + import landed' : 'Domestic, mapped', partial: partialTag, title: 'Value bought in the month, as the SKU table: domestic at purchase value ex-GST, import at landed value with the charges linked to each SKU. Equals the table total for this month with no filters.' },
     { label: `COGS / unit vs ${mon3(addMonths(d.endMonth, -1))}`, value: endPartial || k.avgCogs.delta == null ? '—' : signedPct(k.avgCogs.delta), spark: last7('avgCogs'), sub: `${k.avgCogs.n.toLocaleString('en-IN')} SKUs, by sales`, partial: partialTag },
     { label: 'COGS % of price', value: pctTxt(k.cogsPct.value), delta: pctD == null ? null : ptsTxt(pctD), tone: toneOf(pctD, { invert: true }), spark: last7('cogsPct'), sub: 'Sales-weighted, 60 days' },
-    { label: 'SKUs costed', value: k.skus.value.toLocaleString('en-IN'), delta: skusD == null ? null : `${skusD >= 0 ? '+' : '−'}${Math.abs(skusD).toLocaleString('en-IN')}`, tone: 'neutral', spark: last7('skus'), sub: `of ${(d.bomSold?.sold || 0).toLocaleString('en-IN')} SKUs sold` },
-    { label: 'Value mapped', value: pctTxt(k.mapped.value), delta: mapD == null ? null : ptsTxt(mapD), tone: toneOf(mapD), spark: last7('mapped'), sub: 'Purchase ₹ matched' },
+    { label: 'SKUs costed', value: k.skus.value.toLocaleString('en-IN'), delta: skusD == null ? null : `${skusD >= 0 ? '+' : '−'}${Math.abs(skusD).toLocaleString('en-IN')}`, tone: 'neutral', spark: last7('skus'), sub: p.filtered ? 'In the filter' : `of ${(d.bomSold?.sold || 0).toLocaleString('en-IN')} SKUs sold` },
+    { label: 'Value mapped', value: pctTxt(k.mapped.value), delta: mapD == null ? null : ptsTxt(mapD), tone: toneOf(mapD), spark: last7('mapped'), sub: p.filtered ? 'All purchases (no filter)' : 'Purchase ₹ matched' },
     { label: 'Not in COGS', value: total(atStake), delta: `${cards.length} gaps`, tone: cards.length ? 'bad' : 'neutral', sub: 'See Data health below', onClick: () => p.scrollTo('pc-gaps') },
   ]
 
@@ -116,27 +131,32 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
     const top = [...weak].map(r => ({ r, x: aspOf(r.s) ? r.cogs / aspOf(r.s) : 0 })).sort((a, b) => b.x - a.x)[0]
     att.push({ key: 'over50', tone: 'red', text: `${weak.length.toLocaleString('en-IN')} SKUs have COGS above 50% of price`, sub: `${total(weak.reduce((a, r) => a + (r.s.rev60 || 0), 0))} revenue (60 days)${top ? ` · top: ${top.r.k} at ${pctTxt(top.x)}` : ''} · ${endM}`, value: weak.length.toLocaleString('en-IN'), onClick: () => tableTo('over50') })
   }
-  if (!endPartial && mvEnd.up[0]) { const u = mvEnd.up[0]; att.push({ key: 'up', tone: 'red', text: `Biggest cost increase: ${u.s?.name || u.k}`, sub: `${u.k} · ${u.cause.toLowerCase()} change · ${endM} vs ${prevM}`, value: signedPct(u.dPct), onClick: () => p.setDrawer({ type: 'sku', row: u }) }) }
-  const saving = d.multiVendor.reduce((a, x) => a + (x.saving || 0), 0)
-  if (saving > 0) { const v = d.multiVendor[0]; att.push({ key: 'vend', tone: 'green', text: 'Vendor savings at best rate', sub: `Top: ${v?.name || v?.sku}, ${v?.vendors.length} vendors · ${rangeL}`, value: total(saving), onClick: () => p.scrollTo('pc-vendors') }) }
+  if (!endPartial && mvEnd.up[0]) { const u = mvEnd.up[0]; att.push({ key: 'up', tone: 'red', text: `Biggest cost increase: ${u.k}`, sub: `${whereOf(u.s) || '—'} · ${u.cause.toLowerCase()} change · ${endM} vs ${prevM}`, value: signedPct(u.dPct), onClick: () => p.setDrawer({ type: 'sku', row: u }) }) }
+  const mvList = p.filtered ? d.multiVendor.filter(x => p.keepSku(x.sku, () => x.vendors.map(v => v.vendor))) : d.multiVendor
+  const saving = mvList.reduce((a, x) => a + (x.saving || 0), 0)
+  if (saving > 0) { const v = mvList[0]; att.push({ key: 'vend', tone: 'green', text: 'Vendor savings at best rate', sub: `Top: ${v?.sku}, ${v?.vendors.length} vendors · ${rangeL}`, value: total(saving), onClick: () => p.scrollTo('pc-vendors') }) }
   if (isAll) {
     const un = cards.find(c => c.key === 'unallocated'), pend = cards.find(c => c.key === 'pending')
     if (pend) att.push({ key: 'pend', tone: 'amber', text: `${pend.count} import shipments waiting for duty bills`, sub: `Cost provisional until linked · ${rangeL}`, value: total(pend.value), onClick: () => p.openGap(pend) })
     if (un) att.push({ key: 'un', tone: 'amber', text: 'Import charges not linked to a shipment', sub: 'All uploaded months', value: total(un.value), onClick: () => p.openGap(un) })
   }
-  const nb = d.noBomBySub || []
+  const nb = !p.filtered ? d.noBomBySub || [] : d.gaps?.noBom ? bySubOf(p.gapList('noBom', d.gaps.noBom)) : []
   if (nb.length) att.push({ key: 'bom', tone: 'amber', text: 'Top sellers without a packaging BOM', sub: `${nb[0].sub} first · sales 60 days`, value: total(nb[0].revenue60), onClick: () => tableTo('nobom') })
-  if (nvcEnd.skuVar[0]) { const g = nvcEnd.skuVar[0]; att.push({ key: 'gap', text: `Largest gap vs P&L COGS: ${g.s?.name || g.k}`, sub: `${g.k} · ${endM}`, value: signedPct(g.varPct), onClick: () => p.setDrawer({ type: 'sku', row: g }) }) }
+  if (nvcEnd.skuVar[0]) { const g = nvcEnd.skuVar[0]; att.push({ key: 'gap', text: `Largest gap vs P&L COGS: ${g.k}`, sub: `${whereOf(g.s) || '—'} · ${endM}`, value: signedPct(g.varPct), onClick: () => p.setDrawer({ type: 'sku', row: g }) }) }
 
   const srcOf = r => (!isAll ? 'Domestic' : r.src === 'both' ? 'Both' : r.src === 'import' ? 'Import' : 'Domestic')
   const extrasOf = r => (r.duty || 0) + (r.fc || 0)
   const sheetRow = (r, sk) => {
     const s = sk[r.k] || {}
-    return { SKU: r.k, Name: s.name, Category: s.cat, 'Sub-category': s.sub, Source: srcOf(r), Month: r.m, 'Purchase qty': r.qty ?? 0, ...(isAll ? { 'Domestic qty': r.dq ?? 0, 'Import qty': r.iq ?? 0, 'Domestic rate': r.dRate ?? null, 'Import landed rate': r.iRate ?? null } : {}), 'Product rate': r.rate, 'Landed extras (import)': isAll ? extrasOf(r) : null, ...(isAll ? { Provisional: r.prov ? 'Yes: import charges pending' : '' } : {}), 'Packaging cost': r.pack, 'Band %': r.band, 'Direct exp ₹': r.dexp, COGS: r.cogs, 'Prev month COGS': r.prev, 'Δ% vs prev': r.prev > 0 ? (r.cogs - r.prev) / r.prev : null, 'Current P&L COGS': r.cur, 'Variance % vs current': r.cur > 0 ? (r.cogs - r.cur) / r.cur : null, Basis: basisOf(r).label, Packaging: packBasisLabel(r.pb), 'Main vendor': r.vendor, 'Sales 60d units': s.qty60, 'Sales 60d revenue ex-GST': s.rev60 }
+    return { SKU: r.k, Category: s.cat, 'Sub-category': s.sub, Source: srcOf(r), Month: r.m, 'Purchase qty': r.qty ?? 0, ...(isAll ? { 'Domestic qty': r.dq ?? 0, 'Import qty': r.iq ?? 0, 'Domestic rate': r.dRate ?? null, 'Import landed rate': r.iRate ?? null } : {}), 'Product rate': r.rate, 'Landed extras (import)': isAll ? extrasOf(r) : null, ...(isAll ? { Provisional: r.prov ? 'Yes: import charges pending' : '' } : {}), 'Packaging cost': r.pack, 'Band %': r.band, 'Direct exp ₹': r.dexp, COGS: r.cogs, 'Prev month COGS': r.prev, 'Δ% vs prev': r.prev > 0 ? (r.cogs - r.prev) / r.prev : null, 'Current P&L COGS': r.cur, 'Variance % vs current': r.cur > 0 ? (r.cogs - r.cur) / r.cur : null, Basis: basisOf(r).label, Packaging: packBasisLabel(r.pb), 'Main vendor': r.vendor, 'Sales 60d units': s.qty60, 'Sales 60d revenue ex-GST': s.rev60 }
   }
 
   const label = m => `${monthLabel(m)}${cov(m).partial ? '*' : ''}`
-  const spendRows = d.spendByMonth.map(x => ({ key: x.m, label: label(x.m), parts: [
+  // Filtered: domestic ₹ and import landed ₹ of the filtered rows (Overall rows split by dq × dRate / iq × iRate).
+  const domPart = r => (!isAll ? valueBought(r) : r.dq != null ? r.dq * (r.dRate || 0) : r.src === 'domestic' ? r.spend || 0 : 0)
+  const impPart = r => (r.iq != null ? r.iq * (r.iRate || 0) : r.src === 'import' ? r.spend || 0 : 0)
+  const spendRows = fRows ? d.range.map(m => { const at = fRows.filter(r => r.m === m); return { key: m, label: label(m), parts: [
+    ['Domestic', at.reduce((a, r) => a + domPart(r), 0), TK.green], ...(isAll ? [['Import (landed)', at.reduce((a, r) => a + impPart(r), 0), TK.green3]] : [])] } }) : d.spendByMonth.map(x => ({ key: x.m, label: label(x.m), parts: [
     ['Domestic', x.domestic || 0, TK.green],
     ...(isAll ? [['Import (landed)', x.import || 0, TK.green3]] : []),
     ['Not in COGS', (x.unmappedDomestic || 0) + (isAll ? x.unmappedImport || 0 : 0) + (x.excludedDomestic || 0), TK.beige],
@@ -149,10 +169,10 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
       <KpiTiles tiles={tiles} />
       <DRow cols="minmax(0, 2fr) minmax(0, 1fr)" className="pc-row2">
         <DCard title="Where the money goes"
-          note={money === 'source' ? `Purchase spend by month, ₹ Cr · ${isAll ? 'domestic at purchase rate, import at landed cost' : 'domestic at purchase rate'}${loading ? ' · refreshing…' : ''}` : 'Share of COGS by part, sales-weighted'}
+          note={`${money === 'source' ? `Purchase spend by month, ₹ Cr · ${isAll ? 'domestic at purchase rate, import at landed cost' : 'domestic at purchase rate'}` : 'Share of COGS by part, sales-weighted'}${fRows ? ` · filtered, SKU-mapped purchases only${p.everyRows ? '' : ' · loading every month…'}` : ''}${loading ? ' · refreshing…' : ''}`}
           action={<Seg value={money} onChange={setMoney} options={[['source', 'Spend by source'], ['comp', 'Cost build-up']]} />}>
           {money === 'source' ? <>
-            <DLegend items={[['Domestic', TK.green], ...(isAll ? [['Import (landed)', TK.green3]] : []), ['Not in COGS (unmapped, buy-backs)', TK.beige]]} />
+            <DLegend items={[['Domestic', TK.green], ...(isAll ? [['Import (landed)', TK.green3]] : []), ...(fRows ? [] : [['Not in COGS (unmapped, buy-backs)', TK.beige]])]} />
             <StackBars rows={spendRows} />
           </> : <>
             <DLegend items={compParts.filter(c => compRows.some(r => r.parts.some(x => x[0] === c[1] && x[1] > 0))).map(c => [c[1], c[2]])} />
@@ -161,12 +181,12 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
         </DCard>
         <AttentionCard items={att} note={`${endM} · click to filter the SKU table`} />
       </DRow>
-      <SkuTable id="pc-skus" source={source} rows={monthRows} skus={skus} month={month} monthOptions={p.monthOptions} setMonth={p.setMonth} monthLoading={p.monthLoading} partial={cov(month).partial}
+      <SkuTable id="pc-skus" source={source} rows={monthRows} skus={skus} srcRange={d.srcRange} month={month} monthOptions={p.monthOptions} setMonth={p.setMonth} monthLoading={p.monthLoading} partial={cov(month).partial}
         chip={p.chip} setChip={p.setChip} onRow={r => p.setDrawer({ type: 'sku', row: r })} pickedKey={p.drawer?.type === 'sku' ? p.drawer.row.k : null}
         exportRef={exportRef} exportName={`product_cost_${source}`} exporting={p.exporting} onExportAll={() => p.exportAll(sheetRow, `product_cost_${source}_${d.startMonth}_${d.endMonth}`)} />
       <DRow>
         <MovementList rows={monthRows} skus={skus} month={month} partial={cov(month).partial} onRow={r => p.setDrawer({ type: 'sku', row: r })} />
-        <VendorSavings id="pc-vendors" list={d.multiVendor} vendors={d.vendors} single={d.singleVendorTotal} singleTop={d.singleVendor} rangeLabel={rangeL} />
+        <VendorSavings id="pc-vendors" list={mvList} skus={skus} vendors={d.vendors} single={d.singleVendorTotal} singleTop={d.singleVendor} rangeLabel={rangeL} />
       </DRow>
       <DataHealth cards={cards} atStake={atStake} onOpen={p.openGap} />
     </DeskFrame>

@@ -18,7 +18,8 @@ const dom = (date, name, qty, value, vendor = 'Dom V') => ({ id: ++id, inserted_
 const mapping = [{ productid: 'Heel Pad', masterskucode: 'FR-HP1' }, { productid: 'Chair ï¿½ Tan', masterskucode: 'FR-CH1' }, { productid: 'Belt', masterskucode: 'FR-BT1' }]
 const shared = {
   packagingRaw: [], mapping, pkgMaster: [], bom: [],
-  itemMaster: new Map([['FR-HP1', { name: 'Heel Pad', category: 'Foot', sub_category: 'Heel' }], ['FR-CH1', { name: 'ErgoLuxe Chair ï¿½ Tan', category: 'Furniture', sub_category: 'Chairs' }], ['FR-BT1', { name: 'Belt', category: 'Ortho', sub_category: 'Belts' }]]),
+  // SKU-master names are kept distinct from the Tally names and sub-categories, so the naming test can find any leak.
+  itemMaster: new Map([['FR-HP1', { name: 'Zeta Gel Heel Cushion', category: 'Foot', sub_category: 'Heel' }], ['FR-CH1', { name: 'ErgoLuxe Chair ï¿½ Tan', category: 'Furniture', sub_category: 'Chairs' }], ['FR-BT1', { name: 'Kappa Posture Strap', category: 'Ortho', sub_category: 'Belts' }]]),
   sales60: new Map([['FR-HP1', { qty: 10, revenue: 5000 }], ['FR-CH1', { qty: 2, revenue: 1000 }], ['FR-BT1', { qty: 5, revenue: 900 }]]), current: [{ sku: 'FR-CH1', month: '2026-06-01', cogs: 300, cogs_source: 'actual' }],
   startMonth: '2026-05', endMonth: '2026-06',
 }
@@ -137,8 +138,9 @@ describe('Product Cost Analysis page', () => {
     expect(text(groups()[0])).toMatch(/1 SKU/)
     await act(async () => { groups()[0].click() })
     expect(sk.querySelectorAll('.pc-skurow')).toHaveLength(1)
-    // SKU row: SKU-master name, then SKU code · Category › Sub-category
-    expect(text(sk.querySelector('.pc-skurow'))).toMatch(/FR-(CH|BT)1 · (Furniture › Chairs|Ortho › Belts)/)
+    // SKU row (item 15): SKU code in bold, then "Sub-category · Category" and flags
+    expect(text(sk.querySelector('.pc-skurow .pc-skucode'))).toMatch(/^FR-(CH|BT)1$/)
+    expect(text(sk.querySelector('.pc-skurow'))).toMatch(/FR-(CH|BT)1(Chairs · Furniture|Belts · Ortho)/)
     // No Category view; each sub-category row names its category in the grey line
     expect(btn('Category')).toBeUndefined()
     expect(text(groups().find(g => /Chairs/.test(text(g))))).toMatch(/1 SKU · Furniture/)
@@ -221,6 +223,117 @@ describe('Product Cost Analysis page', () => {
     const sku = downloads[0].rows.find(r => r.Level === 'SKU' && r.SKU === 'FR-CH1')
     expect(sku.Category).toBe('Furniture'); expect(sku['Sub-category']).toBe('Chairs')
     expect(sku).toHaveProperty('ASP ex-GST'); expect(sku).toHaveProperty('COGS % of price')
+    act(() => root.unmount())
+  })
+  it('naming (item 15): no SKU-master product name anywhere: tabs, groups expanded, drawers, tooltips, Excel exports', async () => {
+    const names = ['Zeta Gel Heel Cushion', 'ErgoLuxe Chair', 'Kappa Posture Strap']
+    const leak = str => names.filter(n => str.includes(n))
+    const settle = async () => { for (let i = 0; i < 4; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)) }) }
+    for (const tab of ['overall', 'domestic', 'import']) {
+      const { el, root } = await render(tab)
+      const btns = () => [...el.querySelectorAll('button')]
+      // every card at SKU level and at sub-category level, SKU table expanded
+      for (const b of btns().filter(x => x.textContent === 'SKU')) await act(async () => { b.click() })
+      expect(leak(el.innerHTML)).toEqual([])
+      for (const b of btns().filter(x => x.textContent === 'Sub-category')) await act(async () => { b.click() })
+      const exp = btns().find(x => x.textContent === 'Expand all')
+      if (exp) await act(async () => { exp.click() })
+      expect(el.querySelectorAll('.pc-skurow').length).toBeGreaterThan(0)
+      expect(leak(el.innerHTML)).toEqual([]) // text and title attributes
+      // SKU drawer: SKU code as the title, "Sub-category · Category" under it
+      await act(async () => { el.querySelector('.pc-skurow').click() })
+      const dlg = document.querySelector('[role=dialog]')
+      expect(leak(dlg.innerHTML)).toEqual([])
+      expect(dlg.textContent).toMatch(/FR-(HP|CH|BT)1(Heel · Foot|Chairs · Furniture|Belts · Ortho)/)
+      await act(async () => { dlg.querySelector('[aria-label=Close]').click() })
+      // every Data health list and every "Show all" / vendor drawer
+      const opens = [...el.querySelectorAll('#pc-gaps button'), ...btns().filter(x => /^Show all|^Vendor spend$|^Vendor list$|^All \d/.test(x.textContent))]
+      for (const b of opens) {
+        await act(async () => { b.click() }); await settle()
+        for (const d of document.querySelectorAll('[role=dialog]')) expect(leak(d.innerHTML)).toEqual([])
+        for (const c of document.querySelectorAll('[role=dialog] [aria-label=Close]')) await act(async () => { c.click() })
+      }
+      // Excel: the current view and every month
+      downloads.length = 0
+      await act(async () => { [...el.querySelector('.pc-bar2').querySelectorAll('button')].at(-1).click() })
+      const all = btns().find(x => x.textContent === 'All months (Excel)')
+      await act(async () => { all.click() }); await settle()
+      expect(downloads.length).toBe(2)
+      expect(leak(JSON.stringify(downloads))).toEqual([])
+      expect(downloads.every(d => d.rows.every(r => !('Name' in r)))).toBe(true)
+      act(() => root.unmount())
+    }
+  })
+  it('filters (item 19): Inventory Health\'s SearchableMultiSelect for Category, Sub-category, Vendor; whole page; "Filtered: … Clear"', async () => {
+    const { el, root } = await render('domestic')
+    const bar = el.querySelector('.pc-bar2')
+    const slicer = l => [...bar.querySelectorAll('button')].find(b => b.textContent.startsWith(l))
+    expect(['Category', 'Sub-category', 'Vendor'].map(l => !!slicer(l))).toEqual([true, true, true])
+    expect(slicer('Category').style.height).toBe('30px')
+    const pick = async (label, option) => {
+      await act(async () => { slicer(label).click() })
+      const panel = document.querySelector('[data-smsel-panel]')
+      const opts = [...panel.querySelectorAll('div')].filter(d => d.children.length === 2 && d.lastElementChild.tagName === 'SPAN')
+      if (option) await act(async () => { opts.find(o => o.textContent.endsWith(option)).click() })
+      return { panel, opts: opts.map(o => o.textContent.replace('✓', '')) }
+    }
+    const { panel } = await pick('Category', 'Furniture')
+    await act(async () => { [...panel.querySelectorAll('button')].find(b => b.textContent.startsWith('Apply')).click() })
+    expect(el.querySelector('.pc-filtered').textContent).toContain('Category: Furniture')
+    expect(slicer('Furniture')).toBeTruthy() // the button shows the single pick
+    // the whole page follows: SKU table, KPI tiles
+    expect(text(el.querySelector('.pc-sku-count'))).toMatch(/^1 SKUs/)
+    expect([...el.querySelectorAll('.pc-kpi')].find(c => c.textContent.includes('SKUs costed')).textContent).toMatch(/SKUs costed1/)
+    // sub-category choices follow the picked category
+    const sub = await pick('Sub-category')
+    expect(sub.opts).toEqual(['Chairs'])
+    await act(async () => { [...sub.panel.querySelectorAll('button')].find(b => b.textContent === 'Clear').click() })
+    // Clear in the strip resets every filter
+    await act(async () => { [...el.querySelector('.pc-filtered').querySelectorAll('button')].find(b => b.textContent === 'Clear').click() })
+    expect(el.querySelector('.pc-filtered')).toBeNull()
+    expect(text(el.querySelector('.pc-sku-count'))).toMatch(/^2 SKUs/)
+    act(() => root.unmount())
+  })
+  it('Source column (item 11, Overall): sources bought in the range, on SKU and sub-category rows; Source filter', async () => {
+    const { el, root } = await render('overall')
+    const sk = el.querySelector('#pc-skus')
+    await act(async () => { [...sk.querySelectorAll('button')].find(b => b.textContent === 'Expand all').click() })
+    const rowOf = k => [...sk.querySelectorAll('.pc-skurow')].find(r => r.querySelector('.pc-skucode').textContent === k)
+    // the heel pad was bought (import) in May only: June carries the rate, but the range May – Jun had an import purchase
+    expect(rowOf('FR-HP1').querySelector('.pc-src').textContent).toBe('Imp')
+    expect(rowOf('FR-CH1').querySelector('.pc-src').textContent).toBe('Dom')
+    expect([...sk.querySelectorAll('.pc-grouprow .pc-src')].map(x => x.textContent).sort()).toEqual(['Dom', 'Dom', 'Imp'])
+    expect(sk.querySelector('.pc-src-carried')).toBeNull()
+    act(() => root.unmount())
+  })
+  it('Cost movement and Vendor savings (item 16): Sub-category · SKU toggle, default Sub-category; a row opens its SKUs; Show all at the level', async () => {
+    const { MovementList, VendorSavings } = await import('./pcDesk.jsx')
+    const skus = { A: { cat: 'Orthotics', sub: 'Belts', qty30: 30, rev30: 3000, name: 'Secret A' }, B: { cat: 'Orthotics', sub: 'Belts', qty30: 10, rev30: 1000, name: 'Secret B' }, C: { cat: 'Pillows', sub: 'Neck', name: 'Secret C' } }
+    const rows = [{ k: 'A', m: '2026-10', cogs: 110, prev: 100, rate: 110, prevRate: 100, pack: 0, prevPack: 0 }, { k: 'B', m: '2026-10', cogs: 205, prev: 200, rate: 205, prevRate: 200, pack: 0, prevPack: 0 }, { k: 'C', m: '2026-10', cogs: 55, prev: 50, rate: 55, prevRate: 50, pack: 0, prevPack: 0 }]
+    const el = document.createElement('div'); document.body.appendChild(el)
+    const root = createRoot(el)
+    const onRow = vi.fn()
+    const list = [{ sku: 'A', key: 'A', saving: 500, vendors: [{ vendor: 'V1', rate: 10, qty: 1 }, { vendor: 'V2', rate: 12, qty: 1 }] }, { sku: 'C', key: 'C', saving: 100, vendors: [{ vendor: 'V9', rate: 5, qty: 1 }, { vendor: 'V8', rate: 6, qty: 1 }] }]
+    await act(async () => { root.render(createElement('div', null, createElement(MovementList, { rows, skus, month: '2026-10', partial: false, onRow }), createElement(VendorSavings, { list, skus, rangeLabel: 'Apr 26 – Oct 26' }))) })
+    const mv = el.querySelector('.pc-moves'), vs = el.querySelector('.pc-vendors')
+    expect([...el.querySelectorAll('button[aria-pressed=true]')].map(b => b.textContent)).toEqual(['Sub-category', 'Increases', 'Sub-category'])
+    expect([...mv.children].map(r => r.firstElementChild.firstElementChild.textContent)).toEqual(['Neck', 'Belts'])
+    expect(mv.textContent).toContain('2 SKUs · Orthotics')
+    expect([...vs.children].map(r => r.firstElementChild.firstElementChild.textContent)).toEqual(['Belts', 'Neck'])
+    expect(vs.textContent).toContain('1 SKU with 2+ vendors · Orthotics')
+    // a sub-category row opens its SKUs; a SKU there opens the SKU drawer
+    await act(async () => { [...mv.children].find(r => r.textContent.includes('Belts')).click() })
+    const dlg = document.querySelector('[role=dialog]')
+    expect(dlg.textContent).toContain('Belts')
+    expect([...dlg.querySelectorAll('.pc-list-all > div')].map(r => r.firstElementChild.firstElementChild.textContent)).toEqual(['A', 'B'])
+    await act(async () => { dlg.querySelector('.pc-list-all > div').click() })
+    expect(onRow).toHaveBeenCalled()
+    // SKU level: SKU codes; "Show all" opens the list at that level
+    await act(async () => { [...el.querySelectorAll('button')].find(b => b.textContent === 'SKU').click() })
+    expect([...el.querySelector('.pc-moves').children].map(r => r.firstElementChild.firstElementChild.textContent)).toEqual(['A', 'C', 'B']) // +10%, +10%, +2.5%
+    await act(async () => { [...el.querySelectorAll('button')].find(b => b.textContent === 'Show all 3 SKUs').click() })
+    expect(document.querySelector('[role=dialog]').textContent).toContain('by SKU')
+    expect(el.innerHTML + document.body.innerHTML).not.toMatch(/Secret/)
     act(() => root.unmount())
   })
   it('In-house: placeholder, no API call', async () => {

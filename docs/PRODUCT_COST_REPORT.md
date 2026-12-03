@@ -1068,3 +1068,64 @@ Spec: `docs/PRODUCT_COST_UI_PROMPT.md`; mockup: `docs/product-cost/mockup/produc
 | Smoothness while scrolling the full SKU table (headless Chromium, software rendering) | Typical frame 16.7 ms (60 fps); 95th percentile 16.8–33.3 ms. One frame of about 200–270 ms when the next batch of 120 rows is added (Overall and Domestic only; Import ≤ 50 ms). Rows are memoised, so a batch renders only its new rows; this cut the worst frame from ~730 ms. Smaller batches (60) were tried and were worse (more frequent pauses), so 120 stays. |
 | P&L | not re-run: nothing the P&L page uses changed this round (only product-cost files). Last run: identical to main. |
 | Screenshots | `docs/product-cost/screens/` (main folder): `ui-<tab>-1920-first/full.png`, `ui-<tab>-1366-first/full.png`, `ui-overall-<1920/1366>-subcategory-expanded.png` (every group expanded to its SKUs), `ui-loading-1366.png`. All taken after the data loaded. |
+
+## Round 4: Source by range, no product names, grouped lists, spend tile, slicers (3 Dec 2026)
+
+Answers from Suraj: keep the "ï¿½" fix; item 17 stays as Units sold + Gross profit only.
+
+### 11. Source at group level, by the top-bar month range
+- Source = every source a SKU was bought from in the picked months, in the fixed order Dom, Imp, In-house ("Dom, Imp"). The server sends `srcRange` ({ sku: 'D' | 'I' | 'DI' }, over every month of the range, ~39 KB) with the summary; `boughtCode` / `srcRangeOf` / `sourceOf` / `groupSourceOf` in `productCostViews.js`.
+- No purchase in the range: the source of the rate in use, in grey, "Imp carried". Sub-category rows: union of their SKUs' bought sources; "carried" only when none of them was bought.
+- Sorts (bought before carried), filters (new "All sources / Dom / Imp / Dom, Imp / Carried" dropdown in the table header, Overall) and exports ("Dom, Imp", "Imp (carried)").
+- Range check on the fixture data: Apr – Oct: Dom 1,760, Imp 161, Dom + Imp 1, carried 0. Sep – Oct: Dom 1,358, Imp 79, Dom carried 403, Imp carried 82.
+- Unit tests: single, both (across months and in one month), carried only, range change, groups.
+
+### 15. No SKU-master product name anywhere
+- SKU rows: SKU code in bold; grey line "Sub-category · Category" + flags. Sub-category rows: name, grey "N SKUs · Category". Drawer: SKU code, "Sub-category · Category" under it.
+- Also: Needs attention, Cost movement, Vendor savings (and Vendor spend's single-vendor list), Import vendors, Data health lists (Sold no cost, No BOM, Zero duty now show SKU + sub-category / category; unlinked charges show the SKU when there is one), phone view, tooltips, Excel exports (current view and all months; the "Name" column is gone).
+- Search matches SKU code, sub-category and category.
+- Names still shown where there is no SKU: unmapped Tally names, packaging items, names mapped to two SKUs, and the Tally name on purchase lines in the drawer. These are Tally / packaging names, not SKU-master names.
+- Unit test: every tab rendered with groups expanded and every card at both levels, the SKU drawer, every Data health list and "Show all" drawer, and both Excel exports contain none of the fixture's SKU-master names.
+
+### 16. Cost movement, Vendor savings, Import vendors: Sub-category · SKU (default Sub-category)
+- Cost movement, sub-category: COGS / unit vs the month before, weighted by units sold (the ASP window's units, as the table's group rows; equal weights when none sold), only SKUs with a cost in both months. Each row: "N SKUs · Category" (SKUs that moved), prev → now, the most common cause, Δ%. Click: its SKUs in the drawer, each opening the SKU build-up.
+- Vendor savings, sub-category: ₹ saving summed, "N SKUs with 2+ vendors · Category · best <vendor>" (the best-rate vendor carrying the most ₹ saving), lowest – highest rate over its SKUs. Click: its SKUs with their vendor breakdown.
+- Import vendors (Import tab), sub-category: landed value bought in the table month by each row's main vendor, vendor count, top vendor; SKU level: SKU, vendor, units, value. "Vendor list" opens every import vendor of the range (the previous list).
+- Every row scrolls in the card (progressive, no pager); "Show all" opens the full list in the drawer at the selected level.
+- **Server change:** the server cut Vendor savings at the top 200 SKUs (`multiVendor.slice(0, 200)`). With sub-category totals and filters that understated the saving, so the full list is sent now: Overall 427 SKUs, ₹2.464 Cr (was ₹2.435 Cr over the top 200); Domestic 507 SKUs, ₹2.581 Cr (was ₹2.533 Cr). The response grows to 1.44 MB / 1.39 MB (limit 4.5 MB).
+
+### 18. Purchase spend KPI on the Value bought basis
+- `kpis().spend` = Σ Value bought of the end month's rows (domestic at purchase value, import landed with the charges linked to each SKU), so the tile equals the SKU table's total row for the end month with no filters. The sparkline uses the same basis (server `kpiSeries`).
+
+| | Old tile (charges spread pro rata) | New tile | Table total, end month |
+|---|---|---|---|
+| Overall, Oct 26 | ₹19.2799 Cr | ₹19.1797 Cr | ₹19.1797 Cr |
+| Domestic, Nov 26 | ₹7.9965 Cr | ₹7.9965 Cr | ₹7.9965 Cr |
+
+- The "Where the money goes" chart keeps the old basis when no filter is on (it also shows purchases not in COGS); its Oct bar is ₹10 L above the tile, as explained in the previous round. Import's "Goods spend" tile is goods only and is unchanged.
+
+### 19. Filters: Inventory Health's SearchableMultiSelect
+- Category, Sub-category, Vendor use `SearchableMultiSelect` from `src/inventory/theme.jsx` unchanged (search, scrolling list, checkboxes, Select all on the search results, Clear, Apply), at Inventory Health's slicer size 122 × 30, on one line with search and Download Excel last at 1280–1920.
+- Sub-category choices follow the picked categories (picking categories drops sub-categories outside them); vendor choices are the tab's vendors (Overall 116, Domestic 80, Import 38).
+- Whole page: KPIs, both charts and KPI sparklines (every month's filtered rows are loaded once, the same request as the all-months Excel), Needs attention, SKU table, Cost movement, Vendor savings / Import vendors, Shipments, Duty by sub-category, Data health (gap types tied to a SKU are recounted; types with no SKU stay and say "not filtered (no SKU)"). "Filtered: Category: Pillows ✕ … Clear" strip under the bar. The phone filter sheet is multi-select too.
+- Browser check (`_pc_tools/ui/filtercheck.mjs`, 1366 and 1920): 13 / 13. Pillows: 1,922 → 65 SKUs, Purchase spend ₹19.18 Cr → ₹1.67 Cr, sub-category choices 203 → 23; Clear restores every number.
+
+### Decisions taken without Suraj (round 4)
+- The Source column stays on Overall only (on Domestic / Import every row has that tab's source).
+- "Filters" for Source = a Source dropdown in the SKU table header, not a fourth slicer, so the second bar still fits at 1366.
+- The slicer button shows "Category" (= all), the single name, or "Category · 2 selected": the shared component's own wording. I did not change the component (it belongs to Inventory Health). At 122 px "Category · 2 selected" is cut to "Category · 2 …".
+- Purchases not mapped to a SKU can't follow a category / vendor filter: under a filter the charts show SKU-mapped purchases only and say so; "Value mapped" and "Not in COGS" stay unfiltered and say so.
+- Import vendors at sub-category / SKU level uses the table month and each row's main vendor (the server has no per-SKU vendor split for import over the range).
+- The wide table defaults (Cost split, P&L COGS, Gap shown) now start at 1680 px, not 1536: at 1536 the table needed sideways scroll (since the round-3 columns). Hidden columns stay in Columns.
+
+### Checks (round 4)
+| Check | Result |
+|---|---|
+| Tests | **198 / 198** (new: 13 unit tests in `productCostRound4.test.js`; page tests for naming, slicers, Source, list toggles) |
+| Build / lint (changed files) | pass / clean |
+| Layout `check.mjs`, 3 tabs × 1920, 1536, 1366, 1280 | **169 / 169** (adds: three slicers 122 × 30 on one line, second bar one row) |
+| Scroll `scrollcheck.mjs`, 3 tabs × 1920, 1366 | **42 / 42** (adds Cost movement / Vendor savings / Import vendors at SKU level scrolling to the last row in the card) |
+| Filters `filtercheck.mjs`, 1366 and 1920 | **13 / 13** each |
+| BigQuery | none (fixture) |
+| NavAI | no change needed: the connector has no Product Cost endpoint, metric or test question |
+| Screenshots | `docs/product-cost/screens/`: `ui-<tab>-<1920/1536/1366/1280>-first.png`, `ui-<tab>-<1920/1366>-full.png`, `ui-<tab>-375-first.png`, `ui-overall-<1920/1366>-subcategory-expanded.png`, `ui-overall-<1920/1366>-filtered.png`, `ui-loading-1366.png` |

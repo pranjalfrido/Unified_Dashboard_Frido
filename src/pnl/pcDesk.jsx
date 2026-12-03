@@ -1,8 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dropdown } from '../components.jsx'
+import { SearchableMultiSelect } from '../inventory/theme.jsx'
 import InfoPopover from '../responsive/InfoPopover.jsx'
 import Skeleton from '../responsive/Skeleton.jsx'
-import { monthLabel, movement, aspInfo, groupTree, valueBought, units60, grossProfit60 } from './productCostViews.js'
+import { monthLabel, movementAll, movementBySub, savingsBySub, aspInfo, groupTree, valueBought, units60, grossProfit60, whereOf, sourceOf, groupSourceOf, sourceRank, asList } from './productCostViews.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import { PC_TABS, QUICK, PREVIEW_INFO, GAP_COLS, TK, NUM, dPct, vPct, extras } from './pcDefs.jsx'
 import { useProgressive } from './usePcPage.js'
@@ -40,13 +41,14 @@ export function PcCalculated({ at }) {
 }
 
 // ── Second bar: source tabs + filters + search + Download Excel ───────────────
+// Filters: the app's SearchableMultiSelect (src/inventory/theme.jsx, as on Inventory Health), same size as Inventory
+// Health's slicers (122 × 30). They apply to the whole page; the picks show in the "Filtered:" strip under the bar.
+const SLICER = { width: 122, height: 30 }
 export function SecondBar({ tab, onSub, counts = {}, p, onExport }) {
-  const dd = { fontSize: 12.5, padding: '6px 10px', borderRadius: 8, minWidth: 120, maxWidth: 220, minHeight: 32, border: `1px solid ${TK.line2}`, color: TK.ink }
   const f = p?.f
-  const active = f ? ['category', 'sub', 'vendor', 'search'].filter(k => f[k]) : []
   return (
-    <div className="pc-bar2" style={{ background: TK.card, borderBottom: `1px solid ${TK.line}`, padding: '0 24px', display: 'flex', gap: 28, alignItems: 'flex-end', flexWrap: 'wrap', fontFamily: TK.text }}>
-      <div role="tablist" aria-label="Source" style={{ display: 'flex', gap: 28, alignItems: 'flex-end' }}>
+    <div className="pc-bar2" style={{ background: TK.card, borderBottom: `1px solid ${TK.line}`, padding: '0 24px', display: 'flex', gap: 24, alignItems: 'flex-end', flexWrap: 'wrap', fontFamily: TK.text }}>
+      <div role="tablist" aria-label="Source" style={{ display: 'flex', gap: 24, alignItems: 'flex-end' }}>
         {PC_TABS.map(([id, l]) => {
           const on = tab === id
           const sub = id === 'inhouse' ? 'soon' : counts[id] != null ? `${counts[id].toLocaleString('en-IN')}${id === 'overall' ? ' SKUs' : ''}` : ''
@@ -58,17 +60,33 @@ export function SecondBar({ tab, onSub, counts = {}, p, onExport }) {
           )
         })}
       </div>
-      {f && <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, padding: '8px 0', flexWrap: 'wrap', alignItems: 'center' }}>
-        {active.length > 0 && <button type="button" onClick={() => active.forEach(k => p.setFilter(k, ''))} style={{ ...F(600, 12), border: 'none', background: 'none', color: TK.green, cursor: 'pointer', textDecoration: 'underline' }}>Clear filters</button>}
-        <Dropdown value={f.category} onChange={v => p.setFilter('category', v)} options={[{ id: '', label: 'All categories' }, ...p.cats.map(c => ({ id: c, label: c }))]} style={dd} />
-        <Dropdown value={f.sub} onChange={v => p.setFilter('sub', v)} options={[{ id: '', label: 'All sub-categories' }, ...p.subs.map(c => ({ id: c, label: c }))]} style={dd} />
-        <Dropdown value={f.vendor} onChange={v => p.setFilter('vendor', v)} options={[{ id: '', label: 'All vendors' }, ...p.vendors.map(c => ({ id: c, label: c }))]} style={dd} />
-        <label style={{ display: 'flex', alignItems: 'center', border: `1px solid ${TK.line2}`, borderRadius: 8, padding: '0 10px', background: TK.card }}>
+      {f && <div className="pc-filters" style={{ marginLeft: 'auto', display: 'flex', gap: 8, padding: '9px 0', flexWrap: 'wrap', alignItems: 'center' }}>
+        <SearchableMultiSelect label="Category" options={p.cats} selected={asList(f.category)} onChange={v => p.setFilter('category', v)} {...SLICER} />
+        <SearchableMultiSelect label="Sub-category" options={p.subs} selected={asList(f.sub)} onChange={v => p.setFilter('sub', v)} {...SLICER} />
+        <SearchableMultiSelect label="Vendor" options={p.vendors} selected={asList(f.vendor)} onChange={v => p.setFilter('vendor', v)} {...SLICER} />
+        <label style={{ display: 'flex', alignItems: 'center', border: `1px solid ${TK.line2}`, borderRadius: 8, padding: '0 10px', background: TK.card, height: SLICER.height, boxSizing: 'border-box' }}>
           <span style={{ position: 'absolute', left: -9999 }}>Search</span>
-          <input type="search" placeholder="Search SKU or product" value={f.search} onChange={e => p.setFilter('search', e.target.value)} style={{ border: 'none', outline: 'none', ...F(400, 12.5), width: 180, padding: '7px 0', background: 'transparent', color: TK.ink }} />
+          <input type="search" placeholder="Search SKU or category" value={f.search} onChange={e => p.setFilter('search', e.target.value)} style={{ border: 'none', outline: 'none', ...F(400, 12.5), width: 168, padding: 0, background: 'transparent', color: TK.ink }} />
         </label>
-        {onExport && <button type="button" disabled={p.exporting} onClick={onExport} style={{ ...F(600, 12.5), border: 'none', background: TK.green, color: '#fff', borderRadius: 8, padding: '8px 14px', cursor: p.exporting ? 'wait' : 'pointer', whiteSpace: 'nowrap' }}>{p.exporting ? 'Preparing Excel…' : 'Download Excel'}</button>}
+        {onExport && <button type="button" disabled={p.exporting} onClick={onExport} style={{ ...F(600, 12.5), border: 'none', background: TK.green, color: '#fff', borderRadius: 8, padding: '0 14px', height: SLICER.height, cursor: p.exporting ? 'wait' : 'pointer', whiteSpace: 'nowrap' }}>{p.exporting ? 'Preparing Excel…' : 'Download Excel'}</button>}
       </div>}
+    </div>
+  )
+}
+// "Filtered: … Clear": each pick as a removable chip, while any filter is on.
+export function FilteredStrip({ p }) {
+  if (!p?.filtered) return null
+  const f = p.f, items = []
+  for (const [k, l] of [['category', 'Category'], ['sub', 'Sub-category'], ['vendor', 'Vendor']]) for (const v of asList(f[k])) items.push({ k, v, text: `${l}: ${v}` })
+  if ((f.search || '').trim()) items.push({ k: 'search', v: f.search, text: `Search: ${f.search.trim()}` })
+  const remove = it => p.setFilter(it.k, it.k === 'search' ? '' : asList(f[it.k]).filter(x => x !== it.v))
+  return (
+    <div className="pc-filtered" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', minWidth: 0 }}>
+      <span style={{ fontSize: 12, color: TK.muted }}>Filtered:</span>
+      {items.map(it => <button key={it.k + it.v} type="button" onClick={() => remove(it)} aria-label={`Remove ${it.text}`}
+        style={{ ...F(600, 12), minHeight: 26, padding: '0 12px', borderRadius: 999, border: `1px solid ${TK.green3}`, background: TK.greenBg, color: TK.green, cursor: 'pointer', maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.text} ✕</button>)}
+      <button type="button" onClick={p.clearFilters} style={{ ...F(600, 12), border: 'none', background: 'none', color: TK.green, cursor: 'pointer', textDecoration: 'underline' }}>Clear</button>
+      <span style={{ fontSize: 11.5, color: TK.faint }}>Applies to the whole page · purchases not mapped to a SKU (and gap types with no SKU) can't be filtered</span>
     </div>
   )
 }
@@ -83,15 +101,15 @@ export function DeskFrame({ tab, onSub, counts, p, onExport, children, extraDraw
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0, background: TK.bg, color: TK.ink, fontFamily: TK.text, fontSize: 13 }}>
       <SecondBar tab={tab} onSub={onSub} counts={counts} p={p} onExport={onExport} />
       <div className="page-scroll pc-scroll" style={{ padding: 0, background: TK.bg }}>
-        <div style={{ padding: '20px 24px 40px', display: 'flex', flexDirection: 'column', gap: 16, width: '100%', boxSizing: 'border-box', minWidth: 0 }}>{children}</div>
+        <div style={{ padding: '20px 24px 40px', display: 'flex', flexDirection: 'column', gap: 16, width: '100%', boxSizing: 'border-box', minWidth: 0 }}><FilteredStrip p={p} />{children}</div>
       </div>
       {p && <>
-        <Drawer open={drawer?.type === 'sku'} onClose={close} title={drawer?.row ? drawer.row.k : ''} sub={drawer?.row ? `${skus[drawer.row.k]?.name || ''} · ${monthLabel(drawer.row.m)}` : ''}>
+        <Drawer open={drawer?.type === 'sku'} onClose={close} title={drawer?.row ? drawer.row.k : ''} sub={drawer?.row ? whereOf(skus[drawer.row.k]) || '—' : ''}>
           {drawer?.type === 'sku' && <SkuDetail source={tab} sku={drawer.row.k} month={drawer.row.m} row={drawer.row} skuInfo={skus[drawer.row.k]} />}
         </Drawer>
         <Drawer open={!!gap} onClose={close} title={gap ? gap.title : ''} sub={gap ? `${gap.count.toLocaleString('en-IN')} items${gap.value ? ` · ${total(gap.value)}` : ''} · fix in ${gap.fix}` : ''}>
           {gap && (!d?.gaps ? <div style={{ fontSize: 12.5, color: p.gapsError ? TK.red : TK.muted }}>{p.gapsError ? `Couldn't load: ${p.gapsError}` : 'Loading the list…'}</div>
-            : <GapList list={d.gaps[gap.key] || []} cols={def[0]} toRow={def[1]} name={gap.key} />)}
+            : <GapList list={p.gapList(gap.key, d.gaps[gap.key] || [])} cols={def[0]} toRow={def[1]} name={gap.key} />)}
         </Drawer>
       </>}
       {extraDrawer}
@@ -290,20 +308,28 @@ function SplitBar({ parts: pp }) {
   )
 }
 const rowSplit = r => ({ product: r.rate || 0, extras: extras(r), pack: r.pack || 0, dexp: r.dexp || 0 })
-const SRC = { domestic: ['Dom', TK.chip, TK.ink2], import: ['Imp', TK.greenBg, TK.green], both: ['Dom + Imp', TK.greenBg, TK.green] }
+// Source (item 11): sources bought from in the picked month range ("Dom", "Imp", "Dom, Imp"); carried forward = the
+// source of the rate in use, in grey with "carried".
+function SrcTag({ x }) {
+  if (!x?.text) return dash
+  if (x.carried) return <span className="pc-src pc-src-carried" title={`No purchase in the picked months: rate carried forward from ${x.text}`} style={{ fontSize: 11.5, color: TK.faint, whiteSpace: 'nowrap' }}>{x.text} carried</span>
+  const hi = x.codes.length > 1 || x.codes === 'I'
+  return <span className="pc-src" title={`Bought in the picked months from: ${x.text}`} style={{ fontSize: 11.5, fontWeight: 600, borderRadius: 6, padding: '2px 7px', background: hi ? TK.greenBg : TK.chip, color: hi ? TK.green : TK.ink2, whiteSpace: 'nowrap' }}>{x.text}</span>
+}
+const srcTxt = x => (x?.text ? `${x.text}${x.carried ? ' (carried)' : ''}` : '')
 const r0 = { textAlign: 'right', ...NUM }
 const dash = <span style={{ color: TK.muted }}>—</span>
 const signed = (v, colour = true) => (v == null ? dash : <span style={{ color: !colour ? TK.ink2 : v > 0.0005 ? TK.red : v < -0.0005 ? TK.good : TK.muted }}>{signedPct(v)}</span>)
 const pctCell = p => (p == null ? dash : <span style={{ fontWeight: p > 0.5 ? 700 : 500, color: p > 0.5 ? TK.red : TK.ink }}>{pctTxt(p)}</span>)
 // Column: { k, label, w, right, def (shown by default), sv(r, s) SKU sort value, cell(r, s), gv(st) group sort value, gcell(g) }
-// wide: ≥ 1536 px. Below that, Cost split, P&L COGS and Gap vs P&L start hidden (Columns chooser) so the table fits at
+// wide: ≥ 1680 px (1920 screens). Below that (1536, 1366, 1280), Cost split, P&L COGS and Gap vs P&L start hidden (Columns chooser) so the table fits at
 // 1366 without sideways scroll; the user's own choice is remembered.
-function colsFor(source, partial, prevLabel, wide) {
+function colsFor(source, partial, prevLabel, wide, srcRange) {
   const isImp = source === 'import', isAll = source === 'overall'
   const pctOf = (r, s) => { const a = aspInfo(s); return a ? r.cogs / a.asp : null }
   return [
-    { k: 'product', label: 'Product', w: wide ? 'minmax(200px, 2.6fr)' : 'minmax(168px, 2.6fr)', def: true, sv: (r, s) => (s?.name || r.k).toLowerCase(), gv: () => 0 },
-    ...(isAll ? [{ k: 'src', label: 'Source', w: '64px', def: true, sv: r => r.src, cell: r => { const x = SRC[r.src] || SRC.domestic; return <span style={{ fontSize: 11.5, fontWeight: 600, borderRadius: 6, padding: '2px 7px', background: x[1], color: x[2], whiteSpace: 'nowrap' }}>{x[0]}</span> }, gv: () => 0, gcell: () => null }] : []),
+    { k: 'product', label: 'SKU', w: wide ? 'minmax(200px, 2.6fr)' : 'minmax(168px, 2.6fr)', def: true, sv: r => r.k.toLowerCase(), gv: () => 0 },
+    ...(isAll ? [{ k: 'src', label: 'Source', w: '84px', def: true, sv: r => sourceRank(sourceOf(r, srcRange)), cell: r => <SrcTag x={sourceOf(r, srcRange)} />, gv: (st, n) => sourceRank(groupSourceOf(n.items, srcRange)), gcell: g => <SrcTag x={groupSourceOf(g.items, srcRange)} /> }] : []),
     { k: 'qty', label: 'Qty bought', w: '88px', right: true, def: true, sv: r => r.qty || 0, cell: r => (r.qty ? fmtQty(r.qty) : '—'), gv: st => st.qty, gcell: g => (g.stats.qty ? fmtQty(g.stats.qty) : '—') },
     { k: 'value', label: 'Value bought', w: '100px', right: true, def: true, sv: r => valueBought(r), cell: r => { const v = valueBought(r); return v > 0 ? <span title="Bought this month: domestic at purchase value ex-GST, import at landed value">{total(v)}</span> : '—' }, gv: st => st.value, gcell: g => (g.stats.value > 0 ? total(g.stats.value) : '—') },
     { k: 'split', label: 'Cost split', w: 'minmax(78px, 0.7fr)', def: wide, sv: r => r.cogs, cell: r => <SplitBar parts={rowSplit(r)} />, gv: st => st.avgCogs ?? -Infinity, gcell: g => <SplitBar parts={g.stats.split} /> },
@@ -331,11 +357,11 @@ function colsFor(source, partial, prevLabel, wide) {
   ]
 }
 // Excel rows for the current view: group rows and SKU rows, in the order shown (expanded or not, every SKU is included).
-function exportRowsOf(tree, skus, isAll) {
+function exportRowsOf(tree, skus, isAll, srcRange) {
   const out = []
   const skuRow = (r, depth) => {
     const s = skus[r.k] || {}, a = aspInfo(s)
-    out.push({ Level: 'SKU', Depth: depth, Category: s.cat || '', 'Sub-category': s.sub || '', SKU: r.k, Name: s.name || '', ...(isAll ? { Source: r.src || '' } : {}), 'Qty bought': r.qty ?? 0, 'Value bought ₹': valueBought(r),
+    out.push({ Level: 'SKU', Depth: depth, Category: s.cat || '', 'Sub-category': s.sub || '', SKU: r.k, ...(isAll ? { Source: srcTxt(sourceOf(r, srcRange)) } : {}), 'Qty bought': r.qty ?? 0, 'Value bought ₹': valueBought(r),
       'COGS / unit': r.cogs, 'ASP ex-GST': a?.asp ?? null, 'ASP window (days)': a?.days ?? null, 'COGS % of price': a ? r.cogs / a.asp : null, 'Δ% vs prev month': dPct(r), 'P&L COGS today': r.cur ?? null, 'Gap vs P&L': vPct(r), 'Units sold 60d': units60(s), 'Sales 60d ₹': s.rev60 || 0, 'Gross profit 60d ₹': grossProfit60(r, s),
       'SKUs': 1, 'SKUs with COGS > 50%': a && r.cogs / a.asp > 0.5 ? 1 : 0 })
   }
@@ -343,7 +369,7 @@ function exportRowsOf(tree, skus, isAll) {
     for (const n of nodes) {
       if (n.type === 'sku') { skuRow(n.r, depth); continue }
       const st = n.stats
-      out.push({ Level: n.level === 'cat' ? 'Category' : 'Sub-category', Depth: depth, Category: n.cat || '', 'Sub-category': n.level === 'sub' ? n.name : '', SKU: '', Name: n.name, ...(isAll ? { Source: '' } : {}), 'Qty bought': st.qty, 'Value bought ₹': st.value,
+      out.push({ Level: n.level === 'cat' ? 'Category' : 'Sub-category', Depth: depth, Category: n.cat || '', 'Sub-category': n.level === 'sub' ? n.name : '', SKU: '', ...(isAll ? { Source: srcTxt(groupSourceOf(n.items, srcRange)) } : {}), 'Qty bought': st.qty, 'Value bought ₹': st.value,
         'COGS / unit': st.avgCogs, 'ASP ex-GST': st.avgAsp, 'ASP window (days)': null, 'COGS % of price': st.cogsPct, 'Δ% vs prev month': st.dPct, 'P&L COGS today': st.avgCur, 'Gap vs P&L': st.gap, 'Units sold 60d': st.units60, 'Sales 60d ₹': st.rev60, 'Gross profit 60d ₹': st.gp60,
         'SKUs': st.n, 'SKUs with COGS > 50%': st.over50 })
       walk(n.children, depth + 1)
@@ -355,13 +381,12 @@ function exportRowsOf(tree, skus, isAll) {
 // One SKU row / one group row of the SKU explorer (memoised; see SkuTable).
 const flagsOf = (r, s) => { const a = aspInfo(s), p = a ? r.cogs / a.asp : null, v = vPct(r); return [r.rb === 'carried' && r.rf ? `carried from ${mon3(r.rf)}` : null, (p != null && p > 1) || (v != null && Math.abs(v) > 2) ? 'check mapping' : null, r.prov ? 'provisional' : null].filter(Boolean) }
 const SkuRowView = memo(function SkuRowView({ r, depth, visible, grid, s, picked, onRow }) {
-  const where = [s?.cat, s?.sub].filter(Boolean).join(' › ')
-  const line = [r.k, where, ...flagsOf(r, s)].filter(Boolean).join(' · ')
+  const line = [whereOf(s), ...flagsOf(r, s)].filter(Boolean).join(' · ')
   return (
     <div role="row" tabIndex={0} onClick={() => onRow(r)} onKeyDown={e => { if (e.key === 'Enter') onRow(r) }} className="pc-skurow"
       style={{ ...grid, paddingLeft: 14 + depth * 22 + (depth ? 22 : 0), minHeight: 50, borderBottom: `1px solid ${TK.line}`, fontSize: 13, cursor: 'pointer', background: picked ? TK.navBg : undefined }}>
       {visible.map(c => (c.k === 'product'
-        ? <div key="product" style={{ minWidth: 0 }}><div style={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={s?.name || r.k}>{s?.name || r.k}</div>
+        ? <div key="product" style={{ minWidth: 0 }}><div className="pc-skucode" style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.k}>{r.k}</div>
           <div style={{ fontSize: 11.5, color: TK.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={line}>{line}</div></div>
         : <div key={c.k} style={{ ...(c.right ? r0 : {}), minWidth: 0 }}>{c.cell ? c.cell(r, s) : null}</div>))}
     </div>
@@ -384,11 +409,11 @@ const GroupRowView = memo(function GroupRowView({ n, depth, visible, grid, isOpe
     </div>
   )
 })
-export function SkuTable({ id, source, rows, skus, month, monthOptions, setMonth, monthLoading, partial, chip, setChip, onRow, pickedKey, exportRef, exportName, onExportAll, exporting }) {
+export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions, setMonth, monthLoading, partial, chip, setChip, onRow, pickedKey, exportRef, exportName, onExportAll, exporting }) {
   const prevLabel = month ? mon3(prevMonth(month)) : 'prev'
-  const wide = useBreakpoint().width >= 1536
-  const cols = useMemo(() => colsFor(source, partial, prevLabel, wide), [source, partial, prevLabel, wide])
-  const storeKey = `pc.cols4.${source}`
+  const wide = useBreakpoint().width >= 1680
+  const cols = useMemo(() => colsFor(source, partial, prevLabel, wide, srcRange), [source, partial, prevLabel, wide, srcRange])
+  const storeKey = `pc.cols5.${source}`
   const [shown, setShown] = useState(() => { try { const v = JSON.parse(localStorage.getItem(storeKey) || 'null'); if (Array.isArray(v)) return v } catch { /* */ } return null })
   const visible = useMemo(() => cols.filter(c => c.k === 'product' || (shown ? shown.includes(c.k) : c.def)), [cols, shown])
   const [view, setView] = useState('sub')
@@ -397,16 +422,22 @@ export function SkuTable({ id, source, rows, skus, month, monthOptions, setMonth
   const [colsOpen, setColsOpen] = useState(false)
   const counts = useMemo(() => Object.fromEntries(QUICK.map(([k, , f]) => [k, rows.filter(r => f(r, skus[r.k])).length])), [rows, skus])
   const quick = QUICK.filter(([k]) => k === 'all' || k === chip || counts[k] > 0)
-  const filtered = useMemo(() => { const f = (QUICK.find(q => q[0] === chip) || QUICK[0])[2]; return rows.filter(r => f(r, skus[r.k])) }, [rows, skus, chip])
+  // Source filter (Overall): the range's sources, as in the Source column.
+  const [srcF, setSrcF] = useState('')
+  const filtered = useMemo(() => {
+    const f = (QUICK.find(q => q[0] === chip) || QUICK[0])[2]
+    const okSrc = r => { if (!srcF) return true; const x = sourceOf(r, srcRange); return srcF === 'carried' ? x.carried : !x.carried && x.codes === srcF }
+    return rows.filter(r => f(r, skus[r.k]) && okSrc(r))
+  }, [rows, skus, chip, srcF, srcRange])
   // Tree for the view, sorted within each level by the chosen column.
   const tree = useMemo(() => {
     const col = cols.find(c => c.k === sort.k) || cols.find(c => c.k === 'sales')
-    const val = n => (n.type === 'sku' ? col.sv(n.r, skus[n.r.k]) : col.k === 'product' ? n.name.toLowerCase() : (col.gv ? col.gv(n.stats) : 0))
+    const val = n => (n.type === 'sku' ? col.sv(n.r, skus[n.r.k]) : col.k === 'product' ? n.name.toLowerCase() : (col.gv ? col.gv(n.stats, n) : 0))
     const cmp = (a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * (sort.dir === 'asc' ? 1 : -1) }
     const sortDeep = nodes => [...nodes].sort(cmp).map(n => (n.children ? { ...n, children: sortDeep(n.children) } : n))
     return sortDeep(groupTree(filtered, skus, view))
   }, [filtered, skus, view, sort, cols])
-  useEffect(() => { if (exportRef) exportRef.current = () => download(`${exportName || 'product_cost'}_${view === 'cat' ? 'by_category' : view === 'sub' ? 'by_subcategory' : 'by_sku'}_${month}`, exportRowsOf(tree, skus, source === 'overall')) }, [exportRef, exportName, tree, skus, view, month, source])
+  useEffect(() => { if (exportRef) exportRef.current = () => download(`${exportName || 'product_cost'}_${view === 'cat' ? 'by_category' : view === 'sub' ? 'by_subcategory' : 'by_sku'}_${month}`, exportRowsOf(tree, skus, source === 'overall', srcRange)) }, [exportRef, exportName, tree, skus, view, month, source, srcRange])
   const allKeys = useMemo(() => { const ks = []; const walk = ns => ns.forEach(n => { if (n.type === 'group') { ks.push(n.key); walk(n.children) } }); walk(tree); return ks }, [tree])
   const anyOpen = allKeys.some(k => open.has(k))
   const toggle = useCallback(key => setOpen(o => { const x = new Set(o); if (x.has(key)) x.delete(key); else x.add(key); return x }), [])
@@ -420,12 +451,12 @@ export function SkuTable({ id, source, rows, skus, month, monthOptions, setMonth
   }
   const grid = useMemo(() => ({ display: 'grid', gridTemplateColumns: visible.map(c => c.w).join(' '), columnGap: 12, alignItems: 'center', padding: '0 14px' }), [visible])
   const minW = visible.reduce((a, c) => a + (parseInt(c.w.replace(/^minmax\(/, ''), 10) || 0), 0) + 12 * (visible.length - 1) + 28
-  const sortLabel = { sales: 'sales (60 days)', cogs: 'COGS / unit', asp: 'ASP', pct: 'COGS % of price', dPct: 'change vs last month', gap: 'gap vs P&L', qty: 'quantity', product: 'name' }[sort.k] || 'the chosen column'
+  const sortLabel = { sales: 'sales (60 days)', cogs: 'COGS / unit', asp: 'ASP', pct: 'COGS % of price', dPct: 'change vs last month', gap: 'gap vs P&L', qty: 'quantity', product: 'SKU code', src: 'source' }[sort.k] || 'the chosen column'
   const nGroups = view === 'sku' ? null : tree.length
   // Totals of the SKUs shown (filters, chips and search applied): the sticky row under the header.
   const totals = useMemo(() => filtered.reduce((a, r) => { const sk = skus[r.k]; return { qty: a.qty + (r.qty || 0), value: a.value + valueBought(r), units: a.units + units60(sk), gp: a.gp + (grossProfit60(r, sk) ?? 0) } }, { qty: 0, value: 0, units: 0, gp: 0 }), [filtered, skus])
   const flat = useMemo(() => { const out = []; const walk = (ns, depth) => ns.forEach(n => { out.push([n, depth]); if (n.type === 'group' && open.has(n.key)) walk(n.children, depth + 1) }); walk(tree, 0); return out }, [tree, open])
-  const [shownN, onBoxScroll] = useProgressive(flat.length, `${view}|${chip}|${sort.k}|${sort.dir}|${month}|${rows.length}`)
+  const [shownN, onBoxScroll] = useProgressive(flat.length, `${view}|${chip}|${srcF}|${sort.k}|${sort.dir}|${month}|${rows.length}`)
   // Rows are memoised: loading the next batch of rows while scrolling renders only the new rows.
   return (
     <DCard id={id}
@@ -434,6 +465,7 @@ export function SkuTable({ id, source, rows, skus, month, monthOptions, setMonth
       action={<div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <Seg value={view} onChange={v => { setView(v); setOpen(new Set()) }} options={[['sub', 'Sub-category'], ['sku', 'SKU']]} />
         {view !== 'sku' && <button type="button" onClick={() => setOpen(anyOpen ? new Set() : new Set(allKeys))} style={{ ...F(600, 12), border: 'none', background: 'none', color: TK.green, cursor: 'pointer', padding: '0 4px', whiteSpace: 'nowrap' }}>{anyOpen ? 'Collapse all' : 'Expand all'}</button>}
+        {source === 'overall' && <Dropdown value={srcF} onChange={setSrcF} options={[{ id: '', label: 'All sources' }, { id: 'D', label: 'Dom' }, { id: 'I', label: 'Imp' }, { id: 'DI', label: 'Dom, Imp' }, { id: 'carried', label: 'Carried' }]} style={{ fontSize: 12.5, padding: '6px 10px', borderRadius: 8, minHeight: 32, border: `1px solid ${TK.line2}`, color: TK.ink }} />}
         <Dropdown value={month} onChange={v => setMonth(v)} options={monthOptions} style={{ fontSize: 12.5, padding: '6px 10px', borderRadius: 8, minHeight: 32, border: `1px solid ${TK.line2}`, color: TK.ink }} />
         <div style={{ position: 'relative' }}>
           <button type="button" onClick={() => setColsOpen(o => !o)} style={btn}>Columns ▾</button>
@@ -467,7 +499,7 @@ export function SkuTable({ id, source, rows, skus, month, monthOptions, setMonth
         </div>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, fontSize: 12, color: TK.muted, flexWrap: 'wrap', gap: 8 }}>
-        <span>Cost split: <b style={{ color: TK.green }}>■</b> product <b style={{ color: TK.green3 }}>■</b> import duty + freight <b style={{ color: TK.green2 }}>■</b> packaging <b style={{ color: TK.gold }}>■</b> direct expense · ASP: last 30 days ex-GST (<b style={{ fontWeight: 600 }}>60d</b> = fewer than 10 units, so 60 days) · group figures weighted by units sold</span>
+        <span>Cost split: <b style={{ color: TK.green }}>■</b> product <b style={{ color: TK.green3 }}>■</b> import duty + freight <b style={{ color: TK.green2 }}>■</b> packaging <b style={{ color: TK.gold }}>■</b> direct expense{source === 'overall' ? ' · Source: bought in the picked months; grey "carried" = no purchase, rate carried forward' : ''} · ASP: last 30 days ex-GST (<b style={{ fontWeight: 600 }}>60d</b> = fewer than 10 units, so 60 days) · group figures weighted by units sold</span>
         {onExportAll && <button type="button" disabled={exporting} onClick={onExportAll} style={{ ...F(600, 12), border: 'none', background: 'none', color: TK.green, cursor: exporting ? 'wait' : 'pointer', padding: 0, whiteSpace: 'nowrap' }} title="Every SKU and month of the picked range, one row per SKU-month">{exporting ? 'Preparing Excel…' : 'All months (Excel)'}</button>}
       </div>
     </DCard>
@@ -495,40 +527,72 @@ export function ScrollList({ children, className = 'pc-list' }) {
 const chipTxt = { fontSize: 11.5, fontWeight: 600, color: TK.ink2, background: TK.chip, borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }
 const allLink = { ...F(600, 12), border: 'none', background: 'none', color: TK.green, cursor: 'pointer', padding: 0, alignSelf: 'flex-start', marginTop: 8 }
 
-// Cost movement: top 10 in the card (scrolls), all in the drawer.
+// A list that scrolls in its own box (no pager), rendered progressively as it scrolls (useProgressive).
+export function ProgList({ items, render, className = 'pc-list', maxHeight = 340, resetKey = '', empty }) {
+  const [n, onScroll] = useProgressive(items.length, resetKey, 80)
+  return (
+    <div className={className} onScroll={onScroll} style={{ maxHeight, overflowY: 'auto', paddingRight: 4, marginTop: 8 }}>
+      {items.slice(0, n).map(render)}
+      {!items.length && empty && <div style={{ ...muted, paddingTop: 10 }}>{empty}</div>}
+    </div>
+  )
+}
+const LEVELS = [['sub', 'Sub-category'], ['sku', 'SKU']]
+const nSkus = n => `${n.toLocaleString('en-IN')} SKU${n === 1 ? '' : 's'}`
+const drawerList = 'calc(100vh - 170px)'
+
+// Cost movement (item 16): Sub-category · SKU (default Sub-category), Increases / Decreases. Sub-category rows: COGS /
+// unit change weighted by units sold (movementBySub); a row opens its SKUs in the drawer. Every row scrolls in the card;
+// "Show all" opens the whole list in the drawer at the selected level.
 export function MovementList({ rows, skus, month, partial, onRow }) {
   const [dir, setDir] = useState('up')
-  const [all, setAll] = useState(false)
-  const mv = useMemo(() => movement(rows, skus), [rows, skus])
-  const list = dir === 'up' ? mv.up : mv.down
-  const line = r => <ListRow key={r.k} title={r.s?.name || r.k} titleAttr={r.s?.name} sub={`${r.k} · ${unit(r.prev)} → ${unit(r.cogs)}`} onClick={() => { setAll(false); onRow(r) }}
+  const [level, setLevel] = useState('sub')
+  const [drawer, setDrawer] = useState(null) // null | { all: true } | { sub }
+  const skuMv = useMemo(() => movementAll(rows, skus), [rows, skus])
+  const subMv = useMemo(() => movementBySub(rows, skus), [rows, skus])
+  const list = level === 'sub' ? subMv[dir] : skuMv[dir]
+  const cmp = month ? `${monthLabel(month)} vs ${monthLabel(prevMonth(month))}` : ''
+  const skuLine = r => <ListRow key={r.k} title={r.k} titleAttr={`${r.k} · ${whereOf(r.s)}`} sub={`${whereOf(r.s) || '—'} · ${unit(r.prev)} → ${unit(r.cogs)}`} onClick={() => { setDrawer(null); onRow(r) }}
     mid={<span style={chipTxt}>{r.cause}</span>} value={signedPct(r.dPct)} valueColor={r.dPct > 0 ? TK.red : TK.good} />
+  const subLine = x => <ListRow key={x.key} title={x.sub} titleAttr={`${x.sub} · ${x.cat}`} sub={`${nSkus(x.nMoved)} · ${x.cat || '—'}`} onClick={() => setDrawer({ sub: x })}
+    mid={<><span className="pc-mv-range" style={{ ...NUM, fontSize: 12.5, color: TK.ink2, whiteSpace: 'nowrap' }}>{unit(x.prev)} → {unit(x.now)}</span><span style={chipTxt} title="Most common cause among its SKUs">{x.cause}</span></>}
+    value={signedPct(x.dPct)} valueColor={x.dPct > 0 ? TK.red : TK.good} />
+  const line = level === 'sub' ? subLine : skuLine
+  const noun = level === 'sub' ? 'sub-categories' : 'SKUs'
+  const sub = drawer?.sub
   return (
     <>
-      <DCard title="Cost movement" note={month ? `${monthLabel(month)} vs ${monthLabel(prevMonth(month))} · COGS per unit` : ''} action={<Seg value={dir} onChange={setDir} options={[['up', 'Increases'], ['down', 'Decreases']]} />}>
+      <DCard title="Cost movement" note={month ? `${cmp} · COGS per unit${level === 'sub' ? ', weighted by units sold' : ''}` : ''}
+        action={<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Seg value={level} onChange={setLevel} options={LEVELS} /><Seg value={dir} onChange={setDir} options={[['up', 'Increases'], ['down', 'Decreases']]} /></div>}>
         {partial ? <div style={{ ...muted, marginTop: 10 }}>Not compared: {monthLabel(month)} is a partial month.</div> : <>
-          <ScrollList className="pc-list pc-moves">{list.slice(0, 10).map(line)}{!list.length && <div style={{ ...muted, paddingTop: 10 }}>No {dir === 'up' ? 'increases' : 'decreases'} this month.</div>}</ScrollList>
-          {list.length > 10 && <button type="button" onClick={() => setAll(true)} style={allLink}>Show all {list.length}</button>}
+          <ProgList className="pc-list pc-moves" items={list} render={line} resetKey={`${level}|${dir}|${month}|${list.length}`} empty={`No ${dir === 'up' ? 'increases' : 'decreases'} this month.`} />
+          {list.length > 0 && <button type="button" onClick={() => setDrawer({ all: true })} style={allLink}>Show all {list.length.toLocaleString('en-IN')} {noun}</button>}
         </>}
       </DCard>
-      <Drawer open={all} onClose={() => setAll(false)} title={`Cost ${dir === 'up' ? 'increases' : 'decreases'}`} sub={`${monthLabel(month)} vs ${month ? monthLabel(prevMonth(month)) : ''} · ${list.length} SKUs`}>
-        <div className="pc-list">{list.map(line)}</div>
+      <Drawer open={!!drawer} onClose={() => setDrawer(null)} title={sub ? sub.sub : `Cost ${dir === 'up' ? 'increases' : 'decreases'} · by ${level === 'sub' ? 'sub-category' : 'SKU'}`}
+        sub={sub ? `${sub.cat || '—'} · ${nSkus(sub.nMoved)} · ${unit(sub.prev)} → ${unit(sub.now)} (${signedPct(sub.dPct)}) · ${cmp}` : `${cmp} · ${list.length.toLocaleString('en-IN')} ${noun}`}>
+        {sub ? <ProgList className="pc-list-all" items={sub.skus} render={skuLine} maxHeight={drawerList} resetKey={sub.key} />
+          : drawer && <ProgList className="pc-list-all" items={list} render={line} maxHeight={drawerList} resetKey={`${level}|${dir}`} />}
       </Drawer>
     </>
   )
 }
 
-// Vendor savings: ₹ total as the headline, top 10 in the card; the drawer has all of them and a Vendor spend tab.
-export function VendorSavings({ id, list = [], vendors = [], single, singleTop = [], rangeLabel, title = 'Vendor savings' }) {
-  const [open, setOpen] = useState(null) // null | 'save' | 'spend'
+// Vendor savings (item 16): Sub-category · SKU (default Sub-category). ₹ total as the headline. Sub-category rows: saving
+// at the best rate summed over its SKUs, best vendor by ₹ saving, rate range (savingsBySub); a row opens its SKUs. The
+// drawer has the full list at the selected level and the Vendor spend tab.
+export function VendorSavings({ id, list = [], skus = {}, vendors = [], single, singleTop = [], rangeLabel, title = 'Vendor savings' }) {
+  const [level, setLevel] = useState('sub')
+  const [open, setOpen] = useState(null) // null | 'save' | 'spend' | { sub }
   const [exp, setExp] = useState(null)
   const sum = list.reduce((a, x) => a + (x.saving || 0), 0)
-  const line = (x, inDrawer) => {
+  const bySub = useMemo(() => savingsBySub(list, skus), [list, skus])
+  const skuLine = (x, inDrawer) => {
     const best = x.vendors[0], hi = x.vendors.at(-1), both = new Set(x.vendors.map(v => v.source).filter(Boolean)).size > 1
     return (
       <div key={x.key}>
-        <ListRow title={`${x.name || x.sku}${both ? '  (Dom + Imp)' : ''}`} titleAttr={`${x.sku} · ${x.name || ''}`} sub={`Best ${best.vendor} · ${x.vendors.length} vendors`}
-          onClick={inDrawer ? () => setExp(e => (e === x.key ? null : x.key)) : () => { setOpen('save'); setExp(x.key) }}
+        <ListRow title={`${x.sku}${both ? '  (Dom + Imp)' : ''}`} titleAttr={`${x.sku} · ${whereOf(skus[x.sku])}`} sub={`${whereOf(skus[x.sku]) || '—'} · best ${best.vendor} · ${x.vendors.length} vendors`}
+          onClick={inDrawer ? () => setExp(e => (e === x.key ? null : x.key)) : () => { setOpen('save'); setLevel('sku'); setExp(x.key) }}
           mid={<span style={{ ...NUM, fontSize: 12.5, color: TK.ink2, width: 120, textAlign: 'right', whiteSpace: 'nowrap' }}>{unit(best.rate)} – {unit(hi.rate)}</span>} value={total(x.saving)} />
         {inDrawer && exp === x.key && <div style={{ background: TK.bg, borderRadius: 8, padding: '6px 10px', margin: '0 0 8px' }}>
           {x.vendors.map(v => <div key={v.vendor + v.source} style={{ display: 'flex', gap: 10, fontSize: 12.5, padding: '3px 0', ...NUM }}><span style={{ flex: 1, minWidth: 0 }}>{v.vendor}{v.source ? <span style={{ color: TK.muted }}> · {v.source === 'import' ? 'Import' : 'Domestic'}</span> : ''}</span><span style={{ color: TK.muted }}>{fmtQty(v.qty)} units</span><b>{unit(v.rate)}</b><span style={{ width: 56, textAlign: 'right', color: v.gapPct ? TK.red : TK.good }}>{v.gapPct ? `+${pctTxt(v.gapPct)}` : 'best'}</span></div>)}
@@ -536,26 +600,37 @@ export function VendorSavings({ id, list = [], vendors = [], single, singleTop =
       </div>
     )
   }
+  const subLine = x => <ListRow key={x.key} title={x.sub} titleAttr={`${x.sub} · ${x.cat} · best vendor ${x.bestVendor}`} sub={`${x.n.toLocaleString('en-IN')} SKU${x.n === 1 ? '' : 's'} with 2+ vendors · ${x.cat || '—'} · best ${x.bestVendor}`}
+    onClick={() => setOpen({ sub: x })}
+    mid={<span title="Lowest to highest rate paid over its SKUs" style={{ ...NUM, fontSize: 12.5, color: TK.ink2, width: 120, textAlign: 'right', whiteSpace: 'nowrap' }}>{unit(x.lo)} – {unit(x.hi)}</span>} value={total(x.saving)} />
+  const items = level === 'sub' ? bySub : list
+  const line = level === 'sub' ? subLine : x => skuLine(x, false)
+  const sub = open && typeof open === 'object' ? open.sub : null // (a string has a .sub method)
   return (
     <>
       <DCard id={id} title={title}
-        note={`${list.length.toLocaleString('en-IN')} SKUs bought from 2+ vendors · saving if every unit had been bought at the best rate, ${rangeLabel}`}
-        action={<span style={{ ...F(700, 18, TK.display), ...NUM, color: TK.good }}>{total(sum)}</span>}>
-        <ScrollList className="pc-list pc-vendors">{list.slice(0, 10).map(x => line(x, false))}{!list.length && <div style={{ ...muted, paddingTop: 10 }}>No SKU was bought from more than one vendor.</div>}</ScrollList>
+        note={`${list.length.toLocaleString('en-IN')} SKUs bought from 2+ vendors${level === 'sub' ? ` in ${bySub.length.toLocaleString('en-IN')} sub-categories` : ''} · saving if every unit had been bought at the best rate, ${rangeLabel}`}
+        action={<div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><Seg value={level} onChange={setLevel} options={LEVELS} /><span style={{ ...F(700, 18, TK.display), ...NUM, color: TK.good }}>{total(sum)}</span></div>}>
+        <ProgList className="pc-list pc-vendors" items={items} render={line} resetKey={`${level}|${items.length}`} empty="No SKU was bought from more than one vendor." />
         <div style={{ display: 'flex', gap: 16 }}>
-          {list.length > 10 && <button type="button" onClick={() => setOpen('save')} style={allLink}>Show all {list.length}</button>}
+          {items.length > 0 && <button type="button" onClick={() => setOpen('save')} style={allLink}>Show all {items.length.toLocaleString('en-IN')} {level === 'sub' ? 'sub-categories' : 'SKUs'}</button>}
           <button type="button" onClick={() => setOpen('spend')} style={allLink}>Vendor spend</button>
         </div>
       </DCard>
-      <Drawer open={!!open} onClose={() => setOpen(null)} title="Vendors" sub={rangeLabel}>
-        <div style={{ marginBottom: 12 }}><Seg value={open || 'save'} onChange={setOpen} options={[['save', `Savings at best rate · ${total(sum)}`], ['spend', 'Vendor spend']]} /></div>
-        {open === 'save' && <div className="pc-list">{list.map(x => line(x, true))}</div>}
-        {open === 'spend' && <VendorSpend vendors={vendors} single={single} singleTop={singleTop} />}
+      <Drawer open={!!open} onClose={() => setOpen(null)} title={sub ? sub.sub : 'Vendors'} sub={sub ? `${sub.cat || '—'} · ${sub.n} SKUs with 2+ vendors · ${total(sub.saving)} at best rate · ${rangeLabel}` : rangeLabel}>
+        {sub ? <ProgList className="pc-list-all" items={sub.items} render={x => skuLine(x, true)} maxHeight={drawerList} resetKey={sub.key} /> : <>
+          <div style={{ marginBottom: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Seg value={open === 'spend' ? 'spend' : 'save'} onChange={setOpen} options={[['save', `Savings at best rate · ${total(sum)}`], ['spend', 'Vendor spend']]} />
+            {open === 'save' && <Seg value={level} onChange={setLevel} options={LEVELS} />}
+          </div>
+          {open === 'save' && <ProgList className="pc-list-all" items={items} render={level === 'sub' ? subLine : x => skuLine(x, true)} maxHeight={drawerList} resetKey={level} />}
+          {open === 'spend' && <VendorSpend vendors={vendors} single={single} singleTop={singleTop} skus={skus} />}
+        </>}
       </Drawer>
     </>
   )
 }
-function VendorSpend({ vendors, single, singleTop }) {
+function VendorSpend({ vendors, single, singleTop, skus }) {
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       <div>
@@ -563,9 +638,54 @@ function VendorSpend({ vendors, single, singleTop }) {
       </div>
       {single && <div>
         <div style={{ ...F(700, 14, TK.display), margin: '4px 0' }}>Single-vendor SKUs: {(single.n || 0).toLocaleString('en-IN')} · {total(single.spend)}</div>
-        {singleTop.slice(0, 20).map(x => <ListRow key={x.key} title={x.name || x.sku} sub={`${x.sku} · ${x.vendor}`} value={total(x.spend)} />)}
+        {singleTop.slice(0, 20).map(x => <ListRow key={x.key} title={x.sku} sub={`${whereOf(skus[x.sku]) || '—'} · ${x.vendor}`} value={total(x.spend)} />)}
       </div>}
     </div>
+  )
+}
+
+// Import vendors (Import tab, item 16): Sub-category · SKU (default Sub-category), the SKU table's month: landed value
+// bought (qty × landed, as the table's Value bought) by each row's main vendor. Sub-category rows: value, vendor count, top
+// vendor; a row opens its SKUs. "Vendor list" opens every import vendor of the range (as before).
+export function ImportVendors({ rows, skus, month, vendors = [], rangeLabel, onRow, vendLine }) {
+  const [level, setLevel] = useState('sub')
+  const [open, setOpen] = useState(null) // null | 'all' | 'vendors' | { sub }
+  const bought = useMemo(() => rows.filter(r => valueBought(r) > 0).map(r => ({ ...r, s: skus[r.k] || {}, v: valueBought(r) })).sort((a, b) => b.v - a.v), [rows, skus])
+  const bySub = useMemo(() => {
+    const by = new Map()
+    for (const r of bought) {
+      const key = `${r.s.cat || ''}|${r.s.sub || '(no sub-category)'}`
+      const e = by.get(key) || { key, sub: r.s.sub || '(no sub-category)', cat: r.s.cat || '', v: 0, items: [], vend: new Map() }
+      e.v += r.v; e.items.push(r); if (r.vendor) e.vend.set(r.vendor, (e.vend.get(r.vendor) || 0) + r.v)
+      by.set(key, e)
+    }
+    return [...by.values()].map(e => ({ ...e, top: [...e.vend].sort((a, b) => b[1] - a[1])[0]?.[0] || '—', nv: e.vend.size })).sort((a, b) => b.v - a.v)
+  }, [bought])
+  const skuLine = r => <ListRow key={r.k} title={r.k} titleAttr={`${r.k} · ${whereOf(r.s)}`} sub={`${whereOf(r.s) || '—'} · ${r.vendor || '—'}`} onClick={() => { setOpen(null); onRow(r) }}
+    mid={<span style={{ ...NUM, fontSize: 12.5, color: TK.ink2, whiteSpace: 'nowrap' }}>{fmtQty(r.qty)} units</span>} value={total(r.v)} />
+  const subLine = x => <ListRow key={x.key} title={x.sub} titleAttr={`${x.sub} · ${x.cat}`} sub={`${nSkus(x.items.length)} · ${x.cat || '—'} · top ${x.top}`} onClick={() => setOpen({ sub: x })}
+    mid={<span style={{ ...NUM, fontSize: 12.5, color: TK.ink2, whiteSpace: 'nowrap' }}>{x.nv} vendor{x.nv === 1 ? '' : 's'}</span>} value={total(x.v)} />
+  const items = level === 'sub' ? bySub : bought
+  const line = level === 'sub' ? subLine : skuLine
+  const sub = open && typeof open === 'object' ? open.sub : null // (a string has a .sub method)
+  const sumV = bought.reduce((a, r) => a + r.v, 0)
+  return (
+    <>
+      <DCard title="Import vendors" note={`${monthLabel(month)} · landed value bought, by main vendor · ${vendors.length} vendors in ${rangeLabel}`}
+        action={<div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><Seg value={level} onChange={setLevel} options={LEVELS} /><span style={{ ...F(700, 18, TK.display), ...NUM, color: TK.ink }}>{total(sumV)}</span></div>}>
+        <ProgList className="pc-list pc-vendors" items={items} render={line} resetKey={`${level}|${month}|${items.length}`} empty={`Nothing bought in ${monthLabel(month)}.`} />
+        <div style={{ display: 'flex', gap: 16 }}>
+          {items.length > 0 && <button type="button" onClick={() => setOpen('all')} style={allLink}>Show all {items.length.toLocaleString('en-IN')} {level === 'sub' ? 'sub-categories' : 'SKUs'}</button>}
+          <button type="button" onClick={() => setOpen('vendors')} style={allLink}>Vendor list</button>
+        </div>
+      </DCard>
+      <Drawer open={!!open} onClose={() => setOpen(null)} title={sub ? sub.sub : open === 'vendors' ? 'Import vendors' : `Import vendors · by ${level === 'sub' ? 'sub-category' : 'SKU'}`}
+        sub={sub ? `${sub.cat || '—'} · ${nSkus(sub.items.length)} · ${total(sub.v)} · ${monthLabel(month)}` : open === 'vendors' ? `By landed cost · ${rangeLabel}` : monthLabel(month)}>
+        {sub ? <ProgList className="pc-list-all" items={sub.items} render={skuLine} maxHeight={drawerList} resetKey={sub.key} />
+          : open === 'vendors' ? <ProgList className="pc-list-all" items={vendors} render={vendLine} maxHeight={drawerList} resetKey="vendors" />
+            : open && <ProgList className="pc-list-all" items={items} render={line} maxHeight={drawerList} resetKey={level} />}
+      </Drawer>
+    </>
   )
 }
 
