@@ -18,7 +18,7 @@
 //   Journals   CHA / Freight Journal vouchers excluded while IMPORT_INCLUDE_JOURNALS is false (src/config/importCost.js).
 //   Dates      +1 day like domestic (the uploader saves one day early), see correctedDate.
 import {
-  IMPORT_INCLUDE_JOURNALS, LINK_MAX_DAYS, FLAG_CHARGE_PCT, IMPORT_FIRST_MONTH, GOODS_LEDGER, CHARGE_LEDGERS, DUTY_PARTS, JOURNAL_LEDGERS,
+  IMPORT_INCLUDE_JOURNALS, DUTY_EXEMPT_SKUS, LINK_MAX_DAYS, FLAG_CHARGE_PCT, IMPORT_FIRST_MONTH, GOODS_LEDGER, CHARGE_LEDGERS, DUTY_PARTS, JOURNAL_LEDGERS,
 } from '../src/config/importCost.js'
 import {
   buildResolver, prepareLines, packagingContext, cogsOf, correctedDate, monthOf, addMonths, addDays, monthsBetween, skuKey, normName,
@@ -60,7 +60,8 @@ export function prepareImport(raw, resolver, fixAt, { includeJournals = IMPORT_I
 }
 
 // Link charge vouchers to shipments and allocate every charge line. Mutates goods lines' parts / alloc.
-export function linkCharges(goods, charges, { firstMonth = IMPORT_FIRST_MONTH, maxDays = LINK_MAX_DAYS, flagPct = FLAG_CHARGE_PCT } = {}) {
+export function linkCharges(goods, charges, { firstMonth = IMPORT_FIRST_MONTH, maxDays = LINK_MAX_DAYS, flagPct = FLAG_CHARGE_PCT, dutyExempt = DUTY_EXEMPT_SKUS } = {}) {
+  const exempt = new Set(dutyExempt.map(skuKey))
   const shipMap = new Map()
   for (const g of goods) {
     const id = `${g.date} ${g.voucher}`
@@ -132,7 +133,10 @@ export function linkCharges(goods, charges, { firstMonth = IMPORT_FIRST_MONTH, m
     s.duty = dutyOf(s.parts)
     s.landed = s.goods + s.duty + s.parts.freight + s.parts.cha
     s.flagged = links.some(l => l.flag === 'over60' && l.shipments.includes(s.id))
-    s.pending = !(s.duty > 0)
+    // No duty linked → charges pending, unless every mapped SKU on the shipment is confirmed duty-exempt.
+    const mapped = s.lines.filter(y => y.sku)
+    s.exempt = mapped.length > 0 && mapped.every(y => exempt.has(y.key))
+    s.pending = !(s.duty > 0) && !s.exempt
     s.status = s.pending ? 'pending' : s.flagged ? 'flagged' : 'complete'
   }
   return { ships, links, unallocated, vouchers }
@@ -183,11 +187,12 @@ function coverageFor(range, lastDataDate) {
   return { coverage, latestCompleteMonth }
 }
 
-export function computeImport({ importRaw, packagingRaw, mapping, pkgMaster, bom, itemMaster, sales60, current, startMonth, endMonth, fixAt = null, includeJournals = IMPORT_INCLUDE_JOURNALS, firstMonth = IMPORT_FIRST_MONTH }) {
+export function computeImport({ importRaw, packagingRaw, mapping, pkgMaster, bom, itemMaster, sales60, current, startMonth, endMonth, fixAt = null, includeJournals = IMPORT_INCLUDE_JOURNALS, firstMonth = IMPORT_FIRST_MONTH, dutyExempt = DUTY_EXEMPT_SKUS }) {
   const pkgMasterByKey = new Map(pkgMaster.map(p => [skuKey(p.packaging_sku), p]))
   const resolver = buildResolver(mapping, new Set(pkgMasterByKey.keys()))
   const prep = prepareImport(importRaw, resolver, fixAt, { includeJournals })
-  const { ships, links, unallocated } = linkCharges(prep.goods, prep.charges, { firstMonth })
+  const { ships, links, unallocated } = linkCharges(prep.goods, prep.charges, { firstMonth, dutyExempt })
+  const exemptKeys = new Set(dutyExempt.map(skuKey))
   for (const s of ships) for (const g of s.lines) g.shipId = s.id
   const shipById = new Map(ships.map(s => [s.id, s]))
   const pkg = prepareLines(packagingRaw, resolver, 'packaging', fixAt)
@@ -330,7 +335,7 @@ export function computeImport({ importRaw, packagingRaw, mapping, pkgMaster, bom
   }
   const zeroDuty = [...zd.values()].filter(e => !(e.duty > 0) && e.goods > 0).map(e => {
     const im = itemMaster.get(e.key) || {}
-    return { sku: e.sku, key: e.key, name: im.name || null, sub: im.sub_category || null, goods: e.goods, qty: e.qty, shipments: e.ships.size, pendingShipments: e.pendingShips.size }
+    return { sku: e.sku, key: e.key, name: im.name || null, sub: im.sub_category || null, goods: e.goods, qty: e.qty, shipments: e.ships.size, pendingShipments: e.pendingShips.size, exempt: exemptKeys.has(e.key) }
   }).sort((a, b) => b.goods - a.goods)
   const costedKeys = new Set(rows.filter(r => r.m === endMonth).map(r => r.k))
   const noBom = [...costedKeys].filter(k => !bomByKey.has(k)).map(k => {
@@ -342,7 +347,7 @@ export function computeImport({ importRaw, packagingRaw, mapping, pkgMaster, bom
   return {
     rows, skus, range, latestDataMonth, latestCompleteMonth, lastDataDate, coverage,
     landedByMonth, shipments: shipList, bySub, fxInvoices, fxMonthly, linking, vendors,
-    journals: prep.journals, settings: { includeJournals, maxDays: LINK_MAX_DAYS, flagPct: FLAG_CHARGE_PCT, firstMonth },
+    journals: prep.journals, settings: { includeJournals, maxDays: LINK_MAX_DAYS, flagPct: FLAG_CHARGE_PCT, firstMonth, dutyExempt: [...exemptKeys] },
     totals: { uploaded: r2(prep.goods.reduce((a, g) => a + g.value, 0) + prep.charges.reduce((a, c) => a + c.value, 0)) },
     gaps: {
       unmappedImport, unallocated: unallocated.map(u => ({ ...u, value: r2(u.value) })).sort((a, b) => b.value - a.value),
@@ -448,9 +453,6 @@ export function computeOverall({ dom, imp, packagingRaw, mapping, pkgMaster, bom
   }
   rows.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.m < b.m ? -1 : 1))
   // Keep the response under Vercel's 4.5 MB: drop empty fields (the page reads a missing field as none / 0).
-  // The previous month's numbers are sent only for the first month: the page rebuilds the rest from the row before
-  // (hydratePrev in src/pnl/productCostViews.js), so nothing is lost.
-  for (const r of rows) if (r.m !== range[0]) { delete r.prev; delete r.prevRate; delete r.prevPack; delete r.prevBand; delete r.prevVendor; r.hp = 1 }
   for (const r of rows) for (const f of Object.keys(r)) if (r[f] == null || (OPTIONAL_ZERO.has(f) && r[f] === 0) || (f === 'prov' && !r[f]) || (f === 'rf' && r.rb === 'ledger') || (f === 'prevVendor' && r[f] === r.vendor)) delete r[f]
 
   // Spend per month by source (import = landed ₹ of mapped lines; unmapped shown apart).
@@ -526,7 +528,7 @@ export function computeOverall({ dom, imp, packagingRaw, mapping, pkgMaster, bom
     gaps: {
       unmappedDomestic: dom.gaps.unmappedDomestic, unmappedPackaging: dom.gaps.unmappedPackaging, unmappedImport: imp.gaps.unmappedImport, soldNoCost,
       noBom: bomCoverage.filter(x => !x.hasBom && x.revenue60 > 0), pkgNotInMaster: dom.gaps.pkgNotInMaster, pkgNoCost: dom.gaps.pkgNoCost, multiSku: [...multi.values()],
-      stockistExcluded: dom.gaps.stockistExcluded, rateOutliers: dom.gaps.rateOutliers,
+      stockistExcluded: dom.gaps.stockistExcluded, excludedByVendor: dom.gaps.excludedByVendor, rateOutliers: dom.gaps.rateOutliers,
       unallocated: imp.gaps.unallocated, flagged: imp.gaps.flagged, zeroDuty: imp.gaps.zeroDuty, pending: imp.gaps.pending,
     },
     _detail: { cogsAt, packagingFor },

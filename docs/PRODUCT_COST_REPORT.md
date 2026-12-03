@@ -390,3 +390,132 @@ That would need a canary redeploy of NavAI. No redeploy is needed for this chang
 ## Run the preview (Phase 2)
 - **With your login:** `http://127.0.0.1:5201/pnl/product-cost` (API shim on 3201; the shim serves `/api/product-cost` from this branch with your token).
 - **No login (local harness, read-only):** `http://127.0.0.1:5203/pnl/product-cost`. Ignore the red 503 banner; only Product Cost is served there.
+
+
+## Phase 2 review round (3 Dec 2026)
+Your 4 review points, on the same branch. Local commits only, not pushed. The Phase 2 sections above describe the state before this round. Where they differ, this section is current.
+
+### Decisions taken without Suraj
+1. **The summary carries the end month's rows only** (not the month before as well). The month before is fetched right after, for the KPI comparisons; its ▲/▼ appear a moment later. This keeps the biggest single response (Overall) at about 2.2 MB even at 24 months.
+2. **Gaps lists load when Gaps is opened.** Until then, the tile and the section title show the counts, which the summary sends.
+3. **Filter choices** (categories, sub-categories) come from the server for every SKU in the range, so a month that hasn't loaded yet doesn't shorten the lists.
+4. **The vendor exclusion list is matched on the vendor name as in Tally,** ignoring case and extra spaces. It starts empty.
+5. **"Charges pending" with exempt SKUs:** a shipment with no duty is final only when *every* mapped SKU on it is in `DUTY_EXEMPT_SKUS`. With the list empty, nothing changes today: 12 shipments are pending, as before.
+6. **The "Journal ₹ left out" column** in the reconciliation table only shows when Journals are excluded.
+
+### 1. Journals included
+- `IMPORT_INCLUDE_JOURNALS = true` in `src/config/importCost.js`. The banner is gone; the Import tab shows "Includes forwarder Journals (CHA / Freight booked as Journal vouchers)" in small text. If the setting goes back to `false`, the banner with the ₹ left out returns.
+- **Linking with Journals:**
+  - Freight: ₹3.06 Cr uploaded = L1 ₹2.83 Cr + L2 ₹18.4 L + unallocated ₹3.9 L.
+  - CHA: ₹1.31 Cr = L1 ₹1.25 Cr + L2 ₹4.8 L + unallocated ₹1.3 L.
+  - All 7 ledgers reconcile to the paisa. The browser check compared the page's table with `SUM(gross_total_rs)`: 7 / 7.
+  - Unallocated: ₹14.15 L (shipments before 1 Apr) + ₹0.41 L (product not on the linked shipment).
+- **Landed ÷ goods by month:**
+
+  | Apr | May | Jun | Jul | Aug | Sep | Oct |
+  |---|---|---|---|---|---|---|
+  | 1.397 | 1.286 | 1.246 | 1.417 | 1.302 | 1.221 | 1.317 |
+
+  October freight + CHA is ₹75.0 L, 18.1% of goods. With Journals excluded it was 0%.
+- **Flagged links: 15** (up from 6, as the Journal bills now link). Mostly air freight or small invoices:
+
+  | Voucher | Charge ÷ goods |
+  |---|---|
+  | CHA AI/MU/1090 | 336% |
+  | CHA JV2627/2247 | 301% |
+  | Freight JV2627/3523 | 283% |
+  | Freight AI/MU/1090 | 270% |
+  | CHA JV2627/2240 | 145% |
+  | Freight 1118263821003231 | 133% |
+  | Freight EFL-BOM-00159124 | 119% |
+  | Freight AI/MU/1117 | 76% |
+  | Freight JV2627/3465 | 74% |
+  | Freight AI/MU/1064 | 74% |
+  | Freight JV2627/3462 | 71% |
+  | CHA JV2627/3525 | 71% |
+  | Freight 1118263821000251 | 62% |
+  | Custom Duty FRP2526/013298 | 61% |
+  | Freight JV2627/2440 | 61% |
+
+**10-SKU check re-run (Journals included):**
+
+| SKU | Month | Oct ₹ | New landed ₹ | Δ | Journals excluded | Δ | New COGS | P&L COGS now | Δ |
+|---|---|---|---|---|---|---|---|---|---|
+| FR-OHP-BK-L1 | Jul | 305.46 | 249.59 | −18.3% | 216.12 | −29.2% | 263.39 | 290.93 | −9.5% |
+| FR-IMP-PEW | May | 26,061.96 | 26,061.96 | **0.0%** | 26,061.96 | 0.0% | 26,440.65 | 30,900.83 (carried) | −14.4% |
+| FR-OHP-BK-S1 | Jul | 282.47 | 237.51 | −15.9% | 215.58 | −23.7% | 251.27 | 290.93 | −13.6% |
+| FR-IMP-CXEW | May | 59,796.11 | 59,796.11 | **0.0%** | 59,796.11 | 0.0% | 60,658.04 | 61,024.03 (carried) | −0.6% |
+| FR-IMP-EHP1 | Aug | 1,040.82 | 779.74 | −25.1% | 659.06 | −36.7% | 821.48 | 925.27 | −11.2% |
+| FR-IMP-FEW | Aug | 18,363.69 | 18,363.69 | **0.0%** | 17,884.80 | −2.6% | 18,900.23 | 23,806.18 | −20.6% |
+| FR-IMP-CFEW | Aug | 65,942.12 | 65,942.12 | **0.0%** | 62,791.20 | −4.8% | 66,883.99 | 69,049.43 | −3.1% |
+| FR-OHP-GN-L1 | Jul | 287.87 | 245.13 | −14.8% | 215.56 | −25.1% | 258.88 | 290.93 | −11.0% |
+| FR-IMP-TW | Jun | 5,722.50 | 4,969.03 | −13.2% | 4,969.03 | −13.2% | 5,294.28 | 5,948.94 | −11.0% |
+| FR-IMP-HDRW | Aug | 28,171.70 | 28,171.70 | **0.0%** | 27,313.20 | −3.0% | 28,581.40 | 34,307.42 | −16.7% |
+
+- **5 of 10 now match October exactly** (PEW, CXEW, FEW, CFEW, HDRW).
+- **Every difference over 5%, explained:**
+  - **Heel protectors (OHP-BK-L1, BK-S1, GN-L1): −15 to −18%.** October put two Bills of Entry on the July shipment (exact date + nearest date): Custom Duty ₹69.52 / unit (40% of goods) vs ₹43.69 / unit now (25.3%). The rest matches: goods ₹172.43, and freight + CHA now included.
+  - **EHP1: −25.1%.** Same double Bill of Entry: October duty ₹249.62 / unit (48% of goods) vs ₹137.29 now.
+  - **TW: −13.2%.** October's nearest-date step put ₹4.73 L of CHA (a Journal) on this June shipment with no 7-day limit (₹792 / unit vs ₹39 now). Under the 7-day rule and the duty / CHA rules, that voucher belongs elsewhere.
+- **COGS vs `product_cogs_monthly`:**
+  - The current ledger was built from the October numbers, so it carries the same double duty, plus no packaging / band split.
+  - **PEW** (−14.4%) and **CXEW** (−0.6%): the current ledger has carried-forward rows there, not that month's purchase.
+  - **FEW** (−20.6%) and **HDRW** (−16.7%): the current ledger is above the October landed cost itself (₹23,806 vs ₹18,364; ₹34,307 vs ₹28,172). So the current P&L COGS for these two isn't October landed + band; it comes from an older or different source. Worth a look before the P&L switches to the new COGS.
+
+### 2. Stockist rule
+- **The rule now:** a domestic purchase is left out when the vendor name contains "stockist", or when the vendor is in `EXCLUDED_VENDORS` in the new **`src/config/productCostVendors.js`** (editable, empty for now). The "voucher no starts with FRP" condition is gone.
+- **Gaps on Domestic and Overall:**
+  - a new list **"Excluded vendors: ₹ left out of product cost per vendor"**, with vouchers, lines, qty, ₹ and last purchase per vendor;
+  - the voucher-level list stays below it.
+- **Vouchers that change status: none.**
+  - Only 3 domestic Purchase vouchers use FRP… numbering, and all 3 come from vendors whose name contains "stockist", so they're still excluded.
+  - FRP2526/013298 is an import Custom Duty voucher. The stockist rule never applied to the import ledger, so it was always linked as duty. It's one of the flagged links: 61% of the goods it covers.
+  - Domestic numbers are unchanged by this rule change.
+
+### 3. Response size
+**What changed:**
+- The summary carries **the end month's SKU rows only**.
+- Other months' rows come from `action: 'rows'`, one month per request, when picked in the SKU table or for the KPI comparison.
+- **Excel "all months"** fetches the missing months one by one and builds the file in the browser.
+- **Gaps lists** come from `action: 'gaps'` when Gaps is opened; the summary sends counts only.
+- The **drill-down** stays on demand.
+- The Overall rows' "previous month rebuilt on the page" trick is no longer needed and was removed.
+
+**Size per response, Apr–Nov:**
+
+| Tab | Summary (on open) | One month's rows | Gaps lists |
+|---|---|---|---|
+| Domestic | 1.15 MB (was 4.4 MB) | 0.61 MB avg, 0.89 MB max | 0.72 MB |
+| Import | 0.19 MB (was 0.6 MB) | 0.07 MB avg, 0.10 MB max | 0.08 MB |
+| Overall | 1.23 MB (was 4.1 MB) | 0.64 MB avg, 0.94 MB max | 0.74 MB |
+
+**24-month estimate.** A month's rows hold every SKU ever bought, since rates carry forward. Domestic rows per month went 469 (Apr) → 1,236 (Jul) → 1,777 (Nov). Growth is slowing; the Aug–Nov average was about +120 a month. Extending that straight line to month 24 gives about 3,700 rows at about 0.51 KB each (row + SKU info), so about 1.9 MB of rows per month.
+
+| Tab | Summary at 24 months | One month's rows | Gaps |
+|---|---|---|---|
+| Domestic | ≈ 2.1 MB | ≈ 1.9 MB | ≈ 1 MB (unmapped names grow slowly) |
+| Overall | ≈ 2.2 MB | ≈ 2.0 MB | ≈ 1 MB |
+| Import | ≈ 0.35 MB (shipments and invoices grow ≈ 8 KB a month) | ≈ 0.2 MB | ≈ 0.1 MB |
+
+All of these stay under 4.5 MB. The estimate assumes the SKU count keeps growing as it did Aug–Nov. If it doubled, the largest response would still be about 4 MB, and the next step would be to stop sending carried-forward rows for SKUs not sold in the last 60 days.
+
+### 4. Zero-duty SKUs: exempt column
+- `DUTY_EXEMPT_SKUS` in `src/config/importCost.js` (empty for now).
+- Gaps → Import → Zero-duty SKUs has an **"Exempt (confirmed)"** column (Yes / No), also in the Excel download.
+- When every mapped SKU on a no-duty shipment is listed, the shipment is final rather than "charges pending". Its rows lose the Provisional marker, and it drops out of the pending list.
+- Today: 22 zero-duty SKUs, 0 confirmed, 12 shipments pending.
+
+### Checks (this round)
+| Check | Result |
+|---|---|
+| `npm test` | **164 / 164**. New tests: Journals on by default and off when set; exempt shipment final + Gaps column; FRP voucher from a non-stockist vendor kept; ₹ per excluded vendor; summary carries one month of rows + gap counts and no lists. Updated: the Import tab shows "Includes forwarder Journals" and no "Journals excluded". |
+| `npm run build` | passes |
+| Lint (changed files) | clean |
+| Browser (local harness, no login, read-only) | **34 / 34** |
+| Laptop 1366 + phone 375 (Chromium, WebKit) | every sub-tab scrolls to Gaps; Import drill-down works; no page errors |
+| On-demand loading (laptop, Domestic / Import / Overall) | Gaps lists load when opened; another month (Jun 26) loads when picked |
+| Import page totals = uploaded, Journals included | 7 / 7 ledgers to the paisa |
+| P&L before / after | not re-run. No P&L file, `App.jsx` or shared code changed this round; only Product Cost files did. The Phase 2 comparison (identical) stands. |
+
+### NavAI sync (CLAUDE.md rule)
+No change for NavAI: it doesn't read this page, and the P&L / `product_cogs_monthly` are unchanged. If product cost is added to NavAI later, its endpoint map needs the new actions (`rows`, `gaps`) and the vendor exclusion and Journals settings.

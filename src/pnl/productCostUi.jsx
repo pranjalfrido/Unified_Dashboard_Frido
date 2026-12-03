@@ -5,14 +5,15 @@ import { BASIS_COLORS, th, td, num } from './productCostFmt.js'
 // Product Cost Analysis: small UI pieces shared by the Overall / Domestic and Import sub-tabs.
 
 
-export function Section({ title, note, action, children, id, collapsible = false, defaultOpen = true }) {
+export function Section({ title, note, action, children, id, collapsible = false, defaultOpen = true, onOpen }) {
   const [open, setOpen] = useState(defaultOpen)
+  const toggle = () => setOpen(o => { if (!o && onOpen) onOpen(); return !o })
   return (
     <section id={id} style={{ background: C.card, borderRadius: C.r.lg, boxShadow: C.sh1, padding: '16px 18px', minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: open ? 12 : 0 }}>
         <div style={{ minWidth: 0 }}>
           {collapsible
-            ? <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} style={{ border: 'none', background: 'none', padding: 0, fontSize: 14, fontWeight: 700, color: C.t1, cursor: 'pointer', fontFamily: 'var(--font)' }}>{open ? '▾' : '▸'} {title}</button>
+            ? <button type="button" onClick={toggle} aria-expanded={open} style={{ border: 'none', background: 'none', padding: 0, fontSize: 14, fontWeight: 700, color: C.t1, cursor: 'pointer', fontFamily: 'var(--font)' }}>{open ? '▾' : '▸'} {title}</button>
             : <h2 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: C.t1 }}>{title}</h2>}
           {note && <div style={{ fontSize: 12, color: C.t3, marginTop: 2 }}>{note}</div>}
         </div>

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
-import { authFetch } from '../authFetch.js'
 import { C } from '../utils.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import BottomSheet from '../responsive/BottomSheet.jsx'
@@ -8,6 +7,7 @@ import PnlSubPageSwitch from './PnlSubPageSwitch.jsx'
 import { DetailBody, CostWaterfall } from './ProductCostDetail.jsx'
 import { MONTHS, inr, filterRows, hydratePrev, kpis, composition, movement, margin, newVsCurrent, packagingBySub, monthLabel, basisOf, packBasisLabel, addMonths } from './productCostViews.js'
 import ImportView from './ProductCostImport.jsx'
+import { useProductCost } from './useProductCost.js'
 import { pctTxt, crore, fmtQty, download, sel, th, td, num } from './productCostFmt.js'
 import { Section, Tile, Badge, SimpleTable, SortTh, NotYet } from './productCostUi.jsx'
 
@@ -15,7 +15,6 @@ import { Section, Tile, Badge, SimpleTable, SortTh, NotYet } from './productCost
 // Overall (domestic + import blended), Domestic (Phase 1), Import (Phase 2), In-house (not yet). Each sub-tab reads
 // /api/product-cost for its own source only, when it is open. Nothing here changes any other page's numbers: the P&L
 // keeps product_cogs_monthly.
-const API = import.meta.env.VITE_API_URL || ''
 const FIRST_MONTH = '2026-04'
 const M = C.m
 
@@ -69,43 +68,40 @@ function CostView({ source, onChannelPnl, tabs }) {
   const bp = useBreakpoint()
   const phone = bp.width <= 768 || bp.isPhoneLandscape
   const [range, setRange] = useState({ start: FIRST_MONTH, end: null })
-  const [state, setState] = useState({ key: null, data: null, error: null }) // answer stored with its range key
   const [f, setF] = useState({ category: '', sub: '', vendor: '', basis: '', search: '' })
-  const [tableMonth, setTableMonth] = useState(null)
+  const [monthPick, setTableMonth] = useState(null)
   const [sort, setSort] = useState({ k: 'spend60', dir: 'desc' })
   const [pick, setPick] = useState(null) // { k, m }
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [nRows, setNRows] = useState(100)
+  const [exporting, setExporting] = useState(false)
 
-  const reqKey = `${source}|${range.start}|${range.end || ''}`
-  useEffect(() => {
-    let live = true
-    authFetch(`${API}/api/product-cost`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source, startMonth: range.start, ...(range.end ? { endMonth: range.end } : {}) }) })
-      .then(r => r.json().then(j => (r.ok ? j : Promise.reject(new Error(j.error || `HTTP ${r.status}`)))))
-      .then(d => { if (!live) return; setState({ key: reqKey, data: d, error: null }); setTableMonth(m => (m && d.range.includes(m) ? m : d.endMonth)) },
-        e => live && setState(s => ({ key: reqKey, data: s.data, error: e.message })))
-    return () => { live = false }
-  }, [reqKey]) // eslint-disable-line react-hooks/exhaustive-deps -- reqKey covers the range
-  const loading = state.key !== reqKey
-
-  const d = state.data
-  const skus = d?.skus || {}
+  // Summary first (end month + the month before); other months and the Gaps lists load when needed.
+  const { d, loading, error, loadedMonths, loadMonth, loadAll, loadGaps, gapsError } = useProductCost(source, range)
+  const tableMonth = d ? (monthPick && d.range.includes(monthPick) ? monthPick : d.endMonth) : null
+  useEffect(() => { if (tableMonth) loadMonth(tableMonth) }, [tableMonth, loadMonth])
+  // The month before the end month, for the KPI comparisons (the summary carries the end month only).
+  const prevEnd = d && d.range.includes(addMonths(d.endMonth, -1)) ? addMonths(d.endMonth, -1) : null
+  useEffect(() => { if (prevEnd) loadMonth(prevEnd) }, [prevEnd, loadMonth])
+  const monthLoading = !!tableMonth && !loadedMonths.has(tableMonth)
+  const skus = useMemo(() => d?.skus || {}, [d])
   const allRows = useMemo(() => (d ? hydratePrev(d.rows) : []), [d])
-  const rowsAll = useMemo(() => (d ? filterRows(allRows, skus, { ...f, month: null }) : []), [allRows, f]) // eslint-disable-line react-hooks/exhaustive-deps -- skus comes from d
+  const rowsAll = useMemo(() => (d ? filterRows(allRows, skus, { ...f, month: null }) : []), [allRows, skus, f, d])
   const monthRows = useMemo(() => rowsAll.filter(r => r.m === tableMonth), [rowsAll, tableMonth])
   // Open gaps by type (the tile shows the split): unmapped names, sold with no cost, no BOM, packaging with no cost, two SKUs.
+  const gc = d?.gapCounts || {}
   const gapSplit = d ? [
-    ['Unmapped names', d.gaps.unmappedDomestic.length + d.gaps.unmappedPackaging.length + (d.gaps.unmappedImport || []).length],
-    ['Sold, no cost', d.gaps.soldNoCost.length],
-    ['No BOM', d.gaps.noBom.length],
-    ['Packaging, no cost', d.gaps.pkgNoCost.length],
-    ['Two SKUs', d.gaps.multiSku.length],
-    ...(isAll ? [['Import charges unlinked', d.gaps.unallocated.length], ['Import charges pending', d.gaps.pending.length]] : []),
+    ['Unmapped names', (gc.unmappedDomestic || 0) + (gc.unmappedPackaging || 0) + (gc.unmappedImport || 0)],
+    ['Sold, no cost', gc.soldNoCost || 0],
+    ['No BOM', gc.noBom || 0],
+    ['Packaging, no cost', gc.pkgNoCost || 0],
+    ['Two SKUs', gc.multiSku || 0],
+    ...(isAll ? [['Import charges unlinked', gc.unallocated || 0], ['Import charges pending', gc.pending || 0]] : []),
   ] : []
   const gapsCount = gapSplit.reduce((a, [, n]) => a + n, 0)
   // No-BOM SKUs grouped by sub-category, ranked by last-60-day revenue (where to enter BOMs first).
   const noBomBySub = useMemo(() => {
-    if (!d) return []
+    if (!d?.gaps) return []
     const by = new Map()
     for (const x of d.gaps.noBom) {
       const k = x.sub || '(no sub-category)'
@@ -115,16 +111,17 @@ function CostView({ source, onChannelPnl, tabs }) {
     }
     return [...by.values()].map(e => ({ ...e, skus: e.skus.sort((a, b) => b.revenue60 - a.revenue60) })).sort((a, b) => b.revenue60 - a.revenue60)
   }, [d])
-  const k = useMemo(() => (d ? kpis(rowsAll, skus, isAll ? d.spendByMonth.map(x => ({ ...x, domestic: x.total, unmappedDomestic: x.unmappedTotal })) : d.spendByMonth, d.endMonth, gapsCount) : null), [d, rowsAll, gapsCount]) // eslint-disable-line react-hooks/exhaustive-deps
-  const comp = useMemo(() => composition(monthRows, skus), [monthRows]) // eslint-disable-line react-hooks/exhaustive-deps
-  const mv = useMemo(() => movement(monthRows, skus), [monthRows]) // eslint-disable-line react-hooks/exhaustive-deps
-  const mg = useMemo(() => margin(monthRows, skus), [monthRows]) // eslint-disable-line react-hooks/exhaustive-deps
-  const nvc = useMemo(() => newVsCurrent(monthRows, skus), [monthRows]) // eslint-disable-line react-hooks/exhaustive-deps
-  const pkgSub = useMemo(() => packagingBySub(monthRows, skus), [monthRows]) // eslint-disable-line react-hooks/exhaustive-deps
+  const k = useMemo(() => (d ? kpis(rowsAll, skus, isAll ? d.spendByMonth.map(x => ({ ...x, domestic: x.total, unmappedDomestic: x.unmappedTotal })) : d.spendByMonth, d.endMonth, 0) : null), [d, rowsAll, skus, isAll]) // gap count is shown from gapSplit, not k
+  const comp = useMemo(() => composition(monthRows, skus), [monthRows, skus])
+  const mv = useMemo(() => movement(monthRows, skus), [monthRows, skus])
+  const mg = useMemo(() => margin(monthRows, skus), [monthRows, skus])
+  const nvc = useMemo(() => newVsCurrent(monthRows, skus), [monthRows, skus])
+  const pkgSub = useMemo(() => packagingBySub(monthRows, skus), [monthRows, skus])
 
-  const cats = useMemo(() => [...new Set(Object.values(skus).map(s => s.cat).filter(Boolean))].sort(), [d]) // eslint-disable-line react-hooks/exhaustive-deps
-  const subs = useMemo(() => [...new Set(Object.values(skus).filter(s => !f.category || s.cat === f.category).map(s => s.sub).filter(Boolean))].sort(), [d, f.category]) // eslint-disable-line react-hooks/exhaustive-deps
-  const vendorsList = useMemo(() => (d ? d.vendors.map(v => v.vendor) : []), [d])
+  // Filter choices from every SKU in the range (the server's facets), not just the months loaded so far.
+  const cats = useMemo(() => d?.facets?.cats || [...new Set(Object.values(skus).map(s => s.cat).filter(Boolean))].sort(), [d, skus])
+  const subs = useMemo(() => (d?.facets ? d.facets.subs.filter(s => !f.category || s.cat === f.category).map(s => s.sub) : [...new Set(Object.values(skus).filter(s => !f.category || s.cat === f.category).map(s => s.sub).filter(Boolean))].sort()), [d, skus, f.category])
+  const vendorsList = useMemo(() => (d ? [...new Set(d.vendors.map(v => v.vendor))] : []), [d])
 
   const tableRows = useMemo(() => {
     const val = r => {
@@ -139,22 +136,29 @@ function CostView({ source, onChannelPnl, tabs }) {
       }
     }
     return [...monthRows].sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * (sort.dir === 'asc' ? 1 : -1) })
-  }, [monthRows, sort]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [monthRows, sort, skus])
 
   const pickedRow = pick && d ? allRows.find(r => r.k === pick.k && r.m === pick.m) : null
   const openSku = r => setPick({ k: r.k, m: r.m })
   const setFilter = (key, v) => { setF(x => ({ ...x, [key]: v, ...(key === 'category' ? { sub: '' } : {}) })); setNRows(100) }
 
-  const sheetRow = r => {
-    const s = skus[r.k] || {}
-    return { SKU: r.k, Name: s.name, Category: s.cat, 'Sub-category': s.sub, Source: srcOf(r), Month: r.m, 'Purchase qty': r.qty ?? 0, ...(isAll ? { 'Domestic qty': r.dq ?? 0, 'Import qty': r.iq ?? 0, 'Domestic rate': r.dRate ?? null, 'Import landed rate': r.iRate ?? null } : {}), 'Product rate': r.rate, 'Landed extras (import)': isAll ? extrasOf(r) : null, ...(isAll ? { Provisional: r.prov ? 'Yes: import charges pending' : '' } : {}), 'Packaging cost': r.pack, 'Band %': r.band, 'Direct exp ₹': r.dexp, COGS: r.cogs, 'Prev month COGS': r.prev, 'Δ% vs prev': r.prev > 0 ? (r.cogs - r.prev) / r.prev : null, 'Current P&L COGS': r.cur, 'Variance % vs current': r.cur > 0 ? (r.cogs - r.cur) / r.cur : null, Basis: basisOf(r).label, Packaging: packBasisLabel(r.pb), 'Main vendor': r.vendor, 'Sales 60d units': s.qty60, 'Sales 60d revenue ex-GST': s.rev60 }
-  }
-
   const srcOf = r => (!isAll ? 'Domestic' : r.src === 'both' ? 'Both' : r.src === 'import' ? 'Import' : 'Domestic')
   const extrasOf = r => (r.duty || 0) + (r.fc || 0)
+  const sheetRow = (r, sk = skus) => {
+    const s = sk[r.k] || {}
+    return { SKU: r.k, Name: s.name, Category: s.cat, 'Sub-category': s.sub, Source: srcOf(r), Month: r.m, 'Purchase qty': r.qty ?? 0, ...(isAll ? { 'Domestic qty': r.dq ?? 0, 'Import qty': r.iq ?? 0, 'Domestic rate': r.dRate ?? null, 'Import landed rate': r.iRate ?? null } : {}), 'Product rate': r.rate, 'Landed extras (import)': isAll ? extrasOf(r) : null, ...(isAll ? { Provisional: r.prov ? 'Yes: import charges pending' : '' } : {}), 'Packaging cost': r.pack, 'Band %': r.band, 'Direct exp ₹': r.dexp, COGS: r.cogs, 'Prev month COGS': r.prev, 'Δ% vs prev': r.prev > 0 ? (r.cogs - r.prev) / r.prev : null, 'Current P&L COGS': r.cur, 'Variance % vs current': r.cur > 0 ? (r.cogs - r.cur) / r.cur : null, Basis: basisOf(r).label, Packaging: packBasisLabel(r.pb), 'Main vendor': r.vendor, 'Sales 60d units': s.qty60, 'Sales 60d revenue ex-GST': s.rev60 }
+  }
+  // Excel, all months: fetch any month not loaded yet, one month per request.
+  const exportAll = async () => {
+    setExporting(true)
+    try {
+      const all = await loadAll()
+      download(`product_cost_${source}_${d.startMonth}_${d.endMonth}`, filterRows(hydratePrev(all.rows), all.skus, { ...f, month: null }).map(r => sheetRow(r, all.skus)))
+    } finally { setExporting(false) }
+  }
 
   if (loading && !d) return <div style={{ padding: 24, color: C.t3, fontSize: 13 }}><div style={{ marginBottom: 12 }}>{tabs}</div>Calculating product costs from the purchase ledgers… (first load takes about 15 seconds)</div>
-  if (state.error && !d) return <div style={{ padding: 24, color: C.red.tx, fontSize: 13 }}><div style={{ marginBottom: 12 }}>{tabs}</div>Couldn't load Product Cost Analysis: {state.error}</div>
+  if (error && !d) return <div style={{ padding: 24, color: C.red.tx, fontSize: 13 }}><div style={{ marginBottom: 12 }}>{tabs}</div>Couldn't load Product Cost Analysis: {error}</div>
   if (!d) return null
 
   const months = d.range
@@ -208,7 +212,7 @@ function CostView({ source, onChannelPnl, tabs }) {
         <div style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
           {months.map(m => <button key={m} type="button" aria-pressed={m === tableMonth} onClick={() => setTableMonth(m)} style={{ flex: '0 0 auto', fontSize: 13, minHeight: 32, padding: '0 12px', borderRadius: 999, border: `1px solid ${m === tableMonth ? M.green : M.line}`, background: m === tableMonth ? M.green : M.card, color: m === tableMonth ? M.onGreen : M.ink, fontFamily: 'var(--font)' }}>{monthLabel(m)}{cov(m).partial ? ` · ${cov(m).noData ? 'no data' : 'partial'}` : ''}</button>)}
         </div>
-        <div style={{ fontSize: 13, color: M.muted }}>{tableRows.length.toLocaleString('en-IN')} SKUs · sorted by sales{tablePartial ? ` · ${monthLabel(tableMonth)} ${partialTag(tableMonth)}` : ''}</div>
+        <div style={{ fontSize: 13, color: M.muted }}>{monthLoading ? `Loading ${monthLabel(tableMonth)}…` : `${tableRows.length.toLocaleString('en-IN')} SKUs`} · sorted by sales{tablePartial ? ` · ${monthLabel(tableMonth)} ${partialTag(tableMonth)}` : ''}</div>
         {tableRows.slice(0, nRows).map(r => {
           const s = skus[r.k] || {}
           return (
@@ -224,7 +228,7 @@ function CostView({ source, onChannelPnl, tabs }) {
         })}
         {tableRows.length > nRows && <button type="button" onClick={() => setNRows(n => n + 100)} style={{ minHeight: 44, borderRadius: 12, border: `1px solid ${M.line}`, background: M.card, color: M.green, fontSize: 13.5, fontWeight: 600, fontFamily: 'var(--font)' }}>Show more</button>}
         <div id="pc-gaps" style={{ background: M.card, borderRadius: 14, padding: 12, fontSize: 13, color: M.ink }}>
-          <b>Gaps</b>: {gapSplit.map(([l, n]) => `${l} ${n.toLocaleString('en-IN')}`).join(' · ')}.{isAll && d.journals && !d.journals.included ? ` Import CHA/Freight Journals excluded (${crore(d.journals.freight + d.journals.cha)}).` : ''} Packaging BOM covers {d.bomSold.withBom.toLocaleString('en-IN')} of {d.bomSold.sold.toLocaleString('en-IN')} SKUs sold. {(d.gaps.stockistExcluded || []).length} stockist buy-back vouchers left out; {(d.gaps.rateOutliers || []).length} lines at an unusual rate. Full lists on laptop.
+          <b>Gaps</b>: {gapSplit.map(([l, n]) => `${l} ${n.toLocaleString('en-IN')}`).join(' · ')}.{isAll && d.journals ? (d.journals.included ? ' Includes import forwarder Journals.' : ` Import CHA/Freight Journals excluded (${crore(d.journals.freight + d.journals.cha)}).`) : ''} Packaging BOM covers {d.bomSold.withBom.toLocaleString('en-IN')} of {d.bomSold.sold.toLocaleString('en-IN')} SKUs sold. {(gc.stockistExcluded || 0).toLocaleString('en-IN')} vouchers from excluded vendors left out; {(gc.rateOutliers || 0).toLocaleString('en-IN')} lines at an unusual rate. Full lists on laptop.
         </div>
         <BottomSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Filters">{filters}</BottomSheet>
         <BottomSheet open={!!pick} onClose={() => setPick(null)} title={pick?.k || ''} subtitle={pick ? `${skus[pick.k]?.name || ''} · ${monthLabel(pick.m)}` : ''}>
@@ -290,10 +294,10 @@ function CostView({ source, onChannelPnl, tabs }) {
         <CostWaterfall row={pickedRow} />
       </Section>
 
-      <Section title={`SKU cost table · ${mLabel(tableMonth)}`} note={`${monthRows.length.toLocaleString('en-IN')} SKUs · click a row for purchase lines, BOM and trend`}
+      <Section title={`SKU cost table · ${mLabel(tableMonth)}`} note={monthLoading ? `Loading ${monthLabel(tableMonth)}…` : `${monthRows.length.toLocaleString('en-IN')} SKUs · click a row for purchase lines, BOM and trend`}
         action={<div style={{ display: 'flex', gap: 8 }}>
           <select style={sel} value={tableMonth} onChange={e => { setTableMonth(e.target.value); setNRows(100) }} aria-label="Month">{months.map(m => <option key={m} value={m}>{mLabel(m)}</option>)}</select>
-          <button type="button" style={{ ...sel, cursor: 'pointer' }} onClick={() => download(`product_cost_${d.startMonth}_${d.endMonth}`, rowsAll.map(sheetRow))}>Download Excel (all months)</button>
+          <button type="button" style={{ ...sel, cursor: 'pointer' }} disabled={exporting} onClick={exportAll}>{exporting ? 'Preparing Excel…' : 'Download Excel (all months)'}</button>
         </div>}>
         <div style={{ overflow: 'auto', maxHeight: 560 }}>
           <table style={{ borderCollapse: 'collapse', width: '100%' }}>
@@ -397,8 +401,8 @@ function CostView({ source, onChannelPnl, tabs }) {
         </div>
       </Section>
 
-      <Section id="pc-gaps" title={`Gaps (${gapsCount.toLocaleString('en-IN')})`} note="Admins only. Each list downloads to Excel." collapsible defaultOpen={false}>
-        <div style={{ display: 'grid', gap: 18 }}>
+      <Section id="pc-gaps" title={`Gaps (${gapsCount.toLocaleString('en-IN')})`} note="Admins only. Each list downloads to Excel. Loaded when opened." collapsible defaultOpen={false} onOpen={loadGaps}>
+        {!d.gaps ? <div style={{ fontSize: 12.5, color: gapsError ? C.red.tx : C.t3 }}>{gapsError ? `Couldn't load the gaps: ${gapsError}` : 'Loading the gap lists…'}</div> : <div style={{ display: 'grid', gap: 18 }}>
           {[
             ['Unmapped Tally names: domestic (left out of COGS)', d.gaps.unmappedDomestic, r => ({ 'Tally name': r.name, Reason: r.reason, 'Value ₹': r.value, Qty: r.qty, Lines: r.lines, 'Last purchase': r.lastDate }), [{ k: 'name', l: 'Tally name', wrap: true }, { k: 'value', l: 'Value', num: true, f: r => crore(r.value) }, { k: 'lastDate', l: 'Last purchase' }]],
             ['Unmapped Tally names: packaging', d.gaps.unmappedPackaging, r => ({ 'Tally name': r.name, Reason: r.reason, 'Value ₹': r.value, Qty: r.qty, 'Last purchase': r.lastDate }), [{ k: 'name', l: 'Tally name', wrap: true }, { k: 'value', l: 'Value', num: true, f: r => crore(r.value) }, { k: 'lastDate', l: 'Last purchase' }]],
@@ -408,7 +412,8 @@ function CostView({ source, onChannelPnl, tabs }) {
               noBomBySub.flatMap((g, i) => g.skus.map(x => ({ 'Sub-category rank': i + 1, 'Sub-category': g.sub, Category: g.cat, 'Sub-category revenue 60d ex-GST': g.revenue60, SKU: x.sku, Name: x.name, 'SKU revenue 60d ex-GST': x.revenue60 })))],
             ['Packaging SKUs bought but not in the packaging master', d.gaps.pkgNotInMaster, r => ({ 'Packaging SKU': r.pkgSku, 'Spend ₹': r.spend, 'Tally names': r.tallyNames }), [{ k: 'pkgSku', l: 'Packaging SKU' }, { k: 'spend', l: 'Spend', num: true, f: r => crore(r.spend) }, { k: 'tallyNames', l: 'Tally names', wrap: true }]],
             ['Packaging SKUs with no ledger and no master cost', d.gaps.pkgNoCost, r => ({ 'Packaging SKU': r.pkgSku, Name: r.name, Type: r.type, 'In a BOM': r.inBom ? 'Yes' : 'No' }), [{ k: 'pkgSku', l: 'Packaging SKU' }, { k: 'name', l: 'Name', wrap: true }, { k: 'inBom', l: 'In a BOM', f: r => (r.inBom ? 'Yes' : 'No') }]],
-            ['Stockist buy-backs (excluded from product cost: vendor is a stockist, or FRP… voucher)', d.gaps.stockistExcluded || [], r => ({ Date: r.date, Vendor: r.vendor, Voucher: r.voucher, Reason: r.reason, Lines: r.lines, Qty: r.qty, 'Value ₹': r.value }), [{ k: 'date', l: 'Date' }, { k: 'vendor', l: 'Vendor', wrap: true }, { k: 'voucher', l: 'Voucher' }, { k: 'lines', l: 'Lines', num: true }, { k: 'value', l: 'Value', num: true, f: r => crore(r.value) }, { k: 'reason', l: 'Why' }]],
+            ['Excluded vendors: ₹ left out of product cost per vendor (name contains "stockist", or on the list in src/config/productCostVendors.js)', d.gaps.excludedByVendor || [], r => ({ Vendor: r.vendor, Reason: r.reason, Vouchers: r.vouchers, Lines: r.lines, Qty: r.qty, 'Value ₹': r.value, 'Last purchase': r.lastDate }), [{ k: 'vendor', l: 'Vendor', wrap: true }, { k: 'reason', l: 'Why' }, { k: 'vouchers', l: 'Vouchers', num: true }, { k: 'value', l: '₹ excluded', num: true, f: r => inr(r.value, 0) }, { k: 'lastDate', l: 'Last purchase' }]],
+            ['Excluded vouchers (vendor is a stockist or on the exclusion list)', d.gaps.stockistExcluded || [], r => ({ Date: r.date, Vendor: r.vendor, Voucher: r.voucher, Reason: r.reason, Lines: r.lines, Qty: r.qty, 'Value ₹': r.value }), [{ k: 'date', l: 'Date' }, { k: 'vendor', l: 'Vendor', wrap: true }, { k: 'voucher', l: 'Voucher' }, { k: 'lines', l: 'Lines', num: true }, { k: 'value', l: 'Value', num: true, f: r => crore(r.value) }, { k: 'reason', l: 'Why' }]],
             ['Purchase lines at an unusual rate (over 2× or under half the SKU’s usual rate): check for a typing error or a wrong mapping', d.gaps.rateOutliers || [], r => ({ Date: r.date, Vendor: r.vendor, Voucher: r.voucher, 'Tally name': r.name, SKU: r.sku, Qty: r.qty, Rate: r.rate, 'Usual rate': r.usualRate, 'Times usual': r.ratio }), [{ k: 'date', l: 'Date' }, { k: 'sku', l: 'SKU' }, { k: 'name', l: 'Tally name', wrap: true }, { k: 'vendor', l: 'Vendor', wrap: true }, { k: 'voucher', l: 'Voucher' }, { k: 'rate', l: 'Rate', num: true, f: r => inr(r.rate) }, { k: 'usualRate', l: 'Usual', num: true, f: r => inr(r.usualRate) }, { k: 'ratio', l: '× usual', num: true, f: r => `${r.ratio.toFixed(2)}×` }]],
             ...(isAll ? [
               ['Unmapped Tally names: import (left out of COGS; recliner parts etc.)', d.gaps.unmappedImport, r => ({ 'Tally name': r.name, 'Goods ₹': r.value, 'Charges linked ₹': r.charges, Qty: r.qty, Lines: r.lines, 'Last purchase': r.lastDate }), [{ k: 'name', l: 'Tally name', wrap: true }, { k: 'value', l: 'Goods', num: true, f: r => crore(r.value) }, { k: 'lastDate', l: 'Last purchase' }]],
@@ -426,7 +431,7 @@ function CostView({ source, onChannelPnl, tabs }) {
             </div>
           ))}
           {!isAll && <div><b style={{ fontSize: 12.5, color: C.t2 }}>Unallocated import charges</b><div style={{ marginTop: 6, fontSize: 12.5, color: C.t3 }}>On the Import tab (Gaps).</div></div>}
-        </div>
+        </div>}
       </Section>
     </div>
     </div>

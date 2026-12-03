@@ -1,10 +1,16 @@
 // Import landed cost settings for Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md Phase 2, decided by Suraj
 // 2026-12-03). Shared by api/_importCostCalc.js and the Import sub-tab, so the page states the same rules it runs.
 
-// CHA / Freight booked as Journal vouchers. Excluded by decision (2026-12-03): only Purchase vouchers count. The Import
-// page shows the ₹ left out. They are not duplicates of Purchase lines (checked 2026-12-03), so switching this to true
-// adds real forwarder bills back.
-export const IMPORT_INCLUDE_JOURNALS = false
+// CHA / Freight booked as Journal vouchers (forwarder bills). Included (Suraj, 2026-12-03, after Phase 2 review): from
+// Jul 2026 Tally books almost all freight / CHA as Journals, and they are not duplicates of Purchase lines. Set to
+// false to count Purchase vouchers only; the Import page then states the ₹ left out.
+export const IMPORT_INCLUDE_JOURNALS = true
+
+// SKUs confirmed duty-exempt (e.g. wheelchairs). A shipment with no duty linked is "charges pending" (cost provisional)
+// unless every mapped SKU on it is in this list; then its cost is final. Listed in Gaps → Zero-duty SKUs with an
+// "Exempt (confirmed)" column. SKU codes as in the item master, e.g. 'FR-IMP-PEW'. Empty until Suraj confirms.
+export const DUTY_EXEMPT_SKUS = [
+]
 
 // Linking charge vouchers to shipments (Import of Goods invoices).
 export const LINK_MAX_DAYS = 7 // L2: nearest shipment of the same product, charge dated 0–7 days after the goods

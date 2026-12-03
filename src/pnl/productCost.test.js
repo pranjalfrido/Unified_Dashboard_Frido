@@ -151,17 +151,25 @@ describe('stockist buy-backs and rate outliers', () => {
     line({ date: '2026-11-09', product_name: 'Neck Pillow', quantity: 3, line_item_gross_total_exc_gst: 2400.93, vendor_name: 'M/s Shriram Agencies_Stockist', voucher_no: 'FRP2526/015969' }),
     line({ date: '2026-11-09', product_name: 'Neck Pillow', quantity: 2, line_item_gross_total_exc_gst: 1600, vendor_name: 'Some Distributor', voucher_no: 'FRP2526/999' }),
   ]
-  const out = computeDomestic({ domesticRaw: raw, packagingRaw: [], mapping, pkgMaster: [], bom: [], itemMaster: new Map(), sales60: new Map(), current: [], startMonth: '2026-10', endMonth: '2026-11' })
+  const args = { domesticRaw: raw, packagingRaw: [], mapping, pkgMaster: [], bom: [], itemMaster: new Map(), sales60: new Map(), current: [], startMonth: '2026-10', endMonth: '2026-11' }
+  // 'Some Distributor' is on the vendor exclusion list here (src/config/productCostVendors.js in production).
+  const out = computeDomestic({ ...args, excludedVendors: ['Some Distributor'] })
   const row = m => out.rows.find(r => r.k === 'FR-NP1' && r.m === m)
   it('leaves buy-backs out of the rate, so November carries the factory rate', () => {
     expect(row('2026-10').rate).toBeCloseTo((27500 * 2 + 9000) / 210, 3)
     expect(row('2026-11')).toMatchObject({ rb: 'carried', rf: '2026-10' })
   })
-  it('lists the excluded vouchers with the reason, and counts their spend separately', () => {
+  it('lists the excluded vouchers with the reason, the ₹ per vendor, and counts their spend separately', () => {
     const ex = out.gaps.stockistExcluded.map(e => [e.voucher, e.reason])
     expect(ex).toHaveLength(2)
-    expect(ex).toEqual(expect.arrayContaining([['FRP2526/015969', 'vendor is a stockist'], ['FRP2526/999', 'FRP voucher']]))
+    expect(ex).toEqual(expect.arrayContaining([['FRP2526/015969', 'vendor is a stockist'], ['FRP2526/999', 'vendor on the exclusion list']]))
+    expect(out.gaps.excludedByVendor.map(v => [v.vendor, v.value])).toEqual([['M/s Shriram Agencies_Stockist', 2400.93], ['Some Distributor', 1600]])
     expect(out.spendByMonth.find(s => s.m === '2026-11')).toMatchObject({ domestic: 0, excludedDomestic: 4000.93 })
+  })
+  it('an FRP… voucher from a vendor that is not a stockist (and not listed) is kept', () => {
+    const kept = computeDomestic(args)
+    expect(kept.gaps.stockistExcluded.map(e => e.voucher)).toEqual(['FRP2526/015969'])
+    expect(kept.rows.find(r => r.k === 'FR-NP1' && r.m === '2026-11')).toMatchObject({ rb: 'ledger', rate: 800 })
   })
   it('flags a line priced over 2x the SKU\'s other lines', () => {
     // Factory B at 900/unit vs 275 on the other two lines

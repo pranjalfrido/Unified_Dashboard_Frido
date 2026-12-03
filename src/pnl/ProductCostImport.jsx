@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, ScatterChart, Scatter, ZAxis } from 'recharts'
-import { authFetch } from '../authFetch.js'
 import { C } from '../utils.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import BottomSheet from '../responsive/BottomSheet.jsx'
 import PnlSubPageSwitch from './PnlSubPageSwitch.jsx'
 import { DetailBody, CostWaterfall } from './ProductCostDetail.jsx'
+import { useProductCost } from './useProductCost.js'
 import { MONTHS, inr, filterRows, monthLabel, basisOf, packBasisLabel, addMonths } from './productCostViews.js'
 import { pctTxt, crore, fmtQty, download, sel, th, td, num } from './productCostFmt.js'
 import { Section, Tile, Badge, SimpleTable, SortTh } from './productCostUi.jsx'
@@ -14,7 +14,6 @@ import { Section, Tile, Badge, SimpleTable, SortTh } from './productCostUi.jsx'
 // ledger: each Import of Goods invoice is a shipment, charge vouchers are linked to shipments (L1 same date, L2 nearest
 // 0–7 days, L3 before April), COGS = landed + packaging + band % × (goods + packaging). Reads /api/product-cost with
 // source 'import' only while this sub-tab is open.
-const API = import.meta.env.VITE_API_URL || ''
 const FIRST_MONTH = '2026-04'
 const M = C.m
 const STATUS = { complete: ['ledger', 'Complete'], pending: ['master', 'Charges pending'], flagged: ['missing', 'Flagged'] }
@@ -24,25 +23,19 @@ export default function ImportView({ onChannelPnl, tabs }) {
   const bp = useBreakpoint()
   const phone = bp.width <= 768 || bp.isPhoneLandscape
   const [range, setRange] = useState({ start: FIRST_MONTH, end: null })
-  const [state, setState] = useState({ key: null, data: null, error: null })
   const [f, setF] = useState({ category: '', sub: '', vendor: '', basis: '', search: '', prov: '' })
-  const [tableMonth, setTableMonth] = useState(null)
+  const [monthPick, setTableMonth] = useState(null)
   const [sort, setSort] = useState({ k: 'spend', dir: 'desc' })
   const [pick, setPick] = useState(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [nRows, setNRows] = useState(100)
+  const [exporting, setExporting] = useState(false)
 
-  const reqKey = `import|${range.start}|${range.end || ''}`
-  useEffect(() => {
-    let live = true
-    authFetch(`${API}/api/product-cost`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'import', startMonth: range.start, ...(range.end ? { endMonth: range.end } : {}) }) })
-      .then(r => r.json().then(j => (r.ok ? j : Promise.reject(new Error(j.error || `HTTP ${r.status}`)))))
-      .then(d => { if (!live) return; setState({ key: reqKey, data: d, error: null }); setTableMonth(m => (m && d.range.includes(m) ? m : d.endMonth)) },
-        e => live && setState(s => ({ key: reqKey, data: s.data, error: e.message })))
-    return () => { live = false }
-  }, [reqKey]) // eslint-disable-line react-hooks/exhaustive-deps -- reqKey covers the range
-  const loading = state.key !== reqKey
-  const d = state.data
+  // Summary first (end month + the month before); other months and the Gaps lists load when needed.
+  const { d, loading, error, loadedMonths, loadMonth, loadAll, loadGaps, gapsError } = useProductCost('import', range)
+  const tableMonth = d ? (monthPick && d.range.includes(monthPick) ? monthPick : d.endMonth) : null
+  useEffect(() => { if (tableMonth) loadMonth(tableMonth) }, [tableMonth, loadMonth])
+  const monthLoading = !!tableMonth && !loadedMonths.has(tableMonth)
   const skus = useMemo(() => d?.skus || {}, [d])
 
   const rowsAll = useMemo(() => (d ? filterRows(d.rows, skus, { ...f, month: null }).filter(r => !f.prov || (f.prov === 'prov' ? r.prov : !r.prov)) : []), [d, skus, f])
@@ -60,11 +53,11 @@ export default function ImportView({ onChannelPnl, tabs }) {
     }
     return [...monthRows].sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * (sort.dir === 'asc' ? 1 : -1) })
   }, [monthRows, sort, skus])
-  const cats = useMemo(() => [...new Set(Object.values(skus).map(s => s.cat).filter(Boolean))].sort(), [skus])
-  const subs = useMemo(() => [...new Set(Object.values(skus).filter(s => !f.category || s.cat === f.category).map(s => s.sub).filter(Boolean))].sort(), [skus, f.category])
+  const cats = useMemo(() => d?.facets?.cats || [...new Set(Object.values(skus).map(s => s.cat).filter(Boolean))].sort(), [d, skus])
+  const subs = useMemo(() => (d?.facets ? d.facets.subs.filter(s => !f.category || s.cat === f.category).map(s => s.sub) : [...new Set(Object.values(skus).filter(s => !f.category || s.cat === f.category).map(s => s.sub).filter(Boolean))].sort()), [d, skus, f.category])
 
   if (loading && !d) return <div style={{ padding: 24, color: C.t3, fontSize: 13 }}><div style={{ marginBottom: 12 }}>{tabs}</div>Calculating import landed costs… (first load takes about 15 seconds)</div>
-  if (state.error && !d) return <div style={{ padding: 24, color: C.red.tx, fontSize: 13 }}><div style={{ marginBottom: 12 }}>{tabs}</div>Couldn't load the Import view: {state.error}</div>
+  if (error && !d) return <div style={{ padding: 24, color: C.red.tx, fontSize: 13 }}><div style={{ marginBottom: 12 }}>{tabs}</div>Couldn't load the Import view: {error}</div>
   if (!d) return null
 
   const months = d.range
@@ -80,20 +73,30 @@ export default function ImportView({ onChannelPnl, tabs }) {
   const ratio = (a, b) => (a != null && b ? a / b : null)
   const delta = (a, b) => (endPartial || a == null || b == null || !b ? null : (a - b) / b)
   const j = d.journals || {}
-  const g = d.gaps
-  const gapSplit = [['Unmapped names', g.unmappedImport.length], ['Unlinked charges', g.unallocated.length], ['Flagged links', g.flagged.length], ['Zero-duty SKUs', g.zeroDuty.length], ['Charges pending', g.pending.length]]
+  const g = d.gaps // null until Gaps is opened
+  const gc = d.gapCounts || {}
+  const gapSplit = [['Unmapped names', gc.unmappedImport || 0], ['Unlinked charges', gc.unallocated || 0], ['Flagged links', gc.flagged || 0], ['Zero-duty SKUs', gc.zeroDuty || 0], ['Charges pending', gc.pending || 0]]
   const gapsCount = gapSplit.reduce((a, [, n]) => a + n, 0)
   const setFilter = (key, v) => { setF(x => ({ ...x, [key]: v, ...(key === 'category' ? { sub: '' } : {}) })); setNRows(100) }
   const pickedRow = pick ? d.rows.find(r => r.k === pick.k && r.m === pick.m) : null
   const openSku = r => setPick({ k: r.k, m: r.m })
   const sortProps = { sort, setSort }
 
-  const journalBanner = (
-    <div style={{ fontSize: 12.5, color: C.t1, background: 'var(--A)', borderRadius: 8, padding: '8px 12px' }}>
-      <b>{j.included ? 'Journals included' : 'Journals excluded'}</b>: CHA / Freight booked as Journal vouchers are {j.included ? 'counted' : 'left out'} by decision (IMPORT_INCLUDE_JOURNALS = {String(!!j.included)}).
-      {' '}Freight {crore(j.freight)} · CHA {crore(j.cha)} ({(j.vouchers || 0).toLocaleString('en-IN')} vouchers, all uploaded months). They are not duplicates of Purchase vouchers; from Jul 2026 nearly all freight / CHA is booked as Journals, so landed cost from July has almost no freight / CHA while they stay excluded.
-    </div>
-  )
+  // Journals: included → one line of small text; excluded (setting false) → the ₹ left out, as a banner.
+  const journalBanner = j.included
+    ? <div style={{ fontSize: 12, color: C.t3 }}>Includes forwarder Journals (CHA / Freight booked as Journal vouchers).</div>
+    : (
+      <div style={{ fontSize: 12.5, color: C.t1, background: 'var(--A)', borderRadius: 8, padding: '8px 12px' }}>
+        <b>Journals excluded</b>: CHA / Freight booked as Journal vouchers are left out (IMPORT_INCLUDE_JOURNALS = false). Freight {crore(j.freight)} · CHA {crore(j.cha)} ({(j.vouchers || 0).toLocaleString('en-IN')} vouchers, all uploaded months).
+      </div>
+    )
+  const exportAll = async () => {
+    setExporting(true)
+    try {
+      const all = await loadAll()
+      download(`import_cost_${d.startMonth}_${d.endMonth}`, filterRows(all.rows, all.skus, { ...f, month: null }).filter(r => !f.prov || (f.prov === 'prov' ? r.prov : !r.prov)).map(r => skuSheet(r, all.skus)))
+    } finally { setExporting(false) }
+  }
 
   const filters = (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -119,8 +122,8 @@ export default function ImportView({ onChannelPnl, tabs }) {
     </div>
   )
 
-  const skuSheet = r => {
-    const s = skus[r.k] || {}
+  const skuSheet = (r, sk = skus) => {
+    const s = sk[r.k] || {}
     return { SKU: r.k, Name: s.name, Category: s.cat, 'Sub-category': s.sub, Month: r.m, Qty: r.qty, 'Goods rate': r.rate, 'Duty / unit': r.duty, 'Freight / unit': r.frt, 'CHA / unit': r.cha, 'Landed rate': r.landed,
       Packaging: r.pack, 'Band %': r.band, 'Direct exp ₹': r.dexp, COGS: r.cogs, 'Prev month COGS': r.prev, 'Δ% vs prev': r.prev > 0 ? (r.cogs - r.prev) / r.prev : null, 'Current P&L COGS': r.cur, 'Variance % vs current': r.cur > 0 ? (r.cogs - r.cur) / r.cur : null,
       Basis: basisOf(r).label, 'Packaging basis': packBasisLabel(r.pb), Status: r.prov ? 'Provisional: charges pending' : 'Final', Shipments: r.nsh, 'Main vendor': r.vendor }
@@ -142,7 +145,7 @@ export default function ImportView({ onChannelPnl, tabs }) {
             <div style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
               {months.map(m => <button key={m} type="button" aria-pressed={m === tableMonth} onClick={() => setTableMonth(m)} style={{ flex: '0 0 auto', fontSize: 13, minHeight: 32, padding: '0 12px', borderRadius: 999, border: `1px solid ${m === tableMonth ? M.green : M.line}`, background: m === tableMonth ? M.green : M.card, color: m === tableMonth ? M.onGreen : M.ink, fontFamily: 'var(--font)' }}>{monthLabel(m)}{cov(m).partial ? ` · ${cov(m).noData ? 'no data' : 'partial'}` : ''}</button>)}
             </div>
-            <div style={{ fontSize: 13, color: M.muted }}>{tableRows.length.toLocaleString('en-IN')} SKUs</div>
+            <div style={{ fontSize: 13, color: M.muted }}>{monthLoading ? `Loading ${monthLabel(tableMonth)}…` : `${tableRows.length.toLocaleString('en-IN')} SKUs`}</div>
             {tableRows.slice(0, nRows).map(r => {
               const s = skus[r.k] || {}
               return (
@@ -208,10 +211,10 @@ export default function ImportView({ onChannelPnl, tabs }) {
             <CostWaterfall row={pickedRow ? { ...pickedRow, fc: (pickedRow.frt || 0) + (pickedRow.cha || 0) } : null} />
           </Section>
 
-          <Section title={`SKU cost table · ${mLabel(tableMonth)}`} note={`${monthRows.length.toLocaleString('en-IN')} SKUs · click a row for shipments, linked charge vouchers, BOM and trend`}
+          <Section title={`SKU cost table · ${mLabel(tableMonth)}`} note={monthLoading ? `Loading ${monthLabel(tableMonth)}…` : `${monthRows.length.toLocaleString('en-IN')} SKUs · click a row for shipments, linked charge vouchers, BOM and trend`}
             action={<div style={{ display: 'flex', gap: 8 }}>
               <select style={sel} value={tableMonth} onChange={e => { setTableMonth(e.target.value); setNRows(100) }} aria-label="Month">{months.map(m => <option key={m} value={m}>{mLabel(m)}</option>)}</select>
-              <button type="button" style={{ ...sel, cursor: 'pointer' }} onClick={() => download(`import_cost_${d.startMonth}_${d.endMonth}`, rowsAll.map(skuSheet))}>Download Excel (all months)</button>
+              <button type="button" style={{ ...sel, cursor: 'pointer' }} disabled={exporting} onClick={exportAll}>{exporting ? 'Preparing Excel…' : 'Download Excel (all months)'}</button>
             </div>}>
             <div style={{ overflow: 'auto', maxHeight: 560 }}>
               <table style={{ borderCollapse: 'collapse', width: '100%' }}>
@@ -298,16 +301,16 @@ export default function ImportView({ onChannelPnl, tabs }) {
               { k: 'L1', l: 'L1', num: true, f: r => (r.L1 == null ? '—' : inr(r.L1, 0)) }, { k: 'L2', l: 'L2', num: true, f: r => (r.L2 == null ? '—' : inr(r.L2, 0)) }, { k: 'L3', l: 'L3', num: true, f: r => (r.L3 == null ? '—' : inr(r.L3, 0)) },
               { k: 'unallocated', l: 'Unallocated', num: true, f: r => inr(r.unallocated, 0) }, { k: 'check', l: 'Check', num: true, f: r => <span style={{ color: Math.abs(r.check) < 0.01 ? C.green.tx : C.red.tx }}>{Math.abs(r.check) < 0.01 ? '✓ 0.00' : inr(r.check)}</span> },
               { k: 'vouchers', l: 'Vouchers (L1/L2/L3/none)', num: true, f: r => (r.part === 'goods' ? `${r.vouchers} shipments` : `${r.nL1}/${r.nL2}/${r.nL3}/${r.nNone}`) },
-              { k: 'journalExcluded', l: 'Journals excluded', num: true, f: r => (r.journalExcluded ? inr(r.journalExcluded, 0) : '—') }]} />
+              ...(j.included ? [] : [{ k: 'journalExcluded', l: 'Journal ₹ left out', num: true, f: r => (r.journalExcluded ? inr(r.journalExcluded, 0) : '—') }])]} />
           </Section>
 
-          <Section id="pc-gaps" title={`Gaps (${gapsCount.toLocaleString('en-IN')})`} note="Admins only. Each list downloads to Excel." collapsible defaultOpen={false}>
-            <div style={{ display: 'grid', gap: 18 }}>
+          <Section id="pc-gaps" title={`Gaps (${gapsCount.toLocaleString('en-IN')})`} note="Admins only. Each list downloads to Excel. Loaded when opened." collapsible defaultOpen={false} onOpen={loadGaps}>
+            {!g ? <div style={{ fontSize: 12.5, color: gapsError ? C.red.tx : C.t3 }}>{gapsError ? `Couldn't load the gaps: ${gapsError}` : 'Loading the gap lists…'}</div> : <div style={{ display: 'grid', gap: 18 }}>
               {[
                 ['Unmapped import names (left out of COGS: recliner parts, samples, equipment). Map single products in the mapping sheet.', g.unmappedImport, r => ({ 'Tally name': r.name, 'Goods ₹': r.value, 'Charges linked ₹': r.charges, Qty: r.qty, Lines: r.lines, 'Last purchase': r.lastDate }), [{ k: 'name', l: 'Tally name', wrap: true }, { k: 'value', l: 'Goods', num: true, f: r => crore(r.value) }, { k: 'charges', l: 'Charges', num: true, f: r => crore(r.charges) }, { k: 'lastDate', l: 'Last purchase' }]],
                 ['Charges not linked to a shipment (with the reason)', g.unallocated, r => ({ Ledger: r.ledger, Date: r.date, Voucher: r.voucher, Type: r.type, Party: r.vendor, 'Tally name': r.name, SKU: r.sku, '₹': r.value, Reason: r.reason }), [{ k: 'date', l: 'Date' }, { k: 'ledger', l: 'Ledger', wrap: true }, { k: 'voucher', l: 'Voucher' }, { k: 'name', l: 'Product', wrap: true }, { k: 'value', l: '₹', num: true, f: r => inr(r.value, 0) }, { k: 'reason', l: 'Why', wrap: true }]],
                 [`Flagged links: charge over ${Math.round(d.settings.flagPct * 100)}% of the goods it covers (kept, please check)`, g.flagged, r => ({ Ledger: r.ledger, Date: r.date, Voucher: r.voucher, Party: r.vendor, '₹': r.value, Rule: r.rule, 'Days after goods': r.days, Shipments: r.shipments.join(' + '), 'Charge ÷ goods': r.ratio }), [{ k: 'date', l: 'Date' }, { k: 'ledger', l: 'Ledger', wrap: true }, { k: 'voucher', l: 'Voucher' }, { k: 'value', l: '₹', num: true, f: r => inr(r.value, 0) }, { k: 'ratio', l: '÷ goods', num: true, f: r => pctTxt(r.ratio, 0) }, { k: 'shipments', l: 'Shipment', wrap: true, f: r => r.shipments.join(' + ') }]],
-                ['Zero-duty SKUs (kept as they are: please confirm they are duty-exempt)', g.zeroDuty, r => ({ SKU: r.sku, Name: r.name, 'Sub-category': r.sub, 'Goods ₹': r.goods, Qty: r.qty, Shipments: r.shipments, 'Shipments with charges pending': r.pendingShipments }), [{ k: 'sku', l: 'SKU', f: r => <span title={r.name}>{r.sku}</span> }, { k: 'sub', l: 'Sub-category', wrap: true }, { k: 'goods', l: 'Goods', num: true, f: r => crore(r.goods) }, { k: 'shipments', l: 'Shipments', num: true }, { k: 'pendingShipments', l: 'Pending', num: true }]],
+                ['Zero-duty SKUs: "Exempt (confirmed)" comes from DUTY_EXEMPT_SKUS in src/config/importCost.js; a shipment of confirmed-exempt SKUs only is final, not "charges pending"', g.zeroDuty, r => ({ SKU: r.sku, Name: r.name, 'Sub-category': r.sub, 'Goods ₹': r.goods, Qty: r.qty, Shipments: r.shipments, 'Shipments with charges pending': r.pendingShipments, 'Exempt (confirmed)': r.exempt ? 'Yes' : 'No' }), [{ k: 'sku', l: 'SKU', f: r => <span title={r.name}>{r.sku}</span> }, { k: 'sub', l: 'Sub-category', wrap: true }, { k: 'goods', l: 'Goods', num: true, f: r => crore(r.goods) }, { k: 'shipments', l: 'Shipments', num: true }, { k: 'pendingShipments', l: 'Pending', num: true }, { k: 'exempt', l: 'Exempt (confirmed)', f: r => (r.exempt ? <Badge kind="ledger">Yes</Badge> : <Badge kind="noBom">No</Badge>) }]],
                 ['Shipments with charges pending (no duty linked yet: cost shown as provisional)', g.pending, r => ({ Date: r.date, Invoice: r.voucher, Vendor: r.vendor, 'Goods ₹': r.goods, 'Freight ₹': r.freight, 'CHA ₹': r.cha, SKUs: r.skus.join(', ') }), [{ k: 'date', l: 'Date' }, { k: 'voucher', l: 'Invoice' }, { k: 'vendor', l: 'Vendor', wrap: true }, { k: 'goods', l: 'Goods', num: true, f: r => crore(r.goods) }, { k: 'skus', l: 'SKUs', wrap: true, f: r => r.skus.join(', ') }]],
                 ['Vouchers only partly linked (a product not on the linked shipment)', g.partial, r => ({ Ledger: r.ledger, Date: r.date, Voucher: r.voucher, '₹': r.value, 'Linked ₹': r.linked }), [{ k: 'date', l: 'Date' }, { k: 'ledger', l: 'Ledger', wrap: true }, { k: 'voucher', l: 'Voucher' }, { k: 'value', l: '₹', num: true, f: r => inr(r.value, 0) }, { k: 'linked', l: 'Linked', num: true, f: r => inr(r.linked, 0) }]],
                 ['Imported SKUs with no packaging BOM (packaging ₹0)', g.noBom, r => ({ SKU: r.sku, Name: r.name, 'Sub-category': r.sub, 'Revenue 60d': r.revenue60 }), [{ k: 'sku', l: 'SKU', f: r => <span title={r.name}>{r.sku}</span> }, { k: 'sub', l: 'Sub-category', wrap: true }, { k: 'revenue60', l: 'Revenue 60d', num: true, f: r => crore(r.revenue60) }]],
@@ -321,7 +324,7 @@ export default function ImportView({ onChannelPnl, tabs }) {
                   <SimpleTable rows={list} cols={cols} max={8} />
                 </div>
               ))}
-            </div>
+            </div>}
           </Section>
         </div>
       </div>

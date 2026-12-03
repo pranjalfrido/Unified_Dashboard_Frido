@@ -12,6 +12,7 @@
 //   Dates        the purchase-ledger uploader saves every date one day early (IST midnight → UTC). Rows uploaded before
 //                the uploader fix (or all rows while there is no fix) are moved +1 day here; stored rows are untouched.
 import { bandFor } from '../src/config/cogsBands.js'
+import { vendorExclusion } from '../src/config/productCostVendors.js'
 
 // Same normalisation as the October manual build (build_product_cost_v2_TMP.cjs), applied to both sides of the join.
 export function normName(s) {
@@ -95,12 +96,14 @@ export function buildResolver(mappingRows, pkgMasterKeys) {
 
 // Keep 'Purchase' lines with qty > 0, correct the date and attach the SKU. Returns { lines, unmapped } where unmapped
 // is grouped by Tally name with ₹ value (Purchase lines only).
-// Stockist buy-backs (approved by Suraj, 2026-12-02): stock bought back from a stockist / superstockist at near-selling
-// prices, booked as a Purchase. Not a production cost, so left out of product cost (and listed in Gaps). Checked on
-// every calculation: the vendor name says stockist, or the voucher carries Frido's own FRP… numbering.
-export const isStockistBuyback = r => /stockist/i.test(String(r.vendor_name || '')) || /^FRP/i.test(String(r.voucher_no || '').trim())
+// Excluded vendors (approved by Suraj, 2026-12-02, changed 2026-12-03): stock bought back from a stockist /
+// superstockist at near-selling prices is booked as a Purchase. Not a production cost, so left out of product cost (and
+// listed in Gaps). Checked on every calculation: the vendor name says stockist, or the vendor is on the editable list
+// in src/config/productCostVendors.js. (The earlier "voucher no starts with FRP" condition was dropped on 2026-12-03:
+// FRP… numbering is also used for import duty vouchers, so it doesn't identify buy-backs.)
+export const isStockistBuyback = (r, list = null) => vendorExclusion(r.vendor_name, list) != null
 
-export function prepareLines(raw, resolver, kind, fixAt, { excludeStockist = false } = {}) {
+export function prepareLines(raw, resolver, kind, fixAt, { excludeStockist = false, excludedVendors = null } = {}) {
   const lines = []
   const unmapped = new Map()
   const excluded = new Map() // voucher → stockist buy-back summary
@@ -110,9 +113,9 @@ export function prepareLines(raw, resolver, kind, fixAt, { excludeStockist = fal
     const value = Number(r.line_item_gross_total_exc_gst)
     if (!(qty > 0) || !Number.isFinite(value)) continue
     const date = correctedDate(r.date, r.inserted_at, fixAt)
-    if (excludeStockist && isStockistBuyback(r)) {
+    if (excludeStockist && isStockistBuyback(r, excludedVendors)) {
       const k = `${date}|${String(r.voucher_no || '').trim()}`
-      const e = excluded.get(k) || { date, vendor: String(r.vendor_name || '').trim(), voucher: String(r.voucher_no || '').trim(), lines: 0, qty: 0, value: 0, reason: /stockist/i.test(String(r.vendor_name || '')) ? 'vendor is a stockist' : 'FRP voucher' }
+      const e = excluded.get(k) || { date, vendor: String(r.vendor_name || '').trim(), voucher: String(r.voucher_no || '').trim(), lines: 0, qty: 0, value: 0, reason: vendorExclusion(r.vendor_name, excludedVendors) }
       e.lines += 1; e.qty += qty; e.value += value
       excluded.set(k, e)
       continue
@@ -238,10 +241,10 @@ export function cogsOf(goods, extras, pack) {
 }
 
 // The full domestic calculation. Returns rows for the requested months plus everything the page's sections need.
-export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster, bom, itemMaster, sales60, current, startMonth, endMonth, fixAt = null }) {
+export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster, bom, itemMaster, sales60, current, startMonth, endMonth, fixAt = null, excludedVendors = null }) {
   const pkgMasterByKey = new Map(pkgMaster.map(p => [skuKey(p.packaging_sku), p]))
   const resolver = buildResolver(mapping, new Set(pkgMasterByKey.keys()))
-  const dom = prepareLines(domesticRaw, resolver, 'product', fixAt, { excludeStockist: true })
+  const dom = prepareLines(domesticRaw, resolver, 'product', fixAt, { excludeStockist: true, excludedVendors })
   const pkg = prepareLines(packagingRaw, resolver, 'packaging', fixAt)
 
   const dataMonths = [...dom.lines, ...pkg.lines].map(l => l.month).sort()
@@ -316,7 +319,7 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
     const m = monthOf(correctedDate(r.date, r.inserted_at, fixAt))
     const s = spend.get(m)
     if (!s) continue
-    if (isStockistBuyback(r)) s.excluded += Number(r.line_item_gross_total_exc_gst) || 0
+    if (isStockistBuyback(r, excludedVendors)) s.excluded += Number(r.line_item_gross_total_exc_gst) || 0
     else if (!resolver.resolve(r.product_name, 'product').sku) s.unmapped += Number(r.line_item_gross_total_exc_gst) || 0
   }
   const spendByMonth = range.map(m => ({ m, domestic: spend.get(m).mapped, unmappedDomestic: spend.get(m).unmapped, excludedDomestic: spend.get(m).excluded, skus: spend.get(m).skus.size }))
@@ -394,11 +397,22 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
     gaps: {
       unmappedDomestic: dom.unmapped, unmappedPackaging: pkg.unmapped, soldNoCost, noBom: bomCoverage.filter(x => !x.hasBom && x.revenue60 > 0),
       pkgNotInMaster, pkgNoCost, multiSku: [...resolver.multi.values()],
-      stockistExcluded: dom.excluded, rateOutliers: rateOutliers(dom.lines),
+      stockistExcluded: dom.excluded, excludedByVendor: byVendor(dom.excluded), rateOutliers: rateOutliers(dom.lines),
     },
     // Internals for the per-SKU detail call (not sent in the summary).
     _detail: { domLines: dom.lines, cogsAt, packagingFor, domMonthly, skuName, lastMonth, resolver, bomByKey, curByKeyMonth },
   }
+}
+
+// Excluded vouchers summed per vendor (₹, vouchers, lines, last date).
+function byVendor(excluded) {
+  const m = new Map()
+  for (const e of excluded) {
+    const v = m.get(e.vendor) || { vendor: e.vendor, reason: e.reason, vouchers: 0, lines: 0, qty: 0, value: 0, lastDate: null }
+    v.vouchers += 1; v.lines += e.lines; v.qty += e.qty; v.value += e.value; if (!v.lastDate || e.date > v.lastDate) v.lastDate = e.date
+    m.set(e.vendor, v)
+  }
+  return [...m.values()].sort((a, b) => b.value - a.value)
 }
 
 // Drill-down for one SKU: the month's purchase lines, BOM lines with cost and source, and a 6-month trend.

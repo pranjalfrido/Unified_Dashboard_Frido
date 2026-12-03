@@ -66,12 +66,14 @@ describe('linking charges to shipments', () => {
     expect(links[0].shipments).toEqual(['2026-07-02 INV1'])
     expect(unallocated).toMatchObject([{ voucher: 'C1', sku: 'FR-BR1', reason: 'product not on the linked shipment' }])
   })
-  it('CHA / Freight Journals are left out by the setting and counted', () => {
+  it('CHA / Freight Journals: included by default (setting true), left out and counted when the setting is false', () => {
     const raw = [goods('2026-07-01', 'INV1', 'Heel Pad', 10, 1000), charge('Freight Charges ( Import of Goods)', '2026-07-01', 'J1', 'Heel Pad', 200, { voucher_type: 'Journal' }), charge('CHA Charges (Import)', '2026-07-01', 'J2', 'Heel Pad', 50, { voucher_type: 'Journal' })]
-    const out = prepareImport(raw, resolver, null)
-    expect(out.charges).toHaveLength(0)
-    expect(out.journals).toMatchObject({ included: false, freight: 200, cha: 50, lines: 2, vouchers: 2 })
-    expect(prepareImport(raw, resolver, null, { includeJournals: true }).charges).toHaveLength(2)
+    const on = prepareImport(raw, resolver, null)
+    expect(on.charges).toHaveLength(2)
+    expect(on.journals).toMatchObject({ included: true, freight: 200, cha: 50 })
+    const off = prepareImport(raw, resolver, null, { includeJournals: false })
+    expect(off.charges).toHaveLength(0)
+    expect(off.journals).toMatchObject({ included: false, freight: 200, cha: 50, lines: 2, vouchers: 2 })
   })
 })
 
@@ -111,6 +113,13 @@ describe('import landed rate and COGS', () => {
     expect(out.gaps.pending.map(s => s.voucher)).toEqual(['INV2'])
     expect(out.gaps.zeroDuty.map(z => z.sku)).toEqual(['FR-BR1'])
   })
+  it('a shipment of confirmed duty-exempt SKUs only is final, and Gaps marks them exempt', () => {
+    const ex = computeImport({ ...base, dutyExempt: ['FR-BR1'] })
+    expect(ex.rows.find(x => x.k === 'FR-BR1' && x.m === '2026-07').prov).toBeFalsy()
+    expect(ex.gaps.pending).toHaveLength(0)
+    expect(ex.gaps.zeroDuty).toMatchObject([{ sku: 'FR-BR1', exempt: true }])
+    expect(out.gaps.zeroDuty).toMatchObject([{ sku: 'FR-BR1', exempt: false }])
+  })
   it('unmapped names are left out of COGS and listed', () => {
     expect(out.gaps.unmappedImport.map(u => u.name)).toEqual(['Mystery part'])
     expect(out.rows.some(x => x.k.startsWith('NAME:'))).toBe(false)
@@ -148,6 +157,22 @@ describe('overall blend', () => {
   })
   it('lists SKUs bought both domestic and import with both rates', () => {
     expect(all.bothSources[0]).toMatchObject({ key: 'FR-HP1', dRate: 200, iRate: 200 })
+  })
+})
+
+describe('response shape (size stays flat as months are added)', async () => {
+  const { summaryOf } = await import('../../api/product-cost.js')
+  const raw = []
+  for (let m = 1; m <= 12; m++) raw.push(goods(`2026-${String(m).padStart(2, '0')}-09`, `INV${m}`, 'Heel Pad', 100, 17000 + m))
+  const calc = computeImport({ importRaw: raw, packagingRaw: [], mapping, pkgMaster: [], bom: [], itemMaster: new Map(), sales60: new Map(), current: [], startMonth: '2026-01', endMonth: '2026-12' })
+  const sum = summaryOf(calc, '2026-12')
+  it('the summary carries rows for the end month only, and gap counts instead of lists', () => {
+    expect(calc.rows).toHaveLength(12)
+    expect(sum.rowMonths).toEqual(['2026-12'])
+    expect(sum.rows.map(r => r.m)).toEqual(['2026-12'])
+    expect(sum.gaps).toBeUndefined()
+    expect(sum.gapCounts).toMatchObject({ pending: 12, zeroDuty: 1, unmappedImport: 0 })
+    expect(sum._detail).toBeUndefined()
   })
 })
 

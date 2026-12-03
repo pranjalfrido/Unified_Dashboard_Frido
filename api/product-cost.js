@@ -10,7 +10,11 @@ import { computeImport, detailImport, computeOverall, detailOverall } from './_i
 // the page is opened.
 //
 // POST { startMonth: 'YYYY-MM', endMonth: 'YYYY-MM', source?: 'domestic'|'import'|'overall'|'inhouse' }
-//      { action: 'detail', source, sku, month }            → drill-down for one SKU and month
+//        → summary: KPIs / charts / small lists, SKU rows for the end month only, gap counts
+//      { …same, action: 'rows', month }                → SKU rows (+ their SKU info) for one month (table, Excel export)
+//      { …same, action: 'gaps' }                       → the Gaps lists (loaded when Gaps is opened)
+//      { …same, action: 'detail', sku, month }         → drill-down for one SKU and month
+// The response never carries every month's rows, so its size stays flat as months are added (Vercel's 4.5 MB limit).
 // Each source fetches only its own data (the Overall sub-tab needs both ledgers, the others one).
 // Access: active admins, or a user granted 'pnl:product-cost'. (In production the middleware already lets only admins
 // reach an /api route that has no rule in api/_permissionMap.js, which is the case for this one.)
@@ -178,9 +182,35 @@ export async function runProductCost(body, sb) {
     const json = source === 'domestic' ? detailFor(dom, sku, month) : source === 'import' ? detailImport(imp, sku, month) : detailOverall(calc, dom, imp, detailFor, sku, month)
     return { status: 200, json }
   }
-  const { _detail, ...summary } = calc // eslint-disable-line no-unused-vars
-  return { status: 200, json: { ...summary, startMonth, endMonth, source, loadedAt: shared.loadedAt, dateFixAt: PARSER_DATE_FIX_AT,
+  if (action === 'rows') {
+    const { month } = body || {}
+    if (!okMonth(month)) return { status: 400, json: { error: 'month (YYYY-MM) required' } }
+    return { status: 200, json: { month, ...rowsFor(calc, [month]) } }
+  }
+  if (action === 'gaps') return { status: 200, json: { gaps: calc.gaps } }
+  return { status: 200, json: { ...summaryOf(calc, endMonth), startMonth, endMonth, source, loadedAt: shared.loadedAt, dateFixAt: PARSER_DATE_FIX_AT,
     sources: { domestic: true, import: true, overall: true, inhouse: false } } }
+}
+
+// SKU rows for some months, with the SKU info (name, category, sales) they refer to.
+function rowsFor(calc, months) {
+  const rows = calc.rows.filter(r => months.includes(r.m))
+  const skus = {}
+  for (const r of rows) if (calc.skus[r.k]) skus[r.k] = calc.skus[r.k]
+  return { rows, skus }
+}
+
+// The summary: everything except the per-month rows (end month only; the page fetches the month before for KPIs) and the Gaps lists (counts
+// only). Filter choices (categories / sub-categories) come from every SKU in the range.
+export function summaryOf(calc, endMonth) {
+  const { _detail, rows, skus, gaps, ...rest } = calc // eslint-disable-line no-unused-vars
+  // End month only: a month's rows grow with every SKU ever bought (carried forward), so one month per response.
+  const rowMonths = [endMonth].filter(m => calc.range.includes(m))
+  const subs = new Map()
+  for (const s of Object.values(skus)) if (s.sub) subs.set(s.sub, s.cat || null)
+  return { ...rest, ...rowsFor(calc, rowMonths), rowMonths,
+    gapCounts: Object.fromEntries(Object.entries(gaps).map(([k, v]) => [k, Array.isArray(v) ? v.length : 0])),
+    facets: { cats: [...new Set(Object.values(skus).map(s => s.cat).filter(Boolean))].sort(), subs: [...subs].map(([sub, cat]) => ({ sub, cat })).sort((a, b) => a.sub.localeCompare(b.sub)) } }
 }
 
 export default async function handler(req, res) {
