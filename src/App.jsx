@@ -41,6 +41,7 @@ import { supabase } from './supabase.js'
 import { hasPermission } from './permissionTree.js'
 import PnLPage from './pnl/PnLPage.jsx'
 import ProductCostPage from './pnl/ProductCostPage.jsx'
+import { pnlPagesFor } from './pnl/pnlPages.js'
 import { PcCrumb, PcCalculated } from './pnl/pcDesk.jsx'
 import MonthRangePicker from './responsive/MonthRangePicker.jsx'
 import { monthsLabel } from './responsive/monthRange.js'
@@ -3556,7 +3557,7 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs)
         if (item.id === 'pnl') {
           // Same flyout as Logistics / Customer: Channel-wise P&L and Product Cost Analysis (only for users with
           // pnl:product-cost; with one sub-page there is no flyout). Clicking P&L itself opens Channel-wise P&L.
-          const pnlSubTabs = [{ id: 'channel', label: 'Channel-wise P&L' }, ...(canProductCost ? [{ id: 'product-cost', label: 'Product Cost Analysis' }] : [])]
+          const pnlSubTabs = pnlPagesFor({ canProductCost }).map(x => ({ id: x.id, label: x.label })) // one list with the phone title switcher (pnl/pnlPages.js)
           const pnlActive = page === 'pnl'
           const showPopup = pnlSubTabs.length > 1
           const cur = pnlSub === 'product-cost' ? 'product-cost' : 'channel'
@@ -5152,15 +5153,21 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       return H({ onBack: t.onBack, backLabel: t.backLabel, title: t.title, sub: t.backLabel,
         menu: { title: t.title, items: pnlTool.reset ? [{ id: 'reset', label: 'Reset', onSelect: runPnlToolReset }] : [] } })
     }
+    // P&L pages switcher (PRODUCT_COST_MOBILE_PROMPT.md §1): the title + ▾ opens "Switch to" with every P&L page the
+    // user can open (pnl/pnlPages.js, the same list as the sidebar flyout); one page = no ▾.
+    const pnlSwitcher = cur => ({ label: 'Switch P&L page', items: pnlPagesFor({ canProductCost }).map(x => ({ id: x.id, label: x.short, desc: x.desc, icon: x.icon, current: x.id === cur,
+      onSelect: () => setPnlActiveTab(x.id === 'product-cost' ? 'product-cost' : 'all') })) })
     if (page === 'pnl' && pnlActiveTab === 'product-cost') {
-      // P&L → Product Cost Analysis (admin-only): ‹ back to the channel P&L; the 4 source tabs, the month pill and the
-      // filter icon come from the page (pcCtrl), like Logistics → Cost Analytics.
+      // P&L → Product Cost Analysis: "Product Cost ▾  Overall" (the switcher), the month pill, the filter icon and ⋯ come
+      // from the page (pcCtrl); the sources as chips (In-house faded until it exists); the "Filtered:" strip.
       const pc = pcCtrl
-      return H({ onBack: () => setPnlActiveTab('all'), backLabel: 'P&L', title: 'Product Cost',
+      const srcChips = [{ id: 'overall', label: 'Overall' }, { id: 'domestic', label: 'Domestic' }, { id: 'import', label: 'Import' }, { id: 'inhouse', label: 'In-house', dim: true }]
+      return H({ title: 'Product Cost', sub: srcChips.find(c => c.id === (pc?.sub || 'overall'))?.label, switcher: pnlSwitcher('product-cost'),
         date: pc?.months?.length ? <HeaderMonthPill label={monthsLabel(pc.value, pc.months, { short: true })} onClick={pc.openMonths} /> : null,
-        filter: pc?.openFilters ? <HeaderFilterIcon count={pc.filterCount || 0} onClick={pc.openFilters} /> : null,
-        subTabs: [{ id: 'overall', label: 'Overall' }, { id: 'domestic', label: 'Domestic' }, { id: 'import', label: 'Import' }, { id: 'inhouse', label: 'In-house' }],
-        activeSub: pc?.sub || 'overall', onSub: id => pc?.onSub?.(id) })
+        filter: pc?.openFilters ? <HeaderFilterIcon count={pc.filterCount || 0} onClick={pc.openFilters} label="Product cost filters" /> : null,
+        menu: { title: 'Product Cost', items: pc?.menu || [], note: pc?.menuNote },
+        chips: srcChips, activeChip: pc?.sub || 'overall', onChip: id => pc?.onSub?.(id),
+        strip: pc?.strip })
     }
     if (page === 'pnl') {
       // PNL_MASTER_PLAN.md Part B §4: the 13 channels as chips (amber dot = In progress: Overall, EBO,
@@ -5177,12 +5184,11 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       const activeSub = pnlActiveTab === 'shopify' ? pnlD2cSubCh : pnlActiveTab === 'amazon' ? pnlAmzView : pnlActiveTab === 'offline' ? pnlOfflineSub : null
       const onSub = id => { if (pnlActiveTab === 'shopify') setPnlD2cSubCh(id); else if (pnlActiveTab === 'amazon') setPnlAmzView(id); else if (pnlActiveTab === 'offline') setPnlOfflineSub(id) }
       const chLabel = PNL_TABS_NAV.find(t => t.id === pnlActiveTab)?.label || 'P&L'
-      return H({ title: 'P&L', sub: chLabel === 'Offline Sales' ? 'Offline' : chLabel,
+      return H({ title: 'P&L', sub: chLabel === 'Offline Sales' ? 'Offline' : chLabel, switcher: pnlSwitcher('channel'),
         date: datePill(filters, setFilters, onRefresh, loading),
         menu: { title: `P&L · ${chLabel}`, items: [
           { id: 'refresh', label: 'Refresh data', onSelect: onRefresh },
           { id: 'export', label: 'Export Financial view (CSV)', onSelect: () => window.dispatchEvent(new Event('pnl:export')) },
-          ...(canProductCost ? [{ id: 'product-cost', label: 'Product Cost Analysis', onSelect: () => setPnlActiveTab('product-cost') }] : []),
         ] },
         chips, activeChip: pnlActiveTab, onChip: id => { if (id !== pnlActiveTab) setPnlActiveTab(id) },
         subTabs, activeSub, onSub })

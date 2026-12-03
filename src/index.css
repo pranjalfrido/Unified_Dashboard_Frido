@@ -1623,6 +1623,24 @@ svg text, svg tspan{
 .mph-title.mph-stack{ flex-direction:column; align-items:flex-start; gap:0 }
 .mph-title.mph-stack b{ line-height:21px }
 .mph-title.mph-stack span{ font-size:12px; line-height:15px; color:rgba(255,255,255,.75); max-width:100% }
+/* Title switcher (P&L pages): title + ▾ + context as one 44px button; same text position as the plain title. */
+.mph-title.mph-title-sw{ display:block; flex:0 1 auto }
+.mph-switch{ display:flex; align-items:center; height:44px; max-width:100%; min-width:0; padding:0 6px 0 0; margin:0; border:none; border-radius:10px; background:none; color:#fff; font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent }
+.mph-switch:active, .mph-switch[aria-expanded="true"]{ background:rgba(255,255,255,.10) }
+.mph-title .mph-swin{ display:flex; align-items:baseline; gap:7px; min-width:0; overflow:hidden; font-size:17px; color:#fff; flex:0 1 auto }
+.mph-caret{ display:block; align-self:center; color:#fff; opacity:.85; margin:1px 0 0 -3px; flex:0 0 auto }
+.mph-swmenu-wrap{ position:fixed; inset:0; z-index:500 }
+.mph-swmenu-back{ position:absolute; inset:0; background:rgba(0,0,0,.25) }
+.mph-swmenu{ position:absolute; width:332px; max-width:calc(100vw - 16px); box-sizing:border-box; background:#fff; border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.22); padding:6px; font-family:var(--font) }
+.mph-swmenu-h{ font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:#6f7471; padding:8px 10px 6px }
+.mph-switem{ display:flex; align-items:center; gap:10px; width:100%; min-height:52px; padding:9px 10px; border:none; border-radius:10px; background:none; text-align:left; color:#1c2420; font-family:var(--font); cursor:pointer }
+.mph-switem.mph-swcur{ background:#e7f1ea }
+.mph-switem:focus{ outline:none } .mph-switem:focus-visible{ outline:2px solid #1f5a3d; outline-offset:-2px }
+.mph-swicon{ width:34px; height:34px; border-radius:10px; display:grid; place-items:center; font-weight:700; font-size:15px; flex:0 0 auto; background:#f4f3ef; color:#1f5a3d }
+.mph-swcur .mph-swicon{ background:#1f5a3d; color:#fff }
+.mph-swtext{ flex:1; min-width:0 } .mph-swtext b{ display:block; font-size:14px; font-weight:700 } .mph-swtext span{ display:block; font-size:12px; color:#6f7471; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.mph-swmark{ color:#1f5a3d; font-weight:700; width:14px; text-align:center; flex:0 0 auto }
+.mph-chip.mph-dim:not([aria-pressed="true"]){ opacity:.5 }
 .mph-ctl{ display:flex; align-items:center; gap:0; flex:0 0 auto }
 .mph-filter, .mph-date{ display:contents }
 /* 44 × 44 tap target; the pressed tile is the 34 × 34 visual */
