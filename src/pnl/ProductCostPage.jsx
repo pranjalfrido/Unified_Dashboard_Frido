@@ -223,7 +223,7 @@ function CostView({ source, onChannelPnl, tabs }) {
           )
         })}
         {tableRows.length > nRows && <button type="button" onClick={() => setNRows(n => n + 100)} style={{ minHeight: 44, borderRadius: 12, border: `1px solid ${M.line}`, background: M.card, color: M.green, fontSize: 13.5, fontWeight: 600, fontFamily: 'var(--font)' }}>Show more</button>}
-        <div style={{ background: M.card, borderRadius: 14, padding: 12, fontSize: 13, color: M.ink }}>
+        <div id="pc-gaps" style={{ background: M.card, borderRadius: 14, padding: 12, fontSize: 13, color: M.ink }}>
           <b>Gaps</b>: {gapSplit.map(([l, n]) => `${l} ${n.toLocaleString('en-IN')}`).join(' · ')}.{isAll && d.journals && !d.journals.included ? ` Import CHA/Freight Journals excluded (${crore(d.journals.freight + d.journals.cha)}).` : ''} Packaging BOM covers {d.bomSold.withBom.toLocaleString('en-IN')} of {d.bomSold.sold.toLocaleString('en-IN')} SKUs sold. {(d.gaps.stockistExcluded || []).length} stockist buy-back vouchers left out; {(d.gaps.rateOutliers || []).length} lines at an unusual rate. Full lists on laptop.
         </div>
         <BottomSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Filters">{filters}</BottomSheet>

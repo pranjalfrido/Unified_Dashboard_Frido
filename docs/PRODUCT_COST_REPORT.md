@@ -1,4 +1,4 @@
-# Product Cost Analysis: Phase 0 + Phase 1 (Domestic) report
+# Product Cost Analysis: Phase 0 + Phase 1 (Domestic) + Phase 2 (Import) report
 
 Branch `feat/product-cost-analysis` (worktree `C:/wt-product-cost`), from `origin/main` at `5f1ee625`. Local commits only: nothing pushed or merged. Prompt: `docs/PRODUCT_COST_PROMPT.md`.
 
@@ -240,3 +240,153 @@ The label says "to 15 Sep", not "to 14 Sep". The stored last date is 14 Sep, but
 From `C:/wt-product-cost`: `bash _pc_tools/start.sh`. It starts the API on port 3201 (`/api/product-cost` from this branch, every other `/api` proxied to production) and the app on **http://127.0.0.1:5201**. Credentials are read from the main project folder as environment variables and not copied. The local tools in `_pc_tools/` are not committed.
 
 Open **P&L → Product Cost Analysis** (laptop), or go straight to http://127.0.0.1:5201/pnl/product-cost. On a phone-sized window use P&L ⋯ → Product Cost Analysis.
+
+
+---
+
+# Phase 2: Import (3 Dec 2026)
+
+Commits on `feat/product-cost-analysis`: `c6feedaf` (calculation + API + tests), `fabc90a7` (4 sub-tabs, Import tab, Overall), plus the report / phone fix commit. Local only, not pushed.
+
+## Decisions taken without Suraj
+Each time I picked the option that changes no existing file, number or data.
+1. **"Charges pending" = a shipment with no duty linked** (your rule, applied literally). That makes every wheelchair shipment with zero duty "pending" (12 shipments, mostly J&J / Free Way / Foshan Dahao wheelchairs). Their COGS shows as provisional. Once you confirm they're duty-exempt, a list of exempt SKUs can mark them final.
+2. **Flag (>60%) is measured against the goods of the products the voucher covers** on the linked shipment(s), not the whole invoice. This is stricter, and it's the measure used in the review Excel. 6 links flagged.
+3. **Reconciliation and linking quality cover every uploaded row, all months**, so the page total equals the uploaded total. Shipments, KPIs and charts follow the picked month range.
+4. **Overall default end month** = the earlier of the two sources' latest complete month. Import data stops at 1 Nov (a single invoice), so Overall and Import open on **Oct 2026**. Domestic still opens on Nov 2026.
+5. **Overall blend when a month has no purchase from either source:** the last blended month is carried forward. A month with only one source uses that source's numbers.
+6. **Response size (Vercel's 4.5 MB limit):** Overall rows leave out empty fields and the previous-month fields that the page can rebuild from the row before (`hydratePrev`, unit-tested). Overall Apr–Nov is 4.1 MB, Import 0.6 MB. Domestic was not touched (4.4 MB, already close to the limit).
+7. **No test users and no Supabase writes.** For the browser checks I ran the app locally with a stand-in Supabase client (`_pc_tools/mock-supabase.js`, not committed): a fake local admin session, writes ignored, reads replayed in a `BEGIN READ ONLY` Postgres transaction. Access rules are checked with unit tests on `checkAccess` instead.
+8. **Shared UI pieces** moved out of `ProductCostPage.jsx` into `productCostUi.jsx` / `productCostFmt.js`, so the Import tab can reuse them (needed for fast-refresh lint). The Domestic layout and numbers are unchanged.
+9. **Recliner parts and other unmapped import names** are left out of COGS and listed in Gaps (as you asked). Zero-duty SKUs are kept as they are and listed in Gaps.
+
+## Main findings
+1. **"Journals excluded" removes all freight and CHA from August on.** Freight / CHA by voucher type (₹ lakh, by corrected date):
+
+   | Month | Freight: Purchase | Freight: Journal | CHA: Purchase | CHA: Journal |
+   |---|---|---|---|---|
+   | Apr | 12.6 | – | 3.0 | – |
+   | May | 55.7 | – | 7.9 | – |
+   | Jun | 59.1 | – | 10.5 | – |
+   | Jul | 10.8 | 73.4 | 0.8 | 15.2 |
+   | Aug | – | 37.7 | – | 47.5 |
+   | Sep | – | 17.0 | – | 9.5 |
+   | Oct | – | 39.4 | – | 35.6 |
+   | Nov | – | – | – | 1.3 |
+
+   - From July, Tally books forwarder bills (Alpha KKC, Pentagon, Express Cargo…) as Journals, not Purchases.
+   - None of the 1,140 Journal lines has a Purchase twin.
+   - With the current setting, landed cost from Aug 2026 is goods + duty only. Freight + CHA show 0.0% in Oct.
+   - **Recommend switching `IMPORT_INCLUDE_JOURNALS` to `true`** (one line in `src/config/importCost.js`). The page and the tests already handle both settings.
+2. **Import ledger reconciles to the paisa.** Linked (L1 + L2 + L3) + unallocated = uploaded on every ledger. The browser check read the page's table and compared it with `SUM(gross_total_rs)` from Supabase: all 7 ledgers match.
+   - Unallocated: ₹13.92 L, all early-April charges whose shipments are before 1 Apr, plus ₹0.33 L for a product not on the linked shipment.
+   - Uploading the March import export links the ₹13.92 L automatically (L3). Nothing needs changing in code.
+3. **The October manual numbers double-counted duty** on several SKUs (details below). The new landed cost is lower for those SKUs, and the difference is explained.
+4. **Only 1 SKU was bought both domestic and import** in Apr–Oct (FR-OKCS-GRY-M1: domestic ₹87.74 vs import landed ₹227.02). So Overall ≈ Domestic + Import side by side.
+   - Unit check: 9,860 domestic-only and 948 import-only Overall rows equal their own tab's COGS exactly.
+5. **Unmapped import names:** 83 names, ₹3.35 Cr goods. Recliner parts, samples, the 3D foot scanner, KS-12SE, the Portable Standing Desk Pro, wheelchair spare parts. All listed in Gaps.
+6. **6 flagged links (kept, please check):**
+
+   | Voucher | Charge ÷ goods |
+   |---|---|
+   | AI/MU/1090 CHA | 336% |
+   | AI/MU/1090 Freight | 270% |
+   | EFL-BOM-00159124 Freight | 119% |
+   | AI/MU/1064 Freight | 74% |
+   | 1118263821000251 Freight | 62% |
+   | FRP2526/013298 Custom Duty | 61% |
+
+## What was built
+- **`src/config/importCost.js`** holds every setting in one place: `IMPORT_INCLUDE_JOURNALS = false`, the 7-day window, the 60% flag, the first month, ledger names.
+- **`api/_importCostCalc.js`** (pure functions):
+  - `prepareImport`: journals handled per the setting, then the same `buildResolver` (BigQuery `productid_sku_mapping`), `correctedDate` (+1 day, `PARSER_DATE_FIX_AT`) and item master as domestic.
+  - `linkCharges`: L1 / L2 / L3, one duty bill per product per shipment, CHA / Freight may stack, never beyond 7 days, qty split, flags.
+  - `computeImport`: monthly SKU landed rate by goods date, carried forward. Packaging BOM + packaging rate (shared `packagingContext`). `cogsOf`: band picked on goods + packaging and applied to goods + packaging only.
+  - `computeOverall` (blend), `detailImport`, `detailOverall`.
+- **`api/_productCostCalc.js`**: the packaging code moved into `packagingContext`, and `cogsOf` was added. **Domestic output is byte-identical before and after**: 4,520,631-character JSON compared, Apr–Nov.
+- **`api/product-cost.js`**:
+  - `source` = `domestic | import | overall | inhouse`. Each source loads only its own ledger; the Overall tab needs both.
+  - The drill-down (`action: 'detail'`) is loaded on demand.
+  - `checkAccess` takes an injectable client for unit tests. Same access rules as Phase 1.
+- **Page:** `/pnl/product-cost/overall | domestic | import | inhouse`. `/pnl/product-cost` (or an unknown sub-tab) opens Overall.
+  - The sub-tab switch replaces the old source chips.
+  - App.jsx changes are routing only: `parseUrl` passes `sub2` for product-cost, `goTo` builds the URL, and the `sub` / `onSub` props.
+- **Import tab (`ProductCostImport.jsx`)**, sections in order:
+  - Journal banner (₹ freight and CHA excluded).
+  - 7 KPI tiles.
+  - Landed cost by month (stacked goods / duty / freight / CHA).
+  - COGS build-up.
+  - SKU cost table with every requested column, Excel download, and a drill-down. The drill-down shows each shipment with $ × rate, goods / duty / freight / CHA, status, and every linked voucher with rule, days apart, ₹ to this SKU and flag. Then BOM and the 6-month trend.
+  - Shipments (status complete / charges pending / flagged).
+  - Duty and charges by sub-category.
+  - Exchange rate: rate per invoice, plus this month vs last month with ₹ impact.
+  - Linking quality + reconciliation.
+  - Gaps: unmapped names, unlinked charges with reason, flagged links, zero-duty SKUs, charges pending, partly linked vouchers, no BOM, names on two SKUs.
+- **Overall tab:** the Domestic layout across both sources. It adds:
+  - a Source column (Domestic / Import / Both), a "Landed extras" column and a provisional marker;
+  - import bars in the source mix, and import duty + freight / CHA in the composition;
+  - vendors from both sources;
+  - "Same SKU bought domestic and import" with both rates and the gap;
+  - the import gaps.
+- **In-house tab:** "not available yet" placeholder, with no API call.
+
+## Checks
+| Check | Result |
+|---|---|
+| `npm test` | **161 / 161** pass. New tests cover L1, L2, the 7-day limit, one duty bill per product, CHA stacking, L3, early-April reason, flag, partly linked vouchers, journals on and off, landed / band / COGS, carry-forward, provisional, unmapped, reconciliation, Overall blend, `hydratePrev`, both-sources list, 6 access cases, and the 4 sub-tabs (each fetches only its own source; Import sections down to Gaps; journal banner; In-house makes no call). |
+| `npm run build` | passes |
+| Lint (changed files) | clean. `npm run lint` still reports the same errors in files I didn't touch (`api/bq.js`, `api/_auth.js`, `ScenarioHistory.jsx`, …), all already on main. |
+| Domestic before vs after refactor | byte-identical |
+| Import totals on page = uploaded | 7 / 7 ledgers to the paisa (browser vs SQL) |
+| P&L Nov 2026, before (main `d10c324c`) vs after | **identical**: Overall 1,002, D2C 2,648, Amazon 2,184 ₹ / % figures |
+| Laptop 1366: every sub-tab scrolls to Gaps | Overall, Domestic and Import pass (mouse wheel); In-house is one screen. Import drill-down works. No page errors. |
+| Phone 375, Chromium + WebKit | 14 / 14: every sub-tab scrolls to Gaps (mouse wheel), /pnl/product-cost opens Overall, Import drill-down (bottom sheet) shows shipments + vouchers, no page errors. The first run failed on Overall / Domestic because the phone Gaps card had no `id`; fixed and re-run. |
+
+The P&L comparison and screenshots ran on the local harness. Its only artefact is a red "API error 503" banner: the harness serves `/api/product-cost` only, so the app's other background calls fail locally. It's the same on both builds and doesn't appear with a real login.
+
+### 10 imported SKUs vs the October manual numbers
+October = `oct_cost.json` (output of `build_product_cost_v2_TMP.cjs`), which is landed product cost per SKU-month (no packaging or band).
+
+| SKU | Month | Oct ₹ | New landed ₹ | Δ | With Journals | Δ | New COGS | P&L COGS now | Δ |
+|---|---|---|---|---|---|---|---|---|---|
+| FR-OHP-BK-L1 | Jul | 305.46 | 216.12 | −29.2% | 249.59 | −18.3% | 229.92 | 290.93 | −21.0% |
+| FR-IMP-PEW | May | 26,061.96 | 26,061.96 | 0.0% | same | 0.0% | 26,440.65 | 30,900.83 (carried) | −14.4% |
+| FR-OHP-BK-S1 | Jul | 282.47 | 215.58 | −23.7% | 237.51 | −15.9% | 229.33 | 290.93 | −21.2% |
+| FR-IMP-CXEW | May | 59,796.11 | 59,796.11 | 0.0% | same | 0.0% | 60,658.04 | 61,024.03 (carried) | −0.6% |
+| FR-IMP-EHP1 | Aug | 1,040.82 | 659.06 | −36.7% | 779.74 | −25.1% | 700.81 | 925.27 | −24.3% |
+| FR-IMP-FEW | Aug | 18,363.69 | 17,884.80 | −2.6% | 18,363.69 | **0.0%** | 18,421.34 | 23,806.18 | −22.6% |
+| FR-IMP-CFEW | Aug | 65,942.12 | 62,791.20 | −4.8% | 65,942.12 | **0.0%** | 63,733.07 | 69,049.43 | −7.7% |
+| FR-OHP-GN-L1 | Jul | 287.87 | 215.56 | −25.1% | 245.13 | −14.8% | 229.31 | 290.93 | −21.2% |
+| FR-IMP-TW | Jun | 5,722.50 | 4,969.03 | −13.2% | 4,969.03 | −13.2% | 5,294.28 | 5,948.94 | −11.0% |
+| FR-IMP-HDRW | Aug | 28,171.70 | 27,313.20 | −3.0% | 28,171.70 | **0.0%** | 27,722.90 | 34,307.42 | −19.2% |
+
+Every difference over 5%, explained:
+- **Heel protectors (OHP-BK/GN) and EHP1: October double-counted duty.**
+  - The October allocation (`cost_ledger_allocations_v2.json`) gave the Jul OHP-BK-L1 goods lines **two** Bills of Entry: one by exact date and a second by "nearest date". Custom Duty came to ₹69.52 / unit, which is 40% of goods.
+  - The new rule allows one Custom Duty / SWS bill per product per shipment, giving ₹43.69 / unit (25.3% of goods, the normal rate).
+  - EHP1 is the same: October duty ₹249.62 / unit (48% of goods) vs ₹137.29 now.
+  - After that, the rest of the gap is the excluded Journal freight / CHA. The "With Journals" column shows its size.
+- **Wheelchairs FEW, CFEW, HDRW:** the whole difference is the excluded Journal freight / CHA. With Journals included they match October exactly (0.0%).
+- **FR-IMP-TW (−13.2%, with or without Journals):** October's "nearest date" step put ₹4.73 L of CHA (a Journal) on this June shipment. October had no 7-day limit and no one-bill rule. The new rules link that voucher elsewhere or not at all, so October's CHA here was ₹792 / unit vs ₹39 now.
+- **COGS vs the P&L's current COGS** (`product_cogs_monthly`): the current ledger was built from the October numbers (double duty, Journals in, no packaging / band split). The differences follow the rows above.
+  - PEW and CXEW are "carried_forward" rows in the current ledger, so they are not this month's purchase. PEW: −14.4%.
+
+## For Suraj to decide
+1. `IMPORT_INCLUDE_JOURNALS`: recommend `true` (finding 1).
+2. Confirm the zero-duty wheelchair SKUs are duty-exempt (Gaps → Zero-duty SKUs). Then they can be marked final instead of "charges pending".
+3. Recliner parts (≈ ₹2.5 Cr): add their cost into the finished recliner SKU, or leave them out (as now).
+4. Upload the March 2026 import export (all 7 ledgers) to link the ₹13.92 L of early-April charges.
+5. Check the 6 flagged links (mostly air freight).
+
+## NavAI sync (CLAUDE.md rule)
+Nothing in NavAI reads this page yet; the P&L and `product_cogs_monthly` are unchanged. If NavAI should answer product-cost questions later, it needs:
+- `frido-data-connector/knowledge/ENDPOINT_MAP.md`: `/api/product-cost` with `source` + `action: 'detail'`;
+- `PULSE_METRICS.md` / `PULSE_PLAYBOOK.md`: landed cost, L1 / L2 / L3, the journals setting, the blend;
+- `repo-scope.json`: the new files;
+- test questions in `docs/pulse_test_set.csv`.
+
+That would need a canary redeploy of NavAI. No redeploy is needed for this change.
+
+## Run the preview (Phase 2)
+- **With your login:** `http://127.0.0.1:5201/pnl/product-cost` (API shim on 3201; the shim serves `/api/product-cost` from this branch with your token).
+- **No login (local harness, read-only):** `http://127.0.0.1:5203/pnl/product-cost`. Ignore the red 503 banner; only Product Cost is served there.
