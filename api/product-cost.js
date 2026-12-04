@@ -4,6 +4,7 @@ import { getBQ } from './_bq.js'
 import { computeDomestic, detailFor, addMonths } from './_productCostCalc.js'
 import { computeImport, detailImport, computeOverall, detailOverall } from './_importCostCalc.js'
 import { kpis, composition, srcRangeOf, boughtByMonth } from '../src/pnl/productCostViews.js'
+import { pcSpecsFor, PC_SOURCES } from './_permissionMap.js'
 
 // P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md). Read-only: computes COGS per SKU per month on request
 // from the purchase ledgers (domestic, import, packaging), the Tally-name → SKU mapping (BigQuery, the master), the
@@ -17,8 +18,9 @@ import { kpis, composition, srcRangeOf, boughtByMonth } from '../src/pnl/product
 //      { …same, action: 'detail', sku, month }         → drill-down for one SKU and month
 // The response never carries every month's rows, so its size stays flat as months are added (Vercel's 4.5 MB limit).
 // Each source fetches only its own data (the Overall sub-tab needs both ledgers, the others one).
-// Access: active admins, or a user granted 'pnl:product-cost'. (In production the middleware already lets only admins
-// reach an /api route that has no rule in api/_permissionMap.js, which is the case for this one.)
+// Access: active admins, or a user granted the key of the requested source ('pnl:product-cost:<source>'; the old single
+// 'pnl:product-cost' counts as every source). The middleware applies the same rule (api/_permissionMap.js, pcSpecsFor).
+// Data health lists (action 'gaps') and the gap counts / cards in the summary are for admins only.
 //
 // Supabase tables are read with the caller's own login (authenticated role + RLS, the same rights the uploader pages
 // use), so this route needs no new grant for the service role.
@@ -57,8 +59,9 @@ function userClient(token) {
   return createClient(url, anon, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { autoRefreshToken: false, persistSession: false } })
 }
 
-// Who may call this route. `admin` is the service-role client (injected by the unit tests).
+// Who may call this route, for the source asked. `admin` is the service-role client (injected by the unit tests).
 export async function checkAccess(req, admin = null) {
+  const body = req.body || {}
   const token = String(req.headers?.authorization || '').replace(/^Bearer\s+/i, '')
   if (!token) return { status: 401, error: 'Unauthorized' }
   admin = admin || serviceClient()
@@ -66,10 +69,12 @@ export async function checkAccess(req, admin = null) {
   if (error || !u?.user) return { status: 401, error: 'Invalid session' }
   const { data: p } = await admin.from('user_profiles').select('is_admin, is_active').eq('user_id', u.user.id).maybeSingle()
   if (!p?.is_active) return { status: 403, error: 'Inactive account' }
-  if (p.is_admin) return { token }
+  if (p.is_admin) return { token, isAdmin: true }
   const { data: perms } = await admin.from('user_permissions').select('tab').eq('user_id', u.user.id)
-  if ((perms || []).some(x => x.tab === 'pnl:product-cost')) return { token }
-  return { status: 403, error: 'Product Cost Analysis is for admins' }
+  const tabs = (perms || []).map(x => x.tab)
+  const need = pcSpecsFor(body)
+  if (need.some(k => k !== 'admin' && tabs.includes(k))) return { token, isAdmin: false }
+  return { status: 403, error: body.action === 'gaps' ? 'Data health is for admins' : `No access to Product Cost ${PC_SOURCES.includes(body.source) ? body.source : body.source == null ? 'domestic' : 'source'}` }
 }
 
 // One page, retried once after 2 s: Supabase's REST layer now and then answers "Could not query the database for the
@@ -186,7 +191,7 @@ const SOURCES = ['domestic', 'import', 'overall', 'inhouse']
 
 // The calculation for one request, given a Supabase client to read with (the handler passes the caller's own login).
 // The drill-down (action 'detail') reuses the cached calculation.
-export async function runProductCost(body, sb) {
+export async function runProductCost(body, sb, { isAdmin = true } = {}) {
   const { startMonth = '2026-04', source = 'domestic', action } = body || {}
   let { endMonth } = body || {}
   if (!SOURCES.includes(source)) return { status: 400, json: { error: `source must be one of ${SOURCES.join(', ')}` } }
@@ -224,13 +229,16 @@ export async function runProductCost(body, sb) {
     if (!okMonth(month)) return { status: 400, json: { error: 'month (YYYY-MM) required' } }
     return { status: 200, json: cleanNames({ month, ...rowsFor(calc, [month]) }) }
   }
-  if (action === 'gaps') return { status: 200, json: cleanNames({ gaps: calc.gaps }) }
+  if (action === 'gaps') return isAdmin ? { status: 200, json: cleanNames({ gaps: calc.gaps }) } : { status: 403, json: { error: 'Data health is for admins' } }
   if (action === 'shipment') {
     // Import: one shipment's lines and every charge voucher linked to it (Shipments table → drawer).
     if (source !== 'import' || !imp) return { status: 400, json: { error: 'shipment is for source import' } }
     return { status: 200, json: cleanNames(shipmentDetail(imp, String(body?.id || ''))) }
   }
-  return { status: 200, json: { ...summaryOf(calc, endMonth, source), startMonth, endMonth, source, loadedAt: shared.loadedAt, dateFixAt: PARSER_DATE_FIX_AT,
+  const sum = summaryOf(calc, endMonth, source)
+  // Not an admin: no Data health (gap counts, cards, the no-BOM list); the page hides that section.
+  if (!isAdmin) Object.assign(sum, { gapCounts: {}, gapCards: [], noBomBySub: [], gapsHidden: true })
+  return { status: 200, json: { ...sum, startMonth, endMonth, source, loadedAt: shared.loadedAt, dateFixAt: PARSER_DATE_FIX_AT,
     sources: { domestic: true, import: true, overall: true, inhouse: false } } }
 }
 
@@ -344,7 +352,7 @@ export default async function handler(req, res) {
   if (!access.token) return res.status(access.status).json({ error: access.error })
   try {
     // Cached per process for 10 minutes; every caller passed the same access check, so the data is shared.
-    const out = await runProductCost(req.body, userClient(access.token))
+    const out = await runProductCost(req.body, userClient(access.token), { isAdmin: access.isAdmin })
     res.setHeader('Cache-Control', 'no-store')
     return res.status(out.status).json(out.json)
   } catch (e) {

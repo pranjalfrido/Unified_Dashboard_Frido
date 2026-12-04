@@ -52,7 +52,9 @@ export function useCostSummary(p, source, act) {
     { key: 'cogsPct', label: 'COGS % of price', value: pctTxt(k.cogsPct.value), delta: pctD == null ? null : ptsTxt(pctD), tone: toneOf(pctD, { invert: true }), spark: last7('cogsPct'), sub: 'Sales-weighted, 60 days', raw: { kind: 'pts', v: pctD } },
     { key: 'skus', label: 'SKUs costed', value: k.skus.value.toLocaleString('en-IN'), delta: skusD == null ? null : `${skusD >= 0 ? '+' : '−'}${Math.abs(skusD).toLocaleString('en-IN')}`, tone: 'neutral', spark: last7('skus'), sub: p.filtered ? 'In the filter' : `of ${(d.bomSold?.sold || 0).toLocaleString('en-IN')} SKUs sold`, raw: { kind: 'abs', v: skusD } },
     { key: 'mapped', label: 'Value mapped', value: pctTxt(k.mapped.value), delta: mapD == null ? null : ptsTxt(mapD), tone: toneOf(mapD), spark: last7('mapped'), sub: p.filtered ? 'All purchases' : 'Purchase ₹ matched', notFiltered: p.filtered, raw: { kind: 'pts', v: mapD } },
-    { key: 'notInCogs', label: 'Not in COGS', value: total(atStake), delta: `${cards.length} gaps`, tone: cards.length ? 'bad' : 'neutral', sub: p.filtered ? 'All purchases' : 'See Data health below', notFiltered: p.filtered, onClick: () => act.scrollTo('pc-gaps'), raw: { kind: 'text' } },
+    { key: 'notInCogs', label: 'Not in COGS', value: total(atStake), delta: `${cards.length} gaps`, tone: cards.length ? 'bad' : 'neutral', sub: p.filtered ? 'All purchases' : 'See Data health below', notFiltered: p.filtered, onClick: () => act.scrollTo('pc-gaps'), raw: { kind: 'text' },
+      // Not an admin: the server sends no Data health, so the tile says so instead of showing ₹0.
+      ...(d.gapsHidden ? { value: '—', delta: null, tone: 'neutral', sub: 'Admins only', notFiltered: false, onClick: undefined } : {}) },
   ]
 
   // Needs attention: headline + grey sub-line + value; same end month as the KPI tiles, other scopes say so.

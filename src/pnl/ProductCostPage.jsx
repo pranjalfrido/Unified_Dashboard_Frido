@@ -4,6 +4,7 @@ import { monthLabel, addMonths, basisOf, packBasisLabel, boughtByMonth } from '.
 import { usePcPage } from './usePcPage.js'
 import { TK, PREVIEW_INFO } from './pcDefs.jsx'
 import { useCostSummary } from './pcSummary.js'
+import { PcSourcesContext, ALL_PC_SOURCES } from './pcAccess.js'
 import ImportView from './ProductCostImport.jsx'
 import PhoneView from './pcPhone.jsx'
 import MonthRangePicker from '../responsive/MonthRangePicker.jsx'
@@ -18,15 +19,22 @@ const FIRST_MONTH = '2026-04'
 const lastFullMonth = () => { const d = new Date(); return addMonths(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, -1) }
 const monthsFrom = (a, b) => { const out = []; for (let m = a; m <= b; m = addMonths(m, 1)) out.push(m); return out }
 
-// /pnl/product-cost → Overall; an unknown sub-tab also opens Overall.
-export default function ProductCostPage({ sub, onSub, onCtrl }) {
+// /pnl/product-cost → Overall; an unknown sub-tab also opens Overall. `sources`: the source tabs this person may open
+// (App.jsx: admins all four, anyone else only the pnl:product-cost:<source> keys granted); a source outside it opens the
+// first allowed one, and every tab bar / chip row shows only these.
+export default function ProductCostPage(props) {
+  const sources = props.sources?.length ? props.sources : ALL_PC_SOURCES
+  return <PcSourcesContext.Provider value={sources}><ProductCostInner {...props} sources={sources} /></PcSourcesContext.Provider>
+}
+function ProductCostInner({ sub, onSub, onCtrl, sources }) {
   const bp = useBreakpoint()
   const phone = bp.width < 1024
   // Phone layout below 1024 px. Tablets (769–1023, not a phone on its side) keep the laptop top bar, so the phone view adds
   // its own source / filter bar; the trend card lays out per size.
   const tabletBar = phone && bp.width > 768 && !bp.isPhoneLandscape
   const layout = bp.isPhoneLandscape ? 'landscape' : tabletBar ? 'tablet' : 'phone'
-  const tab = ['overall', 'domestic', 'import', 'inhouse'].includes(sub) ? sub : 'overall'
+  const tab = sources.includes(sub) ? sub : sources.includes('overall') ? 'overall' : sources[0]
+  const sourcesKey = sources.join(',')
   const [range, setRange] = useState({ start: FIRST_MONTH, end: null })
   const [dataEnd, setDataEnd] = useState(null) // the end month the server picked (latest complete month)
   const months = useMemo(() => monthsFrom(FIRST_MONTH, lastFullMonth()), [])
@@ -51,7 +59,7 @@ export default function ProductCostPage({ sub, onSub, onCtrl }) {
   const onInfo = useCallback((src, n, at) => { setCounts(c => (c[src] === n ? c : { ...c, [src]: n })); setCalcAt(at || null) }, [])
   // Top bar month picker (laptop) / phone header (sub-tabs, month pill, filter icon): handed to App.jsx.
   const filterCount = hdr?.count || 0, strip = hdr?.strip || null
-  useEffect(() => { onCtrl?.({ months, value, onApply, sub: tab, onSub: go, openMonths, openFilters: tab === 'inhouse' ? null : openFilters, filterCount, strip, menu: [], menuNote: PREVIEW_INFO, calculatedAt: calcAt, narrow: bp.width < 375 }) }, [onCtrl, months, value, onApply, tab, go, openMonths, openFilters, filterCount, strip, calcAt, bp.width])
+  useEffect(() => { onCtrl?.({ months, value, onApply, sub: tab, onSub: go, openMonths, openFilters: tab === 'inhouse' ? null : openFilters, filterCount, strip, menu: [], menuNote: PREVIEW_INFO, calculatedAt: calcAt, narrow: bp.width < 375, sources: sourcesKey.split(',') }) }, [onCtrl, months, value, onApply, tab, go, openMonths, openFilters, filterCount, strip, calcAt, bp.width, sourcesKey])
   useEffect(() => () => onCtrl?.(null), [onCtrl])
   const view = { range, onEnd: setDataEnd, tab, onSub: go, counts, onInfo }
   if (tab === 'inhouse' && !phone) return <DeskMessage tab={tab} onSub={go} counts={counts} text={<><b style={{ color: TK.ink }}>In-house: not available yet.</b> Products made in-house (raw material + conversion cost) come in Phase 3.</>} />
@@ -129,7 +137,7 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
         <MovementList rows={monthRows} skus={skus} month={month} partial={cov(month).partial} onRow={r => p.setDrawer({ type: 'sku', row: r })} />
         <VendorSavings id="pc-vendors" list={mvList} skus={skus} vendors={d.vendors} single={d.singleVendorTotal} singleTop={d.singleVendor} rangeLabel={rangeL} />
       </DRow>
-      <DataHealth cards={cards} atStake={atStake} onOpen={p.openGap} />
+      {!d.gapsHidden && <DataHealth cards={cards} atStake={atStake} onOpen={p.openGap} />}
     </DeskFrame>
   )
 }

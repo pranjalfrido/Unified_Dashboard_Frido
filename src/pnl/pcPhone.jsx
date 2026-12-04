@@ -14,6 +14,7 @@ import { groupSumTrend } from '../responsive/trend.js'
 import { monthLabel, addMonths, whereOf, asList, groupTree, movementAll, movementBySub, savingsBySub, sourceOf, valueBought, units60, grossProfit60 } from './productCostViews.js'
 import { unit, total, pctTxt, signedPct, fmtDate, fmtQty } from './productCostFmt.js'
 import { usePcPage } from './usePcPage.js'
+import { usePcSources } from './pcAccess.js'
 import { useCostSummary, useImportSummary } from './pcSummary.js'
 import { ShipmentDetail } from './ProductCostDetail.jsx'
 import { QUICK, PREVIEW_INFO } from './pcDefs.jsx'
@@ -68,10 +69,11 @@ function Frame({ shell, tablet, children }) {
 }
 // Tablets keep the laptop top bar (month range there), so the source toggle, filter button and strip sit here.
 function TabletBar({ source, onSub, filterCount = 0, onFilters, strip }) {
+  const allowed = usePcSources()
   return (
     <div className="pcm-tablet-bar" style={{ background: M.bg, padding: '12px 16px 0' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <SegmentToggle label="Product cost source" options={PC_SOURCES} value={source} onChange={onSub} />
+        <SegmentToggle label="Product cost source" options={PC_SOURCES.filter(o => allowed.includes(o.id))} value={source} onChange={onSub} />
         <span style={{ flex: 1 }} />
         {onFilters && <button type="button" onClick={onFilters} aria-label={filterCount ? `Filters (${filterCount} active)` : 'Filters'}
           style={{ minHeight: 36, padding: '0 14px', borderRadius: 10, border: `1px solid ${filterCount ? M.green : M.line}`, background: '#fff', color: filterCount ? M.green : M.ink, fontSize: 13, fontWeight: 600, fontFamily: 'var(--font)', cursor: 'pointer' }}>
@@ -182,7 +184,7 @@ function CostPhone({ source, range, onEnd, filtersOpen, setFiltersOpen, onHeader
       <SkuCost ctx={ctx} />
       <Movement ctx={ctx} />
       <Savings ctx={ctx} list={sm.mvList} saving={sm.saving} rangeL={sm.rangeL} />
-      <Health ctx={ctx} cards={sm.cards} atStake={sm.atStake} />
+      {!d.gapsHidden && <Health ctx={ctx} cards={sm.cards} atStake={sm.atStake} />}
     </Frame>
   )
 }
@@ -224,7 +226,7 @@ function ImportPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, onSu
       <Movement ctx={ctx} />
       <Shipments ctx={ctx} ships={sm.ships} />
       <Duty ctx={ctx} subRows={subRows} rangeL={sm.rangeL} />
-      <Health ctx={ctx} cards={sm.cards} atStake={sm.atStake} />
+      {!d.gapsHidden && <Health ctx={ctx} cards={sm.cards} atStake={sm.atStake} />}
     </Frame>
   )
 }

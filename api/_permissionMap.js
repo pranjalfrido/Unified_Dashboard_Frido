@@ -3,13 +3,15 @@
 // (node scripts/security/gen-permission-map.mjs). Pure JS, no imports, runs in the middleware.
 //
 // Spec words:  'sales*'  = the key 'sales' or any 'sales:...' key        'overview' = exactly that key
+//              'pnl-channel' = Channel-wise P&L: 'pnl' or any 'pnl:...' key EXCEPT the Product Cost ones ('pnl:product-cost…'),
+//                          so a Product Cost grant never opens the channel P&L data
 //              'any'     = any permission at all (data every signed-in team member's screens load)
 //              'self'    = the route checks the caller itself (feedback, presence, pulse): any active user passes here
 //              'admin'   = admins only (also what an unknown route or file gets: new things start closed)
 // A person passes if they hold ANY listed key. Admins (user_profiles.is_admin) pass everything.
 // Shared data lists every page that uses it (e.g. cogs-monthly: P&L and Inventory).
 
-const SALES = 'sales*', ADS = 'ads*', PNL = 'pnl*', INV = 'inventory*', COST = 'logistics:cost*', DOCS = 'documents*'
+const SALES = 'sales*', ADS = 'ads*', PNL = 'pnl-channel', INV = 'inventory*', COST = 'logistics:cost*', DOCS = 'documents*'
 
 // [route, specs, note]
 export const API_RULES = [
@@ -36,7 +38,19 @@ export const API_RULES = [
   ['presence',          [ 'self' ], 'Checks the caller itself (list is admin only)'],
   ['pulse',             [ 'self' ], 'NavAI: asked person\'s own permissions are applied inside (api/pulse.js)'],
   ['auth-admin',        [ 'self' ], 'Checks the caller itself (open to the login wall by design)'],
+  ['product-cost',      [ 'admin' ], 'P&L > Product Cost Analysis: decided by body.source, key pnl:product-cost:<source> (pcSpecsFor); Data health lists (action gaps) admin only. The route checks the same itself'],
 ]
+
+// /api/product-cost: one key per source; 'pnl:product-cost' is the single key used before the per-source keys (no one
+// held it on 4 Dec 2026) and still counts as all four. A missing source is 'domestic' (the route's default).
+export const PC_SOURCES = ['overall', 'domestic', 'import', 'inhouse']
+export const PC_LEGACY_KEY = 'pnl:product-cost'
+export const pcSpecsFor = body => {
+  const src = body && body.source != null ? body.source : 'domestic'
+  if (!PC_SOURCES.includes(src)) return [ 'admin' ]
+  if (body && body.action === 'gaps') return [ 'admin' ]
+  return [ `pnl:product-cost:${src}`, PC_LEGACY_KEY ]
+}
 
 // /api/bq returns different groups of data depending on body.phase; the full response (no phase) holds everything,
 // including the whole P&L, so it needs a P&L key. adsMonthly is the Ads monthly view.
@@ -53,7 +67,7 @@ export const BQ_NO_PHASE = [ PNL ]
 export const BQ_ADS_MONTHLY = [ ADS ]
 
 // Routes whose POST body decides the requirement (middleware reads the body for these).
-export const BODY_ROUTES = ['/api/logistics-cost', '/api/bq']
+export const BODY_ROUTES = ['/api/logistics-cost', '/api/bq', '/api/product-cost']
 
 // POST bodies on these routes decide the requirement (middleware reads body.action).
 export const ACTION_RULES = {
@@ -104,6 +118,11 @@ export function requirementFor(pathname, method = 'GET', body = null) {
       const ph = body && typeof body.phase === 'string' ? body.phase : ''
       return PHASE_RULES.bq[ph] ? { specs: PHASE_RULES.bq[ph], label: `${path}#${ph}` } : { specs: BQ_NO_PHASE, label: `${path}#${ph || 'full'}` }
     }
+    if (name === 'product-cost') {
+      if (method !== 'POST') return { specs: [ 'admin' ], label: path }
+      const specs = pcSpecsFor(body)
+      return { specs, label: `${path}#${(body && body.source) || 'domestic'}${body && body.action ? `:${body.action}` : ''}` }
+    }
     const act = method === 'POST' && body && typeof body.action === 'string' ? ACTION_RULES[name]?.[body.action] : null
     return act ? { specs: act, label: `${path}#${body.action}` } : { specs: rule[1], label: path }
   }
@@ -113,6 +132,7 @@ export function requirementFor(pathname, method = 'GET', body = null) {
 
 function holds(tabs, spec) {
   if (spec === 'any') return tabs.length > 0
+  if (spec === 'pnl-channel') return tabs.some(t => t === 'pnl' || (t.startsWith('pnl:') && !t.startsWith('pnl:product-cost')))
   if (spec.endsWith('*')) { const p = spec.slice(0, -1); return tabs.some(t => t === p || t.startsWith(p + ':')) }
   return tabs.includes(spec)
 }

@@ -9,10 +9,11 @@ import UndoToast from '../responsive/UndoToast.jsx'
 import MobilePageHeader from '../responsive/MobilePageHeader.jsx'
 import { paletteMapCss } from '../responsive/paletteMapCss.js'
 import Avatar from './Avatar.jsx'
+import { normalizeTabs } from '../permissionTree.js'
 import { useLivePresence, presenceOf } from '../presence.js'
 import { LiveDot } from '../responsive/LiveUsers.jsx'
 import { CreateUserForm } from './CreateUser.jsx'
-import { adminCall, fmtDate, useActivity, useMyProfile, accessSections, sectionKeys, allTabKeys, PULSE_WHITELIST } from './profileShared.js'
+import { adminCall, fmtDate, useActivity, useMyProfile, accessSections, sectionKeys, allTabKeys, PULSE_WHITELIST, permMapOf } from './profileShared.js'
 
 // Profile & Settings below 1024px (PROFILE_MOBILE_PROMPT.md, mockups/profile_mockup.html). Layout only:
 // the same data, the same Supabase / /api/auth-admin calls and the same "who sees what" rule as the
@@ -112,9 +113,7 @@ function ActivityList({ userId }) {
 async function fetchTeam() {
   const { data: profiles } = await supabase.from('user_profiles').select('*').order('invited_at', { ascending: false })
   const { data: rows } = await supabase.from('user_permissions').select('*')
-  const perms = {}
-  for (const p of rows || []) (perms[p.user_id] ||= []).push(p.tab)
-  return { loading: false, users: profiles || [], perms }
+  return { loading: false, users: profiles || [], perms: permMapOf(rows) }
 }
 function useTeam(session, enabled) {
   const [state, setState] = useState({ loading: true, users: [], perms: {} })
@@ -239,7 +238,7 @@ function MyAccess({ session }) {
   const [tabs, setTabs] = useState(null)
   useEffect(() => {
     supabase.from('user_permissions').select('tab').eq('user_id', session.user.id)
-      .then(({ data }) => setTabs((data || []).map(r => r.tab)))
+      .then(({ data }) => setTabs(normalizeTabs((data || []).map(r => r.tab))))
   }, [session.user.id])
   const sections = accessSections(session.user.email)
   const granted = tabs ? sections.map(sec => ({ sec, leaves: sec.groups.flatMap(g => g.leaves).filter(l => tabs.includes(l.key)) })).filter(x => x.leaves.length) : []

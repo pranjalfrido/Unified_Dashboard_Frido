@@ -6,6 +6,7 @@ import Skeleton from '../responsive/Skeleton.jsx'
 import { monthLabel, movementAll, movementBySub, savingsBySub, aspInfo, groupTree, valueBought, units60, grossProfit60, whereOf, sourceOf, groupSourceOf, sourceRank, asList } from './productCostViews.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import { PC_TABS, QUICK, PREVIEW_INFO, GAP_COLS, TK, NUM, dPct, vPct, extras } from './pcDefs.jsx'
+import { usePcSources } from './pcAccess.js'
 import { useProgressive } from './usePcPage.js'
 import { SkuDetail } from './ProductCostDetail.jsx'
 import { Drawer, GapList } from './pcParts.jsx'
@@ -47,10 +48,11 @@ export function PcCalculated({ at }) {
 const SLICER = { width: 172, height: 30 }
 export function SecondBar({ tab, onSub, counts = {}, p, onExport }) {
   const f = p?.f
+  const allowed = usePcSources()
   return (
     <div className="pc-bar2" style={{ background: TK.card, borderBottom: `1px solid ${TK.line}`, padding: '0 24px', display: 'flex', gap: 24, alignItems: 'flex-end', flexWrap: 'wrap', fontFamily: TK.text }}>
       <div role="tablist" aria-label="Source" style={{ display: 'flex', gap: 24, alignItems: 'flex-end' }}>
-        {PC_TABS.map(([id, l]) => {
+        {PC_TABS.filter(([id]) => allowed.includes(id)).map(([id, l]) => {
           const on = tab === id
           const sub = id === 'inhouse' ? 'soon' : counts[id] != null ? `${counts[id].toLocaleString('en-IN')}${id === 'overall' ? ' SKUs' : ''}` : ''
           return (

@@ -2,7 +2,7 @@ import { passwordProblem, passwordErrorText } from '../passwordRules.js'
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
 import { weakFlag } from '../weakFlag.js'
-import { PERMISSION_TREE, getAllLeafKeys } from '../permissionTree.js'
+import { PERMISSION_TREE, getAllLeafKeys, normalizeTabs } from '../permissionTree.js'
 
 // Shared by the laptop Profile page (ProfilePage.jsx) and the phone one (ProfileMobile.jsx): same
 // data, same API calls; only the layout differs (PROFILE_MOBILE_PROMPT.md).
@@ -53,7 +53,8 @@ export const PULSE_WHITELIST = ['pranjal.t@myfrido.com', 'suraj.s@myfrido.com']
 
 // Access sections for the phone member page / "My access": one per section of the app, built from
 // PERMISSION_TREE. A top-level group whose children are all groups (Sales & Ads) splits into one
-// section per child (Sales, Ads, P&L Analytics); standalone tabs (Overview, Documents, Pulse) become
+// section per child (Sales, Ads); a group marked oneSection (P&L Analytics) stays one section with a group per
+// sub-section, like Logistics; standalone tabs (Overview, Documents, Pulse) become
 // their own small sections. Each section: { key, label, groups: [{ key, label, leaves: [{key,label}] }] }.
 export function accessSections(callerEmail) {
   const canPulse = PULSE_WHITELIST.includes((callerEmail || '').toLowerCase())
@@ -74,13 +75,22 @@ export function accessSections(callerEmail) {
   for (const node of PERMISSION_TREE) {
     if (node.key === 'ask' && !canPulse) continue
     if (!node.isGroup) { sections.push({ key: node.key, label: node.label, groups: [{ key: `${node.key}#g`, label: null, leaves: [{ key: node.key, label: node.label }] }] }); continue }
-    if (node.children.every(c => c.isGroup)) {
+    if (node.children.every(c => c.isGroup) && !node.oneSection) {
       for (const ch of node.children) sections.push({ key: ch.key, label: ch.label, groups: groupsOf(ch).length && ch.children.some(c => c.isGroup) ? groupsOf(ch) : [{ key: `${ch.key}#g`, label: null, leaves: leavesOf(ch) }] })
     } else {
       sections.push({ key: node.key, label: node.label, groups: groupsOf(node) })
     }
   }
   return sections
+}
+
+// user_permissions rows → { user_id: [tab, …] }, read the way the app reads them (the old single Product Cost key
+// shows as the four source chips, so the counts and chips match what that person can open).
+export function permMapOf(rows) {
+  const m = {}
+  for (const p of rows || []) (m[p.user_id] ||= []).push(p.tab)
+  for (const k of Object.keys(m)) m[k] = normalizeTabs(m[k])
+  return m
 }
 
 export const sectionKeys = section => [...new Set(section.groups.flatMap(g => g.leaves.map(l => l.key)))]

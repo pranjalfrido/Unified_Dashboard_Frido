@@ -99,7 +99,7 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
         <MovementList rows={monthRows} skus={skus} month={month} partial={cov(month).partial} onRow={r => p.setDrawer({ type: 'sku', row: { ...r, fc: (r.frt || 0) + (r.cha || 0) } })} />
         <ImportVendors rows={monthRows} skus={skus} month={month} vendors={vendors} rangeLabel={rangeL} vendLine={vendLine} onRow={r => p.setDrawer({ type: 'sku', row: { ...r, fc: (r.frt || 0) + (r.cha || 0) } })} />
       </DRow>
-      <DataHealth cards={cards} atStake={atStake} onOpen={p.openGap} extra={[reconCard]} />
+      {!d.gapsHidden && <DataHealth cards={cards} atStake={atStake} onOpen={p.openGap} extra={[reconCard]} />}
     </DeskFrame>
   )
 }

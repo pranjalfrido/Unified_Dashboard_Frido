@@ -35,8 +35,14 @@ export const PERMISSION_TREE = [
           { key: 'ads:cred',      label: 'CRED' },
         ],
       },
+    ],
+  },
+  {
+    // P&L Analytics: its own card with two sub-sections, like Logistics. Group keys are never stored (only leaves).
+    // Channel keys are unchanged. Product Cost has one key per source (it replaced the single 'pnl:product-cost').
+    key: 'pnl', label: 'P&L Analytics', isGroup: true, oneSection: true, children: [
       {
-        key: 'pnl', label: 'P&L Analytics', isGroup: true, children: [
+        key: 'pnl#channel', label: 'Channel-wise P&L', isGroup: true, children: [
           { key: 'pnl:all',           label: 'Overall' },
           { key: 'pnl:shopify',       label: 'D2C' },
           { key: 'pnl:ebo',           label: 'EBO' },
@@ -50,9 +56,14 @@ export const PERMISSION_TREE = [
           { key: 'pnl:myntra',        label: 'Myntra' },
           { key: 'pnl:international', label: 'International' },
           { key: 'pnl:offline',       label: 'Offline Sales' },
-          // P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md). Admins always have it. In production the API
-          // (/api/product-cost) is admin-only until a rule is added in api/_permissionMap.js.
-          { key: 'pnl:product-cost',  label: 'Product Cost Analysis' },
+        ],
+      },
+      {
+        key: 'pnl#product-cost', label: 'Product Cost Analysis', isGroup: true, children: [
+          { key: 'pnl:product-cost:overall',  label: 'Overall' },
+          { key: 'pnl:product-cost:domestic', label: 'Domestic' },
+          { key: 'pnl:product-cost:import',   label: 'Import' },
+          { key: 'pnl:product-cost:inhouse',  label: 'In-house' },
         ],
       },
     ],
@@ -105,6 +116,30 @@ export const PERMISSION_TREE = [
     ],
   },
 ]
+
+// ── P&L access (one place for the app, the profile pages and the tests; api/_permissionMap.js and api/product-cost.js
+// keep their own copy because they import nothing from src, and a test checks the copies match) ──
+export const PNL_CHANNEL_KEYS = ['pnl:all', 'pnl:shopify', 'pnl:ebo', 'pnl:amazon', 'pnl:flipkart', 'pnl:blinkit', 'pnl:cred', 'pnl:firstcry', 'pnl:instamart', 'pnl:zepto', 'pnl:myntra', 'pnl:international', 'pnl:offline']
+export const PC_SOURCES = ['overall', 'domestic', 'import', 'inhouse']
+export const PC_KEYS = PC_SOURCES.map(s => `pnl:product-cost:${s}`)
+// The single key used before the per-source keys. Nobody held it in production (read 4 Dec 2026); if anyone still
+// does, it stands for all four sources.
+export const PC_LEGACY_KEY = 'pnl:product-cost'
+// Stored keys as the app reads them: the old Product Cost key becomes the four source keys. Nothing else changes; a
+// group key such as 'pnl' grants nothing here. null stays null.
+export function normalizeTabs(tabs) {
+  if (!Array.isArray(tabs) || !tabs.includes(PC_LEGACY_KEY)) return tabs
+  return [...new Set([...tabs.filter(k => k !== PC_LEGACY_KEY), ...PC_KEYS])]
+}
+// Channel-wise P&L: any channel key (null = everything, as for every other page).
+export const hasPnlChannelAccess = tabs => !tabs || PNL_CHANNEL_KEYS.some(k => tabs.includes(k))
+// Product Cost sources this person may open: admins all four; anyone else only the sources granted explicitly
+// (null tabs and group keys grant none).
+export function productCostSources({ isAdmin = false, tabs } = {}) {
+  if (isAdmin) return [...PC_SOURCES]
+  const t = normalizeTabs(tabs) || []
+  return PC_SOURCES.filter(s => t.includes(`pnl:product-cost:${s}`))
+}
 
 export function hasPermission(allowedTabs, key) {
   if (!allowedTabs) return true
