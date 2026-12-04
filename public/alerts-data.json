@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-04T04:07:55.084Z",
+  "generatedAt": "2026-12-04T05:08:25.504Z",
   "logistics": {
     "windowStart": "2026-11-13",
     "windowEnd": "2026-11-19",
     "rangeLabel": "Orders 13–19 Nov",
     "total": 38837,
-    "delivered": 34302,
-    "rto": 4057,
-    "deliveryPct": 88.32,
-    "rtoPct": 10.45,
+    "delivered": 34305,
+    "rto": 4078,
+    "deliveryPct": 88.33,
+    "rtoPct": 10.5,
     "slaBreachPct": 16.18,
     "slaBreachAvailable": true
   },
@@ -16,39 +16,43 @@
     "windowStart": "2026-11-14",
     "windowEnd": "2026-11-20",
     "rangeLabel": "Orders 14–20 Nov",
-    "gross": 63524498.93999961,
-    "cancelPct": 5.01,
-    "rtoPct": 9.52,
-    "cirPct": 5.84,
-    "exchangePct": 5.92,
-    "totalReturnPct": 20.37
+    "gross": 63524498.93999962,
+    "cancelPct": 5.06,
+    "rtoPct": 9.62,
+    "cirPct": 5.85,
+    "exchangePct": 5.95,
+    "totalReturnPct": 20.53
   },
   "zeroOrders": {
     "date": "2026-12-03",
     "ordersByChannel": {
       "Shopify": {
-        "date": "2026-12-03",
-        "orders": 3436
+        "date": "2026-12-04",
+        "orders": 791
       },
       "Amazon": {
-        "date": "2026-12-03",
-        "orders": 221
+        "date": "2026-12-04",
+        "orders": 184
+      },
+      "Flipkart": {
+        "date": "2026-12-01",
+        "orders": 341
       },
       "Blinkit": {
         "date": "2026-12-02",
         "orders": 257
       },
       "Zepto": {
-        "date": "2026-12-03",
+        "date": "2026-12-04",
         "orders": 4
       },
       "Instamart": {
-        "date": "2026-12-02",
-        "orders": 41
+        "date": "2026-12-03",
+        "orders": 36
       },
       "Myntra": {
-        "date": "2026-12-01",
-        "orders": 259
+        "date": "2026-12-02",
+        "orders": 264
       }
     },
     "zeroChannels": []
@@ -57,9 +61,9 @@
     "windowStart": "2026-11-14",
     "windowEnd": "2026-11-20",
     "rangeLabel": "Orders 14–20 Nov",
-    "netRevenue": 44845747,
+    "netRevenue": 44751949,
     "cogsPct": 37.11,
-    "sndPct": 17.89,
-    "cm1Pct": 45
+    "sndPct": 17.94,
+    "cm1Pct": 44.95
   }
 }
