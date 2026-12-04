@@ -51,7 +51,7 @@ export default function ProductCostPage({ sub, onSub, onCtrl }) {
   const onInfo = useCallback((src, n, at) => { setCounts(c => (c[src] === n ? c : { ...c, [src]: n })); setCalcAt(at || null) }, [])
   // Top bar month picker (laptop) / phone header (sub-tabs, month pill, filter icon): handed to App.jsx.
   const filterCount = hdr?.count || 0, strip = hdr?.strip || null
-  useEffect(() => { onCtrl?.({ months, value, onApply, sub: tab, onSub: go, openMonths, openFilters: tab === 'inhouse' ? null : openFilters, filterCount, strip, menu: [], menuNote: PREVIEW_INFO, calculatedAt: calcAt }) }, [onCtrl, months, value, onApply, tab, go, openMonths, openFilters, filterCount, strip, calcAt])
+  useEffect(() => { onCtrl?.({ months, value, onApply, sub: tab, onSub: go, openMonths, openFilters: tab === 'inhouse' ? null : openFilters, filterCount, strip, menu: [], menuNote: PREVIEW_INFO, calculatedAt: calcAt, narrow: bp.width < 375 }) }, [onCtrl, months, value, onApply, tab, go, openMonths, openFilters, filterCount, strip, calcAt, bp.width])
   useEffect(() => () => onCtrl?.(null), [onCtrl])
   const view = { range, onEnd: setDataEnd, tab, onSub: go, counts, onInfo }
   if (tab === 'inhouse' && !phone) return <DeskMessage tab={tab} onSub={go} counts={counts} text={<><b style={{ color: TK.ink }}>In-house: not available yet.</b> Products made in-house (raw material + conversion cost) come in Phase 3.</>} />

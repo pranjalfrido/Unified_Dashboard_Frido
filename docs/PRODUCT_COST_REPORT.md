@@ -1307,3 +1307,27 @@ Display only, fixture / read-only harness, no BigQuery, nothing written, not pus
 - `m-sheet-sku-imp-top` / `m-sheet-sku-imp-ships`: the import SKU sheet, top and scrolled to shipments, with one opened.
 
 These replace the older `m-overall-390-sheet-sku.png`, which shows the previous layout.
+
+### Final phone polish (4 Dec 2026)
+1. **SKU sheet 6-month COGS trend** is now a phone chart in the build-up colours:
+   - goods dark green, duty mid green, freight + CHA light green, packaging pale green, direct exp amber-gold;
+   - no blue, no axes or grid, whole-rupee COGS above each column, month labels under them (11 px);
+   - legend only for the parts present.
+
+   The laptop drawer keeps its own chart. The other phone charts (trend card, build-up bar) already use the greens.
+2. **Purchase lines:** when every line has the same Tally name, it is shown once in grey under the heading and dropped from the rows. When the names differ, each row keeps its own.
+3. **Whole rupees** in the build-up legend (Freight + CHA ₹294), in the sub-category and SKU sheets. Purchase rates keep paise only when they have them.
+4. **Header below 375 px:** the grey view label next to "Product Cost ▾" is hidden, because the chip row shows it. `ProductCostPage` passes `narrow` to the header, so the shared header component is unchanged.
+
+**Decision:** the stat tiles (COGS / unit, ASP) and "P&L COGS today" keep paise, as on the laptop tiles. Only the build-up legend values were rounded.
+
+**Checks**
+- **Phone checklist:** 70/70.
+- **Re-takes + sheet checks:** 17/17 at both 390 and 360.
+- **Laptop vs `c1813a30`:** 10/10 pixel-identical. The first run of overall-1920 caught the KPI loading race on the after side; the re-run was identical.
+- **Tests:** 213/213.
+- **Build / lint:** pass / clean; App.jsx still 379 problems, none new.
+
+**Screenshots:**
+- `m-sheet-sku-dom-lines` and `m-sheet-sku-dom-trend`, `m-sheet-sku-imp-ships` and `m-sheet-sku-imp-trend` (each `-390` / `-360`);
+- `m-overall-360x740-first.png` (no view label), and `m-overall-375x667-first.png` (label shown).

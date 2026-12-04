@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { monthLabel, basisOf, packBasisLabel, bandLabel, aspInfo } from './productCostViews.js'
 import { unit, total, fmtDate, signedPct } from './productCostFmt.js'
 import { useApi, RULE } from './pcDetailApi.js'
-import { Trend } from './ProductCostDetail.jsx'
 import { CogsPill, SectionHead, BuildUp, Codes } from './pcPhoneKit.jsx'
-import { M, AMBER, AMBER_BG, GOOD, GOOD_BG, BAD, BAD_BG, NUMS, nSkus, rupee, rate, buildUpOf } from './pcPhoneData.js'
+import { M, AMBER, AMBER_BG, GOOD, GOOD_BG, BAD, BAD_BG, NUMS, nSkus, rupee, rate, buildUpOf, BUILD_COLORS } from './pcPhoneData.js'
 
 // Product Cost phone view: the SKU cost row and the SKU sheet (path line + phone layout of the laptop drawer's content).
 // Display only: same figures as the laptop drawer (ProductCostDetail.jsx), laid out as rows instead of tables.
@@ -77,11 +76,14 @@ const SHIP = { complete: [GOOD, GOOD_BG, 'Complete'], pending: [AMBER, AMBER_BG,
 function Lines({ data, overall }) {
   const lines = data.lines?.length ? data.lines : data.sourceLines || []
   if (!lines.length && overall) return null
+  // One Tally name for every line: shown once under the heading instead of on each row.
+  const common = lines.length && lines[0].name && lines.every(l => l.name === lines[0].name) ? lines[0].name : null
   return (
     <div id="pcm-lines">
       <SectionHead>{overall ? 'Domestic purchase lines' : 'Purchase lines'}</SectionHead>
       {!data.lines?.length && data.sourceMonth && <div style={{ ...grey, marginTop: 2 }}>None this month, rate carried from {monthLabel(data.sourceMonth)}</div>}
-      {lines.map((l, i) => <DRow key={i} l1={[fmtDate(l.date), l.voucher].filter(Boolean).join(' · ')} l2={l.vendor} l3={l.name}
+      {common && <div className="pcm-tally" style={{ ...grey, marginTop: 2 }}>{common}</div>}
+      {lines.map((l, i) => <DRow key={i} l1={[fmtDate(l.date), l.voucher].filter(Boolean).join(' · ')} l2={l.vendor} l3={common ? null : l.name}
         r1={total(l.value)} r2={`${l.qty.toLocaleString('en-IN')} × ${rate(l.rate)}`} last={i === lines.length - 1} />)}
       {!lines.length && <div style={{ ...grey, padding: '8px 0' }}>No purchase lines.</div>}
     </div>
@@ -132,6 +134,40 @@ function Bom({ bom }) {
   )
 }
 
+// 6-month COGS per unit: stacked columns in the build-up colours, ₹ (whole) above each, month under it; no axes.
+const TREND_PARTS = [['product', 'Goods', BUILD_COLORS.goods], ['duty', 'Duty', BUILD_COLORS.duty], ['fc', 'Freight + CHA', BUILD_COLORS.fc], ['packaging', 'Packaging', BUILD_COLORS.pack], ['dexp', 'Direct exp', BUILD_COLORS.dexp]]
+const BAR_H = 110
+function PhoneTrend({ trend }) {
+  if (!trend.length) return null
+  const val = (t, k) => Number(t[k]) || 0
+  const has = t => t.product != null
+  const sum = t => TREND_PARTS.reduce((a, [k]) => a + val(t, k), 0)
+  const max = Math.max(...trend.filter(has).map(sum), 0) || 1
+  const used = TREND_PARTS.filter(([k]) => trend.some(t => val(t, k) > 0))
+  const cols = { display: 'grid', gridTemplateColumns: `repeat(${trend.length}, minmax(0,1fr))`, gap: 6 }
+  return (
+    <div className="pcm-trend">
+      <SectionHead>6-month COGS trend · per unit</SectionHead>
+      <div role="img" aria-label={trend.map(t => `${monthLabel(t.m)} ${has(t) ? rupee(t.cogs ?? sum(t)) : 'no cost'}`).join(', ')} style={{ ...cols, alignItems: 'end', marginTop: 8 }}>
+        {trend.map(t => (
+          <div key={t.m} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', minWidth: 0, height: BAR_H + 18 }}>
+            <span style={{ fontSize: 11, lineHeight: '14px', color: M.muted, textAlign: 'center', whiteSpace: 'nowrap', marginBottom: 3, ...NUMS }}>{has(t) ? rupee(t.cogs ?? sum(t)) : '—'}</span>
+            <div style={{ display: 'flex', flexDirection: 'column-reverse', height: has(t) ? Math.max(2, Math.round((sum(t) / max) * BAR_H)) : 0, borderRadius: '4px 4px 0 0', overflow: 'hidden' }}>
+              {has(t) && used.map(([k, , c]) => <div key={k} style={{ flex: `0 0 ${(val(t, k) / (sum(t) || 1)) * 100}%`, background: c }} />)}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{ ...cols, borderTop: `1px solid ${M.line}`, paddingTop: 4 }}>
+        {trend.map(t => <span key={t.m} style={{ fontSize: 11, color: M.muted, textAlign: 'center', whiteSpace: 'nowrap' }}>{monthLabel(t.m)}</span>)}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px 12px', fontSize: 12, color: '#3d4642', marginTop: 8 }}>
+        {used.map(([k, l, c]) => <span key={k} style={{ whiteSpace: 'nowrap' }}><b style={{ color: c }} aria-hidden="true">■</b> {l}</span>)}
+      </div>
+    </div>
+  )
+}
+
 const chip = { display: 'inline-block', fontSize: 12, fontWeight: 600, lineHeight: '18px', color: '#3d4642', background: '#eceae6', borderRadius: 999, padding: '1px 8px', whiteSpace: 'nowrap' }
 
 // SKU sheet body below the stat tiles: build-up (basis chips, bar, P&L COGS today), then purchase lines / shipments,
@@ -157,7 +193,7 @@ export function SkuPhoneDetail({ source, sku, month, row, skuInfo }) {
         {source !== 'domestic' && <Shipments data={data} />}
         {source !== 'import' && <Lines data={data} overall={source === 'overall'} />}
         <Bom bom={data.bom || []} />
-        <div style={{ marginTop: 14 }}><Trend trend={data.trend || []} /></div>
+        <PhoneTrend trend={data.trend || []} />
       </>}
     </div>
   )

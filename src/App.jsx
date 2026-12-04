@@ -5162,7 +5162,8 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       // from the page (pcCtrl); the sources as chips (In-house faded until it exists); the "Filtered:" strip.
       const pc = pcCtrl
       const srcChips = [{ id: 'overall', label: 'Overall' }, { id: 'domestic', label: 'Domestic' }, { id: 'import', label: 'Import' }, { id: 'inhouse', label: 'In-house', dim: true }]
-      return H({ title: 'Product Cost', sub: srcChips.find(c => c.id === (pc?.sub || 'overall'))?.label, switcher: pnlSwitcher('product-cost'),
+      // Below 375 px the view label next to the title is dropped: the chip row already shows it.
+      return H({ title: 'Product Cost', sub: pc?.narrow ? undefined : srcChips.find(c => c.id === (pc?.sub || 'overall'))?.label, switcher: pnlSwitcher('product-cost'),
         // Compact pill ("Apr–Oct") so "Product Cost ▾  Overall" fits; other ranges as Logistics → Cost ("Nov 25 – Feb 26").
         date: pc?.months?.length ? <HeaderMonthPill label={(l => { const m = l.match(/^(\w{3}) – (\w{3}) \d{2}$/); return m ? `${m[1]}–${m[2]}` : l })(monthsLabel(pc.value, pc.months, { short: true }))} onClick={pc.openMonths} /> : null,
         filter: pc?.openFilters ? <HeaderFilterIcon count={pc.filterCount || 0} onClick={pc.openFilters} label="Product cost filters" /> : null,

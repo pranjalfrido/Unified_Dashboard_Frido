@@ -1,5 +1,5 @@
-import { unit, pctTxt } from './productCostFmt.js'
-import { M, AMBER, AMBER_BG, GOOD, GOOD_BG, BAD, BAD_BG, NUMS } from './pcPhoneData.js'
+import { pctTxt } from './productCostFmt.js'
+import { M, AMBER, AMBER_BG, GOOD, GOOD_BG, BAD, BAD_BG, NUMS, rupee } from './pcPhoneData.js'
 
 // Product Cost phone view (< 1024 px): small building blocks laid out like Inventory → Inventory cost on a phone
 // (docs/product-cost/mockup/mobile-*.dc.html; MOBILE_DESIGN_SYSTEM.md §1 tokens via C.m). Display only: every figure is
@@ -83,18 +83,18 @@ export function ShowAll({ children, onClick }) {
   )
 }
 
-// COGS build-up per unit: one stacked bar + a 2-column legend. parts: [[label, ₹/unit, colour]].
+// COGS build-up per unit: one stacked bar + a 2-column legend (whole rupees). parts: [[label, ₹/unit, colour]].
 export function BuildUp({ parts }) {
   const list = parts.filter(p => p[1] > 0)
   const sum = list.reduce((a, p) => a + p[1], 0)
   if (!sum) return <div style={{ fontSize: 12.5, color: M.muted }}>No cost for this month.</div>
   return (
     <div>
-      <div role="img" aria-label={list.map(p => `${p[0]} ${unit(p[1])}`).join(', ')} style={{ display: 'flex', height: 12, borderRadius: 6, overflow: 'hidden', background: M.line }}>
+      <div role="img" aria-label={list.map(p => `${p[0]} ${rupee(p[1])}`).join(', ')} style={{ display: 'flex', height: 12, borderRadius: 6, overflow: 'hidden', background: M.line }}>
         {list.map(p => <div key={p[0]} style={{ width: `${(p[1] / sum) * 100}%`, background: p[2] }} />)}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: '3px 12px', fontSize: 12.5, color: '#3d4642', margin: '8px 0 0', ...NUMS }}>
-        {list.map(p => <span key={p[0]} style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><b style={{ color: p[2] }} aria-hidden="true">■</b> {p[0]} {unit(p[1])}</span>)}
+        {list.map(p => <span key={p[0]} style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><b style={{ color: p[2] }} aria-hidden="true">■</b> {p[0]} {rupee(p[1])}</span>)}
       </div>
     </div>
   )

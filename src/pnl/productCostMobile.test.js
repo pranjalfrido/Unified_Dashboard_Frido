@@ -230,7 +230,7 @@ describe('Product Cost on a phone', () => {
   })
   const NB = String.fromCharCode(160)
   it('SKU sheet: one path line "‹ Category › Sub-category · …" as the back link; purchase lines as phone rows; build-up chips + P&L COGS line, no "Margin:" sentence', async () => {
-    globalThis.__pcDetail = { trend: [], bom: [], sourceLines: [], shipments: [], lines: [{ date: '2026-10-03', voucher: 'PV-101', vendor: 'Acme Traders', name: 'Tally line name', qty: 336, rate: 270, value: 90720 }] }
+    globalThis.__pcDetail = { trend: [], bom: [], sourceLines: [], shipments: [], lines: [{ date: '2026-10-03', voucher: 'PV-101', vendor: 'Acme Traders', name: 'Tally line name', qty: 336, rate: 270, value: 90720 }, { date: '2026-10-09', voucher: 'PV-102', vendor: 'Beta Co', name: 'Other Tally name', qty: 10, rate: 269.5, value: 2695 }] }
     const { el, root } = await render('domestic')
     await act(async () => { el.querySelector('#pc-skus .pcm-row').click() })
     await settle()
@@ -249,9 +249,36 @@ describe('Product Cost on a phone', () => {
     expect(text(ln)).toContain('Acme Traders')
     expect(text(ln)).toContain('Tally line name')
     expect(text(ln)).toContain('336 × ₹270')
+    expect(text(dlg.querySelectorAll('#pcm-lines .pcm-drow')[1])).toContain('10 × ₹269.50') // paise kept when the rate has them
+    expect(dlg.querySelector('.pcm-tally')).toBeNull() // names differ: per row
     expect(dlg.querySelector('table')).toBeNull() // no laptop table above the trend
     await act(async () => { path.click() })
     expect(document.querySelector('[role=dialog]').getAttribute('aria-label')).toBe(subName)
+    delete globalThis.__pcDetail
+    act(() => root.unmount())
+  })
+  it('SKU sheet: one Tally name for all lines shown once under the heading; build-up in whole rupees; trend in the build-up greens, no axes', async () => {
+    const line = { vendor: 'Acme Traders', name: 'Same Tally name', qty: 5, rate: 100, value: 500 }
+    globalThis.__pcDetail = { bom: [], sourceLines: [], shipments: [], lines: [{ ...line, date: '2026-10-03', voucher: 'PV-1' }, { ...line, date: '2026-10-04', voucher: 'PV-2' }],
+      trend: [{ m: '2026-05', product: null }, { m: '2026-06', product: 250.4, duty: 20, fc: 23.6, packaging: 4, dexp: 21.5, cogs: 319.5 }] }
+    const { el, root } = await render('domestic')
+    await act(async () => { el.querySelector('#pc-skus .pcm-row').click() })
+    await settle()
+    await act(async () => { document.querySelector('[role=dialog] .pcm-cost').click() })
+    await settle(); await settle()
+    const dlg = document.querySelector('[role=dialog]')
+    expect(text(dlg.querySelector('.pcm-tally'))).toBe('Same Tally name')
+    expect(text(dlg).split('Same Tally name').length - 1).toBe(1)
+    const legend = [...dlg.querySelectorAll('[role=img]')][0].parentElement.textContent
+    expect(legend).not.toMatch(/₹[\d,]+\.\d\d/) // build-up legend: whole rupees
+    const tr = dlg.querySelector('.pcm-trend')
+    expect(tr.querySelector('svg')).toBeNull() // no chart axes
+    expect(text(tr)).toContain('₹320') // whole-rupee COGS above the column
+    for (const l of ['Goods', 'Duty', 'Freight + CHA', 'Packaging', 'Direct exp']) expect(text(tr)).toContain(l)
+    const colours = [...tr.querySelectorAll('div[style*="background"]')].map(d => d.style.background)
+    expect(colours.length).toBe(5)
+    const blueish = c => { const [r, g, b] = (c.match(/\d+/g) || []).map(Number); return b > r && b > g }
+    expect(colours.filter(blueish)).toEqual([]) // no blue: greens + amber-gold only
     delete globalThis.__pcDetail
     act(() => root.unmount())
   })
