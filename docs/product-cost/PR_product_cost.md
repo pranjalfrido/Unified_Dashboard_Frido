@@ -1,6 +1,6 @@
 # P&L → Product Cost Analysis (preview), per-source access, background-request gating
 
-Branch `feat/product-cost-analysis` → `main`. 45 commits on `origin/main` `9b8fd8a1` (rebased 4 Dec 2026), 52 files.
+Branch `feat/product-cost-analysis` → `main`. 47 commits on `origin/main` `2d1a8cf4` (rebased 4 Dec 2026, after the date fix #102), 55 files.
 **Display only:** the P&L still uses `product_cogs_monthly`; nothing here changes a P&L number, and the P&L
 before/after below is identical.
 
@@ -45,7 +45,7 @@ Details: `docs/product-cost/RELEASE_CHECKS.md`, `docs/PNL_ACCESS_REPORT.md`, `do
 | Check | Result |
 |---|---|
 | Unit tests | 241 / 241 |
-| Build, lint (changed files) | pass, clean. `App.jsx`: 379 problems, the same as main. |
+| Build, lint (changed files) | pass; no new lint problems. `App.jsx` 379, `ProfilePage.jsx` 7, `inventory/theme.jsx` 9, `profileShared.js` 1: the same as main. |
 | Middleware permission check | ALL PASS (48 routes / files), incl. Product Cost per source |
 | 45 real users, before / after access (read-only, in memory) | 0 differences |
 | P&L before / after, 1–30 Nov 2026, Overall / D2C / Amazon | 1,003 / 2,648 / 2,183 figures identical |
@@ -86,4 +86,6 @@ Details: `docs/product-cost/RELEASE_CHECKS.md`, `docs/PNL_ACCESS_REPORT.md`, `do
 - Mapping fixes: FR-CNCBCW-B1, AWS shoes, FR-SRM-R1.
 - Five Toe Socks June shipment charges.
 - The March 2026 import export.
-- The date fix (`fix/purchase-date-ist`) is a separate PR; see `PR_date_fix.md` for `PARSER_DATE_FIX_AT`.
+- Date fix: done. #102 went live 4 Dec 06:36:58 UTC; the three ledgers were restored with the Tally dates (every
+  stored voucher checked against the Tally exports), and `PARSER_DATE_FIX_AT = '2026-12-04T06:36:58Z'`, so no row is
+  shifted.
