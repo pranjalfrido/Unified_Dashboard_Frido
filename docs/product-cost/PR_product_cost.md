@@ -61,7 +61,7 @@ Details: `docs/product-cost/RELEASE_CHECKS.md`, `docs/PNL_ACCESS_REPORT.md`, `do
 
 ## What to watch after the deploy
 - **Vercel logs for `/api/product-cost`:**
-  - response time: first load per source ~10–20 s while the 10-minute cache warms;
+  - response time: the first load per source is the slow one (the 10-minute cache warms); later loads are cached;
   - 4.5 MB response limit: summaries are end-month only;
   - memory.
 - **Would-deny log** (`/api/permission-denials`, admins): no new denials on `/api/bq`, `pnl-data*.json`,
