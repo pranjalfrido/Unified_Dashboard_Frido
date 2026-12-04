@@ -39,6 +39,7 @@ import CourierAllocationPage from './CourierAllocationPage.jsx'
 import CnReceivedPage from './cn/CnReceivedPage.jsx'
 import { supabase } from './supabase.js'
 import { hasPermission, normalizeTabs, productCostSources, PC_KEYS } from './permissionTree.js'
+import { wantsSalesData, wantsAlerts, isRefused } from './fetchGate.js'
 import PnLPage from './pnl/PnLPage.jsx'
 import ProductCostPage from './pnl/ProductCostPage.jsx'
 import { pnlPagesFor } from './pnl/pnlPages.js'
@@ -20826,7 +20827,9 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // scripts/generate-alerts-cache.mjs — never the viewer's own selected date range. Fetched once on
   // mount; _alertsTick just forces computeCombinedAlerts' useMemo to re-run once it resolves.
   const [_alertsTick, _setAlertsTick] = useState(0)
-  useEffect(() => { Promise.all([loadAlertsCache(), loadAlertsPhase2()]).finally(() => _setAlertsTick(t => t + 1)) }, [])
+  // Not for someone whose only keys are Product Cost keys: no alert covers that page (src/fetchGate.js).
+  const alertsWanted = wantsAlerts({ isAdmin: !!profile?.is_admin, tabs: allowedTabs })
+  useEffect(() => { if (!alertsWanted) return; Promise.all([loadAlertsCache(), loadAlertsPhase2()]).finally(() => _setAlertsTick(t => t + 1)) }, [alertsWanted])
   const [overviewCustData, setOverviewCustData] = useState(null)
   const [adsCache, setAdsCache] = useState(null)
   const [adsCachedChMap, setAdsCachedChMap] = useState(null)
@@ -21086,7 +21089,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
 
     try {
       const res = await authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      if (!res.ok) throw new Error(`API error ${res.status}: ${await res.text()}`)
+      if (!res.ok) throw Object.assign(new Error(`API error ${res.status}: ${await res.text()}`), { status: res.status })
       const json = await res.json()
       const next = json.source === 'postgres-aggregated' ? json : (json.totalRev !== undefined ? json : (json.rows || []))
       // Cached under its own key even if superseded (e.g. a page switch re-issued fetchData while
@@ -21105,6 +21108,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         // Real error always goes to the console for debugging (e.g. "Failed to fetch" from a
         // Hobby-plan 60s function timeout on a long date range looks identical to any other
         // network failure in the UI string, so the console is where this gets diagnosed).
+        // A refused request (403) is not an error to show: no red banner, the page just has no sales data.
+        if (isRefused(e)) { console.warn('[fetchData] /api/bq refused (no access):', e.message); setRawFor(null, null); return }
         console.error('[fetchData] /api/bq failed:', e)
         const longRange = (Date.parse(end) - Date.parse(start)) / 86400000 > 90
         setError(longRange
@@ -21183,7 +21188,9 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       // (actually needed) BigQuery queries for the same rate-limited concurrency slots. Topnav's
       // MobileSalesFilterPanel also receives `data` as its fallback-branch prop but never reads
       // it (confirmed: zero `salesData.` dereferences in that component) — not a 6th dependency.
-      if (['overview', 'sales', 'pnl', 'ads', 'intelligence'].includes(page)) {
+      // …and only when this person can open that page with its data (src/fetchGate.js): P&L needs a channel key, so a
+      // Product-Cost-only person never sends it (the server would refuse it).
+      if (wantsSalesData(page, { overview: !allowedTabs || allowedTabs.includes('overview'), sales: hasSalesAccess(allowedTabs), ads: hasAdsAccess(allowedTabs), pnl: hasPnlAccess(allowedTabs) })) {
         fetchData(start, end, extra)
       }
       // Logistics summary for Overview tab — LIVE query against the page's own selected/maturity-

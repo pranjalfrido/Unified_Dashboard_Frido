@@ -112,3 +112,61 @@ The full user list and the per-user before / after table are in the main-folder 
   `PULSE_PLAYBOOK.md` / `PULSE_METRICS.md`.
 - `docs/pulse_test_set.csv`: one question from a Product-Cost-only user asking for channel P&L, which must be refused.
 - Then a **canary redeploy of NavAI** (merging to main does not redeploy the connector).
+
+## Background requests (4 Dec 2026, follow-up)
+**Problem.** A Product-Cost-only (Domestic) user on `/pnl/all` sent `/api/bq`, `/sales-data.json`,
+`/sales-data-lastmonth.json` and `/api/alerts`. Every one was attributed to `silentUpdate.js:141`, but that is only the
+fetch wrapper every request passes through. The real callers, taken from the initiator stacks:
+- the first-load sales fetch in `App.jsx`, which fired for page `pnl` without checking for a channel key;
+- the alerts bell's load in `App.jsx` (mount effect).
+
+**Fix** (`src/fetchGate.js`, used in `App.jsx`):
+- **Sales query:** it is sent only when the person can open that page with its data, using the sidebar's checks: P&L
+  needs a channel key, and Sales, Ads and Overview need their own access. Customer Intelligence is unchanged (see
+  decisions).
+- **Alerts:** `/api/alerts` is not asked for when every key the person holds is a Product Cost key. No alert covers
+  Product Cost. Everyone else asks exactly as before.
+- **Red banner:** a refused request (403) never shows it. It is logged with `console.warn`. Network errors, 5xx and
+  timeouts still show.
+- **No permission was widened.**
+
+**Network log** (Chrome DevTools protocol, every request with its initiator; local stand-in with invented users):
+- **Branch vs `origin/main` (`9b8fd8a1`):** each request is checked against the production rule (`requirementFor` +
+  `isAllowed`, the middleware's own).
+- **Left out:** local-only artefacts. Those are Vite serving `/api/_*.js` source modules, and the browser's `OPTIONS`
+  preflights to the local API on another port; production is same-origin, so it sends no preflight.
+
+| User (keys) | Page | Requests on this branch (all allowed by the production rule) | vs main |
+|---|---|---|---|
+| Domestic only (`pnl:product-cost:domestic`) | `/` and `/pnl/all` | `presence` beat (self) · `feedback` badge (self) · `product-cost {source: domestic}` and `{…, action: rows}` (`pnl:product-cost:domestic`) | `/api/bq`, `sales-data*.json` and `/api/alerts` are no longer sent. 0 refused, no banner, **0 console errors** |
+| Channel only (`pnl:all`, `pnl:amazon`) | `/` | presence (self) · feedback (self) · alerts (any) · `sales-data.json` (pnl-channel) · `pnl-data-lastmonth.json` (pnl-channel) · `bq` fast (pnl-channel) | **identical** |
+| Channel only | `/pnl/all` | the same, plus `pnl-data.json` (pnl-channel) | **identical** |
+| Inventory only (`inventory`, `:detail`, `:sales`, `:inward`) | `/` and `/inventory` | presence · feedback · alerts (any) · `sales-alloc-data.json`, `inv-data-7d.json` (inventory*) · `oos-data.json` (inventory*) · `inventory` (inventory*) | **identical** |
+| Admin | `/overview` | presence list + beat · feedback · alerts · `logistics-data.json` · `sales-data.json` · `customer-data.json` · `oos-data.json` · `pnl-data-lastmonth.json` · `logistics` · `customer` · `sales-alloc-data.json` · `inv-data-7d.json` · `return-analysis-data.json` · `bq` fast · `ads-data.json` (admin passes all) | **identical** |
+| Admin | `/pnl/all` | presence · feedback · alerts · logistics / sales / customer / oos / `pnl-data` / `pnl-data-lastmonth` / return-analysis / `inv-data-7d` / ads data files · `bq` fast | **identical** |
+| Admin | `/pnl/product-cost/overall` | as `/pnl/all`, plus `product-cost {source: overall}` and `{…, action: rows}` | main has no Product Cost page; otherwise identical |
+
+Full per-request logs (method, path, body, the rule that allows it, caller) are in the main-folder copy
+(`docs/product-cost/net/`).
+
+**The console errors for the Domestic-only user** (5 in my run, 7 in yours; the count grows with time):
+- **The four "Failed to load resource: 503":** `presence` beat, `feedback` badge, `alerts` and `bq`.
+  - The local preview's API served only `/api/product-cost` and answered everything else 503. Production serves
+    presence and feedback (both "self").
+  - The stand-in now answers presence and feedback, and alerts and bq are no longer sent.
+- **"[fetchData] /api/bq failed":** gone, because the request is no longer sent.
+- **The extra errors in your run:** repeats of the presence beat 503 (it beats every ~20 s), which explains the 7
+  vs 5.
+- **Now: 0 console errors.** The channel-only, inventory-only and admin users still show the stand-in's 503s for data
+  it doesn't serve (`bq`, `inventory`, `logistics`, `customer`, alerts). The same 503s appear on main; they are
+  harness-only.
+
+**Tests:** `src/fetchGate.test.js` (7): the sales data gate per page, alerts for Product-Cost-only vs everyone else,
+refused vs real errors, and the production rule refusing those requests for a Product-Cost-only key.
+
+**Decisions taken without Suraj**
+- Customer Intelligence still sends `/api/bq` as on main. It reads `data.orders`, but the map allows `/api/bq` only for
+  overview / sales / ads / pnl-channel. That mismatch predates this work; it is left as is and noted here.
+- A member with **no keys at all** no longer asks for alerts (`any` refuses them anyway).
+- An admin on Product Cost still loads the channel P&L data, as on main. It is unused on that page, but unchanged to
+  keep the admin list identical.
