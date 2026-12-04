@@ -105,6 +105,10 @@ The full user list and the per-user before / after table are in the main-folder 
 - `access-role-*`: the P&L page as the invented Domestic-only and channel-only members.
 
 ## NavAI: what must be updated (before anyone is granted a Product Cost key)
+**Done on branch `fix/navai-product-cost-access` (`bfbfba43`, from `origin/main`, not deployed):** `pageAccess.js`, its
+tests, `ENDPOINT_MAP.md` and test-set questions 112–113. Report and canary steps: `docs/NAVAI_PRODUCT_COST_ACCESS.md`
+on that branch. What it covers:
+
 - `frido-data-connector/lib/pageAccess.js`: every `'pnl:*'` check (`bq`, `pnl-data`, `cogs-monthly`, the
   channel-path rule) must exclude `pnl:product-cost…`, as `pnl-channel` does in `api/_permissionMap.js`.
 - `frido-data-connector/knowledge/ENDPOINT_MAP.md` and `repo-scope.json`: note `/api/product-cost` (per-source keys,
