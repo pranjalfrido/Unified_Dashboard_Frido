@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
-import { authFetch } from '../authFetch.js'
+import { useApi, RULE } from './pcDetailApi.js'
 import { C } from '../utils.js'
 import { monthLabel, basisOf, packBasisLabel, bandLabel, aspInfo } from './productCostViews.js'
 import { unit, total, fmtDate, pctTxt } from './productCostFmt.js'
@@ -8,25 +7,8 @@ import { unit, total, fmtDate, pctTxt } from './productCostFmt.js'
 // Product Cost Analysis drill-down for one SKU and month: COGS build-up (one labelled stacked bar), the margin line,
 // the month's import shipments with linked vouchers and/or domestic purchase lines, the BOM and a 6-month trend.
 // Shown in the laptop drawer and the phone bottom sheet.
-const API = import.meta.env.VITE_API_URL || ''
 const T = { fontSize: 12, color: C.t3 }
 const H = { fontSize: 13, fontWeight: 700, color: C.t1, margin: '0 0 6px' }
-
-const post = body => authFetch(`${API}/api/product-cost`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  .then(r => r.json().then(j => (r.ok ? j : Promise.reject(new Error(j.error || r.status)))))
-
-// Answer stored with its key, so a new request shows "loading" until its own answer arrives.
-function useApi(key, body) {
-  const [state, setState] = useState({ key: null, data: null, error: null })
-  useEffect(() => {
-    if (!key) return
-    let live = true
-    post(body).then(d => live && setState({ key, data: d, error: null }), e => live && setState({ key, data: null, error: e.message }))
-    return () => { live = false }
-  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps -- key covers the body
-  const mine = key && state.key === key
-  return { loading: !!key && !mine, data: mine ? state.data : null, error: mine ? state.error : null }
-}
 
 // One horizontal stacked bar with each part labelled under it.
 export function BuildUpBar({ row, height = 18 }) {
@@ -56,7 +38,6 @@ export function BuildUpBar({ row, height = 18 }) {
 const th = { textAlign: 'left', fontSize: 12, fontWeight: 700, color: C.t3, padding: '6px 8px', borderBottom: `1px solid ${C.border}`, whiteSpace: 'nowrap' }
 const td = { fontSize: 12.5, color: C.t1, padding: '6px 8px', borderBottom: `1px solid ${C.border}`, whiteSpace: 'nowrap' }
 const num = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }
-const RULE = { L1: 'L1 same date', L2: 'L2 nearest', L3: 'L3 before Apr' }
 
 // Linked charge vouchers. Fits the drawer: ledger / voucher / date / flag stack in the first column, rule + days in
 // the second, amounts right-aligned; text wraps, so no column is ever hidden.
@@ -122,7 +103,7 @@ function Lines({ data, overall }) {
   )
 }
 
-function Bom({ bom }) {
+export function Bom({ bom }) {
   return (
     <div>
       <div style={H}>Packaging BOM</div>
@@ -139,7 +120,7 @@ function Bom({ bom }) {
   )
 }
 
-function Trend({ trend }) {
+export function Trend({ trend }) {
   return (
     <div>
       <div style={H}>6-month COGS trend</div>

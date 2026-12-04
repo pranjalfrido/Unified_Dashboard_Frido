@@ -15,10 +15,11 @@ import { monthLabel, addMonths, whereOf, asList, groupTree, movementAll, movemen
 import { unit, total, pctTxt, signedPct, fmtDate, fmtQty } from './productCostFmt.js'
 import { usePcPage } from './usePcPage.js'
 import { useCostSummary, useImportSummary } from './pcSummary.js'
-import { SkuDetail, ShipmentDetail } from './ProductCostDetail.jsx'
+import { ShipmentDetail } from './ProductCostDetail.jsx'
 import { QUICK, PREVIEW_INFO } from './pcDefs.jsx'
-import { CogsPill, Chip, Row, Tile, SectionHead, ShowAll, BuildUp } from './pcPhoneKit.jsx'
-import { M, AMBER, AMBER_BG, AMBER_INK, GOOD, GOOD_BG, BAD, BAD_BG, NUMS, nSkus, signedTotal, pctColor, itemOfGroup, itemOfSku, costLines, buildUpOf } from './pcPhoneData.js'
+import { Chip, Row, Tile, SectionHead, ShowAll, BuildUp, Codes } from './pcPhoneKit.jsx'
+import { CostRow, SkuPath, SkuPhoneDetail } from './pcPhoneSku.jsx'
+import { M, AMBER, AMBER_BG, AMBER_INK, GOOD, GOOD_BG, BAD, BAD_BG, NUMS, nSkus, signedTotal, pctColor, itemOfGroup, itemOfSku, buildUpOf } from './pcPhoneData.js'
 
 // P&L → Product Cost Analysis on phones and tablets (< 1024 px): docs/PRODUCT_COST_MOBILE_PROMPT.md, mockups
 // docs/product-cost/mockup/mobile-1…4, MOBILE_DESIGN_SYSTEM.md. The green header (App.jsx) carries "Product Cost ▾", the
@@ -241,8 +242,8 @@ function AttRow({ a, last, onPick }) {
       style={{ display: 'flex', gap: 10, alignItems: 'flex-start', width: '100%', minHeight: 56, padding: '10px 0', border: 'none', borderBottom: last ? 'none' : `1px solid ${M.line}`, background: 'none', textAlign: 'left', fontFamily: 'var(--font)', color: M.ink, cursor: a.onClick ? 'pointer' : 'default' }}>
       <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', marginTop: 6, flex: 'none', background: TONE_DOT[a.tone] || M.prev }} />
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: 'block', fontSize: M.type.listValue, fontWeight: 600, lineHeight: 1.3 }}>{a.text}</span>
-        <span style={{ display: 'block', fontSize: 12, color: M.muted, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.sub}</span>
+        <span style={{ display: 'block', fontSize: M.type.listValue, fontWeight: 600, lineHeight: 1.3 }}><Codes>{a.text}</Codes></span>
+        <span style={{ display: 'block', fontSize: 12, color: M.muted, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><Codes>{a.sub}</Codes></span>
       </span>
       {a.value && <span style={{ fontSize: M.type.listValue, fontWeight: 700, whiteSpace: 'nowrap', ...NUMS }}>{a.value}</span>}
     </Tag>
@@ -285,7 +286,7 @@ function SkuCost({ ctx }) {
   const partial = p.cov(p.month).partial, prevLabel = mon3(addMonths(p.month, -1))
   const noun = view === 'sub' ? 'sub-categories' : 'SKUs'
   const open = it => (it.kind === 'sub' ? sh.setSheet({ type: 'sub', it }) : sh.setSheet({ type: 'sku', row: it.row }))
-  const row = (it, last) => { const [l1, l2] = costLines(it, { partial, prevLabel }); return <Row key={it.id} name={it.name} line1={l1} line2={l2} value={it.sales ? total(it.sales) : '—'} valueSub="sales 60d" chip={<CogsPill pct={it.pct} />} onClick={() => open(it)} last={last} /> }
+  const row = (it, last) => <CostRow key={it.id} it={it} partial={partial} prevLabel={prevLabel} onClick={() => open(it)} last={last} />
   const chips = (
     <div role="group" aria-label="Filter the SKU list" style={{ display: 'flex', alignItems: 'center', overflowX: 'auto', scrollbarWidth: 'none' }}>
       {CHIPS.map(([k, l]) => <Chip key={k} on={p.chip === k} onClick={() => p.setChip(k)}>{l}</Chip>)}
@@ -515,23 +516,22 @@ function subSheet(ctx, it) {
       <SectionHead>COGS build-up · per unit</SectionHead>
       <div style={{ margin: '6px 0 4px' }}><BuildUp parts={buildUpOf(rowsForBuild, p.skus)} /></div>
       <SectionHead right="by sales 60d">SKUs</SectionHead>
-      {kids.map((k, i) => { const [, l2] = costLines(k, { partial, prevLabel }); return <Row key={k.id} name={k.name} line1={l2} value={k.sales ? total(k.sales) : '—'} chip={<CogsPill pct={k.pct} />} onClick={() => sh.setSheet({ type: 'sku', row: k.row, back: { type: 'sub', it } })} last={i === kids.length - 1} /> })}
+      {kids.map((k, i) => <CostRow key={k.id} it={k} partial={partial} prevLabel={prevLabel} onClick={() => sh.setSheet({ type: 'sku', row: k.row, back: { type: 'sub', it } })} last={i === kids.length - 1} />)}
     </>,
   }
 }
-// SKU sheet: the same stat tiles, then the laptop drawer's content (build-up, margin, purchase lines / shipments, BOM, trend).
+// SKU sheet: path line (back link), the same stat tiles, then the drawer's content as phone rows (pcPhoneSku.jsx).
 function skuSheet(ctx, row, back) {
   const { p, sh, source } = ctx
   const it = itemOfSku(row, p.skus, ctx.d.srcRange, ctx.isAll)
   const r = source === 'import' ? { ...row, fc: (row.frt || 0) + (row.cha || 0) } : row
-  const backName = back?.type === 'sub' ? back.it.name : back?.type === 'mvsub' ? back.x.sub : null
+  const s = p.skus[row.k] || {}
   return {
     title: row.k,
-    subtitle: [whereOf(p.skus[row.k]), it.src, monthLabel(row.m)].filter(Boolean).join(' · '),
+    subtitle: <SkuPath cat={s.cat} sub={s.sub} src={it.src} month={monthLabel(row.m)} onBack={back ? () => sh.setSheet(back) : null} />,
     body: <>
-      {backName && <button type="button" onClick={() => sh.setSheet(back)} style={{ minHeight: 36, padding: 0, margin: '-6px 0 6px', border: 'none', background: 'none', color: M.green, fontSize: 13, fontWeight: 600, fontFamily: 'var(--font)', cursor: 'pointer' }}>‹ {backName}</button>}
       {statTiles(it)}
-      <SkuDetail source={source} sku={row.k} month={row.m} row={r} skuInfo={p.skus[row.k]} />
+      <SkuPhoneDetail source={source} sku={row.k} month={row.m} row={r} skuInfo={s} />
     </>,
   }
 }

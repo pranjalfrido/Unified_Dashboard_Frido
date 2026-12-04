@@ -1260,3 +1260,50 @@ The local preview's API serves only `/api/product-cost`, so the app's own sales 
 - The SKU sheet shows the laptop drawer's purchase-lines table, which wraps a lot at 390 px; it is readable but tight. A phone layout for it (one line per purchase) would be a small follow-up.
 - Chip rows scroll sideways when they don't fit (e.g. "Source ▾" at 390 px), as on Inventory.
 - NavAI: nothing to update. The connector has no Product Cost reference and no metric logic changed; the P&L header change is display only.
+
+### Phone polish round (4 Dec 2026)
+Display only, fixture / read-only harness, no BigQuery, nothing written, not pushed. Laptop unchanged.
+
+1. **SKU cost rows** (page list, "Show all" list, and the SKU list in the sub-category sheet) now have three lines:
+   - name in bold (up to 2 lines) with Sales 60d in bold on the right;
+   - "N SKUs · Category · Source" in grey (SKU level: "Sub-category · Source") with the COGS % pill on the right;
+   - "COGS ₹x · ASP ₹y · ±z% vs Sep" across the full row width, never cut (checked at all six sizes).
+   - The per-row "sales 60d" label is gone, and ₹ on these rows is whole rupees (₹294, ₹811). The card subtitle, the tiles and the totals are unchanged.
+2. **SKU sheet header:** the SKU code, then one grey line "‹ Category › Sub-category · Source · Nov 26". The sub-category shortens with … when the line doesn't fit (checked at 360 and 390), and it is no longer shown twice. Opened from a sub-category or movement sheet, the line is the back link.
+3. **Purchase lines and import shipments as phone rows:**
+   - Purchase line: date · voucher / vendor / Tally name (grey, max 2 lines); value in bold and "336 × ₹270" on the right.
+   - Import shipment: invoice · date / vendor / status chip; landed ₹/unit and goods on the right.
+   - Tapping a shipment opens its charge vouchers below it (ledger; voucher · rule · days; ₹ to this SKU), with the qty, $ × rate, duty, freight and CHA line above them.
+   - The packaging BOM uses the same row style. No laptop table is left on the SKU sheet.
+4. **Build-up:**
+   - chips for the cost basis ("Ledger Nov 26" / "Carried from May 26"), "No BOM" and the band, then the bar and its legend;
+   - one line "P&L COGS today ₹315.88 · −8.1%" (the laptop's Current P&L COGS figure);
+   - "Margin: …" sentence dropped.
+5. **SKU codes never break inside a code**, in Needs attention lines, list rows and sheets (each code is kept on one line).
+
+**Decisions taken without Suraj**
+- On purchase lines the bold value is on top and "qty × rate" below it, the same order as every other row (bold value first).
+- A purchase rate keeps paise only when it has them (₹270, ₹269.50). The "whole rupees" rule applies to the SKU cost rows, and the sheets' stat tiles keep paise as on the laptop.
+- The path line is a back link only when there is a sheet to go back to. Opened from a list or Needs attention, it is plain grey text without the ‹.
+- The sub-category's "N > 50%" note is no longer on the row's grey line, because the line is "N SKUs · Category · Source" as asked. The COGS > 50% chip still filters those.
+- The SKU sheet's "Last 60 days: units · revenue" line is dropped. Units sold is a tile, and revenue is the Sales 60d on the row.
+- A packaging basis other than ledger (carried, master, missing) shows as an amber chip, because it was in the laptop heading.
+- Line 3's % change uses a true minus (−1.6%), as on the P&L COGS line.
+- The laptop drawer's fetch code moved to `src/pnl/pcDetailApi.js` so the phone sheet can use it; the drawer is pixel-identical (see Checks).
+
+**Checks**
+| Check | Result |
+|---|---|
+| Phone checklist `mcheck.mjs` (six sizes) | **70 / 70**. New checks: line 3 never cut, and SKU codes never broken across lines. |
+| Re-takes + sheet checks `m2shot.mjs`, 390×844 and 360×740 | **17 / 17** each: no sideways scroll in sheets; path on one line inside the sheet; sub-category once; no "Margin:"; no tables; back link works; no page errors |
+| Laptop before (`c1813a30`) vs after, `lapcmp.mjs` | **10 / 10 pixel-identical**: 4 tabs × 1366 / 1920 first screens, plus the domestic and import SKU drawers at 1366 |
+| Tests | **212 / 212** (4 new phone tests: row lines, SKU sheet path and purchase lines, import shipment rows + charges, code wrap) |
+| Build / lint (changed files) | pass / clean |
+
+**Screenshots** (main folder `docs/product-cost/screens/`, each at `-390` and `-360`):
+- `m-skucost`: the SKU cost card;
+- `m-sheet-sub`: the sub-category sheet, and `m-sheet-sub-skus` scrolled to its SKUs;
+- `m-sheet-sku-dom-top` / `m-sheet-sku-dom-lines`: the domestic SKU sheet, top and scrolled to purchase lines;
+- `m-sheet-sku-imp-top` / `m-sheet-sku-imp-ships`: the import SKU sheet, top and scrolled to shipments, with one opened.
+
+These replace the older `m-overall-390-sheet-sku.png`, which shows the previous layout.

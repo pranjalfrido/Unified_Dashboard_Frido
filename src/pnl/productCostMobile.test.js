@@ -35,7 +35,7 @@ vi.mock('../authFetch.js', () => ({
     const c = calcs[b.source || 'domestic']
     const json = b.action === 'rows' ? cleanNames({ month: b.month, rows: c.rows.filter(r => r.m === b.month), skus: c.skus })
       : b.action === 'gaps' ? cleanNames({ gaps: c.gaps })
-        : b.action === 'detail' ? { trend: [], bom: [], lines: [], sourceLines: [], shipments: [] }
+        : b.action === 'detail' ? (globalThis.__pcDetail || { trend: [], bom: [], lines: [], sourceLines: [], shipments: [] })
           : { ...summaryOf(c, '2026-06'), startMonth: '2026-05', endMonth: '2026-06', source: b.source, loadedAt: '2026-12-03T10:00:00Z' }
     return { ok: true, status: 200, json: async () => json }
   }),
@@ -141,7 +141,7 @@ describe('Product Cost on a phone', () => {
     expect(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1]))).toBe(true)
     expect(el.querySelector('.pc-kpi')).toBeNull() // no laptop parts on a phone
     const phone = phoneTiles(el)
-    const subs = [...el.querySelectorAll('#pc-skus .pcm-row')].slice(0, 5).map(r => [r.children[0].children[0].textContent, r.children[1].children[0].textContent])
+    const subs = [...el.querySelectorAll('#pc-skus .pcm-row')].slice(0, 5).map(r => [r.querySelector('.pcm-name').textContent, r.querySelector('.pcm-val').textContent])
     expect(subs.length).toBeGreaterThan(0)
     // Header handoff: filter count and the "Filtered:" strip (none yet)
     const ctrl = onCtrl.mock.calls.filter(c => c[0]).at(-1)[0]
@@ -207,6 +207,83 @@ describe('Product Cost on a phone', () => {
     await act(async () => { last().strip.onRemove('category') })
     await settle()
     expect(last().filterCount).toBe(0)
+    act(() => root.unmount())
+  })
+  it('SKU cost rows: name + sales 60d, meta + COGS % pill, a full-width third line with whole rupees; no per-row "sales 60d"', async () => {
+    const { el, root } = await render('overall')
+    const rows = [...el.querySelectorAll('#pc-skus .pcm-cost')]
+    expect(rows.length).toBeGreaterThan(0)
+    for (const r of rows) {
+      expect(r.querySelector('.pcm-meta').textContent).toMatch(/^\d[\d,]* SKUs? · /)
+      const l3 = r.querySelector('.pcm-l3')
+      expect(l3.style.gridColumn).toBe('1 / -1')
+      expect(l3.textContent).toMatch(/^COGS (₹[\d,]+|—) · ASP (₹[\d,]+|—)( · [+−]\d+\.\d% vs \w{3})?$/) // no paise
+      expect(r.textContent).not.toContain('sales 60d')
+    }
+    // SKU level: "Sub-category · Source"
+    await act(async () => { [...el.querySelectorAll('#pc-skus [role=tab], #pc-skus button')].find(b => b.textContent === 'SKU').click() })
+    await settle()
+    const sku = el.querySelector('#pc-skus .pcm-cost')
+    expect(sku.querySelector('.pcm-name').textContent).toMatch(/^FR-/)
+    expect(sku.querySelector('.pcm-meta').textContent).not.toMatch(/SKUs/)
+    act(() => root.unmount())
+  })
+  const NB = String.fromCharCode(160)
+  it('SKU sheet: one path line "‹ Category › Sub-category · …" as the back link; purchase lines as phone rows; build-up chips + P&L COGS line, no "Margin:" sentence', async () => {
+    globalThis.__pcDetail = { trend: [], bom: [], sourceLines: [], shipments: [], lines: [{ date: '2026-10-03', voucher: 'PV-101', vendor: 'Acme Traders', name: 'Tally line name', qty: 336, rate: 270, value: 90720 }] }
+    const { el, root } = await render('domestic')
+    await act(async () => { el.querySelector('#pc-skus .pcm-row').click() })
+    await settle()
+    const subName = document.querySelector('[role=dialog]').getAttribute('aria-label')
+    await act(async () => { document.querySelector('[role=dialog] .pcm-cost').click() })
+    await settle(); await settle()
+    const dlg = document.querySelector('[role=dialog]')
+    const path = dlg.querySelector('.pcm-path')
+    expect(path.tagName).toBe('BUTTON')
+    expect(path.textContent.startsWith(`‹${NB}`)).toBe(true)
+    expect(path.textContent).toContain(`${NB}›${NB}${subName}${NB}·${NB}`)
+    expect(text(dlg).split(subName).length - 1).toBe(1) // the sub-category shows once
+    expect(text(dlg)).not.toContain('Margin:')
+    const ln = dlg.querySelector('#pcm-lines .pcm-drow')
+    expect(text(ln)).toContain('3 Oct 26 · PV-101')
+    expect(text(ln)).toContain('Acme Traders')
+    expect(text(ln)).toContain('Tally line name')
+    expect(text(ln)).toContain('336 × ₹270')
+    expect(dlg.querySelector('table')).toBeNull() // no laptop table above the trend
+    await act(async () => { path.click() })
+    expect(document.querySelector('[role=dialog]').getAttribute('aria-label')).toBe(subName)
+    delete globalThis.__pcDetail
+    act(() => root.unmount())
+  })
+  it('Import SKU sheet: shipment rows (invoice · date, vendor, status; landed / unit, goods); a tap shows the linked charge vouchers', async () => {
+    globalThis.__pcDetail = { trend: [], bom: [], lines: [], sourceLines: [], shipments: [{ id: 'S1', date: '2026-10-05', voucher: 'INV-9', vendor: 'Shenzhen Co', qty: 100, usd: 1000, roe: 84, goods: 84000, duty: 8000, freight: 2000, cha: 1000, landed: 95000, status: 'complete',
+      charges: [{ ledger: 'Customs duty', voucher: 'JV-7', date: '2026-10-06', rule: 'L1', days: 1, toSku: 8000, value: 8000 }] }] }
+    const { el, root } = await render('import')
+    await act(async () => { el.querySelector('#pc-skus .pcm-row').click() })
+    await settle()
+    await act(async () => { document.querySelector('[role=dialog] .pcm-cost').click() })
+    await settle(); await settle()
+    const ship = document.querySelector('[role=dialog] #pcm-ships .pcm-drow')
+    expect(text(ship)).toContain('INV-9 · 5 Oct 26')
+    expect(text(ship)).toContain('Shenzhen Co')
+    expect(text(ship)).toContain('Complete')
+    expect(text(ship)).toContain('₹950.00/unit')
+    expect(text(ship)).toContain('goods ₹84,000')
+    expect(text(document.querySelector('#pcm-ships'))).not.toContain('Customs duty')
+    await act(async () => { ship.click() })
+    const box = text(document.querySelector('#pcm-ships'))
+    for (const x of ['Customs duty', 'JV-7', 'L1 same date', '1 day', '₹8,000']) expect(box).toContain(x)
+    delete globalThis.__pcDetail
+    act(() => root.unmount())
+  })
+  it('SKU codes never break inside: each code is kept on one line', async () => {
+    const { Codes } = await import('./pcPhoneKit.jsx')
+    const el = document.createElement('div'); document.body.appendChild(el)
+    const root = createRoot(el)
+    await act(async () => { root.render(createElement('span', null, createElement(Codes, null, 'Biggest cost increase: FR-ULMT75X60X2 and FR-CH1'))) })
+    const spans = [...el.querySelectorAll('span span')]
+    expect(spans.map(x => [x.textContent, x.style.whiteSpace])).toEqual([['FR-ULMT75X60X2', 'nowrap'], ['FR-CH1', 'nowrap']])
+    expect(text(el)).toBe('Biggest cost increase: FR-ULMT75X60X2 and FR-CH1')
     act(() => root.unmount())
   })
 })

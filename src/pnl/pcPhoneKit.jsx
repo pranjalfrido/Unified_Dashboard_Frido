@@ -4,6 +4,16 @@ import { M, AMBER, AMBER_BG, GOOD, GOOD_BG, BAD, BAD_BG, NUMS } from './pcPhoneD
 // Product Cost phone view (< 1024 px): small building blocks laid out like Inventory → Inventory cost on a phone
 // (docs/product-cost/mockup/mobile-*.dc.html; MOBILE_DESIGN_SYSTEM.md §1 tokens via C.m). Display only: every figure is
 // one the laptop page shows (same helpers from productCostViews.js).
+const CODE = /([A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*)/
+
+// Text with every SKU code kept on one line ("FR-ULMT75X60X2" never breaks after "FR-").
+export function Codes({ children }) {
+  if (typeof children !== 'string') return children ?? null
+  const parts = children.split(CODE)
+  if (parts.length === 1) return children
+  return parts.map((x, i) => (i % 2 ? <span key={i} style={{ whiteSpace: 'nowrap' }}>{x}</span> : x))
+}
+
 // COGS % of price pill: green below 40 %, amber 40–50 %, red above 50 % (the laptop's "> 50 %" rule).
 export function CogsPill({ pct, label = 'COGS ', style }) {
   if (pct == null) return <span style={{ display: 'inline-block', marginTop: 5, fontSize: 12, color: M.muted, ...style }}>no ASP</span>
@@ -32,8 +42,8 @@ export function Row({ name, line1, line2, value, valueSub, chip, valueColor, onC
       style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', columnGap: 10, alignItems: 'start', width: '100%', minHeight: 64, padding: '11px 0', border: 'none', borderBottom: last ? 'none' : `1px solid ${M.line}`,
         background: 'transparent', textAlign: 'left', fontFamily: 'var(--font)', color: M.ink, cursor: onClick ? 'pointer' : 'default' }}>
       <span style={{ minWidth: 0 }}>
-        <span style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', fontSize: M.type.listValue, fontWeight: 700, lineHeight: '17px' }}>{name}</span>
-        {line1 != null && line1 !== '' && <span style={one}>{line1}</span>}
+        <span style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'break-word', fontSize: M.type.listValue, fontWeight: 700, lineHeight: '17px' }}><Codes>{name}</Codes></span>
+        {line1 != null && line1 !== '' && <span style={one}><Codes>{line1}</Codes></span>}
         {line2 != null && line2 !== '' && <span style={{ ...one, ...NUMS }}>{line2}</span>}
       </span>
       <span style={{ textAlign: 'right', minWidth: 0, maxWidth: 132 }}>

@@ -1,6 +1,6 @@
 import { C } from '../utils.js'
-import { aspInfo, valueBought, units60, grossProfit60, sourceOf, groupSourceOf, whereOf } from './productCostViews.js'
-import { unit, total, signedPct } from './productCostFmt.js'
+import { aspInfo, valueBought, units60, grossProfit60, sourceOf, groupSourceOf } from './productCostViews.js'
+import { unit, total } from './productCostFmt.js'
 import { dPct } from './pcDefs.jsx'
 
 // Product Cost phone view: tokens and row data helpers (no components; see pcPhoneKit.jsx / pcPhone.jsx).
@@ -11,6 +11,10 @@ export const NUMS = { fontVariantNumeric: 'tabular-nums' }
 export const nSkus = n => `${(n || 0).toLocaleString('en-IN')} SKU${n === 1 ? '' : 's'}`
 // Signed ₹ (gross profit can be negative): −₹1.2 L.
 export const signedTotal = v => (v == null ? '—' : `${v < 0 ? '−' : ''}${total(Math.abs(v))}`)
+
+// Whole rupees for phone rows (₹294, ₹1,811); a purchase rate keeps paise only when it has them (₹270, ₹269.50).
+export const rupee = v => (v == null || !Number.isFinite(Number(v)) ? '—' : `₹${Math.round(v).toLocaleString('en-IN')}`)
+export const rate = v => (v == null || !Number.isFinite(Number(v)) ? '—' : Number.isInteger(Math.round(v * 100) / 100) ? rupee(v) : unit(v))
 
 export const pctColor = pct => (pct == null ? M.ink : pct > 0.5 ? BAD : pct >= 0.4 ? AMBER : GOOD)
 
@@ -27,16 +31,6 @@ export function itemOfSku(r, skus, srcRange, isAll) {
   return { id: r.k, kind: 'sku', name: r.k, cat: s.cat, sub: s.sub, src: isAll ? srcText(sourceOf(r, srcRange)) : '', cogs: r.cogs, asp: a?.asp ?? null, d: dPct(r), pct: a ? r.cogs / a.asp : null,
     sales: s.rev60 || 0, value: valueBought(r), gp: grossProfit60(r, s), units: units60(s), over50: a && r.cogs / a.asp > 0.5 ? 1 : 0, row: r, s }
 }
-// Grey lines of a SKU cost row: "N SKUs · Category · Source" (SKU: "Sub-category · Category · Source"), then
-// "COGS ₹x · ASP ₹y · Δ vs prev" (no Δ when the month is partial or there is no previous cost).
-export function costLines(it, { partial }) {
-  const l1 = it.kind === 'sub'
-    ? [nSkus(it.n), it.cat, it.src, it.over50 ? `${it.over50} > 50%` : null].filter(Boolean).join(' · ')
-    : [whereOf({ sub: it.sub, cat: it.cat }), it.src].filter(Boolean).join(' · ')
-  const l2 = [`COGS ${unit(it.cogs)}`, `ASP ${it.asp == null ? '—' : unit(it.asp)}`, !partial && it.d != null ? signedPct(it.d) : null].filter(Boolean).join(' · ')
-  return [l1, l2]
-}
-
 export const BUILD_COLORS = { goods: M.green, duty: '#5f8f75', fc: '#9cc4ad', pack: '#c9dccf', dexp: '#d9b45a' }
 // Per-unit parts of a list of SKU rows, weighted as the laptop group figures (units sold in the ASP window; equal weights
 // when none of them sold), so they add up to the group's COGS / unit.
