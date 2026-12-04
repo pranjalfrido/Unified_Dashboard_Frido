@@ -25,8 +25,10 @@ import { pcSpecsFor, PC_SOURCES } from './_permissionMap.js'
 // Supabase tables are read with the caller's own login (authenticated role + RLS, the same rights the uploader pages
 // use), so this route needs no new grant for the service role.
 
-// Uploads saved from this time on carry the right date (the uploader's date fix, not deployed yet). null = correct all rows.
-export const PARSER_DATE_FIX_AT = null
+// Uploads saved from this time on carry the right date: the uploader date fix (PR #102, 2d1a8cf4) went live in production
+// at 2026-12-04 06:36:58 UTC. All three ledgers were restored with Tally dates at 06:42 UTC that day, so no stored row is
+// shifted any more; only a row inserted before this time would get +1 day. null = correct all rows.
+export const PARSER_DATE_FIX_AT = '2026-12-04T06:36:58Z'
 
 const TTL_MS = 10 * 60 * 1000
 const cache = new Map() // key → { at, value: Promise }

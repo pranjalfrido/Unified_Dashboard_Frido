@@ -122,7 +122,7 @@ Everything else on the branch is a new file.
 | `IMPORT_FIRST_MONTH` | `src/config/importCost.js` | `'2026-04'` | First month shown; earlier shipments are used for linking (L3) and carry-forward only |
 | `EXCLUDED_VENDORS` | `src/config/productCostVendors.js` | `[]` (empty) | Vendors left out of product cost (besides names containing "stockist") |
 | `COGS_BANDS` | `src/config/cogsBands.js` | 8 / 8 / 8 / 7 / 6 / 3 / 1.5 % (≤₹500 … >₹25K) | Direct-expense band on goods + packaging per unit |
-| `PARSER_DATE_FIX_AT` | `api/product-cost.js` | `null` | All stored purchase dates are shifted +1 day (see below) |
+| `PARSER_DATE_FIX_AT` | `api/product-cost.js` | `'2026-12-04T06:36:58Z'` | Rows inserted from the date-fix deploy on are used as stored; all three ledgers were restored with Tally dates at 06:42 UTC on 4 Dec, so no row is shifted |
 | `TTL_MS` | `api/product-cost.js` | 10 min | Server cache of the loaded data and calculations |
 | First month offered | `src/pnl/ProductCostPage.jsx` (`FIRST_MONTH`) | `'2026-04'` | Start of the month picker |
 
