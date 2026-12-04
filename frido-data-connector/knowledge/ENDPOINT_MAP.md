@@ -155,6 +155,8 @@ Not a page: an analysis on the Inventory Health data. Stock = Regular facilities
 
 ## Group 5 — P&L (other channels), Ads, Customers, Support (Sep 2026 values)
 
+**Who may ask about P&L:** admins and users with a Channel-wise P&L key (`pnl:all` or a channel key such as `pnl:amazon`). The Product Cost keys (`pnl:product-cost:overall|domestic|import|inhouse`, P&L → Product Cost Analysis) do **not** open the channel P&L data, so a user with only those keys is refused P&L questions ("ask your admin for access"). NavAI has no Product Cost Analysis tool.
+
 **P&L:** `/api/bq {start,end}` only holds revenue-side facts per channel (`chMap.<Channel>.{rev,excRev,orders,qty,returnRev}`, `flipkart.totals`, `myntra.totals`, `ebo.totals`/`ebo.storeRows`, `blinkit/zepto/instamart/cred/firstcry.totals`, `offline.totalsBySub`, `pnlSalesRows`, `pnlRawAdSpend` 77,617,165). **Net revenue, COGS, CM1, CM2, COGS %, CM1 %, marketing % are browser-computed → use the `pnl` tool** (per channel and month). COGS per unit: POST `cogs-monthly {startMonth:'2026-09-01',endMonth:'2026-09-01',skus?}` → `rows.*` `{sku,month,cogs (per unit ₹),cogsSource,carriedFromMonth}`; Sep 2026 all `actual`, Oct = carried from Sep. Total COGS = per-unit cost × net units — never hand-sum.
 
 **Ads** (`bq {start,end}`, block `ads.*`; 6-month table `bq {adsMonthly:true,from,to}`; file `ads-data` is a rolling 90 days):

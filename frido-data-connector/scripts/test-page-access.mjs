@@ -2,6 +2,18 @@
 import { checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkHidden, hiddenPageKeys, normaliseAccess } from '../lib/pageAccess.js'
 const u = (isAdmin, tabs) => ({ access: normaliseAccess({ isAdmin, tabs }) })
 const rows = [
+  // Product Cost keys (P&L → Product Cost Analysis) never count as channel P&L access
+  ['Product Cost (Domestic) key reads bq', checkEndpoint(u(false, ['ask', 'pnl:product-cost:domestic']), 'bq', {}).ok, false],
+  ['Product Cost keys (all four) read pnl-data', checkEndpoint(u(false, ['pnl:product-cost:overall', 'pnl:product-cost:domestic', 'pnl:product-cost:import', 'pnl:product-cost:inhouse']), 'pnl-data', {}).ok, false],
+  ['Product Cost key reads pnl-data-lastmonth', checkEndpoint(u(false, ['pnl:product-cost:overall']), 'pnl-data-lastmonth', {}).ok, false],
+  ['Product Cost key reads cogs-monthly', checkEndpoint(u(false, ['pnl:product-cost:import']), 'cogs-monthly', {}).ok, false],
+  ['Product Cost key reads bq P&L paths', checkEndpoint(u(false, ['pnl:product-cost:overall']), 'bq', { paths: ['pnl.kpis'] }).ok, false],
+  ['old single Product Cost key reads pnl-data', checkEndpoint(u(false, ['pnl:product-cost']), 'pnl-data', {}).ok, false],
+  ['Product Cost key asks Overall P&L (pnl tool)', checkPnl(u(false, ['pnl:product-cost:overall']), 'all').ok, false],
+  ['channel key still reads pnl-data', checkEndpoint(u(false, ['pnl:amazon']), 'pnl-data', {}).ok, true],
+  ['channel key + Product Cost key reads pnl-data', checkEndpoint(u(false, ['pnl:product-cost:domestic', 'pnl:all']), 'pnl-data', {}).ok, true],
+  ['stored group key pnl still reads pnl-data (as before)', checkEndpoint(u(false, ['pnl']), 'pnl-data', {}).ok, true],
+  ['admin reads pnl-data', checkEndpoint(u(true, []), 'pnl-data', {}).ok, true],
   ['no access object (direct call) -> denied everywhere', checkEndpoint({ access: normaliseAccess(undefined) }, 'bq', {}).ok, false],
   ['admin reads inward', checkEndpoint(u(true, []), 'inward').ok, true],
   ['inward-only user reads inward', checkEndpoint(u(false, ['inventory:inward']), 'inward-data').ok, true],
