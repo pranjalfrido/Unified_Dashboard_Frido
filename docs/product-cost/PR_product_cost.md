@@ -73,11 +73,13 @@ Details: `docs/product-cost/RELEASE_CHECKS.md`, `docs/PNL_ACCESS_REPORT.md`, `do
 1. **NavAI:** the connector must not count `pnl:product-cost:*` as channel P&L access.
    - Branch `fix/navai-product-cost-access` (not deployed).
    - Merge it, then do a canary redeploy of NavAI; merging alone does not redeploy the connector.
-2. **Ledger RLS:** review and apply `docs/product-cost/ledger-rls.sql` (removes anon reads and anon RPC writes) and
-   then `ledger-rls-step2.sql`.
-   - After step 2, only admins and Product Cost key holders can read the ledgers.
-   - Until then, non-admin Product Cost users would get no rows if reads are restricted, or every row if they are
-     not.
+2. **Ledger RLS:** review and apply `docs/product-cost/ledger-rls.sql`, then `ledger-rls-step2.sql`.
+   - Step 1 revokes anon `EXECUTE` on the upload RPCs. Its anon-read part already holds in production (checked
+     4 Dec).
+   - Today **every logged-in user** can read all three ledgers through the Supabase API (policy "Authenticated users
+     can read", and the `FOR ALL` write policy also covers reads).
+   - After step 2, only active admins and Product Cost key holders can read them. Writes and the RPCs are unchanged.
+   - This is not needed for the page to work: admins read every row either way.
 
 ## Open items (from the report)
 - `DUTY_EXEMPT_SKUS` (wheelchairs) to confirm.
