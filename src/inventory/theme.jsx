@@ -279,7 +279,8 @@ export function ExportButton({ filename, columns, rows }) {
 // Selections are staged in a local draft and only committed to the parent on
 // "Apply" — Clear resets the draft to empty (also applied immediately, matching
 // how a clear action is expected to take effect right away).
-export function SearchableMultiSelect({ label, options, selected, onChange, getKey, getLabel, width = 170, height = 34 }) {
+// selectedText (optional): (count) => button text when 2+ are picked, instead of "<label> · N selected" (Product Cost: "Sub-cat · 2").
+export function SearchableMultiSelect({ label, options, selected, onChange, getKey, getLabel, width = 170, height = 34, selectedText }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [draft, setDraft] = useState(selected)
@@ -413,7 +414,7 @@ export function SearchableMultiSelect({ label, options, selected, onChange, getK
               const match = options.find(o => key(o) === selected[0])
               return match ? disp(match) : label
             })()
-            : `${label} · ${selected.length} selected`}
+            : selectedText ? selectedText(selected.length) : `${label} · ${selected.length} selected`}
         </span>
         <span style={{ color: IC.t3, fontSize: 10, flexShrink: 0 }}>▾</span>
       </button>

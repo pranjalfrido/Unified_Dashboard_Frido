@@ -4,7 +4,7 @@ import { supabase } from './supabase.js'
 import PermissionPanel, { AdminPulseCard } from './profile/PermissionPanel.jsx'
 import { CreateUserModal } from './profile/CreateUser.jsx'
 import Avatar from './profile/Avatar.jsx'
-import { adminCall, fmtDate, useMyProfile, PULSE_WHITELIST } from './profile/profileShared.js'
+import { adminCall, fmtDate, useMyProfile, PULSE_WHITELIST, permMapOf } from './profile/profileShared.js'
 import { S } from './profile/profileStyles.js'
 import ProfileMobile from './profile/ProfileMobile.jsx'
 import { useBreakpoint } from './responsive/useBreakpoint.js'
@@ -435,10 +435,8 @@ function TeamMembers({ session, showToast }) {
     setLoading(true)
     const { data: profiles } = await supabase.from('user_profiles').select('*').neq('user_id', session.user.id).order('invited_at', { ascending: false })
     const { data: perms } = await supabase.from('user_permissions').select('*')
-    const permMap = {}
-    for (const p of (perms || [])) { if (!permMap[p.user_id]) permMap[p.user_id] = []; permMap[p.user_id].push(p.tab) }
     setUsers(profiles || [])
-    setPermissions(permMap)
+    setPermissions(permMapOf(perms))
     setLoading(false)
   }
 
