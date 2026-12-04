@@ -38,10 +38,10 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
       Packaging: r.pack, 'Band %': r.band, 'Direct exp ₹': r.dexp, COGS: r.cogs, 'Prev month COGS': r.prev, 'Δ% vs prev': r.prev > 0 ? (r.cogs - r.prev) / r.prev : null, 'Current P&L COGS': r.cur, 'Variance % vs current': r.cur > 0 ? (r.cogs - r.cur) / r.cur : null,
       Basis: basisOf(r).label, 'Packaging basis': packBasisLabel(r.pb), Status: r.prov ? 'Provisional: charges pending' : 'Final', Shipments: r.nsh, 'Main vendor': r.vendor }
   }
-  const linked = d.linking.filter(l => l.part !== 'goods')
+  const linked = (d.linking || []).filter(l => l.part !== 'goods')
   const up = linked.reduce((a, l) => a + l.uploaded, 0)
   const sumR = k => linked.reduce((a, l) => a + (l[k] || 0), 0)
-  const reconOk = d.linking.every(l => Math.abs(l.check) < 0.01)
+  const reconOk = (d.linking || []).every(l => Math.abs(l.check) < 0.01)
   const reconCard = { key: 'recon', title: 'Linking and reconciliation', big: reconOk ? 'Reconciled to Tally ✓' : 'Not reconciled ✕', bigColor: reconOk ? TK.good : TK.red, small: '', scope: `L1 ${pctTxt(sumR('L1') / up)} · L2 ${pctTxt(sumR('L2') / up)} · L3 ${pctTxt(sumR('L3') / up)} · unallocated ${total(sumR('unallocated'))}`, fix: 'Accounts', onOpen: () => setRecon(true) }
 
   const label = m => `${monthLabel(m)}${cov(m).partial ? '*' : ''}`

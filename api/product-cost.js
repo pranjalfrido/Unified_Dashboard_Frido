@@ -196,6 +196,8 @@ export async function runProductCost(body, sb, { isAdmin = true } = {}) {
   let { endMonth } = body || {}
   if (!SOURCES.includes(source)) return { status: 400, json: { error: `source must be one of ${SOURCES.join(', ')}` } }
   if (source === 'inhouse') return { status: 200, json: { source, notAvailable: true, message: 'In-house is not available yet (Phase 3).' } }
+  // Data health lists are for admins only (checked before any data is read).
+  if (action === 'gaps' && !isAdmin) return { status: 403, json: { error: 'Data health is for admins' } }
   const shared = await cached('shared', () => loadShared(sb))
   const domRaw = source !== 'import' ? await cached('domRaw', () => loadDomesticRaw(sb)) : null
   const impRaw = source !== 'domestic' ? await cached('impRaw', () => loadImportRaw(sb)) : null
@@ -229,17 +231,22 @@ export async function runProductCost(body, sb, { isAdmin = true } = {}) {
     if (!okMonth(month)) return { status: 400, json: { error: 'month (YYYY-MM) required' } }
     return { status: 200, json: cleanNames({ month, ...rowsFor(calc, [month]) }) }
   }
-  if (action === 'gaps') return isAdmin ? { status: 200, json: cleanNames({ gaps: calc.gaps }) } : { status: 403, json: { error: 'Data health is for admins' } }
+  if (action === 'gaps') return { status: 200, json: cleanNames({ gaps: calc.gaps }) }
   if (action === 'shipment') {
     // Import: one shipment's lines and every charge voucher linked to it (Shipments table → drawer).
     if (source !== 'import' || !imp) return { status: 400, json: { error: 'shipment is for source import' } }
     return { status: 200, json: cleanNames(shipmentDetail(imp, String(body?.id || ''))) }
   }
-  const sum = summaryOf(calc, endMonth, source)
-  // Not an admin: no Data health (gap counts, cards, the no-BOM list); the page hides that section.
-  if (!isAdmin) Object.assign(sum, { gapCounts: {}, gapCards: [], noBomBySub: [], gapsHidden: true })
+  const sum = forCaller(summaryOf(calc, endMonth, source), isAdmin)
   return { status: 200, json: { ...sum, startMonth, endMonth, source, loadedAt: shared.loadedAt, dateFixAt: PARSER_DATE_FIX_AT,
     sources: { domestic: true, import: true, overall: true, inhouse: false } } }
+}
+
+// The summary as one caller may see it: not an admin → no Data health (gap counts, gap cards, the no-BOM list, the import
+// linking / reconciliation table), marked
+// gapsHidden so the page hides that section. Admins get it unchanged.
+export function forCaller(sum, isAdmin) {
+  return isAdmin ? sum : { ...sum, gapCounts: {}, gapCards: [], noBomBySub: [], ...(sum.linking ? { linking: [] } : {}), gapsHidden: true }
 }
 
 // SKU rows for some months, with the SKU info (name, category, sales) they refer to.
