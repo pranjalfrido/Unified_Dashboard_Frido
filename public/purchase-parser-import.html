@@ -159,6 +159,9 @@ const FX_NOTE=/^[\d,]+(\.\d+)?\s*\$\s*@/;
 function signed(c){const n=c?num(c.v):null; if(n===null) return null; return /\bCr\b/.test(String(c.z||""))||/\bCr\s*$/.test(String(c.w||""))?-Math.abs(n):n;}
 /* Excel dates can come back a few seconds before midnight; snap to the nearest calendar day */
 function snapDate(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate()+(d.getHours()>=12?1:0));}
+// Calendar date as plain YYYY-MM-DD from the local parts. toISOString() would convert local midnight to UTC,
+// which in IST (+05:30) is the previous day, so every voucher was saved one day early.
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const toSerial=d=>d instanceof Date?Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000+25569:d;
 const norm=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
 function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
@@ -555,14 +558,14 @@ saveBtn.addEventListener("click",async()=>{
     // rather than one ledger's upload wiping out another's rows for the same voucher.
     const rows=result.key==="ledger"
       ? result.rows.map(r=>({
-          date:r[0] instanceof Date?r[0].toISOString().slice(0,10):r[0],
+          date:r[0] instanceof Date?ymd(r[0]):r[0],
           product_name:r[1], vendor_name:r[2]||"", voucher_type:r[3], voucher_no:r[4],
           voucher_ref_no:null, gst:r[5]||null, quantity:null, unit_of_measure:null,
           rate_usd:null, gross_total_usd:null, gross_total_rs:r[6],
           roe:null, purchase_rate_per_qty_rs_exc_gst:null, line_no:r[7], ledger_name:r[8]||""
         }))
       : result.rows.map(r=>({
-          date:r[0] instanceof Date?r[0].toISOString().slice(0,10):r[0],
+          date:r[0] instanceof Date?ymd(r[0]):r[0],
           product_name:r[1], vendor_name:r[2]||"", voucher_type:r[3], voucher_no:r[4],
           voucher_ref_no:r[5]||null, gst:r[6]||null, quantity:r[7], unit_of_measure:r[8]||null,
           rate_usd:r[9], gross_total_usd:r[10], gross_total_rs:r[11],
