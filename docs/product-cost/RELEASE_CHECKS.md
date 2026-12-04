@@ -30,7 +30,7 @@ clean, with no conflicts. Nothing was pushed.
 |---|---|---|---|---|---|---|---|---|---|---|
 | Overall | ₹60.94 Cr (▼14.7%) | ₹44.11 Cr (72.4%) | ₹4.46 Cr (7.3%) | not available on Overall yet (as on main: "In progress") | — | — | — | — | — | — |
 | D2C | ₹32.33 Cr (▼1.6%) | ₹22.92 Cr (70.9%) | ₹6.47 Cr (20.0%) | ₹10.79 Cr (47.1%) | ₹12.13 Cr (52.9%) | ₹4.40 Cr (19.2%) | ₹7.73 Cr (33.7%) | ₹7.34 Cr (32.0%) | 3.91× | ₹39.17 L (1.7%) |
-| Amazon | ₹16.56 Cr (▼22.3%) | ₹11.66 Cr (70.4%) | ₹3.44 Cr (20.8%) | ₹5.51 Cr (47.2%) | ₹6.16 Cr (52.8%) | ₹3.40 Cr (29.2%) | ₹2.75 Cr | (as on the page) | | |
+| Amazon | ₹16.56 Cr (▼22.3%) | ₹11.66 Cr (70.4%) | ₹3.44 Cr (20.8%) | ₹5.51 Cr (47.2%) | ₹6.16 Cr (52.8%) | ₹3.40 Cr (29.2%) | ₹2.75 Cr (23.6%) | ₹1.30 Cr (11.1%) | 11.34× | ₹1.45 Cr (12.5%) |
 
 **Data and BigQuery bytes**
 - **Data:** the live production data for November is `public/pnl-data-lastmonth.json` (Nov 1–30). The production
