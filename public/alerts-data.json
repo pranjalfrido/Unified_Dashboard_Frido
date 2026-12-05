@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-05T18:07:24.678Z",
+  "generatedAt": "2026-12-05T19:06:55.840Z",
   "logistics": {
     "windowStart": "2026-11-14",
     "windowEnd": "2026-11-20",
@@ -24,7 +24,7 @@
     "totalReturnPct": 20.92
   },
   "zeroOrders": {
-    "date": "2026-12-04",
+    "date": "2026-12-05",
     "ordersByChannel": {
       "Shopify": {
         "date": "2026-12-05",
@@ -33,10 +33,6 @@
       "Amazon": {
         "date": "2026-12-05",
         "orders": 176
-      },
-      "Flipkart": {
-        "date": "2026-12-02",
-        "orders": 379
       },
       "Blinkit": {
         "date": "2026-12-03",
