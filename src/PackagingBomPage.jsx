@@ -74,14 +74,41 @@ function SearchableSelect({ value, onChange, options, placeholder, style, render
 // the same packaging). For each product, the BOM is a list of rows, each pointing
 // at one real packaging SKU from packaging_sku_master (the Sheet-backed master,
 // synced hourly from BigQuery — confirmed 2026-10-11, replacing the earlier
-// material-type/sub-type split, which is now gone). Cost resolution per row:
-// cost_override (if set on this BOM row) > packaging_sku_master.cost_per_unit
-// (if the master has one) — the master is still being populated, so most SKUs
-// currently have no cost, which is why the override field exists at all.
+// material-type/sub-type split, which is now gone).
+//
+// Cost per row (2026-12-06, aligned with Product Cost — api/_productCostCalc.js packagingContext):
+// latest Tally rate of the packaging SKU (packaging ledger, carried forward) > the Sheet master's
+// cost_per_unit > missing. The BOM row's cost_override is still saved (and becomes a brand-new SKU's
+// starting cost) but Product Cost does not use it, so neither does this page's cost or total.
+// SKUs added through this page (packaging_sku_master_extra) are not read by Product Cost until they
+// reach the Sheet, so their own cost doesn't count here either.
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const API = import.meta.env.VITE_API_URL || "";
 const toNum = v => { const n = Number(v); return Number.isFinite(n) ? n : null; };
+// Same parsing and key as api/_productCostCalc.js (toNum / skuKey): a cost counts only when > 0.
+const costNum = v => { if (v == null || v === "") return null; const n = Number(String(v).replace(/[^0-9.-]/g, "")); return Number.isFinite(n) && n > 0 ? n : null; };
+const skuKey = s => String(s || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+// linked_product may hold several products ("Heel Pad, Ball of Foot Cushions") — one shared box, one master row.
+const linkedList = v => String(v || "").split(/[,;|\n]/).map(s => s.trim().toUpperCase()).filter(Boolean);
+// Qty from a file cell or input: blank → 1; otherwise must be a number > 0 (null = invalid).
+const qtyOf = v => { if (v == null || String(v).trim() === "") return 1; const n = Number(v); return Number.isFinite(n) && n > 0 ? n : null; };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const monthLabel = ym => { const [y, m] = String(ym || "").split("-"); return m ? `${MONTHS[Number(m) - 1]} ${y.slice(2)}` : ""; };
+
+// Supabase returns at most 1,000 rows per request: read a whole table in pages, ordered on its key so
+// pages never overlap or skip (the BOM is ~17K rows once every product is set up).
+async function fetchAllRows(table, cols, orderCols) {
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    let q = supabase.from(table).select(cols);
+    for (const c of orderCols) q = q.order(c, { ascending: true });
+    const { data, error } = await q.range(from, from + 999);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if (!data || data.length < 1000) return out;
+  }
+}
 
 export default function PackagingBomPage({ onBack }) {
   const C = { bg: BASE_C.bg, card: BASE_C.card, border: BASE_C.border, t1: BASE_C.t1, t2: BASE_C.t2, t3: BASE_C.t3, accent: BASE_C.acc, red: BASE_C.red.tx };
@@ -94,6 +121,8 @@ export default function PackagingBomPage({ onBack }) {
   const [productCodesBySubCategory, setProductCodesBySubCategory] = useState({}); // Sub_category -> [Product_Code] (live, re-derived every load)
   const [skuMaster, setSkuMaster] = useState([]);      // packaging_sku_master rows
   const [bom, setBom] = useState([]);                  // all packaging_bom rows, loaded fresh each product switch
+  const [codeConflicts, setCodeConflicts] = useState([]); // Product_Codes the item master lists under 2+ Sub_categories
+  const [rates, setRates] = useState({ loading: true, available: false, asOf: null, rates: {} }); // Tally rate per packaging SKU key
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -123,11 +152,14 @@ export default function PackagingBomPage({ onBack }) {
         // keyed on the stable Product_Code, never on this text, so grouping Product_Codes by their
         // live Sub_category here is what "follows" a rename instead of getting orphaned by it.
         authFetch(`${API}/api/packaging-products?detail=1`).then(r => r.json()),
-        supabase.from("packaging_sku_master").select("packaging_sku, packaging_type, packaging_name, cost_per_unit, vendor, is_active, linked_product, vol_weight_gm").order("packaging_type"),
+        // Every table read in pages: one plain select stops at 1,000 rows (confirmed 2026-12-06 —
+        // with an 8,000-row BOM the page saw only the first 1,000, showed false "codes disagree"
+        // banners and missing rows, and a Save would have deleted the rows it couldn't see).
+        fetchAllRows("packaging_sku_master", "packaging_sku, packaging_type, packaging_name, cost_per_unit, vendor, is_active, linked_product, vol_weight_gm", ["packaging_sku"]).then(data => ({ data }), error => ({ error })),
         // packaging_sku_master_extra: SKUs added inline via the uploader for something not yet in
         // the Sheet (confirmed 2026-10-12) — merged into the same list below, flagged as such.
-        supabase.from("packaging_sku_master_extra").select("packaging_sku, packaging_type, packaging_name, cost_per_unit, vendor, linked_product, vol_weight_gm"),
-        supabase.from("packaging_bom").select("product_code, packaging_sku, qty_per_unit, cost_override, batch_id, batch_source, batch_note, updated_at").order("updated_at", { ascending: false }),
+        fetchAllRows("packaging_sku_master_extra", "packaging_sku, packaging_type, packaging_name, cost_per_unit, vendor, linked_product, vol_weight_gm", ["packaging_sku"]).then(data => ({ data }), error => ({ error })),
+        fetchAllRows("packaging_bom", "product_code, packaging_sku, sub_category_at_save, qty_per_unit, cost_override, batch_id, batch_source, batch_note, updated_at", ["product_code", "packaging_sku"]).then(data => ({ data }), error => ({ error })),
       ]);
       if (productsRes.error) throw new Error(productsRes.error);
       if (smErr) throw smErr;
@@ -136,16 +168,22 @@ export default function PackagingBomPage({ onBack }) {
 
       // "Packaging" category is already excluded server-side (api/packaging-products.js) —
       // its own SKUs are packaging components, not real products that get their own BOM.
+      // Each Product_Code once per Sub_category (the API already returns each code once; the Set
+      // guards a stale cached answer) — a repeated code made the upload write the same
+      // (product_code, packaging_sku) twice in one batch, which Postgres rejects.
       const detailRows = (productsRes.products ?? []).filter(r => r.product_code && r.sub_category);
-      const bySubCat = {};
-      detailRows.forEach(r => { (bySubCat[r.sub_category] ??= []).push(r.product_code); });
+      const bySubCatSet = {};
+      detailRows.forEach(r => { (bySubCatSet[r.sub_category] ??= new Set()).add(r.product_code); });
+      const bySubCat = Object.fromEntries(Object.entries(bySubCatSet).map(([k, s]) => [k, [...s]]));
       setProductCodesBySubCategory(bySubCat);
       setProducts(Object.keys(bySubCat).sort());
+      setCodeConflicts(detailRows.filter(r => r.other_sub_categories?.length).map(r => ({ code: r.product_code, sub: r.sub_category, others: r.other_sub_categories })));
       // All packaging_sku_master columns arrive as TEXT from the Sheet sync — normalize once here
       // so the rest of the page can treat cost/weight as numbers and isActive as a real boolean.
+      // Cost parsed the way Product Cost parses it (only a number > 0 counts).
       const sheetSkus = (sm ?? []).map(s => ({
         ...s,
-        cost_per_unit: toNum(s.cost_per_unit),
+        cost_per_unit: costNum(s.cost_per_unit),
         vol_weight_gm: toNum(s.vol_weight_gm),
         // Blank isActive in the sheet is treated as active (most rows have no value set yet) —
         // only an explicit "false"/"no"/"0"/"inactive" hides a SKU from the picker by default.
@@ -158,7 +196,8 @@ export default function PackagingBomPage({ onBack }) {
       const extraSkus = (extra ?? [])
         .filter(s => !sheetSkuCodes.has(s.packaging_sku))
         .map(s => ({ ...s, is_active: true, _fromSheet: false }));
-      setSkuMaster([...sheetSkus, ...extraSkus]);
+      const byType = (a, b) => String(a.packaging_type || "").localeCompare(String(b.packaging_type || ""));
+      setSkuMaster([...sheetSkus.sort(byType), ...extraSkus]);
       setBom(b ?? []);
     } catch (e) {
       flash("error", `Load failed: ${e.message ?? e}`);
@@ -168,6 +207,18 @@ export default function PackagingBomPage({ onBack }) {
   }, []);
 
   useEffect(() => { loadAll(); }, [loadAll]);
+
+  // Tally rates, loaded once per page open and separately from loadAll so a slow or refused ledger
+  // read never blocks the BOM itself. The API reads the ledger with the viewer's own login: people
+  // without ledger access get an empty list and the page shows master costs, with a note.
+  useEffect(() => {
+    let cancelled = false;
+    authFetch(`${API}/api/packaging-products?rates=1`)
+      .then(r => r.json())
+      .then(j => { if (!cancelled) setRates({ loading: false, available: !j.error && !!j.available, asOf: j.asOf ?? null, rates: j.rates ?? {}, error: j.error ?? null }); })
+      .catch(e => { if (!cancelled) setRates({ loading: false, available: false, asOf: null, rates: {}, error: e.message ?? String(e) }); });
+    return () => { cancelled = true; };
+  }, []);
 
   // Load this product's existing BOM rows into the editable grid whenever the selected product
   // changes. A Sub_category's "current" BOM is read off whichever Product_Code in that group
@@ -219,23 +270,35 @@ export default function PackagingBomPage({ onBack }) {
   const setRowField = (id, key, val) =>
     setRows(rs => rs.map(r => r._uid === id ? { ...r, [key]: val, _dirty: true } : r));
 
-  const skuByCode = useMemo(() => new Map(skuMaster.map(s => [s.packaging_sku, s])), [skuMaster]);
+  // Looked up by SKU key (upper case, A-Z 0-9 '-'), the way Product Cost matches BOM rows to the
+  // master — "FR-CC-Shoes-PKG" in a BOM finds "FR-CC-SHOES-PKG" in the master. Sheet rows win over
+  // rows added on this page.
+  const skuByCode = useMemo(() => {
+    const m = new Map();
+    for (const s of skuMaster) { const k = skuKey(s.packaging_sku); if (!m.has(k) || (s._fromSheet && !m.get(k)._fromSheet)) m.set(k, s); }
+    return { get: code => m.get(skuKey(code)), has: code => m.has(skuKey(code)) };
+  }, [skuMaster]);
+  const isLinked = useCallback((s, product) => !!product && linkedList(s?.linked_product).includes(product.trim().toUpperCase()), []);
   const skuOptionsFor = useCallback((currentSku) => {
     const list = skuMaster.filter(s => showInactive || s.is_active || s.packaging_sku === currentSku);
     // Packaging SKUs linked to this specific product float to the top of the list — generic
     // (unlinked) SKUs like Mailer/Polybag sizes stay available for every product below them.
-    const linked = list.filter(s => (s.linked_product || "").trim() === selectedProduct);
-    const generic = list.filter(s => (s.linked_product || "").trim() !== selectedProduct);
+    // linked_product can list several products, comma-separated (one shared box = one master row).
+    const linked = list.filter(s => isLinked(s, selectedProduct));
+    const generic = list.filter(s => !isLinked(s, selectedProduct));
     return [...linked, ...generic];
-  }, [skuMaster, selectedProduct, showInactive]);
+  }, [skuMaster, selectedProduct, showInactive, isLinked]);
 
-  // Effective cost for a BOM row: its own override if set, else the master's cost (may be null
-  // if the sheet hasn't been filled in for that SKU yet).
-  const effectiveCost = (row) => {
-    const override = toNum(row.cost_override);
-    if (override != null) return override;
-    return skuByCode.get(row.packaging_sku)?.cost_per_unit ?? null;
+  // Cost of one unit of a packaging SKU — the Product Cost rule (api/_productCostCalc.js pkgCost):
+  // latest Tally rate (carried forward) > Sheet master cost_per_unit > missing. cost_override is not used.
+  const costOf = (row) => {
+    const t = rates.rates[skuKey(row.packaging_sku)];
+    if (t) return { cost: t.rate, basis: "tally", from: t.from };
+    const s = skuByCode.get(row.packaging_sku);
+    if (s?._fromSheet && s.cost_per_unit != null) return { cost: s.cost_per_unit, basis: "master", from: null };
+    return { cost: null, basis: s && !s._fromSheet ? "notInSheet" : "missing", from: null };
   };
+  const costLabel = c => c.basis === "tally" ? `Tally ${monthLabel(c.from)}` : c.basis === "master" ? "master" : c.basis === "notInSheet" ? "no cost (not in Sheet yet)" : "no cost";
 
   // ── Define a brand-new packaging SKU inline, same capability the bulk uploader has, for when
   //    a product needs packaging that isn't in the master (Sheet-synced or already-added) yet.
@@ -302,6 +365,8 @@ export default function PackagingBomPage({ onBack }) {
       if (seen.has(r.packaging_sku)) { flash("error", "The same Packaging SKU is used twice — remove the duplicate row."); return; }
       seen.add(r.packaging_sku);
     }
+    const badQty = valid.find(r => qtyOf(r.qty_per_unit) == null);
+    if (badQty) { flash("error", `Qty for "${badQty.packaging_sku}" must be a number above 0 (blank = 1).`); return; }
 
     // Fan out to every real Product_Code currently under this Sub_category (confirmed 2026-10-12)
     // — the UI works at the Sub_category level, but packaging_bom is keyed on the stable
@@ -309,7 +374,7 @@ export default function PackagingBomPage({ onBack }) {
     // live grouping from loadAll() (productCodesBySubCategory) is what "which codes get this BOM"
     // means at the moment of saving — if the group has since split, each code still carries
     // whichever Sub_category it belongs to NOW, which is what matters.
-    const codes = productCodesBySubCategory[selectedProduct] || [];
+    const codes = [...new Set(productCodesBySubCategory[selectedProduct] || [])];
     if (!codes.length) { flash("error", `No real Product_Codes found under "${selectedProduct}" — nothing to save against.`); return; }
 
     setSaving(true);
@@ -339,7 +404,7 @@ export default function PackagingBomPage({ onBack }) {
           product_code,
           packaging_sku: r.packaging_sku,
           sub_category_at_save: selectedProduct,
-          qty_per_unit: r.qty_per_unit !== "" ? Number(r.qty_per_unit) : 1,
+          qty_per_unit: qtyOf(r.qty_per_unit),
           cost_override: toNum(r.cost_override),
           batch_id: batchId,
           batch_source: "form",
@@ -401,8 +466,9 @@ export default function PackagingBomPage({ onBack }) {
             "Packaging Subtype / Name": sku?.packaging_name || "",
             "Packaging SKU": r.packaging_sku,
             "Qty per unit": r.qty_per_unit,
-            "Cost Override": r.cost_override ?? "",
-            "Effective Cost/Unit": effectiveCost(r) ?? "",
+            "Cost Override (not used)": r.cost_override ?? "",
+            "Cost/Unit (as Product Cost)": costOf(r).cost ?? "",
+            "Cost Source": costLabel(costOf(r)),
             "Not in Sheet yet": sku && !sku._fromSheet ? "Yes" : "",
           });
         });
@@ -410,20 +476,23 @@ export default function PackagingBomPage({ onBack }) {
     });
 
     // Product_Code-wise ground truth, straight off the bom state.
+    const subOfCode = new Map();
+    Object.entries(productCodesBySubCategory).forEach(([sub, codes]) => codes.forEach(c => { if (!subOfCode.has(c)) subOfCode.set(c, sub); }));
     const codeRows = [...bom]
       .sort((a, b) => a.product_code.localeCompare(b.product_code) || a.packaging_sku.localeCompare(b.packaging_sku))
       .map(r => {
         const sku = skuByCode.get(r.packaging_sku);
         return {
           "Product Code": r.product_code,
-          "Sub-category (current)": Object.entries(productCodesBySubCategory).find(([, codes]) => codes.includes(r.product_code))?.[0] || r.sub_category_at_save || "",
+          "Sub-category (current)": subOfCode.get(r.product_code) || r.sub_category_at_save || "",
           "Sub-category (at time of save)": r.sub_category_at_save || "",
           "Packaging Type": sku?.packaging_type || "",
           "Packaging Subtype / Name": sku?.packaging_name || "",
           "Packaging SKU": r.packaging_sku,
           "Qty per unit": r.qty_per_unit,
-          "Cost Override": r.cost_override ?? "",
-          "Effective Cost/Unit": effectiveCost(r) ?? "",
+          "Cost Override (not used)": r.cost_override ?? "",
+          "Cost/Unit (as Product Cost)": costOf(r).cost ?? "",
+          "Cost Source": costLabel(costOf(r)),
           "Saved By Batch": r.batch_source === "bulk_upload" ? `Bulk Upload (${r.batch_note || ""})` : r.batch_source === "form" ? "Form" : "",
           "Last Updated": r.updated_at ? new Date(r.updated_at).toLocaleString() : "",
         };
@@ -438,15 +507,15 @@ export default function PackagingBomPage({ onBack }) {
     };
 
     const ws1 = XLSX.utils.json_to_sheet(subCatRows);
-    ws1["!cols"] = [{ wch: 30 }, { wch: 10 }, { wch: 14 }, { wch: 16 }, { wch: 30 }, { wch: 26 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 14 }];
-    styleHeader(ws1, 10);
-    if (subCatRows.length) ws1["!autofilter"] = { ref: `A1:J${subCatRows.length + 1}` };
+    ws1["!cols"] = [{ wch: 30 }, { wch: 10 }, { wch: 14 }, { wch: 16 }, { wch: 30 }, { wch: 26 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 18 }, { wch: 14 }];
+    styleHeader(ws1, 11);
+    if (subCatRows.length) ws1["!autofilter"] = { ref: `A1:K${subCatRows.length + 1}` };
     XLSX.utils.book_append_sheet(wb, ws1, "By Sub-category");
 
     const ws2 = XLSX.utils.json_to_sheet(codeRows);
-    ws2["!cols"] = [{ wch: 16 }, { wch: 30 }, { wch: 30 }, { wch: 16 }, { wch: 30 }, { wch: 26 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 24 }, { wch: 20 }];
-    styleHeader(ws2, 11);
-    if (codeRows.length) ws2["!autofilter"] = { ref: `A1:K${codeRows.length + 1}` };
+    ws2["!cols"] = [{ wch: 16 }, { wch: 30 }, { wch: 30 }, { wch: 16 }, { wch: 30 }, { wch: 26 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 18 }, { wch: 24 }, { wch: 20 }];
+    styleHeader(ws2, 12);
+    if (codeRows.length) ws2["!autofilter"] = { ref: `A1:L${codeRows.length + 1}` };
     XLSX.utils.book_append_sheet(wb, ws2, "By Product Code");
 
     XLSX.writeFile(wb, `packaging_bom_export_${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -472,8 +541,8 @@ export default function PackagingBomPage({ onBack }) {
       ["Packaging SKU", "YES", "An existing SKU from the \"Packaging SKU Master\" sheet (copy it from there), OR a brand-new SKU code you're defining right now — see below."],
       ["Packaging Type (new SKU only)", "only for a new SKU", "Required ONLY if the Packaging SKU isn't in the master yet. The type/category of the new packaging item (e.g. \"Mailer\", \"Polybag\", \"Corrugation Box\")."],
       ["Packaging Name (new SKU only)", "only for a new SKU", "Required ONLY if the Packaging SKU isn't in the master yet. A descriptive name for the new packaging item."],
-      ["Qty per unit", "no", "Defaults to 1 if left blank."],
-      ["Cost Override", "no", "₹ per unit for THIS product only, overriding the SKU master's own cost. Leave blank to use the master's cost (if set). For a brand-new SKU, this also becomes that SKU's starting cost in the master."],
+      ["Qty per unit", "no", "How many of this packaging item one unit of the product uses. Defaults to 1 if left blank; must be a number above 0. For an item bought in packs (e.g. a label roll of 500 bought at ₹480 a roll in Tally), use the share per shipment: 1 ÷ 500 = 0.002."],
+      ["Cost Override", "no", "NOT used for cost: Product Cost (and this page) take the latest Tally purchase rate of the packaging SKU, else the Packaging SKU Master Sheet's cost. Only for a brand-new SKU does this become its starting cost in the added-SKU list. To set a cost, put it in the Packaging SKU Master Sheet."],
       [""],
       ["NEW SKUs — WHAT HAPPENS ON UPLOAD"],
       ["If a Packaging SKU isn't found in the master, it will be created automatically (using the Packaging Type, Packaging Name and Cost Override you provide) so it's immediately usable in this and future BOMs."],
@@ -544,15 +613,18 @@ export default function PackagingBomPage({ onBack }) {
           throw new Error("Couldn't find header row with 'Product', 'Packaging SKU' columns. Use the downloaded template.");
         }
 
-        const productSet = new Set(products.map(p => p.trim().toUpperCase()));
+        // Case-insensitive match, then the item master's own spelling is what gets saved and fanned
+        // out (an exact-case lookup used to pass validation and then find no codes, saving nothing).
+        const productByUpper = new Map(products.map(p => [p.trim().toUpperCase(), p]));
         const skuMap = new Map(skuMaster.map(s => [s.packaging_sku.trim().toUpperCase(), s]));
 
         const body = aoa.slice(1);
         const good = [], bad = [], newSkus = [];
         const newSkuSeen = new Map(); // upper SKU -> the row that first defined it, to catch conflicting re-definitions in one file
         body.forEach((row, i) => {
-          const product = String(row[ci.product] ?? "").trim();
-          const sku = String(row[ci.sku] ?? "").trim();
+          const productTyped = String(row[ci.product] ?? "").trim();
+          const product = productByUpper.get(productTyped.toUpperCase()) ?? productTyped;
+          let sku = String(row[ci.sku] ?? "").trim();
           const newType = ci.newType !== -1 ? String(row[ci.newType] ?? "").trim() : "";
           const newName = ci.newName !== -1 ? String(row[ci.newName] ?? "").trim() : "";
           const qtyRaw = ci.qty !== -1 ? row[ci.qty] : "";
@@ -564,12 +636,18 @@ export default function PackagingBomPage({ onBack }) {
           if (!sku) missing.push("Packaging SKU");
           if (missing.length) { bad.push({ line: i + 2, reason: `missing ${missing.join(", ")}` }); return; }
 
-          if (!productSet.has(product.toUpperCase())) {
+          if (!productByUpper.has(product.toUpperCase())) {
             bad.push({ line: i + 2, reason: `Product "${product}" not found in item master` });
+            return;
+          }
+          const qty = qtyOf(qtyRaw);
+          if (qty == null) {
+            bad.push({ line: i + 2, reason: `Qty per unit "${qtyRaw}" is not a number above 0` });
             return;
           }
 
           const existingSku = skuMap.get(sku.toUpperCase());
+          if (existingSku) sku = existingSku.packaging_sku; // save the master's own spelling of the code
           if (!existingSku) {
             // Not in the master (Sheet-synced or already-added-extra) — this row is defining a
             // brand-new packaging SKU inline, which needs Packaging Type + Packaging Name to do so.
@@ -589,7 +667,7 @@ export default function PackagingBomPage({ onBack }) {
             }
           }
 
-          good.push({ product, packaging_sku: sku, qty: qtyRaw !== "" ? Number(qtyRaw) : 1, cost: toNum(costRaw) });
+          good.push({ product, packaging_sku: sku, qty, cost: toNum(costRaw) });
         });
 
         if (bad.length) {
@@ -602,7 +680,7 @@ export default function PackagingBomPage({ onBack }) {
         // silently win on upsert otherwise, hiding a real data-entry mistake from the uploader.
         const seen = new Map();
         for (const g of good) {
-          const key = `${g.product}::${g.packaging_sku}`;
+          const key = `${g.product.toUpperCase()}::${skuKey(g.packaging_sku)}`;
           if (seen.has(key)) {
             alert(`"${g.product}" lists Packaging SKU "${g.packaging_sku}" more than once in this file — fix the duplicate and re-upload.`);
             return;
@@ -624,9 +702,13 @@ export default function PackagingBomPage({ onBack }) {
         const batchId = crypto.randomUUID();
         // Fan out each (Product/Sub_category, SKU) row in the file to every real Product_Code
         // currently under that Sub_category — same reasoning as the single-product form's saveBom.
-        const records = good.flatMap(g => {
-          const codes = productCodesBySubCategory[g.product] || [];
-          return codes.map(product_code => ({
+        // Keyed on (product_code, packaging_sku) so a Product_Code can never be written twice in one
+        // upload: Postgres rejects an upsert batch that touches the same row twice ("ON CONFLICT DO
+        // UPDATE command cannot affect row a second time" — the 2026-12-06 failure at 8,000 rows).
+        const recordByKey = new Map();
+        good.forEach(g => {
+          const codes = [...new Set(productCodesBySubCategory[g.product] || [])];
+          codes.forEach(product_code => recordByKey.set(`${product_code}::${g.packaging_sku}`, {
             product_code,
             packaging_sku: g.packaging_sku,
             sub_category_at_save: g.product,
@@ -638,6 +720,7 @@ export default function PackagingBomPage({ onBack }) {
             batch_created_by: user?.id ?? null,
           }));
         });
+        const records = [...recordByKey.values()];
 
         setUploadProgress({ done: 0, total: records.length });
         await new Promise(r => setTimeout(r, 20));
@@ -772,6 +855,22 @@ export default function PackagingBomPage({ onBack }) {
         <span style={{ fontSize: 11, color: C.t3 }}>Upload many products at once, or download everything saved so far — one file, "By Sub-category" and "By Product Code" sheets.</span>
       </div>
 
+      {/* Cost basis: the same rule Product Cost uses, or why it can't be shown */}
+      <div style={{ fontSize: 11.5, color: C.t3, marginBottom: 12 }}>
+        {rates.loading ? "Loading Tally packaging rates…"
+          : rates.available ? <>Cost per line = latest Tally purchase rate{rates.asOf ? ` (ledger up to ${monthLabel(rates.asOf)})` : ""}, else the Packaging SKU Master cost — the same as Product Cost. Cost Override is not used.</>
+          : <span style={{ color: "#B8860B" }}>Tally packaging rates aren't available to your login{rates.error ? ` (${rates.error})` : ""} — costs below use the Packaging SKU Master only and may differ from Product Cost.</span>}
+      </div>
+
+      {codeConflicts.length > 0 && (
+        <details style={{ fontSize: 12, padding: '8px 12px', borderRadius: 8, marginBottom: 14, border: '1px solid #FCD34D', background: '#FFFBEB', color: '#92400E' }}>
+          <summary style={{ cursor: 'pointer' }}><b>{codeConflicts.length} product code{codeConflicts.length !== 1 ? "s are" : " is"} listed under more than one sub-category</b> in the SKU master sheet — each is used under the first one shown. Fix the sheet so each code has one sub-category.</summary>
+          <div style={{ marginTop: 6, maxHeight: 160, overflowY: 'auto' }}>
+            {codeConflicts.map(c => <div key={c.code}>{c.code}: <b>{c.sub}</b> (also {c.others.join(", ")})</div>)}
+          </div>
+        </details>
+      )}
+
       {/* Product picker */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18, flexWrap: 'wrap' }}>
         <label style={{ fontSize: 12, fontWeight: 600, color: C.t2 }}>Product</label>
@@ -802,10 +901,8 @@ export default function PackagingBomPage({ onBack }) {
               <div style={{ fontSize: 13, color: C.t3, marginBottom: 12 }}>No packaging added yet for "{selectedProduct}".</div>
             )}
             {rows.map(r => {
-              const sku = skuByCode.get(r.packaging_sku);
-              const cost = effectiveCost(r);
-              const hasOverride = toNum(r.cost_override) != null;
-              const masterHasCost = sku?.cost_per_unit != null;
+              const c = r.packaging_sku ? costOf(r) : null;
+              const q = qtyOf(r.qty_per_unit);
               return (
                 <div key={r._uid}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
@@ -820,7 +917,7 @@ export default function PackagingBomPage({ onBack }) {
                       return <>
                         <span style={{ fontWeight: 500 }}>{s?.packaging_name}</span>
                         <span style={{ color: C.t3 }}> — {s?.packaging_type} · {o.value}</span>
-                        {s?.linked_product === selectedProduct && <span style={{ color: C.accent, fontWeight: 600 }}> · linked</span>}
+                        {isLinked(s, selectedProduct) && <span style={{ color: C.accent, fontWeight: 600 }}> · linked</span>}
                         {s && !s._fromSheet && <span style={{ color: "#B8860B", fontWeight: 600 }} title="Added here, not yet in the Sheet-backed Packaging SKU Master"> · not in Sheet yet</span>}
                       </>;
                     }}
@@ -838,14 +935,20 @@ export default function PackagingBomPage({ onBack }) {
                     placeholder="Qty" style={{ ...selectStyle, minWidth: 70, width: 70, textAlign: 'right' }} />
                   <span style={{ fontSize: 11, color: C.t3 }}>per unit</span>
 
+                  {/* Cost the way Product Cost takes it: Tally rate > master > missing. */}
+                  <span style={{ fontSize: 12, minWidth: 210, color: c && c.cost == null ? C.red : C.t2 }}
+                    title={c?.basis === "tally" ? "Latest Tally purchase rate (weighted, carried forward) — what Product Cost uses" : c?.basis === "master" ? "Not bought in Tally: Packaging SKU Master cost — what Product Cost uses" : "No Tally purchase and no master cost: Product Cost counts this line as missing"}>
+                    {!c ? "" : c.cost == null ? `⚠ ${costLabel(c)}`
+                      : <>₹{c.cost.toFixed(2)} × {q ?? "?"} = <b>₹{(c.cost * (q ?? 0)).toFixed(2)}</b> <span style={{ color: C.t3 }}>· {costLabel(c)}</span></>}
+                  </span>
+
+                  {/* Still stored (and a new SKU's starting cost) but not used for cost — kept visible so nothing is silently dropped. */}
                   <input type="number" step="0.01" value={r.cost_override}
                     onChange={e => setRowField(r._uid, "cost_override", e.target.value)}
-                    placeholder={masterHasCost ? `₹${sku.cost_per_unit}` : "₹ cost"}
-                    title={masterHasCost ? "Overrides the SKU master's cost for this product only" : "SKU master has no cost yet — enter one here"}
-                    style={{ ...selectStyle, minWidth: 90, width: 90, textAlign: 'right', borderColor: hasOverride ? C.accent : C.border }} />
-                  <span style={{ fontSize: 11, color: C.t3 }}>
-                    {hasOverride ? `override, effective ₹${cost.toFixed(2)}/unit` : masterHasCost ? `master ₹${cost.toFixed(2)}/unit` : "no cost set"}
-                  </span>
+                    placeholder="override"
+                    title="Cost Override is saved but NOT used — Product Cost takes the Tally rate, else the Packaging SKU Master cost. Set costs in the master sheet."
+                    style={{ ...selectStyle, minWidth: 70, width: 70, textAlign: 'right', color: C.t3, opacity: 0.7 }} />
+                  <span style={{ fontSize: 10.5, color: C.t3 }}>override (not used)</span>
 
                   <button onClick={() => removeRow(r._uid)}
                     style={{ background: 'transparent', border: 'none', color: '#C4483A', cursor: 'pointer', padding: 4, borderRadius: 4, marginLeft: 'auto' }}>
@@ -889,13 +992,14 @@ export default function PackagingBomPage({ onBack }) {
             <button style={{ ...ghostBtn, marginTop: 4 }} onClick={addRow}><Plus size={13} /> Add packaging</button>
 
             {rows.length > 0 && (() => {
-              const totalCost = rows.reduce((s, r) => s + (effectiveCost(r) ?? 0) * (toNum(r.qty_per_unit) ?? 0), 0);
-              const totalWeight = rows.reduce((s, r) => s + (skuByCode.get(r.packaging_sku)?.vol_weight_gm ?? 0) * (toNum(r.qty_per_unit) ?? 0), 0);
-              const missingCost = rows.filter(r => r.packaging_sku && effectiveCost(r) == null);
+              // Σ qty × cost, the Product Cost formula (a blank / invalid qty counts as 0 there, so here too).
+              const totalCost = rows.reduce((s, r) => s + (r.packaging_sku ? costOf(r).cost ?? 0 : 0) * (qtyOf(r.qty_per_unit) ?? 0), 0);
+              const totalWeight = rows.reduce((s, r) => s + (skuByCode.get(r.packaging_sku)?.vol_weight_gm ?? 0) * (qtyOf(r.qty_per_unit) ?? 0), 0);
+              const missingCost = rows.filter(r => r.packaging_sku && costOf(r).cost == null);
               return (
                 <div style={{ marginTop: 14, paddingTop: 12, borderTop: `1px solid ${C.border}`, display: 'flex', gap: 24, flexWrap: 'wrap' }}>
                   <div>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: C.t3, textTransform: 'uppercase', letterSpacing: '.06em' }}>Total Packaging Cost / unit</div>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: C.t3, textTransform: 'uppercase', letterSpacing: '.06em' }}>Total Packaging Cost / unit{rates.available ? " (as Product Cost)" : ""}</div>
                     <div style={{ fontSize: 16, fontWeight: 700, color: C.t1 }}>₹{totalCost.toFixed(2)}</div>
                   </div>
                   <div>
