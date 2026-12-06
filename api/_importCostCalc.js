@@ -533,6 +533,9 @@ export function computeOverall({ dom, imp, packagingRaw, mapping, pkgMaster, bom
       noBom: bomCoverage.filter(x => !x.hasBom && x.revenue60 > 0), pkgNotInMaster: dom.gaps.pkgNotInMaster, pkgNoCost: dom.gaps.pkgNoCost, multiSku: [...multi.values()],
       stockistExcluded: dom.gaps.stockistExcluded, excludedByVendor: dom.gaps.excludedByVendor, rateOutliers: dom.gaps.rateOutliers,
       unallocated: imp.gaps.unallocated, flagged: imp.gaps.flagged, zeroDuty: imp.gaps.zeroDuty, pending: imp.gaps.pending,
+      // Booking checks (packaging / domestic ledgers, goods rate = domestic): the same lists as the Domestic tab.
+      productAsPackaging: dom.gaps.productAsPackaging, packagingAsProduct: dom.gaps.packagingAsProduct, pkgOddRate: dom.gaps.pkgOddRate,
+      pkgMixedItems: dom.gaps.pkgMixedItems, pkgMasterOnly: dom.gaps.pkgMasterOnly, pkgHighShare: dom.gaps.pkgHighShare,
     },
     _detail: { cogsAt, packagingFor },
   }

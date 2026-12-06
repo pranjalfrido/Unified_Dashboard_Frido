@@ -112,7 +112,8 @@ async function fetchAllBy(sb, table, cols, orderCols, apply = q => q) {
   }
 }
 
-const LEDGER_COLS = 'id, inserted_at, date, product_name, vendor_name, voucher_type, voucher_no, quantity, line_item_gross_total_exc_gst'
+// unit_of_measure: for the booking check "bought per Kg / Roll / Box" (Data health, 2026-12-06).
+const LEDGER_COLS = 'id, inserted_at, date, product_name, vendor_name, voucher_type, voucher_no, quantity, line_item_gross_total_exc_gst, unit_of_measure'
 const IMPORT_COLS = 'id, inserted_at, date, product_name, vendor_name, voucher_type, voucher_no, quantity, gross_total_usd, gross_total_rs, roe, ledger_name'
 
 // Loaders take a Supabase client, or a user's token (then the caller's own login + RLS is used).
@@ -326,6 +327,13 @@ const GAP_DEFS = [
   ['partial', 'Import vouchers only partly linked', 'purchase', x => x.value - x.linked, 'Accounts', 'all uploaded months'],
   ['zeroDuty', 'Zero-duty import SKUs', 'purchase', x => x.goods, 'Accounts (confirm exemption)', 'picked months'],
   ['pending', 'Import shipments, charges pending', 'purchase', x => x.goods, 'Accounts (duty bill)', 'picked months'],
+  // Booking checks (2026-12-06): wrong ledger / unit / item, and packaging costs that can't be right. Not "not in COGS".
+  ['productAsPackaging', 'Products booked in the packaging ledger', 'purchase', x => x.value, 'Accounts (re-book in Tally) / SKU mapping sheet', 'all uploaded months'],
+  ['packagingAsProduct', 'Packaging booked in the product ledger', 'purchase', x => x.value, 'Accounts (re-book in Tally)', 'all uploaded months'],
+  ['pkgOddRate', 'Packaging at an unusual rate or bulk unit', 'purchase', x => x.rate * x.qty, 'Accounts (unit) / BOM qty', 'all uploaded months'],
+  ['pkgMixedItems', 'Packaging SKUs with two different items', 'none', () => 0, 'SKU mapping sheet / new packaging SKU', 'all uploaded months'],
+  ['pkgHighShare', 'Packaging over 30% of goods', 'revenue', x => x.revenue60, 'Packaging BOM / master / mapping', 'end month, sold in the last 60 days'],
+  ['pkgMasterOnly', 'Packaging priced from the master only (≥ ₹40)', 'none', () => 0, 'Packaging master (confirm the cost)', 'packaging master and BOM today'],
 ]
 function gapCards(gaps) {
   return GAP_DEFS.filter(([k]) => Array.isArray(gaps[k]) && gaps[k].length)
