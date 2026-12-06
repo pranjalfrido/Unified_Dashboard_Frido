@@ -64,6 +64,8 @@ export const PERMISSION_TREE = [
           { key: 'pnl:product-cost:domestic', label: 'Domestic' },
           { key: 'pnl:product-cost:import',   label: 'Import' },
           { key: 'pnl:product-cost:inhouse',  label: 'In-house' },
+          // Not a source: lets a non-admin see Data health and review / adjust / sign off months (2026-12-06).
+          { key: 'pnl:product-cost:review',   label: 'Review & sign-off' },
         ],
       },
     ],
@@ -125,6 +127,8 @@ export const PC_KEYS = PC_SOURCES.map(s => `pnl:product-cost:${s}`)
 // The single key used before the per-source keys. Nobody held it in production (read 4 Dec 2026); if anyone still
 // does, it stands for all four sources.
 export const PC_LEGACY_KEY = 'pnl:product-cost'
+// Review & sign-off on Product Cost (Data health + review actions); same value as api/_permissionMap.js PC_REVIEW_KEY.
+export const PC_REVIEW_KEY = 'pnl:product-cost:review'
 // Stored keys as the app reads them: the old Product Cost key becomes the four source keys. Nothing else changes; a
 // group key such as 'pnl' grants nothing here. null stays null.
 export function normalizeTabs(tabs) {

@@ -153,8 +153,8 @@ describe('P&L access: the API (/api/product-cost and the channel P&L routes)', (
   const SRC = ['overall', 'domestic', 'import', 'inhouse']
 
   it('admin: every source, the Data health lists, and the channel P&L data', async () => {
-    for (const s of SRC) expect(await call('admin', { source: s })).toEqual({ token: 't', isAdmin: true })
-    expect(await call('admin', { source: 'domestic', action: 'gaps' })).toEqual({ token: 't', isAdmin: true })
+    for (const s of SRC) expect(await call('admin', { source: s })).toMatchObject({ token: 't', isAdmin: true, isReviewer: true })
+    expect(await call('admin', { source: 'domestic', action: 'gaps' })).toMatchObject({ token: 't', isAdmin: true, isReviewer: true })
     expect(await mw('admin', '/api/product-cost', 'POST', { source: 'import', action: 'gaps' })).toBe(true)
   })
   it('channel-only user: 403 on every Product Cost source (route and middleware); channel P&L data still open', async () => {
@@ -166,7 +166,7 @@ describe('P&L access: the API (/api/product-cost and the channel P&L routes)', (
   })
   it('Domestic only: Domestic (summary, rows, detail) passes; Overall / Import / In-house and the Data health lists → 403; no channel P&L data', async () => {
     for (const b of [{ source: 'domestic' }, {}, { source: 'domestic', action: 'rows', month: '2026-10' }, { source: 'domestic', action: 'detail', sku: 'X', month: '2026-10' }]) {
-      expect(await call('domesticOnly', b)).toEqual({ token: 't', isAdmin: false })
+      expect(await call('domesticOnly', b)).toMatchObject({ token: 't', isAdmin: false, isReviewer: false })
       expect(await mw('domesticOnly', '/api/product-cost', 'POST', b)).toBe(true)
     }
     for (const s of ['overall', 'import', 'inhouse']) {
@@ -174,7 +174,7 @@ describe('P&L access: the API (/api/product-cost and the channel P&L routes)', (
       expect(await call('domesticOnly', { source: s, action: 'detail', sku: 'X', month: '2026-10' })).toMatchObject({ status: 403 })
       expect(await mw('domesticOnly', '/api/product-cost', 'POST', { source: s })).toBe(false)
     }
-    expect(await call('domesticOnly', { source: 'domestic', action: 'gaps' })).toMatchObject({ status: 403, error: 'Data health is for admins' })
+    expect(await call('domesticOnly', { source: 'domestic', action: 'gaps' })).toMatchObject({ status: 403, error: 'Data health is for admins and reviewers' })
     expect(await mw('domesticOnly', '/api/product-cost', 'POST', { source: 'domestic', action: 'gaps' })).toBe(false)
     for (const [p, m, b] of [['/api/bq', 'POST', null], ['/api/bq', 'POST', { phase: 'pnl_detail' }], ['/pnl-data.json', 'GET'], ['/api/cogs-monthly', 'POST'], ['/api/cat-daily', 'POST'], ['/snd-rates.json', 'GET']]) expect(await mw('domesticOnly', p, m, b)).toBe(false)
   })
@@ -186,7 +186,7 @@ describe('P&L access: the API (/api/product-cost and the channel P&L routes)', (
     expect(await mw('groupKey', '/pnl-data.json', 'GET')).toBe(true)
   })
   it('the old single key opens every Product Cost source, not the Data health lists, and no longer the channel P&L data', async () => {
-    for (const s of SRC) expect(await call('legacy', { source: s })).toEqual({ token: 't', isAdmin: false })
+    for (const s of SRC) expect(await call('legacy', { source: s })).toMatchObject({ token: 't', isAdmin: false, isReviewer: false })
     expect(await call('legacy', { source: 'overall', action: 'gaps' })).toMatchObject({ status: 403 })
     expect(await mw('legacy', '/pnl-data.json', 'GET')).toBe(false)
   })
@@ -196,13 +196,18 @@ describe('P&L access: the API (/api/product-cost and the channel P&L routes)', (
     expect(forCaller(sum, true)).toBe(sum)
     expect(forCaller(sum, false)).toEqual({ kpis: { a: 1 }, gapCounts: {}, gapCards: [], noBomBySub: [], linking: [], gapsHidden: true })
     const sb = { from: () => { throw new Error('no data may be read') } }
-    expect(await runProductCost({ source: 'domestic', action: 'gaps' }, sb, { isAdmin: false })).toEqual({ status: 403, json: { error: 'Data health is for admins' } })
+    expect(await runProductCost({ source: 'domestic', action: 'gaps' }, sb, { isAdmin: false })).toEqual({ status: 403, json: { error: 'Data health is for admins and reviewers' } })
   })
   it('the API keeps the same source list and channel rule as the app (copies match)', async () => {
     const T = await import('../permissionTree.js')
     const P = await import('../../api/_permissionMap.js')
     expect(P.PC_SOURCES).toEqual(T.PC_SOURCES)
     expect(P.PC_LEGACY_KEY).toBe(T.PC_LEGACY_KEY)
+    expect(P.PC_REVIEW_KEY).toBe(T.PC_REVIEW_KEY)
+    const R = await import('../../api/_pcReview.js')
+    expect(R.REVIEW_KEY).toBe(P.PC_REVIEW_KEY)
+    expect(R.REVIEW_ACTIONS).toEqual(P.PC_REVIEW_ACTIONS)
+    expect(P.isAllowed(['pnl-channel'], { admin: false, tabs: [T.PC_REVIEW_KEY] })).toBe(false)
     for (const k of T.PNL_CHANNEL_KEYS) expect(P.isAllowed(['pnl-channel'], { admin: false, tabs: [k] })).toBe(true)
     for (const k of [...T.PC_KEYS, T.PC_LEGACY_KEY, 'sales:all', 'pnlx']) expect(P.isAllowed(['pnl-channel'], { admin: false, tabs: [k] })).toBe(false)
   })

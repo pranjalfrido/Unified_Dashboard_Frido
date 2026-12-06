@@ -21,7 +21,7 @@ import {
   IMPORT_INCLUDE_JOURNALS, DUTY_EXEMPT_SKUS, LINK_MAX_DAYS, FLAG_CHARGE_PCT, IMPORT_FIRST_MONTH, GOODS_LEDGER, CHARGE_LEDGERS, DUTY_PARTS, JOURNAL_LEDGERS,
 } from '../src/config/importCost.js'
 import {
-  buildResolver, prepareLines, packagingContext, cogsOf, correctedDate, monthOf, addMonths, addDays, monthsBetween, skuKey, normName,
+  buildResolver, prepareLines, packagingContext, cogsOf, correctedDate, monthOf, addMonths, addDays, monthsBetween, skuKey, normName, overrideAt, reviewLinesFor,
 } from './_productCostCalc.js'
 
 const OPTIONAL_ZERO = new Set(['duty', 'fc', 'dq', 'iq', 'qty', 'spend'])
@@ -187,7 +187,7 @@ function coverageFor(range, lastDataDate) {
   return { coverage, latestCompleteMonth }
 }
 
-export function computeImport({ importRaw, packagingRaw, mapping, pkgMaster, bom, itemMaster, sales60, current, startMonth, endMonth, fixAt = null, includeJournals = IMPORT_INCLUDE_JOURNALS, firstMonth = IMPORT_FIRST_MONTH, dutyExempt = DUTY_EXEMPT_SKUS }) {
+export function computeImport({ importRaw, packagingRaw, mapping, pkgMaster, bom, itemMaster, sales60, current, startMonth, endMonth, fixAt = null, includeJournals = IMPORT_INCLUDE_JOURNALS, firstMonth = IMPORT_FIRST_MONTH, dutyExempt = DUTY_EXEMPT_SKUS, adj = null }) {
   const pkgMasterByKey = new Map(pkgMaster.map(p => [skuKey(p.packaging_sku), p]))
   const resolver = buildResolver(mapping, new Set(pkgMasterByKey.keys()))
   const prep = prepareImport(importRaw, resolver, fixAt, { includeJournals })
@@ -195,7 +195,9 @@ export function computeImport({ importRaw, packagingRaw, mapping, pkgMaster, bom
   const exemptKeys = new Set(dutyExempt.map(skuKey))
   for (const s of ships) for (const g of s.lines) g.shipId = s.id
   const shipById = new Map(ships.map(s => [s.id, s]))
-  const pkg = prepareLines(packagingRaw, resolver, 'packaging', fixAt)
+  // Review & sign-off: packaging lines excluded and packaging rate overrides apply here too (import goods lines can't be
+  // excluded — their charges are linked per shipment; an import SKU is corrected with an override on Overall).
+  const pkg = prepareLines(packagingRaw, resolver, 'packaging', fixAt, { reviewExclude: adj?.exclude })
 
   const range = startMonth && endMonth ? monthsBetween(startMonth, endMonth) : []
   const goodsMonths = prep.goods.map(g => g.month).sort()
@@ -205,7 +207,7 @@ export function computeImport({ importRaw, packagingRaw, mapping, pkgMaster, bom
   for (const r of importRaw) { const d = correctedDate(r.date, r.inserted_at, fixAt); if (d && (!lastDataDate || d > lastDataDate)) lastDataDate = d }
   const { coverage, latestCompleteMonth } = coverageFor(range, lastDataDate)
 
-  const { bomByKey, packagingFor } = packagingContext({ pkgLines: pkg.lines, pkgMasterByKey, bom, lastMonth })
+  const { bomByKey, packagingFor } = packagingContext({ pkgLines: pkg.lines, pkgMasterByKey, bom, lastMonth, overrides: adj?.packaging })
   const byKey = importMonthly(prep.goods)
   for (const m of byKey.values()) for (const e of m.values()) e.prov = [...e.ships].some(id => shipById.get(id)?.pending)
   const skuName = new Map()
@@ -355,7 +357,7 @@ export function computeImport({ importRaw, packagingRaw, mapping, pkgMaster, bom
       partial: links.filter(l => l.flag === 'partial').map(linkOut),
       zeroDuty, pending: shipList.filter(s => s.status === 'pending'), noBom, multiSku: [...resolver.multi.values()], unknownLedgers: prep.unknownLedgers,
     },
-    _detail: { goods: prep.goods, links, shipById, cogsAt, packagingFor, byKey, skuName, lastMonth, linkOut, ships },
+    _detail: { goods: prep.goods, links, shipById, cogsAt, packagingFor, byKey, skuName, lastMonth, linkOut, ships, pkgLines: pkg.lines, reviewExcluded: pkg.reviewExcluded },
   }
 }
 
@@ -387,7 +389,8 @@ export function detailImport(calc, sku, month) {
     const r = cogsAt.get(`${key}|${m}`)
     return r ? { m, product: r.rate, extras: r.duty + r.frt + r.cha, duty: r.duty, fc: r.frt + r.cha, packaging: r.pack, dexp: r.dexp, cogs: r.cogs, basis: r.rateBasis } : { m, product: null, extras: null, packaging: null, dexp: null, cogs: null, basis: 'none' }
   })
-  return { source: 'import', sku, month, row, sourceMonth, shipments, bom: packagingFor(key, month).lines, trend }
+  const bom = packagingFor(key, month).lines
+  return { source: 'import', sku, month, row, sourceMonth, shipments, bom, trend, ...reviewLinesFor({ key, month, bom, pkgLines: calc._detail.pkgLines || [], reviewExcluded: calc._detail.reviewExcluded || [] }) }
 }
 
 // Overall: blended COGS per SKU per month across domestic and import.
@@ -395,12 +398,12 @@ export function detailImport(calc, sku, month) {
 //   landed = (domestic ₹ + import landed ₹) ÷ total qty;  extras = landed − goods-equivalent (import duty, freight, CHA)
 //   A month with no purchase from either source carries the last blended month forward. A SKU bought from one source
 //   only gets exactly that source's numbers. Packaging and band as usual (band on goods-equivalent + packaging).
-export function computeOverall({ dom, imp, packagingRaw, mapping, pkgMaster, bom, itemMaster, sales60, current, startMonth, endMonth, fixAt = null }) {
+export function computeOverall({ dom, imp, packagingRaw, mapping, pkgMaster, bom, itemMaster, sales60, current, startMonth, endMonth, fixAt = null, adj = null }) {
   const pkgMasterByKey = new Map(pkgMaster.map(p => [skuKey(p.packaging_sku), p]))
   const resolver = buildResolver(mapping, new Set(pkgMasterByKey.keys()))
-  const pkg = prepareLines(packagingRaw, resolver, 'packaging', fixAt)
+  const pkg = prepareLines(packagingRaw, resolver, 'packaging', fixAt, { reviewExclude: adj?.exclude })
   const lastMonth = [dom._detail.lastMonth, imp._detail.lastMonth, endMonth].filter(Boolean).sort().at(-1)
-  const { bomByKey, packagingFor } = packagingContext({ pkgLines: pkg.lines, pkgMasterByKey, bom, lastMonth })
+  const { bomByKey, packagingFor } = packagingContext({ pkgLines: pkg.lines, pkgMasterByKey, bom, lastMonth, overrides: adj?.packaging })
   const range = monthsBetween(startMonth, endMonth)
   const dM = dom._detail.domMonthly, iM = imp._detail.byKey
   const skuName = new Map([...imp._detail.skuName, ...dom._detail.skuName])
@@ -422,9 +425,14 @@ export function computeOverall({ dom, imp, packagingRaw, mapping, pkgMaster, bom
       merged.set(m, { qty: dq + iq, dq, iq, dVal: a?.value || 0, iGoods: b?.goods || 0, iDuty: b ? dutyOf(b) : 0, iFc: b ? b.freight + b.cha : 0, iCharges, vendors, prov: !!b?.prov })
     }
     const im = itemMaster.get(key) || {}
-    for (const [m, s] of carrySeries(merged, lastMonth)) {
-      const e = s.e, q = e.qty
-      const rate = (e.dVal + e.iGoods) / q, duty = e.iDuty / q, fc = e.iFc / q
+    // Review & sign-off: a product rate override replaces the goods rate (import duty / freight / CHA still added).
+    const ovr = adj?.product?.get(key), bought = ovr ? new Set([...merged].filter(([, e]) => e.qty > 0).map(([m]) => m)) : null
+    for (const [m, s0] of carrySeries(merged, lastMonth)) {
+      const e = s0.e, q = e.qty
+      const o = ovr ? overrideAt(ovr, m, bought) : null
+      const s = o ? { ...s0, basis: 'override', from: o.from_month } : s0
+      const ledgerRate = (e.dVal + e.iGoods) / q
+      const rate = o ? Number(o.rate) : ledgerRate, duty = e.iDuty / q, fc = e.iFc / q
       const p = packagingFor(key, m)
       const c = cogsOf(rate, duty + fc, p.cost)
       const vendors = [...e.vendors].sort((x, y) => y[1].value - x[1].value)
@@ -432,6 +440,7 @@ export function computeOverall({ dom, imp, packagingRaw, mapping, pkgMaster, bom
         qty: s.basis === 'ledger' ? q : 0, dq: s.basis === 'ledger' ? e.dq : 0, iq: s.basis === 'ledger' ? e.iq : 0, spend: s.basis === 'ledger' ? e.dVal + e.iGoods + e.iCharges : 0,
         rate, duty, fc, dRate: e.dq ? e.dVal / e.dq : null, iRate: e.iq ? (e.iGoods + e.iCharges) / e.iq : null,
         src: e.dq && e.iq ? 'both' : e.dq ? 'domestic' : 'import', rateBasis: s.basis, rateFrom: s.from, pack: p.cost, packBasis: p.basis, ...c, prov: e.prov,
+        ...(o ? { ledgerRate, adjId: o.id } : {}),
         vendor: vendors[0]?.[0] || null, vendors: vendors.map(v => v[0]) })
     }
   }
@@ -446,7 +455,7 @@ export function computeOverall({ dom, imp, packagingRaw, mapping, pkgMaster, bom
       skus[r.key] = { sku: r.sku, name: r.name, cat: r.cat, sub: r.sub, rev60: s ? Math.round(s.revenue) : 0, qty60: s ? s.qty : 0, rev30: s ? Math.round(s.revenue30 || 0) : 0, qty30: s ? s.qty30 || 0 : 0 }
     }
     rows.push({ k: r.key, m: r.m, qty: r.qty, dq: r.dq, iq: r.iq, spend: Math.round(r.spend), rate: r4(r.rate), duty: r4(r.duty), fc: r4(r.fc), dRate: r4(r.dRate), iRate: r4(r.iRate), src: r.src,
-      rb: r.rateBasis, rf: r.rateFrom, pack: r4(r.pack), pb: r.packBasis, band: r.band, dexp: r4(r.dexp), cogs: r4(r.cogs), prov: r.prov,
+      rb: r.rateBasis, rf: r.rateFrom, ...(r.adjId ? { lr: r4(r.ledgerRate) } : {}), pack: r4(r.pack), pb: r.packBasis, band: r.band, dexp: r4(r.dexp), cogs: r4(r.cogs), prov: r.prov,
       vendor: r.vendor, nv: r.vendors.length,
       prev: prev ? r4(prev.cogs) : null, prevRate: prev ? r4(prev.rate) : null, prevPack: prev ? r4(prev.pack) : null, prevBand: prev ? prev.band : null, prevVendor: prev ? prev.vendor : null,
       cur: cur ? r4(cur.cogs) : null, curSrc: cur ? cur.source : null })
@@ -537,7 +546,7 @@ export function computeOverall({ dom, imp, packagingRaw, mapping, pkgMaster, bom
       productAsPackaging: dom.gaps.productAsPackaging, packagingAsProduct: dom.gaps.packagingAsProduct, pkgOddRate: dom.gaps.pkgOddRate,
       pkgMixedItems: dom.gaps.pkgMixedItems, pkgMasterOnly: dom.gaps.pkgMasterOnly, pkgHighShare: dom.gaps.pkgHighShare,
     },
-    _detail: { cogsAt, packagingFor },
+    _detail: { cogsAt, packagingFor, pkgLines: pkg.lines, reviewExcluded: [...dom._detail.reviewExcluded, ...pkg.reviewExcluded] },
   }
 }
 
@@ -550,6 +559,10 @@ export function detailOverall(overall, dom, imp, domDetail, sku, month) {
   })
   const d = domDetail(dom, sku, month)
   const i = imp._detail.byKey.has(key) ? detailImport(imp, sku, row && row.rateBasis === 'carried' ? row.rateFrom : month) : null
+  const bom = overall._detail.packagingFor(key, month).lines
+  // Excluded lines: domestic product lines + Overall's own packaging pass (same keys as the domestic one).
+  const rl = reviewLinesFor({ key, month, bom, pkgLines: overall._detail.pkgLines || [], reviewExcluded: overall._detail.reviewExcluded || [] })
   return { source: 'overall', sku, month, row, sourceMonth: row && row.rateBasis === 'carried' ? row.rateFrom : null,
-    lines: d.lines, sourceLines: d.sourceLines, shipments: i ? i.shipments : [], bom: overall._detail.packagingFor(key, month).lines, trend }
+    lines: d.lines, sourceLines: d.sourceLines, shipments: i ? i.shipments : [], bom, trend, pkgPurchase: rl.pkgPurchase,
+    excludedLines: [...new Map([...(d.excludedLines || []), ...rl.excludedLines].map(l => [l.lk, l])).values()] }
 }
