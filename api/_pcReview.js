@@ -8,6 +8,9 @@ export const REVIEW_KEY = 'pnl:product-cost:review'
 export const REVIEW_ACTIONS = ['review', 'approve', 'adjust', 'unadjust', 'signoff', 'reopen']
 // Queue rules: a SKU-month is listed when any of these hold (or it is on a Data health list).
 export const QUEUE_RULES = { moved: 0.1, asp: 0.5, pnl: 0.25, carriedMonths: 3 }
+// Two levels (checked on live data 6 Dec: one flat list held 1,906 SKUs): 'check' reasons must be reviewed before a
+// reviewer can sign off; 'info' reasons (COGS high vs price, no purchase for months) are listed as "Also flagged" only.
+export const CHECK_CODES = ['health', 'changed', 'moved', 'pnl', 'prov']
 
 const okMonth = m => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m)
 const r4 = x => (x == null ? null : Math.round(x * 10000) / 10000)
@@ -41,15 +44,19 @@ export function liveLineKeys({ domesticRaw = [], packagingRaw = [], fixAt }) {
 }
 
 // The review queue for one month of one source's calculation. approvals: Map(SKU key → approval row).
-export function buildQueue({ calc, month, approvals = new Map() }) {
+// prevApprovals: last month's approvals. A SKU approved last month whose COGS is unchanged (±0.5%) counts as approved
+// ("carried from <month>"), so only new problems and changed numbers come back each month.
+export function buildQueue({ calc, month, approvals = new Map(), prevApprovals = new Map() }) {
   const gaps = calc.gaps || {}
   const health = new Map(), pkgHealth = new Map()
-  const add = (m, k, text) => { if (!k) return; const key = skuKey(k); if (!m.has(key)) m.set(key, []); if (!m.get(key).includes(text)) m.get(key).push(text) }
+  const add = (m, k, text, bulk = false) => { if (!k) return; const key = skuKey(k); if (!m.has(key)) m.set(key, []); if (!m.get(key).some(x => x.text === text)) m.get(key).push({ text, bulk }) }
   for (const x of gaps.productAsPackaging || []) add(health, x.mapsTo, `Bought in the packaging ledger: ${x.name}`)
   for (const x of gaps.pkgHighShare || []) add(health, x.sku, `Packaging ${Math.round(x.share * 100)}% of goods`)
   for (const x of gaps.rateOutliers || []) add(health, x.sku, `A purchase at ${x.ratio.toFixed(1)}× the usual rate (${x.date})`)
   for (const x of gaps.zeroDuty || []) add(health, x.sku, 'No import duty linked')
-  for (const x of gaps.pkgOddRate || []) add(pkgHealth, x.pkgSku, x.reason)
+  // A packaging item bought per Kg / Roll / Box only matters for a product whose BOM uses 1+ of it (pack size not allowed
+  // for); a BOM qty below 1 (e.g. label roll of 500 → 0.002) has already turned the pack rate into a per-unit cost.
+  for (const x of gaps.pkgOddRate || []) add(pkgHealth, x.pkgSku, x.reason, x.ratio == null)
   for (const x of gaps.pkgMixedItems || []) add(pkgHealth, x.pkgSku, 'Two different items on one packaging SKU')
   for (const x of gaps.pkgMasterOnly || []) if (x.samePriceAs) add(pkgHealth, x.pkgSku, 'Master cost equals a product price')
   const excluded = calc._detail?.reviewExcluded || []
@@ -59,9 +66,9 @@ export function buildQueue({ calc, month, approvals = new Map() }) {
     if (r.m !== month) continue
     const s = (calc.skus || {})[r.k] || {}
     const reasons = []
-    for (const t of health.get(r.k) || []) reasons.push({ code: 'health', text: t })
+    for (const t of health.get(r.k) || []) reasons.push({ code: 'health', text: t.text })
     const bom = packagingFor ? packagingFor(r.k, month).lines : []
-    for (const b of bom) for (const t of pkgHealth.get(skuKey(b.pkgSku)) || []) reasons.push({ code: 'health', text: `${b.pkgSku}: ${t}` })
+    for (const b of bom) for (const t of pkgHealth.get(skuKey(b.pkgSku)) || []) if (!(t.bulk && b.qty < 1)) reasons.push({ code: 'health', text: `${b.pkgSku}: ${t.text}` })
     if (r.prov) reasons.push({ code: 'prov', text: 'Import charges pending (cost provisional)' })
     if (r.prev > 0 && Math.abs(r.cogs / r.prev - 1) > QUEUE_RULES.moved) reasons.push({ code: 'moved', text: `COGS ${pct0(r.cogs / r.prev - 1)} vs ${mon(prevMonth(month))}` })
     const a = aspInfo(s)
@@ -69,21 +76,26 @@ export function buildQueue({ calc, month, approvals = new Map() }) {
     if (r.cur > 0 && Math.abs(r.cogs / r.cur - 1) > QUEUE_RULES.pnl) reasons.push({ code: 'pnl', text: `${pct0(r.cogs / r.cur - 1)} vs P&L COGS` })
     if (r.rb === 'carried' && r.rf && monthsBetween(r.rf, month).length - 1 >= QUEUE_RULES.carriedMonths) reasons.push({ code: 'carried', text: `No purchase since ${mon(r.rf)}` })
     const adjusted = r.rb === 'override' || bom.some(b => b.basis === 'override') || excluded.some(l => l.key === r.k || bom.some(b => skuKey(b.pkgSku) === l.key))
-    const ap = approvals.get(r.k)
+    const same = (a, b) => a != null && Math.abs(Number(a) - b) <= Math.max(0.01, Math.abs(b) * 0.005)
+    const pa = !approvals.get(r.k) && prevApprovals.get(r.k) && same(prevApprovals.get(r.k).cogs, r.cogs) ? prevApprovals.get(r.k) : null
+    const ap = approvals.get(r.k) || pa
     // An approval stands while the COGS it approved is unchanged (±0.5%); a later change sends the SKU back to review.
-    const changed = ap && ap.cogs != null && Math.abs(Number(ap.cogs) - r.cogs) > Math.max(0.01, Math.abs(r.cogs) * 0.005)
+    const changed = ap && ap.cogs != null && !same(ap.cogs, r.cogs)
     if (changed) reasons.unshift({ code: 'changed', text: `COGS changed after approval (₹${Number(ap.cogs).toFixed(2)} → ₹${r.cogs.toFixed(2)})` })
     if (!reasons.length && !ap && !adjusted) continue
+    const tier = reasons.some(x => CHECK_CODES.includes(x.code)) || adjusted ? 'check' : 'info'
     items.push({ k: r.k, sub: s.sub || null, cat: s.cat || null, cogs: r.cogs, prev: r.prev ?? null, cur: r.cur ?? null, asp: a?.asp ?? null,
-      rev60: s.rev60 || 0, qty60: s.qty60 || 0, rb: r.rb, lr: r.lr ?? null, reasons, adjusted,
-      status: ap && !changed ? 'approved' : 'open', ...(ap ? { approvedBy: ap.reviewed_by_email, approvedAt: ap.reviewed_at, note: ap.note || null } : {}) })
+      rev60: s.rev60 || 0, qty60: s.qty60 || 0, rb: r.rb, lr: r.lr ?? null, reasons, adjusted, tier,
+      status: ap && !changed ? 'approved' : 'open', ...(ap ? { approvedBy: ap.reviewed_by_email, approvedAt: ap.reviewed_at, note: ap.note || null, ...(pa ? { carriedFrom: pa.month } : {}) } : {}) })
   }
-  const rank = x => (x.status === 'open' ? 0 : 1) * 10 + (x.reasons.some(y => y.code === 'health' || y.code === 'changed') ? 0 : 1)
+  const rank = x => (x.status === 'open' ? 0 : 100) + (x.tier === 'check' ? 0 : 10) + (x.reasons.some(y => y.code === 'health' || y.code === 'changed') ? 0 : 1)
   items.sort((a, b) => rank(a) - rank(b) || b.rev60 - a.rev60)
-  const counts = { total: items.length, open: items.filter(x => x.status === 'open').length, approved: items.filter(x => x.status === 'approved').length, adjusted: items.filter(x => x.adjusted).length }
+  // open = "To review" (check level, not approved): what sign-off waits for. info = "Also flagged", not approved.
+  const counts = { total: items.length, open: items.filter(x => x.status === 'open' && x.tier === 'check').length, info: items.filter(x => x.status === 'open' && x.tier === 'info').length,
+    approved: items.filter(x => x.status === 'approved').length, adjusted: items.filter(x => x.adjusted).length }
   return { month, items, counts }
 }
-function prevMonth(ym) { const [y, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m - 2, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}` }
+export function prevMonth(ym) { const [y, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m - 2, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}` }
 
 // Sign-off snapshot: SKU key → COGS for the month. diffSnapshot: SKUs whose COGS changed since (added / removed too).
 export const snapshotOf = (calc, month) => Object.fromEntries((calc.rows || []).filter(r => r.m === month).map(r => [r.k, r4(r.cogs)]))

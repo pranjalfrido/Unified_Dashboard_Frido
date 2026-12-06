@@ -426,7 +426,8 @@ export function computeOverall({ dom, imp, packagingRaw, mapping, pkgMaster, bom
     }
     const im = itemMaster.get(key) || {}
     // Review & sign-off: a product rate override replaces the goods rate (import duty / freight / CHA still added).
-    const ovr = adj?.product?.get(key), bought = ovr ? new Set([...merged].filter(([, e]) => e.qty > 0).map(([m]) => m)) : null
+    // Domestic purchases uploaded after an override end it (import goods carry no upload time: set an end month instead).
+    const ovr = adj?.product?.get(key), bought = ovr ? new Map([...d].filter(([, e]) => e.qty > 0).map(([m, e]) => [m, e.lastIns || null])) : null
     for (const [m, s0] of carrySeries(merged, lastMonth)) {
       const e = s0.e, q = e.qty
       const o = ovr ? overrideAt(ovr, m, bought) : null

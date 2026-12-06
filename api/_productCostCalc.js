@@ -143,26 +143,28 @@ export function prepareLines(raw, resolver, kind, fixAt, { excludeStockist = fal
       unmapped.set(k, u)
       continue
     }
-    lines.push({ sku, key: skuKey(sku), date, month: monthOf(date), name: String(r.product_name || '').trim(), vendor: String(r.vendor_name || '').trim() || '(no vendor)', voucher: String(r.voucher_no || '').trim(), qty, value, unit: String(r.unit_of_measure || '').trim() || null, lk })
+    lines.push({ sku, key: skuKey(sku), date, month: monthOf(date), name: String(r.product_name || '').trim(), vendor: String(r.vendor_name || '').trim() || '(no vendor)', voucher: String(r.voucher_no || '').trim(), qty, value, unit: String(r.unit_of_measure || '').trim() || null, lk, ins: r.inserted_at || null })
   }
   return { lines, unmapped: [...unmapped.values()].sort((a, b) => b.value - a.value), excluded: [...excluded.values()].sort((a, b) => (a.date < b.date ? 1 : -1)), reviewExcluded }
 }
 
-// Rate overrides (review & sign-off): { id, rate, from_month, to_month } per SKU key. Active from from_month to to_month,
-// or — no to_month — until the first month after from_month in which the SKU is bought again (a real purchase takes
-// over). The latest-created override wins when two overlap. boughtMonths: months with a purchase of that SKU.
-export function overrideAt(list, m, boughtMonths) {
+// Rate overrides (review & sign-off): { id, rate, from_month, to_month, created_at } per SKU key. Active from from_month
+// to to_month, or — no to_month — until a NEW purchase takes over: a month from from_month on with a purchase line
+// uploaded after the override was saved. Purchases already uploaded when it was saved never end it (they are usually the
+// wrong bookings being corrected — checked on live data 6 Dec: the Cozy Classic box's pillow bookings). The latest-created
+// override wins when two overlap. bought: Map(month → latest upload time of that month's purchases).
+export function overrideAt(list, m, bought) {
   if (!list?.length) return null
   let best = null
   for (const o of list) {
     if (m < o.from_month) continue
     if (o.to_month) { if (m > o.to_month) continue }
-    else if ([...boughtMonths].some(b => b > o.from_month && b <= m)) continue
+    else if ([...(bought || new Map())].some(([b, ins]) => b >= o.from_month && b <= m && ins && o.created_at && String(ins) > String(o.created_at))) continue
     if (!best || String(o.created_at || '') > String(best.created_at || '')) best = o
   }
   return best
 }
-const boughtOf = byMonth => new Set([...(byMonth || new Map())].filter(([, e]) => e.qty > 0).map(([m]) => m))
+const boughtOf = byMonth => new Map([...(byMonth || new Map())].filter(([, e]) => e.qty > 0).map(([m, e]) => [m, e.lastIns || null]))
 
 // Single purchase lines whose rate is more than 2× or under half the median rate of all the SKU's lines (3+ lines).
 // Not excluded (that would hide real price changes): listed in Gaps so a typing error or a wrong mapping can be fixed.
@@ -194,6 +196,7 @@ export function monthly(lines) {
     v.qty += l.qty; v.value += l.value
     e.vendors.set(l.vendor, v)
     if (!e.lastDate || l.date > e.lastDate) e.lastDate = l.date
+    if (l.ins && (!e.lastIns || l.ins > e.lastIns)) e.lastIns = l.ins
     m.set(l.month, e)
   }
   return by

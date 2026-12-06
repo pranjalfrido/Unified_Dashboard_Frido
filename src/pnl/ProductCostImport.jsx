@@ -8,6 +8,7 @@ import { useImportSummary } from './pcSummary.js'
 import { TK, NUM } from './pcDefs.jsx'
 import { Drawer } from './pcParts.jsx'
 import { DeskFrame, DeskMessage, DeskSkeleton, DCard, DRow, DLegend, KpiTiles, StackBars, AttentionCard, SkuTable, MovementList, ImportVendors, DataHealth, ListRow, ProgList } from './pcDesk.jsx'
+import { ReviewBar, ReviewDrawer } from './pcReviewDesk.jsx'
 
 // P&L → Product Cost Analysis → Import (layout per docs/PRODUCT_COST_UI_PROMPT.md, same skeleton as Overall). Landed cost
 // per SKU from the import ledger: each Import of Goods invoice is a shipment, charge vouchers are linked to it (L1 same
@@ -72,9 +73,11 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
         </table>
         <div style={{ fontSize: 12, color: C.t3, marginTop: 10 }}>{j.included ? 'Includes forwarder Journals (CHA / Freight booked as Journal vouchers).' : `Journals excluded: freight ${total(j.freight)}, CHA ${total(j.cha)}.`}</div>
       </Drawer>
+      {p.rv.can && <ReviewDrawer rv={p.rv} p={p} source="import" />}
       <Drawer open={allShip} onClose={() => setAllShip(false)} title="Shipments" sub={`${ships.length} Import of Goods invoices · ${rangeL}`}><ProgList className="pc-list-all" items={ships} render={shipLine} maxHeight="calc(100vh - 170px)" resetKey="ships" /></Drawer>
     </>}>
       <KpiTiles tiles={tiles} />
+      <ReviewBar rv={p.rv} />
       <DRow cols="minmax(0, 2fr) minmax(0, 1fr)" className="pc-row2">
         <DCard title="Landed cost by month" note={`₹ Cr, by goods date · charges sit in the month of their goods · ${j.included ? 'includes forwarder Journals' : 'Journals excluded'}${fRows ? ` · filtered, SKU-mapped goods only${p.everyRows ? '' : ' · loading every month…'}` : ''}${loading ? ' · refreshing…' : ''}`}>
           <DLegend items={[['Goods', TK.green], ['Duty', TK.green2], ['Freight', TK.green3], ['CHA', TK.green4], ...(fRows ? [] : [['Goods not mapped to a SKU', TK.beige]])]} />

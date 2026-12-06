@@ -5,7 +5,7 @@ import { computeDomestic, detailFor, addMonths } from './_productCostCalc.js'
 import { computeImport, detailImport, computeOverall, detailOverall } from './_importCostCalc.js'
 import { kpis, composition, srcRangeOf, boughtByMonth } from '../src/pnl/productCostViews.js'
 import { pcSpecsFor, PC_SOURCES } from './_permissionMap.js'
-import { REVIEW_KEY, REVIEW_ACTIONS, adjFrom, liveLineKeys, buildQueue, snapshotOf, diffSnapshot, validateAdjustment, reviewStore } from './_pcReview.js'
+import { REVIEW_KEY, REVIEW_ACTIONS, adjFrom, liveLineKeys, buildQueue, snapshotOf, diffSnapshot, validateAdjustment, reviewStore, prevMonth } from './_pcReview.js'
 
 // P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md). Read-only: computes COGS per SKU per month on request
 // from the purchase ledgers (domestic, import, packaging), the Tally-name → SKU mapping (BigQuery, the master), the
@@ -270,9 +270,9 @@ export async function runProductCost(body, sb, { isAdmin = true, isReviewer = is
   if (REVIEW_ACTIONS.includes(action) && (!okMonth(month) || !calc.range.includes(month))) return { status: 400, json: { error: 'month must be inside the range' } }
   const live = () => (domRaw ? liveLineKeys({ domesticRaw: domRaw, packagingRaw: shared.packagingRaw, fixAt: PARSER_DATE_FIX_AT }) : null)
   const reviewState = async (c, m) => {
-    const [aps, sos] = await Promise.all([store.approvals(m), store.signoffs(m)])
+    const [aps, prevAps, sos] = await Promise.all([store.approvals(m), store.approvals(prevMonth(m)), store.signoffs(m)])
     const approvals = new Map(aps.map(a => [a.sku, a]))
-    const q = buildQueue({ calc: c, month: m, approvals })
+    const q = buildQueue({ calc: c, month: m, approvals, prevApprovals: new Map(prevAps.map(a => [a.sku, a])) })
     const signed = sos.find(x => x.status === 'signed') || null
     const changed = signed ? diffSnapshot(signed.snapshot?.[source] || {}, snapshotOf(c, m)) : []
     return { q, sos, signed, changed }

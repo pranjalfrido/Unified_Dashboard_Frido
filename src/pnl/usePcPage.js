@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { filterRows, monthLabel, addMonths, asList } from './productCostViews.js'
 import { download } from './productCostFmt.js'
 import { useProductCost } from './useProductCost.js'
+import { usePcReview } from './usePcReview.js'
 
 // Gap types tied to SKUs, with their ₹ at stake (as the server's gap cards) and whether the vendor filter applies.
 const GAP_VALUE = { soldNoCost: x => x.revenue60, noBom: x => x.revenue60, zeroDuty: x => x.goods, rateOutliers: x => x.rate * x.qty, pending: x => x.goods, unallocated: x => x.value, pkgHighShare: x => x.revenue60 }
@@ -10,7 +11,8 @@ const gapSkus = x => (Array.isArray(x.skus) ? x.skus : x.sku ? [x.sku] : [])
 
 // Shared page state for a sub-tab: data, month, filters, quick-filter chip, drawer.
 export function usePcPage(source, range, onEnd) {
-  const { d, loading, error, loadedMonths, loadMonth, loadAll, loadGaps, gapsError } = useProductCost(source, range)
+  const { d, loading, error, loadedMonths, loadMonth, loadAll, loadGaps, gapsError, reload, nonce } = useProductCost(source, range)
+  const rv = usePcReview({ source, d, reload }) // Review & sign-off (reviewers only; rv.can)
   const [f, setF] = useState({ category: [], sub: [], vendor: [], basis: '', search: '' })
   const [monthPick, setMonth] = useState(null)
   const [chip, setChip] = useState('all')
@@ -26,7 +28,7 @@ export function usePcPage(source, range, onEnd) {
   // With a filter on, every month's rows are loaded once (the same request as the all-months Excel) so the charts and
   // KPI sparklines follow the filter too, and the gap lists are loaded so Data health can. everyRows: filtered, all months.
   const filtered = ['category', 'sub', 'vendor'].some(k => asList(f[k]).length > 0) || !!(f.search || '').trim()
-  const dataKey = d ? `${d.startMonth}|${d.endMonth}|${d.loadedAt}` : null
+  const dataKey = d ? `${d.startMonth}|${d.endMonth}|${d.loadedAt}|${nonce}` : null
   const [every, setEvery] = useState({ key: null, rows: null, skus: null })
   const asked = useRef(null)
   useEffect(() => {
@@ -78,7 +80,9 @@ export function usePcPage(source, range, onEnd) {
   const openGap = card => { loadGaps(); setDrawer({ type: 'gap', card }) }
   const monthOptions = d ? d.range.map(m => ({ id: m, label: `${monthLabel(m)}${cov(m).partial ? (cov(m).noData ? ' · no data' : ' · partial') : ''}` })) : []
   const scrollTo = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  return { d, loading, error, loadedMonths, loadGaps, monthLoading: !!month && !loadedMonths.has(month), f, setFilter, clearFilters, filtered, keepSku, everyRows, gapList, gapCardsOf, month, setMonth, chip, setChip, drawer, setDrawer, exporting, exportAll, skus, rowsAll, monthRows, cats, subs, vendors, cov, openGap, gapsError, monthOptions, scrollTo }
+  // The drawer / sheet keeps the row it was opened with; after an adjustment the same SKU-month's new row is shown.
+  const freshRow = r => (r && d ? d.rows.find(x => x.k === r.k && x.m === r.m) || r : r)
+  return { rv, freshRow, d, loading, error, loadedMonths, loadGaps, monthLoading: !!month && !loadedMonths.has(month), f, setFilter, clearFilters, filtered, keepSku, everyRows, gapList, gapCardsOf, month, setMonth, chip, setChip, drawer, setDrawer, exporting, exportAll, skus, rowsAll, monthRows, cats, subs, vendors, cov, openGap, gapsError, monthOptions, scrollTo }
 }
 
 

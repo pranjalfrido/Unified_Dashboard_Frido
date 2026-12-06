@@ -35,13 +35,17 @@ describe('adjustments in the calculation', () => {
     expect(liveLineKeys({ domesticRaw: domesticRaw.map(r => ({ ...r, id: r.id + 1000 })), packagingRaw, fixAt: FIX }).has(badKey)).toBe(true) // new row ids, same key
     expect(liveLineKeys({ domesticRaw: domesticRaw.filter(r => r !== bad), packagingRaw, fixAt: FIX }).has(badKey)).toBe(false) // fixed in Tally → stale
   })
-  it('a product override holds until the next purchase (no to_month) and shows the ledger rate it replaced', () => {
+  it('a product override (no to_month) holds over purchases already uploaded, ends on one uploaded after it, and shows the ledger rate it replaced', () => {
+    // The test lines were uploaded 5 Dec. Saved 6 Dec → the Sep / Oct purchases are the ones being corrected: still overridden.
     const o = { id: 'o1', kind: 'override_rate', sku: 'FR-P1', sku_kind: 'product', rate: 90, from_month: '2026-09', to_month: null, reason: 'agreed price', created_at: '2026-12-06T10:00:00Z' }
     const c = run([o])
     expect(at(c, 'FR-P1', '2026-09')).toMatchObject({ rate: 90, rb: 'override', lr: 100 })
-    expect(at(c, 'FR-P1', '2026-10').rb).toBe('ledger') // bought again in Oct → the purchase takes over
-    const c2 = run([{ ...o, to_month: '2026-11' }])
-    expect(at(c2, 'FR-P1', '2026-11')).toMatchObject({ rate: 90, rb: 'override' })
+    expect(at(c, 'FR-P1', '2026-10')).toMatchObject({ rate: 90, rb: 'override' })
+    // Saved 1 Dec → the Oct purchases were uploaded after it: a new purchase takes over from Oct.
+    const early = run([{ ...o, created_at: '2026-12-01T10:00:00Z' }])
+    expect(at(early, 'FR-P1', '2026-10').rb).toBe('ledger')
+    const c2 = run([{ ...o, to_month: '2026-09' }])
+    expect(at(c2, 'FR-P1', '2026-10').rb).toBe('ledger') // ended by its own end month
   })
   it('a packaging override replaces the master cost (Cozy Classic box at the pillow price)', () => {
     expect(at(run([]), 'FR-CC1', '2026-11').pack).toBe(152)
@@ -166,5 +170,25 @@ describe('route: review, adjust, approve, sign off, re-open', () => {
     expect((await call({ action: 'signoff', month: '2026-10' }, admin)).status).toBe(400)
     expect((await call({ action: 'signoff', month: '2026-10', note: 'box price confirmed by accounts' }, admin)).status).toBe(200)
     expect(store.db.so.at(-1)).toMatchObject({ open_items: 1, signed_by_email: 'admin@x' })
+  })
+})
+
+describe('review queue: approvals carry to the next month while the COGS is unchanged', () => {
+  it('approved in Sep at the same COGS → approved in Oct (carried); a changed COGS → back to review', () => {
+    const c = run([])
+    const oct = at(c, 'FR-CC1', '2026-10')
+    const q = buildQueue({ calc: c, month: '2026-10', prevApprovals: new Map([['FR-CC1', { month: '2026-09', cogs: oct.cogs, reviewed_by_email: 'r@x' }]]) })
+    expect(q.items.find(x => x.k === 'FR-CC1')).toMatchObject({ status: 'approved', carriedFrom: '2026-09' })
+    const q2 = buildQueue({ calc: c, month: '2026-10', prevApprovals: new Map([['FR-CC1', { month: '2026-09', cogs: oct.cogs * 1.2 }]]) })
+    expect(q2.items.find(x => x.k === 'FR-CC1')?.status).not.toBe('approved')
+  })
+  it('a packaging item bought per roll does not flag products whose BOM qty is below 1', async () => {
+    const { bookingChecks } = await import('../../api/_productCostCalc.js')
+    expect(typeof bookingChecks).toBe('function')
+    const calc = { rows: [{ k: 'A', m: '2026-10', cogs: 10 }], skus: {}, gaps: { pkgOddRate: [{ pkgSku: 'LBL', ratio: null, reason: 'Bought per ROL' }] },
+      _detail: { packagingFor: () => ({ lines: [{ pkgSku: 'LBL', qty: 0.002 }] }) } }
+    expect(buildQueue({ calc, month: '2026-10' }).items).toEqual([])
+    calc._detail.packagingFor = () => ({ lines: [{ pkgSku: 'LBL', qty: 1 }] })
+    expect(buildQueue({ calc, month: '2026-10' }).items[0].reasons[0].text).toMatch(/Bought per ROL/)
   })
 })

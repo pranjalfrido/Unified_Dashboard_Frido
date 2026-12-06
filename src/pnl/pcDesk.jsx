@@ -108,7 +108,7 @@ export function DeskFrame({ tab, onSub, counts, p, onExport, children, extraDraw
       </div>
       {p && <>
         <Drawer open={drawer?.type === 'sku'} onClose={close} title={drawer?.row ? drawer.row.k : ''} sub={drawer?.row ? whereOf(skus[drawer.row.k]) || '—' : ''}>
-          {drawer?.type === 'sku' && <SkuDetail source={tab} sku={drawer.row.k} month={drawer.row.m} row={drawer.row} skuInfo={skus[drawer.row.k]} />}
+          {drawer?.type === 'sku' && <SkuDetail source={tab} sku={drawer.row.k} month={drawer.row.m} row={p.freshRow ? p.freshRow(drawer.row) : drawer.row} skuInfo={skus[drawer.row.k]} rv={p.rv?.can ? p.rv : null} months={d?.range || []} />}
         </Drawer>
         <Drawer open={!!gap} onClose={close} title={gap ? gap.title : ''} sub={gap ? `${gap.count.toLocaleString('en-IN')} items${gap.value ? ` · ${total(gap.value)}` : ''} · fix in ${gap.fix}` : ''}>
           {gap && (!d?.gaps ? <div style={{ fontSize: 12.5, color: p.gapsError ? TK.red : TK.muted }}>{p.gapsError ? `Couldn't load: ${p.gapsError}` : 'Loading the list…'}</div>
