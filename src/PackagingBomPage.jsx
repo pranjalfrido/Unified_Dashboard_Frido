@@ -22,7 +22,7 @@ function SearchableSelect({ value, onChange, options, placeholder, style, render
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return options;
-    return options.filter(o => o.label.toLowerCase().includes(q));
+    return options.filter(o => (o.search ?? o.label).toLowerCase().includes(q));
   }, [options, query]);
 
   const selectedLabel = options.find(o => o.value === value)?.label ?? "";
@@ -911,13 +911,16 @@ export default function PackagingBomPage({ onBack }) {
                     onChange={v => setRowField(r._uid, "packaging_sku", v)}
                     placeholder="Packaging SKU…"
                     style={{ minWidth: 260 }}
-                    options={skuOptionsFor(r.packaging_sku).map(s => ({ value: s.packaging_sku, label: `${s.packaging_name} (${s.packaging_sku})` }))}
+                    // Searchable by the products in linked_product too: typing "Ball of Foot" finds the
+                    // shared Heel Cup box even though its own name doesn't say so.
+                    options={skuOptionsFor(r.packaging_sku).map(s => ({ value: s.packaging_sku, label: `${s.packaging_name} (${s.packaging_sku})`, search: `${s.packaging_name} ${s.packaging_sku} ${s.linked_product || ""}` }))}
                     renderOption={o => {
                       const s = skuByCode.get(o.value);
                       return <>
                         <span style={{ fontWeight: 500 }}>{s?.packaging_name}</span>
                         <span style={{ color: C.t3 }}> — {s?.packaging_type} · {o.value}</span>
                         {isLinked(s, selectedProduct) && <span style={{ color: C.accent, fontWeight: 600 }}> · linked</span>}
+                        {s?.linked_product && <div style={{ fontSize: 11, color: C.t3 }}>Used for: {s.linked_product}</div>}
                         {s && !s._fromSheet && <span style={{ color: "#B8860B", fontWeight: 600 }} title="Added here, not yet in the Sheet-backed Packaging SKU Master"> · not in Sheet yet</span>}
                       </>;
                     }}
