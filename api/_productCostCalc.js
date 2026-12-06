@@ -194,6 +194,22 @@ export const toNum = v => {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
+// Current Tally rate per packaging SKU (key = skuKey): the weighted rate of the latest month it was bought, carried
+// forward, so the same rate packagingContext gives for the latest month. The Packaging BOM page uses it (through
+// /api/packaging-products?rates=1) so its per-line cost and total match Product Cost; the page then falls back to the
+// master cost exactly as pkgCost does. asOf = the latest month in the packaging ledger.
+export function latestPackagingRates({ packagingRaw, mapping, pkgMaster, fixAt = null }) {
+  const pkgKeys = new Set(pkgMaster.map(p => skuKey(p.packaging_sku)))
+  const { lines } = prepareLines(packagingRaw, buildResolver(mapping, pkgKeys), 'packaging', fixAt)
+  const asOf = lines.map(l => l.month).sort().at(-1) || null
+  const rates = {}
+  for (const [key, byMonth] of monthly(lines)) {
+    const s = rateSeries(byMonth, asOf).get(asOf)
+    if (s) rates[key] = { rate: s.rate, from: s.from }
+  }
+  return { asOf, rates }
+}
+
 const BASIS_RANK = { ledger: 0, carried: 1, master: 2, missing: 3 }
 
 // Packaging cost per product SKU per month, shared by every source (domestic, import, overall):
