@@ -1,4 +1,4 @@
-import { PC_KEYS, PC_LEGACY_KEY } from './permissionTree.js'
+import { PC_KEYS, PC_LEGACY_KEY, PC_REVIEW_KEY } from './permissionTree.js'
 
 // Background data requests only for people who can open a page that uses them (the same access checks as the sidebar),
 // so nobody sends a request the server refuses. Nothing here widens a permission: a request is either sent as before or
@@ -19,7 +19,7 @@ export function wantsSalesData(page, can) {
 // (admins, null tabs, any other key) asks exactly as before.
 export function wantsAlerts({ isAdmin = false, tabs } = {}) {
   if (isAdmin || !Array.isArray(tabs)) return true
-  return tabs.some(k => !PC_KEYS.includes(k) && k !== PC_LEGACY_KEY)
+  return tabs.some(k => !PC_KEYS.includes(k) && k !== PC_LEGACY_KEY && k !== PC_REVIEW_KEY)
 }
 
 // A refused request (403: the server's permission rule said no). It is never shown as the red error banner: the page

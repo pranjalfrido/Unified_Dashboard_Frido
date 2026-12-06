@@ -18,16 +18,17 @@ import { rankItems, barMax, barPctOf } from './rankSort.js'
 //   chips) and footer(list) (node pinned under the scrolling list, given the rows currently listed): all opt-in, e.g. Inventory cost detail
 const PAGE = 20
 
-export default function FullScreenList({ open, onClose, title, noun = 'items', items, sorts, initialSort, name, sub, secondary, searchText, groupOf, onSelect, badge, subBadge, valueColor, flipOnRetap = false, initialDir = 'desc', scopeFor, initialScopeAll = false, rowLayout, autoFocusSearch = false, renderRow, extraControls, footer, tallChips = false, menu }) {
+export default function FullScreenList({ open, onClose, title, noun = 'items', items, sorts, initialSort, name, sub, secondary, searchText, groupOf, onSelect, badge, subBadge, valueColor, flipOnRetap = false, initialDir = 'desc', scopeFor, initialScopeAll = false, rowLayout, autoFocusSearch = false, renderRow, extraControls, footer, tallChips = false, menu, initialGroup = 'All' }) {
   const M = C.m
   const [q, setQ] = useState('')
   const [sortKey, setSortKey] = useState(initialSort || sorts[0].key)
   const [dir, setDir] = useState(initialDir)
   const [scopeAll, setScopeAll] = useState(initialScopeAll)
+  // initialGroup (optional): the group chip picked when the list opens (e.g. Product Cost review opens on "To review").
+  const [group, setGroup] = useState(initialGroup)
   const [lastOpen, setLastOpen] = useState(open)
-  // Each opening starts from the caller's current direction / scope (adjusted during render).
-  if (open !== lastOpen) { setLastOpen(open); if (open) { setDir(initialDir); setScopeAll(initialScopeAll) } }
-  const [group, setGroup] = useState('All')
+  // Each opening starts from the caller's current direction / scope / group (adjusted during render).
+  if (open !== lastOpen) { setLastOpen(open); if (open) { setDir(initialDir); setScopeAll(initialScopeAll); setGroup(initialGroup) } }
   const [shown, setShown] = useState(PAGE)
   const [lastInitial, setLastInitial] = useState(initialSort)
   const closeRef = useRef(onClose)

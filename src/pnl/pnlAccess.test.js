@@ -76,26 +76,27 @@ describe('P&L access: the permission tree', () => {
     const { PERMISSION_TREE, getAllLeafKeys } = await import('../permissionTree.js')
     const pnl = PERMISSION_TREE.find(n => n.key === 'pnl')
     expect(pnl.label).toBe('P&L Analytics')
-    expect(pnl.children.map(c => [c.label, c.isGroup])).toEqual([['Channel-wise P&L', true], ['Product Cost Analysis', true]])
+    expect(pnl.children.map(c => [c.label, c.isGroup])).toEqual([['Channel-wise P&L', true], ['Product Cost Analysis', true], ['Product Cost review', true]])
+    expect(getAllLeafKeys(pnl.children[2])).toEqual(['pnl:product-cost:review'])
     expect(getAllLeafKeys(pnl.children[0])).toEqual(CHANNEL)
     expect(pnl.children[0].children.map(c => c.label)).toEqual(['Overall', 'D2C', 'EBO', 'Amazon', 'Flipkart', 'Blinkit', 'CRED', 'Firstcry', 'Instamart', 'Zepto', 'Myntra', 'International', 'Offline Sales'])
     expect(getAllLeafKeys(pnl.children[1])).toEqual(PC)
     expect(pnl.children[1].children.map(c => c.label)).toEqual(['Overall', 'Domestic', 'Import', 'In-house'])
-    expect(getAllLeafKeys(pnl)).toHaveLength(17)
+    expect(getAllLeafKeys(pnl)).toHaveLength(18)
     const all = PERMISSION_TREE.flatMap(getAllLeafKeys)
     expect(all).not.toContain('pnl:product-cost')
     expect(all).not.toContain('pnl')
     // Sales & Ads keeps Sales and Ads only (its Select all no longer reaches P&L)
     expect(getAllLeafKeys(PERMISSION_TREE.find(n => n.key === 'sales')).some(k => k.startsWith('pnl'))).toBe(false)
   })
-  it('counts: P&L Analytics "x of 17" on the phone; every grantable tab = 54 (51 before: −1 old chip, +4 sources)', async () => {
+  it('counts: P&L Analytics "x of 18" on the phone; every grantable tab = 55 (51 before: −1 old chip, +4 sources, +1 review)', async () => {
     const { accessSections, sectionKeys, allTabKeys, permMapOf } = await import('../profile/profileShared.js')
     const sec = accessSections('someone@example.com')
     const p = sec.find(s => s.label === 'P&L Analytics')
-    expect(sectionKeys(p)).toHaveLength(17)
-    expect(p.groups.map(g => [g.label, g.leaves.length])).toEqual([['Channel-wise P&L', 13], ['Product Cost Analysis', 4]])
+    expect(sectionKeys(p)).toHaveLength(18)
+    expect(p.groups.map(g => [g.label, g.leaves.length])).toEqual([['Channel-wise P&L', 13], ['Product Cost Analysis', 4], ['Product Cost review', 1]])
     expect(sec.map(s => s.label).slice(0, 5)).toEqual(['Overview', 'Sales', 'Ads', 'P&L Analytics', 'Logistics'])
-    expect(allTabKeys('someone@example.com')).toHaveLength(54)
+    expect(allTabKeys('someone@example.com')).toHaveLength(55)
     // member list counts: the old single key counts as its four sources; nothing else changes
     const m = permMapOf([{ user_id: 'a', tab: 'pnl:all' }, { user_id: 'a', tab: 'overview' }, { user_id: 'b', tab: 'pnl:product-cost' }, { user_id: 'c', tab: 'pnl' }])
     expect(m.a).toEqual(['pnl:all', 'overview'])
@@ -153,8 +154,8 @@ describe('P&L access: the API (/api/product-cost and the channel P&L routes)', (
   const SRC = ['overall', 'domestic', 'import', 'inhouse']
 
   it('admin: every source, the Data health lists, and the channel P&L data', async () => {
-    for (const s of SRC) expect(await call('admin', { source: s })).toEqual({ token: 't', isAdmin: true })
-    expect(await call('admin', { source: 'domestic', action: 'gaps' })).toEqual({ token: 't', isAdmin: true })
+    for (const s of SRC) expect(await call('admin', { source: s })).toMatchObject({ token: 't', isAdmin: true, isReviewer: true })
+    expect(await call('admin', { source: 'domestic', action: 'gaps' })).toMatchObject({ token: 't', isAdmin: true, isReviewer: true })
     expect(await mw('admin', '/api/product-cost', 'POST', { source: 'import', action: 'gaps' })).toBe(true)
   })
   it('channel-only user: 403 on every Product Cost source (route and middleware); channel P&L data still open', async () => {
@@ -166,7 +167,7 @@ describe('P&L access: the API (/api/product-cost and the channel P&L routes)', (
   })
   it('Domestic only: Domestic (summary, rows, detail) passes; Overall / Import / In-house and the Data health lists → 403; no channel P&L data', async () => {
     for (const b of [{ source: 'domestic' }, {}, { source: 'domestic', action: 'rows', month: '2026-10' }, { source: 'domestic', action: 'detail', sku: 'X', month: '2026-10' }]) {
-      expect(await call('domesticOnly', b)).toEqual({ token: 't', isAdmin: false })
+      expect(await call('domesticOnly', b)).toMatchObject({ token: 't', isAdmin: false, isReviewer: false })
       expect(await mw('domesticOnly', '/api/product-cost', 'POST', b)).toBe(true)
     }
     for (const s of ['overall', 'import', 'inhouse']) {
@@ -174,7 +175,7 @@ describe('P&L access: the API (/api/product-cost and the channel P&L routes)', (
       expect(await call('domesticOnly', { source: s, action: 'detail', sku: 'X', month: '2026-10' })).toMatchObject({ status: 403 })
       expect(await mw('domesticOnly', '/api/product-cost', 'POST', { source: s })).toBe(false)
     }
-    expect(await call('domesticOnly', { source: 'domestic', action: 'gaps' })).toMatchObject({ status: 403, error: 'Data health is for admins' })
+    expect(await call('domesticOnly', { source: 'domestic', action: 'gaps' })).toMatchObject({ status: 403, error: 'Data health is for admins and reviewers' })
     expect(await mw('domesticOnly', '/api/product-cost', 'POST', { source: 'domestic', action: 'gaps' })).toBe(false)
     for (const [p, m, b] of [['/api/bq', 'POST', null], ['/api/bq', 'POST', { phase: 'pnl_detail' }], ['/pnl-data.json', 'GET'], ['/api/cogs-monthly', 'POST'], ['/api/cat-daily', 'POST'], ['/snd-rates.json', 'GET']]) expect(await mw('domesticOnly', p, m, b)).toBe(false)
   })
@@ -186,7 +187,7 @@ describe('P&L access: the API (/api/product-cost and the channel P&L routes)', (
     expect(await mw('groupKey', '/pnl-data.json', 'GET')).toBe(true)
   })
   it('the old single key opens every Product Cost source, not the Data health lists, and no longer the channel P&L data', async () => {
-    for (const s of SRC) expect(await call('legacy', { source: s })).toEqual({ token: 't', isAdmin: false })
+    for (const s of SRC) expect(await call('legacy', { source: s })).toMatchObject({ token: 't', isAdmin: false, isReviewer: false })
     expect(await call('legacy', { source: 'overall', action: 'gaps' })).toMatchObject({ status: 403 })
     expect(await mw('legacy', '/pnl-data.json', 'GET')).toBe(false)
   })
@@ -196,13 +197,18 @@ describe('P&L access: the API (/api/product-cost and the channel P&L routes)', (
     expect(forCaller(sum, true)).toBe(sum)
     expect(forCaller(sum, false)).toEqual({ kpis: { a: 1 }, gapCounts: {}, gapCards: [], noBomBySub: [], linking: [], gapsHidden: true })
     const sb = { from: () => { throw new Error('no data may be read') } }
-    expect(await runProductCost({ source: 'domestic', action: 'gaps' }, sb, { isAdmin: false })).toEqual({ status: 403, json: { error: 'Data health is for admins' } })
+    expect(await runProductCost({ source: 'domestic', action: 'gaps' }, sb, { isAdmin: false })).toEqual({ status: 403, json: { error: 'Data health is for admins and reviewers' } })
   })
   it('the API keeps the same source list and channel rule as the app (copies match)', async () => {
     const T = await import('../permissionTree.js')
     const P = await import('../../api/_permissionMap.js')
     expect(P.PC_SOURCES).toEqual(T.PC_SOURCES)
     expect(P.PC_LEGACY_KEY).toBe(T.PC_LEGACY_KEY)
+    expect(P.PC_REVIEW_KEY).toBe(T.PC_REVIEW_KEY)
+    const R = await import('../../api/_pcReview.js')
+    expect(R.REVIEW_KEY).toBe(P.PC_REVIEW_KEY)
+    expect(R.REVIEW_ACTIONS).toEqual(P.PC_REVIEW_ACTIONS)
+    expect(P.isAllowed(['pnl-channel'], { admin: false, tabs: [T.PC_REVIEW_KEY] })).toBe(false)
     for (const k of T.PNL_CHANNEL_KEYS) expect(P.isAllowed(['pnl-channel'], { admin: false, tabs: [k] })).toBe(true)
     for (const k of [...T.PC_KEYS, T.PC_LEGACY_KEY, 'sales:all', 'pnlx']) expect(P.isAllowed(['pnl-channel'], { admin: false, tabs: [k] })).toBe(false)
   })
@@ -243,7 +249,7 @@ describe('Access page chips (Profile → Team members → member)', () => {
     expect(box.tabs).toEqual(start)
     act(() => root.unmount())
   })
-  it('Select all: Product Cost → its 4 keys only; Channel-wise P&L → its 13 only; P&L Analytics → all 17; Sales & Ads → no P&L key', async () => {
+  it('Select all: Product Cost → its 4 keys only; Channel-wise P&L → its 13 only; P&L Analytics → all 18 (incl. review); Sales & Ads → no P&L key', async () => {
     const { root, box, selectAll } = await panel([])
     await act(async () => { selectAll('Product Cost Analysis').click() })
     expect([...box.tabs].sort()).toEqual([...PC].sort())
@@ -253,7 +259,7 @@ describe('Access page chips (Profile → Team members → member)', () => {
     expect([...box.tabs].sort()).toEqual([...CHANNEL].sort())
     await act(async () => { selectAll('Channel-wise P&L').click() })
     await act(async () => { selectAll('P&L Analytics').click() })
-    expect([...box.tabs].sort()).toEqual([...CHANNEL, ...PC].sort())
+    expect([...box.tabs].sort()).toEqual([...CHANNEL, ...PC, 'pnl:product-cost:review'].sort())
     await act(async () => { selectAll('P&L Analytics').click() })
     await act(async () => { selectAll('Sales & Ads').click() })
     expect(box.tabs.some(k => k.startsWith('pnl'))).toBe(false)

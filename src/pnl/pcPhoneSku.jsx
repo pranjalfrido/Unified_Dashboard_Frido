@@ -4,6 +4,7 @@ import { unit, total, fmtDate, signedPct } from './productCostFmt.js'
 import { useApi, RULE } from './pcDetailApi.js'
 import { CogsPill, SectionHead, BuildUp, Codes } from './pcPhoneKit.jsx'
 import { M, AMBER, AMBER_BG, GOOD, GOOD_BG, BAD, BAD_BG, NUMS, nSkus, rupee, rate, buildUpOf, BUILD_COLORS } from './pcPhoneData.js'
+import { ReviewBlock, ExcludeAction, PkgOverrideAction, ExcludedLines, PkgPurchaseLines } from './pcReviewParts.jsx'
 
 // Product Cost phone view: the SKU cost row and the SKU sheet (path line + phone layout of the laptop drawer's content).
 // Display only: same figures as the laptop drawer (ProductCostDetail.jsx), laid out as rows instead of tables.
@@ -73,7 +74,7 @@ const pill = (fg, bg) => ({ display: 'inline-block', fontSize: 12, fontWeight: 6
 const SHIP = { complete: [GOOD, GOOD_BG, 'Complete'], pending: [AMBER, AMBER_BG, 'Charges pending'], flagged: [BAD, BAD_BG, 'Flagged'] }
 
 // Purchase lines: date · voucher / vendor / Tally name; qty × rate and value on the right.
-function Lines({ data, overall }) {
+function Lines({ data, overall, rv, sku }) {
   const lines = data.lines?.length ? data.lines : data.sourceLines || []
   if (!lines.length && overall) return null
   // One Tally name for every line: shown once under the heading instead of on each row.
@@ -84,7 +85,8 @@ function Lines({ data, overall }) {
       {!data.lines?.length && data.sourceMonth && <div style={{ ...grey, marginTop: 2 }}>None this month, rate carried from {monthLabel(data.sourceMonth)}</div>}
       {common && <div className="pcm-tally" style={{ ...grey, marginTop: 2 }}>{common}</div>}
       {lines.map((l, i) => <DRow key={i} l1={[fmtDate(l.date), l.voucher].filter(Boolean).join(' · ')} l2={l.vendor} l3={common ? null : l.name}
-        r1={total(l.value)} r2={`${l.qty.toLocaleString('en-IN')} × ${rate(l.rate)}`} last={i === lines.length - 1} />)}
+        r1={total(l.value)} r2={`${l.qty.toLocaleString('en-IN')} × ${rate(l.rate)}`} last={i === lines.length - 1}>
+        {rv?.can && <ExcludeAction rv={rv} line={l} ledger="domestic" sku={sku} phone />}</DRow>)}
       {!lines.length && <div style={{ ...grey, padding: '8px 0' }}>No purchase lines.</div>}
     </div>
   )
@@ -123,12 +125,13 @@ function Shipments({ data }) {
   )
 }
 
-function Bom({ bom }) {
-  const from = b => (b.basis === 'ledger' ? 'Packaging ledger' : b.basis === 'carried' ? `Ledger, carried from ${monthLabel(b.from)}` : b.basis === 'master' ? 'Master (fallback)' : 'Missing')
+function Bom({ bom, rv, month, months }) {
+  const from = b => (b.basis === 'ledger' ? 'Packaging ledger' : b.basis === 'carried' ? `Ledger, carried from ${monthLabel(b.from)}` : b.basis === 'master' ? 'Master (fallback)' : b.basis === 'override' ? `Review override from ${monthLabel(b.from)}` : 'Missing')
   return (
     <div>
       <SectionHead>Packaging BOM</SectionHead>
-      {bom.length ? bom.map((b, i) => <DRow key={i} l1={<Codes>{b.pkgSku}</Codes>} l2={null} l3={[b.name, from(b)].filter(Boolean).join(' · ')} r1={unit(b.cost)} r2={`qty ${b.qty} / unit`} last={i === bom.length - 1} />)
+      {bom.length ? bom.map((b, i) => <DRow key={i} l1={<Codes>{b.pkgSku}</Codes>} l2={null} l3={[b.name, from(b)].filter(Boolean).join(' · ')} r1={unit(b.cost)} r2={`qty ${b.qty} / unit`} last={i === bom.length - 1}>
+        {rv?.can && <PkgOverrideAction rv={rv} b={b} month={month} months={months} phone />}</DRow>)
         : <div style={{ ...grey, padding: '6px 0' }}>No packaging BOM for this SKU, so packaging is ₹0.</div>}
     </div>
   )
@@ -172,14 +175,16 @@ const chip = { display: 'inline-block', fontSize: 12, fontWeight: 600, lineHeigh
 
 // SKU sheet body below the stat tiles: build-up (basis chips, bar, P&L COGS today), then purchase lines / shipments,
 // packaging BOM and the 6-month trend. Same request and figures as the laptop drawer.
-export function SkuPhoneDetail({ source, sku, month, row, skuInfo }) {
-  const key = sku && month ? `${source}|${sku}|${month}` : null
+// rv (reviewers): review block with big buttons, Exclude / Override actions; onNext(item): "Approve & next".
+export function SkuPhoneDetail({ source, sku, month, row, skuInfo, rv = null, months = [], onNext = null }) {
+  const key = sku && month ? `${source}|${sku}|${month}|${rv?.ver || 0}` : null
   const { loading, data, error } = useApi(key, { action: 'detail', ...(source !== 'domestic' ? { source } : {}), sku, month })
   const cur = row?.cur > 0 ? row.cur : null
   const chips = row ? [basisOf(row).label, row.pb === 'noBom' ? 'No BOM' : null, row.band != null ? `Band ${bandLabel(row.band)}` : null].filter(Boolean) : []
   const sold = aspInfo(skuInfo)
   return (
     <div>
+      {rv?.can && <div style={{ marginTop: 4 }}><ReviewBlock rv={rv} k={sku} month={month} row={row} months={months} onNext={onNext} phone /></div>}
       <SectionHead>COGS build-up · per unit</SectionHead>
       {chips.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '6px 0 8px' }}>{chips.map(c => <span key={c} style={chip}>{c}</span>)}
         {row?.pb && row.pb !== 'noBom' && row.pb !== 'ledger' && <span style={{ ...chip, color: AMBER, background: AMBER_BG }}>{packBasisLabel(row.pb)}</span>}</div>}
@@ -191,8 +196,10 @@ export function SkuPhoneDetail({ source, sku, month, row, skuInfo }) {
       {error && <div style={{ fontSize: 12, color: BAD, padding: '12px 0' }}>Couldn't load the detail: {error}</div>}
       {data && <>
         {source !== 'domestic' && <Shipments data={data} />}
-        {source !== 'import' && <Lines data={data} overall={source === 'overall'} />}
-        <Bom bom={data.bom || []} />
+        {source !== 'import' && <Lines data={data} overall={source === 'overall'} rv={rv} sku={sku} />}
+        <Bom bom={data.bom || []} rv={rv} month={month} months={months} />
+        {rv?.can && <PkgPurchaseLines rv={rv} list={data.pkgPurchase} phone />}
+        {rv?.can && data.excludedLines?.length > 0 && <div style={{ marginTop: 12 }}><ExcludedLines rv={rv} lines={data.excludedLines} phone /></div>}
         <PhoneTrend trend={data.trend || []} />
       </>}
     </div>

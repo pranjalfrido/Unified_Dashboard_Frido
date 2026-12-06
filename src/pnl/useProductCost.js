@@ -14,16 +14,20 @@ export function useProductCost(source, range) {
   const [extra, setExtra] = useState({ key: null, months: {} })
   const [gaps, setGaps] = useState({ key: null, data: null, error: null })
   const inflight = useRef(new Set())
+  // Review & sign-off: after an approval / adjustment the summary is fetched again in place (no skeleton), and the other
+  // months' rows and the Data health lists are dropped so they load again with the new numbers.
+  const [nonce, setNonce] = useState(0)
+  const reload = useCallback(() => setNonce(n => n + 1), [])
 
   useEffect(() => {
     let live = true
     post({ source, startMonth: range.start, ...(range.end ? { endMonth: range.end } : {}) })
       .then(d => live && setState({ key: reqKey, data: d, error: null }), e => live && setState(s => ({ key: reqKey, data: s.data, error: e.message })))
     return () => { live = false }
-  }, [reqKey]) // eslint-disable-line react-hooks/exhaustive-deps -- reqKey covers source and range
+  }, [reqKey, nonce]) // eslint-disable-line react-hooks/exhaustive-deps -- reqKey covers source and range
 
   const d0 = state.data
-  const dataKey = d0 ? `${source}|${d0.startMonth}|${d0.endMonth}|${d0.loadedAt}` : null
+  const dataKey = d0 ? `${source}|${d0.startMonth}|${d0.endMonth}|${d0.loadedAt}|${nonce}` : null
   const base = useMemo(() => (d0 ? { source, startMonth: d0.startMonth, endMonth: d0.endMonth } : null), [d0, source])
   const months = useMemo(() => (extra.key === dataKey ? extra.months : {}), [extra, dataKey])
   // Older payloads (and tests) carry every month's rows: then every month counts as loaded.
@@ -63,5 +67,5 @@ export function useProductCost(source, range) {
     return { ...d0, rows: extraRows.length ? [...d0.rows, ...extraRows] : d0.rows, skus: Object.assign({}, d0.skus, ...Object.values(months).map(x => x.skus)), gaps: gapLists, gapCounts }
   }, [d0, months, gaps, dataKey])
 
-  return { d, loading: state.key !== reqKey, error: state.error, loadedMonths, loadMonth, loadAll, loadGaps, gapsError: gaps.key === dataKey ? gaps.error : null }
+  return { d, loading: state.key !== reqKey, error: state.error, loadedMonths, loadMonth, loadAll, loadGaps, gapsError: gaps.key === dataKey ? gaps.error : null, reload, nonce }
 }

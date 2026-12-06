@@ -103,16 +103,30 @@ export function buildResolver(mappingRows, pkgMasterKeys) {
 // FRP… numbering is also used for import duty vouchers, so it doesn't identify buy-backs.)
 export const isStockistBuyback = (r, list = null) => vendorExclusion(r.vendor_name, list) != null
 
-export function prepareLines(raw, resolver, kind, fixAt, { excludeStockist = false, excludedVendors = null } = {}) {
+// Review & sign-off (2026-12-06): a purchase line's identity for "exclude this line". Built from what Tally sent (ledger,
+// corrected date, voucher, Tally name, qty, value) rather than the row id, which changes on every re-upload — so an
+// exclusion survives re-uploads, and stops matching (shown as "fixed in Tally?") once Accounts change the line.
+export const lineKey = (ledger, date, r) => [ledger, date, String(r.voucher_no || '').trim(), String(r.product_name || '').trim(), Number(r.quantity), Math.round(Number(r.line_item_gross_total_exc_gst) * 100) / 100].join('|')
+
+// reviewExclude: Map(lineKey → adjustment) of lines a reviewer excluded; they are left out like a buy-back and listed in
+// reviewExcluded (with the adjustment) for the drill-down. ledger: 'domestic' | 'packaging' (part of the line key).
+export function prepareLines(raw, resolver, kind, fixAt, { excludeStockist = false, excludedVendors = null, reviewExclude = null, ledger = kind === 'packaging' ? 'packaging' : 'domestic' } = {}) {
   const lines = []
   const unmapped = new Map()
   const excluded = new Map() // voucher → stockist buy-back summary
+  const reviewExcluded = []
   for (const r of raw) {
     if (String(r.voucher_type || '').trim() !== 'Purchase') continue
     const qty = Number(r.quantity)
     const value = Number(r.line_item_gross_total_exc_gst)
     if (!(qty > 0) || !Number.isFinite(value)) continue
     const date = correctedDate(r.date, r.inserted_at, fixAt)
+    const lk = lineKey(ledger, date, r)
+    if (reviewExclude?.has(lk)) {
+      const { sku } = resolver.resolve(r.product_name, kind)
+      reviewExcluded.push({ lk, ledger, sku, key: sku ? skuKey(sku) : null, date, month: monthOf(date), name: String(r.product_name || '').trim(), vendor: String(r.vendor_name || '').trim() || '(no vendor)', voucher: String(r.voucher_no || '').trim(), qty, value, adj: reviewExclude.get(lk) })
+      continue
+    }
     if (excludeStockist && isStockistBuyback(r, excludedVendors)) {
       const k = `${date}|${String(r.voucher_no || '').trim()}`
       const e = excluded.get(k) || { date, vendor: String(r.vendor_name || '').trim(), voucher: String(r.voucher_no || '').trim(), lines: 0, qty: 0, value: 0, reason: vendorExclusion(r.vendor_name, excludedVendors) }
@@ -129,10 +143,28 @@ export function prepareLines(raw, resolver, kind, fixAt, { excludeStockist = fal
       unmapped.set(k, u)
       continue
     }
-    lines.push({ sku, key: skuKey(sku), date, month: monthOf(date), name: String(r.product_name || '').trim(), vendor: String(r.vendor_name || '').trim() || '(no vendor)', voucher: String(r.voucher_no || '').trim(), qty, value, unit: String(r.unit_of_measure || '').trim() || null })
+    lines.push({ sku, key: skuKey(sku), date, month: monthOf(date), name: String(r.product_name || '').trim(), vendor: String(r.vendor_name || '').trim() || '(no vendor)', voucher: String(r.voucher_no || '').trim(), qty, value, unit: String(r.unit_of_measure || '').trim() || null, lk, ins: r.inserted_at || null })
   }
-  return { lines, unmapped: [...unmapped.values()].sort((a, b) => b.value - a.value), excluded: [...excluded.values()].sort((a, b) => (a.date < b.date ? 1 : -1)) }
+  return { lines, unmapped: [...unmapped.values()].sort((a, b) => b.value - a.value), excluded: [...excluded.values()].sort((a, b) => (a.date < b.date ? 1 : -1)), reviewExcluded }
 }
+
+// Rate overrides (review & sign-off): { id, rate, from_month, to_month, created_at } per SKU key. Active from from_month
+// to to_month, or — no to_month — until a NEW purchase takes over: a month from from_month on with a purchase line
+// uploaded after the override was saved. Purchases already uploaded when it was saved never end it (they are usually the
+// wrong bookings being corrected — checked on live data 6 Dec: the Cozy Classic box's pillow bookings). The latest-created
+// override wins when two overlap. bought: Map(month → latest upload time of that month's purchases).
+export function overrideAt(list, m, bought) {
+  if (!list?.length) return null
+  let best = null
+  for (const o of list) {
+    if (m < o.from_month) continue
+    if (o.to_month) { if (m > o.to_month) continue }
+    else if ([...(bought || new Map())].some(([b, ins]) => b >= o.from_month && b <= m && ins && o.created_at && String(ins) > String(o.created_at))) continue
+    if (!best || String(o.created_at || '') > String(best.created_at || '')) best = o
+  }
+  return best
+}
+const boughtOf = byMonth => new Map([...(byMonth || new Map())].filter(([, e]) => e.qty > 0).map(([m, e]) => [m, e.lastIns || null]))
 
 // Single purchase lines whose rate is more than 2× or under half the median rate of all the SKU's lines (3+ lines).
 // Not excluded (that would hide real price changes): listed in Gaps so a typing error or a wrong mapping can be fixed.
@@ -164,6 +196,7 @@ export function monthly(lines) {
     v.qty += l.qty; v.value += l.value
     e.vendors.set(l.vendor, v)
     if (!e.lastDate || l.date > e.lastDate) e.lastDate = l.date
+    if (l.ins && (!e.lastIns || l.ins > e.lastIns)) e.lastIns = l.ins
     m.set(l.month, e)
   }
   return by
@@ -210,14 +243,17 @@ export function latestPackagingRates({ packagingRaw, mapping, pkgMaster, fixAt =
   return { asOf, rates }
 }
 
-const BASIS_RANK = { ledger: 0, carried: 1, master: 2, missing: 3 }
+const BASIS_RANK = { ledger: 0, override: 1, carried: 1, master: 2, missing: 3 }
 
 // Packaging cost per product SKU per month, shared by every source (domestic, import, overall):
 // Σ BOM qty_per_unit × packaging SKU cost (packaging ledger rate, carried forward; else master cost; else missing).
-export function packagingContext({ pkgLines, pkgMasterByKey, bom, lastMonth }) {
+// overrides: Map(packaging SKU key → [rate override]) set in review — it wins over the ledger and the master.
+export function packagingContext({ pkgLines, pkgMasterByKey, bom, lastMonth, overrides = null }) {
   const pkgMonthly = monthly(pkgLines)
   const pkgSeries = new Map([...pkgMonthly].map(([k, m]) => [k, rateSeries(m, lastMonth)]))
   function pkgCost(key, month) {
+    const o = overrides?.get(key) ? overrideAt(overrides.get(key), month, boughtOf(pkgMonthly.get(key))) : null
+    if (o) return { cost: Number(o.rate), basis: 'override', from: o.from_month, adjId: o.id }
     const s = pkgSeries.get(key)?.get(month)
     if (s) return { cost: s.rate, basis: s.basis, from: s.from }
     const master = toNum(pkgMasterByKey.get(key)?.cost_per_unit)
@@ -240,7 +276,7 @@ export function packagingContext({ pkgLines, pkgMasterByKey, bom, lastMonth }) {
       if (c.cost != null) cost += c.cost * l.qty
       if (BASIS_RANK[c.basis] > BASIS_RANK[worst]) worst = c.basis
       const pm = pkgMasterByKey.get(l.pkgKey)
-      return { pkgSku: l.pkgSku, name: pm?.packaging_name || null, type: pm?.packaging_type || null, qty: l.qty, cost: c.cost, basis: c.basis, from: c.from }
+      return { pkgSku: l.pkgSku, pkgKey: l.pkgKey, name: pm?.packaging_name || null, type: pm?.packaging_type || null, qty: l.qty, cost: c.cost, basis: c.basis, from: c.from, ...(c.adjId ? { adjId: c.adjId } : {}) }
     })
     return { cost, basis: worst, lines: detail }
   }
@@ -354,11 +390,13 @@ export function cogsOf(goods, extras, pack) {
 }
 
 // The full domestic calculation. Returns rows for the requested months plus everything the page's sections need.
-export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster, bom, itemMaster, sales60, current, startMonth, endMonth, fixAt = null, excludedVendors = null }) {
+// adj (review & sign-off, api/_pcReview.js adjFrom): { exclude: Map(lineKey → adj), product: Map(key → [override]),
+// packaging: Map(key → [override]) }. Excluded lines are left out; overrides replace the product / packaging rate.
+export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster, bom, itemMaster, sales60, current, startMonth, endMonth, fixAt = null, excludedVendors = null, adj = null }) {
   const pkgMasterByKey = new Map(pkgMaster.map(p => [skuKey(p.packaging_sku), p]))
   const resolver = buildResolver(mapping, new Set(pkgMasterByKey.keys()))
-  const dom = prepareLines(domesticRaw, resolver, 'product', fixAt, { excludeStockist: true, excludedVendors })
-  const pkg = prepareLines(packagingRaw, resolver, 'packaging', fixAt)
+  const dom = prepareLines(domesticRaw, resolver, 'product', fixAt, { excludeStockist: true, excludedVendors, reviewExclude: adj?.exclude })
+  const pkg = prepareLines(packagingRaw, resolver, 'packaging', fixAt, { reviewExclude: adj?.exclude })
 
   const dataMonths = [...dom.lines, ...pkg.lines].map(l => l.month).sort()
   const latestDataMonth = dom.lines.map(l => l.month).sort().at(-1) || null
@@ -378,7 +416,7 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
   }
   const latestCompleteMonth = lastDataDate ? (lastDataDate < monthEnd(monthOf(lastDataDate)) ? addMonths(monthOf(lastDataDate), -1) : monthOf(lastDataDate)) : null
 
-  const { pkgSeries, bomByKey, packagingFor } = packagingContext({ pkgLines: pkg.lines, pkgMasterByKey, bom, lastMonth })
+  const { pkgSeries, bomByKey, packagingFor } = packagingContext({ pkgLines: pkg.lines, pkgMasterByKey, bom, lastMonth, overrides: adj?.packaging })
 
   // Product rate series + COGS per SKU per month.
   const domMonthly = monthly(dom.lines)
@@ -391,7 +429,10 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
   for (const [key, byMonth] of domMonthly) {
     const series = rateSeries(byMonth, lastMonth)
     const im = itemMaster.get(key) || {}
-    for (const [m, s] of series) {
+    const ovr = adj?.product?.get(key), bought = ovr ? boughtOf(byMonth) : null
+    for (const [m, s0] of series) {
+      const o = ovr ? overrideAt(ovr, m, bought) : null
+      const s = o ? { ...s0, rate: Number(o.rate), basis: 'override', from: o.from_month, adjId: o.id } : s0
       const p = packagingFor(key, m)
       const base = s.rate + p.cost
       const band = bandFor(base)
@@ -399,7 +440,7 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
       const vendors = [...s.vendors].sort((a, b) => b[1].value - a[1].value)
       cogsAt.set(`${key}|${m}`, {
         sku: skuName.get(key), key, name: im.name || null, cat: im.category || null, sub: im.sub_category || null, m,
-        qty: s.qty, spend: s.value, rate: s.rate, rateBasis: s.basis, rateFrom: s.from,
+        qty: s.qty, spend: s.value, rate: s.rate, rateBasis: s.basis, rateFrom: s.from, ...(o ? { ledgerRate: s0.rate, adjId: o.id } : {}),
         pack: p.cost, packBasis: p.basis, base, bandPct: band ? band.pct : null, dexp, cogs: base + dexp,
         vendor: vendors[0]?.[0] || null, vendors: vendors.map(v => v[0]),
       })
@@ -417,7 +458,7 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
       const s = sales60.get(r.key)
       skus[r.key] = { sku: r.sku, name: r.name, cat: r.cat, sub: r.sub, rev60: s ? Math.round(s.revenue) : 0, qty60: s ? s.qty : 0, rev30: s ? Math.round(s.revenue30 || 0) : 0, qty30: s ? s.qty30 || 0 : 0 }
     }
-    rows.push({ k: r.key, m: r.m, qty: r.qty, spend: Math.round(r.spend), rate: r4(r.rate), rb: r.rateBasis, rf: r.rateFrom,
+    rows.push({ k: r.key, m: r.m, qty: r.qty, spend: Math.round(r.spend), rate: r4(r.rate), rb: r.rateBasis, rf: r.rateFrom, ...(r.adjId ? { lr: r4(r.ledgerRate) } : {}),
       pack: r4(r.pack), pb: r.packBasis, band: r.bandPct, dexp: r4(r.dexp), cogs: r4(r.cogs), vendor: r.vendor, nv: r.vendors.length,
       prev: prev ? r4(prev.cogs) : null, prevRate: prev ? r4(prev.rate) : null, prevPack: prev ? r4(prev.pack) : null, prevBand: prev ? prev.bandPct : null, prevVendor: prev ? prev.vendor : null,
       cur: cur ? r4(cur.cogs) : null, curSrc: cur ? cur.source : null })
@@ -518,7 +559,7 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
         rateAt: (key, m) => cogsAt.get(`${key}|${m}`)?.rate ?? null, itemMaster, sales60, month: endMonth }),
     },
     // Internals for the per-SKU detail call (not sent in the summary).
-    _detail: { domLines: dom.lines, cogsAt, packagingFor, domMonthly, skuName, lastMonth, resolver, bomByKey, curByKeyMonth },
+    _detail: { domLines: dom.lines, pkgLines: pkg.lines, reviewExcluded: [...dom.reviewExcluded, ...pkg.reviewExcluded], cogsAt, packagingFor, domMonthly, skuName, lastMonth, resolver, bomByKey, curByKeyMonth },
   }
 }
 
@@ -536,14 +577,33 @@ function byVendor(excluded) {
 // Drill-down for one SKU: the month's purchase lines, BOM lines with cost and source, and a 6-month trend.
 export function detailFor(calc, sku, month) {
   const key = skuKey(sku)
-  const { domLines, cogsAt, packagingFor } = calc._detail
-  const lines = domLines.filter(l => l.key === key && l.month === month).map(l => ({ date: l.date, vendor: l.vendor, voucher: l.voucher, name: l.name, qty: l.qty, rate: l.value / l.qty, value: l.value })).sort((a, b) => (a.date < b.date ? -1 : 1))
+  const { domLines, pkgLines = [], reviewExcluded = [], cogsAt, packagingFor } = calc._detail
+  const out = l => ({ date: l.date, vendor: l.vendor, voucher: l.voucher, name: l.name, qty: l.qty, rate: l.value / l.qty, value: l.value, lk: l.lk })
+  const lines = domLines.filter(l => l.key === key && l.month === month).map(out).sort((a, b) => (a.date < b.date ? -1 : 1))
   const row = cogsAt.get(`${key}|${month}`) || null
   const sourceMonth = row && row.rateBasis === 'carried' ? row.rateFrom : null
-  const sourceLines = sourceMonth ? domLines.filter(l => l.key === key && l.month === sourceMonth).map(l => ({ date: l.date, vendor: l.vendor, voucher: l.voucher, name: l.name, qty: l.qty, rate: l.value / l.qty, value: l.value })) : []
+  const sourceLines = sourceMonth ? domLines.filter(l => l.key === key && l.month === sourceMonth).map(out) : []
   const trend = monthsBetween(addMonths(month, -5), month).map(m => {
     const r = cogsAt.get(`${key}|${m}`)
     return r ? { m, product: r.rate, extras: 0, packaging: r.pack, dexp: r.dexp, cogs: r.cogs, basis: r.rateBasis } : { m, product: null, extras: null, packaging: null, dexp: null, cogs: null, basis: 'none' }
   })
-  return { sku, month, row, lines, sourceMonth, sourceLines, bom: packagingFor(key, month).lines, trend }
+  const bom = packagingFor(key, month).lines
+  return { sku, month, row, lines, sourceMonth, sourceLines, bom, trend, ...reviewLinesFor({ key, month, bom, pkgLines, reviewExcluded }) }
+}
+
+// Review & sign-off: lines a reviewer excluded for this SKU (product lines and its BOM's packaging lines, the month and the
+// months its rates are carried from), and the packaging purchase lines behind each BOM rate, so one can be excluded.
+export function reviewLinesFor({ key, month, bom, pkgLines, reviewExcluded }) {
+  const pkgKeys = new Map(bom.map(b => [b.pkgKey || skuKey(b.pkgSku), b]))
+  const pkgMonthOf = b => (b.basis === 'ledger' ? month : b.basis === 'carried' ? b.from : null)
+  const pkgPurchase = []
+  for (const [pk, b] of pkgKeys) {
+    const m = pkgMonthOf(b)
+    if (!m) continue
+    for (const l of pkgLines) if (l.key === pk && l.month === m) pkgPurchase.push({ pkgSku: b.pkgSku, date: l.date, vendor: l.vendor, voucher: l.voucher, name: l.name, qty: l.qty, rate: l.value / l.qty, value: l.value, lk: l.lk, unit: l.unit })
+  }
+  const excludedLines = reviewExcluded.filter(l => l.key === key || pkgKeys.has(l.key))
+    .map(l => ({ ledger: l.ledger, sku: l.sku, date: l.date, month: l.month, vendor: l.vendor, voucher: l.voucher, name: l.name, qty: l.qty, rate: l.value / l.qty, value: l.value, lk: l.lk, adj: l.adj }))
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+  return { pkgPurchase: pkgPurchase.sort((a, b) => (a.pkgSku < b.pkgSku ? -1 : a.date < b.date ? -1 : 1)), excludedLines }
 }

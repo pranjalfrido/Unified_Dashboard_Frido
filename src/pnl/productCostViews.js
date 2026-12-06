@@ -20,10 +20,11 @@ export const bandLabel = pct => COGS_BANDS.find(b => b.pct === pct)?.label || ''
 // Basis of a row's number, in words (the badge).
 export function basisOf(r) {
   if (r.rb === 'carried') return { key: 'carried', label: `Carried from ${monthLabel(r.rf)}` }
+  if (r.rb === 'override') return { key: 'override', label: `Review override${r.lr != null ? ` (Tally ₹${Number(r.lr).toFixed(2)})` : ''}` }
   return { key: 'ledger', label: `Ledger ${monthLabel(r.m)}` }
 }
 export function packBasisLabel(pb) {
-  return { ledger: 'Packaging: ledger', carried: 'Packaging: carried', master: 'Packaging: master fallback', missing: 'Packaging: cost missing', noBom: 'No BOM' }[pb] || pb
+  return { ledger: 'Packaging: ledger', carried: 'Packaging: carried', master: 'Packaging: master fallback', missing: 'Packaging: cost missing', noBom: 'No BOM', override: 'Packaging: review override' }[pb] || pb
 }
 
 // Overall rows arrive without the previous month's numbers (marked hp) to keep the response small: rebuild them from

@@ -20,6 +20,7 @@ import { ShipmentDetail } from './ProductCostDetail.jsx'
 import { QUICK, PREVIEW_INFO } from './pcDefs.jsx'
 import { Chip, Row, Tile, SectionHead, ShowAll, BuildUp, Codes } from './pcPhoneKit.jsx'
 import { CostRow, SkuPath, SkuPhoneDetail } from './pcPhoneSku.jsx'
+import { SignoffBox, AdjustmentLog } from './pcReviewDesk.jsx'
 import { M, AMBER, AMBER_BG, AMBER_INK, GOOD, GOOD_BG, BAD, BAD_BG, NUMS, nSkus, signedTotal, pctColor, itemOfGroup, itemOfSku, buildUpOf } from './pcPhoneData.js'
 
 // P&L → Product Cost Analysis on phones and tablets (< 1024 px): docs/PRODUCT_COST_MOBILE_PROMPT.md, mockups
@@ -181,6 +182,7 @@ function CostPhone({ source, range, onEnd, filtersOpen, setFiltersOpen, onHeader
   return (
     <Frame tablet={tablet} shell={<Shell ctx={ctx} filtersOpen={filtersOpen} setFiltersOpen={setFiltersOpen} />}>
       <PreviewStrip />
+      <ReviewCard ctx={ctx} />
       <MasterTrendCard key={`${source}|${nf}`} metrics={metrics} rawRows={rows} groupTrend={groupSumTrend} start={`${d.startMonth}-01`} end={`${d.endMonth}-28`} granularity="monthly" layout={layout} />
       <Attention att={sm.att} endM={sm.endM} setSheet={sh.setSheet} />
       <SkuCost ctx={ctx} />
@@ -222,6 +224,7 @@ function ImportPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, onSu
   return (
     <Frame tablet={tablet} shell={<Shell ctx={ctx} filtersOpen={filtersOpen} setFiltersOpen={setFiltersOpen} />}>
       <PreviewStrip />
+      <ReviewCard ctx={ctx} />
       <MasterTrendCard key={`${source}|${p.filtered}`} metrics={metrics} rawRows={rows} groupTrend={groupSumTrend} start={`${d.startMonth}-01`} end={`${d.endMonth}-28`} granularity="monthly" layout={layout} />
       <Attention att={sm.att} endM={sm.endM} setSheet={sh.setSheet} />
       <SkuCost ctx={ctx} />
@@ -230,6 +233,38 @@ function ImportPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, onSu
       <Duty ctx={ctx} subRows={subRows} rangeL={sm.rangeL} />
       {!d.gapsHidden && <Health ctx={ctx} cards={sm.cards} atStake={sm.atStake} />}
     </Frame>
+  )
+}
+
+// ── Review & sign-off (reviewers only) ────────────────────────────────────────
+// Progress, Start review (full-screen list → SKU sheet with Approve & next), the adjustment log and the sign-off.
+function ReviewCard({ ctx }) {
+  const { p, sh } = ctx
+  const rv = p.rv, s = rv.summary
+  if (!s?.canReview) return null
+  if (s.error) return <Card title="Review & sign-off"><div style={{ fontSize: 13, color: M.muted }}>Not switched on yet (its database tables are not set up).</div></Card>
+  const c = s.counts || { total: 0, open: 0, approved: 0, adjusted: 0 }
+  const pct = c.approved + c.open ? Math.round((c.approved / (c.approved + c.open)) * 100) : 100
+  const big = (primary = false) => ({ minHeight: 48, width: '100%', borderRadius: 12, fontSize: 15, fontWeight: 700, fontFamily: 'var(--font)', cursor: 'pointer', border: primary ? 'none' : `1px solid ${M.line}`, background: primary ? M.green : '#fff', color: primary ? '#fff' : M.ink })
+  const linkB = { minHeight: 44, border: 'none', background: 'none', color: M.green, fontSize: 13.5, fontWeight: 600, fontFamily: 'var(--font)', cursor: 'pointer', padding: 0, textAlign: 'left' }
+  return (
+    <Card id="pc-review" title={`Review · ${monthLabel(s.month)}`} right={s.signoff ? <span style={{ fontSize: 12.5, fontWeight: 700, color: GOOD }}>✓ Signed off</span> : <span style={{ fontSize: 12.5, fontWeight: 700, color: c.open ? AMBER : GOOD, ...NUMS }}>{c.open ? `${c.open} to review` : 'All reviewed'}</span>}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ flex: 1, height: 8, borderRadius: 99, background: M.line, overflow: 'hidden' }}><div style={{ width: `${pct}%`, height: '100%', background: M.green }} /></div>
+        <span style={{ fontSize: 12.5, fontWeight: 700, ...NUMS }}>{c.approved} of {c.approved + c.open}</span>
+      </div>
+      <div style={{ fontSize: 12.5, color: M.muted, margin: '6px 0 10px' }}>
+        {s.signoff ? `Signed off by ${String(s.signoff.by || '').split('@')[0]} on ${fmtDate(String(s.signoff.at).slice(0, 10))}${s.signoff.openItems ? ` · ${s.signoff.openItems} left open` : ''}` : 'Check each SKU in the list: approve it, or exclude a wrong purchase line / override a rate (with a reason).'}
+        {c.info ? ` · ${c.info} also flagged (optional)` : ''}{c.adjusted ? ` · ${c.adjusted} adjusted` : ''}
+      </div>
+      {s.changedCount > 0 && <button type="button" onClick={() => { rv.ensure(); sh.setSheet({ type: 'rvchanged' }) }} style={{ ...linkB, color: BAD }}>⚠ {s.changedCount} SKU{s.changedCount === 1 ? '' : 's'} changed since sign-off ›</button>}
+      {s.stale > 0 && <button type="button" onClick={() => { rv.ensure(); sh.setSheet({ type: 'rvlog' }) }} style={{ ...linkB, color: AMBER }}>{s.stale} exclusion{s.stale === 1 ? '' : 's'} fixed in Tally? ›</button>}
+      <div style={{ display: 'grid', gap: 8 }}>
+        <button type="button" onClick={() => rv.setOpen('phone')} style={big(c.open > 0)}>{c.open ? 'Start review' : 'Open review list'}</button>
+        <SignoffBox rv={rv} phone />
+      </div>
+      <button type="button" onClick={() => { rv.ensure(); sh.setSheet({ type: 'rvlog' }) }} style={linkB}>Adjustment log{s.adjustments ? ` · ${s.adjustments} active` : ''} ›</button>
+    </Card>
   )
 }
 
@@ -453,6 +488,16 @@ function Shell({ ctx, filtersOpen, setFiltersOpen }) {
   let title = '', subtitle = '', body = null
   if (s?.type === 'sub') ({ title, subtitle, body } = subSheet(ctx, s.it))
   else if (s?.type === 'sku') ({ title, subtitle, body } = skuSheet(ctx, s.row, s.back))
+  else if (s?.type === 'rvlog') {
+    title = 'Adjustment log'; subtitle = `Exclusions and overrides · ${monthLabel(p.rv.month)}`
+    body = !p.rv.data ? <div style={{ fontSize: 13, color: M.muted }}>{p.rv.error ? `Couldn't load: ${p.rv.error}` : 'Loading…'}</div> : <AdjustmentLog rv={p.rv} list={p.rv.data.adjustments || []} phone />
+  } else if (s?.type === 'rvchanged') {
+    title = 'Changed since sign-off'; subtitle = monthLabel(p.rv.month)
+    const list = p.rv.data?.changed || []
+    body = !p.rv.data ? <div style={{ fontSize: 13, color: M.muted }}>Loading…</div> : !list.length ? <div style={{ fontSize: 13, color: M.muted }}>Nothing changed.</div>
+      : <>{list.map((x, i) => <Row key={x.k} name={x.k} line1={`At sign-off ${x.was == null ? '—' : unit(x.was)} → now ${x.now == null ? '—' : unit(x.now)}`} value={x.was > 0 && x.now != null ? signedPct(x.now / x.was - 1) : 'new / gone'}
+        onClick={() => sh.setSheet({ type: 'sku', row: p.freshRow({ k: x.k, m: p.rv.month }), back: s })} last={i === list.length - 1} />)}</>
+  }
   else if (s?.type === 'mvsub') {
     const x = s.x
     title = x.sub; subtitle = `${x.cat || '—'} · ${nSkus(x.nMoved)} · ${unit(x.prev)} → ${unit(x.now)} (${signedPct(x.dPct)})`
@@ -485,6 +530,14 @@ function Shell({ ctx, filtersOpen, setFiltersOpen }) {
       <BottomSheet open={!!s} onClose={close} title={title} subtitle={subtitle}>{body}</BottomSheet>
       <FilterSheet open={!!filtersOpen} onClose={() => setFiltersOpen?.(false)} title="Product cost filters" rows={sh.filterRows} resetLabel="Reset all" doneLabel="Show results"
         onReset={() => { p.clearFilters(); sh.setSrcF('') }} />
+      {p.rv?.can && <FullScreenList open={p.rv.open === 'phone'} onClose={() => p.rv.setOpen(false)} title={`Review · ${monthLabel(p.rv.month)}`} noun="SKUs" items={p.rv.items || []}
+        sorts={[{ key: 'rev', label: 'Sales 60d', value: x => x.rev60 || 0, format: x => total(x.rev60 || 0) }, { key: 'cogs', label: 'COGS', value: x => x.cogs || 0, format: x => unit(x.cogs) }]} initialSort="rev"
+        groupOf={x => (x.status === 'approved' ? 'Approved' : x.tier === 'info' ? 'Also flagged' : 'To review')} initialGroup="To review" tallChips name={x => x.k}
+        sub={x => [x.status === 'approved' ? `✓ ${String(x.approvedBy || '').split('@')[0]}` : x.adjusted ? '✎ adjusted' : null, x.reasons[0]?.text, x.reasons.length > 1 ? `+${x.reasons.length - 1}` : null].filter(Boolean).join(' · ')}
+        searchText={x => `${x.k} ${x.sub || ''} ${x.cat || ''}`}
+        onSelect={x => sh.setSheet({ type: 'sku', row: p.freshRow({ k: x.k, m: p.rv.month }), review: true })}
+        footer={() => (!p.rv.data ? <div style={{ padding: 12, fontSize: 13, color: p.rv.error ? BAD : M.muted }}>{p.rv.error ? `Couldn't load: ${p.rv.error}` : 'Loading the review list…'}</div>
+          : !p.rv.items.some(x => x.status === 'open' && x.tier !== 'info') ? <div style={{ padding: 12, fontSize: 13, color: GOOD, fontWeight: 600 }}>✓ Nothing left to review — sign the month off from the Review card.</div> : null)} />}
       <FullScreenList open={!!gap} onClose={() => sh.setGapOpen(null)} title={gap?.title || ''} noun="items" items={gl}
         sorts={[{ key: 'v', label: gap?.kind === 'revenue' ? 'Revenue 60d' : '₹', value: gv, format: x => total(gv(x)) }]} initialSort="v"
         name={gapName} sub={gapSub} searchText={x => `${gapName(x)} ${gapSub(x)}`}
@@ -525,9 +578,13 @@ function subSheet(ctx, it) {
   }
 }
 // SKU sheet: path line (back link), the same stat tiles, then the drawer's content as phone rows (pcPhoneSku.jsx).
-function skuSheet(ctx, row, back) {
+function skuSheet(ctx, row0, back) {
   const { p, sh, source } = ctx
+  const row = p.freshRow ? p.freshRow(row0) : row0
   const it = itemOfSku(row, p.skus, ctx.d.srcRange, ctx.isAll)
+  const rv = p.rv?.can ? p.rv : null
+  // Approve & next: the next SKU to review opens in the same sheet; none left → back to the list.
+  const onNext = rv ? nx => (nx ? sh.setSheet({ type: 'sku', row: p.freshRow({ k: nx.k, m: rv.month }), back, review: true }) : sh.setSheet(null)) : null
   const r = source === 'import' ? { ...row, fc: (row.frt || 0) + (row.cha || 0) } : row
   const s = p.skus[row.k] || {}
   return {
@@ -535,7 +592,7 @@ function skuSheet(ctx, row, back) {
     subtitle: <SkuPath cat={s.cat} sub={s.sub} src={it.src} month={monthLabel(row.m)} onBack={back ? () => sh.setSheet(back) : null} />,
     body: <>
       {statTiles(it)}
-      <SkuPhoneDetail source={source} sku={row.k} month={row.m} row={r} skuInfo={s} />
+      <SkuPhoneDetail source={source} sku={row.k} month={row.m} row={r} skuInfo={s} rv={rv} months={ctx.d.range} onNext={onNext} />
     </>,
   }
 }

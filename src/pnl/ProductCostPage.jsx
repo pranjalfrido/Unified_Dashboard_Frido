@@ -9,6 +9,7 @@ import ImportView from './ProductCostImport.jsx'
 import PhoneView from './pcPhone.jsx'
 import MonthRangePicker from '../responsive/MonthRangePicker.jsx'
 import { DeskFrame, DeskMessage, DeskSkeleton, DCard, DRow, Seg, DLegend, KpiTiles, StackBars, AttentionCard, SkuTable, MovementList, VendorSavings, DataHealth } from './pcDesk.jsx'
+import { ReviewBar, ReviewDrawer } from './pcReviewDesk.jsx'
 
 // P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md; layout per docs/PRODUCT_COST_UI_PROMPT.md and the approved
 // mockup docs/product-cost/mockup/product-cost-mockup.dc.html). Admin-only. Four sub-tabs (/pnl/product-cost/<sub>):
@@ -114,8 +115,9 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
   const compRows = series.filter(x => x.comp).map(x => ({ key: x.m, label: label(x.m), totalText: '', parts: compParts.map(c => [c[1], x.comp[c[0]] || 0, c[2]]) }))
 
   return (
-    <DeskFrame tab={tab} onSub={onSub} counts={counts} p={p} onExport={() => exportRef.current?.()}>
+    <DeskFrame tab={tab} onSub={onSub} counts={counts} p={p} onExport={() => exportRef.current?.()} extraDrawer={p.rv.can ? <ReviewDrawer rv={p.rv} p={p} source={source} /> : null}>
       <KpiTiles tiles={tiles} />
+      <ReviewBar rv={p.rv} />
       <DRow cols="minmax(0, 2fr) minmax(0, 1fr)" className="pc-row2">
         <DCard title="Where the money goes"
           note={`${money === 'source' ? `Purchase spend by month, ₹ Cr · ${isAll ? 'domestic at purchase rate, import landed with charges linked to each SKU (as the SKU table)' : 'domestic at purchase rate (as the SKU table)'}` : 'Share of COGS by part, sales-weighted'}${fRows ? ` · filtered, SKU-mapped purchases only${p.everyRows ? '' : ' · loading every month…'}` : ''}${loading ? ' · refreshing…' : ''}`}

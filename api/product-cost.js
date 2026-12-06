@@ -5,6 +5,7 @@ import { computeDomestic, detailFor, addMonths } from './_productCostCalc.js'
 import { computeImport, detailImport, computeOverall, detailOverall } from './_importCostCalc.js'
 import { kpis, composition, srcRangeOf, boughtByMonth } from '../src/pnl/productCostViews.js'
 import { pcSpecsFor, PC_SOURCES } from './_permissionMap.js'
+import { REVIEW_KEY, REVIEW_ACTIONS, adjFrom, liveLineKeys, buildQueue, snapshotOf, diffSnapshot, validateAdjustment, reviewStore, prevMonth } from './_pcReview.js'
 
 // P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md). Read-only: computes COGS per SKU per month on request
 // from the purchase ledgers (domestic, import, packaging), the Tally-name → SKU mapping (BigQuery, the master), the
@@ -16,6 +17,14 @@ import { pcSpecsFor, PC_SOURCES } from './_permissionMap.js'
 //      { …same, action: 'rows', month }                → SKU rows (+ their SKU info) for one month (table, Excel export)
 //      { …same, action: 'gaps' }                       → the Gaps lists (loaded when Gaps is opened)
 //      { …same, action: 'detail', sku, month }         → drill-down for one SKU and month
+// Review & sign-off (reviewers: admins + 'pnl:product-cost:review'; api/_pcReview.js, docs/product-cost/review-signoff.sql):
+//      { …same, action: 'review', month? }              → the month's review queue, adjustments, sign-off state
+//      { action: 'approve', month, skus, undo?, note? }  → approve / un-approve SKU-months
+//      { action: 'adjust', kind, … , reason }            → exclude a purchase line / override a product or packaging rate
+//      { action: 'unadjust', id, reason }               → undo an adjustment
+//      { …same, action: 'signoff', month, note? }       → sign off a month (snapshot); open items need an admin + note
+//      { …same, action: 'reopen', month, reason }       → admin: re-open a signed-off month
+// Adjustments change Product Cost's own numbers only (the P&L still uses product_cogs_monthly).
 // The response never carries every month's rows, so its size stays flat as months are added (Vercel's 4.5 MB limit).
 // Each source fetches only its own data (the Overall sub-tab needs both ledgers, the others one).
 // Access: active admins, or a user granted the key of the requested source ('pnl:product-cost:<source>'; the old single
@@ -71,12 +80,13 @@ export async function checkAccess(req, admin = null) {
   if (error || !u?.user) return { status: 401, error: 'Invalid session' }
   const { data: p } = await admin.from('user_profiles').select('is_admin, is_active').eq('user_id', u.user.id).maybeSingle()
   if (!p?.is_active) return { status: 403, error: 'Inactive account' }
-  if (p.is_admin) return { token, isAdmin: true }
+  const user = { id: u.user.id, email: u.user.email || null }
+  if (p.is_admin) return { token, isAdmin: true, isReviewer: true, user }
   const { data: perms } = await admin.from('user_permissions').select('tab').eq('user_id', u.user.id)
   const tabs = (perms || []).map(x => x.tab)
   const need = pcSpecsFor(body)
-  if (need.some(k => k !== 'admin' && tabs.includes(k))) return { token, isAdmin: false }
-  return { status: 403, error: body.action === 'gaps' ? 'Data health is for admins' : `No access to Product Cost ${PC_SOURCES.includes(body.source) ? body.source : body.source == null ? 'domestic' : 'source'}` }
+  if (need.some(k => k !== 'admin' && tabs.includes(k))) return { token, isAdmin: false, isReviewer: tabs.includes(REVIEW_KEY), user }
+  return { status: 403, error: body.action === 'gaps' ? 'Data health is for admins and reviewers' : REVIEW_ACTIONS.includes(body.action) ? 'Review is for admins and reviewers' : `No access to Product Cost ${PC_SOURCES.includes(body.source) ? body.source : body.source == null ? 'domestic' : 'source'}` }
 }
 
 // One page, retried once after 2 s: Supabase's REST layer now and then answers "Could not query the database for the
@@ -193,19 +203,29 @@ const okMonth = m => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m)
 const SOURCES = ['domestic', 'import', 'overall', 'inhouse']
 
 // The calculation for one request, given a Supabase client to read with (the handler passes the caller's own login).
-// The drill-down (action 'detail') reuses the cached calculation.
-export async function runProductCost(body, sb, { isAdmin = true } = {}) {
+// The drill-down (action 'detail') reuses the cached calculation. Review & sign-off: `store` (api/_pcReview.js
+// reviewStore, service role) holds the adjustments / approvals / sign-offs; `user` is who acts.
+export async function runProductCost(body, sb, { isAdmin = true, isReviewer = isAdmin, user = null, store = null } = {}) {
   const { startMonth = '2026-04', source = 'domestic', action } = body || {}
   let { endMonth } = body || {}
   if (!SOURCES.includes(source)) return { status: 400, json: { error: `source must be one of ${SOURCES.join(', ')}` } }
   if (source === 'inhouse') return { status: 200, json: { source, notAvailable: true, message: 'In-house is not available yet (Phase 3).' } }
-  // Data health lists are for admins only (checked before any data is read).
-  if (action === 'gaps' && !isAdmin) return { status: 403, json: { error: 'Data health is for admins' } }
+  // Data health lists: admins and reviewers; review actions: reviewers (checked before any data is read).
+  if (action === 'gaps' && !isAdmin && !isReviewer) return { status: 403, json: { error: 'Data health is for admins and reviewers' } }
+  if (REVIEW_ACTIONS.includes(action) && !isReviewer) return { status: 403, json: { error: 'Review is for admins and reviewers' } }
+  if (REVIEW_ACTIONS.includes(action) && !store) return { status: 503, json: { error: 'Review store not available' } }
+  if (action === 'adjust' || action === 'unadjust') return reviewWrite(body, { store, user })
+
+  // Adjustments (small table, read on every request so a change shows at once on every instance): part of the cache keys.
+  let adjRows = [], adjError = null
+  if (store) { try { adjRows = await store.adjustments() } catch (e) { adjError = e.message } }
+  const adj = adjFrom(adjRows), v = adj.version
+  const both = action === 'signoff' // the sign-off snapshot covers Overall, Domestic and Import
   const shared = await cached('shared', () => loadShared(sb))
-  const domRaw = source !== 'import' ? await cached('domRaw', () => loadDomesticRaw(sb)) : null
-  const impRaw = source !== 'domestic' ? await cached('impRaw', () => loadImportRaw(sb)) : null
-  const domFor = (s, e, current) => computeDomestic({ ...shared, domesticRaw: domRaw, current, startMonth: s, endMonth: e, fixAt: PARSER_DATE_FIX_AT })
-  const impFor = (s, e, current) => computeImport({ ...shared, importRaw: impRaw, current, startMonth: s, endMonth: e, fixAt: PARSER_DATE_FIX_AT })
+  const domRaw = source !== 'import' || both ? await cached('domRaw', () => loadDomesticRaw(sb)) : null
+  const impRaw = source !== 'domestic' || both ? await cached('impRaw', () => loadImportRaw(sb)) : null
+  const domFor = (s, e, current) => computeDomestic({ ...shared, domesticRaw: domRaw, current, startMonth: s, endMonth: e, fixAt: PARSER_DATE_FIX_AT, adj })
+  const impFor = (s, e, current) => computeImport({ ...shared, importRaw: impRaw, current, startMonth: s, endMonth: e, fixAt: PARSER_DATE_FIX_AT, adj })
   if (!okMonth(endMonth)) {
     // Default end: the latest COMPLETE month of purchase data (dates corrected). A month whose data stops before
     // month-end is partial and only shown when picked. Overall: the earlier of the two sources.
@@ -219,10 +239,14 @@ export async function runProductCost(body, sb, { isAdmin = true } = {}) {
   }
   if (!okMonth(startMonth) || startMonth > endMonth) return { status: 400, json: { error: 'startMonth / endMonth must be YYYY-MM, start ≤ end' } }
   const current = await cached(`cur|${startMonth}|${endMonth}`, () => loadCurrent(sb, startMonth, endMonth))
-  const dom = source !== 'import' ? await cached(`dom|${startMonth}|${endMonth}`, async () => domFor(startMonth, endMonth, current)) : null
-  const imp = source !== 'domestic' ? await cached(`imp|${startMonth}|${endMonth}`, async () => impFor(startMonth, endMonth, current)) : null
-  const calc = source === 'domestic' ? dom : source === 'import' ? imp
-    : await cached(`all|${startMonth}|${endMonth}`, async () => computeOverall({ ...shared, dom, imp, current, startMonth, endMonth, fixAt: PARSER_DATE_FIX_AT }))
+  const calcOf = async src => {
+    const d = src !== 'import' ? await cached(`dom|${startMonth}|${endMonth}|${v}`, async () => domFor(startMonth, endMonth, current)) : null
+    const i = src !== 'domestic' ? await cached(`imp|${startMonth}|${endMonth}|${v}`, async () => impFor(startMonth, endMonth, current)) : null
+    if (src === 'domestic') return { calc: d, dom: d, imp: i }
+    if (src === 'import') return { calc: i, dom: d, imp: i }
+    return { calc: await cached(`all|${startMonth}|${endMonth}|${v}`, async () => computeOverall({ ...shared, dom: d, imp: i, current, startMonth, endMonth, fixAt: PARSER_DATE_FIX_AT, adj })), dom: d, imp: i }
+  }
+  const { calc, dom, imp } = await calcOf(source)
   if (action === 'detail') {
     const { sku, month } = body || {}
     if (!sku || !okMonth(month)) return { status: 400, json: { error: 'sku and month (YYYY-MM) required' } }
@@ -240,14 +264,97 @@ export async function runProductCost(body, sb, { isAdmin = true } = {}) {
     if (source !== 'import' || !imp) return { status: 400, json: { error: 'shipment is for source import' } }
     return { status: 200, json: cleanNames(shipmentDetail(imp, String(body?.id || ''))) }
   }
-  const sum = forCaller(summaryOf(calc, endMonth, source), isAdmin)
-  return { status: 200, json: { ...sum, startMonth, endMonth, source, loadedAt: shared.loadedAt, dateFixAt: PARSER_DATE_FIX_AT,
+
+  // ── Review & sign-off ──
+  const month = REVIEW_ACTIONS.includes(action) ? (body?.month || endMonth) : endMonth
+  if (REVIEW_ACTIONS.includes(action) && (!okMonth(month) || !calc.range.includes(month))) return { status: 400, json: { error: 'month must be inside the range' } }
+  const live = () => (domRaw ? liveLineKeys({ domesticRaw: domRaw, packagingRaw: shared.packagingRaw, fixAt: PARSER_DATE_FIX_AT }) : null)
+  const reviewState = async (c, m) => {
+    const [aps, prevAps, sos] = await Promise.all([store.approvals(m), store.approvals(prevMonth(m)), store.signoffs(m)])
+    const approvals = new Map(aps.map(a => [a.sku, a]))
+    const q = buildQueue({ calc: c, month: m, approvals, prevApprovals: new Map(prevAps.map(a => [a.sku, a])) })
+    const signed = sos.find(x => x.status === 'signed') || null
+    const changed = signed ? diffSnapshot(signed.snapshot?.[source] || {}, snapshotOf(c, m)) : []
+    return { q, sos, signed, changed }
+  }
+  if (action === 'approve') {
+    const skus = [...new Set((Array.isArray(body?.skus) ? body.skus : []).map(String).filter(Boolean))].slice(0, 2000)
+    if (!skus.length) return { status: 400, json: { error: 'skus required' } }
+    if (body?.undo) { await store.unapprove(month, skus); return { status: 200, json: { ok: true, month, undone: skus.length } } }
+    const cogsBy = new Map(calc.rows.filter(r => r.m === month).map(r => [r.k, r.cogs]))
+    const rows = skus.filter(k => cogsBy.has(k)).map(k => ({ month, sku: k, cogs: cogsBy.get(k), source, note: body?.note ? String(body.note).slice(0, 500) : null, reviewed_by: user?.id ?? null, reviewed_by_email: user?.email ?? null, reviewed_at: new Date().toISOString() }))
+    if (!rows.length) return { status: 400, json: { error: 'none of these SKUs has a cost this month' } }
+    await store.approve(rows)
+    return { status: 200, json: { ok: true, month, approved: rows.length } }
+  }
+  if (action === 'signoff') {
+    const { signed, q } = await reviewState((await calcOf('overall')).calc, month)
+    if (signed) return { status: 409, json: { error: `${month} is already signed off — re-open it first` } }
+    const open = q.counts.open
+    const note = String(body?.note || '').trim()
+    if (open > 0 && !isAdmin) return { status: 403, json: { error: `${open} item${open === 1 ? '' : 's'} still to review — only an admin can sign off with open items` } }
+    if (open > 0 && note.length < 3) return { status: 400, json: { error: `${open} item${open === 1 ? '' : 's'} still open: a note is required to sign off` } }
+    const snapshot = {}
+    for (const src of ['overall', 'domestic', 'import']) snapshot[src] = snapshotOf((await calcOf(src)).calc, month)
+    const row = await store.addSignoff({ month, status: 'signed', open_items: open, note: note || null, snapshot, signed_by: user?.id ?? null, signed_by_email: user?.email ?? null })
+    return { status: 200, json: { ok: true, month, signoff: { ...row, snapshot: undefined } } }
+  }
+  if (action === 'reopen') {
+    if (!isAdmin) return { status: 403, json: { error: 'Only an admin can re-open a signed-off month' } }
+    const reason = String(body?.reason || '').trim()
+    if (reason.length < 3) return { status: 400, json: { error: 'A reason is required' } }
+    const sos = await store.signoffs(month)
+    const signed = sos.find(x => x.status === 'signed')
+    if (!signed) return { status: 409, json: { error: `${month} is not signed off` } }
+    await store.reopen(signed.id, { id: user?.id ?? null, email: user?.email ?? null, reason })
+    return { status: 200, json: { ok: true, month } }
+  }
+  if (action === 'review') {
+    const { q, sos, signed, changed } = await reviewState(calc, month)
+    const keys = live()
+    const adjustments = adjRows.map(a => ({ ...a, active: !a.removed_at, stale: !a.removed_at && a.kind === 'exclude_line' && keys ? !keys.has(a.line_key) : false }))
+      .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+    return { status: 200, json: cleanNames({ month, source, queue: q.items, counts: q.counts, adjustments, isAdmin,
+      signoff: signed ? { ...signed, snapshot: undefined } : null, history: sos.map(x => ({ ...x, snapshot: undefined })), changed: changed.slice(0, 300), changedCount: changed.length }) }
+  }
+
+  const sum = forCaller(summaryOf(calc, endMonth, source), isAdmin || isReviewer)
+  // Reviewers: the end month's review progress for the page's Review bar (counts only; the list comes with action 'review').
+  let review = null
+  if (isReviewer && store) {
+    try {
+      const { q, signed, changed } = await reviewState(calc, endMonth)
+      const keys = live()
+      const active = adjRows.filter(a => !a.removed_at)
+      review = { canReview: true, isAdmin, month: endMonth, counts: q.counts, changedCount: changed.length,
+        signoff: signed ? { status: signed.status, by: signed.signed_by_email, at: signed.signed_at, openItems: signed.open_items, note: signed.note } : null,
+        adjustments: active.length, stale: keys ? active.filter(a => a.kind === 'exclude_line' && !keys.has(a.line_key)).length : 0 }
+    } catch (e) { review = { canReview: true, isAdmin, error: e.message } }
+  } else if (isReviewer) review = { canReview: true, isAdmin, error: adjError || 'Review store not available' }
+  return { status: 200, json: { ...sum, startMonth, endMonth, source, loadedAt: shared.loadedAt, dateFixAt: PARSER_DATE_FIX_AT, ...(review ? { review } : {}),
     sources: { domestic: true, import: true, overall: true, inhouse: false } } }
+}
+
+// Adjustments are written without any calculation (the next request recalculates under the new version).
+async function reviewWrite(body, { store, user }) {
+  if (body.action === 'unadjust') {
+    const reason = String(body?.reason || '').trim()
+    if (!body?.id) return { status: 400, json: { error: 'id required' } }
+    if (reason.length < 3) return { status: 400, json: { error: 'A reason is required' } }
+    const out = await store.removeAdjustment(String(body.id), { id: user?.id ?? null, email: user?.email ?? null, reason })
+    if (!out?.length) return { status: 404, json: { error: 'Adjustment not found or already removed' } }
+    return { status: 200, json: { ok: true } }
+  }
+  const v = validateAdjustment(body)
+  if (v.error) return { status: 400, json: { error: v.error } }
+  const row = await store.addAdjustment({ ...v.row, created_by: user?.id ?? null, created_by_email: user?.email ?? null })
+  return { status: 200, json: { ok: true, adjustment: row } }
 }
 
 // The summary as one caller may see it: not an admin → no Data health (gap counts, gap cards, the no-BOM list, the import
 // linking / reconciliation table), marked
 // gapsHidden so the page hides that section. Admins get it unchanged.
+// `isAdmin` here = may see Data health (admins and reviewers).
 export function forCaller(sum, isAdmin) {
   return isAdmin ? sum : { ...sum, gapCounts: {}, gapCards: [], noBomBySub: [], ...(sum.linking ? { linking: [] } : {}), gapsHidden: true }
 }
@@ -369,7 +476,9 @@ export default async function handler(req, res) {
   if (!access.token) return res.status(access.status).json({ error: access.error })
   try {
     // Cached per process for 10 minutes; every caller passed the same access check, so the data is shared.
-    const out = await runProductCost(req.body, userClient(access.token), { isAdmin: access.isAdmin })
+    let store = null
+    try { store = reviewStore(serviceClient()) } catch { store = null }
+    const out = await runProductCost(req.body, userClient(access.token), { isAdmin: access.isAdmin, isReviewer: access.isReviewer, user: access.user, store })
     res.setHeader('Cache-Control', 'no-store')
     return res.status(out.status).json(out.json)
   } catch (e) {
