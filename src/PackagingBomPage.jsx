@@ -90,7 +90,10 @@ const toNum = v => { const n = Number(v); return Number.isFinite(n) ? n : null; 
 const costNum = v => { if (v == null || v === "") return null; const n = Number(String(v).replace(/[^0-9.-]/g, "")); return Number.isFinite(n) && n > 0 ? n : null; };
 const skuKey = s => String(s || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
 // linked_product may hold several products ("Heel Pad, Ball of Foot Cushions") — one shared box, one master row.
-const linkedList = v => String(v || "").split(/[,;|\n]/).map(s => s.trim().toUpperCase()).filter(Boolean);
+// Split on comma / semicolon / new line only — sub-category names contain "|" ("GO Self Propelled | Travel and
+// Shower Commode Wheelchair"). Compared space-insensitively (\s also matches the non-breaking spaces some names carry).
+const sameText = s => String(s || "").replace(/\s+/g, " ").trim().toUpperCase();
+const linkedList = v => String(v || "").split(/[,;\n]/).map(sameText).filter(Boolean);
 // Qty from a file cell or input: blank → 1; otherwise must be a number > 0 (null = invalid).
 const qtyOf = v => { if (v == null || String(v).trim() === "") return 1; const n = Number(v); return Number.isFinite(n) && n > 0 ? n : null; };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -278,7 +281,7 @@ export default function PackagingBomPage({ onBack }) {
     for (const s of skuMaster) { const k = skuKey(s.packaging_sku); if (!m.has(k) || (s._fromSheet && !m.get(k)._fromSheet)) m.set(k, s); }
     return { get: code => m.get(skuKey(code)), has: code => m.has(skuKey(code)) };
   }, [skuMaster]);
-  const isLinked = useCallback((s, product) => !!product && linkedList(s?.linked_product).includes(product.trim().toUpperCase()), []);
+  const isLinked = useCallback((s, product) => !!product && linkedList(s?.linked_product).includes(sameText(product)), []);
   const skuOptionsFor = useCallback((currentSku) => {
     const list = skuMaster.filter(s => showInactive || s.is_active || s.packaging_sku === currentSku);
     // Packaging SKUs linked to this specific product float to the top of the list — generic
