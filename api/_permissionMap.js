@@ -45,10 +45,14 @@ export const API_RULES = [
 // held it on 4 Dec 2026) and still counts as all four. A missing source is 'domestic' (the route's default).
 export const PC_SOURCES = ['overall', 'domestic', 'import', 'inhouse']
 export const PC_LEGACY_KEY = 'pnl:product-cost'
+// Review & sign-off (2026-12-06): same values as api/_pcReview.js REVIEW_KEY / REVIEW_ACTIONS (a test checks the copies).
+export const PC_REVIEW_KEY = 'pnl:product-cost:review'
+export const PC_REVIEW_ACTIONS = ['review', 'approve', 'adjust', 'unadjust', 'signoff', 'reopen']
 export const pcSpecsFor = body => {
   const src = body && body.source != null ? body.source : 'domestic'
   if (!PC_SOURCES.includes(src)) return [ 'admin' ]
-  if (body && body.action === 'gaps') return [ 'admin' ]
+  // Data health lists and the review actions: admins, or the review key.
+  if (body && (body.action === 'gaps' || PC_REVIEW_ACTIONS.includes(body.action))) return [ 'admin', PC_REVIEW_KEY ]
   return [ `pnl:product-cost:${src}`, PC_LEGACY_KEY ]
 }
 

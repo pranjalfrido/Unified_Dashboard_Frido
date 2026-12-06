@@ -64,7 +64,12 @@ export const PERMISSION_TREE = [
           { key: 'pnl:product-cost:domestic', label: 'Domestic' },
           { key: 'pnl:product-cost:import',   label: 'Import' },
           { key: 'pnl:product-cost:inhouse',  label: 'In-house' },
-          // Not a source: lets a non-admin see Data health and review / adjust / sign off months (2026-12-06).
+        ],
+      },
+      // Not a source: lets a non-admin see Data health and review / adjust / sign off Product Cost months (2026-12-06).
+      // Its own group, so "Select all" on Product Cost Analysis never grants review by accident.
+      {
+        key: 'pnl#product-cost-review', label: 'Product Cost review', isGroup: true, children: [
           { key: 'pnl:product-cost:review',   label: 'Review & sign-off' },
         ],
       },
