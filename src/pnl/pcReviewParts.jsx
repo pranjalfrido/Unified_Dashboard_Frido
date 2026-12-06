@@ -106,20 +106,27 @@ export function ReviewBlock({ rv, k, month, row, months, onNext, phone }) {
   )
 }
 
-// "Exclude" next to a purchase line (product or packaging).
-export function ExcludeAction({ rv, line, ledger, sku, phone }) {
+// "Exclude" next to a purchase line (product or packaging). In a narrow table cell pass `onOpen` (the table shows
+// ExcludeForm as a full-width row under the line); otherwise the form opens in place (phone rows are full width).
+export function ExcludeForm({ rv, line, ledger, sku, phone, onClose }) {
+  return <ReasonForm phone={phone} kind="danger" submit="Exclude this line" title={`Exclude ${fmtDate(line.date)} · ${line.voucher} · ${line.qty.toLocaleString('en-IN')} × ${unit(line.rate)}`} onCancel={onClose}
+    onSubmit={async reason => { await rv.exclude({ ...line, ledger, sku }, reason); onClose() }} />
+}
+export function ExcludeAction({ rv, line, ledger, sku, phone, onOpen }) {
   const [open, setOpen] = useState(false)
   if (!rv?.can || !line?.lk) return null
-  if (!open) return <button type="button" onClick={() => setOpen(true)} style={{ ...link(phone), color: RED }}>Exclude</button>
-  return <ReasonForm phone={phone} kind="danger" submit="Exclude this line" title={`Exclude ${fmtDate(line.date)} · ${line.voucher}`} onCancel={() => setOpen(false)}
-    onSubmit={async reason => { await rv.exclude({ ...line, ledger, sku }, reason); setOpen(false) }} />
+  if (onOpen || !open) return <button type="button" onClick={() => (onOpen ? onOpen() : setOpen(true))} style={{ ...link(phone), color: RED }}>Exclude</button>
+  return <ExcludeForm rv={rv} line={line} ledger={ledger} sku={sku} phone={phone} onClose={() => setOpen(false)} />
 }
-// "Override" on a BOM line (packaging SKU cost).
-export function PkgOverrideAction({ rv, b, month, months, phone }) {
+// "Override" on a BOM line (packaging SKU cost); same `onOpen` / PkgOverrideForm split as Exclude.
+export function PkgOverrideForm({ rv, b, month, months, phone, onClose }) {
+  return <OverrideForm rv={rv} phone={phone} skuKind="packaging" sku={b.pkgSku} month={month} current={b.cost} months={months} onDone={onClose} title={`Override ${b.pkgSku} (all products using it)`} />
+}
+export function PkgOverrideAction({ rv, b, month, months, phone, onOpen }) {
   const [open, setOpen] = useState(false)
   if (!rv?.can) return null
-  if (!open) return <button type="button" onClick={() => setOpen(true)} style={link(phone)}>{b.basis === 'override' ? 'Change override' : 'Override'}</button>
-  return <OverrideForm rv={rv} phone={phone} skuKind="packaging" sku={b.pkgSku} month={month} current={b.cost} months={months} onDone={() => setOpen(false)} title={`Override ${b.pkgSku} (all products using it)`} />
+  if (onOpen || !open) return <button type="button" onClick={() => (onOpen ? onOpen() : setOpen(true))} style={link(phone)}>{b.basis === 'override' ? 'Change override' : 'Override'}</button>
+  return <PkgOverrideForm rv={rv} b={b} month={month} months={months} phone={phone} onClose={() => setOpen(false)} />
 }
 
 // Lines excluded in review (this SKU's and its packaging's), with who / why and Restore.

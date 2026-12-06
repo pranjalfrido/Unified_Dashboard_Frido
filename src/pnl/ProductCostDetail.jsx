@@ -3,7 +3,8 @@ import { useApi, RULE } from './pcDetailApi.js'
 import { C } from '../utils.js'
 import { monthLabel, basisOf, packBasisLabel, bandLabel, aspInfo } from './productCostViews.js'
 import { unit, total, fmtDate, pctTxt } from './productCostFmt.js'
-import { ReviewBlock, ExcludeAction, PkgOverrideAction, ExcludedLines, PkgPurchaseLines } from './pcReviewParts.jsx'
+import { Fragment, useState } from 'react'
+import { ReviewBlock, ExcludeAction, ExcludeForm, PkgOverrideAction, PkgOverrideForm, ExcludedLines, PkgPurchaseLines } from './pcReviewParts.jsx'
 
 // Product Cost Analysis drill-down for one SKU and month: COGS build-up (one labelled stacked bar), the margin line,
 // the month's import shipments with linked vouchers and/or domestic purchase lines, the BOM and a 6-month trend.
@@ -82,6 +83,7 @@ function Shipments({ data }) {
 }
 
 function Lines({ data, overall, rv, sku }) {
+  const [openLk, setOpenLk] = useState(null) // the line whose Exclude form is open (full-width row under it)
   const lines = data.lines?.length ? data.lines : data.sourceLines || []
   if (!lines.length && overall) return null
   return (
@@ -91,12 +93,13 @@ function Lines({ data, overall, rv, sku }) {
         <colgroup><col style={{ width: 92 }} /><col /><col style={{ width: 104 }} /><col style={{ width: 84 }} /></colgroup>
         <thead><tr><th style={{ ...th, whiteSpace: 'normal' }}>Date · voucher</th><th style={{ ...th, whiteSpace: 'normal' }}>Vendor · Tally name</th><th style={{ ...th, textAlign: 'right', whiteSpace: 'normal' }}>Qty × rate</th><th style={{ ...th, textAlign: 'right' }}>Value</th></tr></thead>
         <tbody>
-          {lines.map((l, i) => <tr key={i}>
+          {lines.map((l, i) => <Fragment key={i}><tr>
             <td style={{ ...td, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{fmtDate(l.date)}<div style={{ fontSize: 12, color: C.t3 }}>{l.voucher}</div></td>
             <td style={{ ...td, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{l.vendor}<div style={{ fontSize: 12, color: C.t3 }}>{l.name}</div></td>
             <td style={{ ...num, whiteSpace: 'normal' }}>{l.qty.toLocaleString('en-IN')}<div style={{ fontSize: 12, color: C.t3 }}>× {unit(l.rate)}</div></td>
-            <td style={num}>{total(l.value)}{rv?.can && <div><ExcludeAction rv={rv} line={l} ledger="domestic" sku={sku} /></div>}</td>
-          </tr>)}
+            <td style={num}>{total(l.value)}{rv?.can && <div><ExcludeAction rv={rv} line={l} ledger="domestic" sku={sku} onOpen={() => setOpenLk(l.lk)} /></div>}</td>
+          </tr>
+          {openLk === l.lk && <tr><td colSpan={4} style={{ padding: '0 8px 8px' }}><ExcludeForm rv={rv} line={l} ledger="domestic" sku={sku} onClose={() => setOpenLk(null)} /></td></tr>}</Fragment>)}
           {!lines.length && <tr><td style={td} colSpan={4}>No purchase lines.</td></tr>}
         </tbody>
       </table>
@@ -105,6 +108,7 @@ function Lines({ data, overall, rv, sku }) {
 }
 
 export function Bom({ bom, rv, month, months }) {
+  const [openPk, setOpenPk] = useState(null) // the BOM line whose Override form is open
   return (
     <div>
       <div style={H}>Packaging BOM</div>
@@ -112,9 +116,10 @@ export function Bom({ bom, rv, month, months }) {
         <table style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}>
           <thead><tr><th style={{ ...th, whiteSpace: 'normal' }}>Packaging SKU · name</th><th style={{ ...th, textAlign: 'right', width: 70 }}>Qty / unit</th><th style={{ ...th, textAlign: 'right', width: 86 }}>Cost / unit</th><th style={{ ...th, width: 130, whiteSpace: 'normal' }}>Cost from</th></tr></thead>
           <tbody>{bom.map((b, i) => (
-            <tr key={i}><td style={{ ...td, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{b.pkgSku}<div style={{ fontSize: 12, color: C.t3 }}>{b.name || '—'}</div></td><td style={num}>{b.qty}</td><td style={num}>{unit(b.cost)}</td>
+            <Fragment key={i}><tr><td style={{ ...td, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{b.pkgSku}<div style={{ fontSize: 12, color: C.t3 }}>{b.name || '—'}</div></td><td style={num}>{b.qty}</td><td style={num}>{unit(b.cost)}</td>
               <td style={{ ...td, whiteSpace: 'normal' }}>{b.basis === 'ledger' ? 'Packaging ledger' : b.basis === 'carried' ? `Ledger, carried from ${monthLabel(b.from)}` : b.basis === 'master' ? 'Master (fallback)' : b.basis === 'override' ? `Review override from ${monthLabel(b.from)}` : 'Missing'}
-                {rv?.can && <div><PkgOverrideAction rv={rv} b={b} month={month} months={months} /></div>}</td></tr>
+                {rv?.can && <div><PkgOverrideAction rv={rv} b={b} month={month} months={months} onOpen={() => setOpenPk(b.pkgSku)} /></div>}</td></tr>
+              {openPk === b.pkgSku && <tr><td colSpan={4} style={{ padding: '0 8px 8px' }}><PkgOverrideForm rv={rv} b={b} month={month} months={months} onClose={() => setOpenPk(null)} /></td></tr>}</Fragment>
           ))}</tbody>
         </table>
       ) : <div style={T}>No packaging BOM for this SKU, so packaging is ₹0.</div>}

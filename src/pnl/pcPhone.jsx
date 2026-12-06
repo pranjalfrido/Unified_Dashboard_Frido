@@ -532,7 +532,7 @@ function Shell({ ctx, filtersOpen, setFiltersOpen }) {
         onReset={() => { p.clearFilters(); sh.setSrcF('') }} />
       {p.rv?.can && <FullScreenList open={p.rv.open === 'phone'} onClose={() => p.rv.setOpen(false)} title={`Review · ${monthLabel(p.rv.month)}`} noun="SKUs" items={p.rv.items || []}
         sorts={[{ key: 'rev', label: 'Sales 60d', value: x => x.rev60 || 0, format: x => total(x.rev60 || 0) }, { key: 'cogs', label: 'COGS', value: x => x.cogs || 0, format: x => unit(x.cogs) }]} initialSort="rev"
-        groupOf={x => (x.status === 'approved' ? 'Approved' : x.tier === 'info' ? 'Also flagged' : 'To review')} name={x => x.k}
+        groupOf={x => (x.status === 'approved' ? 'Approved' : x.tier === 'info' ? 'Also flagged' : 'To review')} initialGroup="To review" tallChips name={x => x.k}
         sub={x => [x.status === 'approved' ? `✓ ${String(x.approvedBy || '').split('@')[0]}` : x.adjusted ? '✎ adjusted' : null, x.reasons[0]?.text, x.reasons.length > 1 ? `+${x.reasons.length - 1}` : null].filter(Boolean).join(' · ')}
         searchText={x => `${x.k} ${x.sub || ''} ${x.cat || ''}`}
         onSelect={x => sh.setSheet({ type: 'sku', row: p.freshRow({ k: x.k, m: p.rv.month }), review: true })}
