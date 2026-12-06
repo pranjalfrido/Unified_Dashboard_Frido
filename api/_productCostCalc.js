@@ -129,7 +129,7 @@ export function prepareLines(raw, resolver, kind, fixAt, { excludeStockist = fal
       unmapped.set(k, u)
       continue
     }
-    lines.push({ sku, key: skuKey(sku), date, month: monthOf(date), name: String(r.product_name || '').trim(), vendor: String(r.vendor_name || '').trim() || '(no vendor)', voucher: String(r.voucher_no || '').trim(), qty, value })
+    lines.push({ sku, key: skuKey(sku), date, month: monthOf(date), name: String(r.product_name || '').trim(), vendor: String(r.vendor_name || '').trim() || '(no vendor)', voucher: String(r.voucher_no || '').trim(), qty, value, unit: String(r.unit_of_measure || '').trim() || null })
   }
   return { lines, unmapped: [...unmapped.values()].sort((a, b) => b.value - a.value), excluded: [...excluded.values()].sort((a, b) => (a.date < b.date ? 1 : -1)) }
 }
@@ -245,6 +245,103 @@ export function packagingContext({ pkgLines, pkgMasterByKey, bom, lastMonth }) {
     return { cost, basis: worst, lines: detail }
   }
   return { pkgSeries, bomByKey, packagingFor }
+}
+
+// Booking checks for Data health (approved by Suraj 2026-12-06, after the wrong-booking audit): purchases booked in the
+// wrong ledger or unit, and packaging costs that can't be right. Nothing is excluded or corrected — the lists only show
+// where to fix (Tally re-booking by Accounts, the SKU mapping sheet, the packaging master or the BOM).
+//   productAsPackaging  packaging-ledger lines whose Tally name maps to a product SKU (e.g. finished pillows)
+//   packagingAsProduct  domestic-ledger lines that map to a packaging SKU or are named box / carton / packaging…
+//   pkgOddRate          packaging lines at > 2× / < ½ the SKU's usual rate, or bought per Kg / Roll / Box / Set
+//                       (Product Cost reads that rate as the cost of ONE item)
+//   pkgMixedItems       one packaging SKU fed by Tally names whose rates are more than 1.5× apart (two items, one code)
+//   pkgMasterOnly       BOM packaging with no Tally purchase priced from the master at ≥ ₹40, flagged when the cost equals
+//                       the purchase rate of a product that uses it (a product price copied in as a box cost)
+//   pkgHighShare        product SKUs whose packaging is more than 30% of the goods rate (wrong box / pouch / goods rate)
+export const PKG_WORDS = /\b(box|boxes|carton|cartons|packag\w*|packing|mailer|polybag|poly bag|corrugat\w*|thermocol|epe|bubble|stretch film|bopp|label|labels|lable|sticker|stickers|pouch)\b/i
+export const BULK_UNITS = /^(kg|kgs|rol|roll|rolls|box|boxes|set|sets|bundle|bundles|mtr|meter|meters)$/i
+export const HIGH_SHARE = 0.3
+export const MASTER_ONLY_MIN = 40
+export function bookingChecks({ pkgLines, domLines, pkgMasterByKey, pkgSeries, bomByKey, packagingFor, rateAt, itemMaster, sales60, month }) {
+  const keys = new Set(pkgMasterByKey.keys())
+  const r2 = x => Math.round(x * 100) / 100
+  const group = (lines, extra) => {
+    const m = new Map()
+    for (const l of lines) {
+      // mapsTo (not sku): the Tally name is the item here, so lists title the row by it.
+      const e = m.get(l.name) || { name: l.name, mapsTo: l.sku, vendors: new Set(), qty: 0, value: 0, lastDate: null, ...extra(l) }
+      e.vendors.add(l.vendor); e.qty += l.qty; e.value += l.value; if (!e.lastDate || l.date > e.lastDate) e.lastDate = l.date
+      m.set(l.name, e)
+    }
+    return [...m.values()].map(e => ({ ...e, vendors: [...e.vendors].join(', '), vendor: [...e.vendors][0], value: r2(e.value) })).sort((a, b) => b.value - a.value)
+  }
+  const productAsPackaging = group(pkgLines.filter(l => !isPkgSku(l.sku, keys)), l => {
+    const im = itemMaster.get(l.key) || {}
+    return { sub: im.sub_category || null, cat: im.category || null, reason: `Maps to product SKU ${l.sku}` }
+  })
+  const packagingAsProduct = group(domLines.filter(l => isPkgSku(l.sku, keys) || PKG_WORDS.test(l.name)), l => ({
+    reason: isPkgSku(l.sku, keys) ? `Maps to packaging SKU ${l.sku}` : `Name looks like packaging (maps to ${l.sku})`,
+  }))
+  const pkgOnly = pkgLines.filter(l => isPkgSku(l.sku, keys))
+  const pkgOddRate = rateOutliers(pkgOnly).map(o => ({ ...o, pkgSku: o.sku, reason: `${o.ratio.toFixed(1)}× the usual rate` }))
+  const bulk = new Map()
+  for (const l of pkgOnly) {
+    if (!l.unit || !BULK_UNITS.test(l.unit)) continue
+    const k = `${l.name}|${l.unit}`
+    const e = bulk.get(k) || { date: l.date, vendor: l.vendor, voucher: l.voucher, name: l.name, sku: l.sku, pkgSku: l.sku, unit: l.unit, qty: 0, value: 0 }
+    e.qty += l.qty; e.value += l.value; if (l.date > e.date) Object.assign(e, { date: l.date, vendor: l.vendor, voucher: l.voucher })
+    bulk.set(k, e)
+  }
+  for (const e of bulk.values()) pkgOddRate.push({ ...e, rate: e.value / e.qty, usualRate: null, ratio: null, reason: `Bought per ${e.unit} — read as the cost of one item` })
+  pkgOddRate.sort((a, b) => b.rate * b.qty - a.rate * a.qty)
+
+  const byName = new Map()
+  for (const l of pkgOnly) {
+    const m = byName.get(l.key) || new Map()
+    const e = m.get(l.name) || { qty: 0, value: 0, last: null }
+    e.qty += l.qty; e.value += l.value; if (!e.last || l.month > e.last) e.last = l.month
+    m.set(l.name, e); byName.set(l.key, m)
+  }
+  const pkgMixedItems = []
+  for (const [k, m] of byName) {
+    if (m.size < 2) continue
+    const names = [...m].map(([name, e]) => ({ name, rate: r2(e.value / e.qty), qty: e.qty, last: e.last })).sort((a, b) => a.rate - b.rate)
+    const ratio = names.at(-1).rate / names[0].rate
+    if (ratio > 1.5) pkgMixedItems.push({ pkgSku: pkgMasterByKey.get(k)?.packaging_sku || pkgOnly.find(l => l.key === k)?.sku || k, name: pkgMasterByKey.get(k)?.packaging_name || null, ratio: r2(ratio), names, reason: names.map(n => `${n.name} ₹${n.rate}`).join(' · ') })
+  }
+  pkgMixedItems.sort((a, b) => b.ratio - a.ratio)
+
+  const pkgMasterOnly = []
+  const usersOf = new Map()
+  for (const [code, lines] of bomByKey) for (const l of lines) { if (!usersOf.has(l.pkgKey)) usersOf.set(l.pkgKey, new Set()); usersOf.get(l.pkgKey).add(code) }
+  for (const [pk, codes] of usersOf) {
+    if (pkgSeries.get(pk)?.get(month)) continue
+    const pm = pkgMasterByKey.get(pk), cost = toNum(pm?.cost_per_unit)
+    if (cost == null || cost < MASTER_ONLY_MIN) continue
+    let units60 = 0; const subs = new Set(); const same = []
+    for (const c of codes) {
+      units60 += sales60.get(c)?.qty || 0
+      const im = itemMaster.get(c); if (im?.sub_category) subs.add(im.sub_category)
+      const g = rateAt(c, month); if (g && Math.abs(g - cost) / cost < 0.005) same.push(im?.sku || c)
+    }
+    pkgMasterOnly.push({ pkgSku: pm.packaging_sku, name: pm.packaging_name || null, cost, codes: codes.size, units60, subs: [...subs].join(', '), samePriceAs: same.slice(0, 3).join(', ') || null,
+      reason: same.length ? `Equals the purchase rate of ${same[0]} — a product price, not a box` : 'No Tally purchase — master cost used as is' })
+  }
+  pkgMasterOnly.sort((a, b) => (!!b.samePriceAs - !!a.samePriceAs) || b.cost * b.units60 - a.cost * a.units60)
+
+  const pkgHighShare = []
+  for (const code of bomByKey.keys()) {
+    const goods = rateAt(code, month); if (!(goods > 0)) continue
+    const p = packagingFor(code, month)
+    if (!(p.cost > HIGH_SHARE * goods)) continue
+    const im = itemMaster.get(code) || {}, s = sales60.get(code)
+    const top = [...p.lines].filter(l => l.cost != null).sort((a, b) => b.cost * b.qty - a.cost * a.qty)[0]
+    pkgHighShare.push({ sku: im.sku || code, sub: im.sub_category || null, cat: im.category || null, goods: r2(goods), pack: r2(p.cost), share: p.cost / goods, revenue60: s?.revenue || 0, units60: s?.qty || 0,
+      lines: p.lines.map(l => `${l.pkgSku} ×${l.qty} @ ${l.cost == null ? '—' : `₹${r2(l.cost)}`} (${l.basis})`).join('; '),
+      reason: `Packaging ${Math.round(p.cost / goods * 100)}% of goods${top ? ` · biggest: ${top.pkgSku} ₹${r2(top.cost * top.qty)}` : ''}` })
+  }
+  pkgHighShare.sort((a, b) => b.revenue60 - a.revenue60)
+  return { productAsPackaging, packagingAsProduct, pkgOddRate, pkgMixedItems, pkgMasterOnly, pkgHighShare }
 }
 
 // COGS for one unit: band % picked on goods + packaging and applied to goods + packaging only (never to duty,
@@ -417,6 +514,8 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
       unmappedDomestic: dom.unmapped, unmappedPackaging: pkg.unmapped, soldNoCost, noBom: bomCoverage.filter(x => !x.hasBom && x.revenue60 > 0),
       pkgNotInMaster, pkgNoCost, multiSku: [...resolver.multi.values()],
       stockistExcluded: dom.excluded, excludedByVendor: byVendor(dom.excluded), rateOutliers: rateOutliers(dom.lines),
+      ...bookingChecks({ pkgLines: pkg.lines, domLines: dom.lines, pkgMasterByKey, pkgSeries, bomByKey, packagingFor,
+        rateAt: (key, m) => cogsAt.get(`${key}|${m}`)?.rate ?? null, itemMaster, sales60, month: endMonth }),
     },
     // Internals for the per-SKU detail call (not sent in the summary).
     _detail: { domLines: dom.lines, cogsAt, packagingFor, domMonthly, skuName, lastMonth, resolver, bomByKey, curByKeyMonth },

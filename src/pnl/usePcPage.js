@@ -4,7 +4,7 @@ import { download } from './productCostFmt.js'
 import { useProductCost } from './useProductCost.js'
 
 // Gap types tied to SKUs, with their ₹ at stake (as the server's gap cards) and whether the vendor filter applies.
-const GAP_VALUE = { soldNoCost: x => x.revenue60, noBom: x => x.revenue60, zeroDuty: x => x.goods, rateOutliers: x => x.rate * x.qty, pending: x => x.goods, unallocated: x => x.value }
+const GAP_VALUE = { soldNoCost: x => x.revenue60, noBom: x => x.revenue60, zeroDuty: x => x.goods, rateOutliers: x => x.rate * x.qty, pending: x => x.goods, unallocated: x => x.value, pkgHighShare: x => x.revenue60 }
 const GAP_VENDOR = { rateOutliers: true, pending: true }
 const gapSkus = x => (Array.isArray(x.skus) ? x.skus : x.sku ? [x.sku] : [])
 
