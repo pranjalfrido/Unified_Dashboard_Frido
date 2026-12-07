@@ -12,6 +12,12 @@
 // mean would be dragged by outliers. min/max are stored alongside so a spread is visible
 // rather than hidden behind a single number.
 //
+// SINGLE UNITS ONLY: bundle SKUs (Type = BUNDLE: packs of 2, 4, ...) are left out of the median.
+// A sub-category with one single SKU and two multi-packs had the 2-pack as its median, e.g.
+// Ultimate Cozy Classic Pillow showed 7.14 kg / 8 kg slab when one pillow weighs 3.57 kg, and
+// 96.8% of its shipments read as under-billed. 18 sub-categories were affected. A sub-category
+// that only has bundle SKUs falls back to all its SKUs, as before.
+//
 // Coverage measured before writing: 3,582 of 3,582 SKUs carry a weight, and 216 of 217
 // ledger sub-categories match. The one miss is "Mixed Shipments", which is a multi-SKU
 // parcel rather than a product and correctly has no single weight.
@@ -41,6 +47,15 @@ const bq = new BigQuery({ keyFilename: KEY, projectId: 'frido-429506' })
 const pool = new Pool({ connectionString: process.env.SUPABASE_URL, ssl: { rejectUnauthorized: false }, max: 3 })
 
 const [rows] = await bq.query(`
+  WITH sku AS (
+    SELECT Sub_category, Category_Name, Weight_gms, Length_mm, Width_mm, Height_mm,
+           UPPER(IFNULL(Type, '')) = 'BUNDLE' AS is_bundle,
+           -- TRUE when the sub-category has at least one single-unit SKU to use instead.
+           COUNTIF(UPPER(IFNULL(Type, '')) != 'BUNDLE') OVER (PARTITION BY Sub_category) > 0 AS has_single
+      FROM \`frido-429506.sharepoint_to_gcp.Frido_Item_Master__frido_item_sku_master\`
+     WHERE SAFE_CAST(Weight_gms AS FLOAT64) > 0
+       AND Sub_category IS NOT NULL AND TRIM(Sub_category) != ''
+  )
   SELECT Sub_category AS sub,
          ANY_VALUE(Category_Name) AS cat,
          COUNT(*) AS skus,
@@ -50,9 +65,9 @@ const [rows] = await bq.query(`
          APPROX_QUANTILES(SAFE_CAST(Length_mm AS FLOAT64), 2)[OFFSET(1)] / 10 AS len_cm,
          APPROX_QUANTILES(SAFE_CAST(Width_mm  AS FLOAT64), 2)[OFFSET(1)] / 10 AS bre_cm,
          APPROX_QUANTILES(SAFE_CAST(Height_mm AS FLOAT64), 2)[OFFSET(1)] / 10 AS hei_cm
-    FROM \`frido-429506.sharepoint_to_gcp.Frido_Item_Master__frido_item_sku_master\`
-   WHERE SAFE_CAST(Weight_gms AS FLOAT64) > 0
-     AND Sub_category IS NOT NULL AND TRIM(Sub_category) != ''
+    FROM sku
+   -- Single units only, unless the sub-category has nothing but bundles.
+   WHERE NOT is_bundle OR NOT has_single
    GROUP BY 1
 `)
 console.log(`item master: ${rows.length} sub-categories with a weight`)
