@@ -153,6 +153,9 @@ function num(v){if(v===null||v===undefined||v==="") return null; const n=typeof 
 function unitFrom(fmt){ if(!fmt) return null; const m=String(fmt).match(/"\s*\/?\s*([A-Za-z][A-Za-z.]*)"\s*$/); if(!m) return null; const k=m[1].toLowerCase(); return UOM[k]||m[1]; }
 const r2=x=>Math.round(x*100)/100;
 function snapDate(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate()+(d.getHours()>=12?1:0));}
+// Calendar date as plain YYYY-MM-DD from the local parts. toISOString() would convert local midnight to UTC,
+// which in IST (+05:30) is the previous day, so every voucher was saved one day early.
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const toSerial=d=>d instanceof Date?Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000+25569:d;
 const norm=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
 function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
@@ -427,7 +430,7 @@ saveBtn.addEventListener("click",async()=>{
     // upload deletes-and-reinserts every voucher's lines as one atomic unit via the
     // replace_voucher_lines_packaging() RPC instead of trying to match individual lines.
     const rows=result.rows.map(r=>({
-      date:r[0] instanceof Date?r[0].toISOString().slice(0,10):r[0],
+      date:r[0] instanceof Date?ymd(r[0]):r[0],
       product_name:r[1], vendor_name:r[2]||"", voucher_type:r[3], voucher_no:r[4],
       voucher_ref_no:r[5], quantity:r[6], unit_of_measure:r[7], rate:r[8],
       line_item_gross_total_exc_gst:r[9],

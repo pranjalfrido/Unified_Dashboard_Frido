@@ -47,7 +47,7 @@ async function run(id, path, method, mode, headers = {}, body) {
 }
 
 // A key that satisfies a spec list, and a key that does not.
-const keyFor = specs => { const s = specs.find(x => x !== 'admin' && x !== 'self') || 'any'; return s === 'any' ? 'sales:all' : s.endsWith('*') ? s.slice(0, -1) + ':x' : s }
+const keyFor = specs => { const s = specs.find(x => x !== 'admin' && x !== 'self') || 'any'; return s === 'any' ? 'sales:all' : s === 'pnl-channel' ? 'pnl:all' : s.endsWith('*') ? s.slice(0, -1) + ':x' : s }
 const OTHER = ['ask', 'customer:support', 'documents:cn-manage', 'inventory:inward', 'logistics:cost:b2c', 'pnl:amazon', 'sales:amazon', 'ads:all', 'overview', 'logistics']
 const unrelated = specs => OTHER.find(k => !isAllowed(specs, { admin: false, tabs: [k] }))
 
@@ -102,6 +102,26 @@ T('a person with only NavAI (ask) cannot use /api/bq in enforce mode', (await ru
 T('the raw alerts files are admin only', (await run(user(['customer', 'sales:all']), '/alerts-data.json', 'GET', 'enforce'))?.status === 403)
 T('a person with no permissions at all cannot call /api/alerts', (await run(user([]), '/api/alerts', 'POST', 'enforce'))?.status === 403)
 T('a person with any permission can call /api/alerts', (await run(user(['customer']), '/api/alerts', 'POST', 'enforce')) === undefined)
+
+// P&L: Product Cost keys open only their own source on /api/product-cost and never the channel P&L data; channel keys
+// never open Product Cost; Data health lists (action gaps) are admin only; the old single key counts as every source.
+{ const pc = (id, body, mode = 'enforce') => run(id, '/api/product-cost', 'POST', mode, { 'content-type': 'application/json' }, body)
+  const dom = user(['pnl:product-cost:domestic']), chan = user(['pnl:all', 'pnl:amazon']), legacy = user(['pnl:product-cost']), group = user(['pnl'])
+  T('product-cost: Domestic key opens Domestic', (await pc(dom, { source: 'domestic' })) === undefined)
+  T('product-cost: Domestic key, no source given (route default domestic) passes', (await pc(dom, {})) === undefined)
+  for (const s of ['overall', 'import', 'inhouse']) T(`product-cost: Domestic key -> ${s} 403`, (await pc(dom, { source: s }))?.status === 403)
+  T('product-cost: Domestic key, detail on its source passes', (await pc(dom, { source: 'domestic', action: 'detail', sku: 'X', month: '2026-10' })) === undefined)
+  T('product-cost: Domestic key, rows on import -> 403', (await pc(dom, { source: 'import', action: 'rows', month: '2026-10' }))?.status === 403)
+  T('product-cost: Data health lists (gaps) -> 403 for a Product Cost user', (await pc(dom, { source: 'domestic', action: 'gaps' }))?.status === 403)
+  T('product-cost: gaps pass for an admin', (await pc(admin, { source: 'domestic', action: 'gaps' })) === undefined)
+  for (const s of ['overall', 'domestic', 'import', 'inhouse']) T(`product-cost: channel-only user -> ${s} 403`, (await pc(chan, { source: s }))?.status === 403)
+  for (const s of ['overall', 'domestic', 'import', 'inhouse']) T(`product-cost: stored group key 'pnl' -> ${s} 403`, (await pc(group, { source: s }))?.status === 403)
+  for (const s of ['overall', 'domestic', 'import', 'inhouse']) T(`product-cost: old single key -> ${s} passes`, (await pc(legacy, { source: s })) === undefined)
+  T('product-cost: unknown source -> 403 (admin only)', (await pc(dom, { source: 'bogus' }))?.status === 403)
+  T('product-cost: GET -> 403 for a Product Cost user', (await run(dom, '/api/product-cost', 'GET', 'enforce'))?.status === 403)
+  for (const [path, method] of [['/api/bq', 'POST'], ['/pnl-data.json', 'GET'], ['/api/cogs-monthly', 'POST'], ['/api/cat-daily', 'POST'], ['/snd-rates.json', 'GET']])
+    T(`a Product Cost key does not open channel P&L data: ${method} ${path} -> 403`, (await run(user(['pnl:product-cost:overall', 'pnl:product-cost:domestic', 'pnl:product-cost:import', 'pnl:product-cost:inhouse']), path, method, 'enforce'))?.status === 403)
+  T('the stored group key pnl still opens channel P&L data, as before', (await run(group, '/pnl-data.json', 'GET', 'enforce')) === undefined) }
 
 // revoked still 401, permissions unreadable: enforce 503 / log passes, denial log shape, default mode is log
 { const revoked = user(['sales:all'], { active: false }); T('revoked user -> 401 before any permission check', (await run(revoked, '/api/bq', 'POST', 'enforce'))?.status === 401)

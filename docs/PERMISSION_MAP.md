@@ -12,7 +12,7 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 
 | Route | Allowed keys | Used by |
 |---|---|---|
-| `/api/bq` | `overview`, `sales*`, `ads*`, `pnl*` | Overview, Sales, Ads, P&L. Decided by the request body (phase), see PHASE_RULES |
+| `/api/bq` | `overview`, `sales*`, `ads*`, `pnl-channel` | Overview, Sales, Ads, P&L. Decided by the request body (phase), see PHASE_RULES |
 | `/api/logistics` | `overview`, `logistics` | Overview logistics tile, Logistics > Performance |
 | `/api/returns` | `logistics` | Logistics > Performance returns block |
 | `/api/logistics-cost` | `logistics:cost*` | Cost Analytics (read + CSV export). fileClaim / updateClaim / invalidate: admin only (see ACTION_RULES) |
@@ -21,10 +21,10 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 | `/api/inventory-oos` | `inventory*` | Inventory > OOS loss |
 | `/api/inward` | `inventory*` | Inventory > Inward (also checks inventory:inward itself) |
 | `/api/sales-allocation` | `inventory*` | Inventory > Sales & Allocation |
-| `/api/cogs-monthly` | `pnl*`, `ads*`, `inventory:cost`, `inventory:inward` | P&L (COGS), Ads (breakeven ROAS needs real COGS), Inventory > Cost detail (inventory:cost), Inward value (inventory:inward) |
+| `/api/cogs-monthly` | `pnl-channel`, `ads*`, `inventory:cost`, `inventory:inward` | P&L (COGS), Ads (breakeven ROAS needs real COGS), Inventory > Cost detail (inventory:cost), Inward value (inventory:inward) |
 | `/api/cogs-context` | `documents*` | Documents > COGS ledger |
 | `/api/packaging-products` | `documents*` | Documents > Packaging BOM |
-| `/api/cat-daily` | `sales*`, `pnl*`, `ads*` | Category / SKU daily expand in Sales, P&L, Ads tables |
+| `/api/cat-daily` | `sales*`, `pnl-channel`, `ads*` | Category / SKU daily expand in Sales, P&L, Ads tables |
 | `/api/customer` | `overview`, `customer` | Overview customer tile, Customer Intelligence |
 | `/api/customer-support` | `customer:support` | Customer Support |
 | `/api/return-analysis` | `overview`, `sales*` | Overview, Sales > return analysis |
@@ -35,6 +35,7 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 | `/api/presence` | `self` | Checks the caller itself (list is admin only) |
 | `/api/pulse` | `self` | NavAI: asked person's own permissions are applied inside (api/pulse.js) |
 | `/api/auth-admin` | `self` | Checks the caller itself (open to the login wall by design) |
+| `/api/product-cost` | `admin` | P&L > Product Cost Analysis: decided by body.source, key pnl:product-cost:<source> (pcSpecsFor); Data health lists (action gaps) admin only. The route checks the same itself |
 
 ### Actions decided by the request body
 
@@ -48,13 +49,13 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 
 | Request | Allowed keys |
 |---|---|
-| `phase: "fast"` | `overview`, `sales*`, `ads*`, `pnl*` |
+| `phase: "fast"` | `overview`, `sales*`, `ads*`, `pnl-channel` |
 | `phase: "sales_detail"` | `overview`, `sales*` |
 | `phase: "ads_detail"` | `ads*` |
-| `phase: "pnl_margin"` | `ads*`, `pnl*` |
-| `phase: "pnl_detail"` | `pnl*` |
+| `phase: "pnl_margin"` | `ads*`, `pnl-channel` |
+| `phase: "pnl_detail"` | `pnl-channel` |
 | `adsMonthly` | `ads*` |
-| no phase (the full response, which includes the whole P&L) or an unknown phase | `pnl*` |
+| no phase (the full response, which includes the whole P&L) or an unknown phase | `pnl-channel` |
 
 There is no separate "manage" key in the permission tree for Cost Analytics, and the app never calls these three actions from the browser, so they are admin only.
 
@@ -62,18 +63,21 @@ There is no separate "manage" key in the permission tree for Cost Analytics, and
 
 | File | Allowed keys | Used by |
 |---|---|---|
-| `^/pnl-data(-lastmonth)?\.json$` | `pnl*` | Full P&L payload (COGS, margins, costs): P&L only. Others read sales-data*.json |
-| `^/sales-data(-lastmonth)?\.json$` | `overview`, `sales*`, `ads*`, `pnl*` | Sales cut of the same query (no P&L detail): Overview, Sales, Ads read it before calling /api/bq |
+| `^/pnl-data(-lastmonth)?\.json$` | `pnl-channel` | Full P&L payload (COGS, margins, costs): P&L only. Others read sales-data*.json |
+| `^/sales-data(-lastmonth)?\.json$` | `overview`, `sales*`, `ads*`, `pnl-channel` | Sales cut of the same query (no P&L detail): Overview, Sales, Ads read it before calling /api/bq |
 | `/ads-data.json` | `overview`, `ads*` | Ads cache |
 | `/alerts-data.json` | `admin` | Raw alerts input, read by /api/alerts (server) only |
 | `/alerts-phase2.json` | `admin` | Raw alerts input, read by /api/alerts (server) only |
-| `/cogs-data.json` | `pnl*`, `ads*`, `inventory:cost`, `inventory:inward` | COGS rate card (no page reads it directly any more; /api/cogs-monthly is the source) |
-| `/snd-rates.json` | `pnl*` | P&L shipping-and-delivery rates |
-| `/flipkart-snd-ratecard.json` | `pnl*` | P&L Flipkart rate card |
+| `/cogs-data.json` | `pnl-channel`, `ads*`, `inventory:cost`, `inventory:inward` | COGS rate card (no page reads it directly any more; /api/cogs-monthly is the source) |
+| `/snd-rates.json` | `pnl-channel` | P&L shipping-and-delivery rates |
+| `/flipkart-snd-ratecard.json` | `pnl-channel` | P&L Flipkart rate card |
 | `/india-states.json` | `any` | Map outlines (no business data) |
 | `/india-districts-full.json` | `any` | Map outlines (no business data) |
 | `/inv-data-7d.json` | `overview`, `inventory*` | Overview inventory tile, Inventory |
 | `^/inv-data(-\d+d)?\.json$` | `inventory*` | Inventory Health snapshots |
+| `/customer-data.json` | `overview`, `customer` | Pre-built /api/customer answers (this month, last month): same keys as the route |
+| `/oos-data.json` | `inventory*` | Pre-built /api/inventory-oos answer: same keys as the route |
+| `/return-analysis-data.json` | `overview`, `sales*` | Pre-built /api/return-analysis answers (this month, last month): same keys as the route |
 | `/inward-data.json` | `inventory*` | Inventory > Inward |
 | `/logistics-cost-data.json` | `logistics:cost*` | Cost Analytics cache |
 | `/logistics-data.json` | `overview`, `logistics` | Logistics cache (Overview tile + Performance) |

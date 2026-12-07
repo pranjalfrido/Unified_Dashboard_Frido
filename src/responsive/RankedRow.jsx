@@ -20,7 +20,7 @@ export default function RankedRow({ rank, name, sub, value, secondary, barPct, b
         <span style={{ fontSize: M.type.listValue, fontWeight: 700, lineHeight: '18px', whiteSpace: 'nowrap', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: valueColor || undefined }}>{value}</span>
         <span style={{ gridColumn: '1 / -1', fontSize: 12, lineHeight: '15px', color: M.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>{sub}</span>
         <span aria-hidden="true" style={{ gridColumn: '1 / -1', height: 3, marginTop: 4, background: M.line, borderRadius: 2, overflow: 'hidden' }}>
-          <i style={{ display: 'block', height: '100%', width: `${Math.max(1, Math.min(100, barPct || 0))}%`, background: barTone === 'bad' ? M.down : M.green, borderRadius: 2 }} />
+          <i style={{ display: 'block', height: '100%', width: `${Math.max(1, Math.min(100, barPct || 0))}%`, background: barTone === 'bad' ? M.down : barTone === 'warn' ? M.amber : M.green, borderRadius: 2 }} />
         </span>
       </button>
     )
@@ -38,7 +38,7 @@ export default function RankedRow({ rank, name, sub, value, secondary, barPct, b
         {secondary && <span style={{ display: 'block', fontSize: 12, lineHeight: '15px', color: M.muted, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{secondary}</span>}
       </span>
       <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 5, height: 3, background: M.line, borderRadius: 2, overflow: 'hidden' }}>
-        <i style={{ display: 'block', height: '100%', width: `${Math.max(1, Math.min(100, barPct || 0))}%`, background: barTone === 'bad' ? M.down : M.green, borderRadius: 2 }} />
+        <i style={{ display: 'block', height: '100%', width: `${Math.max(1, Math.min(100, barPct || 0))}%`, background: barTone === 'bad' ? M.down : barTone === 'warn' ? M.amber : M.green, borderRadius: 2 }} />
       </span>
     </button>
   )

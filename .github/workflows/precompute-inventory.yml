@@ -73,6 +73,12 @@ jobs:
       - name: Generate static logistics JSON
         run: node scripts/generate-logistics-cache.mjs
 
+      # Pre-built answers of the three slowest read routes for their default requests (this month, last month), so a page
+      # opens from a file instead of a 4-9 s query. Non-fatal: a route that fails keeps its previous file and the page uses the live route.
+      - name: Generate pre-built API views (customer, return analysis, OOS)
+        continue-on-error: true
+        run: node scripts/generate-api-views.mjs
+
       - name: Generate alerts cache (fixed-window bell alerts #3/#4/#6/#7/#8/#11)
         run: node scripts/generate-alerts-cache.mjs
         env:
@@ -174,6 +180,7 @@ jobs:
                   public/logistics-cost-data.json public/ads-data.json public/pnl-data.json \
                   public/pnl-data-lastmonth.json public/sales-data.json public/sales-data-lastmonth.json \
                   public/alerts-data.json public/alerts-phase2.json \
+                  public/customer-data.json public/return-analysis-data.json public/oos-data.json \
                   public/logistics-data-forward-cod.json public/logistics-data-forward-prepaid.json \
                   public/logistics-data-reverse-cod.json public/logistics-data-reverse-prepaid.json
           git diff --cached --quiet && echo "No changes" && exit 0
