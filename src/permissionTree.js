@@ -88,8 +88,13 @@ export const PERMISSION_TREE = [
   },
   {
     key: 'documents', label: 'Documents', isGroup: true, children: [
-      { key: 'documents',           label: 'Ledgers & uploads' },
-      { key: 'documents:cn-manage', label: 'Credit notes: manage (masters, edits, rollback)' },
+      { key: 'documents',                    label: 'All ledgers & uploads (full access)' },
+      { key: 'documents:cogs',               label: 'COGS Ledger' },
+      { key: 'documents:logistics-ledger',   label: 'Logistics Bill Ledger' },
+      { key: 'documents:logistics-cn',       label: 'Logistics Credit Notes' },
+      { key: 'documents:cn-manage',          label: 'Credit notes: manage (masters, edits, rollback)' },
+      { key: 'documents:purchase-ledger',    label: 'Purchase Ledger' },
+      { key: 'documents:packaging-bom',      label: 'Packaging BOM' },
     ],
   },
   {

@@ -3417,6 +3417,7 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs)
     if (i.id === 'logistics') return allowedTabs.includes('logistics') || hasCostAccess(allowedTabs)
     if (i.id === 'inventory') return hasInventoryAccess(allowedTabs)
     if (i.id === 'customer') return allowedTabs.includes('customer') || allowedTabs.includes('customer:support')
+    if (i.id === 'documents') return hasDocsAccess(allowedTabs)
     return allowedTabs.includes(i.id)
   }) : allItems
   const dims = [
@@ -3636,7 +3637,12 @@ function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, the
     if (id === 'inventory') return hasInventoryAccess(allowedTabs)
     if (id === 'customer') return allowedTabs.includes('customer') || allowedTabs.includes('customer:support')
     if (id === 'courier-allocation' || id === 'cn-received') return hasCostAccess(allowedTabs)
-    if (['cogs', 'logistics-ledger', 'logistics-cn', 'purchase-ledger', 'packaging-bom'].includes(id)) return allowedTabs.includes('documents')
+    if (id === 'cogs') return hasDocSubAccess(allowedTabs, 'cogs')
+    if (id === 'logistics-ledger') return hasDocSubAccess(allowedTabs, 'logistics-ledger')
+    if (id === 'logistics-cn') return hasDocSubAccess(allowedTabs, 'logistics-cn')
+    if (id === 'purchase-ledger') return hasDocSubAccess(allowedTabs, 'purchase-ledger')
+    if (id === 'packaging-bom') return hasDocSubAccess(allowedTabs, 'packaging-bom')
+    if (id === 'documents') return hasDocsAccess(allowedTabs)
     return allowedTabs.includes(id)
   }
   const pages = NAV_PAGES.filter(p => can(p.id)).map(p => ({ ...p, Icon: NAV_ICONS[p.id] }))
@@ -20383,7 +20389,7 @@ function ScheduledEmailsPage({ onBack }) {
   )
 }
 
-function DocumentsPage({ setPage, isAdmin }) {
+function DocumentsPage({ setPage, isAdmin, allowedTabs }) {
   const docs = [
     {
       id: 'cogs',
@@ -20427,7 +20433,11 @@ function DocumentsPage({ setPage, isAdmin }) {
     <div style={{ padding: '32px 40px', maxWidth: 900 }}>
       <div style={{ fontSize: 13, fontWeight: 600, color: C.t3, letterSpacing: '.06em', textTransform: 'uppercase', marginBottom: 8 }}>Documents</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 20, marginTop: 24 }}>
-        {docs.filter(doc => !doc.adminOnly || isAdmin).map(doc => (
+        {docs.filter(doc => {
+          if (doc.adminOnly && !isAdmin) return false
+          if (!doc.adminOnly) return hasDocSubAccess(allowedTabs, doc.id)
+          return true
+        }).map(doc => (
           <div key={doc.id} onClick={() => setPage(doc.id)}
             style={{ background: C.card, border: `1.5px solid ${C.border}`, borderRadius: 16, padding: '28px 24px', cursor: 'pointer', transition: 'box-shadow .15s, border-color .15s', display: 'flex', flexDirection: 'column', gap: 12 }}
             onMouseEnter={e => { e.currentTarget.style.boxShadow = `inset 0 3px 0 0 ${C.acc}, 0 4px 20px rgba(0,0,0,0.08)`; e.currentTarget.style.borderColor = C.acm }}
@@ -20449,12 +20459,15 @@ const SALES_KEYS = ['sales:all','sales:shopify','sales:ebo','sales:amazon','sale
 const ADS_KEYS = ['ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ads:instamart','ads:flipkart','ads:myntra','ads:cred']
 const PNL_KEYS = ['pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline']
 const COST_KEYS = ['logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b']
-const TAB_PRIORITY = ['overview', ...SALES_KEYS, ...ADS_KEYS, ...PNL_KEYS, 'logistics', ...COST_KEYS, 'inventory', 'inventory:detail', 'inventory:sales', 'inventory:inward', 'customer', 'customer:support', 'documents']
+const DOCS_KEYS = ['documents:cogs', 'documents:logistics-ledger', 'documents:logistics-cn', 'documents:purchase-ledger', 'documents:packaging-bom']
+const TAB_PRIORITY = ['overview', ...SALES_KEYS, ...ADS_KEYS, ...PNL_KEYS, 'logistics', ...COST_KEYS, 'inventory', 'inventory:detail', 'inventory:sales', 'inventory:inward', 'customer', 'customer:support', 'documents', ...DOCS_KEYS]
 const permKeyToPage = {
   'logistics': 'logistics',
   'logistics:cost:all': 'logistics-cost', 'logistics:cost:b2c': 'logistics-cost', 'logistics:cost:b2b': 'logistics-cost',
   'inventory': 'inventory', 'inventory:detail': 'inventory', 'inventory:sales': 'inventory', 'inventory:inward': 'inventory',
   'customer:support': 'customer-support',
+  'documents:cogs': 'cogs', 'documents:logistics-ledger': 'logistics-ledger', 'documents:logistics-cn': 'logistics-cn',
+  'documents:purchase-ledger': 'purchase-ledger', 'documents:packaging-bom': 'packaging-bom',
   ...Object.fromEntries(SALES_KEYS.map(k => [k, 'sales'])),
   ...Object.fromEntries(ADS_KEYS.map(k => [k, 'ads'])),
   ...Object.fromEntries(PNL_KEYS.map(k => [k, 'pnl'])),
@@ -20463,6 +20476,9 @@ function hasSalesAccess(allowedTabs) { return !allowedTabs || SALES_KEYS.some(k 
 function hasAdsAccess(allowedTabs) { return !allowedTabs || ADS_KEYS.some(k => allowedTabs.includes(k)) }
 function hasPnlAccess(allowedTabs) { return !allowedTabs || PNL_KEYS.some(k => allowedTabs.includes(k)) }
 function hasCostAccess(allowedTabs) { return !allowedTabs || allowedTabs.includes('logistics:cost') || COST_KEYS.some(k => allowedTabs.includes(k)) }
+// Full 'documents' key grants all; individual keys grant specific sub-tabs
+function hasDocsAccess(allowedTabs) { return !allowedTabs || allowedTabs.includes('documents') || DOCS_KEYS.some(k => allowedTabs.includes(k)) }
+function hasDocSubAccess(allowedTabs, subKey) { return !allowedTabs || allowedTabs.includes('documents') || allowedTabs.includes(`documents:${subKey}`) }
 // Inventory → Inward: shown by default to anyone who already has Inventory access (Health/Detail or
 // Sales & Allocation), same as those two sub-tabs — not a separately-gated grant. 'inventory:inward'
 // still exists so access can be explicitly revoked/granted on its own when needed. Admins see it by
@@ -20698,7 +20714,12 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       page === 'sales' ? hasSalesAccess(allowedTabs) :
       page === 'ads' ? hasAdsAccess(allowedTabs) :
       page === 'pnl' ? hasPnlAccess(allowedTabs) :
-      (page === 'cogs' || page === 'logistics-ledger' || page === 'logistics-cn' || page === 'purchase-ledger' || page === 'packaging-bom') ? (!allowedTabs || allowedTabs.includes('documents')) :
+      page === 'cogs' ? hasDocSubAccess(allowedTabs, 'cogs') :
+      page === 'logistics-ledger' ? hasDocSubAccess(allowedTabs, 'logistics-ledger') :
+      page === 'logistics-cn' ? hasDocSubAccess(allowedTabs, 'logistics-cn') :
+      page === 'purchase-ledger' ? hasDocSubAccess(allowedTabs, 'purchase-ledger') :
+      page === 'packaging-bom' ? hasDocSubAccess(allowedTabs, 'packaging-bom') :
+      page === 'documents' ? hasDocsAccess(allowedTabs) :
       !allowedTabs || allowedTabs.includes(page)
     if (allowedTabs?.length && !isPageAllowed) {
       setPage(getDefaultPage())
@@ -21606,7 +21627,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'cn-received' && hasCostAccess(allowedTabs) && (
             <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
               <CnReceivedPage onBack={() => goTo('logistics-cost')} onMobileCtrl={setCnCtrl}
-                onOpenUploads={!allowedTabs || allowedTabs.includes('documents') ? () => goTo('logistics-cn') : undefined} />
+                onOpenUploads={hasDocSubAccess(allowedTabs, 'logistics-cn') ? () => goTo('logistics-cn') : undefined} />
             </div>
           )}
           {page === 'inventory' && hasInventoryAccess(allowedTabs) && (
@@ -21626,7 +21647,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           )}
           {page === 'documents' && (
             <div className="page-scroll">
-              <DocumentsPage setPage={setPage} isAdmin={!!profile?.is_admin} />
+              <DocumentsPage setPage={setPage} isAdmin={!!profile?.is_admin} allowedTabs={allowedTabs} />
             </div>
           )}
           {page === 'cogs' && (
