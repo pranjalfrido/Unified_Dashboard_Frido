@@ -3,14 +3,15 @@
 // - /assets/* (hashed, never change): cached after the first load so the app opens fast
 // - API calls, data JSON and Supabase: never touched, so numbers are always live
 // To switch it off for everyone, replace this file with one that calls self.registration.unregister().
-const VERSION = 'v2'
+const VERSION = 'v3'
 const SHELL = `shell-${VERSION}`
 const ASSETS = `assets-${VERSION}`
 const OFFLINE = '/offline.html'
 const MAX_ASSETS = 80
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(SHELL).then(c => c.addAll([OFFLINE, '/icon-192.png'])).then(() => self.skipWaiting()))
+  self.skipWaiting()
+  e.waitUntil(caches.open(SHELL).then(c => c.addAll([OFFLINE, '/icon-192.png'])))
 })
 
 self.addEventListener('message', e => {
