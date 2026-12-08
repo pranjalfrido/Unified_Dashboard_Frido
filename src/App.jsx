@@ -20536,9 +20536,9 @@ function DocumentsPage({ setPage, isAdmin, allowedTabs }) {
     {
       id: 'notifications',
       title: 'Notifications',
-      description: 'Turn phone alerts on or off.',
+      description: 'Push control panel — manage devices, schedule, alert preview.',
       icon: '🔔',
-      everyone: true,
+      adminOnly: true,
     },
   ]
   return (
