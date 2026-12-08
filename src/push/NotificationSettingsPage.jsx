@@ -1,9 +1,11 @@
-// Notification settings: subscribe/unsubscribe this device and control per-category prefs.
-// Accessible to any signed-in user with documents access (shown as a card in DocumentsPage).
+// Notification settings page — two modes:
+//   Regular user: device subscribe toggle + per-category prefs + test button
+//   Admin: full panel — stats dashboard, subscriber list, alert preview, manual send, schedule config
 import { useState, useEffect, useCallback } from 'react'
 import { C } from '../utils.js'
 import { pushSupported, permissionState, fetchPushStatus, subscribePush, unsubscribePush, savePrefs, sendTestNotification, getActiveSub } from './pushClient.js'
 import { isIOS, isStandalone } from '../pwa.js'
+import { authFetch } from '../authFetch.js'
 
 const ShareIcon = (
   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'inline-block', verticalAlign: '-1px' }}>
@@ -33,12 +35,276 @@ function Row({ label, sublabel, checked, onChange, disabled }) {
   )
 }
 
-export default function NotificationSettingsPage({ onBack }) {
-  const [status, setStatus] = useState(null)   // { subscriptions, prefs, vapidPublicKey }
+const SL = { fontSize: 11, fontWeight: 700, color: C.t3, letterSpacing: '.06em', textTransform: 'uppercase', padding: '20px 0 4px' }
+const adminFetch = async (action, body) => {
+  const res = await authFetch(`/api/push-admin${body ? '' : `?action=${action}`}`, body
+    ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...body }) }
+    : { method: 'GET' })
+  if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || res.status) }
+  return res.json()
+}
+
+// ── Stat card ─────────────────────────────────────────────────────────────────
+function StatCard({ label, value, sub, color }) {
+  return (
+    <div style={{ background: C.card, border: `1.5px solid ${C.border}`, borderRadius: 12, padding: '14px 16px', flex: 1, minWidth: 0 }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: C.t3, textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 6 }}>{label}</div>
+      <div style={{ fontSize: 24, fontWeight: 800, color: color || C.t1, lineHeight: 1 }}>{value ?? '—'}</div>
+      {sub && <div style={{ fontSize: 11, color: C.t3, marginTop: 4 }}>{sub}</div>}
+    </div>
+  )
+}
+
+// ── Send button with status ───────────────────────────────────────────────────
+function SendButton({ slot, label, lastSent, onSent }) {
+  const [state, setState] = useState('') // '' | 'sending' | 'ok' | 'err'
+  const [dryRun, setDryRun] = useState(false)
+
+  const send = async () => {
+    setState('sending')
+    try {
+      await adminFetch('trigger', { slot, dry_run: dryRun })
+      setState('ok')
+      setTimeout(() => { setState(''); onSent?.() }, 3000)
+    } catch (e) { console.error(e); setState('err'); setTimeout(() => setState(''), 4000) }
+  }
+
+  const sentTime = lastSent?.sent_at ? new Date(lastSent.sent_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : null
+  const sentCount = lastSent?.alert_count
+
+  return (
+    <div style={{ padding: '16px 0', borderBottom: `1px solid ${C.border}` }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: 120 }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: C.t1 }}>{label}</div>
+          <div style={{ fontSize: 12, color: C.t3, marginTop: 2 }}>
+            {sentTime ? `✓ Sent today at ${sentTime} IST${sentCount != null ? ` · ${sentCount} alert${sentCount !== 1 ? 's' : ''}` : ''}` : 'Not sent today'}
+          </div>
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: C.t3, cursor: 'pointer', userSelect: 'none' }}>
+          <input type="checkbox" checked={dryRun} onChange={e => setDryRun(e.target.checked)} style={{ accentColor: C.acc }} />
+          Dry run
+        </label>
+        <button type="button" onClick={send} disabled={state === 'sending'}
+          style={{ font: 'inherit', fontSize: 13, fontWeight: 700, color: state === 'ok' ? '#fff' : C.acc, background: state === 'ok' ? '#22c55e' : state === 'err' ? '#fee2e2' : C.acl, border: `1.5px solid ${state === 'ok' ? '#22c55e' : state === 'err' ? '#f87171' : C.acs}`, borderRadius: 10, padding: '8px 16px', cursor: state === 'sending' ? 'wait' : 'pointer', whiteSpace: 'nowrap', opacity: state === 'sending' ? 0.7 : 1 }}>
+          {state === 'sending' ? 'Dispatching…' : state === 'ok' ? '✓ Dispatched' : state === 'err' ? 'Failed — check GITHUB_PAT' : `Send ${slot}`}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ── Alert preview chip ────────────────────────────────────────────────────────
+function AlertChip({ alert }) {
+  const color = alert.type === 'red' ? { bg: '#fee2e2', border: '#f87171', text: '#991b1b' } : { bg: '#fef3c7', border: '#fbbf24', text: '#92400e' }
+  return (
+    <div style={{ background: color.bg, border: `1px solid ${color.border}`, borderRadius: 8, padding: '8px 12px', marginBottom: 6 }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: color.text }}>{alert.title}</div>
+      <div style={{ fontSize: 11, color: color.text, opacity: 0.8, marginTop: 2 }}>{alert.body}</div>
+      <div style={{ fontSize: 10, color: color.text, opacity: 0.6, marginTop: 2, textTransform: 'uppercase', letterSpacing: '.04em' }}>{alert.category}</div>
+    </div>
+  )
+}
+
+// ── Admin panel ───────────────────────────────────────────────────────────────
+function AdminPanel() {
+  const [stats, setStats] = useState(null)
+  const [subscribers, setSubscribers] = useState(null)
+  const [alertPreview, setAlertPreview] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [activeTab, setActiveTab] = useState('overview') // overview | subscribers | alerts | schedule
+  const [config, setConfig] = useState(null)
+  const [savingConfig, setSavingConfig] = useState(false)
+  const [removingId, setRemovingId] = useState(null)
+
+  const loadStats = useCallback(async () => {
+    try {
+      const s = await adminFetch('stats')
+      setStats(s)
+      setConfig(s.config)
+    } catch (e) { console.error(e) }
+  }, [])
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => {
+    setLoading(true)
+    loadStats().finally(() => setLoading(false))
+  }, [loadStats])
+
+  useEffect(() => {
+    if (activeTab === 'subscribers' && !subscribers) {
+      adminFetch('subscribers').then(d => setSubscribers(d.subscribers)).catch(console.error)
+    }
+    if (activeTab === 'alerts' && !alertPreview) {
+      adminFetch('preview-alerts').then(setAlertPreview).catch(console.error)
+    }
+  }, [activeTab, subscribers, alertPreview])
+
+  const saveConfig = async () => {
+    setSavingConfig(true)
+    try { await adminFetch('save-config', config); await loadStats() }
+    catch (e) { console.error(e) }
+    finally { setSavingConfig(false) }
+  }
+
+  const removeDevice = async (id) => {
+    setRemovingId(id)
+    try {
+      await adminFetch('unsubscribe-device', { id })
+      setSubscribers(prev => prev?.filter(s => s.id !== id))
+      await loadStats()
+    } catch (e) { console.error(e) }
+    finally { setRemovingId(null) }
+  }
+
+  const tabs = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'subscribers', label: `Devices${stats ? ` (${stats.totalDevices})` : ''}` },
+    { id: 'alerts', label: 'Alert preview' },
+    { id: 'schedule', label: 'Schedule' },
+  ]
+
+  const tabStyle = id => ({
+    font: 'inherit', fontSize: 13, fontWeight: 600, border: 'none', cursor: 'pointer', padding: '8px 14px', borderRadius: 8,
+    background: activeTab === id ? C.acc : 'transparent', color: activeTab === id ? '#fff' : C.t2,
+  })
+
+  if (loading) return <div style={{ color: C.t3, fontSize: 14, padding: '20px 0' }}>Loading…</div>
+
+  return (
+    <div>
+      {/* Tab bar */}
+      <div style={{ display: 'flex', gap: 4, marginBottom: 20, overflowX: 'auto', padding: '2px 0' }}>
+        {tabs.map(t => <button key={t.id} style={tabStyle(t.id)} onClick={() => setActiveTab(t.id)}>{t.label}</button>)}
+      </div>
+
+      {/* ── Overview tab ── */}
+      {activeTab === 'overview' && stats && (
+        <div>
+          {/* Stat cards */}
+          <div style={{ display: 'flex', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
+            <StatCard label="Devices" value={stats.totalDevices} sub={`${stats.uniqueUsers} user${stats.uniqueUsers !== 1 ? 's' : ''}`} />
+            <StatCard label="Morning" value={stats.todayMorning ? '✓ Sent' : '—'} sub={stats.todayMorning ? `${(stats.todayMorning.alert_keys || []).length} alert keys` : 'Not sent today'} color={stats.todayMorning ? '#22c55e' : C.t3} />
+            <StatCard label="Evening" value={stats.todayEvening ? '✓ Sent' : '—'} sub={stats.todayEvening ? `${(stats.todayEvening.alert_keys || []).length} alert keys` : 'Not sent today'} color={stats.todayEvening ? '#22c55e' : C.t3} />
+          </div>
+
+          {/* Paused banner */}
+          {stats.config?.paused && (
+            <div style={{ background: '#fff3cd', border: '1.5px solid #ffc107', borderRadius: 10, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#7a5c00', fontWeight: 600 }}>
+              ⏸ Sends are paused — go to Schedule to resume
+            </div>
+          )}
+
+          {/* Manual send */}
+          <div style={SL}>Send now</div>
+          <SendButton slot="morning" label="Morning summary" lastSent={stats.todayMorning} onSent={loadStats} />
+          <SendButton slot="evening" label="Evening update" lastSent={stats.todayEvening} onSent={loadStats} />
+
+          {/* Recent log */}
+          {stats.recentLogs?.length > 0 && (
+            <>
+              <div style={SL}>Recent sends</div>
+              {stats.recentLogs.map(log => (
+                <div key={log.id} style={{ display: 'flex', gap: 10, padding: '10px 0', borderBottom: `1px solid ${C.border}`, fontSize: 13 }}>
+                  <div style={{ width: 70, fontWeight: 600, color: C.t1, textTransform: 'capitalize' }}>{log.slot}</div>
+                  <div style={{ color: C.t2 }}>{log.sent_date}</div>
+                  <div style={{ color: C.t3, flex: 1 }}>{(log.alert_keys || []).length} alerts</div>
+                  <div style={{ color: C.t3, fontSize: 11 }}>{new Date(log.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })} IST</div>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ── Subscribers tab ── */}
+      {activeTab === 'subscribers' && (
+        <div>
+          {!subscribers && <div style={{ color: C.t3, fontSize: 14 }}>Loading…</div>}
+          {subscribers?.length === 0 && <div style={{ color: C.t3, fontSize: 14 }}>No subscribed devices yet.</div>}
+          {subscribers?.map(s => (
+            <div key={s.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 0', borderBottom: `1px solid ${C.border}` }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: C.t1 }}>{s.email || s.user_id.slice(0, 8)}</div>
+                {s.name && <div style={{ fontSize: 11, color: C.t3 }}>{s.name}</div>}
+                <div style={{ fontSize: 11, color: C.t3, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {s.userAgent ? s.userAgent.slice(0, 60) : 'Unknown device'}
+                </div>
+                <div style={{ fontSize: 11, color: C.t3 }}>
+                  {s.lastSuccess ? `Last delivery: ${new Date(s.lastSuccess).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : 'Never delivered'}
+                </div>
+              </div>
+              <button type="button" onClick={() => removeDevice(s.id)} disabled={removingId === s.id}
+                style={{ font: 'inherit', fontSize: 11, fontWeight: 600, color: '#dc2626', background: '#fee2e2', border: 'none', borderRadius: 7, padding: '5px 10px', cursor: 'pointer', flexShrink: 0, opacity: removingId === s.id ? 0.5 : 1 }}>
+                {removingId === s.id ? '…' : 'Remove'}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ── Alert preview tab ── */}
+      {activeTab === 'alerts' && (
+        <div>
+          {!alertPreview && <div style={{ color: C.t3, fontSize: 14 }}>Loading…</div>}
+          {alertPreview && (
+            <>
+              <div style={{ fontSize: 12, color: C.t3, marginBottom: 12 }}>
+                Alert data age: {alertPreview.ageMinutes != null ? `${alertPreview.ageMinutes} min` : 'unknown'}
+                {alertPreview.ageMinutes > 120 && <span style={{ color: '#dc2626', marginLeft: 6 }}>⚠ stale</span>}
+              </div>
+              {alertPreview.alerts?.length === 0 && (
+                <div style={{ color: C.t3, fontSize: 14 }}>No alerts would fire right now — all metrics healthy.</div>
+              )}
+              {alertPreview.alerts?.map(a => <AlertChip key={a.key} alert={a} />)}
+              {alertPreview.error && <div style={{ color: '#dc2626', fontSize: 13 }}>{alertPreview.error}</div>}
+              <button type="button" onClick={() => { setAlertPreview(null); adminFetch('preview-alerts').then(setAlertPreview).catch(console.error) }}
+                style={{ font: 'inherit', fontSize: 12, color: C.acc, background: 'none', border: 'none', cursor: 'pointer', padding: '10px 0' }}>
+                Refresh
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ── Schedule tab ── */}
+      {activeTab === 'schedule' && config && (
+        <div>
+          <div style={{ background: C.acl, border: `1.5px solid ${C.acs}`, borderRadius: 10, padding: '12px 14px', marginBottom: 16, fontSize: 12, color: C.t2, lineHeight: 1.5 }}>
+            Times shown in IST. The actual cron-job.org triggers dispatch the GitHub Actions workflow — changing times here updates the display but you must also update cron-job.org to match.
+          </div>
+
+          <Row label="Pause all sends" sublabel="Temporarily stop all push notifications" checked={config.paused} onChange={v => setConfig(c => ({ ...c, paused: v }))} />
+
+          <div style={{ padding: '16px 0', borderBottom: `1px solid ${C.border}` }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: C.t1, marginBottom: 8 }}>Morning send time (IST)</div>
+            <input type="time" value={config.morning_time || '10:00'} onChange={e => setConfig(c => ({ ...c, morning_time: e.target.value }))}
+              style={{ font: 'inherit', fontSize: 14, color: C.t1, background: C.card, border: `1.5px solid ${C.border}`, borderRadius: 8, padding: '8px 12px' }} />
+          </div>
+
+          <div style={{ padding: '16px 0', borderBottom: `1px solid ${C.border}` }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: C.t1, marginBottom: 8 }}>Evening send time (IST)</div>
+            <input type="time" value={config.evening_time || '18:00'} onChange={e => setConfig(c => ({ ...c, evening_time: e.target.value }))}
+              style={{ font: 'inherit', fontSize: 14, color: C.t1, background: C.card, border: `1.5px solid ${C.border}`, borderRadius: 8, padding: '8px 12px' }} />
+          </div>
+
+          <button type="button" onClick={saveConfig} disabled={savingConfig}
+            style={{ font: 'inherit', fontSize: 14, fontWeight: 700, color: '#fff', background: C.acc, border: 'none', borderRadius: 10, padding: '12px 24px', cursor: 'pointer', marginTop: 20, opacity: savingConfig ? 0.7 : 1 }}>
+            {savingConfig ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Main page ─────────────────────────────────────────────────────────────────
+export default function NotificationSettingsPage({ onBack, isAdmin }) {
+  const [status, setStatus] = useState(null)
   const [activeSub, setActiveSub] = useState(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [testState, setTestState] = useState('')  // '' | 'sending' | 'ok' | 'err'
+  const [testState, setTestState] = useState('')
   const [prefs, setPrefs] = useState(null)
 
   const perm = pushSupported() ? permissionState() : 'unsupported'
@@ -62,9 +328,8 @@ export default function NotificationSettingsPage({ onBack }) {
   const handleToggleDevice = async () => {
     setSaving(true)
     try {
-      if (isSubscribed) {
-        await unsubscribePush()
-      } else {
+      if (isSubscribed) { await unsubscribePush() }
+      else {
         const permission = perm === 'granted' ? 'granted' : await Notification.requestPermission()
         if (permission !== 'granted') return
         await subscribePush(status.vapidPublicKey)
@@ -88,10 +353,6 @@ export default function NotificationSettingsPage({ onBack }) {
     } catch { setTestState('err'); setTimeout(() => setTestState(''), 3000) }
   }
 
-  const wrap = { maxWidth: 520, margin: '0 auto', padding: '0 0 40px' }
-  const section = { marginBottom: 4 }
-  const sectionLabel = { fontSize: 11, fontWeight: 700, color: C.t3, letterSpacing: '.06em', textTransform: 'uppercase', padding: '20px 0 4px' }
-
   if (loading) return (
     <div style={{ padding: '32px 24px' }}>
       <button onClick={onBack} style={{ font: 'inherit', background: 'none', border: 'none', color: C.acc, cursor: 'pointer', fontSize: 14, fontWeight: 600, padding: 0, marginBottom: 24 }}>← Back</button>
@@ -100,74 +361,67 @@ export default function NotificationSettingsPage({ onBack }) {
   )
 
   return (
-    <div style={{ padding: '32px 24px' }}>
+    <div style={{ padding: '32px 24px', maxWidth: 600, margin: '0 auto' }}>
       <button onClick={onBack} style={{ font: 'inherit', background: 'none', border: 'none', color: C.acc, cursor: 'pointer', fontSize: 14, fontWeight: 600, padding: 0, marginBottom: 24 }}>← Back</button>
 
       <div style={{ fontSize: 22, fontWeight: 800, color: C.t1, marginBottom: 4 }}>Notifications</div>
-      <div style={{ fontSize: 13, color: C.t3, marginBottom: 24 }}>Phone alerts for important changes — delivered even when the dashboard is closed.</div>
+      <div style={{ fontSize: 13, color: C.t3, marginBottom: 28 }}>Phone alerts for important changes — delivered even when the dashboard is closed.</div>
 
-      <div style={wrap}>
-
-        {/* Blocked state */}
+      {/* ── This device section (all users) ── */}
+      <div style={{ marginBottom: 32 }}>
         {perm === 'denied' && (
-          <div style={{ background: '#fff3cd', border: '1.5px solid #ffc107', borderRadius: 12, padding: '14px 16px', marginBottom: 20, fontSize: 13, color: '#7a5c00' }}>
-            <b>Notifications are blocked</b> in your browser settings.<br />
-            To allow them: open your browser's site settings for this page, find <b>Notifications</b>, and set it to <b>Allow</b>.
+          <div style={{ background: '#fff3cd', border: '1.5px solid #ffc107', borderRadius: 12, padding: '14px 16px', marginBottom: 16, fontSize: 13, color: '#7a5c00' }}>
+            <b>Notifications are blocked</b> in your browser settings. Find <b>Notifications</b> in site settings and set it to <b>Allow</b>.
           </div>
         )}
-
-        {/* iOS install prompt */}
         {iosNeedInstall && perm !== 'denied' && (
-          <div style={{ background: C.acl, border: `1.5px solid ${C.acs}`, borderRadius: 12, padding: '14px 16px', marginBottom: 20, fontSize: 13, color: C.t2 }}>
+          <div style={{ background: C.acl, border: `1.5px solid ${C.acs}`, borderRadius: 12, padding: '14px 16px', marginBottom: 16, fontSize: 13, color: C.t2 }}>
             <b>To get push notifications on iPhone:</b><br />
-            Tap <b>Share {ShareIcon}</b>, then <b>Add to Home Screen</b>, then open Frido from that icon.<br />
-            <span style={{ fontSize: 12, color: C.t3 }}>Requires iOS 16.4 or later.</span>
+            Tap <b>Share {ShareIcon}</b> → <b>Add to Home Screen</b> → open Frido from that icon.<br />
+            <span style={{ fontSize: 12, color: C.t3 }}>Requires iOS 16.4+</span>
           </div>
         )}
 
-        {/* This device toggle */}
         {!iosNeedInstall && perm !== 'denied' && (
-          <div style={section}>
-            <div style={sectionLabel}>This device</div>
-            <Row
-              label="Allow phone alerts"
-              sublabel={isSubscribed ? 'This device will receive push notifications' : 'Enable to receive alerts on this device'}
-              checked={isSubscribed}
-              onChange={handleToggleDevice}
-              disabled={saving || perm === 'unsupported'}
-            />
-          </div>
+          <Row label="Allow phone alerts on this device"
+            sublabel={isSubscribed ? 'This device will receive push notifications' : 'Enable to receive alerts on this device'}
+            checked={isSubscribed} onChange={handleToggleDevice} disabled={saving || perm === 'unsupported'} />
         )}
 
-        {/* Category prefs — only meaningful when subscribed */}
         {prefs && (
-          <div style={{ opacity: isSubscribed ? 1 : 0.5, pointerEvents: isSubscribed ? 'auto' : 'none' }}>
-            <div style={sectionLabel}>Delivery times</div>
-            <Row label="Morning summary" sublabel="10:00 AM" checked={prefs.morning} onChange={v => updatePref('morning', v)} />
-            <Row label="Evening update" sublabel="6:00 PM — only if something is new" checked={prefs.evening} onChange={v => updatePref('evening', v)} />
-
-            <div style={sectionLabel}>Alert categories</div>
-            <Row label="Logistics" sublabel="Delivery %, RTO, SLA, courier alerts" checked={prefs.logistics} onChange={v => updatePref('logistics', v)} />
-            <Row label="Sales and returns" sublabel="Revenue, D2C return rates, zero orders" checked={prefs.sales_returns} onChange={v => updatePref('sales_returns', v)} />
+          <div style={{ opacity: isSubscribed ? 1 : 0.4, pointerEvents: isSubscribed ? 'auto' : 'none' }}>
+            <div style={SL}>Delivery times</div>
+            <Row label="Morning summary" sublabel="10:00 AM IST" checked={prefs.morning} onChange={v => updatePref('morning', v)} />
+            <Row label="Evening update" sublabel="6:00 PM IST — only if something changed" checked={prefs.evening} onChange={v => updatePref('evening', v)} />
+            <div style={SL}>Alert categories</div>
+            <Row label="Logistics" sublabel="Delivery %, RTO, SLA, courier" checked={prefs.logistics} onChange={v => updatePref('logistics', v)} />
+            <Row label="Sales & returns" sublabel="Revenue, D2C return rates, zero orders" checked={prefs.sales_returns} onChange={v => updatePref('sales_returns', v)} />
             <Row label="Inventory" sublabel="Stockout risk, OOS loss" checked={prefs.inventory} onChange={v => updatePref('inventory', v)} />
-            <Row label="Targets missed" sublabel="Off by default — weekly business targets" checked={prefs.targets} onChange={v => updatePref('targets', v)} />
-
-            <div style={{ marginTop: 24, padding: '12px 14px', background: C.acl, borderRadius: 10, fontSize: 12, color: C.t3, lineHeight: 1.5 }}>
-              Some alerts (top-20 SKU stockout, NDR, stuck shipments, ads, CAC) require live data loaded in the app and are only shown in the bell panel, not in push notifications.
+            <Row label="Targets missed" sublabel="Off by default — weekly targets" checked={prefs.targets} onChange={v => updatePref('targets', v)} />
+            <div style={{ marginTop: 16, padding: '10px 12px', background: C.acl, borderRadius: 8, fontSize: 11, color: C.t3, lineHeight: 1.5 }}>
+              Top-20 SKU stockout, NDR, stuck shipments, ads and CAC alerts are bell-panel only — not sent as push.
             </div>
           </div>
         )}
 
-        {/* Test button */}
         {isSubscribed && (
-          <div style={{ marginTop: 28 }}>
+          <div style={{ marginTop: 20 }}>
             <button type="button" onClick={handleTest} disabled={testState === 'sending'}
               style={{ font: 'inherit', fontSize: 13, fontWeight: 600, color: C.acc, background: C.acl, border: `1.5px solid ${C.acs}`, borderRadius: 10, padding: '10px 20px', cursor: 'pointer', opacity: testState === 'sending' ? 0.7 : 1 }}>
-              {testState === 'sending' ? 'Sending…' : testState === 'ok' ? '✓ Notification sent' : testState === 'err' ? 'Failed — check permissions' : 'Send test notification'}
+              {testState === 'sending' ? 'Sending…' : testState === 'ok' ? '✓ Sent' : testState === 'err' ? 'Failed — check permissions' : 'Send test notification'}
             </button>
           </div>
         )}
       </div>
+
+      {/* ── Admin panel ── */}
+      {isAdmin && (
+        <div style={{ borderTop: `2px solid ${C.border}`, paddingTop: 28 }}>
+          <div style={{ fontSize: 15, fontWeight: 800, color: C.t1, marginBottom: 4 }}>Admin — Push Control</div>
+          <div style={{ fontSize: 12, color: C.t3, marginBottom: 20 }}>Manage all devices, trigger sends, preview alerts, configure schedule.</div>
+          <AdminPanel />
+        </div>
+      )}
     </div>
   )
 }
