@@ -21866,7 +21866,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           )}
           {page === 'notifications' && (
             <div className="page-scroll">
-              <NotificationSettingsPage onBack={() => goTo('documents')} isAdmin={!!isAdmin} />
+              <NotificationSettingsPage onBack={() => goTo('documents')} isAdmin={!!profile?.is_admin} />
             </div>
           )}
           {page === 'profile' && (
