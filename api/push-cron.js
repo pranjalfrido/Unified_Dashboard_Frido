@@ -51,7 +51,7 @@ export async function runSend(slot, dryRun = false) {
 
   const allAlerts = computePhase1StaticAlerts(alertsData, invSummary)
 
-  // ── 2. Get all active subscriptions + their prefs ─────────────────────────
+  // ── 2. Get all active subscriptions + their prefs + permissions ──────────
   const { data: subs } = await admin
     .from('push_subscriptions')
     .select('id, user_id, endpoint, p256dh, auth')
@@ -60,13 +60,36 @@ export async function runSend(slot, dryRun = false) {
 
   const userIds = [...new Set(subs.map(s => s.user_id))]
 
-  const { data: prefs } = await admin
-    .from('notification_prefs')
-    .select('*')
-    .in('user_id', userIds)
+  const [{ data: prefs }, { data: profiles }, { data: permRows }] = await Promise.all([
+    admin.from('notification_prefs').select('*').in('user_id', userIds),
+    admin.from('user_profiles').select('user_id, is_admin, is_active').in('user_id', userIds),
+    admin.from('user_permissions').select('user_id, tab').in('user_id', userIds),
+  ])
 
   const prefsMap = {}
   for (const p of prefs || []) prefsMap[p.user_id] = p
+
+  const profileMap = {}
+  for (const p of profiles || []) profileMap[p.user_id] = p
+
+  // tabs per user: admins get a special sentinel so can() always passes
+  const tabsMap = {}
+  for (const r of permRows || []) {
+    if (!tabsMap[r.user_id]) tabsMap[r.user_id] = []
+    tabsMap[r.user_id].push(r.tab)
+  }
+
+  // Returns true if user can see alerts requiring this permission key
+  function canSee(userId, requiredPermission) {
+    if (!requiredPermission) return true
+    if (profileMap[userId]?.is_admin) return true
+    const tabs = tabsMap[userId] || []
+    const reqs = Array.isArray(requiredPermission) ? requiredPermission : [requiredPermission]
+    return reqs.some(req => {
+      if (req.endsWith('*')) { const p = req.slice(0, -1); return tabs.some(t => t === p || t.startsWith(p + ':')) }
+      return tabs.includes(req) || tabs.some(t => t === req.split(':')[0])
+    })
+  }
 
   // ── 3. Check dedup: who already got this slot today ───────────────────────
   const { time: nowTime, date: todayIST } = nowIST()
@@ -85,12 +108,16 @@ export async function runSend(slot, dryRun = false) {
   for (const userId of userIds) {
     if (alreadySent.has(userId)) { skipped++; continue }
 
+    // Skip inactive users
+    if (profileMap[userId]?.is_active === false) { skipped++; continue }
+
     const pref = prefsMap[userId] || {}
     if (pref.enabled === false) { skipped++; continue }
     if (pref[slot] === false) { skipped++; continue }
 
-    // Filter alerts by user prefs
+    // Filter alerts by: (1) tab permission, (2) user pref category toggle
     const userAlerts = allAlerts.filter(a => {
+      if (!canSee(userId, a.requiredPermission)) return false
       for (const [prefKey, cat] of Object.entries(PREF_CATEGORY)) {
         if (a.category === cat && pref[prefKey] === false) return false
       }
