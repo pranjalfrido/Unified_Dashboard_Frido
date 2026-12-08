@@ -144,6 +144,7 @@ export async function runSend(slot, dryRun = false) {
           )
           await admin.from('push_subscriptions').update({ last_success_at: new Date().toISOString() }).eq('id', sub.id)
         } catch (err) {
+          console.error('webpush error for sub', sub.id, ':', err.statusCode, err.message, err.body)
           if (err.statusCode === 404 || err.statusCode === 410) {
             await admin.from('push_subscriptions').delete().eq('id', sub.id)
           }
