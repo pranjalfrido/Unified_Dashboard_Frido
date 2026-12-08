@@ -8,6 +8,34 @@
 import { createClient } from '@supabase/supabase-js'
 import * as webpush from 'web-push'
 import { computePhase1StaticAlerts } from '../src/alerts/phase1Rules.js'
+import { readFileSync } from 'fs'
+import { fileURLToPath } from 'url'
+import { join, dirname } from 'path'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+
+// On Vercel, public/ files are on the CDN, not the serverless filesystem.
+// Try filesystem first (local dev), then fall back to HTTP from the production domain.
+async function loadJson(rel) {
+  const candidates = [
+    join(__dirname, '..', 'public', rel),
+    join(__dirname, '..', rel),
+    join(process.cwd(), 'public', rel),
+    join(process.cwd(), rel),
+  ]
+  for (const p of candidates) {
+    try { return JSON.parse(readFileSync(p, 'utf-8')) } catch { /* try next */ }
+  }
+  // HTTP fallback for Vercel production
+  const domain = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
+  if (domain) {
+    try {
+      const r = await fetch(`https://${domain}/${rel}`)
+      if (r.ok) return await r.json()
+    } catch { /* ignore */ }
+  }
+  return null
+}
 
 function getAdmin() {
   const url = process.env.SUPABASE_PROJECT_URL
@@ -23,14 +51,6 @@ function nowIST() {
   return { time: `${hh}:${mm}`, date: ist.toISOString().slice(0, 10) }
 }
 
-async function loadJson(path) {
-  const base = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000'
-  try {
-    const r = await fetch(`${base}/${path}`)
-    if (!r.ok) return null
-    return await r.json()
-  } catch { return null }
-}
 
 function setupVapid() {
   const pub = process.env.VAPID_PUBLIC_KEY
