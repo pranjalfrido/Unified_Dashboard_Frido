@@ -59,12 +59,11 @@ self.addEventListener('notificationclick', e => {
       for (const client of clients) {
         const clientUrl = new URL(client.url)
         if (clientUrl.origin === self.location.origin && 'focus' in client) {
-          if (isSingleAlert) {
-            // Navigate the existing tab to the specific page
-            client.postMessage({ type: 'PUSH_NAV', url: target })
-          } else {
-            client.postMessage({ type: 'OPEN_ALERTS' })
+          // Navigate to target URL — more reliable than postMessage when tab is on a different page.
+          if ('navigate' in client) {
+            return client.navigate(target).then(c => c ? c.focus() : client.focus())
           }
+          client.postMessage(isSingleAlert ? { type: 'PUSH_NAV', url: target } : { type: 'OPEN_ALERTS' })
           return client.focus()
         }
       }
