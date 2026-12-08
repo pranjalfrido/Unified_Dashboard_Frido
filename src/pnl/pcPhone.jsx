@@ -46,7 +46,7 @@ const GAP_VAL = {
   pkgNotInMaster: x => x.spend, rateOutliers: x => x.rate * x.qty, stockistExcluded: x => x.value, unallocated: x => x.value, flagged: x => x.value,
   partial: x => x.value - x.linked, zeroDuty: x => x.goods, pending: x => x.goods, pkgNoCost: () => 0, multiSku: () => 0,
   productAsPackaging: x => x.value, packagingAsProduct: x => x.value, pkgOddRate: x => x.rate * x.qty, pkgMixedItems: x => x.ratio,
-  pkgHighShare: x => x.revenue60, pkgMasterOnly: x => x.cost * (x.units60 || 0),
+  pkgHighShare: x => x.revenue60, pkgMasterOnly: x => x.cost * (x.units60 || 0), debitReversals: x => x.value, sampleShipments: x => x.charges,
 }
 const gapName = x => x.sku || x.pkgSku || x.name || x.voucher || '—'
 const gapSub = x => [x.vendor, x.ledger, x.date && fmtDate(x.date), [x.sub, x.cat].filter(Boolean).join(' · '), x.reason].filter(Boolean).join(' · ')
