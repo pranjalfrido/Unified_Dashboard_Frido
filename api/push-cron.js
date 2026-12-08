@@ -52,6 +52,7 @@ function nowIST() {
 }
 
 
+
 function setupVapid() {
   const pub = process.env.VAPID_PUBLIC_KEY
   const priv = process.env.VAPID_PRIVATE_KEY
