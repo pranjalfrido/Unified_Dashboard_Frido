@@ -40,7 +40,7 @@ self.addEventListener('push', e => {
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     tag: payload.tag || 'frido-alert',
-    data: { url: payload.url || '/?alerts=1' },
+    data: { url: payload.url || '/?alerts=1', singleAlert: payload.singleAlert === true },
     requireInteraction: false,
   }
   e.waitUntil(self.registration.showNotification(title, options))
@@ -48,18 +48,27 @@ self.addEventListener('push', e => {
 
 self.addEventListener('notificationclick', e => {
   e.notification.close()
-  const target = (e.notification.data && e.notification.data.url) || '/?alerts=1'
+  const data = e.notification.data || {}
+  // url is set to a specific page when there is exactly one alert; otherwise '/?alerts=1'
+  const target = data.url || '/?alerts=1'
+  const isSingleAlert = data.singleAlert === true
+
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
-      // Focus an already-open dashboard tab if one exists.
+      // Find an already-open dashboard tab.
       for (const client of clients) {
         const clientUrl = new URL(client.url)
         if (clientUrl.origin === self.location.origin && 'focus' in client) {
-          client.postMessage({ type: 'OPEN_ALERTS' })
+          if (isSingleAlert) {
+            // Navigate the existing tab to the specific page
+            client.postMessage({ type: 'PUSH_NAV', url: target })
+          } else {
+            client.postMessage({ type: 'OPEN_ALERTS' })
+          }
           return client.focus()
         }
       }
-      // No open tab — open a new one. The app handles ?alerts=1 on load to open the bell panel.
+      // No open tab — open the target URL.
       return self.clients.openWindow(target)
     })
   )

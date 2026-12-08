@@ -20841,7 +20841,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       page === 'purchase-ledger' ? hasDocSubAccess(allowedTabs, 'purchase-ledger') :
       page === 'packaging-bom' ? hasDocSubAccess(allowedTabs, 'packaging-bom') :
       page === 'documents' ? hasDocsAccess(allowedTabs) :
-      page === 'notifications' ? !!profile?.is_admin :
+      page === 'notifications' ? !!userId :
       !allowedTabs || allowedTabs.includes(page)
     if (allowedTabs?.length && !isPageAllowed) {
       setPage(getDefaultPage())
@@ -21701,10 +21701,21 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     setAdsCache(prev => prev ? { ...prev, additionalSpend: liveAdditionalSpend, additionalSpendByProduct: liveAdditionalSpendByProduct } : prev)
   }, [data?.ads?.additionalSpend])
 
-  // Service worker → app: open the alerts panel when the user taps a push notification.
+  // Service worker → app: open alerts panel or navigate to a specific page on push notification tap.
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return
-    const handler = e => { if (e.data?.type === 'OPEN_ALERTS') setAlertsOpenFromSW(true) }
+    const handler = e => {
+      if (e.data?.type === 'OPEN_ALERTS') { setAlertsOpenFromSW(true) }
+      else if (e.data?.type === 'PUSH_NAV' && e.data?.url) {
+        // Single-alert tap: parse the url and navigate to the right page
+        try {
+          const params = new URLSearchParams(new URL(e.data.url, window.location.origin).search)
+          const targetPage = params.get('page')
+          if (targetPage) setPage(targetPage)
+          else setAlertsOpenFromSW(true)
+        } catch { setAlertsOpenFromSW(true) }
+      }
+    }
     navigator.serviceWorker.addEventListener('message', handler)
     return () => navigator.serviceWorker.removeEventListener('message', handler)
   }, [])
@@ -21864,9 +21875,9 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
               <ScheduledEmailsPage onBack={() => goTo('documents')} />
             </div>
           )}
-          {page === 'notifications' && !!profile?.is_admin && (
+          {page === 'notifications' && !!userId && (
             <div className="page-scroll">
-              <NotificationSettingsPage onBack={() => goTo('documents')} isAdmin={true} />
+              <NotificationSettingsPage onBack={() => goTo('documents')} isAdmin={!!profile?.is_admin} />
             </div>
           )}
           {page === 'profile' && (

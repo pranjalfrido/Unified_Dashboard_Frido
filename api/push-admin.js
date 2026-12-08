@@ -1,3 +1,4 @@
+/* global process */
 // Admin-only push notification management API.
 // Actions: stats, subscribers, trigger, preview-alerts, save-config, unsubscribe-device
 import { getAdminClient, requireActiveAdmin } from './_auth.js'
@@ -56,7 +57,7 @@ export default async function handler(req, res) {
 
     const subs = subRes.data || []
     const logs = logRes.data || []
-    const config = configRes.data || { morning_time: '10:00', evening_time: '18:00', paused: false }
+    const config = configRes.data || { morning_time: '10:00', afternoon_time: '14:00', evening_time: '18:00', paused: false }
 
     // Today's sends (IST)
     const istDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
@@ -66,6 +67,7 @@ export default async function handler(req, res) {
       totalDevices: subs.length,
       uniqueUsers: new Set(subs.map(s => s.user_id)).size,
       todayMorning: todayLogs.find(l => l.slot === 'morning') || null,
+      todayAfternoon: todayLogs.find(l => l.slot === 'afternoon') || null,
       todayEvening: todayLogs.find(l => l.slot === 'evening') || null,
       recentLogs: logs.slice(0, 5),
       config,
@@ -94,6 +96,7 @@ export default async function handler(req, res) {
     for (const r of permRows || []) { if (!tabsMap[r.user_id]) tabsMap[r.user_id] = []; tabsMap[r.user_id].push(r.tab) }
 
     const globalMorning = configRow?.morning_time || '10:00'
+    const globalAfternoon = configRow?.afternoon_time || '14:00'
     const globalEvening = configRow?.evening_time || '18:00'
 
     // Group devices by user
@@ -113,6 +116,7 @@ export default async function handler(req, res) {
       const slots = []
       if (pref.enabled !== false) {
         if (pref.morning !== false) slots.push(`Morning ${globalMorning} IST`)
+        if (pref.afternoon !== false) slots.push(`Urgent check ${globalAfternoon} IST`)
         if (pref.evening !== false) slots.push(`Evening ${globalEvening} IST`)
       }
 
@@ -158,9 +162,10 @@ export default async function handler(req, res) {
 
   // ── POST save-config ──────────────────────────────────────────────────────
   if (action === 'save-config') {
-    const { morning_time, evening_time, paused } = req.body || {}
+    const { morning_time, afternoon_time, evening_time, paused } = req.body || {}
     const update = { updated_at: new Date().toISOString() }
     if (morning_time !== undefined) update.morning_time = morning_time
+    if (afternoon_time !== undefined) update.afternoon_time = afternoon_time
     if (evening_time !== undefined) update.evening_time = evening_time
     if (paused !== undefined) update.paused = !!paused
 
@@ -171,9 +176,10 @@ export default async function handler(req, res) {
   // ── POST trigger — run send directly (no GitHub Actions needed) ──────────
   if (action === 'trigger') {
     const { slot, dry_run } = req.body || {}
-    if (slot !== 'morning' && slot !== 'evening') return res.status(400).json({ error: 'slot must be morning or evening' })
+    if (!['morning', 'afternoon', 'evening'].includes(slot)) return res.status(400).json({ error: 'slot must be morning, afternoon or evening' })
     try {
-      const result = await runSend(slot, dry_run === true || dry_run === 'true')
+      // Pass req so runSend can read alert JSON files via the same x-cron-secret mechanism
+      const result = await runSend(slot, dry_run === true || dry_run === 'true', req)
       return res.status(200).json({ ok: true, ...result })
     } catch (err) {
       console.error('trigger error:', err)
