@@ -104,6 +104,7 @@ export async function runSend(slot, dryRun = false) {
   // ── 4. Send to each user ──────────────────────────────────────────────────
   let sent = 0, skipped = 0
   const alertKeys = allAlerts.map(a => a.key)
+  const pushErrors = []
 
   for (const userId of userIds) {
     if (alreadySent.has(userId)) { skipped++; continue }
@@ -144,7 +145,9 @@ export async function runSend(slot, dryRun = false) {
           )
           await admin.from('push_subscriptions').update({ last_success_at: new Date().toISOString() }).eq('id', sub.id)
         } catch (err) {
-          console.error('webpush error for sub', sub.id, ':', err.statusCode, err.message, err.body)
+          const errInfo = { subId: sub.id, statusCode: err.statusCode, message: err.message, body: err.body }
+          console.error('webpush error:', JSON.stringify(errInfo))
+          pushErrors.push(errInfo)
           if (err.statusCode === 404 || err.statusCode === 410) {
             await admin.from('push_subscriptions').delete().eq('id', sub.id)
           }
@@ -160,7 +163,7 @@ export async function runSend(slot, dryRun = false) {
     sent++
   }
 
-  return { sent, skipped, dryRun, alertCount: allAlerts.length, slot, date: todayIST }
+  return { sent, skipped, dryRun, alertCount: allAlerts.length, slot, date: todayIST, pushErrors }
 }
 
 export default async function handler(req, res) {
