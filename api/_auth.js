@@ -22,3 +22,17 @@ export async function requireActiveAdmin(req, admin = getAdminClient()) {
   if (!profile?.is_admin || !profile?.is_active) return { ok: false, status: 403, error: 'Admin access required' }
   return { ok: true, user }
 }
+
+// Any signed-in active user (not admin-only). Returns { ok: true, user } or { ok: false, status, error }.
+export async function requireActiveUser(req, admin = getAdminClient()) {
+  const h = req.headers?.authorization || req.headers?.Authorization || ''
+  const token = String(h).replace(/^Bearer\s+/i, '').trim()
+  if (!token) return { ok: false, status: 401, error: 'Unauthorized' }
+  const { data, error } = await admin.auth.getUser(token)
+  const user = data?.user
+  if (error || !user) return { ok: false, status: 401, error: 'Invalid session' }
+  const { data: profile, error: pErr } = await admin.from('user_profiles').select('is_active').eq('user_id', user.id).maybeSingle()
+  if (pErr) return { ok: false, status: 500, error: 'Could not check access' }
+  if (!profile?.is_active) return { ok: false, status: 403, error: 'Account inactive' }
+  return { ok: true, user }
+}

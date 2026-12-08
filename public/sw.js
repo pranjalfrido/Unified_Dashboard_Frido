@@ -24,6 +24,42 @@ async function trim(cache) {
   for (let i = 0; i < keys.length - MAX_ASSETS; i++) await cache.delete(keys[i])
 }
 
+// ── Push notifications ────────────────────────────────────────────────────────
+self.addEventListener('push', e => {
+  if (!e.data) return
+  let payload
+  try { payload = e.data.json() } catch { payload = { title: 'Frido Navigator', body: e.data.text() } }
+  const title = payload.title || 'Frido Navigator'
+  const options = {
+    body: payload.body || '',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: payload.tag || 'frido-alert',
+    data: { url: payload.url || '/?alerts=1' },
+    requireInteraction: false,
+  }
+  e.waitUntil(self.registration.showNotification(title, options))
+})
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close()
+  const target = (e.notification.data && e.notification.data.url) || '/?alerts=1'
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
+      // Focus an already-open dashboard tab if one exists.
+      for (const client of clients) {
+        const clientUrl = new URL(client.url)
+        if (clientUrl.origin === self.location.origin && 'focus' in client) {
+          client.postMessage({ type: 'OPEN_ALERTS' })
+          return client.focus()
+        }
+      }
+      // No open tab — open a new one. The app handles ?alerts=1 on load to open the bell panel.
+      return self.clients.openWindow(target)
+    })
+  )
+})
+
 self.addEventListener('fetch', e => {
   const req = e.request
   if (req.method !== 'GET') return

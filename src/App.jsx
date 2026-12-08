@@ -17,6 +17,9 @@ import { geoMercator, geoPath } from 'd3-geo'
 import { feature as topojsonFeature } from 'topojson-client'
 import { C, fmt, fmtN, fmtBig, pct, processData, detectAlerts, computeCombinedAlerts, exportCSV, getDefaultDates, getMaturityAdjustedRange, rangeTouchesImmatureWindow, COURIER_COLORS, COURIER_LOGOS, daysInRange, loadAlertsCache} from './utils.js'
 import { loadAlertsPhase2, getAlertsPhase2, computePhase2Alerts } from './alerts/phase2Rules.js'
+import PushPrompt from './push/PushPrompt.jsx'
+import NotificationSettingsPage from './push/NotificationSettingsPage.jsx'
+import { unsubscribePush } from './push/pushClient.js'
 import { ChartTooltip, KPICard, AlertCard, DataTable, Card, Badge, Dropdown, SmallDropdown, returnBadge, CategoryRevenueCard, RevTrendChart, AreaTrendChart, MultiLineChart, useSortableTable, useReorderableColumns, GROUP_OPTS, getGroupKey, TrendAnalysisCard, BarChart, Bar, LineChart, Line, AreaChart, Area, ComposedChart, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, Treemap, chartLegendProps, BarGradient } from './components.jsx'
 import InventoryPage from './InventoryPage.jsx'
 import { IC } from './inventory/theme.jsx'
@@ -3728,6 +3731,8 @@ function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, the
       await supabase.from('login_activity').insert({ user_id: userId, action: 'logout' })
       await supabase.from('user_profiles').update({ active_session_id: null }).eq('user_id', userId)
     }
+    // Unsubscribe this device so the next user on this phone doesn't get the previous user's alerts.
+    unsubscribePush().catch(() => {})
     await supabase.auth.signOut()
     onSignOut?.()
   }
@@ -5035,9 +5040,11 @@ function MobilePnLPanel({ activeTab, setActiveTab, amzView, setAmzView, offlineS
   )
 }
 
-function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSalesSub, shopifyView, subCatFirstOrderMap, logisticsFilterUI, page, setPage, customerTab, setCustomerTab, onCustRefresh, csRange, setCsRange, csExport, onCsRefresh, invTab, setInvTab, combinedAlerts, onRefresh, loading, filters, setFilters, rawRows, inventoryDateControl, salesActiveTab, setSalesActiveTab, salesData, salesChannelView, setSalesChannelView, salesOfflineSub, setSalesOfflineSub, lFilters, setLFilters, logisticsFilterOpts, costFilters, setCostFilters, adsSelPlatform, setAdsSelPlatform, pnlActiveTab, setPnlActiveTab, pnlAmzView, setPnlAmzView, pnlOfflineSub, setPnlOfflineSub, pnlD2cSubCh, setPnlD2cSubCh, isAdmin, canProductCost, alertsComputedAt, onAlertNav, userId, targetAlerts, targetsAt }) {
+function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSalesSub, shopifyView, subCatFirstOrderMap, logisticsFilterUI, page, setPage, customerTab, setCustomerTab, onCustRefresh, csRange, setCsRange, csExport, onCsRefresh, invTab, setInvTab, combinedAlerts, onRefresh, loading, filters, setFilters, rawRows, inventoryDateControl, salesActiveTab, setSalesActiveTab, salesData, salesChannelView, setSalesChannelView, salesOfflineSub, setSalesOfflineSub, lFilters, setLFilters, logisticsFilterOpts, costFilters, setCostFilters, adsSelPlatform, setAdsSelPlatform, pnlActiveTab, setPnlActiveTab, pnlAmzView, setPnlAmzView, pnlOfflineSub, setPnlOfflineSub, pnlD2cSubCh, setPnlD2cSubCh, isAdmin, canProductCost, alertsComputedAt, onAlertNav, userId, targetAlerts, targetsAt, forceAlertsOpen, onForceAlertsHandled }) {
   const [mobFilterOpen, setMobFilterOpen] = useState(false)
   const [alertsOpen, setAlertsOpen] = useState(false)
+  // Open alerts sheet when triggered by a push notification tap (via SW message or ?alerts=1).
+  useEffect(() => { if (forceAlertsOpen) { setAlertsOpen(true); onForceAlertsHandled?.() } }, [forceAlertsOpen])
   // Live users (admins only): "Live users (N)" in the phone ⋯ menu opens this sheet.
   const [liveOpen, setLiveOpen] = useState(false)
   const liveCount = useLiveCount(isAdmin)
@@ -5066,7 +5073,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
     const H = props => (
       <div className="topnav m-header" data-page={page}>
         <MobilePageHeader notifications={notifications} {...props} menu={liveItem ? { title: 'More', ...props.menu, items: [...(props.menu?.items || []), liveItem] } : props.menu} />
-        <AlertsSheet open={alertsOpen} onClose={() => setAlertsOpen(false)} alerts={combinedAlerts} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={userId} onNav={onAlertNav} />
+        <AlertsSheet open={alertsOpen} onClose={() => setAlertsOpen(false)} alerts={combinedAlerts} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={userId} onNav={onAlertNav} onOpenNotifSettings={() => setPage('notifications')} />
         <LiveSheet isAdmin={isAdmin} open={liveOpen} onClose={() => setLiveOpen(false)} />
       </div>
     )
@@ -5247,7 +5254,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
     }
     // Every other screen (Documents, NavAI, the internal tools …): the same header,
     // ‹ back for the tools opened from another page, a date pill where the page has a date range.
-    const back = { cogs: 'documents', 'logistics-ledger': 'documents', 'logistics-cn': 'documents', 'purchase-ledger': 'documents', 'packaging-bom': 'documents', 'courier-allocation': 'logistics-cost', 'cn-received': 'logistics-cost' }[page]
+    const back = { cogs: 'documents', 'logistics-ledger': 'documents', 'logistics-cn': 'documents', 'purchase-ledger': 'documents', 'packaging-bom': 'documents', 'courier-allocation': 'logistics-cost', 'cn-received': 'logistics-cost', notifications: 'documents' }[page]
     const backLabels = { documents: 'Documents', 'logistics-cost': 'Logistics cost', sales: 'Sales' }
     const phoneTitles = { ...titles, ask: 'NavAI', 'purchase-ledger': 'Purchase Ledger', 'packaging-bom': 'Packaging BOM' }
     const hasDate = ['intelligence'].includes(page)
@@ -5297,7 +5304,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       {/* Admins only: "● N live" next to the alerts / date controls. */}
       <LivePill isAdmin={isAdmin} />
       <FeedbackHeaderButtons />
-      <AlertsBell alerts={combinedAlerts} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={userId} onNav={onAlertNav} />
+      <AlertsBell alerts={combinedAlerts} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={userId} onNav={onAlertNav} onOpenNotifSettings={() => setPage('notifications')} />
       {page !== 'inventory' && page !== 'cogs' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && !(page === 'pnl' && pnlActiveTab === 'product-cost') /* Product Cost Analysis has its own month range */ && (
         <div className="tnav-right">
           <div style={{ opacity: dateBlurred ? 0.35 : 1, pointerEvents: dateBlurred ? 'none' : 'auto', transition: 'opacity 0.2s', position: 'relative' }} title={dateBlurred ? 'Segments & RFM: the 12 months up to the end date (the start date is not used)' : undefined}>
@@ -5391,7 +5398,7 @@ function AlertGroups({ alerts, targets, targetsAt, onPick }) {
   )
 }
 
-function AlertsSheet({ open, onClose, alerts, targets = [], targetsAt, computedAt, userId, onNav }) {
+function AlertsSheet({ open, onClose, alerts, targets = [], targetsAt, computedAt, userId, onNav, onOpenNotifSettings }) {
   const fbk = useFeedback()
   useEffect(() => { if (!open) return; const t = setTimeout(fbk.ackNotices, 1500); return () => { clearTimeout(t); fbk.clearAcked() } }, [open]) // eslint-disable-line react-hooks/exhaustive-deps -- acknowledge once per opening
   useEffect(() => {
@@ -5406,6 +5413,11 @@ function AlertsSheet({ open, onClose, alerts, targets = [], targetsAt, computedA
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <AlertGroups alerts={alerts} targets={targets} targetsAt={targetsAt} onPick={a => { onNav?.(a.nav, a.title); onClose?.() }} />
       </div>
+      {onOpenNotifSettings && (
+        <div style={{ borderTop: `1px solid ${C.border}`, marginTop: 8, paddingTop: 10, textAlign: 'center' }}>
+          <button onClick={() => { onClose?.(); onOpenNotifSettings() }} style={{ font: 'inherit', background: 'none', border: 'none', color: C.acc, fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: '4px 0' }}>Notification settings</button>
+        </div>
+      )}
     </BottomSheet>
   )
 }
@@ -5413,7 +5425,7 @@ function AlertsSheet({ open, onClose, alerts, targets = [], targetsAt, computedA
 // Bell icon + unread-style count badge (WhatsApp/notification-icon pattern) — click opens a
 // popover listing every alert. Lives in Topnav so it's visible on every page (Phase 1, approved
 // 2026-10-31: removed the inventory/logistics page exclusion so the bell always renders).
-function AlertsBell({ alerts, targets = [], targetsAt, computedAt, userId, onNav }) {
+function AlertsBell({ alerts, targets = [], targetsAt, computedAt, userId, onNav, onOpenNotifSettings }) {
   const [open, setOpen] = useState(false)
   const btnRef = useRef(null)
   const popRef = useRef(null)
@@ -5474,6 +5486,11 @@ function AlertsBell({ alerts, targets = [], targetsAt, computedAt, userId, onNav
         }}>
           {computedAt && <div style={{ fontSize: 10.5, color: C.t3, padding: '0 2px 4px' }}>Computed at {fmtComputedAt(computedAt)}</div>}
           <AlertGroups alerts={alerts} targets={targets} targetsAt={targetsAt} onPick={a => { onNav?.(a.nav, a.title); setOpen(false) }} />
+          {onOpenNotifSettings && (
+            <div style={{ borderTop: `1px solid ${C.border}`, marginTop: 4, paddingTop: 8, textAlign: 'center' }}>
+              <button onClick={() => { setOpen(false); onOpenNotifSettings() }} style={{ font: 'inherit', background: 'none', border: 'none', color: C.acc, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: '4px 0' }}>Notification settings</button>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -20516,6 +20533,13 @@ function DocumentsPage({ setPage, isAdmin, allowedTabs }) {
       icon: '📧',
       adminOnly: true,
     },
+    {
+      id: 'notifications',
+      title: 'Notifications',
+      description: 'Turn phone alerts on or off.',
+      icon: '🔔',
+      everyone: true,
+    },
   ]
   return (
     <div style={{ padding: '32px 40px', maxWidth: 900 }}>
@@ -20523,8 +20547,8 @@ function DocumentsPage({ setPage, isAdmin, allowedTabs }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 20, marginTop: 24 }}>
         {docs.filter(doc => {
           if (doc.adminOnly && !isAdmin) return false
-          if (!doc.adminOnly) return hasDocSubAccess(allowedTabs, doc.id)
-          return true
+          if (doc.everyone) return true
+          return hasDocSubAccess(allowedTabs, doc.id)
         }).map(doc => (
           <div key={doc.id} onClick={() => setPage(doc.id)}
             style={{ background: C.card, border: `1.5px solid ${C.border}`, borderRadius: 16, padding: '28px 24px', cursor: 'pointer', transition: 'box-shadow .15s, border-color .15s', display: 'flex', flexDirection: 'column', gap: 12 }}
@@ -20817,6 +20841,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       page === 'purchase-ledger' ? hasDocSubAccess(allowedTabs, 'purchase-ledger') :
       page === 'packaging-bom' ? hasDocSubAccess(allowedTabs, 'packaging-bom') :
       page === 'documents' ? hasDocsAccess(allowedTabs) :
+      page === 'notifications' ? true :
       !allowedTabs || allowedTabs.includes(page)
     if (allowedTabs?.length && !isPageAllowed) {
       setPage(getDefaultPage())
@@ -21676,12 +21701,29 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     setAdsCache(prev => prev ? { ...prev, additionalSpend: liveAdditionalSpend, additionalSpendByProduct: liveAdditionalSpendByProduct } : prev)
   }, [data?.ads?.additionalSpend])
 
+  // Service worker → app: open the alerts panel when the user taps a push notification.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    const handler = e => { if (e.data?.type === 'OPEN_ALERTS') setAlertsOpenFromSW(true) }
+    navigator.serviceWorker.addEventListener('message', handler)
+    return () => navigator.serviceWorker.removeEventListener('message', handler)
+  }, [])
+  const [alertsOpenFromSW, setAlertsOpenFromSW] = useState(false)
+
+  // Also open bell panel if URL has ?alerts=1 (opened from notification tap when app was closed).
+  useEffect(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('alerts') === '1') {
+      setAlertsOpenFromSW(true)
+      window.history.replaceState({}, '', window.location.pathname)
+    }
+  }, [])
+
   return (
     <div className="app-shell">
       <Sidebar page={page} setPage={setPage} invTab={invTab} setInvTab={setInvTab} allowedTabs={allowedTabs} profile={profile} theme={theme} setTheme={setTheme}
         pnlSub={page === 'pnl' ? pnlActiveTab : null} canProductCost={canProductCost} onPnlSub={id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab)} />
       <div className="app-main">
-        {<Topnav logCostCtrl={logCostCtrl} cnCtrl={cnCtrl} pcCtrl={pcCtrl} allowedTabs={allowedTabs} salesMenu={salesMenu} goToSalesSub={goToSalesSub} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} logisticsFilterUI={logisticsFilterUI} page={page} setPage={setPage} customerTab={customerTab} setCustomerTab={setCustomerTab} onCustRefresh={() => setCustRefresh(t => t + 1)} csRange={csRange} setCsRange={setCsRange} csExport={csExport} onCsRefresh={() => setCsRefresh(t => t + 1)} invTab={invTab} setInvTab={setInvTab} combinedAlerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} lFilters={lFilters} setLFilters={setLFilters} logisticsFilterOpts={logisticsFilterOpts} costFilters={costFilters} setCostFilters={setCostFilters} onRefresh={() => { const { start, end, category, subCategory, sku, subChannel, voucher, region, tier, state, city, country } = filters; const e = {}; if (category?.length) e.category = category.join(','); if (subCategory?.length) e.subCategory = subCategory.join(','); if (sku?.length) e.sku = sku.join(','); if (subChannel) e.subChannel = subChannel; if (voucher) e.voucher = voucher; if (region?.length) e.region = region.join(','); if (tier?.length) e.tier = tier.join(','); if (state?.length) e.state = state.join(','); if (city) e.city = city; if (country) e.country = country; fetchData(start, end, e, false, true) }} loading={loading} filters={filters} setFilters={setFilters} rawRows={rawRows} inventoryDateControl={inventoryDateControl} salesActiveTab={activeTab} setSalesActiveTab={setActiveTab} salesData={data} salesChannelView={salesChannelView} setSalesChannelView={setSalesChannelView} salesOfflineSub={salesOfflineSub} setSalesOfflineSub={setSalesOfflineSub} adsSelPlatform={adsSelPlatform} setAdsSelPlatform={setAdsSelPlatform} pnlActiveTab={pnlActiveTab} setPnlActiveTab={setPnlActiveTab} pnlAmzView={pnlAmzView} setPnlAmzView={setPnlAmzView} pnlOfflineSub={pnlOfflineSub} setPnlOfflineSub={setPnlOfflineSub} pnlD2cSubCh={pnlD2cSubCh} setPnlD2cSubCh={setPnlD2cSubCh} isAdmin={!!profile?.is_admin} canProductCost={canProductCost} alertsComputedAt={alertsComputedAt} onAlertNav={navAlert} userId={session?.user?.id} targetAlerts={targetAlerts} targetsAt={targetsAt} />}
+        {<Topnav logCostCtrl={logCostCtrl} cnCtrl={cnCtrl} pcCtrl={pcCtrl} allowedTabs={allowedTabs} salesMenu={salesMenu} goToSalesSub={goToSalesSub} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} logisticsFilterUI={logisticsFilterUI} page={page} setPage={setPage} customerTab={customerTab} setCustomerTab={setCustomerTab} onCustRefresh={() => setCustRefresh(t => t + 1)} csRange={csRange} setCsRange={setCsRange} csExport={csExport} onCsRefresh={() => setCsRefresh(t => t + 1)} invTab={invTab} setInvTab={setInvTab} combinedAlerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} lFilters={lFilters} setLFilters={setLFilters} logisticsFilterOpts={logisticsFilterOpts} costFilters={costFilters} setCostFilters={setCostFilters} onRefresh={() => { const { start, end, category, subCategory, sku, subChannel, voucher, region, tier, state, city, country } = filters; const e = {}; if (category?.length) e.category = category.join(','); if (subCategory?.length) e.subCategory = subCategory.join(','); if (sku?.length) e.sku = sku.join(','); if (subChannel) e.subChannel = subChannel; if (voucher) e.voucher = voucher; if (region?.length) e.region = region.join(','); if (tier?.length) e.tier = tier.join(','); if (state?.length) e.state = state.join(','); if (city) e.city = city; if (country) e.country = country; fetchData(start, end, e, false, true) }} loading={loading} filters={filters} setFilters={setFilters} rawRows={rawRows} inventoryDateControl={inventoryDateControl} salesActiveTab={activeTab} setSalesActiveTab={setActiveTab} salesData={data} salesChannelView={salesChannelView} setSalesChannelView={setSalesChannelView} salesOfflineSub={salesOfflineSub} setSalesOfflineSub={setSalesOfflineSub} adsSelPlatform={adsSelPlatform} setAdsSelPlatform={setAdsSelPlatform} pnlActiveTab={pnlActiveTab} setPnlActiveTab={setPnlActiveTab} pnlAmzView={pnlAmzView} setPnlAmzView={setPnlAmzView} pnlOfflineSub={pnlOfflineSub} setPnlOfflineSub={setPnlOfflineSub} pnlD2cSubCh={pnlD2cSubCh} setPnlD2cSubCh={setPnlD2cSubCh} isAdmin={!!profile?.is_admin} canProductCost={canProductCost} alertsComputedAt={alertsComputedAt} onAlertNav={navAlert} userId={session?.user?.id} targetAlerts={targetAlerts} targetsAt={targetsAt} forceAlertsOpen={alertsOpenFromSW} onForceAlertsHandled={() => setAlertsOpenFromSW(false)} />}
         {fromAlert && (
           <div className="from-alert-chip" style={{
             display: 'flex', alignItems: 'center', gap: 6, margin: '8px 16px 0', padding: '5px 10px',
@@ -21822,6 +21864,11 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
               <ScheduledEmailsPage onBack={() => goTo('documents')} />
             </div>
           )}
+          {page === 'notifications' && (
+            <div className="page-scroll">
+              <NotificationSettingsPage onBack={() => goTo('documents')} />
+            </div>
+          )}
           {page === 'profile' && (
             <div className="page-scroll">
               <ProfilePage session={session} profile={profile} onSignOut={onSignOut} onProfileUpdated={onProfileUpdated} theme={theme} setTheme={setTheme} />
@@ -21840,6 +21887,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         </div>
       </div>
       <BottomNav page={page} setPage={setPage} setInvTab={setInvTab} allowedTabs={allowedTabs} canProductCost={canProductCost} profile={profile} userId={session?.user?.id} theme={theme} setTheme={setTheme} onSignOut={onSignOut} />
+      <PushPrompt onSubscribed={() => {}} />
     </div>
   )
 }

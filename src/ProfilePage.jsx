@@ -1,4 +1,5 @@
 import { PASSWORD_RULE, passwordProblem, passwordErrorText } from './passwordRules.js'
+import { unsubscribePush } from './push/pushClient.js'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { supabase } from './supabase.js'
 import PermissionPanel, { AdminPulseCard } from './profile/PermissionPanel.jsx'
@@ -555,6 +556,7 @@ export default function ProfilePage({ session, profile, onSignOut, onProfileUpda
   async function handleSignOut() {
     await supabase.from('login_activity').insert({ user_id: session.user.id, action: 'logout' })
     await supabase.from('user_profiles').update({ active_session_id: null }).eq('user_id', session.user.id)
+    unsubscribePush().catch(() => {})
     await supabase.auth.signOut()
     onSignOut()
   }

@@ -13,6 +13,7 @@ export const NAV_PAGES = [
   { id: 'documents', label: 'Documents', group: 'workspace', desc: 'Ledgers and uploads' },
   { id: 'ask', label: 'NavAI', group: 'workspace', desc: 'Ask questions about the data' },
   { id: 'feedback', label: 'Inbox', group: 'workspace', desc: 'Your feedback and replies from the team' },
+  { id: 'notifications', label: 'Notifications', group: 'workspace', desc: 'Push notification settings for this device' },
   { id: 'cogs', label: 'COGS Ledger', group: 'tools', desc: 'Cost of goods by SKU and month' },
   { id: 'courier-allocation', label: 'Courier Allocation', group: 'tools', desc: 'Which courier ships where' },
   { id: 'cn-received', label: 'CN Received', group: 'tools', desc: 'Credit notes received' },
