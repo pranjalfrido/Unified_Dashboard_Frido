@@ -3,8 +3,6 @@
 import { getAdminClient, requireActiveAdmin } from './_auth.js'
 import { computePhase1StaticAlerts } from '../src/alerts/phase1Rules.js'
 import { runSend } from './push-cron.js'
-import { readFileSync } from 'fs'
-import { join } from 'path'
 import * as webpush from 'web-push'
 
 function setupVapid() {
@@ -15,10 +13,12 @@ function setupVapid() {
   webpush.setVapidDetails(email, pub, priv)
 }
 
-function loadJson(rel) {
+async function loadJson(path) {
+  const base = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000'
   try {
-    const raw = readFileSync(join(process.cwd(), rel), 'utf-8')
-    return JSON.parse(raw)
+    const r = await fetch(`${base}/${path}`)
+    if (!r.ok) return null
+    return await r.json()
   } catch { return null }
 }
 
@@ -129,8 +129,8 @@ export default async function handler(req, res) {
 
   // ── GET preview-alerts — what would go out right now ──────────────────────
   if (action === 'preview-alerts') {
-    const alertsData = loadJson('public/alerts-data.json')
-    const invData = loadJson('public/inv-data.json')
+    const alertsData = await loadJson('alerts-data.json')
+    const invData = await loadJson('inv-data.json')
     if (!alertsData || !invData) return res.status(200).json({ alerts: [], error: 'Alert data not available' })
 
     const alerts = computePhase1StaticAlerts(alertsData, invData?.summary)
