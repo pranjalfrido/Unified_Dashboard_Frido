@@ -159,7 +159,7 @@ function AdminPanel() {
 
   const tabs = [
     { id: 'overview', label: 'Overview' },
-    { id: 'subscribers', label: `Devices${stats ? ` (${stats.totalDevices})` : ''}` },
+    { id: 'subscribers', label: `Users${stats ? ` (${stats.uniqueUsers})` : ''}` },
     { id: 'alerts', label: 'Alert preview' },
     { id: 'schedule', label: 'Schedule' },
   ]
@@ -221,23 +221,52 @@ function AdminPanel() {
       {activeTab === 'subscribers' && (
         <div>
           {!subscribers && <div style={{ color: C.t3, fontSize: 14 }}>Loading…</div>}
-          {subscribers?.length === 0 && <div style={{ color: C.t3, fontSize: 14 }}>No subscribed devices yet.</div>}
-          {subscribers?.map(s => (
-            <div key={s.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 0', borderBottom: `1px solid ${C.border}` }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: C.t1 }}>{s.email || s.user_id.slice(0, 8)}</div>
-                {s.name && <div style={{ fontSize: 11, color: C.t3 }}>{s.name}</div>}
-                <div style={{ fontSize: 11, color: C.t3, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {s.userAgent ? s.userAgent.slice(0, 60) : 'Unknown device'}
+          {subscribers?.length === 0 && <div style={{ color: C.t3, fontSize: 14 }}>No subscribed users yet.</div>}
+          {subscribers?.map(u => (
+            <div key={u.userId} style={{ padding: '14px 0', borderBottom: `1px solid ${C.border}` }}>
+              {/* Name + email row */}
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: C.t1 }}>
+                    {u.name || u.email || u.userId.slice(0, 8)}
+                    {u.isAdmin && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: C.acc, background: C.acl, borderRadius: 4, padding: '1px 5px' }}>Admin</span>}
+                  </div>
+                  {u.name && u.email && <div style={{ fontSize: 11, color: C.t3 }}>{u.email}</div>}
+                  <div style={{ fontSize: 11, color: C.t3, marginTop: 2 }}>
+                    {u.deviceCount} device{u.deviceCount !== 1 ? 's' : ''} · {u.lastSuccess ? `Last delivery ${new Date(u.lastSuccess).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : 'Never delivered'}
+                  </div>
                 </div>
-                <div style={{ fontSize: 11, color: C.t3 }}>
-                  {s.lastSuccess ? `Last delivery: ${new Date(s.lastSuccess).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : 'Never delivered'}
-                </div>
+                {/* Enabled / disabled pill */}
+                <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, flexShrink: 0,
+                  background: u.enabled ? '#dcfce7' : '#fee2e2', color: u.enabled ? '#166534' : '#991b1b' }}>
+                  {u.enabled ? 'Allowed' : 'Muted'}
+                </span>
               </div>
-              <button type="button" onClick={() => removeDevice(s.id)} disabled={removingId === s.id}
-                style={{ font: 'inherit', fontSize: 11, fontWeight: 600, color: '#dc2626', background: '#fee2e2', border: 'none', borderRadius: 7, padding: '5px 10px', cursor: 'pointer', flexShrink: 0, opacity: removingId === s.id ? 0.5 : 1 }}>
-                {removingId === s.id ? '…' : 'Remove'}
-              </button>
+
+              {/* What they get */}
+              {u.enabled && u.slots.length > 0 && (
+                <div style={{ fontSize: 11, color: C.t2, marginBottom: 4 }}>
+                  <span style={{ fontWeight: 600 }}>When: </span>{u.slots.join(' · ')}
+                </div>
+              )}
+              {u.enabled && u.categories.length > 0 && (
+                <div style={{ fontSize: 11, color: C.t2, marginBottom: 4 }}>
+                  <span style={{ fontWeight: 600 }}>Alerts: </span>{u.categories.join(', ')}
+                </div>
+              )}
+              {u.enabled && u.categories.length === 0 && (
+                <div style={{ fontSize: 11, color: '#dc2626' }}>No alert categories — no tab access or all toggled off</div>
+              )}
+
+              {/* Per-device remove buttons */}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                {u.devices.map(d => (
+                  <button key={d.id} type="button" onClick={() => removeDevice(d.id)} disabled={removingId === d.id}
+                    style={{ font: 'inherit', fontSize: 10, fontWeight: 600, color: '#dc2626', background: '#fee2e2', border: 'none', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', opacity: removingId === d.id ? 0.5 : 1 }}>
+                    {removingId === d.id ? '…' : `Remove ${(d.userAgent || '').includes('iPhone') || (d.userAgent || '').includes('Android') ? 'phone' : 'device'}`}
+                  </button>
+                ))}
+              </div>
             </div>
           ))}
         </div>

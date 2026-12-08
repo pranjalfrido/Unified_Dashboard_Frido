@@ -63,28 +63,68 @@ export default async function handler(req, res) {
       .select('id, user_id, user_agent, last_success_at, created_at')
       .order('created_at', { ascending: false })
 
-    // Get user emails
     const userIds = [...new Set((subs || []).map(s => s.user_id))]
-    const profileMap = {}
-    if (userIds.length) {
-      const { data: profiles } = await admin
-        .from('user_profiles')
-        .select('user_id, email, full_name')
-        .in('user_id', userIds)
-      for (const p of profiles || []) profileMap[p.user_id] = p
+
+    const [{ data: profiles }, { data: prefRows }, { data: permRows }, { data: configRow }] = await Promise.all([
+      userIds.length ? admin.from('user_profiles').select('user_id, email, full_name, is_admin').in('user_id', userIds) : { data: [] },
+      userIds.length ? admin.from('notification_prefs').select('*').in('user_id', userIds) : { data: [] },
+      userIds.length ? admin.from('user_permissions').select('user_id, tab').in('user_id', userIds) : { data: [] },
+      admin.from('push_config').select('morning_time, evening_time').maybeSingle(),
+    ])
+
+    const profileMap = {}, prefsMap = {}, tabsMap = {}
+    for (const p of profiles || []) profileMap[p.user_id] = p
+    for (const p of prefRows || []) prefsMap[p.user_id] = p
+    for (const r of permRows || []) { if (!tabsMap[r.user_id]) tabsMap[r.user_id] = []; tabsMap[r.user_id].push(r.tab) }
+
+    const globalMorning = configRow?.morning_time || '10:00'
+    const globalEvening = configRow?.evening_time || '18:00'
+
+    // Group devices by user
+    const byUser = {}
+    for (const s of subs || []) {
+      if (!byUser[s.user_id]) byUser[s.user_id] = []
+      byUser[s.user_id].push(s)
     }
 
-    return res.status(200).json({
-      subscribers: (subs || []).map(s => ({
-        id: s.id,
-        user_id: s.user_id,
-        email: profileMap[s.user_id]?.email || null,
-        name: profileMap[s.user_id]?.full_name || null,
-        userAgent: s.user_agent,
-        lastSuccess: s.last_success_at,
-        createdAt: s.created_at,
-      }))
+    const users = Object.entries(byUser).map(([userId, devices]) => {
+      const profile = profileMap[userId] || {}
+      const pref = prefsMap[userId] || {}
+      const tabs = tabsMap[userId] || []
+      const isAdmin = profile.is_admin === true
+
+      // Which slots will this user receive?
+      const slots = []
+      if (pref.enabled !== false) {
+        if (pref.morning !== false) slots.push(`Morning ${globalMorning} IST`)
+        if (pref.evening !== false) slots.push(`Evening ${globalEvening} IST`)
+      }
+
+      // Which alert categories will they receive? (pref toggle + tab permission)
+      const categories = []
+      const canTab = t => isAdmin || tabs.some(tab => tab === t || tab.startsWith(t + ':'))
+      if (pref.enabled !== false) {
+        if (pref.logistics !== false && canTab('logistics')) categories.push('Logistics')
+        if (pref.sales_returns !== false && canTab('sales')) categories.push('Sales & returns')
+        if (pref.inventory !== false && canTab('inventory')) categories.push('Inventory')
+      }
+
+      return {
+        userId,
+        email: profile.email || null,
+        name: profile.full_name || null,
+        isAdmin,
+        deviceCount: devices.length,
+        lastSuccess: devices.map(d => d.last_success_at).filter(Boolean).sort().pop() || null,
+        subscribedAt: devices.map(d => d.created_at).sort()[0] || null,
+        enabled: pref.enabled !== false,
+        slots,
+        categories,
+        devices: devices.map(d => ({ id: d.id, userAgent: d.user_agent, lastSuccess: d.last_success_at })),
+      }
     })
+
+    return res.status(200).json({ subscribers: users })
   }
 
   // ── GET preview-alerts — what would go out right now ──────────────────────
