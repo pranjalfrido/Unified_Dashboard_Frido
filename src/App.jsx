@@ -20841,7 +20841,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       page === 'purchase-ledger' ? hasDocSubAccess(allowedTabs, 'purchase-ledger') :
       page === 'packaging-bom' ? hasDocSubAccess(allowedTabs, 'packaging-bom') :
       page === 'documents' ? hasDocsAccess(allowedTabs) :
-      page === 'notifications' ? !!userId :
+      page === 'notifications' ? !!session?.user?.id :
       !allowedTabs || allowedTabs.includes(page)
     if (allowedTabs?.length && !isPageAllowed) {
       setPage(getDefaultPage())
@@ -21875,7 +21875,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
               <ScheduledEmailsPage onBack={() => goTo('documents')} />
             </div>
           )}
-          {page === 'notifications' && !!userId && (
+          {page === 'notifications' && !!session?.user?.id && (
             <div className="page-scroll">
               <NotificationSettingsPage onBack={() => goTo('documents')} isAdmin={!!profile?.is_admin} />
             </div>
