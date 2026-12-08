@@ -1,7 +1,7 @@
 // Web push API: subscribe, unsubscribe, get/save preferences, send test notification.
 // Every action verifies the Supabase token; user_id always comes from the token, never the body.
 // Uses the web-push npm package (VAPID). Install: npm install web-push
-import webpush from 'web-push'
+import * as webpush from 'web-push'
 import { getAdminClient, requireActiveUser } from './_auth.js'
 
 // Known browser push service hostnames (allowlist for endpoint validation).
