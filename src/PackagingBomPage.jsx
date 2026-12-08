@@ -126,6 +126,7 @@ export default function PackagingBomPage({ onBack }) {
 
   const [products, setProducts] = useState([]);       // distinct Sub_category values from item_master (live, re-derived every load)
   const [productCodesBySubCategory, setProductCodesBySubCategory] = useState({}); // Sub_category -> [Product_Code] (live, re-derived every load)
+  const [categoryBySub, setCategoryBySub] = useState({}); // Sub_category -> Category (for the "Products Without BOM" download)
   const [skuMaster, setSkuMaster] = useState([]);      // packaging_sku_master rows
   const [bom, setBom] = useState([]);                  // all packaging_bom rows, loaded fresh each product switch
   const [codeConflicts, setCodeConflicts] = useState([]); // Product_Codes the item master lists under 2+ Sub_categories
@@ -184,6 +185,9 @@ export default function PackagingBomPage({ onBack }) {
       detailRows.forEach(r => { (bySubCatSet[r.sub_category] ??= new Set()).add(r.product_code); });
       const bySubCat = Object.fromEntries(Object.entries(bySubCatSet).map(([k, s]) => [k, [...s]]));
       setProductCodesBySubCategory(bySubCat);
+      const catOf = {};
+      detailRows.forEach(r => { if (r.category && !catOf[r.sub_category]) catOf[r.sub_category] = r.category; });
+      setCategoryBySub(catOf);
       setProducts(Object.keys(bySubCat).sort());
       setCodeConflicts(detailRows.filter(r => r.other_sub_categories?.length).map(r => ({ code: r.product_code, sub: r.sub_category, others: r.other_sub_categories })));
       // All packaging_sku_master columns arrive as TEXT from the Sheet sync — normalize once here
@@ -776,6 +780,48 @@ export default function PackagingBomPage({ onBack }) {
       .map(([subCat]) => subCat));
   }, [bom, productCodesBySubCategory]);
 
+  // Products still to set up (2026-12-08): sub-categories with no BOM on any code, and — in products that do have a BOM —
+  // codes without one (codes added to the item master after the BOM was saved don't get it until the product is saved
+  // again). Same "has a BOM" rule as the ✓ in the picker.
+  const withoutBom = useMemo(() => {
+    const has = new Set(bom.map(r => r.product_code));
+    const none = [], partial = [];
+    Object.entries(productCodesBySubCategory).forEach(([sub, codes]) => {
+      const missing = codes.filter(c => !has.has(c));
+      if (missing.length === codes.length) none.push({ sub, codes });
+      else if (missing.length) partial.push({ sub, codes, missing });
+    });
+    const byCat = (a, b) => String(categoryBySub[a.sub] || "").localeCompare(String(categoryBySub[b.sub] || "")) || a.sub.localeCompare(b.sub);
+    return { none: none.sort(byCat), partial: partial.sort(byCat) };
+  }, [bom, productCodesBySubCategory, categoryBySub]);
+  const downloadWithoutBom = () => {
+    const { none, partial } = withoutBom;
+    if (!none.length && !partial.length) { flash("ok", "Every product has a packaging BOM — nothing to download."); return; }
+    const head = { font: { bold: true, color: { rgb: "FFFFFF" }, sz: 11 }, fill: { patternType: "solid", fgColor: { rgb: "1F5C4A" } } };
+    const sheet = (rows, cols) => {
+      const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Note: "None" }]);
+      ws["!cols"] = cols.map(wch => ({ wch }));
+      const n = Object.keys(rows[0] || { Note: 1 }).length;
+      for (let c = 0; c < n; c++) { const a = XLSX.utils.encode_cell({ r: 0, c }); if (ws[a]) ws[a].s = head; }
+      if (rows.length) ws["!autofilter"] = { ref: `A1:${XLSX.utils.encode_col(n - 1)}${rows.length + 1}` };
+      return ws;
+    };
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet(none.map(x => ({
+      "Category": categoryBySub[x.sub] || "", "Product (Sub-category)": x.sub, "Product codes": x.codes.length, "Product code list": [...x.codes].sort().join(", "),
+    })), [18, 40, 14, 90]), "Products Without BOM");
+    XLSX.utils.book_append_sheet(wb, sheet(partial.flatMap(x => [...x.missing].sort().map(code => ({
+      "Category": categoryBySub[x.sub] || "", "Product (Sub-category)": x.sub, "Product code": code, "Codes with BOM": x.codes.length - x.missing.length, "Codes in product": x.codes.length,
+      "To fix": "Open the product on this page and click Save BOM — the BOM is applied to every code",
+    }))), [18, 40, 22, 14, 14, 70]), "Codes Missing BOM");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+      ["Products Without BOM", "Products (sub-categories) where no product code has a packaging BOM yet. Set them up on this page or with Bulk Upload."],
+      ["Codes Missing BOM", "Products that have a BOM, but some of their product codes don't — usually codes added to the item master after the BOM was saved. Open the product and click Save BOM to apply it to every code."],
+      ["As of", new Date().toLocaleString()],
+    ]), "Read me");
+    XLSX.writeFile(wb, `products_without_packaging_bom_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
   // SKUs the BOM uses that are not in the SharePoint master: `missing` (code changed / removed in the sheet — no cost)
   // and `pageOnly` (added on this page, ₹0 in Product Cost until the master has the same code). 2026-12-08.
   const masterGaps = useMemo(() => {
@@ -886,7 +932,10 @@ export default function PackagingBomPage({ onBack }) {
         <button style={ghostBtn} onClick={() => fileInput.current?.click()}><Upload size={13} /> Bulk Upload</button>
         <input ref={fileInput} type="file" accept=".xlsx,.xls,.csv" onChange={importTemplate} style={{ display: 'none' }} />
         <button style={ghostBtn} onClick={downloadCurrentBom}><Download size={13} /> Download Current BOM</button>
-        <span style={{ fontSize: 11, color: C.t3 }}>Upload many products at once, or download everything saved so far — one file, "By Sub-category" and "By Product Code" sheets.</span>
+        <button style={ghostBtn} onClick={downloadWithoutBom} title="Products with no packaging BOM yet, and product codes missing the BOM of their product">
+          <Download size={13} /> Products Without BOM ({withoutBom.none.length}{(() => { const n = withoutBom.partial.reduce((a, x) => a + x.missing.length, 0); return n ? ` · ${n} code${n !== 1 ? "s" : ""} missing` : ""; })()})
+        </button>
+        <span style={{ fontSize: 11, color: C.t3 }}>Upload many products at once, download everything saved so far, or download the products still to set up.</span>
       </div>
 
       {/* Cost basis: the same rule Product Cost uses, or why it can't be shown */}
