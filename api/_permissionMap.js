@@ -39,6 +39,7 @@ export const API_RULES = [
   ['pulse',             [ 'self' ], 'NavAI: asked person\'s own permissions are applied inside (api/pulse.js)'],
   ['auth-admin',        [ 'self' ], 'Checks the caller itself (open to the login wall by design)'],
   ['product-cost',      [ 'admin' ], 'P&L > Product Cost Analysis: decided by body.source, key pnl:product-cost:<source> (pcSpecsFor); Data health lists (action gaps) admin only. The route checks the same itself'],
+  ['push',              [ 'self' ], 'Web push: subscribe/unsubscribe/prefs/test — route verifies active user itself'],
 ]
 
 // /api/product-cost: one key per source; 'pnl:product-cost' is the single key used before the per-source keys (no one

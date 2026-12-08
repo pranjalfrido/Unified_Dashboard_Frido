@@ -1,0 +1,54 @@
+name: Send Push Notifications
+
+# Triggered by cron-job.org (not GitHub's own cron, which is unreliable):
+#   Morning: 10:00 AM IST = 04:30 UTC  → dispatch with slot=morning
+#   Evening: 06:00 PM IST = 12:30 UTC  → dispatch with slot=evening
+#
+# workflow_dispatch allows manual trigger from the Actions UI for testing.
+on:
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'Which slot to send'
+        required: true
+        type: choice
+        options: [morning, evening]
+      dry_run:
+        description: 'Dry run (log what would be sent, do not send or write to DB)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: send-push-${{ github.event.inputs.slot }}
+  cancel-in-progress: false   # let the current run finish; skip if another fires before it's done
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline
+
+      - name: Send push notifications
+        env:
+          SUPABASE_PROJECT_URL: ${{ secrets.SUPABASE_PROJECT_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_EMAIL: ${{ secrets.VAPID_EMAIL }}
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+        run: |
+          # Write GCP service account key for BigQuery access
+          echo "$GCP_SA_KEY" > sa_key.json
+          node scripts/send-push.mjs \
+            --slot=${{ github.event.inputs.slot }} \
+            ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
