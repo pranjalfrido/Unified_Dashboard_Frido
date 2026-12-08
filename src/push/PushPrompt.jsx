@@ -32,8 +32,6 @@ export default function PushPrompt({ onSubscribed }) {
   useEffect(() => {
     // Only show in production (service worker only registers in prod).
     if (!import.meta.env.PROD) return
-    // Mobile only — push notifications are a phone feature
-    if (!window.matchMedia?.('(max-width: 768px)').matches) return
     if (!pushSupported() && !iosNotInstalled) return
     if (permissionState() === 'denied') return
     if (dismissedRecently()) return
@@ -79,7 +77,7 @@ export default function PushPrompt({ onSubscribed }) {
     <div style={overlay} onClick={e => { if (e.target === e.currentTarget) dismiss() }}>
       <div style={sheet} role="dialog" aria-modal="true" aria-labelledby="push-prompt-title">
         <div style={{ fontSize: 22, fontWeight: 800, color: C.t1, lineHeight: 1.2 }} id="push-prompt-title">
-          Get daily alerts on your phone?
+          Get daily alerts on this device?
         </div>
 
         {iosNotInstalled ? (

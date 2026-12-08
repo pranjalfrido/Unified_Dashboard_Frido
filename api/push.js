@@ -1,3 +1,4 @@
+/* global process */
 // Web push API: subscribe, unsubscribe, get/save preferences, send test notification.
 // Every action verifies the Supabase token; user_id always comes from the token, never the body.
 // Uses the web-push npm package (VAPID). Install: npm install web-push
@@ -46,7 +47,7 @@ export default async function handler(req, res) {
       admin.from('push_subscriptions').select('id, endpoint, created_at').eq('user_id', userId),
       admin.from('notification_prefs').select('*').eq('user_id', userId).maybeSingle(),
     ])
-    const defaultPrefs = { enabled: true, morning: true, evening: true, logistics: true, sales_returns: true, inventory: true, targets: false }
+    const defaultPrefs = { enabled: true, morning: true, afternoon: true, evening: true, logistics: true, sales_returns: true, inventory: true, targets: false }
     return res.status(200).json({
       subscriptions: subRes.data || [],
       prefs: prefRes.data ? { ...defaultPrefs, ...prefRes.data } : defaultPrefs,
@@ -87,10 +88,11 @@ export default async function handler(req, res) {
 
   // ── POST save-prefs ────────────────────────────────────────────────────────
   if (action === 'save-prefs') {
-    const { enabled, morning, evening, logistics, sales_returns, inventory, targets } = req.body || {}
+    const { enabled, morning, afternoon, evening, logistics, sales_returns, inventory, targets } = req.body || {}
     const prefs = {}
     if (enabled !== undefined) prefs.enabled = !!enabled
     if (morning !== undefined) prefs.morning = !!morning
+    if (afternoon !== undefined) prefs.afternoon = !!afternoon
     if (evening !== undefined) prefs.evening = !!evening
     if (logistics !== undefined) prefs.logistics = !!logistics
     if (sales_returns !== undefined) prefs.sales_returns = !!sales_returns

@@ -184,8 +184,9 @@ function AdminPanel() {
           {/* Stat cards */}
           <div style={{ display: 'flex', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
             <StatCard label="Devices" value={stats.totalDevices} sub={`${stats.uniqueUsers} user${stats.uniqueUsers !== 1 ? 's' : ''}`} />
-            <StatCard label="Morning" value={stats.todayMorning ? '✓ Sent' : '—'} sub={stats.todayMorning ? `${(stats.todayMorning.alert_keys || []).length} alert keys` : 'Not sent today'} color={stats.todayMorning ? '#22c55e' : C.t3} />
-            <StatCard label="Evening" value={stats.todayEvening ? '✓ Sent' : '—'} sub={stats.todayEvening ? `${(stats.todayEvening.alert_keys || []).length} alert keys` : 'Not sent today'} color={stats.todayEvening ? '#22c55e' : C.t3} />
+            <StatCard label="Morning" value={stats.todayMorning ? '✓ Sent' : '—'} sub={stats.todayMorning ? `${(stats.todayMorning.alert_keys || []).length} alerts` : 'Not sent today'} color={stats.todayMorning ? '#22c55e' : C.t3} />
+            <StatCard label="Urgent" value={stats.todayAfternoon ? '✓ Sent' : '—'} sub={stats.todayAfternoon ? `${(stats.todayAfternoon.alert_keys || []).length} alerts` : 'Not sent today'} color={stats.todayAfternoon ? '#22c55e' : C.t3} />
+            <StatCard label="Evening" value={stats.todayEvening ? '✓ Sent' : '—'} sub={stats.todayEvening ? `${(stats.todayEvening.alert_keys || []).length} alerts` : 'Not sent today'} color={stats.todayEvening ? '#22c55e' : C.t3} />
           </div>
 
           {/* Paused banner */}
@@ -197,7 +198,8 @@ function AdminPanel() {
 
           {/* Manual send */}
           <div style={SL}>Send now</div>
-          <SendButton slot="morning" label="Morning summary" lastSent={stats.todayMorning} onSent={loadStats} />
+          <SendButton slot="morning" label="Morning brief" lastSent={stats.todayMorning} onSent={loadStats} />
+          <SendButton slot="afternoon" label="Urgent check" lastSent={stats.todayAfternoon} onSent={loadStats} />
           <SendButton slot="evening" label="Evening update" lastSent={stats.todayEvening} onSent={loadStats} />
 
           {/* Recent log */}
@@ -312,6 +314,13 @@ function AdminPanel() {
           </div>
 
           <div style={{ padding: '16px 0', borderBottom: `1px solid ${C.border}` }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: C.t1, marginBottom: 8 }}>Urgent check time (IST)</div>
+            <input type="time" value={config.afternoon_time || '14:00'} onChange={e => setConfig(c => ({ ...c, afternoon_time: e.target.value }))}
+              style={{ font: 'inherit', fontSize: 14, color: C.t1, background: C.card, border: `1.5px solid ${C.border}`, borderRadius: 8, padding: '8px 12px' }} />
+            <div style={{ fontSize: 11, color: C.t3, marginTop: 4 }}>Sends only new urgent alerts not already sent in the morning</div>
+          </div>
+
+          <div style={{ padding: '16px 0', borderBottom: `1px solid ${C.border}` }}>
             <div style={{ fontSize: 14, fontWeight: 600, color: C.t1, marginBottom: 8 }}>Evening send time (IST)</div>
             <input type="time" value={config.evening_time || '18:00'} onChange={e => setConfig(c => ({ ...c, evening_time: e.target.value }))}
               style={{ font: 'inherit', fontSize: 14, color: C.t1, background: C.card, border: `1.5px solid ${C.border}`, borderRadius: 8, padding: '8px 12px' }} />
@@ -394,7 +403,7 @@ export default function NotificationSettingsPage({ onBack, isAdmin }) {
       <button onClick={onBack} style={{ font: 'inherit', background: 'none', border: 'none', color: C.acc, cursor: 'pointer', fontSize: 14, fontWeight: 600, padding: 0, marginBottom: 24 }}>← Back</button>
 
       <div style={{ fontSize: 22, fontWeight: 800, color: C.t1, marginBottom: 4 }}>Notifications</div>
-      <div style={{ fontSize: 13, color: C.t3, marginBottom: 28 }}>Phone alerts for important changes — delivered even when the dashboard is closed.</div>
+      <div style={{ fontSize: 13, color: C.t3, marginBottom: 28 }}>Daily alerts on this device — delivered even when the dashboard is closed.</div>
 
       {/* ── This device section (all users) ── */}
       <div style={{ marginBottom: 32 }}>
@@ -420,8 +429,9 @@ export default function NotificationSettingsPage({ onBack, isAdmin }) {
         {prefs && (
           <div style={{ opacity: isSubscribed ? 1 : 0.4, pointerEvents: isSubscribed ? 'auto' : 'none' }}>
             <div style={SL}>Delivery times</div>
-            <Row label="Morning summary" sublabel="10:00 AM IST" checked={prefs.morning} onChange={v => updatePref('morning', v)} />
-            <Row label="Evening update" sublabel="6:00 PM IST — only if something changed" checked={prefs.evening} onChange={v => updatePref('evening', v)} />
+            <Row label="Morning brief" sublabel="10:00 AM IST — urgent and daily alerts" checked={prefs.morning} onChange={v => updatePref('morning', v)} />
+            <Row label="Urgent check" sublabel="2:00 PM IST — only new urgent alerts" checked={prefs.afternoon !== false} onChange={v => updatePref('afternoon', v)} />
+            <Row label="Evening update" sublabel="6:00 PM IST — only alerts not sent today" checked={prefs.evening} onChange={v => updatePref('evening', v)} />
             <div style={SL}>Alert categories</div>
             <Row label="Logistics" sublabel="Delivery %, RTO, SLA, courier" checked={prefs.logistics} onChange={v => updatePref('logistics', v)} />
             <Row label="Sales & returns" sublabel="Revenue, D2C return rates, zero orders" checked={prefs.sales_returns} onChange={v => updatePref('sales_returns', v)} />
