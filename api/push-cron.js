@@ -152,28 +152,29 @@ export async function runSend(slot, dryRun = false) {
     if (!userAlerts.length) { skipped++; continue }
 
     const userSubs = subs.filter(s => s.user_id === userId)
-    const title = slot === 'morning' ? 'Frido Morning Brief' : 'Frido Evening Update'
-    const body = userAlerts.length === 1
-      ? userAlerts[0].title
-      : `${userAlerts[0].title} +${userAlerts.length - 1} more alert${userAlerts.length > 2 ? 's' : ''}`
-
-    const payload = JSON.stringify({ title, body, icon: '/icon-192.png', tag: `frido-${slot}`, url: '/?alerts=1' })
+    const typeIcon = t => t === 'red' ? '🔴' : t === 'amber' ? '🟡' : '🟢'
+    const categoryLabel = c => ({ logistics: 'Logistics', inventory: 'Inventory', sales_returns: 'Sales', ads: 'Ads', customer: 'Customer' }[c] || c)
 
     if (!dryRun) {
       for (const sub of userSubs) {
-        try {
-          await webpush.sendNotification(
-            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-            payload,
-            { urgency: 'normal', TTL: 3 * 60 * 60 }
-          )
-          await admin.from('push_subscriptions').update({ last_success_at: new Date().toISOString() }).eq('id', sub.id)
-        } catch (err) {
-          const errInfo = { subId: sub.id, statusCode: err.statusCode, message: err.message, body: err.body }
-          console.error('webpush error:', JSON.stringify(errInfo))
-          pushErrors.push(errInfo)
-          if (err.statusCode === 404 || err.statusCode === 410) {
-            await admin.from('push_subscriptions').delete().eq('id', sub.id)
+        for (const alert of userAlerts) {
+          const title = `${typeIcon(alert.type)} Frido Alert — ${categoryLabel(alert.category)}`
+          const body = `${alert.title} · ${alert.body}`
+          const payload = JSON.stringify({ title, body, icon: '/icon-192.png', tag: `frido-${alert.key}`, url: `/?alerts=1` })
+          try {
+            await webpush.sendNotification(
+              { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+              payload,
+              { urgency: 'normal', TTL: 3 * 60 * 60 }
+            )
+            await admin.from('push_subscriptions').update({ last_success_at: new Date().toISOString() }).eq('id', sub.id)
+          } catch (err) {
+            const errInfo = { subId: sub.id, alertKey: alert.key, statusCode: err.statusCode, message: err.message, body: err.body }
+            console.error('webpush error:', JSON.stringify(errInfo))
+            pushErrors.push(errInfo)
+            if (err.statusCode === 404 || err.statusCode === 410) {
+              await admin.from('push_subscriptions').delete().eq('id', sub.id)
+            }
           }
         }
       }
