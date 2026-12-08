@@ -4,7 +4,7 @@ import { getAdminClient, requireActiveAdmin } from './_auth.js'
 import { computePhase1StaticAlerts } from '../src/alerts/phase1Rules.js'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import webpush from 'web-push'
+import * as webpush from 'web-push'
 
 function setupVapid() {
   const pub = process.env.VAPID_PUBLIC_KEY

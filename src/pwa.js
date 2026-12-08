@@ -33,5 +33,20 @@ export async function promptInstall() {
 startSilentUpdates({ prod: import.meta.env.PROD })
 
 if (import.meta.env.PROD) {
-  if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').then(r => r.update()).catch(() => {}) })
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').then(reg => {
+      reg.update().catch(() => {})
+      // When a new SW is waiting, tell it to skip waiting so it activates immediately
+      // and the stale asset cache is cleared before next fetch.
+      reg.addEventListener('updatefound', () => {
+        const sw = reg.installing
+        if (!sw) return
+        sw.addEventListener('statechange', () => {
+          if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+            sw.postMessage({ type: 'SKIP_WAITING' })
+          }
+        })
+      })
+    }).catch(() => {})
+  })
 }
