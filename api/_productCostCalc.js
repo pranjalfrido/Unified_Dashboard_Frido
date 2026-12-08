@@ -2,7 +2,8 @@
 // so api/product-cost.js stays a thin loader and src/pnl/productCost.test.js can check every rule on small fixtures.
 //
 // Rules (approved by Suraj):
-//   Lines        voucher type 'Purchase' only, qty > 0. Debit / credit notes and journals are ignored.
+//   Lines        voucher type 'Purchase' only, qty > 0. Debit / credit notes and journals are ignored, except that a
+//                Purchase re-booking an earlier Debit Note is left out (debitReversals, 2026-12-08).
 //   Product rate per SKU per month = Σ value excl. GST ÷ Σ qty (every Tally name mapped to the SKU, all vendors).
 //                Month without a purchase → last rate carried forward. Before the first purchase → no cost.
 //   Packaging    same weighted rate per packaging SKU from the packaging ledger (carried forward); never bought in the
@@ -108,13 +109,58 @@ export const isStockistBuyback = (r, list = null) => vendorExclusion(r.vendor_na
 // exclusion survives re-uploads, and stops matching (shown as "fixed in Tally?") once Accounts change the line.
 export const lineKey = (ledger, date, r) => [ledger, date, String(r.voucher_no || '').trim(), String(r.product_name || '').trim(), Number(r.quantity), Math.round(Number(r.line_item_gross_total_exc_gst) * 100) / 100].join('|')
 
+// Debit-note reversals (Suraj, 2026-12-08): a Purchase line that re-books an earlier Debit Note — same Tally name, same
+// vendor (spacing / case ignored), same qty and the same value within 1%, dated on or after the note — is a correction,
+// not a new price (live case: Puneri Chappal, Pearl's Oct purchases undoing May's debit notes set the latest rate).
+// Each note is matched once, oldest first. Returns Map(raw row → the debit note it reverses).
+export const REVERSAL_VALUE_TOL = 0.01
+export function debitReversals(raw, fixAt) {
+  const k = r => `${normName(r.product_name)}|${normName(r.vendor_name)}|${Math.abs(Number(r.quantity))}`
+  const notes = new Map()
+  for (const r of raw) {
+    if (String(r.voucher_type || '').trim() !== 'Debit Note') continue
+    const q = Math.abs(Number(r.quantity)), v = Math.abs(Number(r.line_item_gross_total_exc_gst))
+    if (!(q > 0) || !(v > 0)) continue
+    const key = k(r)
+    if (!notes.has(key)) notes.set(key, [])
+    notes.get(key).push({ date: correctedDate(r.date, r.inserted_at, fixAt), voucher: String(r.voucher_no || '').trim(), value: v, used: false })
+  }
+  const out = new Map()
+  if (!notes.size) return out
+  for (const list of notes.values()) list.sort((a, b) => (a.date < b.date ? -1 : 1))
+  const purchases = raw.filter(r => String(r.voucher_type || '').trim() === 'Purchase' && Number(r.quantity) > 0 && notes.has(k(r)))
+    .map(r => ({ r, date: correctedDate(r.date, r.inserted_at, fixAt), value: Number(r.line_item_gross_total_exc_gst) }))
+    .sort((a, b) => (a.date < b.date ? -1 : 1))
+  for (const p of purchases) {
+    const n = notes.get(k(p.r)).find(x => !x.used && x.date <= p.date && Math.abs(x.value - p.value) <= REVERSAL_VALUE_TOL * x.value)
+    if (n) { n.used = true; out.set(p.r, n) }
+  }
+  return out
+}
+
 // reviewExclude: Map(lineKey → adjustment) of lines a reviewer excluded; they are left out like a buy-back and listed in
 // reviewExcluded (with the adjustment) for the drill-down. ledger: 'domestic' | 'packaging' (part of the line key).
+// Debit-note reversals (debitReversals above) are left out of the rate and listed in `reversals`.
 export function prepareLines(raw, resolver, kind, fixAt, { excludeStockist = false, excludedVendors = null, reviewExclude = null, ledger = kind === 'packaging' ? 'packaging' : 'domestic' } = {}) {
   const lines = []
   const unmapped = new Map()
   const excluded = new Map() // voucher → stockist buy-back summary
   const reviewExcluded = []
+  const reversals = []
+  // A re-booking is left out only when the SKU has another purchase on or before it to carry a rate from; otherwise it
+  // is still the best price there is (live: Puneri Chappal sizes bought only through Pearl's re-bookings).
+  const matched = debitReversals(raw, fixAt), firstBuy = new Map(), reversed = new Map()
+  for (const r of raw) {
+    if (matched.has(r) || String(r.voucher_type || '').trim() !== 'Purchase' || !(Number(r.quantity) > 0)) continue
+    const { sku } = resolver.resolve(r.product_name, kind)
+    if (!sku) continue
+    const d = correctedDate(r.date, r.inserted_at, fixAt), k = skuKey(sku)
+    if (!firstBuy.has(k) || d < firstBuy.get(k)) firstBuy.set(k, d)
+  }
+  for (const [r, n] of matched) {
+    const { sku } = resolver.resolve(r.product_name, kind), f = sku ? firstBuy.get(skuKey(sku)) : null
+    if (f && f <= correctedDate(r.date, r.inserted_at, fixAt)) reversed.set(r, n)
+  }
   for (const r of raw) {
     if (String(r.voucher_type || '').trim() !== 'Purchase') continue
     const qty = Number(r.quantity)
@@ -122,6 +168,11 @@ export function prepareLines(raw, resolver, kind, fixAt, { excludeStockist = fal
     if (!(qty > 0) || !Number.isFinite(value)) continue
     const date = correctedDate(r.date, r.inserted_at, fixAt)
     const lk = lineKey(ledger, date, r)
+    if (reversed.has(r)) {
+      const n = reversed.get(r), { sku } = resolver.resolve(r.product_name, kind)
+      reversals.push({ ledger, date, vendor: String(r.vendor_name || '').trim() || '(no vendor)', voucher: String(r.voucher_no || '').trim(), name: String(r.product_name || '').trim(), sku: sku || null, qty, value, rate: value / qty, noteDate: n.date, noteVoucher: n.voucher, reason: `Re-books debit note ${n.voucher} of ${n.date}` })
+      continue
+    }
     if (reviewExclude?.has(lk)) {
       const { sku } = resolver.resolve(r.product_name, kind)
       reviewExcluded.push({ lk, ledger, sku, key: sku ? skuKey(sku) : null, date, month: monthOf(date), name: String(r.product_name || '').trim(), vendor: String(r.vendor_name || '').trim() || '(no vendor)', voucher: String(r.voucher_no || '').trim(), qty, value, adj: reviewExclude.get(lk) })
@@ -145,7 +196,7 @@ export function prepareLines(raw, resolver, kind, fixAt, { excludeStockist = fal
     }
     lines.push({ sku, key: skuKey(sku), date, month: monthOf(date), name: String(r.product_name || '').trim(), vendor: String(r.vendor_name || '').trim() || '(no vendor)', voucher: String(r.voucher_no || '').trim(), qty, value, unit: String(r.unit_of_measure || '').trim() || null, lk, ins: r.inserted_at || null })
   }
-  return { lines, unmapped: [...unmapped.values()].sort((a, b) => b.value - a.value), excluded: [...excluded.values()].sort((a, b) => (a.date < b.date ? 1 : -1)), reviewExcluded }
+  return { lines, unmapped: [...unmapped.values()].sort((a, b) => b.value - a.value), excluded: [...excluded.values()].sort((a, b) => (a.date < b.date ? 1 : -1)), reviewExcluded, reversals: reversals.sort((a, b) => (a.date < b.date ? 1 : -1)) }
 }
 
 // Rate overrides (review & sign-off): { id, rate, from_month, to_month, created_at } per SKU key. Active from from_month
@@ -555,6 +606,7 @@ export function computeDomestic({ domesticRaw, packagingRaw, mapping, pkgMaster,
       unmappedDomestic: dom.unmapped, unmappedPackaging: pkg.unmapped, soldNoCost, noBom: bomCoverage.filter(x => !x.hasBom && x.revenue60 > 0),
       pkgNotInMaster, pkgNoCost, multiSku: [...resolver.multi.values()],
       stockistExcluded: dom.excluded, excludedByVendor: byVendor(dom.excluded), rateOutliers: rateOutliers(dom.lines),
+      debitReversals: [...dom.reversals, ...pkg.reversals],
       ...bookingChecks({ pkgLines: pkg.lines, domLines: dom.lines, pkgMasterByKey, pkgSeries, bomByKey, packagingFor,
         rateAt: (key, m) => cogsAt.get(`${key}|${m}`)?.rate ?? null, itemMaster, sales60, month: endMonth }),
     },

@@ -18,7 +18,7 @@
 //   Journals   CHA / Freight Journal vouchers excluded while IMPORT_INCLUDE_JOURNALS is false (src/config/importCost.js).
 //   Dates      +1 day like domestic (the uploader saves one day early), see correctedDate.
 import {
-  IMPORT_INCLUDE_JOURNALS, DUTY_EXEMPT_SKUS, LINK_MAX_DAYS, FLAG_CHARGE_PCT, IMPORT_FIRST_MONTH, GOODS_LEDGER, CHARGE_LEDGERS, DUTY_PARTS, JOURNAL_LEDGERS,
+  IMPORT_INCLUDE_JOURNALS, DUTY_EXEMPT_SKUS, LINK_MAX_DAYS, FLAG_CHARGE_PCT, IMPORT_FIRST_MONTH, GOODS_LEDGER, CHARGE_LEDGERS, DUTY_PARTS, JOURNAL_LEDGERS, SAMPLE_QTY_SHARE,
 } from '../src/config/importCost.js'
 import {
   buildResolver, prepareLines, packagingContext, cogsOf, correctedDate, monthOf, addMonths, addDays, monthsBetween, skuKey, normName, overrideAt, reviewLinesFor,
@@ -142,11 +142,43 @@ export function linkCharges(goods, charges, { firstMonth = IMPORT_FIRST_MONTH, m
   return { ships, links, unallocated, vouchers }
 }
 
-// Per SKU key per goods month: qty, goods and each charge part (mapped lines with qty > 0 only).
+// Sample shipments (see SAMPLE_QTY_SHARE in src/config/importCost.js): per SKU and shipment, qty under `share` of the
+// SKU's median shipment qty AND the SKU's own charges there over `flagPct` of its goods. Marks those goods lines
+// `sample = true` (importMonthly leaves them out of the rate) and returns them for Gaps. Needs 2+ shipments of the SKU.
+export function markSamples(ships, { share = SAMPLE_QTY_SHARE, flagPct = FLAG_CHARGE_PCT } = {}) {
+  const byKey = new Map()
+  for (const s of ships) {
+    const per = new Map()
+    for (const g of s.lines) {
+      if (!g.sku || !(g.qty > 0)) continue
+      const e = per.get(g.key) || { ship: s, key: g.key, sku: g.sku, lines: [], qty: 0, goods: 0, charges: 0 }
+      e.lines.push(g); e.qty += g.qty; e.goods += g.value; e.charges += PARTS.reduce((a, p) => a + g.parts[p], 0)
+      per.set(g.key, e)
+    }
+    for (const e of per.values()) { if (!byKey.has(e.key)) byKey.set(e.key, []); byKey.get(e.key).push(e) }
+  }
+  const med = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2 }
+  const out = []
+  for (const list of byKey.values()) {
+    if (list.length < 2) continue
+    const usual = med(list.map(e => e.qty))
+    const hits = list.filter(e => e.qty < share * usual && e.goods > 0 && e.charges / e.goods > flagPct)
+    if (hits.length === list.length) continue // never leave a SKU with no shipment at all
+    for (const e of hits) {
+      for (const g of e.lines) g.sample = true
+      out.push({ date: e.ship.date, voucher: e.ship.voucher, vendor: e.ship.vendor, shipment: e.ship.id, sku: e.sku, key: e.key, qty: e.qty, usualQty: usual,
+        goods: r2(e.goods), charges: r2(e.charges), ratio: r4(e.charges / e.goods), landedRate: r2((e.goods + e.charges) / e.qty),
+        reason: `${e.qty} units vs usual ${usual}; charges ${Math.round(e.charges / e.goods * 100)}% of goods` })
+    }
+  }
+  return out.sort((a, b) => b.charges - a.charges)
+}
+
+// Per SKU key per goods month: qty, goods and each charge part (mapped lines with qty > 0 only; sample lines left out).
 function importMonthly(goods) {
   const by = new Map()
   for (const g of goods) {
-    if (!g.sku || !(g.qty > 0)) continue
+    if (!g.sku || !(g.qty > 0) || g.sample) continue
     if (!by.has(g.key)) by.set(g.key, new Map())
     const m = by.get(g.key)
     const e = m.get(g.month) || { qty: 0, goods: 0, ...zeroParts(), vendors: new Map(), ships: new Set(), pending: new Set() }
@@ -194,6 +226,7 @@ export function computeImport({ importRaw, packagingRaw, mapping, pkgMaster, bom
   const { ships, links, unallocated } = linkCharges(prep.goods, prep.charges, { firstMonth, dutyExempt })
   const exemptKeys = new Set(dutyExempt.map(skuKey))
   for (const s of ships) for (const g of s.lines) g.shipId = s.id
+  const samples = markSamples(ships)
   const shipById = new Map(ships.map(s => [s.id, s]))
   // Review & sign-off: packaging lines excluded and packaging rate overrides apply here too (import goods lines can't be
   // excluded — their charges are linked per shipment; an import SKU is corrected with an override on Overall).
@@ -356,6 +389,7 @@ export function computeImport({ importRaw, packagingRaw, mapping, pkgMaster, bom
       flagged: links.filter(l => l.flag === 'over60').map(linkOut).sort((a, b) => b.ratio - a.ratio),
       partial: links.filter(l => l.flag === 'partial').map(linkOut),
       zeroDuty, pending: shipList.filter(s => s.status === 'pending'), noBom, multiSku: [...resolver.multi.values()], unknownLedgers: prep.unknownLedgers,
+      sampleShipments: samples,
     },
     _detail: { goods: prep.goods, links, shipById, cogsAt, packagingFor, byKey, skuName, lastMonth, linkOut, ships, pkgLines: pkg.lines, reviewExcluded: pkg.reviewExcluded },
   }
@@ -543,6 +577,7 @@ export function computeOverall({ dom, imp, packagingRaw, mapping, pkgMaster, bom
       noBom: bomCoverage.filter(x => !x.hasBom && x.revenue60 > 0), pkgNotInMaster: dom.gaps.pkgNotInMaster, pkgNoCost: dom.gaps.pkgNoCost, multiSku: [...multi.values()],
       stockistExcluded: dom.gaps.stockistExcluded, excludedByVendor: dom.gaps.excludedByVendor, rateOutliers: dom.gaps.rateOutliers,
       unallocated: imp.gaps.unallocated, flagged: imp.gaps.flagged, zeroDuty: imp.gaps.zeroDuty, pending: imp.gaps.pending,
+      sampleShipments: imp.gaps.sampleShipments, debitReversals: dom.gaps.debitReversals,
       // Booking checks (packaging / domestic ledgers, goods rate = domestic): the same lists as the Domestic tab.
       productAsPackaging: dom.gaps.productAsPackaging, packagingAsProduct: dom.gaps.packagingAsProduct, pkgOddRate: dom.gaps.pkgOddRate,
       pkgMixedItems: dom.gaps.pkgMixedItems, pkgMasterOnly: dom.gaps.pkgMasterOnly, pkgHighShare: dom.gaps.pkgHighShare,

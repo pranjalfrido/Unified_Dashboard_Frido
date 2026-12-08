@@ -15,6 +15,10 @@ export const DUTY_EXEMPT_SKUS = [
 // Linking charge vouchers to shipments (Import of Goods invoices).
 export const LINK_MAX_DAYS = 7 // L2: nearest shipment of the same product, charge dated 0–7 days after the goods
 export const FLAG_CHARGE_PCT = 0.6 // flag (never drop) a link whose charges exceed 60% of the shipment's goods value
+// Sample shipments (Suraj, 2026-12-08): a SKU's lines on one shipment are left out of its rate when its qty there is
+// under SAMPLE_QTY_SHARE of its usual (median) shipment qty AND its own charges there are over FLAG_CHARGE_PCT of its
+// goods — e.g. 20 pairs of socks carrying a ₹86k freight + CHA bill. Needs 2+ shipments of the SKU; listed in Gaps.
+export const SAMPLE_QTY_SHARE = 0.1
 // First month shown on the page. Shipments before it (the March export) are used to link charges (L3) and to carry
 // a rate forward, never shown as a month.
 export const IMPORT_FIRST_MONTH = '2026-04'
