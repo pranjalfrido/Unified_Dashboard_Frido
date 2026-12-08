@@ -3,7 +3,7 @@
 // - /assets/* (hashed, never change): cached after the first load so the app opens fast
 // - API calls, data JSON and Supabase: never touched, so numbers are always live
 // To switch it off for everyone, replace this file with one that calls self.registration.unregister().
-const VERSION = 'v1'
+const VERSION = 'v2'
 const SHELL = `shell-${VERSION}`
 const ASSETS = `assets-${VERSION}`
 const OFFLINE = '/offline.html'
