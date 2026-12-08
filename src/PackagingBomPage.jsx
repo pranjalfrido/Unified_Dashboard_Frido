@@ -4,6 +4,7 @@ import { Plus, Trash2, Save, RefreshCw, Search, FileSpreadsheet, Upload, Downloa
 import { supabase } from "./supabase.js";
 import { C as BASE_C } from "./utils.js";
 import { authFetch } from './authFetch.js';
+import { similarPackaging, bomMasterGaps } from "./packagingBomChecks.js";
 
 // A plain <select> is unusable once the option list runs into the hundreds (323 products here) —
 // no way to jump to an item by typing more than one matching letter at a time in most browsers.
@@ -25,7 +26,9 @@ function SearchableSelect({ value, onChange, options, placeholder, style, render
     return options.filter(o => (o.search ?? o.label).toLowerCase().includes(q));
   }, [options, query]);
 
-  const selectedLabel = options.find(o => o.value === value)?.label ?? "";
+  // A value that is no longer among the options (e.g. a packaging SKU code changed or removed in the master) shows as
+  // the raw code, never blank — a blank line hid which code it held and invited the wrong line to be replaced (2026-12-08).
+  const selectedLabel = options.find(o => o.value === value)?.label ?? (value || "");
 
   return (
     <div ref={ref} style={{ position: "relative", ...style }}>
@@ -78,10 +81,11 @@ function SearchableSelect({ value, onChange, options, placeholder, style, render
 //
 // Cost per row (2026-12-06, aligned with Product Cost — api/_productCostCalc.js packagingContext):
 // latest Tally rate of the packaging SKU (packaging ledger, carried forward) > the Sheet master's
-// cost_per_unit > missing. The BOM row's cost_override is still saved (and becomes a brand-new SKU's
-// starting cost) but Product Cost does not use it, so neither does this page's cost or total.
-// SKUs added through this page (packaging_sku_master_extra) are not read by Product Cost until they
-// reach the Sheet, so their own cost doesn't count here either.
+// cost_per_unit > missing. There is no cost override any more (2026-12-08): the box was removed from the
+// page and the template, and saves no longer write cost_override (old values stay in the table, unused).
+// SKUs added through this page (packaging_sku_master_extra) are not read by Product Cost until the
+// SharePoint master has the same code, so they cost ₹0 — the page says so and lists them for the master
+// team ("Added here, not in the master yet"). BOM codes missing from both are flagged (code changed in the sheet).
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const API = import.meta.env.VITE_API_URL || "";
@@ -131,18 +135,19 @@ export default function PackagingBomPage({ onBack }) {
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState("");
-  const [rows, setRows] = useState([]);                // rows being edited for selectedProduct: [{_uid, packaging_sku, qty_per_unit, cost_override, _dirty}]
+  const [rows, setRows] = useState([]);                // rows being edited for selectedProduct: [{_uid, packaging_sku, qty_per_unit, _dirty}]
   const [divergence, setDivergence] = useState(null);  // non-null when this Sub_category's Product_Codes carry genuinely different BOMs — see effect below
   const [showInactive, setShowInactive] = useState(false);
   const [newSkuFor, setNewSkuFor] = useState(null); // _uid of the row currently defining a brand-new SKU, or null
-  const [newSkuForm, setNewSkuForm] = useState({ packaging_sku: "", packaging_type: "", packaging_name: "", cost_per_unit: "" });
+  const [newSkuForm, setNewSkuForm] = useState({ packaging_sku: "", packaging_type: "", packaging_name: "" });
+  const [newSkuAnyway, setNewSkuAnyway] = useState(false); // "none of these is the same item" ticked for a name that looks like an existing SKU
 
   const [uploadProgress, setUploadProgress] = useState(null);
   const fileInput = useRef(null);
 
   const flash = (kind, text) => {
     setStatus({ kind, text });
-    if (kind !== "error") setTimeout(() => setStatus(null), 4000);
+    if (kind === "ok") setTimeout(() => setStatus(null), 4000);
   };
 
   const loadAll = useCallback(async () => {
@@ -248,7 +253,7 @@ export default function PackagingBomPage({ onBack }) {
     relevant.forEach(r => byCode.get(r.product_code)?.push(r));
     byCode.forEach((rowsForCode, code) => {
       if (!rowsForCode.length) return;
-      const sig = rowsForCode.map(r => `${r.packaging_sku}:${r.qty_per_unit}:${r.cost_override ?? ""}`).sort().join("|");
+      const sig = rowsForCode.map(r => `${r.packaging_sku}:${r.qty_per_unit}`).sort().join("|");
       (bySignature.get(sig) ?? bySignature.set(sig, []).get(sig)).push(code);
     });
     const sortedGroups = [...bySignature.entries()].sort((a, b) => b[1].length - a[1].length);
@@ -264,11 +269,11 @@ export default function PackagingBomPage({ onBack }) {
     const anchorCode = sortedGroups[0]?.[1]?.[0] ?? relevant[0]?.product_code;
     const existing = relevant
       .filter(r => r.product_code === anchorCode)
-      .map(r => ({ _uid: uid(), packaging_sku: r.packaging_sku, qty_per_unit: String(r.qty_per_unit ?? 1), cost_override: r.cost_override != null ? String(r.cost_override) : "", _dirty: false }));
+      .map(r => ({ _uid: uid(), packaging_sku: r.packaging_sku, qty_per_unit: String(r.qty_per_unit ?? 1), _dirty: false }));
     setRows(existing);
   }, [selectedProduct, bom, productCodesBySubCategory]);
 
-  const addRow = () => setRows(rs => [...rs, { _uid: uid(), packaging_sku: "", qty_per_unit: "1", cost_override: "", _dirty: true }]);
+  const addRow = () => setRows(rs => [...rs, { _uid: uid(), packaging_sku: "", qty_per_unit: "1", _dirty: true }]);
   const removeRow = (id) => setRows(rs => rs.filter(r => r._uid !== id));
   const setRowField = (id, key, val) =>
     setRows(rs => rs.map(r => r._uid === id ? { ...r, [key]: val, _dirty: true } : r));
@@ -299,16 +304,16 @@ export default function PackagingBomPage({ onBack }) {
     if (t) return { cost: t.rate, basis: "tally", from: t.from };
     const s = skuByCode.get(row.packaging_sku);
     if (s?._fromSheet && s.cost_per_unit != null) return { cost: s.cost_per_unit, basis: "master", from: null };
-    return { cost: null, basis: s && !s._fromSheet ? "notInSheet" : "missing", from: null };
+    return { cost: null, basis: !s ? "notInMaster" : !s._fromSheet ? "notInSheet" : "missing", from: null };
   };
-  const costLabel = c => c.basis === "tally" ? `Tally ${monthLabel(c.from)}` : c.basis === "master" ? "master" : c.basis === "notInSheet" ? "no cost (not in Sheet yet)" : "no cost";
+  const costLabel = c => c.basis === "tally" ? `Tally ${monthLabel(c.from)}` : c.basis === "master" ? "master" : c.basis === "notInSheet" ? "₹0 — added here, not in the master yet" : c.basis === "notInMaster" ? "not in the master — code changed or removed?" : "no cost (no Tally purchase, no master cost)";
 
   // ── Define a brand-new packaging SKU inline, same capability the bulk uploader has, for when
   //    a product needs packaging that isn't in the master (Sheet-synced or already-added) yet.
   //    Lands in packaging_sku_master_extra (never the Sheet-synced table, which gets truncated and
   //    reloaded every hourly sync — see schema comment) and is flagged "not in Sheet yet" until
   //    someone adds it to the real Sheet for real.
-  const openNewSku = (rowId) => { setNewSkuFor(rowId); setNewSkuForm({ packaging_sku: "", packaging_type: "", packaging_name: "", cost_per_unit: "", _skuTouched: false }); };
+  const openNewSku = (rowId) => { setNewSkuFor(rowId); setNewSkuAnyway(false); setNewSkuForm({ packaging_sku: "", packaging_type: "", packaging_name: "", _skuTouched: false }); };
   const closeNewSku = () => { setNewSkuFor(null); };
 
   // Suggest a SKU code from Type + Subtype, following the real master's own naming convention
@@ -323,7 +328,7 @@ export default function PackagingBomPage({ onBack }) {
     const typeCode = String(type || "").toUpperCase().replace(/[^A-Z0-9]+/g, "").slice(0, 10);
     return ["FR", initials, typeCode, "PKG"].filter(Boolean).join("-");
   };
-  const setNewSkuField = (key, val) => setNewSkuForm(f => {
+  const setNewSkuField = (key, val) => { if (key !== "packaging_sku") setNewSkuAnyway(false); setNewSkuForm(f => {
     const next = { ...f, [key]: val };
     if (key === "packaging_sku") next._skuTouched = true;
     // Only auto-fill the SKU field while the user hasn't hand-edited it themselves — once they've
@@ -332,22 +337,25 @@ export default function PackagingBomPage({ onBack }) {
       next.packaging_sku = suggestSku(key === "packaging_type" ? val : f.packaging_type, key === "packaging_name" ? val : f.packaging_name);
     }
     return next;
-  });
+  }); };
+  // Existing SKUs (SharePoint master + page-added) whose name looks like the one being typed.
+  const newSkuSimilar = useMemo(() => (newSkuFor ? similarPackaging(skuMaster, newSkuForm.packaging_type, newSkuForm.packaging_name) : []), [newSkuFor, skuMaster, newSkuForm.packaging_type, newSkuForm.packaging_name]);
   const createNewSku = async () => {
     const sku = newSkuForm.packaging_sku.trim();
     const type = newSkuForm.packaging_type.trim();
     const name = newSkuForm.packaging_name.trim();
     if (!sku || !type || !name) { flash("error", "Packaging SKU, Type and Name are all required."); return; }
     if (skuByCode.has(sku)) { flash("error", `"${sku}" already exists in the Packaging SKU Master.`); return; }
+    if (newSkuSimilar.length && !newSkuAnyway) { flash("error", "This looks like an existing packaging SKU — pick it from the list, or tick \"None of these is the same item\" to create a new one."); return; }
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      const record = { packaging_sku: sku, packaging_type: type, packaging_name: name, cost_per_unit: toNum(newSkuForm.cost_per_unit), added_by: user?.id ?? null };
+      const record = { packaging_sku: sku, packaging_type: type, packaging_name: name, cost_per_unit: null, added_by: user?.id ?? null };
       const { error } = await supabase.from("packaging_sku_master_extra").upsert([record], { onConflict: "packaging_sku" });
       if (error) throw error;
       setSkuMaster(sm => [...sm, { ...record, vendor: null, linked_product: null, vol_weight_gm: null, is_active: true, _fromSheet: false }]);
       if (newSkuFor) setRowField(newSkuFor, "packaging_sku", sku);
       setNewSkuFor(null);
-      flash("ok", `Created new packaging SKU "${sku}" — add it to the Sheet-backed master when you can.`);
+      flash("warn", `Created "${sku}" on this page only. It costs ₹0 in Product Cost until it is added to the Packaging SKU Master (SharePoint) with exactly this code and its Tally purchase name is mapped to it — see "Added here, not in the master yet" below.`);
     } catch (e) {
       flash("error", `Couldn't create SKU: ${e.message ?? e}`);
     }
@@ -408,7 +416,6 @@ export default function PackagingBomPage({ onBack }) {
           packaging_sku: r.packaging_sku,
           sub_category_at_save: selectedProduct,
           qty_per_unit: qtyOf(r.qty_per_unit),
-          cost_override: toNum(r.cost_override),
           batch_id: batchId,
           batch_source: "form",
           batch_note: selectedProduct,
@@ -453,7 +460,7 @@ export default function PackagingBomPage({ onBack }) {
       const bySignature = new Map();
       byCode.forEach((rowsForCode, code) => {
         if (!rowsForCode.length) return;
-        const sig = rowsForCode.map(r => `${r.packaging_sku}:${r.qty_per_unit}:${r.cost_override ?? ""}`).sort().join("|");
+        const sig = rowsForCode.map(r => `${r.packaging_sku}:${r.qty_per_unit}`).sort().join("|");
         if (!bySignature.has(sig)) bySignature.set(sig, { codes: [], rows: rowsForCode });
         bySignature.get(sig).codes.push(code);
       });
@@ -469,7 +476,6 @@ export default function PackagingBomPage({ onBack }) {
             "Packaging Subtype / Name": sku?.packaging_name || "",
             "Packaging SKU": r.packaging_sku,
             "Qty per unit": r.qty_per_unit,
-            "Cost Override (not used)": r.cost_override ?? "",
             "Cost/Unit (as Product Cost)": costOf(r).cost ?? "",
             "Cost Source": costLabel(costOf(r)),
             "Not in Sheet yet": sku && !sku._fromSheet ? "Yes" : "",
@@ -493,7 +499,6 @@ export default function PackagingBomPage({ onBack }) {
           "Packaging Subtype / Name": sku?.packaging_name || "",
           "Packaging SKU": r.packaging_sku,
           "Qty per unit": r.qty_per_unit,
-          "Cost Override (not used)": r.cost_override ?? "",
           "Cost/Unit (as Product Cost)": costOf(r).cost ?? "",
           "Cost Source": costLabel(costOf(r)),
           "Saved By Batch": r.batch_source === "bulk_upload" ? `Bulk Upload (${r.batch_note || ""})` : r.batch_source === "form" ? "Form" : "",
@@ -510,15 +515,15 @@ export default function PackagingBomPage({ onBack }) {
     };
 
     const ws1 = XLSX.utils.json_to_sheet(subCatRows);
-    ws1["!cols"] = [{ wch: 30 }, { wch: 10 }, { wch: 14 }, { wch: 16 }, { wch: 30 }, { wch: 26 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 18 }, { wch: 14 }];
-    styleHeader(ws1, 11);
-    if (subCatRows.length) ws1["!autofilter"] = { ref: `A1:K${subCatRows.length + 1}` };
+    ws1["!cols"] = [{ wch: 30 }, { wch: 10 }, { wch: 14 }, { wch: 16 }, { wch: 30 }, { wch: 26 }, { wch: 12 }, { wch: 16 }, { wch: 18 }, { wch: 14 }];
+    styleHeader(ws1, 10);
+    if (subCatRows.length) ws1["!autofilter"] = { ref: `A1:J${subCatRows.length + 1}` };
     XLSX.utils.book_append_sheet(wb, ws1, "By Sub-category");
 
     const ws2 = XLSX.utils.json_to_sheet(codeRows);
-    ws2["!cols"] = [{ wch: 16 }, { wch: 30 }, { wch: 30 }, { wch: 16 }, { wch: 30 }, { wch: 26 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 18 }, { wch: 24 }, { wch: 20 }];
-    styleHeader(ws2, 12);
-    if (codeRows.length) ws2["!autofilter"] = { ref: `A1:L${codeRows.length + 1}` };
+    ws2["!cols"] = [{ wch: 16 }, { wch: 30 }, { wch: 30 }, { wch: 16 }, { wch: 30 }, { wch: 26 }, { wch: 12 }, { wch: 16 }, { wch: 18 }, { wch: 24 }, { wch: 20 }];
+    styleHeader(ws2, 11);
+    if (codeRows.length) ws2["!autofilter"] = { ref: `A1:K${codeRows.length + 1}` };
     XLSX.utils.book_append_sheet(wb, ws2, "By Product Code");
 
     XLSX.writeFile(wb, `packaging_bom_export_${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -526,11 +531,11 @@ export default function PackagingBomPage({ onBack }) {
 
   // ── Bulk uploader — same shape as the form, one row per (Product, Packaging SKU) ──
   const downloadTemplate = () => {
-    const headerRow = ["Product *", "Packaging SKU *", "Packaging Type (new SKU only)", "Packaging Name (new SKU only)", "Qty per unit", "Cost Override"];
-    const ex1 = products[0] && skuMaster[0] ? [products[0], skuMaster[0].packaging_sku, "", "", "1", ""] : ["Car Neck Pillow", "FR-9-13-MAILER-PKG", "", "", "1", ""];
-    const ex2 = ["(example: brand-new SKU not yet in the master)", "FR-NEW-EXAMPLE-PKG", "Mailer", "Mailer 10x14 (example)", "1", "8.50"];
+    const headerRow = ["Product *", "Packaging SKU *", "Packaging Type (new SKU only)", "Packaging Name (new SKU only)", "Qty per unit"];
+    const ex1 = products[0] && skuMaster[0] ? [products[0], skuMaster[0].packaging_sku, "", "", "1"] : ["Car Neck Pillow", "FR-9-13-MAILER-PKG", "", "", "1"];
+    const ex2 = ["(example: brand-new SKU not yet in the master)", "FR-NEW-EXAMPLE-PKG", "Mailer", "Mailer 10x14 (example)", "1"];
     const ws = XLSX.utils.aoa_to_sheet([headerRow, ex1, ex2]);
-    ws["!cols"] = [{ wch: 30 }, { wch: 26 }, { wch: 22 }, { wch: 30 }, { wch: 12 }, { wch: 14 }];
+    ws["!cols"] = [{ wch: 30 }, { wch: 26 }, { wch: 22 }, { wch: 30 }, { wch: 12 }];
     headerRow.forEach((_, c) => {
       const addr = XLSX.utils.encode_cell({ r: 0, c });
       if (ws[addr]) ws[addr].s = {
@@ -545,11 +550,12 @@ export default function PackagingBomPage({ onBack }) {
       ["Packaging Type (new SKU only)", "only for a new SKU", "Required ONLY if the Packaging SKU isn't in the master yet. The type/category of the new packaging item (e.g. \"Mailer\", \"Polybag\", \"Corrugation Box\")."],
       ["Packaging Name (new SKU only)", "only for a new SKU", "Required ONLY if the Packaging SKU isn't in the master yet. A descriptive name for the new packaging item."],
       ["Qty per unit", "no", "How many of this packaging item one unit of the product uses. Defaults to 1 if left blank; must be a number above 0. For an item bought in packs (e.g. a label roll of 500 bought at ₹480 a roll in Tally), use the share per shipment: 1 ÷ 500 = 0.002."],
-      ["Cost Override", "no", "NOT used for cost: Product Cost (and this page) take the latest Tally purchase rate of the packaging SKU, else the Packaging SKU Master Sheet's cost. Only for a brand-new SKU does this become its starting cost in the added-SKU list. To set a cost, put it in the Packaging SKU Master Sheet."],
+      ["Cost", "—", "There is no cost column. Cost per line = the latest Tally purchase rate of the packaging SKU, else the Packaging SKU Master (SharePoint) cost — the same as Product Cost. To set a cost, put it in the Packaging SKU Master sheet."],
       [""],
       ["NEW SKUs — WHAT HAPPENS ON UPLOAD"],
-      ["If a Packaging SKU isn't found in the master, it will be created automatically (using the Packaging Type, Packaging Name and Cost Override you provide) so it's immediately usable in this and future BOMs."],
-      ["It's flagged on the page as \"not in Sheet yet\" until it's also added to the real Packaging SKU Master Sheet — do that afterwards so the master stays the single source of truth and the hourly sync doesn't lose track of it."],
+      ["If a Packaging SKU isn't found in the master, it is created on this page only (using the Packaging Type and Packaging Name you provide), so the BOM can use it straight away."],
+      ["It costs ₹0 in Product Cost until (1) it's added to the Packaging SKU Master (SharePoint) with EXACTLY the same code and (2) its Tally purchase name is mapped to that code. The page lists these under \"Added here, not in the master yet\" with a download."],
+      ["Never change an existing SKU code in the master: BOM rows keep the old code and lose their cost. Names and types can be changed freely."],
       [""],
       ["Notes"],
       ["1. One row = one (Product, Packaging SKU) pair. A product needing multiple packaging items needs multiple rows."],
@@ -610,7 +616,6 @@ export default function PackagingBomPage({ onBack }) {
           newType: head.indexOf("packaging type"),
           newName: head.indexOf("packaging name"),
           qty: head.indexOf("qty per unit"),
-          cost: head.indexOf("cost override"),
         };
         if (ci.product === -1 || ci.sku === -1) {
           throw new Error("Couldn't find header row with 'Product', 'Packaging SKU' columns. Use the downloaded template.");
@@ -631,7 +636,6 @@ export default function PackagingBomPage({ onBack }) {
           const newType = ci.newType !== -1 ? String(row[ci.newType] ?? "").trim() : "";
           const newName = ci.newName !== -1 ? String(row[ci.newName] ?? "").trim() : "";
           const qtyRaw = ci.qty !== -1 ? row[ci.qty] : "";
-          const costRaw = ci.cost !== -1 ? row[ci.cost] : "";
           if (!product && !sku) return; // blank row
 
           const missing = [];
@@ -666,11 +670,11 @@ export default function PackagingBomPage({ onBack }) {
             }
             if (!prior) {
               newSkuSeen.set(key, { line: i + 2, type: newType, name: newName });
-              newSkus.push({ packaging_sku: sku, packaging_type: newType, packaging_name: newName, cost_per_unit: toNum(costRaw) });
+              newSkus.push({ packaging_sku: sku, packaging_type: newType, packaging_name: newName, cost_per_unit: null });
             }
           }
 
-          good.push({ product, packaging_sku: sku, qty, cost: toNum(costRaw) });
+          good.push({ product, packaging_sku: sku, qty });
         });
 
         if (bad.length) {
@@ -692,9 +696,13 @@ export default function PackagingBomPage({ onBack }) {
         }
 
         if (newSkus.length) {
-          const preview = newSkus.slice(0, 8).map(s => `• ${s.packaging_sku} — ${s.packaging_type} / ${s.packaging_name}`).join("\n");
+          const preview = newSkus.slice(0, 8).map(s => {
+            const like = similarPackaging(skuMaster, s.packaging_type, s.packaging_name, 1)[0];
+            return `• ${s.packaging_sku} — ${s.packaging_type} / ${s.packaging_name}${like ? `\n    ⚠ looks like existing ${like.packaging_sku} (${like.packaging_name})` : ""}`;
+          }).join("\n");
           const more = newSkus.length > 8 ? `\n…and ${newSkus.length - 8} more` : "";
-          if (!confirm(`${newSkus.length} brand-new Packaging SKU(s) not in the master will be created:\n\n${preview}${more}\n\nThey'll be usable immediately but flagged "not in Sheet yet" until added to the real Packaging SKU Master Sheet. Continue?`)) return;
+          const lookalikes = newSkus.filter(s => similarPackaging(skuMaster, s.packaging_type, s.packaging_name, 1).length).length;
+          if (!confirm(`${newSkus.length} brand-new Packaging SKU(s) not in the master will be created:\n\n${preview}${more}\n\n${lookalikes ? `${lookalikes} of them look like packaging that already exists — Cancel and use the existing code if it is the same item.\n\n` : ""}New SKUs cost ₹0 in Product Cost until added to the Packaging SKU Master (SharePoint) with exactly the same code. Continue?`)) return;
         }
 
         const { data: { user } } = await supabase.auth.getUser();
@@ -716,7 +724,6 @@ export default function PackagingBomPage({ onBack }) {
             packaging_sku: g.packaging_sku,
             sub_category_at_save: g.product,
             qty_per_unit: g.qty,
-            cost_override: g.cost,
             batch_id: batchId,
             batch_source: "bulk_upload",
             batch_note: file.name,
@@ -769,6 +776,27 @@ export default function PackagingBomPage({ onBack }) {
       .map(([subCat]) => subCat));
   }, [bom, productCodesBySubCategory]);
 
+  // SKUs the BOM uses that are not in the SharePoint master: `missing` (code changed / removed in the sheet — no cost)
+  // and `pageOnly` (added on this page, ₹0 in Product Cost until the master has the same code). 2026-12-08.
+  const masterGaps = useMemo(() => {
+    const subOfCode = new Map();
+    Object.entries(productCodesBySubCategory).forEach(([sub, codes]) => codes.forEach(c => { if (!subOfCode.has(c)) subOfCode.set(c, sub); }));
+    return bomMasterGaps(bom, skuMaster.filter(s => s._fromSheet), skuMaster.filter(s => !s._fromSheet), subOfCode);
+  }, [bom, skuMaster, productCodesBySubCategory]);
+  // The page-added SKUs as rows ready to paste into the SharePoint Packaging SKU Master (same column names).
+  const downloadPageOnly = () => {
+    const rows = masterGaps.pageOnly.map(g => ({
+      packaging_type: g.added?.packaging_type || "", packaging_name: g.added?.packaging_name || "", packaging_sku: g.packaging_sku,
+      cost_per_unit: "", linked_product: g.products.join(", "), "Used by product codes": g.codes,
+      Note: "Add to the Packaging SKU Master with exactly this packaging_sku, fill cost_per_unit, then map its Tally purchase name to this code.",
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws["!cols"] = [{ wch: 18 }, { wch: 32 }, { wch: 28 }, { wch: 12 }, { wch: 40 }, { wch: 12 }, { wch: 60 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Add to master");
+    XLSX.writeFile(wb, `packaging_skus_to_add_to_master_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
   // Recent batches — every Save or bulk upload tags its rows with one shared batch_id (see
   // saveBom/importTemplate), so grouping the loaded bom rows by batch_id reconstructs "what did
   // this one action write" without a separate table or query. Lets a mistaken upload or save be
@@ -792,7 +820,9 @@ export default function PackagingBomPage({ onBack }) {
   const undoBatch = async (batchId) => {
     const batch = recentBatches.find(b => b.batch_id === batchId);
     if (!batch) return;
-    if (!confirm(`Undo this ${batch.source === "bulk_upload" ? "bulk upload" : "save"}? This will delete ${batch.rowCount} packaging BOM row${batch.rowCount !== 1 ? "s" : ""} across ${batch.productCodes.size} product code${batch.productCodes.size !== 1 ? "s" : ""}. This cannot be undone itself.`)) return;
+    // Undo deletes the rows this batch wrote; it cannot bring back what those rows held before (a Save re-writes every
+    // row of the product, so undoing an edit leaves the product with no BOM). Said plainly before anything is deleted.
+    if (!confirm(`Undo this ${batch.source === "bulk_upload" ? "bulk upload" : "save"}?\n\nThis DELETES ${batch.rowCount} packaging BOM row${batch.rowCount !== 1 ? "s" : ""} across ${batch.productCodes.size} product code${batch.productCodes.size !== 1 ? "s" : ""}. It does NOT bring back what was there before — if this ${batch.source === "bulk_upload" ? "upload" : "save"} changed an existing BOM, ${batch.source === "bulk_upload" ? "those products" : `"${batch.note || "this product"}"`} will be left without those lines and must be set up again.\n\nTo change a BOM, it is safer to edit the product and Save again.`)) return;
     try {
       const { error } = await supabase.from("packaging_bom").delete().eq("batch_id", batchId);
       if (error) throw error;
@@ -828,8 +858,9 @@ export default function PackagingBomPage({ onBack }) {
       </div>
 
       {status && (
-        <div style={{ fontSize: 12.5, padding: '8px 12px', borderRadius: 8, marginBottom: 14, border: `1px solid ${status.kind === 'error' ? '#FCA5A5' : '#BBF7D0'}`, background: status.kind === 'error' ? '#FEF2F2' : '#F0FDF4', color: status.kind === 'error' ? C.red : C.accent }}>
-          {status.text}
+        <div role="status" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 12.5, padding: '8px 12px', borderRadius: 8, marginBottom: 14, border: `1px solid ${status.kind === 'error' ? '#FCA5A5' : status.kind === 'warn' ? '#FCD34D' : '#BBF7D0'}`, background: status.kind === 'error' ? '#FEF2F2' : status.kind === 'warn' ? '#FFFBEB' : '#F0FDF4', color: status.kind === 'error' ? C.red : status.kind === 'warn' ? '#92400E' : C.accent }}>
+          <span style={{ flex: 1 }}>{status.text}</span>
+          {status.kind !== "ok" && <button onClick={() => setStatus(null)} aria-label="Dismiss" style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'inherit', fontSize: 14, lineHeight: 1 }}>×</button>}
         </div>
       )}
 
@@ -861,7 +892,7 @@ export default function PackagingBomPage({ onBack }) {
       {/* Cost basis: the same rule Product Cost uses, or why it can't be shown */}
       <div style={{ fontSize: 11.5, color: C.t3, marginBottom: 12 }}>
         {rates.loading ? "Loading Tally packaging rates…"
-          : rates.available ? <>Cost per line = latest Tally purchase rate{rates.asOf ? ` (ledger up to ${monthLabel(rates.asOf)})` : ""}, else the Packaging SKU Master cost — the same as Product Cost. Cost Override is not used.</>
+          : rates.available ? <>Cost per line = latest Tally purchase rate{rates.asOf ? ` (ledger up to ${monthLabel(rates.asOf)})` : ""}, else the Packaging SKU Master cost — the same as Product Cost.</>
           : <span style={{ color: "#B8860B" }}>Tally packaging rates aren't available to your login{rates.error ? ` (${rates.error})` : ""} — costs below use the Packaging SKU Master only and may differ from Product Cost.</span>}
       </div>
 
@@ -870,6 +901,15 @@ export default function PackagingBomPage({ onBack }) {
           <summary style={{ cursor: 'pointer' }}><b>{codeConflicts.length} product code{codeConflicts.length !== 1 ? "s are" : " is"} listed under more than one sub-category</b> in the SKU master sheet — each is used under the first one shown. Fix the sheet so each code has one sub-category.</summary>
           <div style={{ marginTop: 6, maxHeight: 160, overflowY: 'auto' }}>
             {codeConflicts.map(c => <div key={c.code}>{c.code}: <b>{c.sub}</b> (also {c.others.join(", ")})</div>)}
+          </div>
+        </details>
+      )}
+
+      {masterGaps.missing.length > 0 && (
+        <details className="pkg-missing-banner" style={{ fontSize: 12, padding: '8px 12px', borderRadius: 8, marginBottom: 14, border: '1px solid #FCA5A5', background: '#FEF2F2', color: C.red }}>
+          <summary style={{ cursor: 'pointer' }}><b>⚠ {masterGaps.missing.length} packaging SKU{masterGaps.missing.length !== 1 ? "s" : ""} in saved BOMs {masterGaps.missing.length !== 1 ? "are" : "is"} no longer in the Packaging SKU Master</b> — usually a code was changed or removed in the SharePoint sheet. Those lines keep only old Tally purchases booked under the old code: no master cost, and new purchases mapped to the new code don't reach them. Put the code back in the sheet, or open each product below and pick the current SKU.</summary>
+          <div style={{ marginTop: 6, maxHeight: 180, overflowY: 'auto' }}>
+            {masterGaps.missing.map(g => <div key={g.packaging_sku}><b>{g.packaging_sku}</b> — {g.codes} product code{g.codes !== 1 ? "s" : ""}: {g.products.join(", ") || "—"}</div>)}
           </div>
         </details>
       )}
@@ -948,20 +988,17 @@ export default function PackagingBomPage({ onBack }) {
                       : <>₹{c.cost.toFixed(2)} × {q ?? "?"} = <b>₹{(c.cost * (q ?? 0)).toFixed(2)}</b> <span style={{ color: C.t3 }}>· {costLabel(c)}</span></>}
                   </span>
 
-                  {/* Still stored (and a new SKU's starting cost) but not used for cost — kept visible so nothing is silently dropped. */}
-                  <input type="number" step="0.01" value={r.cost_override}
-                    onChange={e => setRowField(r._uid, "cost_override", e.target.value)}
-                    placeholder="override"
-                    title="Cost Override is saved but NOT used — Product Cost takes the Tally rate, else the Packaging SKU Master cost. Set costs in the master sheet."
-                    style={{ ...selectStyle, minWidth: 70, width: 70, textAlign: 'right', color: C.t3, opacity: 0.7 }} />
-                  <span style={{ fontSize: 10.5, color: C.t3 }}>override (not used)</span>
-
                   <button onClick={() => removeRow(r._uid)}
                     style={{ background: 'transparent', border: 'none', color: '#C4483A', cursor: 'pointer', padding: 4, borderRadius: 4, marginLeft: 'auto' }}>
                     <Trash2 size={14} />
                   </button>
                 </div>
 
+                {r.packaging_sku && !skuByCode.has(r.packaging_sku) && (
+                  <div className="pkg-not-in-master" style={{ fontSize: 11.5, color: C.red, margin: '-4px 0 10px' }}>
+                    ⚠ "{r.packaging_sku}" is not in the Packaging SKU Master — its code was probably changed or removed in the sheet. Any cost shown is from old Tally purchases under this code only. Pick the current SKU for this line, then Save.
+                  </div>
+                )}
                 {newSkuFor === r._uid && (
                   <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap', background: '#FAF8F2', border: `1px dashed ${C.border}`, borderRadius: 8, padding: 12, marginBottom: 10 }}>
                     <div>
@@ -981,14 +1018,25 @@ export default function PackagingBomPage({ onBack }) {
                       <input value={newSkuForm.packaging_sku} onChange={e => setNewSkuField("packaging_sku", e.target.value)}
                         placeholder="auto-suggested from Type + Subtype" style={{ ...selectStyle, minWidth: 190, fontFamily: 'monospace', fontSize: 12.5 }} />
                     </div>
-                    <div>
-                      <div style={{ fontSize: 10, fontWeight: 700, color: C.t3, textTransform: 'uppercase', marginBottom: 4 }}>Cost / Unit</div>
-                      <input type="number" step="0.01" value={newSkuForm.cost_per_unit} onChange={e => setNewSkuField("cost_per_unit", e.target.value)}
-                        placeholder="₹ optional" style={{ ...selectStyle, minWidth: 100 }} />
-                    </div>
-                    <button style={primaryBtn} onClick={createNewSku}>Create & use</button>
+                    <button style={{ ...primaryBtn, opacity: newSkuSimilar.length && !newSkuAnyway ? 0.5 : 1 }} onClick={createNewSku}>Create & use</button>
                     <button style={ghostBtn} onClick={closeNewSku}>Cancel</button>
-                    <div style={{ fontSize: 11, color: C.t3, width: '100%' }}>SKU is auto-suggested as you type Type/Subtype, following the master's own naming pattern — edit it freely before creating. This item will be usable right away, flagged "not in Sheet yet" until it's also added to the real Packaging SKU Master Sheet.</div>
+                    {newSkuSimilar.length > 0 && (
+                      <div className="pkg-similar" style={{ width: '100%', fontSize: 12, background: '#FFFBEB', border: '1px solid #FCD34D', borderRadius: 8, padding: '8px 10px', color: '#92400E' }}>
+                        <b>This looks like packaging that already exists.</b> Use one of these instead of creating a second code for the same item:
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, margin: '6px 0' }}>
+                          {newSkuSimilar.map(s => (
+                            <button key={s.packaging_sku} type="button" onClick={() => { setRowField(r._uid, "packaging_sku", s.packaging_sku); setNewSkuFor(null); }}
+                              style={{ ...ghostBtn, justifyContent: 'flex-start', color: C.t1, background: '#fff' }}>
+                              Use {s.packaging_name} <span style={{ color: C.t3 }}>— {s.packaging_type} · {s.packaging_sku}{s._fromSheet ? "" : " · added here"}</span>
+                            </button>
+                          ))}
+                        </div>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                          <input type="checkbox" checked={newSkuAnyway} onChange={e => setNewSkuAnyway(e.target.checked)} /> None of these is the same item — create a new SKU
+                        </label>
+                      </div>
+                    )}
+                    <div style={{ fontSize: 11, color: C.t3, width: '100%' }}>SKU is auto-suggested from Type + Name, following the master's naming pattern — edit it before creating. A new SKU is usable right away but <b>costs ₹0 in Product Cost</b> until it is added to the Packaging SKU Master (SharePoint) with exactly this code and its Tally purchase name is mapped to it.</div>
                   </div>
                 )}
                 </div>
@@ -1033,6 +1081,26 @@ export default function PackagingBomPage({ onBack }) {
             </label>
           </div>
         </>
+      )}
+
+      {masterGaps.pageOnly.length > 0 && (
+        <div className="pkg-page-only" style={{ marginTop: 28, borderTop: `1px solid ${C.border}`, paddingTop: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#92400E' }}>Added here, not in the master yet ({masterGaps.pageOnly.length})</div>
+            <button style={{ ...ghostBtn, marginLeft: 'auto' }} onClick={downloadPageOnly}><Download size={13} /> Download for the master</button>
+          </div>
+          <div style={{ fontSize: 11.5, color: C.t3, marginBottom: 10 }}>
+            These packaging SKUs were created on this page. They cost <b>₹0 in Product Cost</b> until each is added to the Packaging SKU Master (SharePoint) with <b>exactly the same code</b> and its Tally purchase name is mapped to it. Once the hourly sync picks the code up, it drops off this list.
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {masterGaps.pageOnly.map(g => (
+              <div key={g.packaging_sku} style={{ fontSize: 12, padding: '6px 10px', border: `1px solid ${C.border}`, borderRadius: 8, background: C.card }}>
+                <b style={{ fontFamily: 'monospace' }}>{g.packaging_sku}</b> — {g.added?.packaging_type || "?"} / {g.added?.packaging_name || "?"}
+                <span style={{ color: C.t3 }}> · {g.codes ? `used by ${g.codes} product code${g.codes !== 1 ? "s" : ""} (${g.products.join(", ")})` : "not used in any BOM yet"}</span>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {recentBatches.length > 0 && (
