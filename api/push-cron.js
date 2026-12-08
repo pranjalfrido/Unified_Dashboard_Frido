@@ -7,8 +7,6 @@
 // We also accept a manual POST from push-admin (action=trigger) with an admin token.
 import { createClient } from '@supabase/supabase-js'
 import * as webpush from 'web-push'
-import { readFileSync } from 'fs'
-import { join } from 'path'
 import { computePhase1StaticAlerts } from '../src/alerts/phase1Rules.js'
 
 function getAdmin() {
@@ -25,8 +23,13 @@ function nowIST() {
   return { time: `${hh}:${mm}`, date: ist.toISOString().slice(0, 10) }
 }
 
-function loadJson(rel) {
-  try { return JSON.parse(readFileSync(join(process.cwd(), rel), 'utf-8')) } catch { return null }
+async function loadJson(path) {
+  const base = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000'
+  try {
+    const r = await fetch(`${base}/${path}`)
+    if (!r.ok) return null
+    return await r.json()
+  } catch { return null }
 }
 
 function setupVapid() {
@@ -45,8 +48,8 @@ export async function runSend(slot, dryRun = false) {
   setupVapid()
 
   // ── 1. Load static alert data ─────────────────────────────────────────────
-  const alertsData = loadJson('public/alerts-data.json')
-  const invData = loadJson('public/inv-data-7d.json') || loadJson('public/inv-data.json')
+  const alertsData = await loadJson('alerts-data.json')
+  const invData = await loadJson('inv-data-7d.json') || await loadJson('inv-data.json')
   const invSummary = invData?.summary || null
 
   const allAlerts = computePhase1StaticAlerts(alertsData, invSummary)
