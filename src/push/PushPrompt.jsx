@@ -32,6 +32,8 @@ export default function PushPrompt({ onSubscribed }) {
   useEffect(() => {
     // Only show in production (service worker only registers in prod).
     if (!import.meta.env.PROD) return
+    // Mobile only — push notifications are a phone feature
+    if (!window.matchMedia?.('(max-width: 768px)').matches) return
     if (!pushSupported() && !iosNotInstalled) return
     if (permissionState() === 'denied') return
     if (dismissedRecently()) return
