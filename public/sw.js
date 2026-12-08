@@ -3,7 +3,7 @@
 // - /assets/* (hashed, never change): cached after the first load so the app opens fast
 // - API calls, data JSON and Supabase: never touched, so numbers are always live
 // To switch it off for everyone, replace this file with one that calls self.registration.unregister().
-const VERSION = 'v3'
+const VERSION = 'v4'
 const SHELL = `shell-${VERSION}`
 const ASSETS = `assets-${VERSION}`
 const OFFLINE = '/offline.html'
@@ -55,19 +55,16 @@ self.addEventListener('notificationclick', e => {
 
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
-      // Find an already-open dashboard tab.
-      for (const client of clients) {
-        const clientUrl = new URL(client.url)
-        if (clientUrl.origin === self.location.origin && 'focus' in client) {
-          // Navigate to target URL — more reliable than postMessage when tab is on a different page.
-          if ('navigate' in client) {
-            return client.navigate(target).then(c => c ? c.focus() : client.focus())
-          }
-          client.postMessage(isSingleAlert ? { type: 'PUSH_NAV', url: target } : { type: 'OPEN_ALERTS' })
-          return client.focus()
-        }
+      const existing = clients.find(c => new URL(c.url).origin === self.location.origin && 'focus' in c)
+      if (existing) {
+        // postMessage first so the app can react, then focus.
+        // For single alert: navigate to specific page. For multiple: open alerts panel.
+        existing.postMessage(isSingleAlert ? { type: 'PUSH_NAV', url: target } : { type: 'OPEN_ALERTS' })
+        // Also set the URL so if the app reloads it opens in the right state.
+        existing.postMessage({ type: 'PUSH_URL', url: target })
+        return existing.focus()
       }
-      // No open tab — open the target URL.
+      // No open tab — open a new one with the target URL so ?alerts=1 is picked up on load.
       return self.clients.openWindow(target)
     })
   )

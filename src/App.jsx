@@ -21707,13 +21707,17 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     const handler = e => {
       if (e.data?.type === 'OPEN_ALERTS') { setAlertsOpenFromSW(true) }
       else if (e.data?.type === 'PUSH_NAV' && e.data?.url) {
-        // Single-alert tap: parse the url and navigate to the right page
         try {
           const params = new URLSearchParams(new URL(e.data.url, window.location.origin).search)
           const targetPage = params.get('page')
           if (targetPage) setPage(targetPage)
           else setAlertsOpenFromSW(true)
         } catch { setAlertsOpenFromSW(true) }
+      }
+      else if (e.data?.type === 'PUSH_URL' && e.data?.url) {
+        // Fallback: redirect the window so ?alerts=1 is picked up by the URL effect below
+        try { window.history.pushState({}, '', e.data.url) } catch { /* ignore */ }
+        setAlertsOpenFromSW(true)
       }
     }
     navigator.serviceWorker.addEventListener('message', handler)
