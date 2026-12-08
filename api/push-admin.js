@@ -2,6 +2,7 @@
 // Actions: stats, subscribers, trigger, preview-alerts, save-config, unsubscribe-device
 import { getAdminClient, requireActiveAdmin } from './_auth.js'
 import { computePhase1StaticAlerts } from '../src/alerts/phase1Rules.js'
+import { runSend } from './push-cron.js'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import * as webpush from 'web-push'
@@ -111,31 +112,17 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true })
   }
 
-  // ── POST trigger — dispatch GitHub Actions workflow ───────────────────────
+  // ── POST trigger — run send directly (no GitHub Actions needed) ──────────
   if (action === 'trigger') {
     const { slot, dry_run } = req.body || {}
     if (slot !== 'morning' && slot !== 'evening') return res.status(400).json({ error: 'slot must be morning or evening' })
-
-    const token = process.env.GITHUB_PAT
-    if (!token) return res.status(500).json({ error: 'GITHUB_PAT not configured' })
-
-    const ghRes = await fetch(
-      'https://api.github.com/repos/pranjalfrido/Unified_Dashboard_Frido/actions/workflows/send-push.yml/dispatches',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: 'application/vnd.github+json',
-          'Content-Type': 'application/json',
-          'X-GitHub-Api-Version': '2022-11-28',
-        },
-        body: JSON.stringify({ ref: 'main', inputs: { slot, dry_run: dry_run ? 'true' : 'false' } }),
-      }
-    )
-
-    if (ghRes.status === 204) return res.status(200).json({ ok: true, slot, dry_run: !!dry_run })
-    const text = await ghRes.text().catch(() => '')
-    return res.status(502).json({ error: `GitHub returned ${ghRes.status}`, detail: text.slice(0, 200) })
+    try {
+      const result = await runSend(slot, dry_run === true || dry_run === 'true')
+      return res.status(200).json({ ok: true, ...result })
+    } catch (err) {
+      console.error('trigger error:', err)
+      return res.status(500).json({ error: err.message })
+    }
   }
 
   // ── POST unsubscribe-device — admin removes a specific device ─────────────

@@ -271,7 +271,7 @@ function AdminPanel() {
       {activeTab === 'schedule' && config && (
         <div>
           <div style={{ background: C.acl, border: `1.5px solid ${C.acs}`, borderRadius: 10, padding: '12px 14px', marginBottom: 16, fontSize: 12, color: C.t2, lineHeight: 1.5 }}>
-            Times shown in IST. The actual cron-job.org triggers dispatch the GitHub Actions workflow — changing times here updates the display but you must also update cron-job.org to match.
+            Times are in IST. Vercel checks every minute and sends when the clock matches — changes here take effect on the next minute tick.
           </div>
 
           <Row label="Pause all sends" sublabel="Temporarily stop all push notifications" checked={config.paused} onChange={v => setConfig(c => ({ ...c, paused: v }))} />
