@@ -49,3 +49,17 @@ CREATE TABLE IF NOT EXISTS push_send_log (
 CREATE INDEX IF NOT EXISTS push_send_log_user_date_idx ON push_send_log(user_id, sent_date);
 
 ALTER TABLE push_send_log ENABLE ROW LEVEL SECURITY;
+
+-- ── 4. Push config (singleton row: schedule times, paused state) ──────────────
+CREATE TABLE IF NOT EXISTS push_config (
+  id            int PRIMARY KEY DEFAULT 1 CHECK (id = 1),  -- singleton
+  morning_time  text NOT NULL DEFAULT '10:00',  -- IST HH:MM
+  evening_time  text NOT NULL DEFAULT '18:00',  -- IST HH:MM
+  paused        boolean NOT NULL DEFAULT false,
+  updated_at    timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE push_config ENABLE ROW LEVEL SECURITY;
+
+-- Seed the singleton row if not present
+INSERT INTO push_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING;

@@ -40,6 +40,7 @@ export const API_RULES = [
   ['auth-admin',        [ 'self' ], 'Checks the caller itself (open to the login wall by design)'],
   ['product-cost',      [ 'admin' ], 'P&L > Product Cost Analysis: decided by body.source, key pnl:product-cost:<source> (pcSpecsFor); Data health lists (action gaps) admin only. The route checks the same itself'],
   ['push',              [ 'self' ], 'Web push: subscribe/unsubscribe/prefs/test — route verifies active user itself'],
+  ['push-admin',        [ 'admin' ], 'Push admin panel: stats, subscribers, trigger send, config — admin only'],
 ]
 
 // /api/product-cost: one key per source; 'pnl:product-cost' is the single key used before the per-source keys (no one
