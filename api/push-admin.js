@@ -4,6 +4,11 @@ import { getAdminClient, requireActiveAdmin } from './_auth.js'
 import { computePhase1StaticAlerts } from '../src/alerts/phase1Rules.js'
 import { runSend } from './push-cron.js'
 import * as webpush from 'web-push'
+import { readFileSync } from 'fs'
+import { fileURLToPath } from 'url'
+import { join, dirname } from 'path'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
 
 function setupVapid() {
   const pub = process.env.VAPID_PUBLIC_KEY
@@ -13,13 +18,24 @@ function setupVapid() {
   webpush.setVapidDetails(email, pub, priv)
 }
 
-async function loadJson(path) {
-  const base = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000'
-  try {
-    const r = await fetch(`${base}/${path}`)
-    if (!r.ok) return null
-    return await r.json()
-  } catch { return null }
+async function loadJson(rel) {
+  const candidates = [
+    join(__dirname, '..', 'public', rel),
+    join(__dirname, '..', rel),
+    join(process.cwd(), 'public', rel),
+    join(process.cwd(), rel),
+  ]
+  for (const p of candidates) {
+    try { return JSON.parse(readFileSync(p, 'utf-8')) } catch { /* try next */ }
+  }
+  const domain = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
+  if (domain) {
+    try {
+      const r = await fetch(`https://${domain}/${rel}`)
+      if (r.ok) return await r.json()
+    } catch { /* ignore */ }
+  }
+  return null
 }
 
 export default async function handler(req, res) {
