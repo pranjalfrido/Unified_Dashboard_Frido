@@ -58,6 +58,7 @@ awb AS (
   SELECT order_id, TIMESTAMP(created_at) AS c, clickpost_unified_status != 'Cancelled' AS live,
     ${ev("TIMESTAMP(delivery_date, 'Asia/Kolkata')")} AS d,
     ${ev("TIMESTAMP(pickup_date, 'Asia/Kolkata')")} AS pk,
+    pickup_city AS pc, -- weekly review: warehouse cut (pickup city of the order's first AWB); not used by any WBR metric
     -- when this AWB failed: RTO marked, or (status Lost, no event time) its creation
     IF(IFNULL(clickpost_unified_status, '') = 'Lost', TIMESTAMP(created_at), ${ev("TIMESTAMP(rto_mark_date, 'Asia/Kolkata')")}) AS failed
   FROM \`frido-429506.production.Clickpost_Shipment_Tracking_Report\` ${tt}
@@ -73,23 +74,30 @@ awb2 AS (
 a AS (
   SELECT order_id, COUNT(*) n, COUNTIF(live AND NOT reship) n_ship, MIN(c) first_c, COUNTIF(live) n_live, MAX(IF(live, c, NULL)) last_live_c,
     LOGICAL_AND(IF(live, d IS NOT NULL, TRUE)) live_all_deliv, MAX(IF(live, d, NULL)) last_live_d,
-    MIN(IF(live, pk, NULL)) first_live_pk
+    MIN(IF(live, pk, NULL)) first_live_pk,
+    ARRAY_AGG(pc ORDER BY c LIMIT 1)[SAFE_OFFSET(0)] AS wh_city
   FROM awb2 GROUP BY 1
 )
 SELECT UNIX_MILLIS(o.created_at) c, UNIX_MILLIS(o.cancelled_at) x, IFNULL(o.units, 0) units, IFNULL(pay.cod, FALSE) cod,
   IFNULL(pay.ppcod, FALSE) ppcod, pay.order_name IS NULL nopay,
   IFNULL(a.n, 0) n, IFNULL(a.n_ship, 0) ns, UNIX_MILLIS(a.first_c) fc, IFNULL(a.n_live, 0) nl, UNIX_MILLIS(a.last_live_c) llc,
-  IFNULL(a.live_all_deliv, FALSE) lad, UNIX_MILLIS(a.last_live_d) lld, UNIX_MILLIS(a.first_live_pk) flp
+  IFNULL(a.live_all_deliv, FALSE) lad, UNIX_MILLIS(a.last_live_d) lld, UNIX_MILLIS(a.first_live_pk) flp, a.wh_city
 FROM o LEFT JOIN pay ON pay.order_name = o.name LEFT JOIN a ON a.order_id = o.name`
   const params = { start: p.start, end: p.end, cutoff: p.cutoff }
   if (p.asOf) params.asOf = p.asOf
   const rows = (await q(sql, params)).map(r => {
     const o = {}
-    for (const k of Object.keys(r)) o[k] = r[k] == null ? null : (typeof r[k] === 'boolean' ? r[k] : Number(r[k]))
+    for (const k of Object.keys(r)) o[k] = r[k] == null ? null : (typeof r[k] === 'boolean' || typeof r[k] === 'string' ? r[k] : Number(r[k]))
     return o
   })
   const cut = Date.parse(p.cutoff.replace(' ', 'T') + '+05:30')
+  const out = calcOps(rows, cut, p)
+  out._byWarehouse = byWarehouse(rows, cut, p)
+  return out
+}
 
+// The WBR metrics for a list of order rows (the whole cohort, or one warehouse's share of it). Unchanged WBR logic.
+export function calcOps(rows, cut, p) {
   const out = {}
   const count = v => ({ kind: 'count', value: v, num: null, den: null, matureShare: null })
   const rate = (num, den, matureShare = null, kind = 'rate') => ({ kind, value: den ? num / den : null, num, den, matureShare })
@@ -190,4 +198,28 @@ FROM o LEFT JOIN pay ON pay.order_name = o.name LEFT JOIN a ON a.order_id = o.na
   out['CN05.2'] = rate(out['CN03.2'].value, nc)
   out['CN05.3'] = rate(c72p, nc)
   return out
+}
+
+// ---- Weekly review addition: the same metrics cut by warehouse -------------------------------------------
+// Warehouse = the pickup city of the order's FIRST AWB, mapped to the location codes the app uses (the pickup_city
+// mapping of api/logistics.js by_facility). An order with no AWB yet (cancelled before dispatch, or blocked on stock)
+// has no warehouse: it is its own "No AWB" group, so the groups always add up to the whole cohort.
+const WH_CITY = {
+  GGN: ['DELHI', 'GURGAON', 'GURUGRAM', 'HARYANA'], MUM: ['MUMBAI', 'BHIWANDI'], PNQ: ['PUNE', 'MAVAL'],
+  BLR: ['BANGALORE', 'BENGALURU'], KOL: ['KOLKATA', 'HOWRAH', 'HOOGHLY'], CHN: ['CHENNAI'], HYD: ['HYDERABAD'],
+}
+export function warehouseOf(city) {
+  if (city == null) return 'No AWB'
+  const c = String(city).trim().toUpperCase()
+  for (const [code, cities] of Object.entries(WH_CITY)) if (cities.includes(c)) return code
+  return 'Other'
+}
+export function byWarehouse(rows, cut, p) {
+  const groups = new Map()
+  for (const o of rows) { const w = warehouseOf(o.wh_city); if (!groups.has(w)) groups.set(w, []); groups.get(w).push(o) }
+  return [...groups.entries()].map(([warehouse, g]) => {
+    const m = calcOps(g, cut, p)
+    // orders, processed <= 24 h (OP05), OOS-blocked orders (OP04.2), cancellation % (CN02): same definitions and denominators as the totals
+    return { warehouse, orders: m.OP01, OP05: m.OP05, 'OP04.2': m['OP04.2'], CN02: m.CN02, CN01: m.CN01 }
+  }).sort((a, b) => b.orders.value - a.orders.value)
 }

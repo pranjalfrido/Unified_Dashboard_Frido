@@ -9,7 +9,7 @@
 export const CHANNELS = [
   { key: 'Shopify', label: 'D2C', pnl: 'shopify', complete: true },
   { key: 'Amazon', label: 'Amazon', pnl: 'amazon', complete: true },
-  { key: 'Flipkart', label: 'Flipkart', pnl: 'flipkart', complete: true },
+  { key: 'Flipkart', label: 'Flipkart', pnl: 'flipkart', complete: true, pageGross: true },
   { key: 'Blinkit', label: 'Blinkit', pnl: 'blinkit', complete: true },
   { key: 'Instamart', label: 'Instamart', pnl: 'instamart', complete: true },
   { key: 'Zepto', label: 'Zepto', pnl: 'zepto', complete: true },
@@ -62,6 +62,20 @@ export function platformRoas(chMap, adsTotals) {
   return out
 }
 
+// D2C discount %: the Customer tab's own measure. Per order it is total Discount / total Listing_Price on the Shopify
+// order (api/customer.js discountDist, 'actual Listing_Price & Discount columns'); this is the average of that per-order
+// % over the week's D2C orders that have price data (orders with no listing price are left out), i.e. the discount
+// distribution's own avgDiscPct weighted by orders. Returns null when there are no such orders.
+export function d2cDiscountPct(customer) {
+  let orders = 0, sum = 0
+  for (const b of customer?.discountDist || []) {
+    if (b.bucket === 'No Price Data') continue
+    const n = num(b.totalOrders); const d = num(b.avgDiscPct)
+    if (n > 0 && d != null) { orders += n; sum += n * d }
+  }
+  return orders > 0 ? sum / orders : null
+}
+
 // One week of the sales / profit / marketing / customers block.
 //   bq = /api/bq payload for the week; pnl = { tab: { net, cm1, cm2, spend } } from the P&L page headless;
 //   customer = /api/customer payload; errors = { bq, pnl, customer } messages when a source failed.
@@ -72,7 +86,7 @@ export function buildWeek({ week, label, bq, pnl, customer, errors = {} }) {
   w.net = bq ? num(bq.netRevenueCalc) : null
   w.orders = bq ? num(bq.nOrders) : null
   w.aov = bq ? num(bq.blendedAOV) : null
-  w.discountPct = null
+  w.d2cDiscountPct = d2cDiscountPct(customer)
   w.channels = {}
   for (const c of CHANNELS) {
     const m = ch[c.key]
@@ -80,7 +94,9 @@ export function buildWeek({ week, label, bq, pnl, customer, errors = {} }) {
     const cm1 = c.complete && p ? num(p.cm1) : null
     const cm2 = c.complete && !c.cm1Only && p ? num(p.cm2) : null
     w.channels[c.label] = {
-      gross: m ? num(m.rev) : null,
+      // Flipkart gross is the P&L page's own figure for the window (see the PR): the sales payload adds estimated days for
+      // Flipkart's late reports to its channel totals, and the page is the reference. Other channels tie to the page already.
+      gross: c.pageGross && p && p.gross != null ? num(p.gross) : (m ? num(m.rev) : null),
       net: p && p.net != null ? num(p.net) : (m ? num(m.netRev) : null),
       orders: m ? num(m.orders) : null,
       cm1, cm2,
@@ -126,7 +142,7 @@ export function buildLastYear({ week, bq, error }) {
 }
 
 // One matured week from the WBR modules (hour-exact, matured denominators). ops / logi / ret = module results.
-export function buildMatured({ week, label, cutoff, ops, logi, ret, courier, warehouse, errors = {} }) {
+export function buildMatured({ week, label, cutoff, ops, logi, ret, errors = {} }) {
   const o = ops || {}, l = logi || {}, r = ret || {}
   const m = {
     week: week.week, start: week.start, end: week.end, label, cutoff,
@@ -141,8 +157,8 @@ export function buildMatured({ week, label, cutoff, ops, logi, ret, courier, war
     },
     returns: { returnsPct: frac(r.RE02), exchangePct: frac(r.EX02) },
     reverse: { pickup2dPct: frac(r.RV04), pickupCompletedPct: frac(r.RV02), refund1dPct: frac(r.RF01), exchangeDeliveredPct: frac(r.EF02) },
-    byWarehouse: warehouse || null,
-    byCourier: courier || null,
+    byWarehouse: warehouseRows(o._byWarehouse),
+    byCourier: courierRows(l._byCourier),
     cost: { b2cCostPerOrder: null, rtoFreight: null },
   }
   const err = Object.entries(errors).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`)
@@ -150,25 +166,25 @@ export function buildMatured({ week, label, cutoff, ops, logi, ret, courier, war
   return m
 }
 
-// Courier rows from /api/logistics byCourier (the app's own definition, not WBR): share, delivered %, RTO %.
-export function courierRows(logisticsResp) {
-  const rows = (logisticsResp?.byCourier || []).filter(c => num(c.total) > 0)
-  const total = rows.reduce((s, c) => s + num(c.total), 0)
-  if (!rows.length || !(total > 0)) return null
-  return rows.map(c => ({
-    courier: c.courier_group, shipments: num(c.total), sharePct: (num(c.total) / total) * 100,
-    pickedWithin24hPct: null, delivered3dPct: null, eddBreachPct: null, firstAttemptPct: null,
-    rtoPct: pct(num(c.rto), num(c.total)), costPerOrder: null,
-  })).sort((a, b) => b.shipments - a.shipments)
+// By courier, from the WBR logistics module's own counts (same definitions and matured denominators as the totals).
+// Cost per order stays null: freight is invoiced monthly.
+export function courierRows(cuts) {
+  if (!cuts || !cuts.length) return null
+  const total = cuts.reduce((s, c) => s + (c.shipments.value || 0), 0)
+  return cuts.map(c => ({
+    courier: c.courier, shipments: c.shipments.value, sharePct: total > 0 ? (c.shipments.value / total) * 100 : null,
+    pickedWithin24hPct: frac(c.LG01), delivered3dPct: frac(c.LG02), eddBreachPct: frac(c.LG06), firstAttemptPct: frac(c.LG08),
+    rtoPct: frac(c.LG05L), costPerOrder: null,
+  }))
 }
 
-// Warehouse rows from /api/sales-allocation facilityAllocation (unit share of demand), the WBR has no warehouse cut.
-export function warehouseRows(allocResp) {
-  const rows = (allocResp?.facilityAllocation || []).filter(x => x.location)
-  if (!rows.length) return null
-  return rows.map(x => ({
-    warehouse: x.location, orderSharePct: x.sharePct != null ? num(x.sharePct) * 100 : null,
-    processed24hPct: null, oosBlockedOrders: null, cancelPct: null,
+// By warehouse, from the WBR ops module's own groups (same definitions and matured denominators as the totals).
+export function warehouseRows(cuts) {
+  if (!cuts || !cuts.length) return null
+  const total = cuts.reduce((s, c) => s + (c.orders.value || 0), 0)
+  return cuts.map(c => ({
+    warehouse: c.warehouse, orders: c.orders.value, orderSharePct: total > 0 ? (c.orders.value / total) * 100 : null,
+    processed24hPct: frac(c.OP05), oosBlockedOrders: val(c['OP04.2']), cancelPct: frac(c.CN02),
   }))
 }
 
@@ -246,12 +262,11 @@ const RULES = [
   [/^weeks\[\]\.channels\.Offline Sales\.cm2$/, 'Offline Sales gets CM1 only: it has no marketing-spend source in the P&L'],
   [/^weeks\[\]\.channels\.(EBO|CRED|Firstcry|Myntra|International)\.(cm1|cm2)$/, 'P&L is not complete for this channel: revenue only'],
   [/^weeks\[\]\.channels\.International\.(gross|net|orders)$/, 'International is not in the sales payload channel map for this window'],
-  [/^weeks\[\]\.discountPct$/, 'No all-channel discount % definition exists in the app'],
+  [/^weeks\[\]\.d2cDiscountPct$/, 'No D2C orders with price data in the customer discount distribution for this week'],
   [/^matured\[\]\.cost\./, 'Invoiced freight is monthly and lags; there is no weekly B2C cost or RTO freight source'],
-  [/^matured\[\]\.byCourier\[\]\.(pickedWithin24hPct|delivered3dPct|eddBreachPct|firstAttemptPct|costPerOrder)$/, 'The WBR modules have no courier cut; only share and RTO % come from the app logistics route'],
-  [/^matured\[\]\.byWarehouse\[\]\.(processed24hPct|oosBlockedOrders|cancelPct)$/, 'The WBR modules have no warehouse cut; only the unit share comes from the sales-allocation route'],
-  [/^matured\[\]\.byCourier$/, 'No courier rows returned by the logistics route'],
-  [/^matured\[\]\.byWarehouse$/, 'No warehouse rows returned by the sales-allocation route'],
+  [/^matured\[\]\.byCourier\[\]\.costPerOrder$/, 'Freight is invoiced monthly and lags; there is no weekly cost per order'],
+  [/^matured\[\]\.byCourier$/, 'No courier rows returned by the WBR logistics module'],
+  [/^matured\[\]\.byWarehouse$/, 'No warehouse rows returned by the WBR ops module'],
   [/^supply\.inwardVendors$/, 'inward-data.json has vendor counts for a rolling 30 days only, not per week'],
 ]
 const norm = p => p.replace(/\[\d+\]/g, '[]')

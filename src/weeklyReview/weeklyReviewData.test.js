@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { reviewWeek, maturedWeek, weeksEndingAt, lastYearWeek, isoWeek, mondayOf, todayIST, label } from '../../scripts/weekly-review/weeks.mjs'
-import { weightedPct, overallRoas, platformRoas, buildWeek, buildMatured, buildSupport, buildSupply, buildLastYear, fillReasons, validateFile, CHANNELS, courierRows } from '../../scripts/weekly-review/assemble.mjs'
+import { weightedPct, overallRoas, platformRoas, buildWeek, buildMatured, buildSupport, buildSupply, buildLastYear, fillReasons, validateFile, CHANNELS, d2cDiscountPct } from '../../scripts/weekly-review/assemble.mjs'
+import { calcOps, byWarehouse, warehouseOf } from '../../scripts/weekly-review/wbr/ops.mjs'
+import { courierCuts } from '../../scripts/weekly-review/wbr/logistics.mjs'
 
 describe('week and matured-week maths', () => {
   it('review week on Wed 9 Dec 2026 is W49, 30 Nov - 6 Dec', () => {
@@ -88,7 +90,10 @@ function sampleFile({ broken = false } = {}) {
   const ops = { OP01: wbr(100), 'OP01.1': wbr(40), 'OP01.2': wbr(60), OP05: wbr(0.9), OP04: wbr(0.95), 'OP04.2': wbr(3), OP06: wbr(0.8), CN02: wbr(0.03), OP03S: wbr(0.02) }
   const lg = { LG05L: wbr(0.056), LG12: wbr(0.93), LG06: wbr(0.1), LG01: wbr(0.9), LG02: wbr(0.7), LG08: wbr(0.8), LG10: wbr(0.1), LG11: wbr(0.7) }
   const ret = { RE02: wbr(0.169), EX02: wbr(0.06), RV04: wbr(0.5), RV02: wbr(0.9), RF01: wbr(0.7), EF02: wbr(0.8) }
-  const matured = [buildMatured({ week: { week: 47, start: '2026-11-16', end: '2026-11-22' }, label: 'W47', cutoff: '2026-12-09 10:00:00', ops, logi: lg, ret, courier: courierRows({ byCourier: [{ courier_group: 'A', total: 90, rto: 9 }, { courier_group: 'B', total: 10, rto: 1 }] }), warehouse: null })]
+  const opsRows = synthOrders(300), cut0 = CUT
+  ops._byWarehouse = byWarehouse(opsRows, cut0, { start: '2026-11-16' })
+  lg._byCourier = courierCuts(synthCourierRows())
+  const matured = [buildMatured({ week: { week: 47, start: '2026-11-16', end: '2026-11-22' }, label: 'W47', cutoff: '2026-12-09 10:00:00', ops, logi: lg, ret })]
   const inv = { asOf: '2026-12-09T09:00:00Z', avgSaleWindow: { start: '2026-12-02', end: '2026-12-08' }, summary: { doi: 51 }, skus: [{ sku: 'A', skuKey: 'A', subCategory: 'S', totalInvt: 1000, avgSale: 10, orderAllocation: 5, doi: 100, locations: [{ location: 'PNQ', totalInvt: 30, avgSale: 10, doi: 3 }] }] }
   const supply = buildSupply({ week: wk, inv, cogsRows: [{ sku: 'A', month: '2026-11-01', cogs: 100, subCategory: 'S' }], inward: { weekly: [{ date: '2026-11-30', qtyReceived: 500 }] }, oos: { skus: [{ dailyLoss: 100, daysOos: 20 }] }, products: [{ sku: 'a', rev: 5000, qty: 50, asp: 100 }] })
   return {
@@ -99,12 +104,113 @@ function sampleFile({ broken = false } = {}) {
   }
 }
 
+// ── synthetic WBR inputs (structure only; seeded, no real data) ─────────────────────────────────────────────
+const H = 3600000
+const CUT = Date.parse('2026-12-09T10:00:00+05:30')
+function rng(seed) { let x = seed; return () => { x = (x * 1664525 + 1013904223) % 4294967296; return x / 4294967296 } }
+function synthOrders(n, seed = 7) {
+  const r = rng(seed), cities = ['Pune', 'Delhi', 'Gurgaon', 'Bhiwandi', 'Bangalore', 'Kolkata', 'Chennai', 'Hyderabad', 'Jaipur', null]
+  const base = Date.parse('2026-11-16T05:00:00+05:30')
+  const rows = []
+  for (let i = 0; i < n; i++) {
+    const c = base + Math.floor(r() * 6 * 24) * H
+    const noAwb = r() < 0.08, delay = r() < 0.2 ? 30 + r() * 80 : r() * 20
+    const fc = noAwb ? null : c + delay * H
+    const cancelled = r() < 0.06
+    const delivered = fc && !cancelled && r() < 0.8
+    rows.push({
+      c, x: cancelled ? c + r() * 50 * H : null, units: 1 + Math.floor(r() * 3), cod: r() < 0.4, ppcod: false, nopay: false,
+      n: noAwb ? 0 : 1, ns: noAwb ? 0 : 1, fc, nl: noAwb ? 0 : 1, llc: fc, lad: !!delivered, lld: delivered ? fc + (30 + r() * 100) * H : null,
+      flp: fc ? fc + 5 * H : null, wh_city: noAwb ? null : cities[Math.floor(r() * cities.length)],
+    })
+  }
+  return rows
+}
+function synthCourierRows(seed = 3) {
+  const r = rng(seed), out = []
+  for (const courier of ['Bluedart', 'Delhivery', 'Ekart', 'Shadowfax']) for (const cod of [false, true]) {
+    const n = 200 + Math.floor(r() * 800), nc = Math.floor(n * 0.97)
+    out.push({ cod, courier, n, nc, l1_den: Math.floor(nc * 0.9), l1_num: Math.floor(nc * 0.7), l2_den: Math.floor(nc * 0.6), l2_num: Math.floor(nc * 0.3), l6_den: Math.floor(nc * 0.8), l6_num: Math.floor(nc * 0.2), l8_den: Math.floor(nc * 0.7), l8_num: Math.floor(nc * 0.5), rto_live: Math.floor(nc * 0.08) })
+  }
+  return out
+}
+
+describe('cuts add up to the totals (same definitions, same matured denominators)', () => {
+  const P = { start: '2026-11-16' }
+  it('warehouse groups add up to the overall orders, processed <= 24 h, OOS-blocked and cancellations', () => {
+    const rows = synthOrders(1500)
+    const all = calcOps(rows, CUT, P), groups = byWarehouse(rows, CUT, P)
+    const sum = f => groups.reduce((s, g) => s + f(g), 0)
+    expect(sum(g => g.orders.value)).toBe(all.OP01.value)
+    expect(sum(g => g.OP05.num)).toBe(all.OP05.num); expect(sum(g => g.OP05.den)).toBe(all.OP05.den)
+    expect(sum(g => g['OP04.2'].value)).toBe(all['OP04.2'].value)
+    expect(sum(g => g.CN01.value)).toBe(all.CN01.value)
+    expect(all.OP05.den).toBeGreaterThan(0); expect(all['OP04.2'].value).toBeGreaterThan(0); expect(all.CN01.value).toBeGreaterThan(0)
+    // every rate equals its numerator over its own denominator
+    for (const g of groups) if (g.OP05.den) expect(g.OP05.value).toBeCloseTo(g.OP05.num / g.OP05.den, 12)
+  })
+  it('a warehouse group uses exactly the totals logic: one group holding every order reproduces the totals', () => {
+    const rows = synthOrders(400, 11).map(o => ({ ...o, wh_city: 'Pune' }))
+    const all = calcOps(rows, CUT, P), g = byWarehouse(rows, CUT, P)
+    expect(g).toHaveLength(1)
+    expect(g[0].OP05).toEqual(all.OP05); expect(g[0]['OP04.2']).toEqual(all['OP04.2']); expect(g[0].CN02).toEqual(all.CN02)
+  })
+  it('warehouse mapping follows api/logistics.js pickup cities; no AWB is its own group', () => {
+    expect(['Delhi', 'GURGAON', 'Haryana', 'Bhiwandi', 'maval', 'Bengaluru', 'Howrah', 'chennai', 'Hyderabad', 'Jaipur', null].map(warehouseOf))
+      .toEqual(['GGN', 'GGN', 'GGN', 'MUM', 'PNQ', 'BLR', 'KOL', 'CHN', 'HYD', 'Other', 'No AWB'])
+  })
+  it('courier counts add up to the totals and rates use the WBR numerators / denominators', () => {
+    const agg = synthCourierRows()
+    const cuts = courierCuts(agg.filter(r => r.courier !== undefined))
+    // the courier query groups by courier only: collapse the synthetic cod split first
+    const byC = {}
+    for (const r of agg) { const o = (byC[r.courier] ||= { courier: r.courier }); for (const [k, v] of Object.entries(r)) if (typeof v === 'number') o[k] = (o[k] || 0) + v }
+    const merged = courierCuts(Object.values(byC))
+    const tot = k => agg.reduce((s, r) => s + r[k], 0)
+    const sum = f => merged.reduce((s, c) => s + f(c), 0)
+    expect(sum(c => c.shipments.value)).toBe(tot('n'))
+    expect(sum(c => c.LG01.num)).toBe(tot('l1_num')); expect(sum(c => c.LG01.den)).toBe(tot('l1_den'))
+    expect(sum(c => c.LG02.num)).toBe(tot('l2_num')); expect(sum(c => c.LG02.den)).toBe(tot('l2_den'))
+    expect(sum(c => c.LG06.num)).toBe(tot('l6_num')); expect(sum(c => c.LG06.den)).toBe(tot('l6_den'))
+    expect(sum(c => c.LG08.num)).toBe(tot('l8_num')); expect(sum(c => c.LG08.den)).toBe(tot('l8_den'))
+    expect(sum(c => c.LG05L.num)).toBe(tot('rto_live')); expect(sum(c => c.LG05L.den)).toBe(tot('nc'))
+    expect(cuts.length).toBe(8)
+    const bc = merged.find(c => c.courier === 'Bluedart')
+    expect(bc.LG01.value).toBeCloseTo(bc.LG01.num / bc.LG01.den, 12)
+  })
+  it('the file rows: shares add to 100%, cost per order stays null', () => {
+    const w = buildMatured({ week: { week: 47, start: 'a', end: 'b' }, label: 'W47', cutoff: 'c', ops: { _byWarehouse: byWarehouse(synthOrders(500), CUT, P) }, logi: { _byCourier: courierCuts(synthCourierRows()) }, ret: {} })
+    expect(w.byWarehouse.reduce((s, x) => s + x.orderSharePct, 0)).toBeCloseTo(100, 9)
+    expect(w.byCourier.reduce((s, x) => s + x.sharePct, 0)).toBeCloseTo(100, 9)
+    expect(w.byCourier.every(c => c.costPerOrder === null)).toBe(true)
+    expect(w.byCourier[0].rtoPct).toBeGreaterThan(0)
+  })
+})
+
+describe('D2C discount % and Flipkart gross', () => {
+  it('d2cDiscountPct = order-weighted mean of the per-order discount %, price-less orders left out', () => {
+    const c = { discountDist: [{ bucket: '0%', totalOrders: 100, avgDiscPct: 0 }, { bucket: '10–20%', totalOrders: 50, avgDiscPct: 15 }, { bucket: '30%+', totalOrders: 50, avgDiscPct: 40 }, { bucket: 'No Price Data', totalOrders: 999, avgDiscPct: 0 }] }
+    expect(d2cDiscountPct(c)).toBeCloseTo((0 * 100 + 15 * 50 + 40 * 50) / 200, 9)
+    expect(d2cDiscountPct({ discountDist: [] })).toBeNull(); expect(d2cDiscountPct(null)).toBeNull()
+    const w = buildWeek({ week: wk, label: 'W49', bq, pnl, customer: c })
+    expect(w.d2cDiscountPct).toBeCloseTo(13.75, 9); expect('discountPct' in w).toBe(false)
+  })
+  it("Flipkart weekly gross is the P&L page's own gross; other channels keep the payload figure; fallback when the P&L failed", () => {
+    const pg = { ...pnl, flipkart: { ...pnl.flipkart, gross: 123456 } }
+    const w = buildWeek({ week: wk, label: 'W49', bq, pnl: pg, customer: null })
+    expect(w.channels.Flipkart.gross).toBe(123456)
+    expect(w.channels.Amazon.gross).toBeCloseTo(300 * 1.18, 9)
+    const f = buildWeek({ week: wk, label: 'W49', bq, pnl: null, customer: null })
+    expect(f.channels.Flipkart.gross).toBeCloseTo(50 * 1.18, 9)
+  })
+})
+
 describe('schema', () => {
   it('every field is a finite number / string / boolean / object / null, and every null has a reason', () => {
     const f = sampleFile(); f.sources.reasons = fillReasons(f)
     expect(validateFile(f)).toEqual([])
     expect(f.sources.reasons['weeks[].channels.Offline Sales.cm2']).toMatch(/CM1 only/)
-    expect(f.sources.reasons['weeks[].discountPct']).toBeTruthy()
+    expect(f.sources.reasons['weeks[].d2cDiscountPct']).toBeTruthy()
     expect(f.sources.reasons['supply.inwardVendors']).toBeTruthy()
   })
   it('a failed source gives nulls with the error as the reason, never a number', () => {
