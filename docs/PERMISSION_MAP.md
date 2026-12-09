@@ -36,6 +36,9 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 | `/api/pulse` | `self` | NavAI: asked person's own permissions are applied inside (api/pulse.js) |
 | `/api/auth-admin` | `self` | Checks the caller itself (open to the login wall by design) |
 | `/api/product-cost` | `admin` | P&L > Product Cost Analysis: decided by body.source, key pnl:product-cost:<source> (pcSpecsFor); Data health lists (action gaps) admin only. The route checks the same itself |
+| `/api/push` | `self` | Web push: subscribe/unsubscribe/prefs/test — route verifies active user itself |
+| `/api/push-admin` | `admin` | Push admin panel: stats, subscribers, trigger send, config — admin only |
+| `/api/push-cron` | `admin` | Push cron sender: called by Vercel Cron (CRON_SECRET) or push-admin trigger — not user-facing |
 
 ### Actions decided by the request body
 
@@ -68,6 +71,7 @@ There is no separate "manage" key in the permission tree for Cost Analytics, and
 | `/ads-data.json` | `overview`, `ads*` | Ads cache |
 | `/alerts-data.json` | `admin` | Raw alerts input, read by /api/alerts (server) only |
 | `/alerts-phase2.json` | `admin` | Raw alerts input, read by /api/alerts (server) only |
+| `/weekly-review.json` | `admin` | Weekly review data file (built weekly-review.yml); no page reads it yet |
 | `/cogs-data.json` | `pnl-channel`, `ads*`, `inventory:cost`, `inventory:inward` | COGS rate card (no page reads it directly any more; /api/cogs-monthly is the source) |
 | `/snd-rates.json` | `pnl-channel` | P&L shipping-and-delivery rates |
 | `/flipkart-snd-ratecard.json` | `pnl-channel` | P&L Flipkart rate card |

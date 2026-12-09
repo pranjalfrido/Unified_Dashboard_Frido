@@ -89,6 +89,8 @@ export const FILE_RULES = [
   // The bell reads /api/alerts, which filters these two per person on the server. The raw files hold every channel.
   [ '/alerts-data.json',                       [ 'admin' ], 'Raw alerts input, read by /api/alerts (server) only' ],
   [ '/alerts-phase2.json',                     [ 'admin' ], 'Raw alerts input, read by /api/alerts (server) only' ],
+  // Weekly review data (profit, ROAS, customers, supply): admin only until PR B adds the overview:weekly-review key.
+  [ '/weekly-review.json',                     [ 'admin' ], 'Weekly review data file (built weekly-review.yml); no page reads it yet' ],
   [ '/cogs-data.json',                         [ PNL, ADS, 'inventory:cost', 'inventory:inward' ], 'COGS rate card (no page reads it directly any more; /api/cogs-monthly is the source)' ],
   [ '/snd-rates.json',                         [ PNL ], 'P&L shipping-and-delivery rates' ],
   [ '/flipkart-snd-ratecard.json',             [ PNL ], 'P&L Flipkart rate card' ],

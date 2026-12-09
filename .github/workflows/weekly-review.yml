@@ -1,0 +1,63 @@
+name: Weekly review data
+
+# Builds public/weekly-review.json (no UI reads it yet). Its own workflow on purpose: the hourly precompute
+# depends on cron-job.org, which stopped firing around 28 Nov. GitHub's own schedule runs this one.
+on:
+  schedule:
+    - cron: '40 1 * * *'     # 01:40 UTC = 07:10 IST every day: late data fills in, Monday's file is ready before 9:00
+  workflow_dispatch:
+
+concurrency:
+  group: weekly-review
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Same secret the precompute workflow uses. Read-only queries only.
+      - name: Write GCP service account key
+        run: echo '${{ secrets.GCP_SA_KEY }}' > sa_key.json
+
+      - name: Build weekly review data
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+        run: node scripts/generate-weekly-review.mjs
+
+      # Commits only public/weekly-review.json, and only if it changed. Explicit path: nothing else is added.
+      - name: Commit and push the data file
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}
+          cp public/weekly-review.json /tmp/weekly-review.json
+          for i in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp /tmp/weekly-review.json public/weekly-review.json
+            git add public/weekly-review.json
+            git diff --cached --quiet && echo "No changes" && exit 0
+            git commit -m "chore: update weekly review data"
+            git push origin main && exit 0
+            echo "push rejected, retrying ($i)"
+            sleep 5
+          done
+          exit 1
