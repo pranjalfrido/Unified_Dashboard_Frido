@@ -1,0 +1,29 @@
+{
+  "_note": "sample targets, to be confirmed by Suraj",
+  "monthlyRevenue": { "2026-12": 620000000 },
+  "cm2PctMin": 10,
+  "roasMin": 5.5,
+  "repeatRevenuePctMin": 35,
+  "supply": { "lowSkusMax": 0 },
+  "fulfilment": {
+    "processed24hPctMin": 95,
+    "stockAvailablePctMin": 98,
+    "fulfilled5dPctMin": 80,
+    "cancellationPctMax": 6,
+    "splitShipmentPctMax": 40,
+    "oosBlockedMax": 150
+  },
+  "logistics": {
+    "deliveredPctMin": 95,
+    "eddBreachPctMax": 8,
+    "rtoPctMax": 5,
+    "ndrPctMax": 12,
+    "picked24hPctMin": 92,
+    "delivered3dPctMin": 78,
+    "firstAttemptPctMin": 85,
+    "reversePickup2dPctMin": 80,
+    "reversePickupCompletedPctMin": 95,
+    "refund1dPctMin": 95,
+    "exchangeDeliveredPctMin": 90
+  }
+}

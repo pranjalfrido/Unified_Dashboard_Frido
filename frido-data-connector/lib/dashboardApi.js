@@ -43,8 +43,9 @@ export const ENDPOINTS = {
   'sales-alloc-data': 'Inventory → Sales allocation pre-computed file',
   'inward-data': 'Inventory → Inward pre-computed file',
   'ads-data': 'Ads pre-computed file',
+  'weekly-review': 'Overview → Weekly review pre-computed file (9 weeks of sales, P&L, ads, customers, supply, fulfilment, logistics; daily/weekly cron)',
 };
-const STATIC_FILES = new Set(Object.keys(ENDPOINTS).filter(k => /^(inv-data-|logistics-data|logistics-cost-data|pnl-data|sales-alloc-data|inward-data|ads-data)/.test(k)));
+const STATIC_FILES = new Set(Object.keys(ENDPOINTS).filter(k => /^(inv-data-|logistics-data|logistics-cost-data|pnl-data|sales-alloc-data|inward-data|ads-data|weekly-review)/.test(k)));
 
 // Params that would change data or bypass the page's read path are refused.
 const BLOCKED_PARAMS = new Set(['action', 'refresh', 'invalidate', '__cubeSqlOnly']);

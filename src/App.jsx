@@ -41,7 +41,8 @@ import PackagingBomPage from './PackagingBomPage.jsx'
 import CourierAllocationPage from './CourierAllocationPage.jsx'
 import CnReceivedPage from './cn/CnReceivedPage.jsx'
 import { supabase } from './supabase.js'
-import { hasPermission, normalizeTabs, productCostSources, PC_KEYS } from './permissionTree.js'
+import { hasPermission, normalizeTabs, productCostSources, PC_KEYS, hasWeeklyReviewAccess, hasOverviewAccess, WEEKLY_REVIEW_KEY } from './permissionTree.js'
+import WeeklyReviewPage from './overview/WeeklyReviewPage.jsx'
 import { wantsSalesData, wantsAlerts, isRefused } from './fetchGate.js'
 import PnLPage from './pnl/PnLPage.jsx'
 import ProductCostPage from './pnl/ProductCostPage.jsx'
@@ -3435,6 +3436,7 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Chan
     if (i.id === 'inventory') return hasInventoryAccess(allowedTabs)
     if (i.id === 'customer') return allowedTabs.includes('customer') || allowedTabs.includes('customer:support')
     if (i.id === 'documents') return hasDocsAccess(allowedTabs)
+    if (i.id === 'overview') return hasOverviewAccess(allowedTabs) || hasWeeklyReviewAccess({ isAdmin: !!profile?.is_admin, tabs: allowedTabs })
     return allowedTabs.includes(i.id)
   }) : allItems
   const dims = [
@@ -3448,11 +3450,11 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Chan
           Overview nav item itself, so a user without Overview access can't jump there via the logo.
           The mark is tinted per theme, so the artwork follows the active palette. */}
       <div
-        onClick={() => { if (!allowedTabs || allowedTabs.includes('overview')) setPage('overview') }}
-        title={(!allowedTabs || allowedTabs.includes('overview')) ? 'Go to Overview' : undefined}
+        onClick={() => { if (hasOverviewAccess(allowedTabs) || hasWeeklyReviewAccess({ isAdmin: !!profile?.is_admin, tabs: allowedTabs })) setPage('overview') }}
+        title={(hasOverviewAccess(allowedTabs) || hasWeeklyReviewAccess({ isAdmin: !!profile?.is_admin, tabs: allowedTabs })) ? 'Go to Overview' : undefined}
         style={{
           display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 6, marginTop: -6,
-          cursor: (!allowedTabs || allowedTabs.includes('overview')) ? 'pointer' : 'default',
+          cursor: (hasOverviewAccess(allowedTabs) || hasWeeklyReviewAccess({ isAdmin: !!profile?.is_admin, tabs: allowedTabs })) ? 'pointer' : 'default',
         }}
       >
         <BrandMark size={42} />
@@ -5048,11 +5050,16 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
   // Live users (admins only): "Live users (N)" in the phone ⋯ menu opens this sheet.
   const [liveOpen, setLiveOpen] = useState(false)
   const liveCount = useLiveCount(isAdmin)
+  // Weekly review: an Overview sub-page at /overview/weekly-review, for admins and people granted overview:weekly-review.
+  const navTo = useNavigate()
+  const topLoc = useLocation()
+  const canWeekly = hasWeeklyReviewAccess({ isAdmin: !!isAdmin, tabs: allowedTabs }), canOverview = hasOverviewAccess(allowedTabs)
+  const onWeekly = page === 'overview' && canWeekly && (topLoc.pathname.startsWith('/overview/weekly-review') || !canOverview)
   const titles = { overview: 'Overview', sales: 'Sales Analytics', pnl: 'P&L Analytics', ads: 'Ads Analytics', intelligence: 'Intelligence', logistics: 'Performance Analytics', 'logistics-cost': 'Cost Analytics', 'courier-allocation': 'Courier Allocation', 'cn-received': 'CN Received', inventory: 'Inventory, Sales & Allocation', customer: 'Customer Intelligence', 'customer-support': 'Customer Support', documents: 'Documents', cogs: 'COGS Ledger', 'logistics-ledger': 'Logistics Bill Ledger', 'logistics-cn': 'Logistics Credit Notes', feedback: 'Feedback' }
   const invTitles = { health: 'Inventory Health', sales: 'Sales & Allocation', inward: 'Inward' }
   const salesChannelLabel = TABS.find(t => t.id === salesActiveTab)?.label || 'Sales Analytics'
   const adsTitle = page === 'ads' ? (adsSelPlatform ? `${adsSelPlatform} Ads Analytics` : 'Overview') : null
-  const pageTitle = page === 'inventory' ? (invTitles[invTab] || titles.inventory) : page === 'sales' ? salesChannelLabel : page === 'ads' ? adsTitle : titles[page]
+  const pageTitle = onWeekly ? 'Weekly review' : page === 'inventory' ? (invTitles[invTab] || titles.inventory) : page === 'sales' ? salesChannelLabel : page === 'ads' ? adsTitle : titles[page]
   // CA1: Segments & RFM use the 12 months up to the end date (not all-time): the picker stays usable.
   const dateBlurred = false
   const bp = useBreakpoint()
@@ -5211,9 +5218,13 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
         chips, activeChip: pnlActiveTab, onChip: id => { if (id !== pnlActiveTab) setPnlActiveTab(id) },
         subTabs, activeSub, onSub })
     }
+    if (onWeekly) {
+      return H({ title: 'Weekly review', menu: canOverview ? { title: 'Weekly review', items: [{ id: 'overview', label: 'Overview', onSelect: () => navTo('/overview') }] } : undefined })
+    }
     if (page === 'overview') {
       // Filter icon + "Filtered:" strip only while a Sales-tab filter (other than the page default) shapes the numbers.
       return H({ title: 'Overview',
+        menu: canWeekly ? { title: 'Overview', items: [{ id: 'weekly', label: 'Weekly review', onSelect: () => navTo('/overview/weekly-review') }] } : undefined,
         date: datePill(filters, setFilters, onRefresh, loading),
         filter: <OverviewFilterButton filters={filters} setFilters={setFilters} />,
         strip: { items: activeSalesFilters(filters), onRemove: key => setFilters(setSalesFilter(key, [])), onClear: () => setFilters(clearAllSalesFilters) } })
@@ -5294,18 +5305,25 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
           </>
         )}
         {page === 'pnl' && pnlActiveTab === 'product-cost' ? <PcCrumb /> : <span className="tnav-title">{pageTitle}</span>}
+        {page === 'overview' && canWeekly && canOverview && (
+          <span className="wr-switch" style={{ display: 'inline-flex', gap: 6, marginLeft: 12 }}>
+            {[['Overview', '/overview', !onWeekly], ['Weekly review', '/overview/weekly-review', onWeekly]].map(([l, to, on]) => (
+              <button key={l} onClick={() => navTo(to)} style={{ border: '1px solid ' + C.border2, background: on ? C.acc : 'transparent', color: on ? C.onAcc : C.t2, borderRadius: 999, padding: '3px 12px', fontSize: 12, cursor: 'pointer', fontFamily: 'var(--font)' }}>{l}</button>
+            ))}
+          </span>
+        )}
       </div>
       {/* Alerts bell — a persistent, global "is the business healthy" indicator, so it lives in
           the top nav (visible on every page, like a notification icon in any standard product
           nav) rather than scrolled inside one page's content, where it used to live only on
           Overview and disappeared the moment you scrolled down or switched tabs. */}
       {/* Phones only (index.css): shown while a Sales-tab filter is shaping the Overview numbers. */}
-      {page === 'overview' && <span className="ov-filter-slot"><OverviewFilterButton filters={filters} setFilters={setFilters} /></span>}
+      {page === 'overview' && !onWeekly && <span className="ov-filter-slot"><OverviewFilterButton filters={filters} setFilters={setFilters} /></span>}
       {/* Admins only: "● N live" next to the alerts / date controls. */}
       <LivePill isAdmin={isAdmin} />
       <FeedbackHeaderButtons />
       <AlertsBell alerts={combinedAlerts} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={userId} onNav={onAlertNav} onOpenNotifSettings={() => setPage('notifications')} />
-      {page !== 'inventory' && page !== 'cogs' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && !(page === 'pnl' && pnlActiveTab === 'product-cost') /* Product Cost Analysis has its own month range */ && (
+      {!onWeekly && page !== 'inventory' && page !== 'cogs' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && !(page === 'pnl' && pnlActiveTab === 'product-cost') /* Product Cost Analysis has its own month range */ && (
         <div className="tnav-right">
           <div style={{ opacity: dateBlurred ? 0.35 : 1, pointerEvents: dateBlurred ? 'none' : 'auto', transition: 'opacity 0.2s', position: 'relative' }} title={dateBlurred ? 'Segments & RFM: the 12 months up to the end date (the start date is not used)' : undefined}>
             <DateRangePicker filters={filters} setFilters={setFilters}
@@ -20572,8 +20590,9 @@ const ADS_KEYS = ['ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ad
 const PNL_KEYS = ['pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline']
 const COST_KEYS = ['logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b']
 const DOCS_KEYS = ['documents:cogs', 'documents:logistics-ledger', 'documents:logistics-cn', 'documents:purchase-ledger', 'documents:packaging-bom']
-const TAB_PRIORITY = ['overview', ...SALES_KEYS, ...ADS_KEYS, ...PNL_KEYS, ...PC_KEYS, 'logistics', ...COST_KEYS, 'inventory', 'inventory:detail', 'inventory:sales', 'inventory:inward', 'customer', 'customer:support', 'documents', ...DOCS_KEYS]
+const TAB_PRIORITY = ['overview', WEEKLY_REVIEW_KEY, ...SALES_KEYS, ...ADS_KEYS, ...PNL_KEYS, ...PC_KEYS, 'logistics', ...COST_KEYS, 'inventory', 'inventory:detail', 'inventory:sales', 'inventory:inward', 'customer', 'customer:support', 'documents', ...DOCS_KEYS]
 const permKeyToPage = {
+  [WEEKLY_REVIEW_KEY]: 'overview',
   'logistics': 'logistics',
   'logistics:cost:all': 'logistics-cost', 'logistics:cost:b2c': 'logistics-cost', 'logistics:cost:b2b': 'logistics-cost',
   'inventory': 'inventory', 'inventory:detail': 'inventory', 'inventory:sales': 'inventory', 'inventory:inward': 'inventory',
@@ -20726,6 +20745,10 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const navAlert = (nav, title) => { if (nav?.page) { goTo(nav.page, nav.sub, nav.sub2, true); setFromAlert(title || null) } }
 
   const { page, sub: urlSub, sub2: urlSub2 } = parseUrl(location.pathname)
+  // Weekly review (Overview > Weekly review): admins, or a person granted overview:weekly-review. Without access the URL shows the
+  // normal Overview; with it but no Overview access, Weekly review is the only Overview page.
+  const canWeeklyReview = hasWeeklyReviewAccess({ isAdmin: !!profile?.is_admin, tabs: allowedTabs })
+  const isWeekly = page === 'overview' && canWeeklyReview && (urlSub === 'weekly-review' || !hasOverviewAccess(allowedTabs))
   const invTab = page === 'inventory' ? (urlSub || 'health') : 'health'
   const setInvTab = (tab) => goTo('inventory', tab)
   const defaultSalesTab = (() => {
@@ -20842,11 +20865,12 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       page === 'packaging-bom' ? hasDocSubAccess(allowedTabs, 'packaging-bom') :
       page === 'documents' ? hasDocsAccess(allowedTabs) :
       page === 'notifications' ? !!session?.user?.id :
+      page === 'overview' ? (hasOverviewAccess(allowedTabs) || canWeeklyReview) :
       !allowedTabs || allowedTabs.includes(page)
     if (allowedTabs?.length && !isPageAllowed) {
       setPage(getDefaultPage())
     }
-  }, [allowedTabs, location.pathname])
+  }, [allowedTabs, location.pathname, canWeeklyReview])
 
   const def = getDefaultDates()
   const [filters, setFilters] = useState(() => takeSnapshot()?.filters || { start: def.start, end: def.end, category: [], subCategory: [], sku: [], subChannel: '', voucher: '', region: [], tier: [], state: [], city: '', channelGroup: [], productAge: '' })
@@ -21236,7 +21260,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       // it (confirmed: zero `salesData.` dereferences in that component) — not a 6th dependency.
       // …and only when this person can open that page with its data (src/fetchGate.js): P&L needs a channel key, so a
       // Product-Cost-only person never sends it (the server would refuse it).
-      if (wantsSalesData(page, { overview: !allowedTabs || allowedTabs.includes('overview'), sales: hasSalesAccess(allowedTabs), ads: hasAdsAccess(allowedTabs), pnl: hasPnlAccess(allowedTabs) })) {
+      // Weekly review reads its own static file only: no /api call (and none of the Overview fetches below).
+      if (!isWeekly && wantsSalesData(page, { overview: !allowedTabs || allowedTabs.includes('overview'), sales: hasSalesAccess(allowedTabs), ads: hasAdsAccess(allowedTabs), pnl: hasPnlAccess(allowedTabs) })) {
         fetchData(start, end, extra)
       }
       // Logistics summary for Overview tab — LIVE query against the page's own selected/maturity-
@@ -21248,7 +21273,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       // Gated to page==='overview' (confirmed 2026-10-19) — this feeds ONLY Overview's logistics
       // tile (setLogisticsData), so it was previously firing on every filter change on every OTHER
       // tab too, for a result nothing there ever reads — same waste as the main fetchData gate above.
-      if (page === 'overview') {
+      if (page === 'overview' && !isWeekly) {
         const logRange = getMaturityAdjustedRange({ start, end })
         setLogisticsRangeLabel(logRange.label || `· ${logRange.start} – ${logRange.end}`)
         // Try static CDN file first (same file the Logistics tab uses) — instant load.
@@ -21281,7 +21306,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
 
       // Overview-only fetches — all fired in parallel, gated behind page==='overview' so
       // filter changes on other tabs don't waste BQ quota on /api/customer.
-      if (page === 'overview') {
+      if (page === 'overview' && !isWeekly) {
         loadView('customer', { start, end }).then(v => v || authFetch(`${API}/api/customer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start, end }) }).then(r => r.ok ? r.json() : null)).catch(() => null)
           .then(custData => { if (custData) setOverviewCustData(custData) })
         // The 45 MB allocation file and the inventory snapshot only feed secondary tiles: read them once the main
@@ -21295,7 +21320,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       }
     }, debounceMs)
     return () => clearTimeout(debounceRef.current)
-  }, [filters.start, filters.end, filters.category, filters.subCategory, filters.sku, filters.subChannel, filters.voucher, filters.region, filters.tier, filters.state, filters.city, filters.country, filters.paymentType, filters.channelGroup, filters.productAge, fetchData, page])
+  }, [filters.start, filters.end, filters.category, filters.subCategory, filters.sku, filters.subChannel, filters.voucher, filters.region, filters.tier, filters.state, filters.city, filters.country, filters.paymentType, filters.channelGroup, filters.productAge, fetchData, page, isWeekly])
 
   // ── Previous-period loaders for the mobile Overview's ▲/▼ (overview/usePrevPeriod.js) ──
   // Each one repeats a request the page already makes, for another date range, and returns the
@@ -21753,8 +21778,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
             >✕</button>
           </div>
         )}
-        {page === 'overview' && <OverviewFilterStrip filters={filters} setFilters={setFilters} />}
-        <LoadingOverlay loading={(loading || fetchPending) && page !== 'inventory' && page !== 'logistics' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'customer' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'ask' && page !== 'scheduled-emails' && page !== 'notifications'} />
+        {page === 'overview' && !isWeekly && <OverviewFilterStrip filters={filters} setFilters={setFilters} />}
+        <LoadingOverlay loading={(loading || fetchPending) && !isWeekly && page !== 'inventory' && page !== 'logistics' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'customer' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'ask' && page !== 'scheduled-emails' && page !== 'notifications'} />
         {error && (
           <div style={{ margin: '12px 16px 0', padding: '10px 13px', borderRadius: 9, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
             <span>⚠ {error}</span>
@@ -21772,7 +21797,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           </div>
         )}
         <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-          {!data && !loading && !fetchPending && !error && page !== 'logistics' && page !== 'customer-support' && page !== 'inventory' && page !== 'documents' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'profile' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'ads' && page !== 'packaging-bom' && page !== 'ask' && (
+          {!data && !loading && !fetchPending && !error && !isWeekly && page !== 'logistics' && page !== 'customer-support' && page !== 'inventory' && page !== 'documents' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'profile' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'ads' && page !== 'packaging-bom' && page !== 'ask' && (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
               <div style={{ width: 64, height: 64, borderRadius: 18, background: C.acl, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>📊</div>
               <div style={{ textAlign: 'center' }}>
@@ -21786,7 +21811,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           )}
           {/* Detail-group status for this page's <DetailGate> sections (staged /api/bq loading). */}
           <DetailPhaseContext.Provider value={detailCtx}>
-          {page === 'overview' && data && (!allowedTabs || allowedTabs.includes('overview')) && (
+          {isWeekly && <div className="page-scroll"><WeeklyReviewPage canReadSalesCut={hasOverviewAccess(allowedTabs) || hasSalesAccess(allowedTabs) || hasAdsAccess(allowedTabs) || hasPnlAccess(allowedTabs)} /></div>}
+          {page === 'overview' && !isWeekly && data && (!allowedTabs || allowedTabs.includes('overview')) && (
             <div className="page-scroll">
               <OverviewPage data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />
             </div>
