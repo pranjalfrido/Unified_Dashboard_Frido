@@ -95,7 +95,9 @@ export async function pnlSummaries({ data, start, end, tabs, callHandler, cogsHa
     try {
       const s = await renderTab(data, tab, start, end)
       const k = s.kpi || {}
-      out[tab] = { cm1Pct: k.cm1Pct ?? null, gmPct: k.gmPct ?? null, cogsPct: k.cogsPct ?? null, sndPct: k.sndPct ?? null, net: s.net ?? null, gross: s.gross ?? null }
+      out[tab] = { cm1Pct: k.cm1Pct ?? null, gmPct: k.gmPct ?? null, cogsPct: k.cogsPct ?? null, sndPct: k.sndPct ?? null, net: s.net ?? null, gross: s.gross ?? null,
+        // CM in rupees and spend (added for scripts/generate-weekly-review.mjs; the alerts ignore them)
+        cm1: k.cm1 ?? null, cm2: k.cm2 ?? null, spend: k.spend ?? null }
     } catch (e) { out[tab] = { error: e.message } }
   }
   rmSync(WORK, { recursive: true, force: true })
