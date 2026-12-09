@@ -70,6 +70,22 @@ function baseSql(fixes) {
 WITH raw AS (
   SELECT
     payment_mode = 'COD' AS cod,
+    -- weekly review: courier cut, same grouping as api/logistics.js courier_group (Delhivery NDD is not split out here)
+    CASE
+      WHEN LOWER(courier_partner) LIKE '%bluedart%' THEN 'Bluedart'
+      WHEN LOWER(courier_partner) LIKE '%ekart%' THEN 'Ekart'
+      WHEN LOWER(courier_partner) LIKE '%elastic%' THEN 'ElasticRun'
+      WHEN LOWER(courier_partner) LIKE '%delhivery%' THEN 'Delhivery'
+      WHEN LOWER(courier_partner) LIKE '%safexpress%' THEN 'Safexpress'
+      WHEN LOWER(courier_partner) LIKE '%shadowfax%' THEN 'Shadowfax'
+      WHEN LOWER(courier_partner) LIKE '%shiprocket%' THEN 'Shiprocket'
+      WHEN LOWER(courier_partner) LIKE '%sky air%' OR LOWER(courier_partner) LIKE '%skye air%' THEN 'Skye Air'
+      WHEN LOWER(courier_partner) LIKE '%swift%' THEN 'Swift'
+      WHEN LOWER(courier_partner) LIKE '%urbane bolt%' OR LOWER(courier_partner) LIKE '%urbanbolt%' THEN 'Urbane Bolt'
+      WHEN LOWER(courier_partner) LIKE '%wareiq%' THEN 'WareIQ'
+      WHEN LOWER(courier_partner) LIKE '%zippee%' THEN 'Zippee'
+      ELSE IFNULL(courier_partner, 'Unknown')
+    END AS courier,
     IFNULL(clickpost_unified_status, '') = 'Cancelled' AS canc,
     IFNULL(clickpost_unified_status, '') = 'Lost' AS lost,
     TIMESTAMP(created_at) AS cr,
@@ -102,8 +118,9 @@ WITH raw AS (
 )`
 }
 
-const aggSql = (fixes) => `${baseSql(fixes)}
-SELECT cod,
+// key = the column the counts are grouped by: 'cod' (the WBR's own split) or 'courier' (weekly review).
+const aggSql = (fixes, key = 'cod') => `${baseSql(fixes)}
+SELECT ${key},
   COUNT(*) AS n,
   COUNTIF(NOT canc) AS nc,
   -- LG12 delivered by the cut-off
@@ -151,7 +168,7 @@ SELECT cod,
   COUNTIF(f2 IS NOT NULL) + 0 AS ndr_attempts2_only,
   COUNTIF(pk < cr) AS neg_ship_tat
 FROM s
-GROUP BY cod`
+GROUP BY ${key}`
 
 // Negative created->pickup / pickup->delivery durations (bad pickup dates; 3 rows in the 4-wk
 // window, one of -1,414 h) are dropped: with them the 4-wk LG03 avg is 10.38 (-0.13% vs the
@@ -180,7 +197,7 @@ function tatStats(arr) {
 export async function compute(p, opts = {}) {
   const fixes = !!opts.fixes
   const params = { start: p.start, end: p.end, cutoff: p.cutoff }
-  const [agg, tat] = await Promise.all([q(aggSql(fixes), params), q(tatSql(fixes), params)])
+  const [agg, tat, aggCourier] = await Promise.all([q(aggSql(fixes), params), q(tatSql(fixes), params), q(aggSql(fixes, 'courier'), params)])
 
   const zero = () => Object.fromEntries(Object.keys(agg[0] || {}).filter((k) => k !== 'cod').map((k) => [k, 0]))
   const cod = { ...zero(), ...(agg.find((r) => r.cod === true) || {}) }
@@ -248,5 +265,26 @@ export async function compute(p, opts = {}) {
   out['LG11.1'] = rate(all.l11_1_num, all.l11_den, share(all.l11_den, all.ndr))
 
   out._diag = { ndr_gap_1att_rto: all.ndr_gap_1att_rto, fasr_with_failure: all.fasr_with_failure, ndr_attempts2_only: all.ndr_attempts2_only, neg_ship_tat: all.neg_ship_tat }
+  out._byCourier = courierCuts(aggCourier)
   return out
+}
+
+// ---- Weekly review addition: the same counts cut by courier ---------------------------------------------------
+// The counts come from the same SQL as the overall numbers (grouped by courier instead of payment mode), so the
+// couriers add up to the totals. Rates use the very same numerators and denominators as the WBR rows:
+//   picked <= 24 h = LG01 (l1_num / l1_den)      delivered in 3 days = LG02 (l2_num / l2_den)
+//   EDD breach     = LG06 (l6_num / l6_den)      first attempt       = LG08 (l8_num / l8_den)
+//   RTO %          = LG05L (rto_live / nc)
+export function courierCuts(rows) {
+  return (rows || []).map((r) => {
+    const n = (k) => Number(r[k] || 0)
+    return {
+      courier: r.courier, shipments: count(n('n')),
+      LG01: rate(n('l1_num'), n('l1_den'), share(n('l1_den'), n('nc'))),
+      LG02: rate(n('l2_num'), n('l2_den'), share(n('l2_den'), n('nc'))),
+      LG06: rate(n('l6_num'), n('l6_den'), share(n('l6_den'), n('nc'))),
+      LG08: rate(n('l8_num'), n('l8_den'), null),
+      LG05L: rate(n('rto_live'), n('nc'), null),
+    }
+  }).sort((a, b) => b.shipments.value - a.shipments.value)
 }

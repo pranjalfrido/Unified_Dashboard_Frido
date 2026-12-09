@@ -23,3 +23,10 @@ Overview's `overallRoas`. Excess = SKU DOI > 45 days, value of units beyond 45 d
 fallback estimate is flagged (intentional).
 
 Check after a run: `node scripts/weekly-review/cross-check.mjs [--wbr path/to/wbr_..json]`.
+
+## PR A2 additions
+
+- `matured[].byCourier` (picked ≤24 h, delivered in 3 days, EDD breach, first attempt, RTO %) and `matured[].byWarehouse` (processed ≤24 h, OOS-blocked, cancel %) use the same WBR definitions and matured denominators as the overall numbers. Counts add up to the totals (tested). Warehouse = pickup city of the order's first AWB (api/logistics.js mapping); orders with no AWB are grouped as `No AWB`.
+- `weeks[].d2cDiscountPct` (renamed from `discountPct`): D2C only, orders-weighted mean of the customer tab's per-order discount % (Σ Discount ÷ Σ Listing_Price), "No Price Data" bucket skipped.
+- Cost per order stays null: freight is invoiced monthly.
+- Flipkart weekly gross = the P&L page's gross for the same date range (falls back to the sales payload if the P&L step fails).

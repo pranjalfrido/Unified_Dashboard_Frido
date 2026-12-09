@@ -21,7 +21,6 @@ import { dirname, join } from 'path'
 import bqHandler from '../api/bq.js'
 import cogsHandler from '../api/cogs-monthly.js'
 import customerHandler from '../api/customer.js'
-import logisticsHandler from '../api/logistics.js'
 import salesAllocation from '../api/sales-allocation.js'
 import { buildOos } from '../api/inventory-oos.js'
 import { pnlSummaries } from './alerts-phase2/pnl-headless.mjs'
@@ -30,7 +29,7 @@ import * as logistics from './weekly-review/wbr/logistics.mjs'
 import * as returns from './weekly-review/wbr/returns.mjs'
 import * as support from './weekly-review/wbr/support.mjs'
 import { todayIST, nowIST, reviewWeek, maturedWeek, weeksEndingAt, lastYearWeek, label } from './weekly-review/weeks.mjs'
-import { buildWeek, buildLastYear, buildMatured, courierRows, warehouseRows, buildSupport, buildSupply, fillReasons, validateFile, PNL_TABS } from './weekly-review/assemble.mjs'
+import { buildWeek, buildLastYear, buildMatured, buildSupport, buildSupply, fillReasons, validateFile, PNL_TABS } from './weekly-review/assemble.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(ROOT, 'public', 'weekly-review.json')
@@ -82,7 +81,13 @@ for (const w of weeks) {
   weekRecords.push(buildWeek({ week: w, label: label(w), bq: bq.ok || null, pnl, customer: cu.ok || null, errors }))
   if (bq.ok) bq.ok = null // free the large payload
 }
-stamp('weeks', { start: weeks[0].start, end: review.end, computedAt: NOW.toISOString() })
+stamp('weeks', {
+  start: weeks[0].start, end: review.end, computedAt: NOW.toISOString(),
+  definitions: {
+    d2cDiscountPct: "D2C only. The Customer tab's per-order discount % (total Discount / total Listing_Price on the Shopify order, api/customer.js discountDist), averaged over the week's D2C orders that have price data",
+    flipkartGross: "Flipkart channel gross is the P&L page's own gross for the week (headless P&L); the sales payload channel total also includes estimated days for Flipkart's late reports. Falls back to the payload total only if the P&L step failed. Other channels use the payload total, which equals the page's",
+  },
+})
 
 // ── lastYear[] (gross + orders only, phase 'fast') ──────────────────────────────────────────────────────
 const lastYear = []
@@ -105,15 +110,12 @@ for (const w of maturedWeeks) {
     const orders = { all: o.ok.OP01.value, cod: o.ok['OP01.1'].value, prepaid: o.ok['OP01.2'].value }
     r = await run(`wbr returns ${w.start}`, () => returns.compute(period, { ...opts, orders, shipments: l.ok.LG00.value }))
   }
-  const c = await run(`courier ${w.start}`, () => callHandler(logisticsHandler, { shipmentType: 'forward', start: w.start, end: w.end }))
-  const wh = await run(`warehouse ${w.start}`, () => callHandler(salesAllocation, { start: w.start, end: w.end }))
   maturedRecords.push(buildMatured({
     week: w, label: label(w), cutoff: CUTOFF, ops: o.ok, logi: l.ok, ret: r.ok,
-    courier: c.ok ? courierRows(c.ok) : null, warehouse: wh.ok ? warehouseRows(wh.ok) : null,
-    errors: { ops: o.err, logistics: l.err, returns: r.err, courier: c.err, warehouse: wh.err },
+    errors: { ops: o.err, logistics: l.err, returns: r.err },
   }))
 }
-stamp('matured', { definitions: 'WBR modules (scripts/weekly-review/wbr), fixes=true, cut-off ' + CUTOFF + ' IST', computedAt: NOW.toISOString() })
+stamp('matured', { definitions: 'WBR modules (scripts/weekly-review/wbr), fixes=true, cut-off ' + CUTOFF + ' IST. byCourier: courier_partner grouped as api/logistics.js (Delhivery NDD not split), same counts and denominators as the totals. byWarehouse: pickup city of the order\'s first AWB mapped to location codes; orders with no AWB are the "No AWB" group', computedAt: NOW.toISOString() })
 
 // ── support (review week, WBR) ─────────────────────────────────────────────────────────────────────────
 let supportBlock
