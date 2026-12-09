@@ -4,7 +4,7 @@ import { loadDataFile } from '../dataCache.js'
 import targets from './weeklyReviewTargets.json'
 import {
   todayIST, reviewWeek, weekOf, addDays, rangeLabel, monthName, daysInMonth, paceCalc, statusVs, growth,
-  buildDaily, weekFigures, availableWeeks, buildAdsDaily, weekSpend, PNL_CHANNELS, REVENUE_ONLY_CHANNELS, QUICK_COM,
+  buildDaily, weekFigures, availableWeeks, buildAdsDaily, weekSpend, buildExcDaily, weekExc, overviewRoas, PNL_CHANNELS, REVENUE_ONLY_CHANNELS, QUICK_COM,
 } from './weeklyReviewLib.js'
 
 // Weekly review (PR 1): header, hero, month target, scorecard, Sales & profit, Marketing & customers.
@@ -88,6 +88,7 @@ export default function WeeklyReviewPage() {
   const today = todayIST()
   const daily = useMemo(() => buildDaily([files.cur, files.last]), [files.cur, files.last])
   const adsDaily = useMemo(() => buildAdsDaily(files.ads), [files.ads])
+  const excDaily = useMemo(() => buildExcDaily(files.ads), [files.ads])
   const latest = reviewWeek(today)
   const weeks = useMemo(() => availableWeeks(daily, latest.monday), [daily, latest.monday])
   const wk = weeks.find(w => w.monday === mondaySel) || weeks[weeks.length - 1] || null
@@ -127,19 +128,22 @@ export default function WeeklyReviewPage() {
   // Marketing
   const sp = weekSpend(adsDaily, wk)
   const spPrev = weekSpend(adsDaily, prevWk)
-  const roas = sp && F.gross != null && sp.total > 0 ? F.gross / sp.total : null
-  const roasPrev = spPrev && P.gross != null && spPrev.total > 0 ? P.gross / spPrev.total : null
+  const exc = weekExc(excDaily, wk)
+  const excPrev = weekExc(excDaily, prevWk)
+  const roas = sp ? overviewRoas(exc, sp.total) : null
+  const roasPrev = spPrev ? overviewRoas(excPrev, spPrev.total) : null
   const plat = (label, keys, chs) => {
-    if (!sp) return { label, spend: null, roas: null }
+    if (!sp || !exc) return { label, spend: null, roas: null }
     const spend = keys.reduce((s, k) => s + (sp.by[k] || 0), 0)
-    const rev = chs.reduce((s, k) => s + (F.channels[k] ?? NaN), 0)
-    return { label, spend, roas: spend > 0 && Number.isFinite(rev) ? rev / spend : null }
+    const rev = chs.reduce((s, k) => s + (exc[k] || 0), 0)
+    return { label, spend, roas: spend > 0 ? rev / spend : null }
   }
   const platforms = [
     plat('Meta + Google', ['Meta', 'Google'], ['Shopify']),
     plat('Amazon', ['Amazon'], ['Amazon']),
     plat('Flipkart', ['Flipkart'], ['Flipkart']),
     plat('Quick-com + others', QUICK_COM, QUICK_COM),
+    plat('Myntra', ['Myntra'], ['Myntra']),
   ]
 
   const st = {
@@ -296,7 +300,7 @@ export default function WeeklyReviewPage() {
           <div className="wr-card">
             <div className="wr-stats" style={{ gridTemplateColumns: 'repeat(3,1fr)', marginTop: 0 }}>
               <div className="wr-stat"><b><Val v={sp ? fmt(sp.total) : null} soon={false} /></b><span>Ad spend</span></div>
-              <div className="wr-stat"><b><Val v={roas != null ? `${roas.toFixed(1)}x` : null} soon={false} /></b><span>ROAS (gross sales {'÷'} ad spend)</span></div>
+              <div className="wr-stat"><b><Val v={roas != null ? `${roas.toFixed(1)}x` : null} soon={false} /></b><span>ROAS (sales ex-GST {'÷'} ad spend)</span></div>
               <div className="wr-stat"><b><Dash /> <Soon /></b><span>CAC</span></div>
             </div>
             <div className="wr-muted" style={{ fontSize: 11, margin: '6px 0' }}>{sp && spPrev ? <>Last week: spend {fmt(spPrev.total)}, ROAS {roasPrev != null ? `${roasPrev.toFixed(1)}x` : '—'}</> : null}</div>

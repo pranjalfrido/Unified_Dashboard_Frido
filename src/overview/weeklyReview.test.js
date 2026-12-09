@@ -85,3 +85,27 @@ describe('weekly sums from daily files', () => {
     expect(addDays('2026-11-30', 7)).toBe('2026-12-07')
   })
 })
+
+describe('weekly ROAS = Overview formula', () => {
+  it('W49 from the real ads file equals sum of ex-GST sales of the 7 Overview channels / total ad spend', async () => {
+    const fs = await import('node:fs')
+    const { buildExcDaily, weekExc, overviewRoas, buildAdsDaily, weekSpend, weekOf } = await import('./weeklyReviewLib.js')
+    const ads = JSON.parse(fs.readFileSync(new URL('../../public/ads-data.json', import.meta.url), 'utf8'))
+    const wk = weekOf('2026-11-30')
+    const inWeek = d => d >= wk.monday && d <= wk.sunday
+    // Independent computation straight from the raw rows, using the Overview's channel list.
+    let sales = 0
+    for (const ch of ['Amazon', 'Blinkit', 'Zepto', 'Instamart', 'Myntra', 'Flipkart']) for (const [d, v] of Object.entries(ads.ads.channelDailyExcRev[ch] || {})) if (inWeek(d)) sales += v
+    for (const r of ads.ads.salesDailyByCategory) if (r.platform === 'Shopify' && inWeek(r.date)) sales += r.revenue
+    const spend = ads.ads.daily.filter(r => inWeek(r.date)).reduce((s, r) => s + r.spend, 0)
+    const sp = weekSpend(buildAdsDaily(ads), wk)
+    expect(sp.total).toBeCloseTo(spend, 0)
+    const roas = overviewRoas(weekExc(buildExcDaily(ads), wk), sp.total)
+    expect(roas).toBeCloseTo(sales / spend, 8)
+    expect(roas).toBeGreaterThan(1)
+  })
+  it('ignores channels the Overview does not count (CRED, EBO)', async () => {
+    const { overviewRoas } = await import('./weeklyReviewLib.js')
+    expect(overviewRoas({ Shopify: 100, Amazon: 100, CRED: 999, EBO: 999 }, 50)).toBe(4)
+  })
+})

@@ -159,7 +159,31 @@ export function weekSpend(adsDaily, wk) {
   return { total, by }
 }
 
-export const QUICK_COM = ['Blinkit', 'Zepto', 'Instamart', 'Myntra']
+export const QUICK_COM = ['Blinkit', 'Zepto', 'Instamart']
+
+// Overview ROAS (src/App.jsx OverviewPage: overallRoas): ex-GST sales of D2C + Amazon + Blinkit + Zepto +
+// Instamart + Myntra + Flipkart, divided by total ad spend of all platforms.
+export const ROAS_CHANNELS = ['Shopify', 'Amazon', 'Blinkit', 'Zepto', 'Instamart', 'Myntra', 'Flipkart']
+
+// Ex-GST sales per day per channel from ads-data.json: channelDailyExcRev {ch: {date: v}} for the marketplaces,
+// salesDailyByCategory rows (platform 'Shopify') for D2C.
+export function buildExcDaily(adsFile) {
+  const out = {}
+  const put = (d, ch, v) => { (out[d] || (out[d] = {}))[ch] = (out[d][ch] || 0) + (Number(v) || 0) }
+  for (const [ch, byDate] of Object.entries(adsFile?.ads?.channelDailyExcRev || {})) for (const [d, v] of Object.entries(byDate || {})) put(d, ch, v)
+  for (const r of adsFile?.ads?.salesDailyByCategory || []) if (r?.platform === 'Shopify') put(r.date, 'Shopify', r.revenue)
+  return out
+}
+export function weekExc(excDaily, wk) {
+  if (!wk.days.every(d => excDaily[d])) return null
+  const by = {}
+  for (const d of wk.days) for (const [ch, v] of Object.entries(excDaily[d])) by[ch] = (by[ch] || 0) + v
+  return by
+}
+export function overviewRoas(excByChannel, totalSpend) {
+  if (!excByChannel || !(totalSpend > 0)) return null
+  return ROAS_CHANNELS.reduce((s, k) => s + (excByChannel[k] || 0), 0) / totalSpend
+}
 
 // Week list for the picker: every complete week whose 7 days are in the revenue series, newest last.
 export function availableWeeks(daily, latestMonday) {
