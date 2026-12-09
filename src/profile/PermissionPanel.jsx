@@ -1,4 +1,4 @@
-import { PERMISSION_TREE, getAllLeafKeys } from '../permissionTree.js'
+import { PERMISSION_TREE, getAllLeafKeys, selectAllKeys } from '../permissionTree.js'
 import { PULSE_WHITELIST } from './profileShared.js'
 
 function PermChip({ node, tabs, setTabs }) {
@@ -20,11 +20,13 @@ function PermChip({ node, tabs, setTabs }) {
 
 function PermGroup({ node, tabs, setTabs, isNested = false }) {
   const allLeaves = getAllLeafKeys(node)
-  const allSel = allLeaves.every(k => tabs.includes(k))
+  // "Select all" grants every chip except the explicit-only ones (Overview > Weekly review); "Remove all" clears them too.
+  const grantable = selectAllKeys(node)
+  const allSel = grantable.length > 0 && grantable.every(k => tabs.includes(k))
   const someSel = !allSel && allLeaves.some(k => tabs.includes(k))
   const toggle = () => {
     if (allSel) setTabs(prev => prev.filter(k => !allLeaves.includes(k)))
-    else setTabs(prev => [...prev.filter(k => !allLeaves.includes(k)), ...allLeaves])
+    else setTabs(prev => [...prev.filter(k => !grantable.includes(k)), ...grantable])
   }
   return (
     <div style={{ background: isNested ? 'transparent' : '#F7F5EF', border: isNested ? 'none' : '1px solid #E7E3D8', borderRadius: isNested ? 0 : 10, padding: isNested ? '6px 0 0 0' : '10px 12px' }}>
@@ -33,10 +35,10 @@ function PermGroup({ node, tabs, setTabs, isNested = false }) {
           color: someSel ? '#4B7C5E' : allSel ? '#1E2321' : '#9BA5A1' }}>
           {node.label}
         </span>
-        <button type="button" onClick={toggle}
+        {grantable.length > 0 && <button type="button" onClick={toggle}
           style={{ fontSize: 10, fontWeight: 600, color: allSel ? '#E24B4A' : '#4B7C5E', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline', fontFamily: 'inherit' }}>
           {allSel ? 'Remove all' : 'Select all'}
-        </button>
+        </button>}
       </div>
       {(() => {
         // Collect consecutive leaves into chip rows, preserving original child order
