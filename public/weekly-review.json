@@ -1,0 +1,3498 @@
+{
+ "asOf": "2026-12-09T10:23:05.008Z",
+ "today": "2026-12-09",
+ "reviewWeek": {
+  "week": 49,
+  "start": "2026-11-30",
+  "end": "2026-12-06",
+  "label": "W49 (30 Nov–6 Dec)"
+ },
+ "maturedWeek": {
+  "week": 47,
+  "start": "2026-11-16",
+  "end": "2026-11-22",
+  "label": "W47 (16–22 Nov)"
+ },
+ "weeks": [
+  {
+   "week": 41,
+   "start": "2026-10-05",
+   "end": "2026-10-11",
+   "label": "W41 (5–11 Oct)",
+   "gross": 173630059.8999995,
+   "net": 127924775.33586454,
+   "orders": 74878,
+   "aov": 2318.839444162498,
+   "discountPct": null,
+   "channels": {
+    "D2C": {
+     "gross": 60410089.13999946,
+     "net": 43810549.242303185,
+     "orders": 33884,
+     "cm1": 21827796.562453628,
+     "cm2": 6923667.076184183
+    },
+    "Amazon": {
+     "gross": 61727458.08,
+     "net": 47969436.295464195,
+     "orders": 26058,
+     "cm1": 11042823.023681786,
+     "cm2": 4821841.613681787
+    },
+    "Flipkart": {
+     "gross": 9917497.170000002,
+     "net": 5944344.498962875,
+     "orders": 7476,
+     "cm1": 1584271.4989641726,
+     "cm2": -130655.93103582738
+    },
+    "Blinkit": {
+     "gross": 4174051.279999991,
+     "net": 3570636,
+     "orders": 1724,
+     "cm1": 391190.98399999976,
+     "cm2": 270464.8139999997
+    },
+    "Instamart": {
+     "gross": 579642.3299999998,
+     "net": 492093,
+     "orders": 414,
+     "cm1": 117813.13089999996,
+     "cm2": 86674.47139999997
+    },
+    "Zepto": {
+     "gross": 315944.99000000005,
+     "net": 271836,
+     "orders": 187,
+     "cm1": 61176.02690000001,
+     "cm2": 1689.0269000000117
+    },
+    "Offline Sales": {
+     "gross": 23888518.099999998,
+     "net": 16146272.241158234,
+     "orders": 152,
+     "cm1": 4933025.114801829,
+     "cm2": null
+    },
+    "EBO": {
+     "gross": 7165335.930000001,
+     "net": 5742709.678428129,
+     "orders": 1589,
+     "cm1": null,
+     "cm2": null
+    },
+    "CRED": {
+     "gross": 133419,
+     "net": 116800.31417354352,
+     "orders": 138,
+     "cm1": null,
+     "cm2": null
+    },
+    "Firstcry": {
+     "gross": 19453.69,
+     "net": 17618.9,
+     "orders": 14,
+     "cm1": null,
+     "cm2": null
+    },
+    "Myntra": {
+     "gross": 5297211.84,
+     "net": 3814219.7475562845,
+     "orders": 3289,
+     "cm1": null,
+     "cm2": null
+    },
+    "International": {
+     "gross": 59,
+     "net": 50,
+     "orders": 1,
+     "cm1": null,
+     "cm2": null
+    }
+   },
+   "totals": {
+    "cm1Net": 118205167.27788849,
+    "cm1": 39958096.34170142,
+    "cm1Pct": 33.80401826915396,
+    "cm2Net": 102058895.03673026,
+    "cm2": 11973681.071130142,
+    "cm2Pct": 11.732128852483559
+   },
+   "d2cCm2Pct": 15.803652763838748,
+   "ads": {
+    "spend": 22276927,
+    "spendByPlatform": {
+     "Meta": 13302896,
+     "Amazon": 6220981,
+     "Flipkart": 1714927,
+     "Myntra": 621075,
+     "Google": 205288,
+     "Blinkit": 120726,
+     "Zepto": 59487,
+     "Instamart": 31547
+    },
+    "roas": 5.650951817995329,
+    "roasByPlatform": {
+     "Meta + Google": 3.964636781672446,
+     "Amazon": 8.746439915183796,
+     "Flipkart": 5.183111537692274,
+     "Quick-com + others": 20.469246033245188,
+     "Myntra": 7.561302580203679
+    },
+    "spendByGroup": {
+     "Meta + Google": 13508184,
+     "Amazon": 6220981,
+     "Flipkart": 1714927,
+     "Quick-com + others": 211760,
+     "Myntra": 621075
+    },
+    "cac": 754.8181076672105
+   },
+   "customers": {
+    "newCustomers": 20842,
+    "repeatRevenuePct": 42.20330103878847,
+    "repeatCustomersPct": 35.70260681783125
+   },
+   "cirPct": 2.1731686795323237,
+   "exchangePct": 2.311240716216563
+  },
+  {
+   "week": 42,
+   "start": "2026-10-12",
+   "end": "2026-10-18",
+   "label": "W42 (12–18 Oct)",
+   "gross": 170760555.85000017,
+   "net": 125910141.03078094,
+   "orders": 81416,
+   "aov": 2097.3832643460764,
+   "discountPct": null,
+   "channels": {
+    "D2C": {
+     "gross": 80948591.77999961,
+     "net": 57447742.738630444,
+     "orders": 43198,
+     "cm1": 28530123.785887983,
+     "cm2": 6807987.535147026
+    },
+    "Amazon": {
+     "gross": 52178566.239999995,
+     "net": 39678083.4876125,
+     "orders": 23056,
+     "cm1": 8934607.942586368,
+     "cm2": 4752250.252586367
+    },
+    "Flipkart": {
+     "gross": 9202022.240000002,
+     "net": 5504993.994391,
+     "orders": 7489,
+     "cm1": 1502018.1674356319,
+     "cm2": 710023.8174356327
+    },
+    "Blinkit": {
+     "gross": 4352397.099999991,
+     "net": 3721760,
+     "orders": 1833,
+     "cm1": 409235.54799999984,
+     "cm2": 288006.9579999998
+    },
+    "Instamart": {
+     "gross": 561452.83,
+     "net": 479243,
+     "orders": 388,
+     "cm1": 113746.9166,
+     "cm2": 81965.61009999999
+    },
+    "Zepto": {
+     "gross": 362463.8800000001,
+     "net": 315433,
+     "orders": 249,
+     "cm1": 75378.58719999998,
+     "cm2": 10535.587199999987
+    },
+    "Offline Sales": {
+     "gross": 10691383.960000003,
+     "net": 8706639.502712764,
+     "orders": 118,
+     "cm1": 3494180.343017442,
+     "cm2": null
+    },
+    "EBO": {
+     "gross": 7325361.66,
+     "net": 6153196.533325456,
+     "orders": 1678,
+     "cm1": null,
+     "cm2": null
+    },
+    "CRED": {
+     "gross": 327100,
+     "net": 299942.8340150413,
+     "orders": 259,
+     "cm1": null,
+     "cm2": null
+    },
+    "Firstcry": {
+     "gross": 17207.12,
+     "net": 15085.37,
+     "orders": 15,
+     "cm1": null,
+     "cm2": null
+    },
+    "Myntra": {
+     "gross": 4794009.97,
+     "net": 3566079.445209681,
+     "orders": 3186,
+     "cm1": null,
+     "cm2": null
+    },
+    "International": {
+     "gross": null,
+     "net": null,
+     "orders": null,
+     "cm1": null,
+     "cm2": null
+    }
+   },
+   "totals": {
+    "cm1Net": 115853895.72334671,
+    "cm1": 43059291.29072742,
+    "cm1Pct": 37.16689112772767,
+    "cm2Net": 107147256.22063394,
+    "cm2": 12650769.760469027,
+    "cm2Pct": 11.806900341357316
+   },
+   "d2cCm2Pct": 11.850748542238247,
+   "ads": {
+    "spend": 25527356,
+    "spendByPlatform": {
+     "Meta": 19701838,
+     "Amazon": 4182358,
+     "Flipkart": 791994,
+     "Myntra": 426287,
+     "Google": 206444,
+     "Blinkit": 121229,
+     "Zepto": 65084,
+     "Instamart": 32122
+    },
+    "roas": 5.290081005255625,
+    "roasByPlatform": {
+     "Meta + Google": 3.612285604051531,
+     "Amazon": 11.014103962405896,
+     "Flipkart": 10.499063010578372,
+     "Quick-com + others": 20.67633799528464,
+     "Myntra": 9.924825293757491
+    },
+    "spendByGroup": {
+     "Meta + Google": 19908282,
+     "Amazon": 4182358,
+     "Flipkart": 791994,
+     "Quick-com + others": 218435,
+     "Myntra": 426287
+    },
+    "cac": 836.5910791910792
+   },
+   "customers": {
+    "newCustomers": 26455,
+    "repeatRevenuePct": 41.496302326022686,
+    "repeatCustomersPct": 35.97531461761859
+   },
+   "cirPct": 3.118578581272509,
+   "exchangePct": 3.141924675340647
+  },
+  {
+   "week": 43,
+   "start": "2026-10-19",
+   "end": "2026-10-25",
+   "label": "W43 (19–25 Oct)",
+   "gross": 169327016.1400005,
+   "net": 124715530.08897732,
+   "orders": 78271,
+   "aov": 2163.3429512846456,
+   "discountPct": null,
+   "channels": {
+    "D2C": {
+     "gross": 83940431.54999942,
+     "net": 59692637.846195854,
+     "orders": 44723,
+     "cm1": 29715633.36990278,
+     "cm2": 7795545.632171225
+    },
+    "Amazon": {
+     "gross": 45931554.71,
+     "net": 33650204.19927229,
+     "orders": 20874,
+     "cm1": 7723432.288983915,
+     "cm2": 3788041.918983917
+    },
+    "Flipkart": {
+     "gross": 5726226.38,
+     "net": 3238279.5626671426,
+     "orders": 4771,
+     "cm1": 877772.0409514505,
+     "cm2": 433181.2209514507
+    },
+    "Blinkit": {
+     "gross": 5025313.729999991,
+     "net": 4300922,
+     "orders": 1918,
+     "cm1": 475377.3159999994,
+     "cm2": 354455.8359999994
+    },
+    "Instamart": {
+     "gross": 375391.5599999999,
+     "net": 318766,
+     "orders": 272,
+     "cm1": 73339.90759999999,
+     "cm2": 42873.11259999999
+    },
+    "Zepto": {
+     "gross": 549764.8000000003,
+     "net": 476553,
+     "orders": 345,
+     "cm1": 114462.2834,
+     "cm2": 59872.28339999999
+    },
+    "Offline Sales": {
+     "gross": 13749308.99,
+     "net": 11927098.712152885,
+     "orders": 161,
+     "cm1": 5585692.738333574,
+     "cm2": null
+    },
+    "EBO": {
+     "gross": 9077126,
+     "net": 7276143.353701071,
+     "orders": 2031,
+     "cm1": null,
+     "cm2": null
+    },
+    "CRED": {
+     "gross": 728680,
+     "net": 648397.9002111208,
+     "orders": 512,
+     "cm1": null,
+     "cm2": null
+    },
+    "Firstcry": {
+     "gross": 11757.14,
+     "net": 10784.81,
+     "orders": 7,
+     "cm1": null,
+     "cm2": null
+    },
+    "Myntra": {
+     "gross": 4211461,
+     "net": 3175476.2919153236,
+     "orders": 2683,
+     "cm1": null,
+     "cm2": null
+    },
+    "International": {
+     "gross": null,
+     "net": null,
+     "orders": null,
+     "cm1": null,
+     "cm2": null
+    }
+   },
+   "totals": {
+    "cm1Net": 113604461.32028818,
+    "cm1": 44565709.94517172,
+    "cm1Pct": 39.22883787065931,
+    "cm2Net": 101677362.6081353,
+    "cm2": 12473970.004106592,
+    "cm2Pct": 12.268188005801537
+   },
+   "d2cCm2Pct": 13.059475864104447,
+   "ads": {
+    "spend": 24835112,
+    "spendByPlatform": {
+     "Meta": 19845098,
+     "Amazon": 3935390,
+     "Flipkart": 444591,
+     "Myntra": 209891,
+     "Google": 193634,
+     "Blinkit": 120921,
+     "Zepto": 54832,
+     "Instamart": 30755
+    },
+    "roas": 5.208503889976337,
+    "roasByPlatform": {
+     "Meta + Google": 3.7255021954481955,
+     "Amazon": 10.32921477668033,
+     "Flipkart": 11.76071420699026,
+     "Quick-com + others": 24.678182782265107,
+     "Myntra": 17.74730217112692
+    },
+    "spendByGroup": {
+     "Meta + Google": 20038732,
+     "Amazon": 3935390,
+     "Flipkart": 444591,
+     "Quick-com + others": 206508,
+     "Myntra": 209891
+    },
+    "cac": 805.0942788948358
+   },
+   "customers": {
+    "newCustomers": 27652,
+    "repeatRevenuePct": 41.6192996757029,
+    "repeatCustomersPct": 35.54612838562305
+   },
+   "cirPct": 3.624452996281305,
+   "exchangePct": 3.451105224206182
+  },
+  {
+   "week": 44,
+   "start": "2026-10-26",
+   "end": "2026-11-01",
+   "label": "W44 (26 Oct–1 Nov)",
+   "gross": 165710460.96000007,
+   "net": 121261900.67416753,
+   "orders": 74734,
+   "aov": 2217.336967912865,
+   "discountPct": null,
+   "channels": {
+    "D2C": {
+     "gross": 81902262.34999962,
+     "net": 57579113.131984934,
+     "orders": 43709,
+     "cm1": 28409412.757780287,
+     "cm2": 9632463.2853401
+    },
+    "Amazon": {
+     "gross": 47610193.97,
+     "net": 34307041.89359851,
+     "orders": 20703,
+     "cm1": 7817353.056021504,
+     "cm2": 3794318.9460215047
+    },
+    "Flipkart": {
+     "gross": 5093237.810000001,
+     "net": 2957377.248436627,
+     "orders": 4054,
+     "cm1": 830477.6001187825,
+     "cm2": 287041.6001187826
+    },
+    "Blinkit": {
+     "gross": 4305744.4599999925,
+     "net": 3689774,
+     "orders": 1883,
+     "cm1": 405360.99599999975,
+     "cm2": 302268.1559999997
+    },
+    "Instamart": {
+     "gross": 335258.27,
+     "net": 285050,
+     "orders": 245,
+     "cm1": 66656.68220000001,
+     "cm2": 36921.984700000015
+    },
+    "Zepto": {
+     "gross": 497120.3600000002,
+     "net": 431246,
+     "orders": 310,
+     "cm1": 103091.0999,
+     "cm2": 35760.09989999999
+    },
+    "Offline Sales": {
+     "gross": 15219166.370000005,
+     "net": 13254006.077094844,
+     "orders": 195,
+     "cm1": 6398611.553679983,
+     "cm2": null
+    },
+    "EBO": {
+     "gross": 7673076.84,
+     "net": 6444439.050158082,
+     "orders": 1735,
+     "cm1": null,
+     "cm2": null
+    },
+    "CRED": {
+     "gross": 9020,
+     "net": 7903.74,
+     "orders": 10,
+     "cm1": null,
+     "cm2": null
+    },
+    "Firstcry": {
+     "gross": 11575.43,
+     "net": 10037.47,
+     "orders": 9,
+     "cm1": null,
+     "cm2": null
+    },
+    "Myntra": {
+     "gross": 3053637,
+     "net": 2295217.8477674327,
+     "orders": 1906,
+     "cm1": null,
+     "cm2": null
+    },
+    "International": {
+     "gross": 168,
+     "net": 142.37,
+     "orders": 2,
+     "cm1": null,
+     "cm2": null
+    }
+   },
+   "totals": {
+    "cm1Net": 112503608.35111491,
+    "cm1": 44030963.74570056,
+    "cm1Pct": 39.13737913923915,
+    "cm2Net": 99249602.27402008,
+    "cm2": 14088774.072080387,
+    "cm2Pct": 14.195295244793455
+   },
+   "d2cCm2Pct": 16.729092827915252,
+   "ads": {
+    "spend": 22135370,
+    "spendByPlatform": {
+     "Meta": 17078199,
+     "Amazon": 4023034,
+     "Flipkart": 543436,
+     "Myntra": 202850,
+     "Blinkit": 104213,
+     "Google": 85759,
+     "Zepto": 67850,
+     "Instamart": 30029
+    },
+    "roas": 5.727456686741535,
+    "roasByPlatform": {
+     "Meta + Google": 4.243698801290352,
+     "Amazon": 10.485760150175217,
+     "Flipkart": 8.507501508917342,
+     "Quick-com + others": 21.802296676761085,
+     "Myntra": 13.442361350751787
+    },
+    "spendByGroup": {
+     "Meta + Google": 17163958,
+     "Amazon": 4023034,
+     "Flipkart": 543436,
+     "Quick-com + others": 202092,
+     "Myntra": 202850
+    },
+    "cac": 699.252566735113
+   },
+   "customers": {
+    "newCustomers": 27272,
+    "repeatRevenuePct": 41.39434139871859,
+    "repeatCustomersPct": 34.40446411391187
+   },
+   "cirPct": 3.1004787327458896,
+   "exchangePct": 3.2501336118424367
+  },
+  {
+   "week": 45,
+   "start": "2026-11-02",
+   "end": "2026-11-08",
+   "label": "W45 (2–8 Nov)",
+   "gross": 140981227.3,
+   "net": 102092837.79315802,
+   "orders": 70103,
+   "aov": 2011.0584040625938,
+   "discountPct": null,
+   "channels": {
+    "D2C": {
+     "gross": 73740664.6999996,
+     "net": 52150373.208872296,
+     "orders": 41121,
+     "cm1": 25816292.139499605,
+     "cm2": 9258045.319499612
+    },
+    "Amazon": {
+     "gross": 41483679.58,
+     "net": 29274452.709690344,
+     "orders": 19356,
+     "cm1": 6626205.91308564,
+     "cm2": 3074657.8930856413
+    },
+    "Flipkart": {
+     "gross": 2987328.17,
+     "net": 1800966.381223572,
+     "orders": 2530,
+     "cm1": 592615.6065000604,
+     "cm2": 148135.79650006065
+    },
+    "Blinkit": {
+     "gross": 5442314.019999988,
+     "net": 4659977,
+     "orders": 2380,
+     "cm1": 512485.5319999997,
+     "cm2": 361599.57199999975
+    },
+    "Instamart": {
+     "gross": 439661.7100000001,
+     "net": 372766,
+     "orders": 294,
+     "cm1": 84253.06070000003,
+     "cm2": 53549.74120000003
+    },
+    "Zepto": {
+     "gross": 525890.1200000003,
+     "net": 456559,
+     "orders": 346,
+     "cm1": 110169.36469999998,
+     "cm2": 45404.36469999997
+    },
+    "Offline Sales": {
+     "gross": 4411653.039999999,
+     "net": 3856344.731388608,
+     "orders": 100,
+     "cm1": 1627376.0317102112,
+     "cm2": null
+    },
+    "EBO": {
+     "gross": 8719183.9,
+     "net": 6969728.04575925,
+     "orders": 1486,
+     "cm1": null,
+     "cm2": null
+    },
+    "CRED": {
+     "gross": 467137.0000000001,
+     "net": 438933.0717630168,
+     "orders": 688,
+     "cm1": null,
+     "cm2": null
+    },
+    "Firstcry": {
+     "gross": 17823.72,
+     "net": 16032.050000000001,
+     "orders": 14,
+     "cm1": null,
+     "cm2": null
+    },
+    "Myntra": {
+     "gross": 2745891,
+     "net": 2096654.3873300143,
+     "orders": 1800,
+     "cm1": null,
+     "cm2": null
+    },
+    "International": {
+     "gross": null,
+     "net": null,
+     "orders": null,
+     "cm1": null,
+     "cm2": null
+    }
+   },
+   "totals": {
+    "cm1Net": 92571439.03117482,
+    "cm1": 35369397.64819552,
+    "cm1Pct": 38.20767832752858,
+    "cm2Net": 88715094.29978621,
+    "cm2": 12941392.686985316,
+    "cm2Pct": 14.587588266832855
+   },
+   "d2cCm2Pct": 17.752596481753553,
+   "ads": {
+    "spend": 20989185,
+    "spendByPlatform": {
+     "Meta": 16361515,
+     "Amazon": 3551548,
+     "Flipkart": 444480,
+     "Google": 196732,
+     "Myntra": 182985,
+     "Blinkit": 155858,
+     "Zepto": 64938,
+     "Instamart": 31129
+    },
+    "roas": 5.375277976729317,
+    "roasByPlatform": {
+     "Meta + Google": 3.9530915965921585,
+     "Amazon": 10.342359134664658,
+     "Flipkart": 6.077403527717784,
+     "Quick-com + others": 21.78943173563561,
+     "Myntra": 13.358827226275377
+    },
+    "spendByGroup": {
+     "Meta + Google": 16558247,
+     "Amazon": 3551548,
+     "Flipkart": 444480,
+     "Quick-com + others": 251925,
+     "Myntra": 182985
+    },
+    "cac": 627.8960600659816
+   },
+   "customers": {
+    "newCustomers": 26371,
+    "repeatRevenuePct": 40.5919366200454,
+    "repeatCustomersPct": 32.961334112921676
+   },
+   "cirPct": 3.13820749381431,
+   "exchangePct": 3.428964261825517
+  },
+  {
+   "week": 46,
+   "start": "2026-11-09",
+   "end": "2026-11-15",
+   "label": "W46 (9–15 Nov)",
+   "gross": 123362577.11000022,
+   "net": 89003765.66915095,
+   "orders": 64461,
+   "aov": 1913.7552490653297,
+   "discountPct": null,
+   "channels": {
+    "D2C": {
+     "gross": 62022055.82999962,
+     "net": 43927457.22897289,
+     "orders": 33945,
+     "cm1": 21825886.146135855,
+     "cm2": 7653219.991890857
+    },
+    "Amazon": {
+     "gross": 37283989.67,
+     "net": 25181588.03257849,
+     "orders": 20647,
+     "cm1": 5761973.040093227,
+     "cm2": 3192493.4900932275
+    },
+    "Flipkart": {
+     "gross": 3985852.4100000006,
+     "net": 2941712.7770442944,
+     "orders": 3120,
+     "cm1": 957415.0607179803,
+     "cm2": 582632.6307179804
+    },
+    "Blinkit": {
+     "gross": 4001319.669999993,
+     "net": 3418945,
+     "orders": 1931,
+     "cm1": 375242.4359999998,
+     "cm2": 232224.7959999998
+    },
+    "Instamart": {
+     "gross": 524661.99,
+     "net": 445331,
+     "orders": 360,
+     "cm1": 102293.6881,
+     "cm2": 71579.6921
+    },
+    "Zepto": {
+     "gross": 557747.5800000003,
+     "net": 484860,
+     "orders": 421,
+     "cm1": 120218.65579999996,
+     "cm2": 62038.65579999995
+    },
+    "Offline Sales": {
+     "gross": 3618940.8,
+     "net": 3140208.669357166,
+     "orders": 67,
+     "cm1": 1411356.4660271667,
+     "cm2": null
+    },
+    "EBO": {
+     "gross": 8175578.84,
+     "net": 6966087.088485794,
+     "orders": 2025,
+     "cm1": null,
+     "cm2": null
+    },
+    "CRED": {
+     "gross": 215352,
+     "net": 195662.35313468182,
+     "orders": 267,
+     "cm1": null,
+     "cm2": null
+    },
+    "Firstcry": {
+     "gross": 31588.85,
+     "net": 27071.27,
+     "orders": 28,
+     "cm1": null,
+     "cm2": null
+    },
+    "Myntra": {
+     "gross": 2945489,
+     "net": 2274848.722189083,
+     "orders": 1669,
+     "cm1": null,
+     "cm2": null
+    },
+    "International": {
+     "gross": 0,
+     "net": 0,
+     "orders": 1,
+     "cm1": null,
+     "cm2": null
+    }
+   },
+   "totals": {
+    "cm1Net": 79540102.70795284,
+    "cm1": 30554385.49287423,
+    "cm1Pct": 38.41381196735523,
+    "cm2Net": 76399894.03859568,
+    "cm2": 11794189.256602064,
+    "cm2Pct": 15.437441903576305
+   },
+   "d2cCm2Pct": 17.422406109232025,
+   "ads": {
+    "spend": 17521994,
+    "spendByPlatform": {
+     "Meta": 13915564,
+     "Amazon": 2569480,
+     "Flipkart": 374782,
+     "Google": 257102,
+     "Myntra": 167847,
+     "Blinkit": 147916,
+     "Zepto": 58323,
+     "Instamart": 30980
+    },
+    "roas": 5.62809070189151,
+    "roasByPlatform": {
+     "Meta + Google": 3.876458289498871,
+     "Amazon": 12.873335834487913,
+     "Flipkart": 9.6341796297581,
+     "Quick-com + others": 18.333838520523237,
+     "Myntra": 15.716646708013846
+    },
+    "spendByGroup": {
+     "Meta + Google": 14172666,
+     "Amazon": 2569480,
+     "Flipkart": 374782,
+     "Quick-com + others": 237219,
+     "Myntra": 167847
+    },
+    "cac": 653.2988844841892
+   },
+   "customers": {
+    "newCustomers": 21694,
+    "repeatRevenuePct": 39.57950700634626,
+    "repeatCustomersPct": 33.33743047660019
+   },
+   "cirPct": 3.1287373532723635,
+   "exchangePct": 3.270771975201315
+  },
+  {
+   "week": 47,
+   "start": "2026-11-16",
+   "end": "2026-11-22",
+   "label": "W47 (16–22 Nov)",
+   "gross": 131742083.97999986,
+   "net": 94209342.94122916,
+   "orders": 66341,
+   "aov": 1985.832049260636,
+   "discountPct": null,
+   "channels": {
+    "D2C": {
+     "gross": 63949622.54999963,
+     "net": 44155761.09760997,
+     "orders": 34166,
+     "cm1": 22005986.848489366,
+     "cm2": 6021828.59741636
+    },
+    "Amazon": {
+     "gross": 37386750.78,
+     "net": 25862194.43278189,
+     "orders": 20493,
+     "cm1": 6268318.0505350325,
+     "cm2": 3518911.330535032
+    },
+    "Flipkart": {
+     "gross": 3288570.2000000007,
+     "net": 2775181.7435127096,
+     "orders": 4264,
+     "cm1": 307567.5403401801,
+     "cm2": -65069.309659819875
+    },
+    "Blinkit": {
+     "gross": 3828132.2799999947,
+     "net": 3274986,
+     "orders": 1784,
+     "cm1": 367725.31999999983,
+     "cm2": 252714.69999999984
+    },
+    "Instamart": {
+     "gross": 445218.41000000015,
+     "net": 379636,
+     "orders": 315,
+     "cm1": 88836.91410000001,
+     "cm2": 60618.730599999995
+    },
+    "Zepto": {
+     "gross": 616848.1700000004,
+     "net": 532627,
+     "orders": 440,
+     "cm1": 126823.4734,
+     "cm2": 60327.4734
+    },
+    "Offline Sales": {
+     "gross": 10616055.1,
+     "net": 7538118.377399549,
+     "orders": 112,
+     "cm1": 3120691.4424006864,
+     "cm2": null
+    },
+    "EBO": {
+     "gross": 7194537,
+     "net": 6066494.310342859,
+     "orders": 1574,
+     "cm1": null,
+     "cm2": null
+    },
+    "CRED": {
+     "gross": 1305749,
+     "net": 1112160.7278257117,
+     "orders": 1406,
+     "cm1": null,
+     "cm2": null
+    },
+    "Firstcry": {
+     "gross": 23544.84,
+     "net": 21000.41,
+     "orders": 19,
+     "cm1": null,
+     "cm2": null
+    },
+    "Myntra": {
+     "gross": 3087056,
+     "net": 2451820.618490562,
+     "orders": 1782,
+     "cm1": null,
+     "cm2": null
+    },
+    "International": {
+     "gross": null,
+     "net": null,
+     "orders": null,
+     "cm1": null,
+     "cm2": null
+    }
+   },
+   "totals": {
+    "cm1Net": 84518504.65130411,
+    "cm1": 32285949.589265265,
+    "cm1Pct": 38.19985898054705,
+    "cm2Net": 76980386.27390456,
+    "cm2": 9849331.52229157,
+    "cm2Pct": 12.794598727066115
+   },
+   "d2cCm2Pct": 13.637696299933793,
+   "ads": {
+    "spend": 19555382,
+    "spendByPlatform": {
+     "Meta": 15747298,
+     "Amazon": 2749407,
+     "Flipkart": 372637,
+     "Google": 236861,
+     "Myntra": 233209,
+     "Blinkit": 120781,
+     "Zepto": 66690,
+     "Instamart": 28499
+    },
+    "roas": 5.107688431246159,
+    "roasByPlatform": {
+     "Meta + Google": 3.5437865145109835,
+     "Amazon": 12.111721585781952,
+     "Flipkart": 7.990715736762585,
+     "Quick-com + others": 19.388108765106274,
+     "Myntra": 11.89239266066061
+    },
+    "spendByGroup": {
+     "Meta + Google": 15984159,
+     "Amazon": 2749407,
+     "Flipkart": 372637,
+     "Quick-com + others": 215970,
+     "Myntra": 233209
+    },
+    "cac": 755.609293750591
+   },
+   "customers": {
+    "newCustomers": 21154,
+    "repeatRevenuePct": 39.15733020735678,
+    "repeatCustomersPct": 35.01474563774883
+   },
+   "cirPct": 3.0869774237193646,
+   "exchangePct": 2.918131741853748
+  },
+  {
+   "week": 48,
+   "start": "2026-11-23",
+   "end": "2026-11-29",
+   "label": "W48 (23–29 Nov)",
+   "gross": 163143479.87000072,
+   "net": 115797556.47504084,
+   "orders": 83647,
+   "aov": 1950.3805261396192,
+   "discountPct": null,
+   "channels": {
+    "D2C": {
+     "gross": 94030131.92000018,
+     "net": 65661831.52251406,
+     "orders": 54810,
+     "cm1": 32687042.230404284,
+     "cm2": 12821163.096955284
+    },
+    "Amazon": {
+     "gross": 36471444.11,
+     "net": 25956607.922835544,
+     "orders": 19071,
+     "cm1": 6422219.898394461,
+     "cm2": 3380658.9383944613
+    },
+    "Flipkart": {
+     "gross": 2172622.66,
+     "net": 1527644.378615365,
+     "orders": 2555,
+     "cm1": 453796.5434088437,
+     "cm2": 37755.96340884379
+    },
+    "Blinkit": {
+     "gross": 4107604.5599999917,
+     "net": 3517790,
+     "orders": 1929,
+     "cm1": 395644.9479999998,
+     "cm2": 307827.7479999998
+    },
+    "Instamart": {
+     "gross": 563584.53,
+     "net": 479479,
+     "orders": 399,
+     "cm1": 109502.25929999999,
+     "cm2": 80573.33979999999
+    },
+    "Zepto": {
+     "gross": 548072.7800000003,
+     "net": 473724,
+     "orders": 400,
+     "cm1": 114622.95530000002,
+     "cm2": 39252.9553
+    },
+    "Offline Sales": {
+     "gross": 12700747.050000003,
+     "net": 7593231.6697135875,
+     "orders": 124,
+     "cm1": 3301375.439171886,
+     "cm2": null
+    },
+    "EBO": {
+     "gross": 8946693.999999996,
+     "net": 7598575.914030762,
+     "orders": 2095,
+     "cm1": null,
+     "cm2": null
+    },
+    "CRED": {
+     "gross": 294500,
+     "net": 259084.6913546372,
+     "orders": 283,
+     "cm1": null,
+     "cm2": null
+    },
+    "Firstcry": {
+     "gross": 45445.52,
+     "net": 40382.81,
+     "orders": 32,
+     "cm1": null,
+     "cm2": null
+    },
+    "Myntra": {
+     "gross": 3262523,
+     "net": 2586729.728369018,
+     "orders": 1913,
+     "cm1": null,
+     "cm2": null
+    },
+    "International": {
+     "gross": 109,
+     "net": 92.37,
+     "orders": 1,
+     "cm1": null,
+     "cm2": null
+    }
+   },
+   "totals": {
+    "cm1Net": 105210308.49367855,
+    "cm1": 43484204.27397948,
+    "cm1Pct": 41.330744958886015,
+    "cm2Net": 97617076.82396497,
+    "cm2": 16667232.04185859,
+    "cm2Pct": 17.074094599160123
+   },
+   "d2cCm2Pct": 19.526051588370905,
+   "ads": {
+    "spend": 23850911,
+    "spendByPlatform": {
+     "Meta": 19788344,
+     "Amazon": 3041561,
+     "Flipkart": 416041,
+     "Myntra": 328947,
+     "Blinkit": 93945,
+     "Google": 77535,
+     "Zepto": 75370,
+     "Instamart": 29168
+    },
+    "roas": 5.247234327862677,
+    "roasByPlatform": {
+     "Meta + Google": 4.193262713922578,
+     "Amazon": 10.678083924668943,
+     "Flipkart": 4.7439822277131345,
+     "Quick-com + others": 22.525826040517327,
+     "Myntra": 8.894262601574114
+    },
+    "spendByGroup": {
+     "Meta + Google": 19865879,
+     "Amazon": 3041561,
+     "Flipkart": 416041,
+     "Quick-com + others": 198483,
+     "Myntra": 328947
+    },
+    "cac": 578.0005528076811
+   },
+   "customers": {
+    "newCustomers": 34370,
+    "repeatRevenuePct": 40.84030496004841,
+    "repeatCustomersPct": 33.79052609273565
+   },
+   "cirPct": 3.823584814497073,
+   "exchangePct": 3.6526417756617753
+  },
+  {
+   "week": 49,
+   "start": "2026-11-30",
+   "end": "2026-12-06",
+   "label": "W49 (30 Nov–6 Dec)",
+   "gross": 167766540.47000077,
+   "net": 122151729.0426163,
+   "orders": 91436,
+   "aov": 1834.7974590970819,
+   "discountPct": null,
+   "channels": {
+    "D2C": {
+     "gross": 101697955.35000074,
+     "net": 71726916.19069424,
+     "orders": 63237,
+     "cm1": 35893454.88949118,
+     "cm2": 11995924.14947018
+    },
+    "Amazon": {
+     "gross": 36899716,
+     "net": 26091642.99753684,
+     "orders": 18342,
+     "cm1": 6424606.538585199,
+     "cm2": 3477729.968585198
+    },
+    "Flipkart": {
+     "gross": 3001261.1200000006,
+     "net": 2090392.5455449012,
+     "orders": 2506,
+     "cm1": 489349.6676750598,
+     "cm2": 47211.417675059754
+    },
+    "Blinkit": {
+     "gross": 4460371.93999999,
+     "net": 3821412,
+     "orders": 2000,
+     "cm1": 431158.60399999976,
+     "cm2": 314384.30399999977
+    },
+    "Instamart": {
+     "gross": 437122.30000000005,
+     "net": 370675,
+     "orders": 313,
+     "cm1": 85039.81940000001,
+     "cm2": 53853.18640000002
+    },
+    "Zepto": {
+     "gross": 620289.7000000004,
+     "net": 534387,
+     "orders": 416,
+     "cm1": 126147.0533,
+     "cm2": 64393.05330000001
+    },
+    "Offline Sales": {
+     "gross": 6995908.129999999,
+     "net": 6234262.90872025,
+     "orders": 120,
+     "cm1": 2829721.18211025,
+     "cm2": null
+    },
+    "EBO": {
+     "gross": 9348859.370000003,
+     "net": 7849569.126191363,
+     "orders": 1885,
+     "cm1": null,
+     "cm2": null
+    },
+    "CRED": {
+     "gross": 97601,
+     "net": 88054.84410530335,
+     "orders": 90,
+     "cm1": null,
+     "cm2": null
+    },
+    "Firstcry": {
+     "gross": 43287.090000000004,
+     "net": 38826.880000000005,
+     "orders": 29,
+     "cm1": null,
+     "cm2": null
+    },
+    "Myntra": {
+     "gross": 4164169,
+     "net": 3301555.8513132953,
+     "orders": 2459,
+     "cm1": null,
+     "cm2": null
+    },
+    "International": {
+     "gross": null,
+     "net": null,
+     "orders": null,
+     "cm1": null,
+     "cm2": null
+    }
+   },
+   "totals": {
+    "cm1Net": 110869688.64249624,
+    "cm1": 46279477.75456169,
+    "cm1Pct": 41.74222758376433,
+    "cm2Net": 104635425.73377599,
+    "cm2": 15953496.079430437,
+    "cm2Pct": 15.246744558598092
+   },
+   "d2cCm2Pct": 16.724438727544953,
+   "ads": {
+    "spend": 27856767,
+    "spendByPlatform": {
+     "Meta": 23897531,
+     "Amazon": 2946877,
+     "Flipkart": 442138,
+     "Myntra": 360250,
+     "Blinkit": 116774,
+     "Zepto": 61827,
+     "Instamart": 31370
+    },
+    "roas": 4.8286811179487374,
+    "roasByPlatform": {
+     "Meta + Google": 3.7811629577966643,
+     "Amazon": 11.18836521171396,
+     "Flipkart": 6.1700864209816855,
+     "Quick-com + others": 22.510127779550515,
+     "Myntra": 10.342112421929215
+    },
+    "spendByGroup": {
+     "Meta + Google": 23897531,
+     "Amazon": 2946877,
+     "Flipkart": 442138,
+     "Quick-com + others": 209971,
+     "Myntra": 360250
+    },
+    "cac": 585.6520279377527
+   },
+   "customers": {
+    "newCustomers": 40805,
+    "repeatRevenuePct": 37.42812921859004,
+    "repeatCustomersPct": 31.938351708838592
+   },
+   "cirPct": 3.8157685493942446,
+   "exchangePct": 2.064289536100478
+  }
+ ],
+ "lastYear": [
+  {
+   "week": 41,
+   "start": "2025-10-06",
+   "end": "2025-10-12",
+   "gross": 99359532.55999808,
+   "orders": 51666
+  },
+  {
+   "week": 42,
+   "start": "2025-10-13",
+   "end": "2025-10-19",
+   "gross": 98853587.70999949,
+   "orders": 50908
+  },
+  {
+   "week": 43,
+   "start": "2025-10-20",
+   "end": "2025-10-26",
+   "gross": 84219563.37999818,
+   "orders": 48988
+  },
+  {
+   "week": 44,
+   "start": "2025-10-27",
+   "end": "2025-11-02",
+   "gross": 93952962.09999815,
+   "orders": 47495
+  },
+  {
+   "week": 45,
+   "start": "2025-11-03",
+   "end": "2025-11-09",
+   "gross": 95813827.51999766,
+   "orders": 56554
+  },
+  {
+   "week": 46,
+   "start": "2025-11-10",
+   "end": "2025-11-16",
+   "gross": 86059383.6299981,
+   "orders": 46562
+  },
+  {
+   "week": 47,
+   "start": "2025-11-17",
+   "end": "2025-11-23",
+   "gross": 82366543.4799978,
+   "orders": 44133
+  },
+  {
+   "week": 48,
+   "start": "2025-11-24",
+   "end": "2025-11-30",
+   "gross": 99660347.14999971,
+   "orders": 49698
+  },
+  {
+   "week": 49,
+   "start": "2025-12-01",
+   "end": "2025-12-07",
+   "gross": 89279627.98999749,
+   "orders": 47132
+  }
+ ],
+ "matured": [
+  {
+   "week": 44,
+   "start": "2026-10-26",
+   "end": "2026-11-01",
+   "label": "W44 (26 Oct–1 Nov)",
+   "cutoff": "2026-12-09 15:53:05",
+   "fulfilment": {
+    "orders": 43515,
+    "processed24hPct": 81.70601747696972,
+    "stockAvailablePct": 97.57791207489039,
+    "fulfilled5dPct": 56.00344695518958,
+    "cancellationPct": 4.950017235436056,
+    "splitShipmentPct": 41.913146700959544,
+    "oosBlockedOrders": 683
+   },
+   "logistics": {
+    "rtoPct": 10.675856110587496,
+    "deliveredPct": 89.10226201696513,
+    "eddBreachPct": 30.385585869736637,
+    "picked24hPct": 92.82712849513038,
+    "delivered3dPct": 42.817471337326936,
+    "firstAttemptPct": 79.28775607432111,
+    "ndrPct": 20.740564352899156,
+    "ndrResolvedPct": 52.07015526164462
+   },
+   "returns": {
+    "returnsPct": 6.089890966468719,
+    "exchangePct": 6.442459909534695
+   },
+   "reverse": {
+    "pickup2dPct": 81.66469694411616,
+    "pickupCompletedPct": 90.11395133969819,
+    "refund1dPct": 94.93243243243244,
+    "exchangeDeliveredPct": 97.16678984971668
+   },
+   "byWarehouse": [
+    {
+     "warehouse": "PNQ",
+     "orderSharePct": 55.35051321249181,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "GGN",
+     "orderSharePct": 24.351134779175837,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "BLR",
+     "orderSharePct": 5.510944613368723,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "MUM",
+     "orderSharePct": 3.726040284240765,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "KOL",
+     "orderSharePct": 6.531489912140708,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "HYD",
+     "orderSharePct": 4.467720530179582,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "CHN",
+     "orderSharePct": 0.062156668402573625,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    }
+   ],
+   "byCourier": [
+    {
+     "courier": "Bluedart",
+     "shipments": 36277,
+     "sharePct": 64.1117630425562,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 10.69272541830912,
+     "costPerOrder": null
+    },
+    {
+     "courier": "ElasticRun",
+     "shipments": 5517,
+     "sharePct": 9.750106037042274,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 5.909008519122712,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Delhivery NDD",
+     "shipments": 5283,
+     "sharePct": 9.33656157217588,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 5.716448987317812,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Swift",
+     "shipments": 3315,
+     "sharePct": 5.858546585607239,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 16.25942684766214,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Delhivery",
+     "shipments": 2929,
+     "sharePct": 5.176374946981479,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 12.393308296346877,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Shadowfax",
+     "shipments": 2723,
+     "sharePct": 4.812314435176022,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 7.491737054719059,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Safexpress",
+     "shipments": 540,
+     "sharePct": 0.9543333804609077,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 1.8518518518518516,
+     "costPerOrder": null
+    }
+   ],
+   "cost": {
+    "b2cCostPerOrder": null,
+    "rtoFreight": null
+   }
+  },
+  {
+   "week": 45,
+   "start": "2026-11-02",
+   "end": "2026-11-08",
+   "label": "W45 (2–8 Nov)",
+   "cutoff": "2026-12-09 15:53:05",
+   "fulfilment": {
+    "orders": 41022,
+    "processed24hPct": 70.90675984816109,
+    "stockAvailablePct": 93.61648592204916,
+    "fulfilled5dPct": 48.47730563104823,
+    "cancellationPct": 4.958315050460729,
+    "splitShipmentPct": 40.225976305397104,
+    "oosBlockedOrders": 1761
+   },
+   "logistics": {
+    "rtoPct": 11.892011398250958,
+    "deliveredPct": 87.7960106121647,
+    "eddBreachPct": 27.864924285467257,
+    "picked24hPct": 89.962660902034,
+    "delivered3dPct": 41.03576751117735,
+    "firstAttemptPct": 76.48813963896762,
+    "ndrPct": 23.536721759661987,
+    "ndrResolvedPct": 52.61209813874789
+   },
+   "returns": {
+    "returnsPct": 5.77850288892232,
+    "exchangePct": 6.399695363744157
+   },
+   "reverse": {
+    "pickup2dPct": 80.9404990403071,
+    "pickupCompletedPct": 86.59896787081738,
+    "refund1dPct": 91.9407132931913,
+    "exchangeDeliveredPct": 96.12127833925157
+   },
+   "byWarehouse": [
+    {
+     "warehouse": "PNQ",
+     "orderSharePct": 51.342031790525134,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "GGN",
+     "orderSharePct": 28.086450651271953,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "BLR",
+     "orderSharePct": 8.379217138852738,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "MUM",
+     "orderSharePct": 4.1957264101622895,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "KOL",
+     "orderSharePct": 3.9476757766876895,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "HYD",
+     "orderSharePct": 4.006629514688379,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "CHN",
+     "orderSharePct": 0.042268717811815223,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    }
+   ],
+   "byCourier": [
+    {
+     "courier": "Bluedart",
+     "shipments": 28060,
+     "sharePct": 60.64142461964038,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 12.034925160370634,
+     "costPerOrder": null
+    },
+    {
+     "courier": "ElasticRun",
+     "shipments": 4643,
+     "sharePct": 10.0341459197787,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 6.849020030152918,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Delhivery NDD",
+     "shipments": 4279,
+     "sharePct": 9.247493084370678,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 6.800654358494976,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Swift",
+     "shipments": 3545,
+     "sharePct": 7.6612206085753805,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 13.906911142454161,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Delhivery",
+     "shipments": 2826,
+     "sharePct": 6.107365145228216,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 12.561924982307149,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Shadowfax",
+     "shipments": 2510,
+     "sharePct": 5.424446749654218,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 8.685258964143426,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Safexpress",
+     "shipments": 409,
+     "sharePct": 0.8839038727524204,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 1.7114914425427872,
+     "costPerOrder": null
+    }
+   ],
+   "cost": {
+    "b2cCostPerOrder": null,
+    "rtoFreight": null
+   }
+  },
+  {
+   "week": 46,
+   "start": "2026-11-09",
+   "end": "2026-11-15",
+   "label": "W46 (9–15 Nov)",
+   "cutoff": "2026-12-09 15:53:05",
+   "fulfilment": {
+    "orders": 33885,
+    "processed24hPct": 62.7268838232598,
+    "stockAvailablePct": 93.79859198041017,
+    "fulfilled5dPct": 51.93044230294045,
+    "cancellationPct": 5.253061826767006,
+    "splitShipmentPct": 38.50006768647624,
+    "oosBlockedOrders": 1591
+   },
+   "logistics": {
+    "rtoPct": 11.42544306376044,
+    "deliveredPct": 88.268995722143,
+    "eddBreachPct": 21.218326081392373,
+    "picked24hPct": 89.43012833570992,
+    "delivered3dPct": 45.26580847401012,
+    "firstAttemptPct": 77.27015340265623,
+    "ndrPct": 22.82320882284892,
+    "ndrResolvedPct": 52.54218095345941
+   },
+   "returns": {
+    "returnsPct": 5.798619510223384,
+    "exchangePct": 6.332091942847848
+   },
+   "reverse": {
+    "pickup2dPct": 78.77006556635767,
+    "pickupCompletedPct": 85.53191489361703,
+    "refund1dPct": 87.37113402061856,
+    "exchangeDeliveredPct": 97.6123595505618
+   },
+   "byWarehouse": [
+    {
+     "warehouse": "PNQ",
+     "orderSharePct": 47.59376037172254,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "GGN",
+     "orderSharePct": 30.777298373713908,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "BLR",
+     "orderSharePct": 10.134749419183537,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "MUM",
+     "orderSharePct": 2.5609027547295056,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "KOL",
+     "orderSharePct": 3.571191503484899,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "HYD",
+     "orderSharePct": 5.291735811483571,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "CHN",
+     "orderSharePct": 0.07036176568204447,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    }
+   ],
+   "byCourier": [
+    {
+     "courier": "Bluedart",
+     "shipments": 25320,
+     "sharePct": 57.18544616843959,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 11.757503949447077,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Delhivery NDD",
+     "shipments": 4294,
+     "sharePct": 9.69803735573774,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 6.404285048905449,
+     "costPerOrder": null
+    },
+    {
+     "courier": "ElasticRun",
+     "shipments": 4266,
+     "sharePct": 9.634799105630462,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 6.704172526957337,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Swift",
+     "shipments": 4048,
+     "sharePct": 9.142444158366645,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 11.808300395256916,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Delhivery",
+     "shipments": 3285,
+     "sharePct": 7.419201842943289,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 12.1765601217656,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Shadowfax",
+     "shipments": 2746,
+     "sharePct": 6.201865528378165,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 7.611070648215586,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Safexpress",
+     "shipments": 318,
+     "sharePct": 0.7182058405040992,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 1.257861635220126,
+     "costPerOrder": null
+    }
+   ],
+   "cost": {
+    "b2cCostPerOrder": null,
+    "rtoFreight": null
+   }
+  },
+  {
+   "week": 47,
+   "start": "2026-11-16",
+   "end": "2026-11-22",
+   "label": "W47 (16–22 Nov)",
+   "cutoff": "2026-12-09 15:53:05",
+   "fulfilment": {
+    "orders": 34038,
+    "processed24hPct": 70.0294752195448,
+    "stockAvailablePct": 95.33284653766582,
+    "fulfilled5dPct": 56.49106592729514,
+    "cancellationPct": 5.4967976966919325,
+    "splitShipmentPct": 32.39040085802387,
+    "oosBlockedOrders": 1193
+   },
+   "logistics": {
+    "rtoPct": 12.502687016337061,
+    "deliveredPct": 86.6804600171969,
+    "eddBreachPct": 27.722906973580386,
+    "picked24hPct": 94.70657781599311,
+    "delivered3dPct": 46.19382782891175,
+    "firstAttemptPct": 76.60479188813476,
+    "ndrPct": 23.738550756056583,
+    "ndrResolvedPct": 48.37469416288011
+   },
+   "returns": {
+    "returnsPct": 6.238654104017516,
+    "exchangePct": 5.868151480548216
+   },
+   "reverse": {
+    "pickup2dPct": 80.80094228504122,
+    "pickupCompletedPct": 81.45440554059253,
+    "refund1dPct": 81.76829268292683,
+    "exchangeDeliveredPct": 96.70133729569093
+   },
+   "byWarehouse": [
+    {
+     "warehouse": "PNQ",
+     "orderSharePct": 49.96812518110693,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "GGN",
+     "orderSharePct": 35.5433207765865,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "BLR",
+     "orderSharePct": 6.613541968511543,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "MUM",
+     "orderSharePct": 1.5956727518593645,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "KOL",
+     "orderSharePct": 2.5200424997585245,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "HYD",
+     "orderSharePct": 3.6482179078527963,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    },
+    {
+     "warehouse": "CHN",
+     "orderSharePct": 0.11107891432435044,
+     "processed24hPct": null,
+     "oosBlockedOrders": null,
+     "cancelPct": null
+    }
+   ],
+   "byCourier": [
+    {
+     "courier": "Bluedart",
+     "shipments": 27248,
+     "sharePct": 64.66986281862629,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 12.224750440399296,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Delhivery NDD",
+     "shipments": 4502,
+     "sharePct": 10.684957516494991,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 7.552199022656597,
+     "costPerOrder": null
+    },
+    {
+     "courier": "ElasticRun",
+     "shipments": 4307,
+     "sharePct": 10.222148383728106,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 6.524262827954493,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Delhivery",
+     "shipments": 3446,
+     "sharePct": 8.178668059049699,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 19.355774811375507,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Shadowfax",
+     "shipments": 2396,
+     "sharePct": 5.686618882612617,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 7.178631051752922,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Safexpress",
+     "shipments": 235,
+     "sharePct": 0.5577443394882993,
+     "pickedWithin24hPct": null,
+     "delivered3dPct": null,
+     "eddBreachPct": null,
+     "firstAttemptPct": null,
+     "rtoPct": 1.276595744680851,
+     "costPerOrder": null
+    }
+   ],
+   "cost": {
+    "b2cCostPerOrder": null,
+    "rtoFreight": null
+   }
+  }
+ ],
+ "supply": {
+  "asOf": "2026-12-09T09:18:14.684Z",
+  "avgSaleWindow": {
+   "start": "2026-12-02",
+   "end": "2026-12-08"
+  },
+  "stockValue": 376406560,
+  "stockValueCoveragePct": 93.18759794280666,
+  "doi": 51,
+  "excessValue": 137125623,
+  "inwardUnits": 246942,
+  "inwardVendors": null,
+  "oosLoss": 2775514,
+  "topSellersLow": [
+   {
+    "sku": "FR-IMP-CXEW",
+    "product": "Carbon Fiber X Electric Wheelchair",
+    "warehouse": "PNQ",
+    "stock": 1,
+    "salesPerDay": 1,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 774780
+   },
+   {
+    "sku": "FR-OPPC-L1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "GGN",
+    "stock": 31,
+    "salesPerDay": 129,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 690795
+   },
+   {
+    "sku": "FR-OPC-M1",
+    "product": "Orthotics Posture Corrector",
+    "warehouse": "PNQ",
+    "stock": 1227,
+    "salesPerDay": 213,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 615996
+   },
+   {
+    "sku": "FR-OPPC-M1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "GGN",
+    "stock": 82,
+    "salesPerDay": 100,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 532700
+   },
+   {
+    "sku": "FR-UCNP-B1",
+    "product": "Ultimate Car Neck Rest Pillow",
+    "warehouse": "PNQ",
+    "stock": 304,
+    "salesPerDay": 103,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 471534
+   },
+   {
+    "sku": "FR-EEC-T1",
+    "product": "ErgoLuxe Executive Chair",
+    "warehouse": "GGN",
+    "stock": 0,
+    "salesPerDay": 2,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 426692
+   },
+   {
+    "sku": "FR-EEC-T1",
+    "product": "ErgoLuxe Executive Chair",
+    "warehouse": "BLR",
+    "stock": 0,
+    "salesPerDay": 2,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 426692
+   },
+   {
+    "sku": "FR-EEC-B1",
+    "product": "ErgoLuxe Executive Chair",
+    "warehouse": "GGN",
+    "stock": 0,
+    "salesPerDay": 2,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 405524
+   },
+   {
+    "sku": "FR-IMP-CXEW",
+    "product": "Carbon Fiber X Electric Wheelchair",
+    "warehouse": "HYD",
+    "stock": 4,
+    "salesPerDay": 1,
+    "daysLeft": 4,
+    "revenueAtRiskPerWeek": 387390
+   },
+   {
+    "sku": "FR-UCWSC-B1",
+    "product": "Ultimate Car Wedge Seat Cushion",
+    "warehouse": "PNQ",
+    "stock": 135,
+    "salesPerDay": 59,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 386981
+   },
+   {
+    "sku": "FR-OPPC-XL1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "GGN",
+    "stock": 9,
+    "salesPerDay": 65,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 346255
+   },
+   {
+    "sku": "FR-IMP-PEW",
+    "product": "Prime Electric Wheelchair",
+    "warehouse": "HYD",
+    "stock": 2,
+    "salesPerDay": 1,
+    "daysLeft": 2,
+    "revenueAtRiskPerWeek": 324295
+   },
+   {
+    "sku": "FR-3DPPC-T1",
+    "product": "3D Posture Plus Ergonomic Chair",
+    "warehouse": "GGN",
+    "stock": 0,
+    "salesPerDay": 2,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 274386
+   },
+   {
+    "sku": "FR-IMP-FEW",
+    "product": "Foldable Electric Wheelchair",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 1,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 264656
+   },
+   {
+    "sku": "FR-IMP-PEW",
+    "product": "Prime Electric Wheelchair",
+    "warehouse": "KOL",
+    "stock": 3,
+    "salesPerDay": 1,
+    "daysLeft": 3,
+    "revenueAtRiskPerWeek": 259436
+   },
+   {
+    "sku": "FR-OPPC-L1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "BLR",
+    "stock": 160,
+    "salesPerDay": 65,
+    "daysLeft": 2,
+    "revenueAtRiskPerWeek": 248625
+   },
+   {
+    "sku": "FR-OPPC-L1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "KOL",
+    "stock": 7,
+    "salesPerDay": 44,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 235620
+   },
+   {
+    "sku": "FR-OPPC-S1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "GGN",
+    "stock": 17,
+    "salesPerDay": 46,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 235060
+   },
+   {
+    "sku": "FR-OPC-M1",
+    "product": "Orthotics Posture Corrector",
+    "warehouse": "MUM",
+    "stock": 9,
+    "salesPerDay": 66,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 222684
+   },
+   {
+    "sku": "FR-EEC-T1",
+    "product": "ErgoLuxe Executive Chair",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 1,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 213346
+   },
+   {
+    "sku": "FR-OPPC-M1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 39,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 207753
+   },
+   {
+    "sku": "FR-OPPC-L1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "MUM",
+    "stock": 8,
+    "salesPerDay": 38,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 203490
+   },
+   {
+    "sku": "FR-EEC-B1",
+    "product": "ErgoLuxe Executive Chair",
+    "warehouse": "MUM",
+    "stock": 0,
+    "salesPerDay": 1,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 202762
+   },
+   {
+    "sku": "FR-EEC-B1",
+    "product": "ErgoLuxe Executive Chair",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 1,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 202762
+   },
+   {
+    "sku": "FR-EEC-B1",
+    "product": "ErgoLuxe Executive Chair",
+    "warehouse": "HYD",
+    "stock": 0,
+    "salesPerDay": 1,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 202762
+   },
+   {
+    "sku": "FR-IMP-TLN",
+    "product": "Mobility Transfer Lift",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 1,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 202293
+   },
+   {
+    "sku": "FR-OPPC-L1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "HYD",
+    "stock": 57,
+    "salesPerDay": 37,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 198135
+   },
+   {
+    "sku": "FR-IMP-PEW",
+    "product": "Prime Electric Wheelchair",
+    "warehouse": "GGN",
+    "stock": 4,
+    "salesPerDay": 1,
+    "daysLeft": 4,
+    "revenueAtRiskPerWeek": 194577
+   },
+   {
+    "sku": "FR-MP-BUNPL-BB1",
+    "product": "Maternity Pillow Bundle Plus",
+    "warehouse": "GGN",
+    "stock": 0,
+    "salesPerDay": 9,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 189252
+   },
+   {
+    "sku": "FR-UCNP-B1",
+    "product": "Ultimate Car Neck Rest Pillow",
+    "warehouse": "CHN",
+    "stock": 0,
+    "salesPerDay": 34,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 181594
+   },
+   {
+    "sku": "FR-AWMC-CB1",
+    "product": "Adjustable Wedge Max Cushion",
+    "warehouse": "GGN",
+    "stock": 0,
+    "salesPerDay": 7,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 181104
+   },
+   {
+    "sku": "FR-UCNP-B1",
+    "product": "Ultimate Car Neck Rest Pillow",
+    "warehouse": "MUM",
+    "stock": 45,
+    "salesPerDay": 39,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 178542
+   },
+   {
+    "sku": "FR-AWMC-WG1",
+    "product": "Adjustable Wedge Max Cushion",
+    "warehouse": "GGN",
+    "stock": 0,
+    "salesPerDay": 8,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 178024
+   },
+   {
+    "sku": "FR-IMP-TLN",
+    "product": "Mobility Transfer Lift",
+    "warehouse": "PNQ",
+    "stock": 1,
+    "salesPerDay": 1,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 173394
+   },
+   {
+    "sku": "FR-OPC-L1",
+    "product": "Orthotics Posture Corrector",
+    "warehouse": "MUM",
+    "stock": 10,
+    "salesPerDay": 46,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 169050
+   },
+   {
+    "sku": "FR-TNP-WC-W1",
+    "product": "Travel Neck Pillow Without Case",
+    "warehouse": "PNQ",
+    "stock": 83,
+    "salesPerDay": 38,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 163590
+   },
+   {
+    "sku": "FR-CCASS-07-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "PNQ",
+    "stock": 16,
+    "salesPerDay": 35,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 161455
+   },
+   {
+    "sku": "FR-OPPC-M1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "MUM",
+    "stock": 2,
+    "salesPerDay": 30,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 159810
+   },
+   {
+    "sku": "FR-OHP-GN-S1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "GGN",
+    "stock": 27,
+    "salesPerDay": 31,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 158410
+   },
+   {
+    "sku": "FR-ASIR-L1",
+    "product": "Arch Support Insoles",
+    "warehouse": "PNQ",
+    "stock": 37,
+    "salesPerDay": 19,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 154546
+   },
+   {
+    "sku": "FR-TNP-SB1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "PNQ",
+    "stock": 93,
+    "salesPerDay": 19,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 142709
+   },
+   {
+    "sku": "FR-3DPPC-T1",
+    "product": "3D Posture Plus Ergonomic Chair",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 1,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 137193
+   },
+   {
+    "sku": "FR-OPPC-M1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "BLR",
+    "stock": 152,
+    "salesPerDay": 43,
+    "daysLeft": 3,
+    "revenueAtRiskPerWeek": 130892
+   },
+   {
+    "sku": "FR-MP-BUNPL-BB1",
+    "product": "Maternity Pillow Bundle Plus",
+    "warehouse": "BLR",
+    "stock": 2,
+    "salesPerDay": 6,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 126168
+   },
+   {
+    "sku": "FR-OPPC-XL1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "BLR",
+    "stock": 40,
+    "salesPerDay": 26,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 118716
+   },
+   {
+    "sku": "FR-OPC-M1",
+    "product": "Orthotics Posture Corrector",
+    "warehouse": "CHN",
+    "stock": 0,
+    "salesPerDay": 35,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 118090
+   },
+   {
+    "sku": "FR-3DPPC-T1",
+    "product": "3D Posture Plus Ergonomic Chair",
+    "warehouse": "HYD",
+    "stock": 1,
+    "salesPerDay": 1,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 117594
+   },
+   {
+    "sku": "FR-TNP-W1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "PNQ",
+    "stock": 248,
+    "salesPerDay": 24,
+    "daysLeft": 3,
+    "revenueAtRiskPerWeek": 116352
+   },
+   {
+    "sku": "FR-ASIR-L1",
+    "product": "Arch Support Insoles",
+    "warehouse": "GGN",
+    "stock": 56,
+    "salesPerDay": 20,
+    "daysLeft": 2,
+    "revenueAtRiskPerWeek": 116200
+   },
+   {
+    "sku": "FR-EEC-B1",
+    "product": "ErgoLuxe Executive Chair",
+    "warehouse": "PNQ",
+    "stock": 3,
+    "salesPerDay": 1,
+    "daysLeft": 3,
+    "revenueAtRiskPerWeek": 115864
+   },
+   {
+    "sku": "FR-IMP-TLN",
+    "product": "Mobility Transfer Lift",
+    "warehouse": "GGN",
+    "stock": 3,
+    "salesPerDay": 1,
+    "daysLeft": 3,
+    "revenueAtRiskPerWeek": 115596
+   },
+   {
+    "sku": "FR-CCASS-08-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "PNQ",
+    "stock": 18,
+    "salesPerDay": 29,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 113883
+   },
+   {
+    "sku": "FR-IMP-FEW",
+    "product": "Foldable Electric Wheelchair",
+    "warehouse": "GGN",
+    "stock": 4,
+    "salesPerDay": 1,
+    "daysLeft": 4,
+    "revenueAtRiskPerWeek": 113424
+   },
+   {
+    "sku": "FR-TNP-BG1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "BLR",
+    "stock": 3,
+    "salesPerDay": 13,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 112385
+   },
+   {
+    "sku": "FR-AWMC-WG1",
+    "product": "Adjustable Wedge Max Cushion",
+    "warehouse": "PNQ",
+    "stock": 0,
+    "salesPerDay": 5,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 111265
+   },
+   {
+    "sku": "FR-OPPC-M1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "PNQ",
+    "stock": 1526,
+    "salesPerDay": 73,
+    "daysLeft": 5,
+    "revenueAtRiskPerWeek": 111106
+   },
+   {
+    "sku": "FR-TNP-W1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "BLR",
+    "stock": 7,
+    "salesPerDay": 13,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 110292
+   },
+   {
+    "sku": "FR-TNP-SB1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "BLR",
+    "stock": 7,
+    "salesPerDay": 14,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 105154
+   },
+   {
+    "sku": "FR-OPPC-XL1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 19,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 101213
+   },
+   {
+    "sku": "FR-3DPPC-T1",
+    "product": "3D Posture Plus Ergonomic Chair",
+    "warehouse": "BLR",
+    "stock": 2,
+    "salesPerDay": 1,
+    "daysLeft": 2,
+    "revenueAtRiskPerWeek": 97995
+   },
+   {
+    "sku": "FR-TNP-W1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "GGN",
+    "stock": 72,
+    "salesPerDay": 20,
+    "daysLeft": 3,
+    "revenueAtRiskPerWeek": 96960
+   },
+   {
+    "sku": "FR-MP-BUNPL-BB1",
+    "product": "Maternity Pillow Bundle Plus",
+    "warehouse": "PNQ",
+    "stock": 119,
+    "salesPerDay": 8,
+    "daysLeft": 3,
+    "revenueAtRiskPerWeek": 96128
+   },
+   {
+    "sku": "FR-TNP-CB1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "BLR",
+    "stock": 5,
+    "salesPerDay": 12,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 94080
+   },
+   {
+    "sku": "FR-AWMC-CB1",
+    "product": "Adjustable Wedge Max Cushion",
+    "warehouse": "PNQ",
+    "stock": 48,
+    "salesPerDay": 5,
+    "daysLeft": 2,
+    "revenueAtRiskPerWeek": 92400
+   },
+   {
+    "sku": "FR-CCASS-06-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "PNQ",
+    "stock": 78,
+    "salesPerDay": 31,
+    "daysLeft": 2,
+    "revenueAtRiskPerWeek": 90675
+   },
+   {
+    "sku": "FR-OPPC-XL1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "MUM",
+    "stock": 5,
+    "salesPerDay": 17,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 90559
+   },
+   {
+    "sku": "FR-CCASS-09-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "PNQ",
+    "stock": 36,
+    "salesPerDay": 24,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 90144
+   },
+   {
+    "sku": "FR-TNP-WC-CB1",
+    "product": "Travel Neck Pillow Without Case",
+    "warehouse": "BLR",
+    "stock": 31,
+    "salesPerDay": 17,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 88128
+   },
+   {
+    "sku": "FR-OHP-BG-L1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "PNQ",
+    "stock": 35,
+    "salesPerDay": 17,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 84966
+   },
+   {
+    "sku": "FR-UCZP-R1",
+    "product": "Ultimate Cozy Pillow",
+    "warehouse": "GGN",
+    "stock": 395,
+    "salesPerDay": 67,
+    "daysLeft": 5,
+    "revenueAtRiskPerWeek": 84822
+   },
+   {
+    "sku": "FR-OHP-GN-S1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "MUM",
+    "stock": 4,
+    "salesPerDay": 16,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 81760
+   },
+   {
+    "sku": "FR-UCZP-R1",
+    "product": "Ultimate Cozy Pillow",
+    "warehouse": "MUM",
+    "stock": 94,
+    "salesPerDay": 21,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 79758
+   },
+   {
+    "sku": "FR-AWMC-CB1",
+    "product": "Adjustable Wedge Max Cushion",
+    "warehouse": "BLR",
+    "stock": 0,
+    "salesPerDay": 3,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 77616
+   },
+   {
+    "sku": "FR-OPPC-XL1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "HYD",
+    "stock": 54,
+    "salesPerDay": 20,
+    "daysLeft": 2,
+    "revenueAtRiskPerWeek": 76100
+   },
+   {
+    "sku": "FR-OHP-BG-S1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "GGN",
+    "stock": 27,
+    "salesPerDay": 17,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 74154
+   },
+   {
+    "sku": "FR-UCZP-R1",
+    "product": "Ultimate Cozy Pillow",
+    "warehouse": "HYD",
+    "stock": 60,
+    "salesPerDay": 23,
+    "daysLeft": 2,
+    "revenueAtRiskPerWeek": 72795
+   },
+   {
+    "sku": "FR-MP-BUNPL-BB1",
+    "product": "Maternity Pillow Bundle Plus",
+    "warehouse": "HYD",
+    "stock": 5,
+    "salesPerDay": 4,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 72096
+   },
+   {
+    "sku": "FR-TNP-WC-BG1",
+    "product": "Travel Neck Pillow Without Case",
+    "warehouse": "PNQ",
+    "stock": 986,
+    "salesPerDay": 24,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 70272
+   },
+   {
+    "sku": "FR-CCASS-07-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "BLR",
+    "stock": 6,
+    "salesPerDay": 15,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 69195
+   },
+   {
+    "sku": "FR-AWMC-WG1",
+    "product": "Adjustable Wedge Max Cushion",
+    "warehouse": "BLR",
+    "stock": 1,
+    "salesPerDay": 3,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 66759
+   },
+   {
+    "sku": "FR-OPC-S1",
+    "product": "Orthotics Posture Corrector",
+    "warehouse": "MUM",
+    "stock": 3,
+    "salesPerDay": 20,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 66500
+   },
+   {
+    "sku": "FR-ASIR-L1",
+    "product": "Arch Support Insoles",
+    "warehouse": "MUM",
+    "stock": 2,
+    "salesPerDay": 8,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 65072
+   },
+   {
+    "sku": "FR-OHP-BG-L1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "GGN",
+    "stock": 12,
+    "salesPerDay": 13,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 64974
+   },
+   {
+    "sku": "FR-UCWSC-G1",
+    "product": "Ultimate Car Wedge Seat Cushion",
+    "warehouse": "MUM",
+    "stock": 2,
+    "salesPerDay": 9,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 61047
+   },
+   {
+    "sku": "FR-TNP-W1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 7,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 59388
+   },
+   {
+    "sku": "FR-CCASS-06-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "MUM",
+    "stock": 4,
+    "salesPerDay": 14,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 57330
+   },
+   {
+    "sku": "FR-CCASS-09-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "BLR",
+    "stock": 8,
+    "salesPerDay": 13,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 56966
+   },
+   {
+    "sku": "FR-CCASS-09-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "MUM",
+    "stock": 2,
+    "salesPerDay": 13,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 56966
+   },
+   {
+    "sku": "FR-AWMC-CB1",
+    "product": "Adjustable Wedge Max Cushion",
+    "warehouse": "HYD",
+    "stock": 8,
+    "salesPerDay": 3,
+    "daysLeft": 2,
+    "revenueAtRiskPerWeek": 55440
+   },
+   {
+    "sku": "FR-OPPC-S1",
+    "product": "Orthotics Posture Corrector Pro",
+    "warehouse": "MUM",
+    "stock": 138,
+    "salesPerDay": 15,
+    "daysLeft": 2,
+    "revenueAtRiskPerWeek": 54750
+   },
+   {
+    "sku": "FR-CCASS-09-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "HYD",
+    "stock": 14,
+    "salesPerDay": 14,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 52584
+   },
+   {
+    "sku": "FR-TNP-SB1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "HYD",
+    "stock": 2,
+    "salesPerDay": 7,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 52577
+   },
+   {
+    "sku": "FR-UCBU-B1",
+    "product": "Ultimate Car Backrest Cushion",
+    "warehouse": "PNQ",
+    "stock": 1582,
+    "salesPerDay": 56,
+    "daysLeft": 6,
+    "revenueAtRiskPerWeek": 51968
+   },
+   {
+    "sku": "FR-TNP-BG1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "HYD",
+    "stock": 10,
+    "salesPerDay": 7,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 51870
+   },
+   {
+    "sku": "FR-AWMC-CB1",
+    "product": "Adjustable Wedge Max Cushion",
+    "warehouse": "MUM",
+    "stock": 0,
+    "salesPerDay": 2,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 51744
+   },
+   {
+    "sku": "FR-ULWC-PL-WG1",
+    "product": "Ultimate Wedge Plus Cushion",
+    "warehouse": "MUM",
+    "stock": 1,
+    "salesPerDay": 4,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 51324
+   },
+   {
+    "sku": "FR-OHP-GN-S1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "CHN",
+    "stock": 0,
+    "salesPerDay": 10,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 51100
+   },
+   {
+    "sku": "FR-TNP-W1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "HYD",
+    "stock": 8,
+    "salesPerDay": 7,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 50904
+   },
+   {
+    "sku": "FR-CCASS-06-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "BLR",
+    "stock": 3,
+    "salesPerDay": 12,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 49140
+   },
+   {
+    "sku": "FR-ASIR-L1",
+    "product": "Arch Support Insoles",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 6,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 48804
+   },
+   {
+    "sku": "FR-CCASS-08-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "HYD",
+    "stock": 14,
+    "salesPerDay": 14,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 47124
+   },
+   {
+    "sku": "FR-TNP-CB1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "MUM",
+    "stock": 1,
+    "salesPerDay": 6,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 47040
+   },
+   {
+    "sku": "FR-FFNM-W1",
+    "product": "Five Finger Neck Massager",
+    "warehouse": "HYD",
+    "stock": 1,
+    "salesPerDay": 2,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 46844
+   },
+   {
+    "sku": "FR-OHP-BG-S1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "MUM",
+    "stock": 0,
+    "salesPerDay": 9,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 45801
+   },
+   {
+    "sku": "FR-TNP-SB1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 6,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 45066
+   },
+   {
+    "sku": "FR-OHP-BG-L1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "MUM",
+    "stock": 0,
+    "salesPerDay": 9,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 44982
+   },
+   {
+    "sku": "FR-OHP-GN-L1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "CHN",
+    "stock": 0,
+    "salesPerDay": 10,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 44800
+   },
+   {
+    "sku": "FR-OHP-BG-S1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "BLR",
+    "stock": 31,
+    "salesPerDay": 12,
+    "daysLeft": 2,
+    "revenueAtRiskPerWeek": 43620
+   },
+   {
+    "sku": "FR-CCASS-07-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "HYD",
+    "stock": 21,
+    "salesPerDay": 11,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 43494
+   },
+   {
+    "sku": "FR-TNP-BG1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "MUM",
+    "stock": 1,
+    "salesPerDay": 5,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 43225
+   },
+   {
+    "sku": "FR-TNP-W1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "MUM",
+    "stock": 1,
+    "salesPerDay": 5,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 42420
+   },
+   {
+    "sku": "FR-OHP-GN-L1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "MUM",
+    "stock": 13,
+    "salesPerDay": 11,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 42240
+   },
+   {
+    "sku": "FR-CCASS-06-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 10,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 40950
+   },
+   {
+    "sku": "FR-OHP-GN-S1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "HYD",
+    "stock": 42,
+    "salesPerDay": 14,
+    "daysLeft": 3,
+    "revenueAtRiskPerWeek": 40880
+   },
+   {
+    "sku": "FR-FFNM-W1",
+    "product": "Five Finger Neck Massager",
+    "warehouse": "BLR",
+    "stock": 2,
+    "salesPerDay": 2,
+    "daysLeft": 1,
+    "revenueAtRiskPerWeek": 40152
+   },
+   {
+    "sku": "FR-UPPC-G",
+    "product": "Ultimate Pro Posture Corrector",
+    "warehouse": "MUM",
+    "stock": 3,
+    "salesPerDay": 5,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 39830
+   },
+   {
+    "sku": "FR-CCASS-09-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 9,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 39438
+   },
+   {
+    "sku": "FR-CCASS-08-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 10,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 39270
+   },
+   {
+    "sku": "FR-UCZP-R1",
+    "product": "Ultimate Cozy Pillow",
+    "warehouse": "BLR",
+    "stock": 178,
+    "salesPerDay": 31,
+    "daysLeft": 5,
+    "revenueAtRiskPerWeek": 39246
+   },
+   {
+    "sku": "FR-TNP-CB1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "GGN",
+    "stock": 154,
+    "salesPerDay": 17,
+    "daysLeft": 5,
+    "revenueAtRiskPerWeek": 38080
+   },
+   {
+    "sku": "FR-TNP-SB1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "MUM",
+    "stock": 1,
+    "salesPerDay": 5,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 37555
+   },
+   {
+    "sku": "FR-CCASS-07-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 8,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 36904
+   },
+   {
+    "sku": "FR-TNP-WC-W1",
+    "product": "Travel Neck Pillow Without Case",
+    "warehouse": "BLR",
+    "stock": 83,
+    "salesPerDay": 20,
+    "daysLeft": 4,
+    "revenueAtRiskPerWeek": 36900
+   },
+   {
+    "sku": "FR-OPC-S1",
+    "product": "Orthotics Posture Corrector",
+    "warehouse": "CHN",
+    "stock": 0,
+    "salesPerDay": 11,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 36575
+   },
+   {
+    "sku": "FR-TNP-WC-BG1",
+    "product": "Travel Neck Pillow Without Case",
+    "warehouse": "BLR",
+    "stock": 65,
+    "salesPerDay": 18,
+    "daysLeft": 3,
+    "revenueAtRiskPerWeek": 35136
+   },
+   {
+    "sku": "FR-ASIR-L1",
+    "product": "Arch Support Insoles",
+    "warehouse": "BLR",
+    "stock": 17,
+    "salesPerDay": 6,
+    "daysLeft": 2,
+    "revenueAtRiskPerWeek": 34860
+   },
+   {
+    "sku": "FR-TNP-BG1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "GGN",
+    "stock": 123,
+    "salesPerDay": 14,
+    "daysLeft": 5,
+    "revenueAtRiskPerWeek": 34580
+   },
+   {
+    "sku": "FR-UCZP-R1",
+    "product": "Ultimate Cozy Pillow",
+    "warehouse": "PNQ",
+    "stock": 931,
+    "salesPerDay": 54,
+    "daysLeft": 6,
+    "revenueAtRiskPerWeek": 34182
+   },
+   {
+    "sku": "FR-ASIR-L1",
+    "product": "Arch Support Insoles",
+    "warehouse": "CHN",
+    "stock": 0,
+    "salesPerDay": 4,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 32536
+   },
+   {
+    "sku": "FR-TNP-CB1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "CHN",
+    "stock": 0,
+    "salesPerDay": 4,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 31360
+   },
+   {
+    "sku": "FR-UNFP-M",
+    "product": "Ultimate Deep Sleep Pillow",
+    "warehouse": "MUM",
+    "stock": 17,
+    "salesPerDay": 6,
+    "daysLeft": 2,
+    "revenueAtRiskPerWeek": 30990
+   },
+   {
+    "sku": "FR-TNP-BG1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 3,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 25935
+   },
+   {
+    "sku": "FR-TNP-CB1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "KOL",
+    "stock": 18,
+    "salesPerDay": 5,
+    "daysLeft": 3,
+    "revenueAtRiskPerWeek": 22400
+   },
+   {
+    "sku": "FR-TNP-WC-W1",
+    "product": "Travel Neck Pillow Without Case",
+    "warehouse": "KOL",
+    "stock": 50,
+    "salesPerDay": 12,
+    "daysLeft": 4,
+    "revenueAtRiskPerWeek": 22140
+   },
+   {
+    "sku": "FR-TNP-WC-SB1",
+    "product": "Travel Neck Pillow Without Case",
+    "warehouse": "BLR",
+    "stock": 65,
+    "salesPerDay": 13,
+    "daysLeft": 5,
+    "revenueAtRiskPerWeek": 22126
+   },
+   {
+    "sku": "FR-UNFP-M",
+    "product": "Ultimate Deep Sleep Pillow",
+    "warehouse": "CHN",
+    "stock": 0,
+    "salesPerDay": 3,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 21693
+   },
+   {
+    "sku": "FR-UPSC-G",
+    "product": "Ultimate Pro Seat Cushion",
+    "warehouse": "GGN",
+    "stock": 589,
+    "salesPerDay": 22,
+    "daysLeft": 6,
+    "revenueAtRiskPerWeek": 21142
+   },
+   {
+    "sku": "FR-UCWSC-G1",
+    "product": "Ultimate Car Wedge Seat Cushion",
+    "warehouse": "CHN",
+    "stock": 0,
+    "salesPerDay": 3,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 20349
+   },
+   {
+    "sku": "FR-UCNP-GB1",
+    "product": "Ultimate Car Neck Rest Pillow",
+    "warehouse": "GGN",
+    "stock": 238,
+    "salesPerDay": 26,
+    "daysLeft": 6,
+    "revenueAtRiskPerWeek": 19552
+   },
+   {
+    "sku": "FR-CCASS-06-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "HYD",
+    "stock": 166,
+    "salesPerDay": 11,
+    "daysLeft": 4,
+    "revenueAtRiskPerWeek": 19305
+   },
+   {
+    "sku": "FR-OLSB-BLK-WC-L1",
+    "product": "Lumbo Sacral Belt",
+    "warehouse": "MUM",
+    "stock": 0,
+    "salesPerDay": 3,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 18354
+   },
+   {
+    "sku": "FR-TNP-CB1",
+    "product": "Travel Neck Pillow",
+    "warehouse": "HYD",
+    "stock": 38,
+    "salesPerDay": 5,
+    "daysLeft": 4,
+    "revenueAtRiskPerWeek": 16800
+   },
+   {
+    "sku": "FR-CCASS-07-CB1",
+    "product": "Cloud Comfort Arch Support Slippers",
+    "warehouse": "MUM",
+    "stock": 98,
+    "salesPerDay": 16,
+    "daysLeft": 6,
+    "revenueAtRiskPerWeek": 10544
+   },
+   {
+    "sku": "FR-OHP-BK-L1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "PNQ",
+    "stock": 34,
+    "salesPerDay": 3,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 10227
+   },
+   {
+    "sku": "FR-ASIR-L1",
+    "product": "Arch Support Insoles",
+    "warehouse": "HYD",
+    "stock": 38,
+    "salesPerDay": 6,
+    "daysLeft": 6,
+    "revenueAtRiskPerWeek": 6972
+   },
+   {
+    "sku": "FR-OHP-BK-L1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "MUM",
+    "stock": 1,
+    "salesPerDay": 2,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 6818
+   },
+   {
+    "sku": "FR-OHP-BK-S1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "PNQ",
+    "stock": 65,
+    "salesPerDay": 2,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 6258
+   },
+   {
+    "sku": "FR-OHP-BK-S1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 2,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 6258
+   },
+   {
+    "sku": "FR-OHP-BK-L1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "KOL",
+    "stock": 0,
+    "salesPerDay": 1,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 3409
+   },
+   {
+    "sku": "FR-OHP-BK-L1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "CHN",
+    "stock": 0,
+    "salesPerDay": 1,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 3409
+   },
+   {
+    "sku": "FR-OHP-BK-S1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "CHN",
+    "stock": 0,
+    "salesPerDay": 1,
+    "daysLeft": 0,
+    "revenueAtRiskPerWeek": 3129
+   },
+   {
+    "sku": "FR-OHP-BK-L1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "GGN",
+    "stock": 9,
+    "salesPerDay": 2,
+    "daysLeft": 4,
+    "revenueAtRiskPerWeek": 2922
+   },
+   {
+    "sku": "FR-OHP-BK-S1",
+    "product": "Orthotics Heel Protector",
+    "warehouse": "MUM",
+    "stock": 13,
+    "salesPerDay": 2,
+    "daysLeft": 6,
+    "revenueAtRiskPerWeek": 894
+   }
+  ]
+ },
+ "support": {
+  "week": 49,
+  "start": "2026-11-30",
+  "end": "2026-12-06",
+  "contactsPer100Orders": 20.503842192822628,
+  "whatsappFirstReplyMin": 103.32687442063374,
+  "callAbandonmentPct": 11.368750611486156
+ },
+ "sources": {
+  "generatedAt": "2026-12-09T10:23:05.008Z",
+  "blocks": {
+   "weeks": {
+    "start": "2026-10-05",
+    "end": "2026-12-06",
+    "computedAt": "2026-12-09T10:23:05.008Z"
+   },
+   "lastYear": {
+    "alignedBy": "weekday, 364 days back",
+    "computedAt": "2026-12-09T10:23:05.008Z"
+   },
+   "matured": {
+    "definitions": "WBR modules (scripts/weekly-review/wbr), fixes=true, cut-off 2026-12-09 15:53:05 IST",
+    "computedAt": "2026-12-09T10:23:05.008Z"
+   },
+   "support": {
+    "definitions": "WBR support.mjs, fixes=true; WhatsApp first reply in business hours (minutes)",
+    "computedAt": "2026-12-09T10:23:05.008Z"
+   },
+   "supply": {
+    "inventoryAsOf": "2026-12-09T09:18:14.684Z",
+    "avgSaleWindow": {
+     "start": "2026-12-02",
+     "end": "2026-12-08"
+    },
+    "inwardAsOf": "2026-12-09T09:21:12.741Z",
+    "oosAsOf": "2026-12-09",
+    "definitions": {
+     "stockValue": "sum of units x latest COGS per SKU (sub-category average when the SKU has none; SKUs with neither are not valued, see stockValueCoveragePct)",
+     "excessValue": "units beyond 45 days of cover (SKU DOI > 45) x COGS",
+     "oosLoss": "SKUs out of stock at asOf: daily loss x min(7, days out of stock). A proxy: SKUs that were restocked during the week are not seen",
+     "topSellersLow": "top 50 SKUs by revenue in the review week; per warehouse rows with DOI < 7; revenueAtRiskPerWeek = (7 - days left) x sales per day x ASP"
+    }
+   }
+  },
+  "warnings": [],
+  "reasons": {
+   "weeks[].discountPct": "No all-channel discount % definition exists in the app",
+   "weeks[].channels.Offline Sales.cm2": "Offline Sales gets CM1 only: it has no marketing-spend source in the P&L",
+   "weeks[].channels.EBO.cm1": "P&L is not complete for this channel: revenue only",
+   "weeks[].channels.EBO.cm2": "P&L is not complete for this channel: revenue only",
+   "weeks[].channels.CRED.cm1": "P&L is not complete for this channel: revenue only",
+   "weeks[].channels.CRED.cm2": "P&L is not complete for this channel: revenue only",
+   "weeks[].channels.Firstcry.cm1": "P&L is not complete for this channel: revenue only",
+   "weeks[].channels.Firstcry.cm2": "P&L is not complete for this channel: revenue only",
+   "weeks[].channels.Myntra.cm1": "P&L is not complete for this channel: revenue only",
+   "weeks[].channels.Myntra.cm2": "P&L is not complete for this channel: revenue only",
+   "weeks[].channels.International.cm1": "P&L is not complete for this channel: revenue only",
+   "weeks[].channels.International.cm2": "P&L is not complete for this channel: revenue only",
+   "weeks[].channels.International.gross": "International is not in the sales payload channel map for this window",
+   "weeks[].channels.International.net": "International is not in the sales payload channel map for this window",
+   "weeks[].channels.International.orders": "International is not in the sales payload channel map for this window",
+   "matured[].byWarehouse[].processed24hPct": "The WBR modules have no warehouse cut; only the unit share comes from the sales-allocation route",
+   "matured[].byWarehouse[].oosBlockedOrders": "The WBR modules have no warehouse cut; only the unit share comes from the sales-allocation route",
+   "matured[].byWarehouse[].cancelPct": "The WBR modules have no warehouse cut; only the unit share comes from the sales-allocation route",
+   "matured[].byCourier[].pickedWithin24hPct": "The WBR modules have no courier cut; only share and RTO % come from the app logistics route",
+   "matured[].byCourier[].delivered3dPct": "The WBR modules have no courier cut; only share and RTO % come from the app logistics route",
+   "matured[].byCourier[].eddBreachPct": "The WBR modules have no courier cut; only share and RTO % come from the app logistics route",
+   "matured[].byCourier[].firstAttemptPct": "The WBR modules have no courier cut; only share and RTO % come from the app logistics route",
+   "matured[].byCourier[].costPerOrder": "The WBR modules have no courier cut; only share and RTO % come from the app logistics route",
+   "matured[].cost.b2cCostPerOrder": "Invoiced freight is monthly and lags; there is no weekly B2C cost or RTO freight source",
+   "matured[].cost.rtoFreight": "Invoiced freight is monthly and lags; there is no weekly B2C cost or RTO freight source",
+   "supply.inwardVendors": "inward-data.json has vendor counts for a rolling 30 days only, not per week"
+  }
+ }
+}
