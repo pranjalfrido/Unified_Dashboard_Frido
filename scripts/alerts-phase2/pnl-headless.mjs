@@ -20,6 +20,9 @@ const WORK = join(ROOT, '.alerts-p2-tmp')
 
 let PnLPage = null
 let domReady = false
+// What the page was actually given. The page swallows a failed rate-card or COGS fetch (it falls back to estimates, or to
+// zero logistics cost) and still reports numbers, so the stub records it and pnlSummaries refuses to report on top of it.
+const inputs = { sndServed: false, sndRows: 0, cogsCalls: 0, cogsFails: 0, cogsRows: 0 }
 
 async function buildBundle() {
   rmSync(WORK, { recursive: true, force: true })
@@ -35,7 +38,15 @@ async function buildBundle() {
   writeFileSync(pagePath, page)
   writeFileSync(join(WORK, 'entry.jsx'), "export { default } from './src/pnl/PnLPage.jsx';\n")
   const out = join(WORK, 'pnl-bundle.mjs')
+  // The page reads its two runtime inputs (/api/cogs-monthly, /snd-rates.json) through src/authFetch.js, which builds a
+  // Supabase client and asks for a session first. Headless there is no session and no login: send the request straight to
+  // the local fetch below, so the inputs can never depend on a Supabase client starting up in the runner.
+  const plainFetch = { name: 'plain-auth-fetch', setup(b) {
+    b.onResolve({ filter: /(^|\/)authFetch(\.js)?$/ }, () => ({ path: 'plain-auth-fetch', namespace: 'plain-auth-fetch' }))
+    b.onLoad({ filter: /.*/, namespace: 'plain-auth-fetch' }, () => ({ contents: 'export const authFetch = (url, options) => fetch(url, options)\n', loader: 'js' }))
+  } }
   await build({
+    plugins: [plainFetch],
     entryPoints: [join(WORK, 'entry.jsx')], outfile: out,
     bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', target: 'node22', logLevel: 'warning',
     nodePaths: [join(ROOT, 'node_modules')],
@@ -62,8 +73,15 @@ async function setup(callHandler, cogsHandler) {
   const realFetch = globalThis.fetch.bind(globalThis)
   const ok = obj => ({ ok: true, status: 200, json: async () => obj })
   globalThis.fetch = async (url, opts) => {
-    if (typeof url === 'string' && url.startsWith('/api/cogs-monthly')) return ok(await callHandler(cogsHandler, JSON.parse(opts?.body || '{}')))
-    if (typeof url === 'string' && url.startsWith('/snd-rates.json')) return ok(JSON.parse(readFileSync(join(ROOT, 'public', 'snd-rates.json'), 'utf8')))
+    if (typeof url === 'string' && url.startsWith('/api/cogs-monthly')) {
+      inputs.cogsCalls++
+      try { const r = await callHandler(cogsHandler, JSON.parse(opts?.body || '{}')); inputs.cogsRows = Array.isArray(r?.rows) ? r.rows.length : 0; if (!inputs.cogsRows) inputs.cogsFails++; return ok(r) } catch (e) { inputs.cogsFails++; throw e }
+    }
+    if (typeof url === 'string' && url.startsWith('/snd-rates.json')) {
+      const rates = JSON.parse(readFileSync(join(ROOT, 'public', 'snd-rates.json'), 'utf8'))
+      inputs.sndServed = true; inputs.sndRows = Array.isArray(rates) ? rates.length : 0
+      return ok(rates)
+    }
     if (typeof url === 'string' && url.startsWith('/')) return { ok: false, status: 404, json: async () => ({}) }
     return realFetch(url, opts)
   }
@@ -93,11 +111,18 @@ export async function pnlSummaries({ data, start, end, tabs, callHandler, cogsHa
   const out = {}
   for (const tab of tabs) {
     try {
+      inputs.cogsCalls = 0; inputs.cogsFails = 0
       const s = await renderTab(data, tab, start, end)
       const k = s.kpi || {}
+      // The rate card is fetched once per process (the page caches it); COGS once per month pair. A failed answer is not
+      // cached by the page, so a failure shows up here on the tab that triggered it.
+      if (!inputs.sndServed || !inputs.sndRows) throw new Error('P&L inputs missing: snd-rates.json was not served to the page (logistics / fulfilment cost would be zero)')
+      if (inputs.cogsFails) throw new Error('P&L inputs missing: /api/cogs-monthly failed or returned no rows (COGS would be an estimate)')
       out[tab] = { cm1Pct: k.cm1Pct ?? null, gmPct: k.gmPct ?? null, cogsPct: k.cogsPct ?? null, sndPct: k.sndPct ?? null, net: s.net ?? null, gross: s.gross ?? null,
         // CM in rupees and spend (added for scripts/generate-weekly-review.mjs; the alerts ignore them)
-        cm1: k.cm1 ?? null, cm2: k.cm2 ?? null, spend: k.spend ?? null }
+        cm1: k.cm1 ?? null, cm2: k.cm2 ?? null, spend: k.spend ?? null,
+        // the rest of the page's KPI row, for the reconciliation table
+        cogs: k.cogs ?? null, gm: k.gm ?? null, snd: k.snd ?? null, roas: k.roas ?? null, cm2Pct: k.cm2Pct ?? null, spendPct: k.spendPct ?? null, actualNet: k.actualNet ?? null }
     } catch (e) { out[tab] = { error: e.message } }
   }
   rmSync(WORK, { recursive: true, force: true })

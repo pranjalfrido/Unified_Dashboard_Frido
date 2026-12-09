@@ -62,6 +62,46 @@ export function platformRoas(chMap, adsTotals) {
   return out
 }
 
+// CM2 as the P&L page defines it: CM2 = CM1 - marketing spend, CM2 % = CM2 / net revenue (the page divides by the net its
+// margin lines are measured on; for a fully costed channel that is the net). Null when CM1 or spend is unknown.
+export function cm2Of({ cm1, spend, net }) {
+  const known = v => (v == null ? null : num(v)) // num(null) is 0: an unknown spend must stay unknown, not become Rs 0
+  const c1 = known(cm1), sp = known(spend), n = known(net)
+  const cm2 = c1 != null && sp != null ? c1 - sp : null
+  return { cm2, cm2Pct: pct(cm2, n), cm1Pct: pct(c1, n), spendPct: pct(sp, n) }
+}
+
+const CR = v => (v == null ? '-' : (v / 1e7).toFixed(2))
+const P1 = v => (v == null ? '-' : v.toFixed(1) + '%')
+// The review week's per-channel P&L as a markdown table (GitHub Actions run summary), straight from the headless page's
+// numbers, so it can be laid next to the P&L page for the same dates. Amounts in crore. Offline has no marketing spend.
+export function pnlTableMarkdown({ label, pnl }) {
+  const rows = [], cm1 = [], cm2 = []
+  let net = 0, gross = 0, cogs = 0, spend = 0, cm1Sum = 0, cm2Sum = 0, net1 = 0, net2 = 0
+  for (const c of CHANNELS.filter(x => x.complete)) {
+    const p = pnl?.[c.pnl]
+    if (!p || p.error) { rows.push(`| ${c.label} | - | - | - | - | - | - | - | - | ${p?.error ? p.error.replace(/\|/g, '/').slice(0, 80) : 'no P&L'} |`); continue }
+    const m = cm2Of({ cm1: p.cm1, spend: c.cm1Only ? null : p.spend, net: p.net })
+    rows.push(`| ${c.label} | ${CR(p.gross)} | ${CR(p.net)} | ${CR(p.cogs)} | ${CR(p.cm1)} | ${P1(m.cm1Pct)} | ${c.cm1Only ? 'n/a' : CR(p.spend)} | ${c.cm1Only ? 'n/a' : CR(m.cm2)} | ${c.cm1Only ? 'n/a' : P1(m.cm2Pct)} | |`)
+    gross += num(p.gross) || 0; net += num(p.net) || 0; cogs += num(p.cogs) || 0
+    if (p.cm1 != null && p.net > 0) { cm1Sum += p.cm1; net1 += p.net }
+    if (!c.cm1Only && m.cm2 != null && p.net > 0) { cm2Sum += m.cm2; net2 += p.net; spend += num(p.spend) || 0 }
+  }
+  rows.push(`| **All (weighted)** | ${CR(gross)} | ${CR(net)} | ${CR(cogs)} | ${CR(cm1Sum)} | ${P1(pct(cm1Sum, net1))} | ${CR(spend)} | ${CR(cm2Sum)} | ${P1(pct(cm2Sum, net2))} | CM1 over 7 channels, CM2 over 6 (no Offline) |`)
+  return [`### P&L by channel, ${label} (headless P&L page, amounts in Cr)`, '',
+    '| Channel | Gross | Net | COGS | CM1 | CM1 % | Mktg spend | CM2 | CM2 % | Note |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|---|', ...rows, ''].join('\n')
+}
+
+// A P&L column that cannot be right: D2C/Amazon SnD under 8% of net means the rate card did not reach the page.
+export function pnlInputWarnings(pnl, label) {
+  const out = []
+  for (const t of ['shopify', 'amazon']) {
+    const p = pnl?.[t]
+    if (p && !p.error && p.sndPct != null && p.sndPct < 8) out.push(`${label}: ${t} SnD is only ${p.sndPct.toFixed(1)}% of net; logistics / fulfilment cost looks missing, so CM1 and CM2 are overstated`)
+  }
+  return out
+}
+
 // D2C discount %: the Customer tab's own measure. Per order it is total Discount / total Listing_Price on the Shopify
 // order (api/customer.js discountDist, 'actual Listing_Price & Discount columns'); this is the average of that per-order
 // % over the week's D2C orders that have price data (orders with no listing price are left out), i.e. the discount

@@ -30,3 +30,10 @@ Check after a run: `node scripts/weekly-review/cross-check.mjs [--wbr path/to/wb
 - `weeks[].d2cDiscountPct` (renamed from `discountPct`): D2C only, orders-weighted mean of the customer tab's per-order discount % (Σ Discount ÷ Σ Listing_Price), "No Price Data" bucket skipped.
 - Cost per order stays null: freight is invoiced monthly.
 - Flipkart weekly gross = the P&L page's gross for the same date range (falls back to the sales payload if the P&L step fails).
+
+## P&L inputs and the run summary (fix/weekly-review-cm2)
+
+- The headless P&L (scripts/alerts-phase2/pnl-headless.mjs) reads its two runtime inputs, `/snd-rates.json` and `/api/cogs-monthly`, without Supabase (`src/authFetch.js` is replaced by a plain fetch in the bundle). If either is missing or empty the tab reports an error, so the channel's CM1/CM2 become null with a reason instead of a wrong number.
+- Each run appends the review week's per-channel P&L (gross, net, COGS, CM1 and %, marketing spend, CM2 and %) to the Actions run summary. Compare it with the P&L page for the same dates.
+- CM2 = CM1 − marketing spend; CM2 % = CM2 ÷ net. The overall % is total CM2 ÷ total net of the channels that have it (6 channels, no Offline).
+- A warning is added to `sources.warnings` when D2C or Amazon SnD is under 8% of net (rate card not applied).
