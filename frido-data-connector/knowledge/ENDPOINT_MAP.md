@@ -214,14 +214,3 @@ Cohort retention is browser-computed (cohort customers at index N ÷ index 0); m
 - **COGS page** now reads and writes `product_cogs_monthly` (the old `cogs_ledger` table is retired). NavAI only reads `product_cogs_monthly`; it never writes.
 - **P&L calculators** (Breakeven ROAS, Price simulator, PO approval checker, B2B costing) and **saved scenarios** work on numbers the user types or saves privately; NavAI has no access to them. Say so if asked; offer the P&L tool for real channel figures.
 
-## Group 6 — Overview → Weekly review (`weekly-review`, static file `/weekly-review.json`, new page, December 2026)
-
-Permission: **`overview:weekly-review` only** (admins always). The `overview` key and "Select all" on Overview do **not** grant it; hidden from NavAI for everyone else with the normal "no access" reply. Read it with `dashboard_api` endpoint `weekly-review` (no API call, static file, rebuilt by `weekly-review.yml`).
-
-| Question | Where | Note |
-|---|---|---|
-| Weekly gross / net / orders / AOV | `weeks[].gross`, `.net`, `.orders`, `.aov` | Week = Mon–Sun IST; `reviewWeek` is the default week |
-| Channel CM2 | `weeks[].channels.<ch>.cm2` ÷ `.net` | CM2 = CM1 − marketing spend; 6 P&L channels + Offline (Offline page shows CM1) |
-| Fulfilment, logistics, returns | `matured[]` | **Matured** weeks only (about 3 weeks behind) so late deliveries and RTOs are counted; the page labels the matured week |
-| Top sellers under 7 days | `supply.topSellersLow` | latest week only |
-| Targets | `src/overview/weeklyReviewTargets.json` | **examples**, not confirmed; do not quote as company targets |

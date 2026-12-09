@@ -1,23 +1,8 @@
-// Weekly review (Overview > Weekly review). Same value as api/_permissionMap.js WEEKLY_REVIEW_KEY; a test checks the copies match.
-export const WEEKLY_REVIEW_KEY = 'overview:weekly-review'
-
 // Central permission tree — add new subtabs here, UI picks them up automatically.
 // Entries with isGroup:true act as group headers — only their children keys are stored in user_permissions.
 // Entries with children[] that are themselves groups allow nesting (e.g. logistics:cost sub-tabs).
 export const PERMISSION_TREE = [
-  {
-    // Overview is a group with two chips. 'overview' keeps its key, so nobody loses access. 'overview:weekly-review' is
-    // explicitOnly: "Select all" never adds it, and neither 'overview', null tabs nor a group key grants it (see
-    // hasWeeklyReviewAccess).
-    key: 'overview', label: 'Overview', isGroup: true, children: [
-      { key: 'overview', label: 'Overview' },
-      {
-        key: 'overview#weekly-review', label: 'Weekly review', isGroup: true, children: [
-          { key: WEEKLY_REVIEW_KEY, label: 'Weekly review', explicitOnly: true },
-        ],
-      },
-    ],
-  },
+  { key: 'overview', label: 'Overview', children: [] },
   {
     key: 'sales', label: 'Sales & Ads', isGroup: true, children: [
       {
@@ -170,15 +155,6 @@ export function productCostSources({ isAdmin = false, tabs } = {}) {
   return PC_SOURCES.filter(s => t.includes(`pnl:product-cost:${s}`))
 }
 
-// Weekly review: admins, or a person granted 'overview:weekly-review' explicitly. null tabs (= "everything" for other
-// pages), the 'overview' key and group keys do NOT grant it (same idea as productCostSources).
-export function hasWeeklyReviewAccess({ isAdmin = false, tabs } = {}) {
-  if (isAdmin) return true
-  return Array.isArray(tabs) && tabs.includes(WEEKLY_REVIEW_KEY)
-}
-// Overview itself (the usual page rule: null = everything).
-export const hasOverviewAccess = tabs => !tabs || tabs.includes('overview')
-
 export function hasPermission(allowedTabs, key) {
   if (!allowedTabs) return true
   return allowedTabs.includes(key)
@@ -188,10 +164,4 @@ export function hasPermission(allowedTabs, key) {
 export function getAllLeafKeys(node) {
   if (!node.isGroup) return [node.key]
   return node.children.flatMap(getAllLeafKeys)
-}
-
-// What a group's "Select all" grants: every leaf except the ones marked explicitOnly (granted one by one).
-export function selectAllKeys(node) {
-  if (!node.isGroup) return node.explicitOnly ? [] : [node.key]
-  return node.children.flatMap(selectAllKeys)
 }

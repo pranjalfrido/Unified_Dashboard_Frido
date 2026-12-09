@@ -39,8 +39,6 @@ const ENDPOINT_TABS = {
   'sales-allocation': ['inventory:sales'], 'sales-alloc-data': ['inventory:sales'],
   'inward': ['inventory:inward'], 'inward-data': ['inventory:inward'],
   'customer': ['customer'], 'customer-support': ['customer:support'],
-  // Overview → Weekly review: its own key. 'overview' and "Select all" do not grant it (src/permissionTree.js hasWeeklyReviewAccess).
-  'weekly-review': ['overview:weekly-review'],
 };
 
 const has = (acc, key) => (key.endsWith(':*') ? acc.tabs.some(t => t === key.slice(0, -2) || t.startsWith(key.slice(0, -1))) : acc.tabs.includes(key));

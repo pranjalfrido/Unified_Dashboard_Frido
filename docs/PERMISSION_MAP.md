@@ -71,7 +71,7 @@ There is no separate "manage" key in the permission tree for Cost Analytics, and
 | `/ads-data.json` | `overview`, `ads*` | Ads cache |
 | `/alerts-data.json` | `admin` | Raw alerts input, read by /api/alerts (server) only |
 | `/alerts-phase2.json` | `admin` | Raw alerts input, read by /api/alerts (server) only |
-| `/weekly-review.json` | `overview:weekly-review` | Weekly review page (Overview > Weekly review); built by weekly-review.yml |
+| `/weekly-review.json` | `admin` | Weekly review data file (built weekly-review.yml); no page reads it yet |
 | `/cogs-data.json` | `pnl-channel`, `ads*`, `inventory:cost`, `inventory:inward` | COGS rate card (no page reads it directly any more; /api/cogs-monthly is the source) |
 | `/snd-rates.json` | `pnl-channel` | P&L shipping-and-delivery rates |
 | `/flipkart-snd-ratecard.json` | `pnl-channel` | P&L Flipkart rate card |

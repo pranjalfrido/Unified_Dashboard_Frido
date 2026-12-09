@@ -72,10 +72,3 @@ Format per entry: **Name** (also called) · *Answer from* · Definition · Chann
 46. **SKUs without COGS** · same card · "No COGS" tile and sheet: SKUs with stock and no COGS of their own = valued at the sub-category average + not valued. Counts use SKUs with stock > 0 only.
 47. **COGS rates month** · the card's label "COGS rates: Sep 2026, carried forward" = the month the rates were uploaded for while the current month reuses it.
 48. **Product (Inventory cost)** · all SKUs with the same sub-category name; DOI = floor(units / avg sale); status Critical <= 2, Low <= 15, Sufficient <= 45, else Excess.
-
-## Weekly review (added December 2026)
-
-49. **CM2 %** · *Overview → Weekly review* · (CM1 − marketing spend) ÷ net revenue, per channel; the overall figure is weighted over the 6 P&L channels (Offline shows CM1 only).
-50. **Matured week** · fulfilment, delivered %, EDD breach, RTO % and returns % are read for a week old enough to be settled (about 3 weeks back); the page says which week.
-51. **Revenue pace** · month-to-date revenue ÷ days passed × days in month, against the monthly target (target is an example).
-52. **Top sellers running low** · SKUs with days left under 7 (stock ÷ sales per day); revenue at risk = sales per day × 7 × price.
