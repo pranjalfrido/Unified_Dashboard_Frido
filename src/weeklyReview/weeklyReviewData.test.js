@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { reviewWeek, maturedWeek, weeksEndingAt, lastYearWeek, isoWeek, mondayOf, todayIST, label } from '../../scripts/weekly-review/weeks.mjs'
-import { weightedPct, overallRoas, platformRoas, buildWeek, buildMatured, buildSupport, buildSupply, buildLastYear, fillReasons, validateFile, CHANNELS, d2cDiscountPct } from '../../scripts/weekly-review/assemble.mjs'
+import { weightedPct, overallRoas, platformRoas, buildWeek, buildMatured, buildSupport, buildSupply, buildLastYear, fillReasons, validateFile, CHANNELS, d2cDiscountPct, cm2Of, pnlTableMarkdown, pnlInputWarnings } from '../../scripts/weekly-review/assemble.mjs'
 import { calcOps, byWarehouse, warehouseOf } from '../../scripts/weekly-review/wbr/ops.mjs'
 import { courierCuts } from '../../scripts/weekly-review/wbr/logistics.mjs'
 
@@ -251,5 +251,46 @@ describe('the committed sample shape', () => {
     let f = null
     try { f = JSON.parse(readFileSync(new URL('../../public/weekly-review.json', import.meta.url), 'utf8')) } catch { /* not generated yet */ }
     if (f) expect(validateFile(f)).toEqual([])
+  })
+})
+
+describe('CM2 = CM1 - marketing spend (P&L page, W49 D2C, 30 Nov - 6 Dec)', () => {
+  // The P&L page's D2C tab for W49: net 7.17 Cr, CM1 2.43 Cr (33.9%), marketing spend 2.39 Cr, CM2 4.09 L (0.6%).
+  const W49 = { net: 71_700_000, cm1: 24_309_000, spend: 23_900_000 }
+  it('CM2 is CM1 minus spend, CM2 % is CM2 over net', () => {
+    const m = cm2Of(W49)
+    expect(m.cm2).toBe(409_000)
+    expect(m.cm2 / 1e5).toBeCloseTo(4.09, 2)
+    expect(m.cm2Pct).toBeCloseTo(0.57, 2)
+    expect(m.cm2Pct.toFixed(1)).toBe('0.6')
+    expect(m.cm1Pct.toFixed(1)).toBe('33.9')
+  })
+  it('is null, not zero, when CM1 or spend is unknown', () => {
+    expect(cm2Of({ ...W49, spend: null }).cm2).toBeNull()
+    expect(cm2Of({ ...W49, cm1: null }).cm2Pct).toBeNull()
+  })
+  it('the weekly file takes D2C CM2 from the page: 0.6%, not 16.7%', () => {
+    const pnl = { shopify: { net: W49.net, gross: 101_700_000, cm1: W49.cm1, spend: W49.spend, cm2: 409_000 } }
+    const w = buildWeek({ week: { week: 49, start: '2026-11-30', end: '2026-12-06' }, label: 'W49', bq: null, pnl, customer: null })
+    expect(w.channels.D2C.cm2).toBe(409_000)
+    expect(w.d2cCm2Pct).toBeCloseTo(0.57, 2)
+  })
+  it('overall CM2 % is total CM2 over total net of the channels that have it (never an average of %)', () => {
+    const ch = [{ net: 71_700_000, cm2: 409_000 }, { net: 27_700_000, cm2: 5_300_000 }, { net: 10_000_000, cm2: null }]
+    const t = weightedPct(ch, 'cm2')
+    expect(t.sum).toBe(5_709_000); expect(t.net).toBe(99_400_000)
+    expect(t.pct).toBeCloseTo(5.743, 2)
+  })
+  it('the run-summary table shows each channel and the weighted row', () => {
+    const pnl = { shopify: { gross: 101_700_000, net: W49.net, cogs: 32_800_000, cm1: W49.cm1, spend: W49.spend, cm2: 409_000 }, offline: { gross: 5e6, net: 4e6, cogs: 1e6, cm1: 1e6, spend: null, cm2: null }, amazon: { error: 'x' } }
+    const md = pnlTableMarkdown({ label: 'W49', pnl })
+    expect(md).toContain('| D2C | 10.17 | 7.17 | 3.28 | 2.43 | 33.9% | 2.39 | 0.04 | 0.6% |')
+    expect(md).toContain('| Offline Sales |'); expect(md).toContain('n/a')
+    expect(md).toContain('| Amazon | - |')
+    expect(md).toContain('**All (weighted)**')
+  })
+  it('flags a SnD share that means the rate card is missing', () => {
+    expect(pnlInputWarnings({ shopify: { sndPct: 4.3 } }, 'W49')).toHaveLength(1)
+    expect(pnlInputWarnings({ shopify: { sndPct: 20.4 }, amazon: { error: 'x' } }, 'W49')).toEqual([])
   })
 })

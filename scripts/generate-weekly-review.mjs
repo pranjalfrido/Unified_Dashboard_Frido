@@ -15,7 +15,7 @@
 // look current); the next daily run fills it in.
 //
 // Env: GCP_SA_KEY (or sa_key.json locally) and SUPABASE_URL (the COGS route). WEEKLY_NOW=ISO date to pin "now".
-import { writeFileSync, readFileSync } from 'fs'
+import { writeFileSync, readFileSync, appendFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 import { dirname, join } from 'path'
 import bqHandler from '../api/bq.js'
@@ -29,7 +29,7 @@ import * as logistics from './weekly-review/wbr/logistics.mjs'
 import * as returns from './weekly-review/wbr/returns.mjs'
 import * as support from './weekly-review/wbr/support.mjs'
 import { todayIST, nowIST, reviewWeek, maturedWeek, weeksEndingAt, lastYearWeek, label } from './weekly-review/weeks.mjs'
-import { buildWeek, buildLastYear, buildMatured, buildSupport, buildSupply, fillReasons, validateFile, PNL_TABS } from './weekly-review/assemble.mjs'
+import { buildWeek, buildLastYear, buildMatured, buildSupport, buildSupply, fillReasons, validateFile, PNL_TABS, pnlTableMarkdown, pnlInputWarnings } from './weekly-review/assemble.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(ROOT, 'public', 'weekly-review.json')
@@ -67,6 +67,7 @@ const stamp = (block, extra = {}) => { sources.blocks[block] = { ...(sources.blo
 
 // ── weeks[] ───────────────────────────────────────────────────────────────────────────────────────
 const weekRecords = []
+const pnlByWeek = {}
 for (const w of weeks) {
   const errors = {}
   const bq = await run(`bq ${w.start}`, () => callHandler(bqHandler, { start: w.start, end: w.end }))
@@ -74,7 +75,7 @@ for (const w of weeks) {
   let pnl = null
   if (bq.ok) {
     const r = await run(`pnl ${w.start}`, () => pnlSummaries({ data: bq.ok, start: w.start, end: w.end, tabs: PNL_TABS, callHandler, cogsHandler }))
-    if (r.err) errors.pnl = r.err; else pnl = r.ok
+    if (r.err) errors.pnl = r.err; else { pnl = r.ok; pnlByWeek[w.start] = pnl; sources.warnings.push(...pnlInputWarnings(pnl, label(w))) }
   }
   const cu = await run(`customer ${w.start}`, () => callHandler(customerHandler, { start: w.start, end: w.end }))
   if (cu.err) errors.customer = cu.err
@@ -88,6 +89,13 @@ stamp('weeks', {
     flipkartGross: "Flipkart channel gross is the P&L page's own gross for the week (headless P&L); the sales payload channel total also includes estimated days for Flipkart's late reports. Falls back to the payload total only if the P&L step failed. Other channels use the payload total, which equals the page's",
   },
 })
+
+// Per-channel P&L of the review week in the Actions run summary, to lay next to the P&L page for the same dates.
+{
+  const table = pnlByWeek[review.start] ? pnlTableMarkdown({ label: label(review), pnl: pnlByWeek[review.start] }) : `### P&L by channel, ${label(review)}\n\nNo P&L for this week: ${weekRecords.find(x => x.start === review.start)?.error || 'source failed'}\n`
+  console.log(table)
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, table + '\n')
+}
 
 // ── lastYear[] (gross + orders only, phase 'fast') ──────────────────────────────────────────────────────
 const lastYear = []
