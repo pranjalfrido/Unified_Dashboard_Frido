@@ -1,5 +1,5 @@
 {
- "asOf": "2026-12-09T10:23:05.008Z",
+ "asOf": "2026-12-09T11:11:42.922Z",
  "today": "2026-12-09",
  "reviewWeek": {
   "week": 49,
@@ -23,7 +23,7 @@
    "net": 127924775.33586454,
    "orders": 74878,
    "aov": 2318.839444162498,
-   "discountPct": null,
+   "d2cDiscountPct": 5.024504190768504,
    "channels": {
     "D2C": {
      "gross": 60410089.13999946,
@@ -40,7 +40,7 @@
      "cm2": 4821841.613681787
     },
     "Flipkart": {
-     "gross": 9917497.170000002,
+     "gross": 9917499,
      "net": 5944344.498962875,
      "orders": 7476,
      "cm1": 1584271.4989641726,
@@ -165,7 +165,7 @@
    "net": 125910141.03078094,
    "orders": 81416,
    "aov": 2097.3832643460764,
-   "discountPct": null,
+   "d2cDiscountPct": 4.70271771841289,
    "channels": {
     "D2C": {
      "gross": 80948591.77999961,
@@ -182,7 +182,7 @@
      "cm2": 4752250.252586367
     },
     "Flipkart": {
-     "gross": 9202022.240000002,
+     "gross": 9202023,
      "net": 5504993.994391,
      "orders": 7489,
      "cm1": 1502018.1674356319,
@@ -307,7 +307,7 @@
    "net": 124715530.08897732,
    "orders": 78271,
    "aov": 2163.3429512846456,
-   "discountPct": null,
+   "d2cDiscountPct": 5.010721552668649,
    "channels": {
     "D2C": {
      "gross": 83940431.54999942,
@@ -324,7 +324,7 @@
      "cm2": 3788041.918983917
     },
     "Flipkart": {
-     "gross": 5726226.38,
+     "gross": 5726228,
      "net": 3238279.5626671426,
      "orders": 4771,
      "cm1": 877772.0409514505,
@@ -449,7 +449,7 @@
    "net": 121261900.67416753,
    "orders": 74734,
    "aov": 2217.336967912865,
-   "discountPct": null,
+   "d2cDiscountPct": 4.879468759294425,
    "channels": {
     "D2C": {
      "gross": 81902262.34999962,
@@ -466,7 +466,7 @@
      "cm2": 3794318.9460215047
     },
     "Flipkart": {
-     "gross": 5093237.810000001,
+     "gross": 5093238,
      "net": 2957377.248436627,
      "orders": 4054,
      "cm1": 830477.6001187825,
@@ -591,7 +591,7 @@
    "net": 102092837.79315802,
    "orders": 70103,
    "aov": 2011.0584040625938,
-   "discountPct": null,
+   "d2cDiscountPct": 4.803103037377496,
    "channels": {
     "D2C": {
      "gross": 73740664.6999996,
@@ -608,7 +608,7 @@
      "cm2": 3074657.8930856413
     },
     "Flipkart": {
-     "gross": 2987328.17,
+     "gross": 2987329,
      "net": 1800966.381223572,
      "orders": 2530,
      "cm1": 592615.6065000604,
@@ -733,7 +733,7 @@
    "net": 89003765.66915095,
    "orders": 64461,
    "aov": 1913.7552490653297,
-   "discountPct": null,
+   "d2cDiscountPct": 4.398806893504198,
    "channels": {
     "D2C": {
      "gross": 62022055.82999962,
@@ -750,7 +750,7 @@
      "cm2": 3192493.4900932275
     },
     "Flipkart": {
-     "gross": 3985852.4100000006,
+     "gross": 3985853,
      "net": 2941712.7770442944,
      "orders": 3120,
      "cm1": 957415.0607179803,
@@ -875,7 +875,7 @@
    "net": 94209342.94122916,
    "orders": 66341,
    "aov": 1985.832049260636,
-   "discountPct": null,
+   "d2cDiscountPct": 4.310829479599602,
    "channels": {
     "D2C": {
      "gross": 63949622.54999963,
@@ -892,7 +892,7 @@
      "cm2": 3518911.330535032
     },
     "Flipkart": {
-     "gross": 3288570.2000000007,
+     "gross": 3288571,
      "net": 2775181.7435127096,
      "orders": 4264,
      "cm1": 307567.5403401801,
@@ -1017,7 +1017,7 @@
    "net": 115797556.47504084,
    "orders": 83647,
    "aov": 1950.3805261396192,
-   "discountPct": null,
+   "d2cDiscountPct": 4.620016420361248,
    "channels": {
     "D2C": {
      "gross": 94030131.92000018,
@@ -1034,7 +1034,7 @@
      "cm2": 3380658.9383944613
     },
     "Flipkart": {
-     "gross": 2172622.66,
+     "gross": 2172624,
      "net": 1527644.378615365,
      "orders": 2555,
      "cm1": 453796.5434088437,
@@ -1159,7 +1159,7 @@
    "net": 122151729.0426163,
    "orders": 91436,
    "aov": 1834.7974590970819,
-   "discountPct": null,
+   "d2cDiscountPct": 4.659939592327277,
    "channels": {
     "D2C": {
      "gross": 101697955.35000074,
@@ -1176,7 +1176,7 @@
      "cm2": 3477729.968585198
     },
     "Flipkart": {
-     "gross": 3001261.1200000006,
+     "gross": 3001260.000000001,
      "net": 2090392.5455449012,
      "orders": 2506,
      "cm1": 489349.6676750598,
@@ -1363,7 +1363,7 @@
    "start": "2026-10-26",
    "end": "2026-11-01",
    "label": "W44 (26 Oct–1 Nov)",
-   "cutoff": "2026-12-09 15:53:05",
+   "cutoff": "2026-12-09 16:41:42",
    "fulfilment": {
     "orders": 43515,
     "processed24hPct": 81.70601747696972,
@@ -1384,8 +1384,8 @@
     "ndrResolvedPct": 52.07015526164462
    },
    "returns": {
-    "returnsPct": 6.089890966468719,
-    "exchangePct": 6.442459909534695
+    "returnsPct": 6.089890966468717,
+    "exchangePct": 6.442459909534694
    },
    "reverse": {
     "pickup2dPct": 81.66469694411616,
@@ -1396,130 +1396,134 @@
    "byWarehouse": [
     {
      "warehouse": "PNQ",
-     "orderSharePct": 55.35051321249181,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 21609,
+     "orderSharePct": 49.65873836608066,
+     "processed24hPct": 88.33765272121437,
+     "oosBlockedOrders": 68,
+     "cancelPct": 1.1754361608589015
     },
     {
      "warehouse": "GGN",
-     "orderSharePct": 24.351134779175837,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
-    },
-    {
-     "warehouse": "BLR",
-     "orderSharePct": 5.510944613368723,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
-    },
-    {
-     "warehouse": "MUM",
-     "orderSharePct": 3.726040284240765,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 7685,
+     "orderSharePct": 17.66057681259336,
+     "processed24hPct": 65.36109303838646,
+     "oosBlockedOrders": 134,
+     "cancelPct": 1.040988939492518
     },
     {
      "warehouse": "KOL",
-     "orderSharePct": 6.531489912140708,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 4257,
+     "orderSharePct": 9.782833505687694,
+     "processed24hPct": 83.697439511393,
+     "oosBlockedOrders": 2,
+     "cancelPct": 1.03359173126615
+    },
+    {
+     "warehouse": "BLR",
+     "orders": 2955,
+     "orderSharePct": 6.790761806273698,
+     "processed24hPct": 77.96954314720811,
+     "oosBlockedOrders": 33,
+     "cancelPct": 1.1844331641285957
     },
     {
      "warehouse": "HYD",
-     "orderSharePct": 4.467720530179582,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 2929,
+     "orderSharePct": 6.7310122946110535,
+     "processed24hPct": 87.06043018094914,
+     "oosBlockedOrders": 33,
+     "cancelPct": 1.0242403550699897
+    },
+    {
+     "warehouse": "MUM",
+     "orders": 2329,
+     "orderSharePct": 5.352177410088475,
+     "processed24hPct": 83.55517389437527,
+     "oosBlockedOrders": 26,
+     "cancelPct": 1.4169171318162301
+    },
+    {
+     "warehouse": "No AWB",
+     "orders": 1706,
+     "orderSharePct": 3.9204871883258647,
+     "processed24hPct": 0,
+     "oosBlockedOrders": 387,
+     "cancelPct": 98.30011723329426
     },
     {
      "warehouse": "CHN",
-     "orderSharePct": 0.062156668402573625,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 45,
+     "orderSharePct": 0.1034126163391934,
+     "processed24hPct": 62.22222222222222,
+     "oosBlockedOrders": 0,
+     "cancelPct": 2.2222222222222223
     }
    ],
    "byCourier": [
     {
      "courier": "Bluedart",
-     "shipments": 36277,
-     "sharePct": 64.1117630425562,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 10.69272541830912,
-     "costPerOrder": null
-    },
-    {
-     "courier": "ElasticRun",
-     "shipments": 5517,
-     "sharePct": 9.750106037042274,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 5.909008519122712,
-     "costPerOrder": null
-    },
-    {
-     "courier": "Delhivery NDD",
-     "shipments": 5283,
-     "sharePct": 9.33656157217588,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 5.716448987317812,
-     "costPerOrder": null
-    },
-    {
-     "courier": "Swift",
-     "shipments": 3315,
-     "sharePct": 5.858546585607239,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 16.25942684766214,
+     "shipments": 33056,
+     "sharePct": 64.81695719523913,
+     "pickedWithin24hPct": 96.70775661023109,
+     "delivered3dPct": 33.38733341484289,
+     "eddBreachPct": 37.355115451309665,
+     "firstAttemptPct": 78.1264336177631,
+     "rtoPct": 11.38201532543841,
      "costPerOrder": null
     },
     {
      "courier": "Delhivery",
-     "shipments": 2929,
-     "sharePct": 5.176374946981479,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 12.393308296346877,
+     "shipments": 7076,
+     "sharePct": 13.874781858467813,
+     "pickedWithin24hPct": 81.57150932730356,
+     "delivered3dPct": 54.73593570608496,
+     "eddBreachPct": 18.04982206405694,
+     "firstAttemptPct": 81.07137727990809,
+     "rtoPct": 8.959864330130017,
+     "costPerOrder": null
+    },
+    {
+     "courier": "ElasticRun",
+     "shipments": 4960,
+     "sharePct": 9.725680895703839,
+     "pickedWithin24hPct": 90.54736416885477,
+     "delivered3dPct": 87.0156218299858,
+     "eddBreachPct": 17.127852958998183,
+     "firstAttemptPct": 86.39593908629442,
+     "rtoPct": 6.443142799434458,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Swift",
+     "shipments": 3085,
+     "sharePct": 6.049138218396439,
+     "pickedWithin24hPct": 83.39856490541422,
+     "delivered3dPct": 33.5997335997336,
+     "eddBreachPct": 24.690150032615783,
+     "firstAttemptPct": 72.82754010695187,
+     "rtoPct": 17.123287671232877,
      "costPerOrder": null
     },
     {
      "courier": "Shadowfax",
-     "shipments": 2723,
-     "sharePct": 4.812314435176022,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 7.491737054719059,
+     "shipments": 2505,
+     "sharePct": 4.911861016882684,
+     "pickedWithin24hPct": 90.08396641343462,
+     "delivered3dPct": 59.38127762153476,
+     "eddBreachPct": 7.956817273090763,
+     "firstAttemptPct": 81.67202572347267,
+     "rtoPct": 7.836865253898441,
      "costPerOrder": null
     },
     {
      "courier": "Safexpress",
-     "shipments": 540,
-     "sharePct": 0.9543333804609077,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 1.8518518518518516,
+     "shipments": 317,
+     "sharePct": 0.6215808153101041,
+     "pickedWithin24hPct": 88.32807570977917,
+     "delivered3dPct": 23.624595469255663,
+     "eddBreachPct": 20.063694267515924,
+     "firstAttemptPct": 91.96141479099678,
+     "rtoPct": 1.5772870662460567,
      "costPerOrder": null
     }
    ],
@@ -1533,7 +1537,7 @@
    "start": "2026-11-02",
    "end": "2026-11-08",
    "label": "W45 (2–8 Nov)",
-   "cutoff": "2026-12-09 15:53:05",
+   "cutoff": "2026-12-09 16:41:42",
    "fulfilment": {
     "orders": 41022,
     "processed24hPct": 70.90675984816109,
@@ -1555,7 +1559,7 @@
    },
    "returns": {
     "returnsPct": 5.77850288892232,
-    "exchangePct": 6.399695363744157
+    "exchangePct": 6.399695363744158
    },
    "reverse": {
     "pickup2dPct": 80.9404990403071,
@@ -1566,130 +1570,134 @@
    "byWarehouse": [
     {
      "warehouse": "PNQ",
-     "orderSharePct": 51.342031790525134,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 20056,
+     "orderSharePct": 48.89083906196675,
+     "processed24hPct": 83.30674112485042,
+     "oosBlockedOrders": 650,
+     "cancelPct": 0.9473474272038293
     },
     {
      "warehouse": "GGN",
-     "orderSharePct": 28.086450651271953,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 9189,
+     "orderSharePct": 22.400175515577008,
+     "processed24hPct": 43.519425399934704,
+     "oosBlockedOrders": 643,
+     "cancelPct": 1.0773751224289911
     },
     {
      "warehouse": "BLR",
-     "orderSharePct": 8.379217138852738,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
-    },
-    {
-     "warehouse": "MUM",
-     "orderSharePct": 4.1957264101622895,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
-    },
-    {
-     "warehouse": "KOL",
-     "orderSharePct": 3.9476757766876895,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 4167,
+     "orderSharePct": 10.157964019306712,
+     "processed24hPct": 72.30621550275977,
+     "oosBlockedOrders": 41,
+     "cancelPct": 1.1279097672186225
     },
     {
      "warehouse": "HYD",
-     "orderSharePct": 4.006629514688379,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 2104,
+     "orderSharePct": 5.1289551947735355,
+     "processed24hPct": 86.787072243346,
+     "oosBlockedOrders": 14,
+     "cancelPct": 1.6634980988593155
+    },
+    {
+     "warehouse": "MUM",
+     "orders": 2061,
+     "orderSharePct": 5.024133391838525,
+     "processed24hPct": 68.36487142163999,
+     "oosBlockedOrders": 8,
+     "cancelPct": 1.455604075691412
+    },
+    {
+     "warehouse": "KOL",
+     "orders": 1757,
+     "orderSharePct": 4.283067622251475,
+     "processed24hPct": 70.80250426863974,
+     "oosBlockedOrders": 14,
+     "cancelPct": 0.9675583380762665
+    },
+    {
+     "warehouse": "No AWB",
+     "orders": 1670,
+     "orderSharePct": 4.070986300034128,
+     "processed24hPct": 0,
+     "oosBlockedOrders": 391,
+     "cancelPct": 96.7065868263473
     },
     {
      "warehouse": "CHN",
-     "orderSharePct": 0.042268717811815223,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 18,
+     "orderSharePct": 0.04387889425186486,
+     "processed24hPct": 38.88888888888889,
+     "oosBlockedOrders": 0,
+     "cancelPct": 5.555555555555555
     }
    ],
    "byCourier": [
     {
      "courier": "Bluedart",
-     "shipments": 28060,
-     "sharePct": 60.64142461964038,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 12.034925160370634,
-     "costPerOrder": null
-    },
-    {
-     "courier": "ElasticRun",
-     "shipments": 4643,
-     "sharePct": 10.0341459197787,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 6.849020030152918,
-     "costPerOrder": null
-    },
-    {
-     "courier": "Delhivery NDD",
-     "shipments": 4279,
-     "sharePct": 9.247493084370678,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 6.800654358494976,
-     "costPerOrder": null
-    },
-    {
-     "courier": "Swift",
-     "shipments": 3545,
-     "sharePct": 7.6612206085753805,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 13.906911142454161,
+     "shipments": 24923,
+     "sharePct": 61.12023935061431,
+     "pickedWithin24hPct": 94.85592573242776,
+     "delivered3dPct": 32.502537040795616,
+     "eddBreachPct": 32.924707691062835,
+     "firstAttemptPct": 74.00471238219043,
+     "rtoPct": 13.004862757706064,
      "costPerOrder": null
     },
     {
      "courier": "Delhivery",
-     "shipments": 2826,
-     "sharePct": 6.107365145228216,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 12.561924982307149,
+     "shipments": 6046,
+     "sharePct": 14.82698580081909,
+     "pickedWithin24hPct": 79.22593450215018,
+     "delivered3dPct": 50.210260723296884,
+     "eddBreachPct": 19.53581566204709,
+     "firstAttemptPct": 79.87527389179168,
+     "rtoPct": 10.006615944426066,
+     "costPerOrder": null
+    },
+    {
+     "courier": "ElasticRun",
+     "shipments": 4139,
+     "sharePct": 10.150329842803542,
+     "pickedWithin24hPct": 83.03852677489701,
+     "delivered3dPct": 83.345507669832,
+     "eddBreachPct": 20.620305306518052,
+     "firstAttemptPct": 84.88173616191173,
+     "rtoPct": 7.366125514901865,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Swift",
+     "shipments": 3194,
+     "sharePct": 7.832846948034431,
+     "pickedWithin24hPct": 82.34183191690275,
+     "delivered3dPct": 29.253444408843322,
+     "eddBreachPct": 26.314132829713564,
+     "firstAttemptPct": 74.95189223861449,
+     "rtoPct": 15.171545483160214,
      "costPerOrder": null
     },
     {
      "courier": "Shadowfax",
-     "shipments": 2510,
-     "sharePct": 5.424446749654218,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 8.685258964143426,
+     "shipments": 2232,
+     "sharePct": 5.473673884787993,
+     "pickedWithin24hPct": 89.42652329749103,
+     "delivered3dPct": 52.91196388261851,
+     "eddBreachPct": 9.412819363514119,
+     "firstAttemptPct": 80.20786262991415,
+     "rtoPct": 9.31899641577061,
      "costPerOrder": null
     },
     {
      "courier": "Safexpress",
-     "shipments": 409,
-     "sharePct": 0.8839038727524204,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 1.7114914425427872,
+     "shipments": 243,
+     "sharePct": 0.5959241729406284,
+     "pickedWithin24hPct": 78.18930041152264,
+     "delivered3dPct": 8.860759493670885,
+     "eddBreachPct": 31.25,
+     "firstAttemptPct": 89.87341772151899,
+     "rtoPct": 2.4691358024691357,
      "costPerOrder": null
     }
    ],
@@ -1703,7 +1711,7 @@
    "start": "2026-11-09",
    "end": "2026-11-15",
    "label": "W46 (9–15 Nov)",
-   "cutoff": "2026-12-09 15:53:05",
+   "cutoff": "2026-12-09 16:41:42",
    "fulfilment": {
     "orders": 33885,
     "processed24hPct": 62.7268838232598,
@@ -1724,7 +1732,7 @@
     "ndrResolvedPct": 52.54218095345941
    },
    "returns": {
-    "returnsPct": 5.798619510223384,
+    "returnsPct": 5.798619510223385,
     "exchangePct": 6.332091942847848
    },
    "reverse": {
@@ -1736,130 +1744,134 @@
    "byWarehouse": [
     {
      "warehouse": "PNQ",
-     "orderSharePct": 47.59376037172254,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 14994,
+     "orderSharePct": 44.24966799468791,
+     "processed24hPct": 62.778444711217816,
+     "oosBlockedOrders": 592,
+     "cancelPct": 0.8870214752567693
     },
     {
      "warehouse": "GGN",
-     "orderSharePct": 30.777298373713908,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 7648,
+     "orderSharePct": 22.57045890512026,
+     "processed24hPct": 61.03556485355649,
+     "oosBlockedOrders": 328,
+     "cancelPct": 0.9675732217573221
     },
     {
      "warehouse": "BLR",
-     "orderSharePct": 10.134749419183537,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
-    },
-    {
-     "warehouse": "MUM",
-     "orderSharePct": 2.5609027547295056,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
-    },
-    {
-     "warehouse": "KOL",
-     "orderSharePct": 3.571191503484899,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 4169,
+     "orderSharePct": 12.303379076287444,
+     "processed24hPct": 66.49076517150397,
+     "oosBlockedOrders": 118,
+     "cancelPct": 1.0314224034540658
     },
     {
      "warehouse": "HYD",
-     "orderSharePct": 5.291735811483571,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 2734,
+     "orderSharePct": 8.06846687324775,
+     "processed24hPct": 66.53255303584493,
+     "oosBlockedOrders": 171,
+     "cancelPct": 0.9144111192392099
+    },
+    {
+     "warehouse": "No AWB",
+     "orders": 1546,
+     "orderSharePct": 4.562490777630219,
+     "processed24hPct": 0,
+     "oosBlockedOrders": 331,
+     "cancelPct": 95.86028460543338
+    },
+    {
+     "warehouse": "KOL",
+     "orders": 1531,
+     "orderSharePct": 4.518223402685554,
+     "processed24hPct": 66.03527106466362,
+     "oosBlockedOrders": 38,
+     "cancelPct": 0.7184846505551926
+    },
+    {
+     "warehouse": "MUM",
+     "orders": 1238,
+     "orderSharePct": 3.653534012099749,
+     "processed24hPct": 67.04361873990307,
+     "oosBlockedOrders": 12,
+     "cancelPct": 0.8077544426494345
     },
     {
      "warehouse": "CHN",
-     "orderSharePct": 0.07036176568204447,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 25,
+     "orderSharePct": 0.07377895824110964,
+     "processed24hPct": 60,
+     "oosBlockedOrders": 1,
+     "cancelPct": 8
     }
    ],
    "byCourier": [
     {
      "courier": "Bluedart",
-     "shipments": 25320,
-     "sharePct": 57.18544616843959,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 11.757503949447077,
-     "costPerOrder": null
-    },
-    {
-     "courier": "Delhivery NDD",
-     "shipments": 4294,
-     "sharePct": 9.69803735573774,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 6.404285048905449,
-     "costPerOrder": null
-    },
-    {
-     "courier": "ElasticRun",
-     "shipments": 4266,
-     "sharePct": 9.634799105630462,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 6.704172526957337,
-     "costPerOrder": null
-    },
-    {
-     "courier": "Swift",
-     "shipments": 4048,
-     "sharePct": 9.142444158366645,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 11.808300395256916,
+     "shipments": 22585,
+     "sharePct": 57.44626732799186,
+     "pickedWithin24hPct": 96.57418897358625,
+     "delivered3dPct": 35.161693764516706,
+     "eddBreachPct": 26.039992858418138,
+     "firstAttemptPct": 74.79965975735327,
+     "rtoPct": 12.794717248714768,
      "costPerOrder": null
     },
     {
      "courier": "Delhivery",
-     "shipments": 3285,
-     "sharePct": 7.419201842943289,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 12.1765601217656,
+     "shipments": 6552,
+     "sharePct": 16.665394887447537,
+     "pickedWithin24hPct": 78.08302808302808,
+     "delivered3dPct": 54.895591647331784,
+     "eddBreachPct": 17.270494319926314,
+     "firstAttemptPct": 79.0802105915144,
+     "rtoPct": 10.027472527472527,
+     "costPerOrder": null
+    },
+    {
+     "courier": "ElasticRun",
+     "shipments": 3851,
+     "sharePct": 9.795243545720462,
+     "pickedWithin24hPct": 79.35433480864359,
+     "delivered3dPct": 90.79979090433874,
+     "eddBreachPct": 10.700338453527728,
+     "firstAttemptPct": 84,
+     "rtoPct": 7.133558969018485,
+     "costPerOrder": null
+    },
+    {
+     "courier": "Swift",
+     "shipments": 3679,
+     "sharePct": 9.357751494340583,
+     "pickedWithin24hPct": 80.22337237809862,
+     "delivered3dPct": 30.811706239646604,
+     "eddBreachPct": 19.1500953418687,
+     "firstAttemptPct": 78.48066298342542,
+     "rtoPct": 12.85753200762735,
      "costPerOrder": null
     },
     {
      "courier": "Shadowfax",
-     "shipments": 2746,
-     "sharePct": 6.201865528378165,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 7.611070648215586,
+     "shipments": 2466,
+     "sharePct": 6.272415108737123,
+     "pickedWithin24hPct": 82.9882257409663,
+     "delivered3dPct": 63.06306306306306,
+     "eddBreachPct": 8.208045509955303,
+     "firstAttemptPct": 81.41157160443167,
+     "rtoPct": 7.917174177831912,
      "costPerOrder": null
     },
     {
      "courier": "Safexpress",
-     "shipments": 318,
-     "sharePct": 0.7182058405040992,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 1.257861635220126,
+     "shipments": 182,
+     "sharePct": 0.4629276357624316,
+     "pickedWithin24hPct": 97.79005524861878,
+     "delivered3dPct": 37.5,
+     "eddBreachPct": 8.379888268156424,
+     "firstAttemptPct": 96,
+     "rtoPct": 1.1049723756906076,
      "costPerOrder": null
     }
    ],
@@ -1873,7 +1885,7 @@
    "start": "2026-11-16",
    "end": "2026-11-22",
    "label": "W47 (16–22 Nov)",
-   "cutoff": "2026-12-09 15:53:05",
+   "cutoff": "2026-12-09 16:41:42",
    "fulfilment": {
     "orders": 34038,
     "processed24hPct": 70.0294752195448,
@@ -1906,119 +1918,123 @@
    "byWarehouse": [
     {
      "warehouse": "PNQ",
-     "orderSharePct": 49.96812518110693,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 16466,
+     "orderSharePct": 48.375345202420824,
+     "processed24hPct": 76.92681445490435,
+     "oosBlockedOrders": 321,
+     "cancelPct": 1.0202842220332808
     },
     {
      "warehouse": "GGN",
-     "orderSharePct": 35.5433207765865,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 7533,
+     "orderSharePct": 22.131147540983605,
+     "processed24hPct": 69.9721226602947,
+     "oosBlockedOrders": 255,
+     "cancelPct": 0.9425195805124121
     },
     {
      "warehouse": "BLR",
-     "orderSharePct": 6.613541968511543,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
-    },
-    {
-     "warehouse": "MUM",
-     "orderSharePct": 1.5956727518593645,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
-    },
-    {
-     "warehouse": "KOL",
-     "orderSharePct": 2.5200424997585245,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 3057,
+     "orderSharePct": 8.981138727304778,
+     "processed24hPct": 54.0399084069349,
+     "oosBlockedOrders": 77,
+     "cancelPct": 1.0467778868171411
     },
     {
      "warehouse": "HYD",
-     "orderSharePct": 3.6482179078527963,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 2688,
+     "orderSharePct": 7.897056231270932,
+     "processed24hPct": 61.532738095238095,
+     "oosBlockedOrders": 130,
+     "cancelPct": 0.8928571428571428
+    },
+    {
+     "warehouse": "KOL",
+     "orders": 1705,
+     "orderSharePct": 5.009107468123862,
+     "processed24hPct": 67.27272727272727,
+     "oosBlockedOrders": 3,
+     "cancelPct": 1.1730205278592376
+    },
+    {
+     "warehouse": "No AWB",
+     "orders": 1555,
+     "orderSharePct": 4.568423526646689,
+     "processed24hPct": 0,
+     "oosBlockedOrders": 386,
+     "cancelPct": 99.35691318327974
+    },
+    {
+     "warehouse": "MUM",
+     "orders": 946,
+     "orderSharePct": 2.779246724249368,
+     "processed24hPct": 61.83932346723044,
+     "oosBlockedOrders": 21,
+     "cancelPct": 1.1627906976744187
     },
     {
      "warehouse": "CHN",
-     "orderSharePct": 0.11107891432435044,
-     "processed24hPct": null,
-     "oosBlockedOrders": null,
-     "cancelPct": null
+     "orders": 88,
+     "orderSharePct": 0.25853457899994126,
+     "processed24hPct": 80.68181818181817,
+     "oosBlockedOrders": 0,
+     "cancelPct": 0
     }
    ],
    "byCourier": [
     {
      "courier": "Bluedart",
-     "shipments": 27248,
-     "sharePct": 64.66986281862629,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 12.224750440399296,
-     "costPerOrder": null
-    },
-    {
-     "courier": "Delhivery NDD",
-     "shipments": 4502,
-     "sharePct": 10.684957516494991,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 7.552199022656597,
-     "costPerOrder": null
-    },
-    {
-     "courier": "ElasticRun",
-     "shipments": 4307,
-     "sharePct": 10.222148383728106,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 6.524262827954493,
+     "shipments": 24330,
+     "sharePct": 65.29440180344587,
+     "pickedWithin24hPct": 98.17687970698383,
+     "delivered3dPct": 37.39948603166708,
+     "eddBreachPct": 33.18669348081113,
+     "firstAttemptPct": 75.50125313283208,
+     "rtoPct": 13.317420469978188,
      "costPerOrder": null
     },
     {
      "courier": "Delhivery",
-     "shipments": 3446,
-     "sharePct": 8.178668059049699,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 19.355774811375507,
+     "shipments": 6815,
+     "sharePct": 18.289410122913424,
+     "pickedWithin24hPct": 84.21129860601614,
+     "delivered3dPct": 48.71642676955038,
+     "eddBreachPct": 23.09165929855585,
+     "firstAttemptPct": 73.53468899521532,
+     "rtoPct": 14.321349963316216,
+     "costPerOrder": null
+    },
+    {
+     "courier": "ElasticRun",
+     "shipments": 3861,
+     "sharePct": 10.36176265364178,
+     "pickedWithin24hPct": 93.53750324422528,
+     "delivered3dPct": 89.34895833333333,
+     "eddBreachPct": 12.873085907085388,
+     "firstAttemptPct": 84.45893089960886,
+     "rtoPct": 7.1632494160394495,
      "costPerOrder": null
     },
     {
      "courier": "Shadowfax",
-     "shipments": 2396,
-     "sharePct": 5.686618882612617,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 7.178631051752922,
+     "shipments": 2147,
+     "sharePct": 5.761902206000751,
+     "pickedWithin24hPct": 90.79869219990658,
+     "delivered3dPct": 61.3070051716032,
+     "eddBreachPct": 9.260991580916745,
+     "firstAttemptPct": 83.8374291115312,
+     "rtoPct": 7.659971975712283,
      "costPerOrder": null
     },
     {
      "courier": "Safexpress",
-     "shipments": 235,
-     "sharePct": 0.5577443394882993,
-     "pickedWithin24hPct": null,
-     "delivered3dPct": null,
-     "eddBreachPct": null,
-     "firstAttemptPct": null,
-     "rtoPct": 1.276595744680851,
+     "shipments": 109,
+     "sharePct": 0.2925232139981751,
+     "pickedWithin24hPct": 95.37037037037037,
+     "delivered3dPct": 21.296296296296298,
+     "eddBreachPct": 6.481481481481481,
+     "firstAttemptPct": 90.74074074074075,
+     "rtoPct": 0.9259259259259258,
      "costPerOrder": null
     }
    ],
@@ -2029,7 +2045,7 @@
   }
  ],
  "supply": {
-  "asOf": "2026-12-09T09:18:14.684Z",
+  "asOf": "2026-12-09T10:18:38.566Z",
   "avgSaleWindow": {
    "start": "2026-12-02",
    "end": "2026-12-08"
@@ -3430,32 +3446,36 @@
   "callAbandonmentPct": 11.368750611486156
  },
  "sources": {
-  "generatedAt": "2026-12-09T10:23:05.008Z",
+  "generatedAt": "2026-12-09T11:11:42.922Z",
   "blocks": {
    "weeks": {
     "start": "2026-10-05",
     "end": "2026-12-06",
-    "computedAt": "2026-12-09T10:23:05.008Z"
+    "computedAt": "2026-12-09T11:11:42.922Z",
+    "definitions": {
+     "d2cDiscountPct": "D2C only. The Customer tab's per-order discount % (total Discount / total Listing_Price on the Shopify order, api/customer.js discountDist), averaged over the week's D2C orders that have price data",
+     "flipkartGross": "Flipkart channel gross is the P&L page's own gross for the week (headless P&L); the sales payload channel total also includes estimated days for Flipkart's late reports. Falls back to the payload total only if the P&L step failed. Other channels use the payload total, which equals the page's"
+    }
    },
    "lastYear": {
     "alignedBy": "weekday, 364 days back",
-    "computedAt": "2026-12-09T10:23:05.008Z"
+    "computedAt": "2026-12-09T11:11:42.922Z"
    },
    "matured": {
-    "definitions": "WBR modules (scripts/weekly-review/wbr), fixes=true, cut-off 2026-12-09 15:53:05 IST",
-    "computedAt": "2026-12-09T10:23:05.008Z"
+    "definitions": "WBR modules (scripts/weekly-review/wbr), fixes=true, cut-off 2026-12-09 16:41:42 IST. byCourier: courier_partner grouped as api/logistics.js (Delhivery NDD not split), same counts and denominators as the totals. byWarehouse: pickup city of the order's first AWB mapped to location codes; orders with no AWB are the \"No AWB\" group",
+    "computedAt": "2026-12-09T11:11:42.922Z"
    },
    "support": {
     "definitions": "WBR support.mjs, fixes=true; WhatsApp first reply in business hours (minutes)",
-    "computedAt": "2026-12-09T10:23:05.008Z"
+    "computedAt": "2026-12-09T11:11:42.922Z"
    },
    "supply": {
-    "inventoryAsOf": "2026-12-09T09:18:14.684Z",
+    "inventoryAsOf": "2026-12-09T10:18:38.566Z",
     "avgSaleWindow": {
      "start": "2026-12-02",
      "end": "2026-12-08"
     },
-    "inwardAsOf": "2026-12-09T09:21:12.741Z",
+    "inwardAsOf": "2026-12-09T10:22:23.052Z",
     "oosAsOf": "2026-12-09",
     "definitions": {
      "stockValue": "sum of units x latest COGS per SKU (sub-category average when the SKU has none; SKUs with neither are not valued, see stockValueCoveragePct)",
@@ -3467,7 +3487,6 @@
   },
   "warnings": [],
   "reasons": {
-   "weeks[].discountPct": "No all-channel discount % definition exists in the app",
    "weeks[].channels.Offline Sales.cm2": "Offline Sales gets CM1 only: it has no marketing-spend source in the P&L",
    "weeks[].channels.EBO.cm1": "P&L is not complete for this channel: revenue only",
    "weeks[].channels.EBO.cm2": "P&L is not complete for this channel: revenue only",
@@ -3482,14 +3501,7 @@
    "weeks[].channels.International.gross": "International is not in the sales payload channel map for this window",
    "weeks[].channels.International.net": "International is not in the sales payload channel map for this window",
    "weeks[].channels.International.orders": "International is not in the sales payload channel map for this window",
-   "matured[].byWarehouse[].processed24hPct": "The WBR modules have no warehouse cut; only the unit share comes from the sales-allocation route",
-   "matured[].byWarehouse[].oosBlockedOrders": "The WBR modules have no warehouse cut; only the unit share comes from the sales-allocation route",
-   "matured[].byWarehouse[].cancelPct": "The WBR modules have no warehouse cut; only the unit share comes from the sales-allocation route",
-   "matured[].byCourier[].pickedWithin24hPct": "The WBR modules have no courier cut; only share and RTO % come from the app logistics route",
-   "matured[].byCourier[].delivered3dPct": "The WBR modules have no courier cut; only share and RTO % come from the app logistics route",
-   "matured[].byCourier[].eddBreachPct": "The WBR modules have no courier cut; only share and RTO % come from the app logistics route",
-   "matured[].byCourier[].firstAttemptPct": "The WBR modules have no courier cut; only share and RTO % come from the app logistics route",
-   "matured[].byCourier[].costPerOrder": "The WBR modules have no courier cut; only share and RTO % come from the app logistics route",
+   "matured[].byCourier[].costPerOrder": "Freight is invoiced monthly and lags; there is no weekly cost per order",
    "matured[].cost.b2cCostPerOrder": "Invoiced freight is monthly and lags; there is no weekly B2C cost or RTO freight source",
    "matured[].cost.rtoFreight": "Invoiced freight is monthly and lags; there is no weekly B2C cost or RTO freight source",
    "supply.inwardVendors": "inward-data.json has vendor counts for a rolling 30 days only, not per week"
