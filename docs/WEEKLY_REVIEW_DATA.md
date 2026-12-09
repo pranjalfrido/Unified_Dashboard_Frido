@@ -1,6 +1,6 @@
 # Weekly review data file (PR A, no UI)
 
-`public/weekly-review.json`, built by `scripts/generate-weekly-review.mjs`, refreshed daily at 07:10 IST by
+`public/weekly-review.json`, built by `scripts/generate-weekly-review.mjs`, refreshed daily at 10:00 IST by
 `.github/workflows/weekly-review.yml` (own GitHub schedule; not part of the hourly precompute). Admin-only for now
 (`api/_permissionMap.js`). Weeks are Mon-Sun IST; review week = last complete week; matured week = latest week whose
 Sunday is at least 15 days before today.
