@@ -21,7 +21,7 @@ const CSS = `
 .wr-grid{display:grid;gap:16px;margin-bottom:16px}
 .wr-ct{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:14px}
 .wr-ct h3{font-size:15px;font-weight:700;margin:0}.wr-ct .s{color:var(--wr-mu);font-size:12px;margin-left:8px;font-weight:500}
-.wr-scroll{overflow-x:auto;max-width:100%}
+.wr-scroll{overflow-x:auto;max-width:100%}.wr-sku{font-size:10.5px;color:var(--wr-mu);font-weight:500;margin-top:1px}
 /* header */
 .wr-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
 .wr-wk{display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:relative}
@@ -147,6 +147,8 @@ table.wr-ht{width:100%;border-collapse:separate;border-spacing:0 4px;min-width:4
  .wr-hstat{grid-template-columns:1fr 1fr 1fr;gap:6px}.wr-hs{padding:7px 8px;border-radius:12px}.wr-hs .a{font-size:9px;white-space:normal}.wr-hs .b{font-size:14px}
  .wr-grid,.wr-b2{grid-template-columns:1fr!important}
  .wr-kt.k4{grid-template-columns:1fr 1fr!important}.wr-kt.k3{grid-template-columns:1fr 1fr!important}
+ .wr-kk .l{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25;min-height:26px}.wr-kk .v{flex-wrap:nowrap;min-width:0}.wr-kk .v b{font-size:19px}.wr-kk svg{display:none}
+ .wr-chn{white-space:normal;line-height:1.15}
  .wr-lost{padding:10px 12px}.wr-tbig{font-size:26px}
  .wr-wkb{font-size:13px}.wr-snav{display:none}
  .wr-head{margin-bottom:10px}
@@ -324,7 +326,7 @@ export default function WeeklyReviewPage({ canReadSalesCut = true }) {
     h.aov != null && { k: 'aov', a: 'AOV', b: `₹${Math.round(h.aov).toLocaleString('en-IN')}`, d: dl(h.aovDelta, 'pct', true), c: 'this week' },
     h.yoy != null && { k: 'yoy', a: 'vs last year', b: `${h.yoy >= 0 ? '▲' : '▼'} ${Math.abs(h.yoy * 100).toFixed(0)}%`, c: `same week 2025` },
     h.vs4w != null && { k: 'v4', a: 'vs 4-week avg', b: `${h.vs4w >= 0 ? '▲' : '▼'} ${Math.abs(h.vs4w * 100).toFixed(1)}%`, c: `${inr(h.avg4, { cr: 1 })} avg` },
-    h.rto != null && { k: 'rto', a: 'RTO % · matured', b: pctStr(h.rto), d: dl(h.rtoDelta, 'pts', false), c: `${h.maturedShort} shipments (≥ 15 days old)` },
+    h.rto != null && { k: 'rto', a: 'RTO % · matured', b: pctStr(h.rto), d: dl(h.rtoDelta, 'pts', false), c: `${h.maturedShort} shipments` },
     h.returns != null && { k: 'ret', a: 'Returns % · matured', b: pctStr(h.returns), d: dl(h.returnsDelta, 'pts', false), c: `${h.maturedShort} orders` },
   ].filter(Boolean)
   const phoneStats = [
@@ -411,7 +413,7 @@ export default function WeeklyReviewPage({ canReadSalesCut = true }) {
             <div className="wr-bsub">Spend and ROAS by platform</div>
             <div className="wr-scroll">
               {mk.groups.map(g => (
-                <div className="wr-chr" key={g.name} style={{ gridTemplateColumns: '140px minmax(60px,1fr) 78px 64px', minWidth: 380 }}>
+                <div className="wr-chr" key={g.name} style={{ gridTemplateColumns: mobile ? '118px minmax(12px,1fr) 60px 46px' : '140px minmax(60px,1fr) 78px 64px', minWidth: mobile ? 0 : 380 }}>
                   <div className="wr-chn">{g.name}</div><div className="wr-chb"><div style={{ width: `${Math.max(2, (g.spend / mk.maxSpend) * 100)}%`, background: g.name === 'Meta + Google' ? '#c27c0e' : undefined }} /></div>
                   <div className="wr-chv">{inr(g.spend, { cr: 2 })}</div><div className="wr-chw">{roasPill(g)}</div>
                 </div>
@@ -451,7 +453,7 @@ export default function WeeklyReviewPage({ canReadSalesCut = true }) {
           <div className="wr-scroll">
             <table className="wr-at"><thead><tr><th>Product</th><th>Warehouse</th><th>Stock</th><th>Sales</th><th>Days left</th><th>Revenue at risk / wk</th></tr></thead>
               <tbody>{sp.rows.slice(0, 10).map((r, i) => (
-                <tr key={r.sku + r.warehouse + i}><td>{r.product}</td><td className="m">{r.warehouse}</td><td>{numStr(r.stock)}</td><td>{numStr(r.salesPerDay)}/day</td>
+                <tr key={r.sku + r.warehouse + i}><td>{r.product}<div className="wr-sku">{r.sku}</div></td><td className="m">{r.warehouse}</td><td>{numStr(r.stock)}</td><td>{numStr(r.salesPerDay)}/day</td>
                   <td><span className={`wr-days ${r.daysLeft <= 3 ? 'd-bad' : 'd-warn'}`}>{r.daysLeft} d</span></td><td><b>{inr(r.revenueAtRiskPerWeek, { cr: 1 })}</b></td></tr>
               ))}</tbody></table>
           </div>
@@ -521,7 +523,7 @@ export default function WeeklyReviewPage({ canReadSalesCut = true }) {
   const dataBlock = (
     <div className="wr-card">
       <div className="wr-ct"><h3>Data status</h3></div>
-      <div className="wr-ds">{dsx.rows.map(r => <div key={r.name}><b>{r.name} <span style={{ color: 'var(--wr-good)' }}>✓</span></b>{[r.at && `updated ${r.at} IST`, r.note].filter(Boolean).join(' · ')}</div>)}</div>
+      <div className="wr-ds">{dsx.rows.map(r => <div key={r.name}><b>{r.name} <span style={{ color: 'var(--wr-good)' }}>✓</span></b>{[r.at && `updated ${r.at}${/:/.test(r.at) ? " IST" : ""}`, r.note].filter(Boolean).join(' · ')}</div>)}</div>
       {dsx.warnings.length > 0 && <ul className="wr-hid">{dsx.warnings.map((x, i) => <li key={i} style={{ color: 'var(--wr-warn)' }}>⚠ {x}</li>)}</ul>}
       <div className="wr-note">{[dsx.reviewNote, dsx.maturedNote, targets._note ? 'Targets are examples until set by each team.' : null].filter(Boolean).join(' ')}</div>
       {(dsx.hidden.length > 0 || !m.isLatest) && (
@@ -540,7 +542,7 @@ export default function WeeklyReviewPage({ canReadSalesCut = true }) {
   const sectionDefs = [
     { id: 'sales', title: 'Sales & profit', tags: { dot: ss.sales, list: [m.tiles.find(t => t.key === 'rev')?.status && m.target && m.isLatest ? worstTag(m.tiles.find(t => t.key === 'rev').status, `${(m.target.pacePct * 100).toFixed(0)}% of target`) : null, m.tiles.find(t => t.key === 'profit') ? worstTag(m.tiles.find(t => t.key === 'profit').status, `CM2 ${pctStr(m.tiles.find(t => t.key === 'profit').num)}`) : null].filter(Boolean) }, right: inr(h.gross), body: sales, show: true },
     { id: 'mkt', title: 'Marketing & customers', tags: { dot: ss.mkt, list: [mk.roas ? worstTag(m.tiles.find(t => t.key === 'mkt')?.status, `ROAS ${mk.roas.value.toFixed(1)}x · all channels`) : null, cu.repeatRevenue ? worstTag(m.tiles.find(t => t.key === 'cust')?.status, `${pctStr(cu.repeatRevenue.value)} repeat revenue`) : null].filter(Boolean) }, right: mk.roas ? `ROAS ${mk.roas.value.toFixed(1)}x` : '', body: marketing, show: hasMkt || hasCustomers },
-    { id: 'supply', title: 'Supply', tags: { dot: ss.supply, list: sp ? [worstTag(ss.supply, `${sp.lowSkus} top sellers under 7 days`)] : [] }, right: sp ? `${sp.lowSkus} SKUs low` : '', body: supplyBlock, show: showSupply },
+    { id: 'supply', title: 'Supply', tags: { dot: ss.supply, list: sp ? [worstTag(ss.supply, `${sp.lowSkus} top-selling products under 7 days`)] : [] }, right: sp ? `${sp.lowSkus} products low` : '', body: supplyBlock, show: showSupply },
     { id: 'ful', title: 'Fulfilment', basis: { long: `MATURED · ${m.matured?.label?.replace(/^W(\d+) \(/, 'W$1 (')}`, short: 'matured' }, tags: { dot: ss.ful, list: fu?.items[0] ? [worstTag(fu.items[0].status, `${pctStr(fu.items[0].value)} processed in 24 h`)] : [] }, right: fu?.items[0] ? `${pctStr(fu.items[0].value)} in 24 h` : '', body: fulfilmentBlock, show: !!fu },
     { id: 'log', title: 'Logistics', basis: { long: `MATURED · ${m.matured?.label}`, short: 'matured' }, tags: { dot: ss.log, list: lg ? lg.kpis.slice(0, 2).map(k => worstTag(k.status, k.key === 'del' ? `${pctStr(k.value)} delivered` : `${k.label} ${pctStr(k.value)}`)) : [] }, right: lg?.kpis[0] ? `${pctStr(lg.kpis[0].value)} delivered` : '', body: logisticsBlock, show: !!lg },
     { id: 'data', title: 'Data status', tags: {}, right: dsx.asOfLabel ? `built ${dsx.asOfLabel}` : '', body: dataBlock, show: true },

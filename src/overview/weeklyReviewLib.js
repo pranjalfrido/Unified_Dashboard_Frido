@@ -267,7 +267,7 @@ export function buildModel({ file, weekStart, targets = {}, mtd = null }) {
     ].filter(Boolean) : [],
   } : null
   const cu2 = mat?.byCourier || []
-  model.couriers = cu2.length ? cu2.slice().sort((a, b) => b.shipments - a.shipments).map(c => ({
+  model.couriers = cu2.length ? cu2.filter(c => (c.sharePct ?? 0) >= 1).sort((a, b) => b.shipments - a.shipments).map(c => ({
     name: c.courier, shipments: c.shipments, share: nn(c.sharePct),
     cells: {
       picked: { v: nn(c.pickedWithin24hPct), s: statusVs(c.pickedWithin24hPct, TL.picked24hPctMin, true) },
@@ -294,7 +294,7 @@ export function buildModel({ file, weekStart, targets = {}, mtd = null }) {
     num: ads.roas, target: T.roasMin ?? null, status: statusVs(ads.roas, T.roasMin, true), tgtLabel: T.roasMin != null ? `Target ≥ ${T.roasMin}x` : null, chip: chipOf(model.marketing.roas?.delta, 'x', true), jump: 'mkt',
   } : null)
   tiles.push(model.supply ? {
-    key: 'supply', label: 'Supply', value: numStr(model.supply.lowSkus), unit: 'SKUs low', ctx: 'Top sellers under 7 days',
+    key: 'supply', label: 'Supply', value: numStr(model.supply.lowSkus), unit: 'products low', ctx: 'Top sellers under 7 days',
     num: model.supply.lowSkus, target: T.supply?.lowSkusMax ?? null, status: T.supply?.lowSkusMax != null ? statusVsZero(Math.max(0, model.supply.lowSkus - T.supply.lowSkusMax)) : null,
     tgtLabel: T.supply?.lowSkusMax != null ? `Target ${T.supply.lowSkusMax}` : null, chip: null, higher: false, jump: 'supply',
   } : null)
@@ -380,6 +380,9 @@ export function istStamp(iso) {
   return `${d.getUTCDate()} ${IST_MON[d.getUTCMonth()]}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
 }
 
+// A date-only stamp (no time in the file) in the same style: "9 Dec".
+const dayStamp = s => (s && /^\d{4}-\d{2}-\d{2}/.test(s) ? `${Number(s.slice(8, 10))} ${IST_MON[Number(s.slice(5, 7)) - 1]}` : null)
+
 // Reasons, collapsed by wording: one row per distinct reason with the fields it explains.
 export function hiddenItems(file) {
   const by = new Map()
@@ -399,10 +402,10 @@ export function dataStatus(file, now = Date.now()) {
   const s = file?.sources || {}, b = s.blocks || {}
   const ageH = file?.asOf ? (now - new Date(file.asOf).getTime()) / 3600000 : null
   const rows = [
-    { name: 'Sales · P&L · Ads', at: istStamp(b.weeks?.computedAt || file?.asOf), note: file?.reviewWeek ? `to ${file.reviewWeek.end.slice(8)} ${IST_MON[Number(file.reviewWeek.end.slice(5, 7)) - 1]}` : null },
+    { name: 'Sales · P&L · Ads', at: istStamp(b.weeks?.computedAt || file?.asOf), note: file?.reviewWeek ? `to ${Number(file.reviewWeek.end.slice(8))} ${IST_MON[Number(file.reviewWeek.end.slice(5, 7)) - 1]}` : null },
     { name: 'Inventory', at: istStamp(b.supply?.inventoryAsOf), note: null },
     { name: 'Inward', at: istStamp(b.supply?.inwardAsOf), note: null },
-    { name: 'OOS loss', at: b.supply?.oosAsOf || null, note: null },
+    { name: 'OOS loss', at: dayStamp(b.supply?.oosAsOf), note: null },
     { name: 'Fulfilment · Logistics', at: null, note: file?.maturedWeek ? `matured ${file.maturedWeek.label}` : null },
     { name: 'Support', at: null, note: file?.support ? `W${file.support.week}` : null },
   ].filter(r => r.at || r.note)
