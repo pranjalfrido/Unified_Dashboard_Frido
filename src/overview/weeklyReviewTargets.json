@@ -1,0 +1,10 @@
+{
+  "_note": "sample targets, to be confirmed by Suraj",
+  "monthlyRevenue": { "2026-12": 620000000 },
+  "cm2PctMin": 10,
+  "roasMin": 5.5,
+  "repeatRevenuePctMin": 35,
+  "supply": { "doiMin": null, "oosLossMax": null },
+  "fulfilment": { "onTimePctMin": null },
+  "logistics": { "rtoPctMax": null }
+}
