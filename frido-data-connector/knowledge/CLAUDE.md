@@ -325,6 +325,13 @@ WHERE f.fcs_status_for_invt = 'Live'
 - The Live Regular facilities (7 locations) are: PNQ (Vadgaon_OPS, Frido_Sudhawadi, Vadgaon_Mobility), GGN (Hexalog_GGN2), BLR (myfrido-BLR_Hexalog), MUM (Beyond_Mum), KOL (Aaj_Kol_Item), HYD (Losung_Hyderabad), CHN (Losung_Chennai).
 - "Unmapped" facility rows (facility not in facility_master) = not Live, exclude them.
 - **For warehouse-wise inventory question**, add `GROUP BY i.facility` to the locked SQL above and also join `facility_master` to get the location name.
+- **A facility or warehouse named in the question means the WHOLE facility — never a product filter.** Facility names win over product names: "Vadgaon Mobility" / "mobility facility" / "mobility warehouse" is the facility `Vadgaon_Mobility`, NOT products with "Mobility" in their name (Cruise Mobility Scooter, Mobility Transfer Lift …). Run the locked SQL above with `AND i.facility = '<Facility>'` and NO SKU / product-name condition; show total, RTD, Raw and Raw Blocked (plus top SKUs if useful). Never ask "which product did you mean" for a facility name. Names people use:
+  - Vadgaon Mobility, Mobility facility / warehouse → `Vadgaon_Mobility` (PNQ)
+  - Vadgaon OPS, Vadgaon warehouse, Pune warehouse → `Vadgaon_OPS` (PNQ)
+  - Sudhawadi, manufacturing, factory → `Frido_Sudhawadi` (PNQ)
+  - Hexalog Gurgaon / GGN → `Hexalog_GGN2`; Bangalore / BLR → `myfrido-BLR_Hexalog`; Mumbai / Beyond → `Beyond_Mum`; Kolkata / KOL → `Aaj_Kol_Item`; Hyderabad / HYD → `Losung_Hyderabad`; Chennai / CHN → `Losung_Chennai`
+  - A location code alone (PNQ, GGN …) = every Regular Live facility there: `AND f.location = '<LOC>'`.
+  - Only when the question names a product ("mobility scooter stock") filter by product.
 
 ## EXACT SQL for Returns — PROVISIONAL (as on Sales) and ACTUAL (Return Analysis)
 
