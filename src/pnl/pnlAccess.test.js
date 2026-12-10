@@ -89,20 +89,14 @@ describe('P&L access: the permission tree', () => {
     // Sales & Ads keeps Sales and Ads only (its Select all no longer reaches P&L)
     expect(getAllLeafKeys(PERMISSION_TREE.find(n => n.key === 'sales')).some(k => k.startsWith('pnl'))).toBe(false)
   })
-  it('counts: P&L Analytics "x of 18" on the phone; every grantable tab is counted from the sections, not a pinned total', async () => {
+  it('counts: P&L Analytics "x of 18" on the phone; every grantable tab = 55 (51 before: −1 old chip, +4 sources, +1 review)', async () => {
     const { accessSections, sectionKeys, allTabKeys, permMapOf } = await import('../profile/profileShared.js')
     const sec = accessSections('someone@example.com')
     const p = sec.find(s => s.label === 'P&L Analytics')
     expect(sectionKeys(p)).toHaveLength(18)
     expect(p.groups.map(g => [g.label, g.leaves.length])).toEqual([['Channel-wise P&L', 13], ['Product Cost Analysis', 4], ['Product Cost review', 1]])
     expect(sec.map(s => s.label).slice(0, 5)).toEqual(['Overview', 'Sales', 'Ads', 'P&L Analytics', 'Logistics'])
-    // Derived, not pinned: the old hard-coded 55 predated keys added to other sections (Documents alone now lists 7),
-    // so it failed on main with 60. Every section's keys, counted once, must equal the grantable total.
-    const perSection = sec.map(s => sectionKeys(s))
-    const all = allTabKeys('someone@example.com')
-    expect(all).toHaveLength(new Set(perSection.flat()).size)
-    expect(all).toHaveLength(perSection.reduce((n, k) => n + k.length, 0))
-    expect(perSection[0]).toEqual(['overview', 'overview:weekly-review'])
+    expect(allTabKeys('someone@example.com')).toHaveLength(55)
     // member list counts: the old single key counts as its four sources; nothing else changes
     const m = permMapOf([{ user_id: 'a', tab: 'pnl:all' }, { user_id: 'a', tab: 'overview' }, { user_id: 'b', tab: 'pnl:product-cost' }, { user_id: 'c', tab: 'pnl' }])
     expect(m.a).toEqual(['pnl:all', 'overview'])

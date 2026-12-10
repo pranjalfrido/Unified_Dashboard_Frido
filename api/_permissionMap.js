@@ -11,10 +11,6 @@
 // A person passes if they hold ANY listed key. Admins (user_profiles.is_admin) pass everything.
 // Shared data lists every page that uses it (e.g. cogs-monthly: P&L and Inventory).
 
-// Weekly review: Overview > Weekly review chip; same value as src/permissionTree.js WEEKLY_REVIEW_KEY (a test checks the copies match).
-// An exact key, so 'overview' (and 'overview:...' group chips) never open it, and it never opens any /api route.
-export const WEEKLY_REVIEW_KEY = 'overview:weekly-review'
-
 const SALES = 'sales*', ADS = 'ads*', PNL = 'pnl-channel', INV = 'inventory*', COST = 'logistics:cost*', DOCS = 'documents*'
 
 // [route, specs, note]
@@ -93,8 +89,8 @@ export const FILE_RULES = [
   // The bell reads /api/alerts, which filters these two per person on the server. The raw files hold every channel.
   [ '/alerts-data.json',                       [ 'admin' ], 'Raw alerts input, read by /api/alerts (server) only' ],
   [ '/alerts-phase2.json',                     [ 'admin' ], 'Raw alerts input, read by /api/alerts (server) only' ],
-  // Weekly review data (profit, ROAS, customers, supply): only people granted overview:weekly-review (and admins).
-  [ '/weekly-review.json',                     [ WEEKLY_REVIEW_KEY ], 'Weekly review page (Overview > Weekly review); built by weekly-review.yml' ],
+  // Weekly review data (profit, ROAS, customers, supply): admin only until PR B adds the overview:weekly-review key.
+  [ '/weekly-review.json',                     [ 'admin' ], 'Weekly review data file (built weekly-review.yml); no page reads it yet' ],
   [ '/cogs-data.json',                         [ PNL, ADS, 'inventory:cost', 'inventory:inward' ], 'COGS rate card (no page reads it directly any more; /api/cogs-monthly is the source)' ],
   [ '/snd-rates.json',                         [ PNL ], 'P&L shipping-and-delivery rates' ],
   [ '/flipkart-snd-ratecard.json',             [ PNL ], 'P&L Flipkart rate card' ],
