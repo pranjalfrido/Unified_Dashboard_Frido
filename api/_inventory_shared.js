@@ -225,6 +225,13 @@ export const isPseudoSku = sku => {
 // raw-SKU-text heuristic below does not apply to this facility.
 // Frido_Sudhawadi (RTD / RAW shelves) and Vadgaon_Mobility (RTD / RAW shelves, DEFAULT and
 // RESERVE shelves ignored) use the same pre-computed columns.
+// Stock is counted from Regular + Live facilities only (10-Dec-2026): the inventory source
+// (V5 shelfwise) carries no Dark Store / Frido Store stock, and Inventory Health shows Regular
+// facilities only — so every stock total (Inventory Health, Sales Allocation dead stock, Inward,
+// weekly review, alerts) uses this one rule and shows the same number.
+export const isStockFacility = (facility, facilityToStatus, facilityToType) =>
+  facilityToStatus.get(facility) === 'Live' && (facilityToType.get(facility) || 'Regular') === 'Regular'
+
 export const SHELF_SPLIT_FACILITIES = new Set(['Vadgaon_OPS', 'Frido_Sudhawadi', 'Vadgaon_Mobility'])
 export function computeRowInventory(row) {
   if (SHELF_SPLIT_FACILITIES.has(row.Facility)) {

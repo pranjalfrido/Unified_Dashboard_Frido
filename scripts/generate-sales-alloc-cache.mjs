@@ -8,7 +8,7 @@ import { BigQuery } from '@google-cloud/bigquery'
 
 // ── helpers (inlined from api/sales-allocation.js) ──────────────────────────
 import {
-  buildFacilityMaps, norm, normSku, cleanLabel, computeRowInventory,
+  buildFacilityMaps, norm, normSku, cleanLabel, computeRowInventory, isStockFacility,
   isPseudoSku, buildSkuMap, resolveMasterSkuKey, sortByLocationOrder, salesTypeFor,
 } from '../api/_inventory_shared.js'
 
@@ -76,7 +76,7 @@ const [[salesRows], [itemMasterRows], [invRows], [skuMappingRows], [facilityRows
   bq.query({ query: `SELECT uniware_channels, unified_channel, unified_channel2, channel_description FROM \`frido-429506.inventory_sales_allocation.uc_channel_desc\`` }),
 ])
 
-const { facilityToLocation, facilityToDisplayName, facilityToStatus, stateToRegion, stateToNearestWH, locationToRegion, channelToUnified, channelToUnified2, channelToDescription } = buildFacilityMaps({ facilityRows, regionRows, channelRows })
+const { facilityToLocation, facilityToDisplayName, facilityToStatus, facilityToType, stateToRegion, stateToNearestWH, locationToRegion, channelToUnified, channelToUnified2, channelToDescription } = buildFacilityMaps({ facilityRows, regionRows, channelRows })
 const skuMap = buildSkuMap(skuMappingRows)
 const daysInRange = Math.round((new Date(endStr) - startD) / 86400000) + 1
 
@@ -94,7 +94,7 @@ for (const r of itemMasterRows) {
 const invBySku = new Map()
 for (const row of invRows) {
   if (isPseudoSku(row.ItemSkuCode)) continue
-  if (facilityToStatus.get(row.Facility) !== 'Live') continue
+  if (!isStockFacility(row.Facility, facilityToStatus, facilityToType)) continue
   const { key } = resolveMasterSkuKey(row.ItemSkuCode, skuMap)
   if (!key) continue
   if (!itemMaster.has(key)) continue

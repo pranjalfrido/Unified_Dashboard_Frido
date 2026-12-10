@@ -6,7 +6,7 @@ import { writeFileSync } from 'fs'
 import { BigQuery } from '@google-cloud/bigquery'
 import {
   buildFacilityMaps, norm, normSku, cleanLabel,
-  parsePackQty, isRawSkuText, isPseudoSku, computeRowInventory,
+  parsePackQty, isRawSkuText, isPseudoSku, computeRowInventory, isStockFacility,
   buildSkuMap, resolveMasterSkuKey, sortByLocationOrder,
   isB2CChannel, isTotalAvgSaleChannel, stockStatus,
 } from '../api/_inventory_shared.js'
@@ -80,7 +80,7 @@ const [[grnRows], [itemMasterRows], [skuMappingRows], [invRows], [salesRows]] = 
   }),
 ])
 
-const { facilityToLocation, facilityToStatus, channelToDescription } = buildFacilityMaps()
+const { facilityToLocation, facilityToStatus, facilityToType, channelToDescription } = buildFacilityMaps()
 const skuMap = buildSkuMap(skuMappingRows)
 const cleanSalesRows = salesRows.filter(row => !isPseudoSku(row.final_sku))
 
@@ -98,7 +98,7 @@ for (const r of itemMasterRows) {
 const invBySku = new Map()
 for (const row of invRows) {
   if (isPseudoSku(row.ItemSkuCode)) continue
-  if (facilityToStatus.get(row.Facility) !== 'Live') continue
+  if (!isStockFacility(row.Facility, facilityToStatus, facilityToType)) continue
   const { key } = resolveMasterSkuKey(row.ItemSkuCode, skuMap)
   if (!key) continue
   const { totalInventory } = computeRowInventory(row)

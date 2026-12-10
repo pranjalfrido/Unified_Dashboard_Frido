@@ -1,5 +1,5 @@
 import { getBQ, requestTimer } from './_bq.js'
-import { buildFacilityMaps, norm, normSku, cleanLabel, computeRowInventory, isPseudoSku, buildSkuMap, resolveMasterSkuKey, sortByLocationOrder, salesTypeFor } from './_inventory_shared.js'
+import { buildFacilityMaps, norm, normSku, cleanLabel, computeRowInventory, isStockFacility, isPseudoSku, buildSkuMap, resolveMasterSkuKey, sortByLocationOrder, salesTypeFor } from './_inventory_shared.js'
 import { respCached } from './_respCache.js'
 
 // BigQuery NUMERIC columns come back as {value: "123.45"} objects, not plain numbers.
@@ -55,7 +55,7 @@ async function salesAllocationHandler(req, res) {
       bq.query({ query: `SELECT shipping_address_state, region, nearest_wh FROM \`frido-429506.inventory_sales_allocation.state_region_nearest_wh\`` }),
       bq.query({ query: `SELECT uniware_channels, unified_channel, unified_channel2, channel_description FROM \`frido-429506.inventory_sales_allocation.uc_channel_desc\`` }),
     ])
-    const { facilityToLocation, facilityToDisplayName, facilityToStatus, stateToRegion, stateToNearestWH, locationToRegion, channelToUnified, channelToUnified2, channelToDescription } = buildFacilityMaps({ facilityRows, regionRows, channelRows })
+    const { facilityToLocation, facilityToDisplayName, facilityToStatus, facilityToType, stateToRegion, stateToNearestWH, locationToRegion, channelToUnified, channelToUnified2, channelToDescription } = buildFacilityMaps({ facilityRows, regionRows, channelRows })
     const daysInRange = Math.max(1, Math.round((new Date(end) - new Date(start)) / 86400000) + 1)
     const N = Math.max(1, Math.min(90, parseInt(momentumWindow, 10) || 7))
 
@@ -162,7 +162,7 @@ async function salesAllocationHandler(req, res) {
     const invBySku = new Map()
     for (const row of invRows) {
       if (isPseudoSku(row.ItemSkuCode)) continue
-      if (facilityToStatus.get(row.Facility) !== 'Live') continue
+      if (!isStockFacility(row.Facility, facilityToStatus, facilityToType)) continue
       const { key } = resolveMasterSkuKey(row.ItemSkuCode, skuMap)
       if (!key) continue
       if (!itemMaster.has(key)) continue
