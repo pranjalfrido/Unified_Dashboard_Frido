@@ -137,10 +137,33 @@ export function familiesOf(matches) {
   return keys.size;
 }
 
+// ── facility names ───────────────────────────────────────────────────────────────────────────────────────────
+// A facility / warehouse name is never a product (10 Dec 2026: "stock in Vadgaon Mobility" matched "Cruise Mobility Scooter" and
+// "Mobility Transfer Lift" and answered 328 units for 2 products instead of the whole facility). These phrases are blanked before
+// product matching; a product named next to them still matches ("mobility scooter stock at Vadgaon Mobility").
+const FACILITY_PATTERNS = [
+  /\bvadgaon(?:[\s_-]*(?:mobility|ops|fc|store|ebo|ebu|heavy|surface|warehouse|facility))*\b/gi,
+  /\bmyfrido[\s_-]*vadgaon\b/gi,
+  /\bmobility[\s_-]*(?:facility|facilities|warehouse|warehouses|fc|plant|unit|workshop)\b/gi,
+  /\barcatron[\s_-]*mobility(?:[\s_.-]*(?:pvt|ltd|plant|workshop))*\b/gi,
+  /\b(?:frido[\s_-]*)?sudhawadi\b/gi, /\btalawade\b/gi, /\bchakan\b/gi,
+  /\b(?:gurgaon[\s_-]*|myfrido[\s_-]*blr[\s_-]*)?hexalog(?:[\s_-]*(?:ggn2?|gurgaon|blr|bangalore))?\b/gi,
+  /\bbeyond[\s_-]*(?:mum|mumbai)\b/gi, /\baaj[\s_-]*(?:kol(?:kata)?(?:[\s_-]*item)?)\b/gi, /\blosung(?:[\s_-]*(?:hyderabad|chennai))?\b/gi,
+];
+export function stripFacilities(text) {
+  let out = String(text || ''), found = false;
+  for (const re of FACILITY_PATTERNS) out = out.replace(re, () => { found = true; return ' '; });
+  return { text: out, found };
+}
+export const namesFacility = text => stripFacilities(text).found;
+
+// A bare acknowledgement ("ok", "thanks", "got it") is not a question: it must never re-run the product of an earlier question.
+export const isAcknowledgement = text => /^\s*(ok(ay)?|k|kk|okk+|thanks?|thank\s*you|thx|ty|got\s*it|cool|great|fine|noted|alright|all\s*right|nice|perfect|👍|🙏|✅)(\s+(ok(ay)?|thanks?|thank\s*you|got\s*it|noted|cool|great))*[\s.!👍🙏]*$/iu.test(String(text || ''));
+
 // text -> { mentions: [{ text, kind: 'sku'|'one'|'several', matches: [{sub, category, skus, score, exact, sku?}] }], none: [{ text, closest: [] }] }
 export function matchProducts(catalog, text) {
   // "right now" / "right away" are time words, not the product word "right" (Right wrist brace)
-  const raw = String(text || '').replace(/\b(right|just)\s+(now|away)\b/gi, ' $2 ');
+  const raw = stripFacilities(String(text || '').replace(/\b(right|just)\s+(now|away)\b/gi, ' $2 ')).text;
   const mentions = [];
   const taken = new Set(); // indexes of question words already explained by a SKU code or a product span
 
