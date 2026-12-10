@@ -223,8 +223,11 @@ export const isPseudoSku = sku => {
 // Raw Blocked, same as every other facility. Those pre-computed sums arrive as
 // row.RtdInvt/row.RawInvt/row.RawBlockedInvt and are used as-is here — the pack-qty/
 // raw-SKU-text heuristic below does not apply to this facility.
+// Frido_Sudhawadi (RTD / RAW shelves) and Vadgaon_Mobility (RTD / RAW shelves, DEFAULT and
+// RESERVE shelves ignored) use the same pre-computed columns.
+export const SHELF_SPLIT_FACILITIES = new Set(['Vadgaon_OPS', 'Frido_Sudhawadi', 'Vadgaon_Mobility'])
 export function computeRowInventory(row) {
-  if (row.Facility === 'Vadgaon_OPS' || row.Facility === 'Frido_Sudhawadi') {
+  if (SHELF_SPLIT_FACILITIES.has(row.Facility)) {
     const rtdInvt = Number(row.RtdInvt || 0)
     const rawInvt = Number(row.RawInvt || 0)
     const rawBlockedInvt = Number(row.RawBlockedInvt || 0)

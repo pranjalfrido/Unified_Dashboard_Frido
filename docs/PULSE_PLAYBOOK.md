@@ -62,7 +62,7 @@ Pulse may read `_inventory_shared.js` (read-only) so inventory answers can follo
 
 ## 6. Inventory planning logic (build as a tool in Step 5; until then answer with this logic, labelled custom)
 
-**Stock** = Inventory Health logic, Regular + Live facilities (per warehouse or total as asked). Stock reaches 3PL warehouses by transfer from Pune (Vadgaon_OPS / Frido_Sudhawadi).
+**Stock** = Inventory Health logic, Regular + Live facilities (per warehouse or total as asked). Stock reaches 3PL warehouses by transfer from Pune (Vadgaon_OPS / Frido_Sudhawadi). PNQ also includes Vadgaon_Mobility (mobility products, from 10 Dec 2026). Only Regular facilities are on Inventory Health; there is no Other Facilities (Dark Store / Frido Store) stock to quote.
 
 **Avg daily sale for planning (the most important step):**
 1. Take the SKU's **B2C** daily sales (`aggregated_uniware_sales_report`; channel description "B2C Order" or unmapped = B2C; no B2B, PO or stock transfer), aliases resolved to the master SKU. **Search for the best window in the LAST 90 DAYS only** (the 180-day series is kept for the trend).

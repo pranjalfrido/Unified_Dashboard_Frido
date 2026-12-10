@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect, useCallback, Children } fr
 import { useIsMobile } from '../responsive/useBreakpoint.js'
 import InventoryHealthMobile from './mobile/InventoryHealthMobile.jsx'
 import {
-  IC, fmtNum, fmtInt, fmtDays, GlassCard, KpiTile, StatusChip, SearchableMultiSelect, DraggableTh, SortableTh, ExportButton, PillToggle, exportCsv,
+  IC, fmtNum, fmtInt, fmtDays, GlassCard, KpiTile, StatusChip, SearchableMultiSelect, DraggableTh, SortableTh, ExportButton, exportCsv,
 } from './theme.jsx'
 import OosLossView from './OosLossView.jsx'
 import InventoryCostTable from './InventoryCostTable.jsx'
@@ -405,225 +405,6 @@ function WebsiteStatusBadge({ status, stockStatus }) {
 
 // Sub-category rollup table for Slow-Moving / Dead Stock — click a sub-category row
 // to expand into its SKUs.
-// Total-Inventory-only table for one non-Regular facility type (Dark Store / Frido Store /
-// Internal Store). Columns default to Location (grouping every store in that location
-// together — keeps the table readable when there are dozens of individual stores), but the
-// "Location / Store" quick-search lets a user narrow down to specific individual stores by
-// name, at which point the table switches to one column per selected store instead of per
-// location — so "how much does Bangalore-Whitefield-DS specifically have" is answerable
-// without listing all 30+ individual Dark Stores by default. Deliberately minimal otherwise —
-// no RTD/Raw/Blocked/DOI/Status, since these facility types don't carry that distinction the
-// way Regular/3PL facilities do (per the "only total inventory will be shown" scope).
-function SimpleFacilityTypeTable({ skus, facilityType, search = '', locationOrder, allFacilities }) {
-  const [sort, setSort] = useState({ key: 'totalInvt', dir: 'desc' })
-  const onSort = key => setSort(prev => prev?.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' })
-  const [selectedFacilities, setSelectedFacilities] = useState([])
-
-  const facilityOptions = useMemo(
-    () => allFacilities.filter(f => f.facilityType === facilityType).sort((a, b) => a.facility.localeCompare(b.facility)),
-    [allFacilities, facilityType]
-  )
-  // Column headers show the human-readable Store_Location (e.g. "Amanora Mall, PNQ") instead
-  // of the raw facility code (e.g. "Frido_0002") when available.
-  // For Dark Store columns, strip the city prefix (e.g. "Bangalore Domlur" → "Domlur") so the
-  // neighborhood name is visible in the narrow 90px column instead of "BANGALOR..." for all.
-  const colLabel = (facility) => {
-    const loc = allFacilities.find(f => f.facility === facility)
-    const name = loc?.storeLocation || facility
-    if (facilityType === 'Dark Store') {
-      const cityPrefixes = ['Bangalore ', 'Mumbai ', 'Hyderabad ', 'Chennai ', 'Delhi ', 'Kolkata ', 'Pune ', 'Gurugram ']
-      for (const prefix of cityPrefixes) {
-        if (name.startsWith(prefix)) return name.slice(prefix.length)
-      }
-    }
-    return name
-  }
-  const storeLocationByFacility = useMemo(
-    () => new Map(allFacilities.map(f => [f.facility, f.storeLocation || f.facility])),
-    [allFacilities]
-  )
-  const facilityLocationOrder = useMemo(() => {
-    const byLoc = new Map(allFacilities.map(f => [f.facility, f.location]))
-    return (list) => [...list].sort((a, b) => {
-      const la = locationOrder.indexOf(byLoc.get(a)), lb = locationOrder.indexOf(byLoc.get(b))
-      if (la !== lb) return (la === -1 ? 999 : la) - (lb === -1 ? 999 : lb)
-      return (storeLocationByFacility.get(a) || a).localeCompare(storeLocationByFacility.get(b) || b)
-    })
-  }, [allFacilities, locationOrder, storeLocationByFacility])
-
-  const rows = useMemo(() => {
-    return skus
-      .map(s => {
-        const matches = (s.facilities || []).filter(f => f.facilityType === facilityType)
-        const totalInvt = matches.reduce((sum, f) => sum + (f.totalInvt || 0), 0)
-        const byFacility = matches.reduce((acc, f) => { acc[f.facility] = (acc[f.facility] || 0) + (f.totalInvt || 0); return acc }, {})
-        return { sku: s.sku, category: s.category, subCategory: s.subCategory, totalInvt, byFacility }
-      })
-      .filter(r => r.totalInvt > 0)
-  }, [skus, facilityType])
-
-  // Columns are always individual stores (their Store_Location name shown, not grouped by
-  // city) — either every store this type has stock in by default, or just the ones picked
-  // via the "Location / Store" search, narrowed down from potentially dozens of stores.
-  const allStoreCols = useMemo(() => {
-    const present = new Set()
-    rows.forEach(r => Object.keys(r.byFacility).forEach(f => present.add(f)))
-    return facilityLocationOrder([...present])
-  }, [rows, facilityLocationOrder])
-  const columns = selectedFacilities.length > 0 ? facilityLocationOrder(selectedFacilities) : allStoreCols
-
-  const colKey = c => `fac:${c}`
-  const colValue = (r, c) => r.byFacility[c] || 0
-
-  const filtered = useMemo(() => {
-    let out = rows
-    if (selectedFacilities.length > 0) out = out.filter(r => selectedFacilities.some(f => (r.byFacility[f] || 0) > 0))
-    if (search.trim()) {
-      const q = search.trim().toLowerCase()
-      out = out.filter(r => r.sku.toLowerCase().includes(q) || r.category.toLowerCase().includes(q) || r.subCategory.toLowerCase().includes(q))
-    }
-    return out
-  }, [rows, search, selectedFacilities])
-
-  const sortedRows = useMemo(() => {
-    const sign = sort.dir === 'asc' ? 1 : -1
-    return [...filtered].sort((a, b) => {
-      const isColSort = sort.key.startsWith('fac:')
-      const av = isColSort ? colValue(a, sort.key.slice(4)) : a[sort.key]
-      const bv = isColSort ? colValue(b, sort.key.slice(4)) : b[sort.key]
-      if (typeof av === 'string') return sign * av.localeCompare(bv)
-      return sign * ((av ?? -Infinity) - (bv ?? -Infinity))
-    })
-  }, [filtered, sort])
-
-  const total = useMemo(() => filtered.reduce((s, r) => s + r.totalInvt, 0), [filtered])
-  const totalByCol = useMemo(() => {
-    const t = {}
-    for (const r of filtered) for (const c of columns) t[c] = (t[c] || 0) + colValue(r, c)
-    return t
-  }, [filtered, columns])
-  // When narrowed to specific stores, the visible "Total" per row reflects just those stores,
-  // not the SKU's full facility-type total — otherwise the grand total wouldn't equal the sum
-  // of the shown columns, which reads as broken.
-  const rowTotal = r => selectedFacilities.length > 0 ? columns.reduce((s, c) => s + colValue(r, c), 0) : r.totalInvt
-
-  // Category/Sub-category/Product ID are frozen (sticky left) so they stay visible while
-  // scrolling horizontally through potentially dozens of store columns — otherwise there's no
-  // way to tell which SKU a number belongs to once scrolled past the first few stores.
-  const FROZEN_WIDTHS = [100, 230, 150]
-  const frozenLeft = idx => FROZEN_WIDTHS.slice(0, idx).reduce((a, b) => a + b, 0)
-  const frozenStyle = idx => ({ position: 'sticky', left: frozenLeft(idx), zIndex: 2 })
-
-  const th = (label, key, align = 'right', frozenIdx = null, tooltip = null) => (
-    <th onClick={() => onSort(key)} title={tooltip || label}
-      style={{
-        textAlign: align, padding: '6px 8px', fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em',
-        color: sort?.key === key ? IC.t1 : IC.t3, cursor: 'pointer', userSelect: 'none',
-        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-        background: IC.surface,
-        position: 'sticky', top: 0,
-        zIndex: frozenIdx != null ? 4 : 2,
-        ...(frozenIdx != null ? { left: frozenLeft(frozenIdx) } : {}),
-      }}>
-      {label}{sort?.key === key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
-    </th>
-  )
-
-  const exportCols = [
-    { label: 'Category', key: 'category' }, { label: 'Sub-category', key: 'subCategory' }, { label: 'Product ID', key: 'sku' },
-    ...columns.map(c => ({ label: storeLocationByFacility.get(c) || c, key: `col_${c}` })),
-    { label: 'Total Invt', key: 'totalInvt' },
-  ]
-  const exportRows = sortedRows.map(r => ({
-    ...r, totalInvt: rowTotal(r), ...Object.fromEntries(columns.map(c => [`col_${c}`, colValue(r, c)])),
-  }))
-
-  return (
-    <div className="inv-detail-card"><GlassCard
-      title={`${facilityType} Inventory`}
-      note={`${fmtInt(sortedRows.length)} SKUs`}
-      action={
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <SearchableMultiSelect label="Location / Store" options={facilityOptions} selected={selectedFacilities}
-            onChange={setSelectedFacilities} getKey={o => o.facility} getLabel={o => o.storeLocation || o.facility} width={220} height={34} />
-          <ExportButton filename={`${facilityType.toLowerCase().replace(/\s+/g, '_')}_inventory.csv`} rows={exportRows} columns={exportCols} />
-        </div>
-      }>
-      {sortedRows.length === 0 ? (
-        <div style={{ color: IC.t3, fontSize: 12 }}>No inventory at {selectedFacilities.length > 0 ? 'the selected store(s)' : `${facilityType} facilities`}.</div>
-      ) : (
-        <div style={{ border: `1px solid ${IC.border}`, borderRadius: 8, overflow: 'hidden' }}>
-          {/* Single scroll container — sticky thead + tfoot + sticky left columns all work natively */}
-          <div style={{ overflowX: 'auto', overflowY: 'auto', maxHeight: 420 }}>
-            <table style={{ width: FROZEN_WIDTHS.reduce((a,b)=>a+b,0) + columns.length * 90 + 90, borderCollapse: 'collapse', fontSize: 12, tableLayout: 'fixed' }}>
-              <colgroup>
-                <col style={{ width: FROZEN_WIDTHS[0] }} /><col style={{ width: FROZEN_WIDTHS[1] }} /><col style={{ width: FROZEN_WIDTHS[2] }} />
-                {columns.map(c => <col key={c} style={{ width: 90 }} />)}<col style={{ width: 90 }} />
-              </colgroup>
-              <thead>
-                <tr>
-                  {th('Category', 'category', 'left', 0)}
-                  {th('Sub-category', 'subCategory', 'left', 1)}
-                  {th('Product ID', 'sku', 'left', 2)}
-                  {columns.map(c => th(colLabel(c), colKey(c), 'right', null, storeLocationByFacility.get(c) || c))}
-                  {th('Total Invt', 'totalInvt')}
-                </tr>
-                <tr style={{ height: 1 }}>
-                  <td style={{ padding: 0, height: 1, background: IC.border, position: 'sticky', top: 0, left: frozenLeft(0), zIndex: 3 }} />
-                  <td style={{ padding: 0, height: 1, background: IC.border, position: 'sticky', top: 0, left: frozenLeft(1), zIndex: 3 }} />
-                  <td style={{ padding: 0, height: 1, background: IC.border, position: 'sticky', top: 0, left: frozenLeft(2), zIndex: 3 }} />
-                  <td colSpan={columns.length + 1} style={{ padding: 0, height: 1, background: IC.border, position: 'sticky', top: 0 }} />
-                </tr>
-              </thead>
-              <tbody>
-                {sortedRows.map(r => (
-                  <tr key={r.sku} style={{ borderBottom: `1px solid ${IC.border}`, height: 34 }}>
-                    <td style={{ padding: '7px 10px', color: IC.t2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', background: IC.surface, ...frozenStyle(0) }}>{r.category}</td>
-                    <td style={{ padding: '7px 10px', color: IC.t2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', background: IC.surface, ...frozenStyle(1) }}>{r.subCategory}</td>
-                    <td style={{ padding: '7px 10px', color: IC.t1, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', background: IC.surface, ...frozenStyle(2) }}>{r.sku}</td>
-                    {columns.map(c => (
-                      <td key={c} style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: IC.t1 }}>{fmtInt(colValue(r, c))}</td>
-                    ))}
-                    <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}>{fmtInt(rowTotal(r))}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot style={{ position: 'sticky', bottom: 0, zIndex: 2 }}>
-                <tr style={{ borderTop: `1px solid ${IC.border}`, height: 1 }}>
-                  <td colSpan={columns.length + 4} style={{ padding: 0, height: 1, background: IC.border }} />
-                </tr>
-                <tr style={{ background: IC.surface, height: 34 }}>
-                  <td style={{ padding: '7px 10px', fontWeight: 700, color: IC.t1, background: IC.surface, ...frozenStyle(0), zIndex: 2 }}>Total</td>
-                  <td style={{ padding: '7px 10px', background: IC.surface, ...frozenStyle(1), zIndex: 2 }} />
-                  <td style={{ padding: '7px 10px', fontSize: 11, color: IC.t3, fontWeight: 500, background: IC.surface, ...frozenStyle(2), zIndex: 2 }}>{fmtInt(filtered.length)} SKUs</td>
-                  {columns.map(c => (
-                    <td key={c} style={{ padding: '7px 10px', textAlign: 'right', fontWeight: 700, color: IC.t1, fontVariantNumeric: 'tabular-nums', background: IC.surface }}>{fmtInt(totalByCol[c] || 0)}</td>
-                  ))}
-                  <td style={{ padding: '7px 10px', textAlign: 'right', fontWeight: 700, color: IC.t1, fontVariantNumeric: 'tabular-nums', background: IC.surface }}>{fmtInt(total)}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </div>
-      )}
-    </GlassCard></div>
-  )
-}
-
-// Other Facilities view — 3 independent tables (Frido Store / Dark Store / Internal Store),
-// not merged into one, per the "different table for all other 3 types" requirement — each
-// facility type's inventory is scoped and shown on its own rather than blended together.
-// Frido Store (retail) listed first per explicit request.
-function OtherFacilitiesTable({ skus, search, locationOrder, allFacilities }) {
-  return (
-    <>
-      <SimpleFacilityTypeTable skus={skus} facilityType="Frido Store" search={search} locationOrder={locationOrder} allFacilities={allFacilities} />
-      <SimpleFacilityTypeTable skus={skus} facilityType="Dark Store" search={search} locationOrder={locationOrder} allFacilities={allFacilities} />
-      <SimpleFacilityTypeTable skus={skus} facilityType="Internal Store" search={search} locationOrder={locationOrder} allFacilities={allFacilities} />
-    </>
-  )
-}
-
 function SubCatStockTable({ rows, emptyLabel, search = '' }) {
   const [expanded, setExpanded] = useState(new Set())
   const toggle = key => setExpanded(prev => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n })
@@ -817,15 +598,21 @@ function MobileAccordionSlicer({ label, options, selected, onChange, getKey, get
   )
 }
 
-function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sidebarTop, popover, facilityView }) {
+function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sidebarTop, popover }) {
   const opts = data.filterOptions
-  // Facility slicer only offers facilities matching the active Regular/Other Facilities tab —
-  // otherwise selecting a Dark Store here while on the Regular view would filter the Regular
-  // table down to nothing (facilityType mismatch), which looks broken rather than empty-by-design.
+  // Facility slicer offers Regular facilities only — the page shows Regular facilities only
+  // (the Other Facilities view was removed 10-Dec-2026; the inventory source no longer carries
+  // Dark Store / Frido Store / Internal Store stock).
   const facilityOptionsForView = useMemo(
-    () => opts.facilities.filter(f => facilityView === 'regular' ? f.facilityType === 'Regular' : f.facilityType !== 'Regular'),
-    [opts.facilities, facilityView]
+    () => opts.facilities.filter(f => f.facilityType === 'Regular'),
+    [opts.facilities]
   )
+  // Location tiles: only locations that have a Regular facility (e.g. DEL, which has only a
+  // Frido Store, would otherwise filter the page down to nothing).
+  const locationOptions = useMemo(() => {
+    const regLocs = new Set(facilityOptionsForView.map(f => f.location))
+    return opts.locations.filter(l => regLocs.has(l))
+  }, [opts.locations, facilityOptionsForView])
   const set = (key, arr) => setFilters(f => ({ ...f, [key]: arr }))
   const toggleTile = (key, value) => setFilters(f => {
     const cur = f[key] || []
@@ -849,7 +636,7 @@ function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sid
           </div>
           <SidebarSectionTitle title="Location" />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6 }}>
-            {opts.locations.map(loc => (
+            {locationOptions.map(loc => (
               <TileToggle key={loc} label={loc} active={(filters.location || []).includes(loc)} onClick={() => toggleTile('location', loc)} />
             ))}
           </div>
@@ -907,7 +694,7 @@ function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sid
         {sidebarTop}
         <SidebarSectionTitle title="Location" />
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6 }}>
-          {opts.locations.map(loc => (
+          {locationOptions.map(loc => (
             <TileToggle key={loc} label={loc} active={(filters.location || []).includes(loc)} onClick={() => toggleTile('location', loc)} />
           ))}
         </div>
@@ -1165,7 +952,7 @@ function PivotTable({ pivot, search, facilityTypeFilter }) {
   )
 }
 
-function InvFilterPopover({ filters, setFilters, data, sidebarTop, facilityView, isMobile, setSidebarOpen }) {
+function InvFilterPopover({ filters, setFilters, data, sidebarTop, isMobile, setSidebarOpen }) {
   const [open, setOpen] = React.useState(false)
   const ref = React.useRef(null)
   React.useEffect(() => {
@@ -1193,14 +980,14 @@ function InvFilterPopover({ filters, setFilters, data, sidebarTop, facilityView,
       </button>
       {open && (
         <div style={{ position: 'absolute', top: '110%', right: 0, zIndex: 200, background: IC.surface, border: `1px solid ${IC.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.18)', padding: 10, display: 'flex', flexDirection: 'column', gap: 8, minWidth: 260, maxHeight: '70vh', overflowY: 'auto' }}>
-          <FilterSidebar data={data} filters={filters} setFilters={setFilters} open popover sidebarTop={sidebarTop} facilityView={facilityView} />
+          <FilterSidebar data={data} filters={filters} setFilters={setFilters} open popover sidebarTop={sidebarTop} />
         </div>
       )}
     </div>
   )
 }
 
-const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, filters, setFilters, sidebarTop, sidebarOpen, setSidebarOpen, facilityViewProp, setFacilityViewProp, asOf, lastSalesDate, allowedTabs, invMobile = false, onMenu }) {
+const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, filters, setFilters, sidebarTop, sidebarOpen, setSidebarOpen, asOf, lastSalesDate, allowedTabs, invMobile = false, onMenu }) {
   const isMobile = useIsMobile()
   const [search, setSearch] = useState('')
   const searchDebounceRef = useRef(null)
@@ -1244,15 +1031,6 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
   const [slowSearch, setSlowSearch] = useState('')
   const [deadSearch, setDeadSearch] = useState('')
 
-  // Regular / Other Facilities — top-level view switch. "Regular" shows the full detailed
-  // view (Warehouse Health, Inventory Detail with RTD/Raw/Blocked/DOI, Location-Wise pivot),
-  // scoped to Regular-type facilities only. "Other Facilities" shows a single simple
-  // Total-Inventory-only table across Dark Store/Frido Store/Internal Store combined, with
-  // Facility Type as a visible column. Replaces the old Facility Type sidebar slicer, which
-  // never actually filtered the main Inventory Detail table (only Warehouse Health/pivot did,
-  // and only after this session's fixes) — a hardcoded top-level switch removes that class of
-  // "filter exists but silently doesn't apply everywhere" bug entirely.
-  const [facilityViewLocal, setFacilityViewLocal] = useState('regular')
   // "OOS loss" view (top-right button): shown in place of the page until its back button is
   // pressed. Both stay MOUNTED and are swapped with display:none - unmounting this page meant
   // rebuilding the KPI tiles and the big SKU table on every "back", which was visibly slow, and
@@ -1260,8 +1038,6 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
   const [showOos, setShowOos] = useState(false)
   const [oosOpened, setOosOpened] = useState(false)
   const openOos = () => { setOosOpened(true); setShowOos(true) }
-  const facilityView = facilityViewProp ?? facilityViewLocal
-  const setFacilityView = setFacilityViewProp ?? setFacilityViewLocal
 
   // Remembers each column's last nonzero width so hiding it (dragging to 0) and later
   // restoring it — via the seam drag or the "Columns" menu — brings back its old size
@@ -1550,22 +1326,14 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
       </div>
     )}
     <div style={{ display: showOos ? 'none' : 'flex', gap: 0 }}>
-      {isMobile && <FilterSidebar data={data} filters={filters} setFilters={setFilters} open={sidebarOpen} onClose={() => setSidebarOpen(false)} isMobile={isMobile} sidebarTop={sidebarTop} facilityView={facilityView} />}
+      {isMobile && <FilterSidebar data={data} filters={filters} setFilters={setFilters} open={sidebarOpen} onClose={() => setSidebarOpen(false)} isMobile={isMobile} sidebarTop={sidebarTop} />}
 
       {/* The collapse toggle is position:fixed and docked against the nav rail, so it no
           longer sits where content begins - this padding is just the page gutter. */}
       <div className="inv-main-content" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 18, paddingLeft: 12, paddingRight: 24, paddingTop: 16 }}>
 
-{/* Toggle row: facility toggle on left, snapshot info + Filters popover on right (desktop only) */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <PillToggle
-            options={[{ value: 'regular', label: 'Regular' }, { value: 'other', label: 'Other Facilities' }]}
-            value={facilityView}
-            onChange={v => {
-              setFacilityView(v)
-              setFilters(f => ({ ...f, facility: [] }))
-            }}
-          />
+{/* Top row: snapshot info + OOS loss + Filters popover, right-aligned */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             {asOf && (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1, lineHeight: 1.3 }}>
@@ -1584,12 +1352,12 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
                 style={{ fontSize: 11, fontWeight: 600, color: IC.acc, background: IC.accDim, border: `1px solid ${IC.border2}`, borderRadius: 8, padding: '5px 10px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
                 OOS loss ↗
               </button>
-              <InvFilterPopover filters={filters} setFilters={setFilters} data={data} sidebarTop={sidebarTop} facilityView={facilityView} isMobile={isMobile} setSidebarOpen={setSidebarOpen} />
+              <InvFilterPopover filters={filters} setFilters={setFilters} data={data} sidebarTop={sidebarTop} isMobile={isMobile} setSidebarOpen={setSidebarOpen} />
             </div>
           </div>
         </div>
 
-        {facilityView === 'regular' ? <>
+        <>
 
         {/* KPI row — desktop: 7-col grid; mobile: swipe carousel */}
         {!showDetailOnly && <KpiCarousel>
@@ -1812,27 +1580,20 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
       {(allowedTabs == null || allowedTabs.includes('inventory:cost')) && <div style={{ paddingBottom: 20 }}><InventoryCostTable skus={detailSkus} isAdmin={allowedTabs == null} slowSkus={slowSkuSet} deadSkus={deadSkuSet} /></div>}
       </>}
 
-</> : (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '80px 24px', color: IC.t3 }}>
-          <span style={{ fontSize: 32 }}>🔧</span>
-          <span style={{ fontSize: 16, fontWeight: 700, color: IC.t2 }}>Other Facilities — Under Maintenance</span>
-          <span style={{ fontSize: 13, color: IC.t3 }}>This section is currently being updated. Please check back soon.</span>
-        </div>
-      )}
+        </>
       </div>
     </div>
     </>
   )
 })
 
-export default function InventoryHealthPage({ data, filters, setFilters, sidebarTop, facilityView: facilityViewProp, setFacilityView: setFacilityViewProp, asOf, lastSalesDate, allowedTabs, invMobile, onMenu }) {
+export default function InventoryHealthPage({ data, filters, setFilters, sidebarTop, asOf, lastSalesDate, allowedTabs, invMobile, onMenu }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   if (!data) return null
   return (
     <InventoryHealthInner
       data={data} filters={filters} setFilters={setFilters}
       sidebarTop={sidebarTop} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen}
-      facilityViewProp={facilityViewProp} setFacilityViewProp={setFacilityViewProp}
       asOf={asOf} lastSalesDate={lastSalesDate} allowedTabs={allowedTabs} invMobile={invMobile} onMenu={onMenu}
     />
   )
