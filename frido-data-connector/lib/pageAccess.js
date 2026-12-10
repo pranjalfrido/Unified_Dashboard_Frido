@@ -25,6 +25,9 @@ export function normaliseAccess(a) {
 }
 
 // 'sales:*' = any tab of that group (sales:shopify, sales:amazon …); anything else is an exact tab key.
+// 'pnl:*' = Channel-wise P&L only: the Product Cost keys ('pnl:product-cost:<source>', and the older single
+// 'pnl:product-cost') open P&L → Product Cost Analysis, never the channel P&L data (same rule as the dashboard's
+// 'pnl-channel' in api/_permissionMap.js). NavAI has no Product Cost tool, so those keys open nothing here.
 const ENDPOINT_TABS = {
   'bq': ['overview', 'sales:*', 'ads:*', 'pnl:*'],
   'pnl-data': ['pnl:*'], 'pnl-data-lastmonth': ['pnl:*'],
@@ -41,7 +44,11 @@ const ENDPOINT_TABS = {
   'customer': ['customer'], 'customer-support': ['customer:support'],
 };
 
-const has = (acc, key) => (key.endsWith(':*') ? acc.tabs.some(t => t === key.slice(0, -2) || t.startsWith(key.slice(0, -1))) : acc.tabs.includes(key));
+const PRODUCT_COST = 'pnl:product-cost';
+const isProductCostKey = t => t === PRODUCT_COST || t.startsWith(PRODUCT_COST + ':');
+const has = (acc, key) => (key.endsWith(':*')
+  ? acc.tabs.some(t => (t === key.slice(0, -2) || t.startsWith(key.slice(0, -1))) && !(key === 'pnl:*' && isProductCostKey(t)))
+  : acc.tabs.includes(key));
 const anyOf = (acc, keys) => acc.isAdmin || keys.some(k => has(acc, k));
 const refuse = what => ({ ok: false, denied: true, text: `You don't have access to ${what} on the dashboard, so NavAI can't answer from it. Ask your admin for access.` });
 const hasAccess = user => user && user.access !== undefined;
