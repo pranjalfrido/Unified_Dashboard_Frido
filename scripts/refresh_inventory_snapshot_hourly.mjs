@@ -29,26 +29,56 @@
 // clobbering RtdInvt/RawInvt/RawBlockedInvt/QuantityNotFound/NetVariance and reverting
 // Quantity/InventoryBlocked to their uncorrected values. Writing to a dedicated table name
 // removes that collision entirely — export_to_supabase.mjs reads from shelfwise_inventory_corrected now.
+//
+// SOURCE (since 10-Dec-2026): Unicommerce_V5_Inventory_Shelfwise_Inventory, replacing
+// Frido_Unicommerce_3_Inventory_Snapshot_Shelfwise_Inventory. V5 is the only feed carrying
+// Vadgaon_Mobility and it holds every Regular facility; it does NOT carry the Dark Store /
+// Frido Store / Internal Store facilities, whose dashboard view was removed at the same time.
+// V5 names a facility by its Uniware facility CODE; FACILITY_NAME_BY_CODE maps the codes whose
+// dashboard / facility_master name differs (V3's FacilityCode -> Facility pairs, 10-Dec-2026),
+// so every downstream name (facility master, Sudhawadi rule, history) is unchanged.
+//
+// Vadgaon_Mobility (new Regular PNQ facility): DEFAULT and RESERVE shelves are ignored, plus the
+// common QC/Reject/Return/rtn/bad shelf exclusion. RTD shelves -> RtdInvt, RAW shelves ->
+// RawInvt (blocked -> RawBlockedInvt), no pack-qty scaling; RTD blocked is not counted, same as
+// Vadgaon_OPS.
+//
+// `node scripts/refresh_inventory_snapshot_hourly.mjs --print-select` prints the SELECT only
+// (no table write) — used by the verification scripts so they test this exact SQL.
 
 import { BigQuery } from '@google-cloud/bigquery'
 
-const bq = new BigQuery({ keyFilename: './sa_key.json', projectId: 'frido-429506' })
-
 const STALE_HOURS_THRESHOLD = 36
 
-const query = `
-CREATE OR REPLACE TABLE \`frido-429506.production.shelfwise_inventory_corrected\` AS
+const SOURCE_TABLE = 'frido-429506.Frido_BigQuery.Unicommerce_V5_Inventory_Shelfwise_Inventory'
+
+export const FACILITY_NAME_BY_CODE = {
+  'Frido_Manufaturing': 'Frido_Sudhawadi',
+  'myfrido-Talawade': 'Arcatron Mobility WORKSHOP - Talawade',
+  'myfrido-2': 'Frido-Vadgaon-FC Heavy surface',
+  'Myfrido-Vadgaon': 'Vadgaon_FC',
+  'Vadgaon_Store_EBU': 'Vadgaon_Store_EBO',
+  'myfrido-delhi_Hexalog': 'Gurgaon_Hexalog',
+}
+
+const facilityNameSql = `CASE Facility ${Object.entries(FACILITY_NAME_BY_CODE)
+  .map(([code, name]) => `WHEN '${code}' THEN '${name}'`).join(' ')} ELSE Facility END`
+
+const selectSql = `
 WITH base AS (
   SELECT
-    Facility, ItemTypeSKUCode, ItemTypeName, Shelf, InventoryType,
-    InventoryAllocation, InventorySync,
-    SAFE_CAST(NULLIF(TRIM(Quantity_st), '') AS FLOAT64) AS Quantity,
-    SAFE_CAST(NULLIF(TRIM(QuantityBlocked_st), '') AS FLOAT64) AS QuantityBlocked,
-    SAFE_CAST(NULLIF(TRIM(QuantityNotFound_st), '') AS FLOAT64) AS QuantityNotFound,
+    ${facilityNameSql} AS Facility,
+    ItemTypeSKUCode, ItemTypeName, Shelf, InventoryType,
+    SAFE_CAST(InventoryAllocation AS BOOL) AS InventoryAllocation,
+    SAFE_CAST(InventorySync AS BOOL) AS InventorySync,
+    SAFE_CAST(NULLIF(TRIM(Quantity), '') AS FLOAT64) AS Quantity,
+    SAFE_CAST(NULLIF(TRIM(QuantityBlocked), '') AS FLOAT64) AS QuantityBlocked,
+    SAFE_CAST(NULLIF(TRIM(QuantityNotFound), '') AS FLOAT64) AS QuantityNotFound,
     TIMESTAMP_MILLIS(CAST(_daton_batch_runtime AS INT64)) AS batch_ts
-  FROM \`frido-429506.Frido_BigQuery.Frido_Unicommerce_3_Inventory_Snapshot_Shelfwise_Inventory\`
+  FROM \`${SOURCE_TABLE}\`
   WHERE Facility IS NOT NULL AND ItemTypeSKUCode IS NOT NULL
     AND NOT REGEXP_CONTAINS(IFNULL(Shelf, ''), r'(?i)(QC|Reject|Return|rtn|bad)')
+    AND NOT (Facility = 'Vadgaon_Mobility' AND REGEXP_CONTAINS(IFNULL(Shelf, ''), r'(?i)(DEFAULT|RESERVE)'))
 ),
 latest_ts_per_key AS (
   SELECT Facility, ItemTypeSKUCode, Shelf, InventoryType, MAX(batch_ts) AS max_ts
@@ -126,6 +156,9 @@ SELECT
       AND REGEXP_CONTAINS(Shelf, r'RTD')
       AND NOT REGEXP_CONTAINS(Shelf, r'RTN|QC'), Quantity_Final, 0)
   + IF(Facility = 'Frido_Sudhawadi' AND InventoryType = 'GOOD_INVENTORY'
+      AND REGEXP_CONTAINS(Shelf, r'RTD'), Quantity_Final, 0)
+  -- Vadgaon_Mobility: RTD shelves (DEFAULT/RESERVE already dropped in base)
+  + IF(Facility = 'Vadgaon_Mobility' AND InventoryType = 'GOOD_INVENTORY'
       AND REGEXP_CONTAINS(Shelf, r'RTD'), Quantity_Final, 0)) AS RtdInvt,
   -- Vadgaon_OPS: RACK shelves excluding RTN/QC (e.g. QC-RACK-2)
   -- Frido_Sudhawadi: RAW shelves with pack_qty scaling
@@ -134,7 +167,10 @@ SELECT
       AND REGEXP_CONTAINS(Shelf, r'RACK')
       AND NOT REGEXP_CONTAINS(Shelf, r'RTN|QC'), Quantity_Final, 0)
   + IF(Facility = 'Frido_Sudhawadi' AND InventoryType = 'GOOD_INVENTORY'
-      AND REGEXP_CONTAINS(Shelf, r'RAW'), Quantity_Final * pack_qty, 0)) AS RawInvt,
+      AND REGEXP_CONTAINS(Shelf, r'RAW'), Quantity_Final * pack_qty, 0)
+  -- Vadgaon_Mobility: RAW shelves that are not RTD, no pack_qty scaling
+  + IF(Facility = 'Vadgaon_Mobility' AND InventoryType = 'GOOD_INVENTORY'
+      AND REGEXP_CONTAINS(Shelf, r'RAW') AND NOT REGEXP_CONTAINS(Shelf, r'RTD'), Quantity_Final, 0)) AS RawInvt,
   -- Vadgaon_OPS: RACK blocked excluding RTN/QC
   -- Frido_Sudhawadi: RAW blocked with pack_qty scaling
   SUM(IF(Facility = 'Vadgaon_OPS' AND InventoryType = 'GOOD_INVENTORY'
@@ -142,13 +178,24 @@ SELECT
       AND REGEXP_CONTAINS(Shelf, r'RACK')
       AND NOT REGEXP_CONTAINS(Shelf, r'RTN|QC'), QuantityBlocked, 0)
   + IF(Facility = 'Frido_Sudhawadi' AND InventoryType = 'GOOD_INVENTORY'
-      AND REGEXP_CONTAINS(Shelf, r'RAW'), QuantityBlocked * pack_qty, 0)) AS RawBlockedInvt,
+      AND REGEXP_CONTAINS(Shelf, r'RAW'), QuantityBlocked * pack_qty, 0)
+  -- Vadgaon_Mobility: RAW blocked, no pack_qty scaling
+  + IF(Facility = 'Vadgaon_Mobility' AND InventoryType = 'GOOD_INVENTORY'
+      AND REGEXP_CONTAINS(Shelf, r'RAW') AND NOT REGEXP_CONTAINS(Shelf, r'RTD'), QuantityBlocked, 0)) AS RawBlockedInvt,
   SUM(QuantityNotFound) AS QuantityNotFound,
   -SUM(QuantityNotFound) AS NetVariance
 FROM corrected
 GROUP BY ItemTypeSKUCode, ItemTypeName, Facility, Shelf, InventoryAllocation, InventorySync
 `
 
+if (process.argv.includes('--print-select')) {
+  process.stdout.write(selectSql)
+  process.exit(0)
+}
+
+const query = `CREATE OR REPLACE TABLE \`frido-429506.production.shelfwise_inventory_corrected\` AS\n${selectSql}`
+
+const bq = new BigQuery({ keyFilename: './sa_key.json', projectId: 'frido-429506' })
 const [job] = await bq.createQueryJob({ query })
 console.log(`Job ${job.id} started...`)
 const [rows] = await job.getQueryResults()

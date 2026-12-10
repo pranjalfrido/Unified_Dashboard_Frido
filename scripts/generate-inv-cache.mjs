@@ -4,7 +4,7 @@
 import pkg from 'pg'
 import { writeFileSync } from 'fs'
 import {
-  buildFacilityMaps, norm, normSku, cleanLabel, computeRowInventory,
+  buildFacilityMaps, norm, normSku, cleanLabel, computeRowInventory, isStockFacility,
   stockStatus, requiredStock, rtdLevel, parseLaunchDate, isNewLaunch, isPseudoSku,
   isB2CChannel, isTotalAvgSaleChannel, buildSkuMap,
   resolveMasterSkuKey, sortByLocationOrder,
@@ -97,7 +97,7 @@ for (const r of lastSaleRows) {
 
 const baseLiveInvRows = invRows.filter(row => {
   if (isPseudoSku(row.ItemSkuCode)) return false
-  if (facilityToStatus.get(row.Facility) !== 'Live') return false
+  if (!isStockFacility(row.Facility, facilityToStatus, facilityToType)) return false
   return true
 })
 
@@ -447,7 +447,7 @@ function computePayload(windowDays) {
     .map(s => ({ sku: s.sku, category: s.category, leadTime: s.leadTime, productSource: s.productSource, doi: s.doi, stockStatus: s.stockStatus, avgSale: s.avgSale }))
     .sort((a,b) => (a.doi-a.leadTime)-(b.doi-b.leadTime)).slice(0, 20)
 
-  const liveFacilities = [...facilityToStatus.entries()].filter(([,s]) => s==='Live').map(([f]) => f)
+  const liveFacilities = [...facilityToStatus.keys()].filter(f => isStockFacility(f, facilityToStatus, facilityToType))
   const filterOptions = {
     categories: [...new Set(skus.map(s=>s.category))].sort(),
     subCategories: [...new Set(skus.map(s=>s.subCategory))].sort(),

@@ -1,7 +1,7 @@
 import { getBQ } from './_bq.js'
 import { getPool } from './_db.js'
 import {
-  buildFacilityMaps, norm, normSku, cleanLabel, computeRowInventory,
+  buildFacilityMaps, norm, normSku, cleanLabel, computeRowInventory, isStockFacility,
   stockStatus, requiredStock, rtdLevel, parseLaunchDate, isNewLaunch, isPseudoSku, REORDER_POINT_DOI,
   isB2CChannel, isTotalAvgSaleChannel, buildSkuMap, resolveMasterSkuKey, sortByLocationOrder,
 } from './_inventory_shared.js'
@@ -168,7 +168,7 @@ export default async function inventoryHandler(req, res) {
     const facilityTypeFilterVals = splitCsv(facilityType)
     const baseLiveInvRows = invRows.filter(row => {
       if (isPseudoSku(row.ItemSkuCode)) return false
-      if (facilityToStatus.get(row.Facility) !== 'Live') return false
+      if (!isStockFacility(row.Facility, facilityToStatus, facilityToType)) return false
       if (facilityFilterVals && !facilityFilterVals.includes(row.Facility)) return false
       if (facilityTypeFilterVals && !facilityTypeFilterVals.includes(facilityToType.get(row.Facility))) return false
       return true
@@ -404,7 +404,7 @@ export default async function inventoryHandler(req, res) {
     const skuLocRows = unscoped.skuLocRows
 
     // ── Filter option lists, computed BEFORE attribute filters are applied, so dropdowns don't shrink ──
-    const liveFacilities = [...facilityToStatus.entries()].filter(([, status]) => status === 'Live').map(([f]) => f)
+    const liveFacilities = [...facilityToStatus.keys()].filter(f => isStockFacility(f, facilityToStatus, facilityToType))
     const filterOptions = {
       categories: [...new Set(skus.map(s => s.category))].sort(),
       subCategories: [...new Set(skus.map(s => s.subCategory))].sort(),

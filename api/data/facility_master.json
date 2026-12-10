@@ -616,6 +616,14 @@
     "Store_Location": null
   },
   {
+    "Facility": "Vadgaon_Mobility",
+    "Facility2": "Vadgaon_Mobility",
+    "Location": "PNQ",
+    "FCs_Status_for_Invt": "Live",
+    "FacilityType": "Regular",
+    "Store_Location": null
+  },
+  {
     "Facility": "Vadgaon_OPS",
     "Facility2": "Vadgaon_OPS",
     "Location": "PNQ",

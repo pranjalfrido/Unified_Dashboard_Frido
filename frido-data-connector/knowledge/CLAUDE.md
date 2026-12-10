@@ -291,8 +291,8 @@ Total inventory lives in Supabase `inv_snapshot`. You MUST join against `facilit
 SELECT
   SUM(
     CASE
-      -- Vadgaon_OPS and Frido_Sudhawadi: pre-computed RTD/Raw split, use as-is (no pack-qty scaling)
-      WHEN i.facility IN ('Vadgaon_OPS', 'Frido_Sudhawadi')
+      -- Vadgaon_OPS, Frido_Sudhawadi and Vadgaon_Mobility: pre-computed RTD/Raw split, use as-is (no pack-qty scaling)
+      WHEN i.facility IN ('Vadgaon_OPS', 'Frido_Sudhawadi', 'Vadgaon_Mobility')
         THEN COALESCE(i.rtd_invt, 0) + COALESCE(i.raw_invt, 0) + COALESCE(i.raw_blocked_invt, 0)
       -- All other Live facilities: scale by pack_qty only for RAW SKUs
       -- RAW SKU = item_sku_code contains 'RAW', or matches standalone '-RW'/'-RWA' segment
@@ -317,11 +317,12 @@ WHERE f.fcs_status_for_invt = 'Live'
 
 **Critical rules — never break these:**
 - `fcs_status_for_invt = 'Live'` is MANDATORY. Omitting it inflates total by ~7x (includes WareIQ, Zippee, old Vadgaon, FBA, factory facilities).
-- **Always also filter `facility_type = 'Regular'`** (total, by warehouse, by SKU, DOI, critical) — this matches the dashboard's "Regular" tab (8 main WHs). Without it, EBO stores (~3K units), Dark Stores, and Frido stores (~15K units) are included and the total will be ~9.3L instead of the correct ~8.69L. Never include EBO, dark stores, Frido stores, FBA or non-live facilities. Say "as of <time>" using `MAX(updated)` of `inv_snapshot`.
+- **Always also filter `facility_type = 'Regular'`** (total, by warehouse, by SKU, DOI, critical) — this matches Inventory Health, which shows Regular facilities only (9 Live Regular facilities; the Other Facilities view was removed 10 Dec 2026). Without it, EBO stores (~3K units), Dark Stores, and Frido stores (~15K units) are included and the total will be ~9.3L instead of the correct ~8.69L. Never include EBO, dark stores, Frido stores, FBA or non-live facilities. Say "as of <time>" using `MAX(updated)` of `inv_snapshot`.
 - Pack-qty scaling (`× PO##`) applies ONLY to RAW SKUs — SKU contains 'RAW', standalone '-RW'/'-RWA', OR facility is `myfrido-Vadgaon_ITEM` (always raw). Never apply pack-qty to RTD SKUs.
-- `Vadgaon_OPS` and `Frido_Sudhawadi` have pre-computed RTD/Raw/RawBlocked columns — use those as-is, do NOT apply pack-qty logic.
+- `Vadgaon_OPS`, `Frido_Sudhawadi` and `Vadgaon_Mobility` have pre-computed RTD/Raw/RawBlocked columns — use those as-is, do NOT apply pack-qty logic. Vadgaon_Mobility (added 10 Dec 2026): RTD shelves = RTD, RAW shelves = Raw, DEFAULT / RESERVE / QC / Reject / Return / RTN / Bad shelves ignored, RTD blocked not counted.
+- Source: `inv_snapshot` is built hourly from BigQuery `Frido_BigQuery.Unicommerce_V5_Inventory_Shelfwise_Inventory` (since 10 Dec 2026; was the V3 `Frido_Unicommerce_3_Inventory_Snapshot_Shelfwise_Inventory`). V5 carries Regular facilities only; Dark Store / Frido Store / Internal Store stock is no longer in `inv_snapshot`.
 - Exclude pseudo-SKUs: `COUP` and `DFA` in item_sku_code.
-- The 8 Live Regular WH locations are: PNQ (Vadgaon_OPS, Frido_Sudhawadi), GGN (Hexalog_GGN2), BLR (myfrido-BLR_Hexalog), MUM (Beyond_Mum), KOL (Aaj_Kol_Item), HYD (Losung_Hyderabad), CHN (Losung_Chennai).
+- The Live Regular facilities (7 locations) are: PNQ (Vadgaon_OPS, Frido_Sudhawadi, Vadgaon_Mobility), GGN (Hexalog_GGN2), BLR (myfrido-BLR_Hexalog), MUM (Beyond_Mum), KOL (Aaj_Kol_Item), HYD (Losung_Hyderabad), CHN (Losung_Chennai).
 - "Unmapped" facility rows (facility not in facility_master) = not Live, exclude them.
 - **For warehouse-wise inventory question**, add `GROUP BY i.facility` to the locked SQL above and also join `facility_master` to get the location name.
 

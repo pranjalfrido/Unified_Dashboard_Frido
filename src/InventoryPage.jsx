@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useIsMobile, useBreakpoint } from './responsive/useBreakpoint.js'
 import { createPortal } from 'react-dom'
-import { IC, getDefaultDates, PillToggle } from './inventory/theme.jsx'
+import { IC, getDefaultDates } from './inventory/theme.jsx'
 import LoadingOverlay from './LoadingOverlay.jsx'
 import InventoryHealthPage from './inventory/InventoryHealthPage.jsx'
 import { HealthFilterSidebar } from './inventory/InventoryHealthPage.jsx'
@@ -423,7 +423,6 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
     if (!allowedTabs || tab !== 'health' || !hasInward) return
     if (!allowedTabs.includes('inventory') && !allowedTabs.includes('inventory:detail') && !allowedTabs.includes('inventory:sales')) setTab('inward')
   }, [allowedTabs, tab, hasInward, setTab])
-  const [facilityView, setFacilityView] = useState('regular')
 
   const csv = arr => (arr && arr.length ? arr.join(',') : undefined)
   const salesFilterBody = {
@@ -486,13 +485,6 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
       invMenu: tab === 'sales' ? salesMenu : healthMenu,
       invFilterCount: Object.values((tab === 'sales' ? salesFilters : healthFilters) || {})
         .reduce((a, v) => a + (Array.isArray(v) ? v.length : v ? 1 : 0), 0),
-      invFacilityToggle: tab === 'health' ? (
-        <PillToggle
-          options={[{ value: 'regular', label: 'Regular' }, { value: 'other', label: 'Other Facilities' }]}
-          value={facilityView}
-          onChange={v => { setFacilityView(v); setHealthFilters(f => ({ ...f, facility: [] })) }}
-        />
-      ) : null,
       invFilterPanel: tab === 'health'
         ? (invData ? <HealthFilterSidebar data={invData} filters={healthFilters} setFilters={setHealthFilters} open popover /> : null)
         : tab === 'sales' ? (sales.data ? <SalesFilterSidebar data={sales.data} filters={salesFilters} setFilters={setSalesFilters} open popover /> : null)
@@ -751,7 +743,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
           </div>
         )}
 
-        <div style={{ display: tab === 'health' ? 'contents' : 'none' }}><InventoryHealthPage data={invData} filters={healthFilters} setFilters={setHealthFilters} sidebarTop={sidebarTop} facilityView={invMobile ? 'regular' : facilityView} setFacilityView={setFacilityView} asOf={inv.data?.asOf || null} lastSalesDate={invLastSales} allowedTabs={allowedTabs} invMobile={invMobile} onMenu={setHealthMenu} /></div>
+        <div style={{ display: tab === 'health' ? 'contents' : 'none' }}><InventoryHealthPage data={invData} filters={healthFilters} setFilters={setHealthFilters} sidebarTop={sidebarTop} asOf={inv.data?.asOf || null} lastSalesDate={invLastSales} allowedTabs={allowedTabs} invMobile={invMobile} onMenu={setHealthMenu} /></div>
         <div style={{ display: tab === 'sales' ? 'contents' : 'none' }}><SalesAllocationPage data={sales.data} filters={salesFilters} setFilters={setSalesFilters} sidebarTop={sidebarTop} dateFilters={sales.dateFilters} asOf={sales.data?.asOf || null} lastSalesDate={sales.data?.lastSalesDateConsidered || null} invMobile={invMobile} onMenu={setSalesMenu} /></div>
         {tab === 'inward' && (hasInward
           ? <InwardPage data={inward.data} loading={inward.loading} error={inward.error} status={inward.status}
