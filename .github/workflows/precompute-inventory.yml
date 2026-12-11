@@ -49,6 +49,7 @@ jobs:
         run: echo '${{ secrets.GCP_SA_KEY }}' > sa_key.json
 
       - name: Refresh corrected Shelfwise-based inventory snapshot (BigQuery)
+        id: inv_snapshot
         run: node scripts/refresh_inventory_snapshot_hourly.mjs
 
       - name: Sync raw tables to Supabase
@@ -186,3 +187,36 @@ jobs:
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "chore: update static data cache"
           git push origin main
+
+      # Day-wise closing stock (production.inventory_daily_snapshot): copy the table this run's first step
+      # built into its IST day's partition; the day's last run leaves its close. Runs AFTER the cache commit
+      # so it can't delay it, and only when this run's snapshot build succeeded. Non-fatal: a failure is
+      # logged loudly (step marked failed + error below) but never fails the run. Writes only that table.
+      - name: Write today's closing-stock partition (inventory_daily_snapshot)
+        id: daily_snap
+        if: ${{ !cancelled() && steps.inv_snapshot.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: node scripts/inventory-daily-snapshot.mjs --hourly
+
+      - name: Flag daily snapshot failure
+        if: ${{ !cancelled() && steps.daily_snap.outcome == 'failure' }}
+        run: |
+          echo "::error title=Daily inventory snapshot NOT written::production.inventory_daily_snapshot was not updated this run. The next hourly run rewrites today's partition; if this was the day's last run, fill the day with: node scripts/inventory-daily-snapshot.mjs --backfill --from <day> --to <day>"
+
+      # Repair yesterday's close (runs every hour, acts only at builds 00:00-02:59 IST): if yesterday's
+      # partition is missing or closed before 23:00 IST AND V5 has syncs after that close, rebuild it at the
+      # usual close time from V5 FOR SYSTEM_TIME AS OF that time (cutoff_source = 'rebuilt'). Otherwise it logs
+      # why and does nothing. Cost: a few KB per run; ~2 GB for the V5 check and ~18 GB for the rebuild, only
+      # on a bad day. Same safeguards as above: after the cache commit, non-fatal, 5-minute cap.
+      - name: Repair yesterday's closing stock if it closed early (inventory_daily_snapshot)
+        id: daily_repair
+        if: ${{ !cancelled() && steps.inv_snapshot.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: node scripts/inventory-daily-snapshot.mjs --repair
+
+      - name: Flag daily repair failure
+        if: ${{ !cancelled() && steps.daily_repair.outcome == 'failure' }}
+        run: |
+          echo "::error title=Daily inventory repair failed::Yesterday's partition of production.inventory_daily_snapshot may still be missing or closed early. Re-run by hand: node scripts/inventory-daily-snapshot.mjs --repair --day <YYYY-MM-DD> (add --dry-run first to see the bytes)"
