@@ -52,7 +52,7 @@ function Table({ headers, rows, cols, numCols, colIdx }) {
       <tbody>
         {rows.map((r, i) => (
           <tr key={i} className={isTotal(r) ? 'tot' : undefined}>
-            {idx.map(j => <Cell key={j} raw={trendCell(headers[j], r[j])} num={numCols[j]} cls={j ? tone(trendCell(headers[j], r[j]), /trend/i.test(plain(headers[j])) ? '' : r[0], headers[j]) : ''} />)}
+            {idx.map((j, n) => <Cell key={j} raw={n === 0 && j > 0 && isTotal(r) && !plain(r[j]) ? r[0] : trendCell(headers[j], r[j])} num={numCols[j]} cls={j ? tone(trendCell(headers[j], r[j]), /trend/i.test(plain(headers[j])) ? '' : r[0], headers[j]) : ''} />)}
           </tr>
         ))}
       </tbody>
