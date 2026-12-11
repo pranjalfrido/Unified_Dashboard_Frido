@@ -26,7 +26,7 @@ import { isBillingError, alertBilling, UNAVAILABLE_MESSAGE } from './lib/billing
 import { normalizeSql, datesBlock } from './lib/dates.js';
 import { enrichSkus, wrongNames } from './lib/skuMaster.js';
 import { freshnessNote } from './lib/freshness.js';
-import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility } from './lib/productMatch.js';
+import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail } from './lib/productMatch.js';
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
 import { knownNumbers, unverified, replaceTables, tsvToMarkdown } from './lib/numberCheck.js';
 import { fillTotals, keyColumns } from './lib/tableHints.js';
@@ -202,10 +202,12 @@ async function productMatchBlock(messages, user) {
       // "furniture", "covers" matched hundreds of SKUs and made a later unrelated question cost 5x).
       if (idx > 0 && (text.length > 300 || isLiquidationTopic(text))) continue;
       const result = matchProducts(catalog, text);
-      let block = describeMatch(result);
+      // "SKU wise" asked now (or in the question being followed up) -> SKU rows; otherwise product (sub-category) rows.
+      const skuDetail = wantsSkuDetail(latest) || wantsSkuDetail(text);
+      let block = describeMatch(result, { skuDetail });
       if (!block) continue;
       let computed = null;
-      const metric = detectMetric(text);
+      const metric = skuDetail ? null : detectMetric(text); // the computed result is per product; SKU rows come from the model's query
       const allowed = metric === 'inward' ? checkEndpoint(user, 'inward').ok : metric === 'sales' ? checkEndpoint(user, 'bq').ok : false;
       if (allowed) computed = await computeProductMetric(text, result, liveDeps({ fetchEndpoint, getBQ }));
       if (computed) {

@@ -26,7 +26,7 @@ Rules that code can enforce are enforced in the connector (section 1); text rule
 
 | Question about | Source (must match) | Notes |
 |---|---|---|
-| Sales: revenue, orders, units, AOV, ASP, top products | Sales page (`api/bq.js`) | "Revenue" = gross incl GST unless "net" asked; show vs previous period |
+| Sales: revenue, orders, units, AOV, ASP, top products | Sales page (`api/bq.js`) | "Revenue" = gross incl GST unless "net" asked; show vs previous period. **"Product" = Sub_category** (one row per product); SKU rows only when the question asks for SKUs / SKU wise or types a SKU code |
 | **RTO %** (any question just about RTO) | **Logistics → Performance (Clickpost)** | shipment-based: RTO shipments ÷ forward shipments. Sep 2026 = 8.2% (18,695 / 228,645). **No revenue-based RTO as a standalone answer.** |
 | **Logistics operations:** TAT, EDD breach, delivery rate, stuck, pending, NDR, courier performance | **Logistics → Performance (Clickpost)** (`api/logistics.js`) | forward shipments unless reverse asked |
 | Logistics cost | Logistics → Cost (`api/logistics-cost.js`, courier invoices) | say if the latest month isn't loaded |

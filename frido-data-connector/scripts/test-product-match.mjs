@@ -1,6 +1,6 @@
 // Product matching (lib/productMatch.js): same words -> same product set, several matches are never guessed, no match never means 0.
 // Offline: a fixture catalog that mirrors the real master's names (26 Nov 2026), no BigQuery.
-import { buildCatalog, matchProducts, describeMatch, isAcknowledgement, namesFacility } from '../lib/productMatch.js';
+import { buildCatalog, matchProducts, describeMatch, isAcknowledgement, namesFacility, wantsSkuDetail } from '../lib/productMatch.js';
 
 let bad = 0;
 const check = (name, cond, extra = '') => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${extra ? ' -> ' + extra : ''}`); if (!cond) bad++; };
@@ -81,5 +81,16 @@ check('namesFacility: Vadgaon Mobility / Sudhawadi / Hexalog yes, product words 
 // "ok" / "thanks" are acknowledgements, never a new product question (server.js then adds no product block)
 for (const t of ['Ok', 'ok', 'okay.', 'Thanks', 'thank you', 'ok thanks', 'Got it', '👍', ' noted ']) check(`"${t}" is an acknowledgement`, isAcknowledgement(t));
 for (const t of ['ok what about last month', 'Okay show posture corrector', 'yes', 'and Amazon?', 'thanks, now show returns']) check(`"${t}" is not just an acknowledgement`, !isAcknowledgement(t));
+
+// "product" = sub-category rows; SKU rows only when SKUs are asked (11 Dec 2026)
+for (const t of ['posture corrector sales sku wise', 'SKU-wise stock of knee cap', 'show skus of sandal', 'sales by sku', 'size wise sales of sandal', 'SKU level detail']) check(`"${t}" asks for SKU detail`, wantsSkuDetail(t));
+for (const t of ['posture corrector sales last month', 'top 10 products by sales', 'product wise stock']) check(`"${t}" is product level`, !wantsSkuDetail(t));
+const pl = describeMatch(one('Orthotics Posture Corrector sales last month'));
+check('default block: product level, never one row per SKU', /PRODUCT level \(product = Sub_category\)/.test(pl) && /NEVER one row per SKU/.test(pl));
+const sl = describeMatch(one('Orthotics Posture Corrector sales last month sku wise'), { skuDetail: true });
+check('SKU block: one row per SKU', /one row per SKU/.test(sl) && !/NEVER one row per SKU/.test(sl));
+check('the find_product tool block (skuDetail null) sets no level', !/Level:/.test(describeMatch(one('posture corrector'), { skuDetail: null })));
+check('"sku wise" alone is no product and no "no match"', (r => !r.mentions.length && !r.none.length)(one('sku wise')));
+check('a typed SKU code gets no product-level line', !/Level:/.test(describeMatch(one('FR-OPC-L1 sales'))));
 console.log(bad ? `\n${bad} failed` : '\nAll checks passed');
 process.exit(bad ? 1 : 0);
