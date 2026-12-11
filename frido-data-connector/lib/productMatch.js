@@ -42,7 +42,8 @@ const STOP = new Set(('a an and any are as at be by can could did do does for fr
   'category categories sub subcategory product products item items sku skus name names code codes ' +
   'jan feb mar apr may jun jul aug sep sept oct nov dec january february march april june july august september october november december ' +
   'q1 q2 q3 q4 fy rs inr lakh lakhs cr crore crores percent pct rate ratio share by between within during after before since until till into over under ' +
-  'out of oos low critical excess dead slow moving status location warehouse vendor vendors supplier suppliers rejected rejection rejections').split(/\s+/));
+  'out of oos low critical excess dead slow moving status location warehouse vendor vendors supplier suppliers rejected rejection rejections ' +
+  'wise level split breakup break variant variants size sizes facility facilities').split(/\s+/));
 
 function singular(w) {
   if (w.length > 4 && w.endsWith('ies')) return w.slice(0, -3) + 'y';
@@ -137,10 +138,36 @@ export function familiesOf(matches) {
   return keys.size;
 }
 
+// ── facility names ───────────────────────────────────────────────────────────────────────────────────────────
+// A facility / warehouse name is never a product (10 Dec 2026: "stock in Vadgaon Mobility" matched "Cruise Mobility Scooter" and
+// "Mobility Transfer Lift" and answered 328 units for 2 products instead of the whole facility). These phrases are blanked before
+// product matching; a product named next to them still matches ("mobility scooter stock at Vadgaon Mobility").
+const FACILITY_PATTERNS = [
+  /\bvadgaon(?:[\s_-]*(?:mobility|ops|fc|store|ebo|ebu|heavy|surface|warehouse|facility))*\b/gi,
+  /\bmyfrido[\s_-]*vadgaon\b/gi,
+  /\bmobility[\s_-]*(?:facility|facilities|warehouse|warehouses|fc|plant|unit|workshop)\b/gi,
+  /\barcatron[\s_-]*mobility(?:[\s_.-]*(?:pvt|ltd|plant|workshop))*\b/gi,
+  /\b(?:frido[\s_-]*)?sudhawadi\b/gi, /\btalawade\b/gi, /\bchakan\b/gi,
+  /\b(?:gurgaon[\s_-]*|myfrido[\s_-]*blr[\s_-]*)?hexalog(?:[\s_-]*(?:ggn2?|gurgaon|blr|bangalore))?\b/gi,
+  /\bbeyond[\s_-]*(?:mum|mumbai)\b/gi, /\baaj[\s_-]*(?:kol(?:kata)?(?:[\s_-]*item)?)\b/gi, /\blosung(?:[\s_-]*(?:hyderabad|chennai))?\b/gi,
+];
+export function stripFacilities(text) {
+  let out = String(text || ''), found = false;
+  for (const re of FACILITY_PATTERNS) out = out.replace(re, () => { found = true; return ' '; });
+  return { text: out, found };
+}
+export const namesFacility = text => stripFacilities(text).found;
+
+// "Product" means the sub-category (one row per product); SKU rows only when the question asks for SKUs (user rule, 11 Dec 2026).
+export const wantsSkuDetail = text => /\bskus?\b|\bsku[\s_-]*(?:wise|level|detail|details|breakup|break[\s-]?up|split)\b|\b(?:variant|size|colou?r)[\s_-]*wise\b|\bby\s+(?:variant|size|colou?r)s?\b/i.test(String(text || ''));
+
+// A bare acknowledgement ("ok", "thanks", "got it") is not a question: it must never re-run the product of an earlier question.
+export const isAcknowledgement = text => /^\s*(ok(ay)?|k|kk|okk+|thanks?|thank\s*you|thx|ty|got\s*it|cool|great|fine|noted|alright|all\s*right|nice|perfect|👍|🙏|✅)(\s+(ok(ay)?|thanks?|thank\s*you|got\s*it|noted|cool|great))*[\s.!👍🙏]*$/iu.test(String(text || ''));
+
 // text -> { mentions: [{ text, kind: 'sku'|'one'|'several', matches: [{sub, category, skus, score, exact, sku?}] }], none: [{ text, closest: [] }] }
 export function matchProducts(catalog, text) {
   // "right now" / "right away" are time words, not the product word "right" (Right wrist brace)
-  const raw = String(text || '').replace(/\b(right|just)\s+(now|away)\b/gi, ' $2 ');
+  const raw = stripFacilities(String(text || '').replace(/\b(right|just)\s+(now|away)\b/gi, ' $2 ')).text;
   const mentions = [];
   const taken = new Set(); // indexes of question words already explained by a SKU code or a product span
 
@@ -186,7 +213,7 @@ export function matchProducts(catalog, text) {
 }
 
 // The block that goes in front of the model's question. Empty string = no product in the question.
-export function describeMatch(result) {
+export function describeMatch(result, { skuDetail = false } = {}) {
   const { mentions, none } = result;
   if (!mentions.length && !none.length) return '';
   const lines = ['[Product match, decided by the connector. It is authoritative: do not re-match product words yourself and do not pick a subset.]'];
@@ -211,6 +238,11 @@ export function describeMatch(result) {
   for (const n of none) {
     lines.push(`- "${n.text}" matches no product. Say so plainly, do not run data queries for it, never answer 0. Closest names: ${n.closest.join('; ')}. Ask which one they meant.`);
   }
+  if (skuDetail !== null && mentions.some(m => m.kind !== 'sku')) {
+    lines.push(skuDetail
+      ? 'Level: the question asks for SKU detail, so give one row per SKU (SKU code + SKU name, under its product), a subtotal per product when there is more than one product, and a Total row.'
+      : 'Level: answer at PRODUCT level (product = Sub_category): one row per product above, NEVER one row per SKU, even for a single product (then just the product total). The SKU codes are only for the WHERE filter. End with: "Ask \'SKU wise\' for the SKU split."');
+  }
   lines.push('Same question, same answer: use these exact product sets, the page figures, and the same column order every time.');
   return lines.join('\n');
 }
@@ -219,7 +251,7 @@ export function describeMatch(result) {
 export async function findProductText(query) {
   const catalog = await loadCatalog();
   const r = matchProducts(catalog, query);
-  const d = describeMatch(r);
+  const d = describeMatch(r, { skuDetail: null }); // the tool sees product words only: the level comes from the question (knowledge rule)
   if (d) return d;
   const c = closest(catalog, tokens(query).filter(w => !isStop(w)));
   return `No product matches "${query}".${c.length ? ` Closest names: ${c.join('; ')}.` : ''} Say so; never answer 0 because of a failed match.`;

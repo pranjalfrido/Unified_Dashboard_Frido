@@ -26,7 +26,7 @@ import { isBillingError, alertBilling, UNAVAILABLE_MESSAGE } from './lib/billing
 import { normalizeSql, datesBlock } from './lib/dates.js';
 import { enrichSkus, wrongNames } from './lib/skuMaster.js';
 import { freshnessNote } from './lib/freshness.js';
-import { loadCatalog, matchProducts, describeMatch, findProductText } from './lib/productMatch.js';
+import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail } from './lib/productMatch.js';
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
 import { knownNumbers, unverified, replaceTables, tsvToMarkdown } from './lib/numberCheck.js';
 import { fillTotals, keyColumns } from './lib/tableHints.js';
@@ -191,16 +191,23 @@ async function productMatchBlock(messages, user) {
   try {
     const catalog = await loadCatalog();
     const users = messages.filter(m => m.role === 'user');
-    for (const [idx, m] of users.slice(-3).reverse().entries()) {
+    const latest = String(users.at(-1)?.content ?? users.at(-1)?.text ?? '');
+    // "ok" / "thanks" is not a question: never re-run the product of an earlier one (10 Dec 2026: "Ok" re-answered an old wheelchair question).
+    if (isAcknowledgement(latest)) return { block: '', computed: null };
+    // A question that names a facility is a new subject: match only its own words, never an earlier question's product.
+    const lookBack = namesFacility(latest) ? 1 : 3;
+    for (const [idx, m] of users.slice(-lookBack).reverse().entries()) {
       const text = String(m.content ?? m.text ?? '');
       // An earlier long message or a liquidation request is not a product the person is still asking about (its words like "products",
       // "furniture", "covers" matched hundreds of SKUs and made a later unrelated question cost 5x).
       if (idx > 0 && (text.length > 300 || isLiquidationTopic(text))) continue;
       const result = matchProducts(catalog, text);
-      let block = describeMatch(result);
+      // "SKU wise" asked now (or in the question being followed up) -> SKU rows; otherwise product (sub-category) rows.
+      const skuDetail = wantsSkuDetail(latest) || wantsSkuDetail(text);
+      let block = describeMatch(result, { skuDetail });
       if (!block) continue;
       let computed = null;
-      const metric = detectMetric(text);
+      const metric = skuDetail ? null : detectMetric(text); // the computed result is per product; SKU rows come from the model's query
       const allowed = metric === 'inward' ? checkEndpoint(user, 'inward').ok : metric === 'sales' ? checkEndpoint(user, 'bq').ok : false;
       if (allowed) computed = await computeProductMetric(text, result, liveDeps({ fetchEndpoint, getBQ }));
       if (computed) {

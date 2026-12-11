@@ -1,6 +1,6 @@
 // Product matching (lib/productMatch.js): same words -> same product set, several matches are never guessed, no match never means 0.
 // Offline: a fixture catalog that mirrors the real master's names (26 Nov 2026), no BigQuery.
-import { buildCatalog, matchProducts, describeMatch } from '../lib/productMatch.js';
+import { buildCatalog, matchProducts, describeMatch, isAcknowledgement, namesFacility, wantsSkuDetail } from '../lib/productMatch.js';
 
 let bad = 0;
 const check = (name, cond, extra = '') => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${extra ? ' -> ' + extra : ''}`); if (!cond) bad++; };
@@ -68,5 +68,29 @@ check('more than 8 matches: names only, filter by sub-category, top 10 + Other +
 const cat2 = buildCatalog([...R('Orthotics Wrist Support Brace Right', 'Orthotics', 'FR-WR-1'), ...R('Mouse Wrist Support', 'Orthotics', 'FR-MW-1')]);
 check('"total inventory value right now" matches no product', matchProducts(cat2, 'What is the total inventory value right now?').mentions.length === 0);
 check('"right wrist brace" still matches the product', matchProducts(cat2, 'stock of right wrist brace').mentions.length > 0);
+
+// facility names are never products (10 Dec 2026: "stock in vadgaon mobility" answered 2 products, 328 units)
+const cat3 = buildCatalog([...R('Cruise Mobility Scooter', 'Mobility', 'FR-IMP-CMS-T', 'FR-IMP-CMS-B'), ...R('Mobility Transfer Lift', 'Mobility', 'FR-IMP-TLN', 'FR-IMP-TLW')]);
+for (const q of ['How much stock available in vadgaon mobility', 'How many stock is in Vadgaon_Mobility', 'stock at the mobility warehouse', 'inventory in mobility facility', 'Arcatron Mobility Pvt Ltd plant stock'])
+  check(`"${q}" matches no product`, matchProducts(cat3, q).mentions.length === 0 && matchProducts(cat3, q).none.length === 0, JSON.stringify(matchProducts(cat3, q).mentions.map(m => m.text)));
+check('"mobility scooter stock at vadgaon mobility" still matches the scooter only', JSON.stringify(subs(matchProducts(cat3, 'mobility scooter stock at vadgaon mobility'))) === JSON.stringify(['Cruise Mobility Scooter']));
+check('"mobility scooter stock" still matches the scooter', subs(matchProducts(cat3, 'mobility scooter stock')).join() === 'Cruise Mobility Scooter');
+check('"transfer lift" still matches the lift', subs(matchProducts(cat3, 'transfer lift sales last month')).join() === 'Mobility Transfer Lift');
+check('namesFacility: Vadgaon Mobility / Sudhawadi / Hexalog yes, product words no', namesFacility('stock in vadgaon mobility') && namesFacility('Sudhawadi inventory') && namesFacility('hexalog ggn stock') && !namesFacility('mobility scooter stock') && !namesFacility('posture corrector'));
+
+// "ok" / "thanks" are acknowledgements, never a new product question (server.js then adds no product block)
+for (const t of ['Ok', 'ok', 'okay.', 'Thanks', 'thank you', 'ok thanks', 'Got it', '👍', ' noted ']) check(`"${t}" is an acknowledgement`, isAcknowledgement(t));
+for (const t of ['ok what about last month', 'Okay show posture corrector', 'yes', 'and Amazon?', 'thanks, now show returns']) check(`"${t}" is not just an acknowledgement`, !isAcknowledgement(t));
+
+// "product" = sub-category rows; SKU rows only when SKUs are asked (11 Dec 2026)
+for (const t of ['posture corrector sales sku wise', 'SKU-wise stock of knee cap', 'show skus of sandal', 'sales by sku', 'size wise sales of sandal', 'SKU level detail']) check(`"${t}" asks for SKU detail`, wantsSkuDetail(t));
+for (const t of ['posture corrector sales last month', 'top 10 products by sales', 'product wise stock']) check(`"${t}" is product level`, !wantsSkuDetail(t));
+const pl = describeMatch(one('Orthotics Posture Corrector sales last month'));
+check('default block: product level, never one row per SKU', /PRODUCT level \(product = Sub_category\)/.test(pl) && /NEVER one row per SKU/.test(pl));
+const sl = describeMatch(one('Orthotics Posture Corrector sales last month sku wise'), { skuDetail: true });
+check('SKU block: one row per SKU', /one row per SKU/.test(sl) && !/NEVER one row per SKU/.test(sl));
+check('the find_product tool block (skuDetail null) sets no level', !/Level:/.test(describeMatch(one('posture corrector'), { skuDetail: null })));
+check('"sku wise" alone is no product and no "no match"', (r => !r.mentions.length && !r.none.length)(one('sku wise')));
+check('a typed SKU code gets no product-level line', !/Level:/.test(describeMatch(one('FR-OPC-L1 sales'))));
 console.log(bad ? `\n${bad} failed` : '\nAll checks passed');
 process.exit(bad ? 1 : 0);
