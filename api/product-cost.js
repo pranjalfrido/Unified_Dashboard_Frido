@@ -159,16 +159,26 @@ export const BQ_SQL = {
       GROUP BY sku_key`
   },
 }
-// Packaging tab, Bought vs used: units sold in one window [start, end] (same table and statuses as `sales`). The window
-// ends at the last packaging-ledger date, so it changes only when a new packaging upload moves that date.
-BQ_SQL.salesRange = (start, end) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw new Error('bad sales window')
-  return `
+// Packaging tab, Bought vs used: units sold in one window [@start, @end] (same table and statuses as `sales`). Both
+// dates are query parameters; @end is the last packaging-ledger date (never CURRENT_DATE()), so the text + parameters
+// stay the same until a new packaging upload moves that date and BigQuery's result cache serves every repeat.
+// Runs only from the Packaging tab (summary / drill-down / review), never for the other tabs or pages.
+BQ_SQL.salesRange = `
       SELECT REGEXP_REPLACE(UPPER(TRIM(masterskucode)), r'[^A-Z0-9-]', '') AS sku_key, SUM(CAST(ItemQty AS FLOAT64)) AS qty, SUM(SellingPrice_Exc_GST) AS revenue
       FROM \`frido-429506.production.fact_all_platform_sales_report\`
-      WHERE OrderDate BETWEEN DATE '${start}' AND DATE '${end}' AND Order_Status NOT IN ('Cancelled', 'RTO', 'Return', 'CIR')
+      WHERE OrderDate BETWEEN @start AND @end AND Order_Status NOT IN ('Cancelled', 'RTO', 'Return', 'CIR')
         AND masterskucode IS NOT NULL AND TRIM(masterskucode) != ''
       GROUP BY sku_key`
+const okDay = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
+// Runs salesRange with a bytes cap and logs one line with the bytes billed (cache hits bill 0).
+async function loadRangeBq(start, end) {
+  if (!okDay(start) || !okDay(end)) throw new Error('bad sales window')
+  const t0 = Date.now()
+  const [job] = await getBQ().createQueryJob({ query: BQ_SQL.salesRange, params: { start, end }, types: { start: 'DATE', end: 'DATE' }, maximumBytesBilled: '1000000000' })
+  const [rows] = await job.getQueryResults()
+  const s = (await job.getMetadata().then(r => r[0]).catch(() => job.metadata))?.statistics?.query || {}
+  console.log(`[bq] ${JSON.stringify({ route: 'product-cost', query: 'salesRange', start, end, bytesBilled: Number(s.totalBytesBilled || 0), bytesProcessed: Number(s.totalBytesProcessed || 0), cacheHit: !!s.cacheHit, ms: Date.now() - t0 })}`)
+  return rows
 }
 async function queryBqShared() {
   const bq = getBQ()
@@ -180,7 +190,7 @@ async function queryBqShared() {
   return { mapping, items, sales, salesWindowStart: salesWindowStart() }
 }
 // The BigQuery loader. Local check tools replace `load` with saved results so checks cost no BigQuery bytes.
-export const bqSource = { load: queryBqShared, loadRange: (start, end) => getBQ().query({ query: BQ_SQL.salesRange(start, end) }).then(r => r[0]) }
+export const bqSource = { load: queryBqShared, loadRange: loadRangeBq }
 // Units sold in a window as Map(SKU key → { qty, revenue }); null if BigQuery can't be read (the section says so).
 export const salesInWindow = win => (!win ? Promise.resolve(null) : cached(`range|${win.from}|${win.to}`, async () => {
   const rows = await bqSource.loadRange(win.from, win.to)
