@@ -26,7 +26,8 @@ function Progress({ done, total }) {
 
 // Sign off (or re-open) a month. Clean queue → one click (note optional); open items → admin + note.
 export function SignoffBox({ rv, phone = false, onDone }) {
-  const s = rv.summary || {}, c = s.counts || { open: 0, total: 0 }, m = s.month
+  // signoffCounts (Packaging tab): the month's own open count, which sign-off goes by; the bar shows packaging's own counts.
+  const s = rv.summary || {}, c = s.signoffCounts || s.counts || { open: 0, total: 0 }, m = s.month
   const btn = k => ({ ...btnD(k), ...(phone ? { minHeight: 44, fontSize: 14, borderRadius: 10, padding: '0 16px' } : {}) })
   const [note, setNote] = useState('')
   const [err, setErr] = useState(null)

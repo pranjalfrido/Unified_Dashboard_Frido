@@ -331,7 +331,8 @@ export function packagingContext({ pkgLines, pkgMasterByKey, bom, lastMonth, ove
     })
     return { cost, basis: worst, lines: detail }
   }
-  return { pkgSeries, bomByKey, packagingFor }
+  // pkgCost: the per-packaging-SKU cost lookup above, also used by the Packaging tab (api/_packagingTab.js) — one rate logic.
+  return { pkgSeries, bomByKey, packagingFor, pkgCost }
 }
 
 // Booking checks for Data health (approved by Suraj 2026-12-06, after the wrong-booking audit): purchases booked in the

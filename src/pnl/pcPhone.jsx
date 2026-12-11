@@ -22,6 +22,11 @@ import { Chip, Row, Tile, SectionHead, ShowAll, BuildUp, Codes } from './pcPhone
 import { CostRow, SkuPath, SkuPhoneDetail } from './pcPhoneSku.jsx'
 import { SignoffBox, AdjustmentLog } from './pcReviewDesk.jsx'
 import { M, AMBER, AMBER_BG, AMBER_INK, GOOD, GOOD_BG, BAD, BAD_BG, NUMS, nSkus, signedTotal, pctColor, itemOfGroup, itemOfSku, buildUpOf } from './pcPhoneData.js'
+import { PkgDetail, MaterialsTable, ProductsTable, BoughtUsedTable, VendorsTable } from './pkgShared.jsx'
+import { usePkgPage, windowText, noBomText } from './pkgPage.js'
+import { packagingTiles } from './packagingViews.js'
+import { GAP_COLS } from './pcDefs.jsx'
+import { GapList } from './pcParts.jsx'
 
 // P&L → Product Cost Analysis on phones and tablets (< 1024 px): docs/PRODUCT_COST_MOBILE_PROMPT.md, mockups
 // docs/product-cost/mockup/mobile-1…4, MOBILE_DESIGN_SYSTEM.md. The green header (App.jsx) carries "Product Cost ▾", the
@@ -31,7 +36,7 @@ import { M, AMBER, AMBER_BG, AMBER_INK, GOOD, GOOD_BG, BAD, BAD_BG, NUMS, nSkus,
 // Data health. Display only: KPIs and Needs attention come from pcSummary.js (the laptop's own computation); list figures
 // from the same helpers as the laptop table (groupTree / groupStats, movementBySub, savingsBySub).
 const TOP_SKU = 7, TOP_ATT = 4, TOP_MOVE = 4, TOP_SAVE = 3, TOP_SHIP = 4, TOP_DUTY = 6
-const PC_SOURCES = [{ id: 'overall', label: 'Overall' }, { id: 'domestic', label: 'Domestic' }, { id: 'import', label: 'Import' }, { id: 'inhouse', label: 'In-house' }]
+const PC_SOURCES = [{ id: 'overall', label: 'Overall' }, { id: 'domestic', label: 'Domestic' }, { id: 'import', label: 'Import' }, { id: 'inhouse', label: 'In-house' }, { id: 'packaging', label: 'Packaging' }]
 const SRC_OPTS = [{ id: 'D', label: 'Dom' }, { id: 'I', label: 'Imp' }, { id: 'DI', label: 'Dom, Imp' }, { id: 'carried', label: 'Carried' }]
 const CHIPS = [['all', 'All'], ['over50', 'COGS > 50%'], ['rising', 'Rising'], ['nobom', 'No BOM']]
 const FAINT = '#9aa29e'
@@ -53,6 +58,7 @@ const gapSub = x => [x.vendor, x.ledger, x.date && fmtDate(x.date), [x.sub, x.ca
 
 export default function PhoneView(props) {
   if (props.source === 'inhouse') return <InhousePhone {...props} />
+  if (props.source === 'packaging') return <PackagingPhone {...props} />
   return props.source === 'import' ? <ImportPhone {...props} /> : <CostPhone {...props} />
 }
 
@@ -269,9 +275,9 @@ function ReviewCard({ ctx }) {
 }
 
 // ── Sections ──────────────────────────────────────────────────────────────────
-function PreviewStrip() {
+function PreviewStrip({ tall = false }) {
   return <InfoStrip icon="ⓘ" text={<><b style={{ fontWeight: 700 }}>Preview</b> · Not used in P&amp;L yet · tap for details</>} detail={PREVIEW_INFO}
-    style={{ background: AMBER_BG, border: 'none', color: AMBER_INK, borderRadius: 12, padding: '8px 12px', minHeight: 36 }} />
+    style={{ background: AMBER_BG, border: 'none', color: AMBER_INK, borderRadius: 12, padding: '8px 12px', minHeight: tall ? 44 : 36 }} />
 }
 
 function AttRow({ a, last, onPick }) {
@@ -595,4 +601,115 @@ function skuSheet(ctx, row0, back) {
       <SkuPhoneDetail source={source} sku={row.k} month={row.m} row={r} skuInfo={s} rv={rv} months={ctx.d.range} onNext={onNext} />
     </>,
   }
+}
+
+// ── Packaging (2026-12-11, docs/product-cost/PACKAGING_TAB_PLAN.md) ──────────────────────────────────────────────────
+// Preview strip, Review card (reviewers), KPI tiles (2 columns), Materials, Rate movement (list → sheet with the monthly
+// trend), Cost by product (Sub-category / SKU), Bought vs used, Vendor spend, Data health (admins + reviewers, collapsed).
+// Tables: first column sticky, the rest scroll sideways inside the card; the page itself never scrolls sideways.
+const PKG_PHONE_MATERIALS = ['sku', 'value', 'rate', 'chg', 'src', 'type', 'prevRate', 'qty', 'vendors', 'lastBought', 'usedIn']
+function PackagingPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, onSub, tabletBar }) {
+  const p = usePkgPage(range, onEnd)
+  const { d, x } = p
+  const [sheet, setSheet] = useState(null) // packaging SKU key
+  const [gapSheet, setGapSheet] = useState(null)
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [mq, setMq] = useState('')
+  const [pq, setPq] = useState('')
+  const [dir, setDir] = useState('up')
+  const sumOf = l => (l.length === 1 ? l[0] : `${l.length} selected`)
+  const items = [['type', 'Packaging type'], ['vendor', 'Vendor']].filter(([k]) => p.f[k].length).map(([k, label]) => ({ key: k, label, text: sumOf(p.f[k]) }))
+  const stripKey = JSON.stringify(items)
+  const strip = { items, onRemove: k => p.setFilter(k, []), onClear: p.clear }
+  useEffect(() => { onHeader?.({ count: items.length, strip }) }, [stripKey]) // eslint-disable-line react-hooks/exhaustive-deps -- the key covers the items
+  useEffect(() => () => onHeader?.(null), [onHeader])
+  const tablet = tabletBar ? { source: 'packaging', onSub, filterCount: items.length, onFilters: () => setFiltersOpen(true), strip } : null
+  if (p.loading && !d) return <PhoneSkeleton tablet={tablet} />
+  if (p.error && !d) return <Frame tablet={tablet}><Card title="Packaging"><div style={{ color: BAD, fontSize: 13 }}>Couldn't load the Packaging view: {p.error}</div></Card></Frame>
+  if (!d || !x) return null
+  const filterRows = [['type', 'Packaging type', 'types', d.filters.types], ['vendor', 'Vendor', 'vendors', d.filters.vendors]].map(([key, label, noun, opts]) => {
+    const sel = p.f[key]
+    return { key, label, noun, multi: true, options: opts.map(v => ({ value: v })), selected: sel, set: sel.length > 0, summary: sel.length ? sumOf(sel) : 'All', onApply: v => p.setFilter(key, v || []) }
+  })
+  const tiles = packagingTiles(d)
+  const ms = mq.trim().toLowerCase()
+  const mats = ms ? x.materials.filter(m => `${m.sku} ${m.name || ''} ${m.type || ''}`.toLowerCase().includes(ms)) : x.materials
+  const ps = pq.trim().toLowerCase()
+  const prodRows = (p.view === 'sub' ? x.subRows : x.products).filter(r => !ps || `${r.k} ${r.sub || ''} ${r.cat || ''}`.toLowerCase().includes(ps))
+  const searchBox = (v, set, ph) => <input type="search" value={v} onChange={e => set(e.target.value)} placeholder={ph} aria-label={ph}
+    style={{ width: '100%', boxSizing: 'border-box', minHeight: 44, fontSize: 16, padding: '0 12px', borderRadius: 12, border: `1px solid ${M.line}`, background: M.soft, color: M.ink, fontFamily: 'var(--font)', marginTop: 4 }} />
+  const rv = p.rv, rs = rv.summary
+  const movers = x.movers[dir]
+  const cards = d.gapCards || []
+  const shell = <>
+    <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Packaging filters" rows={filterRows} onReset={p.clear} />
+    <BottomSheet open={!!sheet} onClose={() => setSheet(null)} title={sheet ? (x.matBy.get(sheet)?.sku || sheet) : ''} subtitle={sheet ? [x.matBy.get(sheet)?.type, x.matBy.get(sheet)?.name].filter(Boolean).join(' · ') : ''}>
+      {sheet && <PkgDetail k={sheet} month={d.endMonth} months={d.range} rv={rv} d={d} phone onNext={reviewOpen ? it => setSheet(it ? it.k : null) : undefined} />}
+    </BottomSheet>
+    <BottomSheet open={!!gapSheet} onClose={() => setGapSheet(null)} title={gapSheet?.title || ''} subtitle={gapSheet ? `${gapSheet.count} items · fix in ${gapSheet.fix}` : ''}>
+      {gapSheet && (!d.gaps ? <div style={{ fontSize: 13, color: M.muted }}>{p.gapsError ? `Couldn't load: ${p.gapsError}` : 'Loading the list…'}</div>
+        : <div style={{ overflowX: 'auto' }}><GapList list={d.gaps[gapSheet.key] || []} cols={GAP_COLS[gapSheet.key][0]} toRow={GAP_COLS[gapSheet.key][1]} name={gapSheet.key} /></div>)}
+    </BottomSheet>
+    {rv.can && <FullScreenList open={reviewOpen} onClose={() => { setReviewOpen(false); rv.setOpen(false) }} title={`Packaging review · ${monthLabel(rv.month)}`} noun="packaging SKUs"
+      items={rv.items} sorts={[{ key: 'value', label: 'Value bought', value: it => it.value || 0, format: it => total(it.value) }, { key: 'rate', label: 'Rate', value: it => it.rate || 0, format: it => unit(it.rate) }]}
+      name={it => it.sku} sub={it => it.reasons.map(r => r.text).slice(0, 2).join(' · ') || 'Adjusted'} searchText={it => `${it.sku} ${it.name || ''}`}
+      groupOf={it => (it.status === 'approved' ? 'Approved' : it.tier === 'info' ? 'Also flagged' : 'To review')} initialGroup="To review" tallChips
+      onSelect={it => setSheet(it.k)} footer={() => <div style={{ padding: '10px 14px calc(10px + var(--safe-bottom))', borderTop: `1px solid ${M.line}`, background: '#fff', display: 'grid', gap: 6 }}>
+        <span style={{ fontSize: 12.5, color: M.muted }}>Sign-off goes by the product list ({rs?.signoffCounts?.open ?? 0} open); packaging items don't block it.</span><SignoffBox rv={rv} phone /></div>} />}
+  </>
+  return (
+    <Frame tablet={tablet} shell={shell}>
+      <PreviewStrip tall />
+      {rv.can && rs && !rs.error && <Card id="pc-review" title={`Review · ${monthLabel(rs.month)}`} right={<span style={{ fontSize: 12.5, fontWeight: 700, color: rs.counts.open ? AMBER : GOOD, ...NUMS }}>{rs.counts.open ? `${rs.counts.open} to review` : 'All reviewed'}</span>}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ flex: 1, height: 8, borderRadius: 99, background: M.line, overflow: 'hidden' }}><div style={{ width: `${rs.counts.approved + rs.counts.open ? Math.round((rs.counts.approved / (rs.counts.approved + rs.counts.open)) * 100) : 100}%`, height: '100%', background: M.green }} /></div>
+          <span style={{ fontSize: 12.5, fontWeight: 700, ...NUMS }}>{rs.counts.approved} of {rs.counts.approved + rs.counts.open}</span>
+        </div>
+        <div style={{ fontSize: 12.5, color: M.muted, margin: '6px 0 10px' }}>{rs.counts.info ? `${rs.counts.info} also flagged · ` : ''}Packaging SKUs to check this month: approve, exclude a wrong line or override the rate (with a reason).</div>
+        <button type="button" onClick={() => { setReviewOpen(true); rv.setOpen('open') }} style={{ minHeight: 48, width: '100%', borderRadius: 12, fontSize: 15, fontWeight: 700, fontFamily: 'var(--font)', cursor: 'pointer', border: 'none', background: M.green, color: '#fff' }}>{rs.counts.open ? 'Start review' : 'Open review'}</button>
+      </Card>}
+      <Card title="Packaging" sub={`${monthLabel(d.startMonth)} – ${monthLabel(d.endMonth)}`}>
+        <div className="pkg-tiles" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 8 }}>
+          {tiles.map(t => <Tile key={t.key} label={t.label} value={t.value} sub={t.sub} />)}
+        </div>
+      </Card>
+      <Card id="pkg-materials" title="Packaging materials" sub={`${mats.length.toLocaleString('en-IN')} packaging SKUs · tap for lines, trend, products`}>
+        {searchBox(mq, setMq, 'Search packaging SKU or name')}
+        <MaterialsTable phone d={d} rows={mats} onRow={r => setSheet(r.k)} only={PKG_PHONE_MATERIALS} />
+      </Card>
+      <Card id="pkg-movement" title="Rate movement" sub={`${monthLabel(d.endMonth)} vs previous month · ${x.movers.n} moved`}>
+        <SegmentToggle label="Direction" options={[{ id: 'up', label: 'Increases' }, { id: 'down', label: 'Decreases' }]} value={dir} onChange={setDir} full tall />
+        <div style={{ marginTop: 6 }}>
+          {!movers.length && <div style={{ fontSize: 13, color: M.muted, padding: '8px 0' }}>None this month.</div>}
+          {movers.map(m => (
+            <button key={m.k} type="button" onClick={() => setSheet(m.k)} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 10, alignItems: 'center', width: '100%', minHeight: 52, padding: '6px 0', border: 'none', borderBottom: `1px solid ${M.line}`, background: 'none', textAlign: 'left', fontFamily: 'var(--font)', color: M.ink, cursor: 'pointer' }}>
+              <span style={{ minWidth: 0 }}><b style={{ display: 'block', fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.sku}</b><span style={{ display: 'block', fontSize: 12, color: M.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name || m.type || '—'}</span></span>
+              <span style={{ textAlign: 'right', ...NUMS }}><b style={{ fontSize: 14 }}>{unit(m.rate)}</b><span style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: m.chg > 0 ? BAD : GOOD }}>{m.chg > 0 ? '▲' : '▼'} {signedPct(Math.abs(m.chg)).replace('+', '')}</span></span>
+            </button>))}
+        </div>
+      </Card>
+      <Card id="pkg-products" title="Packaging cost by product" sub={`${monthLabel(d.endMonth)} · % of goods · ⚑ over 30%`}>
+        <SegmentToggle label="Level" options={[{ id: 'sub', label: 'Sub-category' }, { id: 'sku', label: 'SKU' }]} value={p.view} onChange={p.setView} full tall />
+        {searchBox(pq, setPq, p.view === 'sub' ? 'Search sub-category' : 'Search SKU or sub-category')}
+        <ProductsTable phone view={p.view} rows={prodRows} />
+      </Card>
+      <Card id="pkg-bought-used" title="Bought vs used" sub={windowText(d)}>
+        <div style={{ fontSize: 12.5, color: AMBER_INK, background: AMBER_BG, borderRadius: 10, padding: '8px 10px' }}>{noBomText(d)}</div>
+        <BoughtUsedTable phone rows={x.boughtUsed} onRow={r => setSheet(r.k)} />
+      </Card>
+      <Card id="pkg-vendors" title="Vendor spend" sub={`${x.multiVendor.filter(m => m.flag).length} items bought from 2+ vendors at rates > 5% apart`}>
+        <VendorsTable phone rows={x.vendors} maxHeight={320} />
+      </Card>
+      {!d.gapsHidden && cards.length > 0 && <Card id="pc-gaps" title="Data health">
+        <details className="pkg-health">
+          <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', fontSize: 14, fontWeight: 600, color: M.green }}>{cards.length} packaging checks · tap to open</summary>
+          {cards.map(c => (
+            <button key={c.key} type="button" onClick={() => { p.openGap(c); setGapSheet(c) }} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, width: '100%', minHeight: 52, padding: '8px 0', border: 'none', borderTop: `1px solid ${M.line}`, background: 'none', textAlign: 'left', fontFamily: 'var(--font)', color: M.ink, cursor: 'pointer' }}>
+              <span style={{ minWidth: 0, fontSize: 13.5 }}>{c.title}<span style={{ display: 'block', fontSize: 12, color: M.muted }}>Fix in {c.fix}</span></span>
+              <b style={{ fontSize: 13.5, whiteSpace: 'nowrap', ...NUMS }}>{c.value ? total(c.value) : c.count.toLocaleString('en-IN')}</b>
+            </button>))}
+        </details>
+      </Card>}
+    </Frame>
+  )
 }

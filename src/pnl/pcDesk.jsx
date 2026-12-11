@@ -46,7 +46,9 @@ export function PcCalculated({ at }) {
 // Health's slicer height (30); width 172 (passed in, the component is unchanged) so "Category · 2 selected" fits. They
 // apply to the whole page; the picks show in the "Filtered:" strip under the bar.
 const SLICER = { width: 172, height: 30 }
-export function SecondBar({ tab, onSub, counts = {}, p, onExport }) {
+// slicers (Packaging tab): { list: [{ label, options, selected, onChange, selectedText? }], search, onSearch, placeholder, exporting }
+// replaces the Category / Sub-category / Vendor filters; the other tabs pass none and are unchanged.
+export function SecondBar({ tab, onSub, counts = {}, p, onExport, slicers }) {
   const f = p?.f
   const allowed = usePcSources()
   return (
@@ -54,7 +56,7 @@ export function SecondBar({ tab, onSub, counts = {}, p, onExport }) {
       <div role="tablist" aria-label="Source" style={{ display: 'flex', gap: 24, alignItems: 'flex-end' }}>
         {PC_TABS.filter(([id]) => allowed.includes(id)).map(([id, l]) => {
           const on = tab === id
-          const sub = id === 'inhouse' ? 'soon' : counts[id] != null ? `${counts[id].toLocaleString('en-IN')}${id === 'overall' ? ' SKUs' : ''}` : ''
+          const sub = id === 'inhouse' ? 'soon' : counts[id] != null ? `${counts[id].toLocaleString('en-IN')}${id === 'overall' ? ' SKUs' : id === 'packaging' ? ' items' : ''}` : ''
           return (
             <button key={id} type="button" role="tab" aria-selected={on} onClick={() => !on && onSub(id)}
               style={{ padding: '14px 0 12px', ...F(on ? 700 : 600, 14), color: on ? TK.ink : TK.muted, background: 'none', border: 'none', borderBottom: `3px solid ${on ? TK.green : 'transparent'}`, cursor: on ? 'default' : 'pointer', whiteSpace: 'nowrap' }}>
@@ -63,7 +65,15 @@ export function SecondBar({ tab, onSub, counts = {}, p, onExport }) {
           )
         })}
       </div>
-      {f && <div className="pc-filters" style={{ marginLeft: 'auto', display: 'flex', gap: 8, padding: '9px 0', flexWrap: 'wrap', alignItems: 'center' }}>
+      {slicers && <div className="pc-filters" style={{ marginLeft: 'auto', display: 'flex', gap: 8, padding: '9px 0', flexWrap: 'wrap', alignItems: 'center' }}>
+        {slicers.list.map(x => <SearchableMultiSelect key={x.label} label={x.label} options={x.options} selected={x.selected} onChange={x.onChange} selectedText={x.selectedText} {...SLICER} />)}
+        <label style={{ display: 'flex', alignItems: 'center', border: `1px solid ${TK.line2}`, borderRadius: 8, padding: '0 10px', background: TK.card, height: SLICER.height, boxSizing: 'border-box' }}>
+          <span style={{ position: 'absolute', left: -9999 }}>Search</span>
+          <input type="search" placeholder={slicers.placeholder} aria-label={slicers.placeholder} value={slicers.search} onChange={e => slicers.onSearch(e.target.value)} style={{ border: 'none', outline: 'none', ...F(400, 12.5), width: 124, padding: 0, background: 'transparent', color: TK.ink }} />
+        </label>
+        {onExport && <button type="button" disabled={slicers.exporting} onClick={onExport} style={{ ...F(600, 12.5), border: 'none', background: TK.green, color: '#fff', borderRadius: 8, padding: '0 14px', height: SLICER.height, cursor: 'pointer', whiteSpace: 'nowrap' }}>Download Excel</button>}
+      </div>}
+      {!slicers && f && <div className="pc-filters" style={{ marginLeft: 'auto', display: 'flex', gap: 8, padding: '9px 0', flexWrap: 'wrap', alignItems: 'center' }}>
         <SearchableMultiSelect label="Category" options={p.cats} selected={asList(f.category)} onChange={v => p.setFilter('category', v)} {...SLICER} />
         <SearchableMultiSelect label="Sub-category" options={p.subs} selected={asList(f.sub)} onChange={v => p.setFilter('sub', v)} selectedText={n => `Sub-cat · ${n}`} {...SLICER} />
         <SearchableMultiSelect label="Vendor" options={p.vendors} selected={asList(f.vendor)} onChange={v => p.setFilter('vendor', v)} {...SLICER} />

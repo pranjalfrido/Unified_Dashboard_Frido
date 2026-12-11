@@ -95,6 +95,52 @@ export function buildQueue({ calc, month, approvals = new Map(), prevApprovals =
     approved: items.filter(x => x.status === 'approved').length, adjusted: items.filter(x => x.adjusted).length }
   return { month, items, counts }
 }
+// ── Packaging tab (2026-12-11): the same review at packaging-SKU level ─────────────────────────────────────────────
+// Approvals are stored in the same table with sku 'PKG:<packaging SKU key>' and cogs = the packaging rate approved, so
+// they can never match a product SKU (the product queue, its counts and the month sign-off are unchanged).
+export const PKG_PREFIX = 'PKG:'
+export const PKG_RULES = { moved: 0.1, carriedMonths: 3, masterMin: 40, highShare: 0.3 }
+// tab: computePackagingTab's result (materials + _detail); gaps: the packaging Data health lists (pkgGapsOf).
+export function buildPkgQueue({ tab, gaps = {}, month, approvals = new Map(), prevApprovals = new Map() }) {
+  const reasonsBy = new Map()
+  const add = (k, code, text) => { if (!k) return; const key = skuKey(k); if (!reasonsBy.has(key)) reasonsBy.set(key, []); if (!reasonsBy.get(key).some(x => x.text === text)) reasonsBy.get(key).push({ code, text }) }
+  const minQty = new Map() // smallest BOM qty of each packaging SKU (bulk unit only matters when a product uses 1+ of it)
+  for (const ls of tab._detail.bomByKey.values()) for (const l of ls) minQty.set(l.pkgKey, Math.min(minQty.get(l.pkgKey) ?? Infinity, l.qty))
+  for (const x of gaps.pkgOddRate || []) add(x.pkgSku, x.ratio == null && (minQty.get(skuKey(x.pkgSku)) ?? 1) < 1 ? 'bulk' : 'health', x.reason)
+  for (const x of gaps.pkgMixedItems || []) add(x.pkgSku, 'health', 'Two different items on one packaging SKU')
+  for (const x of gaps.pkgNotInMaster || []) add(x.pkgSku, 'health', 'Bought, but not in the packaging master')
+  for (const x of gaps.pkgMasterOnly || []) add(x.pkgSku, x.samePriceAs ? 'health' : 'master', x.samePriceAs ? `Master cost ₹${x.cost} equals a product price (${x.samePriceAs})` : `Priced from the master only (₹${x.cost}, no Tally purchase)`)
+  // Used by a product whose packaging is over 30% of its goods rate: each packaging SKU on such a product's BOM.
+  const high = new Map()
+  for (const p of tab.products) if (p.share != null && p.share > PKG_RULES.highShare) for (const [pk] of tab.bomSets[p.set]) { if (!high.has(pk)) high.set(pk, []); high.get(pk).push(p.k) }
+  for (const [pk, codes] of high) add(pk, 'share', `Used by ${codes.length} product${codes.length === 1 ? '' : 's'} with packaging > 30% of goods (${codes.slice(0, 2).join(', ')}${codes.length > 2 ? '…' : ''})`)
+  const excluded = tab._detail.reviewExcluded || []
+  const items = []
+  for (const m of tab.materials) {
+    const reasons = [...(reasonsBy.get(m.k) || [])]
+    if (m.chg != null && Math.abs(m.chg) > PKG_RULES.moved) reasons.push({ code: 'moved', text: `Rate ${pct0(m.chg)} vs ${mon(prevMonth(month))} (₹${Number(m.prevRate).toFixed(2)} → ₹${Number(m.rate).toFixed(2)})` })
+    if (m.src === 'ledger' && m.from && m.from < month && monthsBetween(m.from, month).length - 1 >= PKG_RULES.carriedMonths) reasons.push({ code: 'carried', text: `No purchase since ${mon(m.from)}` })
+    const adjusted = m.src === 'override' || excluded.some(l => l.key === m.k)
+    const same = (a, b) => a != null && b != null && Math.abs(Number(a) - b) <= Math.max(0.01, Math.abs(b) * 0.005)
+    const key = PKG_PREFIX + m.k
+    const pa = !approvals.get(key) && prevApprovals.get(key) && same(prevApprovals.get(key).cogs, m.rate) ? prevApprovals.get(key) : null
+    const ap = approvals.get(key) || pa
+    const changed = ap && ap.cogs != null && !same(ap.cogs, m.rate)
+    if (changed) reasons.unshift({ code: 'changed', text: `Rate changed after approval (₹${Number(ap.cogs).toFixed(2)} → ₹${m.rate?.toFixed(2)})` })
+    if (!reasons.length && !ap && !adjusted) continue
+    // To review: health problems, rate moved > 10%, changed after approval, adjusted. Also flagged: no purchase for 3+ months,
+    // master-only price, used by a product with packaging > 30%, a bulk unit only used below 1 per product.
+    const tier = reasons.some(x => ['health', 'moved', 'changed'].includes(x.code)) || adjusted ? 'check' : 'info'
+    items.push({ k: m.k, sku: m.sku, name: m.name, type: m.type, rate: m.rate, prevRate: m.prevRate, chg: m.chg, src: m.src, usedIn: m.usedIn, value: m.value, reasons, adjusted, tier,
+      status: ap && !changed ? 'approved' : 'open', ...(ap ? { approvedBy: ap.reviewed_by_email, approvedAt: ap.reviewed_at, note: ap.note || null, ...(pa ? { carriedFrom: pa.month } : {}) } : {}) })
+  }
+  const rank = x => (x.status === 'open' ? 0 : 100) + (x.tier === 'check' ? 0 : 10) + (x.reasons.some(y => y.code === 'health' || y.code === 'changed') ? 0 : 1)
+  items.sort((a, b) => rank(a) - rank(b) || (b.value || 0) - (a.value || 0))
+  const counts = { total: items.length, open: items.filter(x => x.status === 'open' && x.tier === 'check').length, info: items.filter(x => x.status === 'open' && x.tier === 'info').length,
+    approved: items.filter(x => x.status === 'approved').length, adjusted: items.filter(x => x.adjusted).length }
+  return { month, items, counts }
+}
+
 export function prevMonth(ym) { const [y, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m - 2, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}` }
 
 // Sign-off snapshot: SKU key → COGS for the month. diffSnapshot: SKUs whose COGS changed since (added / removed too).

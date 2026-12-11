@@ -43,3 +43,22 @@ clean, with no conflicts. Nothing was pushed.
   - A live run would feed the same numbers to both sides and only add cost.
   - Running it locally would also need the service-account key copied next to this worktree, which the standing
     rules forbid.
+
+## Packaging tab (11 Dec 2026, branch `feat/pc-packaging-tab` on `e094e228`): not pushed
+Details: [`PACKAGING_TAB_REPORT.md`](PACKAGING_TAB_REPORT.md).
+
+| Check | Result |
+|---|---|
+| Unit tests | **365 / 365** (29 files; new `packagingTab.test.js` 16, `packagingTabUi.test.js` 8) |
+| Build | pass |
+| Lint | 575 errors = `main` 575 (none added) |
+| Middleware permissions | **ALL PASS (52)** |
+| NavAI page-access checks | all pass (+5 Packaging-key checks) |
+| Overall / Domestic / Import / In-house before vs after (saved snapshot) | **identical** (summaries, every month's rows, gaps) |
+| Channel-wise P&L | 0 lines changed in its files |
+| Spend reconciliation, packaging ₹/unit vs other tabs | OK · 0 mismatches |
+| Access, 54 users | only the 3 admins gain Packaging; everyone else unchanged |
+| Phone 360/390/430 | no sideways scroll, 0 taps < 44 px, 0 text < 12 px |
+| Response size (packaging summary) | 955 KB |
+
+Before release: decide whether packaging items should block the month's sign-off (report, option A/B).

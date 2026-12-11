@@ -64,7 +64,7 @@ describe('Product Cost Analysis page', () => {
     calls.length = 0
     const onSub = vi.fn(), onCtrl = vi.fn()
     const { el, root } = await render(undefined, onSub, onCtrl)
-    expect([...el.querySelectorAll('[role=tab]')].map(t => t.childNodes[0].textContent)).toEqual(['Overall', 'Domestic', 'Import', 'In-house'])
+    expect([...el.querySelectorAll('[role=tab]')].map(t => t.childNodes[0].textContent)).toEqual(['Overall', 'Domestic', 'Import', 'In-house', 'Packaging'])
     expect(el.querySelector('[role=tab][aria-selected=true]').childNodes[0].textContent).toBe('Overall')
     expect(new Set(calls.map(c => c.source))).toEqual(new Set(['overall']))
     const ctrl = onCtrl.mock.calls.filter(c => c[0]).at(-1)[0]
