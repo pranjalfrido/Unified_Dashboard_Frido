@@ -25,6 +25,7 @@ beforeAll(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const pc = await import('../../api/product-cost.js')
   pc.bqSource.load = async () => bq
+  pc.bqSource.loadRange = async () => bq.range
   run = pc.runProductCost
   store = memStore()
 })

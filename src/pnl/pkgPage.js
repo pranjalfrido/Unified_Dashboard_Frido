@@ -37,5 +37,7 @@ export function usePkgPage(range, onEnd) {
 
 export const prevMonthOf = ym => { const [y, m] = ym.split('-').map(Number); const t = new Date(Date.UTC(y, m - 2, 1)); return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}` }
 const pct = v => (v == null ? '—' : `${(v * 100).toFixed(1)}%`)
-export const windowText = d => `Used = units sold ${fmtDate(d.window.salesFrom)} – ${fmtDate(d.window.salesTo)} × BOM qty · Bought = packaging purchases dated ${fmtDate(d.window.boughtFrom)} – ${fmtDate(d.window.boughtTo)}${d.window.boughtTo < d.window.salesTo ? ' (ledger uploaded up to then)' : ''}`
-export const noBomText = d => `${(d.coverage.noBomUnits || 0).toLocaleString('en-IN')} units (${total(d.coverage.noBomRev)}, ${pct(d.coverage.revenue ? d.coverage.noBomRev / d.coverage.revenue : null)} of sales) were sold with no packaging BOM, so they are not in "Used".`
+// Bought vs used: one window for both sides (the 60 days ending at the last packaging-ledger date).
+export const windowText = d => (!d.window ? 'No packaging purchases uploaded yet.'
+  : `${fmtDate(d.window.from)} – ${fmtDate(d.window.to)} (${d.window.days} days, ending at the last packaging-ledger date) · Used = units sold × BOM qty · Bought = packaging purchases`)
+export const noBomText = d => (d.window && !d.window.salesLoaded ? 'Units sold in this window could not be loaded just now, so "Used" is not shown. Try again in a few minutes.' : `${(d.coverage.noBomUnits || 0).toLocaleString('en-IN')} units (${total(d.coverage.noBomRev)}, ${pct(d.coverage.revenue ? d.coverage.noBomRev / d.coverage.revenue : null)} of sales) were sold with no packaging BOM, so they are not in "Used".`)

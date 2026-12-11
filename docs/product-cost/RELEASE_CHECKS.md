@@ -49,7 +49,7 @@ Details: [`PACKAGING_TAB_REPORT.md`](PACKAGING_TAB_REPORT.md).
 
 | Check | Result |
 |---|---|
-| Unit tests | **365 / 365** (29 files; new `packagingTab.test.js` 16, `packagingTabUi.test.js` 8) |
+| Unit tests | **367 / 367** (29 files; new `packagingTab.test.js` 18, `packagingTabUi.test.js` 8; `reviewSignoff.test.js` updated for option B) |
 | Build | pass |
 | Lint | 575 errors = `main` 575 (none added) |
 | Middleware permissions | **ALL PASS (52)** |
@@ -58,7 +58,7 @@ Details: [`PACKAGING_TAB_REPORT.md`](PACKAGING_TAB_REPORT.md).
 | Channel-wise P&L | 0 lines changed in its files |
 | Spend reconciliation, packaging ₹/unit vs other tabs | OK · 0 mismatches |
 | Access, 54 users | only the 3 admins gain Packaging; everyone else unchanged |
-| Phone 360/390/430 | no sideways scroll, 0 taps < 44 px, 0 text < 12 px |
-| Response size (packaging summary) | 955 KB |
+| Phone 360/390/430 | no sideways scroll, 0 taps < 44 px, 0 text < 12 px, 0 KPI tile texts cut |
+| Response size (packaging summary) | 912 KB |
 
-Before release: decide whether packaging items should block the month's sign-off (report, option A/B).
+Review fixes (11 Dec): Bought vs used on one window (new BigQuery `salesRange` query, ~38 MB, cached 6 h), sign-off option B (unsigned months only), short phone KPI wording, import packaging evidence (`import-bom-packaging.csv`). Before release: one BigQuery read to fill the real "Used" numbers (not allowed in local checks).

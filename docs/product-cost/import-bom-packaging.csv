@@ -1,0 +1,798 @@
+import_sku,sub_category,category,units_sold_60d,import_landed_per_unit,packaging_per_unit_in_cogs,packaging_sku,packaging_type,packaging_name,bom_qty_per_unit,packaging_rate,rate_source,line_cost_per_unit,ever_bought_in_packaging_ledger,packaging_ledger_lines,last_bought_date,last_bought_vendor
+FR-3DEM-B1,3D Eye Mask,Personal Care,8842,323.7666,22.3083,FR-3DEM-PKG,Corrugation,Corrugation - 3D Eye Mask,1,14.14,ledger,14.14,yes,10,2026-11-19,Shree Siddhivinayak Packaging Industries
+FR-3DEM-B1,3D Eye Mask,Personal Care,8842,323.7666,22.3083,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-3DEM-B1,3D Eye Mask,Personal Care,8842,323.7666,22.3083,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-3DEM-B1,3D Eye Mask,Personal Care,8842,323.7666,22.3083,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-3DEM-B1,3D Eye Mask,Personal Care,8842,323.7666,22.3083,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-3DEM-G1,3D Eye Mask,Personal Care,2676,323.7666,22.3083,FR-3DEM-PKG,Corrugation,Corrugation - 3D Eye Mask,1,14.14,ledger,14.14,yes,10,2026-11-19,Shree Siddhivinayak Packaging Industries
+FR-3DEM-G1,3D Eye Mask,Personal Care,2676,323.7666,22.3083,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-3DEM-G1,3D Eye Mask,Personal Care,2676,323.7666,22.3083,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-3DEM-G1,3D Eye Mask,Personal Care,2676,323.7666,22.3083,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-3DEM-G1,3D Eye Mask,Personal Care,2676,323.7666,22.3083,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-3DEM-P1,3D Eye Mask,Personal Care,288,323.7666,22.3083,FR-3DEM-PKG,Corrugation,Corrugation - 3D Eye Mask,1,14.14,ledger,14.14,yes,10,2026-11-19,Shree Siddhivinayak Packaging Industries
+FR-3DEM-P1,3D Eye Mask,Personal Care,288,323.7666,22.3083,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-3DEM-P1,3D Eye Mask,Personal Care,288,323.7666,22.3083,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-3DEM-P1,3D Eye Mask,Personal Care,288,323.7666,22.3083,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-3DEM-P1,3D Eye Mask,Personal Care,288,323.7666,22.3083,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-BM-BE1,AeroDry Bath Mat,Mobility,196,383.7247,37.9788,FR-20-23-MAILER-PKG,Mailer,Mailer 20x23,1,9.4,ledger,9.4,yes,25,2026-11-01,Yash Enterprises - Creditor
+FR-BM-BE1,AeroDry Bath Mat,Mobility,196,383.7247,37.9788,FR-ANTI-SLIP-BATH-MAT-INS-CARD-PKG,Sticker,Sticker,1,2,master,2,no,0,,
+FR-BM-BE1,AeroDry Bath Mat,Mobility,196,383.7247,37.9788,FR-IMP-ADBM-PKG,Corrugation,Corrugation - Bath Mat Box,1,21.7605,ledger (carried),21.7605,yes,8,2026-06-17,Best Pack
+FR-BM-BE1,AeroDry Bath Mat,Mobility,196,383.7247,37.9788,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-BM-BE1,AeroDry Bath Mat,Mobility,196,383.7247,37.9788,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-BM-BE1,AeroDry Bath Mat,Mobility,196,383.7247,37.9788,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-BM-BR1,AeroDry Bath Mat,Mobility,537,383.7246,37.9788,FR-20-23-MAILER-PKG,Mailer,Mailer 20x23,1,9.4,ledger,9.4,yes,25,2026-11-01,Yash Enterprises - Creditor
+FR-BM-BR1,AeroDry Bath Mat,Mobility,537,383.7246,37.9788,FR-ANTI-SLIP-BATH-MAT-INS-CARD-PKG,Sticker,Sticker,1,2,master,2,no,0,,
+FR-BM-BR1,AeroDry Bath Mat,Mobility,537,383.7246,37.9788,FR-IMP-ADBM-PKG,Corrugation,Corrugation - Bath Mat Box,1,21.7605,ledger (carried),21.7605,yes,8,2026-06-17,Best Pack
+FR-BM-BR1,AeroDry Bath Mat,Mobility,537,383.7246,37.9788,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-BM-BR1,AeroDry Bath Mat,Mobility,537,383.7246,37.9788,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-BM-BR1,AeroDry Bath Mat,Mobility,537,383.7246,37.9788,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-BM-GR1,AeroDry Bath Mat,Mobility,276,383.7247,37.9788,FR-20-23-MAILER-PKG,Mailer,Mailer 20x23,1,9.4,ledger,9.4,yes,25,2026-11-01,Yash Enterprises - Creditor
+FR-BM-GR1,AeroDry Bath Mat,Mobility,276,383.7247,37.9788,FR-ANTI-SLIP-BATH-MAT-INS-CARD-PKG,Sticker,Sticker,1,2,master,2,no,0,,
+FR-BM-GR1,AeroDry Bath Mat,Mobility,276,383.7247,37.9788,FR-IMP-ADBM-PKG,Corrugation,Corrugation - Bath Mat Box,1,21.7605,ledger (carried),21.7605,yes,8,2026-06-17,Best Pack
+FR-BM-GR1,AeroDry Bath Mat,Mobility,276,383.7247,37.9788,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-BM-GR1,AeroDry Bath Mat,Mobility,276,383.7247,37.9788,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-BM-GR1,AeroDry Bath Mat,Mobility,276,383.7247,37.9788,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-BM-LV1,AeroDry Bath Mat,Mobility,155,383.7249,37.9788,FR-20-23-MAILER-PKG,Mailer,Mailer 20x23,1,9.4,ledger,9.4,yes,25,2026-11-01,Yash Enterprises - Creditor
+FR-BM-LV1,AeroDry Bath Mat,Mobility,155,383.7249,37.9788,FR-ANTI-SLIP-BATH-MAT-INS-CARD-PKG,Sticker,Sticker,1,2,master,2,no,0,,
+FR-BM-LV1,AeroDry Bath Mat,Mobility,155,383.7249,37.9788,FR-IMP-ADBM-PKG,Corrugation,Corrugation - Bath Mat Box,1,21.7605,ledger (carried),21.7605,yes,8,2026-06-17,Best Pack
+FR-BM-LV1,AeroDry Bath Mat,Mobility,155,383.7249,37.9788,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-BM-LV1,AeroDry Bath Mat,Mobility,155,383.7249,37.9788,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-BM-LV1,AeroDry Bath Mat,Mobility,155,383.7249,37.9788,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-CHTC-BLU1,Cold & Hot Therapy Cap,Personal Care,1941,443.3031,22.1683,FR-12-16-MAILER-PKG,Mailer,Mailer 12x16,1,4.35,ledger (carried),4.35,yes,15,2026-09-09,Yash Enterprises-Cr
+FR-CHTC-BLU1,Cold & Hot Therapy Cap,Personal Care,1941,443.3031,22.1683,FR-CHTC-PKG,Corrugation,Corrugation - Cold & Hot Therapy Cap,1,13,ledger (carried),13,yes,2,2026-07-10,Best Pack
+FR-CHTC-BLU1,Cold & Hot Therapy Cap,Personal Care,1941,443.3031,22.1683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-CHTC-BLU1,Cold & Hot Therapy Cap,Personal Care,1941,443.3031,22.1683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-CHTC-BLU1,Cold & Hot Therapy Cap,Personal Care,1941,443.3031,22.1683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-CHTC-PNK1,Cold & Hot Therapy Cap,Personal Care,1172,319.002,22.1683,FR-12-16-MAILER-PKG,Mailer,Mailer 12x16,1,4.35,ledger (carried),4.35,yes,15,2026-09-09,Yash Enterprises-Cr
+FR-CHTC-PNK1,Cold & Hot Therapy Cap,Personal Care,1172,319.002,22.1683,FR-CHTC-PKG,Corrugation,Corrugation - Cold & Hot Therapy Cap,1,13,ledger (carried),13,yes,2,2026-07-10,Best Pack
+FR-CHTC-PNK1,Cold & Hot Therapy Cap,Personal Care,1172,319.002,22.1683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-CHTC-PNK1,Cold & Hot Therapy Cap,Personal Care,1172,319.002,22.1683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-CHTC-PNK1,Cold & Hot Therapy Cap,Personal Care,1172,319.002,22.1683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-CHTC-PPL1,Cold & Hot Therapy Cap,Personal Care,2820,443.3031,22.1683,FR-12-16-MAILER-PKG,Mailer,Mailer 12x16,1,4.35,ledger (carried),4.35,yes,15,2026-09-09,Yash Enterprises-Cr
+FR-CHTC-PPL1,Cold & Hot Therapy Cap,Personal Care,2820,443.3031,22.1683,FR-CHTC-PKG,Corrugation,Corrugation - Cold & Hot Therapy Cap,1,13,ledger (carried),13,yes,2,2026-07-10,Best Pack
+FR-CHTC-PPL1,Cold & Hot Therapy Cap,Personal Care,2820,443.3031,22.1683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-CHTC-PPL1,Cold & Hot Therapy Cap,Personal Care,2820,443.3031,22.1683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-CHTC-PPL1,Cold & Hot Therapy Cap,Personal Care,2820,443.3031,22.1683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-CHW-BL1,Wallet,Personal Care,698,567.9608,58.8183,FR-CHW-PKG,Corrugation,Corrugation - Wallet,1,54,ledger,54,yes,3,2026-10-31,LILAC PRINTS PRIVATE LIMITED
+FR-CHW-BL1,Wallet,Personal Care,698,567.9608,58.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-CHW-BL1,Wallet,Personal Care,698,567.9608,58.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-CHW-BL1,Wallet,Personal Care,698,567.9608,58.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-CHW-BR1,Wallet,Personal Care,865,567.9608,58.8183,FR-CHW-PKG,Corrugation,Corrugation - Wallet,1,54,ledger,54,yes,3,2026-10-31,LILAC PRINTS PRIVATE LIMITED
+FR-CHW-BR1,Wallet,Personal Care,865,567.9608,58.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-CHW-BR1,Wallet,Personal Care,865,567.9608,58.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-CHW-BR1,Wallet,Personal Care,865,567.9608,58.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-CHW-GR1,Wallet,Personal Care,485,567.9608,58.8183,FR-CHW-PKG,Corrugation,Corrugation - Wallet,1,54,ledger,54,yes,3,2026-10-31,LILAC PRINTS PRIVATE LIMITED
+FR-CHW-GR1,Wallet,Personal Care,485,567.9608,58.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-CHW-GR1,Wallet,Personal Care,485,567.9608,58.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-CHW-GR1,Wallet,Personal Care,485,567.9608,58.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-EEC-A1,ErgoLuxe Executive Chair,Ergo Furniture,91,11388.7762,633.3183,FR-EEC-PKG,Corrugation,Corrugation - ErgoLuxe Executive Chair,1,628.5,ledger,628.5,yes,25,2026-11-04,Superpacks Business Solutions Private Limited
+FR-EEC-A1,ErgoLuxe Executive Chair,Ergo Furniture,91,11388.7762,633.3183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-EEC-A1,ErgoLuxe Executive Chair,Ergo Furniture,91,11388.7762,633.3183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-EEC-A1,ErgoLuxe Executive Chair,Ergo Furniture,91,11388.7762,633.3183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-EEC-B1,ErgoLuxe Executive Chair,Ergo Furniture,362,11388.7761,633.3183,FR-EEC-PKG,Corrugation,Corrugation - ErgoLuxe Executive Chair,1,628.5,ledger,628.5,yes,25,2026-11-04,Superpacks Business Solutions Private Limited
+FR-EEC-B1,ErgoLuxe Executive Chair,Ergo Furniture,362,11388.7761,633.3183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-EEC-B1,ErgoLuxe Executive Chair,Ergo Furniture,362,11388.7761,633.3183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-EEC-B1,ErgoLuxe Executive Chair,Ergo Furniture,362,11388.7761,633.3183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-EEC-T1,ErgoLuxe Executive Chair,Ergo Furniture,606,11388.7761,633.3183,FR-EEC-PKG,Corrugation,Corrugation - ErgoLuxe Executive Chair,1,628.5,ledger,628.5,yes,25,2026-11-04,Superpacks Business Solutions Private Limited
+FR-EEC-T1,ErgoLuxe Executive Chair,Ergo Furniture,606,11388.7761,633.3183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-EEC-T1,ErgoLuxe Executive Chair,Ergo Furniture,606,11388.7761,633.3183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-EEC-T1,ErgoLuxe Executive Chair,Ergo Furniture,606,11388.7761,633.3183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-ERFT-B1,ErgoLift Footrest,Personal Care,249,662.5867,4.8183,FR-ERFT-PKG,Corrugation,Corrugation - ErgoLift Footrest,1,,missing,,no,0,,
+FR-ERFT-B1,ErgoLift Footrest,Personal Care,249,662.5867,4.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-ERFT-B1,ErgoLift Footrest,Personal Care,249,662.5867,4.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-ERFT-B1,ErgoLift Footrest,Personal Care,249,662.5867,4.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FFNM-W1,Five Finger Neck Massager,Orthotics,771,2191.848,23.8683,FR-FFNM-PKG,Corrugation,Corrugation - Five Finger Neck Massager,1,19.05,ledger,19.05,yes,3,2026-10-01,SHRIJI PACKAGING SOLUTION PRIVATE LIMITED
+FR-FFNM-W1,Five Finger Neck Massager,Orthotics,771,2191.848,23.8683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FFNM-W1,Five Finger Neck Massager,Orthotics,771,2191.848,23.8683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FFNM-W1,Five Finger Neck Massager,Orthotics,771,2191.848,23.8683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FTS-AG1,Five Toe Socks,Footwear,817,139.2645,18.8583,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-FTS-AG1,Five Toe Socks,Footwear,817,139.2645,18.8583,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-FTS-AG1,Five Toe Socks,Footwear,817,139.2645,18.8583,FR-FTS-PKG,Corrugation,Corrugation - Five Toe Socks,1,6.94,ledger,6.94,yes,22,2026-11-07,Shree Siddhivinayak Packaging Industries
+FR-FTS-AG1,Five Toe Socks,Footwear,817,139.2645,18.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FTS-AG1,Five Toe Socks,Footwear,817,139.2645,18.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FTS-AG1,Five Toe Socks,Footwear,817,139.2645,18.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FTS-CA-LXL1,Five Toe Socks - Patterned,Footwear,150,165.6715,18.8583,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-FTS-CA-LXL1,Five Toe Socks - Patterned,Footwear,150,165.6715,18.8583,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-FTS-CA-LXL1,Five Toe Socks - Patterned,Footwear,150,165.6715,18.8583,FR-FTS-PATTERN-PKG,Corrugation,Corrugation - Five Toe Socks - Patterned,1,6.94,ledger (carried),6.94,yes,2,2026-09-04,Shree Siddhivinayak Packaging Industries
+FR-FTS-CA-LXL1,Five Toe Socks - Patterned,Footwear,150,165.6715,18.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FTS-CA-LXL1,Five Toe Socks - Patterned,Footwear,150,165.6715,18.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FTS-CA-LXL1,Five Toe Socks - Patterned,Footwear,150,165.6715,18.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FTS-CA-SM1,Five Toe Socks - Patterned,Footwear,110,165.6715,18.8583,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-FTS-CA-SM1,Five Toe Socks - Patterned,Footwear,110,165.6715,18.8583,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-FTS-CA-SM1,Five Toe Socks - Patterned,Footwear,110,165.6715,18.8583,FR-FTS-PATTERN-PKG,Corrugation,Corrugation - Five Toe Socks - Patterned,1,6.94,ledger (carried),6.94,yes,2,2026-09-04,Shree Siddhivinayak Packaging Industries
+FR-FTS-CA-SM1,Five Toe Socks - Patterned,Footwear,110,165.6715,18.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FTS-CA-SM1,Five Toe Socks - Patterned,Footwear,110,165.6715,18.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FTS-CA-SM1,Five Toe Socks - Patterned,Footwear,110,165.6715,18.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FTS-CB1,Five Toe Socks - Solid,Footwear,1057,118.1497,18.8583,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-FTS-CB1,Five Toe Socks - Solid,Footwear,1057,118.1497,18.8583,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-FTS-CB1,Five Toe Socks - Solid,Footwear,1057,118.1497,18.8583,FR-FTS-SOLID-PKG,Corrugation,Corrugation - Five Toe Socks - Solid,1,6.94,ledger,6.94,yes,2,2026-10-26,Shree Siddhivinayak Packaging Industries
+FR-FTS-CB1,Five Toe Socks - Solid,Footwear,1057,118.1497,18.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FTS-CB1,Five Toe Socks - Solid,Footwear,1057,118.1497,18.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FTS-CB1,Five Toe Socks - Solid,Footwear,1057,118.1497,18.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FTS-CW1,Five Toe Socks - Solid,Footwear,271,118.1497,18.8583,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-FTS-CW1,Five Toe Socks - Solid,Footwear,271,118.1497,18.8583,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-FTS-CW1,Five Toe Socks - Solid,Footwear,271,118.1497,18.8583,FR-FTS-SOLID-PKG,Corrugation,Corrugation - Five Toe Socks - Solid,1,6.94,ledger,6.94,yes,2,2026-10-26,Shree Siddhivinayak Packaging Industries
+FR-FTS-CW1,Five Toe Socks - Solid,Footwear,271,118.1497,18.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FTS-CW1,Five Toe Socks - Solid,Footwear,271,118.1497,18.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FTS-CW1,Five Toe Socks - Solid,Footwear,271,118.1497,18.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FTS-DB1,Five Toe Socks - Solid,Footwear,1405,118.1497,18.8583,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-FTS-DB1,Five Toe Socks - Solid,Footwear,1405,118.1497,18.8583,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-FTS-DB1,Five Toe Socks - Solid,Footwear,1405,118.1497,18.8583,FR-FTS-SOLID-PKG,Corrugation,Corrugation - Five Toe Socks - Solid,1,6.94,ledger,6.94,yes,2,2026-10-26,Shree Siddhivinayak Packaging Industries
+FR-FTS-DB1,Five Toe Socks - Solid,Footwear,1405,118.1497,18.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FTS-DB1,Five Toe Socks - Solid,Footwear,1405,118.1497,18.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FTS-DB1,Five Toe Socks - Solid,Footwear,1405,118.1497,18.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FTS-GM1,Five Toe Socks - Solid,Footwear,506,118.1497,18.8583,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-FTS-GM1,Five Toe Socks - Solid,Footwear,506,118.1497,18.8583,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-FTS-GM1,Five Toe Socks - Solid,Footwear,506,118.1497,18.8583,FR-FTS-SOLID-PKG,Corrugation,Corrugation - Five Toe Socks - Solid,1,6.94,ledger,6.94,yes,2,2026-10-26,Shree Siddhivinayak Packaging Industries
+FR-FTS-GM1,Five Toe Socks - Solid,Footwear,506,118.1497,18.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FTS-GM1,Five Toe Socks - Solid,Footwear,506,118.1497,18.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FTS-GM1,Five Toe Socks - Solid,Footwear,506,118.1497,18.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FTS-IL-LXL1,Five Toe Socks - Patterned,Footwear,269,165.6715,18.8583,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-FTS-IL-LXL1,Five Toe Socks - Patterned,Footwear,269,165.6715,18.8583,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-FTS-IL-LXL1,Five Toe Socks - Patterned,Footwear,269,165.6715,18.8583,FR-FTS-PATTERN-PKG,Corrugation,Corrugation - Five Toe Socks - Patterned,1,6.94,ledger (carried),6.94,yes,2,2026-09-04,Shree Siddhivinayak Packaging Industries
+FR-FTS-IL-LXL1,Five Toe Socks - Patterned,Footwear,269,165.6715,18.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FTS-IL-LXL1,Five Toe Socks - Patterned,Footwear,269,165.6715,18.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FTS-IL-LXL1,Five Toe Socks - Patterned,Footwear,269,165.6715,18.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FTS-IL-SM1,Five Toe Socks,Footwear,23,165.6715,18.8583,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-FTS-IL-SM1,Five Toe Socks,Footwear,23,165.6715,18.8583,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-FTS-IL-SM1,Five Toe Socks,Footwear,23,165.6715,18.8583,FR-FTS-PKG,Corrugation,Corrugation - Five Toe Socks,1,6.94,ledger,6.94,yes,22,2026-11-07,Shree Siddhivinayak Packaging Industries
+FR-FTS-IL-SM1,Five Toe Socks,Footwear,23,165.6715,18.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FTS-IL-SM1,Five Toe Socks,Footwear,23,165.6715,18.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FTS-IL-SM1,Five Toe Socks,Footwear,23,165.6715,18.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FTS-IV-LXL1,Five Toe Socks - Patterned,Footwear,370,165.6715,18.8583,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-FTS-IV-LXL1,Five Toe Socks - Patterned,Footwear,370,165.6715,18.8583,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-FTS-IV-LXL1,Five Toe Socks - Patterned,Footwear,370,165.6715,18.8583,FR-FTS-PATTERN-PKG,Corrugation,Corrugation - Five Toe Socks - Patterned,1,6.94,ledger (carried),6.94,yes,2,2026-09-04,Shree Siddhivinayak Packaging Industries
+FR-FTS-IV-LXL1,Five Toe Socks - Patterned,Footwear,370,165.6715,18.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FTS-IV-LXL1,Five Toe Socks - Patterned,Footwear,370,165.6715,18.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FTS-IV-LXL1,Five Toe Socks - Patterned,Footwear,370,165.6715,18.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FTS-IV-SM1,Five Toe Socks - Patterned,Footwear,4,165.6715,18.8583,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-FTS-IV-SM1,Five Toe Socks - Patterned,Footwear,4,165.6715,18.8583,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-FTS-IV-SM1,Five Toe Socks - Patterned,Footwear,4,165.6715,18.8583,FR-FTS-PATTERN-PKG,Corrugation,Corrugation - Five Toe Socks - Patterned,1,6.94,ledger (carried),6.94,yes,2,2026-09-04,Shree Siddhivinayak Packaging Industries
+FR-FTS-IV-SM1,Five Toe Socks - Patterned,Footwear,4,165.6715,18.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FTS-IV-SM1,Five Toe Socks - Patterned,Footwear,4,165.6715,18.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FTS-IV-SM1,Five Toe Socks - Patterned,Footwear,4,165.6715,18.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FTS-NB1,Five Toe Socks,Footwear,1426,139.2645,18.8583,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-FTS-NB1,Five Toe Socks,Footwear,1426,139.2645,18.8583,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-FTS-NB1,Five Toe Socks,Footwear,1426,139.2645,18.8583,FR-FTS-PKG,Corrugation,Corrugation - Five Toe Socks,1,6.94,ledger,6.94,yes,22,2026-11-07,Shree Siddhivinayak Packaging Industries
+FR-FTS-NB1,Five Toe Socks,Footwear,1426,139.2645,18.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FTS-NB1,Five Toe Socks,Footwear,1426,139.2645,18.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FTS-NB1,Five Toe Socks,Footwear,1426,139.2645,18.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FTS-NU1,Five Toe Socks - Solid,Footwear,540,118.1497,18.8583,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-FTS-NU1,Five Toe Socks - Solid,Footwear,540,118.1497,18.8583,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-FTS-NU1,Five Toe Socks - Solid,Footwear,540,118.1497,18.8583,FR-FTS-SOLID-PKG,Corrugation,Corrugation - Five Toe Socks - Solid,1,6.94,ledger,6.94,yes,2,2026-10-26,Shree Siddhivinayak Packaging Industries
+FR-FTS-NU1,Five Toe Socks - Solid,Footwear,540,118.1497,18.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FTS-NU1,Five Toe Socks - Solid,Footwear,540,118.1497,18.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FTS-NU1,Five Toe Socks - Solid,Footwear,540,118.1497,18.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FTS-SB1,Five Toe Socks,Footwear,833,139.2645,18.8583,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-FTS-SB1,Five Toe Socks,Footwear,833,139.2645,18.8583,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-FTS-SB1,Five Toe Socks,Footwear,833,139.2645,18.8583,FR-FTS-PKG,Corrugation,Corrugation - Five Toe Socks,1,6.94,ledger,6.94,yes,22,2026-11-07,Shree Siddhivinayak Packaging Industries
+FR-FTS-SB1,Five Toe Socks,Footwear,833,139.2645,18.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FTS-SB1,Five Toe Socks,Footwear,833,139.2645,18.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FTS-SB1,Five Toe Socks,Footwear,833,139.2645,18.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-FTS-TB1,Five Toe Socks - Solid,Footwear,515,118.1497,18.8583,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-FTS-TB1,Five Toe Socks - Solid,Footwear,515,118.1497,18.8583,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-FTS-TB1,Five Toe Socks - Solid,Footwear,515,118.1497,18.8583,FR-FTS-SOLID-PKG,Corrugation,Corrugation - Five Toe Socks - Solid,1,6.94,ledger,6.94,yes,2,2026-10-26,Shree Siddhivinayak Packaging Industries
+FR-FTS-TB1,Five Toe Socks - Solid,Footwear,515,118.1497,18.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-FTS-TB1,Five Toe Socks - Solid,Footwear,515,118.1497,18.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-FTS-TB1,Five Toe Socks - Solid,Footwear,515,118.1497,18.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-GMI-L1,Gel Max Comfort Insole,Insoles,283,175.0924,26.9476,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-GMI-L1,Gel Max Comfort Insole,Insoles,283,175.0924,26.9476,FR-8-17-MAILER-PKG,Mailer,Mailer 8x17,1,3.65,ledger,3.65,yes,9,2026-11-21,Yash Enterprises - Creditor
+FR-GMI-L1,Gel Max Comfort Insole,Insoles,283,175.0924,26.9476,FR-BLACK-SIZE-STICKER-PKG,Sticker,Sticker,1,2,master,2,no,0,,
+FR-GMI-L1,Gel Max Comfort Insole,Insoles,283,175.0924,26.9476,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-GMI-L1,Gel Max Comfort Insole,Insoles,283,175.0924,26.9476,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-GMI-L1,Gel Max Comfort Insole,Insoles,283,175.0924,26.9476,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-GMI-L1,Gel Max Comfort Insole,Insoles,283,175.0924,26.9476,FR-YLW-INS-SML-PKG,Corrugation,Corrugation - Yellow Insole Small,1,12.7292,ledger,12.7292,yes,14,2026-10-26,Best Pack
+FR-GMI-S1,Gel Max Comfort Insole,Insoles,306,173.4182,26.9476,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-GMI-S1,Gel Max Comfort Insole,Insoles,306,173.4182,26.9476,FR-8-17-MAILER-PKG,Mailer,Mailer 8x17,1,3.65,ledger,3.65,yes,9,2026-11-21,Yash Enterprises - Creditor
+FR-GMI-S1,Gel Max Comfort Insole,Insoles,306,173.4182,26.9476,FR-BLACK-SIZE-STICKER-PKG,Sticker,Sticker,1,2,master,2,no,0,,
+FR-GMI-S1,Gel Max Comfort Insole,Insoles,306,173.4182,26.9476,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-GMI-S1,Gel Max Comfort Insole,Insoles,306,173.4182,26.9476,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-GMI-S1,Gel Max Comfort Insole,Insoles,306,173.4182,26.9476,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-GMI-S1,Gel Max Comfort Insole,Insoles,306,173.4182,26.9476,FR-YLW-INS-SML-PKG,Corrugation,Corrugation - Yellow Insole Small,1,12.7292,ledger,12.7292,yes,14,2026-10-26,Best Pack
+FR-HCTB-01,Hot and Cold Therapy Belt,Orthotics,368,287.4496,12.1683,FR-12-16-MAILER-PKG,Mailer,Mailer 12x16,1,4.35,ledger (carried),4.35,yes,15,2026-09-09,Yash Enterprises-Cr
+FR-HCTB-01,Hot and Cold Therapy Belt,Orthotics,368,287.4496,12.1683,FR-HOT-AND-COLD-BELT-INS-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-HCTB-01,Hot and Cold Therapy Belt,Orthotics,368,287.4496,12.1683,FR-HOT-COLD-THPY-BELT-MAN-STICKER-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-HCTB-01,Hot and Cold Therapy Belt,Orthotics,368,287.4496,12.1683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-HCTB-01,Hot and Cold Therapy Belt,Orthotics,368,287.4496,12.1683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-HCTB-01,Hot and Cold Therapy Belt,Orthotics,368,287.4496,12.1683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-HCTKW-01,Hot and Cold Therapy Knee Wrap,Orthotics,524,364.0765,14.1683,FR-12-16-MAILER-PKG,Mailer,Mailer 12x16,1,4.35,ledger (carried),4.35,yes,15,2026-09-09,Yash Enterprises-Cr
+FR-HCTKW-01,Hot and Cold Therapy Knee Wrap,Orthotics,524,364.0765,14.1683,FR-KNEE-HOT-COLD-THP-MANUAL-STICKER-PKG,Card,Manual Card,1,5,master,5,no,0,,
+FR-HCTKW-01,Hot and Cold Therapy Knee Wrap,Orthotics,524,364.0765,14.1683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-HCTKW-01,Hot and Cold Therapy Knee Wrap,Orthotics,524,364.0765,14.1683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-HCTKW-01,Hot and Cold Therapy Knee Wrap,Orthotics,524,364.0765,14.1683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-HCTP-L1,Hot & Cold Therapy Pack,Orthotics,245,315.2995,9.1683,FR-12-16-MAILER-PKG,Mailer,Mailer 12x16,1,4.35,ledger (carried),4.35,yes,15,2026-09-09,Yash Enterprises-Cr
+FR-HCTP-L1,Hot & Cold Therapy Pack,Orthotics,245,315.2995,9.1683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-HCTP-L1,Hot & Cold Therapy Pack,Orthotics,245,315.2995,9.1683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-HCTP-L1,Hot & Cold Therapy Pack,Orthotics,245,315.2995,9.1683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-HCTP-S1,Hot & Cold Therapy Pack,Orthotics,370,128.2101,9.1683,FR-12-16-MAILER-PKG,Mailer,Mailer 12x16,1,4.35,ledger (carried),4.35,yes,15,2026-09-09,Yash Enterprises-Cr
+FR-HCTP-S1,Hot & Cold Therapy Pack,Orthotics,370,128.2101,9.1683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-HCTP-S1,Hot & Cold Therapy Pack,Orthotics,370,128.2101,9.1683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-HCTP-S1,Hot & Cold Therapy Pack,Orthotics,370,128.2101,9.1683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-HCTP-XL1,Hot & Cold Therapy Pack,Orthotics,0,1143.1019,9.1683,FR-12-16-MAILER-PKG,Mailer,Mailer 12x16,1,4.35,ledger (carried),4.35,yes,15,2026-09-09,Yash Enterprises-Cr
+FR-HCTP-XL1,Hot & Cold Therapy Pack,Orthotics,0,1143.1019,9.1683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-HCTP-XL1,Hot & Cold Therapy Pack,Orthotics,0,1143.1019,9.1683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-HCTP-XL1,Hot & Cold Therapy Pack,Orthotics,0,1143.1019,9.1683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-HCTP-XXL1,Hot & Cold Therapy Pack,Orthotics,237,408.1801,9.1683,FR-12-16-MAILER-PKG,Mailer,Mailer 12x16,1,4.35,ledger (carried),4.35,yes,15,2026-09-09,Yash Enterprises-Cr
+FR-HCTP-XXL1,Hot & Cold Therapy Pack,Orthotics,237,408.1801,9.1683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-HCTP-XXL1,Hot & Cold Therapy Pack,Orthotics,237,408.1801,9.1683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-HCTP-XXL1,Hot & Cold Therapy Pack,Orthotics,237,408.1801,9.1683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-BGBM-6060-SG1,Anti-Slip Bath Mat,Mobility,351,330.9273,46.62,FR-20-23-MAILER-PKG,Mailer,Mailer 20x23,1,9.4,ledger,9.4,yes,25,2026-11-01,Yash Enterprises - Creditor
+FR-IMP-BGBM-6060-SG1,Anti-Slip Bath Mat,Mobility,351,330.9273,46.62,FR-ANTI-SLIP-BATH-MAT-INS-CARD-PKG,Sticker,Sticker,1,2,master,2,no,0,,
+FR-IMP-BGBM-6060-SG1,Anti-Slip Bath Mat,Mobility,351,330.9273,46.62,FR-ASBM-SML-PKG,Corrugation,Corrugation - Anti-Slip Bath Mat,1,30.4017,ledger,30.4017,yes,20,2026-11-17,Best Pack
+FR-IMP-BGBM-6060-SG1,Anti-Slip Bath Mat,Mobility,351,330.9273,46.62,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-BGBM-6060-SG1,Anti-Slip Bath Mat,Mobility,351,330.9273,46.62,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-BGBM-6060-SG1,Anti-Slip Bath Mat,Mobility,351,330.9273,46.62,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-BGBM-6060-WB1,Anti-Slip Bath Mat,Mobility,2166,330.9273,46.62,FR-20-23-MAILER-PKG,Mailer,Mailer 20x23,1,9.4,ledger,9.4,yes,25,2026-11-01,Yash Enterprises - Creditor
+FR-IMP-BGBM-6060-WB1,Anti-Slip Bath Mat,Mobility,2166,330.9273,46.62,FR-ANTI-SLIP-BATH-MAT-INS-CARD-PKG,Sticker,Sticker,1,2,master,2,no,0,,
+FR-IMP-BGBM-6060-WB1,Anti-Slip Bath Mat,Mobility,2166,330.9273,46.62,FR-ASBM-SML-PKG,Corrugation,Corrugation - Anti-Slip Bath Mat,1,30.4017,ledger,30.4017,yes,20,2026-11-17,Best Pack
+FR-IMP-BGBM-6060-WB1,Anti-Slip Bath Mat,Mobility,2166,330.9273,46.62,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-BGBM-6060-WB1,Anti-Slip Bath Mat,Mobility,2166,330.9273,46.62,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-BGBM-6060-WB1,Anti-Slip Bath Mat,Mobility,2166,330.9273,46.62,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-BGBM-8040-SG1,Anti-Slip Bath Mat,Mobility,830,306.1113,46.62,FR-20-23-MAILER-PKG,Mailer,Mailer 20x23,1,9.4,ledger,9.4,yes,25,2026-11-01,Yash Enterprises - Creditor
+FR-IMP-BGBM-8040-SG1,Anti-Slip Bath Mat,Mobility,830,306.1113,46.62,FR-ANTI-SLIP-BATH-MAT-INS-CARD-PKG,Sticker,Sticker,1,2,master,2,no,0,,
+FR-IMP-BGBM-8040-SG1,Anti-Slip Bath Mat,Mobility,830,306.1113,46.62,FR-ASBM-SML-PKG,Corrugation,Corrugation - Anti-Slip Bath Mat,1,30.4017,ledger,30.4017,yes,20,2026-11-17,Best Pack
+FR-IMP-BGBM-8040-SG1,Anti-Slip Bath Mat,Mobility,830,306.1113,46.62,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-BGBM-8040-SG1,Anti-Slip Bath Mat,Mobility,830,306.1113,46.62,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-BGBM-8040-SG1,Anti-Slip Bath Mat,Mobility,830,306.1113,46.62,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-BGBM-8040-WB1,Anti-Slip Bath Mat,Mobility,522,304.5688,46.62,FR-20-23-MAILER-PKG,Mailer,Mailer 20x23,1,9.4,ledger,9.4,yes,25,2026-11-01,Yash Enterprises - Creditor
+FR-IMP-BGBM-8040-WB1,Anti-Slip Bath Mat,Mobility,522,304.5688,46.62,FR-ANTI-SLIP-BATH-MAT-INS-CARD-PKG,Sticker,Sticker,1,2,master,2,no,0,,
+FR-IMP-BGBM-8040-WB1,Anti-Slip Bath Mat,Mobility,522,304.5688,46.62,FR-ASBM-SML-PKG,Corrugation,Corrugation - Anti-Slip Bath Mat,1,30.4017,ledger,30.4017,yes,20,2026-11-17,Best Pack
+FR-IMP-BGBM-8040-WB1,Anti-Slip Bath Mat,Mobility,522,304.5688,46.62,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-BGBM-8040-WB1,Anti-Slip Bath Mat,Mobility,522,304.5688,46.62,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-BGBM-8040-WB1,Anti-Slip Bath Mat,Mobility,522,304.5688,46.62,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-BR,Portable Bed Rail,Mobility,4,1022.2661,97.3683,FR-IMP-PBR-PKG,Corrugation,Corrugation - Portable Bed Rail,1,92.55,ledger (carried),92.55,yes,1,2026-09-10,Bhairavnath Packaging Solutions
+FR-IMP-BR,Portable Bed Rail,Mobility,4,1022.2661,97.3683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-BR,Portable Bed Rail,Mobility,4,1022.2661,97.3683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-BR,Portable Bed Rail,Mobility,4,1022.2661,97.3683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-CC,Commode Chair,Mobility,19,2493.7024,216.1683,FCC100-N-PKG,Corrugation,Corrugation - Commode Chair,1,109.25,ledger (carried),109.25,yes,1,2026-06-01,Kedarnath Packaging
+FR-IMP-CC,Commode Chair,Mobility,19,2493.7024,216.1683,FR-IMP-CC-PKG,Corrugation,Corrugation - Commode Chair,1,102.1,ledger,102.1,yes,1,2026-10-19,Bhairavnath Packaging Solutions
+FR-IMP-CC,Commode Chair,Mobility,19,2493.7024,216.1683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-CC,Commode Chair,Mobility,19,2493.7024,216.1683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-CC,Commode Chair,Mobility,19,2493.7024,216.1683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-CFEW,Carbon Fiber Electric Wheelchair,Mobility,20,65942.1179,403.9583,FR-CFEW-WARRANTYCARD-PKG,Card,Warranty Card,1,3,master,3,no,0,,
+FR-IMP-CFEW,Carbon Fiber Electric Wheelchair,Mobility,20,65942.1179,403.9583,FR-IMP-CFEW-PKG,Corrugation,Corrugation - Carbon Fiber Electric Wheelchair Box,1,396.14,ledger (carried),396.14,yes,2,2026-08-24,Kedarnath Packaging
+FR-IMP-CFEW,Carbon Fiber Electric Wheelchair,Mobility,20,65942.1179,403.9583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-CFEW,Carbon Fiber Electric Wheelchair,Mobility,20,65942.1179,403.9583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-CFEW,Carbon Fiber Electric Wheelchair,Mobility,20,65942.1179,403.9583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-CMS-B,Cruise Mobility Scooter,Mobility,17,26065.48,566.4183,FR-IMP-CMSPKG,Corrugation,Corrugation - Cruise Mobility Scooter,1,561.6,ledger (carried),561.6,yes,4,2026-08-12,Kedarnath Packaging
+FR-IMP-CMS-B,Cruise Mobility Scooter,Mobility,17,26065.48,566.4183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-CMS-B,Cruise Mobility Scooter,Mobility,17,26065.48,566.4183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-CMS-B,Cruise Mobility Scooter,Mobility,17,26065.48,566.4183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-CMS-R,Cruise Mobility Scooter,Mobility,14,25050.5266,566.4183,FR-IMP-CMSPKG,Corrugation,Corrugation - Cruise Mobility Scooter,1,561.6,ledger (carried),561.6,yes,4,2026-08-12,Kedarnath Packaging
+FR-IMP-CMS-R,Cruise Mobility Scooter,Mobility,14,25050.5266,566.4183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-CMS-R,Cruise Mobility Scooter,Mobility,14,25050.5266,566.4183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-CMS-R,Cruise Mobility Scooter,Mobility,14,25050.5266,566.4183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-CMS-T,Cruise Mobility Scooter,Mobility,3,26065.48,566.4183,FR-IMP-CMSPKG,Corrugation,Corrugation - Cruise Mobility Scooter,1,561.6,ledger (carried),561.6,yes,4,2026-08-12,Kedarnath Packaging
+FR-IMP-CMS-T,Cruise Mobility Scooter,Mobility,3,26065.48,566.4183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-CMS-T,Cruise Mobility Scooter,Mobility,3,26065.48,566.4183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-CMS-T,Cruise Mobility Scooter,Mobility,3,26065.48,566.4183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-CMS-Y,Cruise Mobility Scooter,Mobility,8,26065.48,566.4183,FR-IMP-CMSPKG,Corrugation,Corrugation - Cruise Mobility Scooter,1,561.6,ledger (carried),561.6,yes,4,2026-08-12,Kedarnath Packaging
+FR-IMP-CMS-Y,Cruise Mobility Scooter,Mobility,8,26065.48,566.4183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-CMS-Y,Cruise Mobility Scooter,Mobility,8,26065.48,566.4183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-CMS-Y,Cruise Mobility Scooter,Mobility,8,26065.48,566.4183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-CPPW,Cerebral Palsy Pediatric Wheelchair,Mobility,7,17841.0105,630.2683,FR-IMP-CPPW-PKG,Corrugation,Corrugation - Cerebral Palsy Pediatric Wheelchair,1,625.45,ledger (carried),625.45,yes,2,2026-06-26,Kedarnath Packaging
+FR-IMP-CPPW,Cerebral Palsy Pediatric Wheelchair,Mobility,7,17841.0105,630.2683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-CPPW,Cerebral Palsy Pediatric Wheelchair,Mobility,7,17841.0105,630.2683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-CPPW,Cerebral Palsy Pediatric Wheelchair,Mobility,7,17841.0105,630.2683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-CXEW,Carbon Fiber X Electric Wheelchair,Mobility,22,56294.3947,408.9583,FR-CFEW-MANUALCARD-PKG,Card,Manual Card,1,5,master,5,no,0,,
+FR-IMP-CXEW,Carbon Fiber X Electric Wheelchair,Mobility,22,56294.3947,408.9583,FR-CFEW-WARRANTYCARD-PKG,Card,Warranty Card,1,3,master,3,no,0,,
+FR-IMP-CXEW,Carbon Fiber X Electric Wheelchair,Mobility,22,56294.3947,408.9583,FR-IMP-CFEW-PKG,Corrugation,Corrugation - Carbon Fiber Electric Wheelchair Box,1,396.14,ledger (carried),396.14,yes,2,2026-08-24,Kedarnath Packaging
+FR-IMP-CXEW,Carbon Fiber X Electric Wheelchair,Mobility,22,56294.3947,408.9583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-CXEW,Carbon Fiber X Electric Wheelchair,Mobility,22,56294.3947,408.9583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-CXEW,Carbon Fiber X Electric Wheelchair,Mobility,22,56294.3947,408.9583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-EESD-N-ABL1,Ergoluxe Electric Standing Desk,Ergo Furniture,8,10665.5939,4.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-EESD-N-ABL1,Ergoluxe Electric Standing Desk,Ergo Furniture,8,10665.5939,4.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-EESD-N-ABL1,Ergoluxe Electric Standing Desk,Ergo Furniture,8,10665.5939,4.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-EESD-N-AWH1,Ergoluxe Electric Standing Desk,Ergo Furniture,7,10665.5939,4.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-EESD-N-AWH1,Ergoluxe Electric Standing Desk,Ergo Furniture,7,10665.5939,4.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-EESD-N-AWH1,Ergoluxe Electric Standing Desk,Ergo Furniture,7,10665.5939,4.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-EHP1,Orthopaedic Heating Belt,Personal Care,3425,641.2364,39.4983,FR-EHP-PKG,Corrugation,Corrugation - Orthopaedic Heating Belt,1,34.68,ledger,34.68,yes,16,2026-10-26,Best Pack
+FR-IMP-EHP1,Orthopaedic Heating Belt,Personal Care,3425,641.2364,39.4983,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-EHP1,Orthopaedic Heating Belt,Personal Care,3425,641.2364,39.4983,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-EHP1,Orthopaedic Heating Belt,Personal Care,3425,641.2364,39.4983,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-EMA-D-B-2-10,Ergoluxe Monitor Arm - Dual,Ergo Furniture,3,7763.1148,108.3183,FR-EMA-DUAL-PKG,Corrugation,Corrugation - Ergoluxe Monitor Arm - Dual,1,103.5,ledger (carried),103.5,yes,2,2026-05-28,Best Pack
+FR-IMP-EMA-D-B-2-10,Ergoluxe Monitor Arm - Dual,Ergo Furniture,3,7763.1148,108.3183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-EMA-D-B-2-10,Ergoluxe Monitor Arm - Dual,Ergo Furniture,3,7763.1148,108.3183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-EMA-D-B-2-10,Ergoluxe Monitor Arm - Dual,Ergo Furniture,3,7763.1148,108.3183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-EMA-D-W-2-10,Ergoluxe Monitor Arm - Dual,Ergo Furniture,3,7763.1148,108.3183,FR-EMA-DUAL-PKG,Corrugation,Corrugation - Ergoluxe Monitor Arm - Dual,1,103.5,ledger (carried),103.5,yes,2,2026-05-28,Best Pack
+FR-IMP-EMA-D-W-2-10,Ergoluxe Monitor Arm - Dual,Ergo Furniture,3,7763.1148,108.3183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-EMA-D-W-2-10,Ergoluxe Monitor Arm - Dual,Ergo Furniture,3,7763.1148,108.3183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-EMA-D-W-2-10,Ergoluxe Monitor Arm - Dual,Ergo Furniture,3,7763.1148,108.3183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-EMA-S-B-2-10,ErgoLuxe Monitor Arm - Single,Ergo Furniture,366,3976.168,72.8183,FR-EMA-SINGLE-PKG,Corrugation,Corrugation - ErgoLuxe Monitor Arm - Single,1,68,ledger (carried),68,yes,3,2026-11-02,Best Pack
+FR-IMP-EMA-S-B-2-10,ErgoLuxe Monitor Arm - Single,Ergo Furniture,366,3976.168,72.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-EMA-S-B-2-10,ErgoLuxe Monitor Arm - Single,Ergo Furniture,366,3976.168,72.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-EMA-S-B-2-10,ErgoLuxe Monitor Arm - Single,Ergo Furniture,366,3976.168,72.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-EMA-S-B-8-20,ErgoLuxe Monitor Arm - Single,Ergo Furniture,23,3976.1684,72.8183,FR-EMA-SINGLE-PKG,Corrugation,Corrugation - ErgoLuxe Monitor Arm - Single,1,68,ledger (carried),68,yes,3,2026-11-02,Best Pack
+FR-IMP-EMA-S-B-8-20,ErgoLuxe Monitor Arm - Single,Ergo Furniture,23,3976.1684,72.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-EMA-S-B-8-20,ErgoLuxe Monitor Arm - Single,Ergo Furniture,23,3976.1684,72.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-EMA-S-B-8-20,ErgoLuxe Monitor Arm - Single,Ergo Furniture,23,3976.1684,72.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-EMA-S-W-2-10,ErgoLuxe Monitor Arm - Single,Ergo Furniture,1,3976.168,72.8183,FR-EMA-SINGLE-PKG,Corrugation,Corrugation - ErgoLuxe Monitor Arm - Single,1,68,ledger (carried),68,yes,3,2026-11-02,Best Pack
+FR-IMP-EMA-S-W-2-10,ErgoLuxe Monitor Arm - Single,Ergo Furniture,1,3976.168,72.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-EMA-S-W-2-10,ErgoLuxe Monitor Arm - Single,Ergo Furniture,1,3976.168,72.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-EMA-S-W-2-10,ErgoLuxe Monitor Arm - Single,Ergo Furniture,1,3976.168,72.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-EMA-S-W-8-20,ErgoLuxe Monitor Arm - Single,Ergo Furniture,6,3976.1684,72.8183,FR-EMA-SINGLE-PKG,Corrugation,Corrugation - ErgoLuxe Monitor Arm - Single,1,68,ledger (carried),68,yes,3,2026-11-02,Best Pack
+FR-IMP-EMA-S-W-8-20,ErgoLuxe Monitor Arm - Single,Ergo Furniture,6,3976.1684,72.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-EMA-S-W-8-20,ErgoLuxe Monitor Arm - Single,Ergo Furniture,6,3976.1684,72.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-EMA-S-W-8-20,ErgoLuxe Monitor Arm - Single,Ergo Furniture,6,3976.1684,72.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-FEW,Foldable Electric Wheelchair,Mobility,127,18363.6887,571.1183,FR-IMP-FEW-PKG,Corrugation,Corrugation - Foldable Electric Wheelchair,1,566.3,ledger,566.3,yes,4,2026-10-03,Superpacks Business Solutions Private Limited
+FR-IMP-FEW,Foldable Electric Wheelchair,Mobility,127,18363.6887,571.1183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-FEW,Foldable Electric Wheelchair,Mobility,127,18363.6887,571.1183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-FEW,Foldable Electric Wheelchair,Mobility,127,18363.6887,571.1183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-GB-L,Flip Up Grab Bar,Mobility,100,1172.896,41.0183,FR-IMP-GB-M-PKG,Corrugation,Corrugation - Flip Up Grab Bar - M,1,36.2,ledger (carried),36.2,yes,4,2026-09-09,Best Pack
+FR-IMP-GB-L,Flip Up Grab Bar,Mobility,100,1172.896,41.0183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-GB-L,Flip Up Grab Bar,Mobility,100,1172.896,41.0183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-GB-L,Flip Up Grab Bar,Mobility,100,1172.896,41.0183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-GB-M,Flip Up Grab Bar,Mobility,101,1108.0149,41.0183,FR-IMP-GB-M-PKG,Corrugation,Corrugation - Flip Up Grab Bar - M,1,36.2,ledger (carried),36.2,yes,4,2026-09-09,Best Pack
+FR-IMP-GB-M,Flip Up Grab Bar,Mobility,101,1108.0149,41.0183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-GB-M,Flip Up Grab Bar,Mobility,101,1108.0149,41.0183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-GB-M,Flip Up Grab Bar,Mobility,101,1108.0149,41.0183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-HDCC,Heavy Duty Commode Chair,Mobility,3,5361.6378,110.2483,FR-IMP-HDCC-PKG,Corrugation,Corrugation - Heavy Duty Commode Chair,1,105.43,master,105.43,no,0,,
+FR-IMP-HDCC,Heavy Duty Commode Chair,Mobility,3,5361.6378,110.2483,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-HDCC,Heavy Duty Commode Chair,Mobility,3,5361.6378,110.2483,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-HDCC,Heavy Duty Commode Chair,Mobility,3,5361.6378,110.2483,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-HDFW-N-B1,Heavy Duty Foldable Wheelchair - Narrow,Mobility,4,6863.848,515.0383,FR-IMP-HDFW-N-PKG,Corrugation,Corrugation - Heavy Duty Foldable Wheelchair - Narrow,1,510.22,ledger (carried),510.22,yes,2,2026-07-13,Superpacks Business Solutions Private Limited
+FR-IMP-HDFW-N-B1,Heavy Duty Foldable Wheelchair - Narrow,Mobility,4,6863.848,515.0383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-HDFW-N-B1,Heavy Duty Foldable Wheelchair - Narrow,Mobility,4,6863.848,515.0383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-HDFW-N-B1,Heavy Duty Foldable Wheelchair - Narrow,Mobility,4,6863.848,515.0383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-HDFW-N-G1,Heavy Duty Foldable Wheelchair - Narrow,Mobility,12,6863.848,515.0383,FR-IMP-HDFW-N-PKG,Corrugation,Corrugation - Heavy Duty Foldable Wheelchair - Narrow,1,510.22,ledger (carried),510.22,yes,2,2026-07-13,Superpacks Business Solutions Private Limited
+FR-IMP-HDFW-N-G1,Heavy Duty Foldable Wheelchair - Narrow,Mobility,12,6863.848,515.0383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-HDFW-N-G1,Heavy Duty Foldable Wheelchair - Narrow,Mobility,12,6863.848,515.0383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-HDFW-N-G1,Heavy Duty Foldable Wheelchair - Narrow,Mobility,12,6863.848,515.0383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-HDFW-W-B1,Heavy Duty Foldable Wheelchair - Wide,Mobility,15,7568.2267,526.3983,FR-IMP-HDFW-W-PKG,Corrugation,Corrugation - Heavy Duty Foldable Wheelchair - Wide,1,521.58,ledger (carried),521.58,yes,1,2026-07-13,Superpacks Business Solutions Private Limited
+FR-IMP-HDFW-W-B1,Heavy Duty Foldable Wheelchair - Wide,Mobility,15,7568.2267,526.3983,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-HDFW-W-B1,Heavy Duty Foldable Wheelchair - Wide,Mobility,15,7568.2267,526.3983,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-HDFW-W-B1,Heavy Duty Foldable Wheelchair - Wide,Mobility,15,7568.2267,526.3983,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-HDFW-W-G1,Heavy Duty Foldable Wheelchair - Wide,Mobility,7,7568.2267,526.3983,FR-IMP-HDFW-W-PKG,Corrugation,Corrugation - Heavy Duty Foldable Wheelchair - Wide,1,521.58,ledger (carried),521.58,yes,1,2026-07-13,Superpacks Business Solutions Private Limited
+FR-IMP-HDFW-W-G1,Heavy Duty Foldable Wheelchair - Wide,Mobility,7,7568.2267,526.3983,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-HDFW-W-G1,Heavy Duty Foldable Wheelchair - Wide,Mobility,7,7568.2267,526.3983,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-HDFW-W-G1,Heavy Duty Foldable Wheelchair - Wide,Mobility,7,7568.2267,526.3983,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-HDRW,Heavy Duty Recliner Electric Wheelchair,Mobility,60,28171.7,715.8083,FR-IMP-HDRW-PKG,Corrugation,Corrugation - Heavy Duty Recliner Electric Wheelchair,1,710.99,ledger,710.99,yes,2,2026-10-13,Superpacks Business Solutions Private Limited
+FR-IMP-HDRW,Heavy Duty Recliner Electric Wheelchair,Mobility,60,28171.7,715.8083,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-HDRW,Heavy Duty Recliner Electric Wheelchair,Mobility,60,28171.7,715.8083,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-HDRW,Heavy Duty Recliner Electric Wheelchair,Mobility,60,28171.7,715.8083,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-MA-LM,Ergoluxe Monitor Arm - Laptop Mount Attachment,Ergo Furniture,5,797.1059,4.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-MA-LM,Ergoluxe Monitor Arm - Laptop Mount Attachment,Ergo Furniture,5,797.1059,4.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-MA-LM,Ergoluxe Monitor Arm - Laptop Mount Attachment,Ergo Furniture,5,797.1059,4.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-PEW,Prime Electric Wheelchair,Mobility,92,26049.2216,528.8464,FR-ALL-PRICE-STICKER-PKG,Sticker,Sticker,1,2,master,2,no,0,,
+FR-IMP-PEW,Prime Electric Wheelchair,Mobility,92,26049.2216,528.8464,FR-IMP-PPEW-PKG,Corrugation,Corrugation - Prime Plus Electric Wheelchair,1,522.0281,ledger (carried),522.0281,yes,4,2026-08-19,Superpacks Business Solutions Private Limited
+FR-IMP-PEW,Prime Electric Wheelchair,Mobility,92,26049.2216,528.8464,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-PEW,Prime Electric Wheelchair,Mobility,92,26049.2216,528.8464,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-PEW,Prime Electric Wheelchair,Mobility,92,26049.2216,528.8464,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-PPEW,Prime Plus Electric Wheelchair,Mobility,68,33003.9961,526.8464,FR-IMP-PPEW-PKG,Corrugation,Corrugation - Prime Plus Electric Wheelchair,1,522.0281,ledger (carried),522.0281,yes,4,2026-08-19,Superpacks Business Solutions Private Limited
+FR-IMP-PPEW,Prime Plus Electric Wheelchair,Mobility,68,33003.9961,526.8464,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-PPEW,Prime Plus Electric Wheelchair,Mobility,68,33003.9961,526.8464,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-PPEW,Prime Plus Electric Wheelchair,Mobility,68,33003.9961,526.8464,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-PSC,Shower Chair Pro,Mobility,0,2058.0119,67.9683,FR-IMP-PSC-PKG,Corrugation,Corrugation - Shower Chair Pro,1,63.15,ledger (carried),63.15,yes,2,2026-09-15,Bhairavnath Packaging Solutions
+FR-IMP-PSC,Shower Chair Pro,Mobility,0,2058.0119,67.9683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-PSC,Shower Chair Pro,Mobility,0,2058.0119,67.9683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-PSC,Shower Chair Pro,Mobility,0,2058.0119,67.9683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-SP,Others,Others,0,4331.4006,0,(no BOM),,,,,,,,,,
+FR-IMP-SP-KG,Others,Others,0,252.7815,0,(no BOM),,,,,,,,,,
+FR-IMP-TSF,Toilet Safety Guardrail,Mobility,21,2032.3388,63.0183,FR-IMP-TSGR-PKG,Corrugation,Corrugation - Toilet Safety Guardrail,1,58.2,ledger (carried),58.2,yes,1,2026-09-10,Bhairavnath Packaging Solutions
+FR-IMP-TSF,Toilet Safety Guardrail,Mobility,21,2032.3388,63.0183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-TSF,Toilet Safety Guardrail,Mobility,21,2032.3388,63.0183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-TSF,Toilet Safety Guardrail,Mobility,21,2032.3388,63.0183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-TW,Travel Wheelchair,Mobility,375,4675.2519,656.4183,FR-FWEPEF-550X300X20,Foam,Foam - FWEPEF-550X300X20,1,30.8,ledger,30.8,yes,12,2026-10-27,Kamaksha Thermocol
+FR-IMP-TW,Travel Wheelchair,Mobility,375,4675.2519,656.4183,FR-FWEPEF-690X300X20,Foam,Foam - FWEPEF-690X300X20,1,30.8,ledger,30.8,yes,12,2026-10-14,Kamaksha Thermocol
+FR-IMP-TW,Travel Wheelchair,Mobility,375,4675.2519,656.4183,FR-FWEPEF-690X550X20,Foam,Foam - FWEPEF-690X550X20,1,63,ledger,63,yes,12,2026-10-28,Kamaksha Thermocol
+FR-IMP-TW,Travel Wheelchair,Mobility,375,4675.2519,656.4183,FR-IMP-TW-PKG,Corrugation,Corrugation - Travel Wheelchair,1,527,master,527,no,0,,
+FR-IMP-TW,Travel Wheelchair,Mobility,375,4675.2519,656.4183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-TW,Travel Wheelchair,Mobility,375,4675.2519,656.4183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-TW,Travel Wheelchair,Mobility,375,4675.2519,656.4183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-TW-PL,Foldable Travel Wheelchair,Mobility,187,5093.2057,442.815,FR-ALL-PRICE-STICKER-PKG,Sticker,Sticker,1,2,master,2,no,0,,
+FR-IMP-TW-PL,Foldable Travel Wheelchair,Mobility,187,5093.2057,442.815,FR-FTWP-600X750X20,Foam,Foam - FTWP-600X750X20,1,75.7667,ledger,75.7667,yes,11,2026-10-27,Kamaksha Thermocol
+FR-IMP-TW-PL,Foldable Travel Wheelchair,Mobility,187,5093.2057,442.815,FR-IMP-TW-PL-PKG,Corrugation,Corrugation - Foldable Travel Wheelchair,1,360.23,ledger,360.23,yes,11,2026-11-25,Superpacks Business Solutions Private Limited
+FR-IMP-TW-PL,Foldable Travel Wheelchair,Mobility,187,5093.2057,442.815,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-TW-PL,Foldable Travel Wheelchair,Mobility,187,5093.2057,442.815,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-TW-PL,Foldable Travel Wheelchair,Mobility,187,5093.2057,442.815,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-USSC,Shower Chair Curve,Mobility,24,2792.0509,4.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-USSC,Shower Chair Curve,Mobility,24,2792.0509,4.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-USSC,Shower Chair Curve,Mobility,24,2792.0509,4.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-W,Walker Prime,Mobility,67,1187.0584,106.8183,FR-IMP-WPW-PKG,Corrugation,Corrugation - Walker Pro With Wheels,1,102,ledger (carried),102,yes,2,2026-07-01,Kedarnath Packaging
+FR-IMP-W,Walker Prime,Mobility,67,1187.0584,106.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-W,Walker Prime,Mobility,67,1187.0584,106.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-W,Walker Prime,Mobility,67,1187.0584,106.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-IMP-WWW,Walker Prime,Mobility,14,1218.5921,106.8183,FR-IMP-WPW-PKG,Corrugation,Corrugation - Walker Pro With Wheels,1,102,ledger (carried),102,yes,2,2026-07-01,Kedarnath Packaging
+FR-IMP-WWW,Walker Prime,Mobility,14,1218.5921,106.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-IMP-WWW,Walker Prime,Mobility,14,1218.5921,106.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-IMP-WWW,Walker Prime,Mobility,14,1218.5921,106.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-NS-15,Nasal Strips,Personal Care,2332,61.9963,7.2683,FR-9-13-MAILER-PKG,Mailer,Mailer 9x13,1,2.45,master,2.45,no,0,,
+FR-NS-15,Nasal Strips,Personal Care,2332,61.9963,7.2683,FR-NS-PKG,Corrugation,Corrugation - Nasal Strips,1,,missing,,no,0,,
+FR-NS-15,Nasal Strips,Personal Care,2332,61.9963,7.2683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-NS-15,Nasal Strips,Personal Care,2332,61.9963,7.2683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-NS-15,Nasal Strips,Personal Care,2332,61.9963,7.2683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-NS-30,Nasal Strips,Personal Care,571,115.7383,7.2683,FR-9-13-MAILER-PKG,Mailer,Mailer 9x13,1,2.45,master,2.45,no,0,,
+FR-NS-30,Nasal Strips,Personal Care,571,115.7383,7.2683,FR-NS-PKG,Corrugation,Corrugation - Nasal Strips,1,,missing,,no,0,,
+FR-NS-30,Nasal Strips,Personal Care,571,115.7383,7.2683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-NS-30,Nasal Strips,Personal Care,571,115.7383,7.2683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-NS-30,Nasal Strips,Personal Care,571,115.7383,7.2683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-NSP-15,Nasal Strip Pro,Personal Care,5838,92.8703,12.6583,FR-9-13-MAILER-PKG,Mailer,Mailer 9x13,1,2.45,master,2.45,no,0,,
+FR-NSP-15,Nasal Strip Pro,Personal Care,5838,92.8703,12.6583,FR-NSP-15-PKG,Corrugation,Corrugation - Nasal Strip Pro,1,5.39,ledger,5.39,yes,1,2026-10-01,Shree Siddhivinayak Packaging Industries
+FR-NSP-15,Nasal Strip Pro,Personal Care,5838,92.8703,12.6583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-NSP-15,Nasal Strip Pro,Personal Care,5838,92.8703,12.6583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-NSP-15,Nasal Strip Pro,Personal Care,5838,92.8703,12.6583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-NSP-30,Nasal Strip Pro,Personal Care,2646,139.4399,12.6583,FR-9-13-MAILER-PKG,Mailer,Mailer 9x13,1,2.45,master,2.45,no,0,,
+FR-NSP-30,Nasal Strip Pro,Personal Care,2646,139.4399,12.6583,FR-NSP-15-PKG,Corrugation,Corrugation - Nasal Strip Pro,1,5.39,ledger,5.39,yes,1,2026-10-01,Shree Siddhivinayak Packaging Industries
+FR-NSP-30,Nasal Strip Pro,Personal Care,2646,139.4399,12.6583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-NSP-30,Nasal Strip Pro,Personal Care,2646,139.4399,12.6583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-NSP-30,Nasal Strip Pro,Personal Care,2646,139.4399,12.6583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OCG-FL-L1,Orthotics Compression Gloves,Orthotics,231,194.7274,19.5483,FR-5-10-POLYBAG-PKG,Polybag,Polybag 5x10,1,2.75,ledger (carried),2.75,yes,2,2026-06-20,Yash Enterprises-Cr
+FR-OCG-FL-L1,Orthotics Compression Gloves,Orthotics,231,194.7274,19.5483,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-OCG-FL-L1,Orthotics Compression Gloves,Orthotics,231,194.7274,19.5483,FR-OCG-HF-PKG,Corrugation,Corrugation - Orthotics Compression Gloves,1,8.63,master,8.63,no,0,,
+FR-OCG-FL-L1,Orthotics Compression Gloves,Orthotics,231,194.7274,19.5483,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OCG-FL-L1,Orthotics Compression Gloves,Orthotics,231,194.7274,19.5483,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OCG-FL-L1,Orthotics Compression Gloves,Orthotics,231,194.7274,19.5483,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OCG-FL-M1,Orthotics Compression Gloves,Orthotics,185,194.7274,19.5483,FR-5-10-POLYBAG-PKG,Polybag,Polybag 5x10,1,2.75,ledger (carried),2.75,yes,2,2026-06-20,Yash Enterprises-Cr
+FR-OCG-FL-M1,Orthotics Compression Gloves,Orthotics,185,194.7274,19.5483,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-OCG-FL-M1,Orthotics Compression Gloves,Orthotics,185,194.7274,19.5483,FR-OCG-HF-PKG,Corrugation,Corrugation - Orthotics Compression Gloves,1,8.63,master,8.63,no,0,,
+FR-OCG-FL-M1,Orthotics Compression Gloves,Orthotics,185,194.7274,19.5483,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OCG-FL-M1,Orthotics Compression Gloves,Orthotics,185,194.7274,19.5483,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OCG-FL-M1,Orthotics Compression Gloves,Orthotics,185,194.7274,19.5483,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OCG-FL-S1,Orthotics Compression Gloves,Orthotics,93,194.7274,19.5483,FR-5-10-POLYBAG-PKG,Polybag,Polybag 5x10,1,2.75,ledger (carried),2.75,yes,2,2026-06-20,Yash Enterprises-Cr
+FR-OCG-FL-S1,Orthotics Compression Gloves,Orthotics,93,194.7274,19.5483,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-OCG-FL-S1,Orthotics Compression Gloves,Orthotics,93,194.7274,19.5483,FR-OCG-HF-PKG,Corrugation,Corrugation - Orthotics Compression Gloves,1,8.63,master,8.63,no,0,,
+FR-OCG-FL-S1,Orthotics Compression Gloves,Orthotics,93,194.7274,19.5483,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OCG-FL-S1,Orthotics Compression Gloves,Orthotics,93,194.7274,19.5483,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OCG-FL-S1,Orthotics Compression Gloves,Orthotics,93,194.7274,19.5483,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OCG-FL-XL1,Orthotics Compression Gloves,Orthotics,283,194.7274,19.5483,FR-5-10-POLYBAG-PKG,Polybag,Polybag 5x10,1,2.75,ledger (carried),2.75,yes,2,2026-06-20,Yash Enterprises-Cr
+FR-OCG-FL-XL1,Orthotics Compression Gloves,Orthotics,283,194.7274,19.5483,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-OCG-FL-XL1,Orthotics Compression Gloves,Orthotics,283,194.7274,19.5483,FR-OCG-HF-PKG,Corrugation,Corrugation - Orthotics Compression Gloves,1,8.63,master,8.63,no,0,,
+FR-OCG-FL-XL1,Orthotics Compression Gloves,Orthotics,283,194.7274,19.5483,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OCG-FL-XL1,Orthotics Compression Gloves,Orthotics,283,194.7274,19.5483,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OCG-FL-XL1,Orthotics Compression Gloves,Orthotics,283,194.7274,19.5483,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OCG-HF-L1,Orthotics Compression Gloves,Orthotics,285,180.0162,19.5483,FR-5-10-POLYBAG-PKG,Polybag,Polybag 5x10,1,2.75,ledger (carried),2.75,yes,2,2026-06-20,Yash Enterprises-Cr
+FR-OCG-HF-L1,Orthotics Compression Gloves,Orthotics,285,180.0162,19.5483,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-OCG-HF-L1,Orthotics Compression Gloves,Orthotics,285,180.0162,19.5483,FR-OCG-HF-PKG,Corrugation,Corrugation - Orthotics Compression Gloves,1,8.63,master,8.63,no,0,,
+FR-OCG-HF-L1,Orthotics Compression Gloves,Orthotics,285,180.0162,19.5483,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OCG-HF-L1,Orthotics Compression Gloves,Orthotics,285,180.0162,19.5483,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OCG-HF-L1,Orthotics Compression Gloves,Orthotics,285,180.0162,19.5483,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OCG-HF-M1,Orthotics Compression Gloves,Orthotics,317,180.0162,19.5483,FR-5-10-POLYBAG-PKG,Polybag,Polybag 5x10,1,2.75,ledger (carried),2.75,yes,2,2026-06-20,Yash Enterprises-Cr
+FR-OCG-HF-M1,Orthotics Compression Gloves,Orthotics,317,180.0162,19.5483,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-OCG-HF-M1,Orthotics Compression Gloves,Orthotics,317,180.0162,19.5483,FR-OCG-HF-PKG,Corrugation,Corrugation - Orthotics Compression Gloves,1,8.63,master,8.63,no,0,,
+FR-OCG-HF-M1,Orthotics Compression Gloves,Orthotics,317,180.0162,19.5483,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OCG-HF-M1,Orthotics Compression Gloves,Orthotics,317,180.0162,19.5483,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OCG-HF-M1,Orthotics Compression Gloves,Orthotics,317,180.0162,19.5483,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OCG-HF-S1,Orthotics Compression Gloves,Orthotics,114,180.0162,19.5483,FR-5-10-POLYBAG-PKG,Polybag,Polybag 5x10,1,2.75,ledger (carried),2.75,yes,2,2026-06-20,Yash Enterprises-Cr
+FR-OCG-HF-S1,Orthotics Compression Gloves,Orthotics,114,180.0162,19.5483,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-OCG-HF-S1,Orthotics Compression Gloves,Orthotics,114,180.0162,19.5483,FR-OCG-HF-PKG,Corrugation,Corrugation - Orthotics Compression Gloves,1,8.63,master,8.63,no,0,,
+FR-OCG-HF-S1,Orthotics Compression Gloves,Orthotics,114,180.0162,19.5483,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OCG-HF-S1,Orthotics Compression Gloves,Orthotics,114,180.0162,19.5483,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OCG-HF-S1,Orthotics Compression Gloves,Orthotics,114,180.0162,19.5483,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OCG-HF-XL1,Orthotics Compression Gloves,Orthotics,290,180.0162,19.5483,FR-5-10-POLYBAG-PKG,Polybag,Polybag 5x10,1,2.75,ledger (carried),2.75,yes,2,2026-06-20,Yash Enterprises-Cr
+FR-OCG-HF-XL1,Orthotics Compression Gloves,Orthotics,290,180.0162,19.5483,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-OCG-HF-XL1,Orthotics Compression Gloves,Orthotics,290,180.0162,19.5483,FR-OCG-HF-PKG,Corrugation,Corrugation - Orthotics Compression Gloves,1,8.63,master,8.63,no,0,,
+FR-OCG-HF-XL1,Orthotics Compression Gloves,Orthotics,290,180.0162,19.5483,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OCG-HF-XL1,Orthotics Compression Gloves,Orthotics,290,180.0162,19.5483,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OCG-HF-XL1,Orthotics Compression Gloves,Orthotics,290,180.0162,19.5483,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OHP-BG-L1,Orthotics Heel Protector,Orthotics,3616,254.7881,23.9183,FR-5-10-POLYBAG-PKG,Polybag,Polybag 5x10,1,2.75,ledger (carried),2.75,yes,2,2026-06-20,Yash Enterprises-Cr
+FR-OHP-BG-L1,Orthotics Heel Protector,Orthotics,3616,254.7881,23.9183,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-OHP-BG-L1,Orthotics Heel Protector,Orthotics,3616,254.7881,23.9183,FR-HP-PKG,Corrugation,Corrugation - Orthotics Heel Protector,1,13,ledger,13,yes,49,2026-11-30,Best Pack
+FR-OHP-BG-L1,Orthotics Heel Protector,Orthotics,3616,254.7881,23.9183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OHP-BG-L1,Orthotics Heel Protector,Orthotics,3616,254.7881,23.9183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OHP-BG-L1,Orthotics Heel Protector,Orthotics,3616,254.7881,23.9183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OHP-BG-S1,Orthotics Heel Protector,Orthotics,4225,246.0127,23.9183,FR-5-10-POLYBAG-PKG,Polybag,Polybag 5x10,1,2.75,ledger (carried),2.75,yes,2,2026-06-20,Yash Enterprises-Cr
+FR-OHP-BG-S1,Orthotics Heel Protector,Orthotics,4225,246.0127,23.9183,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-OHP-BG-S1,Orthotics Heel Protector,Orthotics,4225,246.0127,23.9183,FR-HP-PKG,Corrugation,Corrugation - Orthotics Heel Protector,1,13,ledger,13,yes,49,2026-11-30,Best Pack
+FR-OHP-BG-S1,Orthotics Heel Protector,Orthotics,4225,246.0127,23.9183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OHP-BG-S1,Orthotics Heel Protector,Orthotics,4225,246.0127,23.9183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OHP-BG-S1,Orthotics Heel Protector,Orthotics,4225,246.0127,23.9183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OHP-BK-L1,Orthotics Heel Protector,Orthotics,14128,252.3563,23.9183,FR-5-10-POLYBAG-PKG,Polybag,Polybag 5x10,1,2.75,ledger (carried),2.75,yes,2,2026-06-20,Yash Enterprises-Cr
+FR-OHP-BK-L1,Orthotics Heel Protector,Orthotics,14128,252.3563,23.9183,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-OHP-BK-L1,Orthotics Heel Protector,Orthotics,14128,252.3563,23.9183,FR-HP-PKG,Corrugation,Corrugation - Orthotics Heel Protector,1,13,ledger,13,yes,49,2026-11-30,Best Pack
+FR-OHP-BK-L1,Orthotics Heel Protector,Orthotics,14128,252.3563,23.9183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OHP-BK-L1,Orthotics Heel Protector,Orthotics,14128,252.3563,23.9183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OHP-BK-L1,Orthotics Heel Protector,Orthotics,14128,252.3563,23.9183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OHP-BK-S1,Orthotics Heel Protector,Orthotics,12116,244.766,23.9183,FR-5-10-POLYBAG-PKG,Polybag,Polybag 5x10,1,2.75,ledger (carried),2.75,yes,2,2026-06-20,Yash Enterprises-Cr
+FR-OHP-BK-S1,Orthotics Heel Protector,Orthotics,12116,244.766,23.9183,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-OHP-BK-S1,Orthotics Heel Protector,Orthotics,12116,244.766,23.9183,FR-HP-PKG,Corrugation,Corrugation - Orthotics Heel Protector,1,13,ledger,13,yes,49,2026-11-30,Best Pack
+FR-OHP-BK-S1,Orthotics Heel Protector,Orthotics,12116,244.766,23.9183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OHP-BK-S1,Orthotics Heel Protector,Orthotics,12116,244.766,23.9183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OHP-BK-S1,Orthotics Heel Protector,Orthotics,12116,244.766,23.9183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OHP-GN-L1,Orthotics Heel Protector,Orthotics,6451,248.8496,23.9183,FR-5-10-POLYBAG-PKG,Polybag,Polybag 5x10,1,2.75,ledger (carried),2.75,yes,2,2026-06-20,Yash Enterprises-Cr
+FR-OHP-GN-L1,Orthotics Heel Protector,Orthotics,6451,248.8496,23.9183,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-OHP-GN-L1,Orthotics Heel Protector,Orthotics,6451,248.8496,23.9183,FR-HP-PKG,Corrugation,Corrugation - Orthotics Heel Protector,1,13,ledger,13,yes,49,2026-11-30,Best Pack
+FR-OHP-GN-L1,Orthotics Heel Protector,Orthotics,6451,248.8496,23.9183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OHP-GN-L1,Orthotics Heel Protector,Orthotics,6451,248.8496,23.9183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OHP-GN-L1,Orthotics Heel Protector,Orthotics,6451,248.8496,23.9183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OHP-GN-S1,Orthotics Heel Protector,Orthotics,6644,241.8437,23.9183,FR-5-10-POLYBAG-PKG,Polybag,Polybag 5x10,1,2.75,ledger (carried),2.75,yes,2,2026-06-20,Yash Enterprises-Cr
+FR-OHP-GN-S1,Orthotics Heel Protector,Orthotics,6644,241.8437,23.9183,FR-7-16-MAILER-PKG,Mailer,Mailer 7x16,1,3.35,ledger,3.35,yes,20,2026-10-26,Yash Enterprises - Creditor
+FR-OHP-GN-S1,Orthotics Heel Protector,Orthotics,6644,241.8437,23.9183,FR-HP-PKG,Corrugation,Corrugation - Orthotics Heel Protector,1,13,ledger,13,yes,49,2026-11-30,Best Pack
+FR-OHP-GN-S1,Orthotics Heel Protector,Orthotics,6644,241.8437,23.9183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OHP-GN-S1,Orthotics Heel Protector,Orthotics,6644,241.8437,23.9183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OHP-GN-S1,Orthotics Heel Protector,Orthotics,6644,241.8437,23.9183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-BLK-L1,Active Knee Cap Support,Orthotics,946,280.12,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-BLK-L1,Active Knee Cap Support,Orthotics,946,280.12,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-BLK-L1,Active Knee Cap Support,Orthotics,946,280.12,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-BLK-L1,Active Knee Cap Support,Orthotics,946,280.12,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-BLK-L1,Active Knee Cap Support,Orthotics,946,280.12,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-BLK-M1,Active Knee Cap Support,Orthotics,1307,260.8013,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-BLK-M1,Active Knee Cap Support,Orthotics,1307,260.8013,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-BLK-M1,Active Knee Cap Support,Orthotics,1307,260.8013,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-BLK-M1,Active Knee Cap Support,Orthotics,1307,260.8013,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-BLK-M1,Active Knee Cap Support,Orthotics,1307,260.8013,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-BLK-S1,Active Knee Cap Support,Orthotics,129,278.1454,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-BLK-S1,Active Knee Cap Support,Orthotics,129,278.1454,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-BLK-S1,Active Knee Cap Support,Orthotics,129,278.1454,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-BLK-S1,Active Knee Cap Support,Orthotics,129,278.1454,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-BLK-S1,Active Knee Cap Support,Orthotics,129,278.1454,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-BLK-XL1,Active Knee Cap Support,Orthotics,1135,264.4808,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-BLK-XL1,Active Knee Cap Support,Orthotics,1135,264.4808,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-BLK-XL1,Active Knee Cap Support,Orthotics,1135,264.4808,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-BLK-XL1,Active Knee Cap Support,Orthotics,1135,264.4808,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-BLK-XL1,Active Knee Cap Support,Orthotics,1135,264.4808,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-BLK-XXL1,Active Knee Cap Support,Orthotics,114,272.6886,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-BLK-XXL1,Active Knee Cap Support,Orthotics,114,272.6886,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-BLK-XXL1,Active Knee Cap Support,Orthotics,114,272.6886,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-BLK-XXL1,Active Knee Cap Support,Orthotics,114,272.6886,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-BLK-XXL1,Active Knee Cap Support,Orthotics,114,272.6886,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-BLU-L1,Active Knee Cap Support,Orthotics,331,260.297,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-BLU-L1,Active Knee Cap Support,Orthotics,331,260.297,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-BLU-L1,Active Knee Cap Support,Orthotics,331,260.297,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-BLU-L1,Active Knee Cap Support,Orthotics,331,260.297,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-BLU-L1,Active Knee Cap Support,Orthotics,331,260.297,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-BLU-M1,Active Knee Cap Support,Orthotics,576,242.6545,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-BLU-M1,Active Knee Cap Support,Orthotics,576,242.6545,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-BLU-M1,Active Knee Cap Support,Orthotics,576,242.6545,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-BLU-M1,Active Knee Cap Support,Orthotics,576,242.6545,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-BLU-M1,Active Knee Cap Support,Orthotics,576,242.6545,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-BLU-S1,Active Knee Cap Support,Orthotics,199,218.4227,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-BLU-S1,Active Knee Cap Support,Orthotics,199,218.4227,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-BLU-S1,Active Knee Cap Support,Orthotics,199,218.4227,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-BLU-S1,Active Knee Cap Support,Orthotics,199,218.4227,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-BLU-S1,Active Knee Cap Support,Orthotics,199,218.4227,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-BLU-XL1,Active Knee Cap Support,Orthotics,874,242.6545,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-BLU-XL1,Active Knee Cap Support,Orthotics,874,242.6545,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-BLU-XL1,Active Knee Cap Support,Orthotics,874,242.6545,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-BLU-XL1,Active Knee Cap Support,Orthotics,874,242.6545,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-BLU-XL1,Active Knee Cap Support,Orthotics,874,242.6545,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-BLU-XXL1,Active Knee Cap Support,Orthotics,84,218.4227,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-BLU-XXL1,Active Knee Cap Support,Orthotics,84,218.4227,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-BLU-XXL1,Active Knee Cap Support,Orthotics,84,218.4227,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-BLU-XXL1,Active Knee Cap Support,Orthotics,84,218.4227,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-BLU-XXL1,Active Knee Cap Support,Orthotics,84,218.4227,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-CB-L1,Active Knee Cap Support,Orthotics,838,227.8419,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-CB-L1,Active Knee Cap Support,Orthotics,838,227.8419,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-CB-L1,Active Knee Cap Support,Orthotics,838,227.8419,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-CB-L1,Active Knee Cap Support,Orthotics,838,227.8419,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-CB-L1,Active Knee Cap Support,Orthotics,838,227.8419,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-CB-M1,Active Knee Cap Support,Orthotics,502,262.3416,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-CB-M1,Active Knee Cap Support,Orthotics,502,262.3416,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-CB-M1,Active Knee Cap Support,Orthotics,502,262.3416,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-CB-M1,Active Knee Cap Support,Orthotics,502,262.3416,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-CB-M1,Active Knee Cap Support,Orthotics,502,262.3416,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-CB-S1,Active Knee Cap Support,Orthotics,179,227.8419,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-CB-S1,Active Knee Cap Support,Orthotics,179,227.8419,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-CB-S1,Active Knee Cap Support,Orthotics,179,227.8419,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-CB-S1,Active Knee Cap Support,Orthotics,179,227.8419,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-CB-S1,Active Knee Cap Support,Orthotics,179,227.8419,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-CB-XL1,Active Knee Cap Support,Orthotics,323,228.546,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-CB-XL1,Active Knee Cap Support,Orthotics,323,228.546,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-CB-XL1,Active Knee Cap Support,Orthotics,323,228.546,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-CB-XL1,Active Knee Cap Support,Orthotics,323,228.546,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-CB-XL1,Active Knee Cap Support,Orthotics,323,228.546,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-CB-XXL1,Active Knee Cap Support,Orthotics,574,228.546,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-CB-XXL1,Active Knee Cap Support,Orthotics,574,228.546,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-CB-XXL1,Active Knee Cap Support,Orthotics,574,228.546,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-CB-XXL1,Active Knee Cap Support,Orthotics,574,228.546,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-CB-XXL1,Active Knee Cap Support,Orthotics,574,228.546,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-GRY-L1,Active Knee Cap Support,Orthotics,583,260.2971,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-GRY-L1,Active Knee Cap Support,Orthotics,583,260.2971,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-GRY-L1,Active Knee Cap Support,Orthotics,583,260.2971,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-GRY-L1,Active Knee Cap Support,Orthotics,583,260.2971,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-GRY-L1,Active Knee Cap Support,Orthotics,583,260.2971,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-GRY-M1,Active Knee Cap Support,Orthotics,891,260.297,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-GRY-M1,Active Knee Cap Support,Orthotics,891,260.297,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-GRY-M1,Active Knee Cap Support,Orthotics,891,260.297,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-GRY-M1,Active Knee Cap Support,Orthotics,891,260.297,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-GRY-M1,Active Knee Cap Support,Orthotics,891,260.297,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-GRY-S1,Active Knee Cap Support,Orthotics,42,218.4227,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-GRY-S1,Active Knee Cap Support,Orthotics,42,218.4227,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-GRY-S1,Active Knee Cap Support,Orthotics,42,218.4227,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-GRY-S1,Active Knee Cap Support,Orthotics,42,218.4227,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-GRY-S1,Active Knee Cap Support,Orthotics,42,218.4227,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-GRY-XL1,Active Knee Cap Support,Orthotics,320,260.297,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-GRY-XL1,Active Knee Cap Support,Orthotics,320,260.297,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-GRY-XL1,Active Knee Cap Support,Orthotics,320,260.297,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-GRY-XL1,Active Knee Cap Support,Orthotics,320,260.297,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-GRY-XL1,Active Knee Cap Support,Orthotics,320,260.297,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-GRY-XXL1,Active Knee Cap Support,Orthotics,40,218.4227,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-GRY-XXL1,Active Knee Cap Support,Orthotics,40,218.4227,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-GRY-XXL1,Active Knee Cap Support,Orthotics,40,218.4227,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-GRY-XXL1,Active Knee Cap Support,Orthotics,40,218.4227,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-GRY-XXL1,Active Knee Cap Support,Orthotics,40,218.4227,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-PNK-L1,Active Knee Cap Support,Orthotics,308,227.8419,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-PNK-L1,Active Knee Cap Support,Orthotics,308,227.8419,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-PNK-L1,Active Knee Cap Support,Orthotics,308,227.8419,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-PNK-L1,Active Knee Cap Support,Orthotics,308,227.8419,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-PNK-L1,Active Knee Cap Support,Orthotics,308,227.8419,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-PNK-M1,Active Knee Cap Support,Orthotics,271,227.8419,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-PNK-M1,Active Knee Cap Support,Orthotics,271,227.8419,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-PNK-M1,Active Knee Cap Support,Orthotics,271,227.8419,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-PNK-M1,Active Knee Cap Support,Orthotics,271,227.8419,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-PNK-M1,Active Knee Cap Support,Orthotics,271,227.8419,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-PNK-S1,Active Knee Cap Support,Orthotics,236,227.8419,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-PNK-S1,Active Knee Cap Support,Orthotics,236,227.8419,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-PNK-S1,Active Knee Cap Support,Orthotics,236,227.8419,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-PNK-S1,Active Knee Cap Support,Orthotics,236,227.8419,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-PNK-S1,Active Knee Cap Support,Orthotics,236,227.8419,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-PNK-XL1,Active Knee Cap Support,Orthotics,734,228.546,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-PNK-XL1,Active Knee Cap Support,Orthotics,734,228.546,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-PNK-XL1,Active Knee Cap Support,Orthotics,734,228.546,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-PNK-XL1,Active Knee Cap Support,Orthotics,734,228.546,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-PNK-XL1,Active Knee Cap Support,Orthotics,734,228.546,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKCS-PNK-XXL,Active Knee Cap Support,Orthotics,460,228.546,18.4383,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-OKCS-PNK-XXL,Active Knee Cap Support,Orthotics,460,228.546,18.4383,FR-OKCS-PKG,Corrugation,Corrugation - Active Knee Cap Support,1,9.87,ledger,9.87,yes,30,2026-11-09,Shree Siddhivinayak Packaging Industries
+FR-OKCS-PNK-XXL,Active Knee Cap Support,Orthotics,460,228.546,18.4383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKCS-PNK-XXL,Active Knee Cap Support,Orthotics,460,228.546,18.4383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKCS-PNK-XXL,Active Knee Cap Support,Orthotics,460,228.546,18.4383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKPS-BL1,Orthotics Kids Posture Seat,Orthotics,77,241.0989,78.3183,FR-OKPS-PKG,Corrugation,Corrugation - Orthotics Kids Posture Seat,1,73.5,ledger (carried),73.5,yes,1,2026-09-28,Best Pack
+FR-OKPS-BL1,Orthotics Kids Posture Seat,Orthotics,77,241.0989,78.3183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKPS-BL1,Orthotics Kids Posture Seat,Orthotics,77,241.0989,78.3183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKPS-BL1,Orthotics Kids Posture Seat,Orthotics,77,241.0989,78.3183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKPS-BR1,Orthotics Kids Posture Seat,Orthotics,74,241.0989,78.3183,FR-OKPS-PKG,Corrugation,Corrugation - Orthotics Kids Posture Seat,1,73.5,ledger (carried),73.5,yes,1,2026-09-28,Best Pack
+FR-OKPS-BR1,Orthotics Kids Posture Seat,Orthotics,74,241.0989,78.3183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKPS-BR1,Orthotics Kids Posture Seat,Orthotics,74,241.0989,78.3183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKPS-BR1,Orthotics Kids Posture Seat,Orthotics,74,241.0989,78.3183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKPS-GR1,Orthotics Kids Posture Seat,Orthotics,161,241.0989,78.3183,FR-OKPS-PKG,Corrugation,Corrugation - Orthotics Kids Posture Seat,1,73.5,ledger (carried),73.5,yes,1,2026-09-28,Best Pack
+FR-OKPS-GR1,Orthotics Kids Posture Seat,Orthotics,161,241.0989,78.3183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKPS-GR1,Orthotics Kids Posture Seat,Orthotics,161,241.0989,78.3183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKPS-GR1,Orthotics Kids Posture Seat,Orthotics,161,241.0989,78.3183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OKPS-LC1,Orthotics Kids Posture Seat,Orthotics,78,241.0989,78.3183,FR-OKPS-PKG,Corrugation,Corrugation - Orthotics Kids Posture Seat,1,73.5,ledger (carried),73.5,yes,1,2026-09-28,Best Pack
+FR-OKPS-LC1,Orthotics Kids Posture Seat,Orthotics,78,241.0989,78.3183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OKPS-LC1,Orthotics Kids Posture Seat,Orthotics,78,241.0989,78.3183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OKPS-LC1,Orthotics Kids Posture Seat,Orthotics,78,241.0989,78.3183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OPCS-W1,Orthotics Posture Corrector Seat,Orthotics,2636,619.6395,120.272,FR-28-32-MAILER-PKG,Mailer,Mailer 28x32,1,18.5,ledger,18.5,yes,5,2026-10-27,Yash Enterprises - Creditor
+FR-OPCS-W1,Orthotics Posture Corrector Seat,Orthotics,2636,619.6395,120.272,FR-8-13.5-POLYBAG-PKG,Polybag,Polybag 8x13.5,1,3.35,ledger,3.35,yes,13,2026-11-30,Yash Enterprises - Creditor
+FR-OPCS-W1,Orthotics Posture Corrector Seat,Orthotics,2636,619.6395,120.272,FR-PCSC-PKG,Corrugation,Corrugation - Orthotics Posture Corrector Seat,1,93.6037,ledger,93.6037,yes,7,2026-10-17,Best Pack
+FR-OPCS-W1,Orthotics Posture Corrector Seat,Orthotics,2636,619.6395,120.272,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OPCS-W1,Orthotics Posture Corrector Seat,Orthotics,2636,619.6395,120.272,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OPCS-W1,Orthotics Posture Corrector Seat,Orthotics,2636,619.6395,120.272,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-ORBC-01,Orthotics Bunion Corrector,Orthotics,1162,583.6314,7.2683,FR-9-13-MAILER-PKG,Mailer,Mailer 9x13,1,2.45,master,2.45,no,0,,
+FR-ORBC-01,Orthotics Bunion Corrector,Orthotics,1162,583.6314,7.2683,FR-ORBC-PKG,Corrugation,Corrugation - Orthotics Bunion Corrector,1,,missing,,no,0,,
+FR-ORBC-01,Orthotics Bunion Corrector,Orthotics,1162,583.6314,7.2683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-ORBC-01,Orthotics Bunion Corrector,Orthotics,1162,583.6314,7.2683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-ORBC-01,Orthotics Bunion Corrector,Orthotics,1162,583.6314,7.2683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OTS-BLK,Orthotics Toe Separator,Orthotics,742,31.3493,15.7583,FR-4.5-9-POLYBAG-PKG,Polybag,Polybag 4.5x9,1,2,master,2,no,0,,
+FR-OTS-BLK,Orthotics Toe Separator,Orthotics,742,31.3493,15.7583,FR-9-13-MAILER-PKG,Mailer,Mailer 9x13,1,2.45,master,2.45,no,0,,
+FR-OTS-BLK,Orthotics Toe Separator,Orthotics,742,31.3493,15.7583,FR-OTS-PKG,Corrugation,Corrugation - Orthotics Toe Separator,1,6.49,ledger (carried),6.49,yes,6,2026-11-07,Shree Siddhivinayak Packaging Industries
+FR-OTS-BLK,Orthotics Toe Separator,Orthotics,742,31.3493,15.7583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OTS-BLK,Orthotics Toe Separator,Orthotics,742,31.3493,15.7583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OTS-BLK,Orthotics Toe Separator,Orthotics,742,31.3493,15.7583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OTS-BLU,Orthotics Toe Separator,Orthotics,484,31.3493,15.7583,FR-4.5-9-POLYBAG-PKG,Polybag,Polybag 4.5x9,1,2,master,2,no,0,,
+FR-OTS-BLU,Orthotics Toe Separator,Orthotics,484,31.3493,15.7583,FR-9-13-MAILER-PKG,Mailer,Mailer 9x13,1,2.45,master,2.45,no,0,,
+FR-OTS-BLU,Orthotics Toe Separator,Orthotics,484,31.3493,15.7583,FR-OTS-PKG,Corrugation,Corrugation - Orthotics Toe Separator,1,6.49,ledger (carried),6.49,yes,6,2026-11-07,Shree Siddhivinayak Packaging Industries
+FR-OTS-BLU,Orthotics Toe Separator,Orthotics,484,31.3493,15.7583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OTS-BLU,Orthotics Toe Separator,Orthotics,484,31.3493,15.7583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OTS-BLU,Orthotics Toe Separator,Orthotics,484,31.3493,15.7583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OTS-L-W1,Orthotics Toe Separator,Orthotics,5,32.4314,15.7583,FR-4.5-9-POLYBAG-PKG,Polybag,Polybag 4.5x9,1,2,master,2,no,0,,
+FR-OTS-L-W1,Orthotics Toe Separator,Orthotics,5,32.4314,15.7583,FR-9-13-MAILER-PKG,Mailer,Mailer 9x13,1,2.45,master,2.45,no,0,,
+FR-OTS-L-W1,Orthotics Toe Separator,Orthotics,5,32.4314,15.7583,FR-OTS-PKG,Corrugation,Corrugation - Orthotics Toe Separator,1,6.49,ledger (carried),6.49,yes,6,2026-11-07,Shree Siddhivinayak Packaging Industries
+FR-OTS-L-W1,Orthotics Toe Separator,Orthotics,5,32.4314,15.7583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OTS-L-W1,Orthotics Toe Separator,Orthotics,5,32.4314,15.7583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OTS-L-W1,Orthotics Toe Separator,Orthotics,5,32.4314,15.7583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OTS-L1,Orthotics Toe Separator,Orthotics,142,38.4092,15.7583,FR-4.5-9-POLYBAG-PKG,Polybag,Polybag 4.5x9,1,2,master,2,no,0,,
+FR-OTS-L1,Orthotics Toe Separator,Orthotics,142,38.4092,15.7583,FR-9-13-MAILER-PKG,Mailer,Mailer 9x13,1,2.45,master,2.45,no,0,,
+FR-OTS-L1,Orthotics Toe Separator,Orthotics,142,38.4092,15.7583,FR-OTS-PKG,Corrugation,Corrugation - Orthotics Toe Separator,1,6.49,ledger (carried),6.49,yes,6,2026-11-07,Shree Siddhivinayak Packaging Industries
+FR-OTS-L1,Orthotics Toe Separator,Orthotics,142,38.4092,15.7583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OTS-L1,Orthotics Toe Separator,Orthotics,142,38.4092,15.7583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OTS-L1,Orthotics Toe Separator,Orthotics,142,38.4092,15.7583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OTS-S-W1,Orthotics Toe Separator,Orthotics,56,32.2035,15.7583,FR-4.5-9-POLYBAG-PKG,Polybag,Polybag 4.5x9,1,2,master,2,no,0,,
+FR-OTS-S-W1,Orthotics Toe Separator,Orthotics,56,32.2035,15.7583,FR-9-13-MAILER-PKG,Mailer,Mailer 9x13,1,2.45,master,2.45,no,0,,
+FR-OTS-S-W1,Orthotics Toe Separator,Orthotics,56,32.2035,15.7583,FR-OTS-PKG,Corrugation,Corrugation - Orthotics Toe Separator,1,6.49,ledger (carried),6.49,yes,6,2026-11-07,Shree Siddhivinayak Packaging Industries
+FR-OTS-S-W1,Orthotics Toe Separator,Orthotics,56,32.2035,15.7583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OTS-S-W1,Orthotics Toe Separator,Orthotics,56,32.2035,15.7583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OTS-S-W1,Orthotics Toe Separator,Orthotics,56,32.2035,15.7583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OTS-S1,Orthotics Toe Separator,Orthotics,141,32.2035,15.7583,FR-4.5-9-POLYBAG-PKG,Polybag,Polybag 4.5x9,1,2,master,2,no,0,,
+FR-OTS-S1,Orthotics Toe Separator,Orthotics,141,32.2035,15.7583,FR-9-13-MAILER-PKG,Mailer,Mailer 9x13,1,2.45,master,2.45,no,0,,
+FR-OTS-S1,Orthotics Toe Separator,Orthotics,141,32.2035,15.7583,FR-OTS-PKG,Corrugation,Corrugation - Orthotics Toe Separator,1,6.49,ledger (carried),6.49,yes,6,2026-11-07,Shree Siddhivinayak Packaging Industries
+FR-OTS-S1,Orthotics Toe Separator,Orthotics,141,32.2035,15.7583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OTS-S1,Orthotics Toe Separator,Orthotics,141,32.2035,15.7583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OTS-S1,Orthotics Toe Separator,Orthotics,141,32.2035,15.7583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-OTS-WH,Orthotics Toe Separator,Orthotics,4,31.3493,15.7583,FR-4.5-9-POLYBAG-PKG,Polybag,Polybag 4.5x9,1,2,master,2,no,0,,
+FR-OTS-WH,Orthotics Toe Separator,Orthotics,4,31.3493,15.7583,FR-9-13-MAILER-PKG,Mailer,Mailer 9x13,1,2.45,master,2.45,no,0,,
+FR-OTS-WH,Orthotics Toe Separator,Orthotics,4,31.3493,15.7583,FR-OTS-PKG,Corrugation,Corrugation - Orthotics Toe Separator,1,6.49,ledger (carried),6.49,yes,6,2026-11-07,Shree Siddhivinayak Packaging Industries
+FR-OTS-WH,Orthotics Toe Separator,Orthotics,4,31.3493,15.7583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-OTS-WH,Orthotics Toe Separator,Orthotics,4,31.3493,15.7583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-OTS-WH,Orthotics Toe Separator,Orthotics,4,31.3493,15.7583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-PFI-L1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,1028,270.7182,32.7183,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-PFI-L1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,1028,270.7182,32.7183,FR-8-17-MAILER-PKG,Mailer,Mailer 8x17,1,3.65,ledger,3.65,yes,9,2026-11-21,Yash Enterprises - Creditor
+FR-PFI-L1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,1028,270.7182,32.7183,FR-BLACK-SIZE-STICKER-PKG,Sticker,Sticker,1,2,master,2,no,0,,
+FR-PFI-L1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,1028,270.7182,32.7183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-PFI-L1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,1028,270.7182,32.7183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-PFI-L1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,1028,270.7182,32.7183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-PFI-L1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,1028,270.7182,32.7183,FR-YLW-INS-BIG-PKG,Corrugation,Corrugation - Yellow Insole Big,1,18.5,ledger,18.5,yes,27,2026-11-25,Best Pack
+FR-PFI-S1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,1097,258.0297,32.7183,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-PFI-S1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,1097,258.0297,32.7183,FR-8-17-MAILER-PKG,Mailer,Mailer 8x17,1,3.65,ledger,3.65,yes,9,2026-11-21,Yash Enterprises - Creditor
+FR-PFI-S1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,1097,258.0297,32.7183,FR-BLACK-SIZE-STICKER-PKG,Sticker,Sticker,1,2,master,2,no,0,,
+FR-PFI-S1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,1097,258.0297,32.7183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-PFI-S1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,1097,258.0297,32.7183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-PFI-S1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,1097,258.0297,32.7183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-PFI-S1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,1097,258.0297,32.7183,FR-YLW-INS-BIG-PKG,Corrugation,Corrugation - Yellow Insole Big,1,18.5,ledger,18.5,yes,27,2026-11-25,Best Pack
+FR-PFI-XS1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,102,227.3797,32.7183,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-PFI-XS1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,102,227.3797,32.7183,FR-8-17-MAILER-PKG,Mailer,Mailer 8x17,1,3.65,ledger,3.65,yes,9,2026-11-21,Yash Enterprises - Creditor
+FR-PFI-XS1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,102,227.3797,32.7183,FR-BLACK-SIZE-STICKER-PKG,Sticker,Sticker,1,2,master,2,no,0,,
+FR-PFI-XS1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,102,227.3797,32.7183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-PFI-XS1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,102,227.3797,32.7183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-PFI-XS1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,102,227.3797,32.7183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-PFI-XS1,Plantar Fasciitis Pain Relief Ortho Insoles,Insoles,102,227.3797,32.7183,FR-YLW-INS-BIG-PKG,Corrugation,Corrugation - Yellow Insole Big,1,18.5,ledger,18.5,yes,27,2026-11-25,Best Pack
+FR-PSD-P-W1,Portable Standing Desk Pro,Ergo Furniture,27,7190.131,234.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-PSD-P-W1,Portable Standing Desk Pro,Ergo Furniture,27,7190.131,234.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-PSD-P-W1,Portable Standing Desk Pro,Ergo Furniture,27,7190.131,234.8183,FR-PSD-PKG,Corrugation,Corrugation - Portable Standing Desk,1,230,ledger (carried),230,yes,1,2026-05-22,Amaze Engineering Private Limited
+FR-PSD-P-W1,Portable Standing Desk Pro,Ergo Furniture,27,7190.131,234.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-RCBT-B-L1,Recovery Boot,Orthotics,19,9456.3655,9.1683,FR-12-16-POLYBAG-PKG,Polybag,Polybag 12x16,1,4.35,ledger,4.35,yes,13,2026-10-23,Yash Enterprises - Creditor
+FR-RCBT-B-L1,Recovery Boot,Orthotics,19,9456.3655,9.1683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-RCBT-B-L1,Recovery Boot,Orthotics,19,9456.3655,9.1683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-RCBT-B-L1,Recovery Boot,Orthotics,19,9456.3655,9.1683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-RCBT-B-M1,Recovery Boot,Orthotics,29,9145.3865,9.1683,FR-12-16-POLYBAG-PKG,Polybag,Polybag 12x16,1,4.35,ledger,4.35,yes,13,2026-10-23,Yash Enterprises - Creditor
+FR-RCBT-B-M1,Recovery Boot,Orthotics,29,9145.3865,9.1683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-RCBT-B-M1,Recovery Boot,Orthotics,29,9145.3865,9.1683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-RCBT-B-M1,Recovery Boot,Orthotics,29,9145.3865,9.1683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-RCBT-B-S1,Recovery Boot,Orthotics,14,8834.4075,9.1683,FR-12-16-POLYBAG-PKG,Polybag,Polybag 12x16,1,4.35,ledger,4.35,yes,13,2026-10-23,Yash Enterprises - Creditor
+FR-RCBT-B-S1,Recovery Boot,Orthotics,14,8834.4075,9.1683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-RCBT-B-S1,Recovery Boot,Orthotics,14,8834.4075,9.1683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-RCBT-B-S1,Recovery Boot,Orthotics,14,8834.4075,9.1683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-SESP-B1-L1,Orthotics Sports Elbow Brace,Orthotics,100,215.8224,15.7383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-SESP-B1-L1,Orthotics Sports Elbow Brace,Orthotics,100,215.8224,15.7383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-SESP-B1-L1,Orthotics Sports Elbow Brace,Orthotics,100,215.8224,15.7383,FR-SESP-PKG,Corrugation,Corrugation - Orthotics Sports Elbow Brace,1,10.92,ledger,10.92,yes,5,2026-10-13,Shree Siddhivinayak Packaging Industries
+FR-SESP-B1-L1,Orthotics Sports Elbow Brace,Orthotics,100,215.8224,15.7383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-SESP-B1-M1,Orthotics Sports Elbow Brace,Orthotics,164,214.2013,15.7383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-SESP-B1-M1,Orthotics Sports Elbow Brace,Orthotics,164,214.2013,15.7383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-SESP-B1-M1,Orthotics Sports Elbow Brace,Orthotics,164,214.2013,15.7383,FR-SESP-PKG,Corrugation,Corrugation - Orthotics Sports Elbow Brace,1,10.92,ledger,10.92,yes,5,2026-10-13,Shree Siddhivinayak Packaging Industries
+FR-SESP-B1-M1,Orthotics Sports Elbow Brace,Orthotics,164,214.2013,15.7383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-SESP-B1-S1,Orthotics Sports Elbow Brace,Orthotics,48,209.5369,15.7383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-SESP-B1-S1,Orthotics Sports Elbow Brace,Orthotics,48,209.5369,15.7383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-SESP-B1-S1,Orthotics Sports Elbow Brace,Orthotics,48,209.5369,15.7383,FR-SESP-PKG,Corrugation,Corrugation - Orthotics Sports Elbow Brace,1,10.92,ledger,10.92,yes,5,2026-10-13,Shree Siddhivinayak Packaging Industries
+FR-SESP-B1-S1,Orthotics Sports Elbow Brace,Orthotics,48,209.5369,15.7383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-SESP-B1-XL1,Orthotics Sports Elbow Brace,Orthotics,78,216.7488,15.7383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-SESP-B1-XL1,Orthotics Sports Elbow Brace,Orthotics,78,216.7488,15.7383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-SESP-B1-XL1,Orthotics Sports Elbow Brace,Orthotics,78,216.7488,15.7383,FR-SESP-PKG,Corrugation,Corrugation - Orthotics Sports Elbow Brace,1,10.92,ledger,10.92,yes,5,2026-10-13,Shree Siddhivinayak Packaging Industries
+FR-SESP-B1-XL1,Orthotics Sports Elbow Brace,Orthotics,78,216.7488,15.7383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-SESP-B1-XXL1,Orthotics Sports Elbow Brace,Orthotics,36,212.4403,15.7383,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-SESP-B1-XXL1,Orthotics Sports Elbow Brace,Orthotics,36,212.4403,15.7383,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-SESP-B1-XXL1,Orthotics Sports Elbow Brace,Orthotics,36,212.4403,15.7383,FR-SESP-PKG,Corrugation,Corrugation - Orthotics Sports Elbow Brace,1,10.92,ledger,10.92,yes,5,2026-10-13,Shree Siddhivinayak Packaging Industries
+FR-SESP-B1-XXL1,Orthotics Sports Elbow Brace,Orthotics,36,212.4403,15.7383,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-SKSC-B1-XXXL1,Orthotics Sports Knee Cap Support,Orthotics,125,275.3544,18.5683,FR-6-15-POLYBAG-PKG,Polybag,Polybag 6x15,1,3.75,master,3.75,no,0,,
+FR-SKSC-B1-XXXL1,Orthotics Sports Knee Cap Support,Orthotics,125,275.3544,18.5683,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-SKSC-B1-XXXL1,Orthotics Sports Knee Cap Support,Orthotics,125,275.3544,18.5683,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-SKSC-B1-XXXL1,Orthotics Sports Knee Cap Support,Orthotics,125,275.3544,18.5683,FR-SKSC-PKG,Corrugation,Corrugation - Orthotics Sports Knee Cap Support,1,10,master,10,yes,2,2026-11-16,Shree Siddhivinayak Packaging Industries
+FR-SKSC-B1-XXXL1,Orthotics Sports Knee Cap Support,Orthotics,125,275.3544,18.5683,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-TSB-CU1,Arc Slide Transfer Board,Mobility,0,1271.2848,126.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-TSB-CU1,Arc Slide Transfer Board,Mobility,0,1271.2848,126.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-TSB-CU1,Arc Slide Transfer Board,Mobility,0,1271.2848,126.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-TSB-CU1,Arc Slide Transfer Board,Mobility,0,1271.2848,126.8183,FR-TSB-CU-PKG,Corrugation,Corrugation - Arc Slide Transfer Board,1,122,master,122,yes,1,2026-11-23,Best Pack
+FR-TSB-CUH1,Hooked Arc Transfer Board,Mobility,0,1444.1364,144.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-TSB-CUH1,Hooked Arc Transfer Board,Mobility,0,1444.1364,144.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-TSB-CUH1,Hooked Arc Transfer Board,Mobility,0,1444.1364,144.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-TSB-CUH1,Hooked Arc Transfer Board,Mobility,0,1444.1364,144.8183,FR-TSB-CUH-PKG,Corrugation,Corrugation - Hooked Arc Transfer Board,1,140,master,140,yes,1,2026-11-23,Best Pack
+FR-TSB-ST-L1,Slide Transfer Board - Straight,Mobility,0,1881.6675,170.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-TSB-ST-L1,Slide Transfer Board - Straight,Mobility,0,1881.6675,170.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-TSB-ST-L1,Slide Transfer Board - Straight,Mobility,0,1881.6675,170.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-TSB-ST-L1,Slide Transfer Board - Straight,Mobility,0,1881.6675,170.8183,FR-TSB-ST-L-PKG,Corrugation,Corrugation - Slide Transfer Board - Straight,1,166,master,166,yes,1,2026-11-23,Best Pack
+FR-TSB-ST-M1,Slide Transfer Board - Straight,Mobility,0,979.5977,170.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-TSB-ST-M1,Slide Transfer Board - Straight,Mobility,0,979.5977,170.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-TSB-ST-M1,Slide Transfer Board - Straight,Mobility,0,979.5977,170.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-TSB-ST-M1,Slide Transfer Board - Straight,Mobility,0,979.5977,170.8183,FR-TSB-ST-L-PKG,Corrugation,Corrugation - Slide Transfer Board - Straight,1,166,master,166,yes,1,2026-11-23,Best Pack
+FR-TSB-ST-S1,Slide Transfer Board - Straight,Mobility,0,661.9826,170.8183,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-TSB-ST-S1,Slide Transfer Board - Straight,Mobility,0,661.9826,170.8183,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-TSB-ST-S1,Slide Transfer Board - Straight,Mobility,0,661.9826,170.8183,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-TSB-ST-S1,Slide Transfer Board - Straight,Mobility,0,661.9826,170.8183,FR-TSB-ST-L-PKG,Corrugation,Corrugation - Slide Transfer Board - Straight,1,166,master,166,yes,1,2026-11-23,Best Pack
+FR-VGC-LY1,Vajra Gaming Chair,Ergo Furniture,53,18754.435,620.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-VGC-LY1,Vajra Gaming Chair,Ergo Furniture,53,18754.435,620.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-VGC-LY1,Vajra Gaming Chair,Ergo Furniture,53,18754.435,620.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-VGC-LY1,Vajra Gaming Chair,Ergo Furniture,53,18754.435,620.8583,FR-VGC-FOAM-SET-PKG,Foam,Foam - VGC-FOAM-SET-PKG_PO01,1,,missing,,no,0,,
+FR-VGC-LY1,Vajra Gaming Chair,Ergo Furniture,53,18754.435,620.8583,FR-VGC-PKG,Corrugation,Corrugation - Vajra Gaming Chair,1,616.04,ledger (carried),616.04,yes,3,2026-06-23,Superpacks Business Solutions LLP MH
+FR-VGC-TG1,Vajra Gaming Chair,Ergo Furniture,49,18754.435,620.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-VGC-TG1,Vajra Gaming Chair,Ergo Furniture,49,18754.435,620.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-VGC-TG1,Vajra Gaming Chair,Ergo Furniture,49,18754.435,620.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-VGC-TG1,Vajra Gaming Chair,Ergo Furniture,49,18754.435,620.8583,FR-VGC-FOAM-SET-PKG,Foam,Foam - VGC-FOAM-SET-PKG_PO01,1,,missing,,no,0,,
+FR-VGC-TG1,Vajra Gaming Chair,Ergo Furniture,49,18754.435,620.8583,FR-VGC-PKG,Corrugation,Corrugation - Vajra Gaming Chair,1,616.04,ledger (carried),616.04,yes,3,2026-06-23,Superpacks Business Solutions LLP MH
+FR-VGCP-LY1,Vajra Gaming Chair,Ergo Furniture,13,24741.6572,620.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-VGCP-LY1,Vajra Gaming Chair,Ergo Furniture,13,24741.6572,620.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-VGCP-LY1,Vajra Gaming Chair,Ergo Furniture,13,24741.6572,620.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-VGCP-LY1,Vajra Gaming Chair,Ergo Furniture,13,24741.6572,620.8583,FR-VGC-FOAM-SET-PKG,Foam,Foam - VGC-FOAM-SET-PKG_PO01,1,,missing,,no,0,,
+FR-VGCP-LY1,Vajra Gaming Chair,Ergo Furniture,13,24741.6572,620.8583,FR-VGC-PKG,Corrugation,Corrugation - Vajra Gaming Chair,1,616.04,ledger (carried),616.04,yes,3,2026-06-23,Superpacks Business Solutions LLP MH
+FR-VGCP-TG1,Vajra Gaming Chair,Ergo Furniture,15,24741.6572,620.8583,FR-PRI-DT-100-150-500-LABLE-PKG,Lable,Lable - PRI-DT-100-150-500,0.002,409.1513,ledger,0.8183,yes,32,2026-11-16,Aarvish Enterprises
+FR-VGCP-TG1,Vajra Gaming Chair,Ergo Furniture,15,24741.6572,620.8583,FR-PRODUCT-REG-CARD-PKG,Sticker,Sticker,1,1.5,master,1.5,no,0,,
+FR-VGCP-TG1,Vajra Gaming Chair,Ergo Furniture,15,24741.6572,620.8583,FR-THANK-YOU-CARD,Card,Thankyou Card,1,2.5,master,2.5,no,0,,
+FR-VGCP-TG1,Vajra Gaming Chair,Ergo Furniture,15,24741.6572,620.8583,FR-VGC-FOAM-SET-PKG,Foam,Foam - VGC-FOAM-SET-PKG_PO01,1,,missing,,no,0,,
+FR-VGCP-TG1,Vajra Gaming Chair,Ergo Furniture,15,24741.6572,620.8583,FR-VGC-PKG,Corrugation,Corrugation - Vajra Gaming Chair,1,616.04,ledger (carried),616.04,yes,3,2026-06-23,Superpacks Business Solutions LLP MH

@@ -151,7 +151,7 @@ function BoughtUsed({ p }) {
   return (
     <DCard id="pkg-bought-used" title="Bought vs used" note={windowText(d)}>
       <div className="pkg-nobom" style={{ fontSize: 12, color: TK.amberInk, background: TK.amberBg, borderRadius: 8, padding: '6px 10px', marginTop: 8 }}>{noBomText(d)} Packaging bought per pack (e.g. a label roll) is compared in the BOM's own unit.</div>
-      <BoughtUsedTable rows={x.boughtUsed} onRow={r => p.setSel(r.k)} />
+      {d.window?.salesLoaded !== false && <BoughtUsedTable rows={x.boughtUsed} onRow={r => p.setSel(r.k)} />}
     </DCard>
   )
 }

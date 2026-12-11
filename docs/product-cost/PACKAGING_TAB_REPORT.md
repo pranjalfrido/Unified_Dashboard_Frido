@@ -54,10 +54,18 @@ the drawer on desktop, a bottom sheet on phone.
 **d. Cost by product.** A Sub-category / SKU toggle, showing codes, sub-category and category only, never SKU-master
 names. Columns: packaging ₹/unit, % of goods, components, units sold 60D, and a ⚑ flag over 30%.
 
-**e. Bought vs used.** Both windows are stated on screen:
-- **Used:** units sold 4 Oct – 11 Dec × BOM qty.
-- **Bought:** packaging purchases dated 4 Oct – 30 Nov, because the ledger is uploaded up to then.
-- **No-BOM sales:** shown in a separate line: 14,182 units, ₹3.18 Cr, 3.7% of sales.
+**e. Bought vs used** (changed in the 11 Dec review): **one window for both sides**, shown once on screen. It is
+the 60 days ending at the last packaging-ledger date, today **2 Oct – 30 Nov 2026**.
+- **Used:** units sold in that window × BOM qty.
+- **Bought:** packaging purchases dated in that window. Today that is 561 lines, ₹5.93 Cr, 160 packaging SKUs.
+- **No-BOM sales:** sales with no packaging BOM in the same window, shown in a separate line.
+- **How "units sold in the window" is read:** a new BigQuery query, `BQ_SQL.salesRange`. It uses the same table and
+  statuses as the existing 60-day query, with an end date added, and is cached 6 hours. The window moves only when a
+  new packaging upload changes the last ledger date.
+- **If it can't be read:** the section says so and shows no table; nothing else on the page depends on it.
+- **⚠ The "Used" numbers are not in this report.** The saved BigQuery fixture only has "last 60 days to 3 Dec", not
+  2 Oct – 30 Nov, and live BigQuery is not allowed in local checks. The local screenshots show the "could not be
+  loaded" message for that reason. **One BigQuery read (about 38 MB) would fill them in.** Say if you want it.
 
 **f. Vendor spend.** Value and share for each of 49 vendors. The "Same item, 2+ vendors" view lists 77 items; 36 of
 them have rates more than 5% apart.
@@ -103,12 +111,24 @@ history, products using it with their packaging ₹/unit, and lines excluded in 
 - **Drawer:** purchase lines (Exclude), rate history, products using it, Approve / Approve & next, Override rate (from
   and to month, reason required), Undo approval, and the Adjustment log (Undo).
   - **Permission:** admins + `pnl:product-cost:review`, the same as today.
-- **Sign-off is unchanged.** From the Packaging tab, the button runs exactly the existing sign-off: same route, same
-  counts, same snapshot of Overall, Domestic and Import.
-  - **What the bar shows:** packaging's own counts.
-  - **What the sign-off box goes by:** the month's own product count, 285 open for Oct.
-  - **Tests:** a packaging approval leaves the product queue and the sign-off counts the same; a sign-off from
-    Packaging saves the same three-source snapshot.
+- **Sign-off: option B, as decided on 11 Dec.** Open packaging "to review" items count in the month's sign-off,
+  **only for months not already signed off**.
+  - **Signed months:** stay signed. Nothing is re-opened, their saved snapshot and `open_items` are untouched, and
+    packaging no longer counts for them.
+  - **Unsigned months:** product open + packaging open. A non-admin reviewer can't sign off while any are open (the
+    message says how many are packaging). An admin can, with a note. `open_items` saves the total.
+  - **What each screen shows:**
+    - every tab's sign-off box shows the total, e.g. "… still open (incl. 86 packaging)";
+    - the Review bar on Overall, Domestic and Import still shows the product counts;
+    - the Packaging bar shows the packaging counts.
+  - **Where:** `pkgOpenFor` in `api/product-cost.js` (the `signoff` action and the reviewers' summary).
+  - **Tests (mock store):**
+    - `packagingTab.test.js` "sign-off (option B)": signed month unchanged and refused again (409); unsigned month
+      blocked for a non-admin while packaging items are open (403, mentions packaging); admin without a note gets 400;
+      admin with a note signs off and `open_items` = product + packaging.
+    - A packaging approval lowers the sign-off count by exactly that one item.
+    - `reviewSignoff.test.js` updated: a reviewer must approve packaging items too before signing off. After a
+      packaging override, the admin's sign-off saves `open_items` = 2: the product plus its packaging SKU.
 - **Effects, proven on the snapshot with the mock store.** I overrode `FR-THANK-YOU-CARD` from ₹2.50 to ₹4 for Oct:
   - **Overall:** 1,892 products use it; every one's packaging changed by exactly BOM qty × ₹1.50.
   - **Domestic:** 1,733 products, same result.
@@ -117,12 +137,6 @@ history, products using it with their packaging ₹/unit, and lines excluded in 
   - **Every other product row is identical.**
   - The same check is a unit test: `packagingTab.test.js` → "a packaging rate override…".
 
-**Your decision: should open packaging items also block the month's sign-off?**
-- **A. No (as built).** Packaging review is tracked on its own; sign-off goes by the product list only.
-- **B. Yes.** "To review" packaging items count as open in sign-off, so a non-admin cannot sign off while any remain,
-  and an admin needs a note.
-  - **The change:** about 10 lines in `runProductCost` `signoff`: add `buildPkgQueue` open to `open`.
-  - **Its effect:** it changes what sign-off counts, so I have not done it.
 
 ## Checks
 | Check | Result |
@@ -131,13 +145,13 @@ history, products using it with their packaging ₹/unit, and lines excluded in 
 | **Channel-wise P&L** | **No file of it changed** (`api/bq.js`, `_pnlAgg.js`, `_bq.js`, `cogs-monthly.js`, `_store_pnl.js`, `_returnComponents.js`, `_sndRates.js`, `PnLPage`, `PnLChannelTab`, `PnLFinancialTable`, `PnLMobileView`, `financialRows`, `pnlUtils`: 0 lines). The `pnl-channel` rule ignores every `pnl:product-cost…` key. A live browser before/after of the P&L numbers needs BigQuery, so it was **skipped** (no live BigQuery). |
 | Spend reconciliation (Apr–Oct) | Ledger total ₹21,40,77,860.93 (2,734 Purchase lines, independently summed) − 2 debit-note re-bookings ₹2,17,490 = tab spend ₹21,38,60,370.93. **OK.** Not counted: Debit Note −₹9,35,000 and Purchase lines with qty ≤ 0 (₹42,000). |
 | Packaging ₹/unit per SKU vs the other tabs (Oct) | Overall 1,892, Domestic 1,733, Import 160 SKUs compared: **0 mismatches** |
-| Response size | Packaging summary **955 KB** (Vercel limit 4.5 MB) |
-| Unit tests | **365 / 365** (29 files). Updated for the new tab: `pnlAccess.test.js` and `ProductCostPage.test.js` (source lists 4 → 5, counts 18 → 19). "Every grantable tab" goes 55 → 61; it was already failing on `main` (60) because of keys added by other merged work. |
+| Response size | Packaging summary **912 KB** (Vercel limit 4.5 MB) |
+| Unit tests | **367 / 367** (29 files). Updated for the new tab: `pnlAccess.test.js` and `ProductCostPage.test.js` (source lists 4 → 5, counts 18 → 19). "Every grantable tab" goes 55 → 61; it was already failing on `main` (60) because of keys added by other merged work. |
 | Build | pass |
 | Lint | branch 575 errors = `main` 575 (none added); new files clean |
 | Middleware permissions (`scripts/security/check-permissions.mjs`) | **ALL PASS (52 routes / files)** |
 | NavAI (`frido-data-connector/scripts/test-page-access.mjs`) | **All checks passed**, including 5 new Packaging-key checks |
-| Phone 360 / 390 / 430 | No page-level sideways scroll, **0 tap targets under 44 px**, **0 text under 12 px**, 0 page errors |
+| Phone 360 / 390 / 430 | No page-level sideways scroll, **0 tap targets under 44 px**, **0 text under 12 px**, **0 KPI tile texts cut ("…")**, 0 page errors |
 | Desktop 1920 / 1366 | 0 page errors, no sideways scroll |
 
 ## Access diff: all 54 users (app rule `productCostSources` + server rule `isAllowed(pcSpecsFor(source))`, main vs branch)
@@ -169,8 +183,30 @@ does not open Packaging, in the app or on the server.
   goods for every SKU.
 - **Bought vs used:** "Used" includes import SKUs' sales × BOM qty. "Bought" counts only the packaging ledger. If
   imported goods arrive already packed by the vendor (box included in the import price), their BOM lines are counted
-  as used but never bought here, and the cost is in COGS twice (import price + packaging). Worth confirming with the
-  packaging team which import BOM lines Frido actually buys.
+  as used but never bought here, and the cost is in COGS twice (import price + packaging).
+
+**Evidence:** [`import-bom-packaging.csv`](import-bom-packaging.csv). One row per import SKU × BOM line (Oct): packaging
+SKU, type, name, BOM qty, ₹ rate and source, line ₹/unit, ever bought in the packaging ledger (yes/no), number of
+ledger lines, last bought date and vendor, plus the SKU's landed cost and packaging/unit.
+- **Coverage:** 162 import SKUs; 160 with a BOM, using **795 BOM lines** across **77 packaging SKUs**.
+- **Packaging inside import COGS:** about **₹22.3 L a month**. That is the packaging ₹/unit × units sold in the
+  fixture's 60 days (4 Oct – 3 Dec), ÷ 60 × 30.
+- **Never bought in the packaging ledger:** **20 packaging SKUs, 424 of the 795 lines**, worth **₹4.27 L a month** of
+  that. They are priced from the master.
+  - Product registration card ("Sticker") and Thank-you card: on 160 import SKUs each.
+  - Polybag 6x15: on 46.
+  - Mailer 9x13: on 12.
+  - Bath-mat insert card and Compression Gloves box: on 8 each.
+- **To confirm with the packaging team:** whether these are really added in-house to imported goods (then they belong
+  in COGS, but their purchases are booked somewhere else), or come with the vendor's packing (then they should come
+  off those BOMs).
+
+## Decided by Suraj in review (11 Dec)
+- Bought vs used on one window (above).
+- Sign-off **option B** (above).
+- Shorter phone KPI wording: Spend / Per unit sold / % of goods / SKUs bought / Master-priced, with subtitles like
+  "Apr–Oct" and "46 SKUs · 60 days". Nothing is cut at 360 px.
+- Evidence for import packaging (above).
 
 ## Decisions made without Suraj (each changes nothing on the existing tabs, Channel-wise P&L or anyone's access)
 1. **Old single key → original four sources only.** Packaging is new, and the rule was "no one gains access".
@@ -179,15 +215,20 @@ does not open Packaging, in the app or on the server.
 3. **Review levels.** To review / Also flagged as listed above.
    - **Also flagged:** "used by a product > 30%" and "master-only" (unless it equals a product price), so the
      to-review list stays focused (86 vs 177).
-4. **Sign-off from Packaging = the existing sign-off**, unchanged. Your option above.
+4. **Sign-off from Packaging runs the existing sign-off** (option B included), the same as from Overall.
 5. **KPI tiles cover all packaging.** Filters apply to the tables and the Excel; the strip says so. This avoids a KPI
    that silently changes meaning.
-6. **"Bought" window = the same 60 days as sales, by date,** capped at the last ledger date (shown on screen).
+6. **Bought vs used, when the window's sales can't be loaded:** the section says so and hides its table rather than show
+   numbers from a different window. Everything else still loads.
+10. **Option B on the Overall / Domestic / Import Review bar:** the bar keeps the product counts; only the sign-off box
+    shows the total including packaging, so the bar's progress still means products.
 7. **"% of goods" uses the Overall goods-equivalent rate,** the same for domestic and import SKUs.
 8. **Shared components get opt-in props** (see "What was built"), never a changed default.
 9. **The "every grantable tab" count test set to 61**, the real count. It already failed on `main` (expects 55, gets 60).
 
 ## Skipped (would need a rule broken)
+- **Real "Used" numbers for Bought vs used (2 Oct – 30 Nov):** need one live BigQuery read, which is not allowed in
+  local checks. The code path is tested on the fixture; one read (about 38 MB) would fill the numbers.
 - **Live browser before/after of Channel-wise P&L numbers:** needs live BigQuery. Covered instead by 0 changed lines in
   every Channel-wise P&L file.
 - **Real `pc_review_*` tables:** mock store only, as instructed.
@@ -212,9 +253,12 @@ Phone 430: [top](packaging-tab/phone-430-1-top.png) · [bought vs used](packagin
 Packaging-only user (mock): [1366](packaging-tab/member-1366-packaging-only.png)
 
 ## Open questions
-1. **Sign-off:** should packaging items block it (A / B above)?
-2. **Import BOMs:** which packaging lines does Frido actually buy for imported products (see "Import products")?
-3. **Phone KPI subtitles** are cut with "…" at 360–430 px. Keep them, or use shorter phone wording?
+1. **Allow one BigQuery read** (about 38 MB) to fill the real "Used" numbers for 2 Oct – 30 Nov in this report?
+2. **Import BOMs:** for the 20 packaging SKUs never bought in the packaging ledger (registration card, thank-you card,
+   Polybag 6x15 and others), are they added by Frido (keep them, find where they are booked) or vendor packing (take
+   them off the import BOMs)?
+3. **New BigQuery query in production:** "units sold in the window" adds one query of about 38 MB, cached 6 hours per
+   window. OK?
 
 ## NavAI
 No connector code change. `docs/NAVAI_PRODUCT_COST_ACCESS.md` and `test-page-access.mjs` are updated; there is no

@@ -13,6 +13,7 @@ const call = (b, o = {}) => run({ source: 'packaging', startMonth: '2026-05', en
 beforeAll(async () => {
   const pc = await import('../../api/product-cost.js')
   pc.bqSource.load = async () => bq
+  pc.bqSource.loadRange = async () => bq.range
   run = pc.runProductCost
   store = memStore()
 })
@@ -45,12 +46,28 @@ describe('Packaging summary', () => {
     const txt = JSON.stringify(await call({}))
     for (const n of ['Zeta Gel Heel Cushion', 'Omega Lumbar Belt', 'Kappa Chair']) expect(txt).not.toContain(n)
   })
-  it('bought vs used over the same 60 days; sales with no BOM reported', async () => {
+  it('bought vs used: one 60-day window ending at the last packaging purchase, both sides', async () => {
     const d = await call({})
-    const mail = d.boughtUsed.find(x => x.k === 'FR-MAIL-PKG')
-    expect(mail).toMatchObject({ used: 100 + 20, bought: 1000 }) // June purchases (dated ≥ 1 Jun) vs 120 units × 1
-    expect(d.window.salesFrom).toBe('2026-06-01')
-    expect(d.coverage).toMatchObject({ noBomUnits: 5, noBomRev: 20000 })
+    expect(d.window).toEqual({ from: '2026-04-27', to: '2026-06-25', days: 60, salesLoaded: true })
+    // Used = units sold in the window × BOM qty (80 heel pads + 15 belts, 1 mailer each); Bought = mailers bought in it.
+    expect(d.boughtUsed.find(x => x.k === 'FR-MAIL-PKG')).toMatchObject({ used: 95, bought: 2000 })
+    expect(d.boughtUsed.find(x => x.k === 'FR-HEEL-BOX-PKG')).toMatchObject({ used: 30, bought: 200 }) // the re-booking is left out
+    expect(d.coverage).toMatchObject({ noBomUnits: 4, noBomRev: 16000 })
+  })
+  it('units sold in the window not loadable → null, the section says so, nothing else changes', async () => {
+    const pc = await import('../../api/product-cost.js')
+    const { computePackagingTab } = await import('../../api/_packagingTab.js')
+    const keep = pc.bqSource.loadRange
+    pc.bqSource.loadRange = async () => { throw new Error('bq down') }
+    expect(await pc.salesInWindow({ from: '2020-01-01', to: '2020-02-29' })).toBeNull()
+    pc.bqSource.loadRange = keep
+    const base = { packagingRaw: tables.purchase_ledger_packaging, pkgMaster: tables.packaging_sku_master, bom: tables.packaging_bom, mapping: bq.mapping,
+      itemMaster: new Map(bq.items.map(r => [r.sku_key, r])), sales60: new Map(bq.sales.map(r => [r.sku_key, r])), startMonth: '2026-05', endMonth: '2026-06', win: { from: '2026-04-27', to: '2026-06-25' } }
+    const off = computePackagingTab({ ...base, salesWin: null }), on = computePackagingTab({ ...base, salesWin: new Map(bq.range.map(r => [r.sku_key, r])) })
+    expect(off.window.salesLoaded).toBe(false)
+    expect(off.boughtUsed).toEqual([])
+    expect(off.kpis).toEqual(on.kpis)
+    expect(off.materials).toEqual(on.materials)
   })
   it('vendors and same item from 2+ vendors at rates > 5% apart', async () => {
     const d = await call({})
@@ -90,9 +107,34 @@ describe('Packaging review (mock store)', () => {
     expect(store.db.ap.map(a => a.sku)).toContain('PKG:FR-MAIL-PKG')
     const after = (await call({})).review
     expect(after.counts.approved).toBe(before.counts.approved + 1)
-    expect(after.signoffCounts).toEqual(before.signoffCounts)
+    // option B: the month's sign-off count moves by this packaging item only; the product part is unchanged
+    expect(after.signoffCounts.pkgOpen).toBe(before.signoffCounts.pkgOpen - 1)
+    expect(after.signoffCounts.open - after.signoffCounts.pkgOpen).toBe(before.signoffCounts.open - before.signoffCounts.pkgOpen)
     const prodQ = (await run({ source: 'overall', action: 'review', month: '2026-06', startMonth: '2026-05', endMonth: '2026-06' }, client, { ...admin, store })).json
     expect(prodQ.queue.some(x => x.k.startsWith('PKG:'))).toBe(false)
+  })
+  it('sign-off (option B): open packaging items count while the month is not signed; a signed month stays as it is', async () => {
+    const s3 = memStore()
+    const as = (who, b) => run({ source: 'overall', startMonth: '2026-05', endMonth: '2026-06', ...b }, client, { isAdmin: who === 'admin', isReviewer: true, user: { id: null, email: `${who}@local` }, store: s3 }).then(r => r)
+    const pkgOpen = (await run({ source: 'packaging', startMonth: '2026-05', endMonth: '2026-06' }, client, { ...admin, store: s3 })).json.review.counts.open
+    expect(pkgOpen).toBeGreaterThan(0)
+    const sum = (await as('admin', {})).json.review.signoffCounts
+    expect(sum.pkgOpen).toBe(pkgOpen)
+    expect(sum.open).toBe((await as('admin', {})).json.review.counts.open + pkgOpen)
+    // not signed: a non-admin reviewer is blocked while packaging items are open; an admin needs a note
+    const r1 = await as('member', { action: 'signoff', month: '2026-06' })
+    expect(r1.status).toBe(403); expect(r1.json.error).toMatch(/packaging/)
+    expect((await as('admin', { action: 'signoff', month: '2026-06' })).status).toBe(400)
+    const ok = await as('admin', { action: 'signoff', month: '2026-06', note: 'signed with open items' })
+    expect(ok.status).toBe(200)
+    expect(s3.db.so[0].open_items).toBe(sum.open)
+    expect(Object.keys(s3.db.so[0].snapshot)).toEqual(['overall', 'domestic', 'import'])
+    // signed: stays signed, not re-opened; packaging no longer counts for it; signing again is refused
+    const signed = JSON.stringify(s3.db.so)
+    expect((await as('admin', {})).json.review.signoffCounts.pkgOpen).toBe(0)
+    expect((await run({ source: 'packaging', startMonth: '2026-05', endMonth: '2026-06' }, client, { ...admin, store: s3 })).json.review.signoffCounts.pkgOpen).toBe(0)
+    expect((await as('admin', { action: 'signoff', month: '2026-06', note: 'again' })).status).toBe(409)
+    expect(JSON.stringify(s3.db.so)).toBe(signed)
   })
   it('sign-off from the Packaging tab runs exactly as from Overall', async () => {
     const r = await call({ action: 'signoff', month: '2026-06', note: 'test note' })

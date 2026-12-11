@@ -154,6 +154,12 @@ describe('route: review, adjust, approve, sign off, re-open', () => {
     const open = before.json.queue.filter(x => x.status === 'open').map(x => x.k)
     expect((await call({ action: 'signoff', month: '2026-10' })).status).toBe(open.length ? 403 : 200)
     await call({ action: 'approve', month: '2026-10', skus: open })
+    // Option B (2026-12-11): open packaging "to review" items count too, until the month is signed off.
+    const pkgOpen = (await call({ source: 'packaging', action: 'review', month: '2026-10' })).json.queue.filter(x => x.status === 'open' && x.tier === 'check').map(x => x.k)
+    if (pkgOpen.length) {
+      expect((await call({ action: 'signoff', month: '2026-10' })).status).toBe(403)
+      await call({ source: 'packaging', action: 'approve', month: '2026-10', skus: pkgOpen })
+    }
     const so = await call({ action: 'signoff', month: '2026-10' })
     expect(so.status).toBe(200)
     expect(store.db.so[0].snapshot.domestic['FR-P1']).toBeGreaterThan(0)
@@ -169,7 +175,8 @@ describe('route: review, adjust, approve, sign off, re-open', () => {
     expect((await call({ action: 'reopen', month: '2026-10', reason: 'redo' }, admin)).status).toBe(200)
     expect((await call({ action: 'signoff', month: '2026-10' }, admin)).status).toBe(400)
     expect((await call({ action: 'signoff', month: '2026-10', note: 'box price confirmed by accounts' }, admin)).status).toBe(200)
-    expect(store.db.so.at(-1)).toMatchObject({ open_items: 1, signed_by_email: 'admin@x' })
+    expect(store.db.so.at(-1)).toMatchObject({ signed_by_email: 'admin@x' })
+    expect(store.db.so.at(-1).open_items).toBe(2) // FR-P1 (changed by the override) + its packaging FR-P1-PKG (overridden → to review)
   })
 })
 

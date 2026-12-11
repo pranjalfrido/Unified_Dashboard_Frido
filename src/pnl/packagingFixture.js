@@ -53,6 +53,8 @@ export const bq = {
   ],
   sales: [{ sku_key: 'FR-HP1', qty: 100, revenue: 50000, qty30: 50, revenue30: 25000 }, { sku_key: 'FR-BT1', qty: 20, revenue: 9000, qty30: 10, revenue30: 4500 }, { sku_key: 'FR-CH1', qty: 5, revenue: 20000, qty30: 2, revenue30: 8000 }],
   salesWindowStart: '2026-06-01',
+  // Units sold in the bought-vs-used window (27 Apr – 25 Jun: the 60 days ending at the last packaging purchase).
+  range: [{ sku_key: 'FR-HP1', qty: 80, revenue: 40000 }, { sku_key: 'FR-BT1', qty: 15, revenue: 6750 }, { sku_key: 'FR-CH1', qty: 4, revenue: 16000 }],
 }
 // Supabase select chain (select / order / gte / lte / eq / range) over `tables`.
 export const client = {

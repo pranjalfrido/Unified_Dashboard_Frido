@@ -631,7 +631,7 @@ function PackagingPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, o
     const sel = p.f[key]
     return { key, label, noun, multi: true, options: opts.map(v => ({ value: v })), selected: sel, set: sel.length > 0, summary: sel.length ? sumOf(sel) : 'All', onApply: v => p.setFilter(key, v || []) }
   })
-  const tiles = packagingTiles(d)
+  const tiles = packagingTiles(d, { phone: true })
   const ms = mq.trim().toLowerCase()
   const mats = ms ? x.materials.filter(m => `${m.sku} ${m.name || ''} ${m.type || ''}`.toLowerCase().includes(ms)) : x.materials
   const ps = pq.trim().toLowerCase()
@@ -695,7 +695,7 @@ function PackagingPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, o
       </Card>
       <Card id="pkg-bought-used" title="Bought vs used" sub={windowText(d)}>
         <div style={{ fontSize: 12.5, color: AMBER_INK, background: AMBER_BG, borderRadius: 10, padding: '8px 10px' }}>{noBomText(d)}</div>
-        <BoughtUsedTable phone rows={x.boughtUsed} onRow={r => setSheet(r.k)} />
+        {d.window?.salesLoaded !== false && <BoughtUsedTable phone rows={x.boughtUsed} onRow={r => setSheet(r.k)} />}
       </Card>
       <Card id="pkg-vendors" title="Vendor spend" sub={`${x.multiVendor.filter(m => m.flag).length} items bought from 2+ vendors at rates > 5% apart`}>
         <VendorsTable phone rows={x.vendors} maxHeight={320} />

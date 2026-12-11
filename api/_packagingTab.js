@@ -2,7 +2,20 @@
 // One packaging rate logic: everything here goes through the existing prepareLines / monthly / rateSeries /
 // packagingContext (api/_productCostCalc.js), the same calls Overall / Domestic / Import make — packaging-ledger weighted
 // rate carried forward → packaging_sku_master cost → missing; the BOM's cost override is never read.
-import { buildResolver, prepareLines, packagingContext, correctedDate, monthOf, addMonths, monthsBetween, skuKey } from './_productCostCalc.js'
+import { buildResolver, prepareLines, packagingContext, correctedDate, monthOf, addMonths, addDays, monthsBetween, skuKey } from './_productCostCalc.js'
+
+// Bought vs used window (Suraj, review 11 Dec): both sides on the same 60 days, ending at the last packaging-ledger date
+// (corrected, Purchase lines). Returns { from, to } (inclusive) or null when the ledger is empty.
+export const BU_DAYS = 60
+export function boughtUsedWindow(packagingRaw, fixAt = null) {
+  let to = null
+  for (const r of packagingRaw) {
+    if (String(r.voucher_type || '').trim() !== 'Purchase' || !(Number(r.quantity) > 0)) continue
+    const d = correctedDate(r.date, r.inserted_at, fixAt)
+    if (d && (!to || d > to)) to = d
+  }
+  return to ? { from: addDays(to, -(BU_DAYS - 1)), to } : null
+}
 
 const r2 = x => (x == null || !Number.isFinite(x) ? null : Math.round(x * 100) / 100)
 const r4 = x => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10000) / 10000)
@@ -17,7 +30,9 @@ export const PKG_GAP_KEYS = ['unmappedPackaging', 'noBom', 'pkgNoCost', 'pkgNotI
 export const pkgGapsOf = gaps => Object.fromEntries(PKG_GAP_KEYS.filter(k => Array.isArray(gaps?.[k])).map(k => [k, k === 'debitReversals' ? gaps[k].filter(x => x.ledger === 'packaging') : gaps[k]]))
 
 // overallRows: the Overall calculation's rows for endMonth (goods-equivalent rate per SKU, and its packaging ₹ to cross-check).
-export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, itemMaster, sales60, sales60From, startMonth, endMonth, fixAt = null, adj = null, overallRows = [], today = new Date().toISOString().slice(0, 10) }) {
+// salesWin: Map(SKU key → { qty, revenue }) of units sold inside win (the bought-vs-used window), or null when they could
+// not be loaded (the section then says so; nothing else depends on it).
+export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, itemMaster, sales60, startMonth, endMonth, fixAt = null, adj = null, overallRows = [], win = null, salesWin = null }) {
   const pkgMasterByKey = new Map(pkgMaster.map(p => [skuKey(p.packaging_sku), p]))
   const resolver = buildResolver(mapping, new Set(pkgMasterByKey.keys()))
   const pkg = prepareLines(packagingRaw, resolver, 'packaging', fixAt, { reviewExclude: adj?.exclude })
@@ -99,23 +114,25 @@ export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, ite
       for (const l of p.lines) if (l.basis === 'master' && l.cost != null) { masterUsage += l.cost * l.qty * u; masterOnlySkus.add(l.pkgKey) }
     }
   }
-  let noBomUnits = 0, noBomRev = 0, rev = 0
-  for (const [k, s] of sales60) {
+  for (const [k, s] of sales60) if ((itemMaster.get(k)?.category || '').toLowerCase() !== 'packaging') uAll += s.qty || 0
+  // Sales with no packaging BOM, in the bought-vs-used window (they are not in "Used").
+  let noBomUnits = 0, noBomRev = 0, rev = 0, winUnits = 0
+  for (const [k, s] of salesWin || []) {
     if ((itemMaster.get(k)?.category || '').toLowerCase() === 'packaging') continue
-    uAll += s.qty || 0; rev += s.revenue || 0
+    winUnits += s.qty || 0; rev += s.revenue || 0
     if (!bomByKey.has(k)) { noBomUnits += s.qty || 0; noBomRev += s.revenue || 0 }
   }
   // Packaging ₹ per unit sold and as a share of goods cost (sold SKUs with a BOM and a goods rate; sales-weighted).
   let packOfGoodsNum = 0
   for (const x of products) if (x.u60 > 0 && x.goods > 0) packOfGoodsNum += x.pack * x.u60
 
-  // ── Bought vs used: 60-day sales × BOM qty vs packaging bought on the same days ──
+  // ── Bought vs used: units sold in the window × BOM qty vs packaging bought on the same days ──
   const usedQty = new Map()
-  for (const [code, ls] of bomByKey) { const u = sales60.get(code)?.qty || 0; if (!u) continue; for (const l of ls) usedQty.set(l.pkgKey, (usedQty.get(l.pkgKey) || 0) + u * l.qty) }
+  for (const [code, ls] of bomByKey) { const u = salesWin?.get(code)?.qty || 0; if (!u) continue; for (const l of ls) usedQty.set(l.pkgKey, (usedQty.get(l.pkgKey) || 0) + u * l.qty) }
   const boughtQty = new Map()
   const lastLedgerDate = pkg.lines.map(l => l.date).sort().at(-1) || null
-  for (const l of pkg.lines) if (l.date >= sales60From && l.date <= today) boughtQty.set(l.key, (boughtQty.get(l.key) || 0) + l.qty)
-  const boughtUsed = [...new Set([...usedQty.keys(), ...boughtQty.keys()])].map(k => {
+  if (win) for (const l of pkg.lines) if (l.date >= win.from && l.date <= win.to) boughtQty.set(l.key, (boughtQty.get(l.key) || 0) + l.qty)
+  const boughtUsed = !salesWin ? [] : [...new Set([...usedQty.keys(), ...boughtQty.keys()])].map(k => {
     const used = usedQty.get(k) || 0, bought = boughtQty.get(k) || 0
     return { k, sku: pkgMasterByKey.get(k)?.packaging_sku || k, type: pkgMasterByKey.get(k)?.packaging_type || null, name: pkgMasterByKey.get(k)?.packaging_name || null, used: r2(used), bought: r2(bought), diff: r2(bought - used), pct: used > 0 ? r4((bought - used) / used) : null }
   }).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))
@@ -158,8 +175,9 @@ export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, ite
     source: 'packaging', range, startMonth, endMonth, latestDataMonth: lastLedgerDate ? monthOf(lastLedgerDate) : null, lastLedgerDate,
     kpis, spendByMonth, leftOut: leftOut.map(x => ({ why: x.why, date: x.date, vendor: x.vendor, voucher: x.voucher, name: x.name, sku: x.sku || null, qty: x.qty, value: r2(x.value) })),
     materials, trends, products, bomSets, boughtUsed, vendors, multiVendor,
-    window: { salesFrom: sales60From, salesTo: today, boughtFrom: sales60From, boughtTo: lastLedgerDate && lastLedgerDate < today ? lastLedgerDate : today },
-    coverage: { noBomUnits, noBomRev: Math.round(noBomRev), unitsSold: uAll, revenue: Math.round(rev) },
+    // One window for both sides of Bought vs used. salesLoaded false = units sold in it could not be read.
+    window: win ? { from: win.from, to: win.to, days: BU_DAYS, salesLoaded: !!salesWin } : null,
+    coverage: { noBomUnits, noBomRev: Math.round(noBomRev), unitsSold: winUnits, revenue: Math.round(rev) },
     filters: { types: [...new Set(materials.map(x => x.type).filter(Boolean))].sort(), vendors: [...new Set(materials.flatMap(x => x.vendors))].sort() },
     // Internals for the drill-down and the review queue (never sent).
     _detail: { lines: pkg.lines, reviewExcluded: pkg.reviewExcluded, pkgCost, pkgSeries, bomByKey, packagingFor, pkgMasterByKey, itemMaster, sales60 },

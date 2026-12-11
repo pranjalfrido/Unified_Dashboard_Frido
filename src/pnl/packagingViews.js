@@ -44,9 +44,19 @@ export const moversOf = (materials, n = 8) => {
   return { up: [...moved].filter(m => m.chg > 0).sort((a, b) => b.chg - a.chg).slice(0, n), down: [...moved].filter(m => m.chg < 0).sort((a, b) => a.chg - b.chg).slice(0, n), n: moved.length }
 }
 
-// KPI tiles (laptop KpiTiles shape; the phone shows the same five as 2-column tiles).
-export function packagingTiles(d) {
+// KPI tiles (laptop KpiTiles shape; the phone shows the same five as 2-column tiles with short wording that fits 360 px).
+export function packagingTiles(d, { phone = false } = {}) {
   const k = d.kpis, range = `${monthLabel(d.startMonth)} – ${monthLabel(d.endMonth)}`
+  if (phone) {
+    const short = `${monthLabel(d.startMonth).split(' ')[0]}–${monthLabel(d.endMonth).split(' ')[0]}`
+    return [
+      { key: 'spend', label: 'Spend', value: total(k.spend), sub: short },
+      { key: 'perUnit', label: 'Per unit sold', value: unit(k.perUnit), sub: 'last 60 days' },
+      { key: 'ofGoods', label: '% of goods', value: pctTxt(k.ofGoods), sub: 'sales-weighted' },
+      { key: 'skusBought', label: 'SKUs bought', value: k.skusBought.toLocaleString('en-IN'), sub: short },
+      { key: 'master', label: 'Master-priced', value: total(k.masterUsage60), sub: `${k.masterOnlySkus} SKUs · 60 days` },
+    ]
+  }
   return [
     { key: 'spend', label: 'Packaging spend', value: total(k.spend), sub: `${range} · ${(k.ledgerLines - k.leftOutLines).toLocaleString('en-IN')} lines`, title: `Every packaging-ledger purchase in the period (₹${Math.round(k.ledgerTotal).toLocaleString('en-IN')}) less ${k.leftOutLines} line(s) the rules leave out (₹${Math.round(k.leftOutValue).toLocaleString('en-IN')}). Not mapped to a packaging SKU: ${total(k.spendUnmapped)}.` },
     { key: 'perUnit', label: 'Packaging / unit sold', value: unit(k.perUnit), sub: `last 60 days · ${pctTxt(k.unitsSold ? k.unitsWithBom / k.unitsSold : null, 0)} of units have a BOM`, title: `Packaging ₹ per unit (${monthLabel(d.endMonth)} rates), weighted by units sold in the last 60 days, SKUs with a packaging BOM.` },
@@ -74,7 +84,7 @@ export function packagingWorkbook({ d, materials, products, subRows, view, bough
   add(view === 'sub' ? 'Cost by sub-category' : 'Cost by SKU', view === 'sub'
     ? subRows.map(s => ({ Category: s.cat, 'Sub-category': s.sub, SKUs: s.n, 'Packaging ₹ / unit': s.pack, 'Packaging % of goods': s.share, 'Units sold 60d': s.u60, 'SKUs > 30%': s.flagged, Components: s.set != null ? componentsText(d.bomSets[s.set], matBy) : `${s.sets} different BOMs` }))
     : products.map(p => ({ SKU: p.k, Category: p.cat, 'Sub-category': p.sub, 'Packaging ₹ / unit': p.pack, 'Goods rate ₹': p.goods, 'Packaging % of goods': p.share, 'Units sold 60d': p.u60, 'Over 30%': p.share > 0.3 ? 'Yes' : '', Components: componentsText(d.bomSets[p.set], matBy) })))
-  add('Bought vs used', boughtUsed.map(x => ({ 'Packaging SKU': x.sku, Type: x.type, Name: x.name, 'Used (BOM × units sold)': x.used, 'Bought': x.bought, Difference: x.diff, 'Difference %': x.pct, Window: `sales ${d.window.salesFrom}…${d.window.salesTo}; purchases ${d.window.boughtFrom}…${d.window.boughtTo}` })))
+  add('Bought vs used', boughtUsed.map(x => ({ 'Packaging SKU': x.sku, Type: x.type, Name: x.name, 'Used (BOM × units sold)': x.used, 'Bought': x.bought, Difference: x.diff, 'Difference %': x.pct, Window: d.window ? `${d.window.from} to ${d.window.to}` : '' })))
   add('Vendor spend', vendors.map(v => ({ Vendor: v.vendor, 'Value ₹': v.value, Share: v.share, Lines: v.lines, 'Packaging SKUs': v.skus })))
   add('Same item 2+ vendors', multiVendor.flatMap(x => x.vendors.map(v => ({ 'Packaging SKU': x.sku, Name: x.name, Vendor: v.vendor, Qty: v.qty, 'Rate ₹': v.rate, 'Value ₹': v.value, 'Max ÷ min rate − 1': x.gap, 'Paid above the lowest rate ₹': x.extra }))))
   return wb
