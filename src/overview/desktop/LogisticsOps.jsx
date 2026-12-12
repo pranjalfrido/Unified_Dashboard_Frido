@@ -3,6 +3,7 @@ import { fmtDateRangeHuman } from '../../responsive/format.js'
 import { deliveryHealth } from './logisticsData.js'
 import { logisticsMetrics } from '../overviewMetrics.js'
 import { CT2_CSS } from './ChannelsTable.jsx'
+import Info, { INFO_CSS } from './InfoTip.jsx'
 import { DESKTOP_METRIC_TARGETS, desktopStatus } from '../../config/metricTargets.js'
 
 const CSS = `
@@ -25,6 +26,8 @@ const CSS = `
 .lo2 .sla .mt{height:6px;border-radius:4px;background:#eef2f0;margin:5px 0 3px;overflow:hidden}.lo2 .sla .mt i{display:block;height:100%;background:#1f5a3d;border-radius:4px}.lo2 .sla .xy{font-size:11px;color:#76807b}
 .lo2 .note{font-size:11.5px;color:#76807b;margin:10px 0 0}
 `
+const NDR_INFO = 'Shipments that had a non-delivery report: out for delivery at least once and not delivered on the first attempt, divided by all shipments. Same number as the Total row of NDR Analysis on the Logistics page.'
+const NDR_RES_INFO = 'Of the shipments with an NDR, the share that was delivered in the end (the Logistics page shows this as →DEL %). The rest were returned or are still open.'
 const pct = v => (v == null ? '—' : `${v.toFixed(1)}%`)
 const days = v => (v == null ? '—' : `${v.toFixed(1)}d`)
 const target = key => {
@@ -34,9 +37,9 @@ const target = key => {
 }
 
 // matured=false: the shipments are still on their way, so no colour and no target judgement - the tile only says so.
-function Tile({ v, key2, label, matured, sub }) {
+function Tile({ v, key2, label, matured, sub, info }) {
   const st = matured ? desktopStatus(key2, parseFloat(v)) : null
-  return <div className={`t ${st || (matured ? '' : 'imm')}`}><div className="k">{label}</div><div className="v">{v}</div><div className="s">{matured ? (sub || target(key2)) : 'not matured yet'}</div></div>
+  return <div className={`t ${st || (matured ? '' : 'imm')}`}><div className="k">{label}{info && <> <Info text={info} label={`What is ${label}?`} /></>}</div><div className="v">{v}</div><div className="s">{matured ? (sub || target(key2)) : 'not matured yet'}</div></div>
 }
 const Sla = ({ label, p, x, y }) => (
   <div className="sla"><div className="top"><span>{label}</span><b>{pct(p)}</b></div><div className="mt"><i style={{ width: `${Math.max(0, Math.min(100, p || 0))}%` }} /></div><div className="xy">{y > 0 ? `${fmtN(x)} of ${fmtN(y)}` : '—'}</div></div>
@@ -55,7 +58,7 @@ export default function LogisticsOps({ fwd, rev }) {
   const noSla = logisticsData?.kpis?.avg_sla == null
   return (
     <>
-      <style>{CT2_CSS}{CSS}</style>
+      <style>{CT2_CSS}{INFO_CSS}{CSS}</style>
       <div className="ov-sec"><h2>Logistics & ops</h2><div className="ln" /></div>
       <section className="ct2 lo2" aria-label="Logistics and ops">
         <div className="ct2-h">
@@ -71,8 +74,8 @@ export default function LogisticsOps({ fwd, rev }) {
               <Tile label="SLA breach %" v={pct(T.slaBreachPct)} key2="slaBreachPct" matured={matured} sub={noSla ? 'No SLA data for this range' : undefined} />
               <Tile label="First attempt %" v={pct(T.fasr)} key2="fasr" matured={matured} />
               <Tile label="Reattempt %" v={pct(T.rasr)} key2="rasr" matured={matured} />
-              <Tile label="NDR %" v={pct(T.ndrPct)} key2="ndrPct" matured={matured} />
-              <Tile label="NDR resolved %" v={pct(T.ndrResolvedPct)} key2="ndrResolvedPct" matured={matured} />
+              <Tile label="NDR %" v={pct(T.ndrPct)} key2="ndrPct" matured={matured} info={NDR_INFO} />
+              <Tile label="NDR resolved %" v={pct(T.ndrResolvedPct)} key2="ndrResolvedPct" matured={matured} info={NDR_RES_INFO} />
             </div>
             <h4>Where shipments ended up</h4>
             <div className="bar" role="img" aria-label="Shipment outcomes">{parts.map(p => p.n > 0 && <i key={p.key} style={{ width: `${p.n / total * 100}%`, background: p.color }} title={`${p.label} ${fmtN(p.n)}`} />)}</div>

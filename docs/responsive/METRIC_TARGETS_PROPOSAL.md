@@ -16,8 +16,8 @@ Read-only proposal. Nothing was changed in the repo. **You approve, then Claude 
 | Zero-attempt RTO % | 0.7% | 0.7% | 0.7% | 0.70% |
 | First-attempt delivery (FASR) | 84.4% | 85.2% | 81.4% | 84.8% |
 | Reattempt success (RASR) | 8.3% | 8.0% | 8.9% | — |
-| NDR % | 12.3% | 12.0% | 14.5% | 12.15% |
-| NDR resolved % | 67.3% | 66.0% | 61.1% | 66.65% |
+| NDR % (Logistics-page definition, 13 Dec) | 16.6% | 16.1% | 21.7% | 18.15% (Sep–Nov mean) |
+| NDR resolved % (Logistics-page definition, 13 Dec) | 53.7% | 53.3% | 42.9% | 49.96% (Sep–Nov mean) |
 | Repeat rate (D2C) | 31.4% | 32.1% | 30.6% | 31.4% (3 months) |
 
 *Nov logistics = window 27 Oct – 26 Nov, as the dashboard shows it.
@@ -42,8 +42,8 @@ Read-only proposal. Nothing was changed in the repo. **You approve, then Claude 
 | `zRtoPct` | lower | 0.77 / 0.88 | **0.8 / 0.9** | Very stable; tight by design |
 | `fasr` | higher | 83.28 / 81.00 | **83.5 / 81** | |
 | `rasr` | — | — | **null** | No clear "good" direction: a high value can mean more failed first attempts |
-| `ndrPct` | lower | 13.37 / 15.19 | **13.5 / 15** | |
-| `ndrResolvedPct` | higher | 63.32 / 58.31 | **63.5 / 58.5** | |
+| `ndrPct` | lower | 19.97 / 22.69 | **20 / 22.5** | Logistics-page definition (NDR shipments ÷ total shipments), read-only SELECTs 13 Dec 2026, forward shipments, calendar Sep/Oct/Nov. Replaces 13.5 / 15 (attempts-based definition) |
+| `ndrResolvedPct` | higher | 44.96 / 37.46 | **45 / 37.5** | NDR shipments later delivered ÷ NDR shipments (page's →DEL %), failure-share rule. Replaces 63.5 / 58.5 |
 | `repeatRate` | higher | 28.23 / 23.52 | **28 / 23.5** | |
 | `stockoutRiskSkus` | lower | — | **amber 200 / red 250** | Red from ALERT_RULES.fleetStockoutSkus. Amber (80% of red) is a judgment call; no history exists |
 | `deadStockUnits` | lower | — | **null** | No history and no approved rule. Set after the Historical inventory page ships |
@@ -73,3 +73,6 @@ Re-run the baselines and bands with a script, and every computed value in the ta
 - 1–30 Sep 2026
 - 1–31 Oct 2026
 - 1–30 Nov 2026 (logistics block: 27 Oct – 26 Nov)
+
+## NDR definition change (13 Dec 2026)
+The Overview used `ndr_count ÷ attempts` (ofd_attempts ≥ 2) while the Logistics page's NDR Analysis uses shipments with an NDR (≥ 1 attempt and not delivered on the first attempt) ÷ total shipments. The Overview now shows the page's number. Monthly values (forward, whole business): Sep 38,023 of 2,28,645 = 16.6% (resolved 20,436 = 53.7%); Oct 36,701 of 2,28,008 = 16.1% (53.3%); Nov 45,643 of 2,10,091 = 21.7% (42.9%). The mean of the three months is the baseline (pooled NDR is 18.05%). November is high, so it lifts the baseline.

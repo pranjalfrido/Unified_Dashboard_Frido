@@ -4,10 +4,20 @@ import { logisticsMetrics } from '../overviewMetrics.js'
 
 const OUTCOMES = [['delivered', 'Delivered', '#1f5a3d'], ['in_transit', 'In transit', '#9cc4ad'], ['pickup_pending', 'Pickup pending', '#cfd8d3'], ['rto', 'RTO', '#c0392b'], ['cancelled', 'Cancelled', '#d99a1c'], ['lost_damaged', 'Lost / damaged', '#7a3b8f']]
 
+// NDR exactly as the Logistics page's "NDR - Courier-wise Breakdown" Total row: shipments with an NDR (attempted and not delivered on
+// the first attempt) / total shipments; resolved = those NDR shipments later delivered (the page's "→DEL %"). Summed over all rows.
+export function pageNdr(data) {
+  const rows = data?.ndrByCourier || []
+  let total = 0, ndr = 0, del = 0
+  rows.forEach(r => { total += r.total_shipments || 0; ndr += r.ndr_count || 0; del += r.ndr_del || 0 })
+  return { total, ndr, del, pct: rows.length && total > 0 ? ndr / total * 100 : null, resolvedPct: rows.length && ndr > 0 ? del / ndr * 100 : null }
+}
+
 export function deliveryHealth(data) {
   const k = data?.kpis || {}
   const m = logisticsMetrics(data)
   const total = m.lTotal
+  const ndr = pageNdr(data)
   const parts = OUTCOMES.map(([key, label, color]) => ({ key, label, color, n: parseInt(k[key]) || 0 }))
   const other = Math.max(0, total - parts.reduce((s, p) => s + p.n, 0))
   if (other > 0) parts.push({ key: 'other', label: 'Other', color: '#e6ebe8', n: other })
@@ -16,7 +26,7 @@ export function deliveryHealth(data) {
     tiles: {
       delPct: m.lDelPct, rtoPct: m.lRtoPct, zRtoPct: m.lZRtoPct,
       slaBreachPct: k.avg_sla == null ? null : m.lSlaPct, // the page shows "—" when the range has no SLA data
-      fasr: m.lFasr, rasr: m.lRasr, ndrPct: m.lNdrPct, ndrResolvedPct: m.lNdrResolvedPct,
+      fasr: m.lFasr, rasr: m.lRasr, ndrPct: ndr.pct, ndrResolvedPct: ndr.resolvedPct,
     },
   }
 }
@@ -28,5 +38,6 @@ export function deliveryHealth(data) {
 export const attentionLogistics = fwd => {
   if (!fwd?.matured || !fwd.data?.kpis) return null
   const m = logisticsMetrics(fwd.data)
-  return fwd.data.kpis.avg_sla == null ? { ...m, lSlaPct: null } : m
+  const ndr = pageNdr(fwd.data)
+  return { ...m, lSlaPct: fwd.data.kpis.avg_sla == null ? null : m.lSlaPct, lNdrPct: ndr.pct, lNdrResolvedPct: ndr.resolvedPct }
 }
