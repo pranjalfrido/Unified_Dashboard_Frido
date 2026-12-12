@@ -100,6 +100,7 @@ export default function LogisticsOps({ fwd, rev }) {
               </div>
               <div>
                 <div className="row"><b>Reverse (customer returns)</b><span /></div>
+                {!rev?.data && <div className="rvcap">{rev?.failed ? 'Reverse shipments could not be loaded.' : 'Loading reverse shipments…'}</div>}
                 {rev?.shown && <div className="rvcap">Reverse shipments · {fmtDateRangeHuman(rev.shown.start, rev.shown.end)}{rev.matured ? '' : ' · not matured'}</div>}
                 <div className="row"><span>RVP created → pickup</span><b>{days(m.lAvgRvpCreatedToPickup)}</b></div>
                 <div className="row"><span>RVP pickup → delivery</span><b>{days(m.lAvgRvpPickupToDelivery)}</b></div>

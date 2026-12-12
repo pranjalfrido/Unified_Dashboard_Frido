@@ -23,4 +23,10 @@ export function deliveryHealth(data) {
 
 // What the rest of the page may use: forward numbers only when they are for the matured window. Immature data (live call
 // unavailable, cached recent window shown) must never colour a tile or raise "delivery measures below target".
-export const attentionLogistics = fwd => (fwd?.matured && fwd.data?.kpis ? logisticsMetrics(fwd.data) : null)
+// SLA breach is blank on the Logistics page (and on the tile here) when the range has no SLA data (avg_sla null), so the
+// alert must not count it either.
+export const attentionLogistics = fwd => {
+  if (!fwd?.matured || !fwd.data?.kpis) return null
+  const m = logisticsMetrics(fwd.data)
+  return fwd.data.kpis.avg_sla == null ? { ...m, lSlaPct: null } : m
+}

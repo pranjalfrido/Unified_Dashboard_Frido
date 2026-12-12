@@ -32,5 +32,11 @@ describe('no alarms from immature data', () => {
     const l = attentionLogistics({ data: bad, matured: false, shown: { start: 'a', end: 'b' } })
     expect(l).toBe(null); expect(buildAttention({ logistics: l }).some(c => c.id === 'sla')).toBe(false)
   })
+  it('SLA breach with no SLA data (avg_sla null) is not counted by the alert, like the tile', () => {
+    const k = { total_shipments: 1000, delivered: 900, rto: 50, sla_breach: 150, avg_sla: null, delivered_1attempt: 800, total_ofd_attempts: 900 }
+    const l = attentionLogistics({ data: { kpis: k }, matured: true })
+    expect(l.lSlaPct).toBe(null); expect(buildAttention({ logistics: l }).some(c => c.id === 'sla')).toBe(false)
+    expect(attentionLogistics({ data: { kpis: { ...k, avg_sla: 4 } }, matured: true }).lSlaPct).toBeCloseTo(15)
+  })
   it('nothing loaded: no logistics input', () => { expect(attentionLogistics({ data: null, matured: false })).toBe(null) })
 })
