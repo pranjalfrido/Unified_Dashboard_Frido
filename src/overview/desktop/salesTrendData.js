@@ -55,7 +55,7 @@ export function tileDeltas({ totals, prev, rows, prevRows, k, partial, includeTo
     return {
       gross: pctChange(totals.gross, prev.totalRev), net: pctChange(totals.net, prev.netRevenueCalc), orders: pctChange(totals.orders, prev.nOrders),
       units: pctChange(totals.units, prev.totalQty), aov: pctChange(totals.aov, prev.blendedAOV), asp: pctChange(totals.asp, prev.blendedASP),
-      returns: pctChange(totals.returnPct, prev.totalReturnPct),
+      returns: totals.returnPct != null && prev.totalReturnPct != null ? totals.returnPct - prev.totalReturnPct : null, // percentage points
     }
   }
   const cg = sum(rows, r => r.revenue, k), pg = sum(prevRows, r => r.revenue, k)

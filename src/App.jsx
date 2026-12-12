@@ -103,7 +103,7 @@ import BusinessStateMobile from './overview/BusinessStateMobile.jsx'
 import { salesMetrics, trendRows, groupHeroTrend, logisticsMetrics, customerMetrics } from './overview/overviewMetrics.js'
 import { usePrevPeriod, prevRange } from './overview/usePrevPeriod.js'
 import { METRICS } from './overview/metricLabels.js'
-import { pctChange, fmtDateRange, fmtUpdated } from './responsive/format.js'
+import { pctChange, fmtDateRange, fmtDateRangeHuman, fmtUpdated } from './responsive/format.js'
 import MobileRankedList from './responsive/MobileRankedList.jsx'
 import { metricStatus } from './config/metricTargets.js'
 
@@ -3757,7 +3757,7 @@ function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, the
 // Phone sheet colours (docs/responsive/MOBILE_DESIGN_SYSTEM.md §1): one mobile palette whatever
 // desktop theme is stored. Keys are the subset of C that this picker reads.
 const DRP_MOBILE_THEME = { acc: C.m.green, acl: '#e9f3ed', bg: C.m.soft, border: C.m.line, border2: C.m.g4, card: '#fff', onAcc: '#fff', t1: C.m.ink, t2: C.m.ink, t3: C.m.muted }
-function DateRangePicker({ filters, setFilters, theme: themeProp = C, onRefresh, loading }) {
+function DateRangePicker({ filters, setFilters, theme: themeProp = C, onRefresh, loading, humanLabel = false }) {
   const isMobile = useIsMobile()
   const T = isMobile && themeProp === C ? DRP_MOBILE_THEME : themeProp
   const [open, setOpen] = useState(false)
@@ -3895,7 +3895,7 @@ function DateRangePicker({ filters, setFilters, theme: themeProp = C, onRefresh,
 
   const fmtShort = s => { if (!s) return '—'; const d = parseD(s); if (!d) return s; return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) }
   const displayLabel = filters.start && filters.end
-    ? (isMobile ? `${fmtShort(filters.start)} – ${fmtShort(filters.end)}` : `${fmtDisplay(filters.start)}  →  ${fmtDisplay(filters.end)}`)
+    ? (isMobile ? `${fmtShort(filters.start)} – ${fmtShort(filters.end)}` : humanLabel ? fmtDateRangeHuman(filters.start, filters.end) : `${fmtDisplay(filters.start)}  →  ${fmtDisplay(filters.end)}`)
     : 'Date range'
   // Phone page header (HEADER_MOBILE_PROMPT.md §3): short form in the mint pill: "Sep 2026" (a whole
   // month), "1–26 Oct" (one month), "28 Sep – 26 Oct", "Dec 25 – Jan 26". index.css shows it only there.
@@ -21755,7 +21755,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         {showDesktopHeader ? (
           <DesktopHeader title="Overview" asOf={data?.asOf} prev={prevRange(filters.start, filters.end)} onRefresh={onRefreshMain} loading={loading}
             live={<LivePill isAdmin={!!profile?.is_admin} />}
-            datePicker={<DateRangePicker filters={filters} setFilters={setFilters} />}
+            datePicker={<DateRangePicker filters={filters} setFilters={setFilters} humanLabel />}
             bell={<AlertsBell alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
         ) : <Topnav logCostCtrl={logCostCtrl} cnCtrl={cnCtrl} pcCtrl={pcCtrl} allowedTabs={allowedTabs} salesMenu={salesMenu} goToSalesSub={goToSalesSub} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} logisticsFilterUI={logisticsFilterUI} page={page} setPage={setPage} customerTab={customerTab} setCustomerTab={setCustomerTab} onCustRefresh={() => setCustRefresh(t => t + 1)} csRange={csRange} setCsRange={setCsRange} csExport={csExport} onCsRefresh={() => setCsRefresh(t => t + 1)} invTab={invTab} setInvTab={setInvTab} combinedAlerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} lFilters={lFilters} setLFilters={setLFilters} logisticsFilterOpts={logisticsFilterOpts} costFilters={costFilters} setCostFilters={setCostFilters} onRefresh={onRefreshMain} loading={loading} filters={filters} setFilters={setFilters} rawRows={rawRows} inventoryDateControl={inventoryDateControl} salesActiveTab={activeTab} setSalesActiveTab={setActiveTab} salesData={data} salesChannelView={salesChannelView} setSalesChannelView={setSalesChannelView} salesOfflineSub={salesOfflineSub} setSalesOfflineSub={setSalesOfflineSub} adsSelPlatform={adsSelPlatform} setAdsSelPlatform={setAdsSelPlatform} pnlActiveTab={pnlActiveTab} setPnlActiveTab={setPnlActiveTab} pnlAmzView={pnlAmzView} setPnlAmzView={setPnlAmzView} pnlOfflineSub={pnlOfflineSub} setPnlOfflineSub={setPnlOfflineSub} pnlD2cSubCh={pnlD2cSubCh} setPnlD2cSubCh={setPnlD2cSubCh} isAdmin={!!profile?.is_admin} canProductCost={canProductCost} alertsComputedAt={alertsComputedAt} onAlertNav={navAlert} userId={session?.user?.id} targetAlerts={targetAlerts} targetsAt={targetsAt} forceAlertsOpen={alertsOpenFromSW} onForceAlertsHandled={() => setAlertsOpenFromSW(false)} />}
         {fromAlert && (

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-const GAP = 12, MIN_W = 230, COLS = 5
+const GAP = 12, MIN_W = 200, COLS = 5
 const CSS = `
 .na{margin:0 0 20px}
 .na-h{display:flex;align-items:baseline;gap:10px;margin:0 0 10px}
@@ -14,7 +14,7 @@ const CSS = `
 .na-l{font-size:12.5px;color:#5d6762;line-height:1.4}
 .na-k{margin-top:auto;align-self:flex-end;font-size:12.5px;font-weight:600;color:#1f5a3d;text-decoration:none;background:none;border:0;cursor:pointer;padding:2px 0;font-family:inherit}
 .na-k:hover{text-decoration:underline}.na-k:focus-visible,.na-more:focus-visible{outline:2px solid #1f5a3d;outline-offset:2px;border-radius:4px}
-.na-more{margin-left:auto;font:inherit;font-size:12px;font-weight:600;color:#1f5a3d;background:#e6f0ea;border:0;border-radius:999px;padding:3px 10px;cursor:pointer}
+.na-more{font:inherit;font-size:12px;font-weight:600;color:#1f5a3d;background:#e6f0ea;border:0;border-radius:999px;padding:3px 10px;cursor:pointer}
 .na-more:hover{background:#d8e8df}
 `
 const EDGE = { bad: '#c0392b', warn: '#b7791f', good: '#1f8a4c' }
@@ -42,7 +42,7 @@ export default function NeedsAttention({ cards, onOpen }) {
       <style>{CSS}</style>
       <div className="na-h">
         <h2>Needs attention</h2><span>{cards.length} item{cards.length > 1 ? 's' : ''} · built from this page's numbers and targets</span>
-        {hidden > 0 && <button type="button" className="na-more" onClick={() => setOpen(true)} aria-expanded="false">+{hidden} more</button>}
+        {hidden > 0 && <button type="button" className="na-more" onClick={() => setOpen(true)} aria-expanded="false">Show all {cards.length}</button>}
         {open && cards.length > fit && <button type="button" className="na-more" onClick={() => setOpen(false)} aria-expanded="true">Show fewer</button>}
       </div>
       <div className="na-g" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>

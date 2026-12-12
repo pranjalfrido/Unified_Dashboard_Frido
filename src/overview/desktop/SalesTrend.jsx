@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { fmt, fmtN } from '../../utils.js'
+import { fmtCountCompact } from '../../responsive/format.js'
 import { pctChange, fmtDateRange } from '../../responsive/format.js'
-import { desktopStatus } from '../../config/metricTargets.js'
+import { deltaView } from './delta.js'
 import { prevRange, usePrevPeriod } from '../usePrevPeriod.js'
 import { salesMetrics } from '../overviewMetrics.js'
 import { todayIST, dailyRows, completeDays, prevSummary, tileDeltas, trendSeries, isWeekend, defaultGroupBy } from './salesTrendData.js'
 
-const G = '#1f5a3d', UP = '#1f8a4c', DN = '#c0392b'
+const G = '#1f5a3d'
+// Counts of 10 lakh or more use the short form so the tile value never clips (full number stays in the tooltip).
+const count = v => (v >= 1e6 ? fmtCountCompact(v) : fmtN(Math.round(v)))
 const rupees = v => `₹${Math.round(v).toLocaleString('en-IN')}`
 const SCOPE = 'All channels'
 
 const CSS = `
-.st{background:#fff;border:1px solid #e1e8e4;border-radius:16px;padding:18px 20px 14px;margin:0 0 20px;font-variant-numeric:tabular-nums}
+.st{background:#fff;border:1px solid #e1e8e4;border-radius:16px;padding:18px 20px 14px;margin:0;min-width:0;font-variant-numeric:tabular-nums}
 .st-h{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .st-h h3{margin:0;font-size:15px;font-weight:700;color:#18221d}.st-h h3 span{font-size:12px;font-weight:500;color:#76807b;margin-left:10px}
 .st-seg{margin-left:auto;display:inline-flex;background:#f1f4f2;border-radius:9px;padding:2px}
@@ -24,12 +27,12 @@ const CSS = `
 .st-t[aria-pressed=true]{background:linear-gradient(160deg,#dcebe2,#f2f8f4);border-color:rgba(31,90,61,.25);box-shadow:0 0 12px 1px rgba(31,90,61,.10)}
 .st-t[aria-pressed=true]:before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:#1f5a3d}
 .st-t.static{cursor:default}
-.st-l{font-size:11px;font-weight:600;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px}
-.st-l i{width:7px;height:7px;border-radius:50%;flex:none}
+.st-l{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st-v{font-size:19px;font-weight:700;color:#18221d;letter-spacing:-.01em;margin-top:4px;white-space:nowrap}
 .st-f{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto;min-height:20px}
-.st-d{font-size:11.5px;font-weight:700;white-space:nowrap}.st-d.mute{color:#9aa39e;font-weight:500}
+.st-d{font-size:11px;font-weight:700;white-space:nowrap;border-radius:999px;padding:1px 7px;line-height:17px}.st-d.up{background:#e3f3ea;color:#1f8a4c}.st-d.dn{background:#fbe5e2;color:#c0392b}.st-d.zero{background:#eef1ef;color:#76807b;font-weight:600}.st-d.mute{color:#9aa39e;font-weight:500;padding:1px 0}
 .st-chart{position:relative;width:100%}
+.st-c .st-t{padding:10px 8px 9px}.st-c .st-v{font-size:15px}.st-c .st-f svg{display:none}.st-c .st-tiles{gap:6px}
 .st-tip{position:absolute;pointer-events:none;background:#17211c;color:#fff;border-radius:10px;padding:9px 12px;font-size:11px;min-width:150px;z-index:5;box-shadow:0 8px 20px rgba(0,0,0,.2)}
 .st-tip b{display:block;font-size:14px;margin:2px 0 3px}.st-tip .m{color:#b9c2bd}
 .st-leg{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:11.5px;color:#5d6762;margin-top:4px}
@@ -59,12 +62,12 @@ function Spark({ values, color }) {
   )
 }
 
-function Delta({ value, lowerIsBetter, loading, blank }) {
+function Delta({ value, lowerIsBetter, unit, loading, blank }) {
   if (blank) return <span className="st-d mute">—</span>
   if (loading) return <span className="st-d mute" aria-label="Loading comparison">…</span>
-  if (value == null || !isFinite(value)) return <span className="st-d mute">—</span>
-  const up = value >= 0, good = lowerIsBetter ? !up : up
-  return <span className="st-d" style={{ color: good ? UP : DN }}>{up ? '▲' : '▼'} {Math.abs(value).toFixed(1)}%</span>
+  const v = deltaView(value, { lowerIsBetter, unit })
+  if (!v) return <span className="st-d mute">—</span>
+  return <span className={`st-d ${v.zero ? 'zero' : v.good ? 'up' : 'dn'}`}>{v.arrow && `${v.arrow} `}{v.text}</span>
 }
 
 const niceMax = v => { if (!(v > 0)) return 1; const e = Math.pow(10, Math.floor(Math.log10(v))), f = v / e; return (f <= 1 ? 1 : f <= 1.5 ? 1.5 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 3 ? 3 : f <= 4 ? 4 : f <= 5 ? 5 : f <= 6 ? 6 : f <= 8 ? 8 : 10) * e }
@@ -95,7 +98,7 @@ function Chart({ rows, metric, groupBy, partialLast, prevStart }) {
   const hi = hover != null && rows[hover] ? hover : null
   const hr = hi != null ? rows[hi] : null
   const hv = hr ? metric.cur(hr) : null, hp = hr ? metric.prev(hr) : null
-  const hd = hv != null && hp ? pctChange(hv, hp) : null
+  const hdv = hv != null && hp ? deltaView(pctChange(hv, hp)) : null
   let prevLabel = 'previous period'
   if (hr && groupBy === 'daily' && prevStart) { const d = new Date(`${prevStart}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + hi); prevLabel = `prev (${dayLabel(d.toISOString().slice(0, 10))})` }
   return (
@@ -123,7 +126,7 @@ function Chart({ rows, metric, groupBy, partialLast, prevStart }) {
       {hr && hv != null && (
         <div className="st-tip" style={{ left: Math.min(x(hi) + 14, w - 190), top: 22 }}>
           <span className="m">{groupBy === 'daily' ? dayLabel(hr.date) : groupBy === 'weekly' ? `Week of ${axisLabel(hr.date, 'daily')}` : axisLabel(hr.date, 'monthly')}{partialLast && hi === n - 1 ? ' · partial' : ''}</span>
-          <b>{metric.fmt(hv)} {hd != null && <span style={{ fontSize: 11, color: hd >= 0 ? '#7fd6a3' : '#ff9a8f', marginLeft: 6 }}>{hd >= 0 ? '▲' : '▼'} {Math.abs(hd).toFixed(1)}%</span>}</b>
+          <b>{metric.fmt(hv)} {hdv && <span style={{ fontSize: 11, color: hdv.zero ? '#b9c2bd' : hdv.up ? '#7fd6a3' : '#ff9a8f', marginLeft: 6 }}>{hdv.arrow && `${hdv.arrow} `}{hdv.text}</span>}</b>
           {hp != null && <span className="m">{prevLabel} {metric.fmt(hp)}</span>}
         </div>
       )}
@@ -133,6 +136,9 @@ function Chart({ rows, metric, groupBy, partialLast, prevStart }) {
 
 export default function SalesTrend({ data, filters, prevLoaders }) {
   const m = salesMetrics(data)
+  const secRef = useRef(null)
+  const [narrow, setNarrow] = useState(false) // card narrower than 760 px (1280 with the sidebar open): smaller values, no sparklines
+  useEffect(() => { const el = secRef.current; if (!el) return; const ro = new ResizeObserver(([e]) => setNarrow(e.contentRect.width < 760)); ro.observe(el); return () => ro.disconnect() }, [])
   const [sel, setSel] = useState('gross')
   const [includeToday, setIncludeToday] = useState(false)
   const rangeKey = `${filters?.start}|${filters?.end}`
@@ -157,22 +163,21 @@ export default function SalesTrend({ data, filters, prevLoaders }) {
   const early = !prev && !failed && !partial // gross + orders are already in the payload
   if (early) deltas = { gross: data.prevRev > 0 ? pctChange(m.totalRev, data.prevRev) : null, orders: (data.prevOrders || 0) > 0 ? pctChange(m.nOrders, data.prevOrders) : null }
 
-  const money = { fmt, axis: fmt }, count = { fmt: fmtN, axis: fmtN }, inr = { fmt: rupees, axis: rupees }
+  const money = { fmt, axis: fmt }, countFmt = { fmt: fmtN, axis: fmtN }, inr = { fmt: rupees, axis: rupees }
   const tiles = [
     { key: 'gross', label: 'Gross rev', value: fmt(m.totalRev), d: deltas?.gross, cur: r => r.revenue, prev: r => r.prevRevenue, color: G, ...money, tip: `Gross revenue, incl. GST · ${SCOPE}` },
     { key: 'net', label: 'Net rev', value: fmt(m.netRevenueCalc), d: deltas?.net, cur: r => r.netRevenue, prev: r => r.prevNetRevenue ?? null, color: '#0D9E68', ...money, tip: `Net revenue after cancellations, RTO, returns, CIR and GST · ${SCOPE}` },
-    { key: 'orders', label: 'Orders', value: fmtN(m.nOrders), d: deltas?.orders, cur: r => r.orders, prev: r => r.prevOrders ?? null, color: '#7a8a82', ...count, tip: `Orders · ${SCOPE}` },
-    { key: 'units', label: 'Units', value: fmtN(m.totalQty), d: deltas?.units, cur: r => r.units, prev: r => r.prevUnits ?? null, color: '#7a8a82', ...count, tip: `Units sold · ${SCOPE}` },
+    { key: 'orders', label: 'Orders', value: count(m.nOrders), d: deltas?.orders, cur: r => r.orders, prev: r => r.prevOrders ?? null, color: '#7a8a82', ...countFmt, tip: `${fmtN(m.nOrders)} orders · ${SCOPE}` },
+    { key: 'units', label: 'Units', value: count(m.totalQty), d: deltas?.units, cur: r => r.units, prev: r => r.prevUnits ?? null, color: '#7a8a82', ...countFmt, tip: `${fmtN(m.totalQty)} units sold · ${SCOPE}` },
     { key: 'aov', label: 'AOV', value: rupees(m.blendedAOV), d: deltas?.aov, cur: r => (r.orders ? r.revenue / r.orders : null), prev: r => (r.prevOrders && r.prevRevenue != null ? r.prevRevenue / r.prevOrders : null), color: '#7a8a82', ...inr, tip: `Average order value, incl. GST (gross ÷ orders) · ${SCOPE}` },
     { key: 'asp', label: 'ASP', value: rupees(m.blendedASP), d: deltas?.asp, cur: r => (r.units ? r.revenue / r.units : null), prev: r => (r.prevUnits && r.prevRevenue != null ? r.prevRevenue / r.prevUnits : null), color: '#7a8a82', ...inr, tip: `Average selling price per unit, incl. GST · ${SCOPE}` },
-    { key: 'returns', label: 'Return %', value: `${m.totalReturnPct.toFixed(1)}%`, d: deltas?.returns, lower: true, none: true, tip: `Cancelled + RTO + returned + CIR revenue ÷ gross · ${SCOPE}. No daily breakdown exists.`, status: desktopStatus('returnPct', m.totalReturnPct) },
+    { key: 'returns', label: 'Return %', value: `${m.totalReturnPct.toFixed(1)}%`, d: deltas?.returns, lower: true, none: true, tip: `Cancelled + RTO + returned + CIR revenue ÷ gross · ${SCOPE}. No daily breakdown exists.` },
   ]
   const metric = tiles.find(t => t.key === sel && !t.none) || tiles[0]
-  const dotFor = s => (s === 'bad' ? DN : s === 'warn' ? '#b7791f' : s === 'good' ? UP : null)
   const dLoading = key => loading && !(early && (key === 'gross' || key === 'orders'))
 
   return (
-    <section className="st" aria-label="Sales trend">
+    <section className={`st${narrow ? ' st-c' : ''}`} aria-label="Sales trend" ref={secRef}>
       <style>{CSS}</style>
       <div className="st-h">
         <h3>Sales trend<span>click a number to chart it</span></h3>
@@ -183,10 +188,10 @@ export default function SalesTrend({ data, filters, prevLoaders }) {
       <div className="st-tiles">
         {tiles.map(t => (
           <Tag key={t.key} t={t} on={!t.none && metric.key === t.key} onPick={() => setSel(t.key)}>
-            <span className="st-l">{t.status && <i style={{ background: dotFor(t.status) }} />}{t.label}</span>
+            <span className="st-l">{t.label}</span>
             <span className="st-v">{t.value}</span>
             <span className="st-f">
-              <Delta value={t.d} lowerIsBetter={t.lower} loading={dLoading(t.key) && !failed && !(partial && t.none)} blank={failed || (partial && !includeToday && t.none)} />
+              <Delta value={t.d} lowerIsBetter={t.lower} unit={t.none ? 'pts' : '%'} loading={dLoading(t.key) && !failed && !(partial && t.none)} blank={failed || (partial && !includeToday && t.none)} />
               {t.none ? null : <Spark values={series.map(t.cur)} color={metric.key === t.key ? G : '#9aa8a1'} />}
             </span>
           </Tag>

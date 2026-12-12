@@ -1,4 +1,4 @@
-import { fmtUpdated, fmtDateRange } from '../responsive/format.js'
+import { fmtUpdated, fmtDateRangeHuman } from '../responsive/format.js'
 
 // Desktop page header (>= 1024 px), used by the revamped pages. It owns the layout only: the live pill,
 // date picker and bell are the app's own components, passed in as slots.
@@ -29,7 +29,7 @@ export default function DesktopHeader({ title, asOf, prev, onRefresh, loading, d
       <span className="dhd-sp" />
       {live}
       <div className="dhd-slot">{datePicker}</div>
-      {prev && <span className="dhd-vs" title="The period the change arrows compare with">vs <b>{fmtDateRange(prev.start, prev.end)}</b></span>}
+      {prev && <span className="dhd-vs" title="The period the change arrows compare with">vs <b>{fmtDateRangeHuman(prev.start, prev.end, { withYear: false })}</b></span>}
       <button type="button" className={`dhd-rf${loading ? ' spin' : ''}`} onClick={onRefresh} disabled={loading} aria-label="Refresh data">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
         Refresh

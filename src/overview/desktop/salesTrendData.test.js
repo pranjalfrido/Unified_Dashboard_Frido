@@ -35,7 +35,7 @@ describe('tileDeltas', () => {
   })
   it('include today compares the whole range (and shows the drop)', () => {
     const d = tileDeltas({ totals, prev, rows, prevRows, k: 3, partial: true, includeToday: true })
-    expect(d.gross).toBeCloseTo(-30); expect(d.returns).toBeCloseTo(20)
+    expect(d.gross).toBeCloseTo(-30); expect(d.returns).toBeCloseTo(2) // 12 - 10 points
   })
   it('complete range uses the KPI totals; no previous data gives null', () => {
     expect(tileDeltas({ totals, prev, rows, prevRows, k: 3, partial: false }).net).toBeCloseTo(-30)
