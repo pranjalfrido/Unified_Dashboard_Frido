@@ -97,7 +97,7 @@ const boughtUsedCols = () => [
   { k: 'pct', label: 'Diff %', right: true, v: r => (r.pct == null ? null : Math.abs(r.pct)), cell: r => (r.pct == null ? 'not used' : `${r.pct > 0 ? '+' : ''}${(r.pct * 100).toFixed(0)}%`) },
 ]
 const vendorCols = () => [
-  { k: 'vendor', label: 'Vendor', v: r => r.vendor, cell: r => <span style={{ display: 'inline-block', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'bottom' }} title={bookedAs(r) || r.vendor}>{r.vendor}{r.names?.length > 1 && <span style={{ color: TK.muted, fontSize: 12 }}> · {r.names.length} spellings</span>}</span> },
+  { k: 'vendor', label: 'Vendor', v: r => r.vendor, cell: r => <span title={bookedAs(r) || r.vendor} style={{ whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'bottom' }}>{r.vendor}</span>{r.names?.length > 1 && <span style={{ color: TK.muted, fontSize: 12 }}> · {r.names.length} spellings</span>}</span> },
   { k: 'value', label: 'Value', right: true, cell: r => total(r.value) },
   { k: 'share', label: 'Share', right: true, cell: r => pct(r.share) },
   { k: 'skus', label: 'Packaging SKUs', right: true },
