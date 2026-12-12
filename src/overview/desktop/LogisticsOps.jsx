@@ -1,6 +1,8 @@
-import { fmtN } from '../../utils.js'
-import { CT2_CSS } from './ChannelsTable.jsx'
+import { fmtN } from './money.js'
+import { fmtDateRangeHuman } from '../../responsive/format.js'
+import { deliveryHealth } from './logisticsData.js'
 import { logisticsMetrics } from '../overviewMetrics.js'
+import { CT2_CSS } from './ChannelsTable.jsx'
 import { DESKTOP_METRIC_TARGETS, desktopStatus } from '../../config/metricTargets.js'
 
 const CSS = `
@@ -29,43 +31,44 @@ const target = key => {
   if (!t) return 'no target set'
   return t.lowerIsBetter ? `red above ${t.red}%` : `red below ${t.red}%`
 }
-const ENDED = [['delivered', 'Delivered', '#1f5a3d'], ['in_transit', 'In transit', '#9cc4ad'], ['pickup_pending', 'Pickup pending', '#cfd8d3'], ['rto', 'RTO', '#c0392b'], ['cancelled', 'Cancelled', '#d99a1c'], ['lost_damaged', 'Lost / damaged', '#7a3b8f']]
 
-function Tile({ k, v, key2, label }) {
+function Tile({ v, key2, label }) {
   const st = desktopStatus(key2, parseFloat(v))
-  return <div className={`t ${st || ''}`}><div className="k">{label || k}</div><div className="v">{v}</div><div className="s">{target(key2)}</div></div>
+  return <div className={`t ${st || ''}`}><div className="k">{label}</div><div className="v">{v}</div><div className="s">{target(key2)}</div></div>
 }
 const Sla = ({ label, p, x, y }) => (
   <div className="sla"><div className="top"><span>{label}</span><b>{pct(p)}</b></div><div className="mt"><i style={{ width: `${Math.max(0, Math.min(100, p || 0))}%` }} /></div><div className="xy">{y > 0 ? `${fmtN(x)} of ${fmtN(y)}` : '—'}</div></div>
 )
 
-export default function LogisticsOps({ logisticsData, rangeLabel }) {
-  const m = logisticsMetrics(logisticsData)
-  const k = logisticsData?.kpis || {}
-  const total = m.lTotal
-  const parts = ENDED.map(([key, label, color]) => ({ key, label, color, n: parseInt(k[key]) || 0 }))
-  const other = Math.max(0, total - parts.reduce((s, p) => s + p.n, 0))
-  if (other > 0) parts.push({ key: 'other', label: 'Other', color: '#e6ebe8', n: other })
+// fwd: forward-shipment data for the matured window (the Logistics page's default view). reverse: the Overview's existing all-direction data, used only for the customer-return (RVP) rows, which forward data does not carry.
+export default function LogisticsOps({ range, fwd, reverse }) {
+  const { data: logisticsData, failed } = fwd
+  const h = logisticsData ? deliveryHealth(logisticsData) : null
+  const rv = reverse?.kpis ? logisticsMetrics(reverse) : null
+  const m0 = h?.m
+  const m = m0 ? { ...m0, lAvgRvpCreatedToPickup: rv?.lAvgRvpCreatedToPickup ?? null, lAvgRvpPickupToDelivery: rv?.lAvgRvpPickupToDelivery ?? null, lAvgRvpTat: rv?.lAvgRvpTat ?? null, lRvpDoneWithin2dPct: rv?.lRvpDoneWithin2dPct ?? null, lRvpDoneWithin2d: rv?.lRvpDoneWithin2d ?? 0, lRvpCreated: rv?.lRvpCreated ?? 0, lRvpDeliveredWithin5dPct: rv?.lRvpDeliveredWithin5dPct ?? null, lRvpDeliveredWithin5d: rv?.lRvpDeliveredWithin5d ?? 0, lRvpDone: rv?.lRvpDone ?? 0 } : null
+  const  total = h?.total || 0, parts = h?.parts || [], T = h?.tiles || {}
+  const badge = `Matured window · ${fmtDateRangeHuman(range.start, range.end)}${range.isFallback ? ' · the selected range is too recent, so this is the latest complete 30 days' : ''}`
   return (
     <>
       <style>{CT2_CSS}{CSS}</style>
       <div className="ov-sec"><h2>Logistics & ops</h2><div className="ln" /></div>
       <section className="ct2 lo2" aria-label="Logistics and ops">
         <div className="ct2-h">
-          <h3>Delivery health<span>whole business, all shipments · {logisticsData ? `${fmtN(total)} shipments` : 'loading'}</span></h3>
-          <div className="r">{logisticsData && rangeLabel && <span className="badge" title={rangeLabel.replace(/^·\s*/, '')}>{rangeLabel.replace(/^·\s*/, '')}</span>}</div>
+          <h3>Delivery health<span>forward shipments, whole business · {logisticsData ? `${fmtN(total)} shipments` : failed ? 'unavailable' : 'loading'}</span></h3>
+          <div className="r"><span className="badge" title="Shipments this recent are still on their way, so the section uses a window old enough to be complete.">{badge}</span></div>
         </div>
-        {!logisticsData ? <div className="note">Loading logistics…</div> : (
+        {!logisticsData ? <div className="note">{failed ? 'Could not load logistics data. Try Refresh.' : 'Loading logistics…'}</div> : (
           <>
             <div className="tl">
-              <Tile k="" label="Delivered %" v={pct(m.lDelPct)} key2="delPct" />
-              <Tile k="" label="RTO %" v={pct(m.lRtoPct)} key2="rtoPct" />
-              <Tile k="" label="Zero-attempt RTO" v={pct(m.lZRtoPct)} key2="zRtoPct" />
-              <Tile k="" label="SLA breach %" v={pct(m.lSlaPct)} key2="slaBreachPct" />
-              <Tile k="" label="First attempt %" v={pct(m.lFasr)} key2="fasr" />
-              <Tile k="" label="Reattempt %" v={pct(m.lRasr)} key2="rasr" />
-              <Tile k="" label="NDR %" v={pct(m.lNdrPct)} key2="ndrPct" />
-              <Tile k="" label="NDR resolved %" v={pct(m.lNdrResolvedPct)} key2="ndrResolvedPct" />
+              <Tile label="Delivered %" v={pct(T.delPct)} key2="delPct" />
+              <Tile label="RTO %" v={pct(T.rtoPct)} key2="rtoPct" />
+              <Tile label="Zero-attempt RTO" v={pct(T.zRtoPct)} key2="zRtoPct" />
+              <Tile label="SLA breach %" v={pct(T.slaBreachPct)} key2="slaBreachPct" />
+              <Tile label="First attempt %" v={pct(T.fasr)} key2="fasr" />
+              <Tile label="Reattempt %" v={pct(T.rasr)} key2="rasr" />
+              <Tile label="NDR %" v={pct(T.ndrPct)} key2="ndrPct" />
+              <Tile label="NDR resolved %" v={pct(T.ndrResolvedPct)} key2="ndrResolvedPct" />
             </div>
             <h4>Where shipments ended up</h4>
             <div className="bar" role="img" aria-label="Shipment outcomes">{parts.map(p => p.n > 0 && <i key={p.key} style={{ width: `${p.n / total * 100}%`, background: p.color }} title={`${p.label} ${fmtN(p.n)}`} />)}</div>

@@ -64,7 +64,7 @@ import DesktopSidebar from './shell/DesktopSidebar.jsx'
 import DesktopHeader from './shell/DesktopHeader.jsx'
 import { buildNavModel } from './shell/navModel.js'
 import { pathForNav } from './shell/navPaths.js'
-import { useSidebarPrefs, useSidebarShortcut, readNewLayout } from './shell/layoutPrefs.js'
+import { useSidebarPrefs, useSidebarShortcut, useNewLayout, writeNewLayout } from './shell/layoutPrefs.js'
 import OverviewDesktopV2 from './overview/desktop/OverviewDesktopV2.jsx'
 import SalesMobileView from './sales/SalesMobileView.jsx'
 import { mergePhase, DETAIL_PHASES, PAGE_DETAIL_PHASES, PHASE_COVERED_BY } from './bqPhaseMerge.js'
@@ -5752,7 +5752,7 @@ const WideCard = ({ span = 12, children, style }) => (
   </div>
 )
 
-function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory }) {
+function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, hideInventory = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory }) {
   const [productSearch, setProductSearch] = useState('')
   // Product Performance / Top States read the sales_detail group (staged /api/bq loading).
   const overviewDetailReady = useDetailReady()
@@ -6588,6 +6588,7 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProduc
             (ads:all/d2c/amazon/etc. permission keys), which already has it in full. */}
         </>}
 
+        {!hideInventory && <>
         {deckSectionLabel('State of the Business')}
         {/* 2 columns on a phone, 3 on a tablet / phone in landscape.
             Local 5-column grid (rather than the shared 12-col deck grid used by span={n} elsewhere
@@ -6630,7 +6631,7 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProduc
             color={top30SkuDoi ? (top30SkuDoi.doi <= 2 ? C.red.tx : top30SkuDoi.doi <= 15 ? C.amber.tx : C.green.tx) : C.t1}
             sub={top30SkuDoi ? `Weighted by units, ${top30SkuDoi.matched} of 20 matched` : (invSnapshotData ? 'No match' : 'Loading...')} />
         </div>
-
+        </>}
       </div>
 
     </div>
@@ -21741,7 +21742,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
 
   // Desktop shell (>= 1024 px, new layout on): grouped sidebar + Overview header. Below 1024 px nothing here is used.
   const bpShell = useBreakpoint()
-  const newShell = bpShell.isDesktop && readNewLayout()
+  const newLayoutOn = useNewLayout(session?.user?.id, !!profile?.is_admin)
+  const newShell = bpShell.isDesktop && newLayoutOn
   const sbPrefs = useSidebarPrefs(bpShell.width)
   useSidebarShortcut(newShell ? sbPrefs.toggleRail : null)
   const navGroups = !newShell ? null : buildNavModel({
@@ -21758,7 +21760,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
 
   return (
     <div className="app-shell">
-      {newShell ? <DesktopSidebar groups={navGroups} icons={NAV_ICONS} width={sbPrefs.width} rail={sbPrefs.rail} setWidth={sbPrefs.setWidth} resetWidth={sbPrefs.resetWidth} toggleRail={sbPrefs.toggleRail} brand={<BrandMark size={32} />} profile={{ name: profile?.name, avatar_url: profile?.avatar_url, email: session?.user?.email, is_admin: !!profile?.is_admin }} onProfile={() => setPage('profile')} onFeedback={() => fbk.open()} onSignOut={onSignOut} /> : <Sidebar page={page} setPage={setPage} invTab={invTab} setInvTab={setInvTab} allowedTabs={allowedTabs} profile={profile} theme={theme} setTheme={setTheme}
+      {newShell ? <DesktopSidebar groups={navGroups} icons={NAV_ICONS} width={sbPrefs.width} rail={sbPrefs.rail} setWidth={sbPrefs.setWidth} resetWidth={sbPrefs.resetWidth} toggleRail={sbPrefs.toggleRail} brand={<BrandMark size={32} />} profile={{ name: profile?.name, avatar_url: profile?.avatar_url, email: session?.user?.email, is_admin: !!profile?.is_admin }} onProfile={() => setPage('profile')} onFeedback={() => fbk.open()} onSignOut={onSignOut} onUseOldLayout={() => writeNewLayout(session?.user?.id, false)} /> : <Sidebar page={page} setPage={setPage} invTab={invTab} setInvTab={setInvTab} allowedTabs={allowedTabs} profile={profile} theme={theme} setTheme={setTheme}
         pnlSub={page === 'pnl' ? pnlActiveTab : null} canProductCost={canProductCost} onPnlSub={id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab)} />}
       <div className="app-main">
         {showDesktopHeader ? (
@@ -21817,8 +21819,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'overview' && data && (!allowedTabs || allowedTabs.includes('overview')) && (
             <div className="page-scroll">
               {newShell
-                ? <OverviewDesktopV2 data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} logisticsRangeLabel={logisticsRangeLabel} customerData={overviewCustData} canSeeAds={hasAdsAccess(allowedTabs)} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
-                    legacy={<OverviewPage hideSalesTrend hideChannels hideProductsStates hideCustomers hideLogistics data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
+                ? <OverviewDesktopV2 data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} customerData={overviewCustData} canSeeAds={hasAdsAccess(allowedTabs)} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
+                    legacy={<OverviewPage hideSalesTrend hideChannels hideProductsStates hideCustomers hideLogistics hideInventory data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
                 : <OverviewPage data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />}
             </div>
           )}

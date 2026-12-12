@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { fmt, fmtN } from '../../utils.js'
+import { fmt, fmtN } from './money.js'
 import { deltaView } from './delta.js'
 import Spark from './Spark.jsx'
 import { channelRows } from './channelsData.js'
 import { channelReturnPcts } from './overviewDesktopData.js'
 import { todayIST } from './salesTrendData.js'
 import { salesMetrics } from '../overviewMetrics.js'
+import Info, { INFO_CSS } from './InfoTip.jsx'
 
 export const CT2_CSS = `
 .ov-sec{display:flex;align-items:center;gap:12px;margin:6px 0 12px}
@@ -39,6 +40,8 @@ export const CT2_CSS = `
 .ct2 tr.adj td{color:#76807b;font-size:12.5px}.ct2 tr.adj .ph{background:#eef1ef;color:#76807b}
 .ct2-note{font-size:11.5px;color:#9a6a12;margin:6px 0 0}
 `
+
+const ADJ_TIP = "The Gross tile is one all-channel total. Myntra's row also includes an estimate for days its report has not arrived yet; the total does not (Flipkart's estimate is in both). This row takes that estimate out so the rows add up to the tile. For 1–11 Dec the whole gap was Myntra's estimate (₹6,78,410), found by splitting the period by channel in BigQuery; Offline credit notes were not the cause. Shown only when the gap is more than ₹1."
 
 export const Delta = ({ value, blank }) => {
   if (blank) return <span className="m" title="Today is partial, so the change is hidden">—</span>
@@ -80,7 +83,7 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales }
   const span = 4 + (cols.orders ? 1 : 0) + (cols.aov ? 1 : 0) + 2 + (cols.spark ? 1 : 0)
   return (
     <>
-      <style>{CT2_CSS}</style>
+      <style>{CT2_CSS}{INFO_CSS}</style>
       <div className="ov-sec"><h2>Where revenue came from</h2><div className="ln" /></div>
       <section className="ct2" aria-label="Channels" ref={ref}>
         <div className="ct2-h">
@@ -113,8 +116,8 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales }
             )}
             {open && t.folded.map(r => <Row key={r.key} r={r} mode={mode} cols={cols} partial={partial} logos={logos} sub />)}
             {t.adjustment !== 0 && (
-              <tr className="adj" title="The channel rows use each channel's own rules (for example Offline shows sales before credit notes). The page tile uses one all-channel total. This row closes the gap so the rows add up to the tile.">
-                <td><span className="nm"><span className="ph">±</span>Adjustments</span></td>
+              <tr className="adj">
+                <td><span className="nm"><span className="ph">±</span>Not in the page total <Info label="Why is this row here?" text={ADJ_TIP} /></span></td>
                 <td className="r"><b>{fmt(t.adjustment)}</b></td>
                 <td><span className="sh"><span className="b" /><span>{t.adjustmentShare.toFixed(1)}%</span></span></td>
                 <td className="r"><span className="m">—</span></td>

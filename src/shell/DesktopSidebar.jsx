@@ -56,7 +56,7 @@ const Chevron = ({ rail }) => (
   </svg>
 )
 
-export default function DesktopSidebar({ groups, icons, width, rail, setWidth, resetWidth, toggleRail, brand, profile, onProfile, onFeedback, onSignOut }) {
+export default function DesktopSidebar({ groups, icons, width, rail, setWidth, resetWidth, toggleRail, brand, profile, onProfile, onFeedback, onSignOut, onUseOldLayout }) {
   const [fly, setFly] = useState(null) // { id, top } rail flyout or tooltip
   const [drag, setDrag] = useState(false)
   const [menu, setMenu] = useState(false)
@@ -160,6 +160,7 @@ export default function DesktopSidebar({ groups, icons, width, rail, setWidth, r
           {menu && (
             <div className="dsb-menu" role="menu">
               <button type="button" role="menuitem" onClick={() => { setMenu(false); onProfile() }}>Profile</button>
+              {onUseOldLayout && <button type="button" role="menuitem" onClick={() => { setMenu(false); onUseOldLayout() }}>Use old layout</button>}
               {onSignOut && <button type="button" role="menuitem" onClick={() => { setMenu(false); onSignOut() }}>Sign out</button>}
             </div>
           )}

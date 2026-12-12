@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { fmt, fmtN } from '../../utils.js'
+import { fmt, fmtN } from './money.js'
 import { DetailGate } from '../../DetailGate.jsx'
 import { useDetailReady } from '../../detailPhase.js'
 import { CT2_CSS, Delta } from './ChannelsTable.jsx'
@@ -7,9 +7,9 @@ import { productRows, stateRows, returnStatus, TOP_N } from './productsStatesDat
 import { todayIST } from './salesTrendData.js'
 
 const CSS = `
-.ps2{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;align-items:stretch;margin:0 0 20px}
+.ps2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:stretch;margin:0 0 20px}
 .ps2 .ct2{margin:0;display:flex;flex-direction:column;min-width:0}
-.ps2 .lst{overflow-y:auto;overflow-x:hidden}.ps2 .lst.all{max-height:var(--lh,470px)}
+.ps2 .lst{overflow-y:auto;overflow-x:hidden}.ps2 .ct2>.lst:not(.all){flex:1 1 auto}.ps2 .ct2>.lst:not(.all) table{height:100%}.ps2 .lst.all{max-height:var(--lh,470px)}
 .ps2 .more-r{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;padding-top:8px;border-top:1px solid #eef1ef;font-size:12px;color:#76807b}
 .ps2 th.stk,.ps2 td.stk{position:sticky;top:0;background:#fff}
 .ps2 td.cg{color:#76807b;font-size:12px}
@@ -17,7 +17,7 @@ const CSS = `
 .ps2 td.pn{font-weight:600;overflow:hidden;text-overflow:ellipsis}
 .ps2 .rk{color:#9aa39e;font-size:11.5px;width:22px;text-align:left}
 .ps2 .sbody{display:flex;gap:14px;min-height:0;flex:1}.ps2 .sbody.stack{flex-direction:column}
-.ps2 .smap{flex:0 0 44%;min-width:0;display:flex;align-items:flex-start;justify-content:center}.ps2 .sbody.stack .smap{flex:none;max-width:170px;align-self:center}
+.ps2 .smap{flex:0 0 44%;min-width:0;display:flex;align-items:flex-start;justify-content:center}.ps2 .sbody.stack .smap{flex:none;max-width:150px;align-self:center}
 .ps2 .slist{flex:1;min-width:0;display:flex;flex-direction:column}
 .ps2 tr.adj td{color:#76807b;font-size:12.5px}.ps2 tr.adj .ph{background:#eef1ef;color:#76807b}
 .ps2 .basis{font-size:11.5px;color:#76807b;margin:0 0 6px}
@@ -93,7 +93,7 @@ function StatesCard({ data, partial, renderMap }) {
   const s = stateRows({ stateMap: data.stateMap, statePrevMap: data.statePrevMap, totalRev: data.totalRev })
   const rows = open ? s.rows : s.rows.slice(0, TOP_N)
   const max = s.rows[0]?.value || 1
-  const stack = w < 760
+  const stack = w < 900
   return (
     <section className="ct2" aria-label="Top states" ref={ref}>
       <div className="ct2-h">
@@ -104,7 +104,7 @@ function StatesCard({ data, partial, renderMap }) {
         <div className="slist">
           <div className={`lst${open ? ' all' : ''}`} style={{ '--lh': '400px' }}>
             <table>
-              <colgroup>{!stack && <col style={{ width: 24 }} />}<col /><col style={{ width: 78 }} /><col style={{ width: 92 }} /><col style={{ width: 92 }} /></colgroup>
+              <colgroup>{!stack && <col style={{ width: 36 }} />}<col /><col style={{ width: 74 }} /><col style={{ width: 86 }} /><col style={{ width: 84 }} /></colgroup>
               <thead><tr>{!stack && <th className="stk">#</th>}<th className="stk">State</th><th className="stk r">Revenue</th><th className="stk">Share</th><th className="stk r">vs prev</th></tr></thead>
               <tbody>
                 {rows.map((r, i) => (
@@ -118,7 +118,7 @@ function StatesCard({ data, partial, renderMap }) {
                 ))}
                 {s.unattributed !== 0 && (
                   <tr className="adj" title="Sales with no state recorded (offline, B2B, international). Included so the rows add up to the Gross tile.">
-                    {!stack && <td />}<td className="pn">No state recorded</td><td className="r"><b>{money(s.unattributed)}</b></td>
+                    {!stack && <td />}<td className="pn">State not recorded</td><td className="r"><b>{money(s.unattributed)}</b></td>
                     <td><span className="sh"><span className="b" /><span>{s.unattributedShare.toFixed(1)}%</span></span></td><td />
                   </tr>
                 )}

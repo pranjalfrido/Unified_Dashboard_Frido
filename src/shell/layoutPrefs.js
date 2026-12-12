@@ -55,10 +55,25 @@ export function useSidebarShortcut(toggle) {
   }, [toggle])
 }
 
-// "Use new layout" switch (the visible switch for admins comes in the last step). Default is the new layout.
-export function readNewLayout() {
-  try { return localStorage.getItem(NEW_LAYOUT_KEY) !== '0' } catch { return true }
+// "Use new layout" switch: admin-only, OFF by default (everyone keeps the old layout), remembered per user on this browser.
+// A server-side per-user flag would need a column in Supabase; nothing here writes to it.
+const LAYOUT_EVENT = 'nav-newlayout-change'
+const layoutKey = uid => `${NEW_LAYOUT_KEY}.${uid || 'anon'}`
+export function readNewLayout(uid, isAdmin) {
+  if (!isAdmin) return false
+  try { return localStorage.getItem(layoutKey(uid)) === '1' } catch { return false }
 }
-export function writeNewLayout(on) {
-  try { localStorage.setItem(NEW_LAYOUT_KEY, on ? '1' : '0') } catch { /* ignore */ }
+export function writeNewLayout(uid, on) {
+  try { localStorage.setItem(layoutKey(uid), on ? '1' : '0') } catch { /* ignore */ }
+  try { window.dispatchEvent(new Event(LAYOUT_EVENT)) } catch { /* ignore */ }
+}
+export function useNewLayout(uid, isAdmin) {
+  const [on, setOn] = useState(() => readNewLayout(uid, isAdmin))
+  useEffect(() => {
+    const sync = () => setOn(readNewLayout(uid, isAdmin))
+    sync()
+    window.addEventListener(LAYOUT_EVENT, sync); window.addEventListener('storage', sync)
+    return () => { window.removeEventListener(LAYOUT_EVENT, sync); window.removeEventListener('storage', sync) }
+  }, [uid, isAdmin])
+  return on
 }

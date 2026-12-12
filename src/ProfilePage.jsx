@@ -1,3 +1,4 @@
+import LayoutSwitch from './shell/LayoutSwitch.jsx'
 import { PASSWORD_RULE, passwordProblem, passwordErrorText } from './passwordRules.js'
 import { unsubscribePush } from './push/pushClient.js'
 import { useState, useEffect, useRef, useCallback } from 'react'
@@ -595,6 +596,7 @@ export default function ProfilePage({ session, profile, onSignOut, onProfileUpda
       </div>
 
       <MyProfile session={session} onProfileUpdated={onProfileUpdated} />
+      {profile?.is_admin && <LayoutSwitch userId={session?.user?.id} />}
       {profile?.is_admin && <TeamMembers session={session} showToast={showToast} />}
 
       {toastEl}

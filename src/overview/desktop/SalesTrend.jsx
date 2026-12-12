@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { fmt, fmtN } from '../../utils.js'
+import { fmt, fmtN } from './money.js'
 import { fmtCountCompact } from '../../responsive/format.js'
 import { pctChange, fmtDateRange } from '../../responsive/format.js'
 import { deltaView } from './delta.js'

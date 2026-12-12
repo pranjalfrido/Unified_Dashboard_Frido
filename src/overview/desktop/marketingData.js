@@ -2,38 +2,37 @@
 // fields; the ROAS headline is the one the Overview already used (ex-GST sales of the channels that run ads ÷ total spend);
 // CAC, LTV, LTV:CAC and the customer counts are the /api/customer `kpis` fields.
 import { CUSTOMER_RULES } from '../../config/metricTargets.js'
+import { OVERALL_CHANNELS } from '../../ads/adsData.js'
 
-const ADS_CHANNELS = ['Shopify', 'Amazon', 'Blinkit', 'Zepto', 'Instamart', 'Myntra', 'Flipkart']
 const pctChange = (a, b) => (b > 0 && a != null ? (a - b) / b * 100 : null)
 
-export function marketingData({ ads = {}, chMap = {}, prevChMap = {}, custKpis = {}, custPrev = {} }) {
+// Same numbers as the Ads page "All" view (AdsTab in App.jsx): channel groups come from OVERALL_CHANNELS, spend is the sum of
+// the platform totals (+ CRED's additional spend), and ROAS is the channel's total sales ex GST ÷ that spend (the "total-sales ROAS").
+export const ROAS_FORMULA = "Total-sales ROAS, the same number as the Ads page: ex-GST sales of the channels that run ads (D2C, Amazon, Flipkart, Myntra, Blinkit, Zepto, Instamart, CRED) divided by total ad spend. It uses all of a channel's sales, not only ad-attributed sales, and ex-GST sales, so it is lower than gross revenue ÷ spend."
+
+export function marketingData({ ads = {}, chMap = {}, cred = {}, custKpis = {}, custPrev = {} }) {
   const totals = ads.totals || [], prevT = ads.prevTotals || {}
-  const spend = totals.reduce((s, x) => s + (x.spend || 0), 0)
-  const prevSpend = Object.values(prevT).reduce((s, x) => s + (x?.spend || 0), 0)
-  const net = m => ADS_CHANNELS.reduce((s, k) => s + (m[k]?.excRev || 0), 0)
-  const roas = spend > 0 ? net(chMap) / spend : null
-  const prevNet = net(prevChMap)
-  const prevRoas = prevSpend > 0 && prevNet > 0 ? prevNet / prevSpend : null
-  const groups = {}
-  totals.forEach(t => {
-    if (!(t.spend > 0)) return // a platform with no spend is not listed
-    const isMG = t.platform === 'Meta' || t.platform === 'Google'
-    const key = isMG ? 'Meta + Google' : t.platform
-    const g = groups[key] || (groups[key] = { key, name: key, spend: 0, prevSpend: 0, adRev: 0, hasPrev: false })
-    g.spend += t.spend
-    g.adRev += t.revenue || 0
-    if (prevT[t.platform]) { g.prevSpend += prevT[t.platform].spend || 0; g.hasPrev = true }
-    g.platformRoas = t.roas > 0 ? t.roas : null
+  const credExtra = cred.additionalSpend || 0
+  const spend = totals.reduce((s, x) => s + (x.spend || 0), 0) + credExtra
+  const prevSpend = Object.values(prevT).reduce((s, x) => s + (x?.spend || 0), 0) // CRED's extra spend has no previous value in the payload
+  const salesExc = k => chMap[k]?.excRev || 0
+  const channelSales = OVERALL_CHANNELS.reduce((s, c) => s + salesExc(c.sales), 0) + salesExc('CRED')
+  const roas = spend > 0 ? channelSales / spend : null
+  const rows = OVERALL_CHANNELS.map(c => {
+    const t = totals.filter(x => c.platforms.includes(x.platform))
+    const sp = t.reduce((s, x) => s + (x.spend || 0), 0)
+    const prevHas = c.platforms.some(p => prevT[p])
+    const ps = c.platforms.reduce((s, p) => s + (prevT[p]?.spend || 0), 0)
+    return { key: c.key, name: c.key === 'D2C' ? 'D2C (Meta + Google)' : c.label, spend: sp, delta: prevHas ? pctChange(sp, ps) : null, sales: salesExc(c.sales) }
   })
-  const rows = Object.values(groups).map(g => ({
-    ...g, share: spend > 0 ? g.spend / spend * 100 : 0, delta: g.hasPrev ? pctChange(g.spend, g.prevSpend) : null,
-    // Meta + Google report no revenue of their own: use the customer API's D2C ROAS (D2C ex-GST sales ÷ Meta + Google spend).
-    roas: g.key === 'Meta + Google' ? (custKpis.roas > 0 ? custKpis.roas : null) : g.platformRoas,
-  })).sort((a, b) => b.spend - a.spend)
+  if (credExtra > 0) rows.push({ key: 'CRED', name: 'CRED', spend: credExtra, delta: null, sales: salesExc('CRED') })
+  const shown = rows.filter(r => r.spend > 0).map(r => ({ ...r, share: spend > 0 ? r.spend / spend * 100 : 0, roas: r.spend > 0 ? r.sales / r.spend : null })).sort((a, b) => b.spend - a.spend)
   return {
-    spend, prevSpend, spendDelta: pctChange(spend, prevSpend), roas, roasDelta: roas != null && prevRoas != null ? pctChange(roas, prevRoas) : null,
+    spend, prevSpend, spendDelta: pctChange(spend, prevSpend), roas, channelSales,
+    // previous ROAS needs previous ex-GST sales per channel, which the payload does not carry for every channel: no ▲/▼ rather than a guess
+    roasDelta: null,
     cac: custKpis.cac > 0 ? custKpis.cac : null, cacDelta: custKpis.cac > 0 ? pctChange(custKpis.cac, custPrev.cac) : null,
-    rows, rowsSpend: rows.reduce((s, r) => s + r.spend, 0),
+    rows: shown, rowsSpend: shown.reduce((s, r) => s + r.spend, 0),
   }
 }
 

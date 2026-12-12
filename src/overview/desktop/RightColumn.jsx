@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { fmt } from '../../utils.js'
+import { fmt } from './money.js'
+import Info, { INFO_CSS } from './InfoTip.jsx'
 import { loadDataFile } from '../../dataCache.js'
 import { deltaView } from './delta.js'
 import { monthPace, grossBreakdown, shareChanges, prevMonthOf, paceApplies } from './paceData.js'
@@ -28,11 +29,9 @@ const CSS = `
 .rc-leg{display:grid;grid-template-columns:minmax(max-content,1fr) auto auto;gap:6px 10px;align-items:center;font-size:12px;margin-top:auto}
 .rc-leg.d4{grid-template-columns:minmax(max-content,1fr) auto auto auto}
 .rc-leg .n{display:flex;align-items:center;gap:7px;color:#42504a;white-space:nowrap}.rc-leg .n .t{white-space:nowrap}
+.rc-leg:not(.d4) .hdr,.rc-leg:not(.d4) .c{display:none}.rc-leg.wrap{grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;font-size:11.5px}.rc-leg.wrap .n,.rc-leg.wrap .n .t{white-space:normal}.rc-leg.wrap .n i{align-self:flex-start;margin-top:4px}
 .rc-leg .c{text-align:right;min-width:50px}.rc-leg .c .rc-d{white-space:nowrap}.rc-d.neu{background:#eef1ef;color:#5d6762}.rc-leg .hd{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#9aa39e;text-align:right}.rc-leg .n i{width:10px;height:10px;border-radius:3px;flex:none}
 .rc-leg .v{font-weight:700;color:#18221d;text-align:right}.rc-leg .p{color:#76807b;text-align:right;min-width:42px}
-.rc-info{display:inline-flex;flex:none}
-.rc-info>button{width:15px;height:15px;border-radius:50%;border:1px solid #b9c2bd;background:#fff;color:#76807b;font:inherit;font-size:10px;font-weight:700;line-height:1;cursor:help;padding:0;display:flex;align-items:center;justify-content:center}
-.rc-tip{position:fixed;width:250px;background:#17211c;color:#fff;font-size:11.5px;font-weight:400;line-height:1.45;border-radius:10px;padding:9px 11px;z-index:2000;box-shadow:0 8px 20px rgba(0,0,0,.2);pointer-events:none}
 .rc-c.solo .rc-stack{height:44px;border-radius:12px;margin:18px 0 12px}.rc-c.solo .rc-leg{align-content:start;gap:8px 24px;font-size:13px;margin-top:14px}.rc-c.solo .rc-cap{display:block}
 .rc-cap{display:none;font-size:12.5px;color:#5d6762;line-height:1.5;margin:0}
 .rc-warn{font-size:11.5px;color:#b7791f;margin-top:8px}
@@ -44,18 +43,6 @@ const DEFS = {
   cir: 'Customer-initiated returns: revenue of orders the customer asked to return. Counted separately from RTO.',
 }
 const GST_TIP = 'Gross revenue includes GST. This part is what is left after net revenue, cancelled, RTO and returns: GST plus other adjustments. It is not the GST collected, because returned and cancelled revenue carry their own GST.'
-
-// ⓘ with a definition. The tip is position:fixed (placed from the icon), so the card's overflow cannot clip it.
-function Info({ text, label }) {
-  const [pos, setPos] = useState(null)
-  const show = e => { const r = e.currentTarget.getBoundingClientRect(); setPos({ left: Math.max(8, Math.min(r.left - 8, window.innerWidth - 262)), bottom: window.innerHeight - r.top + 8 }) }
-  return (
-    <span className="rc-info">
-      <button type="button" aria-label={label} onMouseEnter={show} onFocus={show} onMouseLeave={() => setPos(null)} onBlur={() => setPos(null)}>i</button>
-      {pos && <span className="rc-tip" role="tooltip" style={{ left: pos.left, bottom: pos.bottom }}>{text}</span>}
-    </span>
-  )
-}
 
 function Pill({ value, lowerIsBetter, unit, neutral }) {
   const v = deltaView(value, { lowerIsBetter, unit })
@@ -109,12 +96,19 @@ function BreakdownCard({ b, solo, changes }) {
   const ref = useRef(null)
   const legRef = useRef(null)
   const [cw, setCw] = useState(400)
-  const [failW, setFailW] = useState(null) // card width at which the 4-column legend did not fit in full; retried once the card is wider
   useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(([e]) => setCw(Math.round(e.contentRect.width))); ro.observe(el); return () => ro.disconnect() }, [])
   const lost = b.parts.filter(p => ['cancel', 'rto', 'cir'].includes(p.key)).reduce((s, p) => s + p.pct, 0)
-  const showD = !!changes && cw >= 300 && (failW == null || cw > failW)
-  // Labels are never cut: the share-change column is shown only when every label fits in full.
-  useLayoutEffect(() => { const el = legRef.current; if (showD && el && el.scrollWidth > el.clientWidth + 1) setFailW(cw) }, [showD, cw, changes, b])
+  // Labels are never cut and nothing is clipped. The legend tries three layouts in order and keeps the first that fits:
+  // 4 columns (with the share change), 3 columns, then 3 columns with wrapping labels. Done on the DOM (before paint) by
+  // switching classes, so it never loops through state.
+  useLayoutEffect(() => {
+    const el = legRef.current
+    if (!el) return
+    const fits = () => el.scrollWidth <= el.clientWidth + 1
+    el.classList.remove('d4', 'wrap')
+    if (changes) { el.classList.add('d4'); if (fits()) return; el.classList.remove('d4') }
+    if (!fits()) el.classList.add('wrap')
+  }, [cw, changes, b])
   return (
     <div className={`rc-c${solo ? ' solo' : ''}`} ref={ref}>
       <div className="rc-h"><h3>Where gross revenue goes</h3><span className="s">of {fmt(b.gross)}</span></div>
@@ -122,8 +116,8 @@ function BreakdownCard({ b, solo, changes }) {
         {b.parts.map(p => p.value > 0 && <span key={p.key} style={{ width: `${p.pct}%`, background: PART_COLOR[p.key] }} title={`${p.label} ${fmt(p.value)}`} />)}
       </div>
       <div className="rc-cap">{b.parts[0].pct.toFixed(1)}% of gross revenue ends up as net revenue. Cancellations, RTO and customer-initiated returns take {lost.toFixed(1)}%.</div>
-      <div className={`rc-leg${showD ? ' d4' : ''}`} ref={legRef}>
-        {showD && <><span /><span /><span className="hd">share</span><span className="hd" title="Change in share of gross vs the previous period, in percentage points">vs prev</span></>}
+      <div className="rc-leg" ref={legRef}>
+        {changes && <><span className="hdr" /><span className="hdr" /><span className="hd hdr">share</span><span className="hd hdr" title="Change in share of gross vs the previous period, in percentage points">vs prev</span></>}
         {b.parts.map(p => (
           <div key={p.key} style={{ display: 'contents' }}>
             <span className="n" title={p.label}><i style={{ background: PART_COLOR[p.key] }} /><span className="t">{p.label}</span>
@@ -131,7 +125,7 @@ function BreakdownCard({ b, solo, changes }) {
               {DEFS[p.key] && <Info label={`What is ${p.label}?`} text={DEFS[p.key]} />}
             </span>
             <span className="v">{fmt(p.value)}</span><span className="p">{p.pct.toFixed(1)}%</span>
-            {showD && <span className="c">{changes[p.key] != null ? <Pill value={changes[p.key]} unit="pts" lowerIsBetter={!!LOWER_BETTER[p.key]} neutral={p.key === 'gst'} /> : null}</span>}
+            {changes && <span className="c">{changes[p.key] != null ? <Pill value={changes[p.key]} unit="pts" lowerIsBetter={!!LOWER_BETTER[p.key]} neutral={p.key === 'gst'} /> : null}</span>}
           </div>
         ))}
       </div>
@@ -151,7 +145,7 @@ export default function RightColumn({ data, rows, filters, prevLoaders }) {
   const changes = shareChanges(b.parts, prev?.parts)
   return (
     <div className="rc">
-      <style>{CSS}</style>
+      <style>{CSS}{INFO_CSS}</style>
       {pace && <MonthPaceCard pace={pace} loadingLast={!last} />}
       <BreakdownCard b={b} solo={!pace} changes={changes} />
     </div>

@@ -6,10 +6,14 @@ import ChannelsTable from './ChannelsTable.jsx'
 import ProductsStates from './ProductsStates.jsx'
 import MarketingCustomers from './MarketingCustomers.jsx'
 import LogisticsOps from './LogisticsOps.jsx'
+import StateOfBusiness from './StateOfBusiness.jsx'
+import DataStatus from './DataStatus.jsx'
 import { todayIST } from './salesTrendData.js'
 import { dailyRows } from './salesTrendData.js'
 import { channelReturnPcts } from './overviewDesktopData.js'
 import { logisticsMetrics } from '../overviewMetrics.js'
+import { useForwardLogistics } from './useForwardLogistics.js'
+import { getMaturityAdjustedRange } from '../../utils.js'
 
 // Hero: the Sales trend card and the right column share one row; the right column is exactly as tall as the card
 // (its cards share the height, nothing in it can make the row taller).
@@ -17,13 +21,16 @@ const HERO_CSS = `.ovh{display:grid;grid-template-columns:minmax(0,1fr) clamp(30
 
 // Desktop Overview (>= 1024 px). Built section by section: the frame and "Needs attention" are new; the rest of
 // the page is still the existing OverviewPage (passed in as `legacy`) until each section is replaced.
-export default function OverviewDesktopV2({ data, filters, logisticsData, invSnapshotData, prevLoaders, logos, onOpenPage, renderMap, customerData, canSeeAds, logisticsRangeLabel, legacy }) {
+export default function OverviewDesktopV2({ data, filters, logisticsData, invSnapshotData, prevLoaders, logos, onOpenPage, renderMap, customerData, canSeeAds, legacy }) {
+  // Delivery numbers everywhere on this page come from forward shipments in the matured window, like the Logistics page.
+  const lrange = getMaturityAdjustedRange({ start: filters?.start, end: filters?.end })
+  const fwd = useForwardLogistics(lrange)
   const cards = (() => {
     const days = filters?.start && filters?.end ? Math.round((Date.parse(filters.end) - Date.parse(filters.start)) / 86400000) + 1 : 1
     const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
     return buildAttention({
       chMap: data?.chMap, prevChMap: data?.prevChMap, chReturn: channelReturnPcts(data),
-      logistics: logisticsData?.kpis ? logisticsMetrics(logisticsData) : null,
+      logistics: fwd.data?.kpis ? logisticsMetrics(fwd.data) : null,
       inv: invSnapshotData ? { loaded: true, criticalLowCount: invSnapshotData.summary?.criticalLowCount || 0, skus: invSnapshotData.skus } : null,
       skuRows: data?.skuRows, days, partial: !!filters?.end && filters.end >= t,
     })
@@ -39,7 +46,9 @@ export default function OverviewDesktopV2({ data, filters, logisticsData, invSna
       <ChannelsTable data={data} filters={filters} logos={logos} onOpenSales={() => onOpenPage('sales')} />
       <ProductsStates data={data} filters={filters} renderMap={renderMap} onOpenSales={() => onOpenPage('sales')} />
       <MarketingCustomers data={data} customerData={customerData} canSeeAds={canSeeAds} partial={!!filters?.end && filters.end >= todayIST() && data.dailyArr?.[data.dailyArr.length - 1]?.date === todayIST()} />
-      <LogisticsOps logisticsData={logisticsData} rangeLabel={logisticsRangeLabel} />
+      <LogisticsOps range={lrange} fwd={fwd} reverse={logisticsData} />
+      <StateOfBusiness inv={invSnapshotData} skuRows={data.skuRows} />
+      <DataStatus sources={[{ label: 'Sales & ads', asOf: data.asOf }, { label: 'Inventory', asOf: invSnapshotData?.asOf }]} />
       {legacy}
     </div>
   )

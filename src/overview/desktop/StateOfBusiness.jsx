@@ -1,0 +1,39 @@
+import { fmtN } from './money.js'
+import { CT2_CSS } from './ChannelsTable.jsx'
+import { inventoryTiles } from './inventoryData.js'
+import Info, { INFO_CSS } from './InfoTip.jsx'
+
+const CSS = `
+.sb2{margin:0 0 20px}
+.sb2 .tl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:2px 0 0}
+@media (max-width:1180px){.sb2 .tl{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.sb2 .t{border:1px solid #e1e8e4;border-radius:12px;padding:10px 12px;background:#fbfcfb;min-width:0;border-left:3px solid #d5ddd8}
+.sb2 .t.good{border-left-color:#1f8a4c}.sb2 .t.warn{border-left-color:#d99a1c}.sb2 .t.bad{border-left-color:#c0392b}
+.sb2 .t .k{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb2 .t .v{font-size:20px;font-weight:700;color:#18221d;margin:3px 0 2px;white-space:nowrap}.sb2 .t.bad .v{color:#c0392b}.sb2 .t.warn .v{color:#9a6a12}
+.sb2 .t .s{font-size:11.5px;color:#76807b}
+.sb2 .snap{font-size:12px;font-weight:400;color:#76807b;margin-left:10px}
+`
+const Tile = ({ k, v, s, status, info }) => <div className={`t ${status || ''}`}><div className="k">{k}{info && <> <Info text={info} label={`What is ${k}?`} /></>}</div><div className="v">{v}</div><div className="s">{s}</div></div>
+
+export default function StateOfBusiness({ inv, skuRows }) {
+  const t = inventoryTiles({ inv, skuRows })
+  const asOf = inv?.asOf ? new Date(inv.asOf).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) : null
+  const dash = '—'
+  return (
+    <>
+      <style>{CT2_CSS}{INFO_CSS}{CSS}</style>
+      <div className="ov-sec"><h2>State of the business</h2><div className="ln" /></div>
+      <section className="ct2 sb2" aria-label="Inventory">
+        <div className="ct2-h"><h3>Inventory<span>all facilities combined{asOf ? ` · snapshot ${asOf}` : ''}</span></h3></div>
+        <div className="tl">
+          <Tile k="Stockout-risk SKUs" v={t ? fmtN(t.risk.value) : dash} s="Critical + Low stock status" status={t?.risk.status} />
+          <Tile k="Dead stock" v={t ? `${fmtN(t.dead.units)} units` : dash} s={t ? `${fmtN(t.dead.skus)} SKUs, no sale in 90d` : 'Loading inventory snapshot…'} />
+          <Tile k="Total inventory" v={t ? `${fmtN(t.total.units)} units` : dash} s={t ? `Across ${fmtN(t.total.skus)} SKUs` : ''} />
+          <Tile k="Days of inventory" v={t?.doi ? `${t.doi.value}d` : dash} s={t?.doi ? t.doi.band : dash} info="Units in stock ÷ average daily sales, across all SKUs. Bands: up to 2 days Critical, up to 15 Low, up to 45 Sufficient, above 45 Excess." />
+          <Tile k="DOI, top 20 SKUs" v={t?.top20 ? `${t.top20.doi}d` : dash} s={t?.top20 ? `Weighted by units, ${t.top20.matched} of 20 matched` : t ? 'No match' : 'Loading…'} status={t?.top20?.status} info="Days of inventory for the 20 SKUs with the most revenue in the range, weighted by units in stock. A stock-out on a best-seller costs more than on a long-tail SKU." />
+        </div>
+      </section>
+    </>
+  )
+}
