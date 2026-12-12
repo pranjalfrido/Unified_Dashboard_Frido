@@ -127,51 +127,73 @@ phone tabs. The new sections are in `src/pnl/pcPhonePkg.jsx`.
     box per product.
   - Ops or accounts should confirm what it is used for and whether it belongs in COGS.
 
-### D13. Ultimate Car Neck Rest Pillow at 558.7% of goods (report only, no change)
-- **The 558.7% (561.4% on the snapshot) is a calculation error in my sub-category rollup, not a data problem.**
-  - `bySubcategory` (`src/pnl/packagingViews.js`) averages packaging ₹ over all units sold (40,868 units, 12 SKUs).
-  - It averages goods only over SKUs that have a goods rate. Here that is only FR-UCNP-GB1, with 6,618 units.
-  - Result: ₹42.73 ÷ (₹47 × 6,618 / 40,868) = 561%.
-  - The right figure for the SKUs that have a goods rate is **90.9%**: FR-UCNP-GB1, ₹42.73 packaging ÷ ₹47 goods.
-- **The same error affects 38 of 305 sub-categories.** 7 of them cross the 30% line, for example:
-  - Adjustable Wedge Max Cushion: 544.7% → 25.7%;
-  - Orthotics Sports Knee Cap Support: 82.4% → 7.8%;
-  - Wedge Plus Cushion Cover: 98.3% → 24.1%;
-  - Active Socks: 41.0% → 19.3%.
-  - The SKU view, the KPI tile and the Data health list are not affected; they use per-SKU shares.
-  - **Not fixed here, because you marked D as report only.** The fix is one line: weight packaging over the same SKUs
-    as goods. I can apply it on this branch if you OK it.
-- **Goods rate for FR-UCNP-GB1:** domestic ₹47.00, carried forward from Apr 26. The 2 purchase lines are from Pan India
-  Corporation, Tally name "Car Neck Pillow-Grey":
+### D13. Ultimate Car Neck Rest Pillow at 558.7% of goods → rollup fixed (Suraj OK'd, 12 Dec)
+- **Cause: a calculation error in my sub-category rollup (PR #145), not a data problem.**
+  - `bySubcategory` (`src/pnl/packagingViews.js`) averaged packaging ₹ over all units sold (40,868 units, 12 SKUs).
+  - It averaged goods only over SKUs with a goods rate (only FR-UCNP-GB1, 6,618 units).
+  - Result: ₹42.73 ÷ (₹47 × 6,618 / 40,868) = 561% (558.7% on production).
+- **Fix (one line):** packaging and goods are now weighted over the same SKUs (sold, with a goods rate).
+  - **Ultimate Car Neck Rest Pillow: 561.4% → 90.9%** (FR-UCNP-GB1: ₹42.73 ÷ ₹47).
+  - Packaging ₹/unit is unchanged for every sub-category; it still averages over all units sold.
+  - The SKU view, KPI tiles, Data health and product COGS never used this rollup. Parity: all identical.
+  - The phone, the desktop table and the Excel "Cost by sub-category" all use the same function.
+  - Test: `src/pnl/packagingSubShare.test.js`. It checks Car Neck at 90.9% (the 12 SKUs as on the snapshot), the
+    all-rated case equal to the old formula, the mixed case, and the no-rate case giving no % instead of 0 or ∞.
+- **Sub-categories corrected on the snapshot: 39 of 305.**
+  - Earlier I said 38. That count was at 0.01 pp; the 39th, Barefoot Shoes - Men's, moves 1.224% → 1.219%.
+  - None goes up over 30%. **7 cross back under 30%:**
+
+    | Sub-category | Category | Was | Now | Units 60d |
+    |---|---|---|---|---|
+    | Adjustable Wedge Max Cushion | Cushions | 544.7% | 25.7% | 7,908 |
+    | Active Socks | Footwear | 41.0% | 19.3% | 7,072 |
+    | Wedge Plus Cushion Cover | Covers | 98.3% | 24.1% | 2,533 |
+    | Orthotics Sports Knee Cap Support | Orthotics | 82.4% | 7.8% | 1,321 |
+    | Deep Sleep Pillow Cover | Covers | 51.3% | 8.9% | 1,118 |
+    | Slim Seat Cushion | Cushions | 31.6% | 23.5% | 499 |
+    | Mouse Wrist Support | Combo | 31.7% | 26.8% | 309 |
+
+  - Others that are still over 30% but lower:
+    - Barefoot Sock Shoe Pro: 85.4% → 58.1%;
+    - Ultimate Back Lumbar Cushion: 90.7% → 53.6%;
+    - Ultimate Coccyx Seat Cushion: 53.4% → 45.2%;
+    - Ortho Memory Foam Pillow: 32.3% → 31.8%;
+    - Lumbo Sacral Belt: 46.9% → 46.8%.
+  - The full list of 39 comes from `C:/wt-pc-pkg-data/tools/subfix.mjs`.
+- **Goods rate for FR-UCNP-GB1 (report only):** domestic ₹47.00, carried forward from Apr 26. There are 2 purchase
+  lines from Pan India Corporation, Tally name "Car Neck Pillow-Grey", and no purchase since:
 
   | Date | Voucher | Qty × rate | Value |
   |------|---------|------------|-------|
   | 20 Apr 26 | PAN/11/2026-27 | 66 × ₹47 | ₹3,102 |
   | 27 Apr 26 | PAN/13/2026-27 | 197 × ₹47 | ₹9,259 |
 
-  - There has been no purchase since.
-  - ₹47 is close to the packaging cost (₹42.73), so check in the mapping sheet that "Car Neck Pillow-Grey" at ₹47 is
-    the whole product and not a part.
-- **The other 11 SKUs in the sub-category have no Overall row**, so they have no goods rate. That includes FR-UCNP-B1,
-  with 29,613 units in 60 days.
-- **Packaging ₹42.73 per unit** is made up of:
-  - polybag 14×18: ₹5.65;
-  - mailer 15.5×17: ₹6.48;
-  - label: 0.002 × ₹409.15 = ₹0.82;
-  - sticker: ₹1.50 (master);
-  - thank-you card: ₹2.50 (master);
-  - Car Neck Rest Pillow box FR-UCNP-PKG: ₹25.78.
-  - The BOM has a polybag, a mailer and a box all at once; worth a look.
+  - ₹47 is close to the packaging cost, so check in the mapping sheet that this is the whole product and not a part.
+  - The other 11 SKUs in the sub-category have no Overall row, so no goods rate. That includes FR-UCNP-B1, with
+    29,613 units in 60 days.
+- **BOM lines that make up ₹42.73 (report only).** All 12 FR-UCNP SKUs share this one BOM ("6 items"). Oct 26 rates:
+
+  | Packaging SKU | Name | Qty / unit | Rate | ₹ / unit | Rate from |
+  |---|---|---|---|---|---|
+  | FR-UCNP-PKG | Corrugation - Car Neck Rest Pillow Box | 1 | ₹25.7799 | ₹25.78 | Tally, Oct 26 |
+  | FR-15.5-17-MAILER-PKG | Mailer 15.5x17 | 1 | ₹6.48 | ₹6.48 | Tally, Oct 26 |
+  | FR-14-18-POLYBAG-PKG | Polybag 14x18 | 1 | ₹5.65 | ₹5.65 | Tally, Oct 26 |
+  | FR-THANK-YOU-CARD | Thankyou Card | 1 | ₹2.50 | ₹2.50 | master |
+  | FR-PRODUCT-REG-CARD-PKG | Sticker | 1 | ₹1.50 | ₹1.50 | master |
+  | FR-PRI-DT-100-150-500-LABLE-PKG | Label PRI-DT-100-150-500 | 0.002 (per roll) | ₹409.15 | ₹0.82 | Tally, Oct 26 |
+  | **Total** | | | | **₹42.73** | |
+
+  - The BOM has a box, a mailer and a polybag all at once: worth checking if all three ship with every unit.
 
 ### E. Checks (12 Dec, branch vs `89d8f13a`)
 | Check | Result |
 |-------|--------|
-| Tests (`npx vitest run`) | **378 / 378 pass** (was 371; +7: DATE encoding, empty / failed window ×4, vendor grouping, over-30% match, phone order / chips) |
+| Tests (`npx vitest run`) | **382 / 382 pass** (was 371; +11: DATE encoding, empty / failed window ×4, vendor grouping, over-30% match, phone order / chips, sub-category % of goods ×4) |
 | Build | pass |
 | Lint, whole repo | 575 errors / 68 warnings, **same as main** (all existing; the changed files are clean) |
 | `scripts/security/check-permissions.mjs` | ALL PASS (52) |
 | NavAI: `scripts/test-navai-access.mjs`, connector `test-page-access.mjs` | pass / pass |
-| Parity Overall / Domestic / Import / In-house (`89d8f13a` vs branch, snapshot + fixture) | **ALL IDENTICAL**: summary, rows (8,876 / 9,866 / 792 / 0), gaps |
+| Parity Overall / Domestic / Import / In-house (`89d8f13a` vs branch, snapshot + fixture; re-run after the rollup fix) | **ALL IDENTICAL**: summary, rows incl. product COGS (8,876 / 9,866 / 792 / 0), gaps |
 | Recon (spend = ledger − left out) / packaging override effect | ok (0 mismatches) / ok (1,892 products move by BOM qty × Δ, 0 others) |
 | Access diff, 54 users | 0 changed |
 | Packaging-only member (mock) | opens only Packaging; only `packaging:summary` is requested; no Review bar, no Data health |

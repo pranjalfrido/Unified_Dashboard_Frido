@@ -23,16 +23,18 @@ export function bySubcategory(products) {
   const by = new Map()
   for (const p of products) {
     const k = p.sub || '(no sub-category)'
-    const e = by.get(k) || { k, sub: k, cat: p.cat, n: 0, u60: 0, rev60: 0, packW: 0, goodsW: 0, packN: 0, flagged: 0, sets: new Set() }
+    const e = by.get(k) || { k, sub: k, cat: p.cat, n: 0, u60: 0, rev60: 0, packW: 0, packWg: 0, goodsW: 0, packN: 0, flagged: 0, sets: new Set() }
     e.n += 1; e.u60 += p.u60; e.rev60 += p.rev60 || 0; e.sets.add(p.set)
     const w = p.u60 || 0
-    if (w) { e.packW += p.pack * w; if (p.goods > 0) e.goodsW += p.goods * w } else e.packN += p.pack
+    // % of goods: packaging and goods weighted over the same SKUs (sold, with a goods rate). Before 12 Dec packaging was
+    // weighted over every sold SKU and goods only over those with a rate, which inflated mixed sub-categories (561% → 90.9%).
+    if (w) { e.packW += p.pack * w; if (p.goods > 0) { e.goodsW += p.goods * w; e.packWg += p.pack * w } } else e.packN += p.pack
     if (p.share != null && p.share > 0.3) e.flagged += 1
     by.set(k, e)
   }
   return [...by.values()].map(e => {
     const pack = e.u60 ? e.packW / e.u60 : e.n ? e.packN / e.n : null
-    return { k: e.k, sub: e.sub, cat: e.cat, n: e.n, u60: e.u60, rev60: e.rev60, pack, share: e.u60 && e.goodsW ? e.packW / e.goodsW : null, flagged: e.flagged, sets: e.sets.size, set: e.sets.size === 1 ? [...e.sets][0] : null }
+    return { k: e.k, sub: e.sub, cat: e.cat, n: e.n, u60: e.u60, rev60: e.rev60, pack, share: e.goodsW ? e.packWg / e.goodsW : null, flagged: e.flagged, sets: e.sets.size, set: e.sets.size === 1 ? [...e.sets][0] : null }
   }).sort((a, b) => b.u60 - a.u60 || a.sub.localeCompare(b.sub))
 }
 // One BOM set as text ("FR-X ×1 @ ₹3.50 · …"), costed with the materials' current rate (the end month's packaging cost).
