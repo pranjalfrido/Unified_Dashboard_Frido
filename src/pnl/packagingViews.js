@@ -48,6 +48,17 @@ export const moversOf = (materials, n = 8) => {
   return { up: [...moved].filter(m => m.chg > 0).sort((a, b) => b.chg - a.chg).slice(0, n), down: [...moved].filter(m => m.chg < 0).sort((a, b) => a.chg - b.chg).slice(0, n), n: moved.length }
 }
 
+// Every packaging SKU whose rate moved vs the previous month, with "₹ impact / month" = rate change × units used a month
+// (BOM qty × units sold in the last 60 days ÷ 2). Phone Rate movement list; sorted by the impact, biggest first.
+export const movesWithImpact = materials => materials.filter(m => m.chg != null && Math.abs(m.chg) > 0.0005)
+  .map(m => ({ ...m, impact: m.rate != null && m.prevRate != null && m.useMonth ? Math.round((m.rate - m.prevRate) * m.useMonth) : 0 }))
+  .sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact) || Math.abs(b.chg) - Math.abs(a.chg))
+// Bought vs used, one word per row (phone chips): bought 0 → Not bought, used 0 → Not used, else Over- / Under-bought.
+export const buGroup = r => (!(r.bought > 0) ? 'Not bought' : !(r.used > 0) ? 'Not used' : r.diff >= 0 ? 'Over-bought' : 'Under-bought')
+export const BU_GROUPS = ['Over-bought', 'Under-bought', 'Not used', 'Not bought']
+// Short quantity for phone lines: 1.2 L (lakh), 12,400, 85.
+export const qtyShort = v => (v == null ? '—' : Math.abs(v) >= 1e5 ? `${(v / 1e5).toFixed(1)} L` : Math.round(v).toLocaleString('en-IN'))
+
 // KPI tiles (laptop KpiTiles shape; the phone shows the same five as 2-column tiles with short wording that fits 360 px).
 export function packagingTiles(d, { phone = false } = {}) {
   const k = d.kpis, range = `${monthLabel(d.startMonth)} – ${monthLabel(d.endMonth)}`
@@ -59,6 +70,8 @@ export function packagingTiles(d, { phone = false } = {}) {
       { key: 'ofGoods', label: '% of goods', value: pctTxt(k.ofGoods), sub: 'sales-weighted' },
       { key: 'skusBought', label: 'SKUs bought', value: k.skusBought.toLocaleString('en-IN'), sub: short },
       { key: 'master', label: 'Master-priced', value: total(k.masterUsage60), sub: `${k.masterOnlySkus} SKUs · 60 days` },
+      // Sixth tile so the phone grid is 2 × 3 (no lone tile): packaging SKUs whose rate moved vs the previous month.
+      { key: 'moved', label: 'Rate moved', value: `${moversOf(d.materials || []).n.toLocaleString('en-IN')} SKUs`, sub: `${monthLabel(d.endMonth).split(' ')[0]} vs ${monthLabel(prevOf(d.endMonth)).split(' ')[0]}` },
     ]
   }
   return [

@@ -29,13 +29,19 @@ import { useFeedback } from '../feedback/feedbackCtx.js'
 // Totals 48 / 84 / 116px (+30 for a second sub-tab row); dividers are inset shadows, so they add no height.
 const BackIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
 
-export default function MobilePageHeader({ onBack, backLabel, lead, tag, title, sub, caption, stacked = false, switcher, date, filter, menu, notifications, right, chips, activeChip, onChip, subTabs, activeSub, onSub, subTabs2, activeSub2, onSub2, subTabs2Scroll = false, strip }) {
+export default function MobilePageHeader({ onBack, backLabel, lead, tag, title, sub, caption, stacked = false, switcher, date, filter, menu, notifications, right, chips, activeChip, onChip, subTabs, activeSub, onSub, subTabs2, activeSub2, onSub2, subTabs2Scroll = false, strip, chipsClear = false }) {
   const chipRow = useRef(null)
-  // Keep the active chip in view (e.g. after opening a channel from a link).
+  // Keep the active chip in view (e.g. after opening a channel from a link). chipsClear (opt-in, Product Cost): the row
+  // gets room after the last chip and the active chip is scrolled clear of the right-hand fade, so it shows in full.
   useEffect(() => {
-    const el = chipRow.current?.querySelector('[aria-pressed="true"]')
-    el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-  }, [activeChip])
+    const row = chipRow.current, el = row?.querySelector('[aria-pressed="true"]')
+    if (!el) return
+    if (!chipsClear) { el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); return }
+    const fade = row.clientWidth * 0.14 + 8
+    const left = el.offsetLeft - row.offsetLeft, right = left + el.offsetWidth
+    if (right > row.scrollLeft + row.clientWidth - fade) row.scrollLeft = right - row.clientWidth + fade
+    else if (left < row.scrollLeft + 12) row.scrollLeft = Math.max(0, left - 12)
+  }, [activeChip, chipsClear])
 
   const hasStrip = !!strip?.items?.length
   const n = notifications?.count || 0
@@ -66,7 +72,7 @@ export default function MobilePageHeader({ onBack, backLabel, lead, tag, title, 
           </div>
         </div>
         {chips?.length > 0 && (
-          <div ref={chipRow} role="group" aria-label="Choose" className="mph-r2">
+          <div ref={chipRow} role="group" aria-label="Choose" className={`mph-r2${chipsClear ? ' mph-r2-end' : ''}`}>
             {chips.map(c => (
               <button key={c.id} type="button" className={`mph-chip${c.dim ? ' mph-dim' : ''}`} aria-pressed={c.id === activeChip} disabled={c.disabled} onClick={() => onChip(c.id)}>{c.label}</button>
             ))}
