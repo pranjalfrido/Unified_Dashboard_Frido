@@ -36,7 +36,7 @@ export default function NeedsAttention({ cards, onOpen }) {
   const fit = Math.max(1, Math.min(COLS, Math.floor((w + GAP) / (MIN_W + GAP))))
   const hidden = open ? 0 : Math.max(0, cards.length - fit)
   const shown = open ? cards : cards.slice(0, fit)
-  const cols = open ? fit : Math.min(COLS, fit)
+  const cols = Math.max(1, Math.min(fit, shown.length)) // fewer cards than columns: the cards share the full width
   return (
     <section className="na" aria-label="Needs attention" ref={ref}>
       <style>{CSS}</style>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { fmt } from '../../utils.js'
 import { loadDataFile } from '../../dataCache.js'
 import { deltaView } from './delta.js'
@@ -25,15 +25,15 @@ const CSS = `
 .rc-d{font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;line-height:17px}.rc-d.up{background:#e3f3ea;color:#1f8a4c}.rc-d.dn{background:#fbe5e2;color:#c0392b}.rc-d.zero{background:#eef1ef;color:#76807b;font-weight:600}
 .rc-stack{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#eef2f0;margin:8px 0 10px;gap:2px}
 .rc-stack span{min-width:2px}
-.rc-leg{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 10px;align-items:center;font-size:12px;margin-top:auto}
-.rc-leg.d4{grid-template-columns:minmax(0,1fr) auto auto auto}
-.rc-leg .n{display:flex;align-items:center;gap:7px;color:#42504a;min-width:0;white-space:nowrap}.rc-leg .n .t{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rc-leg{display:grid;grid-template-columns:minmax(max-content,1fr) auto auto;gap:6px 10px;align-items:center;font-size:12px;margin-top:auto}
+.rc-leg.d4{grid-template-columns:minmax(max-content,1fr) auto auto auto}
+.rc-leg .n{display:flex;align-items:center;gap:7px;color:#42504a;white-space:nowrap}.rc-leg .n .t{white-space:nowrap}
 .rc-leg .c{text-align:right;min-width:50px}.rc-leg .c .rc-d{white-space:nowrap}.rc-d.neu{background:#eef1ef;color:#5d6762}.rc-leg .hd{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#9aa39e;text-align:right}.rc-leg .n i{width:10px;height:10px;border-radius:3px;flex:none}
 .rc-leg .v{font-weight:700;color:#18221d;text-align:right}.rc-leg .p{color:#76807b;text-align:right;min-width:42px}
 .rc-info{display:inline-flex;flex:none}
 .rc-info>button{width:15px;height:15px;border-radius:50%;border:1px solid #b9c2bd;background:#fff;color:#76807b;font:inherit;font-size:10px;font-weight:700;line-height:1;cursor:help;padding:0;display:flex;align-items:center;justify-content:center}
 .rc-tip{position:fixed;width:250px;background:#17211c;color:#fff;font-size:11.5px;font-weight:400;line-height:1.45;border-radius:10px;padding:9px 11px;z-index:2000;box-shadow:0 8px 20px rgba(0,0,0,.2);pointer-events:none}
-.rc-c.solo .rc-stack{height:44px;border-radius:12px;margin:18px 0 12px}.rc-c.solo .rc-leg{flex:1;align-content:space-evenly;gap:0 10px;font-size:13px;margin-top:8px}.rc-c.solo .rc-cap{display:block}
+.rc-c.solo .rc-stack{height:44px;border-radius:12px;margin:18px 0 12px}.rc-c.solo .rc-leg{align-content:start;gap:8px 24px;font-size:13px;margin-top:14px}.rc-c.solo .rc-cap{display:block}
 .rc-cap{display:none;font-size:12.5px;color:#5d6762;line-height:1.5;margin:0}
 .rc-warn{font-size:11.5px;color:#b7791f;margin-top:8px}
 `
@@ -107,10 +107,14 @@ const LOWER_BETTER = { cancel: true, rto: true, cir: true }
 
 function BreakdownCard({ b, solo, changes }) {
   const ref = useRef(null)
-  const [wide, setWide] = useState(true)
-  useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(([e]) => setWide(e.contentRect.width >= 300)); ro.observe(el); return () => ro.disconnect() }, [])
+  const legRef = useRef(null)
+  const [cw, setCw] = useState(400)
+  const [failW, setFailW] = useState(null) // card width at which the 4-column legend did not fit in full; retried once the card is wider
+  useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(([e]) => setCw(Math.round(e.contentRect.width))); ro.observe(el); return () => ro.disconnect() }, [])
   const lost = b.parts.filter(p => ['cancel', 'rto', 'cir'].includes(p.key)).reduce((s, p) => s + p.pct, 0)
-  const showD = !!changes && wide
+  const showD = !!changes && cw >= 300 && (failW == null || cw > failW)
+  // Labels are never cut: the share-change column is shown only when every label fits in full.
+  useLayoutEffect(() => { const el = legRef.current; if (showD && el && el.scrollWidth > el.clientWidth + 1) setFailW(cw) }, [showD, cw, changes, b])
   return (
     <div className={`rc-c${solo ? ' solo' : ''}`} ref={ref}>
       <div className="rc-h"><h3>Where gross revenue goes</h3><span className="s">of {fmt(b.gross)}</span></div>
@@ -118,7 +122,7 @@ function BreakdownCard({ b, solo, changes }) {
         {b.parts.map(p => p.value > 0 && <span key={p.key} style={{ width: `${p.pct}%`, background: PART_COLOR[p.key] }} title={`${p.label} ${fmt(p.value)}`} />)}
       </div>
       <div className="rc-cap">{b.parts[0].pct.toFixed(1)}% of gross revenue ends up as net revenue. Cancellations, RTO and customer-initiated returns take {lost.toFixed(1)}%.</div>
-      <div className={`rc-leg${showD ? ' d4' : ''}`}>
+      <div className={`rc-leg${showD ? ' d4' : ''}`} ref={legRef}>
         {showD && <><span /><span /><span className="hd">share</span><span className="hd" title="Change in share of gross vs the previous period, in percentage points">vs prev</span></>}
         {b.parts.map(p => (
           <div key={p.key} style={{ display: 'contents' }}>

@@ -5,8 +5,9 @@ import Spark from './Spark.jsx'
 import { channelRows } from './channelsData.js'
 import { channelReturnPcts } from './overviewDesktopData.js'
 import { todayIST } from './salesTrendData.js'
+import { salesMetrics } from '../overviewMetrics.js'
 
-const CSS = `
+export const CT2_CSS = `
 .ov-sec{display:flex;align-items:center;gap:12px;margin:6px 0 12px}
 .ov-sec h2{margin:0;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#42504a;white-space:nowrap}
 .ov-sec .ln{flex:1;height:2px;border-radius:2px;background:linear-gradient(90deg,#9cc4ad,rgba(156,196,173,0) 70%)}
@@ -27,7 +28,7 @@ const CSS = `
 .ct2 tr:last-child td{border-bottom:0}
 .ct2 .nm{display:flex;align-items:center;gap:9px;font-weight:600}.ct2 .nm img{width:20px;height:20px;object-fit:contain;border-radius:5px;background:#f5f5f5;flex:none}
 .ct2 .nm .ph{width:20px;height:20px;border-radius:5px;background:#e6f0ea;color:#1f5a3d;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
-.ct2 .sh{display:flex;align-items:center;gap:8px}.ct2 .sh .b{flex:1;height:6px;border-radius:4px;background:#eef2f0;overflow:hidden;min-width:30px}.ct2 .sh .b i{display:block;height:100%;background:#1f5a3d;border-radius:4px}.ct2 .sh span{color:#5d6762;font-size:12px;min-width:38px;text-align:right}
+.ct2 .sh{display:flex;align-items:center;gap:8px}.ct2 .sh .b{flex:1;max-width:180px;height:6px;border-radius:4px;background:#eef2f0;overflow:hidden;min-width:30px}.ct2 .sh .b i{display:block;height:100%;background:#1f5a3d;border-radius:4px}.ct2 .sh span{color:#5d6762;font-size:12px;min-width:38px;text-align:right}
 .ct2 .pl{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;line-height:18px}
 .pl.up{background:#e3f3ea;color:#1f8a4c}.pl.dn{background:#fbe5e2;color:#c0392b}.pl.zero{background:#eef1ef;color:#76807b;font-weight:600}.pl.warn{background:#fbf0d9;color:#9a6a12}.pl.good{background:#e3f3ea;color:#1f8a4c}.pl.bad{background:#fbe5e2;color:#c0392b}
 .ct2 .m{color:#9aa39e}
@@ -35,10 +36,11 @@ const CSS = `
 .ct2 tr.more:hover td{background:#eff5f1}
 .ct2 tr.more button{font:inherit;color:inherit;font-weight:inherit;background:none;border:0;cursor:pointer;padding:0;text-align:left}
 .ct2 tr.sub td{background:#fcfdfc}
+.ct2 tr.adj td{color:#76807b;font-size:12.5px}.ct2 tr.adj .ph{background:#eef1ef;color:#76807b}
 .ct2-note{font-size:11.5px;color:#9a6a12;margin:6px 0 0}
 `
 
-const Delta = ({ value, blank }) => {
+export const Delta = ({ value, blank }) => {
   if (blank) return <span className="m" title="Today is partial, so the change is hidden">—</span>
   const v = deltaView(value)
   if (!v) return <span className="m">—</span>
@@ -72,12 +74,13 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales }
   const today = todayIST()
   const last = data.dailyArr?.[data.dailyArr.length - 1]?.date
   const partial = !!filters?.end && filters.end >= today && last === today
-  const t = channelRows({ chMap: data.chMap, prevChMap: data.prevChMap, dailyArr: data.dailyArr, chReturn: channelReturnPcts(data), mode })
+  const m = salesMetrics(data)
+  const t = channelRows({ chMap: data.chMap, prevChMap: data.prevChMap, dailyArr: data.dailyArr, chReturn: channelReturnPcts(data), mode, tileTotal: mode === 'net' ? m.netRevenueCalc : m.totalRev })
   const foldedNames = t.folded.map(r => r.name).join(', ')
   const span = 4 + (cols.orders ? 1 : 0) + (cols.aov ? 1 : 0) + 2 + (cols.spark ? 1 : 0)
   return (
     <>
-      <style>{CSS}</style>
+      <style>{CT2_CSS}</style>
       <div className="ov-sec"><h2>Where revenue came from</h2><div className="ln" /></div>
       <section className="ct2" aria-label="Channels" ref={ref}>
         <div className="ct2-h">
@@ -109,6 +112,16 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales }
               </td></tr>
             )}
             {open && t.folded.map(r => <Row key={r.key} r={r} mode={mode} cols={cols} partial={partial} logos={logos} sub />)}
+            {t.adjustment !== 0 && (
+              <tr className="adj" title="The channel rows use each channel's own rules (for example Offline shows sales before credit notes). The page tile uses one all-channel total. This row closes the gap so the rows add up to the tile.">
+                <td><span className="nm"><span className="ph">±</span>Adjustments</span></td>
+                <td className="r"><b>{fmt(t.adjustment)}</b></td>
+                <td><span className="sh"><span className="b" /><span>{t.adjustmentShare.toFixed(1)}%</span></span></td>
+                <td className="r"><span className="m">—</span></td>
+                {cols.orders && <td className="r"><span className="m">—</span></td>}{cols.aov && <td className="r"><span className="m">—</span></td>}
+                <td className="r"><span className="m">—</span></td><td className="r"><span className="m">—</span></td>{cols.spark && <td />}
+              </tr>
+            )}
           </tbody>
         </table>
         {partial && <div className="ct2-note">Today is partial, so the change vs the previous period is hidden.</div>}

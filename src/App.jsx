@@ -5541,7 +5541,8 @@ const INDIA_TOPOJSON = '/india-states.json'
 // out of frame regardless of container size.
 // mobile: the mobile Overview draws the map in the mobile palette (C.m) and lists the states under
 // it (TopStatesMobile), so the Top-5 overlay is dropped and the legend is 12px. Default = desktop.
-function IndiaChoropleth({ stateMap, totalRev, cityRows = [], mobile = false }) {
+function IndiaChoropleth({ stateMap, totalRev, cityRows = [], mobile = false, desktop = false }) {  // desktop: no in-map top-5 box (the Overview lists the states beside the map) and no monospace numbers
+  const numFont = desktop ? 'inherit' : 'var(--mono)'
   const tint = mobile ? C.m.green : C.acc
   const [hovered, setHovered] = useState(null)
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
@@ -5603,14 +5604,14 @@ function IndiaChoropleth({ stateMap, totalRev, cityRows = [], mobile = false }) 
           fontSize: 11, boxShadow: '0 6px 18px -6px rgba(0,0,0,0.2)', pointerEvents: 'none', minWidth: 140, zIndex: 5,
         }}>
           <div style={{ fontWeight: 700, color: C.t1, marginBottom: 2 }}>{hovered.name}</div>
-          <div style={{ color: C.t2, fontFamily: 'var(--mono)', marginBottom: hovered.cities.length ? 6 : 0 }}>{hovered.rev > 0 ? fmt(hovered.rev) : 'No revenue'}</div>
+          <div style={{ color: C.t2, fontFamily: numFont, marginBottom: hovered.cities.length ? 6 : 0 }}>{hovered.rev > 0 ? fmt(hovered.rev) : 'No revenue'}</div>
           {hovered.cities.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingTop: 5, borderTop: `1px solid ${C.border}` }}>
               <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: C.t3, marginBottom: 1 }}>Top Cities</div>
               {hovered.cities.map(c => (
                 <div key={c.city} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 10.5 }}>
                   <span style={{ color: C.t2 }}>{c.city.charAt(0) + c.city.slice(1).toLowerCase()}</span>
-                  <span style={{ fontFamily: 'var(--mono)', color: C.t1, fontWeight: 600 }}>{fmt(c.rev)}</span>
+                  <span style={{ fontFamily: numFont, color: C.t1, fontWeight: 600 }}>{fmt(c.rev)}</span>
                 </div>
               ))}
             </div>
@@ -5619,12 +5620,12 @@ function IndiaChoropleth({ stateMap, totalRev, cityRows = [], mobile = false }) 
       )}
       {/* Static top-5 legend, bottom-right — fills otherwise-empty space south of the peninsula
           and stays visible without needing to hover each state one at a time. */}
-      {!mobile && <div style={{ position: 'absolute', bottom: 26, right: 4, background: `${C.card}F2`, border: `1px solid ${C.border}`, borderRadius: 7, padding: '6px 9px', fontSize: 10, pointerEvents: 'none' }}>
+      {!mobile && !desktop && <div style={{ position: 'absolute', bottom: 26, right: 4, background: `${C.card}F2`, border: `1px solid ${C.border}`, borderRadius: 7, padding: '6px 9px', fontSize: 10, pointerEvents: 'none' }}>
         <div style={{ fontSize: 8.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: C.t3, marginBottom: 3 }}>Top 5 States</div>
         {top5States.map(([name, v], i) => (
           <div key={name} style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
             <span style={{ color: C.t2 }}>{i + 1}. {name.charAt(0) + name.slice(1).toLowerCase()}</span>
-            <span style={{ fontFamily: 'var(--mono)', color: C.t1, fontWeight: 600 }}>{fmt(v.rev)}</span>
+            <span style={{ fontFamily: numFont, color: C.t1, fontWeight: 600 }}>{fmt(v.rev)}</span>
           </div>
         ))}
       </div>}
@@ -5751,7 +5752,7 @@ const WideCard = ({ span = 12, children, style }) => (
   </div>
 )
 
-function OverviewPage({ hideSalesTrend = false, hideChannels = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory }) {
+function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProductsStates = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory }) {
   const [productSearch, setProductSearch] = useState('')
   // Product Performance / Top States read the sales_detail group (staged /api/bq loading).
   const overviewDetailReady = useDetailReady()
@@ -6338,6 +6339,7 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, data, comb
         </WideCard>
         </>}
 
+        {!hideProductsStates && <>
         {/* Product Performance + Top States: sales_detail fields (skuRows, subCatMap, stateMap,
             cityRows) — a per-section loader / error until that group lands. */}
         {!overviewDetailReady && (
@@ -6428,6 +6430,7 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, data, comb
             <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={data.cityRows || []} />
           </DetailGate>
         </WideCard>
+        </>}
 
         {deckSectionLabel('Logistics & Ops Performance')}
 
@@ -21810,8 +21813,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'overview' && data && (!allowedTabs || allowedTabs.includes('overview')) && (
             <div className="page-scroll">
               {newShell
-                ? <OverviewDesktopV2 data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage}
-                    legacy={<OverviewPage hideSalesTrend hideChannels data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
+                ? <OverviewDesktopV2 data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
+                    legacy={<OverviewPage hideSalesTrend hideChannels hideProductsStates data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
                 : <OverviewPage data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />}
             </div>
           )}

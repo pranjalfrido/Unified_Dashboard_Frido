@@ -30,4 +30,22 @@ describe('channelRows', () => {
   it('a missing previous channel gives no ▲/▼', () => {
     expect(channelRows({ chMap, prevChMap: {}, dailyArr }).rows[0].delta).toBe(null)
   })
+  it('reconciles to the page tiles: rows + adjustment == Gross tile, and == Net tile; shares on the tile total', () => {
+    const g = channelRows({ chMap, prevChMap, dailyArr, mode: 'gross', tileTotal: 1500 }) // channels sum to 1508, tile says 1500
+    const all = [...g.rows, ...g.folded]
+    expect(all.reduce((s, r) => s + r.value, 0) + g.adjustment).toBeCloseTo(1500, 6)
+    expect(g.adjustment).toBeCloseTo(-8); expect(g.total).toBe(1500)
+    expect(all.reduce((s, r) => s + r.share, 0) + g.adjustmentShare).toBeCloseTo(100, 6)
+    expect(g.rows[0].share).toBeCloseTo(1000 / 1500 * 100)
+    const n = channelRows({ chMap, prevChMap, dailyArr, mode: 'net', tileTotal: 1107 }) // net rows sum to 1107 exactly
+    expect([...n.rows, ...n.folded].reduce((s, r) => s + r.value, 0) + n.adjustment).toBeCloseTo(1107, 6)
+    expect(n.adjustment).toBe(0)
+  })
+  it('real cached payload: Σ channel net == Net tile; gross gap is surfaced, not hidden', async () => {
+    const fs = await import('node:fs')
+    let d; try { d = JSON.parse(fs.readFileSync('public/sales-data.json', 'utf8')) } catch { return }
+    const g = channelRows({ chMap: d.chMap, tileTotal: d.totalRev }), n = channelRows({ chMap: d.chMap, mode: 'net', tileTotal: d.netRevenueCalc })
+    expect(g.sum + g.adjustment).toBeCloseTo(d.totalRev, 0); expect(n.sum + n.adjustment).toBeCloseTo(d.netRevenueCalc, 0)
+    expect(Math.abs(n.adjustment)).toBeLessThan(1)
+  })
 })

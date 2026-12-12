@@ -3,6 +3,7 @@ import { buildAttention } from './attentionRules.js'
 import SalesTrend from './SalesTrend.jsx'
 import RightColumn from './RightColumn.jsx'
 import ChannelsTable from './ChannelsTable.jsx'
+import ProductsStates from './ProductsStates.jsx'
 import { dailyRows } from './salesTrendData.js'
 import { channelReturnPcts } from './overviewDesktopData.js'
 import { logisticsMetrics } from '../overviewMetrics.js'
@@ -13,7 +14,7 @@ const HERO_CSS = `.ovh{display:grid;grid-template-columns:minmax(0,1fr) clamp(30
 
 // Desktop Overview (>= 1024 px). Built section by section: the frame and "Needs attention" are new; the rest of
 // the page is still the existing OverviewPage (passed in as `legacy`) until each section is replaced.
-export default function OverviewDesktopV2({ data, filters, logisticsData, invSnapshotData, prevLoaders, logos, onOpenPage, legacy }) {
+export default function OverviewDesktopV2({ data, filters, logisticsData, invSnapshotData, prevLoaders, logos, onOpenPage, renderMap, legacy }) {
   const cards = (() => {
     const days = filters?.start && filters?.end ? Math.round((Date.parse(filters.end) - Date.parse(filters.start)) / 86400000) + 1 : 1
     const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
@@ -33,6 +34,7 @@ export default function OverviewDesktopV2({ data, filters, logisticsData, invSna
         <RightColumn data={data} rows={dailyRows(data.dailyArr, data.chMap, data.netRevenueCalc, data.totalRev)} filters={filters} prevLoaders={prevLoaders} />
       </div>
       <ChannelsTable data={data} filters={filters} logos={logos} onOpenSales={() => onOpenPage('sales')} />
+      <ProductsStates data={data} filters={filters} renderMap={renderMap} onOpenSales={() => onOpenPage('sales')} />
       {legacy}
     </div>
   )
