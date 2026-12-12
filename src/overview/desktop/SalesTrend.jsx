@@ -1,0 +1,206 @@
+import { useEffect, useRef, useState } from 'react'
+import { fmt, fmtN } from '../../utils.js'
+import { pctChange, fmtDateRange } from '../../responsive/format.js'
+import { desktopStatus } from '../../config/metricTargets.js'
+import { prevRange, usePrevPeriod } from '../usePrevPeriod.js'
+import { salesMetrics } from '../overviewMetrics.js'
+import { todayIST, dailyRows, completeDays, prevSummary, tileDeltas, trendSeries, isWeekend, defaultGroupBy } from './salesTrendData.js'
+
+const G = '#1f5a3d', UP = '#1f8a4c', DN = '#c0392b'
+const rupees = v => `₹${Math.round(v).toLocaleString('en-IN')}`
+const SCOPE = 'All channels'
+
+const CSS = `
+.st{background:#fff;border:1px solid #e1e8e4;border-radius:16px;padding:18px 20px 14px;margin:0 0 20px;font-variant-numeric:tabular-nums}
+.st-h{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.st-h h3{margin:0;font-size:15px;font-weight:700;color:#18221d}.st-h h3 span{font-size:12px;font-weight:500;color:#76807b;margin-left:10px}
+.st-seg{margin-left:auto;display:inline-flex;background:#f1f4f2;border-radius:9px;padding:2px}
+.st-seg button{font:inherit;font-size:12px;font-weight:600;color:#5d6762;background:none;border:0;border-radius:7px;padding:4px 11px;cursor:pointer}
+.st-seg button[aria-pressed=true]{background:#fff;color:#1f5a3d;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.st button:focus-visible{outline:2px solid #1f5a3d;outline-offset:1px}
+.st-tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.st-t{position:relative;text-align:left;font:inherit;border:1px solid #e8eeea;background:#f8faf9;border-radius:12px;padding:11px 10px 10px;min-width:0;cursor:pointer;display:flex;flex-direction:column;height:92px;overflow:hidden}
+.st-t:hover{border-color:#d6e2db}
+.st-t[aria-pressed=true]{background:linear-gradient(160deg,#dcebe2,#f2f8f4);border-color:rgba(31,90,61,.25);box-shadow:0 0 12px 1px rgba(31,90,61,.10)}
+.st-t[aria-pressed=true]:before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:#1f5a3d}
+.st-t.static{cursor:default}
+.st-l{font-size:11px;font-weight:600;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px}
+.st-l i{width:7px;height:7px;border-radius:50%;flex:none}
+.st-v{font-size:19px;font-weight:700;color:#18221d;letter-spacing:-.01em;margin-top:4px;white-space:nowrap}
+.st-f{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto;min-height:20px}
+.st-d{font-size:11.5px;font-weight:700;white-space:nowrap}.st-d.mute{color:#9aa39e;font-weight:500}
+.st-chart{position:relative;width:100%}
+.st-tip{position:absolute;pointer-events:none;background:#17211c;color:#fff;border-radius:10px;padding:9px 12px;font-size:11px;min-width:150px;z-index:5;box-shadow:0 8px 20px rgba(0,0,0,.2)}
+.st-tip b{display:block;font-size:14px;margin:2px 0 3px}.st-tip .m{color:#b9c2bd}
+.st-leg{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:11.5px;color:#5d6762;margin-top:4px}
+.st-leg i{display:inline-block;width:18px;height:0;border-top:2.5px solid ${G};vertical-align:middle;margin-right:6px}
+.st-leg i.p{border-top:2px dashed #9aa39e}.st-leg i.w{height:10px;width:12px;border:0;background:#eef1ef;border-radius:2px}
+.st-leg .sp{flex:1}.st-leg a,.st-leg button{font:inherit;font-size:11.5px;font-weight:600;color:${G};background:none;border:0;cursor:pointer;padding:0;text-decoration:underline}
+`
+
+// Tiles with a daily series are buttons (click to chart); Return % has none, so it is a plain block.
+function Tag({ t, on, onPick, children }) {
+  return t.none
+    ? <div className="st-t static" title={t.tip}>{children}</div>
+    : <button type="button" className="st-t" aria-pressed={on} title={t.tip} onClick={onPick}>{children}</button>
+}
+
+function Spark({ values, color }) {
+  const v = values.filter(x => x != null)
+  if (v.length < 2) return <span style={{ width: 54 }} />
+  const lo = Math.min(...v), hi = Math.max(...v), W = 54, H = 18, pad = 2
+  const pts = values.map((x, i) => x == null ? null : [1 + i * (W - 2) / (values.length - 1), H - pad - ((x - lo) / ((hi - lo) || 1)) * (H - 2 * pad)]).filter(Boolean)
+  const last = pts[pts.length - 1]
+  return (
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" style={{ flex: 'none' }}>
+      <polyline points={pts.map(p => p.join(',')).join(' ')} fill="none" stroke={color} strokeWidth="1.6" strokeLinejoin="round" />
+      <circle cx={last[0]} cy={last[1]} r="2.2" fill={color} />
+    </svg>
+  )
+}
+
+function Delta({ value, lowerIsBetter, loading, blank }) {
+  if (blank) return <span className="st-d mute">—</span>
+  if (loading) return <span className="st-d mute" aria-label="Loading comparison">…</span>
+  if (value == null || !isFinite(value)) return <span className="st-d mute">—</span>
+  const up = value >= 0, good = lowerIsBetter ? !up : up
+  return <span className="st-d" style={{ color: good ? UP : DN }}>{up ? '▲' : '▼'} {Math.abs(value).toFixed(1)}%</span>
+}
+
+const niceMax = v => { if (!(v > 0)) return 1; const e = Math.pow(10, Math.floor(Math.log10(v))), f = v / e; return (f <= 1 ? 1 : f <= 1.5 ? 1.5 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 3 ? 3 : f <= 4 ? 4 : f <= 5 ? 5 : f <= 6 ? 6 : f <= 8 ? 8 : 10) * e }
+const dayLabel = d => { const x = new Date(`${d}T00:00:00Z`); return x.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) }
+const axisLabel = (date, groupBy) => { const x = new Date(`${date}T00:00:00Z`); return groupBy === 'monthly' ? x.toLocaleDateString('en-IN', { month: 'short', year: '2-digit', timeZone: 'UTC' }) : x.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) }
+
+function Chart({ rows, metric, groupBy, partialLast, prevStart }) {
+  const ref = useRef(null)
+  const [w, setW] = useState(900)
+  const [hover, setHover] = useState(null)
+  useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(([e]) => setW(Math.max(320, e.contentRect.width))); ro.observe(el); return () => ro.disconnect() }, [])
+  const H = 280, L = 62, R = 18, T = 16, B = 30
+  const cur = rows.map(metric.cur), prv = rows.map(metric.prev)
+  const top = niceMax(Math.max(0, ...cur.filter(v => v != null), ...prv.filter(v => v != null)))
+  const n = rows.length, iw = w - L - R, ih = H - T - B
+  const x = i => L + (n > 1 ? i / (n - 1) : 0.5) * iw
+  const y = v => T + ih - (v / top) * ih
+  const step = n > 1 ? iw / (n - 1) : iw
+  const line = (vals, upto = vals.length) => vals.slice(0, upto).map((v, i) => v == null ? null : [x(i), y(v)]).filter(Boolean)
+  const doneN = partialLast ? n - 1 : n
+  const main = line(cur, doneN), prevPts = line(prv)
+  const ticks = [0, 1, 2, 3, 4].map(t => top * t / 4)
+  const labelEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 62))))
+  const onMove = e => {
+    const r = e.currentTarget.getBoundingClientRect(), px = e.clientX - r.left
+    setHover(Math.max(0, Math.min(n - 1, Math.round((px - L) / (step || 1)))))
+  }
+  const hi = hover != null && rows[hover] ? hover : null
+  const hr = hi != null ? rows[hi] : null
+  const hv = hr ? metric.cur(hr) : null, hp = hr ? metric.prev(hr) : null
+  const hd = hv != null && hp ? pctChange(hv, hp) : null
+  let prevLabel = 'previous period'
+  if (hr && groupBy === 'daily' && prevStart) { const d = new Date(`${prevStart}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + hi); prevLabel = `prev (${dayLabel(d.toISOString().slice(0, 10))})` }
+  return (
+    <div className="st-chart" ref={ref}>
+      <svg width={w} height={H} onMouseMove={onMove} onMouseLeave={() => setHover(null)} role="img" aria-label={`${metric.label} trend chart`}>
+        {ticks.map((t, i) => <g key={i}><line x1={L} x2={w - R} y1={y(t)} y2={y(t)} stroke="#eef0ee" /><text x={L - 8} y={y(t) + 4} fontSize="10.5" fill="#7b847f" textAnchor="end">{t === 0 ? '0' : metric.axis(t)}</text></g>)}
+        {groupBy === 'daily' && rows.map((r, i) => isWeekend(r.date) ? <rect key={r.date} x={Math.max(L, x(i) - step / 2)} width={Math.min(step, n > 1 ? step : iw)} y={T} height={ih} fill="#f3f5f3" /> : null)}
+        {groupBy === 'daily' && n <= 62 && rows.some(r => isWeekend(r.date)) && <text x={x(rows.findIndex(r => isWeekend(r.date)))} y={T - 4} fontSize="10" fill="#a3aaa6" textAnchor="middle">weekend</text>}
+        {prevPts.length > 1 && <polyline points={prevPts.map(p => p.join(',')).join(' ')} fill="none" stroke="#9aa39e" strokeWidth="1.6" strokeDasharray="5 4" />}
+        {main.length > 1 && <polygon points={`${main[0][0]},${y(0)} ${main.map(p => p.join(',')).join(' ')} ${main[main.length - 1][0]},${y(0)}`} fill={G} opacity=".07" />}
+        {main.length > 1 && <polyline points={main.map(p => p.join(',')).join(' ')} fill="none" stroke={G} strokeWidth="2.6" strokeLinejoin="round" />}
+        {main.length === 1 && <circle cx={main[0][0]} cy={main[0][1]} r="3.5" fill={G} />}
+        {partialLast && main.length > 0 && cur[n - 1] != null && <>
+          <line x1={main[main.length - 1][0]} y1={main[main.length - 1][1]} x2={x(n - 1)} y2={y(cur[n - 1])} stroke={G} strokeWidth="2.2" strokeDasharray="3 4" />
+          <circle cx={x(n - 1)} cy={y(cur[n - 1])} r="4" fill="#fff" stroke={G} strokeWidth="2" />
+          <g transform={`translate(${Math.min(x(n - 1) - 33, w - R - 70)},${Math.min(y(cur[n - 1]) + 10, H - B - 22)})`}><rect width="68" height="20" rx="6" fill="#fff" stroke="#e3e7e4" /><text x="34" y="14" fontSize="10.5" fill="#7b847f" textAnchor="middle">today · partial</text></g>
+        </>}
+        {rows.map((r, i) => i % labelEvery === 0 ? <text key={r.date} x={x(i)} y={H - 10} fontSize="10.5" fill="#7b847f" textAnchor="middle">{axisLabel(r.date, groupBy)}</text> : null)}
+        {hi != null && <>
+          <line x1={x(hi)} x2={x(hi)} y1={T} y2={T + ih} stroke={G} strokeOpacity=".35" />
+          {hv != null && <circle cx={x(hi)} cy={y(hv)} r="4.5" fill={G} stroke="#fff" strokeWidth="2" />}
+          {hp != null && <circle cx={x(hi)} cy={y(hp)} r="3.5" fill="#fff" stroke="#9aa39e" strokeWidth="2" />}
+        </>}
+      </svg>
+      {hr && hv != null && (
+        <div className="st-tip" style={{ left: Math.min(x(hi) + 14, w - 190), top: 22 }}>
+          <span className="m">{groupBy === 'daily' ? dayLabel(hr.date) : groupBy === 'weekly' ? `Week of ${axisLabel(hr.date, 'daily')}` : axisLabel(hr.date, 'monthly')}{partialLast && hi === n - 1 ? ' · partial' : ''}</span>
+          <b>{metric.fmt(hv)} {hd != null && <span style={{ fontSize: 11, color: hd >= 0 ? '#7fd6a3' : '#ff9a8f', marginLeft: 6 }}>{hd >= 0 ? '▲' : '▼'} {Math.abs(hd).toFixed(1)}%</span>}</b>
+          {hp != null && <span className="m">{prevLabel} {metric.fmt(hp)}</span>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function SalesTrend({ data, filters, prevLoaders }) {
+  const m = salesMetrics(data)
+  const [sel, setSel] = useState('gross')
+  const [includeToday, setIncludeToday] = useState(false)
+  const rangeKey = `${filters?.start}|${filters?.end}`
+  const [grp, setGrp] = useState({ key: rangeKey, v: defaultGroupBy(filters?.start, filters?.end) })
+  const groupBy = grp.key === rangeKey ? grp.v : defaultGroupBy(filters?.start, filters?.end) // a new range goes back to the length-based default
+  const pr = prevRange(filters?.start, filters?.end)
+  const sig = JSON.stringify(Object.fromEntries(Object.entries(filters || {}).filter(([k]) => k !== 'start' && k !== 'end')))
+  const prevState = usePrevPeriod(
+    prevLoaders && pr ? `salesD:${pr.start}:${pr.end}:${sig}` : null,
+    async () => prevSummary(await prevLoaders.sales(pr.start, pr.end), pr),
+    { ready: !!data },
+  )
+  const prev = prevState.value, loading = prevState.status === 'loading', failed = prevState.status === 'error'
+
+  const rows = dailyRows(data.dailyArr, data.chMap, m.netRevenueCalc, m.totalRev)
+  const today = todayIST()
+  const { partial, k } = completeDays(rows, filters?.end, today, includeToday)
+  const partialLast = partial && groupBy === 'daily'
+  const series = trendSeries({ rows, prevGross: data.prevDailyArr, prevRows: prev?.daily, groupBy })
+  const totals = { gross: m.totalRev, net: m.netRevenueCalc, orders: m.nOrders, units: m.totalQty, aov: m.blendedAOV, asp: m.blendedASP, returnPct: m.totalReturnPct }
+  let deltas = failed ? null : tileDeltas({ totals, prev, rows, prevRows: prev?.daily || [], k, partial, includeToday })
+  const early = !prev && !failed && !partial // gross + orders are already in the payload
+  if (early) deltas = { gross: data.prevRev > 0 ? pctChange(m.totalRev, data.prevRev) : null, orders: (data.prevOrders || 0) > 0 ? pctChange(m.nOrders, data.prevOrders) : null }
+
+  const money = { fmt, axis: fmt }, count = { fmt: fmtN, axis: fmtN }, inr = { fmt: rupees, axis: rupees }
+  const tiles = [
+    { key: 'gross', label: 'Gross rev', value: fmt(m.totalRev), d: deltas?.gross, cur: r => r.revenue, prev: r => r.prevRevenue, color: G, ...money, tip: `Gross revenue, incl. GST · ${SCOPE}` },
+    { key: 'net', label: 'Net rev', value: fmt(m.netRevenueCalc), d: deltas?.net, cur: r => r.netRevenue, prev: r => r.prevNetRevenue ?? null, color: '#0D9E68', ...money, tip: `Net revenue after cancellations, RTO, returns, CIR and GST · ${SCOPE}` },
+    { key: 'orders', label: 'Orders', value: fmtN(m.nOrders), d: deltas?.orders, cur: r => r.orders, prev: r => r.prevOrders ?? null, color: '#7a8a82', ...count, tip: `Orders · ${SCOPE}` },
+    { key: 'units', label: 'Units', value: fmtN(m.totalQty), d: deltas?.units, cur: r => r.units, prev: r => r.prevUnits ?? null, color: '#7a8a82', ...count, tip: `Units sold · ${SCOPE}` },
+    { key: 'aov', label: 'AOV', value: rupees(m.blendedAOV), d: deltas?.aov, cur: r => (r.orders ? r.revenue / r.orders : null), prev: r => (r.prevOrders && r.prevRevenue != null ? r.prevRevenue / r.prevOrders : null), color: '#7a8a82', ...inr, tip: `Average order value, incl. GST (gross ÷ orders) · ${SCOPE}` },
+    { key: 'asp', label: 'ASP', value: rupees(m.blendedASP), d: deltas?.asp, cur: r => (r.units ? r.revenue / r.units : null), prev: r => (r.prevUnits && r.prevRevenue != null ? r.prevRevenue / r.prevUnits : null), color: '#7a8a82', ...inr, tip: `Average selling price per unit, incl. GST · ${SCOPE}` },
+    { key: 'returns', label: 'Return %', value: `${m.totalReturnPct.toFixed(1)}%`, d: deltas?.returns, lower: true, none: true, tip: `Cancelled + RTO + returned + CIR revenue ÷ gross · ${SCOPE}. No daily breakdown exists.`, status: desktopStatus('returnPct', m.totalReturnPct) },
+  ]
+  const metric = tiles.find(t => t.key === sel && !t.none) || tiles[0]
+  const dotFor = s => (s === 'bad' ? DN : s === 'warn' ? '#b7791f' : s === 'good' ? UP : null)
+  const dLoading = key => loading && !(early && (key === 'gross' || key === 'orders'))
+
+  return (
+    <section className="st" aria-label="Sales trend">
+      <style>{CSS}</style>
+      <div className="st-h">
+        <h3>Sales trend<span>click a number to chart it</span></h3>
+        <div className="st-seg" role="group" aria-label="Group by">
+          {[['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']].map(([id, l]) => <button key={id} type="button" aria-pressed={groupBy === id} onClick={() => setGrp({ key: rangeKey, v: id })}>{l}</button>)}
+        </div>
+      </div>
+      <div className="st-tiles">
+        {tiles.map(t => (
+          <Tag key={t.key} t={t} on={!t.none && metric.key === t.key} onPick={() => setSel(t.key)}>
+            <span className="st-l">{t.status && <i style={{ background: dotFor(t.status) }} />}{t.label}</span>
+            <span className="st-v">{t.value}</span>
+            <span className="st-f">
+              <Delta value={t.d} lowerIsBetter={t.lower} loading={dLoading(t.key) && !failed && !(partial && t.none)} blank={failed || (partial && !includeToday && t.none)} />
+              {t.none ? null : <Spark values={series.map(t.cur)} color={metric.key === t.key ? G : '#9aa8a1'} />}
+            </span>
+          </Tag>
+        ))}
+      </div>
+      <Chart rows={series} metric={{ ...metric, label: metric.label }} groupBy={groupBy} partialLast={partialLast} prevStart={pr?.start} />
+      <div className="st-leg">
+        <span><i />This period</span><span><i className="p" />Previous period{pr ? ` (${fmtDateRange(pr.start, pr.end)})` : ''}</span>
+        {groupBy === 'daily' && <span><i className="w" />Weekend</span>}
+        <span className="sp" />
+        {partial && (includeToday
+          ? <span>Including today (partial): ▲/▼ compares {rows.length} days, the last one unfinished · <button type="button" onClick={() => setIncludeToday(false)}>exclude today</button></span>
+          : <span>Today is partial: ▲/▼ compares {k} complete day{k === 1 ? '' : 's'} with the first {k} of the previous period · <button type="button" onClick={() => setIncludeToday(true)}>include today</button></span>)}
+      </div>
+    </section>
+  )
+}

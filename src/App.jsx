@@ -5751,7 +5751,7 @@ const WideCard = ({ span = 12, children, style }) => (
   </div>
 )
 
-function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory }) {
+function OverviewPage({ hideSalesTrend = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory }) {
   const [productSearch, setProductSearch] = useState('')
   // Product Performance / Top States read the sales_detail group (staged /api/bq loading).
   const overviewDetailReady = useDetailReady()
@@ -6218,7 +6218,7 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
           section-label rule instead of just spacing. ═══════════════════════ */}
       <div style={deckGrid}>
 
-        <div style={{ gridColumn: 'span 12' }}>
+        {!hideSalesTrend && <div style={{ gridColumn: 'span 12' }}>
           {/* Matches Return Analysis's "Return Metrics Trend" card exactly: TrendStatTile row
               (color bar + label + value + badge) above a dual-axis ComposedChart, with the same
               daily/weekly/monthly grouping dropdown. Only Revenue + Net Revenue are plotted (both
@@ -6275,7 +6275,7 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
               )}
             </ChartFrame>
           </Card>
-        </div>
+        </div>}
 
         {deckSectionLabel('Where Revenue Came From')}
         {/* One consistent soft gold glow on every card (not per-delta red/green — that read as a
@@ -21808,8 +21808,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'overview' && data && (!allowedTabs || allowedTabs.includes('overview')) && (
             <div className="page-scroll">
               {newShell
-                ? <OverviewDesktopV2 data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} onOpenPage={setPage}
-                    legacy={<OverviewPage data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
+                ? <OverviewDesktopV2 data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} onOpenPage={setPage}
+                    legacy={<OverviewPage hideSalesTrend data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
                 : <OverviewPage data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />}
             </div>
           )}
