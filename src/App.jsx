@@ -5431,7 +5431,7 @@ function AlertsSheet({ open, onClose, alerts, targets = [], targetsAt, computedA
 // Bell icon + unread-style count badge (WhatsApp/notification-icon pattern) — click opens a
 // popover listing every alert. Lives in Topnav so it's visible on every page (Phase 1, approved
 // 2026-10-31: removed the inventory/logistics page exclusion so the bell always renders).
-function AlertsBell({ alerts, targets = [], targetsAt, computedAt, userId, onNav, onOpenNotifSettings }) {
+function AlertsBell({ alerts, targets = [], targetsAt, computedAt, userId, onNav, onOpenNotifSettings, explain = false }) {
   const [open, setOpen] = useState(false)
   const btnRef = useRef(null)
   const popRef = useRef(null)
@@ -5464,6 +5464,7 @@ function AlertsBell({ alerts, targets = [], targetsAt, computedAt, userId, onNav
         ref={btnRef}
         onClick={() => setOpen(v => !v)}
         aria-label="Alerts"
+        title={explain ? `${unreadCount} unread of ${alerts.length} alert${alerts.length === 1 ? '' : 's'}. The count is new or worsened alerts since you last opened the bell. It is a separate list from the Needs attention cards on Overview.` : undefined}
         className="alerts-bell-btn"
         style={{
           position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -21767,7 +21768,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           <DesktopHeader title="Overview" asOf={data?.asOf} prev={prevRange(filters.start, filters.end)} onRefresh={onRefreshMain} loading={loading}
             live={<LivePill isAdmin={!!profile?.is_admin} />}
             datePicker={<DateRangePicker filters={filters} setFilters={setFilters} humanLabel />}
-            bell={<AlertsBell alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
+            bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
         ) : <Topnav logCostCtrl={logCostCtrl} cnCtrl={cnCtrl} pcCtrl={pcCtrl} allowedTabs={allowedTabs} salesMenu={salesMenu} goToSalesSub={goToSalesSub} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} logisticsFilterUI={logisticsFilterUI} page={page} setPage={setPage} customerTab={customerTab} setCustomerTab={setCustomerTab} onCustRefresh={() => setCustRefresh(t => t + 1)} csRange={csRange} setCsRange={setCsRange} csExport={csExport} onCsRefresh={() => setCsRefresh(t => t + 1)} invTab={invTab} setInvTab={setInvTab} combinedAlerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} lFilters={lFilters} setLFilters={setLFilters} logisticsFilterOpts={logisticsFilterOpts} costFilters={costFilters} setCostFilters={setCostFilters} onRefresh={onRefreshMain} loading={loading} filters={filters} setFilters={setFilters} rawRows={rawRows} inventoryDateControl={inventoryDateControl} salesActiveTab={activeTab} setSalesActiveTab={setActiveTab} salesData={data} salesChannelView={salesChannelView} setSalesChannelView={setSalesChannelView} salesOfflineSub={salesOfflineSub} setSalesOfflineSub={setSalesOfflineSub} adsSelPlatform={adsSelPlatform} setAdsSelPlatform={setAdsSelPlatform} pnlActiveTab={pnlActiveTab} setPnlActiveTab={setPnlActiveTab} pnlAmzView={pnlAmzView} setPnlAmzView={setPnlAmzView} pnlOfflineSub={pnlOfflineSub} setPnlOfflineSub={setPnlOfflineSub} pnlD2cSubCh={pnlD2cSubCh} setPnlD2cSubCh={setPnlD2cSubCh} isAdmin={!!profile?.is_admin} canProductCost={canProductCost} alertsComputedAt={alertsComputedAt} onAlertNav={navAlert} userId={session?.user?.id} targetAlerts={targetAlerts} targetsAt={targetsAt} forceAlertsOpen={alertsOpenFromSW} onForceAlertsHandled={() => setAlertsOpenFromSW(false)} />}
         {fromAlert && (
           <div className="from-alert-chip" style={{

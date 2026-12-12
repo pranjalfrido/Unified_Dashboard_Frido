@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { deliveryHealth } from './logisticsData.js'
+import { buildAttention } from './attentionRules.js'
+import { deliveryHealth, attentionLogistics } from './logisticsData.js'
 
 const pct = (a, b) => (b ? a / b * 100 : null) // the Logistics page's own pct2 helper, as a number
 describe('deliveryHealth = Logistics page formulas', () => {
@@ -19,4 +20,17 @@ describe('deliveryHealth = Logistics page formulas', () => {
     expect(h.tiles.delPct).toBeCloseTo(pct(k.delivered, k.total_shipments), 9); expect(h.tiles.rtoPct).toBeCloseTo(pct(k.rto, k.total_shipments), 9)
     expect(h.tiles.fasr).toBeCloseTo(pct(k.delivered_1attempt, k.total_ofd_attempts), 9); expect(h.parts.reduce((s, p) => s + p.n, 0)).toBe(k.total_shipments)
   })
+})
+
+describe('no alarms from immature data', () => {
+  const bad = { kpis: { total_shipments: 1000, delivered: 600, rto: 20, in_transit: 280, avg_sla: 4, delivered_1attempt: 500, total_ofd_attempts: 700 } }
+  it('matured data feeds Needs attention (delivery card raised)', () => {
+    const l = attentionLogistics({ data: bad, matured: true, shown: { start: 'a', end: 'b' } })
+    expect(l).not.toBe(null); expect(buildAttention({ logistics: l }).some(c => c.id === 'sla')).toBe(true)
+  })
+  it('cached recent window (live call unavailable): no logistics input, so no delivery card', () => {
+    const l = attentionLogistics({ data: bad, matured: false, shown: { start: 'a', end: 'b' } })
+    expect(l).toBe(null); expect(buildAttention({ logistics: l }).some(c => c.id === 'sla')).toBe(false)
+  })
+  it('nothing loaded: no logistics input', () => { expect(attentionLogistics({ data: null, matured: false })).toBe(null) })
 })

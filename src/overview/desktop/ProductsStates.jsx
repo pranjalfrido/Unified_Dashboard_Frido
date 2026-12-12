@@ -7,14 +7,14 @@ import { productRows, stateRows, returnStatus, TOP_N } from './productsStatesDat
 import { todayIST } from './salesTrendData.js'
 
 const CSS = `
-.ps2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:stretch;margin:0 0 20px}
+.ps2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start;margin:0 0 20px}
 .ps2 .ct2{margin:0;display:flex;flex-direction:column;min-width:0}
-.ps2 .lst{overflow-y:auto;overflow-x:hidden}.ps2 .ct2>.lst:not(.all){flex:1 1 auto}.ps2 .ct2>.lst:not(.all) table{height:100%}.ps2 .lst.all{max-height:var(--lh,470px)}
+.ps2 .lst{overflow-y:auto;overflow-x:hidden}.ps2 .lst.all{max-height:var(--lh,470px)}
 .ps2 .more-r{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;padding-top:8px;border-top:1px solid #eef1ef;font-size:12px;color:#76807b}
 .ps2 th.stk,.ps2 td.stk{position:sticky;top:0;background:#fff}
 .ps2 td.cg{color:#76807b;font-size:12px}
 .ps2 .sh .b{max-width:52px;min-width:24px}.ps2 .sh span:last-child{min-width:34px}
-.ps2 td.pn{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.ps2 td.pn{font-weight:600;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
 .ps2 .rk{color:#9aa39e;font-size:11.5px;width:22px;text-align:left}
 .ps2 .sbody{display:flex;gap:14px;min-height:0;flex:1}.ps2 .sbody.stack{flex-direction:column}
 .ps2 .smap{flex:0 0 44%;min-width:0;display:flex;align-items:flex-start;justify-content:center}.ps2 .sbody.stack .smap{flex:none;max-width:150px;align-self:center}

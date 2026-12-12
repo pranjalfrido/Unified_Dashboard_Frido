@@ -63,7 +63,7 @@ describe('shareChanges', () => {
   })
   it('labels', () => {
     const l = grossBreakdown({ totalRev: 1 }).parts.map(p => p.label)
-    expect(l).toContain('RTO & returns'); expect(l).toContain('Customer-initiated returns (CIR)')
+    expect(l).toContain('RTO & returns'); expect(l).toContain('Customer returns (CIR)')
   })
 })
 

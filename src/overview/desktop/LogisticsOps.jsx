@@ -13,6 +13,7 @@ const CSS = `
 .lo2 .t .k{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lo2 .t .v{font-size:20px;font-weight:700;color:#18221d;margin:3px 0 2px;white-space:nowrap}
 .lo2 .t .s{font-size:11px;color:#76807b;white-space:nowrap}
+.lo2 .badge.warn{color:#8a5a0a;background:#fbefd5}.lo2 .t.imm .v{color:#76807b}.lo2 .t.imm .s{color:#9a5b0f}.lo2 .rvcap{font-size:11px;color:#76807b;margin:-2px 0 4px}
 .lo2 .t.bad .v{color:#c0392b}.lo2 .t.warn .v{color:#9a6a12}
 @media (min-width:1600px){.lo2 .tl{grid-template-columns:repeat(8,minmax(0,1fr))}}
 .lo2 h4{margin:14px 0 8px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#42504a}
@@ -32,23 +33,26 @@ const target = key => {
   return t.lowerIsBetter ? `red above ${t.red}%` : `red below ${t.red}%`
 }
 
-function Tile({ v, key2, label }) {
-  const st = desktopStatus(key2, parseFloat(v))
-  return <div className={`t ${st || ''}`}><div className="k">{label}</div><div className="v">{v}</div><div className="s">{target(key2)}</div></div>
+// matured=false: the shipments are still on their way, so no colour and no target judgement - the tile only says so.
+function Tile({ v, key2, label, matured, sub }) {
+  const st = matured ? desktopStatus(key2, parseFloat(v)) : null
+  return <div className={`t ${st || (matured ? '' : 'imm')}`}><div className="k">{label}</div><div className="v">{v}</div><div className="s">{matured ? (sub || target(key2)) : 'not matured yet'}</div></div>
 }
 const Sla = ({ label, p, x, y }) => (
   <div className="sla"><div className="top"><span>{label}</span><b>{pct(p)}</b></div><div className="mt"><i style={{ width: `${Math.max(0, Math.min(100, p || 0))}%` }} /></div><div className="xy">{y > 0 ? `${fmtN(x)} of ${fmtN(y)}` : '—'}</div></div>
 )
 
-// fwd: forward-shipment data for the matured window (the Logistics page's default view). reverse: the Overview's existing all-direction data, used only for the customer-return (RVP) rows, which forward data does not carry.
-export default function LogisticsOps({ range, fwd, reverse }) {
-  const { data: logisticsData, failed } = fwd
+// fwd: forward shipments, rev: reverse (customer-return) shipments - the Logistics page's two Shipment Direction views, for the matured window.
+// `matured` is false when the live call was not available and the cached (recent, still open) window is shown instead.
+export default function LogisticsOps({ fwd, rev }) {
+  const { data: logisticsData, failed, matured, shown } = fwd
   const h = logisticsData ? deliveryHealth(logisticsData) : null
-  const rv = reverse?.kpis ? logisticsMetrics(reverse) : null
-  const m0 = h?.m
-  const m = m0 ? { ...m0, lAvgRvpCreatedToPickup: rv?.lAvgRvpCreatedToPickup ?? null, lAvgRvpPickupToDelivery: rv?.lAvgRvpPickupToDelivery ?? null, lAvgRvpTat: rv?.lAvgRvpTat ?? null, lRvpDoneWithin2dPct: rv?.lRvpDoneWithin2dPct ?? null, lRvpDoneWithin2d: rv?.lRvpDoneWithin2d ?? 0, lRvpCreated: rv?.lRvpCreated ?? 0, lRvpDeliveredWithin5dPct: rv?.lRvpDeliveredWithin5dPct ?? null, lRvpDeliveredWithin5d: rv?.lRvpDeliveredWithin5d ?? 0, lRvpDone: rv?.lRvpDone ?? 0 } : null
-  const  total = h?.total || 0, parts = h?.parts || [], T = h?.tiles || {}
-  const badge = `Matured window · ${fmtDateRangeHuman(range.start, range.end)}${range.isFallback ? ' · the selected range is too recent, so this is the latest complete 30 days' : ''}`
+  const rv = rev?.data?.kpis ? logisticsMetrics(rev.data) : null
+  const m = h?.m ? { ...h.m, lAvgRvpCreatedToPickup: rv?.lAvgRvpCreatedToPickup ?? null, lAvgRvpPickupToDelivery: rv?.lAvgRvpPickupToDelivery ?? null, lAvgRvpTat: rv?.lAvgRvpTat ?? null, lRvpDoneWithin2dPct: rv?.lRvpDoneWithin2dPct ?? null, lRvpDoneWithin2d: rv?.lRvpDoneWithin2d ?? 0, lRvpCreated: rv?.lRvpCreated ?? 0, lRvpDeliveredWithin5dPct: rv?.lRvpDeliveredWithin5dPct ?? null, lRvpDeliveredWithin5d: rv?.lRvpDeliveredWithin5d ?? 0, lRvpDone: rv?.lRvpDone ?? 0 } : null
+  const total = h?.total || 0, parts = h?.parts || [], T = h?.tiles || {}
+  const win = shown ? fmtDateRangeHuman(shown.start, shown.end) : ''
+  const badge = matured ? `Matured window · ${win}` : `Matured data not available · showing cached ${win} · not matured yet`
+  const noSla = logisticsData?.kpis?.avg_sla == null
   return (
     <>
       <style>{CT2_CSS}{CSS}</style>
@@ -56,19 +60,19 @@ export default function LogisticsOps({ range, fwd, reverse }) {
       <section className="ct2 lo2" aria-label="Logistics and ops">
         <div className="ct2-h">
           <h3>Delivery health<span>forward shipments, whole business · {logisticsData ? `${fmtN(total)} shipments` : failed ? 'unavailable' : 'loading'}</span></h3>
-          <div className="r"><span className="badge" title="Shipments this recent are still on their way, so the section uses a window old enough to be complete.">{badge}</span></div>
+          <div className="r"><span className={`badge${matured ? '' : ' warn'}`} title={matured ? 'Shipments this recent are still on their way, so the section uses a window old enough to be complete.' : 'The live call for the matured window was not available, so the last cached window is shown. Its shipments are still on their way: no colours, no alerts.'}>{badge}</span></div>
         </div>
         {!logisticsData ? <div className="note">{failed ? 'Could not load logistics data. Try Refresh.' : 'Loading logistics…'}</div> : (
           <>
             <div className="tl">
-              <Tile label="Delivered %" v={pct(T.delPct)} key2="delPct" />
-              <Tile label="RTO %" v={pct(T.rtoPct)} key2="rtoPct" />
-              <Tile label="Zero-attempt RTO" v={pct(T.zRtoPct)} key2="zRtoPct" />
-              <Tile label="SLA breach %" v={pct(T.slaBreachPct)} key2="slaBreachPct" />
-              <Tile label="First attempt %" v={pct(T.fasr)} key2="fasr" />
-              <Tile label="Reattempt %" v={pct(T.rasr)} key2="rasr" />
-              <Tile label="NDR %" v={pct(T.ndrPct)} key2="ndrPct" />
-              <Tile label="NDR resolved %" v={pct(T.ndrResolvedPct)} key2="ndrResolvedPct" />
+              <Tile label="Delivered %" v={pct(T.delPct)} key2="delPct" matured={matured} />
+              <Tile label="RTO %" v={pct(T.rtoPct)} key2="rtoPct" matured={matured} />
+              <Tile label="Zero-attempt RTO" v={pct(T.zRtoPct)} key2="zRtoPct" matured={matured} />
+              <Tile label="SLA breach %" v={pct(T.slaBreachPct)} key2="slaBreachPct" matured={matured} sub={noSla ? 'No SLA data for this range' : undefined} />
+              <Tile label="First attempt %" v={pct(T.fasr)} key2="fasr" matured={matured} />
+              <Tile label="Reattempt %" v={pct(T.rasr)} key2="rasr" matured={matured} />
+              <Tile label="NDR %" v={pct(T.ndrPct)} key2="ndrPct" matured={matured} />
+              <Tile label="NDR resolved %" v={pct(T.ndrResolvedPct)} key2="ndrResolvedPct" matured={matured} />
             </div>
             <h4>Where shipments ended up</h4>
             <div className="bar" role="img" aria-label="Shipment outcomes">{parts.map(p => p.n > 0 && <i key={p.key} style={{ width: `${p.n / total * 100}%`, background: p.color }} title={`${p.label} ${fmtN(p.n)}`} />)}</div>
@@ -96,6 +100,7 @@ export default function LogisticsOps({ range, fwd, reverse }) {
               </div>
               <div>
                 <div className="row"><b>Reverse (customer returns)</b><span /></div>
+                {rev?.shown && <div className="rvcap">Reverse shipments · {fmtDateRangeHuman(rev.shown.start, rev.shown.end)}{rev.matured ? '' : ' · not matured'}</div>}
                 <div className="row"><span>RVP created → pickup</span><b>{days(m.lAvgRvpCreatedToPickup)}</b></div>
                 <div className="row"><span>RVP pickup → delivery</span><b>{days(m.lAvgRvpPickupToDelivery)}</b></div>
                 <div className="row"><span>RVP created → delivery</span><b>{days(m.lAvgRvpTat)}</b></div>

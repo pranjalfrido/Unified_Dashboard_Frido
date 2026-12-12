@@ -71,7 +71,7 @@ export function grossBreakdown(data) {
     { key: 'gst', label: 'GST & adjustments', value: adj },
     { key: 'cancel', label: 'Cancelled', value: cancelled },
     { key: 'rto', label: 'RTO & returns', value: rto },
-    { key: 'cir', label: 'Customer-initiated returns (CIR)', value: cir },
+    { key: 'cir', label: 'Customer returns (CIR)', value: cir },
   ].map(p => ({ ...p, pct: gross > 0 ? p.value / gross * 100 : 0 }))
   return { gross, parts, negativeBalance: adj < 0 }
 }

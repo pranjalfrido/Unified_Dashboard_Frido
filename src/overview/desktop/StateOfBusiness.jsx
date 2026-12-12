@@ -18,7 +18,8 @@ const Tile = ({ k, v, s, status, info }) => <div className={`t ${status || ''}`}
 
 export default function StateOfBusiness({ inv, skuRows }) {
   const t = inventoryTiles({ inv, skuRows })
-  const asOf = inv?.asOf ? new Date(inv.asOf).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) : null
+  // The stock snapshot's own time (latest warehouse update in the file), not when the file was built or the page loaded.
+  const asOf = inv?.lastSnapshotUpdated ? new Date(inv.lastSnapshotUpdated).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }) : null
   const dash = '—'
   return (
     <>

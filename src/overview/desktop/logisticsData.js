@@ -20,3 +20,7 @@ export function deliveryHealth(data) {
     },
   }
 }
+
+// What the rest of the page may use: forward numbers only when they are for the matured window. Immature data (live call
+// unavailable, cached recent window shown) must never colour a tile or raise "delivery measures below target".
+export const attentionLogistics = fwd => (fwd?.matured && fwd.data?.kpis ? logisticsMetrics(fwd.data) : null)

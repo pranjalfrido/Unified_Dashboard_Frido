@@ -2,26 +2,41 @@ import { useEffect, useState } from 'react'
 import { authFetch } from '../../authFetch.js'
 import { loadDataFile } from '../../dataCache.js'
 
-// The Logistics page's default is forward shipments only; the Overview's own logistics call mixes in RTO/reverse shipments, which
-// is why its numbers did not match. This section loads the same forward data the Logistics page shows, for the same window.
+// The Logistics page's default is forward shipments only; the Overview's own logistics call mixes in RTO/reverse shipments.
+// This loads the same forward data the Logistics page shows, for the matured window.
+// Result: { data, failed, matured, shown }
+//   matured = true  -> data is for the matured window `shown` (cache file for that exact window, or a live call)
+//   matured = false -> the live call was not available; data is the cached file's own (recent, still-open) window `shown`,
+//                      so callers must label it as such and must not colour or alert from it.
 const memo = new Map()
 const MAX_AGE = 7 * 60 * 60 * 1000
-export function useForwardLogistics(range) {
-  const key = `${range.start}|${range.end}`
-  const [st, setSt] = useState(() => ({ key, data: memo.get(key) || null, failed: false }))
+const same = (a, b) => a?.start === b.start && a?.end === b.end
+
+export const useForwardLogistics = range => useShipmentLogistics(range, 'forward')
+export const useReverseLogistics = range => useShipmentLogistics(range, 'reverse')
+
+// type: 'forward' | 'reverse' - the same split as the Logistics page's Shipment Direction filter.
+export function useShipmentLogistics(range, type = 'forward') {
+  const key = `${type}|${range.start}|${range.end}`
+  const [st, setSt] = useState(() => ({ key, res: memo.get(key) || null, failed: false }))
   useEffect(() => {
     if (memo.has(key)) return
     let live = true
-    const done = data => { memo.set(key, data); if (live) setSt({ key, data, failed: false }) }
-    const accept = j => !!j?.current && j.dateRange?.start === range.start && j.dateRange?.end === range.end && (j.asOf ? Date.now() - new Date(j.asOf).getTime() : Infinity) <= MAX_AGE
-    loadDataFile('/logistics-data-forward.json', { accept }).then(j => {
-      if (accept(j)) return done(j.current)
-      return authFetch(`${import.meta.env.VITE_API_URL || ''}/api/logistics`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start: range.start, end: range.end, shipmentType: 'forward' }) })
+    const done = res => { memo.set(key, res); if (live) setSt({ key, res, failed: false }) }
+    const accept = j => !!j?.current && same(j.dateRange, range) && (j.asOf ? Date.now() - new Date(j.asOf).getTime() : Infinity) <= MAX_AGE
+    loadDataFile(`/logistics-data-${type}.json`, { accept }).catch(() => null).then(j => {
+      if (j && accept(j)) return done({ data: j.current, matured: true, shown: { start: range.start, end: range.end } })
+      return authFetch(`${import.meta.env.VITE_API_URL || ''}/api/logistics`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start: range.start, end: range.end, shipmentType: type }) })
         .then(r => (r.ok ? r.json() : Promise.reject(new Error('logistics'))))
-        .then(done)
-    }).catch(() => { if (live) setSt({ key, data: null, failed: true }) })
+        .then(data => done({ data, matured: true, shown: { start: range.start, end: range.end } }))
+        .catch(() => {
+          // Live call unavailable: fall back to whatever the cache file holds, labelled with its own dates, never as matured.
+          if (j?.current && j.dateRange?.start) return done({ data: j.current, matured: false, shown: { start: j.dateRange.start, end: j.dateRange.end } })
+          if (live) setSt({ key, res: null, failed: true })
+        })
+    })
     return () => { live = false }
-  }, [key, range.start, range.end])
-  return st.key === key ? { data: st.data || memo.get(key) || null, failed: st.failed } : { data: memo.get(key) || null, failed: false }
+  }, [key, range.start, range.end, type]) // eslint-disable-line react-hooks/exhaustive-deps -- range is fully described by start/end
+  const res = (st.key === key ? st.res : null) || memo.get(key) || null
+  return { data: res?.data || null, matured: !!res?.matured, shown: res?.shown || null, failed: st.key === key ? st.failed : false }
 }
-

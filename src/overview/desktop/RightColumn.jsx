@@ -40,7 +40,7 @@ const PART_COLOR = { net: '#1f5a3d', gst: '#8fb9a2', cancel: '#d9a441', rto: '#c
 const DEFS = {
   gst: null,
   rto: 'Return to origin: revenue of shipments that came back to the warehouse undelivered, plus revenue of returned orders (the RTO + returns figure used across the Overview).',
-  cir: 'Customer-initiated returns: revenue of orders the customer asked to return. Counted separately from RTO.',
+  cir: 'CIR = customer-initiated returns: revenue of orders the customer asked to return. Counted separately from RTO.',
 }
 const GST_TIP = 'Gross revenue includes GST. This part is what is left after net revenue, cancelled, RTO and returns: GST plus other adjustments. It is not the GST collected, because returned and cancelled revenue carry their own GST.'
 

@@ -20,7 +20,7 @@ export default function DataStatus({ sources }) {
     <>
       <style>{CT2_CSS}{CSS}</style>
       <section className="ct2 ds2" aria-label="Data status">
-        {sources.map(s => { const a = age(s.asOf, now); return <span className="s" key={s.label}><i className={`d ${a.cls}`} /><b>{s.label}</b> updated {a.text}</span> })}
+        {sources.map(s => { const a = age(s.asOf, now); return <span className="s" key={s.label}><i className={`d ${a.cls}`} /><b>{s.label}</b> updated {a.text}{s.asOf ? ` (${new Date(s.asOf).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' })})` : ''}</span> })}
         <span className="n">Amber means older than 7 hours. Targets come from the approved metric targets (the last matured months), and change in one config file. Hover the ⓘ on a tile for its definition.</span>
       </section>
     </>
