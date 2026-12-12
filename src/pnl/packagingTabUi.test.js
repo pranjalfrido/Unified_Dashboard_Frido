@@ -85,15 +85,34 @@ describe('Packaging tab · laptop', () => {
 
 describe('Packaging tab · phone', () => {
   for (const w of [390, 360]) {
-    it(`${w}px: review card, 2-column KPI tiles, tables, collapsed Data health`, async () => {
+    it(`${w}px (12 Dec redesign): order, 6 KPI tiles, compact review row, row cards (no tables), Data health mini cards`, async () => {
       const { el, root } = await render(w)
       const t = el.textContent
-      expect(el.querySelectorAll('.pkg-tiles > *').length, el.textContent.slice(0, 300)).toBe(5)
-      for (const s of ['Packaging materials', 'Rate movement', 'Packaging cost by product', 'Bought vs used', 'Vendor spend', 'Start review']) expect(t).toContain(s)
-      expect(el.querySelector('.pkg-health').open).toBe(false)
+      expect(el.querySelectorAll('.pkg-tiles > *').length, t.slice(0, 300)).toBe(6)
+      expect(t).toContain('Rate moved')
+      // Preview → KPIs → Review → sections, in that order
+      const at = s => t.indexOf(s)
+      const order = ['Preview', 'Spend', 'Review ·', 'Packaging materials', 'Rate movement', 'Packaging cost by product', 'Bought vs used', 'Vendor spend', 'Data health']
+      for (const s of order) expect(at(s), s).toBeGreaterThan(-1)
+      expect(order.map(at)).toEqual([...order.map(at)].sort((a, b) => a - b))
+      expect(el.querySelector('#pc-review').textContent).toMatch(/Review · \w{3} \d{2} · \d+\/\d+/)
+      expect(el.querySelectorAll('#pkg-materials table, #pkg-products table, #pkg-bought-used table, #pkg-vendors table').length).toBe(0)
+      expect(el.querySelectorAll('#pkg-materials .pkgm-row').length).toBeGreaterThan(0)
+      expect(el.querySelectorAll('#pc-gaps button').length).toBeGreaterThan(0)
+      // Components on the product sheet / laptop: "N items", never "one BOM — open for lines"
+      expect(t).not.toContain('one BOM')
       root.unmount(); el.remove()
     })
   }
+  it('bought vs used: chips Over-bought / Under-bought / Not used / Not bought filter the rows', async () => {
+    const { el, root } = await render(390)
+    const sec = el.querySelector('#pkg-bought-used')
+    for (const g of ['Over-bought', 'Under-bought', 'Not used', 'Not bought']) expect(sec.textContent).toContain(g)
+    const all = sec.querySelectorAll('.pkgm-row').length
+    await click([...sec.querySelectorAll('button')].find(b => b.textContent.startsWith('Not bought')))
+    expect(sec.querySelectorAll('.pkgm-row').length).toBeLessThanOrEqual(all)
+    root.unmount(); el.remove()
+  })
   it('rate movement row opens the sheet with the monthly trend', async () => {
     const { el, root } = await render(390)
     await click([...el.querySelectorAll('#pkg-movement button')].find(b => b.textContent.includes('FR-MAIL-PKG')))

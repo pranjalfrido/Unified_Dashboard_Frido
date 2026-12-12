@@ -5,7 +5,7 @@ import { TK, NUM, GAP_COLS } from './pcDefs.jsx'
 import { Drawer, GapList } from './pcParts.jsx'
 import { SecondBar, DeskSkeleton, DeskMessage, DCard, DRow, Seg, KpiTiles, DataHealth } from './pcDesk.jsx'
 import { ReviewBar, SignoffBox, AdjustmentLog } from './pcReviewDesk.jsx'
-import { packagingTiles, componentsText } from './packagingViews.js'
+import { packagingTiles, componentsText, bookedAs } from './packagingViews.js'
 import { PkgDetail, MaterialsTable, ProductsTable, BoughtUsedTable, VendorsTable } from './pkgShared.jsx'
 import { usePkgPage, windowText, noBomText } from './pkgPage.js'
 
@@ -27,7 +27,7 @@ export default function PackagingView({ range, onEnd, tab, onSub, counts, onInfo
       { label: 'Packaging type', options: d.filters.types, selected: p.f.type, onChange: v => p.setFilter('type', v), selectedText: n => `Type · ${n}` },
       { label: 'Vendor', options: d.filters.vendors, selected: p.f.vendor, onChange: v => p.setFilter('vendor', v) },
     ],
-    search: p.f.search, onSearch: v => p.setFilter('search', v), placeholder: 'Packaging SKU or name',
+    search: p.f.search, onSearch: v => p.setFilter('search', v), placeholder: 'Search SKU', ariaLabel: 'Packaging SKU or name',
   }
   const cards = d.gapCards || []
   const atStake = cards.filter(c => c.key === 'unmappedPackaging').reduce((a, c) => a + c.value, 0)
@@ -103,15 +103,19 @@ function Vendors({ p }) {
   return (
     <DCard id="pkg-vendors" title="Vendor spend" note={mode === 'spend' ? `${monthLabel(d.startMonth)} – ${monthLabel(d.endMonth)} · every packaging purchase in the period` : `Same packaging SKU from 2+ vendors with rates > 5% apart · ${flagged.length} items`}
       action={<Seg value={mode} onChange={setMode} options={[['spend', 'By vendor'], ['multi', `Same item, 2+ vendors (${flagged.length})`]]} />}>
-      {mode === 'spend' ? <VendorsTable rows={x.vendors} />
-        : <div className="pkg-multi" style={{ maxHeight: 300, overflow: 'auto', marginTop: 10 }}>
+      {/* The list fills the card, which takes Rate movement's height (same row); 300 px when the row stacks. */}
+      <div style={{ position: 'relative', flex: 1, minHeight: 300, marginTop: 10 }}>
+      {mode === 'spend' ? <VendorsTable rows={x.vendors} fill />
+        : <div className="pkg-multi" style={{ position: 'absolute', inset: 0, overflow: 'auto' }}>
           {!flagged.length && <div style={muted}>No packaging SKU bought from 2+ vendors at different rates in the period.</div>}
           {flagged.map(m => (
             <button key={m.k} type="button" onClick={() => p.setSel(m.k)} style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', borderTop: `1px solid ${TK.line}`, background: 'none', padding: '8px 0', cursor: 'pointer', fontFamily: TK.text, color: TK.ink }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b>{m.sku}</b><span style={{ ...NUM, color: TK.red, fontWeight: 700 }}>+{(m.gap * 100).toFixed(0)}% · {total(m.extra)} above lowest</span></div>
-              <div style={muted}>{m.vendors.map(v => `${v.vendor} ${unit(v.rate)}`).join(' · ')}</div>
+              <div style={muted}>{m.vendors.map((v, i) => <span key={v.vendor} title={bookedAs(v)}>{i ? ' · ' : ''}{v.vendor}{v.names?.length > 1 ? '*' : ''} {unit(v.rate)}</span>)}</div>
             </button>))}
+          {flagged.some(m => m.vendors.some(v => v.names?.length > 1)) && <div style={{ ...muted, padding: '8px 0' }}>* booked under more than one spelling (hover for them); shown as one vendor here, ledger unchanged.</div>}
         </div>}
+      </div>
     </DCard>
   )
 }
@@ -122,10 +126,10 @@ function ByProduct({ p }) {
   const rows = p.view === 'sub' ? x.subRows : x.products
   const over = x.products.filter(r => r.share != null && r.share > 0.3).length
   return (
-    <DCard id="pkg-products" title={<div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}><h2 style={H2}>Packaging cost by product</h2><span style={{ ...NUM, ...muted, fontSize: 13, fontWeight: 600 }}>{rows.length.toLocaleString('en-IN')} {p.view === 'sub' ? 'sub-categories' : 'SKUs'} · {over} SKUs over 30% of goods</span></div>}
+    <DCard id="pkg-products" title={<div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}><h2 style={H2}>Packaging cost by product</h2><span style={{ ...NUM, ...muted, fontSize: 13, fontWeight: 600 }}>{rows.length.toLocaleString('en-IN')} {p.view === 'sub' ? 'sub-categories' : 'SKUs'} · {over} SKUs over 30% of goods ({monthLabel(d.endMonth)})</span></div>}
       note={`${monthLabel(d.endMonth)} packaging ₹ / unit (as Overall / Domestic / Import) · % of goods = packaging ÷ goods rate · sub-categories weighted by units sold in the last 60 days · ⚑ over 30%`}
       action={<Seg value={p.view} onChange={p.setView} options={[['sub', 'Sub-category'], ['sku', 'SKU']]} />}>
-      <ProductsTable view={p.view} rows={rows} onRow={r => setOpen(r)} />
+      <ProductsTable view={p.view} rows={rows} onRow={r => setOpen(r)} bomSets={d.bomSets} />
       <Drawer open={!!open} onClose={() => setOpen(null)} title={open ? (open.sub && p.view === 'sub' ? open.sub : open.k) : ''} sub={open ? [open.cat, p.view === 'sku' ? open.sub : `${open.n} SKUs`].filter(Boolean).join(' · ') : ''}>
         {open && <Components set={open.set != null ? d.bomSets[open.set] : null} matBy={x.matBy} row={open} onPick={k => { setOpen(null); p.setSel(k) }} />}
       </Drawer>
@@ -204,7 +208,7 @@ function PkgReviewDrawer({ p }) {
           </>}
           {data && tab === 'log' && <AdjustmentLog rv={rv} list={data.adjustments || []} />}
           {data && <div style={{ borderTop: `1px solid ${TK.line}`, paddingTop: 12, display: 'grid', gap: 8 }}>
-            <span style={muted}>The month's sign-off is the same on every tab and goes by the product list ({rv.summary?.signoffCounts?.open ?? 0} product items open). Packaging items do not block it.</span>
+            <span style={muted}>The month's sign-off is the same on every tab: {rv.summary?.signoffCounts?.open ?? 0} items open, {rv.summary?.signoffCounts?.pkgOpen ?? 0} of them packaging. Packaging "to review" items count until the month is signed off.</span>
             <div><SignoffBox rv={rv} /></div>
           </div>}
         </div>

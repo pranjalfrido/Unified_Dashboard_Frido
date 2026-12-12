@@ -1,10 +1,11 @@
 /* global process */
 import { createClient } from '@supabase/supabase-js'
+import { BigQuery } from '@google-cloud/bigquery'
 import { getBQ } from './_bq.js'
 import { computeDomestic, detailFor, addMonths } from './_productCostCalc.js'
 import { computeImport, detailImport, computeOverall, detailOverall } from './_importCostCalc.js'
 import { kpis, composition, srcRangeOf, boughtByMonth } from '../src/pnl/productCostViews.js'
-import { computePackagingTab, detailPackaging, pkgGapsOf, PKG_GAP_KEYS, boughtUsedWindow } from './_packagingTab.js'
+import { computePackagingTab, detailPackaging, pkgGapsOf, PKG_GAP_KEYS, boughtUsedWindow, highShareOf } from './_packagingTab.js'
 import { pcSpecsFor, PC_SOURCES } from './_permissionMap.js'
 import { REVIEW_KEY, REVIEW_ACTIONS, adjFrom, liveLineKeys, buildQueue, buildPkgQueue, PKG_PREFIX, snapshotOf, diffSnapshot, validateAdjustment, reviewStore, prevMonth } from './_pcReview.js'
 
@@ -171,13 +172,15 @@ BQ_SQL.salesRange = `
       GROUP BY sku_key`
 const okDay = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
 // Runs salesRange with a bytes cap and logs one line with the bytes billed (cache hits bill 0).
+// Dates go in as BigQuery.date(): the library (v8) drops a plain 'YYYY-MM-DD' string typed DATE, so @start/@end were
+// NULL, BETWEEN matched nothing and the tab showed Used = 0 (production, 12 Dec).
 async function loadRangeBq(start, end) {
   if (!okDay(start) || !okDay(end)) throw new Error('bad sales window')
   const t0 = Date.now()
-  const [job] = await getBQ().createQueryJob({ query: BQ_SQL.salesRange, params: { start, end }, types: { start: 'DATE', end: 'DATE' }, maximumBytesBilled: '1000000000' })
+  const [job] = await getBQ().createQueryJob({ query: BQ_SQL.salesRange, params: { start: BigQuery.date(start), end: BigQuery.date(end) }, types: { start: 'DATE', end: 'DATE' }, maximumBytesBilled: '1000000000' })
   const [rows] = await job.getQueryResults()
   const s = (await job.getMetadata().then(r => r[0]).catch(() => job.metadata))?.statistics?.query || {}
-  console.log(`[bq] ${JSON.stringify({ route: 'product-cost', query: 'salesRange', start, end, bytesBilled: Number(s.totalBytesBilled || 0), bytesProcessed: Number(s.totalBytesProcessed || 0), cacheHit: !!s.cacheHit, ms: Date.now() - t0 })}`)
+  console.log(`[bq] ${JSON.stringify({ route: 'product-cost', query: 'salesRange', start, end, rows: rows.length, bytesBilled: Number(s.totalBytesBilled || 0), bytesProcessed: Number(s.totalBytesProcessed || 0), cacheHit: !!s.cacheHit, ms: Date.now() - t0 })}`)
   return rows
 }
 async function queryBqShared() {
@@ -194,7 +197,11 @@ export const bqSource = { load: queryBqShared, loadRange: loadRangeBq }
 // Units sold in a window as Map(SKU key → { qty, revenue }); null if BigQuery can't be read (the section says so).
 export const salesInWindow = win => (!win ? Promise.resolve(null) : cached(`range|${win.from}|${win.to}`, async () => {
   const rows = await bqSource.loadRange(win.from, win.to)
-  return new Map(rows.filter(r => r.sku_key).map(r => [r.sku_key, { qty: Number(r.qty) || 0, revenue: Number(r.revenue) || 0 }]))
+  // No rows for a 60-day window means the read went wrong, not that nothing sold: throw so it isn't cached and the
+  // section says "could not be loaded" instead of showing zeros.
+  const map = new Map((rows || []).filter(r => r.sku_key).map(r => [r.sku_key, { qty: Number(r.qty) || 0, revenue: Number(r.revenue) || 0 }]))
+  if (!map.size) throw new Error('sales window returned no rows')
+  return map
 }, bqCache, BQ_TTL_MS).catch(() => null))
 export const bqShared = () => cached('bq', () => bqSource.load(), bqCache, BQ_TTL_MS)
 
@@ -283,7 +290,14 @@ export async function runProductCost(body, sb, { isAdmin = true, isReviewer = is
   const { calc, dom, imp } = await calcOf(calcSource)
   // Packaging tab for one month (end month = m); light = no sales window / goods rates (enough for the review queue's
   // open count, whose "to review" reasons don't use them).
-  const pkgTabFor = async (m, overallCalc, light = false) => cached(`pkg${light ? 'q' : ''}|${startMonth}|${m}|${v}`, async () => {
+  const pkgTabFor = async (m, overallCalc, light = false) => {
+    const key = `pkg${light ? 'q' : ''}|${startMonth}|${m}|${v}`
+    const tab = await pkgTabBuild(key, m, overallCalc, light)
+    // A tab built while the window's sales couldn't be read isn't kept: the next open tries BigQuery again.
+    if (tab.window && !tab.window.salesLoaded) cache.delete(key)
+    return tab
+  }
+  const pkgTabBuild = (key, m, overallCalc, light) => cached(key, async () => {
     const win = light ? null : boughtUsedWindow(shared.packagingRaw, PARSER_DATE_FIX_AT)
     const salesWin = light ? null : await salesInWindow(win)
     return computePackagingTab({ ...shared, startMonth, endMonth: m, fixAt: PARSER_DATE_FIX_AT, adj, overallRows: overallCalc ? overallCalc.rows.filter(r => r.m === m) : [], win, salesWin })
@@ -397,11 +411,14 @@ export async function runProductCost(body, sb, { isAdmin = true, isReviewer = is
 // and overrides use the existing adjust / unadjust actions (packaging ledger lines, skuKind 'packaging').
 async function packagingRun({ body, action, calc, shared, endMonth, adjRows, adjError, domRaw, isAdmin, isReviewer, user, store, pkgTabFor }) {
   const g = pkgGapsOf(calc.gaps)
-  if (action === 'gaps') return { status: 200, json: cleanNames({ gaps: g }) }
   const month = body?.month || endMonth
   if ((action === 'pkgDetail' || action === 'review' || action === 'approve') && (!okMonth(month) || !calc.range.includes(month))) return { status: 400, json: { error: 'month must be inside the range' } }
   // The month's own figures (rates, queue) for review / approve / drill-down; the summary uses the end month.
-  const pk = await pkgTabFor(action ? month : endMonth, calc)
+  const pk = await pkgTabFor(action && action !== 'gaps' ? month : endMonth, calc)
+  // Data health on this tab: "Packaging over 30% of goods" counted like Cost by product (end month, Overall goods rate),
+  // so the card and the table give the same number. Overall / Domestic keep their own list.
+  const gh = { ...g, ...(g.pkgHighShare ? { pkgHighShare: highShareOf(pk) } : {}) }
+  if (action === 'gaps') return { status: 200, json: cleanNames({ gaps: gh }) }
   if (action === 'pkgDetail') {
     if (!body?.sku) return { status: 400, json: { error: 'sku required' } }
     return { status: 200, json: cleanNames(detailPackaging(pk, String(body.sku), month)) }
@@ -435,7 +452,7 @@ async function packagingRun({ body, action, calc, shared, endMonth, adjRows, adj
       signoff: signed ? { ...signed, snapshot: undefined } : null, history: sos.map(x => ({ ...x, snapshot: undefined })), changed: [], changedCount: 0 }) }
   }
   const { _detail, ...out } = pk // eslint-disable-line no-unused-vars
-  const health = isAdmin || isReviewer ? { gapCounts: Object.fromEntries(PKG_GAP_KEYS.map(k => [k, (g[k] || []).length])), gapCards: gapCards(g) } : { gapCounts: {}, gapCards: [], gapsHidden: true }
+  const health = isAdmin || isReviewer ? { gapCounts: Object.fromEntries(PKG_GAP_KEYS.map(k => [k, (gh[k] || []).length])), gapCards: gapCards(gh).map(c => (c.key === 'pkgHighShare' ? { ...c, scope: 'end month, Overall goods rate, every SKU with a BOM (= Cost by product)' } : c)) } : { gapCounts: {}, gapCards: [], gapsHidden: true }
   let review = null
   if (isReviewer && store) {
     try {

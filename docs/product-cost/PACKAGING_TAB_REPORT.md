@@ -3,6 +3,215 @@
 Branch `feat/pc-packaging-tab` (worktree `C:/wt-pc-pkg`, from `origin/main` `e094e228`). **Not pushed, not merged.**
 Plan: [`PACKAGING_TAB_PLAN.md`](PACKAGING_TAB_PLAN.md).
 
+## Fixes + phone redesign after PR #145 (12 Dec 2026)
+Branch `fix/pc-packaging-phone` (worktree `C:/wt-pc-pkg2`, from `origin/main` `89d8f13a`). **Not pushed, not merged.**
+No BigQuery reads, no Supabase reads or writes, no test users: everything below runs on the 11 Dec snapshot, the 3 Dec
+BigQuery fixture and the saved 2 Oct – 30 Nov window read, all in `C:/wt-pc-pkg-data/` (outside the repo).
+
+### A1. Bought vs used showed Used = 0 on production: cause and fix
+- **Cause (verified offline against the installed library, `@google-cloud/bigquery` 8.3.1):** the dates went to
+  BigQuery as plain strings typed `DATE`. This library drops such a value:
+  `BigQuery.valueToQueryParameter_('2026-10-02', 'DATE')` → `{"parameterType":{"type":"DATE"},"parameterValue":{}}`.
+  So `@start` / `@end` were NULL, `OrderDate BETWEEN NULL AND NULL` matched 0 rows with no error, and an empty result
+  counted as "loaded". That is why every SKU showed Used 0 and the banner said "0 units (₹0, — of sales)".
+  - My 11 Dec `bq` CLI read worked because the CLI encodes dates itself. The unit test faked `createQueryJob`, so it
+    never ran the library's encoding. That gap is now closed (test below).
+  - The Vercel log line has not been pasted yet. With this cause it should show `bytesBilled` at the 10 MB minimum
+    and nothing in `rows`. The new log line includes `rows`, so the next one will show the count.
+- **Fix (`api/product-cost.js`):**
+  - The dates are now passed as `BigQuery.date(start)` / `BigQuery.date(end)`, still typed `DATE`. The library then
+    sends `parameterValue: { value: '2026-10-02' }`.
+  - A window read that comes back with no SKU rows now throws. It is not cached, and the tab says "could not be
+    loaded", never zeros.
+  - A tab built without the window's sales is not kept, so the next open tries again.
+  - The `[bq]` log line now also logs `rows`.
+- **Tests:**
+  - `packagingBq.test.js` now runs the real `BigQuery.valueToQueryParameter_` on the parameters sent and checks that
+    the date value is present. It fails on the old code.
+  - New `packagingBqEmpty.test.js`:
+    - 0 rows → `salesLoaded: false` and no Used rows;
+    - rows with no SKU key → same;
+    - query error → same;
+    - the next good read is not blocked by a cached failure.
+
+### B. Desktop / shared fixes
+| # | Fix | Where |
+|---|-----|-------|
+| 2 | Data health "Packaging over 30% of goods" on this tab is now built from the Cost by product list (end month, Overall goods rate, every SKU with a BOM). Card = table: **72 = 72** on the snapshot (production showed 57 vs 70). The card scope says so; the table header adds the month. Overall / Domestic keep their own list. The review queues and sign-off counts don't use this list, so they are unchanged. | `highShareOf` in `api/_packagingTab.js`; `packagingRun` |
+| 3 | Components column: "4 items" (count of the shared BOM's lines) instead of "one BOM — open for lines" | `compText` |
+| 4 | Vendor names that differ only by a creditor suffix, spacing, case, dots or Pvt/Private, Ltd/Limited are shown as one vendor in Vendor spend, "Same item, 2+ vendors", the Vendor filter and the Materials vendors column. The display name is the spelling with the most purchase value. Hover (desktop) or tap (phone) shows the spellings; the Excel has a "Booked as" column. Display only: ledger lines and the drill-down keep the name as booked. Snapshot: Yash Enterprises-Cr ₹3.74 Cr + Yash Enterprises - Creditor ₹82.6 L → one row of ₹4.56 Cr. **"Same item, 2+ vendors" drops from 36 to 30**, because 6 of those items were one vendor under two spellings. | `vendorKey`, `vendorGroups` |
+| 5 | Search placeholder "Search SKU" (the screen-reader label stays "Packaging SKU or name") | `ProductCostPackaging.jsx`, `pcDesk.jsx` |
+| 6 | Vendor spend list fills its card to Rate movement's height; 300 px when the row stacks below 1280 px | `PTable fill` |
+| — | Review drawer and phone text now match sign-off option B. They used to say "packaging items don't block it". | |
+
+### C. Phone (≤ 600 px) redesign
+Built per `MOBILE_DESIGN_SYSTEM.md` and mockups `mobile-1…3`, using the same row-card pattern as the other Product Cost
+phone tabs. The new sections are in `src/pnl/pcPhonePkg.jsx`.
+- **Order:**
+  - Preview strip (one line);
+  - KPIs: **6 tiles in 2 × 3**, adding "Rate moved · 54 SKUs · Oct vs Sep";
+  - Review: one compact row card, "Review · Oct 26 · 0/86 ▸" with a 4 px progress bar, which opens the review list;
+  - the sections, then Data health.
+- **Lists:** each shows its top 8 rows plus "View all (N)". That opens the full list with search, sort chips and
+  filter chips. I used `FullScreenList`, which the other Product Cost phone tabs use for "Show all", rather than a new
+  bottom-sheet list.
+  - **Materials:**
+    - line 1: SKU, with value bought on the right;
+    - line 2: name · type;
+    - line 3: "Oct ₹119.00 · ▲17.2% · 8 products · Ledger".
+    - Filters: by type.
+  - **Rate movement:**
+    - line 1: SKU + "₹142.73 → ₹167.26";
+    - line 2: name + ▲% pill + **₹ impact / month**. Impact = rate change × units used a month, where units used =
+      BOM qty × units sold in the last 60 days ÷ 2 (new `materials.useMonth`).
+    - Sorted by impact; Increases / Decreases toggle and filter.
+  - **Cost by product:**
+    - line 1: sub-category or SKU + ₹/unit;
+    - line 2: category · N SKUs + "% of goods" pill (red ⚑ over 30%);
+    - thin bar for % of goods; a red "⚑ N of M SKUs over 30%" line where it applies.
+    - Tap opens the BOM lines sheet.
+  - **Bought vs used:**
+    - line 1: SKU + difference % pill;
+    - line 2: "Used 1.2 L · Bought 3.0 L" with a two-segment bar.
+    - Chips: Over-bought / Under-bought / Not used / Not bought.
+  - **Vendor spend:**
+    - line 1: vendor + value;
+    - share bar with %;
+    - line 2: "N packaging SKUs · N lines · 2 spellings".
+    - Tap shows the spellings. A chip switches to "Same item, 2+ vendors".
+  - **Data health:** the top 4 checks as mini cards (₹ at stake · count · where to fix), plus "View all 11", with the
+    same lists as desktop. Gap items are shown as rows, not a table.
+- **Header (opt-in props, Product Cost only; other pages unchanged):**
+  - The active source chip scrolls clear of the right-hand fade. There is now room after the last chip.
+  - On Packaging the title reads "Product Cost ▾ Packaging" in full. To make room, the month pill is compacted at
+    375 px and up, and is a calendar icon below 375 px; its screen-reader label still gives the months.
+- **Measured at 360 / 390 / 430:**
+  - no page sideways scroll and 0 tables in the sections;
+  - card radius 16 px, tiles `#f4f3ef`;
+  - 0 tap targets under 44 px and 0 text under 12 px;
+  - **0 numbers cut with "…"** (the check looks at every truncated element containing a digit or ₹);
+  - no empty block at the end.
+- Long SKU codes now wrap instead of being cut. The "View all" titles are shortened so the count is never cut.
+
+### D12. FR-MOB-01-920-440-730-PKG "Shipment Box" (report only, no change)
+- **Ledger lines, Apr–Oct 26:** 199 lines, 83,004 boxes, **₹1.17 Cr**.
+  - Booked under two Tally names, both mapped to this SKU:
+    - "Shipment Box": 196 lines, 81,389 boxes, ₹1.15 Cr;
+    - "5 PLY CORRUGATED BOX": 3 lines, 1,615 boxes, ₹1.66 L.
+  - Vendors:
+    - Bhairavnath Packaging Solutions: 170 lines, ₹1.01 Cr;
+    - Sterling Corraflex: 13 lines, ₹8.1 L;
+    - Shivshambho Packaging: 9 lines, ₹4.3 L;
+    - Best Pack: 7 lines, ₹2.9 L.
+  - Every line is in "Nos".
+- **Per month:**
+
+  | Month | Lines | Boxes | Value | Rate |
+  |-------|-------|-------|-------|------|
+  | Apr | 26 | 12,812 | ₹15.0 L | ₹117.02 |
+  | May | 27 | 11,095 | ₹15.9 L | ₹142.93 |
+  | Jun | 33 | 15,265 | ₹21.7 L | ₹142.06 |
+  | Jul | 33 | 14,800 | ₹20.9 L | ₹141.21 |
+  | Aug | 37 | 12,021 | ₹17.0 L | ₹141.29 |
+  | Sep | 17 | 9,004 | ₹12.9 L | ₹142.73 |
+  | Oct | 26 | 8,007 | ₹13.4 L | ₹167.26 |
+
+  - **Average ₹16.7 L / month**, about 11,900 boxes a month.
+  - Line rates range from ₹51.38 to ₹188.
+- **What it is used for: the ledger does not say.** The packaging ledger has no narration or cost-centre column; it
+  only has name, vendor, voucher, qty, value and unit. What the data does show:
+  - It is not in the packaging master (hence no type). It is in no BOM, so it is in no product's COGS today.
+  - At about 11,900 a month it is around 3× the Mobility units sold. The 3 Dec fixture has about 4,000 a month across
+    the 94 Mobility SKUs with a BOM, and each of those already has its own box in its BOM.
+  - So it is probably an outer or shipping carton (920 × 440 × 730 mm by its code) used across dispatches, not one
+    box per product.
+  - Ops or accounts should confirm what it is used for and whether it belongs in COGS.
+
+### D13. Ultimate Car Neck Rest Pillow at 558.7% of goods → rollup fixed (Suraj OK'd, 12 Dec)
+- **Cause: a calculation error in my sub-category rollup (PR #145), not a data problem.**
+  - `bySubcategory` (`src/pnl/packagingViews.js`) averaged packaging ₹ over all units sold (40,868 units, 12 SKUs).
+  - It averaged goods only over SKUs with a goods rate (only FR-UCNP-GB1, 6,618 units).
+  - Result: ₹42.73 ÷ (₹47 × 6,618 / 40,868) = 561% (558.7% on production).
+- **Fix (one line):** packaging and goods are now weighted over the same SKUs (sold, with a goods rate).
+  - **Ultimate Car Neck Rest Pillow: 561.4% → 90.9%** (FR-UCNP-GB1: ₹42.73 ÷ ₹47).
+  - Packaging ₹/unit is unchanged for every sub-category; it still averages over all units sold.
+  - The SKU view, KPI tiles, Data health and product COGS never used this rollup. Parity: all identical.
+  - The phone, the desktop table and the Excel "Cost by sub-category" all use the same function.
+  - Test: `src/pnl/packagingSubShare.test.js`. It checks Car Neck at 90.9% (the 12 SKUs as on the snapshot), the
+    all-rated case equal to the old formula, the mixed case, and the no-rate case giving no % instead of 0 or ∞.
+- **Sub-categories corrected on the snapshot: 39 of 305.**
+  - Earlier I said 38. That count was at 0.01 pp; the 39th, Barefoot Shoes - Men's, moves 1.224% → 1.219%.
+  - None goes up over 30%. **7 cross back under 30%:**
+
+    | Sub-category | Category | Was | Now | Units 60d |
+    |---|---|---|---|---|
+    | Adjustable Wedge Max Cushion | Cushions | 544.7% | 25.7% | 7,908 |
+    | Active Socks | Footwear | 41.0% | 19.3% | 7,072 |
+    | Wedge Plus Cushion Cover | Covers | 98.3% | 24.1% | 2,533 |
+    | Orthotics Sports Knee Cap Support | Orthotics | 82.4% | 7.8% | 1,321 |
+    | Deep Sleep Pillow Cover | Covers | 51.3% | 8.9% | 1,118 |
+    | Slim Seat Cushion | Cushions | 31.6% | 23.5% | 499 |
+    | Mouse Wrist Support | Combo | 31.7% | 26.8% | 309 |
+
+  - Others that are still over 30% but lower:
+    - Barefoot Sock Shoe Pro: 85.4% → 58.1%;
+    - Ultimate Back Lumbar Cushion: 90.7% → 53.6%;
+    - Ultimate Coccyx Seat Cushion: 53.4% → 45.2%;
+    - Ortho Memory Foam Pillow: 32.3% → 31.8%;
+    - Lumbo Sacral Belt: 46.9% → 46.8%.
+  - The full list of 39 comes from `C:/wt-pc-pkg-data/tools/subfix.mjs`.
+- **Goods rate for FR-UCNP-GB1 (report only):** domestic ₹47.00, carried forward from Apr 26. There are 2 purchase
+  lines from Pan India Corporation, Tally name "Car Neck Pillow-Grey", and no purchase since:
+
+  | Date | Voucher | Qty × rate | Value |
+  |------|---------|------------|-------|
+  | 20 Apr 26 | PAN/11/2026-27 | 66 × ₹47 | ₹3,102 |
+  | 27 Apr 26 | PAN/13/2026-27 | 197 × ₹47 | ₹9,259 |
+
+  - ₹47 is close to the packaging cost, so check in the mapping sheet that this is the whole product and not a part.
+  - The other 11 SKUs in the sub-category have no Overall row, so no goods rate. That includes FR-UCNP-B1, with
+    29,613 units in 60 days.
+- **BOM lines that make up ₹42.73 (report only).** All 12 FR-UCNP SKUs share this one BOM ("6 items"). Oct 26 rates:
+
+  | Packaging SKU | Name | Qty / unit | Rate | ₹ / unit | Rate from |
+  |---|---|---|---|---|---|
+  | FR-UCNP-PKG | Corrugation - Car Neck Rest Pillow Box | 1 | ₹25.7799 | ₹25.78 | Tally, Oct 26 |
+  | FR-15.5-17-MAILER-PKG | Mailer 15.5x17 | 1 | ₹6.48 | ₹6.48 | Tally, Oct 26 |
+  | FR-14-18-POLYBAG-PKG | Polybag 14x18 | 1 | ₹5.65 | ₹5.65 | Tally, Oct 26 |
+  | FR-THANK-YOU-CARD | Thankyou Card | 1 | ₹2.50 | ₹2.50 | master |
+  | FR-PRODUCT-REG-CARD-PKG | Sticker | 1 | ₹1.50 | ₹1.50 | master |
+  | FR-PRI-DT-100-150-500-LABLE-PKG | Label PRI-DT-100-150-500 | 0.002 (per roll) | ₹409.15 | ₹0.82 | Tally, Oct 26 |
+  | **Total** | | | | **₹42.73** | |
+
+  - The BOM has a box, a mailer and a polybag all at once: worth checking if all three ship with every unit.
+
+### E. Checks (12 Dec, branch vs `89d8f13a`)
+| Check | Result |
+|-------|--------|
+| Tests (`npx vitest run`) | **382 / 382 pass** (was 371; +11: DATE encoding, empty / failed window ×4, vendor grouping, over-30% match, phone order / chips, sub-category % of goods ×4) |
+| Build | pass |
+| Lint, whole repo | 575 errors / 68 warnings, **same as main** (all existing; the changed files are clean) |
+| `scripts/security/check-permissions.mjs` | ALL PASS (52) |
+| NavAI: `scripts/test-navai-access.mjs`, connector `test-page-access.mjs` | pass / pass |
+| Parity Overall / Domestic / Import / In-house (`89d8f13a` vs branch, snapshot + fixture; re-run after the rollup fix) | **ALL IDENTICAL**: summary, rows incl. product COGS (8,876 / 9,866 / 792 / 0), gaps |
+| Recon (spend = ledger − left out) / packaging override effect | ok (0 mismatches) / ok (1,892 products move by BOM qty × Δ, 0 others) |
+| Access diff, 54 users | 0 changed |
+| Packaging-only member (mock) | opens only Packaging; only `packaging:summary` is requested; no Review bar, no Data health |
+| Channel-wise P&L files | untouched (no `src/pnl/PnL*` / channel files in the diff) |
+| Phone 360 / 390 / 430 | see C (all clear) |
+
+### Screenshots (`docs/product-cost/packaging-tab/fixes-1212/`, compact JPEG sheets)
+- `phone-{360,390,430}-sections-before-after.jpg`: before is the top + 4 sections; after is the top + all 6 sections.
+- `phone-{360,390,430}-viewall-sheets-after.jpg`: every "View all" list, plus the material, product, vendor,
+  review-list, gap and months sheets. Before had no "View all" and used sideways tables.
+- `phone-header-360-390-430-after.jpg`.
+- `desk-{1920,1366}-{1-top,3-pkg-movement,4-pkg-products,6-pc-gaps}-before-after.jpg`.
+- The full-size PNGs (111 files) are in `C:/wt-pc-pkg-data/shots-before` and `shots-after`.
+
+### NavAI
+Nothing to update. No endpoint, metric or access rule that NavAI reads was changed: the Packaging tab is not in the
+connector, and the Overall / Domestic / Import numbers are identical. No canary redeploy is needed for this branch.
+
 ## Data used for every check
 - **One read-only pull** from Supabase, which Suraj OK'd on 11 Dec. It was a `SELECT` inside a `READ ONLY`
   transaction. `.env` was loaded only inside the node script and never printed, viewed or copied.

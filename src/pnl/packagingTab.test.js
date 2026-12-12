@@ -74,6 +74,23 @@ describe('Packaging summary', () => {
     expect(d.vendors.reduce((a, v) => a + v.value, 0)).toBeCloseTo(d.kpis.spend, 2)
     expect(d.multiVendor[0]).toMatchObject({ k: 'FR-MAIL-PKG', flag: true })
   })
+  it('vendor names differing only by suffix / spacing / case / Pvt-Ltd are one vendor (display only)', async () => {
+    const { vendorKey, vendorGroups } = await import('../../api/_packagingTab.js')
+    expect(vendorKey('Yash Enterprises-Cr')).toBe(vendorKey('Yash Enterprises - Creditor'))
+    expect(vendorKey('Asul Mg Creative Private Limited')).toBe(vendorKey('ASUL MG CREATIVE PVT LTD'))
+    expect(vendorKey('BALAJI TRADING COMPANY')).toBe(vendorKey('Balaji Trading Company'))
+    expect(vendorKey('Pack One')).not.toBe(vendorKey('Pack Two'))
+    expect(vendorKey('Crafts Co')).not.toBe(vendorKey('Craft Co'))
+    const g = vendorGroups([['Yash Enterprises-Cr', 100], ['Yash Enterprises - Creditor', 900], ['Yash Enterprises-Cr', 50]])
+    expect(g.get(vendorKey('Yash Enterprises-Cr'))).toEqual({ name: 'Yash Enterprises - Creditor', names: ['Yash Enterprises - Creditor', 'Yash Enterprises-Cr'] })
+  })
+  it('"Packaging over 30% of goods": Data health count = Cost by product count (end month, Overall goods rate)', async () => {
+    const d = await call({})
+    const g = await call({ action: 'gaps' })
+    const over = d.products.filter(r => r.share > 0.3).map(r => r.k).sort()
+    expect(d.gapCounts.pkgHighShare ?? 0).toBe(over.length)
+    expect((g.gaps.pkgHighShare || []).map(x => x.sku).sort()).toEqual(over)
+  })
   it('Data health: the packaging gap lists, copied (admins); hidden for others', async () => {
     const g = await call({ action: 'gaps' })
     expect(Object.keys(g.gaps)).toEqual(expect.arrayContaining(['pkgMasterOnly', 'unmappedPackaging']))

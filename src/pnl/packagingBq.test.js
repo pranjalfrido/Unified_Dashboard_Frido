@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
+import { BigQuery } from '@google-cloud/bigquery'
 import { bq, client, memStore } from './packagingFixture.js'
 
 // Packaging tab, Bought vs used — conditions Suraj set for the production query (11 Dec): it runs only when the Packaging
@@ -45,9 +46,13 @@ describe('Bought vs used — BigQuery read', () => {
     expect(rangeCalls).toEqual([['2026-04-27', '2026-06-25']])
     expect(d.window).toMatchObject({ from: '2026-04-27', to: '2026-06-25', salesLoaded: true })
     expect(fake.jobs).toHaveLength(1)
-    expect(fake.jobs[0]).toMatchObject({ query: pc.BQ_SQL.salesRange, params: { start: '2026-04-27', end: '2026-06-25' }, types: { start: 'DATE', end: 'DATE' }, maximumBytesBilled: '1000000000' })
+    expect(fake.jobs[0]).toMatchObject({ query: pc.BQ_SQL.salesRange, types: { start: 'DATE', end: 'DATE' }, maximumBytesBilled: '1000000000' })
+    // What the real library sends for each parameter: the date value must be there (a plain string typed DATE is
+    // dropped by @google-cloud/bigquery v8 → NULL → 0 rows; that was the production "Used = 0" bug, 12 Dec).
+    const sent = Object.fromEntries(Object.entries(fake.jobs[0].params).map(([k, v]) => [k, BigQuery.valueToQueryParameter_(v, fake.jobs[0].types[k])]))
+    expect(sent).toEqual({ start: { parameterType: { type: 'DATE' }, parameterValue: { value: '2026-04-27' } }, end: { parameterType: { type: 'DATE' }, parameterValue: { value: '2026-06-25' } } })
     const line = log.mock.calls.map(c => String(c[0])).find(s => s.startsWith('[bq] '))
-    expect(JSON.parse(line.slice(5))).toMatchObject({ route: 'product-cost', query: 'salesRange', start: '2026-04-27', end: '2026-06-25', bytesBilled: 36700160, cacheHit: false })
+    expect(JSON.parse(line.slice(5))).toMatchObject({ route: 'product-cost', query: 'salesRange', start: '2026-04-27', end: '2026-06-25', rows: 3, bytesBilled: 36700160, cacheHit: false })
     // Opening it again (or the drill-down) uses the 6 h cache: no second read.
     await pc.runProductCost({ source: 'packaging', startMonth: '2026-05', endMonth: '2026-06', action: 'pkgDetail', sku: 'FR-MAIL-PKG', month: '2026-06' }, client, { ...admin, store: memStore() })
     expect(fake.jobs).toHaveLength(1)
