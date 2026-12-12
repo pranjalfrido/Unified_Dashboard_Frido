@@ -53,6 +53,17 @@ function isPurchase(r) { return String(r.voucher_type || '').trim() === 'Purchas
 const srcOf = basis => (basis === 'ledger' || basis === 'carried' ? 'ledger' : basis)
 export const HIGH_SHARE = 0.3
 export const VENDOR_GAP = 0.05 // same packaging SKU from 2+ vendors whose rates differ by more than 5%
+// Vendor savings count only like-for-like buys (Suraj, 12 Dec): highest rate ≤ 2× the lowest, and the cheapest vendor
+// bought at least 10% of the item's qty in the window. Anything else is listed as "Check — likely different item or unit".
+export const SAVE_MAX_RATIO = 2
+export const SAVE_MIN_CHEAP_SHARE = 0.1
+// list = one item's vendors sorted by rate (lowest first), each { qty, rate }. → { ratio, cheapShare, check: null | ['ratio'?, 'smallLot'?] }
+export function likeForLike(list) {
+  const qtyAll = list.reduce((a, v) => a + v.qty, 0), cheapShare = qtyAll > 0 ? list[0].qty / qtyAll : 0
+  const ratio = list[0].rate > 0 ? list.at(-1).rate / list[0].rate : null
+  const why = [ratio == null || ratio > SAVE_MAX_RATIO ? 'ratio' : null, cheapShare < SAVE_MIN_CHEAP_SHARE ? 'smallLot' : null].filter(Boolean)
+  return { ratio, cheapShare, check: why.length ? why : null }
+}
 
 // The packaging gap lists copied onto this tab's Data health (they stay on Overall / Domestic too).
 export const PKG_GAP_KEYS = ['unmappedPackaging', 'noBom', 'pkgNoCost', 'pkgNotInMaster', 'productAsPackaging', 'packagingAsProduct', 'pkgOddRate', 'pkgMixedItems', 'pkgHighShare', 'pkgMasterOnly', 'debitReversals']
@@ -231,9 +242,12 @@ export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, ite
     for (const v of list) v.gapPct = list[0].rate > 0 && v.rate > list[0].rate ? r4(v.rate / list[0].rate - 1) : 0
     const gap = list[0].rate > 0 ? list.at(-1).rate / list[0].rate - 1 : null
     const extra = list.reduce((a, v) => a + (v.rate - list[0].rate) * v.qty, 0)
-    multiVendor.push({ key: x.k, k: x.k, sku: x.sku, name: x.name, type: x.type, vendors: list, gap: r4(gap), flag: gap != null && gap > VENDOR_GAP, extra: r2(extra), saving: r2(extra / range.length) })
+    const { ratio, cheapShare, check } = likeForLike(list), why = check || []
+    // check items keep their raw figures (extraRaw / savingRaw) but add nothing to the saving
+    multiVendor.push({ key: x.k, k: x.k, sku: x.sku, name: x.name, type: x.type, vendors: list, gap: r4(gap), flag: gap != null && gap > VENDOR_GAP, ratio: ratio == null ? null : r4(ratio), cheapShare: r4(cheapShare), check: why.length ? why : null,
+      extraRaw: r2(extra), savingRaw: r2(extra / range.length), extra: why.length ? 0 : r2(extra), saving: why.length ? 0 : r2(extra / range.length) })
   }
-  multiVendor.sort((a, b) => (b.extra || 0) - (a.extra || 0) || String(a.sku).localeCompare(String(b.sku)))
+  multiVendor.sort((a, b) => (b.extra || 0) - (a.extra || 0) || (b.extraRaw || 0) - (a.extraRaw || 0) || String(a.sku).localeCompare(String(b.sku)))
 
   // ── Spend by month, split (Where packaging money goes): by packaging type and by vendor; spend on packaging SKUs in no
   // BOM and spend not mapped to a packaging SKU are their own parts. Every part adds up to the month's spend. ──

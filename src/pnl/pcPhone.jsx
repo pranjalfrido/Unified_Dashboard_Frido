@@ -24,7 +24,7 @@ import { SignoffBox, AdjustmentLog } from './pcReviewDesk.jsx'
 import { M, AMBER, AMBER_BG, AMBER_INK, GOOD, GOOD_BG, BAD, BAD_BG, NUMS, nSkus, signedTotal, pctColor, itemOfGroup, itemOfSku, buildUpOf } from './pcPhoneData.js'
 import { PkgDetail } from './pkgShared.jsx'
 import { usePkgPage } from './pkgPage.js'
-import { packagingTiles, pkgAttention, rangeShortOf } from './packagingViews.js'
+import { packagingTiles, pkgAttention, rangeShortOf, checkWhyText } from './packagingViews.js'
 import { PCard, PRow, PkgReviewRow, MaterialsSection, MovementSection, ProductsSection, ComponentsBody, BoughtUsedSection } from './pcPhonePkg.jsx'
 
 // P&L → Product Cost Analysis on phones and tablets (< 1024 px): docs/PRODUCT_COST_MOBILE_PROMPT.md, mockups
@@ -642,6 +642,7 @@ function PackagingPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, o
     chip: c => { p.setMonth(d.endMonth); p.setChip(c); scrollToId('pkg-materials') },
     bu: () => scrollToId('pkg-bought-used'),
     noBom: () => { const c = cards.find(y => y.key === 'noBom'); if (c) openGap(c); else scrollToId('pkg-bought-used') },
+    vcheck: () => p.setVcOpen(true),
   })
   // Trend card: Domestic's MasterTrendCard with the laptop's six tiles; points = each month of the range.
   const tiles = Object.fromEntries(packagingTiles(d).map(t => [t.key, t]))
@@ -671,6 +672,17 @@ function PackagingPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, o
     </BottomSheet>
     <BottomSheet open={attAll} onClose={() => setAttAll(false)} title="Needs attention" subtitle={`${att.length} lines`}>
       {att.map((a, i) => <AttRow key={a.key} a={a} last={i === att.length - 1} onPick={y => { setAttAll(false); setTimeout(() => y.onClick(), 350) }} />)}
+    </BottomSheet>
+    {/* Vendor savings: items not like-for-like (rates > 2× apart or the cheap lot < 10% of qty), listed, not counted */}
+    <BottomSheet open={p.vcOpen} onClose={() => p.setVcOpen(false)} title="Check: likely a different item or unit" subtitle={`${x.vendorCheck.length} SKUs · not in Vendor savings · ${rangeShortOf(d)}`}>
+      {x.vendorCheck.map(it => { const t = it.vendors.reduce((a, v) => a + v.qty, 0); return (
+        <div key={it.key} className="pkg-vcheck-row" style={{ borderBottom: `1px solid ${M.line}`, padding: '10px 0' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b style={{ fontSize: M.type.listValue }}>{it.sku}</b><span style={{ fontSize: 12, color: M.muted, ...NUMS }}>{total(it.savingRaw)} / mo not counted</span></div>
+          <div style={{ fontSize: 12, color: M.muted }}>{[it.type, checkWhyText(it)].filter(Boolean).join(' · ')}</div>
+          {it.vendors.map(v => <div key={v.vendor} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto auto', gap: 8, fontSize: 12.5, color: M.ink, marginTop: 4, ...NUMS }}>
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.vendor}</span>
+            <span style={{ color: M.muted }}>{fmtQty(v.qty)} · {t ? Math.round(v.qty / t * 100) : 0}%</span><b>{unit(v.rate)}</b></div>)}
+        </div>) })}
     </BottomSheet>
     {/* Vendor savings type row → its packaging SKUs and vendors (Domestic's 'save' sheet, same layout). */}
     <BottomSheet open={!!save} onClose={() => setSave(null)} title={save?.sub || ''} subtitle={save ? `${nSkus(save.n)} with 2+ vendors · ${total(save.saving)} / month at the best rate` : ''}>

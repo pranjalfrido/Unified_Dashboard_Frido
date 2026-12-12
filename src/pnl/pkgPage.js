@@ -22,6 +22,7 @@ export function usePkgPage(range, onEnd) {
   const [gap, setGap] = useState(null) // Data health card open
   const [chip, setChip] = useState('all') // cost explorer quick filter
   const [buChip, setBuChip] = useState('all') // Bought vs used group
+  const [vcOpen, setVcOpen] = useState(false) // Vendor savings: "Check — likely different item or unit" list
   // Cost explorer month (default: the end month). Other months' materials are fetched when picked.
   const [pick, setPick] = useState(null)
   const month = d && pick && d.range.includes(pick) ? pick : d?.endMonth || null
@@ -55,13 +56,15 @@ export function usePkgPage(range, onEnd) {
     const q = (PKG_QUICK.find(c => c[0] === chip) || PKG_QUICK[0])[2]
     const explorer = explorerAll.filter(m => q(m, month))
     const chipCounts = Object.fromEntries(PKG_QUICK.map(([k, , fn]) => [k, explorerAll.filter(m => fn(m, month)).length]))
-    return { matBy, materials, products, subRows, boughtUsed, vendors, multiVendor, movers: moversOf(materials), explorer, explorerAll, chipCounts }
+    // not like-for-like (rates > 2× apart or the cheap lot < 10% of the qty): listed to check, not in the saving
+    const vendorCheck = (keys ? d.multiVendor.filter(m => keys.has(m.k)) : d.multiVendor).filter(m => m.check).sort((a, b) => (b.savingRaw || 0) - (a.savingRaw || 0) || String(a.sku).localeCompare(String(b.sku)))
+    return { matBy, materials, products, subRows, boughtUsed, vendors, multiVendor, vendorCheck, movers: moversOf(materials), explorer, explorerAll, chipCounts }
   }, [d, f, filtered, monthMats, chip, month])
   const exportAll = () => { if (!d || !x) return; XLSX.writeFile(packagingWorkbook({ d, view, ...x, materials: x.explorerAll, month }), `product_cost_packaging_${d.startMonth}_${d.endMonth}${filtered ? '_filtered' : ''}.xlsx`) }
   const openGap = c => { loadGaps(); setGap(c) }
   const monthOptions = d ? d.range.map(m => { const c = covOfMonth(d, m); return { id: m, label: `${monthLabel(m)}${c.noData ? ' · no data' : c.partial ? ' · partial' : ''}` } }) : []
   const scrollTo = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  return { d, loading, error, rv, f, setFilter, clear: () => setF({ type: [], vendor: [], search: '' }), filtered, view, setView, sel, setSel, gap, setGap, openGap, gapsError, x, exportAll,
+  return { d, loading, error, rv, vcOpen, setVcOpen, f, setFilter, clear: () => setF({ type: [], vendor: [], search: '' }), filtered, view, setView, sel, setSel, gap, setGap, openGap, gapsError, x, exportAll,
     month, setMonth: setPick, monthLoading: !!d && !monthMats && !monthError, monthError, monthOptions, chip, setChip, buChip, setBuChip, scrollTo }
 }
 

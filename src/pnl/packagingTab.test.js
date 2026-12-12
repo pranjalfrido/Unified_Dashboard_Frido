@@ -108,6 +108,8 @@ describe('Packaging summary', () => {
     // Mailer: Pack One 1,500 @ 3.3333, Pack Two 500 @ 5 → 500 × 1.6667 = 833.35 above the lowest; ÷ 2 months.
     expect(d.multiVendor[0]).toMatchObject({ k: 'FR-MAIL-PKG', flag: true, extra: 833.35, saving: 416.68 })
     expect(d.multiVendor[0].vendors.map(v => [v.vendor, v.gapPct])).toEqual([['Pack One', 0], ['Pack Two', 0.5]])
+    // like-for-like: 1.5× apart, cheapest 75% of the qty → counted (raw figures equal the counted ones)
+    expect(d.multiVendor[0]).toMatchObject({ check: null, ratio: 1.5, cheapShare: 0.75, extraRaw: 833.35, savingRaw: 416.68 })
   })
   it('vendor names differing only by suffix / spacing / case / Pvt-Ltd are one vendor (display only)', async () => {
     const { vendorKey, vendorGroups } = await import('../../api/_packagingTab.js')
@@ -231,3 +233,16 @@ describe('Access: pnl:product-cost:packaging', () => {
   })
 })
 void tables
+
+describe('Vendor savings: like-for-like rule (12 Dec)', () => {
+  it('counts only rates within 2× and a cheapest lot of at least 10% of the qty', async () => {
+    const { likeForLike } = await import('../../api/_packagingTab.js')
+    const L = (...v) => v.map(([qty, rate]) => ({ qty, rate }))
+    expect(likeForLike(L([500, 10], [500, 20])).check).toBeNull() // exactly 2× and 50%: counted
+    expect(likeForLike(L([100, 10], [900, 15])).check).toBeNull() // exactly 10%: counted
+    expect(likeForLike(L([2000, 19], [19800, 120])).check).toEqual(['ratio', 'smallLot']) // FR-OLSC-POUCH pattern
+    expect(likeForLike(L([1460, 84.21], [4435, 179.3])).check).toEqual(['ratio'])
+    expect(likeForLike(L([670, 415.52], [8841, 423.51])).check).toEqual(['smallLot'])
+    expect(likeForLike(L([5, 0], [5, 4])).check).toEqual(['ratio']) // zero rate: no ratio, not counted
+  })
+})

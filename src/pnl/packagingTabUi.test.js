@@ -79,7 +79,7 @@ describe('Packaging tab · laptop', () => {
     expect(mats).toContain('FR-HEEL-BOX-PKG'); expect(mats).not.toContain('FR-MAIL-PKG')
     await click([...el.querySelectorAll('button')].find(b => b.textContent === 'Download Excel'))
     const book = books.at(-1)
-    expect(book.sheets).toEqual(['KPIs', 'Cost explorer', 'Rate movement', 'Vendor savings', 'Vendor spend', 'Cost by sub-category', 'Bought vs used'])
+    expect(book.sheets).toEqual(['KPIs', 'Cost explorer', 'Rate movement', 'Vendor savings', 'Vendor rate check', 'Vendor spend', 'Cost by sub-category', 'Bought vs used'])
     // every sheet states its window in row 1; the explorer sheet carries the range columns
     for (const n of book.sheets) expect(String(book.wb.Sheets[n].A1?.v), n).toMatch(/^Window: /)
     const hdr = Object.keys(book.wb.Sheets['Cost explorer']).filter(c => /^[A-Z]+4$/.test(c)).map(c => book.wb.Sheets['Cost explorer'][c].v)

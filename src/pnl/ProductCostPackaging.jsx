@@ -8,7 +8,7 @@ import { useProgressive } from './usePcPage.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import { SecondBar, DeskSkeleton, DeskMessage, DCard, DRow, Seg, KpiTiles, DataHealth, StackBars, DLegend, AttentionCard, ListRow, ProgList, VendorSavings } from './pcDesk.jsx'
 import { ReviewBar, SignoffBox, AdjustmentLog } from './pcReviewDesk.jsx'
-import { packagingTiles, componentsText, pkgAttention, PKG_QUICK, typeGroups, movementByType, coverText, covOfMonth, rangeLabelOf, rangeShortOf, prevOf, buGroup, BU_GROUPS } from './packagingViews.js'
+import { checkWhyText, packagingTiles, componentsText, pkgAttention, PKG_QUICK, typeGroups, movementByType, coverText, covOfMonth, rangeLabelOf, rangeShortOf, prevOf, buGroup, BU_GROUPS } from './packagingViews.js'
 import { PkgDetail, SrcPill } from './pkgShared.jsx'
 import { usePkgPage, windowText, noBomText } from './pkgPage.js'
 
@@ -25,6 +25,7 @@ const allLink = { ...F(600, 12), border: 'none', background: 'none', color: TK.g
 const btn = { ...F(500, 12.5), border: `1px solid ${TK.line2}`, background: TK.card, borderRadius: 8, padding: '6px 10px', color: TK.ink, cursor: 'pointer' }
 const drawerList = 'calc(100vh - 170px)'
 const PALETTE = [TK.green, TK.green2, TK.green3, TK.green4, TK.gold, '#b9c7be', '#8aa597']
+const qShare = (m, v) => { const t = m.vendors.reduce((a, y) => a + y.qty, 0); return t ? v.qty / t : 0 }
 const CoverNote = ({ d }) => { const t = coverText(d); return t ? <div className="pkg-cover" style={{ fontSize: 12, color: TK.amberInk, background: TK.amberBg, borderRadius: 8, padding: '6px 10px' }}>{t}</div> : null }
 
 export default function PackagingView({ range, onEnd, tab, onSub, counts, onInfo }) {
@@ -49,6 +50,7 @@ export default function PackagingView({ range, onEnd, tab, onSub, counts, onInfo
     chip: c => { p.setMonth(d.endMonth); p.setChip(c); p.scrollTo('pkg-explorer') },
     bu: g => { p.setBuChip(g); p.scrollTo('pkg-bought-used') },
     noBom: () => { const c = cards.find(y => y.key === 'noBom'); if (c) p.openGap(c); else p.scrollTo('pkg-bought-used') },
+    vcheck: () => p.setVcOpen(true),
   }
   const att = pkgAttention(d, x, act)
   return (
@@ -88,6 +90,18 @@ export default function PackagingView({ range, onEnd, tab, onSub, counts, onInfo
       <Drawer open={!!p.gap} onClose={() => p.setGap(null)} title={p.gap?.title || ''} sub={p.gap ? `${p.gap.count.toLocaleString('en-IN')} items · fix in ${p.gap.fix}` : ''}>
         {p.gap && (!d.gaps ? <div style={{ fontSize: 12.5, color: p.gapsError ? TK.red : TK.muted }}>{p.gapsError ? `Couldn't load: ${p.gapsError}` : 'Loading the list…'}</div>
           : <GapList list={d.gaps[p.gap.key] || []} cols={def[0]} toRow={def[1]} name={p.gap.key} />)}
+      </Drawer>
+      <Drawer open={p.vcOpen} onClose={() => p.setVcOpen(false)} title="Check: likely a different item or unit" sub={`${x.vendorCheck.length} packaging SKUs bought from 2+ vendors, not counted in Vendor savings (rates more than 2× apart, or the cheapest vendor under 10% of the qty) · ${rangeShortOf(d)}`}>
+        <ProgList className="pkg-vcheck" items={x.vendorCheck} maxHeight={drawerList} resetKey={x.vendorCheck.length} empty="Every multi-vendor item is like-for-like." render={m => (
+          <div key={m.k} style={{ borderBottom: `1px solid ${TK.line}`, padding: '10px 0' }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}><button type="button" onClick={() => { p.setVcOpen(false); p.setSel(m.k) }} style={{ ...F(700, 13), all: 'unset', cursor: 'pointer', fontWeight: 700, color: TK.ink }}>{m.sku}</button>
+              <span style={{ ...muted, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{[m.type, m.name].filter(Boolean).join(' · ')}</span>
+              <span title="Saving / month if it were counted" style={{ ...NUM, fontSize: 12.5, color: TK.muted }}>{total(m.savingRaw)} / mo not counted</span></div>
+            <div style={{ fontSize: 12, color: TK.amberInk, margin: '2px 0 4px' }}>{checkWhyText(m)}</div>
+            {m.vendors.map(v => <div key={v.vendor} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 110px 60px 90px', gap: 10, fontSize: 12.5, padding: '2px 0', ...NUM }}>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.vendor}</span><span style={{ textAlign: 'right', color: TK.muted }}>{fmtQty(v.qty)} units</span>
+              <span style={{ textAlign: 'right', color: TK.muted }}>{Math.round(qShare(m, v) * 100)}%</span><b style={{ textAlign: 'right' }}>{unit(v.rate)}</b></div>)}
+          </div>)} />
       </Drawer>
       {p.rv.can && <PkgReviewDrawer p={p} />}
     </div>

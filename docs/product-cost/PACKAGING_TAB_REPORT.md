@@ -33,7 +33,7 @@ ledger date is before month-end says "partial · to <date>". Overall / Domestic 
 | Explorer: Used in, Used 60d | BOM today; BOM qty × units sold in the last 60 days | Sales 60d |
 | Explorer: **Range total** (on by default) | Apr–Nov value bought | — (kept from the period-rules prompt) |
 | Rate movement | Nov vs Oct; ₹ / month = change × units used a month | Cost movement · Nov vs Oct |
-| Vendor savings (+ its Vendor spend tab) | Apr–Nov, saving ÷ 8 months | Vendor savings · Apr–Nov |
+| Vendor savings (+ its Vendor spend tab) | Apr–Nov, saving ÷ 8 months; like-for-like items only (note 3) | Vendor savings · Apr–Nov |
 | Packaging cost by product | Nov rates, 60-day units (identical ₹ / unit to Overall / Domestic / Import) | — |
 | Bought vs used | Its own 60 days ending at the last packaging-ledger date (stated on the card) | — |
 | Data health | All uploaded months (unchanged) | Data health |
@@ -67,7 +67,7 @@ explorer row cards (chips, range total on each row) → Rate movement → Vendor
 | Packaging ₹/unit vs other tabs | Domestic Nov 1,742 SKUs, Domestic Oct 1,733, Import Oct 160, Overall Oct 1,892: **0 mismatches** |
 | Overall / Domestic / Import / In-house | summary, rows, gaps **identical** to main (`parity.mjs`) |
 | Review queue + sign-off counts Sep / Oct / Nov | **identical** to main (`rq.mjs`) |
-| Tests | full suite 384 / 384 (32 files); packaging server 22, UI 9 (laptop 1366/1920, phone 390/360) |
+| Tests | full suite 385 / 385 (32 files); packaging server 23 (incl. the like-for-like rule), UI 9 (laptop 1366/1920, phone 390/360) |
 | Build / lint | build OK; ESLint 74 findings = main, none new |
 | Permissions / NavAI | `check-permissions` ALL PASS (52); `test-navai-access` and connector `test-page-access` all pass |
 
@@ -79,10 +79,36 @@ month check as the other packaging actions; a test covers the whitelist.
    bookings not yet entered. The ledger's last date is 30 Nov, so the tab cannot mark it partial.
 2. **Explorer total ≠ Spend tile.** Explorer ₹2.08 Cr = mapped lines only; tile ₹2.28 Cr includes ₹19.6 L of Tally names
    not mapped to a packaging SKU (shown in "Not mapped" and Data health). Domestic's table works the same way.
-3. **Vendor savings ₹13.4 L / month is inflated by small cheap lots.** The top 3 lines (₹9.7 L of it) each have one small
-   lot at a far lower rate: FR-UCWSC-PKG 1,950 at ₹19.59 vs Best Pack 99,100 at ₹49.88; FR-UCBU-PKG 950 at ₹20.00 vs
-   ₹44.38; FR-OLSC-POUCH-PKG 2,000 at ₹19.00 vs 19,800 at ₹120.00. These are likely different items or sizes under one
-   code. Worth a mapping check before anyone quotes the saving.
+3. **Vendor savings: like-for-like rule (Suraj, 12 Dec).** A multi-vendor item counts in the saving only when
+   its highest rate is at most 2× its lowest **and** the cheapest vendor bought at least 10% of the item's qty in the
+   window (Apr–Nov). Every other item goes to **"Check: likely a different item or unit"**. That list is a Needs attention
+   line that opens a drawer (phone: a sheet) with each vendor's rate, qty and share, plus the Excel sheet "Vendor rate
+   check". These items are not in the saving total. Rule: `likeForLike()` in `api/_packagingTab.js` (tests cover the 2× and 10% edges).
+
+   | | Saving / month | Items |
+   |---|---|---|
+   | Before the rule | **₹13.40 L** | 53 multi-vendor items |
+   | After the rule (Vendor savings card) | **₹2.21 L** | 31 counted |
+   | Moved to "Check" | ₹11.19 L | 17 (7 > 2× apart only, 7 cheap lot < 10% only, 3 both) |
+
+   Top 10 moved to "Check" (saving / month they would have added; Apr–Nov qty @ rate):
+
+   | # | Packaging SKU | Type | Why | High ÷ low | Cheapest share | Saving / mo | Vendors |
+   |---|---|---|---|---|---|---|---|
+| 1 | FR-UCWSC-PKG | Corrugation | both | 2.62× | 1.8% | ₹4,14,870 | Shree Siddhivinayak Packaging Industries 1950 @ ₹19.59; Best Pack 99100 @ ₹49.88; Sterling Corraflex India LLP 10000 @ ₹51.27 |
+| 2 | FR-UCBU-PKG | Corrugation | both | 2.22× | 0.9% | ₹3,02,177 | Shivshambho Packaging 950 @ ₹20.00; Sterling Corraflex India LLP 10200 @ ₹40.50; Best Pack 90592 @ ₹44.38 |
+| 3 | FR-OLSC-POUCH-PKG | Pouch | both | 6.32× | 9.2% | ₹2,49,975 | Anvita Enterprises (Mumbai) 2000 @ ₹19.00; Asul Mg Creative Private Limited 19800 @ ₹120.00 |
+| 4 | FR-ULMT-30-PKG,FR-ULMT-36-PKG | — | > 2× apart | 2.13× | 24.8% | ₹52,717 | Best Pack 1460 @ ₹84.21; Sterling Corraflex India LLP 4435 @ ₹179.30 |
+| 5 | FR-KP-PKG | Corrugation | > 2× apart | 2.91× | 19.1% | ₹26,737 | Shree Siddhivinayak Packaging Industries 2800 @ ₹9.45; Best Pack 11850 @ ₹27.50 |
+| 6 | FR-UCNP-PKG | Corrugation | cheap lot < 10% | 1.02× | 9.4% | ₹13,179 | Sterling Corraflex India LLP 18666 @ ₹23.84; Best Pack 180105 @ ₹24.42 |
+| 7 | FR-MB-PKG | Corrugation | cheap lot < 10% | 1.13× | 7.7% | ₹10,426 | Shree Siddhivinayak Packaging Industries 3000 @ ₹18.43; Best Pack 35950 @ ₹20.75 |
+| 8 | FR-IMP-HDFW-N-PKG | Corrugation | > 2× apart | 4.67× | 66.3% | ₹10,024 | Kedarnath Packaging 393 @ ₹109.25; Superpacks Business Solutions Private Limited 200 @ ₹510.22 |
+| 9 | FR-PRI-DT-100-150-500-LABLE-PKG | Lable | cheap lot < 10% | 1.02× | 7.0% | ₹8,831 | ARD ENTERPRISES 670 @ ₹415.52; Aarvish Enterprises 8841 @ ₹423.51 |
+| 10 | FR-MOB-01-920-440-730-PKG | — | cheap lot < 10% | 1.01× | 2.3% | ₹8,437 | Best Pack 2025 @ ₹142.30; Bhairavnath Packaging Solutions 77367 @ ₹143.01; Sterling Corraflex India LLP 6902 @ ₹143.59; Shivshambho Packaging 3010 @ ₹143.72 |
+
+   Largest items still counted: FR-OCVP-PKG ₹59,775 (1.75×, cheapest 37.8%) and FR-HP-PKG ₹59,052 (1.13×, 29.7%).
+   Some "Check" items are near-equal rates where the cheap vendor bought a small lot (e.g. FR-UCNP-PKG ₹23.84 vs
+   ₹24.42). They are left out by the 10% rule, as specified.
 4. **"Asul Mg" (₹12.9 L) and "Asul Mg Creative Private Limited" (₹1.72 Cr) are not merged.** The grouping only joins
    names that differ by suffix, case or spacing. If they are one vendor, the fix is in the vendor name in Tally or a
    small alias list.
@@ -90,7 +116,7 @@ month check as the other packaging actions; a test covers the whitelist.
    phone component, and I left it alone so Domestic stays identical.
 
 ### Screenshots (`docs/product-cost/packaging-tab/period-restyle-1212/`, Domestic left, Packaging right)
-`side-1920-{1..4}.jpg`, `side-1366-{1..6}.jpg`, `side-390-{1..8}.jpg`, `side-360-{1,2}.jpg`, `side-430-{1,2}.jpg`.
+`side-1920-{1..4}.jpg`, `side-1366-{1..6}.jpg`, `side-390-{1..8}.jpg`, `side-360-{1,2}.jpg`, `side-430-{1,2}.jpg`, `vcheck-{1366,390}-{1-attention,2-list}.jpg` (the Check list).
 Full-size PNGs are in `C:/wt-pc-pkg-data/shots-side`.
 
 ### NavAI
