@@ -246,9 +246,10 @@ export const DESKTOP_METRIC_TARGETS = {
   fasr: { lowerIsBetter: false, amber: 83.5, red: 81 },
   rasr: null, // no clear "good" direction
   // NDR uses the Logistics page's definition (NDR shipments / total shipments; resolved = NDR shipments later delivered).
-  // Sep-Nov 2026 monthly mean 18.15 % and 49.96 %; amber 10 % / red 25 % worse (failure share for resolved), rounded to 0.5.
-  ndrPct: { lowerIsBetter: true, amber: 20, red: 22.5 },
-  ndrResolvedPct: { lowerIsBetter: false, amber: 45, red: 37.5 },
+  // Sep-Oct 2026 (matured months, like the other logistics targets) mean 16.36 % and 53.51 %; amber 10 % / red 25 % worse
+  // (failure share for resolved), rounded to 0.5.
+  ndrPct: { lowerIsBetter: true, amber: 18, red: 20.5 },
+  ndrResolvedPct: { lowerIsBetter: false, amber: 49, red: 42 },
   repeatRate: { lowerIsBetter: false, amber: 28, red: 23.5 },
   stockoutRiskSkus: { lowerIsBetter: true, amber: 200, red: 250 }, // red = ALERT_RULES.fleetStockoutSkus
   deadStockUnits: null, // no history and no approved rule yet

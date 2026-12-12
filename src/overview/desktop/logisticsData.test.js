@@ -60,9 +60,9 @@ describe('NDR = Logistics page definition (NDR Analysis Total row)', () => {
     const n = pageNdr({ ndrByCourier: [{ total_shipments: 203114, ndr_count: 41946, ndr_del: 18831 }] })
     expect(n.pct).toBeCloseTo(20.65, 2); expect(n.resolvedPct).toBeCloseTo(44.89, 2)
   })
-  it('targets follow the rule on the Sep-Nov 2026 baseline (mean 18.15 % / 49.96 %)', async () => {
+  it('targets follow the rule on the Sep-Oct 2026 baseline (mean 16.36 % / 53.51 %)', async () => {
     const { DESKTOP_METRIC_TARGETS: T } = await import('../../config/metricTargets.js')
-    const r5 = x => Math.round(x * 2) / 2, mean = 18.1505, res = 49.9646, fail = 100 - res
+    const r5 = x => Math.round(x * 2) / 2, mean = 16.3630, res = 53.5088, fail = 100 - res
     expect(T.ndrPct).toMatchObject({ lowerIsBetter: true, amber: r5(mean * 1.1), red: r5(mean * 1.25) })
     expect(T.ndrResolvedPct).toMatchObject({ lowerIsBetter: false, amber: r5(100 - fail * 1.1), red: r5(100 - fail * 1.25) })
   })
