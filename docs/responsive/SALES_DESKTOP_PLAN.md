@@ -52,3 +52,8 @@ After each section: totals reconcile to the Overview tiles (1–11 Dec: Gross �
 
 ## Decisions made while Suraj was away
 (logged as they are made below)
+- S1 (Overall top): Returns % tile colour now comes from the approved desktop target (`returnPct` 19.5 / 22) instead of the old fixed "red above 10". Reason: same rule as the Overview.
+- S1: Repeat customer rate change is shown in percentage points (▲ 2.2 pt), the others in percent. Reason: a percent change of a percentage is misleading.
+- S1: Daily Avg Net Revenue keeps the old comparison (this period's net per day against last period's GROSS per day); disclosed in its ⓘ and listed as question 1. Not changed because that is a definition choice.
+- S1: Hero card shows Gross with MoM and YoY chips and a sparkline; the other eight tiles use the Overview tile look with ▲/▼ pills. Change pills are hidden when the previous value is under 1 or the change is over 999%.
+- S1: Tile labels are sentence case; the Repeat customer sub-line drops the word "customers" so it does not clip at 1440 px.
