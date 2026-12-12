@@ -1,38 +1,38 @@
 {
-  "generatedAt": "2026-12-12T02:22:03.417Z",
+  "generatedAt": "2026-12-12T03:22:04.923Z",
   "logistics": {
     "windowStart": "2026-11-21",
     "windowEnd": "2026-11-27",
     "rangeLabel": "Orders 21–27 Nov",
     "total": 41479,
-    "delivered": 33236,
-    "rto": 4474,
-    "deliveryPct": 80.13,
-    "rtoPct": 10.79,
-    "slaBreachPct": 18.52,
+    "delivered": 33247,
+    "rto": 4494,
+    "deliveryPct": 80.15,
+    "rtoPct": 10.83,
+    "slaBreachPct": 18.55,
     "slaBreachAvailable": true
   },
   "returns": {
     "windowStart": "2026-11-22",
     "windowEnd": "2026-11-28",
     "rangeLabel": "Orders 22–28 Nov",
-    "gross": 82139486.68000008,
-    "cancelPct": 5.11,
-    "rtoPct": 8.43,
-    "cirPct": 6.83,
-    "exchangePct": 6.41,
-    "totalReturnPct": 20.37
+    "gross": 82139486.6800001,
+    "cancelPct": 5.15,
+    "rtoPct": 8.55,
+    "cirPct": 6.87,
+    "exchangePct": 6.46,
+    "totalReturnPct": 20.57
   },
   "zeroOrders": {
     "date": "2026-12-11",
     "ordersByChannel": {
       "Shopify": {
-        "date": "2026-12-11",
-        "orders": 316
+        "date": "2026-12-12",
+        "orders": 306
       },
       "Amazon": {
-        "date": "2026-12-11",
-        "orders": 182
+        "date": "2026-12-12",
+        "orders": 193
       },
       "Blinkit": {
         "date": "2026-12-10",
@@ -43,12 +43,12 @@
         "orders": 7
       },
       "Instamart": {
-        "date": "2026-12-10",
-        "orders": 44
+        "date": "2026-12-11",
+        "orders": 51
       },
       "Myntra": {
-        "date": "2026-12-09",
-        "orders": 318
+        "date": "2026-12-10",
+        "orders": 327
       }
     },
     "zeroChannels": []
@@ -57,9 +57,9 @@
     "windowStart": "2026-11-22",
     "windowEnd": "2026-11-28",
     "rangeLabel": "Orders 22–28 Nov",
-    "netRevenue": 58243200,
+    "netRevenue": 58102739,
     "cogsPct": 39.58,
-    "sndPct": 19.11,
-    "cm1Pct": 41.31
+    "sndPct": 19.18,
+    "cm1Pct": 41.24
   }
 }
