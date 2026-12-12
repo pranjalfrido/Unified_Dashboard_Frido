@@ -234,3 +234,16 @@ On 1–11 Dec: gross ₹23.01 Cr, net ₹16.93 Cr, cancelled ₹0.71, RTO + retu
 - `App.jsx` is ~21.9k lines; the Overview's data loading is spread through `Dashboard` (static cache rules, matured logistics fetch, prev loaders). V2 must reuse those, not duplicate them, or the numbers drift.
 - Weekly `origin/main` merges bring hourly cache commits and other people's `App.jsx` edits (including the unmerged Weekly review sub-tab). Expect conflicts near the Overview/topnav code.
 - Changing the sidebar affects every page and every permission combination; it needs a test over the access cases (admin, Overview-only, Weekly-review-only, P&L-only, Documents-only).
+
+---
+
+## Step 2 log (shell + Needs attention) — built on `revamp/desktop`, local only
+
+Decisions applied from the go-ahead: Q1 lazy live logistics call (later section) + matured generator mode prepared, not run; Q2 new desktop-only target keys (done, b615a9d7); Q3 SLA-met proposal written above, not applied; Q4 label "GST & adjustments" with ⓘ (later section); Q5 **no Inbox count** in the sidebar, no new Supabase reads; Q6 conflicts reported, not resolved silently; stock value tile only for P&L/COGS users (later section; the release PR can use the cache option); Fix 3 uses chMap netRev + client-side ratio series (later section) and the BACKLOG row is added; partial-day handling applies to custom ranges that include today, desktop only.
+
+Built:
+- `src/shell/` — `layoutPrefs.js` (sidebar width 200–300, rail 72, auto-rail ≤1280, Ctrl/⌘B, `nav.sidebar` in localStorage), `navPaths.js` (`goTo` now calls it: same URLs), `navModel.js` (same access rules as the old Sidebar), `DesktopSidebar.jsx`, `DesktopHeader.jsx`.
+- `src/overview/desktop/` — `OverviewDesktopV2` (frame, max-width 1680), `NeedsAttention`, `attentionRules.js`, `overviewDesktopData.js`. The rest of the page is still the existing `OverviewPage`, passed in until each section is replaced.
+- `App.jsx`: new sidebar at ≥1024 px only; new header only on Overview at ≥1024; `onRefreshMain` extracted from the inline Topnav arrow (same behaviour). Tablet and phone render exactly the old components.
+- Differences from the mockup: theme picker not carried into the new sidebar (only "forest" is enabled); header is Overview-only until the other pages are revamped; Inventory shows the stock-out SKU count as a badge (red dot when collapsed).
+- Needs attention rules as built: channel drop ≥10% (prev share ≥1%), stock-out when >200 SKUs (amber) / >250 (red) or any top-50 seller at risk, channel Return % above its red limit (worst two by revenue), delivery measures past their red target (only when logistics data is loaded), channel growth ≥15% (the 15% is my proposal). Drop/growth are off when the range includes today. Max 5, hidden when empty.
