@@ -5752,7 +5752,7 @@ const WideCard = ({ span = 12, children, style }) => (
   </div>
 )
 
-function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProductsStates = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory }) {
+function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory }) {
   const [productSearch, setProductSearch] = useState('')
   // Product Performance / Top States read the sales_detail group (staged /api/bq loading).
   const overviewDetailReady = useDetailReady()
@@ -6432,6 +6432,7 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProduc
         </WideCard>
         </>}
 
+        {!hideLogistics && <>
         {deckSectionLabel('Logistics & Ops Performance')}
 
         {/* One consolidated card for Ops + Logistics Performance — both are facets of the same
@@ -6585,6 +6586,7 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProduc
         {/* Marketing/ads spend & ROAS (headline tiles + platform breakdown table) were both
             deliberately removed from Overview — that detail belongs on the dedicated Ads tab
             (ads:all/d2c/amazon/etc. permission keys), which already has it in full. */}
+        </>}
 
         {deckSectionLabel('State of the Business')}
         {/* 2 columns on a phone, 3 on a tablet / phone in landscape.
@@ -6592,12 +6594,14 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProduc
             on this page) — 5 tiles per group needs its own column count to lay out evenly instead
             of wrapping a 5th tile onto its own half-empty row. */}
         <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: `repeat(${phonePortrait ? 2 : (phone || bp.isTablet) ? 3 : 5}, minmax(0,1fr))`, gap: phonePortrait ? 10 : 14 }}>
+          {!hideCustomers && <>
           <div style={{ gridColumn: '1 / -1', fontSize: 10.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.06em', color: C.t2, marginBottom: -6, paddingLeft: 10, borderLeft: `2.5px solid ${C.acc}` }}>Customer (D2C)</div>
           <StatTile span={1} compact={phonePortrait} label="New Customer Revenue" value={overviewCustData ? fmt(custNewRev) : '—'} />
           <StatTile span={1} compact={phonePortrait} label="Repeat Customer Revenue" value={overviewCustData ? fmt(custRepeatRev) : '—'} />
           <StatTile span={1} compact={phonePortrait} label="LTV (lifetime avg)" value={overviewCustData ? fmt(custLtv) : '—'} />
           <StatTile span={1} compact={phonePortrait} label="Repeat Rate" value={overviewCustData && custKpis.repeatRate != null ? `${(custKpis.repeatRate * 100).toFixed(1)}%` : '—'} sub={!overviewCustData ? 'Loading customer data...' : 'D2C (Shopify) only'} />
           <StatTile span={1} compact={phonePortrait} label="Total Customers" value={overviewCustData ? fmtN(custTotalCustomers) : '—'} sub={overviewCustData ? `${fmtN(custNewCustomers)} new this period` : ''} />
+          </>}
 
           {/* Stockout-Risk SKUs previously carried a lone red/green accent bar that no sibling tile
               in this grid had — it read as visually isolated rather than as one consistent deck.
@@ -21813,8 +21817,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'overview' && data && (!allowedTabs || allowedTabs.includes('overview')) && (
             <div className="page-scroll">
               {newShell
-                ? <OverviewDesktopV2 data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
-                    legacy={<OverviewPage hideSalesTrend hideChannels hideProductsStates data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
+                ? <OverviewDesktopV2 data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} logisticsRangeLabel={logisticsRangeLabel} customerData={overviewCustData} canSeeAds={hasAdsAccess(allowedTabs)} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
+                    legacy={<OverviewPage hideSalesTrend hideChannels hideProductsStates hideCustomers hideLogistics data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
                 : <OverviewPage data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />}
             </div>
           )}
