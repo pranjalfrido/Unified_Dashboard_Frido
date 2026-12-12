@@ -1,5 +1,6 @@
 import { pctChange } from '../../responsive/format.js'
 import { groupHeroTrend, salesMetrics } from '../overviewMetrics.js'
+import { grossBreakdown } from './paceData.js'
 
 // Pure data helpers for the desktop Sales trend. Nothing here fetches.
 
@@ -40,6 +41,7 @@ export function prevSummary(d, range) {
     range, totalRev: m.totalRev, netRevenueCalc: m.netRevenueCalc, nOrders: m.nOrders, totalQty: m.totalQty,
     blendedAOV: m.blendedAOV, blendedASP: m.blendedASP, totalReturnPct: m.totalReturnPct,
     daily: dailyRows(d.dailyArr, d.chMap, m.netRevenueCalc, m.totalRev),
+    parts: grossBreakdown(d).parts.map(({ key, pct }) => ({ key, pct })),
   }
 }
 

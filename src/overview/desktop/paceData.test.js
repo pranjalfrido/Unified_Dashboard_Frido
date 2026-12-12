@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { paceApplies, monthPace, grossBreakdown, prevMonthOf, daysInMonth } from './paceData.js'
+import { paceApplies, monthPace, grossBreakdown, shareChanges, prevMonthOf, daysInMonth } from './paceData.js'
 
 describe('paceApplies', () => {
   it('only a range starting on the 1st inside the current month', () => {
@@ -34,6 +34,36 @@ describe('monthPace', () => {
   it('no last-month total leaves the comparison blank, not zero', () => {
     const p = monthPace({ start: '2026-12-01', end: '2026-12-11', rows, today: '2026-12-12', momRev: 900 })
     expect(p.vsLast).toBe(null); expect(p.lastTotal).toBe(null)
+  })
+})
+
+describe('pace uses the Gross tile', () => {
+  const rows = Array.from({ length: 11 }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, revenue: 100 + i }))
+  it('no partial day: "so far" is exactly salesMetrics totalRev, not the row sum', () => {
+    const tile = 230119264.65
+    const p = monthPace({ start: '2026-12-01', end: '2026-12-11', rows, today: '2026-12-12', totalRev: tile })
+    expect(p.sofar).toBe(tile); expect(p.projected).toBeCloseTo(tile / 11 * 31)
+  })
+  it('partial day: complete-days sum, ignoring the tile (which includes today)', () => {
+    const p = monthPace({ start: '2026-12-01', end: '2026-12-11', rows, today: '2026-12-11', totalRev: 999999 })
+    expect(p.sofar).toBe(rows.slice(0, 10).reduce((s, r) => s + r.revenue, 0)); expect(p.k).toBe(10)
+  })
+  it('vs-at-this-point compares so-far with momRev', () => {
+    expect(monthPace({ start: '2026-12-01', end: '2026-12-11', rows, today: '2026-12-12', totalRev: 110, momRev: 100 }).vsAtPoint).toBeCloseTo(10)
+  })
+})
+
+describe('shareChanges', () => {
+  it('points vs the previous shares; null without previous data', () => {
+    const cur = grossBreakdown({ totalRev: 100, netRevenueCalc: 70, cancellRev: 10, rtoRevDirect: 5, returnRev: 5, cirRev: 2 }).parts
+    const prv = grossBreakdown({ totalRev: 200, netRevenueCalc: 130, cancellRev: 20, rtoRevDirect: 10, returnRev: 10, cirRev: 4 }).parts
+    const d = shareChanges(cur, prv)
+    expect(d.net).toBeCloseTo(5); expect(d.cancel).toBeCloseTo(0); expect(d.rto).toBeCloseTo(0)
+    expect(shareChanges(cur, null)).toBe(null)
+  })
+  it('labels', () => {
+    const l = grossBreakdown({ totalRev: 1 }).parts.map(p => p.label)
+    expect(l).toContain('RTO & returns'); expect(l).toContain('Customer-initiated returns (CIR)')
   })
 })
 

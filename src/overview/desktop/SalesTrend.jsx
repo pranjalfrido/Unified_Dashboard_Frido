@@ -3,9 +3,10 @@ import { fmt, fmtN } from '../../utils.js'
 import { fmtCountCompact } from '../../responsive/format.js'
 import { pctChange, fmtDateRange } from '../../responsive/format.js'
 import { deltaView } from './delta.js'
-import { prevRange, usePrevPeriod } from '../usePrevPeriod.js'
+import Spark from './Spark.jsx'
+import { useSalesPrev } from './useSalesPrev.js'
 import { salesMetrics } from '../overviewMetrics.js'
-import { todayIST, dailyRows, completeDays, prevSummary, tileDeltas, trendSeries, isWeekend, defaultGroupBy } from './salesTrendData.js'
+import { todayIST, dailyRows, completeDays, tileDeltas, trendSeries, isWeekend, defaultGroupBy } from './salesTrendData.js'
 
 const G = '#1f5a3d'
 // Counts of 10 lakh or more use the short form so the tile value never clips (full number stays in the tooltip).
@@ -46,20 +47,6 @@ function Tag({ t, on, onPick, children }) {
   return t.none
     ? <div className="st-t static" title={t.tip}>{children}</div>
     : <button type="button" className="st-t" aria-pressed={on} title={t.tip} onClick={onPick}>{children}</button>
-}
-
-function Spark({ values, color }) {
-  const v = values.filter(x => x != null)
-  if (v.length < 2) return <span style={{ width: 54 }} />
-  const lo = Math.min(...v), hi = Math.max(...v), W = 54, H = 18, pad = 2
-  const pts = values.map((x, i) => x == null ? null : [1 + i * (W - 2) / (values.length - 1), H - pad - ((x - lo) / ((hi - lo) || 1)) * (H - 2 * pad)]).filter(Boolean)
-  const last = pts[pts.length - 1]
-  return (
-    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" style={{ flex: 'none' }}>
-      <polyline points={pts.map(p => p.join(',')).join(' ')} fill="none" stroke={color} strokeWidth="1.6" strokeLinejoin="round" />
-      <circle cx={last[0]} cy={last[1]} r="2.2" fill={color} />
-    </svg>
-  )
 }
 
 function Delta({ value, lowerIsBetter, unit, loading, blank }) {
@@ -144,14 +131,7 @@ export default function SalesTrend({ data, filters, prevLoaders }) {
   const rangeKey = `${filters?.start}|${filters?.end}`
   const [grp, setGrp] = useState({ key: rangeKey, v: defaultGroupBy(filters?.start, filters?.end) })
   const groupBy = grp.key === rangeKey ? grp.v : defaultGroupBy(filters?.start, filters?.end) // a new range goes back to the length-based default
-  const pr = prevRange(filters?.start, filters?.end)
-  const sig = JSON.stringify(Object.fromEntries(Object.entries(filters || {}).filter(([k]) => k !== 'start' && k !== 'end')))
-  const prevState = usePrevPeriod(
-    prevLoaders && pr ? `salesD:${pr.start}:${pr.end}:${sig}` : null,
-    async () => prevSummary(await prevLoaders.sales(pr.start, pr.end), pr),
-    { ready: !!data },
-  )
-  const prev = prevState.value, loading = prevState.status === 'loading', failed = prevState.status === 'error'
+  const { pr, prev, loading, failed } = useSalesPrev(data, filters, prevLoaders)
 
   const rows = dailyRows(data.dailyArr, data.chMap, m.netRevenueCalc, m.totalRev)
   const today = todayIST()

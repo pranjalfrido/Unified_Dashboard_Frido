@@ -5751,7 +5751,7 @@ const WideCard = ({ span = 12, children, style }) => (
   </div>
 )
 
-function OverviewPage({ hideSalesTrend = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory }) {
+function OverviewPage({ hideSalesTrend = false, hideChannels = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory }) {
   const [productSearch, setProductSearch] = useState('')
   // Product Performance / Top States read the sales_detail group (staged /api/bq loading).
   const overviewDetailReady = useDetailReady()
@@ -6277,6 +6277,7 @@ function OverviewPage({ hideSalesTrend = false, data, combinedAlerts, logisticsD
           </Card>
         </div>}
 
+        {!hideChannels && <>
         {deckSectionLabel('Where Revenue Came From')}
         {/* One consistent soft gold glow on every card (not per-delta red/green — that read as a
             wall of traffic lights) — the deck itself reads as a unified "channel" identity, while
@@ -6335,6 +6336,7 @@ function OverviewPage({ hideSalesTrend = false, data, combinedAlerts, logisticsD
             })}
           </div>
         </WideCard>
+        </>}
 
         {/* Product Performance + Top States: sales_detail fields (skuRows, subCatMap, stateMap,
             cityRows) — a per-section loader / error until that group lands. */}
@@ -21808,8 +21810,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'overview' && data && (!allowedTabs || allowedTabs.includes('overview')) && (
             <div className="page-scroll">
               {newShell
-                ? <OverviewDesktopV2 data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} onOpenPage={setPage}
-                    legacy={<OverviewPage hideSalesTrend data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
+                ? <OverviewDesktopV2 data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage}
+                    legacy={<OverviewPage hideSalesTrend hideChannels data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
                 : <OverviewPage data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />}
             </div>
           )}

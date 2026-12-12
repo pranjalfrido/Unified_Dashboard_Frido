@@ -2,17 +2,18 @@ import NeedsAttention from './NeedsAttention.jsx'
 import { buildAttention } from './attentionRules.js'
 import SalesTrend from './SalesTrend.jsx'
 import RightColumn from './RightColumn.jsx'
+import ChannelsTable from './ChannelsTable.jsx'
 import { dailyRows } from './salesTrendData.js'
 import { channelReturnPcts } from './overviewDesktopData.js'
 import { logisticsMetrics } from '../overviewMetrics.js'
 
 // Hero: the Sales trend card and the right column share one row; the right column is exactly as tall as the card
 // (its cards share the height, nothing in it can make the row taller).
-const HERO_CSS = `.ovh{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,27%,360px);gap:16px;margin:0 0 20px;align-items:stretch}.ovh>.rc{contain:size}.ovh>.rc>.rc-c{min-height:0;overflow:auto}`
+const HERO_CSS = `.ovh{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,30%,400px);gap:16px;margin:0 0 20px;align-items:stretch}.ovh>.rc{contain:size}.ovh>.rc>.rc-c{min-height:0;overflow:auto}`
 
 // Desktop Overview (>= 1024 px). Built section by section: the frame and "Needs attention" are new; the rest of
 // the page is still the existing OverviewPage (passed in as `legacy`) until each section is replaced.
-export default function OverviewDesktopV2({ data, filters, logisticsData, invSnapshotData, prevLoaders, onOpenPage, legacy }) {
+export default function OverviewDesktopV2({ data, filters, logisticsData, invSnapshotData, prevLoaders, logos, onOpenPage, legacy }) {
   const cards = (() => {
     const days = filters?.start && filters?.end ? Math.round((Date.parse(filters.end) - Date.parse(filters.start)) / 86400000) + 1 : 1
     const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
@@ -29,8 +30,9 @@ export default function OverviewDesktopV2({ data, filters, logisticsData, invSna
       <div className="ovh">
         <style>{HERO_CSS}</style>
         <SalesTrend data={data} filters={filters} prevLoaders={prevLoaders} />
-        <RightColumn data={data} rows={dailyRows(data.dailyArr, data.chMap, data.netRevenueCalc, data.totalRev)} filters={filters} />
+        <RightColumn data={data} rows={dailyRows(data.dailyArr, data.chMap, data.netRevenueCalc, data.totalRev)} filters={filters} prevLoaders={prevLoaders} />
       </div>
+      <ChannelsTable data={data} filters={filters} logos={logos} onOpenSales={() => onOpenPage('sales')} />
       {legacy}
     </div>
   )

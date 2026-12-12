@@ -20,17 +20,19 @@ export function paceApplies(start, end, today) {
 }
 
 // rows: daily rows (revenue per day). Only complete days count: a row dated today is dropped.
-export function monthPace({ start, end, rows, today, momRev, lastTotal, lastDaily }) {
+// totalRev: the Gross KPI for the whole range. With no partial day, "so far" IS that number (the tile, header and
+// breakdown show it); the sum of the daily rows differs slightly (International is in the daily rows only).
+export function monthPace({ start, end, rows, today, totalRev, momRev, lastTotal, lastDaily }) {
   if (!paceApplies(start, end, today)) return null
   const done = rows.filter(r => r.date < today)
   const k = done.length
   if (k <= 0) return null
   const { y, m } = ymd(start), dim = daysInMonth(y, m)
-  const sofar = done.reduce((s, r) => s + (r.revenue || 0), 0)
+  const partial = rows.length > k
+  const sofar = !partial && totalRev > 0 ? totalRev : done.reduce((s, r) => s + (r.revenue || 0), 0)
   const runRate = sofar / k
   const projected = runRate * dim
   const prevM = prevMonthOf(start)
-  const partial = rows.length > k
   // "Last month at this point": the payload's momRev (same number of days as the range) when today is not in the
   // range; with a partial day, the first k days of last month from last month's own file when it has loaded.
   let atPoint = !partial && momRev > 0 ? momRev : null
@@ -39,6 +41,7 @@ export function monthPace({ start, end, rows, today, momRev, lastTotal, lastDail
     month: m, monthLabel: monthName(m), prevMonthLabel: monthName(prevM.m), prevMonthShort: monthName(prevM.m).slice(0, 3),
     sofar, k, dim, runRate, projected, atPoint: atPoint > 0 ? atPoint : null, lastTotal: lastTotal > 0 ? lastTotal : null,
     vsLast: lastTotal > 0 ? (projected - lastTotal) / lastTotal * 100 : null,
+    vsAtPoint: atPoint > 0 ? (sofar - atPoint) / atPoint * 100 : null,
     fillPct: projected > 0 ? Math.min(100, sofar / projected * 100) : 0,
     markPct: projected > 0 && atPoint > 0 ? Math.min(100, atPoint / projected * 100) : null,
   }
@@ -47,6 +50,15 @@ export function monthPace({ start, end, rows, today, momRev, lastTotal, lastDail
 // Where gross revenue goes. The parts add up to gross exactly: the fourth is what is left after net, cancelled, RTO
 // and returns (GST and other adjustments). Returned and cancelled revenue carry their own GST, so this is not the
 // "GST collected" figure.
+export function breakdownParts(data) { return grossBreakdown(data).parts }
+
+// Share change per part vs the previous period, in percentage points (this share − previous share).
+export function shareChanges(parts, prevParts) {
+  if (!prevParts?.length) return null
+  const prev = Object.fromEntries(prevParts.map(p => [p.key, p.pct]))
+  return Object.fromEntries(parts.map(p => [p.key, prev[p.key] != null ? p.pct - prev[p.key] : null]))
+}
+
 export function grossBreakdown(data) {
   const gross = data?.totalRev || 0
   const net = data?.netRevenueCalc || 0
@@ -58,8 +70,8 @@ export function grossBreakdown(data) {
     { key: 'net', label: 'Net revenue', value: net },
     { key: 'gst', label: 'GST & adjustments', value: adj },
     { key: 'cancel', label: 'Cancelled', value: cancelled },
-    { key: 'rto', label: 'RTO', value: rto },
-    { key: 'cir', label: 'Customer returns (CIR)', value: cir },
+    { key: 'rto', label: 'RTO & returns', value: rto },
+    { key: 'cir', label: 'Customer-initiated returns (CIR)', value: cir },
   ].map(p => ({ ...p, pct: gross > 0 ? p.value / gross * 100 : 0 }))
   return { gross, parts, negativeBalance: adj < 0 }
 }
