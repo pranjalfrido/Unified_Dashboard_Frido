@@ -6,6 +6,7 @@ import { TK, PREVIEW_INFO } from './pcDefs.jsx'
 import { useCostSummary } from './pcSummary.js'
 import { PcSourcesContext, ALL_PC_SOURCES } from './pcAccess.js'
 import ImportView from './ProductCostImport.jsx'
+import PackagingView from './ProductCostPackaging.jsx'
 import PhoneView from './pcPhone.jsx'
 import MonthRangePicker from '../responsive/MonthRangePicker.jsx'
 import { DeskFrame, DeskMessage, DeskSkeleton, DCard, DRow, Seg, DLegend, KpiTiles, StackBars, AttentionCard, SkuTable, MovementList, VendorSavings, DataHealth } from './pcDesk.jsx'
@@ -13,7 +14,7 @@ import { ReviewBar, ReviewDrawer } from './pcReviewDesk.jsx'
 
 // P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md; layout per docs/PRODUCT_COST_UI_PROMPT.md and the approved
 // mockup docs/product-cost/mockup/product-cost-mockup.dc.html). Admin-only. Four sub-tabs (/pnl/product-cost/<sub>):
-// Overall (domestic + import blended), Domestic, Import, In-house (not yet). Each sub-tab reads /api/product-cost for its
+// Overall (domestic + import blended), Domestic, Import, In-house (not yet), Packaging (ProductCostPackaging.jsx). Each sub-tab reads /api/product-cost for its
 // own source only. The month range, breadcrumb and "Calculated" time sit in the top bar (App.jsx, via onCtrl).
 // Display only: the P&L keeps product_cogs_monthly.
 const FIRST_MONTH = '2026-04'
@@ -69,6 +70,7 @@ function ProductCostInner({ sub, onSub, onCtrl, sources }) {
     <MonthRangePicker variant="sheet" open={monthsOpen} onClose={() => setMonthsOpen(false)} months={months} value={value} onApply={onApply} title="Purchase months" />
   </>)
   if (tab === 'import') return <ImportView key="import" {...view} />
+  if (tab === 'packaging') return <PackagingView key="packaging" {...view} />
   return <CostView key={tab} source={tab} {...view} />
 }
 

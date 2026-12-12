@@ -26,7 +26,8 @@ function Progress({ done, total }) {
 
 // Sign off (or re-open) a month. Clean queue → one click (note optional); open items → admin + note.
 export function SignoffBox({ rv, phone = false, onDone }) {
-  const s = rv.summary || {}, c = s.counts || { open: 0, total: 0 }, m = s.month
+  // signoffCounts (Packaging tab): the month's own open count, which sign-off goes by; the bar shows packaging's own counts.
+  const s = rv.summary || {}, c = s.signoffCounts || s.counts || { open: 0, total: 0 }, m = s.month
   const btn = k => ({ ...btnD(k), ...(phone ? { minHeight: 44, fontSize: 14, borderRadius: 10, padding: '0 16px' } : {}) })
   const [note, setNote] = useState('')
   const [err, setErr] = useState(null)
@@ -46,7 +47,7 @@ export function SignoffBox({ rv, phone = false, onDone }) {
   return (
     <div style={{ border: `1px solid ${TK.line2}`, borderRadius: 10, padding: 10, display: 'grid', gap: 8, background: '#faf9f6', flex: '1 1 100%' }}>
       <b style={{ fontSize: 13 }}>Sign off {monthLabel(m)}</b>
-      <div style={{ fontSize: 12.5, color: TK.muted }}>Saves every SKU's COGS for {monthLabel(m)} (Overall, Domestic, Import). Later changes show as "changed since sign-off".{c.open > 0 ? ` ${c.open} item${c.open === 1 ? ' is' : 's are'} still open.` : ' All items are reviewed.'}</div>
+      <div style={{ fontSize: 12.5, color: TK.muted }}>Saves every SKU's COGS for {monthLabel(m)} (Overall, Domestic, Import). Later changes show as "changed since sign-off".{c.open > 0 ? ` ${c.open} item${c.open === 1 ? ' is' : 's are'} still open${c.pkgOpen ? ` (incl. ${c.pkgOpen} packaging)` : ''}.` : ' All items are reviewed.'}</div>
       <input value={note} onChange={e => setNote(e.target.value)} placeholder={c.open ? 'Note (required: why sign off with open items)' : 'Note (optional)'} style={{ border: `1px solid ${TK.line2}`, borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: TK.text }} />
       {err && <div style={{ fontSize: 12.5, color: TK.red }}>{err}</div>}
       <div style={{ display: 'flex', gap: 8 }}><button type="button" disabled={rv.busy} onClick={go} style={btn('primary')}>{rv.busy ? 'Signing off…' : 'Sign off'}</button><button type="button" onClick={() => setMode(null)} style={btn()}>Cancel</button></div>

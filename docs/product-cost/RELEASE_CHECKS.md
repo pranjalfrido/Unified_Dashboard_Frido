@@ -43,3 +43,22 @@ clean, with no conflicts. Nothing was pushed.
   - A live run would feed the same numbers to both sides and only add cost.
   - Running it locally would also need the service-account key copied next to this worktree, which the standing
     rules forbid.
+
+## Packaging tab (11 Dec 2026, branch `feat/pc-packaging-tab` on `e094e228`): not pushed
+Details: [`PACKAGING_TAB_REPORT.md`](PACKAGING_TAB_REPORT.md).
+
+| Check | Result |
+|---|---|
+| Unit tests | **367 / 367** (29 files; new `packagingTab.test.js` 18, `packagingTabUi.test.js` 8; `reviewSignoff.test.js` updated for option B) |
+| Build | pass |
+| Lint | 575 errors = `main` 575 (none added) |
+| Middleware permissions | **ALL PASS (52)** |
+| NavAI page-access checks | all pass (+5 Packaging-key checks) |
+| Overall / Domestic / Import / In-house before vs after (saved snapshot) | **identical** (summaries, every month's rows, gaps) |
+| Channel-wise P&L | 0 lines changed in its files |
+| Spend reconciliation, packaging ₹/unit vs other tabs | OK · 0 mismatches |
+| Access, 54 users | only the 3 admins gain Packaging; everyone else unchanged |
+| Phone 360/390/430 | no sideways scroll, 0 taps < 44 px, 0 text < 12 px, 0 KPI tile texts cut |
+| Response size (packaging summary) | 912 KB |
+
+Review fixes (11 Dec): Bought vs used on one window (new BigQuery `salesRange` query, ~38 MB, cached 6 h), sign-off option B (unsigned months only), short phone KPI wording, import packaging evidence (`import-bom-packaging.csv`). 2nd round (11 Dec): one approved BigQuery read filled the real "Used" numbers (2 Oct – 30 Nov, 36.7 MB billed). `salesRange` now takes `@start`/`@end` as DATE parameters (end = last packaging-ledger date, no CURRENT_DATE()), runs only from the Packaging tab, is capped at 1 GB and logs one `[bq]` line with bytes billed (`packagingBq.test.js`). After release: open the Packaging tab once and check the Vercel log shows `[bq] … "query":"salesRange"` with `bytesBilled` ≈ 37 MB (0 on a cache hit), and that opening Overall / Domestic / Import shows no such line.

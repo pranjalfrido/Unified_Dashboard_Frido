@@ -4,15 +4,17 @@ import { getBQ } from './_bq.js'
 import { computeDomestic, detailFor, addMonths } from './_productCostCalc.js'
 import { computeImport, detailImport, computeOverall, detailOverall } from './_importCostCalc.js'
 import { kpis, composition, srcRangeOf, boughtByMonth } from '../src/pnl/productCostViews.js'
+import { computePackagingTab, detailPackaging, pkgGapsOf, PKG_GAP_KEYS, boughtUsedWindow } from './_packagingTab.js'
 import { pcSpecsFor, PC_SOURCES } from './_permissionMap.js'
-import { REVIEW_KEY, REVIEW_ACTIONS, adjFrom, liveLineKeys, buildQueue, snapshotOf, diffSnapshot, validateAdjustment, reviewStore, prevMonth } from './_pcReview.js'
+import { REVIEW_KEY, REVIEW_ACTIONS, adjFrom, liveLineKeys, buildQueue, buildPkgQueue, PKG_PREFIX, snapshotOf, diffSnapshot, validateAdjustment, reviewStore, prevMonth } from './_pcReview.js'
 
 // P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md). Read-only: computes COGS per SKU per month on request
 // from the purchase ledgers (domestic, import, packaging), the Tally-name → SKU mapping (BigQuery, the master), the
 // packaging master and BOM. Nothing is written anywhere; product_cogs_monthly is only read, to compare. Runs only when
 // the page is opened.
 //
-// POST { startMonth: 'YYYY-MM', endMonth: 'YYYY-MM', source?: 'domestic'|'import'|'overall'|'inhouse' }
+// POST { startMonth: 'YYYY-MM', endMonth: 'YYYY-MM', source?: 'domestic'|'import'|'overall'|'inhouse'|'packaging' }
+//        packaging (2026-12-11): the Packaging tab (api/_packagingTab.js) — summary and action 'gaps' only.
 //        → summary: KPIs / charts / small lists, SKU rows for the end month only, gap counts
 //      { …same, action: 'rows', month }                → SKU rows (+ their SKU info) for one month (table, Excel export)
 //      { …same, action: 'gaps' }                       → the Gaps lists (loaded when Gaps is opened)
@@ -157,6 +159,27 @@ export const BQ_SQL = {
       GROUP BY sku_key`
   },
 }
+// Packaging tab, Bought vs used: units sold in one window [@start, @end] (same table and statuses as `sales`). Both
+// dates are query parameters; @end is the last packaging-ledger date (never CURRENT_DATE()), so the text + parameters
+// stay the same until a new packaging upload moves that date and BigQuery's result cache serves every repeat.
+// Runs only from the Packaging tab (summary / drill-down / review), never for the other tabs or pages.
+BQ_SQL.salesRange = `
+      SELECT REGEXP_REPLACE(UPPER(TRIM(masterskucode)), r'[^A-Z0-9-]', '') AS sku_key, SUM(CAST(ItemQty AS FLOAT64)) AS qty, SUM(SellingPrice_Exc_GST) AS revenue
+      FROM \`frido-429506.production.fact_all_platform_sales_report\`
+      WHERE OrderDate BETWEEN @start AND @end AND Order_Status NOT IN ('Cancelled', 'RTO', 'Return', 'CIR')
+        AND masterskucode IS NOT NULL AND TRIM(masterskucode) != ''
+      GROUP BY sku_key`
+const okDay = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
+// Runs salesRange with a bytes cap and logs one line with the bytes billed (cache hits bill 0).
+async function loadRangeBq(start, end) {
+  if (!okDay(start) || !okDay(end)) throw new Error('bad sales window')
+  const t0 = Date.now()
+  const [job] = await getBQ().createQueryJob({ query: BQ_SQL.salesRange, params: { start, end }, types: { start: 'DATE', end: 'DATE' }, maximumBytesBilled: '1000000000' })
+  const [rows] = await job.getQueryResults()
+  const s = (await job.getMetadata().then(r => r[0]).catch(() => job.metadata))?.statistics?.query || {}
+  console.log(`[bq] ${JSON.stringify({ route: 'product-cost', query: 'salesRange', start, end, bytesBilled: Number(s.totalBytesBilled || 0), bytesProcessed: Number(s.totalBytesProcessed || 0), cacheHit: !!s.cacheHit, ms: Date.now() - t0 })}`)
+  return rows
+}
 async function queryBqShared() {
   const bq = getBQ()
   const [mapping, items, sales] = await Promise.all([
@@ -164,17 +187,22 @@ async function queryBqShared() {
     bq.query({ query: BQ_SQL.items }).then(r => r[0]),
     bq.query({ query: BQ_SQL.sales(salesWindowStart(), salesWindowStart(new Date(), 30)) }).then(r => r[0]),
   ])
-  return { mapping, items, sales }
+  return { mapping, items, sales, salesWindowStart: salesWindowStart() }
 }
 // The BigQuery loader. Local check tools replace `load` with saved results so checks cost no BigQuery bytes.
-export const bqSource = { load: queryBqShared }
+export const bqSource = { load: queryBqShared, loadRange: loadRangeBq }
+// Units sold in a window as Map(SKU key → { qty, revenue }); null if BigQuery can't be read (the section says so).
+export const salesInWindow = win => (!win ? Promise.resolve(null) : cached(`range|${win.from}|${win.to}`, async () => {
+  const rows = await bqSource.loadRange(win.from, win.to)
+  return new Map(rows.filter(r => r.sku_key).map(r => [r.sku_key, { qty: Number(r.qty) || 0, revenue: Number(r.revenue) || 0 }]))
+}, bqCache, BQ_TTL_MS).catch(() => null))
 export const bqShared = () => cached('bq', () => bqSource.load(), bqCache, BQ_TTL_MS)
 
 // Data every source needs: packaging ledger + master + BOM, the Tally-name → SKU mapping (BigQuery, the master), the
 // item master (category / sub-category) and the last 60 days of sales.
 export async function loadShared(x) {
   const sb = clientOf(x)
-  const [packagingRaw, pkgMaster, bom, { mapping, items, sales }] = await Promise.all([
+  const [packagingRaw, pkgMaster, bom, { mapping, items, sales, salesWindowStart: salesFrom }] = await Promise.all([
     fetchAll(sb, 'purchase_ledger_packaging', LEDGER_COLS),
     fetchAllBy(sb, 'packaging_sku_master', 'packaging_sku, packaging_type, packaging_name, cost_per_unit', ['packaging_sku']),
     fetchAllBy(sb, 'packaging_bom', 'product_code, packaging_sku, qty_per_unit', ['product_code', 'packaging_sku']),
@@ -182,7 +210,8 @@ export async function loadShared(x) {
   ])
   const itemMaster = new Map(items.map(r => [r.sku_key, r]))
   const sales60 = new Map(sales.filter(r => r.sku_key).map(r => [r.sku_key, { qty: Number(r.qty) || 0, revenue: Number(r.revenue) || 0, qty30: Number(r.qty30) || 0, revenue30: Number(r.revenue30) || 0 }]))
-  return { packagingRaw, pkgMaster, bom, mapping, itemMaster, sales60, loadedAt: new Date().toISOString() }
+  // sales60From: first day of the 60-day sales window (Packaging tab: bought vs used over the same days).
+  return { packagingRaw, pkgMaster, bom, mapping, itemMaster, sales60, sales60From: salesFrom || salesWindowStart(), loadedAt: new Date().toISOString() }
 }
 export const loadDomesticRaw = x => fetchAll(clientOf(x), 'purchase_ledger_domestic', LEDGER_COLS)
 export const loadImportRaw = x => fetchAll(clientOf(x), 'purchase_ledger_import', IMPORT_COLS)
@@ -200,7 +229,7 @@ export async function loadCurrent(x, startMonth, endMonth) {
 }
 
 const okMonth = m => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m)
-const SOURCES = ['domestic', 'import', 'overall', 'inhouse']
+const SOURCES = ['domestic', 'import', 'overall', 'inhouse', 'packaging']
 
 // The calculation for one request, given a Supabase client to read with (the handler passes the caller's own login).
 // The drill-down (action 'detail') reuses the cached calculation. Review & sign-off: `store` (api/_pcReview.js
@@ -210,6 +239,8 @@ export async function runProductCost(body, sb, { isAdmin = true, isReviewer = is
   let { endMonth } = body || {}
   if (!SOURCES.includes(source)) return { status: 400, json: { error: `source must be one of ${SOURCES.join(', ')}` } }
   if (source === 'inhouse') return { status: 200, json: { source, notAvailable: true, message: 'In-house is not available yet (Phase 3).' } }
+  // The month's sign-off is one thing for every tab: from Packaging it runs exactly as from Overall (same rules, same counts).
+  if (source === 'packaging' && (action === 'signoff' || action === 'reopen')) return runProductCost({ ...body, source: 'overall' }, sb, { isAdmin, isReviewer, user, store })
   // Data health lists: admins and reviewers; review actions: reviewers (checked before any data is read).
   if (action === 'gaps' && !isAdmin && !isReviewer) return { status: 403, json: { error: 'Data health is for admins and reviewers' } }
   if (REVIEW_ACTIONS.includes(action) && !isReviewer) return { status: 403, json: { error: 'Review is for admins and reviewers' } }
@@ -224,14 +255,17 @@ export async function runProductCost(body, sb, { isAdmin = true, isReviewer = is
   const shared = await cached('shared', () => loadShared(sb))
   const domRaw = source !== 'import' || both ? await cached('domRaw', () => loadDomesticRaw(sb)) : null
   const impRaw = source !== 'domestic' || both ? await cached('impRaw', () => loadImportRaw(sb)) : null
+  // Packaging builds on the Overall calculation (goods rate per SKU, the copied Data health lists); its rows are not sent.
+  if (source === 'packaging' && action && !['gaps', 'pkgDetail', 'review', 'approve'].includes(action)) return { status: 400, json: { error: 'Packaging: summary, gaps, pkgDetail, review and approve only' } }
+  const calcSource = source === 'packaging' ? 'overall' : source
   const domFor = (s, e, current) => computeDomestic({ ...shared, domesticRaw: domRaw, current, startMonth: s, endMonth: e, fixAt: PARSER_DATE_FIX_AT, adj })
   const impFor = (s, e, current) => computeImport({ ...shared, importRaw: impRaw, current, startMonth: s, endMonth: e, fixAt: PARSER_DATE_FIX_AT, adj })
   if (!okMonth(endMonth)) {
     // Default end: the latest COMPLETE month of purchase data (dates corrected). A month whose data stops before
     // month-end is partial and only shown when picked. Overall: the earlier of the two sources.
-    const probe = await cached(`probe|${source}`, async () => {
-      if (source === 'domestic') return domFor('2026-04', '2026-04', [])
-      if (source === 'import') return impFor('2026-04', '2026-04', [])
+    const probe = await cached(`probe|${calcSource}`, async () => {
+      if (calcSource === 'domestic') return domFor('2026-04', '2026-04', [])
+      if (calcSource === 'import') return impFor('2026-04', '2026-04', [])
       const a = domFor('2026-04', '2026-04', []), b = impFor('2026-04', '2026-04', [])
       return { latestCompleteMonth: [a.latestCompleteMonth, b.latestCompleteMonth].filter(Boolean).sort()[0], latestDataMonth: a.latestDataMonth }
     })
@@ -246,7 +280,27 @@ export async function runProductCost(body, sb, { isAdmin = true, isReviewer = is
     if (src === 'import') return { calc: i, dom: d, imp: i }
     return { calc: await cached(`all|${startMonth}|${endMonth}|${v}`, async () => computeOverall({ ...shared, dom: d, imp: i, current, startMonth, endMonth, fixAt: PARSER_DATE_FIX_AT, adj })), dom: d, imp: i }
   }
-  const { calc, dom, imp } = await calcOf(source)
+  const { calc, dom, imp } = await calcOf(calcSource)
+  // Packaging tab for one month (end month = m); light = no sales window / goods rates (enough for the review queue's
+  // open count, whose "to review" reasons don't use them).
+  const pkgTabFor = async (m, overallCalc, light = false) => cached(`pkg${light ? 'q' : ''}|${startMonth}|${m}|${v}`, async () => {
+    const win = light ? null : boughtUsedWindow(shared.packagingRaw, PARSER_DATE_FIX_AT)
+    const salesWin = light ? null : await salesInWindow(win)
+    return computePackagingTab({ ...shared, startMonth, endMonth: m, fixAt: PARSER_DATE_FIX_AT, adj, overallRows: overallCalc ? overallCalc.rows.filter(r => r.m === m) : [], win, salesWin })
+  })
+  // Sign-off option B (Suraj, 11 Dec): open packaging "to review" items count in the month's sign-off — only while the
+  // month is not signed off (a signed month stays signed; nothing is re-opened). 0 when there is no review store.
+  const pkgOpenFor = async m => {
+    if (!store) return 0
+    const sos = await store.signoffs(m)
+    if (sos.some(x => x.status === 'signed')) return 0
+    const d = dom || await cached(`dom|${startMonth}|${endMonth}|${v}`, async () => computeDomestic({ ...shared, domesticRaw: domRaw || await cached('domRaw', () => loadDomesticRaw(sb)), current, startMonth, endMonth, fixAt: PARSER_DATE_FIX_AT, adj }))
+    const tab = await pkgTabFor(m, null, true)
+    const [aps, prevAps] = await Promise.all([store.approvals(m), store.approvals(prevMonth(m))])
+    const pick = list => new Map(list.filter(a => String(a.sku).startsWith(PKG_PREFIX)).map(a => [a.sku, a]))
+    return buildPkgQueue({ tab, gaps: pkgGapsOf(d.gaps), month: m, approvals: pick(aps), prevApprovals: pick(prevAps) }).counts.open
+  }
+  if (source === 'packaging') return packagingRun({ body, action, calc, shared, endMonth, adjRows, adjError, domRaw, isAdmin, isReviewer, user, store, pkgTabFor })
   if (action === 'detail') {
     const { sku, month } = body || {}
     if (!sku || !okMonth(month)) return { status: 400, json: { error: 'sku and month (YYYY-MM) required' } }
@@ -290,9 +344,10 @@ export async function runProductCost(body, sb, { isAdmin = true, isReviewer = is
   if (action === 'signoff') {
     const { signed, q } = await reviewState((await calcOf('overall')).calc, month)
     if (signed) return { status: 409, json: { error: `${month} is already signed off — re-open it first` } }
-    const open = q.counts.open
+    const pkgOpen = await pkgOpenFor(month)
+    const open = q.counts.open + pkgOpen
     const note = String(body?.note || '').trim()
-    if (open > 0 && !isAdmin) return { status: 403, json: { error: `${open} item${open === 1 ? '' : 's'} still to review — only an admin can sign off with open items` } }
+    if (open > 0 && !isAdmin) return { status: 403, json: { error: `${open} item${open === 1 ? '' : 's'} still to review${pkgOpen ? ` (incl. ${pkgOpen} packaging)` : ''} — only an admin can sign off with open items` } }
     if (open > 0 && note.length < 3) return { status: 400, json: { error: `${open} item${open === 1 ? '' : 's'} still open: a note is required to sign off` } }
     const snapshot = {}
     for (const src of ['overall', 'domestic', 'import']) snapshot[src] = snapshotOf((await calcOf(src)).calc, month)
@@ -326,13 +381,73 @@ export async function runProductCost(body, sb, { isAdmin = true, isReviewer = is
       const { q, signed, changed } = await reviewState(calc, endMonth)
       const keys = live()
       const active = adjRows.filter(a => !a.removed_at)
-      review = { canReview: true, isAdmin, month: endMonth, counts: q.counts, changedCount: changed.length,
+      const pkgOpen = await pkgOpenFor(endMonth)
+      review = { canReview: true, isAdmin, month: endMonth, counts: q.counts, signoffCounts: { ...q.counts, open: q.counts.open + pkgOpen, pkgOpen }, changedCount: changed.length,
         signoff: signed ? { status: signed.status, by: signed.signed_by_email, at: signed.signed_at, openItems: signed.open_items, note: signed.note } : null,
         adjustments: active.length, stale: keys ? active.filter(a => a.kind === 'exclude_line' && !keys.has(a.line_key)).length : 0 }
     } catch (e) { review = { canReview: true, isAdmin, error: e.message } }
   } else if (isReviewer) review = { canReview: true, isAdmin, error: adjError || 'Review store not available' }
   return { status: 200, json: { ...sum, startMonth, endMonth, source, loadedAt: shared.loadedAt, dateFixAt: PARSER_DATE_FIX_AT, ...(review ? { review } : {}),
-    sources: { domestic: true, import: true, overall: true, inhouse: false } } }
+    sources: { domestic: true, import: true, overall: true, inhouse: false, packaging: true } } }
+}
+
+// ── Packaging tab (api/_packagingTab.js) ──
+// Summary (+ the Review bar's counts), gaps (the copied packaging Data health lists), pkgDetail (one packaging SKU's
+// drill-down, read-only, for anyone who may open the tab), review + approve at packaging-SKU level (reviewers). Exclusions
+// and overrides use the existing adjust / unadjust actions (packaging ledger lines, skuKind 'packaging').
+async function packagingRun({ body, action, calc, shared, endMonth, adjRows, adjError, domRaw, isAdmin, isReviewer, user, store, pkgTabFor }) {
+  const g = pkgGapsOf(calc.gaps)
+  if (action === 'gaps') return { status: 200, json: cleanNames({ gaps: g }) }
+  const month = body?.month || endMonth
+  if ((action === 'pkgDetail' || action === 'review' || action === 'approve') && (!okMonth(month) || !calc.range.includes(month))) return { status: 400, json: { error: 'month must be inside the range' } }
+  // The month's own figures (rates, queue) for review / approve / drill-down; the summary uses the end month.
+  const pk = await pkgTabFor(action ? month : endMonth, calc)
+  if (action === 'pkgDetail') {
+    if (!body?.sku) return { status: 400, json: { error: 'sku required' } }
+    return { status: 200, json: cleanNames(detailPackaging(pk, String(body.sku), month)) }
+  }
+  const live = () => (domRaw ? liveLineKeys({ domesticRaw: domRaw, packagingRaw: shared.packagingRaw, fixAt: PARSER_DATE_FIX_AT }) : null)
+  const pkgState = async m => {
+    const [aps, prevAps, sos] = await Promise.all([store.approvals(m), store.approvals(prevMonth(m)), store.signoffs(m)])
+    const pick = list => new Map(list.filter(a => String(a.sku).startsWith(PKG_PREFIX)).map(a => [a.sku, a]))
+    const q = buildPkgQueue({ tab: pk, gaps: g, month: m, approvals: pick(aps), prevApprovals: pick(prevAps) })
+    // The month's sign-off counts the product queue + packaging "to review" (option B; a signed month is left as it is).
+    const prodQ = buildQueue({ calc, month: m, approvals: new Map(aps.filter(a => !String(a.sku).startsWith(PKG_PREFIX)).map(a => [a.sku, a])), prevApprovals: new Map(prevAps.filter(a => !String(a.sku).startsWith(PKG_PREFIX)).map(a => [a.sku, a])) })
+    return { q, prodQ, sos, signed: sos.find(x => x.status === 'signed') || null }
+  }
+  if (action === 'approve') {
+    const keys = [...new Set((Array.isArray(body?.skus) ? body.skus : []).map(String).filter(Boolean))].slice(0, 2000)
+    if (!keys.length) return { status: 400, json: { error: 'skus required' } }
+    const ids = keys.map(k => PKG_PREFIX + k)
+    if (body?.undo) { await store.unapprove(month, ids); return { status: 200, json: { ok: true, month, undone: ids.length } } }
+    const rateBy = new Map(pk.materials.map(x => [x.k, x.rate]))
+    const rows = keys.filter(k => rateBy.get(k) != null).map(k => ({ month, sku: PKG_PREFIX + k, cogs: rateBy.get(k), source: 'packaging', note: body?.note ? String(body.note).slice(0, 500) : null, reviewed_by: user?.id ?? null, reviewed_by_email: user?.email ?? null, reviewed_at: new Date().toISOString() }))
+    if (!rows.length) return { status: 400, json: { error: 'none of these packaging SKUs has a rate this month' } }
+    await store.approve(rows)
+    return { status: 200, json: { ok: true, month, approved: rows.length } }
+  }
+  if (action === 'review') {
+    const { q, sos, signed } = await pkgState(month)
+    const keys = live()
+    const adjustments = adjRows.map(a => ({ ...a, active: !a.removed_at, stale: !a.removed_at && a.kind === 'exclude_line' && keys ? !keys.has(a.line_key) : false }))
+      .filter(a => a.sku_kind === 'packaging').sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+    return { status: 200, json: cleanNames({ month, source: 'packaging', queue: q.items, counts: q.counts, adjustments, isAdmin,
+      signoff: signed ? { ...signed, snapshot: undefined } : null, history: sos.map(x => ({ ...x, snapshot: undefined })), changed: [], changedCount: 0 }) }
+  }
+  const { _detail, ...out } = pk // eslint-disable-line no-unused-vars
+  const health = isAdmin || isReviewer ? { gapCounts: Object.fromEntries(PKG_GAP_KEYS.map(k => [k, (g[k] || []).length])), gapCards: gapCards(g) } : { gapCounts: {}, gapCards: [], gapsHidden: true }
+  let review = null
+  if (isReviewer && store) {
+    try {
+      const { q, prodQ, signed } = await pkgState(endMonth)
+      const keys = live()
+      const active = adjRows.filter(a => !a.removed_at && a.sku_kind === 'packaging')
+      review = { canReview: true, isAdmin, month: endMonth, counts: q.counts, signoffCounts: { ...prodQ.counts, open: prodQ.counts.open + (signed ? 0 : q.counts.open), pkgOpen: signed ? 0 : q.counts.open }, changedCount: 0,
+        signoff: signed ? { status: signed.status, by: signed.signed_by_email, at: signed.signed_at, openItems: signed.open_items, note: signed.note } : null,
+        adjustments: active.length, stale: keys ? active.filter(a => a.kind === 'exclude_line' && !keys.has(a.line_key)).length : 0 }
+    } catch (e) { review = { canReview: true, isAdmin, error: e.message } }
+  } else if (isReviewer) review = { canReview: true, isAdmin, error: adjError || 'Review store not available' }
+  return { status: 200, json: cleanNames({ ...out, ...health, ...(review ? { review } : {}), loadedAt: shared.loadedAt, dateFixAt: PARSER_DATE_FIX_AT, sources: { domestic: true, import: true, overall: true, inhouse: false, packaging: true } }) }
 }
 
 // Adjustments are written without any calculation (the next request recalculates under the new version).
