@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { authFetch } from '../authFetch.js'
 import { monthLabel } from './productCostViews.js'
-import { unit, total, fmtQty, fmtDate, signedPct } from './productCostFmt.js'
+import { unit, total, fmtQty, fmtDate } from './productCostFmt.js'
 import { TK, NUM } from './pcDefs.jsx'
 import { ReasonForm, ExcludeAction, PkgOverrideForm, ExcludedLines } from './pcReviewParts.jsx'
-import { srcLabel, compText, bookedAs } from './packagingViews.js'
-import { prevMonthOf } from './pkgPage.js'
+import { srcLabel } from './packagingViews.js'
 
 // Product Cost → Packaging tab: page state shared by the laptop and phone views, the scroll table, and the packaging SKU
 // drill-down (read-only for everyone who can open the tab; reviewers also get Approve, Exclude a line, Override the rate).
@@ -51,58 +50,8 @@ export function PTable({ cols, rows, onRow, maxHeight = 420, phone = false, init
 }
 
 // Shared column sets (laptop and phone).
-const chg = v => (v == null ? <span style={{ color: TK.muted }}>—</span> : <span style={{ color: v > 0.0005 ? TK.red : v < -0.0005 ? TK.good : TK.muted, fontWeight: 600 }}>{v > 0 ? '▲' : v < 0 ? '▼' : ''} {signedPct(Math.abs(v)).replace('+', '')}</span>)
 const SRC_TONE = { ledger: [TK.green, TK.greenBg], master: [TK.amberInk, TK.amberBg], override: [TK.amberInk, TK.amberBg], missing: [TK.red, TK.redBg] }
 export const SrcPill = ({ s }) => { const [c, bg] = SRC_TONE[s] || [TK.ink2, TK.chip]; return <span style={{ fontSize: 12, fontWeight: 600, color: c, background: bg, borderRadius: 6, padding: '2px 7px' }}>{srcLabel(s)}</span> }
-function materialCols(d, phone) {
-  const end = monthLabel(d.endMonth).split(' ')[0], prev = monthLabel(prevMonthOf(d.endMonth)).split(' ')[0]
-  return [
-    { k: 'sku', label: 'Packaging SKU', v: r => r.sku, cell: r => <div style={{ maxWidth: phone ? 150 : 260, overflow: 'hidden', textOverflow: 'ellipsis' }}><b style={{ fontWeight: 700 }}>{r.sku}</b><div style={{ fontSize: 12, color: TK.muted, overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.name}>{r.name || (r.inMaster ? '—' : 'not in master')}</div></div> },
-    { k: 'type', label: 'Type', v: r => r.type || '' },
-    { k: 'value', label: 'Value bought', right: true, cell: r => (r.value ? total(r.value) : '—') },
-    { k: 'qty', label: 'Qty bought', right: true, cell: r => (r.qty ? fmtQty(r.qty) : '—') },
-    { k: 'rate', label: `Rate ${end}`, right: true, cell: r => unit(r.rate) },
-    { k: 'prevRate', label: `Rate ${prev}`, right: true, cell: r => unit(r.prevRate) },
-    { k: 'chg', label: '% change', right: true, cell: r => chg(r.chg) },
-    { k: 'vendors', label: 'Vendors', v: r => r.vendors.join(', '), cell: r => <span title={r.vendors.join(', ')} style={{ display: 'inline-block', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'bottom' }}>{r.vendors.join(', ') || '—'}</span> },
-    { k: 'lastBought', label: 'Last bought', cell: r => fmtDate(r.lastBought) },
-    { k: 'src', label: 'Rate source', cell: r => <SrcPill s={r.src} /> },
-    { k: 'usedIn', label: 'Used in', right: true, cell: r => (r.usedIn ? `${r.usedIn.toLocaleString('en-IN')} products` : '—') },
-  ]
-}
-const pct = v => (v == null ? '—' : `${(v * 100).toFixed(1)}%`)
-function productCols(view, phone, bomSets) {
-  const flag = v => (v != null && v > 0.3 ? <span style={{ color: TK.red, fontWeight: 700 }}>{pct(v)} ⚑</span> : pct(v))
-  return view === 'sub' ? [
-    { k: 'sub', label: 'Sub-category', v: r => r.sub, cell: r => <div style={{ maxWidth: phone ? 150 : 300, overflow: 'hidden', textOverflow: 'ellipsis' }}><b>{r.sub}</b><div style={{ fontSize: 12, color: TK.muted }}>{r.cat || '—'} · {r.n} SKU{r.n === 1 ? '' : 's'}</div></div> },
-    { k: 'pack', label: 'Packaging / unit', right: true, cell: r => unit(r.pack) },
-    { k: 'share', label: '% of goods', right: true, cell: r => flag(r.share) },
-    { k: 'u60', label: 'Units sold 60D', right: true, cell: r => fmtQty(r.u60) },
-    { k: 'flagged', label: 'SKUs > 30%', right: true, cell: r => (r.flagged ? <span style={{ color: TK.red, fontWeight: 700 }}>{r.flagged}</span> : '—') },
-    { k: 'comp', label: 'Components', v: r => (r.set != null ? bomSets?.[r.set]?.length ?? 0 : 100 + r.sets), cell: r => compText(r, bomSets) },
-  ] : [
-    { k: 'k', label: 'SKU', v: r => r.k, cell: r => <div style={{ maxWidth: phone ? 150 : 260, overflow: 'hidden', textOverflow: 'ellipsis' }}><b>{r.k}</b><div style={{ fontSize: 12, color: TK.muted }}>{[r.sub, r.cat].filter(Boolean).join(' · ') || '—'}</div></div> },
-    { k: 'pack', label: 'Packaging / unit', right: true, cell: r => unit(r.pack) },
-    { k: 'goods', label: 'Goods rate', right: true, cell: r => unit(r.goods) },
-    { k: 'share', label: '% of goods', right: true, cell: r => flag(r.share) },
-    { k: 'u60', label: 'Units sold 60D', right: true, cell: r => fmtQty(r.u60) },
-    { k: 'basis', label: 'Packaging cost from', cell: r => <SrcPill s={r.basis === 'noBom' ? 'missing' : r.basis === 'carried' ? 'ledger' : r.basis} /> },
-  ]
-}
-const boughtUsedCols = () => [
-  { k: 'sku', label: 'Packaging SKU', v: r => r.sku, cell: r => <div style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}><b>{r.sku}</b><div style={{ fontSize: 12, color: TK.muted }}>{r.name || r.type || '—'}</div></div> },
-  { k: 'used', label: 'Used (BOM × sold)', right: true, cell: r => fmtQty(r.used) },
-  { k: 'bought', label: 'Bought', right: true, cell: r => fmtQty(r.bought) },
-  { k: 'diff', label: 'Difference', right: true, v: r => Math.abs(r.diff), cell: r => <span style={{ color: r.diff < 0 ? TK.red : TK.ink }}>{r.diff > 0 ? '+' : ''}{fmtQty(r.diff)}</span> },
-  { k: 'pct', label: 'Diff %', right: true, v: r => (r.pct == null ? null : Math.abs(r.pct)), cell: r => (r.pct == null ? 'not used' : `${r.pct > 0 ? '+' : ''}${(r.pct * 100).toFixed(0)}%`) },
-]
-const vendorCols = () => [
-  { k: 'vendor', label: 'Vendor', v: r => r.vendor, cell: r => <span title={bookedAs(r) || r.vendor} style={{ whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'bottom' }}>{r.vendor}</span>{r.names?.length > 1 && <span style={{ color: TK.muted, fontSize: 12 }}> · {r.names.length} spellings</span>}</span> },
-  { k: 'value', label: 'Value', right: true, cell: r => total(r.value) },
-  { k: 'share', label: 'Share', right: true, cell: r => pct(r.share) },
-  { k: 'skus', label: 'Packaging SKUs', right: true },
-]
-
 // ── Packaging SKU drill-down (laptop drawer body / phone sheet body) ──
 export function PkgDetail({ k, month, months, rv, phone = false, onNext, d }) {
   const [st, setSt] = useState({ key: null, data: null, error: null })
@@ -189,18 +138,3 @@ function PkgReviewBlock({ rv, k, x, month, months, phone, onNext }) {
   )
 }
 
-// Tables of the tab (laptop and phone share the columns; phone = sticky first column, sideways scroll in the card).
-export function MaterialsTable({ d, rows, onRow, picked, phone = false, only, maxHeight }) {
-  const cols = useMemo(() => { const all = materialCols(d, phone); return only ? only.map(k => all.find(c => c.k === k)) : all }, [d, phone, only])
-  return <PTable phone={phone} cols={cols} rows={rows} onRow={onRow} picked={picked} initialSort={{ k: 'value', dir: 'desc' }} maxHeight={maxHeight || (phone ? 420 : 460)} />
-}
-export function ProductsTable({ view, rows, onRow, phone = false, bomSets }) {
-  const cols = useMemo(() => productCols(view, phone, bomSets), [view, phone, bomSets])
-  return <PTable phone={phone} cols={cols} rows={rows} onRow={onRow} initialSort={{ k: 'u60', dir: 'desc' }} maxHeight={phone ? 420 : 460} />
-}
-export function BoughtUsedTable({ rows, onRow, phone = false }) {
-  return <PTable phone={phone} cols={boughtUsedCols()} rows={rows} onRow={onRow} initialSort={{ k: 'diff', dir: 'desc' }} maxHeight={phone ? 380 : 420} />
-}
-export function VendorsTable({ rows, phone = false, maxHeight = 300, fill = false }) {
-  return <PTable phone={phone} cols={vendorCols()} rows={rows} rowKey={r => r.vendor} initialSort={{ k: 'value', dir: 'desc' }} maxHeight={maxHeight} fill={fill} />
-}
