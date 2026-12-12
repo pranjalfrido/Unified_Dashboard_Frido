@@ -673,8 +673,8 @@ function PackagingPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, o
     <BottomSheet open={attAll} onClose={() => setAttAll(false)} title="Needs attention" subtitle={`${att.length} lines`}>
       {att.map((a, i) => <AttRow key={a.key} a={a} last={i === att.length - 1} onPick={y => { setAttAll(false); setTimeout(() => y.onClick(), 350) }} />)}
     </BottomSheet>
-    {/* Vendor savings: items not like-for-like (rates > 2× apart or the cheap lot < 10% of qty), listed, not counted */}
-    <BottomSheet open={p.vcOpen} onClose={() => p.setVcOpen(false)} title="Check: likely a different item or unit" subtitle={`${x.vendorCheck.length} SKUs · not in Vendor savings · ${rangeShortOf(d)}`}>
+    {/* Vendor savings: rates more than 2× apart (likely a different item or unit), listed, not counted */}
+    <BottomSheet open={p.vcOpen} onClose={() => p.setVcOpen(false)} title="Check: likely a different item or unit" subtitle={`${x.vendorCheck.length} SKUs · rates more than 2× apart · not in Vendor savings · ${rangeShortOf(d)}`}>
       {x.vendorCheck.map(it => { const t = it.vendors.reduce((a, v) => a + v.qty, 0); return (
         <div key={it.key} className="pkg-vcheck-row" style={{ borderBottom: `1px solid ${M.line}`, padding: '10px 0' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b style={{ fontSize: M.type.listValue }}>{it.sku}</b><span style={{ fontSize: 12, color: M.muted, ...NUMS }}>{total(it.savingRaw)} / mo not counted</span></div>
@@ -720,7 +720,7 @@ function PackagingPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, o
       {rv.can && rs && !rs.error && <PkgReviewRow rs={rs} onOpen={() => { setReviewOpen(true); rv.setOpen('open') }} />}
       <MasterTrendCard key="packaging" metrics={metrics} rawRows={trendRows} groupTrend={groupSumTrend} start={`${d.startMonth}-01`} end={`${d.endMonth}-28`} granularity="monthly" layout={layout} />
       <Attention att={att} endM={monthLabel(d.endMonth)} setSheet={() => setAttAll(true)} />
-      <MaterialsSection x={x} p={p} onPick={setSheet} />
+      <MaterialsSection x={x} p={p} d={d} onPick={setSheet} />
       <MovementSection d={d} x={x} onPick={setSheet} />
       <Savings ctx={svCtx} list={x.multiVendor} saving={saving} rangeL={`${rangeShortOf(d)}, ₹ per month`} />
       <ProductsSection d={d} x={x} view={p.view} setView={p.setView} onOpen={setProd} />

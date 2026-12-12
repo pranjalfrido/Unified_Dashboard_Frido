@@ -20,7 +20,7 @@ ledger date is before month-end says "partial · to <date>". Overall / Domestic 
 
 | Packaging | Window | Domestic equivalent (same window) |
 |---|---|---|
-| Tile **Packaging spend · Nov** | Nov ledger (Purchase lines, ex-GST, less left-out), ▲/▼ vs Oct; sub = **Apr–Nov range total**; sparkline = each month of the range | Purchase spend · Nov (vs prev, sparkline over range) |
+| Tile **Packaging spend · Nov** | Nov ledger (Purchase lines, ex-GST, less left-out), ▲/▼ vs Oct, or "May be incomplete" (follow-up 1); sub = **Apr–Nov range total**; sparkline = each month of the range | Purchase spend · Nov (vs prev, sparkline over range) |
 | Tile **Packaging / unit sold** | Nov rates × BOM qty, weighted by units sold in the last 60 days; vs Oct rates | COGS / unit vs Oct |
 | Tile **Packaging % of goods** | Same basis, ÷ goods rate; vs Oct (pts) | COGS % price (sales-weighted, 60 days) |
 | Tile **Packaging SKUs bought** | Nov, vs Oct; sub = **Apr–Nov: N of M** | SKUs costed |
@@ -33,7 +33,7 @@ ledger date is before month-end says "partial · to <date>". Overall / Domestic 
 | Explorer: Used in, Used 60d | BOM today; BOM qty × units sold in the last 60 days | Sales 60d |
 | Explorer: **Range total** (on by default) | Apr–Nov value bought | — (kept from the period-rules prompt) |
 | Rate movement | Nov vs Oct; ₹ / month = change × units used a month | Cost movement · Nov vs Oct |
-| Vendor savings (+ its Vendor spend tab) | Apr–Nov, saving ÷ 8 months; like-for-like items only (note 3) | Vendor savings · Apr–Nov |
+| Vendor savings (+ its Vendor spend tab) | Apr–Nov, saving ÷ 8 months; like-for-like items only (follow-up 2) | Vendor savings · Apr–Nov |
 | Packaging cost by product | Nov rates, 60-day units (identical ₹ / unit to Overall / Domestic / Import) | — |
 | Bought vs used | Its own 60 days ending at the last packaging-ledger date (stated on the card) | — |
 | Data health | All uploaded months (unchanged) | Data health |
@@ -67,53 +67,75 @@ explorer row cards (chips, range total on each row) → Rate movement → Vendor
 | Packaging ₹/unit vs other tabs | Domestic Nov 1,742 SKUs, Domestic Oct 1,733, Import Oct 160, Overall Oct 1,892: **0 mismatches** |
 | Overall / Domestic / Import / In-house | summary, rows, gaps **identical** to main (`parity.mjs`) |
 | Review queue + sign-off counts Sep / Oct / Nov | **identical** to main (`rq.mjs`) |
-| Tests | full suite 385 / 385 (32 files); packaging server 23 (incl. the like-for-like rule), UI 9 (laptop 1366/1920, phone 390/360) |
+| Tests | full suite 387 / 387 (32 files); packaging server 25 (like-for-like rule, aliases, may-be-incomplete), UI 9 (laptop 1366/1920, phone 390/360) |
 | Build / lint | build OK; ESLint 74 findings = main, none new |
 | Permissions / NavAI | `check-permissions` ALL PASS (52); `test-navai-access` and connector `test-page-access` all pass |
 
 New server action `pkgRows` (explorer month other than the end month) sits behind the same packaging permission and
 month check as the other packaging actions; a test covers the whitelist.
 
-### Notes for Suraj
-1. **Nov looks incomplete.** 257 Nov purchase lines vs 390–483 a month Jun–Oct, so the Nov spend (−50.9%) is probably
-   bookings not yet entered. The ledger's last date is 30 Nov, so the tab cannot mark it partial.
-2. **Explorer total ≠ Spend tile.** Explorer ₹2.08 Cr = mapped lines only; tile ₹2.28 Cr includes ₹19.6 L of Tally names
-   not mapped to a packaging SKU (shown in "Not mapped" and Data health). Domestic's table works the same way.
-3. **Vendor savings: like-for-like rule (Suraj, 12 Dec).** A multi-vendor item counts in the saving only when
-   its highest rate is at most 2× its lowest **and** the cheapest vendor bought at least 10% of the item's qty in the
-   window (Apr–Nov). Every other item goes to **"Check: likely a different item or unit"**. That list is a Needs attention
-   line that opens a drawer (phone: a sheet) with each vendor's rate, qty and share, plus the Excel sheet "Vendor rate
-   check". These items are not in the saving total. Rule: `likeForLike()` in `api/_packagingTab.js` (tests cover the 2× and 10% edges).
+### Follow-up changes (Suraj, 12 Dec)
+1. **"May be incomplete" month.** A month whose packaging purchase-line count is under 70% of the average of the 3
+   months before it (months with lines) is flagged (`packagingCoverage`, `INCOMPLETE_SHARE = 0.7`). This reuses
+   Domestic's partial-month field: the amber note on a tile replaces its sub-line, as Domestic does for a partial month.
+   - **Tiles:** Spend, SKUs bought and Rate moved count bookings, so they show **"May be incomplete"** instead of a ▲▼ change.
+     Per unit, % of goods and Master-priced are rate × 60-day units, so they keep their change.
+   - **Cover note:** the line above the tiles gives the counts.
+   - **Month picker:** "Nov 26 · may be incomplete".
+   - **Bars:** "Nov 26*", with "* Nov 26 may be incomplete" in the card note.
+   - **Explorer note:** "(may be incomplete)".
+   - **Phone:** the trend card shows "— vs prev · May be incomplete".
+   - **On the snapshot only Nov 26 is flagged:** 257 lines vs an average of 438 (Aug–Oct 394 / 438 / 483). Every other
+     month Apr–Oct is above 70%.
+2. **Vendor savings.** An item counts only when its highest rate is at most 2× its lowest **and** the cheapest vendor
+   bought at least 10% of its qty (Apr–Nov).
+   - Items with rates **more than 2× apart** go to **"Check: likely a different item or unit"**: a Needs attention line
+     that opens a drawer (phone: a sheet) with each vendor's qty, share and rate, plus the Excel sheet "Vendor rate check".
+   - Items within 2× whose cheapest vendor bought under 10% are just **left out of the saving**, not listed in Check.
+   - Rule: `likeForLike()` in `api/_packagingTab.js`; tests cover the 2× and 10% edges.
 
-   | | Saving / month | Items |
+   | Apr–Nov, ₹ per month | Saving | Items |
    |---|---|---|
-   | Before the rule | **₹13.40 L** | 53 multi-vendor items |
-   | After the rule (Vendor savings card) | **₹2.21 L** | 31 counted |
-   | Moved to "Check" | ₹11.19 L | 17 (7 > 2× apart only, 7 cheap lot < 10% only, 3 both) |
+   | Before the rule | **₹13,39,989** (₹13.40 L) | 52 multi-vendor items |
+   | **After the rule** (Vendor savings card) | **₹2,20,927** (₹2.21 L) | 31 with a saving (+ 5 at the same rate) |
+   | Moved to "Check" (rates > 2× apart) | ₹10,72,002 | 10 |
+   | Left out, not in Check (within 2×, cheapest lot < 10%) | ₹47,060 | 6 |
 
-   Top 10 moved to "Check" (saving / month they would have added; Apr–Nov qty @ rate):
+   ₹2,20,927 + ₹10,72,002 + ₹47,060 = ₹13,39,989. Before the alias (item 3) the totals were
+   ₹13,40,003 and 53 items: one item's two "vendors" were both Asul, so it no longer has 2+ vendors.
 
-   | # | Packaging SKU | Type | Why | High ÷ low | Cheapest share | Saving / mo | Vendors |
-   |---|---|---|---|---|---|---|---|
-| 1 | FR-UCWSC-PKG | Corrugation | both | 2.62× | 1.8% | ₹4,14,870 | Shree Siddhivinayak Packaging Industries 1950 @ ₹19.59; Best Pack 99100 @ ₹49.88; Sterling Corraflex India LLP 10000 @ ₹51.27 |
-| 2 | FR-UCBU-PKG | Corrugation | both | 2.22× | 0.9% | ₹3,02,177 | Shivshambho Packaging 950 @ ₹20.00; Sterling Corraflex India LLP 10200 @ ₹40.50; Best Pack 90592 @ ₹44.38 |
-| 3 | FR-OLSC-POUCH-PKG | Pouch | both | 6.32× | 9.2% | ₹2,49,975 | Anvita Enterprises (Mumbai) 2000 @ ₹19.00; Asul Mg Creative Private Limited 19800 @ ₹120.00 |
-| 4 | FR-ULMT-30-PKG,FR-ULMT-36-PKG | — | > 2× apart | 2.13× | 24.8% | ₹52,717 | Best Pack 1460 @ ₹84.21; Sterling Corraflex India LLP 4435 @ ₹179.30 |
-| 5 | FR-KP-PKG | Corrugation | > 2× apart | 2.91× | 19.1% | ₹26,737 | Shree Siddhivinayak Packaging Industries 2800 @ ₹9.45; Best Pack 11850 @ ₹27.50 |
-| 6 | FR-UCNP-PKG | Corrugation | cheap lot < 10% | 1.02× | 9.4% | ₹13,179 | Sterling Corraflex India LLP 18666 @ ₹23.84; Best Pack 180105 @ ₹24.42 |
-| 7 | FR-MB-PKG | Corrugation | cheap lot < 10% | 1.13× | 7.7% | ₹10,426 | Shree Siddhivinayak Packaging Industries 3000 @ ₹18.43; Best Pack 35950 @ ₹20.75 |
-| 8 | FR-IMP-HDFW-N-PKG | Corrugation | > 2× apart | 4.67× | 66.3% | ₹10,024 | Kedarnath Packaging 393 @ ₹109.25; Superpacks Business Solutions Private Limited 200 @ ₹510.22 |
-| 9 | FR-PRI-DT-100-150-500-LABLE-PKG | Lable | cheap lot < 10% | 1.02× | 7.0% | ₹8,831 | ARD ENTERPRISES 670 @ ₹415.52; Aarvish Enterprises 8841 @ ₹423.51 |
-| 10 | FR-MOB-01-920-440-730-PKG | — | cheap lot < 10% | 1.01× | 2.3% | ₹8,437 | Best Pack 2025 @ ₹142.30; Bhairavnath Packaging Solutions 77367 @ ₹143.01; Sterling Corraflex India LLP 6902 @ ₹143.59; Shivshambho Packaging 3010 @ ₹143.72 |
+   All 10 items moved to "Check" (saving / month they would have added; Apr–Nov qty @ rate):
 
+   | # | Packaging SKU | Type | High ÷ low | Cheapest share | Saving / mo | Vendors |
+   |---|---|---|---|---|---|---|
+| 1 | FR-UCWSC-PKG | Corrugation | 2.62× | 1.8% | ₹4,14,870 | Shree Siddhivinayak Packaging Industries 1,950 @ ₹19.59; Best Pack 99,100 @ ₹49.88; Sterling Corraflex India LLP 10,000 @ ₹51.27 |
+| 2 | FR-UCBU-PKG | Corrugation | 2.22× | 0.9% | ₹3,02,177 | Shivshambho Packaging 950 @ ₹20.00; Sterling Corraflex India LLP 10,200 @ ₹40.50; Best Pack 90,592 @ ₹44.38 |
+| 3 | FR-OLSC-POUCH-PKG | Pouch | 6.32× | 9.2% | ₹2,49,975 | Anvita Enterprises (Mumbai) 2,000 @ ₹19.00; Asul Mg Creative Private Limited 19,800 @ ₹120.00 |
+| 4 | FR-ULMT-30-PKG,FR-ULMT-36-PKG | — | 2.13× | 24.8% | ₹52,717 | Best Pack 1,460 @ ₹84.21; Sterling Corraflex India LLP 4,435 @ ₹179.30 |
+| 5 | FR-KP-PKG | Corrugation | 2.91× | 19.1% | ₹26,737 | Shree Siddhivinayak Packaging Industries 2,800 @ ₹9.45; Best Pack 11,850 @ ₹27.50 |
+| 6 | FR-IMP-HDFW-N-PKG | Corrugation | 4.67× | 66.3% | ₹10,024 | Kedarnath Packaging 393 @ ₹109.25; Superpacks Business Solutions Private Limited 200 @ ₹510.22 |
+| 7 | FR-UCWSC-PACK-5-PKG | — | 2.05× | 53.8% | ₹6,313 | Best Pack 1,170 @ ₹47.75; Bhairavnath Packaging Solutions 1,005 @ ₹98.00 |
+| 8 | FR-370-750-POLYBAG-PKG | Polybag | 15.69× | 99.8% | ₹3,189 | Yash Enterprises-Cr 96,865 @ ₹10.20; Om Sairam Industries 170.3 @ ₹160.00 |
+| 9 | FR-KTNP-PKG | Corrugation | 8.73× | 98.3% | ₹3,188 | Best Pack 14,150 @ ₹13.75; Asul Mg Creative Private Limited 240 @ ₹120.00 |
+| 10 | FR-FFNM-PKG | Corrugation | 2.15× | 50.6% | ₹2,812 | SHRIJI PACKAGING SOLUTION PRIVATE LIMITED 1,050 @ ₹19.05; Best Pack 1,025 @ ₹41.00 |
+
+   Left out but not in Check: FR-UCNP-PKG (₹13,179, 1.02×, 9.4%); FR-MB-PKG (₹10,426, 1.13×, 7.7%); FR-PRI-DT-100-150-500-LABLE-PKG (₹8,831, 1.02×, 7.0%); FR-MOB-01-920-440-730-PKG (₹8,437, 1.01×, 2.3%); FR-TNP-PVC-POUCH (₹6,187, 1.03×, 6.5%); FR-HRX-BFSS-BAG-PKG (₹0, 1.00×, 7.7%).
    Largest items still counted: FR-OCVP-PKG ₹59,775 (1.75×, cheapest 37.8%) and FR-HP-PKG ₹59,052 (1.13×, 29.7%).
-   Some "Check" items are near-equal rates where the cheap vendor bought a small lot (e.g. FR-UCNP-PKG ₹23.84 vs
-   ₹24.42). They are left out by the 10% rule, as specified.
-4. **"Asul Mg" (₹12.9 L) and "Asul Mg Creative Private Limited" (₹1.72 Cr) are not merged.** The grouping only joins
-   names that differ by suffix, case or spacing. If they are one vendor, the fix is in the vendor name in Tally or a
-   small alias list.
-5. The phone Vendor savings "View all" text still says "sub-categories" in one place. That text belongs to Domestic's
-   phone component, and I left it alone so Domestic stays identical.
+3. **Vendor aliases.** New editable list `src/config/packagingVendorAliases.js`, following the same pattern as the
+   stockist list in `src/config/productCostVendors.js`. It starts with "Asul Mg" → "Asul Mg Creative Private Limited".
+   - **Display and grouping only:** Vendor savings, By vendor, Vendor spend and the vendor filter. Ledger lines keep the
+     booked name, and no other tab reads the list.
+   - **Snapshot:** all 3 spellings ("Asul Mg Creative Private Limited", "Asul Mg", "ASUL MG CREATIVE PVT LTD") now show as
+     one vendor at ₹1.85 Cr Apr–Nov. The tab lists 45 vendors (was 46).
+4. **Explorer footer.** "₹19.6 L of packaging purchases not mapped to a packaging SKU — see Data health" (₹19,58,622 in
+   Nov), for the explorer's month. "See Data health" scrolls to Data health. Users without review access have no Data
+   health card, so for them the pointer is left off. The phone explorer card has the same line.
+
+### Other notes
+- **Explorer total vs Spend tile:** the explorer counts mapped lines only (₹2.08 Cr in Nov). The tile adds the unmapped
+  ₹19.6 L (item 4). Domestic's table works the same way.
+- **Phone Vendor savings wording:** its "View all" text still says "sub-categories" in one place. That text belongs to
+  Domestic's phone component, so I left it to keep Domestic identical.
 
 ### Screenshots (`docs/product-cost/packaging-tab/period-restyle-1212/`, Domestic left, Packaging right)
 `side-1920-{1..4}.jpg`, `side-1366-{1..6}.jpg`, `side-390-{1..8}.jpg`, `side-360-{1,2}.jpg`, `side-430-{1,2}.jpg`, `vcheck-{1366,390}-{1-attention,2-list}.jpg` (the Check list).

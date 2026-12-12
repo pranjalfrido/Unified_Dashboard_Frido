@@ -72,13 +72,22 @@ export const prevMonthLabel = d => monthLabel(d.prevMonth || prevOf(d.endMonth))
 export function coverOf(d) {
   const mc = d.monthCover || []
   const end = mc.find(c => c.m === d.endMonth)
-  return { none: mc.filter(c => c.noData).map(c => c.m), endPartial: !!end?.partial && !end?.noData, endNoData: !!end?.noData, endLast: end?.lastDate || null }
+  return { none: mc.filter(c => c.noData).map(c => c.m), endPartial: !!end?.partial && !end?.noData, endNoData: !!end?.noData, endLast: end?.lastDate || null,
+    endIncomplete: end?.incomplete || null, incomplete: mc.filter(c => c.incomplete) }
 }
+// "May be incomplete": purchase lines < 70% of the 3 months before (server: packagingCoverage). Tile form.
+export const incompleteShort = () => 'May be incomplete' // the cover note above the tiles gives the line counts
+// " · partial" / " · may be incomplete" / " · no data" after a month's name (month picker).
+export const monthTag = (d, m) => { const c = (d.monthCover || []).find(x => x.m === m) || {}; return c.noData ? ' · no data' : c.partial ? ' · partial' : c.incomplete ? ' · may be incomplete' : '' }
+// Explorer footer: purchases of the explorer's month with no packaging SKU (in the Spend tile, not in the explorer rows).
+export const unmappedOf = (d, m) => (d.spendByMonth || []).find(s => s.m === m)?.unmapped || 0
+export const unmappedText = (d, m) => { const v = unmappedOf(d, m); return v > 0 ? `${total(v)} of packaging purchases not mapped to a packaging SKU` : null }
 export const covOfMonth = (d, m) => (d.monthCover || []).find(c => c.m === m) || { partial: false, noData: false }
 export function coverText(d) {
   const c = coverOf(d), parts = []
   if (c.endNoData) parts.push(`No packaging purchases in ${monthLabel(d.endMonth)}${c.endLast ? ` (ledger data to ${fmtDate(c.endLast)})` : ''}`)
   else if (c.endPartial) parts.push(`${monthLabel(d.endMonth)} is partial: packaging ledger data to ${fmtDate(c.endLast)}`)
+  for (const x of c.incomplete) parts.push(`${monthLabel(x.m)} may be incomplete: ${x.incomplete.lines.toLocaleString('en-IN')} packaging purchase lines vs an average of ${x.incomplete.avg.toLocaleString('en-IN')} in the ${x.incomplete.months === 3 ? '3 months' : 'months'} before (under 70%), so its change vs the month before is not shown`)
   const other = c.none.filter(m => m !== d.endMonth)
   if (other.length) parts.push(`No packaging purchases in ${other.map(monthLabel).join(', ')}`)
   return parts.length ? parts.join(' · ') : null
@@ -93,24 +102,26 @@ export function packagingTiles(d, { onMoved } = {}) {
   const k = d.kpis, endS = mon3(d.endMonth), prevS = mon3(d.prevMonth || prevOf(d.endMonth))
   const c = coverOf(d), off = c.endPartial || c.endNoData
   const partial = c.endNoData ? 'No purchase data yet' : c.endPartial ? `Partial month · to ${fmtDate(c.endLast)}` : null
+  // a month that may be incomplete: the tiles that count bookings (spend, SKUs bought, rate moved) show the flag, not ▲▼
+  const inc = c.endIncomplete, flagged = partial || (inc ? incompleteShort(inc) : null)
   const s = d.series || [], sp = f => s.map(x => x[f])
-  const spendC = off ? null : rel(k.spend, k.spendPrev), unitC = off ? null : rel(k.perUnit, k.perUnitPrev)
+  const spendC = off || inc ? null : rel(k.spend, k.spendPrev), unitC = off ? null : rel(k.perUnit, k.perUnitPrev)
   const goodsC = off || k.ofGoods == null || k.ofGoodsPrev == null ? null : k.ofGoods - k.ofGoodsPrev
-  const skuC = off || k.skusBoughtPrev == null ? null : k.skusBought - k.skusBoughtPrev
+  const skuC = off || inc || k.skusBoughtPrev == null ? null : k.skusBought - k.skusBoughtPrev
   const masterC = off ? null : rel(k.masterUsage60, k.masterPrev)
-  const movedC = off || k.movedPrev == null ? null : k.moved - k.movedPrev
+  const movedC = off || inc || k.movedPrev == null ? null : k.moved - k.movedPrev
   const num = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toLocaleString('en-IN')}`
   return [
-    { key: 'spend', label: `Packaging spend · ${endS}`, value: total(k.spend), delta: spendC == null ? null : signedPct(spendC), tone: 'neutral', spark: sp('spend'), sub: `${rangeShortOf(d)} ${total(k.range?.spend)}`, partial, raw: { kind: 'pct', v: spendC },
+    { key: 'spend', label: `Packaging spend · ${endS}`, value: total(k.spend), delta: spendC == null ? null : signedPct(spendC), tone: 'neutral', spark: sp('spend'), sub: `${rangeShortOf(d)} ${total(k.range?.spend)}`, partial: flagged, raw: { kind: 'pct', v: spendC },
       title: `Packaging-ledger purchases in ${monthLabel(d.endMonth)} (₹${Math.round(k.ledgerTotal).toLocaleString('en-IN')}) less ${k.leftOutLines} line(s) the rules leave out (₹${Math.round(k.leftOutValue).toLocaleString('en-IN')}). Not mapped to a packaging SKU: ${total(k.spendUnmapped)}. ${prevS}: ${total(k.spendPrev)}.` },
     { key: 'perUnit', label: 'Packaging / unit sold', value: unit(k.perUnit), delta: unitC == null ? null : signedPct(unitC), tone: toneOf(unitC, true), spark: sp('perUnit'), sub: `${endS} rates, 60-day units`, raw: { kind: 'pct', v: unitC },
       title: `Packaging ₹ per unit at ${monthLabel(d.endMonth)} rates (vs the same units at ${prevS} rates), weighted by units sold in the last 60 days; SKUs with a packaging BOM (${pctTxt(k.unitsSold ? k.unitsWithBom / k.unitsSold : null, 0)} of units).` },
     { key: 'ofGoods', label: 'Packaging % of goods', value: pctTxt(k.ofGoods), delta: goodsC == null ? null : ptsTxt(goodsC), tone: toneOf(goodsC, true), spark: sp('ofGoods'), sub: 'Sales-weighted, 60 days', raw: { kind: 'pts', v: goodsC },
       title: `Σ packaging ₹ × units ÷ Σ goods rate × units (last 60 days), ${monthLabel(d.endMonth)} rates, Overall goods rate; ${prevS}: ${pctTxt(k.ofGoodsPrev)}.` },
-    { key: 'skus', label: 'Packaging SKUs bought', value: k.skusBought.toLocaleString('en-IN'), delta: skuC == null ? null : num(skuC), tone: 'neutral', spark: sp('skus'), sub: `${rangeShortOf(d)}: ${(k.range?.skusBought ?? 0).toLocaleString('en-IN')} of ${(d.materials || []).length.toLocaleString('en-IN')}`, raw: { kind: 'abs', v: skuC } },
+    { key: 'skus', label: 'Packaging SKUs bought', value: k.skusBought.toLocaleString('en-IN'), delta: skuC == null ? null : num(skuC), tone: 'neutral', spark: sp('skus'), sub: `${rangeShortOf(d)}: ${(k.range?.skusBought ?? 0).toLocaleString('en-IN')} of ${(d.materials || []).length.toLocaleString('en-IN')}`, partial: inc ? flagged : null, raw: { kind: 'abs', v: skuC } },
     { key: 'master', label: 'Master-priced', value: total(k.masterUsage60), delta: masterC == null ? null : signedPct(masterC), tone: toneOf(masterC, true), spark: sp('master'), sub: `${k.masterOnlySkus} SKUs · 60-day use`, raw: { kind: 'pct', v: masterC },
       title: 'Packaging lines with no Tally purchase, priced from the Packaging SKU Master: ₹ cost × BOM qty × units sold in the last 60 days.' },
-    { key: 'moved', label: `Rate moved · ${endS}`, value: `${(k.moved ?? 0).toLocaleString('en-IN')} SKUs`, delta: movedC == null ? null : num(movedC), tone: 'neutral', spark: sp('moved'), sub: `${endS} vs ${prevS}`, raw: { kind: 'abs', v: movedC }, onClick: onMoved },
+    { key: 'moved', label: `Rate moved · ${endS}`, value: `${(k.moved ?? 0).toLocaleString('en-IN')} SKUs`, delta: movedC == null ? null : num(movedC), tone: 'neutral', spark: sp('moved'), sub: `${endS} vs ${prevS}`, partial: inc ? flagged : null, raw: { kind: 'abs', v: movedC }, onClick: onMoved },
   ]
 }
 
@@ -191,7 +202,7 @@ export function packagingWorkbook({ d, materials, month, products, subRows, view
   add('Cost explorer', `Window: ${end} (the explorer's month): value / qty bought in ${end}; rate = ${end} vs ${prev}; used = BOM qty × units sold in the last 60 days; range columns = ${rs} total.`, materials.map(m => ({ Type: m.type, 'Packaging SKU': m.sku, Name: m.name, [`Qty bought ${end}`]: m.qty, [`Value bought ₹ ${end}`]: m.value, [`Rate ${end}`]: m.rate, [`Rate ${prev}`]: m.prevRate, 'Change %': m.chg, 'Rate source': srcLabel(m.src), 'Used in products': m.usedIn, 'Used 60d (BOM × sold)': m.use60, [`Vendors ${end}`]: (m.vendorsM || []).join(', '), 'Last bought': m.lastBought, [`Qty bought ${rs}`]: m.rangeQty, [`Value bought ₹ ${rs}`]: m.rangeValue, 'In master': m.inMaster ? 'Yes' : 'No' })))
   add('Rate movement', `Window: ${end} vs ${prev}.`, materials.filter(m => m.chg != null && Math.abs(m.chg) > 0.0005).sort((a, b) => b.chg - a.chg).map(m => ({ Type: m.type, 'Packaging SKU': m.sku, Name: m.name, [`Rate ${prev}`]: m.prevRate, [`Rate ${end}`]: m.rate, 'Change %': m.chg, '₹ impact / month': m.rate != null && m.prevRate != null ? Math.round((m.rate - m.prevRate) * (m.useMonth || 0)) : null })))
   add('Vendor savings', `Window: ${rs} (as Domestic's Vendor savings). Same packaging SKU from 2+ vendors; saving / month = Σ (rate − lowest rate) × qty ÷ ${d.range.length} months. Only like-for-like items: highest rate ≤ 2× lowest and the cheapest vendor ≥ 10% of the qty (others: sheet "Vendor rate check").`, multiVendor.flatMap(x => x.vendors.map(v => ({ Type: x.type, 'Packaging SKU': x.sku, Name: x.name, Vendor: v.vendor, Qty: v.qty, 'Rate ₹': v.rate, 'Value ₹': v.value, 'Above lowest %': v.gapPct, Cheapest: v.gapPct ? '' : 'Yes', 'Paid above the lowest rate ₹ (range)': x.extra, 'Saving ₹ / month at the lowest rate': x.saving }))))
-  add('Vendor rate check', `Window: ${rs}. Same packaging SKU from 2+ vendors but not like-for-like (rates more than 2× apart, or the cheapest vendor under 10% of the qty): likely a different item or unit. Not in the Vendor savings total.`, vendorCheck.flatMap(x => x.vendors.map(v => ({ Type: x.type, 'Packaging SKU': x.sku, Name: x.name, Why: checkWhyText(x), Vendor: v.vendor, Qty: v.qty, 'Share of qty': x.vendors.reduce((a, y) => a + y.qty, 0) ? v.qty / x.vendors.reduce((a, y) => a + y.qty, 0) : null, 'Rate ₹': v.rate, 'Value ₹': v.value, 'Saving ₹ / month if counted': x.savingRaw }))))
+  add('Vendor rate check', `Window: ${rs}. Same packaging SKU from 2+ vendors but not like-for-like (rates more than 2× apart): likely a different item or unit. Not in the Vendor savings total. (Items within 2× whose cheapest vendor bought under 10% of the qty are left out of the saving and not listed here.)`, vendorCheck.flatMap(x => x.vendors.map(v => ({ Type: x.type, 'Packaging SKU': x.sku, Name: x.name, Why: checkWhyText(x), Vendor: v.vendor, Qty: v.qty, 'Share of qty': x.vendors.reduce((a, y) => a + y.qty, 0) ? v.qty / x.vendors.reduce((a, y) => a + y.qty, 0) : null, 'Rate ₹': v.rate, 'Value ₹': v.value, 'Saving ₹ / month if counted': x.savingRaw }))))
   add('Vendor spend', `Window: ${rs}. Every packaging purchase line not left out; names differing only by suffix / spacing shown as one.`, vendors.map(v => ({ Vendor: v.vendor, 'Value ₹': v.value, Share: v.share, Lines: v.lines, 'Packaging SKUs': v.skus, 'Last bought': v.lastBought, 'Booked as': (v.names || [v.vendor]).join(' · ') })))
   add(view === 'sub' ? 'Cost by sub-category' : 'Cost by SKU', `Window: packaging ₹ / unit at ${kEnd} rates (as Overall / Domestic / Import); units sold = last 60 days.`, view === 'sub'
     ? subRows.map(s => ({ Category: s.cat, 'Sub-category': s.sub, SKUs: s.n, 'Packaging ₹ / unit': s.pack, 'Packaging % of goods': s.share, 'Units sold 60d': s.u60, 'SKUs > 30%': s.flagged, Components: s.set != null ? componentsText(d.bomSets[s.set], matBy) : `${s.sets} different BOMs` }))

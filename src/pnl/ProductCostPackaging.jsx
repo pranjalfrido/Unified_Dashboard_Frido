@@ -8,7 +8,7 @@ import { useProgressive } from './usePcPage.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import { SecondBar, DeskSkeleton, DeskMessage, DCard, DRow, Seg, KpiTiles, DataHealth, StackBars, DLegend, AttentionCard, ListRow, ProgList, VendorSavings } from './pcDesk.jsx'
 import { ReviewBar, SignoffBox, AdjustmentLog } from './pcReviewDesk.jsx'
-import { checkWhyText, packagingTiles, componentsText, pkgAttention, PKG_QUICK, typeGroups, movementByType, coverText, covOfMonth, rangeLabelOf, rangeShortOf, prevOf, buGroup, BU_GROUPS } from './packagingViews.js'
+import { unmappedText, checkWhyText, packagingTiles, componentsText, pkgAttention, PKG_QUICK, typeGroups, movementByType, coverText, covOfMonth, rangeLabelOf, rangeShortOf, prevOf, buGroup, BU_GROUPS } from './packagingViews.js'
 import { PkgDetail, SrcPill } from './pkgShared.jsx'
 import { usePkgPage, windowText, noBomText } from './pkgPage.js'
 
@@ -91,7 +91,7 @@ export default function PackagingView({ range, onEnd, tab, onSub, counts, onInfo
         {p.gap && (!d.gaps ? <div style={{ fontSize: 12.5, color: p.gapsError ? TK.red : TK.muted }}>{p.gapsError ? `Couldn't load: ${p.gapsError}` : 'Loading the list…'}</div>
           : <GapList list={d.gaps[p.gap.key] || []} cols={def[0]} toRow={def[1]} name={p.gap.key} />)}
       </Drawer>
-      <Drawer open={p.vcOpen} onClose={() => p.setVcOpen(false)} title="Check: likely a different item or unit" sub={`${x.vendorCheck.length} packaging SKUs bought from 2+ vendors, not counted in Vendor savings (rates more than 2× apart, or the cheapest vendor under 10% of the qty) · ${rangeShortOf(d)}`}>
+      <Drawer open={p.vcOpen} onClose={() => p.setVcOpen(false)} title="Check: likely a different item or unit" sub={`${x.vendorCheck.length} packaging SKUs bought from 2+ vendors at rates more than 2× apart, not counted in Vendor savings · ${rangeShortOf(d)}`}>
         <ProgList className="pkg-vcheck" items={x.vendorCheck} maxHeight={drawerList} resetKey={x.vendorCheck.length} empty="Every multi-vendor item is like-for-like." render={m => (
           <div key={m.k} style={{ borderBottom: `1px solid ${TK.line}`, padding: '10px 0' }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}><button type="button" onClick={() => { p.setVcOpen(false); p.setSel(m.k) }} style={{ ...F(700, 13), all: 'unset', cursor: 'pointer', fontWeight: 700, color: TK.ink }}>{m.sku}</button>
@@ -120,7 +120,8 @@ function WhereMoney({ d }) {
   for (const s of sbm) for (const [k, v] of Object.entries(s[field] || {})) t.set(k, (t.get(k) || 0) + v)
   const keys = [...t].sort((a, b) => b[1] - a[1]).slice(0, by === 'type' ? 5 : 6).map(([k]) => k)
   const parts = [...keys.map((k, i) => [k, PALETTE[i]]), [by === 'type' ? 'Other types' : 'Other vendors', PALETTE[6]], ...(by === 'type' ? [['Not in any BOM', TK.beige], ['Not mapped to a packaging SKU', '#d9d4c7']] : [])]
-  const label = m => { const c = covOfMonth(d, m); return `${monthLabel(m)}${c.noData ? ' · none' : c.partial ? '*' : ''}` }
+  const label = m => { const c = covOfMonth(d, m); return `${monthLabel(m)}${c.noData ? ' · none' : c.partial || c.incomplete ? '*' : ''}` }
+  const starred = sbm.filter(s => { const c = covOfMonth(d, s.m); return !c.noData && (c.partial || c.incomplete) }).map(s => { const c = covOfMonth(d, s.m); return `${monthLabel(s.m)} ${c.partial ? 'partial' : 'may be incomplete'}` })
   const rows = sbm.map(s => {
     const o = s[field] || {}, named = keys.reduce((a, k) => a + (o[k] || 0), 0), all = Object.values(o).reduce((a, v) => a + v, 0)
     const vals = [...keys.map(k => o[k] || 0), all - named, ...(by === 'type' ? [s.noBom || 0, s.unmapped || 0] : [])]
@@ -129,7 +130,7 @@ function WhereMoney({ d }) {
   const short = n => (n.length > 26 ? `${n.slice(0, 25)}…` : n)
   return (
     <DCard id="pkg-money" title="Where packaging money goes"
-      note={`Packaging spend by month, ₹ Cr · ${rangeLabelOf(d)} · ledger purchases ex-GST, less left-out lines${by === 'vendor' ? ' · top 6 vendors of the range' : ' · top 5 types'}`}
+      note={`Packaging spend by month, ₹ Cr · ${rangeLabelOf(d)} · ledger purchases ex-GST, less left-out lines${by === 'vendor' ? ' · top 6 vendors of the range' : ' · top 5 types'}${starred.length ? ` · * ${starred.join(', ')}` : ''}`}
       action={<Seg value={by} onChange={setBy} options={[['type', 'By type'], ['vendor', 'By vendor']]} />}>
       <DLegend items={parts.filter((pt, i) => rows.some(r => r.parts[i][1] > 0)).map(pt => [short(pt[0]), pt[1]])} />
       <StackBars rows={rows} />
@@ -221,7 +222,7 @@ function PkgExplorer({ p }) {
   return (
     <DCard id="pkg-explorer"
       title={<div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}><h2 style={H2}>Packaging cost explorer</h2><span className="pc-sku-count" style={{ ...NUM, fontSize: 13, fontWeight: 600, color: TK.muted }}>{rows.length.toLocaleString('en-IN')} packaging SKUs{view === 'type' ? ` · ${tree.length} types` : ''}</span></div>}
-      note={p.monthLoading ? `Loading ${monthLabel(month)}…` : p.monthError ? `Couldn't load ${monthLabel(month)}: ${p.monthError}` : `Bought and costed in ${monthLabel(month)}${c.noData ? ' (no packaging purchases)' : c.partial ? ' (partial month)' : ''} · rate vs ${prevL} · Range total = ${rangeShortOf(d)} · sorted by ${sortLabel} · click a ${view === 'sku' ? 'row' : 'type to open it, a SKU'} for its lines, rate history and products`}
+      note={p.monthLoading ? `Loading ${monthLabel(month)}…` : p.monthError ? `Couldn't load ${monthLabel(month)}: ${p.monthError}` : `Bought and costed in ${monthLabel(month)}${c.noData ? ' (no packaging purchases)' : c.partial ? ' (partial month)' : c.incomplete ? ' (may be incomplete)' : ''} · rate vs ${prevL} · Range total = ${rangeShortOf(d)} · sorted by ${sortLabel} · click a ${view === 'sku' ? 'row' : 'type to open it, a SKU'} for its lines, rate history and products`}
       action={<div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <Seg value={view} onChange={v => { setView(v); setOpen(new Set()) }} options={[['type', 'Type'], ['sku', 'SKU']]} />
         {view !== 'sku' && <button type="button" onClick={() => setOpen(anyOpen ? new Set() : new Set(allKeys))} style={{ ...F(600, 12), border: 'none', background: 'none', color: TK.green, cursor: 'pointer', padding: '0 4px', whiteSpace: 'nowrap' }}>{anyOpen ? 'Collapse all' : 'Expand all'}</button>}
@@ -254,6 +255,7 @@ function PkgExplorer({ p }) {
           {!tree.length && <div style={{ padding: 16, color: TK.muted }}>{p.monthLoading ? 'Loading…' : 'No packaging SKUs match.'}</div>}
         </div>
       </div>
+      {unmappedText(d, month) && <div className="pkg-unmapped" style={{ marginTop: 12, fontSize: 12.5, color: TK.amberInk }}>{unmappedText(d, month)}{d.gapsHidden ? '' : <> — <button type="button" onClick={() => p.scrollTo('pc-gaps')} style={{ ...F(600, 12.5), border: 'none', background: 'none', color: TK.green, cursor: 'pointer', padding: 0 }}>see Data health</button></>}</div>}
       <div style={{ marginTop: 12, fontSize: 12, color: TK.muted }}>Rate source: <b style={{ color: TK.green }}>Ledger</b> = Tally weighted rate (carried forward when not bought) · <b style={{ color: TK.amberInk }}>Master</b> = Packaging SKU Master cost · Used 60d = BOM qty × units sold in the last 60 days · type rows: change weighted by 60-day use</div>
     </DCard>
   )

@@ -5,7 +5,7 @@ import { useProductCost } from './useProductCost.js'
 import { usePcReview } from './usePcReview.js'
 import { monthLabel } from './productCostViews.js'
 import { total, fmtDate } from './productCostFmt.js'
-import { filterMaterials, filterProducts, bySubcategory, moversOf, packagingWorkbook, PKG_QUICK, covOfMonth } from './packagingViews.js'
+import { filterMaterials, filterProducts, bySubcategory, moversOf, packagingWorkbook, PKG_QUICK, monthTag } from './packagingViews.js'
 
 // Product Cost → Packaging tab: page state shared by the laptop and phone views (data, review, filters, the cost
 // explorer's month + chip, drill-down, Data health card, Excel). Display only.
@@ -56,13 +56,13 @@ export function usePkgPage(range, onEnd) {
     const q = (PKG_QUICK.find(c => c[0] === chip) || PKG_QUICK[0])[2]
     const explorer = explorerAll.filter(m => q(m, month))
     const chipCounts = Object.fromEntries(PKG_QUICK.map(([k, , fn]) => [k, explorerAll.filter(m => fn(m, month)).length]))
-    // not like-for-like (rates > 2× apart or the cheap lot < 10% of the qty): listed to check, not in the saving
+    // rates more than 2× apart: likely a different item or unit, listed to check, not in the saving
     const vendorCheck = (keys ? d.multiVendor.filter(m => keys.has(m.k)) : d.multiVendor).filter(m => m.check).sort((a, b) => (b.savingRaw || 0) - (a.savingRaw || 0) || String(a.sku).localeCompare(String(b.sku)))
     return { matBy, materials, products, subRows, boughtUsed, vendors, multiVendor, vendorCheck, movers: moversOf(materials), explorer, explorerAll, chipCounts }
   }, [d, f, filtered, monthMats, chip, month])
   const exportAll = () => { if (!d || !x) return; XLSX.writeFile(packagingWorkbook({ d, view, ...x, materials: x.explorerAll, month }), `product_cost_packaging_${d.startMonth}_${d.endMonth}${filtered ? '_filtered' : ''}.xlsx`) }
   const openGap = c => { loadGaps(); setGap(c) }
-  const monthOptions = d ? d.range.map(m => { const c = covOfMonth(d, m); return { id: m, label: `${monthLabel(m)}${c.noData ? ' · no data' : c.partial ? ' · partial' : ''}` } }) : []
+  const monthOptions = d ? d.range.map(m => ({ id: m, label: `${monthLabel(m)}${monthTag(d, m)}` })) : []
   const scrollTo = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   return { d, loading, error, rv, vcOpen, setVcOpen, f, setFilter, clear: () => setF({ type: [], vendor: [], search: '' }), filtered, view, setView, sel, setSel, gap, setGap, openGap, gapsError, x, exportAll,
     month, setMonth: setPick, monthLoading: !!d && !monthMats && !monthError, monthError, monthOptions, chip, setChip, buChip, setBuChip, scrollTo }

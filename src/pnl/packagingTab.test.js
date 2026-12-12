@@ -235,14 +235,35 @@ describe('Access: pnl:product-cost:packaging', () => {
 void tables
 
 describe('Vendor savings: like-for-like rule (12 Dec)', () => {
-  it('counts only rates within 2× and a cheapest lot of at least 10% of the qty', async () => {
+  it('counts only rates within 2× and a cheapest lot of at least 10% of the qty; Check = rates more than 2× apart only', async () => {
     const { likeForLike } = await import('../../api/_packagingTab.js')
     const L = (...v) => v.map(([qty, rate]) => ({ qty, rate }))
-    expect(likeForLike(L([500, 10], [500, 20])).check).toBeNull() // exactly 2× and 50%: counted
-    expect(likeForLike(L([100, 10], [900, 15])).check).toBeNull() // exactly 10%: counted
-    expect(likeForLike(L([2000, 19], [19800, 120])).check).toEqual(['ratio', 'smallLot']) // FR-OLSC-POUCH pattern
-    expect(likeForLike(L([1460, 84.21], [4435, 179.3])).check).toEqual(['ratio'])
-    expect(likeForLike(L([670, 415.52], [8841, 423.51])).check).toEqual(['smallLot'])
-    expect(likeForLike(L([5, 0], [5, 4])).check).toEqual(['ratio']) // zero rate: no ratio, not counted
+    expect(likeForLike(L([500, 10], [500, 20]))).toMatchObject({ check: null, counted: true }) // exactly 2× and 50%
+    expect(likeForLike(L([100, 10], [900, 15]))).toMatchObject({ check: null, counted: true }) // exactly 10%
+    expect(likeForLike(L([2000, 19], [19800, 120]))).toMatchObject({ check: ['ratio', 'smallLot'], counted: false }) // FR-OLSC-POUCH
+    expect(likeForLike(L([1460, 84.21], [4435, 179.3]))).toMatchObject({ check: ['ratio'], counted: false })
+    // within 2× but the cheap lot is under 10%: left out of the saving, not in Check
+    expect(likeForLike(L([670, 415.52], [8841, 423.51]))).toMatchObject({ check: null, smallLot: true, counted: false })
+    expect(likeForLike(L([5, 0], [5, 4]))).toMatchObject({ check: ['ratio'], counted: false }) // zero rate: no ratio
+  })
+})
+
+describe('Vendor aliases and "may be incomplete" months (12 Dec)', () => {
+  it('the alias list joins names that differ in words; other names keep the suffix rule', async () => {
+    const { vendorKey, vendorGroups, aliasMap } = await import('../../api/_packagingTab.js')
+    expect(vendorKey('Asul Mg')).toBe(vendorKey('ASUL MG CREATIVE PVT LTD'))
+    expect(vendorKey('Asul Mg', aliasMap([]))).not.toBe(vendorKey('Asul Mg Creative Private Limited', aliasMap([])))
+    const g = vendorGroups([['Asul Mg', 100], ['Asul Mg Creative Private Limited', 900]])
+    expect(g.get(vendorKey('Asul Mg'))).toEqual({ name: 'Asul Mg Creative Private Limited', names: ['Asul Mg Creative Private Limited', 'Asul Mg'] })
+    expect(vendorKey('Best Pack')).not.toBe(vendorKey('Asul Mg'))
+  })
+  it('flags a month under 70% of the average line count of the 3 months before', async () => {
+    const { packagingCoverage } = await import('../../api/_packagingTab.js')
+    const line = (date, n) => Array.from({ length: n }, () => ({ date, voucher_type: 'Purchase', quantity: 1, line_item_gross_total_exc_gst: 1 }))
+    const raw = [...line('2026-08-10', 100), ...line('2026-09-10', 100), ...line('2026-10-10', 100), ...line('2026-11-10', 69), ...line('2026-12-30', 70)] // no fix date: +1 day, so 30 Dec → 31 Dec (month complete)
+    const c = packagingCoverage(raw, ['2026-10', '2026-11', '2026-12']).months
+    expect(c[0].incomplete).toBeUndefined()
+    expect(c[1]).toMatchObject({ m: '2026-11', lines: 69, partial: false, incomplete: { lines: 69, avg: 100, months: 3 } })
+    expect(c[2].incomplete).toBeUndefined() // 70 vs avg(100, 100, 69) = 89.7 → 78%: not flagged
   })
 })

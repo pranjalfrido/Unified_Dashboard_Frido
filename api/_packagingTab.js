@@ -3,6 +3,7 @@
 // packagingContext (api/_productCostCalc.js), the same calls Overall / Domestic / Import make — packaging-ledger weighted
 // rate carried forward → packaging_sku_master cost → missing; the BOM's cost override is never read.
 import { buildResolver, prepareLines, packagingContext, correctedDate, monthOf, addMonths, addDays, monthsBetween, skuKey } from './_productCostCalc.js'
+import { PACKAGING_VENDOR_ALIASES } from '../src/config/packagingVendorAliases.js'
 
 // Bought vs used window (Suraj, review 11 Dec): both sides on the same 60 days, ending at the last packaging-ledger date
 // (corrected, Purchase lines). Returns { from, to } (inclusive) or null when the ledger is empty.
@@ -27,6 +28,9 @@ export function pickerEndMonth(now = new Date()) {
 // Per month of the range: purchase lines, and the coverage rule Domestic / Import use (last corrected date in the ledger,
 // any voucher type: its month is partial when the data stops before month-end; later months have no data at all).
 const monthEndOf = ym => addDays(`${addMonths(ym, 1)}-01`, -1)
+// "May be incomplete" (Suraj, 12 Dec): a month whose packaging purchase-line count is under 70% of the average of the
+// 3 months before it (months with lines only) — bookings probably not all entered yet. Shown instead of a ▲▼ change.
+export const INCOMPLETE_SHARE = 0.7
 export function packagingCoverage(packagingRaw, range = [], fixAt = null) {
   let last = null
   const lines = new Map()
@@ -41,7 +45,10 @@ export function packagingCoverage(packagingRaw, range = [], fixAt = null) {
     const n = lines.get(m) || 0
     if (!last || m > lastM) return { m, lines: 0, noData: true, partial: true, lastDate: last }
     if (m === lastM && last < monthEndOf(m)) return { m, lines: n, noData: n === 0, partial: true, lastDate: last }
-    return { m, lines: n, noData: n === 0, partial: false }
+    const prev3 = [1, 2, 3].map(i => lines.get(addMonths(m, -i)) || 0).filter(x => x > 0)
+    const avg = prev3.length ? prev3.reduce((a, x) => a + x, 0) / prev3.length : null
+    const incomplete = n > 0 && avg != null && n < INCOMPLETE_SHARE * avg ? { lines: n, avg: Math.round(avg), months: prev3.length } : null
+    return { m, lines: n, noData: n === 0, partial: false, ...(incomplete ? { incomplete } : {}) }
   })
   return { lastDataDate: last, latestDataMonth: lastM, latestCompleteMonth: last ? (last < monthEndOf(lastM) ? addMonths(lastM, -1) : lastM) : null, months }
 }
@@ -54,15 +61,17 @@ const srcOf = basis => (basis === 'ledger' || basis === 'carried' ? 'ledger' : b
 export const HIGH_SHARE = 0.3
 export const VENDOR_GAP = 0.05 // same packaging SKU from 2+ vendors whose rates differ by more than 5%
 // Vendor savings count only like-for-like buys (Suraj, 12 Dec): highest rate ≤ 2× the lowest, and the cheapest vendor
-// bought at least 10% of the item's qty in the window. Anything else is listed as "Check — likely different item or unit".
+// bought at least 10% of the item's qty in the window. Rates more than 2× apart are listed as "Check — likely a different
+// item or unit"; within 2× but with a cheapest lot under 10% the item is simply not counted (not in Check).
 export const SAVE_MAX_RATIO = 2
 export const SAVE_MIN_CHEAP_SHARE = 0.1
 // list = one item's vendors sorted by rate (lowest first), each { qty, rate }. → { ratio, cheapShare, check: null | ['ratio'?, 'smallLot'?] }
 export function likeForLike(list) {
   const qtyAll = list.reduce((a, v) => a + v.qty, 0), cheapShare = qtyAll > 0 ? list[0].qty / qtyAll : 0
   const ratio = list[0].rate > 0 ? list.at(-1).rate / list[0].rate : null
-  const why = [ratio == null || ratio > SAVE_MAX_RATIO ? 'ratio' : null, cheapShare < SAVE_MIN_CHEAP_SHARE ? 'smallLot' : null].filter(Boolean)
-  return { ratio, cheapShare, check: why.length ? why : null }
+  // rates > 2× apart → "Check" (likely a different item or unit); within 2× but the cheapest lot < 10% → just not counted
+  const far = ratio == null || ratio > SAVE_MAX_RATIO, small = cheapShare < SAVE_MIN_CHEAP_SHARE
+  return { ratio, cheapShare, check: far ? ['ratio', ...(small ? ['smallLot'] : [])] : null, smallLot: small, counted: !far && !small }
 }
 
 // The packaging gap lists copied onto this tab's Data health (they stay on Overall / Domestic too).
@@ -71,9 +80,13 @@ export const pkgGapsOf = gaps => Object.fromEntries(PKG_GAP_KEYS.filter(k => Arr
 
 // Vendor names that differ only by a creditor suffix, case, spacing, dots or Pvt/Private, Ltd/Limited are one vendor
 // on this tab (display only; ledger lines keep the name as booked). e.g. "Yash Enterprises-Cr" = "Yash Enterprises - Creditor".
-export const vendorKey = name => String(name || '').toLowerCase().replace(/[.,()]/g, ' ')
+const baseKey = name => String(name || '').toLowerCase().replace(/[.,()]/g, ' ')
   .replace(/\s*-\s*(cr|creditor|creditors)\s*$/, '').replace(/\b(cr|creditor|creditors)\s*$/, '')
   .replace(/\bprivate\b/g, 'pvt').replace(/\blimited\b/g, 'ltd').replace(/[^a-z0-9]+/g, '') || '(no vendor)'
+// + the alias list in src/config/packagingVendorAliases.js (names that differ in words, e.g. "Asul Mg").
+export const aliasMap = (list = PACKAGING_VENDOR_ALIASES) => new Map(list.map(([from, to]) => [baseKey(from), baseKey(to)]))
+const ALIAS = aliasMap()
+export const vendorKey = (name, alias = ALIAS) => { const k = baseKey(name); return alias.get(k) || k }
 // Map(vendorKey → { name: the spelling with the most purchase value, names: every spelling, most value first }).
 export function vendorGroups(entries) {
   const by = new Map()
@@ -242,10 +255,10 @@ export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, ite
     for (const v of list) v.gapPct = list[0].rate > 0 && v.rate > list[0].rate ? r4(v.rate / list[0].rate - 1) : 0
     const gap = list[0].rate > 0 ? list.at(-1).rate / list[0].rate - 1 : null
     const extra = list.reduce((a, v) => a + (v.rate - list[0].rate) * v.qty, 0)
-    const { ratio, cheapShare, check } = likeForLike(list), why = check || []
-    // check items keep their raw figures (extraRaw / savingRaw) but add nothing to the saving
-    multiVendor.push({ key: x.k, k: x.k, sku: x.sku, name: x.name, type: x.type, vendors: list, gap: r4(gap), flag: gap != null && gap > VENDOR_GAP, ratio: ratio == null ? null : r4(ratio), cheapShare: r4(cheapShare), check: why.length ? why : null,
-      extraRaw: r2(extra), savingRaw: r2(extra / range.length), extra: why.length ? 0 : r2(extra), saving: why.length ? 0 : r2(extra / range.length) })
+    const { ratio, cheapShare, check, smallLot, counted } = likeForLike(list)
+    // items not counted (check, or a cheap lot under 10%) keep their raw figures (extraRaw / savingRaw) but add nothing
+    multiVendor.push({ key: x.k, k: x.k, sku: x.sku, name: x.name, type: x.type, vendors: list, gap: r4(gap), flag: gap != null && gap > VENDOR_GAP, ratio: ratio == null ? null : r4(ratio), cheapShare: r4(cheapShare), check, smallLot,
+      extraRaw: r2(extra), savingRaw: r2(extra / range.length), extra: counted ? r2(extra) : 0, saving: counted ? r2(extra / range.length) : 0 })
   }
   multiVendor.sort((a, b) => (b.extra || 0) - (a.extra || 0) || (b.extraRaw || 0) - (a.extraRaw || 0) || String(a.sku).localeCompare(String(b.sku)))
 

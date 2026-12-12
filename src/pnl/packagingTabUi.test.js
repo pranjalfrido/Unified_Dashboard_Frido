@@ -59,6 +59,7 @@ describe('Packaging tab · laptop', () => {
       expect(pos.every(i => i > -1), ids.join()).toBe(true)
       expect(pos).toEqual([...pos].sort((a, b) => a - b))
       expect(el.querySelector('#pkg-explorer').textContent).toContain('Range total')
+      expect(el.querySelector('#pkg-explorer .pkg-unmapped').textContent).toMatch(/of packaging purchases not mapped to a packaging SKU — see Data health$/)
       // the separate Vendor spend table is gone; vendor spend is the "Vendor spend" tab of Vendor savings (Domestic's component)
       expect(el.querySelectorAll('#pkg-vendors table').length).toBe(0)
       await click([...el.querySelectorAll('#pkg-vendors button')].find(b => b.textContent === 'Vendor spend'))
@@ -110,8 +111,9 @@ describe('Packaging tab · phone', () => {
       const t = el.textContent
       for (const k of ['Spend', 'Per unit', 'of goods', 'SKUs bought', 'Master-priced', 'Rate moved']) expect(t, k).toContain(k)
       expect(t).not.toContain('Vendor spend')
+      expect(el.querySelector('#pkg-materials .pkg-unmapped').textContent).toBe('₹100 of packaging purchases not mapped to a packaging SKU — see Data health')
       // Preview → KPIs → Review → sections, in that order
-      const at = s => t.indexOf(s)
+      const at = s => (s === 'Data health' ? t.lastIndexOf(s) : t.indexOf(s)) // the explorer footer also says "see Data health"
       const order = ['Preview', 'Review ·', 'Spend', 'Needs attention', 'Packaging cost explorer', 'Rate movement', 'Vendor savings', 'Packaging cost by product', 'Bought vs used', 'Data health']
       for (const s of order) expect(at(s), s).toBeGreaterThan(-1)
       expect(order.map(at)).toEqual([...order.map(at)].sort((a, b) => a - b))

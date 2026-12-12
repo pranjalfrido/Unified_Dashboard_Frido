@@ -5,7 +5,7 @@ import { monthLabel } from './productCostViews.js'
 import { unit, total, signedPct } from './productCostFmt.js'
 import { Chip, ShowAll } from './pcPhoneKit.jsx'
 import { M, AMBER, AMBER_BG, AMBER_INK, GOOD, GOOD_BG, BAD, BAD_BG, NUMS } from './pcPhoneData.js'
-import { srcLabel, movesWithImpact, buGroup, BU_GROUPS, qtyShort, compText, PKG_QUICK, prevOf } from './packagingViews.js'
+import { unmappedText, srcLabel, movesWithImpact, buGroup, BU_GROUPS, qtyShort, compText, PKG_QUICK, prevOf } from './packagingViews.js'
 import { windowText, noBomText } from './pkgPage.js'
 
 // P&L → Product Cost → Packaging on phones (≤ 600 px; 2026-12-12 redesign). Same row-card pattern as the other Product
@@ -115,7 +115,7 @@ function matRow(month, m, onPick, last) {
   return <PRow key={m.k} name={m.sku} right={m.value ? total(m.value) : <span style={{ color: M.muted, fontWeight: 600 }}>not bought</span>} mid={[m.name, m.type].filter(Boolean).join(' · ') || '—'} low={low} onClick={() => onPick(m.k)} last={last} />
 }
 // Packaging cost explorer (phone): the explorer's month (end month by default), quick chips as the laptop, row cards.
-export function MaterialsSection({ x, p, onPick }) {
+export function MaterialsSection({ x, p, onPick, d }) {
   const [full, setFull] = useState(false)
   const rows = x.explorer, month = p.month
   const quick = PKG_QUICK.filter(([k]) => k === 'all' || k === p.chip || x.chipCounts[k] > 0)
@@ -124,6 +124,7 @@ export function MaterialsSection({ x, p, onPick }) {
       <Chips label="Quick filter">{quick.map(([k, l]) => <Chip key={k} on={p.chip === k} onClick={() => p.setChip(k)}>{l} · {(x.chipCounts[k] ?? 0).toLocaleString('en-IN')}</Chip>)}</Chips>
       {!rows.length ? <Empty>No packaging SKU matches the filters.</Empty> : rows.slice(0, TOP).map((m, i) => matRow(month, m, onPick, i === Math.min(rows.length, TOP) - 1))}
       {rows.length > TOP && <ShowAll onClick={() => setFull(true)}>{viewAll(rows.length)}</ShowAll>}
+      {d && unmappedText(d, month) && <div className="pkg-unmapped" style={{ fontSize: 12, color: AMBER_INK, marginTop: 8 }}>{unmappedText(d, month)}{d.gapsHidden ? '' : ' — see Data health'}</div>}
       <FullScreenList open={full} onClose={() => setFull(false)} title="Packaging cost" noun="SKUs" items={rows} sorts={MAT_SORTS} initialSort="value" tallChips
         name={m => m.sku} searchText={m => `${m.sku} ${m.name || ''} ${m.type || ''} ${(m.vendors || []).join(' ')}`} groupOf={m => m.type || 'No type'}
         renderRow={m => matRow(month, m, onPick, false)} />
