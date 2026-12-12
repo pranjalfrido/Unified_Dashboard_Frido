@@ -5,7 +5,7 @@ import { monthLabel } from './productCostViews.js'
 import { unit, total, signedPct } from './productCostFmt.js'
 import { Chip, ShowAll } from './pcPhoneKit.jsx'
 import { M, AMBER, AMBER_BG, AMBER_INK, GOOD, GOOD_BG, BAD, BAD_BG, NUMS } from './pcPhoneData.js'
-import { srcLabel, movesWithImpact, buGroup, BU_GROUPS, qtyShort, compText } from './packagingViews.js'
+import { srcLabel, movesWithImpact, buGroup, BU_GROUPS, qtyShort, compText, PKG_QUICK, prevOf } from './packagingViews.js'
 import { windowText, noBomText } from './pkgPage.js'
 
 // P&L → Product Cost → Packaging on phones (≤ 600 px; 2026-12-12 redesign). Same row-card pattern as the other Product
@@ -110,20 +110,23 @@ const MAT_SORTS = [
   { key: 'used', label: 'Products', value: m => m.usedIn || 0, format: m => String(m.usedIn) },
   { key: 'rate', label: 'Rate', value: m => m.rate || 0, format: m => unit(m.rate) },
 ]
-function matRow(d, m, onPick, last) {
-  const low = <>{mon3(d.endMonth)} {unit(m.rate)}{m.chg != null && Math.abs(m.chg) > 0.0005 && <> · <b style={{ color: m.chg > 0 ? BAD : GOOD }}>{chg(m.chg)}</b></>} · {m.usedIn ? `${m.usedIn.toLocaleString('en-IN')} product${m.usedIn === 1 ? '' : 's'}` : 'in no BOM'} · {srcLabel(m.src)}</>
+function matRow(month, m, onPick, last) {
+  const low = <>{mon3(month)} {unit(m.rate)}{m.chg != null && Math.abs(m.chg) > 0.0005 && <> · <b style={{ color: m.chg > 0 ? BAD : GOOD }}>{chg(m.chg)}</b></>} · {m.usedIn ? `${m.usedIn.toLocaleString('en-IN')} product${m.usedIn === 1 ? '' : 's'}` : 'in no BOM'} · {srcLabel(m.src)}{m.rangeValue ? ` · range ${total(m.rangeValue)}` : ''}</>
   return <PRow key={m.k} name={m.sku} right={m.value ? total(m.value) : <span style={{ color: M.muted, fontWeight: 600 }}>not bought</span>} mid={[m.name, m.type].filter(Boolean).join(' · ') || '—'} low={low} onClick={() => onPick(m.k)} last={last} />
 }
-export function MaterialsSection({ d, x, onPick }) {
+// Packaging cost explorer (phone): the explorer's month (end month by default), quick chips as the laptop, row cards.
+export function MaterialsSection({ x, p, onPick }) {
   const [full, setFull] = useState(false)
-  const rows = x.materials
+  const rows = x.explorer, month = p.month
+  const quick = PKG_QUICK.filter(([k]) => k === 'all' || k === p.chip || x.chipCounts[k] > 0)
   return (
-    <PCard id="pkg-materials" title="Packaging materials" sub={`${rows.length.toLocaleString('en-IN')} packaging SKUs · bought ${mon3(d.startMonth)}–${mon3(d.endMonth)} · tap for lines, trend, products`}>
-      {!rows.length ? <Empty>No packaging SKU matches the filters.</Empty> : rows.slice(0, TOP).map((m, i) => matRow(d, m, onPick, i === Math.min(rows.length, TOP) - 1))}
+    <PCard id="pkg-materials" title="Packaging cost explorer" sub={`${rows.length.toLocaleString('en-IN')} packaging SKUs · bought and costed in ${monthLabel(month)}, rate vs ${mon3(prevOf(month))} · tap for lines, trend, products`}>
+      <Chips label="Quick filter">{quick.map(([k, l]) => <Chip key={k} on={p.chip === k} onClick={() => p.setChip(k)}>{l} · {(x.chipCounts[k] ?? 0).toLocaleString('en-IN')}</Chip>)}</Chips>
+      {!rows.length ? <Empty>No packaging SKU matches the filters.</Empty> : rows.slice(0, TOP).map((m, i) => matRow(month, m, onPick, i === Math.min(rows.length, TOP) - 1))}
       {rows.length > TOP && <ShowAll onClick={() => setFull(true)}>{viewAll(rows.length)}</ShowAll>}
-      <FullScreenList open={full} onClose={() => setFull(false)} title="Materials" noun="SKUs" items={rows} sorts={MAT_SORTS} initialSort="value" tallChips
+      <FullScreenList open={full} onClose={() => setFull(false)} title="Packaging cost" noun="SKUs" items={rows} sorts={MAT_SORTS} initialSort="value" tallChips
         name={m => m.sku} searchText={m => `${m.sku} ${m.name || ''} ${m.type || ''} ${(m.vendors || []).join(' ')}`} groupOf={m => m.type || 'No type'}
-        renderRow={m => matRow(d, m, onPick, false)} />
+        renderRow={m => matRow(month, m, onPick, false)} />
     </PCard>
   )
 }
@@ -245,50 +248,5 @@ export function BoughtUsedSection({ d, x, onPick }) {
           name={r => r.sku} searchText={r => `${r.sku} ${r.name || ''} ${r.type || ''}`} groupOf={buGroup} renderRow={r => buRow(r, onPick, false)} />
       </>}
     </PCard>
-  )
-}
-
-// ── Vendor spend + same item from 2+ vendors ──
-const V_SORTS = [{ key: 'value', label: 'Value', value: v => v.value || 0, format: v => total(v.value) }, { key: 'skus', label: 'SKUs', value: v => v.skus || 0, format: v => String(v.skus) }]
-const MV_SORTS = [{ key: 'extra', label: '₹ above lowest', value: m => m.extra || 0, format: m => total(m.extra) }, { key: 'gap', label: 'Rate gap', value: m => m.gap || 0, format: m => pctOf(m.gap) }]
-function vendorRow(v, onOpen, last) {
-  return <PRow key={v.vendor} name={v.vendor} right={total(v.value)} mid={`${v.skus.toLocaleString('en-IN')} packaging SKU${v.skus === 1 ? '' : 's'} · ${v.lines.toLocaleString('en-IN')} lines${v.names?.length > 1 ? ` · ${v.names.length} spellings` : ''}`}
-    midRight={<b>{pctOf(v.share)}</b>} bar={<Bar parts={[[v.share || 0, M.green]]} label={`${pctOf(v.share)} of spend`} />} onClick={() => onOpen(v)} last={last} />
-}
-function multiRow(m, onPick, last) {
-  return <PRow key={m.k} name={m.sku} right={<Pill tone="bad">+{(m.gap * 100).toFixed(0)}%</Pill>} mid={`${total(m.extra)} paid above the lowest rate`}
-    low={m.vendors.map(v => `${v.vendor}${v.names?.length > 1 ? '*' : ''} ${unit(v.rate)}`).join(' · ')} onClick={() => onPick(m.k)} last={last} />
-}
-export function VendorsSection({ d, x, onPick, onVendor }) {
-  const [mode, setMode] = useState('spend')
-  const [full, setFull] = useState(false)
-  const flagged = x.multiVendor.filter(m => m.flag)
-  const rows = mode === 'spend' ? x.vendors : flagged
-  const row = (r, last) => (mode === 'spend' ? vendorRow(r, onVendor, last) : multiRow(r, onPick, last))
-  return (
-    <PCard id="pkg-vendors" title="Vendor spend" sub={mode === 'spend' ? `${mon3(d.startMonth)}–${mon3(d.endMonth)} · every packaging purchase · names differing only by suffix or spacing shown as one (tap for the spellings)` : 'Same packaging SKU from 2+ vendors at rates more than 5% apart · * booked under 2+ spellings'}>
-      <Chips label="Vendor view">
-        <Chip on={mode === 'spend'} onClick={() => setMode('spend')}>By vendor · {x.vendors.length}</Chip>
-        <Chip on={mode === 'multi'} onClick={() => setMode('multi')}>Same item, 2+ vendors · {flagged.length}</Chip>
-      </Chips>
-      {!rows.length ? <Empty>{mode === 'spend' ? 'No packaging purchases in the period.' : 'No packaging SKU bought from 2+ vendors at different rates in the period.'}</Empty> : rows.slice(0, TOP).map((r, i) => row(r, i === Math.min(rows.length, TOP) - 1))}
-      {rows.length > TOP && <ShowAll onClick={() => setFull(true)}>{viewAll(rows.length)}</ShowAll>}
-      <FullScreenList open={full} onClose={() => setFull(false)} title={mode === 'spend' ? 'Vendor spend' : '2+ vendors'} noun={mode === 'spend' ? 'vendors' : 'SKUs'} items={rows}
-        sorts={mode === 'spend' ? V_SORTS : MV_SORTS} initialSort={mode === 'spend' ? 'value' : 'extra'} tallChips
-        name={r => (mode === 'spend' ? r.vendor : r.sku)} searchText={r => (mode === 'spend' ? `${r.vendor} ${(r.names || []).join(' ')}` : `${r.sku} ${r.name || ''} ${r.vendors.map(v => v.vendor).join(' ')}`)}
-        renderRow={r => row(r, false)} />
-    </PCard>
-  )
-}
-export function VendorBody({ v }) {
-  return (
-    <>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>
-        <PTile label="Value" value={total(v.value)} /><PTile label="Share" value={pctOf(v.share)} /><PTile label="SKUs" value={v.skus.toLocaleString('en-IN')} sub={`${v.lines} lines`} />
-      </div>
-      <div style={{ fontSize: 12, fontWeight: 700, color: M.muted, textTransform: 'uppercase', letterSpacing: '.03em', margin: '14px 0 4px' }}>Booked in Tally as</div>
-      {(v.names || [v.vendor]).map((n, i, l) => <div key={n} style={{ fontSize: 14, padding: '10px 0', borderBottom: i === l.length - 1 ? 'none' : `1px solid ${M.line}` }}>{n}</div>)}
-      {v.names?.length > 1 && <div style={{ fontSize: 12.5, color: M.muted, marginTop: 8 }}>Shown as one vendor on this tab (display only). The ledger lines keep the name as booked.</div>}
-    </>
   )
 }

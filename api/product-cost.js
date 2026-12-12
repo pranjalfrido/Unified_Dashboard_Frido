@@ -5,7 +5,7 @@ import { getBQ } from './_bq.js'
 import { computeDomestic, detailFor, addMonths } from './_productCostCalc.js'
 import { computeImport, detailImport, computeOverall, detailOverall } from './_importCostCalc.js'
 import { kpis, composition, srcRangeOf, boughtByMonth } from '../src/pnl/productCostViews.js'
-import { computePackagingTab, detailPackaging, pkgGapsOf, PKG_GAP_KEYS, boughtUsedWindow, highShareOf } from './_packagingTab.js'
+import { computePackagingTab, detailPackaging, pkgGapsOf, PKG_GAP_KEYS, boughtUsedWindow, highShareOf, pickerEndMonth } from './_packagingTab.js'
 import { pcSpecsFor, PC_SOURCES } from './_permissionMap.js'
 import { REVIEW_KEY, REVIEW_ACTIONS, adjFrom, liveLineKeys, buildQueue, buildPkgQueue, PKG_PREFIX, snapshotOf, diffSnapshot, validateAdjustment, reviewStore, prevMonth } from './_pcReview.js'
 
@@ -241,7 +241,7 @@ const SOURCES = ['domestic', 'import', 'overall', 'inhouse', 'packaging']
 // The calculation for one request, given a Supabase client to read with (the handler passes the caller's own login).
 // The drill-down (action 'detail') reuses the cached calculation. Review & sign-off: `store` (api/_pcReview.js
 // reviewStore, service role) holds the adjustments / approvals / sign-offs; `user` is who acts.
-export async function runProductCost(body, sb, { isAdmin = true, isReviewer = isAdmin, user = null, store = null } = {}) {
+export async function runProductCost(body, sb, { isAdmin = true, isReviewer = isAdmin, user = null, store = null, now = new Date() } = {}) {
   const { startMonth = '2026-04', source = 'domestic', action } = body || {}
   let { endMonth } = body || {}
   if (!SOURCES.includes(source)) return { status: 400, json: { error: `source must be one of ${SOURCES.join(', ')}` } }
@@ -263,10 +263,13 @@ export async function runProductCost(body, sb, { isAdmin = true, isReviewer = is
   const domRaw = source !== 'import' || both ? await cached('domRaw', () => loadDomesticRaw(sb)) : null
   const impRaw = source !== 'domestic' || both ? await cached('impRaw', () => loadImportRaw(sb)) : null
   // Packaging builds on the Overall calculation (goods rate per SKU, the copied Data health lists); its rows are not sent.
-  if (source === 'packaging' && action && !['gaps', 'pkgDetail', 'review', 'approve'].includes(action)) return { status: 400, json: { error: 'Packaging: summary, gaps, pkgDetail, review and approve only' } }
+  if (source === 'packaging' && action && !['gaps', 'pkgDetail', 'pkgRows', 'review', 'approve'].includes(action)) return { status: 400, json: { error: 'Packaging: summary, gaps, pkgDetail, pkgRows, review and approve only' } }
   const calcSource = source === 'packaging' ? 'overall' : source
   const domFor = (s, e, current) => computeDomestic({ ...shared, domesticRaw: domRaw, current, startMonth: s, endMonth: e, fixAt: PARSER_DATE_FIX_AT, adj })
   const impFor = (s, e, current) => computeImport({ ...shared, importRaw: impRaw, current, startMonth: s, endMonth: e, fixAt: PARSER_DATE_FIX_AT, adj })
+  // Packaging (Suraj, 12 Dec): the range the shared month picker gives (to the calendar month before today), not capped at
+  // Overall's latest complete month; months with no packaging data / a partial last month are said so on the cards.
+  if (source === 'packaging' && !okMonth(endMonth)) endMonth = pickerEndMonth(now)
   if (!okMonth(endMonth)) {
     // Default end: the latest COMPLETE month of purchase data (dates corrected). A month whose data stops before
     // month-end is partial and only shown when picked. Overall: the earlier of the two sources.
@@ -300,7 +303,7 @@ export async function runProductCost(body, sb, { isAdmin = true, isReviewer = is
   const pkgTabBuild = (key, m, overallCalc, light) => cached(key, async () => {
     const win = light ? null : boughtUsedWindow(shared.packagingRaw, PARSER_DATE_FIX_AT)
     const salesWin = light ? null : await salesInWindow(win)
-    return computePackagingTab({ ...shared, startMonth, endMonth: m, fixAt: PARSER_DATE_FIX_AT, adj, overallRows: overallCalc ? overallCalc.rows.filter(r => r.m === m) : [], win, salesWin })
+    return computePackagingTab({ ...shared, startMonth, endMonth: m, fixAt: PARSER_DATE_FIX_AT, adj, overallRows: overallCalc ? overallCalc.rows.filter(r => r.m === m) : [], overallPrevRows: overallCalc ? overallCalc.rows.filter(r => r.m === prevMonth(m)) : [], overallAllRows: overallCalc ? overallCalc.rows : [], win, salesWin })
   })
   // Sign-off option B (Suraj, 11 Dec): open packaging "to review" items count in the month's sign-off — only while the
   // month is not signed off (a signed month stays signed; nothing is re-opened). 0 when there is no review store.
@@ -412,13 +415,15 @@ export async function runProductCost(body, sb, { isAdmin = true, isReviewer = is
 async function packagingRun({ body, action, calc, shared, endMonth, adjRows, adjError, domRaw, isAdmin, isReviewer, user, store, pkgTabFor }) {
   const g = pkgGapsOf(calc.gaps)
   const month = body?.month || endMonth
-  if ((action === 'pkgDetail' || action === 'review' || action === 'approve') && (!okMonth(month) || !calc.range.includes(month))) return { status: 400, json: { error: 'month must be inside the range' } }
+  if ((action === 'pkgDetail' || action === 'pkgRows' || action === 'review' || action === 'approve') && (!okMonth(month) || !calc.range.includes(month))) return { status: 400, json: { error: 'month must be inside the range' } }
   // The month's own figures (rates, queue) for review / approve / drill-down; the summary uses the end month.
   const pk = await pkgTabFor(action && action !== 'gaps' ? month : endMonth, calc)
   // Data health on this tab: "Packaging over 30% of goods" counted like Cost by product (end month, Overall goods rate),
   // so the card and the table give the same number. Overall / Domestic keep their own list.
   const gh = { ...g, ...(g.pkgHighShare ? { pkgHighShare: highShareOf(pk) } : {}) }
   if (action === 'gaps') return { status: 200, json: cleanNames({ gaps: gh }) }
+  // The cost explorer's month (one month's materials: value / qty bought, rate vs the month before).
+  if (action === 'pkgRows') return { status: 200, json: cleanNames({ month, materials: pk.materials }) }
   if (action === 'pkgDetail') {
     if (!body?.sku) return { status: 400, json: { error: 'sku required' } }
     return { status: 200, json: cleanNames(detailPackaging(pk, String(body.sku), month)) }

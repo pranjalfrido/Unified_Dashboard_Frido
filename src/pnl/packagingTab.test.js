@@ -19,20 +19,52 @@ beforeAll(async () => {
 })
 
 describe('Packaging summary', () => {
-  it('spend = packaging ledger Purchase lines in the period, less the debit-note re-booking (listed)', async () => {
+  it('spend: KPI = the end month (vs the month before); range total = every ledger Purchase line less the debit-note re-booking (listed)', async () => {
     const d = await call({})
-    expect(d.kpis.ledgerTotal).toBe(3000 + 2000 + 2500 + 2000 + 500 + 100)
-    expect(d.kpis.leftOutValue).toBe(500)
+    expect(d.kpis.range).toMatchObject({ ledgerTotal: 3000 + 2000 + 2500 + 2000 + 500 + 100, leftOutValue: 500, spend: 9600, spendUnmapped: 100 })
     expect(d.leftOut).toEqual([expect.objectContaining({ why: 'Re-books a debit note', voucher: 'RB1', value: 500 })])
-    expect(d.kpis.spend).toBe(9600)
-    expect(d.kpis.spendUnmapped).toBe(100) // the tape, mapped to no packaging SKU
+    // June (end month): 2000 + 2500 + 500 (re-booking, left out) + 100 (tape, not mapped); May: 3000 + 2000.
+    expect(d.kpis).toMatchObject({ ledgerTotal: 5100, leftOutValue: 500, spend: 4600, spendUnmapped: 100, spendPrev: 5000, skusBought: 1, skusBoughtPrev: 2 })
+    expect(d.series.map(x => x.spend)).toEqual([5000, 4600])
+    expect(d.series.reduce((a, x) => a + x.spend, 0)).toBe(d.kpis.range.spend)
+    // Each month's split adds up to its spend (by type + not in any BOM + not mapped; by vendor).
+    for (const x of d.spendByMonth) {
+      expect(Object.values(x.byType).reduce((a, v) => a + v, 0) + x.noBom + x.unmapped).toBeCloseTo(x.spend, 2)
+      expect(Object.values(x.byVendor).reduce((a, v) => a + v, 0)).toBeCloseTo(x.spend, 2)
+    }
+  })
+  it('period: the picker range, not capped; months with no purchases / a partial end month are listed', async () => {
+    const now = new Date('2026-07-03T10:00:00Z')
+    const d = (await run({ source: 'packaging', startMonth: '2026-04' }, client, { ...admin, store, now })).json
+    expect(d.endMonth).toBe('2026-06') // calendar month before today (IST)
+    expect(d.range).toEqual(['2026-04', '2026-05', '2026-06'])
+    expect(d.monthCover).toEqual([
+      { m: '2026-04', lines: 0, noData: true, partial: false },
+      { m: '2026-05', lines: 2, noData: false, partial: false },
+      { m: '2026-06', lines: 4, noData: false, partial: true, lastDate: '2026-06-25' },
+    ])
+    // A picked range is used exactly.
+    const p = (await run({ source: 'packaging', startMonth: '2026-05', endMonth: '2026-05' }, client, { ...admin, store, now })).json
+    expect([p.startMonth, p.endMonth]).toEqual(['2026-05', '2026-05'])
+    // Other tabs keep their own default end month (latest complete month of their data).
+    const o = (await run({ source: 'overall', startMonth: '2026-04' }, client, { ...admin, store, now })).json
+    expect(o.endMonth).not.toBe(undefined)
+  })
+  it('explorer month: pkgRows returns that month materials (value bought in it, rate vs the month before)', async () => {
+    const r = await call({ action: 'pkgRows', month: '2026-05' })
+    const m = Object.fromEntries(r.materials.map(x => [x.k, x]))
+    expect(r.month).toBe('2026-05')
+    expect(m['FR-MAIL-PKG']).toMatchObject({ qty: 1000, value: 3000, rate: 3, rangeValue: 3000 })
+    expect(m['FR-HEEL-BOX-PKG']).toMatchObject({ qty: 200, value: 2000, rate: 10 })
   })
   it('materials: rate as Product Cost uses it (ledger weighted, carried, master) and % change', async () => {
     const d = await call({})
     const m = Object.fromEntries(d.materials.map(x => [x.k, x]))
-    expect(m['FR-MAIL-PKG']).toMatchObject({ rate: 4.5, prevRate: 3, chg: 0.5, src: 'ledger', qty: 2000, vendors: ['Pack One', 'Pack Two'], usedIn: 2 })
-    expect(m['FR-HEEL-BOX-PKG']).toMatchObject({ rate: 10, src: 'ledger', from: '2026-05', usedIn: 1 })
+    // Value / qty bought = the end month; range totals beside; vendors = the range; vendorsM = the end month.
+    expect(m['FR-MAIL-PKG']).toMatchObject({ rate: 4.5, prevRate: 3, chg: 0.5, src: 'ledger', qty: 1000, value: 4500, rangeQty: 2000, rangeValue: 7500, vendors: ['Pack One', 'Pack Two'], vendorsM: ['Pack Two', 'Pack One'], usedIn: 2, use60: 120 })
+    expect(m['FR-HEEL-BOX-PKG']).toMatchObject({ rate: 10, src: 'ledger', from: '2026-05', usedIn: 1, qty: 0, value: 0, rangeValue: 2000 })
     expect(m['FR-LABEL-PKG']).toMatchObject({ rate: 45, src: 'master', qty: 0, usedIn: 1 })
+    expect(d.kpis).toMatchObject({ moved: 1, perUnit: 45.3333, perUnitPrev: 43.8333 })
   })
   it('packaging ₹ / unit per product equals the Overall / Domestic / Import rows', async () => {
     const d = await call({})
@@ -71,8 +103,11 @@ describe('Packaging summary', () => {
   })
   it('vendors and same item from 2+ vendors at rates > 5% apart', async () => {
     const d = await call({})
-    expect(d.vendors.reduce((a, v) => a + v.value, 0)).toBeCloseTo(d.kpis.spend, 2)
-    expect(d.multiVendor[0]).toMatchObject({ k: 'FR-MAIL-PKG', flag: true })
+    // Range (as Domestic's Vendor savings / Vendor spend).
+    expect(d.vendors.reduce((a, v) => a + v.value, 0)).toBeCloseTo(d.kpis.range.spend, 2)
+    // Mailer: Pack One 1,500 @ 3.3333, Pack Two 500 @ 5 → 500 × 1.6667 = 833.35 above the lowest; ÷ 2 months.
+    expect(d.multiVendor[0]).toMatchObject({ k: 'FR-MAIL-PKG', flag: true, extra: 833.35, saving: 416.68 })
+    expect(d.multiVendor[0].vendors.map(v => [v.vendor, v.gapPct])).toEqual([['Pack One', 0], ['Pack Two', 0.5]])
   })
   it('vendor names differing only by suffix / spacing / case / Pvt-Ltd are one vendor (display only)', async () => {
     const { vendorKey, vendorGroups } = await import('../../api/_packagingTab.js')
@@ -98,7 +133,7 @@ describe('Packaging summary', () => {
     const member = await call({}, { isAdmin: false, isReviewer: false, store: null })
     expect(member).toMatchObject({ gapsHidden: true, gapCards: [] })
   })
-  it('only summary, gaps, pkgDetail, review and approve are served for packaging', async () => {
+  it('only summary, gaps, pkgDetail, pkgRows, review and approve are served for packaging', async () => {
     expect((await run({ source: 'packaging', action: 'rows', month: '2026-06', startMonth: '2026-05', endMonth: '2026-06' }, client, admin)).status).toBe(400)
   })
   it('drill-down: purchase lines, rate history, products using it', async () => {

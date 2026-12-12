@@ -1,12 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
+import { authFetch } from '../authFetch.js'
 import { useProductCost } from './useProductCost.js'
 import { usePcReview } from './usePcReview.js'
+import { monthLabel } from './productCostViews.js'
 import { total, fmtDate } from './productCostFmt.js'
-import { filterMaterials, filterProducts, bySubcategory, moversOf, packagingWorkbook } from './packagingViews.js'
+import { filterMaterials, filterProducts, bySubcategory, moversOf, packagingWorkbook, PKG_QUICK, covOfMonth } from './packagingViews.js'
 
-// Product Cost → Packaging tab: page state shared by the laptop and phone views (data, review, filters, drill-down,
-// Data health card, Excel). Display only.
+// Product Cost → Packaging tab: page state shared by the laptop and phone views (data, review, filters, the cost
+// explorer's month + chip, drill-down, Data health card, Excel). Display only.
+const API = import.meta.env.VITE_API_URL || ''
+const post = body => authFetch(`${API}/api/product-cost`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  .then(r => r.json().then(j => (r.ok ? j : Promise.reject(new Error(j.error || `HTTP ${r.status}`)))))
+
 export function usePkgPage(range, onEnd) {
   const { d, loading, error, loadGaps, gapsError, reload } = useProductCost('packaging', range)
   const rv = usePcReview({ source: 'packaging', d, reload })
@@ -14,9 +20,26 @@ export function usePkgPage(range, onEnd) {
   const [view, setView] = useState('sub') // cost by product: 'sub' | 'sku'
   const [sel, setSel] = useState(null) // packaging SKU key open in the drill-down
   const [gap, setGap] = useState(null) // Data health card open
+  const [chip, setChip] = useState('all') // cost explorer quick filter
+  const [buChip, setBuChip] = useState('all') // Bought vs used group
+  // Cost explorer month (default: the end month). Other months' materials are fetched when picked.
+  const [pick, setPick] = useState(null)
+  const month = d && pick && d.range.includes(pick) ? pick : d?.endMonth || null
+  const [byMonth, setByMonth] = useState({})
+  const key = d ? `${d.startMonth}|${d.endMonth}|${d.loadedAt}` : ''
+  const mk = `${key}|${month}` // cached per summary load and month
+  useEffect(() => {
+    if (!d || !month || month === d.endMonth || byMonth[mk]) return
+    let live = true
+    post({ source: 'packaging', startMonth: d.startMonth, endMonth: d.endMonth, action: 'pkgRows', month })
+      .then(r => live && setByMonth(b => ({ ...b, [mk]: r.materials })), e => live && setByMonth(b => ({ ...b, [mk]: { error: e.message } })))
+    return () => { live = false }
+  }, [d, month, mk, byMonth])
   useEffect(() => { if (d?.endMonth) onEnd?.(d.endMonth) }, [d?.endMonth, onEnd])
   const setFilter = (k, v) => setF(x => ({ ...x, [k]: v }))
   const filtered = f.type.length > 0 || f.vendor.length > 0 || !!f.search.trim()
+  const monthMats = !d ? null : month === d.endMonth ? d.materials : Array.isArray(byMonth[mk]) ? byMonth[mk] : null
+  const monthError = byMonth[mk]?.error || null
   const x = useMemo(() => {
     if (!d?.materials) return null
     const matBy = new Map(d.materials.map(m => [m.k, m]))
@@ -26,14 +49,21 @@ export function usePkgPage(range, onEnd) {
     const subRows = bySubcategory(products)
     const boughtUsed = keys ? d.boughtUsed.filter(b => keys.has(b.k)) : d.boughtUsed
     const vendors = f.vendor.length ? d.vendors.filter(v => f.vendor.includes(v.vendor)) : d.vendors
-    const multiVendor = keys ? d.multiVendor.filter(m => keys.has(m.k)) : d.multiVendor
-    return { matBy, materials, products, subRows, boughtUsed, vendors, multiVendor, movers: moversOf(materials) }
-  }, [d, f, filtered])
-  const exportAll = () => { if (!d || !x) return; XLSX.writeFile(packagingWorkbook({ d, view, ...x }), `product_cost_packaging_${d.startMonth}_${d.endMonth}${filtered ? '_filtered' : ''}.xlsx`) }
+    const multiVendor = (keys ? d.multiVendor.filter(m => keys.has(m.k)) : d.multiVendor).filter(m => m.saving > 0)
+    // The explorer: the picked month's materials, the page filters, then the quick chip.
+    const explorerAll = monthMats ? filterMaterials(monthMats, f) : []
+    const q = (PKG_QUICK.find(c => c[0] === chip) || PKG_QUICK[0])[2]
+    const explorer = explorerAll.filter(m => q(m, month))
+    const chipCounts = Object.fromEntries(PKG_QUICK.map(([k, , fn]) => [k, explorerAll.filter(m => fn(m, month)).length]))
+    return { matBy, materials, products, subRows, boughtUsed, vendors, multiVendor, movers: moversOf(materials), explorer, explorerAll, chipCounts }
+  }, [d, f, filtered, monthMats, chip, month])
+  const exportAll = () => { if (!d || !x) return; XLSX.writeFile(packagingWorkbook({ d, view, ...x, materials: x.explorerAll, month }), `product_cost_packaging_${d.startMonth}_${d.endMonth}${filtered ? '_filtered' : ''}.xlsx`) }
   const openGap = c => { loadGaps(); setGap(c) }
-  return { d, loading, error, rv, f, setFilter, clear: () => setF({ type: [], vendor: [], search: '' }), filtered, view, setView, sel, setSel, gap, setGap, openGap, gapsError, x, exportAll }
+  const monthOptions = d ? d.range.map(m => { const c = covOfMonth(d, m); return { id: m, label: `${monthLabel(m)}${c.noData ? ' · no data' : c.partial ? ' · partial' : ''}` } }) : []
+  const scrollTo = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  return { d, loading, error, rv, f, setFilter, clear: () => setF({ type: [], vendor: [], search: '' }), filtered, view, setView, sel, setSel, gap, setGap, openGap, gapsError, x, exportAll,
+    month, setMonth: setPick, monthLoading: !!d && !monthMats && !monthError, monthError, monthOptions, chip, setChip, buChip, setBuChip, scrollTo }
 }
-
 
 export const prevMonthOf = ym => { const [y, m] = ym.split('-').map(Number); const t = new Date(Date.UTC(y, m - 2, 1)); return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}` }
 const pct = v => (v == null ? '—' : `${(v * 100).toFixed(1)}%`)

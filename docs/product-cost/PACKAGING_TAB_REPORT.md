@@ -3,6 +3,101 @@
 Branch `feat/pc-packaging-tab` (worktree `C:/wt-pc-pkg`, from `origin/main` `e094e228`). **Not pushed, not merged.**
 Plan: [`PACKAGING_TAB_PLAN.md`](PACKAGING_TAB_PLAN.md).
 
+## Period rules + restyle to match Domestic (12 Dec 2026, branch `feat/pc-packaging-period`)
+
+Worktree `C:/wt-pc-pkg3`, from `main` `2761d1ff`. **Not pushed, not merged.** Both prompts are on this one branch,
+the restyle on top of the period rules (Suraj's note). All checks below ran on the 11 Dec snapshot + BigQuery fixture:
+no live BigQuery, no writes, mock review store.
+
+### Why Packaging showed Oct, not Nov
+Packaging used Overall's end month, and Overall stops at the latest month every source has complete (Oct, because
+import data ends 1 Nov). The packaging ledger runs to 30 Nov. Packaging now takes **exactly the picker range**: with
+no month picked, the end is the month before today (IST), so Apr–Nov on 12 Dec. There is no cap. A month with no
+packaging purchase lines says "no packaging purchases" on the card and in the month picker; a month whose last
+ledger date is before month-end says "partial · to <date>". Overall / Domestic / Import keep their own rule.
+
+### Window of every Packaging number, next to Domestic
+
+| Packaging | Window | Domestic equivalent (same window) |
+|---|---|---|
+| Tile **Packaging spend · Nov** | Nov ledger (Purchase lines, ex-GST, less left-out), ▲/▼ vs Oct; sub = **Apr–Nov range total**; sparkline = each month of the range | Purchase spend · Nov (vs prev, sparkline over range) |
+| Tile **Packaging / unit sold** | Nov rates × BOM qty, weighted by units sold in the last 60 days; vs Oct rates | COGS / unit vs Oct |
+| Tile **Packaging % of goods** | Same basis, ÷ goods rate; vs Oct (pts) | COGS % price (sales-weighted, 60 days) |
+| Tile **Packaging SKUs bought** | Nov, vs Oct; sub = **Apr–Nov: N of M** | SKUs costed |
+| Tile **Master-priced** | Nov: ₹ at master cost × 60-day use, vs Oct | Value mapped (end month) |
+| Tile **Rate moved · Nov** | SKUs whose rate changed Nov vs Oct | — (Domestic shows this in Cost movement) |
+| Review bar | Nov (end month), as before | Review · Nov |
+| Where packaging money goes | Each month of Apr–Nov; By type / By vendor (top 6 + others) + "Not in any BOM" + "Not mapped" | Where the money goes (each month of the range) |
+| Needs attention | Nov (end month); over-bought line uses the 60-day window | Needs attention · Nov |
+| Explorer: Qty bought, Value bought, Rate, vs prev, Rate source, Vendors, Last bought | The explorer's month (default Nov; month picker, as Domestic) vs the month before | SKU cost explorer (month picker) |
+| Explorer: Used in, Used 60d | BOM today; BOM qty × units sold in the last 60 days | Sales 60d |
+| Explorer: **Range total** (on by default) | Apr–Nov value bought | — (kept from the period-rules prompt) |
+| Rate movement | Nov vs Oct; ₹ / month = change × units used a month | Cost movement · Nov vs Oct |
+| Vendor savings (+ its Vendor spend tab) | Apr–Nov, saving ÷ 8 months | Vendor savings · Apr–Nov |
+| Packaging cost by product | Nov rates, 60-day units (identical ₹ / unit to Overall / Domestic / Import) | — |
+| Bought vs used | Its own 60 days ending at the last packaging-ledger date (stated on the card) | — |
+| Data health | All uploaded months (unchanged) | Data health |
+| Excel | Each sheet's row 1 states its window, row 2 the month cover; data from row 4. Cost explorer sheet also has Apr–Nov qty / value | Excel |
+
+The range total appears only on the Spend and SKUs-bought tiles, the explorer's Range total column, and Vendor
+savings, which is where Domestic shows range figures.
+
+### Restyle (Domestic's own components, not copies)
+Desktop: `KpiTiles` (6) → `ReviewBar` → `DRow` 2fr/1fr [`StackBars` + `DLegend` + `Seg` | `AttentionCard`] →
+explorer in the `SkuTable` pattern (Type / SKU, Expand all, month `Dropdown`, Columns ▾ saved per browser, chips,
+sticky header + total row; a row opens the read-only drawer) → `DRow` [Rate movement (`MovementList` style, Type / SKU,
+Increases / Decreases) | `VendorSavings`] → `DRow` [Cost by product | Bought vs used + chips] → `DataHealth`.
+Clicking an attention line sets an explorer chip and scrolls to it.
+The separate Vendor spend table is removed. Its content is now in "By vendor" (money chart) and in Vendor savings →
+Vendor spend tab (names that differ only by suffix or case are shown once, with the spellings).
+`VendorSavings` got two optional props (`levels`, `groupNoun`) so it can say "Type" and "types". Domestic passes
+neither, and its render and numbers are unchanged (parity below).
+Phone: the same order as Domestic phone: compact review row → trend card with 6 tiles → Needs attention (View all) →
+explorer row cards (chips, range total on each row) → Rate movement → Vendor savings → Cost by product → Bought vs used
+→ Data health mini cards.
+
+### Checks (snapshot, `now` = 12 Dec 2026 → Apr–Nov, end Nov)
+| Check | Result |
+|---|---|
+| Nov KPI vs Nov ledger | ledger ₹2,27,58,940 (257 lines), left out ₹0 → tile ₹2,27,58,940 ✔ |
+| Oct (the "vs" month) | ledger ₹4,63,16,829.70 → ₹4,63,16,829.70 ✔ (Nov −50.9%) |
+| Range total vs ledger | ledger ₹23,68,36,800.93 (2,991 lines) − left out ₹2,17,490 (Jul, 2 lines) = ₹23,66,19,310.93 = tile ✔ (same as main's Apr–Nov spend) |
+| Each month Apr–Nov | ledger − left-out = chart bar, all 8 ✔; type / vendor / no-BOM splits add up to each bar (residual 0) |
+| Not counted as spend | Debit Note −₹9,36,290; Purchase lines with qty ≤ 0 ₹42,000 (as before) |
+| Packaging ₹/unit vs other tabs | Domestic Nov 1,742 SKUs, Domestic Oct 1,733, Import Oct 160, Overall Oct 1,892: **0 mismatches** |
+| Overall / Domestic / Import / In-house | summary, rows, gaps **identical** to main (`parity.mjs`) |
+| Review queue + sign-off counts Sep / Oct / Nov | **identical** to main (`rq.mjs`) |
+| Tests | full suite 384 / 384 (32 files); packaging server 22, UI 9 (laptop 1366/1920, phone 390/360) |
+| Build / lint | build OK; ESLint 74 findings = main, none new |
+| Permissions / NavAI | `check-permissions` ALL PASS (52); `test-navai-access` and connector `test-page-access` all pass |
+
+New server action `pkgRows` (explorer month other than the end month) sits behind the same packaging permission and
+month check as the other packaging actions; a test covers the whitelist.
+
+### Notes for Suraj
+1. **Nov looks incomplete.** 257 Nov purchase lines vs 390–483 a month Jun–Oct, so the Nov spend (−50.9%) is probably
+   bookings not yet entered. The ledger's last date is 30 Nov, so the tab cannot mark it partial.
+2. **Explorer total ≠ Spend tile.** Explorer ₹2.08 Cr = mapped lines only; tile ₹2.28 Cr includes ₹19.6 L of Tally names
+   not mapped to a packaging SKU (shown in "Not mapped" and Data health). Domestic's table works the same way.
+3. **Vendor savings ₹13.4 L / month is inflated by small cheap lots.** The top 3 lines (₹9.7 L of it) each have one small
+   lot at a far lower rate: FR-UCWSC-PKG 1,950 at ₹19.59 vs Best Pack 99,100 at ₹49.88; FR-UCBU-PKG 950 at ₹20.00 vs
+   ₹44.38; FR-OLSC-POUCH-PKG 2,000 at ₹19.00 vs 19,800 at ₹120.00. These are likely different items or sizes under one
+   code. Worth a mapping check before anyone quotes the saving.
+4. **"Asul Mg" (₹12.9 L) and "Asul Mg Creative Private Limited" (₹1.72 Cr) are not merged.** The grouping only joins
+   names that differ by suffix, case or spacing. If they are one vendor, the fix is in the vendor name in Tally or a
+   small alias list.
+5. The phone Vendor savings "View all" text still says "sub-categories" in one place. That text belongs to Domestic's
+   phone component, and I left it alone so Domestic stays identical.
+
+### Screenshots (`docs/product-cost/packaging-tab/period-restyle-1212/`, Domestic left, Packaging right)
+`side-1920-{1..4}.jpg`, `side-1366-{1..6}.jpg`, `side-390-{1..8}.jpg`, `side-360-{1,2}.jpg`, `side-430-{1,2}.jpg`.
+Full-size PNGs are in `C:/wt-pc-pkg-data/shots-side`.
+
+### NavAI
+Nothing to update. NavAI has no Product Cost tool, and the Overall / Domestic / Import numbers are identical.
+(`ENDPOINT_MAP.md` line 158 lists the Product Cost keys without `packaging`. That predates this branch: it is only
+wording, so add it the next time the connector is redeployed.) No canary redeploy is needed for this branch.
+
 ## Fixes + phone redesign after PR #145 (12 Dec 2026)
 Branch `fix/pc-packaging-phone` (worktree `C:/wt-pc-pkg2`, from `origin/main` `89d8f13a`). **Not pushed, not merged.**
 No BigQuery reads, no Supabase reads or writes, no test users: everything below runs on the 11 Dec snapshot, the 3 Dec

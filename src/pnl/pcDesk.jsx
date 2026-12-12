@@ -597,7 +597,7 @@ export function MovementList({ rows, skus, month, partial, onRow }) {
 // Vendor savings (item 16): Sub-category · SKU (default Sub-category). ₹ total as the headline. Sub-category rows: saving
 // at the best rate summed over its SKUs, best vendor by ₹ saving, rate range (savingsBySub); a row opens its SKUs. The
 // drawer has the full list at the selected level and the Vendor spend tab.
-export function VendorSavings({ id, list = [], skus = {}, vendors = [], single, singleTop = [], rangeLabel, title = 'Vendor savings' }) {
+export function VendorSavings({ id, list = [], skus = {}, vendors = [], single, singleTop = [], rangeLabel, title = 'Vendor savings', levels = LEVELS, groupNoun = 'sub-categories' }) {
   const [level, setLevel] = useState('sub')
   const [open, setOpen] = useState(null) // null | 'save' | 'spend' | { sub }
   const [exp, setExp] = useState(null)
@@ -625,11 +625,11 @@ export function VendorSavings({ id, list = [], skus = {}, vendors = [], single, 
   return (
     <>
       <DCard id={id} title={title}
-        note={`${list.length.toLocaleString('en-IN')} SKUs bought from 2+ vendors${level === 'sub' ? ` in ${bySub.length.toLocaleString('en-IN')} sub-categories` : ''} · saving if every unit had been bought at the best rate, ${rangeLabel}`}
-        action={<div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><Seg value={level} onChange={setLevel} options={LEVELS} /><span style={{ ...F(700, 18, TK.display), ...NUM, color: TK.good }}>{total(sum)}</span></div>}>
+        note={`${list.length.toLocaleString('en-IN')} SKUs bought from 2+ vendors${level === 'sub' ? ` in ${bySub.length.toLocaleString('en-IN')} ${groupNoun}` : ''} · saving if every unit had been bought at the best rate, ${rangeLabel}`}
+        action={<div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><Seg value={level} onChange={setLevel} options={levels} /><span style={{ ...F(700, 18, TK.display), ...NUM, color: TK.good }}>{total(sum)}</span></div>}>
         <ProgList className="pc-list pc-vendors" items={items} render={line} resetKey={`${level}|${items.length}`} empty="No SKU was bought from more than one vendor." />
         <div style={{ display: 'flex', gap: 16 }}>
-          {items.length > 0 && <button type="button" onClick={() => setOpen('save')} style={allLink}>Show all {items.length.toLocaleString('en-IN')} {level === 'sub' ? 'sub-categories' : 'SKUs'}</button>}
+          {items.length > 0 && <button type="button" onClick={() => setOpen('save')} style={allLink}>Show all {items.length.toLocaleString('en-IN')} {level === 'sub' ? groupNoun : 'SKUs'}</button>}
           <button type="button" onClick={() => setOpen('spend')} style={allLink}>Vendor spend</button>
         </div>
       </DCard>
@@ -637,7 +637,7 @@ export function VendorSavings({ id, list = [], skus = {}, vendors = [], single, 
         {sub ? <ProgList className="pc-list-all" items={sub.items} render={x => skuLine(x, true)} maxHeight={drawerList} resetKey={sub.key} /> : <>
           <div style={{ marginBottom: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <Seg value={open === 'spend' ? 'spend' : 'save'} onChange={setOpen} options={[['save', `Savings at best rate · ${total(sum)}`], ['spend', 'Vendor spend']]} />
-            {open === 'save' && <Seg value={level} onChange={setLevel} options={LEVELS} />}
+            {open === 'save' && <Seg value={level} onChange={setLevel} options={levels} />}
           </div>
           {open === 'save' && <ProgList className="pc-list-all" items={items} render={level === 'sub' ? subLine : x => skuLine(x, true)} maxHeight={drawerList} resetKey={level} />}
           {open === 'spend' && <VendorSpend vendors={vendors} single={single} singleTop={singleTop} skus={skus} />}

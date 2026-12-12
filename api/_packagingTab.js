@@ -17,9 +17,38 @@ export function boughtUsedWindow(packagingRaw, fixAt = null) {
   return to ? { from: addDays(to, -(BU_DAYS - 1)), to } : null
 }
 
+// Default end month (Suraj, 12 Dec): the range the shared month picker gives every tab — the calendar month before today
+// (IST) — not capped at a "latest complete month". A month with no packaging purchases, or a partial last month, is said
+// so on the cards (monthCover).
+export function pickerEndMonth(now = new Date()) {
+  const t = new Date(now.getTime() + 5.5 * 3600e3)
+  return addMonths(`${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}`, -1)
+}
+// Per month of the range: purchase lines, and the coverage rule Domestic / Import use (last corrected date in the ledger,
+// any voucher type: its month is partial when the data stops before month-end; later months have no data at all).
+const monthEndOf = ym => addDays(`${addMonths(ym, 1)}-01`, -1)
+export function packagingCoverage(packagingRaw, range = [], fixAt = null) {
+  let last = null
+  const lines = new Map()
+  for (const r of packagingRaw) {
+    const d = correctedDate(r.date, r.inserted_at, fixAt)
+    if (!d) continue
+    if (!last || d > last) last = d
+    if (isPurchase(r)) { const m = monthOf(d); lines.set(m, (lines.get(m) || 0) + 1) }
+  }
+  const lastM = last ? monthOf(last) : null
+  const months = range.map(m => {
+    const n = lines.get(m) || 0
+    if (!last || m > lastM) return { m, lines: 0, noData: true, partial: true, lastDate: last }
+    if (m === lastM && last < monthEndOf(m)) return { m, lines: n, noData: n === 0, partial: true, lastDate: last }
+    return { m, lines: n, noData: n === 0, partial: false }
+  })
+  return { lastDataDate: last, latestDataMonth: lastM, latestCompleteMonth: last ? (last < monthEndOf(lastM) ? addMonths(lastM, -1) : lastM) : null, months }
+}
+
 const r2 = x => (x == null || !Number.isFinite(x) ? null : Math.round(x * 100) / 100)
 const r4 = x => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10000) / 10000)
-const isPurchase = r => String(r.voucher_type || '').trim() === 'Purchase' && Number(r.quantity) > 0 && Number.isFinite(Number(r.line_item_gross_total_exc_gst))
+function isPurchase(r) { return String(r.voucher_type || '').trim() === 'Purchase' && Number(r.quantity) > 0 && Number.isFinite(Number(r.line_item_gross_total_exc_gst)) }
 // Rate source as shown: a ledger rate (this month or carried) → 'ledger'; the master's cost → 'master'; else as is.
 const srcOf = basis => (basis === 'ledger' || basis === 'carried' ? 'ledger' : basis)
 export const HIGH_SHARE = 0.3
@@ -44,10 +73,14 @@ export function vendorGroups(entries) {
   return new Map([...by].map(([k, g]) => { const names = [...g].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([n]) => n); return [k, { name: names[0], names }] }))
 }
 
-// overallRows: the Overall calculation's rows for endMonth (goods-equivalent rate per SKU, and its packaging ₹ to cross-check).
+// overallRows / overallPrevRows: the Overall calculation's rows for endMonth and the month before (goods-equivalent rate
+// per SKU) — "% of goods" and its "vs previous month".
 // salesWin: Map(SKU key → { qty, revenue }) of units sold inside win (the bought-vs-used window), or null when they could
 // not be loaded (the section then says so; nothing else depends on it).
-export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, itemMaster, sales60, startMonth, endMonth, fixAt = null, adj = null, overallRows = [], win = null, salesWin = null }) {
+// Windows (Suraj, 12 Dec — same as Overall / Domestic / Import): KPIs, Materials value / qty, Vendor spend and "same item,
+// 2+ vendors" = the END month (vs the month before), each with the range total next to it; Rate movement = end vs previous
+// month; Cost by product / Review / sign-off = end month; Bought vs used = its own 60 days to the last ledger date.
+export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, itemMaster, sales60, startMonth, endMonth, fixAt = null, adj = null, overallRows = [], overallPrevRows = [], overallAllRows = [], win = null, salesWin = null }) {
   const pkgMasterByKey = new Map(pkgMaster.map(p => [skuKey(p.packaging_sku), p]))
   const resolver = buildResolver(mapping, new Set(pkgMasterByKey.keys()))
   const pkg = prepareLines(packagingRaw, resolver, 'packaging', fixAt, { reviewExclude: adj?.exclude })
@@ -56,33 +89,33 @@ export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, ite
   const lastMonth = [endMonth, ...pkg.lines.map(l => l.month)].sort().at(-1)
   const { bomByKey, packagingFor, pkgCost, pkgSeries } = packagingContext({ pkgLines: pkg.lines, pkgMasterByKey, bom, lastMonth, overrides: adj?.packaging })
   const prevM = addMonths(endMonth, -1)
+  const cover = packagingCoverage(packagingRaw, range, fixAt)
 
-  // ── Spend: every Purchase line in the period (mapped or not), less what the rules leave out (listed) ──
-  let ledgerTotal = 0, lines = 0
+  // ── Spend: every Purchase line (mapped or not), less what the rules leave out (listed), per month ──
+  const add = (map, m, f, v) => { const e = map.get(m) || {}; e[f] = (e[f] || 0) + v; map.set(m, e) }
+  const ledgerBy = new Map()
   for (const r of packagingRaw) {
     if (!isPurchase(r)) continue
     const m = monthOf(correctedDate(r.date, r.inserted_at, fixAt))
-    if (!inRange(m)) continue
-    ledgerTotal += Number(r.line_item_gross_total_exc_gst); lines += 1
+    add(ledgerBy, m, 'value', Number(r.line_item_gross_total_exc_gst)); add(ledgerBy, m, 'lines', 1)
   }
-  const leftOut = [...pkg.reversals.map(x => ({ why: 'Re-books a debit note', ...x })), ...pkg.reviewExcluded.map(x => ({ why: 'Excluded in review', ...x }))].filter(x => inRange(monthOf(x.date)))
-  const leftOutValue = leftOut.reduce((a, x) => a + x.value, 0)
-  const mappedLines = pkg.lines.filter(l => inRange(l.month))
-  const mappedValue = mappedLines.reduce((a, l) => a + l.value, 0)
-  const spend = ledgerTotal - leftOutValue
-  const spendByMonth = range.map(m => {
-    const mp = mappedLines.filter(l => l.month === m).reduce((a, l) => a + l.value, 0)
-    let all = 0
-    for (const r of packagingRaw) if (isPurchase(r) && monthOf(correctedDate(r.date, r.inserted_at, fixAt)) === m) all += Number(r.line_item_gross_total_exc_gst)
-    const lo = leftOut.filter(x => monthOf(x.date) === m).reduce((a, x) => a + x.value, 0)
-    return { m, mapped: r2(mp), unmapped: r2(all - lo - mp), leftOut: r2(lo) }
-  })
+  const leftOutAll = [...pkg.reversals.map(x => ({ why: 'Re-books a debit note', ...x })), ...pkg.reviewExcluded.map(x => ({ why: 'Excluded in review', ...x }))]
+  for (const x of leftOutAll) { add(ledgerBy, monthOf(x.date), 'lo', x.value); add(ledgerBy, monthOf(x.date), 'loLines', 1) }
+  for (const l of pkg.lines) add(ledgerBy, l.month, 'mapped', l.value)
+  const leftOut = leftOutAll.filter(x => inRange(monthOf(x.date)))
+  const spendOf = ms => {
+    const s = f => ms.reduce((a, m) => a + (ledgerBy.get(m)?.[f] || 0), 0)
+    const led = s('value'), lo = s('lo'), mp = s('mapped')
+    return { ledgerTotal: led, ledgerLines: s('lines'), leftOutValue: lo, leftOutLines: s('loLines'), spend: led - lo, mapped: mp, unmapped: led - lo - mp }
+  }
+  const W = { end: spendOf([endMonth]), prev: spendOf([prevM]), range: spendOf(range) }
+  const spendByMonth = range.map(m => { const w = spendOf([m]); return { m, mapped: r2(w.mapped), unmapped: r2(w.unmapped), leftOut: r2(w.leftOutValue) } })
 
   const vg = vendorGroups(packagingRaw.filter(isPurchase).map(r => [r.vendor_name, r.line_item_gross_total_exc_gst]))
   const vName = v => vg.get(vendorKey(v))?.name || String(v || '').trim() || '(no vendor)'
   const vNames = v => vg.get(vendorKey(v))?.names || [vName(v)]
 
-  // ── Materials: one row per packaging SKU (master + anything bought) ──
+  // ── Materials: one row per packaging SKU (master + anything bought). Value / qty = end month; range totals beside ──
   const usedBy = new Map() // pkg key → Set(product code)
   for (const [code, ls] of bomByKey) for (const l of ls) { if (!usedBy.has(l.pkgKey)) usedBy.set(l.pkgKey, new Set()); usedBy.get(l.pkgKey).add(code) }
   const byKeyLines = new Map()
@@ -92,8 +125,8 @@ export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, ite
   for (const k of keys) {
     const pm = pkgMasterByKey.get(k)
     const all = byKeyLines.get(k) || []
-    const per = all.filter(l => inRange(l.month))
-    const qty = per.reduce((a, l) => a + l.qty, 0), value = per.reduce((a, l) => a + l.value, 0)
+    const per = all.filter(l => inRange(l.month)), endL = per.filter(l => l.month === endMonth)
+    const sum = (ls, f) => ls.reduce((a, l) => a + l[f], 0)
     const cur = pkgCost(k, endMonth), prev = pkgCost(k, prevM)
     const vend = new Map()
     for (const l of per) { const n = vName(l.vendor), v = vend.get(n) || { qty: 0, value: 0 }; v.qty += l.qty; v.value += l.value; vend.set(n, v) }
@@ -104,20 +137,24 @@ export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, ite
     let use60 = 0
     for (const code of used || []) { const u = sales60.get(code)?.qty || 0; if (u) for (const l of bomByKey.get(code)) if (l.pkgKey === k) use60 += u * l.qty }
     materials.push({ k, sku: pm?.packaging_sku || all[0]?.sku || k, type: pm?.packaging_type || null, name: pm?.packaging_name || all[0]?.name || null, inMaster: !!pm,
-      qty: r2(qty), value: r2(value), rate: r4(cur.cost), prevRate: r4(prev.cost), chg: cur.cost != null && prev.cost > 0 ? r4(cur.cost / prev.cost - 1) : null,
+      qty: r2(sum(endL, 'qty')), value: r2(sum(endL, 'value')), rangeQty: r2(sum(per, 'qty')), rangeValue: r2(sum(per, 'value')),
+      rate: r4(cur.cost), prevRate: r4(prev.cost), chg: cur.cost != null && prev.cost > 0 ? r4(cur.cost / prev.cost - 1) : null,
       src: srcOf(cur.basis), from: cur.from || null, vendors: [...vend].sort((a, b) => b[1].value - a[1].value).map(([v]) => v), lastBought, usedIn: used ? used.size : 0,
-      unit: per.map(l => l.unit).filter(Boolean).at(-1) || null, useMonth: r2(use60 / 2) })
+      unit: per.map(l => l.unit).filter(Boolean).at(-1) || null, useMonth: r2(use60 / 2), use60: r2(use60),
+      // Vendors in the end month (the explorer's month), most value first.
+      vendorsM: [...endL.reduce((mp, l) => mp.set(vName(l.vendor), (mp.get(vName(l.vendor)) || 0) + l.value), new Map())].sort((a, b) => b[1] - a[1]).map(([v]) => v) })
     // Monthly rate (the ledger series as used for COGS; master-only SKUs have no trend). Compact: [[month, rate, basis]].
     const s = pkgSeries.get(k)
     if (s) trends[k] = range.filter(m => s.get(m)).map(m => { const e = s.get(m); return [m, r4(e.rate), e.basis === 'ledger' ? 1 : 0] })
   }
-  materials.sort((a, b) => (b.value || 0) - (a.value || 0) || String(a.sku).localeCompare(String(b.sku)))
+  materials.sort((a, b) => (b.value || 0) - (a.value || 0) || (b.rangeValue || 0) - (a.rangeValue || 0) || String(a.sku).localeCompare(String(b.sku)))
 
   // ── Cost by product (end month): one row per product code with a BOM, BOM sets deduplicated ──
   const goods = new Map(overallRows.map(r => [r.k, r]))
+  const goodsPrev = new Map(overallPrevRows.map(r => [r.k, r]))
   const setId = new Map(), bomSets = []
   const products = []
-  let uAll = 0, packW = 0, goodsW = 0, uBom = 0, uGoods = 0, masterUsage = 0
+  let uAll = 0, packW = 0, packWPrev = 0, goodsW = 0, uBom = 0, uGoods = 0, masterUsage = 0, ogNumPrev = 0, ogDenPrev = 0
   const masterOnlySkus = new Set()
   for (const [code, ls] of bomByKey) {
     const sig = ls.map(l => `${l.pkgKey}:${l.qty}`).sort().join('|')
@@ -134,6 +171,10 @@ export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, ite
       uBom += u; packW += p.cost * u
       if (gr > 0) { uGoods += u; goodsW += gr * u }
       for (const l of p.lines) if (l.basis === 'master' && l.cost != null) { masterUsage += l.cost * l.qty * u; masterOnlySkus.add(l.pkgKey) }
+      // Previous month: the same 60-day units at the previous month's packaging rates (and goods rates for % of goods).
+      const pp = packagingFor(code, prevM).cost, gp = goodsPrev.get(code)?.rate ?? null
+      packWPrev += pp * u
+      if (gp > 0) { ogNumPrev += pp * u; ogDenPrev += gp * u }
     }
   }
   for (const [k, s] of sales60) if ((itemMaster.get(k)?.category || '').toLowerCase() !== 'packaging') uAll += s.qty || 0
@@ -159,44 +200,88 @@ export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, ite
     return { k, sku: pkgMasterByKey.get(k)?.packaging_sku || k, type: pkgMasterByKey.get(k)?.packaging_type || null, name: pkgMasterByKey.get(k)?.packaging_name || null, used: r2(used), bought: r2(bought), diff: r2(bought - used), pct: used > 0 ? r4((bought - used) / used) : null }
   }).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))
 
-  // ── Vendor spend (period, every Purchase line not left out) + same item from 2+ vendors at different rates ──
-  const lo = new Set(leftOut.map(x => `${x.date}|${x.voucher}|${x.name}|${x.qty}|${x.value}`))
-  const vendorMap = new Map()
+  // ── Vendors (range, as Domestic's Vendor savings / Vendor spend): every Purchase line not left out ──
+  const lo = new Set(leftOutAll.map(x => `${x.date}|${x.voucher}|${x.name}|${x.qty}|${x.value}`))
+  const kept = []
   for (const r of packagingRaw) {
     if (!isPurchase(r)) continue
     const date = correctedDate(r.date, r.inserted_at, fixAt)
-    if (!inRange(monthOf(date))) continue
     const qty = Number(r.quantity), value = Number(r.line_item_gross_total_exc_gst)
     if (lo.has(`${date}|${String(r.voucher_no || '').trim()}|${String(r.product_name || '').trim()}|${qty}|${value}`)) continue
-    const v = vName(r.vendor_name)
-    const e = vendorMap.get(v) || { vendor: v, names: vNames(r.vendor_name), value: 0, lines: 0, skus: new Set() }
-    e.value += value; e.lines += 1; const { sku } = resolver.resolve(r.product_name, 'packaging'); if (sku) e.skus.add(skuKey(sku))
-    vendorMap.set(v, e)
+    const { sku } = resolver.resolve(r.product_name, 'packaging')
+    kept.push({ v: vName(r.vendor_name), m: monthOf(date), date, value, key: sku ? skuKey(sku) : null })
   }
-  const vendors = [...vendorMap.values()].map(e => ({ vendor: e.vendor, ...(e.names.length > 1 ? { names: e.names } : {}), value: r2(e.value), share: spend > 0 ? r4(e.value / spend) : null, lines: e.lines, skus: e.skus.size })).sort((a, b) => b.value - a.value)
+  const vendorMap = new Map()
+  for (const r of kept) {
+    if (!inRange(r.m)) continue
+    const e = vendorMap.get(r.v) || { value: 0, lines: 0, skus: new Set(), last: null }
+    e.value += r.value; e.lines += 1; if (r.key) e.skus.add(r.key); if (!e.last || r.date > e.last) e.last = r.date
+    vendorMap.set(r.v, e)
+  }
+  const vendors = [...vendorMap].map(([v, e]) => ({ vendor: v, ...(vNames(v).length > 1 ? { names: vNames(v) } : {}), value: r2(e.value), share: W.range.spend > 0 ? r4(e.value / W.range.spend) : null, lines: e.lines, skus: e.skus.size, lastBought: e.last }))
+    .sort((a, b) => b.value - a.value)
+  // Same packaging SKU from 2+ vendors in the range (Vendor savings): vendors cheapest first with their gap to the best
+  // rate; saving = Σ (rate − best rate) × qty over the range, and per month (÷ months in the range).
   const multiVendor = []
   for (const x of materials) {
-    const per = (byKeyLines.get(x.k) || []).filter(l => inRange(l.month))
     const vm = new Map()
-    for (const l of per) { const n = vName(l.vendor), e = vm.get(n) || { qty: 0, value: 0 }; e.qty += l.qty; e.value += l.value; vm.set(n, e) }
-    if (vm.size < 2) continue
-    const list = [...vm].map(([vendor, e]) => ({ vendor, ...(vNames(vendor).length > 1 ? { names: vNames(vendor) } : {}), qty: r2(e.qty), rate: r4(e.value / e.qty), value: r2(e.value) })).sort((a, b) => a.rate - b.rate)
+    for (const l of byKeyLines.get(x.k) || []) { if (!inRange(l.month)) continue; const n = vName(l.vendor), e = vm.get(n) || { qty: 0, value: 0 }; e.qty += l.qty; e.value += l.value; vm.set(n, e) }
+    const list = [...vm].filter(([, e]) => e.qty > 0).map(([vendor, e]) => ({ vendor, ...(vNames(vendor).length > 1 ? { names: vNames(vendor) } : {}), qty: r2(e.qty), rate: r4(e.value / e.qty), value: r2(e.value) })).sort((a, b) => a.rate - b.rate)
+    if (list.length < 2) continue
+    for (const v of list) v.gapPct = list[0].rate > 0 && v.rate > list[0].rate ? r4(v.rate / list[0].rate - 1) : 0
     const gap = list[0].rate > 0 ? list.at(-1).rate / list[0].rate - 1 : null
-    multiVendor.push({ k: x.k, sku: x.sku, name: x.name, type: x.type, vendors: list, gap: r4(gap), flag: gap != null && gap > VENDOR_GAP, extra: r2(list.reduce((a, v) => a + (v.rate - list[0].rate) * v.qty, 0)) })
+    const extra = list.reduce((a, v) => a + (v.rate - list[0].rate) * v.qty, 0)
+    multiVendor.push({ key: x.k, k: x.k, sku: x.sku, name: x.name, type: x.type, vendors: list, gap: r4(gap), flag: gap != null && gap > VENDOR_GAP, extra: r2(extra), saving: r2(extra / range.length) })
   }
-  multiVendor.sort((a, b) => (b.extra || 0) - (a.extra || 0))
+  multiVendor.sort((a, b) => (b.extra || 0) - (a.extra || 0) || String(a.sku).localeCompare(String(b.sku)))
 
-  const boughtSkus = new Set(mappedLines.map(l => l.key))
+  // ── Spend by month, split (Where packaging money goes): by packaging type and by vendor; spend on packaging SKUs in no
+  // BOM and spend not mapped to a packaging SKU are their own parts. Every part adds up to the month's spend. ──
+  const inBom = k => usedBy.has(k)
+  const typeOf = k => pkgMasterByKey.get(k)?.packaging_type || 'No type'
+  const split = new Map(range.map(m => [m, { byType: {}, noBom: 0, byVendor: {} }]))
+  for (const l of pkg.lines) { const e = split.get(l.month); if (!e) continue; if (inBom(l.key)) e.byType[typeOf(l.key)] = (e.byType[typeOf(l.key)] || 0) + l.value; else e.noBom += l.value }
+  for (const r of kept) { const e = split.get(r.m); if (e) e.byVendor[r.v] = (e.byVendor[r.v] || 0) + r.value }
+  const rnd = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, r2(v)]))
+  for (const x of spendByMonth) { const e = split.get(x.m); Object.assign(x, { spend: r2(spendOf([x.m]).spend), byType: rnd(e.byType), noBom: r2(e.noBom), byVendor: rnd(e.byVendor) }) }
+
+  const boughtIn = ms => new Set(pkg.lines.filter(l => ms.includes(l.month)).map(l => l.key)).size
+  // ── KPI series (sparklines): each month of the range on the end month's basis — 60-day units at that month's rates ──
+  const goodsBy = new Map()
+  for (const r of overallAllRows) { if (!goodsBy.has(r.m)) goodsBy.set(r.m, new Map()); goodsBy.get(r.m).set(r.k, r.rate) }
+  const sold = [...bomByKey.keys()].map(code => [code, sales60.get(code)?.qty || 0]).filter(([, u]) => u > 0)
+  const series = range.map(m => {
+    const g = goodsBy.get(m)
+    let pw = 0, on = 0, od = 0, mu = 0
+    for (const [code, u] of sold) {
+      const p = packagingFor(code, m)
+      pw += p.cost * u
+      const gr = g?.get(code)
+      if (gr > 0) { on += p.cost * u; od += gr * u }
+      for (const l of p.lines) if (l.basis === 'master' && l.cost != null) mu += l.cost * l.qty * u
+    }
+    const pm = addMonths(m, -1)
+    let moved = 0
+    for (const x of materials) { const a = pkgCost(x.k, m).cost, b = pkgCost(x.k, pm).cost; if (a != null && b > 0 && Math.abs(a / b - 1) > 0.0005) moved += 1 }
+    return { m, spend: r2(spendOf([m]).spend), perUnit: uBom > 0 ? r4(pw / uBom) : null, ofGoods: od > 0 ? r4(on / od) : null, skus: boughtIn([m]), master: r2(mu), moved }
+  })
   const kpis = {
-    spend: r2(spend), spendMapped: r2(mappedValue), spendUnmapped: r2(spend - mappedValue), ledgerTotal: r2(ledgerTotal), ledgerLines: lines, leftOutValue: r2(leftOutValue), leftOutLines: leftOut.length,
-    perUnit: uBom > 0 ? r4(packW / uBom) : null, unitsWithBom: uBom, unitsSold: uAll,
-    ofGoods: goodsW > 0 ? r4(packOfGoodsNum / goodsW) : null, unitsWithGoods: uGoods,
-    skusBought: boughtSkus.size, masterUsage60: r2(masterUsage), masterOnlySkus: masterOnlySkus.size,
+    // End month (the KPI figures), the month before (for "vs"), and the range total (subtitle).
+    spend: r2(W.end.spend), spendPrev: r2(W.prev.spend), ledgerTotal: r2(W.end.ledgerTotal), ledgerLines: W.end.ledgerLines, leftOutValue: r2(W.end.leftOutValue), leftOutLines: W.end.leftOutLines,
+    spendMapped: r2(W.end.mapped), spendUnmapped: r2(W.end.unmapped),
+    perUnit: uBom > 0 ? r4(packW / uBom) : null, perUnitPrev: uBom > 0 ? r4(packWPrev / uBom) : null, unitsWithBom: uBom, unitsSold: uAll,
+    ofGoods: goodsW > 0 ? r4(packOfGoodsNum / goodsW) : null, ofGoodsPrev: ogDenPrev > 0 ? r4(ogNumPrev / ogDenPrev) : null, unitsWithGoods: uGoods,
+    skusBought: boughtIn([endMonth]), skusBoughtPrev: boughtIn([prevM]), masterUsage60: r2(masterUsage), masterOnlySkus: masterOnlySkus.size,
+    moved: series.at(-1)?.moved ?? 0, movedPrev: series.at(-2)?.moved ?? null, masterPrev: series.at(-2)?.master ?? null,
+    range: { spend: r2(W.range.spend), ledgerTotal: r2(W.range.ledgerTotal), ledgerLines: W.range.ledgerLines, leftOutValue: r2(W.range.leftOutValue), leftOutLines: W.range.leftOutLines,
+      spendMapped: r2(W.range.mapped), spendUnmapped: r2(W.range.unmapped), skusBought: boughtIn(range) },
   }
   return {
-    source: 'packaging', range, startMonth, endMonth, latestDataMonth: lastLedgerDate ? monthOf(lastLedgerDate) : null, lastLedgerDate,
+    source: 'packaging', range, startMonth, endMonth, prevMonth: prevM, latestDataMonth: lastLedgerDate ? monthOf(lastLedgerDate) : null, lastLedgerDate,
+    // Per month of the range: purchase lines, no data / partial (the cards say so; nothing is dropped).
+    monthCover: cover.months, lastDataDate: cover.lastDataDate,
     kpis, spendByMonth, leftOut: leftOut.map(x => ({ why: x.why, date: x.date, vendor: x.vendor, voucher: x.voucher, name: x.name, sku: x.sku || null, qty: x.qty, value: r2(x.value) })),
-    materials, trends, products, bomSets, boughtUsed, vendors, multiVendor,
+    materials, trends, products, bomSets, boughtUsed, vendors, multiVendor, series,
     // One window for both sides of Bought vs used. salesLoaded false = units sold in it could not be read.
     window: win ? { from: win.from, to: win.to, days: BU_DAYS, salesLoaded: !!salesWin } : null,
     coverage: { noBomUnits, noBomRev: Math.round(noBomRev), unitsSold: winUnits, revenue: Math.round(rev) },

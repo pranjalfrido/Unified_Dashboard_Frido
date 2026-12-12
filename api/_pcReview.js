@@ -131,11 +131,11 @@ export function buildPkgQueue({ tab, gaps = {}, month, approvals = new Map(), pr
     // To review: health problems, rate moved > 10%, changed after approval, adjusted. Also flagged: no purchase for 3+ months,
     // master-only price, used by a product with packaging > 30%, a bulk unit only used below 1 per product.
     const tier = reasons.some(x => ['health', 'moved', 'changed'].includes(x.code)) || adjusted ? 'check' : 'info'
-    items.push({ k: m.k, sku: m.sku, name: m.name, type: m.type, rate: m.rate, prevRate: m.prevRate, chg: m.chg, src: m.src, usedIn: m.usedIn, value: m.value, reasons, adjusted, tier,
+    items.push({ k: m.k, sku: m.sku, name: m.name, type: m.type, rate: m.rate, prevRate: m.prevRate, chg: m.chg, src: m.src, usedIn: m.usedIn, value: m.rangeValue ?? m.value, reasons, adjusted, tier,
       status: ap && !changed ? 'approved' : 'open', ...(ap ? { approvedBy: ap.reviewed_by_email, approvedAt: ap.reviewed_at, note: ap.note || null, ...(pa ? { carriedFrom: pa.month } : {}) } : {}) })
   }
   const rank = x => (x.status === 'open' ? 0 : 100) + (x.tier === 'check' ? 0 : 10) + (x.reasons.some(y => y.code === 'health' || y.code === 'changed') ? 0 : 1)
-  items.sort((a, b) => rank(a) - rank(b) || (b.value || 0) - (a.value || 0))
+  items.sort((a, b) => rank(a) - rank(b) || (b.value || 0) - (a.value || 0) || String(a.sku).localeCompare(String(b.sku)))
   const counts = { total: items.length, open: items.filter(x => x.status === 'open' && x.tier === 'check').length, info: items.filter(x => x.status === 'open' && x.tier === 'info').length,
     approved: items.filter(x => x.status === 'approved').length, adjusted: items.filter(x => x.adjusted).length }
   return { month, items, counts }

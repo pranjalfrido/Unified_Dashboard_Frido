@@ -24,8 +24,8 @@ import { SignoffBox, AdjustmentLog } from './pcReviewDesk.jsx'
 import { M, AMBER, AMBER_BG, AMBER_INK, GOOD, GOOD_BG, BAD, BAD_BG, NUMS, nSkus, signedTotal, pctColor, itemOfGroup, itemOfSku, buildUpOf } from './pcPhoneData.js'
 import { PkgDetail } from './pkgShared.jsx'
 import { usePkgPage } from './pkgPage.js'
-import { packagingTiles } from './packagingViews.js'
-import { PCard, PRow, PkgKpis, PkgReviewRow, MaterialsSection, MovementSection, ProductsSection, ComponentsBody, BoughtUsedSection, VendorsSection, VendorBody } from './pcPhonePkg.jsx'
+import { packagingTiles, pkgAttention, rangeShortOf } from './packagingViews.js'
+import { PCard, PRow, PkgReviewRow, MaterialsSection, MovementSection, ProductsSection, ComponentsBody, BoughtUsedSection } from './pcPhonePkg.jsx'
 
 // P&L → Product Cost Analysis on phones and tablets (< 1024 px): docs/PRODUCT_COST_MOBILE_PROMPT.md, mockups
 // docs/product-cost/mockup/mobile-1…4, MOBILE_DESIGN_SYSTEM.md. The green header (App.jsx) carries "Product Cost ▾", the
@@ -606,12 +606,14 @@ function skuSheet(ctx, row0, back) {
 // Preview strip → KPIs (2 × 3) → Review (one compact row, reviewers) → Materials → Rate movement → Cost by product →
 // Bought vs used → Vendor spend → Data health (admins + reviewers: top 4 checks + "View all"). Each list: row cards, top 8
 // + "View all (N)" (search, sort chips, filter chips). Sections live in pcPhonePkg.jsx. No sideways-scrolling tables.
-function PackagingPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, onSub, tabletBar }) {
+function PackagingPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, onSub, tabletBar, layout }) {
   const p = usePkgPage(range, onEnd)
   const { d, x } = p
   const [sheet, setSheet] = useState(null) // packaging SKU key
   const [prod, setProd] = useState(null) // product / sub-category row (components sheet)
-  const [vendor, setVendor] = useState(null)
+  const [attAll, setAttAll] = useState(false)
+  const [save, setSave] = useState(null) // Vendor savings type row
+  const [full, setFull] = useState(null)
   const [gapOpen, setGapOpen] = useState(null)
   const [allChecks, setAllChecks] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
@@ -635,6 +637,30 @@ function PackagingPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, o
   const gl = gapOpen && d.gaps ? d.gaps[gapOpen.key] || [] : []
   const gv = gapOpen ? GAP_VAL[gapOpen.key] || (() => 0) : () => 0
   const pick = k => { setProd(null); setSheet(k) }
+  // Needs attention (the laptop's lines): a chip on the cost explorer, a Bought vs used group, or the Data health list.
+  const att = pkgAttention(d, x, {
+    chip: c => { p.setMonth(d.endMonth); p.setChip(c); scrollToId('pkg-materials') },
+    bu: () => scrollToId('pkg-bought-used'),
+    noBom: () => { const c = cards.find(y => y.key === 'noBom'); if (c) openGap(c); else scrollToId('pkg-bought-used') },
+  })
+  // Trend card: Domestic's MasterTrendCard with the laptop's six tiles; points = each month of the range.
+  const tiles = Object.fromEntries(packagingTiles(d).map(t => [t.key, t]))
+  const pc = t => (t.raw?.v == null ? null : t.raw.v * 100)
+  const tsub = t => [t.partial, t.sub].filter(Boolean).join(' · ')
+  const abs = t => (t.raw?.v == null ? { deltasHidden: true } : { deltaText: `${t.raw.v >= 0 ? '▲' : '▼'}${Math.abs(t.raw.v).toLocaleString('en-IN')}`, deltaColor: M.muted, deltaTextSuffix: ' vs prev' })
+  const metrics = [
+    { key: 'spend', label: tiles.spend.label, tileLabel: 'Spend', value: tiles.spend.value, delta: pc(tiles.spend), deltaNeutral: true, sub: tsub(tiles.spend), point: r => r.spend, fmtPoint: total },
+    { key: 'perUnit', label: tiles.perUnit.label, tileLabel: 'Per unit', value: tiles.perUnit.value, delta: pc(tiles.perUnit), lowerIsBetter: true, sub: tsub(tiles.perUnit), point: r => r.perUnit, fmtPoint: unit },
+    { key: 'ofGoods', label: tiles.ofGoods.label, tileLabel: '% of goods', value: tiles.ofGoods.value, delta: pc(tiles.ofGoods), deltaPts: true, lowerIsBetter: true, sub: tsub(tiles.ofGoods), point: r => r.ofGoods, fmtPoint: v => pctTxt(v) },
+    { key: 'skus', label: tiles.skus.label, tileLabel: 'SKUs bought', value: tiles.skus.value, ...abs(tiles.skus), sub: tsub(tiles.skus), point: r => r.skus, fmtPoint: v => Math.round(v).toLocaleString('en-IN') },
+    { key: 'master', label: tiles.master.label, tileLabel: 'Master-priced', value: tiles.master.value, delta: pc(tiles.master), lowerIsBetter: true, sub: tsub(tiles.master), point: r => r.master, fmtPoint: total },
+    { key: 'moved', label: tiles.moved.label, tileLabel: 'Rate moved', value: tiles.moved.value, ...abs(tiles.moved), sub: tsub(tiles.moved), point: r => r.moved, fmtPoint: v => Math.round(v).toLocaleString('en-IN') },
+  ]
+  const trendRows = (d.series || []).map(y => ({ date: `${y.m}-01`, spend: y.spend, perUnit: y.perUnit, ofGoods: y.ofGoods, skus: y.skus, master: y.master, moved: y.moved }))
+  // Vendor savings: Domestic's card; "sub-category" rows are packaging types here.
+  const typeOfSku = Object.fromEntries(x.multiVendor.map(m => [m.sku, { sub: m.type || 'No type', cat: 'Packaging' }]))
+  const svCtx = { p: { skus: typeOfSku }, sh: { setSheet: y => setSave(y.x), full, setFull } }
+  const saving = x.multiVendor.reduce((a, m) => a + (m.saving || 0), 0)
   const shell = <>
     <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Packaging filters" rows={filterRows} onReset={p.clear} />
     <BottomSheet open={!!sheet} onClose={() => setSheet(null)} title={sheet ? (x.matBy.get(sheet)?.sku || sheet) : ''} subtitle={sheet ? [x.matBy.get(sheet)?.type, x.matBy.get(sheet)?.name].filter(Boolean).join(' · ') : ''}>
@@ -643,8 +669,19 @@ function PackagingPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, o
     <BottomSheet open={!!prod} onClose={() => setProd(null)} title={prod ? (p.view === 'sub' ? prod.sub : prod.k) : ''} subtitle={prod ? [prod.cat, p.view === 'sub' ? `${prod.n} SKUs` : prod.sub].filter(Boolean).join(' · ') : ''}>
       {prod && <ComponentsBody row={prod} d={d} matBy={x.matBy} onPick={pick} />}
     </BottomSheet>
-    <BottomSheet open={!!vendor} onClose={() => setVendor(null)} title={vendor?.vendor || ''} subtitle={`${monthLabel(d.startMonth)} – ${monthLabel(d.endMonth)}`}>
-      {vendor && <VendorBody v={vendor} />}
+    <BottomSheet open={attAll} onClose={() => setAttAll(false)} title="Needs attention" subtitle={`${att.length} lines`}>
+      {att.map((a, i) => <AttRow key={a.key} a={a} last={i === att.length - 1} onPick={y => { setAttAll(false); setTimeout(() => y.onClick(), 350) }} />)}
+    </BottomSheet>
+    {/* Vendor savings type row → its packaging SKUs and vendors (Domestic's 'save' sheet, same layout). */}
+    <BottomSheet open={!!save} onClose={() => setSave(null)} title={save?.sub || ''} subtitle={save ? `${nSkus(save.n)} with 2+ vendors · ${total(save.saving)} / month at the best rate` : ''}>
+      {save && save.items.map(it => (
+        <div key={it.key} style={{ borderBottom: `1px solid ${M.line}`, padding: '10px 0' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b style={{ fontSize: M.type.listValue }}>{it.sku}</b><b style={{ fontSize: M.type.listValue, ...NUMS }}>{total(it.saving)}</b></div>
+          {it.name && <div style={{ fontSize: 12, color: M.muted }}>{it.name}</div>}
+          {it.vendors.map(v => <div key={v.vendor} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto auto', gap: 8, fontSize: 12.5, color: M.ink, marginTop: 4, ...NUMS }}>
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.vendor}</span>
+            <b>{unit(v.rate)}</b><span style={{ width: 54, textAlign: 'right', color: v.gapPct ? BAD : GOOD }}>{v.gapPct ? `+${pctTxt(v.gapPct)}` : 'best'}</span></div>)}
+        </div>))}
     </BottomSheet>
     {!d.gapsHidden && <FullScreenList open={allChecks} onClose={() => setAllChecks(false)} title="Data health" noun="checks" items={cards}
       sorts={[{ key: 'v', label: '₹ at stake', value: c => c.value, format: () => '' }, { key: 'n', label: 'Count', value: c => c.count, format: () => '' }]} initialSort="v"
@@ -668,13 +705,14 @@ function PackagingPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, o
   return (
     <Frame tablet={tablet} shell={shell}>
       <PreviewStrip tall />
-      <PCard title="Packaging" sub={`${monthLabel(d.startMonth)} – ${monthLabel(d.endMonth)} · all packaging (filters apply to the lists)`}><PkgKpis tiles={packagingTiles(d, { phone: true })} /></PCard>
       {rv.can && rs && !rs.error && <PkgReviewRow rs={rs} onOpen={() => { setReviewOpen(true); rv.setOpen('open') }} />}
-      <MaterialsSection d={d} x={x} onPick={setSheet} />
+      <MasterTrendCard key="packaging" metrics={metrics} rawRows={trendRows} groupTrend={groupSumTrend} start={`${d.startMonth}-01`} end={`${d.endMonth}-28`} granularity="monthly" layout={layout} />
+      <Attention att={att} endM={monthLabel(d.endMonth)} setSheet={() => setAttAll(true)} />
+      <MaterialsSection x={x} p={p} onPick={setSheet} />
       <MovementSection d={d} x={x} onPick={setSheet} />
+      <Savings ctx={svCtx} list={x.multiVendor} saving={saving} rangeL={`${rangeShortOf(d)}, ₹ per month`} />
       <ProductsSection d={d} x={x} view={p.view} setView={p.setView} onOpen={setProd} />
       <BoughtUsedSection d={d} x={x} onPick={setSheet} />
-      <VendorsSection d={d} x={x} onPick={setSheet} onVendor={setVendor} />
       {!d.gapsHidden && cards.length > 0 && <PCard id="pc-gaps" title="Data health" sub="Packaging checks · same lists as the laptop · tap one for its items">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
           {top.map(c => (
