@@ -3,7 +3,7 @@ import Info, { INFO_CSS } from '../../overview/desktop/InfoTip.jsx'
 import Spark from '../../overview/desktop/Spark.jsx'
 
 const CSS = `
-.sk2{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:12px;margin:0 0 16px}
+.sk2{display:grid;grid-template-columns:minmax(200px,230px) minmax(0,1fr);gap:12px;margin:0 0 16px}
 .sk2 .hero{background:#fff;border:1px solid #e1e8e4;border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .sk2 .hero .k{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#76807b}
 .sk2 .hero .v{font-size:30px;font-weight:700;color:#18221d;letter-spacing:-.01em;white-space:nowrap}
@@ -18,7 +18,7 @@ const CSS = `
 .sk2 .t .f{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:20px}
 .sk2 .t .s{font-size:11.5px;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sk2 .d{font-size:11px;font-weight:700;white-space:nowrap;border-radius:999px;padding:1px 7px;line-height:17px}.sk2 .d.up{background:#e3f3ea;color:#1f8a4c}.sk2 .d.dn{background:#fbe5e2;color:#c0392b}.sk2 .d.zero{background:#eef1ef;color:#76807b;font-weight:600}
-@media (max-width:1280px){.sk2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1180px){.sk2{grid-template-columns:minmax(0,1fr)}}
 `
 function D({ delta, lowerIsBetter, unit, label }) {
   const v = deltaView(delta, { lowerIsBetter, unit })
@@ -37,7 +37,7 @@ export default function SalesKpiV2({ tiles, spark }) {
         <div className="v">{hero.value}</div>
         <div className="s">{hero.sub}</div>
         <div className="cmp">{hero.compare.map(c => <D key={c.label} delta={c.delta} label={c.label} />)}</div>
-        <div className="sp"><Spark values={spark} color="#1f5a3d" width={240} height={34} /></div>
+        <div className="sp"><Spark values={spark} color="#1f5a3d" width={180} height={34} /></div>
       </div>
       <div className="grid">
         {list.map(t => (
