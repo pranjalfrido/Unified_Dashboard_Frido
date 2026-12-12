@@ -5,6 +5,9 @@ import { chLabel } from './overviewDesktopData.js'
 // Pure function; every threshold comes from config/metricTargets.js except the two named constants below.
 export const DROP_MIN_PCT = 10        // a channel is "down" at -10 % or worse vs the previous period
 export const GROWTH_MIN_PCT = 15      // proposed: a channel is "growing fast" at +15 % or more
+export const DROP_SOFT_PCT = 5       // ...or at -5 % when the rupee loss is at least DROP_SOFT_INR
+export const DROP_SOFT_INR = 5e6      // ₹50 L
+export const MAX_DROP_CARDS = 2
 export const MIN_PREV_SHARE = 0.01    // ignore channels under 1 % of the previous period's gross
 export const MAX_CARDS = 5
 const SEV = { bad: 0, warn: 1, good: 2 }
@@ -31,12 +34,9 @@ export function buildAttention({ chMap = {}, prevChMap = {}, chReturn = {}, logi
   }).filter(m => m.pct != null && m.share >= MIN_PREV_SHARE)
 
   if (!partial) {
-    const drops = moves.filter(m => m.pct <= -DROP_MIN_PCT).sort((a, b) => a.diff - b.diff)
-    if (drops[0]) {
-      const m = drops[0]
-      cards.push({ id: 'drop', severity: 'bad', impact: -m.diff, title: `${chLabel(m.k)} gross revenue is down ${Math.abs(m.pct).toFixed(1)}%`,
-        lines: [`${inr(m.cur)} vs ${inr(m.prev)} in the previous period`, `${inr(-m.diff)} less than before`], link: { page: 'sales', label: 'Open Sales' } })
-    }
+    const drops = moves.filter(m => m.pct <= -DROP_MIN_PCT || (m.pct <= -DROP_SOFT_PCT && -m.diff >= DROP_SOFT_INR)).sort((a, b) => a.diff - b.diff)
+    drops.slice(0, MAX_DROP_CARDS).forEach(m => cards.push({ id: `drop-${m.k}`, severity: 'bad', impact: -m.diff, title: `${chLabel(m.k)} gross revenue is down ${Math.abs(m.pct).toFixed(1)}%`,
+      lines: [`${inr(m.cur)} vs ${inr(m.prev)} in the previous period`, `${inr(-m.diff)} less than before`], link: { page: 'sales', label: 'Open Sales' } }))
   }
 
   if (inv?.loaded) {

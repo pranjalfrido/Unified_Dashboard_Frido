@@ -15,6 +15,9 @@ const CSS = `
 .dhd-rf svg{animation:none}.dhd-rf.spin svg{animation:dhdspin .9s linear infinite}
 @keyframes dhdspin{to{transform:rotate(360deg)}}
 .dhd-slot{display:flex;align-items:center;gap:8px}
+.dhd .bell-emoji{display:none}.dhd .bell-svg{display:block!important;color:#1f5a3d}
+.dhd .alerts-bell-btn{width:36px!important;height:36px!important;border-radius:10px!important;border-color:#cfdcd5!important;background:#fff!important}
+.dhd .alerts-badge{background:#c0392b!important}
 `
 
 export default function DesktopHeader({ title, asOf, prev, onRefresh, loading, datePicker, live, bell }) {
