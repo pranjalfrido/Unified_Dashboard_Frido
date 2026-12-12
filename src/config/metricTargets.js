@@ -230,3 +230,47 @@ export function metricStatus(key, value) {
 export function statusColor(status) {
   return status === 'bad' ? C.red.tx : status === 'warn' ? C.amber.tx : status === 'good' ? C.green.tx : null
 }
+
+// ── Desktop revamp targets (docs/responsive/METRIC_TARGETS_PROPOSAL.md, approved by Suraj 12 Dec 2026) ──
+// NEW keys, read ONLY by src/overview/desktop/. Nothing above changed: METRIC_TARGETS (and its
+// returnPct 8 / 15 that the mobile tiles read) stays exactly as it was until a separate approval.
+// Same shape as METRIC_TARGETS. Rule behind the numbers: baseline of the last matured months,
+// amber 10 % worse, red 25 % worse (on the failure share for rates near 100), rounded to 0.5 pt;
+// where ALERT_RULES already had an approved bar, that bar is the red value.
+export const DESKTOP_METRIC_TARGETS = {
+  returnPct: { lowerIsBetter: true, amber: 19.5, red: 22 },
+  delPct: { lowerIsBetter: false, amber: 90, red: 89 },
+  rtoPct: { lowerIsBetter: true, amber: 8, red: 9.5 },
+  slaBreachPct: { lowerIsBetter: true, amber: 11.5, red: 13 },
+  zRtoPct: { lowerIsBetter: true, amber: 0.8, red: 0.9 },
+  fasr: { lowerIsBetter: false, amber: 83.5, red: 81 },
+  rasr: null, // no clear "good" direction
+  ndrPct: { lowerIsBetter: true, amber: 13.5, red: 15 },
+  ndrResolvedPct: { lowerIsBetter: false, amber: 63.5, red: 58.5 },
+  repeatRate: { lowerIsBetter: false, amber: 28, red: 23.5 },
+  stockoutRiskSkus: { lowerIsBetter: true, amber: 200, red: 250 }, // red = ALERT_RULES.fleetStockoutSkus
+  deadStockUnits: null, // no history and no approved rule yet
+}
+
+// Channel Return % limits (red) from the P&L returns bars (PNL_RULE_BARS / PNL_RULE_BAR_OVERRIDES, 27 Oct);
+// amber is 2 points below. Keys are the Overview channel keys (chMap). Channels with no return data in the
+// payload (Blinkit, Zepto, Instamart, International) are in the table so a limit exists if data arrives, but the
+// Overview shows "—" for them today.
+export const returnPctByChannel = {
+  Shopify: { amber: 23, red: 25 }, Amazon: { amber: 18, red: 20 }, Flipkart: { amber: 13, red: 15 }, Myntra: { amber: 13, red: 15 },
+  Blinkit: { amber: 3, red: 5 }, Instamart: { amber: 3, red: 5 }, Zepto: { amber: 3, red: 5 },
+  CRED: { amber: 8, red: 10 }, Firstcry: { amber: 8, red: 10 }, EBO: { amber: 8, red: 10 }, offline_sales: { amber: 8, red: 10 },
+}
+
+// Status ('good' | 'warn' | 'bad' | null) for the desktop keys above; null target or value = neutral.
+export function desktopStatus(key, value) {
+  const t = DESKTOP_METRIC_TARGETS[key]
+  if (!t || value == null || !isFinite(value)) return null
+  if (t.lowerIsBetter) return value > t.red ? 'bad' : value > t.amber ? 'warn' : 'good'
+  return value < t.red ? 'bad' : value < t.amber ? 'warn' : 'good'
+}
+export function channelReturnStatus(channelKey, value) {
+  const t = returnPctByChannel[channelKey]
+  if (!t || value == null || !isFinite(value)) return null
+  return value > t.red ? 'bad' : value > t.amber ? 'warn' : 'good'
+}

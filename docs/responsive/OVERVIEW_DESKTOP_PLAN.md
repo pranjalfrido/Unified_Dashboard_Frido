@@ -135,6 +135,28 @@ Rule-based, computed in the browser from the loaded payload plus `metricTargets.
 - **SLA-met targets: not proposed yet.** They need three matured months on the Overview's own definitions (Q3). Rule when I do: baseline = mean of the last 3 matured months; amber 10 % worse, red 25 % worse (on the failure share for percentages near 100), rounded to 0.5 pt, listed here and **not applied**.
 - Why I'm not using the weekly-review matured weeks as a stand-in: its numbers (e.g. NDR 20.7–23.7 %, EDD breach 21–30 %, delivered ≤ 3 d of pickup 41–46 %) are not the same definitions as the Overview figures in the proposal (NDR 12–14.5 %). Mixing them would set wrong targets.
 
+### Fix 1 addendum (Q3 run, 12 Dec 2026): SLA-met targets **proposed, not applied**
+Run once, read-only: the same `api/logistics.js` query the Overview uses (handler run in-process, SQL sent through the `bq` CLI), for **Aug, Sep and Oct 2026** (all fully matured). Each run billed ~1.15 GB, 3 runs total (~3.5 GB). Results saved in `C:\wt-revamp-baseline\q3\` (outside the repo).
+
+**Check that the method matches the dashboard:** Sep/Oct reproduce the proposal file's figures exactly (Delivered 90.0 / 90.8, RTO 7.2 / 7.3, SLA breach 8.5 / 12.4, NDR 12.3 / 12.0, FASR 84.4 / 85.2, RASR 8.3 / 8.0, NDR resolved 67.3 / 66.0), so the same definitions are in use. All figures come from `logisticsMetrics()` (forward fields).
+
+Rule (as in the proposal): baseline = mean of the 3 months; amber 10 % worse, red 25 % worse, measured on the **failure share** for every "% met" metric, rounded to 0.5 pt.
+
+| SLA (forward unless stated) | Aug | Sep | Oct | Baseline | **Proposed amber / red** | Note |
+|---|---|---|---|---|---|---|
+| Processed ≤ 24 h | 58.3 | 68.0 | 78.3 | 68.2 | **65 / 60.5** | Strong upward trend; baseline is below Oct. Consider using Oct only (78.3) |
+| Picked up ≤ 24 h | 67.9 | 73.4 | 73.2 | 71.5 | **68.5 / 64.5** | |
+| Delivered ≤ 3 d of pickup | 56.3 | 63.4 | 61.5 | 60.4 | **56.5 / 50.5** | |
+| Delivered ≤ 5 d of order | 53.6 | 63.6 | 69.9 | 62.4 | **58.5 / 53** | Upward trend |
+| RTO delivered ≤ 5 d of mark | 57.1 | 69.6 | 63.5 | 63.4 | **59.5 / 54** | |
+| RTO delivered ≤ 10 d of mark | 93.6 | 96.3 | 94.4 | 94.8 | **94 / 93.5** | Very tight band (1.2 pt wide) |
+| Reverse pickup ≤ 2 d | 76.9 | 76.8 | 79.3 | 77.7 | **75.5 / 72** | |
+| Reverse delivered ≤ 5 d | 38.3 | 48.6 | 65.4 | 50.8 | **46 / 38.5** | Moves 27 pt in 3 months; not a stable baseline. Suggest leaving it null |
+
+Cross-check of the already-approved proposal (all three months, my computation): Delivered 90.4 mean, RTO 7.4, SLA breach 10.8 (Aug 11.5, Sep 8.5, Oct 12.4), NDR 12.4, FASR 84.6. These agree with the approved bars within rounding, so nothing in the approved set changes.
+
+Shipments in the window: Aug 3,28,434 · Sep 2,59,841 · Oct 2,55,857.
+
 ### Fix 2: Return % by channel
 - Add `returnPctByChannel` to `src/config/metricTargets.js` with the bars from `PNL_RULE_BARS` / `PNL_RULE_BAR_OVERRIDES` as **red** and amber 2 points below: D2C 25 (amber 23), Amazon 20 (18), Flipkart 15 (13), Myntra 15 (13), Blinkit/Instamart/Zepto 5 (3), CRED/Firstcry 10 (8), EBO/Offline 10 (8). International: no bar (no return data).
 - Read only where a channel is known; the company tile uses the proposal's `returnPct 19.5/22`.
