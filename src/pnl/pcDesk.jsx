@@ -46,7 +46,7 @@ export function PcCalculated({ at }) {
 // Health's slicer height (30); width 172 (passed in, the component is unchanged) so "Category · 2 selected" fits. They
 // apply to the whole page; the picks show in the "Filtered:" strip under the bar.
 const SLICER = { width: 172, height: 30 }
-// slicers (Packaging tab): { list: [{ label, options, selected, onChange, selectedText? }], search, onSearch, placeholder, exporting }
+// slicers (Packaging tab): { list: [{ label, options, selected, onChange, selectedText? }], search, onSearch, placeholder, ariaLabel?, exporting }
 // replaces the Category / Sub-category / Vendor filters; the other tabs pass none and are unchanged.
 export function SecondBar({ tab, onSub, counts = {}, p, onExport, slicers }) {
   const f = p?.f
@@ -69,7 +69,7 @@ export function SecondBar({ tab, onSub, counts = {}, p, onExport, slicers }) {
         {slicers.list.map(x => <SearchableMultiSelect key={x.label} label={x.label} options={x.options} selected={x.selected} onChange={x.onChange} selectedText={x.selectedText} {...SLICER} />)}
         <label style={{ display: 'flex', alignItems: 'center', border: `1px solid ${TK.line2}`, borderRadius: 8, padding: '0 10px', background: TK.card, height: SLICER.height, boxSizing: 'border-box' }}>
           <span style={{ position: 'absolute', left: -9999 }}>Search</span>
-          <input type="search" placeholder={slicers.placeholder} aria-label={slicers.placeholder} value={slicers.search} onChange={e => slicers.onSearch(e.target.value)} style={{ border: 'none', outline: 'none', ...F(400, 12.5), width: 124, padding: 0, background: 'transparent', color: TK.ink }} />
+          <input type="search" placeholder={slicers.placeholder} aria-label={slicers.ariaLabel || slicers.placeholder} value={slicers.search} onChange={e => slicers.onSearch(e.target.value)} style={{ border: 'none', outline: 'none', ...F(400, 12.5), width: 124, padding: 0, background: 'transparent', color: TK.ink }} />
         </label>
         {onExport && <button type="button" disabled={slicers.exporting} onClick={onExport} style={{ ...F(600, 12.5), border: 'none', background: TK.green, color: '#fff', borderRadius: 8, padding: '0 14px', height: SLICER.height, cursor: 'pointer', whiteSpace: 'nowrap' }}>Download Excel</button>}
       </div>}

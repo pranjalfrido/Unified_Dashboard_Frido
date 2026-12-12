@@ -36,6 +36,10 @@ export function bySubcategory(products) {
   }).sort((a, b) => b.u60 - a.u60 || a.sub.localeCompare(b.sub))
 }
 // One BOM set as text ("FR-X ×1 @ ₹3.50 · …"), costed with the materials' current rate (the end month's packaging cost).
+// "4 items" for a sub-category whose SKUs share one BOM (open the row for the lines), else "N different BOMs".
+export const compText = (r, bomSets) => (r.set != null ? `${(bomSets?.[r.set]?.length ?? 0).toLocaleString('en-IN')} item${bomSets?.[r.set]?.length === 1 ? '' : 's'}` : `${r.sets} different BOMs`)
+// Vendor names grouped on this tab (suffix / spacing / case): the spellings as booked, for hover / tap.
+export const bookedAs = r => (r.names?.length > 1 ? `Booked as: ${r.names.join(' · ')}` : undefined)
 export function componentsText(set, matBy) {
   return (set || []).map(([k, q]) => { const m = matBy.get(k); return `${m?.sku || k} ×${q}${m?.rate != null ? ` @ ${unit(m.rate)}` : ' (no cost)'}` }).join(' · ')
 }
@@ -85,7 +89,7 @@ export function packagingWorkbook({ d, materials, products, subRows, view, bough
     ? subRows.map(s => ({ Category: s.cat, 'Sub-category': s.sub, SKUs: s.n, 'Packaging ₹ / unit': s.pack, 'Packaging % of goods': s.share, 'Units sold 60d': s.u60, 'SKUs > 30%': s.flagged, Components: s.set != null ? componentsText(d.bomSets[s.set], matBy) : `${s.sets} different BOMs` }))
     : products.map(p => ({ SKU: p.k, Category: p.cat, 'Sub-category': p.sub, 'Packaging ₹ / unit': p.pack, 'Goods rate ₹': p.goods, 'Packaging % of goods': p.share, 'Units sold 60d': p.u60, 'Over 30%': p.share > 0.3 ? 'Yes' : '', Components: componentsText(d.bomSets[p.set], matBy) })))
   add('Bought vs used', boughtUsed.map(x => ({ 'Packaging SKU': x.sku, Type: x.type, Name: x.name, 'Used (BOM × units sold)': x.used, 'Bought': x.bought, Difference: x.diff, 'Difference %': x.pct, Window: d.window ? `${d.window.from} to ${d.window.to}` : '' })))
-  add('Vendor spend', vendors.map(v => ({ Vendor: v.vendor, 'Value ₹': v.value, Share: v.share, Lines: v.lines, 'Packaging SKUs': v.skus })))
+  add('Vendor spend', vendors.map(v => ({ Vendor: v.vendor, 'Value ₹': v.value, Share: v.share, Lines: v.lines, 'Packaging SKUs': v.skus, 'Booked as': (v.names || [v.vendor]).join(' · ') })))
   add('Same item 2+ vendors', multiVendor.flatMap(x => x.vendors.map(v => ({ 'Packaging SKU': x.sku, Name: x.name, Vendor: v.vendor, Qty: v.qty, 'Rate ₹': v.rate, 'Value ₹': v.value, 'Max ÷ min rate − 1': x.gap, 'Paid above the lowest rate ₹': x.extra }))))
   return wb
 }

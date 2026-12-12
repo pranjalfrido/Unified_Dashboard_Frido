@@ -4,7 +4,7 @@ import { monthLabel } from './productCostViews.js'
 import { unit, total, fmtQty, fmtDate, signedPct } from './productCostFmt.js'
 import { TK, NUM } from './pcDefs.jsx'
 import { ReasonForm, ExcludeAction, PkgOverrideForm, ExcludedLines } from './pcReviewParts.jsx'
-import { srcLabel } from './packagingViews.js'
+import { srcLabel, compText, bookedAs } from './packagingViews.js'
 import { prevMonthOf } from './pkgPage.js'
 
 // Product Cost → Packaging tab: page state shared by the laptop and phone views, the scroll table, and the packaging SKU
@@ -15,7 +15,8 @@ const post = body => authFetch(`${API}/api/product-cost`, { method: 'POST', head
 
 // Scroll table: sticky header, optional sticky first column (phone), sort by any column, progressive rows.
 // cols: [{ k, label, w, right, v(row) sort value, cell(row) }]
-export function PTable({ cols, rows, onRow, maxHeight = 420, phone = false, initialSort, empty = 'Nothing to show for the current filters.', rowKey = r => r.k, picked }) {
+// fill: the table takes the height of its (positioned) parent instead of setting it — e.g. a card next to a taller one.
+export function PTable({ cols, rows, onRow, maxHeight = 420, phone = false, initialSort, empty = 'Nothing to show for the current filters.', rowKey = r => r.k, picked, fill = false }) {
   const [sort, setSort] = useState(initialSort || { k: cols[1]?.k || cols[0].k, dir: 'desc' })
   const [shown, setShown] = useState(60)
   const box = useRef(null)
@@ -31,7 +32,7 @@ export function PTable({ cols, rows, onRow, maxHeight = 420, phone = false, init
   const stick = i => (phone && i === 0 ? { position: 'sticky', left: 0, zIndex: 1, boxShadow: `1px 0 0 ${TK.line}` } : {})
   return (
     <div ref={box} className="pkg-table" onScroll={e => { const t = e.currentTarget; if (t.scrollTop + t.clientHeight > t.scrollHeight - 200 && shown < list.length) setShown(n => n + 60) }}
-      style={{ maxHeight, overflow: 'auto', border: `1px solid ${TK.line}`, borderRadius: 10, marginTop: 10, WebkitOverflowScrolling: 'touch' }}>
+      style={{ maxHeight, overflow: 'auto', border: `1px solid ${TK.line}`, borderRadius: 10, marginTop: 10, WebkitOverflowScrolling: 'touch', ...(fill ? { position: 'absolute', inset: 0, maxHeight: 'none', marginTop: 0 } : {}) }}>
       <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', minWidth: phone ? 'max-content' : undefined }}>
         <thead><tr>{cols.map((c, i) => (
           <th key={c.k} scope="col" onClick={() => setSort(s => ({ k: c.k, dir: s.k === c.k && s.dir === 'desc' ? 'asc' : 'desc' }))} aria-sort={sort.k === c.k ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
@@ -70,7 +71,7 @@ function materialCols(d, phone) {
   ]
 }
 const pct = v => (v == null ? '—' : `${(v * 100).toFixed(1)}%`)
-function productCols(view, phone) {
+function productCols(view, phone, bomSets) {
   const flag = v => (v != null && v > 0.3 ? <span style={{ color: TK.red, fontWeight: 700 }}>{pct(v)} ⚑</span> : pct(v))
   return view === 'sub' ? [
     { k: 'sub', label: 'Sub-category', v: r => r.sub, cell: r => <div style={{ maxWidth: phone ? 150 : 300, overflow: 'hidden', textOverflow: 'ellipsis' }}><b>{r.sub}</b><div style={{ fontSize: 12, color: TK.muted }}>{r.cat || '—'} · {r.n} SKU{r.n === 1 ? '' : 's'}</div></div> },
@@ -78,7 +79,7 @@ function productCols(view, phone) {
     { k: 'share', label: '% of goods', right: true, cell: r => flag(r.share) },
     { k: 'u60', label: 'Units sold 60D', right: true, cell: r => fmtQty(r.u60) },
     { k: 'flagged', label: 'SKUs > 30%', right: true, cell: r => (r.flagged ? <span style={{ color: TK.red, fontWeight: 700 }}>{r.flagged}</span> : '—') },
-    { k: 'comp', label: 'Components', v: r => r.sets, cell: r => (r.set != null ? 'one BOM — open for lines' : `${r.sets} different BOMs`) },
+    { k: 'comp', label: 'Components', v: r => (r.set != null ? bomSets?.[r.set]?.length ?? 0 : 100 + r.sets), cell: r => compText(r, bomSets) },
   ] : [
     { k: 'k', label: 'SKU', v: r => r.k, cell: r => <div style={{ maxWidth: phone ? 150 : 260, overflow: 'hidden', textOverflow: 'ellipsis' }}><b>{r.k}</b><div style={{ fontSize: 12, color: TK.muted }}>{[r.sub, r.cat].filter(Boolean).join(' · ') || '—'}</div></div> },
     { k: 'pack', label: 'Packaging / unit', right: true, cell: r => unit(r.pack) },
@@ -96,7 +97,7 @@ const boughtUsedCols = () => [
   { k: 'pct', label: 'Diff %', right: true, v: r => (r.pct == null ? null : Math.abs(r.pct)), cell: r => (r.pct == null ? 'not used' : `${r.pct > 0 ? '+' : ''}${(r.pct * 100).toFixed(0)}%`) },
 ]
 const vendorCols = () => [
-  { k: 'vendor', label: 'Vendor', v: r => r.vendor, cell: r => <span style={{ display: 'inline-block', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'bottom' }} title={r.vendor}>{r.vendor}</span> },
+  { k: 'vendor', label: 'Vendor', v: r => r.vendor, cell: r => <span style={{ display: 'inline-block', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'bottom' }} title={bookedAs(r) || r.vendor}>{r.vendor}{r.names?.length > 1 && <span style={{ color: TK.muted, fontSize: 12 }}> · {r.names.length} spellings</span>}</span> },
   { k: 'value', label: 'Value', right: true, cell: r => total(r.value) },
   { k: 'share', label: 'Share', right: true, cell: r => pct(r.share) },
   { k: 'skus', label: 'Packaging SKUs', right: true },
@@ -193,13 +194,13 @@ export function MaterialsTable({ d, rows, onRow, picked, phone = false, only, ma
   const cols = useMemo(() => { const all = materialCols(d, phone); return only ? only.map(k => all.find(c => c.k === k)) : all }, [d, phone, only])
   return <PTable phone={phone} cols={cols} rows={rows} onRow={onRow} picked={picked} initialSort={{ k: 'value', dir: 'desc' }} maxHeight={maxHeight || (phone ? 420 : 460)} />
 }
-export function ProductsTable({ view, rows, onRow, phone = false }) {
-  const cols = useMemo(() => productCols(view, phone), [view, phone])
+export function ProductsTable({ view, rows, onRow, phone = false, bomSets }) {
+  const cols = useMemo(() => productCols(view, phone, bomSets), [view, phone, bomSets])
   return <PTable phone={phone} cols={cols} rows={rows} onRow={onRow} initialSort={{ k: 'u60', dir: 'desc' }} maxHeight={phone ? 420 : 460} />
 }
 export function BoughtUsedTable({ rows, onRow, phone = false }) {
   return <PTable phone={phone} cols={boughtUsedCols()} rows={rows} onRow={onRow} initialSort={{ k: 'diff', dir: 'desc' }} maxHeight={phone ? 380 : 420} />
 }
-export function VendorsTable({ rows, phone = false, maxHeight = 300 }) {
-  return <PTable phone={phone} cols={vendorCols()} rows={rows} rowKey={r => r.vendor} initialSort={{ k: 'value', dir: 'desc' }} maxHeight={maxHeight} />
+export function VendorsTable({ rows, phone = false, maxHeight = 300, fill = false }) {
+  return <PTable phone={phone} cols={vendorCols()} rows={rows} rowKey={r => r.vendor} initialSort={{ k: 'value', dir: 'desc' }} maxHeight={maxHeight} fill={fill} />
 }

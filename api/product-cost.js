@@ -5,7 +5,7 @@ import { getBQ } from './_bq.js'
 import { computeDomestic, detailFor, addMonths } from './_productCostCalc.js'
 import { computeImport, detailImport, computeOverall, detailOverall } from './_importCostCalc.js'
 import { kpis, composition, srcRangeOf, boughtByMonth } from '../src/pnl/productCostViews.js'
-import { computePackagingTab, detailPackaging, pkgGapsOf, PKG_GAP_KEYS, boughtUsedWindow } from './_packagingTab.js'
+import { computePackagingTab, detailPackaging, pkgGapsOf, PKG_GAP_KEYS, boughtUsedWindow, highShareOf } from './_packagingTab.js'
 import { pcSpecsFor, PC_SOURCES } from './_permissionMap.js'
 import { REVIEW_KEY, REVIEW_ACTIONS, adjFrom, liveLineKeys, buildQueue, buildPkgQueue, PKG_PREFIX, snapshotOf, diffSnapshot, validateAdjustment, reviewStore, prevMonth } from './_pcReview.js'
 
@@ -411,11 +411,14 @@ export async function runProductCost(body, sb, { isAdmin = true, isReviewer = is
 // and overrides use the existing adjust / unadjust actions (packaging ledger lines, skuKind 'packaging').
 async function packagingRun({ body, action, calc, shared, endMonth, adjRows, adjError, domRaw, isAdmin, isReviewer, user, store, pkgTabFor }) {
   const g = pkgGapsOf(calc.gaps)
-  if (action === 'gaps') return { status: 200, json: cleanNames({ gaps: g }) }
   const month = body?.month || endMonth
   if ((action === 'pkgDetail' || action === 'review' || action === 'approve') && (!okMonth(month) || !calc.range.includes(month))) return { status: 400, json: { error: 'month must be inside the range' } }
   // The month's own figures (rates, queue) for review / approve / drill-down; the summary uses the end month.
-  const pk = await pkgTabFor(action ? month : endMonth, calc)
+  const pk = await pkgTabFor(action && action !== 'gaps' ? month : endMonth, calc)
+  // Data health on this tab: "Packaging over 30% of goods" counted like Cost by product (end month, Overall goods rate),
+  // so the card and the table give the same number. Overall / Domestic keep their own list.
+  const gh = { ...g, ...(g.pkgHighShare ? { pkgHighShare: highShareOf(pk) } : {}) }
+  if (action === 'gaps') return { status: 200, json: cleanNames({ gaps: gh }) }
   if (action === 'pkgDetail') {
     if (!body?.sku) return { status: 400, json: { error: 'sku required' } }
     return { status: 200, json: cleanNames(detailPackaging(pk, String(body.sku), month)) }
@@ -449,7 +452,7 @@ async function packagingRun({ body, action, calc, shared, endMonth, adjRows, adj
       signoff: signed ? { ...signed, snapshot: undefined } : null, history: sos.map(x => ({ ...x, snapshot: undefined })), changed: [], changedCount: 0 }) }
   }
   const { _detail, ...out } = pk // eslint-disable-line no-unused-vars
-  const health = isAdmin || isReviewer ? { gapCounts: Object.fromEntries(PKG_GAP_KEYS.map(k => [k, (g[k] || []).length])), gapCards: gapCards(g) } : { gapCounts: {}, gapCards: [], gapsHidden: true }
+  const health = isAdmin || isReviewer ? { gapCounts: Object.fromEntries(PKG_GAP_KEYS.map(k => [k, (gh[k] || []).length])), gapCards: gapCards(gh).map(c => (c.key === 'pkgHighShare' ? { ...c, scope: 'end month, Overall goods rate, every SKU with a BOM (= Cost by product)' } : c)) } : { gapCounts: {}, gapCards: [], gapsHidden: true }
   let review = null
   if (isReviewer && store) {
     try {

@@ -29,6 +29,21 @@ export const VENDOR_GAP = 0.05 // same packaging SKU from 2+ vendors whose rates
 export const PKG_GAP_KEYS = ['unmappedPackaging', 'noBom', 'pkgNoCost', 'pkgNotInMaster', 'productAsPackaging', 'packagingAsProduct', 'pkgOddRate', 'pkgMixedItems', 'pkgHighShare', 'pkgMasterOnly', 'debitReversals']
 export const pkgGapsOf = gaps => Object.fromEntries(PKG_GAP_KEYS.filter(k => Array.isArray(gaps?.[k])).map(k => [k, k === 'debitReversals' ? gaps[k].filter(x => x.ledger === 'packaging') : gaps[k]]))
 
+// Vendor names that differ only by a creditor suffix, case, spacing, dots or Pvt/Private, Ltd/Limited are one vendor
+// on this tab (display only; ledger lines keep the name as booked). e.g. "Yash Enterprises-Cr" = "Yash Enterprises - Creditor".
+export const vendorKey = name => String(name || '').toLowerCase().replace(/[.,()]/g, ' ')
+  .replace(/\s*-\s*(cr|creditor|creditors)\s*$/, '').replace(/\b(cr|creditor|creditors)\s*$/, '')
+  .replace(/\bprivate\b/g, 'pvt').replace(/\blimited\b/g, 'ltd').replace(/[^a-z0-9]+/g, '') || '(no vendor)'
+// Map(vendorKey → { name: the spelling with the most purchase value, names: every spelling, most value first }).
+export function vendorGroups(entries) {
+  const by = new Map()
+  for (const [name, value] of entries) {
+    const n = String(name || '').trim() || '(no vendor)', k = vendorKey(n)
+    const g = by.get(k) || new Map(); g.set(n, (g.get(n) || 0) + (Number(value) || 0)); by.set(k, g)
+  }
+  return new Map([...by].map(([k, g]) => { const names = [...g].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([n]) => n); return [k, { name: names[0], names }] }))
+}
+
 // overallRows: the Overall calculation's rows for endMonth (goods-equivalent rate per SKU, and its packaging ₹ to cross-check).
 // salesWin: Map(SKU key → { qty, revenue }) of units sold inside win (the bought-vs-used window), or null when they could
 // not be loaded (the section then says so; nothing else depends on it).
@@ -63,6 +78,10 @@ export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, ite
     return { m, mapped: r2(mp), unmapped: r2(all - lo - mp), leftOut: r2(lo) }
   })
 
+  const vg = vendorGroups(packagingRaw.filter(isPurchase).map(r => [r.vendor_name, r.line_item_gross_total_exc_gst]))
+  const vName = v => vg.get(vendorKey(v))?.name || String(v || '').trim() || '(no vendor)'
+  const vNames = v => vg.get(vendorKey(v))?.names || [vName(v)]
+
   // ── Materials: one row per packaging SKU (master + anything bought) ──
   const usedBy = new Map() // pkg key → Set(product code)
   for (const [code, ls] of bomByKey) for (const l of ls) { if (!usedBy.has(l.pkgKey)) usedBy.set(l.pkgKey, new Set()); usedBy.get(l.pkgKey).add(code) }
@@ -77,14 +96,17 @@ export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, ite
     const qty = per.reduce((a, l) => a + l.qty, 0), value = per.reduce((a, l) => a + l.value, 0)
     const cur = pkgCost(k, endMonth), prev = pkgCost(k, prevM)
     const vend = new Map()
-    for (const l of per) { const v = vend.get(l.vendor) || { qty: 0, value: 0 }; v.qty += l.qty; v.value += l.value; vend.set(l.vendor, v) }
+    for (const l of per) { const n = vName(l.vendor), v = vend.get(n) || { qty: 0, value: 0 }; v.qty += l.qty; v.value += l.value; vend.set(n, v) }
     const lastBought = all.filter(l => l.month <= endMonth).map(l => l.date).sort().at(-1) || null
     const used = usedBy.get(k)
     if (!pm && !per.length && !used) continue
+    // Units used a month: Σ BOM qty × units sold in the last 60 days ÷ 2 (for "₹ impact / month" of a rate change).
+    let use60 = 0
+    for (const code of used || []) { const u = sales60.get(code)?.qty || 0; if (u) for (const l of bomByKey.get(code)) if (l.pkgKey === k) use60 += u * l.qty }
     materials.push({ k, sku: pm?.packaging_sku || all[0]?.sku || k, type: pm?.packaging_type || null, name: pm?.packaging_name || all[0]?.name || null, inMaster: !!pm,
       qty: r2(qty), value: r2(value), rate: r4(cur.cost), prevRate: r4(prev.cost), chg: cur.cost != null && prev.cost > 0 ? r4(cur.cost / prev.cost - 1) : null,
       src: srcOf(cur.basis), from: cur.from || null, vendors: [...vend].sort((a, b) => b[1].value - a[1].value).map(([v]) => v), lastBought, usedIn: used ? used.size : 0,
-      unit: per.map(l => l.unit).filter(Boolean).at(-1) || null })
+      unit: per.map(l => l.unit).filter(Boolean).at(-1) || null, useMonth: r2(use60 / 2) })
     // Monthly rate (the ledger series as used for COGS; master-only SKUs have no trend). Compact: [[month, rate, basis]].
     const s = pkgSeries.get(k)
     if (s) trends[k] = range.filter(m => s.get(m)).map(m => { const e = s.get(m); return [m, r4(e.rate), e.basis === 'ledger' ? 1 : 0] })
@@ -146,19 +168,19 @@ export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, ite
     if (!inRange(monthOf(date))) continue
     const qty = Number(r.quantity), value = Number(r.line_item_gross_total_exc_gst)
     if (lo.has(`${date}|${String(r.voucher_no || '').trim()}|${String(r.product_name || '').trim()}|${qty}|${value}`)) continue
-    const v = String(r.vendor_name || '').trim() || '(no vendor)'
-    const e = vendorMap.get(v) || { vendor: v, value: 0, lines: 0, skus: new Set() }
+    const v = vName(r.vendor_name)
+    const e = vendorMap.get(v) || { vendor: v, names: vNames(r.vendor_name), value: 0, lines: 0, skus: new Set() }
     e.value += value; e.lines += 1; const { sku } = resolver.resolve(r.product_name, 'packaging'); if (sku) e.skus.add(skuKey(sku))
     vendorMap.set(v, e)
   }
-  const vendors = [...vendorMap.values()].map(e => ({ vendor: e.vendor, value: r2(e.value), share: spend > 0 ? r4(e.value / spend) : null, lines: e.lines, skus: e.skus.size })).sort((a, b) => b.value - a.value)
+  const vendors = [...vendorMap.values()].map(e => ({ vendor: e.vendor, ...(e.names.length > 1 ? { names: e.names } : {}), value: r2(e.value), share: spend > 0 ? r4(e.value / spend) : null, lines: e.lines, skus: e.skus.size })).sort((a, b) => b.value - a.value)
   const multiVendor = []
   for (const x of materials) {
     const per = (byKeyLines.get(x.k) || []).filter(l => inRange(l.month))
     const vm = new Map()
-    for (const l of per) { const e = vm.get(l.vendor) || { qty: 0, value: 0 }; e.qty += l.qty; e.value += l.value; vm.set(l.vendor, e) }
+    for (const l of per) { const n = vName(l.vendor), e = vm.get(n) || { qty: 0, value: 0 }; e.qty += l.qty; e.value += l.value; vm.set(n, e) }
     if (vm.size < 2) continue
-    const list = [...vm].map(([vendor, e]) => ({ vendor, qty: r2(e.qty), rate: r4(e.value / e.qty), value: r2(e.value) })).sort((a, b) => a.rate - b.rate)
+    const list = [...vm].map(([vendor, e]) => ({ vendor, ...(vNames(vendor).length > 1 ? { names: vNames(vendor) } : {}), qty: r2(e.qty), rate: r4(e.value / e.qty), value: r2(e.value) })).sort((a, b) => a.rate - b.rate)
     const gap = list[0].rate > 0 ? list.at(-1).rate / list[0].rate - 1 : null
     multiVendor.push({ k: x.k, sku: x.sku, name: x.name, type: x.type, vendors: list, gap: r4(gap), flag: gap != null && gap > VENDOR_GAP, extra: r2(list.reduce((a, v) => a + (v.rate - list[0].rate) * v.qty, 0)) })
   }
@@ -182,6 +204,20 @@ export function computePackagingTab({ packagingRaw, pkgMaster, bom, mapping, ite
     // Internals for the drill-down and the review queue (never sent).
     _detail: { lines: pkg.lines, reviewExcluded: pkg.reviewExcluded, pkgCost, pkgSeries, bomByKey, packagingFor, pkgMasterByKey, itemMaster, sales60 },
   }
+}
+
+// Packaging over 30% of goods as this tab counts it (Cost by product, end month, Overall goods rate, every SKU with a
+// BOM): the Packaging tab's Data health shows this list, so the card and the table agree. Same row shape as the booking
+// check's pkgHighShare (api/_productCostCalc.js), which stays as it is on Overall / Domestic.
+export function highShareOf(tab) {
+  const { packagingFor } = tab._detail
+  return tab.products.filter(x => x.share > HIGH_SHARE).map(x => {
+    const p = packagingFor(x.key, tab.endMonth)
+    const top = [...p.lines].filter(l => l.cost != null).sort((a, b) => b.cost * b.qty - a.cost * a.qty)[0]
+    return { sku: x.k, sub: x.sub, cat: x.cat, goods: r2(x.goods), pack: r2(x.pack), share: x.share, revenue60: x.rev60, units60: x.u60,
+      lines: p.lines.map(l => `${l.pkgSku} ×${l.qty} @ ${l.cost == null ? '—' : `₹${r2(l.cost)}`} (${l.basis})`).join('; '),
+      reason: `Packaging ${Math.round(x.share * 100)}% of goods${top ? ` · biggest: ${top.pkgSku} ₹${r2(top.cost * top.qty)}` : ''}` }
+  }).sort((a, b) => b.revenue60 - a.revenue60)
 }
 
 // Drill-down for one packaging SKU (read-only for everyone who can open the tab; reviewers also get the actions on the
