@@ -252,7 +252,7 @@ export function entityRows(data, id, { sub } = {}) {
       const e = m[r.storeName] || (m[r.storeName] = { key: r.storeName, name: r.storeName, value: 0, net: 0, orders: 0, units: 0, lost: 0, prev: null })
       e.value += num(r.gross); e.net += num(r.netRev); e.orders += num(r.orders); e.units += num(r.units); e.lost += num(r.cancelRev) + num(r.rtoRev) + num(r.returnRev) + num(r.cirRev)
     }
-    return { title: 'Stores', rows: Object.values(m).map(e => ({ ...e, returnPct: e.value > 0 ? e.lost / e.value * 100 : null })) }
+    return { title: 'Stores', rows: Object.values(m).map(e => ({ ...e, muted: e.name === 'Unmapped / Other', returnPct: e.value > 0 ? e.lost / e.value * 100 : null })) }
   }
   // Categories of every other channel (all of them)
   const sk = skuAgg(data.skuRows, c.skuCh), pv = prevCatMaps(data, id)

@@ -71,7 +71,7 @@ import { useSalesPrev } from './overview/desktop/useSalesPrev.js'
 import ScrollTabs from './sales/desktop/ScrollTabs.jsx'
 import SalesOverallV2 from './sales/desktop/SalesOverallV2.jsx'
 import ChannelTabV2 from './sales/desktop/ChannelTabV2.jsx'
-import { CHANNELS as V2_CHANNELS } from './sales/desktop/channelView.js'
+import { CHANNELS as V2_CHANNELS, channelView as v2ChannelView, entityRows as v2EntityRows } from './sales/desktop/channelView.js'
 import { useSidebarPrefs, useSidebarShortcut, useNewLayout, writeNewLayout } from './shell/layoutPrefs.js'
 import OverviewDesktopV2 from './overview/desktop/OverviewDesktopV2.jsx'
 import SalesMobileView from './sales/SalesMobileView.jsx'
@@ -7743,6 +7743,7 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
       sku: sk => { const x = simpleReturns ? sk.returnRev : sk.cancelRev + sk.rtoRev + sk.cirRev + sk.returnRev; return <td style={{ ...tdStyle, fontSize: 11 }}>{x > 0 ? rpPill(pctOf(x, sk.gross)) : <span style={{ color: C.t3 }}>—</span>}</td> },
       total: () => <td style={totalTdStyle}>{tot.gross > 0 ? rpPill(pctOf(tot.cancelRev + tot.rtoRev + tot.cirRev + tot.returnRev, tot.gross)) : '—'}</td> }
     if (c.id === 'gross') return { ...c, label: 'Gross' }
+    if (c.id === 'exchPct') return { ...c, label: 'Exch %' }
     return c
   }
   const ALL_COLUMNS = (isMob ? ALL_COLUMNS_RAW.filter(c => !MOB_HIDDEN_COLS.has(c.id)) : ALL_COLUMNS_RAW).map(c => (v2 && !isMob ? v2Col(c) : c))
@@ -7776,7 +7777,12 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
       ? { background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: isMob ? '12px 4px' : '16px 18px', display: 'flex', flexDirection: 'column' }
       : { padding: isMob ? '12px 4px' : '14px 16px', display: 'flex', flexDirection: 'column' }}>
       {v2 && <style>{`
-.cm2 table{min-width:880px!important;table-layout:fixed}
+.cm2 table{min-width:1040px!important;table-layout:fixed}
+.cm2 th{white-space:nowrap!important}
+.cm2 td:nth-child(1),.cm2 td:nth-child(2){overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+.cm2 td:nth-child(1)>span,.cm2 td:nth-child(2)>span{display:block!important;overflow:hidden;text-overflow:ellipsis}
+.cm2 th:first-child,.cm2 td:first-child{position:sticky;left:0;z-index:2;background:#fff!important;box-shadow:1px 0 0 #eef1ef}.cm2 th:first-child{z-index:4}
+.cm2 tfoot td:first-child,.cm2 tr[style*="sticky"] td:first-child{background:#f6f9f7!important}
 .cm2 th,.cm2 td{font-family:var(--font)!important;font-variant-numeric:tabular-nums;overflow:visible!important;text-overflow:clip!important;background:transparent!important;border-bottom:1px solid #f0f3f1!important;color:#18221d}
 .cm2 th{font-size:10.5px!important;font-weight:700!important;letter-spacing:.06em!important;text-transform:uppercase;color:#76807b!important;background:#fff!important;border-bottom:1px solid #e6ebe8!important;padding:8px 10px!important}
 .cm2 td{font-size:12.5px!important;padding:9px 10px!important}
@@ -7918,7 +7924,7 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
                   <tr style={{ cursor: 'default', background: zebra, transition: 'background .16s ease, box-shadow .16s ease' }}
                     onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 0 0 1px ${C.acc}40, 0 0 12px 2px ${C.acc}26` }}
                     onMouseLeave={e => { e.currentTarget.style.background = zebra; e.currentTarget.style.boxShadow = 'none' }}>
-                    <td style={{ ...tdStyleL, color: C.t1 }}>
+                    <td style={{ ...tdStyleL, color: C.t1 }} title={v2 ? r.cat : undefined}>
                       {showDateExpand
                         ? <span onClick={() => toggleDateSc(skuKey)} style={{ cursor: 'pointer', userSelect: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                             <span style={{ fontSize: 9, color: C.acm, display: 'inline-block', transform: isScDateExpanded ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform .15s' }}>▶</span>
@@ -7926,7 +7932,7 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
                           </span>
                         : r.cat}
                     </td>
-                    <td style={{ ...tdStyleL, fontWeight: 600 }}>
+                    <td style={{ ...tdStyleL, fontWeight: 600 }} title={v2 ? r.sc : undefined}>
                       <span onClick={() => { if (hasSkus) { if (!isOpen) setExpandedDateSc(prev => ({ ...prev, [skuKey]: false })); toggleSku(skuKey) } }} style={{ cursor: hasSkus ? 'pointer' : 'default', userSelect: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                         {hasSkus && <span style={{ fontSize: 9, color: plainHeader ? C.t3 : C.acm, display: 'inline-block', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform .15s' }}>▶</span>}
                         {r.sc}
@@ -9327,7 +9333,7 @@ function ShopifyReturnReasonsTable({ reasons = [] }) {
           <thead style={{ position: 'sticky', top: 0, zIndex: 2 }}>
             <tr>
               <th style={thL}>Reason / Sub-reason</th>
-              {cats.map(cat => <th key={cat} style={thStyle}>{cat}</th>)}
+              {cats.map(cat => <th key={cat} style={thStyle} title={cat}>{cat}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -15970,6 +15976,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   const [amzExportOpen, setAmzExportOpen] = useState(false)
   const [fkExportOpen, setFkExportOpen] = useState(false)
   const [blExportOpen, setBlExportOpen] = useState(false)
+  const [eboExportOpen, setEboExportOpen] = useState(false)
   const [insExportOpen, setInsExportOpen] = useState(false)
   const [ztExportOpen, setZtExportOpen] = useState(false)
   const [crExportOpen, setCrExportOpen] = useState(false)
@@ -16332,6 +16339,24 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   }
 
   // ── Blinkit ──────────────────────────────────────────────────────────────
+  // EBO (new desktop layout): Day-wise & SKU, Top states & cities, Full export — all from the data already on the page
+  const handleEBOExport = (type) => {
+    setEboExportOpen(false)
+    const v = v2ChannelView(filteredData || {}, 'ebo'), dateTag = `${filters.start}_${filters.end}`
+    const dayRows = v.dailyArr.map(d => ({ Date: d.date, 'Gross Rev': Math.round(d.EBO), 'Net Rev (est.)': Math.round(d.EBO_net), Orders: d.EBO_o, Units: d.EBO_u }))
+    const skuRows = v.skuRows.slice().sort((a, b) => b.rev - a.rev).map(r => ({ Category: r.category, Product: r.subCategory, SKU: r.sku, Units: r.units, 'Gross Rev': Math.round(r.rev), 'Net Rev': Math.round(r.exc_rev) }))
+    const stTot = Object.values(v.stateMap).reduce((t, x) => t + x.rev, 0), ctTot = v.cityRows.reduce((t, x) => t + (x.rev || 0), 0)
+    const stSheet = Object.entries(v.stateMap).sort((a, b) => b[1].rev - a[1].rev).map(([k, x]) => ({ State: k, 'Gross Rev': Math.round(x.rev), Orders: x.orders, 'Share %': stTot > 0 ? +(x.rev / stTot * 100).toFixed(1) : 0 }))
+    const ctSheet = v.cityRows.slice().sort((a, b) => b.rev - a.rev).map(c => ({ City: c.city, State: c.state, Region: c.region, 'Gross Rev': Math.round(c.rev), Orders: c.orders, 'Share %': ctTot > 0 ? +(c.rev / ctTot * 100).toFixed(1) : 0 }))
+    const stores = v2EntityRows(filteredData || {}, 'ebo').rows.map(r => ({ Store: r.name, 'Gross Rev': Math.round(r.value), 'Net Rev': Math.round(r.net || 0), Orders: r.orders, Units: r.units }))
+    const wb = XLSX.utils.book_new()
+    if (type === 'sku') { XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dayRows), 'Day-wise'); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(skuRows), 'Category SKU'); XLSX.writeFile(wb, `ebo_sku_${dateTag}.xlsx`) }
+    else if (type === 'states') { XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stSheet), 'Top States'); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ctSheet), 'Top Cities'); XLSX.writeFile(wb, `ebo_geo_${dateTag}.xlsx`) }
+    else if (type === 'all') {
+      for (const [n, r] of [['Day-wise', dayRows], ['Stores', stores], ['Category SKU', skuRows], ['Top States', stSheet], ['Top Cities', ctSheet]]) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(r), n)
+      XLSX.writeFile(wb, `ebo_full_export_${dateTag}.xlsx`)
+    }
+  }
   const handleBlExport = (type) => {
     setBlExportOpen(false)
     const bl = (filteredData || {}).blinkit || {}
@@ -16901,7 +16926,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
 
   const rightCtl = (
     <div className={desktopV2 ? 'rc2' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
-            {activeTab === 'shopify' && (
+            {activeTab === 'shopify' && !v2Chan && (
               <button onClick={() => setShopifyView(shopifyView === 'returns' ? 'overview' : 'returns')}
                 className={`tool-btn${shopifyView === 'returns' ? ' is-active' : ''}`} aria-pressed={shopifyView === 'returns'}>
                 {shopifyView === 'returns' ? '← Back to Overview' : 'Return Analysis'}
@@ -16981,6 +17006,27 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
                     <div style={{ position: 'absolute', top: 30, right: 0, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 8, boxShadow: '0 4px 14px rgba(0,0,0,.10)', zIndex: 999, minWidth: 190, padding: '4px 0' }}>
                       {[['sku','Category SKU'],['states','Top States & Cities'],['all','Full Export']].map(([key, label]) => (
                         <div key={key} onClick={() => handleBlExport(key)}
+                          style={{ padding: '5px 14px', fontSize: 12, color: C.t1, fontWeight: key === 'all' ? 700 : 500, cursor: 'pointer', borderTop: key === 'all' ? `1px solid ${C.border}` : 'none' }}
+                          onMouseEnter={e => e.currentTarget.style.background = C.bg}
+                          onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                        >{label}</div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+            {activeTab === 'ebo' && (
+              <div style={{ position: 'relative' }}>
+                <button disabled={!salesDetailReady} title={salesDetailReady ? undefined : 'Available once the detail data has loaded'} onClick={() => setEboExportOpen(o => !o)} style={{ opacity: salesDetailReady ? 1 : 0.5,  fontSize: 12, fontWeight: 600, padding: '5px 12px', borderRadius: 8, border: `1px solid ${C.border2}`, background: C.card, color: C.t1, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}>
+                  ↓ Export <span style={{ fontSize: 10, color: C.t3 }}>▾</span>
+                </button>
+                {eboExportOpen && (
+                  <>
+                    <div onClick={() => setEboExportOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 998 }} />
+                    <div style={{ position: 'absolute', top: 30, right: 0, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 8, boxShadow: '0 4px 14px rgba(0,0,0,.10)', zIndex: 999, minWidth: 190, padding: '4px 0' }}>
+                      {[['sku','Day-wise & SKU'],['states','Top States & Cities'],['all','Full Export']].map(([key, label]) => (
+                        <div key={key} onClick={() => handleEBOExport(key)}
                           style={{ padding: '5px 14px', fontSize: 12, color: C.t1, fontWeight: key === 'all' ? 700 : 500, cursor: 'pointer', borderTop: key === 'all' ? `1px solid ${C.border}` : 'none' }}
                           onMouseEnter={e => e.currentTarget.style.background = C.bg}
                           onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
@@ -17199,7 +17245,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
           onOpenChannel={id => { if (allowedTabs && !allowedTabs.includes(SALES_KEY_MAP[id])) return; setActiveTab(id); setFilters(f => ({ ...f, subChannel: '', voucher: '', channelGroup: [], category: [], subCategory: [], sku: [], paymentType: '', productAge: '' })) }} />}
         {v2Chan && <ChannelTabV2 id={activeTab} data={filteredData} filters={filters} prevState={prevState} logos={CHANNEL_LOGOS} subTabs={v2SubTabs} offlineSub={offlineSub} amzView={channelView}
           onOpenAnalysis={activeTab === 'shopify' ? openReturns : null} renderMatrix={activeTab === 'international' ? null : v2Matrix} catDailyFetch={v2CatDaily}
-          reasonsNode={activeTab === 'shopify' ? <DetailGate label="Loading return reasons" height={220}><ShopifyReturnReasonsTable reasons={filteredData?.shopify?.returnReasons || []} /></DetailGate> : activeTab === 'ebo' ? <DetailGate label="Loading return reasons" height={220}><ShopifyReturnReasonsTable reasons={filteredData?.ebo?.returnReasons || []} /></DetailGate> : null} />}
+          reasonsNode={activeTab === 'shopify' ? <div className="rr2"><DetailGate label="Loading return reasons" height={220}><ShopifyReturnReasonsTable reasons={filteredData?.shopify?.returnReasons || []} /></DetailGate></div> : activeTab === 'ebo' ? <div className="rr2"><DetailGate label="Loading return reasons" height={220}><ShopifyReturnReasonsTable reasons={filteredData?.ebo?.returnReasons || []} /></DetailGate></div> : null} />}
         {!v2Chan && activeTab === 'shopify' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Shopify" filters={filters} setFilters={setFilters} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} onOpenReturns={openReturns} onRaMenu={setRaMenu} />}
         {!v2Chan && activeTab === 'ebo' && <EBOTab data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} />}
         {!v2Chan && activeTab === 'amazon' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Amazon" channelView={channelView} setChannelView={setChannelView} />}

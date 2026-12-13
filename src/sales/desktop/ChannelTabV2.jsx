@@ -22,9 +22,17 @@ const CSS = `
 .sv2 .sr .tb:hover{color:#18221d}.sv2 .sr .tb[aria-pressed=true]{color:#1f5a3d;border-bottom-color:#1f5a3d}
 .sv2 .sr{border-bottom:1px solid #dfe6e2;padding:0}
 .sv2 .sr .ob{font:inherit;font-size:12.5px;font-weight:600;color:#1f5a3d;background:#fff;border:1px solid #cfe0d6;border-radius:999px;padding:6px 14px;cursor:pointer;margin-bottom:6px}.sv2 .sr .ob:hover{background:#f2f7f4}
+.rr2 table{table-layout:auto;min-width:100%!important;font-variant-numeric:tabular-nums}
+.rr2 th,.rr2 td{font-family:var(--font)!important;background:transparent!important;border-bottom:1px solid #f0f3f1!important;box-shadow:none!important}
+.rr2 th{font-size:10.5px!important;font-weight:700!important;letter-spacing:.06em!important;text-transform:uppercase;color:#76807b!important;background:#fff!important;padding:8px 10px!important;max-width:104px;overflow:hidden;text-overflow:ellipsis}
+.rr2 td{font-size:12.5px!important;padding:9px 10px!important;color:#18221d}
+.rr2 tr{background:transparent!important;box-shadow:none!important}.rr2 tbody tr:hover td{background:#f8faf9!important}
+.rr2 th:first-child,.rr2 td:first-child{position:sticky;left:0;z-index:2;background:#fff!important;box-shadow:1px 0 0 #eef1ef!important;min-width:260px}.rr2 th:first-child{z-index:4}
+.rr2 td:first-child{white-space:nowrap}
 .sv2 .gf{max-height:60vh;overflow:auto}.sv2 .gf table{width:100%;border-collapse:collapse;font-size:13px}.sv2 .gf th{position:sticky;top:0;background:#fff;text-align:right;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#76807b;padding:8px;border-bottom:1px solid #eef1ef}.sv2 .gf th:first-child,.sv2 .gf td:first-child{text-align:left}
 .sv2 .gf td{text-align:right;padding:8px;border-bottom:1px solid #f3f5f4;font-variant-numeric:tabular-nums}
 .sv2 .bn{border:1px solid #f0dfb8;background:#fdf7e8;color:#7a5410;border-radius:12px;padding:10px 14px;font-size:12.5px;line-height:1.45}
+.sv2 .fn{font-size:11.5px;color:#7a5410;margin:-6px 4px 0}
 .sv2 .nt{border:1px solid #e1e8e4;background:#f6f8f7;color:#42504a;border-radius:12px;padding:10px 14px;font-size:12.5px;line-height:1.45}
 .sv2 .ds{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;font-size:12px;color:#5d6762}
 .sv2 .ds i{width:8px;height:8px;border-radius:50%;background:#1f8a4c;display:inline-block;margin-right:7px}.sv2 .ds i.w{background:#b7791f}
@@ -45,9 +53,9 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
   const ret = useMemo(() => (c.kpis.includes('returns') ? channelReturn(data, id) : null), [data, id, c])
   const extras = useMemo(() => extrasOf(data, id), [data, id])
   const cfg = useMemo(() => ({
-    kpis: c.kpis, name: c.name, chKey: c.dailyKeys.join(','), extras,
+    kpis: c.kpis, name: c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, chKey: c.dailyKeys.join(','), extras,
     ret: ret ? { ...ret, tip: `Cancellations + RTO & returns + CIR as a share of ${c.name}'s gross revenue. Same value as the ${c.name} row of the Channels table on the Overview. Change is in points. There is no daily breakdown for this number here; the Returns card below charts each rate by day.` } : null,
-  }), [c, extras, ret])
+  }), [c, extras, ret, data])
   const ent = useMemo(() => entityRows(data, id, { sub: offlineSub }), [data, id, offlineSub])
   const entRows = id === 'amazon' && amzView === 'sc' ? ent.rows.filter(r => r.type === 'Seller Central') : id === 'amazon' && amzView === 'vc' ? ent.rows.filter(r => r.type === 'Vendor Central') : ent.rows
   const retStatus = v => (id === 'offline' ? null : channelReturnStatus(c.key, v))
@@ -55,6 +63,9 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
   const prevName = prevState?.pr ? fmtDateRangeHuman(prevState.pr.start, prevState.pr.end, { withYear: false }) : 'the previous period'
   const o = data[c.obj] || {}
   const estDays = c.estimate ? num0(o.estimatedDays) : 0
+  const catSum = Object.values(view.catMap).reduce((t, v) => t + v.rev, 0)
+  const estGap = c.estimate && estDays > 0 && view.totalRev - catSum > 1000 ? view.totalRev - catSum : 0
+  const estFoot = estGap > 0 ? <div className="fn" role="note">{fmt(estGap)} estimate not split by category: the category, product and location tables cover reported days only.</div> : null
 
   if (c.pending) {
     return (
@@ -72,10 +83,12 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
       <SubRow subTabs={subTabs} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} />
       {c.estimate && estDays > 0 && o.latestRealDate && <div className="bn" role="note">Data available till {day(o.latestRealDate)}; the last {estDays} day{estDays === 1 ? '' : 's'} {estDays === 1 ? 'is a 7-day rolling estimate' : 'are 7-day rolling estimates'}.{id === 'flipkart' ? ` The category, product and location tables below use the reported days only (${fmt(Object.values(view.catMap).reduce((s, v) => s + v.rev, 0))} of ${fmt(view.totalRev)}), so their changes against the previous period read lower than they are.` : ''}</div>}
       <HeadlineCard data={view} filters={filters} prevState={chPrev} cfg={cfg} label={`${c.name} · gross revenue incl. GST`} />
-      <EntityTable title={ent.title} rows={entRows} hasType={ent.hasType} returnLabel={ent.returnLabel} status={retStatus} sub={id === 'ebo' ? 'stores come from the store master' : id === 'shopify' ? 'International is in the total' : ''} />
+      <EntityTable partialLabel="SC only" title={ent.title} rows={entRows} hasType={ent.hasType} returnLabel={ent.returnLabel} status={retStatus} sub={id === 'ebo' ? 'stores come from the store master' : id === 'shopify' ? 'International is in the total' : ''} />
+      {estFoot}
       {id === 'amazon' && <div className="nt" role="note">Products, categories and locations below are Seller Central only: Vendor Central reports no location, and only Seller Central has a previous-period comparison by product.</div>}
       <MoversCard data={view} prevState={chPrev} />
       <WhatSold data={view} prevState={chPrev} />
+      {estFoot}
       {id === 'amazon' && amzView === 'vc'
         ? <section className="card nt" aria-label="Where"><b>Vendor Central has no location data.</b> Switch to Overall or Seller Central to see where Amazon sells.</section>
         : <WhereCard data={view} prevState={chPrev} geoFull={kind => <GeoTable kind={kind} view={view} />} />}

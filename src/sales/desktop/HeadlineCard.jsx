@@ -37,6 +37,7 @@ const CSS = `
 .hc .leg{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:#76807b;margin-top:4px}
 .hc .leg i{display:inline-block;width:18px;height:0;border-top:2.5px solid #1f5a3d;vertical-align:middle;margin-right:6px}.hc .leg i.p{border-top:2px dashed #9aa39e}
 .hc .leg .sp{flex:1}.hc .leg .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+.hc .est{font-size:11.5px;color:#76807b;background:#f1f4f2;border-radius:999px;padding:2px 9px;white-space:nowrap}
 .hc .note{font-size:11.5px;color:#b7791f;margin-top:6px}
 `
 
@@ -111,8 +112,8 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
       <style>{INFO_CSS}{CSS}</style>
       <div className="top">
         <div style={{ minWidth: 0 }}>
-          <div className="lab">{label} <Info label="What is Gross revenue?" text={cfg ? `Gross revenue including GST of ${nm}. Equals the ${nm} row of the Channels table on the Overview for the same dates.` : 'Gross revenue including GST, all channels. Equals the Gross tile on the Overview for the same dates.'} /></div>
-          <div className="big"><b>{fmt(m.totalRev)}</b><Delta value={d?.gross} /></div>
+          <div className="lab">{label} <Info label="What is Gross revenue?" text={cfg ? `Gross revenue including GST of ${nm}. Equals the ${nm} row of the Channels table on the Overview for the same dates.${cfg.estDays > 0 ? ` The last ${cfg.estDays} day${cfg.estDays === 1 ? ' is' : 's are'} 7-day rolling estimates (the report has not arrived yet), so the change vs the previous period is shown in grey: it is not a like-for-like ▲/▼.` : ''}` : 'Gross revenue including GST, all channels. Equals the Gross tile on the Overview for the same dates.'} /></div>
+          <div className="big"><b>{fmt(m.totalRev)}</b><Delta value={d?.gross} neutral={!!cfg?.estDays} />{cfg?.estDays > 0 && <span className="est" title={cfg.estTip}>incl. {cfg.estDays} estimated day{cfg.estDays === 1 ? '' : 's'}</span>}</div>
           <div className="ctx">
             <span>{count(m.nOrders)} orders · {count(m.totalQty)} units{cfg?.note ? ` · ${cfg.note}` : ''}{prevGross > 0 ? ` · ${fmt(prevGross)} in ${prevName}` : ''}</span>
             {data.momRev > 0 && <span className="p">MoM <Delta value={pctChange(m.totalRev, data.momRev)} /></span>}
@@ -136,7 +137,7 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
           const body = <>
             <span className="l">{q.label}<Info label={`What is ${q.label}?`} text={q.tip} /></span>
             <span className="v">{q.value}</span>
-            <span className="f"><Delta value={q.delta} lowerIsBetter={q.lower} unit={q.unit} />{q.sub ? <span title={q.sub}>{q.sub}</span> : q.was ? <span>{q.was}</span> : null}</span>
+            <span className="f"><Delta value={q.delta} lowerIsBetter={q.lower} unit={q.unit} neutral={!!cfg?.estDays && q.key !== 'returns'} />{q.sub ? <span title={q.sub}>{q.sub}</span> : q.was ? <span>{q.was}</span> : null}</span>
           </>
           return q.none
             ? <div key={q.key} className={`kpi static ${st}`}>{body}</div>
