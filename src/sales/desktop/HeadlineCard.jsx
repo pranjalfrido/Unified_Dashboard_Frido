@@ -137,7 +137,7 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
           const body = <>
             <span className="l">{q.label}<Info label={`What is ${q.label}?`} text={q.tip} /></span>
             <span className="v">{q.value}</span>
-            <span className="f"><Delta value={q.delta} lowerIsBetter={q.lower} unit={q.unit} neutral={!!cfg?.estDays && q.key !== 'returns'} />{q.sub ? <span title={q.sub}>{q.sub}</span> : q.was ? <span>{q.was}</span> : null}</span>
+            <span className="f"><Delta value={q.delta} lowerIsBetter={q.lower} unit={q.unit} neutral={!!cfg?.estDays && q.key !== 'returns'} />{cfg?.estDays > 0 && q.key !== 'returns' && ['net', 'orders', 'aov', 'asp'].includes(q.key) && <Info label={`${q.label}: incl. ${cfg.estDays} estimated day${cfg.estDays === 1 ? '' : 's'}`} text={`Incl. ${cfg.estDays} estimated day${cfg.estDays === 1 ? '' : 's'}. ${cfg.estTip}`} />}{q.sub ? <span title={q.sub}>{q.sub}</span> : q.was ? <span>{q.was}</span> : null}</span>
           </>
           return q.none
             ? <div key={q.key} className={`kpi static ${st}`}>{body}</div>

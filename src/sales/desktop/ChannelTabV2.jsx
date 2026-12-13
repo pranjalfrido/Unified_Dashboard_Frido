@@ -53,7 +53,7 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
   const ret = useMemo(() => (c.kpis.includes('returns') ? channelReturn(data, id) : null), [data, id, c])
   const extras = useMemo(() => extrasOf(data, id), [data, id])
   const cfg = useMemo(() => ({
-    kpis: c.kpis, name: c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, chKey: c.dailyKeys.join(','), extras,
+    kpis: c.kpis, name: c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: `The last ${num0(data[c.obj]?.estimatedDays)} day${num0(data[c.obj]?.estimatedDays) === 1 ? '' : 's'} of ${c.name} are 7-day rolling estimates, because the report has not arrived yet. A change that includes estimated days is not like-for-like, so it is shown in grey, not as ▲/▼.`, chKey: c.dailyKeys.join(','), extras,
     ret: ret ? { ...ret, tip: `Cancellations + RTO + customer returns as % of gross. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post. For ${c.name}, same value as its row of the Channels table on the Overview. Change is in points. There is no daily breakdown for this number here; the Returns card below charts each rate by day.` } : null,
   }), [c, extras, ret, data])
   const ent = useMemo(() => entityRows(data, id, { sub: offlineSub }), [data, id, offlineSub])
