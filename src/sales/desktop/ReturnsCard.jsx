@@ -13,7 +13,8 @@ const CSS = `
 .rc .rtile .f{font-size:12px;color:#76807b;margin-top:6px;min-height:16px}
 .rc .rtile[aria-pressed=true] .l{color:#1f5a3d}.rc .rtile[aria-pressed=true]:after{content:'';position:absolute;left:18px;bottom:0;width:34px;height:3px;border-radius:3px;background:#1f5a3d}.rc .rtile:first-child[aria-pressed=true]:after{left:0}
 .rc .rtile.bad .v{color:#c0392b}.rc .rtile.warn .v{color:#9a6a12}
-.rc .why{margin-top:18px;border-top:1px solid #eef1ef;padding-top:14px}
+.rc .rg{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;margin-top:6px}@media (max-width:1180px){.rc .rg{grid-template-columns:minmax(0,1fr)}}
+.rc .why{border-left:1px solid #eef1ef;padding-left:24px}@media (max-width:1180px){.rc .why{border-left:0;padding-left:0;border-top:1px solid #eef1ef;padding-top:14px}}
 .rc .why h4{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#42504a}
 .rc .wr{display:grid;grid-template-columns:minmax(120px,220px) minmax(0,1fr) 56px 56px;gap:10px;align-items:center;padding:6px 0;font-size:13px}
 .rc .wr .bar{height:8px;border-radius:5px;background:#eef1ef;position:relative}.rc .wr .bar i{position:absolute;left:0;top:0;bottom:0;background:#d0675b;border-radius:5px}
@@ -39,6 +40,7 @@ export default function ReturnsCard({ data, id, ret, prevRet, reasons = [], onOp
       <div className="ct"><div><h3>Returns <Info label="What is in Return %?" text="Cancellations + RTO & returns + CIR as a share of gross revenue, for this channel. Same as the Return % in the headline and in the Channels table on the Overview. Exchange % is shown for reference and is not part of Return %." /></h3><span className="s">click a rate to chart it day by day</span></div>
         {onOpenAnalysis && <button type="button" className="lk2" onClick={onOpenAnalysis}>Open return analysis →</button>}
       </div>
+      <div className="rg"><div style={{ minWidth: 0 }}>
       <div className="rt" role="group" aria-label="Click a rate to chart it">
         {RATE_KEYS.map(([k, l]) => {
           const st = k === 'total' ? ret?.status : null
@@ -54,6 +56,7 @@ export default function ReturnsCard({ data, id, ret, prevRet, reasons = [], onOp
       <div style={{ marginTop: 10, fontSize: 12, color: '#76807b' }}>Charting <b style={{ color: '#1f5a3d' }}>{lab}</b> by day{sel === 'total' && ret?.limit != null ? ` · red line = the ${ret.limit}% limit` : ''}</div>
       <Chart rows={rm.days} metric={metric} groupBy="daily" partialLast={false} prevStart={null} height={200} shade={false} limit={sel === 'total' ? ret?.limit ?? null : null} />
       {status === 'bad' && <div style={{ fontSize: 11.5, color: '#c0392b', marginTop: 4 }}>Above the limit.</div>}
+      </div>
       <div className="why">
         <h4>Why customers return</h4>
         {why.length === 0 ? <div className="empty">No return reasons were recorded for this channel in this range.</div> : (
@@ -64,7 +67,7 @@ export default function ReturnsCard({ data, id, ret, prevRet, reasons = [], onOp
             {why.length > 6 && <button type="button" className="lk2" onClick={() => setShowAll(s => !s)}>{showAll ? 'Show fewer' : `Show all ${why.length} reasons`}</button>}
           </>
         )}
-      </div>
+      </div></div>
     </section>
   )
 }

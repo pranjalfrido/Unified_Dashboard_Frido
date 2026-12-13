@@ -7779,10 +7779,13 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
       {v2 && <style>{`
 .cm2 table{min-width:1040px!important;table-layout:fixed}
 .cm2 th{white-space:nowrap!important}
-.cm2 td:nth-child(1),.cm2 td:nth-child(2){overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
-.cm2 td:nth-child(1)>span,.cm2 td:nth-child(2)>span{display:block!important;overflow:hidden;text-overflow:ellipsis}
+.cm2 tr:not([style*="sticky"]) td:nth-child(1),.cm2 tr:not([style*="sticky"]) td:nth-child(2){overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+.cm2 tr:not([style*="sticky"]) td:nth-child(1)>span,.cm2 tr:not([style*="sticky"]) td:nth-child(2)>span{display:block!important;overflow:hidden;text-overflow:ellipsis}
+.cm2 tr[style*="sticky"] td{white-space:nowrap}
 .cm2 th:first-child,.cm2 td:first-child{position:sticky;left:0;z-index:2;background:#fff!important;box-shadow:1px 0 0 #eef1ef}.cm2 th:first-child{z-index:4}
-.cm2 tfoot td:first-child,.cm2 tr[style*="sticky"] td:first-child{background:#f6f9f7!important}
+.cm2 tr[style*="sticky"] td{position:sticky!important;bottom:0;background:#f6f9f7!important;color:#18221d!important;z-index:3;border-top:1px solid #d6e3db!important}
+.cm2 tr[style*="sticky"] td:first-child{left:0;z-index:5}
+.cm2 tr[style*="sticky"]{z-index:6!important}
 .cm2 th,.cm2 td{font-family:var(--font)!important;font-variant-numeric:tabular-nums;overflow:visible!important;text-overflow:clip!important;background:transparent!important;border-bottom:1px solid #f0f3f1!important;color:#18221d}
 .cm2 th{font-size:10.5px!important;font-weight:700!important;letter-spacing:.06em!important;text-transform:uppercase;color:#76807b!important;background:#fff!important;border-bottom:1px solid #e6ebe8!important;padding:8px 10px!important}
 .cm2 td{font-size:12.5px!important;padding:9px 10px!important}
