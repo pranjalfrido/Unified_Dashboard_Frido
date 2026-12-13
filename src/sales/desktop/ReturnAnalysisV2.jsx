@@ -79,6 +79,7 @@ function Dd({ children, onClose }) {
   return <div className="dd" ref={ref}><div className="pop" role="dialog">{children}</div></div>
 }
 
+const MATURING = 'Still maturing: returns for the latest days have not all been recorded yet, so this change is shown in grey, not as better or worse.'
 // ── Headline: D2C Return %, the limit, the rates (click = chart), why customers return ──
 function Headline({ data, filters, expectedPct }) {
   const k = data.kpis
@@ -116,10 +117,10 @@ function Headline({ data, filters, expectedPct }) {
       {since && <div className="bn" style={{ marginBottom: 14 }}>ⓘ {maturityText(since)} RTO and customer returns take up to about 2 weeks to arrive, so the last days of the range read low.</div>}
       <div className="hl">
         <div style={{ minWidth: 0 }}>
-          <div className="lab">Return % booked so far <Info label="What is Return % booked so far?" text="Only returns already recorded. Rises for ~2 weeks after the range ends. Cancellations + RTO + customer returns (CIR) as a share of gross revenue incl. GST; exchanges are not included. Change is in points against the previous period of the same length." /></div>
+          <div className="lab">Return % booked so far <Info label="What is Return % booked so far?" text={"Only returns already recorded. Rises for ~2 weeks after the range ends. Cancellations + RTO + customer returns (CIR) as a share of gross revenue incl. GST; exchanges are not included. Change is in points against the previous period of the same length." + (since ? ' ' + MATURING : '')} /></div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
             <button type="button" className="big" aria-pressed={sel === 'totalReturnPct'} onClick={() => setSel('totalReturnPct')} title="Chart it">{p1(k.returnPct)}</button>
-            {retDelta != null && <Delta value={retDelta} unit="pts" lowerIsBetter />}
+            {retDelta != null && <Delta value={retDelta} unit="pts" lowerIsBetter neutral={!!since} />}
           </div>
           <div style={{ fontSize: 12.5, color: '#76807b', marginTop: 6 }}>{fmt(k.totalRevenue * k.returnPct / 100)} returned of {fmt(k.totalRevenue)} gross revenue</div>
           {expectedPct != null && <div style={{ fontSize: 12.5, color: '#76807b', marginTop: 3 }}>Expected: {p1(expectedPct)} <Info label="What is Expected return %?" text="Cancellations + RTO + customer returns as % of gross. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post. Same number as the D2C tab for this range and scope." /></div>}
@@ -132,7 +133,7 @@ function Headline({ data, filters, expectedPct }) {
               const tn = tone(key, v)
               return (
                 <button key={key} type="button" className={`rtile ${tn === 'red' ? 'bad' : tn === 'amb' ? 'warn' : ''}`} aria-pressed={sel === key} onClick={() => setSel(key)}>
-                  <span className="l">{l}</span><span className="v">{p1(v)}</span><span className="f">{pv != null && <Delta value={v - pv} unit="pts" lowerIsBetter />}</span>
+                  <span className="l">{l}{since && key !== 'cancelPct' && <Info label={`${l}: still maturing`} text={MATURING} />}</span><span className="v">{p1(v)}</span><span className="f">{pv != null && <Delta value={v - pv} unit="pts" lowerIsBetter neutral={!!since && key !== 'cancelPct'} />}</span>
                 </button>
               )
             })}
