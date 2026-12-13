@@ -154,3 +154,13 @@ Single card: "International sales · calculation pending", with the amount curre
 - City tier shows no Return % and no top cities per tier: `tierRows` carries only revenue, orders and units, and `cityRows` carry no tier tag.
 - "View all movers" has no channel filter and no daily-trend column: there are no per-channel previous-period maps (and no new query for it).
 - The Full Export fix (`totalRows` / `dayRows` / `catRows` were declared inside an `if` block and read after it, so "Full Export" threw a ReferenceError on main too) goes out with the release.
+
+## Not built yet (found at S3, 13 Dec 2026)
+- EBO has no Export menu (the existing page has none either).
+- Previous-period change per row is blank for D2C sub-channels, Amazon accounts (except FBA), EBO stores and Vendor Central (the payload has no previous-period split for them). Offline sub-channels and categories do have it.
+- Flipkart and Myntra: category, product and location tables use reported days only; the headline gross includes the estimate days, so ▲/▼ on those tabs read higher/lower than like-for-like.
+- Amazon: products, categories and locations are Seller Central only (Vendor Central has no location and no previous-period product data). Seller / Vendor Central sub-views change the headline, chart and table only.
+- No Return % for Blinkit, Instamart, Zepto, Offline (credit-note % shown instead) — no data / target.
+- "Return reasons" table (D2C, EBO) and the old matrix keep their old table style inside the new page.
+- Matrix and category-by-day for D2C leave out International (the existing cat-daily query excludes it).
+- International: single "calculation pending" card.
