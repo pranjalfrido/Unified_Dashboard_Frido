@@ -2,7 +2,7 @@
 
 > Laptop and desktop counterpart of `MOBILE_DESIGN_SYSTEM.md`. Applies to **every page at ≥1024px**.
 > Page prompts say **what** goes on a page. **How it looks** comes from this file.
-> Reference mockup: `docs/responsive/mockups/overview_desktop_mockup.html` (v5)
+> Reference mockups: `docs/responsive/mockups/overview_desktop_mockup_v6.html` (Overview) and `docs/responsive/mockups/sales_desktop_mockup.html` (Sales, approved)
 > Display and layout only. Never change data, queries or metric logic, except the items listed as fixes in a page prompt.
 
 ---
@@ -50,6 +50,59 @@
   - Labels never wrap. Long text ends in an ellipsis.
 - **Items are real links** (`<a href>` / router `Link`), so Ctrl/⌘+click opens a new tab and keyboard focus works.
 
+
+## 1b-2. Sidebar sub-pages (added 13 Dec 2026)
+Pages with sub-pages show them inside the sidebar, not as hover flyouts over the content:
+- **P&L:** Channel-wise P&L · Product cost analysis
+- **Inventory:** Health & overview · Inventory detail · Cost detail (COGS) · Sales & allocation · Inward
+- **Logistics:** Performance · Cost
+- **Customer:** Customer intelligence · Customer support
+
+**Expanded sidebar:** the parent row gets a small chevron. Clicking the parent opens its first sub-page and expands the group; the chevron alone expands or collapses without navigating. Sub-pages are indented under a thin guide line; the current one is green with a 2 px marker. The group of the current page is always open; other groups remember their state (localStorage `nav.groups`, wrapped in try/catch).
+**Collapsed rail (72 px):** hovering a parent shows a small panel to the right with the group name and its sub-pages (the only place a flyout is used, because the rail has no room).
+**Widths:** drag the right edge between 200 and 300 px (double-click resets to 240); Ctrl/⌘ B or the button next to the logo toggles the rail; below 1281 px the rail is the default. Text selection is switched off while dragging.
+
+## 1c. Page frame and dates (standard for every revamped page, set 13 Dec 2026)
+
+**Gutter (space between the sidebar and the content).** One value, used by the header, the channel/tab strip and the page body, so their left edges line up:
+- `--gut: 32px` at 1440 px and wider, `24px` from 1024 to 1439 px.
+- Content is fluid (no max width); cards stretch to the gutter on both sides. The sidebar keeps its own width (200–300 px, 72 px rail).
+- Vertical rhythm: 16 px between cards, 16 px from the tab strip to the first card.
+
+**Header (64 px, sticky).** Left: page title (22 px, 700) and a small muted "● Live · updated 12 Dec, 10:56 am". Right, in this order: the date control, Refresh (40 px square), Alerts (40 px square). Nothing else in the header: no Feedback button, no separate "Updated" pill.
+
+**Tab strip (sticky under the header).** Rounded chips (34 px high) with logo and name only, **no numbers** (set 13 Dec); the selected chip is filled `--g` with white text. Filters and Export sit at the right end of the same strip. Sub-views (D2C sub-channels, Amazon Seller/Vendor Central, Offline sub-channels) are a slim underlined tab row directly under it, label in small caps on the left.
+
+**Date control.** One split control, 40 px high, white, 1 px `#d6e3db` border, 12 px radius:
+`[📅 1 – 11 Dec 2026 ▾] | [vs 20 – 30 Nov ▾]`. The left half (light green fill) opens the range picker with presets; the right half opens the comparison picker (previous period, same period last month, last year, custom).
+
+**How dates are written, everywhere (header, card subtitles, tooltips, legends, exports' sheet titles):**
+- A range in one month: `1 – 11 Dec 2026` (header) or `1 – 11 Dec` (inside cards, where the year is obvious). En dash with spaces.
+- A range across months: `28 Oct – 27 Nov 2026`.
+- A single day: `7 Dec`; with time: `12 Dec, 10:56 am`.
+- Chart axes: `1 Dec`, every second day, last day always shown.
+- Never ISO (`2026-12-01`), never arrows (`1 Dec 2026 → 11 Dec 2026`), never "MTD" alone.
+- The comparison period is always named with its dates (`vs 20 – 30 Nov`), never just "vs prev".
+
+**First card of every page (the headline card).** Big number with its change, one muted context line (orders · units · previous value · MoM · YoY), an optional pace box on the right, then a single row of clickable KPIs (4–5, never the big number again) separated only by fine 1 px vertical lines, **no boxes**. The selected KPI gets a 3 px green underline and drives the chart; a small "Charting <metric> · click any number above to chart it" line names what is shown. One small "Daily ▾" control; no stacked toggles above the chart. At 1024–1439 px the KPI row stays one line and scrolls sideways if needed.
+
+## 1d. Shared patterns (one way to do each thing, every page)
+| Pattern | Rule |
+|---|---|
+| Colours | Page `#eef2f0`, card `#fff` with 1 px `#e3e9e5` border, radius 18, very soft shadow. Lines `#e6ebe8` / `#f0f3f1`. Ink `#18221d`, muted `#76807b`, green `#1f5a3d`, mint fill `#e6f0ea`. Up `#1f8a4c`, down `#c0392b`. (Replaces the beige values in §2.) |
+| Toggles | Small grey segmented control (`Gross | Net`, `Products | Categories | SKUs`) top-right of the card. Switching changes the content in place; all panes of one card have the same height, so nothing below jumps. |
+| Change badges | Soft pill `▼ 5.4%` red/green, direction-aware. Points for rates (`▲ 0.9 pt`). |
+| Rate pills | Return % etc. coloured only against the metric's limit (green under, red over). |
+| Share bars | Thin 6 px green bar + muted % to its right. |
+| Trend in a row | Tiny sparkline, last point dotted. |
+| Long tables | Max height ~425 px, sticky header, scroll inside the card; full list in a "View all" / "Full table" modal. |
+| Modals | Centred, white, radius 18, title + subtitle, close ✕ and Esc, own search/sort. |
+| Scrollbars | 4 px, pale thumb, no arrows (`::-webkit-scrollbar`); Firefox `thin` only inside `@supports (-moz-appearance:none)`. |
+| Lists (best sellers, movers) | Rank number, name bold + category muted underneath, bar, value, change. 5 per side for movers, top 10 for lists. |
+| Footnotes | One muted line at the bottom of a card explaining how it's ranked or calculated. |
+| Numbers | Indian format, ₹ Cr / ₹ L, tabular figures, dates per §1c. |
+| Empty / not available | One plain line in the card ("Vendor Central has no location data"), never an empty chart. |
+
 ## 2. Tokens (same source as mobile: the `C` object, mirrored as CSS variables)
 
 **Colour.** Same palette as mobile §1.
@@ -83,15 +136,16 @@
 
 **Spacing.** 4/8 scale. 24px between sections, 16px inside cards.
 
-## 3. Page anatomy: every page, same order
-1. **Page header** on the light page: a greeting line, a 28px title, and white controls on the right (live, compare toggle, date, comments, alerts, ⋯). The sidebar is white; the active item is a dark forest pill.
-2. **Command panel**: the page's one dark, bold element, full width, radius 28. It has a forest gradient with a soft glow.
-   - **Left:** the hero number (44–58px, white) with a ▲/▼ chip, a plain-language sub-line, a glowing mint trend line with the previous period dashed and comments marked on the line, and 8 glass KPI tiles in a 4×2 grid.
-   - **Right:** the **Needs your attention** list (3–5 insights with counts by severity) and an Ask NavAI box.
-3. **Light sections below**, each with a 19px section heading and a one-line summary. Cards are white with radius 24 and a soft shadow.
-4. **Breakdown row(s)**: 2–3 cards side by side (12 = 6+6 or 4+4+4). Ranked bars, never donuts.
-5. **Detail section(s)**: tables, behind a section heading. Collapsible.
-6. **Data notes**: `InfoStrip` for data windows, snapshots and partial periods. Never a grey line hidden in a card subtitle.
+## 3. Page anatomy: every page, same order (rewritten 13 Dec 2026 from the approved Sales page; the old "dark command panel / greeting / insight strip" layout is retired)
+1. **Header** (§1c): title + "● Live · updated …" | split date control | Refresh | Alerts.
+2. **Tab strip** (§1c), sticky, solid background, Filters + Export at the right. Sub-view row under it when the page has one.
+3. **Banner** (`InfoStrip`) only when data is partial or estimated.
+4. **Headline card** (§1c): big number, context line, pace box, KPI row with separators, one calm chart (current = solid green, comparison = grey dashed, best/lowest day dots).
+5. **Main table card** for the page's main split (channels, accounts, stores, categories…), Gross/Net style toggle top-right.
+6. **Story sections**, each with a plain question as the heading (20/700, sentence case, e.g. "What sold?", "Where?", "What drives returns?"), then 2 cards side by side (6+6) or one full-width card.
+7. **The detail**: day-by-day heat table and the matrix.
+8. **Data status strip** at the bottom.
+Overview keeps its "Needs attention" cards between 3 and 4; no other page has them.
 
 ## 4. Components (desktop = same component, `layout="desktop"`)
 Reuse `src/responsive/`. Add a desktop layout to each component. **No page-specific copies.**
@@ -145,15 +199,21 @@ Reuse `src/responsive/`. Add a desktop layout to each component. **No page-speci
 - Print and export: the ⋯ menu's Export keeps working. Charts print in green shades.
 
 ## 8. Per-page checklist (Claude Code ticks this in every page's Verification)
-- [ ] Page anatomy §3 in this order
-- [ ] One font, tabular numbers, no monospace; tokens per §2
-- [ ] Fluid at 1024 / 1366 / 1440 / 1536 / 1920 (screenshots of each); content capped at 1680
-- [ ] KPI ▲/▼ all-or-none; status colours only from `metricTargets.js`
-- [ ] Insight strip present, every chip clickable to its source
-- [ ] Comments: markers on the trend chart, icon on cards and rows
-- [ ] Tables ≤ 8 visible columns, sticky header, top 10 + Show all
-- [ ] No donuts, no inner scroll outside tables, no flyout covering content
+- [ ] Header, tab strip, date control and date wording exactly per §1c (compare with the Sales page side by side)
+- [ ] Page anatomy §3 in this order; section headings are plain questions
+- [ ] Patterns per §1d (toggles, badges, pills, tables, modals, scrollbars); no page-specific variants
+- [ ] KPI row: separators only, no boxes, no repeat of the big number
+- [ ] Fluid at 1024 / 1280 / 1440 / 1920, no horizontal overflow; gutter per §1c
 - [ ] Numbers identical to baseline; mobile screenshots unchanged
 
 ## 9. Order of pages
 Overview → Sales → P&L → Ads → Inventory → Logistics → Customer → Profile → internal tools (COGS, Packaging BOM, ledgers, Courier Allocation, Documents). Same order as mobile.
+
+## 10. Alignment pass on Overview (do after Sales, before P&L)
+Overview was built before these standards were set. Bring it in line, layout and numbers otherwise unchanged:
+- Header: drop the "Updated" pill, "1 live" pill and the text Refresh button → "● Live · updated …" under the title, icon Refresh, Alerts.
+- Date control: split control, wording `1 – 10 Dec 2026` / `vs 21 – 30 Nov` (today shows "1 Dec – 10 Dec 2026" and "21 Nov – 30 Nov").
+- KPI row in Sales trend: boxed tiles → separators-only row like Sales.
+- Section label "WHERE REVENUE CAME FROM" (uppercase + rule) → plain question heading.
+- Colours/borders/shadow per §1d; thin scrollbars; Gross/Net toggle style same as Sales.
+- Sidebar background must run the full page height.
