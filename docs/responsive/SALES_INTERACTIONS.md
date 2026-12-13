@@ -1,6 +1,6 @@
 # Sales (all tabs) — every control and what it does
 
-Companion to `sales_desktop_mockup_v14.html` (approved layout) and `DESKTOP_DESIGN_SYSTEM.md` (§1b, §1b-2, §1c).
+Companion to `sales_desktop_mockup_v17.html` (approved layout) and `DESKTOP_DESIGN_SYSTEM.md` (§1b, §1b-2, §1c).
 Desktop only (≥ 1024 px), behind the admin "Use new layout" switch. Phone/tablet unchanged.
 Rule for every control: **nothing in the mockup is decoration.** If a control is drawn, it works; if it can't work with today's data, it is not drawn (listed at the end as "not built").
 

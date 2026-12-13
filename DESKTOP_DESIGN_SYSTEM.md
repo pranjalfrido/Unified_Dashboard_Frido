@@ -105,14 +105,14 @@ Pages with sub-pages show them inside the sidebar, not as hover flyouts over the
 
 ## 2. Tokens (same source as mobile: the `C` object, mirrored as CSS variables)
 
-**Colour.** Same palette as mobile §1.
+**Colour.** Same as §1d (that table wins).
 | Role | Value |
 |---|---|
 | Brand / primary series | Frido green `#1f5a3d`, dark `#0f2a1d` |
 | Secondary series | `#5f8f75`, `#9cc4ad`, `#d5dbd7` |
-| Ink (values, titles) | `#1c2420` |
-| Muted (labels) | `#7b847f` |
-| Lines / page / card | `#eeebe4` / `#f4f2ed` / `#ffffff` |
+| Ink (values, titles) | `#18221d` |
+| Muted (labels) | `#76807b` |
+| Lines / page / card | `#e6ebe8` and `#f0f3f1` / `#eef2f0` / `#ffffff` (card border `#e3e9e5`) |
 | Good / bad change | `#1f8a4c` / `#c0392b`: **only** ▲/▼ and alerts, direction-aware |
 | Status (target) | green / amber `#b7791f` / red, **only** from `metricTargets.js` |
 
@@ -132,7 +132,7 @@ Pages with sub-pages show them inside the sidebar, not as hover flyouts over the
 | Labels | 11.5/600 uppercase muted |
 | Minimum | 11.5px |
 
-**Shape.** Card radius 18 with no border and shadow `0 1px 3px rgba(0,0,0,.06)` (as on mobile). Tiles inside cards use the soft fill `#f4f2ed` with no border; tiles on the master card are white with a hairline green border. Tile radius 12, chip radius 999. Page background `#efebe4`. Selected = soft glow (same as mobile). Hover on interactive rows `#f7f5f0`.
+**Shape.** Card radius 18, 1 px `#e3e9e5` border, very soft shadow, page background `#eef2f0` (as §1d). Tiles inside cards have no boxes in a KPI row (fine 1 px separators, §1c). Tile radius 12, chip radius 999. Selected = soft glow (same as mobile). Hover on interactive rows `#f0f3f1`.
 
 **Spacing.** 4/8 scale. 24px between sections, 16px inside cards.
 
