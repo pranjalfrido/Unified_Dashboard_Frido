@@ -70,6 +70,7 @@ import { pathForNav } from './shell/navPaths.js'
 import { useSalesPrev } from './overview/desktop/useSalesPrev.js'
 import ScrollTabs from './sales/desktop/ScrollTabs.jsx'
 import SalesOverallV2 from './sales/desktop/SalesOverallV2.jsx'
+import ReturnAnalysisV2 from './sales/desktop/ReturnAnalysisV2.jsx'
 import ChannelTabV2 from './sales/desktop/ChannelTabV2.jsx'
 import { CHANNELS as V2_CHANNELS, channelView as v2ChannelView, entityRows as v2EntityRows } from './sales/desktop/channelView.js'
 import { useSidebarPrefs, useSidebarShortcut, useNewLayout, writeNewLayout } from './shell/layoutPrefs.js'
@@ -16877,6 +16878,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   // New desktop layout (admin "Use new layout"): every channel tab uses the Overall template (ChannelTabV2). Phone/tablet and the old layout
   // never take this path. D2C's Return analysis page stays the existing view for now.
   const v2Chan = desktopV2 && !!V2_CHANNELS[activeTab] && !(activeTab === 'shopify' && shopifyView === 'returns')
+  const v2Ret = desktopV2 && activeTab === 'shopify' && shopifyView === 'returns' // new layout: D2C Return analysis page
   const v2SubTabs = (() => {
     if (!v2Chan) return null
     if (activeTab === 'shopify') {
@@ -16929,7 +16931,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
 
   const rightCtl = (
     <div className={desktopV2 ? 'rc2' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
-            {activeTab === 'shopify' && !v2Chan && (
+            {activeTab === 'shopify' && !v2Chan && !v2Ret && (
               <button onClick={() => setShopifyView(shopifyView === 'returns' ? 'overview' : 'returns')}
                 className={`tool-btn${shopifyView === 'returns' ? ' is-active' : ''}`} aria-pressed={shopifyView === 'returns'}>
                 {shopifyView === 'returns' ? '← Back to Overview' : 'Return Analysis'}
@@ -17233,7 +17235,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
           )
         }))}
       {/* Fixed bar: per-channel toggle on the left, filter icon on the right (new layout: the right side lives in the pill strip above) */}
-      {desktopV2 ? ((channelToggle && !v2Chan) ? <div className="fbar"><div className="fbar-inner" style={{ width: '100%' }}><div>{channelToggle}</div></div></div> : null) : (
+      {desktopV2 ? ((channelToggle && !v2Chan && !v2Ret) ? <div className="fbar"><div className="fbar-inner" style={{ width: '100%' }}><div>{channelToggle}</div></div></div> : null) : (
       <div className="fbar">
         <div className="fbar-inner" style={{ width: '100%', justifyContent: 'space-between' }}>
           <div>{channelToggle}</div>
@@ -17249,7 +17251,8 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
         {v2Chan && <ChannelTabV2 id={activeTab} data={filteredData} filters={filters} prevState={prevState} logos={CHANNEL_LOGOS} subTabs={v2SubTabs} offlineSub={offlineSub} amzView={channelView}
           onOpenAnalysis={activeTab === 'shopify' ? openReturns : null} renderMatrix={activeTab === 'international' ? null : v2Matrix} catDailyFetch={v2CatDaily}
           reasonsNode={activeTab === 'shopify' ? <div className="rr2"><DetailGate label="Loading return reasons" height={220}><ShopifyReturnReasonsTable reasons={filteredData?.shopify?.returnReasons || []} /></DetailGate></div> : activeTab === 'ebo' ? <div className="rr2"><DetailGate label="Loading return reasons" height={220}><ShopifyReturnReasonsTable reasons={filteredData?.ebo?.returnReasons || []} /></DetailGate></div> : null} />}
-        {!v2Chan && activeTab === 'shopify' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Shopify" filters={filters} setFilters={setFilters} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} onOpenReturns={openReturns} onRaMenu={setRaMenu} />}
+        {v2Ret && <ReturnAnalysisV2 filters={filters} setFilters={setFilters} subCatFirstOrderMap={subCatFirstOrderMap} onBack={() => (onD2cSubChange ? onD2cSubChange(peekSalesSpot()?.sub || 'overall') : setShopifyView('overview'))} onMenuExtra={setRaMenu} />}
+        {!v2Chan && !v2Ret && activeTab === 'shopify' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Shopify" filters={filters} setFilters={setFilters} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} onOpenReturns={openReturns} onRaMenu={setRaMenu} />}
         {!v2Chan && activeTab === 'ebo' && <EBOTab data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} />}
         {!v2Chan && activeTab === 'amazon' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Amazon" channelView={channelView} setChannelView={setChannelView} />}
         {!v2Chan && activeTab === 'flipkart' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Flipkart" />}
