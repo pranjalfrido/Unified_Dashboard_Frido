@@ -92,3 +92,7 @@ queries, metric logic or numbers).
 | LOW | Sales page, 769–1023 px: tab content shows the phone view while the desktop tab bar still shows. | Existing behaviour, left as is (Suraj, 12 Dec 2026). Found during the Sales desktop audit. |
 | MED | Sales desktop date control: add the comparison options "same period last month", "same period last year" and "custom" (right half of the split date control). | Left out of S2 on purpose (13 Dec 2026): today every "vs" is the previous period computed by the API. The other options need a second full `/api/bq` call for the other dates and every "vs" label on the page to follow it. Only "Previous period" is drawn until this is built. |
 | LOW | Sales desktop "All movers" modal: per-row "Daily trend" column. | Dropped (13 Dec 2026): no payload has a per-product or per-SKU daily series; it would need a new BigQuery query (revenue by day by sub-category and SKU). |
+
+## Desktop revamp (added 13 Dec 2026)
+- **EBO location**: needs store state/city in the EBO payload (query change). Stores are listed without location until then.
+- **Speed - Return analysis**: the pre-built file `public/return-analysis-data.json` only covers the default requests (this month, last month, all D2C); any other range or sub-channel goes to the route (BigQuery). Consider pre-building MyFrido / Mobility too.
