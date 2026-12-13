@@ -11,10 +11,11 @@ const CSS = `
 `
 // The table under the headline on a channel tab: D2C sub-channels, Amazon accounts, Offline sub-channels, EBO stores, others' categories.
 // rows: [{ key, name, type?, value, net?, prev?, orders?, units?, returnPct? }]. status(returnPct) → 'good'|'warn'|'bad'|null.
-export default function EntityTable({ title, rows, hasType = false, returnLabel = 'Return %', status, sub = '', note = '' }) {
+export default function EntityTable({ title, rows, hasType: wantType = false, returnLabel = 'Return %', status, sub = '', note = '' }) {
   const ref = useRef(null)
   const [w, setW] = useState(1000)
   useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(([e]) => setW(e.contentRect.width)); ro.observe(el); return () => ro.disconnect() }, [])
+  const hasType = wantType && w >= 760
   const sorted = rows.slice().sort((a, b) => b.value - a.value)
   const total = sorted.reduce((s, r) => s + r.value, 0)
   const hasOrders = sorted.some(r => r.orders != null), hasNet = sorted.some(r => r.net != null), hasRet = sorted.some(r => r.returnPct != null)
