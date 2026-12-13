@@ -31,13 +31,13 @@ export default function ReturnsCard({ data, id, ret, prevRet, reasons = [], onOp
   const why = useMemo(() => reasonGroups(reasons), [reasons])
   const [showAll, setShowAll] = useState(false)
   if (!rm) return null
-  const lab = RATE_KEYS.find(([k]) => k === sel)?.[1] || 'Return %'
+  const lab = RATE_KEYS.find(([k]) => k === sel)?.[1] || 'Expected return %'
   const metric = { key: sel, label: lab, cur: r => r[sel], prev: () => null, fmt: pct1, axis: v => `${Math.round(v * 10) / 10}%` }
   const status = sel === 'total' ? ret?.status : null
   return (
     <section className="card rc" aria-label="Returns">
       <style>{CSS}</style>
-      <div className="ct"><div><h3>Returns <Info label="What is in Return %?" text="Cancellations + RTO & returns + CIR as a share of gross revenue, for this channel. Same as the Return % in the headline and in the Channels table on the Overview. Exchange % is shown for reference and is not part of Return %." /></h3><span className="s">click a rate to chart it day by day</span></div>
+      <div className="ct"><div><h3>Returns <Info label="What is in Expected return %?" text="Cancellations + RTO + customer returns as % of gross, for this channel. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post. Same as the Expected return % in the headline and the Return % in the Channels table on the Overview. Exchange % is shown for reference and is not part of Return %." /></h3><span className="s">click a rate to chart it day by day</span></div>
         {onOpenAnalysis && <button type="button" className="lk2" onClick={onOpenAnalysis}>Open return analysis →</button>}
       </div>
       <div className="rg"><div style={{ minWidth: 0 }}>

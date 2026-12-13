@@ -167,6 +167,17 @@ export function extrasOf(data, id) {
 }
 
 // Return % for the channel (the Overview channel-row value) with its status against the channel's own limit.
+// Expected return % of D2C for the Return analysis page: the same resolved sums as the D2C tab / Overview row,
+// narrowed to the page's sub-channel ('MyFrido' / 'Mobility', otherwise everything except International).
+export function d2cExpectedReturn(data, subChannel) {
+  const rows = data?.shopify?.resolvedDailySKU
+  if (!rows?.length) return null
+  const want = subChannel === 'MyFrido' ? 'myfrido' : subChannel === 'Mobility' ? 'mobility' : null
+  const f = rows.filter(x => (want ? x.subChannel === want : x.subChannel !== 'shopify international'))
+  const gross = f.reduce((s, x) => s + (x.gross || 0), 0)
+  return gross > 0 ? f.reduce((s, x) => s + (x.totalReturnRev || 0), 0) / gross * 100 : null
+}
+
 export function channelReturn(data, id) {
   const k = CHANNELS[id].key, v = channelReturnPcts(data)[k] ?? null
   return { value: v, status: channelReturnStatus(k, v), limit: returnLimit(id) }
@@ -262,7 +273,7 @@ export function entityRows(data, id, { sub } = {}) {
 }
 
 // ── Returns card (D2C and EBO): daily rates from the per-date sums the page already holds (resolvedAgg.byDate) ──
-export const RATE_KEYS = [['total', 'Return %'], ['rto', 'RTO %'], ['cir', 'CIR %'], ['cancel', 'Cancel %'], ['exch', 'Exchange %']]
+export const RATE_KEYS = [['total', 'Expected return %'], ['rto', 'RTO %'], ['cir', 'CIR %'], ['cancel', 'Cancel %'], ['exch', 'Exchange %']]
 export function returnsModel(data, id) {
   const a = (data[CHANNELS[id].obj] || {}).resolvedAgg
   if (!a || !(a.gross > 0)) return null

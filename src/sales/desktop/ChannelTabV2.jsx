@@ -54,7 +54,7 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
   const extras = useMemo(() => extrasOf(data, id), [data, id])
   const cfg = useMemo(() => ({
     kpis: c.kpis, name: c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, chKey: c.dailyKeys.join(','), extras,
-    ret: ret ? { ...ret, tip: `Cancellations + RTO & returns + CIR as a share of ${c.name}'s gross revenue. Same value as the ${c.name} row of the Channels table on the Overview. Change is in points. There is no daily breakdown for this number here; the Returns card below charts each rate by day.` } : null,
+    ret: ret ? { ...ret, tip: `Cancellations + RTO + customer returns as % of gross. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post. For ${c.name}, same value as its row of the Channels table on the Overview. Change is in points. There is no daily breakdown for this number here; the Returns card below charts each rate by day.` } : null,
   }), [c, extras, ret, data])
   const ent = useMemo(() => entityRows(data, id, { sub: offlineSub }), [data, id, offlineSub])
   const entRows = id === 'amazon' && amzView === 'sc' ? ent.rows.filter(r => r.type === 'Seller Central') : id === 'amazon' && amzView === 'vc' ? ent.rows.filter(r => r.type === 'Vendor Central') : ent.rows

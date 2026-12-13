@@ -69,8 +69,8 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
       tip: `Average order value, all channels: gross revenue ÷ orders.${data.scopedAOV > 0 ? ` For D2C, Amazon Seller Central, Myntra, Flipkart, Firstcry and CRED only it is ${rupees(data.scopedAOV)}.` : ''}` },
     { key: 'asp', label: 'ASP', value: rupees(m.blendedASP), delta: d?.asp, was: hm.prevOf.asp != null ? `was ${rupees(hm.prevOf.asp)}` : '', cur: r => (r.units ? r.revenue / r.units : null), prevF: r => (r.prevUnits && r.prevRevenue != null ? r.prevRevenue / r.prevUnits : null), f: rupees, sub: data.scopedASP > 0 ? `6 channels: ${rupees(data.scopedASP)}` : '',
       tip: `Average selling price, all channels: gross revenue ÷ units.${data.scopedASP > 0 ? ` For the six channels named under AOV it is ${rupees(data.scopedASP)}.` : ''}` },
-    { key: 'returns', label: 'Returns %', value: `${m.totalReturnPct.toFixed(1)}%`, delta: d?.returns, unit: 'pts', lower: true, none: true, status: returns.status, was: returns.limit != null ? `limit ${returns.limit}%` : '',
-      tip: `Cancellations + RTO & returns + CIR as a share of gross revenue: ${fmt(m.cancelRev)} + ${fmt((data.rtoRevDirect || 0) + (data.returnRev || 0))} + ${fmt(data.cirRev || 0)} = ${fmt(m.cancelRev + (data.rtoRevDirect || 0) + (data.returnRev || 0) + (data.cirRev || 0))}. Same as the Overview. Change is in points. There is no daily breakdown, so it cannot be charted.` },
+    { key: 'returns', label: 'Expected return %', value: `${m.totalReturnPct.toFixed(1)}%`, delta: d?.returns, unit: 'pts', lower: true, none: true, status: returns.status, was: returns.limit != null ? `limit ${returns.limit}%` : '',
+      tip: `Cancellations + RTO + customer returns as % of gross. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post. Same as the Overview. Change is in points. There is no daily breakdown, so it cannot be charted. For returns already recorded, see Return analysis (Return % booked so far).` },
   ]
   const nm = cfg?.name
   let list = kpis

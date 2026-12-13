@@ -80,13 +80,13 @@ function Dd({ children, onClose }) {
 }
 
 // ── Headline: D2C Return %, the limit, the rates (click = chart), why customers return ──
-function Headline({ data, filters }) {
+function Headline({ data, filters, expectedPct }) {
   const k = data.kpis
   const [sel, setSel] = useState('totalReturnPct')
   const [grp, setGrp] = useState('daily')
   const since = immatureSince(filters.end)
   const metrics = {
-    totalReturnPct: { label: 'Return %', fmt: p1, axis: v => `${Math.round(v * 10) / 10}%` },
+    totalReturnPct: { label: 'Return % booked so far', fmt: p1, axis: v => `${Math.round(v * 10) / 10}%` },
     rtoPct: { label: 'RTO %', fmt: p1, axis: v => `${Math.round(v * 10) / 10}%` },
     cirPct: { label: 'CIR %', fmt: p1, axis: v => `${Math.round(v * 10) / 10}%` },
     cancelPct: { label: 'Cancel %', fmt: p1, axis: v => `${Math.round(v * 10) / 10}%` },
@@ -116,12 +116,13 @@ function Headline({ data, filters }) {
       {since && <div className="bn" style={{ marginBottom: 14 }}>ⓘ {maturityText(since)} RTO and customer returns take up to about 2 weeks to arrive, so the last days of the range read low.</div>}
       <div className="hl">
         <div style={{ minWidth: 0 }}>
-          <div className="lab">D2C Return % <Info label="What is in Return %?" text="Cancellations + RTO + customer returns (CIR) as a share of gross revenue incl. GST. Exchanges are not included. Change is in points against the previous period of the same length." /></div>
+          <div className="lab">Return % booked so far <Info label="What is Return % booked so far?" text="Only returns already recorded. Rises for ~2 weeks after the range ends. Cancellations + RTO + customer returns (CIR) as a share of gross revenue incl. GST; exchanges are not included. Change is in points against the previous period of the same length." /></div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
             <button type="button" className="big" aria-pressed={sel === 'totalReturnPct'} onClick={() => setSel('totalReturnPct')} title="Chart it">{p1(k.returnPct)}</button>
             {retDelta != null && <Delta value={retDelta} unit="pts" lowerIsBetter />}
           </div>
           <div style={{ fontSize: 12.5, color: '#76807b', marginTop: 6 }}>{fmt(k.totalRevenue * k.returnPct / 100)} returned of {fmt(k.totalRevenue)} gross revenue</div>
+          {expectedPct != null && <div style={{ fontSize: 12.5, color: '#76807b', marginTop: 3 }}>Expected: {p1(expectedPct)} <Info label="What is Expected return %?" text="Cancellations + RTO + customer returns as % of gross. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post. Same number as the D2C tab for this range and scope." /></div>}
           <div className="lim">
             <div className="t"><span style={{ fontWeight: 600 }}>Against the limit</span><span style={{ color: '#76807b' }}>{D2C_LIMIT}% limit · {head >= 0 ? `${head.toFixed(1)} pts headroom` : `${Math.abs(head).toFixed(1)} pts over`}</span></div>
             <div className="pbar"><i style={{ width: `${pctUsed}%`, background: barColor }} /><u style={{ left: '100%' }} /></div>
@@ -453,7 +454,7 @@ function Exchanges({ data, filters }) {
   )
 }
 
-export default function ReturnAnalysisV2({ filters, setFilters, subCatFirstOrderMap, onBack, onMenuExtra }) {
+export default function ReturnAnalysisV2({ filters, setFilters, subCatFirstOrderMap, onBack, onMenuExtra, expectedPct = null }) {
   const [payment, setPayment] = useState('')
   const { data, loading, error } = useReturnAnalysis({ filters, subCatFirstOrderMap, topProductsPaymentType: payment })
   const sub = filters.subChannel === 'MyFrido' ? 'MyFrido' : filters.subChannel === 'Mobility' ? 'Mobility' : 'all'
@@ -485,7 +486,7 @@ export default function ReturnAnalysisV2({ filters, setFilters, subCatFirstOrder
       {!data && loading && <div className="card"><div className="empty">Loading return analysis…</div></div>}
       {data && (
         <>
-          <Headline data={data} filters={filters} />
+          <Headline data={data} filters={filters} expectedPct={expectedPct} />
           <h3 className="qh">What drives returns?</h3>
           <ByProduct data={data} />
           <div className="g2"><ByPayment data={data} /><Reasons data={data} /></div>

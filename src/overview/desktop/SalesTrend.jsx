@@ -156,7 +156,7 @@ export default function SalesTrend({ data, filters, prevLoaders }) {
     { key: 'units', label: 'Units', value: count(m.totalQty), d: deltas?.units, cur: r => r.units, prev: r => r.prevUnits ?? null, color: '#7a8a82', ...countFmt, tip: `${fmtN(m.totalQty)} units sold · ${SCOPE}` },
     { key: 'aov', label: 'AOV', value: rupees(m.blendedAOV), d: deltas?.aov, cur: r => (r.orders ? r.revenue / r.orders : null), prev: r => (r.prevOrders && r.prevRevenue != null ? r.prevRevenue / r.prevOrders : null), color: '#7a8a82', ...inr, tip: `Average order value, incl. GST (gross ÷ orders) · ${SCOPE}` },
     { key: 'asp', label: 'ASP', value: rupees(m.blendedASP), d: deltas?.asp, cur: r => (r.units ? r.revenue / r.units : null), prev: r => (r.prevUnits && r.prevRevenue != null ? r.prevRevenue / r.prevUnits : null), color: '#7a8a82', ...inr, tip: `Average selling price per unit, incl. GST · ${SCOPE}` },
-    { key: 'returns', label: 'Return %', value: `${m.totalReturnPct.toFixed(1)}%`, d: deltas?.returns, lower: true, none: true, tip: `Cancelled + RTO + returned + CIR revenue ÷ gross · ${SCOPE}. No daily breakdown exists.` },
+    { key: 'returns', label: 'Expected return %', value: `${m.totalReturnPct.toFixed(1)}%`, d: deltas?.returns, lower: true, none: true, tip: `Cancellations + RTO + customer returns as % of gross. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post. ${SCOPE}. No daily breakdown exists.` },
   ]
   const metric = tiles.find(t => t.key === sel && !t.none) || tiles[0]
   const dLoading = key => loading && !(early && (key === 'gross' || key === 'orders'))

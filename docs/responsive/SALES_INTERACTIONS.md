@@ -36,7 +36,7 @@ Notation: **Data** = where the numbers come from (existing `/api/bq` payload unl
 | ⓘ next to labels | Hover tooltip with the definition (one sentence, plain words) | static text |
 | MoM / YoY | Text, no click | `momRev`, `yoyRev` |
 | December pace box | Projection = sales so far ÷ complete days × days in month. Marker = November on the same day. "vs Nov at this point", "vs Nov total". Only when the range is the current month | `totalRev`, `momRev`, month-total (lazy `sales-data-lastmonth.json` until `month-totals.json` ships) |
-| KPI row: Net revenue · Orders · AOV · ASP · Returns % | Click = chart that measure below; selected label green + short underline. Each shows value, change pill (points for Returns %), "was …" (Returns: "limit 19.5%") | `netRevenueCalc`, `nOrders`, all-channel AOV/ASP (**same definition as Overview**), returns numerator ÷ gross |
+| KPI row: Net revenue · Orders · AOV · ASP · Expected return % | Click = chart that measure below; selected label green + short underline. Each shows value, change pill (points for Expected return %), "was …" (Returns: "limit 19.5%") | `netRevenueCalc`, `nOrders`, all-channel AOV/ASP (**same definition as Overview**), returns numerator ÷ gross |
 | "Charting …" line | Names the measure being charted | — |
 | Daily ▾ | Daily / Weekly / Monthly (auto Monthly above 90 days). Applies to the chart only | `dailyArr`, `prevDailyArr` grouped |
 | Chart hover | Tooltip per day: this period and comparison value | same |
@@ -120,12 +120,12 @@ Every channel tab uses the Overall template, in the same order. Only the parts b
 |---|---|---|
 | Sub-view row | — | **D2C:** Overall / MyFrido / Mobility + "Return analysis" button. **Amazon:** Overall / Seller Central / Vendor Central. **Offline:** Overall / B2B / Stockist / MT GT / Miscellaneous. Underlined tabs; client-side cut, no refetch (D2C sub-channels map to `ShopifyIndia` for the BQ call) |
 | Banner | — | **Flipkart, Myntra:** "Data available till …; last N days are 7-day rolling estimates" (from `estimatedDays`, `latestRealDate`) |
-| Headline | Gross + change, line (orders · units · previous), December pace for the channel (projection, run-rate, vs comparison), 5 clickable KPIs, chart | KPI sets: **D2C/EBO** Net, Orders, AOV, ASP, Returns % (limit 25% / 10%). **Amazon** Net, SC gross, VC gross, Orders, AOV (SC). **Flipkart** Net, Orders, AOV, ASP, Delivered % (no colour, no target). **Myntra** Net, Orders, AOV, ASP, Active products. **Quick commerce** Net, Orders, AOV, ASP (no returns data). **CRED/Firstcry** Net, Orders, AOV, ASP, Returns % (limit 10%). **Offline** Net (after credit notes), Orders, AOV, ASP, Units / order. Daily avg net always compares net with net |
+| Headline | Gross + change, line (orders · units · previous), December pace for the channel (projection, run-rate, vs comparison), 5 clickable KPIs, chart | KPI sets: **D2C/EBO** Net, Orders, AOV, ASP, Expected return % (limit 25% / 10%). **Amazon** Net, SC gross, VC gross, Orders, AOV (SC). **Flipkart** Net, Orders, AOV, ASP, Delivered % (no colour, no target). **Myntra** Net, Orders, AOV, ASP, Active products. **Quick commerce** Net, Orders, AOV, ASP (no returns data). **CRED/Firstcry** Net, Orders, AOV, ASP, Expected return % (limit 10%). **Offline** Net (after credit notes), Orders, AOV, ASP, Units / order. Daily avg net always compares net with net |
 | Channel table | Gross / Net toggle, sorted, share bars, vs prev, orders, AOV, other money column, Return % pill (channel limit), daily trend, sticky header, scroll | **D2C:** Sub-channels (MyFrido, Mobility, International). **Amazon:** Accounts (SC·FBA, SC·MFN, each VC account) + Type. **Offline:** Sub-channels, Return % = credit notes. **EBO:** Stores (14). **Others:** Categories (all) |
 | Top movers | Products / Categories / SKUs + View all (modal) | scoped to the channel |
 | What sold | Category mix (Category / Sub-category) + Best sellers (Products / SKUs) | scoped to the channel |
 | Where | States / Cities / City tier + Full table | **Amazon:** "Seller Central only"; in Vendor Central view the card shows one line: "Vendor Central has no location data". **Flipkart:** region only (no tier) |
-| Returns | — | **D2C, EBO:** Returns card: clickable rates (Return %, RTO %, CIR %, Cancel %, Exchange %) charting daily with the limit line, plus "Why customers return". D2C has "Open return analysis →" |
+| Returns | — | **D2C, EBO:** Returns card: clickable rates (Expected return %, RTO %, CIR %, Cancel %, Exchange %) charting daily with the limit line, plus "Why customers return". D2C has "Open return analysis →" |
 | The detail | Revenue by category, day by day (Net / Gross / Units, Daily ▾) + Category revenue matrix (date drill "▸ by date" via `/api/cat-daily` where the channel supports it; not Offline) | **D2C, EBO:** Return reasons table (reason × category, titled with the channel). Matrix return columns: D2C/EBO detailed (Cancel, RTO, CIR, Exchange, Total); Amazon/Flipkart/CRED/Firstcry/Myntra single Return %; quick commerce and Offline none |
 | Export | | Per-tab menus from the audit (§15); EBO gets Day-wise & SKU, Top states & cities, Full export (new) |
 
@@ -135,7 +135,7 @@ Every channel tab uses the Overall template, in the same order. Only the parts b
 |---|---|---|
 | Header row | "← D2C" back link (restores D2C sub-tab and scroll, existing `rememberSalesSpot`), Overall / MyFrido / Mobility | `/api/return-analysis` (own fetch) |
 | Maturity banner | Shown when the range ends within 14 days | `kpis` dates |
-| Headline | Big D2C Return % (click = chart it) + change in points + returned ₹ / orders; "Against the limit" bar (25%, headroom); rates row RTO / CIR / Cancel / Exchange / Revenue (click = chart); "Why customers return" list | `data.kpis`, `data.dailyTrend`, reasons |
+| Headline | Big **Return % booked so far** (click = chart it; ⓘ "Only returns already recorded. Rises for ~2 weeks after the range ends.") with a muted "Expected: X%" line under it (the D2C tab's Expected return % for the same range and sub-channel) + change in points + returned ₹ / orders; "Against the limit" bar (25%, headroom); rates row RTO / CIR / Cancel / Exchange / Revenue (click = chart); "Why customers return" list | `data.kpis`, `data.dailyTrend`, reasons |
 | By product | Search, Revenue / Qty, CSV; expand to SKU variants; weighted total row | `categoryTable`, `skuVariants` |
 | By payment type | Revenue / Qty; colours vs limits (Cancel 3/4, RTO 9/12, CIR 9/12, Exchange 6/8, Total 23/25) | payment breakdown |
 | Return reasons | All / CIR / Exchange, product slicer, expand to sub-reasons | `reasons` |
@@ -150,7 +150,7 @@ Single card: "International sales · calculation pending", with the amount curre
 
 ## Not built yet (accepted at S2 review, 13 Dec 2026)
 
-- Returns % tile on the Overall headline is not clickable: there is no daily Returns % series (same as the Overview).
+- Expected return % tile on the Overall headline is not clickable: there is no daily Returns % series (same as the Overview).
 - City tier shows no Return % and no top cities per tier: `tierRows` carries only revenue, orders and units, and `cityRows` carry no tier tag.
 - "View all movers" has no channel filter and no daily-trend column: there are no per-channel previous-period maps (and no new query for it).
 - The Full Export fix (`totalRows` / `dayRows` / `catRows` were declared inside an `if` block and read after it, so "Full Export" threw a ReferenceError on main too) goes out with the release.
@@ -164,3 +164,9 @@ Single card: "International sales · calculation pending", with the amount curre
 - "Return reasons" table (D2C, EBO) and the old matrix keep their old table style inside the new page.
 - Matrix and category-by-day for D2C leave out International (the existing cat-daily query excludes it).
 - International: single "calculation pending" card.
+
+
+## Return % naming (fix round 1)
+- **Expected return %** — Sales headline tile (every tab that has it), Overview tile, Returns card. ⓘ: "Cancellations + RTO + customer returns as % of gross. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post."
+- **Return % booked so far** — Return analysis headline only. ⓘ: "Only returns already recorded. Rises for ~2 weeks after the range ends."
+- Same components and same gross; the difference is the 15-day estimate. No calculation changed. Table columns named "Return %" are the expected method.
