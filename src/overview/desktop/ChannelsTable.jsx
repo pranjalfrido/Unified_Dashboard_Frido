@@ -74,7 +74,6 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, 
   const ref = useRef(null)
   const [w, setW] = useState(1000)
   const [mode, setMode] = useState('gross')
-  const [open, setOpen] = useState(false)
   useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(([e]) => setW(e.contentRect.width)); ro.observe(el); return () => ro.disconnect() }, [])
   const cols = bare ? { spark: w >= 900, aov: w >= 800, orders: w >= 730 } : { spark: w >= 840, aov: w >= 740, orders: w >= 660 }
   const today = todayIST()
@@ -82,15 +81,13 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, 
   const partial = !!filters?.end && filters.end >= today && last === today
   const m = salesMetrics(data)
   const t = channelRows({ chMap: data.chMap, prevChMap: data.prevChMap, dailyArr: data.dailyArr, chReturn: channelReturnPcts(data), mode, tileTotal: mode === 'net' ? m.netRevenueCalc : m.totalRev })
-  const foldedNames = t.folded.map(r => r.name).join(', ')
-  const span = 4 + (cols.orders ? 1 : 0) + (cols.aov ? 1 : 0) + 2 + (cols.spark ? 1 : 0)
   return (
     <>
       <style>{CT2_CSS}{INFO_CSS}</style>
       {!bare && <div className="ov-sec"><h2>Where did the revenue come from?</h2><div className="ln" /></div>}
       <section className="ct2" aria-label="Channels" ref={ref} style={bare ? { margin: 0 } : undefined}>
         <div className="ct2-h">
-          <h3>Channels<span>{bare ? `all ${t.count} channels · click a row to open its tab` : `${t.count} active · sorted by ${mode === 'net' ? 'net revenue' : 'revenue'}`}</span></h3>
+          <h3>Channels<span>{bare ? `all ${t.count} channels · click a row to open its tab` : `all ${t.count} channels · sorted by ${mode === 'net' ? 'net revenue' : 'revenue'}`}</span></h3>
           <div className="r">
             <div className="ct2-seg" role="group" aria-label="Revenue basis">
               <button type="button" aria-pressed={mode === 'gross'} onClick={() => setMode('gross')}>Gross</button>
@@ -99,7 +96,7 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, 
             {!bare && <button type="button" className="lk" onClick={onOpenSales}>Open Sales →</button>}
           </div>
         </div>
-        <div className={bare ? 'ct2sc' : undefined}>
+        <div className="ct2sc">
         <table>
           <colgroup>
             <col style={{ width: bare ? (cols.spark ? '16%' : '19%') : '17%' }} /><col style={{ width: bare ? (cols.spark ? '11%' : '14%') : '11%' }} /><col />
@@ -110,15 +107,7 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, 
             {cols.orders && <th className="r">Orders</th>}{cols.aov && <th className="r">AOV</th>}<th className="r">{mode === 'net' ? 'Gross rev' : 'Net rev'}</th><th className="r">Return %</th>{cols.spark && <th className="r">Daily trend</th>}
           </tr></thead>
           <tbody>
-            {(bare ? [...t.rows, ...t.folded] : t.rows).map(r => <Row key={r.key} r={r} mode={mode} cols={cols} partial={partial} logos={logos} onOpen={onRowOpen} />)}
-            {!bare && t.folded.length > 0 && (
-              <tr className="more"><td colSpan={span}>
-                <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-                  {open ? '▴' : '▾'} {t.folded.length} smaller channel{t.folded.length > 1 ? 's' : ''} · {foldedNames} · {fmt(t.foldedTotal)} together ({t.foldedShare.toFixed(1)}%)
-                </button>
-              </td></tr>
-            )}
-            {open && t.folded.map(r => <Row key={r.key} r={r} mode={mode} cols={cols} partial={partial} logos={logos} sub onOpen={onRowOpen} />)}
+            {[...t.rows, ...t.folded].map(r => <Row key={r.key} r={r} mode={mode} cols={cols} partial={partial} logos={logos} onOpen={onRowOpen} />)}
             {t.adjustment !== 0 && (
               <tr className="adj">
                 <td><span className="nm"><span className="ph">±</span>Not in the page total <Info label="Why is this row here?" text={ADJ_TIP} /></span></td>
