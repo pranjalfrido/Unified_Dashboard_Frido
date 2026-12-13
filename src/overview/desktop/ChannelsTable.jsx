@@ -9,16 +9,17 @@ import { salesMetrics } from '../overviewMetrics.js'
 import Info, { INFO_CSS } from './InfoTip.jsx'
 
 export const CT2_CSS = `
-.ov-sec{display:flex;align-items:center;gap:12px;margin:6px 0 12px}
-.ov-sec h2{margin:0;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#42504a;white-space:nowrap}
-.ov-sec .ln{flex:1;height:2px;border-radius:2px;background:linear-gradient(90deg,#9cc4ad,rgba(156,196,173,0) 70%)}
-.ct2{background:#fff;border:1px solid #e1e8e4;border-radius:16px;padding:16px 20px 12px;margin:0 0 20px;font-variant-numeric:tabular-nums}
+.ov-sec{display:block;margin:10px 0 12px}
+.ov-sec h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.015em;color:#18221d}
+.ov-sec .ln{display:none}
+.ct2{background:#fff;border:1px solid #e3e9e5;border-radius:18px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);padding:16px 20px 12px;margin:0 0 20px;font-variant-numeric:tabular-nums}
 .ct2-h{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .ct2-h h3{margin:0;font-size:15px;font-weight:700;color:#18221d}.ct2-h h3 span{font-size:12px;font-weight:500;color:#76807b;margin-left:10px}
 .ct2-h .r{margin-left:auto;display:flex;align-items:center;gap:14px}
-.ct2-seg{display:inline-flex;background:#f1f4f2;border-radius:9px;padding:2px}
-.ct2-seg button{font:inherit;font-size:12px;font-weight:600;color:#5d6762;background:none;border:0;border-radius:7px;padding:4px 12px;cursor:pointer}
-.ct2-seg button[aria-pressed=true]{background:#fff;color:#1f5a3d;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.ct2-seg{display:inline-flex;background:#f1f4f2;border-radius:9px;padding:3px;gap:2px}
+.ct2-seg button{font:inherit;font-size:12px;font-weight:600;color:#76807b;background:none;border:0;border-radius:7px;padding:5px 11px;cursor:pointer;white-space:nowrap}
+.ct2-seg button[aria-pressed=true]{background:#fff;color:#18221d;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.ct2 ::-webkit-scrollbar,.rc-c::-webkit-scrollbar{width:4px;height:4px}.ct2 ::-webkit-scrollbar-thumb,.rc-c::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}.ct2,.rc-c{scrollbar-width:thin}
 .ct2 button:focus-visible{outline:2px solid #1f5a3d;outline-offset:1px}
 .ct2 .lk{font:inherit;font-size:12.5px;font-weight:600;color:#1f5a3d;background:none;border:0;cursor:pointer;padding:0}.ct2 .lk:hover{text-decoration:underline}
 .ct2 table{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -86,7 +87,7 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, 
   return (
     <>
       <style>{CT2_CSS}{INFO_CSS}</style>
-      {!bare && <div className="ov-sec"><h2>Where revenue came from</h2><div className="ln" /></div>}
+      {!bare && <div className="ov-sec"><h2>Where did the revenue come from?</h2><div className="ln" /></div>}
       <section className="ct2" aria-label="Channels" ref={ref} style={bare ? { margin: 0 } : undefined}>
         <div className="ct2-h">
           <h3>Channels<span>{bare ? `all ${t.count} channels · click a row to open its tab` : `${t.count} active · sorted by ${mode === 'net' ? 'net revenue' : 'revenue'}`}</span></h3>

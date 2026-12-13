@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { fmt, fmtN } from './money.js'
 import { fmtCountCompact } from '../../responsive/format.js'
-import { pctChange, fmtDateRange } from '../../responsive/format.js'
+import { pctChange, fmtDateRangeHuman } from '../../responsive/format.js'
 import { deltaView } from './delta.js'
 import Spark from './Spark.jsx'
 import { useSalesPrev } from './useSalesPrev.js'
@@ -15,25 +15,26 @@ const rupees = v => `₹${Math.round(v).toLocaleString('en-IN')}`
 const SCOPE = 'All channels'
 
 const CSS = `
-.st{background:#fff;border:1px solid #e1e8e4;border-radius:16px;padding:18px 20px 14px;margin:0;min-width:0;font-variant-numeric:tabular-nums}
+.st{background:#fff;border:1px solid #e3e9e5;border-radius:18px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);padding:18px 20px 14px;margin:0;min-width:0;font-variant-numeric:tabular-nums}
 .st-h{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .st-h h3{margin:0;font-size:15px;font-weight:700;color:#18221d}.st-h h3 span{font-size:12px;font-weight:500;color:#76807b;margin-left:10px}
-.st-seg{margin-left:auto;display:inline-flex;background:#f1f4f2;border-radius:9px;padding:2px}
-.st-seg button{font:inherit;font-size:12px;font-weight:600;color:#5d6762;background:none;border:0;border-radius:7px;padding:4px 11px;cursor:pointer}
-.st-seg button[aria-pressed=true]{background:#fff;color:#1f5a3d;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.st-seg{margin-left:auto;display:inline-flex;background:#f1f4f2;border-radius:9px;padding:3px;gap:2px}
+.st-seg button{font:inherit;font-size:12px;font-weight:600;color:#76807b;background:none;border:0;border-radius:7px;padding:5px 11px;cursor:pointer}
+.st-seg button[aria-pressed=true]{background:#fff;color:#18221d;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .st button:focus-visible{outline:2px solid #1f5a3d;outline-offset:1px}
-.st-tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:10px}
-.st-t{position:relative;text-align:left;font:inherit;border:1px solid #e8eeea;background:#f8faf9;border-radius:12px;padding:11px 10px 10px;min-width:0;cursor:pointer;display:flex;flex-direction:column;height:92px;overflow:hidden}
-.st-t:hover{border-color:#d6e2db}
-.st-t[aria-pressed=true]{background:linear-gradient(160deg,#dcebe2,#f2f8f4);border-color:rgba(31,90,61,.25);box-shadow:0 0 12px 1px rgba(31,90,61,.10)}
-.st-t[aria-pressed=true]:before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:#1f5a3d}
+.st-tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;margin-bottom:14px}
+.st-t{position:relative;text-align:left;font:inherit;border:0;border-left:1px solid #e6ebe8;background:none;border-radius:0;padding:2px 8px 10px 14px;min-width:0;cursor:pointer;display:flex;flex-direction:column;height:92px;overflow:hidden;color:inherit}
+.st-t:first-child{border-left:0;padding-left:0}
+.st-t:hover .st-l{color:#18221d}
+.st-t[aria-pressed=true] .st-l{color:#1f5a3d}
+.st-t[aria-pressed=true]:after{content:'';position:absolute;left:14px;bottom:0;width:30px;height:3px;border-radius:3px;background:#1f5a3d}.st-t:first-child[aria-pressed=true]:after{left:0}
 .st-t.static{cursor:default}
 .st-l{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.st-v{font-size:19px;font-weight:700;color:#18221d;letter-spacing:-.01em;margin-top:4px;white-space:nowrap}
+.st-v{font-size:18px;font-weight:700;color:#18221d;letter-spacing:-.01em;margin-top:4px;white-space:nowrap}
 .st-f{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto;min-height:20px}
 .st-d{font-size:11px;font-weight:700;white-space:nowrap;border-radius:999px;padding:1px 7px;line-height:17px}.st-d.up{background:#e3f3ea;color:#1f8a4c}.st-d.dn{background:#fbe5e2;color:#c0392b}.st-d.zero{background:#eef1ef;color:#76807b;font-weight:600}.st-d.mute{color:#9aa39e;font-weight:500;padding:1px 0}
 .st-chart{position:relative;width:100%}
-.st-c .st-t{padding:10px 8px 9px}.st-c .st-v{font-size:15px}.st-c .st-f svg{display:none}.st-c .st-tiles{gap:6px}
+.st-c .st-tiles{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:6px}.st-c .st-t{padding:2px 8px 8px 12px;height:84px}.st-c .st-t:nth-child(4n+1){border-left:0;padding-left:0}.st-c .st-t:nth-child(4n+1)[aria-pressed=true]:after{left:0}.st-c .st-v{font-size:16px}.st-c .st-f svg{display:none}
 .st-tip{position:absolute;pointer-events:none;background:#17211c;color:#fff;border-radius:10px;padding:9px 12px;font-size:11px;min-width:150px;z-index:5;box-shadow:0 8px 20px rgba(0,0,0,.2)}
 .st-tip b{display:block;font-size:14px;margin:2px 0 3px}.st-tip .m{color:#b9c2bd}
 .st-leg{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:11.5px;color:#5d6762;margin-top:4px}
@@ -129,7 +130,7 @@ export default function SalesTrend({ data, filters, prevLoaders }) {
   const m = salesMetrics(data)
   const secRef = useRef(null)
   const [narrow, setNarrow] = useState(false) // card narrower than 760 px (1280 with the sidebar open): smaller values, no sparklines
-  useEffect(() => { const el = secRef.current; if (!el) return; const ro = new ResizeObserver(([e]) => setNarrow(e.contentRect.width < 760)); ro.observe(el); return () => ro.disconnect() }, [])
+  useEffect(() => { const el = secRef.current; if (!el) return; const ro = new ResizeObserver(([e]) => setNarrow(e.contentRect.width < 740)); ro.observe(el); return () => ro.disconnect() }, [])
   const [sel, setSel] = useState('gross')
   const [includeToday, setIncludeToday] = useState(false)
   const rangeKey = `${filters?.start}|${filters?.end}`
@@ -183,7 +184,7 @@ export default function SalesTrend({ data, filters, prevLoaders }) {
       </div>
       <Chart rows={series} metric={{ ...metric, label: metric.label }} groupBy={groupBy} partialLast={partialLast} prevStart={pr?.start} />
       <div className="st-leg">
-        <span><i />This period</span><span><i className="p" />Previous period{pr ? ` (${fmtDateRange(pr.start, pr.end)})` : ''}</span>
+        <span><i />This period</span><span><i className="p" />Previous period{pr ? ` (${fmtDateRangeHuman(pr.start, pr.end, { withYear: false })})` : ''}</span>
         {groupBy === 'daily' && <span><i className="w" />Weekend</span>}
         <span className="sp" />
         {partial && (includeToday

@@ -7,7 +7,7 @@ const CSS = `
 .na-h h2{margin:0;font-size:15px;font-weight:700;color:#18221d}
 .na-h span{font-size:12px;color:#76807b}
 .na-g{display:grid;gap:${GAP}px}
-.na-c{position:relative;background:#fff;border:1px solid #e1e8e4;border-radius:12px;padding:14px 16px 12px 18px;display:flex;flex-direction:column;gap:6px;min-height:118px;overflow:hidden}
+.na-c{position:relative;background:#fff;border:1px solid #e3e9e5;border-radius:12px;padding:14px 16px 12px 18px;display:flex;flex-direction:column;gap:6px;min-height:118px;overflow:hidden}
 .na-c::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--e)}
 .na-t{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;font-weight:700;color:#18221d;line-height:1.3}
 .na-t i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--e);margin-top:5px}

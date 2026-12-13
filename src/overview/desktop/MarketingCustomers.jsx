@@ -12,7 +12,7 @@ const CSS = `
 .mc2 .ct2{margin:0;min-width:0;display:flex;flex-direction:column}
 .mc2 .tl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:2px 0 14px}
 .mc2 .tl.c6{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px}
-.mc2 .t{border:1px solid #e1e8e4;border-radius:12px;padding:10px 12px;background:#fbfcfb;min-width:0}
+.mc2 .t{border:1px solid #e3e9e5;border-radius:12px;padding:10px 12px;background:#fbfcfb;min-width:0}
 .mc2 .t .k{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mc2 .t .v{font-size:20px;font-weight:700;color:#18221d;margin:3px 0 4px;white-space:nowrap}
 .mc2 .t .s{font-size:11.5px;color:#76807b;min-height:20px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}

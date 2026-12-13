@@ -9,7 +9,7 @@ import { DESKTOP_METRIC_TARGETS, desktopStatus } from '../../config/metricTarget
 const CSS = `
 .lo2{margin:0 0 20px}.lo2 .badge{font-size:11.5px;font-weight:600;color:#1f5a3d;background:#e3f3ea;border-radius:999px;padding:3px 10px;white-space:normal;line-height:1.3}.lo2 .ct2-h{flex-wrap:wrap}.lo2 .ct2-h .r{margin-left:0;flex-basis:100%}
 .lo2 .tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:2px 0 16px}
-.lo2 .t{border:1px solid #e1e8e4;border-radius:12px;padding:10px 12px;background:#fbfcfb;min-width:0;border-left:3px solid #d5ddd8}
+.lo2 .t{border:1px solid #e3e9e5;border-radius:12px;padding:10px 12px;background:#fbfcfb;min-width:0;border-left:3px solid #d5ddd8}
 .lo2 .t.good{border-left-color:#1f8a4c}.lo2 .t.warn{border-left-color:#d99a1c}.lo2 .t.bad{border-left-color:#c0392b}
 .lo2 .t .k{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lo2 .t .v{font-size:20px;font-weight:700;color:#18221d;margin:3px 0 2px;white-space:nowrap}

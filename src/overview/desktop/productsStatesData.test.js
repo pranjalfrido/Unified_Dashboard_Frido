@@ -34,4 +34,4 @@ describe('stateRows', () => {
     expect(r.sum + r.unattributed).toBe(700); expect(r.unattributed).toBe(100)
   })
 })
-describe('returnStatus', () => { it('uses the page limits (8 / 15)', () => { expect(returnStatus(16)).toBe('bad'); expect(returnStatus(10)).toBe('warn'); expect(returnStatus(5)).toBe('good'); expect(returnStatus(null)).toBe(null) }) })
+describe('returnStatus', () => { it('uses the approved company limits (19.5 / 22)', () => { expect(returnStatus(23)).toBe('bad'); expect(returnStatus(20)).toBe('warn'); expect(returnStatus(15)).toBe('good'); expect(returnStatus(19.5)).toBe('good'); expect(returnStatus(22)).toBe('warn'); expect(returnStatus(null)).toBe(null) }) })

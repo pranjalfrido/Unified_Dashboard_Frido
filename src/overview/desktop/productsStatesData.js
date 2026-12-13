@@ -1,12 +1,12 @@
 // Pure data for the desktop Products + States row.
 // Basis: gross revenue INCLUDING GST (same as the Gross tile), so the rows plus the "not mapped" line add up to the tile.
-import { METRIC_TARGETS } from '../../config/metricTargets.js'
+import { DESKTOP_METRIC_TARGETS } from '../../config/metricTargets.js'
 
 export const TOP_N = 10
 const PLACEHOLDER = s => !s || s === '—' || s === 'Others'
 
 export const returnStatus = v => {
-  const t = METRIC_TARGETS.returnPct
+  const t = DESKTOP_METRIC_TARGETS.returnPct // 19.5 / 22 (approved 12 Dec 2026; was the old 8 / 15)
   if (!t || v == null || !isFinite(v)) return null
   return v > t.red ? 'bad' : v > t.amber ? 'warn' : 'good'
 }

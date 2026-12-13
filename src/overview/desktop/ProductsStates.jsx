@@ -141,7 +141,7 @@ export default function ProductsStates({ data, filters, renderMap, onOpenSales }
   return (
     <>
       <style>{CT2_CSS}{CSS}</style>
-      <div className="ov-sec"><h2>What sold and where</h2><div className="ln" /></div>
+      <div className="ov-sec"><h2>What sold, and where?</h2><div className="ln" /></div>
       {!ready
         ? <DetailGate label="Loading products and states" height={320} />
         : (

@@ -9,7 +9,7 @@ import { todayIST } from './salesTrendData.js'
 
 const CSS = `
 .rc{display:flex;flex-direction:column;gap:16px;min-width:0}
-.rc-c{flex:1 1 auto;min-height:0;background:#fff;border:1px solid #e1e8e4;border-radius:16px;padding:12px 16px;display:flex;flex-direction:column;font-variant-numeric:tabular-nums;overflow:hidden}
+.rc-c{flex:1 1 auto;min-height:0;background:#fff;border:1px solid #e3e9e5;border-radius:18px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);padding:12px 16px;display:flex;flex-direction:column;font-variant-numeric:tabular-nums;overflow:hidden}
 .rc-c>*{flex:none}
 .rc-h{display:flex;align-items:baseline;gap:8px;margin-bottom:4px;white-space:nowrap}
 .rc-h h3{margin:0;font-size:15px;font-weight:700;color:#18221d}.rc-h .s{margin-left:auto;font-size:12px;color:#76807b}

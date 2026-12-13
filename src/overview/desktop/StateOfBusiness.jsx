@@ -7,7 +7,7 @@ const CSS = `
 .sb2{margin:0 0 20px}
 .sb2 .tl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:2px 0 0}
 @media (max-width:1180px){.sb2 .tl{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.sb2 .t{border:1px solid #e1e8e4;border-radius:12px;padding:10px 12px;background:#fbfcfb;min-width:0;border-left:3px solid #d5ddd8}
+.sb2 .t{border:1px solid #e3e9e5;border-radius:12px;padding:10px 12px;background:#fbfcfb;min-width:0;border-left:3px solid #d5ddd8}
 .sb2 .t.good{border-left-color:#1f8a4c}.sb2 .t.warn{border-left-color:#d99a1c}.sb2 .t.bad{border-left-color:#c0392b}
 .sb2 .t .k{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sb2 .t .v{font-size:20px;font-weight:700;color:#18221d;margin:3px 0 2px;white-space:nowrap}.sb2 .t.bad .v{color:#c0392b}.sb2 .t.warn .v{color:#9a6a12}
