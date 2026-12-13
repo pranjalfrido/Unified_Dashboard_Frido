@@ -1,0 +1,97 @@
+import { useMemo, useState } from 'react'
+import { fmt } from '../../overview/desktop/money.js'
+import { fmtDateRangeHuman } from '../../responsive/format.js'
+import { categoryMix, bestSellers } from './overallV2Data.js'
+import { Delta, Seg } from './ui.jsx'
+
+const SHADES = ['#1f5a3d', '#2f7a55', '#5f8f75', '#7fae95', '#9cc4ad', '#b9d6c5', '#cfe3d7', '#e0ede5']
+const CSS = `
+.ws .pane{grid-area:1/1;min-width:0}.ws .pane.off{visibility:hidden;pointer-events:none}.ws .stk{display:grid}
+.ws .mixr{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;align-items:center;margin-bottom:8px;font-size:12px;color:#76807b}
+.ws .mixb{display:flex;height:30px;border-radius:8px;overflow:hidden;gap:1px;background:#fff}.ws .mixb span{display:flex;align-items:center;padding:0 8px;font-size:11px;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap;min-width:2px}
+.ws .why{margin:10px 0 12px;font-size:12px;color:#76807b}
+.ws .dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:9px;vertical-align:-1px}
+.ws tr.fold td{background:#fafbfa;color:#76807b;font-size:12px}
+.ws .bs{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:9px 0;border-bottom:1px solid #f0f3f1}.ws .bs:last-child{border-bottom:0}
+.ws .bs .rk{color:#76807b;font-weight:600;text-align:center}.ws .bs .nm{min-width:0}.ws .bs .nm b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ws .bs .nm span{display:block;font-size:11.5px;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.ws .bs .bar{grid-column:2;height:5px;background:#eef1ef;border-radius:4px;position:relative}.ws .bs .bar i{position:absolute;left:0;top:0;bottom:0;background:#2f7a55;border-radius:4px}
+.ws .bs .vv{text-align:right;display:flex;flex-direction:column;gap:3px;align-items:flex-end;grid-row:1/3;grid-column:3}.ws .bs .vv b{font-size:13px}
+.ws .new{font-size:11px;font-weight:700;color:#1f8a4c;background:#e3f2e9;border-radius:6px;padding:2px 7px}
+.ws .lst{max-height:560px;overflow:auto;scrollbar-width:thin}.ws .lst::-webkit-scrollbar{width:4px}.ws .lst::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}
+`
+const pt = v => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} pt`)
+
+function Mix({ data, prevState }) {
+  const [view, setView] = useState('category')
+  const mix = useMemo(() => categoryMix(data), [data])
+  const colour = name => SHADES[Math.min(SHADES.length - 1, mix.cur.findIndex(c => c.name === name))] || SHADES[SHADES.length - 1]
+  const bar = list => <div className="mixb">{list.map((c, i) => <span key={c.name} style={{ width: `${c.share}%`, background: SHADES[Math.min(i, SHADES.length - 1)] }} title={`${c.name} ${c.share.toFixed(1)}%`}>{c.share > 7 ? c.name : ''}</span>)}</div>
+  return (
+    <section className="card ws" aria-label="Category mix">
+      <style>{CSS}</style>
+      <div className="ct"><div><h3>Category mix</h3><span className="s">how each category's share shifted</span></div><Seg label="Category view" value={view} onChange={setView} options={[['category', 'Category'], ['sub', 'Sub-category']]} /></div>
+      <div className="stk">
+        <div className={`pane${view === 'category' ? '' : ' off'}`} aria-hidden={view !== 'category'}>
+          <div className="mixr"><span>{prevState?.pr ? fmtDateRangeHuman(prevState.pr.start, prevState.pr.end, { withYear: false }) : 'Previous'}</span>{bar(mix.prev)}</div>
+          <div className="mixr"><span>This period</span>{bar(mix.cur)}</div>
+          {mix.biggestGain && <p className="why">{mix.biggestGain.name} gained the most share ({pt(mix.biggestGain.shareChange)}){mix.biggestLoss ? `; ${mix.biggestLoss.name} lost the most (${pt(mix.biggestLoss.shareChange)})` : ''}.</p>}
+          <table>
+            <thead><tr><th>Category · top product</th><th className="r">Revenue</th><th className="r">Share</th><th className="r">Share change</th><th className="r">Growth</th></tr></thead>
+            <tbody>
+              {mix.rows.map(r => (
+                <tr key={r.name}><td><span className="dot" style={{ background: colour(r.name) }} /><b>{r.name}</b> <span className="m">{r.top}</span></td><td className="r b">{fmt(r.rev)}</td><td className="r">{r.share.toFixed(1)}%</td>
+                  <td className="r" style={{ color: r.shareChange == null ? '#76807b' : r.shareChange >= 0 ? '#1f8a4c' : '#c0392b' }}>{pt(r.shareChange)}</td><td className="r"><Delta value={r.growth} /></td></tr>
+              ))}
+              {mix.folded.length > 0 && <tr className="fold"><td colSpan={5}>▸ {mix.folded.length} smaller categories · {mix.folded.map(f => f.name).join(', ')} · {fmt(mix.foldedRev)} ({mix.foldedShare.toFixed(1)}%)</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className={`pane${view === 'sub' ? '' : ' off'}`} aria-hidden={view !== 'sub'}>
+          <table>
+            <thead><tr><th>Sub-category</th><th>Category</th><th className="r">Revenue</th><th>Share</th><th className="r">Growth</th></tr></thead>
+            <tbody>
+              {mix.subRows.map(r => <tr key={`${r.category}::${r.name}`}><td className="b">{r.name}</td><td className="m">{r.category}</td><td className="r b">{fmt(r.rev)}</td><td className="nw"><span className="sb" style={{ width: 70 }}><i style={{ width: `${Math.min(100, r.share * 4)}%` }} /></span><span className="m">{r.share.toFixed(1)}%</span></td><td className="r"><Delta value={r.growth} /></td></tr>)}
+              {mix.subMore > 0 && <tr className="fold"><td colSpan={5}>{mix.subMore} more sub-categories</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Best({ data, prevState }) {
+  const [kind, setKind] = useState('products')
+  const prevSkuRev = prevState?.prev?.skuRev || null
+  const sets = useMemo(() => ({ products: bestSellers('products', { ...data, prevSkuRev }), skus: bestSellers('skus', { ...data, prevSkuRev }) }), [data, prevSkuRev])
+  const pane = (id, b) => (
+    <div className={`pane${kind === id ? '' : ' off'}`} aria-hidden={kind !== id} key={id}>
+      <div className="lst">
+        {b.rows.map((r, i) => (
+          <div className="bs" key={r.key}>
+            <span className="rk">{i + 1}</span>
+            <div className="nm"><b title={r.name}>{r.name}</b><span title={r.sub}>{r.sub}{id === 'products' ? ` · ${r.share.toFixed(1)}% of gross` : ''}</span></div>
+            <div className="vv"><b>{fmt(r.rev)}</b>{r.isNew ? <span className="new">new</span> : <Delta value={r.delta} />}</div>
+            <div className="bar"><i style={{ width: `${r.bar * 100}%` }} /></div>
+          </div>
+        ))}
+      </div>
+      <div className="foot" style={{ display: 'flex', justifyContent: 'space-between' }}><span>Top 10 = <b>{b.topShare.toFixed(0)}%</b> of gross</span><span><b style={{ color: '#c0392b' }}>{b.fell}</b> fell · <b style={{ color: '#1f8a4c' }}>{b.grew}</b> grew</span></div>
+    </div>
+  )
+  return (
+    <section className="card ws" aria-label="Best sellers">
+      <div className="ct"><div><h3>Best sellers</h3><span className="s">top 10</span></div><Seg label="Best sellers of" value={kind} onChange={setKind} options={[['products', 'Products'], ['skus', 'SKUs']]} /></div>
+      <div className="stk">{pane('products', sets.products)}{pane('skus', sets.skus)}</div>
+    </section>
+  )
+}
+
+export default function WhatSold({ data, prevState }) {
+  return (
+    <>
+      <h2 className="qh">What sold?</h2>
+      <div className="g2"><Mix data={data} prevState={prevState} /><Best data={data} prevState={prevState} /></div>
+    </>
+  )
+}

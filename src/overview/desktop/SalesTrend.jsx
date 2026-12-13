@@ -61,12 +61,12 @@ const niceMax = v => { if (!(v > 0)) return 1; const e = Math.pow(10, Math.floor
 const dayLabel = d => { const x = new Date(`${d}T00:00:00Z`); return x.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) }
 const axisLabel = (date, groupBy) => { const x = new Date(`${date}T00:00:00Z`); return groupBy === 'monthly' ? x.toLocaleDateString('en-IN', { month: 'short', year: '2-digit', timeZone: 'UTC' }) : x.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) }
 
-function Chart({ rows, metric, groupBy, partialLast, prevStart }) {
+export function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 280, shade = true, marks = null }) {
   const ref = useRef(null)
   const [w, setW] = useState(900)
   const [hover, setHover] = useState(null)
   useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(([e]) => setW(Math.max(320, e.contentRect.width))); ro.observe(el); return () => ro.disconnect() }, [])
-  const H = 280, L = 62, R = 18, T = 16, B = 30
+  const H = height, L = 62, R = 18, T = 16, B = 30
   const cur = rows.map(metric.cur), prv = rows.map(metric.prev)
   const top = niceMax(Math.max(0, ...cur.filter(v => v != null), ...prv.filter(v => v != null)))
   const n = rows.length, iw = w - L - R, ih = H - T - B
@@ -92,8 +92,8 @@ function Chart({ rows, metric, groupBy, partialLast, prevStart }) {
     <div className="st-chart" ref={ref}>
       <svg width={w} height={H} onMouseMove={onMove} onMouseLeave={() => setHover(null)} role="img" aria-label={`${metric.label} trend chart`}>
         {ticks.map((t, i) => <g key={i}><line x1={L} x2={w - R} y1={y(t)} y2={y(t)} stroke="#eef0ee" /><text x={L - 8} y={y(t) + 4} fontSize="10.5" fill="#7b847f" textAnchor="end">{t === 0 ? '0' : metric.axis(t)}</text></g>)}
-        {groupBy === 'daily' && rows.map((r, i) => isWeekend(r.date) ? <rect key={r.date} x={Math.max(L, x(i) - step / 2)} width={Math.min(step, n > 1 ? step : iw)} y={T} height={ih} fill="#f3f5f3" /> : null)}
-        {groupBy === 'daily' && n <= 62 && rows.some(r => isWeekend(r.date)) && <text x={x(rows.findIndex(r => isWeekend(r.date)))} y={T - 4} fontSize="10" fill="#a3aaa6" textAnchor="middle">weekend</text>}
+        {shade && groupBy === 'daily' && rows.map((r, i) => isWeekend(r.date) ? <rect key={r.date} x={Math.max(L, x(i) - step / 2)} width={Math.min(step, n > 1 ? step : iw)} y={T} height={ih} fill="#f3f5f3" /> : null)}
+        {shade && groupBy === 'daily' && n <= 62 && rows.some(r => isWeekend(r.date)) && <text x={x(rows.findIndex(r => isWeekend(r.date)))} y={T - 4} fontSize="10" fill="#a3aaa6" textAnchor="middle">weekend</text>}
         {prevPts.length > 1 && <polyline points={prevPts.map(p => p.join(',')).join(' ')} fill="none" stroke="#9aa39e" strokeWidth="1.6" strokeDasharray="5 4" />}
         {main.length > 1 && <polygon points={`${main[0][0]},${y(0)} ${main.map(p => p.join(',')).join(' ')} ${main[main.length - 1][0]},${y(0)}`} fill={G} opacity=".07" />}
         {main.length > 1 && <polyline points={main.map(p => p.join(',')).join(' ')} fill="none" stroke={G} strokeWidth="2.6" strokeLinejoin="round" />}
@@ -104,6 +104,8 @@ function Chart({ rows, metric, groupBy, partialLast, prevStart }) {
           <g transform={`translate(${Math.min(x(n - 1) - 33, w - R - 70)},${Math.min(y(cur[n - 1]) + 10, H - B - 22)})`}><rect width="68" height="20" rx="6" fill="#fff" stroke="#e3e7e4" /><text x="34" y="14" fontSize="10.5" fill="#7b847f" textAnchor="middle">today · partial</text></g>
         </>}
         {rows.map((r, i) => i % labelEvery === 0 ? <text key={r.date} x={x(i)} y={H - 10} fontSize="10.5" fill="#7b847f" textAnchor="middle">{axisLabel(r.date, groupBy)}</text> : null)}
+        {marks?.best && cur[marks.best.i] != null && <circle cx={x(marks.best.i)} cy={y(cur[marks.best.i])} r="4.5" fill="#1f8a4c" stroke="#fff" strokeWidth="2"><title>{marks.best.title}</title></circle>}
+        {marks?.low && cur[marks.low.i] != null && <circle cx={x(marks.low.i)} cy={y(cur[marks.low.i])} r="4.5" fill="#c0392b" stroke="#fff" strokeWidth="2"><title>{marks.low.title}</title></circle>}
         {hi != null && <>
           <line x1={x(hi)} x2={x(hi)} y1={T} y2={T + ih} stroke={G} strokeOpacity=".35" />
           {hv != null && <circle cx={x(hi)} cy={y(hv)} r="4.5" fill={G} stroke="#fff" strokeWidth="2" />}

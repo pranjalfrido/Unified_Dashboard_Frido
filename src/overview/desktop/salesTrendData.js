@@ -42,6 +42,9 @@ export function prevSummary(d, range) {
     blendedAOV: m.blendedAOV, blendedASP: m.blendedASP, totalReturnPct: m.totalReturnPct,
     daily: dailyRows(d.dailyArr, d.chMap, m.netRevenueCalc, m.totalRev),
     parts: grossBreakdown(d).parts.map(({ key, pct }) => ({ key, pct })),
+    // kept for the Sales page (region / tier changes, SKU movers): small copies of the previous period's own rows
+    regionRows: (d.regionRows || []).map(({ region, rev }) => ({ region, rev })), tierRows: (d.tierRows || []).map(({ tier, rev }) => ({ tier, rev })),
+    skuRev: (d.skuRows || []).reduce((m, r) => { const k = r.sku || 'Unknown'; m[k] = (m[k] || 0) + (r.rev || 0); return m }, {}),
   }
 }
 

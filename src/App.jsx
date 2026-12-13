@@ -63,12 +63,12 @@ import { OverviewFilterButton, OverviewFilterStrip } from './overview/OverviewFi
 import FilteredStrip from './responsive/FilteredStrip.jsx'
 import DesktopSidebar from './shell/DesktopSidebar.jsx'
 import DesktopHeader from './shell/DesktopHeader.jsx'
+import DesktopHeaderV2 from './shell/DesktopHeaderV2.jsx'
 import { buildNavModel } from './shell/navModel.js'
 import { pathForNav } from './shell/navPaths.js'
 import { useSalesPrev } from './overview/desktop/useSalesPrev.js'
 import ScrollTabs from './sales/desktop/ScrollTabs.jsx'
-import SalesKpiV2 from './sales/desktop/SalesKpiV2.jsx'
-import { overallTilesV2 } from './sales/desktop/salesOverallData.js'
+import SalesOverallV2 from './sales/desktop/SalesOverallV2.jsx'
 import { useSidebarPrefs, useSidebarShortcut, useNewLayout, writeNewLayout } from './shell/layoutPrefs.js'
 import OverviewDesktopV2 from './overview/desktop/OverviewDesktopV2.jsx'
 import SalesMobileView from './sales/SalesMobileView.jsx'
@@ -8433,7 +8433,7 @@ function ChannelShareTable({ sortedCh, prevChMap = {}, boxHeight }) {
   )
 }
 
-function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChannel, v2 = false, ovPrev = null, customerData = null }) {
+function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChannel, v2 = false, prevState = null }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
@@ -8703,7 +8703,13 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
   // Mobile + tablet (< 1024px, phone landscape): the shared Sales mobile view (src/sales/), fed with
   // the values computed above exactly as the desktop tiles below use them.
   // Opt-in desktop layout (admin "Use new layout"): same numbers, new presentation. Never computed on phone/tablet or for the old layout.
-  const v2Tiles = v2 && !salesMobile ? overallTilesV2({ totalRev, netRevenueCalc, prevExcRev, prevRev, nDays, atRiskRev, prevOrders, prevRtoOrders, prevCirOrders, scopedAOV, prevScopedAOV, scopedASP, prevScopedASP, gstCollected, prevGST, repeatCusts, nCusts, prevRepeatCusts, prevNCusts, returnNumeratorRev, prevRtoRev: data.prevRtoRev || 0, prevCirRev: data.prevCirRev || 0, momRev, yoyRev, nOrders, aspQtyAll, prevDailyAvg }, ovPrev, customerData, data) : null
+  if (v2 && !salesMobile) {
+    return <SalesOverallV2 data={data} filters={{ start: rangeStart, end: rangeEnd }} prevState={prevState} logos={CHANNEL_LOGOS} onOpenChannel={key => { const t = TABS.find(x => x.ch === key); if (t) onOpenChannel(t.id) }}
+      geoFull={kind => { const { enrichedStates, enrichedCities } = allGeoInputs(); return kind === 'cities'
+        ? <ShopifyGeoRichTable title="All cities" rows={enrichedCities} firstKey="city" firstLabel="City" formatFirst={v => v ? v.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') : v} showRTO={false} showAOV={false} showASP={false} hideExport />
+        : <ShopifyGeoRichTable title="All states" rows={enrichedStates} firstKey="state" firstLabel="State" formatFirst={v => v ? v.charAt(0).toUpperCase() + v.slice(1).toLowerCase() : v} showRTO={false} showAOV={false} showASP={false} hideExport /> }}
+      renderMatrix={() => <FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixDataAll} subCatData={subCatMatrixDataAll} skuData={skuChannelMapBySku} title="Category revenue matrix · All channels" catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} showReturnPct={true} />} />
+  }
   if (salesMobile) {
     const prevAtRiskEst = prevOrders > 0 ? (prevRtoOrders + prevCirOrders) / prevOrders * prevRev : 0
     const prevRetPct = prevRev > 0 ? ((data.prevRtoRev || 0) + (data.prevCirRev || 0)) / prevRev * 100 : 0
@@ -8737,7 +8743,6 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
           <SparkKpiCard key={k.label} label={k.label} value={k.value} chg={k.chg ?? null} sparkData={k.spark || []} accent={k.accent} />
         ))}
       </div>
-      {v2Tiles ? <SalesKpiV2 tiles={v2Tiles} spark={sparkData.map(d => d.cur)} /> : (
       <div className="sales-kpi-section mob-hidden" style={{ display: 'grid', gridTemplateColumns: '1.5fr 5fr', gap: 10, alignItems: 'stretch' }}>
         {/* Gross Revenue hero — tall left column */}
         <div className="kpi-card sales-kpi-hero" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '16px 18px', background: `linear-gradient(135deg, ${C.acl}66 0%, ${C.card} 60%)` }}>
@@ -8782,7 +8787,6 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
           ))}
         </div>
       </div>
-      )}
       <ChannelTrendCard dailyArr={dailyArr} channels={channels} rangeStart={rangeStart} rangeEnd={rangeEnd} />
       <div className="g-3col" style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.5fr 1fr', gap: 14, alignItems: 'stretch' }}>
         <div style={{ height: 340 }}><ChannelShareTable sortedCh={sortedCh} prevChMap={prevChMap} boxHeight={340} /></div>
@@ -15892,12 +15896,12 @@ function FilterIconPopover({ children, activeCount }) {
 }
 
 const SALES_KEY_MAP = { 'all': 'sales:all', 'shopify': 'sales:shopify', 'ebo': 'sales:ebo', 'amazon': 'sales:amazon', 'flipkart': 'sales:flipkart', 'blinkit': 'sales:blinkit', 'cred': 'sales:cred', 'firstcry': 'sales:firstcry', 'instamart': 'sales:instamart', 'zepto': 'sales:zepto', 'myntra': 'sales:myntra', 'international': 'sales:international', 'offline': 'sales:offline' }
-function SalesPage({ desktopV2 = false, prevLoaders = null, customerData = null, data, filters, setFilters, activeTab, setActiveTab, fetchData, channelView, setChannelView, offlineSub, setOfflineSub, shopifyView, setShopifyView, d2cSubChannelFromUrl, onD2cSubChange, allowedTabs, subCatFirstOrderMap = {}, setPage, onMenu }) {
+function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFilters, activeTab, setActiveTab, fetchData, channelView, setChannelView, offlineSub, setOfflineSub, shopifyView, setShopifyView, d2cSubChannelFromUrl, onD2cSubChange, allowedTabs, subCatFirstOrderMap = {}, setPage, onMenu }) {
   const allowedSalesTabs = TABS.filter(t => !allowedTabs || allowedTabs.includes(SALES_KEY_MAP[t.id]))
   // Exports read the sales_detail group of /api/bq (staged loading) — disabled until it has loaded.
   const salesDetailReady = useDetailReady()
   const filteredData = data
-  const { prev: ovPrev } = useSalesPrev(desktopV2 ? data : null, filters, desktopV2 ? prevLoaders : null)
+  const prevState = useSalesPrev(desktopV2 ? data : null, filters, desktopV2 ? prevLoaders : null)
 
   // Return Analysis opened from Sales → D2C (the phone entry card or "⋯"): remember the D2C sub-tab
   // and scroll position so the page's back arrow (or Back) returns to the same spot.
@@ -16829,30 +16833,10 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, customerData = null,
     + (filters.paymentType ? filters.paymentType.split(',').filter(Boolean).length : 0)
     + (filters.voucher ? filters.voucher.split(',').filter(Boolean).length : 0)
     + (filters.productAge ? 1 : 0)
+    + (desktopV2 ? (filters.region?.length || 0) + (filters.tier?.length || 0) + (filters.state?.length || 0) + (filters.city ? 1 : 0) : 0)
 
-  if (!filteredData) return null
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {/* Tab bar */}
-      {(desktopV2 ? ch => <ScrollTabs activeKey={activeTab}>{ch}</ScrollTabs> : ch => <div className="sales-tabs">{ch}</div>)(
-        TABS.map(tab => {
-          const allowed = !allowedTabs || allowedTabs.includes(SALES_KEY_MAP[tab.id])
-          const isActive = activeTab === tab.id
-          return (
-            <button key={tab.id}
-              onClick={() => { if (!allowed) return; setActiveTab(tab.id); setFilters(f => ({ ...f, subChannel: '', voucher: '', channelGroup: [], category: [], subCategory: [], sku: [], paymentType: '', productAge: '' })) }}
-              className={`stab${isActive ? ' active' : ''}`}
-              style={{ ...(tab.id === 'all' ? { fontWeight: isActive ? 800 : 700, fontSize: 13 } : {}), ...(!allowed ? { opacity: 0.35, cursor: 'not-allowed', pointerEvents: 'auto' } : {}) }}>
-              {tab.logo && <img src={tab.logo} alt="" style={{ width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: 'contain', filter: tab.id === 'cred' ? 'invert(1)' : 'none' }} />}
-              {tab.label}
-            </button>
-          )
-        }))}
-      {/* Fixed bar: per-channel toggle on the left, filter icon on the right */}
-      <div className="fbar">
-        <div className="fbar-inner" style={{ width: '100%', justifyContent: 'space-between' }}>
-          <div>{channelToggle}</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
+  const rightCtl = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
             {activeTab === 'shopify' && (
               <button onClick={() => setShopifyView(shopifyView === 'returns' ? 'overview' : 'returns')}
                 className={`tool-btn${shopifyView === 'returns' ? ' is-active' : ''}`} aria-pressed={shopifyView === 'returns'}>
@@ -17094,6 +17078,18 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, customerData = null,
             <SearchableSelect multi options={cats} value={filters.category || []} onChange={v => setFilters(f => ({ ...f, category: v, subCategory: [] }))} placeholder="All Categories" />
             <SearchableSelect multi options={subCats} value={filters.subCategory || []} onChange={v => setFilters(f => ({ ...f, subCategory: v }))} placeholder="All Sub-categories" dropdownWidth={320} />
             <SearchableSelect multi options={skuOpts} value={filters.sku || []} onChange={v => setFilters(f => ({ ...f, sku: v }))} placeholder="All SKUs" dropdownWidth={280} />
+            {desktopV2 && (data?.regionRows || []).length > 0 && (
+              <SearchableSelect multi options={(data.regionRows || []).map(r => r.region).filter(Boolean)} value={filters.region || []} onChange={v => setFilters(f => ({ ...f, region: v }))} placeholder="All Regions" />
+            )}
+            {desktopV2 && (data?.tierRows || []).length > 0 && (
+              <SearchableSelect multi options={(data.tierRows || []).map(r => r.tier).filter(Boolean)} value={filters.tier || []} onChange={v => setFilters(f => ({ ...f, tier: v }))} placeholder="All City tiers" />
+            )}
+            {desktopV2 && Object.keys(data?.stateMap || {}).length > 0 && (
+              <SearchableSelect multi options={Object.keys(data.stateMap).filter(k => k.length > 3 && (data.stateMap[k]?.rev || 0) > 0).sort()} value={filters.state || []} onChange={v => setFilters(f => ({ ...f, state: v }))} placeholder="All States" dropdownWidth={260} />
+            )}
+            {desktopV2 && (data?.cityRows || []).length > 0 && (
+              <SearchableSelect options={[...new Set((data.cityRows || []).map(r => r.city).filter(Boolean))].sort()} value={filters.city || ''} onChange={v => setFilters(f => ({ ...f, city: v }))} placeholder="All Cities" dropdownWidth={260} />
+            )}
             {activeTab === 'shopify' && paymentTypeOpts.length > 0 && (
               <SearchableSelect multi options={paymentTypeOpts} value={(filters.paymentType ? filters.paymentType.split(',').map(x => x.trim()).filter(Boolean) : [])} onChange={v => setFilters(f => ({ ...f, paymentType: v.join(',') }))} placeholder="All Payment Types" dropdownWidth={220} />
             )}
@@ -17104,12 +17100,38 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, customerData = null,
             <button onClick={() => setFilters(f => ({ ...f, category: [], subCategory: [], sku: [], subChannel: '', voucher: '', region: [], tier: [], state: [], city: '', channelGroup: [], productAge: '' }))} className="fclr">✕ Clear</button>
             </FilterIconPopover>
           </div>
+  )
+  if (!filteredData) return null
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      {/* Tab bar */}
+      {(desktopV2 ? ch => <ScrollTabs activeKey={activeTab} right={rightCtl}>{ch}</ScrollTabs> : ch => <div className="sales-tabs">{ch}</div>)(
+        TABS.map(tab => {
+          const allowed = !allowedTabs || allowedTabs.includes(SALES_KEY_MAP[tab.id])
+          const isActive = activeTab === tab.id
+          return (
+            <button key={tab.id}
+              onClick={() => { if (!allowed) return; setActiveTab(tab.id); setFilters(f => ({ ...f, subChannel: '', voucher: '', channelGroup: [], category: [], subCategory: [], sku: [], paymentType: '', productAge: '' })) }}
+              className={`stab${isActive ? ' active' : ''}`}
+              style={{ ...(tab.id === 'all' ? { fontWeight: isActive ? 800 : 700, fontSize: 13 } : {}), ...(!allowed ? { opacity: 0.35, cursor: 'not-allowed', pointerEvents: 'auto' } : {}) }}>
+              {tab.logo && <img src={tab.logo} alt="" style={{ width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: 'contain', filter: tab.id === 'cred' ? 'invert(1)' : 'none' }} />}
+              {tab.label}
+            </button>
+          )
+        }))}
+      {/* Fixed bar: per-channel toggle on the left, filter icon on the right (new layout: the right side lives in the pill strip above) */}
+      {desktopV2 ? (channelToggle ? <div className="fbar"><div className="fbar-inner" style={{ width: '100%' }}><div>{channelToggle}</div></div></div> : null) : (
+      <div className="fbar">
+        <div className="fbar-inner" style={{ width: '100%', justifyContent: 'space-between' }}>
+          <div>{channelToggle}</div>
+          {rightCtl}
         </div>
       </div>
+      )}
       {desktopV2 && <FilteredStrip items={activeSalesFilters(filters)} tone="light" onRemove={key => setFilters(setSalesFilter(key, []))} onClear={() => setFilters(clearAllSalesFilters)} />}
       {/* Content */}
       <div className="page-scroll" ref={salesScrollRef}>
-        {activeTab === 'all' && <AllTab v2={desktopV2} ovPrev={ovPrev} customerData={customerData} data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} setPage={setPage} allowedTabs={allowedTabs}
+        {activeTab === 'all' && <AllTab v2={desktopV2} prevState={prevState} data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} setPage={setPage} allowedTabs={allowedTabs}
           onOpenChannel={id => { if (allowedTabs && !allowedTabs.includes(SALES_KEY_MAP[id])) return; setActiveTab(id); setFilters(f => ({ ...f, subChannel: '', voucher: '', channelGroup: [], category: [], subCategory: [], sku: [], paymentType: '', productAge: '' })) }} />}
         {activeTab === 'shopify' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Shopify" filters={filters} setFilters={setFilters} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} onOpenReturns={openReturns} onRaMenu={setRaMenu} />}
         {activeTab === 'ebo' && <EBOTab data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} />}
@@ -21756,16 +21778,6 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const bpShell = useBreakpoint()
   const newLayoutOn = useNewLayout(session?.user?.id, !!profile?.is_admin)
   const newShell = bpShell.isDesktop && newLayoutOn
-  // Sales > Overall (new layout) shows the Overview's Repeat rate, so it needs the same customer payload.
-  useEffect(() => {
-    if (!newShell || page !== 'sales') return
-    const { start, end } = filters
-    if (!start || !end) return
-    let alive = true
-    loadView('customer', { start, end }).then(v => v || authFetch(`${API}/api/customer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start, end }) }).then(r => r.ok ? r.json() : null)).catch(() => null)
-      .then(custData => { if (alive && custData) setOverviewCustData(custData) })
-    return () => { alive = false }
-  }, [newShell, page, filters.start, filters.end]) // eslint-disable-line react-hooks/exhaustive-deps
   const sbPrefs = useSidebarPrefs(bpShell.width)
   useSidebarShortcut(newShell ? sbPrefs.toggleRail : null)
   const navGroups = !newShell ? null : buildNavModel({
@@ -21785,8 +21797,12 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       {newShell ? <DesktopSidebar groups={navGroups} icons={NAV_ICONS} width={sbPrefs.width} rail={sbPrefs.rail} setWidth={sbPrefs.setWidth} resetWidth={sbPrefs.resetWidth} toggleRail={sbPrefs.toggleRail} brand={<BrandMark size={32} />} profile={{ name: profile?.name, avatar_url: profile?.avatar_url, email: session?.user?.email, is_admin: !!profile?.is_admin }} onProfile={() => setPage('profile')} onFeedback={() => fbk.open()} onSignOut={onSignOut} onUseOldLayout={() => writeNewLayout(session?.user?.id, false)} /> : <Sidebar page={page} setPage={setPage} invTab={invTab} setInvTab={setInvTab} allowedTabs={allowedTabs} profile={profile} theme={theme} setTheme={setTheme}
         pnlSub={page === 'pnl' ? pnlActiveTab : null} canProductCost={canProductCost} onPnlSub={id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab)} />}
       <div className="app-main">
-        {showDesktopHeader ? (
-          <DesktopHeader title={page === 'sales' ? 'Sales' : 'Overview'} asOf={data?.asOf} prev={prevRange(filters.start, filters.end)} onRefresh={onRefreshMain} loading={loading}
+        {showDesktopHeader && page === 'sales' ? (
+          <DesktopHeaderV2 title="Sales" asOf={data?.asOf} prev={prevRange(filters.start, filters.end)} onRefresh={onRefreshMain} loading={loading}
+            datePicker={<DateRangePicker filters={filters} setFilters={setFilters} humanLabel />}
+            bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
+        ) : showDesktopHeader ? (
+          <DesktopHeader title="Overview" asOf={data?.asOf} prev={prevRange(filters.start, filters.end)} onRefresh={onRefreshMain} loading={loading}
             live={<LivePill isAdmin={!!profile?.is_admin} />}
             datePicker={<DateRangePicker filters={filters} setFilters={setFilters} humanLabel />}
             bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
@@ -21846,7 +21862,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
                 : <OverviewPage data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />}
             </div>
           )}
-          {page === 'sales' && data && hasSalesAccess(allowedTabs) && <SalesPage desktopV2={newShell} prevLoaders={prevLoaders} customerData={overviewCustData} data={data} filters={filters} setFilters={setFilters} activeTab={activeTab} setActiveTab={setActiveTab} fetchData={fetchData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} shopifyView={shopifyView} setShopifyView={setShopifyView} d2cSubChannelFromUrl={d2cSubChannelFromUrl} onD2cSubChange={goToSalesSub} allowedTabs={allowedTabs} subCatFirstOrderMap={subCatFirstOrderMap} setPage={setPage} onMenu={setSalesMenu} />}
+          {page === 'sales' && data && hasSalesAccess(allowedTabs) && <SalesPage desktopV2={newShell} prevLoaders={prevLoaders} data={data} filters={filters} setFilters={setFilters} activeTab={activeTab} setActiveTab={setActiveTab} fetchData={fetchData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} shopifyView={shopifyView} setShopifyView={setShopifyView} d2cSubChannelFromUrl={d2cSubChannelFromUrl} onD2cSubChange={goToSalesSub} allowedTabs={allowedTabs} subCatFirstOrderMap={subCatFirstOrderMap} setPage={setPage} onMenu={setSalesMenu} />}
           {page === 'pnl' && pnlActiveTab === 'product-cost' && <ProductCostPage sub={urlSub2} sources={pcSources} onSub={s => goTo('pnl', 'product-cost', s)} onCtrl={setPcCtrl} />}
           {page === 'pnl' && pnlActiveTab !== 'product-cost' && data && hasPnlAccess(allowedTabs) && <PnLPage data={data} filters={filters} setFilters={setFilters} activeTab={pnlActiveTab} setActiveTab={setPnlActiveTab} amzChannelView={pnlAmzView} setAmzChannelView={setPnlAmzView} offlineSub={pnlOfflineSub} setOfflineSub={setPnlOfflineSub} d2cSubCh={pnlD2cSubCh} setD2cSubCh={setPnlD2cSubCh} allowedTabs={allowedTabs} loadPeriod={loadPnlPeriod} />}
           {page === 'ads' && (adsCache || data) && hasAdsAccess(allowedTabs) && (

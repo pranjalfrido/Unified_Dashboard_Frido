@@ -50,10 +50,10 @@ export const Delta = ({ value, blank }) => {
   return <span className={`pl ${v.zero ? 'zero' : v.good ? 'up' : 'dn'}`}>{v.arrow && `${v.arrow} `}{v.text}</span>
 }
 
-function Row({ r, mode, cols, partial, logos, sub }) {
+function Row({ r, mode, cols, partial, logos, sub, onOpen }) {
   const rp = r.returnPct
   return (
-    <tr className={sub ? 'sub' : undefined}>
+    <tr className={sub ? 'sub' : undefined} style={onOpen ? { cursor: 'pointer' } : undefined} onClick={onOpen ? () => onOpen(r.key) : undefined} tabIndex={onOpen ? 0 : undefined} onKeyDown={onOpen ? e => { if (e.key === 'Enter') onOpen(r.key) } : undefined}>
       <td><span className="nm">{logos[r.key] ? <img src={logos[r.key]} alt="" /> : <span className="ph">{r.name.slice(0, 2).toUpperCase()}</span>}{r.name}</span></td>
       <td className="r"><b>{fmt(r.value)}</b></td>
       <td><span className="sh"><span className="b"><i style={{ width: `${Math.min(100, r.share)}%` }} /></span><span>{r.share.toFixed(1)}%</span></span></td>
@@ -67,7 +67,7 @@ function Row({ r, mode, cols, partial, logos, sub }) {
   )
 }
 
-export default function ChannelsTable({ data, filters, logos = {}, onOpenSales }) {
+export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, bare = false, onRowOpen = null }) {
   const ref = useRef(null)
   const [w, setW] = useState(1000)
   const [mode, setMode] = useState('gross')
@@ -84,16 +84,16 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales }
   return (
     <>
       <style>{CT2_CSS}{INFO_CSS}</style>
-      <div className="ov-sec"><h2>Where revenue came from</h2><div className="ln" /></div>
-      <section className="ct2" aria-label="Channels" ref={ref}>
+      {!bare && <div className="ov-sec"><h2>Where revenue came from</h2><div className="ln" /></div>}
+      <section className="ct2" aria-label="Channels" ref={ref} style={bare ? { margin: 0 } : undefined}>
         <div className="ct2-h">
-          <h3>Channels<span>{t.count} active · sorted by {mode === 'net' ? 'net revenue' : 'revenue'}</span></h3>
+          <h3>Channels<span>{bare ? `all ${t.count} channels · click a row to open its tab` : `${t.count} active · sorted by ${mode === 'net' ? 'net revenue' : 'revenue'}`}</span></h3>
           <div className="r">
             <div className="ct2-seg" role="group" aria-label="Revenue basis">
               <button type="button" aria-pressed={mode === 'gross'} onClick={() => setMode('gross')}>Gross</button>
               <button type="button" aria-pressed={mode === 'net'} onClick={() => setMode('net')}>Net</button>
             </div>
-            <button type="button" className="lk" onClick={onOpenSales}>Open Sales →</button>
+            {!bare && <button type="button" className="lk" onClick={onOpenSales}>Open Sales →</button>}
           </div>
         </div>
         <table>
@@ -106,7 +106,7 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales }
             {cols.orders && <th className="r">Orders</th>}{cols.aov && <th className="r">AOV</th>}<th className="r">{mode === 'net' ? 'Gross rev' : 'Net rev'}</th><th className="r">Return %</th>{cols.spark && <th className="r">Daily trend</th>}
           </tr></thead>
           <tbody>
-            {t.rows.map(r => <Row key={r.key} r={r} mode={mode} cols={cols} partial={partial} logos={logos} />)}
+            {t.rows.map(r => <Row key={r.key} r={r} mode={mode} cols={cols} partial={partial} logos={logos} onOpen={onRowOpen} />)}
             {t.folded.length > 0 && (
               <tr className="more"><td colSpan={span}>
                 <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)}>
@@ -114,7 +114,7 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales }
                 </button>
               </td></tr>
             )}
-            {open && t.folded.map(r => <Row key={r.key} r={r} mode={mode} cols={cols} partial={partial} logos={logos} sub />)}
+            {open && t.folded.map(r => <Row key={r.key} r={r} mode={mode} cols={cols} partial={partial} logos={logos} sub onOpen={onRowOpen} />)}
             {t.adjustment !== 0 && (
               <tr className="adj">
                 <td><span className="nm"><span className="ph">±</span>Not in the page total <Info label="Why is this row here?" text={ADJ_TIP} /></span></td>
