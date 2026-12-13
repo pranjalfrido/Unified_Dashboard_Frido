@@ -28,11 +28,12 @@ const CSS = `
 .ra .pbar{height:9px;border-radius:6px;background:#eef1ef;position:relative}.ra .pbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}.ra .pbar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:#c0392b}
 .ra .rt{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:16px}
 .ra .rtile{font:inherit;text-align:left;background:none;border:0;border-left:1px solid #e6ebe8;padding:2px 12px 10px 14px;cursor:pointer;position:relative;min-width:0;color:inherit}
-.ra .rtile:first-child{border-left:0;padding-left:0}
+.ra .rtw{position:relative;min-width:0}.ra .rtw .ix{position:absolute;top:0;right:2px}
+.ra .rt>:first-child .rtile{border-left:0;padding-left:0}
 .ra .rtile .l,.ra .rtile .v,.ra .rtile .f{display:block}.ra .rtile .l{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b;white-space:nowrap}
 .ra .rtile .v{font-size:clamp(17px,1.4vw,21px);font-weight:700;letter-spacing:-.02em;margin-top:4px;white-space:nowrap}
 .ra .rtile .f{margin-top:5px;min-height:18px}
-.ra .rtile[aria-pressed=true] .l{color:#1f5a3d}.ra .rtile[aria-pressed=true]:after{content:'';position:absolute;left:14px;bottom:0;width:30px;height:3px;border-radius:3px;background:#1f5a3d}.ra .rtile:first-child[aria-pressed=true]:after{left:0}
+.ra .rtile[aria-pressed=true] .l{color:#1f5a3d}.ra .rtile[aria-pressed=true]:after{content:'';position:absolute;left:14px;bottom:0;width:30px;height:3px;border-radius:3px;background:#1f5a3d}.ra .rt>:first-child .rtile[aria-pressed=true]:after{left:0}
 .ra .rtile.bad .v{color:#c0392b}.ra .rtile.warn .v{color:#9a6a12}
 .ra .why h4{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#42504a}
 .ra .why{border-left:1px solid #eef1ef;padding-left:24px}@media (max-width:1180px){.ra .why{border-left:0;padding-left:0;border-top:1px solid #eef1ef;padding-top:14px}}
@@ -47,6 +48,7 @@ const CSS = `
 .ra th.s{position:sticky;top:0;background:#fff;z-index:3;padding-top:2px;cursor:pointer;user-select:none}.ra th.s:hover{color:#18221d}
 .ra td.f1,.ra th.f1{position:sticky;left:0;background:#fff;z-index:2;box-shadow:1px 0 0 #eef1ef}.ra th.f1{z-index:4}
 .ra tbody tr:hover td{background:#f8faf9}
+.ra .exs th,.ra .exs td{padding-left:6px;padding-right:6px}.ra .exs td.nm{max-width:210px}.ra .exs .xr{margin-left:4px;padding:1px 5px;font-size:10.5px}.ra .exs td.nm.f1{max-width:none;overflow:visible}.ra .exs td.nm.sw1,.ra .exs td.nm.sw2,.ra .exs td.nm.sw3{max-width:none;overflow:visible;font-size:12px}
 .ra td.nm{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ra tr.tot td{font-weight:700;background:#f6f8f7;position:sticky;bottom:0;border-top:1px solid #e6ebe8;z-index:2}
 .ra tr.sub td{background:#fafbfa;color:#5d6762;font-size:12px}
@@ -132,14 +134,17 @@ function Headline({ data, filters, expectedPct }) {
             {rates.map(([key, l, v, pv]) => {
               const tn = tone(key, v)
               return (
-                <button key={key} type="button" className={`rtile ${tn === 'red' ? 'bad' : tn === 'amb' ? 'warn' : ''}`} aria-pressed={sel === key} onClick={() => setSel(key)}>
-                  <span className="l">{l}{since && key !== 'cancelPct' && <Info label={`${l}: still maturing`} text={MATURING} />}</span><span className="v">{p1(v)}</span><span className="f">{pv != null && <Delta value={v - pv} unit="pts" lowerIsBetter neutral={!!since && key !== 'cancelPct'} />}</span>
-                </button>
+                <div key={key} className="rtw">
+                  <button type="button" className={`rtile ${tn === 'red' ? 'bad' : tn === 'amb' ? 'warn' : ''}`} aria-pressed={sel === key} onClick={() => setSel(key)}>
+                    <span className="l">{l}</span><span className="v">{p1(v)}</span><span className="f">{pv != null && <Delta value={v - pv} unit="pts" lowerIsBetter neutral={!!since && key !== 'cancelPct'} />}</span>
+                  </button>
+                  {since && key !== 'cancelPct' && <span className="ix"><Info label={`${l}: still maturing`} text={MATURING} /></span>}
+                </div>
               )
             })}
-            <button type="button" className="rtile" aria-pressed={sel === 'revenue'} onClick={() => setSel('revenue')}>
+            <div className="rtw"><button type="button" className="rtile" aria-pressed={sel === 'revenue'} onClick={() => setSel('revenue')}>
               <span className="l">Revenue</span><span className="v">{fmt(k.totalRevenue)}</span><span className="f">{revChg != null && <Delta value={revChg} />}</span>
-            </button>
+            </button></div>
           </div>
         </div>
         <div className="why">
@@ -316,7 +321,7 @@ function Losing({ data, payment, setPayment }) {
   const rows = data.topProducts || []
   const val = r => (basis === 'qty' ? r.returnQtyLost : r.returnRevLost)
   const max = Math.max(...rows.map(val), 1)
-  const shown = all ? rows : rows.slice(0, 10)
+  const shown = all ? rows : rows.slice(0, 6)
   return (
     <section className="card" aria-label="Products losing the most" style={{ minWidth: 0 }}>
       <div className="ct"><div><h3>Products losing the most</h3><span className="s">{basis === 'qty' ? 'Units' : 'Revenue'} lost to returns</span></div>
@@ -334,7 +339,7 @@ function Losing({ data, payment, setPayment }) {
         ))}
         {rows.length === 0 && <div className="empty">No return data</div>}
       </div>
-      {rows.length > 10 && <button type="button" className="lk2" style={{ marginTop: 10 }} onClick={() => setAll(a => !a)}>{all ? 'Show top 10' : `Show all ${rows.length}`}</button>}
+      {rows.length > 6 && <button type="button" className="lk2" style={{ marginTop: 10 }} onClick={() => setAll(a => !a)}>{all ? 'Show top 6' : `Show all ${rows.length}`}</button>}
     </section>
   )
 }
@@ -373,7 +378,7 @@ function Cancels({ rows }) {
         </div></div>
       {chart.length === 0 ? <div className="empty">No cancellation data</div> : (
         <>
-          <ResponsiveContainer width="100%" height={230}>
+          <ResponsiveContainer width="100%" height={310}>
             <BarChart data={chart} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barCategoryGap="28%">
               <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#76807b' }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 11, fill: '#76807b' }} width={42} axisLine={false} tickLine={false} />
@@ -432,19 +437,18 @@ function Exchanges({ data, filters }) {
         <div className="tools" style={{ margin: 0 }}><Search value={q} onChange={setQ} placeholder="Search SKU / product…" /><button type="button" className="btn ghost" disabled={!rows.length} onClick={() => exportExchangeCsv(rows, filters.start, filters.end)}>↓ CSV</button></div></div>
       {rows.length === 0 ? <div className="empty">No exchange data for this range</div> : (
         <div className="tw">
-          <table className="tb" style={{ minWidth: 900 }}>
-            <thead><tr>{th('sku', 'SKU')}{th('subCategory', 'Product')}{th('totalQty', 'Total qty', 1)}{th('exchQty', 'Exch qty', 1)}{th('exchPct', 'Exch %', 1)}{th('exchRev', 'Exch revenue', 1)}{th('top1Pct', 'Most common swap')}{th('top2Pct', '2nd')}{th('top3Pct', '3rd')}</tr></thead>
+          <table className="tb exs" style={{ minWidth: 760 }}>
+            <thead><tr>{th('sku', 'SKU / product')}{th('totalQty', 'Total qty', 1)}{th('exchQty', 'Exch qty', 1)}{th('exchPct', 'Exch %', 1)}{th('exchRev', 'Exch revenue', 1)}{th('top1Pct', 'Most common swap')}{th('top2Pct', '2nd')}{th('top3Pct', '3rd')}</tr></thead>
             <tbody>
               {sorted.map((r, i) => { const t = exchTone(r.exchPct); const ss = sizeSwapPct(r); return (
                 <tr key={`${r.sku}-${i}`}>
-                  <td className="nm f1" style={{ fontWeight: 600 }} title={r.sku}>{r.sku}</td>
-                  <td className="nm" title={`${r.category} · ${r.subCategory}`}>{r.subCategory}</td>
+                  <td className="nm f1" title={`${r.category} · ${r.subCategory}`}><div style={{ fontWeight: 600 }}>{r.sku}</div><div className="m" style={{ fontSize: 11.5, fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 190 }}>{r.subCategory}</div></td>
                   <td className="r m">{fmtN(r.totalQty)}</td><td className="r b">{fmtN(r.exchQty)}</td>
                   <td className={`r ${t === 'bad' ? 'red' : t === 'warn' ? 'amb' : ''}`} style={{ fontWeight: 700 }}>{p1(r.exchPct)}</td>
                   <td className="r">{fmt(r.exchRev)}</td>
-                  <td className="nm" title={swap(r.top1Sku, r.top1Pct)}>{swap(r.top1Sku, r.top1Pct)}{ss != null && <span className="xr">size swap</span>}</td>
-                  <td className="nm m" title={swap(r.top2Sku, r.top2Pct)}>{swap(r.top2Sku, r.top2Pct)}</td>
-                  <td className="nm m" title={swap(r.top3Sku, r.top3Pct)}>{swap(r.top3Sku, r.top3Pct)}</td>
+                  <td className="nm sw1" title={swap(r.top1Sku, r.top1Pct)}>{swap(r.top1Sku, r.top1Pct)}{ss != null && <span className="xr">size swap</span>}</td>
+                  <td className="nm m sw2" title={swap(r.top2Sku, r.top2Pct)}>{swap(r.top2Sku, r.top2Pct)}</td>
+                  <td className="nm m sw3" title={swap(r.top3Sku, r.top3Pct)}>{swap(r.top3Sku, r.top3Pct)}</td>
                 </tr>
               ) })}
             </tbody>
