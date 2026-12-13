@@ -59,7 +59,7 @@ export default function EntityTable({ title, rows, hasType: wantType = false, re
               })}
               <tr className="tot">
                 <td>Total</td>{hasType && <td />}<td className="r">{fmt(total)}</td><td><span className="sh"><span className="b" /><span>100%</span></span></td><td className="r"><span className="m">—</span></td>
-                {cols.orders && <td className="r">{hasOrders ? fmtN(totOrders) : '—'}{partialO && <span className="m" style={{ fontWeight: 500, fontSize: 11, marginLeft: 4 }}>{partialLabel}</span>}</td>}{cols.aov && <td className="r">{totOrders > 0 ? `₹${Math.round((partialO ? totOrdVal : totGross) / totOrders).toLocaleString('en-IN')}` : '—'}{partialO && <span className="m" style={{ fontWeight: 500, fontSize: 11, marginLeft: 4 }}>{partialLabel}</span>}</td>}{cols.net && <td className="r">{full('net') ? fmt(net ? totGross : totNet) : <span className="m">—</span>}</td>}{hasRet && <td />}
+                {cols.orders && <td className="r">{hasOrders ? fmtN(totOrders) : '—'}{partialO && <div className="m" style={{ fontWeight: 500, fontSize: 11, lineHeight: 1.2 }}>{partialLabel}</div>}</td>}{cols.aov && <td className="r">{totOrders > 0 ? `₹${Math.round((partialO ? totOrdVal : totGross) / totOrders).toLocaleString('en-IN')}` : '—'}{partialO && <div className="m" style={{ fontWeight: 500, fontSize: 11, lineHeight: 1.2 }}>{partialLabel}</div>}</td>}{cols.net && <td className="r">{full('net') ? fmt(net ? totGross : totNet) : <span className="m">—</span>}</td>}{hasRet && <td />}
               </tr>
             </tbody>
           </table>
