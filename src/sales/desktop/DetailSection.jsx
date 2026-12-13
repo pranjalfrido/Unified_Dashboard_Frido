@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { fmt, fmtN } from '../../overview/desktop/money.js'
 import { isWeekend } from '../../overview/desktop/salesTrendData.js'
 import { fmtDateRangeHuman } from '../../responsive/format.js'
 import { heatTable } from './overallV2Data.js'
+import { catHeatTable } from './channelView.js'
 import { Seg } from './ui.jsx'
 
 const CSS = `
@@ -16,26 +17,46 @@ const CSS = `
 `
 const shade = t => `rgba(31,90,61,${0.07 + 0.43 * t})`
 
-export default function DetailSection({ data, logos = {}, renderMatrix }) {
+// cat (opt-in, channel tabs): { fetch(): Promise<subCatDateMap>, ratio, extra } — the heat table is by category and loads when it scrolls into view.
+// extra (opt-in): another card rendered after the matrix (D2C / EBO return reasons).
+export default function DetailSection({ data, logos = {}, renderMatrix, cat = null, extra = null }) {
   const [mode, setMode] = useState('net')
   const [group, setGroup] = useState('daily')
-  const t = useMemo(() => heatTable({ dailyArr: data.dailyArr, chMap: data.chMap, mode, group }), [data, mode, group])
+  const [cdAll, setCd] = useState({ key: null, state: 'idle', map: null })
+  const holder = useRef(null)
+  const catKey = cat?.key
+  const cd = cdAll.key === catKey ? cdAll : { state: 'idle', map: null }
+  useEffect(() => {
+    if (!cat) return
+    const el = holder.current
+    let off = false, started = false
+    const go = () => { if (started) return; started = true; setCd({ key: catKey, state: 'loading', map: null }); cat.fetch().then(map => { if (!off) setCd({ key: catKey, state: 'ok', map }) }).catch(() => { if (!off) setCd({ key: catKey, state: 'fail', map: null }) }) }
+    if (!el || typeof IntersectionObserver === 'undefined') { const h = setTimeout(go, 0); return () => { off = true; clearTimeout(h) } }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); go() } }, { rootMargin: '300px' })
+    io.observe(el)
+    return () => { off = true; io.disconnect() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catKey])
+  const t = useMemo(() => cat
+    ? catHeatTable({ subCatDateMap: cd.map || {}, dates: (data.dailyArr || []).map(d => d.date), mode, group, ratio: cat.ratio ?? 1 })
+    : heatTable({ dailyArr: data.dailyArr, chMap: data.chMap, mode, group }), [data, mode, group, cat, cd.map])
   const f = mode === 'units' ? v => fmtN(Math.round(v)) : v => fmt(v)
   const head = c => group === 'daily' ? fmtDateRangeHuman(c.key, c.key, { withYear: false }) : group === 'weekly' ? `Wk ${fmtDateRangeHuman(c.key, c.key, { withYear: false })}` : c.key
   return (
     <>
       <h2 className="qh">The detail <span className="s">full tables for checking and export</span></h2>
-      <section className="card dt" aria-label="Revenue by channel, day by day">
+      <section className="card dt" aria-label={cat ? 'Revenue by category, day by day' : 'Revenue by channel, day by day'} ref={holder}>
         <style>{CSS}</style>
-        <div className="ct"><div><h3>Revenue by channel, day by day</h3><span className="s">darker = bigger day for that channel</span></div>
+        <div className="ct"><div><h3>{cat ? 'Revenue by category, day by day' : 'Revenue by channel, day by day'}</h3><span className="s">darker = bigger day for that {cat ? 'category' : 'channel'}</span></div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
             <Seg label="Measure" value={mode} onChange={setMode} options={[['net', 'Net'], ['gross', 'Gross'], ['units', 'Units']]} />
             <select className="inp" aria-label="Group by" value={group} onChange={e => setGroup(e.target.value)}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select>
           </div>
         </div>
-        <div className="hm scr">
+        {cat && cd.state !== 'ok' && <div style={{ padding: '18px 4px', color: cd.state === 'fail' ? '#c0392b' : '#76807b', fontSize: 13 }}>{cd.state === 'fail' ? 'The day-by-day categories could not be loaded. Try again in a moment.' : 'Loading the day-by-day categories…'}</div>}
+        <div className="hm scr" style={cat && cd.state !== 'ok' ? { display: 'none' } : undefined}>
           <table>
-            <thead><tr><th>Channel</th>{t.cols.map(c => <th key={c.key} className={group === 'daily' && isWeekend(c.key) ? 'we' : ''}>{head(c)}</th>)}<th className="tot">Total</th></tr></thead>
+            <thead><tr><th>{cat ? 'Category' : 'Channel'}</th>{t.cols.map(c => <th key={c.key} className={group === 'daily' && isWeekend(c.key) ? 'we' : ''}>{head(c)}</th>)}<th className="tot">Total</th></tr></thead>
             <tbody>
               {t.rows.map(r => {
                 const mx = Math.max(1, ...r.cells)
@@ -48,6 +69,7 @@ export default function DetailSection({ data, logos = {}, renderMatrix }) {
         {mode === 'net' && <p className="foot">Net per day is each channel's gross for the day × that channel's net ÷ gross for the range, so the row adds up to the Net column of the Channels table.</p>}
       </section>
       {renderMatrix && <section className="card" aria-label="Category revenue matrix" style={{ overflow: 'hidden' }}>{renderMatrix()}</section>}
+      {extra}
     </>
   )
 }

@@ -61,14 +61,15 @@ const niceMax = v => { if (!(v > 0)) return 1; const e = Math.pow(10, Math.floor
 const dayLabel = d => { const x = new Date(`${d}T00:00:00Z`); return x.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) }
 const axisLabel = (date, groupBy) => { const x = new Date(`${date}T00:00:00Z`); return groupBy === 'monthly' ? x.toLocaleDateString('en-IN', { month: 'short', year: '2-digit', timeZone: 'UTC' }) : x.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) }
 
-export function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 280, shade = true, marks = null }) {
+// limit (opt-in): a dashed red line at that value, e.g. the channel's Return % limit
+export function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 280, shade = true, marks = null, limit = null }) {
   const ref = useRef(null)
   const [w, setW] = useState(900)
   const [hover, setHover] = useState(null)
   useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(([e]) => setW(Math.max(320, e.contentRect.width))); ro.observe(el); return () => ro.disconnect() }, [])
   const H = height, L = 62, R = 18, T = 16, B = 30
   const cur = rows.map(metric.cur), prv = rows.map(metric.prev)
-  const top = niceMax(Math.max(0, ...cur.filter(v => v != null), ...prv.filter(v => v != null)))
+  const top = niceMax(Math.max(0, limit || 0, ...cur.filter(v => v != null), ...prv.filter(v => v != null)))
   const n = rows.length, iw = w - L - R, ih = H - T - B
   const x = i => L + (n > 1 ? i / (n - 1) : 0.5) * iw
   const y = v => T + ih - (v / top) * ih
@@ -94,6 +95,7 @@ export function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 
         {ticks.map((t, i) => <g key={i}><line x1={L} x2={w - R} y1={y(t)} y2={y(t)} stroke="#eef0ee" /><text x={L - 8} y={y(t) + 4} fontSize="10.5" fill="#7b847f" textAnchor="end">{t === 0 ? '0' : metric.axis(t)}</text></g>)}
         {shade && groupBy === 'daily' && rows.map((r, i) => isWeekend(r.date) ? <rect key={r.date} x={Math.max(L, x(i) - step / 2)} width={Math.min(step, n > 1 ? step : iw)} y={T} height={ih} fill="#f3f5f3" /> : null)}
         {shade && groupBy === 'daily' && n <= 62 && rows.some(r => isWeekend(r.date)) && <text x={x(rows.findIndex(r => isWeekend(r.date)))} y={T - 4} fontSize="10" fill="#a3aaa6" textAnchor="middle">weekend</text>}
+        {limit != null && <g><line x1={L} x2={w - R} y1={y(limit)} y2={y(limit)} stroke="#c0392b" strokeWidth="1.3" strokeDasharray="6 4" /><text x={w - R} y={y(limit) - 5} fontSize="10.5" fill="#c0392b" textAnchor="end">limit {metric.axis(limit)}</text></g>}
         {prevPts.length > 1 && <polyline points={prevPts.map(p => p.join(',')).join(' ')} fill="none" stroke="#9aa39e" strokeWidth="1.6" strokeDasharray="5 4" />}
         {main.length > 1 && <polygon points={`${main[0][0]},${y(0)} ${main.map(p => p.join(',')).join(' ')} ${main[main.length - 1][0]},${y(0)}`} fill={G} opacity=".07" />}
         {main.length > 1 && <polyline points={main.map(p => p.join(',')).join(' ')} fill="none" stroke={G} strokeWidth="2.6" strokeLinejoin="round" />}

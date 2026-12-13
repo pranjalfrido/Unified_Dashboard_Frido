@@ -5,8 +5,10 @@ import { dailyRows, completeDays, tileDeltas } from '../../overview/desktop/sale
 import { pctChange } from '../../responsive/format.js'
 import { desktopStatus, DESKTOP_METRIC_TARGETS } from '../../config/metricTargets.js'
 
-export function headlineModel({ data, prev, failed = false, filters, today }) {
-  const m = salesMetrics(data)
+export function headlineModel({ data, prev, failed = false, filters, today, ret = null }) {
+  const m0 = salesMetrics(data)
+  // channel tabs: Return % is the channel row's own value (same as the Overview), not the all-channel sum
+  const m = ret && ret.value != null ? { ...m0, totalReturnPct: ret.value } : m0
   const rows = dailyRows(data.dailyArr, data.chMap, m.netRevenueCalc, m.totalRev)
   const { partial, k } = completeDays(rows, filters?.end, today, false)
   const totals = { gross: m.totalRev, net: m.netRevenueCalc, orders: m.nOrders, units: m.totalQty, aov: m.blendedAOV, asp: m.blendedASP, returnPct: m.totalReturnPct }
@@ -18,7 +20,7 @@ export function headlineModel({ data, prev, failed = false, filters, today }) {
     m, rows, partial, k, totals, deltas,
     prevGross: prev?.totalRev ?? data.prevRev,
     prevOf: { net: prev?.netRevenueCalc, orders: prev ? prev.nOrders : data.prevOrders, aov: prev?.blendedAOV, asp: prev?.blendedASP },
-    returns: { value: m.totalReturnPct, status: desktopStatus('returnPct', m.totalReturnPct), limit: limit?.amber ?? null,
+    returns: { value: m.totalReturnPct, status: ret ? ret.status : desktopStatus('returnPct', m.totalReturnPct), limit: ret ? ret.limit : limit?.amber ?? null,
       parts: { cancel: m.cancelRev, rto: (data.rtoRevDirect || 0) + (data.returnRev || 0), cir: data.cirRev || 0 } },
   }
 }

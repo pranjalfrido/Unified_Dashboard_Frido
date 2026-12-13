@@ -125,3 +125,9 @@ id,area,question,dashboard_page_and_filters,expected_answer,notes
 124,Sales,What is the December run-rate / projected month?,Sales > Overall > December pace box,Gross so far ÷ complete days × 31; shown on the page as the pace box,Only for 1st of month to yesterday
 125,Sales,What share of sales comes from Tier I cities in 1 to 11 Dec 2026?,Sales > Overall > Where > City tier,"Share of known-location sales (Metro), with change in points vs previous period",Excludes sales with no location
 126,Sales,What was the best and lowest sales day in 1 to 11 Dec 2026?,Sales > Overall > trend chart dots,"Best 7 Dec (+54% vs average), lowest 11 Dec (-40%) on the page",Complete days only
+127,Sales,What was D2C net revenue and returns % for 1 to 11 Dec 2026?,Sales > D2C > headline,"Net and Returns % as on the D2C tab; Returns % limit 25%",Same as Overview D2C row
+128,Sales,How much did Seller Central and Vendor Central each sell in 1 to 11 Dec 2026?,Sales > Amazon > SC gross / VC gross tiles,"SC gross and VC gross as on the page; they add up to Amazon gross",Vendor Central has no orders or location
+129,Sales,What was Flipkart delivered % in 1 to 11 Dec 2026?,Sales > Flipkart > Delivered % tile,"Delivered revenue ÷ gross; last days are estimates",Say the estimate note
+130,Sales,What was offline net revenue after credit notes for 1 to 11 Dec 2026?,Sales > Offline > Net tile,"Net after credit notes, ex GST",Gross is before credit notes
+131,Sales,Which EBO store sold the most in 1 to 11 Dec 2026?,Sales > EBO > Stores,"Top row of the Stores table",Unmapped stores are one row
+132,Sales,What are the top reasons customers return D2C orders in 1 to 11 Dec 2026?,Sales > D2C > Returns > Why customers return,"Reasons ranked by return orders (Comfort Issue first)",EBO has no reasons

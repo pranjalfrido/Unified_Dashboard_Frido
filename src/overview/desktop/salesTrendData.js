@@ -1,3 +1,4 @@
+import { CHANNEL_IDS, chSummary } from '../../sales/desktop/channelView.js'
 import { pctChange } from '../../responsive/format.js'
 import { groupHeroTrend, salesMetrics } from '../overviewMetrics.js'
 import { grossBreakdown } from './paceData.js'
@@ -36,6 +37,8 @@ export function completeDays(rows, end, today, includeToday = false) {
 
 // Tile values for the previous period, kept small so they can be cached for the session.
 export function prevSummary(d, range) {
+  // `ch` (the Sales channel tabs): the same small summary for each channel of that period
+  const ch = Object.fromEntries(CHANNEL_IDS.map(id => { try { return [id, chSummary(d, id)] } catch { return [id, null] } }))
   const m = salesMetrics(d)
   return {
     range, totalRev: m.totalRev, netRevenueCalc: m.netRevenueCalc, nOrders: m.nOrders, totalQty: m.totalQty,
@@ -44,6 +47,7 @@ export function prevSummary(d, range) {
     parts: grossBreakdown(d).parts.map(({ key, pct }) => ({ key, pct })),
     // kept for the Sales page (region / tier changes, SKU movers): small copies of the previous period's own rows
     regionRows: (d.regionRows || []).map(({ region, rev }) => ({ region, rev })), tierRows: (d.tierRows || []).map(({ tier, rev }) => ({ tier, rev })),
+    ch,
     skuRev: (d.skuRows || []).reduce((m, r) => { const k = r.sku || 'Unknown'; m[k] = (m[k] || 0) + (r.rev || 0); return m }, {}),
   }
 }

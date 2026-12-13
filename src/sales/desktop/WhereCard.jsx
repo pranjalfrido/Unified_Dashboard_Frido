@@ -103,7 +103,7 @@ export default function WhereCard({ data, prevState, geoFull }) {
       <section className="card wh" aria-label="Where the sales came from">
         <style>{CSS}</style>
         <div className="ct">
-          <div><h3>Where the sales came from</h3>{noLoc > 0.05 && <span className="s">{noLoc.toFixed(1)}% of gross has no location (offline, B2B, international)</span>}</div>
+          <div><h3>Where the sales came from</h3>{noLoc > 0.05 && <span className="s">{noLoc.toFixed(1)}% of gross has no location {data.noLocNote ?? '(offline, B2B, international)'}</span>}</div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
             <Seg label="Location view" value={view} onChange={setView} options={[['states', 'States'], ['cities', 'Cities'], ['tier', 'City tier']]} />
             {geoFull && <button type="button" className="btn" ref={opener} onClick={() => setFull(true)}>Full table</button>}

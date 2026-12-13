@@ -40,7 +40,8 @@ const CSS = `
 .hc .note{font-size:11.5px;color:#b7791f;margin-top:6px}
 `
 
-export default function HeadlineCard({ data, filters, prevState, label = 'Gross revenue incl. GST' }) {
+// cfg (opt-in, channel tabs): { kpis: [keys], ret: {value,status,limit}, extras, chKey, name, lab (headline label), info }
+export default function HeadlineCard({ data, filters, prevState, label = 'Gross revenue incl. GST', cfg = null }) {
   const { pr, prev, failed } = prevState
   const [sel, setSel] = useState('gross')
   const rangeKey = `${filters?.start}|${filters?.end}`
@@ -48,7 +49,7 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
   const [grp, setGrp] = useState({ key: rangeKey, v: null })
   const groupBy = grp.key === rangeKey && grp.v ? grp.v : days > 90 ? 'monthly' : 'daily'
   const today = todayIST()
-  const hm = useMemo(() => headlineModel({ data, prev, failed, filters, today }), [data, prev, failed, filters, today])
+  const hm = useMemo(() => headlineModel({ data, prev, failed, filters, today, ret: cfg?.ret || null }), [data, prev, failed, filters, today, cfg?.ret])
   const { m, rows, partial, k, deltas: d, prevGross, returns } = hm
   const partialLast = partial && groupBy === 'daily'
   const series = trendSeries({ rows, prevGross: data.prevDailyArr, prevRows: prev?.daily, groupBy })
@@ -57,7 +58,7 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
 
   const applies = paceApplies(filters.start, filters.end, today)
   const pm = applies ? prevMonthOf(filters.start) : null
-  const last = useLastMonth(applies, pm?.start, pm?.end)
+  const last = useLastMonth(applies, pm?.start, pm?.end, cfg?.chKey || '')
   const pace = monthPace({ start: filters.start, end: filters.end, rows, today, totalRev: m.totalRev, momRev: data.momRev, lastTotal: last?.total, lastDaily: last?.daily })
 
   const kpis = [
@@ -70,7 +71,29 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
     { key: 'returns', label: 'Returns %', value: `${m.totalReturnPct.toFixed(1)}%`, delta: d?.returns, unit: 'pts', lower: true, none: true, status: returns.status, was: returns.limit != null ? `limit ${returns.limit}%` : '',
       tip: `Cancellations + RTO & returns + CIR as a share of gross revenue: ${fmt(m.cancelRev)} + ${fmt((data.rtoRevDirect || 0) + (data.returnRev || 0))} + ${fmt(data.cirRev || 0)} = ${fmt(m.cancelRev + (data.rtoRevDirect || 0) + (data.returnRev || 0) + (data.cirRev || 0))}. Same as the Overview. Change is in points. There is no daily breakdown, so it cannot be charted.` },
   ]
-  const metric = sel === 'gross' ? { key: 'gross', label: 'Gross revenue', cur: r => r.revenue, prev: r => r.prevRevenue, fmt, axis: fmt } : (() => { const x = kpis.find(q => q.key === sel) || kpis[0]; return { key: x.key, label: x.label, cur: x.cur, prev: x.prevF, fmt: x.f, axis: x.f } })()
+  const nm = cfg?.name
+  let list = kpis
+  if (cfg) {
+    const ex = cfg.extras || {}
+    const prevM = prev
+    const pts = (v, p) => (v != null && p != null ? v - p : null)
+    const stat = (key, lab, value, delta, was, tip, extra = {}) => ({ key, label: lab, value, delta, was, tip, none: true, ...extra })
+    const byKey = {
+      net: { ...kpis[0], tip: `Net revenue of ${nm}: ex GST, after cancellations, RTO, returns and CIR.` },
+      orders: { ...kpis[1], tip: `Orders of ${nm} in the period.` },
+      aov: { ...kpis[2], sub: '', tip: `Average order value of ${nm}: gross revenue ÷ orders.` },
+      asp: { ...kpis[3], sub: '', tip: `Average selling price of ${nm}: gross revenue ÷ units.` },
+      returns: { ...kpis[4], tip: cfg.ret?.tip || kpis[4].tip, was: cfg.ret?.limit != null ? `limit ${cfg.ret.limit}%` : '' },
+      scGross: ex.scGross && stat('scGross', 'SC gross', fmt(ex.scGross.value), ex.scGross.prev > 0 ? pctChange(ex.scGross.value, ex.scGross.prev) : null, ex.scGross.prev != null ? `was ${fmt(ex.scGross.prev)}` : '', 'Seller Central gross revenue incl. GST.'),
+      vcGross: ex.vcGross && stat('vcGross', 'VC gross', fmt(ex.vcGross.value), ex.vcGross.prev > 0 ? pctChange(ex.vcGross.value, ex.vcGross.prev) : null, ex.vcGross.prev != null ? `was ${fmt(ex.vcGross.prev)}` : '', 'Vendor Central gross revenue incl. GST (ordered revenue).'),
+      aovSC: ex.aovSC && stat('aov', 'AOV (SC)', rupees(ex.aovSC.value), ex.aovSC.prev > 0 ? pctChange(ex.aovSC.value, ex.aovSC.prev) : null, ex.aovSC.prev != null ? `was ${rupees(ex.aovSC.prev)}` : '', 'Seller Central gross revenue ÷ Seller Central orders. Vendor Central has no order count.'),
+      delivered: ex.delivered && ex.delivered.value != null && stat('delivered', 'Delivered %', `${ex.delivered.value.toFixed(1)}%`, pts(ex.delivered.value, ex.delivered.prev), '', 'Share of gross revenue Flipkart reports as delivered. Change is in points.', { unit: 'pts' }),
+      active: ex.active && stat('active', 'Active products', count(ex.active.value), ex.active.prev != null ? pctChange(ex.active.value, ex.active.prev) : null, '', 'Products (SKUs) with at least one sale in the period, from Myntra\'s report.'),
+      upo: stat('upo', 'Units / order', m.nOrders > 0 ? (m.totalQty / m.nOrders).toFixed(2) : '—', prevM && prevM.nOrders > 0 && m.nOrders > 0 ? pctChange(m.totalQty / m.nOrders, prevM.totalQty / prevM.nOrders) : null, prevM && prevM.nOrders > 0 ? `was ${(prevM.totalQty / prevM.nOrders).toFixed(2)}` : '', 'Units ÷ orders.'),
+    }
+    list = cfg.kpis.map(k => (k === 'aov' && byKey.aovSC && nm === 'Amazon' ? byKey.aovSC : byKey[k])).filter(Boolean)
+  }
+  const metric = sel === 'gross' ? { key: 'gross', label: 'Gross revenue', cur: r => r.revenue, prev: r => r.prevRevenue, fmt, axis: fmt } : (() => { const x = list.find(q => q.key === sel && !q.none) || kpis[0]; return { key: x.key, label: x.label, cur: x.cur, prev: x.prevF, fmt: x.f, axis: x.f } })()
   const curVals = series.map(metric.cur)
   const done = partialLast ? curVals.slice(0, -1) : curVals
   const valid = done.map((v, i) => [v, i]).filter(([v]) => v != null)
@@ -88,10 +111,10 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
       <style>{INFO_CSS}{CSS}</style>
       <div className="top">
         <div style={{ minWidth: 0 }}>
-          <div className="lab">{label} <Info label="What is Gross revenue?" text="Gross revenue including GST, all channels. Equals the Gross tile on the Overview for the same dates." /></div>
+          <div className="lab">{label} <Info label="What is Gross revenue?" text={cfg ? `Gross revenue including GST of ${nm}. Equals the ${nm} row of the Channels table on the Overview for the same dates.` : 'Gross revenue including GST, all channels. Equals the Gross tile on the Overview for the same dates.'} /></div>
           <div className="big"><b>{fmt(m.totalRev)}</b><Delta value={d?.gross} /></div>
           <div className="ctx">
-            <span>{count(m.nOrders)} orders · {count(m.totalQty)} units{prevGross > 0 ? ` · ${fmt(prevGross)} in ${prevName}` : ''}</span>
+            <span>{count(m.nOrders)} orders · {count(m.totalQty)} units{cfg?.note ? ` · ${cfg.note}` : ''}{prevGross > 0 ? ` · ${fmt(prevGross)} in ${prevName}` : ''}</span>
             {data.momRev > 0 && <span className="p">MoM <Delta value={pctChange(m.totalRev, data.momRev)} /></span>}
             {data.yoyRev > 0 && <span className="p">YoY <Delta value={pctChange(m.totalRev, data.yoyRev)} /></span>}
           </div>
@@ -107,8 +130,8 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
           </div>
         )}
       </div>
-      <div className="kpis" role="group" aria-label="Click a number to chart it">
-        {kpis.map(q => {
+      <div className="kpis" role="group" aria-label="Click a number to chart it" style={{ gridTemplateColumns: `repeat(${Math.max(1, list.length)},minmax(0,1fr))` }}>
+        {list.map(q => {
           const st = q.status === 'bad' ? 'bad' : q.status === 'warn' ? 'warn' : ''
           const body = <>
             <span className="l">{q.label}<Info label={`What is ${q.label}?`} text={q.tip} /></span>

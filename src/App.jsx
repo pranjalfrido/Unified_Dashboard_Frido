@@ -70,6 +70,8 @@ import { pathForNav } from './shell/navPaths.js'
 import { useSalesPrev } from './overview/desktop/useSalesPrev.js'
 import ScrollTabs from './sales/desktop/ScrollTabs.jsx'
 import SalesOverallV2 from './sales/desktop/SalesOverallV2.jsx'
+import ChannelTabV2 from './sales/desktop/ChannelTabV2.jsx'
+import { CHANNELS as V2_CHANNELS } from './sales/desktop/channelView.js'
 import { useSidebarPrefs, useSidebarShortcut, useNewLayout, writeNewLayout } from './shell/layoutPrefs.js'
 import OverviewDesktopV2 from './overview/desktop/OverviewDesktopV2.jsx'
 import SalesMobileView from './sales/SalesMobileView.jsx'
@@ -9398,7 +9400,7 @@ function D2CSubChannelToggle({ data, filters, setFilters }) {
   )
 }
 
-function ShopifyTab({ data, filters, setFilters, rangeStart, rangeEnd, onOpenReturns, subCatFirstOrderMap }) {
+function ShopifyTab({ data, filters, setFilters, rangeStart, rangeEnd, onOpenReturns, subCatFirstOrderMap, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
@@ -9847,6 +9849,7 @@ function ShopifyTab({ data, filters, setFilters, rangeStart, rangeEnd, onOpenRet
       footer={onOpenReturns ? <ReturnEntryCard filters={filters} subCatFirstOrderMap={subCatFirstOrderMap} onOpen={onOpenReturns} subTab={filters.subChannel === 'MyFrido' || filters.subChannel === 'Mobility'} /> : null} />
   }
 
+  if (matrixOnly) { const __mx = d2cMatrixInputs(); return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={__mx.catData} subCatData={__mx.subCatData} skuData={__mx.skuData} title="Category Revenue Matrix · D2C India" catPrevMap={__mx.catPrevMap} subCatPrevMap={__mx.subCatPrevMap} skuPrevMap={__mx.skuPrevMap} mobilityNetBySubCat={__mx.mobilityNetBySubCat} showReturnPct={true} detailedReturns channel="shopify" netScale={__mx.netScale}  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {(filters.category?.length > 0 || filters.subCategory?.length > 0) && (
@@ -10177,7 +10180,7 @@ const EBO_TREND_GROUP_OPTS = [
   { id: 'monthly', label: 'Monthly' },
 ]
 
-function EBOTab({ data, rangeStart, rangeEnd }) {
+function EBOTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
@@ -10475,6 +10478,7 @@ function EBOTab({ data, rangeStart, rangeEnd }) {
     return <SalesMobileView channel="ebo" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { const __mx = eboMatrixInputs(); return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={__mx.catData} subCatData={__mx.subCatData} skuData={__mx.skuData} title="Category Revenue Matrix · EBO" catPrevMap={__mx.catPrevMap} subCatPrevMap={__mx.subCatPrevMap} skuPrevMap={__mx.skuPrevMap} showReturnPct={true} detailedReturns channel="ebo" netScale={__mx.netScale}  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Mobile KPI list */}
@@ -10700,7 +10704,7 @@ function AmazonChannelViewToggle({ channelView, setChannelView }) {
   )
 }
 
-function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd }) {
+function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
@@ -11084,6 +11088,7 @@ function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd }) 
     return <SalesMobileView channel={`amazon:${channelView}`} metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { const __mx = amzMatrixInputs(); return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={__mx.catData} subCatData={__mx.subCatData} skuData={__mx.skuData} title={`Category Revenue Matrix · Amazon India${channelView !== 'all' ? ` · ${channelView === 'sc' ? 'Seller Central' : 'Vendor Central'}` : ''}`} catPrevMap={__mx.catPrevMap} subCatPrevMap={__mx.subCatPrevMap} skuPrevMap={__mx.skuPrevMap} simpleReturns showReturnPct channel="amazon" netScale={__mx.netScale}  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Mobile KPI list */}
@@ -11366,7 +11371,7 @@ function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd }) 
   )
 }
 
-function FlipkartTab({ data, rangeStart, rangeEnd }) {
+function FlipkartTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
@@ -11646,6 +11651,7 @@ function FlipkartTab({ data, rangeStart, rangeEnd }) {
     return <SalesMobileView channel="flipkart" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { const __mx = fkMatrixInputs(); return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={__mx.catData} subCatData={__mx.subCatData} skuData={__mx.skuData} title="Category Revenue Matrix · Flipkart" catPrevMap={__mx.catPrevMap} subCatPrevMap={__mx.subCatPrevMap} skuPrevMap={__mx.skuPrevMap} simpleReturns showReturnPct channel="flipkart" netScale={__mx.netScale}  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Mobile KPI list */}
@@ -13685,7 +13691,7 @@ function AdsCredView({ data, filters = {} }) {
   )
 }
 
-function BlinkitTab({ data, rangeStart, rangeEnd }) {
+function BlinkitTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
@@ -13796,6 +13802,7 @@ function BlinkitTab({ data, rangeStart, rangeEnd }) {
     return <SalesMobileView channel="blinkit" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={{}} title="Category Revenue Matrix · Blinkit" catPrevMap={bl.catPrevMap || {}} subCatPrevMap={bl.subCatPrevMap || {}} noReturns channel="blinkit"  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {selectedCat && (
@@ -13889,7 +13896,7 @@ function BlinkitTab({ data, rangeStart, rangeEnd }) {
   )
 }
 
-function InstaTab({ data, rangeStart, rangeEnd }) {
+function InstaTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
@@ -14000,6 +14007,7 @@ function InstaTab({ data, rangeStart, rangeEnd }) {
     return <SalesMobileView channel="instamart" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={{}} title="Category Revenue Matrix · Instamart" catPrevMap={ins.catPrevMap || {}} subCatPrevMap={ins.subCatPrevMap || {}} noReturns channel="instamart"  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {selectedCat && (
@@ -14089,7 +14097,7 @@ function InstaTab({ data, rangeStart, rangeEnd }) {
   )
 }
 
-function ZeptoTab({ data, rangeStart, rangeEnd }) {
+function ZeptoTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
@@ -14200,6 +14208,7 @@ function ZeptoTab({ data, rangeStart, rangeEnd }) {
     return <SalesMobileView channel="zepto" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={{}} title="Category Revenue Matrix · Zepto" catPrevMap={zp.catPrevMap || {}} subCatPrevMap={zp.subCatPrevMap || {}} noReturns channel="zepto"  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {selectedCat && (
@@ -14289,7 +14298,7 @@ function ZeptoTab({ data, rangeStart, rangeEnd }) {
   )
 }
 
-function CredTab({ data, rangeStart, rangeEnd }) {
+function CredTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
@@ -14439,6 +14448,7 @@ function CredTab({ data, rangeStart, rangeEnd }) {
     return <SalesMobileView channel="cred" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={crSkuMatrixResolved} title="Category Revenue Matrix · CRED" catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} skuPrevMap={cr.skuPrevMap || {}} simpleReturns showReturnPct channel="cred" netScale={crMatrixNetScale}  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Mobile KPI list */}
@@ -14610,7 +14620,7 @@ function CredTab({ data, rangeStart, rangeEnd }) {
   )
 }
 
-function FirstcryTab({ data, rangeStart, rangeEnd }) {
+function FirstcryTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
@@ -14755,6 +14765,7 @@ function FirstcryTab({ data, rangeStart, rangeEnd }) {
     return <SalesMobileView channel="firstcry" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={fcSkuMatrixResolved} title="Category Revenue Matrix · Firstcry" catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} skuPrevMap={fc.skuPrevMap || {}} simpleReturns showReturnPct channel="firstcry" netScale={fcMatrixNetScale}  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="mob-only ads-kpi-list" style={{ flexDirection: 'column', gap: 8 }}>
@@ -14918,7 +14929,7 @@ function FirstcryTab({ data, rangeStart, rangeEnd }) {
   )
 }
 
-function MyntraTab({ data, rangeStart, rangeEnd }) {
+function MyntraTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
@@ -15080,6 +15091,7 @@ function MyntraTab({ data, rangeStart, rangeEnd }) {
     return <SalesMobileView channel="myntra" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={mnSkuMatrixResolved} title="Category Revenue Matrix · Myntra" catPrevMap={mnCatPrevMap} subCatPrevMap={mnSubCatPrevMap} skuPrevMap={mn.skuPrevMap || {}} simpleReturns showReturnPct channel="myntra" netScale={mnMatrixNetScale}  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Mobile KPI list */}
@@ -15258,7 +15270,7 @@ function OfflineSubToggle({ sub, setSub }) {
   )
 }
 
-function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd }) {
+function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
@@ -15488,6 +15500,7 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd }) {
     return <SalesMobileView key={sub} channel="offline" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={skuMatrixData} title={`Category Revenue Matrix · Offline${subLabel}`} catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} noReturns  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Mobile KPI list */}
@@ -15670,20 +15683,20 @@ function InternationalPlaceholderTab() {
   )
 }
 
-function ChannelTab({ data, channel, filters, setFilters, channelView, setChannelView, shopifyView, subCatFirstOrderMap, rangeStart, rangeEnd, onOpenReturns, onRaMenu }) {
+function ChannelTab({ matrixOnly = false, data, channel, filters, setFilters, channelView, setChannelView, shopifyView, subCatFirstOrderMap, rangeStart, rangeEnd, onOpenReturns, onRaMenu }) {
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
   if (channel === 'Shopify') return shopifyView === 'returns'
     ? <D2CReturnAnalysisTab filters={filters} subCatFirstOrderMap={subCatFirstOrderMap} onMenuExtra={onRaMenu} />
-    : <ShopifyTab data={data} filters={filters} setFilters={setFilters} rangeStart={rangeStart} rangeEnd={rangeEnd} onOpenReturns={onOpenReturns} subCatFirstOrderMap={subCatFirstOrderMap} />
-  if (channel === 'Amazon') return <AmazonTab data={data} channelView={channelView} setChannelView={setChannelView} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'Flipkart') return <FlipkartTab data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'Blinkit') return <BlinkitTab data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'Instamart') return <InstaTab data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'Zepto') return <ZeptoTab data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'CRED') return <CredTab data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'Firstcry') return <FirstcryTab data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'Myntra') return <MyntraTab data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+    : <ShopifyTab matrixOnly={matrixOnly} data={data} filters={filters} setFilters={setFilters} rangeStart={rangeStart} rangeEnd={rangeEnd} onOpenReturns={onOpenReturns} subCatFirstOrderMap={subCatFirstOrderMap} />
+  if (channel === 'Amazon') return <AmazonTab matrixOnly={matrixOnly} data={data} channelView={channelView} setChannelView={setChannelView} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  if (channel === 'Flipkart') return <FlipkartTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  if (channel === 'Blinkit') return <BlinkitTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  if (channel === 'Instamart') return <InstaTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  if (channel === 'Zepto') return <ZeptoTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  if (channel === 'CRED') return <CredTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  if (channel === 'Firstcry') return <FirstcryTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  if (channel === 'Myntra') return <MyntraTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
   if (channel === 'International') return salesMobile ? <SalesMobileView channel="international" /> : <InternationalPlaceholderTab />
   const chOrders = data.orders.filter(o => o.channel === channel)
   const chRows = data.rows.filter(r => r.Channel === channel)
@@ -15925,7 +15938,9 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   const filteredData = data
   const prevFast = useSalesPrev(desktopV2 ? data : null, filters, desktopV2 ? prevLoaders : null) // same request as the Overview: headline changes
   const prevDet = useSalesPrev(desktopV2 ? data : null, filters, desktopV2 ? prevLoaders : null, SALES_PREV_DETAILS) // + region / tier / SKU rows of the previous period
-  const prevState = useMemo(() => (prevFast.prev && prevDet.prev ? { ...prevFast, prev: { ...prevFast.prev, regionRows: prevDet.prev.regionRows, tierRows: prevDet.prev.tierRows, skuRev: prevDet.prev.skuRev } } : prevFast), [prevFast, prevDet])
+  const prevState = useMemo(() => (prevFast.prev && prevDet.prev ? { ...prevFast, prev: { ...prevFast.prev, regionRows: prevDet.prev.regionRows, tierRows: prevDet.prev.tierRows, skuRev: prevDet.prev.skuRev,
+    // channel tabs: each channel's own region / tier / SKU rows come from the detail phase too
+    ch: Object.fromEntries(Object.entries(prevFast.prev.ch || {}).map(([k, v]) => { const dv = prevDet.prev.ch?.[k]; return [k, v && dv ? { ...v, regionRows: dv.regionRows, tierRows: dv.tierRows, skuRev: dv.skuRev } : v] })) } } : prevFast), [prevFast, prevDet])
 
   // Return Analysis opened from Sales → D2C (the phone entry card or "⋯"): remember the D2C sub-tab
   // and scroll position so the page's back arrow (or Back) returns to the same spot.
@@ -16831,6 +16846,33 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
     : desktopV2 ? null
     : <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 14px', borderRadius: 7, background: C.acs, color: C.acd, display: 'inline-block' }}>{TABS.find(t => t.id === activeTab)?.label || ''}</span>
 
+  // New desktop layout (admin "Use new layout"): every channel tab uses the Overall template (ChannelTabV2). Phone/tablet and the old layout
+  // never take this path. D2C's Return analysis page stays the existing view for now.
+  const v2Chan = desktopV2 && !!V2_CHANNELS[activeTab] && !(activeTab === 'shopify' && shopifyView === 'returns')
+  const v2SubTabs = (() => {
+    if (!v2Chan) return null
+    if (activeTab === 'shopify') {
+      const keys = data?.allSubChannels?.length ? data.allSubChannels : Object.keys(data?.subChannelMap || {}).filter(k => !['International', 'Shopify B2B', 'Shopify International', 'Unknown', 'Retail Store'].includes(k))
+      if (!keys.length) return null
+      const sel = (filters.subChannel || '').split(',').map(x => x.trim()).filter(v => v && v !== 'ShopifyIndia' && v !== 'International')
+      const active = sel[0] || null
+      return { opts: [{ id: null, label: 'Overall', active: !active }, ...keys.map(k => ({ id: k, label: k, active: active === k }))], onPick: id => setFiltersWrapped(f => ({ ...f, subChannel: id == null ? 'ShopifyIndia' : (active === id ? 'ShopifyIndia' : id) })) }
+    }
+    if (activeTab === 'amazon') return { opts: [['all', 'Overall'], ['sc', 'Seller Central'], ['vc', 'Vendor Central']].map(([id, label]) => ({ id, label, active: channelView === id })), onPick: setChannelView }
+    if (activeTab === 'offline') return { opts: OFFLINE_SUB_OPTIONS.map(o => ({ id: o.id, label: o.label, active: offlineSub === o.id })), onPick: setOfflineSub }
+    return null
+  })()
+  const v2CatDaily = useCallback(channel => authFetch(`${import.meta.env.VITE_API_URL || ''}/api/cat-daily`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start: filters.start, end: filters.end, channel }) }).then(r => { if (!r.ok) throw new Error('cat-daily'); return r.json() }).then(j => j.subCatDateMap || {}), [filters.start, filters.end])
+  const v2Matrix = () => {
+    const common = { rangeStart: filters.start, rangeEnd: filters.end, data: filteredData, matrixOnly: true }
+    if (activeTab === 'shopify') return <ChannelTab {...common} channel="Shopify" filters={filters} setFilters={setFilters} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} onOpenReturns={openReturns} onRaMenu={setRaMenu} />
+    if (activeTab === 'ebo') return <EBOTab {...common} />
+    if (activeTab === 'offline') return <OfflineTab {...common} sub={offlineSub} setSub={setOfflineSub} />
+    if (activeTab === 'amazon') return <ChannelTab {...common} channel="Amazon" channelView={channelView} setChannelView={setChannelView} />
+    const name = { flipkart: 'Flipkart', blinkit: 'Blinkit', cred: 'CRED', firstcry: 'Firstcry', instamart: 'Instamart', zepto: 'Zepto', myntra: 'Myntra' }[activeTab]
+    return name ? <ChannelTab {...common} channel={name} /> : null
+  }
+
   // Phone header "⋯" menu: the desktop Export menu's options and handlers for this tab, plus D2C's
   // Return Analysis view (the desktop's "Return Analysis" button); on that view, "Back to D2C".
   useEffect(() => {
@@ -17142,7 +17184,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
           )
         }))}
       {/* Fixed bar: per-channel toggle on the left, filter icon on the right (new layout: the right side lives in the pill strip above) */}
-      {desktopV2 ? (channelToggle ? <div className="fbar"><div className="fbar-inner" style={{ width: '100%' }}><div>{channelToggle}</div></div></div> : null) : (
+      {desktopV2 ? ((channelToggle && !v2Chan) ? <div className="fbar"><div className="fbar-inner" style={{ width: '100%' }}><div>{channelToggle}</div></div></div> : null) : (
       <div className="fbar">
         <div className="fbar-inner" style={{ width: '100%', justifyContent: 'space-between' }}>
           <div>{channelToggle}</div>
@@ -17155,18 +17197,21 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
       <div className="page-scroll" ref={salesScrollRef}>
         {activeTab === 'all' && <AllTab v2={desktopV2} prevState={prevState} data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} setPage={setPage} allowedTabs={allowedTabs}
           onOpenChannel={id => { if (allowedTabs && !allowedTabs.includes(SALES_KEY_MAP[id])) return; setActiveTab(id); setFilters(f => ({ ...f, subChannel: '', voucher: '', channelGroup: [], category: [], subCategory: [], sku: [], paymentType: '', productAge: '' })) }} />}
-        {activeTab === 'shopify' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Shopify" filters={filters} setFilters={setFilters} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} onOpenReturns={openReturns} onRaMenu={setRaMenu} />}
-        {activeTab === 'ebo' && <EBOTab data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} />}
-        {activeTab === 'amazon' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Amazon" channelView={channelView} setChannelView={setChannelView} />}
-        {activeTab === 'flipkart' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Flipkart" />}
-        {activeTab === 'blinkit' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Blinkit" />}
-        {activeTab === 'cred' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="CRED" />}
-        {activeTab === 'firstcry' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Firstcry" />}
-        {activeTab === 'instamart' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Instamart" />}
-        {activeTab === 'zepto' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Zepto" />}
-        {activeTab === 'myntra' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Myntra" />}
-        {activeTab === 'international' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="International" />}
-        {activeTab === 'offline' && <OfflineTab data={filteredData} sub={offlineSub} setSub={setOfflineSub} rangeStart={filters.start} rangeEnd={filters.end} />}
+        {v2Chan && <ChannelTabV2 id={activeTab} data={filteredData} filters={filters} prevState={prevState} logos={CHANNEL_LOGOS} subTabs={v2SubTabs} offlineSub={offlineSub} amzView={channelView}
+          onOpenAnalysis={activeTab === 'shopify' ? openReturns : null} renderMatrix={activeTab === 'international' ? null : v2Matrix} catDailyFetch={v2CatDaily}
+          reasonsNode={activeTab === 'shopify' ? <DetailGate label="Loading return reasons" height={220}><ShopifyReturnReasonsTable reasons={filteredData?.shopify?.returnReasons || []} /></DetailGate> : activeTab === 'ebo' ? <DetailGate label="Loading return reasons" height={220}><ShopifyReturnReasonsTable reasons={filteredData?.ebo?.returnReasons || []} /></DetailGate> : null} />}
+        {!v2Chan && activeTab === 'shopify' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Shopify" filters={filters} setFilters={setFilters} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} onOpenReturns={openReturns} onRaMenu={setRaMenu} />}
+        {!v2Chan && activeTab === 'ebo' && <EBOTab data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} />}
+        {!v2Chan && activeTab === 'amazon' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Amazon" channelView={channelView} setChannelView={setChannelView} />}
+        {!v2Chan && activeTab === 'flipkart' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Flipkart" />}
+        {!v2Chan && activeTab === 'blinkit' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Blinkit" />}
+        {!v2Chan && activeTab === 'cred' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="CRED" />}
+        {!v2Chan && activeTab === 'firstcry' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Firstcry" />}
+        {!v2Chan && activeTab === 'instamart' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Instamart" />}
+        {!v2Chan && activeTab === 'zepto' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Zepto" />}
+        {!v2Chan && activeTab === 'myntra' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Myntra" />}
+        {!v2Chan && activeTab === 'international' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="International" />}
+        {!v2Chan && activeTab === 'offline' && <OfflineTab data={filteredData} sub={offlineSub} setSub={setOfflineSub} rangeStart={filters.start} rangeEnd={filters.end} />}
         {activeTab === 'qc' && <QCTab data={filteredData} />}
         {activeTab === 'ops' && <OpsTab data={filteredData} />}
         {activeTab === 'cx' && <CXTab data={filteredData} />}
