@@ -461,7 +461,9 @@ function Exchanges({ data, filters }) {
 
 export default function ReturnAnalysisV2({ filters, setFilters, subCatFirstOrderMap, onBack, onMenuExtra, expectedPct = null }) {
   const [payment, setPayment] = useState('')
-  const { data, loading, error } = useReturnAnalysis({ filters, subCatFirstOrderMap, topProductsPaymentType: payment })
+  // the sub-channel kept from the D2C tab can be 'ShopifyIndia' (Overall): the route only knows MyFrido / Mobility / all
+  const raFilters = useMemo(() => ({ ...filters, subChannel: filters.subChannel === 'MyFrido' || filters.subChannel === 'Mobility' ? filters.subChannel : '' }), [filters])
+  const { data, loading, error } = useReturnAnalysis({ filters: raFilters, subCatFirstOrderMap, topProductsPaymentType: payment })
   const sub = filters.subChannel === 'MyFrido' ? 'MyFrido' : filters.subChannel === 'Mobility' ? 'Mobility' : 'all'
   const setSub = v => setFilters(f => ({ ...f, subChannel: v === 'all' ? '' : v }))
   const range = filters.start && filters.end ? fmtDateRangeHuman(filters.start, filters.end) : ''

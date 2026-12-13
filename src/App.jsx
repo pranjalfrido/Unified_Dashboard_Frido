@@ -16827,12 +16827,14 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   // Sync D2C subChannel from URL into filters
   useEffect(() => {
     if (activeTab !== 'shopify' || d2cSubChannelFromUrl === null) return
+    // new layout: Return analysis opens on the D2C sub-tab it was opened from (MyFrido / Mobility / Overall) and keeps it
+    if (desktopV2 && shopifyView === 'returns') return
     setFilters(f => {
       const cur = f.subChannel || ''
       if (cur === d2cSubChannelFromUrl) return f
       return { ...f, subChannel: d2cSubChannelFromUrl }
     })
-  }, [d2cSubChannelFromUrl, activeTab])
+  }, [d2cSubChannelFromUrl, activeTab, desktopV2, shopifyView])
 
   // Intercept setFilters to detect D2C subChannel changes and update URL
   const setFiltersWrapped = useCallback((updater) => {
