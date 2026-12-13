@@ -45,3 +45,38 @@ See the "Decisions I made" section of each phase report. Main ones: "SC only" la
 - No NavAI connector change or redeploy. **NavAI needs a canary redeploy** to pick up the S3 sheet entries (PULSE_METRICS 14f–14m, ENDPOINT_MAP 3a, test rows 127–132) — not done, per the rules. S4 and S5 need no NavAI change.
 - Servers I started (dev server on 5199, read-only data server on 3000): stopped (see last line of the run).
 - Untracked scratch files (`.revamp-*`, `.tmp_*`, `.tmp_live/`, `.vite-revamp.config.js`) stay out of commits; delete before the release PR.
+
+---
+
+# Night of 13–14 Dec 2026 — fix round, Phase D (Sales sweep), E and F (audits)
+
+All on `revamp/desktop`, local commits only. Nothing pushed, nothing on main, no writes to BigQuery/Supabase.
+
+## Fix round (FIX_ROUND_1_REPORT.md)
+Answers 1–4 and fixes 1–6 done, each its own commit: `df00690a` (Return analysis keeps the D2C sub-tab), `54b813eb` (Marketing/Customers/Logistics/Inventory tiles in separators style), `323fd3c9` (BACKLOG: EBO location, Return-analysis prebuilt file), `1de6ffc1` + `4ddcc257` + `4eaa9f95` (Return % naming: "Expected return %" vs "Return % booked so far", plus "Expected: X%" line; no calculation changed; both formulas and the 1–11 Dec worked example are in the fix report — 20.8% expected vs 11.9% booked, the gap is the 15-day estimate, so neither is wrong), `073fd57b` (maturing deltas grey), `8be88655` (Return analysis layout), `9c02aa43` ("SC only" line), `d0432245` (estimated-days badges), `93ae33b4` (Overview Channels table shows all channels). Parity before/after: every number identical apart from labels; 4 formerly folded channels now shown as rows.
+
+## Phase D — Sales regression sweep (SALES_REGRESSION_REPORT.md)
+- **Done**: ranges a (1–11 Dec) and b (6–12 Dec) fully; range c (1–30 Nov) for Overall, D2C, EBO, Amazon, Flipkart, Myntra, Offline and Return analysis; widths at 1024/1366/1920 rail+expanded (30 views, no overflow); other pages with new layout; mobile 36/36.
+- **Not done — your attention**: the live BigQuery login (gcloud) on this machine expired part-way through. So range c's Blinkit/CRED/Firstcry/Instamart/Zepto, ranges d and e, and the category filters were not tested. The filter sweep (D2) was run but the filters did not take effect in my harness (identical numbers to unfiltered in both layouts), so it proves nothing and I did not count it. To finish: re-authenticate gcloud, then I re-run.
+- **Passed**: gross, net, orders, return % identical to the old layout wherever compared; Return analysis headline values identical on a/b/c; pace box shows on range a and is hidden on b and c; no page overflow; 0 console errors.
+- **One bug fixed** (`1621e4af`): "Expected return %" KPI label clipped at 1024 px with sidebar expanded; now wraps.
+- **Open (not changed)**: (1) net-revenue ▲/▼ uses a different comparison base in the new tabs (e.g. Overall −23.2% old vs −5.2% new on 1–11 Dec) — needs your decision; (2) Myntra 67.32 L (prebuilt) vs 65.38 L (live) depending on data source; (3) by S3 design the Amazon/Flipkart tabs now show the Overview row (Amazon orders 17,503 → 28,292; Flipkart orders 1,775 → 3,893 incl. 12 estimated days).
+- Logistics shows "Maximum update depth exceeded" in the local preview with the new layout on or off (not the new shell; likely no logistics API locally).
+
+## Phase E / F — desktop audits (read-only, no code changes)
+Reports: `PNL_DESKTOP_AUDIT.md`, `ADS_DESKTOP_AUDIT.md`, `LOGISTICS_DESKTOP_AUDIT.md`, `INVENTORY_DESKTOP_AUDIT.md`, `CUSTOMER_DESKTOP_AUDIT.md` (screenshots in `C:\wt-revamp-baseline\desktop\`). Parts needing Supabase/Postgres could not load with real data (P&L COGS/Product Cost, Ads CRED spend, Logistics Courier Allocation and CN Received, Inventory cost detail / Inward data quality). Main findings to decide on:
+- **P&L**: Financial View columns BE ROAS/Flags missing on first load (`components.jsx` useReorderableColumns); no estimated-COGS indicator; COD cancellation returns definition; Offline tools hide the sub-toggle; Offline Units negative on CN days.
+- **Ads**: Category/Sub-category slicers missing; Ads Overall page title reads "Overview"; CRED spend needs Postgres.
+- **Logistics**: Forward-only default not visible; hover fly-out sub-pages; hidden blocks; FTL/PTL chart axis bug.
+- **Inventory**: Sales & Allocation lacks the Filters control/compare; sub-view switcher is inside a popover; Inward clipping.
+- **Customer**: Top Category Pairs clipped; "14" dropdown value; the same three numbers (33.1 / 26.6 / 37.9) repeat; Support ticket definition vs WBR.
+
+## Questions for you
+1. Which net-revenue ▲/▼ is right for channel tabs — old per-channel previous-period net or the Overview method? (Phase D, open 1.)
+2. Re-authenticate gcloud so I can finish ranges d/e, the five c tabs and the filter tests?
+3. Which audit findings should become fix rounds (my suggestion: P&L first-load columns, Ads slicers, Logistics axis bug, Inventory Sales & Allocation filters)?
+
+## Reminders
+- **NavAI needs a canary redeploy** for the S3 sheet entries and the F1 renaming (PULSE_METRICS/PLAYBOOK, ENDPOINT_MAP in `docs/` and `frido-data-connector/knowledge/`). Not done.
+- Untracked scratch files (`.revamp-*`, `.tmp_*`, `.tmp_sw/`, `.tmp_live/`) must be deleted before a release PR. I could not delete `.tmp_sw/*` (wildcard delete blocked).
+- Preview servers (5199 and 3000) and sweep jobs: stopped at the end of this run. Ask and I start them again.
