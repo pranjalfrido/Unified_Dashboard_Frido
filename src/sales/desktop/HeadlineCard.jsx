@@ -28,6 +28,8 @@ const CSS = `
 .hc .kpi:first-child{border-left:0;padding-left:0}
 .hc .kpi.static{cursor:default}
 .hc .kpi .l{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b;display:flex;gap:6px;align-items:center;white-space:nowrap}
+.hc .kpi .l{white-space:normal;line-height:1.2;align-items:flex-start}
+@media (max-width:1500px){.hc .kpi .l{min-height:27px}}
 .hc .kpi .v{font-size:clamp(20px,1.6vw,24px);font-weight:700;letter-spacing:-.02em;margin-top:4px;white-space:nowrap}
 .hc .kpi .f{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:6px;font-size:12px;color:#76807b}.hc .kpi .f>span:not(.dl){white-space:normal;min-width:0}
 .hc .kpi[aria-pressed=true] .l{color:#1f5a3d}.hc .kpi[aria-pressed=true]:after{content:'';position:absolute;left:18px;right:auto;bottom:0;width:34px;height:3px;border-radius:3px;background:#1f5a3d}.hc .kpi:first-child[aria-pressed=true]:after{left:0}
