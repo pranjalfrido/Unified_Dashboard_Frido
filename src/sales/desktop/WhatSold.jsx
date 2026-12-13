@@ -42,7 +42,7 @@ function Mix({ data, prevState }) {
                 <tr key={r.name}><td><span className="dot" style={{ background: colour(r.name) }} /><b>{r.name}</b> <span className="m">{r.top}</span></td><td className="r b">{fmt(r.rev)}</td><td className="r">{r.share.toFixed(1)}%</td>
                   <td className="r" style={{ color: r.shareChange == null ? '#76807b' : r.shareChange >= 0 ? '#1f8a4c' : '#c0392b' }}>{pt(r.shareChange)}</td><td className="r"><Delta value={r.growth} /></td></tr>
               ))}
-              {mix.folded.length > 0 && <tr className="fold"><td colSpan={5}>▸ {mix.folded.length} smaller categories · {mix.folded.map(f => f.name).join(', ')} · {fmt(mix.foldedRev)} ({mix.foldedShare.toFixed(1)}%)</td></tr>}
+              {mix.folded.length > 0 && <tr className="fold"><td colSpan={5}>{mix.folded.length} smaller categories · {mix.folded.map(f => f.name).join(', ')} · {fmt(mix.foldedRev)} ({mix.foldedShare.toFixed(1)}%)</td></tr>}
             </tbody>
           </table>
         </div>

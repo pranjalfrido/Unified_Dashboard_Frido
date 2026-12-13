@@ -16586,6 +16586,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
     })
     const stateRows = Object.entries(stateMap).map(([k, v]) => ({ state: k, rev: v.rev, orders: v.orders, cities: v.cities?.size ?? 0 })).sort((a, b) => b.rev - a.rev)
 
+    let totalRows = [], dayRows = [], catRows = [] // declared here: the 'all' export also reads them after the block below (was a ReferenceError)
     if (type === 'channel' || type === 'all') {
       const { dailyArr: dArr = [] } = d
       const knownChannels = sortedCh.map(([ch]) => ch)
@@ -16596,7 +16597,6 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
           chUnitsMap[ch] = (chUnitsMap[ch] || 0) + (day[`${ch}_u`] || 0)
         })
       })
-      const totalRows = []
       sortedCh.forEach(([ch, v]) => {
         const chLabel = ch === 'offline_sales' ? 'Offline Sales' : ch === 'Shopify' ? 'D2C' : ch
         const chOrders = v.orders?.size ?? v.orders ?? 0
@@ -16611,7 +16611,6 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
         })
       })
       // Sheet 2: Day-wise (date × channel)
-      const dayRows = []
       ;[...dArr].sort((a, b) => (a.date || '').localeCompare(b.date || '')).forEach(day => {
         knownChannels.forEach(ch => {
           const rev = day[ch] || 0
@@ -16629,7 +16628,6 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
         })
       })
       // Sheet 3: Category Breakdown (channel × category × sub-category)
-      const catRows = []
       const chCatMap = {}
       allSkuRows.forEach(x => {
         const ch = x.channel === 'Shopify' ? 'D2C' : x.channel === 'offline_sales' ? 'Offline Sales' : (x.channel || 'Unknown')

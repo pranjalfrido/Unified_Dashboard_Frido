@@ -30,7 +30,7 @@ export const SV2_CSS = `
 .sv2 .scr::-webkit-scrollbar,.sv2 .modal ::-webkit-scrollbar{width:4px;height:4px}.sv2 .scr::-webkit-scrollbar-thumb,.sv2 .modal ::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}
 .sv2 .foot{margin:12px 0 0;font-size:12px;color:var(--mu)}
 .sv2 .empty{padding:28px 0;text-align:center;color:var(--mu);font-size:13px}
-.sv2 .ov{position:fixed;inset:0;background:rgba(15,25,20,.42);z-index:60;display:flex;align-items:center;justify-content:center;padding:24px}
+.sv2 .ov{position:fixed;inset:0;background:rgba(15,25,20,.42);z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px}
 .sv2 .modal{background:#fff;border-radius:18px;width:min(1080px,100%);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 .sv2 .modal .mh{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 24px 12px}.sv2 .modal .mh h3{margin:0;font-size:17px}.sv2 .modal .mh p{margin:4px 0 0;color:var(--mu);font-size:12.5px}
 .sv2 .modal .mb{padding:0 24px 20px;overflow:auto;min-height:0;flex:1}

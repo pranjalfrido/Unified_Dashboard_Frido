@@ -24,12 +24,12 @@ const CSS = `
 .hc .pbar{height:10px;background:#e3e9e5;border-radius:6px;position:relative;margin:10px 0 8px}.hc .pbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#1f5a3d}.hc .pbar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:#18221d}
 .hc .pl{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#76807b;flex-wrap:wrap}.hc .pl em{font-style:normal;display:inline-flex;gap:6px;align-items:center}
 .hc .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:22px;overflow-x:auto;scrollbar-width:thin}
-.hc .kpi{font:inherit;text-align:left;background:none;border:0;border-left:1px solid #e6ebe8;padding:2px 18px 12px;cursor:pointer;min-width:150px;position:relative;color:inherit}
+.hc .kpi{font:inherit;text-align:left;background:none;border:0;border-left:1px solid #e6ebe8;padding:2px 14px 12px 18px;cursor:pointer;min-width:0;position:relative;color:inherit}
 .hc .kpi:first-child{border-left:0;padding-left:0}
 .hc .kpi.static{cursor:default}
 .hc .kpi .l{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b;display:flex;gap:6px;align-items:center;white-space:nowrap}
 .hc .kpi .v{font-size:clamp(20px,1.6vw,24px);font-weight:700;letter-spacing:-.02em;margin-top:4px;white-space:nowrap}
-.hc .kpi .f{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:12px;color:#76807b;white-space:nowrap}
+.hc .kpi .f{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:6px;font-size:12px;color:#76807b}.hc .kpi .f>span:not(.dl){white-space:normal;min-width:0}
 .hc .kpi[aria-pressed=true] .l{color:#1f5a3d}.hc .kpi[aria-pressed=true]:after{content:'';position:absolute;left:18px;right:auto;bottom:0;width:34px;height:3px;border-radius:3px;background:#1f5a3d}.hc .kpi:first-child[aria-pressed=true]:after{left:0}
 .hc .kpi.bad .v{color:#c0392b}.hc .kpi.warn .v{color:#9a6a12}
 .hc .cl{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;font-size:12px;color:#76807b}.hc .cl b{color:#1f5a3d}
@@ -117,7 +117,7 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
           </>
           return q.none
             ? <div key={q.key} className={`kpi static ${st}`}>{body}</div>
-            : <button key={q.key} type="button" className={`kpi ${st}`} aria-pressed={sel === q.key} onClick={() => setSel(sel === q.key ? 'gross' : q.key)}>{body}</button>
+            : <div key={q.key} role="button" tabIndex={0} className={`kpi ${st}`} aria-pressed={sel === q.key} onClick={() => setSel(sel === q.key ? 'gross' : q.key)} onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setSel(sel === q.key ? 'gross' : q.key) } }}>{body}</div>
         })}
       </div>
       <div className="cl">

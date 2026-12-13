@@ -73,7 +73,7 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, 
   const [mode, setMode] = useState('gross')
   const [open, setOpen] = useState(false)
   useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(([e]) => setW(e.contentRect.width)); ro.observe(el); return () => ro.disconnect() }, [])
-  const cols = { spark: w >= 840, aov: w >= 740, orders: w >= 660 }
+  const cols = bare ? { spark: w >= 900, aov: w >= 800, orders: w >= 730 } : { spark: w >= 840, aov: w >= 740, orders: w >= 660 }
   const today = todayIST()
   const last = data.dailyArr?.[data.dailyArr.length - 1]?.date
   const partial = !!filters?.end && filters.end >= today && last === today
@@ -98,8 +98,8 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, 
         </div>
         <table>
           <colgroup>
-            <col style={{ width: '17%' }} /><col style={{ width: '11%' }} /><col />
-            <col style={{ width: '10%' }} />{cols.orders && <col style={{ width: '9%' }} />}{cols.aov && <col style={{ width: '9%' }} />}<col style={{ width: '11%' }} /><col style={{ width: '9%' }} />{cols.spark && <col style={{ width: '112px' }} />}
+            <col style={{ width: bare ? '19%' : '17%' }} /><col style={{ width: bare ? '14%' : '11%' }} /><col />
+            <col style={{ width: '10%' }} />{cols.orders && <col style={{ width: '9%' }} />}{cols.aov && <col style={{ width: '9%' }} />}<col style={{ width: '11%' }} /><col style={{ width: bare ? '12%' : '9%' }} />{cols.spark && <col style={{ width: '112px' }} />}
           </colgroup>
           <thead><tr>
             <th>Channel</th><th className="r">{mode === 'net' ? 'Net revenue' : 'Revenue'}</th><th>Share</th><th className="r">vs prev</th>
