@@ -5,10 +5,9 @@ import Info, { INFO_CSS } from './InfoTip.jsx'
 
 const CSS = `
 .sb2{margin:0 0 20px}
-.sb2 .tl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:2px 0 0}
-@media (max-width:1180px){.sb2 .tl{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.sb2 .t{border:1px solid #e3e9e5;border-radius:12px;padding:10px 12px;background:#fbfcfb;min-width:0;border-left:3px solid #d5ddd8}
-.sb2 .t.good{border-left-color:#1f8a4c}.sb2 .t.warn{border-left-color:#d99a1c}.sb2 .t.bad{border-left-color:#c0392b}
+.sb2 .tl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 0;margin:2px 0 0}
+@media (max-width:1180px){.sb2 .tl{grid-template-columns:repeat(3,minmax(0,1fr))}.sb2 .t:nth-child(5n+1){border-left:1px solid #e6ebe8;padding-left:14px}.sb2 .t:nth-child(3n+1){border-left:0;padding-left:0}}
+.sb2 .t{border:0;border-left:1px solid #e6ebe8;border-radius:0;background:none;padding:2px 8px 6px 14px;min-width:0}.sb2 .t:nth-child(5n+1){border-left:0;padding-left:0}
 .sb2 .t .k{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sb2 .t .v{font-size:20px;font-weight:700;color:#18221d;margin:3px 0 2px;white-space:nowrap}.sb2 .t.bad .v{color:#c0392b}.sb2 .t.warn .v{color:#9a6a12}
 .sb2 .t .s{font-size:11.5px;color:#76807b}

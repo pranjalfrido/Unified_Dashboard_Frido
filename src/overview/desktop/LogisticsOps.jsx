@@ -8,15 +8,14 @@ import { DESKTOP_METRIC_TARGETS, desktopStatus } from '../../config/metricTarget
 
 const CSS = `
 .lo2{margin:0 0 20px}.lo2 .badge{font-size:11.5px;font-weight:600;color:#1f5a3d;background:#e3f3ea;border-radius:999px;padding:3px 10px;white-space:normal;line-height:1.3}.lo2 .ct2-h{flex-wrap:wrap}.lo2 .ct2-h .r{margin-left:0;flex-basis:100%}
-.lo2 .tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:2px 0 16px}
-.lo2 .t{border:1px solid #e3e9e5;border-radius:12px;padding:10px 12px;background:#fbfcfb;min-width:0;border-left:3px solid #d5ddd8}
-.lo2 .t.good{border-left-color:#1f8a4c}.lo2 .t.warn{border-left-color:#d99a1c}.lo2 .t.bad{border-left-color:#c0392b}
+.lo2 .tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 0;margin:2px 0 16px}
+.lo2 .t{border:0;border-left:1px solid #e6ebe8;border-radius:0;background:none;padding:2px 8px 6px 14px;min-width:0}.lo2 .t:nth-child(4n+1){border-left:0;padding-left:0}
 .lo2 .t .k{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lo2 .t .v{font-size:20px;font-weight:700;color:#18221d;margin:3px 0 2px;white-space:nowrap}
 .lo2 .t .s{font-size:11px;color:#76807b;white-space:nowrap}
 .lo2 .badge.warn{color:#8a5a0a;background:#fbefd5}.lo2 .t.imm .v{color:#76807b}.lo2 .t.imm .s{color:#9a5b0f}.lo2 .rvcap{font-size:11px;color:#76807b;margin:-2px 0 4px}
 .lo2 .t.bad .v{color:#c0392b}.lo2 .t.warn .v{color:#9a6a12}
-@media (min-width:1600px){.lo2 .tl{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media (min-width:1600px){.lo2 .tl{grid-template-columns:repeat(8,minmax(0,1fr))}.lo2 .t:nth-child(4n+1){border-left:1px solid #e6ebe8;padding-left:14px}.lo2 .t:nth-child(8n+1){border-left:0;padding-left:0}}
 .lo2 h4{margin:14px 0 8px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#42504a}
 .lo2 .bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#eef2f0;margin:4px 0 8px}.lo2 .bar i{display:block;height:100%}
 .lo2 .lg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:#42504a}.lo2 .lg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}.lo2 .lg b{color:#18221d}
