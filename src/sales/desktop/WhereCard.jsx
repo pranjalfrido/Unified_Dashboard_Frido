@@ -51,7 +51,7 @@ function StatesPane({ data, prevState, mapMode, setMapMode }) {
       </div>
       <div>
         <div className="reg" role="img" aria-label="Share of sales by region">{reg.map((r, i) => <span key={r.name} style={{ width: `${r.share}%`, background: SHADES[Math.min(i, SHADES.length - 1)] }} title={`${r.name} ${r.share.toFixed(1)}%`} />)}</div>
-        <div className="regl">{reg.map((r, i) => <span key={r.name}><i style={{ background: SHADES[Math.min(i, SHADES.length - 1)] }} /><b>{r.name}</b> <b>{Math.round(r.share)}%</b>{r.shareChange != null && <em style={{ color: r.shareChange >= 0 ? '#1f8a4c' : '#c0392b' }}>{r.shareChange >= 0 ? '+' : '−'}{Math.abs(Math.round(r.shareChange))}%</em>}</span>)}</div>
+        <div className="regl">{reg.map((r, i) => <span key={r.name}><i style={{ background: SHADES[Math.min(i, SHADES.length - 1)] }} /><b>{r.name}</b> <b>{Math.round(r.share)}%</b>{r.growth != null && <em style={{ color: r.growth >= 0 ? '#1f8a4c' : '#c0392b' }} title={`${r.name} revenue vs the previous period`}>{r.growth >= 0 ? '+' : '−'}{Math.abs(Math.round(r.growth))}%</em>}</span>)}</div>
         {top.map((r, i) => (
           <div className="lr" key={r.key} style={{ gridTemplateColumns: '20px minmax(0,1fr) minmax(60px,1.4fr) 78px 52px auto' }}>
             <span className="rk">{i + 1}</span><b>{r.name}</b><div className="bar"><i style={{ width: `${r.value / topMax * 100}%` }} /></div><b className="r">{fmt(r.value)}</b><span className="m r">{r.share.toFixed(1)}%</span><Delta value={r.delta} />

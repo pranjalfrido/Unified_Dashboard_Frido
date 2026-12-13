@@ -16,7 +16,7 @@ const CSS = `
 .st2 .stab+.stab::before{display:none}.st2 .stab.active::after{display:none}
 .st2 .stab:hover{background:#f6f9f7}
 .st2 .stab.active{background:#1f5a3d;border-color:#1f5a3d;color:#fff;font-weight:700}
-.st2-ctl{display:flex;align-items:center;gap:10px;flex:none}
+.st2-ctl{display:flex;align-items:center;gap:10px;flex:none}.st2-ctl .rc2{flex-direction:row-reverse}
 .st2-ctl .tool-btn,.st2-ctl button{font-family:var(--font)}
 `
 

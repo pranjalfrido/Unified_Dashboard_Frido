@@ -27,6 +27,8 @@ export const CT2_CSS = `
 .ct2 .r{text-align:right}
 .ct2 th.r{text-align:right}
 .ct2 tr:last-child td{border-bottom:0}
+.ct2 .ct2sc{max-height:425px;overflow:auto;scrollbar-width:thin}.ct2 .ct2sc::-webkit-scrollbar{width:4px}.ct2 .ct2sc::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}
+.ct2 .ct2sc th{position:sticky;top:0;background:#fff;z-index:2}.ct2 .ct2sc tr.adj td{position:sticky;bottom:0;background:#fff;border-top:1px solid #eef1ef;z-index:1}
 .ct2 .nm{display:flex;align-items:center;gap:9px;font-weight:600}.ct2 .nm img{width:20px;height:20px;object-fit:contain;border-radius:5px;background:#f5f5f5;flex:none}
 .ct2 .nm .ph{width:20px;height:20px;border-radius:5px;background:#e6f0ea;color:#1f5a3d;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
 .ct2 .sh{display:flex;align-items:center;gap:8px}.ct2 .sh .b{flex:1;max-width:180px;height:6px;border-radius:4px;background:#eef2f0;overflow:hidden;min-width:30px}.ct2 .sh .b i{display:block;height:100%;background:#1f5a3d;border-radius:4px}.ct2 .sh span{color:#5d6762;font-size:12px;min-width:38px;text-align:right}
@@ -96,18 +98,19 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, 
             {!bare && <button type="button" className="lk" onClick={onOpenSales}>Open Sales →</button>}
           </div>
         </div>
+        <div className={bare ? 'ct2sc' : undefined}>
         <table>
           <colgroup>
-            <col style={{ width: bare ? '19%' : '17%' }} /><col style={{ width: bare ? '14%' : '11%' }} /><col />
-            <col style={{ width: '10%' }} />{cols.orders && <col style={{ width: '9%' }} />}{cols.aov && <col style={{ width: '9%' }} />}<col style={{ width: '11%' }} /><col style={{ width: bare ? '12%' : '9%' }} />{cols.spark && <col style={{ width: '112px' }} />}
+            <col style={{ width: bare ? (cols.spark ? '16%' : '19%') : '17%' }} /><col style={{ width: bare ? (cols.spark ? '11%' : '14%') : '11%' }} /><col />
+            <col style={{ width: bare && cols.spark ? '9%' : '10%' }} />{cols.orders && <col style={{ width: bare && cols.spark ? '8%' : '9%' }} />}{cols.aov && <col style={{ width: bare && cols.spark ? '8%' : '9%' }} />}<col style={{ width: bare && cols.spark ? '10%' : '11%' }} /><col style={{ width: bare ? (cols.spark ? '9%' : '12%') : '9%' }} />{cols.spark && <col style={{ width: '112px' }} />}
           </colgroup>
           <thead><tr>
             <th>Channel</th><th className="r">{mode === 'net' ? 'Net revenue' : 'Revenue'}</th><th>Share</th><th className="r">vs prev</th>
             {cols.orders && <th className="r">Orders</th>}{cols.aov && <th className="r">AOV</th>}<th className="r">{mode === 'net' ? 'Gross rev' : 'Net rev'}</th><th className="r">Return %</th>{cols.spark && <th className="r">Daily trend</th>}
           </tr></thead>
           <tbody>
-            {t.rows.map(r => <Row key={r.key} r={r} mode={mode} cols={cols} partial={partial} logos={logos} onOpen={onRowOpen} />)}
-            {t.folded.length > 0 && (
+            {(bare ? [...t.rows, ...t.folded] : t.rows).map(r => <Row key={r.key} r={r} mode={mode} cols={cols} partial={partial} logos={logos} onOpen={onRowOpen} />)}
+            {!bare && t.folded.length > 0 && (
               <tr className="more"><td colSpan={span}>
                 <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)}>
                   {open ? '▴' : '▾'} {t.folded.length} smaller channel{t.folded.length > 1 ? 's' : ''} · {foldedNames} · {fmt(t.foldedTotal)} together ({t.foldedShare.toFixed(1)}%)
@@ -127,6 +130,7 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, 
             )}
           </tbody>
         </table>
+        </div>
         {partial && <div className="ct2-note">Today is partial, so the change vs the previous period is hidden.</div>}
       </section>
     </>

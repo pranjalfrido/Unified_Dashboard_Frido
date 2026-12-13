@@ -147,3 +147,10 @@ Every channel tab uses the Overall template, in the same order. Only the parts b
 
 # International
 Single card: "International sales · calculation pending", with the amount currently inside D2C. No controls.
+
+## Not built yet (accepted at S2 review, 13 Dec 2026)
+
+- Returns % tile on the Overall headline is not clickable: there is no daily Returns % series (same as the Overview).
+- City tier shows no Return % and no top cities per tier: `tierRows` carries only revenue, orders and units, and `cityRows` carry no tier tag.
+- "View all movers" has no channel filter and no daily-trend column: there are no per-channel previous-period maps (and no new query for it).
+- The Full Export fix (`totalRows` / `dayRows` / `catRows` were declared inside an `if` block and read after it, so "Full Export" threw a ReferenceError on main too) goes out with the release.

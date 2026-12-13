@@ -9,7 +9,7 @@ export const SV2_CSS = `
 .sv2 .ct h3{margin:0;font-size:15.5px;font-weight:700;letter-spacing:-.01em;display:inline}.sv2 .ct .s{color:var(--mu);font-size:12px;font-weight:500;margin-left:8px}
 .sv2 .qh{margin:10px 0 0;font-size:20px;font-weight:700;letter-spacing:-.015em;color:var(--tx)}.sv2 .qh .s{font-size:12.5px;font-weight:500;color:var(--mu);margin-left:10px;letter-spacing:0}
 .sv2 .stack{display:flex;flex-direction:column;gap:16px}
-.sv2 .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.sv2 .g2{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px;align-items:stretch}
 .sv2 .seg{display:inline-flex;background:#f1f4f2;border-radius:9px;padding:3px;gap:2px}
 .sv2 .seg button{font:inherit;font-size:12px;font-weight:600;color:var(--mu);background:none;border:0;border-radius:7px;padding:5px 11px;cursor:pointer;white-space:nowrap}
 .sv2 .seg button[aria-pressed=true]{background:#fff;color:var(--tx);box-shadow:0 1px 2px rgba(0,0,0,.08)}

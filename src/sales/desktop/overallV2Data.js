@@ -100,7 +100,7 @@ export function regionBar({ regionRows = [], prevRegionRows = null }) {
   const tot = regionRows.reduce((s, r) => s + num(r.rev), 0), ptot = (prevRegionRows || []).reduce((s, r) => s + num(r.rev), 0)
   return regionRows.filter(r => num(r.rev) > 0).sort((a, b) => b.rev - a.rev).map(r => {
     const share = tot > 0 ? r.rev / tot * 100 : 0, p = (prevRegionRows || []).find(x => x.region === r.region)
-    return { name: r.region === 'Northeast' ? 'NE' : r.region, rev: r.rev, share, shareChange: p && ptot > 0 ? share - p.rev / ptot * 100 : null }
+    return { name: r.region === 'Northeast' ? 'NE' : r.region, rev: r.rev, share, shareChange: p && ptot > 0 ? share - p.rev / ptot * 100 : null, growth: p && num(p.rev) > 0 ? (r.rev - p.rev) / p.rev * 100 : null }
   })
 }
 export function tierRowsV2({ tierRows = [], prevTierRows = null }) {

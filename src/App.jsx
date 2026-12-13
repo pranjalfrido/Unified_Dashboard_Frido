@@ -61,6 +61,7 @@ import AppBanner from './responsive/AppBanner.jsx'
 import { onPageSwitch, registerSnapshot, takeSnapshot, isChunkError, reloadOnceForChunkError } from './silentUpdate.js'
 import { OverviewFilterButton, OverviewFilterStrip } from './overview/OverviewFilters.jsx'
 import FilteredStrip from './responsive/FilteredStrip.jsx'
+import { desktopStatus } from './config/metricTargets.js'
 import DesktopSidebar from './shell/DesktopSidebar.jsx'
 import DesktopHeader from './shell/DesktopHeader.jsx'
 import DesktopHeaderV2 from './shell/DesktopHeaderV2.jsx'
@@ -7544,7 +7545,7 @@ function AmazonCategoryMatrix({ channels, catChannel, subCatChannel, skuChannel,
 // background for a plain sticky-white band with lighter header-label ink, matching
 // ReturnBreakdownTable's calmer look — every other call site (EBO, Amazon, Flipkart, etc.) keeps
 // today's C.acl header unchanged since they weren't asked to match.
-function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPrevMap = {}, subCatPrevMap = {}, skuPrevMap = {}, simpleReturns = false, detailedReturns = false, noReturns = false, showReturnPct = false, mobilityNetBySubCat = {}, plainHeader = false, rangeStart, rangeEnd, subCatDateMap: subCatDateMapProp = {}, channel = null, netScale = 1 }) {
+function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPrevMap = {}, subCatPrevMap = {}, skuPrevMap = {}, simpleReturns = false, detailedReturns = false, noReturns = false, showReturnPct = false, mobilityNetBySubCat = {}, plainHeader = false, v2 = false, rangeStart, rangeEnd, subCatDateMap: subCatDateMapProp = {}, channel = null, netScale = 1 }) {
   // Daily run rate divides by every day in the selected range, so each row uses the
   // same divisor and rows stay comparable. Without a range the column is hidden
   // rather than shown with a wrong or invented divisor.
@@ -7732,7 +7733,17 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
         total: () => <td style={totalTdStyle}>{tot.gross > 0 ? <span style={{ color: pctOf(tot.cancelRev + tot.rtoRev + tot.cirRev + tot.returnRev, tot.gross) > 20 ? C.red.tx : 'inherit' }}>{pctOf(tot.cancelRev + tot.rtoRev + tot.cirRev + tot.returnRev, tot.gross).toFixed(2)}%</span> : '—'}</td> },
     ] : []),
   ]
-  const ALL_COLUMNS = isMob ? ALL_COLUMNS_RAW.filter(c => !MOB_HIDDEN_COLS.has(c.id)) : ALL_COLUMNS_RAW
+  // New desktop layout (opt-in `v2`): short headers, and Return % as a pill coloured only against the limit (same rule as the Channels table).
+  const rpPill = v => { const st = desktopStatus('returnPct', v); return <span className={`pl ${st === 'bad' ? 'bad' : st === 'warn' ? 'warn' : 'good'}`}>{v.toFixed(1)}%</span> }
+  const v2Col = c => {
+    if (c.id === 'totalReturnPct') return { ...c, label: 'Return %',
+      row: r => <td style={tdStyle}>{r.totalReturnPct > 0 ? rpPill(r.totalReturnPct) : <span style={{ color: C.t3 }}>—</span>}</td>,
+      sku: sk => { const x = simpleReturns ? sk.returnRev : sk.cancelRev + sk.rtoRev + sk.cirRev + sk.returnRev; return <td style={{ ...tdStyle, fontSize: 11 }}>{x > 0 ? rpPill(pctOf(x, sk.gross)) : <span style={{ color: C.t3 }}>—</span>}</td> },
+      total: () => <td style={totalTdStyle}>{tot.gross > 0 ? rpPill(pctOf(tot.cancelRev + tot.rtoRev + tot.cirRev + tot.returnRev, tot.gross)) : '—'}</td> }
+    if (c.id === 'gross') return { ...c, label: 'Gross' }
+    return c
+  }
+  const ALL_COLUMNS = (isMob ? ALL_COLUMNS_RAW.filter(c => !MOB_HIDDEN_COLS.has(c.id)) : ALL_COLUMNS_RAW).map(c => (v2 && !isMob ? v2Col(c) : c))
 
   const handleExport = () => {
     const csvRows = rows.flatMap(r => {
@@ -7759,9 +7770,19 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
   }
 
   return (
-    <div className={plainHeader ? 'card-hoverable' : 'kpi-card'} style={plainHeader
+    <div className={v2 ? 'cm2' : plainHeader ? 'card-hoverable' : 'kpi-card'} style={v2 ? { display: 'flex', flexDirection: 'column' } : plainHeader
       ? { background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: isMob ? '12px 4px' : '16px 18px', display: 'flex', flexDirection: 'column' }
       : { padding: isMob ? '12px 4px' : '14px 16px', display: 'flex', flexDirection: 'column' }}>
+      {v2 && <style>{`
+.cm2 table{min-width:880px!important;table-layout:fixed}
+.cm2 th,.cm2 td{font-family:var(--font)!important;font-variant-numeric:tabular-nums;overflow:visible!important;text-overflow:clip!important;background:transparent!important;border-bottom:1px solid #f0f3f1!important;color:#18221d}
+.cm2 th{font-size:10.5px!important;font-weight:700!important;letter-spacing:.06em!important;text-transform:uppercase;color:#76807b!important;background:#fff!important;border-bottom:1px solid #e6ebe8!important;padding:8px 10px!important}
+.cm2 td{font-size:12.5px!important;padding:9px 10px!important}
+.cm2 tr{box-shadow:none!important;background:transparent!important}.cm2 tbody tr:hover td{background:#f8faf9!important}
+.cm2 tfoot td,.cm2 tr[style*="sticky"] td{background:#f6f9f7!important;font-weight:700}
+.cm2 .pl{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;line-height:18px}
+.cm2 .pl.good{background:#e3f3ea;color:#1f8a4c}.cm2 .pl.warn{background:#fbf0d9;color:#9a6a12}.cm2 .pl.bad{background:#fbe5e2;color:#c0392b}
+`}</style>}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
         <div style={{ fontWeight: 700, fontSize: 13, color: C.t1 }}>{isMob ? 'Category Rev Matrix' : (title || 'Category Revenue Matrix')}</div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -8708,7 +8729,7 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
       geoFull={kind => { const { enrichedStates, enrichedCities } = allGeoInputs(); return kind === 'cities'
         ? <ShopifyGeoRichTable title="All cities" rows={enrichedCities} firstKey="city" firstLabel="City" formatFirst={v => v ? v.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') : v} showRTO={false} showAOV={false} showASP={false} hideExport />
         : <ShopifyGeoRichTable title="All states" rows={enrichedStates} firstKey="state" firstLabel="State" formatFirst={v => v ? v.charAt(0).toUpperCase() + v.slice(1).toLowerCase() : v} showRTO={false} showAOV={false} showASP={false} hideExport /> }}
-      renderMatrix={() => <FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixDataAll} subCatData={subCatMatrixDataAll} skuData={skuChannelMapBySku} title="Category revenue matrix · All channels" catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} showReturnPct={true} />} />
+      renderMatrix={() => <FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixDataAll} subCatData={subCatMatrixDataAll} skuData={skuChannelMapBySku} title="Category revenue matrix · All channels" catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} showReturnPct={true} v2 />} />
   }
   if (salesMobile) {
     const prevAtRiskEst = prevOrders > 0 ? (prevRtoOrders + prevCirOrders) / prevOrders * prevRev : 0
@@ -15896,12 +15917,15 @@ function FilterIconPopover({ children, activeCount }) {
 }
 
 const SALES_KEY_MAP = { 'all': 'sales:all', 'shopify': 'sales:shopify', 'ebo': 'sales:ebo', 'amazon': 'sales:amazon', 'flipkart': 'sales:flipkart', 'blinkit': 'sales:blinkit', 'cred': 'sales:cred', 'firstcry': 'sales:firstcry', 'instamart': 'sales:instamart', 'zepto': 'sales:zepto', 'myntra': 'sales:myntra', 'international': 'sales:international', 'offline': 'sales:offline' }
+const SALES_PREV_DETAILS = ['sales_detail']
 function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFilters, activeTab, setActiveTab, fetchData, channelView, setChannelView, offlineSub, setOfflineSub, shopifyView, setShopifyView, d2cSubChannelFromUrl, onD2cSubChange, allowedTabs, subCatFirstOrderMap = {}, setPage, onMenu }) {
   const allowedSalesTabs = TABS.filter(t => !allowedTabs || allowedTabs.includes(SALES_KEY_MAP[t.id]))
   // Exports read the sales_detail group of /api/bq (staged loading) — disabled until it has loaded.
   const salesDetailReady = useDetailReady()
   const filteredData = data
-  const prevState = useSalesPrev(desktopV2 ? data : null, filters, desktopV2 ? prevLoaders : null)
+  const prevFast = useSalesPrev(desktopV2 ? data : null, filters, desktopV2 ? prevLoaders : null) // same request as the Overview: headline changes
+  const prevDet = useSalesPrev(desktopV2 ? data : null, filters, desktopV2 ? prevLoaders : null, SALES_PREV_DETAILS) // + region / tier / SKU rows of the previous period
+  const prevState = useMemo(() => (prevFast.prev && prevDet.prev ? { ...prevFast, prev: { ...prevFast.prev, regionRows: prevDet.prev.regionRows, tierRows: prevDet.prev.tierRows, skuRev: prevDet.prev.skuRev } } : prevFast), [prevFast, prevDet])
 
   // Return Analysis opened from Sales → D2C (the phone entry card or "⋯"): remember the D2C sub-tab
   // and scroll position so the page's back arrow (or Back) returns to the same spot.
@@ -16834,7 +16858,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
     + (desktopV2 ? (filters.region?.length || 0) + (filters.tier?.length || 0) + (filters.state?.length || 0) + (filters.city ? 1 : 0) : 0)
 
   const rightCtl = (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
+    <div className={desktopV2 ? 'rc2' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
             {activeTab === 'shopify' && (
               <button onClick={() => setShopifyView(shopifyView === 'returns' ? 'overview' : 'returns')}
                 className={`tool-btn${shopifyView === 'returns' ? ' is-active' : ''}`} aria-pressed={shopifyView === 'returns'}>
