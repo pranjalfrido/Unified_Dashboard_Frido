@@ -171,7 +171,11 @@ export function extrasOf(data, id) {
 // narrowed to the page's sub-channel ('MyFrido' / 'Mobility', otherwise everything except International).
 export function d2cExpectedReturn(data, subChannel) {
   const rows = data?.shopify?.resolvedDailySKU
-  if (!rows?.length) return null
+  if (!rows?.length) {
+    // the quick payload only carries the all-D2C (without International) sums; a sub-channel needs the daily rows
+    const a = data?.shopify?.resolvedAgg?.notIntl
+    return !subChannel && a && a.n && a.gross > 0 ? a.totalReturnRev / a.gross * 100 : null
+  }
   const want = subChannel === 'MyFrido' ? 'myfrido' : subChannel === 'Mobility' ? 'mobility' : null
   const f = rows.filter(x => (want ? x.subChannel === want : x.subChannel !== 'shopify international'))
   const gross = f.reduce((s, x) => s + (x.gross || 0), 0)
