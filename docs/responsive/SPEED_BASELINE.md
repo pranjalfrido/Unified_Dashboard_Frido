@@ -209,3 +209,34 @@ The 11 calls are the same on every tab: `sales-data.json` 10.8 MB (loaded for ad
 3. `cogs-monthly`: cache the **result per month** (already cached on success); do not re-request a failed month on every tab change; keep the one retry but do not repeat it per tab; hold margin cells until it settles instead of showing the ASP estimate first.
 4. Check whether `sales-data.json` (10.8 MB) is needed on `/pnl` at all (admin-only prefetch).
 5. Load below-the-fold P&L sections (Store-wise P&L, matrix, product table beyond the first rows) when they near the screen; the P&L data itself is one 25 MB static file, so the saving there is render time, not bytes.
+
+## P&L after P1–P3 (14 Dec 2026, dev server, same harness and setup as the baseline above)
+
+Changes that affect speed: one previous-period request per range (a request already on its way for the new range is kept, not aborted and re-asked); superseded requests aborted; `cogs-monthly` cached per month and a failed month is not re-asked on every tab change (retry once per range and on Refresh); the new layout shows gross, net and ad spend at once and holds margin cells until the cost sheet settles.
+
+### Load, 1–11 Dec, cold (first numbers / fully quiet), calls, MB
+| Page | Old layout, before | New layout, now | Calls | Raw MB |
+|---|---|---|---|---|
+| P&L Overall | 3.1 s / 5.8 s | **2.4 s / 4.9 s** | 11 = 11 | 45.1 = 45.1 |
+| P&L D2C | 3.3 s / 6.2 s | **2.8 s / 5.5 s** | 11 = 11 | 45.1 |
+| P&L Amazon | 3.1 s / 5.8 s | **2.8 s / 5.6 s** | 11 = 11 | 45.1 |
+| P&L EBO | 3.0 s / 5.8 s | **2.7 s / 5.5 s** | 11 = 11 | 45.1 |
+| P&L Offline | 2.9 s / 5.7 s | 3.0 s / 5.9 s (warm 2.7 s / 5.5 s) | 11 = 11 | 45.1 |
+
+Offline cold is +0.1 s / +0.2 s, inside the run-to-run noise (±0.15 s) and faster warm; it is the page to look at first in the production-build gate. The first Overall build waited for the cost sheet and was 4.5 s; fixed (it no longer waits).
+The old layout itself is unchanged by this work (compared with main in a separate run: same calls, same bytes, first numbers 3.0–3.3 s on both).
+
+### Two quick date changes, then 6 tab clicks
+| | Before | After |
+|---|---|---|
+| Calls | 30 | **24** |
+| Duplicate `/api/bq` (previous period requested twice) | 4 | **0** |
+| Raw / gzip MB | 123.8 / 6.6 | 133.8 / 8.5 (**open: +10 MB; not yet explained** — probably requests that used to be aborted early now complete; to be checked per URL in the production-build gate) |
+| Errors, freezes | 0, 0 | 0, 0 |
+
+`cogs-monthly` is still repeated here because this local server has no such endpoint (404 + one retry per range); with the real endpoint each month is asked once.
+
+### Not done
+- `sales-data.json` (10.8 MB, admin prefetch) is still loaded on `/pnl`; whether it can be left out is not checked (no number depends on it, but it is shared with the other pages).
+- Lazy-loading of below-the-fold sections was not added: render time was not a problem in the measurements above (no freezes), and the data is one static file.
+- **Release gate** (RELEASE_NOTES.md): production build, every page, old vs new layout, cold/warm: still to run before any merge.

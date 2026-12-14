@@ -2022,7 +2022,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
   // Overall (new layout): every channel's own kpiSummary, computed from the same inputs its tab uses, with every sub-view on 'all'
   // (the sub-view state is reset while Overall is open, see the effect below).
   const channelKpis = useMemo(() => {
-    if (!newFrame || activeTab !== 'all' || !channelData || cogsMonthlyMap == null) return null
+    if (!newFrame || activeTab !== 'all' || !channelData) return null
     const inputs = {
       shopify: { snd: shSndBySku, ad: data?.pnlAdSpendMap || {} }, ebo: { snd: eboSndBySku, ad: channelData.ebo?.adSpendMap || {} }, amazon: { snd: amzAllSndBySku, ad: amzAdSpendMap },
       flipkart: { snd: data?.flipkart?.sndBySku, ad: fkAdSpendMap }, blinkit: { snd: data?.blinkit?.sndBySku, ad: qcAdSpendMap?.blinkit }, cred: {}, firstcry: {},
@@ -2086,7 +2086,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
   const toolList = activeTab === 'shopify' ? PNL_TOOLS : activeTab === 'offline' ? OFFLINE_TOOLS : []
   const subTools = toolList.map(t => ({ id: t.id, label: t.label, active: activeTool === t.id, onPick: () => { setToolProduct(null); setActiveTool(activeTool === t.id ? null : t.id) } }))
   const TabComp = newFrame ? PnLChannelTabV2 : PnLChannelTab
-  const overallModel = channelKpis && activeData ? { entries: channelKpis, gross: activeData.gross, net: activeData.net, units: activeData.units, orders: activeData.orders, returnRev: activeData.returnRev, daily: activeData.daily, prevDaily: prevSummary.daily, prevGrossAll: activeData.prevGross, prevSummary, startDate: filters.start, endDate: filters.end, cogs: { failed: cogsState.failed }, onPickTab: id => { setActiveTool(null); setActiveTab(id) } } : null
+  const overallModel = channelKpis && activeData ? { entries: channelKpis, gross: activeData.gross, net: activeData.net, units: activeData.units, orders: activeData.orders, returnRev: activeData.returnRev, daily: activeData.daily, prevDaily: prevSummary.daily, prevGrossAll: activeData.prevGross, prevSummary, startDate: filters.start, endDate: filters.end, cogs: { failed: cogsState.failed, loading: cogsMonthlyMap == null }, onPickTab: id => { setActiveTool(null); setActiveTab(id) } } : null
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>

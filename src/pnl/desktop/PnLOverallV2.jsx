@@ -53,7 +53,9 @@ export default function PnLOverallV2({ model }) {
   const prevLabel = pr ? fmtDateRangeHuman(pr.start, pr.end, { withYear: false }) : 'last period'
   const curLabel = fmtDateRangeHuman(startDate, endDate)
   const tot = useMemo(() => comparisonTotals(entries), [entries])
-  const room = useMemo(() => overallRoom(entries.filter(e => !e.allocated)), [entries])
+  const loadingCogs = !!cogs?.loading
+  const M = v => (loadingCogs ? '…' : v) // cost sheet still loading: gross, net and ad spend show at once, margins wait (never show the ASP estimate first)
+  const room = useMemo(() => (loadingCogs ? { mode: 'none', channels: [] } : overallRoom(entries.filter(e => !e.allocated))), [entries, loadingCogs])
   const withCost = entries.filter(e => e.kpi?.cm1 != null)
   const without = entries.filter(e => e.kpi?.cm1 == null)
   const chartRows = useMemo(() => {
@@ -70,11 +72,11 @@ export default function PnLOverallV2({ model }) {
     room, roomNote: room.mode === 'ads' && room.channels?.length ? `ROAS and breakeven are over ${room.channels.join(', ')} (the channels with real ad spend).` : null,
     kpis: [
       { key: 'net', label: 'Net revenue', tip: 'Gross revenue minus returns and GST.', value: fmt(net), change: prevReady ? pctChange(net, prevSummary.net) : null, unit: '%', inverse: false, sub: gross > 0 ? `${(net / gross * 100).toFixed(1)}% of gross` : '', chartable: true },
-      { key: 'gm', label: 'Gross margin', tip: `Over the ${tot.gm.n} channels that have COGS.`, value: f1(tot.gm.pct), na: tot.gm.value == null, change: null, unit: 'pt', sub: tot.gm.value != null ? fmt(tot.gm.value) : '', est: !!cogs?.failed },
-      { key: 'cm1', label: 'CM1', tip: `Over the ${tot.cm1.n} channels that have CM1.`, value: f1(tot.cm1.pct), na: tot.cm1.value == null, change: null, unit: 'pt', sub: tot.cm1.value != null ? fmt(tot.cm1.value) : '', est: !!cogs?.failed },
+      { key: 'gm', label: 'Gross margin', tip: `Over the ${tot.gm.n} channels that have COGS.`, value: M(f1(tot.gm.pct)), na: !loadingCogs && tot.gm.value == null, change: null, unit: 'pt', sub: tot.gm.value != null ? fmt(tot.gm.value) : '', est: !!cogs?.failed },
+      { key: 'cm1', label: 'CM1', tip: `Over the ${tot.cm1.n} channels that have CM1.`, value: M(f1(tot.cm1.pct)), na: !loadingCogs && tot.cm1.value == null, change: null, unit: 'pt', sub: tot.cm1.value != null ? fmt(tot.cm1.value) : '', est: !!cogs?.failed },
       { key: 'spend', label: 'Ad spend', tip: 'Real ad spend on the 6 channels with ad data. EBO’s allocated marketing is shown separately.', value: tot.spend.value != null ? fmt(tot.spend.value) : null, na: tot.spend.value == null, change: null, unit: '%', inverse: true, sub: `${tot.spend.n} channels` },
-      { key: 'roas', label: 'ROAS', tip: 'Gross revenue ex GST ÷ ad spend over the channels with real ad spend.', value: room.mode === 'ads' ? `${room.roas.toFixed(2)}x` : null, na: room.mode !== 'ads', change: null, unit: '%', sub: '' },
-      { key: 'cm2', label: 'CM2', tip: `Over the ${tot.cm2.n} channels that have CM2 (incl. EBO’s allocated marketing).`, value: f1(tot.cm2.pct), na: tot.cm2.value == null, change: null, unit: 'pt', sub: tot.cm2.value != null ? fmt(tot.cm2.value) : '', est: !!cogs?.failed },
+      { key: 'roas', label: 'ROAS', tip: 'Gross revenue ex GST ÷ ad spend over the channels with real ad spend.', value: loadingCogs ? '…' : room.mode === 'ads' ? `${room.roas.toFixed(2)}x` : null, na: !loadingCogs && room.mode !== 'ads', change: null, unit: '%', sub: '' },
+      { key: 'cm2', label: 'CM2', tip: `Over the ${tot.cm2.n} channels that have CM2 (incl. EBO’s allocated marketing).`, value: M(f1(tot.cm2.pct)), na: !loadingCogs && tot.cm2.value == null, change: null, unit: 'pt', sub: tot.cm2.value != null ? fmt(tot.cm2.value) : '', est: !!cogs?.failed },
     ],
     chart: { rows: chartRows, curLabel, prevLabel }, banner: null,
   }
@@ -105,22 +107,22 @@ export default function PnLOverallV2({ model }) {
                     <td className="nm"><button type="button" onClick={() => onPickTab(e.id)} style={{ all: 'unset', cursor: 'pointer', color: '#1f5a3d', fontWeight: 700 }}>{e.label}</button></td>
                     <td>{fmt(e.gross)}{e.prevGross > 0 && (() => { const c = pctChange(e.gross, e.prevGross); return c == null ? null : <span className={`chg ${c >= 0 ? 'up' : 'dn'}`}>{c >= 0 ? '▲' : '▼'} {Math.abs(c).toFixed(1)}%</span> })()}</td>
                     <td>{fmt(e.net)}{e.salesNet != null && Math.abs(e.net - e.salesNet) > NET_TOL && <sup title={`Differs from Sales by ${fmt(Math.abs(e.net - e.salesNet))}: ${NET_REASON[e.id] || NET_REASON_DEFAULT}`} style={{ color: '#b7791f', marginLeft: 3, cursor: 'help' }}>†</sup>}</td>
-                    <Cell v={f1(k.gmPct)} why={e.why?.gm} />
-                    <Cell v={f1(k.cm1Pct)} why={e.why?.cm1} neg={k.cm1 < 0} />
+                    <Cell v={M(f1(k.gmPct))} why={e.why?.gm} />
+                    <Cell v={M(f1(k.cm1Pct))} why={e.why?.cm1} neg={k.cm1 < 0} />
                     <Cell v={e.allocated ? null : (k.spend != null ? fmt(k.spend) : null)} why={e.allocated ? 'EBO’s marketing is a flat 1.5% allocation, not ad spend' : e.why?.spend} />
-                    <Cell v={e.allocated || k.roas == null ? null : `${k.roas.toFixed(2)}x`} why={e.why?.spend} />
-                    <Cell v={k.cm2 != null ? fmt(k.cm2) : null} why={e.why?.cm2} neg={k.cm2 < 0} />
-                    <Cell v={f1(k.cm2Pct)} why={e.why?.cm2} neg={k.cm2 < 0} />
+                    <Cell v={e.allocated || k.roas == null ? null : M(`${k.roas.toFixed(2)}x`)} why={e.why?.spend} />
+                    <Cell v={k.cm2 != null ? M(fmt(k.cm2)) : null} why={e.why?.cm2} neg={k.cm2 < 0} />
+                    <Cell v={M(f1(k.cm2Pct))} why={e.why?.cm2} neg={k.cm2 < 0} />
                   </tr>
                 )
               })}
               <tr className="tot">
                 <td>Total</td>
                 <td>{fmt(gross)}</td><td>{fmt(net)}</td>
-                <td>{f1(tot.gm.pct) || '—'}</td><td>{f1(tot.cm1.pct) || '—'}</td>
+                <td>{M(f1(tot.gm.pct) || '—')}</td><td>{M(f1(tot.cm1.pct) || '—')}</td>
                 <td>{tot.spend.value != null ? fmt(tot.spend.value) : '—'}</td>
-                <td>{room.mode === 'ads' ? `${room.roas.toFixed(2)}x` : '—'}</td>
-                <td>{tot.cm2.value != null ? fmt(tot.cm2.value) : '—'}</td><td>{f1(tot.cm2.pct) || '—'}</td>
+                <td>{loadingCogs ? '…' : room.mode === 'ads' ? `${room.roas.toFixed(2)}x` : '—'}</td>
+                <td>{M(tot.cm2.value != null ? fmt(tot.cm2.value) : '—')}</td><td>{M(f1(tot.cm2.pct) || '—')}</td>
               </tr>
               {Math.abs(tot.gross - gross) > 0.5 && <tr className="sep"><td colSpan={9} title="Channels' own gross adds to a slightly different figure than the Sales total">Not in the page total: {fmt(tot.gross - gross)} gross, {fmt(tot.net - net)} net (channel rows add to {fmt(tot.gross)} / {fmt(tot.net)})</td></tr>}
               {without.length > 0 && <tr className="sep"><td colSpan={9}>Not in the margin totals (no cost data yet)</td></tr>}
