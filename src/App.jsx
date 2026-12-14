@@ -110,6 +110,7 @@ import LogisticsOpsMobile from './overview/LogisticsOpsMobile.jsx'
 import BusinessStateMobile from './overview/BusinessStateMobile.jsx'
 import { salesMetrics, trendRows, groupHeroTrend, logisticsMetrics, customerMetrics } from './overview/overviewMetrics.js'
 import { usePrevPeriod, prevRange } from './overview/usePrevPeriod.js'
+import { useStickyOptions } from './sales/desktop/useStickyOptions.js'
 import { METRICS } from './overview/metricLabels.js'
 import { pctChange, fmtDateRange, fmtDateRangeHuman, fmtUpdated } from './responsive/format.js'
 import MobileRankedList from './responsive/MobileRankedList.jsx'
@@ -15947,6 +15948,11 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   // Exports read the sales_detail group of /api/bq (staged loading) — disabled until it has loaded.
   const salesDetailReady = useDetailReady()
   const filteredData = data
+  // Geography option lists: kept while the next response loads, so the controls never vanish mid-load
+  const regionOpts = useStickyOptions((data?.regionRows || []).map(r => r.region).filter(Boolean), activeTab)
+  const tierOpts = useStickyOptions((data?.tierRows || []).map(r => r.tier).filter(Boolean), activeTab)
+  const geoStateOpts = useStickyOptions(Object.keys(data?.stateMap || {}).filter(k => k.length > 3 && (data.stateMap[k]?.rev || 0) > 0).sort(), activeTab)
+  const cityOpts = useStickyOptions([...new Set((data?.cityRows || []).map(r => r.city).filter(Boolean))].sort(), activeTab)
   const prevFast = useSalesPrev(desktopV2 ? data : null, filters, desktopV2 ? prevLoaders : null) // same request as the Overview: headline changes
   // + region / tier / SKU rows of the previous period: ~8 MB, read only by the cards below the fold, so it is requested
   // when one of them nears the screen (useNeedPrevDetail) and not on page load.
@@ -17200,17 +17206,17 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
             <SearchableSelect multi options={cats} value={filters.category || []} onChange={v => setFilters(f => ({ ...f, category: v, subCategory: [] }))} placeholder="All Categories" />
             <SearchableSelect multi options={subCats} value={filters.subCategory || []} onChange={v => setFilters(f => ({ ...f, subCategory: v }))} placeholder="All Sub-categories" dropdownWidth={320} />
             <SearchableSelect multi options={skuOpts} value={filters.sku || []} onChange={v => setFilters(f => ({ ...f, sku: v }))} placeholder="All SKUs" dropdownWidth={280} />
-            {desktopV2 && (data?.regionRows || []).length > 0 && (
-              <SearchableSelect multi options={(data.regionRows || []).map(r => r.region).filter(Boolean)} value={filters.region || []} onChange={v => setFilters(f => ({ ...f, region: v }))} placeholder="All Regions" />
+            {desktopV2 && (
+              <SearchableSelect multi options={regionOpts} value={filters.region || []} onChange={v => setFilters(f => ({ ...f, region: v }))} placeholder="All Regions" />
             )}
-            {desktopV2 && (data?.tierRows || []).length > 0 && (
-              <SearchableSelect multi options={(data.tierRows || []).map(r => r.tier).filter(Boolean)} value={filters.tier || []} onChange={v => setFilters(f => ({ ...f, tier: v }))} placeholder="All City tiers" />
+            {desktopV2 && (
+              <SearchableSelect multi options={tierOpts} value={filters.tier || []} onChange={v => setFilters(f => ({ ...f, tier: v }))} placeholder="All City tiers" />
             )}
-            {desktopV2 && Object.keys(data?.stateMap || {}).length > 0 && (
-              <SearchableSelect multi options={Object.keys(data.stateMap).filter(k => k.length > 3 && (data.stateMap[k]?.rev || 0) > 0).sort()} value={filters.state || []} onChange={v => setFilters(f => ({ ...f, state: v }))} placeholder="All States" dropdownWidth={260} />
+            {desktopV2 && (
+              <SearchableSelect multi options={geoStateOpts} value={filters.state || []} onChange={v => setFilters(f => ({ ...f, state: v }))} placeholder="All States" dropdownWidth={260} />
             )}
-            {desktopV2 && (data?.cityRows || []).length > 0 && (
-              <SearchableSelect options={[...new Set((data.cityRows || []).map(r => r.city).filter(Boolean))].sort()} value={filters.city || ''} onChange={v => setFilters(f => ({ ...f, city: v }))} placeholder="All Cities" dropdownWidth={260} />
+            {desktopV2 && (
+              <SearchableSelect options={cityOpts} value={filters.city || ''} onChange={v => setFilters(f => ({ ...f, city: v }))} placeholder="All Cities" dropdownWidth={260} />
             )}
             {activeTab === 'shopify' && paymentTypeOpts.length > 0 && (
               <SearchableSelect multi options={paymentTypeOpts} value={(filters.paymentType ? filters.paymentType.split(',').map(x => x.trim()).filter(Boolean) : [])} onChange={v => setFilters(f => ({ ...f, paymentType: v.join(',') }))} placeholder="All Payment Types" dropdownWidth={220} />
