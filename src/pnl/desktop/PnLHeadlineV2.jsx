@@ -47,7 +47,7 @@ const CSS = `
 .pv2 .br .col.minor .bar{left:30%;right:30%;background:#9bbfae}
 .pv2 .br .val{position:absolute;left:-6px;right:-6px;text-align:center;font-size:12.5px;font-weight:700;white-space:nowrap;transform:translateY(-100%);padding-bottom:3px}
 .pv2 .br .nm{font-size:12px;font-weight:700;margin-top:8px;display:flex;gap:4px;align-items:center;justify-content:center;min-height:32px;flex-wrap:wrap;text-align:center}
-.pv2 .br .sb{font-size:11px;color:#76807b;min-height:28px;line-height:1.3;margin-top:2px}
+.pv2 .br .sb{font-size:11px;color:#76807b;min-height:28px;line-height:1.3;margin-top:2px;overflow-wrap:anywhere;padding:0 2px}
 .pv2 .br .ch{min-height:20px;margin-top:2px}
 .pv2 .br .fn{font-size:11.5px;color:#76807b;margin-top:12px}
 `

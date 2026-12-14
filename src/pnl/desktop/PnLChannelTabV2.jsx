@@ -69,7 +69,7 @@ export default function PnLChannelTabV2(p) {
     return rows.map(r => ({ date: r.date, gross: r.gross, net: r.net, prevGross: r.prevGross, prevNet: r.prevExc != null ? r.prevExc * sc : null }))
   }, [daily, prevDaily, net]) // eslint-disable-line react-hooks/exhaustive-deps -- pv() reads prevSummary which prevDaily comes from
 
-  const steps = useMemo(() => bridgeBars(bridgeSteps({ gross, returnRev, net, kpi, prev: prevSummary, prevGross, flags: { returnsNotCaptured, inProgress: !!inProgress, creditNotes: creditNotesStep, showMarketing, spendAllocated } })),
+  const steps = useMemo(() => bridgeBars(bridgeSteps({ gross, returnRev, net, kpi: estimatedDays > 0 ? kpi : { ...kpi, actualNet: null }, prev: prevSummary, prevGross, flags: { returnsNotCaptured, inProgress: !!inProgress, creditNotes: creditNotesStep, showMarketing, spendAllocated } })),
     [gross, returnRev, net, kpi, prevSummary, prevGross, returnsNotCaptured, inProgress, creditNotesStep, showMarketing, spendAllocated])
 
   const selectProduct = key => { setActiveRule(null); setHighlightKey(key); tableRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
@@ -110,9 +110,10 @@ export default function PnLChannelTabV2(p) {
       {showBanner && <div role="alert" className="pv2-note pv2-warn">Cost sheet couldn’t be loaded: COGS, margins and flags use an estimate from ASP (40% / 50%). Refresh to retry.</div>}
       <PnLHeadlineV2 h={h} />
       <PnLBridgeV2 steps={steps} prevLabel={prevLabel} />
+      {marginInfo && !inProgress && <div role="note" className="pv2-note">{marginInfo}</div>}
       {margin && !inProgress && <WatchlistV2 m={{ ...m, flags: { returnsNotCaptured } }} />}
       {margin && !inProgress && <MatrixFixesV2 m={m} />}
-      <ProductTableV2 m={m} />
+      <ProductTableV2 key={tab} m={m} />
     </div>
   )
 }

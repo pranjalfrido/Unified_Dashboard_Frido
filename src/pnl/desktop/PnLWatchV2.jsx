@@ -31,7 +31,7 @@ const CSS = `
 .pv2 .fx-row:last-child{border-bottom:0}
 .pv2 .fx-n{color:var(--mu);font-size:12px;font-weight:700;text-align:right}
 .pv2 .fx-nm{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pv2 .fx-sub{font-size:12px;color:var(--mu);white-space:nowrap}
+.pv2 .fx-sub{font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pv2 .fx-tag{font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 6px;background:#fcf0dc;color:var(--am);margin-left:6px;vertical-align:middle}
 .pv2 .fx-amt{font-size:13px;font-weight:700;color:var(--dn);white-space:nowrap}
 .pv2 .fx-sim{font:inherit;font-size:12.5px;font-weight:600;border:1px solid #d6e3db;background:#fff;color:var(--g);border-radius:8px;padding:4px 10px;cursor:pointer;white-space:nowrap}
