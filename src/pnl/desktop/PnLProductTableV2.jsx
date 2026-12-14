@@ -20,7 +20,7 @@ const RULE_PILLS = ['loss', 'thin', 'cm1', 'ret', 'cogs', 'gm']
 const RED = '#B91C1C'
 const AMBER = '#9a5b00'
 
-const CSS = `
+const PT_CSS = `
 .ptv2{--g:#1f5a3d;--gl:#e6f0ea;--ln:#e6ebe8;--ln2:#f0f3f1;--tx:#18221d;--mu:#76807b;--dn:#c0392b;--am:#b7791f;background:#fff;border:1px solid var(--ln);border-radius:14px;padding:16px 18px;color:var(--tx);font-family:var(--font),system-ui,sans-serif;min-width:0}
 .ptv2 .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .ptv2 .ttl{font-size:15px;font-weight:700}.ptv2 .sub{font-size:12px;color:var(--mu);margin-top:2px}
@@ -381,7 +381,7 @@ export default function ProductTableV2({ m: model }) {
 
   return (
     <div className="ptv2" ref={setRoot} data-testid="product-table-v2">
-      <style>{CSS}</style>
+      <style>{PT_CSS}</style>
       <div className="hd">
         <div>
           <div className="ttl" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{title}{headerInfo && <InfoPopover title="GM % / CM1 % and credit notes" text={headerInfo} style={{ width: 20, height: 20, margin: '-4px 0' }} />}</div>

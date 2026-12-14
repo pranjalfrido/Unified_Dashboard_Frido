@@ -38,7 +38,7 @@ const CSS = `
 .pv2 .hc .leg i{display:inline-block;width:18px;height:0;border-top:2.5px solid #1f5a3d;vertical-align:middle;margin-right:6px}.pv2 .hc .leg i.p{border-top:2px dashed #9aa39e}
 .pv2 .hc .leg .sp{flex:1}.pv2 .hc .leg .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
 .pv2 .hc .banner{font-size:12px;color:#9a6a12;background:#fbf3e3;border-radius:10px;padding:8px 12px;margin-bottom:14px}
-.pv2 .br .cols{display:flex;align-items:stretch;gap:6px;margin-top:34px}
+.pv2 .br{overflow-x:auto}.pv2 .br .cols{display:flex;align-items:stretch;gap:6px;margin-top:34px;min-width:720px}
 .pv2 .br .col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}
 .pv2 .br .col.minor{flex:0 0 46px}
 .pv2 .br .plot{position:relative;height:170px;width:100%}
@@ -46,7 +46,7 @@ const CSS = `
 .pv2 .br .bar.total{background:#1f5a3d}.pv2 .br .bar.mid{background:#4f9a73}.pv2 .br .bar.cost{background:#f1c9c4;border:1.5px dashed #c98a82}.pv2 .br .bar.cm2{background:#1f8a4c}.pv2 .br .bar.neg{background:#c0392b}
 .pv2 .br .col.minor .bar{left:30%;right:30%;background:#9bbfae}
 .pv2 .br .val{position:absolute;left:-6px;right:-6px;text-align:center;font-size:12.5px;font-weight:700;white-space:nowrap;transform:translateY(-100%);padding-bottom:3px}
-.pv2 .br .nm{font-size:12px;font-weight:700;margin-top:8px;display:flex;gap:4px;align-items:center;justify-content:center;min-height:16px}
+.pv2 .br .nm{font-size:12px;font-weight:700;margin-top:8px;display:flex;gap:4px;align-items:center;justify-content:center;min-height:32px;flex-wrap:wrap;text-align:center}
 .pv2 .br .sb{font-size:11px;color:#76807b;min-height:28px;line-height:1.3;margin-top:2px}
 .pv2 .br .ch{min-height:20px;margin-top:2px}
 .pv2 .br .fn{font-size:11.5px;color:#76807b;margin-top:12px}

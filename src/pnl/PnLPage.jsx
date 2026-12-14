@@ -2097,7 +2097,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
           })}
         </ScrollTabs>
       )}
-      {newFrame && <PnLSubRow opts={subOpts} tools={subTools} />}
+      {newFrame && <PnLSubRow opts={subOpts} tools={activeTool ? null : subTools} />}
       {!phoneHeader && !newFrame && <div className="sales-tabs">
         {PNL_TABS.map(tab => {
           const allowed = !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[tab.id])
@@ -2202,6 +2202,13 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
         {phoneHeader && activeTool && (
           // Phone tools: inputs 16px (no iOS zoom) and in ink (not blue / amber); room for the sticky result bar
           <style>{`${toolPhoneCss()}.pnl-tool-phone input,.pnl-tool-phone select,.pnl-tool-phone textarea{font-size:16px!important;color:${C.m.ink}!important}.pnl-tool-phone{padding-bottom:72px}`}</style>
+        )}
+        {newFrame && activeTool && (
+          <div className="pv2-ts" role="tablist" aria-label="Planning tools">
+            <button type="button" className="bk" onClick={() => setActiveTool(null)}>‹ Back to {activeTabMeta?.label}</button>
+            <span className="sp" />
+            {subTools.map(t => <button key={t.id} type="button" role="tab" aria-selected={t.active} aria-pressed={t.active} className="tt" onClick={() => { setToolProduct(null); setActiveTool(t.id) }}>{t.label}</button>)}
+          </div>
         )}
         {phoneHeader && activeTool && <UndoToast toast={toolStore.toast} onDone={clearPnlToast} />}
         {!pnlDetailReady ? (

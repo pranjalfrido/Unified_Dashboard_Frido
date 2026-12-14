@@ -107,13 +107,14 @@ export default function PnLOverallV2({ model }) {
                 )
               })}
               <tr className="tot">
-                <td>Total{withCost.length < entries.length ? ' (channels with costs)' : ''}</td>
-                <td>{fmt(tot.gross)}</td><td>{fmt(tot.net)}</td>
+                <td>Total</td>
+                <td>{fmt(gross)}</td><td>{fmt(net)}</td>
                 <td>{f1(tot.gm.pct) || '—'}</td><td>{f1(tot.cm1.pct) || '—'}</td>
                 <td>{tot.spend.value != null ? fmt(tot.spend.value) : '—'}</td>
                 <td>{room.mode === 'ads' ? `${room.roas.toFixed(2)}x` : '—'}</td>
                 <td>{tot.cm2.value != null ? fmt(tot.cm2.value) : '—'}</td><td>{f1(tot.cm2.pct) || '—'}</td>
               </tr>
+              {Math.abs(tot.gross - gross) > 0.5 && <tr className="sep"><td colSpan={9} title="Channels' own gross adds to a slightly different figure than the Sales total">Not in the page total: {fmt(tot.gross - gross)} gross, {fmt(tot.net - net)} net (channel rows add to {fmt(tot.gross)} / {fmt(tot.net)})</td></tr>}
               {without.length > 0 && <tr className="sep"><td colSpan={9}>Not in the margin totals (no cost data yet)</td></tr>}
               {without.map(e => (
                 <tr key={e.id}>

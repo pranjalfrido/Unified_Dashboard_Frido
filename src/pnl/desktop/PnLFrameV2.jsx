@@ -17,6 +17,11 @@ export const PNL_V2_CSS = `
 .pv2-sr .sp{flex:1 1 auto}
 .pv2-sr .tl{height:30px;padding:0 12px;border:1px solid #cfd9d3;border-radius:999px;background:#fff;font-size:12.5px;font-weight:600;color:#1f5a3d;display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-family:var(--font)}
 .pv2-sr .tl[aria-pressed=true]{background:#1f5a3d;color:#fff;border-color:#1f5a3d}
+.pv2-ts{display:flex;align-items:center;gap:8px;padding:10px var(--gut,24px) 0}
+.pv2-ts .bk{border:0;background:transparent;color:#1f5a3d;font-weight:700;font-size:13px;cursor:pointer;font-family:var(--font);padding:6px 0}
+.pv2-ts .bk:hover{text-decoration:underline}.pv2-ts .sp{flex:1}
+.pv2-ts .tt{height:32px;padding:0 14px;border:1px solid #e1e8e4;border-radius:999px;background:#fff;font-size:13px;font-weight:600;color:#18221d;cursor:pointer;font-family:var(--font)}
+.pv2-ts .tt[aria-selected=true]{background:#1f5a3d;border-color:#1f5a3d;color:#fff}
 .pv2-sr .tlh{font-size:11px;font-weight:700;color:#76807b;letter-spacing:.04em;text-transform:uppercase;margin-right:4px}
 `
 

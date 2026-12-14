@@ -35,7 +35,8 @@ const CSS = `
 .pv2 .fx-tag{font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 6px;background:#fcf0dc;color:var(--am);margin-left:6px;vertical-align:middle}
 .pv2 .fx-amt{font-size:13px;font-weight:700;color:var(--dn);white-space:nowrap}
 .pv2 .fx-sim{font:inherit;font-size:12.5px;font-weight:600;border:1px solid #d6e3db;background:#fff;color:var(--g);border-radius:8px;padding:4px 10px;cursor:pointer;white-space:nowrap}
-@media (max-width:1180px){.pv2 .mf{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1180px){.pv2 .mf{grid-template-columns:minmax(0,1fr)}.pv2 .mf .fx-scroll{flex:none;height:360px}}
+@media (max-width:1360px){.pv2 .wl th:nth-child(2),.pv2 .wl td:nth-child(2),.pv2 .wl th:nth-child(4),.pv2 .wl td:nth-child(4){display:none}}
 `
 
 const barLine = (id, b, prevLabel) => ({
