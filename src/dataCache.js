@@ -173,12 +173,6 @@ async function plain(url, fetcher) {
   return res.ok ? res.json() : null
 }
 
-// When the server was last asked about a file (this tab session). A saved copy that was checked within this window is
-// shown without asking again: switching a filter back and forth (e.g. Logistics Forward -> Reverse -> Forward) must not
-// re-download or re-check the same file each time. The files change at most hourly, so a minute is far inside that.
-const RECHECK_MS = 60_000
-const lastChecked = new Map()
-
 async function run(url, key, uid, accept, onFresh, fetcher) {
   await purgeOthers(uid)
   let saved = null
@@ -189,7 +183,6 @@ async function run(url, key, uid, accept, onFresh, fetcher) {
 
   const network = async () => {
     const res = await conditionalFetch(url, saved, fetcher)
-    if (res.ok || res.status === 304) lastChecked.set(key, Date.now())
     if (res.status === 304 && saved) { backend().put({ key: key + META, key0: key, size: saved.size, at: Date.now() }).catch(() => {}); return { same: true } }
     if (res.status === 401 || res.status === 403) { accessDenied(); return { denied: true } }
     if (!res.ok) return { failed: true }
@@ -201,8 +194,7 @@ async function run(url, key, uid, accept, onFresh, fetcher) {
   }
 
   if (saved && accept(parsed)) {
-    // Show the saved copy now; the check runs in the background (skipped if the server was asked a moment ago).
-    if (Date.now() - (lastChecked.get(key) || 0) < RECHECK_MS) return parsed
+    // Show the saved copy now; the check runs in the background.
     network().then(r => { if (r.data && onFresh) onFresh(r.data) }).catch(() => {})
     return parsed
   }
