@@ -2,6 +2,21 @@
 
 ## Live numbers that change with this release
 
+### Corrections found while building the P&L desktop layout (14 Dec 2026)
+
+**1. D2C net revenue on Sales and Overview: International was counted about 1.8 times (fixed in `api/bq.js`).** The D2C row adds International's GST-free amount to the net, but the same amount was also left inside the GST ratio, whose base is India-only gross. The previous-period figure never had this. Same data fetched at the same time, old code vs fixed code (only D2C changes, every other channel identical):
+
+| | Before | After | Change |
+|---|---|---|---|
+| D2C net, 1–11 Dec | ₹8,87,53,397 | ₹8,87,49,182 | −₹4,215 |
+| D2C net, 1–30 Nov | ₹22,68,11,499 | ₹22,68,08,959 | −₹2,540 |
+| Overall net (sum of channels), 1–11 Dec | ₹17,33,25,601 | ₹17,33,21,387 | −₹4,215 |
+| Overall net, 1–30 Nov | ₹43,77,47,982 | ₹43,77,45,442 | −₹2,540 |
+
+NavAI: no copy of this formula exists in `frido-data-connector/` (checked); it reads the dashboard numbers, so it follows after the next deploy of the API.
+
+**2. P&L Offline net: credit notes now taken off at their ex-GST value, like Sales (fixed in `src/pnl/PnLPage.jsx`).** The credit-note data has both `cn_rev` (incl. GST) and `cn_exc_rev` (excl. GST). Sales used the ex-GST one. The P&L deducted the incl.-GST amount and converted it at the sales GST rate, which over-deducts because credit notes carry more GST (~13.7% vs ~7.8%). P&L Offline rows are now scaled to Sales' Offline net (the same `netScale` every other channel already uses), so the Offline tab, the P&L Overall row and Sales agree. Applies to the old layout and the phone as well. 1–11 Dec, Offline Overall: net ₹1.59 Cr → ₹1.60 Cr, GM 44.2% → 44.5%, CM1 37.5% → 37.8%, COGS 55.8% → 55.5% of net; the "CM1 below 30%" watchlist impact −₹1.97 L → −₹1.91 L; 132 of 135 product rows move (net +0.4%, margins 0.2–0.7 pt). B2B and Stockist move by 0.1–1.4 pt on the ▲/▼ badges only; MT GT and Miscellaneous unchanged.
+
 ### Order count and AOV (14 Dec 2026) — commit `1f572e50`
 
 **The live order count and the AOV change.** Amazon Vendor Central and the quick-commerce channels (Blinkit, Zepto, Instamart) give units sold, not orders, so for those channels the order count is now the units sold (Suraj's decision). Revenue, net, returns and units do not change.
