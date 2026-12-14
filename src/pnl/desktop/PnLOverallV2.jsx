@@ -27,9 +27,9 @@ const CSS = `
 .pvo tr.sep td{background:#fafbfa;font-size:11.5px;font-weight:700;color:#76807b;text-align:left;text-transform:uppercase;letter-spacing:.04em}
 .pvo .neg{color:#c0392b}.pvo .chg{font-size:11px;font-weight:700;margin-left:6px}.pvo .up{color:#1f8a4c}.pvo .dn{color:#c0392b}
 .pvo .bars{display:flex;flex-direction:column;gap:8px}
-.pvo .br{display:grid;grid-template-columns:130px 1fr 150px;gap:12px;align-items:center;font-size:13px}
-.pvo .br .tr{height:12px;background:#eef2f0;border-radius:6px;overflow:hidden}.pvo .br .fl{height:100%;background:#1f5a3d;border-radius:6px}
-.pvo .br .fl.neg{background:#c0392b}
+.pvo .pbr{display:grid;grid-template-columns:130px 1fr 150px;gap:12px;align-items:center;font-size:13px}
+.pvo .pbr .tr{height:12px;background:#eef2f0;border-radius:6px;overflow:hidden}.pvo .pbr .fl{height:100%;background:#1f5a3d;border-radius:6px}
+.pvo .pbr .fl.neg{background:#c0392b}
 .pvo .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media (max-width:1280px){.pvo .two{grid-template-columns:1fr}}
 .pvo .foot{font-size:12px;color:#76807b;margin-top:10px}
@@ -151,7 +151,7 @@ export default function PnLOverallV2({ model }) {
           <div className="bars">
             {[...withCost].sort((a, b) => (mode === 'profit' ? (b.kpi.cm2 ?? b.kpi.cm1) - (a.kpi.cm2 ?? a.kpi.cm1) : b.gross - a.gross)).map(e => {
               const v = mode === 'profit' ? (e.kpi.cm2 ?? e.kpi.cm1) : e.gross
-              return <div className="br" key={e.id}><span>{e.label}</span><div className="tr"><div className={`fl${v < 0 ? ' neg' : ''}`} style={{ width: `${Math.max(2, Math.abs(v) / maxProfit * 100)}%` }} /></div><span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmt(v)}</span></div>
+              return <div className="pbr" key={e.id}><span>{e.label}</span><div className="tr"><div className={`fl${v < 0 ? ' neg' : ''}`} style={{ width: `${Math.max(2, Math.abs(v) / maxProfit * 100)}%` }} /></div><span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmt(v)}</span></div>
             })}
           </div>
         </section>
