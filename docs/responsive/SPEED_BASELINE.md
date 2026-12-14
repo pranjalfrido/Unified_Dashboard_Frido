@@ -110,3 +110,71 @@ Reproduced in the preview when no static file covers the Logistics range and `/a
 - Timing noise between runs is about ±100–200 ms; differences under that should not be read as real.
 
 STEP 2 is **not started**. Please say which of the findings above to fix.
+
+---
+
+# After Part 1 — speed fixes (measured the same way, 14 Dec 2026)
+
+Same harness, same caveats as above (dev server, local data server with cache, uncompressed static files). Each fix is its own commit on `revamp/desktop`; the numbers did not change.
+
+## What was fixed (one commit each, except 2+3 which share code)
+
+| # | Item | Commit | Result |
+|---|---|---|---|
+| 1 | Logistics "Maximum update depth": stable empty-object constant (`NO_FILTER_OPTS`) | `ee59ee9a` | Loop gone (the one-line fix proposed above). |
+| 2 + 3 | Previous-period `phase:fast` requested once and shared; the region / tier / SKU detail of the previous period (`sales_detail`, ~8.4 MB) loads when Movers / What sold / Where nears the screen (400 px margin) instead of on page load | `8093ddbe` | Duplicate request gone. 7 → 5 calls and 42.2 → 32.5 MB (raw) on Sales load; 1.8 → 0.3 MB gzip. The 8.4 MB + 1 call arrives when you scroll to the movers (same total as before, but not on load). |
+| 4 | Abort in-flight `/api/bq` requests when the range, filters or channel change (AbortController); the previous-period requests are dropped only when range / filters change, not on a tab switch | `c1dd0667` | Verified with a 4 s artificial delay: change range to Last 7 Days then Last 15 Days 0.7 s later → the 7-day `sales_detail` and its previous-period `fast` end as `net::ERR_ABORTED`, the 15-day request completes, gross shown = ₹33.99 Cr (the 15-day number). No error shown for an aborted request. |
+| 6 | P&L `cogs-monthly` cache per month + in-flight dedupe | none needed | Already in the code (`cogsMonthlyCache` in `PnLPage.jsx` caches the promise per month pair and shares it). The repeats in the stress test are the retry-after-failure rule (one retry after 2 s, a failed answer is not cached) because this local server has no `/api/cogs-monthly` (404). With the real endpoint each month pair is requested once. Left as is. |
+| 7 | Logistics `forward` files fetched twice | tried, **reverted** (`f03d9787`) | The second fetch is the saved-copy revalidation when you switch Reverse → Forward again: a conditional request that costs a 304 with no body in production. Skipping it risked showing a changed file late and broke the data-cache test, so I put it back. Not a real duplicate download. |
+| 8 | Region dropdown "failed to open" | `097abefd` | **Real.** Region / City tier / State / City controls only rendered when the loaded data already had those rows, so while the next response loaded (detail phase arrives later) the control vanished and could not be clicked. Now they stay (last options kept for that tab until new ones arrive). Hand-style test, 150 ms and 800 ms between clicks: Category → Sub-category → Region → Tier → State all open and apply (before: 1–2 of them failed each run). |
+| 9 | "Clear" does not clear all filters | none needed | Not reproduced: with Category + Sub-category + Region + Tier + State set, Clear brings gross back to ₹23.01 Cr, the "Filtered:" bar disappears and the Filters badge resets (both Clear buttons). The earlier odd result was my test script clicking something else after a failed step. |
+| 5 | Warm-load freeze 5.7–6.9 s | not changed (as instructed) | To be measured on a production build. |
+
+## Parity (numbers identical)
+
+Text of every page captured at 1440 px, new layout, **before Part 1 (commit `69f01d18`)** and **after**, full-page scroll so lazy sections load: Overview, Sales Overall, D2C, EBO, Amazon, Flipkart, Blinkit, CRED, Firstcry, Instamart, Zepto, Myntra, International, Offline, Return analysis (15 pages × 2 ranges):
+
+| Range | Pages compared | Differences |
+|---|---|---|
+| 1–11 Dec 2026 | 15 | **0** (byte-identical text) |
+| 1–30 Nov 2026 | 15 | **0** (byte-identical text) |
+
+Mobile guard (6 pages × 6 phone sizes, screenshots vs main `e343f91e`): **36/36 identical.** The first run showed 5 differences; on recapture they moved around (pnl, logistics, inventory, sales at different sizes) so they are capture noise. The one that stayed (sales 375×812) was the *control* capture being the odd one: main's code captured twice gives one image that differs from the first control capture and equals mine. vitest: 457 pass + the 1 known failure (`pnlAccess`). ESLint: no new problems.
+
+## §1 Page load, new layout — before → after
+
+| Page | Temp | First numbers (ms) | Fully loaded (ms) | Calls | Raw MB | Gzip MB | Duplicates |
+|---|---|---|---|---|---|---|---|
+| Overview | cold | 2,101 → 2,124 | 3,637 → 3,738 | 15 → 15 | 90.5 → 90.5 | 1.1 → 1.1 | 0 → 0 |
+| Overview | warm | 2,086 → 2,103 | 3,199 → 3,664 | 15 → 15 | 90.5 → 90.5 | 1.1 → 1.1 | 0 → 0 |
+| Sales Overall | cold | 2,319 → 2,351 | 2,952 → 2,743 | 7 → 5 | 42.2 → 32.5 | 1.8 → 0.3 | 1 → 0 |
+| Sales Overall | warm | 2,316 → 2,379 | 2,944 → 2,777 | 7 → 5 | 42.2 → 32.5 | 1.8 → 0.3 | 1 → 0 |
+| Sales D2C | cold | 2,402 → 2,439 | 3,224 → 3,035 | 7 → 5 | 42.1 → 32.5 | 1.8 → 0.3 | 1 → 0 |
+| Sales Amazon | cold | 2,319 → 2,329 | 2,923 → 2,686 | 7 → 5 | 42.2 → 32.5 | 1.8 → 0.3 | 1 → 0 |
+| Sales EBO | cold | 2,365 → 2,397 | 2,938 → 2,815 | 7 → 5 | 42.2 → 32.5 | 1.8 → 0.3 | 1 → 0 |
+| Sales Flipkart | cold | 2,269 → 2,243 | 2,798 → 2,541 | 7 → 5 | 42.2 → 32.5 | 1.8 → 0.3 | 1 → 0 |
+| Return analysis | cold | 2,449 → 2,466 | 2,894 → 2,719 | 7 → 5 | 25.2 → 15.6 | 2.4 → 0.9 | 1 → 0 |
+
+(Warm rows for the other tabs match the cold rows within noise.) First-numbers time is unchanged (±40 ms, noise); fully-loaded is 100–250 ms faster on Sales. Overview is untouched by these fixes (same calls and bytes).
+
+**What is still large on Sales:** `sales-data-lastmonth.json`, 20.4 MB raw, read by the pace card (HeadlineCard / Overview right column) only to take two things from it (last month's total and daily series). That is now 63 % of the Sales download. It is ~1.8 MB gzipped on Vercel, so the real-world cost is much smaller than the raw figure, but a small precomputed "last month totals" file generated by the existing nightly cache script would remove it. That is a pipeline change, so I did not do it; say if you want it.
+
+## §2 Filters on Sales Overall — before → after
+
+| Action | First change (ms) | Calls | Duplicates | Aborted / still running |
+|---|---|---|---|---|
+| 1 filter: Category = Footwear | 2,149 → 2,809 | 5 → 5 | 1 → 0 | 0 / 0 |
+| + Sub-category | 1,250 → 1,283 | 5 → 4 | 1 → 0 | 0 / 0 |
+| Date range changed twice quickly | 21,074 → 4,030* | 10 → 7 | 2 → 0 | 0 / 0 |
+
+\* not comparable: the 7-day and 15-day ranges were fetched from BigQuery on the first run (24.7 s for the slowest call) and are now in the local cache, so the second run measures no BigQuery time. Use the 4 s artificial-delay test above for the cancellation behaviour. In the "1 filter" step the previous-period detail (8.4 MB, unfiltered) was requested at click time because the movers card had just come near the screen; that is why the bytes are not lower there (20.6 MB vs 13.0 MB) — it is the lazy load firing once, not a repeat. The "+ SKU" step is invalid in both runs (harness picks nothing useful).
+
+## §3 Stress — before → after
+
+| Page | Before | After |
+|---|---|---|
+| Sales (5 stacked filters) | Region step failed to open; 27 calls; 5 duplicates; 0 errors | **All 5 filters apply**; 26 calls; 0 duplicates; 0 errors; 0 freezes; nothing still running |
+| Logistics (6 couriers + 4 toggles) | 0 errors; 3 repeated static files (revalidation) | same (revalidation is by design); 0 errors |
+| P&L (6 tab clicks + search) | 0 errors; cogs-monthly repeats (local 404 + retry) | same; 0 errors |
+
+No console errors, crashes or freezes in any stress run, before or after. The Logistics loop (when data is null) is fixed in code; it was reproduced earlier only with the data missing, which these runs do not simulate.
