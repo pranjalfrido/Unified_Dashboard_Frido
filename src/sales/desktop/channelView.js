@@ -95,6 +95,9 @@ export function prevCatMaps(data, id) {
 // ── Geography, normalised to the Overall shape ──
 const up = s => String(s || '').toUpperCase()
 const TIER_LABEL = { 'Tier I': 'Metro', 'Tier II': 'Major City', 'Tier III': 'Town/District' }
+// Seller Central orders = FBA + MFN orders (what the existing Amazon page shows and divides gross by); sc.totalOrders also
+// counts ~300 orders with no fulfilment type and ~no revenue, which made AOV read lower (₹1,240 vs ₹1,263 on 1–11 Dec).
+const scOrdersOf = sc => { const f = (sc.fulfillment || []).reduce((s, x) => s + num(x.orders), 0); return f > 0 ? f : num(sc.totalOrders) }
 function stateMapFrom(list, keyF = up) { const m = {}; for (const r of list || []) { const k = keyF(r.state); const e = m[k] || (m[k] = { rev: 0, orders: 0 }); e.rev += num(r.rev); e.orders += num(r.orders) } return m }
 function sumMap(prev, keyF) { const m = {}; for (const [k, v] of Object.entries(prev || {})) { const n = keyF(k); m[n] = (m[n] || 0) + (typeof v === 'object' ? num(v?.rev) : num(v)) } return m }
 function regionsFrom(cities) { const m = {}; for (const c of cities || []) { if (!c.region) continue; const e = m[c.region] || (m[c.region] = { region: c.region, rev: 0, orders: 0, units: 0 }); e.rev += num(c.rev); e.orders += num(c.orders); e.units += num(c.units) } return Object.values(m) }
@@ -150,7 +153,7 @@ export function extrasOf(data, id) {
   const out = {}
   if (id === 'amazon') {
     const sc = data.amzSC || {}, vc = data.amzVC || {}
-    const scG = num(sc.netCalc?.gross), vcG = num(vc.resolvedAgg?.gross), scO = num(sc.totalOrders)
+    const scG = num(sc.netCalc?.gross), vcG = num(vc.resolvedAgg?.gross), scO = scOrdersOf(sc)
     out.scGross = { value: scG, prev: sc.prevRev != null ? num(sc.prevRev) : null }
     out.vcGross = { value: vcG, prev: vc.prevRev != null ? num(vc.prevRev) : null }
     out.aovSC = { value: scO > 0 ? scG / scO : 0, prev: num(sc.prevOrders) > 0 && sc.prevRev != null ? num(sc.prevRev) / num(sc.prevOrders) : null }
@@ -328,7 +331,7 @@ export function amazonScope(view, data, scope) {
   const byDate = (rows, f) => { const m = {}; for (const r of rows || []) m[r.date] = (m[r.date] || 0) + num(f(r)); return m }
   let rev, net, orders, qty, day
   if (scope === 'sc') {
-    rev = num(sc.netCalc?.gross); net = num(sc.netCalc?.netRev); orders = num(sc.totalOrders); qty = num(sc.totalUnits); day = byDate(sc.daily, r => r.rev)
+    rev = num(sc.netCalc?.gross); net = num(sc.netCalc?.netRev); orders = scOrdersOf(sc); qty = num(sc.totalUnits); day = byDate(sc.daily, r => r.rev)
   } else {
     rev = num(vc.resolvedAgg?.gross); net = Math.max(0, num(all.netRev) - num(sc.netCalc?.netRev)); orders = Math.max(0, num(all.orders) - num(sc.totalOrders)); qty = (vc.accounts || []).reduce((s, a) => s + num(a.orderedUnits), 0); day = byDate(vc.daily, r => r.orderedRev)
   }
