@@ -206,7 +206,7 @@ function loadPnlPrev(loadPeriod, key, start, end) {
 const PREV_SS = 'pnl.prev3.' // v3: + the % lines and cover bases the new desktop layout compares
 const readPrevSummary = sig => { try { const v = sessionStorage.getItem(PREV_SS + sig); return v ? JSON.parse(v) : null } catch { return null } }
 const writePrevSummary = (sig, v) => { try { sessionStorage.setItem(PREV_SS + sig, JSON.stringify(v)) } catch { /* quota / private mode */ } }
-export default function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, amzChannelView: amzChannelViewProp, setAmzChannelView: setAmzChannelViewProp, offlineSub: offlineSubProp, setOfflineSub: setOfflineSubProp, d2cSubCh: d2cSubChProp, setD2cSubCh: setD2cSubChProp, allowedTabs, loadPeriod, summaryOnly = false, onSummary, withMargins = false, desktopV2 = false, filtersSlot = null }) {
+export default function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, amzChannelView: amzChannelViewProp, setAmzChannelView: setAmzChannelViewProp, offlineSub: offlineSubProp, setOfflineSub: setOfflineSubProp, d2cSubCh: d2cSubChProp, setD2cSubCh: setD2cSubChProp, allowedTabs, loadPeriod, summaryOnly = false, onSummary, withMargins = false, withChannelBE = false, onChannelBE, desktopV2 = false, filtersSlot = null }) {
   const PNL_KEY_MAP = { 'all': 'pnl:all', 'shopify': 'pnl:shopify', 'ebo': 'pnl:ebo', 'amazon': 'pnl:amazon', 'flipkart': 'pnl:flipkart', 'blinkit': 'pnl:blinkit', 'cred': 'pnl:cred', 'firstcry': 'pnl:firstcry', 'instamart': 'pnl:instamart', 'zepto': 'pnl:zepto', 'myntra': 'pnl:myntra', 'international': 'pnl:international', 'offline': 'pnl:offline' }
   const allowedPnlTabs = PNL_TABS.filter(t => !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[t.id]))
   const [activeTabLocal, setActiveTabLocal] = useState('all')
@@ -2022,7 +2022,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
   // Overall (new layout): every channel's own kpiSummary, computed from the same inputs its tab uses, with every sub-view on 'all'
   // (the sub-view state is reset while Overall is open, see the effect below).
   const channelKpis = useMemo(() => {
-    if (!newFrame || activeTab !== 'all' || !channelData) return null
+    if (!(newFrame || withChannelBE) || activeTab !== 'all' || !channelData) return null
     const inputs = {
       shopify: { snd: shSndBySku, ad: data?.pnlAdSpendMap || {} }, ebo: { snd: eboSndBySku, ad: channelData.ebo?.adSpendMap || {} }, amazon: { snd: amzAllSndBySku, ad: amzAdSpendMap },
       flipkart: { snd: data?.flipkart?.sndBySku, ad: fkAdSpendMap }, blinkit: { snd: data?.blinkit?.sndBySku, ad: qcAdSpendMap?.blinkit }, cred: {}, firstcry: {},
@@ -2031,12 +2031,25 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
     return PNL_TABS.filter(t => t.id !== 'all' && channelData[t.id]).map(t => {
       const cd = channelData[t.id], inp = inputs[t.id] || {}
       const kpi = kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[t.id], activeData: cd, activeSndBySku: inp.snd, activeAdSpendMap: inp.ad, cogsMonthlyMap, activeMobilityNetBySubCat: {}, activeNetScale: cd.netScale ?? 1, filters })
+      // Ads (hidden pass, withChannelBE): this channel's per-product Gross ex GST and CM1 ₹ (same rows the Ads channel-tab probe reads), so Ads can show
+      // breakeven ROAS per channel and per product on its Overall tab without one probe per channel.
+      const margins = withChannelBE && cogsMonthlyMap ? buildFinancialRows({ subCatData: cd.subCatData, skuData: cd.skuData, adSpendMap: inp.ad || {}, sndBySku: inp.snd, mobilityNetBySubCat: {}, netScale: cd.netScale ?? 1, cogsMonthlyMap, startDate: filters.start, endDate: filters.end }).allRows.filter(r => r.cm1 != null).map(r => [r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1 }]) : null
       const salesKey = { shopify: 'Shopify', ebo: 'EBO', amazon: 'Amazon', flipkart: 'Flipkart', blinkit: 'Blinkit', cred: 'CRED', firstcry: 'Firstcry', instamart: 'Instamart', zepto: 'Zepto', myntra: 'Myntra', offline: 'offline_sales' }[t.id]
       const salesNet = salesKey ? data?.chMap?.[salesKey]?.netRev ?? null : null
-      return { id: t.id, label: t.label, gross: cd.gross, net: cd.net, salesNet, prevGross: cd.prevGross, kpi, allocated: t.id === 'ebo',
+      return { id: t.id, label: t.label, gross: cd.gross, net: cd.net, salesNet, prevGross: cd.prevGross, kpi, margins, allocated: t.id === 'ebo',
         why: { gm: t.id === 'international' ? 'COGS for International products isn’t reliable yet' : 'No cost data for this channel yet', cm1: t.id === 'international' ? 'COGS for International products isn’t reliable yet' : t.id === 'myntra' ? 'Myntra has COGS but no shipping and fulfilment rates yet, so CM1 can’t be worked out' : 'No cost data for this channel yet', spend: t.id === 'offline' || t.id === 'international' ? 'No ad spend is attributable to this channel' : 'No ad spend source for this channel yet', cm2: 'Needs ad spend or an allocation' } }
     })
-  }, [newFrame, activeTab, channelData, cogsMonthlyMap, data, shSndBySku, eboSndBySku, amzAllSndBySku, amzAdSpendMap, fkAdSpendMap, qcAdSpendMap, offSndBySku, filters.start, filters.end]) // eslint-disable-line react-hooks/exhaustive-deps -- filters ride along with channelData
+  }, [newFrame, withChannelBE, activeTab, channelData, cogsMonthlyMap, data, shSndBySku, eboSndBySku, amzAllSndBySku, amzAdSpendMap, fkAdSpendMap, qcAdSpendMap, offSndBySku, filters.start, filters.end]) // eslint-disable-line react-hooks/exhaustive-deps -- filters ride along with channelData
+  // Ads hidden pass on Overall (withChannelBE): report each channel's CM1 and CM1-covered gross ex GST (breakeven ROAS = gross ÷ CM1) and the per-product
+  // rows once, when the cost sheet and rate card are in. Renders nothing (summaryOnly).
+  const chBeSig = withChannelBE && channelKpis && cogsMonthlyMap && sndRates ? JSON.stringify(channelKpis.map(c => [c.id, c.kpi.cm1, c.kpi.cm1ExcRev, c.margins?.length])) : null
+  useEffect(() => {
+    if (!chBeSig || !onChannelBE) return
+    onChannelBE({
+      channels: Object.fromEntries(channelKpis.map(c => [c.id, { cm1: c.kpi.cm1 ?? null, cm1ExcRev: c.kpi.cm1ExcRev ?? null }])),
+      margins: channelKpis.reduce((acc, c) => { (c.margins || []).forEach(([sc, v]) => { const o = acc[sc] || (acc[sc] = { cat: v.cat, excRev: 0, cm1: 0 }); o.excRev += v.excRev || 0; o.cm1 += v.cm1 || 0 }); return acc }, {}),
+    })
+  }, [chBeSig]) // eslint-disable-line react-hooks/exhaustive-deps -- chBeSig captures every reported value
   // Overall shows every channel as a whole: a sub-view picked on D2C / Amazon / Offline must not leak into it.
   useEffect(() => {
     if (!newFrame || activeTab !== 'all') return

@@ -140,6 +140,15 @@ function setInCache(key, data) {
   cache.set(key, { data, ts: Date.now() })
 }
 
+// Ads campaigns (read-only SELECT on the ads fact table): current-period figures, previous-period spend and the product(s) / categor(ies) each campaign is
+// linked to, top 50 campaigns per platform. Used by the fast phase and by the light { adsCampaigns } request below (same SQL).
+function adsCampaignsSQL(start, end, ps, pe) {
+  return `SELECT platform, ad_type, campaign_name, spend, revenue, impressions, clicks, orders, ROUND(SAFE_DIVIDE(clicks, impressions)*100,2) AS ctr, ROUND(SAFE_DIVIDE(spend, clicks),2) AS cpc, ROUND(SAFE_DIVIDE(revenue, spend),2) AS roas, prev_spend, link_products, link_categories, n_platform FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY platform ORDER BY spend DESC) AS rn, COUNT(*) OVER (PARTITION BY platform) AS n_platform FROM (SELECT platform, ad_type, campaign_name, ROUND(SUM(IF(report_date BETWEEN '${start}' AND '${end}', spend, 0)),0) AS spend, ROUND(SUM(IF(report_date BETWEEN '${start}' AND '${end}', revenue, 0)),0) AS revenue, ROUND(SUM(IF(report_date BETWEEN '${start}' AND '${end}', impressions, 0)),0) AS impressions, ROUND(SUM(IF(report_date BETWEEN '${start}' AND '${end}', clicks, 0)),0) AS clicks, ROUND(SUM(IF(report_date BETWEEN '${start}' AND '${end}', orders, 0)),0) AS orders, ROUND(SUM(IF(report_date BETWEEN '${ps}' AND '${pe}', spend, 0)),0) AS prev_spend, STRING_AGG(DISTINCT IF(report_date BETWEEN '${start}' AND '${end}' AND target_type = 'product' AND TRIM(COALESCE(product_name, '')) != '', TRIM(product_name), NULL), '||') AS link_products, STRING_AGG(DISTINCT IF(report_date BETWEEN '${start}' AND '${end}' AND target_type = 'product' AND TRIM(COALESCE(category, '')) != '', TRIM(category), NULL), '||') AS link_categories FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN LEAST(DATE '${ps}', DATE '${start}') AND '${end}' GROUP BY platform, ad_type, campaign_name HAVING spend > 0)) WHERE rn <= 50 ORDER BY spend DESC`
+}
+function mapAdsCampaign(x) {
+  return { platform: x.platform, adType: x.ad_type, campaign: x.campaign_name, spend: parseFloat(x.spend)||0, revenue: parseFloat(x.revenue)||0, impressions: parseFloat(x.impressions)||0, clicks: parseFloat(x.clicks)||0, orders: parseFloat(x.orders)||0, ctr: parseFloat(x.ctr)||0, cpc: parseFloat(x.cpc)||0, roas: parseFloat(x.roas)||0, prevSpend: parseFloat(x.prev_spend)||0, nPlatform: parseInt(x.n_platform)||0, products: x.link_products ? String(x.link_products).split('||') : [], categories: x.link_categories ? String(x.link_categories).split('||') : [] }
+}
+
 export default async function handler(req, res) {
   const timer = requestTimer('bq')
   res.setHeader('Access-Control-Allow-Origin', '*')
@@ -170,6 +179,30 @@ export default async function handler(req, res) {
         spend: spendRows.map(x => ({ month: x.month, platform: x.platform, spend: Number(x.spend) || 0, clicks: Number(x.clicks) || 0, impressions: Number(x.impressions) || 0 })),
         sales: salesRows.map(x => ({ month: x.month, channel: x.Channel === 'Retail' ? 'EBO' : x.Channel, excRev: Number(x.exc_rev) || 0 })),
       }
+      setInCache(ck, out)
+      timer.finish(res)
+      return res.json(out)
+    } catch (e) {
+      timer.finish(res)
+      return res.status(500).json({ error: String(e.message || e).slice(0, 300) })
+    }
+  }
+
+  // Ads Campaigns table (new desktop layout): only the campaigns SELECT above, for one range, without the rest of the fast phase. Cached like adsMonthly.
+  if (req.body?.adsCampaigns) {
+    const { start: cs, end: ce } = req.body
+    const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '')
+    if (!isDate(cs) || !isDate(ce)) return res.status(400).json({ error: 'Bad start / end' })
+    const ck = `adsCampaigns|${cs}|${ce}`
+    const hit = getFromCache(ck)
+    if (hit) { timer.markCacheHit(ck); timer.finish(res); return res.json(hit) }
+    timer.markCacheMiss(ck)
+    try {
+      const n = Math.round((new Date(ce) - new Date(cs)) / 86400000) + 1
+      const cpe = new Date(cs); cpe.setDate(cpe.getDate() - 1)
+      const cps = new Date(cpe); cps.setDate(cps.getDate() - n + 1)
+      const [rows] = await getBQ().query({ query: adsCampaignsSQL(cs, ce, cps.toISOString().slice(0, 10), cpe.toISOString().slice(0, 10)) })
+      const out = { start: cs, end: ce, campaigns: rows.map(mapAdsCampaign) }
       setInCache(ck, out)
       timer.finish(res)
       return res.json(out)
@@ -1457,7 +1490,7 @@ export default async function handler(req, res) {
     adsTotals: `SELECT platform, ROUND(SUM(spend),0) AS spend, ROUND(SUM(revenue),0) AS revenue, ROUND(SUM(impressions),0) AS impressions, ROUND(SUM(clicks),0) AS clicks, ROUND(SUM(orders),0) AS orders, ROUND(SAFE_DIVIDE(SUM(clicks),SUM(impressions))*100,2) AS ctr, ROUND(SAFE_DIVIDE(SUM(spend),SUM(clicks)),2) AS cpc, ROUND(SAFE_DIVIDE(SUM(revenue),SUM(spend)),2) AS roas FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN '${start}' AND '${end}' GROUP BY platform ORDER BY spend DESC`,
     adsDaily: `SELECT CAST(report_date AS STRING) AS date, platform, ROUND(SUM(spend),0) AS spend, ROUND(SUM(revenue),0) AS revenue, ROUND(SUM(impressions),0) AS impressions, ROUND(SUM(clicks),0) AS clicks FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN '${start}' AND '${end}' GROUP BY date, platform ORDER BY date`,
     adsByAdType: `SELECT platform, ad_type, ROUND(SUM(spend),0) AS spend, ROUND(SUM(revenue),0) AS revenue, ROUND(SUM(impressions),0) AS impressions, ROUND(SUM(clicks),0) AS clicks, ROUND(SUM(orders),0) AS orders, ROUND(SAFE_DIVIDE(SUM(clicks),SUM(impressions))*100,2) AS ctr, ROUND(SAFE_DIVIDE(SUM(spend),SUM(clicks)),2) AS cpc, ROUND(SAFE_DIVIDE(SUM(revenue),SUM(spend)),2) AS roas FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN '${start}' AND '${end}' GROUP BY platform, ad_type ORDER BY platform, spend DESC`,
-    adsCampaigns: `SELECT platform, ad_type, campaign_name, spend, revenue, impressions, clicks, orders, ROUND(SAFE_DIVIDE(clicks, impressions)*100,2) AS ctr, ROUND(SAFE_DIVIDE(spend, clicks),2) AS cpc, ROUND(SAFE_DIVIDE(revenue, spend),2) AS roas, prev_spend, link_products, link_categories, n_platform FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY platform ORDER BY spend DESC) AS rn, COUNT(*) OVER (PARTITION BY platform) AS n_platform FROM (SELECT platform, ad_type, campaign_name, ROUND(SUM(IF(report_date BETWEEN '${start}' AND '${end}', spend, 0)),0) AS spend, ROUND(SUM(IF(report_date BETWEEN '${start}' AND '${end}', revenue, 0)),0) AS revenue, ROUND(SUM(IF(report_date BETWEEN '${start}' AND '${end}', impressions, 0)),0) AS impressions, ROUND(SUM(IF(report_date BETWEEN '${start}' AND '${end}', clicks, 0)),0) AS clicks, ROUND(SUM(IF(report_date BETWEEN '${start}' AND '${end}', orders, 0)),0) AS orders, ROUND(SUM(IF(report_date BETWEEN '${ps}' AND '${pe}', spend, 0)),0) AS prev_spend, STRING_AGG(DISTINCT IF(report_date BETWEEN '${start}' AND '${end}' AND target_type = 'product' AND TRIM(COALESCE(product_name, '')) != '', TRIM(product_name), NULL), '||') AS link_products, STRING_AGG(DISTINCT IF(report_date BETWEEN '${start}' AND '${end}' AND target_type = 'product' AND TRIM(COALESCE(category, '')) != '', TRIM(category), NULL), '||') AS link_categories FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN LEAST(DATE '${ps}', DATE '${start}') AND '${end}' GROUP BY platform, ad_type, campaign_name HAVING spend > 0)) WHERE rn <= 50 ORDER BY spend DESC`,
+    adsCampaigns: adsCampaignsSQL(start, end, ps, pe),
     adsByCategory: withAdsSplit(`SELECT platform, category, ROUND(SUM(spend),0) AS spend, ROUND(SUM(revenue),0) AS revenue, ROUND(SUM(impressions),0) AS impressions, ROUND(SUM(clicks),0) AS clicks, ROUND(SUM(orders),0) AS orders, ROUND(SAFE_DIVIDE(SUM(revenue),SUM(spend)),2) AS roas FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN '${start}' AND '${end}' AND category IS NOT NULL AND TRIM(category) != '' GROUP BY platform, category ORDER BY spend DESC`, start, end),
     adsBySku: withAdsSplit(`SELECT platform, category, product_name, ROUND(SUM(spend),0) AS spend, ROUND(SUM(revenue),0) AS revenue, ROUND(SUM(impressions),0) AS impressions, ROUND(SUM(clicks),0) AS clicks, ROUND(SUM(orders),0) AS orders, ROUND(SAFE_DIVIDE(SUM(revenue),SUM(spend)),2) AS roas FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN '${start}' AND '${end}' AND product_name IS NOT NULL AND TRIM(product_name) != '' GROUP BY platform, category, product_name ORDER BY spend DESC LIMIT 200`, start, end),
     // Ad platform rows have no SKU — only a free-text product_name/campaign-target string — so
@@ -4268,7 +4301,7 @@ export default async function handler(req, res) {
         adsDailyByCategory: (r.adsDailyByCategory || []).map(x => ({ date: x.date, platform: x.platform, category: x.category, subCategory: x.sub_category || null, spend: parseFloat(x.spend) || 0, impressions: parseFloat(x.impressions) || 0, clicks: parseFloat(x.clicks) || 0, orders: parseFloat(x.orders) || 0 })),
         salesDailyByCategory: (r.salesDailyByCategory || []).map(x => ({ date: x.date, platform: x.platform, category: x.category, subCategory: x.sub_category || null, revenue: parseFloat(x.revenue) || 0 })),
         byAdType: (r.adsByAdType || []).map(x => ({ platform: x.platform, adType: x.ad_type, spend: parseFloat(x.spend)||0, revenue: parseFloat(x.revenue)||0, impressions: parseFloat(x.impressions)||0, clicks: parseFloat(x.clicks)||0, orders: parseFloat(x.orders)||0, ctr: parseFloat(x.ctr)||0, cpc: parseFloat(x.cpc)||0, roas: parseFloat(x.roas)||0 })),
-        campaigns: (r.adsCampaigns || []).map(x => ({ platform: x.platform, adType: x.ad_type, campaign: x.campaign_name, spend: parseFloat(x.spend)||0, revenue: parseFloat(x.revenue)||0, impressions: parseFloat(x.impressions)||0, clicks: parseFloat(x.clicks)||0, orders: parseFloat(x.orders)||0, ctr: parseFloat(x.ctr)||0, cpc: parseFloat(x.cpc)||0, roas: parseFloat(x.roas)||0, prevSpend: parseFloat(x.prev_spend)||0, nPlatform: parseInt(x.n_platform)||0, products: x.link_products ? String(x.link_products).split('||') : [], categories: x.link_categories ? String(x.link_categories).split('||') : [] })),
+        campaigns: (r.adsCampaigns || []).map(mapAdsCampaign),
         byCategory: (r.adsByCategory || []).map(x => ({ platform: x.platform, category: x.category, spend: parseFloat(x.spend)||0, revenue: parseFloat(x.revenue)||0, impressions: parseFloat(x.impressions)||0, clicks: parseFloat(x.clicks)||0, orders: parseFloat(x.orders)||0, roas: parseFloat(x.roas)||0 })),
         bySku: (r.adsBySku || []).map(x => ({ platform: x.platform, category: x.category, sku: x.product_name, spend: parseFloat(x.spend)||0, revenue: parseFloat(x.revenue)||0, impressions: parseFloat(x.impressions)||0, clicks: parseFloat(x.clicks)||0, orders: parseFloat(x.orders)||0, roas: parseFloat(x.roas)||0 })),
         categoryBreakdown: (() => {

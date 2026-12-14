@@ -1,0 +1,424 @@
+import { useMemo, useRef, useState, useEffect } from 'react'
+import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
+import { Delta, Seg, SV2_CSS } from '../../sales/desktop/ui.jsx'
+import Info, { INFO_CSS } from '../../overview/desktop/InfoTip.jsx'
+import { fmtN, fmtBig, exportCSV } from '../../utils.js'
+import { monthlyTable, TOTAL_SALES_ROAS_INFO } from '../adsData.js'
+import { AD_TAB_ORDER, channelTableRows, d2cPlatformRows, amazonPlatformRows, chartSeries, pacingBox, beStatus, BE_COLOR, monthValue, projectLast, pctChange, channelOrders } from './adsV2Data.js'
+import { MetricChart, StackedDaily, MonthlyColumns, Spark } from './AdsCharts.jsx'
+import { chColor, money } from './adsFmt.js'
+import { ChannelsTable, WatchTable, CampaignsTable, ProductsTable } from './AdsTablesV2.jsx'
+import { PNL_V2_CSS } from '../../pnl/desktop/PnLFrameV2.jsx'
+
+const CSS = `
+.av2{--g:#1f5a3d;--mu:#76807b;--tx:#18221d;--ln:#e6ebe8;padding:18px var(--gut,24px) 40px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.av2 .mu{color:var(--mu)}.av2 .sm{font-size:11.5px}
+.av2 .sec{margin:12px 0 -4px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.av2 .sec h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.015em}.av2 .sec .s{color:var(--mu);font-size:13px}
+.av2 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);gap:24px;align-items:start}
+.av2 .hero .big{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}
+.av2 .lab{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mu);display:inline-flex;gap:6px;align-items:center}
+.av2 .bigv{font-size:40px;font-weight:800;letter-spacing:-.025em;line-height:1.05;background:none;border:0;padding:0;font-family:inherit;color:var(--tx);cursor:pointer;text-align:left}
+.av2 .bigv[aria-pressed=true]{text-decoration:underline;text-decoration-color:#1f5a3d;text-decoration-thickness:3px;text-underline-offset:6px}
+.av2 .subl{margin-top:8px;font-size:12.5px;color:var(--mu)}
+.av2 .pace{background:#f3f7f4;border-radius:16px;padding:14px 16px;font-size:12px;color:var(--mu)}
+.av2 .pace .pt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.av2 .pace .pv{font-size:22px;font-weight:800;color:var(--tx);letter-spacing:-.02em;text-transform:none}
+.av2 .pbar{position:relative;height:12px;border-radius:7px;background:#e3ece6;overflow:hidden;margin:10px 0 7px}
+.av2 .pbar i.sp{position:absolute;left:0;top:0;bottom:0;background:#1f5a3d}.av2 .pbar i.pj{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,#a9cbb7 0 3px,#e3efe8 3px 7px)}
+.av2 .pbar i.mk{position:absolute;top:-2px;bottom:-2px;width:2px;background:#18221d}
+.av2 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:22px;border-top:1px solid var(--ln);padding-top:18px}
+.av2 .kpi{padding:0 18px;border-left:1px solid var(--ln);min-width:0;background:none;border-top:0;border-right:0;border-bottom:0;text-align:left;font:inherit;color:inherit;display:block}
+.av2 .kpi:first-child{border-left:0;padding-left:2px}
+.av2 .kpi[role=button]{cursor:pointer;border-radius:0}.av2 .kpi[role=button]:hover .kv{color:#1f5a3d}
+.av2 .kpi[aria-pressed=true] .kl{color:#1f5a3d}.av2 .kpi[aria-pressed=true] .kv{text-decoration:underline;text-decoration-color:#1f5a3d;text-decoration-thickness:2px;text-underline-offset:5px}
+.av2 .kl{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mu);display:flex;gap:6px;align-items:center}
+.av2 .kv{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:6px 0 6px;white-space:nowrap}
+.av2 .ks{display:flex;gap:7px;align-items:center;font-size:12px;color:var(--mu);flex-wrap:wrap}
+.av2 .becp{font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 6px;background:#eef0ef;color:#5d6762}
+.av2 .chead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:22px 0 8px;font-size:12.5px;color:var(--mu);flex-wrap:wrap}.av2 .chead b{color:var(--tx)}
+.av2 select.inp{font:inherit;font-size:12.5px;font-weight:600;border:0;background:transparent;color:var(--tx);cursor:pointer;padding:4px 6px}
+.av2 .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin-top:8px;align-items:center}
+.av2 .legend .ln{display:inline-block;width:18px;border-top:2px solid #1f5a3d;vertical-align:middle;margin-right:6px}.av2 .legend .ln.d{border-top:2px dashed #7d8a83}
+.av2-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.av2-tip{position:absolute;z-index:5;background:#17211c;color:#fff;border-radius:10px;padding:8px 10px;font-size:12px;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.2);min-width:140px}.av2-tip .mu{color:#b9c8bf}
+.av2 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:stretch}
+@media (max-width:1180px){.av2 .two{grid-template-columns:minmax(0,1fr)}.av2 .hero{grid-template-columns:minmax(0,1fr)}.av2 .kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px}.av2 .kpi:nth-child(4){border-left:0;padding-left:2px}}
+.av2 .berow{display:grid;grid-template-columns:30px 96px minmax(0,1fr) minmax(130px,auto);gap:12px;align-items:center;padding:7px 0}
+.av2 .berow .trk{position:relative;height:12px;background:#eef1ef;border-radius:7px}.av2 .berow .trk i.bar{position:absolute;left:0;top:0;bottom:0;border-radius:7px}
+.av2 .berow .trk i.tk{position:absolute;top:-4px;bottom:-4px;width:2px;background:#18221d;border-radius:1px}.av2 .berow .trk em{position:absolute;right:-12px;top:-6px;font-style:normal;color:var(--mu);font-size:13px}
+.av2 .berow .rt{text-align:right;line-height:1.25}.av2 .berow .rt b{font-size:15px;display:block}.av2 .berow .rt span{font-size:12px;font-weight:700}
+.av2 .lg{width:24px;height:24px;border-radius:7px;display:inline-block;flex:none}
+.av2 .belegend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin-top:10px}.av2 .belegend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+.av2 .shrow{display:grid;grid-template-columns:30px 96px minmax(0,1fr) 64px;gap:12px;align-items:center;padding:7px 0}
+.av2 .shrow .pair{display:flex;flex-direction:column;gap:4px}.av2 .shrow .pair i{display:block;height:6px;border-radius:3px}
+.av2 .shrow .pv{text-align:right;line-height:1.25}.av2 .shrow .pv b{display:block;font-size:14px}.av2 .shrow .pv span{font-size:12px;color:var(--mu)}
+.av2 .tcard{padding:20px 22px}
+.av2 .tw{border:1px solid var(--ln);border-radius:14px;overflow:auto;max-width:100%}.av2 .tw.tall{max-height:560px}
+.av2 table.atbl{width:100%;border-collapse:separate;border-spacing:0;min-width:760px}
+.av2 table.atbl th{position:sticky;top:0;z-index:3;background:#f1f5f2;font-size:12px;font-weight:700;color:#3c4a42;padding:11px 10px;white-space:nowrap;text-transform:none;letter-spacing:0;border-bottom:1px solid var(--ln)}
+.av2 table.atbl td{padding:10px 10px;border-bottom:1px solid #f0f3f1;font-size:13px;vertical-align:middle}
+.av2 table.atbl .l{text-align:left}.av2 table.atbl .r{text-align:right;white-space:nowrap}
+.av2 table.atbl tbody tr:last-child td{border-bottom:0}
+.av2 table.atbl tr.clk{cursor:pointer}.av2 table.atbl tr.clk:hover td{background:#f6f9f7}
+.av2 table.atbl tfoot td{position:sticky;bottom:0;background:#eaf2ed;border-top:1px solid #d6e3db;border-bottom:0;font-size:13px;z-index:2}
+.av2 table.atbl tr.xtra td{background:#fafbfa}
+.av2 .nm{display:flex;gap:11px;align-items:center}.av2 .nm .lg{width:26px;height:26px}
+.av2 .cn{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.av2 table.camp td.l .cn,.av2 table.prod td.l .cn{max-width:100%}
+.av2 table.camp td.l,.av2 table.prod td.l{max-width:0}
+.av2 .roas{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.2}.av2 .roas small{font-size:10.5px;color:var(--mu);font-weight:500}
+.av2 .chip{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;display:inline-block;white-space:nowrap}.av2 .chip.red{background:#fbe5e2;color:#c0392b}.av2 .chip.amber{background:#fcf0dc;color:#b7791f}
+.av2 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:9px}
+.av2 .pills{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 12px}
+.av2 .pl{font:inherit;font-size:12.5px;font-weight:600;border:1px solid #e1e8e4;background:#fff;color:var(--tx);border-radius:999px;padding:5px 13px;cursor:pointer;display:inline-flex;gap:7px;align-items:center}.av2 .pl b{color:var(--mu);font-weight:600}
+.av2 .pl:hover{background:#f6f9f7}.av2 .pl.on{background:#1f5a3d;border-color:#1f5a3d;color:#fff}.av2 .pl.on b{color:#d6e6dc}
+.av2 .note{background:#f6f8f7;border:1px solid var(--ln);border-radius:10px;padding:9px 13px;font-size:12.5px;color:#3c4a42;margin:0 0 12px}
+.av2 .lk{font:inherit;font-size:12.5px;font-weight:700;color:#1f5a3d;background:none;border:0;cursor:pointer;padding:2px 0;white-space:nowrap}.av2 .lk:hover{text-decoration:underline}
+.av2 .pop{position:absolute;right:0;top:100%;margin-top:6px;background:#fff;border:1px solid var(--ln);border-radius:12px;box-shadow:0 8px 24px rgba(24,34,29,.12);padding:10px;z-index:60;text-align:left}
+.av2 .pop .pl{display:block;border:0;border-radius:0;padding:5px 4px;font-size:12.5px;font-weight:500;color:var(--tx)}.av2 .pop label{display:flex;gap:8px;align-items:center;font-size:12.5px;padding:5px 4px;cursor:pointer}
+.av2 table.watch td{padding:12px 10px}
+.av2 .mrow{display:flex;align-items:center;gap:6px}
+.av2 .banner{background:#fcf0dc;border:1px solid #efd9a8;color:#7a5a12;border-radius:12px;padding:10px 14px;font-size:12.5px}
+.av2 .status{display:flex;gap:22px;flex-wrap:wrap;font-size:12.5px;color:var(--mu);align-items:center}.av2 .status span{display:inline-flex;gap:7px;align-items:center}.av2 .status b{color:var(--tx)}
+.av2 .status i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.av2 .mt td,.av2 .mt th{white-space:nowrap}.av2 .mt .cell{display:inline-flex;gap:6px;align-items:baseline}.av2 .mt .cell small{font-size:10.5px;color:#9aa39e;font-weight:700}
+.av2 .strip{height:4px;background:#eef1ef;border-radius:3px;margin-top:5px;max-width:240px}.av2 .strip i{display:block;height:100%;background:#1f5a3d;border-radius:3px}
+.av2 .fpop{width:300px}.av2 .fpop select{width:100%;font:inherit;font-size:13px;padding:6px 8px;border:1px solid #d6e3db;border-radius:8px;margin:3px 0 10px}
+.av2 .nonote{padding:26px 22px;color:#3c4a42;font-size:13.5px;line-height:1.5}
+`
+
+export const ADS_V2_CSS = SV2_CSS + INFO_CSS + CSS
+
+// ── frame pieces ────────────────────────────────────────────────────────────────────────────────────────────────
+function StripControls({ filters, exportItems }) {
+  const [fo, setFo] = useState(false), [eo, setEo] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!fo && !eo) return
+    const on = e => { if (ref.current && !ref.current.contains(e.target)) { setFo(false); setEo(false) } }
+    document.addEventListener('mousedown', on)
+    return () => document.removeEventListener('mousedown', on)
+  }, [fo, eo])
+  const f = filters
+  return (
+    <div className="pv2-ctl" ref={ref}>
+      <div style={{ position: 'relative' }}>
+        <button type="button" className="pv2-btn" disabled={!f.enabled} aria-haspopup="true" aria-expanded={fo} title={f.enabled ? undefined : 'Filters come in the next step'} onClick={() => { setFo(o => !o); setEo(false) }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg>Filters{f.active ? ` · ${f.selCat.length + f.selSubCat.length}` : ''}
+        </button>
+        {fo && f.enabled && (
+          <div className="pop fpop av2" role="dialog" aria-label="Filters">
+            <b>Filters</b>
+            <label style={{ display: 'block', marginTop: 10 }}><span className="mu sm">Category</span>
+              <select aria-label="Category" value={f.selCat[0] || ''} onChange={e => { f.setSelCat(e.target.value ? [e.target.value] : []); f.setSelSubCat([]) }}><option value="">All</option>{f.catOptions.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+            <label style={{ display: 'block' }}><span className="mu sm">Sub-category</span>
+              <select aria-label="Sub-category" value={f.selSubCat[0] || ''} onChange={e => f.setSelSubCat(e.target.value ? [e.target.value] : [])}><option value="">All</option>{f.subCatOptions.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><button type="button" className="lk" onClick={() => { f.setSelCat([]); f.setSelSubCat([]) }}>Clear all</button><button type="button" className="btn" onClick={() => setFo(false)}>Done</button></div>
+            <p className="mu sm" style={{ margin: '10px 0 0' }}>Filters the KPIs, trend, campaigns' linked products and product tables. Clicks, orders, CTR, CPC and CAC are not available by category. Pacing and Last 6 months stay unfiltered.</p>
+          </div>
+        )}
+      </div>
+      <div style={{ position: 'relative' }}>
+        <button type="button" className="pv2-btn" aria-haspopup="menu" aria-expanded={eo} onClick={() => { setEo(o => !o); setFo(false) }}>Export ▾</button>
+        {eo && (
+          <div className="pv2-menu" role="menu">
+            {exportItems.map(it => <button key={it.label} type="button" role="menuitem" onClick={() => { setEo(false); it.onClick() }}>{it.label}</button>)}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const KpiTip = ({ t }) => <Info text={t} label="Definition" />
+
+// ── main ────────────────────────────────────────────────────────────────────────────────────────────────────────
+export default function AdsDesktopV2({ m }) {
+  const { tab, tabLabel, prevLabel } = m
+  const isOverall = !tab, isD2C = tab === 'D2C', isAmazon = tab === 'Amazon'
+  const [metric, setMetric] = useState('spend')
+  const [gran, setGran] = useState('daily')
+  const [dailyMode, setDailyMode] = useState('abs')
+  const [monthMetric, setMonthMetric] = useState('spend')
+  const campPill = useState('all'), prodPill = useState('all')
+  const filtered = m.filter.active
+
+  // orders (D1: Overall = ad channels only, D2: Sales basis)
+  const table = useMemo(() => {
+    if (isOverall) return channelTableRows({ totals: m.totals, prevTotals: m.prevTotals, netRev: m.netRev, credSpend: m.credSpend, data: m.data, be: m.channelBE, ordersReady: m.ordersReady })
+    if (isD2C) { const o = channelOrders(m.data, 'D2C'); return d2cPlatformRows({ totals: m.totals, prevTotals: m.prevTotals, shopifyRev: m.netRev.D2C, additionalSpend: m.additionalSpend, be: m.tabBE, orders: m.ordersReady ? o.cur : null, prevOrders: m.ordersReady ? o.prev : null }) }
+    if (isAmazon) return amazonPlatformRows({ byAdType: m.ads.byAdType || [] })
+    return null
+  }, [isOverall, isD2C, isAmazon, m.totals, m.prevTotals, m.netRev, m.credSpend, m.data, m.channelBE, m.ordersReady, m.additionalSpend, m.tabBE, m.ads.byAdType])
+  const ord = useMemo(() => {
+    if (filtered || !m.ordersReady) return { cur: null, prev: null }
+    if (isOverall) return { cur: table?.total.orders ?? null, prev: table?.total.prevOrders ?? null }
+    return channelOrders(m.data, tab === 'D2C' ? 'D2C' : tab)
+  }, [filtered, m.ordersReady, isOverall, table, m.data, tab])
+  const cpo = ord.cur > 0 ? m.heroSpend / ord.cur : null
+  const prevCpo = ord.prev > 0 && m.prevSpend > 0 ? m.prevSpend / ord.prev : null
+  const beTab = isOverall ? (table?.total && m.channelBEAll != null ? m.channelBEAll : null) : m.tabBE
+  const roasStatus = beStatus(m.roas, beTab)
+
+  const chart = useMemo(() => chartSeries(m.dailyArr, m.prevDaily, metric, gran, m.pendingAfter), [m.dailyArr, m.prevDaily, metric, gran, m.pendingAfter])
+  const metricName = metric === 'spend' ? 'Ad spend' : metric === 'revenue' ? 'Revenue' : 'ROAS'
+  const fmtVal = metric === 'roas' ? v => (v == null ? '—' : `${v.toFixed(2)}x`) : v => (v == null ? '—' : money(v))
+
+  // pacing + monthly
+  const mt = useMemo(() => (m.monthly?.status === 'ready' && m.monthly.data ? monthlyTable(m.monthly.data, m.monthly.win, m.series) : null), [m.monthly, m.series])
+  const pacing = useMemo(() => {
+    const p = m.pacing
+    if (!p) return null
+    const lastKey = mt && mt.months.length >= 2 ? mt.months[mt.months.length - 2].key : null
+    const lastSpend = lastKey ? mt.total[lastKey]?.spend : null
+    const lastLabel = lastKey ? mt.months[mt.months.length - 2].label : null
+    return pacingBox({ spent: p.spent, daysElapsed: p.daysElapsed, daysInMonth: p.daysInMonth, lastMonth: lastSpend, monthLabel: p.monthLabel, lastLabel })
+  }, [m.pacing, mt])
+
+  const onShow = (to, pill) => {
+    if (to === 'campaigns') campPill[1](pill); else prodPill[1](pill)
+    const el = document.getElementById(to === 'campaigns' ? 'ads-campaigns' : 'ads-products')
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  // "Is the spend working?" lines
+  const working = (() => {
+    if (!table) return null
+    const rows = table.rows.filter(r => r.spend > 0)
+    if (!rows.length) return null
+    const top = [...rows].sort((a, b) => b.spend - a.spend)[0]
+    const st = beStatus(top.roas, top.be)
+    if (isOverall) return `${top.label} takes ${top.share.toFixed(0)}% of spend for ${top.shareRev.toFixed(0)}% of sales${st.kind !== 'none' && st.pct != null ? `, and sits ${Math.abs(st.pct) < 1 ? 'right at' : `${Math.round(Math.abs(st.pct))}% ${st.pct >= 0 ? 'above' : 'below'}`} breakeven` : ''}`
+    if (isD2C) return `${top.label} takes ${top.share.toFixed(0)}% of D2C spend${rows.every(r => beStatus(r.roas, r.be).kind === beStatus(rows[0].roas, rows[0].be).kind) && beStatus(rows[0].roas, rows[0].be).pct != null ? ` · both platforms sit ${Math.round(Math.abs(beStatus(rows[0].roas, rows[0].be).pct))}% ${beStatus(rows[0].roas, rows[0].be).pct >= 0 ? 'above' : 'below'} breakeven` : ''}`
+    return `${top.label} takes ${top.share.toFixed(0)}% of Amazon ad spend`
+  })()
+  const beRows = isOverall || isD2C ? [...table.rows].filter(r => r.spend > 0 && !r.noSales).sort((a, b) => (b.roas || 0) - (a.roas || 0)) : [{ id: tab, label: tabLabel, spend: m.heroSpend, roas: m.roas, be: m.tabBE }]
+  const BE_CAP = 14
+  const shareRows = isOverall || isD2C ? [...table.rows].filter(r => r.spend > 0 && !r.noSales).sort((a, b) => b.spend - a.spend).map(r => ({ id: r.id, label: r.label, a: r.share, b: isOverall ? r.shareRev : r.rev != null && table.total.rev > 0 ? r.rev / table.total.rev * 100 : null })) : isAmazon ? table.rows.map(r => ({ id: r.id, label: r.label, a: r.share, b: null })) : (m.categoryRows || []).filter(r => r.spend > 0).slice(0, 7).map(r => ({ id: r.category, label: r.category, a: m.heroSpend > 0 ? r.spend / m.heroSpend * 100 : 0, b: m.revenue > 0 ? r.revenue / m.revenue * 100 : null }))
+  const shareTitle = isOverall ? 'Share of spend vs share of sales' : isD2C ? 'Share of spend vs share of sales' : isAmazon ? 'Share of spend by ad type' : 'Share of spend vs share of sales by category'
+  const sharePer = isOverall ? 'per channel' : isD2C ? 'per platform' : isAmazon ? 'per ad type' : 'top categories'
+
+  // exports
+  const exportItems = [
+    ...(table ? [{ label: `${isOverall ? 'Channels' : 'Platforms'} (CSV)`, onClick: () => window.__adsExportChannels?.() }] : []),
+    ...(m.hasCampaigns ? [{ label: 'Campaigns (CSV)', onClick: () => window.__adsExportCampaigns?.() }] : []),
+    { label: 'Products (CSV)', onClick: () => window.__adsExportProducts?.() },
+    { label: 'Daily spend (CSV)', onClick: () => exportCSV(m.dailyArr.map(d => ({ Date: d.date, Spend: Math.round(d.spend || 0), 'Revenue ex GST': Math.round(d.revenue || 0), ROAS: d.spend > 0 ? +(d.revenue / d.spend).toFixed(2) : '' })), `ads_daily_${(tab || 'overall').toLowerCase()}.csv`) },
+    { label: 'Full export (Excel, all sections)', onClick: () => m.exportFull?.() },
+  ]
+
+  const tabs = AD_TAB_ORDER.map(id => m.platforms.find(p => p.id === id)).filter(Boolean)
+  const rowsForStack = m.dayRows
+  const stackTotals = m.series.map(s => ({ ...s, total: rowsForStack.reduce((t, r) => t + (r.spend[s.key] || 0), 0) }))
+  const sc = m.series.map(s => ({ key: s.key, label: s.label }))
+  const cells = useMemo(() => {
+    if (!mt) return null
+    const c = {}, tot = {}
+    mt.months.forEach(mo => { c[mo.key] = {}; let ts = 0, tr = 0; mt.rows.forEach(r => { const cell = r.byMonth[mo.key]; c[mo.key][r.key] = monthMetricVal(cell, monthMetric); ts += cell?.spend || 0; tr += cell?.rev || 0 }); tot[mo.key] = monthMetric === 'spend' ? ts : monthMetric === 'revenue' ? tr : ts > 0 ? tr / ts : null })
+    return { c, tot }
+  }, [mt, monthMetric])
+  const winL = m.monthly?.win
+  const projected = useMemo(() => {
+    if (!mt || !winL || monthMetric === 'roas' || !cells) return null
+    const lastK = mt.months[mt.months.length - 1].key
+    return projectLast(cells.tot[lastK], winL)
+  }, [mt, winL, monthMetric, cells])
+  const fmtM = monthMetric === 'roas' ? v => (v == null ? '—' : `${v.toFixed(2)}x`) : money
+
+  const statusItems = [
+    { c: '#2f7a55', t: <><b>Sales &amp; P&amp;L</b> {m.salesUpdated}</> },
+    { c: m.beState === 'ready' ? '#2f7a55' : m.beState === 'none' ? '#9aa39e' : '#b8862b', t: <><b>Breakeven ROAS</b> {m.beState === 'ready' ? 'from P&L' : m.beState === 'none' ? 'not available for this tab' : 'loading from P&L…'}</> },
+    { c: '#2f7a55', t: <><b>Ads</b> {m.adsSource}</> },
+    ...(m.pendingNote ? [{ c: '#b8862b', t: <><b>Flipkart, Myntra</b> late reports</> }] : []),
+  ]
+
+  const credLike = tab === 'CRED'
+  return (
+    <div className="av2-root" style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
+      <style>{PNL_V2_CSS}{ADS_V2_CSS}</style>
+      <ScrollTabs activeKey={tab || 'All'} right={<StripControls filters={m.filter} exportItems={exportItems} />}>
+        {tabs.map(p => {
+          const allowed = !m.allowedTabs || m.allowedTabs.includes(m.keyMap[p.id])
+          const isActive = p.id === 'All' ? !tab : tab === p.id
+          return (
+            <button key={p.id} type="button" onClick={() => { if (allowed) m.setTab(p.id === 'All' ? null : p.id) }} className={`stab${isActive ? ' active' : ''}`} aria-selected={isActive} role="tab" aria-disabled={!allowed} style={!allowed ? { opacity: 0.35, cursor: 'not-allowed' } : undefined}>
+              {p.logo && <img src={p.logo} alt="" style={{ width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: 'contain', filter: p.id === 'CRED' ? 'invert(1)' : 'none' }} />}
+              {p.label}
+            </button>
+          )
+        })}
+      </ScrollTabs>
+      <div className="page-scroll" style={{ flex: 1, minHeight: 0 }}>
+        <div className="sv2 av2">
+          {m.pendingNote && (tab === 'Flipkart' || tab === 'Myntra' || isOverall || isD2C) && m.pendingNote && (tab === 'Flipkart' || tab === 'Myntra') && <div className="banner" role="note">{m.pendingNote}</div>}
+          {m.lagNote && <div className="note">{m.lagNote}</div>}
+
+          {/* Headline + KPIs + chart */}
+          <section className="card" aria-label="Headline">
+            <div className="hero">
+              <div>
+                <div className="lab">{m.heroLabel} <KpiTip t="Total ad spend in the period. D2C includes manually entered additional marketing spend; Overall adds CRED's monthly figure. ▼ spend is green: less spend." /></div>
+                <div className="big">
+                  <button type="button" className="bigv" aria-pressed={metric === 'spend'} onClick={() => setMetric('spend')} title="Chart ad spend">{money(m.heroSpend)}</button>
+                  <Delta value={pctChange(m.heroSpend, m.prevSpend)} lowerIsBetter />
+                </div>
+                <div className="subl">{money(m.revenue)} {m.revLabel} · <b style={{ color: '#18221d' }}>{m.roas > 0 ? `${m.roas.toFixed(2)}x` : '—'}</b> total-sales ROAS · {m.prevSpend > 0 ? `${money(m.prevSpend)} in ${prevLabel}` : `no spend in ${prevLabel}`}</div>
+              </div>
+              {pacing && (
+                <div className="pace" aria-label="Month pacing">
+                  <div className="pt"><span>{pacing.monthLabel} pacing <Info text="Projection = spend so far ÷ days elapsed × days in the month. There is no budget source in the data, so this is a run-rate, not budget pacing." label="Pacing" /></span><span className="pv">{money(pacing.projected)}</span></div>
+                  <div className="pbar"><i className="sp" style={{ width: `${Math.min(100, pacing.spent / Math.max(pacing.projected, pacing.lastMonth || 0) * 100)}%` }} /><i className="pj" style={{ left: `${Math.min(100, pacing.spent / Math.max(pacing.projected, pacing.lastMonth || 0) * 100)}%`, width: `${Math.max(0, (pacing.projected - pacing.spent) / Math.max(pacing.projected, pacing.lastMonth || 0) * 100)}%` }} />{pacing.lastMonth && <i className="mk" style={{ left: `${Math.min(99.5, pacing.lastMonth / Math.max(pacing.projected, pacing.lastMonth) * 100)}%` }} title={`${pacing.lastLabel} total`} />}</div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{money(pacing.spent)} spent · {pacing.daysElapsed} of {pacing.daysInMonth} days</span>{pacing.lastMonth && <span>{pacing.lastLabel} {money(pacing.lastMonth)}</span>}</div>
+                  <div style={{ marginTop: 6 }}>Run rate <b style={{ color: '#18221d' }}>{money(pacing.run)}/day</b> · on track for {money(pacing.projected)}{pacing.vsLast != null && <>, <Delta value={pacing.vsLast} lowerIsBetter /> vs {pacing.lastLabel}</>}</div>
+                </div>
+              )}
+            </div>
+
+            <div className="kpis">
+              <div role="button" tabIndex={0} className="kpi" aria-pressed={metric === 'revenue'} onClick={() => setMetric('revenue')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMetric('revenue') } }}>
+                <div className="kl">Revenue ex GST <KpiTip t={TOTAL_SALES_ROAS_INFO + (isD2C ? ' D2C = Shopify sales, including International.' : '')} /></div>
+                <div className="kv">{money(m.revenue)}</div>
+                <div className="ks"><Delta value={pctChange(m.revenue, m.prevRevenue)} /> <span>was {money(m.prevRevenue)}</span></div>
+              </div>
+              <div role="button" tabIndex={0} className="kpi" aria-pressed={metric === 'roas'} onClick={() => setMetric('roas')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMetric('roas') } }}>
+                <div className="kl">ROAS <KpiTip t={`${TOTAL_SALES_ROAS_INFO} BE = breakeven ROAS from P&L (gross ex GST ÷ CM1): the ROAS at which profit after ads is zero.`} /></div>
+                <div className="kv">{m.roas > 0 ? `${m.roas.toFixed(2)}x` : '—'}</div>
+                <div className="ks"><Delta value={pctChange(m.roas, m.prevRoas)} />{beTab != null && beTab !== Infinity ? <span className="becp" style={{ color: BE_COLOR[roasStatus.kind] }}>BE {beTab.toFixed(2)}x</span> : <span>was {m.prevRoas > 0 ? `${m.prevRoas.toFixed(2)}x` : '—'}</span>}</div>
+              </div>
+              <div className="kpi">
+                <div className="kl">Orders <KpiTip t={filtered ? 'Not available by category.' : isOverall ? 'Orders of the ad channels only (EBO and offline are left out). Vendor Central and quick commerce report units, counted as orders. Same figure as the Sales page per channel.' : 'Same order count as the Sales page for this channel (Amazon: Seller Central orders + Vendor Central units, Flipkart: with its estimated days, quick commerce: units).'} /></div>
+                <div className="kv">{filtered || ord.cur == null ? '—' : fmtN(Math.round(ord.cur))}</div>
+                <div className="ks">{filtered ? <span>not by category</span> : <><Delta value={pctChange(ord.cur, ord.prev)} /> <span>{isOverall ? 'ad channels only' : isD2C ? 'Shopify orders' : 'orders'}</span></>}</div>
+              </div>
+              {isD2C ? (
+                <div className="kpi">
+                  <div className="kl">CAC <KpiTip t={`Meta + Google spend + additional spend ÷ new customers (first Shopify order in the period). No previous new-customer count exists, so no ▲/▼.${filtered ? ' Not filtered by category.' : ''}`} /></div>
+                  <div className="kv">{m.cac > 0 ? `₹${Math.round(m.cac).toLocaleString('en-IN')}` : '—'}</div>
+                  <div className="ks"><span className="becp">—</span> <span>{fmtN(m.newCustomers)} new customers{filtered ? ' (unfiltered)' : ''}</span></div>
+                </div>
+              ) : (
+                <div className="kpi">
+                  <div className="kl">Cost / order <KpiTip t={filtered ? 'Not available by category.' : 'Ad spend ÷ orders.'} /></div>
+                  <div className="kv">{filtered || cpo == null ? '—' : money(cpo)}</div>
+                  <div className="ks">{filtered ? <span>not by category</span> : <><Delta value={pctChange(cpo, prevCpo)} lowerIsBetter /> <span>spend ÷ orders</span></>}</div>
+                </div>
+              )}
+              <div className="kpi">
+                <div className="kl">CTR <KpiTip t={filtered ? 'Not available by category.' : 'Clicks ÷ impressions.'} /></div>
+                <div className="kv">{filtered || !(m.impressions > 0) ? '—' : `${m.ctr.toFixed(2)}%`}</div>
+                <div className="ks">{filtered ? <span>not by category</span> : <><Delta value={pctChange(m.ctr, m.prevCtr)} /> <span>{fmtBig(m.clicks)} clicks</span></>}</div>
+              </div>
+              <div className="kpi">
+                <div className="kl">CPC <KpiTip t={filtered ? 'Not available by category.' : 'Spend ÷ clicks. CPM = cost per 1,000 impressions.'} /></div>
+                <div className="kv">{filtered || !(m.clicks > 0) ? '—' : `₹${m.cpc.toFixed(2)}`}</div>
+                <div className="ks">{filtered ? <span>not by category</span> : <><Delta value={pctChange(m.cpc, m.prevCpc)} lowerIsBetter /> <span>CPM {m.cpm > 0 ? `₹${Math.round(m.cpm)}` : '—'}</span></>}</div>
+              </div>
+            </div>
+
+            <div className="chead">
+              <span>Charting <b>{metricName}</b> · click Ad spend, Revenue or ROAS above to chart it instead{metric !== 'spend' ? ' · previous period is shown for spend only' : ''}</span>
+              <select className="inp" aria-label="Chart period" value={gran} onChange={e => setGran(e.target.value)}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select>
+            </div>
+            <MetricChart points={chart.points} hi={chart.hi} lo={chart.lo} metric={metric} fmtValue={fmtVal} />
+            <div className="legend">
+              <span><i className="ln" />{m.start.slice(8)}–{m.end.slice(8)} {rangeMon(m.start, m.end)}</span>{chart.points.some(p => p.prev != null) && <span><i className="ln d" />{prevLabel}</span>}
+              {metric !== 'roas' && chart.hi != null && <span style={{ marginLeft: 'auto' }}><i className="av2-dot" style={{ background: '#16452f' }} />highest-{metric === 'spend' ? 'spend' : 'revenue'} {gran === 'daily' ? 'day' : gran === 'weekly' ? 'week' : 'month'}</span>}
+              {metric !== 'roas' && chart.lo != null && chart.points.length > 2 && <span><i className="av2-dot" style={{ background: '#6f9d83' }} />lowest</span>}
+            </div>
+            {m.pendingNote && (tab === 'Flipkart' || tab === 'Myntra') && chart.points.some(p => p.pending) && <p className="foot">◌ {m.pendingNote.replace(/^◌ /, '')}</p>}
+          </section>
+
+          {/* Is the spend working? */}
+          <div className="sec"><h2>Is the spend working?</h2>{working && <span className="s">{working}</span>}</div>
+          <div className="two">
+            <section className="card" aria-label="ROAS vs breakeven">
+              <div className="ct"><div><h3>ROAS vs breakeven <Info text="Breakeven = the ROAS at which profit after ads is zero (gross ex GST ÷ CM1, from P&L). The black tick marks it. Bars are capped at 14x." label="Breakeven" /></h3> <span className="s">tick = breakeven ROAS</span></div></div>
+              {beRows.map(r => {
+                const st = beStatus(r.roas, r.be)
+                const w = Math.min(100, (r.roas || 0) / BE_CAP * 100)
+                return (
+                  <div className="berow" key={r.id}>
+                    <span className="lg" style={{ background: chColor(r.id) }} /><b>{r.label}</b>
+                    <div className="trk"><i className="bar" style={{ width: `${w}%`, background: BE_COLOR[st.kind] }} />{r.be != null && r.be !== Infinity && <i className="tk" style={{ left: `${Math.min(99, r.be / BE_CAP * 100)}%` }} />}{(r.roas || 0) > BE_CAP && <em>›</em>}</div>
+                    <div className="rt"><b>{r.roas > 0 ? `${r.roas.toFixed(2)}x` : '—'}</b><span style={{ color: BE_COLOR[st.kind] }}>{st.kind === 'none' ? (r.roas > 0 ? (r.be === undefined || r.be === null ? (m.beState === 'loading' && !(['Myntra', 'CRED'].includes(r.id)) ? 'loading breakeven…' : `no breakeven${['Myntra', 'CRED'].includes(r.id) ? ' (no P&L CM1)' : ''}`) : '') : '') : st.label}</span></div>
+                  </div>
+                )
+              })}
+              <div className="belegend"><span><i style={{ background: BE_COLOR.good }} />15%+ above</span><span><i style={{ background: BE_COLOR.warn }} />0–15% above</span><span><i style={{ background: BE_COLOR.bad }} />below breakeven</span><span><i style={{ background: BE_COLOR.none }} />no breakeven</span></div>
+            </section>
+            <section className="card" aria-label={shareTitle}>
+              <div className="ct"><div><h3>{shareTitle}</h3> <span className="s">{sharePer}</span></div></div>
+              {shareRows.some(r => r.b != null) && <div className="belegend" style={{ marginTop: 0, marginBottom: 6 }}><span><i style={{ background: '#1f5a3d' }} />spend</span><span><i style={{ background: '#a8c9b3' }} />sales</span></div>}
+              {shareRows.map(r => (
+                <div className="shrow" key={r.id}>
+                  <span className="lg" style={{ background: chColor(r.id) }} /><b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.label}>{r.label}</b>
+                  <div className="pair"><i style={{ width: `${Math.max(1, Math.min(100, r.a))}%`, background: '#1f5a3d' }} />{r.b != null && <i style={{ width: `${Math.max(1, Math.min(100, r.b))}%`, background: '#a8c9b3' }} />}</div>
+                  <div className="pv"><b>{r.a.toFixed(1)}%</b>{r.b != null && <span>{r.b.toFixed(1)}%</span>}</div>
+                </div>
+              ))}
+              <p className="foot">{isAmazon ? 'Amazon does not split sales by ad type, so only spend is shown.' : 'A channel with a bigger spend bar than sales bar is costing more than its share'}</p>
+            </section>
+          </div>
+          {table && (
+            <ChannelsTable title={isOverall ? 'Channels' : 'Platforms'} subtitle={isOverall ? 'every number per channel · click a row to open it' : isD2C ? 'Meta, Google and manual marketing spend · sales split by each day’s spend share' : 'Sponsored Products, Brands and Display'}
+              kind={isOverall ? 'Channel' : 'Platform'} rows={table.rows} total={table.total} onOpen={isOverall ? id => m.setTab(id) : null}
+              ordersInfo={isOverall ? 'Ad channels only. Vendor Central and quick commerce report units, counted as orders.' : null}
+              notes={isOverall ? ['Revenue = total channel sales ex GST, so ROAS is total-sales ROAS (same as P&L)', 'BE = breakeven from P&L', 'CRED spend is one monthly manual figure'] : isD2C ? ['Shopify sales are split between Meta and Google by each day’s spend share, so both show the same ROAS', 'Additional spend = manual marketing entries'] : ['Amazon reports no total sales per ad type: revenue, ROAS and orders are only available for the channel as a whole']} />
+          )}
+
+          {!credLike && <WatchTable watch={m.watch} prevLabel={prevLabel} onShow={onShow} rulesLines={m.watch?.rulesLines || []} unattributed={m.unattributed} />}
+
+          <div className="sec"><h2>What is the spend buying?</h2><span className="s">campaigns and the products they push</span></div>
+          {m.hasCampaigns && <CampaignsTable campaigns={m.campaigns} status={m.campaignsStatus} tabLabel={tabLabel} platforms={m.campaignPlatforms} productRows={m.productRows} beByProd={m.beByProd} flagsByKey={m.watch?.flagsByKey || {}} prevByProd={m.prevByProd} prevLabel={prevLabel} tabSpend={m.heroSpend} pillRef={campPill} filtered={filtered} hasLink />}
+          <ProductsTable tabLabel={tabLabel} productRows={m.productRows} categoryRows={m.categoryRows} extraRows={m.extraRows} unattributed={m.unattributed} totalSpend={m.totalSpendForShare} beByProd={m.beByProd} flagsByKey={m.watch?.flagsByKey || {}} prevByProd={m.prevByProd} prevByCat={m.prevByCat} prevLabel={prevLabel} pillRef={prodPill} filtered={filtered} />
+
+          {/* Over time */}
+          <div className="sec"><h2>Over time</h2></div>
+          <section className="card" aria-label="Daily spend by channel">
+            <div className="ct"><div><h3>Daily spend by {isOverall ? 'channel' : isD2C ? 'platform' : 'day'}</h3> <span className="s">stacked · hover a bar for each {isOverall ? 'channel' : 'platform'}'s spend</span></div>
+              <Seg value={dailyMode} onChange={setDailyMode} options={[['abs', '₹ stacked'], ['share', 'Share %']]} label="Daily spend view" /></div>
+            <StackedDaily rows={rowsForStack} series={sc} mode={dailyMode} />
+            <div className="legend">{stackTotals.map(s => <span key={s.key}><i className="av2-dot" style={{ background: chColor(s.key) }} />{s.label} <b style={{ color: '#18221d' }}>{money(s.total)}</b></span>)}</div>
+            {m.pendingNote && <p className="foot">◌ {m.pendingNote.replace(/^◌ /, '')}</p>}
+          </section>
+          <section className="card" aria-label="Last 6 months">
+            <div className="ct"><div><h3>Last 6 months</h3> <span className="s">{monthMetric === 'spend' ? 'ad spend' : monthMetric === 'revenue' ? 'revenue ex GST' : 'total-sales ROAS'} per month{isOverall ? ' by channel' : ''} · fixed months, not the date picker{filtered ? ' · not filtered by category' : ''}</span></div>
+              <Seg value={monthMetric} onChange={setMonthMetric} options={[['spend', 'Spend'], ['revenue', 'Revenue'], ['roas', 'ROAS']]} label="Monthly metric" /></div>
+            {!mt || !cells ? <p className="empty">{m.monthly?.status === 'error' ? 'The monthly figures could not be loaded.' : 'Loading the last 6 months…'}</p> : (
+              <>
+                <MonthlyColumns months={mt.months} series={monthMetric === 'roas' ? [{ key: 'all' }] : mt.rows.map(r => ({ key: r.key }))} cells={cells.c} totals={cells.tot} projectedTotal={projected} fmtValue={fmtM} isRatio={monthMetric === 'roas'}
+                  labels={Object.fromEntries(mt.months.map((mo, i) => [mo.key, i === mt.months.length - 1 && mo.partial ? `${mo.label} (so far)` : mo.label]))} />
+                {monthMetric !== 'roas' && mt.rows.length > 1 && <div className="legend">{mt.rows.map(r => <span key={r.key}><i className="av2-dot" style={{ background: chColor(r.key) }} />{r.label}</span>)}{projected && <span><i className="av2-dot" style={{ background: '#a9cbb7' }} />{mt.months[mt.months.length - 1].label} projected</span>}</div>}
+                <div className="tw" style={{ marginTop: 14 }}>
+                  <table className="atbl mt" style={{ minWidth: 700 }}>
+                    <thead><tr><th className="l">{isOverall ? 'Channel' : 'Series'}</th>{mt.months.map((mo, i) => <th key={mo.key} className="r">{i === mt.months.length - 1 && mo.partial ? `${mo.label} (so far)` : mo.label}</th>)}<th className="r">Trend</th></tr></thead>
+                    <tbody>
+                      {mt.rows.map(r => {
+                        const vals = mt.months.map(mo => monthMetricVal(r.byMonth[mo.key], monthMetric))
+                        return (
+                          <tr key={r.key}><td className="l"><div className="nm"><span className="lg" style={{ background: chColor(r.key) }} /><b>{r.label}</b></div></td>
+                            {vals.map((v, i) => { const d = i > 0 ? pctChange(v, vals[i - 1]) : null; return <td key={i} className="r"><span className="cell">{d != null && Math.abs(d) >= 0.5 && monthMetric !== 'roas' ? <small>{d > 0 ? '▲' : '▼'}{Math.abs(d).toFixed(0)}%</small> : null}{fmtM(v)}</span></td> })}
+                            <td className="r"><Spark values={vals} mark /></td></tr>
+                        )
+                      })}
+                    </tbody>
+                    <tfoot><tr className="tot"><td className="l"><b>Total</b></td>{mt.months.map(mo => <td key={mo.key} className="r b">{fmtM(cells.tot[mo.key])}</td>)}<td /></tr></tfoot>
+                  </table>
+                </div>
+                <p className="foot">{mt.months[mt.months.length - 1].partial ? `${mt.months[mt.months.length - 1].label} = ${mt.months[mt.months.length - 1].partial} so far${projected ? ' (solid) + projected at today’s run rate (hatched)' : ''} · ` : ''}▲/▼ vs the month before</p>
+              </>
+            )}
+          </section>
+
+          <section className="card" aria-label="Data status">
+            <div className="status">{statusItems.map((s, i) => <span key={i}><i style={{ background: s.c }} />{s.t}</span>)}</div>
+            <p className="foot" style={{ textAlign: 'right' }}>Hover ⓘ for definitions · ▲/▼ compare with {prevLabel} · rule bars from the approved P&amp;L targets</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const rangeMon = (s, e) => (s.slice(5, 7) === e.slice(5, 7) ? MONS[+s.slice(5, 7) - 1] : `${MONS[+s.slice(5, 7) - 1]}–${MONS[+e.slice(5, 7) - 1]}`)
+const monthMetricVal = (cell, metric) => monthValue(cell, metric)

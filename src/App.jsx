@@ -69,6 +69,8 @@ import { buildNavModel } from './shell/navModel.js'
 import { pathForNav } from './shell/navPaths.js'
 import { useSalesPrev } from './overview/desktop/useSalesPrev.js'
 import ScrollTabs from './sales/desktop/ScrollTabs.jsx'
+import AdsDesktopV2 from './ads/desktop/AdsDesktopV2.jsx'
+import { breakevenOf, PNL_ID, ADS_V2_TABS, AD_CHANNELS } from './ads/desktop/adsV2Data.js'
 import SalesOverallV2 from './sales/desktop/SalesOverallV2.jsx'
 import ReturnAnalysisV2 from './sales/desktop/ReturnAnalysisV2.jsx'
 import ChannelTabV2 from './sales/desktop/ChannelTabV2.jsx'
@@ -96,6 +98,7 @@ import { paybackMargin, paybackMonthsOf as paybackMonthsOfShared, ltvCacOnMargin
 import AdsLaptopSections from './ads/AdsSections.jsx'
 import AdsMobileView from './ads/AdsMobileView.jsx'
 import { useAdsMonthly } from './ads/useAdsMonthly.js'
+import { useAdsCampaigns } from './ads/useAdsCampaigns.js'
 import { seriesFor, buildDailyByChannel, computeAdsRules, OVERALL_CHANNELS, TOTAL_SALES_ROAS_INFO } from './ads/adsData.js'
 import { SalesFilterButton } from './sales/SalesFilters.jsx'
 import { InvFilterButton } from './inventory/mobile/InvFilters.jsx'
@@ -12003,7 +12006,7 @@ function AdsMobCatDropdown({ catOptions, subCatOptions, selCat, selSubCat, setSe
 }
 
 const ADS_KEY_MAP = { 'All': 'ads:all', 'D2C': 'ads:d2c', 'Amazon': 'ads:amazon', 'Blinkit': 'ads:blinkit', 'Zepto': 'ads:zepto', 'Instamart': 'ads:instamart', 'Flipkart': 'ads:flipkart', 'Myntra': 'ads:myntra', 'CRED': 'ads:cred' }
-function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }) {
+function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, desktopV2 = false, chMapLive = false, adsFromCache = false }) {
   const allowedAdsPlatforms = ADS_PLATFORMS.filter(p => !allowedTabs || allowedTabs.includes(ADS_KEY_MAP[p.id]))
   const isMob = useIsMobile()
   const ads = data.ads || {}
@@ -12044,6 +12047,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
   // Ads Phase 2: watchlist rule filtering the By product table; the last-6-months data (session-cached)
   const [adsFlagRule, setAdsFlagRule] = useState(null)
   const [adsMargins, setAdsMargins] = useState(null) // { key: tab|range, margins } from the hidden P&L probe
+  const [adsChBE, setAdsChBE] = useState(null) // new layout, Overall: { key: range, channels, margins } from the hidden Overall P&L pass
   // Staged /api/bq loading: the daily-by-channel revenue, watchlist and category / product spend
   // read the ads_detail group (or the ads-data.json cache); the hidden P&L probe below reads
   // pnl_margin (or pnl_detail, when P&L already loaded it) — each waits for its own group
@@ -12051,6 +12055,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
   const adsDetailReady = useDetailReady('ads_detail')
   const adsPnlReady = useDetailReady('pnl_margin')
   const adsMonthly = useAdsMonthly(selPlatform !== 'CRED')
+  const adsCampaignsState = useAdsCampaigns(filters.start, filters.end, desktopV2 && selPlatform !== 'CRED')
   const adsBp = useBreakpoint()
   const adsMobileLayout = adsBp.width < 1024 || adsBp.isPhoneLandscape
 
@@ -12446,6 +12451,76 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
             overview={overview} amazonSplit={amazonSplit} unattributed={adsUnattributed} totalSpend={totalSpend}
             catRows={catRowsM} prodRows={[...adsProductRows, ...adsExtraRows.map(r2 => ({ ...r2, subCategory: r2.label }))]} beRoas={adsBeRoas} pendingNote={adsPendingNote} />
         </div>
+      </div>
+    )
+  }
+
+  // ── New desktop layout (behind the admin switch): the same numbers computed above, a new frame (src/ads/desktop) ──
+  if (desktopV2 && !adsMobileLayout && ADS_V2_TABS.includes(selPlatform || 'All')) {
+    const tabId = selPlatform || 'All'
+    const tabLabel = ADS_PLATFORMS.find(p => p.id === tabId)?.label || 'Overall'
+    const heroSpend = isD2C ? (isCatFiltered ? totalSpend : totalSpend + (additionalSpend || 0)) : totalSpend
+    const plats = !selPlatform ? null : isD2C ? d2cPlatforms : [selPlatform]
+    const prevDailyTab = ads.prevDaily ? ads.prevDaily.filter(d => !plats || plats.includes(d.platform)) : null
+    // breakeven ROAS: a channel tab reads its own P&L pass (per product); Overall reads the one hidden Overall pass (per channel and product)
+    const sumBE = margins => { const v = Object.values(margins || {}); const cm1 = v.reduce((t, x) => t + (x.cm1 || 0), 0), ex = v.reduce((t, x) => t + (x.excRev || 0), 0); return v.length ? breakevenOf(cm1, ex) : null }
+    const chBeReady = adsChBE && adsChBE.key === `${filters.start}|${filters.end}`
+    const channelBE = {}
+    AD_CHANNELS.forEach(c => { const id = PNL_ID[c.id]; const x = chBeReady ? adsChBE.channels?.[id] : null; channelBE[c.id] = x ? breakevenOf(x.cm1, x.cm1ExcRev) : null })
+    const tabBE = selPlatform ? (adsPnlTab && adsMargins?.key === adsProbeKey && adsMargins.margins ? sumBE(adsMargins.margins) : null) : null
+    const overallBeByProd = chBeReady ? Object.fromEntries(Object.entries(adsChBE.margins || {}).map(([sc, v]) => [sc, v.cm1 > 0 ? v.excRev / v.cm1 : Infinity])) : null
+    const beByProd = selPlatform ? adsBeRoas : overallBeByProd
+    const v2Watch = selPlatform === 'CRED' ? null : (selPlatform ? adsWatch : computeAdsRules({
+      rows: adsProductRows, prevByProd: adsPrevByProd, beRoasByProd: overallBeByProd, unattributed: adsUnattributed, totalSpend,
+      cpc: totalClicks > 0 ? totalSpend / totalClicks : null, prevCpc: prevClicks > 0 ? prevSpend / prevClicks : null, channel: tabLabel, fmt,
+    }))
+    const prevByCat = (() => {
+      if (!ads.prevAdsDailyByCategory) return null
+      const salesCh = !selPlatform ? null : isD2C ? ['Shopify'] : [selPlatform]
+      const o = {}
+      ads.prevAdsDailyByCategory.filter(x => x.category && (!plats || plats.includes(x.platform))).forEach(x => { const r = o[x.category] || (o[x.category] = { spend: 0, revenue: 0 }); r.spend += x.spend || 0 })
+      ;(ads.prevSalesDailyByCategory || []).filter(x => x.category && (!salesCh || salesCh.includes(x.platform))).forEach(x => { const r = o[x.category] || (o[x.category] = { spend: 0, revenue: 0 }); r.revenue += x.revenue || 0 })
+      return o
+    })()
+    const pv = prevRange(filters.start, filters.end)
+    const lastAdsDate = dailyArr.length ? dailyArr[dailyArr.length - 1].date : null
+    const probeNode = (
+      <>
+        {!selPlatform && data && adsPnlReady && (
+          <PnLPage data={data} filters={filters} activeTab="all" setActiveTab={() => {}} amzChannelView="all" setAmzChannelView={() => {}}
+            offlineSub="all" setOfflineSub={() => {}} d2cSubCh="all" setD2cSubCh={() => {}} summaryOnly withChannelBE
+            onChannelBE={v => setAdsChBE({ key: `${filters.start}|${filters.end}`, ...v })} />
+        )}
+        {adsPnlTab && data && adsPnlReady && (
+          <PnLPage data={data} filters={filters} activeTab={adsPnlTab} setActiveTab={() => {}} amzChannelView="all" setAmzChannelView={() => {}}
+            offlineSub="all" setOfflineSub={() => {}} d2cSubCh="all" setD2cSubCh={() => {}} summaryOnly withMargins
+            onSummary={sm => setAdsMargins({ key: adsProbeKey, margins: sm.margins })} />
+        )}
+      </>
+    )
+    const beState = selPlatform === 'Myntra' || selPlatform === 'CRED' ? 'none' : (selPlatform ? (adsBeRoas ? 'ready' : 'loading') : (chBeReady ? 'ready' : 'loading'))
+    const v2 = {
+      tab: selPlatform, tabLabel, platforms: ADS_PLATFORMS, keyMap: ADS_KEY_MAP, allowedTabs, setTab: setSelPlatform,
+      start: filters.start, end: filters.end, prevLabel: pv ? fmtDateRangeHuman(pv.start, pv.end, { withYear: false }) : 'the previous period',
+      ads, data, ordersReady: chMapLive, totals, prevTotals, netRev: platformNetRev, credSpend: credAdditionalSpend, additionalSpend: isD2C ? additionalSpend : null,
+      heroLabel: !selPlatform ? 'Total ad spend' : isD2C ? 'D2C ad spend (Meta + Google)' : `${tabLabel} ad spend`, revLabel: isD2C ? 'Shopify sales ex GST' : 'sales ex GST',
+      heroSpend, prevSpend, revenue: totalRevenue, prevRevenue, roas: overallRoas, prevRoas, clicks: totalClicks, prevClicks, impressions: totalImpressions, prevImpressions,
+      ctr: overallCtr, prevCtr, cpc: overallCpc, prevCpc, cpm: overallCpm, cac, newCustomers: shopifyNewCustomers,
+      dailyArr, prevDaily: prevDailyTab, pendingAfter: selPlatform === 'Flipkart' || selPlatform === 'Myntra' ? adsPendingAfter[selPlatform] : null,
+      pacing: adsPacing, series: adsSeries, dayRows: adsDayRows, pendingNote: adsPendingNote, monthly: adsMonthly,
+      channelBE, channelBEAll: null, tabBE, beByProd, beState,
+      watch: v2Watch, productRows: adsProductRows, categoryRows: (adsDetail.categoryRows || []).filter(r => r.category !== 'Unattributed'), extraRows: adsExtraRows,
+      unattributed: adsUnattributed, totalSpendForShare: totalSpend, prevByProd: adsPrevByProd, prevByCat,
+      hasCampaigns: selPlatform !== 'CRED', campaignPlatforms: plats, campaigns: adsCampaignsState.campaigns, campaignsStatus: adsCampaignsState.status,
+      lagNote: ['Blinkit', 'Zepto', 'Instamart'].includes(selPlatform) ? `${tabLabel}'s ad report can arrive about a day late, so the latest day's spend may still change.` : null,
+      filter: { enabled: false, active: isCatFiltered, selCat, selSubCat, setSelCat, setSelSubCat, catOptions: trendCatOptions, subCatOptions: trendSubCatOptions },
+      salesUpdated: data?.asOf ? `updated ${fmtUpdated(data.asOf)}` : 'loading…', adsSource: adsFromCache ? `from the hourly ads file${lastAdsDate ? ` (to ${fmtDateRangeHuman(lastAdsDate, lastAdsDate, { withYear: false })})` : ''}` : 'read live from BigQuery',
+      exportFull: null,
+    }
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
+        {probeNode}
+        <AdsDesktopV2 key={tabId} m={v2} />
       </div>
     )
   }
@@ -21958,7 +22033,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     defaults: { sales: defaultSalesTab, pnl: defaultPnlTab, ads: defaultAdsPlatform },
     badges: { inventory: (invSnapshotData?.summary?.criticalLowCount || 0) > 0 ? { text: String(invSnapshotData.summary.criticalLowCount) } : null },
   })
-  const showDesktopHeader = newShell && (page === 'overview' || page === 'sales' || (page === 'pnl' && pnlActiveTab !== 'product-cost'))
+  const showDesktopHeader = newShell && (page === 'overview' || page === 'sales' || page === 'ads' || (page === 'pnl' && pnlActiveTab !== 'product-cost'))
 
   const onRefreshMain = () =>  { resetCogsFailures(); const { start, end, category, subCategory, sku, subChannel, voucher, region, tier, state, city, country } = filters; const e = {}; if (category?.length) e.category = category.join(','); if (subCategory?.length) e.subCategory = subCategory.join(','); if (sku?.length) e.sku = sku.join(','); if (subChannel) e.subChannel = subChannel; if (voucher) e.voucher = voucher; if (region?.length) e.region = region.join(','); if (tier?.length) e.tier = tier.join(','); if (state?.length) e.state = state.join(','); if (city) e.city = city; if (country) e.country = country; fetchData(start, end, e, false, true) }
 
@@ -21968,7 +22043,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         pnlSub={page === 'pnl' ? pnlActiveTab : null} canProductCost={canProductCost} onPnlSub={id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab)} />}
       <div className="app-main">
         {showDesktopHeader ? (
-          <DesktopHeaderV2 title={page === 'sales' ? 'Sales' : page === 'pnl' ? 'P&L' : 'Overview'} asOf={data?.asOf} prev={prevRange(filters.start, filters.end)} onRefresh={onRefreshMain} loading={loading}
+          <DesktopHeaderV2 title={page === 'sales' ? 'Sales' : page === 'pnl' ? 'P&L' : page === 'ads' ? 'Ads' : 'Overview'} asOf={data?.asOf} prev={prevRange(filters.start, filters.end)} onRefresh={onRefreshMain} loading={loading}
             datePicker={<DateRangePicker filters={filters} setFilters={setFilters} humanLabel />}
             bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
         ) : <Topnav logCostCtrl={logCostCtrl} cnCtrl={cnCtrl} pcCtrl={pcCtrl} allowedTabs={allowedTabs} salesMenu={salesMenu} goToSalesSub={goToSalesSub} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} logisticsFilterUI={logisticsFilterUI} page={page} setPage={setPage} customerTab={customerTab} setCustomerTab={setCustomerTab} onCustRefresh={() => setCustRefresh(t => t + 1)} csRange={csRange} setCsRange={setCsRange} csExport={csExport} onCsRefresh={() => setCsRefresh(t => t + 1)} invTab={invTab} setInvTab={setInvTab} combinedAlerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} lFilters={lFilters} setLFilters={setLFilters} logisticsFilterOpts={logisticsFilterOpts} costFilters={costFilters} setCostFilters={setCostFilters} onRefresh={onRefreshMain} loading={loading} filters={filters} setFilters={setFilters} rawRows={rawRows} inventoryDateControl={inventoryDateControl} salesActiveTab={activeTab} setSalesActiveTab={setActiveTab} salesData={data} salesChannelView={salesChannelView} setSalesChannelView={setSalesChannelView} salesOfflineSub={salesOfflineSub} setSalesOfflineSub={setSalesOfflineSub} adsSelPlatform={adsSelPlatform} setAdsSelPlatform={setAdsSelPlatform} pnlActiveTab={pnlActiveTab} setPnlActiveTab={setPnlActiveTab} pnlAmzView={pnlAmzView} setPnlAmzView={setPnlAmzView} pnlOfflineSub={pnlOfflineSub} setPnlOfflineSub={setPnlOfflineSub} pnlD2cSubCh={pnlD2cSubCh} setPnlD2cSubCh={setPnlD2cSubCh} isAdmin={!!profile?.is_admin} canProductCost={canProductCost} alertsComputedAt={alertsComputedAt} onAlertNav={navAlert} userId={session?.user?.id} targetAlerts={targetAlerts} targetsAt={targetsAt} forceAlertsOpen={alertsOpenFromSW} onForceAlertsHandled={() => setAlertsOpenFromSW(false)} />}
@@ -22031,7 +22106,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'pnl' && pnlActiveTab === 'product-cost' && <ProductCostPage sub={urlSub2} sources={pcSources} onSub={s => goTo('pnl', 'product-cost', s)} onCtrl={setPcCtrl} />}
           {page === 'pnl' && pnlActiveTab !== 'product-cost' && data && hasPnlAccess(allowedTabs) && <PnLPage desktopV2={newShell} filtersSlot={newShell ? (() => { const pc = Object.keys(data?.catMap || {}).filter(Boolean).sort(); const sel = filters.category?.length > 0 ? filters.category : null; const psc = [...new Set(Object.keys(data?.subCatMap || {}).filter(k => !sel || sel.includes(k.split('::')[0])).map(k => k.split('::')[1]).filter(Boolean))].sort(); return (<FilterIconPopover activeCount={(filters.category?.length || 0) + (filters.subCategory?.length || 0)}><SearchableSelect multi options={pc} value={filters.category || []} onChange={v => setFilters(f => ({ ...f, category: v, subCategory: [] }))} placeholder="All Categories" /><SearchableSelect multi options={psc} value={filters.subCategory || []} onChange={v => setFilters(f => ({ ...f, subCategory: v }))} placeholder="All Sub-categories" dropdownWidth={320} /><button onClick={() => setFilters(f => ({ ...f, category: [], subCategory: [] }))} className="fclr">✕ Clear</button></FilterIconPopover>) })() : null} data={data} filters={filters} setFilters={setFilters} activeTab={pnlActiveTab} setActiveTab={setPnlActiveTab} amzChannelView={pnlAmzView} setAmzChannelView={setPnlAmzView} offlineSub={pnlOfflineSub} setOfflineSub={setPnlOfflineSub} d2cSubCh={pnlD2cSubCh} setD2cSubCh={setPnlD2cSubCh} allowedTabs={allowedTabs} loadPeriod={loadPnlPeriod} />}
           {page === 'ads' && (adsCache || data) && hasAdsAccess(allowedTabs) && (
-            <AdsTab data={adsCache ? { ...(data || {}), cred: (credIsCurrent ? data.cred : null) ?? (adsCachedMeta?.credCache?.byCategory?.length ? adsCachedMeta.credCache : null) ?? data?.cred ?? {}, chMap: data?.chMap || adsCachedChMap || {}, nOrders: data?.nOrders ?? adsCachedMeta?.nOrders ?? 0, nCusts: data?.nCusts ?? adsCachedMeta?.nCusts ?? 0, repeatCusts: data?.repeatCusts ?? adsCachedMeta?.repeatCusts ?? 0, shopify: data?.shopify || { totals: { orders: adsCachedMeta?.shopifyOrders || 0 } }, ads: { ...adsCache, byAdType: data?.ads?.byAdType || [], nCusts: data?.ads?.nCusts, repeatCusts: data?.ads?.repeatCusts } } : data} filters={filters} selPlatform={adsSelPlatform} setSelPlatform={setAdsSelPlatform} allowedTabs={allowedTabs} />
+            <AdsTab data={adsCache ? { ...(data || {}), cred: (credIsCurrent ? data.cred : null) ?? (adsCachedMeta?.credCache?.byCategory?.length ? adsCachedMeta.credCache : null) ?? data?.cred ?? {}, chMap: data?.chMap || adsCachedChMap || {}, nOrders: data?.nOrders ?? adsCachedMeta?.nOrders ?? 0, nCusts: data?.nCusts ?? adsCachedMeta?.nCusts ?? 0, repeatCusts: data?.repeatCusts ?? adsCachedMeta?.repeatCusts ?? 0, shopify: data?.shopify || { totals: { orders: adsCachedMeta?.shopifyOrders || 0 } }, ads: { ...adsCache, byAdType: data?.ads?.byAdType || [], ...(newShell ? { campaigns: data?.ads?.campaigns || [] } : {}), nCusts: data?.ads?.nCusts, repeatCusts: data?.ads?.repeatCusts } } : data} filters={filters} selPlatform={adsSelPlatform} setSelPlatform={setAdsSelPlatform} allowedTabs={allowedTabs} desktopV2={newShell} chMapLive={!!data?.chMap} adsFromCache={!!adsCache} />
           )}
           </DetailPhaseContext.Provider>
           {page === 'intelligence' && (

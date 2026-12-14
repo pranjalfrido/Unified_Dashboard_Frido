@@ -1,0 +1,303 @@
+import { useMemo, useState, useEffect } from 'react'
+import { Delta, Seg } from '../../sales/desktop/ui.jsx'
+import Info from '../../overview/desktop/InfoTip.jsx'
+import { fmtN, fmtBig, exportCSV } from '../../utils.js'
+import { ADS_RULES } from '../../config/metricTargets.js'
+import { beStatus, BE_COLOR, campaignRows, campaignPills, productPills, pctChange } from './adsV2Data.js'
+import { money, chColor } from './adsFmt.js'
+
+const dash = <span className="mu">—</span>
+
+function useSort(def, dir = -1) {
+  const [s, setS] = useState({ key: def, dir })
+  const sortBy = key => setS(p => (p.key === key ? { key, dir: -p.dir } : { key, dir: -1 }))
+  const arrow = key => (s.key === key ? (s.dir < 0 ? ' ▼' : ' ▲') : '')
+  const sort = (rows, get) => [...rows].sort((a, b) => {
+    const x = get(a, s.key), y = get(b, s.key)
+    if (typeof x === 'string' || typeof y === 'string') return s.dir * String(x ?? '').localeCompare(String(y ?? ''))
+    return s.dir * ((x == null ? -Infinity : x) - (y == null ? -Infinity : y))
+  })
+  return { sortBy, arrow, sort, key: s.key }
+}
+
+function RoasCell({ roas, be, none = false }) {
+  if (none) return dash
+  if (!(roas > 0)) return dash
+  const st = beStatus(roas, be)
+  return (
+    <span className="roas" style={{ color: st.kind === 'none' ? '#18221d' : BE_COLOR[st.kind] }}>
+      <b>{roas.toFixed(2)}x</b>
+      <small>{be === Infinity ? 'BE: none' : be != null ? `BE ${be.toFixed(2)}x` : 'no BE'}</small>
+    </span>
+  )
+}
+
+const Th = ({ children, k, sort, cls = 'r', w }) => (
+  <th className={cls + (k ? ' th-s' : '')} style={w ? { width: w } : undefined} onClick={k ? () => sort.sortBy(k) : undefined} aria-sort={k && sort.key === k ? 'descending' : undefined}>{children}{k ? sort.arrow(k) : ''}</th>
+)
+
+// ── Channels (Overall) / Platforms (D2C, Amazon) ────────────────────────────────────────────────────────────────
+export function ChannelsTable({ title, subtitle, rows, total, kind, onOpen, notes = [], ordersInfo, noRevenueInfo }) {
+  const sort = useSort('spend')
+  const sorted = useMemo(() => sort.sort(rows, (r, k) => (k === 'label' ? r.label : k === 'orders' ? r.orders : k === 'vs' ? pctChange(r.spend, r.prevSpend) : k === 'cpo' ? r.cpo : r[k])), [rows, sort.key]) // eslint-disable-line react-hooks/exhaustive-deps -- sort carries its own state
+  const exportIt = () => exportCSV(sorted.map(r => ({ [kind]: r.label, Spend: Math.round(r.spend), 'Spend previous period': r.prevSpend != null ? Math.round(r.prevSpend) : '', 'Share of spend %': r.share != null ? +r.share.toFixed(1) : '', 'Revenue ex GST': r.rev != null ? Math.round(r.rev) : '', ROAS: r.roas > 0 ? +r.roas.toFixed(2) : '', 'Breakeven ROAS': r.be != null && r.be !== Infinity ? +r.be.toFixed(2) : '', Orders: r.orders ?? '', 'Cost per order': r.cpo != null ? Math.round(r.cpo) : '', Clicks: r.clicks ?? '', 'CTR %': r.ctr != null ? +r.ctr.toFixed(2) : '', CPC: r.cpc != null ? +r.cpc.toFixed(2) : '' })), `ads_${kind.toLowerCase()}_${title.toLowerCase().replace(/\W+/g, '_')}.csv`)
+  useEffect(() => { window.__adsExportChannels = exportIt; return () => { delete window.__adsExportChannels } })
+  const noRev = rows.every(r => r.rev == null)
+  return (
+    <section className="card tcard" aria-label={title}>
+      <div className="ct"><div><h3>{title}</h3><span className="s">{subtitle}</span></div></div>
+      <div className="tw">
+        <table className="atbl">
+          <thead><tr>
+            <Th k="label" sort={sort} cls="l" w="21%">{kind}</Th>
+            <Th k="spend" sort={sort}>Spend</Th><Th k="vs" sort={sort}>vs prev</Th><Th k="share" sort={sort}>Share</Th>
+            <Th k="rev" sort={sort}>Revenue</Th><Th k="roas" sort={sort}>ROAS</Th>
+            <Th k="orders" sort={sort}>Orders{ordersInfo && <> <Info text={ordersInfo} label="Orders" /></>}</Th><Th k="cpo" sort={sort}>Cost / order</Th>
+            <Th k="clicks" sort={sort}>Clicks</Th><Th k="ctr" sort={sort}>CTR</Th><Th k="cpc" sort={sort}>CPC</Th>{onOpen && <th style={{ width: 22 }} />}
+          </tr></thead>
+          <tbody>
+            {sorted.map(r => (
+              <tr key={r.id} className={onOpen ? 'clk' : undefined} onClick={onOpen ? () => onOpen(r.id) : undefined} tabIndex={onOpen ? 0 : undefined} onKeyDown={onOpen ? e => { if (e.key === 'Enter') onOpen(r.id) } : undefined}>
+                <td className="l"><div className="nm"><span className="lg" style={{ background: chColor(r.id) }} /><div><b>{r.label}</b>{r.sub && <div className="mu sm">{r.sub}</div>}{r.note && <div className="mu sm">{r.note}</div>}</div></div></td>
+                <td className="r b">{money(r.spend)}</td>
+                <td className="r">{r.prevSpend != null && r.prevSpend > 0 ? <Delta value={pctChange(r.spend, r.prevSpend)} lowerIsBetter /> : dash}</td>
+                <td className="r mu">{r.share != null ? `${r.share.toFixed(1)}%` : '—'}</td>
+                <td className="r">{r.rev == null ? dash : r.noSales ? money(0) : money(r.rev)}</td>
+                <td className="r">{r.roas == null || r.noSales ? dash : <RoasCell roas={r.roas} be={r.be} />}</td>
+                <td className="r">{r.orders == null ? dash : fmtN(Math.round(r.orders))}</td>
+                <td className="r">{r.cpo != null ? money(r.cpo) : dash}</td>
+                <td className="r">{r.clicks != null && r.clicks > 0 ? fmtBig(r.clicks) : dash}</td>
+                <td className="r">{r.ctr != null ? `${r.ctr.toFixed(2)}%` : dash}</td>
+                <td className="r">{r.cpc != null ? `₹${r.cpc.toFixed(2)}` : dash}</td>
+                {onOpen && <td className="r mu">›</td>}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot><tr className="tot">
+            <td className="l"><b>{total.label}</b></td>
+            <td className="r b">{money(total.spend)}</td>
+            <td className="r">{total.prevSpend > 0 ? <Delta value={pctChange(total.spend, total.prevSpend)} lowerIsBetter /> : dash}</td>
+            <td className="r">100%</td>
+            <td className="r b">{total.rev == null ? dash : money(total.rev)}</td>
+            <td className="r b">{total.roas > 0 ? <span>{total.roas.toFixed(2)}x</span> : dash}</td>
+            <td className="r b">{total.orders != null ? fmtN(Math.round(total.orders)) : dash}</td>
+            <td className="r b">{total.cpo != null ? money(total.cpo) : dash}</td>
+            <td className="r b">{total.clicks > 0 ? fmtBig(total.clicks) : dash}</td>
+            <td className="r b">{total.ctr != null ? `${total.ctr.toFixed(2)}%` : dash}</td>
+            <td className="r b">{total.cpc != null ? `₹${total.cpc.toFixed(2)}` : dash}</td>
+            {onOpen && <td />}
+          </tr></tfoot>
+        </table>
+      </div>
+      <p className="foot">{notes.join(' · ')}{noRev && noRevenueInfo ? ` · ${noRevenueInfo}` : ''}</p>
+    </section>
+  )
+}
+
+// ── Ads watchlist ───────────────────────────────────────────────────────────────────────────────────────────────
+export function WatchTable({ watch, prevLabel, onShow, rulesLines, unattributed = 0 }) {
+  const [pop, setPop] = useState(false)
+  const R = ADS_RULES
+  if (!watch) return null
+  const bar = r => (r.id === 'loss' ? 'ROAS below P&L breakeven' : r.id === 'nosales' ? `ROAS < ${R.noSalesRoas}x, spend ≥ ₹${R.noSalesSpend / 1000} K` : r.id === 'unattr' ? `> ${R.unattributedShare * 100}% of spend` : `vs ${prevLabel}`)
+  const dotColor = r => (r.count > 0 ? (r.red ? '#c0392b' : '#b7791f') : '#9aa39e')
+  const cell = r => {
+    if (r.id === 'unattr') return { count: r.valueText, impact: r.count > 0 ? <b style={{ color: '#c0392b' }}>{money(unattributed)}</b> : '—', detail: r.count > 0 ? 'not tagged to a product' : 'all spend linked', act: r.count > 0 ? { label: 'Show campaigns ›', to: 'campaigns', pill: 'unlinked' } : null }
+    if (r.id === 'cpcup') return { count: '—', impact: r.line?.replace(' vs previous period', '').replace('CPC ', 'CPC ') || '—', detail: r.count > 0 ? 'triggered' : `${r.valueText.startsWith('▼') ? 'down' : 'up'} ${r.valueText.slice(1)}, not triggered`, act: null }
+    if (r.count === 0) return { count: <b>0</b>, impact: '—', detail: 'all clear', act: null }
+    const what = r.id === 'loss' ? 'loss' : r.id === 'nosales' ? 'spend' : 'revenue'
+    return { count: <b>{r.count} {r.count === 1 ? 'product' : 'products'}</b>, impact: <b style={{ color: '#c0392b' }}>{money(r.impact)} {what}</b>, detail: r.id === 'loss' ? `${money(r.revenue)} spend` : r.id === 'nosales' ? `${money(r.revenue)} revenue` : `at the old ROAS · ${money(r.revenue)} spend`, act: { label: 'Show products ›', to: 'products', pill: r.id } }
+  }
+  return (
+    <section className="card tcard" aria-label="Ads watchlist" id="ads-watch">
+      <div className="ct"><div><h3>Ads watchlist</h3> <span className="s"><b style={{ color: watch.triggered ? '#c0392b' : '#2f7a55' }}>{watch.triggered} of {watch.rules.length} rules</b> triggered · {watch.flaggedProducts} {watch.flaggedProducts === 1 ? 'product' : 'products'}{watch.smallCount ? ` · ${watch.smallCount} small products not checked` : ''}</span></div>
+        <div style={{ position: 'relative' }}>
+          <button type="button" className="btn ghost" aria-haspopup="true" aria-expanded={pop} onClick={() => setPop(p => !p)}>Rules ▾</button>
+          {pop && <div className="pop" role="dialog" aria-label="Watchlist rules" style={{ width: 330 }}>{rulesLines.map(l => <div key={l} className="pl">{l}</div>)}</div>}
+        </div>
+      </div>
+      <div className="tw">
+        <table className="atbl watch">
+          <thead><tr><th className="l">Rule</th><th className="l">Bar</th><th className="r">Count</th><th className="r">Impact</th><th className="r">Detail</th><th /></tr></thead>
+          <tbody>
+            {watch.rules.map(r0 => {
+              const r = r0
+              const c = cell(r)
+              return (
+                <tr key={r.id}>
+                  <td className="l"><span className="dot" style={{ background: dotColor(r) }} /><b>{r.name}</b></td>
+                  <td className="l mu">{bar(r)}</td>
+                  <td className="r">{c.count}</td>
+                  <td className="r">{c.impact}</td>
+                  <td className="r mu">{c.detail}</td>
+                  <td className="r">{c.act && <button type="button" className="lk" onClick={() => onShow(c.act.to, c.act.pill)}>{c.act.label}</button>}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="foot">Click a rule to jump to the campaigns or products it flags</p>
+    </section>
+  )
+}
+// ── Campaigns ───────────────────────────────────────────────────────────────────────────────────────────────────
+export function CampaignsTable({ campaigns, status, tabLabel, platforms, productRows, beByProd, flagsByKey, prevByProd, prevLabel, tabSpend, pillRef, filtered, hasLink }) {
+  const [pill, setPill] = pillRef
+  const [plat, setPlat] = useState('All')
+  const [q, setQ] = useState('')
+  const [colsOpen, setColsOpen] = useState(false)
+  const [cols, setCols] = useState({ impressions: false, cpm: false })
+  const sort = useSort('spend')
+  const all = useMemo(() => campaignRows({ campaigns, platforms, productRows, beByProd, flagsByKey, prevByProd }), [campaigns, platforms, productRows, beByProd, flagsByKey, prevByProd])
+  const pills = useMemo(() => campaignPills(all), [all])
+  const platList = useMemo(() => [...new Set(all.map(r => r.platform))], [all])
+  const nOf = useMemo(() => { const m = {}; campaigns.forEach(c => { if (!platforms || platforms.includes(c.platform)) m[c.platform] = Math.max(m[c.platform] || 0, c.nPlatform || 0) }); return Object.values(m).reduce((s, v) => s + v, 0) }, [campaigns, platforms])
+  const test = pills.find(p => p.id === pill)?.test || (() => true)
+  const ql = q.trim().toLowerCase()
+  const rows = useMemo(() => sort.sort(all.filter(r => test(r) && (plat === 'All' || r.platform === plat) && (!ql || r.name.toLowerCase().includes(ql) || r.products.join(' ').toLowerCase().includes(ql))), (r, k) => (k === 'name' ? r.name : k === 'vs' ? pctChange(r.spend, r.prevSpend) : k === 'product' ? r.products[0] || '' : k === 'roas' ? r.productRoas : r[k])), [all, pill, plat, ql, sort.key]) // eslint-disable-line react-hooks/exhaustive-deps -- sort carries its state
+  const tot = useMemo(() => { const s = rows.reduce((a, r) => a + r.spend, 0), c = rows.reduce((a, r) => a + (r.clicks || 0), 0), i = rows.reduce((a, r) => a + (r.impressions || 0), 0), p = rows.reduce((a, r) => a + (r.prevSpend || 0), 0); return { spend: s, clicks: c, impressions: i, prev: rows.every(r => r.prevSpend != null) ? p : null, ctr: i > 0 ? c / i * 100 : null, cpc: c > 0 ? s / c : null, cpm: i > 0 ? s / i * 1000 : null } }, [rows])
+  const exportIt = () => exportCSV(rows.map(r => ({ Platform: r.platform, 'Ad type': r.adType, Campaign: r.name, 'Linked product': r.products.join(' | '), Spend: Math.round(r.spend), 'Spend previous period': r.prevSpend ?? '', Clicks: r.clicks, Impressions: r.impressions, 'CTR %': r.ctr, CPC: r.cpc, 'Product ROAS': r.productRoas != null && r.productRoas > 0 ? +r.productRoas.toFixed(2) : '', 'Breakeven ROAS': r.be != null && r.be !== Infinity ? +r.be.toFixed(2) : '', Flags: [...r.flagIds, ...(r.linked ? [] : ['not linked'])].join(', ') })), 'ads_campaigns.csv')
+  useEffect(() => { window.__adsExportCampaigns = exportIt; return () => { delete window.__adsExportCampaigns } })
+  const flagChip = r => {
+    const chips = []
+    if (!r.linked) chips.push(<span key="nl" className="chip amber">Not linked</span>)
+    r.flagIds.forEach(id => chips.push(<span key={id} className={`chip ${id === 'loss' || id === 'nosales' ? 'red' : 'amber'}`}>{id === 'loss' ? 'Loss' : id === 'nosales' ? 'No sales' : 'ROAS ↓'}</span>))
+    if (chips.length <= 1) return chips
+    return [chips[0], <span key="more" className="mu sm"> +{chips.length - 1}</span>]
+  }
+  const share = tabSpend > 0 ? all.reduce((s, r) => s + r.spend, 0) / tabSpend * 100 : null
+  return (
+    <section className="card tcard" aria-label="Campaigns" id="ads-campaigns">
+      <div className="ct"><div><h3>Campaigns · {tabLabel}</h3> <span className="s">Top {all.length}{nOf > all.length ? ` of ${fmtN(nOf)}` : ''} campaigns · by spend{share != null ? ` · ${share.toFixed(0)}% of the ${money(tabSpend)} ad spend` : ''}</span></div>
+        <div className="tools" style={{ margin: 0 }}>
+          {platList.length > 1 && <select className="inp" aria-label="Platform" value={plat} onChange={e => setPlat(e.target.value)}><option value="All">Platform: All</option>{platList.map(p => <option key={p} value={p}>{p}</option>)}</select>}
+          <input className="inp" type="search" placeholder="Search campaign" aria-label="Search campaign" value={q} onChange={e => setQ(e.target.value)} />
+          <div style={{ position: 'relative' }}>
+            <button type="button" className="btn ghost" aria-haspopup="true" aria-expanded={colsOpen} onClick={() => setColsOpen(o => !o)}>Columns ▾</button>
+            {colsOpen && <div className="pop" style={{ width: 170 }}>{[['impressions', 'Impressions'], ['cpm', 'CPM']].map(([k, l]) => <label key={k}><input type="checkbox" checked={cols[k]} onChange={() => setCols(c => ({ ...c, [k]: !c[k] }))} /> {l}</label>)}</div>}
+          </div>
+        </div>
+      </div>
+      <div className="pills" role="group" aria-label="Campaign filters">{pills.map(p => <button key={p.id} type="button" className={`pl${pill === p.id ? ' on' : ''}`} aria-pressed={pill === p.id} onClick={() => setPill(p.id)}>{p.label} <b>{p.n}</b></button>)}</div>
+      {filtered && <div className="note">Campaign figures are not split by category, so this table ignores the Category / Sub-category filter.</div>}
+      <div className="tw tall">
+        <table className="atbl camp">
+          <thead><tr>
+            <Th k="name" sort={sort} cls="l" w="24%">Campaign</Th><Th k="product" sort={sort} cls="l" w="19%">Linked product</Th>
+            <Th k="spend" sort={sort}>Spend</Th><Th k="vs" sort={sort}>vs prev</Th><Th k="clicks" sort={sort}>Clicks</Th>
+            {cols.impressions && <Th k="impressions" sort={sort}>Impressions</Th>}
+            <Th k="ctr" sort={sort}>CTR</Th><Th k="cpc" sort={sort}>CPC</Th>{cols.cpm && <Th k="cpm" sort={sort}>CPM</Th>}
+            <Th k="roas" sort={sort}>Product ROAS</Th><th className="l" style={{ width: 96 }}>Flags</th>
+          </tr></thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.key}>
+                <td className="l"><div className="cn" title={r.name}>{r.name}</div><div className="mu sm"><i className="av2-dot" style={{ background: chColor(r.platform) }} />{r.platform}{r.adType && r.platform === 'Amazon' ? ` · ${r.adType.replace('Sponsored ', '')}` : ''}</div></td>
+                <td className="l">{r.linked ? (r.productCount === 1 ? <><div className="cn" title={r.products[0]}>{r.products[0]}</div><div className="mu sm">{r.category}</div></> : <span title={r.products.join(', ')}>{r.productCount} products<div className="mu sm">hover for names</div></span>) : <><div>Not linked to a product</div><div className="mu sm">e.g. all-products sale campaign</div></>}</td>
+                <td className="r b">{money(r.spend)}</td>
+                <td className="r">{r.prevSpend != null && r.prevSpend > 0 ? <Delta value={pctChange(r.spend, r.prevSpend)} lowerIsBetter /> : dash}</td>
+                <td className="r">{r.clicks > 0 ? fmtBig(r.clicks) : dash}</td>
+                {cols.impressions && <td className="r">{r.impressions > 0 ? fmtBig(r.impressions) : dash}</td>}
+                <td className="r">{r.ctr > 0 ? `${r.ctr.toFixed(2)}%` : dash}</td>
+                <td className="r">{r.cpc > 0 ? `₹${r.cpc.toFixed(2)}` : dash}</td>
+                {cols.cpm && <td className="r">{r.cpm != null ? `₹${Math.round(r.cpm)}` : dash}</td>}
+                <td className="r">{r.productCount === 1 && r.productRoas > 0 ? <RoasCell roas={r.productRoas} be={r.be} /> : dash}</td>
+                <td className="l">{flagChip(r)}</td>
+              </tr>
+            ))}
+            {rows.length === 0 && <tr><td colSpan={10} className="empty">{status === 'loading' || status === 'idle' ? 'Loading campaigns…' : status === 'error' ? 'Campaigns could not be loaded. Refresh to retry.' : 'No campaigns match.'}</td></tr>}
+          </tbody>
+          <tfoot><tr className="tot">
+            <td className="l" colSpan={2}><b>Total · {rows.length} campaigns</b> <span className="mu sm">{tabLabel}</span></td>
+            <td className="r b">{money(tot.spend)}</td><td className="r">{tot.prev > 0 ? <Delta value={pctChange(tot.spend, tot.prev)} lowerIsBetter /> : dash}</td>
+            <td className="r b">{tot.clicks > 0 ? fmtBig(tot.clicks) : dash}</td>
+            {cols.impressions && <td className="r b">{tot.impressions > 0 ? fmtBig(tot.impressions) : dash}</td>}
+            <td className="r b">{tot.ctr != null ? `${tot.ctr.toFixed(2)}%` : dash}</td><td className="r b">{tot.cpc != null ? `₹${tot.cpc.toFixed(2)}` : dash}</td>
+            {cols.cpm && <td className="r b">{tot.cpm != null ? `₹${Math.round(tot.cpm)}` : dash}</td>}
+            <td /><td />
+          </tr></tfoot>
+        </table>
+      </div>
+      <p className="foot">ROAS is shown for the product a campaign is linked to (total sales ÷ that product's spend). Campaign-level sales aren't reported by every platform. vs prev = {prevLabel}.{!hasLink ? ' Linked product is not available for this range.' : ''}</p>
+    </section>
+  )
+}
+
+// ── Products / Categories ───────────────────────────────────────────────────────────────────────────────────────
+export function ProductsTable({ tabLabel, productRows, categoryRows, extraRows, unattributed, totalSpend, beByProd, flagsByKey, prevByProd, prevByCat, prevLabel, pillRef, filtered }) {
+  const [pill, setPill] = pillRef
+  const [view, setView] = useState('products')
+  const [q, setQ] = useState('')
+  const sort = useSort('spend')
+  const isP = view === 'products'
+  const base = isP ? productRows : categoryRows
+  const pills = useMemo(() => productPills(base, flagsByKey), [base, flagsByKey])
+  const ql = q.trim().toLowerCase()
+  const keyOf = r => `${r.category}::${r.subCategory}`
+  const flags = r => (isP ? flagsByKey[keyOf(r)] || [] : [])
+  const rows = useMemo(() => {
+    const list = base.filter(r => (!isP || pill === 'all' || flags(r).includes(pill)) && (!ql || `${r.category} ${r.subCategory || ''}`.toLowerCase().includes(ql)))
+    return sort.sort(list, (r, k) => (k === 'category' ? r.category : k === 'product' ? r.subCategory || '' : k === 'vs' ? pctChange(r.spend, (isP ? prevByProd?.[r.subCategory] : prevByCat?.[r.category])?.spend) : k === 'rvs' ? roasVsPrev(r) : k === 'share' ? r.spend : r[k]))
+  }, [base, pill, ql, view, sort.key]) // eslint-disable-line react-hooks/exhaustive-deps -- sort carries its state
+  function roasVsPrev(r) { const p = isP ? prevByProd?.[r.subCategory] : prevByCat?.[r.category]; return p && p.spend > 0 && p.revenue > 0 && r.roas > 0 ? pctChange(r.roas, p.revenue / p.spend) : null }
+  const maxSpend = Math.max(1, ...base.map(r => r.spend || 0))
+  const extra = pill === 'all' && !ql ? extraRows : []
+  const sumSpend = rows.reduce((s, r) => s + (r.spend || 0), 0) + extra.reduce((s, r) => s + (r.spend || 0), 0)
+  const sumRev = rows.reduce((s, r) => s + (r.revenue || 0), 0) + extra.reduce((s, r) => s + (r.revenue || 0), 0)
+  const full = pill === 'all' && !ql
+  const totSpend = full ? sumSpend + unattributed : sumSpend
+  const unPct = totalSpend > 0 ? unattributed / totalSpend * 100 : 0
+  const exportIt = () => exportCSV(rows.map(r => ({ Category: r.category, ...(isP ? { Product: r.subCategory } : {}), Spend: Math.round(r.spend || 0), 'Revenue ex GST': Math.round(r.revenue || 0), ROAS: r.roas > 0 ? +r.roas.toFixed(2) : '', 'Breakeven ROAS': isP && beByProd?.[r.subCategory] != null && beByProd[r.subCategory] !== Infinity ? +beByProd[r.subCategory].toFixed(2) : '', Flags: flags(r).join(', ') })), isP ? 'ads_products.csv' : 'ads_categories.csv')
+  useEffect(() => { window.__adsExportProducts = exportIt; return () => { delete window.__adsExportProducts } })
+  return (
+    <section className="card tcard" aria-label="Products" id="ads-products">
+      <div className="ct"><div><h3>{isP ? 'Products' : 'Categories'} · {tabLabel}</h3> <span className="s">{rows.length} {isP ? 'products' : 'categories'} · by spend</span></div>
+        <div className="tools" style={{ margin: 0 }}><Seg value={view} onChange={v => { setView(v); setPill('all') }} options={[['products', 'Products'], ['categories', 'Categories']]} label="View" />
+          <input className="inp" type="search" placeholder="Search" aria-label="Search products" value={q} onChange={e => setQ(e.target.value)} /></div>
+      </div>
+      {isP && <div className="pills" role="group" aria-label="Product filters">{pills.map(p => <button key={p.id} type="button" className={`pl${pill === p.id ? ' on' : ''}`} aria-pressed={pill === p.id} onClick={() => setPill(p.id)}>{p.label} <b>{p.n}</b></button>)}</div>}
+      {unattributed > 0 && <div className="note"><b>{money(unattributed)} ({unPct.toFixed(1)}%)</b> of spend isn't linked to a product — e.g. "all products" sale campaigns. Product ROAS uses linked spend only; the Total includes it.</div>}
+      {filtered && <div className="note">Filtered by category: spend and revenue only; the previous-period columns are not filtered.</div>}
+      <div className="tw tall">
+        <table className="atbl prod">
+          <thead><tr>
+            <Th k="category" sort={sort} cls="l" w="13%">Category</Th>
+            {isP && <Th k="product" sort={sort} cls="l" w="27%">Product</Th>}
+            <Th k="spend" sort={sort}>Spend</Th><Th k="share" sort={sort}>Share</Th><Th k="vs" sort={sort}>vs prev</Th><Th k="revenue" sort={sort}>Revenue</Th><Th k="roas" sort={sort}>ROAS</Th><Th k="rvs" sort={sort}>ROAS vs prev</Th>{isP && <th className="l">Flags</th>}
+          </tr></thead>
+          <tbody>
+            {rows.map(r => {
+              const be = isP ? beByProd?.[r.subCategory] ?? null : null
+              const p = isP ? prevByProd?.[r.subCategory] : prevByCat?.[r.category]
+              const f = flags(r)
+              return (
+                <tr key={keyOf(r)}>
+                  <td className="l mu">{r.category}</td>
+                  {isP && <td className="l"><div className="cn" title={r.subCategory}>{r.subCategory}</div><div className="strip"><i style={{ width: `${Math.max(2, (r.spend || 0) / maxSpend * 100)}%` }} /></div></td>}
+                  <td className="r b">{money(r.spend)}</td>
+                  <td className="r mu">{totalSpend > 0 ? `${((r.spend || 0) / totalSpend * 100).toFixed(1)}%` : '—'}</td>
+                  <td className="r">{p && p.spend > 0 ? <Delta value={pctChange(r.spend, p.spend)} lowerIsBetter /> : dash}</td>
+                  <td className="r">{money(r.revenue)}</td>
+                  <td className="r">{r.roas > 0 ? <RoasCell roas={r.roas} be={isP ? be : null} /> : dash}</td>
+                  <td className="r">{roasVsPrev(r) != null ? <Delta value={roasVsPrev(r)} /> : dash}</td>
+                  {isP && <td className="l">{f.length ? <><span className={`chip ${f[0] === 'roasdown' ? 'amber' : 'red'}`}>{f[0] === 'loss' ? 'Loss' : f[0] === 'nosales' ? 'No sales' : 'ROAS ↓'}</span>{f.length > 1 && <span className="mu sm"> +{f.length - 1}</span>}</> : null}</td>}
+                </tr>
+              )
+            })}
+            {extra.map(r => (
+              <tr key={r.label} className="xtra"><td className="l mu">{r.category}</td>{isP ? <td className="l"><div className="cn">{r.label}</div></td> : null}<td className="r b">{r.spend > 0 ? money(r.spend) : dash}</td><td className="r mu">{r.spend > 0 && totalSpend > 0 ? `${(r.spend / totalSpend * 100).toFixed(1)}%` : '—'}</td><td className="r">{dash}</td><td className="r">{money(r.revenue)}</td><td className="r">{r.roas > 0 ? `${r.roas.toFixed(2)}x` : dash}</td><td className="r">{dash}</td>{isP && <td />}</tr>
+            ))}
+            {rows.length === 0 && <tr><td colSpan={9} className="empty">No products match.</td></tr>}
+          </tbody>
+          <tfoot><tr className="tot">
+            <td className="l" colSpan={isP ? 2 : 1}><b>Total · {tabLabel}</b>{full && unattributed > 0 && <span className="mu sm"> incl. {money(unattributed)} not linked to a product</span>}</td>
+            <td className="r b">{money(totSpend)}</td><td className="r">{full ? '100%' : totalSpend > 0 ? `${(totSpend / totalSpend * 100).toFixed(1)}%` : '—'}</td><td className="r" /><td className="r b">{money(sumRev)}</td>
+            <td className="r b">{totSpend > 0 && sumRev > 0 ? `${(sumRev / totSpend).toFixed(2)}x` : '—'}</td><td className="r" />{isP && <td />}
+          </tr></tfoot>
+        </table>
+      </div>
+      <p className="foot">ROAS = product sales ex GST ÷ product spend. BE = P&amp;L breakeven (gross ex GST ÷ CM1): red below it, amber within 15% above it. vs prev = {prevLabel}.</p>
+    </section>
+  )
+}
