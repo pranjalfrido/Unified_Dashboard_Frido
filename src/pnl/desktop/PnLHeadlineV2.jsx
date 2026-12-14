@@ -10,7 +10,7 @@ const CSS = `
 .pv2 .hc{display:flex;flex-direction:column;gap:0}
 .pv2 .hc .top{display:flex;justify-content:space-between;gap:24px;align-items:flex-start;flex-wrap:wrap}
 .pv2 .hc .lab{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#1f5a3d;display:flex;gap:6px;align-items:center}
-.pv2 .hc .big{display:flex;align-items:center;gap:12px;margin-top:6px}.pv2 .hc .big b{font-size:clamp(34px,2.6vw,44px);font-weight:700;letter-spacing:-.03em;line-height:1.05;white-space:nowrap}
+.pv2 .hc .estd{font-size:11.5px;color:#76807b;background:#f1f4f2;border-radius:999px;padding:2px 9px;white-space:nowrap}.pv2 .hc .big{display:flex;align-items:center;gap:12px;margin-top:6px}.pv2 .hc .big b{font-size:clamp(34px,2.6vw,44px);font-weight:700;letter-spacing:-.03em;line-height:1.05;white-space:nowrap}
 .pv2 .hc .ctx{margin-top:8px;font-size:13px;color:#76807b}
 .pv2 .hc .room{background:#f6f8f7;border-radius:14px;padding:14px 16px;min-width:300px;flex:0 1 360px;min-height:118px}
 .pv2 .hc .room .h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.pv2 .hc .room .h span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#76807b;display:inline-flex;gap:6px;align-items:center}
@@ -117,7 +117,7 @@ export default function PnLHeadlineV2({ h }) {
       <div className="top">
         <div style={{ minWidth: 0 }}>
           <div className="lab">{h.label} {h.tip && <Info label={`What is ${h.label}?`} text={h.tip} />}</div>
-          <div className="big"><b>{fmt(h.gross)}</b><Delta value={signedNum(h.grossChange)} neutral={!!h.grossNeutral} /></div>
+          <div className="big"><b>{fmt(h.gross)}</b><Delta value={signedNum(h.grossChange)} neutral={!!h.grossNeutral || h.estDays > 0} />{h.estDays > 0 && <><span className="estd" title={h.estTip}>incl. {h.estDays} estimated day{h.estDays === 1 ? '' : 's'}</span><Info label={`Change includes ${h.estDays} estimated day${h.estDays === 1 ? '' : 's'}`} text={h.estTip} /></>}</div>
           {h.ctx && <div className="ctx">{h.ctx}</div>}
         </div>
         <RoomBox room={h.room} note={h.roomNote} />
@@ -127,7 +127,7 @@ export default function PnLHeadlineV2({ h }) {
           const body = <>
             <span className="l">{q.label}{q.tip && <Info label={`What is ${q.label}?`} text={q.tip} />}</span>
             {q.na ? <span className="v na">Not available</span> : <span className="v">{q.value}{q.est && <span className="estchip" title="Uses an estimate from ASP where the cost sheet has no price">est.</span>}</span>}
-            <span className="f">{!q.na && q.change != null && <Delta value={q.change} lowerIsBetter={!!q.inverse} unit={q.unit === 'pt' ? 'pts' : undefined} />}{q.subNode || (q.sub ? <span>{q.sub}</span> : null)}</span>
+            <span className="f">{!q.na && q.change != null && <Delta value={q.change} lowerIsBetter={!!q.inverse} unit={q.unit === 'pt' ? 'pts' : undefined} neutral={!!q.neutral} />}{q.subNode || (q.sub ? <span>{q.sub}</span> : null)}</span>
           </>
           return q.key === 'net' && q.chartable !== false
             ? <div key={q.key} role="button" tabIndex={0} className="kpi" aria-pressed={sel === 'net'} onClick={() => setSel(sel === 'net' ? 'gross' : 'net')} onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setSel(sel === 'net' ? 'gross' : 'net') } }}>{body}</div>
@@ -155,7 +155,8 @@ const TIPS = {
   returns: "Cancellations + RTO + customer returns, incl. COD cancellations, as ₹ and % of gross. The last 15 days use each SKU's own 30-day rate, because returns take about 2 weeks to post. Same basis as Expected return % on Sales.",
 }
 
-export function PnLBridgeV2({ steps, prevLabel }) {
+export function PnLBridgeV2({ steps, prevLabel, estDays = 0 }) {
+  const EST_KEYS = ['gross', 'returns', 'gst', 'net', 'actualNet']
   const [mode, setMode] = useState('rupees')
   const list = steps || []
   const net = list.find(s => s.key === 'net')?.value
@@ -168,7 +169,7 @@ export function PnLBridgeV2({ steps, prevLabel }) {
     <section className="card br" aria-label="Where each rupee goes">
       <style>{`${INFO_CSS}${CSS}`}</style>
       <div className="ct">
-        <div><h3>Where each rupee goes</h3><span className="s">gross to profit after ads · ▲/▼ vs {prevLabel || 'previous period'}</span></div>
+        <div><h3>Where each rupee goes</h3><span className="s">gross to profit after ads · ▲/▼ vs {prevLabel || 'previous period'}{estDays > 0 ? ` · revenue changes in grey include ${estDays} estimated day${estDays === 1 ? '' : 's'}` : ''}</span></div>
         <Seg value={mode} onChange={setMode} label="Show as" options={[['rupees', '₹'], ['pct', '% of net']]} />
       </div>
       <div className="cols">

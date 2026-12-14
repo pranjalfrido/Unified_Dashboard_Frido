@@ -48,12 +48,12 @@ export default function PnLChannelTabV2(p) {
   const est = !!cogs.failed
 
   const kpis = [
-    { key: 'net', label: 'Net revenue', tip: 'Gross revenue minus returns and GST. The same Net revenue as the Sales page.', value: fmt(net), change: prevReady ? pctChange(net, pv('net')) : null, unit: '%', inverse: false, sub: gross > 0 ? `${(net / gross * 100).toFixed(1)}% of gross` : '', chartable: true },
+    { key: 'net', neutral: estimatedDays > 0, label: 'Net revenue', tip: 'Gross revenue minus returns and GST. The same Net revenue as the Sales page.', value: fmt(net), change: prevReady ? pctChange(net, pv('net')) : null, unit: '%', inverse: false, sub: gross > 0 ? `${(net / gross * 100).toFixed(1)}% of gross` : '', chartable: true },
     { key: 'gm', label: 'Gross margin', tip: 'Net revenue minus COGS, as % of net revenue that has a cost.', value: f1(kpi?.gmPct), na: kpi?.gm == null, change: prevReady ? ptChange(kpi?.gmPct, pv('gmPct')) : null, unit: 'pt', inverse: false, sub: kpi?.gm != null ? fmt(kpi.gm) : '', est },
     { key: 'cm1', label: 'CM1', tip: 'Gross margin minus shipping, fulfilment, payment gateway and software costs (S&D).', value: f1(kpi?.cm1Pct), na: kpi?.cm1 == null, change: prevReady ? ptChange(kpi?.cm1Pct, pv('cm1Pct')) : null, unit: 'pt', inverse: false, sub: kpi?.cm1 != null ? fmt(kpi.cm1) : '', est },
     ...(showMarketing ? [
       { key: 'spend', label: allocated ? 'Marketing (allocated)' : 'Ad spend', tip: allocated ? 'A flat 1.5% of net revenue is allocated to EBO. It is not real ad spend.' : 'Ad spend matched to this tab, as % of net revenue.', value: kpi?.spend != null ? fmt(kpi.spend) : null, na: kpi?.spend == null, change: prevReady ? pctChange(kpi?.spend, pv('spend')) : null, unit: '%', inverse: true, sub: kpi?.spendPct != null ? `${kpi.spendPct.toFixed(1)}% of net` : '' },
-      ...(allocated ? [] : [{ key: 'roas', label: 'ROAS', tip: 'Gross revenue ex GST ÷ ad spend.', value: kpi?.roas != null ? `${kpi.roas.toFixed(2)}x` : null, na: kpi?.roas == null, change: prevReady ? pctChange(kpi?.roas, pv('roas')) : null, unit: '%', inverse: false, sub: '' }]),
+      ...(allocated ? [] : [{ key: 'roas', neutral: estimatedDays > 0, label: 'ROAS', tip: 'Gross revenue ex GST ÷ ad spend.', value: kpi?.roas != null ? `${kpi.roas.toFixed(2)}x` : null, na: kpi?.roas == null, change: prevReady ? pctChange(kpi?.roas, pv('roas')) : null, unit: '%', inverse: false, sub: '' }]),
       { key: 'cm2', label: 'CM2', tip: 'CM1 minus ad spend, as % of net revenue.', value: f1(kpi?.cm2Pct), na: kpi?.cm2 == null, change: prevReady ? ptChange(kpi?.cm2Pct, pv('cm2Pct')) : null, unit: 'pt', inverse: false, sub: kpi?.cm2 != null ? fmt(kpi.cm2) : '', est },
     ] : []),
   ]
@@ -76,7 +76,7 @@ export default function PnLChannelTabV2(p) {
   const pickRule = id => { setHighlightKey(null); setActiveRule(id); tableRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
 
   const h = {
-    label: 'Gross revenue · incl. GST', tip: 'Total sales value including GST, before returns.', gross, grossChange: pctChange(gross, prevGross), grossNeutral: false,
+    label: 'Gross revenue · incl. GST', tip: 'Total sales value including GST, before returns.', gross, grossChange: pctChange(gross, prevGross), grossNeutral: false, estDays: estimatedDays, estTip: `The last ${estimatedDays} day${estimatedDays === 1 ? ' is' : 's are'} 7-day rolling estimates (the report has not arrived yet), so the change vs the previous period is not like-for-like. It is shown in grey, not as ▲/▼.`,
     ctx: `${fmtN(units)} units${orders > 0 ? ` · ${fmtN(orders)} orders` : ''} · ${curLabel}${note ? ` · ${note}` : ''}`,
     room, roomNote: null, kpis,
     chart: { rows: chartRows, curLabel, prevLabel }, banner: actualNet != null ? `Net revenue includes ${fmt(net - actualNet)} estimated (${estimatedDays} day${estimatedDays === 1 ? '' : 's'}, no product detail). Margins are on actual net.` : null,
@@ -109,7 +109,7 @@ export default function PnLChannelTabV2(p) {
       {inProgress && <div role="note" className="pv2-note"><b>In progress</b> {inProgress}</div>}
       {showBanner && <div role="alert" className="pv2-note pv2-warn">Cost sheet couldn’t be loaded: COGS, margins and flags use an estimate from ASP (40% / 50%). Refresh to retry.</div>}
       <PnLHeadlineV2 h={h} />
-      <PnLBridgeV2 steps={steps} prevLabel={prevLabel} />
+      <PnLBridgeV2 steps={steps} prevLabel={prevLabel} estDays={estimatedDays} />
       {marginInfo && !inProgress && <div role="note" className="pv2-note">{marginInfo}</div>}
       {margin && !inProgress && <WatchlistV2 m={{ ...m, flags: { returnsNotCaptured } }} />}
       {margin && !inProgress && <MatrixFixesV2 m={m} />}
