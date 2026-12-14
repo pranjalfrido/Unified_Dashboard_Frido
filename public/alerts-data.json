@@ -1,54 +1,54 @@
 {
-  "generatedAt": "2026-12-14T02:21:34.645Z",
+  "generatedAt": "2026-12-14T03:22:17.617Z",
   "logistics": {
     "windowStart": "2026-11-23",
     "windowEnd": "2026-11-29",
     "rangeLabel": "Orders 23–29 Nov",
     "total": 54825,
-    "delivered": 42927,
-    "rto": 5186,
-    "deliveryPct": 78.3,
-    "rtoPct": 9.46,
-    "slaBreachPct": 22.78,
+    "delivered": 42940,
+    "rto": 5232,
+    "deliveryPct": 78.32,
+    "rtoPct": 9.54,
+    "slaBreachPct": 22.8,
     "slaBreachAvailable": true
   },
   "returns": {
     "windowStart": "2026-11-24",
     "windowEnd": "2026-11-30",
     "rangeLabel": "Orders 24–30 Nov",
-    "gross": 103267824.32000071,
+    "gross": 103267824.3200007,
     "cancelPct": 5.31,
-    "rtoPct": 7.73,
-    "cirPct": 6.61,
-    "exchangePct": 6.5,
-    "totalReturnPct": 19.65
+    "rtoPct": 7.87,
+    "cirPct": 6.67,
+    "exchangePct": 6.55,
+    "totalReturnPct": 19.85
   },
   "zeroOrders": {
     "date": "2026-12-13",
     "ordersByChannel": {
       "Shopify": {
-        "date": "2026-12-13",
-        "orders": 324
+        "date": "2026-12-14",
+        "orders": 297
       },
       "Amazon": {
-        "date": "2026-12-13",
-        "orders": 215
+        "date": "2026-12-14",
+        "orders": 212
       },
       "Blinkit": {
-        "date": "2026-12-12",
-        "orders": 328
+        "date": "2026-12-13",
+        "orders": 333
       },
       "Zepto": {
-        "date": "2026-12-13",
-        "orders": 6
+        "date": "2026-12-14",
+        "orders": 3
       },
       "Instamart": {
-        "date": "2026-12-12",
-        "orders": 50
+        "date": "2026-12-13",
+        "orders": 47
       },
       "Myntra": {
-        "date": "2026-12-11",
-        "orders": 276
+        "date": "2026-12-12",
+        "orders": 363
       }
     },
     "zeroChannels": []
@@ -57,9 +57,9 @@
     "windowStart": "2026-11-24",
     "windowEnd": "2026-11-30",
     "rangeLabel": "Orders 24–30 Nov",
-    "netRevenue": 73853840,
+    "netRevenue": 73668665,
     "cogsPct": 40.36,
-    "sndPct": 19.53,
-    "cm1Pct": 40.1
+    "sndPct": 19.61,
+    "cm1Pct": 40.03
   }
 }
