@@ -4,6 +4,7 @@ import { fmtDateRangeHuman } from '../../responsive/format.js'
 import { desktopStatus } from '../../config/metricTargets.js'
 import { moverItems, topMovers } from './overallV2Data.js'
 import { Delta, Modal, Seg } from './ui.jsx'
+import { useNeedPrevDetail } from './useNeedPrevDetail.js'
 
 const CSS = `
 .mv .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
@@ -102,13 +103,14 @@ export default function MoversCard({ data, prevState }) {
   const [kind, setKind] = useState('products')
   const [open, setOpen] = useState(false)
   const opener = useRef(null)
+  const needRef = useNeedPrevDetail(prevState)
   const prevSkuRev = prevState?.prev?.skuRev || null
   const skusReady = !!prevSkuRev
   const items = useMemo(() => moverItems(kind, { ...data, prevSkuRev }), [kind, data, prevSkuRev])
   const { growing, falling } = useMemo(() => topMovers(items, 5), [items])
   const cmp = cmpName(prevState?.pr, 'the previous period')
   return (
-    <section className="card mv" aria-label="Top movers">
+    <section className="card mv" aria-label="Top movers" ref={needRef}>
       <style>{CSS}</style>
       <div className="ct"><div><h3>Top movers</h3><span className="s">biggest ₹ change vs {cmp}</span></div><Seg label="Movers of" value={kind} onChange={setKind} options={KINDS} /></div>
       {kind === 'skus' && !skusReady

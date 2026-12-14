@@ -3,6 +3,7 @@ import { fmt, fmtN } from '../../overview/desktop/money.js'
 import { stateRows as ovStateRows } from '../../overview/desktop/productsStatesData.js'
 import { STATE_TILES, stateTileValues, regionBar, tierRowsV2, cityItems, titleCase } from './overallV2Data.js'
 import { Delta, Modal, Seg } from './ui.jsx'
+import { useNeedPrevDetail } from './useNeedPrevDetail.js'
 
 const SHADES = ['#1f5a3d', '#3d7a58', '#5f8f75', '#9cc4ad', '#c3dccd', '#dfeae4']
 const CSS = `
@@ -95,12 +96,13 @@ export default function WhereCard({ data, prevState, geoFull }) {
   const [mapMode, setMapMode] = useState('share')
   const [full, setFull] = useState(false)
   const opener = useRef(null)
+  const needRef = useNeedPrevDetail(prevState)
   const st = useMemo(() => ovStateRows({ stateMap: data.stateMap, statePrevMap: data.statePrevMap, totalRev: data.totalRev }), [data])
   const noLoc = st.unattributedShare
   return (
     <>
       <h2 className="qh">Where?</h2>
-      <section className="card wh" aria-label="Where the sales came from">
+      <section className="card wh" aria-label="Where the sales came from" ref={needRef}>
         <style>{CSS}</style>
         <div className="ct">
           <div><h3>Where the sales came from</h3>{noLoc > 0.05 && <span className="s">{noLoc.toFixed(1)}% of gross has no location {data.noLocNote ?? '(offline, B2B, international)'}</span>}</div>

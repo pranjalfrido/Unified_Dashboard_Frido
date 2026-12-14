@@ -15948,10 +15948,14 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   const salesDetailReady = useDetailReady()
   const filteredData = data
   const prevFast = useSalesPrev(desktopV2 ? data : null, filters, desktopV2 ? prevLoaders : null) // same request as the Overview: headline changes
-  const prevDet = useSalesPrev(desktopV2 ? data : null, filters, desktopV2 ? prevLoaders : null, SALES_PREV_DETAILS) // + region / tier / SKU rows of the previous period
-  const prevState = useMemo(() => (prevFast.prev && prevDet.prev ? { ...prevFast, prev: { ...prevFast.prev, regionRows: prevDet.prev.regionRows, tierRows: prevDet.prev.tierRows, skuRev: prevDet.prev.skuRev,
+  // + region / tier / SKU rows of the previous period: ~8 MB, read only by the cards below the fold, so it is requested
+  // when one of them nears the screen (useNeedPrevDetail) and not on page load.
+  const [wantPrevDet, setWantPrevDet] = useState(false)
+  const needPrevDet = useCallback(() => setWantPrevDet(true), [])
+  const prevDet = useSalesPrev(desktopV2 ? data : null, filters, desktopV2 ? prevLoaders : null, SALES_PREV_DETAILS, wantPrevDet)
+  const prevState = useMemo(() => ({ ...(prevFast.prev && prevDet.prev ? { ...prevFast, prev: { ...prevFast.prev, regionRows: prevDet.prev.regionRows, tierRows: prevDet.prev.tierRows, skuRev: prevDet.prev.skuRev,
     // channel tabs: each channel's own region / tier / SKU rows come from the detail phase too
-    ch: Object.fromEntries(Object.entries(prevFast.prev.ch || {}).map(([k, v]) => { const dv = prevDet.prev.ch?.[k]; return [k, v && dv ? { ...v, regionRows: dv.regionRows, tierRows: dv.tierRows, skuRev: dv.skuRev } : v] })) } } : prevFast), [prevFast, prevDet])
+    ch: Object.fromEntries(Object.entries(prevFast.prev.ch || {}).map(([k, v]) => { const dv = prevDet.prev.ch?.[k]; return [k, v && dv ? { ...v, regionRows: dv.regionRows, tierRows: dv.tierRows, skuRev: dv.skuRev } : v] })) } } : prevFast), needDetail: needPrevDet }), [prevFast, prevDet, needPrevDet])
 
   // Return Analysis opened from Sales → D2C (the phone entry card or "⋯"): remember the D2C sub-tab
   // and scroll position so the page's back arrow (or Back) returns to the same spot.
@@ -21467,6 +21471,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // `details`: the /api/bq detail groups the caller reads on top of 'fast' (src/bqPhaseMerge.js) —
   // none for the mobile Overview's ▲/▼ (KPIs + daily trend), ['pnl_detail'] for P&L's previous
   // period. Requested in parallel and merged the same way as the page's own data.
+  const periodInflight = useRef(new Map())
   const loadSalesPeriod = useCallback(async (start, end, details = []) => {
     const extra = buildBqExtra(filtersRef.current, subCatFirstOrderMap)
     // fetchData's static-cache rule: unfiltered requests whose dates match a pre-computed window
@@ -21477,10 +21482,22 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         if (c && c.mtdStart === start && c.mtdEnd === end) return c
       }
     }
-    const post = async phase => {
-      const res = await authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start, end, ...extra, phase }) })
-      if (!res.ok) throw new Error(`API error ${res.status}`)
-      return res.json()
+    // One request per exact body (kept for the session like usePrevPeriod's own copy, last 8): the Sales page asks for
+    // 'fast' for the headline and again with its detail group when a card below the fold needs it; both share this
+    // single call. Each caller still gets its own parsed copy of the response.
+    const post = phase => {
+      const body = JSON.stringify({ start, end, ...extra, phase })
+      let p = periodInflight.current.get(body)
+      if (!p) {
+        p = authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).then(async res => {
+          if (!res.ok) throw new Error(`API error ${res.status}`)
+          return res.text()
+        })
+        periodInflight.current.set(body, p)
+        p.catch(() => periodInflight.current.delete(body)) // a failure is retried next time
+        if (periodInflight.current.size > 8) periodInflight.current.delete(periodInflight.current.keys().next().value)
+      }
+      return p.then(t => JSON.parse(t))
     }
     const [json, ...parts] = await Promise.all(['fast', ...details].map(post))
     // Same response handling as the page's own `data`.

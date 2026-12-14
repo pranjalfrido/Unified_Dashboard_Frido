@@ -3,6 +3,7 @@ import { fmt } from '../../overview/desktop/money.js'
 import { fmtDateRangeHuman } from '../../responsive/format.js'
 import { categoryMix, bestSellers } from './overallV2Data.js'
 import { Delta, Seg } from './ui.jsx'
+import { useNeedPrevDetail } from './useNeedPrevDetail.js'
 
 const SHADES = ['#1f5a3d', '#2f7a55', '#5f8f75', '#7fae95', '#9cc4ad', '#b9d6c5', '#cfe3d7', '#e0ede5']
 const CSS = `
@@ -97,10 +98,11 @@ function Best({ data, prevState }) {
 }
 
 export default function WhatSold({ data, prevState }) {
+  const needRef = useNeedPrevDetail(prevState)
   return (
     <>
       <h2 className="qh">What sold?</h2>
-      <div className="g2"><Mix data={data} prevState={prevState} /><Best data={data} prevState={prevState} /></div>
+      <div className="g2" ref={needRef}><Mix data={data} prevState={prevState} /><Best data={data} prevState={prevState} /></div>
     </>
   )
 }
