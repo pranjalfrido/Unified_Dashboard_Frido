@@ -448,6 +448,8 @@ function LogKpiCarousel({ slides }) {
   )
 }
 
+// Stable empty object: a fresh {} each render (while data is null) re-fired the filter-UI effect forever
+const NO_FILTER_OPTS = {}
 function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFilters: setLFiltersProp, onFilterOptsChange, onFilterUI }) {
   const API = import.meta.env.VITE_API_URL || ''
   const [logisticsView, setLogisticsView] = useState('Logistics')
@@ -925,7 +927,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     if (flags.length === 0) flags.push({ level: 'ok', icon: '🟢', title: 'All metrics within range', msg: 'No critical issues detected for the selected period.' })
     return flags
   }, [data, k])
-  const opts = data?.filterOpts || {}
+  const opts = data?.filterOpts || NO_FILTER_OPTS
   useEffect(() => { if (onFilterOptsChange && data?.filterOpts) onFilterOptsChange(data.filterOpts) }, [data?.filterOpts])
   const toggleCourier = c => setLFilters(f => ({ ...f, couriers: f.couriers.includes(c) ? f.couriers.filter(x => x !== c) : [...f.couriers, c] }))
 
