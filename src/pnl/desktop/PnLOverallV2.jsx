@@ -36,6 +36,13 @@ const CSS = `
 `
 
 const f1 = v => (v == null ? null : `${v.toFixed(1)}%`)
+// Why a channel's P&L net can differ from the Sales page (checked in the code, see PNL_P1_REPORT.md). Shown only when the gap is more than rounding.
+const NET_REASON = {
+  shopify: 'Sales counts International inside D2C and adds its GST-free amount twice; the P&L D2C tab leaves International out (it has its own row). Returns totals read at slightly different times can add a little more.',
+  offline: 'Credit notes: Sales takes them off at their own ex-GST value, P&L takes them off inc. GST at the sales GST rate, and credit notes carry more GST.',
+}
+const NET_REASON_DEFAULT = 'The returns total that scales net revenue is read from the P&L detail data, which can be a little older or newer than the figure Sales uses.'
+const NET_TOL = 100 // ₹; anything smaller is rounding
 const Cell = ({ v, why, neg }) => (v == null ? <td className="na" title={why || 'Not available'}>—</td> : <td className={neg ? 'neg' : ''}>{v}</td>)
 
 // entries: [{ id, label, gross, net, kpi, allocated, why:{gm,cm1,spend,cm2}, prevGross, prevNet, partial }]
@@ -98,7 +105,7 @@ export default function PnLOverallV2({ model }) {
                   <tr key={e.id}>
                     <td className="nm"><button type="button" onClick={() => onPickTab(e.id)} style={{ all: 'unset', cursor: 'pointer', color: '#1f5a3d', fontWeight: 700 }}>{e.label}</button></td>
                     <td>{fmt(e.gross)}{e.prevGross > 0 && (() => { const c = pctChange(e.gross, e.prevGross); return c == null ? null : <span className={`chg ${c >= 0 ? 'up' : 'dn'}`}>{c >= 0 ? '▲' : '▼'} {Math.abs(c).toFixed(1)}%</span> })()}</td>
-                    <td>{fmt(e.net)}</td>
+                    <td>{fmt(e.net)}{e.salesNet != null && Math.abs(e.net - e.salesNet) > NET_TOL && <sup title={`Differs from Sales by ${fmt(Math.abs(e.net - e.salesNet))}: ${NET_REASON[e.id] || NET_REASON_DEFAULT}`} style={{ color: '#b7791f', marginLeft: 3, cursor: 'help' }}>†</sup>}</td>
                     <Cell v={f1(k.gmPct)} why={e.why?.gm} />
                     <Cell v={f1(k.cm1Pct)} why={e.why?.cm1} neg={k.cm1 < 0} />
                     <Cell v={e.allocated ? null : (k.spend != null ? fmt(k.spend) : null)} why={e.allocated ? 'EBO’s marketing is a flat 1.5% allocation, not ad spend' : e.why?.spend} />
@@ -128,6 +135,9 @@ export default function PnLOverallV2({ model }) {
             </tbody>
           </table>
         </div>
+        {withCost.concat(without).filter(e => e.salesNet != null && Math.abs(e.net - e.salesNet) > NET_TOL).map(e => (
+          <div className="foot" key={'fn' + e.id}>† {e.label}: Differs from Sales by {fmt(Math.abs(e.net - e.salesNet))} ({e.net > e.salesNet ? 'P&L higher' : 'P&L lower'}): {NET_REASON[e.id] || NET_REASON_DEFAULT}</div>
+        ))}
         <div className="foot">Total gross and net add every channel; margin figures add only the {withCost.length} channels that have them. Ad spend is real ad spend on {tot.spend.n} channels; EBO’s allocated marketing is inside its CM2 only.</div>
       </section>
       <div className="two">

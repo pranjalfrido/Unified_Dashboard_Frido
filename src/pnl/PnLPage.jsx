@@ -2025,7 +2025,9 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
     return PNL_TABS.filter(t => t.id !== 'all' && channelData[t.id]).map(t => {
       const cd = channelData[t.id], inp = inputs[t.id] || {}
       const kpi = kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[t.id], activeData: cd, activeSndBySku: inp.snd, activeAdSpendMap: inp.ad, cogsMonthlyMap, activeMobilityNetBySubCat: {}, activeNetScale: cd.netScale ?? 1, filters })
-      return { id: t.id, label: t.label, gross: cd.gross, net: cd.net, prevGross: cd.prevGross, kpi, allocated: t.id === 'ebo',
+      const salesKey = { shopify: 'Shopify', ebo: 'EBO', amazon: 'Amazon', flipkart: 'Flipkart', blinkit: 'Blinkit', cred: 'CRED', firstcry: 'Firstcry', instamart: 'Instamart', zepto: 'Zepto', myntra: 'Myntra', offline: 'offline_sales' }[t.id]
+      const salesNet = salesKey ? data?.chMap?.[salesKey]?.netRev ?? null : null
+      return { id: t.id, label: t.label, gross: cd.gross, net: cd.net, salesNet, prevGross: cd.prevGross, kpi, allocated: t.id === 'ebo',
         why: { gm: t.id === 'international' ? 'COGS for International products isn’t reliable yet' : 'No cost data for this channel yet', cm1: t.id === 'international' ? 'COGS for International products isn’t reliable yet' : 'No cost data for this channel yet', spend: t.id === 'offline' || t.id === 'international' ? 'No ad spend is attributable to this channel' : 'No ad spend source for this channel yet', cm2: 'Needs ad spend or an allocation' } }
     })
   }, [newFrame, activeTab, channelData, cogsMonthlyMap, data, shSndBySku, eboSndBySku, amzAllSndBySku, amzAdSpendMap, fkAdSpendMap, qcAdSpendMap, offSndBySku, filters.start, filters.end]) // eslint-disable-line react-hooks/exhaustive-deps -- filters ride along with channelData
