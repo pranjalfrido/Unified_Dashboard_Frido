@@ -12047,6 +12047,8 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
   // Ads Phase 2: watchlist rule filtering the By product table; the last-6-months data (session-cached)
   const [adsFlagRule, setAdsFlagRule] = useState(null)
   const [adsMargins, setAdsMargins] = useState(null) // { key: tab|range, margins } from the hidden P&L probe
+  const nearBE = useCallback(() => setAdsBeWanted(true), [])
+  const [adsBeWanted, setAdsBeWanted] = useState(false) // Overall: the hidden P&L pass starts when the breakeven section nears the screen
   const [adsChBE, setAdsChBE] = useState(null) // new layout, Overall: { key: range, channels, margins } from the hidden Overall P&L pass
   // Staged /api/bq loading: the daily-by-channel revenue, watchlist and category / product spend
   // read the ads_detail group (or the ads-data.json cache); the hidden P&L probe below reads
@@ -12486,7 +12488,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
     const lastAdsDate = dailyArr.length ? dailyArr[dailyArr.length - 1].date : null
     const probeNode = (
       <>
-        {!selPlatform && data && adsPnlReady && (
+        {!selPlatform && data && adsPnlReady && adsBeWanted && (
           <PnLPage data={data} filters={filters} activeTab="all" setActiveTab={() => {}} amzChannelView="all" setAmzChannelView={() => {}}
             offlineSub="all" setOfflineSub={() => {}} d2cSubCh="all" setD2cSubCh={() => {}} summaryOnly withChannelBE
             onChannelBE={v => setAdsChBE({ key: `${filters.start}|${filters.end}`, ...v })} />
@@ -12520,7 +12522,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
         {probeNode}
-        <AdsDesktopV2 key={tabId} m={v2} />
+        <AdsDesktopV2 key={tabId} m={v2} onNearBE={selPlatform ? undefined : nearBE} />
       </div>
     )
   }

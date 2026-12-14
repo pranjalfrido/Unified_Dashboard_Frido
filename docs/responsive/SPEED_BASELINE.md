@@ -240,3 +240,18 @@ The old layout itself is unchanged by this work (compared with main in a separat
 - `sales-data.json` (10.8 MB, admin prefetch) is still loaded on `/pnl`; whether it can be left out is not checked (no number depends on it, but it is shared with the other pages).
 - Lazy-loading of below-the-fold sections was not added: render time was not a problem in the measurements above (no freezes), and the data is one static file.
 - **Release gate** (RELEASE_NOTES.md): production build, every page, old vs new layout, cold/warm: still to run before any merge.
+
+## Ads A1 (Overall + D2C new layout), local dev server, 1440 × 900, 1–11 Dec
+First numbers / quiet (ms), calls, raw bytes. Baseline = old layout.
+
+| Page | Baseline cold | A1 cold | Baseline warm | A1 warm | Calls (base → A1) |
+|---|---|---|---|---|---|
+| Overall | 2.3 s / 2.6 s | **2.1 s / 4.4 s** | 2.0 s / 2.4 s | 2.3 s / 4.7 s | 6 → 10 |
+| D2C | 2.2 s / 4.3 s | 1.9 s / 4.1 s | 1.8 s / 4.0 s | 2.0 s / 4.1 s | 9 → 10 |
+| Amazon, Flipkart, Blinkit (still old layout) | 2.2 / 1.8 / 1.8 s first; 4.2 / 4.0 / 3.9 s quiet | 1.9–2.2 s first; 3.9–4.2 s quiet | | | 9 → 10 |
+| CRED | 1.8 s / 2.1 s | 2.1 s / 2.1 s | | | 5 → 5 |
+
+- First numbers are not slower on any page (Overall 2.3 → 2.1 s).
+- **Overall quiet time is slower (2.6 → 4.4 s, +4 calls) and does not meet "not slower".** Cause: the Overall breakeven pass (D5: one hidden P&L pass) — at 1440 × 900 the "Is the spend working?" section is already on screen, so it starts on load. It adds `cogs-monthly` ×3 (one duplicate; on this local server the endpoint 404s and retries — the same artefact described above for P&L; with the real endpoint each month is asked once) and the P&L computation. With the pass switched off Overall measured 7 calls, 3.2 s cold / 2.3 s warm (the +1 call is the light `{adsCampaigns}` request). The pass starts only when that section enters the viewport (so on shorter screens / before scrolling it is not started).
+- Every tab (new or old layout) makes one extra call: the light `{adsCampaigns}` request (D3 campaigns). It is made once per range and cached for the session.
+- Parked for your decision: either accept the +1.8 s on Overall quiet time (breakeven bars appear a moment after the rest of the page, nothing above them waits), or move the pass behind a click ("Show breakeven"). To be re-measured on the production build in the release gate.

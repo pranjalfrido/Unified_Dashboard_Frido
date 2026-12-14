@@ -132,7 +132,7 @@ function StripControls({ filters, exportItems }) {
 const KpiTip = ({ t }) => <Info text={t} label="Definition" />
 
 // ── main ────────────────────────────────────────────────────────────────────────────────────────────────────────
-export default function AdsDesktopV2({ m }) {
+export default function AdsDesktopV2({ m, onNearBE }) {
   const { tab, tabLabel, prevLabel } = m
   const isOverall = !tab, isD2C = tab === 'D2C', isAmazon = tab === 'Amazon'
   const [metric, setMetric] = useState('spend')
@@ -140,6 +140,16 @@ export default function AdsDesktopV2({ m }) {
   const [dailyMode, setDailyMode] = useState('abs')
   const [monthMetric, setMonthMetric] = useState('spend')
   const campPill = useState('all'), prodPill = useState('all')
+  const beSec = useRef(null)
+  // the breakeven pass (Overall) starts when the "Is the spend working?" section is in view
+  useEffect(() => {
+    const el = beSec.current
+    if (!onNearBE || !el) return undefined
+    if (typeof IntersectionObserver === 'undefined') { onNearBE(); return undefined }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); onNearBE() } }, { rootMargin: '0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [onNearBE])
   const filtered = m.filter.active
 
   // orders (D1: Overall = ad channels only, D2: Sales basis)
@@ -203,7 +213,6 @@ export default function AdsDesktopV2({ m }) {
     ...(m.hasCampaigns ? [{ label: 'Campaigns (CSV)', onClick: () => window.__adsExportCampaigns?.() }] : []),
     { label: 'Products (CSV)', onClick: () => window.__adsExportProducts?.() },
     { label: 'Daily spend (CSV)', onClick: () => exportCSV(m.dailyArr.map(d => ({ Date: d.date, Spend: Math.round(d.spend || 0), 'Revenue ex GST': Math.round(d.revenue || 0), ROAS: d.spend > 0 ? +(d.revenue / d.spend).toFixed(2) : '' })), `ads_daily_${(tab || 'overall').toLowerCase()}.csv`) },
-    { label: 'Full export (Excel, all sections)', onClick: () => m.exportFull?.() },
   ]
 
   const tabs = AD_TAB_ORDER.map(id => m.platforms.find(p => p.id === id)).filter(Boolean)
@@ -328,7 +337,7 @@ export default function AdsDesktopV2({ m }) {
           </section>
 
           {/* Is the spend working? */}
-          <div className="sec"><h2>Is the spend working?</h2>{working && <span className="s">{working}</span>}</div>
+          <div className="sec" ref={beSec}><h2>Is the spend working?</h2>{working && <span className="s">{working}</span>}</div>
           <div className="two">
             <section className="card" aria-label="ROAS vs breakeven">
               <div className="ct"><div><h3>ROAS vs breakeven <Info text="Breakeven = the ROAS at which profit after ads is zero (gross ex GST ÷ CM1, from P&L). The black tick marks it. Bars are capped at 14x." label="Breakeven" /></h3> <span className="s">tick = breakeven ROAS</span></div></div>
