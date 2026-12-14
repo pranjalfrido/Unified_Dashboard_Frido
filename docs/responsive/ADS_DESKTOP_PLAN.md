@@ -74,7 +74,16 @@ Today the Ads page mounts one hidden P&L pass **only for the selected channel ta
 The new P&L Overall already computes, for every channel in one pass, CM1 and its ex-GST base, so channel breakeven = ex-GST revenue ÷ CM1 (the "Room for ads" figure). It lives inside the P&L page and is not exposed. **Plan: one hidden P&L pass on its Overall tab that reports the per-channel breakeven (D5)**: replaces six probes on Overall, no new query, per-product breakeven on channel tabs stays as it is. Channels with no CM1 have no breakeven and are drawn grey: **Myntra, CRED** (Firstcry, Offline, International are not ad channels). Cost: Overall then also waits for the P&L data (25 MB file, already fetched for admins); bars show immediately without the tick and the ticks fill in, as the Ads page does today. Measure in the speed gate.
 
 ## 4. Speed baseline, Ads, old layout (same method as `SPEED_BASELINE.md`)
-SPEED_PLACEHOLDER
+Dev server, old layout, 1–11 Dec, clock fixed to 12 Dec 10:00, cold = empty cache and storage, warm = reload in the same browser. "First numbers" = first ₹ figure on screen; "quiet" = last response in. Harness `.revamp-perf.mjs SET=ads` (scratch, untracked). Noise about ±0.15 s.
+| Page | First numbers cold / warm | Quiet cold / warm | Calls | Raw MB |
+|---|---|---|---|---|
+| Ads Overall | 2.3 s / 2.0 s | 2.6 s / 2.4 s | 6 | 25.1 |
+| Ads D2C | 2.2 s / 1.8 s | 4.3 s / 4.0 s | 9 | 25.1 |
+| Ads Amazon | 2.2 s / 1.8 s | 4.2 s / 3.9 s | 9 | 25.1 |
+| Ads Flipkart | 1.8 s / 1.9 s | 4.0 s / 3.9 s | 9 | 25.1 |
+| Ads Blinkit | 1.8 s / 2.0 s | 3.9 s / 4.0 s | 9 | 25.1 |
+| Ads CRED | 1.8 s / 1.8 s | 2.1 s / 2.1 s | 5 | 25.1 |
+Errors 0, main-thread freezes 0 on every page. Raw bytes are almost all two static files (`ads-data.json` 12.2 MB and `sales-data.json` 10.8 MB, both loaded on every Ads page). Channel tabs add the hidden P&L pass (about 2 s more to quiet), which is where the breakeven comes from. **Gate for the build: no Ads page slower than these numbers (first numbers and quiet), Overall included even though it will now also wait for the all-channel breakeven pass (D5); production-build check before any merge.** Not measured here: date-change stress and filters (the Ads page has no filter control today; to be measured after A3).
 
 ## 5. Build plan (after your decisions)
 A1 frame + headline + KPI row + chart (new components in `src/ads/desktop/`, behind the admin switch, mobile untouched) → A2 "Is the spend working?" (bars, channels/platforms table, probe change) → A3 watchlist + Campaigns + Products + filters (D3, D4) → A4 Over time, Data status, CRED, per-tab notes, exports → each step: parity vs old layout (no calculation changes; only D1/D2 scope changes and the Overall title), every control clicked, screenshots 1024/1280/1440/1920, mobile guard, tests/lint/build, speed before/after, and the **production-build speed gate** before any merge.
