@@ -71,7 +71,7 @@ export default function PnLChannelTabV2(p) {
   }, [daily, prevDaily, net]) // eslint-disable-line react-hooks/exhaustive-deps -- pv() reads prevSummary which prevDaily comes from
 
   const steps = useMemo(() => bridgeBars(bridgeSteps({ gross, returnRev, net, kpi: estimatedDays > 0 ? kpi : { ...kpi, actualNet: null }, prev: prevSummary, prevGross, flags: { returnsNotCaptured, inProgress: !!inProgress, creditNotes: creditNotesStep, showMarketing, spendAllocated } })),
-    [gross, returnRev, net, kpi, prevSummary, prevGross, returnsNotCaptured, inProgress, creditNotesStep, showMarketing, spendAllocated])
+    [gross, returnRev, net, kpi, estimatedDays, prevSummary, prevGross, returnsNotCaptured, inProgress, creditNotesStep, showMarketing, spendAllocated])
 
   const selectProduct = key => { setActiveRule(null); setHighlightKey(key); tableRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
   const pickRule = id => { setHighlightKey(null); setActiveRule(id); tableRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
@@ -84,7 +84,7 @@ export default function PnLChannelTabV2(p) {
   }
   const m = {
     tab, title, note, fvRows, margin, activeRule, setActiveRule: id => { setHighlightKey(null); setActiveRule(id) }, onPickRule: pickRule, highlightKey, tableRef, pendingPrev, prevLabel, prevReady,
-    selectProduct, onSimulate, simulateLabel, cogs, productRowsRef,
+    selectProduct, onSimulate, simulateLabel, cogs,
     flags: { showMarketing, spendAllocated, returnsNotCaptured, creditNotes: creditNotesStep, hasReturnBreakdown },
     src: { subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate, includeUnmatched, headerInfo: marginInfo },
   }
@@ -134,7 +134,7 @@ export default function PnLChannelTabV2(p) {
       {marginInfo && !inProgress && <div role="note" className="pv2-note">{marginInfo}</div>}
       {margin && !inProgress && <WatchlistV2 m={{ ...m, flags: { returnsNotCaptured } }} />}
       {margin && !inProgress && <MatrixFixesV2 m={m} />}
-      <ProductTableV2 key={tab} m={m} />
+      <ProductTableV2 key={tab} m={m} rowsRef={productRowsRef} />
     </div>
   )
 }

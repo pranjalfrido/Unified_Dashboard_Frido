@@ -184,7 +184,7 @@ export function PnLBridgeV2({ steps, prevLabel, estDays = 0 }) {
               </div>
               <div className="nm">{s.label}{TIPS[s.key] && <Info label={`What is ${s.label}?`} text={TIPS[s.key]} />}</div>
               <div className="sb">{s.sub}</div>
-              <div className="ch">{s.change != null && <Delta value={s.change} lowerIsBetter={!!s.inverse} />}</div>
+              <div className="ch">{s.change != null && <Delta value={s.change} lowerIsBetter={!!s.inverse} neutral={estDays > 0 && EST_KEYS.includes(s.key)} />}</div>
             </div>
           )
         })}

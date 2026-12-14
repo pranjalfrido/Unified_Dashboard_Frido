@@ -116,7 +116,7 @@ function Strip({ s }) {
   )
 }
 
-export default function ProductTableV2({ m: model }) {
+export default function ProductTableV2({ m: model, rowsRef }) {
   const { tableRef: outerRef, ...m } = model
   const { fvRows: allRows = [], margin = null, flags = {}, cogs = {}, src = {}, tab } = m
   const { subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat = {}, netScale = 1, cogsMonthlyMap, startDate, endDate, includeUnmatched = false, headerInfo = null } = src
@@ -373,7 +373,7 @@ export default function ProductTableV2({ m: model }) {
     return csvOut
   }
   const handleExport = () => exportCSV(buildCsvOut(), `${csvTitle.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`)
-  if (m.productRowsRef) m.productRowsRef.current = buildCsvOut // the strip's full export reads the table's own rows (same figures as the CSV)
+  useEffect(() => { if (rowsRef) rowsRef.current = buildCsvOut }) // the strip's full export reads the table's own rows (same figures as the CSV)
 
   const n = filteredRows.length
   const subtitle = activeLabel ? `${n} products · ${activeLabel}` : `${n} products · by gross · ${flags.creditNotes ? 'Credit notes' : 'Returns'} % of gross, other % of net`
