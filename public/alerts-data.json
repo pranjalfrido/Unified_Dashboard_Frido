@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T09:22:25.678Z",
+  "generatedAt": "2026-12-14T10:21:08.918Z",
   "logistics": {
     "windowStart": "2026-11-23",
     "windowEnd": "2026-11-29",
@@ -59,7 +59,7 @@
     "rangeLabel": "Orders 24–30 Nov",
     "netRevenue": 73668665,
     "cogsPct": 40.36,
-    "sndPct": 19.61,
-    "cm1Pct": 40.03
+    "sndPct": 19.56,
+    "cm1Pct": 40.07
   }
 }
