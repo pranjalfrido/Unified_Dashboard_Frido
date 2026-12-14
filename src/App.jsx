@@ -21155,6 +21155,13 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // Bumped by a forced refresh so a detail response requested before it is never merged after it.
   const forceGenRef = useRef(new Map())
 
+  // The live /api/bq requests of the request on screen share one AbortController: a different date range / filter /
+  // channel aborts the older one's requests still in flight, so the latest request always wins and nothing stale
+  // keeps downloading. (A response that was already complete is cached as before.)
+  const bqAbortRef = useRef(null)
+  const periodInflight = useRef(new Map()) // previous-period /api/bq requests by body: { p, ctl } (see loadSalesPeriod)
+  const periodScopeRef = useRef(null)
+  const isAbort = e => e?.name === 'AbortError'
   const fetchDetailPhase = useCallback(async (req, phase) => {
     const k = req.keyFor(phase)
     const merge = part => {
@@ -21170,7 +21177,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     setPhaseStatus(s => ({ ...s, [k]: { status: 'loading' } }))
     try {
       const body = { start: req.start, end: req.end, ...req.extraFilters, ...(req.ch ? { channel: req.ch } : {}), phase }
-      const res = await authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const res = await authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: req.signal })
       if (!res.ok) throw new Error(`API error ${res.status}: ${(await res.text()).slice(0, 200)}`)
       const json = await res.json()
       if ((forceGenRef.current.get(req.reqKey) || 0) !== gen) return
@@ -21178,7 +21185,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       merge(json)
       setPhaseStatus(s => { const n = { ...s }; delete n[k]; return n })
     } catch (e) {
-      setPhaseStatus(s => ({ ...s, [k]: { status: 'error', error: e.message } }))
+      if (isAbort(e)) setPhaseStatus(s => { const n = { ...s }; delete n[k]; return n }) // superseded by a newer request: not an error
+      else setPhaseStatus(s => ({ ...s, [k]: { status: 'error', error: e.message } }))
     } finally {
       detailInflightRef.current.delete(k)
     }
@@ -21188,7 +21196,13 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     const ch = TAB_TO_CHANNEL[activeTabRef.current] || null
     const keyFor = phase => JSON.stringify({ start, end, ...extraFilters, channel: ch, phase })
     const reqKey = keyFor(null)
-    const req = { start, end, extraFilters, ch, keyFor, reqKey }
+    if (bqAbortRef.current && bqAbortRef.current.key !== reqKey) bqAbortRef.current.ctl.abort()
+    // previous-period requests depend on the range + filters only (not the channel tab): drop them only when those change
+    const scopeKey = JSON.stringify({ start, end, ...extraFilters })
+    if (periodScopeRef.current !== null && periodScopeRef.current !== scopeKey) { for (const e of periodInflight.current.values()) e.ctl.abort(); periodInflight.current.clear() }
+    periodScopeRef.current = scopeKey
+    if (!bqAbortRef.current || bqAbortRef.current.key !== reqKey || bqAbortRef.current.ctl.signal.aborted) bqAbortRef.current = { key: reqKey, ctl: new AbortController() }
+    const req = { start, end, extraFilters, ch, keyFor, reqKey, signal: bqAbortRef.current.ctl.signal }
     lastReqRef.current = req
     const details = PAGE_DETAIL_PHASES[pageRef.current] || []
     const reqId = ++reqIdRef.current
@@ -21301,7 +21315,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     const fastGen = forceGenRef.current.get(reqKey) || 0
 
     try {
-      const res = await authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const res = await authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: req.signal })
       if (!res.ok) throw Object.assign(new Error(`API error ${res.status}: ${await res.text()}`), { status: res.status })
       const json = await res.json()
       const next = json.source === 'postgres-aggregated' ? json : (json.totalRev !== undefined ? json : (json.rows || []))
@@ -21317,6 +21331,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       // Fast is on screen: now the detail group(s) this page needs, in parallel with each other.
       loadDetails()
     } catch (e) {
+      if (isAbort(e)) return // superseded by a newer request
       if (reqId === reqIdRef.current) {
         // Real error always goes to the console for debugging (e.g. "Failed to fetch" from a
         // Hobby-plan 60s function timeout on a long date range looks identical to any other
@@ -21471,7 +21486,6 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // `details`: the /api/bq detail groups the caller reads on top of 'fast' (src/bqPhaseMerge.js) —
   // none for the mobile Overview's ▲/▼ (KPIs + daily trend), ['pnl_detail'] for P&L's previous
   // period. Requested in parallel and merged the same way as the page's own data.
-  const periodInflight = useRef(new Map())
   const loadSalesPeriod = useCallback(async (start, end, details = []) => {
     const extra = buildBqExtra(filtersRef.current, subCatFirstOrderMap)
     // fetchData's static-cache rule: unfiltered requests whose dates match a pre-computed window
@@ -21487,17 +21501,19 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     // single call. Each caller still gets its own parsed copy of the response.
     const post = phase => {
       const body = JSON.stringify({ start, end, ...extra, phase })
-      let p = periodInflight.current.get(body)
-      if (!p) {
-        p = authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).then(async res => {
+      let ent = periodInflight.current.get(body)
+      if (!ent) {
+        const ctl = new AbortController()
+        const p = authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: ctl.signal }).then(async res => {
           if (!res.ok) throw new Error(`API error ${res.status}`)
           return res.text()
         })
-        periodInflight.current.set(body, p)
-        p.catch(() => periodInflight.current.delete(body)) // a failure is retried next time
+        ent = { p, ctl }
+        periodInflight.current.set(body, ent)
+        p.catch(() => { if (periodInflight.current.get(body) === ent) periodInflight.current.delete(body) }) // a failure is retried next time
         if (periodInflight.current.size > 8) periodInflight.current.delete(periodInflight.current.keys().next().value)
       }
-      return p.then(t => JSON.parse(t))
+      return ent.p.then(t => JSON.parse(t))
     }
     const [json, ...parts] = await Promise.all(['fast', ...details].map(post))
     // Same response handling as the page's own `data`.
