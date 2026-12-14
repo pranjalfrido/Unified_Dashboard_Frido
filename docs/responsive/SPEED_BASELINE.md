@@ -178,3 +178,34 @@ Mobile guard (6 pages × 6 phone sizes, screenshots vs main `e343f91e`): **36/36
 | P&L (6 tab clicks + search) | 0 errors; cogs-monthly repeats (local 404 + retry) | same; 0 errors |
 
 No console errors, crashes or freezes in any stress run, before or after. The Logistics loop (when data is null) is fixed in code; it was reproduced earlier only with the data missing, which these runs do not simulate.
+
+---
+
+## P&L baseline (measure only, 14 Dec 2026; nothing changed in `src/`)
+
+Setup: old layout (new-layout switch OFF), 1440 × 900, local admin, clock 12 Dec 2026, range 1–11 Dec, local read-only data server (cached responses, no live BigQuery), the same harness as above (`.revamp-perf.mjs`, `SET=pnl`). Cold = empty cache; warm = second visit in the same browser. `/api/cogs-monthly` returns 404 locally (no Supabase), which is exactly the "cost sheet could not load" path: the page retries once and falls back to the ASP estimate.
+
+### Load (cold; warm is within ±60 ms of it)
+| Page | First numbers | P&L detail ready (gate gone) | Fully quiet | Calls | Raw MB | Gzip MB |
+|---|---|---|---|---|---|---|
+| P&L Overall | 2.9 s | 3.0 s | 5.7 s | 11 | 45.1 | 1.7 |
+| P&L D2C | 3.1 s | 3.1 s | 5.8 s | 11 | 45.1 | 1.7 |
+| P&L Amazon | 3.0 s | 3.0 s | 5.9 s | 11 | 45.1 | 1.7 |
+| P&L EBO | 3.1 s | 3.1 s | 5.9 s | 11 | 45.1 | 1.7 |
+| P&L Offline | 2.8 s | 2.9 s | 5.7 s | 11 | 45.1 | 1.7 |
+
+The 11 calls are the same on every tab: `sales-data.json` 10.8 MB (loaded for admins even though the P&L page does not read it; to verify in P1 whether it can be left out on `/pnl`), `pnl-data.json` 25.3 MB, `snd-rates.json` 0.06 MB, previous period `/api/bq` `fast` 1.3 MB + `pnl_detail` 7.7 MB (once each, no duplicate), and 4 `cogs-monthly` calls (2 months × original + retry; 404 locally), plus `/api/feedback` and `/api/alerts` (404 locally). Previous period is requested once per load. The time to "fully quiet" is the retry of `cogs-monthly` finishing about 2.7 s after the first one (the one retry waits before firing); the page shows numbers at ~3 s but with the ASP-estimate COGS until that settles — a real figure may therefore jump when the cost sheet arrives.
+
+### Interactions
+| Test | Result |
+|---|---|
+| 6 tab clicks (D2C, EBO, Amazon, Flipkart, Blinkit, Overall) + search typing | 13 calls, 45.1 MB total, 0 errors, 0 freezes. **`cogs-monthly` November was requested 4× and December 2×** (one more retry per tab change when the first attempt failed; in production this only happens when the request fails). No `/api/bq` repeat. |
+| Stacked filters on P&L | **Not possible today: the old P&L page has no Category / Sub-category / SKU filter bar** (the harness picks failed to find the controls; 0 errors). The mockup adds Filters (Category, Sub-category, Launch age); see the plan. Stress for filters has to be measured after P1 builds them. |
+| Two quick date-range changes (Last 7 Days, then Last 15 Days), then 6 tab clicks | 30 calls, **123.8 MB raw / 6.6 MB gzip** in total. **Duplicates: the previous period of each range is requested twice** (`fast` and `pnl_detail` for 29 Nov–5 Dec and for 13–27 Nov are each sent 2×, i.e. 2 × 7.7 MB `pnl_detail`). Superseded requests are partly aborted (the 7-day `pnl_detail`s end aborted; 14 aborted in all, including the `cogs-monthly` retries), nothing left running at the end, 0 errors, 0 freezes, settled after 18 s of the test (limited by the retry timers). |
+
+### What to fix (same lessons as Sales; planned in `PNL_DESKTOP_PLAN.md`, not done)
+1. One previous-period request per (range, filters), shared by the active tab and the Overall comparison (today: duplicated on a range change, and one hidden whole-page re-computation per tab).
+2. Abort the superseded current-range `fast` / `pnl_detail` on range change (partly done today for `pnl_detail`).
+3. `cogs-monthly`: cache the **result per month** (already cached on success); do not re-request a failed month on every tab change; keep the one retry but do not repeat it per tab; hold margin cells until it settles instead of showing the ASP estimate first.
+4. Check whether `sales-data.json` (10.8 MB) is needed on `/pnl` at all (admin-only prefetch).
+5. Load below-the-fold P&L sections (Store-wise P&L, matrix, product table beyond the first rows) when they near the screen; the P&L data itself is one 25 MB static file, so the saving there is render time, not bytes.
