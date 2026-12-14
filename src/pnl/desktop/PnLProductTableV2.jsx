@@ -308,7 +308,7 @@ export default function ProductTableV2({ m: model }) {
   const activeLabel = estActive ? 'COGS estimated' : activeRule === 'needs' ? 'Needs action' : activeRule ? (ruleLabel(activeRule) || margin?.rules.find(r => r.id === activeRule)?.name) : null
 
   const csvTitle = `Product P&L ${m.title || ''}`
-  const handleExport = () => {
+  const buildCsvOut = () => {
     const p2 = v => v != null ? +v.toFixed(2) : ''
     const ri = v => v != null ? Math.round(v) : ''
     const hasReturnBreakdown = flags.hasReturnBreakdown !== false
@@ -370,8 +370,10 @@ export default function ProductTableV2({ m: model }) {
       })
       return out
     })
-    exportCSV(csvOut, `${csvTitle.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`)
+    return csvOut
   }
+  const handleExport = () => exportCSV(buildCsvOut(), `${csvTitle.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`)
+  if (m.productRowsRef) m.productRowsRef.current = buildCsvOut // the strip's full export reads the table's own rows (same figures as the CSV)
 
   const n = filteredRows.length
   const subtitle = activeLabel ? `${n} products · ${activeLabel}` : `${n} products · by gross · ${flags.creditNotes ? 'Credit notes' : 'Returns'} % of gross, other % of net`

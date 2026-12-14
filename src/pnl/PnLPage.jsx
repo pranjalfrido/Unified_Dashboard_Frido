@@ -2092,7 +2092,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
       {newFrame && <style>{PNL_V2_CSS}</style>}
       {newFrame && (
-        <ScrollTabs activeKey={activeTab} right={<PnLStripControls filtersNode={filtersSlot} exportItems={activeTab === 'all' ? [] : [{ label: 'Product P&L (CSV)', onClick: () => exportsRef.current.product?.() }, { label: 'Watchlist (CSV)', onClick: () => exportsRef.current.watchlist?.() }]} />}>
+        <ScrollTabs activeKey={activeTab} right={<PnLStripControls filtersNode={filtersSlot} exportItems={activeTab === 'all' ? [] : [{ label: 'Product P&L (CSV)', onClick: () => exportsRef.current.product?.() }, { label: 'Watchlist (CSV)', onClick: () => exportsRef.current.watchlist?.() }, { label: 'Full P&L (Excel, 3 sheets)', onClick: () => exportsRef.current.full?.() }]} />}>
           {PNL_TABS.map(tab => {
             const allowed = !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[tab.id])
             const isActive = !activeTool && activeTab === tab.id

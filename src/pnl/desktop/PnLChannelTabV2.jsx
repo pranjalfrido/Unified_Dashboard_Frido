@@ -24,6 +24,7 @@ export default function PnLChannelTabV2(p) {
     returnsNotCaptured, spendAllocated, creditNotesStep, marginInfo, estimatedDays = 0, startDate, endDate, tab, onSimulate, simulateLabel, includeUnmatched, mobilityNetBySubCat, netScale, cogsMonthlyMap,
     hasReturnBreakdown, cogs = { loading: false, failed: false } } = p
   const tableRef = useRef(null)
+  const productRowsRef = useRef(null)
   const [activeRule, setActiveRule] = useState(null)
   const [highlightKey, setHighlightKey] = useState(null)
 
@@ -83,11 +84,23 @@ export default function PnLChannelTabV2(p) {
   }
   const m = {
     tab, title, note, fvRows, margin, activeRule, setActiveRule: id => { setHighlightKey(null); setActiveRule(id) }, onPickRule: pickRule, highlightKey, tableRef, pendingPrev, prevLabel, prevReady,
-    selectProduct, onSimulate, simulateLabel, cogs,
+    selectProduct, onSimulate, simulateLabel, cogs, productRowsRef,
     flags: { showMarketing, spendAllocated, returnsNotCaptured, creditNotes: creditNotesStep, hasReturnBreakdown },
     src: { subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate, includeUnmatched, headerInfo: marginInfo },
   }
   const showBanner = cogs.failed
+  const slug = String(title).toLowerCase().replace(/[^a-z0-9]+/g, '_')
+  const watchRows = () => {
+    const rows = []
+    margin?.rules.forEach(r => r.items.forEach(it => rows.push({ Rule: r.name, Product: it.row?.sc || '', Category: it.row?.cat || '', 'Impact (Rs)': Math.round(it.impact ?? 0), Tab: title })))
+    return rows
+  }
+  // Channel summary: the "Where each rupee goes" steps plus the headline KPIs, as the page shows them (Rs, share, change vs previous period)
+  const summaryRows = () => {
+    const out = steps.map(s => ({ Line: s.label, 'Amount (Rs)': Math.round(s.value ?? 0), Share: s.sub || '', [`Change vs ${prevLabel} (%)`]: s.change != null ? +s.change.toFixed(1) : '' }))
+    kpis.forEach(q => { if (!q.na && q.value != null) out.push({ Line: q.label, 'Amount (Rs)': '', Share: String(q.value), [`Change vs ${prevLabel} (%)`]: q.change != null ? +q.change.toFixed(1) : '' }) })
+    return [{ Line: `${title} · ${curLabel}`, 'Amount (Rs)': '', Share: estimatedDays > 0 ? `incl. ${estimatedDays} estimated days` : '', [`Change vs ${prevLabel} (%)`]: '' }, ...out]
+  }
   // Export menu (strip, top right): the product table's own CSV, and the watchlist as a CSV
   const { exportsRef } = p
   useEffect(() => {
@@ -95,10 +108,18 @@ export default function PnLChannelTabV2(p) {
     exportsRef.current = {
       product: () => tableRef.current?.querySelector('[data-pv2-export="product"]')?.click(),
       watchlist: () => {
-        if (!margin) return
-        const rows = []
-        margin.rules.forEach(r => r.items.forEach(it => rows.push({ Rule: r.name, Product: it.row?.sc || '', Category: it.row?.cat || '', 'Impact (Rs)': Math.round(it.impact ?? 0), Tab: title })))
-        exportCSV(rows, `watchlist_${String(title).toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`)
+        const rows = watchRows()
+        if (rows.length) exportCSV(rows, `watchlist_${slug}.csv`)
+      },
+      // Full P&L: three sheets built from what is already on the page (no new data, no new query)
+      full: async () => {
+        const XLSX = await import('xlsx')
+        const sheet = (rows, empty) => XLSX.utils.json_to_sheet(rows.length ? rows : [{ Note: empty }])
+        const wb = XLSX.utils.book_new()
+        XLSX.utils.book_append_sheet(wb, sheet(productRowsRef.current ? productRowsRef.current() : [], 'No products in this view'), 'Product P&L')
+        XLSX.utils.book_append_sheet(wb, sheet(watchRows(), 'No margin watchlist for this tab'), 'Watchlist')
+        XLSX.utils.book_append_sheet(wb, sheet(summaryRows(), 'No summary'), 'Channel summary')
+        XLSX.writeFile(wb, `pnl_full_${slug}_${startDate}_to_${endDate}.xlsx`)
       },
     }
     return () => { exportsRef.current = {} }
