@@ -80,3 +80,8 @@ Everything else was compared page by page (15 pages × 2 ranges, text of the who
 - `frido-data-connector/lib/salesCategorySql.js` (category order counts) and any orders SQL the connector writes from the knowledge: count units for Amazon Vendor Central (`SubChannel` = Vendor Central) and Blinkit / Zepto / Instamart. A query change, so not made here.
 - `docs/pulse_test_set.csv` rows that ask for Amazon / quick-commerce orders or AOV (e.g. row 5) — expected values change.
 - Remind: NavAI needs a canary redeploy (together with the S3 sheet entries and the "Expected return %" naming edits); merging to `main` does not redeploy the connector.
+
+## Follow-up (decisions of the review)
+- Phones keep the new order count (same number on every device). Mobile guard p3: Overview and Sales differ only in the order / AOV figures; the other differing screenshots are anti-aliasing noise (differences spread over the whole page, headers look identical, and my own captures of those pages are byte-identical from run to run).
+- Amazon Seller Central / Vendor Central tiles now compare with their own part of the previous period (SC vs SC, VC vs VC), from the previous-period payload's own split; no new query. If a payload has no split, the change is grey with "compared with all of Amazon" in the ⓘ.
+- Instamart, CRED, Firstcry: order-id basis still to be confirmed by the owner (state unchanged: Instamart counts units as orders; CRED and Firstcry unchanged). Flipkart and International: unchanged; real ids could not be confirmed from cached data (the app's top-orders list holds only the 20 biggest orders, almost all Vendor Central).
