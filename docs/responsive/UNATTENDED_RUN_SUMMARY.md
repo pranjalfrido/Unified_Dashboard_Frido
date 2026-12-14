@@ -80,3 +80,11 @@ Reports: `PNL_DESKTOP_AUDIT.md`, `ADS_DESKTOP_AUDIT.md`, `LOGISTICS_DESKTOP_AUDI
 - **NavAI needs a canary redeploy** for the S3 sheet entries and the F1 renaming (PULSE_METRICS/PLAYBOOK, ENDPOINT_MAP in `docs/` and `frido-data-connector/knowledge/`). Not done.
 - Untracked scratch files (`.revamp-*`, `.tmp_*`, `.tmp_sw/`, `.tmp_live/`) must be deleted before a release PR. I could not delete `.tmp_sw/*` (wildcard delete blocked).
 - Preview servers (5199 and 3000) and sweep jobs: stopped at the end of this run. Ask and I start them again.
+
+## Morning-prompt results and speed-pass status (14 Dec 2026)
+
+- Net ▲/▼ now uses the Overview's previous-period net; old Sales base was previous gross ex-GST (documented in SALES_REGRESSION_REPORT.md and BACKLOG).
+- Order counts explained (Flipkart estimated days; Amazon 28,292 includes Vendor Central dummy line ids: STOP case, unchanged). Amazon AOV (SC) fixed to ₹1,263 (0e6928d7).
+- December pace deltas are grey with the same ⓘ on tabs with estimated days (f7228661).
+- Phase D finished (ranges a–e on all tabs, filters through the Filters panel). Open items are listed in SALES_REGRESSION_REPORT.md.
+- Speed pass STEP 1 (measure only) done: docs/responsive/SPEED_BASELINE.md. STEP 2 (fixes) not started, waiting for review.
