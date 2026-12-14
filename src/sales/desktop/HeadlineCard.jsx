@@ -122,16 +122,16 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
             {data.yoyRev > 0 && <span className="p">YoY <Delta value={pctChange(m.totalRev, data.yoyRev)} /></span>}
           </div>
         </div>
-        {pace && (
+        {pace && (() => { const estPace = cfg?.estDays > 0 ? <Info label={`Pace change: incl. ${cfg.estDays} estimated day${cfg.estDays === 1 ? '' : 's'}`} text={`Incl. ${cfg.estDays} estimated day${cfg.estDays === 1 ? '' : 's'}. ${cfg.estTip}`} /> : null; return (
           <div className="pace">
             <div className="h"><span>{pace.monthLabel} pace <Info label="How is the pace worked out?" text={`Sales so far ÷ ${pace.k} complete days × ${pace.dim} days in ${pace.monthLabel}. The marker shows ${pace.prevMonthLabel} at the same point.`} /></span><b>{fmt(pace.projected)}</b></div>
             <div className="pbar" role="img" aria-label={`${pace.fillPct.toFixed(0)}% of the projected month is done`}><i style={{ width: `${pace.fillPct}%` }} />{pace.markPct != null && <u style={{ left: `${pace.markPct}%` }} />}</div>
             <div className="pl">
-              <em>vs {pace.prevMonthShort} at this point {pace.vsAtPoint != null ? <Delta value={pace.vsAtPoint} /> : '—'}</em>
-              <em>vs {pace.prevMonthShort} total {pace.vsLast != null ? <Delta value={pace.vsLast} /> : last ? '—' : '…'}</em>
+              <em>vs {pace.prevMonthShort} at this point {pace.vsAtPoint != null ? <Delta value={pace.vsAtPoint} neutral={!!cfg?.estDays} /> : '—'}{estPace}</em>
+              <em>vs {pace.prevMonthShort} total {pace.vsLast != null ? <Delta value={pace.vsLast} neutral={!!cfg?.estDays} /> : last ? '—' : '…'}{estPace}</em>
             </div>
           </div>
-        )}
+        ) })()}
       </div>
       <div className="kpis" role="group" aria-label="Click a number to chart it" style={{ gridTemplateColumns: `repeat(${Math.max(1, list.length)},minmax(0,1fr))` }}>
         {list.map(q => {
