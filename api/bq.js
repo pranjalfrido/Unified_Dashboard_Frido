@@ -4516,7 +4516,11 @@ export default async function handler(req, res) {
         // chMap[ch].excRev already holds this channel's real exc-GST total (set by the per-channel
         // override blocks above, or the generic byChannel loop) — reuse it for the GST ratio rather
         // than recomputing, same whole-range-GST-ratio formula every resolved-engine consumer uses.
-        const gstRatio = 1 - ((chMap[ch].excRev || 0) / gross)
+        // Shopify's chMap excRev includes International (added by the override above) but `gross` here is India-only (no
+        // resolved rows for International): take International out of the ratio, otherwise its GST-free amount is counted
+        // once in the ratio and once more when it is re-added below (≈1.8x). Correction, see RELEASE_NOTES.md.
+        const excForRatio = (ch === 'Shopify' ? (chMap[ch].excRev || 0) - (parseFloat(r.shopifyIntlTotals?.[0]?.intl_exc_rev) || 0) : (chMap[ch].excRev || 0))
+        const gstRatio = 1 - (excForRatio / gross)
         chMap[ch].netRev = (gross - returnRev) * (1 - gstRatio)
         chMap[ch].returnRev = returnRev
       })

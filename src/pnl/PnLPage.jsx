@@ -1706,7 +1706,13 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
       myntra: (() => { const sc = simpleSubCatOf(mn.subCategories || []); const mnNetScale = resolvedNetScale(channelNetScaleSums(mn), sc); const n = netOf(sc, mnNetScale); return { subCatData: sc, skuData: mn.skuMatrix || {}, daily: mn.daily || [], ...n, netScale: mnNetScale, prevGross: mn.prevRev || 0, prevExcRev: mn.prevExcRev || 0, prevOrders: mn.prevOrders || 0 } })(),
       international: (() => { const sc = simpleSubCatOf(intl.subCategories || []); const n = netOf(sc); return { subCatData: sc, skuData: intl.skuMatrix || {}, daily: intl.daily || [], ...n, prevGross: intl.prevRev || 0, prevExcRev: intl.prevExcRev || 0, prevOrders: intl.prevOrders || 0 } })(),
       offline: (() => {
-        const n = netOf(offSubCatData)
+        // Credit notes: Sales takes them off at their own ex-GST value (cn_exc_rev). The rows here carry them inc. GST and convert at the
+        // sales GST rate, which over-deducts (credit notes carry more GST). Scale the rows to Sales' net, as every other channel does
+        // (netScale), so the Offline tab, the Overall row and Sales agree. Correction, see RELEASE_NOTES.md.
+        const offSalesNet = filterOffSub((off.totalsBySub || []).map(x => ({ subChannel: x.subChannel, excRevSales: x.excRevSales || 0, cnExcRev: x.cnExcRev || 0 }))).reduce((a, x) => a + x.excRevSales - Math.abs(x.cnExcRev), 0)
+        const offRawNet = netOf(offSubCatData).net
+        const offNetScale = offRawNet > 0 && offSalesNet > 0 ? offSalesNet / offRawNet : 1
+        const n = netOf(offSubCatData, offNetScale)
         // Prev-period offline data is per-subChannel (prevBySub) — filter it the same way
         // filterOffSub() filters the current period's rows, then sum to match the active toggle.
         const prevRows = filterOffSub((off.prevBySub || []).map(x => ({ subChannel: x.subChannel, rev: x.revSales, excRev: x.excRevSales, orders: x.orders })))
@@ -1716,7 +1722,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
         // Credit notes spread across a whole sub-tab (no sub-category, or none of its SKUs sold) — named
         // in the allocation note on the Offline GM/CM1 cards, waterfall and Financial View.
         const cnUnallocated = Object.values(offCnPool).reduce((a, b) => a + b, 0)
-        return { subCatData: offSubCatData, skuData: offSkuData, daily: offDaily, ...n, prevGross, prevExcRev, prevOrders, cnUnallocated }
+        return { subCatData: offSubCatData, skuData: offSkuData, daily: offDaily, ...n, netScale: offNetScale, prevGross, prevExcRev, prevOrders, cnUnallocated }
       })(),
     }
   }, [data, amzChannelView, offlineSub, d2cSubCh, cogsMonthlyMap, sndRates])
