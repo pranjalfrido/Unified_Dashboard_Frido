@@ -116,7 +116,7 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
       <div className="top">
         <div style={{ minWidth: 0 }}>
           <div className="lab">{label} <Info label="What is Gross revenue?" text={cfg ? `Gross revenue including GST of ${nm}. Equals the ${nm} row of the Channels table on the Overview for the same dates.${cfg.estDays > 0 ? ` The last ${cfg.estDays} day${cfg.estDays === 1 ? ' is' : 's are'} 7-day rolling estimates (the report has not arrived yet), so the change vs the previous period is shown in grey: it is not a like-for-like ▲/▼.` : ''}` : 'Gross revenue including GST, all channels. Equals the Gross tile on the Overview for the same dates.'} /></div>
-          <div className="big"><b>{fmt(m.totalRev)}</b><Delta value={d?.gross} neutral={!!cfg?.estDays} />{cfg?.estDays > 0 && <span className="est" title={cfg.estTip}>incl. {cfg.estDays} estimated day{cfg.estDays === 1 ? '' : 's'}</span>}</div>
+          <div className="big"><b>{fmt(m.totalRev)}</b><Delta value={d?.gross} neutral={!!(cfg?.estDays || cfg?.cmpNote)} />{cfg?.cmpNote && <Info label="Compared with all of Amazon" text={cfg.cmpNote} />}{cfg?.estDays > 0 && <span className="est" title={cfg.estTip}>incl. {cfg.estDays} estimated day{cfg.estDays === 1 ? '' : 's'}</span>}</div>
           <div className="ctx">
             <span>{count(m.nOrders)} orders · {count(m.totalQty)} units{cfg?.note ? ` · ${cfg.note}` : ''}{prevGross > 0 ? ` · ${fmt(prevGross)} in ${prevName}` : ''}</span>
             {data.momRev > 0 && <span className="p">MoM <Delta value={pctChange(m.totalRev, data.momRev)} /></span>}
@@ -140,7 +140,7 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
           const body = <>
             <span className="l">{q.label}<Info label={`What is ${q.label}?`} text={q.tip} /></span>
             <span className="v">{q.value}</span>
-            <span className="f"><Delta value={q.delta} lowerIsBetter={q.lower} unit={q.unit} neutral={!!cfg?.estDays && q.key !== 'returns'} />{cfg?.estDays > 0 && q.key !== 'returns' && ['net', 'orders', 'aov', 'asp'].includes(q.key) && <Info label={`${q.label}: incl. ${cfg.estDays} estimated day${cfg.estDays === 1 ? '' : 's'}`} text={`Incl. ${cfg.estDays} estimated day${cfg.estDays === 1 ? '' : 's'}. ${cfg.estTip}`} />}{q.sub ? <span title={q.sub}>{q.sub}</span> : q.was ? <span>{q.was}</span> : null}</span>
+            <span className="f"><Delta value={q.delta} lowerIsBetter={q.lower} unit={q.unit} neutral={!!(cfg?.estDays || cfg?.cmpNote) && q.key !== 'returns'} />{cfg?.cmpNote && q.key !== 'returns' && <Info label={`${q.label}: compared with all of Amazon`} text={cfg.cmpNote} />}{cfg?.estDays > 0 && q.key !== 'returns' && ['net', 'orders', 'aov', 'asp'].includes(q.key) && <Info label={`${q.label}: incl. ${cfg.estDays} estimated day${cfg.estDays === 1 ? '' : 's'}`} text={`Incl. ${cfg.estDays} estimated day${cfg.estDays === 1 ? '' : 's'}. ${cfg.estTip}`} />}{q.sub ? <span title={q.sub}>{q.sub}</span> : q.was ? <span>{q.was}</span> : null}</span>
           </>
           return q.none
             ? <div key={q.key} className={`kpi static ${st}`}>{body}</div>

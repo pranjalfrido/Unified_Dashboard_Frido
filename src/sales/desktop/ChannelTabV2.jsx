@@ -48,14 +48,19 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
   const c = CHANNELS[id]
   const base = useMemo(() => channelView(data, id, { sub: offlineSub }), [data, id, offlineSub])
   const view = useMemo(() => (id === 'amazon' ? amazonScope(base, data, amzView) : base), [base, data, id, amzView])
-  const prevCh = prevState?.prev?.ch?.[id] || null
+  const prevAll = prevState?.prev?.ch?.[id] || null
+  // Amazon Seller Central / Vendor Central compare with their own part of the previous period; if the payload has no split, the whole of Amazon is used and the change is shown in grey
+  const scoped = id === 'amazon' && (amzView === 'sc' || amzView === 'vc')
+  const ownPrev = scoped ? prevAll?.scopes?.[amzView] || null : null
+  const prevCh = scoped ? ownPrev || prevAll : prevAll
+  const cmpNote = scoped && prevAll && !ownPrev ? 'Compared with all of Amazon (Seller + Vendor Central), because the previous period has no split by account type.' : ''
   const chPrev = useMemo(() => ({ ...prevState, prev: prevCh }), [prevState, prevCh])
   const ret = useMemo(() => (c.kpis.includes('returns') ? channelReturn(data, id) : null), [data, id, c])
   const extras = useMemo(() => extrasOf(data, id), [data, id])
   const cfg = useMemo(() => ({
-    kpis: c.kpis, name: c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: `The last ${num0(data[c.obj]?.estimatedDays)} day${num0(data[c.obj]?.estimatedDays) === 1 ? '' : 's'} of ${c.name} are 7-day rolling estimates, because the report has not arrived yet. A change that includes estimated days is not like-for-like, so it is shown in grey, not as ▲/▼.`, chKey: c.dailyKeys.join(','), extras,
+    cmpNote, kpis: c.kpis, name: c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: `The last ${num0(data[c.obj]?.estimatedDays)} day${num0(data[c.obj]?.estimatedDays) === 1 ? '' : 's'} of ${c.name} are 7-day rolling estimates, because the report has not arrived yet. A change that includes estimated days is not like-for-like, so it is shown in grey, not as ▲/▼.`, chKey: c.dailyKeys.join(','), extras,
     ret: ret ? { ...ret, tip: `Cancellations + RTO + customer returns as % of gross. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post. For ${c.name}, same value as its row of the Channels table on the Overview. Change is in points. There is no daily breakdown for this number here; the Returns card below charts each rate by day.` } : null,
-  }), [c, extras, ret, data])
+  }), [c, extras, ret, data, cmpNote])
   const ent = useMemo(() => entityRows(data, id, { sub: offlineSub }), [data, id, offlineSub])
   const entRows = id === 'amazon' && amzView === 'sc' ? ent.rows.filter(r => r.type === 'Seller Central') : id === 'amazon' && amzView === 'vc' ? ent.rows.filter(r => r.type === 'Vendor Central') : ent.rows
   const retStatus = v => (id === 'offline' ? null : channelReturnStatus(c.key, v))

@@ -202,6 +202,16 @@ export function chSummary(d, id) {
     daily: rows.map(r => ({ date: r.date, revenue: r[c.key], netRevenue: r[c.key] * ratio, orders: r[`${c.key}_o`], units: r[`${c.key}_u`] })),
     regionRows: (g.regionRows || []).map(({ region, rev }) => ({ region, rev })), tierRows: (g.tierRows || []).map(({ tier, rev }) => ({ tier, rev })), skuRev,
     extras: extrasOf(d, id),
+    // Amazon: the same summary for Seller Central and Vendor Central alone, so each sub-view compares with its own part of the previous period
+    ...(id === 'amazon' && d.amzSC && d.amzVC ? { scopes: { sc: scopeSummary(d, rows, 'sc'), vc: scopeSummary(d, rows, 'vc') } } : {}),
+  }
+}
+function scopeSummary(d, rows, scope) {
+  const v = amazonScope({ dailyArr: rows, prevDailyArr: [] }, d, scope)
+  return {
+    totalRev: v.totalRev, netRevenueCalc: v.netRevenueCalc, nOrders: v.nOrders, totalQty: v.totalQty, blendedAOV: v.blendedAOV, blendedASP: v.totalQty > 0 ? v.totalRev / v.totalQty : 0, totalReturnPct: null,
+    daily: v.dailyArr.map(r => ({ date: r.date, revenue: r.Amazon, netRevenue: r.Amazon_net, orders: r.Amazon_o, units: r.Amazon_u })),
+    regionRows: [], tierRows: [], skuRev: {}, extras: {},
   }
 }
 
@@ -329,14 +339,14 @@ export function amazonScope(view, data, scope) {
   if (scope !== 'sc' && scope !== 'vc') return view
   const sc = data.amzSC || {}, vc = data.amzVC || {}, all = (data.chMap || {}).Amazon || {}
   const byDate = (rows, f) => { const m = {}; for (const r of rows || []) m[r.date] = (m[r.date] || 0) + num(f(r)); return m }
-  let rev, net, orders, qty, day
+  let rev, net, orders, qty, day, dayO, dayU
   if (scope === 'sc') {
-    rev = num(sc.netCalc?.gross); net = num(sc.netCalc?.netRev); orders = scOrdersOf(sc); qty = num(sc.totalUnits); day = byDate(sc.daily, r => r.rev)
+    rev = num(sc.netCalc?.gross); net = num(sc.netCalc?.netRev); orders = scOrdersOf(sc); qty = num(sc.totalUnits); day = byDate(sc.daily, r => r.rev); dayO = byDate(sc.daily, r => r.orders); dayU = byDate(sc.daily, r => r.units)
   } else {
-    rev = num(vc.resolvedAgg?.gross); net = Math.max(0, num(all.netRev) - num(sc.netCalc?.netRev)); qty = (vc.accounts || []).reduce((s, a) => s + num(a.orderedUnits), 0); orders = qty /* Vendor Central reports units, not orders: units count as orders */; day = byDate(vc.daily, r => r.orderedRev)
+    rev = num(vc.resolvedAgg?.gross); net = Math.max(0, num(all.netRev) - num(sc.netCalc?.netRev)); qty = (vc.accounts || []).reduce((s, a) => s + num(a.orderedUnits), 0); orders = qty /* Vendor Central reports units, not orders: units count as orders */; day = byDate(vc.daily, r => r.orderedRev); dayO = dayU = byDate(vc.daily, r => r.orderedUnits)
   }
   const ratio = rev > 0 ? net / rev : 1
-  const dailyArr = view.dailyArr.map(d => ({ date: d.date, Amazon: num(day[d.date]), Amazon_net: num(day[d.date]) * ratio, Amazon_o: 0, Amazon_u: 0 }))
+  const dailyArr = view.dailyArr.map(d => ({ date: d.date, Amazon: num(day[d.date]), Amazon_net: num(day[d.date]) * ratio, Amazon_o: num(dayO[d.date]), Amazon_u: num(dayU[d.date]) }))
   return { ...view, totalRev: rev, netRevenueCalc: net, nOrders: orders, totalQty: qty, aspQty: qty, blendedAOV: orders > 0 ? rev / orders : 0, dailyArr, chMap: { Amazon: { rev, excRev: rev, netRev: net, orders, qty } },
     prevRev: scope === 'sc' ? num(sc.prevRev) || undefined : num(vc.prevRev) || undefined, prevOrders: scope === 'sc' ? sc.prevOrders : undefined,
     prevDailyArr: scope === 'sc' ? (sc.prevDaily || []) : view.prevDailyArr.map(() => ({ rev: null })) }
