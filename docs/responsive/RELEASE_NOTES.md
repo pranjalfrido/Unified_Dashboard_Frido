@@ -1,5 +1,9 @@
 # Desktop revamp — release notes (draft, `revamp/desktop`)
 
+## Release gate: speed on a production build (applies to every remaining phase and to the final merge)
+
+Before any merge to `main`, every page is measured on a production build (`vite build` + `vite preview`), old layout vs new layout, same range, cold and warm: **time to first numbers, fully loaded, number of API calls, MB downloaded.** No page may be slower than it is today. If one is, it is fixed before the release; the numbers go in this file and in `SPEED_BASELINE.md`. Pages: Overview, Sales (all tabs), P&L (all tabs), Ads, Inventory, Logistics, Customer, Product Cost. The check is run by `.revamp-perf.mjs` against the preview server (not the dev server, which is slower and differs).
+
 ## Live numbers that change with this release
 
 ### Corrections found while building the P&L desktop layout (14 Dec 2026)
