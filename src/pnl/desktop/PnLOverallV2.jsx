@@ -16,7 +16,7 @@ const CSS = `
 .pvo .sub{font-size:12.5px;color:#76807b;margin-bottom:12px}
 .pvo .note{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;background:#fff;border:1px solid #e3e9e5;font-size:13px;color:#4a5750}
 .pvo .note b{font-size:11px;color:#b45309;border:1px solid #b45309;border-radius:999px;padding:1px 8px}
-.pvo .wrap{max-height:520px;overflow:auto}
+.pvo .wrap{overflow-x:auto}
 .pvo table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums}
 .pvo th{position:sticky;top:0;background:#f4f7f5;text-align:right;padding:9px 10px;font-size:11.5px;font-weight:700;color:#76807b;border-bottom:1px solid #e3e9e5;white-space:nowrap;z-index:1}
 .pvo th:first-child,.pvo td:first-child{text-align:left}
@@ -56,8 +56,10 @@ export default function PnLOverallV2({ model }) {
   const loadingCogs = !!cogs?.loading
   const M = v => (loadingCogs ? '…' : v) // cost sheet still loading: gross, net and ad spend show at once, margins wait (never show the ASP estimate first)
   const room = useMemo(() => (loadingCogs ? { mode: 'none', channels: [] } : overallRoom(entries.filter(e => !e.allocated))), [entries, loadingCogs])
-  const withCost = entries.filter(e => e.kpi?.cm1 != null)
-  const without = entries.filter(e => e.kpi?.cm1 == null)
+  // Table: every channel that has at least a gross margin (Myntra has GM but no CM1); the rest sit under "Not in the margin totals".
+  const inTable = entries.filter(e => e.kpi?.gm != null || e.kpi?.cm1 != null)
+  const without = entries.filter(e => e.kpi?.gm == null && e.kpi?.cm1 == null)
+  const withCost = entries.filter(e => e.kpi?.cm1 != null) // charts below need CM1
   const chartRows = useMemo(() => {
     const rows = chartRowsOf({ daily, prevDaily: prevReady ? prevDaily : null, net })
     const pn = prevReady ? prevSummary.net : null, sumP = (prevReady && prevDaily ? prevDaily : []).reduce((s, d) => s + (d.excRev || 0), 0)
@@ -100,7 +102,7 @@ export default function PnLOverallV2({ model }) {
           <table>
             <thead><tr><th>Channel</th><th>Gross</th><th>Net</th><th>GM %</th><th>CM1 %</th><th>Ad spend</th><th>ROAS</th><th>CM2</th><th>CM2 %</th></tr></thead>
             <tbody>
-              {withCost.map(e => {
+              {inTable.map(e => {
                 const k = e.kpi
                 return (
                   <tr key={e.id}>
@@ -130,16 +132,16 @@ export default function PnLOverallV2({ model }) {
                 <tr key={e.id}>
                   <td className="nm"><button type="button" onClick={() => onPickTab(e.id)} style={{ all: 'unset', cursor: 'pointer', color: '#1f5a3d', fontWeight: 700 }}>{e.label}</button></td>
                   <td>{fmt(e.gross)}</td><td>{fmt(e.net)}</td>
-                  <td className="na" title={e.why?.gm || 'Not available'}>—</td><td className="na" title={e.why?.cm1 || 'Not available'}>—</td><td className="na">—</td><td className="na">—</td><td className="na">—</td><td className="na">—</td>
+                  <td className="na" colSpan={6} style={{ textAlign: 'left' }}>{e.why?.gm || 'No cost data for this channel yet'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        {withCost.concat(without).filter(e => e.salesNet != null && Math.abs(e.net - e.salesNet) > NET_TOL).map(e => (
+        {inTable.concat(without).filter(e => e.salesNet != null && Math.abs(e.net - e.salesNet) > NET_TOL).map(e => (
           <div className="foot" key={'fn' + e.id}>† {e.label}: Differs from Sales by {fmt(Math.abs(e.net - e.salesNet))} ({e.net > e.salesNet ? 'P&L higher' : 'P&L lower'}): {NET_REASON[e.id] || NET_REASON_DEFAULT}</div>
         ))}
-        <div className="foot">Total gross and net add every channel; margin figures add only the {withCost.length} channels that have them. Ad spend is real ad spend on {tot.spend.n} channels; EBO’s allocated marketing is inside its CM2 only.</div>
+        <div className="foot">Total gross and net add every channel; margin figures add only the channels that have them (GM {tot.gm.n}, CM1 {tot.cm1.n}). Ad spend is real ad spend on {tot.spend.n} channels; EBO’s allocated marketing is inside its CM2 only.</div>
       </section>
       <div className="two">
         <section className="card" aria-label="Where the profit comes from">
