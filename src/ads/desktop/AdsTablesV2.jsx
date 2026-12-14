@@ -142,14 +142,16 @@ export function WatchTable({ watch, prevLabel, onShow, rulesLines, unattributed 
   )
 }
 // ── Campaigns ───────────────────────────────────────────────────────────────────────────────────────────────────
-export function CampaignsTable({ campaigns, status, tabLabel, platforms, productRows, beByProd, flagsByKey, prevByProd, prevLabel, tabSpend, pillRef, filtered, hasLink }) {
+export function CampaignsTable({ campaigns, status, tabLabel, platforms, productRows, beByProd, flagsByKey, prevByProd, prevLabel, tabSpend, pillRef, filtered, hasLink, selCat = [], selSubCat = [] }) {
   const [pill, setPill] = pillRef
   const [plat, setPlat] = useState('All')
   const [q, setQ] = useState('')
   const [colsOpen, setColsOpen] = useState(false)
   const [cols, setCols] = useState({ impressions: false, cpm: false })
   const sort = useSort('spend')
-  const all = useMemo(() => campaignRows({ campaigns, platforms, productRows, beByProd, flagsByKey, prevByProd }), [campaigns, platforms, productRows, beByProd, flagsByKey, prevByProd])
+  const allRows = useMemo(() => campaignRows({ campaigns, platforms, productRows, beByProd, flagsByKey, prevByProd }), [campaigns, platforms, productRows, beByProd, flagsByKey, prevByProd])
+  // under a category / sub-category filter only campaigns linked to a matching product are listed
+  const all = useMemo(() => (filtered ? allRows.filter(r => r.linked && (!selSubCat.length || r.products.some(x => selSubCat.includes(x))) && (!selCat.length || r.categories.some(x => selCat.includes(x)))) : allRows), [allRows, filtered, selCat, selSubCat])
   const pills = useMemo(() => campaignPills(all), [all])
   const platList = useMemo(() => [...new Set(all.map(r => r.platform))], [all])
   const nOf = useMemo(() => { const m = {}; campaigns.forEach(c => { if (!platforms || platforms.includes(c.platform)) m[c.platform] = Math.max(m[c.platform] || 0, c.nPlatform || 0) }); return Object.values(m).reduce((s, v) => s + v, 0) }, [campaigns, platforms])
@@ -169,7 +171,7 @@ export function CampaignsTable({ campaigns, status, tabLabel, platforms, product
   const share = tabSpend > 0 ? all.reduce((s, r) => s + r.spend, 0) / tabSpend * 100 : null
   return (
     <section className="card tcard" aria-label="Campaigns" id="ads-campaigns">
-      <div className="ct"><div><h3>Campaigns · {tabLabel}</h3> <span className="s">Top {all.length}{nOf > all.length ? ` of ${fmtN(nOf)}` : ''} campaigns · by spend{share != null ? ` · ${share.toFixed(0)}% of the ${money(tabSpend)} ad spend` : ''}</span></div>
+      <div className="ct"><div><h3>Campaigns · {tabLabel}</h3> <span className="s">{filtered ? `${all.length} campaigns linked to the filter (from each platform's top 50)` : `Top ${all.length}${nOf > all.length ? ` of ${fmtN(nOf)}` : ''} campaigns`} · by spend{share != null ? ` · ${share.toFixed(0)}% of the ${money(tabSpend)} ad spend` : ''}</span></div>
         <div className="tools" style={{ margin: 0 }}>
           {platList.length > 1 && <select className="inp" aria-label="Platform" value={plat} onChange={e => setPlat(e.target.value)}><option value="All">Platform: All</option>{platList.map(p => <option key={p} value={p}>{p}</option>)}</select>}
           <input className="inp" type="search" placeholder="Search campaign" aria-label="Search campaign" value={q} onChange={e => setQ(e.target.value)} />
@@ -180,7 +182,7 @@ export function CampaignsTable({ campaigns, status, tabLabel, platforms, product
         </div>
       </div>
       <div className="pills" role="group" aria-label="Campaign filters">{pills.map(p => <button key={p.id} type="button" className={`pl${pill === p.id ? ' on' : ''}`} aria-pressed={pill === p.id} onClick={() => setPill(p.id)}>{p.label} <b>{p.n}</b></button>)}</div>
-      {filtered && <div className="note">Campaign figures are not split by category, so this table ignores the Category / Sub-category filter.</div>}
+      {filtered && <div className="note">Filtered: only campaigns linked to a matching product are listed (all-products campaigns are left out). Clicks, CTR and CPC are the campaign's own, not split by category.</div>}
       <div className="tw tall">
         <table className="atbl camp">
           <thead><tr>

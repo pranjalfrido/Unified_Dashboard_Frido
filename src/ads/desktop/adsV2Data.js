@@ -186,7 +186,7 @@ export function campaignRows({ campaigns = [], platforms = null, productRows = [
     return {
       key: `${c.platform}|${c.adType}|${c.campaign}`, platform: c.platform, adType: c.adType, name: c.campaign, spend: c.spend, prevSpend: has(c.prevSpend) ? c.prevSpend : null,
       clicks: c.clicks, impressions: c.impressions, ctr: c.ctr, cpc: c.cpc, cpm: c.impressions > 0 ? c.spend / c.impressions * 1000 : null,
-      products: prods, productCount: prods.length, linked: prods.length > 0, category: cats[0] || null,
+      products: prods, productCount: prods.length, linked: prods.length > 0, category: cats[0] || null, categories: cats,
       productRoas: prow && prow.roas > 0 ? prow.roas : prow ? 0 : null, be, flagIds, hasProductRow: !!prow, prevRoas: prevP && prevP.spend > 0 ? prevP.revenue / prevP.spend : null,
     }
   })

@@ -12501,21 +12501,44 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
       </>
     )
     const beState = selPlatform === 'Myntra' || selPlatform === 'CRED' ? 'none' : (selPlatform ? (adsBeRoas ? 'ready' : 'loading') : (chBeReady ? 'ready' : 'loading'))
+    // Category / sub-category filter (A3): rebuild the chart's daily series from the category feeds and take the previous period from the
+    // category feeds too; where those are not loaded the previous-period changes are left out (no false ▲/▼).
+    const v2Match = r => (!selCat.length || selCat.includes(r.category)) && (!selSubCat.length || selSubCat.includes(r.subCategory))
+    const v2Filt = (() => {
+      if (!isCatFiltered) return null
+      const map = {}
+      const put = (d, k, v) => { (map[d] || (map[d] = { date: d, spend: 0, revenue: 0 }))[k] += v || 0 }
+      ;(ads.adsDailyByCategory || []).filter(r => trendAdsPlatFilter(r) && v2Match(r)).forEach(r => put(r.date, 'spend', r.spend))
+      ;(ads.salesDailyByCategory || []).filter(r => trendSalesPlatFilterForKpis(r) && v2Match(r)).forEach(r => put(r.date, 'revenue', r.revenue))
+      if (isD2C) {
+        const matched = new Set((ads.adsDailyByCategory || []).filter(r => trendAdsPlatFilter(r) && v2Match(r)).map(r => r.subCategory).filter(Boolean))
+        for (const [sc, dayMap] of Object.entries(additionalSpendByProduct)) {
+          if (!matched.size || matched.has(sc)) for (const [date, v] of Object.entries(dayMap)) { if (date >= _addlStart && date <= _addlEnd) put(date, 'spend', v) }
+        }
+      }
+      const daily = Object.values(map).sort((x, y) => x.date.localeCompare(y.date))
+      const hasPrev = !!ads.prevAdsDailyByCategory
+      const prevAds = hasPrev ? ads.prevAdsDailyByCategory.filter(r => trendAdsPlatFilter(r) && v2Match(r)) : []
+      const prevSales = hasPrev ? (ads.prevSalesDailyByCategory || []).filter(r => trendSalesPlatFilterForKpis(r) && v2Match(r)) : []
+      const pSpend = prevAds.reduce((t, r) => t + (r.spend || 0), 0), pRev = prevSales.reduce((t, r) => t + (r.revenue || 0), 0)
+      const pd = {}; prevAds.forEach(r => { (pd[r.date] || (pd[r.date] = { date: r.date, spend: 0, revenue: 0 })).spend += r.spend || 0 })
+      return { daily, hasPrev, pSpend, pRev, prevDaily: hasPrev ? Object.values(pd).sort((x, y) => x.date.localeCompare(y.date)) : null }
+    })()
     const v2 = {
-      tab: selPlatform, tabLabel, platforms: ADS_PLATFORMS, keyMap: ADS_KEY_MAP, allowedTabs, setTab: setSelPlatform,
+      tab: selPlatform, tabLabel, platforms: ADS_PLATFORMS, keyMap: ADS_KEY_MAP, allowedTabs, setTab: p => { setSelCat([]); setSelSubCat([]); setSelPlatform(p) },
       start: filters.start, end: filters.end, prevLabel: pv ? fmtDateRangeHuman(pv.start, pv.end, { withYear: false }) : 'the previous period',
       ads, data, ordersReady: chMapLive, totals, prevTotals, netRev: platformNetRev, credSpend: credAdditionalSpend, additionalSpend: isD2C ? additionalSpend : null,
       heroLabel: !selPlatform ? 'Total ad spend' : isD2C ? 'D2C ad spend (Meta + Google)' : `${tabLabel} ad spend`, revLabel: isD2C ? 'Shopify sales ex GST' : 'sales ex GST',
-      heroSpend, prevSpend, revenue: totalRevenue, prevRevenue, roas: overallRoas, prevRoas, clicks: totalClicks, prevClicks, impressions: totalImpressions, prevImpressions,
-      ctr: overallCtr, prevCtr, cpc: overallCpc, prevCpc, cpm: overallCpm, cac, newCustomers: shopifyNewCustomers,
-      dailyArr, prevDaily: prevDailyTab, pendingAfter: selPlatform === 'Flipkart' || selPlatform === 'Myntra' ? adsPendingAfter[selPlatform] : null,
+      heroSpend, prevSpend: v2Filt ? (v2Filt.hasPrev ? v2Filt.pSpend : 0) : prevSpend, revenue: totalRevenue, prevRevenue: v2Filt ? (v2Filt.hasPrev ? v2Filt.pRev : 0) : prevRevenue, roas: overallRoas, prevRoas: v2Filt ? (v2Filt.hasPrev && v2Filt.pSpend > 0 ? v2Filt.pRev / v2Filt.pSpend : 0) : prevRoas, clicks: totalClicks, prevClicks: v2Filt ? 0 : prevClicks, impressions: totalImpressions, prevImpressions: v2Filt ? 0 : prevImpressions,
+      ctr: overallCtr, prevCtr: v2Filt ? 0 : prevCtr, cpc: overallCpc, prevCpc: v2Filt ? 0 : prevCpc, cpm: overallCpm, cac, newCustomers: shopifyNewCustomers,
+      dailyArr: v2Filt ? v2Filt.daily : dailyArr, prevDaily: v2Filt ? v2Filt.prevDaily : prevDailyTab, pendingAfter: selPlatform === 'Flipkart' || selPlatform === 'Myntra' ? adsPendingAfter[selPlatform] : null,
       pacing: adsPacing, series: adsSeries, dayRows: adsDayRows, pendingNote: adsPendingNote, monthly: adsMonthly,
       channelBE, channelBEAll: null, tabBE, beByProd, beState,
       watch: v2Watch, productRows: adsProductRows, categoryRows: (adsDetail.categoryRows || []).filter(r => r.category !== 'Unattributed'), extraRows: adsExtraRows,
       unattributed: adsUnattributed, totalSpendForShare: totalSpend, prevByProd: adsPrevByProd, prevByCat,
       hasCampaigns: selPlatform !== 'CRED', campaignPlatforms: plats, campaigns: adsCampaignsState.campaigns, campaignsStatus: adsCampaignsState.status,
       lagNote: ['Blinkit', 'Zepto', 'Instamart'].includes(selPlatform) ? `${tabLabel}'s ad report can arrive about a day late, so the latest day's spend may still change.` : null,
-      filter: { enabled: false, active: isCatFiltered, selCat, selSubCat, setSelCat, setSelSubCat, catOptions: trendCatOptions, subCatOptions: trendSubCatOptions },
+      filter: { enabled: true, active: isCatFiltered, selCat, selSubCat, setSelCat, setSelSubCat, catOptions: trendCatOptions, subCatOptions: trendSubCatOptions },
       salesUpdated: data?.asOf ? `updated ${fmtUpdated(data.asOf)}` : 'loading…', adsSource: adsFromCache ? `from the hourly ads file${lastAdsDate ? ` (to ${fmtDateRangeHuman(lastAdsDate, lastAdsDate, { withYear: false })})` : ''}` : 'read live from BigQuery',
       cred: selPlatform === 'CRED' ? (() => {
         const c = data.cred || {}, bc = c.byCategory || [], bp = c.byProduct || [], t = c.totals || {}

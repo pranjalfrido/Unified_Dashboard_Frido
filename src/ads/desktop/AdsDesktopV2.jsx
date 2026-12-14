@@ -106,15 +106,15 @@ function StripControls({ filters, exportItems }) {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg>Filters{f.active ? ` · ${f.selCat.length + f.selSubCat.length}` : ''}
         </button>
         {fo && f.enabled && (
-          <div className="pop fpop av2" role="dialog" aria-label="Filters">
+          <div className="av2" style={{ position: 'absolute', right: 0, top: '100%', width: 0, height: 0, padding: 0, gap: 0, display: 'block', zIndex: 60 }}><div className="pop fpop" role="dialog" aria-label="Filters">
             <b>Filters</b>
             <label style={{ display: 'block', marginTop: 10 }}><span className="mu sm">Category</span>
               <select aria-label="Category" value={f.selCat[0] || ''} onChange={e => { f.setSelCat(e.target.value ? [e.target.value] : []); f.setSelSubCat([]) }}><option value="">All</option>{f.catOptions.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
             <label style={{ display: 'block' }}><span className="mu sm">Sub-category</span>
               <select aria-label="Sub-category" value={f.selSubCat[0] || ''} onChange={e => f.setSelSubCat(e.target.value ? [e.target.value] : [])}><option value="">All</option>{f.subCatOptions.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><button type="button" className="lk" onClick={() => { f.setSelCat([]); f.setSelSubCat([]) }}>Clear all</button><button type="button" className="btn" onClick={() => setFo(false)}>Done</button></div>
-            <p className="mu sm" style={{ margin: '10px 0 0' }}>Filters the KPIs, trend, campaigns' linked products and product tables. Clicks, orders, CTR, CPC and CAC are not available by category. Pacing and Last 6 months stay unfiltered.</p>
-          </div>
+            <p className="mu sm" style={{ margin: '10px 0 0' }}>Filters the KPIs, the chart, the campaigns linked to those products and the product tables. Clicks, impressions, orders, cost / order, CTR, CPC and CPM are not available by category; CAC, pacing, the channel tables and Last 6 months stay unfiltered.</p>
+          </div></div>
         )}
       </div>
       <div style={{ position: 'relative' }}>
@@ -261,6 +261,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
         <div className="sv2 av2">
           {m.pendingNote && (tab === 'Flipkart' || tab === 'Myntra') && <div className="banner" role="note">{m.pendingNote}</div>}
           {m.lagNote && <div className="note">{m.lagNote}</div>}
+          {filtered && <div className="note" role="status">Filtered by {[...m.filter.selCat, ...m.filter.selSubCat].join(', ')}: the headline, KPIs, chart, campaigns and product tables follow the filter. The channel / platform tables, daily-by-channel chart, pacing and Last 6 months below are not filtered.</div>}
 
           {/* Headline + KPIs + chart */}
           <section className="card" aria-label="Headline">
@@ -292,7 +293,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
               <div role="button" tabIndex={0} className="kpi" aria-pressed={metric === 'roas'} onClick={() => setMetric('roas')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMetric('roas') } }}>
                 <div className="kl">ROAS <KpiTip t={`${TOTAL_SALES_ROAS_INFO} BE = breakeven ROAS from P&L (gross ex GST ÷ CM1): the ROAS at which profit after ads is zero.`} /></div>
                 <div className="kv">{m.roas > 0 ? `${m.roas.toFixed(2)}x` : '—'}</div>
-                <div className="ks"><Delta value={pctChange(m.roas, m.prevRoas)} />{beTab != null && beTab !== Infinity ? <span className="becp" style={{ color: BE_COLOR[roasStatus.kind] }}>BE {beTab.toFixed(2)}x</span> : <span>was {m.prevRoas > 0 ? `${m.prevRoas.toFixed(2)}x` : '—'}</span>}</div>
+                <div className="ks"><Delta value={pctChange(m.roas, m.prevRoas)} />{!filtered && beTab != null && beTab !== Infinity ? <span className="becp" style={{ color: BE_COLOR[roasStatus.kind] }}>BE {beTab.toFixed(2)}x</span> : <span>was {m.prevRoas > 0 ? `${m.prevRoas.toFixed(2)}x` : '—'}</span>}</div>
               </div>
               <div className="kpi">
                 <div className="kl">Orders <KpiTip t={filtered ? 'Not available by category.' : isOverall ? 'Orders of the ad channels only (EBO and offline are left out). Vendor Central and quick commerce report units, counted as orders. Same figure as the Sales page per channel.' : 'Same order count as the Sales page for this channel (Amazon: Seller Central orders + Vendor Central units, Flipkart: with its estimated days, quick commerce: units).'} /></div>
@@ -396,7 +397,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
           {isCred && m.cred && <><div className="sec"><h2>What is the revenue made of?</h2><span className="s">CRED sales by category and product</span></div><CredTable cred={m.cred} /></>}
           {!isCred && <>
           <div className="sec"><h2>What is the spend buying?</h2><span className="s">campaigns and the products they push</span></div>
-          {m.hasCampaigns && <CampaignsTable campaigns={m.campaigns} status={m.campaignsStatus} tabLabel={tabLabel} platforms={m.campaignPlatforms} productRows={m.productRows} beByProd={m.beByProd} flagsByKey={m.watch?.flagsByKey || {}} prevByProd={m.prevByProd} prevLabel={prevLabel} tabSpend={m.heroSpend} pillRef={campPill} filtered={filtered} hasLink />}
+          {m.hasCampaigns && <CampaignsTable campaigns={m.campaigns} status={m.campaignsStatus} tabLabel={tabLabel} platforms={m.campaignPlatforms} productRows={m.productRows} beByProd={m.beByProd} flagsByKey={m.watch?.flagsByKey || {}} prevByProd={m.prevByProd} prevLabel={prevLabel} tabSpend={m.heroSpend} pillRef={campPill} filtered={filtered} hasLink selCat={m.filter.selCat} selSubCat={m.filter.selSubCat} />}
           <ProductsTable tabLabel={tabLabel} productRows={m.productRows} categoryRows={m.categoryRows} extraRows={m.extraRows} unattributed={m.unattributed} totalSpend={m.totalSpendForShare} beByProd={m.beByProd} flagsByKey={m.watch?.flagsByKey || {}} prevByProd={m.prevByProd} prevByCat={m.prevByCat} prevLabel={prevLabel} pillRef={prodPill} filtered={filtered} />
 
           </>}
