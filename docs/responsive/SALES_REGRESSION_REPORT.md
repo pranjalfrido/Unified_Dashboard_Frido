@@ -2,23 +2,14 @@
 
 Run 13–14 Dec 2026 on `revamp/desktop`, local preview (data server on :3000, read-only, the app's own handlers). Each view loaded fresh (no state carried from a previous tab), 1440 px, rail. Old layout = "Use new layout" off.
 
-## What could and could not be tested — read first
+## Status (updated 14 Dec, after gcloud sign-in was renewed)
 
-| Item | Status | Why |
-|---|---|---|
-| D1 range a — 1–11 Dec (default) | **Done** | |
-| D1 range b — 6–12 Dec | **Done** (Overall + 11 channel tabs + Return analysis) | |
-| D1 range c — 1–30 Nov | **Partly**: Overall, D2C, EBO, Amazon, Flipkart, Myntra, Offline, Return analysis done. **Blinkit, CRED, Firstcry, Instamart, Zepto: not compared** | Live BigQuery login (the gcloud sign-in the preview uses) expired during the run; those tabs returned "API error 500 … invalid authentication credentials" in both layouts |
-| D1 range d — 12 Dec single day | **Not run** | same login expiry |
-| D1 range e — 25 Nov–5 Dec | **Not run** | same login expiry |
-| D2 filters | **Not verified** | The filter sweep ran, but every filter gave exactly the unfiltered numbers in both layouts, so the filters did not take effect in my test harness (the injected filter state was ignored). A result that proves nothing; I am not counting it as a pass. Category/sub-category filters would also need live BigQuery. |
-| D3 widths | **Done** | |
-| D4 other pages | **Done** | |
-| D5 mobile | see bottom | |
+All of D1, D2, D3, D4, D5 now run. Everything below was run with real data, read-only, through the app's own handlers. Two harness mistakes of mine were found and fixed on the way, so earlier numbers in the first version of this report were partly wrong:
+- My local data cache ignored the filters (it keyed on the date range and phase only), so the first "filter sweep" returned unfiltered data. Fixed (scratch file only); the filter results below are all from the fixed server.
+- Filters are cleared when you switch channel tabs (both layouts), so each tab is now opened fresh and the filter applied through the Filters panel on that tab.
+BigQuery "rate limit exceeded" (my user quota) interrupted some runs; the local data server now retries.
 
-To finish d, e, the c tabs and D2: re-authenticate gcloud on this machine (I cannot do that unattended), then re-run. Scripts are in the worktree (`.revamp-sweep.mjs`, `.tmp_sw_ranges.sh`, `.tmp_sw_filters.sh`, untracked scratch).
-
-I do **not** claim the new layout passes ranges d/e or the filters.
+Reading guide: **same** = equal to the old layout. **approved** = differs by a rule you approved. **design** = tab shows the Overview row. **OPEN** = needs your decision (nothing changed).
 
 ## Results by range (headline gross / net / orders / AOV / ASP / return %)
 
@@ -46,13 +37,65 @@ Gross, net and order counts are the same on every tab. Overall AOV ₹1,637 → 
 
 ### c — 1–30 Nov 2026
 
-Overall ₹60.93 Cr gross / ₹43.68 Cr net / 3,08,903 orders — same; AOV ₹1,621 → ₹1,973, ASP ₹1,291 → ₹1,319 (approved). D2C ₹32.33 Cr / ₹22.64 Cr / 1,81,290 — same. EBO ₹3.61 Cr same. Amazon ₹16.56 Cr gross same, orders by S3 design. Flipkart ₹1.17 Cr same, orders 1,616 → 11,433 (design), AOV same. Myntra ₹1.32 Cr same. Offline same. Return analysis: ₹32.33 Cr, RTO 9.2, CIR 6.2, cancel 5.0, exchange 6.3, return 20.4 — all same. Pace box hidden. **Blinkit, CRED, Firstcry, Instamart, Zepto not compared (login expired).**
+All 12 tabs compared. Gross, net, orders, AOV, ASP and return % are **same** on every channel tab: Overall ₹60.93 Cr / ₹43.68 Cr / 3,08,903 orders; D2C ₹32.33 Cr / ₹22.64 Cr / 1,81,290; EBO ₹3.61 Cr; Amazon ₹16.56 Cr; Flipkart ₹1.17 Cr / 11,433 orders / AOV ₹1,022 (both layouts); Blinkit ₹1.87 Cr / 8,606; CRED ₹23.17 L / 2,668; Firstcry ₹1.25 L / 97; Instamart ₹20.67 L / 1,439; Zepto ₹24.19 L / 1,714; Myntra ₹1.32 Cr; Offline ₹3.38 Cr. Only Overall AOV/ASP (approved: ₹1,621 → ₹1,973, ₹1,291 → ₹1,319) and Amazon orders (see "Order counts") differ. Return analysis: ₹32.33 Cr, RTO 9.2, CIR 6.2, cancel 5.0, exchange 6.3, return 20.4 — same. Pace box hidden. (The "Flipkart orders 1,616 vs 11,433" in the first version of this report was a mistake in my comparison script; both layouts show 11,433.)
 
-## Open differences (numbers differ, I did not change anything)
+### d — 12 Dec 2026 (single day)
 
-1. **Net revenue ▲/▼ comparison differs between layouts.** Same net revenue, different comparison base. Range a: Overall old −23.2% vs new −5.2%; D2C −10.0% vs −8.8%; EBO −6.9% vs −6.3%; Amazon −25.3% vs −5.2%; Firstcry +3.0% vs +0.4%. Range b D2C net ▼45.9% vs ▼44.6%; EBO ▼10.0% vs ▼11.1%. The new tab uses the Overview's previous-period net; the old per-channel tabs use their own previous-period net. Both are "vs previous period" but they are different calculations. **Need your call which is right; this is a stop-condition difference so I did not change it.** (My comparator is also noisy on the old layout, whose first delta after gross is month-on-month, so the b/c gross-delta differences are not counted here.)
-2. **Myntra: 67.32 L (prebuilt file) vs 65.38 L (live read).** On range a, the new Myntra tab and Overall row sometimes show ₹65.38 L / 3,898 orders instead of ₹67.32 L / 4,037 after other tabs were visited in the same session; the old layout kept 67.32 L. Cause is a data-source timing difference (prebuilt `sales-data.json` of 12 Dec has 1 estimated day, a live read has none), not layout code, but I could not fully pin down why the layouts diverge within a session. Parked.
-3. **Flipkart / Amazon / Blinkit tab = Overview row** (design S3, listed above). Reported so you know the old tab numbers (Flipkart reported days only; Amazon Seller Central only) no longer appear as the headline.
+Gross/net/orders same on Overall (₹1.32 Cr / ₹98.83 L / 6,432), D2C, EBO, Amazon, Blinkit, CRED, Firstcry, Instamart, Zepto, Offline; Overall AOV/ASP approved. Return analysis same (₹75.02 L, cancel 4.4%). Pace box hidden; the page says "Today is partial, so the change vs the previous period is hidden" and shows "—" instead of ▲/▼.
+- **OPEN — Flipkart (and Myntra) on 12 Dec**: the old Flipkart tab shows ₹1.25 L / 21 orders / net ₹0 (an estimate for the day); the new tab and the Overview show ₹0 / 0 orders, i.e. no Flipkart row. Myntra: both ₹0. Also cosmetic: the new Flipkart tab says "incl. 12 estimated days" and "Data available till 6 Dec; the last 12 days are estimates … (₹0 of ₹0)" on a one-day range. The 12 is the number of estimated days in the data, not in the range.
+
+### e — 25 Nov – 5 Dec 2026
+
+All channel tabs same: Overall ₹27.2 Cr gross / ₹19.73 Cr net / 1,45,515 orders (AOV/ASP approved), D2C ₹16.56 Cr, EBO ₹1.44 Cr, Amazon ₹5.69 Cr, Flipkart ₹47.3 L (orders by design), Blinkit ₹66.77 L, CRED ₹2.85 L, Firstcry ₹73.3 K, Instamart ₹8.07 L, Zepto ₹9.23 L, Myntra ₹58.0 L, Offline ₹1.58 Cr. Return analysis same (₹16.56 Cr, RTO 6.2, CIR 6.4, cancel 5.4, exchange 6.2, return 18.0). Pace box hidden.
+
+## D1 — December pace box
+
+Shown only when the range starts on the 1st and lies in the current month: visible on range a (1–11 Dec); hidden, with no invented projection, on b, c, d, e. Correct.
+
+## Open differences (numbers differ, nothing changed)
+
+1. **Net revenue ▲/▼ — decided: use the Overview method (the new one). What the old base is:** the old Overall and channel tabs compare this period's net (after cancellations, RTO, CIR and returns, ex GST) with the previous period's `prevExcRev` = `SUM(SellingPrice_Exc_GST)` — gross ex GST with **nothing deducted** (no cancellations, RTO, CIR, returns). Check on 1–11 Dec: previous gross ₹24.88 Cr; new base (net) ₹17.85 Cr = 71.7% of previous gross; old base = ₹16.93 Cr ÷ (1 − 23.2%) = ₹22.04 Cr = 88.6% of previous gross (≈ 1/1.12, i.e. just the GST taken out). So the live page compares a net with a gross-ex-GST and always reads too negative (Overall −23.2% old vs −5.2% new; D2C −10.0% vs −8.8%; EBO −6.9% vs −6.3%; Amazon −25.3% vs −5.2%). Added to BACKLOG ("live Sales page overstates the net ▲/▼; fixed by the revamp").
+2. **Myntra 67.32 L vs 65.38 L**: data-source timing (prebuilt file has 1 estimated day, a live read has none). Parked; BACKLOG: re-check on a real deployment.
+3. **Flipkart on 12 Dec** — see range d.
+4. **Amazon net under geography filters** — see Filters.
+5. **D2C MyFrido / Mobility sub-tabs** and **Amazon Seller Central / Vendor Central net** — see "Sub-tabs".
+6. **Orders** — see "Order counts" (Amazon includes Vendor Central dummy line ids).
+
+## Order counts (read-only, existing data)
+
+**Flipkart.** 1–30 Nov (range c): old tab = new tab = 11,433 orders, ₹1.17 Cr, AOV ₹1,022 — consistent (1.17 Cr ÷ 11,433). The "1,616" I reported earlier was my script reading the wrong number. The real difference is on 1–11 Dec (range a): old tab ₹46.42 L, 1,775 orders, AOV ₹2,615; new tab ₹46.60 L, 3,893 orders, AOV ₹1,197. From the data file: 1,775 = real orders (₹21.28 L reported gross, AOV ₹1,199); the last 12 days are 7-day rolling **estimates**: 2,118 estimated orders and ₹25.32 L estimated gross. Old tab = gross including the estimate ÷ real orders only (₹46.42 L ÷ 1,775 = ₹2,615, an inflated AOV). New tab = real + estimated orders (1,775 + 2,118 = 3,893) over the same gross, so AOV is consistent (₹1,197) and equals the Overview row. Units: 4,070 (real 1,862 + estimated). So the new count is "orders incl. estimated"; the badge now says "incl. N estimated days".
+
+**Amazon.** 1–11 Dec: Overview row and new tab 28,292 vs old tab 17,503 (Seller Central only). Breakdown: SC FBA 16,658 + MFN 845 = 17,503 (the SC total in the payload is 17,836 because it also counts ~333 orders with no fulfilment type and ~₹10 K revenue). The remaining **10,456** (28,292 − 17,836) are Amazon rows that are not Seller Central, i.e. Vendor Central (and any Amazon International rows). The code comment in `api/_bq.js` says Vendor Central rows carry **a dummy OrderId per line (AVC######)**, so these are PO/invoice **lines**, not customer orders: VC reports 23,568 units ordered across 4 accounts (ETrade 9,943, CocoBlue 12,988, AmazonNow 613, RetailEZ 24) for ₹3.24 Cr, so ~2.25 units per "order". **This is the case you asked me to stop on: the Overview row counts something that is not orders** (customer orders are 17,503; the other ~10,456 are Vendor Central lines). Same number on the old Overall page (Overall orders 1,17,363 are the same in both layouts), so Overall orders, Overall AOV (₹1,961 new, which divides all-channel gross incl. VC by those counts) and the Amazon row AOV (₹1,927) all include them. Not changed. BACKLOG entry added; decision needed: show Amazon orders as SC-only, or label VC lines separately.
+- **Amazon AOV (SC) vs Accounts total — fixed** (commit `0e6928d7`): the tile divided Seller Central gross by 17,836 (₹1,240) and the Accounts total row by 17,503 (₹1,263). Presentation difference only; the tile now uses FBA+MFN orders like the Accounts total and the old page → ₹1,263 on both (the 333 extra orders carry ~₹10 K revenue, so 17,503 is the right denominator).
+
+**Every channel's order count on the Overview row (1–11 Dec, prebuilt file):** D2C 74,481 (distinct order ids, India sub-channels), EBO 2,470 (POS bills), Amazon 28,292 (see above), Offline 377 (B2B/stockist invoices, AOV ₹48,543), Myntra 4,037 (includes 1 estimated day: 415 orders on 11 Dec), Blinkit 2,923, Flipkart 3,893 (1,775 real + 2,118 estimated), Zepto 599, Instamart 480, Firstcry 39, CRED 68 — all `COUNT(DISTINCT OrderId)` from the sales fact table per channel. Only Amazon (Vendor Central dummy line ids), Flipkart (estimated orders) and Myntra (1 estimated day) are not plain order counts; for Blinkit/Zepto/Instamart/Offline I cannot tell from here what one OrderId represents (units per order 1.9 / 1.3 / 1.0 / 3.1), so I did not judge them. The prebuilt file's Blinkit (₹65.98 L, 2,923) and Zepto (₹8.73 L, 599) rows are older than the live read the channel tabs show (₹73.07 L, 3,220 and ₹9.66 L, 657): same data-source timing as Myntra.
+
+## D2 — Filters through the Filters panel
+
+Each filter applied by clicking the panel (category, sub-category, region, city tier, state, city), on each tab opened fresh, 1–11 Dec. The request did change each time (e.g. `{"phase":"fast","region":"West"}`) and the numbers changed. The old layout's panel has only Category / Sub-category / SKU / Product launch; Region, City tier, State, City exist only in the new panel. For those, the old layout reference is the same filter loaded into the old page's state (the old page applies it the same way). All numbers below are gross; "same" = identical to the old layout.
+
+| Filter | Overall | D2C | EBO | Amazon | Flipkart |
+|---|---|---|---|---|---|
+| Category = Footwear (both through the panel) | ₹6.18 Cr same | ₹3.33 Cr same | ₹17.16 L same | ₹1.86 Cr same | ₹27.2 L same (orders/AOV by design) |
+| + Sub-category = Cloud Comfort Arch Support Slippers | ₹1.62 Cr same | ₹73.0 L (old) vs ₹73.1 L (new) — 0.07% | ₹2.67 L same | ₹71.6 L same | ₹7.08 L vs ₹7.10 L |
+| Region = West | ₹5.48 Cr same | ₹4.06 Cr same | ₹25.67 L same | ₹63.0 L same | ₹10.9 L same |
+| City tier = Tier I | ₹7.54 Cr same | ₹5.12 Cr same | ₹42.0 L same | ₹1.01 Cr same | ₹11.7 L same |
+| State = Maharashtra | ₹5.32 Cr same | ₹2.95 Cr same | ₹22.62 L same | ₹47.88 L same | ₹7.65 L same |
+| City = MUMBAI | ₹0 (all tabs, both layouts) — see 2 | ₹0 | ₹0 | ₹0 | ₹0 |
+| Footwear + West | ₹1.50 Cr same | ₹1.16 Cr same | ₹2.23 L same | ₹9.26 L same | ₹6.39 L same |
+| Pillows + Karnataka + Tier I | ₹30.22 L same | ₹19.04 L (new) vs ₹18.98 L (old) — 0.3% | ₹55.6 K same | ₹1.00 L same | ₹20.6 K same |
+
+Net revenue, orders, AOV, ASP and return % match too except as listed below (Overall AOV/ASP: approved; Flipkart/Amazon orders and AOV: design).
+1. **OPEN — Amazon net under geography/sub-category filters differs while gross is the same** (new tab = Overview row): Region West ₹48.47 L old vs ₹42.86 L new; Tier I ₹76.94 L vs ₹69.35 L; State Maharashtra ₹36.83 L vs ₹32.40 L; Footwear + West ₹6.95 L vs ₹6.55 L; Pillows/Karnataka/Tier I ₹69.5 K vs ₹63.2 K. With no filter the two agree (₹3.84 Cr). Likely the Overview-row net handles Vendor Central (which has no geography) differently from the old tab. Not changed.
+2. **City filter returns ₹0 everywhere (both layouts)**: the City list shows upper-case names (MUMBAI) but the query matches the exact spelling "Mumbai" (`COALESCE(pm.City_L1, cm.City_L1, u.City) = 'x'`); I checked the same request directly: `city=MUMBAI` → ₹0 / 0 orders, `city=Mumbai` → ₹2.84 Cr / 9,766 orders. The city control exists only in the new layout, so this is a new-layout bug (the fix is either mapping the list to the stored spelling or an UPPER() compare in the query — the second is a SQL change, so I left it).
+3. **Overall return % is wrong under any filter (both layouts)**: it divides the unfiltered returns by the filtered gross — Footwear 30.7%, Footwear + West 92.1%, sub-category 75.4%, Pillows + Karnataka + Tier I 381.3%. Same in the old layout, so not a regression, but it is visible now that the new panel makes combined filters easy.
+4. Small drifts (D2C sub-category ₹73.0 vs ₹73.1 L, combo 2 ₹18.98 vs ₹19.04 L) appear where the new layout sends extra requests (10–15 instead of 4) and the data was read minutes apart; I did not chase these (≤0.3%).
+5. Filters are cleared when you switch channel tab (both layouts).
+
+## Sub-tabs (1–11 Dec, unfiltered)
+
+- **OPEN (new-layout bug) — D2C MyFrido and Mobility sub-tabs show the whole-D2C numbers.** Old: MyFrido ₹11.74 Cr / 74,300 orders, Mobility ₹81.34 L / 199 orders / net ₹34.47 L. New: both show ₹12.56 Cr / 74,481 orders / net ₹8.86 Cr (the D2C total); clicking the sub-tab changes the URL and the filter but not the headline numbers (I clicked through it, waited 25 s each). Return % is only slightly different. Not changed (needs the old per-sub calculation, which is more than a layout fix).
+- **OPEN — Amazon Seller Central / Vendor Central net split differs; gross same.** SC: ₹2.21 Cr gross both; net ₹1.67 Cr old vs ₹1.96 Cr new. VC: ₹3.24 Cr gross both; net ₹2.16 Cr old vs ₹1.87 Cr new. The sum is the same (₹3.84 Cr). The new SC net uses the SC net before the estimated returns, and VC is taken as the remainder. Orders: SC 17,503 both; VC 10,456 (new, the dummy line ids above).
 
 ## Differences that are by rule (not bugs)
 
