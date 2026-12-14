@@ -219,6 +219,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
   // null means "show the normal channel tab content". Independent of activeTab so switching back
   // just restores whichever channel was already selected.
   const [activeTool, setActiveTool] = useState(null) // null | 'priceSimulator' | 'breakevenRoas' | 'b2bCosting' | 'poApproval'
+  const exportsRef = useRef({}) // new layout: export handlers the channel tab registers for the strip's Export menu
   // "Simulate ↗" (watchlist / Financial View): opens the channel's tool on that product ('cat::sc').
   // D2C → Price Simulator, Offline → B2B Costing; other channels have no product tool.
   const [toolProduct, setToolProduct] = useState(null)
@@ -2070,7 +2071,6 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
   if (summaryOnly) return null
 
   if (!data || !channelData) return null
-  const exportsRef = useRef({})
   const subOpts = activeTab === 'shopify' ? [{ id: 'all', label: 'Overall' }, { id: 'MyFrido', label: 'MyFrido' }, { id: 'Mobility', label: 'Mobility' }].map(o => ({ ...o, active: !activeTool && d2cSubCh === o.id, onPick: () => { setActiveTool(null); setD2cSubCh(o.id) } }))
     : activeTab === 'amazon' ? [{ id: 'all', label: 'Overall' }, { id: 'sc', label: 'Seller Central' }, { id: 'vc', label: 'Vendor Central' }].map(o => ({ ...o, active: amzChannelView === o.id, onPick: () => setAmzChannelView(o.id) }))
     : activeTab === 'offline' ? [{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'MTGT', label: 'MT GT' }, { id: 'misc', label: 'Miscellaneous' }].map(o => ({ ...o, active: !activeTool && offlineSub === o.id, onPick: () => { setActiveTool(null); setOfflineSub(o.id) } }))
