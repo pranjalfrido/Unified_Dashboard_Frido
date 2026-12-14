@@ -131,3 +131,5 @@ id,area,question,dashboard_page_and_filters,expected_answer,notes
 130,Sales,What was offline net revenue after credit notes for 1 to 11 Dec 2026?,Sales > Offline > Net tile,"Net after credit notes, ex GST",Gross is before credit notes
 131,Sales,Which EBO store sold the most in 1 to 11 Dec 2026?,Sales > EBO > Stores,"Top row of the Stores table",Unmapped stores are one row
 132,Sales,What are the top reasons customers return D2C orders in 1 to 11 Dec 2026?,Sales > D2C > Returns > Why customers return,"Reasons ranked by return orders (Comfort Issue first)",EBO has no reasons
+133,P&L,What is the Room for ads on D2C in 1 to 11 Dec 2026?,P&L > D2C > Headline > Room for ads (new layout),"Headroom % = ROAS ÷ breakeven ROAS − 1 with both ROAS values shown",Breakeven ROAS = ex-GST revenue of CM1-covered products ÷ CM1
+134,P&L,Which D2C products are estimated COGS in 1 to 11 Dec 2026?,P&L > D2C > Product P&L > COGS estimated pill (new layout),"Products where more than half of COGS ₹ is the ASP guess (marked ~)",Needs the cost sheet to be loaded for the numbers to be real

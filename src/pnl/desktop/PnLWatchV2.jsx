@@ -152,7 +152,7 @@ function MatrixSvg({ rows, bar, onSelect }) {
   const maxG = Math.max(...pts.map(p => p.x))
   const dotCol = y => (y < bar ? M.down : y < 40 ? M.g2 : M.green)
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="auto" role="img" aria-label={`Margin matrix: ${pts.length} products, revenue against CM1 %`} style={{ display: 'block' }}>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Margin matrix: ${pts.length} products, revenue against CM1 %`} style={{ display: 'block' }}>
       {ticks.map(t => (
         <g key={t}><line x1={padL} x2={W - padR} y1={sy(t)} y2={sy(t)} stroke={C.border} strokeWidth="1" />
           <text x={padL - 6} y={sy(t) + 4} textAnchor="end" fontSize="11" fill={C.t3}>{t}%</text></g>

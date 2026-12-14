@@ -20,7 +20,7 @@ export function bridgeSteps({ gross, returnRev, net, kpi, prev, prevGross, flags
   const steps = []
   const ofGross = v => pctOf(v, gross)
   steps.push({ key: 'gross', label: 'Gross', kind: 'total', value: gross, sub: 'incl. GST', change: pctChange(gross, prevGross), inverse: false })
-  const retOn = !flags.returnsNotCaptured && !flags.inProgress && has(returnRev)
+  const retOn = !flags.returnsNotCaptured && has(returnRev)
   if (retOn) steps.push({ key: 'returns', label: flags.creditNotes ? 'Credit notes' : 'Expected returns', kind: 'cost', value: -returnRev, sub: `${ofGross(returnRev)?.toFixed(1) ?? '—'}% of gross`, change: ready ? pctChange(returnRev, pv('returnRev')) : null, inverse: true })
   const gstVal = gross - (retOn ? returnRev : 0) - net
   steps.push({ key: 'gst', label: 'GST', kind: 'cost', value: -gstVal, sub: `${ofGross(gstVal)?.toFixed(1) ?? '—'}% of gross`, change: null, inverse: true })

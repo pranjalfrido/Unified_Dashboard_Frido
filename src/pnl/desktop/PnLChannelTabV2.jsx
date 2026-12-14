@@ -77,7 +77,7 @@ export default function PnLChannelTabV2(p) {
 
   const h = {
     label: 'Gross revenue · incl. GST', tip: 'Total sales value including GST, before returns.', gross, grossChange: pctChange(gross, prevGross), grossNeutral: false,
-    ctx: `${fmtN(units)} units · ${fmtN(orders)} orders · ${curLabel}${note ? ` · ${note}` : ''}`,
+    ctx: `${fmtN(units)} units${orders > 0 ? ` · ${fmtN(orders)} orders` : ''} · ${curLabel}${note ? ` · ${note}` : ''}`,
     room, roomNote: null, kpis,
     chart: { rows: chartRows, curLabel, prevLabel }, banner: actualNet != null ? `Net revenue includes ${fmt(net - actualNet)} estimated (${estimatedDays} day${estimatedDays === 1 ? '' : 's'}, no product detail). Margins are on actual net.` : null,
   }

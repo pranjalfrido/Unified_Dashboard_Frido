@@ -206,7 +206,7 @@ function loadPnlPrev(loadPeriod, key, start, end) {
 const PREV_SS = 'pnl.prev3.' // v3: + the % lines and cover bases the new desktop layout compares
 const readPrevSummary = sig => { try { const v = sessionStorage.getItem(PREV_SS + sig); return v ? JSON.parse(v) : null } catch { return null } }
 const writePrevSummary = (sig, v) => { try { sessionStorage.setItem(PREV_SS + sig, JSON.stringify(v)) } catch { /* quota / private mode */ } }
-export default function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, amzChannelView: amzChannelViewProp, setAmzChannelView: setAmzChannelViewProp, offlineSub: offlineSubProp, setOfflineSub: setOfflineSubProp, d2cSubCh: d2cSubChProp, setD2cSubCh: setD2cSubChProp, allowedTabs, loadPeriod, summaryOnly = false, onSummary, withMargins = false, desktopV2 = false }) {
+export default function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, amzChannelView: amzChannelViewProp, setAmzChannelView: setAmzChannelViewProp, offlineSub: offlineSubProp, setOfflineSub: setOfflineSubProp, d2cSubCh: d2cSubChProp, setD2cSubCh: setD2cSubChProp, allowedTabs, loadPeriod, summaryOnly = false, onSummary, withMargins = false, desktopV2 = false, filtersSlot = null }) {
   const PNL_KEY_MAP = { 'all': 'pnl:all', 'shopify': 'pnl:shopify', 'ebo': 'pnl:ebo', 'amazon': 'pnl:amazon', 'flipkart': 'pnl:flipkart', 'blinkit': 'pnl:blinkit', 'cred': 'pnl:cred', 'firstcry': 'pnl:firstcry', 'instamart': 'pnl:instamart', 'zepto': 'pnl:zepto', 'myntra': 'pnl:myntra', 'international': 'pnl:international', 'offline': 'pnl:offline' }
   const allowedPnlTabs = PNL_TABS.filter(t => !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[t.id]))
   const [activeTabLocal, setActiveTabLocal] = useState('all')
@@ -2077,14 +2077,14 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
     : null
   const toolList = activeTab === 'shopify' ? PNL_TOOLS : activeTab === 'offline' ? OFFLINE_TOOLS : []
   const subTools = toolList.map(t => ({ id: t.id, label: t.label, active: activeTool === t.id, onPick: () => { setToolProduct(null); setActiveTool(activeTool === t.id ? null : t.id) } }))
-  const TabComp = newFrame && activeTab === 'shopify' ? PnLChannelTabV2 : PnLChannelTab
+  const TabComp = newFrame ? PnLChannelTabV2 : PnLChannelTab
   const overallModel = channelKpis && activeData ? { entries: channelKpis, gross: activeData.gross, net: activeData.net, units: activeData.units, orders: activeData.orders, returnRev: activeData.returnRev, daily: activeData.daily, prevDaily: prevSummary.daily, prevGrossAll: activeData.prevGross, prevSummary, startDate: filters.start, endDate: filters.end, cogs: { failed: cogsState.failed }, onPickTab: id => { setActiveTool(null); setActiveTab(id) } } : null
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
       {newFrame && <style>{PNL_V2_CSS}</style>}
       {newFrame && (
-        <ScrollTabs activeKey={activeTab} right={<PnLStripControls exportItems={activeTab === 'all' ? [] : [{ label: 'Product P&L (CSV)', onClick: () => exportsRef.current.product?.() }, { label: 'Watchlist (CSV)', onClick: () => exportsRef.current.watchlist?.() }]} />}>
+        <ScrollTabs activeKey={activeTab} right={<PnLStripControls filtersNode={filtersSlot} exportItems={activeTab === 'all' ? [] : [{ label: 'Product P&L (CSV)', onClick: () => exportsRef.current.product?.() }, { label: 'Watchlist (CSV)', onClick: () => exportsRef.current.watchlist?.() }]} />}>
           {PNL_TABS.map(tab => {
             const allowed = !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[tab.id])
             const isActive = !activeTool && activeTab === tab.id

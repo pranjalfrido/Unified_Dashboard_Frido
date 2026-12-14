@@ -225,7 +225,7 @@ export default function ProductTableV2({ m: model }) {
   const tone = (kind, text) => kind === 'red' ? <span style={{ color: RED, fontWeight: 700 }}>{text}</span> : kind === 'amber' ? <span style={{ color: AMBER, fontWeight: 600 }}>{text}</span> : text
   const dimTd = (id, node) => (loading && MARGIN_IDS.has(id)) ? <span className="dim" title="Cost sheet is loading">…</span> : node
   const hdr = (short, full) => <span title={full}>{short}</span>
-  const estMark = r => (failed || r.cogsEstimated) ? <span title="COGS estimated from ASP" style={{ color: AMBER }}>~</span> : null
+  const estMark = r => r.cogs != null && (failed || r.cogsEstimated) ? <span title="COGS estimated from ASP" style={{ color: AMBER }}>~</span> : null
 
   const ALL = [
     { id: 'units', w: 62, label: hdr('Units', 'Units sold'), sortKey: 'units',
@@ -247,7 +247,7 @@ export default function ProductTableV2({ m: model }) {
     { id: 'cogsPct', w: 72, label: hdr('COGS', 'COGS % of net revenue'), sortKey: 'cogsPct',
       row: r => r.cogsPct != null ? <>{estMark(r)}{tone(breaks(r, 'cogs') ? 'amber' : null, `${r.cogsPct.toFixed(1)}%`)}</> : noCost,
       sku: sk => sk._costed && sk.net > MIN_REV_FOR_RATIOS ? `${pctOf(sk._cogs, sk.net).toFixed(1)}%` : noCost,
-      total: () => <>{failed && <span title="COGS estimated from ASP" style={{ color: AMBER }}>~</span>}{pctCellOf(tot.cogs, tot.netCovered)}</> },
+      total: () => <>{failed && tot.cogs > 0 && <span title="COGS estimated from ASP" style={{ color: AMBER }}>~</span>}{pctCellOf(tot.cogs, tot.netCovered)}</> },
     { id: 'gmPct', w: 62, label: hdr('GM', 'Gross margin % of net revenue'), sortKey: 'gmPct',
       row: r => r.gmPct != null ? tone(breaks(r, 'gm') ? 'amber' : null, `${r.gmPct.toFixed(1)}%`) : noCost,
       sku: sk => sk._gm != null && sk.net > MIN_REV_FOR_RATIOS ? `${pctOf(sk._gm, sk.net).toFixed(1)}%` : noCost,

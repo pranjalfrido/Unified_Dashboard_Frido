@@ -20,7 +20,7 @@ export const PNL_V2_CSS = `
 .pv2-sr .tlh{font-size:11px;font-weight:700;color:#76807b;letter-spacing:.04em;text-transform:uppercase;margin-right:4px}
 `
 
-export function PnLStripControls({ exportItems }) {
+export function PnLStripControls({ exportItems, filtersNode = null }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
@@ -31,9 +31,11 @@ export function PnLStripControls({ exportItems }) {
   }, [open])
   return (
     <div className="pv2-ctl">
-      <button type="button" className="pv2-btn" disabled title="Filters for P&L come in the next step" aria-label="Filters (coming in the next step)">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg>Filters
-      </button>
+      {filtersNode || (
+        <button type="button" className="pv2-btn" disabled title="Filters for P&L come in the next step" aria-label="Filters (coming in the next step)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg>Filters
+        </button>
+      )}
       <div ref={ref} style={{ position: 'relative' }}>
         <button type="button" className="pv2-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}>Export ▾</button>
         {open && (
