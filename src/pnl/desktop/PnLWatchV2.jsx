@@ -24,17 +24,17 @@ const CSS = `
 .pv2 .wl .imp i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--dn)}
 .pv2 .wl .lk{font:inherit;font-size:12.5px;font-weight:600;color:var(--g);background:none;border:0;cursor:pointer;padding:2px 0;white-space:nowrap}
 .pv2 .wl .lk:hover{text-decoration:underline}
-.pv2 .mf{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.pv2 .mf{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:stretch}
 .pv2 .mf .card{display:flex;flex-direction:column;min-height:0}
 .pv2 .mf .fx-scroll{flex:1 1 0;min-height:0;overflow:auto;scrollbar-width:thin}
-.pv2 .fx-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto auto;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--ln2)}
+.pv2 .fx-row{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto auto;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--ln2)}
 .pv2 .fx-row:last-child{border-bottom:0}
 .pv2 .fx-n{color:var(--mu);font-size:12px;font-weight:700;text-align:right}
 .pv2 .fx-nm{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pv2 .fx-sub{font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pv2 .fx-tag{font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 6px;background:#fcf0dc;color:var(--am);margin-left:6px;vertical-align:middle}
 .pv2 .fx-amt{font-size:13px;font-weight:700;color:var(--dn);white-space:nowrap}
-.pv2 .fx-sim{font:inherit;font-size:12.5px;font-weight:600;border:1px solid #d6e3db;background:#fff;color:var(--g);border-radius:8px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+.pv2 .fx-sim{font:inherit;font-size:12.5px;font-weight:600;border:1px solid #d6e3db;background:#fff;color:var(--g);border-radius:8px;padding:4px 9px;cursor:pointer;white-space:nowrap}
 @media (max-width:1180px){.pv2 .mf{grid-template-columns:minmax(0,1fr)}.pv2 .mf .fx-scroll{flex:none;height:360px}}
 @media (max-width:1360px){.pv2 .wl th:nth-child(2),.pv2 .wl td:nth-child(2),.pv2 .wl th:nth-child(4),.pv2 .wl td:nth-child(4){display:none}}
 `
@@ -188,7 +188,7 @@ export function MatrixFixesV2({ m }) {
   const bar = mg.bars.cm1
   const rows = (m.fvRows || []).filter(r => mg.derived[`${r.cat}::${r.sc}`]?.material)
   const items = cm1Rule.items
-  const sim = m.simulateLabel || 'Simulate'
+  const simTitle = m.simulateLabel || 'Simulate'
   return (
     <section className="sv2 pv2">
       <style>{SV2_CSS}{INFO_CSS}{CSS}</style>
@@ -207,16 +207,16 @@ export function MatrixFixesV2({ m }) {
                   <span className="fx-n">{i + 1}</span>
                   <div style={{ minWidth: 0 }}>
                     <div className="fx-nm" title={x.row.sc}>{x.row.sc}</div>
-                    <div className="fx-sub">CM1 {pc(x.row.cm1Pct)} · S&amp;D {pc(x.row.sndPct)} · COGS {pc(x.row.cogsPct)}</div>
+                    <div className="fx-sub" title={`CM1 ${pc(x.row.cm1Pct)} · S&D ${pc(x.row.sndPct)} · COGS ${pc(x.row.cogsPct)}`}>CM1 {pc(x.row.cm1Pct)} · S&amp;D {pc(x.row.sndPct)} · COGS {pc(x.row.cogsPct)}</div>
                   </div>
                   <span className="fx-tag" style={{ margin: 0 }}>{dragTag(x.row)}</span>
                   <span className="fx-amt" title={`₹ CM1 below the ${bar}% bar`}>{fmt(x.impact)}</span>
-                  {m.onSimulate ? <button type="button" className="fx-sim" onClick={() => m.onSimulate(x.key)}>{sim} ›</button> : <span />}
+                  {m.onSimulate ? <button type="button" className="fx-sim" title={`${simTitle}: ${x.row.sc}`} onClick={() => m.onSimulate(x.key)}>Simulate</button> : <span />}
                 </div>
               ))}
             </div>
           </div>
-          <p className="foot">Orange tag = the cost line dragging CM1 down most.{m.onSimulate ? ` ${sim} opens the Price simulator on that product.` : ''}</p>
+          <p className="foot">Orange tag = the cost line dragging CM1 down most.{m.onSimulate ? ` Simulate opens ${simTitle === 'Simulate' ? 'the simulator' : `the ${simTitle}`} on that product.` : ''}</p>
         </div>
       </div>
     </section>
