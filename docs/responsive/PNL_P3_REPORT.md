@@ -17,7 +17,7 @@
 ## Final gates
 | Gate | Result |
 |---|---|
-| Mobile guard | see the summary in the final message (run on the final commit) |
+| Mobile guard on the final code (36 shots vs main `e343f91e`) | 24 identical, including all 6 P&L phone/tablet shots; the other 12 are the accepted Overview and Sales order/AOV differences; no other difference |
 | Speed on dev server | SPEED_BASELINE.md "After P1–P3" |
 | **Production-build speed gate** (RELEASE_NOTES.md): every page, old vs new layout, cold/warm, `vite build` + `vite preview` | **not run yet; required before any merge** |
 
