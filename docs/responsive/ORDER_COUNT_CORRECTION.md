@@ -85,3 +85,16 @@ Everything else was compared page by page (15 pages × 2 ranges, text of the who
 - Phones keep the new order count (same number on every device). Mobile guard p3: Overview and Sales differ only in the order / AOV figures; the other differing screenshots are anti-aliasing noise (differences spread over the whole page, headers look identical, and my own captures of those pages are byte-identical from run to run).
 - Amazon Seller Central / Vendor Central tiles now compare with their own part of the previous period (SC vs SC, VC vs VC), from the previous-period payload's own split; no new query. If a payload has no split, the change is grey with "compared with all of Amazon" in the ⓘ.
 - Instamart, CRED, Firstcry: order-id basis still to be confirmed by the owner (state unchanged: Instamart counts units as orders; CRED and Firstcry unchanged). Flipkart and International: unchanged; real ids could not be confirmed from cached data (the app's top-orders list holds only the 20 biggest orders, almost all Vendor Central).
+
+## Confirmed by Suraj (14 Dec 2026)
+| Channel | Order count means |
+|---|---|
+| Amazon Vendor Central | units sold (no real order ids) |
+| Blinkit, Zepto | units sold (no real order ids) |
+| Instamart | units sold, confirmed by Suraj |
+| CRED | real order ids, confirmed |
+| Firstcry | real order ids, confirmed |
+| Flipkart, International | real order ids, confirmed |
+| D2C, EBO, Offline, Myntra, Amazon Seller Central | real order ids |
+
+No further order-count change. The December pace card on the Amazon Seller Central / Vendor Central sub-views compares with SC's / VC's own November (last month's file already has the split, no new query); without the split it would be grey with "compared with all of Amazon" in the ⓘ.

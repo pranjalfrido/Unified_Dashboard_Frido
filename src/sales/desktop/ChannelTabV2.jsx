@@ -58,9 +58,9 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
   const ret = useMemo(() => (c.kpis.includes('returns') ? channelReturn(data, id) : null), [data, id, c])
   const extras = useMemo(() => extrasOf(data, id), [data, id])
   const cfg = useMemo(() => ({
-    cmpNote, kpis: c.kpis, name: c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: `The last ${num0(data[c.obj]?.estimatedDays)} day${num0(data[c.obj]?.estimatedDays) === 1 ? '' : 's'} of ${c.name} are 7-day rolling estimates, because the report has not arrived yet. A change that includes estimated days is not like-for-like, so it is shown in grey, not as ▲/▼.`, chKey: c.dailyKeys.join(','), extras,
+    cmpNote, scope: scoped ? amzView : '', kpis: c.kpis, name: c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: `The last ${num0(data[c.obj]?.estimatedDays)} day${num0(data[c.obj]?.estimatedDays) === 1 ? '' : 's'} of ${c.name} are 7-day rolling estimates, because the report has not arrived yet. A change that includes estimated days is not like-for-like, so it is shown in grey, not as ▲/▼.`, chKey: c.dailyKeys.join(','), extras,
     ret: ret ? { ...ret, tip: `Cancellations + RTO + customer returns as % of gross. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post. For ${c.name}, same value as its row of the Channels table on the Overview. Change is in points. There is no daily breakdown for this number here; the Returns card below charts each rate by day.` } : null,
-  }), [c, extras, ret, data, cmpNote])
+  }), [c, extras, ret, data, cmpNote, scoped, amzView])
   const ent = useMemo(() => entityRows(data, id, { sub: offlineSub }), [data, id, offlineSub])
   const entRows = id === 'amazon' && amzView === 'sc' ? ent.rows.filter(r => r.type === 'Seller Central') : id === 'amazon' && amzView === 'vc' ? ent.rows.filter(r => r.type === 'Vendor Central') : ent.rows
   const retStatus = v => (id === 'offline' ? null : channelReturnStatus(c.key, v))
