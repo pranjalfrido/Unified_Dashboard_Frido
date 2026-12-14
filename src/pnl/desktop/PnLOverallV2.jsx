@@ -75,6 +75,8 @@ export default function PnLOverallV2({ model }) {
   const steps = useMemo(() => bridgeBars(bridgeSteps({ gross, returnRev: null, net, kpi: { gm: tot.gm.value, gmPct: tot.gm.pct, cm1: tot.cm1.value, cm1Pct: tot.cm1.pct, cm2: tot.cm2.value, cm2Pct: tot.cm2.pct, spend: adSpend || null, spendPct: net > 0 && adSpend ? adSpend / net * 100 : null }, prev: null, prevGross: prevGrossAll, flags: { returnsNotCaptured: true, showMarketing: false } })), [gross, net, tot, adSpend, prevGrossAll])
   const maxProfit = Math.max(1, ...withCost.map(e => Math.abs(mode === 'profit' ? (e.kpi.cm2 ?? e.kpi.cm1) : e.gross)))
   const sizeMax = Math.max(1, ...withCost.map(e => e.gross))
+  // only the three biggest channels carry a printed label (the rest are named on hover), so labels never overlap
+  const bigThree = new Set([...withCost].sort((p, q) => q.gross - p.gross).slice(0, 3).map(e => e.id))
   return (
     <div className="sv2 pv2 pvo" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <style>{SV2_CSS}{CSS}</style>
@@ -149,7 +151,8 @@ export default function PnLOverallV2({ model }) {
             <line x1="40" y1="200" x2="410" y2="200" stroke="#e3e9e5" /><line x1="40" y1="10" x2="40" y2="200" stroke="#e3e9e5" />
             {withCost.filter(e => e.kpi.cm1Pct != null).map(e => {
               const x = 40 + Math.sqrt(e.gross / sizeMax) * 350, y = 200 - Math.max(0, Math.min(1, (e.kpi.cm1Pct + 10) / 60)) * 185
-              return <g key={e.id}><circle cx={x} cy={y} r="7" fill={e.kpi.cm1Pct < 0 ? '#c0392b' : '#1f5a3d'} fillOpacity=".75" /><text x={x + 10} y={y + 4} fontSize="11" fill="#18221d">{e.label}</text></g>
+              const labelled = bigThree.has(e.id)
+              return <g key={e.id}><title>{`${e.label}: gross ${fmt(e.gross)}, CM1 ${e.kpi.cm1Pct.toFixed(1)}%`}</title><circle cx={x} cy={y} r={labelled ? 7 : 5} fill={e.kpi.cm1Pct < 0 ? '#c0392b' : '#1f5a3d'} fillOpacity=".75" />{labelled && <text x={x} y={y - 11} fontSize="11" fill="#18221d" textAnchor={x > 330 ? 'end' : 'middle'}>{e.label}</text>}</g>
             })}
             <text x="40" y="220" fontSize="10.5" fill="#76807b">smaller</text><text x="410" y="220" fontSize="10.5" fill="#76807b" textAnchor="end">larger</text>
           </svg>
