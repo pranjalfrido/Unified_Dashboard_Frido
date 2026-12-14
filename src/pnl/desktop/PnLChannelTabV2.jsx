@@ -1,0 +1,118 @@
+// New desktop layout for one P&L channel tab: headline (Room for ads + KPIs + chart), "where each rupee goes" bridge, margin
+// watchlist, matrix + biggest fixes and the Product P&L table. Takes the same props as the old PnLChannelTab so PnLPage can swap
+// one for the other; every number comes from the same sources (kpiSummary, prevSummary, buildFinancialRows, useMarginRules).
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { exportCSV } from '../../utils.js'
+import { fmt, fmtN } from '../../overview/desktop/money.js'
+import { fmtDateRangeHuman } from '../../responsive/format.js'
+import { prevRange } from '../../overview/usePrevPeriod.js'
+import { buildFinancialRows } from '../financialRows.js'
+import { useMarginRules } from '../../responsive/useMarginRules.js'
+import PnLHeadlineV2, { PnLBridgeV2 } from './PnLHeadlineV2.jsx'
+import { WatchlistV2, MatrixFixesV2 } from './PnLWatchV2.jsx'
+import ProductTableV2 from './PnLProductTableV2.jsx'
+import { SV2_CSS } from '../../sales/desktop/ui.jsx'
+import { bridgeSteps, bridgeBars, roomForAds, pctChange, chartRowsOf } from './pnlV2Data.js'
+
+const ptChange = (cur, prev) => (typeof cur === 'number' && typeof prev === 'number' ? cur - prev : null)
+const f1 = v => (v == null ? null : `${v.toFixed(1)}%`)
+
+const NOTE_CSS = `.pv2-note{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;background:#fff;border:1px solid #e3e9e5;font-size:13px;color:#4a5750}.pv2-note b{font-size:11px;color:#b45309;border:1px solid #b45309;border-radius:999px;padding:1px 8px}.pv2-warn{border-color:#c0392b;color:#7a1a1a}`
+
+export default function PnLChannelTabV2(p) {
+  const { title, note, gross, net, units, orders, returnRev, prevGross, subCatData, skuData, sndBySku, adSpendMap, showMarketing, daily, kpiSummary: kpi, prevSummary, inProgress,
+    returnsNotCaptured, spendAllocated, creditNotesStep, marginInfo, estimatedDays = 0, startDate, endDate, tab, onSimulate, simulateLabel, includeUnmatched, mobilityNetBySubCat, netScale, cogsMonthlyMap,
+    hasReturnBreakdown, cogs = { loading: false, failed: false } } = p
+  const tableRef = useRef(null)
+  const [activeRule, setActiveRule] = useState(null)
+  const [highlightKey, setHighlightKey] = useState(null)
+
+  const fvRows = useMemo(() => buildFinancialRows({ subCatData, skuData, adSpendMap: adSpendMap || {}, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate }).allRows,
+    [subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate])
+  const prevStatus = prevSummary?.status || 'off'
+  const prevReady = prevStatus === 'ready'
+  const margin = useMarginRules({
+    rows: fvRows, tab: inProgress ? null : tab,
+    avail: { cm1: kpi?.cm1 != null, cogs: kpi?.cogs != null, ret: !returnsNotCaptured, spend: showMarketing && !spendAllocated && adSpendMap != null },
+    prevRows: prevReady ? prevSummary.rows || null : null,
+  })
+  const pendingPrev = margin && prevStatus === 'loading' ? [`ASP down > ${margin.bars.aspDrop}%`, ...(margin.bars.retUp != null && !returnsNotCaptured ? [`Returns up > ${margin.bars.retUp} pts`] : [])] : []
+
+  const pr = prevRange(startDate, endDate)
+  const prevLabel = pr ? fmtDateRangeHuman(pr.start, pr.end, { withYear: false }) : 'last period'
+  const curLabel = fmtDateRangeHuman(startDate, endDate)
+  const pv = key => (prevReady && typeof prevSummary[key] === 'number' ? prevSummary[key] : null)
+
+  const actualNet = estimatedDays > 0 && kpi?.actualNet != null && kpi.actualNet < net ? kpi.actualNet : null
+  const allocated = !!spendAllocated
+  const est = !!cogs.failed
+
+  const kpis = [
+    { key: 'net', label: 'Net revenue', tip: 'Gross revenue minus returns and GST. The same Net revenue as the Sales page.', value: fmt(net), change: prevReady ? pctChange(net, pv('net')) : null, unit: '%', inverse: false, sub: gross > 0 ? `${(net / gross * 100).toFixed(1)}% of gross` : '', chartable: true },
+    { key: 'gm', label: 'Gross margin', tip: 'Net revenue minus COGS, as % of net revenue that has a cost.', value: f1(kpi?.gmPct), na: kpi?.gm == null, change: prevReady ? ptChange(kpi?.gmPct, pv('gmPct')) : null, unit: 'pt', inverse: false, sub: kpi?.gm != null ? fmt(kpi.gm) : '', est },
+    { key: 'cm1', label: 'CM1', tip: 'Gross margin minus shipping, fulfilment, payment gateway and software costs (S&D).', value: f1(kpi?.cm1Pct), na: kpi?.cm1 == null, change: prevReady ? ptChange(kpi?.cm1Pct, pv('cm1Pct')) : null, unit: 'pt', inverse: false, sub: kpi?.cm1 != null ? fmt(kpi.cm1) : '', est },
+    ...(showMarketing ? [
+      { key: 'spend', label: allocated ? 'Marketing (allocated)' : 'Ad spend', tip: allocated ? 'A flat 1.5% of net revenue is allocated to EBO. It is not real ad spend.' : 'Ad spend matched to this tab, as % of net revenue.', value: kpi?.spend != null ? fmt(kpi.spend) : null, na: kpi?.spend == null, change: prevReady ? pctChange(kpi?.spend, pv('spend')) : null, unit: '%', inverse: true, sub: kpi?.spendPct != null ? `${kpi.spendPct.toFixed(1)}% of net` : '' },
+      ...(allocated ? [] : [{ key: 'roas', label: 'ROAS', tip: 'Gross revenue ex GST ÷ ad spend.', value: kpi?.roas != null ? `${kpi.roas.toFixed(2)}x` : null, na: kpi?.roas == null, change: prevReady ? pctChange(kpi?.roas, pv('roas')) : null, unit: '%', inverse: false, sub: '' }]),
+      { key: 'cm2', label: 'CM2', tip: 'CM1 minus ad spend, as % of net revenue.', value: f1(kpi?.cm2Pct), na: kpi?.cm2 == null, change: prevReady ? ptChange(kpi?.cm2Pct, pv('cm2Pct')) : null, unit: 'pt', inverse: false, sub: kpi?.cm2 != null ? fmt(kpi.cm2) : '', est },
+    ] : []),
+  ]
+
+  const room = inProgress ? null : roomForAds({ roas: kpi?.roas, spend: kpi?.spend, cm1: kpi?.cm1, cm1ExcRev: kpi?.cm1ExcRev, cm1Pct: kpi?.cm1Pct, cm1Bar: margin?.bars?.cm1, allocated })
+
+  // chart rows: the previous period's daily series is matched by day index, as on Sales
+  const prevDaily = prevReady ? prevSummary.daily : null
+  const chartRows = useMemo(() => {
+    const rows = chartRowsOf({ daily, prevDaily, net })
+    const pn = pv('net'), sumP = (prevDaily || []).reduce((s, d) => s + (d.excRev || 0), 0)
+    const sc = pn != null && sumP > 0 ? pn / sumP : 0
+    return rows.map(r => ({ date: r.date, gross: r.gross, net: r.net, prevGross: r.prevGross, prevNet: r.prevExc != null ? r.prevExc * sc : null }))
+  }, [daily, prevDaily, net]) // eslint-disable-line react-hooks/exhaustive-deps -- pv() reads prevSummary which prevDaily comes from
+
+  const steps = useMemo(() => bridgeBars(bridgeSteps({ gross, returnRev, net, kpi, prev: prevSummary, prevGross, flags: { returnsNotCaptured, inProgress: !!inProgress, creditNotes: creditNotesStep, showMarketing, spendAllocated } })),
+    [gross, returnRev, net, kpi, prevSummary, prevGross, returnsNotCaptured, inProgress, creditNotesStep, showMarketing, spendAllocated])
+
+  const selectProduct = key => { setActiveRule(null); setHighlightKey(key); tableRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
+  const pickRule = id => { setHighlightKey(null); setActiveRule(id); tableRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
+
+  const h = {
+    label: 'Gross revenue · incl. GST', tip: 'Total sales value including GST, before returns.', gross, grossChange: pctChange(gross, prevGross), grossNeutral: false,
+    ctx: `${fmtN(units)} units · ${fmtN(orders)} orders · ${curLabel}${note ? ` · ${note}` : ''}`,
+    room, roomNote: null, kpis,
+    chart: { rows: chartRows, curLabel, prevLabel }, banner: actualNet != null ? `Net revenue includes ${fmt(net - actualNet)} estimated (${estimatedDays} day${estimatedDays === 1 ? '' : 's'}, no product detail). Margins are on actual net.` : null,
+  }
+  const m = {
+    tab, title, note, fvRows, margin, activeRule, setActiveRule: id => { setHighlightKey(null); setActiveRule(id) }, onPickRule: pickRule, highlightKey, tableRef, pendingPrev, prevLabel, prevReady,
+    selectProduct, onSimulate, simulateLabel, cogs,
+    flags: { showMarketing, spendAllocated, returnsNotCaptured, creditNotes: creditNotesStep, hasReturnBreakdown },
+    src: { subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate, includeUnmatched, headerInfo: marginInfo },
+  }
+  const showBanner = cogs.failed
+  // Export menu (strip, top right): the product table's own CSV, and the watchlist as a CSV
+  const { exportsRef } = p
+  useEffect(() => {
+    if (!exportsRef) return
+    exportsRef.current = {
+      product: () => tableRef.current?.querySelector('[data-pv2-export="product"]')?.click(),
+      watchlist: () => {
+        if (!margin) return
+        const rows = []
+        margin.rules.forEach(r => r.items.forEach(it => rows.push({ Rule: r.name, Product: it.row?.sc || '', Category: it.row?.cat || '', 'Impact (Rs)': Math.round(it.impact ?? 0), Tab: title })))
+        exportCSV(rows, `watchlist_${String(title).toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`)
+      },
+    }
+    return () => { exportsRef.current = {} }
+  })
+  return (
+    <div className="sv2 pv2" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <style>{SV2_CSS}{NOTE_CSS}</style>
+      {inProgress && <div role="note" className="pv2-note"><b>In progress</b> {inProgress}</div>}
+      {showBanner && <div role="alert" className="pv2-note pv2-warn">Cost sheet couldn’t be loaded: COGS, margins and flags use an estimate from ASP (40% / 50%). Refresh to retry.</div>}
+      <PnLHeadlineV2 h={h} />
+      <PnLBridgeV2 steps={steps} prevLabel={prevLabel} />
+      {margin && !inProgress && <WatchlistV2 m={{ ...m, flags: { returnsNotCaptured } }} />}
+      {margin && !inProgress && <MatrixFixesV2 m={m} />}
+      <ProductTableV2 m={m} />
+    </div>
+  )
+}

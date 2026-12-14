@@ -1,0 +1,159 @@
+// New desktop layout, P&L "Overall": headline over the channels that run ads, the channel comparison table, where the profit
+// comes from, and margin vs size. Every figure is a channel's own kpiSummary (the same one its tab shows); totals add only the
+// channels that have the figure and the table says so.
+import { useMemo, useState } from 'react'
+import { fmt, fmtN } from '../../overview/desktop/money.js'
+import { fmtDateRangeHuman } from '../../responsive/format.js'
+import { prevRange } from '../../overview/usePrevPeriod.js'
+import PnLHeadlineV2, { PnLBridgeV2 } from './PnLHeadlineV2.jsx'
+import { SV2_CSS } from '../../sales/desktop/ui.jsx'
+import { bridgeSteps, bridgeBars, overallRoom, comparisonTotals, pctChange, chartRowsOf } from './pnlV2Data.js'
+
+const CSS = `
+.pvo{display:flex;flex-direction:column;gap:16px}
+.pvo .card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:18px 20px}
+.pvo h3{margin:0 0 2px;font-size:15.5px;font-weight:700;color:#18221d}
+.pvo .sub{font-size:12.5px;color:#76807b;margin-bottom:12px}
+.pvo .note{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;background:#fff;border:1px solid #e3e9e5;font-size:13px;color:#4a5750}
+.pvo .note b{font-size:11px;color:#b45309;border:1px solid #b45309;border-radius:999px;padding:1px 8px}
+.pvo .wrap{max-height:520px;overflow:auto}
+.pvo table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums}
+.pvo th{position:sticky;top:0;background:#f4f7f5;text-align:right;padding:9px 10px;font-size:11.5px;font-weight:700;color:#76807b;border-bottom:1px solid #e3e9e5;white-space:nowrap;z-index:1}
+.pvo th:first-child,.pvo td:first-child{text-align:left}
+.pvo td{padding:9px 10px;text-align:right;border-bottom:1px solid #eef2f0;white-space:nowrap}
+.pvo td.nm{font-weight:600;color:#18221d}
+.pvo td.na{color:#9aa3a0}
+.pvo tr.tot td{position:sticky;bottom:0;background:#f4f7f5;font-weight:700;border-top:1px solid #e3e9e5}
+.pvo tr.sep td{background:#fafbfa;font-size:11.5px;font-weight:700;color:#76807b;text-align:left;text-transform:uppercase;letter-spacing:.04em}
+.pvo .neg{color:#c0392b}.pvo .chg{font-size:11px;font-weight:700;margin-left:6px}.pvo .up{color:#1f8a4c}.pvo .dn{color:#c0392b}
+.pvo .bars{display:flex;flex-direction:column;gap:8px}
+.pvo .br{display:grid;grid-template-columns:130px 1fr 150px;gap:12px;align-items:center;font-size:13px}
+.pvo .br .tr{height:12px;background:#eef2f0;border-radius:6px;overflow:hidden}.pvo .br .fl{height:100%;background:#1f5a3d;border-radius:6px}
+.pvo .br .fl.neg{background:#c0392b}
+.pvo .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:1280px){.pvo .two{grid-template-columns:1fr}}
+.pvo .foot{font-size:12px;color:#76807b;margin-top:10px}
+`
+
+const f1 = v => (v == null ? null : `${v.toFixed(1)}%`)
+const Cell = ({ v, why, neg }) => (v == null ? <td className="na" title={why || 'Not available'}>—</td> : <td className={neg ? 'neg' : ''}>{v}</td>)
+
+// entries: [{ id, label, gross, net, kpi, allocated, why:{gm,cm1,spend,cm2}, prevGross, prevNet, partial }]
+export default function PnLOverallV2({ model }) {
+  const { entries, gross, net, units, orders, daily, prevDaily, prevGrossAll, prevSummary, startDate, endDate, estimatedNote, cogs, onPickTab } = model
+  const [mode, setMode] = useState('profit')
+  const prevReady = prevSummary?.status === 'ready'
+  const pr = prevRange(startDate, endDate)
+  const prevLabel = pr ? fmtDateRangeHuman(pr.start, pr.end, { withYear: false }) : 'last period'
+  const curLabel = fmtDateRangeHuman(startDate, endDate)
+  const tot = useMemo(() => comparisonTotals(entries), [entries])
+  const room = useMemo(() => overallRoom(entries.filter(e => !e.allocated)), [entries])
+  const withCost = entries.filter(e => e.kpi?.cm1 != null)
+  const without = entries.filter(e => e.kpi?.cm1 == null)
+  const chartRows = useMemo(() => {
+    const rows = chartRowsOf({ daily, prevDaily: prevReady ? prevDaily : null, net })
+    const pn = prevReady ? prevSummary.net : null, sumP = (prevReady && prevDaily ? prevDaily : []).reduce((s, d) => s + (d.excRev || 0), 0)
+    const sc = pn != null && sumP > 0 ? pn / sumP : 0
+    return rows.map(r => ({ date: r.date, gross: r.gross, net: r.net, prevGross: r.prevGross, prevNet: r.prevExc != null ? r.prevExc * sc : null }))
+  }, [daily, prevDaily, net, prevReady, prevSummary])
+  const spendEntries = entries.filter(e => !e.allocated && e.kpi?.spend != null && e.kpi.spend > 0)
+  const adSpend = spendEntries.reduce((s, e) => s + e.kpi.spend, 0)
+  const h = {
+    label: 'Gross revenue · all channels · incl. GST', tip: 'Total sales value including GST across every channel, before returns.', gross, grossChange: pctChange(gross, prevGrossAll), grossNeutral: false,
+    ctx: `${fmtN(units)} units · ${fmtN(orders)} orders · ${curLabel}`,
+    room, roomNote: room.mode === 'ads' && room.channels?.length ? `ROAS and breakeven are over ${room.channels.join(', ')} (the channels with real ad spend).` : null,
+    kpis: [
+      { key: 'net', label: 'Net revenue', tip: 'Gross revenue minus returns and GST.', value: fmt(net), change: prevReady ? pctChange(net, prevSummary.net) : null, unit: '%', inverse: false, sub: gross > 0 ? `${(net / gross * 100).toFixed(1)}% of gross` : '', chartable: true },
+      { key: 'gm', label: 'Gross margin', tip: `Over the ${tot.gm.n} channels that have COGS.`, value: f1(tot.gm.pct), na: tot.gm.value == null, change: null, unit: 'pt', sub: tot.gm.value != null ? fmt(tot.gm.value) : '', est: !!cogs?.failed },
+      { key: 'cm1', label: 'CM1', tip: `Over the ${tot.cm1.n} channels that have CM1.`, value: f1(tot.cm1.pct), na: tot.cm1.value == null, change: null, unit: 'pt', sub: tot.cm1.value != null ? fmt(tot.cm1.value) : '', est: !!cogs?.failed },
+      { key: 'spend', label: 'Ad spend', tip: 'Real ad spend on the 6 channels with ad data. EBO’s allocated marketing is shown separately.', value: tot.spend.value != null ? fmt(tot.spend.value) : null, na: tot.spend.value == null, change: null, unit: '%', inverse: true, sub: `${tot.spend.n} channels` },
+      { key: 'roas', label: 'ROAS', tip: 'Gross revenue ex GST ÷ ad spend over the channels with real ad spend.', value: room.mode === 'ads' ? `${room.roas.toFixed(2)}x` : null, na: room.mode !== 'ads', change: null, unit: '%', sub: '' },
+      { key: 'cm2', label: 'CM2', tip: `Over the ${tot.cm2.n} channels that have CM2 (incl. EBO’s allocated marketing).`, value: f1(tot.cm2.pct), na: tot.cm2.value == null, change: null, unit: 'pt', sub: tot.cm2.value != null ? fmt(tot.cm2.value) : '', est: !!cogs?.failed },
+    ],
+    chart: { rows: chartRows, curLabel, prevLabel }, banner: null,
+  }
+  const steps = useMemo(() => bridgeBars(bridgeSteps({ gross, returnRev: null, net, kpi: { gm: tot.gm.value, gmPct: tot.gm.pct, cm1: tot.cm1.value, cm1Pct: tot.cm1.pct, cm2: tot.cm2.value, cm2Pct: tot.cm2.pct, spend: adSpend || null, spendPct: net > 0 && adSpend ? adSpend / net * 100 : null }, prev: null, prevGross: prevGrossAll, flags: { returnsNotCaptured: true, showMarketing: false } })), [gross, net, tot, adSpend, prevGrossAll])
+  const maxProfit = Math.max(1, ...withCost.map(e => Math.abs(mode === 'profit' ? (e.kpi.cm2 ?? e.kpi.cm1) : e.gross)))
+  const sizeMax = Math.max(1, ...withCost.map(e => e.gross))
+  return (
+    <div className="sv2 pv2 pvo" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <style>{SV2_CSS}{CSS}</style>
+      <div className="note" role="note"><b>Partial</b><span>COGS, margins and marketing aren’t complete for every channel yet, so a channel without them shows — and is left out of the margin totals. Revenue and units are final.</span></div>
+      {cogs?.failed && <div role="alert" className="note"><b>Estimate</b><span>Cost sheet couldn’t be loaded: COGS, margins and flags use an estimate from ASP (40% / 50%). Refresh to retry.</span></div>}
+      {estimatedNote && <div className="note" role="note"><span>{estimatedNote}</span></div>}
+      <PnLHeadlineV2 h={h} />
+      <PnLBridgeV2 steps={steps} prevLabel={prevLabel} />
+      <section className="card" aria-label="Channels">
+        <h3>Channels</h3>
+        <div className="sub">gross and net are each channel’s own; margins only where costs exist · click a channel to open its tab</div>
+        <div className="wrap">
+          <table>
+            <thead><tr><th>Channel</th><th>Gross</th><th>Net</th><th>GM %</th><th>CM1 %</th><th>Ad spend</th><th>ROAS</th><th>CM2</th><th>CM2 %</th></tr></thead>
+            <tbody>
+              {withCost.map(e => {
+                const k = e.kpi
+                return (
+                  <tr key={e.id}>
+                    <td className="nm"><button type="button" onClick={() => onPickTab(e.id)} style={{ all: 'unset', cursor: 'pointer', color: '#1f5a3d', fontWeight: 700 }}>{e.label}</button></td>
+                    <td>{fmt(e.gross)}{e.prevGross > 0 && (() => { const c = pctChange(e.gross, e.prevGross); return c == null ? null : <span className={`chg ${c >= 0 ? 'up' : 'dn'}`}>{c >= 0 ? '▲' : '▼'} {Math.abs(c).toFixed(1)}%</span> })()}</td>
+                    <td>{fmt(e.net)}</td>
+                    <Cell v={f1(k.gmPct)} why={e.why?.gm} />
+                    <Cell v={f1(k.cm1Pct)} why={e.why?.cm1} neg={k.cm1 < 0} />
+                    <Cell v={e.allocated ? null : (k.spend != null ? fmt(k.spend) : null)} why={e.allocated ? 'EBO’s marketing is a flat 1.5% allocation, not ad spend' : e.why?.spend} />
+                    <Cell v={e.allocated || k.roas == null ? null : `${k.roas.toFixed(2)}x`} why={e.why?.spend} />
+                    <Cell v={k.cm2 != null ? fmt(k.cm2) : null} why={e.why?.cm2} neg={k.cm2 < 0} />
+                    <Cell v={f1(k.cm2Pct)} why={e.why?.cm2} neg={k.cm2 < 0} />
+                  </tr>
+                )
+              })}
+              <tr className="tot">
+                <td>Total{withCost.length < entries.length ? ' (channels with costs)' : ''}</td>
+                <td>{fmt(tot.gross)}</td><td>{fmt(tot.net)}</td>
+                <td>{f1(tot.gm.pct) || '—'}</td><td>{f1(tot.cm1.pct) || '—'}</td>
+                <td>{tot.spend.value != null ? fmt(tot.spend.value) : '—'}</td>
+                <td>{room.mode === 'ads' ? `${room.roas.toFixed(2)}x` : '—'}</td>
+                <td>{tot.cm2.value != null ? fmt(tot.cm2.value) : '—'}</td><td>{f1(tot.cm2.pct) || '—'}</td>
+              </tr>
+              {without.length > 0 && <tr className="sep"><td colSpan={9}>Not in the margin totals (no cost data yet)</td></tr>}
+              {without.map(e => (
+                <tr key={e.id}>
+                  <td className="nm"><button type="button" onClick={() => onPickTab(e.id)} style={{ all: 'unset', cursor: 'pointer', color: '#1f5a3d', fontWeight: 700 }}>{e.label}</button></td>
+                  <td>{fmt(e.gross)}</td><td>{fmt(e.net)}</td>
+                  <td className="na" title={e.why?.gm || 'Not available'}>—</td><td className="na" title={e.why?.cm1 || 'Not available'}>—</td><td className="na">—</td><td className="na">—</td><td className="na">—</td><td className="na">—</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="foot">Total gross and net add every channel; margin figures add only the {withCost.length} channels that have them. Ad spend is real ad spend on {tot.spend.n} channels; EBO’s allocated marketing is inside its CM2 only.</div>
+      </section>
+      <div className="two">
+        <section className="card" aria-label="Where the profit comes from">
+          <h3>Where the profit comes from</h3>
+          <div className="sub">each channel’s {mode === 'profit' ? 'CM2 (CM1 when it has no ad cost)' : 'gross revenue'}</div>
+          <div role="group" aria-label="Basis" style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+            {[['profit', 'Profit'], ['size', 'Size']].map(([k, l]) => <button key={k} type="button" className="tb" aria-pressed={mode === k} onClick={() => setMode(k)} style={{ height: 28, padding: '0 12px', borderRadius: 999, border: '1px solid #e1e8e4', background: mode === k ? '#1f5a3d' : '#fff', color: mode === k ? '#fff' : '#18221d', fontWeight: 600, fontSize: 12.5, cursor: 'pointer' }}>{l}</button>)}
+          </div>
+          <div className="bars">
+            {[...withCost].sort((a, b) => (mode === 'profit' ? (b.kpi.cm2 ?? b.kpi.cm1) - (a.kpi.cm2 ?? a.kpi.cm1) : b.gross - a.gross)).map(e => {
+              const v = mode === 'profit' ? (e.kpi.cm2 ?? e.kpi.cm1) : e.gross
+              return <div className="br" key={e.id}><span>{e.label}</span><div className="tr"><div className={`fl${v < 0 ? ' neg' : ''}`} style={{ width: `${Math.max(2, Math.abs(v) / maxProfit * 100)}%` }} /></div><span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmt(v)}</span></div>
+            })}
+          </div>
+        </section>
+        <section className="card" aria-label="Margin vs size">
+          <h3>Margin vs size</h3>
+          <div className="sub">gross revenue (across) vs CM1 % (up)</div>
+          <svg viewBox="0 0 420 240" width="100%" role="img" aria-label="Margin vs size">
+            <line x1="40" y1="200" x2="410" y2="200" stroke="#e3e9e5" /><line x1="40" y1="10" x2="40" y2="200" stroke="#e3e9e5" />
+            {withCost.filter(e => e.kpi.cm1Pct != null).map(e => {
+              const x = 40 + Math.sqrt(e.gross / sizeMax) * 350, y = 200 - Math.max(0, Math.min(1, (e.kpi.cm1Pct + 10) / 60)) * 185
+              return <g key={e.id}><circle cx={x} cy={y} r="7" fill={e.kpi.cm1Pct < 0 ? '#c0392b' : '#1f5a3d'} fillOpacity=".75" /><text x={x + 10} y={y + 4} fontSize="11" fill="#18221d">{e.label}</text></g>
+            })}
+            <text x="40" y="220" fontSize="10.5" fill="#76807b">smaller</text><text x="410" y="220" fontSize="10.5" fill="#76807b" textAnchor="end">larger</text>
+          </svg>
+        </section>
+      </div>
+    </div>
+  )
+}
