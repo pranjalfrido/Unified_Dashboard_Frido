@@ -490,6 +490,28 @@ CREATE POLICY "Authenticated users can write purchase_ledger_packaging" ON publi
 REVOKE ALL ON public.purchase_ledger_packaging FROM anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.purchase_ledger_packaging TO authenticated;
 
+-- 10. Daily active users tracking
+-- One row per (user, date). Inserted on first heartbeat of the day, ignored on subsequent beats.
+-- pages_visited: array of page keys visited that day, appended on each beat.
+CREATE TABLE IF NOT EXISTS public.daily_active_users (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id       UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  date          DATE NOT NULL DEFAULT CURRENT_DATE,
+  first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  pages_visited   TEXT[] NOT NULL DEFAULT '{}',
+  session_minutes INTEGER NOT NULL DEFAULT 0,
+  UNIQUE(user_id, date)
+);
+
+ALTER TABLE public.daily_active_users ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "DAU readable by admin" ON public.daily_active_users
+  FOR SELECT USING (public.is_admin_user(auth.uid()));
+
+GRANT SELECT ON public.daily_active_users TO service_role;
+GRANT SELECT ON public.login_activity TO service_role;
+
 -- 10. Insert YOUR admin profile (run this separately after creating your auth account)
 -- Replace the UUID with your actual user ID from Supabase → Authentication → Users
 -- INSERT INTO public.user_profiles (user_id, name, email, is_admin, is_active)
