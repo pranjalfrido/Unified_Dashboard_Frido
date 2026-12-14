@@ -7,7 +7,7 @@ import { monthlyTable, TOTAL_SALES_ROAS_INFO } from '../adsData.js'
 import { AD_TAB_ORDER, channelTableRows, d2cPlatformRows, amazonPlatformRows, chartSeries, pacingBox, beStatus, BE_COLOR, monthValue, projectLast, pctChange, channelOrders } from './adsV2Data.js'
 import { MetricChart, StackedDaily, MonthlyColumns, Spark } from './AdsCharts.jsx'
 import { chColor, money } from './adsFmt.js'
-import { ChannelsTable, WatchTable, CampaignsTable, ProductsTable } from './AdsTablesV2.jsx'
+import { ChannelsTable, WatchTable, CampaignsTable, ProductsTable, CredTable } from './AdsTablesV2.jsx'
 import { PNL_V2_CSS } from '../../pnl/desktop/PnLFrameV2.jsx'
 
 const CSS = `
@@ -41,7 +41,7 @@ const CSS = `
 .av2 .legend .ln{display:inline-block;width:18px;border-top:2px solid #1f5a3d;vertical-align:middle;margin-right:6px}.av2 .legend .ln.d{border-top:2px dashed #7d8a83}
 .av2-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .av2-tip{position:absolute;z-index:5;background:#17211c;color:#fff;border-radius:10px;padding:8px 10px;font-size:12px;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.2);min-width:140px}.av2-tip .mu{color:#b9c8bf}
-.av2 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.av2 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:1180px){.av2 .two{grid-template-columns:minmax(0,1fr)}.av2 .hero{grid-template-columns:minmax(0,1fr)}.av2 .kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px}.av2 .kpi:nth-child(4){border-left:0;padding-left:2px}}
 .av2 .berow{display:grid;grid-template-columns:30px 96px minmax(0,1fr) minmax(130px,auto);gap:12px;align-items:center;padding:7px 0}
 .av2 .berow .trk{position:relative;height:12px;background:#eef1ef;border-radius:7px}.av2 .berow .trk i.bar{position:absolute;left:0;top:0;bottom:0;border-radius:7px}
@@ -241,6 +241,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
   ]
 
   const credLike = tab === 'CRED'
+  const isCred = credLike
   return (
     <div className="av2-root" style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
       <style>{PNL_V2_CSS}{ADS_V2_CSS}</style>
@@ -258,7 +259,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
       </ScrollTabs>
       <div className="page-scroll" style={{ flex: 1, minHeight: 0 }}>
         <div className="sv2 av2">
-          {m.pendingNote && (tab === 'Flipkart' || tab === 'Myntra' || isOverall || isD2C) && m.pendingNote && (tab === 'Flipkart' || tab === 'Myntra') && <div className="banner" role="note">{m.pendingNote}</div>}
+          {m.pendingNote && (tab === 'Flipkart' || tab === 'Myntra') && <div className="banner" role="note">{m.pendingNote}</div>}
           {m.lagNote && <div className="note">{m.lagNote}</div>}
 
           {/* Headline + KPIs + chart */}
@@ -286,7 +287,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
               <div role="button" tabIndex={0} className="kpi" aria-pressed={metric === 'revenue'} onClick={() => setMetric('revenue')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMetric('revenue') } }}>
                 <div className="kl">Revenue ex GST <KpiTip t={TOTAL_SALES_ROAS_INFO + (isD2C ? ' D2C = Shopify sales, including International.' : '')} /></div>
                 <div className="kv">{money(m.revenue)}</div>
-                <div className="ks"><Delta value={pctChange(m.revenue, m.prevRevenue)} /> <span>was {money(m.prevRevenue)}</span></div>
+                <div className="ks"><Delta value={pctChange(m.revenue, m.prevRevenue)} /> <span>was {m.prevRevenue > 0 ? money(m.prevRevenue) : '—'}</span></div>
               </div>
               <div role="button" tabIndex={0} className="kpi" aria-pressed={metric === 'roas'} onClick={() => setMetric('roas')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMetric('roas') } }}>
                 <div className="kl">ROAS <KpiTip t={`${TOTAL_SALES_ROAS_INFO} BE = breakeven ROAS from P&L (gross ex GST ÷ CM1): the ROAS at which profit after ads is zero.`} /></div>
@@ -298,6 +299,14 @@ export default function AdsDesktopV2({ m, onNearBE }) {
                 <div className="kv">{filtered || ord.cur == null ? '—' : fmtN(Math.round(ord.cur))}</div>
                 <div className="ks">{filtered ? <span>not by category</span> : <><Delta value={pctChange(ord.cur, ord.prev)} /> <span>{isOverall ? 'ad channels only' : isD2C ? 'Shopify orders' : 'orders'}</span></>}</div>
               </div>
+              {isCred ? (
+                <>
+                  <div className="kpi"><div className="kl">Cost / order <KpiTip t="The monthly CRED figure ÷ orders." /></div><div className="kv">{m.cred?.spend > 0 && m.cred.orders > 0 ? money(m.cred.spend / m.cred.orders) : '—'}</div><div className="ks"><span>spend ÷ orders</span></div></div>
+                  <div className="kpi"><div className="kl">Units <KpiTip t="Items sold on CRED in the period." /></div><div className="kv">{fmtN(m.cred?.units || 0)}</div><div className="ks"><span>items sold</span></div></div>
+                  <div className="kpi"><div className="kl">AOV <KpiTip t="Average order value, gross inc GST." /></div><div className="kv">{m.cred?.aov != null ? money(m.cred.aov) : '—'}</div><div className="ks"><span>per order</span></div></div>
+                </>
+              ) : (
+                <>
               {isD2C ? (
                 <div className="kpi">
                   <div className="kl">CAC <KpiTip t={`Meta + Google spend + additional spend ÷ new customers (first Shopify order in the period). No previous new-customer count exists, so no ▲/▼.${filtered ? ' Not filtered by category.' : ''}`} /></div>
@@ -321,8 +330,12 @@ export default function AdsDesktopV2({ m, onNearBE }) {
                 <div className="kv">{filtered || !(m.clicks > 0) ? '—' : `₹${m.cpc.toFixed(2)}`}</div>
                 <div className="ks">{filtered ? <span>not by category</span> : <><Delta value={pctChange(m.cpc, m.prevCpc)} lowerIsBetter /> <span>CPM {m.cpm > 0 ? `₹${Math.round(m.cpm)}` : '—'}</span></>}</div>
               </div>
+                </>
+              )}
             </div>
 
+            {isCred ? <p className="note" style={{ margin: '14px 0 0' }}>CRED has no ad report: its spend is one manual figure per month, shared over the days by revenue. There is no daily spend, click or campaign data to chart, so the watchlist, campaigns and daily bars are left out for this tab.</p> : (
+              <>
             <div className="chead">
               <span>Charting <b>{metricName}</b> · click Ad spend, Revenue or ROAS above to chart it instead{metric !== 'spend' ? ' · previous period is shown for spend only' : ''}</span>
               <select className="inp" aria-label="Chart period" value={gran} onChange={e => setGran(e.target.value)}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select>
@@ -333,10 +346,13 @@ export default function AdsDesktopV2({ m, onNearBE }) {
               {metric !== 'roas' && chart.hi != null && <span style={{ marginLeft: 'auto' }}><i className="av2-dot" style={{ background: '#16452f' }} />highest-{metric === 'spend' ? 'spend' : 'revenue'} {gran === 'daily' ? 'day' : gran === 'weekly' ? 'week' : 'month'}</span>}
               {metric !== 'roas' && chart.lo != null && chart.points.length > 2 && <span><i className="av2-dot" style={{ background: '#6f9d83' }} />lowest</span>}
             </div>
-            {m.pendingNote && (tab === 'Flipkart' || tab === 'Myntra') && chart.points.some(p => p.pending) && <p className="foot">◌ {m.pendingNote.replace(/^◌ /, '')}</p>}
+            {(tab === 'Flipkart' || tab === 'Myntra') && chart.points.some(p => p.pending) && <p className="foot">○ marks a day whose revenue is not loaded yet; it is left out of the revenue and ROAS views.</p>}
+              </>
+            )}
           </section>
 
           {/* Is the spend working? */}
+          {!isCred && <>
           <div className="sec" ref={beSec}><h2>Is the spend working?</h2>{working && <span className="s">{working}</span>}</div>
           <div className="two">
             <section className="card" aria-label="ROAS vs breakeven">
@@ -374,12 +390,17 @@ export default function AdsDesktopV2({ m, onNearBE }) {
               notes={isOverall ? ['Revenue = total channel sales ex GST, so ROAS is total-sales ROAS (same as P&L)', 'BE = breakeven from P&L', 'CRED spend is one monthly manual figure'] : isD2C ? ['Shopify sales are split between Meta and Google by each day’s spend share, so both show the same ROAS', 'Additional spend = manual marketing entries'] : ['Amazon reports no total sales per ad type: revenue, ROAS and orders are only available for the channel as a whole']} />
           )}
 
+          </>}
           {!credLike && <WatchTable watch={m.watch} prevLabel={prevLabel} onShow={onShow} rulesLines={m.watch?.rulesLines || []} unattributed={m.unattributed} />}
 
+          {isCred && m.cred && <><div className="sec"><h2>What is the revenue made of?</h2><span className="s">CRED sales by category and product</span></div><CredTable cred={m.cred} /></>}
+          {!isCred && <>
           <div className="sec"><h2>What is the spend buying?</h2><span className="s">campaigns and the products they push</span></div>
           {m.hasCampaigns && <CampaignsTable campaigns={m.campaigns} status={m.campaignsStatus} tabLabel={tabLabel} platforms={m.campaignPlatforms} productRows={m.productRows} beByProd={m.beByProd} flagsByKey={m.watch?.flagsByKey || {}} prevByProd={m.prevByProd} prevLabel={prevLabel} tabSpend={m.heroSpend} pillRef={campPill} filtered={filtered} hasLink />}
           <ProductsTable tabLabel={tabLabel} productRows={m.productRows} categoryRows={m.categoryRows} extraRows={m.extraRows} unattributed={m.unattributed} totalSpend={m.totalSpendForShare} beByProd={m.beByProd} flagsByKey={m.watch?.flagsByKey || {}} prevByProd={m.prevByProd} prevByCat={m.prevByCat} prevLabel={prevLabel} pillRef={prodPill} filtered={filtered} />
 
+          </>}
+          {!isCred && <>
           {/* Over time */}
           <div className="sec"><h2>Over time</h2></div>
           <section className="card" aria-label="Daily spend by channel">
@@ -417,6 +438,8 @@ export default function AdsDesktopV2({ m, onNearBE }) {
               </>
             )}
           </section>
+
+          </>}
 
           <section className="card" aria-label="Data status">
             <div className="status">{statusItems.map((s, i) => <span key={i}><i style={{ background: s.c }} />{s.t}</span>)}</div>

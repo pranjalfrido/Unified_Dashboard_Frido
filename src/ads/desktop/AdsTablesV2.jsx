@@ -264,7 +264,7 @@ export function ProductsTable({ tabLabel, productRows, categoryRows, extraRows, 
           <thead><tr>
             <Th k="category" sort={sort} cls="l" w="13%">Category</Th>
             {isP && <Th k="product" sort={sort} cls="l" w="27%">Product</Th>}
-            <Th k="spend" sort={sort}>Spend</Th><Th k="share" sort={sort}>Share</Th><Th k="vs" sort={sort}>vs prev</Th><Th k="revenue" sort={sort}>Revenue</Th><Th k="roas" sort={sort}>ROAS</Th><Th k="rvs" sort={sort}>ROAS vs prev</Th>{isP && <th className="l">Flags</th>}
+            <Th k="spend" sort={sort}>Spend</Th><Th k="share" sort={sort}>Share</Th><Th k="vs" sort={sort}>vs prev</Th><Th k="revenue" sort={sort}>Revenue</Th><Th k="roas" sort={sort}>ROAS</Th><Th k="rvs" sort={sort}>ROAS vs prev</Th>{isP && <th className="l" style={{ width: 96 }}>Flags</th>}
           </tr></thead>
           <tbody>
             {rows.map(r => {
@@ -298,6 +298,56 @@ export function ProductsTable({ tabLabel, productRows, categoryRows, extraRows, 
         </table>
       </div>
       <p className="foot">ROAS = product sales ex GST ÷ product spend. BE = P&amp;L breakeven (gross ex GST ÷ CM1): red below it, amber within 15% above it. vs prev = {prevLabel}.</p>
+    </section>
+  )
+}
+
+// CRED: spend is one manual monthly figure, shared over categories / products by revenue; ROAS is therefore the allocated one.
+export function CredTable({ cred }) {
+  const [mode, setMode] = useState('cats')
+  const [q, setQ] = useState('')
+  const sort = useSort('rev')
+  const isC = mode === 'cats'
+  const all = isC ? cred.cats : cred.prods
+  const rows = useMemo(() => {
+    const f = q.trim().toLowerCase()
+    const list = f ? all.filter(r => `${r.cat || ''} ${r.name}`.toLowerCase().includes(f)) : all
+    return sort.sort(list, (r, k) => (k === 'name' ? r.name : k === 'cat' ? r.cat : k === 'spend' ? r.spend : k === 'roas' ? (r.spend > 0 ? r.rev / r.spend : null) : r.rev))
+  }, [all, q, sort.key, sort.sort]) // eslint-disable-line react-hooks/exhaustive-deps
+  const tot = rows.reduce((a, r) => ({ spend: a.spend + r.spend, rev: a.rev + r.rev }), { spend: 0, rev: 0 })
+  const roas = r => (r.spend > 0 ? r.rev / r.spend : 0)
+  return (
+    <section className="card" id="ads-products" aria-label="CRED by category and product">
+      <div className="ct">
+        <div><h3>CRED · by {isC ? 'category' : 'product'}</h3> <span className="s">{rows.length} {isC ? 'categories' : 'products'} · spend shared by revenue</span></div>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <Seg value={mode} onChange={setMode} options={[['cats', 'Categories'], ['prods', 'Products']]} label="CRED rows" />
+          <input className="inp" placeholder="Search" aria-label="Search CRED rows" value={q} onChange={e => setQ(e.target.value)} />
+        </div>
+      </div>
+      <div className="tw tall">
+        <table className="atbl" style={{ minWidth: 560 }}>
+          <thead><tr>
+            {!isC && <Th k="cat" sort={sort} cls="l">Category</Th>}<Th k="name" sort={sort} cls="l">{isC ? 'Category' : 'Product'}</Th>
+            <Th k="spend" sort={sort}>Spend (shared)</Th><Th k="rev" sort={sort}>Revenue ex GST</Th><Th k="roas" sort={sort}>ROAS (shared)</Th>
+          </tr></thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={`${r.cat || ''}|${r.name}`}>
+                {!isC && <td className="l mu">{r.cat}</td>}<td className="l"><b>{r.name}</b></td>
+                <td className="r">{r.spend > 0 ? money(r.spend) : dash}</td><td className="r b">{money(r.rev)}</td>
+                <td className="r">{roas(r) > 0 ? `${roas(r).toFixed(2)}x` : dash}</td>
+              </tr>
+            ))}
+            {rows.length === 0 && <tr><td colSpan={isC ? 4 : 5} className="empty">No CRED sales in this range.</td></tr>}
+          </tbody>
+          <tfoot><tr className="tot">
+            <td className="l" colSpan={isC ? 1 : 2}><b>Total</b></td>
+            <td className="r b">{tot.spend > 0 ? money(tot.spend) : dash}</td><td className="r b">{money(tot.rev)}</td><td className="r b">{tot.spend > 0 ? `${(tot.rev / tot.spend).toFixed(2)}x` : dash}</td>
+          </tr></tfoot>
+        </table>
+      </div>
+      <p className="foot">CRED has no ad report: its spend is one manual figure per month, so it cannot be split by day or campaign. The share given to each category / product follows its revenue, so ROAS is the same for all rows.</p>
     </section>
   )
 }

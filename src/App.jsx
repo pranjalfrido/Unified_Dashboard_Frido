@@ -12517,6 +12517,13 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
       lagNote: ['Blinkit', 'Zepto', 'Instamart'].includes(selPlatform) ? `${tabLabel}'s ad report can arrive about a day late, so the latest day's spend may still change.` : null,
       filter: { enabled: false, active: isCatFiltered, selCat, selSubCat, setSelCat, setSelSubCat, catOptions: trendCatOptions, subCatOptions: trendSubCatOptions },
       salesUpdated: data?.asOf ? `updated ${fmtUpdated(data.asOf)}` : 'loading…', adsSource: adsFromCache ? `from the hourly ads file${lastAdsDate ? ` (to ${fmtDateRangeHuman(lastAdsDate, lastAdsDate, { withYear: false })})` : ''}` : 'read live from BigQuery',
+      cred: selPlatform === 'CRED' ? (() => {
+        const c = data.cred || {}, bc = c.byCategory || [], bp = c.byProduct || [], t = c.totals || {}
+        const rev = t.rev || bp.reduce((x, r) => x + (r.rev || 0), 0), orders = t.orders || bc.reduce((x, r) => x + (r.orders || 0), 0), units = t.units || bp.reduce((x, r) => x + (r.units || 0), 0)
+        const spend = c.additionalSpend ?? null, totalRevCat = bc.reduce((x, r) => x + (r.excRev || 0), 0)
+        const alloc = r => (spend > 0 && totalRevCat > 0 ? spend * (r.excRev || 0) / totalRevCat : 0)
+        return { spend, orders, units, aov: orders > 0 ? rev / orders : null, cats: bc.map(r => ({ name: r.category, spend: alloc(r), rev: r.excRev || 0 })), prods: bp.map(r => ({ cat: r.category, name: r.subCategory, spend: alloc(r), rev: r.excRev || 0 })) }
+      })() : null,
       exportFull: null,
     }
     return (

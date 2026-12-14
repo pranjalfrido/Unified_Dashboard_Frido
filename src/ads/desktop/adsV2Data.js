@@ -14,7 +14,7 @@ export const AD_CHANNELS = [
   { id: 'CRED', label: 'CRED', sales: 'CRED', platforms: [] },
 ]
 // tabs rendered by the new layout (A1: Overall + D2C; the rest still use the old body inside the new frame)
-export const ADS_V2_TABS = ['All', 'D2C']
+export const ADS_V2_TABS = ['All', 'D2C', 'Amazon', 'Flipkart', 'Myntra', 'Blinkit', 'Zepto', 'Instamart', 'CRED']
 export const AD_TAB_ORDER = ['All', 'D2C', 'Amazon', 'Flipkart', 'Myntra', 'Blinkit', 'Zepto', 'Instamart', 'CRED'] // D6: the Sales order
 // the P&L tab id each ads channel reads its breakeven from (Myntra and CRED have no CM1)
 export const PNL_ID = { D2C: 'shopify', Amazon: 'amazon', Flipkart: 'flipkart', Blinkit: 'blinkit', Zepto: 'zepto', Instamart: 'instamart', Myntra: 'myntra', CRED: 'cred' }
