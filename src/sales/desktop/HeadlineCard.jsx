@@ -6,6 +6,7 @@ import { headlineModel } from './headlineData.js'
 import { monthPace, paceApplies, prevMonthOf } from '../../overview/desktop/paceData.js'
 import { Chart } from '../../overview/desktop/SalesTrend.jsx'
 import { useLastMonth } from '../../overview/desktop/useLastMonth.js'
+import { UNITS_AS_ORDERS_TIP } from '../../unitsAsOrders.js'
 import Info, { INFO_CSS } from '../../overview/desktop/InfoTip.jsx'
 import { Delta } from './ui.jsx'
 
@@ -66,7 +67,7 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
 
   const kpis = [
     { key: 'net', label: 'Net revenue', value: fmt(m.netRevenueCalc), delta: d?.net, was: hm.prevOf.net != null ? `was ${fmt(hm.prevOf.net)}` : '', cur: r => r.netRevenue, prevF: r => r.prevNetRevenue ?? null, f: fmt, tip: 'Net revenue: ex GST, after cancellations, RTO, returns and CIR.' },
-    { key: 'orders', label: 'Orders', value: count(m.nOrders), delta: d?.orders, was: hm.prevOf.orders ? `was ${count(hm.prevOf.orders)}` : '', cur: r => r.orders, prevF: r => r.prevOrders ?? null, f: fmtN, tip: 'Orders in the period, all channels.' },
+    { key: 'orders', label: 'Orders', value: count(m.nOrders), delta: d?.orders, was: hm.prevOf.orders ? `was ${count(hm.prevOf.orders)}` : '', cur: r => r.orders, prevF: r => r.prevOrders ?? null, f: fmtN, tip: !cfg || ['amazon', 'blinkit', 'zepto', 'instamart'].includes(cfg.id) ? UNITS_AS_ORDERS_TIP : 'Orders in the period, all channels.' },
     { key: 'aov', label: 'AOV', value: rupees(m.blendedAOV), delta: d?.aov, was: hm.prevOf.aov != null ? `was ${rupees(hm.prevOf.aov)}` : '', cur: r => (r.orders ? r.revenue / r.orders : null), prevF: r => (r.prevOrders && r.prevRevenue != null ? r.prevRevenue / r.prevOrders : null), f: rupees, sub: data.scopedAOV > 0 ? `6 channels: ${rupees(data.scopedAOV)}` : '',
       tip: `Average order value, all channels: gross revenue ÷ orders.${data.scopedAOV > 0 ? ` For D2C, Amazon Seller Central, Myntra, Flipkart, Firstcry and CRED only it is ${rupees(data.scopedAOV)}.` : ''}` },
     { key: 'asp', label: 'ASP', value: rupees(m.blendedASP), delta: d?.asp, was: hm.prevOf.asp != null ? `was ${rupees(hm.prevOf.asp)}` : '', cur: r => (r.units ? r.revenue / r.units : null), prevF: r => (r.prevUnits && r.prevRevenue != null ? r.prevRevenue / r.prevUnits : null), f: rupees, sub: data.scopedASP > 0 ? `6 channels: ${rupees(data.scopedASP)}` : '',

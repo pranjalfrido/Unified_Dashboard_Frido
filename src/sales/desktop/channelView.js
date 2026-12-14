@@ -254,7 +254,7 @@ export function entityRows(data, id, { sub } = {}) {
   if (id === 'amazon') {
     const rows = [
       ...(o.fulfillment || []).map(f => ({ key: `SC·${f.type}`, name: `SC · ${f.type}`, type: 'Seller Central', value: num(f.rev), net: null, orders: num(f.orders), units: num(f.units), returnPct: null, prev: f.type === 'FBA' && o.prevFbaRev != null ? num(o.prevFbaRev) : null })),
-      ...((data.amzVC?.accounts) || []).map(a => ({ key: `VC·${a.account}`, name: a.account, type: 'Vendor Central', value: num(a.orderedRev), net: num(a.orderedExcRev), orders: null, units: num(a.orderedUnits), returnPct: num(a.orderedRev) > 0 ? num(a.returnRev) / num(a.orderedRev) * 100 : null, prev: null })),
+      ...((data.amzVC?.accounts) || []).map(a => ({ key: `VC·${a.account}`, name: a.account, type: 'Vendor Central', value: num(a.orderedRev), net: num(a.orderedExcRev), orders: num(a.orderedUnits), units: num(a.orderedUnits), returnPct: num(a.orderedRev) > 0 ? num(a.returnRev) / num(a.orderedRev) * 100 : null, prev: null })),
     ]
     return { title: 'Accounts', rows, hasType: true }
   }
@@ -333,7 +333,7 @@ export function amazonScope(view, data, scope) {
   if (scope === 'sc') {
     rev = num(sc.netCalc?.gross); net = num(sc.netCalc?.netRev); orders = scOrdersOf(sc); qty = num(sc.totalUnits); day = byDate(sc.daily, r => r.rev)
   } else {
-    rev = num(vc.resolvedAgg?.gross); net = Math.max(0, num(all.netRev) - num(sc.netCalc?.netRev)); orders = Math.max(0, num(all.orders) - num(sc.totalOrders)); qty = (vc.accounts || []).reduce((s, a) => s + num(a.orderedUnits), 0); day = byDate(vc.daily, r => r.orderedRev)
+    rev = num(vc.resolvedAgg?.gross); net = Math.max(0, num(all.netRev) - num(sc.netCalc?.netRev)); qty = (vc.accounts || []).reduce((s, a) => s + num(a.orderedUnits), 0); orders = qty /* Vendor Central reports units, not orders: units count as orders */; day = byDate(vc.daily, r => r.orderedRev)
   }
   const ratio = rev > 0 ? net / rev : 1
   const dailyArr = view.dailyArr.map(d => ({ date: d.date, Amazon: num(day[d.date]), Amazon_net: num(day[d.date]) * ratio, Amazon_o: 0, Amazon_u: 0 }))

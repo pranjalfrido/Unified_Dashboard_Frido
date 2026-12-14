@@ -13,6 +13,7 @@ const G = '#1f5a3d'
 const count = v => (v >= 1e6 ? fmtCountCompact(v) : fmtN(Math.round(v)))
 const rupees = v => `₹${Math.round(v).toLocaleString('en-IN')}`
 const SCOPE = 'All channels'
+import { UNITS_AS_ORDERS_TIP } from '../../unitsAsOrders.js'
 
 const CSS = `
 .st{background:#fff;border:1px solid #e3e9e5;border-radius:18px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);padding:18px 20px 14px;margin:0;min-width:0;font-variant-numeric:tabular-nums}
@@ -152,7 +153,7 @@ export default function SalesTrend({ data, filters, prevLoaders }) {
   const tiles = [
     { key: 'gross', label: 'Gross rev', value: fmt(m.totalRev), d: deltas?.gross, cur: r => r.revenue, prev: r => r.prevRevenue, color: G, ...money, tip: `Gross revenue, incl. GST · ${SCOPE}` },
     { key: 'net', label: 'Net rev', value: fmt(m.netRevenueCalc), d: deltas?.net, cur: r => r.netRevenue, prev: r => r.prevNetRevenue ?? null, color: '#0D9E68', ...money, tip: `Net revenue after cancellations, RTO, returns, CIR and GST · ${SCOPE}` },
-    { key: 'orders', label: 'Orders', value: count(m.nOrders), d: deltas?.orders, cur: r => r.orders, prev: r => r.prevOrders ?? null, color: '#7a8a82', ...countFmt, tip: `${fmtN(m.nOrders)} orders · ${SCOPE}` },
+    { key: 'orders', label: 'Orders', value: count(m.nOrders), d: deltas?.orders, cur: r => r.orders, prev: r => r.prevOrders ?? null, color: '#7a8a82', ...countFmt, tip: `${fmtN(m.nOrders)} · ${UNITS_AS_ORDERS_TIP}` },
     { key: 'units', label: 'Units', value: count(m.totalQty), d: deltas?.units, cur: r => r.units, prev: r => r.prevUnits ?? null, color: '#7a8a82', ...countFmt, tip: `${fmtN(m.totalQty)} units sold · ${SCOPE}` },
     { key: 'aov', label: 'AOV', value: rupees(m.blendedAOV), d: deltas?.aov, cur: r => (r.orders ? r.revenue / r.orders : null), prev: r => (r.prevOrders && r.prevRevenue != null ? r.prevRevenue / r.prevOrders : null), color: '#7a8a82', ...inr, tip: `Average order value, incl. GST (gross ÷ orders) · ${SCOPE}` },
     { key: 'asp', label: 'ASP', value: rupees(m.blendedASP), d: deltas?.asp, cur: r => (r.units ? r.revenue / r.units : null), prev: r => (r.prevUnits && r.prevRevenue != null ? r.prevRevenue / r.prevUnits : null), color: '#7a8a82', ...inr, tip: `Average selling price per unit, incl. GST · ${SCOPE}` },

@@ -7,6 +7,7 @@ import { channelReturnPcts } from './overviewDesktopData.js'
 import { todayIST } from './salesTrendData.js'
 import { salesMetrics } from '../overviewMetrics.js'
 import Info, { INFO_CSS } from './InfoTip.jsx'
+import { UNITS_AS_ORDERS_TIP } from '../../unitsAsOrders.js'
 
 export const CT2_CSS = `
 .ov-sec{display:block;margin:10px 0 12px}
@@ -104,7 +105,7 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, 
           </colgroup>
           <thead><tr>
             <th>Channel</th><th className="r">{mode === 'net' ? 'Net revenue' : 'Revenue'}</th><th>Share</th><th className="r">vs prev</th>
-            {cols.orders && <th className="r">Orders</th>}{cols.aov && <th className="r">AOV</th>}<th className="r">{mode === 'net' ? 'Gross rev' : 'Net rev'}</th><th className="r">Return %</th>{cols.spark && <th className="r">Daily trend</th>}
+            {cols.orders && <th className="r">Orders <Info text={UNITS_AS_ORDERS_TIP} label="About orders" /></th>}{cols.aov && <th className="r">AOV</th>}<th className="r">{mode === 'net' ? 'Gross rev' : 'Net rev'}</th><th className="r">Return %</th>{cols.spark && <th className="r">Daily trend</th>}
           </tr></thead>
           <tbody>
             {[...t.rows, ...t.folded].map(r => <Row key={r.key} r={r} mode={mode} cols={cols} partial={partial} logos={logos} onOpen={onRowOpen} />)}

@@ -111,6 +111,7 @@ import BusinessStateMobile from './overview/BusinessStateMobile.jsx'
 import { salesMetrics, trendRows, groupHeroTrend, logisticsMetrics, customerMetrics } from './overview/overviewMetrics.js'
 import { usePrevPeriod, prevRange } from './overview/usePrevPeriod.js'
 import { useStickyOptions } from './sales/desktop/useStickyOptions.js'
+import { unitsAsOrders } from './unitsAsOrders.js'
 import { METRICS } from './overview/metricLabels.js'
 import { pctChange, fmtDateRange, fmtDateRangeHuman, fmtUpdated } from './responsive/format.js'
 import MobileRankedList from './responsive/MobileRankedList.jsx'
@@ -5851,7 +5852,8 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProduc
 
   // ── Revenue deltas ──
   const revDelta = prevRev > 0 ? ((totalRev - prevRev) / prevRev * 100) : null
-  const ordDelta = (data.prevOrders || 0) > 0 ? ((nOrders - data.prevOrders) / data.prevOrders * 100) : null
+  // data.ordersBasisChanged: orders now count units for Vendor Central / quick commerce; the previous period's total was counted the old way, so it is not compared
+  const ordDelta = !data.ordersBasisChanged && (data.prevOrders || 0) > 0 ? ((nOrders - data.prevOrders) / data.prevOrders * 100) : null
 
   // Trend chart data — mirrors Return Analysis's ReturnTrendChart shape ({date, revenue, ...}),
   // grouped daily/weekly/monthly. dailyArr only carries per-channel revenue/net keys (Shopify_net,
@@ -8577,11 +8579,12 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
   const repeatRate = nCusts ? (repeatCusts / nCusts * 100).toFixed(1) : '0'
 
   // prev period derived values
-  const prevAOV = prevOrders > 0 ? prevRev / prevOrders : 0
+  const prevOrdersCmp = data.ordersBasisChanged ? 0 : prevOrders // previous total counted the old way: no order / AOV / UPO comparison
+  const prevAOV = prevOrdersCmp > 0 ? prevRev / prevOrdersCmp : 0
   const prevDailyAvg = prevRev > 0 ? prevRev / nDays : 0
   const prevASP = prevQty > 0 ? prevRev / prevQty : 0
   const prevGST = prevRev - prevExcRev
-  const prevUPO = prevOrders > 0 && prevQty > 0 ? prevQty / prevOrders : 0
+  const prevUPO = prevOrdersCmp > 0 && prevQty > 0 ? prevQty / prevOrdersCmp : 0
   const prevAtRisk = 0 // not tracked in prev period
   const chgBadge = (cur, prev) => {
     if (!prev || Math.abs(prev) < 1) return null
@@ -8591,7 +8594,7 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
   }
 
   const revChg = prevRev > 0 ? ((totalRev - prevRev) / prevRev * 100) : null
-  const ordChg = prevOrders > 0 ? ((nOrders - prevOrders) / prevOrders * 100) : null
+  const ordChg = prevOrdersCmp > 0 ? ((nOrders - prevOrdersCmp) / prevOrdersCmp * 100) : null
   // Sparkline: normalise both periods to index 0..n-1 for comparison
   const sparkData = Array.from({ length: Math.max(dailyArr.length, prevDailyArr.length) }, (_, i) => {
     const cur = dailyArr[i]
@@ -10811,8 +10814,8 @@ function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd, ma
   const scCatUnits = scDailyCatFiltered ? scDailyCatFiltered.reduce((s, x) => s + x.units, 0) : scTotalUnits
   const vcCatRev = vcDailyCatFiltered ? vcDailyCatFiltered.reduce((s, x) => s + x.rev, 0) : vcTotalOrdered
   const vcCatExcRev = vcDailyCatFiltered ? vcDailyCatFiltered.reduce((s, x) => s + x.excRev, 0) : vcTotalOrderedExcRev
-  const vcCatOrders = vcDailyCatFiltered ? vcDailyCatFiltered.reduce((s, x) => s + x.orders, 0) : 0
   const vcCatUnits = vcDailyCatFiltered ? vcDailyCatFiltered.reduce((s, x) => s + x.units, 0) : vcTotalOrderedUnits
+  const vcCatOrders = vcCatUnits // Vendor Central reports units, not orders: units count as orders (src/unitsAsOrders.js)
   const scDailyCatArr = scDailyCatFiltered
     ? (() => { const m = {}; scDailyCatFiltered.forEach(x => { if (!m[x.date]) m[x.date] = { date: x.date, FBA: 0, MFN: 0, FBA_orders: 0, MFN_orders: 0, FBA_units: 0, MFN_units: 0 }; m[x.date][(x.ch||'FBA')] = (m[x.date][(x.ch||'FBA')]||0) + x.rev; m[x.date][(x.ch||'FBA')+'_orders'] = (m[x.date][(x.ch||'FBA')+'_orders']||0) + x.orders; m[x.date][(x.ch||'FBA')+'_units'] = (m[x.date][(x.ch||'FBA')+'_units']||0) + x.units }); return Object.values(m).sort((a,b) => a.date.localeCompare(b.date)) })()
     : scDailyArr
@@ -11084,7 +11087,7 @@ function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd, ma
       gst: { label: 'GST', def: `${channelView === 'all' ? 'SC + VC' : channelView === 'sc' ? 'SC' : 'VC'} GST.`, value: fmt((chScCatRev - chScTotalExcRevRaw) + (chVcCatRev - chVcCatExcRev)) },
       dailyNet: { label: 'Daily avg net revenue', tileLabel: 'Avg net/day', def: 'As desktop: gross revenue per day (see backlog).', value: fmt((chScCatRev + chVcCatRev) / (data.nDays || 1)) },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${(chScCatUnits + chVcCatUnits) ? Math.round((chScCatRev + chVcCatRev) / (chScCatUnits + chVcCatUnits)).toLocaleString('en-IN') : 0}` },
-      aov: { label: 'AOV', def: 'Seller Central gross revenue ÷ orders (VC has no orders).', value: `₹${chScCatOrders ? Math.round(chScCatRev / chScCatOrders).toLocaleString('en-IN') : 0}`, point: r => (r.orders > 0 ? r.sc / r.orders : null), fmtPoint: v => `₹${Math.round(v).toLocaleString('en-IN')}` },
+      aov: { label: 'AOV', def: 'Seller Central gross revenue ÷ Seller Central orders.', value: `₹${chScCatOrders ? Math.round(chScCatRev / chScCatOrders).toLocaleString('en-IN') : 0}`, point: r => (r.orders > 0 ? r.sc / r.orders : null), fmtPoint: v => `₹${Math.round(v).toLocaleString('en-IN')}` },
       cancelPct: { label: 'Cancellation rate', tileLabel: 'Cancel rate', def: `${fmtN(scCancelOrders)} cancelled orders (SC).`, value: `${scCancelRate.toFixed(1)}%`, lowerIsBetter: true },
       returnPct: channelView === 'vc'
         ? { label: 'Returns % (VC)', tileLabel: 'Returns', def: `${fmt(vcTotalReturnRev)} returned of ${fmt(vcTotalOrdered)} gross revenue.`, value: `${vcReturnRate.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', vcReturnRate) }
@@ -11152,7 +11155,7 @@ function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd, ma
                     { label: 'GST', value: fmt((chScCatRev - chScTotalExcRevRaw) + (chVcCatRev - chVcCatExcRev)), sub: channelView === 'all' ? 'SC + VC GST' : channelView === 'sc' ? 'SC GST' : 'VC GST', badge: selectedCat || channelView !== 'all' ? null : amzChgBadge((scTotalRev - scTotalExcRevRaw) + (vcTotalOrdered - vcTotalOrderedExcRev), ((amzSC.prevRev || 0) - (amzSC.prevExcRev || 0)) + ((amzVC.prevRev || 0) - (amzVC.prevExcRev || 0))) },
                     { label: 'Daily Avg Net Rev', value: fmt((chScCatRev + chVcCatRev) / (data.nDays || 1)), sub: channelView === 'all' ? 'SC + VC per day' : 'Per day', badge: selectedCat || channelView !== 'all' ? null : amzChgBadge((scTotalRev + vcTotalOrdered) / (data.nDays || 1), amzPrevDailyAvg) },
                     { label: 'ASP', value: `₹${(chScCatUnits + chVcCatUnits) ? Math.round((chScCatRev + chVcCatRev) / (chScCatUnits + chVcCatUnits)).toLocaleString('en-IN') : 0}`, sub: channelView === 'all' ? 'Gross rev ÷ units (SC+VC)' : 'Gross rev ÷ units', badge: selectedCat || channelView !== 'all' ? null : amzChgBadge((scTotalUnits + vcTotalOrderedUnits) ? (scTotalRev + vcTotalOrdered) / (scTotalUnits + vcTotalOrderedUnits) : 0, amzPrevASP) },
-                    ...(channelView !== 'vc' ? [{ label: 'AOV', value: `₹${chScCatOrders ? Math.round(chScCatRev / chScCatOrders).toLocaleString('en-IN') : 0}`, sub: 'SC gross rev ÷ orders (VC has no order)', badge: selectedCat ? null : amzChgBadge(scAOV, amzPrevAOV) }] : []),
+                    ...(channelView !== 'vc' ? [{ label: 'AOV', value: `₹${chScCatOrders ? Math.round(chScCatRev / chScCatOrders).toLocaleString('en-IN') : 0}`, sub: 'SC gross rev ÷ SC orders', badge: selectedCat ? null : amzChgBadge(scAOV, amzPrevAOV) }] : []),
                     ...(channelView === 'sc' ? [{ label: 'Cancellation Rate', value: `${scCancelRate.toFixed(1)}%`, sub: `${fmtN(scCancelOrders)} cancelled (SC)`, accent: scCancelRate > 10 ? '#7A1A1A' : undefined, badge: amzPrevCancelRate ? (() => { const p = (scCancelRate - amzPrevCancelRate) / amzPrevCancelRate * 100; return <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: p > 0 ? C.red.bg : C.green.bg, color: p > 0 ? C.red.tx : C.green.tx, flexShrink: 0 }}>{p > 0 ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%</span> })() : null }] : []),
                     ...(channelView === 'all' ? [{ label: 'Returns %', value: returnRateReliable ? `${amzCombinedReturnPct.toFixed(1)}%` : 'N/A', sub: returnRateReliable ? `${fmt(amzCombinedReturnedRev)} returned of ${fmt(amzCombinedGrossRev)} SC+VC rev` : 'No reliable data', accent: returnRateReliable && amzCombinedReturnPct > 18 ? '#7A1A1A' : undefined }] : []),
                     ...(channelView === 'sc' ? [{ label: 'Returns % (SC)', value: returnRateReliable ? `${amzSCResolvedReturnPct.toFixed(1)}%` : 'N/A', sub: returnRateReliable ? `${fmt(amzSCResolvedReturnRev)} returned of ${fmt(amzSCResolvedGross)} SC rev` : 'No reliable data', accent: returnRateReliable && amzSCResolvedReturnPct > 18 ? '#7A1A1A' : undefined }] : []),
@@ -21499,7 +21502,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     const hasFilters = Object.keys(extra).some(k => k !== 'subChannel') || (extra.subChannel && extra.subChannel !== 'ShopifyIndia')
     if (!hasFilters) {
       for (const c of [pnlCacheRef.current, pnlCacheRef.lastMonth]) {
-        if (c && c.mtdStart === start && c.mtdEnd === end) return c
+        if (c && c.mtdStart === start && c.mtdEnd === end) return unitsAsOrders(c)
       }
     }
     // One request per exact body (kept for the session like usePrevPeriod's own copy, last 8): the Sales page asks for
@@ -21524,7 +21527,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     const [json, ...parts] = await Promise.all(['fast', ...details].map(post))
     // Same response handling as the page's own `data`.
     const base = json.source === 'postgres-aggregated' || json.totalRev !== undefined ? json : processData(json.rows || [])
-    return parts.reduce((d, p) => mergePhase(d, p), base)
+    return unitsAsOrders(parts.reduce((d, p) => mergePhase(d, p), base))
   }, [API, subCatFirstOrderMap])
   const loadPnlPeriod = useCallback((start, end) => loadSalesPeriod(start, end, ['pnl_detail']), [loadSalesPeriod])
   const loadLogisticsPeriod = useCallback(async (start, end) => {
@@ -21840,7 +21843,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     setAdsCache(slicedAds)
   }
 
-  const data = useMemo(() => { if (!rawRows) return null; if (rawRows.source === 'postgres-aggregated' || rawRows.totalRev !== undefined) return rawRows; return processData(rawRows) }, [rawRows])
+  // unitsAsOrders: Vendor Central and quick commerce give units, not orders - those channels count units as orders (src/unitsAsOrders.js)
+  const data = useMemo(() => { if (!rawRows) return null; if (rawRows.source === 'postgres-aggregated' || rawRows.totalRev !== undefined) return unitsAsOrders(rawRows); return unitsAsOrders(processData(rawRows)) }, [rawRows])
   // D5 (Suraj 27 Oct): the Ads CRED tab follows the global dates. The live data.cred is used only when
   // its days fall inside the selected range; otherwise (a previous range's payload while a fetch is
   // pending, or after one failed) the cache sliced to the selected dates wins.
