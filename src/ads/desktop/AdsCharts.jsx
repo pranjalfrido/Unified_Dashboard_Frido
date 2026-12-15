@@ -142,6 +142,7 @@ export function MonthlyColumns({ months, series, cells, totals, projectedTotal, 
                 })}
                 {isRatio && total > 0 && <rect x={cx - bw / 2} y={y(total)} width={bw} height={y(0) - y(total)} rx="3" fill="#1f5a3d" />}
                 {last && projectedTotal > total && <rect x={cx - bw / 2} y={y(projectedTotal)} width={bw} height={y(total) - y(projectedTotal)} fill="url(#av2hatch)" stroke="#a9cbb7" strokeWidth="1" />}
+                {last && projectedTotal > total && !isRatio && y(0) - y(total) > 26 && <text x={cx} y={y(total) + 17} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#fff">{fmtValue(total)}</text>}
                 <text x={cx} y={y(last && projectedTotal > total ? projectedTotal : total) - 7} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#18221d">{fmtValue(last && projectedTotal > total ? projectedTotal : total)}{last && projectedTotal > total ? ' projected' : ''}</text>
                 <text x={cx} y={H - 8} textAnchor="middle" fontSize="10.5" fill="#76807b">{labels[m.key] || m.label}</text>
               </g>

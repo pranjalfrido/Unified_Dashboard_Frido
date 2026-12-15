@@ -63,7 +63,7 @@ export const pctChange = (cur, prev) => (has(cur) && has(prev) && prev > 0 ? (cu
 // ── Channel table (Overall) ─────────────────────────────────────────────────────────────────────────────────────
 // totals: ads.totals rows; prevTotals: { platform: { spend } }; netRev: { D2C, Amazon, … } ex-GST sales per channel (as the page's
 // platformNetRev); be: { channelId: breakeven ROAS | null }.
-export function channelTableRows({ totals = [], prevTotals = {}, netRev = {}, credSpend = 0, data, be = {}, ordersReady = true }) {
+export function channelTableRows({ totals = [], prevTotals = {}, netRev = {}, prevNetRev = {}, credSpend = 0, data, be = {}, ordersReady = true, only = null }) {
   const rows = AD_CHANNELS.map(c => {
     const t = totals.filter(x => c.platforms.includes(x.platform))
     const spend = t.reduce((s, x) => s + num(x.spend), 0) + (c.id === 'CRED' ? num(credSpend) : 0)
@@ -73,25 +73,25 @@ export function channelTableRows({ totals = [], prevTotals = {}, netRev = {}, cr
     const o = ordersReady ? channelOrders(data, c.id) : { cur: null, prev: null }
     const roas = spend > 0 && rev > 0 ? rev / spend : 0
     return {
-      id: c.id, label: c.label, sub: c.sub, spend, prevSpend: c.id === 'CRED' ? null : prevSpend, rev, roas, be: be[c.id] ?? null,
+      id: c.id, label: c.label, sub: c.sub, spend, prevSpend: c.id === 'CRED' ? null : prevSpend, rev, prevRev: c.id === 'CRED' || !has(prevNetRev[c.id]) ? null : num(prevNetRev[c.id]), roas, be: be[c.id] ?? null,
       orders: o.cur, prevOrders: o.prev, cpo: o.cur > 0 && spend > 0 ? spend / o.cur : null,
       clicks: c.id === 'CRED' ? null : clicks, impressions: c.id === 'CRED' ? null : impressions,
       ctr: impressions > 0 ? clicks / impressions * 100 : null, cpc: clicks > 0 ? spend / clicks : null,
     }
-  }).filter(r => r.spend > 0 || r.rev > 0 || r.orders > 0)
+  }).filter(r => (only ? r.id === only : r.spend > 0 || r.rev > 0 || r.orders > 0))
   rows.sort((a, b) => b.spend - a.spend)
   const spend = rows.reduce((s, r) => s + r.spend, 0), rev = rows.reduce((s, r) => s + r.rev, 0)
   const orders = rows.every(r => r.orders != null) ? rows.reduce((s, r) => s + r.orders, 0) : null
   const prevOrders = rows.every(r => r.prevOrders != null) ? rows.reduce((s, r) => s + r.prevOrders, 0) : null
   const clicks = rows.reduce((s, r) => s + num(r.clicks), 0), impressions = rows.reduce((s, r) => s + num(r.impressions), 0)
   const prevSpendAll = rows.reduce((s, r) => s + num(r.prevSpend), 0)
-  const total = { id: 'all', label: 'All channels', spend, prevSpend: prevSpendAll, rev, roas: spend > 0 ? rev / spend : 0, orders, prevOrders, cpo: orders > 0 ? spend / orders : null, clicks, impressions, ctr: impressions > 0 ? clicks / impressions * 100 : null, cpc: clicks > 0 ? spend / clicks : null }
+  const total = { id: 'all', label: only ? `${rows[0]?.label || only} total` : 'All channels', spend, prevSpend: prevSpendAll, rev, prevRev: rows.length && rows.every(r => r.prevRev != null) ? rows.reduce((s, r) => s + r.prevRev, 0) : null, roas: spend > 0 ? rev / spend : 0, orders, prevOrders, cpo: orders > 0 ? spend / orders : null, clicks, impressions, ctr: impressions > 0 ? clicks / impressions * 100 : null, cpc: clicks > 0 ? spend / clicks : null }
   rows.forEach(r => { r.share = spend > 0 ? r.spend / spend * 100 : 0; r.shareRev = rev > 0 ? r.rev / rev * 100 : 0 })
   return { rows, total }
 }
 
 // ── Platforms table (D2C: Meta, Google, Additional; Amazon: SP, SB, SD) ───────────────────────────────────────────
-export function d2cPlatformRows({ totals = [], prevTotals = {}, shopifyRev = 0, additionalSpend = null, be = null, orders = null, prevOrders = null }) {
+export function d2cPlatformRows({ totals = [], prevTotals = {}, shopifyRev = 0, prevShopifyRev = null, additionalSpend = null, be = null, orders = null, prevOrders = null }) {
   const meta = totals.find(t => t.platform === 'Meta') || {}, google = totals.find(t => t.platform === 'Google') || {}
   const addl = num(additionalSpend)
   const ms = num(meta.spend), gs = num(google.spend)
@@ -99,7 +99,8 @@ export function d2cPlatformRows({ totals = [], prevTotals = {}, shopifyRev = 0, 
   const mk = (id, label, sub, t, prev, spend) => {
     const rev = adSpend > 0 ? shopifyRev * (num(t.spend) / adSpend) : 0
     const o = has(orders) ? orders * (adSpend > 0 ? num(t.spend) / adSpend : 0) : null
-    return { id, label, sub, spend, prevSpend: prev, rev, roas: spend > 0 && rev > 0 ? rev / spend : 0, be, orders: o, cpo: o > 0 ? spend / o : null, clicks: num(t.clicks), impressions: num(t.impressions), ctr: num(t.impressions) > 0 ? num(t.clicks) / num(t.impressions) * 100 : null, cpc: num(t.clicks) > 0 ? spend / num(t.clicks) : null, share: 0 }
+    const prevAd = num(prevTotals.Meta?.spend) + num(prevTotals.Google?.spend)
+    return { id, label, sub, spend, prevSpend: prev, rev, prevRev: has(prevShopifyRev) && prevAd > 0 ? prevShopifyRev * (prev / prevAd) : null, roas: spend > 0 && rev > 0 ? rev / spend : 0, be, orders: o, cpo: o > 0 ? spend / o : null, clicks: num(t.clicks), impressions: num(t.impressions), ctr: num(t.impressions) > 0 ? num(t.clicks) / num(t.impressions) * 100 : null, cpc: num(t.clicks) > 0 ? spend / num(t.clicks) : null, share: 0 }
   }
   const rows = [
     mk('Meta', 'Meta', 'Facebook + Instagram', meta, num(prevTotals.Meta?.spend), ms),
@@ -109,7 +110,7 @@ export function d2cPlatformRows({ totals = [], prevTotals = {}, shopifyRev = 0, 
   const spend = rows.reduce((s, r) => s + r.spend, 0)
   rows.forEach(r => { r.share = spend > 0 ? r.spend / spend * 100 : 0 })
   const clicks = num(meta.clicks) + num(google.clicks), impressions = num(meta.impressions) + num(google.impressions)
-  const total = { id: 'all', label: 'D2C total', spend, prevSpend: num(prevTotals.Meta?.spend) + num(prevTotals.Google?.spend), rev: shopifyRev, roas: spend > 0 ? shopifyRev / spend : 0, be, orders, prevOrders, cpo: orders > 0 && spend > 0 ? spend / orders : null, clicks, impressions, ctr: impressions > 0 ? clicks / impressions * 100 : null, cpc: clicks > 0 ? spend / clicks : null }
+  const total = { id: 'all', label: 'D2C total', spend, prevSpend: num(prevTotals.Meta?.spend) + num(prevTotals.Google?.spend), rev: shopifyRev, prevRev: has(prevShopifyRev) ? prevShopifyRev : null, roas: spend > 0 ? shopifyRev / spend : 0, be, orders, prevOrders, cpo: orders > 0 && spend > 0 ? spend / orders : null, clicks, impressions, ctr: impressions > 0 ? clicks / impressions * 100 : null, cpc: clicks > 0 ? spend / clicks : null }
   return { rows, total }
 }
 

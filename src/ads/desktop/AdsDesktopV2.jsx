@@ -33,7 +33,7 @@ const CSS = `
 .av2 .kpi[aria-pressed=true] .kl{color:#1f5a3d}.av2 .kpi[aria-pressed=true] .kv{text-decoration:underline;text-decoration-color:#1f5a3d;text-decoration-thickness:2px;text-underline-offset:5px}
 .av2 .kl{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mu);display:flex;gap:6px;align-items:center}
 .av2 .kv{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:6px 0 6px;white-space:nowrap}
-.av2 .ks{display:flex;gap:7px;align-items:center;font-size:12px;color:var(--mu);flex-wrap:wrap}
+.av2 .ks{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--mu);flex-wrap:nowrap}
 .av2 .becp{font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 6px;background:#eef0ef;color:#5d6762}
 .av2 .chead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:22px 0 8px;font-size:12.5px;color:var(--mu);flex-wrap:wrap}.av2 .chead b{color:var(--tx)}
 .av2 select.inp{font:inherit;font-size:12.5px;font-weight:600;border:0;background:transparent;color:var(--tx);cursor:pointer;padding:4px 6px}
@@ -48,7 +48,15 @@ const CSS = `
 .av2 .berow .trk i.tk{position:absolute;top:-4px;bottom:-4px;width:2px;background:#18221d;border-radius:1px}.av2 .berow .trk em{position:absolute;right:-12px;top:-6px;font-style:normal;color:var(--mu);font-size:13px}
 .av2 .shm{display:inline-block;width:92px;height:12px;border-radius:4px;vertical-align:middle;background:linear-gradient(90deg,#ecefe9 25%,#f7f9f5 50%,#ecefe9 75%);background-size:200% 100%;animation:av2shm 1.4s linear infinite}.av2 .trk.sh .bar{opacity:.55}@keyframes av2shm{0%{background-position:200% 0}100%{background-position:-200% 0}}@media (prefers-reduced-motion:reduce){.av2 .shm{animation:none}}
 .av2 .berow .rt{text-align:right;line-height:1.25}.av2 .berow .rt b{font-size:15px;display:block}.av2 .berow .rt span{font-size:12px;font-weight:700}
-.av2 .lg{width:24px;height:24px;border-radius:7px;display:inline-block;flex:none}
+.av2 .lg{width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;flex:none}
+.av2 .ctab{min-width:640px}.av2 .ctab td{padding:12px 12px}.av2 .ctab .v2l{display:flex;flex-direction:column;align-items:flex-end;line-height:1.3}.av2 .ctab .v2l b{font-size:14px}.av2 .ctab .v2l span{font-size:11.5px;color:var(--mu);display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.av2 .chn{background:#eef0ef;color:#5d6762;border-radius:6px;padding:1px 6px;font-weight:700;font-size:11px}
+.av2 .rb{display:flex;align-items:center;gap:16px}.av2 .rb>b{min-width:50px;font-size:14px}.av2 .rtrk{position:relative;flex:1;height:10px;border-radius:6px;background:#eef1ef;min-width:70px;max-width:190px}.av2 .rtrk .rf{position:absolute;left:0;top:0;bottom:0;border-radius:6px}.av2 .rtrk .rt40{position:absolute;left:40%;top:-4px;bottom:-4px;width:2px;background:#18221d;border-radius:1px}.av2 .lgi{width:26px;height:26px;border-radius:7px;object-fit:contain;flex:none;background:#fff}.av2 .rtrk em{position:absolute;right:-13px;top:-5px;font-style:normal;color:var(--mu);font-size:13px}
+.av2 .rtrk.hatch{background:repeating-linear-gradient(45deg,#dfe4e1 0 4px,#f3f5f4 4px 8px)}.av2 .rtrk.sh{background:linear-gradient(90deg,#ecefe9 25%,#f7f9f5 50%,#ecefe9 75%);background-size:200% 100%;animation:av2shm 1.4s linear infinite}
+.av2 .rb .rp{font-size:12px;font-weight:700;min-width:70px;white-space:nowrap}
+.av2 .ctab tr.zero td{background:#fafbfa}.av2 .ctab tr.zero i{font-style:italic}.av2 .ctab tr.op td{background:#f6f9f7}.av2 .ctab tr.dt td{background:#f6f9f7;padding:9px 16px;border-bottom:1px solid #f0f3f1}.av2 .dl{display:flex;gap:22px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--mu)}.av2 .dl b{color:var(--tx)}.av2 .dl .lk{margin-left:auto}.av2 .ctab .chev{font-size:14px;width:26px}
+.av2 .ks>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.av2 .camp td .cn.w2{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.av2 .tfoot-l{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
 .av2 .belegend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin-top:10px}.av2 .belegend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
 .av2 .shrow{display:grid;grid-template-columns:30px 96px minmax(0,1fr) 64px;gap:12px;align-items:center;padding:7px 0}
 .av2 .shrow .pair{display:flex;flex-direction:column;gap:4px}.av2 .shrow .pair i{display:block;height:6px;border-radius:3px}
@@ -135,7 +143,7 @@ const KpiTip = ({ t }) => <Info text={t} label="Definition" />
 // ── main ────────────────────────────────────────────────────────────────────────────────────────────────────────
 export default function AdsDesktopV2({ m, onNearBE }) {
   const { tab, tabLabel, prevLabel } = m
-  const isOverall = !tab, isD2C = tab === 'D2C', isAmazon = tab === 'Amazon'
+  const isOverall = !tab, isD2C = tab === 'D2C', isAmazon = tab === 'Amazon', isCred = tab === 'CRED', credLike = isCred
   const [metric, setMetric] = useState('spend')
   const [gran, setGran] = useState('daily')
   const [dailyMode, setDailyMode] = useState('abs')
@@ -153,12 +161,16 @@ export default function AdsDesktopV2({ m, onNearBE }) {
   const bePending = r => m.beState === 'loading' && (r.be === undefined || r.be === null) && !['Myntra', 'CRED'].includes(r.id)
 
   // orders (D1: Overall = ad channels only, D2: Sales basis)
+  const month3 = MONS[+m.end.slice(5, 7) - 1]
   const table = useMemo(() => {
-    if (isOverall) return channelTableRows({ totals: m.totals, prevTotals: m.prevTotals, netRev: m.netRev, credSpend: m.credSpend, data: m.data, be: m.channelBE, ordersReady: m.ordersReady })
-    if (isD2C) { const o = channelOrders(m.data, 'D2C'); return d2cPlatformRows({ totals: m.totals, prevTotals: m.prevTotals, shopifyRev: m.netRev.D2C, additionalSpend: m.additionalSpend, be: m.tabBE, orders: m.ordersReady ? o.cur : null, prevOrders: m.ordersReady ? o.prev : null }) }
-    if (isAmazon) return amazonPlatformRows({ byAdType: m.ads.byAdType || [] })
-    return null
-  }, [isOverall, isD2C, isAmazon, m.totals, m.prevTotals, m.netRev, m.credSpend, m.data, m.channelBE, m.ordersReady, m.additionalSpend, m.tabBE, m.ads.byAdType])
+    if (isOverall) { const t = channelTableRows({ totals: m.totals, prevTotals: m.prevTotals, netRev: m.netRev, prevNetRev: m.prevNetRev, credSpend: m.credSpend, data: m.data, be: m.channelBE, ordersReady: m.ordersReady }); return { rows: t.rows, total: { ...t.total, prevRev: m.prevRevenue > 0 ? m.prevRevenue : t.total.prevRev } } }
+    if (isD2C) { const o = channelOrders(m.data, 'D2C'); return d2cPlatformRows({ totals: m.totals, prevTotals: m.prevTotals, shopifyRev: m.netRev.D2C, prevShopifyRev: m.prevNetRev?.D2C, additionalSpend: m.additionalSpend, be: m.tabBE, orders: m.ordersReady ? o.cur : null, prevOrders: m.ordersReady ? o.prev : null }) }
+    if (isAmazon) {
+      const t = amazonPlatformRows({ byAdType: m.ads.byAdType || [] }), o = channelOrders(m.data, 'Amazon'), rev = m.netRev.Amazon, spend = t.total.spend
+      return { rows: t.rows, total: { ...t.total, label: 'Amazon total', spend, prevSpend: m.prevTotals.Amazon?.spend ?? t.total.prevSpend, rev, prevRev: m.prevNetRev?.Amazon ?? null, roas: spend > 0 && rev > 0 ? rev / spend : 0, orders: m.ordersReady ? o.cur : null, cpo: m.ordersReady && o.cur > 0 ? spend / o.cur : null } }
+    }
+    return channelTableRows({ totals: m.totals, prevTotals: m.prevTotals, netRev: m.netRev, prevNetRev: m.prevNetRev, credSpend: m.credSpend, data: m.data, be: { [tab]: m.tabBE }, ordersReady: m.ordersReady, only: tab })
+  }, [isOverall, isD2C, isAmazon, tab, m.totals, m.prevTotals, m.netRev, m.prevNetRev, m.credSpend, m.data, m.channelBE, m.ordersReady, m.additionalSpend, m.tabBE, m.ads.byAdType, m.prevRevenue])
   const ord = useMemo(() => {
     if (filtered || !m.ordersReady) return { cur: null, prev: null }
     if (isOverall) return { cur: table?.total.orders ?? null, prev: table?.total.prevOrders ?? null }
@@ -190,22 +202,41 @@ export default function AdsDesktopV2({ m, onNearBE }) {
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  // "Is the spend working?" lines
+  // "Is the spend working?": one takeaway sentence
   const working = (() => {
-    if (!table) return null
-    const rows = table.rows.filter(r => r.spend > 0)
-    if (!rows.length) return null
-    const top = [...rows].sort((a, b) => b.spend - a.spend)[0]
-    const st = beStatus(top.roas, top.be)
-    if (isOverall) return `${top.label} takes ${top.share.toFixed(0)}% of spend for ${top.shareRev.toFixed(0)}% of sales${st.kind !== 'none' && st.pct != null ? `, and sits ${Math.abs(st.pct) < 1 ? 'right at' : `${Math.round(Math.abs(st.pct))}% ${st.pct >= 0 ? 'above' : 'below'}`} breakeven` : ''}`
-    if (isD2C) return `${top.label} takes ${top.share.toFixed(0)}% of D2C spend${rows.every(r => beStatus(r.roas, r.be).kind === beStatus(rows[0].roas, rows[0].be).kind) && beStatus(rows[0].roas, rows[0].be).pct != null ? ` · both platforms sit ${Math.round(Math.abs(beStatus(rows[0].roas, rows[0].be).pct))}% ${beStatus(rows[0].roas, rows[0].be).pct >= 0 ? 'above' : 'below'} breakeven` : ''}`
-    return `${top.label} takes ${top.share.toFixed(0)}% of Amazon ad spend`
+    if (!table || isCred) return null
+    if (isOverall) {
+      const rows = table.rows.filter(r => r.spend > 0)
+      if (!rows.length) return null
+      const top = [...rows].sort((a, b) => b.spend - a.spend)[0], st = beStatus(top.roas, top.be)
+      if (st.kind === 'none' || st.pct == null) return `${top.label} takes ${top.share.toFixed(0)}% of ad spend at ${top.roas.toFixed(1)}x`
+      const phrase = st.pct < 0 ? 'below' : st.pct < 15 ? 'just above' : st.pct < 50 ? 'above' : 'well above'
+      const rest = rows.filter(r => r !== top).map(r => ({ r, p: beStatus(r.roas, r.be).pct })).filter(x => x.p != null)
+      const well = rest.filter(x => x.p >= 50).sort((a, b) => b.p - a.p).slice(0, 3).map(x => x.r.label), bad = rest.filter(x => x.p < 0).map(x => x.r.label)
+      const join = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0])
+      return `${top.label} takes ${top.share.toFixed(0)}% of ad spend at ${top.roas.toFixed(1)}x, ${phrase} its ${top.be.toFixed(2)}x breakeven${well.length ? `; ${join(well)} sit well above theirs` : ''}${bad.length ? `${well.length ? ' and ' : '; '}${join(bad)} ${bad.length > 1 ? 'sit' : 'sits'} below ${bad.length > 1 ? 'theirs' : 'its own'}` : ''}`
+    }
+    const loss = m.watch?.rules?.find(r => r.id === 'loss')
+    if (!loss) return m.beState === 'loading' ? null : undefined
+    if (!loss.count) return 'No product spends below its breakeven'
+    const worst = [...(loss.items || [])].sort((a, b) => a.impact - b.impact)[0]?.row
+    const nm = worst ? (worst.category && worst.subCategory.startsWith(`${worst.category} `) ? worst.subCategory.slice(worst.category.length + 1) : worst.subCategory) : null
+    return `${loss.count} ${loss.count === 1 ? 'product spends' : 'products spend'} below their breakeven${nm ? `; ${nm} is the biggest` : ''}`
   })()
-  const beRows = isOverall || isD2C ? [...table.rows].filter(r => r.spend > 0 && !r.noSales).sort((a, b) => (b.roas || 0) - (a.roas || 0)) : [{ id: tab, label: tabLabel, spend: m.heroSpend, roas: m.roas, be: m.tabBE }]
-  const BE_CAP = 14
-  const shareRows = isOverall || isD2C ? [...table.rows].filter(r => r.spend > 0 && !r.noSales).sort((a, b) => b.spend - a.spend).map(r => ({ id: r.id, label: r.label, a: r.share, b: isOverall ? r.shareRev : r.rev != null && table.total.rev > 0 ? r.rev / table.total.rev * 100 : null })) : isAmazon ? table.rows.map(r => ({ id: r.id, label: r.label, a: r.share, b: null })) : (m.categoryRows || []).filter(r => r.spend > 0).slice(0, 7).map(r => ({ id: r.category, label: r.category, a: m.heroSpend > 0 ? r.spend / m.heroSpend * 100 : 0, b: m.revenue > 0 ? r.revenue / m.revenue * 100 : null }))
-  const shareTitle = isOverall ? 'Share of spend vs share of sales' : isD2C ? 'Share of spend vs share of sales' : isAmazon ? 'Share of spend by ad type' : 'Share of spend vs share of sales by category'
-  const sharePer = isOverall ? 'per channel' : isD2C ? 'per platform' : isAmazon ? 'per ad type' : 'top categories'
+  const logos = Object.fromEntries(m.platforms.filter(p => p.logo && p.id !== 'All').map(p => [p.id, p.logo]))
+  const noBe = r => ['Myntra', 'CRED'].includes(r.id)
+  const rowNotes = {
+    Flipkart: m.data?.flipkart?.estimatedDays > 0 ? `revenue includes ${m.data.flipkart.estimatedDays} estimated ${m.data.flipkart.estimatedDays === 1 ? 'day' : 'days'}` : undefined,
+    Myntra: 'no P&L CM1, so no breakeven', Blinkit: 'ad report lags a day', Zepto: 'ad report lags a day', Instamart: 'ad report lags a day',
+    CRED: m.credSpend > 0 ? 'one monthly manual figure' : `one monthly manual figure, ₹0 entered for ${month3}`,
+    Additional: m.additionalSpend > 0 ? 'manual marketing spend' : `manual marketing spend · ₹0 entered for ${month3}`,
+  }
+  const tableTitle = isOverall ? 'Channels' : 'Platforms'
+  const tableSub = isOverall ? 'click a row for clicks, CTR and CPC' : isD2C ? 'Meta, Google and manual marketing spend · sales split by each day’s spend share' : isAmazon ? 'Sponsored Products, Brands and Display' : `${tabLabel} ad spend and the sales it drives · click the row for clicks, CTR and CPC`
+  const tableNotes = isOverall ? ['Sales = total channel sales ex GST, so ROAS is total-sales ROAS (same as P&L)', 'the line in each bar is that channel’s breakeven ROAS from P&L', 'click a row for clicks, CTR and CPC', 'CRED spend is one monthly manual figure']
+    : isD2C ? ['Shopify sales are split between Meta and Google by each day’s spend share, so both show the same ROAS. Additional spend = manual marketing entries.']
+    : isAmazon ? ['Amazon reports no total sales per ad type: sales, ROAS and orders are only available for the channel as a whole']
+    : [`Sales = ${tabLabel} sales ex GST, so ROAS is total-sales ROAS (same as P&L) · the line in the bar is the channel’s breakeven ROAS from P&L`]
 
   // exports
   const exportItems = [
@@ -240,8 +271,6 @@ export default function AdsDesktopV2({ m, onNearBE }) {
     ...(m.pendingNote ? [{ c: '#b8862b', t: <><b>Flipkart, Myntra</b> late reports</> }] : []),
   ]
 
-  const credLike = tab === 'CRED'
-  const isCred = credLike
   return (
     <div className="av2-root" style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
       <style>{PNL_V2_CSS}{ADS_V2_CSS}</style>
@@ -279,7 +308,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
                   <div className="pt"><span>{pacing.monthLabel} pacing <Info text="Projection = spend so far ÷ days elapsed × days in the month. There is no budget source in the data, so this is a run-rate, not budget pacing." label="Pacing" /></span><span className="pv">{money(pacing.projected)}</span></div>
                   <div className="pbar"><i className="sp" style={{ width: `${Math.min(100, pacing.spent / Math.max(pacing.projected, pacing.lastMonth || 0) * 100)}%` }} /><i className="pj" style={{ left: `${Math.min(100, pacing.spent / Math.max(pacing.projected, pacing.lastMonth || 0) * 100)}%`, width: `${Math.max(0, (pacing.projected - pacing.spent) / Math.max(pacing.projected, pacing.lastMonth || 0) * 100)}%` }} />{pacing.lastMonth && <i className="mk" style={{ left: `${Math.min(99.5, pacing.lastMonth / Math.max(pacing.projected, pacing.lastMonth) * 100)}%` }} title={`${pacing.lastLabel} total`} />}</div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{money(pacing.spent)} spent · {pacing.daysElapsed} of {pacing.daysInMonth} days</span>{pacing.lastMonth && <span>{pacing.lastLabel} {money(pacing.lastMonth)}</span>}</div>
-                  <div style={{ marginTop: 6 }}>Run rate <b style={{ color: '#18221d' }}>{money(pacing.run)}/day</b> · on track for {money(pacing.projected)}{pacing.vsLast != null && <>, <Delta value={pacing.vsLast} lowerIsBetter /> vs {pacing.lastLabel}</>}</div>
+                  <div style={{ marginTop: 6 }}>Run rate <b style={{ color: '#18221d' }}>{money(pacing.run)}/day</b> · on track for {money(pacing.projected)}{pacing.vsLast != null && <>, <b style={{ color: '#18221d' }}>{pacing.vsLast >= 0 ? '▲' : '▼'} {Math.abs(pacing.vsLast).toFixed(1)}%</b> vs {pacing.lastLabel}</>}</div>
                 </div>
               )}
             </div>
@@ -288,7 +317,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
               <div role="button" tabIndex={0} className="kpi" aria-pressed={metric === 'revenue'} onClick={() => setMetric('revenue')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMetric('revenue') } }}>
                 <div className="kl">Revenue ex GST <KpiTip t={TOTAL_SALES_ROAS_INFO + (isD2C ? ' D2C = Shopify sales, including International.' : '')} /></div>
                 <div className="kv">{money(m.revenue)}</div>
-                <div className="ks"><Delta value={pctChange(m.revenue, m.prevRevenue)} /> <span>was {m.prevRevenue > 0 ? money(m.prevRevenue) : '—'}</span></div>
+                <div className="ks"><Delta value={pctChange(m.revenue, m.prevRevenue)} /> <span>{isOverall ? `was ${m.prevRevenue > 0 ? money(m.prevRevenue) : '—'}` : isD2C ? 'D2C incl. International' : `${tabLabel} sales ex GST`}</span></div>
               </div>
               <div role="button" tabIndex={0} className="kpi" aria-pressed={metric === 'roas'} onClick={() => setMetric('roas')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMetric('roas') } }}>
                 <div className="kl">ROAS <KpiTip t={`${TOTAL_SALES_ROAS_INFO} BE = breakeven ROAS from P&L (gross ex GST ÷ CM1): the ROAS at which profit after ads is zero.`} /></div>
@@ -343,9 +372,9 @@ export default function AdsDesktopV2({ m, onNearBE }) {
             </div>
             <MetricChart points={chart.points} hi={chart.hi} lo={chart.lo} metric={metric} fmtValue={fmtVal} />
             <div className="legend">
-              <span><i className="ln" />{m.start.slice(8)}–{m.end.slice(8)} {rangeMon(m.start, m.end)}</span>{chart.points.some(p => p.prev != null) && <span><i className="ln d" />{prevLabel}</span>}
+              <span><i className="ln" />{+m.start.slice(8)} – {+m.end.slice(8)} {rangeMon(m.start, m.end)}</span>{chart.points.some(p => p.prev != null) && <span><i className="ln d" />{prevLabel}</span>}
               {metric !== 'roas' && chart.hi != null && <span style={{ marginLeft: 'auto' }}><i className="av2-dot" style={{ background: '#16452f' }} />highest-{metric === 'spend' ? 'spend' : 'revenue'} {gran === 'daily' ? 'day' : gran === 'weekly' ? 'week' : 'month'}</span>}
-              {metric !== 'roas' && chart.lo != null && chart.points.length > 2 && <span><i className="av2-dot" style={{ background: '#6f9d83' }} />lowest</span>}
+              {metric !== 'roas' && chart.lo != null && chart.points.length > 2 && <span><i className="av2-dot" style={{ background: '#6f9d83' }} />lowest-{metric === 'spend' ? 'spend' : 'revenue'} {gran === 'daily' ? 'day' : gran === 'weekly' ? 'week' : 'month'}</span>}
             </div>
             {(tab === 'Flipkart' || tab === 'Myntra') && chart.points.some(p => p.pending) && <p className="foot">○ marks a day whose revenue is not loaded yet; it is left out of the revenue and ROAS views.</p>}
               </>
@@ -353,44 +382,13 @@ export default function AdsDesktopV2({ m, onNearBE }) {
           </section>
 
           {/* Is the spend working? */}
-          {!isCred && <>
+          {<>
           <div className="sec"><h2>Is the spend working?</h2>{working && <span className="s">{working}</span>}</div>
-          <div className="two">
-            <section className="card" aria-label="ROAS vs breakeven">
-              <div className="ct"><div><h3>ROAS vs breakeven <Info text="Breakeven = the ROAS at which profit after ads is zero (gross ex GST ÷ CM1, from P&L). The black tick marks it. Bars are capped at 14x." label="Breakeven" /></h3> <span className="s">tick = breakeven ROAS</span></div></div>
-              {beRows.map(r => {
-                const st = beStatus(r.roas, r.be)
-                const w = Math.min(100, (r.roas || 0) / BE_CAP * 100)
-                return (
-                  <div className="berow" key={r.id}>
-                    <span className="lg" style={{ background: chColor(r.id) }} /><b>{r.label}</b>
-                    <div className={`trk${bePending(r) ? ' sh' : ''}`}><i className="bar" style={{ width: `${w}%`, background: BE_COLOR[st.kind] }} />{r.be != null && r.be !== Infinity && <i className="tk" style={{ left: `${Math.min(99, r.be / BE_CAP * 100)}%` }} />}{(r.roas || 0) > BE_CAP && <em>›</em>}</div>
-                    <div className="rt"><b>{r.roas > 0 ? `${r.roas.toFixed(2)}x` : '—'}</b><span style={{ color: BE_COLOR[st.kind] }}>{st.kind === 'none' ? (r.roas > 0 ? (r.be === undefined || r.be === null ? (bePending(r) ? <span className="shm" role="status" aria-label="Loading breakeven" /> : `no breakeven${['Myntra', 'CRED'].includes(r.id) ? ' (no P&L CM1)' : ''}`) : '') : '') : st.label}</span></div>
-                  </div>
-                )
-              })}
-              <div className="belegend"><span><i style={{ background: BE_COLOR.good }} />15%+ above</span><span><i style={{ background: BE_COLOR.warn }} />0–15% above</span><span><i style={{ background: BE_COLOR.bad }} />below breakeven</span><span><i style={{ background: BE_COLOR.none }} />no breakeven</span></div>
-            </section>
-            <section className="card" aria-label={shareTitle}>
-              <div className="ct"><div><h3>{shareTitle}</h3> <span className="s">{sharePer}</span></div></div>
-              {shareRows.some(r => r.b != null) && <div className="belegend" style={{ marginTop: 0, marginBottom: 6 }}><span><i style={{ background: '#1f5a3d' }} />spend</span><span><i style={{ background: '#a8c9b3' }} />sales</span></div>}
-              {shareRows.map(r => (
-                <div className="shrow" key={r.id}>
-                  <span className="lg" style={{ background: chColor(r.id) }} /><b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.label}>{r.label}</b>
-                  <div className="pair"><i style={{ width: `${Math.max(1, Math.min(100, r.a))}%`, background: '#1f5a3d' }} />{r.b != null && <i style={{ width: `${Math.max(1, Math.min(100, r.b))}%`, background: '#a8c9b3' }} />}</div>
-                  <div className="pv"><b>{r.a.toFixed(1)}%</b>{r.b != null && <span>{r.b.toFixed(1)}%</span>}</div>
-                </div>
-              ))}
-              <p className="foot">{isAmazon ? 'Amazon does not split sales by ad type, so only spend is shown.' : 'A channel with a bigger spend bar than sales bar is costing more than its share'}</p>
-            </section>
-          </div>
           {table && (
-            <ChannelsTable title={isOverall ? 'Channels' : 'Platforms'} subtitle={isOverall ? 'every number per channel · click a row to open it' : isD2C ? 'Meta, Google and manual marketing spend · sales split by each day’s spend share' : 'Sponsored Products, Brands and Display'}
-              kind={isOverall ? 'Channel' : 'Platform'} rows={table.rows} total={table.total} onOpen={isOverall ? id => m.setTab(id) : null}
-              ordersInfo={isOverall ? 'Ad channels only. Vendor Central and quick commerce report units, counted as orders.' : null}
-              notes={isOverall ? ['Revenue = total channel sales ex GST, so ROAS is total-sales ROAS (same as P&L)', 'BE = breakeven from P&L', 'CRED spend is one monthly manual figure'] : isD2C ? ['Shopify sales are split between Meta and Google by each day’s spend share, so both show the same ROAS', 'Additional spend = manual marketing entries'] : ['Amazon reports no total sales per ad type: revenue, ROAS and orders are only available for the channel as a whole']} />
+            <ChannelsTable title={tableTitle} subtitle={tableSub} kind={isOverall ? 'Channel' : 'Platform'} rows={table.rows} total={table.total} onOpen={isOverall ? id => m.setTab(id) : null}
+              ordersInfo={isOverall ? 'Ad channels only. Vendor Central and quick commerce report units, counted as orders.' : null} bePending={bePending} noBe={noBe} rowNotes={rowNotes} logos={logos} notes={tableNotes}
+              roasInfo={`Breakeven = the ROAS at which profit after ads is zero (gross ex GST ÷ CM1, from P&L). The dark line marks it at the same spot on every row, so each bar reads how far past breakeven the channel is. Green at +15% or more, amber 0–15%, red below.${isD2C ? ' Meta and Google share Shopify sales by each day’s spend share, so their ROAS is the same by design.' : ''}`} />
           )}
-
           </>}
           {!credLike && <WatchTable watch={m.watch} prevLabel={prevLabel} onShow={onShow} rulesLines={m.watch?.rulesLines || []} unattributed={m.unattributed} />}
 
@@ -405,7 +403,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
           {/* Over time */}
           <div className="sec"><h2>Over time</h2></div>
           <section className="card" aria-label="Daily spend by channel">
-            <div className="ct"><div><h3>Daily spend by {isOverall ? 'channel' : isD2C ? 'platform' : 'day'}</h3> <span className="s">stacked · hover a bar for each {isOverall ? 'channel' : 'platform'}'s spend</span></div>
+            <div className="ct"><div><h3>Daily spend by {isOverall ? 'channel' : 'platform'}</h3> <span className="s">{isOverall ? 'stacked by channel · hover a bar for each channel\'s spend' : 'stacked by platform'}</span></div>
               <Seg value={dailyMode} onChange={setDailyMode} options={[['abs', '₹ stacked'], ['share', 'Share %']]} label="Daily spend view" /></div>
             <StackedDaily rows={rowsForStack} series={sc} mode={dailyMode} />
             <div className="legend">{stackTotals.map(s => <span key={s.key}><i className="av2-dot" style={{ background: chColor(s.key) }} />{s.label} <b style={{ color: '#18221d' }}>{money(s.total)}</b></span>)}</div>
@@ -416,10 +414,10 @@ export default function AdsDesktopV2({ m, onNearBE }) {
               <Seg value={monthMetric} onChange={setMonthMetric} options={[['spend', 'Spend'], ['revenue', 'Revenue'], ['roas', 'ROAS']]} label="Monthly metric" /></div>
             {!mt || !cells ? <p className="empty">{m.monthly?.status === 'error' ? 'The monthly figures could not be loaded.' : 'Loading the last 6 months…'}</p> : (
               <>
-                <MonthlyColumns months={mt.months} series={monthMetric === 'roas' ? [{ key: 'all' }] : mt.rows.map(r => ({ key: r.key }))} cells={cells.c} totals={cells.tot} projectedTotal={projected} fmtValue={fmtM} isRatio={monthMetric === 'roas'}
-                  labels={Object.fromEntries(mt.months.map((mo, i) => [mo.key, i === mt.months.length - 1 && mo.partial ? `${mo.label} (so far)` : mo.label]))} />
-                {monthMetric !== 'roas' && mt.rows.length > 1 && <div className="legend">{mt.rows.map(r => <span key={r.key}><i className="av2-dot" style={{ background: chColor(r.key) }} />{r.label}</span>)}{projected && <span><i className="av2-dot" style={{ background: '#a9cbb7' }} />{mt.months[mt.months.length - 1].label} projected</span>}</div>}
-                <div className="tw" style={{ marginTop: 14 }}>
+                <MonthlyColumns months={mt.months} series={monthMetric === 'roas' ? [{ key: 'all' }] : isOverall ? mt.rows.map(r => ({ key: r.key })) : [{ key: tab }]} cells={isOverall || monthMetric === 'roas' ? cells.c : Object.fromEntries(Object.entries(cells.tot).map(([k, v]) => [k, { [tab]: v }]))} totals={cells.tot} projectedTotal={projected} fmtValue={fmtM} isRatio={monthMetric === 'roas'}
+                  labels={Object.fromEntries(mt.months.map((mo, i) => { const last = i === mt.months.length - 1, cur = last && projected ? projected : cells.tot[mo.key], d = i > 0 ? pctChange(cur, cells.tot[mt.months[i - 1].key]) : null; return [mo.key, `${last && mo.partial ? `${mo.label} (so far)` : mo.label}${d != null && Math.abs(d) >= 0.5 ? ` · ${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(0)}%` : ''}`] }))} />
+                {isOverall && monthMetric !== 'roas' && mt.rows.length > 1 && <div className="legend">{mt.rows.map(r => <span key={r.key}><i className="av2-dot" style={{ background: chColor(r.key) }} />{r.label}</span>)}{projected && <span><i className="av2-dot" style={{ background: '#a9cbb7' }} />{mt.months[mt.months.length - 1].label} projected</span>}</div>}
+                {isOverall && <div className="tw" style={{ marginTop: 14 }}>
                   <table className="atbl mt" style={{ minWidth: 700 }}>
                     <thead><tr><th className="l">{isOverall ? 'Channel' : 'Series'}</th>{mt.months.map((mo, i) => <th key={mo.key} className="r">{i === mt.months.length - 1 && mo.partial ? `${mo.label} (so far)` : mo.label}</th>)}<th className="r">Trend</th></tr></thead>
                     <tbody>
@@ -434,8 +432,8 @@ export default function AdsDesktopV2({ m, onNearBE }) {
                     </tbody>
                     <tfoot><tr className="tot"><td className="l"><b>Total</b></td>{mt.months.map(mo => <td key={mo.key} className="r b">{fmtM(cells.tot[mo.key])}</td>)}<td /></tr></tfoot>
                   </table>
-                </div>
-                <p className="foot">{mt.months[mt.months.length - 1].partial ? `${mt.months[mt.months.length - 1].label} = ${mt.months[mt.months.length - 1].partial} so far${projected ? ' (solid) + projected at today’s run rate (hatched)' : ''} · ` : ''}▲/▼ vs the month before</p>
+                </div>}
+                <p className="foot">{(() => { const L = mt.months[mt.months.length - 1], pt = L.partial ? String(L.partial).replace('–', ' – ') : null, full = FULL_MON[MONS.indexOf(String(L.label).slice(0, 3))] || L.label; return `${pt ? `${full} = ${pt} so far${projected ? ' (solid) + projected at today’s run rate (hatched)' : ''}${isOverall ? ' · ' : '. '}` : ''}▲/▼ vs the month before${isOverall ? '' : `; ${L.label} change uses the projection`}.` })()}</p>
               </>
             )}
           </section>
@@ -452,6 +450,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
   )
 }
 
+const FULL_MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const rangeMon = (s, e) => (s.slice(5, 7) === e.slice(5, 7) ? MONS[+s.slice(5, 7) - 1] : `${MONS[+s.slice(5, 7) - 1]}–${MONS[+e.slice(5, 7) - 1]}`)
 const monthMetricVal = (cell, metric) => monthValue(cell, metric)

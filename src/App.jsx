@@ -12533,7 +12533,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
     const v2 = {
       tab: selPlatform, tabLabel, platforms: ADS_PLATFORMS, keyMap: ADS_KEY_MAP, allowedTabs, setTab: p => { setSelCat([]); setSelSubCat([]); setSelPlatform(p) },
       start: filters.start, end: filters.end, prevLabel: pv ? fmtDateRangeHuman(pv.start, pv.end, { withYear: false }) : 'the previous period',
-      ads, data, ordersReady: chMapLive, totals, prevTotals, netRev: platformNetRev, credSpend: credAdditionalSpend, additionalSpend: isD2C ? additionalSpend : null,
+      ads, data, ordersReady: chMapLive, totals, prevTotals, netRev: platformNetRev, prevNetRev: prevPlatformNetRev, credSpend: credAdditionalSpend, additionalSpend: isD2C ? additionalSpend : null,
       heroLabel: !selPlatform ? 'Total ad spend' : isD2C ? 'D2C ad spend (Meta + Google)' : `${tabLabel} ad spend`, revLabel: isD2C ? 'Shopify sales ex GST' : 'sales ex GST',
       heroSpend, prevSpend: v2Filt ? (v2Filt.hasPrev ? v2Filt.pSpend : 0) : prevSpend, revenue: totalRevenue, prevRevenue: v2Filt ? (v2Filt.hasPrev ? v2Filt.pRev : 0) : prevRevenue, roas: overallRoas, prevRoas: v2Filt ? (v2Filt.hasPrev && v2Filt.pSpend > 0 ? v2Filt.pRev / v2Filt.pSpend : 0) : prevRoas, clicks: totalClicks, prevClicks: v2Filt ? 0 : prevClicks, impressions: totalImpressions, prevImpressions: v2Filt ? 0 : prevImpressions,
       ctr: overallCtr, prevCtr: v2Filt ? 0 : prevCtr, cpc: overallCpc, prevCpc: v2Filt ? 0 : prevCpc, cpm: overallCpm, cac, newCustomers: shopifyNewCustomers,
