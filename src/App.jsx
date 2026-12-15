@@ -66,6 +66,11 @@ import FilteredStrip from './responsive/FilteredStrip.jsx'
 import { desktopStatus } from './config/metricTargets.js'
 import DesktopSidebar from './shell/DesktopSidebar.jsx'
 import DesktopHeaderV2 from './shell/DesktopHeaderV2.jsx'
+import { PerfHeadV2, PerfStripV2, PerfInsight } from './logistics/perfV2/PerfHeadV2.jsx'
+import { sectionInsights } from './logistics/perfV2/perfInsights.js'
+import { PERF_CSS } from './logistics/perfV2/perfCss.js'
+import { PC_V2_CSS } from './pnl/pcV2/pcV2Css.js'
+import { PNL_V2_CSS } from './pnl/desktop/PnLFrameV2.jsx'
 import { buildNavModel } from './shell/navModel.js'
 import { pathForNav } from './shell/navPaths.js'
 import { useSalesPrev } from './overview/desktop/useSalesPrev.js'
@@ -461,7 +466,7 @@ function LogKpiCarousel({ slides }) {
 
 // Stable empty object: a fresh {} each render (while data is null) re-fired the filter-UI effect forever
 const NO_FILTER_OPTS = {}
-function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFilters: setLFiltersProp, onFilterOptsChange, onFilterUI }) {
+function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFilters: setLFiltersProp, onFilterOptsChange, onFilterUI, v2 }) {
   const API = import.meta.env.VITE_API_URL || ''
   const [logisticsView, setLogisticsView] = useState('Logistics')
   const [lopsTab, setLopsTab] = useState('overview') // kept for compat but toggle removed
@@ -1073,8 +1078,19 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     )
   }
 
+  // New desktop layout (LOGI_DESKTOP_BUILD_PROMPT.md): same data, same filters; only the frame, headline and KPI rows are rebuilt.
+  const v2on = !!v2
+  const pI = v2on && data ? sectionInsights(data) : null
+  const exportItems = v2on && data ? [
+    { label: 'Courier breakdown (CSV)', onClick: () => exportCSV((data.byCourier || []).map(r => ({ courier: r.courier_group, shipments: r.total, delivered: r.delivered, rto: r.rto, in_transit: r.in_transit, cancelled: r.cancelled, avg_in_transit_days: r.avg_intransit_days, avg_fulfilment_days: r.avg_fulfilment_days })), 'logistics_courier_breakdown.csv') },
+    { label: 'TAT buckets (CSV)', onClick: () => exportCSV((data.tatByCourier || []).map(r => ({ courier: r.courier_group, delivered: r.delivered, d0_1: r.bucket_0_1, d2_3: r.bucket_2_3, d4_5: r.bucket_4_5, d5_plus: r.bucket_5plus })), 'logistics_tat_buckets.csv') },
+    { label: 'RTO reasons (CSV)', onClick: () => exportCSV((data.rtoReasons || []).map(r => ({ courier: r.courier_group, reason: r.reason, shipments: r.total })), 'logistics_rto_reasons.csv') },
+    { label: 'NDR by courier (CSV)', onClick: () => exportCSV((data.ndrByCourier || []).map(r => ({ ...r })), 'logistics_ndr.csv') },
+  ] : null
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
+    <div className={v2on ? 'xc-root' : undefined} style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
+      {v2on && <style>{PNL_V2_CSS}{PC_V2_CSS}{PERF_CSS}</style>}
+      {v2on && <PerfStripV2 dir={lFilters.shipmentType === 'reverse' ? 'reverse' : lFilters.shipmentType === 'forward' ? 'forward' : ''} onDir={d => setLFilters(f => ({ ...f, shipmentType: d }))} filterContent={filterSidebarContent} activeCount={lActiveCount} exportItems={exportItems} />}
       <LoadingOverlay loading={loading} label="Loading logistics" />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
 
@@ -1112,7 +1128,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         ) : null}
 
         {/* ── Main Content ── */}
-        <div style={{ flex: 1, overflow: 'auto', padding: isMobile ? '8px 12px 16px' : '16px 20px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className={v2on ? 'xc-body xg-body' : undefined} style={v2on ? undefined : { flex: 1, overflow: 'auto', padding: isMobile ? '8px 12px 16px' : '16px 20px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
 
 
       {error && !rawData && !staleData && <div style={{ padding: '10px 14px', borderRadius: 9, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12 }}>⚠ {error} <button onClick={fetchLogistics} style={{ marginLeft: 8, fontSize: 11, cursor: 'pointer' }}>Retry</button></div>}
@@ -1120,7 +1136,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
       {data && <>
 
         {/* ── KPI Hero + Grid ── */}
-        {isMobile ? (
+        {v2on ? <PerfHeadV2 k={k} pk={pk} trendData={trendData} gran={trendGranularity} setGran={setTrendGranularity} byCourier={data.byCourier} reasons={data.rtoReasons} /> : isMobile ? (
           // Mobile: vertical list of SparkKpiCards
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             {[
@@ -1180,8 +1196,8 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         )}
 
         {/* ── Monthly Trend + Courier TAT ── */}
-        <LSectionTitle title="Monthly Trend" collapsed={secCollapsed['trend']} onToggle={() => toggleSec('trend')} />
-        <div style={{ display: secCollapsed['trend'] ? 'none' : 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
+        {!v2on && <LSectionTitle title="Monthly Trend" collapsed={secCollapsed['trend']} onToggle={() => toggleSec('trend')} />}
+        <div style={{ display: v2on || secCollapsed['trend'] ? 'none' : 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
           <div className="card-hoverable" style={{ ...cardStyle, padding: isMobile ? '14px 8px' : '16px 18px', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 0, flexShrink: 0, padding: isMobile ? '0 6px' : 0 }}>
               <div>
@@ -1336,6 +1352,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
 
         {/* ── Courier Performance Table ── */}
         <LSectionTitle title="Courier Performance" collapsed={secCollapsed['courier']} onToggle={() => toggleSec('courier')} />
+        {pI && !secCollapsed['courier'] && <PerfInsight lines={pI.courier} />}
 
 <div style={{ display: secCollapsed['courier'] ? 'none' : 'grid', gridTemplateColumns: '1fr', gap: 14, minWidth: 0 }}>
           <div className="card-hoverable" style={{ ...cardStyle, minWidth: 0 }}>
@@ -2416,6 +2433,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
               return (
                 <>
                   <LSectionTitle title="TAT Bucket Analysis" collapsed={secCollapsed['tatbucket']} onToggle={() => toggleSec('tatbucket')} />
+                  {pI && !secCollapsed['tatbucket'] && <PerfInsight lines={pI.tat} />}
                   <div style={{ display: secCollapsed['tatbucket'] ? 'none' : 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
 
                     {/* Table 1: Order Processing Time — order_date → created_at (by Facility) */}
@@ -2763,6 +2781,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
 
         {/* ── Weight Based Analysis ── */}
         <LSectionTitle title="Weight Based Analysis" collapsed={secCollapsed['weight']} onToggle={() => toggleSec('weight')} />
+        {pI && !secCollapsed['weight'] && <PerfInsight lines={pI.weight} />}
         {(() => {
           const wData = (data.byWeightSlab || []).filter(r => r.slab !== 'Unknown')
           if (!wData.length) return null
@@ -2912,6 +2931,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
 
         {/* ── RTO Analysis ── */}
         <LSectionTitle title="RTO Analysis" collapsed={secCollapsed['rto']} onToggle={() => toggleSec('rto')} />
+        {pI && !secCollapsed['rto'] && <PerfInsight lines={pI.rto} />}
         {!secCollapsed['rto'] && (() => {
           const ageingRows = (data.rtoAgeing || []).filter(r => r.total_rto > 0)
           const BUCKETS = ['0-1', '2-4', '5-7', '8-10', '10+']
@@ -3076,6 +3096,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
 
         {/* ── NDR Analysis ── */}
         <LSectionTitle title="NDR Analysis" collapsed={secCollapsed['ndr']} onToggle={() => toggleSec('ndr')} />
+        {pI && !secCollapsed['ndr'] && <PerfInsight lines={pI.ndr} />}
         {(() => {
           const allNdrRows = (data.ndrByCourier || [])
           if (!allNdrRows.length) return null
@@ -22141,7 +22162,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     badges: { inventory: (invSnapshotData?.summary?.criticalLowCount || 0) > 0 ? { text: String(invSnapshotData.summary.criticalLowCount) } : null },
   })
   const pcHeaderV2 = newShell && page === 'pnl' && pnlActiveTab === 'product-cost'
-  const showDesktopHeader = newShell && (page === 'overview' || page === 'sales' || page === 'ads' || page === 'pnl')
+  const showDesktopHeader = newShell && (page === 'overview' || page === 'sales' || page === 'ads' || page === 'pnl' || page === 'logistics')
 
   const onRefreshMain = () =>  { resetCogsFailures(); const { start, end, category, subCategory, sku, subChannel, voucher, region, tier, state, city, country } = filters; const e = {}; if (category?.length) e.category = category.join(','); if (subCategory?.length) e.subCategory = subCategory.join(','); if (sku?.length) e.sku = sku.join(','); if (subChannel) e.subChannel = subChannel; if (voucher) e.voucher = voucher; if (region?.length) e.region = region.join(','); if (tier?.length) e.tier = tier.join(','); if (state?.length) e.state = state.join(','); if (city) e.city = city; if (country) e.country = country; fetchData(start, end, e, false, true) }
 
@@ -22151,8 +22172,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         pnlSub={page === 'pnl' ? pnlActiveTab : null} canProductCost={canProductCost} onPnlSub={id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab)} />}
       <div className="app-main">
         {showDesktopHeader ? (
-          <DesktopHeaderV2 title={pcHeaderV2 ? 'Product cost analysis' : page === 'sales' ? 'Sales' : page === 'pnl' ? 'P&L' : page === 'ads' ? 'Ads' : 'Overview'} asOf={data?.asOf} prev={pcHeaderV2 ? null : prevRange(filters.start, filters.end)} onRefresh={pcHeaderV2 ? pcCtrl?.reload : onRefreshMain} loading={pcHeaderV2 ? false : loading}
-            crumb={pcHeaderV2 ? 'P&L' : null} badge={pcHeaderV2 ? <PcPreviewChip /> : null} status={pcHeaderV2 && pcCtrl?.calculatedAt ? <PcCalcText at={pcCtrl.calculatedAt} /> : null} right={pcHeaderV2 ? <PcCostedMonth value={pcCtrl?.value} /> : null}
+          <DesktopHeaderV2 title={pcHeaderV2 ? 'Product cost analysis' : page === 'logistics' ? 'Performance analytics' : page === 'sales' ? 'Sales' : page === 'pnl' ? 'P&L' : page === 'ads' ? 'Ads' : 'Overview'} asOf={page === 'logistics' ? null : data?.asOf} prev={pcHeaderV2 ? null : prevRange(filters.start, filters.end)} onRefresh={pcHeaderV2 ? pcCtrl?.reload : page === 'logistics' ? logisticsFilterUI?.onRefresh : onRefreshMain} loading={pcHeaderV2 ? false : page === 'logistics' ? !!logisticsFilterUI?.loading : loading}
+            crumb={pcHeaderV2 ? 'P&L' : page === 'logistics' ? 'Logistics' : null} badge={pcHeaderV2 ? <PcPreviewChip /> : null} status={pcHeaderV2 && pcCtrl?.calculatedAt ? <PcCalcText at={pcCtrl.calculatedAt} /> : null} right={pcHeaderV2 ? <PcCostedMonth value={pcCtrl?.value} /> : null}
             datePicker={pcHeaderV2 ? (pcCtrl?.months?.length > 0 ? <MonthRangePicker months={pcCtrl.months} value={pcCtrl.value} onApply={pcCtrl.onApply} title="Purchase months" /> : null) : <DateRangePicker filters={filters} setFilters={setFilters} humanLabel />}
             bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
         ) : <Topnav logCostCtrl={logCostCtrl} cnCtrl={cnCtrl} pcCtrl={pcCtrl} allowedTabs={allowedTabs} salesMenu={salesMenu} goToSalesSub={goToSalesSub} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} logisticsFilterUI={logisticsFilterUI} page={page} setPage={setPage} customerTab={customerTab} setCustomerTab={setCustomerTab} onCustRefresh={() => setCustRefresh(t => t + 1)} csRange={csRange} setCsRange={setCsRange} csExport={csExport} onCsRefresh={() => setCsRefresh(t => t + 1)} invTab={invTab} setInvTab={setInvTab} combinedAlerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} lFilters={lFilters} setLFilters={setLFilters} logisticsFilterOpts={logisticsFilterOpts} costFilters={costFilters} setCostFilters={setCostFilters} onRefresh={onRefreshMain} loading={loading} filters={filters} setFilters={setFilters} rawRows={rawRows} inventoryDateControl={inventoryDateControl} salesActiveTab={activeTab} setSalesActiveTab={setActiveTab} salesData={data} salesChannelView={salesChannelView} setSalesChannelView={setSalesChannelView} salesOfflineSub={salesOfflineSub} setSalesOfflineSub={setSalesOfflineSub} adsSelPlatform={adsSelPlatform} setAdsSelPlatform={setAdsSelPlatform} pnlActiveTab={pnlActiveTab} setPnlActiveTab={setPnlActiveTab} pnlAmzView={pnlAmzView} setPnlAmzView={setPnlAmzView} pnlOfflineSub={pnlOfflineSub} setPnlOfflineSub={setPnlOfflineSub} pnlD2cSubCh={pnlD2cSubCh} setPnlD2cSubCh={setPnlD2cSubCh} isAdmin={!!profile?.is_admin} canProductCost={canProductCost} alertsComputedAt={alertsComputedAt} onAlertNav={navAlert} userId={session?.user?.id} targetAlerts={targetAlerts} targetsAt={targetsAt} forceAlertsOpen={alertsOpenFromSW} onForceAlertsHandled={() => setAlertsOpenFromSW(false)} />}
@@ -22225,7 +22246,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           )}
           {page === 'logistics' && (!allowedTabs || allowedTabs.includes('logistics')) && (
             <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              <LogisticsPage filters={filters} page={page} setPage={setPage} lFilters={lFilters} setLFilters={setLFilters} onFilterOptsChange={setLogisticsFilterOpts} onFilterUI={setLogisticsFilterUI} />
+              <LogisticsPage filters={filters} page={page} setPage={setPage} lFilters={lFilters} setLFilters={setLFilters} onFilterOptsChange={setLogisticsFilterOpts} onFilterUI={setLogisticsFilterUI} v2={newShell} />
             </div>
           )}
           {page === 'logistics-cost' && hasCostAccess(allowedTabs) && (

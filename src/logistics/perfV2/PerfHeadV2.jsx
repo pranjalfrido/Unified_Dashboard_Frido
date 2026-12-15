@@ -1,0 +1,161 @@
+import { useEffect, useRef, useState } from 'react'
+import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
+import InfoPopover from '../../responsive/InfoPopover.jsx'
+import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
+import { headlineInsights } from './perfInsights.js'
+
+// Logistics › Performance, new desktop layout: the strip (Forward / Reverse, Filters, Export), the headline, the two KPI rows and the trend chart.
+// Display only: every number is the same expression today's hero / KPI cards use (k = current period, pk = previous period).
+const GREEN = '#1f5a3d', GOOD = '#2f7a55', BAD = '#b5483b', WARN = '#b8862b'
+const n = v => (v || 0).toLocaleString('en-IN')
+const p1 = (a, b) => (b ? `${((a / b) * 100).toFixed(1)}%` : '—')
+const d1 = v => (v != null ? `${(+v).toFixed(1)}d` : '—')
+const big = v => (v == null ? '—' : v >= 1e7 ? `${(v / 1e7).toFixed(2)} Cr` : v >= 1e5 ? `${(v / 1e5).toFixed(2)} L` : v >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : String(v))
+const gmv = v => (v == null ? '—' : v >= 1e7 ? `${(v / 1e7).toFixed(2)} Cr` : v >= 1e5 ? `${(v / 1e5).toFixed(1)} L` : v.toLocaleString('en-IN'))
+
+// Same rule as today's LKpiCard badge: change % of cur vs prev; hidden when prev is 0 / missing or the change is >= 999%.
+function chgOf(cur, prev, invert) {
+  if (cur == null || prev == null || prev === 0) return null
+  const c = ((cur - prev) / prev) * 100
+  if (Math.abs(c) >= 999) return null
+  const flat = Math.abs(c).toFixed(1) === '0.0'   // rounds to 0.0%: grey, not red/green
+  return { text: `${c >= 0 ? '▲' : '▼'} ${Math.abs(c).toFixed(1)}%`, tone: flat ? 'nu' : (invert ? c < 0 : c >= 0) ? 'good' : 'bad' }
+}
+
+export function PerfInsight({ lines, title = 'What this says' }) {
+  if (!lines || !lines.length) return null
+  return (
+    <div className="xg-insight" role="note" aria-label={title}>
+      <div className="xg-it">{title}</div>
+      {lines.map((l, i) => <div key={i} className="xg-il"><i className={`xg-dot ${l.tone}`} />{l.text}</div>)}
+    </div>
+  )
+}
+
+function Tile({ t, sel, onClick }) {
+  const key = e => { if (onClick && (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onClick() } }
+  return (
+    <div role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined} onKeyDown={key} className={`xc-kpi${sel ? ' sel' : ''}`} onClick={onClick} aria-pressed={onClick ? !!sel : undefined}>
+      <div className="xc-eye">{t.label}{t.info && <InfoPopover text={t.info} label={`About ${t.label}`} />}</div>
+      <div className="xc-kv">{t.value}</div>
+      <div className="xc-kf">
+        {t.chg && <span className={`xc-chip ${t.chg.tone}`}>{t.chg.text}</span>}
+        <span title={t.sub}>{t.sub}</span>
+      </div>
+    </div>
+  )
+}
+
+export function PerfHeadV2({ k, pk, trendData, gran, setGran, byCourier, reasons }) {
+  const [mode, setMode] = useState('main')
+  const P = pk || {}
+  const tot = k.total_shipments
+  const status = [
+    ['Delivered', k.delivered, GOOD],
+    ['In transit', (k.in_transit || 0) + (k.pickup_pending || 0), '#7fa38f'],
+    ['RTO', k.rto, BAD],
+    ['Cancelled', k.cancelled, '#b9c2bd'],
+  ]
+  const hero = chgOf(tot, P.total_shipments, false)
+  const tiles1 = [
+    { label: 'Total attempted', value: big(k.total_ofd_attempts), sub: `${p1(k.total_ofd_attempts, tot)} of total`, chg: chgOf(k.total_ofd_attempts, P.total_ofd_attempts), info: 'Shipments that went out for delivery at least once.' },
+    { label: 'FASR % (of att.)', value: p1(k.delivered_1attempt, k.total_ofd_attempts), sub: `${p1(k.delivered_1attempt, tot)} of total`, chg: chgOf(k.delivered_1attempt, P.delivered_1attempt), info: 'First-attempt success rate: delivered on the first attempt ÷ shipments attempted.' },
+    { label: 'RASR % (of att.)', value: p1(k.delivered_multi, k.total_ofd_attempts), sub: `${p1(k.delivered_multi, tot)} of total`, chg: chgOf(k.delivered_multi, P.delivered_multi), info: 'Re-attempt success rate: delivered after more than one attempt ÷ shipments attempted.' },
+    { label: 'Multi-att del', value: big(k.delivered_multi), sub: `${p1(k.delivered_multi, tot)} of total`, chg: chgOf(k.delivered_multi, P.delivered_multi), info: 'Delivered on the second attempt or later.' },
+    { label: 'Z-RTO', value: big(k.z_rto), sub: `${p1(k.z_rto, tot)} of total`, chg: chgOf(k.z_rto, P.z_rto, true), info: 'Shipments returned to origin without a delivery attempt. Lower is better.' },
+  ]
+  const spd = (label, key, sub, info, mk) => ({ label, value: d1(k[key]), sub, chg: chgOf(k[key], P[key], true), info, mode: mk })
+  const tiles2 = [
+    spd('Avg processing', 'avg_processing', 'Order → AWB', 'Days from order to AWB (label created).', 'avg_processing_days'),
+    spd('Avg pickup', 'avg_pickup', 'AWB → pickup', 'Days from AWB to the courier picking the parcel up.', 'avg_pickup_days'),
+    spd('Avg in-transit', 'avg_intransit', 'Pickup → delivery', 'Days from pickup to delivery.', 'avg_intransit_days'),
+    spd('Avg fulfilment', 'avg_fulfilment', 'Order → delivery', 'Days from order to delivery.', 'avg_fulfilment_days'),
+    spd('Avg RTO TAT', 'avg_rto_tat', 'RTO marked → RTO delivered', 'Days from the RTO mark to the parcel reaching us.'),
+  ]
+  const lines = headlineInsights(k, pk, byCourier, reasons)
+  const speedMode = mode !== 'main'
+  const caption = speedMode ? 'Average days · order → AWB, AWB → pickup, pickup → delivery, order → delivery' : 'Shipments · Delivered % · RTO %'
+  return (
+    <section className="xc-card" aria-label="Headline">
+      <div className="xc-hero">
+        <div>
+          <div className="xc-eye">Total shipments<InfoPopover text="Every shipment created in the selected period, after the page filters." label="About total shipments" /></div>
+          <div className="xc-big">{n(tot)}{hero && <span className={`xc-chip ${hero.tone}`} style={{ fontSize: 13 }}>{hero.text}</span>}</div>
+          <div className="xc-ctx">GMV <b>{gmv(k.total_value)}</b> · <span style={{ color: GOOD, fontWeight: 700 }}>{p1(k.delivered, tot)}</span> delivered · <span style={{ color: (k.rto / (tot || 1)) * 100 > 15 ? BAD : undefined, fontWeight: 700 }}>{p1(k.rto, tot)}</span> RTO · compared with the previous period of the same length</div>
+        </div>
+        <div className="xc-box">
+          <div className="xc-bt"><div className="xc-eye">Shipment status<InfoPopover text="Delivered, still moving (in transit + pickup pending), returned to origin (RTO) and cancelled, as a share of all shipments. Lost and damaged are not shown." label="About shipment status" /></div></div>
+          <div className="xc-sbar" role="img" aria-label={status.map(s => `${s[0]} ${p1(s[1], tot)}`).join(', ')}>{status.filter(s => s[1] > 0).map(s => <i key={s[0]} style={{ flex: `${s[1]} 0 0`, background: s[2] }} />)}</div>
+          <div className="xc-sleg">{status.map(s => <span key={s[0]}><i className="xc-sw" style={{ background: s[2] }} />{s[0]}<b>{p1(s[1], tot)}</b></span>)}</div>
+        </div>
+      </div>
+      {lines.length > 0 && <div className="xg-stand"><PerfInsight lines={lines} title="What stands out" /></div>}
+      <div className="xg-kgrp" style={{ marginTop: lines.length ? 4 : 20 }}>
+        <div className="xg-kh">Delivery</div>
+        <div className="xc-kpis">{tiles1.map(t => <Tile key={t.label} t={t} />)}</div>
+      </div>
+      <div className="xg-kgrp">
+        <div className="xg-kh">Speed<span>days, lower is better · click a tile to chart it</span></div>
+        <div className="xc-kpis">{tiles2.map(t => <Tile key={t.label} t={t} sel={t.mode && mode === t.mode} onClick={t.mode ? () => setMode(m => (m === t.mode ? 'main' : t.mode)) : undefined} />)}</div>
+      </div>
+      <div className="xg-chead">
+        <div className="xc-chcap">Charting <b>{caption}</b>{speedMode ? '' : ' · click a Speed tile to switch'}</div>
+        <select className="xg-sel" aria-label="Trend granularity" value={gran} onChange={e => setGran(e.target.value)}>{['Daily', 'Weekly', 'Monthly'].map(o => <option key={o}>{o}</option>)}</select>
+      </div>
+      <div className="xg-chart">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={trendData} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
+            <CartesianGrid stroke="#eef2f0" vertical={false} />
+            <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} minTickGap={18} />
+            {speedMode
+              ? <YAxis tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={34} tickFormatter={v => `${v}d`} />
+              : <YAxis yAxisId="l" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={44} tickFormatter={v => (v >= 1000 ? `${v / 1000}k` : v)} />}
+            {!speedMode && <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={36} tickFormatter={v => `${v}%`} />}
+            <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} />
+            <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+            {!speedMode && <Bar yAxisId="l" dataKey="total" name="Shipments" fill="#c9dccf" radius={[3, 3, 0, 0]} />}
+            {!speedMode && <Line yAxisId="r" type="monotone" dataKey="del_pct" name="Delivered %" stroke={GREEN} strokeWidth={2} dot={false} />}
+            {!speedMode && <Line yAxisId="r" type="monotone" dataKey="rto_pct" name="RTO %" stroke={BAD} strokeWidth={2} strokeDasharray="5 4" dot={false} />}
+            {speedMode && [['avg_processing_days', 'Order → AWB', '#9fb8a9'], ['avg_pickup_days', 'AWB → pickup', WARN], ['avg_intransit_days', 'Pickup → delivery', GREEN], ['avg_fulfilment_days', 'Order → delivery', BAD]].map(([key, name, col]) => (
+              <Line key={key} type="monotone" dataKey={key} name={name} stroke={col} strokeWidth={mode === key ? 3 : 1.6} strokeOpacity={mode === key ? 1 : 0.55} dot={false} />))}
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+    </section>
+  )
+}
+
+// The strip: Forward / Reverse pills on the left; Filters and Export on the right.
+export function PerfStripV2({ dir, onDir, filterContent, activeCount, exportItems }) {
+  const [fo, setFo] = useState(false), [eo, setEo] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!fo && !eo) return
+    const on = e => { if (ref.current && !ref.current.contains(e.target)) { setFo(false); setEo(false) } }
+    document.addEventListener('mousedown', on)
+    return () => document.removeEventListener('mousedown', on)
+  }, [fo, eo])
+  const right = (
+    <div className="pv2-ctl xc-strip-r" ref={ref}>
+      <div style={{ position: 'relative' }}>
+        <button type="button" className="pv2-btn" aria-haspopup="dialog" aria-expanded={fo} onClick={() => { setFo(o => !o); setEo(false) }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg>Filters{activeCount ? ` · ${activeCount}` : ''}
+        </button>
+        {fo && <div className="xc-pop xg-pop" role="dialog" aria-label="Filters"><b>Filters</b><div className="xg-fgrid">{filterContent}</div></div>}
+      </div>
+      {exportItems?.length > 0 && (
+        <div style={{ position: 'relative' }}>
+          <button type="button" className="pv2-btn" aria-haspopup="menu" aria-expanded={eo} onClick={() => { setEo(o => !o); setFo(false) }}>Export ▾</button>
+          {eo && <div className="pv2-menu" role="menu">{exportItems.map(it => <button key={it.label} type="button" role="menuitem" disabled={it.disabled} onClick={() => { setEo(false); it.onClick() }}>{it.label}</button>)}</div>}
+        </div>
+      )}
+    </div>
+  )
+  return (
+    <ScrollTabs activeKey={dir} right={right}>
+      {[['forward', 'Forward'], ['reverse', 'Reverse']].map(([id, l]) => (
+        <button key={id} type="button" role="tab" aria-selected={dir === id} className={`stab${dir === id ? ' active' : ''}`} onClick={() => dir !== id && onDir(id)}>{l}</button>
+      ))}
+    </ScrollTabs>
+  )
+}
