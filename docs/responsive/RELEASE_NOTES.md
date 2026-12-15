@@ -8,6 +8,8 @@ Before any merge to `main`, every page is measured on a production build (`vite 
 
 1. **NavAI connector** (`frido-data-connector/`, not touched on this branch): update the connector's mirror of `PULSE_METRICS.md` and `ENDPOINT_MAP.md` (Ads campaign rows are now top 50 per platform, with the new fields: linked product, category, previous-period spend, `nPlatform`; the new light request `POST /api/bq {adsCampaigns:true,start,end}`), then run the **canary redeploy**. Merging to `main` does not redeploy the connector.
 2. Production-build speed gate for every page (results for Overview, Sales, P&L, Ads below).
+3. **Merge main into `revamp/desktop` at release time, then restyle the Packaging tab into the Product Cost frame.** The Packaging tab (Product Cost › Packaging, on main since `c43b6754`) is not on this branch, so the new Product Cost layout has no Packaging pill yet. After the merge, give it the same frame (header, pill, framed sections) as the other Product Cost tabs.
+4. **Ads breakeven file:** `scripts/generate-ads-be.mjs` writes `public/ads-be-data.json` in the hourly job (new non-fatal step after the P&L cache). Check one hourly run on main writes it and that `/ads-be-data.json` is allowed for P&L people only (`api/_permissionMap.js`). Without it Ads falls back to reading the P&L snapshot, as before.
 
 ### Production-build speed gate (15 Dec 2026, re-measured after the Ads final round, local, `revamp/desktop`)
 
