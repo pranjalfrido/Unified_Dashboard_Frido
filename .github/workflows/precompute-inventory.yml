@@ -53,11 +53,13 @@ jobs:
         run: node scripts/refresh_inventory_snapshot_hourly.mjs
 
       - name: Sync raw tables to Supabase
+        id: supa_sync
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
         run: node export_to_supabase.mjs
 
       - name: Generate static inventory JSON (7d / 15d / 30d)
+        id: inv_cache
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
         run: node scripts/generate-inv-cache.mjs
@@ -220,3 +222,21 @@ jobs:
         if: ${{ !cancelled() && steps.daily_repair.outcome == 'failure' }}
         run: |
           echo "::error title=Daily inventory repair failed::Yesterday's partition of production.inventory_daily_snapshot may still be missing or closed early. Re-run by hand: node scripts/inventory-daily-snapshot.mjs --repair --day <YYYY-MM-DD> (add --dry-run first to see the bytes)"
+
+      # Hourly parity guard for rollupInventory (api/_inventory_shared.js), which Historical Inventory uses:
+      # rebuilds this hour's Health stock with it and compares against this run's public/inv-data-30d.json
+      # (restored by the commit step) per master SKU × facility. Inputs are read with exactly the SELECTs
+      # export_to_supabase.mjs ran this hour, so BigQuery answers from that run's cached results (0 B) while
+      # the tables are unchanged; if an input changed after the snapshot build it reports a SOURCE difference
+      # as a warning, not an error. Read-only. Same safeguards: after the cache commit, non-fatal, 5-minute cap.
+      - name: Check rollupInventory matches this hour's Health cache (read-only)
+        id: rollup_parity
+        if: ${{ !cancelled() && steps.inv_snapshot.outcome == 'success' && steps.supa_sync.outcome == 'success' && steps.inv_cache.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: node scripts/inventory-rollup-parity.mjs --cache public/inv-data-30d.json
+
+      - name: Flag rollup parity failure
+        if: ${{ !cancelled() && steps.rollup_parity.outcome == 'failure' }}
+        run: |
+          echo "::error title=Inventory rollup parity failed::rollupInventory no longer matches Inventory Health's cache with unchanged inputs (see the step above for the rows). Historical Inventory numbers would drift from Health: check recent changes to api/_inventory_shared.js or scripts/generate-inv-cache.mjs."
