@@ -48,3 +48,36 @@ Screenshots: `C:\wt-revamp-baseline\desktop\logi_cost_<overview|b2c|ftl|3pl>_<10
 
 ## NavAI
 No metric is renamed or recomputed, so nothing to update in `frido-data-connector/`.
+
+## Round 3 (B2C and 3PL to v6, 15 Dec)
+- **Green only on every Cost tab (new layout):** single series #1f5a3d; several series only #1f5a3d / #2f7a55 / #5e9a78 / #a8c9b3 / #c4dccd (10-line charts repeat the five with a dashed stroke); trend bars are light green (#c4dccd) with dark lines; red only for bad values. No teal, orange, yellow or beige left: computed-colour scan of all four tabs finds no non-green/red colour in visible elements (the four hidden old cards are display:none). Shares: `V2_*` constants in `costV2Css.js`, `FlatBar` replaces the theme bar gradient.
+- **Insights:** B2C and 3PL sections each have an in-card "What this says" box (same look as Performance), computed from the loaded data by rules and thresholds in `costInsightRules.js` + `costInsights.js`, hidden when there is no data: B2C monthly trend, courier over-weight, weight-slab detail, zone, legs, slab rate, rate drift, recoverable (2 cards), category, like-for-like; 3PL partners, monthly trend, warehouse detail, rate by partner, spend vs volume, warehouse trend. The loose WATCH/NOTE lines are gone. "What stands out" is a card with a tinted Highlights box.
+- **3PL partners:** framed table with Total row (4 partners, 6 sites = headline) instead of cards; the old card grid is hidden in the new layout. Warehouse detail table also has a Total row.
+- **Headers:** normal case, one line, full name in the hover title; group header rows where the table has them; framed tables with tinted header.
+- **3PL headline:** warehousing cost with ▲/▼ vs the previous billed month (Oct 59.79 L vs Sep 57.77 L = ▲ 3.5 %, red because cost rose; green when it falls); the ₹/unit move (▲ 20.8 %) is the first line of "What stands out". Split box is now "Warehousing by charge" (Operations / Rental / Other).
+- **Month names:** the filter panel Billing Period showed "2026-10"; now "Oct 2026" (new layout only). Scan of all four tabs' text: no `20yy-mm` code left.
+- **Other fixes found while reviewing:** FTL/PTL "What stands out" used a priced-only share (68.0 %) while the table says 60.7 %; now the share of the full ledger total. Category detail columns narrower so it fits (no inner scroll from 1280); zone chart: round axis steps + value on each bar; chart category axes no longer skip every second label.
+
+### Compare images, remaining differences (left = built, right = v6 mockup Cost tab; every image reviewed line by line)
+**Overview**
+- Mockup KPI tiles carry ▲/▼ chips vs the previous month; built tiles are plain (the numbers are the same).
+- Mockup chart has no separate Monthly Trend section; built keeps today's Monthly Trend (lines) below.
+- Mockup partner tables carry a "What this says" box and bold names inside the lines; built Overview tables have none (callouts are on the B2C / FTL / 3PL tabs).
+**B2C**
+- KPI chips (▲/▼) and ⓘ on every tile, and "vs Sep 2026" on the What stands out card: not in the built tab.
+- Mockup shows the monthly trend as a table only; built keeps the chart above the table.
+- Mockup callout lines bold the names and key numbers; built lines are plain text.
+- Mockup courier table has no "Allocation" strip button inside the card; built keeps it in the strip (same as before).
+- Cost by leg: built keeps the donut above the table; mockup has the table only.
+- Like-for-like: filter chips sit above the card in built, inside the card in the mockup; built also keeps the bar chart.
+- Category detail: mockup shows 8 of 13 with "Show all 13 categories"; built lists all. Slab detail: mockup "8 of 14 slabs", built lists all 14.
+**FTL/PTL**
+- Built keeps today's sections (Monthly trend table, Transporter trend, Vehicle type, Lane detail, Freight type mix, Rate consistency, Invoices); the mockup shows a shorter page. Those FTL sections have no in-card callout (not in this brief).
+- Mockup tiles: Trips / Cost per trip / Partners / FTL share / Fixed rental with chips and a "561 trips" figure; built tiles are today's (Avg cost per trip, Rental, Vehicle types, Top transporter share, Top 3 lane share). Mockup 561 trips includes 4 fixed-rental vehicles; built 549 = invoiced trips.
+**3PL**
+- Mockup tiles Sites / Cost per unit / Cost per order / Storage share / Units handled: built keeps seven tiles (Cost per unit, per kg, per site per month, Operations, Rental, Avg unit weight, % of value). Storage / handling split and cost per order are not in today's data, so the box splits by Operations / Rental / Other and the partner table shows ₹ / kg instead of ₹ / order.
+- Mockup Oct vs Sep is ▼0.3 % (₹59.97 L); the real data gives Sep ₹57.77 L, so ▲ 3.5 %.
+- Mockup has a separate "Sites" table with Share of spend; built keeps Warehouse detail (facility, pincode, location, partner, units, weight, total, ₹/unit, ₹/kg, Total row) with its search box.
+- Built keeps Monthly trend, Rate by partner, Spend vs volume, Warehouse trend (the user asked to keep them); the mockup has none of these.
+- Mockup callouts bold names; built plain.
+- Sidebar and page chrome: mockup shows its own sidebar; built uses the app shell (rail or expanded).

@@ -68,6 +68,19 @@ Totals in the new weight, ageing and NDR tables equal the headline figures. Wher
 Round-2 verification (same method as before): Performance courier-table numbers old vs new identical (Forward 91 numbers, Reverse 57); all section numbers still present (TAT 0 missing, Geographic 0, Weight / RTO / NDR only chart-axis ticks and the merged 8D+ column); click-through passed (pills, Filters incl. Clear, 4 CSV exports, granularity, Speed tiles, section collapse, courier views, ageing basis, NDR payment, weight Qty/Value, TAT Bars/Table on all four cards); page width = window width at 1024 / 1280 / 1440 / 1920, rail and expanded, Forward and Reverse, no table scrolls sideways from 1280 up (at 1024 only the courier table scrolls inside its card); no console errors; vitest 489 pass + the same 1 known failure; eslint clean on `perfV2` and `costV2`; `vite build` ok. Cost parity (Oct and Sep 2026, every tab) and click-through were re-run by the Cost agent: identical except the FTL/PTL change above and the Uncategorised row.
 Mobile guard: Logistics phone captures differ from the control by about 0.06% of pixels (text anti-aliasing; the two re-captures of the same code also differ from each other at 768 px), visually identical; Overview / Sales / P&L differences are the already-accepted ones (P&L 768/844 showed pixel noise too). Speed (production build, Performance, 3 runs each, headline number / NDR table): old cold 638–674 / 825–852 ms, warm 767–791 / 880–1031; new cold 654–688 / 763–895, warm 753–774 / 876–918. Not slower.
 
+## 3c. Round 3 (Cost B2C / 3PL to v6, 15 Dec)
+Items 1–7 of the brief, all in the new layout only (old layout untouched, ₹75.54 L stays there). Details and the per-image difference list: `LOGI_COST_NOTES.md` "Round 3".
+1. **Green only** on every Cost tab (3PL trend lines, Spend by partner, B2C trend, zone, slab, drift, FTL charts); colour scan finds no teal/orange/yellow/beige.
+2. **In-card "What this says"** on every B2C and 3PL section, computed from data by `costInsightRules.js` (thresholds) + `costInsights.js`; loose WATCH lines removed. FTL/PTL "What stands out" had a stale 68.0 % share; now 60.7 %, same as the table.
+3. **3PL partners:** framed table with Total row (6 sites = headline), cards hidden.
+4. **Headers** normal case, one line, full name in the title, group headers.
+5. **3PL headline:** ₹59.79 L ▲3.5 % vs Sep 2026 (red, cost rose); ₹/unit ▲20.8 % moved into "What stands out". No `2026-06` style codes anywhere (the filter panel's Billing Period too).
+6. All extra 3PL and B2C sections kept and restyled.
+7. Old layout unchanged.
+Compare images redone and all four reviewed line by line; remaining differences listed in `LOGI_COST_NOTES.md`.
+
+**Checks:** parity old vs new Oct and Sep 2026, all four tabs: B2C 5 tokens differ (zone axis ticks, "2.34L" spelling), 3PL 1 (the removed "2026-09" code), FTL/PTL only the intended ₹75.54 L / re-based shares, Overview only partner-card roundings and month codes. vitest 489 pass + 1 known `pnlAccess` failure; eslint costV2 clean (LogisticsCostPage.jsx: the same 9 existing errors); build ok; no sideways scroll at 1024/1280/1440/1920 rail + expanded and no inner table scroll at 1280/1440 (category and FTL invoice tables compacted); click-through (pills, KPI chart switch, 3M window, partner table, callouts present, no month codes) pass, no console errors. Mobile guard (`logi3`): 24 identical (Logistics, P&L, Inventory, Customer all identical; Overview/Sales differ as already accepted). Speed (production build, 3 runs each): Cost Overview load 959–1003 ms old vs 975–1042 ms new, 3PL tab 331–351 vs 339–352 ms, **B2C tab switch 304–320 ms old vs 360–384 ms new (about 55 ms slower: nine in-card boxes and the framed tables)**; same 24 requests, bundle +12 KB. Not verifiable locally: live Cost path / reload button (API 503 here).
+
 ## 4. Item 1: Ads breakeven, lighter (commit `4ab0a1aa`)
 - The P&L snapshot generator step now also writes a small `public/ads-be-data.json` (per channel and per product breakeven, same numbers); Ads reads that instead of the full `pnl-data*.json`. No new SQL, same source. 6-hour local copy kept for Overall and added for the channel tabs. File access is P&L-people only (`api/_permissionMap.js`); the workflow step is non-fatal.
 - F5 table re-run: Ads text on Overall and all 6 channel tabs, both windows (Dec MTD, Nov Last Month): **0 differing lines** vs the old path; D2C breakeven 3.74x (Dec) / 3.79x (Nov), still equal to P&L on every channel.
@@ -81,7 +94,7 @@ Mobile guard: Logistics phone captures differ from the control by about 0.06% of
 `docs/responsive/RELEASE_NOTES.md` pre-release list now has: merge main into `revamp/desktop` at release time, then restyle the Packaging tab into the Product Cost frame (and the Ads breakeven-file check).
 
 ## 7. Questions for Suraj
-1. Should the **old** layout also show the ledger figure (₹84.73 L) on the FTL/PTL tab? It still shows ₹75.54 L (left for parity).
+1. Old layout: ₹75.54 L on FTL/PTL stays until release, as instructed (replaced at release).
 2. The "What to act on" wording for RTO reasons is generic text in `perfInsightRules.js`; edit it if ops wants different advice.
 3. Not verifiable locally, on the release checklist: Last Month and a geo filter on Performance, the live Cost path and header reload, Courier Allocation, CN Received, the Ads breakeven workflow step.
 
