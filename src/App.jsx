@@ -73,6 +73,7 @@ import { Callout, Bullets, TatSectionV2, WeightSectionV2, AgeingSectionV2, Reaso
 import { headlineBullets, courierCallouts } from './logistics/perfV2/perfInsights.js'
 import { PERF_SHORT } from './logistics/perfV2/perfShort.js'
 import { rangeShort } from './logistics/perfV2/perfFmt.js'
+import ColGroupRow from './logistics/perfV2/ColGroupRow.jsx'
 import { PERF_CSS } from './logistics/perfV2/perfCss.js'
 import { PC_V2_CSS } from './pnl/pcV2/pcV2Css.js'
 import { PNL_V2_CSS } from './pnl/desktop/PnLFrameV2.jsx'
@@ -1360,7 +1361,6 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
 
         {/* ── Courier Performance Table ── */}
         <LSectionTitle title="Courier Performance" collapsed={secCollapsed['courier']} onToggle={() => toggleSec('courier')} />
-        {v2on && !secCollapsed['courier'] && courierCall.length > 0 && <Callout items={courierCall} />}
 
 <div style={{ display: secCollapsed['courier'] ? 'none' : 'grid', gridTemplateColumns: '1fr', gap: 14, minWidth: 0 }}>
           <div className="card-hoverable" style={{ ...cardStyle, minWidth: 0 }}>
@@ -1456,6 +1456,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
               })()}
             </div>
           </div>
+          {v2on && courierCall.length > 0 && <Callout items={courierCall} />}
           {/* 720, not 450: the courier list is 9 rows plus a total, and logo rows run
               ~53px, so 450 clipped it and the table always showed a scrollbar despite
               having few rows. The cap stays so a long Month view still scrolls rather
@@ -1610,6 +1611,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                 return (
                   <table style={{ width:'100%', borderCollapse:'collapse', fontSize:12 }}>
                     <thead>
+                      {v2on && <ColGroupRow cols={ZONE_COLS} />}
                       <tr style={{ borderBottom:`1.5px solid ${C.border}`, background: C.acl }}>
                         {ZONE_COLS.map((col,i) => (
                           <th key={col.key} onClick={() => setZoneSort(s => ({ col: col.key, dir: s?.col === col.key && s?.dir === 'desc' ? 'asc' : 'desc' }))} style={{ padding:'9px 10px', textAlign:i===0?'left':'center', color:C.t1, fontWeight:700, fontSize:11, letterSpacing:'.05em', textTransform:'uppercase', whiteSpace:'nowrap', cursor:'pointer', userSelect:'none' }} title={col.label}>{hs(col.label)}{zoneSortCol === col.key ? (zoneSortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>
@@ -1751,6 +1753,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                       {Array(15).fill('6.67%').map((w,i) => <col key={i} style={{ width:w }} />)}
                     </colgroup>
                     <thead>
+                      {v2on && <ColGroupRow cols={FAC_COLS} />}
                       <tr style={{ borderBottom:`1.5px solid ${C.border}`, background: C.acl }}>
                         {FAC_COLS.map((col,i) => (
                           <th key={col.key} onClick={() => setFacSort(s => ({ col: col.key, dir: s?.col === col.key && s?.dir === 'desc' ? 'asc' : 'desc' }))} style={{ padding:'9px 10px', textAlign:i===0?'left':'center', color:C.t1, fontWeight:700, fontSize:11, letterSpacing:'.05em', textTransform:'uppercase', whiteSpace:'nowrap', cursor: 'pointer', userSelect: 'none' }} title={col.label}>{hs(col.label)}{facSortCol === col.key ? (facSortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>
@@ -1944,6 +1947,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                 return (
                   <table style={{ width:'100%', borderCollapse:'collapse', fontSize:12 }}>
                     <thead>
+                      {v2on && <ColGroupRow cols={MONTH_COLS} />}
                       <tr style={{ borderBottom:`1.5px solid ${C.border}`, background: C.acl }}>
                         {MONTH_COLS.map((col,i) => (
                           <th key={col.key} onClick={() => setMonthSort(s => ({ col: col.key, dir: s?.col === col.key && s?.dir === 'desc' ? 'asc' : 'desc' }))} style={{ padding:'9px 10px', textAlign:i===0?'left':'center', color:C.t1, fontWeight:700, fontSize:11, letterSpacing:'.05em', textTransform:'uppercase', whiteSpace:'nowrap', cursor: 'pointer', userSelect: 'none' }} title={col.label}>{hs(col.label)}{monthSortCol === col.key ? (monthSortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>
@@ -2008,6 +2012,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                     {[<col key={0} style={{ width:'10%' }} />, ...Array(13).fill(0).map((_,i) => <col key={i+1} style={{ width:'7%' }} />)]}
                   </colgroup>
                   <thead style={{ position: 'sticky', top: 0, zIndex: 4 }}>
+                    {v2on && <ColGroupRow cols={COLS} />}
                     <tr style={{ borderBottom: `1.5px solid ${C.border}`, background: C.acl }}>
                       {COLS.map((col, ci) => (
                         <th key={col.key} title={col.label} onClick={() => setSortCol(col.key)} style={{ padding: '6px 7px', textAlign: col.left ? 'left' : 'center', color: C.t1, fontWeight: 700, fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: v2on ? undefined : col.truncate ? 'hidden' : undefined, textOverflow: v2on ? undefined : col.truncate ? 'ellipsis' : undefined, maxWidth: v2on ? undefined : col.truncate ? 0 : undefined, cursor: 'pointer', userSelect: 'none', borderBottom: `1.5px solid ${C.border}`, background: C.acl, ...(ci === 0 ? { position: 'sticky', left: 0, zIndex: 5 } : {}) }}>

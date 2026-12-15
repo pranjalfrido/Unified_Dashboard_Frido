@@ -10,6 +10,8 @@ Before any merge to `main`, every page is measured on a production build (`vite 
 2. Production-build speed gate for every page (results for Overview, Sales, P&L, Ads below).
 3. **Merge main into `revamp/desktop` at release time, then restyle the Packaging tab into the Product Cost frame.** The Packaging tab (Product Cost › Packaging, on main since `c43b6754`) is not on this branch, so the new Product Cost layout has no Packaging pill yet. After the merge, give it the same frame (header, pill, framed sections) as the other Product Cost tabs.
 4. **Ads breakeven file:** `scripts/generate-ads-be.mjs` writes `public/ads-be-data.json` in the hourly job (new non-fatal step after the P&L cache). Check one hourly run on main writes it and that `/ads-be-data.json` is allowed for P&L people only (`api/_permissionMap.js`). Without it Ads falls back to reading the P&L snapshot, as before.
+5. **Product Cost real-data parity (read-only).** Run the old-vs-new comparison on `navigator_handoff\pc\real_product_cost_apr_oct.json` (every tile, Needs attention item, SKU total, 12 SKU rows, plus a single-source user). Not done: the file was not available.
+6. **Logistics deploy checks (cannot be done locally):** Performance parity for Last Month and a geo filter (old vs new layout); the live Cost path (`/api/logistics-cost`); Courier Allocation (header, frame, data; do not file or update claims); CN Received. Cost parity was only checked on the static file for Sep and Oct 2026.
 
 ### Production-build speed gate (15 Dec 2026, re-measured after the Ads final round, local, `revamp/desktop`)
 

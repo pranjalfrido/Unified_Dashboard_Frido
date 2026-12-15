@@ -61,8 +61,8 @@ export function buildNavModel(d) {
       it.onSelect = () => go.setPage(first)
       it.active = page === 'logistics' || page === 'logistics-cost' || page === 'courier-allocation' || page === 'cn-received'
       it.subs = [
-        ...(perf ? [sub('logistics', 'Performance Analytics', pathForNav('logistics'), page === 'logistics', () => go.setPage('logistics'))] : []),
-        ...(cost ? [sub('logistics-cost', 'Cost Analytics', pathForNav('logistics-cost'), page === 'logistics-cost' || page === 'courier-allocation' || page === 'cn-received', () => go.setPage('logistics-cost'))] : []),
+        ...(perf ? [sub('logistics', 'Performance', pathForNav('logistics'), page === 'logistics', () => go.setPage('logistics'))] : []),
+        ...(cost ? [sub('logistics-cost', 'Cost', pathForNav('logistics-cost'), page === 'logistics-cost' || page === 'courier-allocation' || page === 'cn-received', () => go.setPage('logistics-cost'))] : []),
       ]
     }
     if (id === 'customer') {

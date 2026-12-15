@@ -69,7 +69,9 @@ export const PERF_CSS = `
 .xg-body .lsec{margin:14px 2px 0!important;gap:8px!important}.xg-body .lsec>div{display:none}
 .xg-body .lsec-t{font-size:20px!important;font-weight:700!important;letter-spacing:-.02em!important;text-transform:none!important}
 .xg-body table img{display:none!important}
-.xg-body table th{white-space:nowrap!important}
+.xg-body table th{white-space:nowrap!important;text-transform:none!important;letter-spacing:0!important;font-size:11.5px!important;font-weight:600!important}
+.xg-body tr.xg-gh2 th{text-align:center!important;background:#f1f5f2!important;font-weight:700!important;color:#18221d!important;border-bottom:1px solid #e3e9e5;padding:5px 6px!important}
+.xg-body .xg-call{margin:4px 0 10px}
 .xg-body .xg-sec{display:flex;flex-direction:column;gap:14px}
 .xg-body .card-hoverable{border-radius:18px!important;border:1px solid #e3e9e5!important;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)!important;padding:22px 24px!important}
 .xg-body .kpi-card{border-radius:14px!important}
