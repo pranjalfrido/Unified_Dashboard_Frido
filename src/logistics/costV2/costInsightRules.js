@@ -2,7 +2,7 @@
 // The lines are computed from the loaded data by costInsights.js; nothing here is hand-written text that can go stale.
 export const COST_RULES = {
   maxLines: 4,                // lines in a "What stands out" card
-  calloutLines: 2,            // chips in an in-card callout (fixed two-line area)
+  calloutLines: 3,            // bullets in an in-card "What this says" box
   labels: { bad: 'Watch', good: 'Good', watch: 'Note' },   // chip label per line kind (red / green / grey)
   minShare: 0.03,            // a courier / slab / category under 3% of its table's spend is left out of "worst / best" lines
   courier: {
@@ -17,4 +17,13 @@ export const COST_RULES = {
   lfl: { gapPct: 10 },                // cheapest vs dearest courier on the same zone / slab / leg: 10%+ apart is called out
   freight: { topShareWatch: 0.6, top3LaneWatch: 0.6 },  // FTL/PTL: one transporter, or three lanes, above 60% of spend
   tpl: { rentalShareWatch: 0.5 },     // 3PL: fixed rental above half the bill
+  // In-card "What this says" boxes on B2C and 3PL sections.
+  trend: { watchPct: 5 },             // B2C monthly trend: cost per shipment moved this much between the first and last month shown
+  slabDetail: { topN: 3 },            // the biggest N weight slabs are summed into one "x% of spend" line
+  tplPartner: { gapMult: 1.25, shareWatch: 0.5 },  // 3PL: a partner 1.25x the blended cost per unit is dear; one partner above half the spend
+  tplSite: { gapMult: 1.5 },          // a site 1.5x the blended cost per unit
+  tplRate: { spreadMult: 1.5 },       // dearest vs cheapest partner per unit: 1.5x apart is called out
+  tplVolume: { gapPts: 5 },           // a partner whose share of spend is 5+ pts above its share of units
+  tplTrend: { watchPct: 5 },          // month on month: spend or cost per unit moving this much
+  tplWh: { watchPct: 10 },            // a site whose cost per unit moved this much between its first and last billed month
 }

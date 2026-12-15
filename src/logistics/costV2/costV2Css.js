@@ -41,14 +41,6 @@ export const COST_V2_CSS = `
 .xgc-tg button{border:1px solid #d6e3db;background:#fff;border-radius:999px;font:600 11.5px var(--font);color:#5d6762;height:26px;padding:0 11px;cursor:pointer}
 .xgc-tg button.on{background:#1f5a3d;border-color:#1f5a3d;color:#fff}
 .xgc-chart{width:100%;height:auto;display:block}
-.xgc-say{background:#fff;border:1px solid #e3e9e5;border-radius:14px;padding:12px 16px;min-width:0}
-.xgc-say h4{margin:0 0 6px;font-size:10.5px;font-weight:700;color:#76807b;letter-spacing:.5px;text-transform:uppercase}
-.xgc-say p{margin:3px 0;font-size:13px;line-height:1.45;display:flex;gap:9px;align-items:flex-start}
-.xgc-say p i{width:8px;height:8px;border-radius:50%;flex:none;margin-top:5px}
-.xgc-say i.good{background:#2f7a55}.xgc-say i.bad{background:#b5483b}.xgc-say i.watch{background:#9aa5a0}
-.xgc-co{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:#5d6762;line-height:18px;min-height:36px;max-height:36px;overflow:hidden;margin:-2px 0 8px;align-content:flex-start}
-.xgc-cochip b{font-size:10px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;margin-right:6px;color:#76807b}
-.xgc-cochip b.bad{color:#b5483b}.xgc-cochip b.good{color:#2f7a55}
 .xgc-pt .xgc-gh th{text-align:center;border-bottom:1px solid #eef1ef;padding:4px 10px;color:#9aa5a0;font-size:9.5px}
 .xgc-pt{width:100%;border-collapse:collapse;font-size:13px}
 .xgc-pt th{text-align:right;font:700 10.5px var(--font);color:#76807b;letter-spacing:.4px;text-transform:uppercase;padding:8px 10px;border-bottom:1px solid #e6ebe8;white-space:nowrap}
@@ -59,7 +51,7 @@ export const COST_V2_CSS = `
 .xgc-pt .xgc-nm{font-weight:600;display:flex;align-items:center;gap:8px;min-width:0}
 .xgc-sh{display:inline-flex;align-items:center;gap:7px;justify-content:flex-end}.xgc-sh span{display:inline-block;height:6px;border-radius:3px;background:#5e9a78}
 .xgc-pth{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}.xgc-pth h3{margin:0;font-size:15.5px;letter-spacing:-.01em}.xgc-pth span{font-size:12px;color:#76807b}
-.xgc-tw{overflow-x:auto}
+.xgc-tw{overflow-x:auto;border:1px solid #e3e9e5;border-radius:12px}
 .xgc-note{font-size:12.5px;color:#76807b;background:#f4f7f5;border-radius:10px;padding:10px 14px}
 .xgc-skel{border-radius:10px;background:linear-gradient(90deg,#edf1ef,#f6f9f7,#edf1ef);background-size:200% 100%;animation:xcsk 1.3s ease-in-out infinite}
 @keyframes xcsk{to{background-position:-200% 0}}
@@ -77,18 +69,50 @@ export const COST_V2_CSS = `
 .xgc-flow .card-hoverable th{padding-left:3px!important;padding-right:3px!important;letter-spacing:0!important}
 .xgc-flow .card-hoverable td{padding-left:3px!important;padding-right:3px!important}
 .xgc-flow .card-hoverable>div:first-child>div:first-child>span:first-child{flex:none;overflow:visible!important;text-overflow:clip!important}
-.xgc-flow .recharts-bar-rectangle path{fill:#1f5a3d}
-.xgc-flow .xgc-multi .recharts-legend-item:nth-child(2) path{fill:#7fae93!important;stroke:#7fae93!important}
-.xgc-flow .xgc-multi .recharts-bar:nth-of-type(2) .recharts-bar-rectangle path{fill:#7fae93}
 .xgc-body table{font-variant-numeric:tabular-nums}
 .xgc-body>div>.kpi-card,.xgc-body .xgc-sec .kpi-card{border-radius:18px!important}
 .xgc-root{--card-pad:22px 24px}
 .xgc-flow{display:flex;flex-direction:column;gap:14px;min-width:0}.xgc-flow>*{flex:none}
+.xgc-flow .card-hoverable .overflow-x-auto{border:1px solid #e3e9e5;border-radius:12px;box-sizing:border-box}
+.xgc-flow .card-hoverable tbody td{padding-top:8px!important;padding-bottom:8px!important}
+.xgc-flow .card-hoverable tbody td:first-child{font-weight:600}
+.xgc-flow .card-hoverable table:has(th:nth-child(11)) td{white-space:normal!important}
 .xgc-flow .xgc-sechdr{margin:10px 0 0!important}
 .xgc-flow .card-hoverable{border:1px solid #e3e9e5!important;border-radius:18px!important;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)!important;height:auto!important}
 .xgc-body{padding-left:var(--gut,24px)!important}
+/* in-card "What this says" box (same look as Performance's insight box) */
+.xgc-say h3{margin:0 0 12px;font-size:16px}.xgc-say h3 span{font-size:12px;color:#76807b;font-weight:500;margin-left:8px}
+.xgc-say .xgc-ins{margin:0}
+.xgc-kpi .xgc-eye{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xgc-pt thead th{background:#f4f7f5}
+.xgc-ins{display:grid;gap:6px;background:#f4f7f5;border-radius:12px;padding:12px 14px;margin:0 0 14px;align-content:start}
+.xgc-ins.pair{min-height:96px}
+.xgc-ins .xgc-it{font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#76807b}
+.xgc-ins .xgc-il{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;line-height:1.5;color:#2b3631}
+.xgc-ins .xgc-dot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px}
+.xgc-ins .xgc-dot.good,.xgc-say i.good{background:#2f7a55}.xgc-ins .xgc-dot.bad{background:#b5483b}.xgc-ins .xgc-dot.watch{background:#9aa5a0}
+/* headers: normal case, one line (full name in the hover title), group header rows, section titles like Performance */
+.xgc-body table th,.xgc-pt th{white-space:nowrap!important;text-transform:none!important;letter-spacing:0!important;font-size:11.5px!important;font-weight:600!important}
+.xgc-pt .xgc-gh th{background:#f1f5f2;font-weight:700!important;color:#18221d!important;text-align:center;font-size:11.5px!important}
+.xgc-body tr.xgc-gh2 th{text-align:center!important;background:#f1f5f2!important;font-weight:700!important;color:#18221d!important;border-bottom:1px solid #e3e9e5;padding:5px 6px!important}
+.xgc-body table img{display:none!important}
+.xgc-flow span[aria-hidden=true]>span{background:#1f5a3d!important}
+.xgc-flow .xgc-sechdr{margin:14px 2px 0!important;gap:8px!important}
+.xgc-flow .xgc-sechdr .xgc-shl{display:none}
+.xgc-flow .xgc-sht{font-size:20px!important;font-weight:700!important;letter-spacing:-.02em!important;text-transform:none!important;color:#18221d!important}
+.xgc-flow .xgc-shn{font-size:12px!important}
+.xgc-flow .card-hoverable>div:first-child>div:first-child>span:first-child{font-size:15.5px!important;font-weight:700!important;letter-spacing:-.01em}
+@media (max-width:1439px){.xgc-root{--card-pad:18px 14px}.xgc-flow th[style*="min-width: 80px"]{width:66px!important;min-width:66px!important}.xgc-flow span[aria-hidden=true][style*="46px"]{width:14px!important}.xgc-flow span[aria-hidden=true][style*="46px"]{width:22px!important}.xgc-flow .card-hoverable table{font-size:11px}.xgc-body table th,.xgc-pt th{font-size:11px!important}.xgc-flow .card-hoverable th,.xgc-flow .card-hoverable td{padding-left:2px!important;padding-right:2px!important}}
+@media (max-width:1319px){.xgc-flow .card-hoverable table:has(th:nth-child(8)) td{white-space:normal!important}.xgc-flow .card-hoverable table{font-size:10.5px}.xgc-flow .card-hoverable th,.xgc-flow .card-hoverable td{padding-left:1px!important;padding-right:1px!important}}
 @media (max-width:1279px){.xgc-hero{grid-template-columns:minmax(0,1fr)}.xgc-kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:16px}.xgc-kpi:nth-child(4){padding-left:0;border-left:0}}
 `
 
 // Spend-type colours (B2C courier / FTL-PTL freight / 3PL warehousing) and leg colours, per the design spec.
-export const COST_COLORS = { b2c: '#1f5a3d', b2b: '#5e9a78', tpl: '#c9a86a', Forward: '#1f5a3d', Reverse: '#5e9a78', RTO: '#c9826f' }
+export const COST_COLORS = { b2c: '#1f5a3d', b2b: '#5e9a78', tpl: '#a8c9b3', Forward: '#1f5a3d', Reverse: '#5e9a78', RTO: '#a8c9b3' }
+
+// Green only on every Cost tab. Single series #1f5a3d; several series only these shades; red only for bad values.
+export const GREENS = ['#1f5a3d', '#2f7a55', '#5e9a78', '#a8c9b3', '#c4dccd']
+export const V2_SER = { blue: '#1f5a3d', orange: '#2f7a55', aqua: '#5e9a78', yellow: '#a8c9b3' }
+export const V2_MODE = { Forward: '#1f5a3d', Reverse: '#5e9a78', RTO: '#a8c9b3' }
+export const V2_OVS = { b2c: '#1f5a3d', b2b: '#5e9a78', tpl: '#a8c9b3' }
+export const V2_DRIFT = [...GREENS, ...GREENS]   // ten couriers: the second five get a dashed stroke so they stay apart

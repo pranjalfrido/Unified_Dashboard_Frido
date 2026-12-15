@@ -1,15 +1,11 @@
 import { useState } from 'react'
 import { COST_RULES } from './costInsightRules.js'
+import { niceTicks } from './costTicks.js'
 
 
 // Spend-by-month chart: stacked bars, plain bars or a line, drawn as SVG so it scales with its card.
 // Round axis steps (1, 2, 2.5, 5 × 10ⁿ) from 0 up to the first step at or above the largest value.
-function niceTicks(hi, n = 4) {
-  const raw = hi / n, mag = 10 ** Math.floor(Math.log10(raw)), step = ([1, 2, 2.5, 5, 10].find(x => x * mag >= raw) || 10) * mag
-  const out = []
-  for (let v = 0; v <= hi + step * 0.999; v += step) { out.push(+v.toFixed(10)); if (v >= hi) break }
-  return out
-}
+
 
 export function CostChart({ rows, series, mode = 'bar', fmtVal, hi = null }) {
   const W = 1000, H = 250, L = 64, R = 12, T = 22, B = 30
@@ -59,6 +55,17 @@ export function CostChart({ rows, series, mode = 'bar', fmtVal, hi = null }) {
   )
 }
 
+// Flat green fill in place of the theme's bar gradient (same props as BarGradient).
+export function FlatBar({ id, horizontal = false }) {
+  return (
+    <defs>
+      <linearGradient id={id} x1="0" y1="0" x2={horizontal ? '1' : '0'} y2={horizontal ? '0' : '1'}>
+        <stop offset="0%" stopColor="#1f5a3d" /><stop offset="100%" stopColor="#1f5a3d" />
+      </linearGradient>
+    </defs>
+  )
+}
+
 const WINDOWS = [[3, '3M'], [6, '6M'], [12, '12M'], [999, 'All']]
 
 // Headline: big number + change, context, split box on the right, KPI row (some switch the chart), chart.
@@ -94,7 +101,7 @@ export function CostHeadline({ eyebrow, value, delta, context, boxTitle, boxTota
           const toggle = () => setSel(on ? null : x.id)
           return (
             <div key={x.id} className={`xgc-kpi${on ? ' sel' : ''}`} {...(click ? { role: 'button', tabIndex: 0, 'aria-pressed': on, onClick: toggle, onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle() } } } : {})}>
-              <div className="xgc-eye">{x.label}{x.info && <span className="xgc-info" title={x.info}>i</span>}</div>
+              <div className="xgc-eye" title={x.label}>{x.label}{x.info && <span className="xgc-info" title={x.info}>i</span>}</div>
               <div className="xgc-kv">{x.value}</div>
               <div className="xgc-kf" title={x.sub}>{x.sub}</div>
             </div>
@@ -114,40 +121,46 @@ export function CostHeadline({ eyebrow, value, delta, context, boxTitle, boxTota
 }
 
 // One quiet line of labelled chips (red / green label only). In-card use reserves two lines so side-by-side cards line up.
-export function CostCallout({ lines, max = COST_RULES.calloutLines }) {
+// In-card "What this says" box, the same look as Performance's insight box. `pair` reserves the same height in side-by-side cards.
+export function CostCallout({ lines, max = COST_RULES.calloutLines, title = 'What this says', pair = false }) {
   const L = lines || []
   if (!L.length) return null
   return (
-    <div className="xgc-co" data-testid="cost-callout">
-      {L.slice(0, max).map((l, i) => <span key={i} className="xgc-cochip"><b className={l.kind}>{COST_RULES.labels[l.kind]}</b>{l.text}</span>)}
+    <div className={`xgc-ins${pair ? ' pair' : ''}`} role="note" aria-label={title} data-testid="cost-callout">
+      <div className="xgc-it">{title}</div>
+      {L.slice(0, max).map((l, i) => <div key={i} className="xgc-il"><i className={`xgc-dot ${l.kind}`} /><span>{l.text}</span></div>)}
     </div>
   )
 }
 
-export function CostSay({ title = 'What this says', lines }) {
+export function CostSay({ title = 'What this says', sub, lines }) {
   if (!lines?.length) return null
   return (
-    <div className="xgc-say" data-testid="cost-say">
-      <h4>{title}</h4>
-      {lines.map((l, i) => <p key={i}><i className={l.kind} />{l.text}</p>)}
-    </div>
+    <section className="xgc-card xgc-say" data-testid="cost-say">
+      <h3>{title}{sub && <span>{sub}</span>}</h3>
+      <div className="xgc-ins">
+        <div className="xgc-it">Highlights</div>
+        {lines.map((l, i) => <div key={i} className="xgc-il"><i className={`xgc-dot ${l.kind}`} /><span>{l.text}</span></div>)}
+      </div>
+    </section>
   )
 }
 
 // Partner table with a Total row. cols: [{key,label,render(row)}]; the first column is the name.
-export function CostPartnerTable({ title, sub, cols, rows, total, onRow, shareKey = 'share', name }) {
+export function CostPartnerTable({ title, sub, cols, rows, total, onRow, shareKey = 'share', name, callout, nameLabel = 'Partner', shareLabel = 'Share', totalLabel = 'Total' }) {
   if (!rows?.length) return null
   const maxShare = Math.max(...rows.map(r => r[shareKey] || 0), 1)
   return (
     <section className="xgc-card xgc-sec">
       <div className="xgc-pth"><h3>{title}</h3><span>{sub}</span></div>
+      {callout && <CostCallout lines={callout} />}
       <div className="xgc-tw">
         <table className="xgc-pt">
           <thead>
             {cols.some(c => c.group) && (
               <tr className="xgc-gh"><th /><th />{cols.reduce((a, c) => { const g = c.group || ''; if (a.length && a[a.length - 1].g === g) a[a.length - 1].n++; else a.push({ g, n: 1 }); return a }, []).map((g, i) => <th key={i} colSpan={g.n}>{g.g}</th>)}</tr>
             )}
-            <tr><th>Partner</th><th>Share</th>{cols.map(c => <th key={c.key} title={c.title || c.label}>{c.label}</th>)}</tr>
+            <tr><th>{nameLabel}</th><th title="Share of the total spend">{shareLabel}</th>{cols.map(c => <th key={c.key} title={c.title || c.label}>{c.label}</th>)}</tr>
           </thead>
           <tbody>
             {rows.map(r => (
@@ -158,7 +171,7 @@ export function CostPartnerTable({ title, sub, cols, rows, total, onRow, shareKe
               </tr>
             ))}
           </tbody>
-          {total && <tfoot><tr><td>Total</td><td>100%</td>{cols.map(c => <td key={c.key}>{total[c.key] ?? ''}</td>)}</tr></tfoot>}
+          {total && <tfoot><tr><td>{totalLabel}</td><td>100%</td>{cols.map(c => <td key={c.key}>{total[c.key] ?? ''}</td>)}</tr></tfoot>}
         </table>
       </div>
     </section>
