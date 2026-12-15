@@ -12010,7 +12010,7 @@ function AdsMobCatDropdown({ catOptions, subCatOptions, selCat, selSubCat, setSe
 }
 
 const ADS_KEY_MAP = { 'All': 'ads:all', 'D2C': 'ads:d2c', 'Amazon': 'ads:amazon', 'Blinkit': 'ads:blinkit', 'Zepto': 'ads:zepto', 'Instamart': 'ads:instamart', 'Flipkart': 'ads:flipkart', 'Myntra': 'ads:myntra', 'CRED': 'ads:cred' }
-function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, desktopV2 = false, chMapLive = false, adsFromCache = false, probeSnap = null, requestProbeSnap = null }) {
+function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, desktopV2 = false, chMapLive = false, adsFromCache = false, probeSnap = null, requestProbeSnap = null, probeDetailReady = false }) {
   const allowedAdsPlatforms = ADS_PLATFORMS.filter(p => !allowedTabs || allowedTabs.includes(ADS_KEY_MAP[p.id]))
   const isMob = useIsMobile()
   const ads = data.ads || {}
@@ -12505,12 +12505,14 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
     const probeSnapOk = probeFull && probeSnap && probeSnap.key === probeRk
     const probeData = !probeFull ? data : (probeSnapOk ? (probeSnap.payload || data) : null)
     const probeReady = !probeFull ? adsPnlReady : (probeSnapOk ? (probeSnap.payload ? true : adsPnlReady) : false)
+    // Overall needs every channel's cost detail: for a range with no pre-computed file that is the same pnl_detail group the P&L page reads
+    const probeOverallReady = !probeFull ? adsPnlReady : (probeSnapOk ? (probeSnap.payload ? true : probeDetailReady) : false)
     const probeNode = (
       <>
-        {!selPlatform && probeData && probeReady && adsBeWanted && !chBeReady && (
+        {!selPlatform && probeData && probeOverallReady && adsBeWanted && !chBeReady && (
           <PnLPage data={probeData} filters={filters} activeTab="all" setActiveTab={() => {}} amzChannelView="all" setAmzChannelView={() => {}}
             offlineSub="all" setOfflineSub={() => {}} d2cSubCh="all" setD2cSubCh={() => {}} summaryOnly withChannelBE
-            onChannelBE={v => { const o = { key: beKey, ...v }; if (dataMatchesRange) writeAdsBe(beKey, o); setAdsChBE(o) }} />
+            onChannelBE={v => { const o = { key: beKey, ...v }; if (dataMatchesRange && Object.values(v.channels || {}).some(x => x && x.cm1 != null)) writeAdsBe(beKey, o); setAdsChBE(o) }} />
         )}
         {adsPnlTab && probeData && probeReady && (
           <PnLPage data={probeData} filters={filters} activeTab={adsPnlTab} setActiveTab={() => {}} amzChannelView="all" setAmzChannelView={() => {}}
@@ -21673,8 +21675,10 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       const j = await loadDataFile(cur ? '/pnl-data.json' : '/pnl-data-lastmonth.json', { accept: x => !!x && x.mtdStart === start && x.mtdEnd === end }).catch(() => null)
       if (hit(j)) { c = j; if (cur) pnlCacheRef.current = j; else pnlCacheRef.lastMonth = j }
     }
+    // no pre-computed window: the live P&L detail group, requested for the range on screen (the P&L page asks for the same one)
+    if (!c) { const req = lastReqRef.current; if (req && req.start === start && req.end === end) fetchDetailPhase(req, 'pnl_detail') }
     setPnlSnap({ key: `${start}|${end}`, payload: c })
-  }, [])
+  }, [fetchDetailPhase])
   const loadLogisticsPeriod = useCallback(async (start, end) => {
     const res = await authFetch(`${API}/api/logistics`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start, end }) })
     if (!res.ok) throw new Error(`API error ${res.status}`)
@@ -22187,7 +22191,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'pnl' && pnlActiveTab === 'product-cost' && <ProductCostPage sub={urlSub2} sources={pcSources} onSub={s => goTo('pnl', 'product-cost', s)} onCtrl={setPcCtrl} />}
           {page === 'pnl' && pnlActiveTab !== 'product-cost' && data && hasPnlAccess(allowedTabs) && <PnLPage desktopV2={newShell} filtersSlot={newShell ? (() => { const pc = Object.keys(data?.catMap || {}).filter(Boolean).sort(); const sel = filters.category?.length > 0 ? filters.category : null; const psc = [...new Set(Object.keys(data?.subCatMap || {}).filter(k => !sel || sel.includes(k.split('::')[0])).map(k => k.split('::')[1]).filter(Boolean))].sort(); return (<FilterIconPopover activeCount={(filters.category?.length || 0) + (filters.subCategory?.length || 0)}><SearchableSelect multi options={pc} value={filters.category || []} onChange={v => setFilters(f => ({ ...f, category: v, subCategory: [] }))} placeholder="All Categories" /><SearchableSelect multi options={psc} value={filters.subCategory || []} onChange={v => setFilters(f => ({ ...f, subCategory: v }))} placeholder="All Sub-categories" dropdownWidth={320} /><button onClick={() => setFilters(f => ({ ...f, category: [], subCategory: [] }))} className="fclr">✕ Clear</button></FilterIconPopover>) })() : null} data={data} filters={filters} setFilters={setFilters} activeTab={pnlActiveTab} setActiveTab={setPnlActiveTab} amzChannelView={pnlAmzView} setAmzChannelView={setPnlAmzView} offlineSub={pnlOfflineSub} setOfflineSub={setPnlOfflineSub} d2cSubCh={pnlD2cSubCh} setD2cSubCh={setPnlD2cSubCh} allowedTabs={allowedTabs} loadPeriod={loadPnlPeriod} />}
           {page === 'ads' && (adsCache || data) && hasAdsAccess(allowedTabs) && (
-            <AdsTab data={adsCache ? { ...(data || {}), cred: (credIsCurrent ? data.cred : null) ?? (adsCachedMeta?.credCache?.byCategory?.length ? adsCachedMeta.credCache : null) ?? data?.cred ?? {}, chMap: data?.chMap || adsCachedChMap || {}, nOrders: data?.nOrders ?? adsCachedMeta?.nOrders ?? 0, nCusts: data?.nCusts ?? adsCachedMeta?.nCusts ?? 0, repeatCusts: data?.repeatCusts ?? adsCachedMeta?.repeatCusts ?? 0, shopify: data?.shopify || { totals: { orders: adsCachedMeta?.shopifyOrders || 0 } }, ads: { ...adsCache, byAdType: data?.ads?.byAdType || [], ...(newShell ? { campaigns: data?.ads?.campaigns || [] } : {}), nCusts: data?.ads?.nCusts, repeatCusts: data?.ads?.repeatCusts } } : data} filters={filters} selPlatform={adsSelPlatform} setSelPlatform={setAdsSelPlatform} allowedTabs={allowedTabs} desktopV2={newShell} chMapLive={!!data?.chMap} adsFromCache={!!adsCache} probeSnap={pnlSnap} requestProbeSnap={salesCacheFiles.full ? requestPnlSnap : null} />
+            <AdsTab data={adsCache ? { ...(data || {}), cred: (credIsCurrent ? data.cred : null) ?? (adsCachedMeta?.credCache?.byCategory?.length ? adsCachedMeta.credCache : null) ?? data?.cred ?? {}, chMap: data?.chMap || adsCachedChMap || {}, nOrders: data?.nOrders ?? adsCachedMeta?.nOrders ?? 0, nCusts: data?.nCusts ?? adsCachedMeta?.nCusts ?? 0, repeatCusts: data?.repeatCusts ?? adsCachedMeta?.repeatCusts ?? 0, shopify: data?.shopify || { totals: { orders: adsCachedMeta?.shopifyOrders || 0 } }, ads: { ...adsCache, byAdType: data?.ads?.byAdType || [], ...(newShell ? { campaigns: data?.ads?.campaigns || [] } : {}), nCusts: data?.ads?.nCusts, repeatCusts: data?.ads?.repeatCusts } } : data} filters={filters} selPlatform={adsSelPlatform} setSelPlatform={setAdsSelPlatform} allowedTabs={allowedTabs} desktopV2={newShell} chMapLive={!!data?.chMap} adsFromCache={!!adsCache} probeSnap={pnlSnap} requestProbeSnap={salesCacheFiles.full ? requestPnlSnap : null} probeDetailReady={rawPhases.includes('pnl_detail') || rawPhases.includes('full')} />
           )}
           </DetailPhaseContext.Provider>
           {page === 'intelligence' && (
