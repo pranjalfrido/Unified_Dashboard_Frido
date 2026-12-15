@@ -3,6 +3,8 @@
 // its own database connection (cost ledger, support tickets, …), so the connector needs no new DB access.
 // Results are cached 30 minutes per endpoint+params (small LRU, the sales payload is ~10 MB).
 import { formatValueByName, formatTsv, indianInt } from './format.js';
+import { logisticsScope, logisticsMetricsText } from './logisticsMetrics.js';
+import { salesMetricsText, customerMetricsText } from './pageMetrics.js';
 
 const DASH = process.env.DASHBOARD_URL || 'https://frido-navigator.vercel.app';
 // The dashboard's login wall (middleware.js) lets NavAI read the data endpoints with its own read-only secret in
@@ -28,7 +30,7 @@ export const ENDPOINTS = {
   'cat-daily': 'Category by day (Sales)',
   'courier-allocation': 'Logistics → Courier allocation',
   // Static pre-computed files the pages read first (served by the dashboard; hourly/daily cron). /api/logistics works at all
-  // hours (the 09:00-10:25 IST zone_by_frido gap ended 31 Oct 2026); the logistics-data-* files only cover month to date.
+  // hours (no 09:00-10:25 IST zone_by_frido failures since 2 Nov 2026); the logistics-data-* files only cover month to date.
   'inv-data-7d': 'Inventory Health pre-computed file (7-day avg sale)',
   'inv-data-15d': 'Inventory Health pre-computed file (15-day avg sale)',
   'inv-data-30d': 'Inventory Health pre-computed file (30-day avg sale)',
@@ -176,14 +178,36 @@ function verificationLine(endpoint, args) {
     : `VERIFICATION: UNVERIFIED. Start your answer with exactly "Unverified, please cross-check ${page}:" and then give the numbers.`;
 }
 
+// The page's own percentages for this payload, put at the top of every result (whatever paths were asked).
+export function pageMetricsBlock(endpoint, data, lscope, params = {}, seen) {
+  let t = '';
+  if (lscope) {
+    const cur = lscope.file ? data?.current : data;
+    const range = lscope.file ? (data?.dateRange ? `${data.dateRange.start} to ${data.dateRange.end}` : '') : (params.start ? `${params.start} to ${params.end}` : '');
+    const prevRange = data?.prevDateRange ? `${data.prevDateRange.start} to ${data.prevDateRange.end}` : '';
+    if (cur?.kpis) t = logisticsMetricsText(cur, { scope: lscope.scope, shipmentType: lscope.shipmentType, range, prevRange, previous: lscope.file ? data?.previous : null }, seen);
+    if (lscope.file) t += `\nThis file covers ONLY ${range || 'its dateRange'} (month to date ending yesterday). For any other range call endpoint "logistics" with {start,end}.`;
+  } else if (endpoint === 'bq' || endpoint === 'pnl-data' || endpoint === 'pnl-data-lastmonth') t = salesMetricsText(data, seen);
+  else if (endpoint === 'customer') t = customerMetricsText(data, seen);
+  return t ? `\n${t}\n` : '';
+}
+
 export async function runDashboardApi(args = {}, seen) {
   const endpoint = String(args.endpoint || '').replace(/^\/?api\//, '').replace(/\.json$/, '');
   if (!(endpoint in ENDPOINTS)) return { text: `Unknown endpoint "${args.endpoint}". Allowed: ${Object.keys(ENDPOINTS).join(', ')}.` };
   const params = { ...(args.params || {}) };
   for (const k of Object.keys(params)) if (BLOCKED_PARAMS.has(k)) return { text: `Parameter "${k}" is not allowed (read-only).` };
+  // Logistics scope is locked to the page: Logistics → Performance sends shipmentType 'forward' unless the user picked
+  // reverse / all; the Overview strip (scope 'overview') sends none, i.e. every direction. Never a mix of the two.
+  const lscope = logisticsScope(endpoint, args);
+  if (endpoint === 'logistics') {
+    if (lscope.scope === 'overview' || lscope.shipmentType === 'all') delete params.shipmentType;
+    else params.shipmentType = lscope.shipmentType;
+  }
   const { data, cached } = await fetchEndpoint(endpoint, params);
-  const head = `dashboard_api ${endpoint} (${ENDPOINTS[endpoint]}) · params ${JSON.stringify(params)}${cached ? ' · cached' : ''}
+  let head = `dashboard_api ${endpoint} (${ENDPOINTS[endpoint]}) · params ${JSON.stringify(params)}${cached ? ' · cached' : ''}
 ${verificationLine(endpoint, args)}`;
+  head += pageMetricsBlock(endpoint, data, lscope, params, seen);
   if (args.regular) {
     const t = regularView(data, args.regular === true ? {} : args.regular, seen);
     if (t) return { text: `${head}

@@ -189,3 +189,30 @@ gcloud run services update-traffic frido-data-connector --project frido-429506 -
 gcloud run services update-traffic frido-data-connector --project frido-429506 --region asia-south1 --to-revisions <revision from step 1>=100
 ```
 Merging to `main` does not redeploy the connector. Cloud Run changes only through the `gcloud` deploy above.
+
+---
+
+## Round 2 — canary failures on rows 121–123 (15 Dec 2026)
+
+**What the canary did.** Rows 121–123 all failed the same way: NavAI had the counts but no percentage.
+
+| Row | What NavAI did |
+|---|---|
+| 121 "last month's FASR" | Fetched delivered on 1st attempt 1,60,090 and shipments with an attempt 2,05,807, said "FASR % is not available… Let me fetch it." and ended. |
+| 122 (MTD) | Answered "I need to get the FASR percentage…" with no number. |
+| 123 "last month's RASR" | Used counts from every direction (2,48,059 shipments) instead of the page's forward set, then sent the user to the Logistics page. |
+
+**Changes**
+
+| # | Change | Where |
+|---|---|---|
+| 1 | The tool computes every page percentage. Each `dashboard_api` result for `logistics` / `logistics-data-*` now starts with a **PAGE METRICS** block. It applies the page's own formulas (the Logistics page cards, quality cards, NDR tab, courier table and TAT buckets in `src/App.jsx`) and holds: FASR, RASR, Z-RTO (% of shipments and % of RTO), RTO %, delivered %, SLA breach %, EDD breach %, cancel %, NDR %, NDR → delivered / → RTO, on-time %, 1st/multi-attempt % of delivered, 6 TAT averages, 4 bucket sets, per-courier rows, and the previous period for files. The Overview scope uses a verbatim copy of `logisticsMetrics()` from `src/overview/overviewMetrics.js` (NDR % = ndr_count ÷ attempted, NDR resolved %, all SLA-met %s, RTO/RVP TATs). It is checked against the original in a test. | `lib/logisticsMetrics.js` |
+| 1b | The same rule for other payloads where the page builds a % from counts: `bq` / `pnl-data*` get the Overview headline cancel / RTO+return / CIR / exchange / total return % (verbatim copy of `salesMetrics()`, checked by test), the Sales repeat customer rate, ASP and AOV. `customer` rates come × 100, as the page shows them. | `lib/pageMetrics.js`, wired in `lib/dashboardApi.js` |
+| 2 | **Scope locked.** `/api/logistics` is called with `shipmentType: 'forward'` unless the user asks for reverse or all. That is the Logistics page default (`lFiltersLocal`). `scope: "overview"` sends no direction (every direction), as the Overview page does. Static files: `logistics-data-forward*` is Logistics scope; `logistics-data` is Overview scope. Every block states its scope and range. | `lib/logisticsMetrics.js`, `lib/dashboardApi.js` |
+| 3 | **No promise endings.** If the model stops without a tool call and its last paragraph announces a next step ("Let me fetch", "I need to get …") or sends the user to the page, the loop runs once more with tools and a nudge. This happens at most once per question, and never after a forced final. The required "Unverified, please cross-check <page>:" prefix does not trigger it. | `lib/promiseCheck.js`, `server.js` tool loop |
+| 4 | Offline test: Nov fixture → fasr_pct 78.45 and rasr_pct 8.81, within the test set's ±1.5. It also checks RTO / delivered / cancel / EDD, both copies against the page code, the locked request params (fetch mocked), the 3 canary endings being caught, and the loop decision. | `scripts/test-logistics-metrics.mjs`, fixture `scripts/fixtures/logistics-forward-nov-2026.json` (trimmed copy of the 1 Dec file, numbers only) |
+| 5 | Knowledge: ENDPOINT_MAP Group 1 points to PAGE METRICS and the scope rule. CLAUDE.md rule 12 adds: "percentages come from the tool, never divide yourself; never end with a promise". | `knowledge/ENDPOINT_MAP.md`, `knowledge/CLAUDE.md` |
+
+**Results (offline):** `test-logistics-metrics` 27/27. All the other offline tests still pass: knowledge-sections, coverage-knowledge 62/62, pnl-headers, table-hints, number-check, tool-input, page-access, product-match, model-choice, product-metric, files. Rows 121–123 have not been re-run live; that needs the canary.
+
+**Not changed:** the `pnl` tool already returns its own %s. `return-analysis`, `inventory`, `inv-data-*` and the Ads `totals` already carry the page's %s from the server.
