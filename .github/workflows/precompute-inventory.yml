@@ -240,3 +240,34 @@ jobs:
         if: ${{ !cancelled() && steps.rollup_parity.outcome == 'failure' }}
         run: |
           echo "::error title=Inventory rollup parity failed::rollupInventory no longer matches Inventory Health's cache with unchanged inputs (see the step above for the rows). Historical Inventory numbers would drift from Health: check recent changes to api/_inventory_shared.js or scripts/generate-inv-cache.mjs."
+
+      # Day-wise Inventory Health numbers (production.inventory_daily_page) for the Historical Inventory section:
+      # rollupInventory over the partition the daily-snapshot step just wrote, with this hour's masters (read with
+      # the export's own SELECTs: cached, 0 B). The day's last run leaves its close; a day is never recomputed
+      # after it ends except by the repair step below. ~25 MB per run. After the cache commit, non-fatal, 5-min cap.
+      # Writes only that table (partition load, WRITE_TRUNCATE on that day).
+      - name: Write today's Health-numbers partition (inventory_daily_page)
+        id: daily_page
+        if: ${{ !cancelled() && steps.daily_snap.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: node scripts/inventory-daily-page.mjs --hourly
+
+      - name: Flag daily page failure
+        if: ${{ !cancelled() && steps.daily_page.outcome == 'failure' }}
+        run: |
+          echo "::error title=Daily inventory page NOT written::production.inventory_daily_page was not updated this run. The next hourly run rewrites today's partition; if this was the day's last run, the 00:00-02:59 IST repair step fills it (or run: node scripts/inventory-daily-page.mjs --repair --day <YYYY-MM-DD>)"
+
+      # Acts only at builds 00:00-02:59 IST: rewrites yesterday's page if the snapshot repair rebuilt that day or the
+      # page partition is missing; otherwise logs why it does nothing.
+      - name: Repair yesterday's Health-numbers partition if needed (inventory_daily_page)
+        id: page_repair
+        if: ${{ !cancelled() && steps.daily_repair.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: node scripts/inventory-daily-page.mjs --repair
+
+      - name: Flag daily page repair failure
+        if: ${{ !cancelled() && steps.page_repair.outcome == 'failure' }}
+        run: |
+          echo "::error title=Daily inventory page repair failed::Yesterday's partition of production.inventory_daily_page may be missing or stale. Re-run by hand: node scripts/inventory-daily-page.mjs --repair --day <YYYY-MM-DD> (add --dry-run first)"
