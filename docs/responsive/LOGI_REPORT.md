@@ -85,7 +85,7 @@ Compare images redone and all four reviewed line by line; remaining differences 
 
 Commit `44b1ac4f`. Rule-based "What this says" callouts added to the three Overview partner tables (B2C couriers, FTL/PTL transport, 3PL warehousing) and to ten FTL/PTL tab cards; thresholds in `costInsightRules.js`, computed from data, hidden when empty, inside the card, new layout only. Details and remaining differences: `LOGI_COST_NOTES.md` "Round 4".
 
-Checks: old-vs-new number parity unchanged (only the intended differences from round 3, no raw month codes); no sideways scroll at 1024/1280/1440/1920 (rail and expanded); no inner table scroll; vitest 489 pass + 1 known `pnlAccess` failure; eslint costV2 clean (page: same 9 pre-existing errors + 1 warning); build ok; only green/red colours; mobile guard `logi4` (see below). The ~55 ms slower B2C tab switch was accepted by Suraj.
+Checks: old-vs-new number parity unchanged (only the intended differences from round 3, no raw month codes); no sideways scroll at 1024/1280/1440/1920 (rail and expanded); no inner table scroll; vitest 489 pass + 1 known `pnlAccess` failure; eslint costV2 clean (page: same 9 pre-existing errors + 1 warning); build ok; only green/red colours; mobile guard `logi4`: 36 identical, none differ. The ~55 ms slower B2C tab switch was accepted by Suraj.
 
 ## 4. Item 1: Ads breakeven, lighter (commit `4ab0a1aa`)
 - The P&L snapshot generator step now also writes a small `public/ads-be-data.json` (per channel and per product breakeven, same numbers); Ads reads that instead of the full `pnl-data*.json`. No new SQL, same source. 6-hour local copy kept for Overall and added for the channel tabs. File access is P&L-people only (`api/_permissionMap.js`); the workflow step is non-fatal.
