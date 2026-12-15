@@ -163,6 +163,17 @@ jobs:
           NEON_URL: ${{ secrets.NEON_URL }}
         run: node scripts/generate-pnl-cache.mjs
 
+      # Small breakeven-only file for the Ads page (same numbers as the P&L snapshot gives). Non-fatal: without it Ads reads the snapshot itself.
+      - name: Generate Ads breakeven JSON
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          NEON_URL: ${{ secrets.NEON_URL }}
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/generate-ads-be.mjs
+
       - name: Commit and push static data files
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -184,6 +195,7 @@ jobs:
                   public/customer-data.json public/return-analysis-data.json public/oos-data.json \
                   public/logistics-data-forward-cod.json public/logistics-data-forward-prepaid.json \
                   public/logistics-data-reverse-cod.json public/logistics-data-reverse-prepaid.json
+          if [ -f public/ads-be-data.json ]; then git add public/ads-be-data.json; fi
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "chore: update static data cache"
           git push origin main

@@ -86,6 +86,7 @@ export const FILE_RULES = [
   [ /^\/pnl-data(-lastmonth)?\.json$/,        [ PNL ], 'Full P&L payload (COGS, margins, costs): P&L only. Others read sales-data*.json' ],
   [ /^\/sales-data(-lastmonth)?\.json$/,      [ 'overview', SALES, ADS, PNL ], 'Sales cut of the same query (no P&L detail): Overview, Sales, Ads read it before calling /api/bq' ],
   [ '/ads-data.json',                          [ 'overview', ADS ], 'Ads cache' ],
+  [ '/ads-be-data.json',                       [ PNL ], 'Ads breakeven results taken from the P&L snapshot (CM1-based): same people as pnl-data*.json' ],
   // The bell reads /api/alerts, which filters these two per person on the server. The raw files hold every channel.
   [ '/alerts-data.json',                       [ 'admin' ], 'Raw alerts input, read by /api/alerts (server) only' ],
   [ '/alerts-phase2.json',                     [ 'admin' ], 'Raw alerts input, read by /api/alerts (server) only' ],

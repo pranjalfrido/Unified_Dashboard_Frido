@@ -12066,7 +12066,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
   useEffect(() => {
     if (!probeNeeded || !requestProbeSnap) return
     // after the page's own numbers are on screen, when the browser is idle (the snapshot is a large file)
-    const run = () => requestProbeSnap(filters.start, filters.end)
+    const run = () => requestProbeSnap(filters.start, filters.end, ['category', 'subCategory', 'sku', 'subChannel', 'region', 'state', 'city', 'paymentType', 'channelGroup'].some(k => [].concat(filters[k] || '').join(',')))
     if (typeof requestIdleCallback === 'function') { const h = requestIdleCallback(run, { timeout: 2500 }); return () => cancelIdleCallback(h) }
     const h = setTimeout(run, 800); return () => clearTimeout(h)
   }, [probeNeeded, requestProbeSnap, filters.start, filters.end])
@@ -12387,8 +12387,10 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
   // CM1 ≤ 0 means no ROAS breaks even (any spend is a loss): Infinity.
   const adsPnlTab = ADS_PNL_TAB[selPlatform] || null
   const adsProbeKey = adsPnlTab ? `${adsPnlTab}|${filters.start}|${filters.end}` : null
-  const adsBeRoas = adsPnlTab && adsMargins?.key === adsProbeKey && adsMargins.margins
-    ? Object.fromEntries(Object.entries(adsMargins.margins).map(([sc, m]) => [sc, m.cm1 > 0 ? m.excRev / m.cm1 : Infinity]))
+  // a channel tab's per-product margins: this session's result, else the saved copy (6 h) or the one from ads-be-data.json
+  const adsMargHit = adsPnlTab ? (adsMargins?.key === adsProbeKey ? adsMargins : readAdsBe(`m|${adsProbeKey}`)) : null
+  const adsBeRoas = adsPnlTab && adsMargHit?.margins
+    ? Object.fromEntries(Object.entries(adsMargHit.margins).map(([sc, m]) => [sc, m.cm1 > 0 ? m.excRev / m.cm1 : Infinity]))
     : null
   const adsWatch = selPlatform === 'CRED' ? null : computeAdsRules({
     rows: adsProductRows, prevByProd: adsPrevByProd, beRoasByProd: adsBeRoas, unattributed: adsUnattributed, totalSpend,
@@ -12485,7 +12487,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
     const chBeReady = !!beHit
     const channelBE = {}
     AD_CHANNELS.forEach(c => { const id = PNL_ID[c.id]; const x = chBeReady ? beHit.channels?.[id] : null; channelBE[c.id] = x ? breakevenOf(x.cm1, x.cm1ExcRev) : null })
-    const tabBE = selPlatform ? (adsPnlTab && adsMargins?.key === adsProbeKey && adsMargins.margins ? sumBE(adsMargins.margins) : null) : null
+    const tabBE = selPlatform ? (adsPnlTab && adsMargHit?.margins ? sumBE(adsMargHit.margins) : null) : null
     const overallBeByProd = chBeReady ? Object.fromEntries(Object.entries(beHit.margins || {}).map(([sc, v]) => [sc, v.cm1 > 0 ? v.excRev / v.cm1 : Infinity])) : null
     const beByProd = selPlatform ? adsBeRoas : overallBeByProd
     const v2Watch = selPlatform === 'CRED' ? null : (selPlatform ? adsWatch : computeAdsRules({
@@ -12521,10 +12523,10 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
             offlineSub="all" setOfflineSub={() => {}} d2cSubCh="all" setD2cSubCh={() => {}} summaryOnly withChannelBE
             onChannelBE={v => { const o = { key: beKey, ...v }; if (dataMatchesRange && Object.values(v.channels || {}).some(x => x && x.cm1 != null)) writeAdsBe(beKey, o); setAdsChBE(o) }} />
         )}
-        {adsPnlTab && probeData && probeReady && (
+        {adsPnlTab && probeData && probeReady && !adsMargHit && (
           <PnLPage data={probeData} filters={filters} activeTab={adsPnlTab} setActiveTab={() => {}} amzChannelView="all" setAmzChannelView={() => {}}
             offlineSub="all" setOfflineSub={() => {}} d2cSubCh="all" setD2cSubCh={() => {}} summaryOnly withMargins
-            onSummary={sm => setAdsMargins({ key: adsProbeKey, margins: sm.margins })} />
+            onSummary={sm => { setAdsMargins({ key: adsProbeKey, margins: sm.margins }); if ((probeSnap?.payload || probeDetailReady) && Object.values(sm.margins || {}).some(x => x && x.cm1 != null)) writeAdsBe(`m|${adsProbeKey}`, { key: adsProbeKey, margins: sm.margins }) }} />
         )}
       </>
     )
@@ -21672,8 +21674,21 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const loadPnlPeriod = useCallback((start, end) => loadSalesPeriod(start, end, ['pnl_detail']), [loadSalesPeriod])
   // Ads breakeven reads the P&L page's own snapshot (pnl-data.json / pnl-data-lastmonth.json) when the range is one of those windows.
   const [pnlSnap, setPnlSnap] = useState(null)
-  const requestPnlSnap = useCallback(async (start, end) => {
+  const requestPnlSnap = useCallback(async (start, end, hasFilters) => {
     if (!salesCacheFilesRef.current.full) return
+    // The small breakeven file written beside the snapshot (ads-be-data.json: the same Overall and per-channel results the hidden P&L pass
+    // would give on that snapshot): for an unfiltered pre-computed window it replaces loading the snapshot altogether.
+    if (!hasFilters) {
+      const w = await loadDataFile('/ads-be-data.json', { accept: x => !!x && Array.isArray(x.windows) && x.windows.some(v => v.start === start && v.end === end) })
+        .then(f => f?.windows?.find(v => v.start === start && v.end === end) || null).catch(() => null)
+      if (w?.overall && Object.values(w.overall.channels || {}).some(x => x && x.cm1 != null)) {
+        const k0 = [start, end, ...Array(9).fill('')].join('|')
+        writeAdsBe(k0, { key: k0, ...w.overall })
+        Object.entries(w.tabs || {}).forEach(([tab, margins]) => { const k = `${tab}|${start}|${end}`; writeAdsBe(`m|${k}`, { key: k, margins }) })
+        setPnlSnap({ key: `${start}|${end}`, payload: null, beFile: true })
+        return
+      }
+    }
     const hit = c => !!c && c.mtdStart === start && c.mtdEnd === end
     let c = hit(pnlCacheRef.current) ? pnlCacheRef.current : hit(pnlCacheRef.lastMonth) ? pnlCacheRef.lastMonth : null
     if (!c) {
