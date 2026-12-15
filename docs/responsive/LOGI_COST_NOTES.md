@@ -88,3 +88,12 @@ No metric is renamed or recomputed, so nothing to update in `frido-data-connecto
 - Overview: callouts under the B2C couriers, FTL/PTL transport and 3PL warehousing partner tables (the 3PL one reuses `tplPartnerLines`).
 - FTL/PTL tab: Monthly trend, Spend by transporter, Transporter share, Spend by vehicle type, Cost per trip by vehicle, vehicle table, Lane detail, Freight type mix, Rate consistency by lane, Transporter invoices.
 - Remaining differences: Overview and FTL callouts are plain text (mockup bolds names); Overview chart/KPI chips differ as before; FTL keeps today's longer section set; the transporter-share callout compares carriers that run different vehicle mixes, so read it as a prompt to check, not a verdict.
+
+## Round 5 (callout quality)
+
+- Rate consistency (new layout): selected period, lanes with 5+ trips, P10 to P90 per trip from the bill list (`b2bSpreadV2` in `LogisticsCostPage.jsx`), rupees only; old layout keeps min to max.
+- Same-vehicle transporter comparison (`sameVehiclePair` in `costInsights.js`, fed by `b2bVehCarrierRows`) for the Transporter share card and the Overview FTL table.
+- `makeDedupe()` per tab render wraps every callout (`dd(...)` in the page); lines carry an optional `topic` for the same fact in different words.
+- "Not specified" replaces the dash for a blank vehicle type in the new desktop layout (`NOVEH`).
+- `b2b.allMonths` (full ledger months) feeds the trend series and month-on-month so a non-latest month selection no longer re-bases the other months.
+- Remaining differences are those listed in LOGI_REPORT.md section 3e.

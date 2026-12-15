@@ -87,6 +87,247 @@ Commit `44b1ac4f`. Rule-based "What this says" callouts added to the three Overv
 
 Checks: old-vs-new number parity unchanged (only the intended differences from round 3, no raw month codes); no sideways scroll at 1024/1280/1440/1920 (rail and expanded); no inner table scroll; vitest 489 pass + 1 known `pnlAccess` failure; eslint costV2 clean (page: same 9 pre-existing errors + 1 warning); build ok; only green/red colours; mobile guard `logi4`: 36 identical, none differ. The ~55 ms slower B2C tab switch was accepted by Suraj.
 
+## 3e. Round 5 (callout quality, 15 Dec)
+
+Commit `1faa8d5d`. New layout only; the old layout and phone view are unchanged.
+
+1. **Rate consistency by lane.** Selected period only; only lanes with 5+ trips; the range is the 10th to 90th percentile of the bill per trip (not min to max); callout and chart use the same rows and the subtitle says the basis ("P10 to P90 per trip · selected period · 5+ trips"). Lines are in rupees ("Hyderabad → Pune 32FT: ₹18,600 to ₹29,400 per trip across 14 trips (middle 80%)"); no % spreads anywhere on the card, tooltip or bar labels. Rules in `costInsightRules.js` (`ftlSpread`).
+2. **Transporter share.** Two transporters are compared only on the same vehicle type (carriers with 5+ trips on it; "Not specified" is never a pair); no fair pair, no line. The same rule now drives the Overview FTL/PTL table (the old line compared carrier averages across different vehicle mixes).
+3. **No repeated lines.** `makeDedupe()` in `costInsights.js`, one per tab render, applied to every callout and "What stands out" box on every Cost tab: a line is dropped if the same wording, or the same fact (a `topic` such as the cheapest/dearest 3PL partner, the 3 kg return-leg cost, or a unit-cost move), was already shown in an earlier card. The vehicle table card now says what the two charts above do not (top-3 share, single-carrier vehicle types, bills with no vehicle). The "Freight spend up x%" line was removed from the FTL headline box (the headline already shows it, the trend card gives the numbers). Trend lines now name their month ("Oct 2026 spend is up 6.6% on Sep 2026").
+4. **Blank vehicle type** reads "Not specified" in the vehicle table, vehicle charts, lane table, invoice table and callouts (new desktop layout; the phone view and old layout keep the dash).
+5. Also fixed while checking every line: the 3PL "What stands out" cost-per-unit line used the latest two months instead of the selected month; the FTL trend, transporter trend and headline used only the selected month's ledger total when a month other than the newest was picked (Oct bar read ₹75.54 L under a Sep selection, now ₹84.73 L); the Overview B2C "cheapest per kg" no longer compares heavy-parcel couriers (Safexpress) with parcel couriers; invoice callout city names are title-cased; the lane callout no longer quotes a min-to-max range (the table shows Min/Max) or a row-level single-carrier share that disagreed with the headline's lane-level one.
+
+Checks: numbers old vs new identical apart from the intended differences (same list as round 3); no sideways scroll at 1024/1280/1440/1920 (rail and expanded) and no inner table scroll at 1280/1440; vitest 494 pass + the 1 known `pnlAccess` failure (5 new tests in `costInsights.test.js`); eslint costV2 clean, page unchanged (9 pre-existing errors + 1 warning); build ok; green/red only; mobile guard `logi5`: 36 identical, none differ.
+
+### Every callout, verbatim (Oct 2026 and Sep 2026)
+
+Read straight from the rendered page (new layout, admin, static data). "Hidden" means the rules produced no line, so no box is drawn.
+
+#### Overview
+
+**What stands out**
+
+- Oct 2026: B2C courier is 64.8% of total logistics cost (₹2.66 Cr).
+- Oct 2026: Total cost is down 3.3% on Sep 2026.
+- Oct 2026: Logistics cost is 9.28% of shipment value.
+- Sep 2026: B2C courier is 67.6% of total logistics cost (₹2.87 Cr).
+- Sep 2026: Total cost is up 1.0% on Aug 2026.
+- Sep 2026: Logistics cost is 8.28% of shipment value.
+
+**B2C courier partners**
+
+- Oct 2026: Bluedart takes 56.9% of B2C spend at ₹96 per shipment and ₹43.57 per kg.
+- Oct 2026: Safexpress costs ₹1,937 per shipment (heavy parcels): 17% of spend for 1% of shipments.
+- Oct 2026: Shadowfax is the cheapest per kg at ₹28.18; Delhivery the dearest at ₹52.49.
+- Sep 2026: Bluedart takes 47.6% of B2C spend at ₹84 per shipment and ₹47.43 per kg.
+- Sep 2026: Safexpress costs ₹1,989 per shipment (heavy parcels): 12% of spend for 1% of shipments.
+- Sep 2026: ElasticRun is the cheapest per kg at ₹25.51; Bluedart the dearest at ₹47.43.
+
+**FTL/PTL transport partners**
+
+- Oct 2026: Jopadevi carries 60.6% of freight spend over 301 trips (₹17,072 per trip).
+- Oct 2026: On PICKUP trips, Jopadevi costs ₹12,313 per trip against ₹6,849 for VS Transport (1.8x).
+- Oct 2026: 17 trips (₹9.19 L) are invoiced but not yet priced.
+- Sep 2026: Jopadevi carries 61.9% of freight spend over 294 trips (₹16,728 per trip).
+- Sep 2026: On 32FT trips, Delhivery Freight Service costs ₹66,120 per trip against ₹29,806 for Reliable (2.2x).
+
+**3PL warehousing partners**
+
+- Oct 2026: Hexalog carries 62.6% of the warehousing bill.
+- Oct 2026: Hexalog is the cheapest per unit at ₹20.5.
+- Oct 2026: Beyond Sqfeet costs ₹39.5 per unit, 1.6x the blended ₹24.4.
+- Sep 2026: Hexalog carries 66.6% of the warehousing bill.
+- Sep 2026: Hexalog is the cheapest per unit at ₹17.2.
+- Sep 2026: Aaj SCM costs ₹43.3 per unit, 2.1x the blended ₹20.2.
+
+#### FTL/PTL
+
+**What stands out**
+
+- Oct 2026: Jopadevi carries 60.6% of freight spend.
+- Oct 2026: 57.6% of spend sits on lanes with a single carrier.
+- Sep 2026: Jopadevi carries 61.9% of freight spend.
+- Sep 2026: 48.4% of spend sits on lanes with a single carrier.
+
+**Freight spend and cost per trip**
+
+- Oct 2026: Oct 2026 spend is up 6.6% on Sep 2026 (₹79.49 L to ₹84.73 L).
+- Oct 2026: Jun 2026 was the peak at ₹84.74 L.
+- Sep 2026: Oct 2026 spend is up 6.6% on Sep 2026 (₹79.49 L to ₹84.73 L).
+- Sep 2026: Jun 2026 was the peak at ₹84.74 L.
+
+**Spend by transporter**
+
+- Oct 2026: Reliable spend is up ₹6.22 L in Oct 2026 on Sep 2026 (₹6.84 L to ₹13.06 L).
+- Oct 2026: Delhivery Freight Service raised no invoice in Oct 2026.
+- Sep 2026: Reliable spend is up ₹6.22 L in Oct 2026 on Sep 2026 (₹6.84 L to ₹13.06 L).
+- Sep 2026: Delhivery Freight Service raised no invoice in Oct 2026.
+
+**Transporter share**
+
+- Oct 2026: On PICKUP trips, Jopadevi costs ₹12,313 per trip against ₹6,849 for VS Transport (1.8x).
+- Sep 2026: On 32FT trips, Delhivery Freight Service costs ₹66,120 per trip against ₹29,806 for Reliable (2.2x).
+
+**Spend by vehicle type**
+
+- Oct 2026: PICKUP is the biggest spend: ₹19.90 L (26.3% of freight) over 178 trips.
+- Sep 2026: 32FT is the biggest spend: ₹25.53 L (32.1% of freight) over 50 trips.
+
+**Cost per trip by vehicle**
+
+- Oct 2026: 32FT costs ₹32,756 per trip, 2.3x the blended ₹14,200.
+- Oct 2026: TATA ACE runs the cheapest trips at ₹4,867.
+- Sep 2026: 32FT costs ₹51,058 per trip, 3.4x the blended ₹14,942.
+- Sep 2026: 10MT runs the cheapest trips at ₹4,819.
+
+**Vehicle type table**
+
+- Oct 2026: The 3 biggest vehicle types carry 71% of freight spend (PICKUP, 20FT, 32FT).
+- Oct 2026: 3 of 10 vehicle types are run by a single transporter, so no like-for-like rate check is possible.
+- Oct 2026: 12 trips (₹77.90 K) have no vehicle type on the bill.
+- Sep 2026: The 3 biggest vehicle types carry 70% of freight spend (32FT, PICKUP, 20FT).
+- Sep 2026: 5 of 10 vehicle types are run by a single transporter, so no like-for-like rate check is possible.
+- Sep 2026: 110 trips (₹7.67 L) have no vehicle type on the bill.
+
+**Lane detail**
+
+- Oct 2026: The 3 biggest lane and vehicle rows carry 19% of spend (Vapi → Pune PICKUP, Pune → Bangalore 20FT, Hyderabad → Pune 32FT).
+- Sep 2026: The 3 biggest lane and vehicle rows carry 23% of spend (Delhi NCR → Delhi NCR 14FT, Pune → Mumbai (vehicle not specified), Hyderabad → Pune 32FT).
+
+**Freight type mix**
+
+- Oct 2026: Full-truck trips are 97.0% of freight spend (489 trips).
+- Oct 2026: FTL/PTL trips cost ₹5,340 each against ₹14,979 for FTL (36% of an FTL trip).
+- Sep 2026: Full-truck trips are 96.3% of freight spend (479 trips).
+- Sep 2026: FTL/PTL trips cost ₹5,540 each against ₹15,982 for FTL (35% of an FTL trip).
+
+**Rate consistency by lane**
+
+- Oct 2026: Hyderabad → Pune 32FT: ₹18,600 to ₹29,400 per trip across 14 trips (middle 80%).
+- Oct 2026: 5 of 12 lanes with 5+ trips bill their dearer trips at 1.5x or more their cheaper trips: check the rate card.
+- Sep 2026: (hidden: no lines for this month)
+
+**Transporter invoices**
+
+- Oct 2026: 500 bills listed, ₹74.10 L in all.
+- Oct 2026: The largest is ₹1.05 L (Reliable, Gurgaon to Bangalore).
+- Oct 2026: Jopadevi accounts for 69% of the value of the bills listed.
+- Sep 2026: (hidden: no lines for this month)
+
+#### B2C
+
+**What stands out (legs and rate drift)**
+
+- Oct 2026: Reverse and RTO legs are 10.4% of freight, under the 12% watch line.
+- Oct 2026: A Reverse leg costs ₹165.24, 1.5x a forward leg.
+- Oct 2026: Bluedart B2B cost per kg is up 35.5% since its first month (₹21.77 to ₹29.51).
+- Oct 2026: Shadowfax cost per kg is down 64.3% since its first month.
+- Sep 2026: Reverse and RTO legs are 17.0% of freight (₹48.70 L).
+- Sep 2026: A RTO leg costs ₹169.53, 1.6x a forward leg.
+- Sep 2026: Bluedart B2B cost per kg is up 35.5% since its first month (₹21.77 to ₹29.51).
+- Sep 2026: Shadowfax cost per kg is down 64.3% since its first month.
+
+**Freight spend and unit cost**
+
+- Oct 2026: Aug 2026 was the peak at ₹3.05 Cr; Oct 2026 is 13.0% below it.
+- Oct 2026: Cost per shipment fell 9.8% from May 2026 (₹126.01) to Oct 2026 (₹113.62).
+- Sep 2026: Aug 2026 was the peak at ₹3.05 Cr; Oct 2026 is 13.0% below it.
+- Sep 2026: Cost per shipment fell 9.8% from May 2026 (₹126.01) to Oct 2026 (₹113.62).
+
+**Courier detail**
+
+- Oct 2026: Shadowfax bills 49.2% of parcels in a heavier slab than declared (limit 30%).
+- Oct 2026: Swift bills 42.2% of parcels in a heavier slab than declared (limit 30%).
+- Oct 2026: Shadowfax is the cheapest per kg at ₹28.18; Delhivery is the dearest at ₹52.49.
+- Sep 2026: ElasticRun bills 31.5% of parcels in a heavier slab than declared (limit 30%).
+- Sep 2026: Shadowfax over-weight is 26.7%, 13.4 pts above the blended 13.3%.
+- Sep 2026: ElasticRun is the cheapest per kg at ₹25.51; Bluedart is the dearest at ₹47.43.
+
+**Weight slab detail**
+
+- Oct 2026: The 3 biggest slabs (2 kg, 0.5 kg, 1 kg) are 45% of spend (₹1.19 Cr).
+- Oct 2026: On the 3 kg slab a return leg costs ₹160 against ₹114 forward (1.4x).
+- Sep 2026: The 3 biggest slabs (0.5 kg, 2 kg, 1 kg) are 50% of spend (₹1.43 Cr).
+- Sep 2026: On the 3 kg slab a return leg costs ₹157 against ₹115 forward (1.4x).
+
+**Cost by zone**
+
+- Oct 2026: Zone D takes 49.5% of the spend.
+- Oct 2026: Zone A is the cheapest at ₹88.15 per parcel.
+- Sep 2026: Zone D takes 53.4% of the spend.
+- Sep 2026: Zone E costs ₹139.40 per parcel, 1.3x the blended ₹104.18.
+- Sep 2026: Zone A is the cheapest at ₹75.95 per parcel.
+
+**Weight slab rate**
+
+- Oct 2026: The 0.5 kg slab costs ₹97.99 per kg, 3.0x the blended ₹32.49.
+- Oct 2026: The 2 kg slab is the biggest spend: ₹45.71 L (17.2% of the table).
+- Sep 2026: The 0.5 kg slab costs ₹94.70 per kg, 2.7x the blended ₹35.04.
+- Sep 2026: The 0.5 kg slab is the biggest spend: ₹56.93 L (19.9% of the table).
+
+**Category detail**
+
+- Oct 2026: Mixed Shipments costs ₹168.19 per forward parcel, 1.6x the blended ₹106.02.
+- Oct 2026: Orthotics is the biggest spend at ₹52.98 L.
+- Oct 2026: Cushions parcels are billed in a heavier slab than the product weight earns on 36.6% of checked parcels.
+- Sep 2026: Mixed Shipments costs ₹158.66 per forward parcel, 1.6x the blended ₹97.13.
+- Sep 2026: Footwear is the biggest spend at ₹58.14 L.
+- Sep 2026: Pillows parcels are billed in a heavier slab than the product weight earns on 32.6% of checked parcels.
+
+**Like-for-like**
+
+- Oct 2026: Safexpress costs ₹1,426 more per parcel than Urbanbolt, the cheapest on the same lanes (₹1,460.33 against ₹34.31).
+- Sep 2026: Safexpress costs ₹1,426 more per parcel than Urbanbolt, the cheapest on the same lanes (₹1,460.33 against ₹34.31).
+
+#### 3PL
+
+**What stands out**
+
+- Oct 2026: Cost per unit is up 20.8% on Sep 2026 (₹20.2 to ₹24.4).
+- Oct 2026: Hexalog is the cheapest per unit at ₹20.5; Beyond Sqfeet the dearest at ₹39.5.
+- Sep 2026: Cost per unit is down 2.8% on Aug 2026 (₹20.8 to ₹20.2).
+- Sep 2026: Hexalog is the cheapest per unit at ₹17.2; Aaj SCM the dearest at ₹43.3.
+
+**3PL warehousing partners**
+
+- Oct 2026: Hexalog carries 62.6% of the warehousing bill.
+- Sep 2026: Hexalog carries 66.6% of the warehousing bill.
+
+**Monthly trend**
+
+- Oct 2026: Oct 2026 spend is up 3.5% on Sep 2026 (₹57.77 L to ₹59.79 L).
+- Sep 2026: Oct 2026 spend is up 3.5% on Sep 2026 (₹57.77 L to ₹59.79 L).
+- Sep 2026: Oct 2026 cost per unit is up 20.8% on Sep 2026 (₹20.2 to ₹24.4).
+
+**Warehouse detail**
+
+- Oct 2026: Hexalog_GGN2 is the cheapest site at ₹18.5 per unit.
+- Oct 2026: Losung_Chennai costs ₹309.0 per unit, 12.7x the blended ₹24.4.
+- Sep 2026: Hexalog_GGN2 is the cheapest site at ₹15.3 per unit.
+- Sep 2026: Gurgaon_Hexalog costs ₹767.3 per unit, 38.0x the blended ₹20.2.
+
+**Spend vs volume**
+
+- Oct 2026: No partner takes 5+ points more of spend than of units.
+- Sep 2026: Aaj SCM takes 9.5% of spend for 4.4% of units.
+
+**Warehouse trend**
+
+- Oct 2026: Losung_Hyderabad cost per unit is down 95.5% from Apr 2026 (₹492.3) to Oct 2026 (₹22.4).
+- Sep 2026: Gurgaon_Hexalog cost per unit is up 2730.0% from Apr 2026 (₹27.1) to Sep 2026 (₹767.3).
+- Sep 2026: Losung_Hyderabad cost per unit is down 95.5% from Apr 2026 (₹492.3) to Oct 2026 (₹22.4).
+
+
+### Lines that still look odd (for Suraj)
+
+- **Sep 2026 and older: Rate consistency and Transporter invoices are empty.** The page holds the latest 500 bills only (all Oct), so no per-trip percentile can be computed for another month and the card shows its "no lane has 5+ billed trips" note. A real fix needs per-lane P10/P90 added to the existing lane query (new SQL, not done under the no-new-queries rule): see Questions.
+- **Trend callouts describe the chart's own window (latest months), not the selected month.** With Sep selected, "Freight spend and cost per trip", "Spend by transporter", 3PL "Monthly trend", and the B2C "Freight spend and unit cost" lines still talk about Oct vs Sep / Aug peak. Each line now names its months, but the page month and the trend month differ in a Sep view.
+- **3PL site outliers:** Losung_Chennai ₹309.0 per unit (12.7x, Oct) and Gurgaon_Hexalog ₹767.3 per unit (38.0x) with "+2730%" in the warehouse trend (Sep). Arithmetically right, but a site with almost no units in the month; looks like a volume-matching gap in the data, not a real rate.
+- **B2C like-for-like** reads identically in Oct and Sep ("Safexpress costs ₹1,426 more per parcel than Urbanbolt … ₹1,460.33 against ₹34.31"): the cell is not month-specific, or the two couriers share one month of data. Worth a look at the underlying cell.
+- **B2C rate drift** ("Shadowfax cost per kg is down 64.3% since its first month", "Bluedart B2B … up 35.5%") is the same in both months by design (first to latest month overall); the Shadowfax fall looks too large to be a rate change.
+- **Rate consistency lane names** come from the bill's origin/destination cities (e.g. "Gurgaon → Bangalore"), while Lane detail uses the ledger's grouped lanes ("Delhi NCR → …"), so a lane can be named differently in the two cards.
+- **Courier "Bluedart B2B"** is a courier name in the data, not a wording error.
+
 ## 4. Item 1: Ads breakeven, lighter (commit `4ab0a1aa`)
 - The P&L snapshot generator step now also writes a small `public/ads-be-data.json` (per channel and per product breakeven, same numbers); Ads reads that instead of the full `pnl-data*.json`. No new SQL, same source. 6-hour local copy kept for Overall and added for the channel tabs. File access is P&L-people only (`api/_permissionMap.js`); the workflow step is non-fatal.
 - F5 table re-run: Ads text on Overall and all 6 channel tabs, both windows (Dec MTD, Nov Last Month): **0 differing lines** vs the old path; D2C breakeven 3.74x (Dec) / 3.79x (Nov), still equal to P&L on every channel.
@@ -103,6 +344,8 @@ Checks: old-vs-new number parity unchanged (only the intended differences from r
 1. Old layout: ₹75.54 L on FTL/PTL stays until release, as instructed (replaced at release).
 2. The "What to act on" wording for RTO reasons is generic text in `perfInsightRules.js`; edit it if ops wants different advice.
 3. Not verifiable locally, on the release checklist: Last Month and a geo filter on Performance, the live Cost path and header reload, Courier Allocation, CN Received, the Ads breakeven workflow step.
+
+4. Rate consistency by lane for months other than the newest needs P10/P90 per lane and vehicle from the database. It would be one addition to the existing lane query in `api/logistics-cost.js` (`percentile_cont(0.1/0.9)` over the per-trip bills, grouped by month, lane, vehicle). That is new SQL, so I did not touch it. Say yes and I add it; until then the card is empty for every month except the one the 500 latest bills cover.
 
 ## 8. NavAI
 No metric was added, renamed or recalculated, so no NavAI change. (CLAUDE.md rule: nothing to redeploy; merging to main does not redeploy the connector anyway.)
