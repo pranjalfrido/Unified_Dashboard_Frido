@@ -26,4 +26,13 @@ export const COST_RULES = {
   tplVolume: { gapPts: 5 },           // a partner whose share of spend is 5+ pts above its share of units
   tplTrend: { watchPct: 5 },          // month on month: spend or cost per unit moving this much
   tplWh: { watchPct: 10 },            // a site whose cost per unit moved this much between its first and last billed month
+  // Overview partner tables and the FTL/PTL tab's own sections.
+  ovB2c: { heavyMult: 3 },            // a courier whose cost per shipment is 3x the blended figure (heavy / B2B-style parcels)
+  ovFtl: { gapPct: 25, minTrips: 20 },// a transporter 25%+ dearer per trip than the largest one, with at least 20 trips
+  ftlTrend: { watchPct: 5 },          // month on month: spend or cost per trip moving this much
+  ftlVehicle: { gapMult: 1.5, minTrips: 10 }, // a vehicle type 1.5x the blended cost per trip (10+ trips)
+  ftlLane: { top: 3, spreadMult: 2, minTrips: 8 }, // top-3 lane + vehicle share; cheapest vs dearest trip 2x apart
+  ftlType: { gapMult: 1.25 },         // PTL trips 1.25x (or more) the cost of an FTL trip are called out
+  ftlSpread: { watchPct: 100 },       // a lane where the dearest trip costs 100%+ more than the cheapest
+  ftlInvoice: { topN: 1 },            // the biggest bill in the list is named
 }

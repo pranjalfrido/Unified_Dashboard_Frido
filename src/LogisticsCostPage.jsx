@@ -14,7 +14,7 @@ import Cost3plMobile from './logistics/mobile/Cost3plMobile.jsx'
 import { COST_V2_CSS, COST_COLORS, V2_SER, V2_MODE, V2_OVS, V2_DRIFT } from './logistics/costV2/costV2Css.js'
 import { PNL_V2_CSS } from './pnl/desktop/PnLFrameV2.jsx'
 import { COST_RULES } from './logistics/costV2/costInsightRules.js'
-import { trendLines, slabDetailLines, recoverLines, tplPartnerLines, tplSiteLines, tplTrendLines, tplRateLines, tplVolumeLines, tplWhTrendLines, courierLines, slabLines, zoneLines, legLines, driftLines, categoryLines, lflLines, overviewLines, freightLines, tplLines } from './logistics/costV2/costInsights.js'
+import { ovB2cLines, ovFtlLines, ftlTrendLines, ftlTransTrendLines, ftlRateLines, ftlVehicleLines, ftlLaneLines, ftlTypeLines, ftlSpreadLines, ftlInvoiceLines, trendLines, slabDetailLines, recoverLines, tplPartnerLines, tplSiteLines, tplTrendLines, tplRateLines, tplVolumeLines, tplWhTrendLines, courierLines, slabLines, zoneLines, legLines, driftLines, categoryLines, lflLines, overviewLines, freightLines, tplLines } from './logistics/costV2/costInsights.js'
 import { niceTicks } from './logistics/costV2/costTicks.js'
 import { FlatBar, CostHeadline, CostSay, CostCallout, CostPartnerTable, CostSkeleton, CostError, CostStrip } from './logistics/costV2/CostV2Bits.jsx'
 import { authFetch } from './authFetch.js'
@@ -4535,7 +4535,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             collapsed={secHid['ov-b2c-cards']} onToggle={() => toggleSec('ov-b2c-cards')} />
         })()}
         {v2on && !secHid['ov-b2c-cards'] && (
-          <CostPartnerTable title="B2C courier partners" sub={`${overviewB2cCards.length} partners · ${fmt(overall.b2cCost)}`}
+          <CostPartnerTable title="B2C courier partners" sub={`${overviewB2cCards.length} partners · ${fmt(overall.b2cCost)}`} callout={ovB2cLines(overviewB2cCards)}
             rows={overviewB2cCards} onRow={r => openPartner('b2c', 'couriers', r.key)}
             cols={[
               { key: 'cost', group: 'Volume', label: 'Cost', render: r => fmt(r.cost) },
@@ -4583,7 +4583,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             collapsed={secHid['ov-b2b-cards']} onToggle={() => toggleSec('ov-b2b-cards')} />
         })()}
         {v2on && !secHid['ov-b2b-cards'] && (
-          <CostPartnerTable title="FTL/PTL transport partners" sub={`${overviewB2bCards.length} partners · ${fmt(overall.b2bCost)}${b2bUnpriced.cost > 0 ? ' · incl. not yet priced' : ''}`}
+          <CostPartnerTable title="FTL/PTL transport partners" callout={ovFtlLines(b2bPartnerRows)} sub={`${overviewB2bCards.length} partners · ${fmt(overall.b2bCost)}${b2bUnpriced.cost > 0 ? ' · incl. not yet priced' : ''}`}
             rows={b2bPartnerRows} name={r => (r.unpriced ? `Not yet priced · ${fmtN(r.trips)} trips` : r.key)} onRow={r => (r.unpriced ? null : openPartner('b2b', 'transporters', r.key))}
             cols={[
               { key: 'cost', group: 'Volume', label: 'Cost', render: r => fmt(r.cost) },
@@ -4687,7 +4687,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               const costK = tpl.partners.reduce((s, p) => s + (p.weight_kg > 0 ? p.cost : 0), 0)
               const tm = tpl.totals?.months
               return (
-                <CostPartnerTable title="3PL warehousing partners" sub={`${rowsT.length} partners · ${fmtN(overall.tplSites)} sites · ${fmt(overall.tplCost)}`}
+                <CostPartnerTable title="3PL warehousing partners" callout={tplPartnerLines({ cost: overall.tplCost }, tpl.partners)} sub={`${rowsT.length} partners · ${fmtN(overall.tplSites)} sites · ${fmt(overall.tplCost)}`}
                   rows={rowsT} onRow={r => openPartner('tpl', 'tplPartners', r.key)}
                   cols={[
                     { key: 'cost', group: 'Volume', label: 'Cost', render: r => fmt(r.cost) },
@@ -4930,6 +4930,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             </div>
             )
           }>
+        {v2on && <CostCallout lines={ftlTrendLines(b2bTrendWindow)} />}
           <div style={{ height: 210, marginTop: isMobile ? 20 : 0 }}>
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={b2bTrendWindow} margin={{ top: 12, right: isMobile ? -28 : 14, left: isMobile ? -4 : 4, bottom: 4 }}>
@@ -5013,6 +5014,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(360px,1fr))', gap: 14 , ...(secHid['ftl-transporters'] ? { display: 'none' } : {}) }}>
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Spend by transporter"
             note="a gap means no invoice was raised that period">
+            {v2on && <CostCallout pair lines={ftlTransTrendLines(b2bTransTrendRows, b2bTransKeys)} />}
             <div style={{ flex: 1, minHeight: 210 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={b2bTransTrendRows} margin={{ top: 10, right: 14, left: 4, bottom: 4 }}>
@@ -5037,6 +5039,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
 
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Transporter share"
             note="spend, unit cost and share of the freight book">
+            {v2on && <CostCallout pair lines={ftlRateLines(b2bPartnerRows)} />}
             <DataTable
               columns={[
                 { key: 'key', label: 'Transporter' },
@@ -5061,6 +5064,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(360px,1fr))', gap: 14 , ...(secHid['ftl-vehicles'] ? { display: 'none' } : {}) }}>
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Spend by vehicle type"
             note="total freight per vehicle">
+            {v2on && <CostCallout pair lines={ftlVehicleLines(b2bVehicleRows, 'spend')} />}
             <div style={{ flex: 1, minHeight: 210 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={b2bVehicleRows} margin={{ top: 10, right: 14, left: 4, bottom: 4 }}>
@@ -5097,6 +5101,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
 
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Cost per trip by vehicle"
             note="the comparable unit rate — total spend only reflects how often it was used">
+            {v2on && <CostCallout pair lines={ftlVehicleLines(b2bVehicleRows, 'rate')} />}
             <div style={{ flex: 1, minHeight: 210 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={b2bVehicleRows} layout="vertical"
@@ -5133,6 +5138,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
 
         <div style={{ marginTop: 14 , ...(secHid['ftl-vehicles'] ? { display: 'none' } : {}) }}>
           <Card>
+            {v2on && <CostCallout lines={ftlVehicleLines(b2bVehicleRows)} />}
             <DataTable
               columns={[
                 { key: 'vehicle', label: 'Vehicle' },
@@ -5151,6 +5157,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         <SectionHdr title="Lane Detail" note="one row per lane and vehicle size — the grain a freight rate is quoted at" collapsed={secHid['ftl-lanes']} onToggle={() => toggleSec('ftl-lanes')} />
         <div style={{ marginTop: 14 , ...(secHid['ftl-lanes'] ? { display: 'none' } : {}) }}>
           <Card>
+            {v2on && <CostCallout lines={ftlLaneLines(b2bLaneVehRows)} />}
             <DataTable
               columns={[
                 { key: 'lane', label: 'Lane' },
@@ -5178,6 +5185,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               are what a reader actually needs for those two. */}
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Freight type mix"
             note="share of total freight spend">
+            {v2on && <CostCallout pair lines={ftlTypeLines(b2bTypeRows)} />}
             {/* flex:1, not a fixed 168px. This card shares an auto-fit grid row with Rate
                 consistency by lane, which sizes to its row count — so the card grows but a
                 fixed-height chart left the donut stranded at the top with dead space under
@@ -5241,6 +5249,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               one repeated two hundred times. */}
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Rate consistency by lane"
             note="cheapest to dearest trip on the same lane and vehicle · all periods · min 8 trips">
+            {v2on && <CostCallout pair lines={ftlSpreadLines(b2bSpreadRows)} />}
             {b2bSpreadRows.length ? (
               <>
                 {/* Height follows the row count: 8 lanes in a fixed 200px left ~25px a
@@ -5321,6 +5330,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         {/* The raw invoice table, moved here from the B2C tab where it didn't belong. */}
         <SectionHdr title="Transporter Invoices" note="most recent 500 bills" collapsed={secHid['ftl-invoices']} onToggle={() => toggleSec('ftl-invoices')} />
         <Card style={secHid['ftl-invoices'] ? { display: 'none' } : undefined}>
+          {v2on && <CostCallout lines={ftlInvoiceLines(b2bRows)} />}
           {b2bRows && b2bRows.length ? (
             <DataTable
               columns={[

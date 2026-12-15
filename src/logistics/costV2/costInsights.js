@@ -247,3 +247,133 @@ export function recoverLines(rows, totals) {
   if (totals.unexp > 0) out.push(L('watch', `${fmt(totals.unexp)} of rate variance is shown separately; it is not invoiceable.`))
   return cut(out)
 }
+
+// ── Overview partner tables ──
+export function ovB2cLines(rows) {
+  const r = (rows || []).filter(x => x.cost > 0 && x.shipments > 0)
+  if (!r.length) return []
+  const tc = r.reduce((s, x) => s + x.cost, 0), tn = r.reduce((s, x) => s + x.shipments, 0), blend = tc / tn
+  const out = [], top = [...r].sort((a, b) => b.cost - a.cost)[0]
+  out.push(L('watch', `${top.key} takes ${pct(top.cost / tc * 100)} of B2C spend at ${rs(top.avgCost)} per shipment${top.cpk ? ` and ${rs(top.cpk, 2)} per kg` : ''}.`))
+  const heavy = r.filter(x => x.avgCost >= blend * R.ovB2c.heavyMult).sort((a, b) => b.cost - a.cost)[0]
+  if (heavy) out.push(L('bad', `${heavy.key} costs ${rs(heavy.avgCost)} per shipment (heavy parcels): ${pct(heavy.cost / tc * 100, 0)} of spend for ${pct(heavy.shipments / tn * 100, 0)} of shipments.`))
+  const big = r.filter(x => x.cost / tc >= R.minShare && x.cpk > 0)
+  if (big.length > 1) {
+    const lo = big.reduce((a, b) => (b.cpk < a.cpk ? b : a)), hi = big.reduce((a, b) => (b.cpk > a.cpk ? b : a))
+    out.push(L('good', `${lo.key} is the cheapest per kg at ${rs(lo.cpk, 2)}; ${hi.key} the dearest at ${rs(hi.cpk, 2)}.`))
+  }
+  return cut(out)
+}
+
+export function ovFtlLines(rows) {
+  const priced = (rows || []).filter(x => !x.unpriced && x.cost > 0)
+  if (!priced.length) return []
+  const out = [], top = [...priced].sort((a, b) => b.cost - a.cost)[0]
+  out.push(L(top.share >= R.freight.topShareWatch * 100 ? 'bad' : 'watch', `${top.key} carries ${pct(top.share)} of freight spend over ${top.trips} trips (${rs(top.avgCost)} per trip).`))
+  const dear = priced.filter(x => x !== top && x.trips >= R.ovFtl.minTrips && top.avgCost > 0 && (x.avgCost / top.avgCost - 1) * 100 >= R.ovFtl.gapPct).sort((a, b) => b.avgCost - a.avgCost)[0]
+  if (dear) out.push(L('bad', `${dear.key}'s ${dear.trips} trips cost ${rs(dear.avgCost)} each, ${pct((dear.avgCost / top.avgCost - 1) * 100, 0)} more than ${top.key}'s.`))
+  const cheap = priced.filter(x => x.trips >= R.ovFtl.minTrips).sort((a, b) => a.avgCost - b.avgCost)[0]
+  if (cheap) out.push(L('good', `${cheap.key} runs the cheapest trips at ${rs(cheap.avgCost)}.`))
+  const un = (rows || []).find(x => x.unpriced)
+  if (un && un.cost > 0) out.push(L('watch', `${un.trips} trips (${fmt(un.cost)}) are invoiced but not yet priced.`))
+  return cut(out)
+}
+
+// ── FTL/PTL tab sections ──
+export function ftlTrendLines(rows) {
+  const r = (rows || []).filter(x => x.billed > 0)
+  if (r.length < 2) return []
+  const a = r[r.length - 2], b = r[r.length - 1], out = []
+  const dc = (b.billed - a.billed) / a.billed * 100
+  out.push(L(Math.abs(dc) < R.ftlTrend.watchPct ? 'watch' : dc > 0 ? 'bad' : 'good', `Spend is ${Math.abs(dc) < 0.05 ? 'flat' : (dc > 0 ? 'up ' : 'down ') + pct(Math.abs(dc))} on ${a.month} (${fmt(a.billed)} to ${fmt(b.billed)}).`))
+  if (a.perTrip > 0 && b.perTrip > 0) {
+    const dt = (b.perTrip - a.perTrip) / a.perTrip * 100
+    if (Math.abs(dt) >= R.ftlTrend.watchPct) out.push(L(dt > 0 ? 'bad' : 'good', `Cost per trip is ${dt > 0 ? 'up' : 'down'} ${pct(Math.abs(dt))} (${rs(a.perTrip)} to ${rs(b.perTrip)}).`))
+  }
+  const peak = r.reduce((x, y) => (y.billed > x.billed ? y : x))
+  if (peak !== b) out.push(L('watch', `${peak.month} was the peak at ${fmt(peak.billed)}.`))
+  return cut(out)
+}
+
+export function ftlTransTrendLines(rows, keys) {
+  if (!rows || rows.length < 2 || !keys?.length) return []
+  const a = rows[rows.length - 2], b = rows[rows.length - 1]
+  const d = keys.map(k => ({ k, v: (b[k] || 0) - (a[k] || 0), now: b[k] || 0, was: a[k] || 0 })).filter(x => x.now > 0 || x.was > 0)
+  const out = [], up = [...d].sort((x, y) => y.v - x.v)[0], dn = [...d].sort((x, y) => x.v - y.v)[0]
+  if (up && up.v > 0) out.push(L('watch', `${up.k} spend is up ${fmt(up.v)} on ${a.month} (${fmt(up.was)} to ${fmt(up.now)}).`))
+  if (dn && dn.v < 0 && dn.now > 0) out.push(L('good', `${dn.k} spend is down ${fmt(-dn.v)} on ${a.month} (${fmt(dn.was)} to ${fmt(dn.now)}).`))
+  const gone = d.filter(x => x.was > 0 && x.now === 0)
+  if (gone.length) out.push(L('watch', `${gone.map(x => x.k).join(', ')} raised no invoice in ${b.month}.`))
+  return cut(out)
+}
+
+export function ftlRateLines(rows) {
+  const r = (rows || []).filter(x => !x.unpriced && x.trips >= R.ovFtl.minTrips && x.avgCost > 0)
+  if (r.length < 2) return []
+  const lo = r.reduce((a, b) => (b.avgCost < a.avgCost ? b : a)), hi = r.reduce((a, b) => (b.avgCost > a.avgCost ? b : a))
+  return [L(hi.avgCost / lo.avgCost >= 1 + R.ovFtl.gapPct / 100 ? 'bad' : 'good', `${hi.key} costs ${rs(hi.avgCost)} per trip against ${rs(lo.avgCost)} for ${lo.key} (${(hi.avgCost / lo.avgCost).toFixed(1)}x).`)]
+}
+
+export function ftlVehicleLines(rows, mode) {
+  const r = (rows || []).filter(x => x.cost > 0)
+  if (!r.length) return []
+  const tc = r.reduce((s, x) => s + x.cost, 0), tn = r.reduce((s, x) => s + x.trips, 0)
+  const out = [], top = [...r].sort((a, b) => b.cost - a.cost)[0]
+  if (mode !== 'rate') out.push(L('watch', `${top.vehicle} is the biggest spend: ${fmt(top.cost)} (${pct(top.cost / tc * 100)} of freight) over ${top.trips} trips.`))
+  const blend = tn ? tc / tn : 0
+  const hi = r.filter(x => x.trips >= R.ftlVehicle.minTrips && blend > 0 && x.avgCost >= blend * R.ftlVehicle.gapMult).sort((a, b) => b.avgCost - a.avgCost)[0]
+  if (hi && mode !== 'spend') out.push(L('bad', `${hi.vehicle} costs ${rs(hi.avgCost)} per trip, ${(hi.avgCost / blend).toFixed(1)}x the blended ${rs(blend)}.`))
+  const lo = r.filter(x => x.trips >= R.ftlVehicle.minTrips).sort((a, b) => a.avgCost - b.avgCost)[0]
+  if (lo && mode !== 'spend') out.push(L('good', `${lo.vehicle} runs the cheapest trips at ${rs(lo.avgCost)}.`))
+  return cut(out)
+}
+
+export function ftlLaneLines(rows) {
+  const r = (rows || []).filter(x => x.cost > 0)
+  if (!r.length) return []
+  const tc = r.reduce((s, x) => s + x.cost, 0), top = [...r].sort((a, b) => b.cost - a.cost).slice(0, R.ftlLane.top)
+  const out = [L('watch', `The ${top.length} biggest lane and vehicle rows carry ${pct(top.reduce((s, x) => s + x.cost, 0) / tc * 100, 0)} of spend (${top.map(x => `${x.lane} ${x.vehicle}`).join(', ')}).`)]
+  const wide = r.filter(x => x.trips >= R.ftlLane.minTrips && x.minCost > 0 && x.maxCost >= x.minCost * R.ftlLane.spreadMult).sort((a, b) => b.cost - a.cost)[0]
+  if (wide) out.push(L('bad', `${wide.lane} (${wide.vehicle}) was billed from ${rs(wide.minCost)} to ${rs(wide.maxCost)} per trip: check the rate card.`))
+  const sole = r.filter(x => x.transporters === 1).reduce((s, x) => s + x.cost, 0)
+  if (sole > 0) out.push(L('watch', `${pct(sole / tc * 100, 0)} of spend sits on rows served by a single transporter.`))
+  return cut(out)
+}
+
+export function ftlTypeLines(rows) {
+  const r = (rows || []).filter(x => x.cost > 0)
+  if (!r.length) return []
+  const tc = r.reduce((s, x) => s + x.cost, 0), ftl = r.find(x => x.key === 'FTL'), ptl = r.find(x => x.key !== 'FTL' && x.trips > 0)
+  const out = []
+  if (ftl) out.push(L('watch', `Full-truck trips are ${pct(ftl.cost / tc * 100)} of freight spend (${ftl.trips} trips).`))
+  if (ftl && ptl && ftl.avgCost > 0) {
+    const x = ptl.avgCost / ftl.avgCost
+    out.push(L(x >= R.ftlType.gapMult ? 'bad' : 'good', `${ptl.key} trips cost ${rs(ptl.avgCost)} against ${rs(ftl.avgCost)} for FTL (${x.toFixed(1)}x).`))
+  }
+  return cut(out)
+}
+
+export function ftlSpreadLines(rows) {
+  const r = (rows || []).filter(x => x.spreadPct > 0)
+  if (!r.length) return []
+  const wide = r.filter(x => x.spreadPct >= R.ftlSpread.watchPct)
+  const top = [...r].sort((a, b) => b.spreadPct - a.spreadPct)[0]
+  const out = []
+  if (wide.length) out.push(L('bad', `${wide.length} of ${r.length} lanes were billed 100%+ apart between the cheapest and dearest trip.`))
+  else out.push(L('good', `No lane has trips billed ${R.ftlSpread.watchPct}% or more apart.`))
+  out.push(L('watch', `The widest range is ${top.lane} (${top.vehicle}): +${top.spreadPct.toFixed(0)}% from cheapest to dearest over ${top.trips} trips.`))
+  return cut(out)
+}
+
+export function ftlInvoiceLines(rows) {
+  const r = (rows || []).filter(x => Number(x.total_cost) > 0)
+  if (!r.length) return []
+  const sum = r.reduce((s, x) => s + Number(x.total_cost), 0), big = r.reduce((a, b) => (Number(b.total_cost) > Number(a.total_cost) ? b : a))
+  const by = new Map(); for (const x of r) by.set(x.transporter_name, (by.get(x.transporter_name) || 0) + Number(x.total_cost))
+  const top = [...by.entries()].sort((a, b) => b[1] - a[1])[0]
+  return cut([
+    L('watch', `${r.length} bills listed, ${fmt(sum)} in all.`),
+    L('watch', `The largest is ${fmt(Number(big.total_cost))} (${big.transporter_name}, ${big.origin_location} to ${big.destination_location}).`),
+    L('watch', `${top[0]} accounts for ${pct(top[1] / sum * 100, 0)} of the bills listed.`),
+  ])
+}
