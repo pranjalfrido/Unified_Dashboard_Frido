@@ -9,6 +9,10 @@ import { TK, NUM } from './pcDefs.jsx'
 import { Drawer } from './pcParts.jsx'
 import { DeskFrame, DeskMessage, DeskSkeleton, DCard, DRow, DLegend, KpiTiles, StackBars, AttentionCard, SkuTable, MovementList, ImportVendors, DataHealth, ListRow, ProgList } from './pcDesk.jsx'
 import { ReviewBar, ReviewDrawer } from './pcReviewDesk.jsx'
+import { PcFrameV2, PcSkeletonV2, PcMessageV2 } from './pcV2/PcTopV2.jsx'
+import { ImportHeadline } from './pcV2/PcHeadlines.jsx'
+import { downloadGaps, downloadShipments } from './pcV2/pcExports.js'
+import PcStatusV2 from './pcV2/PcStatusV2.jsx'
 
 // P&L → Product Cost Analysis → Import (layout per docs/PRODUCT_COST_UI_PROMPT.md, same skeleton as Overall). Landed cost
 // per SKU from the import ledger: each Import of Goods invoice is a shipment, charge vouchers are linked to it (L1 same
@@ -16,7 +20,7 @@ import { ReviewBar, ReviewDrawer } from './pcReviewDesk.jsx'
 const STATUS = { complete: [TK.green, TK.greenBg, 'Complete'], pending: [TK.amberInk, TK.amberBg, 'Charges pending'], flagged: [TK.red, TK.redBg, 'Flagged'] }
 const allLink = { fontFamily: TK.text, fontWeight: 600, fontSize: 12, border: 'none', background: 'none', color: TK.green, cursor: 'pointer', padding: 0, alignSelf: 'flex-start', marginTop: 8 }
 
-export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo }) {
+export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo, v2 = false }) {
   const p = usePcPage('import', range, onEnd)
   const { d, loading, error, month, monthRows, skus, cov } = p
   const [ship, setShip] = useState(null)
@@ -24,11 +28,11 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
   const [allShip, setAllShip] = useState(false)
   const exportRef = useRef(null) // the SKU table's current view → Excel
   const nEnd = useMemo(() => (d ? new Set(d.rows.filter(r => r.m === d.endMonth).map(r => r.k)).size : null), [d])
-  useEffect(() => { if (d) onInfo?.('import', nEnd, d.loadedAt) }, [d, nEnd, onInfo])
+  useEffect(() => { if (d) onInfo?.('import', nEnd, d.loadedAt, p.reload) }, [d, nEnd, onInfo, p.reload])
   // Tiles, Needs attention, shipments, gap cards: one computation shared with the phone view (pcSummary.js).
   const sm = useImportSummary(p, { openGap: p.openGap })
-  if (loading && !d) return <DeskSkeleton tab={tab} onSub={onSub} counts={counts} />
-  if (error && !d) return <DeskMessage tab={tab} onSub={onSub} counts={counts} text={`Couldn't load the Import view: ${error}`} error />
+  if (loading && !d) return v2 ? <PcSkeletonV2 tab={tab} onSub={onSub} /> : <DeskSkeleton tab={tab} onSub={onSub} counts={counts} />
+  if (error && !d) return v2 ? <PcMessageV2 tab={tab} onSub={onSub} error title="Couldn’t load the Import view" text={error} onRetry={p.reload} /> : <DeskMessage tab={tab} onSub={onSub} counts={counts} text={`Couldn't load the Import view: ${error}`} error />
   if (!d) return null
 
   const { ships, fRows, lbmList, j, tiles, att, cards, atStake, endM, rangeL } = sm
@@ -58,8 +62,16 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
   const vendLine = v => <ListRow key={v.vendor} title={v.vendor} sub={`${v.shipments} shipments · ${v.skus} SKUs · last ${fmtDate(v.lastDate)}`} mid={<span style={{ ...NUM, fontSize: 12.5, color: TK.ink2, whiteSpace: 'nowrap' }}>goods {total(v.goods)}</span>} value={total(v.landed)} />
   const td = { fontSize: 12.5, padding: '6px 6px', borderBottom: `1px solid ${C.border}`, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }
   const th = { ...td, fontSize: 11.5, fontWeight: 700, color: C.t3, position: 'sticky', top: 0, background: C.card }
+  const exportItems = [
+    { label: 'SKU table (Excel)', onClick: () => exportRef.current?.() },
+    { label: 'All months (Excel)', onClick: () => p.exportAll(sheetRow, `import_cost_${d.startMonth}_${d.endMonth}`), disabled: p.exporting },
+    { label: 'Shipments (Excel)', onClick: () => downloadShipments(ships) },
+    ...(d.gapsHidden ? [] : [{ label: 'Data health lists (Excel)', onClick: () => p.fetchGaps().then(g => g && downloadGaps(d.gapCards || [], g)).catch(() => {}) }]),
+  ]
+  const Frame = v2 ? PcFrameV2 : DeskFrame
+  const frameProps = v2 ? { tab, onSub, p, exportItems } : { tab, onSub, counts, p, onExport: () => exportRef.current?.() }
   return (
-    <DeskFrame tab={tab} onSub={onSub} counts={counts} p={p} onExport={() => exportRef.current?.()} extraDrawer={<>
+    <Frame {...frameProps} extraDrawer={<>
       <Drawer open={!!ship} onClose={() => setShip(null)} title={ship ? `${ship.voucher}` : ''} sub={ship ? `Shipment of ${fmtDate(ship.date)}` : ''}>{ship && <ShipmentDetail id={ship.id} base={{ startMonth: d.startMonth, endMonth: d.endMonth }} />}</Drawer>
       <Drawer open={recon} onClose={() => setRecon(false)} title="Linking quality and reconciliation" sub="Every uploaded row: ₹ linked by rule + unallocated = uploaded, to the paisa">
         <table style={{ borderCollapse: 'collapse', width: '100%' }}>
@@ -76,7 +88,7 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
       {p.rv.can && <ReviewDrawer rv={p.rv} p={p} source="import" />}
       <Drawer open={allShip} onClose={() => setAllShip(false)} title="Shipments" sub={`${ships.length} Import of Goods invoices · ${rangeL}`}><ProgList className="pc-list-all" items={ships} render={shipLine} maxHeight="calc(100vh - 170px)" resetKey="ships" /></Drawer>
     </>}>
-      <KpiTiles tiles={tiles} />
+      {v2 ? <ImportHeadline sm={sm} p={p} landedRows={landedRows} /> : <KpiTiles tiles={tiles} />}
       <ReviewBar rv={p.rv} />
       <DRow cols="minmax(0, 2fr) minmax(0, 1fr)" className="pc-row2">
         <DCard title="Landed cost by month" note={`₹ Cr, by goods date · charges sit in the month of their goods · ${j.included ? 'includes forwarder Journals' : 'Journals excluded'}${fRows ? ` · filtered, SKU-mapped goods only${p.everyRows ? '' : ' · loading every month…'}` : ''}${loading ? ' · refreshing…' : ''}`}>
@@ -87,7 +99,7 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
       </DRow>
       <SkuTable id="pc-skus" source="import" rows={monthRows} skus={skus} srcRange={d.srcRange} month={month} monthOptions={p.monthOptions} setMonth={p.setMonth} monthLoading={p.monthLoading} partial={cov(month).partial}
         chip={p.chip} setChip={p.setChip} onRow={r => p.setDrawer({ type: 'sku', row: { ...r, fc: (r.frt || 0) + (r.cha || 0) } })} pickedKey={p.drawer?.type === 'sku' ? p.drawer.row.k : null}
-        exportRef={exportRef} exportName="import_cost" exporting={p.exporting} onExportAll={() => p.exportAll(sheetRow, `import_cost_${d.startMonth}_${d.endMonth}`)} />
+        exportRef={exportRef} exportName="import_cost" exporting={p.exporting} onExportAll={() => p.exportAll(sheetRow, `import_cost_${d.startMonth}_${d.endMonth}`)} hideMonth={v2} />
       <DRow>
         <DCard title="Shipments" note={`${ships.length} Import of Goods invoices · newest first · click for the linked vouchers`}>
           <ProgList className="pc-list pc-ships" items={ships} render={shipLine} resetKey={`ships|${ships.length}`} empty="No shipment matches the filters." />
@@ -103,6 +115,7 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo })
         <ImportVendors rows={monthRows} skus={skus} month={month} vendors={vendors} rangeLabel={rangeL} vendLine={vendLine} onRow={r => p.setDrawer({ type: 'sku', row: { ...r, fc: (r.frt || 0) + (r.cha || 0) } })} />
       </DRow>
       {!d.gapsHidden && <DataHealth cards={cards} atStake={atStake} onOpen={p.openGap} extra={[reconCard]} />}
-    </DeskFrame>
+      {v2 && <PcStatusV2 d={d} />}
+    </Frame>
   )
 }

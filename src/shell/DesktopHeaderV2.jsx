@@ -11,6 +11,7 @@ const CSS = `
 .dh2 h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em;color:#18221d}
 .dh2 .lv{font-size:12px;color:#76807b;display:inline-flex;align-items:center;gap:6px}.dh2 .lv i{width:7px;height:7px;border-radius:50%;background:#1f8a4c;display:inline-block}.dh2 .lv.old i{background:#d99a1c}
 .dh2 .sp{flex:1;min-width:8px}
+.dh2 .crumb{font-size:14px;font-weight:500;color:#76807b}.dh2 .crumb::after{content:' ›'}
 .dh2 .dctl{display:flex;align-items:stretch;height:40px;border:1px solid #d6e3db;border-radius:12px;background:#fff;overflow:visible}
 .dh2 .dctl .l{background:#e6f0ea;border-radius:11px 0 0 11px;display:flex;align-items:center}
 .dh2 .dctl .l>div{gap:0!important}
@@ -25,21 +26,22 @@ const CSS = `
 `
 const STALE_MS = 7 * 60 * 60 * 1000
 
-export default function DesktopHeaderV2({ title, asOf, prev, onRefresh, loading, datePicker, bell }) {
+// Optional slots (Product Cost): crumb before the title, badge after it, status in place of the live line, right in place of the "vs" box.
+export default function DesktopHeaderV2({ title, asOf, prev, onRefresh, loading, datePicker, bell, crumb = null, badge = null, status = null, right = null }) {
   const [now] = useState(() => Date.now())
   const old = asOf ? now - new Date(asOf).getTime() > STALE_MS : false
   return (
     <header className="dh2">
       <style>{CSS}</style>
-      <div className="tt"><h1>{title}</h1><span className={`lv${old ? ' old' : ''}`} title="When the data on this page was last built"><i />{asOf ? `Live · updated ${fmtUpdated(asOf)}` : 'Live'}</span></div>
+      <div className="tt">{crumb && <span className="crumb">{crumb}</span>}<h1>{title}</h1>{badge}{status ? <span className="lv"><i />{status}</span> : <span className={`lv${old ? ' old' : ''}`} title="When the data on this page was last built"><i />{asOf ? `Live · updated ${fmtUpdated(asOf)}` : 'Live'}</span>}</div>
       <span className="sp" />
       <div className="dctl">
         <div className="l">{datePicker}</div>
-        {prev && <div className="r" title="The comparison period every change arrow on this page uses">vs <b>{fmtDateRangeHuman(prev.start, prev.end, { withYear: false })}</b></div>}
+        {right || (prev && <div className="r" title="The comparison period every change arrow on this page uses">vs <b>{fmtDateRangeHuman(prev.start, prev.end, { withYear: false })}</b></div>)}
       </div>
-      <button type="button" className={`sq${loading ? ' spin' : ''}`} onClick={onRefresh} disabled={loading} aria-label="Refresh data" title="Refresh">
+      {onRefresh && <button type="button" className={`sq${loading ? ' spin' : ''}`} onClick={onRefresh} disabled={loading} aria-label="Refresh data" title="Refresh">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      </button>
+      </button>}
       {bell}
     </header>
   )

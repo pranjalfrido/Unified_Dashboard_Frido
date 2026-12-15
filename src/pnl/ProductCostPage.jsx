@@ -10,6 +10,10 @@ import PhoneView from './pcPhone.jsx'
 import MonthRangePicker from '../responsive/MonthRangePicker.jsx'
 import { DeskFrame, DeskMessage, DeskSkeleton, DCard, DRow, Seg, DLegend, KpiTiles, StackBars, AttentionCard, SkuTable, MovementList, VendorSavings, DataHealth } from './pcDesk.jsx'
 import { ReviewBar, ReviewDrawer } from './pcReviewDesk.jsx'
+import { PcFrameV2, PcSkeletonV2, PcMessageV2, PcInhouseV2 } from './pcV2/PcTopV2.jsx'
+import { CostHeadline } from './pcV2/PcHeadlines.jsx'
+import { downloadGaps } from './pcV2/pcExports.js'
+import PcStatusV2 from './pcV2/PcStatusV2.jsx'
 
 // P&L → Product Cost Analysis (docs/PRODUCT_COST_PROMPT.md; layout per docs/PRODUCT_COST_UI_PROMPT.md and the approved
 // mockup docs/product-cost/mockup/product-cost-mockup.dc.html). Admin-only. Four sub-tabs (/pnl/product-cost/<sub>):
@@ -27,7 +31,7 @@ export default function ProductCostPage(props) {
   const sources = props.sources?.length ? props.sources : ALL_PC_SOURCES
   return <PcSourcesContext.Provider value={sources}><ProductCostInner {...props} sources={sources} /></PcSourcesContext.Provider>
 }
-function ProductCostInner({ sub, onSub, onCtrl, sources }) {
+function ProductCostInner({ sub, onSub, onCtrl, sources, v2 = false }) {
   const bp = useBreakpoint()
   const phone = bp.width < 1024
   // Phone layout below 1024 px. Tablets (769–1023, not a phone on its side) keep the laptop top bar, so the phone view adds
@@ -57,12 +61,15 @@ function ProductCostInner({ sub, onSub, onCtrl, sources }) {
   // SKU counts next to the source tabs (tabs loaded in this session) and the "Calculated" time for the top bar.
   const [counts, setCounts] = useState({})
   const [calcAt, setCalcAt] = useState(null)
-  const onInfo = useCallback((src, n, at) => { setCounts(c => (c[src] === n ? c : { ...c, [src]: n })); setCalcAt(at || null) }, [])
+  const reloadRef = useRef(null)
+  const onInfo = useCallback((src, n, at, reload) => { setCounts(c => (c[src] === n ? c : { ...c, [src]: n })); setCalcAt(at || null); reloadRef.current = reload || null }, [])
+  const doReload = useCallback(() => reloadRef.current?.(), [])
   // Top bar month picker (laptop) / phone header (sub-tabs, month pill, filter icon): handed to App.jsx.
   const filterCount = hdr?.count || 0, strip = hdr?.strip || null
-  useEffect(() => { onCtrl?.({ months, value, onApply, sub: tab, onSub: go, openMonths, openFilters: tab === 'inhouse' ? null : openFilters, filterCount, strip, menu: [], menuNote: PREVIEW_INFO, calculatedAt: calcAt, narrow: bp.width < 375, sources: sourcesKey.split(',') }) }, [onCtrl, months, value, onApply, tab, go, openMonths, openFilters, filterCount, strip, calcAt, bp.width, sourcesKey])
+  useEffect(() => { onCtrl?.({ months, value, onApply, sub: tab, onSub: go, openMonths, openFilters: tab === 'inhouse' ? null : openFilters, filterCount, strip, menu: [], menuNote: PREVIEW_INFO, calculatedAt: calcAt, narrow: bp.width < 375, sources: sourcesKey.split(','), reload: doReload }) }, [onCtrl, months, value, onApply, tab, go, openMonths, openFilters, filterCount, strip, calcAt, bp.width, sourcesKey, doReload])
   useEffect(() => () => onCtrl?.(null), [onCtrl])
-  const view = { range, onEnd: setDataEnd, tab, onSub: go, counts, onInfo }
+  const view = { range, onEnd: setDataEnd, tab, onSub: go, counts, onInfo, v2 }
+  if (tab === 'inhouse' && !phone && v2) return <PcInhouseV2 tab={tab} onSub={go} />
   if (tab === 'inhouse' && !phone) return <DeskMessage tab={tab} onSub={go} counts={counts} text={<><b style={{ color: TK.ink }}>In-house: not available yet.</b> Products made in-house (raw material + conversion cost) come in Phase 3.</>} />
   if (phone) return (<>
     <PhoneView key={tab} source={tab} range={range} onEnd={setDataEnd} filtersOpen={filtersOpen} setFiltersOpen={setFiltersOpen} onHeader={setHdr} onSub={go} tabletBar={tabletBar} layout={layout} />
@@ -73,7 +80,7 @@ function ProductCostInner({ sub, onSub, onCtrl, sources }) {
 }
 
 // ── Overall and Domestic ──────────────────────────────────────────────────────
-function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
+function CostView({ source, range, onEnd, tab, onSub, counts, onInfo, v2 = false }) {
   const isAll = source === 'overall'
   const p = usePcPage(source, range, onEnd)
   const { d, loading, error, month, monthRows, skus, cov } = p
@@ -83,10 +90,10 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
   const act = { tableTo: chip => { p.setMonth(d.endMonth); p.setChip(chip); p.scrollTo('pc-skus') }, openSku: row => p.setDrawer({ type: 'sku', row }), scrollTo: p.scrollTo, openGap: p.openGap }
   const sm = useCostSummary(p, source, act)
   const nEnd = useMemo(() => (d ? new Set(d.rows.filter(r => r.m === d.endMonth).map(r => r.k)).size : null), [d])
-  useEffect(() => { if (d) onInfo?.(source, nEnd, d.loadedAt) }, [d, nEnd, source, onInfo])
+  useEffect(() => { if (d) onInfo?.(source, nEnd, d.loadedAt, p.reload) }, [d, nEnd, source, onInfo, p.reload])
 
-  if (loading && !d) return <DeskSkeleton tab={tab} onSub={onSub} counts={counts} />
-  if (error && !d) return <DeskMessage tab={tab} onSub={onSub} counts={counts} text={`Couldn't load Product Cost Analysis: ${error}`} error />
+  if (loading && !d) return v2 ? <PcSkeletonV2 tab={tab} onSub={onSub} /> : <DeskSkeleton tab={tab} onSub={onSub} counts={counts} />
+  if (error && !d) return v2 ? <PcMessageV2 tab={tab} onSub={onSub} error title="Couldn’t load Product Cost Analysis" text={error} onRetry={p.reload} /> : <DeskMessage tab={tab} onSub={onSub} counts={counts} text={`Couldn't load Product Cost Analysis: ${error}`} error />
   if (!d) return null
 
   const { fRows, series, cards, atStake, endM, rangeL, tiles, att, mvList } = sm
@@ -114,16 +121,24 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
   const compParts = [['product', 'Product', TK.green], ...(isAll ? [['duties', 'Import duty', TK.green2], ['freight', 'Freight + CHA', TK.green3]] : []), ['packaging', 'Packaging', TK.green4], ['dexp', 'Direct expense', TK.gold]]
   const compRows = series.filter(x => x.comp).map(x => ({ key: x.m, label: label(x.m), totalText: '', parts: compParts.map(c => [c[1], x.comp[c[0]] || 0, c[2]]) }))
 
+  const exportItems = [
+    { label: 'SKU table (Excel)', onClick: () => exportRef.current?.() },
+    { label: 'All months (Excel)', onClick: () => p.exportAll(sheetRow, `product_cost_${source}_${d.startMonth}_${d.endMonth}`), disabled: p.exporting },
+    ...(d.gapsHidden ? [] : [{ label: 'Data health lists (Excel)', onClick: () => p.fetchGaps().then(g => g && downloadGaps(d.gapCards || [], g)).catch(() => {}) }]),
+  ]
+  const Frame = v2 ? PcFrameV2 : DeskFrame
+  const frameProps = v2 ? { tab, onSub, p, exportItems } : { tab, onSub, counts, p, onExport: () => exportRef.current?.() }
+  const legend = [['Domestic', TK.green], ...(isAll ? [['Import (landed)', TK.green3]] : []), ...(fRows ? [] : [['Not in COGS (unmapped, buy-backs)', TK.beige]])]
   return (
-    <DeskFrame tab={tab} onSub={onSub} counts={counts} p={p} onExport={() => exportRef.current?.()} extraDrawer={p.rv.can ? <ReviewDrawer rv={p.rv} p={p} source={source} /> : null}>
-      <KpiTiles tiles={tiles} />
+    <Frame {...frameProps} extraDrawer={p.rv.can ? <ReviewDrawer rv={p.rv} p={p} source={source} /> : null}>
+      {v2 ? <CostHeadline sm={sm} p={p} source={source} spendRows={spendRows} legend={legend} /> : <KpiTiles tiles={tiles} />}
       <ReviewBar rv={p.rv} />
       <DRow cols="minmax(0, 2fr) minmax(0, 1fr)" className="pc-row2">
         <DCard title="Where the money goes"
           note={`${money === 'source' ? `Purchase spend by month, ₹ Cr · ${isAll ? 'domestic at purchase rate, import landed with charges linked to each SKU (as the SKU table)' : 'domestic at purchase rate (as the SKU table)'}` : 'Share of COGS by part, sales-weighted'}${fRows ? ` · filtered, SKU-mapped purchases only${p.everyRows ? '' : ' · loading every month…'}` : ''}${loading ? ' · refreshing…' : ''}`}
           action={<Seg value={money} onChange={setMoney} options={[['source', 'Spend by source'], ['comp', 'Cost build-up']]} />}>
           {money === 'source' ? <>
-            <DLegend items={[['Domestic', TK.green], ...(isAll ? [['Import (landed)', TK.green3]] : []), ...(fRows ? [] : [['Not in COGS (unmapped, buy-backs)', TK.beige]])]} />
+            <DLegend items={legend} />
             <StackBars rows={spendRows} />
           </> : <>
             <DLegend items={compParts.filter(c => compRows.some(r => r.parts.some(x => x[0] === c[1] && x[1] > 0))).map(c => [c[1], c[2]])} />
@@ -134,12 +149,13 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo }) {
       </DRow>
       <SkuTable id="pc-skus" source={source} rows={monthRows} skus={skus} srcRange={d.srcRange} month={month} monthOptions={p.monthOptions} setMonth={p.setMonth} monthLoading={p.monthLoading} partial={cov(month).partial}
         chip={p.chip} setChip={p.setChip} onRow={r => p.setDrawer({ type: 'sku', row: r })} pickedKey={p.drawer?.type === 'sku' ? p.drawer.row.k : null}
-        exportRef={exportRef} exportName={`product_cost_${source}`} exporting={p.exporting} onExportAll={() => p.exportAll(sheetRow, `product_cost_${source}_${d.startMonth}_${d.endMonth}`)} />
+        exportRef={exportRef} exportName={`product_cost_${source}`} exporting={p.exporting} onExportAll={() => p.exportAll(sheetRow, `product_cost_${source}_${d.startMonth}_${d.endMonth}`)} hideMonth={v2} />
       <DRow>
         <MovementList rows={monthRows} skus={skus} month={month} partial={cov(month).partial} onRow={r => p.setDrawer({ type: 'sku', row: r })} />
         <VendorSavings id="pc-vendors" list={mvList} skus={skus} vendors={d.vendors} single={d.singleVendorTotal} singleTop={d.singleVendor} rangeLabel={rangeL} />
       </DRow>
       {!d.gapsHidden && <DataHealth cards={cards} atStake={atStake} onOpen={p.openGap} />}
-    </DeskFrame>
+      {v2 && <PcStatusV2 d={d} />}
+    </Frame>
   )
 }

@@ -95,17 +95,14 @@ export function FilteredStrip({ p }) {
 }
 
 // ── Page frame: second bar, scrolling body, the SKU and gap drawers ───────────
-export function DeskFrame({ tab, onSub, counts, p, onExport, children, extraDrawer }) {
+// The SKU drawer and the Data health list drawer (both layouts).
+export function PcDrawers({ tab, p, extraDrawer }) {
   const { d, drawer, setDrawer, skus } = p || {}
   const close = useCallback(() => setDrawer?.(null), [setDrawer])
   const gap = drawer?.type === 'gap' ? drawer.card : null
   const def = gap && GAP_COLS[gap.key]
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0, background: TK.bg, color: TK.ink, fontFamily: TK.text, fontSize: 13 }}>
-      <SecondBar tab={tab} onSub={onSub} counts={counts} p={p} onExport={onExport} />
-      <div className="page-scroll pc-scroll" style={{ padding: 0, background: TK.bg }}>
-        <div style={{ padding: '20px 24px 40px', display: 'flex', flexDirection: 'column', gap: 16, width: '100%', boxSizing: 'border-box', minWidth: 0 }}><FilteredStrip p={p} />{children}</div>
-      </div>
+    <>
       {p && <>
         <Drawer open={drawer?.type === 'sku'} onClose={close} title={drawer?.row ? drawer.row.k : ''} sub={drawer?.row ? whereOf(skus[drawer.row.k]) || '—' : ''}>
           {drawer?.type === 'sku' && <SkuDetail source={tab} sku={drawer.row.k} month={drawer.row.m} row={p.freshRow ? p.freshRow(drawer.row) : drawer.row} skuInfo={skus[drawer.row.k]} rv={p.rv?.can ? p.rv : null} months={d?.range || []} />}
@@ -116,6 +113,17 @@ export function DeskFrame({ tab, onSub, counts, p, onExport, children, extraDraw
         </Drawer>
       </>}
       {extraDrawer}
+    </>
+  )
+}
+export function DeskFrame({ tab, onSub, counts, p, onExport, children, extraDrawer }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0, background: TK.bg, color: TK.ink, fontFamily: TK.text, fontSize: 13 }}>
+      <SecondBar tab={tab} onSub={onSub} counts={counts} p={p} onExport={onExport} />
+      <div className="page-scroll pc-scroll" style={{ padding: 0, background: TK.bg }}>
+        <div style={{ padding: '20px 24px 40px', display: 'flex', flexDirection: 'column', gap: 16, width: '100%', boxSizing: 'border-box', minWidth: 0 }}><FilteredStrip p={p} />{children}</div>
+      </div>
+      <PcDrawers tab={tab} p={p} extraDrawer={extraDrawer} />
     </div>
   )
 }
@@ -415,7 +423,7 @@ const GroupRowView = memo(function GroupRowView({ n, depth, visible, grid, isOpe
     </div>
   )
 })
-export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions, setMonth, monthLoading, partial, chip, setChip, onRow, pickedKey, exportRef, exportName, onExportAll, exporting }) {
+export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions, setMonth, monthLoading, partial, chip, setChip, onRow, pickedKey, exportRef, exportName, onExportAll, exporting, hideMonth = false }) {
   const prevLabel = month ? mon3(prevMonth(month)) : 'prev'
   const wide = useBreakpoint().width >= 1680
   const cols = useMemo(() => colsFor(source, partial, prevLabel, wide, srcRange), [source, partial, prevLabel, wide, srcRange])
@@ -472,7 +480,7 @@ export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions
         <Seg value={view} onChange={v => { setView(v); setOpen(new Set()) }} options={[['sub', 'Sub-category'], ['sku', 'SKU']]} />
         {view !== 'sku' && <button type="button" onClick={() => setOpen(anyOpen ? new Set() : new Set(allKeys))} style={{ ...F(600, 12), border: 'none', background: 'none', color: TK.green, cursor: 'pointer', padding: '0 4px', whiteSpace: 'nowrap' }}>{anyOpen ? 'Collapse all' : 'Expand all'}</button>}
         {source === 'overall' && <Dropdown value={srcF} onChange={setSrcF} options={[{ id: '', label: 'All sources' }, { id: 'D', label: 'Dom' }, { id: 'I', label: 'Imp' }, { id: 'DI', label: 'Dom, Imp' }, { id: 'carried', label: 'Carried' }]} style={{ fontSize: 12.5, padding: '6px 10px', borderRadius: 8, minHeight: 32, border: `1px solid ${TK.line2}`, color: TK.ink }} />}
-        <Dropdown value={month} onChange={v => setMonth(v)} options={monthOptions} style={{ fontSize: 12.5, padding: '6px 10px', borderRadius: 8, minHeight: 32, border: `1px solid ${TK.line2}`, color: TK.ink }} />
+        {!hideMonth && <Dropdown value={month} onChange={v => setMonth(v)} options={monthOptions} style={{ fontSize: 12.5, padding: '6px 10px', borderRadius: 8, minHeight: 32, border: `1px solid ${TK.line2}`, color: TK.ink }} />}
         <div style={{ position: 'relative' }}>
           <button type="button" onClick={() => setColsOpen(o => !o)} style={btn}>Columns ▾</button>
           {colsOpen && <div onMouseLeave={() => setColsOpen(false)} style={{ position: 'absolute', right: 0, top: '100%', marginTop: 4, zIndex: 50, background: TK.card, border: `1px solid ${TK.line}`, borderRadius: 10, boxShadow: '0 6px 20px rgba(0,0,0,.10)', padding: 8, minWidth: 210 }}>
