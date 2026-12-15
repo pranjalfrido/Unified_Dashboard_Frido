@@ -1980,10 +1980,22 @@ async function handlerCore(req, res) {
                  MAX(billed)::float8 AS max_cost,
                  SUM(card_rate)::float8 AS card_cost,
                  SUM(variance)::float8 AS variance,
-                 COUNT(card_rate)::int AS priced_trips
-            FROM public.b2b_trip_priced
+                 COUNT(card_rate)::int AS priced_trips,
+                 -- P10 / P90 of the bill per trip for the whole lane + vehicle in this month (all carriers),
+                 -- repeated on each carrier row. Read-only; the columns above are unchanged.
+                 lv.lv_trips, lv.p10, lv.p90
+            FROM public.b2b_trip_priced t
+            CROSS JOIN LATERAL (
+              SELECT COUNT(*)::int AS lv_trips,
+                     percentile_cont(0.1) WITHIN GROUP (ORDER BY p.billed)::float8 AS p10,
+                     percentile_cont(0.9) WITHIN GROUP (ORDER BY p.billed)::float8 AS p90
+                FROM public.b2b_trip_priced p
+               WHERE p.billed > 0${pricedAnd}
+                 AND p.month_year = t.month_year AND p.origin IS NOT DISTINCT FROM t.origin
+                 AND p.dest IS NOT DISTINCT FROM t.dest AND p.vehicle IS NOT DISTINCT FROM t.vehicle
+            ) lv
            WHERE billed > 0${pricedAnd}
-           GROUP BY 1, 2, 3, 4, 5, 6, 7
+           GROUP BY 1, 2, 3, 4, 5, 6, 7, lv.lv_trips, lv.p10, lv.p90
            ORDER BY 9 DESC
         `),
         // ── Rate comparison: same vehicle, different carrier ──

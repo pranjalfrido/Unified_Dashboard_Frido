@@ -35,5 +35,7 @@ export const COST_RULES = {
   ftlType: { gapMult: 1.25 },         // PTL trips 1.25x (or more) the cost of an FTL trip are called out
   ftlSpread: { minTrips: 5, lo: 0.1, hi: 0.9, wideMult: 1.5 }, // rate consistency: selected period, lanes with 5+ trips, P10 to P90 per trip; a lane whose P90 is 1.5x its P10 is wide
   ftlRate: { minTrips: 5, gapPct: 25 },  // same vehicle type only: carriers with 5+ trips on it; 25%+ apart is called out
+  // Data-quality guards, every tab.
+  data: { minFirstShipments: 100, minSiteUnits: 1000, maxPct: 300 }, // drift starts at the first month with 100+ shipments; a 3PL site needs 1,000+ units in the month for a per-unit rate; no line quotes a % change above 300% (shown as a data check)
   ftlInvoice: { topN: 1 },            // the biggest bill in the list is named
 }

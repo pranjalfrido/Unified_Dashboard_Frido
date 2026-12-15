@@ -14,7 +14,8 @@ import Cost3plMobile from './logistics/mobile/Cost3plMobile.jsx'
 import { COST_V2_CSS, COST_COLORS, V2_SER, V2_MODE, V2_OVS, V2_DRIFT } from './logistics/costV2/costV2Css.js'
 import { PNL_V2_CSS } from './pnl/desktop/PnLFrameV2.jsx'
 import { COST_RULES } from './logistics/costV2/costInsightRules.js'
-import { ovB2cLines, ovFtlLines, ftlTrendLines, ftlTransTrendLines, ftlRateLines, ftlVehicleLines, ftlLaneLines, ftlTypeLines, ftlSpreadLines, ftlInvoiceLines, makeDedupe, percentile, trendLines, slabDetailLines, recoverLines, tplPartnerLines, tplSiteLines, tplTrendLines, tplRateLines, tplVolumeLines, tplWhTrendLines, courierLines, slabLines, zoneLines, legLines, driftLines, categoryLines, lflLines, overviewLines, freightLines, tplLines } from './logistics/costV2/costInsights.js'
+import { normalizeLocation } from '../scripts/b2b-locations.mjs'
+import { ovB2cLines, ovFtlLines, ftlTrendLines, ftlTransTrendLines, ftlRateLines, ftlVehicleLines, ftlLaneLines, ftlTypeLines, ftlSpreadLines, ftlInvoiceLines, makeDedupe, percentile, upTo, ovChange, driftOf, trendLines, slabDetailLines, recoverLines, tplPartnerLines, tplSiteLines, tplTrendLines, tplRateLines, tplVolumeLines, tplWhTrendLines, courierLines, slabLines, zoneLines, legLines, driftLines, categoryLines, lflLines, overviewLines, freightLines, tplLines } from './logistics/costV2/costInsights.js'
 import { niceTicks } from './logistics/costV2/costTicks.js'
 import { FlatBar, CostHeadline, CostSay, CostCallout, CostPartnerTable, CostSkeleton, CostError, CostStrip } from './logistics/costV2/CostV2Bits.jsx'
 import { authFetch } from './authFetch.js'
@@ -1498,6 +1499,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
     () => ({ ...sharedFilters, months: monthsByScope[scope] ?? sharedFilters.months ?? [] }),
     [sharedFilters, monthsByScope, scope],
   )
+  // Trend callouts describe this month against the one before it (the last selected month; the newest when none is selected).
+  const selMonth = useMemo(() => [...(filters.months || [])].sort().pop() || null, [filters.months])
 
   // A write touching `months` lands in this scope's slot; anything else goes to the shared
   // object, so courier/zone/payment keep applying across tabs as they did before.
@@ -2274,6 +2277,20 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       })
       .sort((a, b) => b.drift - a.drift)
   }, [agg])
+
+  // Callout-only drift: up to the selected month, starting at the first month with enough shipments (a tiny first month makes
+  // any later figure look like a collapse or a surge).
+  const driftRowsCk = useMemo(() => {
+    const rows = agg?.trendAll || []
+    if (!rows.length) return []
+    const by = {}
+    for (const r of rows) {
+      const courier = r.courier_name, month = r.month_year
+      if (!courier || !month || (selMonth && month > selMonth)) continue
+      ;(by[courier] ??= []).push({ m: month, n: num(r.n), cpk: r.wt ? r.cost / r.wt : 0 })
+    }
+    return Object.entries(by).map(([courier, pts]) => driftOf(courier, pts)).filter(Boolean).sort((a, b) => b.drift - a.drift)
+  }, [agg, selMonth])
 
   // Couriers ranked by what is recoverable from them, for the cause-split chart.
   // Pre-computed per-slab costs. Filter-independent, like the trend and the rate grid, so it
@@ -3300,16 +3317,39 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
     return [...by.values()]
   }, [b2b, b2bPick, NOVEH])
 
-  // New layout: rate consistency on the SELECTED period only, lanes with 5+ trips, the middle 80% of trips
-  // (P10 to P90) so one stray bill cannot set the range. Built from the bill list the page already holds
-  // (the latest 500 bills), grouped by origin city > destination city and vehicle type.
+  // New layout: rate consistency for ONE month (the last selected month, or the newest), lanes with 5+ trips, the middle 80% of trips
+  // (P10 to P90 per trip) so one stray bill cannot set the range. Primary source: the per-month P10/P90 the lane query now returns
+  // (any month). Fallback when a payload predates that (static file) or a transporter / freight-type slicer is on: the bill list
+  // the page holds (latest 500 bills). Lanes use the grouped names (Delhi NCR → Bangalore) everywhere.
   const b2bSpreadV2 = useMemo(() => {
-    if (!v2 || costMobile || !b2bRows?.length) return []
+    const none = { rows: [], label: null, source: null }
+    if (!v2 || costMobile) return none
+    const MIN = COST_RULES.ftlSpread.minTrips
+    const sliced = (filters.couriers || []).length || (filters.freightTypes || []).length
+    const lv = (b2b?.laneVeh || []).filter(r => r.p10 != null && r.p90 != null)
+    if (lv.length && !sliced) {
+      const months = [...new Set(lv.map(r => r.month_year))].sort()
+      const want = (filters.months || []).length ? [...filters.months].sort().pop() : months[months.length - 1]
+      const V = (filters.vehicleTypes || []).length ? new Set(filters.vehicleTypes) : null
+      const by = new Map()
+      for (const r of lv) {
+        if (r.month_year !== want || (V && !V.has(r.vehicle))) continue
+        const vehicle = r.vehicle || 'Not specified', k = r.lane + '|' + vehicle
+        if (by.has(k)) continue   // p10/p90/lv_trips are per lane + vehicle + month, repeated on every carrier row
+        by.set(k, { r, vehicle })
+      }
+      const k1 = n => '₹' + (n >= 100000 ? (n / 100000).toFixed(2) + 'L' : (n / 1000).toFixed(1) + 'k')
+      const rows = [...by.values()].filter(({ r }) => num(r.lv_trips) >= MIN && num(r.p90) > num(r.p10) && num(r.p10) > 0).map(({ r, vehicle }) => {
+        const p10 = num(r.p10), p90 = num(r.p90), trips = num(r.lv_trips)
+        return { key: r.lane + ' · ' + vehicle, lane: r.lane, vehicle, trips, p10, p90, lo: p10, hi: p90, band: p90 - p10, spread: p90 - p10, avg: (p10 + p90) / 2, rangeLabel: k1(p10) + ' to ' + k1(p90) }
+      }).sort((a, b) => (b.spread * b.trips) - (a.spread * a.trips))
+      return { rows, label: monthLabel(want), source: 'query' }
+    }
+    if (!b2bRows?.length) return none
     const M = (filters.months || []).length ? new Set(filters.months) : null
     const T = (filters.couriers || []).length ? new Set(filters.couriers) : null
     const V = (filters.vehicleTypes || []).length ? new Set(filters.vehicleTypes) : null
     const F = (filters.freightTypes || []).length ? new Set(filters.freightTypes) : null
-    const city = s => String(s || '').split(',').pop().trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase())
     const by = new Map()
     for (const r of b2bRows) {
       const cost = num(r.total_cost)
@@ -3319,20 +3359,39 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       const veh = vehicleKeyOf(r.vehicle_type)
       if (V && !V.has(veh)) continue
       if (F && !F.has(r.freight_type)) continue
-      const o = city(r.origin_location), d = city(r.destination_location)
+      const o = normalizeLocation(r.origin_location), d = normalizeLocation(r.destination_location)
       if (!o || !d) continue
       const vehicle = veh === '—' ? 'Not specified' : veh, lane = o + ' → ' + d, k = lane + '|' + vehicle
       if (!by.has(k)) by.set(k, { key: lane + ' · ' + vehicle, lane, vehicle, costs: [] })
       by.get(k).costs.push(cost)
     }
     const k1 = n => '₹' + (n >= 100000 ? (n / 100000).toFixed(2) + 'L' : (n / 1000).toFixed(1) + 'k')
-    return [...by.values()].filter(e => e.costs.length >= COST_RULES.ftlSpread.minTrips).map(e => {
+    const rows = [...by.values()].filter(e => e.costs.length >= MIN).map(e => {
       const p10 = percentile(e.costs, COST_RULES.ftlSpread.lo), p90 = percentile(e.costs, COST_RULES.ftlSpread.hi)
       const sum = e.costs.reduce((a, b) => a + b, 0)
       return { key: e.key, lane: e.lane, vehicle: e.vehicle, trips: e.costs.length, p10, p90, lo: p10, hi: p90, band: p90 - p10, spread: p90 - p10, avg: sum / e.costs.length, rangeLabel: k1(p10) + ' to ' + k1(p90) }
-    }).filter(e => e.p90 > e.p10 && e.p10 > 0)
-      .sort((a, b) => (b.spread * b.trips) - (a.spread * a.trips))
-  }, [v2, costMobile, b2bRows, filters.months, filters.couriers, filters.vehicleTypes, filters.freightTypes])
+    }).filter(e => e.p90 > e.p10 && e.p10 > 0).sort((a, b) => (b.spread * b.trips) - (a.spread * a.trips))
+    return { rows, label: null, source: 'bills' }
+  }, [v2, costMobile, b2b, b2bRows, filters.months, filters.couriers, filters.vehicleTypes, filters.freightTypes])
+
+  // Invoice rows with the grouped lane name (same grouping as the lane query: satellites folded into their metro).
+  const b2bRowsLane = useMemo(() => (v2 && !costMobile && b2bRows ? b2bRows.map(r => { const o = normalizeLocation(r.origin_location), d = normalizeLocation(r.destination_location); return { ...r, lane: o && d ? o + ' → ' + d : null } }) : b2bRows), [v2, costMobile, b2bRows])
+
+  // Callout-only warehouse trend: a site-month enters the per-unit series only with 1,000+ units (otherwise the rate is a data gap).
+  const tplWhTrendCk = useMemo(() => {
+    const selP = filters.tplPartners || [], selS = filters.tplSites || [], selL = filters.tplLocations || []
+    const locByPin = new Map((b2b?.tplWarehouses || []).map(w => [String(w.pincode ?? ''), w.location]))
+    const rows = (b2b?.tplWhMonths || []).filter(r =>
+      (!selS.length || selS.includes(r.warehouse)) && (!selP.length || selP.includes(r.partner))
+      && (!selL.length || selL.includes(locByPin.get(String(r.pincode ?? '')))))
+    const byMonth = new Map()
+    for (const r of rows) {
+      if (!r.month_year) continue
+      if (!byMonth.has(r.month_year)) byMonth.set(r.month_year, { key: r.month_year, month: monthLabel(r.month_year) })
+      if (num(r.shipments) >= COST_RULES.data.minSiteUnits) byMonth.get(r.month_year)[r.warehouse] = r.cost / r.shipments
+    }
+    return [...byMonth.values()].sort((a, b) => String(a.key).localeCompare(String(b.key)))
+  }, [b2b, filters.tplPartners, filters.tplSites, filters.tplLocations])
 
 
 
@@ -4279,7 +4338,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   const v2on = v2 && !costMobile
   // One dedupe per render of the tab: a callout never repeats a line another card on the tab already shows.
   const dd = makeDedupe()
-  const spreadShown = v2on ? b2bSpreadV2.slice(0, 8) : b2bSpreadRows   // the chart shows the 8 widest; the callout counts every lane with 5+ trips
+  const spreadShown = v2on ? b2bSpreadV2.rows.slice(0, 8) : b2bSpreadRows   // the chart shows the 8 widest; the callout counts every lane with 5+ trips
   // New layout: green only (single series #1f5a3d; multi-series shades of green; red only for bad values).
   const S2 = v2on ? V2_SER : SER
   const MD = v2on ? V2_MODE : MODE
@@ -4344,14 +4403,19 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           const curRaw = sel.length ? sel[sel.length - 1] : ms[ms.length - 1]?.raw
           const ix = ms.findIndex(x => x.raw === curRaw)
           const prevM = ix > 0 ? ms[ix - 1] : null
-          const d = prevM && prevM.total > 0 && sel.length <= 1 ? ((overall.total - prevM.total) / prevM.total) * 100 : null
+          // ONE change figure for the headline badge, the callout and (below) the chart's selected bar: the selected month's total
+          // (the headline value) against the month before it.
+          const chg = sel.length <= 1 ? ovChange(overall.total, prevM) : null
+          const d = chg ? chg.pct : null
           const sh = v => (overall.total ? (v / overall.total) * 100 : 0)
           const series = [
             { key: 'b2c', label: 'B2C courier', color: COST_COLORS.b2c },
             { key: 'b2b', label: 'FTL/PTL freight', color: COST_COLORS.b2b },
             { key: 'tpl', label: '3PL warehousing', color: COST_COLORS.tpl },
           ]
-          const stack = { rows: ms, series, mode: 'stack', fmtVal: v => fmt(v), caption: 'Spend by type, per month', legend: true }
+          // The selected month's bar carries exactly the headline figures, so bar, headline and callout cannot disagree.
+          const msPin = sel.length <= 1 ? ms.map(r => (r.raw === curRaw ? { ...r, b2c: overall.b2cCost, b2b: overall.b2bCost, tpl: overall.tplCost, total: overall.total } : r)) : ms
+          const stack = { rows: msPin, series, mode: 'stack', fmtVal: v => fmt(v), caption: 'Spend by type, per month', legend: true }
           return (
             <>
               <CostHeadline
@@ -4379,7 +4443,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   { id: 'lp', label: 'Logistics % of value', value: overall.logisticsPct != null ? overall.logisticsPct.toFixed(2) + '%' : (overall.b2cLogisticsPct != null ? overall.b2cLogisticsPct.toFixed(2) + '%' : '—'), sub: overall.b2bValue == null ? 'B2C basis · freight value pending' : 'all cost ÷ all shipment value', info: 'Total logistics cost divided by the value of the goods it moved.' },
                 ]}
               />
-              <CostSay title="What stands out" lines={dd(overviewLines(overall, d == null ? null : { pct: d, prev: prevM.month }))} />
+              <CostSay title="What stands out" lines={dd(overviewLines(overall, chg))} />
             </>
           )
         })()}
@@ -4987,7 +5051,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             </div>
             )
           }>
-        {v2on && <CostCallout lines={dd(ftlTrendLines(b2bTrendWindow))} />}
+        {v2on && <CostCallout lines={dd(ftlTrendLines(upTo(b2bTrendRows, 'raw', selMonth, b2bTrendWindow.length)))} />}
           <div style={{ height: 210, marginTop: isMobile ? 20 : 0 }}>
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={b2bTrendWindow} margin={{ top: 12, right: isMobile ? -28 : 14, left: isMobile ? -4 : 4, bottom: 4 }}>
@@ -5071,7 +5135,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(360px,1fr))', gap: 14 , ...(secHid['ftl-transporters'] ? { display: 'none' } : {}) }}>
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Spend by transporter"
             note="a gap means no invoice was raised that period">
-            {v2on && <CostCallout pair lines={dd(ftlTransTrendLines(b2bTransTrendRows, b2bTransKeys))} />}
+            {v2on && <CostCallout pair lines={dd(ftlTransTrendLines(upTo(b2bTransTrendRows, 'raw', selMonth), b2bTransKeys))} />}
             <div style={{ flex: 1, minHeight: 210 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={b2bTransTrendRows} margin={{ top: 10, right: 14, left: 4, bottom: 4 }}>
@@ -5305,8 +5369,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               stake (spread x trips), so a wide gap on two trips does not outrank a smaller
               one repeated two hundred times. */}
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Rate consistency by lane"
-            note={v2on ? 'P10 to P90 per trip · selected period · 5+ trips' : 'cheapest to dearest trip on the same lane and vehicle · all periods · min 8 trips'}>
-            {v2on && <CostCallout pair lines={dd(ftlSpreadLines(v2on ? b2bSpreadV2 : b2bSpreadRows))} />}
+            note={v2on ? `P10 to P90 per trip · ${b2bSpreadV2.label || 'selected period'} · 5+ trips` : 'cheapest to dearest trip on the same lane and vehicle · all periods · min 8 trips'}>
+            {v2on && <CostCallout pair lines={dd(ftlSpreadLines(v2on ? b2bSpreadV2.rows : b2bSpreadRows))} />}
             {spreadShown.length ? (
               <>
                 {/* Height follows the row count: 8 lanes in a fixed 200px left ~25px a
@@ -5393,14 +5457,15 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         {/* The raw invoice table, moved here from the B2C tab where it didn't belong. */}
         <SectionHdr title="Transporter Invoices" note="most recent 500 bills" collapsed={secHid['ftl-invoices']} onToggle={() => toggleSec('ftl-invoices')} />
         <Card style={secHid['ftl-invoices'] ? { display: 'none' } : undefined}>
-          {v2on && <CostCallout lines={dd(ftlInvoiceLines(b2bRows))} />}
+          {v2on && <CostCallout lines={dd(ftlInvoiceLines(b2bRowsLane))} />}
           {b2bRows && b2bRows.length ? (
             <DataTable
               columns={[
                 { key: 'month_year', label: 'Period', render: (_, r) => monthLabel(r.month_year) },
                 { key: 'transporter_name', label: 'Transporter' },
-                { key: 'origin_location', label: 'Origin' },
-                { key: 'destination_location', label: 'Destination' },
+                ...(v2on
+                  ? [{ key: 'lane', label: 'Lane', render: (_, r) => <span title={`${r.origin_location || '—'} → ${r.destination_location || '—'}`}>{r.lane || '—'}</span> }]
+                  : [{ key: 'origin_location', label: 'Origin' }, { key: 'destination_location', label: 'Destination' }]),
                 { key: 'vehicle_type', label: 'Vehicle', align: 'center',
                   // Normalised to the same key the charts group on, so "20 FT", "20FT" and
                   // "20 Ft" read as one vehicle here too rather than three.
@@ -5409,7 +5474,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 { key: 'freight_type', label: 'Type', align: 'center' },
                 { key: 'total_cost', label: 'Total', align: 'center', render: (_, r) => fmt(r.total_cost) },
               ]}
-              rows={b2bRows}
+              rows={v2on ? b2bRowsLane : b2bRows}
               maxRows={500}
               maxHeight={382}
             />
@@ -5654,7 +5719,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           note="cost per unit against spend — the rate is what the chart is for"
           collapsed={secHid['tpl-trend']} onToggle={() => toggleSec('tpl-trend')} />
         <div style={{ marginTop: 14, ...(secHid['tpl-trend'] ? { display: 'none' } : {}) }}><Card>
-          {v2on && <CostCallout lines={dd(tplTrendLines(tplTrend))} />}
+          {v2on && <CostCallout lines={dd(tplTrendLines(upTo(tplTrend, 'key', selMonth)))} />}
           <div style={{ height: 300 }}>
             <ResponsiveContainer width="100%" height="100%">
               {/* Total spend as the bar, its components and the unit rate as lines.
@@ -5761,9 +5826,11 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               // The two figures this tab exists to produce. Shown as a dash, never as zero
               // or infinity, where the site billed a month that has no shipment data.
               { key: 'per_ship', label: '₹ / Unit', align: 'center',
-                render: (_, r) => (r.shipments > 0 ? money1(r.cost / r.shipments) : '—') },
+                render: (_, r) => (v2on && r.shipments > 0 && r.shipments < COST_RULES.data.minSiteUnits
+                  ? <span title={`Under ${COST_RULES.data.minSiteUnits.toLocaleString('en-IN')} units in the period: the unit count is incomplete, so no per-unit rate is shown`} style={{ color: C.t3, fontStyle: 'italic' }}>units incomplete</span>
+                  : (r.shipments > 0 ? money1(r.cost / r.shipments) : (v2on ? <span style={{ color: C.t3, fontStyle: 'italic' }}>units incomplete</span> : '—'))) },
               { key: 'per_kg', label: '₹ / kg', align: 'center',
-                render: (_, r) => (r.weight_kg > 0 ? money1(r.cost / r.weight_kg) : '—') },
+                render: (_, r) => (v2on && !(r.shipments >= COST_RULES.data.minSiteUnits) ? <span style={{ color: C.t3, fontStyle: 'italic' }}>units incomplete</span> : (r.weight_kg > 0 ? money1(r.cost / r.weight_kg) : '—')) },
             ]}
             footer={v2on ? { key: `Total · ${fmtN(tpl.warehouses.length)} sites`, shipments: fmtN(totalShip), weight_kg: fmtN(Math.round(totalKg)) + ' kg', cost: fmt(t.cost), per_ship: perShip != null ? money1(perShip) : '—', per_kg: perKg != null ? money1(perKg) : '—' } : undefined}
             search searchKeys={['key', 'pincode', 'location', 'partner']} searchPlaceholder="Find a facility, pincode or partner…"
@@ -5849,7 +5916,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         <SectionHdr title="Warehouse Trend" note="cost per unit by site, per billing month"
           collapsed={secHid['tpl-whtrend']} onToggle={() => toggleSec('tpl-whtrend')} />
         <div style={{ marginTop: 14, ...(secHid['tpl-whtrend'] ? { display: 'none' } : {}) }}><Card>
-          {v2on && <CostCallout lines={dd(tplWhTrendLines(tplWhTrend, tplWhNames))} />}
+          {v2on && <CostCallout lines={dd(tplWhTrendLines(upTo(tplWhTrendCk, 'key', selMonth), tplWhNames))} />}
           <div style={{ height: 300 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={tplWhTrend} margin={{ top: 12, right: 18, left: 6, bottom: 4 }}>
@@ -5905,7 +5972,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 { id: 'wf', label: 'Wasted freight', value: fmt(reverseBurden.cost), sub: `${fmtN(reverseBurden.n)} legs · ${reverseBurden.pct.toFixed(1)}% of spend`, info: 'Reverse and RTO legs: cost with no sale against it.' },
               ]}
             />
-            <CostSay title="What stands out" lines={dd([...legLines(modeRows, agg.cost), ...driftLines(driftRows)].slice(0, COST_RULES.maxLines))} />
+            <CostSay title="What stands out" lines={dd([...legLines(modeRows, agg.cost), ...driftLines(driftRowsCk)].slice(0, COST_RULES.maxLines))} />
           </>
         )
       })()}
@@ -6067,7 +6134,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           </div>
           )
         }>
-        {v2on && <CostCallout lines={dd(trendLines(trendWindow))} />}
+        {v2on && <CostCallout lines={dd(trendLines(upTo(trendRows, 'raw', selMonth, trendWindow.length)))} />}
         <div style={{ height: 200, marginTop: isMobile ? 20 : 0 }}>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={trendWindow} margin={{ top: 12, right: isMobile ? -28 : 14, left: isMobile ? -4 : 4, bottom: 4 }}>
@@ -6692,7 +6759,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             wrapped to two lines and pushed this chart down relative to its neighbour. */}
         <Card style={{ display: 'flex', flexDirection: 'column' }} title="Effective rate drift by courier"
           note={isMobile ? "" : "₹/kg per month — a rising line is a rate increase, not a heavier mix"}>
-          {v2on && <CostCallout pair lines={dd(driftLines(driftRows))} />}
+          {v2on && <CostCallout pair lines={dd(driftLines(driftRowsCk))} />}
           <div style={{ flex: 1, minHeight: 200 }}>
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={driftSeries} margin={isMobile ? { top: 12, right: 16, left: -24, bottom: 4 } : { top: 12, right: 44, left: 4, bottom: 4 }}>

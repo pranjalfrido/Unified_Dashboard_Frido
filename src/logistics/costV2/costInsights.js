@@ -5,6 +5,35 @@ const pct = (v, d = 1) => `${Number(v).toFixed(d)}%`
 const rs = (v, d = 0) => '₹' + Number(v).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d })
 const cut = list => list.slice(0, R.maxLines)
 
+// A % change above the cap is a data problem, not an insight: say so without quoting the number.
+const tooBig = p => Math.abs(p) > R.data.maxPct
+const check = subject => L('watch', `Data check: ${subject} moved by more than ${R.data.maxPct}% between those months; confirm the source figures before reading it as a trend.`)
+
+// Rows up to and including the selected month (key = the raw month field), then the last n of them: the trend
+// callouts describe the SELECTED month against the one before it, and "peak" is within the chart window ending there.
+export function upTo(rows, key, sel, n) {
+  const r = rows || []
+  const i = sel ? r.findIndex(x => x[key] === sel) : -1
+  const cut0 = i >= 0 ? r.slice(0, i + 1) : r
+  return n ? cut0.slice(-n) : cut0
+}
+
+// Overview: the single source of the total-cost change. The headline badge and the callout both read this.
+export function ovChange(curTotal, prevRow) {
+  if (!prevRow || !(prevRow.total > 0) || !(curTotal >= 0)) return null
+  return { pct: ((curTotal - prevRow.total) / prevRow.total) * 100, prev: prevRow.month, prevTotal: prevRow.total }
+}
+
+// Cost per kg drift for one courier: pts = [{ m, n, cpk }] up to the month being read. Starts at the first month with enough
+// shipments; null when there is no such month or nothing after it.
+export function driftOf(courier, pts) {
+  const a = [...pts].sort((x, y) => String(x.m).localeCompare(String(y.m)))
+  const i0 = a.findIndex(p => p.n >= R.data.minFirstShipments && p.cpk > 0)
+  if (i0 < 0 || i0 >= a.length - 1) return null
+  const first = a[i0].cpk, last = a[a.length - 1].cpk
+  return { courier, first, last, months: a.length - i0, drift: first ? ((last - first) / first) * 100 : 0 }
+}
+
 // One dedupe per tab render: a callout never repeats a line (same wording, or the same fact via
 // `topic`) already shown in an earlier card on that tab. Call in the order the cards render.
 export function makeDedupe() {
@@ -121,9 +150,12 @@ export function driftLines(rows) {
   const out = []
   const up = r.filter(x => x.drift >= R.drift.watchPct).sort((a, b) => b.drift - a.drift)[0]
   const dn = r.filter(x => x.drift <= -R.drift.watchPct).sort((a, b) => a.drift - b.drift)[0]
-  if (up) out.push(L('bad', `${up.courier} cost per kg is up ${pct(up.drift)} since its first month (${rs(up.first, 2)} to ${rs(up.last, 2)}).`))
-  if (dn) out.push(L('good', `${dn.courier} cost per kg is down ${pct(Math.abs(dn.drift))} since its first month.`))
-  if (!up && !dn) out.push(L('good', `No courier's cost per kg has moved ${R.drift.watchPct}% or more since its first month.`))
+  const flag = [up, dn].filter(x => x && tooBig(x.drift))
+  if (up && tooBig(up.drift)) out.push(check(`${up.courier} cost per kg`))
+  else if (up) out.push(L('bad', `${up.courier} cost per kg is up ${pct(up.drift)} since its first month (${rs(up.first, 2)} to ${rs(up.last, 2)}).`))
+  if (dn && tooBig(dn.drift)) out.push(check(`${dn.courier} cost per kg`))
+  else if (dn) out.push(L('good', `${dn.courier} cost per kg is down ${pct(Math.abs(dn.drift))} since its first month.`))
+  if (!up && !dn && !flag.length) out.push(L('good', `No courier's cost per kg has moved ${R.drift.watchPct}% or more since its first month.`))
   return cut(out)
 }
 
@@ -155,7 +187,7 @@ export function overviewLines(o, change) {
   const out = [], parts = [['B2C courier', o.b2cCost], ['FTL/PTL freight', o.b2bCost], ['3PL warehousing', o.tplCost]].sort((a, b) => b[1] - a[1])
   out.push(L('watch', `${parts[0][0]} is ${pct(parts[0][1] / o.total * 100)} of total logistics cost (${fmt(parts[0][1])}).`))
   // change = { pct, prev } is the same figure the headline shows, so the two can never disagree.
-  if (change && change.pct != null) out.push(L(change.pct <= 0 ? 'good' : 'bad', `Total cost is ${change.pct <= 0 ? 'down' : 'up'} ${pct(Math.abs(change.pct))} on ${change.prev}.`))
+  if (change && change.pct != null) out.push(tooBig(change.pct) ? check('Total cost') : L(change.pct <= 0 ? 'good' : 'bad', `Total cost is ${change.pct <= 0 ? 'down' : 'up'} ${pct(Math.abs(change.pct))} on ${change.prev}.`))
   if (o.logisticsPct != null) out.push(L('watch', `Logistics cost is ${pct(o.logisticsPct, 2)} of shipment value.`))
   return cut(out)
 }
@@ -172,9 +204,10 @@ export function freightLines(head, transRows, sole, total) {
 export function tplLines(t, partners, unitChange) {
   if (!t || !(t.cost > 0)) return []
   const out = []
-  if (unitChange && unitChange.pct != null && Math.abs(unitChange.pct) >= 0.05) out.push(L(unitChange.pct <= 0 ? 'good' : 'bad', `Cost per unit is ${unitChange.pct <= 0 ? 'down' : 'up'} ${pct(Math.abs(unitChange.pct))} on ${unitChange.prev} (${rs(unitChange.from, 1)} to ${rs(unitChange.to, 1)}).`, `tplunit:${unitChange.prev}:${unitChange.from.toFixed(1)}:${unitChange.to.toFixed(1)}`))
+  if (unitChange && unitChange.pct != null && tooBig(unitChange.pct)) out.push(check('Cost per unit'))
+  else if (unitChange && unitChange.pct != null && Math.abs(unitChange.pct) >= 0.05) out.push(L(unitChange.pct <= 0 ? 'good' : 'bad', `Cost per unit is ${unitChange.pct <= 0 ? 'down' : 'up'} ${pct(Math.abs(unitChange.pct))} on ${unitChange.prev} (${rs(unitChange.from, 1)} to ${rs(unitChange.to, 1)}).`, `tplunit:${unitChange.prev}:${unitChange.from.toFixed(1)}:${unitChange.to.toFixed(1)}`))
   if (t.rental_fee / t.cost >= R.tpl.rentalShareWatch) out.push(L('watch', `Fixed rental is ${pct(t.rental_fee / t.cost * 100)} of the bill; it does not move with volume.`))
-  const rated = (partners || []).filter(p => p.shipments > 0)
+  const rated = (partners || []).filter(p => p.shipments >= R.data.minSiteUnits)
   if (rated.length > 1) {
     const r = rated.map(p => ({ k: p.key, v: p.cost / p.shipments })).sort((a, b) => a.v - b.v)
     out.push(L('good', `${r[0].k} is the cheapest per unit at ${rs(r[0].v, 1)}; ${r[r.length - 1].k} the dearest at ${rs(r[r.length - 1].v, 1)}.`, [`tplcheap:${r[0].k}`, `tpldear:${r[r.length - 1].k}`]))
@@ -189,7 +222,8 @@ export function trendLines(rows) {
   const out = [], peak = r.reduce((a, b) => (b.cost > a.cost ? b : a)), first = r[0], last = r[r.length - 1]
   if (peak !== last) out.push(L('watch', `${peak.month} was the peak at ${fmt(peak.cost)}; ${last.month} is ${pct((1 - last.cost / peak.cost) * 100)} below it.`))
   const ch = (last.avgCost - first.avgCost) / first.avgCost * 100
-  if (Math.abs(ch) >= R.trend.watchPct) out.push(L(ch > 0 ? 'bad' : 'good', `Cost per shipment ${ch > 0 ? 'rose' : 'fell'} ${pct(Math.abs(ch))} from ${first.month} (${rs(first.avgCost, 2)}) to ${last.month} (${rs(last.avgCost, 2)}).`))
+  if (tooBig(ch)) out.push(check('Cost per shipment'))
+  else if (Math.abs(ch) >= R.trend.watchPct) out.push(L(ch > 0 ? 'bad' : 'good', `Cost per shipment ${ch > 0 ? 'rose' : 'fell'} ${pct(Math.abs(ch))} from ${first.month} (${rs(first.avgCost, 2)}) to ${last.month} (${rs(last.avgCost, 2)}).`))
   else out.push(L('good', `Cost per shipment is steady, within ${R.trend.watchPct}% since ${first.month}.`))
   return cut(out)
 }
@@ -207,7 +241,7 @@ export function slabDetailLines(rows) {
 
 // ── 3PL ──
 export function tplPartnerLines(t, partners) {
-  const p = (partners || []).filter(x => x.shipments > 0 && x.cost > 0)
+  const p = (partners || []).filter(x => x.shipments >= R.data.minSiteUnits && x.cost > 0)
   if (!t || !(t.cost > 0)) return []
   const out = [], top = [...(partners || [])].sort((a, b) => b.cost - a.cost)[0]
   if (top && top.cost / t.cost >= R.tplPartner.shareWatch) out.push(L('watch', `${top.key} carries ${pct(top.cost / t.cost * 100)} of the warehousing bill.`))
@@ -222,15 +256,15 @@ export function tplPartnerLines(t, partners) {
 }
 
 export function tplSiteLines(sites) {
-  const w = (sites || []).filter(x => x.shipments > 0 && x.cost > 0)
-  if (w.length < 2) return []
+  const w = (sites || []).filter(x => x.shipments >= R.data.minSiteUnits && x.cost > 0)
+  const incomplete = (sites || []).filter(x => !(x.shipments >= R.data.minSiteUnits)).length
+  if (w.length < 2) return incomplete ? [L('watch', `Data check: ${incomplete} site${incomplete === 1 ? ' has' : 's have'} incomplete unit counts (under ${R.data.minSiteUnits.toLocaleString('en-IN')} units), so no per-unit rate is shown.`)] : []
   const tc = w.reduce((s, x) => s + x.cost, 0), tn = w.reduce((s, x) => s + x.shipments, 0), blend = tc / tn
   const r = w.map(x => ({ k: x.key, v: x.cost / x.shipments })).sort((a, b) => a.v - b.v)
   const out = [L('good', `${r[0].k} is the cheapest site at ${rs(r[0].v, 1)} per unit.`)]
   const hi = r[r.length - 1]
   if (hi.v >= blend * R.tplSite.gapMult) out.push(L('bad', `${hi.k} costs ${rs(hi.v, 1)} per unit, ${(hi.v / blend).toFixed(1)}x the blended ${rs(blend, 1)}.`))
-  const none = (sites || []).filter(x => !(x.shipments > 0)).length
-  if (none) out.push(L('watch', `${none} site${none === 1 ? '' : 's'} billed a month with no matching shipments, so there is no rate for ${none === 1 ? 'it' : 'them'}.`))
+  if (incomplete) out.push(L('watch', `Data check: ${incomplete} site${incomplete === 1 ? ' has' : 's have'} incomplete unit counts (under ${R.data.minSiteUnits.toLocaleString('en-IN')} units), so no per-unit rate is shown.`))
   return cut(out)
 }
 
@@ -239,10 +273,11 @@ export function tplTrendLines(rows) {
   if (r.length < 2) return []
   const out = [], a = r[r.length - 2], b = r[r.length - 1]
   const dc = (b.cost - a.cost) / a.cost * 100
-  out.push(L(Math.abs(dc) < R.tplTrend.watchPct ? 'watch' : dc > 0 ? 'bad' : 'good', `${b.month} spend is ${Math.abs(dc) < 0.05 ? 'flat' : (dc > 0 ? 'up ' : 'down ') + pct(Math.abs(dc))} on ${a.month} (${fmt(a.cost)} to ${fmt(b.cost)}).`))
+  out.push(tooBig(dc) ? check('Warehousing spend') : L(Math.abs(dc) < R.tplTrend.watchPct ? 'watch' : dc > 0 ? 'bad' : 'good', `${b.month} spend is ${Math.abs(dc) < 0.05 ? 'flat' : (dc > 0 ? 'up ' : 'down ') + pct(Math.abs(dc))} on ${a.month} (${fmt(a.cost)} to ${fmt(b.cost)}).`))
   if (a.per_ship > 0 && b.per_ship > 0) {
     const du = (b.per_ship - a.per_ship) / a.per_ship * 100
-    if (Math.abs(du) >= R.tplTrend.watchPct) out.push(L(du > 0 ? 'bad' : 'good', `${b.month} cost per unit is ${du > 0 ? 'up' : 'down'} ${pct(Math.abs(du))} on ${a.month} (${rs(a.per_ship, 1)} to ${rs(b.per_ship, 1)}).`, `tplunit:${a.month}:${a.per_ship.toFixed(1)}:${b.per_ship.toFixed(1)}`))
+    if (tooBig(du)) out.push(check('Cost per unit'))
+    else if (Math.abs(du) >= R.tplTrend.watchPct) out.push(L(du > 0 ? 'bad' : 'good', `${b.month} cost per unit is ${du > 0 ? 'up' : 'down'} ${pct(Math.abs(du))} on ${a.month} (${rs(a.per_ship, 1)} to ${rs(b.per_ship, 1)}).`, `tplunit:${a.month}:${a.per_ship.toFixed(1)}:${b.per_ship.toFixed(1)}`))
   }
   if (b.rental_fee > 0 && b.cost > 0 && b.rental_fee / b.cost >= R.tpl.rentalShareWatch) out.push(L('watch', `Fixed rental is ${pct(b.rental_fee / b.cost * 100)} of ${b.month}'s bill.`))
   return cut(out)
@@ -276,8 +311,10 @@ export function tplWhTrendLines(rows, names) {
   const out = []
   const up = mv.filter(x => x.p >= R.tplWh.watchPct).sort((a, b) => b.p - a.p)[0]
   const dn = mv.filter(x => x.p <= -R.tplWh.watchPct).sort((a, b) => a.p - b.p)[0]
-  if (up) out.push(L('bad', `${up.n} cost per unit is up ${pct(up.p)} from ${up.from} (${rs(up.a, 1)}) to ${up.to} (${rs(up.b, 1)}).`))
-  if (dn) out.push(L('good', `${dn.n} cost per unit is down ${pct(Math.abs(dn.p))} from ${dn.from} (${rs(dn.a, 1)}) to ${dn.to} (${rs(dn.b, 1)}).`))
+  if (up && tooBig(up.p)) out.push(check(`${up.n} cost per unit`))
+  else if (up) out.push(L('bad', `${up.n} cost per unit is up ${pct(up.p)} from ${up.from} (${rs(up.a, 1)}) to ${up.to} (${rs(up.b, 1)}).`))
+  if (dn && tooBig(dn.p)) out.push(check(`${dn.n} cost per unit`))
+  else if (dn) out.push(L('good', `${dn.n} cost per unit is down ${pct(Math.abs(dn.p))} from ${dn.from} (${rs(dn.a, 1)}) to ${dn.to} (${rs(dn.b, 1)}).`))
   if (!up && !dn && mv.length) out.push(L('good', `No site's cost per unit has moved ${R.tplWh.watchPct}% or more.`))
   return cut(out)
 }
@@ -328,10 +365,11 @@ export function ftlTrendLines(rows) {
   if (r.length < 2) return []
   const a = r[r.length - 2], b = r[r.length - 1], out = []
   const dc = (b.billed - a.billed) / a.billed * 100
-  out.push(L(Math.abs(dc) < R.ftlTrend.watchPct ? 'watch' : dc > 0 ? 'bad' : 'good', `${b.month} spend is ${Math.abs(dc) < 0.05 ? 'flat' : (dc > 0 ? 'up ' : 'down ') + pct(Math.abs(dc))} on ${a.month} (${fmt(a.billed)} to ${fmt(b.billed)}).`))
+  out.push(tooBig(dc) ? check('Freight spend') : L(Math.abs(dc) < R.ftlTrend.watchPct ? 'watch' : dc > 0 ? 'bad' : 'good', `${b.month} spend is ${Math.abs(dc) < 0.05 ? 'flat' : (dc > 0 ? 'up ' : 'down ') + pct(Math.abs(dc))} on ${a.month} (${fmt(a.billed)} to ${fmt(b.billed)}).`))
   if (a.perTrip > 0 && b.perTrip > 0) {
     const dt = (b.perTrip - a.perTrip) / a.perTrip * 100
-    if (Math.abs(dt) >= R.ftlTrend.watchPct) out.push(L(dt > 0 ? 'bad' : 'good', `${b.month} cost per trip is ${dt > 0 ? 'up' : 'down'} ${pct(Math.abs(dt))} on ${a.month} (${rs(a.perTrip)} to ${rs(b.perTrip)}).`))
+    if (tooBig(dt)) out.push(check('Cost per trip'))
+    else if (Math.abs(dt) >= R.ftlTrend.watchPct) out.push(L(dt > 0 ? 'bad' : 'good', `${b.month} cost per trip is ${dt > 0 ? 'up' : 'down'} ${pct(Math.abs(dt))} on ${a.month} (${rs(a.perTrip)} to ${rs(b.perTrip)}).`))
   }
   const peak = r.reduce((x, y) => (y.billed > x.billed ? y : x))
   if (peak !== b) out.push(L('watch', `${peak.month} was the peak at ${fmt(peak.billed)}.`))
@@ -409,7 +447,7 @@ export function ftlSpreadLines(rows) {
   if (!r.length) return []
   const wide = r.filter(x => x.p90 >= x.p10 * R.ftlSpread.wideMult)
   const top = [...r].sort((a, b) => (b.p90 - b.p10) * b.trips - (a.p90 - a.p10) * a.trips)[0]
-  const out = [L(top.p90 >= top.p10 * R.ftlSpread.wideMult ? 'bad' : 'watch', `${top.lane} ${top.vehicle}: ${rs(top.p10)} to ${rs(top.p90)} per trip across ${top.trips} trips (middle 80%).`)]
+  const out = [L(top.p90 >= top.p10 * R.ftlSpread.wideMult ? 'bad' : 'watch', `${top.lane} ${top.vehicle === 'Not specified' ? '(vehicle not specified)' : top.vehicle}: ${rs(top.p10)} to ${rs(top.p90)} per trip across ${top.trips} trips (middle 80%).`)]
   out.push(wide.length
     ? L('bad', `${wide.length} of ${r.length} lanes with ${R.ftlSpread.minTrips}+ trips bill their dearer trips at ${R.ftlSpread.wideMult}x or more their cheaper trips: check the rate card.`)
     : L('good', `All ${r.length} lanes with ${R.ftlSpread.minTrips}+ trips are billed within ${R.ftlSpread.wideMult}x between their cheaper and dearer trips.`))
@@ -425,7 +463,7 @@ export function ftlInvoiceLines(rows) {
   const top = [...by.entries()].sort((a, b) => b[1] - a[1])[0]
   return cut([
     L('watch', `${r.length} bills listed, ${fmt(sum)} in all.`),
-    L('watch', `The largest is ${fmt(Number(big.total_cost))} (${big.transporter_name}, ${titleCase(big.origin_location)} to ${titleCase(big.destination_location)}).`),
+    L('watch', `The largest is ${fmt(Number(big.total_cost))} (${big.transporter_name}, ${big.lane || `${titleCase(big.origin_location)} to ${titleCase(big.destination_location)}`}).`),
     L('watch', `${top[0]} accounts for ${pct(top[1] / sum * 100, 0)} of the value of the bills listed.`),
   ])
 }
