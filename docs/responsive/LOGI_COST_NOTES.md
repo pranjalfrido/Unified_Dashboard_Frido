@@ -81,3 +81,10 @@ No metric is renamed or recomputed, so nothing to update in `frido-data-connecto
 - Built keeps Monthly trend, Rate by partner, Spend vs volume, Warehouse trend (the user asked to keep them); the mockup has none of these.
 - Mockup callouts bold names; built plain.
 - Sidebar and page chrome: mockup shows its own sidebar; built uses the app shell (rail or expanded).
+
+## Round 4 (callouts on Overview partner tables and FTL/PTL tab)
+
+- Rules live in `costInsightRules.js` (`ovB2c`, `ovFtl`, `ftlTrend`, `ftlVehicle`, `ftlLane`, `ftlType`, `ftlSpread`, `ftlInvoice`); lines are built in `costInsights.js` from the data shown, hidden when there is no data, inside the card, new layout only.
+- Overview: callouts under the B2C couriers, FTL/PTL transport and 3PL warehousing partner tables (the 3PL one reuses `tplPartnerLines`).
+- FTL/PTL tab: Monthly trend, Spend by transporter, Transporter share, Spend by vehicle type, Cost per trip by vehicle, vehicle table, Lane detail, Freight type mix, Rate consistency by lane, Transporter invoices.
+- Remaining differences: Overview and FTL callouts are plain text (mockup bolds names); Overview chart/KPI chips differ as before; FTL keeps today's longer section set; the transporter-share callout compares carriers that run different vehicle mixes, so read it as a prompt to check, not a verdict.
