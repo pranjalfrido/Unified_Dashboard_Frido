@@ -1,4 +1,4 @@
-# Logistics — every control and what it does (desktop mockup v2)
+# Logistics — every control and what it does (desktop mockup v6)
 
 Sidebar Logistics → **Performance** (`/logistics/performance_analytics`) and **Cost** (`/logistics/cost_analytics`), shown as visible sub-items. Today they appear only in a hover flyout. The page is built on the approved Sales / P&L / Ads / Product cost frame: same header, pills, framed tables, section headings and theme.
 
@@ -28,12 +28,25 @@ The mockup uses the real numbers from the 12 Dec audit screenshots (Performance 
 - **Cost insights:** each Cost section gets a "What this says" box: courier over-weight billing, slab rate, zone, legs, rate drift, category over-billing and like-for-like.
 - **FTL/PTL** adds By vehicle type and Top lanes. **3PL** adds By site. These must use fields that exist in today's data. If one doesn't, show the section with a muted "not in the data yet" note rather than inventing it.
 
+## v3 changes (Suraj's review, 15 Dec): calmer, more readable
+- **Insights are always dynamic.** Every highlight, "What this says" and callout line is computed from the loaded data by rules in one config file, so it changes with the date range, tab and filters. Nothing is fixed text. With no data, the line hides.
+- **Callout lines instead of boxes** inside analysis cards: one quiet line of labelled chips (Slowest / Fastest / Watch / Best), red or green label only. The "What stands out" card under each headline keeps the bullet list.
+- **TAT buckets:** one colour per row. A green bar shows the share done in the fastest bucket, followed by its %, the middle buckets as small grey numbers and the slowest bucket. Red only where a value is outside its target band. The Bars / Table toggle stays.
+- **Weight:** a compact table instead of long bars. Columns: Shipments, Share (mini bar), Delivered, In-transit, O2D, RTO, NDR, COD share, grouped as Volume / Outcome / Speed / Problems. Red where worse than average. Use only columns the weight-slab data already has; hide any that don't exist.
+- **RTO ageing and delivery ageing:** plain tables with a "share of RTO, by days" group header, red only on outliers.
+- **RTO reasons:** the reasons list scrolls inside a fixed height (about 6 rows visible), so the card is short. The customer / order / courier totals and "What to act on" sit on the left.
+- **NDR:** adds a flow strip on top: Shipments → Hit an NDR → Delivered later / Went RTO / Still open. Grouped headers.
+- **Headers never wrap or break oddly.** Labels are short and single-line (EDD miss, Process, S2D, O2D, ₹ / parcel…). The full name is in the hover title. Related columns get a small group header (Volume / Outcome % / Avg days). Headers never ellipsis-cut at 1280+.
+- **Alignment (v4):** cards side by side line up. They have the same header height, a callout area of fixed height (2 lines), tables starting at the same top and the same height, and the same row list (RTO delivery ageing lists every courier from RTO ageing, with "—" where there's nothing).
+- **One chart colour (v5):** every single-series chart (bars or line) uses the main green #1f5a3d on every tab: B2C, FTL/PTL, 3PL, zone, Performance. Lighter greens appear only as the extra parts of a stacked bar.
+- **Reverse:** gets its own "What stands out" card and courier callouts (failed pickups, slowest and best courier), like Forward.
+
 ## Performance
 | Control | Does |
 |---|---|
 | Header | "Logistics › Performance analytics", live status (snapshot time), the split **date control** (range + "vs" previous period, same presets as today, MTD default), Refresh. |
 | Tabs (pills) | **Forward · Reverse**: today's Courier Direction filter, moved out of the popover because it changes the whole page. "All directions" is not offered as a tab (it stays reachable from Filters → Direction: All). |
-| Search | AWB or order number, which opens today's shipment lookup if it exists; otherwise hide it. |
+| Search | **None.** Today's page has no AWB or order lookup, so v6 has no search box. A shipment lookup would be a new feature with a new query: not part of this revamp. |
 | Filters | One popover, wider (300 px) so nothing is below the fold: Courier, Shipment type (Regular / SDD-NDD), Payment (COD / Prepaid), Pickup state, Drop state, Drop city, Category, Sub-category, Weight slab, Clear all. Same behaviour as today: courier and shipment type apply in the browser; geography, category and weight reload. A note says the reload takes 6–20 s. |
 | Export | Courier breakdown, TAT buckets, RTO and NDR, raw shipments (CSVs today's code can produce; drop any that don't exist). |
 
