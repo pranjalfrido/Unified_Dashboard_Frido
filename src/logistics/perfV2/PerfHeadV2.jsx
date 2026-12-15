@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
 import InfoPopover from '../../responsive/InfoPopover.jsx'
 import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
-import { headlineInsights } from './perfInsights.js'
+import { prevRange } from '../../overview/usePrevPeriod.js'
+import { rangeShort } from './perfFmt.js'
 
 // Logistics › Performance, new desktop layout: the strip (Forward / Reverse, Filters, Export), the headline, the two KPI rows and the trend chart.
 // Display only: every number is the same expression today's hero / KPI cards use (k = current period, pk = previous period).
-const GREEN = '#1f5a3d', GOOD = '#2f7a55', BAD = '#b5483b', WARN = '#b8862b'
+const GREEN = '#1f5a3d', GOOD = '#2f7a55', BAD = '#b5483b'
 const n = v => (v || 0).toLocaleString('en-IN')
 const p1 = (a, b) => (b ? `${((a / b) * 100).toFixed(1)}%` : '—')
 const d1 = v => (v != null ? `${(+v).toFixed(1)}d` : '—')
@@ -46,7 +47,7 @@ function Tile({ t, sel, onClick }) {
   )
 }
 
-export function PerfHeadV2({ k, pk, trendData, gran, setGran, byCourier, reasons }) {
+export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, end }) {
   const [mode, setMode] = useState('main')
   const P = pk || {}
   const tot = k.total_shipments
@@ -72,25 +73,25 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, byCourier, reasons
     spd('Avg fulfilment', 'avg_fulfilment', 'Order → delivery', 'Days from order to delivery.', 'avg_fulfilment_days'),
     spd('Avg RTO TAT', 'avg_rto_tat', 'RTO marked → RTO delivered', 'Days from the RTO mark to the parcel reaching us.'),
   ]
-  const lines = headlineInsights(k, pk, byCourier, reasons)
   const speedMode = mode !== 'main'
-  const caption = speedMode ? 'Average days · order → AWB, AWB → pickup, pickup → delivery, order → delivery' : 'Shipments · Delivered % · RTO %'
+  const pr = prevRange(start, end)
+  const chartData = trendData.map(d => ({ ...d, rto_x10: d.rto_pct != null ? +(d.rto_pct * 10).toFixed(1) : null }))
+  const caption = speedMode ? 'Average days · order → AWB, AWB → pickup, pickup → delivery, order → delivery' : 'Shipments, delivered % and RTO %'
   return (
     <section className="xc-card" aria-label="Headline">
       <div className="xc-hero">
         <div>
           <div className="xc-eye">Total shipments<InfoPopover text="Every shipment created in the selected period, after the page filters." label="About total shipments" /></div>
           <div className="xc-big">{n(tot)}{hero && <span className={`xc-chip ${hero.tone}`} style={{ fontSize: 13 }}>{hero.text}</span>}</div>
-          <div className="xc-ctx">GMV <b>{gmv(k.total_value)}</b> · <span style={{ color: GOOD, fontWeight: 700 }}>{p1(k.delivered, tot)}</span> delivered · <span style={{ color: (k.rto / (tot || 1)) * 100 > 15 ? BAD : undefined, fontWeight: 700 }}>{p1(k.rto, tot)}</span> RTO · compared with the previous period of the same length</div>
+          <div className="xc-ctx">{dirLabel} · {rangeShort(start, end)} · GMV ₹{gmv(k.total_value)}{pr ? ` · vs ${rangeShort(pr.start, pr.end)}` : ''}</div>
         </div>
         <div className="xc-box">
-          <div className="xc-bt"><div className="xc-eye">Shipment status<InfoPopover text="Delivered, still moving (in transit + pickup pending), returned to origin (RTO) and cancelled, as a share of all shipments. Lost and damaged are not shown." label="About shipment status" /></div></div>
+          <div className="xc-bt"><div className="xc-eye">Shipment status<InfoPopover text="Delivered, still moving (in transit + pickup pending), returned to origin (RTO) and cancelled, as a share of all shipments. Lost and damaged are not shown." label="About shipment status" /></div><div className="xc-tot">{p1(k.delivered, tot)} delivered</div></div>
           <div className="xc-sbar" role="img" aria-label={status.map(s => `${s[0]} ${p1(s[1], tot)}`).join(', ')}>{status.filter(s => s[1] > 0).map(s => <i key={s[0]} style={{ flex: `${s[1]} 0 0`, background: s[2] }} />)}</div>
           <div className="xc-sleg">{status.map(s => <span key={s[0]}><i className="xc-sw" style={{ background: s[2] }} />{s[0]}<b>{p1(s[1], tot)}</b></span>)}</div>
         </div>
       </div>
-      {lines.length > 0 && <div className="xg-stand"><PerfInsight lines={lines} title="What stands out" /></div>}
-      <div className="xg-kgrp" style={{ marginTop: lines.length ? 4 : 20 }}>
+      <div className="xg-kgrp">
         <div className="xg-kh">Delivery</div>
         <div className="xc-kpis">{tiles1.map(t => <Tile key={t.label} t={t} />)}</div>
       </div>
@@ -104,19 +105,19 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, byCourier, reasons
       </div>
       <div className="xg-chart">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={trendData} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
+          <ComposedChart data={chartData} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
             <CartesianGrid stroke="#eef2f0" vertical={false} />
             <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} minTickGap={18} />
             {speedMode
               ? <YAxis tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={34} tickFormatter={v => `${v}d`} />
               : <YAxis yAxisId="l" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={44} tickFormatter={v => (v >= 1000 ? `${v / 1000}k` : v)} />}
             {!speedMode && <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={36} tickFormatter={v => `${v}%`} />}
-            <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} />
+            <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} formatter={(v, name) => (name === 'RTO % (×10 scale)' ? [`${(v / 10).toFixed(1)}%`, 'RTO %'] : [v, name])} />
             <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-            {!speedMode && <Bar yAxisId="l" dataKey="total" name="Shipments" fill="#c9dccf" radius={[3, 3, 0, 0]} />}
-            {!speedMode && <Line yAxisId="r" type="monotone" dataKey="del_pct" name="Delivered %" stroke={GREEN} strokeWidth={2} dot={false} />}
-            {!speedMode && <Line yAxisId="r" type="monotone" dataKey="rto_pct" name="RTO %" stroke={BAD} strokeWidth={2} strokeDasharray="5 4" dot={false} />}
-            {speedMode && [['avg_processing_days', 'Order → AWB', '#9fb8a9'], ['avg_pickup_days', 'AWB → pickup', WARN], ['avg_intransit_days', 'Pickup → delivery', GREEN], ['avg_fulfilment_days', 'Order → delivery', BAD]].map(([key, name, col]) => (
+            {!speedMode && <Bar yAxisId="l" dataKey="total" name="Shipments" fill={GREEN} radius={[3, 3, 0, 0]} maxBarSize={46} />}
+            {!speedMode && <Line yAxisId="r" type="monotone" dataKey="del_pct" name="Delivered %" stroke="#0f3524" strokeWidth={2} dot={{ r: 2.5 }} />}
+            {!speedMode && <Line yAxisId="r" type="monotone" dataKey="rto_x10" name="RTO % (×10 scale)" stroke={BAD} strokeWidth={2} strokeDasharray="5 4" dot={{ r: 2.5 }} />}
+            {speedMode && [['avg_processing_days', 'Order → AWB', '#9fb8a9'], ['avg_pickup_days', 'AWB → pickup', '#5e9a78'], ['avg_intransit_days', 'Pickup → delivery', GREEN], ['avg_fulfilment_days', 'Order → delivery', '#0f3524']].map(([key, name, col]) => (
               <Line key={key} type="monotone" dataKey={key} name={name} stroke={col} strokeWidth={mode === key ? 3 : 1.6} strokeOpacity={mode === key ? 1 : 0.55} dot={false} />))}
           </ComposedChart>
         </ResponsiveContainer>

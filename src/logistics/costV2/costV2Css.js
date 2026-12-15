@@ -1,0 +1,94 @@
+// Logistics › Cost analytics, new desktop layout (docs/responsive/LOGI_INTERACTIONS.md). Every class is prefixed xgc- so nothing clashes
+// with the Performance (xg-) or other pages. The sections below the headline are today's components; `.xgc-body` restyles them to the
+// dashboard theme (cards, readable digits, colours, spacing) without touching their numbers. Green theme only.
+export const COST_V2_CSS = `
+.xgc-root{display:flex;flex-direction:column;height:100%;min-width:0;background:#eef2f0;color:#18221d;font-variant-numeric:tabular-nums}
+.xgc-strip{display:flex;align-items:center;gap:12px;padding:10px var(--gut,24px) 4px;flex-wrap:wrap;min-width:0}
+.xgc-pills{display:inline-flex;background:#e3eae6;border-radius:999px;padding:3px;gap:2px}
+.xgc-pills button{border:0;background:transparent;font:600 13px var(--font);color:#5d6762;height:30px;padding:0 16px;border-radius:999px;cursor:pointer}
+.xgc-pills button.on{background:#fff;color:#18221d;box-shadow:0 1px 3px rgba(15,42,29,.12)}
+.xgc-sr{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.xgc-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border:1px solid #d6e3db;background:#fff;border-radius:999px;font:600 12.5px var(--font);color:#1f5a3d;cursor:pointer;white-space:nowrap}
+.xgc-btn:hover{background:#f2f8f4}
+.xgc-fchip{font:600 11.5px var(--font);color:#1f5a3d;background:#e3f2e9;border-radius:999px;padding:5px 11px;white-space:nowrap}
+.xgc-load{font-size:11.5px;color:#76807b;display:inline-flex;align-items:center;gap:6px}
+.xgc-load i{width:6px;height:6px;border-radius:50%;background:#5e9a78;display:inline-block;animation:lcPulse 1s ease-in-out infinite}
+.xgc-body{flex:1;min-height:0;overflow:auto;padding:6px var(--gut,24px) 40px;display:flex;flex-direction:column;gap:18px;box-sizing:border-box;background:#eef2f0}
+.xgc-body>*{flex:none}
+.xgc-card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:22px 24px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0}
+.xgc-hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,26vw,420px);gap:20px;align-items:start}
+.xgc-eye{font-size:10.5px;font-weight:700;color:#76807b;letter-spacing:.5px;text-transform:uppercase}
+.xgc-big{font-size:clamp(34px,3.4vw,48px);font-weight:700;letter-spacing:-.03em;line-height:1.05;margin-top:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.xgc-ctx{font-size:12.5px;color:#76807b;margin-top:8px;line-height:1.5}
+.xgc-chip{letter-spacing:0;font-size:12px;font-weight:700;border-radius:7px;padding:3px 8px;white-space:nowrap}
+.xgc-chip.bad{background:#fbe5e2;color:#b5483b}.xgc-chip.good{background:#e3f2e9;color:#2f7a55}.xgc-chip.nu{background:#eef0ef;color:#5d6762}
+.xgc-box{background:#f4f7f5;border-radius:14px;padding:16px 18px;min-width:0}
+.xgc-box .xgc-bt{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.xgc-box .xgc-tot{font-size:22px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.xgc-sbar{display:flex;height:10px;border-radius:6px;overflow:hidden;margin:12px 0 10px;background:#e6ebe8}
+.xgc-sleg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:#5d6762}
+.xgc-sleg b{color:#18221d;font-weight:600;margin-left:4px}.xgc-sw{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+.xgc-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:22px;border-top:1px solid #f0f3f1;padding-top:18px}
+.xgc-kpi{padding:0 18px;border-left:1px solid #e6ebe8;min-width:0;cursor:default}
+.xgc-kpi:first-child{padding-left:0;border-left:0}
+.xgc-kpi[role=button]{cursor:pointer;border-radius:10px}.xgc-kpi[role=button]:hover{background:#f6f9f7}
+.xgc-kpi.sel{background:linear-gradient(160deg,#dcebe2,#f2f8f4);box-shadow:inset 0 3px 0 #1f5a3d;border-radius:10px;padding-top:6px}
+.xgc-kv{font-size:clamp(18px,1.7vw,24px);font-weight:700;letter-spacing:-.02em;margin-top:6px;white-space:nowrap}
+.xgc-kf{font-size:11.5px;color:#76807b;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.xgc-info{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;border:1px solid #c4cfc9;color:#76807b;font:700 9px var(--font);margin-left:5px;cursor:help;text-transform:none}
+.xgc-chcap{font-size:12px;color:#76807b;margin:20px 0 6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.xgc-chcap b{color:#18221d}
+.xgc-chcap .xgc-tg{margin-left:auto;display:inline-flex;gap:4px}
+.xgc-tg button{border:1px solid #d6e3db;background:#fff;border-radius:999px;font:600 11.5px var(--font);color:#5d6762;height:26px;padding:0 11px;cursor:pointer}
+.xgc-tg button.on{background:#1f5a3d;border-color:#1f5a3d;color:#fff}
+.xgc-chart{width:100%;height:auto;display:block}
+.xgc-say{background:#fff;border:1px solid #e3e9e5;border-radius:14px;padding:12px 16px;min-width:0}
+.xgc-say h4{margin:0 0 6px;font-size:10.5px;font-weight:700;color:#76807b;letter-spacing:.5px;text-transform:uppercase}
+.xgc-say p{margin:3px 0;font-size:13px;line-height:1.45;display:flex;gap:9px;align-items:flex-start}
+.xgc-say p i{width:8px;height:8px;border-radius:50%;flex:none;margin-top:5px}
+.xgc-say i.good{background:#2f7a55}.xgc-say i.bad{background:#b5483b}.xgc-say i.watch{background:#9aa5a0}
+.xgc-co{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:#5d6762;line-height:18px;min-height:36px;max-height:36px;overflow:hidden;margin:-2px 0 8px;align-content:flex-start}
+.xgc-cochip b{font-size:10px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;margin-right:6px;color:#76807b}
+.xgc-cochip b.bad{color:#b5483b}.xgc-cochip b.good{color:#2f7a55}
+.xgc-pt .xgc-gh th{text-align:center;border-bottom:1px solid #eef1ef;padding:4px 10px;color:#9aa5a0;font-size:9.5px}
+.xgc-pt{width:100%;border-collapse:collapse;font-size:13px}
+.xgc-pt th{text-align:right;font:700 10.5px var(--font);color:#76807b;letter-spacing:.4px;text-transform:uppercase;padding:8px 10px;border-bottom:1px solid #e6ebe8;white-space:nowrap}
+.xgc-pt th:first-child,.xgc-pt td:first-child{text-align:left}
+.xgc-pt td{text-align:right;padding:9px 10px;border-bottom:1px solid #f0f3f1;white-space:nowrap}
+.xgc-pt tbody tr[role=button]{cursor:pointer}.xgc-pt tbody tr[role=button]:hover{background:#f6f9f7}
+.xgc-pt tfoot td{font-weight:700;border-top:1px solid #d6e3db;border-bottom:0;background:#f6f9f7}
+.xgc-pt .xgc-nm{font-weight:600;display:flex;align-items:center;gap:8px;min-width:0}
+.xgc-sh{display:inline-flex;align-items:center;gap:7px;justify-content:flex-end}.xgc-sh span{display:inline-block;height:6px;border-radius:3px;background:#5e9a78}
+.xgc-pth{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}.xgc-pth h3{margin:0;font-size:15.5px;letter-spacing:-.01em}.xgc-pth span{font-size:12px;color:#76807b}
+.xgc-tw{overflow-x:auto}
+.xgc-note{font-size:12.5px;color:#76807b;background:#f4f7f5;border-radius:10px;padding:10px 14px}
+.xgc-skel{border-radius:10px;background:linear-gradient(90deg,#edf1ef,#f6f9f7,#edf1ef);background-size:200% 100%;animation:xcsk 1.3s ease-in-out infinite}
+@keyframes xcsk{to{background-position:-200% 0}}
+.xgc-err{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.xgc-err button{border:1px solid #d6e3db;background:#fff;border-radius:999px;height:34px;padding:0 16px;font:600 13px var(--font);color:#1f5a3d;cursor:pointer}
+.xgc-old{display:none!important}
+.xgc-allocwrap,.xgc-cnwrap{height:100%;overflow:auto;background:#eef2f0}
+.xgc-back{border:0;background:none;color:#1f5a3d;font:600 13px var(--font);cursor:pointer;padding:10px var(--gut,24px) 0}
+/* today's sections, restyled to the dashboard theme (numbers and wording unchanged) */
+.xgc-body .kpi-card{border-radius:14px!important;border-color:#e3e9e5!important;box-shadow:0 1px 2px rgba(15,42,29,.03)!important}
+.xgc-body .kpi-value,.xgc-body .kpi-card *{font-family:var(--font)!important}
+.xgc-body [style*="monospace"],.xgc-body [style*="var(--mono)"]{font-family:var(--font)!important}
+.xgc-body th{white-space:nowrap!important}
+.xgc-flow .card-hoverable table{font-size:11.5px}
+.xgc-flow .card-hoverable th{padding-left:3px!important;padding-right:3px!important;letter-spacing:0!important}
+.xgc-flow .card-hoverable td{padding-left:3px!important;padding-right:3px!important}
+.xgc-flow .card-hoverable>div:first-child>div:first-child>span:first-child{flex:none;overflow:visible!important;text-overflow:clip!important}
+.xgc-flow .recharts-bar-rectangle path{fill:#1f5a3d}
+.xgc-flow .xgc-multi .recharts-legend-item:nth-child(2) path{fill:#7fae93!important;stroke:#7fae93!important}
+.xgc-flow .xgc-multi .recharts-bar:nth-of-type(2) .recharts-bar-rectangle path{fill:#7fae93}
+.xgc-body table{font-variant-numeric:tabular-nums}
+.xgc-body>div>.kpi-card,.xgc-body .xgc-sec .kpi-card{border-radius:18px!important}
+.xgc-root{--card-pad:22px 24px}
+.xgc-flow{display:flex;flex-direction:column;gap:14px;min-width:0}.xgc-flow>*{flex:none}
+.xgc-flow .xgc-sechdr{margin:10px 0 0!important}
+.xgc-flow .card-hoverable{border:1px solid #e3e9e5!important;border-radius:18px!important;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)!important;height:auto!important}
+.xgc-body{padding-left:var(--gut,24px)!important}
+@media (max-width:1279px){.xgc-hero{grid-template-columns:minmax(0,1fr)}.xgc-kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:16px}.xgc-kpi:nth-child(4){padding-left:0;border-left:0}}
+`
+
+// Spend-type colours (B2C courier / FTL-PTL freight / 3PL warehousing) and leg colours, per the design spec.
+export const COST_COLORS = { b2c: '#1f5a3d', b2b: '#5e9a78', tpl: '#c9a86a', Forward: '#1f5a3d', Reverse: '#5e9a78', RTO: '#c9826f' }

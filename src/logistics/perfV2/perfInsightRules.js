@@ -1,20 +1,32 @@
-// Every rule and threshold behind the "What this says" / "What stands out" lines on Logistics › Performance (new layout), in one place.
-// The lines are computed from the loaded data by perfInsights.js; nothing here is hand-written text that can go stale.
+// Logistics › Performance (new layout): every rule and threshold behind the "What stands out" bullets and the one-line callouts (Slowest / Fastest /
+// Watch / Best …) lives in this file. perfInsights.js computes the lines from the loaded data with these rules, so they change with the date range,
+// tab and filters, and a line is left out when there is nothing to say. No sentence is written by hand except the templates in perfInsights.js.
 export const PERF_RULES = {
-  minShare: 0.03,            // a courier / facility / slab under 3% of shipments is left out of "worst / best" lines (too small to read anything from)
-  ptsWatch: 1.0,             // a rate that moved by at least 1.0 percentage point is called out
-  rtoGapPts: 0.5,            // a courier whose RTO % is this many points above the blended RTO % is flagged
-  eddWatch: 0.15,            // EDD breach above 15% of delivered is a "watch"
-  tat: {                     // bucket tables: a row is "needs attention" when 2+ of its buckets breach (same thresholds as today's red cells)
-    redShare: { processing: [0.05], pickup: [0.10], intransit: [0.15], fulfilment: [0.25] }, // share of the slowest bucket(s) above which a cell is red
-    breachesForAttention: 2,
+  minShare: 0.03,          // a courier / facility / slab under 3% of its table's volume is ignored in "worst / best" lines (too small to mean anything)
+  minRows: 2,              // a callout that compares rows needs at least this many rows
+  ptsWatch: 1.0,           // a rate that moved by at least 1.0 percentage point is called out
+  rtoGapPts: 0.3,          // a courier is "RTO above average" when its RTO % is this many points above the blended RTO %
+  eddGapPts: 3,            // EDD miss this many points above the blended EDD miss is a watch
+  maxNames: 2,             // how many names a callout lists
+  maxBullets: 4,
+  // TAT bucket target bands (same bands as today's red cells). higher: the first bucket should be at least `watch`; lower: the bucket should stay under `watch` (percent of the row).
+  tat: {
+    proc:  { labels: ['0–1D', '2–3D', '4–5D', '5+D'],       bands: [['higher', 60], ['lower', 25], ['lower', 6], ['lower', 5]] },
+    pick:  { labels: ['0–12H', '12–24H', '24–48H', '48H+'], bands: [['higher', 45], ['lower', 18], ['lower', 35], ['lower', 6]] },
+    trans: { labels: ['0–1d', '2–3d', '4–5d', '5+d'],       bands: [['higher', 25], ['lower', 45], ['lower', 25], ['lower', 20]] },
+    fulf:  { labels: ['0–1D', '2–3D', '4–5D', '5+D'],       bands: [['higher', 3], ['lower', 30], ['lower', 35], ['lower', 35]] },
   },
-  weight: { rtoWatchMult: 1.3, minShare: 0.02 },   // slab RTO % this many times the blended RTO % is flagged
-  rto: { ageing5plusWatch: 0.4, customerSideWatch: 0.6 },
-  ndr: { rtoWatch: 0.15, rtoGapPts: 2 },           // NDR RTO % above 15% is red (as today); 2 pts above the total is called out
-  maxLines: 4,
+  ageing: {                // red only on outliers (share of RTO, by days)
+    rto: { mid: 45, late: 10 }, del: { mid: 40, late: 10 },   // mid = the 5–7D column, late = 8D+
+    slowShare: 50,         // "Slow to mark": a courier with at least this % at 5+ days
+    minCount: 20,          // ignore couriers with fewer RTOs than this
+  },
+  weight: { slowMult: 1.1, rtoMult: 1.1, minShare: 0.02 },     // in-transit days / RTO % this many times the average = red
+  reasons: { customerWatch: 0.6, topShareWatch: 0.3 },
+  ndr: { rtoShareWatch: 15, minShare: 0.02 },
 }
-// Why shipments go RTO: which side caused it (LOGI_INTERACTIONS.md "RTO reasons").
+
+// Which side a RTO reason belongs to (LOGI_INTERACTIONS.md). Anything not listed is the courier's.
 export const RTO_REASON_GROUPS = {
   customer: ['otp-based cancellation', 'customer unavailable', 'customer unreachable', 'rejected by customer', 'address issue', 'payment issue'],
   order: ['order already cancelled', 'product mismatch or unavailable', 'mismatch'],
@@ -25,3 +37,10 @@ export const rtoGroupOf = reason => {
   if (RTO_REASON_GROUPS.order.some(x => r.includes(x))) return 'order'
   return 'courier'
 }
+// "What to act on": one action per side / reason. A line is shown only when the data triggers it (the share of RTO is at least `min` %).
+export const RTO_ACTIONS = [
+  { match: 'otp-based cancellation', min: 20, text: '**{reason}** is {share}% of RTO: COD confirmation before dispatch would cut it most.' },
+  { match: 'order already cancelled', min: 5, text: '**{share}%** were already-cancelled orders that still shipped: stop them at the warehouse.' },
+  { match: 'customer unavailable', min: 8, text: '**{reason}** is {share}% of RTO: a delivery-slot message before the first attempt helps.' },
+  { match: 'address issue', min: 4, text: '**{reason}** is {share}% of RTO: validate the address at checkout.' },
+]

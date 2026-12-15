@@ -203,7 +203,7 @@ export function CategoryRevenueCard({ catRows, subCatRows, skuMap, totalRev, vie
 // (if less human-readable) storage key rather than colliding with every other unkeyed DataTable.
 // maxHeight scrolls the body vertically while the header stays put, so a card can hold a long
 // table at a fixed height instead of stretching the whole row.
-export function DataTable({ columns, rows, maxRows = 50, storageKey, maxHeight, search, searchKeys, searchPlaceholder, style }) {
+export function DataTable({ columns, rows, maxRows = 50, storageKey, maxHeight, search, searchKeys, searchPlaceholder, style, footer }) {
   // Opt-in search. Long tables (139 weight slabs, ~290 sub-categories) are scroll-only
   // otherwise, so finding one row means dragging through the whole list.
   const [q, setQ] = useState('')
@@ -242,7 +242,7 @@ export function DataTable({ columns, rows, maxRows = 50, storageKey, maxHeight, 
         <thead>
           <tr style={{ background: C.acl }}>
             {reorder.orderedColumns.map(c => (
-              <th key={c.key + c.label} draggable onDragStart={reorder.onDragStart(c.id)} onDragOver={reorder.onDragOver} onDrop={reorder.onDrop(c.id)}
+              <th key={c.key + c.label} title={c.title || (typeof c.label === "string" ? c.label : undefined)} draggable onDragStart={reorder.onDragStart(c.id)} onDragOver={reorder.onDragOver} onDrop={reorder.onDrop(c.id)}
                 style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: C.t2, textAlign: c.align === 'right' ? 'right' : c.align === 'center' ? 'center' : 'left', padding: '6px 5px 7px', borderBottom: `1.5px solid ${C.border}`, cursor: 'grab', userSelect: 'none', background: C.acl, ...(c.width ? { width: c.width, minWidth: c.width } : {}), ...(c.sticky ? { position: 'sticky', left: 0, zIndex: 3, borderRight: `1px solid ${C.border}` } : {}), ...(maxHeight ? { position: 'sticky', top: 0, zIndex: c.sticky ? 4 : 1 } : {}) }}>{c.label}</th>
             ))}
           </tr>
@@ -261,6 +261,16 @@ export function DataTable({ columns, rows, maxRows = 50, storageKey, maxHeight, 
             )
           })}
         </tbody>
+        {/* Optional Total row (Logistics Cost, new layout): { [column key]: node }. Absent = unchanged. */}
+        {footer && (
+          <tfoot>
+            <tr style={{ background: C.acl, fontWeight: 700 }} data-total="1">
+              {reorder.orderedColumns.map((c, ci) => (
+                <td key={c.key + c.label} style={{ padding: '7px 5px', color: C.t1, textAlign: c.align === 'right' ? 'right' : c.align === 'center' ? 'center' : 'left', borderTop: `1px solid ${C.border2}`, whiteSpace: 'nowrap' }}>{ci === 0 && footer[c.key] == null ? 'Total' : (footer[c.key] ?? '')}</td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
       </table>
       {matched.length > maxRows && <div className="text-xs text-center py-2" style={{ color: C.t3, paddingBottom: 14 }}>Showing {maxRows} of {matched.length}</div>}
       {needle && !matched.length && <div className="text-xs text-center py-2" style={{ color: C.t3, paddingBottom: 14 }}>No rows match “{q}”</div>}
