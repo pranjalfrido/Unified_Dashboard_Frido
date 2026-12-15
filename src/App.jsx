@@ -22096,6 +22096,14 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     const pm = prevMonthOf(filters.start)
     prefetchLastMonth(pm.start, pm.end)
   }, [paceWanted, filters.start])
+  // Previous-period 'fast' (the ▲/▼ on Overview and Sales, new layout) is asked with the page's own data, not after it:
+  // loadSalesPeriod keeps one request per body, so the hook's later ask joins this one.
+  const prevWanted = newShell && (page === 'sales' || page === 'overview')
+  useEffect(() => {
+    if (!prevWanted) return
+    const pr = prevRange(filters.start, filters.end)
+    if (pr) loadSalesPeriod(pr.start, pr.end).catch(() => {})
+  }, [prevWanted, filters.start, filters.end, loadSalesPeriod])
   const sbPrefs = useSidebarPrefs(bpShell.width)
   useSidebarShortcut(newShell ? sbPrefs.toggleRail : null)
   const navGroups = !newShell ? null : buildNavModel({
