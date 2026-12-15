@@ -33,6 +33,7 @@ export const COST_RULES = {
   ftlVehicle: { gapMult: 1.5, minTrips: 10 }, // a vehicle type 1.5x the blended cost per trip (10+ trips)
   ftlLane: { top: 3, spreadMult: 2, minTrips: 8 }, // top-3 lane + vehicle share; cheapest vs dearest trip 2x apart
   ftlType: { gapMult: 1.25 },         // PTL trips 1.25x (or more) the cost of an FTL trip are called out
-  ftlSpread: { watchPct: 100 },       // a lane where the dearest trip costs 100%+ more than the cheapest
+  ftlSpread: { minTrips: 5, lo: 0.1, hi: 0.9, wideMult: 1.5 }, // rate consistency: selected period, lanes with 5+ trips, P10 to P90 per trip; a lane whose P90 is 1.5x its P10 is wide
+  ftlRate: { minTrips: 5, gapPct: 25 },  // same vehicle type only: carriers with 5+ trips on it; 25%+ apart is called out
   ftlInvoice: { topN: 1 },            // the biggest bill in the list is named
 }
