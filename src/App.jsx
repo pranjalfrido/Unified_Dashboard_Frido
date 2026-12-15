@@ -99,6 +99,7 @@ import AdsLaptopSections from './ads/AdsSections.jsx'
 import AdsMobileView from './ads/AdsMobileView.jsx'
 import { useAdsMonthly } from './ads/useAdsMonthly.js'
 import { useAdsCampaigns } from './ads/useAdsCampaigns.js'
+import { readAdsBe, writeAdsBe } from './ads/desktop/adsBeCache.js'
 import { seriesFor, buildDailyByChannel, computeAdsRules, OVERALL_CHANNELS, TOTAL_SALES_ROAS_INFO } from './ads/adsData.js'
 import { SalesFilterButton } from './sales/SalesFilters.jsx'
 import { InvFilterButton } from './inventory/mobile/InvFilters.jsx'
@@ -12466,11 +12467,13 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
     const prevDailyTab = ads.prevDaily ? ads.prevDaily.filter(d => !plats || plats.includes(d.platform)) : null
     // breakeven ROAS: a channel tab reads its own P&L pass (per product); Overall reads the one hidden Overall pass (per channel and product)
     const sumBE = margins => { const v = Object.values(margins || {}); const cm1 = v.reduce((t, x) => t + (x.cm1 || 0), 0), ex = v.reduce((t, x) => t + (x.excRev || 0), 0); return v.length ? breakevenOf(cm1, ex) : null }
-    const chBeReady = adsChBE && adsChBE.key === `${filters.start}|${filters.end}`
+    const beKey = `${filters.start}|${filters.end}`
+    const beHit = adsChBE && adsChBE.key === beKey ? adsChBE : readAdsBe(beKey)
+    const chBeReady = !!beHit
     const channelBE = {}
-    AD_CHANNELS.forEach(c => { const id = PNL_ID[c.id]; const x = chBeReady ? adsChBE.channels?.[id] : null; channelBE[c.id] = x ? breakevenOf(x.cm1, x.cm1ExcRev) : null })
+    AD_CHANNELS.forEach(c => { const id = PNL_ID[c.id]; const x = chBeReady ? beHit.channels?.[id] : null; channelBE[c.id] = x ? breakevenOf(x.cm1, x.cm1ExcRev) : null })
     const tabBE = selPlatform ? (adsPnlTab && adsMargins?.key === adsProbeKey && adsMargins.margins ? sumBE(adsMargins.margins) : null) : null
-    const overallBeByProd = chBeReady ? Object.fromEntries(Object.entries(adsChBE.margins || {}).map(([sc, v]) => [sc, v.cm1 > 0 ? v.excRev / v.cm1 : Infinity])) : null
+    const overallBeByProd = chBeReady ? Object.fromEntries(Object.entries(beHit.margins || {}).map(([sc, v]) => [sc, v.cm1 > 0 ? v.excRev / v.cm1 : Infinity])) : null
     const beByProd = selPlatform ? adsBeRoas : overallBeByProd
     const v2Watch = selPlatform === 'CRED' ? null : (selPlatform ? adsWatch : computeAdsRules({
       rows: adsProductRows, prevByProd: adsPrevByProd, beRoasByProd: overallBeByProd, unattributed: adsUnattributed, totalSpend,
@@ -12486,12 +12489,15 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
     })()
     const pv = prevRange(filters.start, filters.end)
     const lastAdsDate = dailyArr.length ? dailyArr[dailyArr.length - 1].date : null
+    // only a result computed on data that spans this very range is kept for later visits (the page can still hold the previous range's rows for a moment after a change)
+    const dayMs = 86400000, dd = x => Date.parse(`${x}T00:00:00Z`)
+    const dataMatchesRange = dailyArr.length > 0 && Math.abs(dd(dailyArr[0].date) - dd(filters.start)) <= 3 * dayMs && Math.abs(dd(filters.end) - dd(lastAdsDate)) <= 3 * dayMs
     const probeNode = (
       <>
-        {!selPlatform && data && adsPnlReady && adsBeWanted && (
+        {!selPlatform && data && adsPnlReady && adsBeWanted && !chBeReady && (
           <PnLPage data={data} filters={filters} activeTab="all" setActiveTab={() => {}} amzChannelView="all" setAmzChannelView={() => {}}
             offlineSub="all" setOfflineSub={() => {}} d2cSubCh="all" setD2cSubCh={() => {}} summaryOnly withChannelBE
-            onChannelBE={v => setAdsChBE({ key: `${filters.start}|${filters.end}`, ...v })} />
+            onChannelBE={v => { const o = { key: beKey, ...v }; if (dataMatchesRange) writeAdsBe(beKey, o); setAdsChBE(o) }} />
         )}
         {adsPnlTab && data && adsPnlReady && (
           <PnLPage data={data} filters={filters} activeTab={adsPnlTab} setActiveTab={() => {}} amzChannelView="all" setAmzChannelView={() => {}}

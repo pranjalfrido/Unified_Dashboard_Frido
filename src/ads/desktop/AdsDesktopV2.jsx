@@ -46,6 +46,7 @@ const CSS = `
 .av2 .berow{display:grid;grid-template-columns:30px 96px minmax(0,1fr) minmax(130px,auto);gap:12px;align-items:center;padding:7px 0}
 .av2 .berow .trk{position:relative;height:12px;background:#eef1ef;border-radius:7px}.av2 .berow .trk i.bar{position:absolute;left:0;top:0;bottom:0;border-radius:7px}
 .av2 .berow .trk i.tk{position:absolute;top:-4px;bottom:-4px;width:2px;background:#18221d;border-radius:1px}.av2 .berow .trk em{position:absolute;right:-12px;top:-6px;font-style:normal;color:var(--mu);font-size:13px}
+.av2 .shm{display:inline-block;width:92px;height:12px;border-radius:4px;vertical-align:middle;background:linear-gradient(90deg,#ecefe9 25%,#f7f9f5 50%,#ecefe9 75%);background-size:200% 100%;animation:av2shm 1.4s linear infinite}.av2 .trk.sh .bar{opacity:.55}@keyframes av2shm{0%{background-position:200% 0}100%{background-position:-200% 0}}@media (prefers-reduced-motion:reduce){.av2 .shm{animation:none}}
 .av2 .berow .rt{text-align:right;line-height:1.25}.av2 .berow .rt b{font-size:15px;display:block}.av2 .berow .rt span{font-size:12px;font-weight:700}
 .av2 .lg{width:24px;height:24px;border-radius:7px;display:inline-block;flex:none}
 .av2 .belegend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin-top:10px}.av2 .belegend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
@@ -140,17 +141,16 @@ export default function AdsDesktopV2({ m, onNearBE }) {
   const [dailyMode, setDailyMode] = useState('abs')
   const [monthMetric, setMonthMetric] = useState('spend')
   const campPill = useState('all'), prodPill = useState('all')
-  const beSec = useRef(null)
-  // the breakeven pass (Overall) starts when the "Is the spend working?" section is in view
+  // the breakeven pass (Overall) starts once the page has painted: the main ads data is already in (this component only mounts with it)
   useEffect(() => {
-    const el = beSec.current
-    if (!onNearBE || !el) return undefined
-    if (typeof IntersectionObserver === 'undefined') { onNearBE(); return undefined }
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); onNearBE() } }, { rootMargin: '0px' })
-    io.observe(el)
-    return () => io.disconnect()
+    if (!onNearBE) return undefined
+    const ric = typeof requestIdleCallback === 'function' ? requestIdleCallback : cb => setTimeout(cb, 200)
+    const cic = typeof cancelIdleCallback === 'function' ? cancelIdleCallback : clearTimeout
+    const id = ric(() => onNearBE(), { timeout: 1500 })
+    return () => cic(id)
   }, [onNearBE])
   const filtered = m.filter.active
+  const bePending = r => m.beState === 'loading' && (r.be === undefined || r.be === null) && !['Myntra', 'CRED'].includes(r.id)
 
   // orders (D1: Overall = ad channels only, D2: Sales basis)
   const table = useMemo(() => {
@@ -354,7 +354,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
 
           {/* Is the spend working? */}
           {!isCred && <>
-          <div className="sec" ref={beSec}><h2>Is the spend working?</h2>{working && <span className="s">{working}</span>}</div>
+          <div className="sec"><h2>Is the spend working?</h2>{working && <span className="s">{working}</span>}</div>
           <div className="two">
             <section className="card" aria-label="ROAS vs breakeven">
               <div className="ct"><div><h3>ROAS vs breakeven <Info text="Breakeven = the ROAS at which profit after ads is zero (gross ex GST ÷ CM1, from P&L). The black tick marks it. Bars are capped at 14x." label="Breakeven" /></h3> <span className="s">tick = breakeven ROAS</span></div></div>
@@ -364,8 +364,8 @@ export default function AdsDesktopV2({ m, onNearBE }) {
                 return (
                   <div className="berow" key={r.id}>
                     <span className="lg" style={{ background: chColor(r.id) }} /><b>{r.label}</b>
-                    <div className="trk"><i className="bar" style={{ width: `${w}%`, background: BE_COLOR[st.kind] }} />{r.be != null && r.be !== Infinity && <i className="tk" style={{ left: `${Math.min(99, r.be / BE_CAP * 100)}%` }} />}{(r.roas || 0) > BE_CAP && <em>›</em>}</div>
-                    <div className="rt"><b>{r.roas > 0 ? `${r.roas.toFixed(2)}x` : '—'}</b><span style={{ color: BE_COLOR[st.kind] }}>{st.kind === 'none' ? (r.roas > 0 ? (r.be === undefined || r.be === null ? (m.beState === 'loading' && !(['Myntra', 'CRED'].includes(r.id)) ? 'loading breakeven…' : `no breakeven${['Myntra', 'CRED'].includes(r.id) ? ' (no P&L CM1)' : ''}`) : '') : '') : st.label}</span></div>
+                    <div className={`trk${bePending(r) ? ' sh' : ''}`}><i className="bar" style={{ width: `${w}%`, background: BE_COLOR[st.kind] }} />{r.be != null && r.be !== Infinity && <i className="tk" style={{ left: `${Math.min(99, r.be / BE_CAP * 100)}%` }} />}{(r.roas || 0) > BE_CAP && <em>›</em>}</div>
+                    <div className="rt"><b>{r.roas > 0 ? `${r.roas.toFixed(2)}x` : '—'}</b><span style={{ color: BE_COLOR[st.kind] }}>{st.kind === 'none' ? (r.roas > 0 ? (r.be === undefined || r.be === null ? (bePending(r) ? <span className="shm" role="status" aria-label="Loading breakeven" /> : `no breakeven${['Myntra', 'CRED'].includes(r.id) ? ' (no P&L CM1)' : ''}`) : '') : '') : st.label}</span></div>
                   </div>
                 )
               })}

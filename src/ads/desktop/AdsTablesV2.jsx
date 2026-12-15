@@ -142,12 +142,26 @@ export function WatchTable({ watch, prevLabel, onShow, rulesLines, unattributed 
   )
 }
 // ── Campaigns ───────────────────────────────────────────────────────────────────────────────────────────────────
+// below 1280 px the wide tables start with their less-used columns hidden (still available in Columns ▾)
+function useNarrow(px = 1280) {
+  const [n, setN] = useState(() => typeof window !== 'undefined' && window.innerWidth < px)
+  useEffect(() => {
+    const on = () => setN(window.innerWidth < px)
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [px])
+  return n
+}
+
 export function CampaignsTable({ campaigns, status, tabLabel, platforms, productRows, beByProd, flagsByKey, prevByProd, prevLabel, tabSpend, pillRef, filtered, hasLink, selCat = [], selSubCat = [] }) {
   const [pill, setPill] = pillRef
   const [plat, setPlat] = useState('All')
   const [q, setQ] = useState('')
   const [colsOpen, setColsOpen] = useState(false)
-  const [cols, setCols] = useState({ impressions: false, cpm: false })
+  const narrow = useNarrow()
+  const [colPick, setColPick] = useState({})
+  const cols = { impressions: false, cpm: false, ctr: !narrow, cpc: !narrow, ...colPick }
+  const setCols = f => setColPick(f(cols))
   const sort = useSort('spend')
   const allRows = useMemo(() => campaignRows({ campaigns, platforms, productRows, beByProd, flagsByKey, prevByProd }), [campaigns, platforms, productRows, beByProd, flagsByKey, prevByProd])
   // under a category / sub-category filter only campaigns linked to a matching product are listed
@@ -168,6 +182,7 @@ export function CampaignsTable({ campaigns, status, tabLabel, platforms, product
     if (chips.length <= 1) return chips
     return [chips[0], <span key="more" className="mu sm"> +{chips.length - 1}</span>]
   }
+  const behind = !filtered && tabSpend > 0 && all.reduce((s, r) => s + r.spend, 0) > tabSpend + 1
   const share = tabSpend > 0 ? all.reduce((s, r) => s + r.spend, 0) / tabSpend * 100 : null
   return (
     <section className="card tcard" aria-label="Campaigns" id="ads-campaigns">
@@ -177,7 +192,7 @@ export function CampaignsTable({ campaigns, status, tabLabel, platforms, product
           <input className="inp" type="search" placeholder="Search campaign" aria-label="Search campaign" value={q} onChange={e => setQ(e.target.value)} />
           <div style={{ position: 'relative' }}>
             <button type="button" className="btn ghost" aria-haspopup="true" aria-expanded={colsOpen} onClick={() => setColsOpen(o => !o)}>Columns ▾</button>
-            {colsOpen && <div className="pop" style={{ width: 170 }}>{[['impressions', 'Impressions'], ['cpm', 'CPM']].map(([k, l]) => <label key={k}><input type="checkbox" checked={cols[k]} onChange={() => setCols(c => ({ ...c, [k]: !c[k] }))} /> {l}</label>)}</div>}
+            {colsOpen && <div className="pop" style={{ width: 170 }}>{[['ctr', 'CTR'], ['cpc', 'CPC'], ['impressions', 'Impressions'], ['cpm', 'CPM']].map(([k, l]) => <label key={k}><input type="checkbox" checked={cols[k]} onChange={() => setCols(c => ({ ...c, [k]: !c[k] }))} /> {l}</label>)}</div>}
           </div>
         </div>
       </div>
@@ -189,7 +204,7 @@ export function CampaignsTable({ campaigns, status, tabLabel, platforms, product
             <Th k="name" sort={sort} cls="l" w="24%">Campaign</Th><Th k="product" sort={sort} cls="l" w="19%">Linked product</Th>
             <Th k="spend" sort={sort}>Spend</Th><Th k="vs" sort={sort}>vs prev</Th><Th k="clicks" sort={sort}>Clicks</Th>
             {cols.impressions && <Th k="impressions" sort={sort}>Impressions</Th>}
-            <Th k="ctr" sort={sort}>CTR</Th><Th k="cpc" sort={sort}>CPC</Th>{cols.cpm && <Th k="cpm" sort={sort}>CPM</Th>}
+            {cols.ctr && <Th k="ctr" sort={sort}>CTR</Th>}{cols.cpc && <Th k="cpc" sort={sort}>CPC</Th>}{cols.cpm && <Th k="cpm" sort={sort}>CPM</Th>}
             <Th k="roas" sort={sort}>Product ROAS</Th><th className="l" style={{ width: 96 }}>Flags</th>
           </tr></thead>
           <tbody>
@@ -201,26 +216,27 @@ export function CampaignsTable({ campaigns, status, tabLabel, platforms, product
                 <td className="r">{r.prevSpend != null && r.prevSpend > 0 ? <Delta value={pctChange(r.spend, r.prevSpend)} lowerIsBetter /> : dash}</td>
                 <td className="r">{r.clicks > 0 ? fmtBig(r.clicks) : dash}</td>
                 {cols.impressions && <td className="r">{r.impressions > 0 ? fmtBig(r.impressions) : dash}</td>}
-                <td className="r">{r.ctr > 0 ? `${r.ctr.toFixed(2)}%` : dash}</td>
-                <td className="r">{r.cpc > 0 ? `₹${r.cpc.toFixed(2)}` : dash}</td>
+                {cols.ctr && <td className="r">{r.ctr > 0 ? `${r.ctr.toFixed(2)}%` : dash}</td>}
+                {cols.cpc && <td className="r">{r.cpc > 0 ? `₹${r.cpc.toFixed(2)}` : dash}</td>}
                 {cols.cpm && <td className="r">{r.cpm != null ? `₹${Math.round(r.cpm)}` : dash}</td>}
                 <td className="r">{r.productCount === 1 && r.productRoas > 0 ? <RoasCell roas={r.productRoas} be={r.be} /> : dash}</td>
                 <td className="l">{flagChip(r)}</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={10} className="empty">{status === 'loading' || status === 'idle' ? 'Loading campaigns…' : status === 'error' ? 'Campaigns could not be loaded. Refresh to retry.' : 'No campaigns match.'}</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={11} className="empty">{status === 'loading' || status === 'idle' ? 'Loading campaigns…' : status === 'error' ? 'Campaigns could not be loaded. Refresh to retry.' : 'No campaigns match.'}</td></tr>}
           </tbody>
           <tfoot><tr className="tot">
             <td className="l" colSpan={2}><b>Total · {rows.length} campaigns</b> <span className="mu sm">{tabLabel}</span></td>
             <td className="r b">{money(tot.spend)}</td><td className="r">{tot.prev > 0 ? <Delta value={pctChange(tot.spend, tot.prev)} lowerIsBetter /> : dash}</td>
             <td className="r b">{tot.clicks > 0 ? fmtBig(tot.clicks) : dash}</td>
             {cols.impressions && <td className="r b">{tot.impressions > 0 ? fmtBig(tot.impressions) : dash}</td>}
-            <td className="r b">{tot.ctr != null ? `${tot.ctr.toFixed(2)}%` : dash}</td><td className="r b">{tot.cpc != null ? `₹${tot.cpc.toFixed(2)}` : dash}</td>
+            {cols.ctr && <td className="r b">{tot.ctr != null ? `${tot.ctr.toFixed(2)}%` : dash}</td>}{cols.cpc && <td className="r b">{tot.cpc != null ? `₹${tot.cpc.toFixed(2)}` : dash}</td>}
             {cols.cpm && <td className="r b">{tot.cpm != null ? `₹${Math.round(tot.cpm)}` : dash}</td>}
             <td /><td />
           </tr></tfoot>
         </table>
       </div>
+      {behind && <p className="foot mu">Campaign report is newer than the hourly spend file; totals will match when it catches up.</p>}
       <p className="foot">ROAS is shown for the product a campaign is linked to (total sales ÷ that product's spend). Campaign-level sales aren't reported by every platform. vs prev = {prevLabel}.{!hasLink ? ' Linked product is not available for this range.' : ''}</p>
     </section>
   )
