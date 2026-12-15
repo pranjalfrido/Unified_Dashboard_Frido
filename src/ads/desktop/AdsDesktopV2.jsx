@@ -282,7 +282,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
           const allowed = !m.allowedTabs || m.allowedTabs.includes(m.keyMap[p.id])
           const isActive = p.id === 'All' ? !tab : tab === p.id
           return (
-            <button key={p.id} type="button" onClick={() => { if (allowed) m.setTab(p.id === 'All' ? null : p.id) }} className={`stab${isActive ? ' active' : ''}`} aria-selected={isActive} role="tab" aria-disabled={!allowed} style={!allowed ? { opacity: 0.35, cursor: 'not-allowed' } : undefined}>
+            <button key={p.id} type="button" onClick={() => { if (allowed) m.setTab(p.id === 'All' ? null : p.id) }} className={`stab${isActive ? ' active' : ''}`} aria-selected={isActive} role="tab" aria-disabled={!allowed} style={{ ...(p.id === 'All' ? { fontWeight: isActive ? 800 : 700, fontSize: 13 } : {}), ...(!allowed ? { opacity: 0.35, cursor: 'not-allowed' } : {}) }}>
               {p.logo && <img src={p.logo} alt="" style={{ width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: 'contain', filter: p.id === 'CRED' ? 'invert(1)' : 'none' }} />}
               {p.label}
             </button>
