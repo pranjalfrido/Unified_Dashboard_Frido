@@ -75,5 +75,6 @@ export const PERF_CSS = `
 .xg-body .kpi-card{border-radius:14px!important}
 .xg-body thead th{background:#f6f9f7!important}
 @media (max-width:1439px){.xg-body .card-hoverable{padding:16px 14px!important}.xg-body table th,.xg-body table td{padding-left:5px!important;padding-right:5px!important;font-size:11.5px!important}}
+@media (max-width:1100px){.xg-grid2,.xg-why{grid-template-columns:minmax(0,1fr)}.xg-flow{grid-template-columns:repeat(2,minmax(0,1fr))}.xg-fl u{display:none}}
 @media (max-width:1279px){.xg-chart{height:230px}}
 `
