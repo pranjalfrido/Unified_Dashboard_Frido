@@ -58,3 +58,9 @@ Every channel tab (Amazon, Flipkart, Myntra, Blinkit, Zepto, Instamart, CRED) us
 
 ## Campaigns table (v15, 14 Dec)
 - No marketing platform name or icon under the campaign name (Suraj: doesn't look good). The campaign name can run to 2 lines before it is cut off; the full name shows on hover.
+
+## Breakeven source and cache (15 Dec, decision)
+- Ads reads exactly the same P&L source as the P&L page: for a pre-computed window the same `pnl-data*.json` snapshot, otherwise the same live `pnl_detail` group. Breakeven is therefore identical on both pages for any range.
+- The Overall result is also kept in the browser (per date range + filter) for 6 hours; a repeat visit shows it with no extra request.
+- Tab strip is the Sales / P&L strip (pills, Overall in bold); D2C uses the Shopify logo, as on the Sales tab.
+

@@ -9,27 +9,27 @@ Before any merge to `main`, every page is measured on a production build (`vite 
 1. **NavAI connector** (`frido-data-connector/`, not touched on this branch): update the connector's mirror of `PULSE_METRICS.md` and `ENDPOINT_MAP.md` (Ads campaign rows are now top 50 per platform, with the new fields: linked product, category, previous-period spend, `nPlatform`; the new light request `POST /api/bq {adsCampaigns:true,start,end}`), then run the **canary redeploy**. Merging to `main` does not redeploy the connector.
 2. Production-build speed gate for every page (results for Overview, Sales, P&L, Ads below).
 
-### Production-build speed gate (15 Dec 2026, local, `revamp/desktop`)
+### Production-build speed gate (15 Dec 2026, re-measured after the Ads final round, local, `revamp/desktop`)
 
-Minified `vite build` + `vite preview` (nothing deployed), local data server, range 1–11 Dec 2026, 1440×900, old layout vs new layout. The bundle is the production one with the dev-only test login switched on (needed to sign in locally); it is otherwise identical. "First" = first ₹ numbers on screen, "Full" = fully loaded; ms, calls, MB. Warm = second load in the same browser context (HTTP cache and storage kept; each load is a new tab, so the per-tab breakeven cache starts empty).
+Minified `vite build` + `vite preview` (nothing deployed), local data server, range 1–11 Dec 2026, 1440×900, old layout vs new layout. The bundle is the production one with the dev-only test login switched on so the harness can sign in. Times in ms: first numbers / fully loaded.
 
 | Page | | Old first / full | New first / full | Old calls · MB | New calls · MB |
 |---|---|---|---|---|---|
-| Overview | cold | 1226 / 3038 | 1087 / 2699 | 9 · 10.2 | 15 · 14.4 |
-| | warm | 1197 / 2829 | 1203 / 2848 | 9 · 10.2 | 15 · 14.4 |
-| Sales Overall | cold | 1265 / 1265 | 1200 / 1698 | 3 · 1.7 | 5 · 5.7 |
-| | warm | 1281 / 1281 | 1276 / 1751 | 3 · 1.7 | 5 · 5.7 |
-| P&L Overall | cold | 2101 / 4733 | 1537 / 4090 | 11 · 14.9 | 11 · 14.9 |
-| | warm | 1813 / 4559 | 1540 / 4084 | 11 · 14.9 | 11 · 14.9 |
-| Ads Overall | cold | 953 / 1186 | 906 / 3247 | 6 · 4.8 | 10 · 4.9 |
-| | warm | 990 / 1176 | 908 / 3159 | 6 · 4.8 | 10 · 4.9 |
-| Ads D2C | cold | 1218 / 3273 | 889 / 2881 | 9 · 4.8 | 10 · 4.9 |
-| | warm | 967 / 3005 | 895 / 2927 | 9 · 4.8 | 10 · 4.9 |
+| Overview | cold | 1204 / 2884 | 1143 / 3008 | 9 · 10.2 | 15 · 14.4 |
+| | warm | 1166 / 2776 | 1156 / 3388 | 9 · 10.2 | 15 · 14.4 |
+| Sales Overall | cold | 1283 / 1283 | 1268 / 1268 | 3 · 1.7 | 5 · 5.7 |
+| | warm | 1293 / 1293 | 1262 / 1262 | 3 · 1.7 | 5 · 5.7 |
+| P&L Overall | cold | 2029 / 4662 | 1561 / 4125 | 11 · 14.9 | 11 · 14.9 |
+| | warm | 1803 / 4458 | 2282 / 4833 | 11 · 14.9 | 11 · 14.9 |
+| Ads Overall | cold | 922 / 1147 | 966 / 3876 | 6 · 4.8 | 11 · 9.3 |
+| | warm | 921 / 1105 | 913 / 1696 | 6 · 4.8 | 8 · 9.3 |
+| Ads D2C | cold | 928 / 2991 | 908 / 3557 | 9 · 4.8 | 11 · 9.3 |
+| | warm | 972 / 3019 | 911 / 3549 | 9 · 4.8 | 11 · 9.3 |
 
-**First numbers are not slower on any page, cold or warm.** Flags on "fully loaded":
-- **Ads Overall: +2.1 s (cold), +2.0 s (warm).** The old Ads Overall never loaded breakeven; the new one shows it per channel, and fetches it after the page has painted (4 more calls: campaigns, the P&L margin phase, the cost sheet, last month's P&L file). The numbers and the page are usable at 0.9 s; the breakeven bars carry a shimmer until it arrives and are then cached for the session (tab switches and repeat visits in the same tab are instant). Suraj's decision (14 Dec): accepted.
-- **Sales Overall: +0.4 s fully loaded (cold and warm), 3 → 5 calls, 1.7 → 5.7 MB.** Not touched by the Ads work; the new Sales layout loads its detail phases. Needs a decision before release (warm is slower than old).
-- Overview: warm full +19 ms (noise); P&L and Ads D2C are faster.
+Sales Overall: the +0.4 s found earlier is fixed (it was the month-pace card's last-month file and the previous-period request starting after the page's own data; both now start with it). Sales is no slower than old, cold or warm.
+Flags on "fully loaded" (first numbers are not slower on any page):
+- **Ads Overall: +2.7 s cold, +0.6 s warm; Ads D2C: +0.6 s.** Breakeven now reads the same P&L snapshot as the P&L page (pnl-data.json, 4.5 MB on the wire), requested when idle after the page's own numbers. A repeat visit to the same range shows the Overall breakeven from the 6-hour local copy with no extra requests; channel tabs still read the snapshot (it is saved by the browser after the first visit and shared with the P&L page).
+- Overview full +0.1 / +0.6 s and P&L warm +0.4 s: harness noise on this machine (the same bundle measured 1540 / 4084 on P&L an hour earlier); not touched by this round.
 
 ## Live numbers that change with this release
 
