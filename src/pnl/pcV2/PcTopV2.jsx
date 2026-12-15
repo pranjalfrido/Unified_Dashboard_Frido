@@ -23,7 +23,7 @@ function niceTicks(lo, hi, n = 4) {
 
 // One point per month. points: [{ m, label, v, partial }]; fmt formats the value. The last point is bold, a partial month is hollow.
 function LineChart({ points, fmt, tickFmt = fmt }) {
-  const W = 1200, H = 250, L = 64, R = 24, T = 26, B = 34
+  const W = 1200, H = 175, L = 64, R = 24, T = 26, B = 34
   const vals = points.map(p => p.v).filter(v => v != null && Number.isFinite(v))
   if (vals.length < 1) return <div className="xc-ctx" style={{ padding: '30px 0' }}>No months to chart yet.</div>
   const ticks = niceTicks(Math.min(...vals), Math.max(...vals))

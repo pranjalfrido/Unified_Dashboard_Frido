@@ -429,7 +429,24 @@ export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions
   const cols = useMemo(() => colsFor(source, partial, prevLabel, wide, srcRange), [source, partial, prevLabel, wide, srcRange])
   const storeKey = `pc.cols5.${source}`
   const [shown, setShown] = useState(() => { try { const v = JSON.parse(localStorage.getItem(storeKey) || 'null'); if (Array.isArray(v)) return v } catch { /* */ } return null })
-  const visible = useMemo(() => cols.filter(c => c.k === 'product' || (shown ? shown.includes(c.k) : c.def)), [cols, shown])
+  const boxRef = useRef(null)
+  const [boxW, setBoxW] = useState(0)
+  useEffect(() => {
+    const el = boxRef.current
+    if (!hideMonth || !el || typeof ResizeObserver === 'undefined') return undefined
+    const ro = new ResizeObserver(() => setBoxW(Math.round(el.clientWidth)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [hideMonth])
+  // New layout: with default columns, the lowest-priority ones step aside until the table fits (no sideways scroll).
+  const visible = useMemo(() => {
+    let v = cols.filter(c => c.k === 'product' || (shown ? shown.includes(c.k) : c.def))
+    if (hideMonth && !shown && boxW > 0) {
+      const need = list => list.reduce((a, c) => a + (parseInt(c.w.replace(/^minmax\(/, ''), 10) || 0), 0) + 12 * (list.length - 1) + 28
+      for (const k of ['split', 'cur', 'gap', 'qty', 'value', 'units', 'src', 'landed', 'asp', 'dPct']) { if (need(v) <= boxW) break; v = v.filter(c => c.k !== k) }
+    }
+    return v
+  }, [cols, shown, hideMonth, boxW])
   const [view, setView] = useState('sub')
   const [open, setOpen] = useState(() => new Set())
   const [sort, setSort] = useState({ k: 'sales', dir: 'desc' })
@@ -496,7 +513,7 @@ export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions
             {l} <span style={{ ...NUM, opacity: 0.7, marginLeft: 3 }}>{(k === 'all' ? rows.length : counts[k]).toLocaleString('en-IN')}</span></button>
         })}
       </div>
-      <div className="pc-skus-box" onScroll={onBoxScroll} style={{ overflow: 'auto', maxHeight: 560, border: `1px solid ${TK.line}`, borderRadius: 10 }}>
+      <div className="pc-skus-box" ref={boxRef} onScroll={onBoxScroll} style={{ overflow: 'auto', maxHeight: 560, border: `1px solid ${TK.line}`, borderRadius: 10 }}>
         <div style={{ minWidth: minW }}>
           <div role="row" style={{ ...grid, position: 'sticky', top: 0, zIndex: 1, background: TK.head, height: 38, borderBottom: `1px solid ${TK.line2}`, fontSize: 11.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.03em', color: TK.muted }}>
             {visible.map(c => <button key={c.k} type="button" onClick={() => setSort(s => ({ k: c.k, dir: s.k === c.k && s.dir === 'desc' ? 'asc' : 'desc' }))}
