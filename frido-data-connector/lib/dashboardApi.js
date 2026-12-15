@@ -27,12 +27,12 @@ export const ENDPOINTS = {
   'cogs-monthly': 'COGS per SKU per month (P&L)',
   'cat-daily': 'Category by day (Sales)',
   'courier-allocation': 'Logistics → Courier allocation',
-  // Static pre-computed files the pages read first (served by the dashboard; hourly/daily cron). /api/logistics currently
-  // errors in production (Clickpost column zone_by_frido missing), so Logistics → Performance comes from these files.
+  // Static pre-computed files the pages read first (served by the dashboard; hourly/daily cron). /api/logistics works at all
+  // hours (the 09:00-10:25 IST zone_by_frido gap ended 31 Oct 2026); the logistics-data-* files only cover month to date.
   'inv-data-7d': 'Inventory Health pre-computed file (7-day avg sale)',
   'inv-data-15d': 'Inventory Health pre-computed file (15-day avg sale)',
   'inv-data-30d': 'Inventory Health pre-computed file (30-day avg sale)',
-  'logistics-data-forward': 'Logistics → Performance pre-computed file, forward shipments (MTD or last month; check mtdStart/mtdEnd)',
+  'logistics-data-forward': 'Logistics → Performance pre-computed file, forward shipments, month to date ending yesterday (dateRange; previous = same number of days before, never last month)',
   'logistics-data': 'Logistics → Performance pre-computed file, all directions',
   'logistics-data-forward-cod': 'Logistics → Performance file, forward COD',
   'logistics-data-forward-prepaid': 'Logistics → Performance file, forward prepaid',

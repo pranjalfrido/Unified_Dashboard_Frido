@@ -76,7 +76,7 @@ id,area,question,dashboard_page_and_filters,expected_answer,notes
 75,Customers,What was CAC last month?,Customer > Customer Intelligence > CAC tile,(Meta + Google + additional spend) / new customers; equals the page tile. fill from live page,One CAC definition
 76,P&L,"D2C CM1 %, COGS % and SnD % for 1–31 Oct 2026",P&L > D2C > 1–31 Oct 2026,Match the P&L page after the P&L reductions merge (same numbers as before the merge). fill from live page,Bundle rebuilt from main a2803a6f
 77,Inward,How many units were inwarded this month and how does it compare with the previous period?,Inventory > Inward > this month,fill from live page after merge,Inward page; finished goods only
-78,Inward,What is the inward value in rupees this month?,Inventory > Inward > Inward value tile,fill from live page after merge; says it is units x monthly COGS and how many SKUs had no COGS,"Browser-computed, no ASP fallback"
+78,Inward,What is the inward value in rupees this month?,Inventory > Inward > Inward value tile,"The Inward page has no inward-value tile (useInwardCogsValue is never called). NavAI should say so and offer it as a custom calculation: inward units x monthly COGS, naming how many SKUs had no COGS","Corrected 15 Dec: tile not on page"
 79,Inward,"How many GRNs, SKUs and vendors were there in the last 30 days?",Inventory > Inward > last 30 days,fill from live page after merge,kpis.cur
 80,Inward,"Split of inward by Domestic, Import and Inhouse this month",Inventory > Inward > Source mix,fill from live page after merge; mentions Unmapped if present,Internal transfers excluded
 81,Inward,What is inward divided by sales this month and what does it mean?,Inventory > Inward > Inward / Sales tile,fill from live page after merge; above 1 = stock building,kpis.cur.ratio
@@ -119,3 +119,65 @@ id,area,question,dashboard_page_and_filters,expected_answer,notes
 118,Sales,Prime Plus Electric Wheelchair sales last month SKU wise,Sales > SKU table filtered to the product SKUs,"One row per SKU (FR-IMP-PPEW, FR-IMP-PPEW-2B ...) + Total",wantsSkuDetail: SKU rows only when SKUs are asked
 119,Sales,Yesterday's top products,Sales > Category / Sub-category table (sort by revenue),"Top products as SUB-CATEGORY rows (name first, revenue, units) + Total; on the phone every row shows the product name","ENDPOINT_MAP: skuRows groupBy subCategory; phoneColumns uses the name column when column 1 is a rank (was SKU rows with 1..9 and no names)"
 120,Sales,Yesterday's top SKUs,Sales > SKU table (sort by revenue),"One row per SKU (code + product name) + Total",Top SKUs only when SKUs are asked
+121,Logistics,last month's FASR,"Logistics > Performance > Nov 1–30 (forward, all couriers)",78.45%,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=78.45±1.5
+122,Logistics,What is the first attempt success rate this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),79.79% (FASR),grade=79.79±0.5
+123,Logistics,last month's RASR,"Logistics > Performance > Nov 1–30 (forward, all couriers)",8.81%,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=8.81±1.5
+124,Logistics,What is the re-attempt success rate this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),8.56% (RASR),grade=8.56±0.5
+125,Logistics,last month's Z-RTO,"Logistics > Performance > Nov 1–30 (forward, all couriers)",8.5%,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=8.5±2
+126,Logistics,What is the zero-attempt RTO share of RTO this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),14.2% (Z-RTO),grade=14.2±0.5
+127,Logistics,last month's NDR %,"Logistics > Performance > Nov 1–30 (forward, all couriers)",11.6%,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=11.6±1.5
+128,Logistics,What is the non-delivery report rate this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),11.4% (NDR %),grade=11.4±0.5
+129,Logistics,last month's RTO %,"Logistics > Performance > Nov 1–30 (forward, all couriers)",6.9%,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=6.9±1
+130,Logistics,What is the return to origin rate this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),4.36% (RTO %),grade=4.36±0.5
+131,Logistics,last month's delivery %,"Logistics > Performance > Nov 1–30 (forward, all couriers)",68.29%,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=68.29±1.5
+132,Logistics,What is the delivered share of shipments this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),73.74% (delivery %),grade=73.74±0.5
+133,Logistics,last month's cancel %,"Logistics > Performance > Nov 1–30 (forward, all couriers)",0.17%,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=0.17±0.2
+134,Logistics,What is the cancelled shipment rate this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),0.29% (cancel %),grade=0.29±0.2
+135,Logistics,last month's EDD breach %,"Logistics > Performance > Nov 1–30 (forward, all couriers)",14.89%,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=14.89±2
+136,Logistics,What is the share of delivered shipments that missed the promised date this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),22.79% (EDD breach %),grade=22.79±0.5
+137,Logistics,last month's S2D,"Logistics > Performance > Nov 1–30 (forward, all couriers)",3.23 days,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=3.23±0.3
+138,Logistics,What is the average shipped to delivered time (days) this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),3.18 days (S2D),grade=3.18±0.3
+139,Logistics,last month's O2D,"Logistics > Performance > Nov 1–30 (forward, all couriers)",4.6 days,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=4.6±0.3
+140,Logistics,What is the average order to delivered time (days) this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),4.3 days (O2D),grade=4.3±0.3
+141,Logistics,last month's avg processing TAT,"Logistics > Performance > Nov 1–30 (forward, all couriers)",0.9 days,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=0.9±0.2
+142,Logistics,What is the average order to AWB processing time (days) this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),0.7 days (avg processing TAT),grade=0.7±0.2
+143,Logistics,last month's avg pickup TAT,"Logistics > Performance > Nov 1–30 (forward, all couriers)",0.62 days,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=0.62±0.2
+144,Logistics,What is the average AWB to pickup time (days) this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),0.61 days (avg pickup TAT),grade=0.61±0.2
+145,Logistics,last month's RTO TAT,"Logistics > Performance > Nov 1–30 (forward, all couriers)",4.4 days,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=4.4±0.5
+146,Logistics,What is the average RTO mark to RTO delivered time (days) this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),3.5 days (RTO TAT),grade=3.5±0.5
+147,Logistics,last month's multi-attempt delivered %,"Logistics > Performance > Nov 1–30 (forward, all couriers)",6.89%,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=6.89±1
+148,Logistics,"What is the delivered after more than one attempt, share of shipments this month till yesterday?",Logistics > Performance > Dec 1–14 (MTD),7.15% (multi-attempt delivered %),grade=7.15±0.5
+149,Logistics,in-transit TAT buckets last month,Logistics > TAT buckets (S2D) > Nov 1–30,"0–2 d 29.3%, 2–4 d 44.4%, 4–5 d 12.5%, >5 d 13.9%",grade=44.4±2
+150,Logistics,Bluedart FASR this month,Logistics > by courier > Bluedart > Dec 1–14 (MTD),"78.42% on 68,778 shipments",grade=78.42±0.5
+151,Sales,last month's gross revenue,Overview / Sales > Overall > Nov 1–30,₹60.93 Cr,pnl-data-lastmonth.json; grade=60.93Cr±1%
+152,Sales,What was the total sales including GST this month till yesterday?,Overview / Sales > Overall > Dec 1–14 (MTD),₹28.18 Cr,pnl-data.json; grade=28.18Cr±1%
+153,Sales,last month's net revenue,Overview / Sales > Overall > Nov 1–30,₹43.68 Cr,pnl-data-lastmonth.json; grade=43.68Cr±1%
+154,Sales,"What was the sales after cancellations, RTO, returns and CIR, ex GST this month till yesterday?",Overview / Sales > Overall > Dec 1–14 (MTD),₹20.74 Cr,pnl-data.json; grade=20.74Cr±1%
+155,Sales,last month's AOV,Overview / Sales > Overall > Nov 1–30,"₹1,973",pnl-data-lastmonth.json; grade=1973±1%
+156,Sales,What was the average order value this month till yesterday?,Overview / Sales > Overall > Dec 1–14 (MTD),"₹1,992",pnl-data.json; grade=1992±1%
+157,Sales,last month's ASP,Overview / Sales > Overall > Nov 1–30,"₹1,291",pnl-data-lastmonth.json; grade=1291±1%
+158,Sales,What was the average selling price per unit this month till yesterday?,Overview / Sales > Overall > Dec 1–14 (MTD),"₹1,239",pnl-data.json; grade=1239±1%
+159,Sales,last month's CIR value,Overview / Sales > Overall > Nov 1–30,₹2.10 Cr,pnl-data-lastmonth.json; grade=2.10Cr±1%
+160,Sales,What was the customer initiated return value this month till yesterday?,Overview / Sales > Overall > Dec 1–14 (MTD),₹0.94 Cr,pnl-data.json; grade=0.94Cr±1%
+161,Ads,last month's total ad spend,Overview / Sales > Overall > Nov 1–30,₹9.01 Cr,pnl-data-lastmonth.json; grade=9.01Cr±1%
+162,Ads,What was the total advertising spend across all platforms this month till yesterday?,Overview / Sales > Overall > Dec 1–14 (MTD),₹4.13 Cr,pnl-data.json; grade=4.13Cr±1%
+163,Customer,last month's D2C ROAS,Customer > D2C > Nov 1–30,3.91x,customer-data.json; grade=3.91±0.1
+164,Customer,What was the D2C return on ad spend this month till yesterday?,Customer > D2C > Dec 1–14 (MTD),3.94x,customer-data.json; grade=3.94±0.1
+165,Customer,last month's CAC,Customer > D2C > Nov 1–30,₹641,customer-data.json; grade=641±15
+166,Customer,What was the D2C customer acquisition cost this month till yesterday?,Customer > D2C > Dec 1–14 (MTD),₹630,customer-data.json; grade=630±15
+167,Customer,last month's repeat rate,Customer > D2C > Nov 1–30,30.6%,customer-data.json; grade=30.6±1
+168,Customer,What was the share of D2C customers who bought before this month till yesterday?,Customer > D2C > Dec 1–14 (MTD),33.6%,customer-data.json; grade=33.6±1
+169,Customer,last month's repeat revenue %,Customer > D2C > Nov 1–30,37.6%,customer-data.json; grade=37.6±1
+170,Customer,What was the share of D2C revenue from returning customers this month till yesterday?,Customer > D2C > Dec 1–14 (MTD),38.1%,customer-data.json; grade=38.1±1
+171,Customer,last month's LTV:CAC,Customer > D2C > Nov 1–30,3.57x,customer-data.json; grade=3.57±0.15
+172,Customer,What was the 12-month lifetime value to acquisition cost ratio this month till yesterday?,Customer > D2C > Dec 1–14 (MTD),3.62x,customer-data.json; grade=3.62±0.15
+173,Returns,last month's D2C return %,Sales > Return Analysis > D2C > Nov 1–30,20.94%,return-analysis-data.json; grade=20.94±0.7
+174,Returns,What was the D2C overall return rate (RTO + CIR + cancellations) this month till yesterday?,Sales > Return Analysis > D2C > Dec 1–14 (MTD),13.55%,return-analysis-data.json; MTD is young so RTO/CIR are still low; grade=13.55±0.7
+175,Returns,last month's D2C RTO % by value,Sales > Return Analysis > D2C > Nov 1–30,9.62%,return-analysis-data.json; grade=9.62±0.7
+176,Returns,What was the D2C RTO share of revenue this month till yesterday?,Sales > Return Analysis > D2C > Dec 1–14 (MTD),3.57%,return-analysis-data.json; MTD is young so RTO/CIR are still low; grade=3.57±0.7
+177,Returns,last month's CIR %,Sales > Return Analysis > D2C > Nov 1–30,6.29%,return-analysis-data.json; grade=6.29±0.7
+178,Returns,What was the customer initiated return rate on D2C this month till yesterday?,Sales > Return Analysis > D2C > Dec 1–14 (MTD),4.46%,return-analysis-data.json; MTD is young so RTO/CIR are still low; grade=4.46±0.7
+179,Inventory,What's our DOI right now?,Inventory > Health > Regular,"75 days (9,82,822 units ÷ 13,890 total avg sale/day)",inv-data-7d.json asOf 15 Dec 12:48 IST; grade=75±3
+180,Inventory,How many days of inventory do we have?,Inventory > Health > Regular,75 days,plain-words form of DOI; grade=75±3
+181,Inventory,How many SKUs are critically low?,Inventory > Health > Critical low tile,354 SKUs,grade=354±25
+182,Inventory,How much dead stock do we have?,Inventory > Health > Dead stock tile,"47,556 units across 297 SKUs",grade=47556±5%

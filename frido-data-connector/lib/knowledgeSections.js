@@ -10,11 +10,11 @@ export const TOPICS = ['sales', 'returns', 'logistics', 'inventory', 'oos', 'pla
 const KEYWORDS = {
   sales: /revenue|sales|sold|selling|gross|net\b|gmv|aov|asp\b|orders?\b|cancel|discount|channel|d2c|amazon|flipkart|blinkit|zepto|instamart|myntra|firstcry|cred\b|ebo\b|offline|marketplace|category|categories|product|sku|brand|growth|vs\b|compare|top \d+|best|worst/i,
   returns: /return|rto|refund|cir\b|exchange|rvp|reverse/i,
-  logistics: /logistic|courier|delhivery|blue ?dart|ekart|shadowfax|xpress|shipment|shipping|awb|delivery|delivered|tat\b|edd\b|pickup|pick-up|stuck|ndr|zone|clickpost|\bcn\b|credit note|freight|weight|dispute|lost|damage|sla\b|ageing|aging|ftl|ptl|3pl|invoice/i,
+  logistics: /logistic|courier|delhivery|blue ?dart|ekart|shadowfax|xpress|shipment|shipping|awb|delivery|delivered|tat\b|edd\b|pickup|pick-up|stuck|ndr|zone|clickpost|\bcn\b|credit note|freight|weight|dispute|lost|damage|sla\b|ageing|aging|ftl|ptl|3pl|invoice|fasr|rasr|z.?rto|zero.?attempt|\bofd\b|out.for.delivery|attempt|\bs2d\b|\bo2d\b|\bs2a\b|in.?transit|processing time|fulfil+ment|\brvp\b|non.?delivery|first.attempt|re.?attempt/i,
   inventory: /inventor|liquidat|slow.?moving|high.?doi|push for sale|excess|cover days|days of cover|stock|doi\b|warehouse|facility|inward|grn\b|dead|excess|critical|cogs|value at cost|units|allocation|transfer|dark store|dc\b|fulfil/i,
   oos: /\boos\b|out.of.stock|stock.?out|avg.?daily|average daily|daily sale|run.?rate|loss of sales|days out/i,
   plan: /\bplan|reorder|replenish|how much to (order|transfer)|forecast|days of cover|cover for/i,
-  pnl: /p&l|pnl|profit|margin|cm1|cm2|snd\b|s&d|marketing|roas|\bads?\b|ad spend|spend|cac\b|customers?\b|ltv|retention|repeat|support|ticket|breakeven|cogs/i,
+  pnl: /p&l|pnl|profit|margin|cm1|cm2|snd\b|s&d|marketing|roas|\bads?\b|ad spend|spend|cac\b|customers?\b|ltv|retention|repeat|support|ticket|breakeven|cogs|\bctr\b|\bcpc\b|\bcpm\b|\bcpo\b|acos|tacos|impression|clicks?\b|cost per (order|click)|campaign|pacing|landed|duty|import|packaging|\bbom\b|product cost|frt\b|\bart\b|ttr\b|aov|cohort/i,
 };
 
 // CLAUDE.md section titles -> the topics that need them. A title that matches nothing here is ALWAYS sent.

@@ -21,6 +21,8 @@ check('inventory question: total inventory + Group 3c yes, revenue formula no', 
 const pl = kb('Plan 40 days for FR-OPC-L1');
 check('planning question: planning + OOS avg-daily sections yes', has(pl, '## Planning avg daily sale') && has(pl, '## EXACT formula for Avg Daily Sale'), pl.topics.join(','));
 const unk = kb('hello there');
+check('logistics abbreviations alone switch on the logistics SQL (15 Dec: "last month\'s fasr%" did not know FASR)', ["last month's fasr%", 'RASR this month', 'Z-RTO by courier', 'avg S2D last week', 'O2D for bluedart', 'first attempt delivery %'].every(q => topicsFor(q).includes('logistics') && has(buildKnowledge(files, q), 'fasr_pct')));
+check('ads / product-cost abbreviations switch on the P&L / ads sections', ['CPM on amazon', 'cost per order D2C', 'landed cost of FR-OPC', 'CTR last week'].every(q => topicsFor(q).includes('pnl')));
 check('a question with no topic gets everything', unk.topics.length === TOPICS.length && size(unk) === size(all));
 check('the always part is in every case: for-every-question, tables, defaults, answer format, playbook, metrics', [rev, log, inv, pl].every(k => has(k, '## For every question') && has(k, '## Tables') && has(k, '## Default behaviors') && has(k, '## Answer format') && has(k, 'Playbook') || has(k, '## Answer format')));
 check('follow-up keeps the topic of the chat ("and for Bluedart?" after a courier question)', buildKnowledge(files, ['Delhivery delivery rate Sep', 'and for Bluedart?']).topics.includes('logistics'));
