@@ -12062,7 +12062,13 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
   const adsPnlReady = useDetailReady('pnl_margin')
   // P&L people: bring the P&L snapshot for this range once a breakeven pass is wanted (see probeData below)
   const probeNeeded = !!(requestProbeSnap && data && desktopV2 && (adsBeWanted || ADS_PNL_TAB[selPlatform]))
-  useEffect(() => { if (probeNeeded && requestProbeSnap) requestProbeSnap(filters.start, filters.end) }, [probeNeeded, requestProbeSnap, filters.start, filters.end])
+  useEffect(() => {
+    if (!probeNeeded || !requestProbeSnap) return
+    // after the page's own numbers are on screen, when the browser is idle (the snapshot is a large file)
+    const run = () => requestProbeSnap(filters.start, filters.end)
+    if (typeof requestIdleCallback === 'function') { const h = requestIdleCallback(run, { timeout: 2500 }); return () => cancelIdleCallback(h) }
+    const h = setTimeout(run, 800); return () => clearTimeout(h)
+  }, [probeNeeded, requestProbeSnap, filters.start, filters.end])
   const adsMonthly = useAdsMonthly(selPlatform !== 'CRED')
   const adsCampaignsState = useAdsCampaigns(filters.start, filters.end, desktopV2 && selPlatform !== 'CRED')
   const adsBp = useBreakpoint()
