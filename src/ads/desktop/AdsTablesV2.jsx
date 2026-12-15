@@ -358,6 +358,8 @@ export function CredTable({ cred }) {
   }, [all, q, sort.key, sort.sort]) // eslint-disable-line react-hooks/exhaustive-deps
   const tot = rows.reduce((a, r) => ({ spend: a.spend + r.spend, rev: a.rev + r.rev }), { spend: 0, rev: 0 })
   const roas = r => (r.spend > 0 ? r.rev / r.spend : 0)
+  const exportIt = () => exportCSV(rows.map(r => ({ ...(isC ? {} : { Category: r.cat }), [isC ? 'Category' : 'Product']: r.name, 'Spend (shared)': Math.round(r.spend), 'Revenue ex GST': Math.round(r.rev), 'ROAS (shared)': roas(r) > 0 ? +roas(r).toFixed(2) : '' })), `ads_cred_${isC ? 'categories' : 'products'}.csv`)
+  useEffect(() => { window.__adsExportProducts = exportIt; return () => { delete window.__adsExportProducts } })
   return (
     <section className="card" id="ads-products" aria-label="CRED by category and product">
       <div className="ct">

@@ -246,7 +246,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
     ...(table ? [{ label: `${isOverall ? 'Channels' : 'Platforms'} (CSV)`, onClick: () => window.__adsExportChannels?.() }] : []),
     ...(m.hasCampaigns ? [{ label: 'Campaigns (CSV)', onClick: () => window.__adsExportCampaigns?.() }] : []),
     { label: 'Products (CSV)', onClick: () => window.__adsExportProducts?.() },
-    { label: 'Daily spend (CSV)', onClick: () => exportCSV(m.dailyArr.map(d => ({ Date: d.date, Spend: Math.round(d.spend || 0), 'Revenue ex GST': Math.round(d.revenue || 0), ROAS: d.spend > 0 ? +(d.revenue / d.spend).toFixed(2) : '' })), `ads_daily_${(tab || 'overall').toLowerCase()}.csv`) },
+    ...(isCred ? [] : [{ label: 'Daily spend (CSV)', onClick: () => exportCSV(m.dailyArr.map(d => ({ Date: d.date, Spend: Math.round(d.spend || 0), 'Revenue ex GST': Math.round(d.revenue || 0), ROAS: d.spend > 0 ? +(d.revenue / d.spend).toFixed(2) : '' })), `ads_daily_${(tab || 'overall').toLowerCase()}.csv`) }]),
   ]
 
   const tabs = AD_TAB_ORDER.map(id => m.platforms.find(p => p.id === id)).filter(Boolean)
