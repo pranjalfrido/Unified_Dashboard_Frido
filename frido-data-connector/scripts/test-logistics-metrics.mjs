@@ -26,6 +26,16 @@ check('FASR = delivered_1attempt ÷ total_ofd_attempts (page card), RASR = deliv
 const others = { rto_pct: 6.9, delivered_pct: 68.29, cancel_pct: 0.17, edd_breach_pct: 14.89 };
 check('RTO / delivered / cancel / EDD breach % match the test-set Nov values (±0.05)', Object.entries(others).every(([k, v]) => Math.abs(m.pct[k] - v) <= 0.05), JSON.stringify(Object.fromEntries(Object.keys(others).map(k => [k, m.pct[k]]))));
 check('Z-RTO both bases, NDR %, NDR → delivered present', [m.pct.z_rto_pct_of_shipments, m.pct.z_rto_pct_of_rto, m.pct.ndr_pct, m.pct.ndr_to_delivered_pct].every(v => typeof v === 'number'), `${m.pct.z_rto_pct_of_rto} / ${m.pct.ndr_pct}`);
+// NDR (15 Dec canary rows 127/128 answered 21.76 % = the live tab's wider count ÷ shipments). Page "NDR %" = >= 2 attempts ÷ all shipments.
+const expNdr = grades['127'] || { v: 11.6, tol: 1.5 }, k = nov.current.kpis;
+check(`Nov NDR % ≈ ${expNdr.v} ±${expNdr.tol} (test set row 127), = ndr_count ÷ total_shipments`, Math.abs(m.pct.ndr_pct - expNdr.v) <= expNdr.tol && m.pct.ndr_pct === +((k.ndr_count / k.total_shipments) * 100).toFixed(2), m.pct.ndr_pct);
+check('...not the Overview figure (÷ attempted, 14.85 %) and not a 21.76 %-style wider count', Math.abs(m.pct.ndr_pct - (k.ndr_count / k.ndr_denom_attempted) * 100) > 2 && m.pct.ndr_pct < 15);
+const wide = { ...nov.current, ndrByCourier: (nov.current.ndrByCourier || []).map(r => ({ ...r, ndr_count: r.ndr_count * 2 })) };
+check('NDR % does not move when the live ndrByCourier table counts NDR wider', logisticsPageMetrics(wide).pct.ndr_pct === m.pct.ndr_pct);
+const ovm = logisticsMetricsText(nov.current, { scope: 'overview' });
+check('Overview scope NDR % = ndr_count ÷ ndr_denom_attempted (Overview strip)', ovm.includes(`ndr_pct\t${+((k.ndr_count / k.ndr_denom_attempted) * 100).toFixed(2)}%`));
+const lt = logisticsMetricsText(nov.current, { scope: 'logistics' });
+check('one NDR % per scope, labelled as the page labels it', (lt.match(/^ndr_pct\t/gm) || []).length === 1 && /quote ndr_pct as "NDR %"/.test(lt) && /Overview strip/.test(ovm) && !/ndr_count_tab/.test(lt));
 check('all 6 TAT averages + 4 bucket sets present', Object.values(m.tat_days).filter(v => v != null).length >= 6 && Object.values(m.tat_buckets_pct).every(a => a.length === 4 && a.every(v => v != null)));
 
 // 2. The text the model gets: % already computed, scope stated, Nov range

@@ -45,6 +45,24 @@ const STOP = new Set(('a an and any are as at be by can could did do does for fr
   'out of oos low critical excess dead slow moving status location warehouse vendor vendors supplier suppliers rejected rejection rejections ' +
   'wise level split breakup break variant variants size sizes facility facilities').split(/\s+/));
 
+// Generic and metric words (15 Dec 2026 canary: "zero-attempt RTO" matched "Napa Zero Sneakers", "non-delivery report" matched
+// "Spare Parts"). Unlike STOP they may sit inside a longer product name ("napa zero sneakers" still matches), but a span made
+// only of these words, or of words under 4 letters, never matches a product on its own.
+const GENERIC = new Set(('zero non one two three rate rates report reports reporting attempt attempted attempts reattempt reattempts return returned ' +
+  'delivery deliveries delivered deliver undelivered non-delivery success successful successfully fail failed failure failures share shares ' +
+  'month monthly weekly yearly till so far trend trends performance analysis summary breakdown percentage percent average median mean ' +
+  'shipment shipments shipped ship courier couriers pickup picked transit dispatch dispatched ofd ndr fasr rasr rto zrto tat sla edd ' +
+  'breach breaches time timely late early delay delayed pending stuck lost damaged reverse forward cod prepaid payment mode zone ' +
+  'first last second repeat new customer customers acquisition retention exchange refund refunds cir net gross good bad high low ' +
+  'net revenue spend cost costs price prices value').split(/\s+/));
+const isGeneric = w => GENERIC.has(w) || GENERIC.has(w + 's') || w.length < 4 || /^\d+$/.test(w);
+
+// Questions about a shipment-level metric (Logistics page: FASR, RASR, Z-RTO, NDR, RTO %, delivery %, TAT, EDD / SLA breach,
+// courier performance). That page cannot be filtered by product, so the connector does not run product matching for them at all
+// (server.js productMatchBlock), and an earlier question's product is not carried over either.
+const SHIPMENT_METRIC = /\b(?:fasr|rasr|z[\s-]?rto|zero[\s-]?attempt|ndrs?|non[\s-]?delivery|first[\s-]?attempt|attempt[\s-]?success|reattempts?|multi[\s-]?attempt|out[\s-]?for[\s-]?delivery|ofd|rto|delivery\s+(?:rate|%|percent(?:age)?|success|tat|time)|delivered\s*%|tat|turn[\s-]?around|edd|sla[\s-]?breach|in[\s-]?transit|pickup\s+(?:tat|time|delay)|courier(?:s|\s+performance)?|shipments?|awb)\b/i;
+export const isShipmentMetricQuestion = text => SHIPMENT_METRIC.test(String(text || ''));
+
 function singular(w) {
   if (w.length > 4 && w.endsWith('ies')) return w.slice(0, -3) + 'y';
   if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') && !w.endsWith('us')) return w.slice(0, -1);
@@ -105,7 +123,8 @@ function productsFor(catalog, words) {
     return hits;
   };
   const bySub = tryWith(false);
-  return bySub.length ? bySub : tryWith(true);
+  // SKU-name words are looser than product names: only a span with a real word of 5+ letters may match on them
+  return bySub.length || !words.some(w => !isGeneric(w) && w.length >= 5) ? bySub : tryWith(true);
 }
 
 // Closest product names for a word that matched nothing (small typos: "posture correctr", "sandle").
@@ -192,19 +211,21 @@ export function matchProducts(catalog, text) {
   };
   const toks = tokens(raw.replace(/[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+/g, m => (catalog.codes.has(cleanCode(m.replace(/_/g, '-'))) ? ' ' : m))).map(fix);
   for (const s of spans(toks)) {
-    if (s.words.some(w => isStop(w)) || s.words.every(w => w.length < 3)) continue;
+    if (s.words.some(w => isStop(w)) || s.words.every(w => isGeneric(w))) continue;
     if ([...Array(s.n).keys()].some(k => taken.has(s.i + k))) continue;
     const hits = productsFor(catalog, s.words);
     if (!hits.length) continue;
     for (let k = 0; k < s.n; k++) taken.add(s.i + k);
     const exact = hits.filter(h => h.exact);
     const matches = (exact.length ? exact : hits).sort((a, b) => b.score - a.score || a.sub.localeCompare(b.sub));
+    const sameSet = mentions.find(m => m.kind !== 'sku' && m.matches.map(x => x.sub).join('|') === matches.map(x => x.sub).join('|'));
+    if (sameSet) continue;
     mentions.push({ text: s.words.join(' '), kind: matches.length === 1 ? 'one' : 'several', distinct: familiesOf(matches) > 1, matches, also: exact.length && hits.length > exact.length ? hits.filter(h => !h.exact).map(h => h.sub) : [] });
   }
 
   // 3. leftover product-looking words that resemble a product name: a typo -> "no match", with the closest names
   const none = [];
-  const left = toks.filter((w, i) => !taken.has(i) && !isStop(w) && w.length >= 4 && !catalog.vocab.has(w));
+  const left = toks.filter((w, i) => !taken.has(i) && !isStop(w) && !isGeneric(w) && !catalog.vocab.has(w));
   if (!mentions.length && left.length) {
     const c = closest(catalog, left);
     if (c.length) none.push({ text: left.join(' '), closest: c });
@@ -216,14 +237,14 @@ export function matchProducts(catalog, text) {
 export function describeMatch(result, { skuDetail = false } = {}) {
   const { mentions, none } = result;
   if (!mentions.length && !none.length) return '';
-  const lines = ['[Product match, decided by the connector. It is authoritative: do not re-match product words yourself and do not pick a subset.]'];
+  const lines = ['[Product match, decided by the connector from product words the person typed. It is authoritative: do not re-match product words yourself and do not pick a subset. Never mention a product match when the person did not name a product.]'];
   for (const m of mentions) {
     if (m.kind === 'sku') {
       const x = m.matches[0];
       lines.push(`- "${m.text}" is the SKU ${x.sku} (${x.name || 'no name'}), product "${x.sub || 'not in SKU master'}", category ${x.category || '-'}. Use exactly this SKU (masterskucode = '${x.sku}'); say which product it belongs to.`);
     } else if (m.kind === 'one') {
       const x = m.matches[0];
-      lines.push(`- "${m.text}" matches ONE product: "${x.sub}" (${x.category || '-'}), ${x.skus.length} SKU${x.skus.length === 1 ? '' : 's'}: ${x.skus.join(', ')}. Use exactly these SKUs (or Sub_category = '${x.sub.replace(/'/g, "''")}') in every query, and say in the first line which product you used, e.g. "${x.sub}, ${x.skus.length} SKU${x.skus.length === 1 ? '' : 's'}".${m.also?.length ? ` (Longer names that also contain these words are NOT included: ${m.also.join('; ')}.)` : ''}`);
+      lines.push(`- "${m.text}" matches ONE product: "${x.sub}" (${x.category || '-'}), ${x.skus.length} SKU${x.skus.length === 1 ? '' : 's'}: ${x.skus.join(', ')}. Use exactly these SKUs (or Sub_category = '${x.sub.replace(/'/g, "''")}') in every query, and, because the person named this product, say in the first line which product you used, e.g. "${x.sub}, ${x.skus.length} SKU${x.skus.length === 1 ? '' : 's'}".${m.also?.length ? ` (Longer names that also contain these words are NOT included: ${m.also.join('; ')}.)` : ''}`);
     } else {
       lines.push(`- "${m.text}" matches ${m.matches.length} products. Do NOT guess one. Use ALL of them, in this order:`);
       if (m.matches.length <= MANY) {

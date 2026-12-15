@@ -26,7 +26,7 @@ import { isBillingError, alertBilling, UNAVAILABLE_MESSAGE } from './lib/billing
 import { normalizeSql, datesBlock } from './lib/dates.js';
 import { enrichSkus, wrongNames } from './lib/skuMaster.js';
 import { freshnessNote } from './lib/freshness.js';
-import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail } from './lib/productMatch.js';
+import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion } from './lib/productMatch.js';
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
 import { knownNumbers, unverified, replaceTables, tsvToMarkdown } from './lib/numberCheck.js';
 import { fillTotals, keyColumns } from './lib/tableHints.js';
@@ -195,6 +195,9 @@ async function productMatchBlock(messages, user) {
     const latest = String(users.at(-1)?.content ?? users.at(-1)?.text ?? '');
     // "ok" / "thanks" is not a question: never re-run the product of an earlier one (10 Dec 2026: "Ok" re-answered an old wheelchair question).
     if (isAcknowledgement(latest)) return { block: '', computed: null };
+    // Shipment-level metrics (FASR, NDR, Z-RTO, RTO %, TAT, courier...) cannot be filtered by product on the Logistics page: no
+    // product matching at all (15 Dec 2026 canary: "zero-attempt RTO" -> "Napa Zero Sneakers", "non-delivery" -> "Spare Parts").
+    if (isShipmentMetricQuestion(latest)) return { block: '', computed: null };
     // A question that names a facility is a new subject: match only its own words, never an earlier question's product.
     const lookBack = namesFacility(latest) ? 1 : 3;
     for (const [idx, m] of users.slice(-lookBack).reverse().entries()) {

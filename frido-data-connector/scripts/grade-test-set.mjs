@@ -2,11 +2,13 @@
 //   node --env-file=.env scripts/grade-test-set.mjs <baseUrl> <out.json> [fromId] [toId]
 //   node scripts/grade-test-set.mjs --grade <out.json>          (re-grade saved answers, no calls)
 // Only rows whose notes carry "grade=<value>±<tol>" are run. <value> may end in "Cr" (₹ crore) and <tol> in "%"
-// (relative). A row passes when any number in the answer, read in the same unit, is within the tolerance.
+// (relative). Only the HEADLINE number is graded (15 Dec 2026: row 127 "passed" on a wrong 21.76 % because another number in
+// the answer was near 11.6): the first number in the metric's unit that is bolded or in the first sentence, whichever comes first.
+// Unit = % when the expected answer has "%", ₹ crore when the grade ends in "Cr", otherwise a plain count.
 // Set PULSE_NOW=2026-12-15 on the connector so "last month" = Nov and "this month till yesterday" = 1–14 Dec,
 // the ranges the expected values were taken for. The API key is read from CONNECTOR_API_KEY and is never printed.
 import { readFileSync, writeFileSync } from 'fs';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import path from 'path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -25,37 +27,63 @@ function parseCsv(text) {
   return body.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
 }
 
-export function parseGrade(notes) {
+export function parseGrade(notes, expected = '') {
   const m = /grade=([\d.]+)(Cr)?±([\d.]+)(%)?/.exec(notes || '');
   if (!m) return null;
-  return { value: +m[1], crore: !!m[2], tol: +m[3], relative: !!m[4] };
+  const crore = !!m[2];
+  return { value: +m[1], crore, tol: +m[3], relative: !!m[4], unit: crore ? 'crore' : /%/.test(expected) ? 'pct' : 'count' };
 }
 
-// Every number in the answer; "₹60.93 Cr" / "60.93 crore" → crore numbers, "₹6,09,34,0197" → rupees.
+// Every number in the answer with its unit: 'pct' (followed by %), 'money' (₹ before it, or Cr / crore / lakh / L after it),
+// 'date' (a day next to a month name, or a year), else 'count'. "₹60.93 Cr" / "60.93 crore" → crore numbers.
+const MONTH = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
+const DATE_AFTER = new RegExp(`^\\s*(?:${MONTH}|[–-]\\s*\\d{1,2}\\s+${MONTH})`, 'i');
+const DATE_BEFORE = new RegExp(`${MONTH}\\s*$`, 'i');
 export function numbersIn(text) {
   const out = [];
-  const re = /(-?\d[\d,]*(?:\.\d+)?)\s*(cr\b|crore|l\b|lakh|k\b)?/gi;
-  for (const m of String(text || '').matchAll(re)) {
-    const n = +m[1].replace(/,/g, '');
+  const src = String(text || '');
+  const re = /(₹\s*)?(-?\d[\d,]*(?:\.\d+)?)\s*(%|cr\b|crore|l\b|lakh|k\b)?/gi;
+  for (const m of src.matchAll(re)) {
+    const n = +m[2].replace(/,/g, '');
     if (!Number.isFinite(n)) continue;
-    const u = (m[2] || '').toLowerCase();
-    if (u.startsWith('cr')) out.push({ n, crore: n });
-    else if (u.startsWith('l')) out.push({ n, crore: n / 100 });
-    else if (u === 'k') out.push({ n: n * 1000, crore: n * 1000 / 1e7 });
-    else out.push({ n, crore: n / 1e7 });
+    const u = (m[3] || '').toLowerCase();
+    const before = src.slice(Math.max(0, m.index - 12), m.index);
+    const after = src.slice(m.index + m[0].length, m.index + m[0].length + 12);
+    let unit = 'count';
+    if (u === '%') unit = 'pct';
+    else if (m[1] || u.startsWith('cr') || u.startsWith('l')) unit = 'money';
+    else if (DATE_AFTER.test(after) || DATE_BEFORE.test(before) || (/^\d{4}$/.test(m[2]) && n >= 2020 && n <= 2035)) unit = 'date';
+    const crore = u.startsWith('cr') ? n : u.startsWith('l') ? n / 100 : u === 'k' ? n * 1000 / 1e7 : n / 1e7;
+    out.push({ n: u === 'k' ? n * 1000 : n, crore, unit, at: m.index });
   }
   return out;
 }
 
-export function grade(g, text) {
-  const tol = g.relative ? g.value * g.tol / 100 : g.tol;
-  return numbersIn(text).some(x => Math.abs((g.crore ? x.crore : x.n) - g.value) <= tol + 1e-9);
+const fits = (g, x) => (g.unit === 'pct' ? x.unit === 'pct' : g.unit === 'crore' ? x.unit === 'money' : x.unit === 'count' || x.unit === 'money');
+
+// The answer's HEADLINE number in the metric's unit: the first one that is bolded or in the first sentence, whichever comes
+// first. The "Unverified, please cross-check <page>:" opening line is skipped.
+export function headline(g, text) {
+  const t = String(text || '').replace(/^\s*Unverified, please cross-check[^\n]*:\s*/i, '').replace(/^\s+/, '');
+  const stop = /(?<!\d)\.(?=\s|$)|\n/.exec(t);
+  const firstEnd = stop ? stop.index : t.length;
+  const bold = [...t.matchAll(/\*\*([^*]+)\*\*/g)].map(b => [b.index, b.index + b[0].length]);
+  const inBold = x => bold.some(([a, b]) => x.at >= a && x.at < b);
+  return numbersIn(t).filter(x => fits(g, x) && (x.at < firstEnd || inBold(x))).sort((a, b) => a.at - b.at)[0] || null;
 }
 
-const args = process.argv.slice(2);
-const rows = parseCsv(readFileSync(csvPath, 'utf8')).map(r => ({ ...r, g: parseGrade(r.notes) })).filter(r => r.g);
+export function grade(g, text) {
+  const tol = g.relative ? g.value * g.tol / 100 : g.tol;
+  const h = headline(g, text);
+  return !!h && Math.abs((g.crore ? h.crore : h.n) - g.value) <= tol + 1e-9;
+}
+const showHead = (g, text) => { const h = headline(g, text); return h ? (g.crore ? `${+h.crore.toFixed(4)} Cr` : `${h.n}${g.unit === 'pct' ? '%' : ''}`) : 'none found'; };
 
-if (args[0] === '--grade') {
+const args = process.argv.slice(2);
+const rows = parseCsv(readFileSync(csvPath, 'utf8')).map(r => ({ ...r, g: parseGrade(r.notes, r.expected_answer) })).filter(r => r.g);
+
+const isMain = !!process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href; // imported by tests: no CLI run
+if (!isMain) { /* library use */ } else if (args[0] === '--grade') {
   const saved = JSON.parse(readFileSync(args[1], 'utf8'));
   report(saved);
 } else {
@@ -88,7 +116,9 @@ function report(results) {
   for (const x of results) {
     const r = byId[x.id]; if (!r) continue;
     const ok = x.status === 200 && grade(r.g, x.text);
-    if (ok) pass++; else console.log(`FAIL ${x.id} ${x.question}\n  expected ${r.expected_answer}\n  got ${String(x.text).slice(0, 300).replace(/\s+/g, ' ')}`);
+    if (ok) pass++;
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${x.id} ${x.question} · expected ${r.g.value}±${r.g.tol}${r.g.relative ? '%' : ''} · headline ${showHead(r.g, x.text)}`);
+    if (!ok) console.log(`  got ${String(x.text).slice(0, 240).replace(/\s+/g, ' ')}`);
   }
   console.log(`\n${pass}/${results.length} passed (${results.length ? Math.round(pass / results.length * 100) : 0}%)`);
 }

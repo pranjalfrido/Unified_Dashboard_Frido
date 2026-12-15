@@ -216,3 +216,21 @@ Merging to `main` does not redeploy the connector. Cloud Run changes only throug
 **Results (offline):** `test-logistics-metrics` 27/27. All the other offline tests still pass: knowledge-sections, coverage-knowledge 62/62, pnl-headers, table-hints, number-check, tool-input, page-access, product-match, model-choice, product-metric, files. Rows 121–123 have not been re-run live; that needs the canary.
 
 **Not changed:** the `pnl` tool already returns its own %s. `return-analysis`, `inventory`, `inv-data-*` and the Ads `totals` already carry the page's %s from the server.
+
+## Round 3: canary 00100-rax, rows 121–128 (15 Dec 2026)
+
+FASR, RASR and Z-RTO were correct on the canary. Three issues remained.
+
+| # | Issue | Cause | Fix | Where |
+|---|---|---|---|---|
+| 1 | NDR % wrong: row 127 gave 21.76 % (45,717 ÷ 2,10,091), row 128 gave 16.86 % (18,953 ÷ 1,12,411) | PAGE METRICS took NDR from the `ndrByCourier` table. On the live endpoint that table counts "≥1 attempt, not delivered on the 1st" (`api/logistics.js:1080`); the cache counts "≥2 attempts" (`generate-logistics-cache.mjs:558`). The round-1 locked SQL also used the wide count. 18,953 = 93,794 attempted − 74,841 first-attempt deliveries. | Logistics scope: `ndr_pct` = `kpis.ndr_count` (≥2 attempts) ÷ `kpis.total_shipments`. This is the NDR tab figure: Nov 11.62 %, 1–14 Dec 11.41 %. It is the same on live and cache because it never reads `ndrByCourier`. Overview scope: `ndr_pct` = ≥2 ÷ ≥1 attempt (Nov forward 14.85 %), labelled "Overview strip". Each block carries one labelled NDR %. The locked SQL, glossary and ENDPOINT_MAP now give the same definition. | `lib/logisticsMetrics.js`, `knowledge/CLAUDE.md`, `ENDPOINT_MAP.md`, `PULSE_METRICS.md` |
+| 2 | Product matcher false positives: "zero" matched Napa Zero Sneakers, "non" matched Spare Parts | Single generic words and words under 4 letters could match product names and SKU names | Generic and metric words, and words under 4 letters, never match on their own (they still match inside a full name such as "Napa Zero Sneakers"). Matching on SKU names needs a real word of 5 or more letters. Questions about a shipment-level metric (FASR, RASR, Z-RTO, NDR, RTO, TAT, EDD/SLA, courier, shipments) skip product matching completely. The block says never to mention a product match the person did not name. | `lib/productMatch.js`, `server.js` |
+| 3 | The grader passed row 127 on 21.76 % | It passed if any number in the answer was near the expected value | It now grades only the headline number in the metric's unit: the first one that is bolded or in the first sentence, whichever comes first. The "Unverified…" opening line is skipped. Dates and years are never taken as the headline. | `scripts/grade-test-set.mjs`, new `scripts/test-grader.mjs` |
+
+**Dashboard inconsistency (not changed, for a decision):** the Logistics NDR tab counts NDR differently on the cache (MTD) and on the live endpoint (any other range). For Nov that is 11.6 % on the 1 Dec snapshot against about 21.8 % live. NavAI now always quotes the ≥2-attempt figure.
+
+**Test set correction:** row 125 "last month's Z-RTO" expected 8.5 %, which is Z-RTO as a share of RTO (row 126's metric). The page's Z-RTO card shows Z-RTO as a share of all shipments, 0.59 % on the same snapshot. The row now expects 0.6 ± 0.3 %. Rows 127 and 128 keep 11.6 % and 11.4 % and now state the formula.
+
+**Re-grade of the canary answers (`--grade C:\temp\canary.json`, headline only):** 6 of 8 pass. Rows 127 and 128 fail: their headlines are 21.76 % and 16.86 % (both wrong NDR). Under the old grader both passed (127 on another number in the answer; 128 failed). 125 passes after the row correction.
+
+**Offline:** 13 test scripts, all passing. New checks: NDR (5), product matcher (16, including the two canary questions), grader (9).

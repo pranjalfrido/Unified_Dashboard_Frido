@@ -11,7 +11,7 @@ const files = { claude: rd('CLAUDE.md'), map: rd('ENDPOINT_MAP.md'), playbook: r
 // question pattern -> strings that must all be in the knowledge sent (term + path)
 const need = [
   [/fasr|first attempt success/i, ['FASR', 'fasr_pct']], [/rasr|re-attempt/i, ['RASR', 'rasr_pct']], [/z-rto|zero-attempt/i, ['Z-RTO', 'z_rto']],
-  [/ndr|non-delivery/i, ['NDR', 'ndr_pct_tab']], [/rto tat|rto mark/i, ['avg_rto_tat']], [/rto %|return to origin rate/i, ['rto_pct']],
+  [/ndr|non-delivery/i, ['NDR', 'ndr_pct']], [/rto tat|rto mark/i, ['avg_rto_tat']], [/rto %|return to origin rate/i, ['rto_pct']],
   [/delivery %|delivered share/i, ['delivery_pct']], [/cancel %|cancelled shipment/i, ['cancel_pct']], [/edd|promised date/i, ['EDD', 'edd_breach_pct']],
   [/s2d|shipped to delivered/i, ['S2D', 'avg_intransit']], [/o2d|order to delivered/i, ['O2D', 'avg_fulfilment']],
   [/processing/i, ['avg_processing']], [/pickup/i, ['avg_pickup']], [/multi-attempt|more than one attempt/i, ['delivered_multi']],

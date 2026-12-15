@@ -123,10 +123,10 @@ id,area,question,dashboard_page_and_filters,expected_answer,notes
 122,Logistics,What is the first attempt success rate this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),79.79% (FASR),grade=79.79±0.5
 123,Logistics,last month's RASR,"Logistics > Performance > Nov 1–30 (forward, all couriers)",8.81%,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=8.81±1.5
 124,Logistics,What is the re-attempt success rate this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),8.56% (RASR),grade=8.56±0.5
-125,Logistics,last month's Z-RTO,"Logistics > Performance > Nov 1–30 (forward, all couriers)",8.5%,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=8.5±2
+125,Logistics,last month's Z-RTO,"Logistics > Performance > Nov 1–30 (forward, all couriers)","0.6% of shipments (Z-RTO card; 1,224 of 2,09,203)","Z-RTO card = z_rto ÷ all shipments; the ""Zero Attempt RTO"" quality card (÷ RTO) was 8.5% and is row 126's metric. Corrected 15 Dec (was 8.5%). Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=0.6±0.3"
 126,Logistics,What is the zero-attempt RTO share of RTO this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),14.2% (Z-RTO),grade=14.2±0.5
-127,Logistics,last month's NDR %,"Logistics > Performance > Nov 1–30 (forward, all couriers)",11.6%,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=11.6±1.5
-128,Logistics,What is the non-delivery report rate this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),11.4% (NDR %),grade=11.4±0.5
+127,Logistics,last month's NDR %,"Logistics > Performance > Nov 1–30 (forward, all couriers)",11.6%,"NDR % = shipments with ≥2 OFD attempts ÷ all shipments (Logistics NDR tab); Overview's ÷ attempted figure (14.85%) is wrong here. Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=11.6±1.5"
+128,Logistics,What is the non-delivery report rate this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),11.4% (NDR %),"NDR % = ≥2 OFD attempts ÷ all shipments; ÷ attempted (13.67%) and the live tab's ≥1-failed-attempt count are wrong here. grade=11.4±0.5"
 129,Logistics,last month's RTO %,"Logistics > Performance > Nov 1–30 (forward, all couriers)",6.9%,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=6.9±1
 130,Logistics,What is the return to origin rate this month till yesterday?,Logistics > Performance > Dec 1–14 (MTD),4.36% (RTO %),grade=4.36±0.5
 131,Logistics,last month's delivery %,"Logistics > Performance > Nov 1–30 (forward, all couriers)",68.29%,Nov value from file snapshot 1 Dec 17:36 IST; statuses may have moved since; grade=68.29±1.5

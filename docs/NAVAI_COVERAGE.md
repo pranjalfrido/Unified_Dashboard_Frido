@@ -41,8 +41,8 @@ All of these read through `dashboard_api logistics` first. The static file `logi
 | Cancel % | cancellation rate (shipments) | cancelled ÷ total | SQL `cancel_pct` | 133 / 134 |
 | EDD breach % | EDD miss, late delivery | delivered after EDD ÷ delivered with an EDD | SQL `edd_breach_pct` | 135 / 136 |
 | SLA breach card | — | open + delivered past SLA (the card's own basis) | endpoint | — |
-| NDR % (tab) | non-delivery report | Σ ndrByCourier ÷ total | SQL `ndr_pct_tab` | 127 / 128 |
-| NDR % (KPI) | — | ≥ 2 attempts ÷ attempted | SQL `ndr_count_kpi` | — |
+| NDR % (Logistics NDR tab) | non-delivery report | ≥ 2 attempts ÷ all shipments | SQL `ndr_pct`, PAGE METRICS `ndr_pct` | 127 / 128 |
+| NDR % (Overview strip) | — | ≥ 2 attempts ÷ ≥ 1 attempt | SQL `ndr_pct_overview`, PAGE METRICS (scope overview) | — |
 | NDR → Delivered / → RTO | NDR resolution | outcome of NDR shipments | endpoint | — |
 | Avg processing | order → AWB, O2A | 0–10 d window, 1 dp | SQL `avg_processing` | 141 / 142 |
 | Avg pickup | AWB → pickup | 0–14400 min | SQL `avg_pickup` | 143 / 144 |
