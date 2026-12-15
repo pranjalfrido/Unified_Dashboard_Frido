@@ -6,6 +6,14 @@ import { loadDataFile } from '../../dataCache.js'
 // numbers needed are kept.
 // chKey (opt-in, comma list of dailyArr keys): the channel tabs' pace card — then the total is that channel's chMap rev.
 const lastMonthMemo = new Map()
+// One request per last-month window and session, shared by whoever asks first (the page can start it with its own data, see
+// prefetchLastMonth) and the hook below: a second ask is the same in-flight / finished request, not another round trip.
+const fileMemo = new Map()
+export function prefetchLastMonth(start, end) {
+  const k = `${start}|${end}`
+  if (!fileMemo.has(k)) fileMemo.set(k, loadDataFile('/sales-data-lastmonth.json', { accept: j => j?.mtdStart === start && j?.mtdEnd === end }).then(j => { if (!j) fileMemo.delete(k); return j }, () => { fileMemo.delete(k); return null }))
+  return fileMemo.get(k)
+}
 const isMoney = k => k !== 'date' && !k.endsWith('_o') && !k.endsWith('_u') && !k.endsWith('_net')
 // scope ('sc' | 'vc', Amazon only): Seller Central's / Vendor Central's own last month, from the file's amzSC / amzVC; without that split the
 // whole-Amazon figures are used and the result is flagged `all: true` so the page can show the comparison in grey.
@@ -16,7 +24,7 @@ export function useLastMonth(enabled, start, end, chKey = '', scope = '') {
     if (!enabled || !start || lastMonthMemo.has(mk)) return
     let off = false
     const keys = chKey ? chKey.split(',') : null
-    const run = () => loadDataFile('/sales-data-lastmonth.json', { accept: j => j?.mtdStart === start && j?.mtdEnd === end }).then(j => {
+    const run = () => prefetchLastMonth(start, end).then(j => {
       if (off || !j || j.mtdStart !== start || j.mtdEnd !== end) return
       const daily = (j.dailyArr || []).map(d => Object.entries(d).reduce((s, [k, v]) => (isMoney(k) && typeof v === 'number' && (!keys || keys.includes(k)) ? s + v : s), 0))
       // D2C's chMap row already includes International, so only the first key's chMap row is the channel total

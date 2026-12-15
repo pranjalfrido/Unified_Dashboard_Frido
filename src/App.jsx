@@ -134,6 +134,9 @@ const INVENTORY_DATE_THEME = {
 import { ReferenceLine, LabelList, ScatterChart, Scatter } from 'recharts'
 import { authFetch } from './authFetch.js'
 import { loadDataFile } from './dataCache.js'
+import { paceApplies, prevMonthOf } from './overview/desktop/paceData.js'
+import { todayIST } from './overview/desktop/salesTrendData.js'
+import { prefetchLastMonth } from './overview/desktop/useLastMonth.js'
 import { loadView } from './apiViews.js'
 import { startPreload } from './preload.js'
 
@@ -22085,6 +22088,14 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const bpShell = useBreakpoint()
   const newLayoutOn = useNewLayout(session?.user?.id, !!profile?.is_admin)
   const newShell = bpShell.isDesktop && newLayoutOn
+  // Month-pace card (Overview / Sales, new layout): last month's file is requested with the page's own data instead of after it,
+  // so it is already in by the time the numbers are on screen (useLastMonth reads the same in-flight request).
+  const paceWanted = newShell && (page === 'sales' || page === 'overview') && paceApplies(filters.start, filters.end, todayIST())
+  useEffect(() => {
+    if (!paceWanted) return
+    const pm = prevMonthOf(filters.start)
+    prefetchLastMonth(pm.start, pm.end)
+  }, [paceWanted, filters.start])
   const sbPrefs = useSidebarPrefs(bpShell.width)
   useSidebarShortcut(newShell ? sbPrefs.toggleRail : null)
   const navGroups = !newShell ? null : buildNavModel({
