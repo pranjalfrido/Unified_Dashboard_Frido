@@ -3,14 +3,22 @@ import { COST_RULES } from './costInsightRules.js'
 
 
 // Spend-by-month chart: stacked bars, plain bars or a line, drawn as SVG so it scales with its card.
+// Round axis steps (1, 2, 2.5, 5 × 10ⁿ) from 0 up to the first step at or above the largest value.
+function niceTicks(hi, n = 4) {
+  const raw = hi / n, mag = 10 ** Math.floor(Math.log10(raw)), step = ([1, 2, 2.5, 5, 10].find(x => x * mag >= raw) || 10) * mag
+  const out = []
+  for (let v = 0; v <= hi + step * 0.999; v += step) { out.push(+v.toFixed(10)); if (v >= hi) break }
+  return out
+}
+
 export function CostChart({ rows, series, mode = 'bar', fmtVal, hi = null }) {
-  const W = 1000, H = 250, L = 64, R = 12, T = 12, B = 30
+  const W = 1000, H = 250, L = 64, R = 12, T = 22, B = 30
   if (!rows.length) return <div className="xgc-note">No months to draw.</div>
   const tot = r => (mode === 'stack' ? series.reduce((s, k) => s + (r[k.key] || 0), 0) : (r[series[0].key] || 0))
-  const max = Math.max(...rows.map(tot), 1) * 1.08
+  const ticks = niceTicks(Math.max(...rows.map(tot), 1))
+  const max = ticks[ticks.length - 1]
   const iw = W - L - R, ih = H - T - B, slot = iw / rows.length
   const y = v => T + ih - (v / max) * ih
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => f * max)
   return (
     <svg className="xgc-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="monthly chart">
       {ticks.map((t, i) => (
@@ -44,6 +52,8 @@ export function CostChart({ rows, series, mode = 'bar', fmtVal, hi = null }) {
           </g>
         )
       })}
+      {mode !== 'line' && rows.map((r, i) => <text key={`v${i}`} x={L + slot * i + slot / 2} y={y(tot(r)) - 5} textAnchor="middle" fontSize="11" fontWeight="600" fill="#18221d">{fmtVal(tot(r))}</text>)}
+      {mode === 'line' && rows.map((r, i) => <text key={`v${i}`} x={L + slot * i + slot / 2} y={y(r[series[0].key] || 0) - 10} textAnchor="middle" fontSize="11" fontWeight="600" fill="#18221d">{fmtVal(r[series[0].key] || 0)}</text>)}
       {rows.map((r, i) => <text key={i} x={L + slot * i + slot / 2} y={H - 9} textAnchor="middle" fontSize="11.5" fill="#76807b">{r.label}</text>)}
     </svg>
   )

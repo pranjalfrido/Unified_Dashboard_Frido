@@ -17,7 +17,7 @@ Callouts as chips, not boxes; table headers single-line (nowrap), short, full na
 
 ## Parity (old vs new layout, real static data, clock set to 12 Dec 2026)
 Compared every number on the page text, Oct 2026 and Sep 2026, all four tabs: B2C, FTL/PTL and 3PL: nothing in the old layout is missing in the new one. Overview: only the old partner-card roundings (₹96, ₹43.6 …) differ, because the tables show the same values with more precision (₹96.42, ₹43.57). Headlines match: Total ₹4.10 Cr, B2C ₹2.66 Cr, FTL/PTL ₹84.73 L, 3PL ₹59.79 L, 17 partners, 9.28 %, 2.34 L parcels, 549 trips.
-Known, pre-existing: the FTL/PTL tab headline (₹75.54 L) differs from the Overview FTL/PTL figure (₹84.73 L) in the old layout too (priced vs total billed).
+**Intended differences (new layout only; old layout untouched):** FTL/PTL tab now shows ₹84.73 L / 549 trips (was ₹75.54 L / 532); monthly trend table and chart use the same ledger figure (Oct only differs; Apr–Sep equal); shares re-based on the full total (Jopadevi 60.6%, was 68.0% of priced). B2C category table has an extra "Uncategorised" row. Everything else identical.
 
 ## Checks
 Click-through (pass): pills, KPI chart switches, 3M/6M/12M/All, partner row opens tab, slab search, zone click-filter, category expand, Export menu, month control, Allocation and CN received open (their error state locally). `scrollWidth == window width` and no table scrolls sideways at 1024/1280/1440/1920, rail and expanded. No console errors. eslint: no new errors in my files (the 9 existing ones in LogisticsCostPage.jsx / components.jsx are unchanged).
@@ -28,12 +28,23 @@ Screenshots: `C:\wt-revamp-baseline\desktop\logi_cost_<overview|b2c|ftl|3pl>_<10
 - **Courier Allocation and CN Received:** need Supabase / their endpoint; only the frame, header and error state were seen. Their content is untouched.
 - Claim actions (`fileClaim` / `updateClaim` / `invalidate`) were not triggered by design.
 - Months other than Sep/Oct 2026 and any user with only some Cost keys (pills hidden) were not exercised.
-- Cost refresh button: the page has no reload setter today (only "Try again" on error), so the header has no Refresh in the new layout.
+- Reload button: wired to the same loader as "Try again". Locally the live POST answers 503, so a reload there shows the error card; the live path is on the release checklist.
 
-## Questions for Suraj
-1. FTL/PTL tab headline (₹75.54 L) vs Overview (₹84.73 L) differ in today's page too. Which one should be the single FTL/PTL figure?
-2. Category table total is "categories listed" (about 1.72 M of 2.0 M parcels have a category). OK, or add an "Uncategorised" row so it equals the headline?
-3. Header has no Refresh on the Cost pages; add a reload to the page?
+## Round 2 changes (Cost)
+- **FTL/PTL ₹75.54 L vs ₹84.73 L, cause:** Overview reads the invoice ledger (`logistics_invoices_b2b`: Oct 2026 = 549 trips / ₹84,72,900). The FTL/PTL tab reads the priced-trip table (`b2b_trip_priced`, built by `scripts/build-b2b-variance.mjs`): 532 trips / ₹75,54,200. Gap = 17 trips / ₹9,18,700 invoiced after the last build. Only Oct 2026 differs.
+- **Fix:** both show ₹84.73 L. The partner table (Overview and FTL/PTL tab) has a named line "Not yet priced · 17 trips ₹9.19 L", so rows add up to the total. Trend chart/table use the ledger too.
+- **Category table:** "Uncategorised" row (parcels and cost not in any category); Total = headline (₹2.66 Cr, 2,33,687).
+- **Header reload** button on Cost, same as Performance.
+- **Charts:** headline chart uses round axis steps and prints the value on each bar/point. Other recharts charts keep their own ticks.
+- **Export:** same plain button style as the other tabs.
+
+## Compare images (`logi_compare_cost_{overview,b2c,ftl,3pl}_vs_mockup.png`, built left, mockup Cost tab right) — remaining differences
+- Mockup has a sidebar and larger spacing; built page uses the app shell.
+- Mockup headline KPI tiles carry ▲/▼ chips and a "charting Spend by type" tile row; built has plain KPI tiles and a separate spend split.
+- Overview chart: mockup stacks 3 colours with no line chart; built has the stacked chart plus a Monthly Trend section (kept from today).
+- Overview partner tables: mockup uses "What this says" chips and a "Rental Fixed Vehicle" row; built has group-header tables with "Not yet priced".
+- FTL/PTL: mockup shows Trips/Cost per trip/Partners/FTL share/Fixed rental tiles and a short page; built keeps today's sections (trend, vehicle type, lanes, invoices), which are longer.
+- B2C and 3PL: same pattern, built keeps all of today's sections; mockup shows a shorter subset.
 
 ## NavAI
 No metric is renamed or recomputed, so nothing to update in `frido-data-connector/`.
