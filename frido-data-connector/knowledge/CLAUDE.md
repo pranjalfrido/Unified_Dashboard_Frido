@@ -256,11 +256,10 @@ SELECT
   ROUND(SAFE_DIVIDE(COUNTIF(unified_status = 'Cancelled'), COUNT(DISTINCT awb)) * 100, 2) AS cancel_pct,
   ROUND(SAFE_DIVIDE(COUNTIF(delivery_date IS NOT NULL AND edd IS NOT NULL AND delivery_date > edd),
                     COUNTIF(delivery_date IS NOT NULL AND edd IS NOT NULL)) * 100, 2) AS edd_breach_pct,
-  COUNTIF(ofd_attempts >= 1) AS ndr_denom_attempted,
-  COUNTIF(ofd_attempts >= 2) AS ndr_count,
-  ROUND(SAFE_DIVIDE(COUNTIF(ofd_attempts >= 2), COUNT(DISTINCT awb)) * 100, 2) AS ndr_pct,            -- Logistics NDR tab "NDR %"
-  ROUND(SAFE_DIVIDE(COUNTIF(ofd_attempts >= 2), COUNTIF(ofd_attempts >= 1)) * 100, 2) AS ndr_pct_overview, -- Overview strip only
-  ROUND(SAFE_DIVIDE(COUNTIF(ofd_attempts >= 2 AND unified_status = 'Delivered'), COUNTIF(ofd_attempts >= 2)) * 100, 2) AS ndr_to_delivered_pct,
+  COUNTIF(ofd_attempts >= 1) AS attempted,                                                   -- NDR % denominator
+  COUNTIF(ofd_attempts >= 1 AND NOT (ofd_attempts = 1 AND unified_status = 'Delivered')) AS ndr_count, -- first attempt failed
+  ROUND(SAFE_DIVIDE(COUNTIF(ofd_attempts >= 1 AND NOT (ofd_attempts = 1 AND unified_status = 'Delivered')), COUNTIF(ofd_attempts >= 1)) * 100, 2) AS ndr_pct,
+  ROUND(SAFE_DIVIDE(COUNTIF(ofd_attempts > 1 AND unified_status = 'Delivered'), COUNTIF(ofd_attempts >= 1 AND NOT (ofd_attempts = 1 AND unified_status = 'Delivered'))) * 100, 2) AS ndr_resolved_pct,
   ROUND(AVG(IF(created_date IS NOT NULL AND order_date IS NOT NULL AND DATE_DIFF(created_date, order_date, DAY) BETWEEN 0 AND 10, DATE_DIFF(created_date, order_date, DAY), NULL)), 1) AS avg_processing,
   ROUND(AVG(IF(pickup_ts IS NOT NULL AND created_ts IS NOT NULL AND TIMESTAMP_DIFF(pickup_ts, created_ts, MINUTE) BETWEEN 0 AND 14400, TIMESTAMP_DIFF(pickup_ts, created_ts, MINUTE) / 1440.0, NULL)), 2) AS avg_pickup,
   ROUND(AVG(IF(pickup_ts IS NOT NULL AND delivery_ts IS NOT NULL AND TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) BETWEEN 0 AND 28800, TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) / 1440.0, NULL)), 2) AS avg_intransit,
@@ -276,7 +275,7 @@ What each tile is (all ÷ the same forward shipments created in the range unless
 - **Z-RTO** (Zero-attempt RTO) = RTO with no OFD attempt. Tile shows the count, % ÷ total shipments; the "Zero Attempt RTO" card lower down is ÷ RTO shipments (`z_rto_pct_of_rto`). Give the tile's and say which.
 - **1st Attempt Delivery** card = `delivered_1attempt` ÷ delivered (different base from FASR; say which).
 - **Cancel %** ("Canc %" column) = Clickpost-cancelled shipments ÷ total. This is shipment-based; the Sales cancellation % is revenue-based.
-- **NDR** = shipment with ≥ 2 OFD attempts (`ndr_count`). **"NDR %" = NDR ÷ all shipments** (Logistics NDR tab; Nov 2026 11.6 %). Quote PAGE METRICS `ndr_pct` and call it "NDR %". The Overview strip's NDR % (÷ shipments with ≥ 1 attempt) is only for Overview questions, named as such. Never use the live `ndrByCourier` counts for NDR % (they count ≥ 1 attempt not delivered first time: a different, larger number).
+- **NDR** (one definition, every page): NDR = shipment whose **first delivery attempt failed** = shipments with ≥ 1 attempt − delivered on the 1st attempt (`total_ofd_attempts` − `delivered_1attempt`). **NDR % = NDR ÷ shipments with ≥ 1 delivery attempt** (`total_ofd_attempts`); Nov 2026: 45,717 ÷ 2,05,807 = 22.2 %, 1–14 Dec: 18,953 ÷ 93,794 = 20.2 %. **NDR resolved %** = NDR shipments later delivered (`delivered_multi`) ÷ NDR. One definition on every page (Logistics and Overview, dashboard branch fix/ndr-definition); quote PAGE METRICS `ndr_pct` / `ndr_resolved_pct`, never another NDR count.
 - **EDD breach %** = delivered after EDD ÷ delivered with an EDD. The "SLA Breach" card is `sla_breach` ÷ total shipments (different base).
 - **TAT** (5 averages, days): **Avg Processing** = order → AWB/shipment created (0–10 d kept); **Avg Pickup TAT** = AWB created → pickup (0–10 d); **Avg In-Transit = S2D** (ship/pickup → delivery, 0–20 d; the default "delivery TAT"); **Avg Fulfilment = O2D** (order → delivery, 0–20 d); **Avg RTO TAT** = RTO marked → RTO delivered (0–20 d). Also **Avg S2A** = pickup → 1st OFD attempt. The by-courier tables round all of these to 2 decimals.
 - `CURRENT_DATE()` in the page SQL is UTC; in your SQL use `CURRENT_DATE('Asia/Kolkata')`.

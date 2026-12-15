@@ -79,6 +79,12 @@ const pctOf = (a, b) => (num(b) ? +((num(a) / num(b)) * 100).toFixed(2) : null);
 const sum = (rows, key) => (rows || []).reduce((t, r) => t + num(r?.[key]), 0);
 const days = v => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : +Number(v).toFixed(2));
 
+// NDR, ONE definition on every page (decided 15 Dec 2026, dashboard branch fix/ndr-definition): NDR = shipments whose first
+// delivery attempt failed = attempted (>= 1 OFD attempt) - delivered on the 1st attempt. NDR % = NDR ÷ attempted;
+// NDR resolved % = NDR shipments later delivered (delivered after > 1 attempt) ÷ NDR. Nov 2026 live: 45,717 ÷ 2,05,807 = 22.2 %.
+const ndrN = k => Math.max(0, num(k.total_ofd_attempts) - num(k.delivered_1attempt));
+const ndrPct = k => ({ ndr_pct: pctOf(ndrN(k), k.total_ofd_attempts), ndr_resolved_pct: pctOf(k.delivered_multi, ndrN(k)) });
+
 // Logistics → Performance, every card / column the page builds from counts. `data` = the endpoint response (or the static
 // file's `current`).
 export function logisticsPageMetrics(data) {
@@ -92,7 +98,7 @@ export function logisticsPageMetrics(data) {
       total_shipments: total, delivered: num(k.delivered), rto: num(k.rto), cancelled: num(k.cancelled), lost_damaged: num(k.lost_damaged),
       total_ofd_attempts: num(k.total_ofd_attempts), delivered_1attempt: num(k.delivered_1attempt), delivered_multi: num(k.delivered_multi),
       z_rto: num(k.z_rto), on_time: num(k.on_time), sla_breach: num(k.sla_breach),
-      ndr_shipments_2plus_attempts: num(k.ndr_count), ndr_delivered_after_2plus_attempts: num(k.ndr_resolved_delivered),
+      ndr_shipments: ndrN(k), ndr_later_delivered: num(k.delivered_multi), shipments_with_1plus_attempt: num(k.total_ofd_attempts),
     },
     pct: {
       delivered_pct: pctOf(k.delivered, total),                       // hero "Delivered" = delivered ÷ shipments
@@ -110,11 +116,7 @@ export function logisticsPageMetrics(data) {
       sla_breach_pct: hasSla ? pctOf(k.sla_breach, total) : null,               // "SLA Breach" card (÷ all shipments)
       edd_breach_pct: (num(k.on_time) || num(k.sla_breach)) ? pctOf(k.sla_breach, num(k.on_time) + num(k.sla_breach)) : null, // tables "EDD Breach %"
       cancel_pct: pctOf(k.cancelled, total),                          // tables "Cancel %"
-      // NDR tab "NDR %" = NDR shipments ÷ all shipments, with NDR = >= 2 OFD attempts (kpis.ndr_count). This is the figure the
-      // page shows from the cache (Nov 11.6 %, 1-14 Dec 11.4 %). The live endpoint's ndrByCourier counts NDR differently
-      // (>= 1 attempt and not delivered on the 1st: Nov 21.8 %), so that table is NOT used: one definition, same on cache and live.
-      ndr_pct: pctOf(k.ndr_count, total),
-      ndr_to_delivered_pct: pctOf(k.ndr_resolved_delivered, k.ndr_count), // NDR tab "→ Del %": NDR shipments delivered in the end
+      ...ndrPct(k),                                                    // NDR % and NDR resolved % (one definition, see ndrPct)
     },
     tat_days: {
       avg_processing: days(k.avg_processing), avg_pickup: days(k.avg_pickup), avg_intransit_s2d: days(k.avg_intransit),
@@ -144,10 +146,10 @@ const r2 = v => (v == null ? null : +Number(v).toFixed(2));
 export function overviewPageMetrics(data) {
   const m = overviewLogisticsMetrics(data);
   return {
-    counts: { total_shipments: m.lTotal, delivered: m.lDelivered, rto: m.lRto, z_rto: m.lZRto, sla_breach: m.lSla, ndr_shipments_2plus_attempts: m.lNdrCount, shipments_with_1plus_attempt: m.lNdrDenom, ndr_delivered_after_2plus_attempts: m.lNdrResolvedDelivered },
+    counts: { total_shipments: m.lTotal, delivered: m.lDelivered, rto: m.lRto, z_rto: m.lZRto, sla_breach: m.lSla, ndr_shipments: ndrN(data?.kpis || {}), ndr_later_delivered: num(data?.kpis?.delivered_multi), shipments_with_1plus_attempt: num(data?.kpis?.total_ofd_attempts) },
     pct: {
       delivered_pct: r2(m.lDelPct), rto_pct: r2(m.lRtoPct), sla_breach_pct: r2(m.lSlaPct), z_rto_pct: r2(m.lZRtoPct), fasr_pct: r2(m.lFasr), rasr_pct: r2(m.lRasr),
-      ndr_pct: r2(m.lNdrPct), ndr_resolved_pct: r2(m.lNdrResolvedPct),
+      ...ndrPct(data?.kpis || {}), // NOT the copy's lNdrPct / lNdrResolvedPct (old >= 2 attempts definition, replaced by fix/ndr-definition)
       sla_processed_within_24h_pct: r2(m.lProcessedWithin24hPct), sla_picked_up_within_24h_pct: r2(m.lPickedUpWithin24hPct),
       sla_delivered_within_3d_of_pickup_pct: r2(m.lDeliveredWithin3dPickupPct), sla_delivered_within_5d_of_order_pct: r2(m.lDeliveredWithin5dOrderPct),
       sla_rto_delivered_within_5d_of_mark_pct: r2(m.lRtoDeliveredWithin5dMarkPct), sla_rto_delivered_within_10d_of_mark_pct: r2(m.lRtoDeliveredWithin10dMarkPct),
@@ -166,11 +168,8 @@ const SCOPE_TEXT = {
   overview: 'Overview → Logistics & Ops strip scope: EVERY direction (forward + reverse), as the Overview page queries it; FASR/RASR/RTO here differ from the Logistics page (forward). Use this only when the user asks about the Overview page',
 };
 
-// How each scope's page labels and defines NDR %, so the model quotes the page figure and never mixes the two definitions.
-const NDR_LABEL = {
-  logistics: 'NDR %: quote ndr_pct as "NDR %". It is the Logistics NDR tab figure = shipments with 2 or more delivery attempts ÷ ALL shipments. ndr_to_delivered_pct = NDR shipments delivered in the end ("NDR → Delivered"). Never divide the NDR count by attempted shipments here: that is the Overview strip\'s figure, a different number.',
-  overview: 'NDR %: quote ndr_pct as "NDR %" (Overview strip) = shipments with 2 or more delivery attempts ÷ shipments with at least 1 attempt; ndr_resolved_pct = "NDR Resolved %". This differs from the Logistics NDR tab (÷ all shipments).',
-};
+// One NDR definition for every scope, stated next to the numbers so the model never builds another one.
+const NDR_LABEL = 'NDR: quote ndr_pct as "NDR %" = shipments whose first delivery attempt failed ÷ shipments with at least 1 delivery attempt, and ndr_resolved_pct as "NDR resolved %" = NDR shipments later delivered ÷ NDR shipments. This is the only NDR definition (Logistics and Overview pages). Never quote another NDR count or %.';
 
 function block(title, obj, unit, seen) {
   const lines = Object.entries(obj).map(([k, v]) => {
@@ -191,7 +190,7 @@ export function logisticsMetricsText(data, { scope = 'logistics', shipmentType =
   const out = [
     'PAGE METRICS (computed by the connector with the dashboard page\'s own formulas). Quote these values as they are; never divide counts yourself and never say a metric shown here is not available.',
     `scope: ${SCOPE_TEXT[scope]} · shipments: ${dir}${range ? ` · range ${range}` : ''}`,
-    NDR_LABEL[scope],
+    NDR_LABEL,
     block('percentages (%)', m.pct, '%', seen),
     block('averages (days)', m.tat_days, ' d', seen),
   ];

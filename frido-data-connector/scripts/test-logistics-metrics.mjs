@@ -25,17 +25,22 @@ check(`Nov RASR ≈ ${exp.rasr.v} ±${exp.rasr.tol} (test set row 123)`, Math.ab
 check('FASR = delivered_1attempt ÷ total_ofd_attempts (page card), RASR = delivered_multi ÷ total_ofd_attempts', m.pct.fasr_pct === +((nov.current.kpis.delivered_1attempt / nov.current.kpis.total_ofd_attempts) * 100).toFixed(2) && m.pct.rasr_pct === +((nov.current.kpis.delivered_multi / nov.current.kpis.total_ofd_attempts) * 100).toFixed(2));
 const others = { rto_pct: 6.9, delivered_pct: 68.29, cancel_pct: 0.17, edd_breach_pct: 14.89 };
 check('RTO / delivered / cancel / EDD breach % match the test-set Nov values (±0.05)', Object.entries(others).every(([k, v]) => Math.abs(m.pct[k] - v) <= 0.05), JSON.stringify(Object.fromEntries(Object.keys(others).map(k => [k, m.pct[k]]))));
-check('Z-RTO both bases, NDR %, NDR → delivered present', [m.pct.z_rto_pct_of_shipments, m.pct.z_rto_pct_of_rto, m.pct.ndr_pct, m.pct.ndr_to_delivered_pct].every(v => typeof v === 'number'), `${m.pct.z_rto_pct_of_rto} / ${m.pct.ndr_pct}`);
-// NDR (15 Dec canary rows 127/128 answered 21.76 % = the live tab's wider count ÷ shipments). Page "NDR %" = >= 2 attempts ÷ all shipments.
-const expNdr = grades['127'] || { v: 11.6, tol: 1.5 }, k = nov.current.kpis;
-check(`Nov NDR % ≈ ${expNdr.v} ±${expNdr.tol} (test set row 127), = ndr_count ÷ total_shipments`, Math.abs(m.pct.ndr_pct - expNdr.v) <= expNdr.tol && m.pct.ndr_pct === +((k.ndr_count / k.total_shipments) * 100).toFixed(2), m.pct.ndr_pct);
-check('...not the Overview figure (÷ attempted, 14.85 %) and not a 21.76 %-style wider count', Math.abs(m.pct.ndr_pct - (k.ndr_count / k.ndr_denom_attempted) * 100) > 2 && m.pct.ndr_pct < 15);
-const wide = { ...nov.current, ndrByCourier: (nov.current.ndrByCourier || []).map(r => ({ ...r, ndr_count: r.ndr_count * 2 })) };
-check('NDR % does not move when the live ndrByCourier table counts NDR wider', logisticsPageMetrics(wide).pct.ndr_pct === m.pct.ndr_pct);
-const ovm = logisticsMetricsText(nov.current, { scope: 'overview' });
-check('Overview scope NDR % = ndr_count ÷ ndr_denom_attempted (Overview strip)', ovm.includes(`ndr_pct\t${+((k.ndr_count / k.ndr_denom_attempted) * 100).toFixed(2)}%`));
-const lt = logisticsMetricsText(nov.current, { scope: 'logistics' });
-check('one NDR % per scope, labelled as the page labels it', (lt.match(/^ndr_pct\t/gm) || []).length === 1 && /quote ndr_pct as "NDR %"/.test(lt) && /Overview strip/.test(ovm) && !/ndr_count_tab/.test(lt));
+check('Z-RTO both bases, NDR %, NDR resolved % present', [m.pct.z_rto_pct_of_shipments, m.pct.z_rto_pct_of_rto, m.pct.ndr_pct, m.pct.ndr_resolved_pct].every(v => typeof v === 'number'), `${m.pct.z_rto_pct_of_rto} / ${m.pct.ndr_pct}`);
+// NDR, one definition on every page (15 Dec 2026 decision, dashboard fix/ndr-definition):
+// NDR = attempted - delivered on the 1st attempt; NDR % = NDR ÷ attempted; NDR resolved % = delivered after > 1 attempt ÷ NDR.
+const expNdr = grades['127'] || { v: 22.2, tol: 1.5 }, k = nov.current.kpis;
+const ndrN = k.total_ofd_attempts - k.delivered_1attempt;
+check(`Nov NDR % ≈ ${expNdr.v} ±${expNdr.tol} (test set row 127) = (attempted − 1st-attempt delivered) ÷ attempted`, Math.abs(m.pct.ndr_pct - expNdr.v) <= expNdr.tol && m.pct.ndr_pct === +((ndrN / k.total_ofd_attempts) * 100).toFixed(2), m.pct.ndr_pct);
+check('NDR resolved % = delivered_multi ÷ NDR', m.pct.ndr_resolved_pct === +((k.delivered_multi / ndrN) * 100).toFixed(2), m.pct.ndr_resolved_pct);
+const liveNov = { total_ofd_attempts: 205807, delivered_1attempt: 160090, delivered_multi: 19684 };
+check('live Nov counts (45,717 ÷ 2,05,807) give 22.21 %, row 127', logisticsPageMetrics({ kpis: liveNov }).pct.ndr_pct === 22.21);
+const dec = { total_ofd_attempts: 93794, delivered_1attempt: 74841 };
+check(`1–14 Dec counts (18,953 ÷ 93,794) give 20.21 %, row 128 ${(grades['128'] || {}).v}`, (v => v === 20.21 && Math.abs(v - (grades['128'] || { v: 20.2 }).v) <= 0.5)(logisticsPageMetrics({ kpis: dec }).pct.ndr_pct));
+check('old fields (ndr_count >= 2, ndrByCourier) do not move NDR %', logisticsPageMetrics({ ...nov.current, kpis: { ...k, ndr_count: 1, ndr_denom_attempted: 2 }, ndrByCourier: [] }).pct.ndr_pct === m.pct.ndr_pct);
+const ovm = logisticsMetricsText(nov.current, { scope: 'overview' }), lt = logisticsMetricsText(nov.current, { scope: 'logistics' });
+const ndrLine = t => (t.match(/^ndr_pct\t.*$/gm) || []);
+check('Overview scope gives the same NDR % and NDR resolved % as Logistics', ndrLine(ovm).length === 1 && ndrLine(ovm)[0] === ndrLine(lt)[0] && (ovm.match(/^ndr_resolved_pct\t.*$/m) || [])[0] === (lt.match(/^ndr_resolved_pct\t.*$/m) || [])[0], ndrLine(ovm)[0]);
+check('one NDR label, no "2 or more attempts" / "Overview strip" definitions in either text', [lt, ovm].every(t => /first delivery attempt failed/.test(t) && !/2 or more|2plus|Overview strip|ndr_to_delivered/.test(t)));
 check('all 6 TAT averages + 4 bucket sets present', Object.values(m.tat_days).filter(v => v != null).length >= 6 && Object.values(m.tat_buckets_pct).every(a => a.length === 4 && a.every(v => v != null)));
 
 // 2. The text the model gets: % already computed, scope stated, Nov range

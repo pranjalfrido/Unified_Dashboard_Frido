@@ -234,3 +234,11 @@ FASR, RASR and Z-RTO were correct on the canary. Three issues remained.
 **Re-grade of the canary answers (`--grade C:\temp\canary.json`, headline only):** 6 of 8 pass. Rows 127 and 128 fail: their headlines are 21.76 % and 16.86 % (both wrong NDR). Under the old grader both passed (127 on another number in the answer; 128 failed). 125 passes after the row correction.
 
 **Offline:** 13 test scripts, all passing. New checks: NDR (5), product matcher (16, including the two canary questions), grader (9).
+
+## Round 4: one NDR definition (15 Dec 2026 decision, dashboard branch fix/ndr-definition)
+
+- **Definition, used everywhere:** NDR = shipments whose first delivery attempt failed = shipments with at least 1 attempt − shipments delivered on the 1st attempt (`total_ofd_attempts` − `delivered_1attempt`). NDR % = NDR ÷ shipments with at least 1 attempt. NDR resolved % = NDR shipments later delivered (`delivered_multi`) ÷ NDR.
+- **Where it is used:** PAGE METRICS for the Logistics and Overview scopes (the same `ndr_pct` and `ndr_resolved_pct` in both), the locked SQL, a single glossary entry, ENDPOINT_MAP and the coverage table. The "2+ attempts" and "Overview strip" NDR definitions are removed. The Overview copy of `logisticsMetrics()` is still verbatim, but its old NDR values are no longer used.
+- **Test set:** row 127 now expects 22.2 ± 1.5. Live counts give 45,717 ÷ 2,05,807 = 22.21 %; the 1 Dec file snapshot gives 35,269 ÷ 1,63,694 = 21.55 %. Row 128 now expects 20.2 ± 1.5. The current file gives 18,953 ÷ 93,794 = 20.21 %.
+- **Re-grade of the canary answers:** 7 of 8 pass. Row 128 fails: 16.86 % is the right NDR count divided by all shipments (1,12,411) instead of attempted shipments. Row 127 passes on tolerance only: 21.76 % is the same mistake (÷ 2,10,091 instead of ÷ 2,05,807; the correct value is 22.21 %). The rebuilt PAGE METRICS gives 22.21 % for those counts.
+- **Note:** the appendix audits in NAVAI_COVERAGE.md (A1–A5) are a record of the 15 Dec audit and still describe the old NDR definitions. They are not sent to NavAI.
