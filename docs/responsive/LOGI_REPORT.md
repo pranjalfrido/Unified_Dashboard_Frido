@@ -48,14 +48,25 @@ Totals in the new weight, ageing and NDR tables equal the headline figures. Wher
 - Speed, production build, Logistics Performance, time to the headline number / to the NDR table (3 runs each): old cold 644–689 ms / 844–934 ms, warm 802–842 / 906–1059; new cold 675–724 / 829–939, warm 752–781 / 887–916. 24 requests old vs 23 new, ~5.8 MB both. **Not slower.**
 - Screenshots in `C:\wt-revamp-baseline\desktop\`: `logi_performance_<forward|reverse>_<1024|1280|1440|1920>_<rail|exp>.png`, `logi_compare_performance_<forward|reverse>_vs_mockup.png` (built left, mockup right; the mockup's Reverse tab is shorter), and the Cost set `logi_cost_*` / `logi_compare_cost_*`.
 
-### Differences from the mockup (Performance)
-- Sidebar sub-item labels still read "Performance Analytics" / "Cost Analytics" (mockup: "Performance" / "Cost"); not renamed.
-- Courier-wise breakdown has no group-header row (Volume / Outcome % / Avg days) and no in-card callout; the callout line sits just above the card. Headers are short with hover titles.
-- Section headings keep today's capitalisation ("Courier Performance"), without the grey sub-notes.
+### Differences from the mockup (Performance, after round 2)
 - RTO reasons: no All / COD / Prepaid toggle (the reasons data has no payment split); 15 reasons in the data vs 14 in the mockup.
-- On Reverse there are no RTO ageing tables (no RTOs), the "Why RTO" card says there is no data.
-- Weight table: NDR and COD-share columns of the mockup are not in the weight-slab data, so they are hidden (as the brief says).
-- The shipments-status bar groups In transit + pickup pending (29.4%) as before.
+- Section headings keep today's capitalisation ("Courier Performance") and have no grey sub-notes.
+- On Reverse there are no RTO ageing tables (there are no RTOs) and the "Why RTO" card says there is no data.
+- Weight table: see "Weight slab columns" below.
+- No search box (v6).
+
+## 3b. Round 2 (review decisions of 15 Dec)
+1. **Sidebar** sub-items now read "Performance" / "Cost" (`src/shell/navModel.js`).
+2. **FTL/PTL ₹75.54 L vs ₹84.73 L** (read-only finding, done by the Cost agent): Overview reads the invoice ledger (Oct 2026: 549 trips, ₹84,72,900); the FTL/PTL tab reads the priced-trip table built by `scripts/build-b2b-variance.mjs` (532 trips, ₹75,54,200). The 17 trips / ₹9,18,700 difference is invoiced after the last build; only Oct 2026 differs, Apr–Sep match. Both screens in the new layout now show ₹84.73 L / 549 trips and the partner table has its own line "Not yet priced · 17 trips ₹9.19 L", so the rows add up to the total. The FTL/PTL trend and MoM use the ledger too (so a partner's share in the new layout is re-based on the larger total, e.g. 60.6% instead of 68.0%). The old layout is unchanged (still ₹75.54 L).
+3. **Category table** has an "Uncategorised" row; Total = ₹2.66 Cr / 2,33,687 = headline.
+4. **Cost header reload button** (same as Performance, same loader as the error card's "Try again"). Not testable here: the local API returns 503 for `/api/logistics-cost`.
+5. **v6 match:** courier table has the group-header row (Volume / Outcome % / Avg days; also on the Zone, Facility and Month views) and normal-case headers; the courier callout sits inside the card; Cost charts use round axis steps and print values on the bars; Export uses the plain `pv2-btn` like every other tab.
+6. **Weight slab columns: O2D, NDR and COD share do not exist per slab in today's data.** `byWeightSlab` (see `api/logistics.js`, CTE `by_weight_slab`) only has: shipments, delivered, RTO, in-transit, del %, RTO %, average in-transit days, value. So the weight table shows Shipments, Share, Delivered, In-transit, RTO. Adding the others needs a new query, which is outside this revamp.
+7. **Compare images:** all four `logi_compare_cost_*_vs_mockup.png` redone against the matching Cost tabs of the v6 mockup (B2C had been compared with the Performance mockup by mistake). Remaining differences are listed in `LOGI_COST_NOTES.md` (the built tabs keep all of today's sections and run longer than the mockup; the mockup's KPI tiles with ▲/▼ chips are not copied). Only Overview and FTL/PTL images were inspected closely by the agent; B2C and 3PL were generated but not reviewed line by line.
+8. **Product Cost real-data parity** moved to the release checklist (`RELEASE_NOTES.md` items 5 and 6), together with the deploy checks: Last Month and a geo filter on Performance, the live Cost path, Courier Allocation, CN Received.
+
+Round-2 verification (same method as before): Performance courier-table numbers old vs new identical (Forward 91 numbers, Reverse 57); all section numbers still present (TAT 0 missing, Geographic 0, Weight / RTO / NDR only chart-axis ticks and the merged 8D+ column); click-through passed (pills, Filters incl. Clear, 4 CSV exports, granularity, Speed tiles, section collapse, courier views, ageing basis, NDR payment, weight Qty/Value, TAT Bars/Table on all four cards); page width = window width at 1024 / 1280 / 1440 / 1920, rail and expanded, Forward and Reverse, no table scrolls sideways from 1280 up (at 1024 only the courier table scrolls inside its card); no console errors; vitest 489 pass + the same 1 known failure; eslint clean on `perfV2` and `costV2`; `vite build` ok. Cost parity (Oct and Sep 2026, every tab) and click-through were re-run by the Cost agent: identical except the FTL/PTL change above and the Uncategorised row.
+Mobile guard: Logistics phone captures differ from the control by about 0.06% of pixels (text anti-aliasing; the two re-captures of the same code also differ from each other at 768 px), visually identical; Overview / Sales / P&L differences are the already-accepted ones (P&L 768/844 showed pixel noise too). Speed (production build, Performance, 3 runs each, headline number / NDR table): old cold 638–674 / 825–852 ms, warm 767–791 / 880–1031; new cold 654–688 / 763–895, warm 753–774 / 876–918. Not slower.
 
 ## 4. Item 1: Ads breakeven, lighter (commit `4ab0a1aa`)
 - The P&L snapshot generator step now also writes a small `public/ads-be-data.json` (per channel and per product breakeven, same numbers); Ads reads that instead of the full `pnl-data*.json`. No new SQL, same source. 6-hour local copy kept for Overall and added for the channel tabs. File access is P&L-people only (`api/_permissionMap.js`); the workflow step is non-fatal.
@@ -63,20 +74,16 @@ Totals in the new weight, ageing and NDR tables equal the headline figures. Wher
 - Speed (production build): Ads Overall cold 952/3988 ms, 12 calls, 36 MB (old) → 952/1317 ms, 8 calls, 31.7 MB (new); warm 974/1856 → 929/1368. Ads D2C cold 1030/3945 → 945/1216.
 - Not verifiable locally: the GitHub Actions step itself; real-COGS values (the local file used the ASP fallback, so it was **not committed**). First hourly run on main must be checked.
 
-## 5. Item 2: Product Cost real-data parity — NOT DONE
-`navigator_handoff\pc\real_product_cost_apr_oct.json` is **not in the folder** (the folder holds only the mockups and prompts; also searched OneDrive to 5 levels). The only parity done is the earlier one on the synthetic payload (identical). Please save the file and I will run the old-vs-new comparison (tiles, Needs attention, SKU total, 12 SKU rows, plus a single-source user) read-only.
+## 5. Item 2: Product Cost real-data parity — skipped on request
+`navigator_handoff\pc\real_product_cost_apr_oct.json` is **not in the folder** (the folder holds only the mockups and prompts; also searched OneDrive to 5 levels). The only parity done is the earlier one on the synthetic payload (identical). Skipped for now by decision; it is on the release checklist.
 
 ## 6. Item 4: release checklist
 `docs/responsive/RELEASE_NOTES.md` pre-release list now has: merge main into `revamp/desktop` at release time, then restyle the Packaging tab into the Product Cost frame (and the Ads breakeven-file check).
 
 ## 7. Questions for Suraj
-1. Product Cost fixture is missing (item 2): where should it be?
-2. Cost: FTL/PTL tab headline ₹75.54 L vs Overview ₹84.73 L (old layout does the same; left as is). Which is the single figure?
-3. Cost: add an "Uncategorised" row so the category total equals the headline?
-4. Cost header: add a reload button (today's page has none)?
-5. Rename sidebar sub-items to "Performance" / "Cost"?
-6. Performance parity for Last Month and a geo filter, and the Cost live path (`/api/logistics-cost`), Courier Allocation and CN Received data, could not be checked locally (Supabase / no saved window). Please check once on a deploy.
-7. "What to act on" actions (RTO reasons) are generic wording in `perfInsightRules.js`; please edit the text if ops wants different advice.
+1. Should the **old** layout also show the ledger figure (₹84.73 L) on the FTL/PTL tab? It still shows ₹75.54 L (left for parity).
+2. The "What to act on" wording for RTO reasons is generic text in `perfInsightRules.js`; edit it if ops wants different advice.
+3. Not verifiable locally, on the release checklist: Last Month and a geo filter on Performance, the live Cost path and header reload, Courier Allocation, CN Received, the Ads breakeven workflow step.
 
 ## 8. NavAI
 No metric was added, renamed or recalculated, so no NavAI change. (CLAUDE.md rule: nothing to redeploy; merging to main does not redeploy the connector anyway.)
