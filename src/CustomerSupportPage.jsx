@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Card, ChartTooltip, chartLegendProps, ResponsiveContainer, BarChart, Bar, LineChart, Line, AreaChart, Area,
   ComposedChart, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
@@ -12,6 +12,9 @@ import { C as BASE_C, fmtN, exportCSV } from './utils.js'
 import { yesterdayStillLoading, SUPPORT_LOAD_NOTE, orders7Of, per100, reasonLink, GRAINS, chLabel, trimPunct, dur, hrs, pctF, ratio, int, div, periodLabel, buildModel, avg, PCT_DEFAULT, fcr, sections, changeOf, ttrColumns, ttrRows, AGE_BUCKETS, pendencyRows, pendencyCsv, driverRows, detailedCsv, DOW, MAIN, shiftDay } from './customer/supportModel.js'
 import InfoStrip from './responsive/InfoStrip.jsx'
 import { authFetch } from './authFetch.js'
+
+// New desktop layout (admin "Use new layout"): loaded on demand so the old layout's bundle is unchanged.
+const SupportDesktopV2 = lazy(() => import('./customer/support/SupportDesktopV2.jsx'))
 
 // Customer Support (CC dashboard): Freshdesk tickets + Ozonetel calls + Shopify D2C orders,
 // laid out as the CC spec sheet does — KPIs down the side, periods across (Day 1..7,
@@ -671,11 +674,13 @@ const row2 = (a, b) => ({ display: 'grid', gridTemplateColumns: `minmax(0, ${a}f
 
 // The date range lives in App so the shared date-range picker can sit in the top bar; the top
 // bar's Refresh button bumps `refreshTick` to bypass the API's 30-minute cache.
-export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExportReady, onNavigate }) {
+// v2 = the new desktop layout (App passes newShell): same data, model and exports, laid out by customer/support/SupportDesktopV2.jsx. The phone view is unchanged.
+export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExportReady, onNavigate, v2 = false }) {
   const [grain, setGrain] = useState('day')
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [retry, setRetry] = useState(0)
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 1100)
   const [vw, setVw] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1600))
 
@@ -703,7 +708,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
       .catch(e => { if (e.name !== 'AbortError') setError(e.message) })
       .finally(() => setLoading(false))
     return () => ctl.abort()
-  }, [grain, dateRange?.start, dateRange?.end, refreshTick])
+  }, [grain, dateRange?.start, dateRange?.end, refreshTick, retry])
 
   const g = GRAINS.find(x => x.id === grain)
   const model = useMemo(() => (data ? buildModel(data) : []), [data])
@@ -751,19 +756,21 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
     { id: 'pend-parent', title: 'Pending ageing - Parent tickets', csv: () => pendencyCsv(data, 'Parent') },
     { id: 'pend-child', title: 'Pending ageing - Child tickets', csv: () => pendencyCsv(data, 'Child') },
   ] : []), [secs, dData, dModel, data])
+  // 'detailed' (new layout's menu) = every Detailed KPI section in one CSV, without the TTR / drivers / pending tables.
+  const runExport = (id) => {
+    const one = exportTables.find(t => t.id === id)
+    if (one?.csv) { exportCSV(one.csv(), `customer_support_${id}_${new Date().toISOString().slice(0, 10)}.csv`); return }
+    const tables = (id === 'all' ? exportTables : id === 'detailed' ? exportTables.filter(t => secs.some(s => s.id === t.id)) : exportTables.filter(t => t.id === id)).filter(t => t.rows)
+    if (!tables.length || !dData) return
+    exportCSV(detailedCsv(tables, dModel, dGrain === 'day' ? 1 : (dData.hidden || 0)), `customer_support_${id === 'all' || id === 'detailed' ? 'detailed_kpis' : id}_${dGrain}_${dData.end}.csv`)
+  }
   useEffect(() => {
     if (!onExportReady) return
     onExportReady({
       view: `${gd.label} view`,
       busy: dLoading,
       items: exportTables.map(({ id, title }) => ({ id, title })),
-      run: (id) => {
-        const one = exportTables.find(t => t.id === id)
-        if (one?.csv) { exportCSV(one.csv(), `customer_support_${id}_${new Date().toISOString().slice(0, 10)}.csv`); return }
-        const tables = (id === 'all' ? exportTables : exportTables.filter(t => t.id === id)).filter(t => t.rows)
-        if (!tables.length || !dData) return
-        exportCSV(detailedCsv(tables, dModel, dGrain === 'day' ? 1 : (dData.hidden || 0)), `customer_support_${id === 'all' ? 'detailed_kpis' : id}_${dGrain}_${dData.end}.csv`)
-      },
+      run: runExport,
     })
     return () => onExportReady(null)
   }, [exportTables, dGrain, dLoading])
@@ -826,6 +833,21 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
         <CustomerSupportMobile data={data} grain={grain} setGrain={setGrain} latest={latest} prev={prev} trendModel={trendModel} watch={watch} orders7={orders7} onNavigate={onNavigate} loading={loading}
           dData={dData} dModel={dModel} dGrain={dGrain} setDGrain={setDGrain} dHidden={dHidden} dBack={dBack} secs={secs} dLoading={dLoading} dError={dError} />
       </div>
+    )
+  }
+
+  if (v2) {
+    const Tables = { Matrix, TtrTable, Drivers }
+    const exportItems = dData ? [
+      { id: 'all', title: 'All tables (one CSV)' }, { id: 'detailed', title: 'Detailed KPIs (CSV)' }, { id: 'ttr', title: 'TTR (CSV)' }, { id: 'drivers', title: 'Volume drivers (CSV)' },
+      { id: 'pend-parent', title: 'Pending ageing · parent (CSV)' }, { id: 'pend-child', title: 'Pending ageing · child (CSV)' },
+    ] : []
+    return (
+      <Suspense fallback={<div aria-busy="true" style={{ margin: 24, height: 320, borderRadius: 18, background: '#edf1ef' }} />}>
+        <SupportDesktopV2 data={data} model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading}
+          watch={watch} orders7={orders7} onNavigate={onNavigate} loading={loading} error={error} onRetry={() => setRetry(n => n + 1)} Tables={Tables} exportItems={exportItems} runExport={runExport}
+          dData={dData} dModel={dModel} dGrain={dGrain} setDGrain={setDGrain} dHidden={dHidden} dBack={dBack} secs={secs} dLoading={dLoading} dError={dError} gd={gd} />
+      </Suspense>
     )
   }
 
