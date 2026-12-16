@@ -32,6 +32,40 @@
 - NavAI: item 51 in `docs/PULSE_METRICS.md` and `frido-data-connector/knowledge/PULSE_METRICS.md` → "last full month's parcels" (was "current Nov parcels") + the invoice-audit and contract wording. Labels only; canary redeploy at release.
 - "SepNov" / "Nov" CSV column names left as they are.
 
+## Inventory history card v7.5 (new layout, admin only)
+
+### What was built
+- Card **Inventory history** is now card 8 on Health (final order: headline + KPIs, Warehouse health, What stands out, Website vs warehouse, Inventory detail, Stock and sale by location, Slow and dead stock, **Inventory history (admin)**, Inventory cost detail (cost access)). Loaded lazily (own 42 KB chunk, only fetched when the card scrolls into view), so Health's first load is unchanged.
+- Files: `src/inventory/desktop/history/{HistoryCardV2.jsx, HistChart.jsx, historyCss.js, historyV2Model.js, historyV2Model.test.js}`; rules in `src/inventory/inventoryInsightRules.js` (`HISTORY_RULES`, `HISTORY_TEXT`); wiring in `InventoryHealthPage.jsx` (`historyNode`) and `HealthDesktopV2.jsx` (order). All maths come from main's `src/inventory/history/model.js` and `api.js`; no new endpoint or query. Class prefix `iv-h-`.
+- Trend (tiles, two summary lines from rules, Daily stock Total/RTD/RAW with hatched no-data band, dashed join, opening/closing points, hover with Total/RTD/RAW/RAW blocked; Biggest movers Sub-category|SKU, Rising 5/Falling 5, sparkline, change K and %, "Show all n" full table with sort/search/paging); Product history (grouped search, keyboard, level switch, 4 tiles, stacked RTD+RAW chart with warehouse switch, By warehouse, SKUs in sub-category); Stock on a date (date picker, Sub-category|SKU|Warehouse, top 5 + Show all, total row, full-day Excel by SKU x warehouse). Phone, tablet and switch-off paths untouched.
+
+### Checks
+- vitest: 56 files / 589 tests pass (6 new). ESLint: 0 problems in `src/inventory/desktop/history` and `health`; `InventoryHealthPage.jsx` keeps its 7 older problems (same on both parents). `vite build` passes.
+- Screenshots in `C:\wt-revamp-baseline\desktop\`: `inv_health_{1024,1280,1440,1920}_{rail,exp}.png` (8) and `inv_compare_history_{trend,product,date}_vs_mockup.png` (built left, v7.5 mockup right).
+- Layout (all 8 widths/rail states): scrollWidth = window width; no table scrolls sideways; the two Trend columns are equal height from 1280 (551/551 at 1280/1440/1920, 556/556 at 1280 expanded); at 1024 they stack (529 / 562 as designed).
+- Click-test (1440, mock data), all pass: 7/15/30 days, Custom, Total|RTD|RAW, chart hover (shows RAW blocked), Sub-category|SKU movers, Show all table and Back, mover row -> Product history, warehouse switch, SKU row drill-down, Find box (focuses the search, 2+ letters grouped results, arrow keys + Enter, clear X), Stock on a date (date picker, level Sub-category/SKU/Warehouse, Show all), Export menu (3-sheet item and per-view item; the per-day Excel downloaded, 16 KB).
+- Parity vs main's old history section on the same data (opening, closing, change, went out of stock, movers, product/date values): 30 days: opening 9.73L (17 Nov), closing 9.91L, +1.9% / +18.0K, 520 SKUs out of stock; 7 days: 9.76L -> 9.91L, +1.5% / +14.7K, 107 SKUs. Old and new show the same opening/closing/change/OOS and the same rising/falling order (Active Sports Socks +54,652 new; Orthotics Posture Corrector Pro 23,574 -> 41,971 +78.0%; Cloud Comfort Arch Support Slippers 91,718 -> 75,058 -18.2%; 3D Eye Mask 15,089 -> 2,520 -83.3%; Ultimate Car Neck Rest Pillow 24,750 -> 13,608 -45.0%). Active Sports Socks product history: opening 0, closing 54,652 (same as old list). Stock on 17 Nov: 9,73,173 total, same as old opening. This was a spot-check of the headline numbers, not a full cell-by-cell compare of the three chart days or of every product/day.
+- Phone/tablet vs clean origin/main (Inventory, 6 sizes): 5 identical, 360x780 differs in ~480 scattered pixels (same page height, chart anti-aliasing, deterministic on re-capture; the same kind of noise as after the merge). No phone/tablet file was changed in this step.
+- Speed: the card is a separate lazy chunk and Health's entry bundle only gains the `lazy()` call, so Health is not slower. I did not run a timed cold/warm comparison.
+- Local `main` is still `d10c324c`; nothing pushed.
+
+### Differences from the v7.5 mockup (seen in the compare images)
+1. No **Product** level (switch is Sub-category | SKU, and the search has no "Products" group): the history data has no product-name level, only sub-category and SKU.
+2. Numbers and names differ from the mockup because the mockup's are illustrative (e.g. +2.1% vs live +1.9%, mockup's Orthotics Posture Corrector Pro +19.3K vs +18.4K).
+3. Mockup shows the sparkline as an area; mine is a line. Mockup chart has an area fill and x-axis marker for the last day in bold; mine has plain labels.
+4. Range text adds "2 without" (days with no data) and the Closing tile says "today, as of 23:46" (mockup "21:46"): from data.
+5. The SKU list in Product history shows **OOS days** (mockup: days no RTD): per-SKU days without ready stock are not in the history data.
+6. The Stock-on-a-date table has a "Today" column and the date control is a small field with a calendar icon; in the mockup the field is wider and includes "any day since 20 Oct" in the box (mine is next to it).
+7. Chart axis ticks use K/L units and fewer gridlines; the mockup shows slightly different tick values (auto-scaled).
+- Inward dates are not in the history data, so "added on" days are inferred from day-over-day rises in stock (shown in the Change tile subtitle).
+
+### Left out for lack of data / test limits
+- Product and date views were tested with data derived from the real trend file (each SKU's day value split across warehouses by that day's warehouse totals), because the real endpoint needs the live database. Warehouse-level "Days no RTD" values there (e.g. 21-22) come from that split; with real data they are days where the warehouse had zero ready stock.
+- The first Export item (3-sheet range file) calls the `kind=long` history query, which the test server does not serve; it threw "p.rows is not iterable" there. That code is main's `downloadTrend`, unchanged and used by the old card too. Please try it once on a deployed preview with real data.
+- Location/facility filters cannot be mocked, so parity was checked with the category filter only.
+
 ## Questions for Suraj
 1. Temp worktrees left for you to delete when you like: `C:\wt-main-v7` (clean origin/main) and `C:\wt-pre-v7` (bd94b06e + merged public/). Both have a `node_modules` junction to `C:\wt-revamp\node_modules` — remove the junction first (`rmdir`), do not recursive-delete through it.
 2. Until the v7.5 history card lands, the new layout shows main's own history section (old styling) — fine as a stop-gap?
+3. NavAI: no endpoint or metric logic changed in this step (history card re-uses main's history API and maths), so no NavAI update or redeploy is needed.
+4. Please check the 3-sheet range Export on a preview with real data (see "Left out").
