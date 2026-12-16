@@ -111,7 +111,7 @@ export const XU_CSS = `
 .xu-gc.empty{background:#fafbfa;color:#b1b9b4;align-items:center;justify-content:center}
 .xu-gc.bad{background:#fbf3f1}.xu-gc.good{background:#f4f8f5}
 .xu-gc b{font-size:13px}.xu-gc>div{display:flex;justify-content:space-between;font-size:12px;color:#3f4944;gap:6px}
-.xu-dst{display:flex;gap:22px;flex-wrap:wrap;align-items:center;font-size:12px;color:#3f4944;line-height:1.5}.xu-dst span b{margin-right:4px}.xu-dst .m{margin-left:auto;color:var(--mu)}
+.xu-dst{display:flex;flex-direction:row;padding:14px 22px;gap:22px;flex-wrap:wrap;align-items:center;font-size:12px;color:#3f4944;line-height:1.5}.xu-dst span b{margin-right:4px}.xu-dst .m{margin-left:auto;color:var(--mu)}
 .xu-state{background:#fff;border:1px dashed #b9d3c3;border-radius:14px;padding:36px;text-align:center;color:#3f4944;font-size:13.5px;line-height:1.6}
 .xu-state.err{border-color:#e3b3ab;color:var(--bad)}
 .xu-state button{margin-top:10px}

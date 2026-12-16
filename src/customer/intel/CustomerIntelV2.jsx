@@ -75,7 +75,7 @@ export default function CustomerIntelV2({ data, range, loading, error, filters, 
   else if (!data) body = <div className="xu-state" role="status">{loading ? (slow ? 'This range is not prebuilt, loading it from the live route. This can take up to a minute.' : 'Loading customer data…') : 'No data. Select a date range.'}</div>
   else {
     body = (
-      <div style={{ opacity: loading ? 0.55 : 1, transition: 'opacity .15s' }} aria-busy={loading}>
+      <div className="xu-wrap" style={{ opacity: loading ? 0.55 : 1, transition: "opacity .15s" }} aria-busy={loading}>
         {loading && <div className="xu-state" role="status" style={{ marginBottom: 12 }}>{slow ? 'This range is not prebuilt, loading it from the live route. This can take up to a minute.' : 'Updating…'}</div>}
         {error && <div className="xu-state bad" role="alert" style={{ marginBottom: 12 }}>Could not refresh: {error}. Showing the last loaded range.</div>}
         {id === 'overview' && <Overview ctx={ctx} go={setTab} />}

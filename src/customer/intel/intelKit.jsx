@@ -61,13 +61,14 @@ export function Spark({ vals, color = G.g }) {
 
 // A KPI in a headline row: label + ⓘ, value, change chip, one-line sub. `onClick` makes it switch the headline chart.
 export function Tile({ label, info, value, delta, sub, sel, onClick }) {
-  const Tag = onClick ? 'button' : 'div'
+  // a div with button semantics: the ⓘ inside is itself a button, which cannot sit inside a <button>
+  const act = onClick ? { role: 'button', tabIndex: 0, onClick, onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }, 'aria-pressed': !!sel } : {}
   return (
-    <Tag type={onClick ? 'button' : undefined} className={`xu-kpi${onClick ? ' clk' : ''}${sel ? ' sel' : ''}`} onClick={onClick} aria-pressed={onClick ? !!sel : undefined} title={label}>
+    <div className={`xu-kpi${onClick ? ' clk' : ''}${sel ? ' sel' : ''}`} title={label} {...act}>
       <span className="xu-kl">{label}{info && <span onClick={e => e.stopPropagation()}><Info text={info} label={`About ${label}`} /></span>}</span>
       <span className="xu-kv">{value}</span>
       <span className="xu-kf">{delta}{sub && <span>{sub}</span>}</span>
-    </Tag>
+    </div>
   )
 }
 
@@ -111,8 +112,8 @@ export function XChart({ data, bars = [], lines = [], xKey = 'label', height = 2
         <ComposedChart data={data} margin={{ top: showVals ? 18 : 6, right: 4, left: 0, bottom: 0 }}>
           <CartesianGrid stroke="#eef2f0" vertical={false} />
           <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} interval={data.length > 16 ? 'preserveStartEnd' : 0} minTickGap={12} />
-          <YAxis yAxisId="l" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={52} tickFormatter={leftFmt} domain={leftDomain} />
-          {hasRight && <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={44} tickFormatter={rightFmt} domain={rightDomain} />}
+          <YAxis yAxisId="l" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={54} tickFormatter={leftFmt} domain={leftDomain} />
+          {hasRight && <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={56} tickFormatter={rightFmt} domain={rightDomain} />}
           <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} formatter={fm} />
           {bars.map(b => (
             <Bar key={b.key} yAxisId="l" dataKey={b.key} name={b.name} fill={b.color} stackId={stacked ? 's' : undefined} radius={stacked ? [0, 0, 0, 0] : [4, 4, 0, 0]} maxBarSize={b.max || 46} isAnimationActive={false}>
@@ -185,13 +186,13 @@ export function Pills({ tabs, value, onChange, right }) {
 export function WatchTile({ rule, onGo }) {
   const tone = rule.count > 0 ? (rule.red ? 'bad' : 'watch') : 'ok'
   const go = rule.target && rule.target !== 'overview' && onGo
-  const Tag = go ? 'button' : 'div'
+  const act = go ? { role: 'button', tabIndex: 0, onClick: () => onGo(rule.target), onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onGo(rule.target) } } } : {}
   return (
-    <Tag type={go ? 'button' : undefined} className={`xu-w ${tone}${go ? ' clk' : ''}`} onClick={go ? () => onGo(rule.target) : undefined}>
+    <div className={`xu-w ${tone}${go ? ' clk' : ''}`} {...act}>
       <span className="xu-wn"><i className="d" />{rule.name}{rule.info && <span onClick={e => e.stopPropagation()}><Info text={rule.info} label={`About ${rule.name}`} /></span>}</span>
       <b className="v">{rule.valueText}</b>
       <em>{rule.line}</em>
       {go && <span className="xu-wgo">Open ›</span>}
-    </Tag>
+    </div>
   )
 }
