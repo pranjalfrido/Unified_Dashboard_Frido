@@ -9,8 +9,8 @@ import { pickView, viewKey } from '../apiViews.js'
 import { intelStatusText } from './frame/CustomerFrameV2.jsx'
 import { supportStands } from './support/supportInsights.js'
 
-// The prebuilt file (public/customer-data.json) carries the 1-11 Dec 2026 view the page opens on.
-const file = JSON.parse(readFileSync(new URL('../../public/customer-data.json', import.meta.url), 'utf8'))
+// Frozen copy of the prebuilt file (public/customer-data.json is rebuilt hourly and moves on) carrying the 1-11 Dec 2026 view the page opens on.
+const file = JSON.parse(readFileSync(new URL('./fixtures/customer-data-2026-12-12.json', import.meta.url), 'utf8'))
 const data = file.views['{"end":"2026-12-11","start":"2026-12-01"}']
 const ctxFor = today => {
   const start = '2026-12-01', end = '2026-12-11'
