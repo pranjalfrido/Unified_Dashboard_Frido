@@ -5,6 +5,10 @@
 **Compared with:** `navigator_handoff/courier_allocation/discovery/` (pass 4c outputs).
 **Check:** `python scripts/alloc/parity.py --work .alloc_work --disc <discovery> --json public/alloc`. Numbers must match to rounding (|a − b| ≤ 1e-6 × max(1, |b|)).
 
+**Round 2 re-run (16 Dec 2026):** full job again with `--as-of 2026-12-16 --pins` after the one-as-of-date change (`asof.py`),
+the account-name move (`account_map.json`) and the slim shards: **same result**: every CSV identical except the same 103 `likely_cause`
+labels; lead rows, rules_fwd (48 + 28 guards, 0 mismatches), rules_rev 5 = 5, this_week 12 = 12 all equal. Run log: `.alloc_work/parity_r2.md`.
+
 **Result: PASS on every number.** One CSV column differs in text only (see "The one difference" below).
 
 ## The one difference

@@ -324,4 +324,6 @@ export const CA_CSS = `
 .ca-root button.ca-more:hover{background:var(--g2,#eef3f0)}
 .ca-root .ca-mbc.part i{opacity:.4}
 .ca-root .ca-mbc.part em{white-space:nowrap}
+.ca-root .ca-dash{position:relative;cursor:help;color:#8a948f;border-bottom:1px dotted #b9c2bd;outline:none}
+.ca-root .ca-dash:hover::after,.ca-root .ca-dash:focus-visible::after{content:attr(data-tip);position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);width:max-content;max-width:240px;background:#17211c;color:#fff;font-size:12px;font-weight:500;line-height:1.45;padding:7px 10px;border-radius:9px;z-index:40;box-shadow:0 8px 20px rgba(0,0,0,.18);text-align:left;white-space:normal}
 `

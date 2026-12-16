@@ -9,9 +9,10 @@ GAPS = CFG['real_difference_gaps']
 MIN = CFG['min_resolved']
 CLASS = {k: v for k, v in CFG['service_class'].items() if not k.startswith('_')}
 GROUP = CFG['comparison_group']
-DISPLAY = CFG['display_names']
+ACCOUNTS = json.load(open(os.path.join(CFG_DIR, 'account_map.json'), encoding='utf8'))['accounts']  # the one name file
+DISPLAY = {k: v['display'] for k, v in ACCOUNTS.items() if v.get('display')}
 PICKUP_ALERT = CFG['pickup_alert_below']
-ACTIVE_SINCE = CFG['active_since']
+from asof import ACTIVE_SINCE  # noqa: E402,F401  (derived from the one as-of date)
 
 def disp(a):
     return DISPLAY.get(a, a) if isinstance(a, str) else a

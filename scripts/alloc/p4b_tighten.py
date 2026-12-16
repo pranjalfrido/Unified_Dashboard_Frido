@@ -19,6 +19,7 @@ from p4_common import (CACHE, OUT, DISC, WH_PINS, WH_CODE, CAP_OF_BAND, cp_name,
 from prep import in_window
 from rates import tier_discount_pct
 from p4_common import SLIM, CFG_DIR
+from asof import ACTIVE_SINCE, REC, LAST_M
 
 FIN = pickle.load(open(OUT + 'R1_rules_final.pkl', 'rb'))
 R = FIN['R'].copy().reset_index(drop=True)
@@ -30,11 +31,11 @@ PACK_DIR = os.path.join(DISC, 'pilot_pack'); os.makedirs(PACK_DIR, exist_ok=True
 
 d = pd.read_pickle(SLIM)
 last_ship = d.groupby('account_code').created_ts.max()
-ACTIVE = set(last_ship[last_ship >= pd.Timestamp('2026-11-16')].index)
+ACTIVE = set(last_ship[last_ship >= pd.Timestamp(ACTIVE_SINCE)].index)
 FW = d[d.fwd & d.scope_b2c].copy()
 FW['wh'] = [wh_by_pin(p, c) for p, c in zip(FW.ppin, FW.facility)]
 F12 = in_window(FW)
-SN = FW[FW.month.isin(['2026-09', '2026-10', '2026-11'])]
+SN = FW[FW.month.isin(REC)]
 SNX = SN[~SN.channel_name.isin(EXCL)].copy()                       # what the rules would see (Amazon self-ship excluded)
 WH_DAYS = SN.groupby('wh').created_ts.apply(lambda s: s.dt.date.nunique())
 WH_FWD_PM = (SN.groupby('wh').size() / 3).to_dict()
@@ -393,7 +394,7 @@ R['before_state (rollback)'] = R.apply(before_state, axis=1)
 
 # ------------------------------------------------------------------ tier upside per scope (not in the base case)
 E = pd.read_csv(OUT + 'E_landed_cost.csv')
-nov = d[d.fwd & d.month.eq('2026-11')]
+nov = d[d.fwd & d.month.eq(LAST_M)]
 TG = {'Shadowfax': (['test', 'Shadofax_NDD_Large'], [[10000, 5], [15000, 10]], int(nov.courier_partner.str.lower().str.contains('shadowfax', na=False).sum())),
       'Delhivery NDD': (['Delhivery NDD'], [[15000, 2], [30000, 4]], int((nov.account_code == 'Delhivery NDD').sum()))}
 def tier_upside(x):

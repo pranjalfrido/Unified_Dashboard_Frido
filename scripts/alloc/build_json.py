@@ -11,12 +11,14 @@ reshapes them, adds plain labels, and computes a few page totals (sums / pooled 
 import json, os, re, glob, gzip, math, datetime as dt
 import numpy as np, pandas as pd
 import paths
-from cfg import CFG, disp, WH_CODE, FAC_CLUSTER
+from cfg import CFG, disp, WH_CODE, FAC_CLUSTER, ACCOUNTS
+import asof
 
 W, O = paths.WORK, paths.OUT
 ZONE_NAME = {'A': 'same city', 'B': 'same region', 'C': 'metro cities', 'D': 'rest of India', 'E': 'North-East & J&K'}
 LISTS = {'(a) Phase 1 main': 'a', '(b) expansion': 'b', '(c) held for pickup confirmation': 'c', '(d) pilot': 'd', '(e) minor': 'e'}
-TODAY_MONTHS = ['2026-09', '2026-10', '2026-11']
+TODAY_MONTHS = asof.REC  # last 3 full months before the as-of date
+PIN_FLOOR = 10   # pincode lookup: a payment type needs at least this many parcels in 12 months
 WAREHOUSES = ('Pune', 'Mumbai', 'Delhi', 'Bengaluru', 'Kolkata', 'Hyderabad', 'Chennai')
 
 
@@ -69,9 +71,9 @@ def write(out_dir, name, obj, sizes):
 
 
 # ------------------------------------------------------------------ main
-def build(out_dir, publish_date, data_label=''):
+def build(out_dir, publish_date, data_label='', pins=True):
     os.makedirs(out_dir, exist_ok=True)
-    for f in glob.glob(os.path.join(out_dir, 'pin', '*.json')) + glob.glob(os.path.join(out_dir, 'accounts', '*.json')): os.remove(f)
+    for f in (glob.glob(os.path.join(out_dir, 'pin', '*.json')) if pins else []) + glob.glob(os.path.join(out_dir, 'accounts', '*.json')): os.remove(f)
     sizes = {}
     from prep import in_window
     from p4_common import wh_by_pin, CP_COURIER, CURRENT_RULES
@@ -79,7 +81,7 @@ def build(out_dir, publish_date, data_label=''):
     d = pd.read_pickle(paths.SLIM)
     data_time = d.created_ts.max()
     last_ship = d.groupby('account_code').created_ts.max()
-    ACTIVE = set(last_ship[last_ship >= pd.Timestamp(CFG['active_since'])].index)
+    ACTIVE = set(last_ship[last_ship >= pd.Timestamp(asof.ACTIVE_SINCE)].index)
     fw = d[d.fwd & d.scope_b2c]
     fw12 = in_window(fw)
     sn = fw[fw.month.isin(TODAY_MONTHS)]
@@ -238,13 +240,13 @@ def build(out_dir, publish_date, data_label=''):
                                                          'same_day_pickup_pct', 'same_day_pickup_am_pct', 'rto_expected_for_its_mix', 'rto_vs_expected_pts')]
     for r in A.to_dict('records'):
         x = {k: clean(r.get(k)) for k in base_cols + pm}
-        x['nov'] = clean(r.get('2026-11'))
+        x['last_month'] = clean(r.get(asof.LAST_M))
         x['months'] = {m: clean(r[m]) for m in mons}
         x['std_raw'] = {k.split(':')[0]: clean(r.get(k)) for k in std_cols}
         x['std'] = {k.split(':')[0]: band_share(r.get(k)) for k in std_cols}
         x['courier'] = CP_COURIER.get(r['account_code'], r['account_code'])
         ah.append(x)
-    ah.sort(key=lambda x: -(x['nov'] or 0))
+    ah.sort(key=lambda x: -(x['last_month'] or 0))
 
     # ---------------- overview KPIs (page totals; definitions in meta.json)
     scope = fw12[fw12.account_code.isin(ACTIVE) & fw12.group.isin(['national', 'hyperlocal', 'heavy'])]
@@ -263,7 +265,7 @@ def build(out_dir, publish_date, data_label=''):
     sn_wh = sn.assign(wh=[wh_by_pin(p, c) for p, c in zip(sn.ppin, sn.facility)])
     headline = {'fwd_pm': clean(len(sn) / 3), 'months': [{'month': m, 'n': int(v)} for m, v in monthly.items()],
                 'warehouses': int(sn_wh.wh.isin(WAREHOUSES).groupby(sn_wh.wh).any().sum()),
-                'active_accounts': len([a for a in ah if a['active'] and (a['nov'] or 0) > 0]),
+                'active_accounts': len([a for a in ah if a['active'] and (a['last_month'] or 0) > 0]),
                 'mix': [{'code': a, 'name': disp(a), 'share': clean(v)} for a, v in mix.items()]}
     kpi = {'cod_rto': pooled_rto('COD'), 'prepaid_rto': pooled_rto('Prepaid'), 'sdp_am': clean((am.pick_days == 0).mean()) if len(am) else None,
            'local_share': clean((g0['loc'] == g0.near).mean()), 'phase1_rules': sum(1 for r in rules if r['list'] == 'a'), 'week1_rules': len(w1)}
@@ -288,9 +290,9 @@ def build(out_dir, publish_date, data_label=''):
         'pincode_wide': {'combos': len(pw), 'cod_combos': int((pw.pay == 'COD').sum()), 'rto_yr': clean(pw.excess_rto.sum()),
                          'cod_share': clean(pw[pw.pay == 'COD'].excess_rto.sum() / pw.excess_rto.sum()) if len(pw) else None,
                          'states': [{'state': k.title(), 'rto_yr': clean(v)} for k, v in pw.groupby('state').excess_rto.sum().sort_values(ascending=False).head(5).items()]},
-        'rule_order': {'r5_visible_sepnov': bt('#5', 'visible', 'Sep-Nov 2026'), 'r5_visible_since': bt('#5', 'visible', 'since last update'),
-                       'r5_extended_sepnov': bt('#5', 'extended', 'Sep-Nov 2026'), 'kol_extended_sepnov': bt('#2?', 'extended', 'Sep-Nov 2026'),
-                       'kol_visible_sepnov': bt('#2?', 'visible', 'Sep-Nov 2026'), 'monthly': recs(csv('out_analysis/R2_routing_backtest_monthly.csv'))},
+        'rule_order': {'r5_visible_sepnov': bt('#5', 'visible', asof.REC_LABEL), 'r5_visible_since': bt('#5', 'visible', 'since last update'),
+                       'r5_extended_sepnov': bt('#5', 'extended', asof.REC_LABEL), 'kol_extended_sepnov': bt('#2?', 'extended', asof.REC_LABEL),
+                       'kol_visible_sepnov': bt('#2?', 'visible', asof.REC_LABEL), 'monthly': recs(csv('out_analysis/R2_routing_backtest_monthly.csv'))},
     }
 
     # ---------------- cost: rate card vs invoices, tiers, contracts
@@ -311,11 +313,17 @@ def build(out_dir, publish_date, data_label=''):
     contracts = []
     for c, v in cont['couriers'].items():
         end = v.get('end')
-        left = (pd.Timestamp(end) - pub).days if isinstance(end, str) and re.match(r'\d{4}-\d{2}-\d{2}', end) else None
-        contracts.append({'courier': c, 'start': v.get('start'), 'end': end, 'days_left': left, 'terms': {k: v[k] for k in v if k not in ('start', 'end')}})
-    nov = fw[fw.month == '2026-11'].groupby('account_code').size()
+        exact = isinstance(end, str) and bool(re.match(r'\d{4}-\d{2}-\d{2}$', end))
+        left = (pd.Timestamp(end) - asof.AS_OF).days if exact else None   # days only when the contract gives an exact end date
+        accts = [a for a, e in ACCOUNTS.items() if e.get('contract') == c]
+        ls = [last_ship[a] for a in accts if a in last_ship.index]
+        last = max(ls) if ls else None
+        contracts.append({'courier': c, 'start': v.get('start'), 'end': end, 'end_exact': exact, 'days_left': left,
+                          'active': bool(last is not None and last >= pd.Timestamp(asof.ACTIVE_SINCE)), 'last_shipment': clean(last),
+                          'accounts': accts, 'terms': {k: v[k] for k in v if k not in ('start', 'end')}})
+    nov = fw[fw.month == asof.LAST_M].groupby('account_code').size()
     tiers = {'restated': recs(TI), 'by_scope': totals_all,
-             'nov_volume': {'Delhivery NDD': clean(nov.get('Delhivery NDD', 0)), 'test': clean(nov.get('test', 0)),
+             'last_month_volume': {'Delhivery NDD': clean(nov.get('Delhivery NDD', 0)), 'test': clean(nov.get('test', 0)),
                             'Shadowfax total': clean(sum(nov.get(a, 0) for a in ('test', 'Shadofax_NDD_Large')))},
              'contract_tiers': {c: v.get('volumeTiers') for c, v in cont['couriers'].items() if v.get('volumeTiers')}}
     write(out_dir, 'cost.json', {'rate_vs_invoice': rate_rows, 'rate_detail': rate_detail, 'tiers': tiers, 'contracts': contracts,
@@ -331,7 +339,7 @@ def build(out_dir, publish_date, data_label=''):
     top = []
     for p in ('COD', 'Prepaid'):
         top += [tuple(x) for x in grp[grp.pay == p].sort_values('shipments', ascending=False).head(3)[['pay', 'zone', 'band']].values]
-    acc_order = [a['account_code'] for a in ah if a['active'] and a['group'] == 'national' and (a['nov'] or 0) > 0]
+    acc_order = [a['account_code'] for a in ah if a['active'] and a['group'] == 'national' and (a['last_month'] or 0) > 0]
     grid = []
     for a in acc_order:
         cells = []
@@ -373,31 +381,56 @@ def build(out_dir, publish_date, data_label=''):
         'far_sets': fw_sets, 'courier_sets': sets(csv('out_analysis/F_pincode_sets_recommended.csv')), 'courier_sets_pilot': sets(csv('out_analysis/F_pincode_sets_pilot_candidates.csv')),
         'reach_test': {'pins': int(reach.pincode.nunique()), 'rows': len(reach)}, 'levers': levers}, sizes)
 
-    # ---------------- pincode lookup shards (lazy-loaded): scorecard + problem test + rules that list the pincode
-    PS = csv('out_analysis/F_pincode_scorecard.csv', dtype={'pin': str})
-    keep = ['city', 'state', 'zones', 'main_facility', 'nearest_facility', 'far_share', 'facilities', 'account_mix', 'shipments', 'resolved', 'rto_pct', 'expected_rto_pct', 'o_e',
-            'excess_rto', 'speed_mean', 'extra_days_per_delivery', 'same_day_pickup_am_pct', 'figure_level', 'rto_pct_used', 'rto_problem', 'delay_problem']
-    pk = {(r['pin'], r['pay']): r for r in PPN[['pin', 'pay', 'problem', 'primary_cause', 'near_rto_pct', 'far_rto_pct', 'near_resolved', 'far_resolved', 'near_speed_mean',
-                                                'far_speed_mean', 'main_account', 'better_account', 'likely_lever']].to_dict('records')}
-    pin_rules = {}
-    for r in rules:
-        for p in r['drop_pincodes']: pin_rules.setdefault(p, set()).add(r['id'])
-    shards = {}
-    for r in PS[['pin', 'pay'] + keep].to_dict('records'):
-        pin, pay = str(r.pop('pin')), r.pop('pay')
-        o = {k: clean(v) for k, v in r.items()}
-        pr = pk.get((pin, pay))
-        if pr: o['problem'] = {k: clean(v) for k, v in pr.items() if k not in ('pin', 'pay')}
-        shards.setdefault(pin[:3], {}).setdefault(pin, {})[pay] = o
-    for pin, ids in pin_rules.items():
-        shards.setdefault(pin[:3], {}).setdefault(pin, {})['rules'] = sorted(ids)
-    for pfx, obj in shards.items(): write(out_dir, f'pin/{pfx}.json', obj, sizes)
+    # ---------------- pincode lookup shards (lazy-loaded, one file per 3-digit prefix). Round 2: slim + monthly.
+    # Only what the "Check a pincode" card shows; a payment type is kept when it has >= PIN_FLOOR parcels in 12 months;
+    # pincodes with parcels but no payment type over the floor are listed in "few" ("Too few parcels to judge").
+    # Rebuilt only with pins=True (monthly, with the standards); weekly runs keep last month's files.
+    pins_as_of = None
+    if pins:
+        PS = csv('out_analysis/F_pincode_scorecard.csv', dtype={'pin': str})
+        rev = {e['display']: a for a, e in ACCOUNTS.items() if e.get('display')}
+        cause = {(r['pin'], r['pay']): r for r in PPN[['pin', 'pay', 'primary_cause', 'near_rto_pct']].to_dict('records')}
+        r1 = lambda v: None if v is None or (isinstance(v, float) and math.isnan(v)) else round(float(v), 1)
+
+        def mix(m):
+            out = []
+            for part in str(m or '').split(';')[:3]:
+                mm = re.match(r'^\s*(.*\S) (\d+)%\s*$', part)
+                if mm: out.append([rev.get(mm.group(1), mm.group(1)), int(mm.group(2))])
+            return out
+        shards = {}
+        for r in PS[['pin', 'pay', 'city', 'nearest_facility', 'shipments', 'rto_pct', 'o_e', 'far_share', 'speed_mean', 'account_mix']].to_dict('records'):
+            pin, pay = str(r['pin']), r['pay']
+            e = shards.setdefault(pin[:3], {}).setdefault(pin, {})
+            e.setdefault('n_all', 0); e['n_all'] += int(r['shipments'] or 0)
+            if (r['shipments'] or 0) < PIN_FLOOR: continue
+            e['c'] = str(r['city']).title() if isinstance(r['city'], str) else None
+            e['w'] = r['nearest_facility'] if isinstance(r['nearest_facility'], str) else None
+            o = {'n': int(r['shipments']), 'r': r1(r['rto_pct'] * 100 if pd.notna(r['rto_pct']) else None), 'oe': r1(r['o_e']),
+                 'far': r1(r['far_share'] * 100 if pd.notna(r['far_share']) else None), 'sp': r1(r['speed_mean']), 'mix': mix(r['account_mix'])}
+            pc = cause.get((pin, pay))
+            if pc:
+                o['cause'] = pc['primary_cause'] if isinstance(pc['primary_cause'], str) else None
+                if pd.notna(pc['near_rto_pct']): o['nr'] = r1(pc['near_rto_pct'] * 100)
+            e[pay[0]] = {k: v for k, v in o.items() if v is not None and v != []}   # 'C' = COD, 'P' = Prepaid
+        for pfx, obj in shards.items():
+            few = sorted(p for p, e in obj.items() if 'C' not in e and 'P' not in e)
+            body = {p: {k: v for k, v in e.items() if k != 'n_all' and v is not None} for p, e in obj.items() if p not in few}
+            if few: body['few'] = few
+            write(out_dir, f'pin/{pfx}.json', body, sizes)
+        pins_as_of = asof.AS_OF_STR
+    else:
+        for fp in glob.glob(os.path.join(out_dir, 'pin', '*.json')):
+            b = open(fp, 'rb').read(); sizes[f'pin/{os.path.basename(fp)}'] = {'bytes': len(b), 'gzip': len(gzip.compress(b))}
+        try: pins_as_of = json.load(open(os.path.join(out_dir, 'meta.json'), encoding='utf8')).get('pins_as_of')
+        except (OSError, ValueError): pins_as_of = None
+    n_shards = len(glob.glob(os.path.join(out_dir, 'pin', '*.json')))
 
     # ---------------- per-account files (account view + courier review pack)
     by_wh = sn_wh.groupby(['account_code', 'wh']).size()
     acc_files = {}
     for a in ah:
-        if not a['active'] or not (a['nov'] or 0): continue
+        if not a['active'] or not (a['last_month'] or 0): continue
         code = a['account_code']
         whs = by_wh[code] if code in by_wh.index.get_level_values(0) else pd.Series(dtype=float)
         whs = (whs / whs.sum()).sort_values(ascending=False) if len(whs) else whs
@@ -427,21 +460,21 @@ def build(out_dir, publish_date, data_label=''):
         'inactive': [{'code': a['account_code'], 'name': a['display'], 'last_shipment': a['last_shipment']} for a in ah if not a['active']],
         'sdp': sdp_rows, 'levers': levers, 'elasticrun_min': EM, 'peak_dates': peak_dates,
         'rate_flags': [{k: r[k] for k in ('display', 'account_code', 'n', 'ledger_avg', 'contract_avg', 'gap_pct', 'causes', 'not_priced_n', 'not_priced_zones')} for r in rate_rows],
-        'tier_nov': tiers['nov_volume'], 'tier_restated': recs(TI), 'contracts': [{'courier': c['courier'], 'end': c['end'], 'days_left': c['days_left']} for c in contracts],
+        'tier_last_month': tiers['last_month_volume'], 'tier_restated': recs(TI), 'contracts': [{'courier': c['courier'], 'end': c['end'], 'days_left': c['days_left'], 'active': c['active']} for c in contracts],
         'live_rules': CURRENT_RULES.get('rules', []), 'edits': edits, 'last_ship': {a: clean(v) for a, v in last_ship.items()},
         'rev': {'kpi': rev_kpi, 'account_health': rev_health}, 'rule_counts': {l: sum(1 for r in rules if r['list'] == l) for l in 'abcde'},
     }, sizes)
-    meta = {'data_time': clean(data_time), 'data_label': data_label, 'publish_date': str(pub.date()), 'next_publish': str((pub + pd.Timedelta(days=7)).date()),
+    meta = {'as_of': asof.AS_OF_STR, 'pins_as_of': pins_as_of, 'data_time': clean(data_time), 'data_label': data_label, 'publish_date': str(pub.date()), 'next_publish': str((pub + pd.Timedelta(days=7)).date()),
             'generated_at': dt.datetime.now().isoformat(timespec='seconds'),
-            'window': {'start': '2025-12-01', 'end': '2026-11-30', 'today': TODAY_MONTHS, 'active_since': CFG['active_since']}, 'peak_dates': peak_dates,
-            'counting_rule': "pass 4c: each rule's own parcels (pickup + drop pincodes + weight band), both payment modes, Sep-Nov / 3; base cost without tier discount",
+            'window': {'start': str(asof.WIN_START.date()), 'end': str(asof.WIN_END.date()), 'today': TODAY_MONTHS, 'last_month': asof.LAST_M, 'active_since': asof.ACTIVE_SINCE}, 'peak_dates': peak_dates,
+            'counting_rule': "pass 4c: each rule's own parcels (pickup + drop pincodes + weight band), both payment modes, " + asof.REC_LABEL + " / 3; base cost without tier discount",
             'zone_names': ZONE_NAME,
             'definitions': {'cod_rto': 'RTO / resolved, COD, forward B2C, active accounts, 12 months (pooled)',
                             'sdp_am': 'picked up on the AWB date / picked up, AWBs created before 12:00, active accounts, 12 months',
-                            'local_share': "Sep-Nov forward B2C parcels shipped from the drop state's nearest warehouse (Pune + Mumbai one cluster)"},
+                            'local_share': asof.REC_LABEL + " forward B2C parcels shipped from the drop state's nearest warehouse (Pune + Mumbai one cluster)"},
             'counts': {'rules_fwd': len(rules), 'rules_rev': len(rev_rules), 'accounts_active': sum(1 for a in ah if a['active']), 'accounts_total': len(ah),
-                       'problem_pincodes': len(PPN), 'pin_shards': len(shards), 'lists': {l: sum(1 for r in rules if r['list'] == l) for l in 'abcde'}},
-            'display_names': {k: v for k, v in CFG['display_names'].items() if not k.startswith('_')}, 'couriers': dict(CP_COURIER)}
+                       'problem_pincodes': len(PPN), 'pin_shards': n_shards, 'pin_floor': PIN_FLOOR, 'lists': {l: sum(1 for r in rules if r['list'] == l) for l in 'abcde'}},
+            'display_names': {k: e['display'] for k, e in ACCOUNTS.items() if e.get('display')}, 'couriers': {k: e['courier'] for k, e in ACCOUNTS.items() if e.get('courier')}}
     write(out_dir, 'meta.json', meta, sizes)
     first = ['meta.json', 'overview.json']
     rep = {'files': sizes, 'first_paint': first, 'first_paint_gzip': sum(sizes[f]['gzip'] for f in first),

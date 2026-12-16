@@ -24,6 +24,12 @@ function Rich({ text }) {
   return String(text).split(/(\*\*[^*]+\*\*)/g).filter(Boolean).map((s, i) => (s.startsWith('**') ? <b key={i}>{s.slice(2, -2)}</b> : <span key={i}>{s}</span>))
 }
 const Tip = ({ t }) => (t ? <span className="tp" tabIndex={0} role="note" aria-label={t} data-tip={t}>i</span> : null)
+// "—" in Account health: says why (no parcels of that payment type, or too few to judge)
+const Dash = ({ a, pay }) => {
+  const n = a[`${pay}_resolved`] || 0, w = pay === 'COD' ? 'COD' : 'prepaid'
+  const t = n ? `Only ${int(n)} ${w} parcels on this account: too few to judge (needs 300)` : `No ${w} parcels on this account`
+  return <span className="ca-dash" tabIndex={0} role="note" aria-label={t} data-tip={t}>—</span>
+}
 function Seg({ value, options, onChange, label, em }) {
   return (
     <span className="xg-sg">{em && <em>{em}</em>}
@@ -219,7 +225,7 @@ export default function CourierAllocDesktop({ onStatus }) {
         <div className="wrap">
           {stale && <div className="ca-stale" role="status">This week's update has not arrived: the data is from {dataTimeText(meta.data_time)} and was due on {dowDayMon(meta.next_publish)}. The numbers below are last week's.</div>}
           {err && <div className="ca-stale" role="alert">Part of the page could not load ({err}). <a className="lk" role="button" tabIndex={0} onClick={() => { setErr(null); setTick(t => t + 1) }}>Try again</a></div>}
-          {tab === 'overview' && (dir === 'fwd' ? <Overview ov={ov} meta={meta} rf={d.rf} F={F} open={open} setOpen={setOpen} openAcct={openAcct} goTab={goTab} /> : <OverviewRev rr={d.rr} ov={ov} />)}
+          {tab === 'overview' && (dir === 'fwd' ? <Overview ov={ov} meta={meta} rf={d.rf} F={F} open={open} setOpen={setOpen} openAcct={openAcct} goTab={goTab} /> : <OverviewRev rr={d.rr} meta={meta} ov={ov} />)}
           {tab === 'rules' && <Rules rf={d.rf} rr={d.rr} ov={ov} meta={meta} dir={dir} ruleOk={ruleOk} open={open} setOpen={setOpen} />}
           {tab === 'pincodes' && (dir === 'fwd' ? <Pincodes ps={d.ps} rf={d.rf} meta={meta} F={F} open={open} setOpen={setOpen} warehouses={warehouses} /> : <PincodesRev rr={d.rr} />)}
           {tab === 'standards' && (dir === 'fwd' ? <Standards st={d.st} cost={d.cost} ov={ov} meta={meta} F={F} open={open} setOpen={setOpen} /> : <StandardsRev rr={d.rr} meta={meta} />)}
@@ -297,17 +303,17 @@ function Overview({ ov, meta, rf, F, open, setOpen, openAcct, goTab }) {
           <a role="button" tabIndex={0} onClick={() => { setOpen(null); downloadCSV('account_health_inactive.csv', (ov.account_health || []).filter(a => !a.active).map(flatAcct)) }}>↓ Inactive accounts (CSV)</a>
         </Pop></>}
       more={<>{(ov.inactive || []).length} inactive accounts (no shipment in 30 days: {(ov.inactive || []).slice(0, 5).map(i => nameOf(meta, i.code)).join(', ')} and others) are shown in Export only and never recommended · bars: <Legend /> · Speed, Pickup and FASR follow the COD / Prepaid switch</>}>
-      <Table cols={[{ h: 'Account', w: '18%' }, { h: 'Nov', w: '7%', r: 1, title: 'Parcels in Nov' }, { h: 'COD', w: '6%', r: 1, title: 'COD share of parcels' }, { h: 'COD returns', w: '9%', r: 1, title: 'Observed vs expected for its own zone × weight mix' }, { h: 'Prepaid returns', w: '9%', r: 1 }, { h: 'Speed', w: '7%', r: 1, title: 'AWB created → delivered, median' }, { h: 'Pickup', w: '7%', r: 1, title: 'Same-day pickup, AWBs created before 12:00' }, { h: 'FASR', w: '6%', r: 1, title: 'First-attempt success' }, { h: 'Returns vs standard', w: '15%', title: 'Share of its volume rated good / acceptable / replace' }, { h: 'Speed vs standard', w: '16%' }]}>
+      <Table cols={[{ h: 'Account', w: '18%' }, { h: monShort(meta.window.last_month), w: '7%', r: 1, title: `Parcels in ${monYear(meta.window.last_month)}` }, { h: 'COD', w: '6%', r: 1, title: 'COD share of parcels' }, { h: 'COD returns', w: '9%', r: 1, title: 'Observed vs expected for its own zone × weight mix' }, { h: 'Prepaid returns', w: '9%', r: 1 }, { h: 'Speed', w: '7%', r: 1, title: 'AWB created → delivered, median' }, { h: 'Pickup', w: '7%', r: 1, title: 'Same-day pickup, AWBs created before 12:00' }, { h: 'FASR', w: '6%', r: 1, title: 'First-attempt success' }, { h: 'Returns vs standard', w: '15%', title: 'Share of its volume rated good / acceptable / replace' }, { h: 'Speed vs standard', w: '16%' }]}>
         {acc.map(a => (
           <tr key={a.account_code}>
             <td>{ov.account_files?.[a.account_code] ? <a className="lk" role="button" tabIndex={0} onClick={() => openAcct(a.account_code)}>{a.display}</a> : <b>{a.display}</b>}<span className="iv-sub">{a.service_class} · {int(a.pincodes_delivered)} pincodes</span></td>
-            <td className="r">{int(a.nov)}</td>
+            <td className="r">{int(a.last_month)}</td>
             <td className="r">{pct0(a.COD_share)}</td>
-            <td className="r">{a.COD_resolved > 300 ? <><b className={rtoRed(a) ? 'xg-red' : ''}>{pct(a.COD_rto_pct)}</b><span className="iv-sub">exp. {pct(a.COD_rto_expected_for_its_mix)}</span></> : '—'}</td>
-            <td className="r">{a.Prepaid_resolved > 300 ? pct(a.Prepaid_rto_pct) : '—'}</td>
-            <td className="r">{a[`${P}_resolved`] > 300 ? days(a[`${P}_speed_p50`]) : '—'}</td>
-            <td className="r">{a[`${P}_resolved`] > 300 ? <b className={pickupRed(a[`${P}_same_day_pickup_am_pct`]) ? 'xg-red' : ''}>{pct0(a[`${P}_same_day_pickup_am_pct`])}</b> : '—'}</td>
-            <td className="r">{a[`${P}_resolved`] > 300 ? pct0(a[`${P}_fasr`]) : '—'}</td>
+            <td className="r">{a.COD_resolved > 300 ? <><b className={rtoRed(a) ? 'xg-red' : ''}>{pct(a.COD_rto_pct)}</b><span className="iv-sub">exp. {pct(a.COD_rto_expected_for_its_mix)}</span></> : <Dash a={a} pay="COD" />}</td>
+            <td className="r">{a.Prepaid_resolved > 300 ? pct(a.Prepaid_rto_pct) : <Dash a={a} pay="Prepaid" />}</td>
+            <td className="r">{a[`${P}_resolved`] > 300 ? days(a[`${P}_speed_p50`]) : <Dash a={a} pay={P} />}</td>
+            <td className="r">{a[`${P}_resolved`] > 300 ? <b className={pickupRed(a[`${P}_same_day_pickup_am_pct`]) ? 'xg-red' : ''}>{pct0(a[`${P}_same_day_pickup_am_pct`])}</b> : <Dash a={a} pay={P} />}</td>
+            <td className="r">{a[`${P}_resolved`] > 300 ? pct0(a[`${P}_fasr`]) : <Dash a={a} pay={P} />}</td>
             <td><Bars s={a.std?.rto_pct} />{a.std?.rto_pct && <em className={replaceRed(a.std.rto_pct.replace) ? 'xg-red' : 'm'}>{pct0(a.std.rto_pct.replace)}</em>}</td>
             <td><Bars s={a.std?.speed_p50} />{a.std?.speed_p50 && <em className={replaceRed(a.std.speed_p50.replace) ? 'xg-red' : 'm'}>{pct0(a.std.speed_p50.replace)}</em>}</td>
           </tr>
@@ -323,13 +329,13 @@ function Overview({ ov, meta, rf, F, open, setOpen, openAcct, goTab }) {
 const K = ({ l, tip, v, f }) => <div className="k9 nc"><span className="k9l">{l}<Tip t={tip} /></span><span className="k9v"><b>{v}</b></span><span className="k9f"><em>{f}</em></span></div>
 const flatAcct = a => { const o = { ...a }; delete o.months; delete o.std; Object.entries(a.std_raw || {}).forEach(([k, v]) => { o[`std_${k}`] = v }); delete o.std_raw; Object.entries(a.months || {}).forEach(([m, v]) => { o[`m_${m}`] = v }); return o }
 
-function OverviewRev({ rr }) {
+function OverviewRev({ rr, meta }) {
   if (!rr) return <div className="card"><div className="ca-state" aria-busy="true">Loading return pickups…</div></div>
   const k = rr.kpi
   return <>
     <div className="card how9">
       <div className="h9" style={{ gridTemplateColumns: '1fr' }}>
-        <div className="g9 on"><span className="hl">Return pickups a month <Tip t="Reverse pickups (RVP) created in ClickPost, Sep–Nov average" /></span><div className="bigv">{short(k.reverse_pm)}</div><span className="m">reverse pickups · judged on pickup success and time back to the warehouse</span>
+        <div className="g9 on"><span className="hl">Return pickups a month <Tip t={`Reverse pickups (RVP) created in ClickPost, ${meta.window.today.map(monShort).join('–').replace(/–.*–/, '–')} average`} /></span><div className="bigv">{short(k.reverse_pm)}</div><span className="m">reverse pickups · judged on pickup success and time back to the warehouse</span>
           <div className="xu-hsp"><Spark vals={(k.months || []).map(m => m.n)} /><span>return pickups a month</span></div></div>
       </div>
       <div className="xg-kh">Today</div>
@@ -539,15 +545,18 @@ function PinCheck({ rf, meta, warehouses }) {
     setRes({ busy: true })
     let shard
     try { shard = await loadPinShard(p) } catch { shard = null }
+    // slim shard (round 2): { pin: { c: city, w: nearest warehouse, C|P: { n, r %, oe, far %, sp, mix: [[code, %]], cause, nr % } }, few: [pins] }
     const e = shard?.[p]
-    if (!e) { setRes({ err: `No forward parcels to ${p} in the last 12 months.` }); return }
-    const x = e[pay] || e[pay === 'COD' ? 'Prepaid' : 'COD']
+    const other = pay === 'COD' ? 'Prepaid' : 'COD'
+    if (!e) { setRes({ err: (shard?.few || []).includes(p) ? `Too few parcels to judge: ${p} had fewer than ${meta.counts?.pin_floor || 10} parcels of either payment type in 12 months.` : `No forward parcels to ${p} in the last 12 months.` }); return }
+    const usedPay = e[pay[0]] ? pay : other
+    const x = { ...e[usedPay[0]], city: e.c, nearest: e.w }
     const g = Math.round(parseFloat(kg || '0') * 1000)
     const rule = (rf?.rules || []).find(r => r.warehouse === wh && (r.drop_pincodes || []).includes(p) && g > (r.weight_min_g || 0) && g <= (r.weight_max_g || 1e9) && (!r.set_pay || r.set_pay === pay) && ['a', 'c', 'b'].includes(r.list))
-    setRes({ p, x, usedPay: e[pay] ? pay : (pay === 'COD' ? 'Prepaid' : 'COD'), rule })
+    setRes({ p, x, usedPay, few: usedPay !== pay, rule })
   }
   const r = res
-  const top = r?.x?.account_mix?.split(';')[0]?.trim().match(/^(.*) (\d+)%$/)
+  const top = r?.x?.mix?.[0]
   return (
     <Card title="Check a pincode" sub="which courier it goes with, what we suggest and why">
       <div className="ca-lk">
@@ -561,14 +570,14 @@ function PinCheck({ rf, meta, warehouses }) {
         {r?.err && <div className="m" role="status">{r.err}</div>}
         {r?.busy && <div className="m" aria-busy="true">Looking up…</div>}
         {r?.x && <div className="ca-lkr" role="status">
-          <div><span>Goes with today</span><b>{top ? top[1] : '—'}</b><em>{top ? `${top[2]}% of ${r.usedPay} parcels here, all warehouses` : ''}</em></div>
+          <div><span>Goes with today</span><b>{top ? nameOf(meta, top[0]) : '—'}</b><em>{top ? `${top[1]}% of ${r.usedPay} parcels here, all warehouses` : ''}{r.few ? ` · too few ${pay} parcels to judge, showing ${r.usedPay}` : ''}</em></div>
           <div><span>Our suggestion</span>{r.rule ? <><b>{shortName(r.rule.new_name)}</b><em>{ruleStatus(r.rule, meta).t} · rule {r.rule.id}</em></>
-            : r.x.problem?.primary_cause === 'far-warehouse' ? <><b>No courier change</b><em>ship from {r.x.nearest_facility} instead (nearest)</em></>
-              : <><b>No courier change</b><em>{r.x.problem ? (CAUSE[r.x.problem.primary_cause]?.todo || 'keep watching') : 'no proposal covers it from this warehouse'}</em></>}</div>
-          <div><span>This pincode</span><b>{pct(r.x.rto_pct)} returns</b><em>{r.x.o_e != null ? `${r.x.o_e.toFixed(1)}× normal · ` : ''}{int(r.x.shipments)} parcels · {pct0(r.x.far_share)} from far</em></div>
-          {r.x.problem?.near_rto_pct != null
-            ? <div><span>From {r.x.nearest_facility}</span><b>{pct(r.x.problem.near_rto_pct)} returns</b><em>same pincode, nearest warehouse</em></div>
-            : <div><span>Delivery time</span><b>{days(r.x.speed_mean)}</b><em>average, AWB → delivered · {r.x.city?.toLowerCase()}</em></div>}
+            : r.x.cause === 'far-warehouse' ? <><b>No courier change</b><em>ship from {r.x.nearest} instead (nearest)</em></>
+              : <><b>No courier change</b><em>{r.x.cause ? (CAUSE[r.x.cause]?.todo || 'keep watching') : 'no proposal covers it from this warehouse'}</em></>}</div>
+          <div><span>This pincode</span><b>{r.x.r != null ? `${r.x.r.toFixed(1)}%` : '—'} returns</b><em>{r.x.oe != null ? `${r.x.oe.toFixed(1)}× normal · ` : ''}{int(r.x.n)} parcels · {r.x.far != null ? `${Math.round(r.x.far)}%` : '—'} from far</em></div>
+          {r.x.nr != null
+            ? <div><span>From {r.x.nearest}</span><b>{r.x.nr.toFixed(1)}% returns</b><em>same pincode, nearest warehouse</em></div>
+            : <div><span>Delivery time</span><b>{r.x.sp != null ? days(r.x.sp) : '—'}</b><em>average, AWB → delivered · {r.x.city?.toLowerCase()}</em></div>}
         </div>}
       </div>
     </Card>
@@ -603,7 +612,7 @@ function Standards({ st, cost, ov, meta, F, open, setOpen }) {
     for (const c of x.causes || []) { const e = o.causes.find(y => y.cause === c.cause); if (e) e.n = Math.max(e.n, c.n); else o.causes.push({ ...c }) }
     byAcc.set(x.account_code, o)
   }
-  const rate = [...byAcc.values()].map(o => ({ ...o, ledger_avg: o._l / o.n, contract_avg: o._c / o.n, gap_pct: o._l / o._c - 1, nov: (ov.account_health || []).find(a => a.account_code === o.account_code)?.nov }))
+  const rate = [...byAcc.values()].map(o => ({ ...o, ledger_avg: o._l / o.n, contract_avg: o._c / o.n, gap_pct: o._l / o._c - 1, last_month: (ov.account_health || []).find(a => a.account_code === o.account_code)?.last_month }))
     .filter(o => !F.acct || o.account_code === F.acct).sort((a, b) => b.n - a.n)
   // volume discounts (pass-4c per-rule counting: Ready + Needs a courier OK, strong + mixed)
   const scope = (cost.tiers?.by_scope || []).find(s => s.scope === '(a)+(c) incl. held' && s.evidence === 'strong + mixed')
@@ -612,13 +621,13 @@ function Standards({ st, cost, ov, meta, F, open, setOpen }) {
     { name: 'Delhivery NDD', t: tiers.Delhivery?.discountPct, now: (cost.tiers.restated || []).find(r => r.tier_account === 'Delhivery NDD')?.Nov_volume, next: scope?.delhivery_ndd_volume, eff: scope?.tier_delhivery_ndd_pm, who: 'Delhivery' },
     { name: 'Shadowfax', t: tiers.Shadowfax?.discountPct, now: (cost.tiers.restated || []).find(r => r.tier_account === 'Shadowfax')?.Nov_volume, next: scope?.shadowfax_volume, eff: scope?.tier_shadowfax_pm, max: maxScope?.shadowfax_volume, who: 'Shadowfax' },
   ].filter(x => x.t && x.now != null)
-  const contracts = (cost.contracts || []).slice().sort((a, b) => (a.days_left ?? (a.end ? daysBetween(meta.publish_date, `${a.end}-01`) : 1e6)) - (b.days_left ?? (b.end ? daysBetween(meta.publish_date, `${b.end}-01`) : 1e6)))
+  const endKey = c => c.days_left ?? (c.end ? daysBetween(meta.as_of, /^\d{4}-\d{2}$/.test(c.end) ? `${c.end}-01` : c.end) : 1e6)   // sort only; no day count shown without an exact date
+  const contracts = (cost.contracts || []).slice().sort((a, b) => endKey(a) - endKey(b))
   const ermiss = (ov.elasticrun_min || []).filter(e => !e.meets_100_NDD_most_days).map(e => e.warehouse)
-  const activeCouriers = new Set((ov.account_health || []).filter(a => a.active).map(a => a.courier))
   const todo = c => {
     if (c.courier === 'ElasticRun' && c.days_left != null && c.days_left <= ALLOC_RULES.contractWarnDays) return `Renew${ermiss.length ? `; minimum already missed at ${ermiss.join(', ')}` : ''}`
-    const act = [...activeCouriers].some(x => String(x).toLowerCase().startsWith(c.courier.toLowerCase().slice(0, 5)))
-    if (!act && c.end) return 'Inactive: decide renew or close'
+    // inactive only from the job's flag (no shipment on any of its accounts in the 30 days before the as-of date), never by default
+    if (c.active === false) return `Inactive${c.last_shipment ? ` since ${dayMonYear(c.last_shipment)}` : ''}: decide renew or close`
     if (c.terms?.openIssue) return c.terms.openIssue.replace(/^confirm/, 'Confirm')
     return ''
   }
@@ -638,7 +647,7 @@ function Standards({ st, cost, ov, meta, F, open, setOpen }) {
     <Card title="Rate card vs courier invoices" sub="average cost per parcel · last 3 invoiced months"
       tip="Per parcel, all charges, last 3 invoiced months. Invoice = what the courier actually billed, from the courier invoice ledger. Rate card = what the signed rate sheet says for the same parcels (zone and weight)."
       ctl={<Pop id="rcexp" open={open} setOpen={setOpen} icon="down" label="Export" title="Export"><a role="button" tabIndex={0} onClick={() => { setOpen(null); downloadCSV('rate_vs_invoice_by_zone_weight.csv', cost.rate_detail || []) }}>↓ By zone and weight (CSV)</a></Pop>}
-      more="Questions for the rate sheet: see the open rate-sheet questions in the report (Bluedart 7 kg vs 8–10 kg, Delhivery NDD zone D, Ekart and Shiprocket rates)">
+      more="Per account, last 3 invoiced months; zone × weight detail in Export">
       <Table cols={[{ h: 'Courier account', w: '20%' }, { h: 'Parcels invoiced', w: '11%', r: 1 }, { h: 'Rate card says', w: '11%', r: 1 }, { h: 'Invoice says', w: '11%', r: 1 }, { h: 'Difference', w: '10%', r: 1 }, { h: 'What it likely means', w: '37%' }]}>
         {rate.map(o => <tr key={o.account_code}><td><b>{o.display}</b></td><td className="r">{int(o.n)}</td><td className="r">{rupee1(o.contract_avg)}</td><td className="r">{rupee1(o.ledger_avg)}</td>
           <td className="r"><b className={o.gap_pct > ALLOC_RULES.rateGapFlag ? 'xg-red' : o.gap_pct < -0.02 ? 'ca-gd' : ''}>{o.gap_pct >= 0 ? '+' : ''}{(o.gap_pct * 100).toFixed(1)}%</b></td><td><span className="m">{rateCause(o, tiers)}</span></td></tr>)}
@@ -667,9 +676,9 @@ function Standards({ st, cost, ov, meta, F, open, setOpen }) {
     </Card>
     <Card title="Contracts" sub="from the signed agreements">
       <Table cols={[{ h: 'Courier', w: '12%' }, { h: 'Valid till', w: '12%' }, { h: 'Days left', w: '9%', r: 1 }, { h: 'Key terms', w: '40%' }, { h: 'To do', w: '27%' }]}>
-        {contracts.map(c => { const dl = c.days_left ?? (c.end && /^\d{4}-\d{2}$/.test(c.end) ? daysBetween(meta.publish_date, `${c.end}-01`) : null); const td = todo(c); return (
-          <tr key={c.courier}><td><b>{c.courier}</b></td><td>{c.end ? (/^\d{4}-\d{2}$/.test(c.end) ? monYear(c.end) : dayMonYear(c.end)) : 'open-ended'}</td>
-            <td className="r">{dl != null ? <b className={dl <= ALLOC_RULES.contractWarnDays ? 'xg-red' : ''}>{c.days_left == null ? 'from ' : ''}{int(dl)} days</b> : <span className="m">—</span>}</td>
+        {contracts.map(c => { const td = todo(c); const monthOnly = c.end && !c.end_exact; return (
+          <tr key={c.courier}><td><b>{c.courier}</b></td><td>{c.end ? (monthOnly ? <>{/^\d{4}-\d{2}$/.test(c.end) ? monYear(c.end) : c.end} <span className="m">(exact date not in contract)</span></> : dayMonYear(c.end)) : 'open-ended'}</td>
+            <td className="r">{c.days_left != null ? <b className={c.days_left <= ALLOC_RULES.contractWarnDays ? 'xg-red' : ''}>{int(c.days_left)} days</b> : <span className="m">—</span>}</td>
             <td><span className="m">{contractTerms(c.terms)}</span></td><td>{td && <span className="ca-hold">{td}</span>}</td></tr>
         ) })}
       </Table>
@@ -699,8 +708,8 @@ function Account({ acc, ov, meta, rf }) {
   return <>
     <div className="card how9">
       <div className="h9">
-        <div className="g9 on"><span className="hl">Parcels a month <Tip t="Forward B2C AWBs in Nov" /></span><div className="bigv">{int(a.nov)}</div>
-          <span className="m">Nov · {a.service_class} · {int(a.pincodes_delivered)} pincodes delivered · picks up at {pw.filter(p => p.share >= 0.01).map(p => p.warehouse).join(', ')}</span></div>
+        <div className="g9 on"><span className="hl">Parcels a month <Tip t={`Forward B2C AWBs in ${monYear(meta.window.last_month)}`} /></span><div className="bigv">{int(a.last_month)}</div>
+          <span className="m">{monShort(meta.window.last_month)} · {a.service_class} · {int(a.pincodes_delivered)} pincodes delivered · picks up at {pw.filter(p => p.share >= 0.01).map(p => p.warehouse).join(', ')}</span></div>
         <div className="pc9 xu-mb">
           <div className="pc6h"><span className="hl">Pickups by warehouse · {meta.window.today.map(monShort).join('–').replace(/–.*–/, '–')}</span><b>{pw.length}</b></div>
           <div className="xc-sbar">{pw.map((p, i) => <i key={p.warehouse} style={{ width: `${(p.share * 100).toFixed(2)}%`, background: MIX_COL[i] }} title={p.warehouse} />)}</div>

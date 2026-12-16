@@ -12,6 +12,7 @@ import json, numpy as np, pandas as pd, os
 from prep import in_window
 from cfg import CACHE, disp, cls
 from paths import OUT, LEDGER, CFG_DIR
+from asof import PREV_M, LAST_M
 L = pd.DataFrame(json.load(open(LEDGER, encoding='utf8'))['cube'])
 L['mode'] = L['mode'].replace({'FWD': 'Forward'})
 L['pay'] = np.where(L.payment.str.upper().str.contains('COD'), 'COD', 'Prepaid')
@@ -77,15 +78,15 @@ def courier_of(cp):
                  ('swift', 'Swift'), ('ekart', 'Ekart'), ('safexpress', 'Safexpress'), ('sky', 'SkyAir'), ('urban', 'Urbanbolt'), ('shiprocket', 'Shiprocket')]:
         if k in c: return v
     return cp
-dm = d[d.fwd & d.month.isin(['2026-10', '2026-11'])].assign(courier=lambda x: x.courier_partner.map(courier_of))
+dm = d[d.fwd & d.month.isin([PREV_M, LAST_M])].assign(courier=lambda x: x.courier_partner.map(courier_of))
 vol = dm.groupby(['courier', 'month']).size().unstack('month').fillna(0)
 ndd = dm[dm.account_code == 'Delhivery NDD'].groupby('month').size()
 tiers = []
 for c, t in cont.items():
     vt = t.get('volumeTiers') or t.get('fuelSurchargeTiers')
     if not vt: continue
-    v_oct = vol.loc[c, '2026-10'] if c in vol.index else 0; v_nov = vol.loc[c, '2026-11'] if c in vol.index else 0
-    if c == 'Delhivery': v_oct, v_nov = ndd.get('2026-10', 0), ndd.get('2026-11', 0)
+    v_oct = vol.loc[c, PREV_M] if c in vol.index else 0; v_nov = vol.loc[c, LAST_M] if c in vol.index else 0
+    if c == 'Delhivery': v_oct, v_nov = ndd.get(PREV_M, 0), ndd.get(LAST_M, 0)
     tiers.append({'courier': c, 'tier_basis': vt.get('account', '') + ' ' + vt['basis'], 'tiers': json.dumps(vt.get('discountPct') or vt.get('basePriceInr') or vt.get('from')),
                   'shipments_Oct26': int(v_oct), 'shipments_Nov26': int(v_nov), 'note': vt.get('note', '')})
 T = pd.DataFrame(tiers); T.to_csv(OUT + 'E_volume_tiers_now.csv', index=False)

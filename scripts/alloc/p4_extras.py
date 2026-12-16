@@ -7,13 +7,14 @@ import numpy as np, pandas as pd
 from p4_common import CACHE, OUT, DISC, WH_PINS, WH_CODE, CAP_OF_BAND, CAP_LABEL, cp_name, cp_label, disp, cls, dc, wh_by_pin, CURRENT_RULES
 from prep import in_window
 from p4_common import SLIM
+from asof import ACTIVE_SINCE, REC
 
 FIN = pickle.load(open(OUT + 'R1_rules_final.pkl', 'rb'))
 R = FIN['R']; LIVEOV = FIN['LIVEOV']
 d = pd.read_pickle(SLIM)
 last_ship = d.groupby('account_code').created_ts.max()
-ACTIVE = set(last_ship[last_ship >= pd.Timestamp('2026-11-16')].index)
-SN = d[d.month.isin(['2026-09', '2026-10', '2026-11'])]
+ACTIVE = set(last_ship[last_ship >= pd.Timestamp(ACTIVE_SINCE)].index)
+SN = d[d.month.isin(REC)]
 
 # ------------------------------------------------------------------ 1. reverse rules (from D_reverse_priority, changes only)
 RV = pd.read_csv(OUT + 'D_reverse_priority.csv')

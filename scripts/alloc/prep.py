@@ -8,8 +8,7 @@ import numpy as np, pandas as pd
 from load import load
 from cfg import CLASS, GROUP as CFG_GROUP, DISPLAY, CACHE
 
-WIN_START, WIN_END = pd.Timestamp('2025-12-01'), pd.Timestamp('2026-11-30 23:59:59')  # 12 full months
-H1_END = pd.Timestamp('2026-05-31 23:59:59')  # stability halves: Dec-May vs Jun-Nov
+from asof import WIN_START, WIN_END, H1_END  # 12 full months + stability halves (Dec-May vs Jun-Nov), from the as-of date
 
 # api/logistics.js by_facility (pickup city -> facility). CHANGE: MAVAL added to Pune is already in repo;
 # GURGAON added to Delhi (repo has GURUGRAM/GURGAON). Anything else = 'Other'.

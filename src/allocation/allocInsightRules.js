@@ -12,7 +12,7 @@ export const ALLOC_RULES = {
   watchRedPickup: 0.6,        // same-day pickup (AWB before 12:00) below this is red / a hold
   rtoVsExpectedRed: 0.03,     // COD return rate this far above its own mix's normal is red
   stdReplaceRed: 0.2,         // share of volume rated "replace" shown red from here
-  bigAccountNov: 5000,        // alerts on account quality only for accounts this big (parcels in Nov)
+  bigAccountNov: 5000,        // alerts on account quality only for accounts this big (parcels in the last full month)
   contractWarnDays: 90,       // contract alert inside this many days
   rateGapFlag: 0.05,          // invoice vs rate card gap flagged from here
   fasterMin: 0.05,            // days per parcel below this shows as "—"
@@ -155,14 +155,16 @@ export function rateCause(row, tiers) {
   const gap = row.gap_pct
   if (row.not_priced_n > 0 && Math.abs(gap) < ALLOC_RULES.rateGapFlag) return `Zone ${(row.not_priced_zones || []).join(', ')} is billed but has no rate on the card`
   if (Math.abs(gap) < 0.02 || !top) return 'Matches'
+  const audit = gap > ALLOC_RULES.rateGapFlag   // anything more than 5% above the card goes to invoice audit
   if (/BEFORE the volume discount/.test(top.cause)) {
     const t = tiers?.[row.courier]
-    const now = t?.discountPct ? (t.discountPct.filter(([v]) => (row.nov || 0) >= v).pop()?.[1] ?? t.discountPct[0][1]) : null
-    return `Invoice is at the full rate; the ${now != null ? `${now}% ` : ''}volume discount is not on it`
+    const now = t?.discountPct ? (t.discountPct.filter(([v]) => (row.last_month || 0) >= v).pop()?.[1] ?? t.discountPct[0][1]) : null
+    return `Invoice is at the full rate; the ${now != null ? `${now}% ` : ''}volume discount is not on it${audit ? ': send to invoice audit' : ''}`
   }
+  if (audit) return 'Billed above the card: send to invoice audit'
   if (/surcharge/.test(top.cause)) return gap < 0 ? 'Surcharges billed lower than the card' : 'Surcharges billed above the card'
   if (/ledger below card/.test(top.cause)) return 'Below the card'
-  if (/ledger above card/.test(top.cause)) return 'Billed above the card: send to invoice audit'
+  if (/ledger above card/.test(top.cause)) return 'Billed above the card'
   return top.cause
 }
 
@@ -213,7 +215,7 @@ export function overviewLines(ov, meta) {
     L.push({ id: 'pickup', tone: 'watch', key: `pickup:${h.facility}`, w: 4, text: `${shortName(h.name)} picks up only **${pct0(h.sdp)}** of ${h.facility} orders the same day${others.length ? ` (${others.join(', ')})` : ''}. The ${h.facility} rules wait for a pickup commitment.` })
   }
   // 4. account returning far more COD than normal for its mix
-  const worst = acc.filter(a => (a.nov || 0) >= ALLOC_RULES.bigAccountNov && rtoRed(a)).sort((a, b) => b.COD_rto_vs_expected_pts - a.COD_rto_vs_expected_pts)[0]
+  const worst = acc.filter(a => (a.last_month || 0) >= ALLOC_RULES.bigAccountNov && rtoRed(a)).sort((a, b) => b.COD_rto_vs_expected_pts - a.COD_rto_vs_expected_pts)[0]
   if (worst) L.push({ id: 'rto-red', tone: 'bad', key: `acct:${worst.account_code}:rto`, w: 5, text: `**${worst.display}** returns **${pct(worst.COD_rto_pct)}** of COD parcels against ${pct(worst.COD_rto_expected_for_its_mix)} normal for its mix.` })
   // 5. local share and the far-warehouse lever
   const far = ov.levers?.far
@@ -345,7 +347,7 @@ export function accountLines(acc, ov, rules) {
   }
   const rate = (acc.rate || [])[0]
   if (rate) {
-    const cause = rateCause({ ...rate, nov: a.nov }, ov?._tiers)
+    const cause = rateCause({ ...rate, last_month: a.last_month }, ov?._tiers)
     if (cause !== 'Matches') L.push({ id: 'rate', tone: 'watch', key: 'rate', w: 2.5, text: `Billing: ${cause.charAt(0).toLowerCase()}${cause.slice(1)}${rate.not_priced_n && !/has no rate/.test(cause) ? `; zone ${(rate.not_priced_zones || []).join(', ')} (${short(rate.not_priced_n)} parcels) has no rate on the card` : ''}.` })
   }
   if (a.std?.speed_p50 && replaceRed(a.std.speed_p50.replace)) L.push({ id: 'speed', tone: 'bad', key: 'speed', w: 3.5, text: `Delivery time is red on **${pct0(a.std.speed_p50.replace)}** of its volume against the standard.` })
@@ -375,7 +377,7 @@ export function overviewAlerts(ov, meta, rules) {
     A.push({ sev: 'r', key: `pickup:${wh}`, text: `${shortName(worst.name)} picks up only ${pct0(worst.sdp)} of ${wh} orders the same day${rest.length ? ` (${rest.join(', ')})` : ''}, and ${n} proposal${n === 1 ? ' adds' : 's add'} ${wh} volume.`, act: `Ask ${courierOf(meta, worst.code)} for a pickup-slot commitment (note ready)` })
   }
   // account quality
-  for (const a of active(ov).filter(x => (x.nov || 0) >= ALLOC_RULES.bigAccountNov && rtoRed(x))) {
+  for (const a of active(ov).filter(x => (x.last_month || 0) >= ALLOC_RULES.bigAccountNov && rtoRed(x))) {
     const red = a.std?.speed_p50?.replace
     const moving = (rules || []).filter(r => r.from_account === a.account_code && ['a', 'c'].includes(r.list)).length
     A.push({ sev: 'r', key: `acct:${a.account_code}:rto`, text: `${a.display} returns ${pct(a.COD_rto_pct)} of COD parcels, against ${pct(a.COD_rto_expected_for_its_mix)} normal for its mix${replaceRed(red) ? `: red on ${pct0(red)} of its volume for delivery time` : ''}.`, act: moving ? `Move part of its parcels (${moving} proposal${moving === 1 ? '' : 's'} ready)` : `Review with ${a.courier}` })
@@ -396,7 +398,7 @@ export function overviewAlerts(ov, meta, rules) {
   const disc = discountNotCredited(ov)
   if (disc.length) {
     const tiers = ov._tiers || {}
-    const pcts = disc.map(d => { const t = tiers[d.courier]?.discountPct; const nov = (ov.account_health || []).find(a => a.account_code === d.code)?.nov || 0; return t ? (t.filter(([v]) => nov >= v).pop()?.[1] ?? null) : null })
+    const pcts = disc.map(d => { const t = tiers[d.courier]?.discountPct; const nov = (ov.account_health || []).find(a => a.account_code === d.code)?.last_month || 0; return t ? (t.filter(([v]) => nov >= v).pop()?.[1] ?? null) : null })
     A.push({ sev: 'w', key: 'discount', text: `${disc.map(d => d.name).join(' and ')} invoices are at the full rate; the volume discounts${pcts.every(p => p != null) ? ` (${pcts.map(p => `${p}%`).join(' and ')})` : ''} are not on them.`, act: 'Check that credit notes come; else raise it' })
   }
   // billed over card / zones not priced
@@ -411,10 +413,10 @@ export function overviewAlerts(ov, meta, rules) {
   const np = [...by.values()].filter(o => o.np > 0)
   if (over.length || np.length) A.push({ sev: 'w', key: 'overcard', text: [over.length ? `${over.map(o => `${o.name} bills ${pct(o.gap)} above the rate card`).join('; ')}` : null, np.length ? `${np.map(o => `${o.name} zone ${o.zones.join(', ')} (${short(o.np)} parcels) has no rate on the card`).join('; ')}` : null].filter(Boolean).join('; ') + '.', act: np.length ? `Invoice audit; get the zone ${np[0].zones.join(', ')} rate` : 'Invoice audit' })
   // contracts ending
-  const pub = meta?.publish_date
+  const asOf = meta?.as_of   // one as-of date for every card
   const ends = (ov.contracts || []).map(c => {
     if (c.days_left != null) return { ...c, d: c.days_left, txt: dayMonYear(c.end) }
-    if (c.end && /^\d{4}-\d{2}$/.test(c.end) && pub) return { ...c, d: daysBetween(pub, `${c.end}-01`), txt: `in ${monYearTxt(c.end)}` }
+    if (c.end && /^\d{4}-\d{2}$/.test(c.end) && asOf) return { ...c, d: daysBetween(asOf, `${c.end}-01`), txt: `in ${monYearTxt(c.end)}` }
     return null
   }).filter(c => c && c.d <= ALLOC_RULES.contractWarnDays).sort((a, b) => (a.days_left == null) - (b.days_left == null) || a.d - b.d)
   if (ends.length) A.push({ sev: 'w', key: 'contracts', text: `${ends.map((c, i) => (i === 0 ? `${c.courier} contract ends ${c.txt}${c.days_left != null ? ` (${c.days_left} days)` : ''}` : `${c.courier} ${c.txt}`)).join('; ')}.`, act: 'Start renewal talks' })

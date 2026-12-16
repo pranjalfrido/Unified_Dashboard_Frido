@@ -14,6 +14,7 @@ import numpy as np, pandas as pd
 from p4_common import (CACHE, OUT, DISC, WH_PINS, WH_CODE, CAP_OF_BAND, CAP_LABEL, cp_name, cp_label, disp, cls, dc, wh_by_pin,
                        CURRENT_RULES, ACTIVE_PINS)
 from p4_common import SLIM, CFG_DIR
+from asof import ACTIVE_SINCE, REC, LAST_M
 from rates import contract_cost, tier_discount_pct
 from prep import in_window
 
@@ -24,11 +25,11 @@ PEAK_DATES = CFGJ.get('peak_dates', [])
 EXCL = ['AMAZON_API_NEW', 'AMAZON_EASYSHIP_SELFSHIP']
 d = pd.read_pickle(SLIM)
 last_ship = d.groupby('account_code').created_ts.max()
-ACTIVE = set(last_ship[last_ship >= pd.Timestamp('2026-11-16')].index)
+ACTIVE = set(last_ship[last_ship >= pd.Timestamp(ACTIVE_SINCE)].index)
 F = in_window(d[d.fwd & d.scope_b2c & d.group.isin(['national', 'hyperlocal', 'heavy'])])
 F = F[F.zone.notna() & F.band.notna()].copy()
 F['wh'] = [wh_by_pin(p, c) for p, c in zip(F.ppin, F.facility)]
-SN = F[F.month.isin(['2026-09', '2026-10', '2026-11'])]
+SN = F[F.month.isin(REC)]
 
 def rule_parcels(r, x=SN):
     pins = set(str(r['drop_pincodes']).split(','))
@@ -36,7 +37,7 @@ def rule_parcels(r, x=SN):
     return x[m]
 
 # ------------------------------------------------------------------ 1. channel exclusion share + contract cost
-nov = d[d.fwd & d.month.eq('2026-11')]
+nov = d[d.fwd & d.month.eq(LAST_M)]
 vol_now = {'Delhivery NDD': int((nov.account_code == 'Delhivery NDD').sum()),
            'test': int(nov.courier_partner.str.lower().str.contains('shadowfax', na=False).sum()), 'SKYE Air': 0}
 net_in = {k: 0.0 for k in vol_now}

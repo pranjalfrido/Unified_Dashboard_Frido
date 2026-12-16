@@ -16,7 +16,7 @@ last_ship = d.groupby('account_code').created_ts.max()
 ACTIVE = set(last_ship[last_ship >= pd.Timestamp(ACTIVE_SINCE)].index)
 F = in_window(d[d.fwd & d.scope_b2c & d.group.isin(['national', 'hyperlocal', 'heavy'])])
 F = F[F.zone.notna() & F.band.notna()]
-REC = ['2026-09', '2026-10', '2026-11']
+from asof import REC  # last 3 full months
 from paths import OUT; os.makedirs(OUT, exist_ok=True)
 
 LOWER = ['rto_pct', 'lost_pct', 'ndr_pct', 'edd_miss_pct', 'speed_p50', 'speed_p90', 'transit_p50', 'transit_p90']

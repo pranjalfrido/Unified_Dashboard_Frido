@@ -84,7 +84,7 @@ for zone in sorted(R.zone.unique()):
 STD = pd.DataFrame(std)
 
 # B-style scorecard + priority
-REC = ['2026-09', '2026-10', '2026-11']
+from asof import REC  # last 3 full months
 rv = R[R.month.isin(REC)].groupby(CELL + ['account_code']).size().rename('shipments_SepNov').reset_index()
 sc = units.merge(rv, on=CELL + ['account_code'], how='left').fillna({'shipments_SepNov': 0})
 sc['share_SepNov'] = sc.shipments_SepNov / sc.groupby(CELL).shipments_SepNov.transform('sum')

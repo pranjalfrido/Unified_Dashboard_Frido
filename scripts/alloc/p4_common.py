@@ -30,20 +30,8 @@ def wh_by_pin(ppin, facility_by_city=None):
 
 
 # ---------------------------------------------------------------- ClickPost account names ("Courier - account")
-CP_COURIER = {  # courier label ClickPost shows before the account name (from courier_partner in the tracking data)
-    'Bluedart_b2c': 'Bluedart', 'Bludart_Air': 'Bluedart', 'Bludart__Air_Etail_COD': 'Bluedart', 'Bluedart': 'Bluedart',
-    'Delhivery NDD': 'Delhivery', 'DELHIVERY SURFACE TIER 2': 'Delhivery', 'Delhivery_heavy': 'Delhivery', 'Delhivery': 'Delhivery',
-    'DELHIVERY EXPRESS TIER 2': 'Delhivery', 'Delhivery_HLD': 'Delhivery HLD',
-    'Elasticrun_sdd&ndd': 'ElasticRun', 'Elasticrun': 'ElasticRun', 'test': 'Shadowfax', 'Shadofax_NDD_Large': 'Shadowfax',
-    'GoSwift Forward': 'Swift', 'Swift_NDD': 'Swift', 'Swift Mobility': 'Swift', 'SKYE Air': 'Skye Air', 'Urbanbolt': 'Urbane Bolt',
-    'Ekart - b2c': 'Ekart Logistics', 'Ekart_SPS': 'Ekart Logistics Large SPS', 'Ekart larg SPS': 'Ekart Logistics Large MPS',
-    'Zippee': 'Zippee HLD', 'Shiprocket-Shopify': 'Shiprocket', 'Wareiq': 'WareIQ',
-    'Safexpress Sudhavadi': 'Safexpress B2B MPS', 'Safeexpress_heavy': 'Safexpress B2B MPS', 'Safeexpress_mobility': 'Safexpress B2B MPS',
-    'Safeexpress_talawade': 'Safexpress B2B MPS', 'Bluedart_b2b_MPS': 'Bluedart B2B MPS', 'mobility bd': 'Bluedart B2B MPS',
-    'Delhivery-Reverse': 'Delhivery Reverse', 'Delhivery Large- Reverse': 'Delhivery Reverse', 'Delhivery Large mOBILITY - Reverse': 'Delhivery Reverse',
-    'Delhivery_RVP_Mobility': 'Delhivery Reverse', 'Bluedart_RVP': 'Bluedart Reverse', 'GoSwift-Reverse': 'Swift Reverse', 'swift_revers': 'Swift Reverse',
-    'Ekart_larg_RVP': 'Ekart Large Reverse', 'Shadofax Reverse Prime Small': 'Shadowfax Reverse', 'Shadofax Reverse Prime large': 'Shadowfax Reverse',
-    'shiproket_RVP': 'Shiprocket Reverse', 'Self Reverse': 'Self Reverse', 'Bluedart Heavy RVP': 'Bluedart MPS Reverse [B2B]'}
+from cfg import ACCOUNTS  # noqa: E402
+CP_COURIER = {k: v['courier'] for k, v in ACCOUNTS.items() if v.get('courier')}  # courier label ClickPost shows before the account name (api/data/alloc/account_map.json)
 
 
 def cp_name(acct):

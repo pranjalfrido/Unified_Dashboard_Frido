@@ -1,6 +1,8 @@
 """Courier allocation: one entry point for the data job (S4).
 
-  python scripts/alloc/run_alloc.py --cache <dir> --out public/alloc --publish-date YYYY-MM-DD
+  python scripts/alloc/run_alloc.py --cache <dir> --out public/alloc --publish-date YYYY-MM-DD --as-of YYYY-MM-DD [--pins]
+
+--as-of is the one date every window comes from (scripts/alloc/asof.py); --pins rebuilds the pincode lookup shards (monthly).
 
 1. enrich the ClickPost base extract (prep.enrich) -> work/enriched.pkl + work/slim_p4.pkl
 2. run the analysis exactly as in discovery: A-C, D, E, F, finalize, pass-4 rules, back-test, extras, rate check, pass-4b/4c
@@ -28,11 +30,14 @@ def main():
     ap.add_argument('--work', default=None, help='scratch folder (default <repo>/.alloc_work)')
     ap.add_argument('--ledger', default=None, help='ledger cube json (default: logistics-cost-data*.json in the cache)')
     ap.add_argument('--data-label', default='', help='free text shown with the data time, e.g. "fixture: ClickPost to 16 Dec"')
+    ap.add_argument('--as-of', required=True, help='the one as-of date (date of the ClickPost extract); all windows derive from it')
+    ap.add_argument('--pins', action='store_true', help='also rebuild the pincode lookup shards (monthly, with the standards)')
     ap.add_argument('--json-only', action='store_true', help='skip steps 1-2 and rebuild the JSON from an existing work folder')
     a = ap.parse_args()
 
     env = dict(os.environ)
     env['ALLOC_CACHE'] = os.path.abspath(a.cache)
+    env['ALLOC_AS_OF'] = a.as_of
     if a.work: env['ALLOC_WORK'] = os.path.abspath(a.work)
     if a.ledger: env['ALLOC_LEDGER'] = os.path.abspath(a.ledger)
     env.setdefault('PYTHONIOENCODING', 'utf-8')
@@ -55,7 +60,7 @@ def main():
                       f"d[{SLIM_COLS!r}].to_pickle(paths.SLIM); print(len(d))".replace('from prep', f"import sys; sys.path.insert(0, {HERE!r}); from prep"))
         for s in STEPS: run(s)
     import build_json  # noqa: E402
-    build_json.build(out_dir=os.path.abspath(a.out), publish_date=a.publish_date, data_label=a.data_label)
+    build_json.build(out_dir=os.path.abspath(a.out), publish_date=a.publish_date, data_label=a.data_label, pins=a.pins)
 
 
 if __name__ == '__main__':

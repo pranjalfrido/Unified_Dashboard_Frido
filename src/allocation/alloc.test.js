@@ -93,8 +93,11 @@ describe.runIf(have)('page config on the committed fixture', () => {
     expect(ov.tiles.week1.rules).toBe(2)
   })
   it('rate cause wording', () => {
-    expect(rateCause({ gap_pct: 0.099, causes: [{ cause: 'matches the card BEFORE the volume discount (discount not in the invoice line)', n: 9 }], courier: 'Shadowfax', nov: 12000 }, { Shadowfax: { discountPct: [[10000, 5], [15000, 10]] } }))
-      .toBe('Invoice is at the full rate; the 5% volume discount is not on it')
+    expect(rateCause({ gap_pct: 0.099, causes: [{ cause: 'matches the card BEFORE the volume discount (discount not in the invoice line)', n: 9 }], courier: 'Shadowfax', last_month: 12000 }, { Shadowfax: { discountPct: [[10000, 5], [15000, 10]] } }))
+      .toBe('Invoice is at the full rate; the 5% volume discount is not on it: send to invoice audit')
+    // anything more than 5% above the card gets the invoice-audit wording (Delhivery Heavy +11.4%)
+    expect(rateCause({ gap_pct: 0.114, causes: [{ cause: 'freight matches; surcharge / COD / add-on differs', n: 40 }] })).toBe('Billed above the card: send to invoice audit')
+    expect(rateCause({ gap_pct: 0.046, causes: [{ cause: 'freight matches; surcharge / COD / add-on differs', n: 40 }] })).toBe('Surcharges billed above the card')
     expect(rateCause({ gap_pct: -0.004, not_priced_n: 21000, not_priced_zones: ['D'], causes: [] })).toBe('Zone D is billed but has no rate on the card')
   })
 })

@@ -29,7 +29,7 @@ MIN_PIN = MIN['pincode']
 PRACT = {'COD': 0.03, 'Prepaid': 0.01}   # practical RTO gap for a pincode problem (plus O/E >= 1.25)
 DELAY_GAP = 0.5                          # extra days per delivery (AWB -> delivered) for a delay problem
 FAR_SHARE, FAR_HARM, NEAR_MIN = 0.30, 0.50, 30
-REC = ['2026-09', '2026-10', '2026-11']
+from asof import REC  # last 3 full months
 
 # expected per shipment
 R = F[F.resolved]

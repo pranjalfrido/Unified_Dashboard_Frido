@@ -21,6 +21,7 @@ import os, sys
 from p4_common import SLIM
 from prep import in_window
 from cfg import PICKUP_ALERT
+from asof import ACTIVE_SINCE
 
 P = pd.read_csv(OUT + 'B_recommended_priority_with_cost.csv')
 RK = {tuple(r['key']): r for r in pickle.load(open(OUT + 'B_ranked_all.pkl', 'rb'))}
@@ -30,12 +31,12 @@ SDP = pd.read_csv(OUT + 'C_same_day_pickup_by_facility_account.csv')
 STD = pd.read_csv(OUT + 'C_standards_by_pay_zone_band.csv')
 d = pd.read_pickle(SLIM)
 last_ship = d.groupby('account_code').created_ts.max()
-ACTIVE = set(last_ship[last_ship >= pd.Timestamp('2026-11-16')].index)
+ACTIVE = set(last_ship[last_ship >= pd.Timestamp(ACTIVE_SINCE)].index)
 F = in_window(d[d.fwd & d.scope_b2c & d.group.isin(['national', 'hyperlocal', 'heavy'])])
 F = F[F.zone.notna() & F.band.notna()].copy()
 F['wh'] = [wh_by_pin(p, c) for p, c in zip(F.ppin, F.facility)]
 F['cap'] = F.band.map(CAP_OF_BAND)
-REC = ['2026-09', '2026-10', '2026-11']
+from asof import REC  # last 3 full months
 
 # ------------------------------------------------------------------ pincode universe per warehouse x zone (12 months)
 pz = F.groupby(['facility', 'pin', 'zone']).size().rename('n').reset_index()

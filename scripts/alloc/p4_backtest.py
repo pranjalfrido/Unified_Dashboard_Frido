@@ -11,21 +11,22 @@
 import numpy as np, pandas as pd
 from p4_common import CACHE, OUT, CURRENT_RULES, wh_by_pin, cp_name, disp, ACTIVE_PINS, DISC, SLIM
 import os
+from asof import AS_OF, ACTIVE_SINCE, REC, REC_START, REC_LABEL, WIN_START, WIN_END_EXCL, CUR_M
 
 d = pd.read_pickle(SLIM)
 f = d[d.fwd].copy()
 f['wh'] = [wh_by_pin(p, c) for p, c in zip(f.ppin, f.facility)]
 last_ship = d.groupby('account_code').created_ts.max()
-ACTIVE = set(last_ship[last_ship >= pd.Timestamp('2026-11-16')].index)
+ACTIVE = set(last_ship[last_ship >= pd.Timestamp(ACTIVE_SINCE)].index)
 
 # ------------------------------------------------------------------ 1. warehouse map differences (12 months)
-W = f[(f.created_ts >= '2025-12-01') & (f.created_ts < '2026-12-01')]
+W = f[(f.created_ts >= WIN_START) & (f.created_ts < WIN_END_EXCL)]
 x = W.groupby(['facility', 'wh']).agg(awbs=('awb', 'size'), first=('created_ts', 'min'), last=('created_ts', 'max'),
                                       pickup_pincodes=('ppin', lambda s: ','.join(s.value_counts().index[:8]))).reset_index()
 x['differs'] = x.facility != x.wh
 x.rename(columns={'facility': 'warehouse_by_pickup_city (old)', 'wh': 'warehouse_by_pickup_pincode (new)'}).to_csv(OUT + 'R2_warehouse_map_differences.csv', index=False)
 p122 = f[f.ppin == '122001']
-pin122 = {'awbs_12m': int((W.ppin == '122001').sum()), 'awbs_SepNov': int(p122[p122.month.isin(['2026-09', '2026-10', '2026-11'])].shape[0]),
+pin122 = {'awbs_12m': int((W.ppin == '122001').sum()), 'awbs_SepNov': int(p122[p122.month.isin(REC)].shape[0]),
           'last_awb': str(p122.created_ts.max()), 'awbs_after_2026-09-03': int((p122.created_ts > '2026-09-04').sum()),
           'first_awb_122503': str(f[f.ppin == '122503'].created_ts.min())}
 inactive_pins = f[~f.ppin.isin(ACTIVE_PINS)].groupby('ppin').agg(awbs=('awb', 'size'), last=('created_ts', 'max'), wh=('wh', 'first')).sort_values('awbs', ascending=False)
@@ -52,14 +53,14 @@ def members(rule, basis, x):
     return m & x.pin.str[:3].isin(pref)
 
 ORDER = ['2?', '3', '4', '5', '8']
-periods = {'Sep-Nov 2026': (pd.Timestamp('2026-09-01'), pd.Timestamp('2026-12-01'))}
+periods = {REC_LABEL: (REC_START, WIN_END_EXCL)}
 rows, summ = [], []
 for basis in ['visible', 'extended']:
     for pname, (a, b) in list(periods.items()) + [('since last update', (None, None))]:
         for o in ORDER:
             rule = R[o]
             if pname == 'since last update':
-                a, b = pd.Timestamp(rule['updated'][:10]), pd.Timestamp('2026-12-16')
+                a, b = pd.Timestamp(rule['updated'][:10]), AS_OF
             x = f[(f.created_ts >= a) & (f.created_ts < b)]
             m = members(rule, basis, x)
             # first match wins: drop AWBs that an EARLIER visible rule (same basis) already takes (#3 has no readable list -> SKYE Air AWBs)
@@ -87,7 +88,7 @@ for basis in ['visible', 'extended']:
                              'display': disp(acct), 'role_in_rule': role, 'account_active': acct in ACTIVE, 'awbs': int(k), 'share': k / n})
 S = pd.DataFrame(summ); D = pd.DataFrame(rows)
 # outside any visible rule (Sep-Nov)
-x = f[(f.created_ts >= '2026-09-01') & (f.created_ts < '2026-12-01')]
+x = f[(f.created_ts >= REC_START) & (f.created_ts < WIN_END_EXCL)]
 anym = pd.Series(False, index=x.index)
 for o in ORDER: anym |= members(R[o], 'extended', x)
 anym |= x.ppin.isin(R['3']['pickup_pincodes']) & x.account_code.eq('SKYE Air')
@@ -98,7 +99,7 @@ outside = {'forward_awbs_SepNov': len(x), 'in_a_visible_rule_extended': int(anym
 mon = []
 for o in ['4', '5', '2?']:
     rule = R[o]
-    for mth in ['2026-09', '2026-10', '2026-11', '2026-12']:
+    for mth in REC + [CUR_M]:
         x = f[f.month.eq(mth)]
         m = members(rule, 'extended', x)
         for o2 in ORDER[:ORDER.index(o)]: m &= ~members(R[o2], 'extended', x)
