@@ -225,8 +225,8 @@ async function permissionGate(request, pathname, userId, token, access) {
   let body = null
   if (request.method === 'POST' && BODY_ROUTES.includes(pathname.replace(/\/+$/, ''))) {
     try { if (Number(request.headers.get('content-length') || 0) < 1_000_000) body = await request.clone().json() } catch { body = null }
-  } else if (request.method === 'GET' && BODY_ROUTES.includes(pathname.replace(/\/+$/, ''))) {
-    // GET on these routes: only mode (MODE_RULES) can come from the query string, e.g. /api/inventory?mode=history.
+  } else if (request.method === 'GET' && pathname.replace(/\/+$/, '') === '/api/inventory') {
+    // GET /api/inventory only: mode (MODE_RULES) comes from the query string, e.g. ?mode=history. Every other GET keeps body null.
     const mode = new URL(request.url).searchParams.get('mode')
     body = mode ? { mode } : null
   }

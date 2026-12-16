@@ -125,7 +125,7 @@ T('a person with any permission can call /api/alerts', (await run(user(['custome
 
 // Historical inventory (/api/inventory with mode: 'history', POST body or GET query): admin only, in the middleware (MODE_RULES) and in the
 // route itself (api/_inventoryHistory.js), so neither log mode nor the NavAI secret opens it.
-{ const inv = user(['inventory']), invDetail = user(['inventory:detail'])
+{ const inv = user(['inventory']), invDetail = user(['inventory:detail']), noInvUser = user(['sales'])
   const call = (id, body, mode = 'enforce', headers = {}) => run(id, '/api/inventory', 'POST', mode, { 'content-type': 'application/json', ...headers }, body)
   const get = (id, qs, mode = 'enforce') => run(id, '/api/inventory?' + qs, 'GET', mode)
   T('history: inventory user -> 403 (enforce)', (await call(inv, { mode: 'history', kind: 'trend' }))?.status === 403)
@@ -134,6 +134,11 @@ T('a person with any permission can call /api/alerts', (await run(user(['custome
   T('history GET: inventory:detail user -> 403 (enforce)', (await get(invDetail, 'mode=history&kind=date&date=2026-12-01'))?.status === 403)
   T('history GET: inventory user in log mode logs #history', (await get(inv, 'mode=history', 'log')) === undefined && logs.some(x => x.includes('would-deny') && x.includes('route=/api/inventory#history')))
   T('history GET: admin passes', (await get(admin, 'mode=history&kind=trend')) === undefined)
+  // Built-in object keys as mode must fall through to the normal inventory rule (no throw, same as main).
+  for (const m of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+    T(`mode=${m}: inventory user passes (POST + GET)`, (await call(inv, { mode: m })) === undefined && (await get(inv, 'mode=' + m)) === undefined)
+    T(`mode=${m}: user without inventory -> 403 (POST + GET)`, (await call(noInvUser, { mode: m }))?.status === 403 && (await get(noInvUser, 'mode=' + m))?.status === 403)
+  }
   T('inventory GET without mode: inventory user passes the middleware (route answers 405, as before)', (await get(inv, 'x=1')) === undefined)
   T('history: inventory user passes in log mode and logs #history', (await call(inv, { mode: 'history' }, 'log')) === undefined && logs.some(x => x.includes('would-deny') && x.includes('route=/api/inventory#history') && x.includes('need=admin')))
   T('history: admin passes', (await call(admin, { mode: 'history', kind: 'product', ms: 'X' })) === undefined)

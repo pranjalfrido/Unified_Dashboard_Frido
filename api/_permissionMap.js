@@ -78,14 +78,15 @@ export const BQ_ADS_MONTHLY = [ ADS ]
 // Routes whose POST body decides the requirement (middleware reads the body for these).
 export const BODY_ROUTES = ['/api/logistics-cost', '/api/bq', '/api/product-cost', '/api/inventory']
 
-// POST bodies on these routes decide the requirement (middleware reads body.action).
-// POST bodies on these routes decide the requirement (middleware reads body.mode). Historical inventory
-// (mode: 'history', reads production.inventory_daily_page) is admin only; the route checks the same itself, so the NavAI
-// secret (which passes the middleware for /api/inventory) cannot read it either.
+// POST bodies (and for GET /api/inventory, ?mode=) on these routes decide the requirement (middleware reads body.mode).
+// Historical inventory (mode: 'history', reads production.inventory_daily_page) is admin only; the route checks the same
+// itself, so the NavAI secret (which passes the middleware for /api/inventory) cannot read it either. Looked up by own key
+// only, so modes like 'constructor' or '__proto__' fall through to the route's normal rule.
 export const MODE_RULES = {
   inventory: { history: [ 'admin' ] },
 }
 
+// POST bodies on these routes decide the requirement (middleware reads body.action).
 export const ACTION_RULES = {
   'logistics-cost': { fileClaim: [ 'admin' ], updateClaim: [ 'admin' ], invalidate: [ 'admin' ] },
 }
@@ -141,8 +142,8 @@ export function requirementFor(pathname, method = 'GET', body = null) {
       const specs = pcSpecsFor(body)
       return { specs, label: `${path}#${(body && body.source) || 'domestic'}${body && body.action ? `:${body.action}` : ''}` }
     }
-    // mode comes from the POST body, or for GET from the query string (middleware passes { mode } for BODY_ROUTES).
-    const mode = (method === 'POST' || method === 'GET') && body && typeof body.mode === 'string' ? MODE_RULES[name]?.[body.mode] : null
+    // mode comes from the POST body, or for GET /api/inventory from the query string (middleware passes { mode }).
+    const mode = (method === 'POST' || method === 'GET') && body && typeof body.mode === 'string' && Object.hasOwn(MODE_RULES, name) && Object.hasOwn(MODE_RULES[name], body.mode) ? MODE_RULES[name][body.mode] : null
     if (mode) return { specs: mode, label: `${path}#${body.mode}` }
     const act = method === 'POST' && body && typeof body.action === 'string' ? ACTION_RULES[name]?.[body.action] : null
     return act ? { specs: act, label: `${path}#${body.action}` } : { specs: rule[1], label: path }
