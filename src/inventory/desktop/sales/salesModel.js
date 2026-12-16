@@ -2,6 +2,16 @@
 // Input = the sales rows the page already loaded (rawRows: sku, category, subCategory, nearestWH, location, qty, rev, ...) and the Health feed's
 // per-SKU x location stock. "Local" is today's fill-rate rule (Mumbai and Pune count as one cluster), so the headline equals the Fill rate tile.
 
+import { fmtDay } from '../shared/ivFormat.js'
+
+// "5 – 11 Dec" / "28 Nov – 4 Dec"
+export const rangeLabel = (s, e) => {
+  if (!s || !e) return ''
+  if (s === e) return fmtDay(s)
+  const [, ms, ds] = s.split('-'), [, me] = e.split('-')
+  return ms === me ? `${Number(ds)} – ${fmtDay(e)}` : `${fmtDay(s)} – ${fmtDay(e)}`
+}
+
 export const LOC_ORDER = ['PNQ', 'MUM', 'GGN', 'BLR', 'HYD', 'KOL', 'CHN']
 const CLUSTER = { PNQ: ['PNQ', 'MUM'], MUM: ['PNQ', 'MUM'] }
 export const clusterOf = c => CLUSTER[c] || [c]
@@ -20,11 +30,11 @@ export function healthIndex(health) {
   return m
 }
 
-// What the nearest warehouse (its cluster) held of this SKU: 'ready' (RTD), 'raw' (stock but no RTD) or 'none'.
+// What the nearest warehouse itself held of this SKU: 'ready' (RTD), 'raw' (stock but no RTD) or 'none'. (The Pune / Mumbai cluster only widens
+// what counts as local, as in today's fill rate; the stock check is against the warehouse that is nearest.)
 export function stockClass(idx, sku, nearest, minReady = 1) {
-  const byLoc = idx.get(sku)
-  let rtd = 0, tot = 0
-  if (byLoc) for (const loc of clusterOf(nearest)) { const e = byLoc.get(loc); if (e) { rtd += e.rtd; tot += e.tot } }
+  const e = idx.get(sku)?.get(nearest)
+  const rtd = e ? e.rtd : 0, tot = e ? e.tot : 0
   return rtd >= minReady ? 'ready' : tot > 0 ? 'raw' : 'none'
 }
 
@@ -120,7 +130,7 @@ export function flowLists(f, m) {
 
 // Biggest two-way swap between warehouses: min(units region A got from B, units region B got from A), excluding the Pune/Mumbai cluster.
 export function biggestSwap(f, m) {
-  const codes = [...f.regions.keys()]
+  const codes = colOrder(f).filter(c => f.regions.has(c))
   let best = null
   for (let i = 0; i < codes.length; i++) for (let j = i + 1; j < codes.length; j++) {
     const a = codes[i], b = codes[j]
@@ -138,6 +148,30 @@ export function splitMovers(rows, metric, floor) {
   const shown = [], hidden = []
   for (const r of rows || []) (Math.max(r.lastVal || 0, r.compareVal || 0) >= floor ? shown : hidden).push(r)
   return { shown, hidden }
+}
+
+// Previous period of the same length, computed from the rows already loaded (the server only sends it for ranges outside the saved file).
+// Same rule as api/sales-allocation.js: the N days immediately before the range. Returns null when the earlier days are not in the loaded rows.
+export function previousPeriodFromRows(rows, filters, start, end, dataStart) {
+  if (!rows?.length || !start || !end) return null
+  const days = Math.round((new Date(end + 'T00:00:00Z') - new Date(start + 'T00:00:00Z')) / 86400000) + 1
+  const pEnd = addDays(start, -1), pStart = addDays(start, -days)
+  if (dataStart && pStart < dataStart) return null
+  const has = a => a?.length > 0
+  let pu = 0, pr = 0, cu = 0, cr = 0
+  for (const r of rows) {
+    if (r.date > end || r.date < pStart) continue
+    if (has(filters.category) && !filters.category.includes(r.category)) continue
+    if (has(filters.subCategory) && !filters.subCategory.includes(r.subCategory)) continue
+    if (has(filters.sku) && !filters.sku.includes(r.sku)) continue
+    if (has(filters.channel) && !filters.channel.includes(r.channel) && !filters.channel.includes(r.channel2)) continue
+    if (has(filters.salesType) && !filters.salesType.includes(r.salesType)) continue
+    if (has(filters.facility) && !filters.facility.includes(r.facility)) continue
+    if (has(filters.region) && !filters.region.includes(r.region)) continue
+    if (r.date <= pEnd) { pu += r.qty; pr += r.rev } else if (r.date >= start) { cu += r.qty; cr += r.rev }
+  }
+  if (!(pu > 0)) return null
+  return { range: { start: pStart, end: pEnd }, totalUnits: Math.round(pu), totalRevenue: Math.round(pr), unitsChangePct: (cu - pu) / pu * 100, revenueChangePct: pr > 0 ? (cr - pr) / pr * 100 : null, fromRows: true }
 }
 
 // Column labels for the Product matrix + "part" marks for a partial first / last week (or month) inside the chosen range.
