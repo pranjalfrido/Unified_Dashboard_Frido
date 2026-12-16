@@ -48,8 +48,8 @@ export function buildNavModel(d) {
       it.href = pathForNav('inventory', first)
       it.onSelect = () => { go.setPage('inventory'); go.setInvTab(first) }
       it.subs = [
-        ...(health ? [sub('health', 'Health & Overview', pathForNav('inventory', 'health'), page === 'inventory' && invTab === 'health', () => { go.setPage('inventory'); go.setInvTab('health') })] : []),
-        ...(sales ? [sub('sales', 'Sales & Allocation', pathForNav('inventory', 'sales'), page === 'inventory' && invTab === 'sales', () => { go.setPage('inventory'); go.setInvTab('sales') })] : []),
+        ...(health ? [sub('health', 'Health', pathForNav('inventory', 'health'), page === 'inventory' && invTab === 'health', () => { go.setPage('inventory'); go.setInvTab('health') })] : []),
+        ...(sales ? [sub('sales', 'Sales & allocation', pathForNav('inventory', 'sales'), page === 'inventory' && invTab === 'sales', () => { go.setPage('inventory'); go.setInvTab('sales') })] : []),
         ...(inward ? [sub('inward', 'Inward', pathForNav('inventory', 'inward'), page === 'inventory' && invTab === 'inward', () => { go.setPage('inventory'); go.setInvTab('inward') })] : []),
       ]
     }

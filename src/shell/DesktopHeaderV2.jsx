@@ -27,7 +27,7 @@ const CSS = `
 const STALE_MS = 7 * 60 * 60 * 1000
 
 // Optional slots (Product Cost): crumb before the title, badge after it, status in place of the live line, right in place of the "vs" box.
-export default function DesktopHeaderV2({ title, asOf, prev, onRefresh, loading, datePicker, bell, crumb = null, badge = null, status = null, right = null }) {
+export default function DesktopHeaderV2({ title, asOf, prev, onRefresh, loading, datePicker, bell, crumb = null, badge = null, status = null, right = null, noDate = false }) {
   const [now] = useState(() => Date.now())
   const old = asOf ? now - new Date(asOf).getTime() > STALE_MS : false
   return (
@@ -35,10 +35,10 @@ export default function DesktopHeaderV2({ title, asOf, prev, onRefresh, loading,
       <style>{CSS}</style>
       <div className="tt">{crumb && <span className="crumb">{crumb}</span>}<h1>{title}</h1>{badge}{status ? <span className="lv"><i />{status}</span> : <span className={`lv${old ? ' old' : ''}`} title="When the data on this page was last built"><i />{asOf ? `Live · updated ${fmtUpdated(asOf)}` : 'Live'}</span>}</div>
       <span className="sp" />
-      <div className="dctl">
+      {!noDate && <div className="dctl">
         <div className="l">{datePicker}</div>
         {right || (prev && <div className="r" title="The comparison period every change arrow on this page uses">vs <b>{fmtDateRangeHuman(prev.start, prev.end, { withYear: false })}</b></div>)}
-      </div>
+      </div>}
       {onRefresh && <button type="button" className={`sq${loading ? ' spin' : ''}`} onClick={onRefresh} disabled={loading} aria-label="Refresh data" title="Refresh">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>}

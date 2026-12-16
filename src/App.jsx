@@ -21173,6 +21173,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   })
   const [csRefresh, setCsRefresh] = useState(0)
   const [custStatus, setCustStatus] = useState({}) // Customer page -> new header: { loading, at }
+  const [invStatus, setInvStatus] = useState(null) // Inventory page -> new header: { text, loading, refresh }
   const [csStatus, setCsStatus] = useState({}) // Support page -> new header: { loading, vs }
   // Export list + download function registered by the Customer Support page for the top bar's Export menu.
   const [csExport, setCsExport] = useState(null)
@@ -22199,6 +22200,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const pcHeaderV2 = newShell && page === 'pnl' && pnlActiveTab === 'product-cost'
   const costHeaderV2 = newShell && (page === 'logistics-cost' || page === 'courier-allocation' || page === 'cn-received')
   const custHeaderV2 = newShell && (page === 'customer' || page === 'customer-support')
+  const invHeaderV2 = newShell && page === 'inventory'
   const showDesktopHeader = newShell && (page === 'overview' || page === 'sales' || page === 'ads' || page === 'pnl' || page === 'logistics' || costHeaderV2)
 
   const onRefreshMain = () =>  { resetCogsFailures(); const { start, end, category, subCategory, sku, subChannel, voucher, region, tier, state, city, country } = filters; const e = {}; if (category?.length) e.category = category.join(','); if (subCategory?.length) e.subCategory = subCategory.join(','); if (sku?.length) e.sku = sku.join(','); if (subChannel) e.subChannel = subChannel; if (voucher) e.voucher = voucher; if (region?.length) e.region = region.join(','); if (tier?.length) e.tier = tier.join(','); if (state?.length) e.state = state.join(','); if (city) e.city = city; if (country) e.country = country; fetchData(start, end, e, false, true) }
@@ -22208,7 +22210,10 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       {newShell ? <DesktopSidebar groups={navGroups} icons={NAV_ICONS} width={sbPrefs.width} rail={sbPrefs.rail} setWidth={sbPrefs.setWidth} resetWidth={sbPrefs.resetWidth} toggleRail={sbPrefs.toggleRail} brand={<BrandMark size={32} />} profile={{ name: profile?.name, avatar_url: profile?.avatar_url, email: session?.user?.email, is_admin: !!profile?.is_admin }} onProfile={() => setPage('profile')} onFeedback={() => fbk.open()} onSignOut={onSignOut} onUseOldLayout={() => writeNewLayout(session?.user?.id, false)} /> : <Sidebar page={page} setPage={setPage} invTab={invTab} setInvTab={setInvTab} allowedTabs={allowedTabs} profile={profile} theme={theme} setTheme={setTheme}
         pnlSub={page === 'pnl' ? pnlActiveTab : null} canProductCost={canProductCost} onPnlSub={id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab)} />}
       <div className="app-main">
-        {custHeaderV2 ? (
+        {invHeaderV2 ? (
+          <DesktopHeaderV2 title="Inventory" noDate status={invStatus?.text || 'Inventory'} onRefresh={invStatus?.refresh} loading={!!invStatus?.loading}
+            bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
+        ) : custHeaderV2 ? (
           <DesktopHeaderV2 title="Customer"
             badge={<CustomerSwitch page={page} onGo={setPage} hasIntel={!allowedTabs || allowedTabs.includes('customer')} hasSupport={!allowedTabs || allowedTabs.includes('customer:support')} />}
             status={page === 'customer' ? intelStatusText(filters.end, custStatus.at, custStatus.file) : SUPPORT_STATUS_TEXT}
@@ -22319,7 +22324,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           )}
           {page === 'inventory' && hasInventoryAccess(allowedTabs) && (
             <div className="page-scroll" style={{ padding: 0 }}>
-              <InventoryPage onTopbarDateControl={setInventoryDateControl} tab={invTab} setTab={setInvTab} allowedTabs={allowedTabs} preset={invPreset} />
+              <InventoryPage onTopbarDateControl={setInventoryDateControl} tab={invTab} setTab={setInvTab} allowedTabs={allowedTabs} preset={invPreset} v2={newShell} onStatus={setInvStatus} />
             </div>
           )}
           {page === 'customer' && (!allowedTabs || allowedTabs.includes('customer')) && (
