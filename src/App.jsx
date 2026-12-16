@@ -156,7 +156,7 @@ import { loadDataFile } from './dataCache.js'
 import { paceApplies, prevMonthOf } from './overview/desktop/paceData.js'
 import { todayIST } from './overview/desktop/salesTrendData.js'
 import { prefetchLastMonth } from './overview/desktop/useLastMonth.js'
-import { loadView } from './apiViews.js'
+import { loadView, loadViewMeta } from './apiViews.js'
 import { startPreload } from './preload.js'
 
 // ── Logistics Page ────────────────────────────────────────────
@@ -17832,7 +17832,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
   const [custError, setCustError] = useState(null)
   const [loading, setLoading] = useState(false)
   const [loadedAt, setLoadedAt] = useState(null)
-  useEffect(() => { if (onStatus) onStatus({ loading, at: loadedAt }) }, [onStatus, loading, loadedAt])
+  useEffect(() => { if (onStatus) onStatus({ loading, at: loadedAt?.t ?? null, file: !!loadedAt?.file }) }, [onStatus, loading, loadedAt])
   const [crossFilter, setCrossFilter] = useState('Category')
   const [granularity, setGranularity] = useState('daily')
   const [spendGranularity, setSpendGranularity] = useState('daily')
@@ -17874,13 +17874,15 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
     setLoading(true)
     setCustError(null)
     // The hourly pre-built answer (public/customer-data.json) when it holds exactly this range, else the route, as before.
-    loadView('customer', { start: filters.start, end: filters.end })
+    let fileAsOf = null // set when the answer came from the prebuilt file
+    loadViewMeta('customer', { start: filters.start, end: filters.end })
+      .then(m => { fileAsOf = m ? m.asOf : null; return m ? m.view : null })
       .then(v => v || authFetch(`${API}/api/customer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ start: filters.start, end: filters.end }),
       }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() }))
-      .then(d => { setCustData(d); setCustRange({ start: filters.start, end: filters.end }); setLoadedAt(Date.now()); setLoading(false) })
+      .then(d => { setCustData(d); setCustRange({ start: filters.start, end: filters.end }); setLoadedAt({ t: fileAsOf ? new Date(fileAsOf).getTime() : Date.now(), file: !!fileAsOf }); setLoading(false) })
       .catch(e => { setCustError(e.message); setLoading(false) })
   }, [custFetchKey])
 
@@ -22209,7 +22211,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         {custHeaderV2 ? (
           <DesktopHeaderV2 title="Customer"
             badge={<CustomerSwitch page={page} onGo={setPage} hasIntel={!allowedTabs || allowedTabs.includes('customer')} hasSupport={!allowedTabs || allowedTabs.includes('customer:support')} />}
-            status={page === 'customer' ? intelStatusText(filters.end, custStatus.at) : SUPPORT_STATUS_TEXT}
+            status={page === 'customer' ? intelStatusText(filters.end, custStatus.at, custStatus.file) : SUPPORT_STATUS_TEXT}
             prev={page === 'customer' ? prevRange(filters.start, filters.end) : null} right={page === 'customer-support' && csStatus.vs ? <div className="r" title="What every change arrow on this page compares with">vs <b>{csStatus.vs}</b></div> : page === 'customer-support' ? <span /> : null}
             onRefresh={() => (page === 'customer' ? setCustRefresh(t => t + 1) : setCsRefresh(t => t + 1))} loading={page === 'customer' ? !!custStatus.loading : !!csStatus.loading}
             datePicker={page === 'customer' ? <DateRangePicker filters={filters} setFilters={setFilters} humanLabel /> : csRange ? <DateRangePicker filters={csRange} setFilters={setCsRange} humanLabel /> : null}

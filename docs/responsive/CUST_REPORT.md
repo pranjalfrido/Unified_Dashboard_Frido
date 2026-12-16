@@ -297,3 +297,10 @@ Repeat revenue change in points, leaderboard 12 per group, "Calls answered (over
 1. Support Weekly/Monthly "vs" box could not be seen on real periods here (cache holds one day); please look at it on a live run.
 2. The Spend/Sales callout compares the second half of the range with the first, from the half's first day (not a detected change day). Fine, or do you want a stricter rule?
 3. The header time is when the browser loaded the data, not when the hourly file was built (the data has no build time). OK?
+
+---
+
+# Round 3 (16 Dec 2026)
+- **Header time:** Intelligence now reads "Orders to 11 Dec · refreshed 10:52 am" when the answer comes from `public/customer-data.json` (the file's asOf), and "Orders to 11 Dec · loaded 12:00 pm" when it comes from the live route (load time). `apiViews.js` gained `pickView` / `loadViewMeta` (additive; `loadView` behaves as before). Tested both ways: 3 vitest cases (file hit, other range or file over 3 h old, no time) and in the browser (file blocked → one `/api/customer` call and "loaded"; file used → no call and "refreshed").
+- **Release notes:** follow-ups added (one change for phone + desktop + NavAI: cohort rule and "lifetime revenue" rename, with the NavAI canary-redeploy reminder; live checks on the preview deploy).
+- **Checks:** vitest, eslint on touched files, build; mobile guard not re-run (no visual change; the only shared file touched is `apiViews.js`, additive).

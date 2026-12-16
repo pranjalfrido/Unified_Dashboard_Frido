@@ -74,3 +74,8 @@ Sales page downloads 32.5 MB instead of 42.2 MB on load (7 → 5 calls), no dupl
 ### Follow-up: "lifetime revenue" wording (16 Dec 2026)
 
 The Customer watchlist rule text in `src/customer/customerRules.js` still says "lifetime revenue" (the number is the revenue in the last 12 months). That file is shared by the phone view and NavAI, so rename it in both together in one change; it is deliberately not changed in the desktop revamp.
+
+### Follow-ups for Customer (16 Dec 2026), not built yet
+
+1. **One consistency change across phone, desktop and NavAI** (do together, in one PR): (a) apply the cohort-completeness rule to the phone view and NavAI: a cohort is complete when its M1 month has ended on or before the end date (`latestCohortM1` default in `src/customer/customerRules.js`, plus the same logic in the connector under `frido-data-connector/lib/`, the wording in `PULSE_PLAYBOOK.md` / `PULSE_METRICS.md` (knowledge and `docs/`), and `docs/pulse_test_set.csv`); (b) rename "lifetime revenue" in `customerRules.js` to "revenue in the last 12 months". **NavAI needs a canary redeploy by Suraj after merge** (merging to `main` does not redeploy the connector; Cloud Run changes only by a manual `gcloud` deploy). Today only the desktop new layout uses the new cohort rule (`m1EndRule`), so phone and desktop differ on a range that ends on the last day of a month.
+2. **Live checks on the preview deploy** (not testable locally, which has cached data only): Support Weekly and Monthly "vs" box in the header; Support "Last 3 months" Detailed KPIs; the live Intelligence route (a range that is not in `public/customer-data.json`: header should say "loaded <time>", and "refreshed <time>" when the prebuilt file is used).

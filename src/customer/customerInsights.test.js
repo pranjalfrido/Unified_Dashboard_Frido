@@ -5,6 +5,8 @@ import { makeDedupe as supDedupe, SUPPORT_INSIGHT_RULES } from './supportInsight
 import { insightsFor } from './intel/intelInsights.js'
 import { dayStatus, prevPeriod, cohortModel } from './intel/intelModel.js'
 import { cohortM1Ended } from './customerRules.js'
+import { pickView, viewKey } from '../apiViews.js'
+import { intelStatusText } from './frame/CustomerFrameV2.jsx'
 import { supportStands } from './support/supportInsights.js'
 
 // The prebuilt file (public/customer-data.json) carries the 1-11 Dec 2026 view the page opens on.
@@ -15,6 +17,22 @@ const ctxFor = today => {
   return { data, k: data.kpis, p: data.prevKpis, start, end, prev: prevPeriod(start, end), partial: dayStatus(data, end, today), payback: 9.2, paybackLabel: '35% margin' }
 }
 const TABS = ['overview', 'trends', 'cohort', 'purchase', 'rfm', 'spend']
+
+describe('Customer header time', () => {
+  const body = { start: '2026-12-01', end: '2026-12-11' }
+  it('file path: the answer carries the file asOf and the header says "refreshed"', () => {
+    const hit = pickView(file, body, new Date(file.asOf).getTime() + 60 * 60 * 1000)
+    expect(hit.asOf).toBe(file.asOf) // 2026-12-12T05:22:08Z
+    expect(intelStatusText('2026-12-11', hit.asOf, true)).toBe('Orders to 11 Dec · refreshed 10:52 am')
+  })
+  it('live path: no file hit (other range or file over 3 h old) -> the header says "loaded"', () => {
+    expect(pickView(file, { start: '2026-10-01', end: '2026-10-05' }, new Date(file.asOf).getTime())).toBeNull()
+    expect(pickView(file, body, new Date(file.asOf).getTime() + 4 * 60 * 60 * 1000)).toBeNull()
+    expect(viewKey(body)).toBe(viewKey({ end: '2026-12-11', start: '2026-12-01' }))
+    expect(intelStatusText('2026-12-11', new Date('2026-12-12T06:30:00Z').getTime(), false)).toBe('Orders to 11 Dec · loaded 12:00 pm')
+  })
+  it('no time yet: only the date', () => { expect(intelStatusText('2026-12-11', null)).toBe('Orders to 11 Dec') })
+})
 
 describe('customer intelligence insights', () => {
   it('every tab yields at most the line cap, with no ISO dates or month codes', () => {

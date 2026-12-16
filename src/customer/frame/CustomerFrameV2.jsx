@@ -23,8 +23,9 @@ export function CustomerSwitch({ page, onGo, hasIntel = true, hasSupport = true 
 }
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-// "Orders to 14 Dec · 10:56 am" for Intelligence (the date is the end of the loaded range, the time is when the data was built).
-export function intelStatusText(endIso, asOf) {
+// "Orders to 14 Dec · refreshed 10:56 am" for Intelligence: the date is the end of the loaded range. When the answer came from the
+// prebuilt file (public/customer-data.json) the time is the file's asOf ("refreshed"); from the live route it is the load time ("loaded").
+export function intelStatusText(endIso, asOf, fromFile = false) {
   if (!endIso) return 'Customer intelligence'
   const [, m, d] = endIso.split('-').map(Number)
   let t = ''
@@ -32,6 +33,6 @@ export function intelStatusText(endIso, asOf) {
     const x = new Date(asOf)
     if (!Number.isNaN(x.getTime())) t = ' · ' + x.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).replace(/\s?([AP]M)/i, (_, a) => ' ' + a.toLowerCase())
   }
-  return `Orders to ${d} ${MON[m - 1]}${t}`
+  return `Orders to ${d} ${MON[m - 1]}${t ? ` · ${fromFile ? 'refreshed' : 'loaded'}${t.replace(' ·', '')}` : ''}`
 }
 export const SUPPORT_STATUS_TEXT = 'Rebuilt daily 11:00 IST'
