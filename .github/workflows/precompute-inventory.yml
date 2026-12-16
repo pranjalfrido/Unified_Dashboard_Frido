@@ -299,3 +299,35 @@ jobs:
         if: ${{ !cancelled() && steps.history_trend.outcome == 'failure' }}
         run: |
           echo "::warning title=Inventory history trend file not updated::api/data/inv-history-trend.json was not refreshed this run. The section still works: its API answers the default Trend from BigQuery while the file is stale. Re-run by hand: node scripts/generate-inv-history-trend.mjs"
+
+      # Once a day, in the first run after 00:00 IST (the hour the repair steps act in): yesterday's close and the
+      # history trend file. Read-only. inventory-daily-page.mjs --check --health-close: every page day since 20 Oct
+      # (missing days, cutoffs, write modes, late rewrites) + yesterday = Health's last cache of the day per master SKU
+      # × facility; ~155 MB BigQuery a run, growing ~3 MB a day. generate-inv-history-trend.mjs --check: file fresh and
+      # yesterday refreshed after every hourly cache commit; 0 B. The checkout is shallow and each cache commit carries
+      # ~230 MB of files, so Health's last cache commit of yesterday is found through the GitHub API and fetched alone.
+      # After the cache commit, non-fatal, 5-min cap.
+      - name: Daily check of yesterday's inventory history (first run after 00:00 IST)
+        id: history_daily_check
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # IST = UTC + 5:30 (no timezone database needed).
+          if [ "$(date -u -d '+330 minutes' +%H)" != "00" ]; then echo "Runs once a day in the 00:00-00:59 IST run: skipped"; exit 0; fi
+          UNTIL=$(date -u -d "$(date -u -d '+330 minutes' +%F)T00:00:00+05:30" +%Y-%m-%dT%H:%M:%SZ)
+          SHA=$(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/commits?sha=main&path=public/inv-data-30d.json&until=${UNTIL}&per_page=1" | jq -r '.[0].sha // empty')
+          [ -n "$SHA" ] || { echo "::error title=Inventory history daily check::No Health cache commit found before ${UNTIL}"; exit 1; }
+          git fetch --quiet --depth=1 origin "$SHA"
+          status=0
+          HEALTH_CLOSE_SHA="$SHA" node scripts/inventory-daily-page.mjs --check --health-close || status=1
+          node scripts/generate-inv-history-trend.mjs --check || status=1
+          exit $status
+
+      - name: Flag inventory history daily check failure
+        if: ${{ !cancelled() && steps.history_daily_check.outcome == 'failure' }}
+        run: |
+          echo "::error title=Inventory history daily check failed::Yesterday's close in production.inventory_daily_page or the history trend file failed its check (see the step above for which). Re-run by hand: node scripts/inventory-daily-page.mjs --check --health-close and node scripts/generate-inv-history-trend.mjs --check. A missing or stale close: node scripts/inventory-daily-page.mjs --repair --day <YYYY-MM-DD> (add --dry-run first)."

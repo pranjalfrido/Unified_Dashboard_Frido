@@ -16,7 +16,8 @@
 //                       vs snapshot cutoff mismatches, hourly partitions written after their day ended,
 //                       backfills over hourly days, Vadgaon_Mobility before 10 Dec, non-item-master rows.
 //                       --health-close (local, needs git history) compares yesterday with Health's last
-//                       cache of that day per facility and per master SKU × facility.
+//                       cache of that day per facility and per master SKU × facility (env HEALTH_CLOSE_SHA
+//                       overrides the git log lookup; the workflow sets it).
 //   --create-table      creates the table if missing (DDL, 0 B).
 //   --preview --day D   computes a day's page rows from the snapshot and prints per-facility totals. No write.
 // Writes: partition loads (WRITE_TRUNCATE on table$YYYYMMDD, free) into production.inventory_daily_page only.
@@ -185,7 +186,9 @@ async function backfill() {
 function healthCloseCache(day) {
   // Health's last cache of the day = last commit touching inv-data-30d.json before midnight IST
   const before = new Date(dayEndMs(day)).toISOString()
-  const sha = execFileSync('git', ['log', 'origin/main', `--before=${before}`, '-1', '--format=%H', '--', 'public/inv-data-30d.json']).toString().trim()
+  // HEALTH_CLOSE_SHA: set by the workflow (shallow CI checkout: it finds the commit through the GitHub API and fetches
+  // only that one), so the 230 MB-per-commit history is not downloaded.
+  const sha = process.env.HEALTH_CLOSE_SHA || execFileSync('git', ['log', 'origin/main', `--before=${before}`, '-1', '--format=%H', '--', 'public/inv-data-30d.json']).toString().trim()
   if (!sha) return null
   return { sha, json: JSON.parse(execFileSync('git', ['show', `${sha}:public/inv-data-30d.json`], { maxBuffer: 1 << 28 }).toString()) }
 }
