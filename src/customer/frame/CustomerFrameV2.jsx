@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 // Shared frame bits of the new Customer desktop layout (Intelligence + Support): the title switch and the status line used by DesktopHeaderV2.
 // Layout only: routes and permission keys are the same as today (`customer`, `customer:support`).
 export const CUSTOMER_FRAME_CSS = `
