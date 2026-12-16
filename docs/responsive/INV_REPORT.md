@@ -145,3 +145,71 @@ Label-only additions (docs, no connector code): item 50 in `docs/PULSE_METRICS.m
 8. **Sales**: Channels/Categories default Revenue (mockup shows Units). "Top channel" ranks by revenue while insight lines use units. Stock at the nearest warehouse is checked at that warehouse alone (reproduces the mockup numbers). A range outside the saved file falls back to per-warehouse totals with a note. Revenue delta shows "—" when the previous period is unavailable. OK?
 9. **Cost card** could not be checked with real data locally. Please look at it once on a review deploy.
 10. **Old calendar** parity for Sales 1–10 Dec and Inward last month was not automated; the new layout gives the same totals as the saved responses, but please eyeball one range in the old layout.
+
+---
+
+# Round 2 (Suraj's answers and fixes F1–F10)
+
+## Answers applied
+
+| # | Answer | Done |
+|---|---|---|
+| 1 | Main vendor = most units within the selected range, lifetime only when no GRN in range | **see "Open" below** |
+| 2 | Keep "0.98×" | kept |
+| 3 | OOS file loaded after Health's first paint | Health asks for it from an idle callback (fallback 600 ms timer), no longer in the first render; the OOS view still loads at once when opened |
+| 4 | Sales +0.2 s accepted | measured +0.25–0.3 s (table below) |
+| 5 | Warehouse cards follow Status filter; Website vs warehouse lists unfiltered | lists and the "What stands out" website lines now ignore the Status filter (still follow category / sub-category / product); warehouse cards unchanged |
+
+## Fixes, before / after
+
+| Fix | Before | After |
+|---|---|---|
+| F1 Sales gutter | cards touched the sidebar (no page wrapper) | same `iv-wrap` padding as Health / Inward / OOS; first card starts at x = 264 at 1280 (sidebar 240 + 24) on Sales and Health alike |
+| F2 "Stock out" with stock | rule "Stock out and total > 0 and not Out of Stock/Critical": **871** | rule "Stock out AND stock status Sufficient or Excess": **105** (72 Sufficient + 33 Excess), same in the list, the insight line and `website_stockout_with_stock.csv` (106 lines with header). Unit test added |
+| F3 Warehouse cards | "RTD 1.19 / L" broke across lines | values and unit never split (nowrap); RTD and RAW stack on two lines when the card is narrow |
+| F4 Momentum chip | chip with only "▼" | chip removed (value already carries the sign); no empty chip anywhere (checked: 0 empty `iv-delta`) |
+| F5 Top products vs Biggest movers | unequal heights, blank gap | rows of Top products = as many as fit beside the movers card (min 10; 15 at 1280, 16 at 1440), both cards the same height (688 = 688, also after SKU level and Fallers), footers pinned to the bottom; "Show all" / "Show top N" work (16 → 238 → 16) |
+| F6 OOS SKU table | 3-line cells, truncated headers | headers "Days out / Daily sale / ASP / Loss so far / Loss / day / OOS since / Sales window / Last sale"; Sales window = one date line + "n units sold" below; OOS since = one date line + reason below; Category narrower; at 1280 no header truncated, only the sub-category name under the SKU (and 7 long window cells) ellipsize, with full text on hover; rows are 2 lines max |
+| F7 Website column | "Stock ou…" | column wider, "Stock out" in full, no truncated cell |
+| F8 Insight bases | "Shopify is 57.9% of units; Amazon 16.7%, B2B 15.6%." | "Shopify is 57.9% of units (72.3% of revenue); next by units: Amazon 16.7%, B2B 15.6%." The revenue part appears only when revenue exists |
+| F9 OOS ageing | block fills | standard bar chart (same chart kit as the other tabs) with value labels, a clickable bucket row below ("31-60 d · 22 SKUs" filters; chip + Clear work), "Most" and "Oldest" callouts; category card has its "Most" callout |
+| F10 Drag-resize | missing | drag the right edge of a header cell; the table keeps filling its card (other columns give way); "Reset columns" resets order, visibility and widths (verified: Category-to-RTD edge 66 → 118 px) |
+| Also | Detail DOI showed "—d" when empty | shows "—" |
+
+## P1 parity: old layout vs new layout, same cached data
+
+Method: same data files, fake clock chosen so the page's own default range is the one asked for (no calendar clicking). Range notes: Inward 1–30 Nov = month to date with the clock on 30 Nov. Sales: the default 7 days on the clock of 11 Dec is **4–10 Dec** (not 1–10 Dec; the old layout cannot be set to 1–10 Dec without its calendar). Health 30d and one Location + Status filter (PNQ + Critical).
+
+| Scenario | KPIs / totals | Tables (old rows found in new / new in old) |
+|---|---|---|
+| Inward 1–30 Nov | headline "Inward fell 5.8% to 6,72,184 units"; vendors 79, SKUs 1,364, vendor master 169 | Vendors 79/79 · SKU 1,364/1,364 · vendor master 146/169 (the 23 differ only by date text "30 Nov 26" vs "30 Nov") |
+| Sales 4–10 Dec | same units / revenue; matrix 12/12 rows identical | old per-warehouse share % replaced by the flow matrix "Shipped" row; new-only numbers belong to the new flow / movers cards |
+| Health 30d | detail total row identical; DOI/avg sale re-based on 30 days | slow-moving 172/172, dead stock 46/46, pivot 12/12; detail is windowed (only rows in view exist) so the check is by row sample: 71/71 avg-sale list found |
+| Health 30d? PNQ + Critical | filtered detail 26/26 rows both ways | pivot 12/12, slow-moving 179/179, dead 52/52 |
+
+Sample rows (taken from the compare run): Inward SKU `FR-OPC-L1 · Orthotics Posture Corrector · M-Fab · GRNs 21 · inward 21,700 · stock 27,539 · avg sale 384 · 70d`; vendor `Frido Production Unit · Inhouse · 201 GRNs · 86,398 units · 177 SKUs`; Health 30d sub-category rows all 172 matched; Health filter `FR-ASIR-L1 · Arch Support Insoles · RTD 126 · RAW 0 · Total 126 · avg sale 14 · Critical`.
+
+Differences that are intended: Website vs warehouse lists no longer follow the Status filter (answer 5), so with a Status filter they differ from the old page.
+
+## Round 2 checks
+
+- Screenshots re-captured at 1024 / 1280 / 1440 / 1920, rail and expanded, all four tabs: page `scrollWidth` = window width in all 32; no console errors; the only inner scroll is the Sales table strip at 1024 with the sidebar open (allowed). The four `inv_compare_*` images were re-built and viewed.
+- Click test of touched controls, all pass: Status toggle keeps all counts, website lists ignore the filter, website export (106 lines), Reset columns, Top-products Show all / Show top, height equality after level and Fallers switch, OOS bucket filter (22 rows) + Clear, OOS category filter (59 rows).
+- vitest: only the known `pnlAccess` failure (526 pass). ESLint: no new problems (`InventoryHealthPage.jsx` 9 and `OosLossView.jsx` 3 are the same counts as before this work). Build passes.
+- Speed, production build, median of 3, old layout vs new layout on the same bundle (time until key numbers show):
+
+| Page | Old cold / warm | New cold / warm |
+|---|---|---|
+| Health | 3.0 s / 3.0 s | 0.95 s / 0.9 s |
+| Sales | 2.9 s / 2.9 s | 3.2 s / 3.1 s (+0.25–0.3 s, the Health snapshot for the flow card) |
+| Inward | 4.5 s / 4.5 s | 1.05 s / 1.05 s |
+| OOS | 4.6 s / 4.6 s | 1.3 s / 1.3 s |
+
+  Not worse than last time (Health 0.9 → 0.95, Sales 3.0 → 3.2, OOS 1.2 → 1.3: the new rows and chart cost about 0.1 s).
+- Mobile / tablet guard: 24 of 36 captures byte-identical to `e343f91e`, all 6 Inventory sizes included. The 12 that differ are Overview and Sales at all six sizes (known earlier redesign). Customer 768 matches again; Logistics 768 and P&L 412 now match too.
+
+## Open
+
+- **Answer 1 (Main vendor within the range) is not built.** The Inward "Main vendor" still uses lifetime units. Reason: it needs the per-vendor units for each SKU inside the range, and the page only has the range's totals per vendor and per SKU, not the SKU-by-vendor split. Doing it would need a new query or API field, which the rules forbid. Question: keep lifetime, or allow one new field in `api/inward.js`?
+- OOS ageing bars are one colour; the mockup colours the two oldest buckets red.
+- The Product cost card is still unchecked with real data (needs Supabase).
