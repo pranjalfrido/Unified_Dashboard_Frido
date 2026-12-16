@@ -92,7 +92,7 @@ function WarehouseCards({ locations, filters }) {
             const pos = al == null ? null : Math.min(150, Math.max(0, al)) / 150 * 100
             return (
               <div className="iv-whc" key={l.location} style={{ borderTop: `3px solid ${statusColor(l.stockStatus)}` }}>
-                <div className="h"><span>{l.location}</span><StatusLabel s={l.stockStatus} /></div>
+                <div className="h"><span>{l.location}</span><span className="iv-st" title={l.stockStatus}><i className="iv-dot" style={{ background: statusColor(l.stockStatus) }} /><span className="t">{l.stockStatus}</span></span></div>
                 <div className="u" title={`${fmtInt(l.totalInvt)} units`}>{fmtUnitsShort(l.totalInvt)} <span className="iv-note">units</span></div>
                 <div className="r"><span>DOI</span><b className={l.doi != null && l.doi > 90 ? 'red' : ''}>{l.doi == null ? '–' : `${fmtInt(l.doi)} d`}</b></div>
                 <div className="iv-bar2" title={`RTD ${fmtInt(l.rtdInvt)} · RAW ${fmtInt(l.rawInvt)}`}><i style={{ width: `${rtd}%`, background: '#1f5a3d' }} /><i style={{ width: `${100 - rtd}%`, background: '#a8c9b3' }} /></div>

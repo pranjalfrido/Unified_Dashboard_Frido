@@ -90,8 +90,8 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
 
   // ── Exports ──
   const vCols = [{ label: 'Vendor', key: 'vendor' }, { label: 'Source', key: 'sourceType' }, { label: 'GRNs', key: 'grns' }, { label: 'Units', key: 'units' }, { label: 'Share', csv: r => (r.share == null ? '' : (r.share * 100).toFixed(1)) }, { label: 'SKUs', key: 'skus' }, { label: 'Units / GRN', csv: r => (r.unitsPerGrn == null ? '' : r.unitsPerGrn.toFixed(0)) }, { label: 'Last GRN', key: 'lastGrn' }]
-  const skuCsvCols = [{ label: 'SKU', key: 'sku' }, { label: 'Sub-category', key: 'subCategory' }, { label: 'Main vendor', key: 'mainVendor' }, { label: 'GRNs', key: 'grns' }, { label: 'Inward units', key: 'units' }, { label: 'Current stock', key: 'stock' }, { label: 'Avg sale /day', key: 'avgSale' }, { label: 'DOI', key: 'doi' }, { label: 'Last inward', key: 'lastInward' }]
-  const subCsvCols = [{ label: 'Sub-category', key: 'subCategory' }, { label: 'SKUs', key: 'skuCount' }, { label: 'Main vendor', key: 'mainVendor' }, { label: 'Inward units', key: 'units' }, { label: 'Current stock', key: 'stock' }, { label: 'Avg sale /day', key: 'avgSale' }, { label: 'DOI', key: 'doi' }, { label: 'Last inward', key: 'lastInward' }]
+  const skuCsvCols = [{ label: 'SKU', key: 'sku' }, { label: 'Sub-category', key: 'subCategory' }, { label: 'Main vendor (lifetime)', key: 'mainVendor' }, { label: 'GRNs', key: 'grns' }, { label: 'Inward units', key: 'units' }, { label: 'Current stock', key: 'stock' }, { label: 'Avg sale /day', key: 'avgSale' }, { label: 'DOI', key: 'doi' }, { label: 'Last inward', key: 'lastInward' }]
+  const subCsvCols = [{ label: 'Sub-category', key: 'subCategory' }, { label: 'SKUs', key: 'skuCount' }, { label: 'Main vendor (lifetime)', key: 'mainVendor' }, { label: 'Inward units', key: 'units' }, { label: 'Current stock', key: 'stock' }, { label: 'Avg sale /day', key: 'avgSale' }, { label: 'DOI', key: 'doi' }, { label: 'Last inward', key: 'lastInward' }]
   const vmCsvCols = [{ label: 'Vendor', key: 'vendor' }, { label: 'Source', key: 'sourceType' }, { label: 'Last GRN', key: 'lastGrn' }, { label: 'Units (range)', key: 'rangeUnits' }, { label: 'Lifetime GRNs', key: 'lifetimeGrns' }, { label: 'Lifetime units', key: 'lifetimeUnits' }, { label: 'SKUs supplied', key: 'skuCount' }, { label: 'Products supplied', csv: r => (r.productsSupplied || []).map(p => p.subCategory).join('; ') }, { label: `Status (active = GRN in last ${ACTIVE_DAYS} days)`, csv: r => (r.active ? 'Active' : 'Inactive') }]
   const pmCsvCols = [{ label: 'SKU', key: 'sku' }, { label: 'Category', key: 'category' }, { label: 'Sub-category', key: 'subCategory' }, { label: 'Current stock', key: 'stock' }, { label: 'Avg sale /day', key: 'avgSale' }, { label: 'DOI', key: 'doi' }, { label: 'Last inward', key: 'lastInward' }, { label: 'Last inward qty', key: 'lastInwardQty' }, { label: 'Last inward vendor(s)', csv: r => (r.lastInwardVendors || []).join('; ') }, { label: 'Inward qty (range)', key: 'rangeQty' }]
   const rng = meta ? `${meta.start}_${meta.end}` : ''
@@ -136,7 +136,7 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
   const skuCols = [
     { key: 'sku', label: 'SKU', w: 14, render: r => <b className="iv-in-sku">{r.sku}</b>, text: r => r.sku },
     { key: 'subCategory', label: 'Sub-category', w: 22, render: r => <span className="iv-mu2">{r.subCategory}</span>, text: r => r.subCategory },
-    { key: 'mainVendor', label: 'Main vendor', w: 14, render: vendorCell, text: r => r.mainVendor || '', title: 'Vendor with the most lifetime units of this SKU (vendor master)' },
+    { key: 'mainVendor', label: 'Main vendor (lifetime)', w: 14, render: vendorCell, text: r => r.mainVendor || '', title: 'Vendor with the most units for this SKU across all GRNs' },
     { key: 'grns', label: 'GRNs', num: true, w: 6, text: r => u(r.grns), title: 'Distinct GRNs that included this SKU in the range' },
     { key: 'units', label: 'Inward', num: true, w: 9, render: r => <b>{u(r.units)}</b>, text: r => u(r.units), title: 'Inward units in the range' },
     { key: 'stock', label: 'Stock now', num: true, w: 10, render: r => (r.stock == null ? (invLoading ? '…' : '—') : fmtUnits(r.stock)), title: 'Current stock, Health 7-day feed (Regular facilities)' },
@@ -147,7 +147,7 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
   const subCols = [
     { key: 'subCategory', label: 'Sub-category', w: 24, render: r => <b>{r.subCategory}</b>, text: r => r.subCategory },
     { key: 'skuCount', label: 'SKUs', num: true, w: 7, text: r => u(r.skuCount) },
-    { key: 'mainVendor', label: 'Main vendor', w: 16, render: vendorCell, text: r => r.mainVendor || '', title: 'Vendor with the most lifetime units of this sub-category (vendor master)' },
+    { key: 'mainVendor', label: 'Main vendor (lifetime)', w: 16, render: vendorCell, text: r => r.mainVendor || '', title: 'Vendor with the most units for this sub-category across all GRNs' },
     { key: 'units', label: 'Inward', num: true, w: 10, render: r => <b>{u(r.units)}</b>, text: r => u(r.units), title: 'Inward units in the range' },
     { key: 'stock', label: 'Stock now', num: true, w: 11, render: r => (r.stock == null ? (invLoading ? '…' : '—') : fmtUnits(r.stock)), title: 'Current stock, Health 7-day feed (Regular facilities)' },
     { key: 'avgSale', label: 'Avg sale', num: true, w: 10, render: r => dash(r.avgSale), title: 'Avg sale per day (summed)' },

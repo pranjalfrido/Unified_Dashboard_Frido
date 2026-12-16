@@ -117,7 +117,7 @@ export const IV_CSS = `
 .iv-state.err{border-color:#e3b3ab;color:var(--bad)}
 .iv-state button{margin-top:10px}
 .iv-fade{opacity:.4}
-@media (max-width:1439px){.iv-hero{grid-template-columns:minmax(0,1fr)}.iv-split{max-width:520px}}
+@media (max-width:1099px){.iv-hero{grid-template-columns:minmax(0,1fr)}.iv-split{max-width:520px}}.iv-whc .h{min-width:0}.iv-whc .h>span:first-child{flex:none}.iv-whc .iv-st{min-width:0;overflow:hidden}.iv-whc .iv-st .t{overflow:hidden;text-overflow:ellipsis}@media (max-width:1439px){.iv-whc .iv-st .t{display:none}.iv-whc .iv-st{overflow:visible}}
 @container (max-width:1125px){.iv-xsw{grid-template-columns:minmax(0,1fr)}}
 .iv-xsw .iv-hm td{padding:0 3px}.iv-xsw .iv-hm th.iv-rot{padding:6px 2px}
 @media (max-width:1279px){.iv-g2,.iv-g3,.iv-xsw{grid-template-columns:minmax(0,1fr)}.iv-ins-g{grid-template-columns:minmax(0,1fr)}.iv-wl,.iv-wl.x4{grid-template-columns:repeat(2,minmax(0,1fr))}.iv-krow{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 0}.iv-kpi:nth-child(odd){border-left:0;padding-left:0}}

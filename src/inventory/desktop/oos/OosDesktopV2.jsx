@@ -86,7 +86,7 @@ export default function OosDesktopV2({ o }) {
         </Card>
         <Card title="Stock-out ageing" sub="loss so far by days out · click a bucket below to filter">
           <Chips items={ageChips} />
-          <XChart data={ageData} bars={[{ key: 'loss', name: 'Loss so far', color: '#5e9a78', valFmt: v => fmtRupee(v).replace(' ', '\u00a0') }]} leftFmt={fmtRupee} tipFmt={v => [fmtRupee(v), 'Loss so far']} height={190} />
+          <XChart data={ageData} bars={[{ key: 'loss', name: 'Loss so far', color: '#5e9a78', colors: ['#a8c9b3', '#7fb094', '#5e9a78', '#c9826f', '#b5483b'], valFmt: v => fmtRupee(v).replace(' ', '\u00a0') }]} leftFmt={fmtRupee} tipFmt={v => [fmtRupee(v), 'Loss so far']} height={190} />
           <div style={{ display: 'flex', gap: 8, marginTop: 'auto', paddingTop: 8 }}>
             {byAge.map(b => (
               <button key={b.k} type="button" disabled={!b.skus} className={`iv-pill${age === b.k ? ' on' : ''}`} style={{ flex: 1, justifyContent: 'center', padding: '0 4px', opacity: age && age !== b.k ? 0.6 : 1 }} onClick={() => setAge(a => (a === b.k ? null : b.k))} title={`${b.skus} SKUs out ${b.k} · loss so far ${inr(b.loss)}`}>{b.k} · {b.skus}</button>

@@ -124,7 +124,7 @@ export function XChart({ data, bars = [], lines = [], xKey = 'label', height = 2
           <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} formatter={fm} />
           {bars.map(b => (
             <Bar key={b.key} yAxisId="l" dataKey={b.key} name={b.name} fill={b.color} stackId={stacked ? 's' : undefined} radius={stacked ? [0, 0, 0, 0] : [4, 4, 0, 0]} maxBarSize={b.max || 46} isAnimationActive={false}>
-              {data.map((d, i) => <Cell key={i} fill={b.color} fillOpacity={d.partial ? 0.35 : 1} />)}
+              {data.map((d, i) => <Cell key={i} fill={b.colors?.[i] || b.color} fillOpacity={d.partial ? 0.35 : 1} />)}
               {showVals && <LabelList dataKey={b.key} position="top" formatter={b.valFmt || leftFmt} style={{ fontSize: 10.5, fill: '#4a5550', fontWeight: 600 }} />}
             </Bar>
           ))}

@@ -213,3 +213,15 @@ Differences that are intended: Website vs warehouse lists no longer follow the S
 - **Answer 1 (Main vendor within the range) is not built.** The Inward "Main vendor" still uses lifetime units. Reason: it needs the per-vendor units for each SKU inside the range, and the page only has the range's totals per vendor and per SKU, not the SKU-by-vendor split. Doing it would need a new query or API field, which the rules forbid. Question: keep lifetime, or allow one new field in `api/inward.js`?
 - OOS ageing bars are one colour; the mockup colours the two oldest buckets red.
 - The Product cost card is still unchecked with real data (needs Supabase).
+
+---
+
+# Round 3
+
+| | Before | After |
+|---|---|---|
+| R1 headline at 1280 | "Stock by form" / Sales type / Source / Loss-by-days box dropped below the headline on all four tabs below 1440 px | box sits on the right from 1100 px up on Health, Sales, Inward and OOS (checked at 1280 rail and expanded); stacks only below 1100 px (so at 1024) |
+| R2 warehouse cards | 7th card's "● Sufficient" touched the card edge at 1280 | below 1440 px the card shows name + status dot only, the word on hover (title); 1440 and up show the word. Checked all 7 cards at 1024 / 1280 / 1440 / 1920, rail and expanded: nothing outside its card |
+| R3 OOS ageing colours | one green | 1-7 d, 8-15 d, 16-30 d in three greens; 31-60 d and 60+ d in the mockup's two reds |
+
+Also: Inward column is now "Main vendor (lifetime)" (tooltip "Vendor with the most units for this SKU across all GRNs"; CSV header too, PULSE_METRICS item 50 wording updated); "Main vendor within the date range (needs one field in `api/inward.js`)" added to `RELEASE_NOTES.md` follow-ups; `api/inward.js` untouched. Sales is about 0.3 s slower than the old layout (accepted by Suraj). Page width equals window width at 1024 / 1280 / 1440 / 1920 on all four tabs.
