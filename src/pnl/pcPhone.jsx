@@ -22,6 +22,10 @@ import { Chip, Row, Tile, SectionHead, ShowAll, BuildUp, Codes } from './pcPhone
 import { CostRow, SkuPath, SkuPhoneDetail } from './pcPhoneSku.jsx'
 import { SignoffBox, AdjustmentLog } from './pcReviewDesk.jsx'
 import { M, AMBER, AMBER_BG, AMBER_INK, GOOD, GOOD_BG, BAD, BAD_BG, NUMS, nSkus, signedTotal, pctColor, itemOfGroup, itemOfSku, buildUpOf } from './pcPhoneData.js'
+import { PkgDetail } from './pkgShared.jsx'
+import { usePkgPage } from './pkgPage.js'
+import { packagingTiles, pkgAttention, rangeShortOf, checkWhyText } from './packagingViews.js'
+import { PCard, PRow, PkgReviewRow, MaterialsSection, MovementSection, ProductsSection, ComponentsBody, BoughtUsedSection } from './pcPhonePkg.jsx'
 
 // P&L → Product Cost Analysis on phones and tablets (< 1024 px): docs/PRODUCT_COST_MOBILE_PROMPT.md, mockups
 // docs/product-cost/mockup/mobile-1…4, MOBILE_DESIGN_SYSTEM.md. The green header (App.jsx) carries "Product Cost ▾", the
@@ -31,7 +35,7 @@ import { M, AMBER, AMBER_BG, AMBER_INK, GOOD, GOOD_BG, BAD, BAD_BG, NUMS, nSkus,
 // Data health. Display only: KPIs and Needs attention come from pcSummary.js (the laptop's own computation); list figures
 // from the same helpers as the laptop table (groupTree / groupStats, movementBySub, savingsBySub).
 const TOP_SKU = 7, TOP_ATT = 4, TOP_MOVE = 4, TOP_SAVE = 3, TOP_SHIP = 4, TOP_DUTY = 6
-const PC_SOURCES = [{ id: 'overall', label: 'Overall' }, { id: 'domestic', label: 'Domestic' }, { id: 'import', label: 'Import' }, { id: 'inhouse', label: 'In-house' }]
+const PC_SOURCES = [{ id: 'overall', label: 'Overall' }, { id: 'domestic', label: 'Domestic' }, { id: 'import', label: 'Import' }, { id: 'inhouse', label: 'In-house' }, { id: 'packaging', label: 'Packaging' }]
 const SRC_OPTS = [{ id: 'D', label: 'Dom' }, { id: 'I', label: 'Imp' }, { id: 'DI', label: 'Dom, Imp' }, { id: 'carried', label: 'Carried' }]
 const CHIPS = [['all', 'All'], ['over50', 'COGS > 50%'], ['rising', 'Rising'], ['nobom', 'No BOM']]
 const FAINT = '#9aa29e'
@@ -53,6 +57,7 @@ const gapSub = x => [x.vendor, x.ledger, x.date && fmtDate(x.date), [x.sub, x.ca
 
 export default function PhoneView(props) {
   if (props.source === 'inhouse') return <InhousePhone {...props} />
+  if (props.source === 'packaging') return <PackagingPhone {...props} />
   return props.source === 'import' ? <ImportPhone {...props} /> : <CostPhone {...props} />
 }
 
@@ -269,9 +274,9 @@ function ReviewCard({ ctx }) {
 }
 
 // ── Sections ──────────────────────────────────────────────────────────────────
-function PreviewStrip() {
+function PreviewStrip({ tall = false }) {
   return <InfoStrip icon="ⓘ" text={<><b style={{ fontWeight: 700 }}>Preview</b> · Not used in P&amp;L yet · tap for details</>} detail={PREVIEW_INFO}
-    style={{ background: AMBER_BG, border: 'none', color: AMBER_INK, borderRadius: 12, padding: '8px 12px', minHeight: 36 }} />
+    style={{ background: AMBER_BG, border: 'none', color: AMBER_INK, borderRadius: 12, padding: '8px 12px', minHeight: tall ? 44 : 36 }} />
 }
 
 function AttRow({ a, last, onPick }) {
@@ -595,4 +600,143 @@ function skuSheet(ctx, row0, back) {
       <SkuPhoneDetail source={source} sku={row.k} month={row.m} row={r} skuInfo={s} rv={rv} months={ctx.d.range} onNext={onNext} />
     </>,
   }
+}
+
+// ── Packaging (2026-12-11; phone redesign 2026-12-12) ──────────────────────────────────────────────────────────────
+// Preview strip → KPIs (2 × 3) → Review (one compact row, reviewers) → Materials → Rate movement → Cost by product →
+// Bought vs used → Vendor spend → Data health (admins + reviewers: top 4 checks + "View all"). Each list: row cards, top 8
+// + "View all (N)" (search, sort chips, filter chips). Sections live in pcPhonePkg.jsx. No sideways-scrolling tables.
+function PackagingPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, onSub, tabletBar, layout }) {
+  const p = usePkgPage(range, onEnd)
+  const { d, x } = p
+  const [sheet, setSheet] = useState(null) // packaging SKU key
+  const [prod, setProd] = useState(null) // product / sub-category row (components sheet)
+  const [attAll, setAttAll] = useState(false)
+  const [save, setSave] = useState(null) // Vendor savings type row
+  const [full, setFull] = useState(null)
+  const [gapOpen, setGapOpen] = useState(null)
+  const [allChecks, setAllChecks] = useState(false)
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const sumOf = l => (l.length === 1 ? l[0] : `${l.length} selected`)
+  const items = [['type', 'Packaging type'], ['vendor', 'Vendor']].filter(([k]) => p.f[k].length).map(([k, label]) => ({ key: k, label, text: sumOf(p.f[k]) }))
+  const stripKey = JSON.stringify(items)
+  const strip = { items, onRemove: k => p.setFilter(k, []), onClear: p.clear }
+  useEffect(() => { onHeader?.({ count: items.length, strip }) }, [stripKey]) // eslint-disable-line react-hooks/exhaustive-deps -- the key covers the items
+  useEffect(() => () => onHeader?.(null), [onHeader])
+  const tablet = tabletBar ? { source: 'packaging', onSub, filterCount: items.length, onFilters: () => setFiltersOpen(true), strip } : null
+  if (p.loading && !d) return <PhoneSkeleton tablet={tablet} />
+  if (p.error && !d) return <Frame tablet={tablet}><Card title="Packaging"><div style={{ color: BAD, fontSize: 13 }}>Couldn't load the Packaging view: {p.error}</div></Card></Frame>
+  if (!d || !x) return null
+  const filterRows = [['type', 'Packaging type', 'types', d.filters.types], ['vendor', 'Vendor', 'vendors', d.filters.vendors]].map(([key, label, noun, opts]) => {
+    const sel = p.f[key]
+    return { key, label, noun, multi: true, options: opts.map(v => ({ value: v })), selected: sel, set: sel.length > 0, summary: sel.length ? sumOf(sel) : 'All', onApply: v => p.setFilter(key, v || []) }
+  })
+  const rv = p.rv, rs = rv.summary
+  const cards = d.gapCards || []
+  const openGap = c => { p.openGap(c); setGapOpen(c) }
+  const gl = gapOpen && d.gaps ? d.gaps[gapOpen.key] || [] : []
+  const gv = gapOpen ? GAP_VAL[gapOpen.key] || (() => 0) : () => 0
+  const pick = k => { setProd(null); setSheet(k) }
+  // Needs attention (the laptop's lines): a chip on the cost explorer, a Bought vs used group, or the Data health list.
+  const att = pkgAttention(d, x, {
+    chip: c => { p.setMonth(d.endMonth); p.setChip(c); scrollToId('pkg-materials') },
+    bu: () => scrollToId('pkg-bought-used'),
+    noBom: () => { const c = cards.find(y => y.key === 'noBom'); if (c) openGap(c); else scrollToId('pkg-bought-used') },
+    vcheck: () => p.setVcOpen(true),
+  })
+  // Trend card: Domestic's MasterTrendCard with the laptop's six tiles; points = each month of the range.
+  const tiles = Object.fromEntries(packagingTiles(d).map(t => [t.key, t]))
+  const pc = t => (t.raw?.v == null ? null : t.raw.v * 100)
+  const tsub = t => [t.partial, t.sub].filter(Boolean).join(' · ')
+  const abs = t => (t.raw?.v == null ? { deltasHidden: true } : { deltaText: `${t.raw.v >= 0 ? '▲' : '▼'}${Math.abs(t.raw.v).toLocaleString('en-IN')}`, deltaColor: M.muted, deltaTextSuffix: ' vs prev' })
+  const metrics = [
+    { key: 'spend', label: tiles.spend.label, tileLabel: 'Spend', value: tiles.spend.value, delta: pc(tiles.spend), deltaNeutral: true, sub: tsub(tiles.spend), point: r => r.spend, fmtPoint: total },
+    { key: 'perUnit', label: tiles.perUnit.label, tileLabel: 'Per unit', value: tiles.perUnit.value, delta: pc(tiles.perUnit), lowerIsBetter: true, sub: tsub(tiles.perUnit), point: r => r.perUnit, fmtPoint: unit },
+    { key: 'ofGoods', label: tiles.ofGoods.label, tileLabel: '% of goods', value: tiles.ofGoods.value, delta: pc(tiles.ofGoods), deltaPts: true, lowerIsBetter: true, sub: tsub(tiles.ofGoods), point: r => r.ofGoods, fmtPoint: v => pctTxt(v) },
+    { key: 'skus', label: tiles.skus.label, tileLabel: 'SKUs bought', value: tiles.skus.value, ...abs(tiles.skus), sub: tsub(tiles.skus), point: r => r.skus, fmtPoint: v => Math.round(v).toLocaleString('en-IN') },
+    { key: 'master', label: tiles.master.label, tileLabel: 'Master-priced', value: tiles.master.value, delta: pc(tiles.master), lowerIsBetter: true, sub: tsub(tiles.master), point: r => r.master, fmtPoint: total },
+    { key: 'moved', label: tiles.moved.label, tileLabel: 'Rate moved', value: tiles.moved.value, ...abs(tiles.moved), sub: tsub(tiles.moved), point: r => r.moved, fmtPoint: v => Math.round(v).toLocaleString('en-IN') },
+  ]
+  const trendRows = (d.series || []).map(y => ({ date: `${y.m}-01`, spend: y.spend, perUnit: y.perUnit, ofGoods: y.ofGoods, skus: y.skus, master: y.master, moved: y.moved }))
+  // Vendor savings: Domestic's card; "sub-category" rows are packaging types here.
+  const typeOfSku = Object.fromEntries(x.multiVendor.map(m => [m.sku, { sub: m.type || 'No type', cat: 'Packaging' }]))
+  const svCtx = { p: { skus: typeOfSku }, sh: { setSheet: y => setSave(y.x), full, setFull } }
+  const saving = x.multiVendor.reduce((a, m) => a + (m.saving || 0), 0)
+  const shell = <>
+    <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Packaging filters" rows={filterRows} onReset={p.clear} />
+    <BottomSheet open={!!sheet} onClose={() => setSheet(null)} title={sheet ? (x.matBy.get(sheet)?.sku || sheet) : ''} subtitle={sheet ? [x.matBy.get(sheet)?.type, x.matBy.get(sheet)?.name].filter(Boolean).join(' · ') : ''}>
+      {sheet && <PkgDetail k={sheet} month={d.endMonth} months={d.range} rv={rv} d={d} phone onNext={reviewOpen ? it => setSheet(it ? it.k : null) : undefined} />}
+    </BottomSheet>
+    <BottomSheet open={!!prod} onClose={() => setProd(null)} title={prod ? (p.view === 'sub' ? prod.sub : prod.k) : ''} subtitle={prod ? [prod.cat, p.view === 'sub' ? `${prod.n} SKUs` : prod.sub].filter(Boolean).join(' · ') : ''}>
+      {prod && <ComponentsBody row={prod} d={d} matBy={x.matBy} onPick={pick} />}
+    </BottomSheet>
+    <BottomSheet open={attAll} onClose={() => setAttAll(false)} title="Needs attention" subtitle={`${att.length} lines`}>
+      {att.map((a, i) => <AttRow key={a.key} a={a} last={i === att.length - 1} onPick={y => { setAttAll(false); setTimeout(() => y.onClick(), 350) }} />)}
+    </BottomSheet>
+    {/* Vendor savings: rates more than 2× apart (likely a different item or unit), listed, not counted */}
+    <BottomSheet open={p.vcOpen} onClose={() => p.setVcOpen(false)} title="Check: likely a different item or unit" subtitle={`${x.vendorCheck.length} SKUs · rates more than 2× apart · not in Vendor savings · ${rangeShortOf(d)}`}>
+      {x.vendorCheck.map(it => { const t = it.vendors.reduce((a, v) => a + v.qty, 0); return (
+        <div key={it.key} className="pkg-vcheck-row" style={{ borderBottom: `1px solid ${M.line}`, padding: '10px 0' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b style={{ fontSize: M.type.listValue }}>{it.sku}</b><span style={{ fontSize: 12, color: M.muted, ...NUMS }}>{total(it.savingRaw)} / mo not counted</span></div>
+          <div style={{ fontSize: 12, color: M.muted }}>{[it.type, checkWhyText(it)].filter(Boolean).join(' · ')}</div>
+          {it.vendors.map(v => <div key={v.vendor} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto auto', gap: 8, fontSize: 12.5, color: M.ink, marginTop: 4, ...NUMS }}>
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.vendor}</span>
+            <span style={{ color: M.muted }}>{fmtQty(v.qty)} · {t ? Math.round(v.qty / t * 100) : 0}%</span><b>{unit(v.rate)}</b></div>)}
+        </div>) })}
+    </BottomSheet>
+    {/* Vendor savings type row → its packaging SKUs and vendors (Domestic's 'save' sheet, same layout). */}
+    <BottomSheet open={!!save} onClose={() => setSave(null)} title={save?.sub || ''} subtitle={save ? `${nSkus(save.n)} with 2+ vendors · ${total(save.saving)} / month at the best rate` : ''}>
+      {save && save.items.map(it => (
+        <div key={it.key} style={{ borderBottom: `1px solid ${M.line}`, padding: '10px 0' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b style={{ fontSize: M.type.listValue }}>{it.sku}</b><b style={{ fontSize: M.type.listValue, ...NUMS }}>{total(it.saving)}</b></div>
+          {it.name && <div style={{ fontSize: 12, color: M.muted }}>{it.name}</div>}
+          {it.vendors.map(v => <div key={v.vendor} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto auto', gap: 8, fontSize: 12.5, color: M.ink, marginTop: 4, ...NUMS }}>
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.vendor}</span>
+            <b>{unit(v.rate)}</b><span style={{ width: 54, textAlign: 'right', color: v.gapPct ? BAD : GOOD }}>{v.gapPct ? `+${pctTxt(v.gapPct)}` : 'best'}</span></div>)}
+        </div>))}
+    </BottomSheet>
+    {!d.gapsHidden && <FullScreenList open={allChecks} onClose={() => setAllChecks(false)} title="Data health" noun="checks" items={cards}
+      sorts={[{ key: 'v', label: '₹ at stake', value: c => c.value, format: () => '' }, { key: 'n', label: 'Count', value: c => c.count, format: () => '' }]} initialSort="v"
+      name={c => c.title} searchText={c => `${c.title} ${c.fix}`} tallChips
+      renderRow={c => <Row name={c.title} line1={`${c.count.toLocaleString('en-IN')} · Fix in ${c.fix}`} line2={c.scope ? c.scope[0].toUpperCase() + c.scope.slice(1) : ''} value={c.value ? total(c.value) : c.count.toLocaleString('en-IN')} onClick={() => openGap(c)} />} />}
+    <FullScreenList open={!!gapOpen} onClose={() => setGapOpen(null)} title={gapOpen?.title || ''} noun="items" items={gl}
+      sorts={[{ key: 'v', label: gapOpen?.kind === 'revenue' ? 'Revenue 60d' : '₹', value: gv, format: it => total(gv(it)) }]} initialSort="v"
+      name={gapName} sub={gapSub} searchText={it => `${gapName(it)} ${gapSub(it)}`}
+      renderRow={it => <PRow name={gapName(it)} right={gv(it) ? total(gv(it)) : null} mid={[it.vendor, it.ledger, it.date && fmtDate(it.date), [it.sub, it.cat].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')} low={it.reason} />}
+      footer={() => (!d.gaps ? <div style={{ padding: 12, fontSize: 13, color: p.gapsError ? BAD : M.muted }}>{p.gapsError ? `Couldn't load: ${p.gapsError}` : 'Loading the list…'}</div> : null)} />
+    {rv.can && <FullScreenList open={reviewOpen} onClose={() => { setReviewOpen(false); rv.setOpen(false) }} title={`Review · ${monthLabel(rv.month)}`} noun="SKUs"
+      items={rv.items} sorts={[{ key: 'value', label: 'Value bought', value: it => it.value || 0, format: it => total(it.value) }, { key: 'rate', label: 'Rate', value: it => it.rate || 0, format: it => unit(it.rate) }]}
+      name={it => it.sku} sub={it => it.reasons.map(r => r.text).slice(0, 2).join(' · ') || 'Adjusted'} searchText={it => `${it.sku} ${it.name || ''}`}
+      groupOf={it => (it.status === 'approved' ? 'Approved' : it.tier === 'info' ? 'Also flagged' : 'To review')} initialGroup="To review" tallChips
+      renderRow={it => <PRow name={it.sku} right={total(it.value)} mid={[it.status === 'approved' ? `✓ ${String(it.approvedBy || '').split('@')[0]}` : it.adjusted ? '✎ adjusted' : null, it.type, it.name].filter(Boolean).join(' · ')}
+        low={it.reasons.map(r => r.text).join(' · ') || 'Adjusted'} onClick={() => setSheet(it.k)} />}
+      onSelect={it => setSheet(it.k)} footer={() => <div style={{ padding: '10px 14px calc(10px + var(--safe-bottom))', borderTop: `1px solid ${M.line}`, background: '#fff', display: 'grid', gap: 6 }}>
+        <span style={{ fontSize: 12.5, color: M.muted }}>Sign-off is the same on every tab: {rs?.signoffCounts?.open ?? 0} items open, {rs?.signoffCounts?.pkgOpen ?? 0} of them packaging.</span><SignoffBox rv={rv} phone /></div>} />}
+  </>
+  const top = cards.slice(0, 4)
+  return (
+    <Frame tablet={tablet} shell={shell}>
+      <PreviewStrip tall />
+      {rv.can && rs && !rs.error && <PkgReviewRow rs={rs} onOpen={() => { setReviewOpen(true); rv.setOpen('open') }} />}
+      <MasterTrendCard key="packaging" metrics={metrics} rawRows={trendRows} groupTrend={groupSumTrend} start={`${d.startMonth}-01`} end={`${d.endMonth}-28`} granularity="monthly" layout={layout} />
+      <Attention att={att} endM={monthLabel(d.endMonth)} setSheet={() => setAttAll(true)} />
+      <MaterialsSection x={x} p={p} d={d} onPick={setSheet} />
+      <MovementSection d={d} x={x} onPick={setSheet} />
+      <Savings ctx={svCtx} list={x.multiVendor} saving={saving} rangeL={`${rangeShortOf(d)}, ₹ per month`} />
+      <ProductsSection d={d} x={x} view={p.view} setView={p.setView} onOpen={setProd} />
+      <BoughtUsedSection d={d} x={x} onPick={setSheet} />
+      {!d.gapsHidden && cards.length > 0 && <PCard id="pc-gaps" title="Data health" sub="Packaging checks · same lists as the laptop · tap one for its items">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
+          {top.map(c => (
+            <button key={c.key} type="button" onClick={() => openGap(c)}
+              style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, minHeight: 104, textAlign: 'left', border: 'none', borderRadius: 12, background: '#f4f3ef', padding: 10, fontFamily: 'var(--font)', color: M.ink, cursor: 'pointer' }}>
+              <span style={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{c.title}</span>
+              <span style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', ...NUMS }}>{c.value ? total(c.value) : '—'}<span style={{ fontSize: 12, fontWeight: 600, color: M.muted }}> · {c.count.toLocaleString('en-IN')}</span></span>
+              <span style={{ fontSize: 12, color: M.muted, marginTop: 'auto', lineHeight: 1.3 }}>Fix in <b style={{ color: M.green, fontWeight: 600 }}>{c.fix}</b></span>
+            </button>))}
+        </div>
+        {cards.length > 4 && <ShowAll onClick={() => setAllChecks(true)}>View all {cards.length}</ShowAll>}
+      </PCard>}
+    </Frame>
+  )
 }

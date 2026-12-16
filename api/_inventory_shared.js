@@ -312,3 +312,66 @@ export function isNewLaunch(launchDate, asOfDate, windowDays = 90) {
   const diffDays = (asOfDate - launchDate) / 86400000
   return diffDays >= 0 && diffDays <= windowDays
 }
+
+// ── rollupInventory — Inventory Health's stock numbers at master SKU × facility grain ─────────
+// One function so Historical Inventory (and later, if switched, the Health cache itself) can
+// produce Health's numbers from any snapshot. It repeats generate-inv-cache.mjs's inventory steps
+// exactly, using only the helpers above: drop pseudo SKUs → keep Regular + Live facilities
+// (isStockFacility) → resolve to the master SKU (resolveMasterSkuKey) → split each row
+// (computeRowInventory) → sum per master SKU × facility → keep only SKUs Health keeps (in the item
+// master, not BUNDLE/COMBO, category not blank/'Uncategorized'). Pure: no I/O, nothing at load.
+// Inputs use the same column names generate-inv-cache.mjs selects from Supabase:
+//   snapshotRows   { ItemSkuCode, Facility, Inventory, InventoryBlocked, RtdInvt, RawInvt, RawBlockedInvt }
+//   itemMasterRows { Product_Code, Category_Name, Sub_category, Type }
+//   skuMappingRows { productid, masterskucode }
+//   facilityRows   facility master rows, as buildFacilityMaps reads them
+// Returns { rows, dropped }: rows = [{ facility, location, masterSku, sku, category, subCategory,
+// rtd, raw, rawBlocked, total }] (sku = display code, as Health shows it); dropped = per-facility
+// units left out, by reason (pseudo, noKey, notInItemMaster, blankCategory), for diagnosis.
+// BUNDLE/COMBO SKUs count as notInItemMaster, as they do in Health.
+export function rollupInventory({ snapshotRows, itemMasterRows, skuMappingRows, facilityRows }) {
+  const { facilityToLocation, facilityToType, facilityToStatus } = buildFacilityMaps({ facilityRows, regionRows: [], channelRows: [] })
+  const skuMap = buildSkuMap(skuMappingRows)
+  const master = new Map()
+  for (const r of itemMasterRows) {
+    if (!r.Product_Code) continue
+    if (norm(r.Type) === 'BUNDLE') continue
+    if (norm(r.Category_Name) === 'COMBO') continue
+    master.set(normSku(r.Product_Code), {
+      category: cleanLabel(r.Category_Name) || 'Uncategorized',
+      subCategory: cleanLabel(r.Sub_category) || 'Uncategorized',
+    })
+  }
+  const dropped = {}
+  const drop = (facility, reason, units) => {
+    const d = dropped[facility] || (dropped[facility] = { pseudo: 0, noKey: 0, notInItemMaster: 0, blankCategory: 0 })
+    d[reason] += units
+  }
+  const acc = new Map()
+  const displaySku = new Map()
+  for (const row of snapshotRows) {
+    if (!isStockFacility(row.Facility, facilityToStatus, facilityToType)) continue
+    if (isPseudoSku(row.ItemSkuCode)) { drop(row.Facility, 'pseudo', computeRowInventory(row).totalInventory); continue }
+    const { key, finalSku } = resolveMasterSkuKey(row.ItemSkuCode, skuMap)
+    const inv = computeRowInventory(row)
+    if (!key) { drop(row.Facility, 'noKey', inv.totalInventory); continue }
+    const m = master.get(key)
+    if (!m) { drop(row.Facility, 'notInItemMaster', inv.totalInventory); continue }
+    if (m.category === 'Uncategorized') { drop(row.Facility, 'blankCategory', inv.totalInventory); continue }
+    // Health shows the inventory row's display code once it differs from the key (first one seen)
+    if (!displaySku.has(key) || (displaySku.get(key) === key && finalSku !== key)) displaySku.set(key, finalSku)
+    const mapKey = `${key}|${row.Facility}`
+    let a = acc.get(mapKey)
+    if (!a) {
+      a = {
+        facility: row.Facility, location: facilityToLocation.get(row.Facility) || 'Unmapped', masterSku: key, sku: key,
+        category: m.category, subCategory: m.subCategory, rtd: 0, raw: 0, rawBlocked: 0, total: 0,
+      }
+      acc.set(mapKey, a)
+    }
+    a.rtd += inv.rtdInvt; a.raw += inv.rawInvt; a.rawBlocked += inv.rawBlockedInvt; a.total += inv.totalInventory
+  }
+  const rows = [...acc.values()]
+  for (const r of rows) r.sku = displaySku.get(r.masterSku) || r.masterSku
+  return { rows, dropped }
+}

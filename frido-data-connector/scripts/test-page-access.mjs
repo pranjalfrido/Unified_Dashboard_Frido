@@ -9,6 +9,12 @@ const rows = [
   ['Product Cost key reads cogs-monthly', checkEndpoint(u(false, ['pnl:product-cost:import']), 'cogs-monthly', {}).ok, false],
   ['Product Cost key reads bq P&L paths', checkEndpoint(u(false, ['pnl:product-cost:overall']), 'bq', { paths: ['pnl.kpis'] }).ok, false],
   ['old single Product Cost key reads pnl-data', checkEndpoint(u(false, ['pnl:product-cost']), 'pnl-data', {}).ok, false],
+  // Packaging tab key (2026-12-11): opens P&L → Product Cost → Packaging only, never channel P&L / Sales / COGS data.
+  ['Packaging key reads pnl-data', checkEndpoint(u(false, ['pnl:product-cost:packaging']), 'pnl-data', {}).ok, false],
+  ['Packaging key reads bq', checkEndpoint(u(false, ['ask', 'pnl:product-cost:packaging']), 'bq', {}).ok, false],
+  ['Packaging key reads cogs-monthly', checkEndpoint(u(false, ['pnl:product-cost:packaging']), 'cogs-monthly', {}).ok, false],
+  ['Packaging key asks Overall P&L (pnl tool)', checkPnl(u(false, ['pnl:product-cost:packaging']), 'all').ok, false],
+  ['channel key + Packaging key reads pnl-data', checkEndpoint(u(false, ['pnl:product-cost:packaging', 'pnl:all']), 'pnl-data', {}).ok, true],
   ['Product Cost key asks Overall P&L (pnl tool)', checkPnl(u(false, ['pnl:product-cost:overall']), 'all').ok, false],
   ['channel key still reads pnl-data', checkEndpoint(u(false, ['pnl:amazon']), 'pnl-data', {}).ok, true],
   ['channel key + Product Cost key reads pnl-data', checkEndpoint(u(false, ['pnl:product-cost:domestic', 'pnl:all']), 'pnl-data', {}).ok, true],

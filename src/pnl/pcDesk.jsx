@@ -46,7 +46,9 @@ export function PcCalculated({ at }) {
 // Health's slicer height (30); width 172 (passed in, the component is unchanged) so "Category · 2 selected" fits. They
 // apply to the whole page; the picks show in the "Filtered:" strip under the bar.
 const SLICER = { width: 172, height: 30 }
-export function SecondBar({ tab, onSub, counts = {}, p, onExport }) {
+// slicers (Packaging tab): { list: [{ label, options, selected, onChange, selectedText? }], search, onSearch, placeholder, ariaLabel?, exporting }
+// replaces the Category / Sub-category / Vendor filters; the other tabs pass none and are unchanged.
+export function SecondBar({ tab, onSub, counts = {}, p, onExport, slicers }) {
   const f = p?.f
   const allowed = usePcSources()
   return (
@@ -54,7 +56,7 @@ export function SecondBar({ tab, onSub, counts = {}, p, onExport }) {
       <div role="tablist" aria-label="Source" style={{ display: 'flex', gap: 24, alignItems: 'flex-end' }}>
         {PC_TABS.filter(([id]) => allowed.includes(id)).map(([id, l]) => {
           const on = tab === id
-          const sub = id === 'inhouse' ? 'soon' : counts[id] != null ? `${counts[id].toLocaleString('en-IN')}${id === 'overall' ? ' SKUs' : ''}` : ''
+          const sub = id === 'inhouse' ? 'soon' : counts[id] != null ? `${counts[id].toLocaleString('en-IN')}${id === 'overall' ? ' SKUs' : id === 'packaging' ? ' items' : ''}` : ''
           return (
             <button key={id} type="button" role="tab" aria-selected={on} onClick={() => !on && onSub(id)}
               style={{ padding: '14px 0 12px', ...F(on ? 700 : 600, 14), color: on ? TK.ink : TK.muted, background: 'none', border: 'none', borderBottom: `3px solid ${on ? TK.green : 'transparent'}`, cursor: on ? 'default' : 'pointer', whiteSpace: 'nowrap' }}>
@@ -63,7 +65,15 @@ export function SecondBar({ tab, onSub, counts = {}, p, onExport }) {
           )
         })}
       </div>
-      {f && <div className="pc-filters" style={{ marginLeft: 'auto', display: 'flex', gap: 8, padding: '9px 0', flexWrap: 'wrap', alignItems: 'center' }}>
+      {slicers && <div className="pc-filters" style={{ marginLeft: 'auto', display: 'flex', gap: 8, padding: '9px 0', flexWrap: 'wrap', alignItems: 'center' }}>
+        {slicers.list.map(x => <SearchableMultiSelect key={x.label} label={x.label} options={x.options} selected={x.selected} onChange={x.onChange} selectedText={x.selectedText} {...SLICER} />)}
+        <label style={{ display: 'flex', alignItems: 'center', border: `1px solid ${TK.line2}`, borderRadius: 8, padding: '0 10px', background: TK.card, height: SLICER.height, boxSizing: 'border-box' }}>
+          <span style={{ position: 'absolute', left: -9999 }}>Search</span>
+          <input type="search" placeholder={slicers.placeholder} aria-label={slicers.ariaLabel || slicers.placeholder} value={slicers.search} onChange={e => slicers.onSearch(e.target.value)} style={{ border: 'none', outline: 'none', ...F(400, 12.5), width: 124, padding: 0, background: 'transparent', color: TK.ink }} />
+        </label>
+        {onExport && <button type="button" disabled={slicers.exporting} onClick={onExport} style={{ ...F(600, 12.5), border: 'none', background: TK.green, color: '#fff', borderRadius: 8, padding: '0 14px', height: SLICER.height, cursor: 'pointer', whiteSpace: 'nowrap' }}>Download Excel</button>}
+      </div>}
+      {!slicers && f && <div className="pc-filters" style={{ marginLeft: 'auto', display: 'flex', gap: 8, padding: '9px 0', flexWrap: 'wrap', alignItems: 'center' }}>
         <SearchableMultiSelect label="Category" options={p.cats} selected={asList(f.category)} onChange={v => p.setFilter('category', v)} {...SLICER} />
         <SearchableMultiSelect label="Sub-category" options={p.subs} selected={asList(f.sub)} onChange={v => p.setFilter('sub', v)} selectedText={n => `Sub-cat · ${n}`} {...SLICER} />
         <SearchableMultiSelect label="Vendor" options={p.vendors} selected={asList(f.vendor)} onChange={v => p.setFilter('vendor', v)} {...SLICER} />
@@ -612,7 +622,7 @@ export function MovementList({ rows, skus, month, partial, onRow }) {
 // Vendor savings (item 16): Sub-category · SKU (default Sub-category). ₹ total as the headline. Sub-category rows: saving
 // at the best rate summed over its SKUs, best vendor by ₹ saving, rate range (savingsBySub); a row opens its SKUs. The
 // drawer has the full list at the selected level and the Vendor spend tab.
-export function VendorSavings({ id, list = [], skus = {}, vendors = [], single, singleTop = [], rangeLabel, title = 'Vendor savings' }) {
+export function VendorSavings({ id, list = [], skus = {}, vendors = [], single, singleTop = [], rangeLabel, title = 'Vendor savings', levels = LEVELS, groupNoun = 'sub-categories' }) {
   const [level, setLevel] = useState('sub')
   const [open, setOpen] = useState(null) // null | 'save' | 'spend' | { sub }
   const [exp, setExp] = useState(null)
@@ -640,11 +650,11 @@ export function VendorSavings({ id, list = [], skus = {}, vendors = [], single, 
   return (
     <>
       <DCard id={id} title={title}
-        note={`${list.length.toLocaleString('en-IN')} SKUs bought from 2+ vendors${level === 'sub' ? ` in ${bySub.length.toLocaleString('en-IN')} sub-categories` : ''} · saving if every unit had been bought at the best rate, ${rangeLabel}`}
-        action={<div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><Seg value={level} onChange={setLevel} options={LEVELS} /><span style={{ ...F(700, 18, TK.display), ...NUM, color: TK.good }}>{total(sum)}</span></div>}>
+        note={`${list.length.toLocaleString('en-IN')} SKUs bought from 2+ vendors${level === 'sub' ? ` in ${bySub.length.toLocaleString('en-IN')} ${groupNoun}` : ''} · saving if every unit had been bought at the best rate, ${rangeLabel}`}
+        action={<div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><Seg value={level} onChange={setLevel} options={levels} /><span style={{ ...F(700, 18, TK.display), ...NUM, color: TK.good }}>{total(sum)}</span></div>}>
         <ProgList className="pc-list pc-vendors" items={items} render={line} resetKey={`${level}|${items.length}`} empty="No SKU was bought from more than one vendor." />
         <div style={{ display: 'flex', gap: 16 }}>
-          {items.length > 0 && <button type="button" onClick={() => setOpen('save')} style={allLink}>Show all {items.length.toLocaleString('en-IN')} {level === 'sub' ? 'sub-categories' : 'SKUs'}</button>}
+          {items.length > 0 && <button type="button" onClick={() => setOpen('save')} style={allLink}>Show all {items.length.toLocaleString('en-IN')} {level === 'sub' ? groupNoun : 'SKUs'}</button>}
           <button type="button" onClick={() => setOpen('spend')} style={allLink}>Vendor spend</button>
         </div>
       </DCard>
@@ -652,7 +662,7 @@ export function VendorSavings({ id, list = [], skus = {}, vendors = [], single, 
         {sub ? <ProgList className="pc-list-all" items={sub.items} render={x => skuLine(x, true)} maxHeight={drawerList} resetKey={sub.key} /> : <>
           <div style={{ marginBottom: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <Seg value={open === 'spend' ? 'spend' : 'save'} onChange={setOpen} options={[['save', `Savings at best rate · ${total(sum)}`], ['spend', 'Vendor spend']]} />
-            {open === 'save' && <Seg value={level} onChange={setLevel} options={LEVELS} />}
+            {open === 'save' && <Seg value={level} onChange={setLevel} options={levels} />}
           </div>
           {open === 'save' && <ProgList className="pc-list-all" items={items} render={level === 'sub' ? subLine : x => skuLine(x, true)} maxHeight={drawerList} resetKey={level} />}
           {open === 'spend' && <VendorSpend vendors={vendors} single={single} singleTop={singleTop} skus={skus} />}

@@ -61,8 +61,25 @@ export default async function handler(req, res) {
     const { data: prev } = await admin.from('user_presence').select('last_seen, session_started').eq('user_id', user.id).maybeSingle()
     // A gap of more than 2 minutes starts a new visit ("active since").
     const continuing = prev && now - new Date(prev.last_seen) <= LIVE_MS
-    const { error } = await admin.from('user_presence').upsert({ user_id: user.id, page: key, last_seen: now.toISOString(), session_started: continuing ? prev.session_started : now.toISOString() }, { onConflict: 'user_id' })
+    const sessionStarted = continuing ? prev.session_started : now.toISOString()
+    const { error } = await admin.from('user_presence').upsert({ user_id: user.id, page: key, last_seen: now.toISOString(), session_started: sessionStarted }, { onConflict: 'user_id' })
     if (error) return res.status(500).json({ error: error.message })
+
+    // Log daily active user — one row per user per day, updated on every beat.
+    // session_minutes: total minutes active today (sum of all sessions since midnight).
+    const today = now.toISOString().slice(0, 10) // 'YYYY-MM-DD'
+    const { data: dauRow } = await admin.from('daily_active_users').select('id, pages_visited, first_seen_at').eq('user_id', user.id).eq('date', today).maybeSingle()
+    const sessionMinutes = continuing && prev?.session_started
+      ? Math.round((now - new Date(prev.session_started)) / 60000)
+      : 0
+    if (dauRow) {
+      const pages = dauRow.pages_visited.includes(key) ? dauRow.pages_visited : [...dauRow.pages_visited, key].filter(Boolean)
+      const totalMinutes = Math.round((now - new Date(dauRow.first_seen_at)) / 60000)
+      await admin.from('daily_active_users').update({ last_seen_at: now.toISOString(), pages_visited: pages, session_minutes: totalMinutes }).eq('user_id', user.id).eq('date', today)
+    } else {
+      await admin.from('daily_active_users').insert({ user_id: user.id, date: today, first_seen_at: now.toISOString(), last_seen_at: now.toISOString(), pages_visited: key ? [key] : [], session_minutes: 0 })
+    }
+
     return res.status(204).end()
   }
 

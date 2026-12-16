@@ -5248,11 +5248,13 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       // from the page (pcCtrl); the sources as chips (In-house faded until it exists); the "Filtered:" strip.
       const pc = pcCtrl
       // Only the sources this person may open (pc.sources from ProductCostPage; admins all four).
-      const srcChips = [{ id: 'overall', label: 'Overall' }, { id: 'domestic', label: 'Domestic' }, { id: 'import', label: 'Import' }, { id: 'inhouse', label: 'In-house', dim: true }].filter(c => !pc?.sources || pc.sources.includes(c.id))
-      // Below 375 px the view label next to the title is dropped: the chip row already shows it.
-      return H({ title: 'Product Cost', sub: pc?.narrow ? undefined : srcChips.find(c => c.id === (pc?.sub || 'overall'))?.label, switcher: pnlSwitcher('product-cost'),
+      const srcChips = [{ id: 'overall', label: 'Overall' }, { id: 'domestic', label: 'Domestic' }, { id: 'import', label: 'Import' }, { id: 'inhouse', label: 'In-house', dim: true }, { id: 'packaging', label: 'Packaging' }].filter(c => !pc?.sources || pc.sources.includes(c.id))
+      // Below 375 px the view label next to the title is dropped (the chip row shows it) — except Packaging, whose title
+      // must read "Packaging" in full (2026-12-12); its month pill is compacted (.mph-pc-pkg) to make the room.
+      const pkgHdr = pc?.sub === 'packaging'
+      return H({ title: 'Product Cost', sub: pc?.narrow && !pkgHdr ? undefined : srcChips.find(c => c.id === (pc?.sub || 'overall'))?.label, switcher: pnlSwitcher('product-cost'), chipsClear: true,
         // Compact pill ("Apr–Oct") so "Product Cost ▾  Overall" fits; other ranges as Logistics → Cost ("Nov 25 – Feb 26").
-        date: pc?.months?.length ? <HeaderMonthPill label={(l => { const m = l.match(/^(\w{3}) – (\w{3}) \d{2}$/); return m ? `${m[1]}–${m[2]}` : l })(monthsLabel(pc.value, pc.months, { short: true }))} onClick={pc.openMonths} /> : null,
+        date: pc?.months?.length ? <HeaderMonthPill label={(l => { const m = l.match(/^(\w{3}) – (\w{3}) \d{2}$/); return m ? `${m[1]}–${m[2]}` : l })(monthsLabel(pc.value, pc.months, { short: true }))} onClick={pc.openMonths} size={pkgHdr ? (pc?.narrow ? 'icon' : 'compact') : undefined} /> : null,
         filter: pc?.openFilters ? <HeaderFilterIcon count={pc.filterCount || 0} onClick={pc.openFilters} label="Product cost filters" /> : null,
         menu: { title: 'Product Cost', items: pc?.menu || [], note: pc?.menuNote },
         chips: srcChips, activeChip: pc?.sub || 'overall', onChip: id => pc?.onSub?.(id),
@@ -21069,7 +21071,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     if (seg0 === 'logistics') return { page: 'logistics', sub: null, sub2: null }
     if (seg0 === 'inventory') return { page: 'inventory', sub: seg1 === 'inventory_health' ? 'health' : seg1 === 'sales_allocation' ? 'sales' : (seg1 || 'health'), sub2: null }
     if (seg0 === 'sales') return { page: 'sales', sub: seg1 || 'all', sub2: seg2 || 'overall' }
-    // /pnl/product-cost/<overall|domestic|import|inhouse>: Product Cost Analysis sub-tabs (other P&L URLs have no sub2).
+    // /pnl/product-cost/<overall|domestic|import|inhouse|packaging>: Product Cost Analysis sub-tabs (other P&L URLs have no sub2).
     if (seg0 === 'pnl') return { page: 'pnl', sub: seg1 || 'all', sub2: seg1 === 'product-cost' ? seg2 : null }
     if (seg0 === 'ads') return { page: 'ads', sub: seg1 || null, sub2: null }
     return { page: seg0, sub: seg1, sub2: null }
@@ -22334,7 +22336,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           )}
           {page === 'inventory' && hasInventoryAccess(allowedTabs) && (
             <div className="page-scroll" style={{ padding: 0 }}>
-              <InventoryPage onTopbarDateControl={setInventoryDateControl} tab={invTab} setTab={setInvTab} allowedTabs={allowedTabs} preset={invPreset} v2={newShell} onStatus={setInvStatus} />
+              <InventoryPage onTopbarDateControl={setInventoryDateControl} tab={invTab} setTab={setInvTab} allowedTabs={allowedTabs} preset={invPreset} v2={newShell} onStatus={setInvStatus} isAdmin={!!profile?.is_admin} />
             </div>
           )}
           {page === 'customer' && (!allowedTabs || allowedTabs.includes('customer')) && (

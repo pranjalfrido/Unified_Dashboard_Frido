@@ -5,7 +5,7 @@ import { Tag } from './pcParts.jsx'
 // Product Cost Analysis: constants shared by the sub-tabs (tabs, quick filters, gap list columns, page info text).
 export const PREVIEW_INFO = 'Preview only: the P&L still uses the current COGS ledger (product_cogs_monthly); nothing here changes it. Purchase dates are shifted +1 day to undo the uploader\'s one-day-early save. Overall blends domestic and import per SKU per month: (domestic ₹ + import landed ₹) ÷ total qty; a SKU bought from one source uses that source. Import landed cost includes forwarder Journals (CHA / Freight). Direct expense band % is applied on goods + packaging.'
 
-export const PC_TABS = [['overall', 'Overall'], ['domestic', 'Domestic'], ['import', 'Import'], ['inhouse', 'In-house']]
+export const PC_TABS = [['overall', 'Overall'], ['domestic', 'Domestic'], ['import', 'Import'], ['inhouse', 'In-house'], ['packaging', 'Packaging']]
 
 // Visual tokens of the approved mockup (docs/PRODUCT_COST_UI_PROMPT.md; MOBILE_DESIGN_SYSTEM.md §1). Page-scoped: the rest
 // of the app keeps its theme. Red / green only for bad / good, amber only for status.

@@ -53,11 +53,13 @@ jobs:
         run: node scripts/refresh_inventory_snapshot_hourly.mjs
 
       - name: Sync raw tables to Supabase
+        id: supa_sync
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
         run: node export_to_supabase.mjs
 
       - name: Generate static inventory JSON (7d / 15d / 30d)
+        id: inv_cache
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
         run: node scripts/generate-inv-cache.mjs
@@ -232,3 +234,112 @@ jobs:
         if: ${{ !cancelled() && steps.daily_repair.outcome == 'failure' }}
         run: |
           echo "::error title=Daily inventory repair failed::Yesterday's partition of production.inventory_daily_snapshot may still be missing or closed early. Re-run by hand: node scripts/inventory-daily-snapshot.mjs --repair --day <YYYY-MM-DD> (add --dry-run first to see the bytes)"
+
+      # Hourly parity guard for rollupInventory (api/_inventory_shared.js), which Historical Inventory uses:
+      # rebuilds this hour's Health stock with it and compares against this run's public/inv-data-30d.json
+      # (restored by the commit step) per master SKU × facility. Inputs are read with exactly the SELECTs
+      # export_to_supabase.mjs ran this hour, so BigQuery answers from that run's cached results (0 B) while
+      # the tables are unchanged; if an input changed after the snapshot build it reports a SOURCE difference
+      # as a warning, not an error. Read-only. Same safeguards: after the cache commit, non-fatal, 5-minute cap.
+      - name: Check rollupInventory matches this hour's Health cache (read-only)
+        id: rollup_parity
+        if: ${{ !cancelled() && steps.inv_snapshot.outcome == 'success' && steps.supa_sync.outcome == 'success' && steps.inv_cache.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: node scripts/inventory-rollup-parity.mjs --cache public/inv-data-30d.json
+
+      - name: Flag rollup parity failure
+        if: ${{ !cancelled() && steps.rollup_parity.outcome == 'failure' }}
+        run: |
+          echo "::error title=Inventory rollup parity failed::rollupInventory no longer matches Inventory Health's cache with unchanged inputs (see the step above for the rows). Historical Inventory numbers would drift from Health: check recent changes to api/_inventory_shared.js or scripts/generate-inv-cache.mjs."
+
+      # Day-wise Inventory Health numbers (production.inventory_daily_page) for the Historical Inventory section:
+      # rollupInventory over the partition the daily-snapshot step just wrote, with this hour's masters (read with
+      # the export's own SELECTs: cached, 0 B). The day's last run leaves its close; a day is never recomputed
+      # after it ends except by the repair step below. ~25 MB per run. After the cache commit, non-fatal, 5-min cap.
+      # Writes only that table (partition load, WRITE_TRUNCATE on that day).
+      - name: Write today's Health-numbers partition (inventory_daily_page)
+        id: daily_page
+        if: ${{ !cancelled() && steps.daily_snap.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: node scripts/inventory-daily-page.mjs --hourly
+
+      - name: Flag daily page failure
+        if: ${{ !cancelled() && steps.daily_page.outcome == 'failure' }}
+        run: |
+          echo "::error title=Daily inventory page NOT written::production.inventory_daily_page was not updated this run. The next hourly run rewrites today's partition; if this was the day's last run, the 00:00-02:59 IST repair step fills it (or run: node scripts/inventory-daily-page.mjs --repair --day <YYYY-MM-DD>)"
+
+      # Acts only at builds 00:00-02:59 IST: rewrites yesterday's page if the snapshot repair rebuilt that day or the
+      # page partition is missing; otherwise logs why it does nothing.
+      - name: Repair yesterday's Health-numbers partition if needed (inventory_daily_page)
+        id: page_repair
+        if: ${{ !cancelled() && steps.daily_repair.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: node scripts/inventory-daily-page.mjs --repair
+
+      - name: Flag daily page repair failure
+        if: ${{ !cancelled() && steps.page_repair.outcome == 'failure' }}
+        run: |
+          echo "::error title=Daily inventory page repair failed::Yesterday's partition of production.inventory_daily_page may be missing or stale. Re-run by hand: node scripts/inventory-daily-page.mjs --repair --day <YYYY-MM-DD> (add --dry-run first)"
+
+      # Inventory history, default Trend view (last 30 days, no filters) → api/data/inv-history-trend.json, so the
+      # section's first view needs no BigQuery call. Read-only on BigQuery (~80 MB a run, 3 queries on
+      # production.inventory_daily_page). Runs AFTER the cache commit and the daily page write, in its own commit
+      # marked [skip ci] (no extra Vercel deploy: the file reaches the site with the next hourly cache commit; until
+      # then, or if it is older than 2.5 h, the API answers from BigQuery instead). Non-fatal, like the steps above.
+      - name: Write the Inventory history trend file (api/data/inv-history-trend.json)
+        id: history_trend
+        if: ${{ !cancelled() && steps.daily_page.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node scripts/generate-inv-history-trend.mjs
+          cp api/data/inv-history-trend.json /tmp/inv-history-trend.json
+          git fetch origin main
+          git reset --hard origin/main
+          cp /tmp/inv-history-trend.json api/data/inv-history-trend.json
+          git add api/data/inv-history-trend.json
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "chore: update inventory history trend [skip ci]"
+          git push origin main
+
+      - name: Flag history trend failure
+        if: ${{ !cancelled() && steps.history_trend.outcome == 'failure' }}
+        run: |
+          echo "::warning title=Inventory history trend file not updated::api/data/inv-history-trend.json was not refreshed this run. The section still works: its API answers the default Trend from BigQuery while the file is stale. Re-run by hand: node scripts/generate-inv-history-trend.mjs"
+
+      # Once a day, in the first run after 00:00 IST (the hour the repair steps act in): yesterday's close and the
+      # history trend file. Read-only. inventory-daily-page.mjs --check --health-close: every page day since 20 Oct
+      # (missing days, cutoffs, write modes, late rewrites) + yesterday = Health's last cache of the day per master SKU
+      # × facility; ~155 MB BigQuery a run, growing ~3 MB a day. generate-inv-history-trend.mjs --check: file fresh and
+      # yesterday refreshed after every hourly cache commit; 0 B. The checkout is shallow and each cache commit carries
+      # ~230 MB of files, so Health's last cache commit of yesterday is found through the GitHub API and fetched alone.
+      # After the cache commit, non-fatal, 5-min cap.
+      - name: Daily check of yesterday's inventory history (first run after 00:00 IST)
+        id: history_daily_check
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # IST = UTC + 5:30 (no timezone database needed).
+          if [ "$(date -u -d '+330 minutes' +%H)" != "00" ]; then echo "Runs once a day in the 00:00-00:59 IST run: skipped"; exit 0; fi
+          UNTIL=$(date -u -d "$(date -u -d '+330 minutes' +%F)T00:00:00+05:30" +%Y-%m-%dT%H:%M:%SZ)
+          SHA=$(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/commits?sha=main&path=public/inv-data-30d.json&until=${UNTIL}&per_page=1" | jq -r '.[0].sha // empty')
+          [ -n "$SHA" ] || { echo "::error title=Inventory history daily check::No Health cache commit found before ${UNTIL}"; exit 1; }
+          git fetch --quiet --depth=1 origin "$SHA"
+          status=0
+          HEALTH_CLOSE_SHA="$SHA" node scripts/inventory-daily-page.mjs --check --health-close || status=1
+          node scripts/generate-inv-history-trend.mjs --check || status=1
+          exit $status
+
+      - name: Flag inventory history daily check failure
+        if: ${{ !cancelled() && steps.history_daily_check.outcome == 'failure' }}
+        run: |
+          echo "::error title=Inventory history daily check failed::Yesterday's close in production.inventory_daily_page or the history trend file failed its check (see the step above for which). Re-run by hand: node scripts/inventory-daily-page.mjs --check --health-close and node scripts/generate-inv-history-trend.mjs --check. A missing or stale close: node scripts/inventory-daily-page.mjs --repair --day <YYYY-MM-DD> (add --dry-run first)."

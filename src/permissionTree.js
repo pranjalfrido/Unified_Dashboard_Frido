@@ -64,6 +64,7 @@ export const PERMISSION_TREE = [
           { key: 'pnl:product-cost:domestic', label: 'Domestic' },
           { key: 'pnl:product-cost:import',   label: 'Import' },
           { key: 'pnl:product-cost:inhouse',  label: 'In-house' },
+          { key: 'pnl:product-cost:packaging', label: 'Packaging' },
         ],
       },
       // Not a source: lets a non-admin see Data health and review / adjust / sign off Product Cost months (2026-12-06).
@@ -132,8 +133,12 @@ export const PERMISSION_TREE = [
 // ── P&L access (one place for the app, the profile pages and the tests; api/_permissionMap.js and api/product-cost.js
 // keep their own copy because they import nothing from src, and a test checks the copies match) ──
 export const PNL_CHANNEL_KEYS = ['pnl:all', 'pnl:shopify', 'pnl:ebo', 'pnl:amazon', 'pnl:flipkart', 'pnl:blinkit', 'pnl:cred', 'pnl:firstcry', 'pnl:instamart', 'pnl:zepto', 'pnl:myntra', 'pnl:international', 'pnl:offline']
-export const PC_SOURCES = ['overall', 'domestic', 'import', 'inhouse']
+export const PC_SOURCES = ['overall', 'domestic', 'import', 'inhouse', 'packaging']
 export const PC_KEYS = PC_SOURCES.map(s => `pnl:product-cost:${s}`)
+// The old single key stands for the four sources that existed when it was replaced — never Packaging (added 2026-12-11),
+// so no one holding it gains the new tab.
+export const PC_LEGACY_SOURCES = ['overall', 'domestic', 'import', 'inhouse']
+export const PC_LEGACY_KEYS = PC_LEGACY_SOURCES.map(s => `pnl:product-cost:${s}`)
 // The single key used before the per-source keys. Nobody held it in production (read 4 Dec 2026); if anyone still
 // does, it stands for all four sources.
 export const PC_LEGACY_KEY = 'pnl:product-cost'
@@ -143,11 +148,11 @@ export const PC_REVIEW_KEY = 'pnl:product-cost:review'
 // group key such as 'pnl' grants nothing here. null stays null.
 export function normalizeTabs(tabs) {
   if (!Array.isArray(tabs) || !tabs.includes(PC_LEGACY_KEY)) return tabs
-  return [...new Set([...tabs.filter(k => k !== PC_LEGACY_KEY), ...PC_KEYS])]
+  return [...new Set([...tabs.filter(k => k !== PC_LEGACY_KEY), ...PC_LEGACY_KEYS])]
 }
 // Channel-wise P&L: any channel key (null = everything, as for every other page).
 export const hasPnlChannelAccess = tabs => !tabs || PNL_CHANNEL_KEYS.some(k => tabs.includes(k))
-// Product Cost sources this person may open: admins all four; anyone else only the sources granted explicitly
+// Product Cost sources this person may open: admins all of them; anyone else only the sources granted explicitly
 // (null tabs and group keys grant none).
 export function productCostSources({ isAdmin = false, tabs } = {}) {
   if (isAdmin) return [...PC_SOURCES]

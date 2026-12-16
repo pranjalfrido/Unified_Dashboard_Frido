@@ -20,7 +20,7 @@ export const API_RULES = [
   ['returns',           [ 'logistics' ], 'Logistics > Performance returns block'],
   ['logistics-cost',    [ COST ], 'Cost Analytics (read + CSV export). fileClaim / updateClaim / invalidate: admin only (see ACTION_RULES)'],
   ['courier-allocation',[ COST ], 'Courier allocation, opened from Cost Analytics'],
-  ['inventory',         [ INV ], 'Inventory Health (live fallback when inv-data.json is stale)'],
+  ['inventory',         [ INV ], 'Inventory Health (live fallback when inv-data.json is stale). mode: history (Historical inventory) is admin only, see MODE_RULES'],
   ['inventory-oos',     [ INV ], 'Inventory > OOS loss'],
   ['inward',            [ INV ], 'Inventory > Inward (also checks inventory:inward itself)'],
   ['sales-allocation',  [ INV ], 'Inventory > Sales & Allocation'],
@@ -45,8 +45,10 @@ export const API_RULES = [
 ]
 
 // /api/product-cost: one key per source; 'pnl:product-cost' is the single key used before the per-source keys (no one
-// held it on 4 Dec 2026) and still counts as all four. A missing source is 'domestic' (the route's default).
-export const PC_SOURCES = ['overall', 'domestic', 'import', 'inhouse']
+// held it on 4 Dec 2026) and still counts as the original four — not Packaging (added 2026-12-11), so no one holding it
+// gains the new tab. A missing source is 'domestic' (the route's default).
+export const PC_SOURCES = ['overall', 'domestic', 'import', 'inhouse', 'packaging']
+export const PC_LEGACY_SOURCES = ['overall', 'domestic', 'import', 'inhouse']
 export const PC_LEGACY_KEY = 'pnl:product-cost'
 // Review & sign-off (2026-12-06): same values as api/_pcReview.js REVIEW_KEY / REVIEW_ACTIONS (a test checks the copies).
 export const PC_REVIEW_KEY = 'pnl:product-cost:review'
@@ -56,7 +58,7 @@ export const pcSpecsFor = body => {
   if (!PC_SOURCES.includes(src)) return [ 'admin' ]
   // Data health lists and the review actions: admins, or the review key.
   if (body && (body.action === 'gaps' || PC_REVIEW_ACTIONS.includes(body.action))) return [ 'admin', PC_REVIEW_KEY ]
-  return [ `pnl:product-cost:${src}`, PC_LEGACY_KEY ]
+  return PC_LEGACY_SOURCES.includes(src) ? [ `pnl:product-cost:${src}`, PC_LEGACY_KEY ] : [ `pnl:product-cost:${src}` ]
 }
 
 // /api/bq returns different groups of data depending on body.phase; the full response (no phase) holds everything,
@@ -74,7 +76,15 @@ export const BQ_NO_PHASE = [ PNL ]
 export const BQ_ADS_MONTHLY = [ ADS ]
 
 // Routes whose POST body decides the requirement (middleware reads the body for these).
-export const BODY_ROUTES = ['/api/logistics-cost', '/api/bq', '/api/product-cost']
+export const BODY_ROUTES = ['/api/logistics-cost', '/api/bq', '/api/product-cost', '/api/inventory']
+
+// POST bodies (and for GET /api/inventory, ?mode=) on these routes decide the requirement (middleware reads body.mode).
+// Historical inventory (mode: 'history', reads production.inventory_daily_page) is admin only; the route checks the same
+// itself, so the NavAI secret (which passes the middleware for /api/inventory) cannot read it either. Looked up by own key
+// only, so modes like 'constructor' or '__proto__' fall through to the route's normal rule.
+export const MODE_RULES = {
+  inventory: { history: [ 'admin' ] },
+}
 
 // POST bodies on these routes decide the requirement (middleware reads body.action).
 export const ACTION_RULES = {
@@ -133,6 +143,9 @@ export function requirementFor(pathname, method = 'GET', body = null) {
       const specs = pcSpecsFor(body)
       return { specs, label: `${path}#${(body && body.source) || 'domestic'}${body && body.action ? `:${body.action}` : ''}` }
     }
+    // mode comes from the POST body, or for GET /api/inventory from the query string (middleware passes { mode }).
+    const mode = (method === 'POST' || method === 'GET') && body && typeof body.mode === 'string' && Object.hasOwn(MODE_RULES, name) && Object.hasOwn(MODE_RULES[name], body.mode) ? MODE_RULES[name][body.mode] : null
+    if (mode) return { specs: mode, label: `${path}#${body.mode}` }
     const act = method === 'POST' && body && typeof body.action === 'string' ? ACTION_RULES[name]?.[body.action] : null
     return act ? { specs: act, label: `${path}#${body.action}` } : { specs: rule[1], label: path }
   }

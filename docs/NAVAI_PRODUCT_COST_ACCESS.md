@@ -48,3 +48,10 @@ Merging to `main` does **not** redeploy NavAI; Cloud Run changes only with a man
 4. Send traffic:
    `gcloud run services update-traffic frido-data-connector --project frido-429506 --region asia-south1 --to-latest`.
 5. **Rollback:** `gcloud run services update-traffic … --to-revisions <revision from step 1>=100`.
+
+## 11 Dec 2026: Packaging tab key `pnl:product-cost:packaging`
+Branch `feat/pc-packaging-tab`. NavAI needs **no code change**: `pageAccess.js` already excludes every
+`pnl:product-cost:*` key from channel P&L (the rule above), and NavAI has no Product Cost tool. Five checks added to
+`frido-data-connector/scripts/test-page-access.mjs` prove it (a Packaging-only key is refused `pnl-data`, `bq`,
+`cogs-monthly` and the `pnl` tool; Packaging + a channel key still reads `pnl-data`). All checks pass.
+Nothing to redeploy for this key; ENDPOINT_MAP / PULSE wording / repo-scope / test set unchanged (no new metric in NavAI).
