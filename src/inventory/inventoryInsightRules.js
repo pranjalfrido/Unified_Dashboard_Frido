@@ -76,4 +76,6 @@ export function evenLines(lines, max = 6) {
   return list
 }
 
-// (re-exports of the Sales and Inward rule files are added here once those files exist)
+// Sales & allocation and Inward keep their own rule files next to the other inventory files; re-exported so every threshold is reachable from here.
+export { SALES_INSIGHT_RULES, REGION_NAME } from './salesInsightRules.js'
+export { INWARD_INSIGHT_RULES, INWARD_INSIGHT_TEXT } from './inwardInsightRules.js'
