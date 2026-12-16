@@ -87,6 +87,13 @@ export function SplitBox({ title, total, rows }) {
   )
 }
 
+// In-card callout chips (mockup .xg-co): a bold label, then the number. Renders nothing when there is nothing to say.
+export function Chips({ items }) {
+  const list = (items || []).filter(Boolean)
+  if (!list.length) return null
+  return <div className="xu-co">{list.map(c => <span key={c.label} className={`xu-cl ${c.tone || 'watch'}`}><em>{c.label}</em>{c.text}</span>)}</div>
+}
+
 export function Stands({ lines, sub, title = 'What stands out' }) {
   if (!lines?.length) return null
   return (

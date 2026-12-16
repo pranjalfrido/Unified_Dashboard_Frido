@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react'
 import { fmt, fmtN } from '../../utils.js'
 import { computeCustomerRules } from '../customerRules.js'
 import { ltvCacOnMargin, paybackMonthsOf, paybackMargin } from '../customerDerive.js'
-import { Card, Delta, Seg, GranSeg, Spark, Tile, Group, SplitBox, Stands, Legend, XChart, WatchTile, Info, G, Rich } from './intelKit.jsx'
-import { buildSeries, bucketKey, autoGran, axisInr, axisNum, rangeLabel, dayLabel, monthLabel, cohortModel } from './intelModel.js'
+import { Card, Delta, Seg, GranSeg, Spark, Tile, Group, SplitBox, Stands, Legend, XChart, WatchTile, Info, G, Rich, Chips } from './intelKit.jsx'
+import { buildSeries, bucketKey, autoGran, axisInr, axisNum, rangeLabel, dayLabel, monthLabel, cohortModel, chg } from './intelModel.js'
+import { INTEL_RULES } from '../customerInsightRules.js'
+const R_ACQ = INTEL_RULES.acquisition
 import { insightsFor, ledgerNotes } from './intelInsights.js'
 
 // ── Shared headline block ──
@@ -69,7 +71,7 @@ export function Overview({ ctx, go }) {
   const gran = gs.rk === rk ? gs.g : autoGran(start, end)
   const series = useMemo(() => buildSeries(data, gran, partial), [data, gran, partial])
   const daily = useMemo(() => buildSeries(data, 'daily', partial).filter(r => !r.partial), [data, partial])
-  const watch = useMemo(() => computeCustomerRules(data, end), [data, end])
+  const watch = useMemo(() => computeCustomerRules(data, end, { m1EndRule: true }), [data, end])
   const stands = useMemo(() => insightsFor('overview', ctx), [ctx])
   const notes = useMemo(() => ledgerNotes(ctx), [ctx])
   const lm = ltvCacOnMargin(k)
@@ -174,6 +176,18 @@ export function Acquisition({ ctx }) {
   const costly = cacBand.filter(r => r.cac > avgCac + std).length, eff = cacBand.filter(r => r.cac < avgCac - std).length
   const unit = sg === 'daily' ? 'days' : sg === 'weekly' ? 'weeks' : 'months'
   const sparkNew = complete.map(r => r.newC)
+  // In-card callouts (computed from the rows already on this page)
+  const dowName = { Mon: 'Mon', Tue: 'Tue', Wed: 'Wed', Thu: 'Thu', Fri: 'Fri', Sat: 'Sat', Sun: 'Sun' }
+  const dowAct = dowRows.filter(r => r[dow] > 0)
+  const dowMean = dowAct.length ? dowAct.reduce((s, r) => s + r[dow], 0) / dowAct.length : 0
+  const dowHi = dowAct.length ? dowAct.reduce((a, b) => (b[dow] > a[dow] ? b : a)) : null, dowLo = dowAct.length ? dowAct.reduce((a, b) => (b[dow] < a[dow] ? b : a)) : null
+  const dowF = v => (dow === 'revenue' ? fmt(v) : fmtN(v))
+  const halfN = Math.floor(complete.length / 2), halfOk = halfN >= R_ACQ.stepMinDaysPerHalf
+  const avgOf = (rows, key) => rows.reduce((s, r) => s + (r[key] || 0), 0) / Math.max(1, rows.length)
+  const hSpend = halfOk ? chg(avgOf(complete.slice(-halfN), 'spend'), avgOf(complete.slice(0, halfN), 'spend')) : null
+  const hSales = halfOk ? chg(avgOf(complete.slice(-halfN), 'gross'), avgOf(complete.slice(0, halfN), 'gross')) : null
+  const halfFrom = halfOk ? dayLabel(complete.slice(-halfN)[0].key) : ''
+  const halfChip = (label, v) => (v != null && Math.abs(v) >= R_ACQ.cacStepPct ? { label, tone: 'watch', text: `${v < 0 ? 'fell' : 'rose'} ${Math.abs(v).toFixed(0)}% a day from ${halfFrom}` } : null)
   const dowVal = { customers: 'customers', revenue: 'revenue', orders: 'orders' }[dow]
   const dowFmt = dow === 'revenue' ? axisInr : axisNum
   return (
@@ -196,14 +210,17 @@ export function Acquisition({ ctx }) {
       <Stands lines={stands} sub={`${cl} vs ${pl}`} />
       <div className="xu-g2">
         <Card title="New vs returning" sub="customers, orders or sales over time" ctl={<><Seg value={nrMetric} onChange={setNrMetric} options={[['customers', 'Customers'], ['orders', 'Orders'], ['sales', 'Sales']]} /><GranSeg value={gran} onChange={g => setGs({ rk, g })} /></>}>
+          <Chips items={k.totalCustomers > 0 ? [{ label: 'New share', tone: 'good', text: `${(acq * 100).toFixed(1)}% of customers` }, p.returningCustomers > 0 ? { label: 'Returning', tone: 'watch', text: `${fmtN(k.returningCustomers)}, ${k.returningCustomers >= p.returningCustomers ? '▲' : '▼'}${Math.abs(chg(k.returningCustomers, p.returningCustomers) || 0).toFixed(1)}%` } : null] : []} />
           <Legend items={[{ name: 'New', color: G.g }, { name: 'Returning', color: G.g4 }]} />
           <XChart data={nrData} stacked values={false} bars={[{ key: nk[0], name: 'New', color: G.g }, { key: nk[1], name: 'Returning', color: G.g4 }]} leftFmt={nrMetric === 'sales' ? axisInr : axisNum} tipFmt={(v, n) => [nrMetric === 'sales' ? fmt(v) : fmtN(v), n]} />
         </Card>
         <Card title="Day of week" sub={dowRows.some(r => r.customers) ? 'average per weekday, whole weeks only' : 'needs at least 7 complete days'} ctl={<Seg value={dow} onChange={setDow} options={[['customers', 'Customers'], ['revenue', 'Revenue'], ['orders', 'Orders']]} />}>
+          {dowHi && dowLo && dowHi.label !== dowLo.label && <Chips items={[{ label: 'Peak', tone: 'good', text: `${dowName[dowHi.label]} ${dowF(dowHi[dow])} a day${dowMean > 0 ? ` (${dowHi[dow] >= dowMean ? '+' : ''}${((dowHi[dow] / dowMean - 1) * 100).toFixed(0)}%)` : ''}` }, { label: 'Low', tone: 'watch', text: `${dowName[dowLo.label]} ${dowF(dowLo[dow])}` }]} />}
           {dowRows.some(r => r.customers) ? <XChart data={dowRows} bars={[{ key: dowVal, name: dow === 'revenue' ? 'Avg gross sales ex GST' : dow === 'customers' ? 'Avg new customers' : 'Avg orders', color: G.g, valFmt: dowFmt, max: 56 }]} leftFmt={dowFmt} tipFmt={(v, n) => [dow === 'revenue' ? fmt(v) : fmtN(v), n]} /> : <div className="xu-state">Select at least 7 days to see weekday patterns.</div>}
         </Card>
       </div>
       <Card title="Spend and sales" sub="ad spend bars, one line" ctl={<><Seg value={ssr} onChange={setSsr} options={[['grossSales', 'Gross sales'], ['roas', 'ROAS']]} /><GranSeg value={sg} onChange={setSpGran} /></>}>
+        <Chips items={[halfChip('Spend', hSpend), halfChip('Sales', hSales)]} />
         <Legend items={[{ name: 'Ad spend', color: G.g }, { name: ssr === 'roas' ? 'ROAS' : 'Gross sales', color: G.watch, type: 'line' }]} />
         <XChart data={spendSeries} bars={[{ key: 'spend', name: 'Ad spend', color: G.g, max: 30 }]} lines={[ssr === 'roas' ? { key: 'roas', name: 'ROAS', color: G.watch, axis: 'r' } : { key: 'gross', name: 'Gross sales', color: G.watch, axis: 'r' }]} leftFmt={axisInr} rightFmt={ssr === 'roas' ? v => `${v}x` : axisInr} tipFmt={(v, n) => [n === 'ROAS' ? `${v}x` : fmt(v), n]} />
       </Card>

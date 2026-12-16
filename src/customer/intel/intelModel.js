@@ -1,6 +1,7 @@
 // Customer Intelligence (new desktop layout): pure derivations from the response the page already loads (/api/customer or
 // public/customer-data.json). Same formulas as the old CustomerPage in App.jsx, moved here unchanged; nothing is queried.
 import { SEG_META, GRID_PLACEMENT } from '../customerDefs.js'
+import { cohortM1Ended } from '../customerRules.js'
 
 export const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const pad = n => String(n).padStart(2, '0')
@@ -100,8 +101,7 @@ export function cohortModel(cohort = [], mode = 'customer', end = null) {
   const baseOf = cm => (mode === 'customer' ? base0[cm] || 0 : rev0[cm] || 0)
   const valOf = r => (mode === 'customer' ? r?.customers || 0 : r?.revenue || 0)
   // M1 month must have ended before the end date for a cohort to be complete.
-  const nextMonth = cm => { const [y, m] = cm.split('-').map(Number); const d = new Date(Date.UTC(y, m, 1)); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}` }
-  const isComplete = cm => !end || nextMonth(cm) < end.slice(0, 7)
+  const isComplete = cm => cohortM1Ended(cm, end)
   const retAt = (cm, idx) => { const b = baseOf(cm); const r = map[cm]?.[idx]; return b && r ? +(valOf(r) / b * 100).toFixed(2) : null }
   const wavg = (idx, useMonths = months) => { let s = 0, t = 0; useMonths.forEach(cm => { const b = baseOf(cm), r = map[cm]?.[idx]; if (b && r) { s += valOf(r); t += b } }); return t > 0 ? s / t * 100 : 0 }
   const half = Math.floor(months.length / 2)

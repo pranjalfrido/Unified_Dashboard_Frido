@@ -70,3 +70,7 @@ Order ▲/▼ on the new layout and the phone Overview now compare with the prev
 ### Speed (14 Dec 2026)
 
 Sales page downloads 32.5 MB instead of 42.2 MB on load (7 → 5 calls), no duplicate request, in-flight requests are cancelled when the range or filters change, Region / City tier / State / City filters no longer disappear while loading, Logistics no longer loops when its data is missing. Numbers are identical. See `docs/responsive/SPEED_BASELINE.md`.
+
+### Follow-up: "lifetime revenue" wording (16 Dec 2026)
+
+The Customer watchlist rule text in `src/customer/customerRules.js` still says "lifetime revenue" (the number is the revenue in the last 12 months). That file is shared by the phone view and NavAI, so rename it in both together in one change; it is deliberately not changed in the desktop revamp.

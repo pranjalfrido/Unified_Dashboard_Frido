@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { makeDedupe as intelDedupe, INTEL_RULES } from './customerInsightRules.js'
 import { makeDedupe as supDedupe, SUPPORT_INSIGHT_RULES } from './supportInsightRules.js'
 import { insightsFor } from './intel/intelInsights.js'
-import { dayStatus, prevPeriod } from './intel/intelModel.js'
+import { dayStatus, prevPeriod, cohortModel } from './intel/intelModel.js'
+import { cohortM1Ended } from './customerRules.js'
 import { supportStands } from './support/supportInsights.js'
 
 // The prebuilt file (public/customer-data.json) carries the 1-11 Dec 2026 view the page opens on.
@@ -36,6 +37,26 @@ describe('customer intelligence insights', () => {
     const lines = insightsFor('cohort', ctxFor('2026-12-12'))
     expect(lines.some(l => /Nov 2026 cohort has not finished its first month/.test(l.text))).toBe(true)
     expect(lines.some(l => /latest complete cohort, Nov/i.test(l.text))).toBe(false)
+  })
+  it('cohort completeness: a cohort is complete when its M1 month has ended on or before the end date', () => {
+    expect(cohortM1Ended('2026-10', '2026-11-30')).toBe(true) // Nov ended 30 Nov
+    expect(cohortM1Ended('2026-10', '2026-11-29')).toBe(false)
+    expect(cohortM1Ended('2026-11', '2026-11-30')).toBe(false) // Dec still to come
+    expect(cohortM1Ended('2026-11', '2026-12-14')).toBe(false) // Dec still running
+    expect(cohortM1Ended('2026-10', '2026-12-14')).toBe(true)
+    const nov = file.views['{"end":"2026-11-30","start":"2026-11-01"}']
+    const ctxNov = { data: nov, k: nov.kpis, p: nov.prevKpis, start: '2026-11-01', end: '2026-11-30', prev: prevPeriod('2026-11-01', '2026-11-30'), partial: dayStatus(nov, '2026-11-30', '2026-12-12'), payback: 9.6, paybackLabel: '35% margin' }
+    const a = insightsFor('cohort', ctxNov)
+    expect(a.some(l => /latest complete cohort, \*\*Oct 2026\*\*/.test(l.text))).toBe(true)
+    expect(a.some(l => /Nov 2026 cohort has not finished/.test(l.text))).toBe(true)
+    const q = cohortModel(nov.cohort, 'customer', '2026-11-30').quality
+    expect(q.filter(x => !x.complete).map(x => x.cohort)).toEqual(['2026-11'])
+    expect(q.find(x => x.cohort === '2026-10').complete).toBe(true)
+    const b = insightsFor('cohort', ctxFor('2026-12-12')) // end 11 Dec... and the 14 Dec case below
+    expect(b.some(l => /latest complete cohort, \*\*Oct 2026\*\*/.test(l.text))).toBe(true)
+    const q14 = cohortModel(data.cohort, 'customer', '2026-12-14').quality
+    expect(q14.filter(x => !x.complete).map(x => x.cohort)).toEqual(['2026-11'])
+    expect(q14.filter(x => x.complete).at(-1).cohort).toBe('2026-10')
   })
   it('ratio insights are skipped on a base under 100', () => {
     const tiny = { ...ctxFor('2026-12-12'), data: { ...data, discountDist: (data.discountDist || []).map(r => ({ ...r, totalOrders: 3 })), categoryDiscountAnalysis: [], rfm: (data.rfm || []).map(r => ({ ...r, customers: 2, totalRevenue: 10 })) } }

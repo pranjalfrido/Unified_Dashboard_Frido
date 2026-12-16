@@ -19,7 +19,7 @@ export const INTEL_RULES = {
   // Acquisition
   acquisition: {
     cacStepPct: 20,       // CAC of the second half vs the first half of the range
-    stepMinDays: 6,
+    stepMinDaysPerHalf: 5, // each half of the range needs at least this many complete days
     dowAbovePct: 10,      // best weekday above the average by more than this %
     dowMinDays: 14,
     paybackWatchMonths: 12,

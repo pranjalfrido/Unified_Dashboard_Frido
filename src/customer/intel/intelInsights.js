@@ -64,8 +64,8 @@ export function acquisitionInsights(ctx) {
   const out = []
   const A = R.acquisition
   const days = completeDaily(ctx).filter(r => r.spend > 0 && r.newC > 0)
-  if (days.length >= A.stepMinDays) {
-    const h = Math.floor(days.length / 2)
+  const h = Math.floor(days.length / 2)
+  if (h >= A.stepMinDaysPerHalf) {
     const cac = rows => rows.reduce((s, r) => s + r.spend, 0) / rows.reduce((s, r) => s + r.newC, 0)
     const c1 = cac(days.slice(0, h)), c2 = cac(days.slice(-h))
     const d = chg(c2, c1)
@@ -100,7 +100,7 @@ export function retentionInsights(ctx) {
   const cm = cohortModel(data.cohort, 'customer', end)
   const below = cm.curve.find(d => d.pct > 0 && d.pct < Rr.belowPct)
   if (below) out.push(line('below2', 'watch', `Retention drops below ${Rr.belowPct}% at ${B(below.m)} (${below.pct.toFixed(1)}%): most customers are gone within ${below.i - 1} months.`, 'below2'))
-  const lc = latestCohortM1(data.cohort, end, Rr.m1MinCohort)
+  const lc = latestCohortM1(data.cohort, end, Rr.m1MinCohort, true)
   if (lc && lc.avg != null) {
     const gap = lc.m1 - lc.avg
     out.push(line('m1', gap < -Rr.m1GapPts ? 'bad' : gap > Rr.m1GapPts ? 'good' : 'watch', `The latest complete cohort, ${B(monthLabel(lc.cohort))} (${fmtN(lc.size)} customers), kept ${B(lc.m1.toFixed(1) + '%')} in month 1, ${gap < -Rr.m1GapPts ? 'below' : gap > Rr.m1GapPts ? 'above' : 'in line with'} the ${lc.n}-cohort average of ${B(lc.avg.toFixed(1) + '%')}.`, 'm1'))

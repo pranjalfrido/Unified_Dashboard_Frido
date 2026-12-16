@@ -69,7 +69,12 @@ import { desktopStatus } from './config/metricTargets.js'
 import DesktopSidebar from './shell/DesktopSidebar.jsx'
 import DesktopHeaderV2 from './shell/DesktopHeaderV2.jsx'
 import { CustomerSwitch, intelStatusText, SUPPORT_STATUS_TEXT } from './customer/frame/CustomerFrameV2.jsx'
-const CustomerIntelV2 = lazy(() => import('./customer/intel/CustomerIntelV2.jsx'))
+const loadCustomerIntelV2 = () => import('./customer/intel/CustomerIntelV2.jsx')
+const CustomerIntelV2 = lazy(loadCustomerIntelV2)
+// New layout on + opening the Customer page: start fetching the page's chunk now, in parallel with the data request, instead of after it renders.
+try {
+  if (typeof window !== 'undefined' && /^\/customer(\/|$)/.test(window.location.pathname) && Object.keys(localStorage).some(k => k.startsWith(NEW_LAYOUT_KEY + '.') && localStorage.getItem(k) === '1')) loadCustomerIntelV2()
+} catch { /* storage blocked: the chunk loads when the page renders, as before */ }
 import { PerfHeadV2, PerfStripV2 } from './logistics/perfV2/PerfHeadV2.jsx'
 import { Callout, Bullets, TatSectionV2, WeightSectionV2, AgeingSectionV2, ReasonsSectionV2, NdrSectionV2 } from './logistics/perfV2/PerfSectionsV2.jsx'
 import { headlineBullets, courierCallouts } from './logistics/perfV2/perfInsights.js'
@@ -89,7 +94,7 @@ import SalesOverallV2 from './sales/desktop/SalesOverallV2.jsx'
 import ReturnAnalysisV2 from './sales/desktop/ReturnAnalysisV2.jsx'
 import ChannelTabV2 from './sales/desktop/ChannelTabV2.jsx'
 import { CHANNELS as V2_CHANNELS, channelView as v2ChannelView, entityRows as v2EntityRows, d2cExpectedReturn } from './sales/desktop/channelView.js'
-import { useSidebarPrefs, useSidebarShortcut, useNewLayout, writeNewLayout } from './shell/layoutPrefs.js'
+import { useSidebarPrefs, useSidebarShortcut, useNewLayout, writeNewLayout, NEW_LAYOUT_KEY } from './shell/layoutPrefs.js'
 import OverviewDesktopV2 from './overview/desktop/OverviewDesktopV2.jsx'
 import SalesMobileView from './sales/SalesMobileView.jsx'
 import { mergePhase, DETAIL_PHASES, PAGE_DETAIL_PHASES, PHASE_COVERED_BY } from './bqPhaseMerge.js'
@@ -17816,7 +17821,7 @@ function HeroSparkCard({ c }) {
   )
 }
 
-function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, refreshTick = 0, v2 = false }) {
+function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, refreshTick = 0, v2 = false, onStatus }) {
   // C2 (Suraj 27 Oct): one payback, in months, on margin, shown the same on Acquisition and Spend &
   // Discounts (laptop and phone: customerDerive paybackMargin / paybackMonthsOf). Fixed 35% for now;
   // using the P&L D2C CM1 % is in docs/BACKLOG.md.
@@ -17826,6 +17831,8 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
   const [custRange, setCustRange] = useState(null)
   const [custError, setCustError] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [loadedAt, setLoadedAt] = useState(null)
+  useEffect(() => { if (onStatus) onStatus({ loading, at: loadedAt }) }, [onStatus, loading, loadedAt])
   const [crossFilter, setCrossFilter] = useState('Category')
   const [granularity, setGranularity] = useState('daily')
   const [spendGranularity, setSpendGranularity] = useState('daily')
@@ -17873,7 +17880,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ start: filters.start, end: filters.end }),
       }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() }))
-      .then(d => { setCustData(d); setCustRange({ start: filters.start, end: filters.end }); setLoading(false) })
+      .then(d => { setCustData(d); setCustRange({ start: filters.start, end: filters.end }); setLoadedAt(Date.now()); setLoading(false) })
       .catch(e => { setCustError(e.message); setLoading(false) })
   }, [custFetchKey])
 
@@ -21163,6 +21170,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     return { start: iso(y), end: iso(y) }
   })
   const [csRefresh, setCsRefresh] = useState(0)
+  const [custStatus, setCustStatus] = useState({}) // Customer page -> new header: { loading, at }
+  const [csStatus, setCsStatus] = useState({}) // Support page -> new header: { loading, vs }
   // Export list + download function registered by the Customer Support page for the top bar's Export menu.
   const [csExport, setCsExport] = useState(null)
   // "⋯" actions of the Sales page (exports, …) for the phone header; set by SalesPage.
@@ -22200,9 +22209,9 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         {custHeaderV2 ? (
           <DesktopHeaderV2 title="Customer"
             badge={<CustomerSwitch page={page} onGo={setPage} hasIntel={!allowedTabs || allowedTabs.includes('customer')} hasSupport={!allowedTabs || allowedTabs.includes('customer:support')} />}
-            status={page === 'customer' ? intelStatusText(filters.end, null) : SUPPORT_STATUS_TEXT}
-            prev={page === 'customer' ? prevRange(filters.start, filters.end) : null} right={page === 'customer-support' ? <span /> : null}
-            onRefresh={() => (page === 'customer' ? setCustRefresh(t => t + 1) : setCsRefresh(t => t + 1))} loading={false}
+            status={page === 'customer' ? intelStatusText(filters.end, custStatus.at) : SUPPORT_STATUS_TEXT}
+            prev={page === 'customer' ? prevRange(filters.start, filters.end) : null} right={page === 'customer-support' && csStatus.vs ? <div className="r" title="What every change arrow on this page compares with">vs <b>{csStatus.vs}</b></div> : page === 'customer-support' ? <span /> : null}
+            onRefresh={() => (page === 'customer' ? setCustRefresh(t => t + 1) : setCsRefresh(t => t + 1))} loading={page === 'customer' ? !!custStatus.loading : !!csStatus.loading}
             datePicker={page === 'customer' ? <DateRangePicker filters={filters} setFilters={setFilters} humanLabel /> : csRange ? <DateRangePicker filters={csRange} setFilters={setCsRange} humanLabel /> : null}
             bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
         ) : showDesktopHeader ? (
@@ -22313,12 +22322,12 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           )}
           {page === 'customer' && (!allowedTabs || allowedTabs.includes('customer')) && (
             <div className="page-scroll" style={{ padding: 0 }}>
-              <CustomerPage filters={filters} activeTab={customerTab} setActiveTab={setCustomerTab} refreshTick={custRefresh} v2={newShell} />
+              <CustomerPage filters={filters} activeTab={customerTab} setActiveTab={setCustomerTab} refreshTick={custRefresh} v2={newShell} onStatus={setCustStatus} />
             </div>
           )}
           {page === 'customer-support' && (!allowedTabs || allowedTabs.includes('customer:support')) && (
             <div className="page-scroll" style={{ padding: 0 }}>
-              <CustomerSupportPage dateRange={csRange} refreshTick={csRefresh} onExportReady={setCsExport} onNavigate={dest => (dest === 'returns' ? goTo('sales', 'shopify', 'return_analysis') : setPage('logistics'))} v2={newShell} />
+              <CustomerSupportPage dateRange={csRange} refreshTick={csRefresh} onExportReady={setCsExport} onStatus={setCsStatus} onNavigate={dest => (dest === 'returns' ? goTo('sales', 'shopify', 'return_analysis') : setPage('logistics'))} v2={newShell} />
             </div>
           )}
           {page === 'documents' && (

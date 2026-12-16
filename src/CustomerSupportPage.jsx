@@ -149,13 +149,13 @@ function TtrTable({ data, model, grain, hidden, compact = false }) {
             {SUB.map(s => <button key={s.id} type="button" className={meas === s.id ? 'on' : ''} aria-pressed={meas === s.id} onClick={() => setMeas(s.id)}>{s.id === 'ttr' ? 'Avg TTR' : s.label}</button>)}
           </span>
         </div>
-        <div>
+        <div style={{ overflowX: 'auto' }}>
           <table style={{ borderCollapse: 'collapse', width: '100%' }}>
             <thead>
               <tr>
-                <th style={{ ...head, textAlign: 'left', minWidth: 160, top: 0 }}>Resolver group</th>
-                {shown.map((p, i) => <th key={p.key} title={periodLabel(grain, p.key)} style={{ ...head, textAlign: 'right', padding: '8px 6px', background: i === shown.length - 1 ? C.ach : C.card }}>{periodLabel(grain, p.key)}</th>)}
-                <th style={{ ...head, textAlign: 'right', padding: '8px 6px' }}>vs Prev</th>
+                <th style={{ ...head, textAlign: 'left', minWidth: 120, top: 0 }}>Resolver group</th>
+                {shown.map((p, i) => <th key={p.key} title={periodLabel(grain, p.key)} style={{ ...head, textAlign: 'right', padding: '8px 4px', whiteSpace: 'normal', minWidth: 44, background: i === shown.length - 1 ? C.ach : C.card }}>{periodLabel(grain, p.key)}</th>)}
+                <th style={{ ...head, textAlign: 'right', padding: '8px 4px', whiteSpace: 'normal' }}>vs Prev</th>
               </tr>
             </thead>
             <tbody>
@@ -165,12 +165,12 @@ function TtrTable({ data, model, grain, hidden, compact = false }) {
                 const bt = first && col.kind === 'group' ? `2px solid ${C.border2}` : cell.borderTop
                 return (
                   <tr key={col.label}>
-                    <td title={col.label} style={{ ...cell, textAlign: 'left', fontWeight: col.kind === 'type' ? 700 : 500, color: C.t1, background: col.kind === 'type' ? C.acl : C.card, borderTop: bt, maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis' }}>{col.label}</td>
+                    <td title={col.label} style={{ ...cell, textAlign: 'left', fontWeight: col.kind === 'type' ? 700 : 500, color: C.t1, background: col.kind === 'type' ? C.acl : C.card, borderTop: bt, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}>{col.label}</td>
                     {shown.map((p, i) => {
                       const idx = hidden + i, cur = valAt(idx), prev = idx > 0 ? (col.v[model[idx - 1].key] ? m.get(col.v[model[idx - 1].key]) : null) : null
-                      return <td key={p.key} title={prev != null ? `Previous: ${m.fmt(prev)}` : ''} style={{ ...cell, padding: '10px 6px', fontSize: 12.5, fontWeight: m.id === 'ttr' ? 700 : 400, color: cur == null ? C.t3 : tone(m.good, cur, prev), background: col.kind === 'type' ? C.acl : i === shown.length - 1 ? 'rgba(' + C.accRgb + ',0.05)' : 'transparent', borderTop: bt }}>{m.fmt(cur)}</td>
+                      return <td key={p.key} title={prev != null ? `Previous: ${m.fmt(prev)}` : ''} style={{ ...cell, padding: '10px 4px', minWidth: 40, fontSize: 12.5, fontWeight: m.id === 'ttr' ? 700 : 400, color: cur == null ? C.t3 : tone(m.good, cur, prev), background: col.kind === 'type' ? C.acl : i === shown.length - 1 ? 'rgba(' + C.accRgb + ',0.05)' : 'transparent', borderTop: bt }}>{m.fmt(cur)}</td>
                     })}
-                    <td style={{ ...cell, padding: '10px 6px', background: col.kind === 'type' ? C.acl : 'transparent', borderTop: bt }}>
+                    <td style={{ ...cell, padding: '10px 4px', minWidth: 60, background: col.kind === 'type' ? C.acl : 'transparent', borderTop: bt }}>
                       <DeltaPill cur={valAt(lastI)} prev={lastI > 0 ? valAt(lastI - 1) : null} good={m.good} neutral={!m.good} />
                     </td>
                   </tr>
@@ -721,7 +721,7 @@ const row2 = (a, b) => ({ display: 'grid', gridTemplateColumns: `minmax(0, ${a}f
 // The date range lives in App so the shared date-range picker can sit in the top bar; the top
 // bar's Refresh button bumps `refreshTick` to bypass the API's 30-minute cache.
 // v2 = the new desktop layout (App passes newShell): same data, model and exports, laid out by customer/support/SupportDesktopV2.jsx. The phone view is unchanged.
-export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExportReady, onNavigate, v2 = false }) {
+export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExportReady, onNavigate, v2 = false, onStatus }) {
   const [grain, setGrain] = useState('day')
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -827,6 +827,10 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
   const back = grain === 'day' && hidden >= 7 ? 7 : 1
   const latest = model.at(-1), prev = model.length > back ? model.at(-1 - back) : null
   const trendModel = back > 1 ? model.slice(-7) : model
+  // The new header shows what the change arrows compare with, and spins its Refresh button while anything reloads.
+  const vsText = prev ? `${back > 1 ? 'same weekday' : grain === 'month' ? 'previous month' : 'previous week'} · ${periodLabel(grain, prev.key)}` : ''
+  const busy = loading || dLoading
+  useEffect(() => { if (onStatus) onStatus({ loading: busy, vs: vsText }) }, [onStatus, busy, vsText])
   // B2.5: Shopify D2C orders of the 7 days the drivers cover (dispo7 = last 7 days to the end date); Day view only
   const orders7 = grain === 'day' ? orders7Of(model) : 0
   const watch = useMemo(() => computeSupportRules(data, model, back, grain), [data, model, back, grain])

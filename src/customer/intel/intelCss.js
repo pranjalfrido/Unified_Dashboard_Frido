@@ -72,6 +72,7 @@ export const XU_CSS = `
 .xu-g2>.xu-card,.xu-g3>.xu-card{margin:0}
 .xu-foot{margin-top:auto}
 .xu-chart{margin-top:auto;width:100%}
+.xu-co{display:flex;flex-wrap:wrap;gap:4px 18px;margin:-2px 0 10px;font-size:12px;color:#3f4944}.xu-cl em{font-style:normal;font-weight:700;margin-right:6px}.xu-cl.bad em{color:var(--bad)}.xu-cl.good em{color:#2f7a55}.xu-cl.watch em{color:#5d6762}
 .xu-call{font-size:12px;color:#3f4944;margin:-4px 0 8px;line-height:1.4}.xu-call b{color:var(--g)}.xu-call.bad b{color:var(--bad)}
 .xu-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;border:1px solid #e3e9e5;border-radius:12px;overflow:hidden}
 .xu-tbl th{background:#f1f5f2;color:#2f3a34;font-size:12px;font-weight:700;text-align:left;padding:0 12px;height:38px;border-bottom:1px solid #d9e2dc;white-space:nowrap}

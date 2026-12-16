@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { fmt, fmtN } from '../../utils.js'
 import { SEG_META } from '../customerDefs.js'
-import { Card, Delta, Seg, Tile, Group, SplitBox, Stands, Legend, XChart, HBars, Tiles, Info, G } from './intelKit.jsx'
+import { Card, Delta, Seg, Tile, Group, SplitBox, Stands, Legend, XChart, HBars, Tiles, Info, G, Chips } from './intelKit.jsx'
 import { Hero } from './IntelTabsA.jsx'
 import { axisInr, axisNum, rangeLabel, dayLabel, crossModel, discountModel, rfmModel, buildSeries, autoGran, AT_RISK } from './intelModel.js'
 import { insightsFor } from './intelInsights.js'
@@ -24,8 +24,8 @@ export function Behaviour({ ctx, onExport }) {
   const cycOf = Object.fromEntries(cyc.map(r => [r.category, r.medianDays]))
   const dueRows = [...due].sort((a, b) => b.dueCustomers - a.dueCustomers)
   const dueTot = due.reduce((s, r) => s + (r.dueCustomers || 0), 0)
-  const maxDue = Math.max(1, ...due.map(r => r.dueCustomers || 0)), maxCyc = Math.max(1, ...dueRows.map(r => cycOf[r.category] ?? r.medianDays))
-  const fastest = [...cyc].sort((a, b) => a.medianDays - b.medianDays).slice(0, 2)
+  const maxDue = Math.max(1, ...due.map(r => r.dueCustomers || 0)), maxCyc = Math.max(1, ...dueRows.map(r => r.medianDays))
+  const fastest = [...due].sort((a, b) => a.medianDays - b.medianDays).slice(0, 2)
   const d2 = data.daysToSecondPurchase || []
   const d2Tot = d2.reduce((s, r) => s + (r.customers || 0), 0)
   const w30 = d2.filter(r => ['0-7d', '8-30d'].includes(r.bucket)).reduce((s, r) => s + (r.customers || 0), 0)
@@ -86,11 +86,11 @@ export function Behaviour({ ctx, onExport }) {
             <thead><tr><th>Category</th><th>Median cycle</th><th className="r">Due window</th><th>Due now</th><th className="r">Buyers</th><th className="r">Of buyers</th></tr></thead>
             <tbody>
               {dueRows.map(r => {
-                const med = cycOf[r.category] ?? r.medianDays
+                const med = r.medianDays, other = cycOf[r.category]
                 return (
                   <tr key={r.category}>
                     <td><b>{r.category}</b></td>
-                    <td style={{ width: '24%' }}><span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span className="xu-hbar" style={{ flex: 1 }}><i style={{ width: `${med / maxCyc * 100}%`, background: G.g3 }} /></span><b style={{ minWidth: 40 }}>{med}d</b></span></td>
+                    <td style={{ width: '24%' }}><span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span className="xu-hbar" style={{ flex: 1 }}><i style={{ width: `${med / maxCyc * 100}%`, background: G.g3 }} /></span><b style={{ minWidth: 40 }}>{med}d</b>{other != null && other !== med ? <Info text={`The due window below is exactly 1–2x this median (${med} days). The category-cycle table, which counts every repeat buyer of ${r.category}, gives a median of ${other} days.`} label={`About ${r.category} median cycle`} /> : <Info text={`The due window below is exactly 1–2x this median (${med} days).`} label={`About ${r.category} median cycle`} />}</span></td>
                     <td className="r">{r.medianDays}–{r.medianDays * 2}d</td>
                     <td style={{ width: '34%' }}><span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span className="xu-hbar" style={{ flex: 1 }}><i style={{ width: `${r.dueCustomers / maxDue * 100}%` }} /></span><b style={{ minWidth: 64, textAlign: 'right' }}>{fmtN(r.dueCustomers)}</b></span></td>
                     <td className="r xu-mu">{fmtN(r.customers || 0)}</td>
@@ -101,7 +101,7 @@ export function Behaviour({ ctx, onExport }) {
               <tr className="tot"><td>Total</td><td /><td /><td><b style={{ marginLeft: 'auto', display: 'block', textAlign: 'right', paddingRight: 8 }}>{fmtN(dueTot)}</b></td><td /><td /></tr>
             </tbody>
           </table>
-          <div className="xu-note" style={{ marginTop: 8 }}>A customer can be due in more than one category. The due window uses the due table's own median.</div>
+          <div className="xu-note" style={{ marginTop: 8 }}>A customer can be due in more than one category. Median cycle is the median the due window is built on (window = 1–2x the cycle); where the category-cycle table gives a different median, it is in the ⓘ.</div>
         </Card>
       )}
       <div className="xu-g3">
@@ -259,12 +259,12 @@ export function Spend({ ctx }) {
           <Tile label="CAC" info="Total spend ÷ new customers. Lower is better." value={fmt(k.cac || 0)} delta={<Delta cur={k.cac} prev={p.cac} low />} sub="spend ÷ new customers" />
           <Tile label="Avg discount / order" info="Average ₹ discount on discounted orders." value={dm.discValuePerOrder != null ? fmt(dm.discValuePerOrder) : '—'} sub={dm.avgDiscPct != null ? `${dm.avgDiscPct.toFixed(1)}% off on discounted orders` : ''} />
           <Tile label="Payback" info="Months of customer margin needed to recover CAC." value={pbm != null ? `${pbm.toFixed(1)} mo` : '—'} sub={ctx.paybackLabel ? `at ${ctx.paybackLabel}` : ''} />
-        </Group>} />
-      <Stands lines={stands} sub={`${cl} vs ${pl}`} />
-      <Card title="Spend and sales" sub={`ad spend bars · one line · ${cl}`} ctl={<><Seg value={line} onChange={setLine} options={[['gross', 'Gross sales'], ['net', 'Net revenue'], ['disc', 'Discount given']]} /><GranSeg value={gran} onChange={g => setGs({ rk, g })} /></>}>
+        </Group>}>
+        <div className="xu-chartbar"><span>Charting <b>ad spend and {lineName.toLowerCase()}</b> · {cl}</span><span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}><Seg value={line} onChange={setLine} label="Sales measure" options={[['gross', 'Gross sales'], ['net', 'Net revenue'], ['disc', 'Discount given']]} /><GranSeg value={gran} onChange={g => setGs({ rk, g })} /></span></div>
         <Legend items={[{ name: 'Ad spend', color: G.g }, { name: lineName, color: G.watch, type: 'line' }]} />
         <XChart data={series} bars={[{ key: 'spend', name: 'Ad spend', color: G.g, max: 30 }]} lines={[{ key: lineKey, name: lineName, color: G.watch, axis: 'r' }]} leftFmt={axisInr} rightFmt={axisInr} tipFmt={(v, n) => [fmt(v), n]} />
-      </Card>
+      </Hero>
+      <Stands lines={stands} sub={`${cl} vs ${pl}`} />
       <div className="xu-g2">
         <Card title="Discount distribution" sub="orders by actual % off MRP" ctl={<Seg value={dd} onChange={setDd} options={[['aov', 'AOV'], ['disc', 'Avg disc %'], ['rev', 'Revenue %'], ['repeat', 'Repeat %']]} />}>
           {dm.rows.length > 0 ? <><Legend items={[{ name: 'Orders', color: G.g }, { name: dn, color: G.watch, type: 'line' }]} /><XChart data={dm.rows.map(r => ({ ...r, label: r.bucket }))} bars={[{ key: 'totalOrders', name: 'Orders', color: G.g, valFmt: axisNum }]} lines={[{ key: dk, name: dn, color: G.watch, axis: 'r' }]} leftFmt={axisNum} rightFmt={dd === 'aov' ? axisInr : v => `${v}%`} tipFmt={(v, n) => [n === 'Orders' ? fmtN(v) : df(v), n]} height={230} /></> : <div className="xu-state">No discount data.</div>}
@@ -286,6 +286,7 @@ export function Spend({ ctx }) {
       </div>
       {cats.length > 0 && (
         <Card title="Discount by category" sub="one measure at a time" ctl={<Seg value={cw} onChange={setCw} options={[['discountedOrderPct', '% orders discounted'], ['avgDiscPct', 'Avg disc %'], ['repeatOrderPct', 'Repeat order %'], ['totalOrders', 'Orders']]} />}>
+          <Chips items={catRows.length > 1 ? [{ label: 'Most', tone: 'watch', text: catRows.filter(r => r.value === catRows[0].value).slice(0, 2).map(r => `${r.label} ${catFmt(r.value)}`).join(' · ') }, { label: 'Least', tone: 'good', text: catRows.filter(r => r.value === catRows.at(-1).value).slice(0, 2).map(r => `${r.label} ${catFmt(r.value)}`).join(' · ') }] : []} />
           <HBars rows={catRows} lw={170} fmtVal={catFmt} />
         </Card>
       )}
