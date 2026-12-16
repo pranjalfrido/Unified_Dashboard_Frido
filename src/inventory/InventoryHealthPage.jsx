@@ -1322,7 +1322,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
     const costNode = (allowedTabs == null || allowedTabs.includes('inventory:cost')) ? <InventoryCostTable v2 skus={detailSkus} isAdmin={allowedTabs == null} slowSkus={slowSkuSet} deadSkus={deadSkuSet} /> : null
     return (
       <HealthDesktopV2 m={{
-        data, filters, setFilters, v2: { open: v2.oosOpen, setOpen: v2.setOosOpen, active: v2.active }, regularSummary, whLocations: facilityScopedLocations || data.locations, regularSkus,
+        data, filters, setFilters, v2: { open: v2.oosOpen, setOpen: v2.setOosOpen, active: v2.active }, rawSkus: v2.rawSkus, regularSummary, whLocations: facilityScopedLocations || data.locations, regularSkus,
         asOf, lastSalesDate, showDetailOnly, FilterPanel: FilterSidebar, detailSkus, tableTotals, sort, onSort, expandedSku, toggleExpandedSku, regularLocations, COLUMN_DEFS, DEFAULT_COL_ORDER, fmtDays,
         handleSearchChange, exportCsv, DETAIL_EXPORT_COLS, PIVOT_EXPORT_COLS, AGEING_EXPORT_COLS,
         exportRows: { detail: inventoryDetailExportRows, pivot: pivotExportRows, slow: slowMovingExportRows, dead: deadStockExportRows },

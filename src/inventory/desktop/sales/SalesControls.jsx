@@ -33,7 +33,7 @@ function usePopover() {
 }
 
 // "5 – 11 Dec vs 28 Nov – 4 Dec" button; the popover has the presets, a custom range and "Compare to the previous period".
-export function SalesRangeControl({ dates, setDates, compare, setCompare, prevRange }) {
+export function SalesRangeControl({ dates, setDates, compare, setCompare, prevRange, hideCompare = false }) {
   const [open, setOpen, ref] = usePopover()
   const list = presets()
   const active = list.find(p => p.r.start === dates?.start && p.r.end === dates?.end)
@@ -52,7 +52,7 @@ export function SalesRangeControl({ dates, setDates, compare, setCompare, prevRa
             <span className="iv-mu">→</span>
             <input type="date" aria-label="To" value={dates?.end || ''} onChange={e => e.target.value && setDates(f => ({ ...f, end: e.target.value }))} />
           </div>
-          <label className="ck"><input type="checkbox" checked={!!compare} onChange={e => setCompare(e.target.checked)} />Compare to the previous period of the same length</label>
+          {!hideCompare && <label className="ck"><input type="checkbox" checked={!!compare} onChange={e => setCompare(e.target.checked)} />Compare to the previous period of the same length</label>}
         </div>
       )}
     </div>

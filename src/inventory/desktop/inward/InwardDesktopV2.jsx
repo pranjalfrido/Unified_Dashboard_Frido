@@ -10,6 +10,8 @@ import { NDelta, IwSource, IwChart, IwFilters, IwChips } from './IwBits.jsx'
 import { downloadCsv } from './iwDownload.js'
 import { IW_CSS } from './iwCss.js'
 import { TabControls } from '../frame/InventoryFrameV2.jsx'
+import { SalesRangeControl } from '../sales/SalesControls.jsx'
+import { SALES_CSS } from '../sales/salesCss.js'
 import { inwardInsights } from './inwardInsights.js'
 import {
   istToday, agoText, shortVendor, vendorRows, mainVendorIndex, skuTableRows, subCatTableRows, vendorMasterRows, rollupSubCats, sparkValues, ACTIVE_DAYS,
@@ -38,7 +40,7 @@ const vendorCell = r => (r.mainVendor ? <span title={r.mainVendor}>{shortVendor(
 const doiCell = r => (r.doi == null ? '—' : <b className={r.doi > 90 ? 'red' : ''} style={r.doi > 90 ? { color: 'var(--bad)' } : undefined}>{r.doi}d</b>)
 
 // Inventory → Inward, new desktop layout (admin "Use new layout", ≥ 1024 px). Same data and same numbers as InwardPage; browser-side derivation only.
-export default function InwardDesktopV2({ data, loading, error, status, invData, invLoading, filters, setFilters }) {
+export default function InwardDesktopV2({ data, loading, error, status, invData, invLoading, filters, setFilters, v2 }) {
   const [grainSel, setGrainSel] = useState('auto')
   const [chartSel, setChartSel] = useState('units') // 'units' | 'ratio'
   const [drill, setDrill] = useState(null)
@@ -114,6 +116,7 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
   ]
   const actions = (
     <div className="iv-in-act-slot">
+      {v2?.dates && v2?.setDates && <SalesRangeControl dates={v2.dates} setDates={v2.setDates} compare prevRange={meta?.prevStart ? { start: meta.prevStart, end: meta.prevEnd } : null} hideCompare />}
       <IwFilters opts={opts} filters={filters} setFilters={setFilters} />
       {data && <ExportMenu title="Export · Inward" items={tabItems} />}
     </div>
@@ -183,7 +186,7 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
 
   return (
     <>
-      <style>{IW_CSS}</style>
+      <style>{IW_CSS}{SALES_CSS}</style>
       <TabControls>{actions}</TabControls>
       <div className="iv-wrap">
         <IwChips filters={filters} setFilters={setFilters} />

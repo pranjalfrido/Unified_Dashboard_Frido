@@ -110,15 +110,18 @@ function WarehouseCards({ locations, filters }) {
 
 // ── Inventory detail ──────────────────────────────────────────────────────────────────────────────────────────────────
 function DetailCard({ m }) {
-  const { data, filters, setFilters, regularSkus, detailSkus, tableTotals, sort, onSort, expandedSku, toggleExpandedSku, regularLocations, COLUMN_DEFS, DEFAULT_COL_ORDER, fmtDays } = m
+  const { data, filters, setFilters, regularSkus, rawSkus, detailSkus, tableTotals, sort, onSort, expandedSku, toggleExpandedSku, regularLocations, COLUMN_DEFS, DEFAULT_COL_ORDER, fmtDays } = m
   const [hidden, setHidden] = useState(() => new Set())
-  const order = DEFAULT_COL_ORDER.filter(k => SORT_KEYS.includes(k))
+  const baseOrder = DEFAULT_COL_ORDER.filter(k => SORT_KEYS.includes(k))
+  const [order, setOrder] = useState(baseOrder)
+  const [dragKey, setDragKey] = useState(null)
+  const moveCol = (from, to) => { if (!from || !to || from === to) return; setOrder(o => { const n = o.filter(k => k !== from); n.splice(n.indexOf(to), 0, from); return n }) }
   const cols = order.filter(k => !hidden.has(k))
   const labels = Object.fromEntries(order.map(k => [k, COLUMN_DEFS[k]?.label || SHORT[k]]))
   const toggleCol = k => setHidden(h => { const n = new Set(h); if (n.has(k)) n.delete(k); else n.add(k); return n })
   // Status counts: the same rows as the table but ignoring the Status filter itself, so each option shows what picking it would give.
   const counts = useMemo(() => {
-    let rows = regularSkus
+    let rows = rawSkus || regularSkus // unfiltered feed, so every status keeps its count while one is picked
     if (filters.category?.length) rows = rows.filter(r => filters.category.includes(r.category))
     if (filters.subCategory?.length) rows = rows.filter(r => filters.subCategory.includes(r.subCategory))
     if (filters.productId?.length) rows = rows.filter(r => filters.productId.includes(r.sku))
@@ -133,7 +136,7 @@ function DetailCard({ m }) {
     const c = {}
     for (const r of rows) c[r.stockStatus] = (c[r.stockStatus] || 0) + 1
     return { c, total: rows.length }
-  }, [regularSkus, filters.category, filters.subCategory, filters.productId, filters.rtdLevel, filters.websiteStatus, filters.location])
+  }, [rawSkus, regularSkus, filters.category, filters.subCategory, filters.productId, filters.rtdLevel, filters.websiteStatus, filters.location])
   const st = filters.stockStatus || []
   const stValue = st.length === 1 ? st[0] : '__all'
   const stOptions = [['__all', 'All', { count: fmtInt(counts.total) }], ...IV_STATUS_ORDER.filter(s => counts.c[s]).map(s => [s, s, { dot: IV_STATUS[s], count: fmtInt(counts.c[s]) }])]
@@ -211,14 +214,14 @@ function DetailCard({ m }) {
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px' }}>
         <Seg label="Stock status" value={stValue} options={stOptions} onChange={v => setFilters(f => ({ ...f, stockStatus: v === '__all' ? [] : [v] }))} />
         {rtdOpts.length > 0 && <Seg label="RTD level" value={rtdValue} options={[['__all', 'RTD level: all'], ...rtdOpts.map(o => [o, o])]} onChange={v => setFilters(f => ({ ...f, rtdLevel: v === '__all' ? [] : [v] }))} />}
-        <ColumnsMenu order={order} hidden={hidden} toggle={toggleCol} reset={() => setHidden(new Set())} labels={labels} />
+        <ColumnsMenu order={order} hidden={hidden} toggle={toggleCol} reset={() => { setHidden(new Set()); setOrder(baseOrder) }} labels={labels} />
       </div>
       <table className="iv-tbl iv-dtl" ref={tblRef}>
         <colgroup>{cols.map(k => <col key={k} style={{ width: `${(WID[k] || 8) / widSum * 100}%` }} />)}</colgroup>
         <thead>
           <tr>{cols.map(k => {
             const on = sort.key === k
-            return <th key={k} className={isNum(k) ? 'r' : ''} title={`${labels[k]} — click to sort`} aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} onClick={() => onSort(k)} style={{ cursor: 'pointer' }}>{SHORT[k]}{on ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>
+            return <th key={k} className={isNum(k) ? 'r' : ''} draggable onDragStart={e => { setDragKey(k); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k) }} onDragOver={e => { if (dragKey) e.preventDefault() }} onDrop={e => { e.preventDefault(); moveCol(dragKey, k); setDragKey(null) }} onDragEnd={() => setDragKey(null)} title={`${labels[k]} — click to sort, drag to reorder`} aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} onClick={() => onSort(k)} style={{ cursor: 'pointer' }}>{SHORT[k]}{on ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>
           })}</tr>
         </thead>
         <tbody>
@@ -357,10 +360,11 @@ export default function HealthDesktopV2({ m }) {
         {!showDetailOnly && <WarehouseCards locations={whLocations} filters={filters} />}
         {!showDetailOnly && <Stands lines={lines} sub={snap ? `Snapshot ${snap}` : undefined} onLink={openOos} />}
 
+        {!showDetailOnly && <WebsiteVsWarehouse skus={regularSkus} exportCsv={m.exportCsv} />}
+
         <DetailCard m={m} />
 
         {!showDetailOnly && <>
-          <WebsiteVsWarehouse skus={regularSkus} exportCsv={m.exportCsv} />
           {m.costNode}
           <Card title="Stock and sale by location" sub="Company-wide · filters don't apply" ctl={<>
             <input className="iv-input" placeholder="Search category / sub-category / SKU…" value={m.pivotSearch} onChange={e => m.setPivotSearch(e.target.value)} aria-label="Search the location table" />
