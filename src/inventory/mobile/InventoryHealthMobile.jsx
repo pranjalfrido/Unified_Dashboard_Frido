@@ -124,10 +124,10 @@ export default function InventoryHealthMobile({ data, regular, locations, lastSa
     <div className="inv-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, flex: 1, background: M.bg, padding: '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' }}>
       {!showDetailOnly && <SummaryCard summary={data.summary} regular={regular} lastSalesDate={lastSalesDate} layout={layout} />}
       {!showDetailOnly && <OosEntryRow data={oos.data} error={oos.error} onOpen={() => setOosOpen(true)} />}
-      {history}
       {!showDetailOnly && <WarehouseCard locations={locations} onSeeStock={seeStock} />}
       <StockExplorer skus={skus} pivot={pivot} regularLocations={regularLocations} loc={loc} setLoc={setLoc} resetKey={filterKey} rtdLevel={rtdLevel} setRtdLevel={setRtdLevel} rtdOptions={rtdOptions} />
       {!showDetailOnly && <AgeingCard slow={slow} dead={dead} />}
+      {history}
       {(allowedTabs == null || allowedTabs?.includes('inventory:cost')) && <InventoryCostTable phoneLayout skus={detailSkus || []} isAdmin={allowedTabs == null} slowSkus={slowSkus} deadSkus={deadSkus} />}
       <OosLossMobile open={oosOpen} onClose={() => setOosOpen(false)} data={oos.data} error={oos.error} />
     </div>

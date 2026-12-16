@@ -141,7 +141,8 @@ export function requirementFor(pathname, method = 'GET', body = null) {
       const specs = pcSpecsFor(body)
       return { specs, label: `${path}#${(body && body.source) || 'domestic'}${body && body.action ? `:${body.action}` : ''}` }
     }
-    const mode = method === 'POST' && body && typeof body.mode === 'string' ? MODE_RULES[name]?.[body.mode] : null
+    // mode comes from the POST body, or for GET from the query string (middleware passes { mode } for BODY_ROUTES).
+    const mode = (method === 'POST' || method === 'GET') && body && typeof body.mode === 'string' ? MODE_RULES[name]?.[body.mode] : null
     if (mode) return { specs: mode, label: `${path}#${body.mode}` }
     const act = method === 'POST' && body && typeof body.action === 'string' ? ACTION_RULES[name]?.[body.action] : null
     return act ? { specs: act, label: `${path}#${body.action}` } : { specs: rule[1], label: path }

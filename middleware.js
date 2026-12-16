@@ -225,6 +225,10 @@ async function permissionGate(request, pathname, userId, token, access) {
   let body = null
   if (request.method === 'POST' && BODY_ROUTES.includes(pathname.replace(/\/+$/, ''))) {
     try { if (Number(request.headers.get('content-length') || 0) < 1_000_000) body = await request.clone().json() } catch { body = null }
+  } else if (request.method === 'GET' && BODY_ROUTES.includes(pathname.replace(/\/+$/, ''))) {
+    // GET on these routes: only mode (MODE_RULES) can come from the query string, e.g. /api/inventory?mode=history.
+    const mode = new URL(request.url).searchParams.get('mode')
+    body = mode ? { mode } : null
   }
   const need = requirementFor(pathname, request.method, body)
   if (need.specs.includes('self')) return

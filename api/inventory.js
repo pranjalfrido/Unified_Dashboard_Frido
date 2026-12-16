@@ -62,10 +62,12 @@ export default async function inventoryHandler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
   if (req.method === 'OPTIONS') return res.status(200).end()
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
   // Historical inventory (admin only, reads production.inventory_daily_page). Loaded only inside this branch, so
   // nothing in that module (or its imports) is evaluated for any other request: the default path stays as before.
-  if (req.body && req.body.mode === 'history') {
+  // GET (?mode=history&kind=...) so the browser can cache the answer (Cache-Control: private); POST still accepted.
+  const historyGet = req.method === 'GET' && req.query && req.query.mode === 'history'
+  if (req.method !== 'POST' && !historyGet) return res.status(405).json({ error: 'Method not allowed' })
+  if (historyGet || (req.body && req.body.mode === 'history')) {
     let historyHandler
     try { ({ default: historyHandler } = await import('./_inventoryHistory.js')) } catch (e) {
       console.error('[inventory] history module failed to load:', e.message)
