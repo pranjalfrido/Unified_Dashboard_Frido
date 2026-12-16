@@ -58,7 +58,7 @@ export function Behaviour({ ctx, onExport }) {
         </Group>} />
       <Stands lines={stands} sub={`lifetime to ${asOf} unless marked`} />
       <Card title="Cross-sell affinity" sub="first purchase → second purchase · lift over chance" ctl={<><Seg value={view} onChange={setView} options={[['lift', 'Lift'], ['rate', 'Rate %'], ['count', 'Count']]} /><Seg value={grain} onChange={setGrain} options={[['Category', 'Category'], ['Sub-category', 'Sub-category']]} /></>}>
-        <div className="xu-xsw">
+        <div className="xu-xsw0"><div className="xu-xsw">
           <div style={{ overflowX: 'auto' }}>
             <table className="xu-hm">
               <thead><tr><th className="lbl" style={{ verticalAlign: 'bottom' }}>First → then</th>{cm.cols.map(s => <th key={s} className="xu-rot" title={s}><span>{s}</span></th>)}</tr></thead>
@@ -77,7 +77,7 @@ export function Behaviour({ ctx, onExport }) {
             {cm.top5.map((x, i) => <div key={i}><b>{x.f} → {x.s}</b><span>{x.lift}x lift · {fmtN(x.count)} customers</span></div>)}
             <span className="xu-note">Same-category repeats (the diagonal) are greyed and left out.</span>
           </div>
-        </div>
+        </div></div>
       </Card>
       {dueRows.length > 0 && (
         <Card title="Repurchase cycle and due" sub={`median days to buy the same category again · customers whose last order is 1–2x that cycle ago, as of ${asOf}`} ctl={<button type="button" className="xu-btn" onClick={() => onExport('due')}>↓ Export</button>}>
@@ -211,7 +211,7 @@ export function Segments({ ctx }) {
       </div>
       <div className="xu-g3">
         <Card title="Purchase frequency" sub="customers by order count">
-          {freq.length > 0 ? <HBars rows={freq.map(r => ({ label: r.label, value: r.customers }))} lw={112} fmtVal={v => Lk(v)} /> : <div className="xu-state">No frequency data.</div>}
+          {freq.length > 0 ? <HBars rows={freq.map(r => ({ label: r.label, value: r.customers }))} lw={150} fmtVal={v => Lk(v)} /> : <div className="xu-state">No frequency data.</div>}
         </Card>
         <Card title="Monetary distribution" sub="customers and revenue by spend tier">
           {mon.length > 0 ? <><Legend items={[{ name: 'Customers', color: G.g4 }, { name: 'Revenue', color: G.g, type: 'line' }]} /><XChart data={mon.map(r => ({ ...r, label: r.bucket }))} bars={[{ key: 'customers', name: 'Customers', color: G.g4 }]} lines={[{ key: 'revenue', name: 'Revenue', color: G.g, axis: 'r' }]} leftFmt={axisNum} rightFmt={axisInr} tipFmt={(v, n) => [n === 'Revenue' ? fmt(v) : fmtN(v), n]} height={210} /></> : <div className="xu-state">No monetary data.</div>}

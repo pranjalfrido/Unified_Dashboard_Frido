@@ -76,9 +76,9 @@ function DetailedCard({ p, Tables }) {
                       {it.note ? <div className="xu-an" style={{ fontSize: 12, fontStyle: 'italic', color: '#5d6762', lineHeight: 1.45, flex: 1 }}>{it.note}</div> : <span />}
                       {it.hasPct && <Seg label={`${it.title} view`} options={[{ id: 'pct', label: '%' }, { id: 'count', label: 'Count' }]} value={eff(it)} onChange={m => setModes(s => ({ ...s, [it.id]: m }))} />}
                     </div>
-                    {it.sec && <Tables.Matrix rows={it.sec.rows} model={dModel} grain={dGrain} deltaLabel={gd.delta} mode={eff(it)} hidden={dHidden} back={dBack} />}
-                    {it.id === 'ttr' && <Tables.TtrTable data={dData} model={dModel} grain={dGrain} hidden={dHidden} />}
-                    {it.id === 'drivers' && <Tables.Drivers data={dData} model={dModel} grain={dGrain} deltaLabel={gd.delta} mode={eff(it)} hidden={dHidden} back={dBack} />}
+                    {it.sec && <Tables.Matrix compact rows={it.sec.rows} model={dModel} grain={dGrain} deltaLabel={gd.delta} mode={eff(it)} hidden={dHidden} back={dBack} />}
+                    {it.id === 'ttr' && <Tables.TtrTable compact data={dData} model={dModel} grain={dGrain} hidden={dHidden} />}
+                    {it.id === 'drivers' && <Tables.Drivers compact data={dData} model={dModel} grain={dGrain} deltaLabel={gd.delta} mode={eff(it)} hidden={dHidden} back={dBack} />}
                   </div>
                 )}
               </div>

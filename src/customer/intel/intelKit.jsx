@@ -182,6 +182,9 @@ export function Pills({ tabs, value, onChange, right }) {
   )
 }
 
+// "2026-10 cohort" reads "Oct 2026 cohort" in the new layout (the shared rule text keeps the code for the phone view).
+const niceMonths = s => String(s || '').replace(/\b(20\d\d)-(0[1-9]|1[0-2])\b/g, (_, y, m) => `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m - 1]} ${y}`)
+
 // Watchlist tile (the same six rules as today, from computeCustomerRules). Clickable tiles say so ("Open ›").
 export function WatchTile({ rule, onGo }) {
   const tone = rule.count > 0 ? (rule.red ? 'bad' : 'watch') : 'ok'
@@ -191,7 +194,7 @@ export function WatchTile({ rule, onGo }) {
     <div className={`xu-w ${tone}${go ? ' clk' : ''}`} {...act}>
       <span className="xu-wn"><i className="d" />{rule.name}{rule.info && <span onClick={e => e.stopPropagation()}><Info text={rule.info} label={`About ${rule.name}`} /></span>}</span>
       <b className="v">{rule.valueText}</b>
-      <em>{rule.line}</em>
+      <em>{niceMonths(rule.line)}</em>
       {go && <span className="xu-wgo">Open ›</span>}
     </div>
   )

@@ -1,0 +1,79 @@
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { makeDedupe as intelDedupe, INTEL_RULES } from './customerInsightRules.js'
+import { makeDedupe as supDedupe, SUPPORT_INSIGHT_RULES } from './supportInsightRules.js'
+import { insightsFor } from './intel/intelInsights.js'
+import { dayStatus, prevPeriod } from './intel/intelModel.js'
+import { supportStands } from './support/supportInsights.js'
+
+// The prebuilt file (public/customer-data.json) carries the 1-11 Dec 2026 view the page opens on.
+const file = JSON.parse(readFileSync(new URL('../../public/customer-data.json', import.meta.url), 'utf8'))
+const data = file.views['{"end":"2026-12-11","start":"2026-12-01"}']
+const ctxFor = today => {
+  const start = '2026-12-01', end = '2026-12-11'
+  return { data, k: data.kpis, p: data.prevKpis, start, end, prev: prevPeriod(start, end), partial: dayStatus(data, end, today), payback: 9.2, paybackLabel: '35% margin' }
+}
+const TABS = ['overview', 'trends', 'cohort', 'purchase', 'rfm', 'spend']
+
+describe('customer intelligence insights', () => {
+  it('every tab yields at most the line cap, with no ISO dates or month codes', () => {
+    for (const t of TABS) {
+      const lines = insightsFor(t, ctxFor('2026-12-12'))
+      expect(lines.length).toBeLessThanOrEqual(INTEL_RULES.maxLines)
+      for (const l of lines) {
+        expect(l.text).not.toMatch(/\b20\d\d-\d\d(-\d\d)?\b/)
+      }
+    }
+  })
+  it('incomplete-day guard: an end date equal to today is named in one line and left out', () => {
+    expect([...dayStatus(data, '2026-12-11', '2026-12-12')]).toEqual([])
+    expect([...dayStatus(data, '2026-12-11', '2026-12-11')]).toEqual(['2026-12-11'])
+    const lines = insightsFor('overview', ctxFor('2026-12-11'))
+    expect(lines.some(l => /11 Dec is still loading/.test(l.text))).toBe(true)
+    expect(insightsFor('overview', ctxFor('2026-12-12')).some(l => /still loading/.test(l.text))).toBe(false)
+  })
+  it('incomplete-cohort guard: the Nov 2026 cohort is named and never called the latest complete one', () => {
+    const lines = insightsFor('cohort', ctxFor('2026-12-12'))
+    expect(lines.some(l => /Nov 2026 cohort has not finished its first month/.test(l.text))).toBe(true)
+    expect(lines.some(l => /latest complete cohort, Nov/i.test(l.text))).toBe(false)
+  })
+  it('ratio insights are skipped on a base under 100', () => {
+    const tiny = { ...ctxFor('2026-12-12'), data: { ...data, discountDist: (data.discountDist || []).map(r => ({ ...r, totalOrders: 3 })), categoryDiscountAnalysis: [], rfm: (data.rfm || []).map(r => ({ ...r, customers: 2, totalRevenue: 10 })) } }
+    expect(insightsFor('spend', tiny).filter(l => !/still loading/.test(l.text))).toEqual([])
+    expect(insightsFor('rfm', tiny)).toEqual([])
+  })
+  it('dedupe drops the same wording and the same fact, keeps the first', () => {
+    const dd = intelDedupe()
+    expect(dd([{ text: 'A is big.', key: 'a' }, { text: 'B', key: 'k' }])).toHaveLength(2)
+    expect(dd([{ text: 'a  is big.', key: 'z' }, { text: 'B again', key: 'k' }, { text: 'C' }])).toEqual([{ text: 'C' }])
+  })
+})
+
+// A tiny Support model: t(channel) returns the channel's row.
+const period = (key, interactions, orders) => ({ key, orders: { orders }, t: () => ({ interactions, afrt_n: 0 }) })
+describe('customer support insights', () => {
+  it('Support before 11:00 IST: the partial-day line leads', () => {
+    const model = [period('2026-12-04', 3000, 8000), period('2026-12-11', 2600, 4800)]
+    const lines = supportStands({ data: {}, model, back: 1, grain: 'day', dayLoading: true })
+    expect(lines[0].text).toMatch(/partial until the 11:00 IST rebuild/)
+    expect(lines.find(l => /Contacts per order/.test(l.text))?.text).toMatch(/partial day/)
+  })
+  it('no ratio insight on a base under 100', () => {
+    const model = [period('2026-12-04', 40, 90), period('2026-12-11', 80, 60)]
+    const lines = supportStands({ data: {}, model, back: 1, grain: 'day', dayLoading: false })
+    expect(lines.some(l => /Contacts per order|Interactions (rose|fell)/.test(l.text))).toBe(false)
+  })
+  it('a change above the cap becomes a data check and never quotes the number', () => {
+    const model = [period('2026-12-04', 200, 5000), period('2026-12-11', 5000, 5000)]
+    const lines = supportStands({ data: {}, model, back: 1, grain: 'day', dayLoading: false })
+    const chk = lines.find(l => /Data check/.test(l.text))
+    expect(chk).toBeTruthy()
+    expect(chk.text).not.toMatch(/\d{4}%/)
+    expect(chk.text).toContain(`${SUPPORT_INSIGHT_RULES.maxPct}%`)
+  })
+  it('dedupe drops a repeated topic', () => {
+    const dd = supDedupe()
+    expect(dd([{ text: 'x', topic: 't' }])).toHaveLength(1)
+    expect(dd([{ text: 'y', topic: 't' }, { text: 'z' }])).toEqual([{ text: 'z' }])
+  })
+})

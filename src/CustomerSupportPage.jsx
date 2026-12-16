@@ -53,19 +53,19 @@ function ShareToggle({ mode, setMode }) {
 // compares against them. With a single period on screen the previous one is shown beside it
 // (PREV | CURRENT | VS PREV); with several, the earlier ones are muted and the latest is bold.
 // back: how many periods earlier the change compares with (7 = same weekday last week in Day view, CA10).
-function Matrix({ rows, model, grain, deltaLabel, mode = 'count', hidden = 0, back = 1 }) {
-  const th = { padding: '10px 12px', fontSize: 11, fontWeight: 700, color: C.t1, textTransform: 'uppercase', letterSpacing: '.07em', whiteSpace: 'nowrap', borderBottom: `1px solid ${C.border2}`, position: 'sticky', top: 0, zIndex: 1, background: C.card }
-  const td = { padding: '13px 12px', fontSize: 13, borderTop: `1px solid ${C.border}`, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
+function Matrix({ rows, model, grain, deltaLabel, mode = 'count', hidden = 0, back = 1, compact = false }) {
+  const th = { padding: compact ? '10px 8px' : '10px 12px', fontSize: 11, fontWeight: 700, color: C.t1, textTransform: 'uppercase', letterSpacing: '.07em', whiteSpace: 'nowrap', borderBottom: `1px solid ${C.border2}`, position: 'sticky', top: 0, zIndex: 1, background: C.card }
+  const td = { padding: compact ? '13px 8px' : '13px 12px', fontSize: 13, borderTop: `1px solid ${C.border}`, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
   const shownModel = model.slice(hidden)
   const withPrev = shownModel.length === 1 && model.length > 1       // show the day before beside the single column
   const cols = withPrev ? model.slice(-2) : shownModel
   let lastGroup = null
   return (
     <div style={{ overflowX: 'auto' }}>
-      <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 240 + (cols.length + 1) * 96 }}>
+      <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: (compact ? 200 : 240) + (cols.length + 1) * (compact ? 78 : 96) }}>
         <thead>
           <tr>
-            <th style={{ ...th, textAlign: 'left', minWidth: 190 }}>Metric</th>
+            <th style={{ ...th, textAlign: 'left', minWidth: compact ? 160 : 190 }}>Metric</th>
             {cols.map((p, j) => {
               const isLast = j === cols.length - 1
               const lbl = withPrev ? (isLast ? 'Current' : 'Prev') : periodLabel(grain, p.key)
@@ -88,7 +88,7 @@ function Matrix({ rows, model, grain, deltaLabel, mode = 'count', hidden = 0, ba
                 <tr key={`g${i}`}><td colSpan={cols.length + 2} style={{ ...td, padding: '9px 12px', fontWeight: 700, color: C.acd, background: C.acl, fontSize: 11.5, textTransform: 'uppercase', letterSpacing: '.06em' }}>{r.group}</td></tr>
               ),
               <tr key={i} title={r.hint || ''}>
-                <td style={{ ...td, paddingLeft: r.group ? 24 : 12, fontWeight: r.strong ? 700 : 500, color: C.t1, cursor: r.hint ? 'help' : undefined }}>
+                <td style={{ ...td, ...(compact ? { whiteSpace: 'normal', maxWidth: 230 } : null), paddingLeft: r.group ? 24 : 12, fontWeight: r.strong ? 700 : 500, color: C.t1, cursor: r.hint ? 'help' : undefined }}>
                   {r.label}{r.hint && <span style={{ color: C.t3, fontSize: 10, marginLeft: 4 }}>ⓘ</span>}
                 </td>
                 {shown.map((v, j) => {
@@ -111,7 +111,7 @@ function Matrix({ rows, model, grain, deltaLabel, mode = 'count', hidden = 0, ba
 // total), and for every period in view four sub-columns: Created, Resolved, Pending, Avg TTR.
 // Pending and TTR are coloured by whether they improved on the previous period (lower is better),
 // Resolved the other way round; Created is neutral. Hover a figure for the previous value.
-function TtrTable({ data, model, grain, hidden }) {
+function TtrTable({ data, model, grain, hidden, compact = false }) {
   const shown = model.slice(hidden)
   const cols = useMemo(() => ttrColumns(data), [data])
   const box = useRef(null)
@@ -128,9 +128,9 @@ function TtrTable({ data, model, grain, hidden }) {
     { id: 'pending', label: 'Pending', get: x => x.c - x.n, fmt: int, good: 'down' },
     { id: 'ttr', label: 'TTR', get: x => (x.n ? x.h / x.n : null), fmt: hrs, good: 'down' },
   ]
-  const W = 62
-  const head = { padding: '8px 6px', fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: C.t1, textAlign: 'center', borderBottom: `1px solid ${C.border2}`, position: 'sticky', zIndex: 1, background: C.card }
-  const cell = { padding: '10px 6px', fontSize: 12.5, borderTop: `1px solid ${C.border}`, textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', minWidth: W }
+  const W = compact ? 46 : 62
+  const head = { padding: compact ? '8px 2px' : '8px 6px', fontSize: compact ? 10 : 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: compact ? '.02em' : '.05em', color: C.t1, textAlign: 'center', borderBottom: `1px solid ${C.border2}`, position: 'sticky', zIndex: 1, background: C.card }
+  const cell = { padding: compact ? '10px 2px' : '10px 6px', fontSize: compact ? 12 : 12.5, borderTop: `1px solid ${C.border}`, textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', minWidth: W }
   const tone = (good, cur, prev) => {
     if (!good || cur == null || prev == null || prev === 0 || cur === prev) return C.t1
     const better = good === 'up' ? cur > prev : cur < prev
@@ -140,10 +140,10 @@ function TtrTable({ data, model, grain, hidden }) {
     <>
     {scrolls && <div style={{ fontSize: 11.5, color: C.t3, padding: '8px 4px 2px' }}>← Scroll sideways for earlier {grain === 'day' ? 'days' : grain === 'week' ? 'weeks' : 'months'} (latest on the right)</div>}
     <div ref={box} style={{ overflowX: 'auto' }}>
-      <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 230 + shown.length * SUB.length * W }}>
+      <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: (compact ? 190 : 230) + shown.length * SUB.length * W }}>
         <thead>
           <tr>
-            <th rowSpan={2} style={{ ...head, top: 0, textAlign: 'left', minWidth: 200, position: 'sticky', left: 0, background: C.card, zIndex: 3, verticalAlign: 'bottom' }}>Resolver group</th>
+            <th rowSpan={2} style={{ ...head, top: 0, textAlign: 'left', minWidth: compact ? 160 : 200, position: 'sticky', left: 0, background: C.card, zIndex: 3, verticalAlign: 'bottom' }}>Resolver group</th>
             {shown.map((p, i) => (
               <th key={p.key} colSpan={SUB.length} style={{ ...head, top: 0, background: i === shown.length - 1 ? C.ach : C.acl, borderLeft: `2px solid ${C.card}` }}>{periodLabel(grain, p.key)}</th>
             ))}
@@ -223,9 +223,9 @@ function PendencyTable({ data, kind }) {
 }
 
 
-function Drivers({ data, model, grain, deltaLabel, mode, hidden, back = 1 }) {
+function Drivers({ data, model, grain, deltaLabel, mode, hidden, back = 1, compact = false }) {
   const rows = useMemo(() => driverRows(data, model), [data, model])
-  return <Matrix rows={rows} model={model} grain={grain} deltaLabel={deltaLabel} mode={mode} hidden={hidden} back={back} />
+  return <Matrix rows={rows} model={model} grain={grain} deltaLabel={deltaLabel} mode={mode} hidden={hidden} back={back} compact={compact} />
 }
 
 
