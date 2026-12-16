@@ -5,7 +5,6 @@ import {
   stockStatus, requiredStock, rtdLevel, parseLaunchDate, isNewLaunch, isPseudoSku, REORDER_POINT_DOI,
   isB2CChannel, isTotalAvgSaleChannel, buildSkuMap, resolveMasterSkuKey, sortByLocationOrder,
 } from './_inventory_shared.js'
-import historyHandler from './_inventoryHistory.js'
 
 const DEAD_STOCK_WINDOW_DAYS = 90
 
@@ -64,9 +63,16 @@ export default async function inventoryHandler(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
   if (req.method === 'OPTIONS') return res.status(200).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
-  // Historical inventory (admin only, reads production.inventory_daily_page): its own module, so every other
-  // request below runs exactly as before.
-  if (req.body && req.body.mode === 'history') return historyHandler(req, res)
+  // Historical inventory (admin only, reads production.inventory_daily_page). Loaded only inside this branch, so
+  // nothing in that module (or its imports) is evaluated for any other request: the default path stays as before.
+  if (req.body && req.body.mode === 'history') {
+    let historyHandler
+    try { ({ default: historyHandler } = await import('./_inventoryHistory.js')) } catch (e) {
+      console.error('[inventory] history module failed to load:', e.message)
+      return res.status(500).json({ error: 'History unavailable' })
+    }
+    return historyHandler(req, res)
+  }
 
   const {
     start, end, category, subCategory, location, facility, facilityType,
