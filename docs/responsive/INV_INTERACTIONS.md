@@ -213,3 +213,63 @@ The layout, headline card, tables and bar lists stay exactly as in the v3 mockup
   - Status options carry a colour dot and a muted SKU count, e.g. "● Critical 67".
   - Inventory detail: status toggle + RTD level + Columns on one row; search and Export in the card header.
   - Applied to every toggle on the Inventory page.
+
+## v7 addition (Suraj, 16 Dec): Inventory history card on Health
+This follows the new Historical inventory work on main (#149–#151: `production.inventory_daily_page` and `api/inventory.js` `mode=history`). It replaces the current full-width history section, and uses the same data and endpoints. No new query.
+- **Health card order (v7.5, final; overrides any earlier position):**
+  1. headline + KPIs;
+  2. Warehouse health;
+  3. What stands out;
+  4. Website vs warehouse;
+  5. **Inventory detail**;
+  6. **Stock and sale by location**;
+  7. **Slow and dead stock**;
+  8. **Inventory history** (admin only, as today);
+  9. **Inventory cost detail** (cost access only).
+
+  This replaces v5's "cost detail directly under Inventory detail".
+- **One card, one view.**
+  - **Header:** "Inventory history" (i), with the sub-line "daily stock since 20 Oct · admin only" and an Export button (Excel: full range, 3 sheets, as today).
+  - **The (i) carries today's footnotes:**
+    - Health filters apply; the stock-status filter doesn't;
+    - 29–30 Nov have no data (sync was down);
+    - the earlier rebuild and item-master notes.
+  - **Toolbar:** range 7 / 15 / 30 days / Custom, plus "17 Nov – 16 Dec · 28 days with data" on the left; view switch **Trend | Product history | Stock on a date** on the right.
+- **Trend view (v7.2: v7 layout with the blank space removed):** two columns from 1280 px, stacked below that.
+  - **Left column,** top to bottom:
+    - 4 compact tiles: Opening (date), Closing (date, time), Change (% and units), Went out of stock (SKUs during the range, red). They show 2 × 2 below 1440 px;
+    - 2 summary lines from rules (even count);
+    - **Daily stock**, with the Total | RTD | RAW switch right-aligned on the chart's header line (above the chart).
+  - **The chart fills whatever height is left,** so its bottom lines up with the bottom of the movers list. It is redrawn to the container size on load and on resize, so there's never blank space under it.
+  - Chart details:
+    - y-axis scaled to the data, with L labels;
+    - no-data days as a hatched band, joined by a dashed line;
+    - opening and closing drawn as solid points;
+    - hovering a point shows Total, RTD, RAW and RAW blocked.
+  - **Right column, Biggest movers:** Sub-category | SKU switch. **Rising 5** and **Falling 5**. Each row shows name, category · opening → closing, a sparkline (green or red), the change in K and the %. "Show all n ›" is pinned at the bottom and opens the full table: today's columns, with SKUs that went out of stock. Clicking a row opens Product history for it.
+  - No inner frame; a thin divider separates the two columns. Compact spacing: the card body is about 480 px tall at 1440 px.
+- **Product history (a specific sub-category, product or SKU):**
+  - **Ways to open it:**
+    - the view switch;
+    - **clicking any row in Biggest movers**, which opens that item's history.
+  - **Picker row:** a search box (type a sub-category, product or SKU) with a Sub-category | Product | SKU switch. The range and the Health filters still apply.
+  - **Left side:**
+    - 4 tiles: Opening (with the RTD / RAW split), Closing (with the split), Change (% and units, with the inward dates that drove it), Days with no ready stock (company-wide, plus the warehouses that had such days);
+    - **Daily stock** chart: RTD and RAW stacked per day, no-data days left empty, and a warehouse switch (All warehouses / Pune / Delhi / More ▾) right-aligned above the chart.
+  - **Right side:**
+    - **By warehouse:** Opening, Closing, Change % and Days with no RTD (red when more than 0);
+    - **SKUs in this sub-category** (or the warehouses, for a single SKU), with "All n SKUs ›". Clicking a SKU drills down to it.
+  - Both columns are the same height.
+- **Stock on a date:**
+  - **Picker row:** a date picker (any day since 20 Oct), a Sub-category | Product | SKU | Warehouse switch, and a note.
+  - **Table:** the item, stock on that date, today, change (green or red) and %, with a total row for all items. Top 5 are shown, with "Show all n".
+  - **Export:** the full day, by SKU × warehouse.
+- **Numbers:** must equal today's history section on the same range and filters (parity check). Totals in the mockup are from the live screen of 16 Dec; the per-day RTD / RAW split is illustrative.
+
+### v7.5: finding any item
+- **"Find a product or SKU…"** box in the history card's toolbar, next to the view switch. Clicking it switches to Product history with the search open.
+- **Product history search box:** type 2+ letters of a sub-category, product name or SKU code. Results are grouped (Sub-categories / Products / SKUs), each with category, SKU count and current units. Keyboard: ↑ ↓ and Enter.
+  - Any item that had stock since 20 Oct can be found.
+  - ✕ clears the box.
+  - Picking an item loads its history for the selected range.
+- Other ways in: clicking a mover row, or a SKU in "SKUs in this sub-category".
