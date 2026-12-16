@@ -159,7 +159,7 @@ export function rateCause(row, tiers) {
   if (/BEFORE the volume discount/.test(top.cause)) {
     const t = tiers?.[row.courier]
     const now = t?.discountPct ? (t.discountPct.filter(([v]) => (row.last_month || 0) >= v).pop()?.[1] ?? t.discountPct[0][1]) : null
-    return `Invoice is at the full rate; the ${now != null ? `${now}% ` : ''}volume discount is not on it${audit ? ': send to invoice audit' : ''}`
+    return `Invoice is at the full rate; the ${now != null ? `${now}% ` : ''}volume discount is not on it${audit ? ': check for credit notes, else send to invoice audit' : ''}`
   }
   if (audit) return 'Billed above the card: send to invoice audit'
   if (/surcharge/.test(top.cause)) return gap < 0 ? 'Surcharges billed lower than the card' : 'Surcharges billed above the card'

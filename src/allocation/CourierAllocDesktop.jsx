@@ -627,7 +627,7 @@ function Standards({ st, cost, ov, meta, F, open, setOpen }) {
   const todo = c => {
     if (c.courier === 'ElasticRun' && c.days_left != null && c.days_left <= ALLOC_RULES.contractWarnDays) return `Renew${ermiss.length ? `; minimum already missed at ${ermiss.join(', ')}` : ''}`
     // inactive only from the job's flag (no shipment on any of its accounts in the 30 days before the as-of date), never by default
-    if (c.active === false) return `Inactive${c.last_shipment ? ` since ${dayMonYear(c.last_shipment)}` : ''}: decide renew or close`
+    if (c.active === false) return `Inactive${c.last_shipment ? ` since ${dayMonYear(c.last_shipment)}` : ''}: ${c.end ? 'decide renew or close' : 'decide whether to keep the account'}`
     if (c.terms?.openIssue) return c.terms.openIssue.replace(/^confirm/, 'Confirm')
     return ''
   }
