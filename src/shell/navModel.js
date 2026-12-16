@@ -62,7 +62,8 @@ export function buildNavModel(d) {
       it.active = page === 'logistics' || page === 'logistics-cost' || page === 'courier-allocation' || page === 'cn-received'
       it.subs = [
         ...(perf ? [sub('logistics', 'Performance', pathForNav('logistics'), page === 'logistics', () => go.setPage('logistics'))] : []),
-        ...(cost ? [sub('logistics-cost', 'Cost', pathForNav('logistics-cost'), page === 'logistics-cost' || page === 'courier-allocation' || page === 'cn-received', () => go.setPage('logistics-cost'))] : []),
+        ...(cost ? [sub('logistics-cost', 'Cost', pathForNav('logistics-cost'), page === 'logistics-cost' || page === 'cn-received', () => go.setPage('logistics-cost'))] : []),
+        ...(cost ? [sub('courier-allocation', 'Courier allocation', pathForNav('courier-allocation'), page === 'courier-allocation', () => go.setPage('courier-allocation'))] : []),
       ]
     }
     if (id === 'customer') {

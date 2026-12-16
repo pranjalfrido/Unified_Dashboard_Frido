@@ -71,6 +71,8 @@ import DesktopHeaderV2 from './shell/DesktopHeaderV2.jsx'
 import { CustomerSwitch, intelStatusText, SUPPORT_STATUS_TEXT } from './customer/frame/CustomerFrameV2.jsx'
 const loadCustomerIntelV2 = () => import('./customer/intel/CustomerIntelV2.jsx')
 const CustomerIntelV2 = lazy(loadCustomerIntelV2)
+// Courier allocation desktop page (new layout only): its own chunk, reads public/alloc/*.json.
+const CourierAllocDesktop = lazy(() => import('./allocation/CourierAllocDesktop.jsx'))
 // New layout on + opening the Customer page: start fetching the page's chunk now, in parallel with the data request, instead of after it renders.
 try {
   if (typeof window !== 'undefined' && /^\/customer(\/|$)/.test(window.location.pathname) && Object.keys(localStorage).some(k => k.startsWith(NEW_LAYOUT_KEY + '.') && localStorage.getItem(k) === '1')) loadCustomerIntelV2()
@@ -21174,6 +21176,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const [csRefresh, setCsRefresh] = useState(0)
   const [custStatus, setCustStatus] = useState({}) // Customer page -> new header: { loading, at }
   const [invStatus, setInvStatus] = useState(null) // Inventory page -> new header: { text, loading, refresh }
+  const [caStatus, setCaStatus] = useState(null) // Courier allocation desktop page -> new header status line
   const [csStatus, setCsStatus] = useState({}) // Support page -> new header: { loading, vs }
   // Export list + download function registered by the Customer Support page for the top bar's Export menu.
   const [csExport, setCsExport] = useState(null)
@@ -22223,7 +22226,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
             bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
         ) : showDesktopHeader ? (
           <DesktopHeaderV2 title={costHeaderV2 ? (page === 'courier-allocation' ? 'Courier allocation' : page === 'cn-received' ? 'CN received' : 'Cost analytics') : pcHeaderV2 ? 'Product cost analysis' : page === 'logistics' ? 'Performance analytics' : page === 'sales' ? 'Sales' : page === 'pnl' ? 'P&L' : page === 'ads' ? 'Ads' : 'Overview'} asOf={page === 'logistics' || costHeaderV2 ? null : data?.asOf} prev={pcHeaderV2 || costHeaderV2 ? null : prevRange(filters.start, filters.end)} onRefresh={costHeaderV2 ? (page === 'logistics-cost' ? costDesk?.onReload : null) : pcHeaderV2 ? pcCtrl?.reload : page === 'logistics' ? logisticsFilterUI?.onRefresh : onRefreshMain} loading={costHeaderV2 ? (page === 'logistics-cost' && !!costDesk?.loading) : pcHeaderV2 ? false : page === 'logistics' ? !!logisticsFilterUI?.loading : loading}
-            crumb={costHeaderV2 ? (page === 'logistics-cost' ? 'Logistics' : 'Logistics › Cost analytics') : pcHeaderV2 ? 'P&L' : page === 'logistics' ? 'Logistics' : null} badge={pcHeaderV2 ? <PcPreviewChip /> : null} status={costHeaderV2 && page === 'logistics-cost' && costDesk?.invoicesTo ? <CostInvoicesText invoicesTo={costDesk.invoicesTo} asOf={costDesk.asOf} /> : pcHeaderV2 && pcCtrl?.calculatedAt ? <PcCalcText at={pcCtrl.calculatedAt} /> : null} right={costHeaderV2 ? (page === 'logistics-cost' ? <CostVsPrev prev={costDesk?.prev} /> : <span />) : pcHeaderV2 ? <PcCostedMonth value={pcCtrl?.value} /> : null}
+            crumb={costHeaderV2 ? (page === 'logistics-cost' || page === 'courier-allocation' ? 'Logistics' : 'Logistics › Cost analytics') : pcHeaderV2 ? 'P&L' : page === 'logistics' ? 'Logistics' : null} badge={pcHeaderV2 ? <PcPreviewChip /> : null} noDate={page === 'courier-allocation'} status={page === 'courier-allocation' ? (caStatus || 'Courier allocation') : costHeaderV2 && page === 'logistics-cost' && costDesk?.invoicesTo ? <CostInvoicesText invoicesTo={costDesk.invoicesTo} asOf={costDesk.asOf} /> : pcHeaderV2 && pcCtrl?.calculatedAt ? <PcCalcText at={pcCtrl.calculatedAt} /> : null} right={costHeaderV2 ? (page === 'logistics-cost' ? <CostVsPrev prev={costDesk?.prev} /> : <span />) : pcHeaderV2 ? <PcCostedMonth value={pcCtrl?.value} /> : null}
             datePicker={costHeaderV2 ? (page === 'logistics-cost' && costDesk?.months?.length > 0 ? <MonthRangePicker months={costDesk.months} value={costDesk.value} onApply={costDesk.onApply} title="Billing months" /> : null) : pcHeaderV2 ? (pcCtrl?.months?.length > 0 ? <MonthRangePicker months={pcCtrl.months} value={pcCtrl.value} onApply={pcCtrl.onApply} title="Purchase months" /> : null) : <DateRangePicker filters={filters} setFilters={setFilters} humanLabel />}
             bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
         ) : <Topnav logCostCtrl={logCostCtrl} cnCtrl={cnCtrl} pcCtrl={pcCtrl} allowedTabs={allowedTabs} salesMenu={salesMenu} goToSalesSub={goToSalesSub} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} logisticsFilterUI={logisticsFilterUI} page={page} setPage={setPage} customerTab={customerTab} setCustomerTab={setCustomerTab} onCustRefresh={() => setCustRefresh(t => t + 1)} csRange={csRange} setCsRange={setCsRange} csExport={csExport} onCsRefresh={() => setCsRefresh(t => t + 1)} invTab={invTab} setInvTab={setInvTab} combinedAlerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} lFilters={lFilters} setLFilters={setLFilters} logisticsFilterOpts={logisticsFilterOpts} costFilters={costFilters} setCostFilters={setCostFilters} onRefresh={onRefreshMain} loading={loading} filters={filters} setFilters={setFilters} rawRows={rawRows} inventoryDateControl={inventoryDateControl} salesActiveTab={activeTab} setSalesActiveTab={setActiveTab} salesData={data} salesChannelView={salesChannelView} setSalesChannelView={setSalesChannelView} salesOfflineSub={salesOfflineSub} setSalesOfflineSub={setSalesOfflineSub} adsSelPlatform={adsSelPlatform} setAdsSelPlatform={setAdsSelPlatform} pnlActiveTab={pnlActiveTab} setPnlActiveTab={setPnlActiveTab} pnlAmzView={pnlAmzView} setPnlAmzView={setPnlAmzView} pnlOfflineSub={pnlOfflineSub} setPnlOfflineSub={setPnlOfflineSub} pnlD2cSubCh={pnlD2cSubCh} setPnlD2cSubCh={setPnlD2cSubCh} isAdmin={!!profile?.is_admin} canProductCost={canProductCost} alertsComputedAt={alertsComputedAt} onAlertNav={navAlert} userId={session?.user?.id} targetAlerts={targetAlerts} targetsAt={targetsAt} forceAlertsOpen={alertsOpenFromSW} onForceAlertsHandled={() => setAlertsOpenFromSW(false)} />}
@@ -22308,10 +22311,17 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {/* Gated behind the same permission as Cost Analytics: it is built from the same
               invoice ledger and opens only from that tab. */}
           {page === 'courier-allocation' && hasCostAccess(allowedTabs) && (
-            <div className={newShell ? 'xgc-root xgc-l3' : undefined} style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              {newShell && <style>{COST_V2_CSS}</style>}
-              <CourierAllocationPage onBack={() => goTo('logistics-cost')} />
-            </div>
+            newShell ? (
+              <div className="ca-scroll" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                <Suspense fallback={<div style={{ padding: 48, textAlign: 'center', color: '#76807b', fontSize: 13 }}>Loading courier allocation…</div>}>
+                  <CourierAllocDesktop onStatus={setCaStatus} />
+                </Suspense>
+              </div>
+            ) : (
+              <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                <CourierAllocationPage onBack={() => goTo('logistics-cost')} />
+              </div>
+            )
           )}
           {/* Credit notes received, opened from Cost Analytics → Overview. Totals only, through
               cn_received_summary(), which admits Cost Analytics users as well as Documents users. */}
