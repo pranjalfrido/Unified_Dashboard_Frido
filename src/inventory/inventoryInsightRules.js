@@ -76,6 +76,31 @@ export function evenLines(lines, max = 6) {
   return list
 }
 
+// Inventory history card (Health, admin only): the two summary lines under the tiles, plus the thresholds of the other derived bits.
+export const HISTORY_RULES = {
+  maxLines: 2,
+  minUnits: 100,        // no % quoted on an opening base under this many units
+  maxQuotedPct: 300,    // a change above this is shown as "new" / left out of the text, never as a number
+  topRisers: 2,         // sub-categories named in the first line
+  minRiseUnits: 1000,   // a rise / fall under this many units is not worth a line
+  stockRiseMinPct: 5,   // Product history: a day counts as "stock added" when stock rises by this % of the day before ...
+  stockRiseMinUnits: 200, // ... and by at least this many units
+  stockRiseMaxDates: 3, // dates named in the Change tile
+  topWarehouses: 2,     // warehouse buttons shown before "More"
+  moversEach: 5,        // Rising / Falling rows
+  dateTop: 5,           // Stock on a date: rows before "Show all"
+  searchMin: 2,         // letters before the Find box answers
+  searchGroup: 4,       // results per group
+}
+export const HISTORY_TEXT = {
+  change: 'Stock {dir} **{pct}** in {days} days{led}.',
+  led: ', led by {names}',
+  faller: '{name} fell **{pct}** to {close} units; **{oos}** SKUs ran out at some point in the range.',
+  fallerNoPct: '{name} fell to {close} units; **{oos}** SKUs ran out at some point in the range.',
+  oosOnly: '**{oos}** SKUs ran out at some point in the range.',
+  partial: 'Today is included as of {time}; the last day is not yet a full day.',
+}
+
 // Sales & allocation and Inward keep their own rule files next to the other inventory files; re-exported so every threshold is reachable from here.
 export { SALES_INSIGHT_RULES, REGION_NAME } from './salesInsightRules.js'
 export { INWARD_INSIGHT_RULES, INWARD_INSIGHT_TEXT } from './inwardInsightRules.js'

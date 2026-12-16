@@ -388,8 +388,6 @@ export default function HealthDesktopV2({ m }) {
         <DetailCard m={m} />
 
         {!showDetailOnly && <>
-          {m.historyNode}
-          {m.costNode}
           <Card title="Stock and sale by location" sub="Company-wide · filters don't apply" ctl={<>
             <input className="iv-input" placeholder="Search category / sub-category / SKU…" value={m.pivotSearch} onChange={e => m.setPivotSearch(e.target.value)} aria-label="Search the location table" />
           </>}>
@@ -408,6 +406,8 @@ export default function HealthDesktopV2({ m }) {
               </div>
             </div>
           </Card>
+          {m.historyNode}
+          {m.costNode}
         </>}
       </div>
     </>

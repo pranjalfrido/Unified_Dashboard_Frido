@@ -12,6 +12,7 @@ import { fmtUnitsShort } from './desktop/shared/ivFormat.js'
 // requested) only when the section scrolls into view; if it fails, the section says so and Health is untouched.
 const HistoryDesktop = lazy(() => import('./history/HistoryDesktop.jsx'))
 const HistoryMobile = lazy(() => import('./history/HistoryMobile.jsx'))
+const HistoryCardV2 = lazy(() => import('./desktop/history/HistoryCardV2.jsx')) // new layout only
 
 class HistoryBoundary extends React.Component {
   constructor(p) { super(p); this.state = { failed: false } }
@@ -1344,8 +1345,8 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
   // New desktop layout (admin "Use new layout"): same derived values, laid out by HealthDesktopV2. The old render below is untouched.
   if (v2) {
     const costNode = (allowedTabs == null || allowedTabs.includes('inventory:cost')) ? <InventoryCostTable v2 skus={detailSkus} isAdmin={allowedTabs == null} slowSkus={slowSkuSet} deadSkus={deadSkuSet} /> : null
-    // Hook for the new-layout Inventory history card (v7.5, built next). Until then the existing history section is shown here, as on main.
-    const historyNode = isAdmin && !showDetailOnly ? <LazyOnView><HistoryDesktop filters={filters} search={search} skus={data.skus} /></LazyOnView> : null
+    // New-layout Inventory history card (v7.5): same data and endpoints as main's history section, laid out as one card.
+    const historyNode = isAdmin && !showDetailOnly ? <LazyOnView minHeight={520}><HistoryCardV2 filters={filters} search={search} skus={data.skus} /></LazyOnView> : null
     return (
       <HealthDesktopV2 m={{ historyNode,
         data, filters, setFilters, v2: { open: v2.oosOpen, setOpen: v2.setOosOpen, active: v2.active }, rawSkus: v2.rawSkus, regularSummary, whLocations: facilityScopedLocations || data.locations, regularSkus,
