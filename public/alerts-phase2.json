@@ -1,98 +1,98 @@
 {
- "generatedAt": "2026-12-15T21:22:18.012Z",
- "today": "2026-12-16",
+ "generatedAt": "2026-12-16T21:22:29.241Z",
+ "today": "2026-12-17",
  "windows": {
   "rev": {
-   "start": "2026-12-06",
-   "end": "2026-12-12",
-   "label": "6 Dec–12 Dec",
+   "start": "2026-12-07",
+   "end": "2026-12-13",
+   "label": "7 Dec–13 Dec",
    "prev": {
-    "start": "2026-11-29",
-    "end": "2026-12-05",
-    "label": "29 Nov–5 Dec"
+    "start": "2026-11-30",
+    "end": "2026-12-06",
+    "label": "30 Nov–6 Dec"
    }
   },
   "returns": {
-   "start": "2026-11-26",
-   "end": "2026-12-02",
-   "label": "26 Nov–2 Dec"
+   "start": "2026-11-27",
+   "end": "2026-12-03",
+   "label": "27 Nov–3 Dec"
   },
   "subcats": {
-   "start": "2026-11-26",
-   "end": "2026-12-02",
-   "label": "26 Nov–2 Dec"
+   "start": "2026-11-27",
+   "end": "2026-12-03",
+   "label": "27 Nov–3 Dec"
   },
   "pnl": {
+   "start": "2026-11-27",
+   "end": "2026-12-03",
+   "label": "27 Nov–3 Dec"
+  },
+  "alloc": {
+   "start": "2026-12-10",
+   "end": "2026-12-16",
+   "label": "10 Dec–16 Dec"
+  },
+  "logistics": {
    "start": "2026-11-26",
    "end": "2026-12-02",
    "label": "26 Nov–2 Dec"
   },
-  "alloc": {
-   "start": "2026-12-09",
-   "end": "2026-12-15",
-   "label": "9 Dec–15 Dec"
-  },
-  "logistics": {
-   "start": "2026-11-25",
-   "end": "2026-12-01",
-   "label": "25 Nov–1 Dec"
-  },
   "customer": {
-   "start": "2026-11-18",
-   "end": "2026-12-15",
-   "label": "18 Nov–15 Dec"
+   "start": "2026-11-19",
+   "end": "2026-12-16",
+   "label": "19 Nov–16 Dec"
   },
   "support": {
-   "day": "2026-12-14",
-   "prevDay": "2026-12-07",
+   "day": "2026-12-15",
+   "prevDay": "2026-12-08",
    "week": "2026-12-07"
   }
  },
  "rev": {
   "channels": {
    "Overall": {
-    "cur": 136148165.18000028,
-    "prev": 176107116.94000083
+    "cur": 130423367.62000021,
+    "prev": 167728917.24000046
    },
    "Shopify": {
-    "cur": 61758298.45999989,
-    "prev": 110137650.50000097
+    "cur": 56732742.56999983,
+    "prev": 101697955.35000059
    },
    "Amazon": {
-    "cur": 36692481.42,
-    "prev": 36918255.17000002
+    "cur": 36640797.92,
+    "prev": 36892671.46000002
    },
    "Flipkart": {
-    "cur": 2934117.1000000006,
-    "prev": 3032670.9500000007
+    "cur": 2932098.6800000006,
+    "prev": 2973776.9000000004
    },
    "Blinkit": {
-    "cur": 4978083.259999989,
-    "prev": 4320846.03999999
+    "cur": 5051825.709999989,
+    "prev": 4460371.93999999
    },
    "Zepto": {
-    "cur": 642020.4600000004,
-    "prev": 601414.3300000005
+    "cur": 655483.3200000004,
+    "prev": 620289.7000000004
    },
    "Instamart": {
-    "cur": 425459.64000000013,
-    "prev": 473067.65
+    "cur": 417812.00000000006,
+    "prev": 437122.3000000001
    },
    "Myntra": {
-    "cur": 4451959,
-    "prev": 3974630
+    "cur": 4294699,
+    "prev": 4164169
    },
    "CRED": {
-    "cur": 8553,
-    "prev": 122087
+    "cur": 7086,
+    "prev": 96352
    },
    "Firstcry": {
-    "cur": 26679.58,
-    "prev": 44079.17
+    "cur": 25473.37,
+    "prev": 43287.09
    },
    "EBO": {
-    "cur": 8879487.370000001,
-    "prev": 9488354
+    "cur": 8314322.000000002,
+    "prev": 9348859.370000001
    },
    "offline_sales": {
     "cur": 15351026.459999999,
@@ -102,52 +102,52 @@
  },
  "ads": {
   "window": {
-   "start": "2026-12-06",
-   "end": "2026-12-12",
-   "label": "6 Dec–12 Dec"
+   "start": "2026-12-07",
+   "end": "2026-12-13",
+   "label": "7 Dec–13 Dec"
   },
   "platforms": {
    "D2C": {
-    "spend": 13641101,
-    "prevSpend": 26003163,
-    "roas": 4.0440871121765785,
-    "prevRoas": 3.760104325385205
+    "spend": 12673157,
+    "prevSpend": 23897531,
+    "roas": 4.002849825816826,
+    "prevRoas": 3.7810689313468226
    },
    "Amazon": {
-    "spend": 2963765,
-    "prevSpend": 2949477,
-    "roas": 11.061867847147125,
-    "prevRoas": 11.17458318881619
+    "spend": 2972515,
+    "prevSpend": 2941286,
+    "roas": 11.00954744046708,
+    "prevRoas": 11.207556874781975
    },
    "Blinkit": {
-    "spend": 119239,
-    "prevSpend": 97119,
-    "roas": 35.7360550658761,
-    "prevRoas": 38.129542314068324
+    "spend": 117741,
+    "prevSpend": 116767,
+    "roas": 36.72886335261294,
+    "prevRoas": 32.72681913554344
    },
    "Zepto": {
-    "spend": 70673,
-    "prevSpend": 62007,
-    "roas": 7.792588683089726,
-    "prevRoas": 8.362669376038193
+    "spend": 69229,
+    "prevSpend": 61827,
+    "roas": 8.117704285776195,
+    "prevRoas": 8.643244375434683
    },
    "Instamart": {
-    "spend": 31231,
-    "prevSpend": 31010,
-    "roas": 11.572789536037916,
-    "prevRoas": 12.935757175104806
+    "spend": 30991,
+    "prevSpend": 31370,
+    "roas": 11.453284824626508,
+    "prevRoas": 11.816247370098825
    },
    "Flipkart": {
-    "spend": 466114,
-    "prevSpend": 455272,
-    "roas": 5.695001673410368,
-    "prevRoas": 6.0592638247025965
+    "spend": 463230,
+    "prevSpend": 442138,
+    "roas": 5.723429289985537,
+    "prevRoas": 6.113489838014377
    },
    "Myntra": {
-    "spend": 362950,
-    "prevSpend": 362957,
-    "roas": 10.96589337374294,
-    "prevRoas": 9.810947302297517
+    "spend": 368614,
+    "prevSpend": 360250,
+    "roas": 10.424457562653616,
+    "prevRoas": 10.342112421929215
    },
    "CRED": {
     "spend": 0,
@@ -157,40 +157,40 @@
    }
   },
   "unattributed": {
-   "spend": 17655073,
-   "unattributed": 3485896.7073759977,
+   "spend": 16695477,
+   "unattributed": 2326231.6653150003,
    "byPlatform": {
     "Meta": {
-     "spend": 13553328,
-     "unattributed": 3360025.5400069966
+     "spend": 12539283,
+     "unattributed": 2174356.6700020004
     },
     "Google": {
-     "spend": 87773,
-     "unattributed": 25618.09736899998
+     "spend": 133874,
+     "unattributed": 48122.68531299996
     },
     "Amazon": {
-     "spend": 2963765,
-     "unattributed": 17905.86000000001
+     "spend": 2972515,
+     "unattributed": 21615.059999999998
     },
     "Flipkart": {
-     "spend": 466114,
-     "unattributed": 29201.61000000002
+     "spend": 463230,
+     "unattributed": 32333.079999999998
     },
     "Myntra": {
-     "spend": 362950,
-     "unattributed": 14781.800000000001
+     "spend": 368614,
+     "unattributed": 12431.170000000004
     },
     "Zepto": {
-     "spend": 70673,
-     "unattributed": 34760.00000000001
+     "spend": 69229,
+     "unattributed": 33767
     },
     "Instamart": {
-     "spend": 31231,
+     "spend": 30991,
      "unattributed": 0
     },
     "Blinkit": {
-     "spend": 119239,
-     "unattributed": 3603.8
+     "spend": 117741,
+     "unattributed": 3606
     }
    }
   }
@@ -198,819 +198,834 @@
  "returns": {
   "channels": {
    "Shopify": {
-    "gross": 117327219.78999889,
-    "ret": 23715618.150470987
+    "gross": 120167807.10999864,
+    "ret": 24338949.36645973
    },
    "Amazon": {
-    "gross": 36572740.48999984,
-    "ret": 7579984.509624059
+    "gross": 36845121.869999856,
+    "ret": 7455637.205181912
    },
    "Flipkart": {
-    "gross": 3092648.6399999973,
-    "ret": 361250.6162529937
+    "gross": 3088808.4799999967,
+    "ret": 346023.6553763401
    },
    "Myntra": {
-    "gross": 3628270,
-    "ret": 486652.84656129044
+    "gross": 3526854,
+    "ret": 535989.4339312669
    },
    "EBO": {
-    "gross": 9417040.000000002,
-    "ret": 593393.1373379083
+    "gross": 9520272.000000004,
+    "ret": 585713.2712263254
    },
    "CRED": {
-    "gross": 246857,
-    "ret": 5894.830772430485
+    "gross": 186879,
+    "ret": 4080.932597229964
    },
    "Firstcry": {
-    "gross": 49236.53,
+    "gross": 43162.58000000001,
     "ret": 1513.74
    }
   },
   "offline": {
-   "rev": 13781475.65,
-   "creditNotes": 1437524.9500000007
+   "rev": 12206919.559999997,
+   "creditNotes": 268550.09000000026
   }
  },
  "subcats": {
   "rows": [
    {
-    "category": "Ergo Furniture",
-    "subCategory": "ErgoLuxe Executive Chair",
-    "pct": 13.728424923198796,
-    "avg4": 11.477347380910633,
-    "lost": 524245.55999999994
-   },
-   {
-    "category": "Ergo Furniture",
-    "subCategory": "3D Posture Plus Ergonomic Chair",
-    "pct": 19.70535377659337,
-    "avg4": 14.442642878099079,
-    "lost": 242518.8
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Active Casual Sneakers - Women's",
-    "pct": 30.407523922135855,
-    "avg4": 40.302595366118865,
-    "lost": 435846.01
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Active Casual Sneakers - Men's",
-    "pct": 25.661568882180998,
-    "avg4": 35.41962767830457,
-    "lost": 429825.12
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Arch Comfort Slides",
-    "pct": 25.235180926008145,
-    "avg4": 24.024336768256976,
-    "lost": 487014.38
-   },
-   {
-    "category": "Insoles",
-    "subCategory": "Arch Support Insoles",
-    "pct": 18.50401570258039,
-    "avg4": 17.821565308976076,
-    "lost": 337328.63
-   },
-   {
-    "category": "Insoles",
-    "subCategory": "Arch Sports Insole",
-    "pct": 15.95474628342107,
-    "avg4": 14.871906415912516,
-    "lost": 90540.35
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Women's Arch Support Wedge Sandals",
-    "pct": 32.72897336931396,
-    "avg4": 25.464493413237218,
-    "lost": 108069.81
-   },
-   {
     "category": "Cushions",
-    "subCategory": "Adjustable Wedge Max Cushion",
-    "pct": 17.24683761836786,
-    "avg4": 20.746936676257306,
-    "lost": 455129.0399999999
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Active Walking Shoes - Men's",
-    "pct": 52.710278167402315,
-    "avg4": 30.492629785811125,
-    "lost": 114311.90000000001
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Active Walking Shoes - Women's",
-    "pct": 36.044695762313154,
-    "avg4": 33.46832419826489,
-    "lost": 143046.01
-   },
-   {
-    "category": "Orthotics",
-    "subCategory": "Orthotics Back Support Belt Pro",
-    "pct": 21.282639582023982,
-    "avg4": 25.01491226824175,
-    "lost": 121917.62
+    "subCategory": "Ultimate Wedge Plus Cushion",
+    "pct": 17.658231426732517,
+    "avg4": 20.362423724476766,
+    "lost": 212833.03000000003
    },
    {
     "category": "Footwear",
     "subCategory": "Cloud Comfort Arch Support Slippers",
-    "pct": 14.099180588154193,
-    "avg4": 15.458623617034263,
-    "lost": 1058921.08
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Women's Cloud Comfort Sandal",
-    "pct": 24.9368407387785,
-    "avg4": 25.09725318010504,
-    "lost": 186196.4
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Men's Cloud Comfort Sandal",
-    "pct": 29.014048075655108,
-    "avg4": 30.680421000108815,
-    "lost": 280086.91000000003
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Comfort Formal Shoes",
-    "pct": 25.20316474313021,
-    "avg4": 27.327406488546593,
-    "lost": 182675.26
-   },
-   {
-    "category": "Personal Care",
-    "subCategory": "Wallet",
-    "pct": 34.161418449541465,
-    "avg4": 23.58124670681561,
-    "lost": 65593.22
-   },
-   {
-    "category": "Orthotics",
-    "subCategory": "Orthotics Knee Support Wrap",
-    "pct": 21.06056311949551,
-    "avg4": 21.29374781112425,
-    "lost": 86854.63
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Men's Cloud Comfort Shoes - Lace Ups - Arch Footbed",
-    "pct": 27.25693176942877,
-    "avg4": 34.2360855866769,
-    "lost": 143811.05
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Men's Cloud Comfort Shoes - Lace Ups - Flat Footbed",
-    "pct": 28.76260288318626,
-    "avg4": 40.22491553993821,
-    "lost": 153057.63999999998
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Men's Cloud Comfort Shoes - Slip Ons  - Arch Footbed",
-    "pct": 29.73666331061249,
-    "avg4": 34.39300878017422,
-    "lost": 78729.41
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Men's Cloud Comfort Shoes - Slip Ons  - Flat Footbed",
-    "pct": 24.51817633630529,
-    "avg4": 34.883301694936804,
-    "lost": 170771.55
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Men's Comfort Dual Strap Sandals",
-    "pct": 28.12608943121783,
-    "avg4": 29.343983323433484,
-    "lost": 926152.56
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Comfort Formal Shoes with Arch",
-    "pct": 34.99745489068641,
-    "avg4": 28.532981938521754,
-    "lost": 266395.51
-   },
-   {
-    "category": "Pillows",
-    "subCategory": "Maternity Pillow - Bundle",
-    "pct": 25.100414764496946,
-    "avg4": 18.960276947071883,
-    "lost": 68719.78
-   },
-   {
-    "category": "Pillows",
-    "subCategory": "Maternity Pillow Bundle Plus",
-    "pct": 22.880174405772216,
-    "avg4": 22.6859497527716,
-    "lost": 247152.27999999997
-   },
-   {
-    "category": "Pillows",
-    "subCategory": "Ultimate Neck Contour Cervical Pillow",
-    "pct": 16.999260844437096,
-    "avg4": 27.677550904014836,
-    "lost": 59241.11
-   },
-   {
-    "category": "Pillows",
-    "subCategory": "Ultimate Neck Contour Cervical Plus Pillow",
-    "pct": 16.38954607151911,
-    "avg4": 17.92435240632939,
-    "lost": 118331.2
-   },
-   {
-    "category": "Orthotics",
-    "subCategory": "Orthotics Heel Protector",
-    "pct": 14.759270847326988,
-    "avg4": 16.10633441312865,
-    "lost": 612732.4
-   },
-   {
-    "category": "Orthotics",
-    "subCategory": "Active Knee Cap Support",
-    "pct": 15.184278722810243,
-    "avg4": 16.246994140682027,
-    "lost": 209136.75
-   },
-   {
-    "category": "Orthotics",
-    "subCategory": "Lumbo Sacral Belt",
-    "pct": 22.30134543528414,
-    "avg4": 22.267101420129833,
-    "lost": 196612.34999999998
-   },
-   {
-    "category": "Orthotics",
-    "subCategory": "Orthotics Posture Corrector",
-    "pct": 16.98334287696005,
-    "avg4": 28.505408229342166,
-    "lost": 1318938.77
-   },
-   {
-    "category": "Orthotics",
-    "subCategory": "Orthotics Posture Corrector Seat",
-    "pct": 15.8960808662524,
-    "avg4": 18.82493380365962,
-    "lost": 101395.08000000002
-   },
-   {
-    "category": "Orthotics",
-    "subCategory": "Orthotics Posture Corrector Pro",
-    "pct": 16.902067988654192,
-    "avg4": 23.844328503085368,
-    "lost": 1378974.4700000002
-   },
-   {
-    "category": "Pillows",
-    "subCategory": "Ultimate Deep Sleep Pillow",
-    "pct": 19.014397756120335,
-    "avg4": 20.179733367711933,
-    "lost": 347459.47
-   },
-   {
-    "category": "Ergo Furniture",
-    "subCategory": "Portable Floor Chair",
-    "pct": 17.80338281053118,
-    "avg4": 23.04410090369139,
-    "lost": 139129.73
-   },
-   {
-    "category": "Insoles",
-    "subCategory": "Plantar Fasciitis Pain Relief Ortho Insoles",
-    "pct": 15.048220957221803,
-    "avg4": 12.784207465000268,
-    "lost": 62406.280000000006
-   },
-   {
-    "category": "Orthotics",
-    "subCategory": "Recovery Boot",
-    "pct": 27.3697248577839,
-    "avg4": 27.087386046370447,
-    "lost": 93216.37
-   },
-   {
-    "category": "Orthotics",
-    "subCategory": "Orthotics Sports Knee Cap Support",
-    "pct": 19.744385682475617,
-    "avg4": 20.15099375472475,
-    "lost": 53315.97
-   },
-   {
-    "category": "Pillows",
-    "subCategory": "Travel Neck Pillow",
-    "pct": 12.310541119687384,
-    "avg4": 15.75451265591848,
-    "lost": 325617.8
+    "pct": 14.082320789508085,
+    "avg4": 15.431850178317127,
+    "lost": 1079013.85
    },
    {
     "category": "Pillows",
     "subCategory": "Travel Neck Pillow Without Case",
-    "pct": 15.442616902136786,
-    "avg4": 18.576144422318777,
-    "lost": 532650.87
+    "pct": 16.369296663966658,
+    "avg4": 18.50519635005587,
+    "lost": 627689.52
    },
    {
-    "category": "Cushions",
-    "subCategory": "Ultimate Car Backrest Cushion",
-    "pct": 20.18188973083998,
-    "avg4": 25.67686058946596,
-    "lost": 712608.28
-   },
-   {
-    "category": "Cushions",
-    "subCategory": "Premium Car Backrest Cushion",
-    "pct": 22.70992689444404,
-    "avg4": 26.6836176990222,
-    "lost": 236935.06999999998
-   },
-   {
-    "category": "Pillows",
-    "subCategory": "Ultimate Car Neck Rest Pillow",
-    "pct": 15.985182421593635,
-    "avg4": 23.470835432927153,
-    "lost": 846027.93
-   },
-   {
-    "category": "Pillows",
-    "subCategory": "Premium Car Neck Rest Pillow",
-    "pct": 23.31233628557902,
-    "avg4": 24.33889071970365,
-    "lost": 282201.09
-   },
-   {
-    "category": "Cushions",
-    "subCategory": "Ultimate Car Wedge Seat Cushion",
-    "pct": 20.840793962814402,
-    "avg4": 25.314481451111636,
-    "lost": 787901.5399999999
-   },
-   {
-    "category": "Cushions",
-    "subCategory": "Premium Car Wedge Seat Cushion",
-    "pct": 22.79316650591592,
-    "avg4": 26.869672852336596,
-    "lost": 223825.71999999997
+    "category": "Orthotics",
+    "subCategory": "Orthotics Posture Corrector Pro",
+    "pct": 16.800986125622845,
+    "avg4": 23.772428075134272,
+    "lost": 1311442.62
    },
    {
     "category": "Pillows",
     "subCategory": "Ultimate Cozy Classic Pillow",
-    "pct": 19.11268541864186,
-    "avg4": 24.615796693199137,
-    "lost": 111261.95999999999
+    "pct": 19.78116691358365,
+    "avg4": 23.258064911495527,
+    "lost": 117618.68
+   },
+   {
+    "category": "Orthotics",
+    "subCategory": "Orthotics Posture Corrector",
+    "pct": 17.077133909604903,
+    "avg4": 27.626482408945982,
+    "lost": 1392861.66
+   },
+   {
+    "category": "Insoles",
+    "subCategory": "Arch Sports Insole",
+    "pct": 15.614497178250522,
+    "avg4": 15.165366646433075,
+    "lost": 90428.25
    },
    {
     "category": "Pillows",
-    "subCategory": "Ultimate Cozy Pillow",
-    "pct": 17.756862980673063,
-    "avg4": 21.20387508814703,
-    "lost": 218385.45
-   },
-   {
-    "category": "Mattress Topper",
-    "subCategory": "Ultimate Mattress Topper - Standard cover",
-    "pct": 21.973419674232947,
-    "avg4": 18.879320775956487,
-    "lost": 551843.85
-   },
-   {
-    "category": "Mattress Topper",
-    "subCategory": "Ultimate Mattress Topper - Cooling Cover",
-    "pct": 17.97780358714254,
-    "avg4": 20.421857417052767,
-    "lost": 83424.81999999999
-   },
-   {
-    "category": "Mattress Topper",
-    "subCategory": "Ultimate Mattress Topper - Premium Cover",
-    "pct": 17.72088258843146,
-    "avg4": 17.97965242765159,
-    "lost": 80427.84
-   },
-   {
-    "category": "Cushions",
-    "subCategory": "Ultimate Wedge Plus Cushion",
-    "pct": 17.757417342435073,
-    "avg4": 20.428254094077428,
-    "lost": 205442.84000000003
-   },
-   {
-    "category": "Cushions",
-    "subCategory": "Ultimate Pro Posture Corrector",
-    "pct": 17.864421625388605,
-    "avg4": 23.890439992463975,
-    "lost": 56764.9
-   },
-   {
-    "category": "Cushions",
-    "subCategory": "Ultimate Pro Seat Cushion",
-    "pct": 17.100902040338728,
-    "avg4": 21.750234691795995,
-    "lost": 93651.12
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Women's Arch Comfort Sandals",
-    "pct": 27.914867762253674,
-    "avg4": 27.6707633353041,
-    "lost": 558199
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Women's Cloud Comfort Shoes - Lace ups",
-    "pct": 41.88408274833114,
-    "avg4": 31.208537717466044,
-    "lost": 50149.14
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Women's Cloud Comfort Back Strap Sandals",
-    "pct": 30.627532335043462,
-    "avg4": 19.02159493935976,
-    "lost": 98472.57
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Women's Cloud Comfort Sandal - Toeless",
-    "pct": 28.988854043322558,
-    "avg4": 30.364490504832027,
-    "lost": 110116.20000000001
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Women's Cloud Comfort Shoes - Slip Ons",
-    "pct": 57.854731624653965,
-    "avg4": 49.75996154218298,
-    "lost": 59309.34999999999
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Women's Comfort Flat Sandal",
-    "pct": 35.97443799225391,
-    "avg4": 29.89353255874352,
-    "lost": 65262.299999999996
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Women's Ethnic Comfort Flat Sandal",
-    "pct": 33.39611798666989,
-    "avg4": 24.47101702193664,
-    "lost": 142186.27999999997
+    "subCategory": "Travel Neck Pillow",
+    "pct": 12.560025317316118,
+    "avg4": 15.981468114529179,
+    "lost": 374915.82000000007
    },
    {
     "category": "Footwear",
     "subCategory": "Five Toe Socks - Solid",
-    "pct": 10.501802386121026,
-    "avg4": 12.32102479350966,
-    "lost": 76026.20000000001
+    "pct": 10.861531984718988,
+    "avg4": 12.214561473679886,
+    "lost": 74886.43000000001
    },
    {
-    "category": "Mobility",
-    "subCategory": "Cruise Mobility Scooter",
-    "pct": 35.483870967741936,
-    "avg4": 18.136930563923844,
-    "lost": 55000
+    "category": "Pillows",
+    "subCategory": "Ultimate Car Neck Rest Pillow",
+    "pct": 16.102122667721826,
+    "avg4": 23.63517503143497,
+    "lost": 924021.6200000001
    },
    {
-    "category": "Mobility",
-    "subCategory": "Mobility Transfer Lift",
-    "pct": 11.984621426363868,
-    "avg4": 12.102414730231024,
-    "lost": 103149
-   },
-   {
-    "category": "Footwear",
-    "subCategory": "Men's Comfort Triple Strap Sandals",
-    "pct": 27.905673213582915,
-    "avg4": 27.90988206283779,
-    "lost": 226200.38999999998
+    "category": "Orthotics",
+    "subCategory": "Orthotics Knee Support Wrap",
+    "pct": 21.44541628255746,
+    "avg4": 21.14853105524231,
+    "lost": 95520.82
    },
    {
     "category": "Orthotics",
     "subCategory": "Orthotics Compression Gloves",
-    "pct": 20.953422140890293,
-    "avg4": 14.532403231108525,
-    "lost": 219403.3
+    "pct": 19.893510266105974,
+    "avg4": 15.732031277778525,
+    "lost": 213791.6
+   },
+   {
+    "category": "Orthotics",
+    "subCategory": "Orthotics Heel Protector",
+    "pct": 14.62249487908695,
+    "avg4": 16.14748050363893,
+    "lost": 593336.15
+   },
+   {
+    "category": "Orthotics",
+    "subCategory": "Active Knee Cap Support",
+    "pct": 15.98096841947193,
+    "avg4": 16.211260901725353,
+    "lost": 230721.5
+   },
+   {
+    "category": "Orthotics",
+    "subCategory": "Orthotics Sports Knee Cap Support",
+    "pct": 18.498623269127183,
+    "avg4": 19.388902556242304,
+    "lost": 52565.439999999995
+   },
+   {
+    "category": "Pillows",
+    "subCategory": "Ultimate Cozy Pillow",
+    "pct": 17.442513135558304,
+    "avg4": 21.803056498797755,
+    "lost": 232074.16
+   },
+   {
+    "category": "Mattress Topper",
+    "subCategory": "Ultimate Mattress Topper - Standard cover",
+    "pct": 23.04706472743425,
+    "avg4": 19.03352370940954,
+    "lost": 586404.4099999999
+   },
+   {
+    "category": "Insoles",
+    "subCategory": "Arch Support Insoles",
+    "pct": 18.29046324393101,
+    "avg4": 17.95543573898849,
+    "lost": 340442.75
+   },
+   {
+    "category": "Cushions",
+    "subCategory": "Ultimate Car Wedge Seat Cushion",
+    "pct": 21.355602648449114,
+    "avg4": 25.533973645654044,
+    "lost": 832082.19
+   },
+   {
+    "category": "Cushions",
+    "subCategory": "Ultimate Car Backrest Cushion",
+    "pct": 20.820119849683,
+    "avg4": 25.821702151279165,
+    "lost": 766510.0700000001
+   },
+   {
+    "category": "Pillows",
+    "subCategory": "Premium Car Neck Rest Pillow",
+    "pct": 24.48825824598073,
+    "avg4": 23.476241203633087,
+    "lost": 304957.78
    },
    {
     "category": "Footwear",
-    "subCategory": "Active Casual Sneakers",
-    "pct": 45.9683729214985,
-    "avg4": 33.425799102339695,
-    "lost": 89354.9
+    "subCategory": "Women's Comfort Flat Sandal",
+    "pct": 37.60122514090667,
+    "avg4": 30.502332299850476,
+    "lost": 66131.26
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Arch Comfort Slides",
+    "pct": 26.138524840503297,
+    "avg4": 23.677888052930122,
+    "lost": 503815.33
+   },
+   {
+    "category": "Cushions",
+    "subCategory": "Ultimate Pro Seat Cushion",
+    "pct": 16.877360582069556,
+    "avg4": 22.023539251725204,
+    "lost": 99056.76
+   },
+   {
+    "category": "Insoles",
+    "subCategory": "Plantar Fasciitis Pain Relief Ortho Insoles",
+    "pct": 13.191774719247062,
+    "avg4": 13.372633026393661,
+    "lost": 54221.62
+   },
+   {
+    "category": "Cushions",
+    "subCategory": "Premium Car Backrest Cushion",
+    "pct": 22.985822085388133,
+    "avg4": 25.793197833618642,
+    "lost": 249189.18
+   },
+   {
+    "category": "Cushions",
+    "subCategory": "Premium Car Wedge Seat Cushion",
+    "pct": 23.250346111215276,
+    "avg4": 26.01944281222881,
+    "lost": 236005.87
+   },
+   {
+    "category": "Cushions",
+    "subCategory": "Ultimate Pro Posture Corrector",
+    "pct": 17.495847522700142,
+    "avg4": 23.887451851563142,
+    "lost": 64037.68000000001
+   },
+   {
+    "category": "Pillows",
+    "subCategory": "Ultimate Deep Sleep Pillow",
+    "pct": 19.718644613409065,
+    "avg4": 20.172825914074814,
+    "lost": 367823.37
+   },
+   {
+    "category": "Orthotics",
+    "subCategory": "Orthotics Back Support Belt Pro",
+    "pct": 22.486153971676803,
+    "avg4": 24.874051927042686,
+    "lost": 136256.46
+   },
+   {
+    "category": "Pillows",
+    "subCategory": "Ultimate Neck Contour Cervical Pillow",
+    "pct": 18.719910902011268,
+    "avg4": 27.442744635746607,
+    "lost": 88412.07999999999
+   },
+   {
+    "category": "Orthotics",
+    "subCategory": "Lumbo Sacral Belt",
+    "pct": 22.164445870782142,
+    "avg4": 22.281863678059416,
+    "lost": 187350.03
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Men's Cloud Comfort Shoes - Slip Ons  - Flat Footbed",
+    "pct": 23.916222857812393,
+    "avg4": 32.080033856966644,
+    "lost": 159150.45
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Men's Cloud Comfort Shoes - Lace Ups - Flat Footbed",
+    "pct": 29.872021983487635,
+    "avg4": 35.10326492885726,
+    "lost": 172046.42000000004
    },
    {
     "category": "Cushions",
     "subCategory": "Cloud Backrest Cushion",
-    "pct": 19.002877997726284,
-    "avg4": 20.666556498969193,
-    "lost": 64853.479999999996
+    "pct": 20.418881044922134,
+    "avg4": 19.874335611174224,
+    "lost": 71665.96
    },
    {
-    "category": "Cushions",
-    "subCategory": "Integrated Seat Cushion",
-    "pct": 24.287972582109308,
-    "avg4": 18.007852289408504,
-    "lost": 50565.39
+    "category": "Pillows",
+    "subCategory": "Ultimate Neck Contour Cervical Plus Pillow",
+    "pct": 16.500850058892315,
+    "avg4": 17.98388416941217,
+    "lost": 116419.01999999999
    },
    {
-    "category": "Mobility",
-    "subCategory": "Foldable Electric Wheelchair",
-    "pct": 19.07954693399297,
-    "avg4": 13.610205472066038,
-    "lost": 84999
+    "category": "Pillows",
+    "subCategory": "Premium Neck Contour Cervical Pillow",
+    "pct": 19.06681504511803,
+    "avg4": 19.327452391185403,
+    "lost": 50072.649999999994
    },
    {
-    "category": "Mobility",
-    "subCategory": "Prime Electric Wheelchair",
-    "pct": 25.390625,
-    "avg4": 22.473889830948593,
-    "lost": 65000
+    "category": "Footwear",
+    "subCategory": "Women's Cloud Comfort Shoes - Lace ups",
+    "pct": 40.95986662037947,
+    "avg4": 27.813217342084023,
+    "lost": 50628.479999999996
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Women's Cloud Comfort Sandal - Toeless",
+    "pct": 27.07655763279593,
+    "avg4": 30.762758758222255,
+    "lost": 103001.82999999999
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Women's Ethnic Comfort Flat Sandal",
+    "pct": 33.01783293411776,
+    "avg4": 25.441320682059064,
+    "lost": 133195.12999999998
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Women's Arch Comfort Sandals",
+    "pct": 27.134305666748343,
+    "avg4": 27.99058207015298,
+    "lost": 533099.11
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Women's Cloud Comfort Sandal",
+    "pct": 24.15072625220053,
+    "avg4": 25.33348479308109,
+    "lost": 178287.52
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Men's Comfort Dual Strap Sandals",
+    "pct": 28.912097825140755,
+    "avg4": 29.126755933999473,
+    "lost": 914318.59
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Men's Cloud Comfort Sandal",
+    "pct": 28.77934772025657,
+    "avg4": 30.18782655098812,
+    "lost": 282165.67
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Men's Cloud Comfort Shoes - Slip Ons  - Arch Footbed",
+    "pct": 29.455450882390544,
+    "avg4": 34.891766190218604,
+    "lost": 75944.07
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Women's Cloud Comfort Shoes - Slip Ons",
+    "pct": 62.85902960918743,
+    "avg4": 50.11237375740734,
+    "lost": 59540.45
+   },
+   {
+    "category": "Personal Care",
+    "subCategory": "Wallet",
+    "pct": 33.204850682602626,
+    "avg4": 23.61109536460897,
+    "lost": 62994.36
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Women's Cloud Comfort Back Strap Sandals",
+    "pct": 28.009107264415633,
+    "avg4": 19.934634375213555,
+    "lost": 89685.59000000001
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Men's Cloud Comfort Shoes - Lace Ups - Arch Footbed",
+    "pct": 26.834414568838383,
+    "avg4": 34.24521935042602,
+    "lost": 145883.13999999998
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Men's Comfort Triple Strap Sandals",
+    "pct": 27.391608304980586,
+    "avg4": 27.04261718429602,
+    "lost": 223771.46
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Active Walking Shoes - Women's",
+    "pct": 34.3348945119608,
+    "avg4": 32.07110447240874,
+    "lost": 140685.85
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Active Casual Sneakers - Men's",
+    "pct": 25.473055015874014,
+    "avg4": 33.63229963562431,
+    "lost": 426381.33
+   },
+   {
+    "category": "Pillows",
+    "subCategory": "Maternity Pillow - Bundle",
+    "pct": 27.75083167772469,
+    "avg4": 18.762474889096747,
+    "lost": 76659.68
    },
    {
     "category": "Footwear",
     "subCategory": "Women's Arch Support Wedge Sandals - Velcro Strap",
-    "pct": 34.67290126722181,
-    "avg4": 34.17455242078438,
-    "lost": 66783.86
+    "pct": 33.02713875535749,
+    "avg4": 33.078219088583936,
+    "lost": 69357.86
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Active Casual Sneakers - Women's",
+    "pct": 31.90039749974672,
+    "avg4": 36.71934128208267,
+    "lost": 450672.25
+   },
+   {
+    "category": "Cushions",
+    "subCategory": "Integrated Seat Cushion",
+    "pct": 30.72983457426191,
+    "avg4": 18.6072199401526,
+    "lost": 60885.39000000001
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Women's Arch Support Wedge Sandals",
+    "pct": 36.492672980667884,
+    "avg4": 25.62718738326062,
+    "lost": 107650.86
+   },
+   {
+    "category": "Cushions",
+    "subCategory": "Adjustable Wedge Max Cushion",
+    "pct": 18.421233986425932,
+    "avg4": 20.550953561917872,
+    "lost": 485424.62
+   },
+   {
+    "category": "Orthotics",
+    "subCategory": "Orthotics Posture Corrector Seat",
+    "pct": 17.124386507072554,
+    "avg4": 17.79147096570683,
+    "lost": 97907.75
+   },
+   {
+    "category": "Pillows",
+    "subCategory": "Maternity Pillow Bundle Plus",
+    "pct": 22.81944553634368,
+    "avg4": 22.45924903493434,
+    "lost": 249567.18
+   },
+   {
+    "category": "Ergo Furniture",
+    "subCategory": "Portable Floor Chair",
+    "pct": 18.13425969150837,
+    "avg4": 23.182505635980473,
+    "lost": 127918.6
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Comfort Formal Shoes with Arch",
+    "pct": 32.84013526315508,
+    "avg4": 28.577777502155204,
+    "lost": 245843.2
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Active Casual Sneakers",
+    "pct": 46.972244732339945,
+    "avg4": 28.054108031620522,
+    "lost": 100365.29
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Active Walking Shoes - Men's",
+    "pct": 60.2014639679619,
+    "avg4": 30.056915458787287,
+    "lost": 156516.54
+   },
+   {
+    "category": "Footwear",
+    "subCategory": "Comfort Formal Shoes",
+    "pct": 26.365748705498167,
+    "avg4": 24.90297926334747,
+    "lost": 198472.5
+   },
+   {
+    "category": "Mattress Topper",
+    "subCategory": "Ultimate Mattress Topper - Premium Cover",
+    "pct": 16.251809532462406,
+    "avg4": 18.743416120202703,
+    "lost": 67328.84
+   },
+   {
+    "category": "Mattress Topper",
+    "subCategory": "Ultimate Mattress Topper - Cooling Cover",
+    "pct": 18.43356212365646,
+    "avg4": 20.84855604464053,
+    "lost": 81879.47
+   },
+   {
+    "category": "Ergo Furniture",
+    "subCategory": "AeroMesh Ergo Chair",
+    "pct": 11.438825997942272,
+    "avg4": 13.681142162502878,
+    "lost": 63794.630000000005
+   },
+   {
+    "category": "Ergo Furniture",
+    "subCategory": "3D Posture Plus Ergonomic Chair",
+    "pct": 15.527949688955292,
+    "avg4": 16.76258347707556,
+    "lost": 186189.8
+   },
+   {
+    "category": "Orthotics",
+    "subCategory": "Recovery Boot",
+    "pct": 20.549003671332226,
+    "avg4": 26.36930287896638,
+    "lost": 69467.37
+   },
+   {
+    "category": "Ergo Furniture",
+    "subCategory": "ErgoLuxe Executive Chair",
+    "pct": 13.927408726723087,
+    "avg4": 11.46281045064477,
+    "lost": 554934.63
+   },
+   {
+    "category": "Mobility",
+    "subCategory": "Cruise Mobility Scooter",
+    "pct": 33.33333333333333,
+    "avg4": 21.32062052337653,
+    "lost": 50000
+   },
+   {
+    "category": "Mobility",
+    "subCategory": "Prime Electric Wheelchair",
+    "pct": 42.31974921630094,
+    "avg4": 20.944705333717714,
+    "lost": 135000
    }
   ]
  },
  "pnl": {
   "tabs": {
    "shopify": {
-    "cm1Pct": 37.49429359360092,
-    "gmPct": 57.744951815810275,
-    "cogsPct": 42.255048184189725,
-    "sndPct": 20.250658222209356,
-    "net": 82989360.87478754,
-    "gross": 117327219.78999996,
-    "cm1": 31116811.74303772,
-    "cm2": 4979319.3930237405,
-    "spend": 26137492.35001398,
-    "cogs": 35067799.75086185,
-    "gm": 47922993.67576338,
-    "snd": 16806181.932725664,
-    "roas": 3.9794917169987944,
-    "cm2Pct": 5.999845509883109,
-    "spendPct": 31.494991736892192,
-    "actualNet": 82990793.42662524
+    "cm1Pct": 38.921048549999476,
+    "gmPct": 59.27378714624116,
+    "cogsPct": 40.72621285375884,
+    "sndPct": 20.352738596241775,
+    "net": 84973624.41435146,
+    "gross": 120167807.10999991,
+    "cm1": 33073577.46699556,
+    "cm2": 5885247.266983584,
+    "spend": 27188330.200011976,
+    "cogs": 34607535.14967061,
+    "gm": 50368534.86680896,
+    "snd": 17294957.39981347,
+    "roas": 3.919163948875132,
+    "cm2Pct": 6.925770120743695,
+    "spendPct": 31.9961992764193,
+    "actualNet": 84976070.01647957
    },
    "amazon": {
-    "cm1Pct": 30.610142020178355,
-    "gmPct": 59.66575050003616,
-    "cogsPct": 40.33424949996384,
-    "sndPct": 29.05330766033532,
-    "net": 25827013.207574055,
-    "gross": 36572739,
-    "cm1": 7925512.45079278,
-    "cm2": 4990851.840792781,
-    "spend": 2934660.61,
-    "cogs": 10443257.544986825,
-    "gm": 15448528.404807996,
-    "snd": 7523015.954015224,
-    "roas": 11.1015675506,
-    "cm2Pct": 19.275811450280937,
-    "spendPct": 11.362756453539035,
-    "actualNet": 25891785.94979482
+    "cm1Pct": 32.43726050961835,
+    "gmPct": 61.544471671411905,
+    "cogsPct": 38.455528328588095,
+    "sndPct": 29.091627533582315,
+    "net": 26186598.295077026,
+    "gross": 36845120,
+    "cm1": 8517436.506202476,
+    "cm2": 5568278.386202475,
+    "spend": 2949158.1200000015,
+    "cogs": 10097724.521283057,
+    "gm": 16160462.429112684,
+    "snd": 7643025.922910223,
+    "roas": 11.131893802967738,
+    "cm2Pct": 21.20587532079611,
+    "spendPct": 11.262089435092573,
+    "actualNet": 26258186.95039574
    },
    "flipkart": {
-    "cm1Pct": 29.420705954013155,
-    "gmPct": 54.5574844380421,
-    "cogsPct": 45.4425155619579,
-    "sndPct": 25.13640292796143,
-    "net": 2485613.479815977,
-    "gross": 3092648,
-    "cm1": 730234.8028589068,
-    "cm2": 278326.4928589069,
-    "spend": 451908.3099999999,
-    "cogs": 1129552.101872242,
-    "gm": 1356120.3744504466,
-    "snd": 623896.5259831969,
-    "roas": 6.227716856988093,
-    "cm2Pct": 11.213601260245335,
-    "spendPct": 18.18095668009722,
-    "actualNet": 2485672.4763226886
+    "cm1Pct": 29.460899800247383,
+    "gmPct": 54.660795854660485,
+    "cogsPct": 45.339204145339515,
+    "sndPct": 25.20172819886132,
+    "net": 2496868.5916210883,
+    "gross": 3088807,
+    "cm1": 734341.4322596183,
+    "cm2": 279346.5022596184,
+    "spend": 454994.9299999999,
+    "cogs": 1132030.4344863088,
+    "gm": 1364772.1799960008,
+    "snd": 628177.4591560179,
+    "roas": 6.17999853317047,
+    "cm2Pct": 11.207047500093449,
+    "spendPct": 18.222622188722998,
+    "actualNet": 2496802.6144823097
    },
    "ebo": {
-    "cm1Pct": 42.10984924454523,
-    "gmPct": 52.60542644738231,
-    "cogsPct": 47.3945735526177,
-    "sndPct": 10.495577202837044,
-    "net": 7852770.186654357,
-    "gross": 9417039.999999998,
-    "cm1": 3306806.691962513,
-    "cm2": 3188981.983368487,
-    "spend": 117824.70859402613,
-    "cogs": 3721806.080956401,
-    "gm": 4131004.48779876,
-    "snd": 824197.7958362447,
-    "roas": 71.13000023515376,
-    "cm2Pct": 40.609434742470924,
-    "spendPct": 1.500422217808782,
-    "actualNet": 7852810.568755161
+    "cm1Pct": 43.80414331745735,
+    "gmPct": 54.109999494606534,
+    "cogsPct": 45.89000050539346,
+    "sndPct": 10.3058561771491,
+    "net": 7967700.242210279,
+    "gross": 9520271.999999998,
+    "cm1": 3490207.9816304217,
+    "cm2": 3370714.825555597,
+    "spend": 119493.15607482486,
+    "cogs": 3656404.0273586907,
+    "gm": 4311353.625921249,
+    "snd": 821145.6442908208,
+    "roas": 71.05034705656006,
+    "cm2Pct": 42.304434600468014,
+    "spendPct": 1.4997195231039073,
+    "actualNet": 7967757.653279941
    },
    "offline": {
-    "cm1Pct": 28.077766372936136,
-    "gmPct": 36.65800818094338,
-    "cogsPct": 63.34199181905662,
-    "sndPct": 8.36654873522124,
-    "net": 10952678.648956556,
-    "gross": 13781475.65,
-    "cm1": 3114873.7606662638,
+    "cm1Pct": 26.228685494615643,
+    "gmPct": 34.87415822552984,
+    "cogsPct": 65.12584177447016,
+    "sndPct": 8.651387996437288,
+    "net": 10582648.661229867,
+    "gross": 12206919.56,
+    "cm1": 2792118.719569037,
     "cm2": null,
     "spend": null,
-    "cogs": 7026994.442680961,
-    "gm": 4066743.2830829294,
-    "snd": 918842.9508433333,
+    "cogs": 6932832.451077969,
+    "gm": 3712454.0622023763,
+    "snd": 915956.1317499998,
     "roas": null,
     "cm2Pct": null,
     "spendPct": null,
-    "actualNet": 11093737.72576389
+    "actualNet": 10645286.513280345
    },
    "blinkit": {
-    "cm1Pct": 18.9797524397234,
-    "gmPct": 61.01855398319527,
-    "cogsPct": 38.981446016804725,
-    "sndPct": 42.03880154347186,
-    "net": 3548362,
-    "gross": 4142560,
-    "cm1": 673470.7028602668,
-    "cm2": 586153.9028602667,
-    "spend": 87316.8,
-    "cogs": 1383203.5971397327,
-    "gm": 2165160.402860267,
-    "snd": 1491689.7,
-    "roas": 40.63779249812178,
-    "cm2Pct": 16.518990240580354,
-    "spendPct": 2.4607635861279094,
-    "actualNet": 3548364
+    "cm1Pct": 19.88832801864497,
+    "gmPct": 61.94821221736356,
+    "cogsPct": 38.05178778263643,
+    "sndPct": 42.059884198718585,
+    "net": 3627422,
+    "gross": 4233193,
+    "cm1": 721433.3870972116,
+    "cm2": 626236.0870972115,
+    "spend": 95197.3,
+    "cogs": 1380298.5409027883,
+    "gm": 2247122.4590972117,
+    "snd": 1525689.0719999997,
+    "roas": 38.104252956754024,
+    "cm2Pct": 17.263948328501474,
+    "spendPct": 2.624378966660069,
+    "actualNet": 3627421
    },
    "zepto": {
-    "cm1Pct": 29.070271237810648,
-    "gmPct": 58.91779285994995,
-    "cogsPct": 41.08220714005006,
-    "sndPct": 29.847521622139283,
-    "net": 537758,
-    "gross": 622084,
-    "cm1": 156327.99990573816,
-    "cm2": 88276.99990573818,
-    "spend": 68050.99999999999,
-    "cogs": 220923.2662942618,
-    "gm": 316835.7337057382,
-    "snd": 160507.7338,
-    "roas": 7.902279172973213,
-    "cm2Pct": 16.415717804023398,
-    "spendPct": 12.65457696584709,
-    "actualNet": 537759
+    "cm1Pct": 30.235863563889986,
+    "gmPct": 60.04723818802987,
+    "cogsPct": 39.95276181197012,
+    "sndPct": 29.8113746241399,
+    "net": 542090,
+    "gross": 627651,
+    "cm1": 163905.59279349123,
+    "cm2": 95212.59279349125,
+    "spend": 68692.99999999999,
+    "cogs": 216579.92650650884,
+    "gm": 325510.07349349116,
+    "snd": 161604.4807,
+    "roas": 7.891488215684278,
+    "cm2Pct": 17.563982510928305,
+    "spendPct": 12.671881052961684,
+    "actualNet": 542090
    },
    "instamart": {
-    "cm1Pct": 31.18542418866944,
-    "gmPct": 61.53467197869453,
-    "cogsPct": 38.46532802130546,
-    "sndPct": 30.349247790025096,
-    "net": 439825,
-    "gross": 518444,
-    "cm1": 137160.9800835735,
-    "cm2": 107255.55508357349,
-    "spend": 29905.425,
-    "cogs": 169179.74431642654,
-    "gm": 270644.2556835734,
-    "snd": 133483.2756,
-    "roas": 14.707197774316867,
-    "cm2Pct": 24.38601692576428,
-    "spendPct": 6.799391803558233,
-    "actualNet": 439824
+    "cm1Pct": 32.9368955913451,
+    "gmPct": 63.29154107605455,
+    "cogsPct": 36.708458923945464,
+    "sndPct": 30.35464548470943,
+    "net": 431278,
+    "gross": 508358,
+    "cm1": 142049.91393739724,
+    "cm2": 111901.12443739724,
+    "spend": 30148.7895,
+    "cogs": 158315.87456260275,
+    "gm": 272963.1254373973,
+    "snd": 130913.21149999999,
+    "roas": 14.304985611445527,
+    "cm2Pct": 25.94634202857019,
+    "spendPct": 6.99056977170178,
+    "actualNet": 431279
    },
    "cred": {
     "cm1Pct": null,
-    "gmPct": 55.17822795128468,
-    "cogsPct": 44.82177204871532,
+    "gmPct": 52.09300341559066,
+    "cogsPct": 47.90699658440934,
     "sndPct": null,
-    "net": 217724.6454764443,
-    "gross": 246857,
+    "net": 164709.88273562165,
+    "gross": 186879,
     "cm1": null,
     "cm2": null,
     "spend": null,
-    "cogs": 97585.42065092507,
-    "gm": 120133.37133450263,
+    "cogs": 78905.6588650045,
+    "gm": 85800.25987481321,
     "snd": null,
     "roas": null,
     "cm2Pct": null,
     "spendPct": null,
-    "actualNet": 217718.7919854277
+    "actualNet": 164705.91873981772
    },
    "firstcry": {
     "cm1Pct": null,
-    "gmPct": 57.93940157203672,
-    "cogsPct": 42.06059842796328,
+    "gmPct": 58.09743581795139,
+    "cogsPct": 41.902564182048614,
     "sndPct": null,
-    "net": 41990.0977664348,
-    "gross": 49236,
+    "net": 37106.35791929027,
+    "gross": 43162,
     "cm1": null,
     "cm2": null,
     "spend": null,
-    "cogs": 17661.28640104932,
-    "gm": 24328.81136538548,
+    "cogs": 15548.515442751283,
+    "gm": 21557.842476538986,
     "snd": null,
     "roas": null,
     "cm2Pct": null,
     "spendPct": null,
-    "actualNet": 41990.0977664348
+    "actualNet": 37106.35791929027
    },
    "myntra": {
     "cm1Pct": null,
-    "gmPct": 60.03500295132048,
-    "cogsPct": 39.96499704867952,
+    "gmPct": 61.458589990515335,
+    "cogsPct": 38.541410009484665,
     "sndPct": null,
-    "net": 2818052.9347890792,
-    "gross": 3628270,
+    "net": 2684738.135229391,
+    "gross": 3526854,
     "cm1": null,
     "cm2": null,
     "spend": null,
-    "cogs": 1126103.6810114968,
-    "gm": 1691621.2387222436,
+    "cogs": 1034635.1331281409,
+    "gm": 1649841.4671662627,
     "snd": null,
     "roas": null,
     "cm2Pct": null,
     "spendPct": null,
-    "actualNet": 2817724.9197337404
+    "actualNet": 2684476.6002944037
    }
   }
  },
  "alloc": {
   "warehouses": {
    "PNQ": {
-    "fillRate": 33.0059831864886,
-    "fillAvg4": 53.25427222913554,
-    "allocationPct": 77.33877251684467,
+    "fillRate": 42.529153821113304,
+    "fillAvg4": 55.17702484510831,
+    "allocationPct": 88.27903997722703,
     "allocAvg4": 100
    },
    "GGN": {
-    "fillRate": 39.01234567901234,
-    "fillAvg4": 37.67942212802076,
+    "fillRate": 28.604066712360066,
+    "fillAvg4": 38.527809295149446,
     "allocationPct": 100,
-    "allocAvg4": 97.77073651598366
+    "allocAvg4": 99.13077423552375
    },
    "BLR": {
-    "fillRate": 30.82111436950147,
-    "fillAvg4": 17.862768075164933,
-    "allocationPct": 30.365111561866126,
-    "allocAvg4": 39.861659149116655
+    "fillRate": 15.980034269537361,
+    "fillAvg4": 18.084073100950995,
+    "allocationPct": 21.56917234032699,
+    "allocAvg4": 40.28424942641159
    },
    "MUM": {
-    "fillRate": 75.42415169660678,
-    "fillAvg4": 66.32610575789454,
-    "allocationPct": 4.074804051886144,
-    "allocAvg4": 5.527615990071255
+    "fillRate": 73.88247112004018,
+    "fillAvg4": 67.04215559598174,
+    "allocationPct": 2.940914832672087,
+    "allocAvg4": 5.753136953699773
    },
    "KOL": {
-    "fillRate": 20.660229059061308,
-    "fillAvg4": 13.5978350108878,
+    "fillRate": 20.316622691292878,
+    "fillAvg4": 13.955988649417112,
     "allocationPct": 100,
     "allocAvg4": 100
    },
    "HYD": {
-    "fillRate": 15.648358791030223,
-    "fillAvg4": 11.814724160562335,
-    "allocationPct": 18.728870858688303,
-    "allocAvg4": 23.335593169376274
+    "fillRate": 15.069366927124861,
+    "fillAvg4": 11.947861185247922,
+    "allocationPct": 12.412579315455515,
+    "allocAvg4": 23.58650978113174
    },
    "CHN": {
     "fillRate": 0,
-    "fillAvg4": 0.17882720089836251,
-    "allocationPct": 0.02028397565922921,
-    "allocAvg4": 0.24337078510676952
+    "fillAvg4": 0.16231494425878468,
+    "allocationPct": 0.013894678338196471,
+    "allocAvg4": 0.2236847119277169
    }
   },
   "channels": {
    "SHOPIFY": {
     "alloc": {
      "PNQ": 100,
-     "GGN": 56.714210248283145,
-     "BLR": 33.40797611431009,
-     "MUM": 11.813658201784488,
+     "GGN": 58.008703959239995,
+     "BLR": 34.830640958832724,
+     "MUM": 10.845226903683445,
      "KOL": 100,
-     "HYD": 26.156963105139692,
-     "CHN": 0.03198976327575176
+     "HYD": 24.81500781657113,
+     "CHN": 0.03126628452318916
     },
     "fill": {
-     "PNQ": 77.46747821935791,
-     "GGN": 25.693977523772933,
-     "BLR": 27.0508027270728,
-     "MUM": 78.39487335978028,
-     "KOL": 21.024734982332156,
-     "HYD": 25.184529081783293,
+     "PNQ": 76.43357473584234,
+     "GGN": 24.605861301866717,
+     "BLR": 27.916035490153646,
+     "MUM": 76.69310555216595,
+     "KOL": 19.820081253627393,
+     "HYD": 23.721063160903118,
+     "CHN": 0
+    }
+   },
+   "B2B": {
+    "alloc": {
+     "PNQ": 46.63795810344054,
+     "GGN": 100
+    },
+    "fill": {
+     "PNQ": 4.878707412574823,
+     "GGN": 0.1855287569573284,
+     "BLR": 0,
+     "MUM": 100,
+     "KOL": 0,
+     "HYD": 0,
      "CHN": 0
     }
    },
@@ -1032,78 +1047,81 @@
     "alloc": {
      "PNQ": 100,
      "GGN": 100,
-     "BLR": 20.425029515938604,
-     "MUM": 6.541019955654102,
+     "BLR": 15.325248070562294,
+     "MUM": 6.39412997903564,
      "KOL": 100,
-     "HYD": 30.22432113341204
+     "HYD": 27.342888643880926
     },
     "fill": {
-     "PNQ": 76.69064748201438,
-     "GGN": 39.90683229813665,
-     "BLR": 19.106699751861044,
-     "MUM": 63.59223300970874,
-     "KOL": 11.666666666666666,
-     "HYD": 28.000000000000004,
+     "PNQ": 78.67746288798921,
+     "GGN": 37.08708708708709,
+     "BLR": 17.370892018779344,
+     "MUM": 67.9245283018868,
+     "KOL": 10.326086956521738,
+     "HYD": 28.445747800586513,
      "CHN": 0
     }
    },
    "MYNTRA": {
     "alloc": {
-     "PNQ": 66.05042016806722,
+     "PNQ": 64.69534050179212,
      "GGN": 100,
-     "BLR": 4.841149773071105,
-     "MUM": 56.30252100840336
+     "BLR": 3.215434083601286,
+     "MUM": 56.98924731182796
     },
     "fill": {
-     "PNQ": 42.72727272727273,
-     "GGN": 80.47882136279927,
-     "BLR": 2.735562310030395,
-     "MUM": 43.225806451612904,
+     "PNQ": 43.06569343065693,
+     "GGN": 79.62962962962963,
+     "BLR": 0.9933774834437087,
+     "MUM": 38.775510204081634,
      "KOL": 0,
      "HYD": 0,
      "CHN": 0
     }
    },
-   "B2B": {
+   "FBA": {
     "alloc": {
-     "PNQ": 20.702814437907456,
-     "GGN": 100
+     "PNQ": 100
     },
     "fill": {
-     "PNQ": 5.430611809848647,
-     "GGN": 0.16181229773462785,
-     "BLR": 0,
-     "MUM": 100,
+     "PNQ": 100,
      "KOL": 0,
-     "HYD": 0,
-     "CHN": 0
+     "HYD": 0
+    }
+   },
+   "AMAZON ETRADE": {
+    "alloc": {
+     "PNQ": 35.02050507230736,
+     "BLR": 100
+    },
+    "fill": {
+     "PNQ": 35.02050507230736,
+     "BLR": 100
     }
    },
    "FLIPKART": {
     "alloc": {
      "PNQ": 100,
      "GGN": 100,
-     "BLR": 66.07142857142857,
+     "BLR": 66.01769911504425,
      "KOL": 100
     },
     "fill": {
-     "PNQ": 57.48031496062992,
-     "GGN": 53.44036697247706,
-     "BLR": 41.338582677165356,
-     "MUM": 52.98507462686567,
-     "KOL": 33.33333333333333,
+     "PNQ": 57.47126436781609,
+     "GGN": 52.77777777777778,
+     "BLR": 40.816326530612244,
+     "MUM": 48.9051094890511,
+     "KOL": 36.6120218579235,
      "HYD": 0,
      "CHN": 0
     }
    },
-   "AMAZON ETRADE": {
+   "BLINKIT": {
     "alloc": {
-     "PNQ": 16.421432537479177,
-     "BLR": 100
+     "PNQ": 100
     },
     "fill": {
-     "PNQ": 16.421432537479177,
-     "BLR": 100
+     "PNQ": 100
     }
    },
    "AMAZON NOW": {
@@ -1113,156 +1131,122 @@
     "fill": {
      "PNQ": 100
     }
-   },
-   "AMAZON": {
-    "alloc": {
-     "PNQ": 100,
-     "GGN": 23.48993288590604,
-     "BLR": 1.1976047904191618,
-     "KOL": 7.6923076923076925,
-     "HYD": 0.5988023952095809
-    },
-    "fill": {
-     "PNQ": 91.17647058823529,
-     "GGN": 9.433962264150944,
-     "BLR": 0,
-     "MUM": 90.32258064516128,
-     "KOL": 0,
-     "HYD": 0,
-     "CHN": 0
-    }
-   },
-   "AMAZON_ETRADE": {
-    "alloc": {
-     "PNQ": 100,
-     "BLR": 41.11675126903553,
-     "KOL": 100
-    },
-    "fill": {
-     "PNQ": 94.18604651162791,
-     "GGN": 0,
-     "BLR": 49.48453608247423,
-     "MUM": 96.875,
-     "KOL": 74.07407407407408,
-     "HYD": 0,
-     "CHN": 0
-    }
    }
   }
  },
  "oos": {
-  "asOf": "2026-12-15",
-  "skus": 130,
-  "loss": 10531257,
+  "asOf": "2026-12-16",
+  "skus": 132,
+  "loss": 11262062,
   "byCategory": {
-   "Ergo Furniture": 4152571,
-   "Mobility": 1130940,
-   "Footwear": 3617409,
-   "Orthotics": 885549,
-   "Mattress Topper": 657010,
-   "Personal Care": 60183,
-   "Cushions": 11380,
-   "Pillows": 7252,
-   "Uncategorized": 5194,
-   "Spare Parts": 3769
+   "Ergo Furniture": 4424743,
+   "Mobility": 1183362,
+   "Footwear": 4284134,
+   "Orthotics": 677672,
+   "Mattress Topper": 601031,
+   "Personal Care": 60559,
+   "Cushions": 12831,
+   "Pillows": 7809,
+   "Uncategorized": 6060,
+   "Spare Parts": 3861
   }
  },
  "logistics": {
   "forward": {
-   "total": 72765,
-   "rto": 6291,
-   "delivered": 58694,
-   "deliveredTotal": 58694,
-   "within3dPickup": 29934,
-   "within5dOrder": 37569
+   "total": 80119,
+   "rto": 6895,
+   "delivered": 65503,
+   "deliveredTotal": 65503,
+   "within3dPickup": 32411,
+   "within5dOrder": 40869
   },
   "cod": {
-   "total": 20580,
-   "rto": 5125,
-   "delivered": 13279
+   "total": 22112,
+   "rto": 5591,
+   "delivered": 14440
   },
   "prepaid": {
-   "total": 52185,
-   "rto": 1166,
-   "delivered": 45415
+   "total": 58007,
+   "rto": 1304,
+   "delivered": 51063
   },
   "couriers": [
    {
     "courier": "Bluedart",
-    "total": 46919,
-    "rtoPct": 9.588865917858437,
-    "delPct": 79.58822651804172,
+    "total": 51412,
+    "rtoPct": 9.630047459737026,
+    "delPct": 80.67766280245857,
     "n": 8,
-    "rtoMean": 10.185873670598895,
-    "rtoSd": 1.9967695134952683,
-    "delMean": 89.38307850573254,
-    "delSd": 2.2694257432194123
+    "rtoMean": 10.27429541234965,
+    "rtoSd": 1.9565756483975627,
+    "delMean": 89.15327090383664,
+    "delSd": 2.5072609422938874
    },
    {
     "courier": "ElasticRun",
-    "total": 8304,
-    "rtoPct": 5.720134874759152,
-    "delPct": 83.10452793834297,
+    "total": 9295,
+    "rtoPct": 5.508337816030124,
+    "delPct": 84.49704142011835,
     "n": 8,
-    "rtoMean": 5.737264025610288,
-    "rtoSd": 0.8845992768593546,
-    "delMean": 93.85774461186507,
-    "delSd": 0.8845163411918453
+    "rtoMean": 5.749945907832339,
+    "rtoSd": 0.857544041596035,
+    "delMean": 93.83990032582382,
+    "delSd": 0.8496224440021946
    },
    {
     "courier": "Delhivery NDD",
-    "total": 7263,
-    "rtoPct": 4.970397907200881,
-    "delPct": 87.15406856670798,
+    "total": 8226,
+    "rtoPct": 5.263797714563579,
+    "delPct": 87.46656941405301,
     "n": 8,
-    "rtoMean": 5.8966209407335075,
-    "rtoSd": 0.9861353277221384,
-    "delMean": 93.62377202886745,
-    "delSd": 1.0043186954681087
+    "rtoMean": 5.9242321713054915,
+    "rtoSd": 0.9724993432587663,
+    "delMean": 93.5692544326166,
+    "delSd": 1.046391044071322
    },
    {
     "courier": "Delhivery",
-    "total": 5311,
-    "rtoPct": 13.067218979476557,
-    "delPct": 73.67727358312935,
+    "total": 5772,
+    "rtoPct": 12.508662508662507,
+    "delPct": 74.94802494802495,
     "n": 8,
-    "rtoMean": 12.363908350654484,
-    "rtoSd": 3.48148715591449,
-    "delMean": 85.29613533096871,
-    "delSd": 3.770855422309283
+    "rtoMean": 12.447989002994076,
+    "rtoSd": 3.6633349609045376,
+    "delMean": 84.95123052583827,
+    "delSd": 4.488494738489077
    },
    {
     "courier": "Shadowfax",
-    "total": 4588,
-    "rtoPct": 5.579773321708806,
-    "delPct": 84.08892763731474,
+    "total": 5035,
+    "rtoPct": 5.382323733862959,
+    "delPct": 85.36246276067527,
     "n": 8,
-    "rtoMean": 7.10451046392599,
-    "rtoSd": 1.1934505862252631,
-    "delMean": 92.31032682241603,
-    "delSd": 1.295220390921026
+    "rtoMean": 7.172185043864326,
+    "rtoSd": 0.9381359433182517,
+    "delMean": 92.09109659249286,
+    "delSd": 1.3685476751833996
    },
    {
     "courier": "Safexpress",
-    "total": 380,
-    "rtoPct": 1.5789473684210527,
-    "delPct": 92.10526315789474,
+    "total": 379,
+    "rtoPct": 1.58311345646438,
+    "delPct": 92.87598944591029,
     "n": 6,
-    "rtoMean": 2.079303946324125,
-    "rtoSd": 0.7724255312784994,
-    "delMean": 94.29774193555858,
-    "delSd": 1.6374006980001632
+    "rtoMean": 1.9952401117453433,
+    "rtoSd": 0.6646579488435773,
+    "delMean": 94.59536604946477,
+    "delSd": 1.4393600700337412
    }
   ]
  },
  "cost": {
-  "month": "2026-10",
-  "asOf": "2026-12-15T20:26:17.032Z",
-  "perShipment": 113.61946689801529,
-  "perKg": 32.49055760239048,
-  "perKgTrailing": 34.75032721134567,
-  "freightPct": 6.0069109292793925,
-  "freightPctTrailing": 5.527836189539332,
+  "month": "2026-11",
+  "asOf": "2026-12-16T20:26:29.424Z",
+  "perShipment": 93.2935283144483,
+  "perKg": 39.295765661439425,
+  "perKgTrailing": 34.142330239331315,
+  "freightPct": 6.401551397933504,
+  "freightPctTrailing": 5.7013015951605475,
   "invoice": {
    "expectedMonth": "2026-10",
    "couriers": [
@@ -1325,21 +1309,21 @@
  },
  "customer": {
   "cur": {
-   "ltvCac": 3.611630179324968,
-   "repPct": 36.99730766800627,
-   "repPrevPct": 38.471731663027285,
+   "ltvCac": 3.608999678465702,
+   "repPct": 36.994367425728,
+   "repPrevPct": 38.529799327038376,
    "discountGap": 4.799999999999997
   },
   "prevPeriod": {
-   "ltvCac": 3.3188122610193895,
-   "repPct": 38.471731663027285,
-   "repPrevPct": 38.398205930503984,
-   "discountGap": 4.899999999999999
+   "ltvCac": 3.3297209728530475,
+   "repPct": 38.529799327038376,
+   "repPrevPct": 38.41434670276086,
+   "discountGap": 4.800000000000001
   }
  },
  "support": {
   "day": {
-   "key": "2026-12-14",
+   "key": "2026-12-15",
    "frt": [
     {
      "ch": "Chat",
@@ -1348,38 +1332,34 @@
     },
     {
      "ch": "Email",
-     "n": 12,
-     "avgSec": 2797.75
+     "n": 5,
+     "avgSec": 7094.8
     },
     {
      "ch": "Social media",
-     "n": 16,
-     "avgSec": 746.8125
+     "n": 10,
+     "avgSec": 2025.2
     }
    ],
    "esc": {
-    "esc": 32,
-    "inter": 2729
+    "esc": 13,
+    "inter": 2177
    },
    "escPrev": {
-    "esc": 57,
-    "inter": 4067
+    "esc": 34,
+    "inter": 3353
    },
    "per": {
-    "inter": 2729,
-    "orders": 4118
+    "inter": 2177,
+    "orders": 4576
    },
    "perPrev": {
-    "inter": 4067,
-    "orders": 8195
+    "inter": 3353,
+    "orders": 4777
    },
    "pageRules": [
     {
      "id": "pending",
-     "count": 1
-    },
-    {
-     "id": "per100",
      "count": 1
     },
     {
@@ -1389,6 +1369,10 @@
     {
      "id": "esc",
      "count": 0
+    },
+    {
+     "id": "per100",
+     "count": 0
     }
    ]
   },
@@ -1397,18 +1381,18 @@
    "frt": [
     {
      "ch": "Chat",
-     "n": 5324,
-     "avgSec": 4535.109316303531
+     "n": 5367,
+     "avgSec": 4550.902738960313
     },
     {
      "ch": "Email",
-     "n": 835,
-     "avgSec": 14442.74251497006
+     "n": 853,
+     "avgSec": 14795.772567409143
     },
     {
      "ch": "Social media",
      "n": 753,
-     "avgSec": 1072.414342629482
+     "avgSec": 1058.0637450199204
     }
    ]
   }
