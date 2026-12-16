@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback, Children } from 'react'
+import React, { useState, useMemo, useRef, useEffect, useCallback, Children, lazy, Suspense } from 'react'
 import { useIsMobile } from '../responsive/useBreakpoint.js'
 import InventoryHealthMobile from './mobile/InventoryHealthMobile.jsx'
 import {
@@ -6,6 +6,29 @@ import {
 } from './theme.jsx'
 import OosLossView from './OosLossView.jsx'
 import InventoryCostTable from './InventoryCostTable.jsx'
+// Inventory history (admin only), at the end of the page. Its code is a separate chunk, fetched (and its data
+// requested) only when the section scrolls into view; if it fails, the section says so and Health is untouched.
+const HistoryDesktop = lazy(() => import('./history/HistoryDesktop.jsx'))
+const HistoryMobile = lazy(() => import('./history/HistoryMobile.jsx'))
+
+class HistoryBoundary extends React.Component {
+  constructor(p) { super(p); this.state = { failed: false } }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch(e) { console.error('[inventory] history section failed:', e?.message || e) }
+  render() { return this.state.failed ? <div style={{ fontSize: 12, color: IC.t3, padding: '12px 4px' }}>Inventory history unavailable.</div> : this.props.children }
+}
+// Renders children only once the placeholder is within 200px of the viewport (then stays mounted).
+function LazyOnView({ children, minHeight = 120 }) {
+  const ref = useRef(null)
+  const [seen, setSeen] = useState(() => typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    if (seen || !ref.current) return
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { setSeen(true); io.disconnect() } }, { rootMargin: '200px 0px' })
+    io.observe(ref.current)
+    return () => io.disconnect()
+  }, [seen])
+  return seen ? <HistoryBoundary><Suspense fallback={<div style={{ minHeight }} />}>{children}</Suspense></HistoryBoundary> : <div ref={ref} data-history-placeholder style={{ minHeight }} />
+}
 
 // CSV columns, shared by the desktop Export buttons and the mobile "⋯" menu.
 const DETAIL_EXPORT_COLS = [
@@ -987,7 +1010,7 @@ function InvFilterPopover({ filters, setFilters, data, sidebarTop, isMobile, set
   )
 }
 
-const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, filters, setFilters, sidebarTop, sidebarOpen, setSidebarOpen, asOf, lastSalesDate, allowedTabs, invMobile = false, onMenu }) {
+const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, filters, setFilters, sidebarTop, sidebarOpen, setSidebarOpen, asOf, lastSalesDate, allowedTabs, isAdmin = false, invMobile = false, onMenu }) {
   const isMobile = useIsMobile()
   const [search, setSearch] = useState('')
   const searchDebounceRef = useRef(null)
@@ -1308,7 +1331,8 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
         skus={filteredSkus} pivot={filteredPivot} regularLocations={regularLocations} filterKey={JSON.stringify(filters)}
         rtdLevel={filters.rtdLevel || []} setRtdLevel={v => setFilters(f => ({ ...f, rtdLevel: v }))} rtdOptions={data.filterOptions?.rtdLevels || []}
         slow={filteredSlowMoving} dead={filteredDeadStock}
-        allowedTabs={allowedTabs} detailSkus={detailSkus} slowSkus={slowSkuSet} deadSkus={deadSkuSet} />
+        allowedTabs={allowedTabs} detailSkus={detailSkus} slowSkus={slowSkuSet} deadSkus={deadSkuSet}
+        history={isAdmin && !showDetailOnly ? <LazyOnView><HistoryMobile filters={filters} skus={data.skus} /></LazyOnView> : null} />
     )
   }
 
@@ -1372,6 +1396,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
 
         {/* Warehouse Health — desktop: GlassCard grid; mobile: swipe carousel */}
         {!showDetailOnly && <WhCarousel locations={facilityScopedLocations || data.locations} filters={filters} facilityTypes={['Regular']} />}
+
 
         {/* Main inventory table */}
         <div className="inv-detail-card"><GlassCard
@@ -1575,6 +1600,9 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
         </div>
       </div>
 
+      {/* Inventory history (admin only): follows Health's filters + search; loads when scrolled into view. */}
+      {isAdmin && !showDetailOnly && <LazyOnView><HistoryDesktop filters={filters} search={search} skus={data.skus} /></LazyOnView>}
+
       {/* Bottom of the page: same SKUs as Inventory Detail (slicers + search applied), valued at COGS.
           COGS-based valuation: admins, plus members granted 'inventory:cost' (Profile > permissions). */}
       {(allowedTabs == null || allowedTabs.includes('inventory:cost')) && <div style={{ paddingBottom: 20 }}><InventoryCostTable skus={detailSkus} isAdmin={allowedTabs == null} slowSkus={slowSkuSet} deadSkus={deadSkuSet} /></div>}
@@ -1587,14 +1615,14 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
   )
 })
 
-export default function InventoryHealthPage({ data, filters, setFilters, sidebarTop, asOf, lastSalesDate, allowedTabs, invMobile, onMenu }) {
+export default function InventoryHealthPage({ data, filters, setFilters, sidebarTop, asOf, lastSalesDate, allowedTabs, isAdmin = false, invMobile, onMenu }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   if (!data) return null
   return (
     <InventoryHealthInner
       data={data} filters={filters} setFilters={setFilters}
       sidebarTop={sidebarTop} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen}
-      asOf={asOf} lastSalesDate={lastSalesDate} allowedTabs={allowedTabs} invMobile={invMobile} onMenu={onMenu}
+      asOf={asOf} lastSalesDate={lastSalesDate} allowedTabs={allowedTabs} isAdmin={isAdmin} invMobile={invMobile} onMenu={onMenu}
     />
   )
 }

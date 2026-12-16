@@ -17,7 +17,7 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 | `/api/returns` | `logistics` | Logistics > Performance returns block |
 | `/api/logistics-cost` | `logistics:cost*` | Cost Analytics (read + CSV export). fileClaim / updateClaim / invalidate: admin only (see ACTION_RULES) |
 | `/api/courier-allocation` | `logistics:cost*` | Courier allocation, opened from Cost Analytics |
-| `/api/inventory` | `inventory*` | Inventory Health (live fallback when inv-data.json is stale) |
+| `/api/inventory` | `inventory*` | Inventory Health (live fallback when inv-data.json is stale). mode: history (Historical inventory) is admin only, see MODE_RULES |
 | `/api/inventory-oos` | `inventory*` | Inventory > OOS loss |
 | `/api/inward` | `inventory*` | Inventory > Inward (also checks inventory:inward itself) |
 | `/api/sales-allocation` | `inventory*` | Inventory > Sales & Allocation |
@@ -47,6 +47,7 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 | `/api/logistics-cost` | `fileClaim` | `admin` |
 | `/api/logistics-cost` | `updateClaim` | `admin` |
 | `/api/logistics-cost` | `invalidate` | `admin` |
+| `/api/inventory` | `mode: "history"` | `admin` |
 
 ### `/api/bq` by request body
 

@@ -271,3 +271,31 @@ jobs:
         if: ${{ !cancelled() && steps.page_repair.outcome == 'failure' }}
         run: |
           echo "::error title=Daily inventory page repair failed::Yesterday's partition of production.inventory_daily_page may be missing or stale. Re-run by hand: node scripts/inventory-daily-page.mjs --repair --day <YYYY-MM-DD> (add --dry-run first)"
+
+      # Inventory history, default Trend view (last 30 days, no filters) → api/data/inv-history-trend.json, so the
+      # section's first view needs no BigQuery call. Read-only on BigQuery (~80 MB a run, 3 queries on
+      # production.inventory_daily_page). Runs AFTER the cache commit and the daily page write, in its own commit
+      # marked [skip ci] (no extra Vercel deploy: the file reaches the site with the next hourly cache commit; until
+      # then, or if it is older than 2.5 h, the API answers from BigQuery instead). Non-fatal, like the steps above.
+      - name: Write the Inventory history trend file (api/data/inv-history-trend.json)
+        id: history_trend
+        if: ${{ !cancelled() && steps.daily_page.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node scripts/generate-inv-history-trend.mjs
+          cp api/data/inv-history-trend.json /tmp/inv-history-trend.json
+          git fetch origin main
+          git reset --hard origin/main
+          cp /tmp/inv-history-trend.json api/data/inv-history-trend.json
+          git add api/data/inv-history-trend.json
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "chore: update inventory history trend [skip ci]"
+          git push origin main
+
+      - name: Flag history trend failure
+        if: ${{ !cancelled() && steps.history_trend.outcome == 'failure' }}
+        run: |
+          echo "::warning title=Inventory history trend file not updated::api/data/inv-history-trend.json was not refreshed this run. The section still works: its API answers the default Trend from BigQuery while the file is stale. Re-run by hand: node scripts/generate-inv-history-trend.mjs"
