@@ -238,3 +238,62 @@ Label-only renames (sub-tab names, "Revenue, last 12 months", FCR/MCR/Interactio
 9. Intelligence is ~11% slower in the new layout. Want it preloaded, or fine as is?
 10. Not testable locally: live Intelligence route, Support "Last 3 months" Detailed KPIs, real Weekly/Monthly Support totals. Please eyeball these on a live run.
 11. Support at 1024 px expanded has a small body overflow; the first Detailed KPI accordion opens by default; some Acquisition/Spend cards lack in-card callouts versus the mockup.
+
+---
+
+# Round 2 (16 Dec 2026) — what changed
+
+Code commit `e0810716`. Same rules: local commits only, `main` untouched, no new queries, phone view and NavAI code unchanged.
+
+## 1. Speed (production build, 1440 px, 3 runs each; ms to first meaningful text, cached data via the local shim)
+The Intelligence chunk is now requested as soon as the app loads on `/customer` with the new layout on (in parallel with the data request), instead of after the page renders.
+
+| Page | Layout | Cold (3 runs) | Warm (3 runs) | Requests |
+|---|---|---|---|---|
+| /customer | old | 648 / 587 / 544 | 569 / 563 / 558 | 11–13 |
+| /customer | **new** | **577 / 568 / 556** | **564 / 566 / 567** | 13–14 |
+| /customer-support | old | 807 / 972 / 969 | 832 / 867 / 910 | 11–12 |
+| /customer-support | **new** | **773 / 774 / 739** | **732 / 716 / 783** | 15–16 |
+
+/customer new is now equal to old (was about +65 ms); Support stays faster.
+
+## 2. Cohort completeness (rule: complete when its M1 month has ended on or before the end date)
+- `cohortM1Ended()` in `customerRules.js`; used by the cohort model (faded rows, "open"), the Retention side box ("Latest complete cohort"), the "latest complete cohort" / "cohort size" / "incomplete cohort" insight lines and the watchlist tile on the new layout.
+- The phone view and NavAI keep the older rule (`latestCohortM1` default), so their numbers are unchanged.
+- Range ending 30 Nov: Oct 2026 is now complete and "latest complete" (Oct 2026, 1,13,646 customers, 5.1% M1, average 5.4%). Only Nov is incomplete. Before: it said Sep 2026.
+- Range ending 14 Dec: Nov is incomplete (Dec still running), Oct is the latest complete. Range ending 11 Dec: same.
+- Tests added in `customerInsights.test.js` (end = 30 Nov, end = 14 Dec, boundary days 29/30 Nov). 11 tests pass.
+
+## 3. Acquisition CAC-step rule
+Config `acquisition.stepMinDaysPerHalf: 5` (each half of the range needs 5+ complete days; replaces the old 6 in total). The weekday rule is unchanged (2+ of each weekday). On 1–11 Dec the rule is allowed to run but the CAC change between halves is under the 20% threshold, so it stays silent (still 1 line on this range; it fires when the change is over 20%).
+
+## 4. Repurchase table
+"Median cycle" now shows the median the due window uses, so the window is exactly 1–2x the cycle. The other median (category-cycle table) is in each row's ⓘ, e.g. Orthotics: "due window … 1–2x this median (28 days) … category-cycle table gives 30 days". The "Fastest cycle" note uses the same medians. Numbers in the data are unchanged; only which one is shown.
+
+## 5. Header
+- Intelligence: "Orders to 11 Dec · 12:00 pm" (time = when this browser last loaded or refreshed the data). Refresh button spins while reloading (tested with a delayed response) and stops after.
+- Support: "vs" box shows what the arrows compare with: Daily "vs same weekday · Fri 4 Dec"; Weekly "vs previous week · …"; Monthly "vs previous month · …". With the cached single-day Weekly/Monthly responses there is no earlier period, so no box appears there (it shows with live data). Refresh spinner works on Support too.
+
+## 6. 1024 px, expanded sidebar
+Support body scrollWidth now equals its width (784 = 784; was 875). The compact TTR table was tightened and its own wrapper scrolls if needed. The Detailed KPI matrix and, on Intelligence, the cross-sell and retention heatmap tables still scroll inside their own card at 1024 expanded only; page scrollWidth equals window width everywhere.
+
+## 7. Mockup gaps closed
+- In-card callouts (new `Chips`): New vs returning ("New share 66.9% of customers · Returning 23,135 ▼6.4%"), Day of week ("Peak Sun 5,392 a day (+62%) · Low Wed 2,083", follows the Customers/Revenue/Orders toggle), Spend and sales ("Spend fell 45% a day from 7 Dec · Sales fell 41% a day from 7 Dec", second half against first half, shown only with 5+ days per half and a change of 20% or more), Discount by category ("Most Cushions 80.2% · Least Orthotics 55.1%", follows the measure toggle).
+- Support "What stands out" is two columns from 1200 px wide (one column below).
+- Spend & discounts: the Spend and sales chart is now inside the headline card, with its measure and Daily/Weekly/Monthly controls, as in the mockup.
+
+## 8. Kept as is; release note
+Repeat revenue change in points, leaderboard 12 per group, "Calls answered (overall)" in Calls funnel, card-level %/Count, first accordion open. `RELEASE_NOTES.md` now has a follow-up: rename "lifetime revenue" in `customerRules.js` (phone + NavAI together), not changed now.
+
+## 9. Re-verification
+- **Matrix** (1024/1280/1440/1920 × rail/expanded, all tabs and Support): page scrollWidth equals window everywhere; no inner scroll from 1280; 1024 as in section 6; no console errors. Screenshots and the 7 compare images regenerated in `C:\wt-revamp-baseline\desktop\`.
+- **Parity, 1–11 Dec and 1–30 Nov, all six tabs** (the "this month" run skipped last time is done): missing old tokens are only axis ticks, date fragments, K/L/Cr forms and merged duplicates, as before. Google spend (44.83) now present. Last-month Overview no longer carries the old "Sep cohort" numbers (106224, 5.4) because the cohort rule changed on purpose (item 2). Repurchase medians differ by design (item 4).
+- **Click-through of touched controls: 28/28 pass** (header status and spin on both pages, Acquisition chips and day-of-week toggle, Retention box, 12 repurchase ⓘ, Spend chart measure and Daily/Weekly/Monthly, Discount-by-category toggles with chips, Support vs box Daily, two-column stands). Two checks failed in my script, not in the page: the Retention text check (CSS upper-cases the title) and the Weekly/Monthly vs box (cached single-day responses). Full re-run of the old click-throughs: Intelligence 59 pass; the 2 Export failures retested individually and all five exports pass; Support 50 pass; 15/15 ⓘ individually.
+- **Insight lines re-read**: only change is last-month Retention ("latest complete cohort, Oct 2026 (1,13,646 customers), kept 5.1% … average 5.4%" and "Cohorts grew 291.2% (29,051 → 1.14 L customers) …"). All others identical.
+- **Mobile guard**: all 6 Customer phone captures identical. Differences only in Overview ×6 and Sales ×6 (accepted before).
+- **vitest** 510 pass, 1 fail (known `pnlAccess`). **eslint** customer files: same 5 pre-existing problems, none new. **vite build** OK.
+
+## 10. Questions for Suraj
+1. Support Weekly/Monthly "vs" box could not be seen on real periods here (cache holds one day); please look at it on a live run.
+2. The Spend/Sales callout compares the second half of the range with the first, from the half's first day (not a detected change day). Fine, or do you want a stricter rule?
+3. The header time is when the browser loaded the data, not when the hourly file was built (the data has no build time). OK?
