@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Card, Tile, Group, SplitBox, Stands, ExportMenu } from '../shared/ivKit.jsx'
+import { Card, Tile, Group, SplitBox, Stands, ExportMenu, Chips, XChart } from '../shared/ivKit.jsx'
 import { TabControls } from '../frame/InventoryFrameV2.jsx'
 import { fmtInt, fmtRupee, fmtDay, statusColor } from '../shared/ivFormat.js'
 import { oosLines } from './oosInsights.js'
@@ -9,17 +9,23 @@ import { AGE_BUCKETS } from '../../oosData.js'
 const AGE_COLORS = ['#c4dccd', '#a8c9b3', '#5e9a78', '#c9826f', '#b5483b'] // the two oldest buckets are muted red
 const inr = n => (n == null ? '—' : '₹' + Math.round(n).toLocaleString('en-IN'))
 const dec = n => (n == null ? '—' : n >= 10 ? Math.round(n).toLocaleString('en-IN') : n.toFixed(2))
-const SHORT = { daysOos: 'Days out', avgDailySale: 'Daily sale', lossToDate: 'Loss so far', dailyLoss: 'Loss / day' }
+const SHORT = { daysOos: 'Days out', avgDailySale: 'Daily sale', asp: 'ASP', lossToDate: 'Loss so far', dailyLoss: 'Loss / day', oosSince: 'OOS since', windowDays: 'Sales window', lastSale: 'Last sale' }
+const W = { category: 136, sku: 150, daysOos: 76, avgDailySale: 80, asp: 88, lossToDate: 108, dailyLoss: 88, oosSince: 94, windowDays: 168, lastSale: 80 } // column weights for the table
 
 export default function OosDesktopV2({ o }) {
   const { data, rows, kpi, byCat, byAge, cats, setCats, age, setAge, search, setSearch, sort, onSort, categories, COLS, TIPS, cell, exportCols, active } = o
   const [filtersOpen, setFiltersOpen] = useState(false)
   const maxCat = byCat[0]?.[1] || 1
-  const maxAge = Math.max(1, ...byAge.map(b => b.loss))
   const restock = useMemo(() => {
     const w = rows.filter(r => r.lossTillRestock != null)
     return w.length ? w.reduce((s, r) => s + r.lossTillRestock, 0) : null
   }, [rows])
+  const pctOf = v => (kpi.loss > 0 ? `${Math.round(v / kpi.loss * 100)}%` : '')
+  const catChips = byCat.length && kpi.loss > 0 ? [{ label: 'Most', tone: 'bad', text: `${byCat[0][0]} ${fmtRupee(byCat[0][1])} · ${pctOf(byCat[0][1])} of the loss` }] : []
+  const topAge = byAge.reduce((a, b) => (b.loss > (a?.loss ?? -1) ? b : a), null)
+  const oldest = [...byAge].reverse().find(b => b.skus > 0)
+  const ageChips = kpi.loss > 0 && topAge ? [{ label: 'Most', tone: 'bad', text: `${topAge.k} out ${fmtRupee(topAge.loss)} · ${pctOf(topAge.loss)} of the loss` }, oldest && { label: 'Oldest', tone: 'watch', text: `${oldest.k} · ${fmtInt(oldest.skus)} SKU${oldest.skus === 1 ? '' : 's'} · ${fmtRupee(oldest.loss)}` }] : []
+  const ageData = byAge.map(b => ({ label: b.k, loss: b.loss }))
   const lines = useMemo(() => oosLines({ rows, byCat, asOf: data?.asOf }), [rows, byCat, data?.asOf])
   const chip = (cats.length || age) && (
     <span className="iv-note" style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
@@ -68,6 +74,7 @@ export default function OosDesktopV2({ o }) {
 
       <div className="iv-g2">
         <Card title="Loss by category" sub="loss so far · click a bar to filter">
+          <Chips items={catChips} />
           <div className="iv-oosbars">
             {byCat.map(([c, v]) => (
               <button key={c} type="button" className="iv-hr" style={{ '--lw': '130px', opacity: cats.length && !cats.includes(c) ? 0.45 : 1, background: 'none', border: 0, width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit' }} onClick={() => setCats(cs => (cs.length === 1 && cs[0] === c ? [] : [c]))}>
@@ -77,15 +84,12 @@ export default function OosDesktopV2({ o }) {
             {!byCat.length && <div className="iv-note">No loss in this selection.</div>}
           </div>
         </Card>
-        <Card title="Stock-out ageing" sub="loss so far by days out · click a bar to filter">
-          <div style={{ display: 'flex', gap: 14, alignItems: 'stretch', minHeight: 190, marginTop: 'auto' }}>
-            {byAge.map((b, i) => (
-              <button key={b.k} type="button" disabled={!b.skus} onClick={() => setAge(a => (a === b.k ? null : b.k))} title={`${b.skus} SKUs out ${b.k} · loss so far ${inr(b.loss)}`}
-                style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, background: 'none', border: 0, cursor: b.skus ? 'pointer' : 'default', opacity: age && age !== b.k ? 0.45 : 1, font: 'inherit' }}>
-                <span style={{ fontSize: 12, fontWeight: 700 }}>{fmtRupee(b.loss)}</span>
-                <span style={{ flex: 1, width: '100%', maxWidth: 64, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', background: '#eef2ef', borderRadius: 8, overflow: 'hidden' }}><i style={{ display: 'block', height: `${b.loss / maxAge * 100}%`, background: AGE_COLORS[i] }} /></span>
-                <span style={{ textAlign: 'center', lineHeight: 1.25 }}><b style={{ fontSize: 12 }}>{b.k}</b><br /><span className="iv-note">{b.skus} SKU{b.skus === 1 ? '' : 's'}</span></span>
-              </button>
+        <Card title="Stock-out ageing" sub="loss so far by days out · click a bucket below to filter">
+          <Chips items={ageChips} />
+          <XChart data={ageData} bars={[{ key: 'loss', name: 'Loss so far', color: '#5e9a78', valFmt: v => fmtRupee(v).replace(' ', '\u00a0') }]} leftFmt={fmtRupee} tipFmt={v => [fmtRupee(v), 'Loss so far']} height={190} />
+          <div style={{ display: 'flex', gap: 8, marginTop: 'auto', paddingTop: 8 }}>
+            {byAge.map(b => (
+              <button key={b.k} type="button" disabled={!b.skus} className={`iv-pill${age === b.k ? ' on' : ''}`} style={{ flex: 1, justifyContent: 'center', padding: '0 4px', opacity: age && age !== b.k ? 0.6 : 1 }} onClick={() => setAge(a => (a === b.k ? null : b.k))} title={`${b.skus} SKUs out ${b.k} · loss so far ${inr(b.loss)}`}>{b.k} · {b.skus}</button>
             ))}
           </div>
         </Card>
@@ -93,7 +97,7 @@ export default function OosDesktopV2({ o }) {
 
       <Card title="SKU detail" sub={`${fmtInt(rows.length)} SKUs`}>
         <table className="iv-tbl iv-dtl iv-oosdt">
-          <colgroup>{COLS.map(c => <col key={c.key} style={{ width: `${c.w / COLS.reduce((a, x) => a + x.w, 0) * 100}%` }} />)}</colgroup>
+          <colgroup>{COLS.map(c => <col key={c.key} style={{ width: `${(W[c.key] || c.w) / COLS.reduce((a, x) => a + (W[x.key] || x.w), 0) * 100}%` }} />)}</colgroup>
           <thead><tr>{COLS.map(c => (
             <th key={c.key} className={c.align === 'left' ? '' : 'r'} title={`${c.label}${TIPS[c.key] ? ' — ' + TIPS[c.key] : ''}`} onClick={() => onSort(c.key)} style={{ cursor: 'pointer' }}>{SHORT[c.key] || c.label}{sort.key === c.key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>
           ))}</tr></thead>

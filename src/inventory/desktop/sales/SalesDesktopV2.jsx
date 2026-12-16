@@ -1,5 +1,5 @@
 // Inventory > Sales & allocation, new desktop layout (>= 1024 px, admin "Use new layout"). Same numbers as today's page; browser-side derivation only.
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Card, Seg, GranSeg, Spark, Tile, SplitBox, Stands, Legend, XChart, HBars, Chips, ExportMenu, Delta, G } from '../shared/ivKit.jsx'
 import { fmtInt, fmtRupee, fmtUnitsShort, fmtDay, fmtIstTime } from '../shared/ivFormat.js'
 import { TabControls } from '../frame/InventoryFrameV2.jsx'
@@ -18,7 +18,7 @@ const TYPE_ROWS = [['B2C Order', 'B2C', G.g], ['Purchase Order', 'PO', G.g3], ['
 function TopCards({ fd, filters, setFilters, data, revenueAvailable, dedupe, rangeText }) {
   const [chMetric, setChMetric] = useState('rev')
   const [catMetric, setCatMetric] = useState('rev')
-  const [tpLevel, setTpLevel] = useState('subCategory'), [tpMetric, setTpMetric] = useState('qty'), [tpCh, setTpCh] = useState([]), [tpAll, setTpAll] = useState(false)
+  const [tpLevel, setTpLevel] = useState('subCategory'), [tpMetric, setTpMetric] = useState('qty'), [tpCh, setTpCh] = useState([]), [tpAll, setTpAll] = useState(false), [fit, setFit] = useState(10), [tickN, setTick] = useState(0)
   const [mvLevel, setMvLevel] = useState('subCategory'), [mvMode, setMvMode] = useState('day2'), [mvMetric, setMvMetric] = useState('qty'), [mvDir, setMvDir] = useState('risers'), [mvSearch, setMvSearch] = useState(''), [mvAll, setMvAll] = useState(false)
   const rev = revenueAvailable
   const cm = rev ? chMetric : 'qty', gm = rev ? catMetric : 'qty', tm = rev ? tpMetric : 'qty', mm = rev ? mvMetric : 'qty'
@@ -36,8 +36,9 @@ function TopCards({ fd, filters, setFilters, data, revenueAvailable, dedupe, ran
 
   const tpRows = useMemo(() => topProductsFrom(fd, tpLevel, tm, tpCh), [fd, tpLevel, tm, tpCh])
   const tpTotal = tm === 'rev' ? fd.summary.totalRevenue : fd.summary.totalUnits
-  const tpShown = tpAll ? tpRows : tpRows.slice(0, top)
+  const tpShown = tpAll ? tpRows : tpRows.slice(0, Math.max(top, fit))
 
+  const g2 = useRef(null)
   const bucket = fd.topMovers?.[mvLevel]?.[mvMode]?.[mm]
   const mvRaw = bucket ? (mvDir === 'risers' ? bucket.risers : bucket.fallers) : []
   const mvSearched = mvSearch.trim() ? mvRaw.filter(r => (r.sku || r.subCategory || r.category || '').toLowerCase().includes(mvSearch.trim().toLowerCase())) : mvRaw
@@ -51,6 +52,21 @@ function TopCards({ fd, filters, setFilters, data, revenueAvailable, dedupe, ran
   }
   const lvlName = { sku: 'SKU', subCategory: 'sub-category', category: 'category' }[mvLevel]
   const opts = data.filterOptions?.unifiedChannels2 || []
+  // Top products and Biggest movers sit side by side: show as many Top-products rows as fit beside the movers card (at least 10) so both end level, with their footers at the bottom.
+  useEffect(() => { const f = () => setTick(t => t + 1); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
+  useLayoutEffect(() => {
+    const g = g2.current; if (!g) return
+    const tp = g.querySelector('.iv-tp'), mv = g.querySelector('.iv-mv'), body = g.querySelector('.iv-tpb')
+    if (!tp || !mv || !body) return
+    tp.style.minHeight = ''; mv.style.minHeight = ''
+    const n = tpShown.length
+    if (tpAll || mvAll || getComputedStyle(g).display !== 'grid' || getComputedStyle(g).gridTemplateColumns.split(' ').length < 2) return
+    const rowH = n ? body.offsetHeight / n : 30
+    const chrome = tp.offsetHeight - body.offsetHeight
+    const want = Math.max(top, Math.floor((mv.offsetHeight - chrome) / Math.max(20, rowH)))
+    if (want !== fit) setFit(want)
+    const H = Math.max(tp.offsetHeight, mv.offsetHeight); tp.style.minHeight = H + 'px'; mv.style.minHeight = H + 'px'
+  }, [tpShown.length, tpAll, mvAll, top, fit, mvRows.length, mvLevel, mvMode, mm, mvDir, mvSearch, tpLevel, tm, tpCh, fd, rev, tickN])
   const toolbar = (
     <div className="iv-tools">
       <Seg value={mvDir} onChange={setMvDir} label="Risers or fallers" options={[['risers', '▲ Risers'], ['fallers', '▼ Fallers']]} />
@@ -75,17 +91,17 @@ function TopCards({ fd, filters, setFilters, data, revenueAvailable, dedupe, ran
           {tail(catRows, gm) && <div className="iv-foot iv-note" style={{ marginTop: 10 }}>{tail(catRows, gm)}</div>}
         </Card>
       </div>
-      <div className="iv-g2">
-        <Card title="Top products" sub={`${fmtInt(tpRows.length)} ${tpLevel === 'sku' ? 'SKUs' : tpLevel === 'subCategory' ? 'sub-categories' : 'categories'} · ${tm === 'rev' ? 'revenue' : 'units'}`}
+      <div className="iv-g2 iv-eq" ref={g2}>
+        <Card className="iv-tp" title="Top products" sub={`${fmtInt(tpRows.length)} ${tpLevel === 'sku' ? 'SKUs' : tpLevel === 'subCategory' ? 'sub-categories' : 'categories'} · ${tm === 'rev' ? 'revenue' : 'units'}`}
           ctl={<>
             <Seg value={tpLevel} onChange={setTpLevel} label="Level" options={[['sku', 'SKU'], ['subCategory', 'Sub-cat'], ['category', 'Category']]} />
             <Seg value={tm} onChange={setTpMetric} label="Units or revenue" options={[['rev', 'Revenue', { title: rev ? undefined : 'Revenue is pending for recent dates' }], ['qty', 'Units']]} />
             <SearchableMultiSelect label="Channel" options={opts} selected={tpCh} onChange={setTpCh} width={118} height={34} />
           </>}>
-          <HBars rows={tpShown.map((r, i) => ({ key: r.name + i, label: `${i + 1}  ${r.name}`, value: r[tm], color: G.g, note: tpTotal > 0 ? pct1(r[tm] / tpTotal) : '' }))} lw={tpLevel === 'sku' ? 190 : 230} fmtVal={fvM(tm)} />
-          {tpRows.length > top && <div className="iv-more iv-foot"><span>{tpAll ? `All ${fmtInt(tpRows.length)} shown` : `Top ${top} of ${fmtInt(tpRows.length)}`}</span><button type="button" className="iv-lk" onClick={() => setTpAll(a => !a)}>{tpAll ? 'Show top 10' : 'Show all'}</button></div>}
+          <div className="iv-tpb"><HBars rows={tpShown.map((r, i) => ({ key: r.name + i, label: `${i + 1}  ${r.name}`, value: r[tm], color: G.g, note: tpTotal > 0 ? pct1(r[tm] / tpTotal) : '' }))} lw={tpLevel === 'sku' ? 190 : 230} fmtVal={fvM(tm)} /></div>
+          {(tpRows.length > tpShown.length || tpAll) && <div className="iv-more iv-foot"><span>{tpAll ? `All ${fmtInt(tpRows.length)} shown` : `Top ${tpShown.length} of ${fmtInt(tpRows.length)}`}</span><button type="button" className="iv-lk" onClick={() => setTpAll(a => !a)}>{tpAll ? `Show top ${Math.max(top, fit)}` : 'Show all'}</button></div>}
         </Card>
-        <Card title="Biggest movers" sub={`${lvlName} · ${mm === 'qty' ? `${R.movers.floorUnits}+ units` : 'revenue'}`}
+        <Card className="iv-mv" title="Biggest movers" sub={`${lvlName} · ${mm === 'qty' ? `${R.movers.floorUnits}+ units` : 'revenue'}`}
           ctl={<ExportMenu title="Export" items={[{ label: 'Movers (CSV)', onClick: () => exportCsv('drastic_movers.csv', [{ label: lvlName, get: label }, { label: 'Category', key: 'category' }, { label: 'Last', key: 'lastVal' }, { label: 'Compare', key: 'compareVal' }, { label: '% Change', key: 'pctChange' }], mvSearched) }]} />}>
           {toolbar}
           <div className="iv-tscr">
@@ -241,6 +257,7 @@ export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilt
         <ExportMenu title="Export · Sales" items={exportItems} />
       </TabControls>
 
+      <div className="iv-wrap">
       <Card className="iv-head">
         <div className="iv-hero">
           <div>
@@ -259,7 +276,6 @@ export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilt
             delta={sum.exactFillRate != null ? <span className={`iv-delta ${sum.exactFillRate >= R.fill.target ? 'good' : 'bad'}`}>{sum.exactFillRate >= R.fill.target ? 'on target' : `target ${Math.round(R.fill.target * 100)}%`}</span> : null}
             sub={fsQ?.hasStock && fsQ.total > 0 ? `${Math.round(fsQ.ready / fsQ.total * 100)}% avoidable from nearest WH` : 'nearest-warehouse units ÷ all units'} />
           <Tile label="Momentum" info="Units on the last day vs the first day of the range." value={sum.momentumPct != null ? `${sum.momentumPct > 0 ? '+' : sum.momentumPct < 0 ? '−' : ''}${Math.abs(Math.round(sum.momentumPct))}%` : '—'}
-            delta={sum.momentumPct != null ? <span className={`iv-delta ${sum.momentumPct >= 0 ? 'good' : 'bad'}`}>{sum.momentumPct >= 0 ? '▲' : '▼'}</span> : null}
             sub={firstD && lastD ? `first vs last day ${fmtUnitsShort(firstD.qty)} → ${fmtUnitsShort(lastD.qty)}` : 'first vs last day'} />
           <Tile label="Top channel" info="The channel with the largest share (revenue when available, else units)." value={topCh ? topCh.channel : '—'} sub={topCh && chTot > 0 ? `${pct1((revenueAvailable ? topCh.rev : topCh.qty) / chTot)} · ${revenueAvailable ? fmtRupee(topCh.rev) : `${fmtInt(topCh.qty)} units`}` : ''} />
         </div>
@@ -280,6 +296,7 @@ export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilt
       <MatrixCard M={matrix} revenueAvailable={revenueAvailable} dates={dateFilters} setFilters={setFilters} filters={filters} data={data} exportMatrix={exportMatrix} />
 
       <section className="iv-card iv-dst"><span><b>Sales</b>{dsc}{lastSalesDate ? ` · to ${fmtDay(lastSalesDate)}` : ''}</span>{snapText && <span><b>Stock check</b>Health snapshot {snapText}</span>}{prev && <span><b>Compare</b>{rangeLabel(prev.range?.start, prev.range?.end)}, same number of days</span>}</section>
+      </div>
     </>
   )
 }

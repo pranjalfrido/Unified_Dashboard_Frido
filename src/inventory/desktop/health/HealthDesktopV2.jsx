@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, Seg, Tile, Group, SplitBox, Stands, ExportMenu, Chips, Info } from '../shared/ivKit.jsx'
 import { TabControls } from '../frame/InventoryFrameV2.jsx'
 import { IV_STATUS, IV_STATUS_ORDER, statusColor, allocClass, fmtInt, fmtUnitsShort, fmtIstTime } from '../shared/ivFormat.js'
-import { healthLines } from './healthInsights.js'
+import { healthLines, STOCKED } from './healthInsights.js'
 import { useOosData, stockedSkus, oosSummary } from '../../oosData.js'
 import OosLossView from '../../OosLossView.jsx'
 
@@ -11,6 +11,7 @@ import OosLossView from '../../OosLossView.jsx'
 const SORT_KEYS = ['category', 'subCategory', 'sku', 'rtdInvt', 'rawInvt', 'rawBlockedInvt', 'totalInvt', 'avgSale', 'doi', 'stockStatus', 'websiteStatus']
 const SHORT = { category: 'Category', subCategory: 'Sub-category', sku: 'Product ID', rtdInvt: 'RTD', rawInvt: 'RAW', rawBlockedInvt: 'Blocked', totalInvt: 'Total', avgSale: 'Avg sale', doi: 'DOI', stockStatus: 'Status', websiteStatus: 'Website' }
 const doiBand = d => (d == null ? '' : d <= 2 ? 'Critical' : d <= 15 ? 'Low' : d <= 45 ? 'Sufficient' : 'Excess')
+const dd = v => (v === '—' || v == null || v === '' ? '—' : `${v}d`)
 const BAD = new Set(['Out of Stock', 'Critical'])
 
 function StatusLabel({ s }) { return <span className="iv-st"><i className="iv-dot" style={{ background: statusColor(s) }} />{s}</span> }
@@ -115,6 +116,7 @@ function DetailCard({ m }) {
   const baseOrder = DEFAULT_COL_ORDER.filter(k => SORT_KEYS.includes(k))
   const [order, setOrder] = useState(baseOrder)
   const [dragKey, setDragKey] = useState(null)
+  const [wOver, setWOver] = useState({}) // widths set by dragging a header edge (weights: the table still fills its card)
   const moveCol = (from, to) => { if (!from || !to || from === to) return; setOrder(o => { const n = o.filter(k => k !== from); n.splice(n.indexOf(to), 0, from); return n }) }
   const cols = order.filter(k => !hidden.has(k))
   const labels = Object.fromEntries(order.map(k => [k, COLUMN_DEFS[k]?.label || SHORT[k]]))
@@ -175,7 +177,8 @@ function DetailCard({ m }) {
   const wS = Math.min(win.s, detailSkus.length), wE = Math.min(Math.max(win.e, wS), detailSkus.length)
   const topH = wS * 34 + (exIdx >= 0 && exIdx < wS ? exExtra : 0)
   const botH = (detailSkus.length - wE) * 34 + (exIdx >= wE ? exExtra : 0)
-  const WID = { category: 9, subCategory: 16, sku: 15, rtdInvt: 7, rawInvt: 7, rawBlockedInvt: 7, totalInvt: 8, avgSale: 8, doi: 6, stockStatus: 9, websiteStatus: 8 }
+  const WID0 = { category: 9, subCategory: 15, sku: 15, rtdInvt: 7, rawInvt: 7, rawBlockedInvt: 7, totalInvt: 8, avgSale: 8, doi: 6, stockStatus: 9, websiteStatus: 10 }
+  const WID = { ...WID0, ...wOver }
   const widSum = cols.reduce((a, k) => a + (WID[k] || 8), 0) || 1
   const cell = (s, k) => {
     switch (k) {
@@ -187,7 +190,7 @@ function DetailCard({ m }) {
       case 'rawBlockedInvt': return fmtInt(s.rawBlockedInvt)
       case 'totalInvt': return <b>{fmtInt(s.totalInvt)}</b>
       case 'avgSale': return fmtInt(s.avgSale)
-      case 'doi': return <b>{fmtDays(s.doi)}d</b>
+      case 'doi': return <b>{dd(fmtDays(s.doi))}</b>
       case 'stockStatus': return <StatusLabel s={s.stockStatus} />
       case 'websiteStatus': return <WebChip status={s.websiteStatus} stock={s.stockStatus} />
       default: return null
@@ -201,7 +204,7 @@ function DetailCard({ m }) {
     if (k === 'rawBlockedInvt') return fmtInt(tableTotals.rawBlockedInvt)
     if (k === 'totalInvt') return fmtInt(tableTotals.totalInvt)
     if (k === 'avgSale') return fmtInt(tableTotals.avgSale)
-    if (k === 'doi') return `${fmtDays(tableTotals.doi)}d`
+    if (k === 'doi') return dd(fmtDays(tableTotals.doi))
     return null
   }
   const isNum = k => ['rtdInvt', 'rawInvt', 'rawBlockedInvt', 'totalInvt', 'avgSale', 'doi'].includes(k)
@@ -214,14 +217,20 @@ function DetailCard({ m }) {
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px' }}>
         <Seg label="Stock status" value={stValue} options={stOptions} onChange={v => setFilters(f => ({ ...f, stockStatus: v === '__all' ? [] : [v] }))} />
         {rtdOpts.length > 0 && <Seg label="RTD level" value={rtdValue} options={[['__all', 'RTD level: all'], ...rtdOpts.map(o => [o, o])]} onChange={v => setFilters(f => ({ ...f, rtdLevel: v === '__all' ? [] : [v] }))} />}
-        <ColumnsMenu order={order} hidden={hidden} toggle={toggleCol} reset={() => { setHidden(new Set()); setOrder(baseOrder) }} labels={labels} />
+        <ColumnsMenu order={order} hidden={hidden} toggle={toggleCol} reset={() => { setHidden(new Set()); setOrder(baseOrder); setWOver({}) }} labels={labels} />
       </div>
       <table className="iv-tbl iv-dtl" ref={tblRef}>
         <colgroup>{cols.map(k => <col key={k} style={{ width: `${(WID[k] || 8) / widSum * 100}%` }} />)}</colgroup>
         <thead>
           <tr>{cols.map(k => {
             const on = sort.key === k
-            return <th key={k} className={isNum(k) ? 'r' : ''} draggable onDragStart={e => { setDragKey(k); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k) }} onDragOver={e => { if (dragKey) e.preventDefault() }} onDrop={e => { e.preventDefault(); moveCol(dragKey, k); setDragKey(null) }} onDragEnd={() => setDragKey(null)} title={`${labels[k]} — click to sort, drag to reorder`} aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} onClick={() => onSort(k)} style={{ cursor: 'pointer' }}>{SHORT[k]}{on ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>
+            return <th key={k} className={isNum(k) ? 'r' : ''} draggable onDragStart={e => { setDragKey(k); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k) }} onDragOver={e => { if (dragKey) e.preventDefault() }} onDrop={e => { e.preventDefault(); moveCol(dragKey, k); setDragKey(null) }} onDragEnd={() => setDragKey(null)} title={`${labels[k]} — click to sort, drag to reorder`} aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} onClick={() => onSort(k)} style={{ cursor: 'pointer' }}>{SHORT[k]}{on ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}<span className="iv-rsz" draggable={false} role="separator" aria-label={`Resize ${labels[k]} column`} onClick={e => e.stopPropagation()} onMouseDown={e => {
+              e.preventDefault(); e.stopPropagation()
+              const x0 = e.clientX, w0 = WID[k] || 8, perPx = widSum / ((tblRef.current && tblRef.current.offsetWidth) || 1000)
+              const mv = ev => setWOver(o => ({ ...o, [k]: Math.max(3, w0 + (ev.clientX - x0) * perPx) }))
+              const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up) }
+              window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up)
+            }} /></th>
           })}</tr>
         </thead>
         <tbody>
@@ -243,7 +252,7 @@ function DetailCard({ m }) {
                     else if (k === 'rawBlockedInvt') v = fmtInt(l.rawBlockedInvt)
                     else if (k === 'totalInvt') v = <b>{fmtInt(l.totalInvt)}</b>
                     else if (k === 'avgSale') v = fmtInt(l.avgSale)
-                    else if (k === 'doi') v = <b>{fmtDays(l.doi)}d</b>
+                    else if (k === 'doi') v = <b>{dd(fmtDays(l.doi))}</b>
                     else if (k === 'stockStatus') v = <StatusLabel s={l.stockStatus} />
                     return <td key={k} className={isNum(k) ? 'r' : ''}>{v}</td>
                   })}</tr>
@@ -265,7 +274,7 @@ function WebsiteVsWarehouse({ skus, exportCsv }) {
   const [all1, setAll1] = useState(false)
   const [all2, setAll2] = useState(false)
   const liveBad = useMemo(() => skus.filter(s => s.websiteStatus === 'Live' && BAD.has(s.stockStatus)).sort((a, b) => (b.avgSale || 0) - (a.avgSale || 0)), [skus])
-  const outStock = useMemo(() => skus.filter(s => s.websiteStatus === 'Stock Out' && (s.totalInvt || 0) > 0 && !BAD.has(s.stockStatus)).sort((a, b) => (b.rtdInvt || 0) - (a.rtdInvt || 0)), [skus])
+  const outStock = useMemo(() => skus.filter(s => s.websiteStatus === 'Stock Out' && STOCKED.has(s.stockStatus)).sort((a, b) => (b.rtdInvt || 0) - (a.rtdInvt || 0)), [skus])
   const cols = [{ label: 'Product ID', key: 'sku' }, { label: 'Sub-category', key: 'subCategory' }, { label: 'Stock status', key: 'stockStatus' }, { label: 'RTD', key: 'rtdInvt' }, { label: 'Total', key: 'totalInvt' }, { label: 'Avg sale', key: 'avgSale' }, { label: 'Website', key: 'websiteStatus' }]
   const list = (rows, all, setAll, title, sub, file, third) => (
     <div className="iv-wlist">
@@ -300,14 +309,28 @@ export default function HealthDesktopV2({ m }) {
   const [oosEver, setOosEver] = useState(false)
   const openOos = () => { setOosEver(true); setOosOpen(true) }
   const oosMounted = oosEver || oosOpen // mounted on first open, then kept (hidden) so the view keeps its state
-  const oos = useOosData(active)
+  // The OOS file is only needed for the last "What stands out" line and the OOS view: ask for it after Health's first paint (idle), not in the critical path.
+  const [idle, setIdle] = useState(false)
+  useEffect(() => {
+    if (!active || idle) return
+    const go = () => setIdle(true)
+    if (typeof window.requestIdleCallback === 'function') { const h = window.requestIdleCallback(go, { timeout: 1500 }); return () => window.cancelIdleCallback(h) }
+    const t = setTimeout(go, 600); return () => clearTimeout(t)
+  }, [active, idle])
+  const oos = useOosData(active && (idle || oosMounted))
   const oosRows = useMemo(() => stockedSkus(oos.data), [oos.data])
   const oosSum = useMemo(() => (oosRows.length ? oosSummary(oosRows) : null), [oosRows])
   const sum = data.summary
   const rtdCover = sum.totalAvgSale > 0 ? regularSummary.rtdInvt / sum.totalAvgSale : null
   const win = filters.avgSaleWindowDays || 7
   const filterCount = Object.entries(filters).reduce((a, [k, v]) => a + (k === 'avgSaleWindowDays' ? 0 : Array.isArray(v) ? v.length : v ? 1 : 0), 0)
-  const lines = useMemo(() => healthLines({ locations: whLocations, skus: regularSkus, dead: m.filteredDead, oosSummary: oosSum }), [whLocations, regularSkus, m.filteredDead, oosSum])
+  // Website vs warehouse ignores the Status filter (it is about the website's status vs the warehouse's own): with a Status filter on, take the unfiltered feed, still narrowed by category / sub-category / product.
+  const webSkus = useMemo(() => {
+    if (!filters.stockStatus?.length || !m.rawSkus) return regularSkus
+    const has = (a, v) => !a?.length || a.includes(v)
+    return m.rawSkus.filter(r => has(filters.category, r.category) && has(filters.subCategory, r.subCategory) && has(filters.productId, r.sku))
+  }, [filters.stockStatus, filters.category, filters.subCategory, filters.productId, m.rawSkus, regularSkus])
+  const lines = useMemo(() => healthLines({ locations: whLocations, skus: webSkus, dead: m.filteredDead, oosSummary: oosSum }), [whLocations, webSkus, m.filteredDead, oosSum])
   const snap = asOf ? fmtIstTime(asOf) : ''
   const ex = m.exportRows
   return (
@@ -360,7 +383,7 @@ export default function HealthDesktopV2({ m }) {
         {!showDetailOnly && <WarehouseCards locations={whLocations} filters={filters} />}
         {!showDetailOnly && <Stands lines={lines} sub={snap ? `Snapshot ${snap}` : undefined} onLink={openOos} />}
 
-        {!showDetailOnly && <WebsiteVsWarehouse skus={regularSkus} exportCsv={m.exportCsv} />}
+        {!showDetailOnly && <WebsiteVsWarehouse skus={webSkus} exportCsv={m.exportCsv} />}
 
         <DetailCard m={m} />
 

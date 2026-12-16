@@ -4,6 +4,8 @@ import { HEALTH_RULES as R, HEALTH_TEXT as T, INV_COMMON, makeDedupe, fill, even
 import { fmtInt, fmtRupee } from '../shared/ivFormat.js'
 
 const BAD = new Set(['Out of Stock', 'Critical'])
+// "Stock out" on the website while the warehouse itself is Sufficient or Excess.
+export const STOCKED = new Set(['Sufficient', 'Excess'])
 
 export function healthLines({ locations = [], skus = [], dead = [], oosRows = null, oosSummary = null }) {
   const out = []
@@ -34,7 +36,7 @@ export function healthLines({ locations = [], skus = [], dead = [], oosRows = nu
     const top = [...liveBad].sort((a, b) => (b.avgSale || 0) - (a.avgSale || 0))[0]
     out.push({ id: 'web-crit', key: 'web-crit', tone: 'bad', w: 5, text: fill(T.webCrit, { n: fmtInt(liveBad.length), top: top ? ` (largest seller ${top.sku})` : '' }) + ' See Website vs warehouse below.' })
   }
-  const stockOutWithStock = skus.filter(s => s.websiteStatus === 'Stock Out' && (s.totalInvt || 0) > 0 && !BAD.has(s.stockStatus))
+  const stockOutWithStock = skus.filter(s => s.websiteStatus === 'Stock Out' && STOCKED.has(s.stockStatus))
   if (stockOutWithStock.length) out.push({ id: 'web-out', key: 'web-out', tone: 'watch', w: 4, text: fill(T.webOut, { n: fmtInt(stockOutWithStock.length) }) })
   // Out-of-stock loss (from the OOS file the OOS view uses; hidden until it has loaded).
   if (oosSummary && oosSummary.skus > 0) {

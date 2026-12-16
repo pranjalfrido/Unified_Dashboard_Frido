@@ -27,7 +27,7 @@ export const SALES_INSIGHT_RULES = {
     momentum: 'Momentum is **{pct}**: from {first} units on {firstDay} to {last} on {lastDay}{peak}.',
     momentumPeak: ', after a {peak} peak on {peakDay}',
     riser: '**{name}** jumped from {before} to {now} units a day{pct}{next}.',
-    channel: '**{name}** is {pct} of units; {others}.',
+    channel: '**{name}** is {pct} of units{revPct}; next by units: {others}.',
   },
   chipText: {
     swap: { label: 'Swap', text: '{a} region got {ab} units from {b} while {b} region got {ba} from {a}' },

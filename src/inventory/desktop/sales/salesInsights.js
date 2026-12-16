@@ -70,7 +70,7 @@ export function buildSalesStands({ fd, fs, swap, lists, risers, snapAsOf }) {
   const chTotal = ch.reduce((s, c) => s + c.qty, 0)
   if (ch.length >= 2 && chTotal >= R.channel.minUnits && ch[0].qty / chTotal >= R.channel.topShare) {
     out.push({ id: 'channel', tone: 'watch', topic: ['channel-top', 'channel-next'], weight: R.priority.channel,
-      text: fillText(T.channel, { name: ch[0].channel, pct: pct1(ch[0].qty / chTotal), others: ch.slice(1, 3).map(c => `${c.channel} ${pct1(c.qty / chTotal)}`).join(', ') }) })
+      text: fillText(T.channel, { name: ch[0].channel, pct: pct1(ch[0].qty / chTotal), revPct: ((rt) => (rt > 0 && ch[0].rev > 0 ? ` (${pct1(ch[0].rev / rt)} of revenue)` : ''))(ch.reduce((x, c) => x + (c.rev || 0), 0)), others: ch.slice(1, 3).map(c => `${c.channel} ${pct1(c.qty / chTotal)}`).join(', ') }) })
   }
 
   return evenLines(out, R.maxLines)

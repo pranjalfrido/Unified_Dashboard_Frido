@@ -26,3 +26,13 @@ describe('Inventory insight config', () => {
     expect(n % 2).toBe(0); expect(n).toBeGreaterThan(0)
   })
 })
+
+import { healthLines } from './health/healthInsights.js'
+describe('Website "Stock out" with stock', () => {
+  it('counts only SKUs the warehouse holds as Sufficient or Excess', () => {
+    const mk = (stockStatus, websiteStatus = 'Stock Out') => ({ sku: stockStatus, stockStatus, websiteStatus, totalInvt: 50 })
+    const skus = [mk('Sufficient'), mk('Excess'), mk('Low'), mk('Critical'), mk('No Demand'), mk('Dead / No Sale'), mk('Out of Stock'), mk('Sufficient', 'Live'), mk('Critical', 'Live')]
+    const l = healthLines({ locations: [], skus, dead: [] }).find(x => x.id === 'web-out')
+    expect(l?.text).toContain('**2** SKUs')
+  })
+})

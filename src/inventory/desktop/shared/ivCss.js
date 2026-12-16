@@ -70,7 +70,7 @@ export const IV_CSS = `
 .iv-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch}
 .iv-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
 .iv-g2>.iv-card,.iv-g3>.iv-card{margin:0}
-.iv-foot{margin-top:auto}
+.iv-foot{margin-top:auto}.iv-g2.iv-eq{align-items:start}.iv-tpb{flex:1 1 auto}
 .iv-chart{margin-top:auto;width:100%}
 .iv-co{display:flex;flex-wrap:wrap;gap:4px 18px;margin:-2px 0 10px;font-size:12px;color:#3f4944}.iv-cl em{font-style:normal;font-weight:700;margin-right:6px}.iv-cl.bad em{color:var(--bad)}.iv-cl.good em{color:#2f7a55}.iv-cl.watch em{color:#5d6762}
 .iv-call{font-size:12px;color:#3f4944;margin:-4px 0 8px;line-height:1.4}.iv-call b{color:var(--g)}.iv-call.bad b{color:var(--bad)}
@@ -128,7 +128,8 @@ export const IV_CSS = `
 .iv-dtl th{overflow:hidden;text-overflow:ellipsis}
 .iv-dtl thead th{position:sticky;top:55px;z-index:3;cursor:pointer;user-select:none}
 .iv-dtl tbody td{height:34px;max-width:260px;overflow:hidden;text-overflow:ellipsis}
-.iv-oosdt th{white-space:nowrap}.iv-oosdt tbody td{max-width:none;height:auto;padding-top:7px;padding-bottom:7px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.iv-oosdt th{white-space:nowrap}.iv-oosdt tbody td{max-width:none;height:auto;padding:7px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.iv-oosdt th{padding:0 8px;font-size:11.5px}.iv-oosdt tbody td{padding-left:8px;padding-right:8px}.iv-oosdt td .iv-note{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iv-rsz{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize}.iv-rsz:hover{background:rgba(31,90,61,.25)}
 .iv-dtl tr.row{cursor:pointer}.iv-dtl tr.row:hover td{background:#f7faf8}
 .iv-dtl tr.loc td{background:#fafcfb;height:30px;font-size:12px;color:#3f4944}
 .iv-dtl tfoot td{position:sticky;bottom:0;z-index:2;background:#eef4f0;font-weight:700;border-top:2px solid var(--g);height:38px}
@@ -158,7 +159,7 @@ export const IV_CSS = `
 .iv-whc{border:1px solid #e3e9e5;border-radius:14px;padding:12px 13px;display:flex;flex-direction:column;gap:7px;min-width:0;background:#fff}
 .iv-whc .h{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px;font-weight:700}
 .iv-whc .u{font-size:21px;font-weight:720;letter-spacing:-.4px}
-.iv-whc .r{display:flex;justify-content:space-between;font-size:11.5px;color:#5d6762;gap:6px}.iv-whc .r b{color:var(--tx);font-weight:650}
+.iv-whc .r{display:flex;justify-content:space-between;flex-wrap:wrap;font-size:11.5px;color:#5d6762;gap:2px 6px}.iv-whc .r span,.iv-whc .r b,.iv-whc .u{white-space:nowrap}.iv-whc .r b{color:var(--tx);font-weight:650}
 .iv-whc .r b.red{color:var(--bad)}
 .iv-bar2{display:flex;height:7px;border-radius:4px;overflow:hidden;background:#eef2ef}.iv-bar2 i{display:block;height:100%}
 .iv-band{position:relative;height:7px;border-radius:4px;background:#eef2ef}.iv-band .z{position:absolute;top:0;bottom:0;background:#cfe3d6;border-radius:3px}.iv-band .m{position:absolute;top:-2px;width:3px;height:11px;border-radius:2px;background:var(--g)}

@@ -122,6 +122,7 @@ export default function OosLossView({ onBack, lastSalesDate, v2 = false, active 
     const v2cell = (r, c) => {
       if (c.key === 'sku') return <div style={{ minWidth: 0 }}><b>{r.sku}</b><div className="iv-note" title={r.name || ''} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }}>{r.subCategory && r.subCategory !== 'Uncategorized' ? r.subCategory : '—'}</div></div>
       if (c.key === 'daysOos') return <b style={{ color: r.daysOos >= 30 ? '#b5483b' : r.daysOos >= 7 ? '#c9826f' : undefined }}>{r.neverInStock ? '180+' : r.daysOos}</b>
+      if (c.key === 'windowDays') return <div style={{ lineHeight: 1.2 }}><div style={{ whiteSpace: 'nowrap' }}>{r.windowDays ? `${dt(r.windowStart)} – ${dt(r.windowEnd)} · ${r.windowDays} d` : 'no in-stock run'}</div><div className="iv-note" style={{ whiteSpace: 'nowrap' }}>{r.basis.startsWith('Longest') ? `${fmtInt(r.windowUnits)} units sold` : r.basis}</div></div>
       return cell(r, c)
     }
     return <OosDesktopV2 o={{ data, rows, kpi, byCat, byAge, cats, setCats, age, setAge, search, setSearch, sort, onSort, categories, COLS, TIPS, cell: v2cell, exportCols, exportCsv, active }} />
