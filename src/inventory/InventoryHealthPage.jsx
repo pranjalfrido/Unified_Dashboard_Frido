@@ -6,6 +6,7 @@ import {
 } from './theme.jsx'
 import OosLossView from './OosLossView.jsx'
 import InventoryCostTable from './InventoryCostTable.jsx'
+import HealthDesktopV2 from './desktop/health/HealthDesktopV2.jsx'
 
 // CSV columns, shared by the desktop Export buttons and the mobile "⋯" menu.
 const DETAIL_EXPORT_COLS = [
@@ -987,7 +988,7 @@ function InvFilterPopover({ filters, setFilters, data, sidebarTop, isMobile, set
   )
 }
 
-const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, filters, setFilters, sidebarTop, sidebarOpen, setSidebarOpen, asOf, lastSalesDate, allowedTabs, invMobile = false, onMenu }) {
+const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, filters, setFilters, sidebarTop, sidebarOpen, setSidebarOpen, asOf, lastSalesDate, allowedTabs, invMobile = false, onMenu, v2 = null }) {
   const isMobile = useIsMobile()
   const [search, setSearch] = useState('')
   const searchDebounceRef = useRef(null)
@@ -1312,6 +1313,20 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
     )
   }
 
+  // New desktop layout (admin "Use new layout"): same derived values, laid out by HealthDesktopV2. The old render below is untouched.
+  if (v2) {
+    const costNode = (allowedTabs == null || allowedTabs.includes('inventory:cost')) ? <InventoryCostTable v2 skus={detailSkus} isAdmin={allowedTabs == null} slowSkus={slowSkuSet} deadSkus={deadSkuSet} /> : null
+    return (
+      <HealthDesktopV2 m={{
+        data, filters, setFilters, v2: { open: v2.oosOpen, setOpen: v2.setOosOpen, active: v2.active }, regularSummary, whLocations: facilityScopedLocations || data.locations, regularSkus,
+        asOf, lastSalesDate, showDetailOnly, FilterPanel: FilterSidebar, detailSkus, tableTotals, sort, onSort, expandedSku, toggleExpandedSku, regularLocations, COLUMN_DEFS, DEFAULT_COL_ORDER, fmtDays,
+        handleSearchChange, exportCsv, DETAIL_EXPORT_COLS, PIVOT_EXPORT_COLS, AGEING_EXPORT_COLS,
+        exportRows: { detail: inventoryDetailExportRows, pivot: pivotExportRows, slow: slowMovingExportRows, dead: deadStockExportRows },
+        costNode, pivotSearch, setPivotSearch, filteredPivot, PivotTable, SubCatStockTable, slowSearch, setSlowSearch, deadSearch, setDeadSearch, filteredSlow: filteredSlowMoving, filteredDead: filteredDeadStock,
+      }} />
+    )
+  }
+
   // The collapse-toggle button used to sit in normal document flow right after the fixed
   // sidebar, assuming it would land flush against the sidebar's edge — but a position:fixed
   // sibling doesn't participate in flow at all, so this button's actual position depended on
@@ -1587,14 +1602,14 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
   )
 })
 
-export default function InventoryHealthPage({ data, filters, setFilters, sidebarTop, asOf, lastSalesDate, allowedTabs, invMobile, onMenu }) {
+export default function InventoryHealthPage({ data, filters, setFilters, sidebarTop, asOf, lastSalesDate, allowedTabs, invMobile, onMenu, v2 = null }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   if (!data) return null
   return (
     <InventoryHealthInner
       data={data} filters={filters} setFilters={setFilters}
       sidebarTop={sidebarTop} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen}
-      asOf={asOf} lastSalesDate={lastSalesDate} allowedTabs={allowedTabs} invMobile={invMobile} onMenu={onMenu}
+      asOf={asOf} lastSalesDate={lastSalesDate} allowedTabs={allowedTabs} invMobile={invMobile} onMenu={onMenu} v2={v2}
     />
   )
 }

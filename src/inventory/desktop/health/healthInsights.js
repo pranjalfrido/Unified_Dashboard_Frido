@@ -1,0 +1,45 @@
+// "What stands out" on Inventory Health: every line is computed from the loaded Health feed (and the OOS file when it is loaded) by the
+// rules and wording in src/inventory/inventoryInsightRules.js. Nothing is hand-written; a line hides when its data is missing.
+import { HEALTH_RULES as R, HEALTH_TEXT as T, INV_COMMON, makeDedupe, fill, evenLines } from '../../inventoryInsightRules.js'
+import { fmtInt, fmtRupee } from '../shared/ivFormat.js'
+
+const BAD = new Set(['Out of Stock', 'Critical'])
+
+export function healthLines({ locations = [], skus = [], dead = [], oosRows = null, oosSummary = null }) {
+  const out = []
+  // Warehouses in Excess and the highest cover.
+  const shown = locations.filter(l => l.totalInvt > 0)
+  const excess = shown.filter(l => l.stockStatus === 'Excess')
+  if (excess.length >= R.excessWatchLocations && shown.length) {
+    const top = [...shown].filter(l => l.doi != null).sort((a, b) => b.doi - a.doi)[0]
+    if (top) out.push({ id: 'excess', key: 'wh-excess', tone: 'watch', w: 3, text: fill(T.excess, { n: excess.length, m: shown.length, top: top.location, doi: fmtInt(top.doi) }) })
+  }
+  // Allocation outliers (shipped ÷ demand).
+  const lo = shown.filter(l => l.allocationPct != null && l.allocationPct < R.allocLow)
+  const hi = shown.filter(l => l.allocationPct != null && l.allocationPct > R.allocHigh)
+  if (lo.length || hi.length) {
+    const part = (arr, word) => arr.length ? `${arr.map(l => `${l.location} (**${Math.round(l.allocationPct)}%**)`).join(', ')} ${word}` : ''
+    const text = [part(hi, 'ship more than the orders placed near them'), part(lo, 'ship less than the orders placed near them')].filter(Boolean).join('; ')
+    out.push({ id: 'alloc', key: 'wh-alloc', tone: lo.length ? 'bad' : 'watch', w: 4, text: `${text}. The healthy band is 90–110%.` })
+  }
+  // Dead stock: top sub-categories by units.
+  const deadTop = [...dead].sort((a, b) => (b.totalInvt || 0) - (a.totalInvt || 0)).slice(0, R.deadTopN)
+  const deadUnits = deadTop.reduce((s, r) => s + (r.totalInvt || 0), 0)
+  if (deadTop.length && deadUnits >= INV_COMMON.minUnits) {
+    out.push({ id: 'dead', key: 'dead', tone: 'watch', w: 2, text: fill(T.dead, { names: deadTop.map(r => r.subCategory).join(', '), units: fmtInt(deadUnits), n: deadTop.length }) })
+  }
+  // Website vs warehouse.
+  const liveBad = skus.filter(s => s.websiteStatus === 'Live' && BAD.has(s.stockStatus))
+  if (liveBad.length) {
+    const top = [...liveBad].sort((a, b) => (b.avgSale || 0) - (a.avgSale || 0))[0]
+    out.push({ id: 'web-crit', key: 'web-crit', tone: 'bad', w: 5, text: fill(T.webCrit, { n: fmtInt(liveBad.length), top: top ? ` (largest seller ${top.sku})` : '' }) + ' See Website vs warehouse below.' })
+  }
+  const stockOutWithStock = skus.filter(s => s.websiteStatus === 'Stock Out' && (s.totalInvt || 0) > 0 && !BAD.has(s.stockStatus))
+  if (stockOutWithStock.length) out.push({ id: 'web-out', key: 'web-out', tone: 'watch', w: 4, text: fill(T.webOut, { n: fmtInt(stockOutWithStock.length) }) })
+  // Out-of-stock loss (from the OOS file the OOS view uses; hidden until it has loaded).
+  if (oosSummary && oosSummary.skus > 0) {
+    out.push({ id: 'oos', key: 'oos', tone: 'bad', w: 6, link: 'oos', text: fill(T.oos, { n: fmtInt(oosSummary.skus), loss: fmtRupee(oosSummary.loss), perDay: fmtRupee(oosSummary.daily) }) })
+  }
+  void oosRows
+  return evenLines(makeDedupe()(out), R.maxLines)
+}

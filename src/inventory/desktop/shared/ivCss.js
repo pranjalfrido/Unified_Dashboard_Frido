@@ -124,6 +124,19 @@ export const IV_CSS = `
 @media (max-width:1439px){.iv-g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* ---- Inventory-only additions (v6) ---- */
+.iv-dtl{border:0;border-radius:0;overflow:visible;table-layout:fixed;width:100%}
+.iv-dtl th{overflow:hidden;text-overflow:ellipsis}
+.iv-dtl thead th{position:sticky;top:55px;z-index:3;cursor:pointer;user-select:none}
+.iv-dtl tbody td{height:34px;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.iv-dtl tr.row{cursor:pointer}.iv-dtl tr.row:hover td{background:#f7faf8}
+.iv-dtl tr.loc td{background:#fafcfb;height:30px;font-size:12px;color:#3f4944}
+.iv-dtl tfoot td{position:sticky;bottom:0;z-index:2;background:#eef4f0;font-weight:700;border-top:2px solid var(--g);height:38px}
+.iv-chev{display:inline-block;width:14px;color:#8a948f;transition:transform .15s}.iv-chev.open{transform:rotate(90deg)}
+.iv-wlist{min-width:0;display:flex;flex-direction:column}
+.iv-wl-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;font-size:13px}
+.iv-wl-f{display:flex;justify-content:space-between;margin-top:8px}
+.iv-link[disabled]{opacity:.4;cursor:default}
+.iv-pvt{max-width:100%}
 .iv-pills{display:flex;gap:8px}
 .iv-pill{display:inline-flex;align-items:center;height:34px;padding:0 14px;border-radius:999px;background:#fff;border:1px solid #e1e8e4;font:600 12.5px/1 inherit;color:#3f4944;white-space:nowrap;cursor:pointer;font-family:inherit}.iv-pill:hover{border-color:#b9d3c3}.iv-pill.on{background:var(--g);border-color:var(--g);color:#fff}
 .iv-tabbar{display:flex;align-items:center;gap:8px;padding:10px var(--gut,24px);background:#eef2f0;border-bottom:1px solid var(--ln);position:sticky;top:0;z-index:5;flex-wrap:wrap}

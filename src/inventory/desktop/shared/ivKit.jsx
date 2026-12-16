@@ -94,12 +94,12 @@ export function Chips({ items }) {
   return <div className="iv-co">{list.map(c => <span key={c.label} className={`iv-cl ${c.tone || 'watch'}`}><em>{c.label}</em>{c.text}</span>)}</div>
 }
 
-export function Stands({ lines, sub, title = 'What stands out' }) {
+export function Stands({ lines, sub, title = 'What stands out', onLink }) {
   if (!lines?.length) return null
   return (
     <section className="iv-card iv-stands" aria-label={title}>
       <div className="iv-ct"><div><h3>{title}</h3>{sub && <span className="s">{sub}</span>}</div></div>
-      <div className="iv-ins-g">{lines.map(l => <div key={l.id} className={`iv-ins ${l.tone === 'good' ? 'good' : l.tone === 'watch' ? 'watch' : 'bad'}`}><i /><span><Rich text={l.text} /></span></div>)}</div>
+      <div className="iv-ins-g">{lines.map(l => <div key={l.id} className={`iv-ins ${l.tone === 'good' ? 'good' : l.tone === 'watch' ? 'watch' : 'bad'}`}><i /><span><Rich text={l.text} />{l.link && onLink && <> <button type="button" className="iv-link" onClick={() => onLink(l.link)}>{l.linkText || 'Open out-of-stock loss ›'}</button></>}</span></div>)}</div>
     </section>
   )
 }

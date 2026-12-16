@@ -3,7 +3,8 @@
 // days out of stock x avg daily sale (longest in-stock run) x ASP = loss of sale opportunity.
 // Data: POST /api/inventory-oos (api/inventory-oos.js + api/data/inventory_oos.sql).
 import { useMemo, useState } from 'react'
-import { IC, fmtNum, fmtInt, GlassCard, KpiTile, SearchableMultiSelect, SortableTh, ExportButton } from './theme.jsx'
+import { IC, fmtNum, fmtInt, GlassCard, KpiTile, SearchableMultiSelect, SortableTh, ExportButton, exportCsv } from './theme.jsx'
+import OosDesktopV2 from './desktop/oos/OosDesktopV2.jsx'
 import { useOosData, stockedSkus, ageOf, oosSummary, lossByCategory, lossByAge, OOS_EXPORT_COLS } from './oosData.js'
 const inr = (n) => (n == null ? '—' : '₹' + Math.round(n).toLocaleString('en-IN'))
 const inrShort = (n) => (n == null || n === 0 ? '—' : '₹' + fmtNum(n))
@@ -39,7 +40,7 @@ const gradMain = () => `linear-gradient(90deg, ${IC.acc}, ${IC.accBorder})`    /
 
 // lastSalesDate: the Inventory Health page's latest-sales date, shown the same way as on that page;
 // the stock-history date the OOS figures use is shown under it.
-export default function OosLossView({ onBack, lastSalesDate }) {
+export default function OosLossView({ onBack, lastSalesDate, v2 = false, active = true }) {
   // Data + summaries are shared with the phone view (oosData.js), so both show the same numbers.
   const { data, error } = useOosData()
   const [search, setSearch] = useState('')
@@ -115,6 +116,16 @@ export default function OosLossView({ onBack, lastSalesDate }) {
   }
 
   const exportCols = OOS_EXPORT_COLS
+
+  // New desktop layout: same rows / filters / totals as below, laid out by OosDesktopV2 (cells keep today's wording and tooltips).
+  if (v2) {
+    const v2cell = (r, c) => {
+      if (c.key === 'sku') return <div style={{ minWidth: 0 }}><b>{r.sku}</b><div className="iv-note" title={r.name || ''} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }}>{r.subCategory && r.subCategory !== 'Uncategorized' ? r.subCategory : '—'}</div></div>
+      if (c.key === 'daysOos') return <b style={{ color: r.daysOos >= 30 ? '#b5483b' : r.daysOos >= 7 ? '#c9826f' : undefined }}>{r.neverInStock ? '180+' : r.daysOos}</b>
+      return cell(r, c)
+    }
+    return <OosDesktopV2 o={{ data, rows, kpi, byCat, byAge, cats, setCats, age, setAge, search, setSearch, sort, onSort, categories, COLS, TIPS, cell: v2cell, exportCols, exportCsv, active }} />
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

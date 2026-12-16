@@ -1,0 +1,387 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { Card, Seg, Tile, Group, SplitBox, Stands, ExportMenu, Chips, Info } from '../shared/ivKit.jsx'
+import { TabControls } from '../frame/InventoryFrameV2.jsx'
+import { IV_STATUS, IV_STATUS_ORDER, statusColor, allocClass, fmtInt, fmtUnitsShort, fmtIstTime } from '../shared/ivFormat.js'
+import { healthLines } from './healthInsights.js'
+import { useOosData, stockedSkus, oosSummary } from '../../oosData.js'
+import OosLossView from '../../OosLossView.jsx'
+
+// Inventory Health, new desktop layout. Every number comes from the same derived values the old page uses (passed in as `m` by
+// InventoryHealthPage.jsx): this file only lays them out. Nothing here fetches except the OOS file the OOS view already reads.
+const SORT_KEYS = ['category', 'subCategory', 'sku', 'rtdInvt', 'rawInvt', 'rawBlockedInvt', 'totalInvt', 'avgSale', 'doi', 'stockStatus', 'websiteStatus']
+const SHORT = { category: 'Category', subCategory: 'Sub-category', sku: 'Product ID', rtdInvt: 'RTD', rawInvt: 'RAW', rawBlockedInvt: 'Blocked', totalInvt: 'Total', avgSale: 'Avg sale', doi: 'DOI', stockStatus: 'Status', websiteStatus: 'Website' }
+const doiBand = d => (d == null ? '' : d <= 2 ? 'Critical' : d <= 15 ? 'Low' : d <= 45 ? 'Sufficient' : 'Excess')
+const BAD = new Set(['Out of Stock', 'Critical'])
+
+function StatusLabel({ s }) { return <span className="iv-st"><i className="iv-dot" style={{ background: statusColor(s) }} />{s}</span> }
+
+function WebChip({ status, stock }) {
+  const live = status === 'Live'
+  const red = live && BAD.has(stock)
+  const c = red ? IV_STATUS.Critical : live ? IV_STATUS.Sufficient : (BAD.has(stock) ? IV_STATUS['Dead / No Sale'] : IV_STATUS.Low)
+  return <span className="iv-st" style={{ color: red ? IV_STATUS.Critical : undefined }}><i className="iv-dot" style={{ background: c }} />{live ? 'Live' : 'Stock out'}</span>
+}
+
+function useClickAway(open, setOpen) {
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const on = e => { if (ref.current && !ref.current.contains(e.target) && !e.target.closest('[data-smsel-panel]')) setOpen(false) }
+    const key = e => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', on); document.addEventListener('keydown', key)
+    return () => { document.removeEventListener('mousedown', on); document.removeEventListener('keydown', key) }
+  }, [open, setOpen])
+  return ref
+}
+
+function FiltersButton({ count, children }) {
+  const [open, setOpen] = useState(false)
+  const ref = useClickAway(open, setOpen)
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button type="button" className="iv-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><line x1="4" y1="6" x2="20" y2="6" /><line x1="7" y1="12" x2="17" y2="12" /><line x1="10" y1="18" x2="14" y2="18" /></svg>
+        Filters{count > 0 && <b style={{ background: '#1f5a3d', color: '#fff', borderRadius: 10, fontSize: 11, padding: '1px 6px' }}>{count}</b>}
+      </button>
+      {open && <div style={{ position: 'absolute', right: 0, top: 40, zIndex: 60, background: '#fff', border: '1px solid #dfe7e2', borderRadius: 14, boxShadow: '0 14px 40px rgba(15,42,29,.16)', padding: 10, maxHeight: '75vh', overflow: 'auto' }}>{children}</div>}
+    </div>
+  )
+}
+
+function ColumnsMenu({ order, hidden, toggle, reset, labels }) {
+  const [open, setOpen] = useState(false)
+  const ref = useClickAway(open, setOpen)
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button type="button" className="iv-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}>Columns ▾</button>
+      {open && (
+        <div className="iv-menu" role="menu" style={{ right: 'auto', left: 0, minWidth: 220 }}>
+          <b>Show columns</b>
+          {order.map(k => (
+            <button key={k} type="button" role="menuitemcheckbox" aria-checked={!hidden.has(k)} onClick={() => toggle(k)}>{hidden.has(k) ? '☐' : '☑'} {labels[k]}</button>
+          ))}
+          <button type="button" onClick={reset} style={{ color: '#1f5a3d', fontWeight: 700 }}>Reset columns</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Warehouse health cards ────────────────────────────────────────────────────────────────────────────────────────────
+function WarehouseCards({ locations, filters }) {
+  const locSel = filters.location?.length ? new Set(filters.location) : null
+  const stSel = filters.stockStatus?.length ? new Set(filters.stockStatus) : null
+  const cards = locations.filter(l => (l.totalInvt > 0 || l.avgSale > 0) && (!locSel || locSel.has(l.location)) && (!stSel || stSel.has(l.stockStatus)))
+  const over = cards.filter(l => l.allocationPct != null && l.allocationPct > 110)
+  const under = cards.filter(l => l.allocationPct != null && l.allocationPct < 90)
+  const topCover = [...cards].filter(l => l.doi != null).sort((a, b) => b.doi - a.doi)[0]
+  const chips = [
+    over.length && { label: 'Over-shipping', tone: 'watch', text: over.map(l => `${l.location} ${Math.round(l.allocationPct)}%`).join(', ') },
+    under.length && { label: 'Under-served', tone: 'bad', text: under.map(l => `${l.location} ${Math.round(l.allocationPct)}%`).join(', ') },
+    topCover && { label: 'Most cover', tone: 'watch', text: `${topCover.location} ${fmtInt(topCover.doi)} days` },
+  ].filter(Boolean)
+  return (
+    <Card title="Warehouse health" sub={`${cards.length} ${cards.length === 1 ? 'location' : 'locations'}${locSel || stSel ? ' · following the Location and Status filters' : ''}`}>
+      {cards.length ? <Chips items={chips} /> : null}
+      {cards.length === 0 ? <div className="iv-note">No warehouse matches the filters.</div> : (
+        <div className="iv-wh" style={{ '--n': 7 }}>
+          {cards.map(l => {
+            const rtd = l.totalInvt > 0 ? l.rtdInvt / l.totalInvt * 100 : 0
+            const al = l.allocationPct
+            const pos = al == null ? null : Math.min(150, Math.max(0, al)) / 150 * 100
+            return (
+              <div className="iv-whc" key={l.location} style={{ borderTop: `3px solid ${statusColor(l.stockStatus)}` }}>
+                <div className="h"><span>{l.location}</span><StatusLabel s={l.stockStatus} /></div>
+                <div className="u" title={`${fmtInt(l.totalInvt)} units`}>{fmtUnitsShort(l.totalInvt)} <span className="iv-note">units</span></div>
+                <div className="r"><span>DOI</span><b className={l.doi != null && l.doi > 90 ? 'red' : ''}>{l.doi == null ? '–' : `${fmtInt(l.doi)} d`}</b></div>
+                <div className="iv-bar2" title={`RTD ${fmtInt(l.rtdInvt)} · RAW ${fmtInt(l.rawInvt)}`}><i style={{ width: `${rtd}%`, background: '#1f5a3d' }} /><i style={{ width: `${100 - rtd}%`, background: '#a8c9b3' }} /></div>
+                <div className="r"><span>RTD {fmtUnitsShort(l.rtdInvt)}</span><span>RAW {fmtUnitsShort(l.rawInvt)}</span></div>
+                <div className="r"><span>Avg sale</span><b>{fmtInt(l.avgSale)}/d</b></div>
+                <div className="r"><span>Allocation</span><b className={`iv-ar ${allocClass(al)}`}>{al == null ? '–' : `${Math.round(al)}%`}</b></div>
+                <div className="iv-band" title="Healthy band 90–110%"><span className="z" style={{ left: `${90 / 150 * 100}%`, width: `${20 / 150 * 100}%` }} />{pos != null && <span className="m" style={{ left: `calc(${pos}% - 1px)` }} />}</div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </Card>
+  )
+}
+
+// ── Inventory detail ──────────────────────────────────────────────────────────────────────────────────────────────────
+function DetailCard({ m }) {
+  const { data, filters, setFilters, regularSkus, detailSkus, tableTotals, sort, onSort, expandedSku, toggleExpandedSku, regularLocations, COLUMN_DEFS, DEFAULT_COL_ORDER, fmtDays } = m
+  const [hidden, setHidden] = useState(() => new Set())
+  const order = DEFAULT_COL_ORDER.filter(k => SORT_KEYS.includes(k))
+  const cols = order.filter(k => !hidden.has(k))
+  const labels = Object.fromEntries(order.map(k => [k, COLUMN_DEFS[k]?.label || SHORT[k]]))
+  const toggleCol = k => setHidden(h => { const n = new Set(h); if (n.has(k)) n.delete(k); else n.add(k); return n })
+  // Status counts: the same rows as the table but ignoring the Status filter itself, so each option shows what picking it would give.
+  const counts = useMemo(() => {
+    let rows = regularSkus
+    if (filters.category?.length) rows = rows.filter(r => filters.category.includes(r.category))
+    if (filters.subCategory?.length) rows = rows.filter(r => filters.subCategory.includes(r.subCategory))
+    if (filters.productId?.length) rows = rows.filter(r => filters.productId.includes(r.sku))
+    if (filters.rtdLevel?.length) rows = rows.filter(r => filters.rtdLevel.includes(r.rtdLevel))
+    if (filters.websiteStatus?.length) rows = rows.filter(r => filters.websiteStatus.includes(r.websiteStatus))
+    if (filters.location?.length) {
+      const set = new Set(filters.location)
+      rows = rows.filter(r => (Array.isArray(r.facilities) && r.facilities.length > 0)
+        ? r.facilities.some(f => f.facilityType === 'Regular' && set.has(f.location) && (f.totalInvt || 0) > 0)
+        : (r.locations || []).some(l => set.has(l.location) && (l.totalInvt || 0) > 0))
+    }
+    const c = {}
+    for (const r of rows) c[r.stockStatus] = (c[r.stockStatus] || 0) + 1
+    return { c, total: rows.length }
+  }, [regularSkus, filters.category, filters.subCategory, filters.productId, filters.rtdLevel, filters.websiteStatus, filters.location])
+  const st = filters.stockStatus || []
+  const stValue = st.length === 1 ? st[0] : '__all'
+  const stOptions = [['__all', 'All', { count: fmtInt(counts.total) }], ...IV_STATUS_ORDER.filter(s => counts.c[s]).map(s => [s, s, { dot: IV_STATUS[s], count: fmtInt(counts.c[s]) }])]
+  const rtd = filters.rtdLevel || []
+  const rtdOpts = data.filterOptions?.rtdLevels || []
+  const rtdValue = rtd.length === 1 ? rtd[0] : '__all'
+  // Rows are windowed against the page scroller: only the rows in (and just around) view are in the DOM, so the long table stays quick and
+  // has no inner scroll box. Row height is fixed (34 px); an expanded SKU adds its location rows (30 px each).
+  const tblRef = useRef(null)
+  const [win, setWin] = useState({ s: 0, e: 80 })
+  const exIdx = expandedSku == null ? -1 : detailSkus.findIndex(s => s.skuKey === expandedSku)
+  const exExtra = exIdx < 0 ? 0 : (Math.max(1, regularLocations(detailSkus[exIdx]).filter(l => l.totalInvt > 0 || l.avgSale > 0).length)) * 30
+  useEffect(() => {
+    const tbl = tblRef.current
+    if (!tbl) return undefined
+    const sc = tbl.closest('.page-scroll') || document.scrollingElement
+    let raf = 0
+    const calc = () => {
+      raf = 0
+      const body = tbl.tBodies[0]
+      if (!body) return
+      const bodyTop = body.getBoundingClientRect().top
+      const scTop = sc === document.scrollingElement ? 0 : sc.getBoundingClientRect().top
+      const h = sc === document.scrollingElement ? window.innerHeight : sc.clientHeight
+      let off = scTop - bodyTop
+      if (exIdx >= 0 && off > (exIdx + 1) * 34 + exExtra) off -= exExtra
+      const s = Math.max(0, Math.floor(off / 34) - 20)
+      const e = Math.min(detailSkus.length, Math.ceil((off + h) / 34) + 20)
+      setWin(w => (w.s === s && w.e === e ? w : { s, e }))
+    }
+    const on = () => { if (!raf) raf = requestAnimationFrame(calc) }
+    calc()
+    sc.addEventListener('scroll', on, { passive: true }); window.addEventListener('resize', on)
+    return () => { sc.removeEventListener('scroll', on); window.removeEventListener('resize', on); if (raf) cancelAnimationFrame(raf) }
+  }, [detailSkus, exIdx, exExtra])
+  const wS = Math.min(win.s, detailSkus.length), wE = Math.min(Math.max(win.e, wS), detailSkus.length)
+  const topH = wS * 34 + (exIdx >= 0 && exIdx < wS ? exExtra : 0)
+  const botH = (detailSkus.length - wE) * 34 + (exIdx >= wE ? exExtra : 0)
+  const WID = { category: 9, subCategory: 16, sku: 15, rtdInvt: 7, rawInvt: 7, rawBlockedInvt: 7, totalInvt: 8, avgSale: 8, doi: 6, stockStatus: 9, websiteStatus: 8 }
+  const widSum = cols.reduce((a, k) => a + (WID[k] || 8), 0) || 1
+  const cell = (s, k) => {
+    switch (k) {
+      case 'category': return s.category
+      case 'subCategory': return s.subCategory
+      case 'sku': return <><span className={`iv-chev${expandedSku === s.skuKey ? ' open' : ''}`}>›</span>{s.sku}</>
+      case 'rtdInvt': return fmtInt(s.rtdInvt)
+      case 'rawInvt': return fmtInt(s.rawInvt)
+      case 'rawBlockedInvt': return fmtInt(s.rawBlockedInvt)
+      case 'totalInvt': return <b>{fmtInt(s.totalInvt)}</b>
+      case 'avgSale': return fmtInt(s.avgSale)
+      case 'doi': return <b>{fmtDays(s.doi)}d</b>
+      case 'stockStatus': return <StatusLabel s={s.stockStatus} />
+      case 'websiteStatus': return <WebChip status={s.websiteStatus} stock={s.stockStatus} />
+      default: return null
+    }
+  }
+  const tot = k => {
+    if (k === 'category') return 'Total'
+    if (k === 'sku') return <span className="iv-note">{fmtInt(detailSkus.length)} SKUs</span>
+    if (k === 'rtdInvt') return fmtInt(tableTotals.rtdInvt)
+    if (k === 'rawInvt') return fmtInt(tableTotals.rawInvt)
+    if (k === 'rawBlockedInvt') return fmtInt(tableTotals.rawBlockedInvt)
+    if (k === 'totalInvt') return fmtInt(tableTotals.totalInvt)
+    if (k === 'avgSale') return fmtInt(tableTotals.avgSale)
+    if (k === 'doi') return `${fmtDays(tableTotals.doi)}d`
+    return null
+  }
+  const isNum = k => ['rtdInvt', 'rawInvt', 'rawBlockedInvt', 'totalInvt', 'avgSale', 'doi'].includes(k)
+  return (
+    <Card title="Inventory detail" sub={`${fmtInt(detailSkus.length)} of ${fmtInt(data.rawSkuCount ?? data.skus.length)} SKUs`} className="iv-detail"
+      ctl={<>
+        <input className="iv-input" placeholder="Search product, category…" aria-label="Search inventory detail" onChange={m.handleSearchChange} />
+        <ExportMenu title="Export CSV" items={[{ label: 'Inventory detail', onClick: () => m.exportCsv('inventory_detail.csv', m.DETAIL_EXPORT_COLS, m.exportRows.detail) }]} />
+      </>}>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px' }}>
+        <Seg label="Stock status" value={stValue} options={stOptions} onChange={v => setFilters(f => ({ ...f, stockStatus: v === '__all' ? [] : [v] }))} />
+        {rtdOpts.length > 0 && <Seg label="RTD level" value={rtdValue} options={[['__all', 'RTD level: all'], ...rtdOpts.map(o => [o, o])]} onChange={v => setFilters(f => ({ ...f, rtdLevel: v === '__all' ? [] : [v] }))} />}
+        <ColumnsMenu order={order} hidden={hidden} toggle={toggleCol} reset={() => setHidden(new Set())} labels={labels} />
+      </div>
+      <table className="iv-tbl iv-dtl" ref={tblRef}>
+        <colgroup>{cols.map(k => <col key={k} style={{ width: `${(WID[k] || 8) / widSum * 100}%` }} />)}</colgroup>
+        <thead>
+          <tr>{cols.map(k => {
+            const on = sort.key === k
+            return <th key={k} className={isNum(k) ? 'r' : ''} title={`${labels[k]} — click to sort`} aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} onClick={() => onSort(k)} style={{ cursor: 'pointer' }}>{SHORT[k]}{on ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>
+          })}</tr>
+        </thead>
+        <tbody>
+          {topH > 0 && <tr style={{ height: topH }} aria-hidden="true"><td colSpan={cols.length} style={{ padding: 0, border: 0, height: topH }} /></tr>}
+          {detailSkus.slice(wS, wE).map((s, rel) => {
+            const i = wS + rel
+            const open = expandedSku === s.skuKey
+            const locs = open ? regularLocations(s).filter(l => l.totalInvt > 0 || l.avgSale > 0) : null
+            return (
+              <React.Fragment key={`${s.skuKey || 'sku'}-${i}`}>
+                <tr className="row" onClick={() => toggleExpandedSku(s.skuKey)}>{cols.map(k => <td key={k} className={isNum(k) ? 'r' : ''}>{cell(s, k)}</td>)}</tr>
+                {open && locs.length === 0 && <tr className="loc"><td colSpan={cols.length} className="iv-note" style={{ paddingLeft: 34 }}>No location-level stock.</td></tr>}
+                {open && locs.map(l => (
+                  <tr className="loc" key={s.skuKey + l.location}>{cols.map(k => {
+                    let v = null
+                    if (k === 'sku') v = <span style={{ paddingLeft: 18, color: '#76807b' }}>↳ {l.location}</span>
+                    else if (k === 'rtdInvt') v = fmtInt(l.rtdInvt)
+                    else if (k === 'rawInvt') v = fmtInt(l.rawInvt)
+                    else if (k === 'rawBlockedInvt') v = fmtInt(l.rawBlockedInvt)
+                    else if (k === 'totalInvt') v = <b>{fmtInt(l.totalInvt)}</b>
+                    else if (k === 'avgSale') v = fmtInt(l.avgSale)
+                    else if (k === 'doi') v = <b>{fmtDays(l.doi)}d</b>
+                    else if (k === 'stockStatus') v = <StatusLabel s={l.stockStatus} />
+                    return <td key={k} className={isNum(k) ? 'r' : ''}>{v}</td>
+                  })}</tr>
+                ))}
+              </React.Fragment>
+            )
+          })}
+          {botH > 0 && <tr style={{ height: botH }} aria-hidden="true"><td colSpan={cols.length} style={{ padding: 0, border: 0, height: botH }} /></tr>}
+          {detailSkus.length === 0 && <tr><td colSpan={cols.length} className="iv-note" style={{ padding: 24, textAlign: 'center' }}>No SKUs match the filters.</td></tr>}
+        </tbody>
+        <tfoot><tr className="tot">{cols.map(k => <td key={k} className={isNum(k) ? 'r' : ''}>{tot(k)}</td>)}</tr></tfoot>
+      </table>
+    </Card>
+  )
+}
+
+// ── Website vs warehouse ──────────────────────────────────────────────────────────────────────────────────────────────
+function WebsiteVsWarehouse({ skus, exportCsv }) {
+  const [all1, setAll1] = useState(false)
+  const [all2, setAll2] = useState(false)
+  const liveBad = useMemo(() => skus.filter(s => s.websiteStatus === 'Live' && BAD.has(s.stockStatus)).sort((a, b) => (b.avgSale || 0) - (a.avgSale || 0)), [skus])
+  const outStock = useMemo(() => skus.filter(s => s.websiteStatus === 'Stock Out' && (s.totalInvt || 0) > 0 && !BAD.has(s.stockStatus)).sort((a, b) => (b.rtdInvt || 0) - (a.rtdInvt || 0)), [skus])
+  const cols = [{ label: 'Product ID', key: 'sku' }, { label: 'Sub-category', key: 'subCategory' }, { label: 'Stock status', key: 'stockStatus' }, { label: 'RTD', key: 'rtdInvt' }, { label: 'Total', key: 'totalInvt' }, { label: 'Avg sale', key: 'avgSale' }, { label: 'Website', key: 'websiteStatus' }]
+  const list = (rows, all, setAll, title, sub, file, third) => (
+    <div className="iv-wlist">
+      <div className="iv-wl-h"><b>{title}</b><span className="iv-note">{sub}</span></div>
+      <table className="iv-tbl">
+        <thead><tr><th>Product ID</th><th>Sub-category</th><th className="r">{third[0]}</th><th className="r">Total</th></tr></thead>
+        <tbody>
+          {(all ? rows : rows.slice(0, 5)).map(s => <tr key={s.skuKey || s.sku}><td title={s.sku} style={{ maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.sku}</td><td style={{ maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.subCategory}</td><td className="r">{fmtInt(s[third[1]])}</td><td className="r">{fmtInt(s.totalInvt)}</td></tr>)}
+          {rows.length === 0 && <tr><td colSpan={4} className="iv-note" style={{ padding: 16, textAlign: 'center' }}>None.</td></tr>}
+        </tbody>
+      </table>
+      <div className="iv-wl-f">
+        {rows.length > 5 ? <button type="button" className="iv-link" onClick={() => setAll(a => !a)}>{all ? 'Show top 5' : `View all ${fmtInt(rows.length)}`}</button> : <span />}
+        <button type="button" className="iv-link" disabled={!rows.length} onClick={() => exportCsv(file, cols, rows)}>Export CSV</button>
+      </div>
+    </div>
+  )
+  return (
+    <Card title="Website vs warehouse" sub="Where the website and the warehouse disagree">
+      <div className="iv-g2" style={{ gap: 22 }}>
+        {list(liveBad, all1, setAll1, 'Live on the website with no or critical stock', `${fmtInt(liveBad.length)} SKUs · top 5 by avg sale`, 'website_live_no_stock.csv', ['Avg sale', 'avgSale'])}
+        {list(outStock, all2, setAll2, '"Stock out" on the website with stock in the warehouse', `${fmtInt(outStock.length)} SKUs · top 5 by ready stock`, 'website_stockout_with_stock.csv', ['RTD', 'rtdInvt'])}
+      </div>
+    </Card>
+  )
+}
+
+// ── Page ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+export default function HealthDesktopV2({ m }) {
+  const { data, filters, setFilters, v2, regularSummary, whLocations, regularSkus, asOf, showDetailOnly, FilterPanel } = m
+  const { open: oosOpen, setOpen: setOosOpen, active } = v2
+  const [oosEver, setOosEver] = useState(false)
+  const openOos = () => { setOosEver(true); setOosOpen(true) }
+  const oosMounted = oosEver || oosOpen // mounted on first open, then kept (hidden) so the view keeps its state
+  const oos = useOosData(active)
+  const oosRows = useMemo(() => stockedSkus(oos.data), [oos.data])
+  const oosSum = useMemo(() => (oosRows.length ? oosSummary(oosRows) : null), [oosRows])
+  const sum = data.summary
+  const rtdCover = sum.totalAvgSale > 0 ? regularSummary.rtdInvt / sum.totalAvgSale : null
+  const win = filters.avgSaleWindowDays || 7
+  const filterCount = Object.entries(filters).reduce((a, [k, v]) => a + (k === 'avgSaleWindowDays' ? 0 : Array.isArray(v) ? v.length : v ? 1 : 0), 0)
+  const lines = useMemo(() => healthLines({ locations: whLocations, skus: regularSkus, dead: m.filteredDead, oosSummary: oosSum }), [whLocations, regularSkus, m.filteredDead, oosSum])
+  const snap = asOf ? fmtIstTime(asOf) : ''
+  const ex = m.exportRows
+  return (
+    <>
+      <TabControls active={active && !oosOpen}>
+        {!oosOpen && <>
+          <Seg label="Avg sale window" value={win} options={[[7, 'Avg sale 7d'], [15, '15d'], [30, '30d']]} onChange={v => setFilters(f => ({ ...f, avgSaleWindowDays: v }))} />
+          <button type="button" className="iv-btn" onClick={openOos} title="Out-of-stock SKUs: days out, avg daily sale, ASP and the sale lost">Out-of-stock loss ›</button>
+        </>}
+        <FiltersButton count={filterCount}><FilterPanel data={data} filters={filters} setFilters={setFilters} open popover /></FiltersButton>
+        {!oosOpen && <ExportMenu title="Export CSV" items={[
+          { label: 'Inventory detail', onClick: () => m.exportCsv('inventory_detail.csv', m.DETAIL_EXPORT_COLS, ex.detail) },
+          { label: 'Location-wise inventory', onClick: () => m.exportCsv('location_wise_inventory.csv', m.PIVOT_EXPORT_COLS, ex.pivot) },
+          { label: 'Slow moving', onClick: () => m.exportCsv('slow_moving.csv', m.AGEING_EXPORT_COLS, ex.slow) },
+          { label: 'Dead stock', onClick: () => m.exportCsv('dead_stock.csv', m.AGEING_EXPORT_COLS, ex.dead) },
+        ]} />}
+      </TabControls>
+
+      {oosMounted && (
+        <div className="iv-wrap" style={{ display: oosOpen ? 'flex' : 'none' }}>
+          <OosLossView v2 lastSalesDate={m.lastSalesDate} onBack={() => setOosOpen(false)} active={oosOpen} />
+        </div>
+      )}
+
+      <div className="iv-wrap" style={{ display: oosOpen ? 'none' : 'flex' }}>
+        {!showDetailOnly && (
+          <Card className="iv-headcard">
+            <div className="iv-hero">
+              <div>
+                <div className="iv-hl">Total inventory<Info label="About Total inventory" text={`Ready-to-dispatch + raw + blocked raw, Regular facilities (Live included), as of the snapshot${data.lastSnapshotUpdated ? ` (warehouse data last updated ${fmtIstTime(data.lastSnapshotUpdated.replace('Z', '') + '+05:30')})` : ''}. Raw SKUs are scaled by pack quantity.`} /></div>
+                <div className="iv-big">{fmtInt(regularSummary.totalInvt)} <span className="iv-note" style={{ fontSize: 14, fontWeight: 600 }}>units</span></div>
+                <div className="iv-ctx">{fmtInt(data.rawSkuCount ?? data.skus.length)} SKUs · {whLocations.filter(l => l.totalInvt > 0).length} {whLocations.filter(l => l.totalInvt > 0).length === 1 ? 'warehouse' : 'warehouses'} · Regular + Live facilities{snap ? ` · snapshot ${snap}` : ''}</div>
+              </div>
+              <SplitBox title="Stock by form" total={fmtUnitsShort(regularSummary.totalInvt)} rows={[
+                { label: 'Ready to dispatch', value: regularSummary.rtdInvt, color: '#1f5a3d', text: `${fmtUnitsShort(regularSummary.rtdInvt)} · ${regularSummary.totalInvt ? (regularSummary.rtdInvt / regularSummary.totalInvt * 100).toFixed(1) : 0}%` },
+                { label: 'Raw', value: regularSummary.rawInvt, color: '#5e9a78', text: `${fmtUnitsShort(regularSummary.rawInvt)} · ${regularSummary.totalInvt ? (regularSummary.rawInvt / regularSummary.totalInvt * 100).toFixed(1) : 0}%` },
+                { label: 'Blocked raw', value: regularSummary.rawBlockedInvt, color: '#c9826f', text: `${fmtUnitsShort(regularSummary.rawBlockedInvt)} · ${regularSummary.totalInvt ? (regularSummary.rawBlockedInvt / regularSummary.totalInvt * 100).toFixed(1) : 0}%` },
+              ]} />
+            </div>
+            <Group title="Demand and cover" n={5}>
+              <Tile label="Avg sale (B2C)" info={`Units per day over the last ${win} days (B2C orders).`} value={fmtInt(sum.avgSaleB2C)} sub="units / day" />
+              <Tile label="Total avg sale" info="B2C + B2B + PO + unmapped channels, units per day." value={fmtInt(sum.totalAvgSale)} sub="units / day" />
+              <Tile label="Days of inventory" info="Total inventory ÷ average daily sale (or order allocation, if higher)." value={fmtInt(sum.doi)} sub={`days · ${doiBand(sum.doi)}`} />
+              <Tile label="Blocked raw" info="Raw stock that is blocked (not usable yet)." value={fmtUnitsShort(regularSummary.rawBlockedInvt)} sub="units" />
+              <Tile label="Ready-to-ship cover" info="Ready-to-dispatch units ÷ total avg sale: how many days the stock that can ship today would last." value={rtdCover == null ? '–' : fmtInt(rtdCover)} sub="days · RTD ÷ total avg sale" />
+            </Group>
+          </Card>
+        )}
+
+        {!showDetailOnly && <WarehouseCards locations={whLocations} filters={filters} />}
+        {!showDetailOnly && <Stands lines={lines} sub={snap ? `Snapshot ${snap}` : undefined} onLink={openOos} />}
+
+        <DetailCard m={m} />
+
+        {!showDetailOnly && <>
+          <WebsiteVsWarehouse skus={regularSkus} exportCsv={m.exportCsv} />
+          {m.costNode}
+          <Card title="Stock and sale by location" sub="Company-wide · filters don't apply" ctl={<>
+            <input className="iv-input" placeholder="Search category / sub-category / SKU…" value={m.pivotSearch} onChange={e => m.setPivotSearch(e.target.value)} aria-label="Search the location table" />
+          </>}>
+            <div className="iv-scroll iv-pvt"><m.PivotTable pivot={m.filteredPivot} search={m.pivotSearch} facilityTypeFilter={['Regular']} /></div>
+          </Card>
+          <Card title="Slow and dead stock" sub="Company-wide · filters don't apply">
+            <div className="iv-note" style={{ margin: '-6px 0 12px' }}>Slow: no sale or more than 45 days of cover. Dead: more than 200 days of cover (or no sale and over 200 units) — dead is part of slow. Sub-categories over 50 units; spare parts left out.</div>
+            <div className="iv-g2" style={{ gap: 22 }}>
+              <div style={{ minWidth: 0 }}>
+                <div className="iv-wl-h"><b>Slow moving</b><input className="iv-input" style={{ minWidth: 150 }} placeholder="Search…" value={m.slowSearch} onChange={e => m.setSlowSearch(e.target.value)} aria-label="Search slow moving" /></div>
+                <m.SubCatStockTable rows={m.filteredSlow} emptyLabel="No slow-moving sub-categories flagged." search={m.slowSearch} />
+              </div>
+              <div id="inv-dead-stock" style={{ minWidth: 0 }}>
+                <div className="iv-wl-h"><b>Dead stock</b><input className="iv-input" style={{ minWidth: 150 }} placeholder="Search…" value={m.deadSearch} onChange={e => m.setDeadSearch(e.target.value)} aria-label="Search dead stock" /></div>
+                <m.SubCatStockTable rows={m.filteredDead} emptyLabel="No dead stock right now." search={m.deadSearch} />
+              </div>
+            </div>
+          </Card>
+        </>}
+      </div>
+    </>
+  )
+}
