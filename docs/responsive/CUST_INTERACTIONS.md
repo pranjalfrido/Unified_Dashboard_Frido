@@ -83,7 +83,7 @@ One config file (e.g. `src/customer/customerInsightRules.js`), same pattern as `
 - **Spend & discounts:** discounted share and average discount; discounted vs full price AOV and repeat; most-discounted categories; highest-AOV discount band.
 - **Support:**
   - contacts per order vs the change in contacts and in orders: when ITO rises but interactions fall, say the rise comes from fewer orders;
-  - FRT vs target and SLA drops over 10 pts;
+  - FRT vs target and SLA drops over 10 pts. Chat wording: "Chat agent first reply takes <X> against a <target> target; only <Y>% of chats are answered within 40 s." The chat target is the config value (15 min, `metricTargets.js`, the single source) and the tile sub-line reads "target 15 min". 40 s is only the SLA attainment threshold;
   - pending over 8 days and its top group;
   - calls answered and FCR when they improve.
 
@@ -108,6 +108,8 @@ One config file (e.g. `src/customer/customerInsightRules.js`), same pattern as `
 2. **Support Interactions** keep today's definition (Parent + blank, spam included). The ⓘ says it differs from the WBR "Tickets created".
 3. **Segment migration card** stays switched off; the unrendered Overview insight banner is replaced by "What stands out".
 4. **Intelligence and Support date ranges** stay separate.
+5. **Chat FRT target (16 Dec, Suraj):** keep 15 min from the config. 40 s is the SLA threshold only, never a target.
+6. **Support TTR table (16 Dec, Suraj):** keep every period. A measure switch on the card (Created · Resolved · Pending · Avg TTR) shows resolver groups as rows and all periods plus "vs prev" as columns for the chosen measure, so it fits at 1280 with no sideways scroll. Numbers are unchanged and the Export still writes the full table.
 
 ## Theme
 - **Colours:** green only — main #1f5a3d, then #2f7a55 · #5e9a78 · #a8c9b3 · #c4dccd; bad #b5483b, watch / second series #c9826f. No yellow, orange, blue or purple. A single-series chart uses one green.

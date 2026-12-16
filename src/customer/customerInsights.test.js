@@ -71,6 +71,13 @@ describe('customer support insights', () => {
     expect(chk.text).not.toMatch(/\d{4}%/)
     expect(chk.text).toContain(`${SUPPORT_INSIGHT_RULES.maxPct}%`)
   })
+  it('chat first reply: target from the config, 40 s only as the SLA share', () => {
+    const chat = { interactions: 1000, afrt_n: 300, afrt_sum: 300 * 2568, sla_40s: 4 }
+    const mk = (key, orders) => ({ key, orders: { orders }, t: ch => (ch === 'Chat' ? chat : { interactions: 1000, afrt_n: 0 }) })
+    const lines = supportStands({ data: {}, model: [mk('2026-12-04', 5000), mk('2026-12-11', 5000)], back: 1, grain: 'day', dayLoading: false })
+    const l = lines.find(x => /^Chat agent first reply/.test(x.text))
+    expect(l.text).toMatch(/takes \*\*42\.8m\*\* against a 15 min target; only \*\*1\.3%\*\* of chats are answered within 40 s\./)
+  })
   it('dedupe drops a repeated topic', () => {
     const dd = supDedupe()
     expect(dd([{ text: 'x', topic: 't' }])).toHaveLength(1)

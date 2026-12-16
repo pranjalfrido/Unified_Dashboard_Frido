@@ -15,6 +15,9 @@ export const dmShort = dm
 // A % change above the cap is a data problem, not an insight: say so without quoting the number.
 const check = subject => L('watch', `Data check: ${subject} moved by more than ${R.maxPct}% between the two periods; confirm the source figures before reading it as a trend.`)
 
+// A target in plain words ("15 min", "4 h"); a first-reply SLA threshold is only ever quoted as its own 40 s / 10 min figure.
+const tgt = s => (s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${+(s / 60).toFixed(1)} min` : `${+(s / 3600).toFixed(1)} h`)
+
 const A = p => p?.t('All')
 const SLA_ROWS = [
   ['Chat', 'sla_20s', 'within 20 s'], ['Chat', 'sla_40s', 'within 40 s'],
@@ -79,8 +82,14 @@ export function supportStands({ data, model, back, grain, dayLoading }) {
     const row = latest.t(ch), v = avg(row, 'afrt_sum', 'afrt_n')
     return { ch, t, v, n: row?.afrt_n || 0 }
   }).filter(x => x.v != null && x.n >= R.frt.minReplies && x.v > x.t).sort((a, b) => b.v / b.t - a.v / a.t).slice(0, R.frt.maxChannels)
-  if (over.length === 1) out.push(L('bad', `${over[0].ch} agent first reply takes **${dur(over[0].v)}** against a ${dur(over[0].t)} target.`, 'frt'))
-  else if (over.length > 1) out.push(L('bad', `Agent first reply is over target on ${over.length} channels: ${over.map(x => `${x.ch} **${dur(x.v)}** vs ${dur(x.t)}`).join(', ')}.`, 'frt'))
+  // Chat has its own line: its target comes from the config (single source); the 40 s figure is only the SLA threshold.
+  const chat = over.find(x => x.ch === 'Chat'), rest = over.filter(x => x.ch !== 'Chat')
+  if (chat) {
+    const y = slaShare(latest, 'Chat', 'sla_40s')
+    out.push(L('bad', `Chat agent first reply takes **${dur(chat.v)}** against a ${tgt(chat.t)} target${y != null ? `; only **${f1(y * 100)}%** of chats are answered within 40 s` : ''}${part}.`, 'frt'))
+  }
+  if (rest.length === 1) out.push(L('bad', `${rest[0].ch} agent first reply takes **${dur(rest[0].v)}** against a ${tgt(rest[0].t)} target.`, 'frt'))
+  else if (rest.length > 1) out.push(L('bad', `Agent first reply is over target on ${rest.length} channels: ${rest.map(x => `${x.ch} **${dur(x.v)}** vs ${tgt(x.t)}`).join(', ')}.`, 'frt'))
 
   // First-reply SLA shares that fell by 10+ points (bases of 100+ agent replies in both periods).
   const drops = SLA_ROWS.map(([ch, k, lbl]) => {
@@ -140,7 +149,7 @@ export function frtCallout(ch, latest) {
   const t = R.frt.targetSec[ch]
   const row = latest?.t(ch), v = avg(row, 'afrt_sum', 'afrt_n')
   if (!t || v == null || (row?.afrt_n || 0) < R.frt.minReplies) return []
-  return [L(v > t ? 'bad' : 'good', `${dur(t)} for ${ch === 'Social media' ? 'social' : ch.toLowerCase()} · now ${dur(v)}`, `frtc:${ch}`, 'Target')]
+  return [L(v > t ? 'bad' : 'good', `${tgt(t)} for ${ch === 'Social media' ? 'social' : ch.toLowerCase()} · now ${dur(v)}`, `frtc:${ch}`, 'Target')]
 }
 
 export function slaCallout(latest, prev) {

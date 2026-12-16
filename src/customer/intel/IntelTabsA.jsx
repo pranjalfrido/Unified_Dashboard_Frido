@@ -78,7 +78,7 @@ export function Overview({ ctx, go }) {
   const dRange = daily.length ? rangeLabel(daily[0].key, daily.at(-1).key) : ''
   const tiles1 = [
     { id: 'cust', label: 'Customers', info: 'Distinct Shopify D2C customers with an order in the period. New = first-ever order inside the range; returning = first order before it.', value: fmtN(k.totalCustomers), delta: <Delta cur={k.totalCustomers} prev={p.totalCustomers} />, sub: `${fmtN(k.newCustomers)} new` },
-    { id: 'spend', label: 'Ad spend', info: 'Meta + Google (ads table) + offline spend, prorated by days of each month in the range.', value: fmt(k.totalSpend), delta: <Delta cur={k.totalSpend} prev={p.totalSpend} low />, sub: k.totalSpend > 0 ? `${(k.metaSpend / k.totalSpend * 100).toFixed(1)}% Meta` : '' },
+    { id: 'spend', label: 'Ad spend', info: 'Meta + Google (ads table) + offline spend, prorated by days of each month in the range.', value: fmt(k.totalSpend), delta: <Delta cur={k.totalSpend} prev={p.totalSpend} low />, sub: k.totalSpend > 0 ? `${(k.metaSpend / k.totalSpend * 100).toFixed(1)}% Meta · Google ${fmt(k.googleSpend || 0)}` : '' },
     { id: 'eff', label: 'ROAS', info: 'Gross revenue (ex GST) ÷ total ad spend.', value: `${(k.roas || 0).toFixed(2)}x`, delta: <Delta cur={k.roas} prev={p.roas} />, sub: 'gross ex GST ÷ spend', roas: true },
     { id: 'eff', label: 'CAC', info: 'Total spend (incl. offline) ÷ new customers. Lower is better.', value: fmt(k.cac), delta: <Delta cur={k.cac} prev={p.cac} low />, sub: 'spend ÷ new customers' },
   ]

@@ -49,7 +49,7 @@ export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, tren
     mk('FCR', col(p => fcr(A(p))), pctF, 'up', { sub: `${int(Math.max(0, (inter || 0) - (tasks || 0)))} with no task`, info: 'First contact resolution: 100% − MCR.' }),
     mk('MCR', col(p => div(A(p)?.tasks, A(p)?.interactions)), pctF, 'down', { sub: `${int(tasks)} child tickets`, info: 'Multiple contact rate: child tickets ÷ (parent + blank). Lower is better.' }),
     mk('Escalation rate', col(p => div(A(p)?.escalations, A(p)?.interactions)), pctF, 'down', { sub: `${int(A(latest)?.escalations)} of ${int(inter)}`, info: 'Tickets in the Escalations or CXO-Escalations groups ÷ interactions. Lower is better.' }),
-    mk('Chat agent FRT', col(p => avg(p.t('Chat'), 'afrt_sum', 'afrt_n')), dur, 'down', { sub: `target ${dur(frtT)}`, chart: 'frt', info: 'First public reply from a Freshdesk agent, in business hours. Starting target, to confirm with the CS head.' }),
+    mk('Chat agent FRT', col(p => avg(p.t('Chat'), 'afrt_sum', 'afrt_n')), dur, 'down', { sub: `target ${frtT < 3600 ? `${+(frtT / 60).toFixed(1)} min` : `${+(frtT / 3600).toFixed(1)} h`}`, chart: 'frt', info: 'First public reply from a Freshdesk agent, in business hours. Starting target, to confirm with the CS head.' }),
     mk('Calls answered', col(p => div(p.calls?.unique_answered, p.calls?.unique_calls)), pctF, 'up', { sub: latest.calls ? `of ${int(latest.calls.unique_calls)} callers` : 'no calls', info: 'Unique callers with at least one answered call (Ozonetel inbound line).' }),
   ]
   const head = mk('Interactions', col(p => A(p)?.interactions), int, null)

@@ -83,7 +83,7 @@ export function Behaviour({ ctx, onExport }) {
         <Card title="Repurchase cycle and due" sub={`median days to buy the same category again · customers whose last order is 1–2x that cycle ago, as of ${asOf}`} ctl={<button type="button" className="xu-btn" onClick={() => onExport('due')}>↓ Export</button>}>
           <div className="xu-note" style={{ marginBottom: 10 }}>{fastest.length > 0 && <>Fastest cycle <b>{fastest.map(r => `${r.category} ${r.medianDays}d`).join(' · ')}</b> · </>}Most due now <b>{dueRows.slice(0, 3).map(r => `${r.category} ${fmtN(r.dueCustomers)}`).join(' · ')}</b></div>
           <table className="xu-tbl">
-            <thead><tr><th>Category</th><th>Median cycle</th><th className="r">Due window</th><th>Due now</th><th className="r">Of buyers</th></tr></thead>
+            <thead><tr><th>Category</th><th>Median cycle</th><th className="r">Due window</th><th>Due now</th><th className="r">Buyers</th><th className="r">Of buyers</th></tr></thead>
             <tbody>
               {dueRows.map(r => {
                 const med = cycOf[r.category] ?? r.medianDays
@@ -93,11 +93,12 @@ export function Behaviour({ ctx, onExport }) {
                     <td style={{ width: '24%' }}><span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span className="xu-hbar" style={{ flex: 1 }}><i style={{ width: `${med / maxCyc * 100}%`, background: G.g3 }} /></span><b style={{ minWidth: 40 }}>{med}d</b></span></td>
                     <td className="r">{r.medianDays}–{r.medianDays * 2}d</td>
                     <td style={{ width: '34%' }}><span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span className="xu-hbar" style={{ flex: 1 }}><i style={{ width: `${r.dueCustomers / maxDue * 100}%` }} /></span><b style={{ minWidth: 64, textAlign: 'right' }}>{fmtN(r.dueCustomers)}</b></span></td>
+                    <td className="r xu-mu">{fmtN(r.customers || 0)}</td>
                     <td className="r xu-mu">{r.customers > 0 ? `${(r.dueCustomers / r.customers * 100).toFixed(1)}%` : '—'}</td>
                   </tr>
                 )
               })}
-              <tr className="tot"><td>Total</td><td /><td /><td><b style={{ marginLeft: 'auto', display: 'block', textAlign: 'right', paddingRight: 8 }}>{fmtN(dueTot)}</b></td><td /></tr>
+              <tr className="tot"><td>Total</td><td /><td /><td><b style={{ marginLeft: 'auto', display: 'block', textAlign: 'right', paddingRight: 8 }}>{fmtN(dueTot)}</b></td><td /><td /></tr>
             </tbody>
           </table>
           <div className="xu-note" style={{ marginTop: 8 }}>A customer can be due in more than one category. The due window uses the due table's own median.</div>
@@ -156,7 +157,7 @@ export function Segments({ ctx }) {
   return (
     <>
       <Hero label="Customers analysed" info={`D2C customers with an order in the 12 months to ${asOf}, one-time buyers included. All RFM segments add up to this.`} value={Lk(m.totalCust)} delta={<span className="xu-delta nu">12 months</span>}
-        ctx={`D2C customers with an order in the last 12 months to ${asOf}`}
+        ctx={`${fmtN(m.totalCust)} D2C customers with an order in the last 12 months to ${asOf}`}
         split={<SplitBox title="Customers by action" total={Lk(m.totalCust)} rows={[{ label: 'Win-back', value: grp.win, color: G.bad }, { label: 'Review', value: grp.review, color: G.g4 }, { label: 'Grow', value: grp.grow, color: G.g }]} />}
         groups={<Group title="Value at stake" n={4}>
           <Tile label="Revenue at risk" info={`Revenue of every win-back segment (${data.rfm.filter(r => AT_RISK.has((SEG_META[r.segment] || {}).action)).map(r => r.segment).join(', ')}), over the last 12 months.`} value={fmt(m.atRiskRev)} sub={`${m.atRiskSegs.length} win-back segments`} />

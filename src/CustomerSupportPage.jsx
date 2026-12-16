@@ -116,6 +116,7 @@ function TtrTable({ data, model, grain, hidden, compact = false }) {
   const cols = useMemo(() => ttrColumns(data), [data])
   const box = useRef(null)
   const [scrolls, setScrolls] = useState(false)
+  const [meas, setMeas] = useState('ttr')   // compact (new layout): one measure at a time so every period fits
   useEffect(() => {
     const el = box.current
     if (!el) return
@@ -135,6 +136,51 @@ function TtrTable({ data, model, grain, hidden, compact = false }) {
     if (!good || cur == null || prev == null || prev === 0 || cur === prev) return C.t1
     const better = good === 'up' ? cur > prev : cur < prev
     return better ? C.green.tx : C.red.tx
+  }
+  if (compact) {
+    // New layout: resolver groups down, every period across, one measure at a time (Created, Resolved, Pending or Avg TTR) + a change column.
+    // Same numbers as the four-sub-column table; the export still writes all four.
+    const m = SUB.find(s => s.id === meas) || SUB[3]
+    const lastI = hidden + shown.length - 1
+    return (
+      <>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '2px 0 10px' }}>
+          <span className="xu-seg" role="group" aria-label="TTR measure">
+            {SUB.map(s => <button key={s.id} type="button" className={meas === s.id ? 'on' : ''} aria-pressed={meas === s.id} onClick={() => setMeas(s.id)}>{s.id === 'ttr' ? 'Avg TTR' : s.label}</button>)}
+          </span>
+        </div>
+        <div>
+          <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <thead>
+              <tr>
+                <th style={{ ...head, textAlign: 'left', minWidth: 160, top: 0 }}>Resolver group</th>
+                {shown.map((p, i) => <th key={p.key} title={periodLabel(grain, p.key)} style={{ ...head, textAlign: 'right', padding: '8px 6px', background: i === shown.length - 1 ? C.ach : C.card }}>{periodLabel(grain, p.key)}</th>)}
+                <th style={{ ...head, textAlign: 'right', padding: '8px 6px' }}>vs Prev</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cols.map((col, ci) => {
+                const first = ci === 0 || (col.kind === 'group' && cols[ci - 1].kind === 'type')
+                const valAt = idx => { const x = col.v[model[idx].key]; return x ? m.get(x) : (m.id === 'ttr' ? null : 0) }
+                const bt = first && col.kind === 'group' ? `2px solid ${C.border2}` : cell.borderTop
+                return (
+                  <tr key={col.label}>
+                    <td title={col.label} style={{ ...cell, textAlign: 'left', fontWeight: col.kind === 'type' ? 700 : 500, color: C.t1, background: col.kind === 'type' ? C.acl : C.card, borderTop: bt, maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis' }}>{col.label}</td>
+                    {shown.map((p, i) => {
+                      const idx = hidden + i, cur = valAt(idx), prev = idx > 0 ? (col.v[model[idx - 1].key] ? m.get(col.v[model[idx - 1].key]) : null) : null
+                      return <td key={p.key} title={prev != null ? `Previous: ${m.fmt(prev)}` : ''} style={{ ...cell, padding: '10px 6px', fontSize: 12.5, fontWeight: m.id === 'ttr' ? 700 : 400, color: cur == null ? C.t3 : tone(m.good, cur, prev), background: col.kind === 'type' ? C.acl : i === shown.length - 1 ? 'rgba(' + C.accRgb + ',0.05)' : 'transparent', borderTop: bt }}>{m.fmt(cur)}</td>
+                    })}
+                    <td style={{ ...cell, padding: '10px 6px', background: col.kind === 'type' ? C.acl : 'transparent', borderTop: bt }}>
+                      <DeltaPill cur={valAt(lastI)} prev={lastI > 0 ? valAt(lastI - 1) : null} good={m.good} neutral={!m.good} />
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </>
+    )
   }
   return (
     <>
