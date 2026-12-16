@@ -445,11 +445,11 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
   // dateFilters to exist before Health can sync to them.
   // Inward reuses Inventory Health's own feed (always the 7-day Avg Sale window, Health's default)
   // for current stock / Avg Sale / DOI, so those numbers are identical to the Health page.
-  const inv = useStaticInv(tab === 'health' || (v2on && tab === 'sales') || (tab === 'inward' && hasInward), tab === 'inward' ? 7 : (healthFilters.avgSaleWindowDays || 7))
+  const sales = useStatic('/sales-alloc-data.json', '/api/sales-allocation', salesFilterBody, true)
+  const inv = useStaticInv(tab === 'health' || (v2on && tab === 'sales' && !!sales.data) || (tab === 'inward' && hasInward), tab === 'inward' ? 7 : (healthFilters.avgSaleWindowDays || 7))
   // The pre-built inv-data-*.json files call it lastSalesDateConsidered; the live /api/inventory
   // fallback (used when those files are missing or over 2 h old) calls it lastSalesDate.
   const invLastSales = inv.data?.lastSalesDateConsidered || inv.data?.lastSalesDate || null
-  const sales = useStatic('/sales-alloc-data.json', '/api/sales-allocation', salesFilterBody, true)
   const inward = useInwardData(tab === 'inward' && hasInward, inwardDates, inwardFilters)
   const active = tab === 'health' ? inv : tab === 'sales' ? sales : inward
 
