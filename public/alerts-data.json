@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T18:21:22.192Z",
+  "generatedAt": "2026-12-16T19:21:57.040Z",
   "logistics": {
     "windowStart": "2026-11-25",
     "windowEnd": "2026-12-01",
@@ -24,7 +24,7 @@
     "totalReturnPct": 20.01
   },
   "zeroOrders": {
-    "date": "2026-12-15",
+    "date": "2026-12-16",
     "ordersByChannel": {
       "Shopify": {
         "date": "2026-12-16",
