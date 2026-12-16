@@ -117,7 +117,8 @@ export const XU_CSS = `
 .xu-state button{margin-top:10px}
 .xu-fade{opacity:.4}
 @media (max-width:1439px){.xu-hero{grid-template-columns:minmax(0,1fr)}.xu-split{max-width:520px}}
-@container (max-width:1260px){.xu-xsw{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:1125px){.xu-xsw{grid-template-columns:minmax(0,1fr)}}
+.xu-xsw .xu-hm td{padding:0 3px}.xu-xsw .xu-hm th.xu-rot{padding:6px 2px}
 @media (max-width:1279px){.xu-g2,.xu-g3,.xu-xsw{grid-template-columns:minmax(0,1fr)}.xu-ins-g{grid-template-columns:minmax(0,1fr)}.xu-wl,.xu-wl.x4{grid-template-columns:repeat(2,minmax(0,1fr))}.xu-krow{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 0}.xu-kpi:nth-child(odd){border-left:0;padding-left:0}}
 @media (max-width:1439px){.xu-g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `
