@@ -35,6 +35,6 @@ export function usePopover() {
 export const kfmt = v => (Math.abs(v) >= 1e5 ? `${+(v / 1e5).toFixed(1)}L` : Math.abs(v) >= 1000 ? `${+(v / 1000).toFixed(1)}k` : v)
 
 // Round axis steps from 0 to the first step at or above the largest value; the axis ends on that step.
-export const yAxisOf = (max, n = 4) => { const ticks = niceTicks(Math.max(max, 1), n); return { ticks, domain: [0, ticks.at(-1)] } }
+export const yAxisOf = (max, n = 5) => { const ticks = niceTicks(Math.max(max, 1), n); return { ticks, domain: [0, ticks.at(-1)] } }
 // Chart x labels: days read "5 Dec" (no weekday, no ISO dates); weeks and months keep the page's period labels.
 export const axisLabel = (grain, key) => (grain === 'day' ? new Date(`${key}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : periodLabel(grain, key))

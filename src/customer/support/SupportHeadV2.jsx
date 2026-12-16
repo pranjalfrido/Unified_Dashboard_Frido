@@ -80,7 +80,7 @@ export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, tren
           <div className="xc-eye">Interactions<span onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}><InfoPopover text="Freshdesk tickets with association Parent or blank (CC-sheet definition), spam included. Higher than the WBR “Tickets created”, which applies exclusions." label="About interactions" /></span></div>
           <div className="xc-big">{head.value}{head.chip && <span className={`xc-chip ${head.chip.tone}`} style={{ fontSize: 13 }} title={head.chipTitle}>{head.chip.text}</span>}</div>
           <div className="xc-ctx">{periodLabel(grain, latest.key)}{prev ? ` vs ${prevLbl} (${int(prevInter)})` : ''} · parent + blank tickets, spam included</div>
-          <div className="xu-hsp"><Spark values={spark} /><span>interactions per {unitWord} · last {spark.length}</span></div>
+          {spark.filter(x => x != null).length > 1 && <div className="xu-hsp"><Spark values={spark} /><span>interactions per {unitWord} · last {spark.length}</span></div>}
         </div>
         <div className="xc-box">
           <div className="xc-bt"><div className="xc-eye">Channel mix · {periodLabel(grain, latest.key)}</div><div className="xc-tot">{int(fourTot)}</div></div>
@@ -99,7 +99,7 @@ export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, tren
         <div className="xc-kpis">{tilesRes.map(t => <Tile key={t.label} t={t} sel={t.chart && sel(t.chart)} onClick={t.chart ? () => setChart(t.chart) : undefined} />)}</div>
       </div>
       <div className="xu-hcap">
-        <div className="xu-mu">Charting <b>{caps[chart]}</b> · last {trendModel.length} {unitWord}s, one bar per {unitWord} · click a tile to switch</div>
+        <div className="xu-mu">Charting <b>{caps[chart]}</b> · {trendModel.length === 1 ? `the ${unitWord}` : `last ${trendModel.length} ${unitWord}s`}, one bar per {unitWord} · click a tile to switch</div>
         <GrainSeg grain={grain} setGrain={setGrain} />
       </div>
       <Leg items={chart === 'chan' ? CH_ORDER.map(ch => ({ name: CH_SHORT[ch], color: CH_COL[ch] })) : chart === 'ito' ? [{ name: 'Orders (K)', color: GREENS[3] }, { name: 'Interactions per order', color: GREENS[0], kind: 'l' }] : [{ name: 'Chat agent FRT', color: GREENS[0], kind: 'l' }]} />
