@@ -382,7 +382,7 @@ function useStaticInv(enabled = true, windowDays = 7) {
   return { dateFilters, setDateFilters, data, loading, error, fetchData }
 }
 
-export default function InventoryPage({ onTopbarDateControl, tab = 'health', setTab = () => {}, allowedTabs, preset }) {
+export default function InventoryPage({ onTopbarDateControl, tab = 'health', setTab = () => {}, allowedTabs, preset, isAdmin = false }) {
   const isMobile = useIsMobile()
   // Below 1024px (and phones in landscape) the sub-pages render their mobile views
   // (INVENTORY_MOBILE_REDESIGN_PROMPT.md); mobile is locked to Regular facilities.
@@ -743,7 +743,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
           </div>
         )}
 
-        <div style={{ display: tab === 'health' ? 'contents' : 'none' }}><InventoryHealthPage data={invData} filters={healthFilters} setFilters={setHealthFilters} sidebarTop={sidebarTop} asOf={inv.data?.asOf || null} lastSalesDate={invLastSales} allowedTabs={allowedTabs} invMobile={invMobile} onMenu={setHealthMenu} /></div>
+        <div style={{ display: tab === 'health' ? 'contents' : 'none' }}><InventoryHealthPage data={invData} filters={healthFilters} setFilters={setHealthFilters} sidebarTop={sidebarTop} asOf={inv.data?.asOf || null} lastSalesDate={invLastSales} allowedTabs={allowedTabs} isAdmin={isAdmin} invMobile={invMobile} onMenu={setHealthMenu} /></div>
         <div style={{ display: tab === 'sales' ? 'contents' : 'none' }}><SalesAllocationPage data={sales.data} filters={salesFilters} setFilters={setSalesFilters} sidebarTop={sidebarTop} dateFilters={sales.dateFilters} asOf={sales.data?.asOf || null} lastSalesDate={sales.data?.lastSalesDateConsidered || null} invMobile={invMobile} onMenu={setSalesMenu} /></div>
         {tab === 'inward' && (hasInward
           ? <InwardPage data={inward.data} loading={inward.loading} error={inward.error} status={inward.status}

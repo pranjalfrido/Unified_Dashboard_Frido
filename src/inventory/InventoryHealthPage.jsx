@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback, Children } from 'react'
+import React, { useState, useMemo, useRef, useEffect, useCallback, Children, lazy, Suspense } from 'react'
 import { useIsMobile } from '../responsive/useBreakpoint.js'
 import InventoryHealthMobile from './mobile/InventoryHealthMobile.jsx'
 import {
@@ -6,6 +6,8 @@ import {
 } from './theme.jsx'
 import OosLossView from './OosLossView.jsx'
 import InventoryCostTable from './InventoryCostTable.jsx'
+// Historical inventory (admin only): its own lazy chunk, so Health's bundle and first render do not wait for it.
+const HistorySection = lazy(() => import('./history/HistorySection.jsx'))
 
 // CSV columns, shared by the desktop Export buttons and the mobile "⋯" menu.
 const DETAIL_EXPORT_COLS = [
@@ -987,7 +989,7 @@ function InvFilterPopover({ filters, setFilters, data, sidebarTop, isMobile, set
   )
 }
 
-const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, filters, setFilters, sidebarTop, sidebarOpen, setSidebarOpen, asOf, lastSalesDate, allowedTabs, invMobile = false, onMenu }) {
+const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, filters, setFilters, sidebarTop, sidebarOpen, setSidebarOpen, asOf, lastSalesDate, allowedTabs, isAdmin = false, invMobile = false, onMenu }) {
   const isMobile = useIsMobile()
   const [search, setSearch] = useState('')
   const searchDebounceRef = useRef(null)
@@ -1308,7 +1310,8 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
         skus={filteredSkus} pivot={filteredPivot} regularLocations={regularLocations} filterKey={JSON.stringify(filters)}
         rtdLevel={filters.rtdLevel || []} setRtdLevel={v => setFilters(f => ({ ...f, rtdLevel: v }))} rtdOptions={data.filterOptions?.rtdLevels || []}
         slow={filteredSlowMoving} dead={filteredDeadStock}
-        allowedTabs={allowedTabs} detailSkus={detailSkus} slowSkus={slowSkuSet} deadSkus={deadSkuSet} />
+        allowedTabs={allowedTabs} detailSkus={detailSkus} slowSkus={slowSkuSet} deadSkus={deadSkuSet}
+        history={isAdmin && !showDetailOnly ? <Suspense fallback={null}><HistorySection phone filters={filters} /></Suspense> : null} />
     )
   }
 
@@ -1372,6 +1375,9 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
 
         {/* Warehouse Health — desktop: GlassCard grid; mobile: swipe carousel */}
         {!showDetailOnly && <WhCarousel locations={facilityScopedLocations || data.locations} filters={filters} facilityTypes={['Regular']} />}
+
+        {/* Historical inventory (admin only): lazy chunk, collapsed by default; follows Health's filters + search. */}
+        {isAdmin && !showDetailOnly && <Suspense fallback={null}><HistorySection filters={filters} search={search} /></Suspense>}
 
         {/* Main inventory table */}
         <div className="inv-detail-card"><GlassCard
@@ -1587,14 +1593,14 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
   )
 })
 
-export default function InventoryHealthPage({ data, filters, setFilters, sidebarTop, asOf, lastSalesDate, allowedTabs, invMobile, onMenu }) {
+export default function InventoryHealthPage({ data, filters, setFilters, sidebarTop, asOf, lastSalesDate, allowedTabs, isAdmin = false, invMobile, onMenu }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   if (!data) return null
   return (
     <InventoryHealthInner
       data={data} filters={filters} setFilters={setFilters}
       sidebarTop={sidebarTop} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen}
-      asOf={asOf} lastSalesDate={lastSalesDate} allowedTabs={allowedTabs} invMobile={invMobile} onMenu={onMenu}
+      asOf={asOf} lastSalesDate={lastSalesDate} allowedTabs={allowedTabs} isAdmin={isAdmin} invMobile={invMobile} onMenu={onMenu}
     />
   )
 }

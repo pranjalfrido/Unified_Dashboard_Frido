@@ -20,7 +20,7 @@ export const API_RULES = [
   ['returns',           [ 'logistics' ], 'Logistics > Performance returns block'],
   ['logistics-cost',    [ COST ], 'Cost Analytics (read + CSV export). fileClaim / updateClaim / invalidate: admin only (see ACTION_RULES)'],
   ['courier-allocation',[ COST ], 'Courier allocation, opened from Cost Analytics'],
-  ['inventory',         [ INV ], 'Inventory Health (live fallback when inv-data.json is stale)'],
+  ['inventory',         [ INV ], 'Inventory Health (live fallback when inv-data.json is stale). mode: history (Historical inventory) is admin only, see MODE_RULES'],
   ['inventory-oos',     [ INV ], 'Inventory > OOS loss'],
   ['inward',            [ INV ], 'Inventory > Inward (also checks inventory:inward itself)'],
   ['sales-allocation',  [ INV ], 'Inventory > Sales & Allocation'],
@@ -76,9 +76,16 @@ export const BQ_NO_PHASE = [ PNL ]
 export const BQ_ADS_MONTHLY = [ ADS ]
 
 // Routes whose POST body decides the requirement (middleware reads the body for these).
-export const BODY_ROUTES = ['/api/logistics-cost', '/api/bq', '/api/product-cost']
+export const BODY_ROUTES = ['/api/logistics-cost', '/api/bq', '/api/product-cost', '/api/inventory']
 
 // POST bodies on these routes decide the requirement (middleware reads body.action).
+// POST bodies on these routes decide the requirement (middleware reads body.mode). Historical inventory
+// (mode: 'history', reads production.inventory_daily_page) is admin only; the route checks the same itself, so the NavAI
+// secret (which passes the middleware for /api/inventory) cannot read it either.
+export const MODE_RULES = {
+  inventory: { history: [ 'admin' ] },
+}
+
 export const ACTION_RULES = {
   'logistics-cost': { fileClaim: [ 'admin' ], updateClaim: [ 'admin' ], invalidate: [ 'admin' ] },
 }
@@ -134,6 +141,8 @@ export function requirementFor(pathname, method = 'GET', body = null) {
       const specs = pcSpecsFor(body)
       return { specs, label: `${path}#${(body && body.source) || 'domestic'}${body && body.action ? `:${body.action}` : ''}` }
     }
+    const mode = method === 'POST' && body && typeof body.mode === 'string' ? MODE_RULES[name]?.[body.mode] : null
+    if (mode) return { specs: mode, label: `${path}#${body.mode}` }
     const act = method === 'POST' && body && typeof body.action === 'string' ? ACTION_RULES[name]?.[body.action] : null
     return act ? { specs: act, label: `${path}#${body.action}` } : { specs: rule[1], label: path }
   }

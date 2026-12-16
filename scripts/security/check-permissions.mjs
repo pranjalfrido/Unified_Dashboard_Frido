@@ -123,6 +123,32 @@ T('a person with any permission can call /api/alerts', (await run(user(['custome
     T(`a Product Cost key does not open channel P&L data: ${method} ${path} -> 403`, (await run(user(['pnl:product-cost:overall', 'pnl:product-cost:domestic', 'pnl:product-cost:import', 'pnl:product-cost:inhouse']), path, method, 'enforce'))?.status === 403)
   T('the stored group key pnl still opens channel P&L data, as before', (await run(group, '/pnl-data.json', 'GET', 'enforce')) === undefined) }
 
+// Historical inventory (POST /api/inventory with mode: 'history'): admin only, in the middleware (MODE_RULES) and in the
+// route itself (api/_inventoryHistory.js), so neither log mode nor the NavAI secret opens it.
+{ const inv = user(['inventory']), invDetail = user(['inventory:detail'])
+  const call = (id, body, mode = 'enforce', headers = {}) => run(id, '/api/inventory', 'POST', mode, { 'content-type': 'application/json', ...headers }, body)
+  T('history: inventory user -> 403 (enforce)', (await call(inv, { mode: 'history', kind: 'summary' }))?.status === 403)
+  T('history: inventory:detail user -> 403 (enforce)', (await call(invDetail, { mode: 'history', kind: 'detail' }))?.status === 403)
+  T('history: inventory user passes in log mode and logs #history', (await call(inv, { mode: 'history' }, 'log')) === undefined && logs.some(x => x.includes('would-deny') && x.includes('route=/api/inventory#history') && x.includes('need=admin')))
+  T('history: admin passes', (await call(admin, { mode: 'history', kind: 'detail' })) === undefined)
+  T('inventory without mode: inventory user still passes (unchanged)', (await call(inv, { start: '2026-12-01', end: '2026-12-07' })) === undefined)
+  T('inventory with another mode value: unchanged (inventory key passes)', (await call(inv, { mode: 'other', start: '2026-12-01', end: '2026-12-07' })) === undefined)
+  const { default: hist, parseHistoryRequest } = await import('../../api/_inventoryHistory.js')
+  const mkRes = () => { const r = { code: 200, body: null }; r.setHeader = () => {}; r.status = c => { r.code = c; return r }; r.json = x => { r.body = x; return r }; return r }
+  const fake = { auth: { getUser: async t => ({ data: { user: t === 'tm' ? { id: 'm' } : t === 'ta' ? { id: 'a' } : null }, error: t === 'tm' || t === 'ta' ? null : {} }) },
+    from: () => ({ select: () => ({ eq: (_c, id) => ({ maybeSingle: async () => ({ data: { is_admin: id === 'a', is_active: true }, error: null }) }) }) }) }
+  let bqCalls = 0
+  const fakeBq = { createQueryJob: async () => { bqCalls++; return [{ getQueryResults: async () => [[]], getMetadata: async () => [{ statistics: { query: { totalBytesBilled: '0' } } }] }] } }
+  const go = async (headers, body = { mode: 'history', kind: 'summary', from: '2026-12-01', to: '2026-12-07' }) => { const r = mkRes(); await hist({ method: 'POST', headers, body }, r, { admin: fake, bq: fakeBq }); return r }
+  T('history route: no token -> 401, no query run', (await go({})).code === 401 && bqCalls === 0)
+  T('history route: NavAI secret alone -> 401, no query run', (await go({ 'x-navai-secret': process.env.NAVAI_API_SECRET })).code === 401 && bqCalls === 0)
+  T('history route: inventory member -> 403, no query run', (await go({ authorization: 'Bearer tm' })).code === 403 && bqCalls === 0)
+  const ok = await go({ authorization: 'Bearer ta' })
+  T('history route: admin -> 200 summary', ok.code === 200 && ok.body.kind === 'summary' && Array.isArray(ok.body.days) && bqCalls === 1)
+  T('history route: admin, 91-day range -> 400', (await go({ authorization: 'Bearer ta' }, { mode: 'history', kind: 'detail', from: '2026-10-20', to: '2027-01-18' })).code === 400)
+  T('history: parse clamps from to 20 Oct and defaults to 30 days', (() => { const r = parseHistoryRequest({ to: '2026-11-10' }, Date.parse('2026-12-16T03:00:00Z')); return r.from === '2026-10-20' && r.to === '2026-11-10' })())
+  T('history: long chunk over 15 days -> error', !!parseHistoryRequest({ kind: 'long', from: '2026-12-01', to: '2026-12-16' }, Date.parse('2026-12-16T03:00:00Z')).error) }
+
 // revoked still 401, permissions unreadable: enforce 503 / log passes, denial log shape, default mode is log
 { const revoked = user(['sales:all'], { active: false }); T('revoked user -> 401 before any permission check', (await run(revoked, '/api/bq', 'POST', 'enforce'))?.status === 401)
   permFail = true; const u = user(['sales:all'])
