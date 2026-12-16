@@ -901,7 +901,7 @@ function PivotTable({ pivot, search, facilityTypeFilter, v2 = false }) {
                       {cat.name}
                     </td>
                     {pivot.locations.map(loc => locCell(cat.byLoc, loc, IC.t1))}
-                    <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: IC.t1 }}>
+                    <td title={v2 ? `${fmtInt(cat.totalInvt)} units / ${fmtInt(cat.avgSale)} per day` : undefined} style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: IC.t1 }}>
                       {pf(cat.totalInvt)} <span style={{ color: IC.t3, fontWeight: 500 }}>/ {pf(cat.avgSale)}</span>
                     </td>
                   </tr>
@@ -918,7 +918,7 @@ function PivotTable({ pivot, search, facilityTypeFilter, v2 = false }) {
                             {sub.name}
                           </td>
                           {pivot.locations.map(loc => locCell(sub.byLoc, loc, IC.t2))}
-                          <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: IC.t1 }}>
+                          <td title={v2 ? `${fmtInt(sub.totalInvt)} units / ${fmtInt(sub.avgSale)} per day` : undefined} style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: IC.t1 }}>
                             {pf(sub.totalInvt)} <span style={{ color: IC.t3 }}>/ {pf(sub.avgSale)}</span>
                           </td>
                         </tr>
@@ -926,7 +926,7 @@ function PivotTable({ pivot, search, facilityTypeFilter, v2 = false }) {
                           <tr key={sku.sku} style={{ borderBottom: `1px solid ${IC.border}`, background: 'rgba(0,0,0,0.015)' }}>
                             <td style={{ padding: '5px 10px 5px 46px', color: IC.t3, fontSize: 12, position: 'sticky', left: 0, background: IC.surface, borderRight: `1px solid ${IC.border}` }}>{sku.sku}</td>
                             {pivot.locations.map(loc => locCell(sku.byLocation, loc, IC.t3, true))}
-                            <td style={{ padding: '5px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: IC.t2, fontSize: 12 }}>
+                            <td title={v2 ? `${fmtInt(sku.totalInvt)} units / ${fmtInt(sku.avgSale)} per day` : undefined} style={{ padding: '5px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: IC.t2, fontSize: 12 }}>
                               {pf(sku.totalInvt)} <span style={{ color: IC.t3 }}>/ {pf(sku.avgSale)}</span>
                             </td>
                           </tr>
@@ -946,7 +946,7 @@ function PivotTable({ pivot, search, facilityTypeFilter, v2 = false }) {
             <tr style={{ background: IC.surface }}>
               <td style={{ padding: '7px 10px', fontWeight: 700, color: IC.t1, position: 'sticky', left: 0, background: IC.surface, borderRight: `1px solid ${IC.border}` }}>Grand Total</td>
               {pivot.locations.map(loc => locCell(grandTotal.byLoc, loc, IC.t1))}
-              <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: IC.t1 }}>
+              <td title={v2 ? `${fmtInt(grandTotal.totalInvt)} units / ${fmtInt(grandTotal.avgSale)} per day` : undefined} style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: IC.t1 }}>
                 {pf(grandTotal.totalInvt)} <span style={{ color: IC.t2, fontWeight: 600 }}>/ {pf(grandTotal.avgSale)}</span>
               </td>
             </tr>
