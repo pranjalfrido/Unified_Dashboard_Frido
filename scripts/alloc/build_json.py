@@ -231,7 +231,7 @@ def build(out_dir, publish_date, data_label=''):
         m = re.findall(r'(good|acceptable|replace)\D*?([\d.]+)\s*%', s)
         if m: return {k: float(v) / 100 for k, v in m}
         m = re.findall(r'([\d.]+)', s)
-        return {k: float(v) for k, v in zip(('good', 'acceptable', 'replace'), m)} if len(m) == 3 else None
+        return {k: float(v) / 100 for k, v in zip(('good', 'acceptable', 'replace'), m)} if len(m) == 3 else None
     ah = []
     base_cols = ['display', 'account_code', 'service_class', 'group', 'active', 'last_shipment', 'shipments_12m', 'COD_share', 'pincodes_delivered', 'zone_mix', 'band_mix', 'facility_mix']
     pm = [f'{p}_{m}' for p in ('COD', 'Prepaid') for m in ('resolved', 'rto_pct', 'speed_p50', 'speed_p90', 'transit_p50', 'fasr', 'ndr_pct', 'edd_miss_pct', 'lost_pct',
