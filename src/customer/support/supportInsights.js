@@ -79,7 +79,8 @@ export function supportStands({ data, model, back, grain, dayLoading }) {
     const row = latest.t(ch), v = avg(row, 'afrt_sum', 'afrt_n')
     return { ch, t, v, n: row?.afrt_n || 0 }
   }).filter(x => x.v != null && x.n >= R.frt.minReplies && x.v > x.t).sort((a, b) => b.v / b.t - a.v / a.t).slice(0, R.frt.maxChannels)
-  for (const x of over) out.push(L('bad', `${x.ch} agent first reply takes **${dur(x.v)}** against a ${dur(x.t)} target.`, `frt:${x.ch}`))
+  if (over.length === 1) out.push(L('bad', `${over[0].ch} agent first reply takes **${dur(over[0].v)}** against a ${dur(over[0].t)} target.`, 'frt'))
+  else if (over.length > 1) out.push(L('bad', `Agent first reply is over target on ${over.length} channels: ${over.map(x => `${x.ch} **${dur(x.v)}** vs ${dur(x.t)}`).join(', ')}.`, 'frt'))
 
   // First-reply SLA shares that fell by 10+ points (bases of 100+ agent replies in both periods).
   const drops = SLA_ROWS.map(([ch, k, lbl]) => {
@@ -87,7 +88,14 @@ export function supportStands({ data, model, back, grain, dayLoading }) {
     const n1 = latest.t(ch)?.afrt_n, n0 = prev?.t(ch)?.afrt_n
     return { ch, lbl, a, b, pts: a != null && b != null ? (a - b) * 100 : null, ok: n1 >= R.minBase && n0 >= R.minBase }
   }).filter(x => x.ok && x.pts != null && x.pts <= -R.sla.dropPts).sort((x, y) => x.pts - y.pts).slice(0, R.sla.maxLines)
-  for (const x of drops) out.push(L('bad', `${x.ch} ${x.lbl} fell **${f1(-x.pts)} pts** to ${pctF(x.a)}${part}.`, `sla:${x.ch}:${x.lbl}`))
+  // one line per channel: its biggest drop, with the other target's share beside it
+  const seenCh = new Set()
+  for (const x of drops) {
+    if (seenCh.has(x.ch)) continue
+    seenCh.add(x.ch)
+    const mates = drops.filter(y => y.ch === x.ch && y !== x)
+    out.push(L('bad', `${x.ch} first replies ${x.lbl} fell **${f1(-x.pts)} pts** to ${pctF(x.a)}${mates.length ? ` (${mates.map(y => `${y.lbl} ${pctF(y.a)}`).join(', ')})` : ''}${part}.`, `sla:${x.ch}`))
+  }
 
   // Pending over the rule's days (as of now, whatever dates are chosen).
   const pp = pendingOver(data, 'Parent'), pc = pendingOver(data, 'Child'), pa = pendingOver(data)
@@ -183,7 +191,7 @@ export function ordersCallout(model, grain, back) {
   const po = peak.orders?.orders || 0, lo = last.orders?.orders || 0
   if (!po || ((po - lo) / po) * 100 < R.orders.dropPct) return []
   const k = v => (v >= 1000 ? `${(v / 1000).toFixed(1)}K` : String(Math.round(v)))
-  return [L('watch', `orders fell from ${k(po)} (${periodLabel(grain, peak.key)}) to ${k(lo)}`, 'ito', 'Why ITO jumped')]
+  return [L('watch', `orders fell from ${k(po)} (${periodLabel(grain, peak.key)}) to ${k(lo)}`, 'ito-orders', 'Why ITO jumped')]
 }
 
 export function pendingCallout(data, kind) {

@@ -2,6 +2,7 @@
 // Green only: #1f5a3d, #2f7a55, #5e9a78, #a8c9b3, #c4dccd; red #b5483b for bad; muted red #c9826f for "watch".
 export const SUPPORT_V2_CSS = `
 .xu-body{scroll-behavior:smooth}
+.xu-root .xc-kpi.sel{padding:6px 14px 4px}
 .xu-card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:20px 22px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0;display:flex;flex-direction:column}
 .xu-ct{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:36px;margin-bottom:10px}
 .xu-ct h3{margin:0;font-size:15.5px;font-weight:700;letter-spacing:-.01em;display:inline}

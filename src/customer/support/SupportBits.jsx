@@ -17,6 +17,11 @@ export function Callouts({ lines }) {
   )
 }
 
+// Legend in the page's own markup (recharts' legend reorders the stacked series): items = [{ name, color, kind: 'b' | 'l' }]
+export function Leg({ items }) {
+  return <div className="xu-leg">{items.map(i => <span key={i.name}><i className={i.kind || 'b'} style={{ '--c': i.color }} />{i.name}</span>)}</div>
+}
+
 export function Seg({ options, value, onChange, label }) {
   return (
     <span className="xu-seg" role="group" aria-label={label}>

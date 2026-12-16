@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend, LabelList, ReferenceLine } from 'recharts'
+import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, LabelList, ReferenceLine } from 'recharts'
 import { avg, div, dur, hrs, int, pctF, ratio, per100, reasonLink, trimPunct, periodLabel, pendencyRows, AGE_BUCKETS, chLabel, DOW, MAIN } from '../supportModel.js'
 import { SUPPORT_INSIGHT_RULES as R } from '../supportInsightRules.js'
-import { Callouts, Seg } from './SupportBits.jsx'
-import { chipOf, CH_COL, CH_ORDER, CH_SHORT, GREENS, BAD, WATCH, kfmt } from './supportUi.js'
+import { Callouts, Seg, Leg } from './SupportBits.jsx'
+import { chipOf, yAxisOf, axisLabel, CH_COL, CH_ORDER, CH_SHORT, GREENS, BAD, WATCH, kfmt } from './supportUi.js'
 import { channelNote, SLA_LIST, dmShort } from './supportInsights.js'
 import { niceTicks } from '../../logistics/costV2/costTicks.js'
 
@@ -53,7 +53,7 @@ function ChannelMix({ latest, trendModel, grain }) {
   const tot = rows.reduce((s, x) => s + x.v, 0)
   const max = Math.max(...rows.map(x => x.v), 1)
   const note = channelNote(latest)
-  const data = trendModel.map(p => { const r = { name: periodLabel(grain, p.key) }; for (const ch of MAIN) r[ch] = p.t(ch)?.interactions || 0; return r })
+  const data = trendModel.map(p => { const r = { name: axisLabel(grain, p.key) }; for (const ch of MAIN) r[ch] = p.t(ch)?.interactions || 0; return r })
   return (
     <Card title="Channel mix" sub={`${periodLabel(grain, latest.key)} · ${int(tot)} in the 4 channels`}>
       <div className="xu-hb" style={{ flex: 'none' }}>
@@ -66,14 +66,14 @@ function ChannelMix({ latest, trendModel, grain }) {
       </div>
       {note && <span className="xu-note">{note}</span>}
       <div className="xu-sub">Interactions by channel · last {data.length} {grain === 'day' ? 'days' : grain === 'week' ? 'weeks' : 'months'}</div>
+      <Leg items={CH_ORDER.map(ch => ({ name: CH_SHORT[ch], color: CH_COL[ch] }))} />
       <div style={{ flex: 1, minHeight: 190 }}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 6, right: 4, left: 0, bottom: 0 }}>
             <CartesianGrid stroke="#eef2f0" vertical={false} />
-            <XAxis dataKey="name" tick={tick} tickLine={false} axisLine={false} minTickGap={10} />
-            <YAxis tick={tick} tickLine={false} axisLine={false} width={40} tickFormatter={kfmt} ticks={niceTicks(Math.max(1, ...data.map(d => MAIN.reduce((s, ch) => s + d[ch], 0))))} domain={[0, 'dataMax']} />
+            <XAxis dataKey="name" tick={tick} tickLine={false} axisLine={false} interval={0} />
+            <YAxis tick={tick} tickLine={false} axisLine={false} width={40} tickFormatter={kfmt} {...yAxisOf(Math.max(1, ...data.map(d => MAIN.reduce((s, ch) => s + d[ch], 0))))} />
             <Tooltip contentStyle={tip} formatter={(v, n) => [int(v), n]} />
-            <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
             {CH_ORDER.map((ch, i) => <Bar key={ch} dataKey={ch} name={CH_SHORT[ch]} stackId="a" fill={CH_COL[ch]} radius={i === CH_ORDER.length - 1 ? [4, 4, 0, 0] : 0} maxBarSize={44} isAnimationActive={false} />)}
           </ComposedChart>
         </ResponsiveContainer>
@@ -99,7 +99,7 @@ export function VolumeSection({ data, latest, trendModel, grain, orders7, onNavi
 function FrtCard({ trendModel, grain, co }) {
   const [ch, setCh] = useState('Chat')
   const chans = [['Chat', 'Chat'], ['Email', 'Email'], ['Social media', 'Social'], ['Escalation', 'Escalation']]
-  const data = trendModel.map(p => ({ name: periodLabel(grain, p.key), v: avg(p.t(ch), 'afrt_sum', 'afrt_n') }))
+  const data = trendModel.map(p => ({ name: axisLabel(grain, p.key), v: avg(p.t(ch), 'afrt_sum', 'afrt_n') }))
   const target = R.frt.targetSec[ch]
   const top = Math.max(1, ...data.map(d => d.v || 0), target || 0)
   const hrsU = top >= 3 * 3600
@@ -110,9 +110,9 @@ function FrtCard({ trendModel, grain, co }) {
       <Callouts lines={co[ch]} />
       <div style={{ flex: 1, minHeight: 260 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+          <ComposedChart data={data} margin={{ top: 8, right: 24, left: 0, bottom: 0 }}>
             <CartesianGrid stroke="#eef2f0" vertical={false} />
-            <XAxis dataKey="name" tick={tick} tickLine={false} axisLine={false} minTickGap={10} />
+            <XAxis dataKey="name" tick={tick} tickLine={false} axisLine={false} interval={0} />
             <YAxis tick={tick} tickLine={false} axisLine={false} width={44} ticks={ticks} domain={[0, ticks.at(-1)]} tickFormatter={v => (hrsU ? `${+(v / 3600).toFixed(1)}h` : `${+(v / 60).toFixed(1)}m`)} />
             <Tooltip contentStyle={tip} formatter={v => [dur(v), `${ch} agent FRT`]} />
             {target && <ReferenceLine y={target} stroke={BAD} strokeDasharray="5 4" label={{ value: `target ${dur(target)}`, position: 'insideTopRight', fontSize: 11, fill: BAD }} />}
@@ -127,8 +127,9 @@ function FrtCard({ trendModel, grain, co }) {
 function SlaCard({ latest, prev, grain, co }) {
   const val = (p, ch, k) => (p ? div(p.t(ch)?.[k], p.t(ch)?.afrt_n) : null)
   return (
-    <Card title="SLA attainment" sub={`share whose first agent reply met the target · bar = ${periodLabel(grain, latest.key)}${prev ? `, tick = ${periodLabel(grain, prev.key)}` : ''}`}>
+    <Card title="SLA attainment" sub={`bar = ${periodLabel(grain, latest.key)}${prev ? ` · tick = ${periodLabel(grain, prev.key)}` : ''}`}>
       <Callouts lines={co} />
+      <span className="xu-mu" style={{ marginTop: -4 }}>Share of tickets whose first agent reply met the target (of tickets that got an agent reply).</span>
       <div className="xu-sla">
         {SLA_LIST.map(([ch, k, lbl]) => {
           const v = val(latest, ch, k), pv = val(prev, ch, k)
@@ -183,22 +184,22 @@ function HoursCard({ data, win, co }) {
   return (
     <Card title="Answered vs missed by hour" sub={win}>
       <Callouts lines={co} />
-      {!rows.length ? <div className="xu-mu" style={{ padding: 20 }}>No inbound calls in this window.</div> : (
+      {!rows.length ? <div className="xu-mu" style={{ padding: 20 }}>No inbound calls in this window.</div> : (<>
+        <Leg items={[{ name: 'Answered', color: GREENS[1] }, { name: 'Missed', color: WATCH }, { name: 'Answer rate', color: GREENS[0], kind: 'l' }]} />
         <div style={{ flex: 1, minHeight: 250 }}>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={rows} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
               <CartesianGrid stroke="#eef2f0" vertical={false} />
               <XAxis dataKey="name" tick={tick} tickLine={false} axisLine={false} />
-              <YAxis yAxisId="l" tick={tick} tickLine={false} axisLine={false} width={40} tickFormatter={kfmt} ticks={niceTicks(Math.max(1, ...rows.map(r => r.Answered + r.Missed)))} domain={[0, 'dataMax']} />
+              <YAxis yAxisId="l" tick={tick} tickLine={false} axisLine={false} width={40} tickFormatter={kfmt} {...yAxisOf(Math.max(1, ...rows.map(r => r.Answered + r.Missed)))} />
               <YAxis yAxisId="r" orientation="right" tick={tick} tickLine={false} axisLine={false} width={40} domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tickFormatter={v => `${Math.round(v * 100)}%`} />
               <Tooltip contentStyle={tip} formatter={(v, n) => [n === 'Answer rate' ? pctF(v) : int(v), n]} />
-              <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
               <Bar yAxisId="l" dataKey="Answered" stackId="c" fill={GREENS[1]} maxBarSize={30} isAnimationActive={false} />
               <Bar yAxisId="l" dataKey="Missed" stackId="c" fill={WATCH} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
               <Line yAxisId="r" type="monotone" dataKey="rate" name="Answer rate" stroke={GREENS[0]} strokeWidth={2.2} dot={{ r: 2.5, fill: GREENS[0] }} isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
-        </div>
+        </div></>
       )}
     </Card>
   )
@@ -240,17 +241,17 @@ function Heat({ data, co }) {
 }
 
 function OrdersCard({ trendModel, grain, co }) {
-  const data = trendModel.map(p => ({ name: periodLabel(grain, p.key), Orders: p.orders?.orders || 0, ITO: div(p.t('All')?.interactions, p.orders?.orders) }))
+  const data = trendModel.map(p => ({ name: axisLabel(grain, p.key), Orders: p.orders?.orders || 0, ITO: div(p.t('All')?.interactions, p.orders?.orders) }))
   return (
     <Card title="Orders vs interactions" sub={`Shopify D2C orders · last ${data.length} ${grain === 'day' ? 'days' : grain === 'week' ? 'weeks' : 'months'}`}>
       <Callouts lines={co} />
-      <div className="xu-leg"><span><i className="b" style={{ '--c': GREENS[3] }} />Orders (K)</span><span><i className="l" style={{ '--c': GREENS[0] }} />Interactions per order</span></div>
+      <Leg items={[{ name: 'Orders (K)', color: GREENS[3] }, { name: 'Interactions per order', color: GREENS[0], kind: 'l' }]} />
       <div style={{ flex: 1, minHeight: 240 }}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 18, right: 4, left: 0, bottom: 0 }}>
             <CartesianGrid stroke="#eef2f0" vertical={false} />
-            <XAxis dataKey="name" tick={tick} tickLine={false} axisLine={false} minTickGap={10} />
-            <YAxis yAxisId="l" tick={tick} tickLine={false} axisLine={false} width={40} tickFormatter={kfmt} ticks={niceTicks(Math.max(1, ...data.map(d => d.Orders)))} domain={[0, 'dataMax']} />
+            <XAxis dataKey="name" tick={tick} tickLine={false} axisLine={false} interval={0} />
+            <YAxis yAxisId="l" tick={tick} tickLine={false} axisLine={false} width={40} tickFormatter={kfmt} {...yAxisOf(Math.max(1, ...data.map(d => d.Orders)))} />
             <YAxis yAxisId="r" orientation="right" tick={tick} tickLine={false} axisLine={false} width={34} tickFormatter={v => v.toFixed(1)} domain={[0, 'auto']} />
             <Tooltip contentStyle={tip} formatter={(v, n) => [n === 'Interactions per order' ? ratio(v) : int(v), n]} />
             <Bar yAxisId="l" dataKey="Orders" fill={GREENS[3]} radius={[5, 5, 0, 0]} maxBarSize={56} isAnimationActive={false}><LabelList dataKey="Orders" position="top" formatter={kfmt} style={{ fontSize: 11, fill: '#3f4944' }} /></Bar>

@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
-import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend, LabelList } from 'recharts'
+import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, LabelList } from 'recharts'
 import InfoPopover from '../../responsive/InfoPopover.jsx'
 import { avg, div, dur, int, pctF, ratio, fcr, periodLabel, MAIN } from '../supportModel.js'
 import { SUPPORT_INSIGHT_RULES as R } from '../supportInsightRules.js'
-import { Rich, Seg, Spark } from './SupportBits.jsx'
-import { chipOf, usePopover, CH_COL, CH_ORDER, CH_SHORT, GREENS, kfmt } from './supportUi.js'
-import { niceTicks } from '../../logistics/costV2/costTicks.js'
+import { Rich, Seg, Spark, Leg } from './SupportBits.jsx'
+import { chipOf, usePopover, yAxisOf, axisLabel, CH_COL, CH_ORDER, CH_SHORT, GREENS, kfmt } from './supportUi.js'
 
 // Customer Support, new desktop layout: the headline card (Interactions + channel split + two KPI rows + chart switched by tile),
 // "What stands out" and the watchlist. Display only: every number is the same expression today's KPI cards use.
@@ -63,17 +62,17 @@ export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, tren
   const sel = c => chart === c
 
   const data = useMemo(() => trendModel.map(p => {
-    const row = { name: periodLabel(grain, p.key), Orders: p.orders?.orders || 0, ITO: div(A(p)?.interactions, p.orders?.orders), FRT: avg(p.t('Chat'), 'afrt_sum', 'afrt_n'), total: A(p)?.interactions || 0 }
+    const row = { name: axisLabel(grain, p.key), Orders: p.orders?.orders || 0, ITO: div(A(p)?.interactions, p.orders?.orders), FRT: avg(p.t('Chat'), 'afrt_sum', 'afrt_n'), total: A(p)?.interactions || 0 }
     for (const ch of MAIN) row[ch] = p.t(ch)?.interactions || 0
     return row
   }), [trendModel, grain])
   const maxFrt = Math.max(0, ...data.map(d => d.FRT || 0))
   const frtH = maxFrt >= 3600
+  const frtAxis = (() => { const u = frtH ? 3600 : 60, a = yAxisOf(maxFrt / u); return { ticks: a.ticks.map(t => t * u), domain: [0, a.ticks.at(-1) * u] } })()
   const unitWord = grain === 'day' ? 'day' : grain === 'week' ? 'week' : 'month'
   const caps = { chan: 'Interactions by channel', ito: 'Orders and interactions per order', frt: 'Chat agent first response' }
   const tick = { fontSize: 11, fill: '#76807b' }
   const tip = { borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }
-  const yTicks = v => niceTicks(Math.max(v, 1))
   return (
     <section className="xc-card" aria-label="Headline">
       <div className="xc-hero">
@@ -103,20 +102,19 @@ export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, tren
         <div className="xu-mu">Charting <b>{caps[chart]}</b> · last {trendModel.length} {unitWord}s, one bar per {unitWord} · click a tile to switch</div>
         <GrainSeg grain={grain} setGrain={setGrain} />
       </div>
+      <Leg items={chart === 'chan' ? CH_ORDER.map(ch => ({ name: CH_SHORT[ch], color: CH_COL[ch] })) : chart === 'ito' ? [{ name: 'Orders (K)', color: GREENS[3] }, { name: 'Interactions per order', color: GREENS[0], kind: 'l' }] : [{ name: 'Chat agent FRT', color: GREENS[0], kind: 'l' }]} />
       <div className="xu-chart">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 18, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid stroke="#eef2f0" vertical={false} />
-            <XAxis dataKey="name" tick={tick} tickLine={false} axisLine={false} minTickGap={12} />
-            {chart === 'chan' && <YAxis tick={tick} tickLine={false} axisLine={false} width={44} tickFormatter={kfmt} ticks={yTicks(Math.max(...data.map(d => d.total)))} domain={[0, 'dataMax']} />}
-            {chart === 'ito' && <YAxis yAxisId="l" tick={tick} tickLine={false} axisLine={false} width={44} tickFormatter={kfmt} ticks={yTicks(Math.max(...data.map(d => d.Orders)))} domain={[0, 'dataMax']} />}
+            <XAxis dataKey="name" tick={tick} tickLine={false} axisLine={false} interval={0} />
+            {chart === 'chan' && <YAxis tick={tick} tickLine={false} axisLine={false} width={44} tickFormatter={kfmt} {...yAxisOf(Math.max(...data.map(d => d.total)))} />}
+            {chart === 'ito' && <YAxis yAxisId="l" tick={tick} tickLine={false} axisLine={false} width={44} tickFormatter={kfmt} {...yAxisOf(Math.max(...data.map(d => d.Orders)))} />}
             {chart === 'ito' && <YAxis yAxisId="r" orientation="right" tick={tick} tickLine={false} axisLine={false} width={36} tickFormatter={v => v.toFixed(1)} domain={[0, 'auto']} />}
-            {chart === 'frt' && <YAxis tick={tick} tickLine={false} axisLine={false} width={44} tickFormatter={v => (frtH ? `${+(v / 3600).toFixed(1)}h` : `${Math.round(v / 60)}m`)} domain={[0, 'auto']} />}
+            {chart === 'frt' && <YAxis tick={tick} tickLine={false} axisLine={false} width={44} tickFormatter={v => (frtH ? `${+(v / 3600).toFixed(1)}h` : `${Math.round(v / 60)}m`)} {...frtAxis} />}
             <Tooltip contentStyle={tip} formatter={(v, name) => (name === 'Interactions per order' ? [ratio(v), name] : name === 'Chat agent FRT' ? [dur(v), name] : [int(v), name])} />
-            {chart === 'chan' && <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />}
             {chart === 'chan' && CH_ORDER.map((ch, i) => <Bar key={ch} dataKey={ch} name={CH_SHORT[ch]} stackId="a" fill={CH_COL[ch]} radius={i === CH_ORDER.length - 1 ? [5, 5, 0, 0] : 0} maxBarSize={64} isAnimationActive={false} />)}
             {chart === 'chan' && <Line dataKey="total" name="Total" stroke="none" dot={false} legendType="none" isAnimationActive={false}><LabelList dataKey="total" position="top" formatter={int} style={{ fontSize: 11, fill: '#3f4944', fontWeight: 600 }} /></Line>}
-            {chart === 'ito' && <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />}
             {chart === 'ito' && <Bar yAxisId="l" dataKey="Orders" name="Orders" fill={GREENS[3]} radius={[5, 5, 0, 0]} maxBarSize={64} isAnimationActive={false}><LabelList dataKey="Orders" position="top" formatter={kfmt} style={{ fontSize: 11, fill: '#3f4944' }} /></Bar>}
             {chart === 'ito' && <Line yAxisId="r" type="monotone" dataKey="ITO" name="Interactions per order" stroke={GREENS[0]} strokeWidth={2.4} dot={{ r: 3.5, fill: GREENS[0] }} isAnimationActive={false} />}
             {chart === 'frt' && <Line type="monotone" dataKey="FRT" name="Chat agent FRT" stroke={GREENS[0]} strokeWidth={2.4} dot={{ r: 3.5, fill: GREENS[0] }} connectNulls isAnimationActive={false} />}
