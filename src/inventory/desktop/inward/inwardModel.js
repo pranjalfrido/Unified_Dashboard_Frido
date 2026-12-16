@@ -69,7 +69,7 @@ export function subCatTableRows(subCatRows, main, grnTotal) {
 // Units sum across rows. Stock / avg sale / DOI are snapshot figures and stay blank (as today). GRNs: the headline distinct count.
 function totalOf(rows, label, grnTotal, isSub) {
   return {
-    _key: 'total', sku: label, subCategory: label, subCatLabel: label,
+    _key: 'total', sku: label, subCategory: isSub ? label : '',
     skuCount: isSub ? rows.reduce((a, r) => a + (r.skuCount || 0), 0) : null,
     grns: grnTotal ?? null, units: rows.reduce((a, r) => a + (r.units || 0), 0),
     stock: null, avgSale: null, doi: null, lastInward: null, mainVendor: null,
@@ -89,3 +89,22 @@ export function vendorMasterRows(vm, today) {
 export function sparkValues(daily) { return (daily || []).map(d => d.total || 0) }
 
 export { addDays }
+
+// Sub-category roll-up of the SKU rows: exactly InwardPage's own (units / GRNs / stock / avg sale summed, DOI = floor(summed stock ÷ summed avg sale)).
+export function rollupSubCats(skuRows) {
+  const m = new Map()
+  for (const s of skuRows) {
+    const key = s.subCategory || 'Uncategorized'
+    if (!m.has(key)) m.set(key, { subCategory: key, category: s.category, units: 0, grns: 0, stock: 0, avgSale: 0, hasStock: false, skuCount: 0, lastInward: null })
+    const g = m.get(key)
+    g.units += s.units; g.grns += s.grns; g.skuCount += 1
+    if (s.stock != null) { g.stock += s.stock; g.hasStock = true }
+    if (s.avgSale != null) g.avgSale += s.avgSale
+    if (!g.lastInward || (s.lastInward && s.lastInward > g.lastInward)) g.lastInward = s.lastInward
+  }
+  return [...m.values()].map(g => ({
+    ...g, _key: g.subCategory, sku: g.subCategory,
+    stock: g.hasStock ? g.stock : null, avgSale: g.hasStock ? g.avgSale : null,
+    doi: g.hasStock && g.avgSale > 0 ? Math.floor(g.stock / g.avgSale) : null,
+  })).sort((a, b) => b.units - a.units)
+}

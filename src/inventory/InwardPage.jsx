@@ -6,7 +6,7 @@
 //   desktop ≥ 1280: 6 KPI tiles in a row, trend + source mix side by side
 // Data: POST /api/inward (one call per filter change, cached server-side) + Inventory Health's own
 // feed for current stock / Avg Sale / DOI (passed in as invData), so those match Health exactly.
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react'
 import { createPortal } from 'react-dom'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { IC, SearchableMultiSelect, ExportButton } from './theme.jsx'
@@ -547,7 +547,7 @@ function InwardFilterSheet({ open, onClose, opts, filters, setFilters }) {
 }
 
 // ── Desktop filter panel body (shared by the popover below) ─────────────────────────────
-function DesktopFilterFields({ opts, filters, setFilters }) {
+export function DesktopFilterFields({ opts, filters, setFilters }) {
   const [sku, setSku] = useState(filters.sku || '')
   // A chip removal / Clear all changes filters.sku from outside: follow it (adjusting during render).
   const [seenSku, setSeenSku] = useState(filters.sku || '')
@@ -653,7 +653,7 @@ function FilterChips({ filters, setFilters, isPhone }) {
 // Drill-down for a SKU or vendor row: its last 10 distinct GRN days (full history, not bound by
 // the page's date filter), each with that day's total units and GRN count. Same shape for both —
 // mode: 'sku' (id = SKU code) or 'vendor' (id = unified vendor name).
-function LastGrnDrill({ mode, id, subtitle, isPhone, onClose, range }) {
+export function LastGrnDrill({ mode, id, subtitle, isPhone, onClose, range }) {
   const { data, loading, error } = useLastGrnDays(mode, id, range)
   useEffect(() => {
     if (isPhone) return
@@ -768,7 +768,13 @@ function PhoneMasterCard({ k, delta, trend, grain, meta, layout }) {
 }
 
 // ── The page ──────────────────────────────────────────────────────────────────────────────
-export default function InwardPage({ data, loading, error, status, invData, invLoading, filters, setFilters, sidebarTop, sheetOpen, setSheetOpen }) {
+// New desktop layout (admin "Use new layout", ≥ 1024 px): the page is rebuilt in src/inventory/desktop/inward. Phone / tablet / old layout: the page below, unchanged.
+const InwardDesktopV2 = lazy(() => import('./desktop/inward/InwardDesktopV2.jsx'))
+export default function InwardPage(props) {
+  return props.v2 ? <Suspense fallback={null}><InwardDesktopV2 {...props} /></Suspense> : <InwardPageLegacy {...props} />
+}
+
+function InwardPageLegacy({ data, loading, error, status, invData, invLoading, filters, setFilters, sidebarTop, sheetOpen, setSheetOpen }) {
   const { isPhone, width } = usePhone()
   const [grainSel, setGrainSel] = useState('auto')
   const [drill, setDrill] = useState(null)
