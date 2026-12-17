@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-const GAP = 12, MIN_W = 200, COLS = 5
+const GAP = 16, MIN_W = 200, COLS = 5
 const CSS = `
 .na{margin:0 0 16px}
 .na-h{display:flex;align-items:baseline;gap:10px;margin:0 0 10px}

@@ -2,7 +2,7 @@
 export const IV_CSS = `
 .iv-root{--g:#1f5a3d;--g2:#2f7a55;--g3:#5e9a78;--g4:#a8c9b3;--g5:#c4dccd;--bad:#b5483b;--watch:#c9826f;--mu:#76807b;--ln:#e3e9e5;--tx:#18221d;font-variant-numeric:tabular-nums;color:var(--tx);font-size:13px}
 .iv-root *{box-sizing:border-box}
-.iv-pillbar{display:flex;align-items:center;gap:8px;box-sizing:content-box;height:40px;padding:8px var(--gut,24px) 0;background:#eef2f0;position:sticky;top:0;z-index:5}
+.iv-pillbar{display:flex;align-items:center;gap:8px;box-sizing:content-box;height:40px;padding:8px var(--gut,24px) 0;background:#eef2f0;box-shadow:inset 0 -1px 0 var(--ln);position:sticky;top:0;z-index:5}
 .iv-pills{display:flex;gap:8px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}.iv-pills::-webkit-scrollbar{display:none}
 .iv-pill{display:inline-flex;align-items:center;height:34px;padding:0 13px;border-radius:999px;background:#fff;border:1px solid #e1e8e4;font:600 12.5px/1 inherit;color:#3f4944;white-space:nowrap;cursor:pointer;font-family:inherit}
 .iv-pill:hover{border-color:#b9d3c3}.iv-pill.on{background:var(--g);border-color:var(--g);color:#fff}
@@ -142,7 +142,7 @@ export const IV_CSS = `
 .iv-pvt{max-width:100%}
 .iv-pills{display:flex;gap:8px;flex:0 0 auto;min-width:auto;overflow:visible}
 .iv-pill{display:inline-flex;align-items:center;height:34px;padding:0 14px;border-radius:999px;background:#fff;border:1px solid #e1e8e4;font:600 12.5px/1 inherit;color:#3f4944;white-space:nowrap;cursor:pointer;font-family:inherit}.iv-pill:hover{border-color:#b9d3c3}.iv-pill.on{background:var(--g);border-color:var(--g);color:#fff}
-.iv-tabbar{display:flex;align-items:center;gap:8px;box-sizing:content-box;min-height:40px;padding:8px var(--gut,24px) 0;background:#eef2f0;position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.iv-tabbar{display:flex;align-items:center;gap:8px;box-sizing:content-box;min-height:40px;padding:8px var(--gut,24px) 0;background:#eef2f0;box-shadow:inset 0 -1px 0 var(--ln);position:sticky;top:0;z-index:5;flex-wrap:wrap}
 .iv-tabbar .sp{flex:1;min-width:8px}
 .iv-back{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 8px;border:0;background:transparent;font:700 13px/1 inherit;font-family:inherit;color:var(--g);cursor:pointer}
 .iv-back:hover{text-decoration:underline}

@@ -30,7 +30,7 @@ const CSS = `
 .pvo .pbr{display:grid;grid-template-columns:130px 1fr 150px;gap:12px;align-items:center;font-size:13px}
 .pvo .pbr .tr{height:12px;background:#eef2f0;border-radius:6px;overflow:hidden}.pvo .pbr .fl{height:100%;background:#1f5a3d;border-radius:6px}
 .pvo .pbr .fl.neg{background:#c0392b}
-.pvo .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pvo .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch}.pvo .two>.card{display:flex;flex-direction:column}.pvo .two .bars{flex:1 1 auto;justify-content:space-between;max-height:460px}.pvo .two svg{margin-top:auto;margin-bottom:auto}
 @media (max-width:1280px){.pvo .two{grid-template-columns:1fr}}
 .pvo .foot{font-size:12px;color:#76807b;margin-top:10px}
 `

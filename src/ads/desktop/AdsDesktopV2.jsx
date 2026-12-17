@@ -41,7 +41,7 @@ const CSS = `
 .av2 .legend .ln{display:inline-block;width:18px;border-top:2px solid #1f5a3d;vertical-align:middle;margin-right:6px}.av2 .legend .ln.d{border-top:2px dashed #7d8a83}
 .av2-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .av2-tip{position:absolute;z-index:5;background:#17211c;color:#fff;border-radius:10px;padding:8px 10px;font-size:12px;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.2);min-width:140px}.av2-tip .mu{color:#b9c8bf}
-.av2 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.av2 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
 @media (max-width:1180px){.av2 .two{grid-template-columns:minmax(0,1fr)}.av2 .hero{grid-template-columns:minmax(0,1fr)}.av2 .kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px}.av2 .kpi:nth-child(4){border-left:0;padding-left:2px}}
 .av2 .berow{display:grid;grid-template-columns:30px 96px minmax(0,1fr) minmax(130px,auto);gap:12px;align-items:center;padding:7px 0}
 .av2 .berow .trk{position:relative;height:12px;background:#eef1ef;border-radius:7px}.av2 .berow .trk i.bar{position:absolute;left:0;top:0;bottom:0;border-radius:7px}

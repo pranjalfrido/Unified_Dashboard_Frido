@@ -9,7 +9,7 @@ const SHADES = ['#1f5a3d', '#2f7a55', '#5f8f75', '#7fae95', '#9cc4ad', '#b9d6c5'
 const CSS = `
 .ws{display:flex;flex-direction:column}.ws .stk{display:grid;flex:1}.ws .pane{grid-area:1/1;min-width:0;display:flex;flex-direction:column}.ws .pane.off{visibility:hidden;pointer-events:none}
 .ws .pane>table{flex:1;height:100%;table-layout:fixed;width:100%}
-.ws .cn{display:flex;align-items:center;min-width:0;white-space:nowrap}.ws .cn .dot{flex:none}.ws .cn b{flex:none}.ws .cn .m{margin-left:8px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ws .cn{display:flex;align-items:center;min-width:0;white-space:nowrap}.ws .cn .dot{flex:none}.ws .cn .cl{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px;line-height:1.25}.ws .cn b,.ws .cn .m{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}.ws .cn .m{font-size:11.5px}
 .ws td,.ws th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ws .mixr{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;align-items:center;margin-bottom:8px;font-size:12px;color:#76807b}
 .ws .mixb{display:flex;height:30px;border-radius:8px;overflow:hidden;gap:1px;background:#fff}.ws .mixb span{display:flex;align-items:center;padding:0 8px;font-size:11px;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap;min-width:2px}
@@ -48,7 +48,7 @@ function Mix({ data, prevState }) {
             <thead><tr><th>Category · top product</th><th className="r">Revenue</th><th className="r">Share</th><th className="r">Share change</th><th className="r">Growth</th></tr></thead>
             <tbody>
               {mix.rows.map(r => (
-                <tr key={r.name}><td><div className="cn"><span className="dot" style={{ background: colour(r.name) }} /><b>{r.name}</b><span className="m" title={r.top}>{r.top}</span></div></td><td className="r b">{fmt(r.rev)}</td><td className="r">{r.share.toFixed(1)}%</td>
+                <tr key={r.name}><td><div className="cn"><span className="dot" style={{ background: colour(r.name) }} /><div className="cl"><b title={r.name}>{r.name}</b><span className="m" title={r.top}>{r.top}</span></div></div></td><td className="r b">{fmt(r.rev)}</td><td className="r">{r.share.toFixed(1)}%</td>
                   <td className="r" style={{ color: r.shareChange == null ? '#76807b' : r.shareChange >= 0 ? '#1f8a4c' : '#c0392b' }}>{pt(r.shareChange)}</td><td className="r"><Delta value={r.growth} /></td></tr>
               ))}
               {mix.folded.length > 0 && <tr className="fold"><td colSpan={5}>{mix.folded.length} smaller categories · {mix.folded.map(f => f.name).join(', ')} · {fmt(mix.foldedRev)} ({mix.foldedShare.toFixed(1)}%)</td></tr>}
@@ -60,7 +60,7 @@ function Mix({ data, prevState }) {
             <colgroup><col /><col style={{ width: '24%' }} /><col style={{ width: 92 }} /><col style={{ width: 130 }} /><col style={{ width: 92 }} /></colgroup>
             <thead><tr><th>Sub-category</th><th>Category</th><th className="r">Revenue</th><th>Share</th><th className="r">Growth</th></tr></thead>
             <tbody>
-              {mix.subRows.map(r => <tr key={`${r.category}::${r.name}`}><td className="b">{r.name}</td><td className="m">{r.category}</td><td className="r b">{fmt(r.rev)}</td><td className="nw"><span className="sb" style={{ width: 70 }}><i style={{ width: `${Math.min(100, r.share * 4)}%` }} /></span><span className="m">{r.share.toFixed(1)}%</span></td><td className="r"><Delta value={r.growth} /></td></tr>)}
+              {mix.subRows.map(r => <tr key={`${r.category}::${r.name}`}><td className="b" title={r.name}>{r.name}</td><td className="m" title={r.category}>{r.category}</td><td className="r b">{fmt(r.rev)}</td><td className="nw"><span className="sb" style={{ width: 70 }}><i style={{ width: `${Math.min(100, r.share * 4)}%` }} /></span><span className="m">{r.share.toFixed(1)}%</span></td><td className="r"><Delta value={r.growth} /></td></tr>)}
               {mix.subMore > 0 && <tr className="fold"><td colSpan={5}>{mix.subMore} more sub-categories</td></tr>}
             </tbody>
           </table>

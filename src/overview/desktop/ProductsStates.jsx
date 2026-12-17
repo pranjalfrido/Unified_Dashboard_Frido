@@ -7,18 +7,19 @@ import { productRows, stateRows, returnStatus, TOP_N } from './productsStatesDat
 import { todayIST } from './salesTrendData.js'
 
 const CSS = `
-.ps2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start;margin:0 0 16px}
+.ps2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:stretch;margin:0 0 16px}
 .ps2 .ct2{margin:0;display:flex;flex-direction:column;min-width:0}
 .ps2 .lst{overflow-y:auto;overflow-x:hidden}.ps2 .lst.all{max-height:var(--lh,470px)}
 .ps2 .more-r{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;padding-top:8px;border-top:1px solid #eef1ef;font-size:12px;color:#76807b}
 .ps2 th.stk,.ps2 td.stk{position:sticky;top:0;background:#fff}
 .ps2 td.cg{color:#76807b;font-size:12px}
 .ps2 .sh .b{max-width:52px;min-width:24px}.ps2 .sh span:last-child{min-width:34px}
-.ps2 td.pn{font-weight:600;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
+.ps2 td.pn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ps2 .rk{color:#9aa39e;font-size:11.5px;width:22px;text-align:left}
 .ps2 .sbody{display:flex;gap:14px;min-height:0;flex:1}.ps2 .sbody.stack{flex-direction:column}
 .ps2 .smap{flex:0 0 44%;min-width:0;display:flex;align-items:flex-start;justify-content:center}.ps2 .sbody.stack .smap{flex:none;max-width:150px;align-self:center}
-.ps2 .slist{flex:1;min-width:0;display:flex;flex-direction:column}
+.ps2 .slist{flex:1;min-width:0;display:flex;flex-direction:column}.ps2 .slist .lst{flex:1 1 auto}.ps2 > .ct2 > .lst{flex:1 1 auto}.ps2 > .ct2 > .lst:not(.all) table{height:100%}
+@media (min-width:1024px) and (max-width:1439px){.ps2 > .ct2:first-child colgroup col:nth-child(2){width:84px!important}.ps2 > .ct2:first-child colgroup col:nth-child(3){width:64px!important}.ps2 > .ct2:first-child colgroup col:nth-child(4){width:94px!important}.ps2 > .ct2:first-child colgroup col:nth-child(5){width:74px!important}.ps2 > .ct2:first-child colgroup col:nth-child(6){width:80px!important}.ps2 > .ct2:first-child .sh .b{display:none}}
 .ps2 tr.adj td{color:#76807b;font-size:12.5px}.ps2 tr.adj .ph{background:#eef1ef;color:#76807b}
 .ps2 .basis{font-size:11.5px;color:#76807b;margin:0 0 6px}
 @media (max-width:1180px){.ps2{grid-template-columns:minmax(0,1fr)}}
@@ -73,7 +74,7 @@ function ProductsCard({ data, partial, onOpenSales }) {
             ))}
             {p.unmapped !== 0 && (
               <tr className="adj" title="Sales with no sub-category (credit notes, unmapped SKUs). Included so the rows add up to the Gross tile.">
-                <td className="pn">Not mapped to a sub-category</td>{showCat && <td />}<td className="r"><b>{money(p.unmapped)}</b></td>
+                <td className="pn" title="Not mapped to a sub-category">Not mapped to a sub-category</td>{showCat && <td />}<td className="r"><b>{money(p.unmapped)}</b></td>
                 <td><span className="sh"><span className="b" /><span>{p.unmappedShare.toFixed(1)}%</span></span></td><td />{showUnits && <td />}<td /><td />
               </tr>
             )}

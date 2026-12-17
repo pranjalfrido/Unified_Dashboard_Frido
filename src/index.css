@@ -1905,3 +1905,9 @@ span.pm-act{ cursor:default; color:#1f8a4c }
 @media (min-width:1440px){
   .app-shell.nl .app-main{--gut:32px;--card-pad:18px 20px;--pad-card:18px 20px}
 }
+
+/* ---- Laptop polish phase 2: 34 px table rows below 1440 px, new desktop layout only ---- */
+@media (min-width:1024px) and (max-width:1439px){
+  .app-shell.nl .sv2 td,.app-shell.nl .av2 table.atbl td,.app-shell.nl .av2 .ctab td,.app-shell.nl .pvo td,
+  .app-shell.nl .iv-tbl td,.app-shell.nl .xu-tbl td,.app-shell.nl .xg-tbl td,.app-shell.nl .xgc-pt td,.app-shell.nl .ct2 td{padding-top:0;padding-bottom:0;height:34px}
+}

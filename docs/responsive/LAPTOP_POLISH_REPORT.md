@@ -146,3 +146,68 @@ Branch revamp/desktop, local only. All CSS is desktop-only (`.app-shell.nl` = ne
 - Support/Customer pages show a conditional info banner above the first card when data is partial; the 12 px rule applies to the first card only when no banner is shown.
 - Strip bottom border lines on Inventory/Customer/Courier allocation sticky bars were dropped; the sticky bar keeps its background so scrolled content slides under it without a line.
 - Card padding and the Overview Needs attention / hero sizes were not redesigned (phases 2-5).
+
+### Phase 2: Equal heights and truncation (G3, G7)
+
+All CSS is desktop-only (`.app-shell.nl`, `@media (min-width:1024px)`, or v2 desktop components). Files: `src/index.css` (34 px rows), `overview/desktop/{ProductsStates,MarketingCustomers,RightColumn,NeedsAttention}.jsx`, `sales/desktop/{WhatSold,MoversCard}.jsx`, `ads/desktop/AdsDesktopV2.jsx`, `pnl/desktop/PnLOverallV2.jsx`, `customer/intel/intelCss.js`, `logistics/{perfV2/perfCss,costV2/costV2Css}.js`, `inventory/desktop/shared/ivCss.js`, `allocation/caCss.js`.
+
+**What changed**
+- Stretch: Overview `.ps2` and `.mc2` (`align-items:stretch`, footers `margin-top:auto`; Products table rows grow to fill the card next to the States map card), Ads `.two`, P&L "Where the profit comes from / Margin vs size" (bars spread, SVG centred), Customer xu-g2/xu-g3 cards (RFM segment rows and Purchase frequency / Inactivity bars grow, capped 60-64 px), Overview right column (December pace rows share the spare height), Logistics Cost "Cost per unit by partner" chart grows to the height of its pair.
+- Names: Overview Products and Marketing names one line + ellipsis + `title`; Sales Category mix cell is two lines (category bold, top product muted with ellipsis, both with title), sub-category tooltips; Top movers grid is name (1fr) + 40 px bar + fixed 78+64 px (+8 gap = 150 px) number block, 16 px between halves. Best sellers already showed 10 rows and matches Category mix height (checked at 1280/1366).
+- Sales Category mix GROWTH column: not clipped at 1280 (table fits the card, no overflow).
+- Row height 34 px below 1440 px: `.sv2`, Ads `.atbl/.ctab`, P&L `.pvo`, `.iv-tbl`, `.xu-tbl`, `.xg-tbl`, `.xgc-pt`, Overview `.ct2` tables (index.css, desktop + <1440 only).
+- Phase-1 leftovers: Logistics Performance/Cost inline `gap:14` grids are 16 px (CSS attribute selector under `.xg-body`/`.xgc-body`, no JSX change); Overview Needs attention row gap 12 -> 16; the bottom border line on the Inventory, Customer and Courier-allocation sticky bars is back as an inset shadow (no height change, 8/12 px spacing kept).
+- Extra width fixes found while checking 1280: Customer RFM segments table (bar column hidden below 1440, columns fit), Customer Discounted vs full price table (tighter cells, note under the value).
+
+**Decisions**
+- `.iv-g2.iv-eq` on Inventory Sales allocation stays `align-items:start`: that page fills the shorter card with as many rows as the height allows ("Top 16 of 239"); stretching it changed the number of rows shown (10 vs 16), i.e. visible numbers. Reverted; it measures 15.5 px empty anyway.
+- Overview Products card: when the States card is taller (map), the Products table rows grow (about 50 px) instead of leaving a blank gap; at 1366 the name column is narrower because the Share bar is hidden and numeric columns are tightened below 1440.
+- No fake content added anywhere.
+
+**Largest empty space at a card bottom, 1366x768 (before -> after)**
+
+| page | before | after |
+|---|---|---|
+| ads_overall | 4.3 -> 4.3 |
+| alloc_overview | 14.8 -> 14.8 |
+| alloc_pincodes | 14.8 -> 14.8 |
+| alloc_rule_proposals | 2 -> 2 |
+| alloc_standards_cost | 14.8 -> 14.8 |
+| customer_intel_acquisition | 15.5 -> 15.5 |
+| customer_intel_overview | 15.5 -> 15.5 |
+| customer_intel_purchase | 29.5 -> 29.5 |
+| customer_intel_retention | 15.5 -> 15.5 |
+| customer_intel_segments_rfm | 86.3 -> 21 |
+| customer_intel_spend_discounts | 15.5 -> 15.5 |
+| inventory_health | 21.8 -> 21.8 |
+| inventory_inward | 15.5 -> 15.5 |
+| inventory_sales_allocation | 15.5 -> 15.5 |
+| logistics_cost_3pl | 125.5 -> 16 |
+| logistics_cost_b2c | 14.8 -> 14.8 |
+| logistics_cost_ftlptl | 15.5 -> 15.5 |
+| logistics_cost_overview | 14.8 -> 14.8 |
+| logistics_perf_forward | 34.3 -> 34.3 |
+| logistics_perf_reverse | 34.3 -> 34.3 |
+| overview | 72 -> 13.2 |
+| pnl_channelwise_overall | 44.2 -> 5.3 |
+| pnl_productcost_overall | 20 -> 20 |
+| sales_channel_shopify | 16 -> 16 |
+| sales_overall | 16 -> 16 |
+| support_calls | 20.3 -> 20.3 |
+| support_demand | 20.3 -> 20.3 |
+| support_detailed_kpis | 20.3 -> 20.3 |
+| support_overview | 20.3 -> 20.3 |
+| support_pending | 20.3 -> 20.3 |
+| support_speed_sla | 20.3 -> 20.3 |
+| support_volume | 20.3 -> 20.3 |
+
+At 1280 and 1440 all pages are <= 37 px (Logistics performance); at 1920 only Overview "Where gross revenue goes" reports 121.8 (the legend is pinned to the card bottom, the measure cannot see it through the grid wrapper; visually the card is full) and Logistics performance 34.3. All pages at all four sizes: no card above 60 px.
+
+**Phone / tablet check** (390x844, 360x780, 768x1024, flag off and on, 114 files vs `before`): sizes all identical; 7 files differ by 600-3600 scattered pixels (ads_overall tablet 1728, customer_intel_acquisition phone390 flag 602, logistics_cost_3pl tablet 1092, overview tablet 2786, pnl_productcost phone360 1839, sales_overall phone390 flag 1152, support_overview phone360 flag 3588). Noise, as in phase 1: with all phase-2 edits stashed, the same pages produce a different set of differing files (customer_intel_acquisition tablet 660, pnl_productcost phone390 1915) and the ones above come out identical to `before`. No rule outside `.app-shell.nl` / >= 1024 px was added.
+
+**Numbers check** (visible text numbers, `.txt`, 128 laptop files before vs after): identical except (a) layout-dependent display on pages that are not content-changed by this phase and that already differed after phase 1: Customer Retention x-axis tick labels (M3, M5... vs M2, M4), Inventory Health 1920 (2 more table rows shown), Sales channel 1920 (region labels show the change %), (b) P&L Product cost mock server clock text ("Calculated ... 17 Dec 09:21 vs 10:16"), (c) Logistics Cost B2C 1280: one axis tick label ("1 - 2 kg") thinned by the chart. Phase 2 vs phase 1 differs only in (b), (c) and Inventory Sales allocation (fixed by reverting the stretch, see decisions).
+
+**Left over**
+- Small clipped bits that existed before the round: Sales channel tab return tile label (`.rtile`, 130/117 px) and its 1040 px table (scrolls on purpose); Inventory Health table header cell (240/197); Logistics performance `.xg-fl` flow labels (13 px); P&L `.tt` line (35 px) at 1280; Ads `.rtrk`; Overview `.rc-h` 10 px at 1280.
+- Customer Segments & RFM: the Inactivity card sits alone in the last row (empty right half); that belongs to phase 3 (G4/S15).
+- Table row height 34 px is set by CSS and not measured per row.

@@ -287,7 +287,7 @@ export const CA_CSS = `
 .ca-root .ca-lkr{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* app overrides: the tab strip sticks to the top of the page scroller (the shell header sits outside it) */
-.ca-root .tabs5{top:0!important;margin:0;box-sizing:content-box;min-height:40px;padding:8px var(--gut,24px) 0!important;border-bottom:0!important;box-shadow:none!important}
+.ca-root .tabs5{top:0!important;margin:0;box-sizing:content-box;min-height:40px;padding:8px var(--gut,24px) 0!important;border-bottom:0!important;box-shadow:inset 0 -1px 0 #e3e9e5!important}
 .ca-root button.ch,.ca-root button.cp,.ca-root button.seg-b{font:inherit}
 .ca-root .seg span{user-select:none}
 .ca-root .ca-state{padding:48px 24px;text-align:center;color:var(--mu);font-size:13px}

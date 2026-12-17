@@ -2,7 +2,7 @@
 export const XU_CSS = `
 .xu-root{--g:#1f5a3d;--g2:#2f7a55;--g3:#5e9a78;--g4:#a8c9b3;--g5:#c4dccd;--bad:#b5483b;--watch:#c9826f;--mu:#76807b;--ln:#e3e9e5;--tx:#18221d;font-variant-numeric:tabular-nums;color:var(--tx);font-size:13px}
 .xu-root *{box-sizing:border-box}
-.xu-pillbar{display:flex;align-items:center;gap:8px;box-sizing:content-box;height:40px;padding:8px var(--gut,24px) 0;background:#eef2f0;position:sticky;top:0;z-index:5}
+.xu-pillbar{display:flex;align-items:center;gap:8px;box-sizing:content-box;height:40px;padding:8px var(--gut,24px) 0;background:#eef2f0;box-shadow:inset 0 -1px 0 var(--ln);position:sticky;top:0;z-index:5}
 .xu-pills{display:flex;gap:8px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}.xu-pills::-webkit-scrollbar{display:none}
 .xu-pill{display:inline-flex;align-items:center;height:34px;padding:0 13px;border-radius:999px;background:#fff;border:1px solid #e1e8e4;font:600 12.5px/1 inherit;color:#3f4944;white-space:nowrap;cursor:pointer;font-family:inherit}
 .xu-pill:hover{border-color:#b9d3c3}.xu-pill.on{background:var(--g);border-color:var(--g);color:#fff}
@@ -70,6 +70,10 @@ export const XU_CSS = `
 .xu-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
 .xu-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
 .xu-g2>.xu-card,.xu-g3>.xu-card{margin:0}
+@media (min-width:1024px) and (max-width:1439px){.xu-g2>.xu-card .xu-tbl th,.xu-g2>.xu-card .xu-tbl td{padding-left:7px;padding-right:7px;font-size:12px}.xu-g2>.xu-card .xu-tbl th:first-child,.xu-g2>.xu-card .xu-tbl td:first-child{padding-left:10px}.xu-g2>.xu-card .xu-tbl td .xu-note{display:block;margin-left:0}}
+.xu-g2>.xu-card>.xu-sg,.xu-g3>.xu-card>div[style*="--lw"]{flex:1 1 auto;display:flex;flex-direction:column}
+.xu-g2>.xu-card>.xu-sg>.xu-sgr:not(.xu-sgh){flex:1 1 auto;max-height:64px}.xu-g3>.xu-card>div[style*="--lw"]>.xu-hr{flex:1 1 auto;max-height:60px}
+
 .xu-foot{margin-top:auto}
 .xu-chart{margin-top:auto;width:100%}
 .xu-co{display:flex;flex-wrap:wrap;gap:4px 18px;margin:-2px 0 10px;font-size:12px;color:#3f4944}.xu-cl em{font-style:normal;font-weight:700;margin-right:6px}.xu-cl.bad em{color:var(--bad)}.xu-cl.good em{color:#2f7a55}.xu-cl.watch em{color:#5d6762}
@@ -104,6 +108,7 @@ export const XU_CSS = `
 .xu-sgr{display:grid;grid-template-columns:minmax(120px,1.2fr) 1.4fr 70px 96px 52px 112px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #f0f3f1;font-size:12.5px}
 .xu-sgr .r{text-align:right}.xu-sgh{font-size:10.5px;color:#8a948f;font-weight:700;border-bottom:1px solid #e3e9e5;padding:0 0 6px}
 .xu-sgn{font-weight:600;display:flex;align-items:center;gap:4px;min-width:0}
+@media (min-width:1024px) and (max-width:1439px){.xu-sgr{grid-template-columns:minmax(100px,1fr) 62px 84px 44px 100px;gap:8px}.xu-sgr .xu-hbar,.xu-sgh>span:nth-child(2){display:none}}
 .xu-ac{font-size:10.5px;font-weight:700;border-radius:6px;padding:3px 7px;background:#eef2ef;color:#3f4944;justify-self:start;white-space:nowrap}.xu-ac.bad{background:#f6e3df;color:var(--bad)}.xu-ac.good{background:#e3f0e7;color:var(--g)}
 .xu-rg{display:grid;grid-template-columns:28px repeat(3,minmax(0,1fr));gap:8px;align-items:stretch}
 .xu-rgh{font-size:10.5px;font-weight:700;color:#8a948f;text-align:center;background:#f4f8f5;border-radius:6px;padding:5px}

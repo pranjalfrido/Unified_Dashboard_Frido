@@ -105,6 +105,9 @@ export const COST_V2_CSS = `
 @media (max-width:1439px){.xgc-root{--card-pad:18px 14px}.xgc-flow th[style*="min-width: 80px"]{width:66px!important;min-width:66px!important}.xgc-flow span[aria-hidden=true][style*="46px"]{width:14px!important}.xgc-flow span[aria-hidden=true][style*="46px"]{width:22px!important}.xgc-flow .card-hoverable table{font-size:11px}.xgc-body table th,.xgc-pt th{font-size:11px!important}.xgc-flow .card-hoverable th,.xgc-flow .card-hoverable td{padding-left:2px!important;padding-right:2px!important}}
 @media (max-width:1319px){.xgc-flow .card-hoverable table:has(th:nth-child(8)) td{white-space:normal!important}.xgc-flow .card-hoverable table{font-size:10.5px}.xgc-flow .card-hoverable th,.xgc-flow .card-hoverable td{padding-left:1px!important;padding-right:1px!important}}
 @media (max-width:1279px){.xgc-hero{grid-template-columns:minmax(0,1fr)}.xgc-kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:16px}.xgc-kpi:nth-child(4){padding-left:0;border-left:0}}
+.xg-body [style*="display: grid"][style*="gap: 14px"],.xgc-body [style*="display: grid"][style*="gap: 14px"]{gap:16px!important;align-items:stretch!important}
+.xg-body [style*="display: grid"][style*="gap: 14px"]>.card-hoverable,.xgc-body [style*="display: grid"][style*="gap: 14px"]>.card-hoverable{display:flex!important;flex-direction:column}
+.xg-body [style*="gap: 14px"]>.card-hoverable>div[style*="height: 275px"],.xgc-body [style*="gap: 14px"]>.card-hoverable>div[style*="height: 275px"]{flex:1 1 auto;height:auto!important;min-height:275px}
 `
 
 // Spend-type colours (B2C courier / FTL-PTL freight / 3PL warehousing) and leg colours, per the design spec.
