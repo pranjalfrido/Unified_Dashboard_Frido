@@ -29,6 +29,20 @@ const Toggle = ({ opts, value, onChange, label }) => (
 )
 
 // ───────── TAT buckets ─────────
+// Fixed semantic bucket colours (not the series palette): fastest -> slowest.
+// Fastest % = first bucket's share; slow tail % = last two buckets' share (mockup I). Both from the same bucket counts as the table.
+const BUCKET = ['#1f5a3d', '#a8c9b3', '#d9a25a', '#b5483b']
+function StkRow({ r, labels, bands, tot }) {
+  const p = r.p, fast = p[0], tail = p[2] == null && p[3] == null ? null : (p[2] || 0) + (p[3] || 0)
+  return (
+    <div className={`xg-tr${tot ? ' xg-tot' : ''}`}>
+      <span className="xg-nm" title={r.name}>{r.name}</span>
+      <span className="xg-stkbar">{p.map((x, i) => <span key={i} title={`${labels[i]}: ${f1(x)}`} style={{ width: `${Math.max(0, x || 0)}%`, background: BUCKET[i] }} />)}</span>
+      <span className="xg-n"><b className="g1" style={{ color: fast != null && tatRed(fast, bands, 0) ? RED : GREEN }}>{f1(fast)}</b></span>
+      <span className="xg-n"><b style={{ fontWeight: tot ? 700 : 500, color: p[3] != null && tatRed(p[3], bands, 3) ? RED : '#76807b' }}>{f1(tail)}</b></span>
+    </div>
+  )
+}
 function TatCard({ spec }) {
   const [mode, setMode] = useState('bars')
   const { rows, total, bands, labels } = spec
@@ -40,20 +54,11 @@ function TatCard({ spec }) {
       <div className="xg-ch"><div><h3>{spec.title}</h3><span>{spec.by} · {spec.flow}</span></div><Toggle label={`${spec.title} view`} opts={[['bars', 'Bars'], ['table', 'Table']]} value={mode} onChange={setMode} /></div>
       <Callout items={spec.callouts} />
       {mode === 'bars' ? (
-        <div className="xg-tat">
-          <div className="xg-tr xg-th"><span /><span className="xg-w">within {labels[0]}</span>{labels.map(l => <span key={l} className="xg-n">{l}</span>)}</div>
-          {rs.map((r, ri) => (
-            <div className="xg-tr" key={`${r.name}-${ri}`}>
-              <span className="xg-nm" title={r.name}>{r.name}</span>
-              <span className="xg-bar"><i style={{ width: `${Math.max(0, Math.min(100, r.p[0] || 0))}%`, background: r.p[0] != null && tatRed(r.p[0], bands, 0) ? '#c9826f' : GREEN }} /></span>
-              {r.p.map((p, i) => <span key={i} className="xg-n">{cell(p, i, i === 0)}</span>)}
-            </div>
-          ))}
-          <div className="xg-tr xg-tot">
-            <span className="xg-nm">Total</span>
-            <span className="xg-bar"><i style={{ width: `${Math.max(0, Math.min(100, tt.p[0] || 0))}%`, background: GREEN }} /></span>
-            {tt.p.map((p, i) => <span key={i} className="xg-n"><b className={i === 0 ? 'g1' : 'g2'} style={{ fontWeight: 700 }}>{p == null ? '—' : f1(p)}</b></span>)}
-          </div>
+        <div className="xg-tat xg-stk">
+          <div className="xg-lg">{labels.map((l, i) => <span key={l}><i style={{ background: BUCKET[i] }} />{l}</span>)}</div>
+          <div className="xg-tr xg-th"><span>{spec.entity}</span><span>Share by bucket</span><span className="xg-n">Fastest</span><span className="xg-n">Slow tail</span></div>
+          {rs.map((r, ri) => <StkRow key={`${r.name}-${ri}`} r={r} labels={labels} bands={bands} />)}
+          <StkRow r={{ name: 'Total', p: tt.p }} labels={labels} bands={bands} tot />
         </div>
       ) : (
         <div className="xg-tat xg-ttab">
@@ -62,7 +67,7 @@ function TatCard({ spec }) {
           <div className="xg-tr xg-tot"><span className="xg-nm">Total</span>{tt.p.map((p, i) => <span key={i} className="xg-n"><b style={{ fontWeight: 700 }}>{f1(p)} <small>{nIN(total.v[i])}</small></b></span>)}<span className="xg-n">{nIN(total.tot)}</span></div>
         </div>
       )}
-      <div className="xg-foot">bar = share done in the fastest bucket · red = outside the target band</div>
+      <div className="xg-foot">fastest = first bucket · slow tail = last two buckets · hover a segment for its %</div>
     </div>
   )
 }

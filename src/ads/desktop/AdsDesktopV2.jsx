@@ -74,7 +74,7 @@ const CSS = `
 .av2 table.atbl tr.clk{cursor:pointer}.av2 table.atbl tr.clk:hover td{background:#f6f9f7}
 .av2 table.atbl tfoot td{position:sticky;bottom:0;background:#eaf2ed;border-top:1px solid #d6e3db;border-bottom:0;font-size:13px;z-index:2}
 .av2 table.atbl tr.xtra td{background:#fafbfa}
-.av2 .nm{display:flex;gap:11px;align-items:center}.av2 .nm .lg{width:26px;height:26px}
+.av2 .nm{display:flex;gap:11px;align-items:center}.av2 .chk{display:inline-flex;align-items:center;gap:6px;flex:none}.av2 .chk .av2-dot{margin-right:0}.av2 .lg.lgn{background:#eef1ef;color:#18221d}.av2 .nm .lg{width:26px;height:26px}
 .av2 .cn{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.av2 table.camp td.l .cn,.av2 table.prod td.l .cn{max-width:100%}
 .av2 table.camp td.l,.av2 table.prod td.l{max-width:0}
 .av2 .roas{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.2}.av2 .roas small{font-size:10.5px;color:var(--mu);font-weight:500}
@@ -427,7 +427,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
                       {mt.rows.map(r => {
                         const vals = mt.months.map(mo => monthMetricVal(r.byMonth[mo.key], monthMetric))
                         return (
-                          <tr key={r.key}><td className="l"><div className="nm"><span className="lg" style={{ background: chColor(r.key) }} /><b>{r.label}</b></div></td>
+                          <tr key={r.key}><td className="l"><div className="nm"><span className="chk"><i className="av2-dot" style={{ background: chColor(r.key) }} />{logos[r.key] ? <img src={logos[r.key]} alt="" className="lgi" /> : <span className="lg lgn">{String(r.label).slice(0, 1)}</span>}</span><b>{r.label}</b></div></td>
                             {vals.map((v, i) => { const d = i > 0 ? pctChange(v, vals[i - 1]) : null; return <td key={i} className="r"><span className="cell">{d != null && Math.abs(d) >= 0.5 && monthMetric !== 'roas' ? <small>{d > 0 ? '▲' : '▼'}{Math.abs(d).toFixed(0)}%</small> : null}{fmtM(v)}</span></td> })}
                             <td className="r"><Spark values={vals} mark /></td></tr>
                         )

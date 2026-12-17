@@ -39,6 +39,9 @@ export const PERF_CSS = `
 .xg-tr .xg-nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .xg-tr .xg-n{text-align:right;white-space:nowrap}.xg-tr .xg-w{font-weight:500}
 .xg-tr .xg-n b.g1{font-weight:700;color:#18221d}.xg-tr .xg-n b.g2{font-weight:500;color:#76807b}.xg-tr .xg-n small{color:#9aa39e;font-weight:500;font-size:10.5px}
+.xg-stk .xg-tr{grid-template-columns:minmax(104px,.9fr) minmax(120px,2.4fr) 60px 60px}
+.xg-lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11px;color:#76807b;margin:2px 0 6px}.xg-lg span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.xg-lg i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.xg-stkbar{display:flex;height:14px;border-radius:5px;overflow:hidden;background:#e8edea}.xg-stkbar span{display:block;height:100%;min-width:0}
 .xg-bar{height:8px;border-radius:5px;background:#e8edea;overflow:hidden;display:block}.xg-bar i{display:block;height:100%;border-radius:5px}
 .xg-tot{border-top:1.5px solid #cfd8d3;border-bottom:0;font-weight:700}
 .xg-tbl{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}

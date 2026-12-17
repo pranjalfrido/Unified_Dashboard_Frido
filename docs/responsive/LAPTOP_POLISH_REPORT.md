@@ -298,3 +298,23 @@ Before (same script): Ads 46/46/80, Cost overview 73-110, B2C 73, FTL 64-73, 3PL
 - Phone / tablet (390x844, 360x780, 768x1024, flag off and on, 114 files vs `before`): sizes identical; 3 files differ: overview tablet 2786 px and support_overview phone 360 flag 3588 px (the same counts proven noise in phases 1-3), logistics_cost_3pl phone 390 flag 979 px, which was 0 on re-capture (noise).
 - Numbers (`.txt`, 128 laptop files vs phase 3): identical except the capture clock text (10:00 to 10:01), the P&L mock-server clock, and Customer Retention 1366 shows one more axis tick (40K) on the cohort-size chart. No tile / table number changed.
 - `npx vitest run` 56 files / 589 tests pass; `npm run build` ok.
+
+## Phase 5b notes (Logistics Performance TAT cards S12, Ads channel icons S11)
+
+**Changed** (desktop new layout only: `src/logistics/perfV2/PerfSectionsV2.jsx` + `perfCss.js`, `src/ads/desktop/AdsTablesV2.jsx` + `AdsDesktopV2.jsx`)
+- All four TAT cards (processing, pickup, in-transit, fulfilment): Bars view is now one 100% stacked bar per row (14 px), fixed bucket colours #1f5a3d / #a8c9b3 / #d9a25a / #b5483b (not the series palette), a legend row above, and two number columns "Fastest" and "Slow tail". Segment hover title = bucket label + %. Names stay one line (ellipsis + title), cards keep equal heights (grid stretch), Table toggle and its code are untouched.
+- Bucket definitions: Fastest % = first bucket's share (0-1d / 0-12h / 0-1d / 0-1d); Slow tail % = share of the last two buckets (4-5 + 5+ days; 24-48h + 48h+ for pickup), per the mockup note. Both are computed from the same bucket counts as the old cards (share = bucket / row total; in-transit total = delivered). Segment widths use unrounded shares so every row sums to exactly 100.
+- Colour rule kept from today: the Fastest % turns red when the existing target band for that card flags the first bucket (`tatRed`); Slow tail % turns red when the existing band flags the last bucket. No new thresholds.
+- Ads: the Channels table and the "Last 6 months" channel table now show the channel logo (same `logos` as the Ads channel chips) with a small colour dot beside it (dot = the channel's `chColor`, the series colour used in the Ads charts and legends). The coloured squares are gone; a channel without a logo gets a neutral letter tile plus the dot. Channel-tab "Series" rows (SP/SB/SD) have no logos, so they show a neutral tile plus dot. Other Ads tables (rules, campaigns, products) have no channel rows.
+
+**Decisions**
+- Mockup column "4d+" is the last two buckets; for pickup (hours) the same rule applies (last two buckets), named "Slow tail" in every card.
+- Footnote of the cards reworded to describe the bars (old text "bar = share done in the fastest bucket" no longer true).
+- Total row also gets a stacked bar.
+
+**Checks**
+- DOM check at 1440 (all four cards, every row): segment % == Table view % for each bucket, segments sum to 100 (+-0.35 rounding), Fastest == segment 1, Slow tail == segment 3 + 4: 0 mismatches (8/7/7/8 rows).
+- Numbers `.txt` before (phase 4) vs after: Ads identical at all 4 sizes. Logistics Performance Forward/Reverse: the only differences are the bar-view middle-bucket % columns (2-3d, 4-5d no longer printed separately; replaced by one Slow tail %), the header words, "within ..." labels and the footnote text. No Table-view or other number changed. NUMBERS token count 709 to 641.
+- Measure: gutters 24/32, card gaps 16, maxBottomEmpty 34-37 (unchanged), non-purposeful overflow 6 (unchanged). Ads vertical gaps differ by 0.1 px (sub-pixel).
+- Phone/tablet (390x844, 360x780, 768x1024, flag off + on) for Ads and Logistics Performance vs `before`: 0 differing pixels in all 12 files.
+- Crops in `C:\wt-revamp-baseline\laptop\crops\`: `5b_tat_before.png` / `5b_tat_after.png`, `5b_ads_tbl0_before/after.png` (Channels), `5b_ads_tbl1_before/after.png` (Last 6 months). Note: the `_after` Ads crops were taken with the real clock, `_before` from the frozen-clock capture, so their numbers differ; only the icons/dots are compared.
