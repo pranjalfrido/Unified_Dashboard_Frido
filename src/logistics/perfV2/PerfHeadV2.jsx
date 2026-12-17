@@ -4,6 +4,7 @@ import InfoPopover from '../../responsive/InfoPopover.jsx'
 import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
 import { prevRange } from '../../overview/usePrevPeriod.js'
 import { rangeShort } from './perfFmt.js'
+import { SERIES, kGap } from '../../shell/seriesPalette.js'
 
 // Logistics › Performance, new desktop layout: the strip (Forward / Reverse, Filters, Export), the headline, the two KPI rows and the trend chart.
 // Display only: every number is the same expression today's hero / KPI cards use (k = current period, pk = previous period).
@@ -105,7 +106,7 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, e
       </div>
       <div className="xg-chart">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={chartData} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
+          <ComposedChart data={chartData} margin={{ top: 6, right: 6, left: 0, bottom: 0 }} barCategoryGap={kGap(chartData.length)}>
             <CartesianGrid stroke="#eef2f0" vertical={false} />
             <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} minTickGap={18} />
             {speedMode
@@ -114,10 +115,10 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, e
             {!speedMode && <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={36} tickFormatter={v => `${v}%`} />}
             <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} formatter={(v, name) => (name === 'RTO % (×10 scale)' ? [`${(v / 10).toFixed(1)}%`, 'RTO %'] : [v, name])} />
             <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-            {!speedMode && <Bar yAxisId="l" dataKey="total" name="Shipments" fill={GREEN} radius={[3, 3, 0, 0]} maxBarSize={46} />}
-            {!speedMode && <Line yAxisId="r" type="monotone" dataKey="del_pct" name="Delivered %" stroke="#0f3524" strokeWidth={2} dot={{ r: 2.5 }} />}
+            {!speedMode && <Bar yAxisId="l" dataKey="total" name="Shipments" fill={GREEN} radius={[3, 3, 0, 0]} maxBarSize={34} />}
+            {!speedMode && <Line yAxisId="r" type="monotone" dataKey="del_pct" name="Delivered %" stroke={SERIES[2]} strokeWidth={2} dot={{ r: 2.5 }} />}
             {!speedMode && <Line yAxisId="r" type="monotone" dataKey="rto_x10" name="RTO % (×10 scale)" stroke={BAD} strokeWidth={2} strokeDasharray="5 4" dot={{ r: 2.5 }} />}
-            {speedMode && [['avg_processing_days', 'Order → AWB', '#9fb8a9'], ['avg_pickup_days', 'AWB → pickup', '#5e9a78'], ['avg_intransit_days', 'Pickup → delivery', GREEN], ['avg_fulfilment_days', 'Order → delivery', '#0f3524']].map(([key, name, col]) => (
+            {speedMode && [['avg_processing_days', 'Order → AWB', SERIES[0]], ['avg_pickup_days', 'AWB → pickup', SERIES[1]], ['avg_intransit_days', 'Pickup → delivery', SERIES[2]], ['avg_fulfilment_days', 'Order → delivery', SERIES[3]]].map(([key, name, col]) => (
               <Line key={key} type="monotone" dataKey={key} name={name} stroke={col} strokeWidth={mode === key ? 3 : 1.6} strokeOpacity={mode === key ? 1 : 0.55} dot={false} />))}
           </ComposedChart>
         </ResponsiveContainer>

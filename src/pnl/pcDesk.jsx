@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dropdown } from '../components.jsx'
+import { isDesktopNL, BAR_MAX } from '../shell/seriesPalette.js'
 import { SearchableMultiSelect } from '../inventory/theme.jsx'
 import InfoPopover from '../responsive/InfoPopover.jsx'
 import Skeleton from '../responsive/Skeleton.jsx'
@@ -268,7 +269,7 @@ export function StackBars({ rows, minHeight = 210, totalFmt = v => `₹${(v / 1e
           return (
             <div key={r.key} title={r.parts.filter(x => x[1] > 0).map(x => `${x[0]}: ${pct ? pctTxt(x[1]) : total(x[1])}`).join('\n')} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 4, minWidth: 0 }}>
               <span style={{ ...NUM, fontSize: 11.5, fontWeight: 600, color: TK.ink2, whiteSpace: 'nowrap' }}>{r.totalText ?? (sum ? totalFmt(sum) : '')}</span>
-              <div style={{ width: '100%', maxWidth: 64, height: `calc((100% - 22px) * ${(sum / max).toFixed(4)})`, display: 'flex', flexDirection: 'column-reverse', borderRadius: '4px 4px 0 0', overflow: 'hidden' }}>
+              <div style={{ width: '100%', maxWidth: isDesktopNL() ? BAR_MAX : 64, height: `calc((100% - 22px) * ${(sum / max).toFixed(4)})`, display: 'flex', flexDirection: 'column-reverse', borderRadius: '4px 4px 0 0', overflow: 'hidden' }}>
                 {r.parts.map(x => (x[1] > 0 ? <div key={x[0]} style={{ flex: `${x[1]} 0 0`, minHeight: 1, background: x[2] }} /> : null))}
               </div>
             </div>

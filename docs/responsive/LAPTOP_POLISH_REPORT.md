@@ -254,3 +254,47 @@ Flags above 560: Overview (phase 5 replaces this card), Ads (643, not in this ph
 - Headlines above 560 as listed (needs a content decision).
 - Customer / Inventory bars are still full width (phase 4).
 - Inventory OOS / Inward / Sales hero use the same widened box and one-row tiles with their own group headings (not changed).
+
+### Phase 4: Bars and colours (G6, S10, S13, S14)
+
+All changes are desktop-only: v2-only components, or helpers in `src/shell/seriesPalette.js` that return the legacy value unless the new shell is on (`setDesktopNL(newShell)` is set in `App` before children render; phone/tablet never turn it on).
+
+**Palette file**: `src/shell/seriesPalette.js` exports `SERIES` (#1f5a3d, #5e9a78, #c8a96a, #6b7c86, #a8c9b3, #8c7651, #d8c9a0), `TOTAL_NEUTRAL` (#e3e8e5), `BAR_MAX` 34, `BAR_GAP` 12 and helpers `dBar`, `dGap`, `kGap`, `sc`, `barWidth`, `isDesktopNL`.
+
+**Charts changed**
+- Logistics Cost: `CostChart` ("Spend by type", B2C/FTL/3PL headline charts) is now drawn at real pixel size (ResizeObserver) so bars are at most 34 px with 12 px gaps; height 192 px below 1440, 240 from 1440. Colours: `COST_COLORS`, `V2_SER`, `V2_MODE`, `V2_OVS`, `V2_DRIFT` now come from the palette. Monthly trend: Total = grey bars (#e3e8e5, also the FTL / 3PL / courier total bars), B2C line #1f5a3d, 3PL sand #c8a96a, FTL/PTL slate #6b7c86 (as mockup J). Every Cost bar chart: max 34 px, `barCategoryGap` 12 (v2on only). Drift lines dash from the 8th courier. Like-for-like chart grows with its row count so rows keep a gap.
+- Customer (XChart kit) and Inventory (XChart kit, Inward chart, Inventory sales chart): max 34, width-aware gap (12 px while a slot is >= 16 px, else 25 percent). Second series (line over bars) uses SERIES[2] (`G.l2`) instead of the terracotta `G.watch`; Returning = SERIES[1]. Inward source colours: Import now #c8a96a.
+- Customer Support (all V2 charts): max 34; channel colours Chat/Inbound/Social/Email = SERIES[0..3]; Orders bar SERIES[0] with the interactions/answer-rate line SERIES[2]; Missed stays the watch colour.
+- Logistics Performance chart: bar max 34; Delivered % line SERIES[2]; speed lines SERIES[0..3]; RTO stays red.
+- Sales Return Analysis (cancellation buckets): max 34, gap 12; bucket teal colours kept (ordered buckets, semantic).
+- Ads: bars `barWidth(band)` (daily chart, daily stacked, monthly channel columns). Channel colours snapped to the palette in stacking order (D2C/Meta, Amazon/Google, Flipkart, Myntra, Blinkit, Zepto, Instamart; CRED / Other neutral grey).
+- P&L Product cost (Domestic, Import, Packaging "Where the money goes" / "Landed cost" / "Where packaging money goes"): bar max 34 px, series colours from the palette via `sc()` (new layout only, the old desktop layout keeps its colours); detail drawer 6-month trend also.
+
+**Decisions**
+- Channel colours: Ads keeps one colour per channel across its chart, legend and table, but taken from the palette in stacking order; other pages colour by series order. Overview and Sales have no multi-series bar charts (line trends, thin share bars, map tiles), so nothing changed there. Thin `.bt` / share bars in tables are untouched.
+- Dense charts cannot honour 12 px gaps (Customer Retention "Cohort size vs retention": 35 cohorts in a half-width card, 5 px bars, ~6 px gap at 1366; Ads daily with very many days): a slot under 16 px uses a percentage gap. Noted as an exception.
+- FTL/PTL on the Monthly trend is slate (mockup J) while the Spend-by-type stack uses SERIES[1] sage for FTL (also mockup J).
+
+**Max bar width / min gap per page** (px, `.laptop/bars.mjs`, 1366 / 1920; horizontal bar charts measured by thickness; SVG and `.pc-bars` bars; 0 = no bar chart on page)
+| page | max bar | min gap 1366 / 1920 |
+|---|---|---|
+| overview, sales (all tabs), pnl channel, inventory health, courier allocation, CN received | 0 (no bar charts; Sales "West/South" matches are map tiles) | - |
+| pnl product cost (overall/domestic/import) | 34 | 62.6 / 113.2 |
+| pnl product cost packaging | 34 | 50.0 / 96.2 |
+| ads overall | 34 | 54.0 / 102.5 |
+| inventory sales allocation | 34 | 98.3 / 174.6 |
+| inventory inward | 34 | 47.8 / 92.3 |
+| logistics performance (fwd / rev) | 34 | 52.7 / 101.3 |
+| logistics cost overview | 34 | 126.7 / 214.3 |
+| logistics cost B2C | 34 | 24.0 / 24.0 |
+| logistics cost FTL/PTL | 34 (the lane-spread transparent helper layer is now capped at 16) | 10 / 10 (horizontal) |
+| logistics cost 3PL | 34 | 60.8 / 60.8 |
+| customer overview / acquisition / purchase / segments / spend | 34 | 24.5 to 50.2 / 29.6 to 98.7 |
+| customer retention | 5 (1366), 19 (1920) | 5.8 / 12.8 (dense exception) |
+| customer support (all tabs) | 34 | 24.2 / 40.3 |
+Before (same script): Ads 46/46/80, Cost overview 73-110, B2C 73, FTL 64-73, 3PL 54-66, Customer 38-56, Support 64, Inventory 46, Performance 46, P&L 64.
+
+**Checks**
+- Phone / tablet (390x844, 360x780, 768x1024, flag off and on, 114 files vs `before`): sizes identical; 3 files differ: overview tablet 2786 px and support_overview phone 360 flag 3588 px (the same counts proven noise in phases 1-3), logistics_cost_3pl phone 390 flag 979 px, which was 0 on re-capture (noise).
+- Numbers (`.txt`, 128 laptop files vs phase 3): identical except the capture clock text (10:00 to 10:01), the P&L mock-server clock, and Customer Retention 1366 shows one more axis tick (40K) on the cohort-size chart. No tile / table number changed.
+- `npx vitest run` 56 files / 589 tests pass; `npm run build` ok.

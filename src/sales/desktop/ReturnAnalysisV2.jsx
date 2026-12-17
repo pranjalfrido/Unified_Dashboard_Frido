@@ -379,7 +379,7 @@ function Cancels({ rows }) {
       {chart.length === 0 ? <div className="empty">No cancellation data</div> : (
         <>
           <ResponsiveContainer width="100%" height={310}>
-            <BarChart data={chart} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barCategoryGap="28%">
+            <BarChart data={chart} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barCategoryGap={12}>
               <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#76807b' }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 11, fill: '#76807b' }} width={42} axisLine={false} tickLine={false} />
               <Tooltip cursor={{ fill: '#f3f6f4' }} content={({ active, payload, label: l }) => {
@@ -387,7 +387,7 @@ function Cancels({ rows }) {
                 const b = payload[0].payload, t = ['0-1', '2-4', '5-7', '8-10', '10+'].reduce((s, k) => s + (b[k] || 0), 0)
                 return <div style={{ background: '#fff', border: '1px solid #e3e9e5', borderRadius: 10, padding: '8px 12px', fontSize: 12, boxShadow: '0 8px 24px rgba(15,42,29,.12)' }}><b>{l} · {fmtN(t)} cancellations</b>{['0-1', '2-4', '5-7', '8-10', '10+'].map((k, i) => <div key={k} style={{ display: 'flex', gap: 8, marginTop: 3 }}><i style={{ width: 8, height: 8, borderRadius: 2, background: BUCKET_COLORS[i], marginTop: 4 }} /><span style={{ flex: 1 }}>{k} days</span><b>{fmtN(b[k] || 0)}</b><span style={{ color: '#76807b' }}>{t ? Math.round((b[k] || 0) / t * 100) : 0}%</span></div>)}</div>
               }} />
-              {['0-1', '2-4', '5-7', '8-10', '10+'].map((k, i) => <Bar key={k} dataKey={k} stackId="a" fill={BUCKET_COLORS[i]} />)}
+              {['0-1', '2-4', '5-7', '8-10', '10+'].map((k, i) => <Bar key={k} dataKey={k} stackId="a" fill={BUCKET_COLORS[i]} maxBarSize={34} />)}
             </BarChart>
           </ResponsiveContainer>
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 11.5, color: '#5d6762', marginTop: 6 }}>{['0-1', '2-4', '5-7', '8-10', '10+'].map((k, i) => <span key={k}><i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: BUCKET_COLORS[i], marginRight: 5 }} />{k} days</span>)}</div>

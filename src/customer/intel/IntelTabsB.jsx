@@ -261,13 +261,13 @@ export function Spend({ ctx }) {
           <Tile label="Payback" info="Months of customer margin needed to recover CAC." value={pbm != null ? `${pbm.toFixed(1)} mo` : '—'} sub={ctx.paybackLabel ? `at ${ctx.paybackLabel}` : ''} />
         </Group>}>
         <div className="xu-chartbar"><span>Charting <b>ad spend and {lineName.toLowerCase()}</b> · {cl}</span><span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}><Seg value={line} onChange={setLine} label="Sales measure" options={[['gross', 'Gross sales'], ['net', 'Net revenue'], ['disc', 'Discount given']]} /><GranSeg value={gran} onChange={g => setGs({ rk, g })} /></span></div>
-        <Legend items={[{ name: 'Ad spend', color: G.g }, { name: lineName, color: G.watch, type: 'line' }]} />
-        <XChart data={series} bars={[{ key: 'spend', name: 'Ad spend', color: G.g, max: 30 }]} lines={[{ key: lineKey, name: lineName, color: G.watch, axis: 'r' }]} leftFmt={axisInr} rightFmt={axisInr} tipFmt={(v, n) => [fmt(v), n]} />
+        <Legend items={[{ name: 'Ad spend', color: G.g }, { name: lineName, color: G.l2, type: 'line' }]} />
+        <XChart data={series} bars={[{ key: 'spend', name: 'Ad spend', color: G.g, max: 30 }]} lines={[{ key: lineKey, name: lineName, color: G.l2, axis: 'r' }]} leftFmt={axisInr} rightFmt={axisInr} tipFmt={(v, n) => [fmt(v), n]} />
       </Hero>
       <Stands lines={stands} sub={`${cl} vs ${pl}`} />
       <div className="xu-g2">
         <Card title="Discount distribution" sub="orders by actual % off MRP" ctl={<Seg value={dd} onChange={setDd} options={[['aov', 'AOV'], ['disc', 'Avg disc %'], ['rev', 'Revenue %'], ['repeat', 'Repeat %']]} />}>
-          {dm.rows.length > 0 ? <><Legend items={[{ name: 'Orders', color: G.g }, { name: dn, color: G.watch, type: 'line' }]} /><XChart data={dm.rows.map(r => ({ ...r, label: r.bucket }))} bars={[{ key: 'totalOrders', name: 'Orders', color: G.g, valFmt: axisNum }]} lines={[{ key: dk, name: dn, color: G.watch, axis: 'r' }]} leftFmt={axisNum} rightFmt={dd === 'aov' ? axisInr : v => `${v}%`} tipFmt={(v, n) => [n === 'Orders' ? fmtN(v) : df(v), n]} height={230} /></> : <div className="xu-state">No discount data.</div>}
+          {dm.rows.length > 0 ? <><Legend items={[{ name: 'Orders', color: G.g }, { name: dn, color: G.l2, type: 'line' }]} /><XChart data={dm.rows.map(r => ({ ...r, label: r.bucket }))} bars={[{ key: 'totalOrders', name: 'Orders', color: G.g, valFmt: axisNum }]} lines={[{ key: dk, name: dn, color: G.l2, axis: 'r' }]} leftFmt={axisNum} rightFmt={dd === 'aov' ? axisInr : v => `${v}%`} tipFmt={(v, n) => [n === 'Orders' ? fmtN(v) : df(v), n]} height={230} /></> : <div className="xu-state">No discount data.</div>}
         </Card>
         <Card title="Discounted vs full price" sub="order volume and basket size">
           {dm.all > 0 ? <>

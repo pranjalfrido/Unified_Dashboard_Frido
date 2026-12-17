@@ -10,6 +10,7 @@ import PackagingView from './ProductCostPackaging.jsx'
 import PhoneView from './pcPhone.jsx'
 import MonthRangePicker from '../responsive/MonthRangePicker.jsx'
 import { DeskFrame, DeskMessage, DeskSkeleton, DCard, DRow, Seg, DLegend, KpiTiles, StackBars, AttentionCard, SkuTable, MovementList, VendorSavings, DataHealth } from './pcDesk.jsx'
+import { sc } from '../shell/seriesPalette.js'
 import { ReviewBar, ReviewDrawer } from './pcReviewDesk.jsx'
 import { PcFrameV2, PcSkeletonV2, PcMessageV2, PcInhouseV2 } from './pcV2/PcTopV2.jsx'
 import { CostHeadline } from './pcV2/PcHeadlines.jsx'
@@ -115,12 +116,12 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo, v2 = false
   const spendRows = bbm.map(x => {
     const sp = d.spendByMonth.find(y => y.m === x.m) || {}
     return { key: x.m, label: label(x.m), parts: [
-      ['Domestic', x.domestic || 0, TK.green],
-      ...(isAll ? [['Import (landed)', x.import || 0, TK.green3]] : []),
+      ['Domestic', x.domestic || 0, sc(0, TK.green)],
+      ...(isAll ? [['Import (landed)', x.import || 0, sc(1, TK.green3)]] : []),
       ...(fRows ? [] : [['Not in COGS', (sp.unmappedDomestic || 0) + (isAll ? sp.unmappedImport || 0 : 0) + (sp.excludedDomestic || 0), TK.beige]]),
     ] }
   })
-  const compParts = [['product', 'Product', TK.green], ...(isAll ? [['duties', 'Import duty', TK.green2], ['freight', 'Freight + CHA', TK.green3]] : []), ['packaging', 'Packaging', TK.green4], ['dexp', 'Direct expense', TK.gold]]
+  const compParts = [['product', 'Product', sc(0, TK.green)], ...(isAll ? [['duties', 'Import duty', sc(1, TK.green2)], ['freight', 'Freight + CHA', sc(2, TK.green3)]] : []), ['packaging', 'Packaging', sc(3, TK.green4)], ['dexp', 'Direct expense', sc(4, TK.gold)]]
   const compRows = series.filter(x => x.comp).map(x => ({ key: x.m, label: label(x.m), totalText: '', parts: compParts.map(c => [c[1], x.comp[c[0]] || 0, c[2]]) }))
 
   const exportItems = [
@@ -130,7 +131,7 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo, v2 = false
   ]
   const Frame = v2 ? PcFrameV2 : DeskFrame
   const frameProps = v2 ? { tab, onSub, p, exportItems } : { tab, onSub, counts, p, onExport: () => exportRef.current?.() }
-  const legend = [['Domestic', TK.green], ...(isAll ? [['Import (landed)', TK.green3]] : []), ...(fRows ? [] : [['Not in COGS (unmapped, buy-backs)', TK.beige]])]
+  const legend = [['Domestic', sc(0, TK.green)], ...(isAll ? [['Import (landed)', sc(1, TK.green3)]] : []), ...(fRows ? [] : [['Not in COGS (unmapped, buy-backs)', TK.beige]])]
   return (
     <Frame {...frameProps} extraDrawer={p.rv.can ? <ReviewDrawer rv={p.rv} p={p} source={source} /> : null}>
       {v2 ? <CostHeadline sm={sm} p={p} source={source} spendRows={spendRows} legend={legend} /> : <KpiTiles tiles={tiles} />}

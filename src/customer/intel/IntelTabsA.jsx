@@ -102,10 +102,10 @@ export function Overview({ ctx, go }) {
           </Group>
         </>}>
         <div className="xu-chartbar"><span>Charting <b>{m}</b> · {cl}, one bar per {gran === 'daily' ? 'day' : gran === 'weekly' ? 'week' : 'month'} · click a tile to switch</span><GranSeg value={gran} onChange={g => setGs({ rk, g })} /></div>
-        {mode === 'sales' && <><Legend items={[{ name: 'Gross sales ex GST', color: G.g }, { name: 'Ad spend', color: G.watch, type: 'line' }]} /><XChart data={series} bars={[{ key: 'grossExc', name: 'Gross sales ex GST', color: G.g, valFmt: axisInr }]} lines={[{ key: 'spend', name: 'Ad spend', color: G.watch, axis: 'r' }]} leftFmt={axisInr} rightFmt={axisInr} tipFmt={(v, n) => [fmt(v), n]} /></>}
-        {mode === 'cust' && <><Legend items={[{ name: 'New', color: G.g }, { name: 'Returning', color: G.g4 }]} /><XChart data={series} stacked values={false} bars={[{ key: 'newC', name: 'New', color: G.g }, { key: 'repC', name: 'Returning', color: G.g4 }]} leftFmt={axisNum} tipFmt={(v, n) => [fmtN(v), n]} /></>}
+        {mode === 'sales' && <><Legend items={[{ name: 'Gross sales ex GST', color: G.g }, { name: 'Ad spend', color: G.l2, type: 'line' }]} /><XChart data={series} bars={[{ key: 'grossExc', name: 'Gross sales ex GST', color: G.g, valFmt: axisInr }]} lines={[{ key: 'spend', name: 'Ad spend', color: G.l2, axis: 'r' }]} leftFmt={axisInr} rightFmt={axisInr} tipFmt={(v, n) => [fmt(v), n]} /></>}
+        {mode === 'cust' && <><Legend items={[{ name: 'New', color: G.g }, { name: 'Returning', color: G.g3 }]} /><XChart data={series} stacked values={false} bars={[{ key: 'newC', name: 'New', color: G.g }, { key: 'repC', name: 'Returning', color: G.g3 }]} leftFmt={axisNum} tipFmt={(v, n) => [fmtN(v), n]} /></>}
         {mode === 'spend' && <><Legend items={[{ name: 'Ad spend', color: G.g }]} /><XChart data={series} bars={[{ key: 'spend', name: 'Ad spend', color: G.g, valFmt: axisInr }]} leftFmt={axisInr} tipFmt={(v, n) => [fmt(v), n]} /></>}
-        {mode === 'eff' && <><Legend items={[{ name: 'CAC', color: G.g, type: 'line' }, { name: 'ROAS', color: G.watch, type: 'line' }]} /><XChart data={series} lines={[{ key: 'cac', name: 'CAC', color: G.g }, { key: 'roas', name: 'ROAS', color: G.watch, axis: 'r' }]} leftFmt={axisInr} rightFmt={v => `${v}x`} tipFmt={(v, n) => [n === 'ROAS' ? `${v}x` : fmt(v), n]} /></>}
+        {mode === 'eff' && <><Legend items={[{ name: 'CAC', color: G.g, type: 'line' }, { name: 'ROAS', color: G.l2, type: 'line' }]} /><XChart data={series} lines={[{ key: 'cac', name: 'CAC', color: G.g }, { key: 'roas', name: 'ROAS', color: G.l2, axis: 'r' }]} leftFmt={axisInr} rightFmt={v => `${v}x`} tipFmt={(v, n) => [n === 'ROAS' ? `${v}x` : fmt(v), n]} /></>}
       </Hero>
       <Stands lines={stands} sub={`${cl} vs ${pl}`} />
       <Watchlist result={watch} go={go} />
@@ -204,15 +204,15 @@ export function Acquisition({ ctx }) {
         </Group>}>
         <div className="xu-chartbar"><span>Charting <b>{mode === 'eff' ? 'CAC and ROAS' : 'new customers and gross sales'}</b> · click CAC or ROAS to switch</span><GranSeg value={gran} onChange={g => setGs({ rk, g })} /></div>
         {mode === 'cust'
-          ? <><Legend items={[{ name: 'New customers', color: G.g }, { name: 'Gross sales', color: G.watch, type: 'line' }]} /><XChart data={series} bars={[{ key: 'newC', name: 'New customers', color: G.g, valFmt: axisNum }]} lines={[{ key: 'gross', name: 'Gross sales', color: G.watch, axis: 'r' }]} leftFmt={axisNum} rightFmt={axisInr} tipFmt={(v, n) => [n === 'Gross sales' ? fmt(v) : fmtN(v), n]} /></>
-          : <><Legend items={[{ name: 'CAC', color: G.g, type: 'line' }, { name: 'ROAS', color: G.watch, type: 'line' }]} /><XChart data={series} lines={[{ key: 'cac', name: 'CAC', color: G.g }, { key: 'roas', name: 'ROAS', color: G.watch, axis: 'r' }]} leftFmt={axisInr} rightFmt={v => `${v}x`} tipFmt={(v, n) => [n === 'ROAS' ? `${v}x` : fmt(v), n]} /></>}
+          ? <><Legend items={[{ name: 'New customers', color: G.g }, { name: 'Gross sales', color: G.l2, type: 'line' }]} /><XChart data={series} bars={[{ key: 'newC', name: 'New customers', color: G.g, valFmt: axisNum }]} lines={[{ key: 'gross', name: 'Gross sales', color: G.l2, axis: 'r' }]} leftFmt={axisNum} rightFmt={axisInr} tipFmt={(v, n) => [n === 'Gross sales' ? fmt(v) : fmtN(v), n]} /></>
+          : <><Legend items={[{ name: 'CAC', color: G.g, type: 'line' }, { name: 'ROAS', color: G.l2, type: 'line' }]} /><XChart data={series} lines={[{ key: 'cac', name: 'CAC', color: G.g }, { key: 'roas', name: 'ROAS', color: G.l2, axis: 'r' }]} leftFmt={axisInr} rightFmt={v => `${v}x`} tipFmt={(v, n) => [n === 'ROAS' ? `${v}x` : fmt(v), n]} /></>}
       </Hero>
       <Stands lines={stands} sub={`${cl} vs ${pl}`} />
       <div className="xu-g2">
         <Card title="New vs returning" sub="customers, orders or sales over time" ctl={<><Seg value={nrMetric} onChange={setNrMetric} options={[['customers', 'Customers'], ['orders', 'Orders'], ['sales', 'Sales']]} /><GranSeg value={gran} onChange={g => setGs({ rk, g })} /></>}>
           <Chips items={k.totalCustomers > 0 ? [{ label: 'New share', tone: 'good', text: `${(acq * 100).toFixed(1)}% of customers` }, p.returningCustomers > 0 ? { label: 'Returning', tone: 'watch', text: `${fmtN(k.returningCustomers)}, ${k.returningCustomers >= p.returningCustomers ? '▲' : '▼'}${Math.abs(chg(k.returningCustomers, p.returningCustomers) || 0).toFixed(1)}%` } : null] : []} />
-          <Legend items={[{ name: 'New', color: G.g }, { name: 'Returning', color: G.g4 }]} />
-          <XChart data={nrData} stacked values={false} bars={[{ key: nk[0], name: 'New', color: G.g }, { key: nk[1], name: 'Returning', color: G.g4 }]} leftFmt={nrMetric === 'sales' ? axisInr : axisNum} tipFmt={(v, n) => [nrMetric === 'sales' ? fmt(v) : fmtN(v), n]} />
+          <Legend items={[{ name: 'New', color: G.g }, { name: 'Returning', color: G.g3 }]} />
+          <XChart data={nrData} stacked values={false} bars={[{ key: nk[0], name: 'New', color: G.g }, { key: nk[1], name: 'Returning', color: G.g3 }]} leftFmt={nrMetric === 'sales' ? axisInr : axisNum} tipFmt={(v, n) => [nrMetric === 'sales' ? fmt(v) : fmtN(v), n]} />
         </Card>
         <Card title="Day of week" sub={dowRows.some(r => r.customers) ? 'average per weekday, whole weeks only' : 'needs at least 7 complete days'} ctl={<Seg value={dow} onChange={setDow} options={[['customers', 'Customers'], ['revenue', 'Revenue'], ['orders', 'Orders']]} />}>
           {dowHi && dowLo && dowHi.label !== dowLo.label && <Chips items={[{ label: 'Peak', tone: 'good', text: `${dowName[dowHi.label]} ${dowF(dowHi[dow])} a day${dowMean > 0 ? ` (${dowHi[dow] >= dowMean ? '+' : ''}${((dowHi[dow] / dowMean - 1) * 100).toFixed(0)}%)` : ''}` }, { label: 'Low', tone: 'watch', text: `${dowName[dowLo.label]} ${dowF(dowLo[dow])}` }]} />}
@@ -221,13 +221,13 @@ export function Acquisition({ ctx }) {
       </div>
       <Card title="Spend and sales" sub="ad spend bars, one line" ctl={<><Seg value={ssr} onChange={setSsr} options={[['grossSales', 'Gross sales'], ['roas', 'ROAS']]} /><GranSeg value={sg} onChange={setSpGran} /></>}>
         <Chips items={[halfChip('Spend', hSpend), halfChip('Sales', hSales)]} />
-        <Legend items={[{ name: 'Ad spend', color: G.g }, { name: ssr === 'roas' ? 'ROAS' : 'Gross sales', color: G.watch, type: 'line' }]} />
-        <XChart data={spendSeries} bars={[{ key: 'spend', name: 'Ad spend', color: G.g, max: 30 }]} lines={[ssr === 'roas' ? { key: 'roas', name: 'ROAS', color: G.watch, axis: 'r' } : { key: 'gross', name: 'Gross sales', color: G.watch, axis: 'r' }]} leftFmt={axisInr} rightFmt={ssr === 'roas' ? v => `${v}x` : axisInr} tipFmt={(v, n) => [n === 'ROAS' ? `${v}x` : fmt(v), n]} />
+        <Legend items={[{ name: 'Ad spend', color: G.g }, { name: ssr === 'roas' ? 'ROAS' : 'Gross sales', color: G.l2, type: 'line' }]} />
+        <XChart data={spendSeries} bars={[{ key: 'spend', name: 'Ad spend', color: G.g, max: 30 }]} lines={[ssr === 'roas' ? { key: 'roas', name: 'ROAS', color: G.l2, axis: 'r' } : { key: 'gross', name: 'Gross sales', color: G.l2, axis: 'r' }]} leftFmt={axisInr} rightFmt={ssr === 'roas' ? v => `${v}x` : axisInr} tipFmt={(v, n) => [n === 'ROAS' ? `${v}x` : fmt(v), n]} />
       </Card>
       <div className="xu-g2">
         <Card title="Spend and CAC" sub="as spend rises, does CAC improve?">
-          <Legend items={[{ name: 'Ad spend', color: G.g }, { name: 'CAC', color: G.watch, type: 'line' }]} />
-          <XChart data={spendSeries} bars={[{ key: 'spend', name: 'Ad spend', color: G.g, max: 24 }]} lines={[{ key: 'cac', name: 'CAC', color: G.watch, axis: 'r' }]} leftFmt={axisInr} rightFmt={axisInr} tipFmt={(v, n) => [fmt(v), n]} />
+          <Legend items={[{ name: 'Ad spend', color: G.g }, { name: 'CAC', color: G.l2, type: 'line' }]} />
+          <XChart data={spendSeries} bars={[{ key: 'spend', name: 'Ad spend', color: G.g, max: 24 }]} lines={[{ key: 'cac', name: 'CAC', color: G.l2, axis: 'r' }]} leftFmt={axisInr} rightFmt={axisInr} tipFmt={(v, n) => [fmt(v), n]} />
         </Card>
         <Card title="CAC efficiency" sub={`${eff} ${unit} efficient · ${costly} ${unit} costly`}>
           <div className="xu-call">Average CAC <b>{fmt(avgCac)}</b>; efficient below {fmt(Math.max(0, avgCac - std))}, costly above {fmt(avgCac + std)}.</div>

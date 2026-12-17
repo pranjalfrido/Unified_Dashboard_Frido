@@ -7,6 +7,7 @@ import { Drawer, GapList } from './pcParts.jsx'
 import { useProgressive } from './usePcPage.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import { SecondBar, DeskSkeleton, DeskMessage, DCard, DRow, Seg, KpiTiles, DataHealth, StackBars, DLegend, AttentionCard, ListRow, ProgList, VendorSavings } from './pcDesk.jsx'
+import { sc } from '../shell/seriesPalette.js'
 import { ReviewBar, SignoffBox, AdjustmentLog } from './pcReviewDesk.jsx'
 import { unmappedText, checkWhyText, packagingTiles, componentsText, pkgAttention, PKG_QUICK, typeGroups, movementByType, coverText, covOfMonth, rangeLabelOf, rangeShortOf, prevOf, buGroup, BU_GROUPS } from './packagingViews.js'
 import { PkgDetail, SrcPill } from './pkgShared.jsx'
@@ -119,7 +120,7 @@ function WhereMoney({ d }) {
   const t = new Map()
   for (const s of sbm) for (const [k, v] of Object.entries(s[field] || {})) t.set(k, (t.get(k) || 0) + v)
   const keys = [...t].sort((a, b) => b[1] - a[1]).slice(0, by === 'type' ? 5 : 6).map(([k]) => k)
-  const parts = [...keys.map((k, i) => [k, PALETTE[i]]), [by === 'type' ? 'Other types' : 'Other vendors', PALETTE[6]], ...(by === 'type' ? [['Not in any BOM', TK.beige], ['Not mapped to a packaging SKU', '#d9d4c7']] : [])]
+  const parts = [...keys.map((k, i) => [k, sc(i, PALETTE[i])]), [by === 'type' ? 'Other types' : 'Other vendors', sc(6, PALETTE[6])], ...(by === 'type' ? [['Not in any BOM', TK.beige], ['Not mapped to a packaging SKU', '#d9d4c7']] : [])]
   const label = m => { const c = covOfMonth(d, m); return `${monthLabel(m)}${c.noData ? ' · none' : c.partial || c.incomplete ? '*' : ''}` }
   const starred = sbm.filter(s => { const c = covOfMonth(d, s.m); return !c.noData && (c.partial || c.incomplete) }).map(s => { const c = covOfMonth(d, s.m); return `${monthLabel(s.m)} ${c.partial ? 'partial' : 'may be incomplete'}` })
   const rows = sbm.map(s => {

@@ -96,6 +96,7 @@ import SalesOverallV2 from './sales/desktop/SalesOverallV2.jsx'
 import ReturnAnalysisV2 from './sales/desktop/ReturnAnalysisV2.jsx'
 import ChannelTabV2 from './sales/desktop/ChannelTabV2.jsx'
 import { CHANNELS as V2_CHANNELS, channelView as v2ChannelView, entityRows as v2EntityRows, d2cExpectedReturn } from './sales/desktop/channelView.js'
+import { setDesktopNL, dBar, dGap, SERIES, seriesColor } from './shell/seriesPalette.js'
 import { useSidebarPrefs, useSidebarShortcut, useNewLayout, writeNewLayout, NEW_LAYOUT_KEY } from './shell/layoutPrefs.js'
 import OverviewDesktopV2 from './overview/desktop/OverviewDesktopV2.jsx'
 import SalesMobileView from './sales/SalesMobileView.jsx'
@@ -22176,6 +22177,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const bpShell = useBreakpoint()
   const newLayoutOn = useNewLayout(session?.user?.id, !!profile?.is_admin)
   const newShell = bpShell.isDesktop && newLayoutOn
+  setDesktopNL(newShell)   // chart helpers (bar width / gap) read this; phone and tablet never turn it on
   // Month-pace card (Overview / Sales, new layout): last month's file is requested with the page's own data instead of after it,
   // so it is already in by the time the numbers are on screen (useLastMonth reads the same in-flight request).
   const paceWanted = newShell && (page === 'sales' || page === 'overview') && paceApplies(filters.start, filters.end, todayIST())

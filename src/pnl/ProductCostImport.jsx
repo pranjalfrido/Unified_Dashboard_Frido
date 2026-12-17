@@ -8,6 +8,7 @@ import { useImportSummary } from './pcSummary.js'
 import { TK, NUM } from './pcDefs.jsx'
 import { Drawer } from './pcParts.jsx'
 import { DeskFrame, DeskMessage, DeskSkeleton, DCard, DRow, DLegend, KpiTiles, StackBars, AttentionCard, SkuTable, MovementList, ImportVendors, DataHealth, ListRow, ProgList } from './pcDesk.jsx'
+import { sc } from '../shell/seriesPalette.js'
 import { ReviewBar, ReviewDrawer } from './pcReviewDesk.jsx'
 import { PcFrameV2, PcSkeletonV2, PcMessageV2 } from './pcV2/PcTopV2.jsx'
 import { ImportHeadline } from './pcV2/PcHeadlines.jsx'
@@ -51,7 +52,7 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo, v
 
   const label = m => `${monthLabel(m)}${cov(m).partial ? '*' : ''}`
   const landedRows = lbmList.map(x => ({ key: x.m, label: label(x.m), parts: [
-    ['Goods', x.mappedGoods ?? x.goods ?? 0, TK.green], ['Duty', x.duty || 0, TK.green2], ['Freight', x.freight || 0, TK.green3], ['CHA', x.cha || 0, TK.green4], ['Goods not mapped to a SKU', x.unmappedGoods || 0, TK.beige],
+    ['Goods', x.mappedGoods ?? x.goods ?? 0, sc(0, TK.green)], ['Duty', x.duty || 0, sc(1, TK.green2)], ['Freight', x.freight || 0, sc(2, TK.green3)], ['CHA', x.cha || 0, sc(3, TK.green4)], ['Goods not mapped to a SKU', x.unmappedGoods || 0, TK.beige],
   ] }))
   const statusChip = s => { const x = STATUS[s.status] || STATUS.complete; return <span style={{ fontSize: 11.5, fontWeight: 600, color: x[0], background: x[1], borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>{x[2]}</span> }
   const shipLine = s => <ListRow key={s.id} title={`${s.voucher} · ${s.vendor}`} titleAttr={`${s.voucher} · ${s.vendor}`} sub={`${fmtDate(s.date)} · landed ÷ goods ${s.mult ? `${s.mult.toFixed(3)}×` : '—'}`} mid={statusChip(s)} value={total(s.goods)} onClick={() => { setAllShip(false); setShip(s) }} />
@@ -92,7 +93,7 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo, v
       <ReviewBar rv={p.rv} />
       <DRow cols="minmax(0, 2fr) minmax(0, 1fr)" className="pc-row2">
         <DCard title="Landed cost by month" note={`₹ Cr, by goods date · charges sit in the month of their goods · ${j.included ? 'includes forwarder Journals' : 'Journals excluded'}${fRows ? ` · filtered, SKU-mapped goods only${p.everyRows ? '' : ' · loading every month…'}` : ''}${loading ? ' · refreshing…' : ''}`}>
-          <DLegend items={[['Goods', TK.green], ['Duty', TK.green2], ['Freight', TK.green3], ['CHA', TK.green4], ...(fRows ? [] : [['Goods not mapped to a SKU', TK.beige]])]} />
+          <DLegend items={[['Goods', sc(0, TK.green)], ['Duty', sc(1, TK.green2)], ['Freight', sc(2, TK.green3)], ['CHA', sc(3, TK.green4)], ...(fRows ? [] : [['Goods not mapped to a SKU', TK.beige]])]} />
           <StackBars rows={landedRows} />
         </DCard>
         <AttentionCard items={att} note={`${endM} · click for the list`} />

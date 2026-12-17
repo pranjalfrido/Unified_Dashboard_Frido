@@ -1,3 +1,4 @@
+import { SERIES as P } from '../../shell/seriesPalette.js'
 // Logistics › Cost analytics, new desktop layout (docs/responsive/LOGI_INTERACTIONS.md). Every class is prefixed xgc- so nothing clashes
 // with the Performance (xg-) or other pages. The sections below the headline are today's components; `.xgc-body` restyles them to the
 // dashboard theme (cards, readable digits, colours, spacing) without touching their numbers. Green theme only.
@@ -40,7 +41,7 @@ export const COST_V2_CSS = `
 .xgc-chcap .xgc-tg{margin-left:auto;display:inline-flex;gap:4px}
 .xgc-tg button{border:1px solid #d6e3db;background:#fff;border-radius:999px;font:600 11.5px var(--font);color:#5d6762;height:26px;padding:0 11px;cursor:pointer}
 .xgc-tg button.on{background:#1f5a3d;border-color:#1f5a3d;color:#fff}
-.xgc-chart{width:100%;height:auto;display:block}
+.xgc-chart{display:block;max-width:100%}
 .xgc-pt .xgc-gh th{text-align:center;border-bottom:1px solid #eef1ef;padding:4px 10px;color:#9aa5a0;font-size:9.5px}
 .xgc-pt{width:100%;border-collapse:collapse;font-size:13px}
 .xgc-pt th{text-align:right;font:700 10.5px var(--font);color:#76807b;letter-spacing:.4px;text-transform:uppercase;padding:8px 10px;border-bottom:1px solid #e6ebe8;white-space:nowrap}
@@ -110,12 +111,12 @@ export const COST_V2_CSS = `
 .xg-body [style*="gap: 14px"]>.card-hoverable>div[style*="height: 275px"],.xgc-body [style*="gap: 14px"]>.card-hoverable>div[style*="height: 275px"]{flex:1 1 auto;height:auto!important;min-height:275px}
 `
 
-// Spend-type colours (B2C courier / FTL-PTL freight / 3PL warehousing) and leg colours, per the design spec.
-export const COST_COLORS = { b2c: '#1f5a3d', b2b: '#5e9a78', tpl: '#a8c9b3', Forward: '#1f5a3d', Reverse: '#5e9a78', RTO: '#a8c9b3' }
+// Spend-type colours (B2C courier / FTL-PTL freight / 3PL warehousing) and leg colours: the shared series palette, in order.
+export const COST_COLORS = { b2c: P[0], b2b: P[1], tpl: P[2], Forward: P[0], Reverse: P[1], RTO: P[2] }
 
-// Green only on every Cost tab. Single series #1f5a3d; several series only these shades; red only for bad values.
+// Every Cost tab uses the shared series palette (src/shell/seriesPalette.js); totals are the neutral grey; red only for bad values.
 export const GREENS = ['#1f5a3d', '#2f7a55', '#5e9a78', '#a8c9b3', '#c4dccd']
-export const V2_SER = { blue: '#1f5a3d', orange: '#2f7a55', aqua: '#5e9a78', yellow: '#a8c9b3' }
-export const V2_MODE = { Forward: '#1f5a3d', Reverse: '#5e9a78', RTO: '#a8c9b3' }
-export const V2_OVS = { b2c: '#1f5a3d', b2b: '#5e9a78', tpl: '#a8c9b3' }
-export const V2_DRIFT = [...GREENS, ...GREENS]   // ten couriers: the second five get a dashed stroke so they stay apart
+export const V2_SER = { blue: P[0], orange: P[1], aqua: P[2], yellow: P[3] }
+export const V2_MODE = { Forward: P[0], Reverse: P[1], RTO: P[2] }
+export const V2_OVS = { b2c: P[0], b2b: P[3], tpl: P[2] }   // Monthly trend lines (mockup J): B2C green, 3PL sand, FTL/PTL slate
+export const V2_DRIFT = [...P, ...P]   // up to fourteen couriers: from the eighth on the line is dashed so it stays apart

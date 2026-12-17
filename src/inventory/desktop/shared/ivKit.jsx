@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Cell, LabelList } from 'recharts'
 import InfoPopover from '../../../responsive/InfoPopover.jsx'
+import { SERIES as PALETTE, BAR_MAX, kGap } from '../../../shell/seriesPalette.js'
 const chg = (cur, prev) => (prev ? (cur - prev) / Math.abs(prev) * 100 : null)
 
-export const G = { g: '#1f5a3d', g2: '#2f7a55', g3: '#5e9a78', g4: '#a8c9b3', g5: '#c4dccd', bad: '#b5483b', watch: '#c9826f' }
+export const G = { g: '#1f5a3d', g2: '#2f7a55', g3: '#5e9a78', g4: '#a8c9b3', g5: '#c4dccd', bad: '#b5483b', watch: '#c9826f', l2: PALETTE[2] }
 export const SERIES = [G.g, G.g2, G.g3, G.g4, G.g5]
 
 // `**x**` → <b>x</b>
@@ -112,18 +113,19 @@ export function Legend({ items }) {
 export function XChart({ data, bars = [], lines = [], xKey = 'label', height = 260, leftFmt, rightFmt, tipFmt, stacked = false, values = true, dots = true, rightDomain, leftDomain }) {
   const showVals = values && data.length <= 8 && bars.length === 1
   const hasRight = lines.some(l => l.axis === 'r')
+  const [cw, setCw] = useState(0)
   const fm = (v, name) => (tipFmt ? tipFmt(v, name) : [v, name])
   return (
     <div className="iv-chart" style={{ height }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: showVals ? 18 : 6, right: 4, left: 0, bottom: 0 }}>
+      <ResponsiveContainer width="100%" height="100%" onResize={w => setCw(Math.round(w))}>
+        <ComposedChart data={data} margin={{ top: showVals ? 18 : 6, right: 4, left: 0, bottom: 0 }} barCategoryGap={kGap(data.length, cw)}>
           <CartesianGrid stroke="#eef2f0" vertical={false} />
           <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} interval={data.length > 16 ? 'preserveStartEnd' : 0} minTickGap={12} />
           <YAxis yAxisId="l" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={54} tickFormatter={leftFmt} domain={leftDomain} />
           {hasRight && <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={56} tickFormatter={rightFmt} domain={rightDomain} />}
           <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} formatter={fm} />
           {bars.map(b => (
-            <Bar key={b.key} yAxisId="l" dataKey={b.key} name={b.name} fill={b.color} stackId={stacked ? 's' : undefined} radius={stacked ? [0, 0, 0, 0] : [4, 4, 0, 0]} maxBarSize={b.max || 46} isAnimationActive={false}>
+            <Bar key={b.key} yAxisId="l" dataKey={b.key} name={b.name} fill={b.color} stackId={stacked ? 's' : undefined} radius={stacked ? [0, 0, 0, 0] : [4, 4, 0, 0]} maxBarSize={Math.min(b.max || BAR_MAX, BAR_MAX)} isAnimationActive={false}>
               {data.map((d, i) => <Cell key={i} fill={b.colors?.[i] || b.color} fillOpacity={d.partial ? 0.35 : 1} />)}
               {showVals && <LabelList dataKey={b.key} position="top" formatter={b.valFmt || leftFmt} style={{ fontSize: 10.5, fill: '#4a5550', fontWeight: 600 }} />}
             </Bar>

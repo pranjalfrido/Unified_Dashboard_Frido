@@ -214,7 +214,7 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
               </div>
               <div className="iv-leg">
                 {chartSel === 'units'
-                  ? <><span style={{ '--c': '#1f5a3d' }}><i className="b" />Inward units</span><span style={{ '--c': '#c9826f' }}><i className="l" />Sales units</span></>
+                  ? <><span style={{ '--c': '#1f5a3d' }}><i className="b" />Inward units</span><span style={{ '--c': '#c8a96a' }}><i className="l" />Sales units</span></>
                   : <span style={{ '--c': '#1f5a3d' }}><i className="l" />Inward ÷ sales (1.0× = inward matches sales)</span>}
               </div>
               <IwChart data={trend} grain={grain} mode={chartSel} types={types} />

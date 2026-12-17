@@ -229,7 +229,7 @@ export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilt
   }, [fd, gran])
   const chart = tile === 'rev' ? { bars: [{ key: 'rev', name: 'Revenue', color: G.g, valFmt: fmtRupee }], lines: [], left: fmtRupee }
     : tile === 'asp' ? { bars: [], lines: [{ key: 'asp', name: 'ASP', color: G.g }], left: fmtRupee }
-      : { bars: [{ key: 'units', name: 'Units', color: G.g, valFmt: fmtUnitsShort }], lines: revenueAvailable ? [{ key: 'rev', name: 'Revenue', color: G.watch, axis: 'r' }] : [], left: fmtUnitsShort }
+      : { bars: [{ key: 'units', name: 'Units', color: G.g, valFmt: fmtUnitsShort }], lines: revenueAvailable ? [{ key: 'rev', name: 'Revenue', color: G.l2, axis: 'r' }] : [], left: fmtUnitsShort }
   const chartData = tile === 'asp' ? series.map(d => ({ ...d, asp: d.units > 0 ? Math.round(d.rev / d.units) : null })) : series
 
   // insights

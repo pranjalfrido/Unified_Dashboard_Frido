@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { niceTicks } from './adsV2Data.js'
+import { barWidth } from '../../shell/seriesPalette.js'
 
 import { chColor, money, moneyAx, dayLabel, useWidth } from './adsFmt.js'
 
@@ -14,7 +15,7 @@ export function MetricChart({ points, hi, lo, metric, fmtValue, height = 250, pe
   const iw = Math.max(W - padL - padR, 10), ih = H - padT - padB
   const n = points.length || 1
   const band = iw / n
-  const bw = Math.min(46, band * 0.62)
+  const bw = barWidth(band)
   const x = i => padL + band * i + band / 2
   const y = v => padT + ih - (v / max) * ih
   const every = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(iw / 62))))
@@ -68,7 +69,7 @@ export function StackedDaily({ rows, series, mode = 'abs', height = 250 }) {
   const max = mode === 'share' ? 100 : Math.max(1, ...rows.map(dayTotal))
   const { max: top, ticks } = niceTicks(max)
   const iw = Math.max(W - padL - padR, 10), ih = H - padT - padB
-  const n = rows.length || 1, band = iw / n, bw = Math.min(46, band * 0.62)
+  const n = rows.length || 1, band = iw / n, bw = barWidth(band)
   const y = v => padT + ih - (v / top) * ih
   const every = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(iw / 62))))
   return (
@@ -118,7 +119,7 @@ export function MonthlyColumns({ months, series, cells, totals, projectedTotal, 
   const maxV = Math.max(1, ...months.map((m, i) => (i === months.length - 1 && projectedTotal ? Math.max(projectedTotal, totals[m.key] || 0) : totals[m.key] || 0)))
   const { max, ticks } = niceTicks(maxV)
   const iw = Math.max(W - padL - padR, 10), ih = H - padT - padB
-  const n = months.length || 1, band = iw / n, bw = Math.min(80, band * 0.55)
+  const n = months.length || 1, band = iw / n, bw = barWidth(band)
   const y = v => padT + ih - (v / max) * ih
   return (
     <div ref={ref} style={{ width: '100%' }}>

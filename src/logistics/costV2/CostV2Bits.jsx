@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { BAR_MAX, BAR_GAP } from '../../shell/seriesPalette.js'
 import { COST_RULES } from './costInsightRules.js'
 import { niceTicks } from './costTicks.js'
 
@@ -7,8 +8,21 @@ import { niceTicks } from './costTicks.js'
 // Round axis steps (1, 2, 2.5, 5 × 10ⁿ) from 0 up to the first step at or above the largest value.
 
 
+// Drawn at its real pixel size (not a scaled viewBox) so a bar is never wider than 34 px and there are at least 12 px between bars.
+// Height: 192 px below 1440 px, 240 px from 1440 px.
 export function CostChart({ rows, series, mode = 'bar', fmtVal, hi = null }) {
-  const W = 1000, H = 250, L = 64, R = 12, T = 22, B = 30
+  const boxRef = useRef(null)
+  const [dim, setDim] = useState({ w: 1000, vw: typeof window === 'undefined' ? 1440 : window.innerWidth })
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el) return undefined
+    const read = () => setDim(d => { const w = Math.round(el.getBoundingClientRect().width) || 1000, vw = window.innerWidth; return d.w === w && d.vw === vw ? d : { w, vw } })
+    read()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null
+    ro?.observe(el); window.addEventListener('resize', read)
+    return () => { ro?.disconnect(); window.removeEventListener('resize', read) }
+  }, [rows.length])
+  const W = dim.w, H = dim.vw >= 1440 ? 240 : 192, L = 64, R = 8, T = 22, B = 26
   if (!rows.length) return <div className="xgc-note">No months to draw.</div>
   const tot = r => (mode === 'stack' ? series.reduce((s, k) => s + (r[k.key] || 0), 0) : (r[series[0].key] || 0))
   const ticks = niceTicks(Math.max(...rows.map(tot), 1))
@@ -16,7 +30,8 @@ export function CostChart({ rows, series, mode = 'bar', fmtVal, hi = null }) {
   const iw = W - L - R, ih = H - T - B, slot = iw / rows.length
   const y = v => T + ih - (v / max) * ih
   return (
-    <svg className="xgc-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="monthly chart">
+    <div ref={boxRef} className="xgc-chartbox" style={{ width: '100%', height: H }}>
+    <svg className="xgc-chart" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="monthly chart">
       {ticks.map((t, i) => (
         <g key={i}>
           <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#eef1ef" />
@@ -34,7 +49,7 @@ export function CostChart({ rows, series, mode = 'bar', fmtVal, hi = null }) {
         )
       })()}
       {mode !== 'line' && rows.map((r, i) => {
-        const bw = Math.min(slot * 0.58, 70), x = L + slot * i + (slot - bw) / 2
+        const bw = Math.max(4, Math.min(BAR_MAX, slot - BAR_GAP)), x = L + slot * i + (slot - bw) / 2
         let acc = 0
         const parts = mode === 'stack' ? series : [series[0]]
         return (
@@ -52,6 +67,7 @@ export function CostChart({ rows, series, mode = 'bar', fmtVal, hi = null }) {
       {mode === 'line' && rows.map((r, i) => <text key={`v${i}`} x={L + slot * i + slot / 2} y={y(r[series[0].key] || 0) - 10} textAnchor="middle" fontSize="11" fontWeight="600" fill="#18221d">{fmtVal(r[series[0].key] || 0)}</text>)}
       {rows.map((r, i) => <text key={i} x={L + slot * i + slot / 2} y={H - 9} textAnchor="middle" fontSize="11.5" fill="#76807b">{r.label}</text>)}
     </svg>
+    </div>
   )
 }
 

@@ -3,7 +3,7 @@
 import { normKey, dayDiff, addDays } from '../../inwardUtils.js'
 
 // Green source palette (desktop only): the same four colours as the mockup.
-export const IW_SOURCE_COLORS = { Domestic: '#1f5a3d', Inhouse: '#5e9a78', Import: '#2f7a55', Unmapped: '#c9826f' }
+export const IW_SOURCE_COLORS = { Domestic: '#1f5a3d', Inhouse: '#5e9a78', Import: '#c8a96a', Unmapped: '#c9826f' }
 
 // "M-Fab Pvt Ltd" → "M-Fab", "Super Knit Industries" → "Super Knit". The full name stays in the cell's title.
 const SUFFIX = /\s+(pvt\.?\s*ltd\.?|private\s+limited|limited|ltd\.?|industries|llp|inc\.?)\s*$/i

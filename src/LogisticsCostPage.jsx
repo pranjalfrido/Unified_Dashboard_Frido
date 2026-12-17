@@ -11,6 +11,7 @@ import CostOverviewMobile from './logistics/mobile/CostOverviewMobile.jsx'
 import CostB2CMobile from './logistics/mobile/CostB2CMobile.jsx'
 import CostFtlMobile from './logistics/mobile/CostFtlMobile.jsx'
 import Cost3plMobile from './logistics/mobile/Cost3plMobile.jsx'
+import { SERIES, TOTAL_NEUTRAL } from './shell/seriesPalette.js'
 import { COST_V2_CSS, COST_COLORS, V2_SER, V2_MODE, V2_OVS, V2_DRIFT } from './logistics/costV2/costV2Css.js'
 import { PNL_V2_CSS } from './pnl/desktop/PnLFrameV2.jsx'
 import { COST_RULES } from './logistics/costV2/costInsightRules.js'
@@ -4572,7 +4573,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           )}>
           <div style={{ height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={ovTrendWindow} margin={{ top: 12, right: 18, left: 6, bottom: 4 }}>
+              <ComposedChart {...(v2on ? { barCategoryGap: 12 } : {})} data={ovTrendWindow} margin={{ top: 12, right: 18, left: 6, bottom: 4 }}>
                 {/* Vertical accent ramp for the magnitude bars. Built from the theme's own
                     accent tokens (acc -> acm -> acd, light to dark) rather than a literal
                     colour, so the bars follow a palette switch like everything else — in the
@@ -4624,8 +4625,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     card the fill alone is too faint to hold an edge, so it carries a stroke in
                     the deeper accent (C.acm) to define the bar. Hue clash is not a concern
                     here: yellow against blue and orange separates cleanly (CVD dE 24.7). */}
-                <Bar dataKey="total" name="Total" fill={v2on ? '#c4dccd' : 'url(#ovTotalBar)'}
-                  radius={[4, 4, 0, 0]} maxBarSize={56} />
+                <Bar dataKey="total" name="Total" fill={v2on ? TOTAL_NEUTRAL : 'url(#ovTotalBar)'}
+                  radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 56} />
                 {/* One shade per stream, stepped by lightness — see OVS. A white dot
                     ring lifts each marker off the bar behind it, which is the same green
                     family and would otherwise swallow the dots. */}
@@ -4892,7 +4893,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           // One figure: the invoice-ledger total (same as Overview). The part not yet in the priced-trip table is its own named line.
           const spend = b2bHead ? b2bHead.spend : b2b.totals.cost
           const trips = b2bHead ? b2bHead.trips : b2b.totals.trips
-          const pal = [COST_COLORS.b2c, COST_COLORS.b2b, '#a9c8b6', '#d4e4da']
+          const pal = SERIES.slice(0, 4)
           const top = b2bTransRows.slice(0, 3)
           const rest = b2bTransRows.slice(3).reduce((s, r) => s + r.cost, 0) + b2bUnpriced.cost
           const parts = top.map((r, i) => ({ label: r.key, value: r.cost, color: pal[i], text: `${fmt(r.cost)} · ${spend ? ((r.cost / spend) * 100).toFixed(0) : 0}%` }))
@@ -5054,7 +5055,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         {v2on && <CostCallout lines={dd(ftlTrendLines(upTo(b2bTrendRows, 'raw', selMonth, b2bTrendWindow.length)))} />}
           <div style={{ height: 210, marginTop: isMobile ? 20 : 0 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={b2bTrendWindow} margin={{ top: 12, right: isMobile ? -28 : 14, left: isMobile ? -4 : 4, bottom: 4 }}>
+              <ComposedChart {...(v2on ? { barCategoryGap: 12 } : {})} data={b2bTrendWindow} margin={{ top: 12, right: isMobile ? -28 : 14, left: isMobile ? -4 : 4, bottom: 4 }}>
                 {/* Its own gradient id: two SVG gradients sharing one id resolve to whichever
                     mounted last, which silently blanks one chart's bars. */}
                 <BG id="ftlTrendBar" />
@@ -5090,7 +5091,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   }} />
                 <Legend {...chartLegendProps({ fontSize: 11.5 })} />
                 <Bar yAxisId="spend" dataKey="billed" name="Total freight spend"
-                  fill={v2on ? '#c4dccd' : 'url(#ftlTrendBar)'} radius={[4, 4, 0, 0]} maxBarSize={64} />
+                  fill={v2on ? TOTAL_NEUTRAL : 'url(#ftlTrendBar)'} radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 64} />
                 <Line yAxisId="unit" type="monotone" dataKey="perTrip" name="Cost / trip"
                   stroke={C.acm} strokeWidth={2.5}
                   dot={{ r: 3.5, fill: C.acm, stroke: VIZ.surface, strokeWidth: 2 }}
@@ -5150,7 +5151,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       transporter keeps its colour even as the series count changes. */}
                   {b2bTransKeys.map((k, idx) => (
                     <Line key={k} type="monotone" dataKey={k} name={k}
-                      stroke={DRc[idx % DRc.length]} strokeDasharray={v2on && idx >= 5 ? '5 3' : undefined} strokeWidth={2}
+                      stroke={DRc[idx % DRc.length]} strokeDasharray={v2on && idx >= SERIES.length ? '5 3' : undefined} strokeWidth={2}
                       dot={{ r: 3 }} connectNulls={false} />
                   ))}
                 </LineChart>
@@ -5188,7 +5189,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             {v2on && <CostCallout pair lines={dd(ftlVehicleLines(b2bVehicleRows, 'spend'))} />}
             <div style={{ flex: 1, minHeight: 210 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={b2bVehicleRows} margin={{ top: 10, right: 14, left: 4, bottom: 4 }}>
+                <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={b2bVehicleRows} margin={{ top: 10, right: 14, left: 4, bottom: 4 }}>
                   <BG id="gVehSpend" />
                   <CartesianGrid stroke={VIZ.grid} vertical={false} />
                   <XAxis dataKey="vehicle" tick={{ fontSize: 10, fill: VIZ.muted }}
@@ -5214,7 +5215,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       )
                     }} />
                   <Bar dataKey="cost" name="Freight spend" fill="url(#gVehSpend)"
-                    radius={[4, 4, 0, 0]} maxBarSize={38} />
+                    radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 38} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -5225,7 +5226,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             {v2on && <CostCallout pair lines={dd(ftlVehicleLines(b2bVehicleRows, 'rate'))} />}
             <div style={{ flex: 1, minHeight: 210 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={b2bVehicleRows} layout="vertical"
+                <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={b2bVehicleRows} layout="vertical"
                   margin={{ top: 6, right: 62, left: 8, bottom: 4 }}>
                   {/* Horizontal bars, so the ramp runs left-to-right rather than top-down. */}
                   <BG id="gVehRate" horizontal />
@@ -5381,7 +5382,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     {/* A floating band: `lo` is stacked first with a transparent fill and the
                         visible bar sits on top of it, so each bar spans min to max. Recharts
                         has no native range bar. */}
-                    <BarChart data={spreadShown} layout="vertical"
+                    <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={spreadShown} layout="vertical"
                       margin={{ top: 6, right: 58, left: 4, bottom: 4 }}>
                       <CartesianGrid stroke={VIZ.grid} horizontal={false} />
                       <XAxis type="number" tick={{ fontSize: 10.5, fill: VIZ.muted }}
@@ -5418,7 +5419,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                             </div>
                           )
                         }} />
-                      <Bar dataKey="lo" stackId="s" fill="transparent" isAnimationActive={false} />
+                      <Bar dataKey="lo" stackId="s" fill="transparent" isAnimationActive={false} {...(v2on ? { maxBarSize: 16 } : {})} />
                       {/* 16px against a 34px row: enough weight to read as a band without
                           closing the gap between neighbours. At the old 13px in a taller
                           row the bars looked stranded. */}
@@ -5731,7 +5732,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   Two axes on purpose — rupees and a per-unit rate are different quantities,
                   and a month can bill MORE in total while getting cheaper per unit, which is
                   exactly what this data does and what the chart is for. */}
-              <ComposedChart data={tplTrend} margin={{ top: 12, right: 18, left: 6, bottom: 4 }}>
+              <ComposedChart {...(v2on ? { barCategoryGap: 12 } : {})} data={tplTrend} margin={{ top: 12, right: 18, left: 6, bottom: 4 }}>
                 <BG id="tplTotalBar" />
                 <CartesianGrid stroke={VIZ.grid} vertical={false} />
                 <XAxis dataKey="month" tick={{ fontSize: 10.5, fill: VIZ.muted }}
@@ -5778,8 +5779,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     )
                   }} />
                 <Legend {...chartLegendProps({ fontSize: 11 })} />
-                <Bar yAxisId="l" dataKey="cost" name="Total spend" fill={v2on ? '#c4dccd' : 'url(#tplTotalBar)'}
-                  radius={[4, 4, 0, 0]} maxBarSize={54} />
+                <Bar yAxisId="l" dataKey="cost" name="Total spend" fill={v2on ? TOTAL_NEUTRAL : 'url(#tplTotalBar)'}
+                  radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 54} />
                 {/* Components as lines over the bar. Not stacked — each is read against the
                     same rupee axis as the total, so Rental sitting near zero in three months
                     is visible as a fact rather than hidden inside a band. */}
@@ -5856,7 +5857,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               <ResponsiveContainer width="100%" height="100%">
                 {/* Horizontal bars: site names are words, not dates, and reading them along
                     a vertical axis beats rotating them under a column chart. */}
-                <BarChart data={tplRateBySite} layout="vertical"
+                <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={tplRateBySite} layout="vertical"
                   margin={{ top: 4, right: 46, left: 4, bottom: 4 }}>
                   <BG id="gTplRate" horizontal />
                   <CartesianGrid stroke={VIZ.grid} horizontal={false} />
@@ -5887,7 +5888,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     faster and needs no legend-hunting to tell which dot is which site. Share
                     of spend against share of units — the gap between the two bars IS the
                     story, so they sit adjacent rather than stacked. */}
-                <BarChart data={tplShareBySite} margin={{ top: 8, right: 8, left: 4, bottom: 8 }}>
+                <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={tplShareBySite} margin={{ top: 8, right: 8, left: 4, bottom: 8 }}>
                   {/* Only the spend series takes the ramp. This chart is read by comparing
                       the two bars in each pair, so gradienting both would blur exactly the
                       distinction it exists to show. */}
@@ -5905,8 +5906,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     tickFormatter={v => v + '%'} />
                   <Tooltip content={<ChartTooltip formatter={v => Number(v).toFixed(1) + '%'} />} />
                   <Legend {...chartLegendProps({ fontSize: 10.5 })} />
-                  <Bar dataKey="cost_pct" name="% of spend" fill="url(#gTplSpend)" radius={[3, 3, 0, 0]} />
-                  <Bar dataKey="ship_pct" name="% of units" fill={S2.aqua} radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="cost_pct" name="% of spend" fill="url(#gTplSpend)" radius={[3, 3, 0, 0]} {...(v2on ? { maxBarSize: 34 } : {})} />
+                  <Bar dataKey="ship_pct" name="% of units" fill={S2.aqua} radius={[3, 3, 0, 0]} {...(v2on ? { maxBarSize: 34 } : {})} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -5932,7 +5933,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     as a steady rate through a period with no data at all. */}
                 {tplWhNames.map((w, i) => (
                   <Line key={w} type="monotone" dataKey={w} name={w} connectNulls={false}
-                    stroke={DRc[i % DRc.length]} strokeDasharray={v2on && i >= 5 ? '5 3' : undefined} strokeWidth={2} dot={{ r: 2.5 }} />
+                    stroke={DRc[i % DRc.length]} strokeDasharray={v2on && i >= SERIES.length ? '5 3' : undefined} strokeWidth={2} dot={{ r: 2.5 }} />
                 ))}
               </LineChart>
             </ResponsiveContainer>
@@ -6137,7 +6138,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         {v2on && <CostCallout lines={dd(trendLines(upTo(trendRows, 'raw', selMonth, trendWindow.length)))} />}
         <div style={{ height: 200, marginTop: isMobile ? 20 : 0 }}>
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={trendWindow} margin={{ top: 12, right: isMobile ? -28 : 14, left: isMobile ? -4 : 4, bottom: 4 }}>
+            <ComposedChart {...(v2on ? { barCategoryGap: 12 } : {})} data={trendWindow} margin={{ top: 12, right: isMobile ? -28 : 14, left: isMobile ? -4 : 4, bottom: 4 }}>
               {/* Same accent ramp as the Overview trend — both bars carry period magnitude
                   with a rate line in front, so they get the same treatment. Its own id: two
                   SVG gradients sharing one id would resolve to whichever mounted last. */}
@@ -6171,7 +6172,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 }} />
               <Legend {...chartLegendProps({ fontSize: 11.5 })} />
               <Bar yAxisId="spend" dataKey="cost" name="Total freight spend"
-                fill={v2on ? '#c4dccd' : 'url(#ftlTotalBar)'} radius={[4, 4, 0, 0]} maxBarSize={64} />
+                fill={v2on ? TOTAL_NEUTRAL : 'url(#ftlTotalBar)'} radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 64} />
               <Line yAxisId="unit" type="monotone" dataKey="avgCost" name="Avg / shipment"
                 stroke={C.acm} strokeWidth={2.5}
                 dot={{ r: 3.5, fill: C.acm, stroke: VIZ.surface, strokeWidth: 2 }}
@@ -6432,7 +6433,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           {v2on && <CostCallout pair lines={dd(zoneLines(zoneRowsShown))} />}
           <div style={{ height: 200 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={zoneRowsShown} margin={{ top: v2on ? 20 : 10, right: isMobile ? 10 : 12, left: isMobile ? -14 : 4, bottom: 4 }}>
+              <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={zoneRowsShown} margin={{ top: v2on ? 20 : 10, right: isMobile ? 10 : 12, left: isMobile ? -14 : 4, bottom: 4 }}>
                 <CartesianGrid stroke={VIZ.grid} vertical={false} />
                 <XAxis dataKey="zone" tickFormatter={z => `Zone ${z}`} tick={{ fontSize: 11.5, fill: VIZ.muted }} axisLine={{ stroke: VIZ.axis }} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={false} tickLine={false}
@@ -6455,7 +6456,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       </div>
                     )
                   }} />
-                <Bar dataKey="cost" name="Cost" radius={[4, 4, 0, 0]} maxBarSize={44}
+                <Bar dataKey="cost" name="Cost" radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 44}
                   onClick={d => d?.zone && ZONES.includes(d.zone) && toggleIn('zones', d.zone)}
                   style={{ cursor: 'pointer' }}>
                   {zoneRowsShown.map(r => (
@@ -6662,7 +6663,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           {v2on && <CostCallout pair lines={dd(slabLines(slabRows, kpis?.cpk))} />}
           <div className="xgc-multi" style={{ flex: 1, minHeight: 200 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={bandRows} margin={isMobile ? { top: 12, right: 10, left: -24, bottom: 4 } : { top: 12, right: 12, left: 4, bottom: 4 }} barGap={4}>
+              <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={bandRows} margin={isMobile ? { top: 12, right: 10, left: -24, bottom: 4 } : { top: 12, right: 12, left: 4, bottom: 4 }} barGap={4}>
                 <CartesianGrid stroke={VIZ.grid} vertical={false} />
                 <XAxis dataKey="band" tick={{ fontSize: 10.5, fill: VIZ.muted }} axisLine={{ stroke: VIZ.axis }} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={false} tickLine={false}
@@ -6762,7 +6763,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           {v2on && <CostCallout pair lines={dd(driftLines(driftRowsCk))} />}
           <div style={{ flex: 1, minHeight: 200 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={driftSeries} margin={isMobile ? { top: 12, right: 16, left: -24, bottom: 4 } : { top: 12, right: 44, left: 4, bottom: 4 }}>
+              <ComposedChart {...(v2on ? { barCategoryGap: 12 } : {})} data={driftSeries} margin={isMobile ? { top: 12, right: 16, left: -24, bottom: 4 } : { top: 12, right: 44, left: 4, bottom: 4 }}>
                 <CartesianGrid stroke={VIZ.grid} vertical={false} />
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={{ stroke: VIZ.axis }} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={false} tickLine={false}
@@ -6788,7 +6789,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   wrapperClassName="drift-legend" />
                 {driftCouriers.map((c, i) => (
                   <Line key={c} type="monotone" dataKey={c} name={c}
-                    stroke={DRc[i % DRc.length]} strokeDasharray={v2on && i >= 5 ? '5 3' : undefined} strokeWidth={2}
+                    stroke={DRc[i % DRc.length]} strokeDasharray={v2on && i >= SERIES.length ? '5 3' : undefined} strokeWidth={2}
                     dot={{ r: 2.5 }} connectNulls />
                 ))}
               </ComposedChart>
@@ -6871,7 +6872,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               {v2on && <CostCallout pair lines={dd(recoverLines(recoverRows, recoverTotals))} />}
               <div style={{ flex: 1, minHeight: 200 }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={courierSpendRows} margin={{ top: 10, right: 14, left: 4, bottom: 4 }}>
+                  <ComposedChart {...(v2on ? { barCategoryGap: 12 } : {})} data={courierSpendRows} margin={{ top: 10, right: 14, left: 4, bottom: 4 }}>
                     <CartesianGrid stroke={VIZ.grid} vertical={false} />
                     <XAxis dataKey="courier" tick={{ fontSize: 9.5, fill: VIZ.muted }}
                       axisLine={{ stroke: VIZ.axis }} tickLine={false} interval={0}
@@ -6899,8 +6900,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                         )
                       }} />
                     <Legend {...chartLegendProps({ fontSize: 11.5 })} />
-                    <Bar yAxisId="spend" dataKey="spend" name="Total spend" fill={v2on ? '#c4dccd' : S2.blue}
-                      fillOpacity={0.82} radius={[4, 4, 0, 0]} maxBarSize={38} />
+                    <Bar yAxisId="spend" dataKey="spend" name="Total spend" fill={v2on ? TOTAL_NEUTRAL : S2.blue}
+                      fillOpacity={0.82} radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 38} />
                     <Line yAxisId="pct" type="monotone" dataKey="claimPct" name="Claim % of spend"
                       stroke={(v2on ? S2.blue : S2.orange)} strokeWidth={2.5}
                       dot={{ r: 3.5, fill: (v2on ? S2.blue : S2.orange), stroke: VIZ.surface, strokeWidth: 2 }}
@@ -7192,9 +7193,9 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 against — the figures below are that courier alone.
               </div>
             )}
-            <div style={{ height: 200 }}>
+            <div style={{ height: v2on ? Math.max(200, activeCell.rows.length * 26 + 30) : 200 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={activeCell.rows} layout="vertical" margin={{ top: 10, right: 46, left: 8, bottom: 4 }}>
+                <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={activeCell.rows} layout="vertical" margin={{ top: 10, right: 46, left: 8, bottom: 4 }}>
                   <CartesianGrid stroke={VIZ.grid} horizontal={false} />
                   <XAxis type="number" tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={false} tickLine={false}
                     tickFormatter={v => '₹' + v.toFixed(0)} />

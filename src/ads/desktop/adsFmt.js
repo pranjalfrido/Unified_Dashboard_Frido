@@ -1,7 +1,10 @@
+import { SERIES as P } from '../../shell/seriesPalette.js'
 import { useEffect, useRef, useState } from 'react'
 
 // Colours, money format and day labels shared by the new Ads desktop layout (Frido palette only, ADS_INTERACTIONS.md "Theme").
-export const CH_COLORS = { D2C: '#1f5a3d', Meta: '#1f5a3d', Google: '#8fbfa1', Amazon: '#5e9a78', Flipkart: '#a8c9b3', Myntra: '#c9a86a', Blinkit: '#8a7a4e', Zepto: '#6f7f78', Instamart: '#d9cba6', CRED: '#b4bdb8', SP: '#1f5a3d', SB: '#5e9a78', SD: '#a8c9b3', Other: '#d5dbd7', Additional: '#c9a86a' }
+// Channel / platform colours: the shared series palette, in order (src/shell/seriesPalette.js). A channel keeps one colour on this page
+// (chart, legend, table dots); the order is the order channels usually stack, so neighbours always differ. CRED / Other stay neutral greys.
+export const CH_COLORS = { D2C: P[0], Meta: P[0], Google: P[1], Amazon: P[1], Flipkart: P[2], Myntra: P[3], Blinkit: P[4], Zepto: P[5], Instamart: P[6], CRED: '#b4bdb8', SP: P[0], SB: P[1], SD: P[2], Other: '#d5dbd7', Additional: P[3] }
 export const chColor = k => CH_COLORS[k] || '#9cc4ad'
 
 export const money = v => {

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { changeOf, periodLabel } from '../supportModel.js'
+import { SERIES } from '../../shell/seriesPalette.js'
 import { niceTicks } from '../../logistics/costV2/costTicks.js'
 
 // Colours, change chip and popover hook shared by the Customer Support desktop components (kept apart from the components for fast refresh).
 export const GREENS = ['#1f5a3d', '#2f7a55', '#5e9a78', '#a8c9b3', '#c4dccd']
 export const BAD = '#b5483b', WATCH = '#c9826f'
-// Channel colours: shades of green only (mockup legend order Chat, Inbound, Social, Email).
-export const CH_COL = { Chat: GREENS[0], Inbound: GREENS[1], 'Social media': GREENS[2], Email: GREENS[3] }
+// Channel colours: shared series palette, in order (legend order Chat, Inbound, Social, Email).
+export const CH_COL = { Chat: SERIES[0], Inbound: SERIES[1], 'Social media': SERIES[2], Email: SERIES[3] }
 export const CH_ORDER = ['Chat', 'Inbound', 'Social media', 'Email']
 export const CH_SHORT = { Chat: 'Chat', Inbound: 'Inbound', 'Social media': 'Social', Email: 'Email' }
 
