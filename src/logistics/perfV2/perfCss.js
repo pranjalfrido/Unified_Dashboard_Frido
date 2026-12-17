@@ -90,4 +90,17 @@ export const PERF_CSS = `
 @media (max-width:1100px){.xg-grid2,.xg-why{grid-template-columns:minmax(0,1fr)}.xg-flow{grid-template-columns:repeat(2,minmax(0,1fr))}.xg-fl u{display:none}}
 @media (max-width:1279px){.xg-chart{height:230px}}
 @media (min-width:1024px) and (max-width:1439px){.xg-chart{height:200px}}
+/* laptop polish self-review: Performance headline <= 560 px at 1366 (compact tiles, status box, chart caption) */
+@media (min-width:1024px){
+.xg-body .xc-card>.xc-hero .xc-box{padding:10px 16px}.xg-body .xc-card>.xc-hero .xc-sbar{margin:8px 0 8px}
+.xg-body .xc-card>.xc-hero .xc-ctx{margin-top:4px}.xg-body .xc-card>.xc-hero .xc-big{margin-top:4px}
+.xg-kgrp{margin-top:10px;padding-top:8px}.xg-kgrp .xc-kpis{margin-top:6px}
+.xg-kgrp .xc-kv{margin-top:2px;line-height:1.15}.xg-kgrp .xc-kf{margin-top:3px}.xg-kgrp .xc-kpi.sel{padding-top:4px}
+.xg-chead{margin:6px 0 2px}.xg-sel{height:28px}.xg-kgrp .xc-eye{height:18px;line-height:16px}.xg-body .xc-card>.xc-hero .xc-tot{font-size:20px}
+.xg-kgrp{position:relative;margin-top:14px;padding-top:6px}.xg-kgrp .xg-kh{position:absolute;top:-7px;left:0;background:#fff;padding-right:10px;line-height:14px}
+.xg-kgrp .xc-kpis{margin-top:4px}
+.xg-kgrp .xc-eye button{height:20px!important;margin:-1px -3px!important}
+.xg-kgrp .xc-chip{padding:1px 7px}.xg-kgrp .xc-kv{font-size:24px}
+}
+@media (min-width:1024px) and (max-width:1439px){.xg-chart{height:180px}}
 `

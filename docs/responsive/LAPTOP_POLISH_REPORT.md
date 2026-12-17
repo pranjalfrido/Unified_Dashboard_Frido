@@ -384,3 +384,53 @@ Other headings converted with `plainTitle` (sentence case, "&" -> "and"): Logist
 **Checks:** DOM audit (`headings` in the 1366 and 1920 json of every page): 164 SectionHeading instances, all 17 px / 700, none with "?" or "&"; no section-level heading outside SectionHeading. Numbers (after_p5 vs after, 1280/1366/1920): only heading text changed, plus the 9.28% line above; P&L Product cost differs only by its "Calculated ..." clock text. Phase-5 Overview 1366 files were overwritten by a partial capture (compared at 1280 and 1920 instead). Phone/tablet vs `before`: 0 px except known noise (Overview tablet 2786, Support phone360 flag 3588) and two one-offs (Cost ftlptl phone360 1179, Cost overview tablet flag 408) that re-capture to 0 vs before. vitest 58 files / 602 tests, build ok. Phase-5 set kept at `C:\wt-revamp-baseline\laptop\after_p5`.
 
 **NavAI:** layout/wording only, no endpoint or metric logic changed; nothing for NavAI.
+
+## Self-review and sweep
+
+### Part 1: mockup comparison
+
+Method: `laptop_polish_mockup.html` opened at 1400 px, each block (G, F, A, B, C, D, E, I, J) screenshotted (`.laptop/sr_mock.mjs`) and compared by eye with the real section at 1366x768 (new layout, test admin). Crops are in `C:\wt-revamp-baseline\laptop\crops\`: `sr_<block>_mock.png`, `sr_<block>_real_before.png` (phase-6 state), `sr_<block>_real_after.png` (`.laptop/sr_crops.py`). Quick measuring tool: `.laptop/sr_live.mjs`.
+
+**Per block**
+- G (top bar, strip, Needs attention): matches (3 lines, 5 in a row, 16 px gap vs mockup 10 by the 16 px rule). One difference left: mockup return card says "(limit 20%)"; the rule engine does not carry the limit in its lines, so adding it would be new logic: not done.
+- F (Overview top card): matches (number, units under it, 5 tiles, chart, pace + where gross goes in the right column). Tiles keep the "was ..." / "6 channels" sub-lines Sales has (mockup is shorter; Sales is not changed).
+- A (what sold and where): matches (equal height, one-line names, region bar, 9 states, footers, Revenue/Growth). Rows are 40 px, not the mockup's 35, because the states card sets the height and the table fills it (no empty space, which is the intent).
+- B (ad spend and customers): matches, nothing changed.
+- C (delivery and operations): matches; 299 px. Mockup colours low SLA bars lighter; real keeps one colour (target lines are in tooltips). Not changed.
+- D (Inventory Health headline): real box was taller than the mockup's (3 stacked legend rows). Tighter box gap, tile line heights and divider: 291 -> 256 px (mockup ~215; the legend keeps its % figures, so not inline). `ivCss.js`, scoped `.iv-headcard`, history card untouched.
+- E (P&L Where the money goes + Needs attention): matches (equal height, 34 px bars). Import series is the mid green of the shared palette (mockup shows a lighter one); kept for the one-palette rule.
+- I (TAT stacked bars): matches. The summary line sits in a 40 px min-height slot so the left and right cards keep their legends level; the title wraps to two lines at 531 px card width (mockup one line). Left.
+- J (Cost chart): 192 px at 1366, 240 px at 1440 and 1920, bars 34 px (checked in the browser at 1366 / 1440 / 1920, `.laptop/sr_chart.mjs`). Headline card 586 -> 554.
+
+**Headline card heights at 1366x768 (limit 560), before -> after**
+| page | before | after | how |
+|---|---|---|---|
+| Overview | 550 | 550 | no change |
+| Sales | 556 | 556 | no change |
+| Ads | 643 | 551 | chart 200 px below 1440 (260 from 1440), pacing box 29vw wide (run-rate line on one line), tile and chart-caption spacing |
+| Logistics Performance | 728 | 559 | chart 180 px, group headings sit on the divider line, tile value 24 px / tighter rows, status box padding, caption spacing |
+| Logistics Cost | 586 | 554 | box padding, tile and caption spacing |
+| Customer Overview | 781 | 579 | sparkline beside the big number (from 1280 px), group headings on the divider, New/Returning legend inline, chart 180 px, tile spacing. Minimum reached 579: the last 19 px would need the chart legend moved into the caption row or a chart under the 180 px floor |
+| Customer Acquisition | 647 | 484 | same rules |
+| Customer Spend and discounts | 612 | 484 | same rules |
+| Support | 832 | 625 | sparkline beside the number, channel mix in two columns (box 400 px), chart 180 px, tile spacing. Minimum reached 625: two rows of 5 tiles + a 180 px chart + caption and legend rows is about 560 only if a tile row or the chart legend goes; no tile or number was removed |
+| Inventory Health | 291 | 256 | see D |
+Other widths (after): Logistics Performance 559 at 1280, 643 at 1440 / 1920 (260 px chart from 1440, as Sales); Support 625 / 699; Customer Overview 575 / 657 / 663; Ads 569 / 615 / 615. The 560 limit is a 1366 requirement.
+Customer charts are now 180 px at 1024-1439 on every Intelligence tab (was 220) so the tabs stay consistent; plan said 220, the 560 limit forced it.
+
+**Dropped figures on Overview (phase 5a), decided per mockup**
+- Units tile and its change: mockup F has no Units tile; units stay in the line under the big number as in the mockup. The change figure (14.8%) stays dropped (mockup does not show it).
+- Net rev column in sub-categories: mockup A has 5 columns (name, revenue, share, vs prev, return %), no Net rev. Stays hidden at laptop width (shown again at 1680+).
+- Reattempt %: mockup C has four tiles (RTO %, First attempt, NDR with resolved %, Zero-attempt RTO), no Reattempt. Stays dropped; it is on the Logistics page.
+- "x of y" counts on the SLA bars: mockup shows % only. They stay in the bar tooltips.
+- Needs-attention "(limit 20%)": see G.
+So nothing from phase 5a was restored; each dropped figure is absent from the mockup too.
+
+**Dense-chart gaps under 12 px (left as is):** Overview and Sales daily sparklines in table rows, Support daily bars when 7+ stacked, Logistics Performance headline combo chart with 11 bars at 1280 px, Customer 10-12 day bars at 1280 px. All have bars at the 34 px cap or narrower with the gap set by the plot width.
+
+**Other notes:** Inventory Inward (730) and Sales allocation (678) first wide card is not a headline card (not in the plan list). Ads tile sub-text still clips with an ellipsis at 1366 ("ad channe..."); no tooltip added.
+
+**Checks after the fixes:** gutters 24 / 24 (1280, 1366), 32 / 32 (1440, 1920), card gaps 16 (52 where a section heading sits between), max bottom-empty 4-34 px, no new overflow (Logistics Cost 3PL / B2C left gutter 25, as before). `npx vitest run` 58 files / 602 tests pass; `npm run build` ok.
+NavAI: layout only; nothing to update.
+
+**Phone / tablet after the fixes** (390x844, 360x780, 768x1024, flag off and on, all pages, vs `before` with `.tmp_pc/pdiff.py`): 0 differing pixels everywhere except scattered capture noise: Overview tablet (both flags) 2786 and Support overview phone 360 flag 3588 (identical counts to every earlier phase) plus seven one-offs (customer_intel_overview phone360 885, logistics_cost_3pl phone360 941 / tablet 1092, logistics_cost_overview phone360 flag 418, pnl_productcost phone390 flag 1915, pnl_channelwise tablet 1324 both flags) that re-capture to 0 vs `before`. All CSS added is inside `@media (min-width:1024px+)`, `:has` rules at 1280+, or v2-only components; the Customer `Group` heading span is desktop-only (`intelKit` is imported by the v2 Customer pages only).

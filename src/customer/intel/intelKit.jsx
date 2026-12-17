@@ -74,7 +74,7 @@ export function Tile({ label, info, value, delta, sub, sel, onClick }) {
 }
 
 export function Group({ title, children, n }) {
-  return (<>{title ? <div className="xu-grp">{title}</div> : <div className="xu-gdiv" />}<div className="xu-krow" style={{ '--n': n || (Array.isArray(children) ? children.filter(Boolean).length : 1) }}>{children}</div></>)
+  return (<>{title ? <div className="xu-grp"><span>{title}</span></div> : <div className="xu-gdiv" />}<div className="xu-krow" style={{ '--n': n || (Array.isArray(children) ? children.filter(Boolean).length : 1) }}>{children}</div></>)
 }
 
 export function SplitBox({ title, total, rows }) {

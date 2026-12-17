@@ -111,6 +111,8 @@ export const COST_V2_CSS = `
 .xg-body [style*="display: grid"][style*="gap: 14px"],.xgc-body [style*="display: grid"][style*="gap: 14px"]{gap:16px!important;align-items:stretch!important}
 .xg-body [style*="display: grid"][style*="gap: 14px"]>.card-hoverable,.xgc-body [style*="display: grid"][style*="gap: 14px"]>.card-hoverable{display:flex!important;flex-direction:column}
 .xg-body [style*="gap: 14px"]>.card-hoverable>div[style*="height: 275px"],.xgc-body [style*="gap: 14px"]>.card-hoverable>div[style*="height: 275px"]{flex:1 1 auto;height:auto!important;min-height:275px}
+/* laptop polish self-review: Cost headline <= 560 px at 1366 */
+@media (min-width:1024px){.xgc-box{padding:12px 16px}.xgc-kpis{margin-top:14px;padding-top:12px}.xgc-chcap{margin:12px 0 4px}}
 `
 
 // Spend-type colours (B2C courier / FTL-PTL freight / 3PL warehousing) and leg colours: the shared series palette, in order.

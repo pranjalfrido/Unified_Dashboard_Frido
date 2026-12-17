@@ -10,12 +10,13 @@ import { chColor, money } from './adsFmt.js'
 import { ChannelsTable, WatchTable, CampaignsTable, ProductsTable, CredTable } from './AdsTablesV2.jsx'
 import { PNL_V2_CSS } from '../../pnl/desktop/PnLFrameV2.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
+import { useViewportWidth } from '../../responsive/useBreakpoint.js'
 
 const CSS = `
 .av2{--g:#1f5a3d;--mu:#76807b;--tx:#18221d;--ln:#e6ebe8;padding:0;display:flex;flex-direction:column;gap:16px;min-width:0}
 .av2 .mu{color:var(--mu)}.av2 .sm{font-size:11.5px}
 .av2 .sec{margin:4px 0 -6px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.av2 .sec h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.015em}.av2 .sec .s{color:var(--mu);font-size:13px}
-.av2 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);gap:24px;align-items:start}
+.av2 .hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,29vw,420px);gap:24px;align-items:start}
 .av2 .hero .big{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}
 .av2 .lab{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mu);display:inline-flex;gap:6px;align-items:center}
 .av2 .bigv{font-size:40px;font-weight:800;letter-spacing:-.025em;line-height:1.05;background:none;border:0;padding:0;font-family:inherit;color:var(--tx);cursor:pointer;text-align:left}
@@ -27,7 +28,7 @@ const CSS = `
 .av2 .pbar{position:relative;height:12px;border-radius:7px;background:#e3ece6;overflow:hidden;margin:10px 0 7px}
 .av2 .pbar i.sp{position:absolute;left:0;top:0;bottom:0;background:#1f5a3d}.av2 .pbar i.pj{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,#a9cbb7 0 3px,#e3efe8 3px 7px)}
 .av2 .pbar i.mk{position:absolute;top:-2px;bottom:-2px;width:2px;background:#18221d}
-.av2 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:22px;border-top:1px solid var(--ln);padding-top:18px}
+.av2 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:14px;border-top:1px solid var(--ln);padding-top:12px}
 .av2 .kpi{padding:0 18px;border-left:1px solid var(--ln);min-width:0;background:none;border-top:0;border-right:0;border-bottom:0;text-align:left;font:inherit;color:inherit;display:block}
 .av2 .kpi:first-child{border-left:0;padding-left:2px}
 .av2 .kpi[role=button]{cursor:pointer;border-radius:0}.av2 .kpi[role=button]:hover .kv{color:#1f5a3d}
@@ -36,7 +37,7 @@ const CSS = `
 .av2 .kv{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:6px 0 6px;white-space:nowrap}
 .av2 .ks{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--mu);flex-wrap:nowrap}
 .av2 .becp{font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 6px;background:#eef0ef;color:#5d6762}
-.av2 .chead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:22px 0 8px;font-size:12.5px;color:var(--mu);flex-wrap:wrap}.av2 .chead b{color:var(--tx)}
+.av2 .chead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0 6px;font-size:12.5px;color:var(--mu);flex-wrap:wrap}.av2 .chead b{color:var(--tx)}
 .av2 select.inp{font:inherit;font-size:12.5px;font-weight:600;border:0;background:transparent;color:var(--tx);cursor:pointer;padding:4px 6px}
 .av2 .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin-top:8px;align-items:center}
 .av2 .legend .ln{display:inline-block;width:18px;border-top:2px solid #1f5a3d;vertical-align:middle;margin-right:6px}.av2 .legend .ln.d{border-top:2px dashed #7d8a83}
@@ -146,6 +147,7 @@ const KpiTip = ({ t }) => <Info text={t} label="Definition" />
 
 // ── main ────────────────────────────────────────────────────────────────────────────────────────────────────────
 export default function AdsDesktopV2({ m, onNearBE }) {
+  const vw = useViewportWidth()
   const { tab, tabLabel, prevLabel } = m
   const isOverall = !tab, isD2C = tab === 'D2C', isAmazon = tab === 'Amazon', isCred = tab === 'CRED', credLike = isCred
   const [metric, setMetric] = useState('spend')
@@ -374,7 +376,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
               <span>Charting <b>{metricName}</b> · click Ad spend, Revenue or ROAS above to chart it instead{metric !== 'spend' ? ' · previous period is shown for spend only' : ''}</span>
               <select className="inp" aria-label="Chart period" value={gran} onChange={e => setGran(e.target.value)}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select>
             </div>
-            <MetricChart points={chart.points} hi={chart.hi} lo={chart.lo} metric={metric} fmtValue={fmtVal} />
+            <MetricChart points={chart.points} hi={chart.hi} lo={chart.lo} metric={metric} fmtValue={fmtVal} height={vw >= 1440 ? 260 : 200} />
             <div className="legend">
               <span><i className="ln" />{+m.start.slice(8)} – {+m.end.slice(8)} {rangeMon(m.start, m.end)}</span>{chart.points.some(p => p.prev != null) && <span><i className="ln d" />{prevLabel}</span>}
               {metric !== 'roas' && chart.hi != null && <span style={{ marginLeft: 'auto' }}><i className="av2-dot" style={{ background: '#16452f' }} />highest-{metric === 'spend' ? 'spend' : 'revenue'} {gran === 'daily' ? 'day' : gran === 'weekly' ? 'week' : 'month'}</span>}

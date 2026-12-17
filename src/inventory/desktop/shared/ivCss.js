@@ -178,4 +178,6 @@ export const IV_CSS = `
 .iv-gdiv{border-top:1px solid var(--ln);margin:14px 0 10px}
 @media (min-width:1100px) and (max-width:1279px){.iv-hero ~ .iv-krow{grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:0}.iv-hero ~ .iv-krow .iv-kpi{padding-left:16px;border-left:1px solid #e8eeea}.iv-hero ~ .iv-krow .iv-kpi:first-child{padding-left:0;border-left:0}}
 @media (min-width:1024px){.iv-split{padding:12px 14px;gap:6px}}
+/* laptop polish self-review: compact Health headline (mockup D) */
+@media (min-width:1024px){.iv-headcard .iv-split{gap:4px}.iv-headcard .iv-split .r{line-height:1.2}.iv-headcard .iv-kpi{gap:2px}.iv-headcard .iv-kv{line-height:1.15}.iv-headcard .iv-kl{line-height:1.2}.iv-headcard .iv-gdiv{margin:12px 0 8px}}
 `

@@ -136,4 +136,7 @@ export const SUPPORT_V2_CSS = `
 @media (max-width:1279px){.xu-wl{grid-template-columns:repeat(2,minmax(0,1fr))}.xu-g2.xu-61,.xu-g2.xu-46,.xu-g2.xu-32{grid-template-columns:minmax(0,1fr)}.xu-chart{height:230px}}
 @media (max-width:1100px){.xu-g2{grid-template-columns:minmax(0,1fr)}}
 @media (min-width:1024px) and (max-width:1439px){.xc-card .xu-chart{height:220px}}
+/* laptop polish self-review: Support headline card compaction (sparkline beside the number, channel mix in two columns, chart 180) */
+@media (min-width:1280px){.xc-card:has(.xu-hsp) .xc-hero{grid-template-columns:minmax(0,1fr) 400px}.xc-hero>div:first-child{position:relative}.xc-hero .xu-hsp{position:absolute;right:0;top:20px;margin:0;flex-direction:column;align-items:flex-end;gap:2px}.xc-hero .xu-hsp svg{width:200px;height:40px}.xc-hero .xc-box:has(.xu-mr){display:grid;grid-template-columns:1fr 1fr;gap:2px 20px;padding:10px 16px}.xc-hero .xc-box:has(.xu-mr) .xc-bt,.xc-hero .xc-box:has(.xu-mr) .xc-sbar{grid-column:1/-1}.xc-hero .xc-box:has(.xu-mr) .xu-mr{padding:2px 0}}
+@media (min-width:1024px) and (max-width:1439px){.xc-card .xu-chart{height:180px}}
 `
