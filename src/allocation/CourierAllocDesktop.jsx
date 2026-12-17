@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CA_CSS } from './caCss.js'
 import {
   loadAlloc, loadPinShard, int, pct, pct0, days, short, rs, rsSigned, signedInt, rupee1, dayMonYear, dowDayMon, dataTimeText, monYear, monShort,
-  nameOf, shortName, courierOf, zoneText, BANDS, bandOfRule, downloadCSV, download, copyText, daysBetween,
+  nameOf, accountLabel, shortName, courierOf, zoneText, BANDS, bandOfRule, downloadCSV, download, copyText, daysBetween,
 } from './allocData.js'
 import {
   ALLOC_RULES, ruleStatus, sureClass, changeText, reverseChangeText, betterParts, watchText, ourTake, ruleCondition, ruleCopyText, clickpostRows,
@@ -23,6 +23,8 @@ const NO_FILTERS = { wh: '', pay: '', zone: '', band: '', acct: '', sure: '' }
 function Rich({ text }) {
   return String(text).split(/(\*\*[^*]+\*\*)/g).filter(Boolean).map((s, i) => (s.startsWith('**') ? <b key={i}>{s.slice(2, -2)}</b> : <span key={i}>{s}</span>))
 }
+// ClickPost account cell: display name, raw code in the tooltip; long names are cut with an ellipsis
+const AccCode = ({ meta, code }) => <span className="ca-acc" title={code} style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' }}>{accountLabel(meta, code)}</span>
 const Tip = ({ t }) => (t ? <span className="tp" tabIndex={0} role="note" aria-label={t} data-tip={t}>i</span> : null)
 // "—" in Account health: says why (no parcels of that payment type, or too few to judge)
 const Dash = ({ a, pay }) => {
@@ -378,7 +380,7 @@ function Rules({ rf, rr, ov, meta, dir, ruleOk, open, setOpen }) {
       {!rr ? <div className="ca-state" aria-busy="true">Loading…</div> : (
         <Table cols={[{ h: 'Change', w: '34%' }, { h: 'Weight', w: '9%' }, { h: 'Pincodes', w: '10%', r: 1 }, { h: 'ClickPost account', w: '13%' }, { h: 'What improves', w: '26%' }, { h: 'How sure', w: '8%' }]}>
           {rev.map(r => { const better = revBetter(r.reason); const worse = revWorse(r.worse_metrics); return (
-            <tr key={r.id}><td><Rich text={reverseChangeText(r, meta)} /></td><td>{r.weight_label}</td><td className="r">{int(r.pincode_count)}</td><td><span className="ca-acc">{r.new_account}</span></td>
+            <tr key={r.id}><td><Rich text={reverseChangeText(r, meta)} /></td><td>{r.weight_label}</td><td className="r">{int(r.pincode_count)}</td><td><AccCode meta={meta} code={r.new_account} /></td>
               <td><span className="ca-gd">{better}</span>{worse && <span className="iv-sub xg-red">but {worse}</span>}</td><td><span className={`ca-b ${sureClass(r.sure)}`}>{r.sure}</span></td></tr>
           ) })}
         </Table>
@@ -447,7 +449,7 @@ function RuleRow({ r, meta, open, onToggle }) {
   return <>
     <tr className={`ca-tr2${open ? ' open' : ''}`} onClick={onToggle} tabIndex={0} aria-expanded={open} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle() } }}>
       <td><i className="ca-chev" /><Rich text={changeText(r, meta)} /></td><td>{r.warehouse}</td><td>{r.weight_label}</td><td className="r">{int(r.pincode_count)}</td>
-      <td><span className="ca-acc">{r.new_account}</span></td><td className="r">{int(r.per_day)}</td>
+      <td><AccCode meta={meta} code={r.new_account} /></td><td className="r">{int(r.per_day)}</td>
       <td className="r">{r.rto_pm < 0 ? <b className="ca-gd">{signedInt(r.rto_pm)}</b> : signedInt(r.rto_pm)}</td>
       <td className="r">{dpp == null || Math.abs(dpp) < ALLOC_RULES.fasterMin ? '—' : dpp < 0 ? days(-dpp) : <span className="xg-red">+{days(dpp)}</span>}</td>
       <td className="r">{rsSigned(r.cost_pm)}</td><td><span className={`ca-b ${sureClass(r.sure)}`}>{r.sure}</span></td><td><span className={`ca-b ${s.c}`}>{s.t}</span></td>

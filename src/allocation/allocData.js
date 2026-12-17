@@ -62,6 +62,17 @@ export const daysBetween = (a, b) => Math.round((parseD(b) - parseD(a)) / 864e5)
 
 // ── names ────────────────────────────────────────────────────────────────────
 export const nameOf = (meta, code) => (meta?.display_names?.[code]) || code
+// Display name of a ClickPost account code for tables; unknown code falls back to the raw code.
+// The raw code stays in the tooltip and in "Copy rule" (ClickPost needs the code).
+export const accountLabel = (meta, code) => (code == null ? '' : nameOf(meta, code))
+// Replace raw account codes inside a pre-written sentence (e.g. rules_*.json what_changes) with display names.
+export function codesToNames(meta, text) {
+  const dn = meta?.display_names || {}
+  const codes = Object.keys(dn).filter(c => c && dn[c] !== c).sort((a, b) => b.length - a.length)
+  let out = String(text ?? '')
+  for (const c of codes) out = out.replace(new RegExp(`(?<![\\w-])${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'g'), dn[c])
+  return out
+}
 // "Delhivery NDD (express)" → "Delhivery NDD" in sentences (the mockup's wording); other names stay whole
 export const shortName = n => String(n || '').replace(/ \(express\)$/, '')
 export const courierOf = (meta, code) => (meta?.couriers?.[code]) || shortName(nameOf(meta, code)).split(' ')[0]

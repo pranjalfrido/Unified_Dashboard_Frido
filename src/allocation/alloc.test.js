@@ -4,7 +4,7 @@ import path from 'node:path'
 import {
   changeText, ruleStatus, betterParts, watchText, ourTake, ruleCopyText, clickpostRows, overviewLines, overviewAlerts, pincodeLines, standardsLines, accountLines, rateCause,
 } from './allocInsightRules.js'
-import { short, rs, rsSigned, int } from './allocData.js'
+import { short, rs, rsSigned, int, accountLabel, codesToNames } from './allocData.js'
 
 const dir = path.resolve(globalThis.process.cwd(), 'public/alloc')
 const j = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))
@@ -99,5 +99,21 @@ describe.runIf(have)('page config on the committed fixture', () => {
     expect(rateCause({ gap_pct: 0.114, causes: [{ cause: 'freight matches; surcharge / COD / add-on differs', n: 40 }] })).toBe('Billed above the card: send to invoice audit')
     expect(rateCause({ gap_pct: 0.046, causes: [{ cause: 'freight matches; surcharge / COD / add-on differs', n: 40 }] })).toBe('Surcharges billed above the card')
     expect(rateCause({ gap_pct: -0.004, not_priced_n: 21000, not_priced_zones: ['D'], causes: [] })).toBe('Zone D is billed but has no rate on the card')
+  })
+})
+
+describe('account display names', () => {
+  const m = { display_names: { test: 'Shadowfax (forward)', Bluedart_RVP: 'Bluedart Reverse' } }
+  it('uses the display name and falls back to the raw code', () => {
+    expect(accountLabel(m, 'test')).toBe('Shadowfax (forward)')
+    expect(accountLabel(m, 'Unknown_Acc')).toBe('Unknown_Acc')
+    expect(accountLabel(m, null)).toBe('')
+    expect(accountLabel(null, 'test')).toBe('test')
+  })
+  it('replaces whole-word codes inside sentences only', () => {
+    expect(codesToNames(m, 'P1: Shadowfax - test becomes P1')).toBe('P1: Shadowfax - Shadowfax (forward) becomes P1')
+    expect(codesToNames(m, 'latest testing')).toBe('latest testing')
+    expect(codesToNames(m, 'P1: Delhivery - X becomes P1')).toBe('P1: Delhivery - X becomes P1')
+    expect(codesToNames(m, 'to Bluedart_RVP now')).toBe('to Bluedart Reverse now')
   })
 })
