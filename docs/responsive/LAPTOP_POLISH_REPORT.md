@@ -211,3 +211,46 @@ At 1280 and 1440 all pages are <= 37 px (Logistics performance); at 1920 only Ov
 - Small clipped bits that existed before the round: Sales channel tab return tile label (`.rtile`, 130/117 px) and its 1040 px table (scrolls on purpose); Inventory Health table header cell (240/197); Logistics performance `.xg-fl` flow labels (13 px); P&L `.tt` line (35 px) at 1280; Ads `.rtrk`; Overview `.rc-h` 10 px at 1280.
 - Customer Segments & RFM: the Inactivity card sits alone in the last row (empty right half); that belongs to phase 3 (G4/S15).
 - Table row height 34 px is set by CSS and not measured per row.
+
+### Phase 3: Headline cards (G4, G5)
+
+All CSS is desktop-only (v2 components that exist only in the new layout, or `@media (min-width:1024px)`). No api/* change.
+
+**What changed**
+- Customer (`intelCss.js`) and Inventory (`ivCss.js`) hero: the 1439 px collapse is gone. Two columns down to 1100 px (collapse below 1100), summary box column `clamp(340px,27vw,380px)`, gap 24, box padding 12/14. Tile rows (`.xu-krow` / `.iv-krow` after the hero) stay in one row from 1100 px (they used to go 2 per row below 1280). The P&L / Support / Logistics shared `.xc-hero` (pcV2Css) now collapses below 1100 instead of 1279 (same pattern, so Support follows it).
+- `Group` (Customer and Inventory kits): `title` is optional; without a title a 1 px divider (14 above, 10 below) is drawn. Removed the "Demand and cover" heading (Inventory Health) and "Value at stake" (Customer Segments & RFM). Other group headings (Customer Overview "Sales and acquisition" / "Value", Acquisition, Retention, Purchase, Spend; Inventory OOS) are unchanged.
+- Chart heights: Customer headline chart 220 px at 1024-1439 (260 default from 1440, `.xu-hero ~ .xu-chart`); Customer side charts (inside `.xu-g2` / `.xu-g3`) max 200 px; Support main chart 220 px below 1440; Logistics Performance chart 200 px below 1440; Sales `HeadlineCard` chart 220 below 1440, 260 from 1440 (via `useViewportWidth`).
+- Logistics Performance tile groups (Delivery, Speed): 14 px above (was 20) and 12 px padding (was 16), i.e. 10 px less per group. Shipment status box stays top-right.
+- Sales `HeadlineCard`: new prop `showPace` (default true; phase 5 passes false on Overview). The top row no longer wraps (left block `flex:1`, pace box `flex:0 0 clamp(340px,27vw,380px)`; wraps again below 1100), so the December pace box is always top-right. Tile row margin 22 -> 16, chart caption margin 16 -> 12.
+- Customer "What stands out" (`Stands` in intelKit, all six Intelligence pages): an odd number of insights is cut to the even number below it by dropping the last (lowest priority) line; the rule engine and `customerInsightRules.js` are untouched, no text is invented. One line stays full width. Effect now: Overview shows 2 (the LTV:CAC line is dropped), Retention shows 2 (the "Nov 2026 cohort has not finished its first month" note is dropped), Acquisition / Purchase / Segments / Spend already had even counts. Decision: dropping rather than adding, as the rule engine has no 4th Overview line today.
+- Segments & RFM Inactivity card alone in the last row: from 1280 to 1439 the 3-card row is 2 columns, so the odd last card now spans both columns (`.xu-g3>.xu-card:last-child:nth-child(odd)`).
+
+**Headline card height at 1366x768 (before -> after, px; limit 560)**
+
+| page | before | after (1366) | after 1280 | after 1920 |
+|---|---|---|---|---|
+| overview | 595 | 595 (>560) | 595 | 505 |
+| sales_overall | 584 | 556 | 554 | 569 |
+| ads_overall | 651 | 643 (>560) | 643 | 647 |
+| inventory_health | 332 | 291 | 289 | 298 |
+| logistics_perf_forward | 820 | 728 (>560) | 735 | 793 |
+| customer_intel_overview | 991 | 781 (>560) | 774 | 813 |
+| customer_intel_acquisition | 856 | 647 (>560) | 642 | 676 |
+| customer_intel_retention | 425 | 286 | 297 | 293 |
+| customer_intel_purchase | 449 | 310 | 308 | 293 |
+| customer_intel_segments_rfm | 448 | 291 | 289 | 298 |
+| customer_intel_spend_discounts | 790 | 612 (>560) | 627 | 634 |
+| support_overview | 894 | 832 (>560) | 827 | 866 |
+
+Flags above 560: Overview (phase 5 replaces this card), Ads (643, not in this phase's list), Logistics Performance (728: it holds two 5-tile groups plus the chart; the plan's -10 px per tile row and 200 px chart do not reach 560, ~170 px would have to go), Customer Overview (781, 8 tiles in two groups + chart), Acquisition (647) and Spend & discounts (612) (two tile groups + chart), Support (832, two tile rows + chart). Sales 556, Inventory Health 291, Retention 286, Purchase 310, Segments & RFM 291 pass. Not forced lower because that would need removing tile rows (content) or the chart.
+
+**Phone / tablet check** (390x844, 360x780, 768x1024, flag off and on, 114 files vs `before`, two full runs): all sizes identical in the final run. Scattered-pixel diffs (600-3600 px) move around from run to run (run 1: 15 files incl. 4 pnl_productcost height diffs of 18 px; run 2: 8 different files). The pnl_productcost height diff vanished on a re-run with my edits and was also absent with edits stashed, so it is the synthetic mock server, not CSS. The persistent ones (Overview tablet 2786 px, Support overview phone 360 flag 3588 px, Support tablet flag 3461, Customer acquisition phone 360 flag 617) have exactly the same pixel counts as in phase 1/2 where they were shown identical with all edits stashed. No rule outside >= 1024 px or the new-layout components was added.
+
+**Numbers check** (laptop `.txt`, after vs phase 2 after): identical except (a) the clock text "loaded 10:00/10:01" (capture timing), (b) P&L Product cost mock-server clock ("Calculated"), (c) removed headings "Demand and cover" and "Value at stake" (label only), (d) Customer Overview and Retention lost the odd third insight line (3.72x / 1.30x / 35% in the LTV:CAC sentence; the Nov 2026 cohort note) by the even-grid rule. Every tile / table number is unchanged.
+
+**Tests**: `npx vitest run` 56 files / 589 tests pass; `npm run build` ok.
+
+**Left over**
+- Headlines above 560 as listed (needs a content decision).
+- Customer / Inventory bars are still full width (phase 4).
+- Inventory OOS / Inward / Sales hero use the same widened box and one-row tiles with their own group headings (not changed).

@@ -7,7 +7,7 @@ export const PERF_CSS = `
 .xg-insight .xg-dot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px}
 .xg-dot.good{background:#2f7a55}.xg-dot.bad{background:#b5483b}.xg-dot.watch{background:#b8862b}
 .xg-stand{margin-top:16px}
-.xg-kgrp{margin-top:20px;border-top:1px solid #f0f3f1;padding-top:16px}
+.xg-kgrp{margin-top:14px;border-top:1px solid #f0f3f1;padding-top:12px}
 .xg-kgrp .xc-kpis{margin-top:10px;border-top:0;padding-top:0}
 .xg-kh{font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#76807b}
 .xg-kh span{font-weight:500;text-transform:none;letter-spacing:0;margin-left:6px}
@@ -82,4 +82,5 @@ export const PERF_CSS = `
 .xg-body [style*="gap: 14px"]>.card-hoverable>div[style*="height: 275px"],.xgc-body [style*="gap: 14px"]>.card-hoverable>div[style*="height: 275px"]{flex:1 1 auto;height:auto!important;min-height:275px}
 @media (max-width:1100px){.xg-grid2,.xg-why{grid-template-columns:minmax(0,1fr)}.xg-flow{grid-template-columns:repeat(2,minmax(0,1fr))}.xg-fl u{display:none}}
 @media (max-width:1279px){.xg-chart{height:230px}}
+@media (min-width:1024px) and (max-width:1439px){.xg-chart{height:200px}}
 `

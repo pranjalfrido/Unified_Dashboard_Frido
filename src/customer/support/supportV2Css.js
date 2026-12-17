@@ -135,4 +135,5 @@ export const SUPPORT_V2_CSS = `
 @media (max-width:1439px){.xu-card{padding:16px 16px}.xu-hr{grid-template-columns:120px minmax(0,1fr) 56px 44px}.xu-slr{grid-template-columns:120px minmax(0,1fr) 50px 70px}}
 @media (max-width:1279px){.xu-wl{grid-template-columns:repeat(2,minmax(0,1fr))}.xu-g2.xu-61,.xu-g2.xu-46,.xu-g2.xu-32{grid-template-columns:minmax(0,1fr)}.xu-chart{height:230px}}
 @media (max-width:1100px){.xu-g2{grid-template-columns:minmax(0,1fr)}}
+@media (min-width:1024px) and (max-width:1439px){.xc-card .xu-chart{height:220px}}
 `

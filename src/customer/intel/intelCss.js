@@ -21,7 +21,7 @@ export const XU_CSS = `
 .xu-note{font-size:11.5px;color:var(--mu);line-height:1.4}
 .xu-delta{display:inline-flex;align-items:center;font-size:11.5px;font-weight:700;border-radius:6px;padding:3px 7px;white-space:nowrap}
 .xu-delta.good{background:#e3f2e9;color:#1f8a4c}.xu-delta.bad{background:#fbe5e2;color:#c0392b}.xu-delta.nu{background:#eef0ef;color:#5d6762}
-.xu-hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,23vw,340px);gap:28px;align-items:start}
+.xu-hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,27vw,380px);gap:24px;align-items:start}
 .xu-hero.np{grid-template-columns:minmax(0,1fr)}
 .xu-hl{font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#4a5550;display:flex;align-items:center;gap:4px}
 .xu-big{display:flex;align-items:center;gap:12px;font-size:clamp(34px,2.7vw,43px);font-weight:760;letter-spacing:-1px;margin:6px 0 2px;line-height:1.1}
@@ -122,9 +122,16 @@ export const XU_CSS = `
 .xu-state.err{border-color:#e3b3ab;color:var(--bad)}
 .xu-state button{margin-top:10px}
 .xu-fade{opacity:.4}
-@media (max-width:1439px){.xu-hero{grid-template-columns:minmax(0,1fr)}.xu-split{max-width:520px}}
+@media (max-width:1099px){.xu-hero{grid-template-columns:minmax(0,1fr)}.xu-split{max-width:520px}}
 @container (max-width:1125px){.xu-xsw{grid-template-columns:minmax(0,1fr)}}
 .xu-xsw .xu-hm td{padding:0 3px}.xu-xsw .xu-hm th.xu-rot{padding:6px 2px}
 @media (max-width:1279px){.xu-g2,.xu-g3,.xu-xsw{grid-template-columns:minmax(0,1fr)}.xu-ins-g{grid-template-columns:minmax(0,1fr)}.xu-wl,.xu-wl.x4{grid-template-columns:repeat(2,minmax(0,1fr))}.xu-krow{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 0}.xu-kpi:nth-child(odd){border-left:0;padding-left:0}}
 @media (max-width:1439px){.xu-g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* laptop polish phase 3: headline tiles stay in one row from 1100 px, trend charts 220 px below 1440, side charts <= 200 */
+.xu-gdiv{border-top:1px solid var(--ln);margin:14px 0 10px}
+@media (min-width:1100px) and (max-width:1279px){.xu-hero ~ .xu-krow{grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:0}.xu-hero ~ .xu-krow .xu-kpi{padding-left:16px;border-left:1px solid #e8eeea}.xu-hero ~ .xu-krow .xu-kpi:first-child{padding-left:0;border-left:0}}
+@media (min-width:1024px) and (max-width:1439px){.xu-hero ~ .xu-chart{height:220px!important}}
+@media (min-width:1024px){.xu-g2 .xu-chart,.xu-g3 .xu-chart{max-height:200px}}
+@media (min-width:1024px){.xu-split{padding:12px 14px;gap:6px}}
+@media (min-width:1280px) and (max-width:1439px){.xu-g3>.xu-card:last-child:nth-child(odd){grid-column:1/-1}}
 `

@@ -73,7 +73,7 @@ export function Tile({ label, info, value, delta, sub, sel, onClick }) {
 }
 
 export function Group({ title, children, n }) {
-  return (<><div className="xu-grp">{title}</div><div className="xu-krow" style={{ '--n': n || (Array.isArray(children) ? children.filter(Boolean).length : 1) }}>{children}</div></>)
+  return (<>{title ? <div className="xu-grp">{title}</div> : <div className="xu-gdiv" />}<div className="xu-krow" style={{ '--n': n || (Array.isArray(children) ? children.filter(Boolean).length : 1) }}>{children}</div></>)
 }
 
 export function SplitBox({ title, total, rows }) {
@@ -96,6 +96,8 @@ export function Chips({ items }) {
 
 export function Stands({ lines, sub, title = 'What stands out' }) {
   if (!lines?.length) return null
+  // even 2-column grid: with an odd count (3, 5) the lowest-priority line is dropped (lines arrive in rule priority order); one line stays full width
+  if (lines.length > 1 && lines.length % 2) lines = lines.slice(0, -1)
   return (
     <section className="xu-card xu-stands" aria-label={title}>
       <div className="xu-ct"><div><h3>{title}</h3>{sub && <span className="s">{sub}</span>}</div></div>

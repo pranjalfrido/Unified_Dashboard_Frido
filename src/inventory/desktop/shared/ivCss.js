@@ -22,7 +22,7 @@ export const IV_CSS = `
 .iv-note{font-size:11.5px;color:var(--mu);line-height:1.4}
 .iv-delta{display:inline-flex;align-items:center;font-size:11.5px;font-weight:700;border-radius:6px;padding:3px 7px;white-space:nowrap}
 .iv-delta.good{background:#e3f2e9;color:#1f8a4c}.iv-delta.bad{background:#fbe5e2;color:#c0392b}.iv-delta.nu{background:#eef0ef;color:#5d6762}
-.iv-hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,23vw,340px);gap:28px;align-items:start}
+.iv-hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,27vw,380px);gap:24px;align-items:start}
 .iv-hero.np{grid-template-columns:minmax(0,1fr)}
 .iv-hl{font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#4a5550;display:flex;align-items:center;gap:4px}
 .iv-big{display:flex;align-items:center;gap:12px;font-size:clamp(34px,2.7vw,43px);font-weight:760;letter-spacing:-1px;margin:6px 0 2px;line-height:1.1}
@@ -174,4 +174,8 @@ export const IV_CSS = `
 .iv-fl{position:absolute;right:0;top:40px;z-index:40}
 @media (max-width:1279px){.iv-wh{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (min-width:1024px) and (max-width:1100px){.iv-wh{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* laptop polish phase 3 */
+.iv-gdiv{border-top:1px solid var(--ln);margin:14px 0 10px}
+@media (min-width:1100px) and (max-width:1279px){.iv-hero ~ .iv-krow{grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:0}.iv-hero ~ .iv-krow .iv-kpi{padding-left:16px;border-left:1px solid #e8eeea}.iv-hero ~ .iv-krow .iv-kpi:first-child{padding-left:0;border-left:0}}
+@media (min-width:1024px){.iv-split{padding:12px 14px;gap:6px}}
 `

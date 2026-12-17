@@ -57,5 +57,6 @@ export const PC_V2_CSS = `
 .xc-body .pc-skurow:hover{background:#f6f9f7!important}
 .xc-body .pc-attention button{border-top-color:#f0f3f1!important}
 .xc-body .pc-list>*{border-color:#f0f3f1!important}
-@media (max-width:1279px){.xc-hero{grid-template-columns:minmax(0,1fr)}.xc-kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:16px}.xc-kpi:nth-child(4){padding-left:0;border-left:0}}
+@media (max-width:1099px){.xc-hero{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1279px){.xc-kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:16px}.xc-kpi:nth-child(4){padding-left:0;border-left:0}}
 `

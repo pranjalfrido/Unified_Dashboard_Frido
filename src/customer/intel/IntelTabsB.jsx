@@ -159,7 +159,7 @@ export function Segments({ ctx }) {
       <Hero label="Customers analysed" info={`D2C customers with an order in the 12 months to ${asOf}, one-time buyers included. All RFM segments add up to this.`} value={Lk(m.totalCust)} delta={<span className="xu-delta nu">12 months</span>}
         ctx={`${fmtN(m.totalCust)} D2C customers with an order in the last 12 months to ${asOf}`}
         split={<SplitBox title="Customers by action" total={Lk(m.totalCust)} rows={[{ label: 'Win-back', value: grp.win, color: G.bad }, { label: 'Review', value: grp.review, color: G.g4 }, { label: 'Grow', value: grp.grow, color: G.g }]} />}
-        groups={<Group title="Value at stake" n={4}>
+        groups={<Group n={4}>
           <Tile label="Revenue at risk" info={`Revenue of every win-back segment (${data.rfm.filter(r => AT_RISK.has((SEG_META[r.segment] || {}).action)).map(r => r.segment).join(', ')}), over the last 12 months.`} value={fmt(m.atRiskRev)} sub={`${m.atRiskSegs.length} win-back segments`} />
           <Tile label="Healthy base revenue" info="Revenue of Champions and Loyal Customers, over the last 12 months." value={fmt(m.healthyRev)} sub="Champions + Loyal" />
           <Tile label="Revenue, last 12 months" info="Revenue of all segments combined over the 12-month RFM window (not lifetime)." value={fmt(m.totalRev)} sub="all segments" />

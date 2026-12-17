@@ -73,7 +73,7 @@ export function Tile({ label, info, value, delta, sub, sel, onClick }) {
 }
 
 export function Group({ title, children, n }) {
-  return (<><div className="iv-grp">{title}</div><div className="iv-krow" style={{ '--n': n || (Array.isArray(children) ? children.filter(Boolean).length : 1) }}>{children}</div></>)
+  return (<>{title ? <div className="iv-grp">{title}</div> : <div className="iv-gdiv" />}<div className="iv-krow" style={{ '--n': n || (Array.isArray(children) ? children.filter(Boolean).length : 1) }}>{children}</div></>)
 }
 
 export function SplitBox({ title, total, rows }) {

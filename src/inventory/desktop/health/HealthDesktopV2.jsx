@@ -370,7 +370,7 @@ export default function HealthDesktopV2({ m }) {
                 { label: 'Blocked raw', value: regularSummary.rawBlockedInvt, color: '#c9826f', text: `${fmtUnitsShort(regularSummary.rawBlockedInvt)} · ${regularSummary.totalInvt ? (regularSummary.rawBlockedInvt / regularSummary.totalInvt * 100).toFixed(1) : 0}%` },
               ]} />
             </div>
-            <Group title="Demand and cover" n={5}>
+            <Group n={5}>
               <Tile label="Avg sale (B2C)" info={`Units per day over the last ${win} days (B2C orders).`} value={fmtInt(sum.avgSaleB2C)} sub="units / day" />
               <Tile label="Total avg sale" info="B2C + B2B + PO + unmapped channels, units per day." value={fmtInt(sum.totalAvgSale)} sub="units / day" />
               <Tile label="Days of inventory" info="Total inventory ÷ average daily sale (or order allocation, if higher)." value={fmtInt(sum.doi)} sub={`days · ${doiBand(sum.doi)}`} />
