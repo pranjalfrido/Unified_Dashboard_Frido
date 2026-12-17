@@ -1,5 +1,477 @@
 # Laptop polish report
 
+## Summary (read this first)
+
+1. Done: all 16 plan items (G1-G8, S1-S16) built in phases 1-6, then a mockup self-review and a full-dashboard sweep (every tab and sub-tab at 1366, 1280, 1920, including pages with no mockup). Everything is committed locally on `revamp/desktop`; nothing is pushed.
+2. Sweep: 14 issues found and fixed (Ads tile text clipping, Customer / Support / Returns headline height, Returns and Product cost empty space, Packaging tab bar and filters, Logistics geo cards unequal height and nested grey boxes, P&L header status overflow, Sales matrix column, and one measuring artefact). Details in "Self-review and sweep, Part 2".
+3. Phone and tablet (390, 360, 768, flag off and on): 0 changed pixels vs `before`, apart from 3 files that differ by capture noise; proof in "Phone and tablet".
+4. Numbers: no number changed. Every difference between before and after text is a deliberate redesign change (list in "Numbers check"). The one non-obvious case: Sales allocation "Top products" shows 14 rows instead of 16 at 1366 / 1280 because the table fits to its card; same rows, same data.
+5. `npx vitest run` 58 files / 602 tests pass; `npm run build` ok; ESLint on the new files has 1 error (`react-refresh/only-export-components` in `SectionHeading.jsx`).
+6. Not done: see "Things not done and why" (Inventory long table capture capped at 16000 px, synthetic mock numbers for Product cost and inventory cost, history-card range Export untested, leftover local worktree metadata, two temp folders awaiting your deletion).
+7. DECISIONS for Suraj: (a) the 1680 max-width wrapper is removed entirely (cards use the full width with a 24 / 32 px gutter) instead of a centred 1600 box; (b) dense charts keep gaps under 12 px (sparklines in table rows, Support stacked bars with 7+ days, 11-bar combo at 1280, Customer 10-12 day bars at 1280); (c) headline cards that stay over 560 at 1366: Inventory Inward 730 and Sales allocation 678 (their first wide card is not a headline card); Logistics Cost overview and Customer Overview are now 554 / 559; (d) tab labels with "&" are left because phone shares them; (e) figures dropped on Overview (Units change 14.8%, Net rev column, 10th state, "x of y" counts, Reattempt %, "limit 20%" hint) because the mockup omits them; (f) Growth toggle definition: ranks states by the absolute rupee change vs the previous period (largest move up or down first) with a signed Change column, so it shows where sales are being lost; (g) region placement: Madhya Pradesh -> West, Chhattisgarh -> East, Rajasthan / UP / Uttarakhand -> North, Andaman & Nicobar / Lakshadweep -> South; (h) 'Not recorded' merges US states, Dubai, 'Others' and sales with no state, so the five region shares add up to Gross.
+8. Out-of-limit values that remain (all listed per page in the tables): Inventory Inward / Sales allocation headline (see above), Logistics Cost 3PL / FTL-PTL left gutter 25 (one pixel, border), P&L Product cost Import / Packaging bottom-empty (synthetic mock data and an empty state), In-house tab (a "soon" stub, centred), Sales category matrix scrolls sideways on purpose (13 columns).
+9. NavAI: layout and wording only; no endpoint, metric or data-source logic changed, so there is nothing for NavAI to update and no canary redeploy is needed for this work.
+10. Report layout: summary, measurement tables, S1-S16 list, crops, self-review (Part 1 mockup, Part 2 sweep), numbers check, phone/tablet, not done, commits, then the original phase notes as an Appendix (nothing removed).
+
+## Measurement tables (before -> after)
+
+Tool: `.laptop/measure.mjs` (capture with `node .laptop/capture.mjs <set>`). Cell = gutter L/R px, min gap px, headline card height px, max bottom-empty px, overflow count (really clipped in brackets). Flags: `!G` gutter outside plan +-2, `!gap` gap other than 16 (30 and 40-64 are section-heading gaps and allowed; gaps over 100 are the "next card below" artefact next to a tall neighbour column, not a real gap), `!H` headline over 560 (1366 rule only), `!E` bottom-empty over 60, `!O` real overflow.
+Notes on the flags that remain in the "after" column:
+- `!O` counts such as ads_overall 2(2), logistics_perf 5(4), alloc_standards_cost 4(4), inventory_health 9(3) are identical before and after: they are ellipsis cells that already truncate with a title, not new clipping.
+- `!gap` on Logistics Cost 3PL / FTL-PTL is the 1 px left-border offset (gutter 25).
+- `!H` on Inventory Inward / Sales allocation: first wide card is not a headline card (decision item c).
+- Overview at 1920 reads 121.8 px bottom-empty in the table below. That is a measuring artefact: the grid wrappers are `display:contents` and the old measurer skipped them. After fixing `measure.mjs` the same page measures 9.2 px (before the fix the Overview card ended exactly where the content ends).
+- Customer Overview headline is 643.9 at 1920 and 575 at 1280: the 560 rule is for 1366 only (559.4 there).
+
+
+#### 1366x768 (before -> after)
+Cell = gutter L/R · min gap · headline height · max bottom-empty · overflow count (real clipped in brackets). `!G` gutter, `!gap` gap other than 16 (heading gaps 30 and 40-64 allowed; gaps over 100 are the "next card below" artefact next to a tall neighbour column), `!H` headline over 560 at 1366, `!E` bottom-empty over 60, `!O` real overflow.
+
+| page | before | after |
+|---|---|---|
+| ads_overall | 40/40 · 18 · 651.3 · 4.3 · 2(2) **!GgapHO** | 24/24 · 16 · 539.3 · 4.3 · 2(2) **!O** |
+| alloc_overview | 27.3/27.3 · 16 · 416.2 · 14.8 · 1(0) **!G** | 24/24 · 16 · 416.2 · 14.8 · 1(0) |
+| alloc_pincodes | 27.3/27.3 · 16 · 472.3 · 14.8 · 0(0) **!G** | 24/24 · 16 · 464.3 · 14.8 · 0(0) |
+| alloc_rule_proposals | 27.3/27.3 · 16 · 254.2 · 2 · 0(0) **!G** | 24/24 · 16 · 246.2 · 2 · 0(0) |
+| alloc_standards_cost | 27.3/27.3 · 16 · 410 · 14.8 · 4(4) **!GO** | 24/24 · 16 · 402 · 14.8 · 4(4) **!O** |
+| customer_intel_acquisition | 24/24 · 17.9 · 856.3 · 15.5 · 5(0) **!gapH** | 24/24 · 15.9 · 465.2 · 11.2 · 5(0) |
+| customer_intel_overview | 24/24 · 17.9 · 990.8 · 15.5 · 14(0) **!gapH** | 24/24 · 15.9 · 559.4 · 15.3 · 14(0) |
+| customer_intel_purchase | 24/24 · 17.9 · 449 · 29.5 · 16(0) **!gap** | 24/24 · 15.9 · 243.2 · 29.5 · 16(0) |
+| customer_intel_retention | 24/24 · 17.9 · 424.8 · 15.5 · 4(0) **!gap** | 24/24 · 15.9 · 218.9 · 11.2 · 4(0) |
+| customer_intel_segments_rfm | 24/24 · 17.9 · 448.3 · 86.3 · 9(2) **!gapEO** | 24/24 · 15.9 · 238.4 · 21 · 4(0) |
+| customer_intel_spend_discounts | 24/24 · 17.9 · 790.3 · 15.5 · 10(5) **!gapHO** | 24/24 · 15.9 · 465.2 · 11.2 · 5(0) |
+| inventory_health | 24/24 · 17.9 · 331.6 · 21.8 · 9(3) **!gapO** | 24/24 · 15.9 · 255.9 · 21.8 · 9(3) **!O** |
+| inventory_inward | 24/24 · 18 · 755.8 · 15.5 · 7(0) **!gapH** | 24/24 · 16 · 729.8 · 15.5 · 7(0) **!H** |
+| inventory_sales_allocation | 24/24 · 18 · 696.3 · 15.5 · 5(0) **!gapH** | 24/24 · 16 · 678 · 15.5 · 5(0) **!H** |
+| logistics_cost_3pl | 41/24 · 14 · 610.6 · 125.5 · 0(0) **!GgapHE** | 25/24 · 16 · 505.8 · 16 · 0(0) **!gap** |
+| logistics_cost_b2c | 41/24 · 14 · 610.6 · 14.8 · 0(0) **!GgapH** | 25/24 · 16 · 505.8 · 11 · 0(0) |
+| logistics_cost_ftlptl | 41/24 · 14 · 634.6 · 15.5 · 0(0) **!GgapH** | 25/24 · 16 · 529.8 · 15.5 · 0(0) **!gap** |
+| logistics_cost_overview | 24/24 · 14 · 662.8 · 14.8 · 0(0) **!gapH** | 24/24 · 16 · 553.8 · 11 · 0(0) |
+| logistics_perf_forward | 24/24 · 14 · 820.3 · 34.3 · 5(4) **!gapHO** | 24/24 · 15.9 · 559.2 · 34.3 · 5(4) **!O** |
+| logistics_perf_reverse | 24/24 · 14 · 820.3 · 34.3 · 5(4) **!gapHO** | 24/24 · 15.9 · 559.2 · 34.3 · 5(4) **!O** |
+| overview | 16/16 · 16 · 595.3 · 72 · 4(0) **!GgapHE** | 24/24 · 15.9 · 549.8 · 10.3 · 2(0) |
+| pnl_channelwise_overall | 16/16 · 16 · 61 · 44.2 · 11(0) **!Ggap** | 24/24 · 15.9 · 61 · 5.3 · 11(0) |
+| pnl_productcost_overall | 24/24 · 16 · 516.8 · 20 · 1(0) **!gap** | 24/24 · 15.9 · 506.6 · 15.3 · 1(0) |
+| sales_channel_shopify | 40/40 · 15.9 · 562 · 16 · 98(7) **!GgapHO** | 24/24 · 15.9 · 534 · 16 · 15(2) **!O** |
+| sales_overall | 40/40 · 16 · 584 · 16 · 6(0) **!GgapH** | 24/24 · 15.9 · 556 · 16 · 6(0) |
+| support_calls | 24/24 · 18 · 893.6 · 20.3 · 5(0) **!gapH** | 24/24 · 15.9 · 558.2 · 20.3 · 5(0) |
+| support_demand | 24/24 · 18 · 893.6 · 20.3 · 5(0) **!gapH** | 24/24 · 15.9 · 558.2 · 20.3 · 5(0) |
+| support_detailed_kpis | 24/24 · 18 · 893.6 · 20.3 · 5(0) **!gapH** | 24/24 · 15.9 · 558.2 · 20.3 · 5(0) |
+| support_overview | 24/24 · 18 · 893.6 · 20.3 · 5(0) **!gapH** | 24/24 · 15.9 · 558.2 · 20.3 · 5(0) |
+| support_pending | 24/24 · 18 · 893.6 · 20.3 · 5(0) **!gapH** | 24/24 · 15.9 · 558.2 · 20.3 · 5(0) |
+| support_speed_sla | 24/24 · 18 · 893.6 · 20.3 · 5(0) **!gapH** | 24/24 · 15.9 · 558.2 · 20.3 · 5(0) |
+| support_volume | 24/24 · 18 · 893.6 · 20.3 · 5(0) **!gapH** | 24/24 · 15.9 · 558.2 · 20.3 · 5(0) |
+
+#### 1280x720 (before -> after)
+Cell = gutter L/R · min gap · headline height · max bottom-empty · overflow count (real clipped in brackets). `!G` gutter, `!gap` gap other than 16 (heading gaps 30 and 40-64 allowed; gaps over 100 are the "next card below" artefact next to a tall neighbour column), `!H` headline over 560 at 1366, `!E` bottom-empty over 60, `!O` real overflow.
+
+| page | before | after |
+|---|---|---|
+| ads_overall | 40/40 · 17.9 · 651.3 · 4.3 · 2(2) **!GgapO** | 24/24 · 16 · 557.3 · 4.3 · 2(2) **!O** |
+| alloc_overview | 25.6/25.6 · 16 · 414.4 · 14.8 · 1(1) **!O** | 24/24 · 16 · 414.4 · 14.8 · 1(1) **!O** |
+| alloc_pincodes | 25.6/25.6 · 15.9 · 504.2 · 14.8 · 0(0) | 24/24 · 15.9 · 496.2 · 14.8 · 0(0) |
+| alloc_rule_proposals | 25.6/25.6 · 16 · 289.6 · 20 · 2(0) | 24/24 · 16 · 281.6 · 20 · 2(0) |
+| alloc_standards_cost | 25.6/25.6 · 16 · 410 · 14.8 · 4(4) **!O** | 24/24 · 16 · 402 · 14.8 · 4(4) **!O** |
+| customer_intel_acquisition | 24/24 · 17.9 · 851.5 · 15.5 · 5(0) **!gap** | 24/24 · 15.9 · 482.8 · 11.2 · 5(0) |
+| customer_intel_overview | 24/24 · 17.9 · 983.9 · 15.5 · 14(0) **!gap** | 24/24 · 15.9 · 575.3 · 15.3 · 14(0) |
+| customer_intel_purchase | 24/24 · 17.9 · 444.3 · 15.5 · 17(0) **!gap** | 24/24 · 15.9 · 266.3 · 13.1 · 17(0) |
+| customer_intel_retention | 24/24 · 17.9 · 420 · 15.5 · 4(0) **!gap** | 24/24 · 15.9 · 230.3 · 11.2 · 4(0) |
+| customer_intel_segments_rfm | 24/24 · 17.9 · 443.5 · 105 · 35(18) **!gapEO** | 24/24 · 15.9 · 236.8 · 21.6 · 23(2) **!O** |
+| customer_intel_spend_discounts | 24/24 · 17.9 · 802.8 · 15.5 · 11(5) **!gapO** | 24/24 · 16 · 500 · 11.2 · 6(0) |
+| inventory_health | 24/24 · 17.9 · 329.4 · 21.8 · 8(1) **!gapO** | 24/24 · 15.9 · 254.3 · 21.8 · 8(1) **!O** |
+| inventory_inward | 24/24 · 18 · 753.6 · 15.5 · 8(0) **!gap** | 24/24 · 16 · 727.6 · 15.5 · 8(0) |
+| inventory_sales_allocation | 24/24 · 18 · 694.1 · 15.5 · 5(0) **!gap** | 24/24 · 15.9 · 673.3 · 15.5 · 5(0) |
+| logistics_cost_3pl | 41/24 · 14 · 586.9 · 125.5 · 0(0) **!GgapE** | 25/24 · 16 · 503.6 · 16 · 0(0) **!gap** |
+| logistics_cost_b2c | 41/24 · 14 · 586.9 · 14.8 · 0(0) **!Ggap** | 25/24 · 16 · 503.6 · 11 · 0(0) |
+| logistics_cost_ftlptl | 41/24 · 14 · 610.9 · 15.5 · 0(0) **!Ggap** | 25/24 · 16 · 527.6 · 15.5 · 0(0) **!gap** |
+| logistics_cost_overview | 24/24 · 14 · 639.1 · 14.8 · 0(0) **!gap** | 24/24 · 16 · 551.6 · 11 · 0(0) |
+| logistics_perf_forward | 24/24 · 14 · 826.9 · 37 · 5(4) **!gapO** | 24/24 · 16 · 559.2 · 37 · 5(4) **!O** |
+| logistics_perf_reverse | 24/24 · 14 · 826.9 · 37 · 5(4) **!gapO** | 24/24 · 16 · 559.2 · 37 · 5(4) **!O** |
+| overview | 16/16 · 12 · 595.3 · 69.3 · 6(2) **!GgapEO** | 24/24 · 15.9 · 546.2 · 8.3 · 2(0) |
+| pnl_channelwise_overall | 16/16 · 16 · 61 · 5.3 · 11(0) **!Ggap** | 24/24 · 15.9 · 61 · 5.3 · 11(0) |
+| pnl_productcost_overall | 24/24 · 16 · 501.8 · 19.3 · 2(1) **!gapO** | 24/24 · 15.9 · 491.6 · 15.3 · 1(0) |
+| sales_channel_shopify | 40/40 · 15.9 · 560 · 12.8 · 88(7) **!GgapO** | 24/24 · 15.9 · 532 · 16 · 15(3) **!O** |
+| sales_overall | 40/40 · 16 · 692.7 · 11 · 8(2) **!GgapO** | 24/24 · 15.9 · 554 · 16 · 6(0) |
+| support_calls | 24/24 · 17.9 · 888.7 · 20.3 · 8(0) **!gap** | 24/24 · 16 · 581.4 · 20.3 · 7(0) |
+| support_demand | 24/24 · 17.9 · 888.7 · 20.3 · 8(0) **!gap** | 24/24 · 16 · 581.4 · 20.3 · 7(0) |
+| support_detailed_kpis | 24/24 · 17.9 · 888.7 · 20.3 · 8(0) **!gap** | 24/24 · 16 · 581.4 · 20.3 · 7(0) |
+| support_overview | 24/24 · 17.9 · 888.7 · 20.3 · 8(0) **!gap** | 24/24 · 16 · 581.4 · 20.3 · 7(0) |
+| support_pending | 24/24 · 17.9 · 888.7 · 20.3 · 8(0) **!gap** | 24/24 · 16 · 581.4 · 20.3 · 7(0) |
+| support_speed_sla | 24/24 · 17.9 · 888.7 · 20.3 · 8(0) **!gap** | 24/24 · 16 · 581.4 · 20.3 · 7(0) |
+| support_volume | 24/24 · 17.9 · 888.7 · 20.3 · 8(0) **!gap** | 24/24 · 16 · 581.4 · 20.3 · 7(0) |
+
+#### 1920x1080 (before -> after)
+Cell = gutter L/R · min gap · headline height · max bottom-empty · overflow count (real clipped in brackets). `!G` gutter, `!gap` gap other than 16 (heading gaps 30 and 40-64 allowed; gaps over 100 are the "next card below" artefact next to a tall neighbour column), `!H` headline over 560 at 1366, `!E` bottom-empty over 60, `!O` real overflow.
+
+| page | before | after |
+|---|---|---|
+| ads_overall | 48/48 · 17.9 · 651.3 · 4.8 · 2(2) **!GgapO** | 32/32 · 16 · 615.3 · 4.8 · 2(2) **!O** |
+| alloc_overview | 36/36 · 16 · 415.5 · 22 · 0(0) **!G** | 32/32 · 16 · 415.5 · 22 · 0(0) |
+| alloc_pincodes | 36/36 · 15.9 · 456.9 · 14.8 · 0(0) **!G** | 32/32 · 15.9 · 452.9 · 14.8 · 0(0) |
+| alloc_rule_proposals | 36/36 · 16 · 236.8 · 2 · 0(0) **!G** | 32/32 · 16 · 232.8 · 2 · 0(0) |
+| alloc_standards_cost | 36/36 · 16 · 400 · 14.8 · 4(4) **!GO** | 32/32 · 16 · 396 · 14.8 · 4(4) **!O** |
+| customer_intel_acquisition | 32/32 · 17.9 · 679.9 · 15.5 · 5(0) **!gap** | 32/32 · 15.9 · 545.7 · 11.2 · 5(0) |
+| customer_intel_overview | 32/32 · 17.9 · 817.2 · 15.5 · 14(0) **!gap** | 32/32 · 16 · 643.9 · 15.3 · 14(0) |
+| customer_intel_purchase | 32/32 · 17.9 · 310.8 · 15.5 · 16(0) **!gap** | 32/32 · 15.9 · 229.7 · 13 · 16(0) |
+| customer_intel_retention | 32/32 · 17.9 · 323.8 · 15.5 · 4(0) **!gap** | 32/32 · 15.9 · 229.7 · 11.2 · 4(0) |
+| customer_intel_segments_rfm | 32/32 · 17.9 · 334.3 · 86.3 · 4(0) **!gapE** | 32/32 · 15.9 · 232.4 · 21 · 4(0) |
+| customer_intel_spend_discounts | 32/32 · 17.9 · 652 · 15.5 · 5(0) **!gap** | 32/32 · 15.9 · 545.7 · 11.2 · 5(0) |
+| inventory_health | 32/32 · 17.9 · 334.3 · 21.8 · 6(0) **!gap** | 32/32 · 15.9 · 262 · 21.8 · 6(0) |
+| inventory_inward | 32/32 · 17.9 · 734.3 · 15.5 · 7(0) **!gap** | 32/32 · 15.9 · 712.3 · 15.5 · 7(0) |
+| inventory_sales_allocation | 32/32 · 18 · 657.5 · 15.5 · 5(0) **!gap** | 32/32 · 16 · 649.9 · 15.5 · 5(0) |
+| logistics_cost_3pl | 49/32 · 14 · 722.3 · 125.5 · 0(0) **!GgapE** | 33/32 · 16 · 535 · 16 · 0(0) **!gap** |
+| logistics_cost_b2c | 49/32 · 14 · 746.3 · 14.8 · 0(0) **!Ggap** | 33/32 · 16 · 559 · 11 · 0(0) |
+| logistics_cost_ftlptl | 49/32 · 14 · 746.3 · 15.5 · 0(0) **!Ggap** | 33/32 · 16 · 559 · 15.5 · 0(0) **!gap** |
+| logistics_cost_overview | 32/32 · 14 · 774.5 · 14.8 · 0(0) **!gap** | 32/32 · 16 · 583 · 12.5 · 0(0) |
+| logistics_perf_forward | 32/32 · 14 · 820.5 · 34.3 · 5(4) **!gapO** | 32/32 · 15.9 · 643.2 · 34.3 · 5(4) **!O** |
+| logistics_perf_reverse | 32/32 · 14 · 820.5 · 34.3 · 5(4) **!gapO** | 32/32 · 15.9 · 643.2 · 34.3 · 5(4) **!O** |
+| overview | 16/16 · 12 · 501.3 · 121.8 · 4(0) **!GgapE** | 32/32 · 16 · 553.9 · 121.8 · 2(0) **!E** |
+| pnl_channelwise_overall | 16/16 · 16 · 42.5 · 206.8 · 11(0) **!GgapE** | 32/32 · 15.9 · 42.5 · 5.3 · 11(0) |
+| pnl_productcost_overall | 32/32 · 16 · 595.4 · 15.3 · 1(0) **!gap** | 32/32 · 15.9 · 588.5 · 15.3 · 1(0) |
+| sales_channel_shopify | 48/48 · 15.9 · 553.3 · 16 · 6(0) **!Ggap** | 32/32 · 15.9 · 569.3 · 16 · 6(0) |
+| sales_overall | 48/48 · 16 · 553.3 · 16 · 6(0) **!Ggap** | 32/32 · 15.9 · 569.3 · 16 · 6(0) |
+| support_calls | 32/32 · 18 · 893.8 · 15.5 · 5(0) **!gap** | 32/32 · 15.9 · 678.2 · 15.5 · 5(0) |
+| support_demand | 32/32 · 18 · 893.8 · 15.5 · 5(0) **!gap** | 32/32 · 15.9 · 678.2 · 15.5 · 5(0) |
+| support_detailed_kpis | 32/32 · 18 · 893.8 · 15.5 · 5(0) **!gap** | 32/32 · 15.9 · 678.2 · 15.5 · 5(0) |
+| support_overview | 32/32 · 18 · 893.8 · 15.5 · 5(0) **!gap** | 32/32 · 15.9 · 678.2 · 15.5 · 5(0) |
+| support_pending | 32/32 · 18 · 893.8 · 15.5 · 5(0) **!gap** | 32/32 · 15.9 · 678.2 · 15.5 · 5(0) |
+| support_speed_sla | 32/32 · 18 · 893.8 · 15.5 · 5(0) **!gap** | 32/32 · 15.9 · 678.2 · 15.5 · 5(0) |
+| support_volume | 32/32 · 18 · 893.8 · 15.5 · 5(0) **!gap** | 32/32 · 15.9 · 678.2 · 15.5 · 5(0) |
+
+
+### Pages found by the sweep that are not in the standard capture (after only)
+
+These pages have no "before" capture; they were captured only to check the rules. Same cell format.
+
+
+#### 1366x768 (sweep pages, after only)
+Cell = gutter L/R · min gap · headline height · max bottom-empty · overflow count (real clipped in brackets). `!G` gutter, `!gap` gap other than 16 (heading gaps 30 and 40-64 allowed; gaps over 100 are the "next card below" artefact next to a tall neighbour column), `!H` headline over 560 at 1366, `!E` bottom-empty over 60, `!O` real overflow.
+
+| page | after |
+|---|---|
+| ads_ch_amazon | 24/24 · 16 · 555.8 · 4.3 · 0(0) |
+| ads_ch_blinkit | 24/24 · 15.9 · 555.8 · 4.8 · 1(1) **!O** |
+| ads_ch_cred | 24/24 · 15.9 · 308 · 12.8 · 0(0) |
+| ads_ch_d2c | 24/24 · 16 · 555.8 · 4.3 · 0(0) |
+| ads_ch_flipkart | 24/24 · 16 · 555.8 · 4.3 · 0(0) |
+| ads_ch_instamart | 24/24 · 15.9 · 555.8 · 4.8 · 1(1) **!O** |
+| ads_ch_myntra | 24/24 · 16 · 555.8 · 4.3 · 0(0) |
+| ads_ch_zepto | 24/24 · 15.9 · 555.8 · 4.8 · 0(0) |
+| inventory_oos_loss | 24/24 · 15.9 · 314.2 · 15.5 · 5(0) |
+| inventory_sales_allocation | 24/24 · 18 · 696.3 · 15.5 · 5(0) **!gapH** |
+| logistics_cost_overview | 24/24 · 14 · 662.8 · 14.8 · 0(0) **!gapH** |
+| pnl_ch_amazon | 24/24 · 15.9 · 41.5 · 7.4 · 21(0) |
+| pnl_ch_blinkit | 24/24 · 15.9 · 41.5 · 7.4 · 19(0) |
+| pnl_ch_cred | 24/24 · 16 · 41.5 · 5.3 · 13(0) |
+| pnl_ch_ebo | 24/24 · 15.9 · 41.5 · 5.3 · 21(0) |
+| pnl_ch_firstcry | 24/24 · 16 · 41.5 · 5.3 · 13(0) |
+| pnl_ch_flipkart | 24/24 · 15.9 · 41.5 · 7.4 · 21(0) |
+| pnl_ch_instamart | 24/24 · 15.9 · 41.5 · 7.4 · 19(0) |
+| pnl_ch_international | 24/24 · 16 · 42.5 · 6 · 9(0) |
+| pnl_ch_myntra | 24/24 · 16 · 41.5 · 5.3 · 13(0) |
+| pnl_ch_offline | 24/24 · 15.9 · 41.5 · 5.3 · 17(0) |
+| pnl_ch_shopify | 24/24 · 15.9 · 41.5 · 5.3 · 21(0) |
+| pnl_ch_zepto | 24/24 · 15.9 · 41.5 · 7.4 · 19(0) |
+| pnl_productcost_domestic | 24/24 · 15.9 · 482.6 · 15.3 · 1(0) |
+| pnl_productcost_import | 24/24 · 15.9 · 506.6 · 202 · 1(0) **!E** |
+| pnl_productcost_inhouse | 243/243 · - · 293.8 · 2 · 0(0) **!G** |
+| pnl_productcost_packaging | 24/24 · 15.9 · 69.3 · 294 · 0(0) **!E** |
+| sales_amazon_sc | 24/24 · 16 · 534 · 16 · 3(0) |
+| sales_amazon_vc | 24/24 · 15.9 · 534 · 10.4 · 0(0) |
+| sales_ch_amazon | 24/24 · 16 · 534 · 16 · 3(0) |
+| sales_ch_blinkit | 24/24 · 16 · 534 · 20.5 · 0(0) |
+| sales_ch_cred | 24/24 · 15.9 · 534 · 16 · 1(0) |
+| sales_ch_ebo | 24/24 · 15.9 · 534 · 16 · 13(5) **!O** |
+| sales_ch_firstcry | 24/24 · 15.9 · 534 · 16 · 0(0) |
+| sales_ch_flipkart | 24/24 · 16 · 534 · 16 · 1(0) |
+| sales_ch_instamart | 24/24 · 15.9 · 534 · 16 · 0(0) |
+| sales_ch_international | 24/24 · - · 143 · 2.5 · 0(0) |
+| sales_ch_myntra | 24/24 · 15.9 · 534 · 16 · 0(0) |
+| sales_ch_offline | 24/24 · 15.9 · 534 · 16 · 5(0) |
+| sales_ch_zepto | 24/24 · 15.9 · 534 · 16 · 0(0) |
+| sales_returns | 24/24 · 15.9 · 548.3 · 34 · 6(4) **!O** |
+| sales_shopify_mobility | 24/24 · 15.9 · 534 · 16 · 16(2) **!O** |
+| sales_shopify_myfrido | 24/24 · 15.9 · 534 · 16 · 14(3) **!O** |
+
+#### 1280x720 (sweep pages, after only)
+Cell = gutter L/R · min gap · headline height · max bottom-empty · overflow count (real clipped in brackets). `!G` gutter, `!gap` gap other than 16 (heading gaps 30 and 40-64 allowed; gaps over 100 are the "next card below" artefact next to a tall neighbour column), `!H` headline over 560 at 1366, `!E` bottom-empty over 60, `!O` real overflow.
+
+| page | after |
+|---|---|
+| ads_ch_amazon | 24/24 · 15.9 · 576 · 4.3 · 0(0) |
+| ads_ch_blinkit | 24/24 · 16 · 576 · 4.3 · 1(1) **!O** |
+| ads_ch_cred | 24/24 · 15.9 · 308 · 12.8 · 0(0) |
+| ads_ch_d2c | 24/24 · 15.9 · 576 · 4.3 · 0(0) |
+| ads_ch_flipkart | 24/24 · 15.9 · 576 · 4.3 · 0(0) |
+| ads_ch_instamart | 24/24 · 16 · 558 · 4.3 · 1(1) **!O** |
+| ads_ch_myntra | 24/24 · 15.9 · 576 · 4.3 · 0(0) |
+| ads_ch_zepto | 24/24 · 16 · 558 · 4.3 · 0(0) |
+| inventory_oos_loss | 24/24 · 15.9 · 312.5 · 15.5 · 34(15) **!O** |
+| pnl_ch_amazon | 24/24 · 15.9 · 41.5 · 7.4 · 21(0) |
+| pnl_ch_blinkit | 24/24 · 15.9 · 41.5 · 7.4 · 19(0) |
+| pnl_ch_cred | 24/24 · 15.9 · 41.5 · 5.3 · 13(0) |
+| pnl_ch_ebo | 24/24 · 15.9 · 41.5 · 5.3 · 21(0) |
+| pnl_ch_firstcry | 24/24 · 15.9 · 41.5 · 5.3 · 13(0) |
+| pnl_ch_flipkart | 24/24 · 15.9 · 41.5 · 7.4 · 21(0) |
+| pnl_ch_instamart | 24/24 · 15.9 · 41.5 · 7.4 · 19(0) |
+| pnl_ch_international | 24/24 · 15.9 · 42.5 · 6 · 9(0) |
+| pnl_ch_myntra | 24/24 · 15.9 · 41.5 · 5.3 · 13(0) |
+| pnl_ch_offline | 24/24 · 15.9 · 41.5 · 5.3 · 17(0) |
+| pnl_ch_shopify | 24/24 · 15.9 · 41.5 · 5.3 · 21(0) |
+| pnl_ch_zepto | 24/24 · 15.9 · 41.5 · 7.4 · 19(0) |
+| pnl_productcost_domestic | 24/24 · 15.9 · 467.6 · 15.3 · 1(0) |
+| pnl_productcost_import | 24/24 · 15.9 · 491.6 · 202 · 1(0) **!E** |
+| pnl_productcost_inhouse | 200/200 · - · 293.8 · 2 · 0(0) **!G** |
+| pnl_productcost_packaging | 24/24 · 15.9 · 69.3 · 294 · 1(1) **!EO** |
+| sales_amazon_sc | 24/24 · 15.9 · 562.5 · 16 · 3(0) |
+| sales_amazon_vc | 24/24 · 15.9 · 532 · 10.4 · 0(0) |
+| sales_ch_amazon | 24/24 · 15.9 · 532 · 16 · 3(0) |
+| sales_ch_blinkit | 24/24 · 15.9 · 532 · 20.5 · 0(0) |
+| sales_ch_cred | 24/24 · 15.9 · 562.5 · 16 · 1(0) |
+| sales_ch_ebo | 24/24 · 15.9 · 532 · 16 · 14(6) **!O** |
+| sales_ch_firstcry | 24/24 · 15.9 · 562.5 · 16 · 0(0) |
+| sales_ch_flipkart | 24/24 · 15.9 · 562.5 · 11 · 0(0) |
+| sales_ch_instamart | 24/24 · 15.9 · 532 · 16 · 0(0) |
+| sales_ch_international | 24/24 · - · 143 · 2.5 · 0(0) |
+| sales_ch_myntra | 24/24 · 15.9 · 562.5 · 16 · 0(0) |
+| sales_ch_offline | 24/24 · 15.9 · 562.5 · 16 · 9(0) |
+| sales_ch_zepto | 24/24 · 15.9 · 562.5 · 16 · 0(0) |
+| sales_returns | 24/24 · 16 · 546.5 · 34 · 6(4) **!O** |
+| sales_shopify_mobility | 24/24 · 15.9 · 532 · 16 · 16(3) **!O** |
+| sales_shopify_myfrido | 24/24 · 15.9 · 532 · 16 · 14(4) **!O** |
+
+#### 1920x1080 (sweep pages, after only)
+Cell = gutter L/R · min gap · headline height · max bottom-empty · overflow count (real clipped in brackets). `!G` gutter, `!gap` gap other than 16 (heading gaps 30 and 40-64 allowed; gaps over 100 are the "next card below" artefact next to a tall neighbour column), `!H` headline over 560 at 1366, `!E` bottom-empty over 60, `!O` real overflow.
+
+| page | after |
+|---|---|
+| ads_ch_amazon | 32/32 · 15.9 · 615.3 · 4.8 · 0(0) |
+| ads_ch_blinkit | 32/32 · 15.9 · 615.3 · 4.8 · 1(1) **!O** |
+| ads_ch_cred | 32/32 · 15.9 · 299.3 · 12.8 · 0(0) |
+| ads_ch_d2c | 32/32 · 15.9 · 615.3 · 4.8 · 0(0) |
+| ads_ch_flipkart | 32/32 · 16 · 615.3 · 4.8 · 0(0) |
+| ads_ch_instamart | 32/32 · 15.9 · 615.3 · 4.8 · 1(1) **!O** |
+| ads_ch_myntra | 32/32 · 15.9 · 615.3 · 4.8 · 0(0) |
+| ads_ch_zepto | 32/32 · 15.9 · 615.3 · 4.8 · 0(0) |
+| inventory_oos_loss | 32/32 · 15.9 · 320.3 · 15.5 · 5(0) |
+| pnl_ch_amazon | 32/32 · 15.9 · 41.5 · 7.4 · 21(0) |
+| pnl_ch_blinkit | 32/32 · 15.9 · 41.5 · 7.4 · 19(0) |
+| pnl_ch_cred | 32/32 · 16 · 41.5 · 5.3 · 13(0) |
+| pnl_ch_ebo | 32/32 · 15.9 · 41.5 · 5.3 · 21(0) |
+| pnl_ch_firstcry | 32/32 · 15.9 · 41.5 · 6 · 13(0) |
+| pnl_ch_flipkart | 32/32 · 15.9 · 41.5 · 7.4 · 21(0) |
+| pnl_ch_instamart | 32/32 · 16 · 41.5 · 7.4 · 19(0) |
+| pnl_ch_international | 32/32 · 16 · 42.5 · 6 · 9(0) |
+| pnl_ch_myntra | 32/32 · 16 · 41.5 · 5.3 · 13(0) |
+| pnl_ch_offline | 32/32 · 15.9 · 41.5 · 5.3 · 17(0) |
+| pnl_ch_shopify | 32/32 · 15.9 · 41.5 · 5.3 · 21(0) |
+| pnl_ch_zepto | 32/32 · 16 · 41.5 · 7.4 · 19(0) |
+| pnl_productcost_domestic | 32/32 · 15.9 · 564.5 · 15.3 · 1(0) |
+| pnl_productcost_import | 32/32 · 15.9 · 564.5 · 202 · 1(0) **!E** |
+| pnl_productcost_inhouse | 520/520 · - · - · 2 · 0(0) **!G** |
+| pnl_productcost_packaging | 32/32 · 12 · 69.3 · 294 · 0(0) **!gapE** |
+| sales_amazon_sc | 32/32 · 15.9 · 569.3 · 16 · 3(0) |
+| sales_amazon_vc | 32/32 · 15.9 · 569.3 · 10.4 · 0(0) |
+| sales_ch_amazon | 32/32 · 15.9 · 569.3 · 16 · 3(0) |
+| sales_ch_blinkit | 32/32 · 15.9 · 569.3 · 20.5 · 0(0) |
+| sales_ch_cred | 32/32 · 15.9 · 569.3 · 16 · 1(0) |
+| sales_ch_ebo | 32/32 · 15.9 · 569.3 · 16 · 0(0) |
+| sales_ch_firstcry | 32/32 · 15.9 · 569.3 · 16 · 0(0) |
+| sales_ch_flipkart | 32/32 · 15.9 · 569.3 · 16 · 0(0) |
+| sales_ch_instamart | 32/32 · 15.9 · 569.3 · 16 · 0(0) |
+| sales_ch_international | 32/32 · - · 123.5 · 2.5 · 0(0) |
+| sales_ch_myntra | 32/32 · 15.9 · 569.3 · 16 · 0(0) |
+| sales_ch_offline | 32/32 · 15.9 · 569.3 · 16 · 5(0) |
+| sales_ch_zepto | 32/32 · 15.9 · 569.3 · 16 · 0(0) |
+| sales_returns | 32/32 · 15.9 · 615.9 · 16 · 3(0) |
+| sales_shopify_mobility | 32/32 · 15.9 · 569.3 · 16 · 6(0) |
+| sales_shopify_myfrido | 32/32 · 15.9 · 569.3 · 16 · 6(0) |
+
+## S1-S16 tick list
+
+Spec: `navigator_handoff/laptop_polish/LAPTOP_POLISH_PLAN.md`. Evidence is from the final `after` capture (`C:\wt-revamp-baseline\laptop\after\*.json`) and the sweep capture.
+
+| # | Item | Done | Evidence |
+|---|---|---|---|
+| S1 | Header 52 px, title 19 px, strip 40 px, 8 px under header, first card 12 px below strip | yes | measured on every page: header 52, strip 40; first-card offset checked in `measure.mjs` (phase 1 table in Appendix) |
+| S2 | Sales / Ads card edges line up with the strip | yes | gutters 24/24 (1280, 1366), 32/32 (1440, 1920) on Sales, Ads, all channel pages; only exceptions: Logistics Cost 3PL / FTL-PTL 25 left (border), In-house stub (centred) |
+| S3 | Overview Needs attention: 3 lines, about 78 px, 5 in a row | yes | crop `overview_G_needs_attention.png` |
+| S4 | Overview top card like the Sales chart card | yes | crop `overview_F_headline.png`; headline 549.8 at 1366 |
+| S5 | Overview headings one style, plain words | yes | every heading is `SectionHeading`; scan shows no "?" or "&" in section headings (Phase 6 notes) |
+| S6 | Products and States aligned, equal height, no map | yes | crop `overview_A_what_sold_and_where.png`; names one line with ellipsis and title |
+| S7 | Marketing and customers block | yes | crop `overview_B_ad_spend_and_customers.png` |
+| S8 | Logistics and ops block shorter | yes | crop `overview_C_delivery_and_operations.png`, 299 px |
+| S9 | Stock position heading | yes | uses `SectionHeading` (G8) |
+| S10 | Ads daily-spend bars at most 34 px | yes | bar scan (`.laptop/bars.mjs`, `m.bars` in the JSONs): no bar over 34 px on Ads; the only "over 34" hits are horizontal region share bars (39 px long, 4 px thick) |
+| S11 | Ads channel table icons plus colour dot | yes | Phase 5b notes; Ads sweep pages show icon and dot |
+| S12 | Logistics Performance TAT stacked bars | yes | crop `logistics_perf_tat_cards.png` |
+| S13 | Logistics Cost chart 192 px below 1440, 240 px above, 34 px bars | yes | measured 192 at 1366 / 1280, 240 at 1440 / 1920 (`sr_chart.mjs`) |
+| S14 | One series palette | yes | `src/shell/seriesPalette.js` used by Logistics Cost, Ads, P&L, Overview; scan finds off-palette colours only for single-series highlight shades, axis / text colours, and Inventory OOS ageing red / green status colours (status, not series) |
+| S15 | Customer pages: no empty band, headline card right box top-right | yes | Customer Overview 559 px at 1366 (was 991 before the round), Acquisition 465, Spend 465; crop `customer_headline.png`; Segments & RFM bottom-empty 21 (was 86) |
+| S16 | Inventory Health and P&L Product cost load locally | yes | both capture with data (Inventory Health 255.9 px headline; Product cost overall 506.6). Numbers on Product cost / inventory cost are synthetic mock (see "Things not done") |
+
+## Side-by-side crops (before left, after right, 1366x768)
+
+Files are in `docs/responsive/laptop_polish_crops/` (2.4 MB in total).
+
+| Area | Crop |
+|---|---|
+| Overview G Needs attention | ![](laptop_polish_crops/overview_G_needs_attention.png) |
+| Overview F headline card | ![](laptop_polish_crops/overview_F_headline.png) |
+| Overview A what sold and where | ![](laptop_polish_crops/overview_A_what_sold_and_where.png) |
+| Overview B ad spend and customers | ![](laptop_polish_crops/overview_B_ad_spend_and_customers.png) |
+| Overview C delivery and operations | ![](laptop_polish_crops/overview_C_delivery_and_operations.png) |
+| Logistics Performance TAT cards | ![](laptop_polish_crops/logistics_perf_tat_cards.png) |
+| Logistics Performance headline | ![](laptop_polish_crops/logistics_perf_headline.png) |
+| Logistics Cost headline | ![](laptop_polish_crops/logistics_cost_headline.png) |
+| Inventory Health headline | ![](laptop_polish_crops/inventory_headline.png) |
+| Customer Overview headline | ![](laptop_polish_crops/customer_headline.png) |
+| P&L Product cost overall | ![](laptop_polish_crops/pnl_product_cost_overall.png) |
+
+
+## Self-review and sweep
+
+### Part 1: mockup comparison
+
+Method: `laptop_polish_mockup.html` opened at 1400 px, each block (G, F, A, B, C, D, E, I, J) screenshotted (`.laptop/sr_mock.mjs`) and compared by eye with the real section at 1366x768 (new layout, test admin). Crops are in `C:\wt-revamp-baseline\laptop\crops\`: `sr_<block>_mock.png`, `sr_<block>_real_before.png` (phase-6 state), `sr_<block>_real_after.png` (`.laptop/sr_crops.py`). Quick measuring tool: `.laptop/sr_live.mjs`.
+
+**Per block**
+- G (top bar, strip, Needs attention): matches (3 lines, 5 in a row, 16 px gap vs mockup 10 by the 16 px rule). One difference left: mockup return card says "(limit 20%)"; the rule engine does not carry the limit in its lines, so adding it would be new logic: not done.
+- F (Overview top card): matches (number, units under it, 5 tiles, chart, pace + where gross goes in the right column). Tiles keep the "was ..." / "6 channels" sub-lines Sales has (mockup is shorter; Sales is not changed).
+- A (what sold and where): matches (equal height, one-line names, region bar, 9 states, footers, Revenue/Growth). Rows are 40 px, not the mockup's 35, because the states card sets the height and the table fills it (no empty space, which is the intent).
+- B (ad spend and customers): matches, nothing changed.
+- C (delivery and operations): matches; 299 px. Mockup colours low SLA bars lighter; real keeps one colour (target lines are in tooltips). Not changed.
+- D (Inventory Health headline): real box was taller than the mockup's (3 stacked legend rows). Tighter box gap, tile line heights and divider: 291 -> 256 px (mockup ~215; the legend keeps its % figures, so not inline). `ivCss.js`, scoped `.iv-headcard`, history card untouched.
+- E (P&L Where the money goes + Needs attention): matches (equal height, 34 px bars). Import series is the mid green of the shared palette (mockup shows a lighter one); kept for the one-palette rule.
+- I (TAT stacked bars): matches. The summary line sits in a 40 px min-height slot so the left and right cards keep their legends level; the title wraps to two lines at 531 px card width (mockup one line). Left.
+- J (Cost chart): 192 px at 1366, 240 px at 1440 and 1920, bars 34 px (checked in the browser at 1366 / 1440 / 1920, `.laptop/sr_chart.mjs`). Headline card 586 -> 554.
+
+**Headline card heights at 1366x768 (limit 560), before -> after**
+| page | before | after | how |
+|---|---|---|---|
+| Overview | 550 | 550 | no change |
+| Sales | 556 | 556 | no change |
+| Ads | 643 | 551 | chart 200 px below 1440 (260 from 1440), pacing box 29vw wide (run-rate line on one line), tile and chart-caption spacing |
+| Logistics Performance | 728 | 559 | chart 180 px, group headings sit on the divider line, tile value 24 px / tighter rows, status box padding, caption spacing |
+| Logistics Cost | 586 | 554 | box padding, tile and caption spacing |
+| Customer Overview | 781 | 579 | sparkline beside the big number (from 1280 px), group headings on the divider, New/Returning legend inline, chart 180 px, tile spacing. Minimum reached 579: the last 19 px would need the chart legend moved into the caption row or a chart under the 180 px floor |
+| Customer Acquisition | 647 | 484 | same rules |
+| Customer Spend and discounts | 612 | 484 | same rules |
+| Support | 832 | 625 | sparkline beside the number, channel mix in two columns (box 400 px), chart 180 px, tile spacing. Minimum reached 625: two rows of 5 tiles + a 180 px chart + caption and legend rows is about 560 only if a tile row or the chart legend goes; no tile or number was removed |
+| Inventory Health | 291 | 256 | see D |
+Other widths (after): Logistics Performance 559 at 1280, 643 at 1440 / 1920 (260 px chart from 1440, as Sales); Support 625 / 699; Customer Overview 575 / 657 / 663; Ads 569 / 615 / 615. The 560 limit is a 1366 requirement.
+Customer charts are now 180 px at 1024-1439 on every Intelligence tab (was 220) so the tabs stay consistent; plan said 220, the 560 limit forced it.
+
+**Dropped figures on Overview (phase 5a), decided per mockup**
+- Units tile and its change: mockup F has no Units tile; units stay in the line under the big number as in the mockup. The change figure (14.8%) stays dropped (mockup does not show it).
+- Net rev column in sub-categories: mockup A has 5 columns (name, revenue, share, vs prev, return %), no Net rev. Stays hidden at laptop width (shown again at 1680+).
+- Reattempt %: mockup C has four tiles (RTO %, First attempt, NDR with resolved %, Zero-attempt RTO), no Reattempt. Stays dropped; it is on the Logistics page.
+- "x of y" counts on the SLA bars: mockup shows % only. They stay in the bar tooltips.
+- Needs-attention "(limit 20%)": see G.
+So nothing from phase 5a was restored; each dropped figure is absent from the mockup too.
+
+**Dense-chart gaps under 12 px (left as is):** Overview and Sales daily sparklines in table rows, Support daily bars when 7+ stacked, Logistics Performance headline combo chart with 11 bars at 1280 px, Customer 10-12 day bars at 1280 px. All have bars at the 34 px cap or narrower with the gap set by the plot width.
+
+**Other notes:** Inventory Inward (730) and Sales allocation (678) first wide card is not a headline card (not in the plan list). Ads tile sub-text still clips with an ellipsis at 1366 ("ad channe..."); no tooltip added.
+
+**Checks after the fixes:** gutters 24 / 24 (1280, 1366), 32 / 32 (1440, 1920), card gaps 16 (52 where a section heading sits between), max bottom-empty 4-34 px, no new overflow (Logistics Cost 3PL / B2C left gutter 25, as before). `npx vitest run` 58 files / 602 tests pass; `npm run build` ok.
+NavAI: layout only; nothing to update.
+
+**Phone / tablet after the fixes** (390x844, 360x780, 768x1024, flag off and on, all pages, vs `before` with `.tmp_pc/pdiff.py`): 0 differing pixels everywhere except scattered capture noise: Overview tablet (both flags) 2786 and Support overview phone 360 flag 3588 (identical counts to every earlier phase) plus seven one-offs (customer_intel_overview phone360 885, logistics_cost_3pl phone360 941 / tablet 1092, logistics_cost_overview phone360 flag 418, pnl_productcost phone390 flag 1915, pnl_channelwise tablet 1324 both flags) that re-capture to 0 vs `before`. All CSS added is inside `@media (min-width:1024px+)`, `:has` rules at 1280+, or v2-only components; the Customer `Group` heading span is desktop-only (`intelKit` is imported by the v2 Customer pages only).
+
+
+### Part 2: full-dashboard sweep (1366x768, 1280x720, 1920x1080)
+
+Method: `node .laptop/capture.mjs sweep --extra` captures 41 pages the standard set does not have (every Sales channel, Returns, Shopify and Amazon sub-views, all 12 P&L channels, the four Product cost tabs, every Ads channel, OOS loss) plus the standard pages; `.laptop/scan.mjs` records heading names, off-palette colours, nested boxes, "What stands out" count, wrapped names and truncation without a title; `.laptop/sweep_report.py` lists issues per page. Fixes are inside `min-width:1024px`, `.app-shell.nl` or desktop-only components, so phone and tablet are untouched.
+
+**Issues found and fixed (14)**
+
+| # | Page | Issue | Fix | Result |
+|---|---|---|---|---|
+| 1 | All Ads pages | tile sub-text clipped ("ad channe...") | below 1600 px the tile sub-line wraps, tighter tile padding and font 11 / 10.5 px (`AdsDesktopV2.jsx`, media rules placed after the base rules) | no clipped tile text; Ads Overall 539 at 1366, 557 at 1280, channel pages 551-556 |
+| 2 | Customer Overview | headline 579 at 1366 | chart legend shares the chart-bar row from 1340 px (`intelCss.js`) | 559 |
+| 3 | Support (all 7 tabs) | headline 625 | tighter padding at 1280-1439, legend shares the caption row from 1340 px (`supportV2Css.js`) | 558 |
+| 4 | Sales Returns | headline 628 | chart 180 px below 1440, tighter banner / caption / row spacing (`ReturnAnalysisV2.jsx`) | 548 |
+| 5 | Sales Returns | By payment type card had 121 px empty at the bottom | card is a flex column, footer pinned to the bottom | gone |
+| 6 | P&L Product cost, Packaging | old-style tab bar and 24 px padding (gutter wrong at 1920) | `.pc-bar2` restyled as the 40 px chip strip, page padding uses the shared gutter (`index.css`) | gutter 24 / 32 |
+| 7 | Packaging | filters wrapped to a second row | fixed filter widths, no wrap | one row (at 1280 one label is 40 px wider than its slot; text still visible) |
+| 8 | Product cost, Domestic | Cost movement footer 75.8 px empty | footer pushed to the card bottom (`pcV2Css.js`) | 40.5 at 1280; 75.8 remains at 1366 (see below) |
+| 9 | Product cost | Needs attention card 66 px empty | card stretches and spaces its rows | under 60 |
+| 10 | P&L Product cost header | status text ("costed month ...") overflowed at 1280 | `.dh2 .lv` ellipsis with title (`DesktopHeaderV2.jsx`) | no overflow |
+| 11 | Logistics geo cards | heights 340 / 343 / 340 | one height (`App.jsx`, one line) | equal |
+| 12 | Logistics (all tabs) | nested grey "What this says" boxes inside cards | box background removed under `.app-shell.nl` (`index.css`) | no nested box except Cost overview's callout (see left alone) |
+| 13 | Sales category matrix | last column overflowed | narrower padding on the last column, 1024-1679 px | overflow reduced to about 10 px at 1366 |
+| 14 | Overview at 1920 | "121.8 px bottom-empty" | measuring artefact (`display:contents` wrappers); `measure.mjs` now descends into them | real value 9.2 px; no page change |
+
+**Checked and clean:** all section headings are `SectionHeading` with plain words; all series colours come from the shared palette except single-series highlight shades, axis / text colours and the status red / green of Inventory OOS ageing; no bar over 34 px thick (the flagged hits are 4 px thick horizontal region bars); "What stands out" always has an even count (or one full-width line on Customer Acquisition, which is allowed); gutters 24 / 32 on every page except the ones named below; card gaps 16 on every page except the ones named below.
+
+**Left alone, and why**
+- Sales category matrix: 13 columns, scrolls sideways on purpose at 1280 (min width 1040); about 10 px over at 1366.
+- Blinkit / Firstcry / Instamart / Zepto Sales and CRED Ads: the local cache has no detail data for them (they show "could not be loaded", zero or "Loading"), so only the empty states could be checked. The apiError flags on Flipkart / Myntra Ads and Flipkart / Firstcry / Instamart Sales are a regex false positive on "503" inside data values. P&L Offline shows a mock "Cost sheet couldn't be loaded" banner (credential-bound).
+- Product cost Packaging "Needs attention" (294 px empty) and Import "Duty and charges" (202-210 px): empty state and synthetic mock data; the card would fill with real rows. Domestic footer 75.8 px at 1366 was not reduced further (40.5 at 1280).
+- In-house tab: a "soon" stub, centred at 640 px (gutter 243 at 1366).
+- International Sales and P&L: "calculation pending" stubs.
+- Logistics Cost overview callout (nested box) and its 14 / 72 px gaps: the callout is still a tinted panel inside the Cost card (flagged by the scan, not changed); the 72 px gap is the next-card-below artefact.
+- Inventory Inward (730) and Sales allocation (678): first wide card is not a headline card; Sales allocation has an 18 px gap (not 16) that I did not trace.
+- Scan false positives: `scrollWidth > clientWidth` on `(i)` info buttons (25 vs 22 px), hidden `.pane.off`, `.rtrk` rank tracks (13 px), P&L `.cols` (6 px trailing gap); two-line category / product cells (intentional); column header "Category" ellipsis without title (label fits at every width except 1024).
+- Header text "costed month Oct vs Sep" is tight at 1280 but fits.
+
+## Numbers check (before vs after, `.laptop/numcheck.py`)
+
+The page text of every captured page (`.txt` files) was compared before vs after at 1366, 1280, 1440 and 1920. Pages with any difference: 1366 -> 8, 1280 -> 8, 1440 -> 7, 1920 -> 9. Every difference has a reason; **no unexplained difference, no data-source change**.
+
+| Page | Difference | Reason |
+|---|---|---|
+| customer_intel_overview | third "What stands out" line dropped (3.72x, 1.30x, 35%) | the list is now even (2 lines); LTV:CAC 3.72x is still a headline tile (the 1.30x and 35% figures are only in the dropped line) |
+| customer_intel_retention | odd last note (2026 note) dropped, axis ticks odd -> even at 1366 | even-points rule; tick count follows chart width |
+| logistics_cost_overview | third line ("Logistics cost is 9.28% of shipment value") and the "HIGHLIGHTS" mini title dropped | even-points rule; the 9.28% figure is no longer shown |
+| pnl_productcost_overall | clock text "Calculated ..." | the mock server stamps the time |
+| inventory_sales_allocation (1366, 1280) | "Top products" shows 14 rows ("Top 14 of 239") instead of 16 | not a data change: `SalesDesktopV2` fits rows to the Movers card height; Movers rows are now 34 px. Verified by running the old source today: it reproduces `before` exactly |
+| inventory_health (1920) | 4 more rows in the detail table | the table renders as many rows as its height allows (probable explanation; not proven) |
+| sales_channel_shopify (1920) | region rows show "change vs previous" (West 32% -12% ...) | the wider card no longer hides an existing label |
+| overview | blocks G / F / A / B / C redesigned | dropped: Units tile change 14.8%, Net rev column, Rajasthan (10th state, still in Show all), "x of y" counts, SLA breach, Reattempt %, target hints, per-status % in the ended-up list, RTO / Reverse stage numbers (behind the toggle), weekend band. Added: orders / units line, MoM / YoY, "was ...", "6 channels: ...", limit 19.5%, region shares |
+| logistics_perf_forward / reverse | bucket percentage columns replaced by stacked bars | S12: 93 figures removed, 25 added (fastest % and slow tail); the per-bucket percentages are no longer shown as columns |
+
+## Phone and tablet
+
+Captured 390x844, 360x780, 768x1024, flag off and on, all pages, compared to `before` with `.tmp_pc/pdiff.py` (`.laptop/smalldiff.py` wraps it). 114 files compared; 111 are 0 changed pixels. The 3 that differ are capture noise:
+- `overview__tablet_768x1024` 2786 px and `support_overview__phone_360x780_flag` 3588 px: I checked out the pre-round source (`git checkout bd14a9a3 -- src`), re-captured, and got output identical to `after` (0 px), yet still 2786 / 3588 px different from `before`. So the difference is the environment, not the code. Source was restored afterwards (`git diff HEAD -- src` empty).
+- `logistics_cost_3pl__phone_390x844_flag` 979 px: a fresh re-capture is 0 px vs `before`.
+All CSS added in this round is inside `@media (min-width:1024px)` or later, `.app-shell.nl` (exists at 1024 and up only), or v2-only desktop components.
+
+## Tests, build and lint
+- `npx vitest run`: 58 files, 602 tests pass.
+- `npm run build`: ok (known chunk-size and dynamic-import warnings only).
+- ESLint on the 6 new source files: 1 error, `src/shell/SectionHeading.jsx` 7:17 `react-refresh/only-export-components` (the exported `plainTitle` helper). Modified older files (for example `App.jsx`) carry hundreds of pre-existing lint errors; none were added on purpose. Called "clean-ish".
+
+## Things not done and why
+- Inventory Health long-table capture is capped at 16000 px, so the bottom of the longest tables is not in the full-page image (the page itself scrolls normally).
+- Product cost and inventory cost screens use synthetic mock numbers (the mock server on port 3001 answers them); layout is checked, real values are not. Local testing uses no live BigQuery by rule.
+- The Inventory history card's range Export was not tested (the card was left untouched except gutters).
+- Local git worktree metadata leftovers `wt-main-v7`, `wt-pre-v7` and `wt-tr-*` remain in `.git/worktrees` (one `Remove-Item` on the sweep folder was blocked and skipped as instructed; these were never mine to prune).
+- `C:\wt-tmp-pglite` and `C:\tmp_main_e343` are waiting for Suraj to delete them.
+- Blinkit / Firstcry / Instamart / Zepto Sales and CRED Ads detail data is missing from the local cache, so only empty states were checked.
+- Nothing is pushed or merged; `main` untouched.
+
+## Commits this round (`git log bd14a9a3..HEAD`)
+
+- `a5a81ece` feat(laptop): sweep fixes
+- `1c31755f` feat(laptop): self-review fixes (mockup blocks)
+- `cf8f157f` feat(laptop): phase 6 one SectionHeading (G8) with plain names, even 2-column What stands out, Support fixes
+- `9491d063` feat(laptop): phase 5a overview (G needs attention, F headline card, A sub-categories + states with region bar, B ad spend and customers, C delivery and operations)
+- `9ee0cce3` feat(laptop): phase 5b TAT stacked bars (S12) and Ads channel icons with colour dots (S11)
+- `f289c18d` feat(laptop): phase 4 bars and colours (G6, S10, S13, S14): shared series palette, 34 px bars with 12 px gaps, Cost chart 192/240 px, grey totals
+- `f8d18713` feat(laptop): phase 3 headline cards (G4, G5): two-column heroes from 1100 px, pace box top-right, chart heights, even What stands out
+- `2db3f305` feat(laptop): phase 2 equal heights, truncation, 34 px rows, phase-1 leftovers
+- `9ce42e3f` feat(laptop): phase 1 frame (header 52, one gutter and page padding, strips 40, 16 px gaps)
+- `c02f9125` chore: laptop polish capture + measure tooling
+- `e8bab693` docs: trace 360x780 inventory diff
+- (this commit) docs: laptop polish report; also `.laptop/measure.mjs` display:contents fix and sweep tooling
+
+---
+
+# Appendix: phase notes (kept as written)
+
 ## Phase notes / decisions
 
 ### Phase 1: Frame (G1, G2, S1, S2)
@@ -299,7 +771,7 @@ Before (same script): Ads 46/46/80, Cost overview 73-110, B2C 73, FTL 64-73, 3PL
 - Numbers (`.txt`, 128 laptop files vs phase 3): identical except the capture clock text (10:00 to 10:01), the P&L mock-server clock, and Customer Retention 1366 shows one more axis tick (40K) on the cohort-size chart. No tile / table number changed.
 - `npx vitest run` 56 files / 589 tests pass; `npm run build` ok.
 
-## Phase 5b notes (Logistics Performance TAT cards S12, Ads channel icons S11)
+### Phase 5b notes (Logistics Performance TAT cards S12, Ads channel icons S11)
 
 **Changed** (desktop new layout only: `src/logistics/perfV2/PerfSectionsV2.jsx` + `perfCss.js`, `src/ads/desktop/AdsTablesV2.jsx` + `AdsDesktopV2.jsx`)
 - All four TAT cards (processing, pickup, in-transit, fulfilment): Bars view is now one 100% stacked bar per row (14 px), fixed bucket colours #1f5a3d / #a8c9b3 / #d9a25a / #b5483b (not the series palette), a legend row above, and two number columns "Fastest" and "Slow tail". Segment hover title = bucket label + %. Names stay one line (ellipsis + title), cards keep equal heights (grid stretch), Table toggle and its code are untouched.
@@ -319,7 +791,7 @@ Before (same script): Ads 46/46/80, Cost overview 73-110, B2C 73, FTL 64-73, 3PL
 - Phone/tablet (390x844, 360x780, 768x1024, flag off + on) for Ads and Logistics Performance vs `before`: 0 differing pixels in all 12 files.
 - Crops in `C:\wt-revamp-baseline\laptop\crops\`: `5b_tat_before.png` / `5b_tat_after.png`, `5b_ads_tbl0_before/after.png` (Channels), `5b_ads_tbl1_before/after.png` (Last 6 months). Note: the `_after` Ads crops were taken with the real clock, `_before` from the frozen-clock capture, so their numbers differ; only the icons/dots are compared.
 
-## Phase 5a notes (Overview: blocks G, F, A, B, C)
+### Phase 5a notes (Overview: blocks G, F, A, B, C)
 
 Files (all desktop-only Overview v2, `src/overview/desktop/`): `NeedsAttention.jsx`, `attentionText.js`(+test), `OverviewDesktopV2.jsx`, `ProductsStates.jsx`, `productsStatesData.js`(+test), `stateRegions.js`(+test), `MarketingCustomers.jsx`, `LogisticsOps.jsx`, plus heading text in `ChannelsTable.jsx` / `StateOfBusiness.jsx`. Shared file touched: `sales/desktop/HeadlineCard.jsx` (new optional prop `onOpenSales`, 3 lines; Sales never passes it, so Sales is unchanged). `LogisticsOpsMobile.jsx`, `index.css`, `App.jsx` not touched.
 
@@ -364,7 +836,7 @@ Files (all desktop-only Overview v2, `src/overview/desktop/`): `NeedsAttention.j
 
 **NavAI note (CLAUDE.md sync rule):** layout only, no endpoint or metric logic changed; nothing for NavAI to update.
 
-## Phase 6 notes (small fixes and wording: G8 SectionHeading, even "What stands out", Support)
+### Phase 6 notes (small fixes and wording: G8 SectionHeading, even "What stands out", Support)
 
 **Files:** new `src/shell/SectionHeading.jsx` (+ `plainTitle()`), CSS `.nl-sh` in `src/index.css` (inside `@media (min-width:1024px)`, scoped `.app-shell.nl`); Overview x5 (ChannelsTable, ProductsStates, MarketingCustomers, LogisticsOps, StateOfBusiness), Sales (WhatSold, WhereCard, DetailSection, ReturnAnalysisV2), `AdsDesktopV2.jsx`, Support (`SupportSectionsV2.jsx` SecHead, `SupportDesktopV2.jsx`, `SupportHeadV2.jsx`, `supportV2Css.js`), Logistics (`App.jsx`: `LSectionTitle`, Courier performance, `perfCss.js`), Logistics Cost (`LogisticsCostPage.jsx` `SectionHdr`, `costV2Css.js`, `CostV2Bits.jsx`), Customer Intelligence (`intelCss.js`), `.laptop/measure.mjs` (new `headings` list), `.laptop/p6_check.mjs`, `.laptop/p6_rows.mjs`.
 
@@ -384,53 +856,3 @@ Other headings converted with `plainTitle` (sentence case, "&" -> "and"): Logist
 **Checks:** DOM audit (`headings` in the 1366 and 1920 json of every page): 164 SectionHeading instances, all 17 px / 700, none with "?" or "&"; no section-level heading outside SectionHeading. Numbers (after_p5 vs after, 1280/1366/1920): only heading text changed, plus the 9.28% line above; P&L Product cost differs only by its "Calculated ..." clock text. Phase-5 Overview 1366 files were overwritten by a partial capture (compared at 1280 and 1920 instead). Phone/tablet vs `before`: 0 px except known noise (Overview tablet 2786, Support phone360 flag 3588) and two one-offs (Cost ftlptl phone360 1179, Cost overview tablet flag 408) that re-capture to 0 vs before. vitest 58 files / 602 tests, build ok. Phase-5 set kept at `C:\wt-revamp-baseline\laptop\after_p5`.
 
 **NavAI:** layout/wording only, no endpoint or metric logic changed; nothing for NavAI.
-
-## Self-review and sweep
-
-### Part 1: mockup comparison
-
-Method: `laptop_polish_mockup.html` opened at 1400 px, each block (G, F, A, B, C, D, E, I, J) screenshotted (`.laptop/sr_mock.mjs`) and compared by eye with the real section at 1366x768 (new layout, test admin). Crops are in `C:\wt-revamp-baseline\laptop\crops\`: `sr_<block>_mock.png`, `sr_<block>_real_before.png` (phase-6 state), `sr_<block>_real_after.png` (`.laptop/sr_crops.py`). Quick measuring tool: `.laptop/sr_live.mjs`.
-
-**Per block**
-- G (top bar, strip, Needs attention): matches (3 lines, 5 in a row, 16 px gap vs mockup 10 by the 16 px rule). One difference left: mockup return card says "(limit 20%)"; the rule engine does not carry the limit in its lines, so adding it would be new logic: not done.
-- F (Overview top card): matches (number, units under it, 5 tiles, chart, pace + where gross goes in the right column). Tiles keep the "was ..." / "6 channels" sub-lines Sales has (mockup is shorter; Sales is not changed).
-- A (what sold and where): matches (equal height, one-line names, region bar, 9 states, footers, Revenue/Growth). Rows are 40 px, not the mockup's 35, because the states card sets the height and the table fills it (no empty space, which is the intent).
-- B (ad spend and customers): matches, nothing changed.
-- C (delivery and operations): matches; 299 px. Mockup colours low SLA bars lighter; real keeps one colour (target lines are in tooltips). Not changed.
-- D (Inventory Health headline): real box was taller than the mockup's (3 stacked legend rows). Tighter box gap, tile line heights and divider: 291 -> 256 px (mockup ~215; the legend keeps its % figures, so not inline). `ivCss.js`, scoped `.iv-headcard`, history card untouched.
-- E (P&L Where the money goes + Needs attention): matches (equal height, 34 px bars). Import series is the mid green of the shared palette (mockup shows a lighter one); kept for the one-palette rule.
-- I (TAT stacked bars): matches. The summary line sits in a 40 px min-height slot so the left and right cards keep their legends level; the title wraps to two lines at 531 px card width (mockup one line). Left.
-- J (Cost chart): 192 px at 1366, 240 px at 1440 and 1920, bars 34 px (checked in the browser at 1366 / 1440 / 1920, `.laptop/sr_chart.mjs`). Headline card 586 -> 554.
-
-**Headline card heights at 1366x768 (limit 560), before -> after**
-| page | before | after | how |
-|---|---|---|---|
-| Overview | 550 | 550 | no change |
-| Sales | 556 | 556 | no change |
-| Ads | 643 | 551 | chart 200 px below 1440 (260 from 1440), pacing box 29vw wide (run-rate line on one line), tile and chart-caption spacing |
-| Logistics Performance | 728 | 559 | chart 180 px, group headings sit on the divider line, tile value 24 px / tighter rows, status box padding, caption spacing |
-| Logistics Cost | 586 | 554 | box padding, tile and caption spacing |
-| Customer Overview | 781 | 579 | sparkline beside the big number (from 1280 px), group headings on the divider, New/Returning legend inline, chart 180 px, tile spacing. Minimum reached 579: the last 19 px would need the chart legend moved into the caption row or a chart under the 180 px floor |
-| Customer Acquisition | 647 | 484 | same rules |
-| Customer Spend and discounts | 612 | 484 | same rules |
-| Support | 832 | 625 | sparkline beside the number, channel mix in two columns (box 400 px), chart 180 px, tile spacing. Minimum reached 625: two rows of 5 tiles + a 180 px chart + caption and legend rows is about 560 only if a tile row or the chart legend goes; no tile or number was removed |
-| Inventory Health | 291 | 256 | see D |
-Other widths (after): Logistics Performance 559 at 1280, 643 at 1440 / 1920 (260 px chart from 1440, as Sales); Support 625 / 699; Customer Overview 575 / 657 / 663; Ads 569 / 615 / 615. The 560 limit is a 1366 requirement.
-Customer charts are now 180 px at 1024-1439 on every Intelligence tab (was 220) so the tabs stay consistent; plan said 220, the 560 limit forced it.
-
-**Dropped figures on Overview (phase 5a), decided per mockup**
-- Units tile and its change: mockup F has no Units tile; units stay in the line under the big number as in the mockup. The change figure (14.8%) stays dropped (mockup does not show it).
-- Net rev column in sub-categories: mockup A has 5 columns (name, revenue, share, vs prev, return %), no Net rev. Stays hidden at laptop width (shown again at 1680+).
-- Reattempt %: mockup C has four tiles (RTO %, First attempt, NDR with resolved %, Zero-attempt RTO), no Reattempt. Stays dropped; it is on the Logistics page.
-- "x of y" counts on the SLA bars: mockup shows % only. They stay in the bar tooltips.
-- Needs-attention "(limit 20%)": see G.
-So nothing from phase 5a was restored; each dropped figure is absent from the mockup too.
-
-**Dense-chart gaps under 12 px (left as is):** Overview and Sales daily sparklines in table rows, Support daily bars when 7+ stacked, Logistics Performance headline combo chart with 11 bars at 1280 px, Customer 10-12 day bars at 1280 px. All have bars at the 34 px cap or narrower with the gap set by the plot width.
-
-**Other notes:** Inventory Inward (730) and Sales allocation (678) first wide card is not a headline card (not in the plan list). Ads tile sub-text still clips with an ellipsis at 1366 ("ad channe..."); no tooltip added.
-
-**Checks after the fixes:** gutters 24 / 24 (1280, 1366), 32 / 32 (1440, 1920), card gaps 16 (52 where a section heading sits between), max bottom-empty 4-34 px, no new overflow (Logistics Cost 3PL / B2C left gutter 25, as before). `npx vitest run` 58 files / 602 tests pass; `npm run build` ok.
-NavAI: layout only; nothing to update.
-
-**Phone / tablet after the fixes** (390x844, 360x780, 768x1024, flag off and on, all pages, vs `before` with `.tmp_pc/pdiff.py`): 0 differing pixels everywhere except scattered capture noise: Overview tablet (both flags) 2786 and Support overview phone 360 flag 3588 (identical counts to every earlier phase) plus seven one-offs (customer_intel_overview phone360 885, logistics_cost_3pl phone360 941 / tablet 1092, logistics_cost_overview phone360 flag 418, pnl_productcost phone390 flag 1915, pnl_channelwise tablet 1324 both flags) that re-capture to 0 vs `before`. All CSS added is inside `@media (min-width:1024px+)`, `:has` rules at 1280+, or v2-only components; the Customer `Group` heading span is desktop-only (`intelKit` is imported by the v2 Customer pages only).

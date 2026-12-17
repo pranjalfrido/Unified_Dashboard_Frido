@@ -47,6 +47,8 @@ export function measureInPage() {
   const contentBottom = (el, depth = 0) => {
     let m = -Infinity
     for (const c of el.children) {
+      // display:contents wrappers (grid rows in a list) have no box of their own: measure their children
+      if (getComputedStyle(c).display === 'contents') { m = Math.max(m, contentBottom(c, depth + 1)); continue }
       if (!vis(c)) continue
       const s = getComputedStyle(c); if (s.position === 'fixed') continue
       const r = c.getBoundingClientRect()

@@ -1,7 +1,7 @@
 # python .laptop/crop_pair.py <name> <page> <size> <b_y0> <b_y1> <a_y0> <a_y1> [x0=240] -> docs/responsive/laptop_polish_crops/<name>.png  (before left, after right, downscaled)
 import sys,os
 from PIL import Image,ImageDraw
-name,page,size=sys.argv[1:4]; by0,by1,ay0,ay1=[int(v) for v in sys.argv[4:8]]; x0=int(sys.argv[8]) if len(sys.argv)>8 else 240
+name,page,size=sys.argv[1:4]; by0,by1,ay0,ay1=[int(v) for v in sys.argv[4:8]]; x0=int(sys.argv[8]) if len(sys.argv)>8 and sys.argv[8].isdigit() else 240
 R='C:/wt-revamp-baseline/laptop'
 b=Image.open(f'{R}/before/{page}__{size}.png'); a=Image.open(f'{R}/after/{page}__{size}.png')
 def cr(im,y0,y1): return im.crop((x0,max(0,y0),im.width,min(im.height,y1)))
