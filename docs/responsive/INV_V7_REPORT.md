@@ -69,3 +69,15 @@
 2. Until the v7.5 history card lands, the new layout shows main's own history section (old styling) — fine as a stop-gap?
 3. NavAI: no endpoint or metric logic changed in this step (history card re-uses main's history API and maths), so no NavAI update or redeploy is needed.
 4. Please check the 3-sheet range Export on a preview with real data (see "Left out").
+
+## Trace of the 360x780 Inventory phone difference (17 Dec)
+Question: the earlier phone check showed about 480 scattered differing pixels at 360x780 between clean `origin/main` `e478d204` and our branch. Which element?
+
+Method: temporary detached worktrees of `e478d204` (main) and `bd94b06e` (pre-merge), each served by its own Vite (same config, local test login, no API, Supabase blocked). Inventory Health captured full page at 360x780 (touch/mobile, fake clock 12 Dec 2026 10:00 IST, animations off), twice each, plus current HEAD. All three trees carry the same `public/inv-data.json` (identical checksum).
+
+Result:
+- main vs main (2 runs): 0 pixels. HEAD vs HEAD (2 runs): 0 pixels. Captures are deterministic.
+- main `e478d204` vs HEAD: same size (360 x 2844) and **0 differing pixels**. Same result with the API routes answered by the local read-only server.
+- Pre-merge `bd94b06e` is 2695 px tall against 2844 px for main and HEAD. That is only because it does not yet contain main's later phone changes, so it is not a valid reference for this question.
+- Conclusion: no element in our branch changes the phone Inventory page. The ~480 pixels seen earlier were not reproduced with identical data and a fixed clock; the likely cause was the earlier comparison using different data or timing between the two trees (hourly cache file / live clock), which gives chart anti-aliasing noise. Nothing to fix; no phone/tablet file changed.
+- The temporary worktrees were removed (junctions first). Git refused to delete the `.git/worktrees/wt-tr-*` metadata folders (permission denied, same as for older worktrees); harmless, `git worktree prune` can clear them later.
