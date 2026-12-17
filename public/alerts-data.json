@@ -1,54 +1,54 @@
 {
-  "generatedAt": "2026-12-17T02:22:01.476Z",
+  "generatedAt": "2026-12-17T03:22:36.323Z",
   "logistics": {
     "windowStart": "2026-11-26",
     "windowEnd": "2026-12-02",
     "rangeLabel": "Orders 26–2 Dec",
     "total": 80119,
-    "delivered": 65503,
-    "rto": 6895,
-    "deliveryPct": 81.76,
-    "rtoPct": 8.61,
-    "slaBreachPct": 31.86,
+    "delivered": 65560,
+    "rto": 7102,
+    "deliveryPct": 81.83,
+    "rtoPct": 8.86,
+    "slaBreachPct": 31.92,
     "slaBreachAvailable": true
   },
   "returns": {
     "windowStart": "2026-11-27",
     "windowEnd": "2026-12-03",
     "rangeLabel": "Orders 27–3 Dec",
-    "gross": 120167807.11000101,
-    "cancelPct": 5.21,
-    "rtoPct": 7.53,
-    "cirPct": 6.79,
-    "exchangePct": 6.65,
-    "totalReturnPct": 19.54
+    "gross": 120167807.11000106,
+    "cancelPct": 5.28,
+    "rtoPct": 7.95,
+    "cirPct": 6.84,
+    "exchangePct": 6.68,
+    "totalReturnPct": 20.07
   },
   "zeroOrders": {
     "date": "2026-12-16",
     "ordersByChannel": {
       "Shopify": {
-        "date": "2026-12-16",
-        "orders": 318
+        "date": "2026-12-17",
+        "orders": 271
       },
       "Amazon": {
-        "date": "2026-12-16",
-        "orders": 203
+        "date": "2026-12-17",
+        "orders": 227
       },
       "Blinkit": {
-        "date": "2026-12-15",
+        "date": "2026-12-16",
         "orders": 274
       },
       "Zepto": {
-        "date": "2026-12-16",
-        "orders": 5
+        "date": "2026-12-17",
+        "orders": 1
       },
       "Instamart": {
-        "date": "2026-12-15",
-        "orders": 46
+        "date": "2026-12-16",
+        "orders": 48
       },
       "Myntra": {
-        "date": "2026-12-14",
-        "orders": 237
+        "date": "2026-12-15",
+        "orders": 258
       }
     },
     "zeroChannels": []
@@ -57,9 +57,9 @@
     "windowStart": "2026-11-27",
     "windowEnd": "2026-12-03",
     "rangeLabel": "Orders 27–3 Dec",
-    "netRevenue": 86062021,
-    "cogsPct": 40.74,
-    "sndPct": 20.05,
-    "cm1Pct": 39.21
+    "netRevenue": 85499016,
+    "cogsPct": 40.73,
+    "sndPct": 20.23,
+    "cm1Pct": 39.04
   }
 }
