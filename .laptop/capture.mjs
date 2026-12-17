@@ -6,10 +6,12 @@
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 import { measurePage, pageText, OUT_ROOT } from './measure.mjs'
+import { barsInPage, scanInPage } from './scan.mjs'
+const PALETTE = ['#1f5a3d', '#5e9a78', '#c8a96a', '#6b7c86', '#a8c9b3', '#8c7651', '#d8c9a0', '#e3e8e5']
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d }
 const SET = process.argv[2]
-if (!['before', 'after'].includes(SET)) { console.error('first argument must be before or after'); process.exit(1) }
+if (!['before', 'after', 'sweep'].includes(SET)) { console.error('first argument must be before or after'); process.exit(1) }
 const PORT = arg('port', '5240'), MOCK = arg('mock-port', '3001'), WORKERS = +arg('workers', '4'), ONLY = arg('only', 'all')
 const OUT = `${OUT_ROOT}/${SET}`; fs.mkdirSync(OUT, { recursive: true })
 const FLAG_KEY = 'nav.newLayout.00000000-0000-4000-8000-0000000000a1'
@@ -32,12 +34,27 @@ const GROUPS = [
   { route: 'customer-support', items: [['support_overview', null], ['support_volume', 'Volume'], ['support_speed_sla', 'Speed & SLA'], ['support_calls', 'Calls'], ['support_demand', 'Demand'], ['support_pending', 'Pending'], ['support_detailed_kpis', 'Detailed KPIs']] },
   { route: 'logistics/courier_allocation', items: [['alloc_overview', null], ['alloc_rule_proposals', 'Rule proposals'], ['alloc_pincodes', 'Pincodes'], ['alloc_standards_cost', 'Standards & cost']] },
 ]
+// --extra: the sweep pages that have no mockup / were not in STEP 0 (every Sales / P&L / Ads channel, Returns, Product cost sub-tabs, OOS loss)
+const CH = ['ebo', 'amazon', 'flipkart', 'blinkit', 'cred', 'firstcry', 'instamart', 'zepto', 'myntra', 'international', 'offline']
+const EXTRA = [
+  ...CH.map(c => ({ route: `sales/${c}`, items: [[`sales_ch_${c}`, null]] })),
+  { route: 'sales/shopify/return_analysis', items: [['sales_returns', null]] },
+  { route: 'sales/shopify/myfrido', items: [['sales_shopify_myfrido', null]] },
+  { route: 'sales/shopify/mobility', items: [['sales_shopify_mobility', null]] },
+  { route: 'sales/amazon/seller_central', items: [['sales_amazon_sc', null]] },
+  { route: 'sales/amazon/vendor_central', items: [['sales_amazon_vc', null]] },
+  ...['shopify', ...CH].map(c => ({ route: `pnl/${c}`, items: [[`pnl_ch_${c}`, null]] })),
+  ...['domestic', 'import', 'inhouse', 'packaging'].map(c => ({ route: `pnl/product-cost/${c}`, items: [[`pnl_productcost_${c}`, null]] })),
+  ...['D2C', 'Amazon', 'Flipkart', 'Myntra', 'Blinkit', 'Zepto', 'Instamart', 'CRED'].map(c => ({ route: `ads/${c}`, items: [[`ads_ch_${c.toLowerCase()}`, null]] })),
+  { route: 'inventory/inventory_health', items: [['inventory_oos_loss', 'btn:Open out-of-stock loss']] },
+]
 const LAPTOP = ['1280x720', '1366x768', '1440x900', '1920x1080']
 const SMALL = [['phone', '390x844'], ['phone', '360x780'], ['tablet', '768x1024']]
 let variants = []
 const vpArg = arg('vps', null)
 if (ONLY !== 'small') for (const v of LAPTOP) if (!vpArg || vpArg.split(',').includes(v)) variants.push({ kind: 'laptop', size: v, flag: true, tag: v })
 if (ONLY !== 'laptop') for (const [k, v] of SMALL) for (const flag of [false, true]) if (!vpArg || vpArg.split(',').includes(v)) variants.push({ kind: 'small', size: v, flag, tag: `${k}_${v}${flag ? '_flag' : ''}` })
+const EXTRA_ON = process.argv.includes('--extra')
 const pageFilter = arg('pages', null)?.split(',')
 
 const pause = ms => new Promise(r => setTimeout(r, ms))
@@ -47,7 +64,9 @@ async function settle(page, minMs = 3000, maxMs = 70000) {
     await pause(1500)
     const s = await page.evaluate(() => document.body.innerText.length + '|' + document.querySelectorAll('svg').length + '|' + document.querySelectorAll('img').length)
     same = s === last ? same + 1 : 0; last = s
-    if (same >= 3 && Date.now() - t0 >= minMs) break
+    // still loading = the splash logo (tiny page text) or a visible "Loading" line: keep waiting (up to maxMs)
+    const busy = await page.evaluate(() => document.body.innerText.length < 400 || /Loading (the|…|\.\.\.)|Loading…/.test(document.body.innerText))
+    if (same >= 3 && Date.now() - t0 >= minMs && (!busy || Date.now() - t0 > 30000)) break
   }
   await page.mouse.move(1, 1)
   await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r }))); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))) })
@@ -91,7 +110,7 @@ async function runVariant(browser, v, log) {
   const page = await ctx.newPage()
   const errs = []; page.on('pageerror', e => errs.push(String(e.message).slice(0, 160)))
   await page.clock.install({ time: CLOCK })
-  for (const g of GROUPS) {
+  for (const g of (EXTRA_ON ? EXTRA : GROUPS)) {
     const items = g.items.filter(([id]) => !pageFilter || pageFilter.includes(id))
     if (!items.length) continue
     curRoute = g.route
@@ -103,13 +122,14 @@ async function runVariant(browser, v, log) {
       const base = `${OUT}/${id}__${small ? v.tag.replace(/^(phone|tablet)_/, '$1_') : v.size}`
       try {
         if (tab) {
-          const t = page.getByRole('tab', { name: tab, exact: true }).first()
+          const t = tab.startsWith('btn:') ? page.getByRole('button', { name: tab.slice(4) }).first() : page.getByRole('tab', { name: tab, exact: true }).first()
           if (!(await t.count())) { log(`${v.tag} ${id} skipped (no tab "${tab}" in this layout)`); continue }
           await t.click({ timeout: 8000 }); await settle(page, 2500)
         }
         await freeze(page)
         if (!small) {
           const m = await measurePage(page); m.page = id; m.route = g.route; m.tab = tab; m.pageErrors = errs.slice(-3)
+          try { m.bars = await page.evaluate(barsInPage); m.scan = await page.evaluate(scanInPage, PALETTE) } catch (e) { m.scanError = String(e.message).slice(0, 120) }
           fs.writeFileSync(base + '.json', JSON.stringify(m, null, 1))
           fs.writeFileSync(base + '.txt', await pageText(page))
           const full = Math.min(16000, Math.max(H, Math.ceil(m.root.top + m.root.scrollHeight)))

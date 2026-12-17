@@ -8,7 +8,7 @@ const CSS = `
 .dh2{display:flex;align-items:center;gap:12px;height:52px;padding:0 var(--gut);background:#fff;border-bottom:1px solid #e6ebe8;flex:none;font-variant-numeric:tabular-nums;position:relative;z-index:30}
 .dh2 .tt{display:flex;align-items:baseline;gap:12px;min-width:0;white-space:nowrap}
 .dh2 h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em;color:#18221d}
-.dh2 .lv{font-size:12px;color:#76807b;display:inline-flex;align-items:center;gap:6px}.dh2 .lv i{width:7px;height:7px;border-radius:50%;background:#1f8a4c;display:inline-block}.dh2 .lv.old i{background:#d99a1c}
+.dh2 .lv{font-size:12px;color:#76807b;display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dh2 .lv i{width:7px;height:7px;border-radius:50%;background:#1f8a4c;display:inline-block;margin-right:6px;vertical-align:1px}.dh2 .lv.old i{background:#d99a1c}
 .dh2 .sp{flex:1;min-width:8px}
 .dh2 .crumb{font-size:14px;font-weight:500;color:#76807b}.dh2 .crumb::after{content:' ›'}
 .dh2 .dctl{display:flex;align-items:stretch;height:40px;border:1px solid #d6e3db;border-radius:12px;background:#fff;overflow:visible}

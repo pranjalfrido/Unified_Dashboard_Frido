@@ -31,6 +31,7 @@ const CSS = `
 .av2 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:14px;border-top:1px solid var(--ln);padding-top:12px}
 .av2 .kpi{padding:0 18px;border-left:1px solid var(--ln);min-width:0;background:none;border-top:0;border-right:0;border-bottom:0;text-align:left;font:inherit;color:inherit;display:block}
 .av2 .kpi:first-child{border-left:0;padding-left:2px}
+@media (min-width:1181px) and (max-width:1599px){.av2 .kpi{padding:0 9px}.av2 .kpi:first-child{padding-left:2px}.av2 .ks{gap:4px}}
 .av2 .kpi[role=button]{cursor:pointer;border-radius:0}.av2 .kpi[role=button]:hover .kv{color:#1f5a3d}
 .av2 .kpi[aria-pressed=true] .kl{color:#1f5a3d}.av2 .kpi[aria-pressed=true] .kv{text-decoration:underline;text-decoration-color:#1f5a3d;text-decoration-thickness:2px;text-underline-offset:5px}
 .av2 .kl{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mu);display:flex;gap:6px;align-items:center}
@@ -58,6 +59,8 @@ const CSS = `
 .av2 .rb .rp{font-size:12px;font-weight:700;min-width:70px;white-space:nowrap}
 .av2 .ctab tr.zero td{background:#fafbfa}.av2 .ctab tr.zero i{font-style:italic}.av2 .ctab tr.op td{background:#f6f9f7}.av2 .ctab tr.dt td{background:#f6f9f7;padding:9px 16px;border-bottom:1px solid #f0f3f1}.av2 .dl{display:flex;gap:22px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--mu)}.av2 .dl b{color:var(--tx)}.av2 .dl .lk{margin-left:auto}.av2 .ctab .chev{font-size:14px;width:26px}
 .av2 .ks>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.av2 .camp td .cn.w2{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media (min-width:1181px) and (max-width:1599px){.av2 .ks{font-size:11px;flex-wrap:wrap;row-gap:0}.av2 .ks>span:last-child{white-space:normal;overflow:visible}.av2 .kpis{margin-top:10px;padding-top:10px}.av2 .chead{margin:10px 0 4px}}
+@media (min-width:1181px) and (max-width:1339px){.av2 .kpi{padding:0 5px}.av2 .kpi:first-child{padding-left:2px}.av2 .ks{gap:3px;font-size:10.5px}}
 @media (max-width:1279px){.av2 table.atbl th,.av2 table.atbl td{padding-left:7px;padding-right:7px}.av2 table.atbl.mt th,.av2 table.atbl.mt td{padding-left:4px;padding-right:4px}.av2 table.atbl.mt{min-width:0}}
 .av2 table.atbl tfoot td.l{white-space:normal}
 .av2 table.prod th:last-child,.av2 table.camp th:last-child{min-width:86px}

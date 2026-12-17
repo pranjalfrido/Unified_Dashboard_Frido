@@ -1920,3 +1920,25 @@ span.pm-act{ cursor:default; color:#1f8a4c }
   .app-shell.nl .sv2 td,.app-shell.nl .av2 table.atbl td,.app-shell.nl .av2 .ctab td,.app-shell.nl .pvo td,
   .app-shell.nl .iv-tbl td,.app-shell.nl .xu-tbl td,.app-shell.nl .xg-tbl td,.app-shell.nl .xgc-pt td,.app-shell.nl .ct2 td{padding-top:0;padding-bottom:0;height:34px}
 }
+
+/* ---- Laptop polish sweep: the in-card "What this says" callouts on Logistics are plain text, not a grey box inside the card (new desktop layout only) ---- */
+@media (min-width:1024px){
+  .app-shell.nl .xgc-ins,.app-shell.nl .xg-insight{background:none;border-radius:0;padding:0}
+}
+
+/* ---- Laptop polish sweep: Product cost > Packaging has its own old-style tab bar and page padding. In the new layout it gets the same chip strip (8 px under the header, 40 px high) and the one page gutter as the other four tabs ---- */
+@media (min-width:1024px){
+  .app-shell.nl .pc-bar2{background:transparent!important;border-bottom:0!important;padding:8px var(--gut) 0!important;height:40px;box-sizing:content-box;gap:8px!important;align-items:center!important;flex-wrap:nowrap!important}
+  .app-shell.nl .pc-bar2 [role=tablist]{gap:8px!important;align-items:center!important}
+  .app-shell.nl .pc-bar2 [role=tab]{height:32px;padding:0 14px!important;border:1px solid #e1e8e4!important;border-radius:999px!important;background:#fff!important;color:#18221d!important;font-size:13px!important;font-weight:600!important;display:inline-flex;align-items:center}
+  .app-shell.nl .pc-bar2 [role=tab][aria-selected=true]{background:#1f5a3d!important;border-color:#1f5a3d!important;color:#fff!important}
+  .app-shell.nl .pc-bar2 [role=tab][aria-selected=true] span{color:rgba(255,255,255,.8)!important}
+  .app-shell.nl .pc-bar2 .pc-filters{padding:0!important}
+  .app-shell.nl .pc-bar2 [role=tab]{padding:0 12px!important}.app-shell.nl .pc-bar2 .pc-filters{flex-wrap:nowrap!important;min-width:0}.app-shell.nl .pc-bar2 .pc-filters>div{width:128px!important}.app-shell.nl .pc-bar2 .pc-filters label{flex:0 1 auto;min-width:0}.app-shell.nl .pc-bar2 .pc-filters label input{width:92px!important}
+  .app-shell.nl .pkg-page{padding:12px var(--gut) 40px!important}
+}
+
+/* ---- Laptop polish sweep: Sales category matrix, the Return % pill of the last column is wider than its cell at laptop widths (14 px sideways scroll) ---- */
+@media (min-width:1024px) and (max-width:1679px){
+  .app-shell.nl .sv2 .cm2 td:last-child,.app-shell.nl .sv2 .cm2 th:last-child{padding-left:2px!important;padding-right:4px!important}.app-shell.nl .sv2 .cm2 td:last-child .pl{padding:1px 3px!important}
+}

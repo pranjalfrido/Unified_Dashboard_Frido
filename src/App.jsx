@@ -2941,7 +2941,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                 const filtered = cardGeoType === 'all' ? rawRows : rawRows.filter(r => r.shipment_type?.toLowerCase() === cardGeoType.toLowerCase())
                 const merged = Object.values(filtered.reduce((m, r) => { const k = r[key]; m[k] = { [key]: k, total: (m[k]?.total || 0) + r.total }; return m }, {})).sort((a,b) => b.total - a.total).slice(0, 10)
                 return (
-                <div key={title} className="card-hoverable" style={{ ...cardStyle, display: 'flex', flexDirection: 'column', height: h }}>
+                <div key={title} className="card-hoverable" style={{ ...cardStyle, display: 'flex', flexDirection: 'column', height: v2 ? 340 : h }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
                     <div style={chartTitle}>{title}</div>
                   </div>

@@ -12,6 +12,7 @@ import {
   immatureSince, maturityText, sizeSwapPct, exchTone,
 } from '../returnAnalysisData.js'
 import SectionHeading from '../../shell/SectionHeading.jsx'
+import { useViewportWidth } from '../../responsive/useBreakpoint.js'
 
 // D2C · Return analysis for the new desktop layout. Same request, same data and the same helpers as the existing page
 // (useReturnAnalysis → /api/return-analysis); only the layout and styling are new. Every number is the API's own field.
@@ -67,7 +68,8 @@ const CSS = `
 .ra .dd .acts{display:flex;gap:6px}.ra .dd .acts button{flex:1}
 .ra .xr{display:inline-block;padding:1px 7px;border-radius:999px;background:#e6f0ea;color:#1f5a3d;font-size:11px;font-weight:600;margin-left:6px;white-space:nowrap}
 .ra .ds2{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:12px;color:#5d6762}.ra .ds2 b{color:#18221d}
-`
+
+@media (min-width:1024px) and (max-width:1439px){.ra .wr{padding:2px 0}.ra .big{font-size:38px}.ra .lim{margin-top:10px}.ra .rt{margin-top:8px}.ra .lim{margin-top:12px}.ra .rtile{padding-bottom:4px}.ra .rtile .f{margin-top:3px}}`
 
 const p1 = v => (v == null || isNaN(v) ? '—' : `${v.toFixed(1)}%`)
 const monthLabel = m => { const [y, mo] = (m || '').split('-'); const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return y && mo ? `${M[parseInt(mo, 10) - 1]}-${y.slice(2)}` : m }
@@ -115,9 +117,10 @@ function Headline({ data, filters, expectedPct }) {
     return Object.entries(t).sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count, share: tot ? count / tot * 100 : 0 }))
   }, [data])
   const [showAll, setShowAll] = useState(false)
+  const vw = useViewportWidth() // laptop sweep: the headline card has to stay near 560 px at 1366, so the chart is 180 px below 1440
   return (
     <section className="card" aria-label="Headline">
-      {since && <div className="bn" style={{ marginBottom: 14 }}>ⓘ {maturityText(since)} RTO and customer returns take up to about 2 weeks to arrive, so the last days of the range read low.</div>}
+      {since && <div className="bn" style={{ marginBottom: vw < 1440 ? 10 : 14 }}>ⓘ {maturityText(since)} RTO and customer returns take up to about 2 weeks to arrive, so the last days of the range read low.</div>}
       <div className="hl">
         <div style={{ minWidth: 0 }}>
           <div className="lab">Return % booked so far <Info label="What is Return % booked so far?" text={"Only returns already recorded. Rises for ~2 weeks after the range ends. Cancellations + RTO + customer returns (CIR) as a share of gross revenue incl. GST; exchanges are not included. Change is in points against the previous period of the same length." + (since ? ' ' + MATURING : '')} /></div>
@@ -161,11 +164,11 @@ function Headline({ data, filters, expectedPct }) {
           )}
         </div>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: '16px 0 4px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: vw < 1440 ? '8px 0 2px' : '16px 0 4px', flexWrap: 'wrap' }}>
         <div style={{ fontSize: 12, color: '#76807b' }}>Charting <b style={{ color: '#1f5a3d' }}>{m.label}</b> by {grp === 'daily' ? 'day' : grp === 'weekly' ? 'week' : 'month'}{sel === 'totalReturnPct' ? ` · red line = the ${D2C_LIMIT}% limit` : ''}</div>
         <Seg label="Group by" value={grp} onChange={setGrp} options={[['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]} />
       </div>
-      <Chart rows={rows} metric={{ key: sel, label: m.label, cur: r => r[sel], prev: () => null, fmt: m.fmt, axis: m.axis }} groupBy={grp === 'monthly' ? 'monthly' : grp === 'weekly' ? 'weekly' : 'daily'} partialLast={false} prevStart={null} height={220} shade={false} limit={sel === 'totalReturnPct' ? D2C_LIMIT : null} />
+      <Chart rows={rows} metric={{ key: sel, label: m.label, cur: r => r[sel], prev: () => null, fmt: m.fmt, axis: m.axis }} groupBy={grp === 'monthly' ? 'monthly' : grp === 'weekly' ? 'weekly' : 'daily'} partialLast={false} prevStart={null} height={vw < 1440 ? 180 : 220} shade={false} limit={sel === 'totalReturnPct' ? D2C_LIMIT : null} />
     </section>
   )
 }
@@ -266,10 +269,10 @@ function ByPayment({ data }) {
   const [basis, setBasis] = useState('revenue')
   const rows = data.paymentTypeTable || []
   return (
-    <section className="card" aria-label="By payment type">
+    <section className="card" aria-label="By payment type" style={{ display: 'flex', flexDirection: 'column' }}>
       <div className="ct"><div><h3>By payment type</h3></div><Basis value={basis} onChange={setBasis} /></div>
       <BreakTable rows={rows} labelCols={[{ key: 'paymentType', label: 'Payment type' }]} basis={basis} defaultSort="revenue" footLabel="Overall" minW={0} />
-      <p className="foot">Overall: each type’s rate weighted by its own {basis === 'qty' ? 'units' : 'revenue'}, so it matches the headline.</p>
+      <p className="foot" style={{ marginTop: 'auto', paddingTop: 12 }}>Overall: each type’s rate weighted by its own {basis === 'qty' ? 'units' : 'revenue'}, so it matches the headline.</p>
     </section>
   )
 }
