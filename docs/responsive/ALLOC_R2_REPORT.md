@@ -61,3 +61,9 @@ Check against the old shards: all 15,464 kept entries have the same parcel count
 2. **Shadowfax rate row:** it keeps the discount cause and adds "send to invoice audit", since anything over +5% gets the audit wording. OK, or should it say only "Billed above the card: send to invoice audit" like Delhivery Heavy?
 3. **Rate note:** the old line pointing to the open rate-sheet questions is gone from the page. Those questions are still open in the round-1 report.
 4. **Month-named CSV headers:** `shipments_SepNov`, `shipments_Nov26` and `Nov_volume` keep their names so the parity check still lines up column by column; their values follow the as-of date. Rename them once the discovery comparison is retired?
+
+## Answers (17 Dec 2026)
+1. Inactive to-do for every inactive account, open-ended included: end date → "Inactive since …: decide renew or close"; open-ended → "Inactive since …: decide keep or close" (Swift, SkyAir, Shiprocket). Urbanbolt has a month-only end date (Jan 2027), so it gets "renew or close".
+2. Shadowfax keeps its own reason plus the audit step: "Invoice is at the full rate; the 5% volume discount is not on it: check for credit notes, else send to invoice audit" (credit-note wording added in 43267930).
+3. Month-named CSV headers: renamed at release time, step 6 in `RELEASE_CHECKLIST.md`.
+NavAI: item 51 updated in both `PULSE_METRICS.md` copies; no redeploy (canary step in the release checklist). Also fixed: the Volume discounts tooltip said "parcels in Nov"; it now uses the last full month from `meta.json`.
