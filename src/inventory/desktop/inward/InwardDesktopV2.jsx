@@ -194,7 +194,7 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
         {error && data && <div role="alert" className="iv-note" style={{ color: 'var(--bad)' }}>⚠ Couldn't refresh: {error} (showing the last result)</div>}
         {loadingFirst && <div className="iv-state" aria-busy="true">Loading inward…</div>}
         {data && k && (
-          <div className={loading ? 'iv-fade' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 18, transition: 'opacity .2s' }}>
+          <div className={loading ? 'iv-fade' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 16, transition: 'opacity .2s' }}>
             <section className="iv-card" aria-label="Inward headline">
               <div className="iv-hero">
                 <div className="iv-in-hl" role="button" tabIndex={0} onClick={() => setChartSel('units')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setChartSel('units') } }} aria-pressed={chartSel === 'units'} title="Chart inward and sales units">

@@ -16,7 +16,7 @@ import {
 // (useReturnAnalysis → /api/return-analysis); only the layout and styling are new. Every number is the API's own field.
 
 const CSS = `
-.ra.page{padding:0 var(--gut,24px) 48px;display:flex;flex-direction:column;gap:16px}
+.ra.page{padding:0;display:flex;flex-direction:column;gap:16px}
 .ra .hd{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:6px}
 .ra .back{font:inherit;font-size:13px;font-weight:600;color:#1f5a3d;background:#fff;border:1px solid #cfe0d6;border-radius:999px;padding:6px 14px;cursor:pointer}.ra .back:hover{background:#f2f7f4}
 .ra .hd h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.015em}.ra .hd .sp{flex:1}

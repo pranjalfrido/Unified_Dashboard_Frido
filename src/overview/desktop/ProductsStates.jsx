@@ -7,7 +7,7 @@ import { productRows, stateRows, returnStatus, TOP_N } from './productsStatesDat
 import { todayIST } from './salesTrendData.js'
 
 const CSS = `
-.ps2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start;margin:0 0 20px}
+.ps2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start;margin:0 0 16px}
 .ps2 .ct2{margin:0;display:flex;flex-direction:column;min-width:0}
 .ps2 .lst{overflow-y:auto;overflow-x:hidden}.ps2 .lst.all{max-height:var(--lh,470px)}
 .ps2 .more-r{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;padding-top:8px;border-top:1px solid #eef1ef;font-size:12px;color:#76807b}

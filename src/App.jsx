@@ -17445,7 +17445,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
       )}
       {desktopV2 && <FilteredStrip items={activeSalesFilters(filters)} tone="light" onRemove={key => setFilters(setSalesFilter(key, []))} onClear={() => setFilters(clearAllSalesFilters)} />}
       {/* Content */}
-      <div className="page-scroll" ref={salesScrollRef}>
+      <div className={desktopV2 ? 'page-scroll pg-strip' : 'page-scroll'} ref={salesScrollRef}>
         {activeTab === 'all' && <AllTab v2={desktopV2} prevState={prevState} data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} setPage={setPage} allowedTabs={allowedTabs}
           onOpenChannel={id => { if (allowedTabs && !allowedTabs.includes(SALES_KEY_MAP[id])) return; setActiveTab(id); setFilters(f => ({ ...f, subChannel: '', voucher: '', channelGroup: [], category: [], subCategory: [], sku: [], paymentType: '', productAge: '' })) }} />}
         {v2Chan && <ChannelTabV2 id={activeTab} data={filteredData} filters={filters} prevState={prevState} logos={CHANNEL_LOGOS} subTabs={v2SubTabs} offlineSub={offlineSub} amzView={channelView}
@@ -22211,7 +22211,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const onRefreshMain = () =>  { resetCogsFailures(); const { start, end, category, subCategory, sku, subChannel, voucher, region, tier, state, city, country } = filters; const e = {}; if (category?.length) e.category = category.join(','); if (subCategory?.length) e.subCategory = subCategory.join(','); if (sku?.length) e.sku = sku.join(','); if (subChannel) e.subChannel = subChannel; if (voucher) e.voucher = voucher; if (region?.length) e.region = region.join(','); if (tier?.length) e.tier = tier.join(','); if (state?.length) e.state = state.join(','); if (city) e.city = city; if (country) e.country = country; fetchData(start, end, e, false, true) }
 
   return (
-    <div className="app-shell">
+    <div className={newShell ? 'app-shell nl' : 'app-shell'}>
       {newShell ? <DesktopSidebar groups={navGroups} icons={NAV_ICONS} width={sbPrefs.width} rail={sbPrefs.rail} setWidth={sbPrefs.setWidth} resetWidth={sbPrefs.resetWidth} toggleRail={sbPrefs.toggleRail} brand={<BrandMark size={32} />} profile={{ name: profile?.name, avatar_url: profile?.avatar_url, email: session?.user?.email, is_admin: !!profile?.is_admin }} onProfile={() => setPage('profile')} onFeedback={() => fbk.open()} onSignOut={onSignOut} onUseOldLayout={() => writeNewLayout(session?.user?.id, false)} /> : <Sidebar page={page} setPage={setPage} invTab={invTab} setInvTab={setInvTab} allowedTabs={allowedTabs} profile={profile} theme={theme} setTheme={setTheme}
         pnlSub={page === 'pnl' ? pnlActiveTab : null} canProductCost={canProductCost} onPnlSub={id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab)} />}
       <div className="app-main">

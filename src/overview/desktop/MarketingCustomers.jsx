@@ -8,7 +8,7 @@ import Info, { INFO_CSS } from './InfoTip.jsx'
 import { ROAS_FORMULA } from './marketingData.js'
 
 const CSS = `
-.mc2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start;margin:0 0 20px}.mc2.one{grid-template-columns:minmax(0,1fr)}
+.mc2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start;margin:0 0 16px}.mc2.one{grid-template-columns:minmax(0,1fr)}
 .mc2 .ct2{margin:0;min-width:0;display:flex;flex-direction:column}
 .mc2 .tl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 0;margin:2px 0 14px}
 .mc2 .tl.c6{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px}

@@ -7,7 +7,7 @@ import Info, { INFO_CSS } from './InfoTip.jsx'
 import { DESKTOP_METRIC_TARGETS, desktopStatus } from '../../config/metricTargets.js'
 
 const CSS = `
-.lo2{margin:0 0 20px}.lo2 .badge{font-size:11.5px;font-weight:600;color:#1f5a3d;background:#e3f3ea;border-radius:999px;padding:3px 10px;white-space:normal;line-height:1.3}.lo2 .ct2-h{flex-wrap:wrap}.lo2 .ct2-h .r{margin-left:0;flex-basis:100%}
+.lo2{margin:0 0 16px}.lo2 .badge{font-size:11.5px;font-weight:600;color:#1f5a3d;background:#e3f3ea;border-radius:999px;padding:3px 10px;white-space:normal;line-height:1.3}.lo2 .ct2-h{flex-wrap:wrap}.lo2 .ct2-h .r{margin-left:0;flex-basis:100%}
 .lo2 .tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 0;margin:2px 0 16px}
 .lo2 .t{border:0;border-left:1px solid #e6ebe8;border-radius:0;background:none;padding:2px 8px 6px 14px;min-width:0}.lo2 .t:nth-child(4n+1){border-left:0;padding-left:0}
 .lo2 .t .k{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

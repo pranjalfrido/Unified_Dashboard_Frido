@@ -3,7 +3,7 @@
 export const SUPPORT_V2_CSS = `
 .xu-body{scroll-behavior:smooth}
 .xu-root .xc-kpi.sel{padding:6px 14px 4px}
-.xu-card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:20px 22px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0;display:flex;flex-direction:column}
+.xu-card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--card-pad,20px 22px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0;display:flex;flex-direction:column}
 .xu-ct{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:36px;margin-bottom:10px}
 .xu-ct h3{margin:0;font-size:15.5px;font-weight:700;letter-spacing:-.01em;display:inline}
 .xu-ct .xu-s{color:#76807b;font-size:12px;font-weight:500;margin-left:8px}
@@ -11,7 +11,7 @@ export const SUPPORT_V2_CSS = `
 .xu-qh{display:flex;align-items:baseline;gap:12px;margin:10px 2px -4px;scroll-margin-top:8px}
 .xu-qh h2{margin:0;font-size:19px;font-weight:750;letter-spacing:-.02em;color:#17211c}
 .xu-qh span{font-size:12.5px;color:#76807b}
-.xu-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch}
+.xu-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
 .xu-g2.xu-61{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
 .xu-g2.xu-46{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
 .xu-g2.xu-32{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}

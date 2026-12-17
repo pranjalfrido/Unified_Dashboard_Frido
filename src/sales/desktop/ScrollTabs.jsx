@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 // the selected pill filled green, Filters and Export at the right end of the same row. The pills scroll sideways with a soft fade
 // when they do not fit (1024–1366 px), and the active pill is kept in view.
 const CSS = `
-.st2-strip{display:flex;align-items:center;gap:12px;padding:12px var(--gut,24px);background:#eef2f0;flex:none;position:relative;z-index:20}
+.st2-strip{display:flex;align-items:center;gap:12px;box-sizing:content-box;height:40px;padding:8px var(--gut,24px) 0;background:#eef2f0;flex:none;position:relative;z-index:20}
 .st2-wrap{position:relative;flex:1 1 auto;min-width:0}
 .st2-wrap::before,.st2-wrap::after{content:'';position:absolute;top:0;bottom:0;width:30px;pointer-events:none;z-index:2;opacity:0;transition:opacity .15s}
 .st2-wrap::before{left:0;background:linear-gradient(90deg,#eef2f0,rgba(238,242,240,0))}

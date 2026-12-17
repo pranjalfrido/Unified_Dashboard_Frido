@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 const GAP = 12, MIN_W = 200, COLS = 5
 const CSS = `
-.na{margin:0 0 20px}
+.na{margin:0 0 16px}
 .na-h{display:flex;align-items:baseline;gap:10px;margin:0 0 10px}
 .na-h h2{margin:0;font-size:15px;font-weight:700;color:#18221d}
 .na-h span{font-size:12px;color:#76807b}

@@ -2219,7 +2219,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
           )}
         </div>
       </div>}
-      <div className="page-scroll">
+      <div className={newFrame ? 'page-scroll pg-strip' : 'page-scroll'}>
         {phoneHeader && activeTool && (
           // Phone tools: inputs 16px (no iOS zoom) and in ink (not blue / amber); room for the sticky result bar
           <style>{`${toolPhoneCss()}.pnl-tool-phone input,.pnl-tool-phone select,.pnl-tool-phone textarea{font-size:16px!important;color:${C.m.ink}!important}.pnl-tool-phone{padding-bottom:72px}`}</style>

@@ -10,9 +10,9 @@ export const PC_V2_CSS = `
 .xc-pop{position:absolute;right:0;top:40px;width:300px;background:#fff;border:1px solid #e3e9e5;border-radius:14px;box-shadow:0 10px 28px rgba(24,34,29,.14);padding:14px;z-index:70;display:grid;gap:10px}
 .xc-pop b{font-size:13.5px}.xc-pop .xc-mu{font-size:11.5px;color:#76807b;line-height:1.45}
 .xc-pop button.xc-lk{border:0;background:none;color:#1f5a3d;font:600 12.5px var(--font);cursor:pointer;padding:0;justify-self:start}
-.xc-body{flex:1;min-height:0;overflow:auto;padding:6px var(--gut,24px) 40px;display:flex;flex-direction:column;gap:18px;box-sizing:border-box;background:#eef2f0}
+.xc-body{flex:1;min-height:0;overflow:auto;padding:12px var(--gut,24px) 40px;display:flex;flex-direction:column;gap:16px;box-sizing:border-box;background:#eef2f0}
 .xc-body>*{flex:none}
-.xc-card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:22px 24px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0}
+.xc-card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--card-pad,22px 24px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0}
 .xc-hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,26vw,420px);gap:20px;align-items:start}
 .xc-eye{font-size:10.5px;font-weight:700;color:#76807b;letter-spacing:.5px;text-transform:uppercase;display:flex;align-items:center;gap:6px}
 .xc-big{font-size:clamp(34px,3.4vw,48px);font-weight:700;letter-spacing:-.03em;line-height:1.05;margin-top:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -49,7 +49,7 @@ export const PC_V2_CSS = `
 .xc-inh .xc-blocks div{border:1px solid #e6ebe8;border-radius:12px;padding:12px 14px;font-size:13px;font-weight:600}
 .xc-inh .xc-blocks span{display:block;font-size:11.5px;font-weight:500;color:#76807b;margin-top:3px}
 /* today's components, restyled to the dashboard theme (numbers and wording unchanged) */
-.xc-body>div>section,.xc-body>section,.xc-body .pc-row2>section{border-radius:18px!important;border:1px solid #e3e9e5!important;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)!important;padding:22px 24px!important}
+.xc-body>div>section,.xc-body>section,.xc-body .pc-row2>section{border-radius:18px!important;border:1px solid #e3e9e5!important;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)!important;padding:var(--card-pad,22px 24px)!important}
 .xc-body section h2{font-size:15.5px!important;letter-spacing:-.01em}
 .xc-body [role=group]{background:#f1f4f2!important;border-radius:9px!important}
 .xc-body .pc-skus-box{border-color:#e6ebe8!important;border-radius:12px!important}

@@ -9,7 +9,7 @@ import DetailSection from './DetailSection.jsx'
 import { SV2_CSS } from './ui.jsx'
 
 const CSS = `
-.sv2.page{padding:0 var(--gut,24px) 48px;display:flex;flex-direction:column;gap:16px}
+.sv2.page{padding:0;display:flex;flex-direction:column;gap:16px}
 .sv2 .ds{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;font-size:12px;color:#5d6762}
 .sv2 .ds i{width:8px;height:8px;border-radius:50%;background:#1f8a4c;display:inline-block;margin-right:7px}.sv2 .ds i.w{background:#b7791f}
 .sv2 .ds .n{flex-basis:100%;color:#76807b;font-size:11.5px}

@@ -2,7 +2,7 @@
 export const XU_CSS = `
 .xu-root{--g:#1f5a3d;--g2:#2f7a55;--g3:#5e9a78;--g4:#a8c9b3;--g5:#c4dccd;--bad:#b5483b;--watch:#c9826f;--mu:#76807b;--ln:#e3e9e5;--tx:#18221d;font-variant-numeric:tabular-nums;color:var(--tx);font-size:13px}
 .xu-root *{box-sizing:border-box}
-.xu-pillbar{display:flex;align-items:center;gap:8px;padding:10px var(--gut,24px);background:#eef2f0;border-bottom:1px solid var(--ln);position:sticky;top:0;z-index:5}
+.xu-pillbar{display:flex;align-items:center;gap:8px;box-sizing:content-box;height:40px;padding:8px var(--gut,24px) 0;background:#eef2f0;position:sticky;top:0;z-index:5}
 .xu-pills{display:flex;gap:8px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}.xu-pills::-webkit-scrollbar{display:none}
 .xu-pill{display:inline-flex;align-items:center;height:34px;padding:0 13px;border-radius:999px;background:#fff;border:1px solid #e1e8e4;font:600 12.5px/1 inherit;color:#3f4944;white-space:nowrap;cursor:pointer;font-family:inherit}
 .xu-pill:hover{border-color:#b9d3c3}.xu-pill.on{background:var(--g);border-color:var(--g);color:#fff}
@@ -12,8 +12,8 @@ export const XU_CSS = `
 .xu-menu{position:absolute;right:0;top:40px;z-index:30;background:#fff;border:1px solid #dfe7e2;border-radius:14px;box-shadow:0 14px 40px rgba(15,42,29,.16);padding:10px;min-width:260px;display:flex;flex-direction:column;gap:2px}
 .xu-menu b{font-size:12.5px;padding:4px 8px 6px}.xu-menu button{border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:9px;font:500 12.5px/1.2 inherit;font-family:inherit;color:var(--tx);cursor:pointer}
 .xu-menu button:hover{background:#f2f6f3}.xu-menu button[disabled]{opacity:.45;cursor:default}
-.xu-wrap{padding:18px var(--gut,24px) 40px;display:flex;flex-direction:column;gap:18px;max-width:1680px;margin:0 auto;width:100%}
-.xu-card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:20px 22px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0;display:flex;flex-direction:column}
+.xu-wrap{padding:12px var(--gut,24px) 40px;display:flex;flex-direction:column;gap:16px;width:100%}
+.xu-card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--card-pad,20px 22px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0;display:flex;flex-direction:column}
 .xu-ct{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
 .xu-ct h3{margin:0;font-size:15.5px;font-weight:700;letter-spacing:-.01em;display:inline}
 .xu-ct .s{color:var(--mu);font-size:12px;font-weight:500;margin-left:8px}
@@ -67,8 +67,8 @@ export const XU_CSS = `
 .xu-w b.v{font-size:21px;font-variant-numeric:tabular-nums;font-weight:720}.xu-w.ok b.v{color:#5d6762}.xu-w.bad b.v{color:var(--bad)}
 .xu-w em{font-style:normal;font-size:11.5px;color:#5d6762;line-height:1.35}
 .xu-wgo{margin-top:auto;padding-top:4px;font-size:11.5px;color:var(--g);font-weight:700}
-.xu-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch}
-.xu-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
+.xu-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+.xu-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
 .xu-g2>.xu-card,.xu-g3>.xu-card{margin:0}
 .xu-foot{margin-top:auto}
 .xu-chart{margin-top:auto;width:100%}

@@ -10,14 +10,14 @@ export const PNL_V2_CSS = `
 .pv2-menu{position:absolute;top:40px;right:0;background:#fff;border:1px solid #e3e9e5;border-radius:12px;box-shadow:0 8px 24px rgba(24,34,29,.12);min-width:210px;padding:6px;z-index:60}
 .pv2-menu button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;color:#18221d;cursor:pointer;font-family:var(--font)}
 .pv2-menu button:hover{background:#f1f5f3}
-.pv2-sr{display:flex;align-items:center;gap:6px;padding:0 var(--gut,24px);min-height:44px;background:#eef2f0;border-bottom:1px solid #e3e9e5;flex:none}
+.pv2-sr{display:flex;align-items:center;gap:6px;box-sizing:content-box;padding:8px var(--gut,24px) 0;min-height:40px;background:#eef2f0;border-bottom:1px solid #e3e9e5;flex:none}
 .pv2-sr .tb{height:34px;padding:0 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;font-size:13px;font-weight:600;color:#76807b;cursor:pointer;font-family:var(--font)}
 .pv2-sr .tb:hover{color:#18221d}
 .pv2-sr .tb[aria-pressed=true]{color:#1f5a3d;border-bottom-color:#1f5a3d;font-weight:700}
 .pv2-sr .sp{flex:1 1 auto}
 .pv2-sr .tl{height:30px;padding:0 12px;border:1px solid #cfd9d3;border-radius:999px;background:#fff;font-size:12.5px;font-weight:600;color:#1f5a3d;display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-family:var(--font)}
 .pv2-sr .tl[aria-pressed=true]{background:#1f5a3d;color:#fff;border-color:#1f5a3d}
-.pv2-ts{display:flex;align-items:center;gap:8px;padding:10px var(--gut,24px) 0}
+.pv2-ts{display:flex;align-items:center;gap:8px;padding:8px var(--gut,24px) 0}
 .pv2-ts .bk{border:0;background:transparent;color:#1f5a3d;font-weight:700;font-size:13px;cursor:pointer;font-family:var(--font);padding:6px 0}
 .pv2-ts .bk:hover{text-decoration:underline}.pv2-ts .sp{flex:1}
 .pv2-ts .tt{height:32px;padding:0 14px;border:1px solid #e1e8e4;border-radius:999px;background:#fff;font-size:13px;font-weight:600;color:#18221d;cursor:pointer;font-family:var(--font)}

@@ -3,12 +3,11 @@ import { fmtUpdated, fmtDateRangeHuman } from '../responsive/format.js'
 
 // The standard desktop page header (DESKTOP_DESIGN_SYSTEM.md §1c): title + "● Live · updated …" on the left; the split date
 // control, Refresh (icon) and Alerts on the right. Nothing else. The date picker and bell are the app's own components (slots).
-// `--gut` is the one gutter used by the header, the tab strip and the page body (32 px from 1440 px, otherwise 24 px).
+// `--gut` is defined once in index.css (.app-shell.nl) and used by the header, the tab strip and the page body.
 const CSS = `
-.app-main{--gut:24px}@media (min-width:1440px){.app-main{--gut:32px}}
-.dh2{display:flex;align-items:center;gap:12px;height:64px;padding:0 var(--gut);background:#fff;border-bottom:1px solid #e6ebe8;flex:none;font-variant-numeric:tabular-nums;position:relative;z-index:30}
+.dh2{display:flex;align-items:center;gap:12px;height:52px;padding:0 var(--gut);background:#fff;border-bottom:1px solid #e6ebe8;flex:none;font-variant-numeric:tabular-nums;position:relative;z-index:30}
 .dh2 .tt{display:flex;align-items:baseline;gap:12px;min-width:0;white-space:nowrap}
-.dh2 h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em;color:#18221d}
+.dh2 h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em;color:#18221d}
 .dh2 .lv{font-size:12px;color:#76807b;display:inline-flex;align-items:center;gap:6px}.dh2 .lv i{width:7px;height:7px;border-radius:50%;background:#1f8a4c;display:inline-block}.dh2 .lv.old i{background:#d99a1c}
 .dh2 .sp{flex:1;min-width:8px}
 .dh2 .crumb{font-size:14px;font-weight:500;color:#76807b}.dh2 .crumb::after{content:' ›'}

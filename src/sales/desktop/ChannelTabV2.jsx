@@ -15,7 +15,7 @@ import { titleCase } from './overallV2Data.js'
 import { CHANNELS, channelView, amazonScope, entityRows, extrasOf, channelReturn } from './channelView.js'
 
 const CSS = `
-.sv2.page{padding:0 var(--gut,24px) 48px;display:flex;flex-direction:column;gap:16px}
+.sv2.page{padding:0;display:flex;flex-direction:column;gap:16px}
 .sv2 .sr{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:4px}
 .sv2 .sr .sp{flex:1}
 .sv2 .sr .tb{font:inherit;font-size:14px;font-weight:600;padding:8px 16px;background:none;border:0;border-bottom:2px solid transparent;color:#5d6762;cursor:pointer;margin-bottom:-1px}

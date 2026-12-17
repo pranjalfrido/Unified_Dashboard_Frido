@@ -144,7 +144,7 @@ export default function SupportDesktopV2(p) {
         {error && <div className="xu-err" role="alert">Couldn't load support data: {error}{onRetry && <button type="button" className="pv2-btn" onClick={onRetry}>Try again</button>}</div>}
         {!data && loading && <div className="xu-sk" aria-busy="true" style={{ height: 320 }} />}
         {data && latest && (
-          <div className={loading ? 'xu-load' : ''} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div className={loading ? 'xu-load' : ''} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {dayLoading && <InfoStrip icon="◔" text={SUPPORT_LOAD_NOTE} detail="The support table rebuilds at 11:00 IST; until then yesterday's numbers are partial, so their changes are shown in grey." />}
             <div id="cs-top" style={{ scrollMarginTop: 8 }}><SupportHeadV2 model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading} /></div>
             <StandsCard lines={lines.stands} sub={standsSub} />

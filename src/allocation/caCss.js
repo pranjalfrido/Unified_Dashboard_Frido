@@ -11,8 +11,8 @@ export const CA_CSS = `
 .ca-root td b,.ca-root td{white-space:nowrap}
 .ca-root ::-webkit-scrollbar{width:4px;height:4px}.ca-root ::-webkit-scrollbar-thumb{background:#d5e0d9;border-radius:10px}
 .ca-root .ch{height:36px;border:1px solid var(--ln);border-radius:11px;padding:0 12px;font-size:12.5px;font-weight:500;background:#fff;display:flex;gap:7px;align-items:center;position:relative}
-.ca-root .wrap{max-width:1680px;margin:0 auto;padding:24px clamp(20px,2vw,36px) 40px;display:flex;flex-direction:column;gap:18px}
-.ca-root .card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:20px 22px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)}
+.ca-root .wrap{padding:12px var(--gut,24px) 40px;display:flex;flex-direction:column;gap:16px}
+.ca-root .card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--card-pad,20px 22px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)}
 .ca-root .ct{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
 .ca-root .ct h3{font-size:15.5px;font-weight:700;letter-spacing:-.01em}
 .ca-root .ct .s{color:var(--mu);font-size:12px;font-weight:500;margin-left:8px}
@@ -55,7 +55,6 @@ export const CA_CSS = `
 }
 .ca-root .tabs5{top:64px!important;background:#eef2f0!important;backdrop-filter:none!important;box-shadow:0 -10px 0 #eef2f0}
 .ca-root .tabs5{padding-left:var(--gut)!important;padding-right:var(--gut)!important}
-.ca-root .wrap{padding-left:var(--gut)!important;padding-right:var(--gut)!important;max-width:none!important}
 .ca-root .tabs5{top:64px}
 .ca-root .pc6h{display:flex;justify-content:space-between;align-items:baseline}
 .ca-root .pc6h b{font-size:20px}
@@ -288,7 +287,7 @@ export const CA_CSS = `
 .ca-root .ca-lkr{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* app overrides: the tab strip sticks to the top of the page scroller (the shell header sits outside it) */
-.ca-root .tabs5{top:0!important;margin:0}
+.ca-root .tabs5{top:0!important;margin:0;box-sizing:content-box;min-height:40px;padding:8px var(--gut,24px) 0!important;border-bottom:0!important;box-shadow:none!important}
 .ca-root button.ch,.ca-root button.cp,.ca-root button.seg-b{font:inherit}
 .ca-root .seg span{user-select:none}
 .ca-root .ca-state{padding:48px 24px;text-align:center;color:var(--mu);font-size:13px}
@@ -300,7 +299,6 @@ export const CA_CSS = `
 .ca-root .ca-grp td{background:#f7faf8;font-weight:700;color:#2f3a34;font-size:12px;padding:8px 14px}
 .ca-root .tp:focus-visible::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:max-content;max-width:280px;background:#17211c;color:#fff;font-size:12px;font-weight:500;line-height:1.45;padding:8px 11px;border-radius:9px;z-index:40;text-align:left;white-space:normal}
 
-.ca-root{--gut:clamp(20px,2vw,36px)}
 .ca-root .fsel{border:1px solid var(--ln);border-radius:8px;padding:4px 8px;font:inherit;font-size:12.5px;background:#fff;color:var(--tx);max-width:190px}
 .ca-root .ca-lki button.btn{border:0;cursor:pointer;font:inherit;font-weight:600}
 .ca-root .ca-rb{display:flex;flex-direction:column;gap:8px}

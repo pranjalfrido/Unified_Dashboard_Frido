@@ -25,8 +25,8 @@ export const PERF_CSS = `
 .xg-pop{width:320px}
 
 .xg-sech{display:flex;align-items:baseline;gap:12px;margin:10px 2px 0}.xg-sech h2{margin:0;font-size:20px;letter-spacing:-.02em}.xg-sech span{font-size:12.5px;color:#76807b}
-.xg-card,.xg-tcard{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:20px 22px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0;display:flex;flex-direction:column}
-.xg-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch}
+.xg-card,.xg-tcard{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--card-pad,20px 22px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0;display:flex;flex-direction:column}
+.xg-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
 .xg-ch{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:40px}
 .xg-ch h3{margin:0;font-size:15.5px;letter-spacing:-.01em;display:inline}.xg-ch span{font-size:12px;color:#76807b;margin-left:8px}
 .xg-ch .xg-seg+*,.xg-hint{margin:0}.xg-hint{font-size:11.5px;color:#76807b;white-space:nowrap}
@@ -62,7 +62,7 @@ export const PERF_CSS = `
 .xg-fl small{font-size:11.5px;color:#76807b}.xg-fl b{font-size:22px;letter-spacing:-.02em}.xg-fl em{font-style:normal;font-size:11.5px;color:#76807b;min-height:15px}
 .xg-fl u{position:absolute;right:-13px;top:50%;transform:translateY(-50%);text-decoration:none;color:#9aa39e;font-size:12px}
 .xg-insight.xg-stands{background:#f4f7f5}
-.xg-stcard{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:20px 24px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)}
+.xg-stcard{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--card-pad,20px 24px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)}
 .xg-stcard h3{margin:0 0 12px;font-size:16px}.xg-stcard h3 span{font-size:12px;color:#76807b;font-weight:500;margin-left:8px}
 .xg-body .xg-insight b,.xg-stcard b{font-weight:700}
 /* today's sections, restyled */
@@ -73,7 +73,7 @@ export const PERF_CSS = `
 .xg-body tr.xg-gh2 th{text-align:center!important;background:#f1f5f2!important;font-weight:700!important;color:#18221d!important;border-bottom:1px solid #e3e9e5;padding:5px 6px!important}
 .xg-body .xg-call{margin:4px 0 10px}
 .xg-body .xg-sec{display:flex;flex-direction:column;gap:14px}
-.xg-body .card-hoverable{border-radius:18px!important;border:1px solid #e3e9e5!important;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)!important;padding:22px 24px!important}
+.xg-body .card-hoverable{border-radius:18px!important;border:1px solid #e3e9e5!important;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)!important;padding:var(--card-pad,22px 24px)!important}
 .xg-body .kpi-card{border-radius:14px!important}
 .xg-body thead th{background:#f6f9f7!important}
 @media (max-width:1439px){.xg-body .card-hoverable{padding:16px 14px!important}.xg-body table th,.xg-body table td{padding-left:5px!important;padding-right:5px!important;font-size:11.5px!important}}

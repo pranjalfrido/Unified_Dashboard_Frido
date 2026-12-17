@@ -24,7 +24,7 @@ const CSS = `
 .pv2 .wl .imp i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--dn)}
 .pv2 .wl .lk{font:inherit;font-size:12.5px;font-weight:600;color:var(--g);background:none;border:0;cursor:pointer;padding:2px 0;white-space:nowrap}
 .pv2 .wl .lk:hover{text-decoration:underline}
-.pv2 .mf{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.pv2 .mf{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:stretch}
 .pv2 .mf .card{display:flex;flex-direction:column;min-height:0}
 .pv2 .mf .fx-scroll{flex:1 1 0;min-height:0;overflow:auto;scrollbar-width:thin}
 .pv2 .fx-row{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto auto;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--ln2)}

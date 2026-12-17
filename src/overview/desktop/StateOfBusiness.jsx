@@ -4,7 +4,7 @@ import { inventoryTiles } from './inventoryData.js'
 import Info, { INFO_CSS } from './InfoTip.jsx'
 
 const CSS = `
-.sb2{margin:0 0 20px}
+.sb2{margin:0 0 16px}
 .sb2 .tl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 0;margin:2px 0 0}
 @media (max-width:1180px){.sb2 .tl{grid-template-columns:repeat(3,minmax(0,1fr))}.sb2 .t:nth-child(5n+1){border-left:1px solid #e6ebe8;padding-left:14px}.sb2 .t:nth-child(3n+1){border-left:0;padding-left:0}}
 .sb2 .t{border:0;border-left:1px solid #e6ebe8;border-radius:0;background:none;padding:2px 8px 6px 14px;min-width:0}.sb2 .t:nth-child(5n+1){border-left:0;padding-left:0}

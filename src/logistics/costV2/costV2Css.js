@@ -3,7 +3,7 @@
 // dashboard theme (cards, readable digits, colours, spacing) without touching their numbers. Green theme only.
 export const COST_V2_CSS = `
 .xgc-root{display:flex;flex-direction:column;height:100%;min-width:0;background:#eef2f0;color:#18221d;font-variant-numeric:tabular-nums}
-.xgc-strip{display:flex;align-items:center;gap:12px;padding:10px var(--gut,24px) 4px;flex-wrap:wrap;min-width:0}
+.xgc-strip{display:flex;align-items:center;gap:12px;box-sizing:content-box;min-height:40px;padding:8px var(--gut,24px) 0;flex-wrap:wrap;min-width:0}
 .xgc-pills{display:inline-flex;background:#e3eae6;border-radius:999px;padding:3px;gap:2px}
 .xgc-pills button{border:0;background:transparent;font:600 13px var(--font);color:#5d6762;height:30px;padding:0 16px;border-radius:999px;cursor:pointer}
 .xgc-pills button.on{background:#fff;color:#18221d;box-shadow:0 1px 3px rgba(15,42,29,.12)}
@@ -13,9 +13,9 @@ export const COST_V2_CSS = `
 .xgc-fchip{font:600 11.5px var(--font);color:#1f5a3d;background:#e3f2e9;border-radius:999px;padding:5px 11px;white-space:nowrap}
 .xgc-load{font-size:11.5px;color:#76807b;display:inline-flex;align-items:center;gap:6px}
 .xgc-load i{width:6px;height:6px;border-radius:50%;background:#5e9a78;display:inline-block;animation:lcPulse 1s ease-in-out infinite}
-.xgc-body{flex:1;min-height:0;overflow:auto;padding:6px var(--gut,24px) 40px;display:flex;flex-direction:column;gap:18px;box-sizing:border-box;background:#eef2f0}
+.xgc-body{flex:1;min-height:0;overflow:auto;padding:12px var(--gut,24px) 40px;display:flex;flex-direction:column;gap:16px;box-sizing:border-box;background:#eef2f0}
 .xgc-body>*{flex:none}
-.xgc-card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:22px 24px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0}
+.xgc-card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--pad-card,22px 24px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0}
 .xgc-hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,26vw,420px);gap:20px;align-items:start}
 .xgc-eye{font-size:10.5px;font-weight:700;color:#76807b;letter-spacing:.5px;text-transform:uppercase}
 .xgc-big{font-size:clamp(34px,3.4vw,48px);font-weight:700;letter-spacing:-.03em;line-height:1.05;margin-top:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -58,8 +58,9 @@ export const COST_V2_CSS = `
 .xgc-err{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 .xgc-err button{border:1px solid #d6e3db;background:#fff;border-radius:999px;height:34px;padding:0 16px;font:600 13px var(--font);color:#1f5a3d;cursor:pointer}
 .xgc-old{display:none!important}
+.xgc-root .sb-toggle{margin-right:-16px;position:relative;z-index:3}
 .xgc-allocwrap,.xgc-cnwrap{height:100%;overflow:auto;background:#eef2f0}
-.xgc-back{border:0;background:none;color:#1f5a3d;font:600 13px var(--font);cursor:pointer;padding:10px var(--gut,24px) 0}
+.xgc-back{border:0;background:none;color:#1f5a3d;font:600 13px var(--font);cursor:pointer;padding:8px var(--gut,24px) 0}
 /* today's sections, restyled to the dashboard theme (numbers and wording unchanged) */
 .xgc-body .kpi-card{border-radius:14px!important;border-color:#e3e9e5!important;box-shadow:0 1px 2px rgba(15,42,29,.03)!important}
 .xgc-body .kpi-value,.xgc-body .kpi-card *{font-family:var(--font)!important}
@@ -71,8 +72,7 @@ export const COST_V2_CSS = `
 .xgc-flow .card-hoverable>div:first-child>div:first-child>span:first-child{flex:none;overflow:visible!important;text-overflow:clip!important}
 .xgc-body table{font-variant-numeric:tabular-nums}
 .xgc-body>div>.kpi-card,.xgc-body .xgc-sec .kpi-card{border-radius:18px!important}
-.xgc-root{--card-pad:22px 24px}
-.xgc-flow{display:flex;flex-direction:column;gap:14px;min-width:0}.xgc-flow>*{flex:none}
+.xgc-flow{display:flex;flex-direction:column;gap:16px;min-width:0}.xgc-flow>*{flex:none}
 .xgc-flow .card-hoverable .overflow-x-auto{border:1px solid #e3e9e5;border-radius:12px;box-sizing:border-box}
 .xgc-flow .card-hoverable tbody td{padding-top:8px!important;padding-bottom:8px!important}
 .xgc-flow .card-hoverable tbody td:first-child{font-weight:600}

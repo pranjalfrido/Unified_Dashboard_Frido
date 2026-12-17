@@ -11,9 +11,9 @@ import { ChannelsTable, WatchTable, CampaignsTable, ProductsTable, CredTable } f
 import { PNL_V2_CSS } from '../../pnl/desktop/PnLFrameV2.jsx'
 
 const CSS = `
-.av2{--g:#1f5a3d;--mu:#76807b;--tx:#18221d;--ln:#e6ebe8;padding:18px var(--gut,24px) 40px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.av2{--g:#1f5a3d;--mu:#76807b;--tx:#18221d;--ln:#e6ebe8;padding:0;display:flex;flex-direction:column;gap:16px;min-width:0}
 .av2 .mu{color:var(--mu)}.av2 .sm{font-size:11.5px}
-.av2 .sec{margin:12px 0 -4px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.av2 .sec h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.015em}.av2 .sec .s{color:var(--mu);font-size:13px}
+.av2 .sec{margin:4px 0 -6px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.av2 .sec h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.015em}.av2 .sec .s{color:var(--mu);font-size:13px}
 .av2 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);gap:24px;align-items:start}
 .av2 .hero .big{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}
 .av2 .lab{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mu);display:inline-flex;gap:6px;align-items:center}
@@ -41,7 +41,7 @@ const CSS = `
 .av2 .legend .ln{display:inline-block;width:18px;border-top:2px solid #1f5a3d;vertical-align:middle;margin-right:6px}.av2 .legend .ln.d{border-top:2px dashed #7d8a83}
 .av2-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .av2-tip{position:absolute;z-index:5;background:#17211c;color:#fff;border-radius:10px;padding:8px 10px;font-size:12px;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.2);min-width:140px}.av2-tip .mu{color:#b9c8bf}
-.av2 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.av2 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:1180px){.av2 .two{grid-template-columns:minmax(0,1fr)}.av2 .hero{grid-template-columns:minmax(0,1fr)}.av2 .kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px}.av2 .kpi:nth-child(4){border-left:0;padding-left:2px}}
 .av2 .berow{display:grid;grid-template-columns:30px 96px minmax(0,1fr) minmax(130px,auto);gap:12px;align-items:center;padding:7px 0}
 .av2 .berow .trk{position:relative;height:12px;background:#eef1ef;border-radius:7px}.av2 .berow .trk i.bar{position:absolute;left:0;top:0;bottom:0;border-radius:7px}
@@ -289,7 +289,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
           )
         })}
       </ScrollTabs>
-      <div className="page-scroll" style={{ flex: 1, minHeight: 0 }}>
+      <div className="page-scroll pg-strip" style={{ flex: 1, minHeight: 0 }}>
         <div className="sv2 av2">
           {m.pendingNote && (tab === 'Flipkart' || tab === 'Myntra') && <div className="banner" role="note">{m.pendingNote}</div>}
           {m.lagNote && <div className="note">{m.lagNote}</div>}

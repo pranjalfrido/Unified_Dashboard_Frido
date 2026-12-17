@@ -4,12 +4,12 @@ import { deltaView } from '../../overview/desktop/delta.js'
 export const SV2_CSS = `
 .sv2{--g:#1f5a3d;--gl:#e6f0ea;--ln:#e6ebe8;--ln2:#f0f3f1;--tx:#18221d;--mu:#76807b;--up:#1f8a4c;--dn:#c0392b;--am:#b7791f;font-variant-numeric:tabular-nums;color:var(--tx);font-size:13px}
 .sv2 *{box-sizing:border-box}
-.sv2 .card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:20px 22px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0}
+.sv2 .card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--card-pad,20px 22px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0}
 .sv2 .ct{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
 .sv2 .ct h3{margin:0;font-size:15.5px;font-weight:700;letter-spacing:-.01em;display:inline}.sv2 .ct .s{color:var(--mu);font-size:12px;font-weight:500;margin-left:8px}
-.sv2 .qh{margin:10px 0 0;font-size:20px;font-weight:700;letter-spacing:-.015em;color:var(--tx)}.sv2 .qh .s{font-size:12.5px;font-weight:500;color:var(--mu);margin-left:10px;letter-spacing:0}
+.sv2 .qh{margin:4px 0 -6px;font-size:20px;font-weight:700;letter-spacing:-.015em;color:var(--tx)}.sv2 .qh .s{font-size:12.5px;font-weight:500;color:var(--mu);margin-left:10px;letter-spacing:0}
 .sv2 .stack{display:flex;flex-direction:column;gap:16px}
-.sv2 .g2{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.sv2 .g2{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px;align-items:stretch}
 .sv2 .seg{display:inline-flex;background:#f1f4f2;border-radius:9px;padding:3px;gap:2px}
 .sv2 .seg button{font:inherit;font-size:12px;font-weight:600;color:var(--mu);background:none;border:0;border-radius:7px;padding:5px 11px;cursor:pointer;white-space:nowrap}
 .sv2 .seg button[aria-pressed=true]{background:#fff;color:var(--tx);box-shadow:0 1px 2px rgba(0,0,0,.08)}

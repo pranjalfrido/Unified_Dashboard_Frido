@@ -1889,3 +1889,19 @@ span.pm-act{ cursor:default; color:#1f8a4c }
 .nx-files { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 2px; }
 .nx-xl-file { min-height: 36px; padding: 0 12px; font-size: 13px; }
 .pm-files .nx-xl-file { min-height: 44px; }
+
+/* ---- New desktop layout frame (laptop polish phase 1). One gutter, one page padding, 16 px card gaps. Desktop only. ---- */
+@media (min-width:1024px){
+  .app-shell.nl .app-main{--gut:24px;--gap:16px;--card-pad:16px 18px;--pad-card:16px 18px}
+  .app-shell.nl .page-scroll{padding:16px var(--gut) 40px}
+  /* pages with a tab/channel strip above the scroller: first card 12 px under the strip (strip = 8 px under header + 40 px) */
+  .app-shell.nl .page-scroll.pg-strip{padding:12px var(--gut) 40px}
+  /* the 22 px stack gap of the old layout (rule above) is 16 px in the new layout */
+  .app-shell.nl .page-scroll > div[style*="flex-direction:column"],
+  .app-shell.nl .page-scroll > div[style*="flex-direction: column"]{ gap:16px !important }
+  /* Cogs page carries its own inline 24px 32px: the page-scroll frame is the only padding now */
+  .app-shell.nl .cogs-pg{padding:0!important;min-height:0!important}
+}
+@media (min-width:1440px){
+  .app-shell.nl .app-main{--gut:32px;--card-pad:18px 20px;--pad-card:18px 20px}
+}

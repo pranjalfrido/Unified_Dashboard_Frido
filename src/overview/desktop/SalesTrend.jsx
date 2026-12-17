@@ -16,7 +16,7 @@ const SCOPE = 'All channels'
 import { UNITS_AS_ORDERS_TIP } from '../../unitsAsOrders.js'
 
 const CSS = `
-.st{background:#fff;border:1px solid #e3e9e5;border-radius:18px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);padding:18px 20px 14px;margin:0;min-width:0;font-variant-numeric:tabular-nums}
+.st{background:#fff;border:1px solid #e3e9e5;border-radius:18px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);padding:var(--card-pad,18px 20px 14px);margin:0;min-width:0;font-variant-numeric:tabular-nums}
 .st-h{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .st-h h3{margin:0;font-size:15px;font-weight:700;color:#18221d}.st-h h3 span{font-size:12px;font-weight:500;color:#76807b;margin-left:10px}
 .st-seg{margin-left:auto;display:inline-flex;background:#f1f4f2;border-radius:9px;padding:3px;gap:2px}
