@@ -2,6 +2,7 @@ import { fmtN } from './money.js'
 import { CT2_CSS } from './ChannelsTable.jsx'
 import { inventoryTiles } from './inventoryData.js'
 import Info, { INFO_CSS } from './InfoTip.jsx'
+import SectionHeading from '../../shell/SectionHeading.jsx'
 
 const CSS = `
 .sb2{margin:0 0 16px}
@@ -23,7 +24,7 @@ export default function StateOfBusiness({ inv, skuRows }) {
   return (
     <>
       <style>{CT2_CSS}{INFO_CSS}{CSS}</style>
-      <div className="ov-sec"><h2>Stock position</h2><div className="ln" /></div>
+      <SectionHeading title="Stock position" className="nl-sh-b" />
       <section className="ct2 sb2" aria-label="Inventory">
         <div className="ct2-h"><h3>Inventory<span>all facilities combined{asOf ? ` · snapshot ${asOf}` : ''}</span></h3></div>
         <div className="tl">

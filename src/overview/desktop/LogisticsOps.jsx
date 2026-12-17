@@ -6,6 +6,7 @@ import { logisticsMetrics } from '../overviewMetrics.js'
 import { CT2_CSS } from './ChannelsTable.jsx'
 import Info, { INFO_CSS } from './InfoTip.jsx'
 import { DESKTOP_METRIC_TARGETS, desktopStatus } from '../../config/metricTargets.js'
+import SectionHeading from '../../shell/SectionHeading.jsx'
 
 // Delivery and operations (laptop polish block C): the phone card's layout on desktop. Left: delivered % ring, where shipments ended up,
 // four tiles. Right: Speed and SLA for one flow at a time (Forward / RTO / Reverse). Same values as before and as the phone card.
@@ -84,7 +85,7 @@ export default function LogisticsOps({ fwd, rev, onOpenPage }) {
   return (
     <>
       <style>{CT2_CSS}{INFO_CSS}{CSS}</style>
-      <div className="ov-sec"><h2>Delivery and operations</h2><div className="ln" /></div>
+      <SectionHeading title="Delivery and operations" className="nl-sh-b" />
       <section className="ct2 lo2" aria-label="Logistics and ops">
         <div className="ct2-h">
           <h3>Delivery health<span>forward shipments, whole business · {logisticsData ? `${fmtN(total)} shipments` : failed ? 'unavailable' : 'loading'}</span></h3>

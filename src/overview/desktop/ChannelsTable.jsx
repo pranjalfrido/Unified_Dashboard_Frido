@@ -8,11 +8,9 @@ import { todayIST } from './salesTrendData.js'
 import { salesMetrics } from '../overviewMetrics.js'
 import Info, { INFO_CSS } from './InfoTip.jsx'
 import { UNITS_AS_ORDERS_TIP } from '../../unitsAsOrders.js'
+import SectionHeading from '../../shell/SectionHeading.jsx'
 
 export const CT2_CSS = `
-.ov-sec{display:block;margin:4px 0 10px}
-.ov-sec h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.015em;color:#18221d}
-.ov-sec .ln{display:none}
 .ct2{background:#fff;border:1px solid #e3e9e5;border-radius:18px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);padding:var(--card-pad,16px 20px 12px);margin:0 0 16px;font-variant-numeric:tabular-nums}
 .ct2-h{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .ct2-h h3{margin:0;font-size:15px;font-weight:700;color:#18221d}.ct2-h h3 span{font-size:12px;font-weight:500;color:#76807b;margin-left:10px}
@@ -85,7 +83,7 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, 
   return (
     <>
       <style>{CT2_CSS}{INFO_CSS}</style>
-      {!bare && <div className="ov-sec"><h2>Revenue by channel</h2><div className="ln" /></div>}
+      {!bare && <SectionHeading title="Revenue by channel" className="nl-sh-b" />}
       <section className="ct2" aria-label="Channels" ref={ref} style={bare ? { margin: 0 } : undefined}>
         <div className="ct2-h">
           <h3>Channels<span>{bare ? `all ${t.count} channels · click a row to open its tab` : `all ${t.count} channels · sorted by ${mode === 'net' ? 'net revenue' : 'revenue'}`}</span></h3>

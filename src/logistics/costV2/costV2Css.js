@@ -83,7 +83,9 @@ export const COST_V2_CSS = `
 .xgc-body{padding-left:var(--gut,24px)!important}
 /* in-card "What this says" box (same look as Performance's insight box) */
 .xgc-say h3{margin:0 0 12px;font-size:16px}.xgc-say h3 span{font-size:12px;color:#76807b;font-weight:500;margin-left:8px}
-.xgc-say .xgc-ins{margin:0}
+.xgc-say .xgc-ins{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 28px;background:none;border-radius:0;padding:0;min-height:0}
+.xgc-say .xgc-ins .xgc-it{display:none}
+@media (max-width:1199px){.xgc-say .xgc-ins{grid-template-columns:minmax(0,1fr)}}
 .xgc-kpi .xgc-eye{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .xgc-pt thead th{background:#f4f7f5}
 .xgc-ins{display:grid;gap:6px;background:#f4f7f5;border-radius:12px;padding:12px 14px;margin:0 0 14px;align-content:start}

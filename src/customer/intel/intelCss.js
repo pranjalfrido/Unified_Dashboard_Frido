@@ -56,6 +56,10 @@ export const XU_CSS = `
 .xu-ins.good{border-left-color:var(--g2)}.xu-ins.good i{background:var(--g2)}
 .xu-ins.watch{border-left-color:var(--watch)}.xu-ins.watch i{background:var(--watch)}
 .xu-ins:last-child:nth-child(odd){grid-column:1/-1}
+.xu-stands .xu-ins-g{gap:8px 28px}
+.xu-stands .xu-ins{border:0;border-radius:0;background:none;padding:0}
+.xu-stands .xu-ins:last-child:nth-child(odd){grid-column:auto}
+.xu-stands .xu-ins i{margin-top:7px}
 .xu-ins b{font-weight:700}
 .xu-wl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .xu-wl.x4{grid-template-columns:repeat(4,minmax(0,1fr))}

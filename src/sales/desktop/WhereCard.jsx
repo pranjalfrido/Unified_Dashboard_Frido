@@ -4,6 +4,7 @@ import { stateRows as ovStateRows } from '../../overview/desktop/productsStatesD
 import { STATE_TILES, stateTileValues, regionBar, tierRowsV2, cityItems, titleCase } from './overallV2Data.js'
 import { Delta, Modal, Seg } from './ui.jsx'
 import { useNeedPrevDetail } from './useNeedPrevDetail.js'
+import SectionHeading from '../../shell/SectionHeading.jsx'
 
 const SHADES = ['#1f5a3d', '#3d7a58', '#5f8f75', '#9cc4ad', '#c3dccd', '#dfeae4']
 const CSS = `
@@ -101,7 +102,7 @@ export default function WhereCard({ data, prevState, geoFull }) {
   const noLoc = st.unattributedShare
   return (
     <>
-      <h2 className="qh">Where?</h2>
+      <SectionHeading title="Channels and states" />
       <section className="card wh" aria-label="Where the sales came from" ref={needRef}>
         <style>{CSS}</style>
         <div className="ct">

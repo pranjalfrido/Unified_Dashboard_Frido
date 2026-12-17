@@ -2,15 +2,13 @@
 // Green only: #1f5a3d, #2f7a55, #5e9a78, #a8c9b3, #c4dccd; red #b5483b for bad; muted red #c9826f for "watch".
 export const SUPPORT_V2_CSS = `
 .xu-body{scroll-behavior:smooth}
+.xu-body .xu-card,.xu-body [id^="cs-"]{scroll-margin-top:16px}
 .xu-root .xc-kpi.sel{padding:6px 14px 4px}
 .xu-card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--card-pad,20px 22px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0;display:flex;flex-direction:column}
 .xu-ct{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:36px;margin-bottom:10px}
 .xu-ct h3{margin:0;font-size:15.5px;font-weight:700;letter-spacing:-.01em;display:inline}
 .xu-ct .xu-s{color:#76807b;font-size:12px;font-weight:500;margin-left:8px}
 .xu-ctl{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
-.xu-qh{display:flex;align-items:baseline;gap:12px;margin:10px 2px -4px;scroll-margin-top:8px}
-.xu-qh h2{margin:0;font-size:19px;font-weight:750;letter-spacing:-.02em;color:#17211c}
-.xu-qh span{font-size:12.5px;color:#76807b}
 .xu-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
 .xu-g2.xu-61{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
 .xu-g2.xu-46{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
@@ -42,9 +40,9 @@ export const SUPPORT_V2_CSS = `
 .xu-hcap .xu-mu{flex:1}.xu-hcap b{color:#1f5a3d}
 .xu-chart{width:100%;height:250px}
 /* stands + watchlist */
-.xu-ins{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.xu-ins{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px 28px}
 .xu-ins{grid-template-columns:repeat(2,minmax(0,1fr))}@media (max-width:1199px){.xu-ins{grid-template-columns:minmax(0,1fr)}}
-.xu-ins li{display:flex;gap:9px;align-items:flex-start;background:#f7faf8;border:1px solid #e6ece8;border-left:3px solid var(--tc,#5e9a78);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.45;color:#3f4944}
+.xu-ins li{display:flex;gap:9px;align-items:flex-start;background:none;border:0;border-radius:0;padding:0;font-size:13px;line-height:1.45;color:#3f4944}
 .xu-ins li.good{--tc:#2f7a55}.xu-ins li.bad{--tc:#b5483b}.xu-ins li.watch{--tc:#c9826f}
 .xu-ins li>i{flex:none;width:7px;height:7px;border-radius:50%;margin-top:6px;background:var(--tc)}
 .xu-ins b{color:#17211c}
@@ -126,6 +124,8 @@ export const SUPPORT_V2_CSS = `
 .xu-aib .xu-an{font-size:12px;font-style:italic;color:#5d6762;padding:4px 4px 10px;line-height:1.45}
 .xu-det table th{text-transform:none!important;letter-spacing:0!important;font-size:12px!important;font-weight:650!important;white-space:nowrap!important}
 .xu-det table td{white-space:nowrap}
+.xu-det table tbody td{padding-top:5px!important;padding-bottom:5px!important;height:34px;box-sizing:border-box}
+.xu-det table tbody tr{height:34px}
 .xu-det [style*="overflow-x: auto"],.xu-det [style*="overflow-x:auto"]{max-width:100%}
 .xu-status{font-size:11.5px;color:#76807b;line-height:1.6;padding:4px 2px;display:flex;gap:22px;flex-wrap:wrap}
 .xu-err{display:flex;flex-direction:column;gap:10px;align-items:flex-start;background:#fbe5e2;color:#b5483b;border:1px solid #f0c9c3;border-radius:12px;padding:12px 16px;font-size:13px}

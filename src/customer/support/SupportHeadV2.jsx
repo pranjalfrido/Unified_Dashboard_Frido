@@ -128,6 +128,7 @@ export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, tren
 
 export function StandsCard({ lines, sub }) {
   if (!lines || !lines.length) return null
+  if (lines.length > 1 && lines.length % 2) lines = lines.slice(0, -1)   // even 2-column list: the lowest-priority line goes when odd
   return (
     <section className="xu-card" aria-label="What stands out">
       <div className="xu-ct"><h3>What stands out<span className="xu-s">{sub}</span></h3></div>

@@ -11,7 +11,8 @@ import CostOverviewMobile from './logistics/mobile/CostOverviewMobile.jsx'
 import CostB2CMobile from './logistics/mobile/CostB2CMobile.jsx'
 import CostFtlMobile from './logistics/mobile/CostFtlMobile.jsx'
 import Cost3plMobile from './logistics/mobile/Cost3plMobile.jsx'
-import { SERIES, TOTAL_NEUTRAL } from './shell/seriesPalette.js'
+import { SERIES, TOTAL_NEUTRAL, isDesktopNL } from './shell/seriesPalette.js'
+import SectionHeading, { plainTitle } from './shell/SectionHeading.jsx'
 import { COST_V2_CSS, COST_COLORS, V2_SER, V2_MODE, V2_OVS, V2_DRIFT } from './logistics/costV2/costV2Css.js'
 import { PNL_V2_CSS } from './pnl/desktop/PnLFrameV2.jsx'
 import { COST_RULES } from './logistics/costV2/costInsightRules.js'
@@ -483,6 +484,7 @@ function partnersNote(shownKeys, allKeys) {
 
 function SectionHdr({ title, note, noteTitle, collapsed, onToggle }) {
   const clickable = typeof onToggle === 'function'
+  if (isDesktopNL()) return <SectionHeading title={plainTitle(title)} note={note || undefined} collapsed={collapsed} onToggle={clickable ? onToggle : undefined} />   // new layout: the one shared heading
   return (
     <div onClick={clickable ? onToggle : undefined} className="xgc-sechdr"
       style={{ display: 'flex', alignItems: 'baseline', gap: 10, margin: '22px 0 11px',

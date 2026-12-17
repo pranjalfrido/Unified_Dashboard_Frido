@@ -1892,6 +1892,15 @@ span.pm-act{ cursor:default; color:#1f8a4c }
 
 /* ---- New desktop layout frame (laptop polish phase 1). One gutter, one page padding, 16 px card gaps. Desktop only. ---- */
 @media (min-width:1024px){
+  /* G8: the one section heading (src/shell/SectionHeading.jsx). 20 px above, 10 px below (the 16 px page gap is part of both). */
+  .app-shell.nl .nl-sh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:4px 0 -6px;scroll-margin-top:12px}
+  .app-shell.nl .nl-sh h2,.app-shell.nl .nl-sh h3{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em;line-height:1.3;color:#17211c}
+  .app-shell.nl .nl-sh .nl-sh-n{font-size:12.5px;font-weight:500;color:#76807b;letter-spacing:0}
+  .app-shell.nl .nl-sh.nl-sh-b{margin:20px 0 10px}
+  .app-shell.nl .nl-sh-tg{cursor:pointer;user-select:none}
+  .app-shell.nl .nl-sh-car{font-size:9px;color:#76807b;display:inline-block;transition:transform .2s}
+}
+@media (min-width:1024px){
   .app-shell.nl .app-main{--gut:24px;--gap:16px;--card-pad:16px 18px;--pad-card:16px 18px}
   .app-shell.nl .page-scroll{padding:16px var(--gut) 40px}
   /* pages with a tab/channel strip above the scroller: first card 12 px under the strip (strip = 8 px under header + 40 px) */

@@ -9,6 +9,7 @@ import { MetricChart, StackedDaily, MonthlyColumns, Spark } from './AdsCharts.js
 import { chColor, money } from './adsFmt.js'
 import { ChannelsTable, WatchTable, CampaignsTable, ProductsTable, CredTable } from './AdsTablesV2.jsx'
 import { PNL_V2_CSS } from '../../pnl/desktop/PnLFrameV2.jsx'
+import SectionHeading from '../../shell/SectionHeading.jsx'
 
 const CSS = `
 .av2{--g:#1f5a3d;--mu:#76807b;--tx:#18221d;--ln:#e6ebe8;padding:0;display:flex;flex-direction:column;gap:16px;min-width:0}
@@ -386,7 +387,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
 
           {/* Is the spend working? */}
           {<>
-          <div className="sec"><h2>Is the spend working?</h2>{working && <span className="s">{working}</span>}</div>
+          <SectionHeading title="Spend and return" note={working || undefined} />
           {table && (
             <ChannelsTable title={tableTitle} subtitle={tableSub} kind={isOverall ? 'Channel' : 'Platform'} rows={table.rows} total={table.total} onOpen={isOverall ? id => m.setTab(id) : null}
               ordersInfo={isOverall ? 'Ad channels only. Vendor Central and quick commerce report units, counted as orders.' : null} bePending={bePending} noBe={noBe} rowNotes={rowNotes} logos={logos} notes={tableNotes}
@@ -395,16 +396,16 @@ export default function AdsDesktopV2({ m, onNearBE }) {
           </>}
           {!credLike && <WatchTable watch={m.watch} prevLabel={prevLabel} onShow={onShow} rulesLines={m.watch?.rulesLines || []} unattributed={m.unattributed} />}
 
-          {isCred && m.cred && <><div className="sec"><h2>What is the revenue made of?</h2><span className="s">CRED sales by category and product</span></div><CredTable cred={m.cred} /></>}
+          {isCred && m.cred && <><SectionHeading title="Revenue by category" note="CRED sales by category and product" /><CredTable cred={m.cred} /></>}
           {!isCred && <>
-          <div className="sec"><h2>What is the spend buying?</h2><span className="s">campaigns and the products they push</span></div>
+          <SectionHeading title="Campaigns and products" note="campaigns and the products they push" />
           {m.hasCampaigns && <CampaignsTable campaigns={m.campaigns} status={m.campaignsStatus} tabLabel={tabLabel} platforms={m.campaignPlatforms} productRows={m.productRows} beByProd={m.beByProd} flagsByKey={m.watch?.flagsByKey || {}} prevByProd={m.prevByProd} prevLabel={prevLabel} tabSpend={m.heroSpend} pillRef={campPill} filtered={filtered} hasLink selCat={m.filter.selCat} selSubCat={m.filter.selSubCat} />}
           <ProductsTable tabLabel={tabLabel} productRows={m.productRows} categoryRows={m.categoryRows} extraRows={m.extraRows} unattributed={m.unattributed} totalSpend={m.totalSpendForShare} beByProd={m.beByProd} flagsByKey={m.watch?.flagsByKey || {}} prevByProd={m.prevByProd} prevByCat={m.prevByCat} prevLabel={prevLabel} pillRef={prodPill} filtered={filtered} />
 
           </>}
           {!isCred && <>
           {/* Over time */}
-          <div className="sec"><h2>Over time</h2></div>
+          <SectionHeading title="Trend over time" />
           <section className="card" aria-label="Daily spend by channel">
             <div className="ct"><div><h3>Daily spend by {isOverall ? 'channel' : 'platform'}</h3> <span className="s">{isOverall ? 'stacked by channel · hover a bar for each channel\'s spend' : 'stacked by platform'}</span></div>
               <Seg value={dailyMode} onChange={setDailyMode} options={[['abs', '₹ stacked'], ['share', 'Share %']]} label="Daily spend view" /></div>

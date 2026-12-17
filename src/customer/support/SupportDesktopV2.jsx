@@ -51,7 +51,7 @@ function DetailedCard({ p, Tables }) {
   const setAll = m => setModes(Object.fromEntries(pctItems.map(i => [i.id, m])))
   const toggle = id => setOpen(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   return (
-    <section className="xu-card xu-det" aria-label="Detailed KPIs">
+    <section id="cs-kpis" className="xu-card xu-det" aria-label="Detailed KPIs">
       <div className="xu-ct">
         <h3>Detailed KPIs<span className="xu-s">one column per period + vs previous · {dGrain === 'day' ? 'last 7 days' : dGrain === 'week' ? 'weekly, the latest week may be partial' : 'monthly, the latest month may be partial'}</span></h3>
         <div className="xu-ctl">
@@ -154,7 +154,6 @@ export default function SupportDesktopV2(p) {
             <CallsSection data={data} latest={latest} grain={grain} win={win} co={lines.hours} />
             <DemandSection data={data} trendModel={trendModel} grain={grain} win={win} heatCo={lines.heat} ordersCo={lines.orders} />
             <PendingSection data={data} co={lines.pend} />
-            <SecHead id="cs-kpis" title="Detailed KPIs" note="every KPI from the CC sheet" />
             <DetailedCard p={p} Tables={Tables} />
             <div className="xu-status">
               <span><b>Tickets</b> Freshdesk, rebuilt daily 11:00 IST · <b>Calls</b> Ozonetel from 1 Oct 2026 · <b>Orders</b> Shopify D2C</span>

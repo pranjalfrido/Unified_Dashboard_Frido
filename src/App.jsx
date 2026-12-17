@@ -96,7 +96,8 @@ import SalesOverallV2 from './sales/desktop/SalesOverallV2.jsx'
 import ReturnAnalysisV2 from './sales/desktop/ReturnAnalysisV2.jsx'
 import ChannelTabV2 from './sales/desktop/ChannelTabV2.jsx'
 import { CHANNELS as V2_CHANNELS, channelView as v2ChannelView, entityRows as v2EntityRows, d2cExpectedReturn } from './sales/desktop/channelView.js'
-import { setDesktopNL, dBar, dGap, SERIES, seriesColor } from './shell/seriesPalette.js'
+import { setDesktopNL, isDesktopNL, dBar, dGap, SERIES, seriesColor } from './shell/seriesPalette.js'
+import SectionHeading, { plainTitle } from './shell/SectionHeading.jsx'
 import { useSidebarPrefs, useSidebarShortcut, useNewLayout, writeNewLayout, NEW_LAYOUT_KEY } from './shell/layoutPrefs.js'
 import OverviewDesktopV2 from './overview/desktop/OverviewDesktopV2.jsx'
 import SalesMobileView from './sales/SalesMobileView.jsx'
@@ -385,6 +386,7 @@ function LKpiCard({ label, value, badgeText, badgeVariant, subValue, subLabel, c
 
 function LSectionTitle({ title, collapsed, onToggle }) {
   const clickable = typeof onToggle === 'function'
+  if (isDesktopNL()) return <SectionHeading title={plainTitle(title)} collapsed={collapsed} onToggle={clickable ? onToggle : undefined} />   // new layout: the one shared heading
   return (
     <div className="lsec" onClick={clickable ? onToggle : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '6px 0 2px', cursor: clickable ? 'pointer' : 'default', userSelect: 'none' }}>
       {clickable && <span style={{ fontSize: 9, color: C.t3, display: 'inline-block', transform: collapsed ? 'rotate(-90deg)' : 'rotate(0deg)', transition: 'transform .2s' }}>▼</span>}
@@ -1096,7 +1098,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
 
   // New desktop layout (LOGI_DESKTOP_BUILD_PROMPT.md): same data, same filters; only the frame, headline and KPI rows are rebuilt.
   const v2on = !!v2
-  const stands = v2on && data ? headlineBullets(data, prevData?.kpis) : []
+  const stands = v2on && data ? (b => (b.length > 1 && b.length % 2 ? b.slice(0, -1) : b))(headlineBullets(data, prevData?.kpis)) : []   // even count: the lowest-priority line goes when odd
   const courierCall = v2on && data ? courierCallouts(data) : []
   const hs = l => (v2on && PERF_SHORT[l]) || l
   const exportItems = v2on && data ? [
@@ -1370,7 +1372,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         </div>
 
         {/* ── Courier Performance Table ── */}
-        <LSectionTitle title="Courier Performance" collapsed={secCollapsed['courier']} onToggle={() => toggleSec('courier')} />
+        {v2 ? <SectionHeading title="Courier performance" collapsed={secCollapsed['courier']} onToggle={() => toggleSec('courier')} /> : <LSectionTitle title="Courier Performance" collapsed={secCollapsed['courier']} onToggle={() => toggleSec('courier')} />}
 
 <div style={{ display: secCollapsed['courier'] ? 'none' : 'grid', gridTemplateColumns: '1fr', gap: 14, minWidth: 0 }}>
           <div className="card-hoverable" style={{ ...cardStyle, minWidth: 0 }}>

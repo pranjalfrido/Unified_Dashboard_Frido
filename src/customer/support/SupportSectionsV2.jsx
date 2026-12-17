@@ -7,13 +7,14 @@ import { SERIES, kGap } from '../../shell/seriesPalette.js'
 import { chipOf, yAxisOf, axisLabel, CH_COL, CH_ORDER, CH_SHORT, GREENS, BAD, WATCH, kfmt } from './supportUi.js'
 import { channelNote, SLA_LIST, dmShort } from './supportInsights.js'
 import { niceTicks } from '../../logistics/costV2/costTicks.js'
+import SectionHeading from '../../shell/SectionHeading.jsx'
 
 // Customer Support, new desktop layout: Volume, Speed and SLA, Calls, Demand and Pending. Same data, formulas and counting rules as
 // today's page (CustomerSupportPage.jsx); only the layout, colours and the callout lines are new.
 const tick = { fontSize: 11, fill: '#76807b' }
 const tip = { borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }
 
-export const SecHead = ({ id, title, note }) => <div id={id} className="xu-qh"><h2>{title}</h2>{note && <span>{note}</span>}</div>
+export const SecHead = ({ id, title, note }) => <SectionHeading id={id} title={title} note={note} />
 const Card = ({ title, sub, ctl, children, style }) => (
   <section className="xu-card" style={style}>
     <div className="xu-ct"><h3>{title}{sub && <span className="xu-s">{sub}</span>}</h3>{ctl && <div className="xu-ctl">{ctl}</div>}</div>
@@ -354,7 +355,7 @@ function PendingTable({ data, kind, note, co }) {
 export function PendingSection({ data, co }) {
   return (
     <>
-      <SecHead id="cs-pending" title="Pending tickets · ageing" note="as of now, whatever dates are chosen" />
+      <SecHead id="cs-pending" title="Pending tickets by age" note="as of now, whatever dates are chosen" />
       <PendingTable data={data} kind="Parent" co={co.Parent} note="Association type Parent or none. Created in the last 45 days and not Resolved / Closed (Junk, i.e. discarded spam, is left out). Age = today − created date; tickets created today count under 1 day." />
       <PendingTable data={data} kind="Child" co={co.Child} note="Association type Child, by the resolver group they were raised to. Same rules: created in the last 45 days, not Resolved / Closed, age = today − created date." />
     </>

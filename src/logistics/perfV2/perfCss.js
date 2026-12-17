@@ -65,6 +65,10 @@ export const PERF_CSS = `
 .xg-fl small{font-size:11.5px;color:#76807b}.xg-fl b{font-size:22px;letter-spacing:-.02em}.xg-fl em{font-style:normal;font-size:11.5px;color:#76807b;min-height:15px}
 .xg-fl u{position:absolute;right:-13px;top:50%;transform:translateY(-50%);text-decoration:none;color:#9aa39e;font-size:12px}
 .xg-insight.xg-stands{background:#f4f7f5}
+/* phase 6: What stands out sits directly in the card as a plain 2-column list (no grey box, no "Highlights" label) */
+.xg-stcard .xg-insight{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 28px;background:none;border-radius:0;padding:0;margin:0}
+.xg-stcard .xg-insight .xg-it{display:none}
+@media (max-width:1199px){.xg-stcard .xg-insight{grid-template-columns:minmax(0,1fr)}}
 .xg-stcard{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--card-pad,20px 24px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)}
 .xg-stcard h3{margin:0 0 12px;font-size:16px}.xg-stcard h3 span{font-size:12px;color:#76807b;font-weight:500;margin-left:8px}
 .xg-body .xg-insight b,.xg-stcard b{font-weight:700}

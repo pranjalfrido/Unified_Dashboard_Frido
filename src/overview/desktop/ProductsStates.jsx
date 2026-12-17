@@ -6,6 +6,7 @@ import { CT2_CSS, Delta } from './ChannelsTable.jsx'
 import { productRows, stateRows, stateGrowthRows, returnStatus, TOP_N } from './productsStatesData.js'
 import { regionTotals, REGIONS } from './stateRegions.js'
 import { todayIST } from './salesTrendData.js'
+import SectionHeading from '../../shell/SectionHeading.jsx'
 
 const TOP_STATES = 9 // the region bar takes one row's worth of height
 const REGION_COLOR = { west: '#1f5a3d', south: '#2f7a55', north: '#5e9a78', east: '#a8c9b3', none: '#e3e8e5' }
@@ -155,7 +156,7 @@ export default function ProductsStates({ data, filters, onOpenSales }) {
   return (
     <>
       <style>{CT2_CSS}{CSS}</style>
-      <div className="ov-sec"><h2>What sold and where</h2><div className="ln" /></div>
+      <SectionHeading title="What sold and where" className="nl-sh-b" />
       {!ready
         ? <DetailGate label="Loading products and states" height={320} />
         : (

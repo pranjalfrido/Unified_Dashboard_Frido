@@ -113,6 +113,18 @@ export function measureInPage() {
     headlineCard: wide ? { sel: wide.sel, height: wide.height, width: wide.width } : null,
     maxBottomEmpty: cards.reduce((m, c) => Math.max(m, c.bottomEmpty || 0), 0),
     cards,
+    // phase 6: every section-level heading candidate (h1-h4 or a known heading class that sits outside any card) with its size and whether it is a SectionHeading
+    headings: (() => {
+      const out = []
+      for (const e of root.querySelectorAll('h1,h2,h3,h4,.nl-sh,.qh,.sec,.ov-sec,.xu-qh,.lsec,.xgc-sechdr,[class*="sechdr"],[class*="sec-title"]')) {
+        if (!vis(e) || e.closest('svg')) continue
+        const sh = e.classList.contains('nl-sh') ? e : e.closest('.nl-sh')
+        if (!sh && e.closest('[class*="card"],section,.ct,.ct2,.ct2-h,[class*="-card"],[role="dialog"],table,.xu-ai,.ca-card')) continue
+        const h = sh ? sh.querySelector('h2,h3') || sh : e; const cs = getComputedStyle(h); const r = (sh || e).getBoundingClientRect()
+        out.push({ text: (h.textContent || '').trim().slice(0, 70), tag: e.tagName.toLowerCase(), cls: (typeof e.className === 'string' ? e.className : '').slice(0, 50), isSectionHeading: !!sh, fontPx: parseFloat(cs.fontSize), weight: cs.fontWeight, top: Math.round(r.top - rr.top + root.scrollTop), qOrAmp: /[?&]/.test(h.textContent || '') })
+      }
+      return out
+    })(),
     overflowElements: overflow,
     pageHasHorizontalScroll: document.documentElement.scrollWidth > innerWidth + 1,
     flags: { apiError: /API error|route not available|\b503\b/i.test(txt), loading: /Loading\.\.\.|Loading…/i.test(txt.slice(0, 4000)), textLength: txt.length },

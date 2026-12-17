@@ -7,6 +7,7 @@ import { customerMetrics } from '../overviewMetrics.js'
 import { desktopStatus } from '../../config/metricTargets.js'
 import Info, { INFO_CSS } from './InfoTip.jsx'
 import { ROAS_FORMULA } from './marketingData.js'
+import SectionHeading from '../../shell/SectionHeading.jsx'
 
 const CSS = `
 .mc2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch;margin:0 0 16px}.mc2.one{grid-template-columns:minmax(0,1fr)}
@@ -116,7 +117,7 @@ export default function MarketingCustomers({ data, customerData, canSeeAds, part
   return (
     <>
       <style>{CT2_CSS}{INFO_CSS}{CSS}</style>
-      <div className="ov-sec"><h2>Ad spend and customers</h2><div className="ln" /></div>
+      <SectionHeading title="Ad spend and customers" className="nl-sh-b" />
       <div className={`mc2${canSeeAds ? '' : ' one'}`}>
         {canSeeAds && <Marketing data={data} partial={partial} cust={cust} onOpen={onOpenPage} />}
         <Customers cust={cust} onOpen={onOpenPage} />

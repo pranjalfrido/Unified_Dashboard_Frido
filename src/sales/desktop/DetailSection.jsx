@@ -5,6 +5,7 @@ import { fmtDateRangeHuman } from '../../responsive/format.js'
 import { heatTable } from './overallV2Data.js'
 import { catHeatTable } from './channelView.js'
 import { Seg } from './ui.jsx'
+import SectionHeading from '../../shell/SectionHeading.jsx'
 
 const CSS = `
 .dt .hm{max-height:560px;overflow:auto;scrollbar-width:thin}
@@ -44,7 +45,7 @@ export default function DetailSection({ data, logos = {}, renderMatrix, cat = nu
   const head = c => group === 'daily' ? fmtDateRangeHuman(c.key, c.key, { withYear: false }) : group === 'weekly' ? `Wk ${fmtDateRangeHuman(c.key, c.key, { withYear: false })}` : c.key
   return (
     <>
-      <h2 className="qh">The detail <span className="s">full tables for checking and export</span></h2>
+      <SectionHeading title="Detail tables" note="full tables for checking and export" />
       <section className="card dt" aria-label={cat ? 'Revenue by category, day by day' : 'Revenue by channel, day by day'} ref={holder}>
         <style>{CSS}</style>
         <div className="ct"><div><h3>{cat ? 'Revenue by category, day by day' : 'Revenue by channel, day by day'}</h3><span className="s">darker = bigger day for that {cat ? 'category' : 'channel'}</span></div>

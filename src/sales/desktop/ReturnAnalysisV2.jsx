@@ -11,6 +11,7 @@ import {
   useReturnAnalysis, groupReturnTrend, exportExchangeCsv, REASON_KINDS, reasonsFor, reasonProducts,
   immatureSince, maturityText, sizeSwapPct, exchTone,
 } from '../returnAnalysisData.js'
+import SectionHeading from '../../shell/SectionHeading.jsx'
 
 // D2C · Return analysis for the new desktop layout. Same request, same data and the same helpers as the existing page
 // (useReturnAnalysis → /api/return-analysis); only the layout and styling are new. Every number is the API's own field.
@@ -494,11 +495,11 @@ export default function ReturnAnalysisV2({ filters, setFilters, subCatFirstOrder
       {data && (
         <>
           <Headline data={data} filters={filters} expectedPct={expectedPct} />
-          <h3 className="qh">What drives returns?</h3>
+          <SectionHeading title="Return drivers" />
           <ByProduct data={data} />
           <div className="g2"><ByPayment data={data} /><Reasons data={data} /></div>
           <div className="g2"><Losing data={data} payment={payment} setPayment={setPayment} /><Cancels rows={data.cancelByBucket} /></div>
-          <h3 className="qh">Over time</h3>
+          <SectionHeading title="Trend over time" />
           <Months data={data} />
           <Exchanges data={data} filters={filters} />
           <div className="card" style={{ padding: '14px 22px' }}>

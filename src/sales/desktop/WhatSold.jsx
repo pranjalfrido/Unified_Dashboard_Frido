@@ -4,6 +4,7 @@ import { fmtDateRangeHuman } from '../../responsive/format.js'
 import { categoryMix, bestSellers } from './overallV2Data.js'
 import { Delta, Seg } from './ui.jsx'
 import { useNeedPrevDetail } from './useNeedPrevDetail.js'
+import SectionHeading from '../../shell/SectionHeading.jsx'
 
 const SHADES = ['#1f5a3d', '#2f7a55', '#5f8f75', '#7fae95', '#9cc4ad', '#b9d6c5', '#cfe3d7', '#e0ede5']
 const CSS = `
@@ -101,7 +102,7 @@ export default function WhatSold({ data, prevState }) {
   const needRef = useNeedPrevDetail(prevState)
   return (
     <>
-      <h2 className="qh">What sold?</h2>
+      <SectionHeading title="Products and categories" />
       <div className="g2" ref={needRef}><Mix data={data} prevState={prevState} /><Best data={data} prevState={prevState} /></div>
     </>
   )
