@@ -57,3 +57,9 @@ export function stateRows({ stateMap = {}, statePrevMap = {}, totalRev = 0 }) {
   const un = totalRev - sum
   return { rows, sum, unattributed: Math.abs(un) >= 1 ? un : 0, unattributedShare: totalRev > 0 ? un / totalRev * 100 : 0, total: totalRev, count: rows.length }
 }
+
+// Growth view of the States card: the same rows, ranked by the rupee change against the previous period (largest move up or down first,
+// so "where are we losing" and "where are we growing" are both at the top). A state with no previous revenue counts its whole revenue as change.
+export function stateGrowthRows(s, statePrevMap = {}) {
+  return s.rows.map(r => ({ ...r, change: r.value - (statePrevMap[r.key] > 0 ? statePrevMap[r.key] : 0) })).sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
+}

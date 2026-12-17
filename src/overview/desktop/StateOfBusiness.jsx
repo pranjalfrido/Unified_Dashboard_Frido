@@ -23,7 +23,7 @@ export default function StateOfBusiness({ inv, skuRows }) {
   return (
     <>
       <style>{CT2_CSS}{INFO_CSS}{CSS}</style>
-      <div className="ov-sec"><h2>State of the business</h2><div className="ln" /></div>
+      <div className="ov-sec"><h2>Stock position</h2><div className="ln" /></div>
       <section className="ct2 sb2" aria-label="Inventory">
         <div className="ct2-h"><h3>Inventory<span>all facilities combined{asOf ? ` · snapshot ${asOf}` : ''}</span></h3></div>
         <div className="tl">

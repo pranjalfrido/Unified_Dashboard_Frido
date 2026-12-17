@@ -35,3 +35,16 @@ describe('stateRows', () => {
   })
 })
 describe('returnStatus', () => { it('uses the approved company limits (19.5 / 22)', () => { expect(returnStatus(23)).toBe('bad'); expect(returnStatus(20)).toBe('warn'); expect(returnStatus(15)).toBe('good'); expect(returnStatus(19.5)).toBe('good'); expect(returnStatus(22)).toBe('warn'); expect(returnStatus(null)).toBe(null) }) })
+
+import { stateGrowthRows } from './productsStatesData.js'
+describe('stateGrowthRows', () => {
+  it('ranks by absolute rupee change vs the previous period, from the same rows', () => {
+    const s = stateRows({ stateMap: { A: { rev: 100 }, B: { rev: 80 }, C: { rev: 50 } }, statePrevMap: { A: 90, B: 160, C: 10 }, totalRev: 300 })
+    const g = stateGrowthRows(s, { A: 90, B: 160, C: 10 })
+    expect(g.map(r => [r.key, r.change])).toEqual([['B', -80], ['C', 40], ['A', 10]])
+  })
+  it('a state without previous revenue counts all of it as change', () => {
+    const s = stateRows({ stateMap: { A: { rev: 100 } }, statePrevMap: {}, totalRev: 100 })
+    expect(stateGrowthRows(s, {})[0].change).toBe(100)
+  })
+})

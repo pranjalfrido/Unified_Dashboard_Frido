@@ -85,7 +85,7 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, 
   return (
     <>
       <style>{CT2_CSS}{INFO_CSS}</style>
-      {!bare && <div className="ov-sec"><h2>Where did the revenue come from?</h2><div className="ln" /></div>}
+      {!bare && <div className="ov-sec"><h2>Revenue by channel</h2><div className="ln" /></div>}
       <section className="ct2" aria-label="Channels" ref={ref} style={bare ? { margin: 0 } : undefined}>
         <div className="ct2-h">
           <h3>Channels<span>{bare ? `all ${t.count} channels · click a row to open its tab` : `all ${t.count} channels · sorted by ${mode === 'net' ? 'net revenue' : 'revenue'}`}</span></h3>

@@ -1,25 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 
-const GAP = 16, MIN_W = 200, COLS = 5
+import { compactCard } from './attentionText.js'
+
+const GAP = 16, MIN_W = 172, COLS = 5
 const CSS = `
 .na{margin:0 0 16px}
-.na-h{display:flex;align-items:baseline;gap:10px;margin:0 0 10px}
+.na-h{display:flex;align-items:baseline;gap:10px;margin:0 0 8px}
 .na-h h2{margin:0;font-size:15px;font-weight:700;color:#18221d}
 .na-h span{font-size:12px;color:#76807b}
 .na-g{display:grid;gap:${GAP}px}
-.na-c{position:relative;background:#fff;border:1px solid #e3e9e5;border-radius:12px;padding:14px 16px 12px 18px;display:flex;flex-direction:column;gap:6px;min-height:118px;overflow:hidden}
+.na-c{position:relative;background:#fff;border:1px solid #e3e9e5;border-radius:10px;padding:9px 10px 9px 14px;display:flex;flex-direction:column;gap:1px;min-width:0;overflow:hidden}
 .na-c::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--e)}
-.na-t{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;font-weight:700;color:#18221d;line-height:1.3}
-.na-t i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--e);margin-top:5px}
-.na-l{font-size:12.5px;color:#5d6762;line-height:1.4}
-.na-k{margin-top:auto;align-self:flex-end;font-size:12.5px;font-weight:600;color:#1f5a3d;text-decoration:none;background:none;border:0;cursor:pointer;padding:2px 0;font-family:inherit}
+.na-t{font-size:12px;font-weight:700;color:#18221d;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.na-l{font-size:11px;color:#76807b;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.na-k{align-self:flex-start;font-size:11.5px;font-weight:600;color:#1f5a3d;text-decoration:none;background:none;border:0;cursor:pointer;padding:0;font-family:inherit;line-height:1.35}
 .na-k:hover{text-decoration:underline}.na-k:focus-visible,.na-more:focus-visible{outline:2px solid #1f5a3d;outline-offset:2px;border-radius:4px}
 .na-more{font:inherit;font-size:12px;font-weight:600;color:#1f5a3d;background:#e6f0ea;border:0;border-radius:999px;padding:3px 10px;cursor:pointer}
 .na-more:hover{background:#d8e8df}
 `
 const EDGE = { bad: '#c0392b', warn: '#b7791f', good: '#1f8a4c' }
 
-// One row of up to 5 equal columns across the content width. A column is never narrower than 230 px: when the row
+// Three lines per card (title, one fact line, link), one row of up to 5 equal columns across the content width. A column is never narrower than 172 px: when the row
 // cannot hold every card, the rest sit behind a "+n more" chip that opens them (no second row until opened).
 export default function NeedsAttention({ cards, onOpen }) {
   const ref = useRef(null)
@@ -46,13 +47,13 @@ export default function NeedsAttention({ cards, onOpen }) {
         {open && cards.length > fit && <button type="button" className="na-more" onClick={() => setOpen(false)} aria-expanded="true">Show fewer</button>}
       </div>
       <div className="na-g" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-        {shown.map(c => (
+        {shown.map(c => { const t = compactCard(c); return (
           <div key={c.id} className="na-c" style={{ '--e': EDGE[c.severity] }}>
-            <div className="na-t"><i />{c.title}</div>
-            {c.lines.map((l, i) => <div key={i} className="na-l">{l}</div>)}
+            <div className="na-t" title={t.fullTitle}>{t.title}</div>
+            <div className="na-l" title={t.fullFact}>{t.fact}</div>
             <button type="button" className="na-k" onClick={() => onOpen(c.link.page)}>{c.link.label} →</button>
           </div>
-        ))}
+        ) })}
       </div>
     </section>
   )

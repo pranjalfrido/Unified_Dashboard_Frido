@@ -318,3 +318,48 @@ Before (same script): Ads 46/46/80, Cost overview 73-110, B2C 73, FTL 64-73, 3PL
 - Measure: gutters 24/32, card gaps 16, maxBottomEmpty 34-37 (unchanged), non-purposeful overflow 6 (unchanged). Ads vertical gaps differ by 0.1 px (sub-pixel).
 - Phone/tablet (390x844, 360x780, 768x1024, flag off + on) for Ads and Logistics Performance vs `before`: 0 differing pixels in all 12 files.
 - Crops in `C:\wt-revamp-baseline\laptop\crops\`: `5b_tat_before.png` / `5b_tat_after.png`, `5b_ads_tbl0_before/after.png` (Channels), `5b_ads_tbl1_before/after.png` (Last 6 months). Note: the `_after` Ads crops were taken with the real clock, `_before` from the frozen-clock capture, so their numbers differ; only the icons/dots are compared.
+
+## Phase 5a notes (Overview: blocks G, F, A, B, C)
+
+Files (all desktop-only Overview v2, `src/overview/desktop/`): `NeedsAttention.jsx`, `attentionText.js`(+test), `OverviewDesktopV2.jsx`, `ProductsStates.jsx`, `productsStatesData.js`(+test), `stateRegions.js`(+test), `MarketingCustomers.jsx`, `LogisticsOps.jsx`, plus heading text in `ChannelsTable.jsx` / `StateOfBusiness.jsx`. Shared file touched: `sales/desktop/HeadlineCard.jsx` (new optional prop `onOpenSales`, 3 lines; Sales never passes it, so Sales is unchanged). `LogisticsOpsMobile.jsx`, `index.css`, `App.jsx` not touched.
+
+**Per block**
+- G Needs attention: 3 lines (title, one fact line, link), ~68 px tall, 5 in one row from 1280 (min column 172 px, 16 px gaps; 3 + "Show all" at ~1024). Text is shortened only in the display layer (`attentionText.js`): same numbers, e.g. "₹12.56 Cr vs ₹13.89 Cr · −₹1.33 Cr". Full title and fact stay in `title` tooltips. `attentionRules.js` untouched.
+- F Top card: Sales `HeadlineCard` with `showPace={false}`, chart / dropdown / best-lowest marks identical to Sales, no weekend band. "Open Sales" link top right. Right column (pace + Where gross revenue goes) stretches to the same height (pace card natural height, breakdown card absorbs the rest and spaces its bar and legend).
+- A: "Top sub-categories" + "Top states", equal height, names one line + ellipsis + title. India map removed; "Share by region" bar (West / South / North / East & NE / Not recorded) from `stateRegions.js`; 9 states; "Not mapped" and "State not recorded" rows moved to the card footers (with their old tooltips); Revenue / Growth toggle.
+- B: 1:1 columns, equal height, Marketing top 4 platforms + "+ 3 smaller platforms · ₹3.29 L" (Show all expands), notes moved into ⓘ, Customers reordered as in the mockup (3 tiles, new/repeat bar, 3 tiles, footer) and filled to the same height. "Open Ads" / "Open Customer" links added (mockup).
+- C: ring + big Delivered %, ended-up bar, 4 tiles (RTO %, First attempt, NDR with "x% resolved", Zero-att. RTO), Speed and SLA with Forward / RTO / Reverse toggle (stage chips then SLA bars), ~300 px tall (was ~856 px at 1366). Not-matured state shows the existing text in one amber pill; matured shows the existing green badge. SLA breach, Reattempt % and the separate Delivered tile are dropped (Delivered is the ring).
+
+**Decisions (not hard rules)**
+- Region list: Madhya Pradesh -> West, Chhattisgarh -> East, Rajasthan / UP / Uttarakhand -> North, Andaman & Nicobar / Lakshadweep -> South (the data's own "Central" region is folded into those). Anything not in the list (US states, Dubai, "Others") plus sales with no state = "Not recorded", so the five parts add up to Gross.
+- Growth toggle ranks states by the absolute rupee change vs the previous period (largest move up or down first) and shows a signed "Change" column instead of the Share bar. Reason: the mockup note says it answers "where are we losing", which a plain highest-first ranking would hide. Uses `stateMap` / `statePrevMap` already loaded.
+- Share bar uses the mockup greens (not the multi-series palette): it is a sequential share, not series.
+- Products table below 700 px card width drops Units and Net rev (mockup shows 5 columns); at 1680+ it shows Category, Units and Net rev again. Names get the room.
+- Heading renames done for all five Overview sections now (Revenue by channel, What sold and where, Ad spend and customers, Delivery and operations, Stock position); the shared `SectionHeading` is still phase 6.
+- Tile label "Expected return %" kept (it is what Sales' card says; the mockup's "Returns %" would change Sales).
+- Needs attention link keeps "→" (like every other Overview link), mockup uses "›". Gap is 16 px (mockup 10) to match the 16 px rule.
+- "New Delhi" and "Delhi" are separate rows in the state data (pre-existing); not merged, because that would change numbers.
+- Delivery stage chips use the desktop card's own labels; "x of y" counts of the SLA bars moved into the bar's tooltip (mockup has % only), and the share % in the ended-up legend moved into tooltips.
+
+**Overview page height (full page, px) before -> after:** 1280: 4291 -> 3068, 1366: 4106 -> 3021, 1440: 3995 -> 3154, 1920: 3841 -> 3089.
+
+**Measurements (after):** left / right gutter 24 (1280, 1366), 32 (1440, 1920); horizontal gaps 16; vertical gaps 16 between cards (56 where a section heading sits between); headline card 546 (1280), 550 (1366), 580 (1440, 260 px chart, same as Sales), 554 (1920); bottom-empty max 8 to 13 px at 1280 / 1366 / 1440; at 1920 the tool reports 122 on the right-column breakdown card but the screenshot shows 14 px (its legend is `display:contents` rows the tool cannot measure; same number before this change); no clipped overflow (only the sidebar / bell 3-5 px, as before). Section card heights: Needs attention 68; Delivery and operations 299 (target ~300); sub-categories and states equal (533 at 1366); marketing and customers equal (361).
+
+**Numbers check (Overview `.txt` before vs after, 1366; the other sizes behave the same).** Every figure in the headline card matches (Gross ₹23.56 Cr ▼5.3%, Net ₹17.42 Cr ▼1.9%, Orders 1,35,767 ▼2.1%, AOV ₹1,735 ▼3.3%, ASP ₹1,367 ▲11.2%, Return 17.3% ▼2.1 pt). Differences, all explained:
+1. Headings renamed (5 sections), "Products" -> "Top sub-categories", "States" -> "Top states", "Marketing & customers" etc.
+2. Needs attention text shortened (numbers identical); "Open Logistics" etc. unchanged.
+3. Old trend card: "Gross rev / Net rev / Orders / Units / AOV / ASP / Expected return %" tiles -> headline number + Net revenue / Orders / AOV / ASP / Expected return %. The Units tile is gone (units 1,72,337 stay in the line under the big number); its ▼14.8% delta is not shown. New text from the Sales card: "was ₹17.77 Cr", "was 1,38,623", "6 channels: ₹1,566 / ₹1,215", "limit 19.5%", MoM ▲6.9%, YoY ▲67.0%, "₹24.88 Cr in 20 – 30 Nov", best / lowest day marks (+51% / −28% vs average), no "weekend" band or legend.
+3b. These "new" numbers are the same ones the Sales tab shows for the same range (held equal by `headlineModel` and its test).
+4. Sub-categories: Net rev column hidden at this width (hidden below 700 px card width). "Not mapped ₹4.63 L 0.2%" row -> footer "₹4.63 L (0.2%) not mapped to a sub-category".
+5. States: map legend (Low / High) gone; Rajasthan (10th row) not shown because 9 states are listed (still in Show all); "State not recorded ₹4.13 Cr 17.5%" -> footer; new region shares West 31%, South 23%, North 19%, East & NE 9%, Not recorded 18% (new, from the state rows).
+6. Marketing: Blinkit / Zepto / Instamart rows -> "+ 3 smaller platforms · ₹3.29 L" (1.84 L + 95,758 + 49,396); "Share of spend" header -> "Share"; the long note is a tooltip. Customers: the long note is a tooltip, footer keeps the ₹12.56 Cr.
+7. Delivery: Delivered tile = ring (87.0%); Reattempt % (9.4%) and SLA breach % (—) dropped; NDR resolved 44.9% is now the NDR tile's sub-text; "red below 89%" target lines moved to tile tooltips; legend percentages in tooltips; RTO and Reverse stage / SLA numbers (8.6d, 4.9d, 13.4d, 65.0%, 96.4%, 13,965 of 21,473 ...) appear when the RTO / Reverse toggle is chosen (checked by clicking: Reverse shows "—" for every value, as before). "x of y" counts for Forward are in tooltips.
+8. Stock position heading only.
+
+**Checks**
+- Phone / tablet Overview (390x844, 360x780, 768x1024, flag off + on) vs `before`: 0 differing pixels in 5 of 6 files; tablet 768 flag off = 2786 px, the known scattered noise (same count as phases 1-4). Sales overall + Sales Shopify, all 6 phone / tablet files each: 0.
+- `npx vitest run`: 58 files / 602 tests pass (new: stateRegions 7, attentionText 4, stateGrowthRows 2). `npm run build` ok.
+- Interaction check (Playwright, 1366): Growth toggle, RTO / Reverse toggle and Marketing "Show all" work, no page errors (`.laptop/_p5a_interact.mjs`).
+- Crops (before / after, 1366) in `C:\wt-revamp-baseline\laptop\crops\`: `overview_5a_{G,F,A,B,C}_before_1366.png` and `overview_5a_{G,F,A,B,C}_after_1366.png`.
+
+**NavAI note (CLAUDE.md sync rule):** layout only, no endpoint or metric logic changed; nothing for NavAI to update.

@@ -45,10 +45,11 @@ const CSS = `
 .hc .leg .sp{flex:1}.hc .leg .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
 .hc .est{font-size:11.5px;color:#76807b;background:#f1f4f2;border-radius:999px;padding:2px 9px;white-space:nowrap}
 .hc .note{font-size:11.5px;color:#b7791f;margin-top:6px}
+.hc.rel{position:relative}.hc .olk{position:absolute;top:18px;right:22px;font:inherit;font-size:12.5px;font-weight:600;color:#1f5a3d;background:none;border:0;cursor:pointer;padding:0;flex:none;white-space:nowrap}.hc .olk:hover{text-decoration:underline}
 `
 
 // cfg (opt-in, channel tabs): { kpis: [keys], ret: {value,status,limit}, extras, chKey, name, lab (headline label), info }
-export default function HeadlineCard({ data, filters, prevState, label = 'Gross revenue incl. GST', cfg = null, showPace = true }) {
+export default function HeadlineCard({ data, filters, prevState, label = 'Gross revenue incl. GST', cfg = null, showPace = true, onOpenSales = null }) {
   const { pr, prev, failed } = prevState
   const [sel, setSel] = useState('gross')
   const rangeKey = `${filters?.start}|${filters?.end}`
@@ -115,7 +116,7 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
   }
   const signed = p => `${p >= 0 ? '+' : '−'}${Math.abs(Math.round(p))}%`
   return (
-    <section className="card hc" aria-label="Sales headline">
+    <section className={`card hc${!showPace && onOpenSales ? ' rel' : ''}`} aria-label="Sales headline">
       <style>{INFO_CSS}{CSS}</style>
       <div className="top">
         <div style={{ minWidth: 0 }}>
@@ -127,6 +128,7 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
             {data.yoyRev > 0 && <span className="p">YoY <Delta value={pctChange(m.totalRev, data.yoyRev)} /></span>}
           </div>
         </div>
+        {!showPace && onOpenSales && <button type="button" className="olk" onClick={onOpenSales}>Open Sales →</button>}
         {showPace && pace && (() => { const paceAll = !!(cfg?.scope && last?.all); const allInfo = paceAll ? <Info label="Pace change: compared with all of Amazon" text="Compared with all of Amazon (Seller + Vendor Central): last month's file has no split by account type." /> : null; const estPace = cfg?.estDays > 0 ? <Info label={`Pace change: incl. ${cfg.estDays} estimated day${cfg.estDays === 1 ? '' : 's'}`} text={`Incl. ${cfg.estDays} estimated day${cfg.estDays === 1 ? '' : 's'}. ${cfg.estTip}`} /> : null; return (
           <div className="pace">
             <div className="h"><span>{pace.monthLabel} pace <Info label="How is the pace worked out?" text={`Sales so far ÷ ${pace.k} complete days × ${pace.dim} days in ${pace.monthLabel}. The marker shows ${pace.prevMonthLabel} at the same point.`} /></span><b>{fmt(pace.projected)}</b></div>
