@@ -12,7 +12,8 @@ import CostB2CMobile from './logistics/mobile/CostB2CMobile.jsx'
 import CostFtlMobile from './logistics/mobile/CostFtlMobile.jsx'
 import Cost3plMobile from './logistics/mobile/Cost3plMobile.jsx'
 import { SERIES, TOTAL_NEUTRAL, isDesktopNL } from './shell/seriesPalette.js'
-import SectionHeading, { plainTitle } from './shell/SectionHeading.jsx'
+import SectionHeading from './shell/SectionHeading.jsx'
+import { plainTitle } from './shell/plainTitle.js'
 import { COST_V2_CSS, COST_COLORS, V2_SER, V2_MODE, V2_OVS, V2_DRIFT } from './logistics/costV2/costV2Css.js'
 import { PNL_V2_CSS } from './pnl/desktop/PnLFrameV2.jsx'
 import { COST_RULES } from './logistics/costV2/costInsightRules.js'
@@ -2227,6 +2228,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   // slicers (zone, mode, payment, weight band) do not reach this chart — trendAll is
   // aggregated at (month, courier) only. That is the right call here: "has this carrier's
   // rate moved" is a question about the carrier, not about a slice of its parcels.
+  const [hoverDrift, setHoverDrift] = useState(null)   // courier name under the pointer in the legend (new layout): its line is drawn on top, the rest fade
   const driftCouriers = useMemo(() => {
     // trendAll, not byCourierMonth: see driftSeries below.
     const rows = agg?.trendAll || []
@@ -4165,7 +4167,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   useEffect(() => () => onDeskCtrl?.(null), [onDeskCtrl])
 
   const sidebar = (
-    <div style={{ width: sidebarOpen ? 220 : 0, minWidth: sidebarOpen ? 220 : 0, transition: 'width .25s ease, min-width .25s ease', overflow: 'hidden', borderRight: `1px solid ${C.border}`, background: C.card, display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
+    <div style={{ width: sidebarOpen ? 220 : 0, minWidth: sidebarOpen ? 220 : 0, transition: 'width .25s ease, min-width .25s ease', overflow: 'hidden', borderRight: v2 && !costMobile && !sidebarOpen ? 'none' : `1px solid ${C.border}`, background: C.card, display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
       {/* The column scrolls, so nothing inside it should ever be compressed to fit —
           `> * { flex-shrink: 0 }` keeps every control at its natural height instead of
           letting the last ones collapse into slivers. */}
@@ -6663,7 +6665,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         <Card style={{ display: 'flex', flexDirection: 'column' }} title={isMobile ? "Cost Efficiency Across Weight Slabs" : "Cost per shipment vs cost per kg, by weight slab"}
           note={isMobile ? "" : "both in ₹ on one axis — heavier slabs cost more per parcel but less per kg"}>
           {v2on && <CostCallout pair lines={dd(slabLines(slabRows, kpis?.cpk))} />}
-          <div className="xgc-multi" style={{ flex: 1, minHeight: 200 }}>
+          <div className="xgc-multi" style={{ flex: 1, minHeight: v2on ? 260 : 200 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={bandRows} margin={isMobile ? { top: 12, right: 10, left: -24, bottom: 4 } : { top: 12, right: 12, left: 4, bottom: 4 }} barGap={4}>
                 <CartesianGrid stroke={VIZ.grid} vertical={false} />
@@ -6788,12 +6790,18 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 <Legend {...chartLegendProps({ fontSize: 9.5, iconSize: 7, height: 24 })}
                   iconType="plainline"
                   wrapperStyle={{ fontSize: 9.5, paddingTop: 2, lineHeight: 1.2 }}
-                  wrapperClassName="drift-legend" />
-                {driftCouriers.map((c, i) => (
-                  <Line key={c} type="monotone" dataKey={c} name={c}
-                    stroke={DRc[i % DRc.length]} strokeDasharray={v2on && i >= SERIES.length ? '5 3' : undefined} strokeWidth={2}
-                    dot={{ r: 2.5 }} connectNulls />
-                ))}
+                  wrapperClassName="drift-legend"
+                  {...(v2on ? { onMouseEnter: e => setHoverDrift(e?.dataKey ?? null), onMouseLeave: () => setHoverDrift(null) } : {})} />
+                {/* New layout: the 5 couriers with the most spend (driftCouriers is sorted by spend) take palette colours, the rest are light grey. */}
+                {driftCouriers.map((c, i) => {
+                  const top = v2on ? i < 5 : true
+                  const dim = v2on && hoverDrift != null && hoverDrift !== c
+                  return (
+                    <Line key={c} type="monotone" dataKey={c} name={c}
+                      stroke={v2on ? (top ? SERIES[i] : '#cfd6d2') : DRc[i % DRc.length]} strokeWidth={v2on && hoverDrift === c ? 3 : 2}
+                      strokeOpacity={dim ? 0.18 : undefined} dot={dim ? { r: 2.5, fillOpacity: 0.18, strokeOpacity: 0.18 } : { r: 2.5 }} connectNulls />
+                  )
+                })}
               </ComposedChart>
             </ResponsiveContainer>
           </div>

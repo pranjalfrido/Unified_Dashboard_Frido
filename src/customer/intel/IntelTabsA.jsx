@@ -256,7 +256,7 @@ export function Retention({ ctx }) {
   const avg12 = (() => { const b = complete.slice(0, -1).slice(-12); const num = b.reduce((s, q) => s + (cm.map[q.cohort]?.[1]?.customers || 0), 0), den = b.reduce((s, q) => s + q.size, 0); return den ? num / den * 100 : null })()
   const asOf = end ? dayLabel(end) : 'the end date'
   const maxM = Math.min(lim, cm.maxIdx)
-  const rows = cm.months.filter(c => (cm.base0[c] || 0) > 0)
+  const rows = cm.months.filter(c => (cm.base0[c] || 0) > 0).slice(-lim)   // latest `lim` cohorts (default 12); the same number caps the months across
   return (
     <>
       <Hero label="Average M1 retention" info="Share of each cohort that ordered again in the month after its first order, weighted by cohort size. Higher half vs lower half of cohorts for the change." value={`${cm.avgM1.toFixed(1)}%`} delta={<Delta cur={cm.avgM1} prev={cm.prevM1} pts />}
@@ -281,7 +281,7 @@ export function Retention({ ctx }) {
           <XChart data={cm.quality.map(q => ({ ...q, partial: !q.complete }))} bars={[{ key: 'size', name: 'Cohort size', color: G.g4 }]} lines={[{ key: 'm1', name: 'M1 retention %', color: G.g, axis: 'r' }]} leftFmt={axisNum} rightFmt={v => `${v}%`} tipFmt={(v, n) => [n === 'Cohort size' ? fmtN(v) : `${(+v).toFixed(1)}%`, n]} height={200} />
         </Card>
       </div>
-      <Card title="Cohort heatmap" sub="share of each cohort that ordered again" ctl={<><Seg value={mode} onChange={setMode} options={[['customer', 'Customers'], ['sales', 'Sales']]} /><Seg value={disp} onChange={setDisp} options={[['pct', '%'], ['count', 'Count']]} /><Seg value={lim} onChange={setLim} options={[[6, '6'], [12, '12'], [24, '24'], [36, '36']]} label="Months shown" /></>}>
+      <Card title="Cohort heatmap" sub="share of each cohort that ordered again" ctl={<><Seg value={mode} onChange={setMode} options={[['customer', 'Customers'], ['sales', 'Sales']]} /><Seg value={disp} onChange={setDisp} options={[['pct', '%'], ['count', 'Count']]} /><Seg value={lim} onChange={setLim} options={[[6, '6'], [12, '12'], [24, '24'], [36, '36']]} label="Cohorts shown" /></>}>
         <div style={{ overflowX: 'auto' }}>
           <table className="xu-hm">
             <thead><tr><th className="lbl">Cohort</th><th>Size</th>{Array.from({ length: maxM + 1 }, (_, i) => <th key={i}>M{i}</th>)}</tr></thead>

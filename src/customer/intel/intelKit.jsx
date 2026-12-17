@@ -97,8 +97,6 @@ export function Chips({ items }) {
 
 export function Stands({ lines, sub, title = 'What stands out' }) {
   if (!lines?.length) return null
-  // even 2-column grid: with an odd count (3, 5) the lowest-priority line is dropped (lines arrive in rule priority order); one line stays full width
-  if (lines.length > 1 && lines.length % 2) lines = lines.slice(0, -1)
   return (
     <section className="xu-card xu-stands" aria-label={title}>
       <div className="xu-ct"><div><h3>{title}</h3>{sub && <span className="s">{sub}</span>}</div></div>

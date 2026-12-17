@@ -151,7 +151,6 @@ export function CostCallout({ lines, max = COST_RULES.calloutLines, title = 'Wha
 
 export function CostSay({ title = 'What this says', sub, lines }) {
   if (!lines?.length) return null
-  if (lines.length > 1 && lines.length % 2) lines = lines.slice(0, -1)   // even 2-column list: the lowest-priority line goes when odd
   return (
     <section className="xgc-card xgc-say" data-testid="cost-say">
       <h3>{title}{sub && <span>{sub}</span>}</h3>

@@ -97,7 +97,8 @@ import ReturnAnalysisV2 from './sales/desktop/ReturnAnalysisV2.jsx'
 import ChannelTabV2 from './sales/desktop/ChannelTabV2.jsx'
 import { CHANNELS as V2_CHANNELS, channelView as v2ChannelView, entityRows as v2EntityRows, d2cExpectedReturn } from './sales/desktop/channelView.js'
 import { setDesktopNL, isDesktopNL, dBar, dGap, SERIES, seriesColor } from './shell/seriesPalette.js'
-import SectionHeading, { plainTitle } from './shell/SectionHeading.jsx'
+import SectionHeading from './shell/SectionHeading.jsx'
+import { plainTitle } from './shell/plainTitle.js'
 import { useSidebarPrefs, useSidebarShortcut, useNewLayout, writeNewLayout, NEW_LAYOUT_KEY } from './shell/layoutPrefs.js'
 import OverviewDesktopV2 from './overview/desktop/OverviewDesktopV2.jsx'
 import SalesMobileView from './sales/SalesMobileView.jsx'
@@ -1098,7 +1099,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
 
   // New desktop layout (LOGI_DESKTOP_BUILD_PROMPT.md): same data, same filters; only the frame, headline and KPI rows are rebuilt.
   const v2on = !!v2
-  const stands = v2on && data ? (b => (b.length > 1 && b.length % 2 ? b.slice(0, -1) : b))(headlineBullets(data, prevData?.kpis)) : []   // even count: the lowest-priority line goes when odd
+  const stands = v2on && data ? headlineBullets(data, prevData?.kpis) : []   // never drop a line; an odd last item spans the row (CSS)
   const courierCall = v2on && data ? courierCallouts(data) : []
   const hs = l => (v2on && PERF_SHORT[l]) || l
   const exportItems = v2on && data ? [

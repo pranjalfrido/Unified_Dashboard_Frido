@@ -26,7 +26,7 @@ const CSS = `
 .rc-d{font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;line-height:17px}.rc-d.up{background:#e3f3ea;color:#1f8a4c}.rc-d.dn{background:#fbe5e2;color:#c0392b}.rc-d.zero{background:#eef1ef;color:#76807b;font-weight:600}
 .rc-stack{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#eef2f0;margin:8px 0 10px;gap:2px}
 .rc-stack span{min-width:2px}
-.rc-leg{display:grid;grid-template-columns:minmax(max-content,1fr) auto auto;gap:6px 10px;align-items:center;font-size:12px;margin-top:auto}
+.rc-leg{display:grid;grid-template-columns:minmax(max-content,1fr) auto auto;gap:6px 10px;align-items:center;font-size:12px;margin-top:8px}
 .rc-leg.d4{grid-template-columns:minmax(max-content,1fr) auto auto auto}
 .rc-leg .n{display:flex;align-items:center;gap:7px;color:#42504a;white-space:nowrap}.rc-leg .n .t{white-space:nowrap}
 .rc-leg:not(.d4) .hdr,.rc-leg:not(.d4) .c{display:none}.rc-leg.wrap{grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;font-size:11.5px}.rc-leg.wrap .n,.rc-leg.wrap .n .t{white-space:normal}.rc-leg.wrap .n i{align-self:flex-start;margin-top:4px}

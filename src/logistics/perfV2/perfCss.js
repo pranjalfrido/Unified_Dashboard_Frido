@@ -68,6 +68,7 @@ export const PERF_CSS = `
 /* phase 6: What stands out sits directly in the card as a plain 2-column list (no grey box, no "Highlights" label) */
 .xg-stcard .xg-insight{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 28px;background:none;border-radius:0;padding:0;margin:0}
 .xg-stcard .xg-insight .xg-it{display:none}
+.xg-stcard .xg-insight .xg-il:last-child:nth-child(even){grid-column:1/-1}
 @media (max-width:1199px){.xg-stcard .xg-insight{grid-template-columns:minmax(0,1fr)}}
 .xg-stcard{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--card-pad,20px 24px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)}
 .xg-stcard h3{margin:0 0 12px;font-size:16px}.xg-stcard h3 span{font-size:12px;color:#76807b;font-weight:500;margin-left:8px}
@@ -97,8 +98,8 @@ export const PERF_CSS = `
 .xg-kgrp{margin-top:10px;padding-top:8px}.xg-kgrp .xc-kpis{margin-top:6px}
 .xg-kgrp .xc-kv{margin-top:2px;line-height:1.15}.xg-kgrp .xc-kf{margin-top:3px}.xg-kgrp .xc-kpi.sel{padding-top:4px}
 .xg-chead{margin:6px 0 2px}.xg-sel{height:28px}.xg-kgrp .xc-eye{height:18px;line-height:16px}.xg-body .xc-card>.xc-hero .xc-tot{font-size:20px}
-.xg-kgrp{position:relative;margin-top:14px;padding-top:6px}.xg-kgrp .xg-kh{position:absolute;top:-7px;left:0;background:#fff;padding-right:10px;line-height:14px}
-.xg-kgrp .xc-kpis{margin-top:4px}
+.xg-kgrp{position:relative;margin-top:14px;padding-top:6px}.xg-kgrp ~ .xg-kgrp{margin-top:23px}.xg-kgrp .xg-kh{position:absolute;top:-7px;left:0;background:#fff;padding-right:10px;line-height:14px}
+.xg-kgrp .xc-kpis{margin-top:2px}.xg-chead{margin:2px 0 0}
 .xg-kgrp .xc-eye button{height:20px!important;margin:-1px -3px!important}
 .xg-kgrp .xc-chip{padding:1px 7px}.xg-kgrp .xc-kv{font-size:24px}
 }

@@ -147,10 +147,14 @@ function DetailCard({ m }) {
   const rtdValue = rtd.length === 1 ? rtd[0] : '__all'
   // Rows are windowed against the page scroller: only the rows in (and just around) view are in the DOM, so the long table stays quick and
   // has no inner scroll box. Row height is fixed (34 px); an expanded SKU adds its location rows (30 px each).
+  // Only the first 50 rows are drawn; "Show 50 more" adds 50. Search, filters and status chips act on the full list, and Export uses the full list.
+  const [lim, setLim] = useState({ list: detailSkus, n: 50 })
+  const limit = lim.list === detailSkus ? lim.n : 50   // a new list (filter, search, sort) starts at 50 again
+  const shownSkus = useMemo(() => detailSkus.slice(0, limit), [detailSkus, limit])
   const tblRef = useRef(null)
   const [win, setWin] = useState({ s: 0, e: 80 })
-  const exIdx = expandedSku == null ? -1 : detailSkus.findIndex(s => s.skuKey === expandedSku)
-  const exExtra = exIdx < 0 ? 0 : (Math.max(1, regularLocations(detailSkus[exIdx]).filter(l => l.totalInvt > 0 || l.avgSale > 0).length)) * 30
+  const exIdx = expandedSku == null ? -1 : shownSkus.findIndex(s => s.skuKey === expandedSku)
+  const exExtra = exIdx < 0 ? 0 : (Math.max(1, regularLocations(shownSkus[exIdx]).filter(l => l.totalInvt > 0 || l.avgSale > 0).length)) * 30
   useEffect(() => {
     const tbl = tblRef.current
     if (!tbl) return undefined
@@ -166,17 +170,17 @@ function DetailCard({ m }) {
       let off = scTop - bodyTop
       if (exIdx >= 0 && off > (exIdx + 1) * 34 + exExtra) off -= exExtra
       const s = Math.max(0, Math.floor(off / 34) - 20)
-      const e = Math.min(detailSkus.length, Math.ceil((off + h) / 34) + 20)
+      const e = Math.min(shownSkus.length, Math.ceil((off + h) / 34) + 20)
       setWin(w => (w.s === s && w.e === e ? w : { s, e }))
     }
     const on = () => { if (!raf) raf = requestAnimationFrame(calc) }
     calc()
     sc.addEventListener('scroll', on, { passive: true }); window.addEventListener('resize', on)
     return () => { sc.removeEventListener('scroll', on); window.removeEventListener('resize', on); if (raf) cancelAnimationFrame(raf) }
-  }, [detailSkus, exIdx, exExtra])
-  const wS = Math.min(win.s, detailSkus.length), wE = Math.min(Math.max(win.e, wS), detailSkus.length)
+  }, [shownSkus, exIdx, exExtra])
+  const wS = Math.min(win.s, shownSkus.length), wE = Math.min(Math.max(win.e, wS), shownSkus.length)
   const topH = wS * 34 + (exIdx >= 0 && exIdx < wS ? exExtra : 0)
-  const botH = (detailSkus.length - wE) * 34 + (exIdx >= wE ? exExtra : 0)
+  const botH = (shownSkus.length - wE) * 34 + (exIdx >= wE ? exExtra : 0)
   const WID0 = { category: 9, subCategory: 15, sku: 15, rtdInvt: 7, rawInvt: 7, rawBlockedInvt: 7, totalInvt: 8, avgSale: 8, doi: 6, stockStatus: 9, websiteStatus: 10 }
   const WID = { ...WID0, ...wOver }
   const widSum = cols.reduce((a, k) => a + (WID[k] || 8), 0) || 1
@@ -235,7 +239,7 @@ function DetailCard({ m }) {
         </thead>
         <tbody>
           {topH > 0 && <tr style={{ height: topH }} aria-hidden="true"><td colSpan={cols.length} style={{ padding: 0, border: 0, height: topH }} /></tr>}
-          {detailSkus.slice(wS, wE).map((s, rel) => {
+          {shownSkus.slice(wS, wE).map((s, rel) => {
             const i = wS + rel
             const open = expandedSku === s.skuKey
             const locs = open ? regularLocations(s).filter(l => l.totalInvt > 0 || l.avgSale > 0) : null
@@ -265,6 +269,12 @@ function DetailCard({ m }) {
         </tbody>
         <tfoot><tr className="tot">{cols.map(k => <td key={k} className={isNum(k) ? 'r' : ''}>{tot(k)}</td>)}</tr></tfoot>
       </table>
+      {detailSkus.length > 50 && (
+        <div className="iv-more" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 10 }}>
+          <span className="iv-note" aria-live="polite">{fmtInt(shownSkus.length)} of {fmtInt(detailSkus.length)} rows</span>
+          {shownSkus.length < detailSkus.length && <button type="button" className="iv-link" onClick={() => setLim({ list: detailSkus, n: limit + 50 })}>Show {Math.min(50, detailSkus.length - shownSkus.length)} more</button>}
+        </div>
+      )}
     </Card>
   )
 }

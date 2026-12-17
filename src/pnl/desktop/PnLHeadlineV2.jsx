@@ -42,9 +42,9 @@ const CSS = `
 .pv2 .br .col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}
 .pv2 .br .col.minor{flex:0 0 46px}
 .pv2 .br .plot{position:relative;height:170px;width:100%}
-.pv2 .br .bar{position:absolute;left:14%;right:14%;border-radius:4px;min-height:3px}
+.pv2 .br .bar{position:absolute;left:50%;width:min(72%,64px);transform:translateX(-50%);border-radius:4px;min-height:3px}
 .pv2 .br .bar.total{background:#1f5a3d}.pv2 .br .bar.mid{background:#4f9a73}.pv2 .br .bar.cost{background:#f1c9c4;border:1.5px dashed #c98a82}.pv2 .br .bar.cm2{background:#1f8a4c}.pv2 .br .bar.neg{background:#c0392b}
-.pv2 .br .col.minor .bar{left:30%;right:30%;background:#9bbfae}
+.pv2 .br .col.minor .bar{width:40%;background:#9bbfae}
 .pv2 .br .val{position:absolute;left:-6px;right:-6px;text-align:center;font-size:12.5px;font-weight:700;white-space:nowrap;transform:translateY(-100%);padding-bottom:3px}
 .pv2 .br .nm{font-size:12px;font-weight:700;margin-top:8px;display:flex;gap:4px;align-items:center;justify-content:center;min-height:32px;flex-wrap:wrap;text-align:center}
 .pv2 .br .sb{font-size:11px;color:#76807b;min-height:28px;line-height:1.3;margin-top:2px;overflow-wrap:anywhere;padding:0 2px}

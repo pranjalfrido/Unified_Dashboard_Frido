@@ -41,6 +41,7 @@ export const SUPPORT_V2_CSS = `
 .xu-chart{width:100%;height:250px}
 /* stands + watchlist */
 .xu-ins{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px 28px}
+.xu-ins li:last-child:nth-child(odd){grid-column:1/-1}
 .xu-ins{grid-template-columns:repeat(2,minmax(0,1fr))}@media (max-width:1199px){.xu-ins{grid-template-columns:minmax(0,1fr)}}
 .xu-ins li{display:flex;gap:9px;align-items:flex-start;background:none;border:0;border-radius:0;padding:0;font-size:13px;line-height:1.45;color:#3f4944}
 .xu-ins li.good{--tc:#2f7a55}.xu-ins li.bad{--tc:#b5483b}.xu-ins li.watch{--tc:#c9826f}

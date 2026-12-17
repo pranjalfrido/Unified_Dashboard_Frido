@@ -60,7 +60,7 @@ function Tip({ active, payload, label, grain, mode, types }) {
 export function IwChart({ data, grain, mode, types }) {
   const showVals = mode === 'units' && data.length <= 8
   return (
-    <div className="iv-chart" style={{ height: 280 }}>
+    <div className="iv-chart" style={{ height: 200 }}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: showVals ? 18 : 8, right: 8, left: 0, bottom: 0 }} barCategoryGap={kGap(data.length)}>
           <CartesianGrid stroke="#eef2f0" vertical={false} />

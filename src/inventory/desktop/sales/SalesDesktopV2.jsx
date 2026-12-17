@@ -258,7 +258,7 @@ export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilt
       </TabControls>
 
       <div className="iv-wrap">
-      <Card className="iv-head">
+      <Card className="iv-head iv-headcard iv-compact">
         <div className="iv-hero">
           <div>
             <span className="iv-hl">Revenue</span>
@@ -284,7 +284,7 @@ export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilt
           <GranSeg value={gran} onChange={setGran} />
         </div>
         <Legend items={[...chart.bars.map(b => ({ name: `${b.name}${b.key === 'units' ? ' (K)' : ''}`, color: b.color, type: 'bar' })), ...chart.lines.map(l => ({ name: `${l.name}${l.key === 'rev' ? ' (₹)' : ''}`, color: l.color, type: 'line' }))]} />
-        <XChart data={chartData} bars={chart.bars} lines={chart.lines} leftFmt={chart.left} rightFmt={fmtRupee} tipFmt={(v, n) => [n === 'Units' ? fmtInt(v) : fmtRupee(v), n]} height={260} />
+        <XChart data={chartData} bars={chart.bars} lines={chart.lines} leftFmt={chart.left} rightFmt={fmtRupee} tipFmt={(v, n) => [n === 'Units' ? fmtInt(v) : fmtRupee(v), n]} height={200} />
       </Card>
 
       <Stands lines={standsD} sub={`${rangeText}${prev ? ` vs ${rangeLabel(prev.range?.start, prev.range?.end)}` : ''}`} />

@@ -70,7 +70,8 @@ const MEASURE = () => {
     let maxThick = 0, minGap = null, n = 0
     for (const [, rs] of layers) {
       const lefts = new Set(rs.map(r => Math.round(r.left / 2))), tops = new Set(rs.map(r => Math.round(r.top / 2)))
-      const horiz = tops.size > lefts.size * 1.5 && lefts.size <= 3
+      const vr = a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length }
+      const horiz = rs.length > 2 ? (vr(rs.map(r => r.height)) < vr(rs.map(r => r.width)) && tops.size >= rs.length * 0.8) : (tops.size > lefts.size * 1.5 && lefts.size <= 3)   // thickness = the side that stays the same from bar to bar
       const key = horiz ? 'top' : 'left', sz = horiz ? 'height' : 'width', end = horiz ? 'bottom' : 'right'
       for (const r of rs) maxThick = Math.max(maxThick, r[sz])
       const uniq = []; for (const r of [...rs].sort((a, b) => a[key] - b[key])) if (!uniq.length || Math.abs(r[key] - uniq[uniq.length - 1][key]) > 1.5) uniq.push(r)
@@ -78,7 +79,8 @@ const MEASURE = () => {
       for (let i = 1; i < uniq.length; i++) { const gp = uniq[i][key] - Math.max(...rs.filter(r => Math.abs(r[key] - uniq[i - 1][key]) <= 1.5).map(r => r[end])); minGap = minGap == null ? gp : Math.min(minGap, gp) }
     }
     const sr = svg.getBoundingClientRect()
-    if (maxThick > 0) out.push({ title: cardOf(svg), bars: n, maxThick: +maxThick.toFixed(1), minGap: minGap == null ? null : +minGap.toFixed(1), svgH: Math.round(sr.height), svgW: Math.round(sr.width) })
+    const smp = [...layers].slice(0, 2).map(([k, rs]) => ({ layer: k, n: rs.length, first: rs.slice(0, 3).map(r => `${r.width.toFixed(1)}x${r.height.toFixed(1)}@${r.left.toFixed(0)},${r.top.toFixed(0)}`) }))
+    if (maxThick > 0) out.push({ sample: smp, cls: [...new Set([...svg.querySelectorAll('[class*=recharts]')].map(e => e.getAttribute('class').split(' ')[0]))].slice(0, 6), title: cardOf(svg), bars: n, maxThick: +maxThick.toFixed(1), minGap: minGap == null ? null : +minGap.toFixed(1), svgH: Math.round(sr.height), svgW: Math.round(sr.width) })
   }
   return out
 }
