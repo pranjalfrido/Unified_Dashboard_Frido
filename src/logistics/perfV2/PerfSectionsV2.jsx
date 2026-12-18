@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CardNotes from '../../shell/CardNotes.jsx'
 import { Seg } from '../../shell/Seg.jsx'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import { PERF_RULES as R } from './perfInsightRules.js'
@@ -207,7 +208,7 @@ export function ReasonsSectionV2({ data }) {
       <div className="xg-why">
         <div>
           {sides.map(([id, l]) => <div key={id} className="xg-side"><b>{l}</b><span className="xg-sv">{f1(pcn(split[id], split.total))}</span><small>{nIN(split[id])}</small></div>)}
-          <Bullets items={actions} title="What to act on" />
+          <CardNotes lines={actions} heading="What to act on" renderText={rich} />
         </div>
         <div>
           <div className="xg-rl-h"><span>Reason · {split.rows.length}</span><span>RTO</span><span>Share</span></div>

@@ -1,4 +1,5 @@
 import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
+import CardNotes from '../../shell/CardNotes.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Seg } from '../../shell/Seg.jsx'
 import { BAR_MAX, BAR_GAP } from '../../shell/seriesPalette.js'
@@ -141,15 +142,10 @@ export function CostHeadline({ eyebrow, value, delta, context, boxTitle, boxTota
 
 // One quiet line of labelled chips (red / green label only). In-card use reserves two lines so side-by-side cards line up.
 // In-card "What this says" box, the same look as Performance's insight box. `pair` reserves the same height in side-by-side cards.
-export function CostCallout({ lines, max = COST_RULES.calloutLines, title = 'What this says', pair = false }) {
-  const L = lines || []
+export function CostCallout({ lines, max = COST_RULES.calloutLines, title = 'What this says' }) {
+  const L = (lines || []).slice(0, max)
   if (!L.length) return null
-  return (
-    <div className={`xgc-ins${pair ? ' pair' : ''}`} role="note" aria-label={title} data-testid="cost-callout">
-      <div className="xgc-it">{title}</div>
-      {L.slice(0, max).map((l, i) => <div key={i} className="xgc-il"><i className={`xgc-dot ${l.kind}`} /><span>{l.text}</span></div>)}
-    </div>
-  )
+  return <CardNotes lines={L} heading={title} />
 }
 
 export function CostSay({ title = 'What this says', sub, lines }) {
