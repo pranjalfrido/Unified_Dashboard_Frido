@@ -418,6 +418,9 @@ function ByPayment({ data }) {
 }
 
 // ── 5b. Cancellations by days after order ──
+// Cancellation timing: the API puts every cancellation in the '0-1' bucket (no cancel date in the fact table, see RETURN_ANALYSIS_SQL_DRAFTS.md).
+// Set to true once api/return-analysis.js returns real buckets: the legend, bucket tooltip and the two takeaway boxes come back.
+const CANCEL_TIMING_AVAILABLE = false
 const BUCKET_COLORS = ['#1f5a3d', '#2f7a55', '#5e9a78', '#8fb8a0', '#c4dccd']
 function Cancels({ rows }) {
   const [subs, setSubs] = useState([])
@@ -462,7 +465,7 @@ function Cancels({ rows }) {
               <Tooltip isAnimationActive={false} cursor={{ fill: '#f3f6f4' }} wrapperStyle={{ pointerEvents: 'none', zIndex: 5 }} content={({ active, payload, label: l }) => {
                 if (!active || !payload?.length) return null
                 const b = payload[0].payload, t = b.total
-                return <div style={{ background: '#fff', border: '1px solid #e3e9e5', borderRadius: 10, padding: '8px 12px', fontSize: 12, boxShadow: '0 8px 24px rgba(15,42,29,.12)' }}><b>{l} · {fmtN(t)} cancellations</b>{BUCKETS.map((k, i) => <div key={k} style={{ display: 'flex', gap: 8, marginTop: 3 }}><i style={{ width: 8, height: 8, borderRadius: 2, background: BUCKET_COLORS[i], marginTop: 4 }} /><span style={{ flex: 1 }}>{k} days</span><b>{fmtN(b[k] || 0)}</b><span style={{ color: '#76807b' }}>{t ? Math.round((b[k] || 0) / t * 100) : 0}%</span></div>)}</div>
+                return <div style={{ background: '#fff', border: '1px solid #e3e9e5', borderRadius: 10, padding: '8px 12px', fontSize: 12, boxShadow: '0 8px 24px rgba(15,42,29,.12)' }}><b>{l} · {fmtN(t)} cancellations</b>{CANCEL_TIMING_AVAILABLE && BUCKETS.map((k, i) => <div key={k} style={{ display: 'flex', gap: 8, marginTop: 3 }}><i style={{ width: 8, height: 8, borderRadius: 2, background: BUCKET_COLORS[i], marginTop: 4 }} /><span style={{ flex: 1 }}>{k} days</span><b>{fmtN(b[k] || 0)}</b><span style={{ color: '#76807b' }}>{t ? Math.round((b[k] || 0) / t * 100) : 0}%</span></div>)}</div>
               }} />
               {BUCKETS.map((k, i) => (
                 <Bar key={k} dataKey={k} stackId="a" fill={BUCKET_COLORS[i]} maxBarSize={34} isAnimationActive={false}>
@@ -474,11 +477,17 @@ function Cancels({ rows }) {
         </div>
       )}
       <div className="bot">
-        <div className="lg">{BUCKETS.map((k, i) => <span key={k}><i style={{ background: BUCKET_COLORS[i] }} />{k === '10+' ? '10+ days' : k.replace('-', '–') + (i === 0 ? ' days' : '')}</span>)}</div>
-        <div className="ins">
-          <div><b>{pc(sh.within1)}</b> cancel within a day, usually before dispatch: no freight lost.</div>
-          <div><b>{pc(sh.after5)}</b> cancel after 5+ days, usually once the parcel is moving: these cost both ways.</div>
-        </div>
+        {CANCEL_TIMING_AVAILABLE
+          ? <div className="lg">{BUCKETS.map((k, i) => <span key={k}><i style={{ background: BUCKET_COLORS[i] }} />{k === '10+' ? '10+ days' : k.replace('-', '–') + (i === 0 ? ' days' : '')}</span>)}</div>
+          : <div className="lg"><span><i style={{ background: BUCKET_COLORS[0] }} />Cancelled orders per month</span></div>}
+        {CANCEL_TIMING_AVAILABLE
+          ? (
+            <div className="ins">
+              <div><b>{pc(sh.within1)}</b> cancel within a day, usually before dispatch: no freight lost.</div>
+              <div><b>{pc(sh.after5)}</b> cancel after 5+ days, usually once the parcel is moving: these cost both ways.</div>
+            </div>
+          )
+          : <div className="ins"><div style={{ display: 'flex', alignItems: 'center' }}><span className="ph" style={{ fontStyle: 'normal' }}>Cancellation timing isn't available yet</span></div></div>}
       </div>
     </section>
   )

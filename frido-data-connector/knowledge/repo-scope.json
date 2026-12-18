@@ -9,6 +9,8 @@
     "api/logistics.js",
     "api/inventory.js",
     "api/return-analysis.js",
+    "src/sales/desktop/returnAnalysisAgg.js",
+    "src/config/returnReasonOwners.js",
     "api/returns.js",
     "api/inward.js",
     "api/_inward_core.js",
