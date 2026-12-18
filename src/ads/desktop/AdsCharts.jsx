@@ -155,6 +155,72 @@ export function MonthlyColumns({ months, series, cells, totals, projectedTotal, 
   )
 }
 
+// Last 6 months (preview round E6): one grouped pair per month, spend (dark green) beside revenue (light green), bars <= 34 px.
+// months: [{ key, label, partial }]; total[monthKey] = { spend, rev }; proj = { spend, rev } for the last (partial) month or null.
+// The hover tooltip floats over the chart (absolute, no layout change) and shows spend, revenue, ROAS and the spend change vs the month before.
+export const PAIR_SPEND = '#1f5a3d', PAIR_REV = '#8fb8a0'
+export function MonthlyPairs({ months, total, proj = null, height = 250, noSpend = false }) {
+  const [ref, W] = useWidth()
+  const [hov, setHov] = useState(null)
+  const padL = 62, padR = 10, padT = 16, padB = 28
+  const H = height
+  const maxV = Math.max(1, ...months.flatMap((m, i) => { const t = total[m.key] || {}, last = i === months.length - 1 && proj; return [last ? Math.max(proj.spend || 0, t.spend || 0) : t.spend || 0, last ? Math.max(proj.rev || 0, t.rev || 0) : t.rev || 0] }))
+  const { max, ticks } = niceTicks(maxV)
+  const iw = Math.max(W - padL - padR, 10), ih = H - padT - padB
+  const n = months.length || 1, band = iw / n
+  const bw = Math.min(34, Math.max(8, (band - 28) / 2))
+  const y = v => padT + ih - (v / max) * ih
+  const one = (x, v, pv, fill, hatch) => {
+    const h = Math.max(y(0) - y(v || 0), v > 0 ? 1 : 0)
+    return (
+      <g>
+        {h > 0 && <rect x={x} y={y(0) - h} width={bw} height={h} rx="3" fill={fill} />}
+        {pv > v && <rect x={x} y={y(pv)} width={bw} height={y(v || 0) - y(pv)} fill={`url(#${hatch})`} stroke={fill} strokeWidth="1" strokeOpacity=".5" />}
+      </g>
+    )
+  }
+  const tipAt = hov != null ? padL + band * hov + band / 2 : 0
+  const th = hov != null ? months[hov] : null, tt = th ? total[th.key] || {} : null
+  const prevT = hov > 0 ? total[months[hov - 1].key] || {} : null
+  const lastHov = hov === months.length - 1
+  const sp = th && lastHov && proj ? proj.spend : tt?.spend
+  const ch = hov > 0 && prevT?.spend > 0 && sp > 0 ? (sp - prevT.spend) / prevT.spend * 100 : null
+  return (
+    <div ref={ref} style={{ width: '100%', position: 'relative' }}>
+      {W > 0 && (
+        <svg width={W} height={H} role="img" aria-label="Last 6 months: spend and revenue per month" style={{ display: 'block', overflow: 'visible' }} onMouseLeave={() => setHov(null)}>
+          <defs>
+            <pattern id="av2hatchS" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#c4dccd" /><rect width="3" height="7" fill={PAIR_SPEND} opacity=".55" /></pattern>
+            <pattern id="av2hatchR" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#e6f0ea" /><rect width="3" height="7" fill={PAIR_REV} /></pattern>
+          </defs>
+          {ticks.map(t => <g key={t}><line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="#e6ebe8" /><text x={padL - 8} y={y(t) + 3.5} textAnchor="end" fontSize="10.5" fill="#76807b">{moneyAx(t)}</text></g>)}
+          {months.map((m, i) => {
+            const cx = padL + band * i + band / 2, t = total[m.key] || {}, last = i === months.length - 1 && proj
+            return (
+              <g key={m.key} opacity={hov == null || hov === i ? 1 : 0.55}>
+                {one(cx - bw - 2, t.spend, last ? proj.spend : 0, PAIR_SPEND, 'av2hatchS')}
+                {one(cx + 2, t.rev, last ? proj.rev : 0, PAIR_REV, 'av2hatchR')}
+                <text x={cx} y={H - 9} textAnchor="middle" fontSize="11" fill="#76807b">{last && m.partial ? `${m.label} (so far)` : m.label}</text>
+              </g>
+            )
+          })}
+          {months.map((m, i) => <rect key={'h' + m.key} x={padL + band * i} y={padT} width={band} height={ih} fill="transparent" onMouseEnter={() => setHov(i)} onMouseMove={() => hov !== i && setHov(i)} />)}
+        </svg>
+      )}
+      {th && W > 0 && (
+        <div className="av2-tip" style={{ left: Math.min(Math.max(tipAt - 95, 4), W - 200), top: 0, minWidth: 190 }}>
+          <b>{th.label}{lastHov && th.partial ? ` (${th.partial}${proj ? ', projected' : ''})` : ''}</b>
+          {!noSpend && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span><i className="av2-dot" style={{ background: PAIR_SPEND }} />Spend{lastHov && proj ? ' (so far)' : ''}</span><span>{money(tt.spend || 0)}</span></div>}
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span><i className="av2-dot" style={{ background: PAIR_REV }} />Revenue{lastHov && proj ? ' (so far)' : ''}</span><span>{money(tt.rev || 0)}</span></div>
+          {lastHov && proj && <div className="mu" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span>Projected</span><span>{money(proj.spend)} / {money(proj.rev)}</span></div>}
+          {!noSpend && <div style={{ borderTop: '1px solid #35443c', marginTop: 3, paddingTop: 3, display: 'flex', justifyContent: 'space-between' }}><span>ROAS</span><b>{tt.spend > 0 ? `${(tt.rev / tt.spend).toFixed(2)}x` : '—'}</b></div>}
+          {!noSpend && ch != null && <div className="mu">Spend {ch >= 0 ? '▲' : '▼'} {Math.abs(ch).toFixed(0)}% vs {months[hov - 1].label}</div>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function Spark({ values, w = 64, h = 22, mark = null }) {
   const v = values.filter(x => x != null)
   if (v.length < 2) return <span className="mu">—</span>

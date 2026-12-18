@@ -5,12 +5,13 @@ import Info, { INFO_CSS } from '../../overview/desktop/InfoTip.jsx'
 import { fmtN, fmtBig, exportCSV } from '../../utils.js'
 import { monthlyTable, TOTAL_SALES_ROAS_INFO } from '../adsData.js'
 import { AD_TAB_ORDER, channelTableRows, d2cPlatformRows, amazonPlatformRows, chartSeries, pacingBox, beStatus, BE_COLOR, monthValue, projectLast, pctChange, channelOrders } from './adsV2Data.js'
-import { MetricChart, StackedDaily, MonthlyColumns, Spark } from './AdsCharts.jsx'
+import { MetricChart, StackedDaily, MonthlyPairs, PAIR_SPEND, PAIR_REV, Spark } from './AdsCharts.jsx'
 import { chColor, money, setAdsSolo } from './adsFmt.js'
 import { ChannelsTable, WatchTable, CampaignsTable, ProductsTable, CredTable } from './AdsTablesV2.jsx'
 import { PNL_V2_CSS } from '../../pnl/desktop/PnLFrameV2.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
 import { useViewportWidth } from '../../responsive/useBreakpoint.js'
+import { useAdsMonthly } from '../useAdsMonthly.js'
 
 const CSS = `
 .av2{--g:#1f5a3d;--mu:#76807b;--tx:#18221d;--ln:#e6ebe8;padding:0;display:flex;flex-direction:column;gap:16px;min-width:0}
@@ -58,7 +59,7 @@ const CSS = `
 .av2 .rb .rp{font-size:12px;font-weight:700;min-width:70px;white-space:nowrap}
 .av2 .ctab tr.zero td{background:#fafbfa}.av2 .ctab tr.zero i{font-style:italic}.av2 .ctab tr.op td{background:#f6f9f7}.av2 .ctab tr.dt td{background:#f6f9f7;padding:9px 16px;border-bottom:1px solid #f0f3f1}.av2 .dl{display:flex;gap:22px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--mu)}.av2 .dl b{color:var(--tx)}.av2 .dl .lk{margin-left:auto}.av2 .ctab .chev{font-size:14px;width:26px}
 .av2 .ks>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.av2 .camp td .cn.w2{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-@media (min-width:1181px) and (max-width:1599px){.av2 .ks{font-size:11px;flex-wrap:wrap;row-gap:0}.av2 .ks>span:last-child{white-space:normal;overflow:visible}.av2 .kpis{margin-top:10px;padding-top:10px}.av2 .chead{margin:10px 0 4px}}
+@media (min-width:1181px) and (max-width:1599px){.av2 .ks{font-size:11px;flex-wrap:wrap;row-gap:0}.av2 .ks>span:last-child{white-space:normal;overflow:visible}.av2 .kpis{margin-top:10px;padding-top:10px}.av2 .chead{margin:8px 0 2px}}
 @media (min-width:1181px) and (max-width:1339px){.av2 .kpi{padding:0 5px}.av2 .kpi:first-child{padding-left:2px}.av2 .ks{gap:3px;font-size:10.5px}}
 @media (max-width:1279px){.av2 table.atbl th,.av2 table.atbl td{padding-left:7px;padding-right:7px}.av2 table.atbl.mt th,.av2 table.atbl.mt td{padding-left:4px;padding-right:4px}.av2 table.atbl.mt{min-width:0}}
 .av2 table.atbl tfoot td.l{white-space:normal}
@@ -99,6 +100,8 @@ const CSS = `
 .av2 .mt td,.av2 .mt th{white-space:nowrap}.av2 .mt .cell{display:inline-flex;gap:6px;align-items:baseline}.av2 .mt .cell small{font-size:10.5px;color:#9aa39e;font-weight:700}
 .av2 .strip{height:4px;background:#eef1ef;border-radius:3px;margin-top:5px;max-width:240px}.av2 .strip i{display:block;height:100%;background:#1f5a3d;border-radius:3px}
 .av2 .fpop{width:300px}.av2 .fpop select{width:100%;font:inherit;font-size:13px;padding:6px 8px;border:1px solid #d6e3db;border-radius:8px;margin:3px 0 10px}
+.av2 table.camp .dl,.av2 table.prod .dl{background:none;border-radius:0;padding:0;font-size:12.5px}
+.av2 .foot.pnote{margin-top:8px;font-size:11.5px}.av2 .foot.pnote .pn{color:#b8862b;font-weight:700}
 .av2 .nonote{padding:26px 22px;color:#3c4a42;font-size:13.5px;line-height:1.5}
 `
 
@@ -195,7 +198,11 @@ export default function AdsDesktopV2({ m, onNearBE }) {
   const fmtVal = metric === 'roas' ? v => (v == null ? '—' : `${v.toFixed(2)}x`) : v => (v == null ? '—' : money(v))
 
   // pacing + monthly
-  const mt = useMemo(() => (m.monthly?.status === 'ready' && m.monthly.data ? monthlyTable(m.monthly.data, m.monthly.win, m.series) : null), [m.monthly, m.series])
+  // CRED has no ad series, so the page does not load the monthly figures for it: load them here (same single request / session cache) for its revenue-only Last 6 months
+  const credMonthly = useAdsMonthly(isCred)
+  const monthly = isCred ? credMonthly : m.monthly
+  const mSeries = useMemo(() => (isCred ? [{ key: 'CRED', label: 'CRED', platforms: ['CRED'], sales: 'CRED' }] : m.series), [isCred, m.series])
+  const mt = useMemo(() => (monthly?.status === 'ready' && monthly.data ? monthlyTable(monthly.data, monthly.win, mSeries) : null), [monthly, mSeries])
   const pacing = useMemo(() => {
     const p = m.pacing
     if (!p) return null
@@ -240,6 +247,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
     CRED: m.credSpend > 0 ? 'one monthly manual figure' : `one monthly manual figure, ₹0 entered for ${month3}`,
     Additional: m.additionalSpend > 0 ? 'manual marketing spend' : `manual marketing spend · ₹0 entered for ${month3}`,
   }
+  const showSplit = isOverall || isD2C || isAmazon // E5: the Platforms table and the Daily-spend-by-platform chart exist only where a channel has several platforms (D2C: Meta / Google, Amazon: SP / SD / SB)
   const tableTitle = isOverall ? 'Channels' : 'Platforms'
   const tableSub = isOverall ? 'click a row for clicks, CTR and CPC' : isD2C ? 'Meta, Google and manual marketing spend · sales split by each day’s spend share' : isAmazon ? 'Sponsored Products, Brands and Display' : `${tabLabel} ad spend and the sales it drives · click the row for clicks, CTR and CPC`
   const tableNotes = isOverall ? ['Sales = total channel sales ex GST, so ROAS is total-sales ROAS (same as P&L)', 'the line in each bar is that channel’s breakeven ROAS from P&L', 'click a row for clicks, CTR and CPC', 'CRED spend is one monthly manual figure']
@@ -249,7 +257,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
 
   // exports
   const exportItems = [
-    ...(table ? [{ label: `${isOverall ? 'Channels' : 'Platforms'} (CSV)`, onClick: () => window.__adsExportChannels?.() }] : []),
+    ...(table && showSplit ? [{ label: `${isOverall ? 'Channels' : 'Platforms'} (CSV)`, onClick: () => window.__adsExportChannels?.() }] : []),
     ...(m.hasCampaigns ? [{ label: 'Campaigns (CSV)', onClick: () => window.__adsExportCampaigns?.() }] : []),
     { label: 'Products (CSV)', onClick: () => window.__adsExportProducts?.() },
     ...(isCred ? [] : [{ label: 'Daily spend (CSV)', onClick: () => exportCSV(m.dailyArr.map(d => ({ Date: d.date, Spend: Math.round(d.spend || 0), 'Revenue ex GST': Math.round(d.revenue || 0), ROAS: d.spend > 0 ? +(d.revenue / d.spend).toFixed(2) : '' })), `ads_daily_${(tab || 'overall').toLowerCase()}.csv`) }]),
@@ -265,12 +273,17 @@ export default function AdsDesktopV2({ m, onNearBE }) {
     mt.months.forEach(mo => { c[mo.key] = {}; let ts = 0, tr = 0; mt.rows.forEach(r => { const cell = r.byMonth[mo.key]; c[mo.key][r.key] = monthMetricVal(cell, monthMetric); ts += cell?.spend || 0; tr += cell?.rev || 0 }); tot[mo.key] = monthMetric === 'spend' ? ts : monthMetric === 'revenue' ? tr : ts > 0 ? tr / ts : null })
     return { c, tot }
   }, [mt, monthMetric])
-  const winL = m.monthly?.win
+  const winL = monthly?.win
   const projected = useMemo(() => {
     if (!mt || !winL || monthMetric === 'roas' || !cells) return null
     const lastK = mt.months[mt.months.length - 1].key
     return projectLast(cells.tot[lastK], winL)
   }, [mt, winL, monthMetric, cells])
+  const pairProj = useMemo(() => {
+    if (!mt || !winL) return null
+    const t = mt.total[mt.months[mt.months.length - 1].key] || {}, sp = projectLast(t.spend, winL), rv = projectLast(t.rev, winL)
+    return sp || rv ? { spend: sp || t.spend || 0, rev: rv || t.rev || 0 } : null
+  }, [mt, winL])
   const fmtM = monthMetric === 'roas' ? v => (v == null ? '—' : `${v.toFixed(2)}x`) : money
 
   const statusItems = [
@@ -297,7 +310,6 @@ export default function AdsDesktopV2({ m, onNearBE }) {
       </ScrollTabs>
       <div className="page-scroll pg-strip" style={{ flex: 1, minHeight: 0 }}>
         <div className="sv2 av2">
-          {m.pendingNote && (tab === 'Flipkart' || tab === 'Myntra') && <div className="banner" role="note">{m.pendingNote}</div>}
           {m.lagNote && <div className="note">{m.lagNote}</div>}
           {filtered && <div className="note" role="status">Filtered by {[...m.filter.selCat, ...m.filter.selSubCat].join(', ')}: the headline, KPIs, chart, campaigns and product tables follow the filter. The channel / platform tables, daily-by-channel chart, pacing and Last 6 months below are not filtered.</div>}
 
@@ -373,27 +385,27 @@ export default function AdsDesktopV2({ m, onNearBE }) {
               )}
             </div>
 
-            {isCred ? <p className="note" style={{ margin: '14px 0 0' }}>CRED has no ad report: its spend is one manual figure per month, shared over the days by revenue. There is no daily spend, click or campaign data to chart, so the watchlist, campaigns and daily bars are left out for this tab.</p> : (
+            {isCred ? (m.heroSpend > 0 || m.revenue > 0 ? <p className="note" style={{ margin: '14px 0 0' }}>CRED has no ad report: its spend is one manual figure per month, shared over the days by revenue. There is no daily spend, click or campaign data to chart, so the watchlist, campaigns and daily bars are left out for this tab.{!(m.heroSpend > 0) ? ` No CRED spend is entered for ${month3} yet, so ROAS and cost / order stay blank until it is.` : ''}</p> : <p className="empty" style={{ margin: '14px 0 0' }}>No CRED sales or spend in this period. Earlier months are in Last 6 months below.</p>) : (
               <>
             <div className="chead">
               <span>Charting <b>{metricName}</b> · click Ad spend, Revenue or ROAS above to chart it instead{metric !== 'spend' ? ' · previous period is shown for spend only' : ''}</span>
               <select className="inp" aria-label="Chart period" value={gran} onChange={e => setGran(e.target.value)}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select>
             </div>
-            <MetricChart points={chart.points} hi={chart.hi} lo={chart.lo} metric={metric} fmtValue={fmtVal} height={vw >= 1440 ? 260 : 200} />
+            <MetricChart points={chart.points} hi={chart.hi} lo={chart.lo} metric={metric} fmtValue={fmtVal} height={vw >= 1440 ? 260 : 164} />
             <div className="legend">
               <span><i className="ln" />{+m.start.slice(8)} – {+m.end.slice(8)} {rangeMon(m.start, m.end)}</span>{chart.points.some(p => p.prev != null) && <span><i className="ln d" />{prevLabel}</span>}
               {metric !== 'roas' && chart.hi != null && <span style={{ marginLeft: 'auto' }}><i className="av2-dot" style={{ background: '#1f5a3d' }} />highest-{metric === 'spend' ? 'spend' : 'revenue'} {gran === 'daily' ? 'day' : gran === 'weekly' ? 'week' : 'month'}</span>}
               {metric !== 'roas' && chart.lo != null && chart.points.length > 2 && <span><i className="av2-dot" style={{ background: '#5e9a78' }} />lowest-{metric === 'spend' ? 'spend' : 'revenue'} {gran === 'daily' ? 'day' : gran === 'weekly' ? 'week' : 'month'}</span>}
             </div>
-            {(tab === 'Flipkart' || tab === 'Myntra') && chart.points.some(p => p.pending) && <p className="foot">○ marks a day whose revenue is not loaded yet; it is left out of the revenue and ROAS views.</p>}
+            {(tab === 'Flipkart' || tab === 'Myntra') && chart.points.some(p => p.pending) && <p className="foot pnote" role="note"><span className="pn">◌</span> {m.pendingNote.replace(/^◌ /, '')} · ○ marks them on the chart, left out of the revenue and ROAS views</p>}
               </>
             )}
           </section>
 
           {/* Is the spend working? */}
           {<>
-          <SectionHeading title="Spend and return" note={working || undefined} />
-          {table && (
+          {!isCred && <SectionHeading title="Spend and return" note={working || undefined} />}
+          {table && showSplit && (
             <ChannelsTable title={tableTitle} subtitle={tableSub} kind={isOverall ? 'Channel' : 'Platform'} rows={table.rows} total={table.total} onOpen={isOverall ? id => m.setTab(id) : null}
               ordersInfo={isOverall ? 'Ad channels only. Vendor Central and quick commerce report units, counted as orders.' : null} bePending={bePending} noBe={noBe} rowNotes={rowNotes} logos={logos} notes={tableNotes}
               roasInfo={`Breakeven = the ROAS at which profit after ads is zero (gross ex GST ÷ CM1, from P&L). The dark line marks it at the same spot on every row, so each bar reads how far past breakeven the channel is. Green at +15% or more, amber 0–15%, red below.${isD2C ? ' Meta and Google share Shopify sales by each day’s spend share, so their ROAS is the same by design.' : ''}`} />
@@ -408,25 +420,24 @@ export default function AdsDesktopV2({ m, onNearBE }) {
           <ProductsTable tabLabel={tabLabel} productRows={m.productRows} categoryRows={m.categoryRows} extraRows={m.extraRows} unattributed={m.unattributed} totalSpend={m.totalSpendForShare} beByProd={m.beByProd} flagsByKey={m.watch?.flagsByKey || {}} prevByProd={m.prevByProd} prevByCat={m.prevByCat} prevLabel={prevLabel} pillRef={prodPill} filtered={filtered} />
 
           </>}
-          {!isCred && <>
+          {<>
           {/* Over time */}
           <SectionHeading title="Trend over time" />
-          <section className="card" aria-label="Daily spend by channel">
+          {showSplit && <section className="card" aria-label="Daily spend by channel">
             <div className="ct"><div><h3>Daily spend by {isOverall ? 'channel' : 'platform'}</h3> <span className="s">{isOverall ? 'stacked by channel · hover a bar for each channel\'s spend' : 'stacked by platform'}</span></div>
               <Seg value={dailyMode} onChange={setDailyMode} options={[['abs', '₹ stacked'], ['share', 'Share %']]} label="Daily spend view" /></div>
             <StackedDaily rows={rowsForStack} series={sc} mode={dailyMode} />
             <div className="legend">{stackTotals.map(s => <span key={s.key}><i className="av2-dot" style={{ background: chColor(s.key) }} />{s.label} <b style={{ color: '#18221d' }}>{money(s.total)}</b></span>)}</div>
             {m.pendingNote && <p className="foot">◌ {m.pendingNote.replace(/^◌ /, '')}</p>}
-          </section>
+          </section>}
           <section className="card" aria-label="Last 6 months">
-            <div className="ct"><div><h3>Last 6 months</h3> <span className="s">{monthMetric === 'spend' ? 'ad spend' : monthMetric === 'revenue' ? 'revenue ex GST' : 'total-sales ROAS'} per month{isOverall ? ' by channel' : ''} · fixed months, not the date picker{filtered ? ' · not filtered by category' : ''}</span></div>
-              <Seg value={monthMetric} onChange={setMonthMetric} options={[['spend', 'Spend'], ['revenue', 'Revenue'], ['roas', 'ROAS']]} label="Monthly metric" /></div>
-            {!mt || !cells ? <p className="empty">{m.monthly?.status === 'error' ? 'The monthly figures could not be loaded.' : 'Loading the last 6 months…'}</p> : (
+            <div className="ct"><div><h3>Last 6 months</h3> <span className="s">{isCred ? 'revenue ex GST per month (the CRED spend is one manual figure per month and is not charted)' : 'ad spend and revenue ex GST per month'}{isCred ? '' : ' · hover a month for ROAS'} · fixed months, not the date picker{filtered ? ' · not filtered by category' : ''}</span></div></div>
+            {!mt || !cells ? <p className="empty">{monthly?.status === 'error' ? 'The monthly figures could not be loaded.' : 'Loading the last 6 months…'}</p> : (
               <>
-                <MonthlyColumns months={mt.months} series={monthMetric === 'roas' ? [{ key: 'all' }] : isOverall ? mt.rows.map(r => ({ key: r.key })) : [{ key: tab }]} cells={isOverall || monthMetric === 'roas' ? cells.c : Object.fromEntries(Object.entries(cells.tot).map(([k, v]) => [k, { [tab]: v }]))} totals={cells.tot} projectedTotal={projected} fmtValue={fmtM} isRatio={monthMetric === 'roas'}
-                  labels={Object.fromEntries(mt.months.map((mo, i) => { const last = i === mt.months.length - 1, cur = last && projected ? projected : cells.tot[mo.key], d = i > 0 ? pctChange(cur, cells.tot[mt.months[i - 1].key]) : null; return [mo.key, `${last && mo.partial ? `${mo.label} (so far)` : mo.label}${d != null && Math.abs(d) >= 0.5 ? ` · ${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(0)}%` : ''}`] }))} />
-                {isOverall && monthMetric !== 'roas' && mt.rows.length > 1 && <div className="legend">{mt.rows.map(r => <span key={r.key}><i className="av2-dot" style={{ background: chColor(r.key) }} />{r.label}</span>)}{projected && <span><i className="av2-dot" style={{ background: '#8fb8a0' }} />{mt.months[mt.months.length - 1].label} projected</span>}</div>}
-                {isOverall && <div className="tw" style={{ marginTop: 14 }}>
+                <MonthlyPairs months={mt.months} total={mt.total} proj={pairProj} noSpend={isCred} />
+                <div className="legend">{!isCred && <span><i className="av2-dot" style={{ background: PAIR_SPEND }} />Spend</span>}<span><i className="av2-dot" style={{ background: PAIR_REV }} />Revenue ex GST</span></div>
+                {isOverall && <div className="chead" style={{ marginTop: 14 }}><span>By channel, per month</span><Seg value={monthMetric} onChange={setMonthMetric} options={[['spend', 'Spend'], ['revenue', 'Revenue'], ['roas', 'ROAS']]} label="Monthly metric" /></div>}
+                {isOverall && <div className="tw" style={{ marginTop: 4 }}>
                   <table className="atbl mt" style={{ minWidth: 700 }}>
                     <thead><tr><th className="l">{isOverall ? 'Channel' : 'Series'}</th>{mt.months.map((mo, i) => <th key={mo.key} className="r">{i === mt.months.length - 1 && mo.partial ? `${mo.label} (so far)` : mo.label}</th>)}<th className="r">Trend</th></tr></thead>
                     <tbody>
@@ -442,7 +453,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
                     <tfoot><tr className="tot"><td className="l"><b>Total</b></td>{mt.months.map(mo => <td key={mo.key} className="r b">{fmtM(cells.tot[mo.key])}</td>)}<td /></tr></tfoot>
                   </table>
                 </div>}
-                <p className="foot">{(() => { const L = mt.months[mt.months.length - 1], pt = L.partial ? String(L.partial).replace('–', ' – ') : null, full = FULL_MON[MONS.indexOf(String(L.label).slice(0, 3))] || L.label; return `${pt ? `${full} = ${pt} so far${projected ? ' (solid) + projected at today’s run rate (hatched)' : ''}${isOverall ? ' · ' : '. '}` : ''}▲/▼ vs the month before${isOverall ? '' : `; ${L.label} change uses the projection`}.` })()}</p>
+                <p className="foot">{(() => { const L = mt.months[mt.months.length - 1], pt = L.partial ? String(L.partial).replace('–', ' – ') : null, full = FULL_MON[MONS.indexOf(String(L.label).slice(0, 3))] || L.label; return `${pt ? `${full} = ${pt} so far${pairProj ? ' (solid) + projected at today’s run rate (hatched)' : ''}${isOverall ? ' · ' : '.'}` : ''}${isOverall ? `▲/▼ vs the month before${projected ? `; ${L.label} change uses the projection` : ''}.` : ''}` })()}</p>
               </>
             )}
           </section>
