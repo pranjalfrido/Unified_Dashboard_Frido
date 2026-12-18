@@ -15,6 +15,8 @@ import {
 
 const TABS = [['overview', 'Overview'], ['rules', 'Rule proposals'], ['pincodes', 'Pincodes'], ['standards', 'Standards & cost']]
 const MIX_COL = ['#1f5a3d', '#2f7a55', '#5e9a78', '#8fb8a0', '#8fb8a0', '#c4dccd', '#c4dccd']
+// Which filters change something on each tab (checked by hand, forward view); the others are greyed in the panel.
+const FILTER_USED = { overview: ['wh', 'zone', 'acct', 'sure'], pincodes: ['wh', 'pay'], standards: ['pay', 'zone', 'acct'] }
 const VIEW_KEY = 'ca.view'
 function readView() { try { return JSON.parse(sessionStorage.getItem(VIEW_KEY) || '{}') } catch { return {} } }
 const NO_FILTERS = { wh: '', pay: '', zone: '', band: '', acct: '', sure: '' }
@@ -93,6 +95,31 @@ function Spark({ vals }) {
   const W = 300, H = 34, mn = Math.min(...vals), mx = Math.max(...vals), rg = mx - mn || 1
   const pts = vals.map((v, i) => `${(i / (vals.length - 1)) * W},${H - 3 - ((v - mn) / rg) * (H - 8)}`).join(' ')
   return <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" width="120" height="22" aria-hidden="true"><polyline points={pts} fill="none" stroke="#2f7a55" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>
+}
+function MonthLine({ months }) {
+  const [hv, setHv] = useState(null)
+  const ms = months || []
+  if (ms.length < 2) return <div />
+  const W = 600, H = 100, vals = ms.map(m => m.n), mn = Math.min(...vals), mx = Math.max(...vals), lo = Math.max(0, mn - (mx - mn) * 0.6), rg = mx - lo || 1
+  const X = i => (i / (ms.length - 1)) * W, Y = v => 6 + (1 - (v - lo) / rg) * (H - 14)
+  const pts = vals.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`)
+  const last = ms.length - 1
+  const move = e => { const r = e.currentTarget.getBoundingClientRect(); setHv(Math.max(0, Math.min(last, Math.round(((e.clientX - r.left) / r.width) * last)))) }
+  const at = hv == null ? null : hv
+  return (
+    <div className="ch2-m">
+      <div className="ch2-mt">Forward parcels a month, {monYear(ms[0].month)} – {monYear(ms[last].month)}</div>
+      <div className="ch2-mc" onMouseMove={move} onMouseLeave={() => setHv(null)} role="img" aria-label={`Forward parcels a month, ${monYear(ms[0].month)} to ${monYear(ms[last].month)}`}>
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+          <polygon points={`0,${H} ${pts.join(' ')} ${W},${H}`} fill="#2f7a55" opacity=".09" />
+          <polyline points={pts.join(' ')} fill="none" stroke="#1f5a3d" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        </svg>
+        <i className="ch2-dot" style={{ left: `${(((at ?? last) / last) * 100).toFixed(2)}%`, top: `${((Y(vals[at ?? last]) / H) * 100).toFixed(2)}%` }} />
+        {at != null && <div className={`ch2-tip${at > last / 2 ? ' l' : ''}`} style={{ left: `${((at / last) * 100).toFixed(2)}%` }}><b>{monYear(ms[at].month)}</b> {int(vals[at])} parcels</div>}
+      </div>
+      <div className="ch2-ax"><span>{monShort(ms[0].month)}</span><span>{monShort(ms[Math.round(last / 2)].month)}</span><span>{monShort(ms[last].month)}</span></div>
+    </div>
+  )
 }
 function MonthBars({ months, dataTime }) {
   const ent = Object.entries(months || {}).filter(([, v]) => v > 0)
@@ -195,7 +222,7 @@ export default function CourierAllocDesktop({ onStatus }) {
         ['band', 'Weight', [['', 'All bands'], ...BANDS.map(b => [b[0], b[1]])]],
         ['acct', 'Account', [['', 'All active'], ...actives.map(a => [a.account_code, a.display])]],
         ['sure', 'How sure', [['', 'All'], ['High', 'High'], ['Medium', 'Medium'], ['Low', 'Low']]]].map(([k, l, opts]) => (
-        <label key={k}><span>{l}</span><select className="fsel" value={draft[k]} onChange={e => setDraft(p => ({ ...p, [k]: e.target.value }))}>{opts.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
+        <label key={k} style={FILTER_USED[tab] && !FILTER_USED[tab].includes(k) ? { opacity: 0.5 } : undefined} title={FILTER_USED[tab] && !FILTER_USED[tab].includes(k) ? 'This filter does not change anything on this tab' : undefined}><span>{l}{FILTER_USED[tab] && !FILTER_USED[tab].includes(k) ? ' (not used here)' : ''}</span><select className="fsel" value={draft[k]} onChange={e => setDraft(p => ({ ...p, [k]: e.target.value }))}>{opts.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
       ))}
       <div className="fpa"><a className="lk" role="button" tabIndex={0} onClick={() => { setDraft(NO_FILTERS); setFilters(NO_FILTERS); setOpen(null) }}>Clear all</a><span className="btn" role="button" tabIndex={0} onClick={() => { setFilters(draft); setOpen(null) }}>Apply</span></div>
       <span className="m">Filters apply to every card on the page</span>
@@ -244,8 +271,12 @@ function Overview({ ov, meta, rf, F, open, setOpen, openAcct, goTab }) {
   const [sev, setSev] = useState('all')
   const h = ov.headline, k = ov.kpi
   const mix = h.mix || []
-  const top = mix.slice(0, 6), other = mix.slice(6).reduce((t, m) => t + m.share, 0)
-  const segs = [...top.map((m, i) => ({ name: m.name, share: m.share, c: MIX_COL[i] })), ...(other > 0 ? [{ name: 'Others', share: other, c: MIX_COL[6] }] : [])]
+  const top = mix.slice(0, 5), rest = mix.slice(5), other = rest.reduce((t, m) => t + m.share, 0)
+  const actSet = new Set((ov.account_health || []).filter(a => a.active).map(a => a.account_code))
+  const restActive = rest.filter(m => actSet.has(m.code)).length
+  const restN = restActive || Math.max(0, (h.active_accounts || 0) - top.length) || rest.length
+  const segs = [...top.map((m, i) => ({ name: m.name, share: m.share, c: MIX_COL[i] })), ...(other > 0 ? [{ name: `Others (${restN})`, share: other, c: MIX_COL[6] }] : [])]
+  const win = meta.window.today.map(monShort).join('–').replace(/–.*–/, '–')
   const lines = useMemo(() => overviewLines(ov, meta), [ov, meta])
   const alerts = useMemo(() => overviewAlerts(ov, meta, rf?.rules), [ov, meta, rf])
   const cnt = s => alerts.filter(a => a.sev === s).length
@@ -257,28 +288,27 @@ function Overview({ ov, meta, rf, F, open, setOpen, openAcct, goTab }) {
     : { n: w12?.rules, perDay: wk.reduce((t, r) => t + (r.per_day || 0), 0), rto: w12?.rto_pm, cost: w12?.cost_pm }
   const acc = (ov.account_health || []).filter(a => a.active && (!F.acct || a.account_code === F.acct))
   const P = pay
-  const months = (h.months || []).map(m => m.n)
   return <>
-    <div className="card how9">
-      <div className="h9">
-        <div className="g9 on">
+    <div className="card how9 ch2">
+      <div className="ch2-top">
+        <div className="ch2-l">
           <span className="hl">Forward parcels a month <Tip t="AWBs created, deduplicated, forward B2C only" /></span>
           <div className="bigv">{short(h.fwd_pm)}</div>
-          <span className="m">{meta.window.today.map(monShort).join('–').replace(/–.*–/, '–')} average · B2C forward in ClickPost · {h.warehouses} warehouses · {h.active_accounts} active courier accounts</span>
-          <div className="xu-hsp"><Spark vals={months} /><span>forward parcels a month, {monShort(h.months?.[0]?.month)}–{monShort(h.months?.[h.months.length - 1]?.month)}</span></div>
+          <span className="m">{win} average · B2C forward in ClickPost</span>
+          <span className="m">{h.warehouses} warehouses · {h.active_accounts} active courier accounts</span>
         </div>
-        <div className="pc9 xu-mb">
-          <div className="pc6h"><span className="hl">Account mix · {meta.window.today.map(monShort).join('–').replace(/–.*–/, '–')}</span><b>{h.active_accounts} active</b></div>
+        <MonthLine months={h.months} />
+        <div className="pc9 xu-mb ch2-r">
+          <div className="pc6h"><span className="hl">Account mix · {win}</span><b>{h.active_accounts} active</b></div>
           <div className="xc-sbar">{segs.map(s => <i key={s.name} style={{ width: `${(s.share * 100).toFixed(2)}%`, background: s.c }} title={s.name} />)}</div>
-          {segs.map(s => <div className="xu-mr" key={s.name}><span><i style={{ background: s.c }} />{s.name}</span><b>{pct(s.share)}</b></div>)}
+          <div className="ch2-lg">{segs.map(s => <div className="xu-mr" key={s.name}><span title={s.name}><i style={{ background: s.c }} />{s.name}</span><b>{pct(s.share)}</b></div>)}</div>
         </div>
       </div>
-      <div className="xg-kh">Today</div>
-      <div className="k9row">
+      <div className="k9row ch2-k">
         <K l="COD returns" tip={meta.definitions?.cod_rto?.replace(/RTO/g, 'returns')} v={pct(k.cod_rto)} f="active accounts, 12 months" />
         <K l="Prepaid returns" tip="Returns ÷ resolved (delivered + returned + lost), prepaid only" v={pct(k.prepaid_rto)} f="active accounts, 12 months" />
         <K l="Same-day pickup" tip="Picked up on the AWB-created date ÷ picked up, AWBs created before noon" v={pct0(k.sdp_am)} f="AWBs created before 12:00" />
-        <K l="Local share" tip={meta.definitions?.local_share} v={pct0(k.local_share)} f={`nearest warehouse · ${meta.window.today.map(monShort).join('–').replace(/–.*–/, '–')}`} />
+        <K l="Local share" tip={meta.definitions?.local_share} v={pct0(k.local_share)} f={`nearest warehouse · ${win}`} />
         <K l="Proposals" tip="Published weekly (Monday). Phase 1 = accounts that already pick up at that warehouse" v={`${k.phase1_rules} rules`} f={`Phase 1 · week 1: ${k.week1_rules} rules`} />
       </div>
     </div>
