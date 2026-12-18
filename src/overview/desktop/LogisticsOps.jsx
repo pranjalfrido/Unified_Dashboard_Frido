@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Seg } from '../../shell/Seg.jsx'
 import { fmtN } from './money.js'
 import { fmtDateRangeHuman } from '../../responsive/format.js'
 import { deliveryHealth } from './logisticsData.js'
@@ -116,7 +117,7 @@ export default function LogisticsOps({ fwd, rev, onOpenPage }) {
             </div>
             <div>
               <div className="sph"><b>Speed and SLA<Info text={SPEED_NOTE} label="About Speed and SLA" /></b>
-                <div className="ct2-seg" role="group" aria-label="Shipment flow">{Object.entries(flows).map(([id, x]) => <button key={id} type="button" aria-pressed={flow === id} onClick={() => setFlow(id)}>{x.tab}</button>)}</div>
+                <Seg as="div" className="ct2-seg" label="Shipment flow" value={flow} onChange={setFlow} options={Object.entries(flows).map(([id, x]) => [id, x.tab])} />
               </div>
               {flow === 'rvp' && !rev?.data && <div className="rvcap">{rev?.failed ? 'Reverse shipments could not be loaded.' : 'Loading reverse shipments…'}</div>}
               {flow === 'rvp' && rev?.shown && <div className="rvcap">Reverse shipments · {fmtDateRangeHuman(rev.shown.start, rev.shown.end)}{rev.matured ? '' : ' · not matured'}</div>}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Seg } from '../../shell/Seg.jsx'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import { PERF_RULES as R } from './perfInsightRules.js'
 import { tatCallouts, tatRed, weightCallouts, ageingCallouts, reasonSplit, reasonActions, ndrCallouts } from './perfInsights.js'
@@ -25,9 +26,7 @@ export function Bullets({ items, title }) {
     </div>
   )
 }
-const Toggle = ({ opts, value, onChange, label }) => (
-  <div className="xg-seg" role="group" aria-label={label}>{opts.map(([id, l]) => <button key={id} type="button" className={value === id ? 'on' : ''} aria-pressed={value === id} onClick={() => onChange(id)}>{l}</button>)}</div>
-)
+const Toggle = ({ opts, value, onChange, label }) => <Seg className="xg-seg" options={opts} value={value} onChange={onChange} label={label} as="div" />
 
 // ───────── TAT buckets ─────────
 // Fixed semantic bucket colours (not the series palette): fastest -> slowest.

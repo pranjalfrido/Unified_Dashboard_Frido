@@ -47,9 +47,6 @@ export const XU_CSS = `
 .xu-chartbar b{color:var(--tx)}
 .xu-leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11.5px;color:#5d6762;margin:4px 0}
 .xu-leg span{display:inline-flex;align-items:center;gap:6px}.xu-leg i.b{width:10px;height:10px;border-radius:3px;background:var(--c)}.xu-leg i.l{width:14px;height:0;border-top:2.5px solid var(--c)}.xu-leg i.d{width:14px;height:0;border-top:2px dashed var(--c)}
-.xu-seg{display:inline-flex;background:#f1f4f2;border-radius:9px;padding:3px}
-.xu-seg button{border:0;background:transparent;padding:4px 10px;border-radius:7px;font:600 11.5px/1.2 inherit;font-family:inherit;color:var(--mu);cursor:pointer}
-.xu-seg button.on{background:#fff;color:var(--tx);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .xu-stands h3{margin:0}
 .xu-ins-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .xu-ins{border:1px solid #e8eeea;border-left:4px solid var(--bad);border-radius:12px;padding:12px 16px;font-size:13px;line-height:1.5;display:flex;gap:10px;align-items:flex-start;background:#fff}

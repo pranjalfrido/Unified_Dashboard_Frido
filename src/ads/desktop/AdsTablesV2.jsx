@@ -220,7 +220,7 @@ export function CampaignsTable({ campaigns, status, tabLabel, platforms, product
           </div>
         </div>
       </div>
-      <div className="pills" role="group" aria-label="Campaign filters">{pills.map(p => <button key={p.id} type="button" className={`pl${pill === p.id ? ' on' : ''}`} aria-pressed={pill === p.id} onClick={() => setPill(p.id)}>{p.label} <b>{p.n}</b></button>)}</div>
+      <div className="pills"><Seg wrap as="div" label="Campaign filters" options={pills.map(p => ({ id: p.id, label: p.label, count: p.n }))} value={pill} onChange={setPill} /></div>
       {filtered && <div className="note">Filtered: only campaigns linked to a matching product are listed (all-products campaigns are left out). Clicks, CTR and CPC are the campaign's own, not split by category.</div>}
       <div className="tw tall">
         <table className="atbl camp">
@@ -297,7 +297,7 @@ export function ProductsTable({ tabLabel, productRows, categoryRows, extraRows, 
         <div className="tools" style={{ margin: 0 }}><Seg value={view} onChange={v => { setView(v); setPill('all') }} options={[['products', 'Products'], ['categories', 'Categories']]} label="View" />
           <input className="inp" type="search" placeholder="Search" aria-label="Search products" value={q} onChange={e => setQ(e.target.value)} /></div>
       </div>
-      {isP && <div className="pills" role="group" aria-label="Product filters">{pills.map(p => <button key={p.id} type="button" className={`pl${pill === p.id ? ' on' : ''}`} aria-pressed={pill === p.id} onClick={() => setPill(p.id)}>{p.label} <b>{p.n}</b></button>)}</div>}
+      {isP && <div className="pills"><Seg wrap as="div" label="Product filters" options={pills.map(p => ({ id: p.id, label: p.label, count: p.n }))} value={pill} onChange={setPill} /></div>}
       {unattributed > 0 && <div className="note"><b>{money(unattributed)} ({unPct.toFixed(1)}%)</b> of spend isn't linked to a product — e.g. "all products" sale campaigns. Product ROAS uses linked spend only; the Total includes it.</div>}
       {filtered && <div className="note">Filtered by category: spend and revenue only; the previous-period columns are not filtered.</div>}
       <div className="tw tall">

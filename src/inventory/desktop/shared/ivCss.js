@@ -47,9 +47,6 @@ export const IV_CSS = `
 .iv-chartbar b{color:var(--tx)}
 .iv-leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11.5px;color:#5d6762;margin:4px 0}
 .iv-leg span{display:inline-flex;align-items:center;gap:6px}.iv-leg i.b{width:10px;height:10px;border-radius:3px;background:var(--c)}.iv-leg i.l{width:14px;height:0;border-top:2.5px solid var(--c)}.iv-leg i.d{width:14px;height:0;border-top:2px dashed var(--c)}
-.iv-seg{display:inline-flex;background:#f1f4f2;border-radius:9px;padding:3px}
-.iv-seg button{border:0;background:transparent;padding:4px 10px;border-radius:7px;font:600 11.5px/1.2 inherit;font-family:inherit;color:var(--mu);cursor:pointer}
-.iv-seg button.on{background:#fff;color:var(--tx);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .iv-stands h3{margin:0}
 .iv-ins-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .iv-ins{border:1px solid #e8eeea;border-left:4px solid var(--bad);border-radius:12px;padding:12px 16px;font-size:13px;line-height:1.5;display:flex;gap:10px;align-items:flex-start;background:#fff}
@@ -150,13 +147,6 @@ export const IV_CSS = `
 .iv-back{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 8px;border:0;background:transparent;font:700 13px/1 inherit;font-family:inherit;color:var(--g);cursor:pointer}
 .iv-back:hover{text-decoration:underline}
 .iv-ttl{font-size:15px;font-weight:700;margin-left:4px}
-.iv-seg{display:inline-flex;align-items:center;height:34px;background:#f1f5f2;border:1px solid #dfe7e2;border-radius:10px;padding:3px;gap:2px}
-.iv-seg button{height:26px;border:0;background:transparent;padding:0 10px;border-radius:7px;font:600 12.5px/1 inherit;font-family:inherit;color:#5d6762;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.iv-seg button:hover{background:#e8efeb}
-.iv-seg button.on{background:#fff;color:var(--g);box-shadow:0 0 0 1px var(--g)}
-.iv-seg button i.d{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
-.iv-seg button em{font-style:normal;font-weight:600;color:#8a948f;font-size:11.5px}
-.iv-seg button.on em{color:#5d6762}
 .iv-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
 .iv-st{display:inline-flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap}
 .iv-wh{display:grid;grid-template-columns:repeat(var(--n,7),minmax(0,1fr));gap:12px}

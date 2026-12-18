@@ -17,9 +17,6 @@ export const CA_CSS = `
 .ca-root .ct h3{font-size:15.5px;font-weight:700;letter-spacing:-.01em}
 .ca-root .ct .s{color:var(--mu);font-size:12px;font-weight:500;margin-left:8px}
 .ca-root .ct .lk{color:var(--g);font-weight:600;font-size:12.5px}
-.ca-root .seg{display:flex;background:#f1f4f2;border-radius:9px;padding:3px}
-.ca-root .seg span{padding:4px 10px;border-radius:7px;font-size:11.5px;font-weight:600;color:var(--mu)}
-.ca-root .seg .on{background:#fff;color:var(--tx);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .ca-root .r{text-align:right;white-space:nowrap}
 .ca-root th.r{text-align:right;white-space:nowrap}
 .ca-root .m{color:var(--mu);font-size:12px}
@@ -91,7 +88,6 @@ export const CA_CSS = `
 .ca-root .btn{background:var(--g);color:#fff;border-radius:9px;padding:7px 16px;font-weight:600;font-size:12.5px}
 .ca-root .new{font-style:normal;font-size:10px;background:#e3f2e9;color:var(--up);border-radius:5px;padding:1px 5px;margin-left:4px}
 .ca-root .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-.ca-root .seg span{cursor:pointer}
 .ca-root .fitnote{display:none;position:fixed;right:12px;bottom:12px;z-index:50;background:#17211c;color:#fff;font-size:12px;border-radius:10px;padding:7px 11px;opacity:.85}
 
 .ca-root .card .ct{gap:12px}
@@ -118,7 +114,6 @@ export const CA_CSS = `
 .ca-root .k9.nc{cursor:default}
 .ca-root .k9.nc:hover{background:none}
 .ca-root .ptbl{max-height:480px}
-.ca-root .seg.mini span{font-size:11px;padding:2px 7px}
 .ca-root .xc-sbar i{display:block;height:100%}
 @keyframes xcin{from{transform:translateX(24px);opacity:.6}to{transform:none;opacity:1}}
 .ca-root .xg-kh{font-size:11px;font-weight:700;color:#8a948f;letter-spacing:.02em;margin:14px 0 -6px 2px}
@@ -174,13 +169,6 @@ export const CA_CSS = `
 .ca-root .xu .xg-t td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0}
 .ca-root .xu .xg-t td .iv-sub{overflow:hidden;text-overflow:ellipsis}
 .ca-root .xu .iv-tools{margin-bottom:10px}
-.ca-root .xu .seg{background:#eef2ef;border:1px solid #e1e7e3;border-radius:10px;padding:3px;gap:2px;height:34px;box-sizing:border-box;align-items:stretch}
-.ca-root .xu .seg span{display:inline-flex;align-items:center;gap:6px;padding:0 12px;border-radius:7px;font-size:12.5px;font-weight:500;color:#4f5a55;white-space:nowrap;transition:background .12s,color .12s}
-.ca-root .xu .seg span:hover{color:#1f2a25;background:rgba(255,255,255,.6)}
-.ca-root .xu .seg .on,.ca-root .xu .seg .on:hover{background:#fff;color:#1f5a3d;font-weight:600;box-shadow:0 1px 2px rgba(20,40,30,.10),0 0 0 1px #d5e3da}
-.ca-root .xu .seg span i{width:7px;height:7px;border-radius:50%;flex:none}
-.ca-root .xu .seg span em{font-style:normal;font-size:11.5px;color:#8a948f;font-weight:500}
-.ca-root .xu .seg .on em{color:#5e9a78}
 .ca-root .xu .xg-sg em{font-size:12px;color:#6b756f}
 .ca-root .iv-sp{flex:1}
 .ca-root .xu .ch.sm{height:34px;box-sizing:border-box;display:inline-flex;align-items:center;border-radius:10px}
@@ -289,7 +277,6 @@ export const CA_CSS = `
 /* app overrides: the tab strip sticks to the top of the page scroller (the shell header sits outside it) */
 .ca-root .tabs5{top:0!important;margin:0;box-sizing:content-box;min-height:40px;padding:8px var(--gut,24px) 0!important;border-bottom:0!important;box-shadow:inset 0 -1px 0 #e3e9e5!important}
 .ca-root button.ch,.ca-root button.cp,.ca-root button.seg-b{font:inherit}
-.ca-root .seg span{user-select:none}
 .ca-root .ca-state{padding:48px 24px;text-align:center;color:var(--mu);font-size:13px}
 .ca-root .ca-state b{display:block;color:var(--tx);font-size:15px;margin-bottom:6px}
 .ca-root .ca-stale{background:#fff5e6;border:1px solid #f0d9b0;color:#7a5410;border-radius:12px;padding:9px 14px;font-size:12.5px}

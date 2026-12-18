@@ -39,8 +39,6 @@ export const COST_V2_CSS = `
 .xgc-info{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;border:1px solid #c4cfc9;color:#76807b;font:700 9px var(--font);margin-left:5px;cursor:help;text-transform:none}
 .xgc-chcap{font-size:12px;color:#76807b;margin:20px 0 6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.xgc-chcap b{color:#18221d}
 .xgc-chcap .xgc-tg{margin-left:auto;display:inline-flex;gap:4px}
-.xgc-tg button{border:1px solid #d6e3db;background:#fff;border-radius:999px;font:600 11.5px var(--font);color:#5d6762;height:26px;padding:0 11px;cursor:pointer}
-.xgc-tg button.on{background:#1f5a3d;border-color:#1f5a3d;color:#fff}
 .xgc-chart{display:block;max-width:100%}
 .xgc-tip{position:absolute;z-index:5;pointer-events:none;background:#17211c;color:#fff;border-radius:10px;padding:7px 11px;font-size:11px;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.2);display:flex;flex-direction:column;gap:1px}.xgc-tip span{color:#b9c2bd}.xgc-tip b{font-size:13px}
 .xgc-pt .xgc-gh th{text-align:center;border-bottom:1px solid #eef1ef;padding:4px 10px;color:#9aa5a0;font-size:9.5px}
@@ -117,9 +115,6 @@ export const COST_V2_CSS = `
 @media (min-width:1024px){.xgc-box{padding:10px 14px}.xgc-kpis{margin-top:12px;padding-top:10px}.xgc-chcap{margin:8px 0 2px}.xgc-box .xgc-sbar{margin:8px 0 6px}.xgc-box .xgc-sleg{gap:3px 12px;font-size:11.5px}.xgc-kv{margin-top:3px}.xgc-kf{margin-top:3px}.xgc-ctx{margin-top:6px}.xgc-big{margin-top:6px}}
 
 .xgc-body [style*="display: grid"][style*="gap: 14px"]>.card-hoverable[style*="display: none"]{display:none!important}
-.xgc-seg{display:inline-flex;gap:2px;background:#f1f4f2;border-radius:999px;padding:3px}
-.xgc-seg button{border:0;background:transparent;border-radius:999px;height:28px;padding:0 14px;font:600 12.5px var(--font);color:#5d6762;cursor:pointer}
-.xgc-seg button.on{background:#1f5a3d;color:#fff}
 .xgc-zl{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);column-gap:24px;align-items:start;min-height:300px;align-content:start}
 .xgc-zl>*{min-width:0}.xgc-zl>:first-child:not(.xgc-zl-l):not(.xgc-zl-r){grid-column:1/-1}
 .xgc-zl>.xgc-zl-l{grid-column:1;grid-row:2}.xgc-zl>.xgc-zl-r{grid-column:2;grid-row:2}

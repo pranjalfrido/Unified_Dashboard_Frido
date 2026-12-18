@@ -1,25 +1,15 @@
 /* eslint-disable react-refresh/only-export-components */
-import { SCROLLTABS_CSS } from '../../sales/desktop/ScrollTabs.jsx'
+import { Seg } from '../../shell/Seg.jsx'
 // Shared frame bits of the new Customer desktop layout (Intelligence + Support): the title switch and the status line used by DesktopHeaderV2.
 // Layout only: routes and permission keys are the same as today (`customer`, `customer:support`).
-// The switch uses the standard pill tabs (ScrollTabs' `.st2 .stab`: white pill, green when selected); only the wrapper is its own.
-export const CUSTOMER_FRAME_CSS = `
-.xu-sw.st2{display:inline-flex;align-items:center;gap:6px;align-self:center}
-.xu-sw.st2 .stab{height:30px;padding:0 13px;font-size:12.5px}
-.xu-sw.st2 .stab:focus-visible{outline:2px solid #1f5a3d;outline-offset:1px}
-`
+// The switch is the one standard segmented toggle (shell/Seg.jsx).
 
 // Intelligence | Support switch. Each side shows only if the user has its key (hasIntel / hasSupport); with one side it renders nothing.
 export function CustomerSwitch({ page, onGo, hasIntel = true, hasSupport = true }) {
   if (!(hasIntel && hasSupport)) return null
   const items = [['customer', 'Intelligence'], ['customer-support', 'Support']]
   return (
-    <span className="st2 xu-sw" role="tablist" aria-label="Customer view">
-      <style>{SCROLLTABS_CSS}{CUSTOMER_FRAME_CSS}</style>
-      {items.map(([id, label]) => (
-        <button key={id} type="button" role="tab" aria-selected={page === id} className={`stab${page === id ? ' active' : ''}`} onClick={() => page !== id && onGo(id)}>{label}</button>
-      ))}
-    </span>
+    <Seg style={{ alignSelf: 'center' }} label="Customer view" options={items} value={page} onChange={id => id !== page && onGo(id)} />
   )
 }
 

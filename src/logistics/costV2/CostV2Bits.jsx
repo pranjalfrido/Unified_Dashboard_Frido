@@ -1,5 +1,6 @@
 import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
 import { useEffect, useRef, useState } from 'react'
+import { Seg } from '../../shell/Seg.jsx'
 import { BAR_MAX, BAR_GAP } from '../../shell/seriesPalette.js'
 import { COST_RULES } from './costInsightRules.js'
 import { niceTicks } from './costTicks.js'
@@ -130,9 +131,7 @@ export function CostHeadline({ eyebrow, value, delta, context, boxTitle, boxTota
       </div>
       <div className="xgc-chcap">
         <span><b>{c.caption}</b></span>
-        <span className="xgc-tg" role="group" aria-label="chart range">
-          {WINDOWS.map(([n, l]) => <button key={n} className={win === n ? 'on' : ''} onClick={() => setWin(n)}>{l}</button>)}
-        </span>
+        <Seg className="xgc-tg" label="chart range" options={WINDOWS} value={win} onChange={setWin} />
       </div>
       <CostChart rows={rows} series={c.series} mode={c.mode} fmtVal={c.fmtVal} hi={k?.hi || null} />
       {c.legend && <div className="xgc-sleg" style={{ marginTop: 2 }}>{c.series.map(s => <span key={s.key}><i className="xgc-sw" style={{ background: s.color }} />{s.label}</span>)}</div>}

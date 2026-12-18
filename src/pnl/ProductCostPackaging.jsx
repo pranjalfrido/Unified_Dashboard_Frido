@@ -7,7 +7,8 @@ import { Drawer, GapList } from './pcParts.jsx'
 import { useProgressive } from './usePcPage.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import { SecondBar, DeskSkeleton, DeskMessage, DCard, DRow, Seg, KpiTiles, DataHealth, StackBars, DLegend, AttentionCard, ListRow, ProgList, VendorSavings } from './pcDesk.jsx'
-import { sc } from '../shell/seriesPalette.js'
+import { sc, isDesktopNL } from '../shell/seriesPalette.js'
+import { Seg as SharedSeg } from '../shell/Seg.jsx'
 import { ReviewBar, SignoffBox, AdjustmentLog } from './pcReviewDesk.jsx'
 import { unmappedText, checkWhyText, packagingTiles, componentsText, pkgAttention, PKG_QUICK, typeGroups, movementByType, coverText, covOfMonth, rangeLabelOf, rangeShortOf, prevOf, buGroup, BU_GROUPS } from './packagingViews.js'
 import { PkgDetail, SrcPill } from './pkgShared.jsx'
@@ -235,11 +236,15 @@ function PkgExplorer({ p }) {
           </div>}
         </div>
       </div>}>
+      {isDesktopNL()
+        ? <div style={{ margin: '14px 0' }}><SharedSeg wrap as="div" label="Quick filter" options={quick.map(([k, l]) => ({ id: k, label: l, count: (x.chipCounts[k] ?? 0).toLocaleString('en-IN') }))} value={p.chip} onChange={p.setChip} /></div>
+        : (
       <div style={{ display: 'flex', gap: 8, margin: '14px 0', flexWrap: 'wrap' }}>
         {quick.map(([k, l]) => { const on = p.chip === k; return (
           <button key={k} type="button" aria-pressed={on} onClick={() => p.setChip(k)} style={{ ...F(600, 12.5), borderRadius: 999, padding: '6px 12px', cursor: 'pointer', whiteSpace: 'nowrap', background: on ? TK.green : TK.card, color: on ? '#fff' : TK.ink, border: `1px solid ${on ? TK.green : TK.line2}` }}>
             {l} <span style={{ ...NUM, opacity: 0.7, marginLeft: 3 }}>{(x.chipCounts[k] ?? 0).toLocaleString('en-IN')}</span></button>) })}
       </div>
+        )}
       <div className="pc-skus-box" onScroll={onBoxScroll} style={{ overflow: 'auto', maxHeight: 560, border: `1px solid ${TK.line}`, borderRadius: 10 }}>
         <div style={{ minWidth: minW }}>
           <div role="row" style={{ ...grid, position: 'sticky', top: 0, zIndex: 1, background: TK.head, height: 38, borderBottom: `1px solid ${TK.line2}` }}>
@@ -335,7 +340,7 @@ function BoughtUsed({ p }) {
     <DCard id="pkg-bought-used" title="Bought vs used" note={windowText(d)}>
       <div className="pkg-nobom" style={{ fontSize: 12, color: TK.amberInk, background: TK.amberBg, borderRadius: 8, padding: '6px 10px', marginTop: 8 }}>{noBomText(d)} Packaging bought per pack (e.g. a label roll) is compared in the BOM's own unit.</div>
       {d.window?.salesLoaded !== false && <>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>{chip('all', 'All', x.boughtUsed.length)}{BU_GROUPS.map(g => chip(g, g.replace('-bought', ''), counts[g]))}</div>
+        {isDesktopNL() ? <div style={{ marginTop: 10 }}><SharedSeg wrap as="div" label="Group" options={[['all', 'All', { count: x.boughtUsed.length }], ...BU_GROUPS.map(g => [g, g.replace('-bought', ''), { count: counts[g] }])]} value={p.buChip} onChange={p.setBuChip} /></div> : <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>{chip('all', 'All', x.boughtUsed.length)}{BU_GROUPS.map(g => chip(g, g.replace('-bought', ''), counts[g]))}</div>}
         <ProgList className="pc-list pkg-bu" items={list} render={line} resetKey={`${p.buChip}|${list.length}`} empty="Nothing in this group." />
       </>}
     </DCard>

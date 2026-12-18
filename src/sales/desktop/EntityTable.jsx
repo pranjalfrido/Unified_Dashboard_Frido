@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Seg } from '../../shell/Seg.jsx'
 import { fmt, fmtN } from '../../overview/desktop/money.js'
 import { CT2_CSS, Delta } from '../../overview/desktop/ChannelsTable.jsx'
 import { pctChange } from '../../responsive/format.js'
@@ -33,7 +34,7 @@ export default function EntityTable({ title, rows, hasType: wantType = false, re
   return (
     <section className="ct2 et2" aria-label={title} ref={ref} style={{ margin: 0 }}>
       <style>{CT2_CSS}{CSS}</style>
-      <div className="ct2-h"><h3>{title}<span>{sorted.length} {sorted.length === 1 ? 'row' : 'rows'}{sub ? ` · ${sub}` : ''}</span></h3>{canNet && <div className="r"><div className="ct2-seg" role="group" aria-label="Revenue basis"><button type="button" aria-pressed={!net} onClick={() => setMode('gross')}>Gross</button><button type="button" aria-pressed={net} onClick={() => setMode('net')}>Net</button></div></div>}</div>
+      <div className="ct2-h"><h3>{title}<span>{sorted.length} {sorted.length === 1 ? 'row' : 'rows'}{sub ? ` · ${sub}` : ''}</span></h3>{canNet && <div className="r"><Seg as="div" label="Revenue basis" value={net ? 'net' : 'gross'} onChange={setMode} options={[['gross', 'Gross'], ['net', 'Net']]} /></div>}</div>
       {sorted.length === 0 ? <div className="empty">Nothing sold here in this range.</div> : (
         <div className="ct2sc">
           <table>

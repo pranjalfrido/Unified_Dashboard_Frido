@@ -4,6 +4,7 @@
 // Phone / tablet and the old layout keep CourierAllocationPage.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CA_CSS } from './caCss.js'
+import { Seg as SharedSeg } from '../shell/Seg.jsx'
 import {
   loadAlloc, loadPinShard, int, pct, pct0, days, short, rs, rsSigned, signedInt, rupee1, dayMonYear, dowDayMon, dataTimeText, monYear, monShort,
   nameOf, accountLabel, shortName, courierOf, zoneText, BANDS, bandOfRule, downloadCSV, download, copyText, daysBetween,
@@ -35,14 +36,7 @@ const Dash = ({ a, pay }) => {
   return <span className="ca-dash" tabIndex={0} role="note" aria-label={t} data-tip={t}>—</span>
 }
 function Seg({ value, options, onChange, label, em }) {
-  return (
-    <span className="xg-sg">{em && <em>{em}</em>}
-      <span className="seg" role="group" aria-label={label}>
-        {options.map(([v, l]) => <span key={v} role="button" tabIndex={0} aria-pressed={value === v} className={value === v ? 'on' : ''}
-          onClick={() => onChange(v)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChange(v) } }}>{l}</span>)}
-      </span>
-    </span>
-  )
+  return <span className="xg-sg">{em && <em>{em}</em>}<SharedSeg value={value} options={options} onChange={onChange} label={label} /></span>
 }
 const ICONS = {
   cal: <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>,

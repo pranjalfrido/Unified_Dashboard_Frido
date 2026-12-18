@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Seg } from '../../shell/Seg.jsx'
 import { fmt, fmtN } from './money.js'
 import { fmtCountCompact } from '../../responsive/format.js'
 import { pctChange, fmtDateRangeHuman } from '../../responsive/format.js'
@@ -17,11 +18,9 @@ import { UNITS_AS_ORDERS_TIP } from '../../unitsAsOrders.js'
 
 const CSS = `
 .st{background:#fff;border:1px solid #e3e9e5;border-radius:18px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);padding:var(--card-pad,18px 20px 14px);margin:0;min-width:0;font-variant-numeric:tabular-nums}
+.st-seg{margin-left:auto}
 .st-h{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .st-h h3{margin:0;font-size:15px;font-weight:700;color:#18221d}.st-h h3 span{font-size:12px;font-weight:500;color:#76807b;margin-left:10px}
-.st-seg{margin-left:auto;display:inline-flex;background:#f1f4f2;border-radius:9px;padding:3px;gap:2px}
-.st-seg button{font:inherit;font-size:12px;font-weight:600;color:#76807b;background:none;border:0;border-radius:7px;padding:5px 11px;cursor:pointer}
-.st-seg button[aria-pressed=true]{background:#fff;color:#18221d;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .st button:focus-visible{outline:2px solid #1f5a3d;outline-offset:1px}
 .st-tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;margin-bottom:14px}
 .st-t{position:relative;text-align:left;font:inherit;border:0;border-left:1px solid #e6ebe8;background:none;border-radius:0;padding:2px 8px 10px 14px;min-width:0;cursor:pointer;display:flex;flex-direction:column;height:104px;overflow:hidden;color:inherit}
@@ -176,9 +175,7 @@ export default function SalesTrend({ data, filters, prevLoaders }) {
       <style>{CSS}</style>
       <div className="st-h">
         <h3>Sales trend<span>click a number to chart it</span></h3>
-        <div className="st-seg" role="group" aria-label="Group by">
-          {[['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']].map(([id, l]) => <button key={id} type="button" aria-pressed={groupBy === id} onClick={() => setGrp({ key: rangeKey, v: id })}>{l}</button>)}
-        </div>
+        <Seg as="div" className="st-seg" label="Group by" value={groupBy} onChange={v => setGrp({ key: rangeKey, v })} options={[['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]} />
       </div>
       <div className="st-tiles">
         {tiles.map(t => (

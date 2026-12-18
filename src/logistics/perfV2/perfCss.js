@@ -16,9 +16,6 @@ export const PERF_CSS = `
 .xg-sel{height:30px;border:1px solid #e1e8e4;border-radius:999px;background:#fff;font:600 12.5px var(--font);color:#18221d;padding:0 12px;cursor:pointer}
 .xg-chart{width:100%;height:260px}
 .xg-sdot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
-.xg-seg{display:inline-flex;gap:2px;background:#f1f4f2;border-radius:999px;padding:3px}
-.xg-seg button{border:0;background:transparent;border-radius:999px;height:28px;padding:0 14px;font:600 12.5px var(--font);color:#5d6762;cursor:pointer}
-.xg-seg button.on{background:#1f5a3d;color:#fff}
 .xg-fgrid{display:grid;gap:10px;max-height:60vh;overflow:auto}
 .xg-fgrid .xg-fw{width:100%}
 .xg-fgrid>div{width:100%!important;min-width:0!important}

@@ -6,7 +6,7 @@ import { fmt, fmtN } from '../../overview/desktop/money.js'
 import { fmtDateRangeHuman } from '../../responsive/format.js'
 import { prevRange } from '../../overview/usePrevPeriod.js'
 import PnLHeadlineV2, { PnLBridgeV2 } from './PnLHeadlineV2.jsx'
-import { SV2_CSS } from '../../sales/desktop/ui.jsx'
+import { SV2_CSS, Seg } from '../../sales/desktop/ui.jsx'
 import { bridgeSteps, bridgeBars, overallRoom, comparisonTotals, pctChange, chartRowsOf } from './pnlV2Data.js'
 
 const CSS = `
@@ -147,9 +147,7 @@ export default function PnLOverallV2({ model }) {
         <section className="card" aria-label="Where the profit comes from">
           <h3>Where the profit comes from</h3>
           <div className="sub">each channel’s {mode === 'profit' ? 'CM2 (CM1 when it has no ad cost)' : 'gross revenue'}</div>
-          <div role="group" aria-label="Basis" style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-            {[['profit', 'Profit'], ['size', 'Size']].map(([k, l]) => <button key={k} type="button" className="tb" aria-pressed={mode === k} onClick={() => setMode(k)} style={{ height: 28, padding: '0 12px', borderRadius: 999, border: '1px solid #e1e8e4', background: mode === k ? '#1f5a3d' : '#fff', color: mode === k ? '#fff' : '#18221d', fontWeight: 600, fontSize: 12.5, cursor: 'pointer' }}>{l}</button>)}
-          </div>
+          <div style={{ marginBottom: 10 }}><Seg label="Basis" value={mode} onChange={setMode} options={[['profit', 'Profit'], ['size', 'Size']]} /></div>
           <div className="bars">
             {[...withCost].sort((a, b) => (mode === 'profit' ? (b.kpi.cm2 ?? b.kpi.cm1) - (a.kpi.cm2 ?? a.kpi.cm1) : b.gross - a.gross)).map(e => {
               const v = mode === 'profit' ? (e.kpi.cm2 ?? e.kpi.cm1) : e.gross

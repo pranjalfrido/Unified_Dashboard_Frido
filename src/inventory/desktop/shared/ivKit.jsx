@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Cell, LabelList } from 'recharts'
 import InfoPopover from '../../../responsive/InfoPopover.jsx'
+import { Seg as SharedSeg } from '../../../shell/Seg.jsx'
 import { SERIES as PALETTE, BAR_MAX, kGap } from '../../../shell/seriesPalette.js'
 const chg = (cur, prev) => (prev ? (cur - prev) / Math.abs(prev) * 100 : null)
 
@@ -35,13 +36,7 @@ export function Card({ title, sub, ctl, children, className = '', info }) {
   )
 }
 
-export function Seg({ value, options, onChange, label }) {
-  return (
-    <span className="iv-seg" role="group" aria-label={label}>
-      {options.map(([v, l, x]) => <button key={v} type="button" className={value === v ? 'on' : ''} aria-pressed={value === v} title={x?.title} onClick={() => onChange(v)}>{x?.dot && <i className="d" style={{ background: x.dot }} />}{l}{x?.count != null && <em>{x.count}</em>}</button>)}
-    </span>
-  )
-}
+export const Seg = ({ value, options, onChange, label }) => <SharedSeg value={value} options={options} onChange={onChange} label={label} className="iv-seg" />
 
 export const GranSeg = ({ value, onChange }) => <Seg value={value} onChange={onChange} label="Granularity" options={[['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]} />
 

@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, Children } from 'react'
 import { C as BASE_C, fmt, fmtN, fmtBig, exportCSV, COURIER_COLORS, COURIER_LOGOS } from './utils.js'
 import LoadingOverlay from './LoadingOverlay.jsx'
+import { Seg } from './shell/Seg.jsx'
 import { useBreakpoint } from './responsive/useBreakpoint.js'
 import MonthRangePicker from './responsive/MonthRangePicker.jsx'
 import BottomSheet from './responsive/BottomSheet.jsx'
@@ -930,9 +931,7 @@ function SlabDropdown({ value, onChange, slabs }) {
 // Zone / Leg switch (new layout): the two "Where the money goes" views share one card.
 function ZoneLegSwitch({ value, onChange }) {
   return (
-    <div className="xgc-seg" role="tablist" aria-label="Cost by">
-      {[['zone', 'Zone'], ['leg', 'Leg']].map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={value === id} className={value === id ? 'on' : ''} onClick={() => onChange(id)}>{l}</button>)}
-    </div>
+    <Seg className="xgc-seg" as="div" label="Cost by" options={[['zone', 'Zone'], ['leg', 'Leg']]} value={value} onChange={onChange} />
   )
 }
 // Wrapper that only exists in the new layout (a Fragment elsewhere, so phone / tablet markup is unchanged).

@@ -3,6 +3,7 @@ import {
   Card, ChartTooltip, chartLegendProps, ResponsiveContainer, BarChart, Bar, LineChart, Line, AreaChart, Area,
   ComposedChart, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from './components.jsx'
+import { Seg as SharedSeg } from './shell/Seg.jsx'
 import MixBar from './responsive/MixBar.jsx'
 import WatchlistCard from './responsive/WatchlistCard.jsx'
 import { computeSupportRules } from './customer/customerRules.js'
@@ -145,9 +146,7 @@ function TtrTable({ data, model, grain, hidden, compact = false }) {
     return (
       <>
         <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '2px 0 10px' }}>
-          <span className="xu-seg" role="group" aria-label="TTR measure">
-            {SUB.map(s => <button key={s.id} type="button" className={meas === s.id ? 'on' : ''} aria-pressed={meas === s.id} onClick={() => setMeas(s.id)}>{s.id === 'ttr' ? 'Avg TTR' : s.label}</button>)}
-          </span>
+          <SharedSeg label="TTR measure" options={SUB.map(s => ({ id: s.id, label: s.id === 'ttr' ? 'Avg TTR' : s.label }))} value={meas} onChange={setMeas} />
         </div>
         <div style={{ overflowX: 'auto' }}>
           <table style={{ borderCollapse: 'collapse', width: '100%' }}>

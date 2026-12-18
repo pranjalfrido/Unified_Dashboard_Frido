@@ -3,6 +3,7 @@
 // only lays it out. Phone, tablet and the old layout keep HistoryDesktop / HistoryMobile.
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, Seg, Spark, ExportMenu, G } from '../shared/ivKit.jsx'
+import { ensureSegCss } from '../../../shell/segCss.js'
 import { HISTORY_CSS } from './historyCss.js'
 import HistChart from './HistChart.jsx'
 import DateField from '../../history/DateField.jsx'
@@ -201,15 +202,16 @@ function Finder({ h, sel, onPick, focusKey }) {
 
 // ── Product history ───────────────────────────────────────────────────────────
 function WarehouseSwitch({ names, value, onChange }) {
+  ensureSegCss()
   const [more, setMore] = useState(false)
   const head = names.slice(0, R.topWarehouses), rest = names.slice(R.topWarehouses)
   const restOn = value != null && !head.includes(names[value])
   return (
     <span className="iv-h-seggrp" style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6, alignItems: 'center', position: 'relative' }}>
-      <span className="iv-seg" role="group" aria-label="Warehouse">
-        <button type="button" className={value == null ? 'on' : ''} onClick={() => onChange(null)}>All warehouses</button>
-        {head.map((n, i) => <button key={n} type="button" className={value === i ? 'on' : ''} onClick={() => onChange(i)}>{n}</button>)}
-        {restOn && <button type="button" className="on">{names[value]}</button>}
+      <span className="nseg iv-seg" role="group" aria-label="Warehouse">
+        <button type="button" aria-pressed={value == null} onClick={() => onChange(null)}>All warehouses</button>
+        {head.map((n, i) => <button key={n} type="button" aria-pressed={value === i} onClick={() => onChange(i)}>{n}</button>)}
+        {restOn && <button type="button" aria-pressed="true">{names[value]}</button>}
         {rest.length > 0 && <button type="button" onClick={() => setMore(v => !v)} aria-expanded={more}>More ▾</button>}
       </span>
       {more && <span className="iv-h-more"><span className="iv-h-morem">{rest.map(n => <button key={n} type="button" onClick={() => { onChange(names.indexOf(n)); setMore(false) }}>{n}</button>)}</span></span>}

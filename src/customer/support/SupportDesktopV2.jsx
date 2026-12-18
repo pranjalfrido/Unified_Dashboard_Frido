@@ -54,9 +54,7 @@ function DetailedCard({ p, Tables }) {
       <div className="xu-ct">
         <h3>Detailed KPIs<span className="xu-s">one column per period + vs previous · {dGrain === 'day' ? 'last 7 days' : dGrain === 'week' ? 'weekly, the latest week may be partial' : 'monthly, the latest month may be partial'}</span></h3>
         <div className="xu-ctl">
-          <span className="xu-seg" role="group" aria-label="Detailed KPI period">
-            {PERIODS.map(x => <button key={x.id} type="button" title={x.title} className={dGrain === x.id ? 'on' : ''} aria-pressed={dGrain === x.id} onClick={() => setDGrain(x.id)}>{x.label}</button>)}
-          </span>
+          <Seg label="Detailed KPI period" options={PERIODS} value={dGrain} onChange={setDGrain} />
           <Seg label="Show tables as" options={[{ id: 'pct', label: '%' }, { id: 'count', label: 'Count' }]} value={cardMode} onChange={setAll} />
         </div>
       </div>

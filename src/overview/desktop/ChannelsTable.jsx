@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Seg } from '../../shell/Seg.jsx'
 import { fmt, fmtN } from './money.js'
 import { deltaView } from './delta.js'
 import Spark from './Spark.jsx'
@@ -15,9 +16,6 @@ export const CT2_CSS = `
 .ct2-h{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .ct2-h h3{margin:0;font-size:15px;font-weight:700;color:#18221d}.ct2-h h3 span{font-size:12px;font-weight:500;color:#76807b;margin-left:10px}
 .ct2-h .r{margin-left:auto;display:flex;align-items:center;gap:14px}
-.ct2-seg{display:inline-flex;background:#f1f4f2;border-radius:9px;padding:3px;gap:2px}
-.ct2-seg button{font:inherit;font-size:12px;font-weight:600;color:#76807b;background:none;border:0;border-radius:7px;padding:5px 11px;cursor:pointer;white-space:nowrap}
-.ct2-seg button[aria-pressed=true]{background:#fff;color:#18221d;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .ct2 ::-webkit-scrollbar,.rc-c::-webkit-scrollbar{width:4px;height:4px}.ct2 ::-webkit-scrollbar-thumb,.rc-c::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}.ct2,.rc-c{scrollbar-width:thin}
 .ct2 button:focus-visible{outline:2px solid #1f5a3d;outline-offset:1px}
 .ct2 .lk{font:inherit;font-size:12.5px;font-weight:600;color:#1f5a3d;background:none;border:0;cursor:pointer;padding:0}.ct2 .lk:hover{text-decoration:underline}
@@ -89,10 +87,7 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, 
         <div className="ct2-h">
           <h3>Channels<span>{bare ? `all ${t.count} channels · click a row to open its tab` : `all ${t.count} channels · sorted by ${mode === 'net' ? 'net revenue' : 'revenue'}`}</span></h3>
           <div className="r">
-            <div className="ct2-seg" role="group" aria-label="Revenue basis">
-              <button type="button" aria-pressed={mode === 'gross'} onClick={() => setMode('gross')}>Gross</button>
-              <button type="button" aria-pressed={mode === 'net'} onClick={() => setMode('net')}>Net</button>
-            </div>
+            <Seg as="div" label="Revenue basis" value={mode} onChange={setMode} options={[['gross', 'Gross'], ['net', 'Net']]} />
             {!bare && <button type="button" className="lk" onClick={onOpenSales}>Open Sales →</button>}
           </div>
         </div>

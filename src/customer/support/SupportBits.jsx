@@ -1,4 +1,5 @@
 import { boldParts } from './supportInsights.js'
+import { Seg as SharedSeg } from '../../shell/Seg.jsx'
 
 // Small shared pieces of the Customer Support desktop layout (xu- classes, see supportV2Css.js).
 
@@ -22,13 +23,7 @@ export function Leg({ items }) {
   return <div className="xu-leg">{items.map(i => <span key={i.name}><i className={i.kind || 'b'} style={{ '--c': i.color }} />{i.name}</span>)}</div>
 }
 
-export function Seg({ options, value, onChange, label }) {
-  return (
-    <span className="xu-seg" role="group" aria-label={label}>
-      {options.map(o => <button key={o.id} type="button" className={value === o.id ? 'on' : ''} aria-pressed={value === o.id} disabled={o.disabled} onClick={() => onChange(o.id)}>{o.label}</button>)}
-    </span>
-  )
-}
+export const Seg = ({ options, value, onChange, label }) => <SharedSeg value={value} options={options} onChange={onChange} label={label} className="xu-seg" />
 
 
 // Sparkline of the last values (nulls skipped). Plain SVG, no chart library.

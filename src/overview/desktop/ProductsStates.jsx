@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Seg } from '../../shell/Seg.jsx'
 import { fmt, fmtN } from './money.js'
 import { DetailGate } from '../../DetailGate.jsx'
 import { useDetailReady } from '../../detailPhase.js'
@@ -110,10 +111,7 @@ function StatesCard({ data, partial }) {
       <div className="ct2-h">
         <h3>Top states<span>gross revenue incl. GST</span></h3>
         <div className="r">
-          <div className="ct2-seg" role="group" aria-label="Rank states by">
-            <button type="button" aria-pressed={!growth} onClick={() => setMode('rev')}>Revenue</button>
-            <button type="button" aria-pressed={growth} onClick={() => setMode('growth')} title="Largest rupee change against the previous period first">Growth</button>
-          </div>
+          <Seg as="div" label="Rank states by" value={growth ? 'growth' : 'rev'} onChange={setMode} options={[['rev', 'Revenue'], ['growth', 'Growth', { title: 'Largest rupee change against the previous period first' }]]} />
         </div>
       </div>
       <div className="rg-t">Share by region</div>

@@ -13,10 +13,6 @@ export const SUPPORT_V2_CSS = `
 .xu-g2.xu-61{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
 .xu-g2.xu-46{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
 .xu-g2.xu-32{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
-.xu-seg{display:inline-flex;background:#f1f4f2;border-radius:9px;padding:3px;gap:2px}
-.xu-seg button{border:0;background:transparent;padding:4px 11px;border-radius:7px;font:600 11.5px var(--font);color:#76807b;cursor:pointer;white-space:nowrap}
-.xu-seg button.on{background:#fff;color:#18221d;box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.xu-seg button:disabled{opacity:.5;cursor:default}
 .xu-dl{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;white-space:nowrap}
 .xu-dl.good{background:#e3f2e9;color:#1f8a4c}.xu-dl.bad{background:#fbe5e2;color:#c0392b}.xu-dl.nu{background:#eef0ef;color:#5d6762}
 .xu-mu{font-size:11.5px;color:#76807b}

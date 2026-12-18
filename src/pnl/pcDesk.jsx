@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dropdown } from '../components.jsx'
 import { isDesktopNL, BAR_MAX } from '../shell/seriesPalette.js'
+import { Seg as SharedSeg } from '../shell/Seg.jsx'
 import { SearchableMultiSelect } from '../inventory/theme.jsx'
 import InfoPopover from '../responsive/InfoPopover.jsx'
 import Skeleton from '../responsive/Skeleton.jsx'
@@ -205,6 +206,8 @@ export function DRow({ cols = 'repeat(2, minmax(0, 1fr))', children, className }
   return <div className={className} style={{ display: 'grid', gridTemplateColumns: cols, gap: 16, alignItems: 'stretch', minWidth: 0 }}>{children}</div>
 }
 export function Seg({ value, onChange, options }) {
+  // One toggle on the new desktop layout (A4); the legacy look stays for tablet / old layout.
+  if (isDesktopNL()) return <SharedSeg value={value} onChange={onChange} options={options} as="div" />
   return (
     <div role="group" style={{ display: 'flex', background: TK.bg, borderRadius: 8, padding: 3 }}>
       {options.map(([id, l]) => <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}
@@ -516,6 +519,9 @@ export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions
           </div>}
         </div>
       </div>}>
+      {isDesktopNL()
+        ? <div style={{ margin: '14px 0' }}><SharedSeg wrap as="div" label="Quick filter" options={quick.map(([k, l]) => ({ id: k, label: l, count: (k === 'all' ? rows.length : counts[k]).toLocaleString('en-IN') }))} value={chip} onChange={setChip} /></div>
+        : (
       <div style={{ display: 'flex', gap: 8, margin: '14px 0', flexWrap: 'wrap' }}>
         {quick.map(([k, l]) => {
           const on = chip === k
@@ -524,6 +530,7 @@ export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions
             {l} <span style={{ ...NUM, opacity: 0.7, marginLeft: 3 }}>{(k === 'all' ? rows.length : counts[k]).toLocaleString('en-IN')}</span></button>
         })}
       </div>
+        )}
       <div className="pc-skus-box" ref={boxRef} onScroll={onBoxScroll} style={{ overflow: 'auto', maxHeight: 560, border: `1px solid ${TK.line}`, borderRadius: 10 }}>
         <div style={{ minWidth: minW }}>
           <div role="row" style={{ ...grid, position: 'sticky', top: 0, zIndex: 1, background: TK.head, height: 38, borderBottom: `1px solid ${TK.line2}`, fontSize: 11.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.03em', color: TK.muted }}>

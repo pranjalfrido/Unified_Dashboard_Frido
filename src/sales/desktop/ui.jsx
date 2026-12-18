@@ -1,4 +1,5 @@
 import { deltaView } from '../../overview/desktop/delta.js'
+import { Seg } from '../../shell/Seg.jsx'
 
 // Shared look for the desktop Sales page (DESKTOP_DESIGN_SYSTEM.md §1d). Everything is scoped under `.sv2`.
 export const SV2_CSS = `
@@ -10,9 +11,6 @@ export const SV2_CSS = `
 .sv2 .qh{margin:4px 0 -6px;font-size:20px;font-weight:700;letter-spacing:-.015em;color:var(--tx)}.sv2 .qh .s{font-size:12.5px;font-weight:500;color:var(--mu);margin-left:10px;letter-spacing:0}
 .sv2 .stack{display:flex;flex-direction:column;gap:16px}
 .sv2 .g2{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px;align-items:stretch}
-.sv2 .seg{display:inline-flex;background:#f1f4f2;border-radius:9px;padding:3px;gap:2px}
-.sv2 .seg button{font:inherit;font-size:12px;font-weight:600;color:var(--mu);background:none;border:0;border-radius:7px;padding:5px 11px;cursor:pointer;white-space:nowrap}
-.sv2 .seg button[aria-pressed=true]{background:#fff;color:var(--tx);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .sv2 button:focus-visible,.sv2 a:focus-visible,.sv2 input:focus-visible,.sv2 select:focus-visible{outline:2px solid var(--g);outline-offset:1px}
 .sv2 .btn{font:inherit;font-size:12.5px;font-weight:600;background:var(--g);color:#fff;border:0;border-radius:10px;padding:8px 14px;cursor:pointer}
 .sv2 .btn.ghost{background:#fff;color:var(--g);border:1px solid #d6e3db}
@@ -48,11 +46,7 @@ export function Delta({ value, lowerIsBetter, unit, neutral }) {
   return <span className={`dl ${v.zero || neutral ? 'nu' : v.good ? 'up' : 'dn'}`}>{v.arrow && `${v.arrow} `}{v.text}</span>
 }
 
-export const Seg = ({ value, onChange, options, label }) => (
-  <div className="seg" role="group" aria-label={label}>
-    {options.map(([id, l]) => <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>{l}</button>)}
-  </div>
-)
+export { Seg }
 
 // Closes on Esc, ✕ and a click on the backdrop; focus returns to the opener (caller keeps the ref).
 export function Modal({ title, sub, onClose, children }) {
