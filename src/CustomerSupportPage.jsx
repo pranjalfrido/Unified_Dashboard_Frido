@@ -671,7 +671,7 @@ const row2 = (a, b) => ({ display: 'grid', gridTemplateColumns: `minmax(0, ${a}f
 
 // The date range lives in App so the shared date-range picker can sit in the top bar; the top
 // bar's Refresh button bumps `refreshTick` to bypass the API's 30-minute cache.
-export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExportReady, onNavigate }) {
+export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExportReady, onNavigate, onAgentActivity }) {
   const [grain, setGrain] = useState('day')
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -848,6 +848,9 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
           <div style={{ display: 'flex', gap: 4, background: C.card, padding: 4, borderRadius: 24, boxShadow: C.sh1 }}>
             {GRAINS.map(x => <button key={x.id} style={{ ...btn(grain === x.id), border: 'none' }} onClick={() => setGrain(x.id)}>{x.label}</button>)}
           </div>
+          {onAgentActivity && (
+            <button className="tool-btn" onClick={onAgentActivity}>Agent Activity →</button>
+          )}
         </div>
       </div>
 

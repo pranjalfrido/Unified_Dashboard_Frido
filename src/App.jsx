@@ -36,6 +36,7 @@ import LogisticsLedgerPage from './LogisticsLedgerPage.jsx'
 import CnModulePage from './cn/CnModulePage.jsx'
 import LogisticsCostPage from './LogisticsCostPage.jsx'
 import CustomerSupportPage, { ExportMenu as CsExportMenu } from './CustomerSupportPage.jsx'
+import AgentActivityPage from './AgentActivityPage.jsx'
 import PurchaseLedgerPage from './PurchaseLedgerPage.jsx'
 import PackagingBomPage from './PackagingBomPage.jsx'
 import CourierAllocationPage from './CourierAllocationPage.jsx'
@@ -3615,9 +3616,10 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Chan
           const cusSubTabs = [
             ...(hasIntel ? [{ id: 'customer', label: 'Customer Intelligence' }] : []),
             ...(hasSupport ? [{ id: 'customer-support', label: 'Customer Support' }] : []),
+            ...(hasSupport ? [{ id: 'agent-activity', label: 'Agent Activity' }] : []),
           ]
           const defaultCusPage = hasIntel ? 'customer' : 'customer-support'
-          const cusActive = page === 'customer' || page === 'customer-support'
+          const cusActive = page === 'customer' || page === 'customer-support' || page === 'agent-activity'
           const showPopup = cusSubTabs.length > 1
           return (
             <Fragment key="customer">
@@ -3712,7 +3714,7 @@ function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, the
   }
   const pages = NAV_PAGES.filter(p => can(p.id)).map(p => ({ ...p, Icon: NAV_ICONS[p.id] }))
   // Sub-pages light up their parent; Logistics / Customer open the sub-page this user may see.
-  const active = page === 'logistics-cost' || page === 'cn-received' ? 'logistics' : page === 'customer-support' ? 'customer' : page
+  const active = page === 'logistics-cost' || page === 'cn-received' ? 'logistics' : page === 'customer-support' || page === 'agent-activity' ? 'customer' : page
   const onSelect = id => {
     if (id === 'logistics' && allowedTabs && !allowedTabs.includes('logistics')) return setPage('logistics-cost')
     if (id === 'customer' && allowedTabs && !allowedTabs.includes('customer')) return setPage('customer-support')
@@ -5127,20 +5129,23 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
         subTabs2: cc?.scopes?.length > 1 ? cc.scopes : null, activeSub2: cc?.scope, onSub2: id => cc?.setScope(id),
         strip: cc?.strip })
     }
-    if (page === 'customer' || page === 'customer-support') {
+    if (page === 'customer' || page === 'customer-support' || page === 'agent-activity') {
       // CUSTOMER_MASTER_PLAN.md Part B §B3: Intelligence | Support underline tabs and, on Intelligence,
       // the slim second row of sub-tabs. Date range as a pill; Refresh / Export in "⋯".
       const hasIntel = !allowedTabs || allowedTabs.includes('customer')
       const hasSupport = !allowedTabs || allowedTabs.includes('customer:support')
-      const subTabs = [hasIntel && { id: 'customer', label: 'Intelligence' }, hasSupport && { id: 'customer-support', label: 'Support' }].filter(Boolean)
+      const subTabs = [hasIntel && { id: 'customer', label: 'Intelligence' }, hasSupport && { id: 'customer-support', label: 'Support' }, hasSupport && { id: 'agent-activity', label: 'Agent Activity' }].filter(Boolean)
       const intel = page === 'customer'
+      const agentAct = page === 'agent-activity'
       const sub2 = [{ id: 'overview', label: 'Overview' }, { id: 'trends', label: 'Acquisition' }, { id: 'cohort', label: 'Retention' }, { id: 'purchase', label: 'Behaviour' }, { id: 'rfm', label: 'Segments' }, { id: 'spend', label: 'Discounts' }]
       const items = intel ? [{ id: 'refresh', label: 'Refresh data', onSelect: onCustRefresh }]
+        : agentAct ? [{ id: 'refresh', label: 'Refresh data', onSelect: onCsRefresh }]
         : [{ id: 'refresh', label: 'Refresh data', onSelect: onCsRefresh },
           ...(csExport && !csExport.busy && csExport.items?.length ? [{ id: 'exp-all', label: 'Export all detailed KPIs (CSV)', onSelect: () => csExport.run('all') }] : [])]
+      const pageTitle = intel ? 'Customers · Intelligence' : agentAct ? 'Customers · Agent Activity' : 'Customers · Support'
       return H({ title: 'Customers',
         date: intel ? datePill(filters, setFilters, onCustRefresh, loading) : csRange && datePill(csRange, setCsRange, onCsRefresh),
-        menu: { items, title: intel ? 'Customers · Intelligence' : 'Customers · Support' },
+        menu: { items, title: pageTitle },
         subTabs: subTabs.length > 1 ? subTabs : null, activeSub: page, onSub: setPage,
         subTabs2: intel ? sub2 : null, activeSub2: customerTab, onSub2: setCustomerTab, subTabs2Scroll: true })
     }
@@ -20833,6 +20838,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       page === 'cn-received' ? hasCostAccess(allowedTabs) :
       page === 'logistics-cost' ? hasCostAccess(allowedTabs) :
       page === 'customer-support' ? (!allowedTabs || allowedTabs.includes('customer:support')) :
+      page === 'agent-activity' ? (!allowedTabs || allowedTabs.includes('customer:support')) :
       page === 'inventory' ? hasInventoryAccess(allowedTabs) :
       page === 'sales' ? hasSalesAccess(allowedTabs) :
       page === 'ads' ? hasAdsAccess(allowedTabs) :
@@ -21843,7 +21849,12 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           )}
           {page === 'customer-support' && (!allowedTabs || allowedTabs.includes('customer:support')) && (
             <div className="page-scroll" style={{ padding: 0 }}>
-              <CustomerSupportPage dateRange={csRange} refreshTick={csRefresh} onExportReady={setCsExport} onNavigate={dest => (dest === 'returns' ? goTo('sales', 'shopify', 'return_analysis') : setPage('logistics'))} />
+              <CustomerSupportPage dateRange={csRange} refreshTick={csRefresh} onExportReady={setCsExport} onNavigate={dest => (dest === 'returns' ? goTo('sales', 'shopify', 'return_analysis') : setPage('logistics'))} onAgentActivity={() => setPage('agent-activity')} />
+            </div>
+          )}
+          {page === 'agent-activity' && (!allowedTabs || allowedTabs.includes('customer:support')) && (
+            <div className="page-scroll">
+              <AgentActivityPage dateRange={csRange} refreshTick={csRefresh} />
             </div>
           )}
           {page === 'documents' && (
