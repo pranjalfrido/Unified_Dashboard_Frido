@@ -2003,7 +2003,7 @@ span.pm-act{ cursor:default; color:#1f8a4c }
 .app-shell.nl .ca-root .k9:not(.bad) .k9v b,
 .app-shell.nl .ca-root .pc6h b,
 .app-shell.nl .ca-root .ca-st>b,
-.app-shell.nl .pc-kpi-value{font-weight:600}
+.app-shell.nl .pc-kpi-value{font-weight:600;color:#2b3430}
 .app-shell.nl .xu-w b,.app-shell.nl .xu-w b.v,.app-shell.nl .iv-w b.v,
 .app-shell.nl .pv2 .hc .room.good .h b,.app-shell.nl .pv2 .hc .room.warn .h b,.app-shell.nl .pv2 .hc .room.bad .h b,
 .app-shell.nl .rtile.bad .v,.app-shell.nl .rtile.warn .v,.app-shell.nl .hc .kpi.bad .v,.app-shell.nl .hc .kpi.warn .v,
