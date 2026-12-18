@@ -1,5 +1,5 @@
 // "What stands out" on Out-of-stock loss: computed from the rows shown, by the rules and wording in inventoryInsightRules.js.
-import { OOS_RULES as R, OOS_TEXT as T, INV_COMMON, makeDedupe, fill, evenLines } from '../../inventoryInsightRules.js'
+import { OOS_RULES as R, OOS_TEXT as T, INV_COMMON, SPARE_TEXT, makeDedupe, fill, evenFill } from '../../inventoryInsightRules.js'
 import { fmtInt, fmtRupee, fmtDay } from '../shared/ivFormat.js'
 
 export function oosLines({ rows, byCat, asOf }) {
@@ -26,5 +26,12 @@ export function oosLines({ rows, byCat, asOf }) {
     if (byAsp.length === n && Number.isFinite(share)) out.push({ id: 'asp', key: 'asp', tone: 'watch', w: 2, text: fill(T.highAsp, { n, share: share.toFixed(0) }) })
   }
   if (asOf) out.push({ id: 'daily', key: 'daily', tone: 'watch', w: 1, text: fill(T.daily, { date: fmtDay(asOf) }) })
-  return evenLines(makeDedupe()(out), R.maxLines)
+  // spares for an odd count (A7): the biggest loss to date, then the average days out
+  const spares = []
+  const lossTop = [...rows].sort((a, b) => (b.lossToDate || 0) - (a.lossToDate || 0))[0]
+  if (lossTop && lossTop.lossToDate > 0) spares.push({ id: 'sp-loss', key: 'sp-loss', tone: 'bad', w: 1.5, text: fill(SPARE_TEXT.topLoss, { sku: lossTop.sku, loss: fmtRupee(lossTop.lossToDate), days: fmtInt(lossTop.daysOos || 0) }) })
+  const dayed = rows.filter(r => r.daysOos != null)
+  if (dayed.length) spares.push({ id: 'sp-days', key: 'sp-days', tone: 'watch', w: 1, text: fill(SPARE_TEXT.avgDays, { n: fmtInt(rows.length), days: fmtInt(dayed.reduce((s, r) => s + r.daysOos, 0) / dayed.length) }) })
+  const dd = makeDedupe()
+  return evenFill(dd(out), dd(spares), R.maxLines)
 }

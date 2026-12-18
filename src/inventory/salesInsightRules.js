@@ -29,6 +29,12 @@ export const SALES_INSIGHT_RULES = {
     riser: '**{name}** jumped from {before} to {now} units a day{pct}{next}.',
     channel: '**{name}** is {pct} of units{revPct}; next by units: {others}.',
   },
+  // spare points for an odd count (A7), same guards (minBase, movers floor)
+  spare: {
+    faller: '**{name}** fell from {before} to {now} units a day (▼{pct}%).',
+    category: '**{name}** is {pct} of units; next by units: {others}.',
+    region: '**{name}** region is served locally for only **{pct}** of its {demand} units.',
+  },
   chipText: {
     swap: { label: 'Swap', text: '{a} region got {ab} units from {b} while {b} region got {ba} from {a}' },
     noLocal: { label: 'No local stock', text: '{list}' },

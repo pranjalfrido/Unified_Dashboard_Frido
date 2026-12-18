@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { makeDedupe, evenLines } from '../inventoryInsightRules.js'
+import { makeDedupe, evenLines, evenFill } from '../inventoryInsightRules.js'
 import { oosLines } from './oos/oosInsights.js'
 
 const row = (o = {}) => ({ sku: 'FR-A', lossToDate: 100000, dailyLoss: 5000, daysOos: 10, asp: 2000, ...o })
@@ -17,6 +17,15 @@ describe('Inventory insight config', () => {
     expect(evenLines(l(7), 6)).toHaveLength(6)
     expect(evenLines(l(3), 6)).toHaveLength(2)
     expect(evenLines(l(4), 6)).toHaveLength(4)
+  })
+  it('A7: an odd count gets the strongest spare added, never a dropped point', () => {
+    const l = n => Array.from({ length: n }, (_, i) => ({ id: i, text: 't' + i, w: i }))
+    const sp = [{ id: 'a', text: 'a', w: 1 }, { id: 'b', text: 'b', w: 2 }]
+    const r = evenFill(l(3), sp, 6)
+    expect(r.map(x => x.id)).toEqual([0, 1, 2, 'b'])
+    expect(evenFill(l(4), sp, 6)).toHaveLength(4)
+    expect(evenFill(l(7), sp, 6)).toHaveLength(6)
+    expect(evenFill(l(3), [], 6)).toHaveLength(2) // no spare data: only then the weakest goes
   })
   it('out-of-stock lines hide with no loss and are always even', () => {
     expect(oosLines({ rows: [], byCat: [], asOf: '2026-12-12' })).toEqual([])

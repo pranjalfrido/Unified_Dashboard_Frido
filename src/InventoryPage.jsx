@@ -329,12 +329,14 @@ function useStatic(staticPath, fallbackApiPath, fallbackBody = {}, enabled = tru
 
 // Inventory Health uses 3 separate static files (one per avg-sale window).
 // Falls back to POST /api/inventory if the file is missing or stale (>2h).
-function useStaticInv(enabled = true, windowDays = 7) {
+// keepStale (new desktop layout only): when the live fallback also fails, show the stale snapshot with a note instead of an error.
+function useStaticInv(enabled = true, windowDays = 7, keepStale = false) {
   const def = getDefaultDates()
   const [dateFilters, setDateFilters] = useState({ start: def.start, end: def.end })
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [staleAsOf, setStaleAsOf] = useState(null)
   const reqIdRef = useRef(0)
   const API = import.meta.env.VITE_API_URL || ''
 
@@ -342,15 +344,18 @@ function useStaticInv(enabled = true, windowDays = 7) {
     const reqId = ++reqIdRef.current
     setLoading(true)
     setError(null)
+    setStaleAsOf(null)
     let staticOk = false
+    let staleJson = null
+    const fresh = j => !!j && !!j.asOf && Date.now() - new Date(j.asOf).getTime() <= 2 * 60 * 60 * 1000
+    const apply = j => { setData(j); if (j.avgSaleWindow) setDateFilters({ start: j.avgSaleWindow.start, end: j.avgSaleWindow.end }) }
     try {
       // Saved copy (src/dataCache.js) is shown at once only while it passes the same 2 h age rule; a changed file
       // replaces it quietly.
-      const fresh = j => !!j && !!j.asOf && Date.now() - new Date(j.asOf).getTime() <= 2 * 60 * 60 * 1000
-      const apply = j => { setData(j); if (j.avgSaleWindow) setDateFilters({ start: j.avgSaleWindow.start, end: j.avgSaleWindow.end }) }
       const json = await loadDataFile(`/inv-data-${windowDays}d.json`, { accept: fresh, onFresh: j => { if (reqId === reqIdRef.current && fresh(j)) apply(j) } })
       if (!json) throw new Error('static file missing')
       if (reqId !== reqIdRef.current) return
+      staleJson = json
       if (!fresh(json)) throw new Error('static file stale')
       staticOk = true
       apply(json)
@@ -368,9 +373,12 @@ function useStaticInv(enabled = true, windowDays = 7) {
         if (reqId !== reqIdRef.current) return
         setData(json2)
         if (json2.avgSaleWindow) setDateFilters({ start: json2.avgSaleWindow.start, end: json2.avgSaleWindow.end })
-      } catch (e2) { if (reqId === reqIdRef.current) setError(e2.message) }
+      } catch (e2) {
+        if (reqId !== reqIdRef.current) return
+        if (keepStale && staleJson?.skus) { apply(staleJson); setStaleAsOf(staleJson.asOf || 'earlier') } else setError(e2.message)
+      }
     } finally { if (reqId === reqIdRef.current) setLoading(false) }
-  }, [API])
+  }, [API, keepStale])
 
   const windowDaysRef = useRef(null)
   useEffect(() => {
@@ -381,7 +389,7 @@ function useStaticInv(enabled = true, windowDays = 7) {
     fetchData(w)
   }, [enabled, data, windowDays, fetchData])
 
-  return { dateFilters, setDateFilters, data, loading, error, fetchData }
+  return { dateFilters, setDateFilters, data, loading, error, fetchData, staleAsOf }
 }
 
 export default function InventoryPage({ onTopbarDateControl, tab = 'health', setTab = () => {}, allowedTabs, preset, v2 = false, onStatus, isAdmin = false }) {
@@ -446,7 +454,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
   // Inward reuses Inventory Health's own feed (always the 7-day Avg Sale window, Health's default)
   // for current stock / Avg Sale / DOI, so those numbers are identical to the Health page.
   const sales = useStatic('/sales-alloc-data.json', '/api/sales-allocation', salesFilterBody, true)
-  const inv = useStaticInv(tab === 'health' || (v2on && tab === 'sales' && !!sales.data) || (tab === 'inward' && hasInward), tab === 'inward' ? 7 : (healthFilters.avgSaleWindowDays || 7))
+  const inv = useStaticInv(tab === 'health' || (v2on && tab === 'sales' && !!sales.data) || (tab === 'inward' && hasInward), tab === 'inward' ? 7 : (healthFilters.avgSaleWindowDays || 7), v2on)
   // The pre-built inv-data-*.json files call it lastSalesDateConsidered; the live /api/inventory
   // fallback (used when those files are missing or over 2 h old) calls it lastSalesDate.
   const invLastSales = inv.data?.lastSalesDateConsidered || inv.data?.lastSalesDate || null
@@ -766,6 +774,11 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
           <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(208,59,59,0.12)', border: '1px solid rgba(208,59,59,0.35)', color: '#ff8b8b', fontSize: 12.5, margin: '0 24px' }}>
             ⚠ {active.error}
           </div>
+        )}
+        {v2on && inv.staleAsOf && (
+          <p role="note" data-testid="inv-stale-note" style={{ margin: '6px 0 -4px', padding: `0 ${bp.width >= 1440 ? 32 : 24}px`, fontSize: 12, color: '#7a5a12' }}>
+            <span style={{ color: '#b8862b', fontWeight: 700 }}>◌</span> Showing data from {inv.staleAsOf === 'earlier' ? 'an earlier refresh' : fmtIstTime(inv.staleAsOf)} (live refresh failed)
+          </p>
         )}
 
         <div style={{ display: tab === 'health' ? 'contents' : 'none' }}><InventoryHealthPage data={invData} filters={healthFilters} setFilters={setHealthFilters} sidebarTop={sidebarTop} asOf={inv.data?.asOf || null} lastSalesDate={invLastSales} allowedTabs={allowedTabs} isAdmin={isAdmin} invMobile={invMobile} onMenu={setHealthMenu} v2={v2on ? { active: tab === 'health', oosOpen, setOosOpen, loading: !!inv.loading, rawSkus: inv.data?.skus || null } : null} /></div>

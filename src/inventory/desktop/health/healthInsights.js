@@ -1,6 +1,6 @@
 // "What stands out" on Inventory Health: every line is computed from the loaded Health feed (and the OOS file when it is loaded) by the
 // rules and wording in src/inventory/inventoryInsightRules.js. Nothing is hand-written; a line hides when its data is missing.
-import { HEALTH_RULES as R, HEALTH_TEXT as T, INV_COMMON, makeDedupe, fill, evenLines } from '../../inventoryInsightRules.js'
+import { HEALTH_RULES as R, HEALTH_TEXT as T, INV_COMMON, SPARE_TEXT, makeDedupe, fill, evenFill } from '../../inventoryInsightRules.js'
 import { fmtInt, fmtRupee } from '../shared/ivFormat.js'
 
 const BAD = new Set(['Out of Stock', 'Critical'])
@@ -43,5 +43,12 @@ export function healthLines({ locations = [], skus = [], dead = [], oosRows = nu
     out.push({ id: 'oos', key: 'oos', tone: 'bad', w: 6, link: 'oos', text: fill(T.oos, { n: fmtInt(oosSummary.skus), loss: fmtRupee(oosSummary.loss), perDay: fmtRupee(oosSummary.daily) }) })
   }
   void oosRows
-  return evenLines(makeDedupe()(out), R.maxLines)
+  // spares for an odd count (A7): cover range across warehouses, then warehouse-level critical SKUs
+  const spares = []
+  const withDoi = shown.filter(l => l.doi != null).sort((a, b) => b.doi - a.doi)
+  if (withDoi.length >= 2) spares.push({ id: 'sp-cover', key: 'sp-cover', tone: 'watch', w: 1.5, text: fill(SPARE_TEXT.coverTop, { top: withDoi[0].location, doi: fmtInt(withDoi[0].doi), low: withDoi[withDoi.length - 1].location, doiLow: fmtInt(withDoi[withDoi.length - 1].doi) }) })
+  const critical = skus.filter(s => BAD.has(s.stockStatus))
+  if (critical.length) spares.push({ id: 'sp-critical', key: 'sp-critical', tone: 'bad', w: 1, text: fill(SPARE_TEXT.critical, { n: fmtInt(critical.length) }) })
+  const dd = makeDedupe()
+  return evenFill(dd(out), dd(spares), R.maxLines)
 }

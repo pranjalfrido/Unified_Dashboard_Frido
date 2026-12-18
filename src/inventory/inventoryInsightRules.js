@@ -63,6 +63,32 @@ export function makeDedupe() {
 
 export const fill = (tpl, vars) => tpl.replace(/\{(\w+)\}/g, (_, k) => (vars[k] == null ? '' : vars[k]))
 
+// Spare points (preview round A7): the next-best fact, from data already on the page, used when the rule set yields an ODD number of points.
+// A "What stands out" block never drops a point to get even: it adds the strongest spare instead. Same `fill` templates, same guards (minUnits).
+export const SPARE_TEXT = {
+  coverTop: '{top} holds the most cover at **{doi} days**; {low} the least at **{doiLow} days**.',
+  critical: '**{n}** SKUs are Out of Stock or Critical at warehouse level.',
+  vendorTop: '**{name}** is the largest inward source at **{share}%** of units ({units}).',
+  sourceTop: '**{name}** supplies **{share}%** of inward units.',
+  topLoss: '**{sku}** alone has lost **{loss}** to date after **{days}** days out of stock.',
+  avgDays: '**{n}** SKUs are out of stock, **{days}** days on average.',
+}
+
+// lines + spares: cap at `max` (weakest dropped), then, while the count is odd, ADD the strongest spare that is not already there.
+// Only when no spare exists (data too thin) is the weakest point dropped, as evenLines does.
+export function evenFill(lines, spares = [], max = 6) {
+  let list = (lines || []).filter(Boolean)
+  const wOf = l => l.w ?? l.weight ?? 0
+  const dropWeakest = () => { let wi = 0; list.forEach((l, i) => { if (wOf(l) < wOf(list[wi])) wi = i }); list = list.filter((_, i) => i !== wi) }
+  while (list.length > max) dropWeakest()
+  if (list.length % 2 === 1) {
+    const have = new Set(list.map(l => l.id))
+    const add = [...(spares || []).filter(x => x && !have.has(x.id))].sort((a, b) => wOf(b) - wOf(a))[0]
+    if (add) list = [...list, { ...add, spare: true }]; else dropWeakest()
+  }
+  return list
+}
+
 // Keep an even number of points: cap at `max`, then drop the weakest (lowest `w`) while the count is odd. Original order is kept.
 export function evenLines(lines, max = 6) {
   let list = (lines || []).filter(Boolean)

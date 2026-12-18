@@ -236,7 +236,7 @@ export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilt
   const lists = useMemo(() => (flow ? flowLists(flow, 'qty') : null), [flow])
   const regions = useMemo(() => (flow ? regionTable(flow, 'qty') : null), [flow])
   const swap = useMemo(() => (flow ? biggestSwap(flow, 'qty') : null), [flow])
-  const stands = useMemo(() => buildSalesStands({ fd, fs: fsQ, swap, lists, risers: fd.topMovers?.subCategory?.day2?.qty?.risers, snapAsOf: snapText }), [fd, fsQ, swap, lists, snapText])
+  const stands = useMemo(() => buildSalesStands({ fd, fs: fsQ, swap, lists, risers: fd.topMovers?.subCategory?.day2?.qty?.risers, fallers: fd.topMovers?.subCategory?.day2?.qty?.fallers, regions, snapAsOf: snapText }), [fd, fsQ, swap, lists, regions, snapText])
   const standsD = dedupe(stands, 'stands')
   const flowC = flowChips({ swap, regions, total: fsQ?.total || 0 })
 

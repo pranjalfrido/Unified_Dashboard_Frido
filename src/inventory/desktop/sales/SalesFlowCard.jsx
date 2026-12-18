@@ -60,10 +60,8 @@ export default function SalesFlowCard({ flow, hasRows, fd, rangeText, snapText, 
     ]
   }, [flow, model, m])
 
-  const ctl = <>
-    <Seg value={metric} onChange={setMetric} label="Units or revenue" options={[['qty', 'Units'], ['rev', 'Revenue', { title: rev ? undefined : 'Revenue is pending for recent dates' }]]} />
-    {flow && <ExportMenu title="Export" items={exportItems} />}
-  </>
+  const seg = <Seg value={metric} onChange={setMetric} label="Units or revenue" options={[['qty', 'Units'], ['rev', 'Revenue', { title: rev ? undefined : 'Revenue is pending for recent dates' }]]} />
+  const ctl = <>{seg}{flow && <ExportMenu title="Export" items={exportItems} />}</>
   const sub = `customer region vs the warehouse that shipped · ${rangeText}${snapText ? ` · stock check against the ${snapText} snapshot` : ''}`
 
   if (!hasRows) {
@@ -104,11 +102,14 @@ export default function SalesFlowCard({ flow, hasRows, fd, rangeText, snapText, 
     )
   }
 
+  // A3: one card per block (summary, flow matrix, by region, long-haul lists), none taller than one screen
   return (
+    <>
     <Card title="Where orders ship from" sub={sub} ctl={ctl}>
       <Strip s={s} fv={fv} />
       <Chips items={cs} />
-      <div className="iv-sub">Flow: who shipped to whom ({m === 'rev' ? '₹' : 'units'})</div>
+    </Card>
+    <Card title="Who shipped to whom" sub={`customer region (rows) vs the warehouse that shipped (columns) · ${m === 'rev' ? '₹' : 'units'} · ${rangeText}`} ctl={seg}>
       <div className="iv-tscr">
         <table className="iv-tbl iv-fm">
           <thead><tr><th title="Customer's nearest warehouse (region) ↓ · warehouse that shipped →">Region ↓ · from →</th>{mx.cols.map(c => <th key={c} className="r" title={REGION_NAME[c] || c}>{c}</th>)}<th className="r">Demand</th><th className="r">Local</th></tr></thead>
@@ -128,7 +129,9 @@ export default function SalesFlowCard({ flow, hasRows, fd, rangeText, snapText, 
           </tbody>
         </table>
       </div>
-      <div className="iv-sub">By region</div>
+      <div className="iv-foot iv-note" style={{ marginTop: 12 }}>Green diagonal = served locally (Mumbai and Pune count as one cluster) · red = shipped from another warehouse, darker = more units.</div>
+    </Card>
+    <Card title="By region" sub={`how each region's orders were served · ${m === 'rev' ? '₹' : 'units'} · ${rangeText}`} ctl={seg}>
       <div className="iv-tscr">
         <table className="iv-tbl">
           <thead><tr><th>Region</th><th className="r">Demand</th><th title="How the region's orders were served">How it was served</th><th className="r">Local</th><th className="r" title="Far, although the nearest warehouse had ready stock">Avoidable</th><th className="r" title="Far, because the nearest warehouse had none">No stock</th><th title="Warehouse that shipped most of the far units">Main far source</th><th className="r" title="Shipped from this warehouse ÷ this region's demand">Allocation</th></tr></thead>
@@ -153,16 +156,20 @@ export default function SalesFlowCard({ flow, hasRows, fd, rangeText, snapText, 
           </tbody>
         </table>
       </div>
-      {s.hasStock && (
+      {!s.hasStock && <div className="iv-foot iv-note" style={{ marginTop: 12 }}>Avoidable and No stock need the Health stock snapshot, which has not loaded.</div>}
+    </Card>
+    {s.hasStock && (
+    <Card title="Long hauls to fix" sub={`what shipped far, by sub-category · ${m === 'rev' ? '₹' : 'units'} · ${rangeText}`} ctl={seg}>
         <div className="iv-f2">
           {sect('avoid', 'Avoidable: shipped far though the nearest had ready stock', ls.avoid, 'av', r => `${r.nearest} region ← ${r.loc}`, 'Fix in order routing: the nearest warehouse should ship these')}
           {sect('place', 'Stock to place: the nearest warehouse had none', ls.place, 'pl', r => `stock ${r.nearest} · sent from ${r.loc}`, 'Fix with transfers / replenishment to the nearest warehouse')}
         </div>
-      )}
       <div className="iv-foot iv-note" style={{ marginTop: 12 }}>
         Local counts Mumbai and Pune as one cluster (today's fill-rate rule) · "had stock" uses the latest Health snapshot{snapText ? ` (${snapText})` : ''}, not stock on the order day · green diagonal = served locally{!rev ? ' · revenue is pending for recent dates' : ''}
       </div>
     </Card>
+    )}
+    </>
   )
 }
 

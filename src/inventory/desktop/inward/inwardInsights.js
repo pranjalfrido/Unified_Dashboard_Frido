@@ -1,7 +1,7 @@
 // "What stands out" for Inventory → Inward (new desktop layout). Pure: data in, lines out. All thresholds and wording come from
 // src/inventory/inwardInsightRules.js; a line hides when its data is missing or its base is under the minimum.
 import { INWARD_INSIGHT_RULES as R, INWARD_INSIGHT_TEXT as T, NUMBER_WORDS } from '../../inwardInsightRules.js'
-import { makeDedupe, fill, evenLines } from '../../inventoryInsightRules.js'
+import { makeDedupe, fill, evenFill, SPARE_TEXT } from '../../inventoryInsightRules.js'
 import { fmtUnits, fmtRatio, fmtPct, pctChange } from '../../inwardUtils.js'
 import { shortVendor } from './inwardModel.js'
 
@@ -72,5 +72,11 @@ export function inwardInsights(data) {
     lines.push({ id: 'rejection', key: 'rejection', tone, w: R.weights.rejection, text: fill(tpl, { pct: fmtPct(p).replace('%', ''), units: fmtUnits(cur.rejected) }) })
   }
 
-  return evenLines(makeDedupe()(lines), R.maxLines)
+  // spares for an odd count (A7): the largest vendor, then the largest source type
+  const spares = []
+  if (vendors.length && vTotal >= R.minUnits) spares.push({ id: 'sp-vendor', key: 'sp-vendor', tone: 'watch', w: 1.5, text: fill(SPARE_TEXT.vendorTop, { name: shortVendor(vendors[0].vendor), share: (vendors[0].units / vTotal * 100).toFixed(0), units: fmtUnits(vendors[0].units) }) })
+  const src = [...(data.sourceMix || [])].filter(x => x.sourceType && x.sourceType !== 'Unmapped' && x.units > 0).sort((a, b) => b.units - a.units)
+  if (src.length && mixTotal >= R.minUnits) spares.push({ id: 'sp-source', key: 'sp-source', tone: 'good', w: 1, text: fill(SPARE_TEXT.sourceTop, { name: src[0].sourceType, share: (src[0].units / mixTotal * 100).toFixed(0) }) })
+  const dd = makeDedupe()
+  return evenFill(dd(lines), dd(spares), R.maxLines)
 }
