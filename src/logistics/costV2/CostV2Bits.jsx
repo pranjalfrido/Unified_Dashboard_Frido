@@ -1,3 +1,4 @@
+import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { BAR_MAX, BAR_GAP } from '../../shell/seriesPalette.js'
 import { COST_RULES } from './costInsightRules.js'
@@ -217,20 +218,20 @@ export function CostError({ message, onRetry }) {
 }
 
 export function CostStrip({ scopes, scope, onScope, filterCount, loading, onAlloc, onCn, left, right }) {
-  return (
-    <div className="xgc-strip">
-      <div className="xgc-pills" role="tablist">
-        {scopes.map(s => <button key={s.id} role="tab" aria-selected={scope === s.id} className={scope === s.id ? 'on' : ''} onClick={() => onScope(s.id)} title={s.hint}>{s.label}</button>)}
-      </div>
+  // same pill tabs + strip as every other page (Sales, Ads, Performance)
+  const ctl = (
+    <>
       {left}
-      <div className="xgc-sr">
-        {loading && <span className="xgc-load"><i />Reloading…</span>}
-        {scope !== 'all' && filterCount > 0 && <span className="xgc-fchip">{filterCount} filter{filterCount === 1 ? '' : 's'}</span>}
-        {scope === 'all' && onCn && <button className="xgc-btn" onClick={onCn}>₹ CN received</button>}
-        {scope === 'b2c' && onAlloc && <button className="xgc-btn" onClick={onAlloc}>Allocation ›</button>}
-        {right}
-      </div>
-    </div>
+      {loading && <span className="xgc-load"><i />Reloading…</span>}
+      {scope !== 'all' && filterCount > 0 && <span className="xgc-fchip">{filterCount} filter{filterCount === 1 ? '' : 's'}</span>}
+      {scope === 'all' && onCn && <button className="xgc-btn" onClick={onCn}>₹ CN received</button>}
+      {scope === 'b2c' && onAlloc && <button className="xgc-btn" onClick={onAlloc}>Allocation ›</button>}
+      {right}
+    </>
+  )
+  return (
+    <ScrollTabs activeKey={scope} right={ctl}>
+      {scopes.map(s => <button key={s.id} type="button" role="tab" aria-selected={scope === s.id} className={`stab${scope === s.id ? ' active' : ''}`} onClick={() => onScope(s.id)} title={s.hint}>{s.label}</button>)}
+    </ScrollTabs>
   )
 }
-

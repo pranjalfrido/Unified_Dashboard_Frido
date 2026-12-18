@@ -115,6 +115,29 @@ export const COST_V2_CSS = `
 .xg-body [style*="gap: 14px"]>.card-hoverable>div[style*="height: 275px"],.xgc-body [style*="gap: 14px"]>.card-hoverable>div[style*="height: 275px"]{flex:1 1 auto;height:auto!important;min-height:275px}
 /* laptop polish self-review: Cost headline <= 560 px at 1366 */
 @media (min-width:1024px){.xgc-box{padding:10px 14px}.xgc-kpis{margin-top:12px;padding-top:10px}.xgc-chcap{margin:8px 0 2px}.xgc-box .xgc-sbar{margin:8px 0 6px}.xgc-box .xgc-sleg{gap:3px 12px;font-size:11.5px}.xgc-kv{margin-top:3px}.xgc-kf{margin-top:3px}.xgc-ctx{margin-top:6px}.xgc-big{margin-top:6px}}
+
+.xgc-body [style*="display: grid"][style*="gap: 14px"]>.card-hoverable[style*="display: none"]{display:none!important}
+.xgc-seg{display:inline-flex;gap:2px;background:#f1f4f2;border-radius:999px;padding:3px}
+.xgc-seg button{border:0;background:transparent;border-radius:999px;height:28px;padding:0 14px;font:600 12.5px var(--font);color:#5d6762;cursor:pointer}
+.xgc-seg button.on{background:#1f5a3d;color:#fff}
+.xgc-zl{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);column-gap:24px;align-items:start;min-height:300px;align-content:start}
+.xgc-zl>*{min-width:0}.xgc-zl>:first-child:not(.xgc-zl-l):not(.xgc-zl-r){grid-column:1/-1}
+.xgc-zl>.xgc-zl-l{grid-column:1;grid-row:2}.xgc-zl>.xgc-zl-r{grid-column:2;grid-row:2}
+.xgc-zl-l>div:first-child{height:210px!important;min-height:0!important;flex:none!important}
+@media (min-width:1360px){.xgc-flow .card-hoverable table:has(th:nth-child(11)) td{white-space:nowrap!important}.xgc-flow .card-hoverable table:has(th:nth-child(11)) th:not(:first-child),.xgc-flow .card-hoverable table:has(th:nth-child(11)) td:not(:first-child){padding-left:4px!important;padding-right:4px!important}}
+@media (max-width:1179px){.xgc-zl{grid-template-columns:minmax(0,1fr)}.xgc-zl>.xgc-zl-l,.xgc-zl>.xgc-zl-r{grid-column:1;grid-row:auto}}
+/* tables: name column left, every number column right-aligned with even padding (new layout only) */
+.xgc-flow .card-hoverable table th[style*="text-align: center"],.xgc-flow .card-hoverable table td[style*="text-align: center"]{text-align:right!important;padding-left:8px!important;padding-right:8px!important}
+.xgc-flow .card-hoverable table th:first-child,.xgc-flow .card-hoverable table td:first-child{padding-left:10px!important;min-width:110px}
+.xgc-flow .card-hoverable table td[style*="text-align: left"]:not(:first-child),.xgc-flow .card-hoverable table th[style*="text-align: left"]:not(:first-child){padding-left:8px!important;padding-right:8px!important}
+.xgc-flow .card-hoverable table td[style*="text-align: center"]>div[style*="flex"]{justify-content:flex-end!important}
+.xgc-flow .card-hoverable table:has(th:nth-child(7)) th:not(:first-child),.xgc-flow .card-hoverable table:has(th:nth-child(7)) td:not(:first-child){padding-left:5px!important;padding-right:5px!important}
+@media (max-width:1179px){.xgc-zl{grid-template-columns:minmax(0,1fr)}.xgc-zl>.xgc-zl-l,.xgc-zl>.xgc-zl-r{grid-column:1;grid-row:auto}}
+/* tables: name column left, every number column right-aligned with even padding (new layout only) */
+.xgc-flow .card-hoverable table th:not(:first-child),.xgc-flow .card-hoverable table td:not(:first-child){text-align:right!important;padding-left:8px!important;padding-right:8px!important}
+.xgc-flow .card-hoverable table th:first-child,.xgc-flow .card-hoverable table td:first-child{text-align:left!important;padding-left:10px!important;min-width:110px}
+.xgc-flow .card-hoverable table td:not(:first-child)>span[style*="inline-flex"],.xgc-flow .card-hoverable table td:not(:first-child)>div[style*="flex"]{justify-content:flex-end!important}
+.xgc-flow .card-hoverable table:has(th:nth-child(7)) th:not(:first-child),.xgc-flow .card-hoverable table:has(th:nth-child(7)) td:not(:first-child){padding-left:5px!important;padding-right:5px!important}
 `
 
 // Spend-type colours (B2C courier / FTL-PTL freight / 3PL warehousing) and leg colours: the shared series palette, in order.

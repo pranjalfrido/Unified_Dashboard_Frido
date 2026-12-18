@@ -157,6 +157,7 @@ const INVENTORY_DATE_THEME = {
 }
 import { ReferenceLine, LabelList, ScatterChart, Scatter } from 'recharts'
 import { authFetch } from './authFetch.js'
+import { staleKey, staleMatches } from './logisticsStale.js'
 import { loadDataFile } from './dataCache.js'
 import { paceApplies, prevMonthOf } from './overview/desktop/paceData.js'
 import { todayIST } from './overview/desktop/salesTrendData.js'
@@ -542,6 +543,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   const [rawPrevData, setRawPrevData] = useState(null)
   const [rawCodData, setRawCodData] = useState(null)   // cached COD BQ response for current date range
   const [rawPrepaidData, setRawPrepaidData] = useState(null) // cached Prepaid BQ response
+  const lastDirRef = useRef(null) // shipment type of the previous Logistics request
   const logisticsGenRef = useRef(0) // which Logistics request is on screen: a changed static file only swaps in for the latest
   const paymentPrefetchActive = useRef(false) // true while background COD/Prepaid fetch is in flight
   const [data, setData] = useState(null)
@@ -556,6 +558,10 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   // tries static CDN file first if date range matches, falls back to live BQ API
   const fetchLogistics = useCallback(async () => {
     if (!filters.start || !filters.end) return
+    // direction changed: the cached COD / Prepaid answers belong to the other direction
+    const dirNow = lFilters.shipmentType || 'all'
+    if (lastDirRef.current !== null && lastDirRef.current !== dirNow) { setRawCodData(null); setRawPrepaidData(null) }
+    lastDirRef.current = dirNow
     setLoading(true); setError(null)
     try {
       // Try static file first — served from Vercel CDN in ~14ms
@@ -587,7 +593,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
           const applyMain = j => {
             setRawData(j.current)
             setRawPrevData(j.previous || null)
-            try { localStorage.setItem('logistics_stale_v3', JSON.stringify({ current: j.current, previous: j.previous || null, dateRange: j.dateRange, savedAt: Date.now() })) } catch {}
+            try { localStorage.setItem('logistics_stale_v3', JSON.stringify({ current: j.current, previous: j.previous || null, dateRange: j.dateRange, ...staleKey(lFilters), savedAt: Date.now() })) } catch {}
           }
           const live = () => gen === logisticsGenRef.current
           // Fetch main + COD + Prepaid files in parallel — single loading bar
@@ -633,7 +639,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         const [cur, prev] = await Promise.all([r.json(), rPrev.ok ? rPrev.json() : Promise.resolve(null)])
         setRawData(cur)
         setRawPrevData(prev)
-        try { localStorage.setItem('logistics_stale_v3', JSON.stringify({ current: cur, previous: prev, dateRange: { start: filters.start, end: filters.end }, savedAt: Date.now() })) } catch {}
+        try { localStorage.setItem('logistics_stale_v3', JSON.stringify({ current: cur, previous: prev, dateRange: { start: filters.start, end: filters.end }, ...staleKey(lFilters), savedAt: Date.now() })) } catch {}
       }
     } catch (e) {
       // API failed — try localStorage stale data before showing error
@@ -641,8 +647,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         const stale = localStorage.getItem('logistics_stale_v3')
         if (stale) {
           const parsed = JSON.parse(stale)
-          const staleMatches = parsed.dateRange && parsed.dateRange.start === filters.start && parsed.dateRange.end === filters.end
-          if (parsed.current && staleMatches) { setRawData(parsed.current); setRawPrevData(parsed.previous || null); return }
+          if (staleMatches(parsed, filters, lFilters)) { setRawData(parsed.current); setRawPrevData(parsed.previous || null); return }
         }
       } catch {}
       setError(e.message)
@@ -1469,7 +1474,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
               })()}
             </div>
           </div>
-          {v2on && courierCall.length > 0 && <Callout items={courierCall} />}
+          {v2on && courierCall.length > 0 && <Callout items={courierCall} line />}
           {/* 720, not 450: the courier list is 9 rows plus a total, and logo rows run
               ~53px, so 450 clipped it and the table always showed a scrollbar despite
               having few rows. The cap stays so a long Month view still scrolls rather

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import { PERF_RULES as R } from './perfInsightRules.js'
 import { tatCallouts, tatRed, weightCallouts, ageingCallouts, reasonSplit, reasonActions, ndrCallouts } from './perfInsights.js'
 
@@ -10,9 +11,9 @@ const f1 = v => (v == null || !Number.isFinite(v) ? '—' : `${(+v).toFixed(1)}%
 const pcn = (a, b) => (b ? (a / b) * 100 : null)
 const rich = t => String(t).split('**').map((s, i) => (i % 2 ? <b key={i}>{s}</b> : s))
 
-export function Callout({ items }) {
+export function Callout({ items, line = false }) {
   return (
-    <div className="xg-call">{(items || []).map(c => <span key={c.label}><i className={c.tone}>{c.label}</i>{c.text}</span>)}</div>
+    <div className={line ? 'xg-call xg-one' : 'xg-call'}>{(items || []).map(c => <span key={c.label}><i className={c.tone}>{c.label}</i>{c.text}</span>)}</div>
   )
 }
 export function Bullets({ items, title }) {
@@ -112,25 +113,43 @@ export function WeightSectionV2({ data, metric, setMetric }) {
     <div className="xg-card">
       <div className="xg-ch"><div><h3>Weight slabs: volume, speed and RTO</h3><span>red = worse than average</span></div><Toggle label="Weight metric" opts={[['qty', 'Qty'], ['value', 'Value']]} value={metric} onChange={setMetric} /></div>
       <Callout items={callouts} />
-      <table className="xg-tbl">
-        <thead>
-          <tr className="xg-gh"><th /><th colSpan={2}>Volume</th><th>Outcome</th><th>Speed</th><th>Problems</th></tr>
-          <tr><th className="l" title="Weight slab">Slab</th><th title={qty ? 'Shipments' : 'Shipment value'}>{qty ? 'Shipments' : 'Value'}</th><th title="Share of the total">Share</th><th title="Delivered ÷ shipments">Delivered</th><th title="Average days pickup → delivery">In-transit</th><th title="RTO ÷ shipments">RTO</th></tr>
-        </thead>
-        <tbody>
-          {rows.map(r => (
-            <tr key={r.slab}>
-              <td className="l">{r.slab}</td>
-              <td>{qty ? nIN(r.total) : fmtV(r.total_value || 0)}</td>
-              <td><span className="xg-sh"><i style={{ width: `${maxShare ? (val(r) / grand / maxShare) * 100 : 0}%` }} />{f1((val(r) / grand) * 100)}</span></td>
-              <td className={avgD != null && r.del_pct < avgD ? 'r' : ''}>{f1(r.del_pct)}</td>
-              <td className={avgT && r.avg_tat != null && r.avg_tat > avgT * R.weight.slowMult ? 'r' : ''}>{r.avg_tat != null ? `${(+r.avg_tat).toFixed(1)}d` : '—'}</td>
-              <td className={avgR != null && r.rto_pct > avgR * R.weight.rtoMult ? 'r' : ''}>{f1(r.rto_pct)}</td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot><tr><td className="l">Total</td><td>{qty ? nIN(k.total_shipments) : fmtV(k.total_value || 0)}</td><td>100%</td><td>{f1(avgD)}</td><td>{avgT != null ? `${(+avgT).toFixed(1)}d` : '—'}</td><td>{f1(avgR)}</td></tr></tfoot>
-      </table>
+      <div className="xg-wsplit">
+        <div className="xg-wtbl">
+        <table className="xg-tbl">
+          <thead>
+            <tr className="xg-gh"><th /><th colSpan={2}>Volume</th><th>Outcome</th><th>Speed</th><th>Problems</th></tr>
+            <tr><th className="l" title="Weight slab">Slab</th><th title={qty ? 'Shipments' : 'Shipment value'}>{qty ? 'Shipments' : 'Value'}</th><th title="Share of the total">Share</th><th title="Delivered ÷ shipments">Delivered</th><th title="Average days pickup → delivery">In-transit</th><th title="RTO ÷ shipments">RTO</th></tr>
+          </thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.slab}>
+                <td className="l">{r.slab}</td>
+                <td>{qty ? nIN(r.total) : fmtV(r.total_value || 0)}</td>
+                <td><span className="xg-sh"><i style={{ width: `${maxShare ? (val(r) / grand / maxShare) * 100 : 0}%` }} />{f1((val(r) / grand) * 100)}</span></td>
+                <td className={avgD != null && r.del_pct < avgD ? 'r' : ''}>{f1(r.del_pct)}</td>
+                <td className={avgT && r.avg_tat != null && r.avg_tat > avgT * R.weight.slowMult ? 'r' : ''}>{r.avg_tat != null ? `${(+r.avg_tat).toFixed(1)}d` : '—'}</td>
+                <td className={avgR != null && r.rto_pct > avgR * R.weight.rtoMult ? 'r' : ''}>{f1(r.rto_pct)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot><tr><td className="l">Total</td><td>{qty ? nIN(k.total_shipments) : fmtV(k.total_value || 0)}</td><td>100%</td><td>{f1(avgD)}</td><td>{avgT != null ? `${(+avgT).toFixed(1)}d` : '—'}</td><td>{f1(avgR)}</td></tr></tfoot>
+        </table>
+        </div>
+        <div className="xg-wchart" aria-label="Shipments and RTO by weight slab">
+          <div className="xg-wcap"><span><i style={{ background: GREEN }} />{qty ? 'Shipments' : 'Value'}</span><span><i style={{ background: RED, borderRadius: 5 }} />RTO %</span></div>
+          <div className="xg-wfill"><ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={rows.map(r => ({ slab: r.slab, v: val(r), rto: r.rto_pct }))} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+              <CartesianGrid vertical={false} stroke="#eef2ef" />
+              <XAxis dataKey="slab" tick={{ fontSize: 10.5, fill: '#76807b' }} tickLine={false} axisLine={{ stroke: '#e3e9e5' }} interval={0} />
+              <YAxis yAxisId="l" tick={{ fontSize: 10.5, fill: '#76807b' }} tickLine={false} axisLine={false} width={44} tickFormatter={v => (qty ? (v >= 1000 ? `${Math.round(v / 1000)}k` : v) : fmtV(v))} />
+              <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 10.5, fill: '#76807b' }} tickLine={false} axisLine={false} width={34} tickFormatter={v => `${v}%`} />
+              <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} formatter={(v, name) => (name === 'RTO %' ? [f1(v), name] : [qty ? nIN(v) : fmtV(v), name])} />
+              <Bar yAxisId="l" dataKey="v" name={qty ? 'Shipments' : 'Value'} fill={GREEN} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
+              <Line yAxisId="r" dataKey="rto" name="RTO %" stroke={RED} strokeWidth={2} dot={{ r: 3, fill: RED, stroke: '#fff', strokeWidth: 1 }} isAnimationActive={false} />
+            </ComposedChart>
+          </ResponsiveContainer></div>
+        </div>
+      </div>
       <div className="xg-foot">Total row = the headline numbers (Unknown-weight shipments are not in a slab). Averages: in-transit {avgT != null ? `${(+avgT).toFixed(1)} days` : '—'} · RTO {f1(avgR)}</div>
     </div>
   )

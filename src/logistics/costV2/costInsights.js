@@ -189,6 +189,12 @@ export function overviewLines(o, change) {
   // change = { pct, prev } is the same figure the headline shows, so the two can never disagree.
   if (change && change.pct != null) out.push(tooBig(change.pct) ? check('Total cost') : L(change.pct <= 0 ? 'good' : 'bad', `Total cost is ${change.pct <= 0 ? 'down' : 'up'} ${pct(Math.abs(change.pct))} on ${change.prev}.`))
   if (o.logisticsPct != null) out.push(L('watch', `Logistics cost is ${pct(o.logisticsPct, 2)} of shipment value.`))
+  // The card always shows an even number of points: when the rules above leave an odd count, the next-largest cost segment
+  // (same figures as the headline split) is added.
+  for (const [name, v] of parts.slice(1)) {
+    if (out.length % 2 === 0 || out.length >= R.maxLines) break
+    if (v > 0) out.push(L('watch', `${name} is ${pct(v / o.total * 100)} of total logistics cost (${fmt(v)}).`))
+  }
   return cut(out)
 }
 

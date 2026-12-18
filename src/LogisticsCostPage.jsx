@@ -18,7 +18,7 @@ import { COST_V2_CSS, COST_COLORS, V2_SER, V2_MODE, V2_OVS, V2_DRIFT } from './l
 import { PNL_V2_CSS } from './pnl/desktop/PnLFrameV2.jsx'
 import { COST_RULES } from './logistics/costV2/costInsightRules.js'
 import { normalizeLocation } from '../scripts/b2b-locations.mjs'
-import { ovB2cLines, ovFtlLines, ftlTrendLines, ftlTransTrendLines, ftlRateLines, ftlVehicleLines, ftlLaneLines, ftlTypeLines, ftlSpreadLines, ftlInvoiceLines, makeDedupe, percentile, upTo, ovChange, driftOf, trendLines, slabDetailLines, recoverLines, tplPartnerLines, tplSiteLines, tplTrendLines, tplRateLines, tplVolumeLines, tplWhTrendLines, courierLines, slabLines, zoneLines, legLines, driftLines, categoryLines, lflLines, overviewLines, freightLines, tplLines } from './logistics/costV2/costInsights.js'
+import { ovB2cLines, ovFtlLines, ftlTrendLines, ftlTransTrendLines, ftlRateLines, ftlVehicleLines, ftlLaneLines, ftlTypeLines, ftlSpreadLines, ftlInvoiceLines, makeDedupe, percentile, upTo, ovChange, driftOf, trendLines, slabDetailLines, recoverLines, tplPartnerLines, tplSiteLines, tplTrendLines, tplRateLines, tplVolumeLines, tplWhTrendLines, courierLines, slabLines, zoneLines, legLines, driftLines, lflLines, overviewLines, freightLines, tplLines } from './logistics/costV2/costInsights.js'
 import { niceTicks } from './logistics/costV2/costTicks.js'
 import { FlatBar, CostHeadline, CostSay, CostCallout, CostPartnerTable, CostSkeleton, CostError, CostStrip } from './logistics/costV2/CostV2Bits.jsx'
 import { authFetch } from './authFetch.js'
@@ -926,6 +926,17 @@ function SlabDropdown({ value, onChange, slabs }) {
     </div>
   )
 }
+
+// Zone / Leg switch (new layout): the two "Where the money goes" views share one card.
+function ZoneLegSwitch({ value, onChange }) {
+  return (
+    <div className="xgc-seg" role="tablist" aria-label="Cost by">
+      {[['zone', 'Zone'], ['leg', 'Leg']].map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={value === id} className={value === id ? 'on' : ''} onClick={() => onChange(id)}>{l}</button>)}
+    </div>
+  )
+}
+// Wrapper that only exists in the new layout (a Fragment elsewhere, so phone / tablet markup is unchanged).
+const ZW = ({ children, ...p }) => (p.className ? <div {...p}>{children}</div> : <>{children}</>)
 
 function SegPair({ options, value, onChange }) {
   return (
@@ -2419,6 +2430,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   const [lflBands, setLflBands] = useState([])
   const [lflLegs, setLflLegs] = useState([])
   const [lflSlab, setLflSlab] = useState('')
+  const [zlView, setZlView] = useState('zone') // new layout: Cost by zone / Cost by leg share one card
   const [subQuery, setSubQuery] = useState('')
   // Collapsed sections, persisted so the layout a user settles on survives a reload.
   const [slabSearch, setSlabSearch] = useState('')
@@ -5287,7 +5299,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             <DataTable
               columns={[
                 { key: 'lane', label: 'Lane' },
-                { key: 'vehicle', label: 'Vehicle', align: 'center' },
+                { key: 'vehicle', label: 'Vehicle', align: v2on ? undefined : 'center' },
                 { key: 'trips', label: 'Trips', align: 'center', render: (_, r) => fmtN(r.trips) },
                 { key: 'cost', label: 'Total', align: 'center', render: (_, r) => fmt(r.cost) },
                 { key: 'avgCost', label: 'Avg Cost / Trip', align: 'center', render: (_, r) => '₹' + Math.round(r.avgCost).toLocaleString('en-IN') },
@@ -5471,12 +5483,12 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 ...(v2on
                   ? [{ key: 'lane', label: 'Lane', render: (_, r) => <span title={`${r.origin_location || '—'} → ${r.destination_location || '—'}`}>{r.lane || '—'}</span> }]
                   : [{ key: 'origin_location', label: 'Origin' }, { key: 'destination_location', label: 'Destination' }]),
-                { key: 'vehicle_type', label: 'Vehicle', align: 'center',
+                { key: 'vehicle_type', label: 'Vehicle', align: v2on ? undefined : 'center',
                   // Normalised to the same key the charts group on, so "20 FT", "20FT" and
                   // "20 Ft" read as one vehicle here too rather than three.
                   render: (_, r) => { const v = vehicleKeyOf(r.vehicle_type); return v2on && v === '—' ? 'Not specified' : v } },
-                { key: 'vehicle_number', label: 'Vehicle No.', align: 'center' },
-                { key: 'freight_type', label: 'Type', align: 'center' },
+                { key: 'vehicle_number', label: 'Vehicle No.', align: v2on ? undefined : 'center' },
+                { key: 'freight_type', label: 'Type', align: v2on ? undefined : 'center' },
                 { key: 'total_cost', label: 'Total', align: 'center', render: (_, r) => fmt(r.total_cost) },
               ]}
               rows={v2on ? b2bRowsLane : b2bRows}
@@ -6426,15 +6438,20 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
 
       {/* ── Zone + mode ── */}
       <SectionHdr title="Where The Money Goes" collapsed={secHid['money']} onToggle={() => toggleSec('money')} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(330px,1fr))', gap: 14 , ...(secHid['money'] ? { display: 'none' } : {}) }}>
-        <Card title="Cost by zone"
+      <div style={{ display: 'grid', gridTemplateColumns: v2on ? 'minmax(0,1fr)' : 'repeat(auto-fit,minmax(330px,1fr))', gap: 14 , ...(secHid['money'] ? { display: 'none' } : {}) }}>
+        <Card title="Cost by zone" style={v2on && zlView !== 'zone' ? { display: 'none' } : undefined}
           note={zoneSub ? `${zoneSub} · ${zoneRowsShown.length} zones` : ''}
-          action={zoneSubOptions.length ? (
-            <SearchSelect label="All sub-categories" options={zoneSubOptions}
-              value={zoneSub || null} anchored
-              onChange={v => setZoneSub(v || '')} />
+          action={(zoneSubOptions.length || v2on) ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {v2on && <ZoneLegSwitch value={zlView} onChange={setZlView} />}
+              {zoneSubOptions.length ? <SearchSelect label="All sub-categories" options={zoneSubOptions}
+                value={zoneSub || null} anchored
+                onChange={v => setZoneSub(v || '')} /> : null}
+            </div>
           ) : null}>
+          <ZW {...(v2on ? { className: 'xgc-zl' } : {})}>
           {v2on && <CostCallout pair lines={dd(zoneLines(zoneRowsShown))} />}
+          <ZW {...(v2on ? { className: 'xgc-zl-l' } : {})}>
           <div style={{ height: 200 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={zoneRowsShown} margin={{ top: v2on ? 20 : 10, right: isMobile ? 10 : 12, left: isMobile ? -14 : 4, bottom: 4 }}>
@@ -6473,6 +6490,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             </ResponsiveContainer>
           </div>
           {!isMobile && <div style={{ fontSize: 10.5, color: VIZ.muted, marginTop: -2, marginBottom: 6 }}>Click a bar to filter by zone</div>}
+          </ZW>
+          <ZW {...(v2on ? { className: 'xgc-zl-r' } : {})}>
           {isMobile ? (
             <div style={{ overflowX: 'auto', marginTop: 8, marginLeft: -8, marginRight: -8 }}>
               <table style={{ borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: 11, width: '100%' }}>
@@ -6511,6 +6530,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             footer={v2on ? { zone: 'Total', shipments: fmtN(zoneRowsShown.reduce((s, r) => s + r.shipments, 0)), avgCost: '₹' + (zoneRowsShown.reduce((s, r) => s + r.shipments, 0) ? zoneRowsShown.reduce((s, r) => s + r.cost, 0) / zoneRowsShown.reduce((s, r) => s + r.shipments, 0) : 0).toFixed(2), cpk: !zoneSub && kpis?.cpk != null ? '₹' + kpis.cpk.toFixed(2) : '—', share: '100%' } : undefined}
           />
           )}
+          </ZW>
+          </ZW>
         </Card>
 
         {/* Part-to-whole is valid here: the three legs are mutually exclusive and sum to
@@ -6519,8 +6540,11 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             while Reverse (28°) and RTO (15°) are thin wedges — the labels carry the
             comparison that the angles cannot. RVP and DTO are folded into Reverse
             upstream in api/logistics-cost.js; RTO is its own leg. */}
-        <Card style={{ display: 'flex', flexDirection: 'column' }} title="Cost by leg" note={isMobile ? "" : "RVP and DTO count as reverse · RTO shown separately — both are cost with no revenue"}>
+        <Card style={{ display: 'flex', flexDirection: 'column', ...(v2on && zlView !== 'leg' ? { display: 'none' } : {}) }} title="Cost by leg" note={isMobile ? "" : "RVP and DTO count as reverse · RTO shown separately — both are cost with no revenue"}
+          action={v2on ? <ZoneLegSwitch value={zlView} onChange={setZlView} /> : undefined}>
+          <ZW {...(v2on ? { className: 'xgc-zl' } : {})}>
           {v2on && <CostCallout pair lines={dd(legLines(modeRows, agg.cost))} />}
+          <ZW {...(v2on ? { className: 'xgc-zl-l' } : {})}>
           {isMobile ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
               <div style={{ width: 150, height: 150, flexShrink: 0 }}>
@@ -6611,6 +6635,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             </div>
           )}
           {!isMobile && <div style={{ fontSize: 10.5, color: VIZ.muted, marginTop: -2, marginBottom: 6 }}>Click a slice to filter by leg</div>}
+          </ZW>
+          <ZW {...(v2on ? { className: 'xgc-zl-r' } : {})}>
           {isMobile ? (
             <div style={{ overflowX: 'auto', marginLeft: -8, marginRight: -8, WebkitOverflowScrolling: 'touch' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: 11.5 }}>
@@ -6649,6 +6675,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             footer={v2on ? { mode: 'Total', shipments: fmtN(modeRows.reduce((s, r) => s + r.shipments, 0)), cost: fmt(modeRows.reduce((s, r) => s + r.cost, 0)), avgCost: '₹' + (modeRows.reduce((s, r) => s + r.shipments, 0) ? modeRows.reduce((s, r) => s + r.cost, 0) / modeRows.reduce((s, r) => s + r.shipments, 0) : 0).toFixed(2), share: '100%' } : undefined}
           />
           )}
+          </ZW>
+          </ZW>
         </Card>
       </div>
 
@@ -6991,7 +7019,6 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               )}
             </div>
           }>
-          {v2on && <CostCallout lines={dd(categoryLines(productRows))} />}
           <DataTable
             columns={[
               // Left-aligned so the indented sub-category names still read as a hierarchy.
@@ -7141,6 +7168,18 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   onToggle={l => setLflLegs(t => t.includes(l) ? t.filter(x => x !== l) : [...t, l])} />
               </div>
             </div>
+          ) : v2on ? (
+          // new layout: the same dropdowns the filter panel uses (SearchSelect), one row
+          <div className="xgc-lflrow" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 12, ...(secHid['lfl'] ? { display: 'none' } : {}) }}>
+            <div style={{ width: 170 }}><SearchSelect label="All zones" options={lflOptions.zones} multi selected={lflZones}
+              onChange={v => setLflZones(v === null ? [] : v)} /></div>
+            <div style={{ width: 170 }}><SearchSelect label="All weights" options={lflOptions.bands} multi selected={lflBands}
+              onChange={v => setLflBands(v === null ? [] : v)} /></div>
+            <div style={{ width: 170 }}><SearchSelect label="All legs" options={lflOptions.legs} multi selected={lflLegs}
+              onChange={v => setLflLegs(v === null ? [] : v)} /></div>
+            <div style={{ width: 170 }}><SearchSelect label="All slabs" options={lflOptions.slabs.map(String)} value={lflSlab === '' ? null : String(lflSlab)} display={x => x + ' kg'}
+              onChange={v => setLflSlab(v === null ? '' : v)} /></div>
+          </div>
           ) : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, marginBottom: 12, ...(secHid['lfl'] ? { display: 'none' } : {}) }}>
             <div>

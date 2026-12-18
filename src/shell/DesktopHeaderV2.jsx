@@ -15,6 +15,8 @@ const CSS = `
 .dh2 .dctl .l{background:#e6f0ea;border-radius:11px 0 0 11px;display:flex;align-items:center}
 .dh2 .dctl .l>div{gap:0!important}
 .dh2 .dctl .drp-trigger{border:0!important;background:transparent!important;height:38px;padding:0 14px!important;font-size:13px!important;font-weight:600;color:#18221d!important;border-radius:11px 0 0 11px!important}
+.dh2 .dctl .mrp-pill{border:0!important;background:transparent!important;box-shadow:none!important;height:38px;padding:0 14px!important;gap:8px!important;font-size:13px!important;font-weight:600!important;color:#18221d!important;border-radius:11px 0 0 11px!important}
+.dh2 .dctl .mrp-pill svg{width:13px;height:13px;stroke:#5d6762}.dh2 .dctl .mrp-pill>span[aria-hidden]{display:none}
 .dh2 .dctl .r{display:flex;align-items:center;padding:0 14px;font-size:13px;color:#76807b;white-space:nowrap}.dh2 .dctl .r b{color:#18221d;font-weight:600;margin-left:5px}
 .dh2 .sq{width:40px;height:40px;border:1px solid #d6e3db;border-radius:12px;background:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:#1f5a3d;padding:0}
 .dh2 .sq:hover{background:#e6f0ea}.dh2 .sq:disabled{opacity:.55;cursor:default}.dh2 .sq.spin svg{animation:dh2spin .9s linear infinite}

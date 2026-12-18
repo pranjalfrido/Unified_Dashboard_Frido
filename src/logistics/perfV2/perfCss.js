@@ -73,6 +73,15 @@ export const PERF_CSS = `
 .xg-stcard{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--card-pad,20px 24px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)}
 .xg-stcard h3{margin:0 0 12px;font-size:15.5px;font-weight:700;letter-spacing:-.01em}.xg-stcard h3 span{font-size:12px;color:#76807b;font-weight:500;margin-left:8px}
 .xg-body .xg-insight b,.xg-stcard b{font-weight:700}
+/* courier watch strip: one compact line */
+.xg-call.xg-one{flex-wrap:nowrap;min-height:0;margin:2px 0 8px;gap:0 18px;overflow:hidden;white-space:nowrap}
+.xg-call.xg-one>span{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}.xg-call.xg-one>span:last-child{flex:0 0 auto}
+/* weight slabs: compact table beside a bars + RTO line chart */
+.xg-wsplit{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:stretch}
+.xg-wtbl .xg-tbl td{padding:7px 8px}.xg-wchart{position:relative;min-height:260px;display:flex;flex-direction:column}
+.xg-wfill{position:relative;flex:1 1 auto;min-height:220px}.xg-wfill>.recharts-responsive-container{position:absolute!important;inset:0}
+.xg-wcap{display:flex;gap:16px;font-size:11px;color:#76807b;margin:2px 0 4px}.xg-wcap span{display:inline-flex;align-items:center;gap:5px}.xg-wcap i{width:9px;height:9px;border-radius:2px;display:inline-block}
+@media (max-width:1100px){.xg-wsplit{grid-template-columns:minmax(0,1fr)}}
 /* today's sections, restyled */
 .xg-body .lsec{margin:14px 2px 0!important;gap:8px!important}.xg-body .lsec>div{display:none}
 .xg-body .lsec-t{font-size:20px!important;font-weight:700!important;letter-spacing:-.02em!important;text-transform:none!important}
