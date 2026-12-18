@@ -1,3 +1,91 @@
+# Preview round 2: final report (verification agent, 18 Dec 2026)
+
+Branch `revamp/desktop`, last pushed commit 940102e8. Nothing pushed, no PR, nothing on main.
+
+## Summary (10 lines)
+1. All items A1-A8, B, C, D1-D3, E, F1-F5, G (Perf 1-3, Cost 1-8) and H1-H5 are built and were checked on real captures at DPR 1.5 / 1280x720 (layout 1707 px), 1366 and 1920 (DPR 1.0, Compact).
+2. One gap found and fixed in this pass: A2 had set the weight 600 but not the colour. Hero and KPI numbers were still #18221d; they are now #2b3430 (commit 72f24fd6, `src/index.css`, desktop shell only). State colours (red/amber/green, Inventory selected tile, Customer watch tiles) are kept on purpose.
+3. Phone/tablet (< 1024 px): 114 files (19 pages x 3 sizes x flag off/on) compared with a clean checkout of 940102e8: 113 identical, 1 differed by 1,728 px once and was identical on re-capture (4 re-captures). The "5 files differ" case is capture noise, not code (below).
+4. Numbers: only the expected changes (A7 notes moved into popovers, H2 Discount by category, H4 Support headline, Courier allocation headline, F4 row counts, inventory detail rows now visible in the inner scroller, chart axis ticks because the scaled layout is wider). No figure was changed.
+5. Hover test: 22 charts x 3 sizes + 72 extra pages at DPR 1.5: card height equal before / during / after on all, no tooltip outside the viewport. 10 P&L margin / Product-cost charts have no tooltip by design (same as before round 2).
+6. `npm test` 631/631, `npm run build` ok, ESLint on 61 changed files: 387 errors now = 387 at 940102e8 (no file worse).
+7. Theme scan: no off-palette bar or line left except the intended TAT green ramp and the Sales state-map ramp (left as asked).
+8. Suraj must do: add `SUPABASE_URL` (or `NEON_URL`) to the Vercel Preview scope so the P&L "Cost sheet couldn't be loaded" note and Inward Avg sale / DOI / Stock now work on the preview (cause is the missing variable; no code fault). Then check the preview (Inward, Agent leaderboard) and give the go to push.
+9. Decisions for Suraj (not decided by us): (a) the grey dashed previous-period line stays grey on Overview / Sales / P&L / Ads, say if it should become a palette green; (b) Discount by category: "share of discounted revenue" is an estimate and "repeat %" is the category's repeat order % (all orders), because per-category discount data is not loaded, exact figures need an `api/customer.js` change; (c) the `/alloc/*.json` rule uses the `COST` constant (`logistics:cost*`), which is the same permission that guards Logistics > Cost (the brief said "not COST"; the key is the same).
+10. NavAI: no endpoint or metric logic changed; `api/_permissionMap.js` gained the `/alloc/*.json` rule (docs/PERMISSION_MAP.md regenerated). The connector's `lib/pageAccess.js` already maps courier-allocation to `logistics:cost:*`; nothing required. Optional wording only (below). A manual canary redeploy is needed only after the release to main.
+
+## Phone / tablet investigation (task 3)
+- The 5 files (Customer Intel overview phone 390, Cost 3PL phone 360 flag off/on, P&L overall tablet, Sales phone 360 flag-on) were reported as 750-1,330 px different from the old `before` set, and T1 and T2 each blamed the other.
+- Method: a temporary worktree of 940102e8 (`C:\wt-r2base`, Vite on port 5250) and the current tree (port 5240), same cached API (3020), same capture script, two captures each, those 4 pages (24 files per run).
+- Base vs base: not identical between runs (P&L phone 390: 1,182 px). Head vs head: Cost 3PL phone 360 flag differs between runs (941 px). Base run 2 vs head run 2: 24 of 24 identical. Base run 1 vs head 1: only the two files that also differ between runs of the same code. So the differences are run-to-run text anti-aliasing noise (timing of font load / settle under parallel capture), not code. No bisect needed, nothing to fix.
+- Full set afterwards: all 19 pages x 6 captures, base vs head, 113/114 identical, the 114th identical on 4 re-captures. `src/index.css` fix of this pass is scoped to `.app-shell.nl` and does not touch < 1024 px.
+- Temp worktree: see "Cleanup" at the end.
+
+## Tick list
+Checked on captures at DPR 1.5 / 1280x720, 1366, 1920 (sets `fh_d15`, `fh_d1`, `fh_d15x`, `fh_d1x` in `C:\wt-revamp-baseline\laptop`).
+- [x] A1 Display scale: Compact rule (0.75 at DPR >= 1.25 and >= 1024 px, 0.75 >= 1800, 0.85 at 1440-1799, else 1.0), Larger option on Profile, per user; DPR 1.5 at 1280 lays out as 1707 px (expanded sidebar, wide grid), same cards and widths as a DPR 1.0 capture at 1707x960 within 0.3 px.
+- [x] A2 Numbers weight 600 and #2b3430 on every page (colour fixed in this pass; re-probed on 14 routes at 1366: only state-coloured numbers differ).
+- [x] A3 Delta pill beside its number on one line, number steps down instead of wrapping.
+- [x] A4 One toggle (`shell/Seg`) on every page; multi-select chips keep solid green selected state.
+- [x] A5 Thin 4 px scrollbars, grey, stronger on hover.
+- [x] A6 Theme: no off-palette bar or line (scan of 44 + extra pages).
+- [x] A7 Notes: all Cost "What this says" boxes and Performance "What to act on" are behind an ⓘ Notes button; "What stands out" cards are separate cards and stay.
+- [x] A8 One Filters drawer (sticky footer Clear all / Apply, dropdowns inline, chips under tabs) on Sales, P&L, Ads, Product cost, Inventory x4, Logistics Performance, Courier allocation. Customer and Logistics Cost have no Filters panel.
+- [x] B Overview: A1-A3.
+- [x] C Sales: thin scrollbars in all tables.
+- [x] D1 Cost sheet note: cause is the missing Preview database variable, not code.
+- [x] D2 Where each rupee goes: solid #c9826f, no hatching, label + % + delta in one centred box.
+- [x] D3 Product P&L: 10 rows visible, balanced widths.
+- [x] E Ads Products: no bars.
+- [x] F1 Inventory hero numbers; F2 detail table (standard toggles, solid sticky header, ~12 rows, Show 50 more); F3 toggles; F4 Sales & allocation equal cards; F5 Inward values local (real check needs the variable on Preview).
+- [x] G Perf 1 weight; Perf 2 Reverse gap gone; Perf 3 calm TAT ramp #1f5a3d / #6f9f84 / #b9d0c1 / #e3e8e5.
+- [x] G Cost 1 theme; 2 Notes; 3 tables like Sales Channels; 4 drill-through chip, "All partners" link, Back works; 5 Zone/Leg fixed height; 6 Courier allocation headline (255.9 px at 1366); 7 filters and exports work; 8 `/alloc/*.json` access rule + test (admin, cost user, no access).
+- [x] H1 weight; H2 Discount by category compact table (see decision b); H3 toggles; H4 Support headline Tickets per day, First response in tiles with "No data for this range"; H5 Agent leaderboard renders with 5 agents locally (preview check pending).
+
+## Checks
+| Check | Result |
+|---|---|
+| Phone / tablet pixel diff vs 940102e8 | 113/114 identical, last one identical on re-capture |
+| Numbers (base vs now, 1366, 1920, DPR 1.5, main + extra pages) | only expected differences, see summary point 4 |
+| Hover height test | 22 charts at 1280 DPR 1.5, 1366, 1920 and 72 extra at DPR 1.5: 0 unequal, 0 tooltips outside viewport |
+| npm test | 631 passed (61 files) |
+| npm run build | ok |
+| ESLint 61 changed files | 387 errors = 387 at 940102e8, no file worse |
+| Theme / font scan | Inter only, no off-palette marks apart from intended ramps |
+
+Notes on the numbers check: the DPR 1.5 comparison base has no scaling code, so layout-dependent tokens (chart axis ticks, windowed rows) differ there; the 1366 sets (same layout) show only the expected pages: Courier allocation overview, Discount by category, Inventory health (more detail rows listed), Sales & allocation, the four Cost tabs (Notes), Logistics Performance forward (Notes), and Support (Tickets per day).
+
+## Crops (docs/responsive/preview_round2_crops/)
+- Scale: `x_a1_overview_dpr1.5_1280x720_compact.png`, `x_a1_overview_ref_dpr1_1707x960_larger.png`, `x_a1_overview_1920_compact.png`
+- Filters panel (before | after): `t2_filters_perf_dpr15_1280x720.png`, `t2_filters_perf_1366.png`, `t2_filters_perf_1920.png`; chips `t2_chips_under_tabs_dpr15.png`
+- TAT cards: `y_tat_cards_1366.png`; toggles: `inv_status_chips.png`, `cost_zoneleg_range.png`, `cust_toggles.png`
+- Inventory table header: `y_inventory_detail_1366.png`; Where each rupee goes: `y_where_each_rupee_1366.png`; Product P&L: `y_product_pnl_1366.png`
+- Courier allocation headline: `Z_alloc_headline_before_after_1366.png`; Discount by category: `Z_discount_by_category_before_after_1366.png`; Support headline: `Z_support_headline_before_after_1366.png`
+- Notes popover: `t2_notes_popover_1366.png`, `t2_notes_popover_dpr15_1280x720.png`; Cost tables / drill chip: `Z_cost_courier_table_before_after_1366.png`, `Z_cost_drill_chip_1366.png`; Ads: `y_ads_products_1366.png`
+- Number style: `x_a2a3_overview_1366_before.png` / `_after.png`, `x_a2a3_logistics_perf_dpr1.5.png`
+
+## Not done / open
+- Decisions (a), (b), (c) above are Suraj's.
+- Preview-only checks need the Vercel Preview variable: P&L cost sheet note, Inward Avg sale / DOI / Stock now, Agent leaderboard.
+- Inline `vh` values in a few App.jsx modals are not rescaled (modals are about 25% shorter at Compact; content scrolls).
+- One-line chip callouts (Support, Performance, Inventory) and the standalone "What stands out" cards were not moved into Notes (single quiet lines / own cards; moving them would hide numbers).
+- Overview's filter button keeps its own popover (not in the A8 list).
+- 1440 / 1536 captures skipped as agreed.
+- P&L filter options were empty in the cached data, so category picking on P&L was exercised only up to open / Apply / close.
+
+## NavAI assessment
+- Changed: `api/_permissionMap.js` (one FILE_RULES line for `/alloc/*.json`, same key as `/logistics-cost-data.json`), `docs/PERMISSION_MAP.md` regenerated. No endpoint, metric or number logic changed.
+- Connector: `frido-data-connector/lib/pageAccess.js` already maps `courier-allocation` to `logistics:cost:*`; NavAI reads no `/alloc/*.json`. No required change to ENDPOINT_MAP.md, repo-scope.json, lib/ tools, or `docs/pulse_test_set.csv`.
+- Optional wording in PULSE_METRICS.md (and the mirror in docs/): new labels on the Support page (Tickets per day, "First response" renamed from "First response time") and the Customer Discount by category table (est. share of discounted revenue, repeat order %). The Courier allocation labels (entry 51) are unchanged.
+- Reminder: NavAI needs a manual canary redeploy only after this branch is released to main; merging does not redeploy the connector.
+
+## Cleanup
+- Temporary worktree `C:\wt-r2base` (940102e8) and its Vite on port 5250 are removed; the stale metadata folder `.git/worktrees/wt-r2base` may remain (OneDrive refused its deletion), harmless, `git worktree prune` clears it.
+
+---
+
+# Appendix: per-agent sections (Y, Z, X, T1, T2)
+
 
 ## Agent Y (P&L, Ads, Inventory, Logistics Performance)
 
