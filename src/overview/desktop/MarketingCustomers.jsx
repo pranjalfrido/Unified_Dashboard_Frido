@@ -16,7 +16,7 @@ const CSS = `
 .mc2 .tl.c6{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px}
 .mc2 .t{border:0;border-left:1px solid #e6ebe8;border-radius:0;background:none;padding:2px 8px 6px 14px;min-width:0}.mc2 .t:nth-child(3n+1){border-left:0;padding-left:0}
 .mc2 .t .k{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mc2 .t .v{font-size:20px;font-weight:700;color:#18221d;margin:3px 0 4px;white-space:nowrap}
+.mc2 .t .v{font-size:20px;font-weight:700;color:#18221d;margin:3px 0 4px;white-space:nowrap;display:flex;align-items:center;gap:8px}
 .mc2 .t .s{font-size:11.5px;color:#76807b;min-height:20px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .mc2 .pl.neu{background:#eef1ef;color:#5d6762}
 .mc2 .bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#eef2f0;margin:6px 0 6px}.mc2 .bar i{display:block;height:100%}
@@ -38,7 +38,7 @@ function Pill({ value, lowerIsBetter, unit, neutral }) {
   if (!v) return null
   return <span className={`pl ${v.zero || neutral ? 'neu' : v.good ? 'up' : 'dn'}`}>{v.arrow && `${v.arrow} `}{v.text}</span>
 }
-const Tile = ({ k, v, sub, title, info }) => <div className="t" title={title}><div className="k">{k}{info && <> <Info text={info} label={`What is ${k}?`} /></>}</div><div className="v">{v}</div><div className="s">{sub}</div></div>
+const Tile = ({ k, v, sub, d, title, info }) => <div className="t" title={title}><div className="k">{k}{info && <> <Info text={info} label={`What is ${k}?`} /></>}</div><div className="v">{v}{d}</div><div className="s">{sub}</div></div>
 const roasTxt = v => (v == null ? '—' : `${v.toFixed(2)}x`)
 
 const TOP_PLATFORMS = 4
@@ -53,10 +53,10 @@ function Marketing({ data, partial, cust, onOpen }) {
     <section className="ct2" aria-label="Marketing">
       <div className="ct2-h"><h3>Marketing<Info text={MARKETING_NOTE} label="About the Marketing table" /><span>ad spend and return</span></h3>{onOpen && <div className="r"><button type="button" className="lk" onClick={() => onOpen('ads')}>Open Ads →</button></div>}</div>
       <div className="tl c4">
-        <Tile k="Ad spend" v={fmt(m.spend)} sub={<Pill value={d(m.spendDelta)} neutral />} title="Total ad spend across all platforms in the range (same as the Ads page)" />
+        <Tile k="Ad spend" v={fmt(m.spend)} d={<Pill value={d(m.spendDelta)} neutral />} title="Total ad spend across all platforms in the range (same as the Ads page)" />
         <Tile k="ROAS" v={roasTxt(m.roas)} sub={null} title="Ex-GST sales ÷ ad spend" info={ROAS_FORMULA} />
-        <Tile k="CAC (D2C)" v={m.cac != null ? `₹${Math.round(m.cac).toLocaleString('en-IN')}` : '—'} sub={<Pill value={d(m.cacDelta)} lowerIsBetter />} title="D2C customer acquisition cost (Customer page formula)" />
-        <Tile k="Ad spend % of sales" v={m.spendPct != null ? `${m.spendPct.toFixed(1)}%` : '—'} sub={<Pill value={d(m.spendPctDelta)} unit="pts" lowerIsBetter />} title="Ad spend ÷ ex-GST sales of the channels that run ads (1 ÷ ROAS). Change is in percentage points vs the previous period." />
+        <Tile k="CAC (D2C)" v={m.cac != null ? `₹${Math.round(m.cac).toLocaleString('en-IN')}` : '—'} d={<Pill value={d(m.cacDelta)} lowerIsBetter />} title="D2C customer acquisition cost (Customer page formula)" />
+        <Tile k="Ad spend % of sales" v={m.spendPct != null ? `${m.spendPct.toFixed(1)}%` : '—'} d={<Pill value={d(m.spendPctDelta)} unit="pts" lowerIsBetter />} title="Ad spend ÷ ex-GST sales of the channels that run ads (1 ÷ ROAS). Change is in percentage points vs the previous period." />
       </div>
       <table>
         <colgroup><col /><col style={{ width: 84 }} /><col style={{ width: 100 }} /><col style={{ width: 78 }} /><col style={{ width: 62 }} /></colgroup>
@@ -95,16 +95,16 @@ function Customers({ cust, onOpen }) {
       {!c.loaded ? <div className="note">Loading customer data…</div> : (
         <>
           <div className="tl c4">
-            <Tile k="Customers" v={fmtN(c.customers.value)} sub={<Pill value={c.customers.delta} />} />
-            <Tile k="New customers" v={fmtN(c.newCust.value)} sub={<>{c.newCust.share != null && <span>{c.newCust.share.toFixed(0)}% of total</span>}<Pill value={c.newCust.delta} /></>} />
-            <Tile k="Repeat rate" v={c.repeat.value != null ? `${c.repeat.value.toFixed(1)}%` : '—'} sub={<><Pill value={c.repeat.delta} unit="pts" />{st === 'bad' && <span className="pl dn">low</span>}</>} />
-            <Tile k="LTV : CAC" v={c.ltvCac.value != null ? `${c.ltvCac.value.toFixed(1)}x` : '—'} sub={<><Pill value={c.ltvCac.delta} />{c.ltvCac.ok != null && <span className={`pl ${c.ltvCac.ok ? 'up' : 'dn'}`}>{c.ltvCac.ok ? 'met' : 'below'}</span>}</>} title="LTV (12 months) ÷ CAC, same figure as the Customer page. Target ≥ 3x." />
+            <Tile k="Customers" v={fmtN(c.customers.value)} d={<Pill value={c.customers.delta} />} />
+            <Tile k="New customers" v={fmtN(c.newCust.value)} d={<Pill value={c.newCust.delta} />} sub={c.newCust.share != null ? <span>{c.newCust.share.toFixed(0)}% of total</span> : null} />
+            <Tile k="Repeat rate" v={c.repeat.value != null ? `${c.repeat.value.toFixed(1)}%` : '—'} d={<Pill value={c.repeat.delta} unit="pts" />} sub={st === 'bad' ? <span className="pl dn">low</span> : null} />
+            <Tile k="LTV : CAC" v={c.ltvCac.value != null ? `${c.ltvCac.value.toFixed(1)}x` : '—'} d={<Pill value={c.ltvCac.delta} />} sub={c.ltvCac.ok != null ? <span className={`pl ${c.ltvCac.ok ? 'up' : 'dn'}`}>{c.ltvCac.ok ? 'met' : 'below'}</span> : null} title="LTV (12 months) ÷ CAC, same figure as the Customer page. Target ≥ 3x." />
           </div>
           <div className="bt">Revenue by customer type</div>
           <div className="bar" role="img" aria-label="New vs repeat revenue"><i style={{ width: `${ns}%`, background: '#1f5a3d' }} /><i style={{ width: `${100 - ns}%`, background: '#2f7a55' }} /></div>
           <div className="bl"><span><i style={{ background: '#1f5a3d' }} />New customers <b>{fmt(c.newRev)}</b> ({ns.toFixed(1)}%)</span><span><i style={{ background: '#2f7a55' }} />Repeat customers <b>{fmt(c.repeatRev)}</b> ({(100 - ns).toFixed(1)}%)</span></div>
           <div className="tl c4 end">
-            <Tile k="Orders / customer" v={c.opc.value != null ? c.opc.value.toFixed(2) : '—'} sub={<Pill value={c.opc.delta} />} />
+            <Tile k="Orders / customer" v={c.opc.value != null ? c.opc.value.toFixed(2) : '—'} d={<Pill value={c.opc.delta} />} />
             <Tile k="LTV (12 mo)" v={c.ltv.value != null ? fmt(c.ltv.value) : '—'} sub={dash} />
           </div>
           <div className="foot"><span title={CUSTOMER_NOTE}>New + repeat = D2C gross incl. GST ({fmt(c.grossSales)})</span></div>

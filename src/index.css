@@ -1949,3 +1949,69 @@ span.pm-act{ cursor:default; color:#1f8a4c }
 @media (min-width:1024px) and (max-width:1679px){
   .app-shell.nl .sv2 .cm2 td:last-child,.app-shell.nl .sv2 .cm2 th:last-child{padding-left:2px!important;padding-right:4px!important}.app-shell.nl .sv2 .cm2 td:last-child .pl{padding:1px 3px!important}
 }
+
+/* ---- Preview round 2 A5: thin scrollbars in the new desktop layout (html[data-nl], set by useDisplayScale; phone and tablet never get it).
+   About 4 px, light grey, rounded; stronger only while the area is hovered. `scrollbar-width: thin` anywhere would switch Chrome to its own ~8 px bar and
+   ignore the ::-webkit-scrollbar rules, so it is reset to auto here (hidden bars, scrollbar-width: none, stay hidden). ---- */
+@supports selector(::-webkit-scrollbar){
+  html[data-nl] *{scrollbar-width:auto!important}
+  html[data-nl] [style*="scrollbar-width: none"],html[data-nl] [style*="scrollbar-width:none"]{scrollbar-width:none!important}
+  html[data-nl] ::-webkit-scrollbar{width:4px;height:4px}
+  html[data-nl] ::-webkit-scrollbar-track,html[data-nl] ::-webkit-scrollbar-corner{background:transparent}
+  html[data-nl] ::-webkit-scrollbar-thumb{background:#d3dbd6;border-radius:999px}
+  html[data-nl] *:hover::-webkit-scrollbar-thumb{background:#a9b8af}
+  html[data-nl] *::-webkit-scrollbar-thumb:hover{background:#8fa397}
+  html[data-nl] ::-webkit-scrollbar-button{display:none;width:0;height:0}
+}
+
+/* ---- Preview round 2 A2: every hero and KPI number is weight 600 in dark grey #2b3430 (sizes unchanged); state colours (red / amber / green) stay. New desktop layout only. ---- */
+.app-shell.nl .hc .big b,
+.app-shell.nl .hc .kpi:not(.bad):not(.warn) .v,
+.app-shell.nl .hc .pace .h b,
+.app-shell.nl .pv2 .hc .room:not(.good):not(.warn):not(.bad) .h b,
+.app-shell.nl .av2 .bigv,
+.app-shell.nl .av2 .kv,
+.app-shell.nl .av2 .pace .pv,
+.app-shell.nl .xc-kv,
+.app-shell.nl .xc-big,
+.app-shell.nl .xc-box .xc-tot,
+.app-shell.nl .rtile:not(.bad):not(.warn) .v,
+.app-shell.nl .sb2 .t:not(.bad):not(.warn) .v,
+.app-shell.nl .lo2 .t:not(.bad):not(.warn) .v,
+.app-shell.nl .lo2 .hero .big:not(.bad):not(.warn),
+.app-shell.nl .mc2 .t .v,
+.app-shell.nl .st-v,
+.app-shell.nl .rc-big,
+.app-shell.nl .xu-big,
+.app-shell.nl .xu-kv,
+.app-shell.nl .xu-split .t b,
+.app-shell.nl .xu-tl b,
+.app-shell.nl .iv-big,
+.app-shell.nl .iv-kv,
+.app-shell.nl .iv-fbig:not(.bad),
+.app-shell.nl .iv-whc .u,
+.app-shell.nl .iv-split .t b,
+.app-shell.nl .iv-tl b,
+.app-shell.nl .iv-h-k b,
+.app-shell.nl .xgc-kv,
+.app-shell.nl .xgc-big,
+.app-shell.nl .xgc-big span,
+.app-shell.nl .xgc-box .xgc-tot,
+.app-shell.nl .xg-side .xg-sv,
+.app-shell.nl .xg-fl b,
+.app-shell.nl .ca-root .bigv,
+.app-shell.nl .ca-root .k9:not(.bad) .k9v b,
+.app-shell.nl .ca-root .pc6h b,
+.app-shell.nl .ca-root .ca-st>b,
+.app-shell.nl .pc-kpi-value{font-weight:600;color:#2b3430}
+.app-shell.nl .xu-w b,.app-shell.nl .xu-w b.v,.app-shell.nl .iv-w b.v{font-weight:600}
+
+/* ---- Preview round 2 A3: the delta pill sits right beside its number on one line in every KPI tile (src/shell/fitNumbers.js steps the number down a size when a row is too narrow). ---- */
+.app-shell.nl .hc .kpi .vr{flex-wrap:nowrap}
+.app-shell.nl .hc .kpi .vr>*{flex:none}
+.app-shell.nl .rtile{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:8px}
+.app-shell.nl .rtile .l{grid-column:1/-1}
+.app-shell.nl .rtile .f{display:contents}
+.app-shell.nl .rtile .f>*:not(:first-child){grid-column:1/-1}
+.app-shell.nl .rtile .v{white-space:nowrap}
+

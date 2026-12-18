@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { startFitNumbers, stopFitNumbers } from './fitNumbers.js'
 
 // Display size (preview round 2, A1). Desktop new layout only. Phone and tablet (< 1024 px) never get a scale.
 // Compact (default) = the 75% look at 100% zoom on high-DPI laptops; Larger = 1.0 everywhere.
@@ -196,12 +197,14 @@ export function applyScale(s) {
 export function useDisplayScale(active, uid) {
   const size = useDisplaySize(uid)
   useEffect(() => {
-    if (!active) { applyScale(1); return undefined }
+    if (!active) { document.documentElement.removeAttribute('data-nl'); stopFitNumbers(); applyScale(1); return undefined }
+    document.documentElement.setAttribute('data-nl', '1')   // desktop new layout is on: CSS keyed on html[data-nl] (thin scrollbars) reaches portals too
     const evaluate = () => {
       const { w } = rawViewport()
       applyScale(scaleFor({ dpr: window.devicePixelRatio || 1, width: w, larger: size === 'larger' }))
     }
     evaluate()
+    startFitNumbers()
     window.addEventListener('resize', evaluate)
     // devicePixelRatio changes (another monitor, browser zoom) fire a media query change, not always a resize
     let mq = null
@@ -212,6 +215,6 @@ export function useDisplayScale(active, uid) {
     }
     const onDpr = () => { evaluate(); bind() }
     bind()
-    return () => { window.removeEventListener('resize', evaluate); if (mq) mq.removeEventListener('change', onDpr); applyScale(1) }
+    return () => { window.removeEventListener('resize', evaluate); if (mq) mq.removeEventListener('change', onDpr); applyScale(1); stopFitNumbers(); document.documentElement.removeAttribute('data-nl') }
   }, [active, size])
 }
