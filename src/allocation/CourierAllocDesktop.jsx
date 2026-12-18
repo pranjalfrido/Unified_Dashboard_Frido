@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CA_CSS } from './caCss.js'
 import { Seg as SharedSeg } from '../shell/Seg.jsx'
+import FilterDrawer from '../shell/FilterDrawer.jsx'
+import { ChipSlotCtx } from '../shell/filterKit.js'
 import {
   loadAlloc, loadPinShard, int, pct, pct0, days, short, rs, rsSigned, signedInt, rupee1, dayMonYear, dowDayMon, dataTimeText, monYear, monShort,
   nameOf, accountLabel, shortName, courierOf, zoneText, BANDS, bandOfRule, downloadCSV, download, copyText, daysBetween,
@@ -138,6 +140,7 @@ export default function CourierAllocDesktop({ onStatus }) {
   const [dir, setDir] = useState(() => readView().dir || 'fwd')
   useEffect(() => { try { sessionStorage.setItem(VIEW_KEY, JSON.stringify({ tab, acct, dir })) } catch { /* private mode */ } }, [tab, acct, dir])
   const [open, setOpen] = useState(null)
+  const [chipSlot, setChipSlot] = useState(null)   // applied-filter chips (FilterDrawer) render here, under the tabs
   const [filters, setFilters] = useState(NO_FILTERS)
   const [draft, setDraft] = useState(NO_FILTERS)
   const [d, setD] = useState({})
@@ -208,8 +211,14 @@ export default function CourierAllocDesktop({ onStatus }) {
       <span className="m">Data: {meta.data_label} · built {dataTimeText(meta.generated_at.replace('T', ' '))} · new rules are published every Monday.</span>
     </Pop>
   )
+  const FLABEL = { wh: 'Warehouse', pay: 'Payment', zone: 'Zone', band: 'Weight', acct: 'Account', sure: 'How sure' }
+  const fshow = (k, v) => (k === 'zone' ? (meta.zone_names[v] || v) : k === 'band' ? (BANDS.find(b => b[0] === v)?.[1] || v) : k === 'acct' ? (actives.find(a => a.account_code === v)?.display || v) : v)
+  const dropF = k => { setDraft(p => ({ ...p, [k]: '' })); setFilters(p => ({ ...p, [k]: '' })) }
+  const clearF = () => { setDraft(NO_FILTERS); setFilters(NO_FILTERS) }
   const filterPop = (
-    <Pop id="flt" open={open} setOpen={setOpen} icon="filter" label={nFilters ? `Filters · ${nFilters}` : 'Filters'} cls="fpm xl-fp" title="Filters">
+    <FilterDrawer count={nFilters} onClear={clearF} onApply={() => setFilters(draft)}
+      chips={Object.keys(FLABEL).filter(k => F[k]).map(k => ({ key: k, label: `${FLABEL[k]}: ${fshow(k, F[k])}`, onRemove: () => dropF(k) }))}
+      hint={<span className="m" style={{ fontSize: 11.5, color: '#76807b' }}>Filters apply to every card on the page</span>}>
       {[['wh', 'Warehouse', [['', `All ${warehouses.length}`], ...warehouses.map(w => [w, w])]],
         ['pay', 'Payment', [['', 'COD + Prepaid'], ['COD', 'COD'], ['Prepaid', 'Prepaid']]],
         ['zone', 'Zone', [['', 'All'], ...Object.entries(meta.zone_names).map(([k, v]) => [k, v])]],
@@ -218,9 +227,7 @@ export default function CourierAllocDesktop({ onStatus }) {
         ['sure', 'How sure', [['', 'All'], ['High', 'High'], ['Medium', 'Medium'], ['Low', 'Low']]]].map(([k, l, opts]) => (
         <label key={k} style={FILTER_USED[tab] && !FILTER_USED[tab].includes(k) ? { opacity: 0.5 } : undefined} title={FILTER_USED[tab] && !FILTER_USED[tab].includes(k) ? 'This filter does not change anything on this tab' : undefined}><span>{l}{FILTER_USED[tab] && !FILTER_USED[tab].includes(k) ? ' (not used here)' : ''}</span><select className="fsel" value={draft[k]} onChange={e => setDraft(p => ({ ...p, [k]: e.target.value }))}>{opts.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
       ))}
-      <div className="fpa"><a className="lk" role="button" tabIndex={0} onClick={() => { setDraft(NO_FILTERS); setFilters(NO_FILTERS); setOpen(null) }}>Clear all</a><span className="btn" role="button" tabIndex={0} onClick={() => { setFilters(draft); setOpen(null) }}>Apply</span></div>
-      <span className="m">Filters apply to every card on the page</span>
-    </Pop>
+    </FilterDrawer>
   )
   const pageExport = (
     <Pop id="pexp" open={open} setOpen={setOpen} icon="down" label="Export" title="Export">
@@ -233,6 +240,7 @@ export default function CourierAllocDesktop({ onStatus }) {
   return (
     <div className="ca-root" ref={root}>
       <style>{CA_CSS}</style>
+      <ChipSlotCtx.Provider value={chipSlot}>
       <section className="pg xu" data-tab={`CA-${tab}`}>
         <div className="tabs5">
           {tab === 'account'
@@ -245,6 +253,7 @@ export default function CourierAllocDesktop({ onStatus }) {
             {tab === 'account' ? <AccountExport d={d} acct={acct} meta={meta} open={open} setOpen={setOpen} /> : pageExport}
           </div>
         </div>
+        <div className="fd-chips" ref={setChipSlot} />
         <div className="wrap">
           {stale && <div className="ca-stale" role="status">This week's update has not arrived: the data is from {dataTimeText(meta.data_time)} and was due on {dowDayMon(meta.next_publish)}. The numbers below are last week's.</div>}
           {err && <div className="ca-stale" role="alert">Part of the page could not load ({err}). <a className="lk" role="button" tabIndex={0} onClick={() => { setErr(null); setTick(t => t + 1) }}>Try again</a></div>}
@@ -255,6 +264,7 @@ export default function CourierAllocDesktop({ onStatus }) {
           {tab === 'account' && <Account acc={d[`a:${acct}`]} ov={ov} meta={meta} rf={d.rf} />}
         </div>
       </section>
+      </ChipSlotCtx.Provider>
     </div>
   )
 }

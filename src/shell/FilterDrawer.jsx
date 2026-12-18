@@ -23,6 +23,8 @@ const FILTER_DRAWER_CSS = `
 .fd-body{flex:1;min-height:0;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
 .fd-body>div,.fd-body>section,.fd-body>label{width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;box-shadow:none!important;box-sizing:border-box}
 .fd-body>div[style*="overflow"]{overflow:visible!important;height:auto!important;flex:none!important;background:transparent!important;padding:0!important;border-radius:0!important}
+.fd-body>label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#18221d}
+.fd-body>label select{width:100%;font:inherit;font-size:13px;font-weight:500;padding:8px 10px;border:1px solid #d6e3db;border-radius:10px;background:#fff;color:#18221d}
 .fd-body .fsel{max-width:none!important;min-width:0!important;width:100%!important;box-sizing:border-box}
 .fd-body .fclr,.fd-body .fd-dup{display:none!important}
 .fd-cnt{display:none}.fd-body .fd-cnt{display:block;padding:6px 12px 2px;font-size:11.5px;font-weight:600;color:#76807b}
@@ -51,7 +53,7 @@ export function FilterChipsRow({ chips, onClear }) {
   )
 }
 
-export default function FilterDrawer({ count = 0, chips = null, onClear, title = 'Filters', children, label = 'Filters', disabled = false, hint = null, buttonTitle }) {
+export default function FilterDrawer({ count = 0, chips = null, onClear, onApply, title = 'Filters', children, label = 'Filters', disabled = false, hint = null, buttonTitle }) {
   const [open, setOpen] = useState(false)
   const body = useRef(null)
   const slot = useContext(ChipSlotCtx)
@@ -75,7 +77,7 @@ export default function FilterDrawer({ count = 0, chips = null, onClear, title =
     return () => mo.disconnect()
   }, [open])
   const commit = () => body.current?.querySelectorAll('[data-fd-apply]').forEach(b => b.click())
-  const apply = () => { commit(); setOpen(false) }
+  const apply = () => { commit(); onApply?.(); setOpen(false) }
   const chipRow = chips?.length && slot ? createPortal(<FilterChipsRow chips={chips} onClear={onClear} />, slot) : null
   return (
     <>
