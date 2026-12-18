@@ -6469,7 +6469,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       {/* ── Zone + mode ── */}
       <SectionHdr title="Where The Money Goes" collapsed={secHid['money']} onToggle={() => toggleSec('money')} />
       <div style={{ display: 'grid', gridTemplateColumns: v2on ? 'minmax(0,1fr)' : 'repeat(auto-fit,minmax(330px,1fr))', gap: 14 , ...(secHid['money'] ? { display: 'none' } : {}) }}>
-        <Card title="Cost by zone" style={v2on && zlView !== 'zone' ? { display: 'none' } : undefined}
+        <Card title="Cost by zone" style={v2on ? { gridArea: '1 / 1', ...(zlView !== 'zone' ? { visibility: 'hidden', pointerEvents: 'none' } : {}) } : undefined}
           note={zoneSub ? `${zoneSub} · ${zoneRowsShown.length} zones` : ''}
           action={(zoneSubOptions.length || v2on) ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -6570,7 +6570,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             while Reverse (28°) and RTO (15°) are thin wedges — the labels carry the
             comparison that the angles cannot. RVP and DTO are folded into Reverse
             upstream in api/logistics-cost.js; RTO is its own leg. */}
-        <Card style={{ display: 'flex', flexDirection: 'column', ...(v2on && zlView !== 'leg' ? { display: 'none' } : {}) }} title="Cost by leg" note={isMobile ? "" : "RVP and DTO count as reverse · RTO shown separately — both are cost with no revenue"}
+        <Card style={{ display: 'flex', flexDirection: 'column', ...(v2on ? { gridArea: '1 / 1', ...(zlView !== 'leg' ? { visibility: 'hidden', pointerEvents: 'none' } : {}) } : {}) }} title="Cost by leg" note={isMobile ? "" : "RVP and DTO count as reverse · RTO shown separately — both are cost with no revenue"}
           action={v2on ? <ZoneLegSwitch value={zlView} onChange={setZlView} /> : undefined}>
           <ZW {...(v2on ? { className: 'xgc-zl' } : {})}>
           {v2on && <CostCallout pair lines={dd(legLines(modeRows, agg.cost))} />}
