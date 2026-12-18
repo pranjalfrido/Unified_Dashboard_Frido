@@ -67,6 +67,7 @@ import { OverviewFilterButton, OverviewFilterStrip } from './overview/OverviewFi
 import FilteredStrip from './responsive/FilteredStrip.jsx'
 import { desktopStatus } from './config/metricTargets.js'
 import DesktopSidebar from './shell/DesktopSidebar.jsx'
+import { useDisplayScale } from './shell/displayScale.js'
 import DesktopHeaderV2 from './shell/DesktopHeaderV2.jsx'
 import { CustomerSwitch, intelStatusText, SUPPORT_STATUS_TEXT } from './customer/frame/CustomerFrameV2.jsx'
 const loadCustomerIntelV2 = () => import('./customer/intel/CustomerIntelV2.jsx')
@@ -22185,6 +22186,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const bpShell = useBreakpoint()
   const newLayoutOn = useNewLayout(session?.user?.id, !!profile?.is_admin)
   const newShell = bpShell.isDesktop && newLayoutOn
+  useDisplayScale(newShell, session?.user?.id)   // preview round 2 A1: the 75% look at 100% zoom (desktop new layout only)
   setDesktopNL(newShell)   // chart helpers (bar width / gap) read this; phone and tablet never turn it on
   // Month-pace card (Overview / Sales, new layout): last month's file is requested with the page's own data instead of after it,
   // so it is already in by the time the numbers are on screen (useLastMonth reads the same in-flight request).

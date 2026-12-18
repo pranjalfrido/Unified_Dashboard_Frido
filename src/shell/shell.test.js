@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { clampWidth, isRail, SB_MIN, SB_MAX, AUTO_RAIL_MAX } from './layoutPrefs.js'
+import { scaleFor, scaleMediaText } from './displayScale.js'
 import { pathForNav } from './navPaths.js'
 import { buildNavModel } from './navModel.js'
 
@@ -34,5 +35,38 @@ describe('nav model', () => {
   })
   it('marks the active page', () => {
     expect(base(['overview'])[0].items[0].active).toBe(true)
+  })
+})
+
+describe('display scale (A1)', () => {
+  it('high DPI desktop viewport -> 0.75', () => {
+    expect(scaleFor({ dpr: 1.5, width: 1280 })).toBe(0.75)
+    expect(scaleFor({ dpr: 1.25, width: 1024 })).toBe(0.75)
+    expect(scaleFor({ dpr: 2, width: 1920 })).toBe(0.75)
+  })
+  it('low DPI: 1800+ -> 0.75, 1440-1799 -> 0.85, below -> 1', () => {
+    expect(scaleFor({ dpr: 1, width: 1800 })).toBe(0.75)
+    expect(scaleFor({ dpr: 1, width: 1920 })).toBe(0.75)
+    expect(scaleFor({ dpr: 1, width: 1799 })).toBe(0.85)
+    expect(scaleFor({ dpr: 1, width: 1440 })).toBe(0.85)
+    expect(scaleFor({ dpr: 1, width: 1439 })).toBe(1)
+    expect(scaleFor({ dpr: 1, width: 1366 })).toBe(1)
+    expect(scaleFor({ dpr: 1, width: 1280 })).toBe(1)
+  })
+  it('never below 1024 px, whatever the DPR', () => {
+    expect(scaleFor({ dpr: 3, width: 1023 })).toBe(1)
+    expect(scaleFor({ dpr: 2, width: 768 })).toBe(1)
+    expect(scaleFor({ dpr: 2, width: 390 })).toBe(1)
+    expect(scaleFor({ dpr: 1, width: 2560 , larger: false })).toBe(0.75)
+  })
+  it('Larger = 1.0 everywhere', () => {
+    expect(scaleFor({ dpr: 2, width: 2560, larger: true })).toBe(1)
+    expect(scaleFor({ dpr: 1.5, width: 1280, larger: true })).toBe(1)
+  })
+  it('media widths follow the scaled width', () => {
+    expect(scaleMediaText('(min-width:1440px)', 0.75)).toBe('(min-width:1080px)')
+    expect(scaleMediaText('(min-width:1024px) and (max-width:1439px)', 0.75)).toBe('(min-width:768px) and (max-width:1079.25px)')
+    expect(scaleMediaText('(max-width: 768px)', 1)).toBe('(max-width: 768px)')
+    expect(scaleMediaText('(hover:none) and (pointer:coarse)', 0.75)).toBe('(hover:none) and (pointer:coarse)')
   })
 })
