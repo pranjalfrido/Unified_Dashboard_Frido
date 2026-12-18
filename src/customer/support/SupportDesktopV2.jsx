@@ -9,7 +9,7 @@ import { SUPPORT_V2_CSS } from './supportV2Css.js'
 import { Seg } from './SupportBits.jsx'
 import { usePopover } from './supportUi.js'
 import { SupportHeadV2, StandsCard, WatchCard, GrainSeg } from './SupportHeadV2.jsx'
-import { VolumeSection, SpeedSection, CallsSection, DemandSection, PendingSection, SecHead } from './SupportSectionsV2.jsx'
+import { VolumeSection, SpeedSection, CallsSection, DemandSection, PendingSection } from './SupportSectionsV2.jsx'
 import { supportStands, driversCallouts, frtCallout, slaCallout, hoursCallout, heatCallout, ordersCallout, pendingCallout, dmShort } from './supportInsights.js'
 
 // Customer Support, new desktop layout (admin "Use new layout", >= 1024 px). The page (CustomerSupportPage.jsx) keeps all data loading,
@@ -144,7 +144,7 @@ export default function SupportDesktopV2(p) {
         {!data && loading && <div className="xu-sk" aria-busy="true" style={{ height: 320 }} />}
         {data && latest && (
           <div className={loading ? 'xu-load' : ''} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div id="cs-top" style={{ scrollMarginTop: 8 }}><SupportHeadV2 model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading} /></div>
+            <div id="cs-top" style={{ scrollMarginTop: 8 }}><SupportHeadV2 model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading} pending={watch?.rules.find(r => r.id === 'pending')} /></div>
             <StandsCard lines={lines.stands} sub={standsSub} />
             <WatchCard watch={watch} onRule={goRule} />
             <VolumeSection data={data} latest={latest} trendModel={trendModel} grain={grain} orders7={orders7} onNavigate={onNavigate} co={lines.drivers} />

@@ -3,7 +3,7 @@ import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, C
 import InfoPopover from '../../responsive/InfoPopover.jsx'
 import { avg, div, dur, int, pctF, ratio, fcr, periodLabel, MAIN } from '../supportModel.js'
 import { SUPPORT_INSIGHT_RULES as R } from '../supportInsightRules.js'
-import { Rich, Seg, Spark, Leg } from './SupportBits.jsx'
+import { Rich, Seg, Leg } from './SupportBits.jsx'
 import { SERIES, kGap } from '../../shell/seriesPalette.js'
 import { chipOf, usePopover, yAxisOf, axisLabel, CH_COL, CH_ORDER, CH_SHORT, GREENS, kfmt } from './supportUi.js'
 
@@ -26,7 +26,7 @@ function Tile({ t, sel, onClick }) {
   )
 }
 
-export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, trendModel, dayLoading }) {
+export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, trendModel, dayLoading, pending }) {
   const [chart, setChart] = useState('chan')
   const A = p => p?.t('All')
   const prevLbl = prev ? periodLabel(grain, prev.key) : ''
@@ -39,27 +39,27 @@ export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, tren
   }
   const inter = A(latest)?.interactions, tasks = A(latest)?.tasks
   const uniq = col(p => A(p)?.unique_int)
+  // Load group: same five tiles as before. "Unique customers" is no longer chart-linked (it carried the green "selected" fill).
   const tilesLoad = [
-    mk('Unique customers', uniq, int, null, { sub: prev && uniq.at(-1 - back) != null ? `was ${int(uniq.at(-1 - back))}` : '', chart: 'chan', info: 'Distinct contact id, else phone, else email, among interactions.' }),
+    mk('Unique customers', uniq, int, null, { sub: prev && uniq.at(-1 - back) != null ? `was ${int(uniq.at(-1 - back))}` : '', info: 'Distinct contact id, else phone, else email, among interactions.' }),
     mk('Interactions / order', col(p => div(A(p)?.interactions, p.orders?.orders)), ratio, 'down', { sub: `${int(latest.orders?.orders)} orders`, chart: 'ito', info: 'Interactions ÷ Shopify D2C orders (ITO). Lower is better.' }),
     mk('Interactions / unit', col(p => div(A(p)?.interactions, p.orders?.units)), ratio, 'down', { sub: `${int(latest.orders?.units)} units`, chart: 'ito', info: 'Interactions ÷ Shopify D2C units sold (ITU). Lower is better.' }),
     mk('Tasks / order', col(p => div(A(p)?.tasks, p.orders?.orders)), ratio, 'down', { sub: `${int(tasks)} tasks`, chart: 'ito', info: 'Tasks (child tickets) ÷ Shopify D2C orders. Lower is better.' }),
     mk('Tasks / unit', col(p => div(A(p)?.tasks, p.orders?.units)), ratio, 'down', { sub: `${int(tasks)} tasks`, chart: 'ito', info: 'Tasks (child tickets) ÷ Shopify D2C units sold. Lower is better.' }),
   ]
-  const tilesRes = [
-    mk('FCR', col(p => fcr(A(p))), pctF, 'up', { sub: `${int(Math.max(0, (inter || 0) - (tasks || 0)))} with no task`, info: 'First contact resolution: 100% − MCR.' }),
-    mk('MCR', col(p => div(A(p)?.tasks, A(p)?.interactions)), pctF, 'down', { sub: `${int(tasks)} child tickets`, info: 'Multiple contact rate: child tickets ÷ (parent + blank). Lower is better.' }),
+  // Service health: what a CS manager watches. Same expressions as the old Resolution and speed tiles (FRT, FCR, Escalation, Calls);
+  // "Pending beyond SLA" is the watchlist's own pending rule (parent + child tickets open more than 8 days, as of now).
+  const tilesHealth = [
+    mk('First response time', col(p => avg(p.t('Chat'), 'afrt_sum', 'afrt_n')), dur, 'down', { sub: `chat agent · target ${frtT < 3600 ? `${+(frtT / 60).toFixed(1)} min` : `${+(frtT / 3600).toFixed(1)} h`}`, chart: 'frt', info: 'Chat agent first public reply from a Freshdesk agent, in business hours. Starting target, to confirm with the CS head.' }),
+    mk('Resolution rate (FCR)', col(p => fcr(A(p))), pctF, 'up', { sub: `${int(Math.max(0, (inter || 0) - (tasks || 0)))} with no task`, info: 'First contact resolution: 100% − MCR (MCR = child tickets ÷ parent + blank tickets). Higher is better.' }),
+    { label: 'Pending beyond SLA', value: pending ? pending.valueText : '—', chip: null, sub: pending ? pending.line.split(' · ')[0] : '', info: 'Parent + child tickets still open after more than 8 days (as of now, whatever dates are chosen). Same figure as the watchlist, which also names the group holding most of them.' },
     mk('Escalation rate', col(p => div(A(p)?.escalations, A(p)?.interactions)), pctF, 'down', { sub: `${int(A(latest)?.escalations)} of ${int(inter)}`, info: 'Tickets in the Escalations or CXO-Escalations groups ÷ interactions. Lower is better.' }),
-    mk('Chat agent FRT', col(p => avg(p.t('Chat'), 'afrt_sum', 'afrt_n')), dur, 'down', { sub: `target ${frtT < 3600 ? `${+(frtT / 60).toFixed(1)} min` : `${+(frtT / 3600).toFixed(1)} h`}`, chart: 'frt', info: 'First public reply from a Freshdesk agent, in business hours. Starting target, to confirm with the CS head.' }),
     mk('Calls answered', col(p => div(p.calls?.unique_answered, p.calls?.unique_calls)), pctF, 'up', { sub: latest.calls ? `of ${int(latest.calls.unique_calls)} callers` : 'no calls', info: 'Unique callers with at least one answered call (Ozonetel inbound line).' }),
   ]
-  const head = mk('Interactions', col(p => A(p)?.interactions), int, null)
-  const prevInter = A(prev)?.interactions
   // channel split of the four named channels
   const four = MAIN.map(ch => ({ ch, v: latest.t(ch)?.interactions || 0 })).filter(x => x.v > 0)
   const fourTot = four.reduce((s, x) => s + x.v, 0)
   const split = CH_ORDER.map(ch => four.find(x => x.ch === ch)).filter(Boolean).sort((a, b) => b.v - a.v)
-  const spark = (back > 1 ? col(p => A(p)?.interactions).slice(-7) : col(p => A(p)?.interactions))
   const sel = c => chart === c
 
   const data = useMemo(() => trendModel.map(p => {
@@ -75,35 +75,21 @@ export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, tren
   const tick = { fontSize: 11, fill: '#76807b' }
   const tip = { borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }
   return (
-    <section className="xc-card" aria-label="Headline">
-      <div className="xc-hero">
-        <div role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => setChart('chan')} onKeyDown={e => { if (e.key === 'Enter') setChart('chan') }} aria-pressed={sel('chan')}>
-          <div className="xc-eye">Interactions<span onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}><InfoPopover text="Freshdesk tickets with association Parent or blank (CC-sheet definition), spam included. Higher than the WBR “Tickets created”, which applies exclusions. Yesterday's support data loads at 11:00 IST: the support table rebuilds then, so until it does yesterday's numbers are partial and their changes are shown in grey." label="About interactions" /></span></div>
-          <div className="xc-big">{head.value}{head.chip && <span className={`xc-chip ${head.chip.tone}`} style={{ fontSize: 13 }} title={head.chipTitle}>{head.chip.text}</span>}</div>
-          <div className="xc-ctx">{periodLabel(grain, latest.key)}{prev ? ` vs ${prevLbl} (${int(prevInter)})` : ''} · parent + blank tickets, spam included</div>
-          {spark.filter(x => x != null).length > 1 && <div className="xu-hsp"><Spark values={spark} /><span>interactions per {unitWord} · last {spark.length}</span></div>}
-        </div>
-        <div className="xc-box">
-          <div className="xc-bt"><div className="xc-eye">Channel mix · {periodLabel(grain, latest.key)}</div><div className="xc-tot">{int(fourTot)}</div></div>
-          <div className="xc-sbar" role="img" aria-label={split.map(x => `${x.ch} ${pctF(x.v / fourTot)}`).join(', ')}>{split.map(x => <i key={x.ch} title={x.ch} style={{ flex: `${x.v} 0 0`, background: CH_COL[x.ch] }} />)}</div>
-          {split.map(x => (
-            <div key={x.ch} className="xu-mr"><span><i style={{ background: CH_COL[x.ch] }} />{x.ch === 'Chat' ? 'Chat (WhatsApp)' : x.ch === 'Inbound' ? 'Inbound (tickets)' : x.ch}</span><b>{pctF(x.v / fourTot)}</b></div>
-          ))}
-        </div>
+    <section className="xc-card xu-head" aria-label="Headline">
+      <div className="xg-kgrp">
+        <div className="xg-kh">Service health<span>{periodLabel(grain, latest.key)}{prev ? ` vs ${prevLbl}` : ''}</span><span onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}><InfoPopover text="Yesterday's support data loads at 11:00 IST: the support table rebuilds then, so until it does yesterday's numbers are partial and their changes are shown in grey. Interactions (Freshdesk tickets with association Parent or blank, spam included) are in the channel mix and the Detailed KPIs table; that count is higher than the WBR “Tickets created”, which applies exclusions." label="About the support headline" /></span></div>
+        <div className="xc-kpis">{tilesHealth.map(t => <Tile key={t.label} t={t} sel={t.chart && sel(t.chart)} onClick={t.chart ? () => setChart(t.chart) : undefined} />)}</div>
       </div>
       <div className="xg-kgrp">
         <div className="xg-kh">Load<span>per order and unit · click a tile to chart it</span></div>
         <div className="xc-kpis">{tilesLoad.map(t => <Tile key={t.label} t={t} sel={t.chart && sel(t.chart)} onClick={t.chart ? () => setChart(t.chart) : undefined} />)}</div>
-      </div>
-      <div className="xg-kgrp">
-        <div className="xg-kh">Resolution and speed</div>
-        <div className="xc-kpis">{tilesRes.map(t => <Tile key={t.label} t={t} sel={t.chart && sel(t.chart)} onClick={t.chart ? () => setChart(t.chart) : undefined} />)}</div>
       </div>
       <div className="xu-hcap">
         <div className="xu-mu">Charting <b>{caps[chart]}</b> · {trendModel.length === 1 ? `the ${unitWord}` : `last ${trendModel.length} ${unitWord}s`}, one bar per {unitWord} · click a tile to switch</div>
         <GrainSeg grain={grain} setGrain={setGrain} />
       </div>
       <Leg items={chart === 'chan' ? CH_ORDER.map(ch => ({ name: CH_SHORT[ch], color: CH_COL[ch] })) : chart === 'ito' ? [{ name: 'Orders (K)', color: SERIES[0] }, { name: 'Interactions per order', color: SERIES[2], kind: 'l' }] : [{ name: 'Chat agent FRT', color: GREENS[0], kind: 'l' }]} />
+      <div className="xu-hbody">
       <div className="xu-chart">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 18, right: 8, left: 0, bottom: 0 }} barCategoryGap={kGap(data.length)}>
@@ -121,6 +107,14 @@ export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, tren
             {chart === 'frt' && <Line type="monotone" dataKey="FRT" name="Chat agent FRT" stroke={GREENS[0]} strokeWidth={2.4} dot={{ r: 3.5, fill: GREENS[0] }} connectNulls isAnimationActive={false} />}
           </ComposedChart>
         </ResponsiveContainer>
+      </div>
+        <div className={`xc-box xu-cmix${sel('chan') ? ' sel' : ''}`} role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => setChart('chan')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setChart('chan') } }} aria-pressed={sel('chan')} aria-label="Channel mix, click to chart interactions by channel">
+          <div className="xc-bt"><div className="xc-eye">Channel mix · {periodLabel(grain, latest.key)}</div><div className="xc-tot" title="Interactions in the four channels">{int(fourTot)}</div></div>
+          <div className="xc-sbar" role="img" aria-label={split.map(x => `${x.ch} ${pctF(x.v / fourTot)}`).join(', ')}>{split.map(x => <i key={x.ch} title={x.ch} style={{ flex: `${x.v} 0 0`, background: CH_COL[x.ch] }} />)}</div>
+          {split.map(x => (
+            <div key={x.ch} className="xu-mr"><span><i style={{ background: CH_COL[x.ch] }} />{x.ch === 'Chat' ? 'Chat (WhatsApp)' : x.ch === 'Inbound' ? 'Inbound (tickets)' : x.ch}</span><b>{pctF(x.v / fourTot)}</b></div>
+          ))}
+        </div>
       </div>
     </section>
   )

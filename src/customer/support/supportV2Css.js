@@ -48,7 +48,7 @@ export const SUPPORT_V2_CSS = `
 .xu-ins li>i{flex:none;width:7px;height:7px;border-radius:50%;margin-top:6px;background:var(--tc)}
 .xu-ins b{color:#17211c}
 .xu-wl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.xu-w{border:1px solid #e3e9e5;border-left:3px solid #d7e4dc;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;color:inherit;text-align:left;background:#fff;font-family:inherit;min-height:96px;cursor:pointer;min-width:0}
+.xu-w{border:1px solid #e3e9e5;border-left:3px solid #d7e4dc;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;color:inherit;text-align:left;background:#fff;font-family:inherit;cursor:pointer;min-width:0}
 .xu-w:hover{border-color:#1f5a3d;background:#f7faf8}
 .xu-w.bad{border-left-color:#b5483b}.xu-w.watch{border-left-color:#c9826f}
 .xu-wn{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:#3f4944}
@@ -143,4 +143,15 @@ export const SUPPORT_V2_CSS = `
 /* sweep: Support headline card to the 560 px limit at 1366 (tighter box, group and caption spacing; legend shares the caption row from 1340 px) */
 @media (min-width:1280px) and (max-width:1439px){.xc-card:has(.xu-hcap) .xc-box:has(.xu-mr){padding:6px 14px;gap:0 20px}.xc-card:has(.xu-hcap) .xc-box:has(.xu-mr) .xu-mr{padding:0}.xc-card:has(.xu-hcap) .xg-kgrp{margin-top:10px;padding-top:4px}.xc-card:has(.xu-hcap) .xu-hcap{margin:10px 0 4px}.xc-card:has(.xu-hcap) .xc-kpi{padding-top:3px;padding-bottom:2px}.xc-card:has(.xu-hcap) .xc-kpi.sel{padding-top:3px}}
 @media (min-width:1340px){.xc-card .xu-hcap + .xu-leg{position:relative;margin:-28px 206px 0 auto;height:28px;width:max-content;max-width:calc(100% - 700px);align-items:center;justify-content:flex-end;flex-wrap:nowrap;pointer-events:none}}
+/* preview round T4: Support headline = Service health row + Load row + chart with the channel mix beside it (no big Interactions number) */
+.xu-head>.xg-kgrp:first-child{margin-top:0;border-top:0;padding-top:0}
+.xu-head>.xg-kgrp:first-child .xg-kh{position:static;display:flex;align-items:center;gap:4px;padding:0;background:none}
+.xu-head>.xg-kgrp:first-child .xc-kpis{margin-top:8px}
+.xu-head>.xg-kgrp+.xg-kgrp{margin-top:22px}
+.xu-hbody{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:stretch}
+.xu-hbody .xu-chart{min-width:0}
+.xu-hbody .xc-box.xu-cmix{align-self:start;margin-top:4px;padding:12px 16px}
+.xu-hbody .xc-box.xu-cmix.sel{box-shadow:inset 0 0 0 1.5px #1f5a3d}
+.xu-hbody .xc-box.xu-cmix .xc-sbar{margin:8px 0 8px}
+@media (max-width:1279px){.xu-hbody{grid-template-columns:minmax(0,1fr)}}
 `

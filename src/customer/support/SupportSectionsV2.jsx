@@ -23,9 +23,12 @@ const Card = ({ title, sub, ctl, children, style }) => (
 )
 
 // ── Volume ──
+const DRIVERS_SHOWN = 8
 function Drivers({ data, orders7, onNavigate, co }) {
-  const rows = useMemo(() => (data.dispo7 || []).filter(r => r.dispo !== '(blank)').map(r => ({ name: trimPunct(r.dispo), cur: Number(r.cur) || 0, prev: Number(r.prev) || 0 })).sort((a, b) => b.cur - a.cur).slice(0, 12), [data])
-  const max = Math.max(...rows.map(r => r.cur), 1)
+  const [more, setMore] = useState(false)
+  const all = useMemo(() => (data.dispo7 || []).filter(r => r.dispo !== '(blank)').map(r => ({ name: trimPunct(r.dispo), cur: Number(r.cur) || 0, prev: Number(r.prev) || 0 })).sort((a, b) => b.cur - a.cur).slice(0, 12), [data])
+  const rows = more ? all : all.slice(0, DRIVERS_SHOWN)
+  const max = Math.max(...all.map(r => r.cur), 1)
   return (
     <Card title="Top volume drivers" sub={`dispositions · last 7 days to ${dmShort(data.end)} vs the 7 before`}>
       <Callouts lines={co} />
@@ -45,6 +48,7 @@ function Drivers({ data, orders7, onNavigate, co }) {
           )
         })}
       </div>
+      {all.length > DRIVERS_SHOWN && <div className="xu-more">{more ? '' : `+ ${all.length - DRIVERS_SHOWN} more drivers · `}<button type="button" onClick={() => setMore(a => !a)}>{more ? 'Show top drivers only' : 'Show all'}</button></div>}
       <span className="xu-note">Last 7 days vs the 7 days before. Rising drivers (red) are where extra volume is coming from.{orders7 > 0 ? ` Per 100 orders = contacts ÷ ${int(orders7)} Shopify D2C orders in the same 7 days.` : ' Per 100 orders shows in the Daily view (orders for the same 7 days).'}</span>
     </Card>
   )
