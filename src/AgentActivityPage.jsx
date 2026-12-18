@@ -223,15 +223,17 @@ function Legend() {
 // ── Main page ─────────────────────────────────────────────────────────────────
 const CHANNELS = ['Voice', 'Chat', 'ORM', 'Email']
 
-export default function AgentActivityPage({ dateRange, refreshTick = 0 }) {
+export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadingChange }) {
   const [data, setData]       = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError]     = useState(null)
   const [activeTab, setActiveTab] = useState('Voice')
 
+  const setLoadingState = useCallback(v => { setLoading(v); onLoadingChange?.(v) }, [onLoadingChange])
+
   const load = useCallback(() => {
     const ctl = new AbortController()
-    setLoading(true); setError(null)
+    setLoadingState(true); setError(null)
     authFetch(`${API}/api/agent-activity`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -247,7 +249,7 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0 }) {
       })
       .then(j => setData(j))
       .catch(e => { if (e.name !== 'AbortError') setError(e.message) })
-      .finally(() => setLoading(false))
+      .finally(() => setLoadingState(false))
     return () => ctl.abort()
   }, [dateRange?.start, dateRange?.end])
 
