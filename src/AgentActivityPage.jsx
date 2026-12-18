@@ -255,8 +255,11 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
 
   useEffect(() => load(), [load, refreshTick])
 
+  const [search, setSearch] = useState('')
+
   const counts = data ? { Voice: data.voice?.length || 0, Chat: data.chat?.length || 0, ORM: data.orm?.length || 0, Email: data.email?.length || 0 } : {}
-  const rows   = data ? (data[activeTab.toLowerCase()] || []) : []
+  const allRows = data ? (data[activeTab.toLowerCase()] || []) : []
+  const rows    = search.trim() ? allRows.filter(r => r.name.toLowerCase().includes(search.trim().toLowerCase())) : allRows
 
   return (
     <div style={{ padding: '16px', maxWidth: 960, margin: '0 auto' }}>
@@ -276,12 +279,12 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
         </div>
       </div>
 
-      {/* Channel switcher */}
-      <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
+      {/* Channel switcher + search */}
+      <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
         {CHANNELS.map(ch => {
           const active = ch === activeTab
           return (
-            <button key={ch} onClick={() => setActiveTab(ch)}
+            <button key={ch} onClick={() => { setActiveTab(ch); setSearch('') }}
               style={{
                 padding: '6px 14px', borderRadius: 20, cursor: 'pointer',
                 border: `1px solid ${active ? CH_COLOR[ch] : C.border2}`,
@@ -297,6 +300,26 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
             </button>
           )
         })}
+        <div style={{ marginLeft: 'auto', position: 'relative' }}>
+          <input
+            type="text"
+            placeholder="Search agent…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            style={{
+              padding: '5px 28px 5px 10px', fontSize: 12, borderRadius: 16,
+              border: `1px solid ${C.border2}`, background: C.card, color: C.t1,
+              outline: 'none', width: 160, fontFamily: 'inherit',
+            }}
+          />
+          {search && (
+            <button onClick={() => setSearch('')}
+              style={{ position: 'absolute', right: 7, top: '50%', transform: 'translateY(-50%)',
+                background: 'none', border: 'none', cursor: 'pointer', color: C.t3, fontSize: 14, lineHeight: 1, padding: 0 }}>
+              ×
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Table card */}
