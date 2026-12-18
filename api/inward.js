@@ -27,7 +27,7 @@ import {
   INWARD_PERMISSION, GRN_SQL, DQ_SQL, DQ_UNMAPPED_SKU_DETAIL_SQL, DQ_UNMAPPED_VENDOR_DETAIL_SQL, SALES_SQL,
   SKU_GRN_SQL, VENDOR_GRN_SQL, SUBCAT_GRN_SQL, MASTER_SQL, SKUMAP_SQL, FIRST_SKU_SQL, LAST_SKU_SQL, VENDOR_MASTER_SQL, EXCLUDED_PKG_SQL,
   periods, isIsoDate, normaliseFilters, nonSaleChannels, buildInwardPayload, buildLastGrnDays, buildVendorSkusSupplied, GRN_FLOOR,
-  INCOMING_SQL, INCOMING_UNRESOLVED_SQL, INCOMING_ASOF_SQL, buildIncomingPayload,
+  INCOMING_SQL, INCOMING_UNRESOLVED_SQL, INCOMING_ASOF_SQL, INCOMING_BOOKED_SQL, INCOMING_VENDOR_PERF_SQL, buildIncomingPayload,
 } from './_inward_core.js'
 
 const DATA_TTL_MS = 15 * 60 * 1000
@@ -183,14 +183,16 @@ async function loadIncoming(timer) {
   timer.markCacheMiss('incoming')
   incomingInflight = (async () => {
     const bq = getBQ()
-    const [rows, unresolved, asof] = await Promise.all([
+    const [rows, unresolved, asof, booked, vendorPerf] = await Promise.all([
       q(bq, timer, 'incoming', INCOMING_SQL),
       q(bq, timer, 'incoming_unresolved', INCOMING_UNRESOLVED_SQL),
       q(bq, timer, 'incoming_asof', INCOMING_ASOF_SQL),
+      q(bq, timer, 'incoming_booked', INCOMING_BOOKED_SQL),
+      q(bq, timer, 'incoming_vendor_perf', INCOMING_VENDOR_PERF_SQL),
     ])
     // "Today" in IST — the date the business reads "overdue" against.
     const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)
-    const v = buildIncomingPayload({ rows, unresolved: unresolved?.[0], asOf: asof?.[0]?.asof, today })
+    const v = buildIncomingPayload({ rows, unresolved: unresolved?.[0], asOf: asof?.[0]?.asof, today, booked, vendorPerf })
     incomingCache = { v, exp: Date.now() + DATA_TTL_MS }
     return v
   })()

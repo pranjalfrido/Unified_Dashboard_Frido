@@ -241,7 +241,7 @@ function TrendTip({ active, payload, label, grain, typesInTrend }) {
   )
 }
 
-function Legend({ items, isPhone }) {
+export function Legend({ items, isPhone }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', marginTop: 8 }}>
       {items.map(it => (

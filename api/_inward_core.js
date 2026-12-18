@@ -810,6 +810,82 @@ FROM pr WHERE sku IS NULL AND is_open`
 
 export const INCOMING_ASOF_SQL = `SELECT CAST(MAX(last_refreshed_at) AS STRING) AS asof FROM ${TBL_PO}`
 
+// Every PO since GRN_FLOOR (open and closed), one row per base PO, for the booking trend, the
+// facility chart and vendor performance. Same exclusions and SKU rule as the open lines (finished
+// goods in the SKU master only). A PO is dated by its first copy and placed at that copy's warehouse
+// (orders moved between warehouses later are rare, and still count once). Pieces are summed only
+// over lines whose unit is known (same ±10% two-copy rule for cartons); `uc` = lines left out.
+// Received comes from unicommerce_grn_refined, per line, capped at the ordered pieces.
+const UNIT_MATCH_TOL_SQL = '0.1' // keep in step with UNIT_MATCH_TOL below
+const INCOMING_PO_CTES = `
+${INCOMING_LOOKUP_CTES},
+line AS (
+  SELECT base_po, sku,
+    LOGICAL_OR(is_carton) AS carton,
+    MAX(IF(NOT is_carton, order_qty, NULL)) AS op,
+    MAX(IF(is_carton AND NOT is_suffix_copy, order_qty * pack, NULL)) AS oc
+  FROM pr WHERE sku IS NOT NULL
+  GROUP BY 1, 2
+),
+lk AS (
+  SELECT base_po, sku,
+    IF(NOT carton OR (op > 0 AND oc > 0 AND ABS(op - oc) <= ${UNIT_MATCH_TOL_SQL} * oc), op, NULL) AS pcs
+  FROM line
+),
+gl AS (
+  SELECT ${BASE_PO('g.POCode')} AS base_po, m.product_code AS sku,
+    SUM(SAFE_CAST(g.QuantityReceived AS FLOAT64)
+        * COALESCE(SAFE_CAST(REGEXP_EXTRACT(g.ItemSkuCode, r'[-_]RAW[-_]?PO[-_]?([0-9]+)$') AS INT64), 1)) AS received
+  FROM ${TBL.grn} g
+  JOIN skumap s ON s.productid = ${FINAL_SKU('g.ItemSkuCode')}
+  JOIN master m ON m.product_code = s.masterskucode
+  WHERE SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(g.GRNDate, 1, 10)) >= DATE '${GRN_FLOOR}'
+    AND NOT REGEXP_CONTAINS(UPPER(IFNULL(CAST(g.GRNInvoiceNo AS STRING), '')), r'WRONG')
+  GROUP BY 1, 2
+),
+pol AS (
+  SELECT base_po,
+    MIN(created) AS raised,
+    ARRAY_AGG(facility ORDER BY created, po_code LIMIT 1)[OFFSET(0)] AS facility,
+    ARRAY_AGG(vendor ORDER BY created DESC LIMIT 1)[OFFSET(0)] AS vendor,
+    ARRAY_AGG(source_type ORDER BY created DESC LIMIT 1)[OFFSET(0)] AS source_type,
+    LOGICAL_OR(is_open) AS is_open
+  FROM pr WHERE sku IS NOT NULL
+  GROUP BY 1
+),
+pk AS (
+  SELECT lk.base_po, COUNT(*) AS lines, SUM(lk.pcs) AS pcs, COUNTIF(lk.pcs IS NULL) AS unclear,
+    SUM(IF(lk.pcs IS NULL, NULL, LEAST(IFNULL(gl.received, 0), lk.pcs))) AS recv_capped,
+    SUM(lk.pcs) AS pcs_known
+  FROM lk LEFT JOIN gl USING (base_po, sku)
+  GROUP BY 1
+),
+pos AS (SELECT * FROM pol JOIN pk USING (base_po))`
+
+// Booked POs per day × warehouse × source type.
+export const INCOMING_BOOKED_SQL = `
+WITH ${INCOMING_PO_CTES}
+SELECT CAST(raised AS STRING) AS d, facility AS f, source_type AS t,
+  COUNT(*) AS pos, SUM(lines) AS ln, SUM(IFNULL(pcs, 0)) AS pcs, SUM(unclear) AS uc
+FROM pos
+WHERE raised IS NOT NULL
+GROUP BY 1, 2, 3`
+
+// Vendor fill rate over POs raised in the last 365 days (IST) and since closed: pieces received
+// (capped at ordered) ÷ pieces ordered, lines with a known unit only. No lead time / on-time: most
+// POs are entered in Unicommerce on or just before the day the goods arrive (99% of Inhouse POs and
+// ~half of Domestic POs have their first GRN the same day), so PO date → GRN says little about vendors.
+export const INCOMING_VENDOR_PERF_SQL = `
+WITH ${INCOMING_PO_CTES}
+SELECT vendor AS v,
+  COUNT(*) AS pos,
+  COUNTIF(NOT is_open) AS closed,
+  SUM(IF(NOT is_open, recv_capped, NULL)) AS recv_closed,
+  SUM(IF(NOT is_open, pcs_known, NULL)) AS ordered_closed
+FROM pos
+WHERE raised >= DATE_SUB(CURRENT_DATE('Asia/Kolkata'), INTERVAL 365 DAY)
+GROUP BY 1`
+
 // Status of one order line on `today` (YYYY-MM-DD). Order matters: a plain line already received in
 // full is 'full' whatever its date says (the PO just wasn't closed in Unicommerce).
 export const INCOMING_STATUSES = [
@@ -847,7 +923,7 @@ export function decodeIncomingLines(payload) {
 
 // SKU name / category / sub-category go once in `skus` (not on every line) to keep the response
 // well under Vercel's 4.5 MB body limit.
-export function buildIncomingPayload({ rows, unresolved, asOf, today }) {
+export function buildIncomingPayload({ rows, unresolved, asOf, today, booked, vendorPerf }) {
   const skus = {}
   const lines = (rows || []).map(r => {
     if (!skus[r.s]) skus[r.s] = { name: cleanLabel(r.n) || r.s, category: cleanLabel(r.c) || 'Uncategorized', subCategory: cleanLabel(r.sc) || 'Uncategorized' }
@@ -871,5 +947,12 @@ export function buildIncomingPayload({ rows, unresolved, asOf, today }) {
     // The browser rebuilds objects with decodeIncomingLines().
     lineCols: INCOMING_LINE_COLS, lines: lines.map(l => INCOMING_LINE_COLS.map(k => l[k])),
     unresolved: { lines: Number(unresolved?.lines) || 0, pos: Number(unresolved?.pos) || 0 },
+    // [date, warehouse, source type, POs, order lines, pieces (known unit), lines with unit unclear]
+    bookedCols: ['d', 'facility', 'sourceType', 'pos', 'lines', 'pcs', 'unclear'],
+    booked: (booked || []).map(r => [r.d, r.f || 'Unknown', r.t || UNMAPPED_SOURCE, Number(r.pos) || 0, Number(r.ln) || 0, Math.round(Number(r.pcs) || 0), Number(r.uc) || 0]),
+    vendorPerf: Object.fromEntries((vendorPerf || []).map(r => [r.v, {
+      pos12m: Number(r.pos) || 0, closed12m: Number(r.closed) || 0,
+      fill: Number(r.ordered_closed) > 0 ? Number(r.recv_closed) / Number(r.ordered_closed) : null,
+    }])),
   }
 }
