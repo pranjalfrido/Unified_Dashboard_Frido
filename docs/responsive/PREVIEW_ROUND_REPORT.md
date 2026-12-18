@@ -146,3 +146,43 @@ Local commit on `revamp/desktop`. Cached data only, no BigQuery, no `api/*` chan
 - Numbers (`.laptop/_numcheck_a4.py`, 1366 and 1920): only differences are Support "00 / 11" tokens (the removed 11:00 strip text) and the Product cost "calculated" timestamp.
 - Tests 604 passed, `npm run build` ok, ESLint: no new findings (existing unused-var errors in LogisticsCostPage, SupportDesktopV2 `SecHead`, PerfSectionsV2 `cell` are older).
 - Crops: `docs/responsive/preview_round_crops/A4_*`.
+
+## T4 Customer
+
+Local commits on `revamp/desktop`. Cached data only, no BigQuery, no `api/*` change. Phone/tablet untouched (v2 components, `.app-shell.nl`, desktop header only).
+
+### H1 / A7. "What stands out" always even
+- `INTEL_RULES.maxLines` and `SUPPORT_INSIGHT_RULES.maxLines` 5 -> 6. If the (deduped, capped) count is odd, the first "next-best" point from a per-tab `extras` list is added (same dedupe, never repeats a line shown); nothing is ever dropped. Support: dedupe now runs BEFORE the cap (before, the page dedupe ran after the cap, so Daily lost the pending line and the calls line and showed 4 by luck).
+- Points added on the frozen 1-11 Dec view (Intelligence) and the 11 Dec Daily view (Support):
+  - Overview (3 -> 4): "New customers fell 6.3% to 46,808, 23,135 returning." (the other extras are Repeat rate and ROAS vs previous period)
+  - Acquisition (1 -> 2): "CAC is ₹613, down 1.1% on the previous period (₹620)." (then New customers change, best weekday)
+  - Retention (5 -> 6): "Average retention is 5.0% after month 1 and 1.9% after month 6." (the "1 / 6" tokens in the number diff)
+  - Purchase, Segments, Spend were already even (4); extras exist for them (exactly twice buyers, top-revenue segment, full-price share) for other date ranges.
+  - Support: Weekly / Monthly were 2 (even); Daily is now 6 (partial-day, contacts per order, chat reply, SLA, pending over 8 days, calls answered) instead of 4. Extras if odd: interactions change, escalation level, FCR level, calls answered, pending, chat reply inside target.
+- Tests: `customerInsights.test.js` (even on every tab at two "today" dates, extras never repeat, never drops, Support dedupe-before-cap).
+
+### H2 / H3
+- Acquisition trend line is `#5e9a78` (palette green) in the capture and colour scan.
+- Intelligence / Support switch now uses the standard pill tabs (`ScrollTabs` CSS `.st2 .stab`, exported as `SCROLLTABS_CSS`; selected pill green). Desktop header only.
+
+### H-S1. Support headline
+- Before: big "Interactions", sparkline, channel mix box, Load row, Resolution row, chart. After: **Service health** row (First response time = chat agent FRT, Resolution rate (FCR), Pending beyond SLA, Escalation rate, Calls answered) + **Load** row (Unique customers, ITO, ITU, Tasks/order, Tasks/unit) + chart with the channel mix box beside it. Same tile pattern (delta chip beside the number). "Unique customers" is no longer chart-linked, so it has no green selected fill; the channel mix box is the 'by channel' chart selector (green outline when selected).
+- **What "Interactions 24" meant:** the count of Freshdesk tickets (parent + blank, spam included) of the latest period. In the Daily view that is yesterday, and before 11:00 IST yesterday's data is only partially loaded (the support table rebuilds at 11:00), so the number is a partial-day count (24 instead of ~2,600) and its delta is meaningless. A number that is wrong for part of every morning is not a headline, so it was removed from the lead. Still reachable: channel mix total (4 channels), bar labels of the chart, "Interactions" row in Detailed KPIs, ITO/ITU tiles, What-stands-out lines. The 11:00 IST explanation (A6) now sits in the Service health ⓘ.
+- MCR left the headline (kept in Detailed KPIs, "Contact resolution"). "Pending beyond SLA" = the watchlist's pending rule (parent + child open over 8 days; value and "of N pending" identical to the watchlist tile).
+- Headline height at 1280 / 1366 / 1440 / 1920: 571.9 / 548.7 / 677.7 / 677.7 -> 483.9 / 460.7 / 538.7 / 538.7.
+
+### H-S2
+- Top volume drivers shows the top 8 with "Show all" (12), so the Volume pair is about 560 px instead of 720; the watchlist tiles lost their forced 96 px minimum (height now follows content). Hidden rows are reachable via Show all and the Detailed KPIs "Volume drivers" table.
+
+### H-S3. Agent leaderboard
+Not reproducible. On local data it renders at 1366 and 1920 (5 agents, 316 / 340 px high, not clipped by any overflow / display / visibility on its ancestors); it is the last card of Demand and nothing I added caps it. No code change for it. The data-driven guard remains the only way it can vanish (`data && latest`: error banner or still loading).
+### H-S4
+11:00 IST strip is in the ⓘ (verified); all seven section jumps land at 128 px, below the 100 px sticky bar, at 1366 and 1920.
+
+### Verification
+- Gutters 24 / 32, vertical gaps 16 (the 53 px gap is the section heading, as before), max bottom-empty and overflow counts equal; hover test: Customer overview, Acquisition, Support all equal (12 charts); colour scan: only palette + semantic; fonts: Inter only.
+- Phone 390/360 and tablet 768, flag off and on (25 Customer files) vs `before`: 0 changed pixels except the known noise Support phone360 flag 3588.
+- Numbers (a4 = previous round vs now, 1366): Intelligence only the clock "01 -> 00" and the added points above. Support: removed headline figures 2,603, 3,010, 13.5%, MCR 35.2% (+0.1), one 915 tasks, and drivers rows 9-12 (496, 507, 553, 568 and their %, "per 100 orders" values) now behind Show all; added Pending beyond SLA 1,124 / 5,870, the pending and calls "What stands out" lines (782 / 342, 93.6%, 3.9 pts).
+- `npx vitest run` 59 files / 617 tests pass; `npm run build` ok; ESLint clean on touched files.
+- Not done: Customer overview headline stays 531.6 at 1366 (A2 target 500) - would need a figure removed. NavAI: Support headline tiles / stands-out counts are display only, nothing to update.
+- Crops: `docs/responsive/preview_round_crops/t4_*`.
