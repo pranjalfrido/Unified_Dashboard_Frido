@@ -20,6 +20,7 @@ const RULE_PILLS = ['loss', 'thin', 'cm1', 'ret', 'cogs', 'gm']
 const RED = '#B91C1C'
 const AMBER = '#9a5b00'
 
+const CAT_W = 120, PROD_MIN = 170
 const PT_CSS = `
 .ptv2{--g:#1f5a3d;--gl:#e6f0ea;--ln:#e6ebe8;--ln2:#f0f3f1;--tx:#18221d;--mu:#76807b;--dn:#c0392b;--am:#b7791f;background:#fff;border:1px solid var(--ln);border-radius:14px;padding:16px 18px;color:var(--tx);font-family:var(--font),system-ui,sans-serif;min-width:0}
 .ptv2 .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -39,11 +40,17 @@ const PT_CSS = `
 .ptv2 .pl:hover{background:#f6f8f7}
 .ptv2 .pl.on{background:var(--g);border-color:var(--g);color:#fff}.ptv2 .pl.on b{color:#d6e6dc}
 .ptv2 .pl[disabled]{opacity:.5;cursor:not-allowed}
-.ptv2 .sc{overflow:auto;max-height:480px;border:1px solid var(--ln);border-radius:10px}
+.ptv2 .sc{overflow:auto;max-height:340px;border:1px solid var(--ln);border-radius:10px}
 .ptv2 table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
-.ptv2 th{position:sticky;top:0;z-index:3;background:#f1f5f2;font-size:12px;font-weight:600;padding:9px 6px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--ln);border-top:0}
+.ptv2 th{position:sticky!important;top:0;z-index:3;background:#f1f5f2;font-size:12px;font-weight:600;padding:9px 6px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--ln);border-top:0}
 .ptv2 th.l,.ptv2 td.l{text-align:left}
 .ptv2 td{font-size:12px;padding:7px 6px;text-align:right;border-bottom:1px solid var(--ln2);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fff}
+.ptv2 table th:first-child,.ptv2 table td:first-child{position:sticky!important;left:0;z-index:2;background:#fff;box-shadow:1px 0 0 var(--ln)}
+.ptv2 table thead th:first-child{z-index:5;background:#f1f5f2}.ptv2 table tfoot td:first-child{z-index:4;background:#eef4f0}
+.ptv2 table.hcat th:nth-child(2),.ptv2 table.hcat td:nth-child(2){position:sticky!important;left:var(--cw);z-index:2;background:#fff;box-shadow:1px 0 0 var(--ln)}
+.ptv2 table.hcat thead th:nth-child(2){z-index:5;background:#f1f5f2}.ptv2 table.hcat tfoot td:nth-child(2){z-index:4;background:#eef4f0}
+.ptv2 tr.pr:hover td:first-child,.ptv2 table.hcat tr.pr:hover td:nth-child(2){background:#f6f9f7}
+.ptv2 tr.hl td:first-child,.ptv2 table.hcat tr.hl td:nth-child(2){background:#f7ecd7!important}
 .ptv2 tr.pr{cursor:pointer}.ptv2 tr.pr:hover td{background:#f6f9f7}
 .ptv2 tr.hl td{background:rgba(200,134,10,.14)!important}.ptv2 tr.hl td:first-child{box-shadow:inset 3px 0 0 #c8860a}
 .ptv2 tr.sk td{background:#f8faf9;font-size:11px;color:#46514b}
@@ -65,8 +72,6 @@ const PT_CSS = `
 .ptv2 .empty{padding:26px;text-align:center;color:var(--mu);font-size:12.5px}
 `
 
-const SEG = { cogs: '#5e9a78', snd: '#8fb8a0', ads: '#c4dccd', rest: '#1f5a3d' }   // one green theme: cost steps take the palette's lighter greens, what is left is the dark green
-
 const pctOf = (n, d) => d > 0 ? (n / d * 100) : 0
 
 function readCols(tab) {
@@ -75,45 +80,6 @@ function readCols(tab) {
     const arr = raw ? JSON.parse(raw) : null
     return Array.isArray(arr) ? new Set(arr) : null
   } catch { return null }
-}
-
-// ₹100 of net: COGS · S&D · Ads · what is left (CM2, or CM1 where there is no ad spend). Omitted when the
-// covered bases differ (partial SnD coverage) or a base is missing, so the pieces always add up.
-function stripOf(r, adsShown) {
-  const base = r.netCovered
-  if (!(base > MIN_REV_FOR_RATIOS) || !r.anyCosted || !r.anySnd) return null
-  if (Math.abs(r.sndNetCovered - base) > base * 0.01) return null
-  const cogs = r.cogs / base * 100, snd = r.snd / base * 100
-  const ads = adsShown && r.spend != null ? r.spend / base * 100 : 0
-  const left = 100 - cogs - snd - ads
-  return { cogs, snd, ads, left }
-}
-
-function Strip({ s }) {
-  const used = s.cogs + s.snd + s.ads
-  const scale = 100 / Math.max(100, used)
-  const w = v => `${Math.max(0, v) * scale}%`
-  const loss = s.left < 0
-  return (
-    <div className="strip" title={`Per ₹100 of net: COGS ₹${s.cogs.toFixed(0)} · S&D ₹${s.snd.toFixed(0)}${s.ads > 0 ? ` · Ads ₹${s.ads.toFixed(0)}` : ''} · left ₹${s.left.toFixed(0)}`}>
-      {loss ? (
-        <>
-          <i style={{ width: w(s.cogs), background: SEG.cogs }} />
-          <i style={{ width: w(s.snd), background: SEG.snd }} />
-          {s.ads > 0 && <i style={{ width: w(s.ads), background: SEG.ads }} />}
-          <span className="mark" style={{ left: `${100 * scale}%` }} />
-        </>
-      ) : (
-        <>
-          <i style={{ width: w(s.cogs), background: SEG.cogs }} />
-          <i style={{ width: w(s.snd), background: SEG.snd }} />
-          {s.ads > 0 && <i style={{ width: w(s.ads), background: SEG.ads }} />}
-          <i style={{ width: w(s.left), background: SEG.rest }} />
-        </>
-      )}
-      {loss && <i className="over" style={{ position: 'absolute', left: `${100 * scale}%`, right: 0, top: 0 }} />}
-    </div>
-  )
 }
 
 export default function ProductTableV2({ m: model, rowsRef }) {
@@ -234,49 +200,49 @@ export default function ProductTableV2({ m: model, rowsRef }) {
       row: r => r.asp > 0 ? `₹${Math.round(r.asp).toLocaleString('en-IN')}` : dash,
       sku: sk => sk.units > 0 ? `₹${Math.round(sk.gross / sk.units).toLocaleString('en-IN')}` : dash,
       total: () => totAsp > 0 ? `₹${Math.round(totAsp).toLocaleString('en-IN')}` : '—' },
-    { id: 'gross', w: 92, label: hdr('Gross ▾', 'Gross revenue (Inc GST)'), sortKey: 'gross',
+    { id: 'gross', w: 88, label: hdr('Gross', 'Gross revenue (Inc GST)'), sortKey: 'gross',
       row: r => fmt(r.gross), sku: sk => fmt(sk.gross), total: () => fmt(tot.gross) },
     { id: 'excRev', w: 92, label: hdr('Ex GST', 'Gross revenue (Ex GST)'), sortKey: 'excRev',
       row: r => fmt(r.excRev), sku: sk => fmt(sk.excRev), total: () => fmt(tot.excRev) },
-    { id: 'net', w: 80, label: hdr('Net', 'Net revenue'), sortKey: 'net',
+    { id: 'net', w: 76, label: hdr('Net', 'Net revenue'), sortKey: 'net',
       row: r => fmt(r.net), sku: sk => fmt(sk.net), total: () => fmt(tot.net) },
     ...(!flags.returnsNotCaptured ? [{ id: 'returnPct', w: 80, label: flags.creditNotes ? hdr('Credit notes', 'Credit notes % of gross') : hdr('Returns', 'Returns % of gross'), sortKey: 'returnPct',
       row: r => r.returnPct > 0 ? tone(breaks(r, 'ret') || breaks(r, 'retup') ? 'amber' : null, `${r.returnPct.toFixed(1)}%`) : dash,
       sku: sk => pctOf(sk.totalReturnRev, sk.gross) > 0 ? `${pctOf(sk.totalReturnRev, sk.gross).toFixed(1)}%` : dash,
       total: () => totReturnPct > 0 ? `${totReturnPct.toFixed(1)}%` : '—' }] : []),
-    { id: 'cogsPct', w: 66, label: hdr('COGS', 'COGS % of net revenue'), sortKey: 'cogsPct',
+    { id: 'cogsPct', w: 64, label: hdr('COGS', 'COGS % of net revenue'), sortKey: 'cogsPct',
       row: r => r.cogsPct != null ? <>{estMark(r)}{tone(breaks(r, 'cogs') ? 'amber' : null, `${r.cogsPct.toFixed(1)}%`)}</> : noCost,
       sku: sk => sk._costed && sk.net > MIN_REV_FOR_RATIOS ? `${pctOf(sk._cogs, sk.net).toFixed(1)}%` : noCost,
       total: () => <>{failed && tot.cogs > 0 && <span title="COGS estimated from ASP" style={{ color: AMBER }}>~</span>}{pctCellOf(tot.cogs, tot.netCovered)}</> },
-    { id: 'gmPct', w: 54, label: hdr('GM', 'Gross margin % of net revenue'), sortKey: 'gmPct',
+    { id: 'gmPct', w: 52, label: hdr('GM', 'Gross margin % of net revenue'), sortKey: 'gmPct',
       row: r => r.gmPct != null ? tone(breaks(r, 'gm') ? 'amber' : null, `${r.gmPct.toFixed(1)}%`) : noCost,
       sku: sk => sk._gm != null && sk.net > MIN_REV_FOR_RATIOS ? `${pctOf(sk._gm, sk.net).toFixed(1)}%` : noCost,
       total: () => totGm != null ? pctCellOf(totGm, tot.netCovered) : noCost },
-    { id: 'sndPct', w: 54, label: hdr('S&D', 'Selling & distribution cost % of net revenue'), sortKey: 'sndPct',
+    { id: 'sndPct', w: 52, label: hdr('S&D', 'Selling & distribution cost % of net revenue'), sortKey: 'sndPct',
       row: r => r.sndPct != null ? `${r.sndPct.toFixed(1)}%` : noCost,
       sku: sk => sk._snd != null && sk.net > MIN_REV_FOR_RATIOS ? `${pctOf(sk._snd, sk.net).toFixed(1)}%` : noCost,
       total: () => pctCellOf(tot.snd, tot.sndNetCovered) },
-    { id: 'cm1Pct', w: 54, label: hdr('CM1', 'Contribution margin 1 % of net revenue'), sortKey: 'cm1Pct',
+    { id: 'cm1Pct', w: 52, label: hdr('CM1', 'Contribution margin 1 % of net revenue'), sortKey: 'cm1Pct',
       row: r => r.cm1Pct != null ? tone(breaks(r, 'cm1') ? 'amber' : null, `${r.cm1Pct.toFixed(1)}%`) : noCost,
       sku: sk => sk._cm1 != null && sk.net > MIN_REV_FOR_RATIOS ? `${pctOf(sk._cm1, sk.net).toFixed(1)}%` : noCost,
       total: () => tot.anyCm1 ? `${totCm1Pct.toFixed(1)}%` : noCost },
     ...(showMarketing ? [
-      { id: 'spendPct', w: 58, label: spendAllocated ? hdr('Mktg', 'Marketing % of net (allocated 1.5% of Net)') : hdr('Ads', 'Ad spend % of net revenue'), sortKey: 'spendPct',
+      { id: 'spendPct', w: 52, label: spendAllocated ? hdr('Mktg', 'Marketing % of net (allocated 1.5% of Net)') : hdr('Ads', 'Ad spend % of net revenue'), sortKey: 'spendPct',
         row: r => r.spend > 0 ? `${r.spendPct.toFixed(1)}%` : dash,
         sku: () => dash,
         total: () => <span title={unmatchedSpend > 0 ? `includes ₹${Math.round(unmatchedSpend).toLocaleString('en-IN')} ad spend not matched to a product` : undefined}>{totSpend > 0 ? `${totSpendPct.toFixed(1)}%` : '—'}</span> },
-      ...(!spendAllocated ? [{ id: 'roas', w: 70, label: hdr('ROAS', 'Return on ad spend (gross ex GST ÷ spend)'), sortKey: 'roas',
+      ...(!spendAllocated ? [{ id: 'roas', w: 64, label: hdr('ROAS', 'Return on ad spend (gross ex GST ÷ spend)'), sortKey: 'roas',
         row: r => r.roas != null
           ? <>{tone(breaks(r, 'loss') ? 'red' : breaks(r, 'thin') ? 'amber' : null, `${r.roas.toFixed(2)}x`)}{showBe && <span className="be">{beOf(r) != null ? `BE ${beOf(r).toFixed(2)}` : 'BE —'}</span>}</>
           : <>{dash}{showBe && beOf(r) != null && <span className="be">{`BE ${beOf(r).toFixed(2)}`}</span>}</>,
         sku: () => dash,
         total: () => totRoas != null ? `${totRoas.toFixed(2)}x` : '—' }] : []),
-      { id: 'cm2Pct', w: 66, label: hdr('CM2', 'Contribution margin 2 (after ad spend) % of net revenue'), sortKey: 'cm2Pct',
+      { id: 'cm2Pct', w: 60, label: hdr('CM2', 'Contribution margin 2 (after ad spend) % of net revenue'), sortKey: 'cm2Pct',
         row: r => r.cm2Pct != null ? tone(breaks(r, 'loss') ? 'red' : breaks(r, 'thin') ? 'amber' : null, `${r.cm2Pct.toFixed(1)}%`) : noCost,
         sku: () => <span style={{ color: C.t3 }} title="Pending data — see PNL_TAB_ROADMAP.md">—</span>,
         total: () => totCm2 != null ? `${totCm2Pct.toFixed(1)}%` : noCost },
     ] : []),
-    ...(margin ? [{ id: 'flags', w: 92, left: true, label: hdr('Flags', 'Margin watchlist rules this product breaks'), sortKey: 'flags',
+    ...(margin ? [{ id: 'flags', w: 84, left: true, label: hdr('Flags', 'Margin watchlist rules this product breaks'), sortKey: 'flags',
       row: r => <FlagChips ids={flagsOf(r)} names={margin.ruleName} max={1} />,
       sku: () => null,
       total: () => margin.flaggedProducts ? `${margin.flaggedProducts} flagged` : '' }] : []),
@@ -378,8 +344,7 @@ export default function ProductTableV2({ m: model, rowsRef }) {
   const n = filteredRows.length
   const subtitle = activeLabel ? `${n} products · ${activeLabel}` : `${n} products · by gross · ${flags.creditNotes ? 'Credit notes' : 'Returns'} % of gross, other % of net`
   const title = `Product P&L · ${m.title || ''}${m.note ? ` · ${m.note}` : ''}`
-  const adsShown = showMarketing
-  const tableMin = (showCat ? 66 : 0) + 250 + cols.reduce((s, c) => s + c.w, 0)
+  const tableMin = (showCat ? CAT_W : 0) + PROD_MIN + cols.reduce((s, c) => s + c.w, 0)
 
   return (
     <div className="ptv2" ref={setRoot} data-testid="product-table-v2">
@@ -431,10 +396,10 @@ export default function ProductTableV2({ m: model, rowsRef }) {
       </div>
 
       <div className="sc" ref={scrollRef}>
-        <table style={{ minWidth: tableMin }}>
+        <table className={showCat ? 'hcat' : undefined} style={{ minWidth: tableMin, '--cw': `${CAT_W}px` }}>
           <colgroup>
-            {showCat && <col style={{ width: 66 }} />}
-            <col style={{ minWidth: 250 }} />
+            {showCat && <col style={{ width: CAT_W }} />}
+            <col />
             {cols.map(c => <col key={c.id} style={{ width: c.w }} />)}
           </colgroup>
           <thead>
@@ -452,7 +417,6 @@ export default function ProductTableV2({ m: model, rowsRef }) {
               const allSkus = Object.entries(skuData?.[r.cat]?.[r.sc] || {}).map(([sku, d]) => ({ sku, ...mapRow(d) })).sort((a, b) => b.gross - a.gross)
               const skus = q ? allSkus.filter(sk => r.cat.toLowerCase().includes(q) || r.sc.toLowerCase().includes(q) || sk.sku.toLowerCase().includes(q)) : allSkus
               const hasSkus = allSkus.length > 0
-              const strip = loading ? null : stripOf(r, adsShown)
               return (
                 <Fragment key={key}>
                   <tr className={`pr${m.highlightKey === key ? ' hl' : ''}`} data-key={key} onClick={() => hasSkus && setExpanded(p => ({ ...p, [key]: !p[key] }))}>
@@ -464,7 +428,6 @@ export default function ProductTableV2({ m: model, rowsRef }) {
                         {PNL_WATCHLIST_EXCLUDE.has(r.sc) && <InfoPopover title={r.sc} text={PNL_OTHERS_INFO} style={{ width: 20, height: 20, margin: '-4px 0', flexShrink: 0 }} />}
                         {m.onSimulate && <button type="button" className="sim" onClick={e => { e.stopPropagation(); m.onSimulate(key) }} title={`${m.simulateLabel || 'Simulate'}: ${r.sc}`}>Simulate ›</button>}
                       </div>
-                      {strip && <Strip s={strip} />}
                     </td>
                     {cols.map(c => <td key={c.id} className={c.left ? 'l' : undefined}>{dimTd(c.id, c.row(r))}</td>)}
                   </tr>
@@ -501,11 +464,6 @@ export default function ProductTableV2({ m: model, rowsRef }) {
 
       <div className="ft">
         <div className="lg">
-          <span><i style={{ background: SEG.cogs }} />COGS</span>
-          <span><i style={{ background: SEG.snd }} />S&amp;D</span>
-          {adsShown && <span><i style={{ background: SEG.ads }} />{spendAllocated ? 'Mktg' : 'Ads'}</span>}
-          <span><i style={{ background: SEG.rest }} />{adsShown ? 'CM2 left' : 'CM1 left'}</span>
-          <span>strip = per ₹100 of net</span>
           <span>~ = COGS estimated from ASP</span>
         </div>
         <button type="button" className="btn" data-pv2-export="product" onClick={handleExport}>Export CSV ↓</button>

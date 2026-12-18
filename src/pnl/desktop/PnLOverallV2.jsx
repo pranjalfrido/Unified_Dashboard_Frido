@@ -17,7 +17,7 @@ const CSS = `
 .pvo .sub{font-size:12.5px;color:#76807b;margin-bottom:12px}
 .pvo .note{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;background:#fff;border:1px solid #e3e9e5;font-size:13px;color:#4a5750}
 .pvo .note b{font-size:11px;color:#b45309;border:1px solid #b45309;border-radius:999px;padding:1px 8px}
-.pvo .wrap{overflow-x:auto}
+.pvo .wrap{overflow:auto;max-height:372px;scrollbar-width:thin}
 .pvo table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums}
 .pvo th{position:sticky;top:0;background:#f4f7f5;text-align:right;padding:9px 10px;font-size:11.5px;font-weight:700;color:#76807b;border-bottom:1px solid #e3e9e5;white-space:nowrap;z-index:1}
 .pvo th:first-child,.pvo td:first-child{text-align:left}

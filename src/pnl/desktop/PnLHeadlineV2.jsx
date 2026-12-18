@@ -23,7 +23,7 @@ const CSS = `
 .pv2 .hc .room .sn{font-size:11px;color:#4d5953;margin-top:3px;line-height:1.3}
 .pv2 .hc .room .rn{font-size:11px;color:#76807b;margin-top:3px;line-height:1.3}
 .pv2 .hc .kpis{display:grid;margin-top:8px;overflow-x:auto;scrollbar-width:thin}
-.pv2 .hc .kpi{font:inherit;text-align:left;background:none;border:0;border-left:1px solid #e6ebe8;padding:2px 10px 10px 16px;cursor:pointer;min-width:0;position:relative;color:inherit}
+.pv2 .hc .kpi{font:inherit;text-align:left;background:none;border:0;border-left:1px solid #e6ebe8;padding:2px 10px 6px 16px;cursor:pointer;min-width:0;position:relative;color:inherit}
 .pv2 .hc .kpi:first-child{border-left:0;padding-left:0}
 .pv2 .hc .kpi.static{cursor:default}
 .pv2 .hc .kpi .l{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b;display:flex;gap:6px;align-items:flex-start;white-space:normal;line-height:1.2}
@@ -49,7 +49,7 @@ const CSS = `
 .pv2 .br .col.minor .bar{width:40%;background:#9bbfae}
 .pv2 .br .val{position:absolute;left:-6px;right:-6px;text-align:center;font-size:12.5px;font-weight:700;white-space:nowrap;transform:translateY(-100%);padding-bottom:3px}
 .pv2 .br .nm{font-size:12px;font-weight:700;margin-top:8px;display:flex;gap:4px;align-items:center;justify-content:center;min-height:32px;flex-wrap:wrap;text-align:center}
-.pv2 .br .sb{font-size:11px;color:#76807b;min-height:28px;line-height:1.3;margin-top:2px;overflow-wrap:anywhere;padding:0 2px}
+.pv2 .br .sb{font-size:11px;color:#76807b;min-height:28px;line-height:1.3;margin-top:2px;overflow-wrap:anywhere;padding:0 2px;display:flex;align-items:center;justify-content:center;width:100%;height:auto;margin-right:0;background:#eef1ef;border-radius:6px;text-align:center}
 .pv2 .br .ch{min-height:20px;margin-top:2px}
 .pv2 .br .fn{font-size:11.5px;color:#76807b;margin-top:12px}
 `
@@ -143,7 +143,7 @@ export default function PnLHeadlineV2({ h }) {
           <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
         </select>
       </div>
-      <Chart rows={series} metric={metric} groupBy={grp} partialLast={false} height={vw >= 1440 ? 230 : 200} shade={false} marks={marks} />
+      <Chart rows={series} metric={metric} groupBy={grp} partialLast={false} height={vw >= 1440 ? 230 : 156} shade={false} marks={marks} />
       <div className="leg">
         <span><i />{h.chart?.curLabel}</span><span><i className="p" />{h.chart?.prevLabel}</span><span className="sp" />
         {marks.best && <span><span className="dot" style={{ background: '#1f8a4c' }} />{dayName(marks.best.i)} best day · {signed(marks.best.pct)} vs average</span>}
