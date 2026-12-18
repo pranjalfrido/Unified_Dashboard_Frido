@@ -83,7 +83,7 @@ export const SUPPORT_V2_CSS = `
 .xu-drn{display:flex;flex-direction:column;line-height:1.3;min-width:0}
 .xu-drn>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xu-drn em{font-style:normal;font-size:11px;color:#8a948f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.xu-lk{border:0;background:none;padding:0;color:#1f5a3d;font:600 11px var(--font);cursor:pointer;text-decoration:underline}
+.xu-lk{border:0;background:none;padding:0;color:#1f5a3d;font:600 11px var(--font);cursor:pointer;text-decoration:none}.xu-lk:hover{text-decoration:underline}
 .xu-sub{font-size:12.5px;font-weight:600;margin:16px 0 2px;color:#17211c}
 .xu-sla{display:flex;flex-direction:column;gap:4px;flex:1;justify-content:space-around}
 .xu-slr{display:grid;grid-template-columns:150px minmax(0,1fr) 54px 76px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid #f0f3f1;font-size:12.5px}
@@ -109,7 +109,7 @@ export const SUPPORT_V2_CSS = `
 .xu-pc{display:inline-block;min-width:38px;padding:3px 6px;border-radius:5px;background:rgba(31,90,61,var(--a))}
 .xu-red{color:#b5483b;font-weight:700}
 .xu-more{font-size:12px;color:#5d6762;padding:10px 2px 0}
-.xu-more button{border:0;background:none;color:#1f5a3d;font:600 12px var(--font);cursor:pointer;text-decoration:underline;padding:0}
+.xu-more button{border:0;background:none;color:#1f5a3d;font:600 12px var(--font);cursor:pointer;text-decoration:none;padding:0}.xu-more button:hover{text-decoration:underline}
 /* agents */
 .xu-ag td,.xu-ag th{height:38px}
 .xu-ag .xu-chtag{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:10px;color:#1f5a3d;background:#e9f2ec}

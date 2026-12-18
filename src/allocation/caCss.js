@@ -186,7 +186,7 @@ export const CA_CSS = `
 .ca-root .xu .ch.sm{height:34px;box-sizing:border-box;display:inline-flex;align-items:center;border-radius:10px}
 .ca-root .iv-bc{display:flex;align-items:center;gap:10px}
 .ca-root .iv-bc b{font-size:13px;color:#1f2a25}
-.ca-root .iv-ol{margin-left:4px;font-weight:600;color:#1f5a3d;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.ca-root .iv-ol{margin-left:4px;font-weight:600;color:#1f5a3d;cursor:pointer;text-decoration:none}.ca-root .iv-ol:hover{text-decoration:underline;text-underline-offset:2px}
 .ca-root .xu[data-tab^="CA-"] .xg-t td,.ca-root .xu[data-tab^="CA-"] .xg-t th{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.4}
 .ca-root .xu[data-tab^="CA-"] .xg-t td{padding-top:8px;padding-bottom:8px}
 .ca-root .ca-lt{white-space:normal;word-break:break-word}
