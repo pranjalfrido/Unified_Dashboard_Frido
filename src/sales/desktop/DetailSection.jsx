@@ -8,7 +8,7 @@ import { Seg } from './ui.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
 
 const CSS = `
-.dt .hm{max-height:560px;overflow:auto;scrollbar-width:thin}
+.dt .hm{max-height:480px;overflow:auto;scrollbar-width:thin}
 .dt .hm table{table-layout:auto}.dt .hm th{position:sticky;top:0;z-index:2;text-align:right;padding:0 8px 10px}.dt .hm th:first-child{text-align:left;left:0;z-index:3}
 .dt .hm td{text-align:right;padding:9px 8px;white-space:nowrap;font-size:12.5px}.dt .hm td:first-child{text-align:left;position:sticky;left:0;background:#fff;font-weight:600;z-index:1}
 .dt .hm th.we{color:#1f5a3d}.dt .hm td.tot,.dt .hm th.tot{font-weight:700;border-left:1px solid #e6ebe8}

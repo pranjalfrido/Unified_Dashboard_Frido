@@ -27,6 +27,7 @@ const CSS = `
 .hc .pace .h b{font-size:22px;letter-spacing:-.02em;white-space:nowrap}
 .hc .pbar{height:8px;background:#e3e9e5;border-radius:6px;position:relative;margin:8px 0 6px}.hc .pbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#1f5a3d}.hc .pbar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#18221d}
 .hc .pl{display:flex;justify-content:space-between;gap:4px 10px;font-size:11.5px;color:#76807b;flex-wrap:wrap}.hc .pl em{font-style:normal;display:inline-flex;gap:6px;align-items:center}
+.hc .pace .pl{flex-wrap:nowrap;gap:4px 6px;font-size:11px;white-space:nowrap}.hc .pace .pl em{gap:4px}
 .hc .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:10px;overflow-x:auto;scrollbar-width:thin}
 .hc .kpi{font:inherit;text-align:left;background:none;border:0;border-left:1px solid #e6ebe8;padding:2px 10px 10px 14px;cursor:pointer;min-width:0;position:relative;color:inherit}
 .hc .kpi:first-child{border-left:0;padding-left:0}

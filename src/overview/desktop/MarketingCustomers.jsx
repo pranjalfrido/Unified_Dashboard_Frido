@@ -28,6 +28,8 @@ const CSS = `
 .mc2 .bt{font-size:12px;color:#42504a;margin:0 0 4px}
 .mc2 .bl{margin-bottom:12px}.mc2 .bar{margin:4px 0 8px}
 .mc2 .tl.c3{margin:2px 0 12px}.mc2 .tl.c3.end{margin:auto 0 12px}
+.mc2 .tl.c4{grid-template-columns:repeat(4,minmax(0,1fr))}.mc2 .tl.c4 .t:nth-child(3n+1){border-left:1px solid #e6ebe8;padding-left:14px}.mc2 .tl.c4 .t:nth-child(4n+1){border-left:0;padding-left:0}
+.mc2 .tl.c4 .t .k{white-space:normal;line-height:1.2;min-height:25px;overflow:visible}.mc2 .tl.c4 .t{padding-right:4px}.mc2 .tl.c4 .t .v{font-size:19px}
 .mc2 .sh .b{max-width:44px;min-width:20px}
 `
 
@@ -45,15 +47,16 @@ const CUSTOMER_NOTE = 'New + repeat revenue add up to D2C gross revenue incl. GS
 
 function Marketing({ data, partial, cust, onOpen }) {
   const [open, setOpen] = useState(false)
-  const m = marketingData({ ads: data.ads, chMap: data.chMap, cred: data.cred, custKpis: cust.kpis, custPrev: cust.prev })
+  const m = marketingData({ ads: data.ads, chMap: data.chMap, prevChMap: data.prevChMap, prevFallback: { Shopify: data.shopify?.prevExcRev, Amazon: data.amzSC?.prevExcRev, Flipkart: data.flipkart?.prevExcRev }, cred: data.cred, custKpis: cust.kpis, custPrev: cust.prev })
   const d = x => (partial ? null : x)
   return (
     <section className="ct2" aria-label="Marketing">
       <div className="ct2-h"><h3>Marketing<Info text={MARKETING_NOTE} label="About the Marketing table" /><span>ad spend and return</span></h3>{onOpen && <div className="r"><button type="button" className="lk" onClick={() => onOpen('ads')}>Open Ads →</button></div>}</div>
-      <div className="tl">
+      <div className="tl c4">
         <Tile k="Ad spend" v={fmt(m.spend)} sub={<Pill value={d(m.spendDelta)} neutral />} title="Total ad spend across all platforms in the range (same as the Ads page)" />
-        <Tile k="ROAS" v={roasTxt(m.roas)} sub={<span>ex-GST sales ÷ spend</span>} info={ROAS_FORMULA} />
+        <Tile k="ROAS" v={roasTxt(m.roas)} sub={null} title="Ex-GST sales ÷ ad spend" info={ROAS_FORMULA} />
         <Tile k="CAC (D2C)" v={m.cac != null ? `₹${Math.round(m.cac).toLocaleString('en-IN')}` : '—'} sub={<Pill value={d(m.cacDelta)} lowerIsBetter />} title="D2C customer acquisition cost (Customer page formula)" />
+        <Tile k="Ad spend % of sales" v={m.spendPct != null ? `${m.spendPct.toFixed(1)}%` : '—'} sub={<Pill value={d(m.spendPctDelta)} unit="pts" lowerIsBetter />} title="Ad spend ÷ ex-GST sales of the channels that run ads (1 ÷ ROAS). Change is in percentage points vs the previous period." />
       </div>
       <table>
         <colgroup><col /><col style={{ width: 84 }} /><col style={{ width: 100 }} /><col style={{ width: 78 }} /><col style={{ width: 62 }} /></colgroup>
@@ -91,18 +94,18 @@ function Customers({ cust, onOpen }) {
       <div className="ct2-h"><h3>Customers<Info text={CUSTOMER_NOTE} label="About the Customers numbers" /><span>D2C (Shopify) only</span></h3>{onOpen && <div className="r"><button type="button" className="lk" onClick={() => onOpen('customer')}>Open Customer →</button></div>}</div>
       {!c.loaded ? <div className="note">Loading customer data…</div> : (
         <>
-          <div className="tl c3">
+          <div className="tl c4">
             <Tile k="Customers" v={fmtN(c.customers.value)} sub={<Pill value={c.customers.delta} />} />
             <Tile k="New customers" v={fmtN(c.newCust.value)} sub={<>{c.newCust.share != null && <span>{c.newCust.share.toFixed(0)}% of total</span>}<Pill value={c.newCust.delta} /></>} />
             <Tile k="Repeat rate" v={c.repeat.value != null ? `${c.repeat.value.toFixed(1)}%` : '—'} sub={<><Pill value={c.repeat.delta} unit="pts" />{st === 'bad' && <span className="pl dn">low</span>}</>} />
+            <Tile k="LTV : CAC" v={c.ltvCac.value != null ? `${c.ltvCac.value.toFixed(1)}x` : '—'} sub={<><Pill value={c.ltvCac.delta} />{c.ltvCac.ok != null && <span className={`pl ${c.ltvCac.ok ? 'up' : 'dn'}`}>{c.ltvCac.ok ? 'met' : 'below'}</span>}</>} title="LTV (12 months) ÷ CAC, same figure as the Customer page. Target ≥ 3x." />
           </div>
           <div className="bt">Revenue by customer type</div>
           <div className="bar" role="img" aria-label="New vs repeat revenue"><i style={{ width: `${ns}%`, background: '#1f5a3d' }} /><i style={{ width: `${100 - ns}%`, background: '#2f7a55' }} /></div>
           <div className="bl"><span><i style={{ background: '#1f5a3d' }} />New customers <b>{fmt(c.newRev)}</b> ({ns.toFixed(1)}%)</span><span><i style={{ background: '#2f7a55' }} />Repeat customers <b>{fmt(c.repeatRev)}</b> ({(100 - ns).toFixed(1)}%)</span></div>
-          <div className="tl c3 end">
+          <div className="tl c4 end">
             <Tile k="Orders / customer" v={c.opc.value != null ? c.opc.value.toFixed(2) : '—'} sub={<Pill value={c.opc.delta} />} />
             <Tile k="LTV (12 mo)" v={c.ltv.value != null ? fmt(c.ltv.value) : '—'} sub={dash} />
-            <Tile k="LTV : CAC" v={c.ltvCac.value != null ? `${c.ltvCac.value.toFixed(1)}x` : '—'} sub={<><span>target ≥ 3x</span>{c.ltvCac.ok != null && <span className={`pl ${c.ltvCac.ok ? 'up' : 'dn'}`}>{c.ltvCac.ok ? 'met' : 'below'}</span>}</>} />
           </div>
           <div className="foot"><span title={CUSTOMER_NOTE}>New + repeat = D2C gross incl. GST ({fmt(c.grossSales)})</span></div>
         </>

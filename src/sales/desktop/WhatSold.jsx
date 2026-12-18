@@ -10,6 +10,8 @@ import SectionHeading from '../../shell/SectionHeading.jsx'
 const SHADES = SERIES
 const CSS = `
 .ws{display:flex;flex-direction:column}.ws .stk{display:grid;flex:1}.ws .pane{grid-area:1/1;min-width:0;display:flex;flex-direction:column}.ws .pane.off{visibility:hidden;pointer-events:none}
+.ws .stk{max-height:456px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-gutter:stable}
+.ws .stk thead th{position:sticky;top:0;z-index:2;background:#fff}
 .ws .pane>table{flex:1;height:100%;table-layout:fixed;width:100%}
 .ws .cn{display:flex;align-items:center;min-width:0;white-space:nowrap}.ws .cn .dot{flex:none}.ws .cn .cl{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px;line-height:1.25}.ws .cn b,.ws .cn .m{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}.ws .cn .m{font-size:11.5px}
 .ws td,.ws th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

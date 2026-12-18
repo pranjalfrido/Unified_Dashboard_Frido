@@ -7,6 +7,17 @@ const d = JSON.parse(readFileSync('public/sales-data.json', 'utf8'))
 const ids = Object.keys(CHANNELS).filter(i => !CHANNELS[i].pending)
 const near = (a, b, tol = 1) => expect(Math.abs(a - b)).toBeLessThanOrEqual(tol)
 
+describe('D2C sub-channels vs previous', () => {
+  it('previous-period gross per sub-channel comes from chSummary(prev).subRev and fills the vs-prev column', () => {
+    const sub = chSummary(d, 'shopify').subRev
+    const first = Object.keys(d.subChannelMap || {}).find(k => d.subChannelMap[k].rev > 0)
+    if (!first) return
+    expect(sub[first]).toBe(d.subChannelMap[first].rev)
+    const rows = entityRows(d, 'shopify', { prevSub: sub }).rows
+    expect(rows.find(r => r.key === first).prev).toBe(sub[first])
+    expect(entityRows(d, 'shopify').rows.find(r => r.key === first).prev).toBeNull()
+  })
+})
 describe('channel view = the Overview channel row', () => {
   for (const id of ids) {
     const k = CHANNELS[id].key

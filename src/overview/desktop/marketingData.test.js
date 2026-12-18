@@ -11,6 +11,13 @@ describe('marketingData', () => {
     expect(m.roas).toBeCloseTo((2700 + 1500 + 300) / 1300); expect(m.rows[0].roas).toBeCloseTo(3); expect(m.rows[1].roas).toBeCloseTo(5)
     expect(m.cacDelta).toBeCloseTo(20); expect(m.rows.reduce((s, r) => s + r.share, 0)).toBeCloseTo(100)
   })
+  it('ad spend % of sales = spend ÷ ex-GST channel sales (1 / ROAS), change in points vs previous period', () => {
+    const prevChMap = { Shopify: { excRev: 2000 }, Amazon: { excRev: 1000 } }
+    const m = marketingData({ ads, chMap, prevChMap, cred: { additionalSpend: 100 } })
+    expect(m.spendPct).toBeCloseTo(100 / m.roas, 6)
+    expect(m.spendPctDelta).toBeCloseTo(m.spendPct - 100 * m.prevSpend / 3000, 6)
+    expect(marketingData({ ads, chMap }).spendPctDelta).toBeNull()
+  })
   it('real payload equals the Ads page "All" formulas (App.jsx AdsTab): spend, ROAS and D2C ROAS', async () => {
     const fs = await import('node:fs'); let d; try { d = JSON.parse(fs.readFileSync('public/sales-data.json', 'utf8')) } catch { return }
     // AdsTab, selPlatform = null:

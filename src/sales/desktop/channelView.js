@@ -202,6 +202,8 @@ export function chSummary(d, id) {
     daily: rows.map(r => ({ date: r.date, revenue: r[c.key], netRevenue: r[c.key] * ratio, orders: r[`${c.key}_o`], units: r[`${c.key}_u`] })),
     regionRows: (g.regionRows || []).map(({ region, rev }) => ({ region, rev })), tierRows: (g.tierRows || []).map(({ tier, rev }) => ({ tier, rev })), skuRev,
     extras: extrasOf(d, id),
+    // D2C: previous-period gross per sub-channel (feeds the "vs prev" column of the Sub-channels table)
+    ...(id === 'shopify' ? { subRev: Object.fromEntries(Object.entries(d.subChannelMap || {}).map(([k, v]) => [k, num(v?.rev)])) } : {}),
     // Amazon: the same summary for Seller Central and Vendor Central alone, so each sub-view compares with its own part of the previous period
     ...(id === 'amazon' && d.amzSC && d.amzVC ? { scopes: { sc: scopeSummary(d, rows, 'sc'), vc: scopeSummary(d, rows, 'vc') } } : {}),
   }
@@ -251,12 +253,12 @@ function mergeDaily(rows = [], sub) {
 
 // ── Entity table (the table under the headline): D2C sub-channels, Amazon accounts, Offline sub-channels, EBO stores, others categories ──
 // Rows: { key, name, type?, value (gross), net?, prev?, orders?, units?, returnPct? }
-export function entityRows(data, id, { sub } = {}) {
+export function entityRows(data, id, { sub, prevSub = null } = {}) {
   const c = CHANNELS[id], o = data[c.obj] || {}
   if (id === 'shopify') {
     const sm = data.subChannelMap || {}
     const rows = Object.entries(sm).filter(([k]) => !['International', 'Shopify B2B', 'Shopify International', 'Unknown', 'Retail Store'].includes(k)).map(([k, v]) => ({
-      key: k, name: k, value: num(v.rev), net: num(v.netCalc?.netRev), orders: num(v.orders), units: num(v.qty), returnPct: v.netCalc?.totalReturnPct != null ? v.netCalc.totalReturnPct * 100 : null, prev: null }))
+      key: k, name: k, value: num(v.rev), net: num(v.netCalc?.netRev), orders: num(v.orders), units: num(v.qty), returnPct: v.netCalc?.totalReturnPct != null ? v.netCalc.totalReturnPct * 100 : null, prev: prevSub?.[k] > 0 ? prevSub[k] : null }))
     const i = data.international
     if (i?.totals?.rev > 0) rows.push({ key: 'International', name: 'International', value: num(i.totals.rev), net: num(i.netCalc?.netRev), orders: num(i.totals.orders), units: num(i.totals.units), returnPct: null, prev: num(i.prevRev) || null })
     return { title: 'Sub-channels', rows }
