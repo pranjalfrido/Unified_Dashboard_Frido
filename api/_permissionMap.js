@@ -114,6 +114,7 @@ export const FILE_RULES = [
   [ '/return-analysis-data.json',              [ 'overview', SALES ], 'Pre-built /api/return-analysis answers (this month, last month): same keys as the route' ],
   [ '/inward-data.json',                       [ INV ], 'Inventory > Inward' ],
   [ '/logistics-cost-data.json',               [ COST ], 'Cost Analytics cache' ],
+  [ /^\/alloc\/.+\.json$/,                    [ COST ], 'Courier allocation page data (nightly job, public/alloc/*.json incl. accounts/): same people as Cost Analytics and /api/courier-allocation' ],
   [ '/logistics-data.json',                    [ 'overview', 'logistics' ], 'Logistics cache (Overview tile + Performance)' ],
   [ /^\/logistics-data-[a-z-]+\.json$/,        [ 'logistics' ], 'Logistics > Performance forward / reverse / COD / prepaid cuts' ],
   [ '/sales-alloc-data.json',                  [ 'overview', INV ], 'Overview tile, Inventory > Sales & Allocation' ],
