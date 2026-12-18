@@ -202,6 +202,7 @@ export default function InventoryCostTable({ skus, maxHeight = 520, isAdmin = fa
         {err && <div className="iv-note" style={{ padding: 16, color: '#b5483b' }}>Could not load COGS ({err}). Cost values need the COGS table.</div>}
         {!err && !cogs && <div className="iv-note" style={{ padding: 16 }}>Loading COGS…</div>}
         {cogs && (<>
+          <div className="iv-capbody">
           <table className="iv-tbl iv-dtl">
             <colgroup>{[9, 15, 14, 8, 8, 7, 11, 6, 11, 11].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
             <thead><tr>{COLS.map(c => <th key={c.key} className={c.align === 'right' ? 'r' : ''} title={c.label} onClick={() => onSort(c.key)} style={{ cursor: 'pointer' }}>{c.label}{sort.key === c.key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>)}</tr></thead>
@@ -227,6 +228,7 @@ export default function InventoryCostTable({ skus, maxHeight = 520, isAdmin = fa
               <td className="r iv-note">{totals.avgMapped ? `${totals.avgMapped} avg · ` : ''}{totals.missing ? `${totals.missing} missing` : 'all mapped'}</td>
             </tr></tfoot>
           </table>
+          </div>
           {shown < sorted.length && <div style={{ padding: 12, textAlign: 'center' }}><button type="button" className="iv-btn" onClick={() => setShown(n => n + SHOW_STEP)}>Show {Math.min(SHOW_STEP, sorted.length - shown)} more ({(sorted.length - shown).toLocaleString('en-IN')} left)</button></div>}
         </>)}
       </Card>

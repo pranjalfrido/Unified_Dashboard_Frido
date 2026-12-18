@@ -125,6 +125,7 @@ export const IV_CSS = `
 @media (max-width:1439px){.iv-g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* ---- Inventory-only additions (v6) ---- */
+.iv-capbody{max-height:620px;overflow:auto;border:1px solid #e3e9e5;border-radius:12px}.iv-capbody .iv-dtl th{position:sticky;top:0;z-index:2;background:#f6f9f7}.iv-capbody .iv-dtl tfoot td{position:sticky;bottom:0;z-index:2;background:#f6f9f7}
 .iv-dtl{border:0;border-radius:0;overflow:visible;table-layout:fixed;width:100%}
 .iv-dtl th{overflow:hidden;text-overflow:ellipsis}
 .iv-dtl thead th{position:sticky;top:55px;z-index:3;cursor:pointer;user-select:none}

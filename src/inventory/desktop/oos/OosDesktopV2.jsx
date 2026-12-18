@@ -96,6 +96,7 @@ export default function OosDesktopV2({ o }) {
       </div>
 
       <Card title="SKU detail" sub={`${fmtInt(rows.length)} SKUs`}>
+        <div className="iv-capbody">
         <table className="iv-tbl iv-dtl iv-oosdt">
           <colgroup>{COLS.map(c => <col key={c.key} style={{ width: `${(W[c.key] || c.w) / COLS.reduce((a, x) => a + (W[x.key] || x.w), 0) * 100}%` }} />)}</colgroup>
           <thead><tr>{COLS.map(c => (
@@ -107,6 +108,7 @@ export default function OosDesktopV2({ o }) {
           </tbody>
           {rows.length > 0 && <tfoot><tr className="tot">{COLS.map(c => <td key={c.key} className={c.align === 'left' ? '' : 'r'}>{c.key === 'category' ? `Total · ${fmtInt(kpi.skus)}` : c.key === 'daysOos' ? (kpi.avgDays ? `${Math.round(kpi.avgDays)} avg` : '') : c.key === 'asp' ? (kpi.avgAsp == null ? '' : inr(kpi.avgAsp)) : c.key === 'lossToDate' ? fmtRupee(kpi.loss) : c.key === 'dailyLoss' ? fmtRupee(kpi.daily) : null}</td>)}</tr></tfoot>}
         </table>
+        </div>
       </Card>
     </>
   )
