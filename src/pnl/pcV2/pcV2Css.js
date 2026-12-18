@@ -44,7 +44,7 @@ export const PC_V2_CSS = `
 .xc-err{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 .xc-err button{border:1px solid #d6e3db;background:#fff;border-radius:999px;height:34px;padding:0 16px;font:600 13px var(--font);color:#1f5a3d;cursor:pointer}
 .xc-inh{max-width:640px;margin:40px auto;text-align:center}
-.xc-inh h2{margin:0 0 8px;font-size:20px}
+.xc-inh h2{margin:0 0 8px;font-size:20px;font-weight:700}
 .xc-inh .xc-blocks{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:16px;text-align:left}
 .xc-inh .xc-blocks div{border:1px solid #e6ebe8;border-radius:12px;padding:12px 14px;font-size:13px;font-weight:600}
 .xc-inh .xc-blocks span{display:block;font-size:11.5px;font-weight:500;color:#76807b;margin-top:3px}

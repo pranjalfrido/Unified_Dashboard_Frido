@@ -4,7 +4,7 @@ import { SERIES } from '../../shell/seriesPalette.js'
 import { niceTicks } from '../../logistics/costV2/costTicks.js'
 
 // Colours, change chip and popover hook shared by the Customer Support desktop components (kept apart from the components for fast refresh).
-export const GREENS = ['#1f5a3d', '#2f7a55', '#5e9a78', '#a8c9b3', '#c4dccd']
+export const GREENS = ['#1f5a3d', '#2f7a55', '#5e9a78', '#8fb8a0', '#c4dccd']
 export const BAD = '#b5483b', WATCH = '#c9826f'
 // Channel colours: shared series palette, in order (legend order Chat, Inbound, Social, Email).
 export const CH_COL = { Chat: SERIES[0], Inbound: SERIES[1], 'Social media': SERIES[2], Email: SERIES[3] }

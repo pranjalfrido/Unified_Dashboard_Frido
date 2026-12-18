@@ -2,7 +2,7 @@
 // from the forward-shipment kpis (the Logistics page's default Shipment Type is "forward").
 import { logisticsMetrics } from '../overviewMetrics.js'
 
-const OUTCOMES = [['delivered', 'Delivered', '#1f5a3d'], ['in_transit', 'In transit', '#9cc4ad'], ['pickup_pending', 'Pickup pending', '#cfd8d3'], ['rto', 'RTO', '#c0392b'], ['cancelled', 'Cancelled', '#d99a1c'], ['lost_damaged', 'Lost / damaged', '#7a3b8f']]
+const OUTCOMES = [['delivered', 'Delivered', '#1f5a3d'], ['in_transit', 'In transit', '#8fb8a0'], ['pickup_pending', 'Pickup pending', '#c4dccd'], ['rto', 'RTO', '#c0392b'], ['cancelled', 'Cancelled', '#d99a1c'], ['lost_damaged', 'Lost / damaged', '#8f2f24']]
 
 // NDR exactly as the Logistics page's "NDR - Courier-wise Breakdown" Total row: shipments with an NDR (attempted and not delivered on
 // the first attempt) / total shipments; resolved = those NDR shipments later delivered (the page's "→DEL %"). Summed over all rows.

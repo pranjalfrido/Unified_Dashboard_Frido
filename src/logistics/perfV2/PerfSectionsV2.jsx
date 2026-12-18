@@ -31,7 +31,7 @@ const Toggle = ({ opts, value, onChange, label }) => (
 // ───────── TAT buckets ─────────
 // Fixed semantic bucket colours (not the series palette): fastest -> slowest.
 // Fastest % = first bucket's share; slow tail % = last two buckets' share (mockup I). Both from the same bucket counts as the table.
-const BUCKET = ['#1f5a3d', '#a8c9b3', '#d9a25a', '#b5483b']
+const BUCKET = ['#1f5a3d', '#8fb8a0', '#d9a25a', '#b5483b']
 function StkRow({ r, labels, bands, tot }) {
   const p = r.p, fast = p[0], tail = p[2] == null && p[3] == null ? null : (p[2] || 0) + (p[3] || 0)
   return (

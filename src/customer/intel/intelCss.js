@@ -1,6 +1,6 @@
 // Page-scoped CSS for the new Customer desktop layout (Intelligence and Support). Every class is prefixed xu-.
 export const XU_CSS = `
-.xu-root{--g:#1f5a3d;--g2:#2f7a55;--g3:#5e9a78;--g4:#a8c9b3;--g5:#c4dccd;--bad:#b5483b;--watch:#c9826f;--mu:#76807b;--ln:#e3e9e5;--tx:#18221d;font-variant-numeric:tabular-nums;color:var(--tx);font-size:13px}
+.xu-root{--g:#1f5a3d;--g2:#2f7a55;--g3:#5e9a78;--g4:#8fb8a0;--g5:#c4dccd;--bad:#b5483b;--watch:#c9826f;--mu:#76807b;--ln:#e3e9e5;--tx:#18221d;font-variant-numeric:tabular-nums;color:var(--tx);font-size:13px}
 .xu-root *{box-sizing:border-box}
 .xu-pillbar{display:flex;align-items:center;gap:8px;box-sizing:content-box;height:40px;padding:8px var(--gut,24px) 0;background:#eef2f0;box-shadow:inset 0 -1px 0 var(--ln);position:sticky;top:0;z-index:5}
 .xu-pills{display:flex;gap:8px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}.xu-pills::-webkit-scrollbar{display:none}

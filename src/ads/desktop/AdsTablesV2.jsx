@@ -80,7 +80,7 @@ export function ChannelsTable({ title, subtitle, rows, total, kind, onOpen, note
               const isOpen = open === r.id
               const note = rowNotes[r.id] ?? r.note ?? r.sub
               const nameCell = (
-                <td className="l"><div className="nm"><span className="chk" style={{ opacity: zero ? 0.5 : 1 }}><i className="av2-dot" style={{ background: chColor(r.id) }} />{logos[r.id] ? <img src={logos[r.id]} alt="" className="lgi" /> : <span className="lg lgn">{r.label.slice(0, 1)}</span>}</span><div><b style={zero ? { color: '#76807b' } : undefined}>{r.label}</b>{note && <div className="mu sm">{note}</div>}</div></div></td>
+                <td className="l"><div className="nm"><span className="chk" style={{ opacity: zero ? 0.5 : 1 }}><i className="av2-dot" style={{ background: chColor(r.id) }} />{logos[r.id] ? <img src={logos[r.id]} alt="" className="lgi" /> : null}</span><div><b style={zero ? { color: '#76807b' } : undefined}>{r.label}</b>{note && <div className="mu sm">{note}</div>}</div></div></td>
               )
               if (zero) {
                 return (

@@ -348,7 +348,7 @@ function Losing({ data, payment, setPayment }) {
   )
 }
 
-const BUCKET_COLORS = ['#0e3f34', '#1f6f5c', '#2bb3a3', '#7dd4bf', '#c4e8de']
+const BUCKET_COLORS = ['#1f5a3d', '#2f7a55', '#5e9a78', '#8fb8a0', '#c4dccd']
 function Cancels({ rows }) {
   const [subs, setSubs] = useState([])
   const [open, setOpen] = useState(false)

@@ -1,5 +1,5 @@
 // Customer Support, new desktop layout. Page-scoped classes: xu- (the headline card and tiles reuse xc- / xg- from PC_V2_CSS / PERF_CSS).
-// Green only: #1f5a3d, #2f7a55, #5e9a78, #a8c9b3, #c4dccd; red #b5483b for bad; muted red #c9826f for "watch".
+// Green only: #1f5a3d, #2f7a55, #5e9a78, #8fb8a0, #c4dccd; red #b5483b for bad; muted red #c9826f for "watch".
 export const SUPPORT_V2_CSS = `
 .xu-body{scroll-behavior:smooth}
 .xu-body .xu-card,.xu-body [id^="cs-"]{scroll-margin-top:16px}

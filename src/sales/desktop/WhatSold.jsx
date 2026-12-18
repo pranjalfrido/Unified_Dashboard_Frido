@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { SERIES } from '../../shell/seriesPalette.js'
 import { fmt } from '../../overview/desktop/money.js'
 import { fmtDateRangeHuman } from '../../responsive/format.js'
 import { categoryMix, bestSellers } from './overallV2Data.js'
@@ -6,7 +7,7 @@ import { Delta, Seg } from './ui.jsx'
 import { useNeedPrevDetail } from './useNeedPrevDetail.js'
 import SectionHeading from '../../shell/SectionHeading.jsx'
 
-const SHADES = ['#1f5a3d', '#2f7a55', '#5f8f75', '#7fae95', '#9cc4ad', '#b9d6c5', '#cfe3d7', '#e0ede5']
+const SHADES = SERIES
 const CSS = `
 .ws{display:flex;flex-direction:column}.ws .stk{display:grid;flex:1}.ws .pane{grid-area:1/1;min-width:0;display:flex;flex-direction:column}.ws .pane.off{visibility:hidden;pointer-events:none}
 .ws .pane>table{flex:1;height:100%;table-layout:fixed;width:100%}

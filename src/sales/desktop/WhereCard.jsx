@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { SERIES } from '../../shell/seriesPalette.js'
 import { fmt, fmtN } from '../../overview/desktop/money.js'
 import { stateRows as ovStateRows } from '../../overview/desktop/productsStatesData.js'
 import { STATE_TILES, stateTileValues, regionBar, tierRowsV2, cityItems, titleCase } from './overallV2Data.js'
@@ -6,7 +7,7 @@ import { Delta, Modal, Seg } from './ui.jsx'
 import { useNeedPrevDetail } from './useNeedPrevDetail.js'
 import SectionHeading from '../../shell/SectionHeading.jsx'
 
-const SHADES = ['#1f5a3d', '#3d7a58', '#5f8f75', '#9cc4ad', '#c3dccd', '#dfeae4']
+const SHADES = SERIES
 const CSS = `
 .wh .stk{display:grid}.wh .pane{grid-area:1/1;min-width:0}.wh .pane.off{visibility:hidden;pointer-events:none}
 .wh .cols{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:28px;align-items:start}

@@ -5,7 +5,7 @@ import { barWidth } from '../../shell/seriesPalette.js'
 import { chColor, money, moneyAx, dayLabel, useWidth } from './adsFmt.js'
 
 // Bars (spend / revenue) or a line with dots (ROAS) for one metric; the previous period is a dashed line (spend only).
-export function MetricChart({ points, hi, lo, metric, fmtValue, height = 250, pendingNote = null }) {
+export function MetricChart({ points, lo, metric, fmtValue, height = 250, pendingNote = null }) {
   const [ref, W] = useWidth()
   const [hov, setHov] = useState(null)
   const padL = 62, padR = 10, padT = 14, padB = 26
@@ -36,7 +36,7 @@ export function MetricChart({ points, hi, lo, metric, fmtValue, height = 250, pe
           {!isLine && points.map((p, i) => {
             if (p.value == null) return null
             const h = Math.max((p.value / max) * ih, p.value > 0 ? 1 : 0)
-            const shade = p.value === hi ? '#16452f' : p.value === lo && points.length > 2 ? '#6f9d83' : '#1f5a3d'
+            const shade = p.value === lo && points.length > 2 ? '#5e9a78' : '#1f5a3d'
             return <rect key={p.key} x={x(i) - bw / 2} y={padT + ih - h} width={bw} height={h} rx="3" fill={shade} opacity={hov == null || hov === i ? 1 : 0.55} />
           })}
           {isLine && <path d={path(linePts.filter(Boolean))} fill="none" stroke="#1f5a3d" strokeWidth="2" />}
@@ -89,7 +89,7 @@ export function StackedDaily({ rows, series, mode = 'abs', height = 250 }) {
                   const val = mode === 'share' ? v / tot * 100 : v
                   const y0 = y(acc + val), h = y(acc) - y0
                   acc += val
-                  return h > 0.3 ? <rect key={s.key} x={padL + band * i + (band - bw) / 2} y={y0} width={bw} height={h} fill={chColor(s.key)} /> : null
+                  return h > 0.3 ? <rect key={s.key} x={padL + band * i + (band - bw) / 2} y={y0} width={bw} height={h} fill={series.length === 1 ? '#1f5a3d' : chColor(s.key)} /> : null
                 })}
                 {series.some(s => r.pending?.[s.key]) && <text x={padL + band * i + band / 2} y={padT + ih + 0} textAnchor="middle" fontSize="11" fill="#b8862b" dy="-2">◌</text>}
               </g>
@@ -125,7 +125,7 @@ export function MonthlyColumns({ months, series, cells, totals, projectedTotal, 
     <div ref={ref} style={{ width: '100%' }}>
       {W > 0 && (
         <svg width={W} height={H} role="img" aria-label="Last 6 months" style={{ display: 'block', overflow: 'visible' }}>
-          <defs><pattern id="av2hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#e3efe8" /><rect width="3" height="7" fill="#a9cbb7" /></pattern></defs>
+          <defs><pattern id="av2hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#c4dccd" /><rect width="3" height="7" fill="#8fb8a0" /></pattern></defs>
           {ticks.map(t => <g key={t}><line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="#e6ebe8" /><text x={padL - 8} y={y(t) + 3.5} textAnchor="end" fontSize="10.5" fill="#76807b">{isRatio ? `${t}x` : moneyAx(t)}</text></g>)}
           {months.map((m, i) => {
             const cx = padL + band * i + band / 2
@@ -139,10 +139,10 @@ export function MonthlyColumns({ months, series, cells, totals, projectedTotal, 
                   if (isRatio) return null
                   const y0 = y(acc + v), h = y(acc) - y0
                   acc += v
-                  return h > 0.3 ? <rect key={s.key} x={cx - bw / 2} y={y0} width={bw} height={h} fill={chColor(s.key)} /> : null
+                  return h > 0.3 ? <rect key={s.key} x={cx - bw / 2} y={y0} width={bw} height={h} fill={series.length === 1 ? '#1f5a3d' : chColor(s.key)} /> : null
                 })}
                 {isRatio && total > 0 && <rect x={cx - bw / 2} y={y(total)} width={bw} height={y(0) - y(total)} rx="3" fill="#1f5a3d" />}
-                {last && projectedTotal > total && <rect x={cx - bw / 2} y={y(projectedTotal)} width={bw} height={y(total) - y(projectedTotal)} fill="url(#av2hatch)" stroke="#a9cbb7" strokeWidth="1" />}
+                {last && projectedTotal > total && <rect x={cx - bw / 2} y={y(projectedTotal)} width={bw} height={y(total) - y(projectedTotal)} fill="url(#av2hatch)" stroke="#8fb8a0" strokeWidth="1" />}
                 {last && projectedTotal > total && !isRatio && y(0) - y(total) > 26 && <text x={cx} y={y(total) + 17} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#fff">{fmtValue(total)}</text>}
                 <text x={cx} y={y(last && projectedTotal > total ? projectedTotal : total) - 7} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#18221d">{fmtValue(last && projectedTotal > total ? projectedTotal : total)}{last && projectedTotal > total ? ' projected' : ''}</text>
                 <text x={cx} y={H - 8} textAnchor="middle" fontSize="10.5" fill="#76807b">{labels[m.key] || m.label}</text>

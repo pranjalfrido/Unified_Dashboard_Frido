@@ -76,11 +76,12 @@ export default function PnLChannelTabV2(p) {
   const selectProduct = key => { setActiveRule(null); setHighlightKey(key); tableRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
   const pickRule = id => { setHighlightKey(null); setActiveRule(id); tableRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
 
+  const showBanner = !!cogs?.failed
   const h = {
-    label: 'Gross revenue · incl. GST', tip: 'Total sales value including GST, before returns.', gross, grossChange: pctChange(gross, prevGross), grossNeutral: false, estDays: estimatedDays, estTip: `The last ${estimatedDays} day${estimatedDays === 1 ? ' is' : 's are'} 7-day rolling estimates (the report has not arrived yet), so the change vs the previous period is not like-for-like. It is shown in grey, not as ▲/▼.`,
+    label: 'Gross revenue · incl. GST', tip: `Total sales value including GST, before returns.${marginInfo && !inProgress ? ` ${marginInfo}` : ''}`, gross, grossChange: pctChange(gross, prevGross), grossNeutral: false, estDays: estimatedDays, estTip: `The last ${estimatedDays} day${estimatedDays === 1 ? ' is' : 's are'} 7-day rolling estimates (the report has not arrived yet), so the change vs the previous period is not like-for-like. It is shown in grey, not as ▲/▼.`,
     ctx: `${fmtN(units)} units${orders > 0 ? ` · ${fmtN(orders)} orders` : ''} · ${curLabel}${note ? ` · ${note}` : ''}`,
     room, roomNote: null, kpis,
-    chart: { rows: chartRows, curLabel, prevLabel }, banner: actualNet != null ? `Net revenue includes ${fmt(net - actualNet)} estimated (${estimatedDays} day${estimatedDays === 1 ? '' : 's'}, no product detail). Margins are on actual net.` : null,
+    chart: { rows: chartRows, curLabel, prevLabel }, banner: [showBanner ? 'Cost sheet couldn’t be loaded: COGS and margins are estimates from ASP. Refresh to retry.' : null, actualNet != null ? `Net revenue includes ${fmt(net - actualNet)} estimated (${estimatedDays} day${estimatedDays === 1 ? '' : 's'}, no product detail). Margins are on actual net.` : null].filter(Boolean).join(' ') || null,
   }
   const m = {
     tab, title, note, fvRows, margin, activeRule, setActiveRule: id => { setHighlightKey(null); setActiveRule(id) }, onPickRule: pickRule, highlightKey, tableRef, pendingPrev, prevLabel, prevReady,
@@ -88,7 +89,6 @@ export default function PnLChannelTabV2(p) {
     flags: { showMarketing, spendAllocated, returnsNotCaptured, creditNotes: creditNotesStep, hasReturnBreakdown },
     src: { subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate, includeUnmatched, headerInfo: marginInfo },
   }
-  const showBanner = cogs.failed
   const slug = String(title).toLowerCase().replace(/[^a-z0-9]+/g, '_')
   const watchRows = () => {
     const rows = []
@@ -128,10 +128,8 @@ export default function PnLChannelTabV2(p) {
     <div className="sv2 pv2" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <style>{SV2_CSS}{NOTE_CSS}</style>
       {inProgress && <div role="note" className="pv2-note"><b>In progress</b> {inProgress}</div>}
-      {showBanner && <div role="alert" className="pv2-note pv2-warn">Cost sheet couldn’t be loaded: COGS, margins and flags use an estimate from ASP (40% / 50%). Refresh to retry.</div>}
       <PnLHeadlineV2 h={h} />
       <PnLBridgeV2 steps={steps} prevLabel={prevLabel} estDays={estimatedDays} />
-      {marginInfo && !inProgress && <div role="note" className="pv2-note">{marginInfo}</div>}
       {margin && !inProgress && <WatchlistV2 m={{ ...m, flags: { returnsNotCaptured } }} />}
       {margin && !inProgress && <MatrixFixesV2 m={m} />}
       <ProductTableV2 key={tab} m={m} rowsRef={productRowsRef} />

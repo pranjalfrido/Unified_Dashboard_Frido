@@ -5,7 +5,7 @@ import InfoPopover from '../../../responsive/InfoPopover.jsx'
 import { SERIES as PALETTE, BAR_MAX, kGap } from '../../../shell/seriesPalette.js'
 const chg = (cur, prev) => (prev ? (cur - prev) / Math.abs(prev) * 100 : null)
 
-export const G = { g: '#1f5a3d', g2: '#2f7a55', g3: '#5e9a78', g4: '#a8c9b3', g5: '#c4dccd', bad: '#b5483b', watch: '#c9826f', l2: PALETTE[2] }
+export const G = { g: '#1f5a3d', g2: '#2f7a55', g3: '#5e9a78', g4: '#8fb8a0', g5: '#c4dccd', bad: '#b5483b', watch: '#c9826f', l2: PALETTE[2] }
 export const SERIES = [G.g, G.g2, G.g3, G.g4, G.g5]
 
 // `**x**` → <b>x</b>

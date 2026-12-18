@@ -14,7 +14,7 @@ import {
 } from './allocInsightRules.js'
 
 const TABS = [['overview', 'Overview'], ['rules', 'Rule proposals'], ['pincodes', 'Pincodes'], ['standards', 'Standards & cost']]
-const MIX_COL = ['#1f5a3d', '#2f7a55', '#5e9a78', '#7fae91', '#a8c9b3', '#c4dccd', '#dfe9e3']
+const MIX_COL = ['#1f5a3d', '#2f7a55', '#5e9a78', '#8fb8a0', '#8fb8a0', '#c4dccd', '#c4dccd']
 const VIEW_KEY = 'ca.view'
 function readView() { try { return JSON.parse(sessionStorage.getItem(VIEW_KEY) || '{}') } catch { return {} } }
 const NO_FILTERS = { wh: '', pay: '', zone: '', band: '', acct: '', sure: '' }

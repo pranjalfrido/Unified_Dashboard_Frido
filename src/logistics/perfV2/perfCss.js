@@ -28,7 +28,7 @@ export const PERF_CSS = `
 .xg-card,.xg-tcard{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--card-pad,20px 22px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0;display:flex;flex-direction:column}
 .xg-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
 .xg-ch{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:40px}
-.xg-ch h3{margin:0;font-size:15.5px;letter-spacing:-.01em;display:inline}.xg-ch span{font-size:12px;color:#76807b;margin-left:8px}
+.xg-ch h3{margin:0;font-size:15.5px;font-weight:700;letter-spacing:-.01em;display:inline}.xg-ch span{font-size:12px;color:#76807b;margin-left:8px}
 .xg-ch .xg-seg+*,.xg-hint{margin:0}.xg-hint{font-size:11.5px;color:#76807b;white-space:nowrap}
 .xg-call{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:12.5px;color:#2b3631;line-height:1.5;min-height:40px;margin:6px 0 10px;align-content:flex-start}
 .xg-call i{font-style:normal;font-weight:700;margin-right:7px}.xg-call i.bad{color:#b5483b}.xg-call i.good{color:#1f5a3d}.xg-call i.watch{color:#5d6762}
@@ -71,7 +71,7 @@ export const PERF_CSS = `
 .xg-stcard .xg-insight .xg-il:last-child:nth-child(even){grid-column:1/-1}
 @media (max-width:1199px){.xg-stcard .xg-insight{grid-template-columns:minmax(0,1fr)}}
 .xg-stcard{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--card-pad,20px 24px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)}
-.xg-stcard h3{margin:0 0 12px;font-size:16px}.xg-stcard h3 span{font-size:12px;color:#76807b;font-weight:500;margin-left:8px}
+.xg-stcard h3{margin:0 0 12px;font-size:15.5px;font-weight:700;letter-spacing:-.01em}.xg-stcard h3 span{font-size:12px;color:#76807b;font-weight:500;margin-left:8px}
 .xg-body .xg-insight b,.xg-stcard b{font-weight:700}
 /* today's sections, restyled */
 .xg-body .lsec{margin:14px 2px 0!important;gap:8px!important}.xg-body .lsec>div{display:none}

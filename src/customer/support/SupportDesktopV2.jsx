@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
-import InfoStrip from '../../responsive/InfoStrip.jsx'
 import { PNL_V2_CSS } from '../../pnl/desktop/PnLFrameV2.jsx'
 import { PC_V2_CSS } from '../../pnl/pcV2/pcV2Css.js'
 import { PERF_CSS } from '../../logistics/perfV2/perfCss.js'
-import { PCT_DEFAULT, periodLabel, SUPPORT_LOAD_NOTE } from '../supportModel.js'
+import { PCT_DEFAULT, periodLabel } from '../supportModel.js'
 import { makeDedupe } from '../supportInsightRules.js'
 import { SUPPORT_V2_CSS } from './supportV2Css.js'
 import { Seg } from './SupportBits.jsx'
@@ -145,7 +144,6 @@ export default function SupportDesktopV2(p) {
         {!data && loading && <div className="xu-sk" aria-busy="true" style={{ height: 320 }} />}
         {data && latest && (
           <div className={loading ? 'xu-load' : ''} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {dayLoading && <InfoStrip icon="◔" text={SUPPORT_LOAD_NOTE} detail="The support table rebuilds at 11:00 IST; until then yesterday's numbers are partial, so their changes are shown in grey." />}
             <div id="cs-top" style={{ scrollMarginTop: 8 }}><SupportHeadV2 model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading} /></div>
             <StandsCard lines={lines.stands} sub={standsSub} />
             <WatchCard watch={watch} onRule={goRule} />

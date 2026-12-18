@@ -45,7 +45,7 @@ export default function EntityTable({ title, rows, hasType: wantType = false, re
                 const st = status ? status(r.returnPct) : null
                 return (
                   <tr key={r.key} className={r.muted ? 'um' : undefined}>
-                    <td title={r.name}><span className="nm"><span className="ph">{(r.name || '?').slice(0, 2).toUpperCase()}</span><b>{r.name}</b></span></td>
+                    <td title={r.name}><span className="nm"><i className="dt" aria-hidden="true" /><b>{r.name}</b></span></td>
                     {hasType && <td className="ty">{r.type}</td>}
                     <td className="r"><b>{fmt(val(r))}</b></td>
                     <td><span className="sh"><span className="b"><i style={{ width: `${Math.min(100, share)}%` }} /></span><span>{share.toFixed(1)}%</span></span></td>

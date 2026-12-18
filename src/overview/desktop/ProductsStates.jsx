@@ -9,7 +9,7 @@ import { todayIST } from './salesTrendData.js'
 import SectionHeading from '../../shell/SectionHeading.jsx'
 
 const TOP_STATES = 9 // the region bar takes one row's worth of height
-const REGION_COLOR = { west: '#1f5a3d', south: '#2f7a55', north: '#5e9a78', east: '#a8c9b3', none: '#e3e8e5' }
+const REGION_COLOR = { west: '#1f5a3d', south: '#2f7a55', north: '#5e9a78', east: '#8fb8a0', none: '#e3e8e5' }
 
 const CSS = `
 .ps2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:stretch;margin:0 0 16px}

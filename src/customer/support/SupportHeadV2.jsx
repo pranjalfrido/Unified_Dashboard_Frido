@@ -78,7 +78,7 @@ export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, tren
     <section className="xc-card" aria-label="Headline">
       <div className="xc-hero">
         <div role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => setChart('chan')} onKeyDown={e => { if (e.key === 'Enter') setChart('chan') }} aria-pressed={sel('chan')}>
-          <div className="xc-eye">Interactions<span onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}><InfoPopover text="Freshdesk tickets with association Parent or blank (CC-sheet definition), spam included. Higher than the WBR “Tickets created”, which applies exclusions." label="About interactions" /></span></div>
+          <div className="xc-eye">Interactions<span onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}><InfoPopover text="Freshdesk tickets with association Parent or blank (CC-sheet definition), spam included. Higher than the WBR “Tickets created”, which applies exclusions. Yesterday's support data loads at 11:00 IST: the support table rebuilds then, so until it does yesterday's numbers are partial and their changes are shown in grey." label="About interactions" /></span></div>
           <div className="xc-big">{head.value}{head.chip && <span className={`xc-chip ${head.chip.tone}`} style={{ fontSize: 13 }} title={head.chipTitle}>{head.chip.text}</span>}</div>
           <div className="xc-ctx">{periodLabel(grain, latest.key)}{prev ? ` vs ${prevLbl} (${int(prevInter)})` : ''} · parent + blank tickets, spam included</div>
           {spark.filter(x => x != null).length > 1 && <div className="xu-hsp"><Spark values={spark} /><span>interactions per {unitWord} · last {spark.length}</span></div>}

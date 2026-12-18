@@ -5,7 +5,7 @@ import InfoPopover from '../../responsive/InfoPopover.jsx'
 import { chg } from './intelModel.js'
 import { SERIES as PALETTE, BAR_MAX, kGap } from '../../shell/seriesPalette.js'
 
-export const G = { g: '#1f5a3d', g2: '#2f7a55', g3: '#5e9a78', g4: '#a8c9b3', g5: '#c4dccd', bad: '#b5483b', watch: '#c9826f', l2: PALETTE[2] }   // l2 = second series (line over bars), palette order
+export const G = { g: '#1f5a3d', g2: '#2f7a55', g3: '#5e9a78', g4: '#8fb8a0', g5: '#c4dccd', bad: '#b5483b', watch: '#c9826f', l2: PALETTE[2] }   // l2 = second series (line over bars), palette order
 export const SERIES = [G.g, G.g2, G.g3, G.g4, G.g5]
 
 // `**x**` → <b>x</b>

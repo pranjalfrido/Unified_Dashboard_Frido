@@ -95,7 +95,7 @@ function WarehouseCards({ locations, filters }) {
                 <div className="h"><span>{l.location}</span><span className="iv-st" title={l.stockStatus}><i className="iv-dot" style={{ background: statusColor(l.stockStatus) }} /><span className="t">{l.stockStatus}</span></span></div>
                 <div className="u" title={`${fmtInt(l.totalInvt)} units`}>{fmtUnitsShort(l.totalInvt)} <span className="iv-note">units</span></div>
                 <div className="r"><span>DOI</span><b className={l.doi != null && l.doi > 90 ? 'red' : ''}>{l.doi == null ? '–' : `${fmtInt(l.doi)} d`}</b></div>
-                <div className="iv-bar2" title={`RTD ${fmtInt(l.rtdInvt)} · RAW ${fmtInt(l.rawInvt)}`}><i style={{ width: `${rtd}%`, background: '#1f5a3d' }} /><i style={{ width: `${100 - rtd}%`, background: '#a8c9b3' }} /></div>
+                <div className="iv-bar2" title={`RTD ${fmtInt(l.rtdInvt)} · RAW ${fmtInt(l.rawInvt)}`}><i style={{ width: `${rtd}%`, background: '#1f5a3d' }} /><i style={{ width: `${100 - rtd}%`, background: '#8fb8a0' }} /></div>
                 <div className="r"><span>RTD {fmtUnitsShort(l.rtdInvt)}</span><span>RAW {fmtUnitsShort(l.rawInvt)}</span></div>
                 <div className="r"><span>Avg sale</span><b>{fmtInt(l.avgSale)}/d</b></div>
                 <div className="r"><span>Allocation</span><b className={`iv-ar ${allocClass(al)}`}>{al == null ? '–' : `${Math.round(al)}%`}</b></div>

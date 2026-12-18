@@ -1,6 +1,7 @@
 import { unit, total, pctTxt, fmtQty, fmtDate } from './productCostFmt.js'
 import { aspInfo } from './productCostViews.js'
 import { Tag } from './pcParts.jsx'
+import { isDesktopNL } from '../shell/seriesPalette.js'
 
 // Product Cost Analysis: constants shared by the sub-tabs (tabs, quick filters, gap list columns, page info text).
 export const PREVIEW_INFO = 'Preview only: the P&L still uses the current COGS ledger (product_cogs_monthly); nothing here changes it. Purchase dates are shifted +1 day to undo the uploader\'s one-day-early save. Overall blends domestic and import per SKU per month: (domestic ₹ + import landed ₹) ÷ total qty; a SKU bought from one source uses that source. Import landed cost includes forwarder Journals (CHA / Freight). Direct expense band % is applied on goods + packaging.'
@@ -12,8 +13,8 @@ export const PC_TABS = [['overall', 'Overall'], ['domestic', 'Domestic'], ['impo
 export const TK = {
   bg: '#f4f2ed', card: '#fff', border: 'rgba(31,90,61,.08)', line: '#eeebe4', line2: '#d5dbd7', head: '#faf9f6',
   ink: '#1c2420', ink2: '#3d4642', muted: '#5f6b65', faint: '#7b847f', slash: '#9aa29e',
-  green: '#1f5a3d', green2: '#4f8a68', green3: '#9cc4ad', green4: '#c9dccf', greenBg: '#e3efe8', navBg: '#e6efe9',
-  beige: '#e3e0d8', gold: '#d9b45a', chip: '#eef1ef',
+  green: '#1f5a3d', get green2() { return isDesktopNL() ? '#2f7a55' : '#4f8a68' }, get green3() { return isDesktopNL() ? '#5e9a78' : '#9cc4ad' }, get green4() { return isDesktopNL() ? '#8fb8a0' : '#c9dccf' }, greenBg: '#e3efe8', navBg: '#e6efe9',
+  get beige() { return isDesktopNL() ? '#6b7c86' : '#e3e0d8' }, get gold() { return isDesktopNL() ? '#c4dccd' : '#d9b45a' }, chip: '#eef1ef',
   red: '#c0392b', redBg: '#fbeae8', good: '#1f8a4c', goodBg: '#e6f3eb', amber: '#b7791f', amberBg: '#fbf3dc', amberInk: '#7a5a12',
   text: "Inter, system-ui, sans-serif", display: "'Plus Jakarta Sans', Inter, sans-serif",
 }

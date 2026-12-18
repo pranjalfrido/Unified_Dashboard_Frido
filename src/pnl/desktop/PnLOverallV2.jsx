@@ -71,7 +71,7 @@ export default function PnLOverallV2({ model }) {
   const spendEntries = entries.filter(e => !e.allocated && e.kpi?.spend != null && e.kpi.spend > 0)
   const adSpend = spendEntries.reduce((s, e) => s + e.kpi.spend, 0)
   const h = {
-    label: 'Gross revenue · all channels · incl. GST', tip: 'Total sales value including GST across every channel, before returns.', gross, grossChange: pctChange(gross, prevGrossAll), grossNeutral: false,
+    label: 'Gross revenue · all channels · incl. GST', tip: 'Total sales value including GST across every channel, before returns. COGS, margins and marketing aren’t complete for every channel yet, so a channel without them shows — and is left out of the margin totals. Revenue and units are final.', gross, grossChange: pctChange(gross, prevGrossAll), grossNeutral: false,
     ctx: `${fmtN(units)} units · ${fmtN(orders)} orders · ${curLabel}`,
     room, roomNote: room.mode === 'ads' && room.channels?.length ? `ROAS and breakeven are over ${room.channels.join(', ')} (the channels with real ad spend).` : null,
     kpis: [
@@ -82,7 +82,7 @@ export default function PnLOverallV2({ model }) {
       { key: 'roas', label: 'ROAS', tip: 'Gross revenue ex GST ÷ ad spend over the channels with real ad spend.', value: loadingCogs ? '…' : room.mode === 'ads' ? `${room.roas.toFixed(2)}x` : null, na: !loadingCogs && room.mode !== 'ads', change: null, unit: '%', sub: '' },
       { key: 'cm2', label: 'CM2', tip: `Over the ${tot.cm2.n} channels that have CM2 (incl. EBO’s allocated marketing).`, value: M(f1(tot.cm2.pct)), na: !loadingCogs && tot.cm2.value == null, change: null, unit: 'pt', sub: tot.cm2.value != null ? fmt(tot.cm2.value) : '', est: !!cogs?.failed },
     ],
-    chart: { rows: chartRows, curLabel, prevLabel }, banner: null,
+    chart: { rows: chartRows, curLabel, prevLabel }, banner: cogs?.failed ? 'Cost sheet couldn’t be loaded: COGS and margins are estimates from ASP. Refresh to retry.' : null,
   }
   const steps = useMemo(() => bridgeBars(bridgeSteps({ gross, returnRev: null, net, kpi: { gm: tot.gm.value, gmPct: tot.gm.pct, cm1: tot.cm1.value, cm1Pct: tot.cm1.pct, cm2: tot.cm2.value, cm2Pct: tot.cm2.pct, spend: adSpend || null, spendPct: net > 0 && adSpend ? adSpend / net * 100 : null }, prev: null, prevGross: prevGrossAll, flags: { returnsNotCaptured: true, showMarketing: false } })), [gross, net, tot, adSpend, prevGrossAll])
   const maxProfit = Math.max(1, ...withCost.map(e => Math.abs(mode === 'profit' ? (e.kpi.cm2 ?? e.kpi.cm1) : e.gross)))
@@ -92,8 +92,6 @@ export default function PnLOverallV2({ model }) {
   return (
     <div className="sv2 pv2 pvo" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <style>{SV2_CSS}{CSS}</style>
-      <div className="note" role="note"><b>Partial</b><span>COGS, margins and marketing aren’t complete for every channel yet, so a channel without them shows — and is left out of the margin totals. Revenue and units are final.</span></div>
-      {cogs?.failed && <div role="alert" className="note"><b>Estimate</b><span>Cost sheet couldn’t be loaded: COGS, margins and flags use an estimate from ASP (40% / 50%). Refresh to retry.</span></div>}
       {estimatedNote && <div className="note" role="note"><span>{estimatedNote}</span></div>}
       <PnLHeadlineV2 h={h} />
       <PnLBridgeV2 steps={steps} prevLabel={prevLabel} />

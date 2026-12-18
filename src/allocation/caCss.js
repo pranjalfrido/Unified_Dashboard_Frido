@@ -1,7 +1,7 @@
 // Courier allocation desktop page: page-scoped CSS. Rules copied from the v2 mockup
 // (docs/responsive/mockups/courier_alloc_desktop_mockup.html) and prefixed with .ca-root so nothing leaks to other pages.
 export const CA_CSS = `
-.ca-root{--bg:#eef2f0;--card:#fff;--ln:#e6ebe8;--ln2:#f0f3f1;--tx:#18221d;--mu:#76807b;--g:#1f5a3d;--gl:#e6f0ea;--up:#1f8a4c;--dn:#c0392b;--am:#b7791f;font-family:"Inter Variable",Inter,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--tx);font-size:13px;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;min-height:100%}
+.ca-root{--bg:#eef2f0;--card:#fff;--ln:#e6ebe8;--ln2:#f0f3f1;--tx:#18221d;--mu:#76807b;--g:#1f5a3d;--gl:#e6f0ea;--up:#1f8a4c;--dn:#c0392b;--am:#b7791f;font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);font-size:13px;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;min-height:100%}
 .ca-root *,.ca-root *::before,.ca-root *::after{box-sizing:border-box}
 .ca-root h1,.ca-root h2,.ca-root h3,.ca-root p,.ca-root ul{margin:0;padding:0}
 .ca-root ul{list-style:none}
@@ -278,7 +278,7 @@ export const CA_CSS = `
 .ca-root .ca-tb{position:relative;height:12px;border-radius:6px;background:#eef2ef}
 .ca-root .ca-tb i{position:absolute;top:0;height:100%;border-radius:6px}
 .ca-root .ca-tb i.now{left:0;background:#1f5a3d}
-.ca-root .ca-tb i.new{background:#a8c9b3;border-radius:0 6px 6px 0}
+.ca-root .ca-tb i.new{background:#8fb8a0;border-radius:0 6px 6px 0}
 .ca-root .ca-tb u{position:absolute;top:-4px;width:2px;height:20px;background:#5d6762;text-decoration:none}
 .ca-root .ca-tb u em{position:absolute;top:22px;left:-20px;white-space:nowrap;font-style:normal;font-size:10.5px;color:#5d6762}
 @media (max-width:1279px){

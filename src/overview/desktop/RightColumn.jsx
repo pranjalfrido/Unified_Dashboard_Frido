@@ -36,7 +36,7 @@ const CSS = `
 .rc-cap{display:none;font-size:12.5px;color:#5d6762;line-height:1.5;margin:0}
 .rc-warn{font-size:11.5px;color:#b7791f;margin-top:8px}
 `
-const PART_COLOR = { net: '#1f5a3d', gst: '#8fb9a2', cancel: '#d9a441', rto: '#c0392b', cir: '#e29b91' }
+const PART_COLOR = { net: '#1f5a3d', gst: '#8fb8a0', cancel: '#d9a441', rto: '#c0392b', cir: '#e29b91' }
 const DEFS = {
   gst: null,
   rto: 'Return to origin: revenue of shipments that came back to the warehouse undelivered, plus revenue of returned orders (the RTO + returns figure used across the Overview).',

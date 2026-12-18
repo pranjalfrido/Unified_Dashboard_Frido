@@ -4478,7 +4478,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       index and the hover reads "1" instead of "Apr 2026". */}
                   <XAxis dataKey="month" hide />
                   <Tooltip content={<ChartTooltip formatter={v => fmt(v)} />} />
-                  <Area type="monotone" dataKey="total" name="Total" stroke={C.acm}
+                  <Area type="monotone" dataKey="total" name="Total" stroke={(v2on ? SERIES[0] : C.acm)}
                     strokeWidth={2} fill="url(#ovHero)" />
                 </AreaChart>
               </ResponsiveContainer>
@@ -4598,7 +4598,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       <div style={{ background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, padding: '9px 11px', boxShadow: '0 6px 20px rgba(0,0,0,.12)', minWidth: 160 }}>
                         <div style={{ fontSize: 11.5, fontWeight: 700, color: C.t1, marginBottom: 7 }}>{label}</div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, fontSize: 12, fontWeight: 700, color: C.t1, marginBottom: 5, borderBottom: `1px solid ${C.border2}`, paddingBottom: 5 }}>
-                          <span><span style={{ color: C.acm, fontWeight: 700 }}>■</span> Total</span>
+                          <span><span style={{ color: (v2on ? TOTAL_NEUTRAL : C.acm), fontWeight: 700 }}>■</span> Total</span>
                           <span>{fmt(r.total)}</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, fontSize: 11, color: C.t2, marginBottom: 3 }}>
@@ -5097,9 +5097,9 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 <Bar yAxisId="spend" dataKey="billed" name="Total freight spend"
                   fill={v2on ? TOTAL_NEUTRAL : 'url(#ftlTrendBar)'} radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 64} />
                 <Line yAxisId="unit" type="monotone" dataKey="perTrip" name="Cost / trip"
-                  stroke={C.acm} strokeWidth={2.5}
-                  dot={{ r: 3.5, fill: C.acm, stroke: VIZ.surface, strokeWidth: 2 }}
-                  activeDot={{ r: 6, fill: C.acm, stroke: VIZ.surface, strokeWidth: 2 }} />
+                  stroke={(v2on ? SERIES[0] : C.acm)} strokeWidth={2.5}
+                  dot={{ r: 3.5, fill: (v2on ? SERIES[0] : C.acm), stroke: VIZ.surface, strokeWidth: 2 }}
+                  activeDot={{ r: 6, fill: (v2on ? SERIES[0] : C.acm), stroke: VIZ.surface, strokeWidth: 2 }} />
                 {/* Dashed so it reads as a share, not a second rupee series sharing the axis. */}
                 <Line yAxisId="unit" type="monotone" dataKey="ftlShare" name="FTL share %"
                   stroke={S2.aqua} strokeWidth={2.5} strokeDasharray="4 3"
@@ -6178,9 +6178,9 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               <Bar yAxisId="spend" dataKey="cost" name="Total freight spend"
                 fill={v2on ? TOTAL_NEUTRAL : 'url(#ftlTotalBar)'} radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 64} />
               <Line yAxisId="unit" type="monotone" dataKey="avgCost" name="Avg / shipment"
-                stroke={C.acm} strokeWidth={2.5}
-                dot={{ r: 3.5, fill: C.acm, stroke: VIZ.surface, strokeWidth: 2 }}
-                activeDot={{ r: 6, fill: C.acm, stroke: VIZ.surface, strokeWidth: 2 }} />
+                stroke={(v2on ? SERIES[0] : C.acm)} strokeWidth={2.5}
+                dot={{ r: 3.5, fill: (v2on ? SERIES[0] : C.acm), stroke: VIZ.surface, strokeWidth: 2 }}
+                activeDot={{ r: 6, fill: (v2on ? SERIES[0] : C.acm), stroke: VIZ.surface, strokeWidth: 2 }} />
               <Line yAxisId="unit" type="monotone" dataKey="cpk" name="Cost per kg"
                 stroke={S2.aqua} strokeWidth={2.5}
                 dot={{ r: 3.5, fill: S2.aqua, stroke: VIZ.surface, strokeWidth: 2 }}
@@ -6798,7 +6798,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   const dim = v2on && hoverDrift != null && hoverDrift !== c
                   return (
                     <Line key={c} type="monotone" dataKey={c} name={c}
-                      stroke={v2on ? (top ? SERIES[i] : '#cfd6d2') : DRc[i % DRc.length]} strokeWidth={v2on && hoverDrift === c ? 3 : 2}
+                      stroke={v2on ? (top ? SERIES[i] : SERIES[5]) : DRc[i % DRc.length]} strokeWidth={v2on && hoverDrift === c ? 3 : 2}
                       strokeOpacity={dim ? 0.18 : undefined} dot={dim ? { r: 2.5, fillOpacity: 0.18, strokeOpacity: 0.18 } : { r: 2.5 }} connectNulls />
                   )
                 })}

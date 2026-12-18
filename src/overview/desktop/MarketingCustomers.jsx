@@ -97,8 +97,8 @@ function Customers({ cust, onOpen }) {
             <Tile k="Repeat rate" v={c.repeat.value != null ? `${c.repeat.value.toFixed(1)}%` : '—'} sub={<><Pill value={c.repeat.delta} unit="pts" />{st === 'bad' && <span className="pl dn">low</span>}</>} />
           </div>
           <div className="bt">Revenue by customer type</div>
-          <div className="bar" role="img" aria-label="New vs repeat revenue"><i style={{ width: `${ns}%`, background: '#1f5a3d' }} /><i style={{ width: `${100 - ns}%`, background: '#9cc4ad' }} /></div>
-          <div className="bl"><span><i style={{ background: '#1f5a3d' }} />New customers <b>{fmt(c.newRev)}</b> ({ns.toFixed(1)}%)</span><span><i style={{ background: '#9cc4ad' }} />Repeat customers <b>{fmt(c.repeatRev)}</b> ({(100 - ns).toFixed(1)}%)</span></div>
+          <div className="bar" role="img" aria-label="New vs repeat revenue"><i style={{ width: `${ns}%`, background: '#1f5a3d' }} /><i style={{ width: `${100 - ns}%`, background: '#2f7a55' }} /></div>
+          <div className="bl"><span><i style={{ background: '#1f5a3d' }} />New customers <b>{fmt(c.newRev)}</b> ({ns.toFixed(1)}%)</span><span><i style={{ background: '#2f7a55' }} />Repeat customers <b>{fmt(c.repeatRev)}</b> ({(100 - ns).toFixed(1)}%)</span></div>
           <div className="tl c3 end">
             <Tile k="Orders / customer" v={c.opc.value != null ? c.opc.value.toFixed(2) : '—'} sub={<Pill value={c.opc.delta} />} />
             <Tile k="LTV (12 mo)" v={c.ltv.value != null ? fmt(c.ltv.value) : '—'} sub={dash} />

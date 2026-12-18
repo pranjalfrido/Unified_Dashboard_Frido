@@ -30,6 +30,7 @@ export const CT2_CSS = `
 .ct2 .ct2sc{max-height:425px;overflow:auto;scrollbar-width:thin}.ct2 .ct2sc::-webkit-scrollbar{width:4px}.ct2 .ct2sc::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}
 .ct2 .ct2sc th{position:sticky;top:0;background:#fff;z-index:2}.ct2 .ct2sc tr.adj td{position:sticky;bottom:0;background:#fff;border-top:1px solid #eef1ef;z-index:1}
 .ct2 .nm{display:flex;align-items:center;gap:9px;font-weight:600}.ct2 .nm img{width:20px;height:20px;object-fit:contain;border-radius:5px;background:#f5f5f5;flex:none}
+.ct2 .nm i.dt{width:8px;height:8px;border-radius:50%;background:#1f5a3d;flex:none;margin:0 6px 0 4px}.ct2 tr.um .nm i.dt{background:#6b7c86}
 .ct2 .nm .ph{width:20px;height:20px;border-radius:5px;background:#e6f0ea;color:#1f5a3d;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
 .ct2 .sh{display:flex;align-items:center;gap:8px}.ct2 .sh .b{flex:1;max-width:180px;height:6px;border-radius:4px;background:#eef2f0;overflow:hidden;min-width:30px}.ct2 .sh .b i{display:block;height:100%;background:#1f5a3d;border-radius:4px}.ct2 .sh span{color:#5d6762;font-size:12px;min-width:38px;text-align:right}
 .ct2 .pl{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;line-height:18px}
@@ -56,7 +57,7 @@ function Row({ r, mode, cols, partial, logos, sub, onOpen }) {
   const rp = r.returnPct
   return (
     <tr className={sub ? 'sub' : undefined} style={onOpen ? { cursor: 'pointer' } : undefined} onClick={onOpen ? () => onOpen(r.key) : undefined} tabIndex={onOpen ? 0 : undefined} onKeyDown={onOpen ? e => { if (e.key === 'Enter') onOpen(r.key) } : undefined}>
-      <td><span className="nm">{logos[r.key] ? <img src={logos[r.key]} alt="" /> : <span className="ph">{r.name.slice(0, 2).toUpperCase()}</span>}{r.name}</span></td>
+      <td><span className="nm">{logos[r.key] ? <img src={logos[r.key]} alt="" /> : <i className="dt" aria-hidden="true" />}{r.name}</span></td>
       <td className="r"><b>{fmt(r.value)}</b></td>
       <td><span className="sh"><span className="b"><i style={{ width: `${Math.min(100, r.share)}%` }} /></span><span>{r.share.toFixed(1)}%</span></span></td>
       <td className="r"><Delta value={r.delta} blank={partial} /></td>

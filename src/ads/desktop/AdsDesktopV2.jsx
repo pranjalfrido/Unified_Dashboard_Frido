@@ -6,7 +6,7 @@ import { fmtN, fmtBig, exportCSV } from '../../utils.js'
 import { monthlyTable, TOTAL_SALES_ROAS_INFO } from '../adsData.js'
 import { AD_TAB_ORDER, channelTableRows, d2cPlatformRows, amazonPlatformRows, chartSeries, pacingBox, beStatus, BE_COLOR, monthValue, projectLast, pctChange, channelOrders } from './adsV2Data.js'
 import { MetricChart, StackedDaily, MonthlyColumns, Spark } from './AdsCharts.jsx'
-import { chColor, money } from './adsFmt.js'
+import { chColor, money, setAdsSolo } from './adsFmt.js'
 import { ChannelsTable, WatchTable, CampaignsTable, ProductsTable, CredTable } from './AdsTablesV2.jsx'
 import { PNL_V2_CSS } from '../../pnl/desktop/PnLFrameV2.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
@@ -25,7 +25,7 @@ const CSS = `
 .av2 .pace .pt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
 .av2 .pace .pv{font-size:22px;font-weight:800;color:var(--tx);letter-spacing:-.02em;text-transform:none}
 .av2 .pbar{position:relative;height:12px;border-radius:7px;background:#e3ece6;overflow:hidden;margin:8px 0 5px}
-.av2 .pbar i.sp{position:absolute;left:0;top:0;bottom:0;background:#1f5a3d}.av2 .pbar i.pj{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,#a9cbb7 0 3px,#e3efe8 3px 7px)}
+.av2 .pbar i.sp{position:absolute;left:0;top:0;bottom:0;background:#1f5a3d}.av2 .pbar i.pj{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,#8fb8a0 0 3px,#e3efe8 3px 7px)}
 .av2 .pbar i.mk{position:absolute;top:-2px;bottom:-2px;width:2px;background:#18221d}
 .av2 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:14px;border-top:1px solid var(--ln);padding-top:12px}
 .av2 .kpi{padding:0 18px;border-left:1px solid var(--ln);min-width:0;background:none;border-top:0;border-right:0;border-bottom:0;text-align:left;font:inherit;color:inherit;display:block}
@@ -149,6 +149,7 @@ const KpiTip = ({ t }) => <Info text={t} label="Definition" />
 
 // ── main ────────────────────────────────────────────────────────────────────────────────────────────────────────
 export default function AdsDesktopV2({ m, onNearBE }) {
+  setAdsSolo(m.series.length === 1)
   const vw = useViewportWidth()
   const { tab, tabLabel, prevLabel } = m
   const isOverall = !tab, isD2C = tab === 'D2C', isAmazon = tab === 'Amazon', isCred = tab === 'CRED', credLike = isCred
@@ -381,8 +382,8 @@ export default function AdsDesktopV2({ m, onNearBE }) {
             <MetricChart points={chart.points} hi={chart.hi} lo={chart.lo} metric={metric} fmtValue={fmtVal} height={vw >= 1440 ? 260 : 200} />
             <div className="legend">
               <span><i className="ln" />{+m.start.slice(8)} – {+m.end.slice(8)} {rangeMon(m.start, m.end)}</span>{chart.points.some(p => p.prev != null) && <span><i className="ln d" />{prevLabel}</span>}
-              {metric !== 'roas' && chart.hi != null && <span style={{ marginLeft: 'auto' }}><i className="av2-dot" style={{ background: '#16452f' }} />highest-{metric === 'spend' ? 'spend' : 'revenue'} {gran === 'daily' ? 'day' : gran === 'weekly' ? 'week' : 'month'}</span>}
-              {metric !== 'roas' && chart.lo != null && chart.points.length > 2 && <span><i className="av2-dot" style={{ background: '#6f9d83' }} />lowest-{metric === 'spend' ? 'spend' : 'revenue'} {gran === 'daily' ? 'day' : gran === 'weekly' ? 'week' : 'month'}</span>}
+              {metric !== 'roas' && chart.hi != null && <span style={{ marginLeft: 'auto' }}><i className="av2-dot" style={{ background: '#1f5a3d' }} />highest-{metric === 'spend' ? 'spend' : 'revenue'} {gran === 'daily' ? 'day' : gran === 'weekly' ? 'week' : 'month'}</span>}
+              {metric !== 'roas' && chart.lo != null && chart.points.length > 2 && <span><i className="av2-dot" style={{ background: '#5e9a78' }} />lowest-{metric === 'spend' ? 'spend' : 'revenue'} {gran === 'daily' ? 'day' : gran === 'weekly' ? 'week' : 'month'}</span>}
             </div>
             {(tab === 'Flipkart' || tab === 'Myntra') && chart.points.some(p => p.pending) && <p className="foot">○ marks a day whose revenue is not loaded yet; it is left out of the revenue and ROAS views.</p>}
               </>
@@ -424,7 +425,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
               <>
                 <MonthlyColumns months={mt.months} series={monthMetric === 'roas' ? [{ key: 'all' }] : isOverall ? mt.rows.map(r => ({ key: r.key })) : [{ key: tab }]} cells={isOverall || monthMetric === 'roas' ? cells.c : Object.fromEntries(Object.entries(cells.tot).map(([k, v]) => [k, { [tab]: v }]))} totals={cells.tot} projectedTotal={projected} fmtValue={fmtM} isRatio={monthMetric === 'roas'}
                   labels={Object.fromEntries(mt.months.map((mo, i) => { const last = i === mt.months.length - 1, cur = last && projected ? projected : cells.tot[mo.key], d = i > 0 ? pctChange(cur, cells.tot[mt.months[i - 1].key]) : null; return [mo.key, `${last && mo.partial ? `${mo.label} (so far)` : mo.label}${d != null && Math.abs(d) >= 0.5 ? ` · ${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(0)}%` : ''}`] }))} />
-                {isOverall && monthMetric !== 'roas' && mt.rows.length > 1 && <div className="legend">{mt.rows.map(r => <span key={r.key}><i className="av2-dot" style={{ background: chColor(r.key) }} />{r.label}</span>)}{projected && <span><i className="av2-dot" style={{ background: '#a9cbb7' }} />{mt.months[mt.months.length - 1].label} projected</span>}</div>}
+                {isOverall && monthMetric !== 'roas' && mt.rows.length > 1 && <div className="legend">{mt.rows.map(r => <span key={r.key}><i className="av2-dot" style={{ background: chColor(r.key) }} />{r.label}</span>)}{projected && <span><i className="av2-dot" style={{ background: '#8fb8a0' }} />{mt.months[mt.months.length - 1].label} projected</span>}</div>}
                 {isOverall && <div className="tw" style={{ marginTop: 14 }}>
                   <table className="atbl mt" style={{ minWidth: 700 }}>
                     <thead><tr><th className="l">{isOverall ? 'Channel' : 'Series'}</th>{mt.months.map((mo, i) => <th key={mo.key} className="r">{i === mt.months.length - 1 && mo.partial ? `${mo.label} (so far)` : mo.label}</th>)}<th className="r">Trend</th></tr></thead>
@@ -432,7 +433,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
                       {mt.rows.map(r => {
                         const vals = mt.months.map(mo => monthMetricVal(r.byMonth[mo.key], monthMetric))
                         return (
-                          <tr key={r.key}><td className="l"><div className="nm"><span className="chk"><i className="av2-dot" style={{ background: chColor(r.key) }} />{logos[r.key] ? <img src={logos[r.key]} alt="" className="lgi" /> : <span className="lg lgn">{String(r.label).slice(0, 1)}</span>}</span><b>{r.label}</b></div></td>
+                          <tr key={r.key}><td className="l"><div className="nm"><span className="chk"><i className="av2-dot" style={{ background: chColor(r.key) }} />{logos[r.key] ? <img src={logos[r.key]} alt="" className="lgi" /> : null}</span><b>{r.label}</b></div></td>
                             {vals.map((v, i) => { const d = i > 0 ? pctChange(v, vals[i - 1]) : null; return <td key={i} className="r"><span className="cell">{d != null && Math.abs(d) >= 0.5 && monthMetric !== 'roas' ? <small>{d > 0 ? '▲' : '▼'}{Math.abs(d).toFixed(0)}%</small> : null}{fmtM(v)}</span></td> })}
                             <td className="r"><Spark values={vals} mark /></td></tr>
                         )

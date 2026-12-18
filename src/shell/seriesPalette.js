@@ -1,9 +1,11 @@
 // One series palette for every multi-series chart in the new (desktop) layout.
 // Order matters: series 1 gets SERIES[0], series 2 gets SERIES[1], and so on.
-// Totals are always the neutral grey. Red / amber are reserved for bad / warning values
-// (status, TAT buckets...) and are NOT part of this list.
-export const SERIES = ['#1f5a3d', '#5e9a78', '#c8a96a', '#6b7c86', '#a8c9b3', '#8c7651', '#d8c9a0']
-export const TOTAL_NEUTRAL = '#e3e8e5'
+// ONE green theme (preview round A4): greens in this order, slate only past 5 series. Never brown / sand / yellow / light grey for DATA.
+// Single-series bars and lines are SERIES[0]. Red / amber are reserved for bad / warning values (status, TAT buckets, RTO) and are NOT part of this list.
+// A "rest / other" series is NOT grey either: it takes the next palette colour.
+export const SERIES = ['#1f5a3d', '#2f7a55', '#5e9a78', '#8fb8a0', '#c4dccd', '#6b7c86', '#95a3ab', '#3f4d55']
+// Total bars (a total behind the series lines) are a lightest green of the family, not grey.
+export const TOTAL_NEUTRAL = '#c4dccd'
 export const seriesColor = i => SERIES[((i % SERIES.length) + SERIES.length) % SERIES.length]
 
 // Bars in the new layout: at most 34 px wide, at least 12 px between bars (see LAPTOP_POLISH_PLAN G6).

@@ -113,3 +113,36 @@ Ads big number and the selected Ads KPI value no longer get `text-decoration: un
 - Numbers (before = previous round text, after = this round) at 1280, 1366, 1440, 1920: no change except the P&L Product cost mock "Calculated ..." clock text, and Logistics Performance Reverse at 1280 / 1440 (the local cache answered the Reverse request with the Forward file in the old capture and with the real Reverse file now: same cache-key collision as item i of the fix round; 1366 and 1920 are identical).
 - `npx vitest run` 58 files / 604 tests pass; `npm run build` ok; ESLint clean on every touched file.
 - NavAI: layout only, nothing to update.
+
+## A-global 2 (theme, font, badges, strips)
+
+Local commit on `revamp/desktop`. Cached data only, no BigQuery, no `api/*` change. Phone / tablet untouched (all edits are v2 desktop components, `.app-shell.nl` rules or `v2on` / `isDesktopNL()` gated).
+
+### A4. One green theme
+- `src/shell/seriesPalette.js`: `SERIES` = `#1f5a3d #2f7a55 #5e9a78 #8fb8a0 #c4dccd`, then slate `#6b7c86 #95a3ab #3f4d55` (only from the 6th series). `TOTAL_NEUTRAL` is now `#c4dccd` (lightest green; Logistics Cost monthly Total bars, lines on top are B2C `#1f5a3d`, FTL/PTL `#2f7a55`, 3PL `#5e9a78`). Single series bars and lines are `#1f5a3d`. Sand / brown / yellow / grey entries are gone.
+- Greens `#a8c9b3 #7fae91 #7fb094 #dfe9e3` in every desktop kit (customer, inventory, support, cost, courier allocation, overview, OOS, health) replaced by palette values.
+- Ads: channel dots / bars follow palette order (D2C, Amazon, Flipkart, Myntra, Blinkit = greens; Zepto, Instamart, CRED = slate shades; Other = slate). On a single-channel tab (`setAdsSolo`) chart, legend and table dot are all `#1f5a3d`, so Zepto "Last 6 months" is no longer brown/slate. Highest / lowest day bars and the projection hatch are palette greens. Channel table dot matches the chart colour.
+- Logistics Cost: Total bars green, drift chart "rest" lines slate (top 5 greens), B2C line / dots / legend square use the palette (were teal `#175a4a`). 3PL, FTL/PTL, B2C charts read from the palette.
+- Customer Acquisition trend line (was yellow) = palette green; Inward "Sales units" line and Import source = palette; P&L product bar ("Where each rupee goes") = greens; Sales What-sold / Where cards, Return-analysis buckets (were teal) = palette; Overview logistics outcomes / right column / new-vs-repeat = palette (Lost/damaged is dark red, Cancelled amber: semantic).
+- Legacy teal `#1f6f5c` / `#175a4a` legend squares and in-cell bars inside new-layout pages are caught by one `.app-shell.nl` rule in `index.css`; margin-matrix dots (shared with phone) by `.app-shell.nl circle[fill=...]`.
+- Colour scan (`.laptop/theme_scan.mjs` + `.laptop/theme_report.py`; every capture-list page and every extra page: 73 pages at 1366x768, Ads on all 8 channel tabs): collects fill / stroke of chart marks, legend dots, thin bars. Final result: **every colour is in {palette, slate shades, semantic red / amber / status green, neutrals}**, except the map / heat-tile green ramps (Sales "Where" state tiles, computed intensity of one green hue, kept by design). Before this round the same scan found 40+ off-palette colours incl. `#c8a96a`, `#8c7651`, `#d8c9a0`, `#9cc4ad`, `#2bb3a3`, `#b4bdb8`, `#d5dbd7`, `#cfd6d2`, `#b9c2bd`, `#d9b45a`.
+- Left as semantic on purpose: red / amber / status green dots and bars (watchlists, return limits, growth up / down bars, P&L bridge cost steps, TAT buckets), margin heat cells.
+
+### A5. One font
+- Family scan (computed font-family of every visible text node, 73 pages): only `Inter` remains. Found and fixed: `Plus Jakarta Sans` on Product cost pages (inline `TK.display`; now `.app-shell.nl [style*="Plus Jakarta Sans"]` to Inter), `JetBrains Mono` SKU text on P&L channel product table (now `var(--font)`), `"Inter Variable"` first in the Courier allocation stack (now `'Inter'`).
+- Logistics Performance "What stands out" and everything below: cause was `h3` without a font-weight (the app resets headings to 400) in `.xg-ch h3` (card titles, 15.5 px / 400) and `.xg-stcard h3` (16 px / 400), while every other page uses 15.5 px / 700 / -0.01em. Fixed both. Same defect found and fixed in Logistics Cost (`.xgc-say h3` was 16 px / 400, `.xgc-pth h3` 15.5 / 400) and the Product cost in-house heading.
+- Scale scan (size x weight): card titles 15.5 / 700, section headings 17 / 700, KPI numbers fluid (21.9, 23.2, 35.5, 46.4 px clamp values, left), body 12-13 px. No remaining title-sized text below weight 600 except the `⋯` glyph and the International sales page title line (16 / 400, not touched).
+
+### A6. Strips
+- Customer Support: "Yesterday's support data loads at 11:00 IST" strip removed from the desktop page; the text now sits in the headline "Interactions" ⓘ (also still in the What-stands-out watch line when it applies). Phone / legacy pages keep their strip.
+- P&L Overall: "Partial: COGS, margins and marketing aren't complete..." strip moved into the headline "Gross revenue" ⓘ. The "Cost sheet couldn't be loaded" alert (logic unchanged, cogs loader untouched) is now one small amber line inside the headline card (`h.banner`, no box). P&L channel tabs: the same alert uses that line; the static `marginInfo` note moved into the headline ⓘ.
+- Other standing strips found (kept, they are data / status, not static info): P&L "In progress" note and "estimated days" notes, Ads "◌ pending" foot line, Customer / Inventory freshness chips.
+
+### A8. Badges
+- Sales category / entity tables (`EntityTable`, shared by every channel tab: the "FO / PI / CO" two-letter badges) and the Overview channels table no-logo fallback now show an 8 px dot (`#1f5a3d`, slate for muted rows). Ads category / platform tables lost their one-letter fallback badge (the palette dot is already there). Not changed: Logistics Cost courier initials badge (shared with phone) and the Overview "±" adjustment row.
+
+### Verification
+- Phone 390 / 360 and tablet 768, flag off and on (114 files) vs previous captures: 0 changed pixels except the two known noise files (Overview tablet 2786, Support phone360 flag 3588). Cost 3PL phone390 now 0.
+- Numbers (`.laptop/_numcheck_a4.py`, 1366 and 1920): only differences are Support "00 / 11" tokens (the removed 11:00 strip text) and the Product cost "calculated" timestamp.
+- Tests 604 passed, `npm run build` ok, ESLint: no new findings (existing unused-var errors in LogisticsCostPage, SupportDesktopV2 `SecHead`, PerfSectionsV2 `cell` are older).
+- Crops: `docs/responsive/preview_round_crops/A4_*`.

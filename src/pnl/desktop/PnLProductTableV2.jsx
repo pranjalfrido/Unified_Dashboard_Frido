@@ -65,7 +65,7 @@ const PT_CSS = `
 .ptv2 .empty{padding:26px;text-align:center;color:var(--mu);font-size:12.5px}
 `
 
-const SEG = { cogs: '#a8b8ad', snd: '#b9dcc8', ads: '#e9a59b', rest: '#1f8a4c' }
+const SEG = { cogs: '#5e9a78', snd: '#8fb8a0', ads: '#c4dccd', rest: '#1f5a3d' }   // one green theme: cost steps take the palette's lighter greens, what is left is the dark green
 
 const pctOf = (n, d) => d > 0 ? (n / d * 100) : 0
 
@@ -480,7 +480,7 @@ export default function ProductTableV2({ m: model, rowsRef }) {
                     return (
                       <tr key={sk.sku} className="sk">
                         {showCat && <td />}
-                        <td className="l" style={{ paddingLeft: 26, fontFamily: 'var(--mono)' }} title={sk.sku}>└ {sk.sku}</td>
+                        <td className="l" style={{ paddingLeft: 26, fontFamily: 'var(--font)' }} title={sk.sku}>└ {sk.sku}</td>
                         {cols.map(c => <td key={c.id} className={c.left ? 'l' : undefined}>{dimTd(c.id, c.sku(sk))}</td>)}
                       </tr>
                     )

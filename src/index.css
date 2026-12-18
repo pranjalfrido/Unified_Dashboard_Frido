@@ -1902,6 +1902,13 @@ span.pm-act{ cursor:default; color:#1f8a4c }
 }
 @media (min-width:1024px){
   .app-shell.nl .app-main{--gut:24px;--gap:16px;--card-pad:16px 18px;--pad-card:16px 18px}
+  /* A4 one green theme: legacy chart pieces inside new-layout pages that still draw the old teal accent (legend squares, in-cell bars) take the palette's dark green. */
+  .app-shell.nl [style*="background: rgb(31, 111, 92)"],.app-shell.nl [style*="background: rgb(23, 90, 74)"]{background:#1f5a3d!important}
+  /* A5 one font: the Product cost pages carry a display face (Plus Jakarta Sans) in inline styles; the new layout uses the app font everywhere. */
+  .app-shell.nl [style*="Plus Jakarta Sans"]{font-family:'Inter',sans-serif!important}
+  .app-shell.nl [style*="var(--mono)"],.app-shell.nl [style*="var(--num)"]{font-family:'Inter',sans-serif!important}
+  /* A4: margin-matrix dots (shared with the phone view) take the palette green in the new layout. */
+  .app-shell.nl circle[fill="#5f8f75"]{fill:#5e9a78}
   .app-shell.nl .page-scroll{padding:16px var(--gut) 40px}
   /* pages with a tab/channel strip above the scroller: first card 12 px under the strip (strip = 8 px under header + 40 px) */
   .app-shell.nl .page-scroll.pg-strip{padding:12px var(--gut) 40px}

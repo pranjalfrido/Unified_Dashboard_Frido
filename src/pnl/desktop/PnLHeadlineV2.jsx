@@ -39,7 +39,7 @@ const CSS = `
 .pv2 .hc .leg{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:#76807b;margin-top:4px}
 .pv2 .hc .leg i{display:inline-block;width:18px;height:0;border-top:2.5px solid #1f5a3d;vertical-align:middle;margin-right:6px}.pv2 .hc .leg i.p{border-top:2px dashed #9aa39e}
 .pv2 .hc .leg .sp{flex:1}.pv2 .hc .leg .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
-.pv2 .hc .banner{font-size:12px;color:#9a6a12;background:#fbf3e3;border-radius:10px;padding:8px 12px;margin-bottom:14px}
+.pv2 .hc .banner{font-size:11.5px;color:#9a6a12;background:none;padding:0;margin-bottom:8px}
 .pv2 .br{overflow-x:auto}.pv2 .br .cols{display:flex;align-items:stretch;gap:6px;margin-top:34px;min-width:720px}
 .pv2 .br .col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}
 .pv2 .br .col.minor{flex:0 0 46px}
