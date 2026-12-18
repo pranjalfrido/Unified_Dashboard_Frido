@@ -138,6 +138,13 @@ export const COST_V2_CSS = `
 .xgc-flow .card-hoverable table th:first-child,.xgc-flow .card-hoverable table td:first-child{text-align:left!important;padding-left:10px!important;min-width:110px}
 .xgc-flow .card-hoverable table td:not(:first-child)>span[style*="inline-flex"],.xgc-flow .card-hoverable table td:not(:first-child)>div[style*="flex"]{justify-content:flex-end!important}
 .xgc-flow .card-hoverable table:has(th:nth-child(7)) th:not(:first-child),.xgc-flow .card-hoverable table:has(th:nth-child(7)) td:not(:first-child){padding-left:5px!important;padding-right:5px!important}
+.xgc-chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px var(--gut,24px) 0}
+.xgc-chip{font:600 12px var(--font);color:#1f5a3d;background:#e3f2e9;border:1px solid #cfe5d8;border-radius:999px;padding:4px 11px;cursor:pointer}
+.xgc-chip:hover{background:#d3ebdc}
+.xgc-back{font:600 12px var(--font);color:#1f5a3d;background:none;border:0;padding:4px 6px;cursor:pointer}
+.xgc-back:hover{text-decoration:underline}
+.xgc-clr{font:500 12px var(--font);color:#6b7570;background:none;border:0;padding:4px 6px;cursor:pointer}
+.xgc-clr:hover{color:#1f5a3d}
 `
 
 // Spend-type colours (B2C courier / FTL-PTL freight / 3PL warehousing) and leg colours: the shared series palette, in order.

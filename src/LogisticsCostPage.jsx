@@ -4363,7 +4363,37 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   const DRc = v2on ? V2_DRIFT : DRIFT.colors
   const BG = v2on ? FlatBar : BarGradient
   const scopeAllowed = id => !allowedTabs || allowedTabs.includes(`logistics:cost:${id}`) || allowedTabs.includes('logistics:cost')
-  const openPartner = (sc, key, val) => { if (!scopeAllowed(sc)) return; setScope(sc); setFilters(f => ({ ...f, [key]: [val] })) }
+  // Drill from an Overview card to a partner's tab. On the desktop layout it also pushes a history entry (browser Back returns to
+  // the Overview with the earlier filters) and remembers the drill so the page can show a removable chip and "← All partners".
+  const [drill, setDrill] = useState(null)
+  const drillStack = useRef([])
+  useEffect(() => {
+    const onPop = () => {
+      const prev = drillStack.current.pop()
+      if (!prev) return
+      setScope(prev.scope); setFilters(prev.filters); setDrill(drillStack.current.length ? drillStack.current[drillStack.current.length - 1].d : null)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const openPartner = (sc, key, val) => {
+    if (!scopeAllowed(sc)) return
+    if (v2on) {
+      const d = { key, val, scope: sc, noun: sc === 'tpl' ? 'partners' : sc === 'b2b' ? 'transporters' : 'couriers' }
+      drillStack.current.push({ scope, filters, d })
+      try { window.history.pushState({ ...(window.history.state || {}), costDrill: drillStack.current.length }, '') } catch { /* ignore */ }
+      setDrill(d)
+    }
+    setScope(sc); setFilters(f => ({ ...f, [key]: [val] }))
+  }
+  const deskChips = (() => {
+    if (!v2on || scope === 'all') return []
+    const items = costStripItems(scope, filters, { bands: WEIGHT_BANDS, slabLabelOf: s => `${s} kg` })
+    if (scope === 'b2b' && filters.transporters?.length) items.unshift({ key: 'transporters', label: `Transporter: ${filters.transporters.length > 1 ? `${filters.transporters[0]} +${filters.transporters.length - 1}` : filters.transporters[0]}` })
+    return items
+  })()
+  const clearDeskFilters = () => setFilters(f => ({ ...costClear(scope)(f), ...(scope === 'b2b' ? { transporters: [] } : {}) }))
+  const allDrilled = drill && drill.scope === scope && deskChips.some(c => c.key === drill.key) ? () => { setFilters(f => ({ ...f, [drill.key]: [] })); setDrill(null) } : null
   let content
   if (v2on && error) {
     content = <CostError message={error} onRetry={() => { setError(null); setReloadKey(k => k + 1) }} />
@@ -7386,6 +7416,13 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               <ExportMenu v2={v2on} items={exportItems} suffix={exportSuffix} raw={rawExport} />
             </span>
           )} />
+      )}
+      {v2on && deskChips.length > 0 && (
+        <div className="xgc-chips" role="group" aria-label="Applied filters">
+          {allDrilled && <button type="button" className="xgc-back" onClick={allDrilled}>← All {drill.noun}</button>}
+          {deskChips.map(c => <button type="button" key={c.key} className="xgc-chip" title={`Remove ${c.label}`} aria-label={`Remove filter ${c.label}`} onClick={() => { setFilters(costRemove(c.key)); if (drill?.key === c.key) setDrill(null) }}>{c.label}<span aria-hidden="true"> ×</span></button>)}
+          {deskChips.length > 1 && <button type="button" className="xgc-clr" onClick={() => { clearDeskFilters(); setDrill(null) }}>Clear all</button>}
+        </div>
       )}
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
         {!isMobile && scope !== 'all' && sidebar}
