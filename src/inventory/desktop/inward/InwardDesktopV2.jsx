@@ -6,7 +6,7 @@ import {
 } from '../../inwardUtils.js'
 import { Card, Seg, Tile, Stands, Spark, Info, GranSeg, ExportMenu } from '../shared/ivKit.jsx'
 import IwTable from './IwTable.jsx'
-import { NDelta, IwSource, IwChart, IwFilters, IwChips } from './IwBits.jsx'
+import { NDelta, IwSource, IwChart, IwFilters } from './IwBits.jsx'
 import { downloadCsv } from './iwDownload.js'
 import { IW_CSS } from './iwCss.js'
 import { TabControls } from '../frame/InventoryFrameV2.jsx'
@@ -189,7 +189,6 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
       <style>{IW_CSS}{SALES_CSS}</style>
       <TabControls>{actions}</TabControls>
       <div className="iv-wrap">
-        <IwChips filters={filters} setFilters={setFilters} />
         {error && !data && <div role="alert" className="iv-state err">⚠ {error}</div>}
         {error && data && <div role="alert" className="iv-note" style={{ color: 'var(--bad)' }}>⚠ Couldn't refresh: {error} (showing the last result)</div>}
         {loadingFirst && <div className="iv-state" aria-busy="true">Loading inward…</div>}

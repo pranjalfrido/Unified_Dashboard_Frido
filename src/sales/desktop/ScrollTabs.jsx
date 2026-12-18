@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ChipSlotCtx } from '../../shell/filterKit.js'
 
 // Sales channel strip for the new desktop layout (DESKTOP_DESIGN_SYSTEM.md §1c): rounded pills with logo + name only (no numbers),
 // the selected pill filled green, Filters and Export at the right end of the same row. The pills scroll sideways with a soft fade
@@ -25,6 +26,7 @@ export { CSS as SCROLLTABS_CSS }
 export default function ScrollTabs({ children, activeKey, right }) {
   const ref = useRef(null)
   const [edge, setEdge] = useState({ l: false, r: false })
+  const [chipSlot, setChipSlot] = useState(null)   // applied-filter chips (FilterDrawer) render here, under the tabs
   const measure = () => {
     const el = ref.current; if (!el) return
     setEdge({ l: el.scrollLeft > 2, r: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 })
@@ -41,12 +43,15 @@ export default function ScrollTabs({ children, activeKey, right }) {
     measure()
   }, [activeKey])
   return (
+    <>
     <div className="st2-strip">
       <style>{CSS}</style>
       <div className={`st2-wrap${edge.l ? ' more-l' : ''}${edge.r ? ' more-r' : ''}`}>
         <div className="sales-tabs st2" ref={ref} onScroll={measure} role="tablist">{children}</div>
       </div>
-      {right && <div className="st2-ctl">{right}</div>}
+      {right && <div className="st2-ctl"><ChipSlotCtx.Provider value={chipSlot}>{right}</ChipSlotCtx.Provider></div>}
     </div>
+    <div className="fd-chips" ref={setChipSlot} />
+    </>
   )
 }

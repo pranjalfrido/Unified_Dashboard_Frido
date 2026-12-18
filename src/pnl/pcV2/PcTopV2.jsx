@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
+import FilterDrawer from '../../shell/FilterDrawer.jsx'
+import { chipsFor } from '../../shell/filterKit.js'
 import { PNL_V2_CSS } from '../desktop/PnLFrameV2.jsx'
 import InfoPopover from '../../responsive/InfoPopover.jsx'
 import { SearchableMultiSelect } from '../../inventory/theme.jsx'
@@ -103,14 +105,14 @@ export function PcSpendChart({ rows, legend }) {
 // ── The strip: source pills on the left; search, Filters and Export on the right ──
 export function PcStripV2({ tab, onSub, p, exportItems, noFilters }) {
   const allowed = usePcSources()
-  const [fo, setFo] = useState(false), [eo, setEo] = useState(false)
+  const [eo, setEo] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
-    if (!fo && !eo) return
-    const on = e => { if (ref.current && !ref.current.contains(e.target)) { setFo(false); setEo(false) } }
+    if (!eo) return
+    const on = e => { if (ref.current && !ref.current.contains(e.target)) setEo(false) }
     document.addEventListener('mousedown', on)
     return () => document.removeEventListener('mousedown', on)
-  }, [fo, eo])
+  }, [eo])
   const f = p?.f
   const active = f ? asList(f.category).length + asList(f.sub).length + asList(f.vendor).length : 0
   const right = (
@@ -118,25 +120,17 @@ export function PcStripV2({ tab, onSub, p, exportItems, noFilters }) {
       {f && !noFilters && <label className="xc-search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input type="search" placeholder="SKU or category" aria-label="Search SKU, sub-category or category" value={f.search} onChange={e => p.setFilter('search', e.target.value)} /></label>}
       {f && !noFilters && (
-        <div style={{ position: 'relative' }}>
-          <button type="button" className="pv2-btn" aria-haspopup="dialog" aria-expanded={fo} onClick={() => { setFo(o => !o); setEo(false) }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg>Filters{active ? ` · ${active}` : ''}
-          </button>
-          {fo && (
-            <div className="xc-pop" role="dialog" aria-label="Filters">
-              <b>Filters</b>
-              <SearchableMultiSelect label="Category" options={p.cats} selected={asList(f.category)} onChange={v => p.setFilter('category', v)} width={272} height={32} />
-              <SearchableMultiSelect label="Sub-category" options={p.subs} selected={asList(f.sub)} onChange={v => p.setFilter('sub', v)} selectedText={n => `Sub-cat · ${n}`} width={272} height={32} />
-              <SearchableMultiSelect label="Vendor" options={p.vendors} selected={asList(f.vendor)} onChange={v => p.setFilter('vendor', v)} width={272} height={32} />
-              <button type="button" className="xc-lk" onClick={() => p.clearFilters()}>Clear all</button>
-              <div className="xc-mu">Applies to the whole page. “Not in COGS” and purchases not mapped to a SKU stay unfiltered.</div>
-            </div>
-          )}
-        </div>
+        <FilterDrawer count={active} onClear={() => p.clearFilters()}
+          chips={[...chipsFor('Category', asList(f.category), v => p.setFilter('category', v), 'cat'), ...chipsFor('Sub-category', asList(f.sub), v => p.setFilter('sub', v), 'sub'), ...chipsFor('Vendor', asList(f.vendor), v => p.setFilter('vendor', v), 'ven')]}
+          hint={<div className="xc-mu">Applies to the whole page. “Not in COGS” and purchases not mapped to a SKU stay unfiltered.</div>}>
+          <SearchableMultiSelect label="Category" options={p.cats} selected={asList(f.category)} onChange={v => p.setFilter('category', v)} width={272} height={32} />
+          <SearchableMultiSelect label="Sub-category" options={p.subs} selected={asList(f.sub)} onChange={v => p.setFilter('sub', v)} selectedText={n => `Sub-cat · ${n}`} width={272} height={32} />
+          <SearchableMultiSelect label="Vendor" options={p.vendors} selected={asList(f.vendor)} onChange={v => p.setFilter('vendor', v)} width={272} height={32} />
+        </FilterDrawer>
       )}
       {exportItems?.length > 0 && (
         <div style={{ position: 'relative' }}>
-          <button type="button" className="pv2-btn" aria-haspopup="menu" aria-expanded={eo} onClick={() => { setEo(o => !o); setFo(false) }}>Export ▾</button>
+          <button type="button" className="pv2-btn" aria-haspopup="menu" aria-expanded={eo} onClick={() => setEo(o => !o)}>Export ▾</button>
           {eo && <div className="pv2-menu" role="menu">{exportItems.map(it => <button key={it.label} type="button" role="menuitem" disabled={it.disabled} onClick={() => { setEo(false); it.onClick() }}>{it.label}</button>)}</div>}
         </div>
       )}

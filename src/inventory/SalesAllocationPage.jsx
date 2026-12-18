@@ -104,7 +104,7 @@ function ChangeBadge({ pct }) {
 
 // ── Tiny inline sparkline (single series, no axes/legend — the mark IS the label) ──
 // ── Left filter sidebar — same pattern/component set as Inventory Health, for consistency ──
-function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sidebarTop, popover}) {
+function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sidebarTop, popover, drawer = false }) {
   const opts = data.filterOptions
   const set = (key, arr) => setFilters(f => ({ ...f, [key]: arr }))
   const anyActive = ['category', 'subCategory', 'sku', 'channel', 'salesType', 'facility', 'region']
@@ -113,7 +113,7 @@ function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sid
   const filterContent = (isMobileCtx) => (
     <>
       {!isMobileCtx && sidebarTop}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '6px 0 4px' }}>
+      <div className="fd-dup" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '6px 0 4px' }}>
         <div style={{ width: 3, height: 12, borderRadius: 2, background: IC.accBorder, flexShrink: 0 }} />
         <span style={{ fontSize: 10, fontWeight: 800, color: IC.t2, letterSpacing: '.05em', textTransform: 'uppercase' }}>Filters</span>
       </div>
@@ -171,8 +171,8 @@ function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sid
       // page ground shows around the floating panel card.
     }}>
       <div style={{
-        width: popover ? 248 : SIDEBAR_WIDTH, padding: popover ? 0 : '12px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 10,
-        ...(popover ? { maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 } : { background: IC.surface }),
+        width: popover ? (drawer ? '100%' : 248) : SIDEBAR_WIDTH, padding: popover ? 0 : '12px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 10,
+        ...(popover ? (drawer ? {} : { maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 }) : { background: IC.surface }),
         ...(!popover && open ? {
           position: 'fixed', top: 'calc(var(--nav) + 18px)', left: 'calc(var(--sb) + 18px)',
           height: 'calc(var(--app-h) - var(--nav) - 30px)', overflowY: 'auto', paddingRight: 10,
@@ -784,7 +784,7 @@ export default function SalesAllocationPage({ data, filters, setFilters, sidebar
       <Suspense fallback={null}>
         <SalesDesktopV2 fd={filteredData} data={data} filters={filters} setFilters={setFilters} dateFilters={dateFilters} asOf={asOf} lastSalesDate={lastSalesDate}
           v2={v2} revenueAvailable={revenueAvailable} matrix={matrix} exportMatrix={exportMatrixCsv} filterCount={filterCount}
-          filterPanel={<FilterSidebar data={data} filters={filters} setFilters={setFilters} open popover />} />
+          filterPanel={<FilterSidebar data={data} filters={filters} setFilters={setFilters} open popover drawer />} />
       </Suspense>
     )
   }

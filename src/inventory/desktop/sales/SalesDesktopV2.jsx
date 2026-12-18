@@ -10,7 +10,9 @@ import { rangeLabel, previousPeriodFromRows, healthIndex, buildFlow, flowSummary
 import { buildSalesStands, flowChips, channelChips, categoryChips } from './salesInsights.js'
 import SalesFlowCard from './SalesFlowCard.jsx'
 import { SALES_CSS } from './salesCss.js'
-import { SalesRangeControl, FiltersButton } from './SalesControls.jsx'
+import { SalesRangeControl } from './SalesControls.jsx'
+import FilterDrawer from '../../../shell/FilterDrawer.jsx'
+import { chipsFor } from '../../../shell/filterKit.js'
 
 const pct1 = x => `${(x * 100).toFixed(1)}%`
 const TYPE_ROWS = [['B2C Order', 'B2C', G.g], ['Purchase Order', 'PO', G.g3], ['B2B Order', 'B2B', G.g4]]
@@ -259,7 +261,9 @@ export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilt
       <style>{SALES_CSS}</style>
       <TabControls active={v2?.active !== false}>
         <SalesRangeControl dates={dateFilters} setDates={v2?.setDateFilters || (() => {})} compare={!!filters.comparePrevious} setCompare={c => setFilters(f => ({ ...f, comparePrevious: c }))} prevRange={prev?.range} />
-        <FiltersButton count={filterCount}>{filterPanel}</FiltersButton>
+        <FilterDrawer count={filterCount}
+          chips={[['category', 'Category'], ['subCategory', 'Sub-category'], ['sku', 'Product'], ['channel', 'Channel'], ['salesType', 'Sales type'], ['facility', 'Facility'], ['region', 'Region']].flatMap(([k, l]) => chipsFor(l, filters[k], v => setFilters(f => ({ ...f, [k]: v })), k))}
+          onClear={() => setFilters(f => ({ comparePrevious: f.comparePrevious, momentumWindow: f.momentumWindow }))}>{filterPanel}</FilterDrawer>
         <ExportMenu title="Export · Sales" items={exportItems} />
       </TabControls>
 

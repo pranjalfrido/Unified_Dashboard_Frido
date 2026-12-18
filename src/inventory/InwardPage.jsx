@@ -569,7 +569,7 @@ export function DesktopFilterFields({ opts, filters, setFilters }) {
       <SearchableMultiSelect label="Category" options={opts.categories || []} selected={filters.category || []} onChange={set('category')} width="100%" />
       <SearchableMultiSelect label="Sub-category" options={[...new Set(subOpts)]} selected={filters.subCategory || []} onChange={set('subCategory')} width="100%" />
       {inwardFilterCount(filters) > 0 && (
-        <button type="button" onClick={() => setFilters({})} style={{ ...btnStyle(false), height: 34, color: IC.negative, width: '100%' }}>Clear all</button>
+        <button type="button" className="fd-dup" onClick={() => setFilters({})} style={{ ...btnStyle(false), height: 34, color: IC.negative, width: '100%' }}>Clear all</button>
       )}
     </div>
   )

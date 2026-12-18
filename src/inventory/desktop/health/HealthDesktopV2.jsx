@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, Seg, Tile, Group, SplitBox, Stands, ExportMenu, Chips, Info } from '../shared/ivKit.jsx'
 import { TabControls } from '../frame/InventoryFrameV2.jsx'
+import FilterDrawer from '../../../shell/FilterDrawer.jsx'
+import { chipsFor } from '../../../shell/filterKit.js'
 import { IV_STATUS, IV_STATUS_ORDER, statusColor, allocClass, fmtInt, fmtUnitsShort, fmtIstTime } from '../shared/ivFormat.js'
 import { healthLines, STOCKED } from './healthInsights.js'
 import { useOosData, stockedSkus, oosSummary } from '../../oosData.js'
@@ -33,20 +35,6 @@ function useClickAway(open, setOpen) {
     return () => { document.removeEventListener('mousedown', on); document.removeEventListener('keydown', key) }
   }, [open, setOpen])
   return ref
-}
-
-function FiltersButton({ count, children }) {
-  const [open, setOpen] = useState(false)
-  const ref = useClickAway(open, setOpen)
-  return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      <button type="button" className="iv-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><line x1="4" y1="6" x2="20" y2="6" /><line x1="7" y1="12" x2="17" y2="12" /><line x1="10" y1="18" x2="14" y2="18" /></svg>
-        Filters{count > 0 && <b style={{ background: '#1f5a3d', color: '#fff', borderRadius: 10, fontSize: 11, padding: '1px 6px' }}>{count}</b>}
-      </button>
-      {open && <div style={{ position: 'absolute', right: 0, top: 40, zIndex: 60, background: '#fff', border: '1px solid #dfe7e2', borderRadius: 14, boxShadow: '0 14px 40px rgba(15,42,29,.16)', padding: 10, maxHeight: '75vh', overflow: 'auto' }}>{children}</div>}
-    </div>
-  )
 }
 
 function ColumnsMenu({ order, hidden, toggle, reset, labels }) {
@@ -335,6 +323,8 @@ export default function HealthDesktopV2({ m }) {
   const sum = data.summary
   const rtdCover = sum.totalAvgSale > 0 ? regularSummary.rtdInvt / sum.totalAvgSale : null
   const win = filters.avgSaleWindowDays || 7
+  const filterChips = [['location', 'Location'], ['stockStatus', 'Status'], ['websiteStatus', 'Website'], ['facility', 'Facility'], ['category', 'Category'], ['subCategory', 'Sub-category'], ['productId', 'Product']]
+    .flatMap(([k, l]) => chipsFor(l, filters[k], v => setFilters(f => ({ ...f, [k]: v })), k))
   const filterCount = Object.entries(filters).reduce((a, [k, v]) => a + (k === 'avgSaleWindowDays' ? 0 : Array.isArray(v) ? v.length : v ? 1 : 0), 0)
   // Website vs warehouse ignores the Status filter (it is about the website's status vs the warehouse's own): with a Status filter on, take the unfiltered feed, still narrowed by category / sub-category / product.
   const webSkus = useMemo(() => {
@@ -352,7 +342,7 @@ export default function HealthDesktopV2({ m }) {
           <Seg label="Avg sale window" value={win} options={[[7, 'Avg sale 7d'], [15, '15d'], [30, '30d']]} onChange={v => setFilters(f => ({ ...f, avgSaleWindowDays: v }))} />
           <button type="button" className="iv-btn" onClick={openOos} title="Out-of-stock SKUs: days out, avg daily sale, ASP and the sale lost">Out-of-stock loss ›</button>
         </>}
-        <FiltersButton count={filterCount}><FilterPanel data={data} filters={filters} setFilters={setFilters} open popover /></FiltersButton>
+        <FilterDrawer count={filterCount} chips={filterChips} onClear={() => setFilters(f => ({ avgSaleWindowDays: f.avgSaleWindowDays }))}><FilterPanel data={data} filters={filters} setFilters={setFilters} open popover drawer /></FilterDrawer>
         {!oosOpen && <ExportMenu title="Export CSV" items={[
           { label: 'Inventory detail', onClick: () => m.exportCsv('inventory_detail.csv', m.DETAIL_EXPORT_COLS, ex.detail) },
           { label: 'Location-wise inventory', onClick: () => m.exportCsv('location_wise_inventory.csv', m.PIVOT_EXPORT_COLS, ex.pivot) },

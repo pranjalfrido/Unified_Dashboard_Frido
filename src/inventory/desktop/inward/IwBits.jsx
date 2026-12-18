@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Cell, LabelList, ReferenceLine } from 'recharts'
 import { DesktopFilterFields } from '../../InwardPage.jsx'
+import FilterDrawer from '../../../shell/FilterDrawer.jsx'
+import { chipsFor } from '../../../shell/filterKit.js'
 import { inwardFilterCount } from '../../useInward.js'
 import { fmtBucket, fmtUnits, fmtRatio } from '../../inwardUtils.js'
 import { fmtUnitsShort } from '../shared/ivFormat.js'
@@ -89,32 +90,18 @@ export function IwChart({ data, grain, mode, types }) {
   )
 }
 
-// Filters popover for the tab bar: opens under the button and aligns to its right edge, so it stays inside the viewport (today it is clipped).
+// Filters button for the tab bar: the shared right-hand drawer; the applied filters show as chips under the tabs.
 export function IwFilters({ opts, filters, setFilters }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef(null)
-  useEffect(() => {
-    if (!open) return undefined
-    const on = e => { if (ref.current && !ref.current.contains(e.target) && !e.target.closest('[data-smsel-panel]')) setOpen(false) }
-    const key = e => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', on); document.addEventListener('keydown', key)
-    return () => { document.removeEventListener('mousedown', on); document.removeEventListener('keydown', key) }
-  }, [open])
   const n = inwardFilterCount(filters)
+  const chips = [
+    ...[['warehouse', 'Warehouse'], ['sourceType', 'Source'], ['vendor', 'Vendor'], ['category', 'Category'], ['subCategory', 'Sub-category']].flatMap(([k, l]) => chipsFor(l, filters[k], v => setFilters(f => ({ ...f, [k]: v })), k)),
+    ...(filters.sku ? [{ key: 'sku', label: `SKU: ${filters.sku}`, onRemove: () => setFilters(f => ({ ...f, sku: '' })) }] : []),
+  ]
   return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      <button type="button" className="iv-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><line x1="4" y1="6" x2="20" y2="6" /><line x1="7" y1="12" x2="17" y2="12" /><line x1="10" y1="18" x2="14" y2="18" /></svg>
-        Filters{n > 0 && <span className="iv-in-fc">{n}</span>}
-      </button>
-      {open && (
-        <div className="iv-menu iv-in-fp" role="dialog" aria-label="Inward filters">
-          <b>Filters</b>
-          <DesktopFilterFields opts={opts} filters={filters} setFilters={setFilters} />
-          <span className="iv-note">Applies to every section; Reference lists ignore the date range.</span>
-        </div>
-      )}
-    </div>
+    <FilterDrawer count={n} chips={chips} onClear={() => setFilters({})}
+      hint={<span className="iv-note">Applies to every section; Reference lists ignore the date range.</span>}>
+      <DesktopFilterFields opts={opts} filters={filters} setFilters={setFilters} />
+    </FilterDrawer>
   )
 }
 

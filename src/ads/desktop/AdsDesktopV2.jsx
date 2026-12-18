@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
 import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
+import FilterDrawer from '../../shell/FilterDrawer.jsx'
+import { chipsFor } from '../../shell/filterKit.js'
 import { Delta, Seg, SV2_CSS } from '../../sales/desktop/ui.jsx'
 import Info, { INFO_CSS } from '../../overview/desktop/InfoTip.jsx'
 import { fmtN, fmtBig, exportCSV } from '../../utils.js'
@@ -109,35 +111,32 @@ export const ADS_V2_CSS = SV2_CSS + INFO_CSS + CSS
 
 // ── frame pieces ────────────────────────────────────────────────────────────────────────────────────────────────
 function StripControls({ filters, exportItems }) {
-  const [fo, setFo] = useState(false), [eo, setEo] = useState(false)
+  const [eo, setEo] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
-    if (!fo && !eo) return
-    const on = e => { if (ref.current && !ref.current.contains(e.target)) { setFo(false); setEo(false) } }
+    if (!eo) return
+    const on = e => { if (ref.current && !ref.current.contains(e.target)) setEo(false) }
     document.addEventListener('mousedown', on)
     return () => document.removeEventListener('mousedown', on)
-  }, [fo, eo])
+  }, [eo])
   const f = filters
+  const n = f.selCat.length + f.selSubCat.length
+  const chips = f.enabled ? [
+    ...chipsFor('Category', f.selCat, v => { f.setSelCat(v); f.setSelSubCat([]) }, 'cat'),
+    ...chipsFor('Sub-category', f.selSubCat, f.setSelSubCat, 'sub'),
+  ] : null
   return (
     <div className="pv2-ctl" ref={ref}>
+      <FilterDrawer count={n} chips={chips} disabled={!f.enabled} buttonTitle={f.enabled ? undefined : 'Filters come in the next step'}
+        onClear={() => { f.setSelCat([]); f.setSelSubCat([]) }}
+        hint={<p className="mu sm" style={{ margin: '4px 0 0', fontSize: 11.5, color: '#76807b', lineHeight: 1.45 }}>Filters the KPIs, the chart, the campaigns linked to those products and the product tables. Clicks, impressions, orders, cost / order, CTR, CPC and CPM are not available by category; CAC, pacing, the channel tables and Last 6 months stay unfiltered.</p>}>
+        <label style={{ display: 'block' }}><span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#18221d', marginBottom: 5 }}>Category</span>
+          <select aria-label="Category" style={{ width: '100%', font: 'inherit', fontSize: 13, padding: '8px 10px', border: '1px solid #d6e3db', borderRadius: 10, background: '#fff' }} value={f.selCat[0] || ''} onChange={e => { f.setSelCat(e.target.value ? [e.target.value] : []); f.setSelSubCat([]) }}><option value="">All</option>{f.catOptions.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+        <label style={{ display: 'block' }}><span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#18221d', marginBottom: 5 }}>Sub-category</span>
+          <select aria-label="Sub-category" style={{ width: '100%', font: 'inherit', fontSize: 13, padding: '8px 10px', border: '1px solid #d6e3db', borderRadius: 10, background: '#fff' }} value={f.selSubCat[0] || ''} onChange={e => f.setSelSubCat(e.target.value ? [e.target.value] : [])}><option value="">All</option>{f.subCatOptions.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+      </FilterDrawer>
       <div style={{ position: 'relative' }}>
-        <button type="button" className="pv2-btn" disabled={!f.enabled} aria-haspopup="true" aria-expanded={fo} title={f.enabled ? undefined : 'Filters come in the next step'} onClick={() => { setFo(o => !o); setEo(false) }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg>Filters{f.active ? ` · ${f.selCat.length + f.selSubCat.length}` : ''}
-        </button>
-        {fo && f.enabled && (
-          <div className="av2" style={{ position: 'absolute', right: 0, top: '100%', width: 0, height: 0, padding: 0, gap: 0, display: 'block', zIndex: 60 }}><div className="pop fpop" role="dialog" aria-label="Filters">
-            <b>Filters</b>
-            <label style={{ display: 'block', marginTop: 10 }}><span className="mu sm">Category</span>
-              <select aria-label="Category" value={f.selCat[0] || ''} onChange={e => { f.setSelCat(e.target.value ? [e.target.value] : []); f.setSelSubCat([]) }}><option value="">All</option>{f.catOptions.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
-            <label style={{ display: 'block' }}><span className="mu sm">Sub-category</span>
-              <select aria-label="Sub-category" value={f.selSubCat[0] || ''} onChange={e => f.setSelSubCat(e.target.value ? [e.target.value] : [])}><option value="">All</option>{f.subCatOptions.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><button type="button" className="lk" onClick={() => { f.setSelCat([]); f.setSelSubCat([]) }}>Clear all</button><button type="button" className="btn" onClick={() => setFo(false)}>Done</button></div>
-            <p className="mu sm" style={{ margin: '10px 0 0' }}>Filters the KPIs, the chart, the campaigns linked to those products and the product tables. Clicks, impressions, orders, cost / order, CTR, CPC and CPM are not available by category; CAC, pacing, the channel tables and Last 6 months stay unfiltered.</p>
-          </div></div>
-        )}
-      </div>
-      <div style={{ position: 'relative' }}>
-        <button type="button" className="pv2-btn" aria-haspopup="menu" aria-expanded={eo} onClick={() => { setEo(o => !o); setFo(false) }}>Export ▾</button>
+        <button type="button" className="pv2-btn" aria-haspopup="menu" aria-expanded={eo} onClick={() => setEo(o => !o)}>Export ▾</button>
         {eo && (
           <div className="pv2-menu" role="menu">
             {exportItems.map(it => <button key={it.label} type="button" role="menuitem" onClick={() => { setEo(false); it.onClick() }}>{it.label}</button>)}

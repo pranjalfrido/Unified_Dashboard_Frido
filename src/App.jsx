@@ -64,7 +64,6 @@ import MobileBottomNav from './responsive/MobileBottomNav.jsx'
 import AppBanner from './responsive/AppBanner.jsx'
 import { onPageSwitch, registerSnapshot, takeSnapshot, isChunkError, reloadOnceForChunkError } from './silentUpdate.js'
 import { OverviewFilterButton, OverviewFilterStrip } from './overview/OverviewFilters.jsx'
-import FilteredStrip from './responsive/FilteredStrip.jsx'
 import { desktopStatus } from './config/metricTargets.js'
 import DesktopSidebar from './shell/DesktopSidebar.jsx'
 import { useDisplayScale } from './shell/displayScale.js'
@@ -91,6 +90,8 @@ import { buildNavModel } from './shell/navModel.js'
 import { pathForNav } from './shell/navPaths.js'
 import { useSalesPrev } from './overview/desktop/useSalesPrev.js'
 import ScrollTabs from './sales/desktop/ScrollTabs.jsx'
+import FilterDrawer from './shell/FilterDrawer.jsx'
+import { chipsFor, useInlineFlyout } from './shell/filterKit.js'
 import AdsDesktopV2 from './ads/desktop/AdsDesktopV2.jsx'
 import { breakevenOf, PNL_ID, ADS_V2_TABS, AD_CHANNELS } from './ads/desktop/adsV2Data.js'
 import SalesOverallV2 from './sales/desktop/SalesOverallV2.jsx'
@@ -134,7 +135,7 @@ import LogPerfFilterButton from './logistics/mobile/LogPerfFilters.jsx'
 import PerfMobile from './logistics/mobile/PerfMobile.jsx'
 import { HeaderFilterIcon, HeaderMonthPill } from './logistics/mobile/LogHeaderBits.jsx'
 import { perfStripItems, perfRemove, perfClear } from './logistics/mobile/logPerfFilterState.js'
-import { activeSalesFilters, setSalesFilter, clearAllSalesFilters } from './overview/salesFilters.js'
+import { activeSalesFilters, setSalesFilter, clearAllSalesFilters, SALES_FILTERS } from './overview/salesFilters.js'
 import ChannelScorecardMobile from './overview/ChannelScorecardMobile.jsx'
 import LogisticsOpsMobile from './overview/LogisticsOpsMobile.jsx'
 import BusinessStateMobile from './overview/BusinessStateMobile.jsx'
@@ -295,6 +296,7 @@ function LDropdown({ label, options, value, onChange, flex }) {
 }
 
 function LMultiDropdown({ label, options, value, onChange, flex }) {
+  const inl = useInlineFlyout()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [staged, setStaged] = useState([])
@@ -326,12 +328,13 @@ function LMultiDropdown({ label, options, value, onChange, flex }) {
         <span style={{ fontSize: 9, flexShrink: 0 }}>{open ? '▲' : '▼'}</span>
       </button>
       {open && (
-        <div style={{ position: 'fixed', zIndex: 400, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: '0 8px 28px rgba(0,0,0,.18)', width: 240, maxHeight: 320, display: 'flex', flexDirection: 'column',
+        <div className="fd-fly" style={{ position: 'fixed', zIndex: 400, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: '0 8px 28px rgba(0,0,0,.18)', width: 240, maxHeight: 320, display: 'flex', flexDirection: 'column',
           ...(() => { try { const r = ref.current?.getBoundingClientRect(); const spaceBelow = window.innerHeight - r.bottom; return spaceBelow < 340 ? { bottom: (window.innerHeight - r.top + 4) + 'px', left: (r.right + 4) + 'px' } : { top: (r.bottom + 4) + 'px', left: (r.right + 4) + 'px' } } catch { return { top: 0, left: 0 } } })()
         }}>
           <div style={{ padding: '7px 8px', borderBottom: `1px solid ${C.border}` }}>
             <input autoFocus value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${label.toLowerCase()}...`} style={{ width: '100%', fontSize: 11.5, padding: '5px 8px', border: `1px solid ${C.border2}`, borderRadius: 6, outline: 'none', fontFamily: 'var(--font)', background: C.bg, boxSizing: 'border-box' }} />
           </div>
+          {inl && <div className="fd-cnt">{staged.length} selected</div>}
           {filtered.length > 0 && (
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 14px 7px', cursor: 'pointer', fontSize: 12, fontWeight: 700, color: C.t1, borderBottom: `1px solid ${C.border}` }}>
               <input type="checkbox" checked={allSelected} onChange={toggleAll} style={{ accentColor: C.acm }} />
@@ -349,7 +352,7 @@ function LMultiDropdown({ label, options, value, onChange, flex }) {
           </div>
           <div style={{ display: 'flex', gap: 6, padding: '8px 10px', borderTop: `1px solid ${C.border}` }}>
             <button onClick={handleClear} style={{ flex: 1, fontSize: 11, padding: '5px 0', borderRadius: 5, border: `1px solid ${C.border2}`, background: C.card, color: C.t2, cursor: 'pointer', fontFamily: 'var(--font)' }}>Clear</button>
-            <button onClick={handleApply} style={{ flex: 1, fontSize: 11, padding: '5px 0', borderRadius: 5, border: 'none', background: C.acm, color: '#1a1a1a', cursor: 'pointer', fontWeight: 700, fontFamily: 'var(--font)' }}>Apply</button>
+            <button data-fd-apply onClick={handleApply} style={{ flex: 1, fontSize: 11, padding: '5px 0', borderRadius: 5, border: 'none', background: C.acm, color: '#1a1a1a', cursor: 'pointer', fontWeight: 700, fontFamily: 'var(--font)' }}>Apply</button>
           </div>
         </div>
       )}
@@ -1017,6 +1020,21 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     }, 0)
   }, [lFilters])
 
+  // Applied filters as chips under the tabs (new layout). Forward/Reverse is the tab itself, so it is not a chip.
+  const setL = (key, extra) => v => setLFilters(f => ({ ...f, [key]: v, ...(extra || {}) }))
+  const lChips = [
+    ...chipsFor('Courier', lFilters.couriers, setL('couriers'), 'couriers'),
+    ...(lFilters.sddNdd && lFilters.sddNdd !== 'all' ? [{ key: 'sddNdd', label: `Shipment type: ${lFilters.sddNdd}`, onRemove: () => setLFilters(f => ({ ...f, sddNdd: 'all' })) }] : []),
+    ...chipsFor('Pickup state', lFilters.pickupState, setL('pickupState'), 'pickupState'),
+    ...chipsFor('Drop state', lFilters.dropState, setL('dropState'), 'dropState'),
+    ...chipsFor('Drop city', lFilters.dropCity, setL('dropCity'), 'dropCity'),
+    ...chipsFor('Payment', lFilters.paymentMode, setL('paymentMode'), 'paymentMode'),
+    ...chipsFor('Category', lFilters.category, setL('category', { subCategory: [] }), 'category'),
+    ...chipsFor('Sub-category', lFilters.subCategory, setL('subCategory'), 'subCategory'),
+    ...chipsFor('Weight slab', lFilters.weightSlabs, setL('weightSlabs'), 'weightSlabs'),
+  ]
+  const lClearAll = () => setLFilters(f => ({ ...f, couriers: [], sddNdd: 'all', pickupState: [], dropState: [], dropCity: [], paymentMode: [], category: [], subCategory: [], weightSlabs: [] }))
+
   const filterSidebarContent = (
     <div style={{ width: 220, margin: '8px 12px 12px 0', padding: '14px 12px', paddingRight: 8, display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto', height: 'auto', flex: 1, minHeight: 0, background: C.card, borderRadius: 16, boxShadow: '0 2px 4px rgba(26,28,35,.04),0 4px 12px rgba(26,28,35,.06)', boxSizing: 'border-box' }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: C.t1, letterSpacing: 0 }}>Courier Partner</div>
@@ -1117,7 +1135,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   return (
     <div className={v2on ? 'xc-root' : undefined} style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
       {v2on && <style>{PNL_V2_CSS}{PC_V2_CSS}{PERF_CSS}</style>}
-      {v2on && <PerfStripV2 dir={lFilters.shipmentType === 'reverse' ? 'reverse' : lFilters.shipmentType === 'forward' ? 'forward' : ''} onDir={d => setLFilters(f => ({ ...f, shipmentType: d }))} filterContent={filterSidebarContent} activeCount={lActiveCount} exportItems={exportItems} />}
+      {v2on && <PerfStripV2 dir={lFilters.shipmentType === 'reverse' ? 'reverse' : lFilters.shipmentType === 'forward' ? 'forward' : ''} onDir={d => setLFilters(f => ({ ...f, shipmentType: d }))} filterContent={filterSidebarContent} activeCount={lActiveCount} chips={lChips} onClear={lClearAll} exportItems={exportItems} />}
       <LoadingOverlay loading={loading} label="Loading logistics" />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
 
@@ -6770,6 +6788,7 @@ function PaginatedCard({ title, rows, columns, pageSize = 10 }) {
 
 // ── Multi-select Voucher Dropdown ────────────────────────────
 function VoucherDropdown({ voucherList, selected, onChange }) {
+  const inl = useInlineFlyout()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [pending, setPending] = useState(null)
@@ -6810,10 +6829,11 @@ function VoucherDropdown({ voucherList, selected, onChange }) {
         <span style={{ fontSize: 8, color: C.t3, flexShrink: 0 }}>▼</span>
       </div>
       {open && flyoutPos && (
-        <div style={{ position: 'fixed', top: flyoutPos.top, left: flyoutPos.left, zIndex: 500, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.14)', width: 240 }}>
+        <div className="fd-fly" style={{ position: 'fixed', top: flyoutPos.top, left: flyoutPos.left, zIndex: 500, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.14)', width: 240 }}>
           <div style={{ padding: '7px 8px', borderBottom: `1px solid ${C.border}` }}>
             <input ref={searchInputRef} value={search} onChange={e => setSearch(e.target.value)} onMouseDown={e => e.stopPropagation()} placeholder="Search voucher…" style={{ width: '100%', fontSize: 11.5, padding: '4px 8px', border: `1.5px solid ${search ? C.acm : C.border2}`, borderRadius: 6, outline: 'none', fontFamily: 'var(--font)', background: search ? C.acl : C.bg }} />
           </div>
+          {inl && <div className="fd-cnt">{staged.length} selected</div>}
           <div style={{ maxHeight: 260, overflowY: 'auto', paddingRight: 10 }}>
             {filtered.map(({ code }) => {
               const checked = staged.includes(code)
@@ -6828,7 +6848,7 @@ function VoucherDropdown({ voucherList, selected, onChange }) {
           </div>
           <div style={{ display: 'flex', gap: 6, padding: '8px', borderTop: `1px solid ${C.border}` }}>
             <button onMouseDown={e => e.stopPropagation()} onClick={clear} style={{ flex: 1, fontSize: 11.5, fontWeight: 600, padding: '5px 0', borderRadius: 6, border: `1.5px solid ${C.border2}`, background: 'transparent', color: C.t2, cursor: 'pointer', fontFamily: 'var(--font)' }}>Clear</button>
-            <button onMouseDown={e => e.stopPropagation()} onClick={apply} style={{ flex: 1, fontSize: 11.5, fontWeight: 700, padding: '5px 0', borderRadius: 6, border: 'none', background: C.acc, color: C.acd, cursor: 'pointer', fontFamily: 'var(--font)' }}>Apply</button>
+            <button data-fd-apply onMouseDown={e => e.stopPropagation()} onClick={apply} style={{ flex: 1, fontSize: 11.5, fontWeight: 700, padding: '5px 0', borderRadius: 6, border: 'none', background: C.acc, color: C.acd, cursor: 'pointer', fontFamily: 'var(--font)' }}>Apply</button>
           </div>
         </div>
       )}
@@ -6871,6 +6891,7 @@ function useFlyoutPosition(open, triggerRef, flyoutWidth) {
 
 // ── Searchable single-select dropdown ────────────────────────
 function SearchableSelect({ options, value, onChange, placeholder, dropdownWidth, multi }) {
+  const inl = useInlineFlyout()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [pending, setPending] = useState(null) // staged selection before Apply (multi only)
@@ -6920,10 +6941,11 @@ function SearchableSelect({ options, value, onChange, placeholder, dropdownWidth
         <span style={{ fontSize: 8, color: C.t3, flexShrink: 0 }}>▼</span>
       </div>
       {open && flyoutPos && (
-        <div style={{ position: 'fixed', top: flyoutPos.top, left: flyoutPos.left, zIndex: 500, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.14)', width: dropdownWidth || 220 }}>
+        <div className="fd-fly" style={{ position: 'fixed', top: flyoutPos.top, left: flyoutPos.left, zIndex: 500, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.14)', width: dropdownWidth || 220 }}>
           <div style={{ padding: '7px 8px', borderBottom: `1px solid ${C.border}` }}>
             <input ref={searchInputRef} value={search} onChange={e => setSearch(e.target.value)} onMouseDown={e => e.stopPropagation()} placeholder={`Search ${placeholder?.toLowerCase() || ''}…`} style={{ width: '100%', fontSize: 11.5, padding: '4px 8px', border: `1.5px solid ${search ? C.acm : C.border2}`, borderRadius: 6, outline: 'none', fontFamily: 'var(--font)', background: search ? C.acl : C.bg }} />
           </div>
+          {multi && inl && <div className="fd-cnt">{staged.length} selected</div>}
           <div style={{ maxHeight: 240, overflowY: 'auto', paddingRight: 10 }}>
             {filtered.map(opt => {
               const active = multi ? staged.includes(opt) : staged === opt
@@ -6940,7 +6962,7 @@ function SearchableSelect({ options, value, onChange, placeholder, dropdownWidth
             <div style={{ display: 'flex', gap: 6, padding: '8px', borderTop: `1px solid ${C.border}` }}>
               <button onMouseDown={e => e.stopPropagation()} onClick={clear} style={{ flex: 1, fontSize: 11.5, fontWeight: 600, padding: '5px 0', borderRadius: 6, border: `1.5px solid ${C.border2}`, background: 'transparent', color: C.t2, cursor: 'pointer', fontFamily: 'var(--font)' }}>Clear</button>
               <button onMouseDown={e => e.stopPropagation()} onClick={() => setPending(filtered)} style={{ flex: 1, fontSize: 11.5, fontWeight: 600, padding: '5px 0', borderRadius: 6, border: `1.5px solid ${C.border2}`, background: 'transparent', color: C.t2, cursor: 'pointer', fontFamily: 'var(--font)' }}>Select All</button>
-              <button onMouseDown={e => e.stopPropagation()} onClick={apply} style={{ flex: 1, fontSize: 11.5, fontWeight: 700, padding: '5px 0', borderRadius: 6, border: 'none', background: C.acc, color: C.acd, cursor: 'pointer', fontFamily: 'var(--font)' }}>Apply</button>
+              <button data-fd-apply onMouseDown={e => e.stopPropagation()} onClick={apply} style={{ flex: 1, fontSize: 11.5, fontWeight: 700, padding: '5px 0', borderRadius: 6, border: 'none', background: C.acc, color: C.acd, cursor: 'pointer', fontFamily: 'var(--font)' }}>Apply</button>
             </div>
           )}
         </div>
@@ -16095,7 +16117,7 @@ function LaunchDropdown({ value, onChange }) {
         <span style={{ fontSize: 8, color: C.t3, flexShrink: 0 }}>▼</span>
       </div>
       {open && flyoutPos && (
-        <div style={{ position: 'fixed', top: flyoutPos.top, left: flyoutPos.left, zIndex: 500, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.14)', width: 220, overflow: 'hidden' }}>
+        <div className="fd-fly" style={{ position: 'fixed', top: flyoutPos.top, left: flyoutPos.left, zIndex: 500, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.14)', width: 220, overflow: 'hidden' }}>
           {selected && <div onClick={() => { onChange(''); setOpen(false) }} style={{ padding: '9px 14px', fontSize: 12, color: C.t3, cursor: 'pointer', borderBottom: `1px solid ${C.border}` }}>All Product Launch</div>}
           {LAUNCH_OPTS.map(opt => (
             <div key={opt.id} onClick={() => { onChange(opt.id); setOpen(false) }}
@@ -16112,7 +16134,7 @@ function LaunchDropdown({ value, onChange }) {
 // same set of filters in a floating box. `children` are the filter controls to render inside —
 // callers (SalesPage) decide which controls apply per active channel (e.g. Payment Types/Vouchers
 // only render for Shopify), same conditional logic the old always-visible row already used.
-function FilterIconPopover({ children, activeCount }) {
+function FilterIconPopover({ children, activeCount, drawer = false, chips = null, onClear = null }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
 
@@ -16122,6 +16144,8 @@ function FilterIconPopover({ children, activeCount }) {
     return () => document.removeEventListener('mousedown', handler)
   }, [])
 
+  // New desktop layout: the shared right-hand drawer (preview round 2, A8). Same controls, same state, same results.
+  if (drawer) return <FilterDrawer count={activeCount} chips={chips} onClear={onClear}>{children}</FilterDrawer>
   return (
     <div ref={ref} style={{ position: 'relative', flexShrink: 0, marginLeft: 'auto' }}>
       <button onClick={() => setOpen(o => !o)} title="Filters" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, padding: '4px 10px', borderRadius: 7, border: `1px solid ${activeCount > 0 ? C.acm : C.border}`, background: activeCount > 0 ? C.acl : C.card, color: C.t1, cursor: 'pointer' }}>
@@ -17139,6 +17163,12 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
     + (filters.productAge ? 1 : 0)
     + (desktopV2 ? (filters.region?.length || 0) + (filters.tier?.length || 0) + (filters.state?.length || 0) + (filters.city ? 1 : 0) : 0)
 
+  // Applied filters as chips under the tabs (new layout): one per value, "Category: Footwear ×"; the sub-channel is the D2C sub-tab, not a filter.
+  const salesDrawerChips = activeSalesFilters(filters).filter(i => i.key !== 'subChannel').flatMap(i => {
+    const d = SALES_FILTERS.find(x => x.key === i.key)
+    return chipsFor(i.label, i.values.map(v => (d?.show ? d.show(v) : v)), rest => setFilters(setSalesFilter(i.key, i.values.filter(v => rest.includes(d?.show ? d.show(v) : v)))), i.key)
+  })
+
   const rightCtl = (
     <div className={desktopV2 ? 'rc2' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
             {activeTab === 'shopify' && !v2Chan && !v2Ret && (
@@ -17399,7 +17429,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
                 )}
               </div>
             )}
-            <FilterIconPopover activeCount={activeFilterCount}>
+            <FilterIconPopover activeCount={activeFilterCount} drawer={desktopV2} chips={desktopV2 ? salesDrawerChips : null} onClear={() => setFilters(clearAllSalesFilters)}>
             <SearchableSelect multi options={cats} value={filters.category || []} onChange={v => setFilters(f => ({ ...f, category: v, subCategory: [] }))} placeholder="All Categories" />
             <SearchableSelect multi options={subCats} value={filters.subCategory || []} onChange={v => setFilters(f => ({ ...f, subCategory: v }))} placeholder="All Sub-categories" dropdownWidth={320} />
             <SearchableSelect multi options={skuOpts} value={filters.sku || []} onChange={v => setFilters(f => ({ ...f, sku: v }))} placeholder="All SKUs" dropdownWidth={280} />
@@ -17453,7 +17483,6 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
         </div>
       </div>
       )}
-      {desktopV2 && <FilteredStrip items={activeSalesFilters(filters)} tone="light" onRemove={key => setFilters(setSalesFilter(key, []))} onClear={() => setFilters(clearAllSalesFilters)} />}
       {/* Content */}
       <div className={desktopV2 ? 'page-scroll pg-strip' : 'page-scroll'} ref={salesScrollRef}>
         {activeTab === 'all' && <AllTab v2={desktopV2} prevState={prevState} data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} setPage={setPage} allowedTabs={allowedTabs}
@@ -22301,7 +22330,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           )}
           {page === 'sales' && data && hasSalesAccess(allowedTabs) && <SalesPage desktopV2={newShell} prevLoaders={prevLoaders} data={data} filters={filters} setFilters={setFilters} activeTab={activeTab} setActiveTab={setActiveTab} fetchData={fetchData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} shopifyView={shopifyView} setShopifyView={setShopifyView} d2cSubChannelFromUrl={d2cSubChannelFromUrl} onD2cSubChange={goToSalesSub} allowedTabs={allowedTabs} subCatFirstOrderMap={subCatFirstOrderMap} setPage={setPage} onMenu={setSalesMenu} />}
           {page === 'pnl' && pnlActiveTab === 'product-cost' && <ProductCostPage v2={newShell} sub={urlSub2} sources={pcSources} onSub={s => goTo('pnl', 'product-cost', s)} onCtrl={setPcCtrl} />}
-          {page === 'pnl' && pnlActiveTab !== 'product-cost' && data && hasPnlAccess(allowedTabs) && <PnLPage desktopV2={newShell} filtersSlot={newShell ? (() => { const pc = Object.keys(data?.catMap || {}).filter(Boolean).sort(); const sel = filters.category?.length > 0 ? filters.category : null; const psc = [...new Set(Object.keys(data?.subCatMap || {}).filter(k => !sel || sel.includes(k.split('::')[0])).map(k => k.split('::')[1]).filter(Boolean))].sort(); return (<FilterIconPopover activeCount={(filters.category?.length || 0) + (filters.subCategory?.length || 0)}><SearchableSelect multi options={pc} value={filters.category || []} onChange={v => setFilters(f => ({ ...f, category: v, subCategory: [] }))} placeholder="All Categories" /><SearchableSelect multi options={psc} value={filters.subCategory || []} onChange={v => setFilters(f => ({ ...f, subCategory: v }))} placeholder="All Sub-categories" dropdownWidth={320} /><button onClick={() => setFilters(f => ({ ...f, category: [], subCategory: [] }))} className="fclr">✕ Clear</button></FilterIconPopover>) })() : null} data={data} filters={filters} setFilters={setFilters} activeTab={pnlActiveTab} setActiveTab={setPnlActiveTab} amzChannelView={pnlAmzView} setAmzChannelView={setPnlAmzView} offlineSub={pnlOfflineSub} setOfflineSub={setPnlOfflineSub} d2cSubCh={pnlD2cSubCh} setD2cSubCh={setPnlD2cSubCh} allowedTabs={allowedTabs} loadPeriod={loadPnlPeriod} />}
+          {page === 'pnl' && pnlActiveTab !== 'product-cost' && data && hasPnlAccess(allowedTabs) && <PnLPage desktopV2={newShell} filtersSlot={newShell ? (() => { const pc = Object.keys(data?.catMap || {}).filter(Boolean).sort(); const sel = filters.category?.length > 0 ? filters.category : null; const psc = [...new Set(Object.keys(data?.subCatMap || {}).filter(k => !sel || sel.includes(k.split('::')[0])).map(k => k.split('::')[1]).filter(Boolean))].sort(); return (<FilterIconPopover drawer chips={[...chipsFor('Category', filters.category, v => setFilters(f => ({ ...f, category: v, subCategory: [] })), 'category'), ...chipsFor('Sub-category', filters.subCategory, v => setFilters(f => ({ ...f, subCategory: v })), 'subCategory')]} onClear={() => setFilters(f => ({ ...f, category: [], subCategory: [] }))} activeCount={(filters.category?.length || 0) + (filters.subCategory?.length || 0)}><SearchableSelect multi options={pc} value={filters.category || []} onChange={v => setFilters(f => ({ ...f, category: v, subCategory: [] }))} placeholder="All Categories" /><SearchableSelect multi options={psc} value={filters.subCategory || []} onChange={v => setFilters(f => ({ ...f, subCategory: v }))} placeholder="All Sub-categories" dropdownWidth={320} /><button onClick={() => setFilters(f => ({ ...f, category: [], subCategory: [] }))} className="fclr">✕ Clear</button></FilterIconPopover>) })() : null} data={data} filters={filters} setFilters={setFilters} activeTab={pnlActiveTab} setActiveTab={setPnlActiveTab} amzChannelView={pnlAmzView} setAmzChannelView={setPnlAmzView} offlineSub={pnlOfflineSub} setOfflineSub={setPnlOfflineSub} d2cSubCh={pnlD2cSubCh} setD2cSubCh={setPnlD2cSubCh} allowedTabs={allowedTabs} loadPeriod={loadPnlPeriod} />}
           {page === 'ads' && (adsCache || data) && hasAdsAccess(allowedTabs) && (
             <AdsTab data={adsCache ? { ...(data || {}), cred: (credIsCurrent ? data.cred : null) ?? (adsCachedMeta?.credCache?.byCategory?.length ? adsCachedMeta.credCache : null) ?? data?.cred ?? {}, chMap: data?.chMap || adsCachedChMap || {}, nOrders: data?.nOrders ?? adsCachedMeta?.nOrders ?? 0, nCusts: data?.nCusts ?? adsCachedMeta?.nCusts ?? 0, repeatCusts: data?.repeatCusts ?? adsCachedMeta?.repeatCusts ?? 0, shopify: data?.shopify || { totals: { orders: adsCachedMeta?.shopifyOrders || 0 } }, ads: { ...adsCache, byAdType: data?.ads?.byAdType || [], ...(newShell ? { campaigns: data?.ads?.campaigns || [] } : {}), nCusts: data?.ads?.nCusts, repeatCusts: data?.ads?.repeatCusts } } : data} filters={filters} selPlatform={adsSelPlatform} setSelPlatform={setAdsSelPlatform} allowedTabs={allowedTabs} desktopV2={newShell} chMapLive={!!data?.chMap} adsFromCache={!!adsCache} probeSnap={pnlSnap} requestProbeSnap={salesCacheFiles.full ? requestPnlSnap : null} probeDetailReady={rawPhases.includes('pnl_detail') || rawPhases.includes('full')} />
           )}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
 import InfoPopover from '../../responsive/InfoPopover.jsx'
 import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
+import FilterDrawer from '../../shell/FilterDrawer.jsx'
 import { prevRange } from '../../overview/usePrevPeriod.js'
 import { rangeShort } from './perfFmt.js'
 import { SERIES, kGap } from '../../shell/seriesPalette.js'
@@ -128,26 +129,21 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, e
 }
 
 // The strip: Forward / Reverse pills on the left; Filters and Export on the right.
-export function PerfStripV2({ dir, onDir, filterContent, activeCount, exportItems }) {
-  const [fo, setFo] = useState(false), [eo, setEo] = useState(false)
+export function PerfStripV2({ dir, onDir, filterContent, activeCount, chips, onClear, exportItems }) {
+  const [eo, setEo] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
-    if (!fo && !eo) return
-    const on = e => { if (ref.current && !ref.current.contains(e.target)) { setFo(false); setEo(false) } }
+    if (!eo) return
+    const on = e => { if (ref.current && !ref.current.contains(e.target)) setEo(false) }
     document.addEventListener('mousedown', on)
     return () => document.removeEventListener('mousedown', on)
-  }, [fo, eo])
+  }, [eo])
   const right = (
     <div className="pv2-ctl xc-strip-r" ref={ref}>
-      <div style={{ position: 'relative' }}>
-        <button type="button" className="pv2-btn" aria-haspopup="dialog" aria-expanded={fo} onClick={() => { setFo(o => !o); setEo(false) }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg>Filters{activeCount ? ` · ${activeCount}` : ''}
-        </button>
-        {fo && <div className="xc-pop xg-pop" role="dialog" aria-label="Filters"><b>Filters</b><div className="xg-fgrid">{filterContent}</div></div>}
-      </div>
+      <FilterDrawer count={activeCount} chips={chips} onClear={onClear}>{filterContent}</FilterDrawer>
       {exportItems?.length > 0 && (
         <div style={{ position: 'relative' }}>
-          <button type="button" className="pv2-btn" aria-haspopup="menu" aria-expanded={eo} onClick={() => { setEo(o => !o); setFo(false) }}>Export ▾</button>
+          <button type="button" className="pv2-btn" aria-haspopup="menu" aria-expanded={eo} onClick={() => setEo(o => !o)}>Export ▾</button>
           {eo && <div className="pv2-menu" role="menu">{exportItems.map(it => <button key={it.label} type="button" role="menuitem" disabled={it.disabled} onClick={() => { setEo(false); it.onClick() }}>{it.label}</button>)}</div>}
         </div>
       )}

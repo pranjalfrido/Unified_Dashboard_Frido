@@ -624,7 +624,7 @@ function MobileAccordionSlicer({ label, options, selected, onChange, getKey, get
   )
 }
 
-function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sidebarTop, popover }) {
+function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sidebarTop, popover, drawer = false }) {
   const opts = data.filterOptions
   // Facility slicer offers Regular facilities only — the page shows Regular facilities only
   // (the Other Facilities view was removed 10-Dec-2026; the inventory source no longer carries
@@ -709,8 +709,8 @@ function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sid
       // page ground shows around the floating panel card.
     }}>
       <div style={{
-        width: popover ? 248 : SIDEBAR_WIDTH, padding: popover ? 0 : '12px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 10,
-        ...(popover ? { maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 } : { background: IC.surface }),
+        width: popover ? (drawer ? '100%' : 248) : SIDEBAR_WIDTH, padding: popover ? 0 : '12px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 10,
+        ...(popover ? (drawer ? {} : { maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 }) : { background: IC.surface }),
         ...(!popover && open ? {
           position: 'fixed', top: 'calc(var(--nav) + 18px)', left: 'calc(var(--sb) + 18px)',
           height: 'calc(var(--app-h) - var(--nav) - 30px)', overflowY: 'auto', paddingRight: 10,
