@@ -1,66 +1,75 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
-import { Chart } from '../../overview/desktop/SalesTrend.jsx'
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LabelList, LineChart, Line, CartesianGrid, Legend } from 'recharts'
 import Info from '../../overview/desktop/InfoTip.jsx'
 import { fmt, fmtN } from '../../overview/desktop/money.js'
-import { exportCSV } from '../../utils.js'
+import { exportCSV, PROVISIONAL_MATURITY_CUTOFF_DAYS } from '../../utils.js'
 import { fmtDateRangeHuman } from '../../responsive/format.js'
 import { returnPctByChannel } from '../../config/metricTargets.js'
+import { OWNERS } from '../../config/returnReasonOwners.js'
 import { SV2_CSS, Delta, Seg } from './ui.jsx'
 import {
-  useReturnAnalysis, groupReturnTrend, exportExchangeCsv, REASON_KINDS, reasonsFor, reasonProducts,
+  useReturnAnalysis, exportExchangeCsv, REASON_KINDS, reasonsFor, reasonProducts,
   immatureSince, maturityText, sizeSwapPct, exchTone,
 } from '../returnAnalysisData.js'
+import {
+  enrich, totalsOf, headlineNumbers, prevRange, settledCutoff, groupTrend, groupReasons, ownerTotals, reasonLabel, reasonByCategory, reasonTakeaways,
+  actFirstRows, paymentTakeaways, cancelShares, BUCKETS,
+} from './returnAnalysisAgg.js'
+import ReturnChartV2 from './ReturnChartV2.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
-import { useViewportWidth } from '../../responsive/useBreakpoint.js'
 
-// D2C · Return analysis for the new desktop layout. Same request, same data and the same helpers as the existing page
-// (useReturnAnalysis → /api/return-analysis); only the layout and styling are new. Every number is the API's own field.
+// D2C · Return analysis for the new desktop layout (redesign, Dec 2026). Same request, same data and the same helpers as the existing page
+// (useReturnAnalysis → /api/return-analysis); everything is aggregated on the client (returnAnalysisAgg.js). Phone / tablet use ReturnAnalysisMobile.
+// Total return % = Cancel % + RTO % + CIR %. Exchange is shown on its own. Retained revenue = Gross − Cancel − RTO − CIR value.
 
 const CSS = `
 .ra.page{padding:0;display:flex;flex-direction:column;gap:16px}
 .ra .hd{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:6px}
 .ra .back{font:inherit;font-size:13px;font-weight:600;color:#1f5a3d;background:#fff;border:1px solid #cfe0d6;border-radius:999px;padding:6px 14px;cursor:pointer}.ra .back:hover{background:#f2f7f4}
 .ra .hd h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.015em}.ra .hd .sp{flex:1}
-.ra .hl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}@media (max-width:1180px){.ra .hl{grid-template-columns:minmax(0,1fr)}}
-.ra .big{font-size:clamp(34px,3.2vw,44px);font-weight:700;letter-spacing:-.03em;line-height:1.05;cursor:pointer;background:none;border:0;font-family:inherit;padding:0;color:#18221d;text-align:left}
-.ra .big[aria-pressed=true]{color:#1f5a3d}
-.ra .lab{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b}
-.ra .lim{margin-top:16px}.ra .lim .t{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px}
-.ra .pbar{height:9px;border-radius:6px;background:#eef1ef;position:relative}.ra .pbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}.ra .pbar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:#c0392b}
-.ra .rt{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:16px}
-.ra .rtile{font:inherit;text-align:left;background:none;border:0;border-left:1px solid #e6ebe8;padding:2px 12px 10px 14px;cursor:pointer;position:relative;min-width:0;color:inherit}
-.ra .rtw{position:relative;min-width:0}.ra .rtw .ix{position:absolute;top:0;right:2px}
-.ra .rt>:first-child .rtile{border-left:0;padding-left:0}
-.ra .rtile .l,.ra .rtile .v,.ra .rtile .f{display:block}.ra .rtile .l{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b;white-space:nowrap}
-.ra .rtile .v{font-size:clamp(17px,1.4vw,21px);font-weight:700;letter-spacing:-.02em;margin-top:4px;white-space:nowrap}
-.ra .rtile .f{margin-top:5px;min-height:18px}
-.ra .rtile[aria-pressed=true] .l{color:#1f5a3d}.ra .rtile[aria-pressed=true]:after{content:'';position:absolute;left:14px;bottom:0;width:30px;height:3px;border-radius:3px;background:#1f5a3d}.ra .rt>:first-child .rtile[aria-pressed=true]:after{left:0}
-.ra .rtile.bad .v{color:#c0392b}.ra .rtile.warn .v{color:#9a6a12}
-.ra .why h4{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#42504a}
-.ra .why{border-left:1px solid #eef1ef;padding-left:24px}@media (max-width:1180px){.ra .why{border-left:0;padding-left:0;border-top:1px solid #eef1ef;padding-top:14px}}
-.ra .wr{display:grid;grid-template-columns:minmax(110px,200px) minmax(0,1fr) 56px 56px;gap:10px;align-items:center;padding:6px 0;font-size:13px}
-.ra .wr .bar{height:8px;border-radius:5px;background:#eef1ef;position:relative}.ra .wr .bar i{position:absolute;left:0;top:0;bottom:0;background:#d0675b;border-radius:5px}
-.ra .wr .n{color:#76807b;text-align:right}
+.ra .l{font-size:10.5px;font-weight:600;color:#76807b;letter-spacing:.03em;text-transform:uppercase;display:flex;align-items:center;gap:6px}
+.ra .mu2{color:#76807b}
+.ra .htop{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,440px);gap:24px}@media (max-width:1180px){.ra .htop{grid-template-columns:minmax(0,1fr)}}
+.ra .bigrow,.ra .vrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ra .big{font-size:clamp(34px,3vw,40px);font-weight:600;color:#2b3430;letter-spacing:-.02em;line-height:1.15}
+.ra .v{font-size:clamp(16px,1.5vw,20px);font-weight:600;color:#2b3430;white-space:nowrap}
+.ra .lim{max-width:520px;margin-top:10px}.ra .limb{position:relative;height:8px;background:#edf1ef;border-radius:4px}.ra .limb span{display:block;height:8px;border-radius:4px;background:#1f5a3d}.ra .limb i{position:absolute;top:-4px;width:2px;height:16px;background:#b5483b}
+.ra .lim .cap{font-size:11.5px;display:flex;justify-content:space-between;margin-top:4px;color:#76807b}
+.ra .box{background:#f4f7f5;border-radius:12px;padding:12px 14px;align-self:start}
+.ra .bb{height:10px;display:flex;border-radius:4px;overflow:hidden;background:#edf1ef;margin:8px 0}.ra .bb.s{height:14px;margin:0}.ra .bb span{display:block;height:100%}
+.ra .lg2{display:grid;grid-template-columns:1fr 1fr;gap:3px 18px;font-size:12px}.ra .lg2 div{display:flex;justify-content:space-between}.ra .lg2 i,.ra .lg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+.ra .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;color:#42504a;margin-top:6px;align-items:center}
+.ra .kp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-top:1px solid #e6ebe8;margin-top:14px;padding-top:12px}
+.ra .kp>div{padding:0 14px;border-left:1px solid #e6ebe8;min-width:0}.ra .kp>div:first-child{border:0;padding-left:0}
+.ra .kp .sm{font-size:11.5px;margin-top:2px;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ra .kp .sm.over{color:#b5483b}
+.ra .chh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;color:#76807b;margin:14px 0 4px}.ra .chh b{color:#18221d}.ra .chh .nseg{margin-left:auto}
+.ra .ha{background:#fbf0dc;color:#9a6a12;border-radius:4px;padding:1px 5px}.ra .hb{background:#f8e5e1;color:#b5483b;border-radius:4px;padding:1px 5px}
 .ra .lk2{font:inherit;font-size:12.5px;font-weight:600;color:#1f5a3d;background:none;border:0;cursor:pointer;padding:0}.ra .lk2:hover{text-decoration:underline}
 .ra .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}@media (max-width:1180px){.ra .g2{grid-template-columns:minmax(0,1fr)}}
-.ra .tw{max-height:425px;overflow:auto;scrollbar-width:thin}
+.ra .tw{overflow:auto;scrollbar-width:thin}
 .ra .tw::-webkit-scrollbar{width:4px;height:4px}.ra .tw::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}
-.ra th.s{white-space:normal}
-.ra th.s{position:sticky;top:0;background:#fff;z-index:3;padding-top:2px;cursor:pointer;user-select:none}.ra th.s:hover{color:#18221d}
-.ra td.f1,.ra th.f1{position:sticky;left:0;background:#fff;z-index:2;box-shadow:1px 0 0 #eef1ef}.ra th.f1{z-index:4}
-.ra tbody tr:hover td{background:#f8faf9}
-.ra .exs th,.ra .exs td{padding-left:6px;padding-right:6px}.ra .exs td.nm{max-width:210px}.ra .exs .xr{margin-left:4px;padding:1px 5px;font-size:10.5px}.ra .exs td.nm.f1{max-width:none;overflow:visible}.ra .exs td.nm.sw1,.ra .exs td.nm.sw2,.ra .exs td.nm.sw3{max-width:none;overflow:visible;font-size:12px}
-.ra td.nm{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ra tr.tot td{font-weight:700;background:#f6f8f7;position:sticky;bottom:0;border-top:1px solid #e6ebe8;z-index:2}
-.ra tr.sub td{background:#fafbfa;color:#5d6762;font-size:12px}
+.ra table.t{width:100%;border-collapse:collapse;font-size:12.5px}
+.ra .t th{font-size:10.5px;color:#76807b;font-weight:600;text-align:right;padding:6px;border-bottom:1px solid #e6ebe8;letter-spacing:.02em;white-space:nowrap;text-transform:none;background:#fff}
+.ra .t th.s{cursor:pointer;user-select:none;position:sticky;top:0;z-index:3}.ra .t th.s:hover{color:#18221d}
+.ra .t td{padding:7px 6px;border-bottom:1px solid #f1f4f2;text-align:right;white-space:nowrap;color:#3b4540;font-size:12.5px}
+.ra .t th.tl,.ra .t td.tl{text-align:left}
+.ra .t td.nm{font-weight:600;color:#2b3430}.ra .t td.cat{color:#76807b}
+.ra .t td.nm span.t1{display:inline-block;max-width:250px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.ra .t tr.tot td{font-weight:700;background:#f6f8f7;border-top:1px solid #e6ebe8;color:#2b3430}
+.ra .t tr.sub td{background:#fafbfa;color:#5d6762;font-size:12px}
+.ra .t tbody tr:hover td{background:#f8faf9}
 .ra .chev{display:inline-block;font-size:9px;color:#76807b;margin-right:6px;transition:transform .15s}.ra .chev.o{transform:rotate(90deg)}
-.ra .red{color:#c0392b;font-weight:700}.ra .amb{color:#9a6a12;font-weight:700}
-.ra .rk{display:grid;grid-template-columns:22px minmax(0,1fr) 90px 74px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #f0f3f1;font-size:13px}
-.ra .rk .no{width:20px;height:20px;border-radius:50%;background:#f1f4f2;color:#5d6762;font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center}
-.ra .rk .nmx{min-width:0}.ra .rk .nmx b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ra .rk .nmx span{font-size:11.5px;color:#76807b}
-.ra .rk .bar{height:6px;border-radius:4px;background:#eef1ef;position:relative}.ra .rk .bar i{position:absolute;left:0;top:0;bottom:0;background:#1f5a3d;border-radius:4px}
-.ra .rk .v{text-align:right;font-weight:700}
+.ra .ft{margin-top:8px;display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#76807b;flex-wrap:wrap;align-items:center}
+.ra .own{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}.ra .own>div{border:1px solid #e6ebe8;border-radius:10px;padding:10px 12px;min-width:0}
+.ra .own .ovl{font-size:clamp(16px,1.5vw,20px);font-weight:600;color:#2b3430}
+.ra .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;background:#eef2f0;color:#42504a;font-weight:500}.ra .tag.un{background:#f6f1e6;color:#9a6a12}
+.ra .tb{height:6px;background:#edf1ef;border-radius:3px;min-width:50px}.ra .tb span{display:block;height:6px;border-radius:3px;background:#1f5a3d}
+.ra .hm td.c{text-align:center;font-size:12px;padding:6px 4px}.ra .hm th{text-align:center}.ra .hm th.tl,.ra .hm td.tl{text-align:left}
+.ra .ins{display:flex;gap:10px;margin-top:10px}.ra .ins>div{flex:1;min-width:0;background:#f6f8f7;border-radius:8px;padding:8px 10px;font-size:12px;color:#42504a;line-height:1.45}.ra .ins b{color:#18221d}
+.ra .ph{font-size:11.5px;color:#9aa39e;font-style:italic}
+.ra .pp{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}.ra .pp.up{background:#e3f3ea;color:#1f5a3d}.ra .pp.dn{background:#f8e5e1;color:#b5483b}.ra .pp.nu{background:#eef0ef;color:#5d6762}
+.ra .pc{display:flex;flex-direction:column;min-width:0}.ra .pc .bot{margin-top:auto;padding-top:10px}.ra .pc .bot .lg{margin:0 0 8px;flex-wrap:nowrap;white-space:nowrap;min-height:18px}.ra .pc .bot .ins{margin-top:0}.ra .pc .bot .ins>div{height:84px;flex:1;overflow:hidden}
+.ra .pc .grow{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin}.ra .pc .t th,.ra .pc .t td{padding-left:4px;padding-right:4px}.ra .why .t td.nm{min-width:130px}.ra .why .t td,.ra .why .t th{padding-left:4px;padding-right:4px}
 .ra .dd{position:relative}.ra .dd .pop{position:absolute;right:0;top:calc(100% + 6px);z-index:50;background:#fff;border:1px solid #e3e9e5;border-radius:14px;box-shadow:0 12px 32px rgba(15,42,29,.14);width:250px;padding:8px}
 .ra .dd .pop .opts{max-height:200px;overflow:auto;margin:6px 0;scrollbar-width:thin}
 .ra .dd .opt{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;font-size:12.5px;cursor:pointer}.ra .dd .opt:hover{background:#f0f3f1}
@@ -68,15 +77,27 @@ const CSS = `
 .ra .dd .acts{display:flex;gap:6px}.ra .dd .acts button{flex:1}
 .ra .xr{display:inline-block;padding:1px 7px;border-radius:999px;background:#e6f0ea;color:#1f5a3d;font-size:11px;font-weight:600;margin-left:6px;white-space:nowrap}
 .ra .ds2{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:12px;color:#5d6762}.ra .ds2 b{color:#18221d}
-
-@media (min-width:1024px) and (max-width:1439px){.ra .wr{padding:2px 0}.ra .big{font-size:38px}.ra .lim{margin-top:10px}.ra .rt{margin-top:8px}.ra .lim{margin-top:12px}.ra .rtile{padding-bottom:4px}.ra .rtile .f{margin-top:3px}}`
+.ra .exs th,.ra .exs td{padding-left:6px;padding-right:6px}.ra .exs td.nm{max-width:210px}.ra .exs .xr{margin-left:4px;padding:1px 5px;font-size:10.5px}
+.ra .exs th.s{position:sticky;top:0;background:#fff;z-index:3;cursor:pointer;white-space:normal}.ra .exs td.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ra .exs td.f1,.ra .exs th.f1{position:sticky;left:0;background:#fff;z-index:2;box-shadow:1px 0 0 #eef1ef}.ra .exs td.nm.f1{max-width:none;overflow:visible}.ra .exs td.nm.sw1,.ra .exs td.nm.sw2,.ra .exs td.nm.sw3{max-width:none;overflow:visible;font-size:12px}
+.ra .exs .red{color:#c0392b;font-weight:700}.ra .exs .amb{color:#9a6a12;font-weight:700}
+.ra .exs .tw{max-height:425px}
+@media (min-width:1024px) and (max-width:1439px){.ra .big{font-size:36px}.ra .kp .v{font-size:17px}.ra .kp .vrow{flex-wrap:nowrap;gap:5px}.ra .kp>div{padding:0 10px}.ra .ins>div{font-size:11.5px}}`
 
 const p1 = v => (v == null || isNaN(v) ? '—' : `${v.toFixed(1)}%`)
-const monthLabel = m => { const [y, mo] = (m || '').split('-'); const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return y && mo ? `${M[parseInt(mo, 10) - 1]}-${y.slice(2)}` : m }
+const monthLabel = (m, star) => { const [y, mo] = (m || '').split('-'); const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return (y && mo ? `${M[parseInt(mo, 10) - 1]} ${y.slice(2)}` : m) + (star ? '*' : '') }
 // amber above the first number, red above the second (SALES_INTERACTIONS.md, D2C Return analysis)
 const LIMITS = { cancelPct: [3, 4], rtoPct: [9, 12], cirPct: [9, 12], exchangePct: [6, 8], totalReturnPct: [23, 25] }
 const tone = (key, v) => { const l = LIMITS[key]; return !l || v == null ? '' : v > l[1] ? 'red' : v > l[0] ? 'amb' : '' }
 const D2C_LIMIT = returnPctByChannel.Shopify?.red ?? 25
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const Pill = ({ k, v }) => { const t = tone(k, v); return <span className={t === 'red' ? 'hb' : t === 'amb' ? 'ha' : ''}>{p1(v)}</span> }
+const OwnerTag = ({ owner }) => (owner ? <span className="tag">{OWNERS[owner]?.label || owner}</span> : <span className="tag un" title="Not in src/config/returnReasonOwners.js">Unmapped</span>)
+const Placeholder = ({ children, title }) => <span className="ph" title={title}>{children}</span>
+const NEEDS = {
+  prevReasons: 'Needs data: return reasons for the previous period (same /api/return-analysis query run for the previous date range, or a prev block in the response).',
+  trend6: 'Needs data: per-product monthly total return % for the last 6 months (grain: sub-category x month; columns revenue, cancel/rto/cir value).',
+}
 
 function Dd({ children, onClose }) {
   const ref = useRef(null)
@@ -84,270 +105,319 @@ function Dd({ children, onClose }) {
   return <div className="dd" ref={ref}><div className="pop" role="dialog">{children}</div></div>
 }
 
+
 const MATURING = 'Still maturing: returns for the latest days have not all been recorded yet, so this change is shown in grey, not as better or worse.'
-// ── Headline: D2C Return %, the limit, the rates (click = chart), why customers return ──
+const Tile = ({ label, value, delta, sub, over }) => (
+  <div><div className="l">{label}</div><div className="vrow"><span className="v">{value}</span>{delta}</div><div className={`sm${over ? ' over' : ''}`} title={sub}>{sub}</div></div>
+)
+
+// ── 1. Headline ──
 function Headline({ data, filters, expectedPct }) {
   const k = data.kpis
-  const [sel, setSel] = useState('totalReturnPct')
   const [grp, setGrp] = useState('daily')
   const since = immatureSince(filters.end)
-  const metrics = {
-    totalReturnPct: { label: 'Return % booked so far', fmt: p1, axis: v => `${Math.round(v * 10) / 10}%` },
-    rtoPct: { label: 'RTO %', fmt: p1, axis: v => `${Math.round(v * 10) / 10}%` },
-    cirPct: { label: 'CIR %', fmt: p1, axis: v => `${Math.round(v * 10) / 10}%` },
-    cancelPct: { label: 'Cancel %', fmt: p1, axis: v => `${Math.round(v * 10) / 10}%` },
-    exchangePct: { label: 'Exchange %', fmt: p1, axis: v => `${Math.round(v * 10) / 10}%` },
-    revenue: { label: 'Revenue', fmt, axis: v => fmt(v) },
-  }
-  const m = metrics[sel]
-  const rows = useMemo(() => groupReturnTrend((data.dailyTrend || []).map(d => ({ date: d.date, revenue: d.revenue, cancelPct: d.cancelPct, rtoPct: d.rtoPct, cirPct: d.cirPct, exchangePct: d.exchangePct, totalReturnPct: d.totalReturnPct })), grp)
-    .map(r => ({ ...r, date: r.date.length === 7 ? `${r.date}-01` : r.date })), [data.dailyTrend, grp])
-  const rates = [
-    ['rtoPct', 'RTO %', k.rtoPct, k.prevRtoPct], ['cirPct', 'CIR %', k.cirPct, k.prevCirPct], ['cancelPct', 'Cancel %', k.cancelPct, k.prevCancelPct], ['exchangePct', 'Exchange %', k.exchangePct, k.prevExchangePct],
-  ]
-  const revChg = k.prevTotalRevenue > 0 ? (k.totalRevenue - k.prevTotalRevenue) / k.prevTotalRevenue * 100 : null
+  const qty = useMemo(() => (data.categoryTable || []).reduce((s, r) => s + (r.qty || 0), 0), [data.categoryTable])
+  const h = headlineNumbers(k, qty)
+  const prev = prevRange(filters.start, filters.end)
+  const prevTxt = prev ? fmtDateRangeHuman(prev.start, prev.end, { withYear: false }) : 'previous period'
+  const cutoff = settledCutoff(todayIso(), PROVISIONAL_MATURITY_CUTOFF_DAYS)
+  const rows = useMemo(() => groupTrend(data.dailyTrend || [], grp, cutoff), [data.dailyTrend, grp, cutoff])
   const retDelta = k.prevReturnPct != null ? k.returnPct - k.prevReturnPct : null
-  const pctUsed = Math.min(100, k.returnPct / D2C_LIMIT * 100)
   const head = D2C_LIMIT - k.returnPct
-  const barColor = k.returnPct > D2C_LIMIT ? '#c0392b' : pctUsed > 80 ? '#d9a441' : '#1f8a4c'
-  const why = useMemo(() => {
-    const src = reasonsFor('all', data.returnReasons || [], data.exchangeReasons || [], [], '')
-    const t = {}; let tot = 0
-    src.forEach(r => { t[r.reason || 'Unknown'] = (t[r.reason || 'Unknown'] || 0) + r.count; tot += r.count })
-    return Object.entries(t).sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count, share: tot ? count / tot * 100 : 0 }))
-  }, [data])
-  const [showAll, setShowAll] = useState(false)
-  const vw = useViewportWidth() // laptop sweep: the headline card has to stay near 560 px at 1366, so the chart is 180 px below 1440
+  const revChg = k.prevTotalRevenue > 0 ? (k.totalRevenue - k.prevTotalRevenue) / k.prevTotalRevenue * 100 : null
+  const lim = key => LIMITS[key][1]
+  const rate = (key, l, v, pv) => {
+    const over = v > lim(key)
+    return <Tile key={key} label={l} value={p1(v)} over={over}
+      delta={pv != null ? <Delta value={v - pv} unit="pts" lowerIsBetter neutral={!!since && key !== 'cancelPct'} /> : null}
+      sub={over ? `over the ${lim(key)}% limit` : `limit ${lim(key)}%${key === 'exchangePct' ? ' · not in total' : ''}`} />
+  }
+  const note = `Cancel + RTO + CIR (customer returns) as a share of gross revenue incl. GST. Exchanges are not in the total. Only returns already recorded are counted.${since ? ` ${maturityText(since)} RTO and customer returns take up to about 2 weeks to arrive, so the last days of the range read low. ${MATURING}` : ''} Change is in points against ${prevTxt}.`
+  const bar = [['retained', '#1f5a3d', 'Retained', h.per100.retained], ['cancel', '#c9cfcb', 'Cancelled', h.per100.cancel], ['rto', '#c9826f', 'RTO', h.per100.rto], ['cir', '#e2b8ab', 'Customer returns', h.per100.cir]]
   return (
     <section className="card" aria-label="Headline">
-      {since && <div className="bn" style={{ marginBottom: vw < 1440 ? 10 : 14 }}>ⓘ {maturityText(since)} RTO and customer returns take up to about 2 weeks to arrive, so the last days of the range read low.</div>}
-      <div className="hl">
+      <div className="htop">
         <div style={{ minWidth: 0 }}>
-          <div className="lab">Return % booked so far <Info label="What is Return % booked so far?" text={"Only returns already recorded. Rises for ~2 weeks after the range ends. Cancellations + RTO + customer returns (CIR) as a share of gross revenue incl. GST; exchanges are not included. Change is in points against the previous period of the same length." + (since ? ' ' + MATURING : '')} /></div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
-            <button type="button" className="big" aria-pressed={sel === 'totalReturnPct'} onClick={() => setSel('totalReturnPct')} title="Chart it">{p1(k.returnPct)}</button>
-            {retDelta != null && <Delta value={retDelta} unit="pts" lowerIsBetter neutral={!!since} />}
-          </div>
-          <div style={{ fontSize: 12.5, color: '#76807b', marginTop: 6 }}>{fmt(k.totalRevenue * k.returnPct / 100)} returned of {fmt(k.totalRevenue)} gross revenue</div>
-          {expectedPct != null && <div style={{ fontSize: 12.5, color: '#76807b', marginTop: 3 }}>Expected: {p1(expectedPct)} <Info label="What is Expected return %?" text="Cancellations + RTO + customer returns as % of gross. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post. Same number as the D2C tab for this range and scope." /></div>}
+          <div className="l">Total return % · booked so far <Info label="What is Total return %?" text={note} /></div>
+          <div className="bigrow"><span className="big">{p1(k.returnPct)}</span>{retDelta != null && <Delta value={retDelta} unit="pts" lowerIsBetter neutral={!!since} />}<span className="mu2">vs {prevTxt}</span></div>
+          <div className="mu2">{fmt(h.lost)} lost of {fmt(h.gross)} gross · <b style={{ color: '#2b3430' }}>{fmt(h.retained)} retained ({p1(h.retainedPct)})</b>
+            {expectedPct != null && <> · Expected {p1(expectedPct)} <Info label="What is Expected return %?" text="Cancellations + RTO + customer returns as % of gross. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post. Same number as the D2C tab for this range and scope." /></>}</div>
           <div className="lim">
-            <div className="t"><span style={{ fontWeight: 600 }}>Against the limit</span><span style={{ color: '#76807b' }}>{D2C_LIMIT}% limit · {head >= 0 ? `${head.toFixed(1)} pts headroom` : `${Math.abs(head).toFixed(1)} pts over`}</span></div>
-            <div className="pbar"><i style={{ width: `${pctUsed}%`, background: barColor }} /><u style={{ left: '100%' }} /></div>
-          </div>
-          <div className="rt" role="group" aria-label="Click a rate to chart it">
-            {rates.map(([key, l, v, pv]) => {
-              const tn = tone(key, v)
-              return (
-                <div key={key} className="rtw">
-                  <button type="button" className={`rtile ${tn === 'red' ? 'bad' : tn === 'amb' ? 'warn' : ''}`} aria-pressed={sel === key} onClick={() => setSel(key)}>
-                    <span className="l">{l}</span><span className="v">{p1(v)}</span><span className="f">{pv != null && <Delta value={v - pv} unit="pts" lowerIsBetter neutral={!!since && key !== 'cancelPct'} />}</span>
-                  </button>
-                  {since && key !== 'cancelPct' && <span className="ix"><Info label={`${l}: still maturing`} text={MATURING} /></span>}
-                </div>
-              )
-            })}
-            <div className="rtw"><button type="button" className="rtile" aria-pressed={sel === 'revenue'} onClick={() => setSel('revenue')}>
-              <span className="l">Revenue</span><span className="v">{fmt(k.totalRevenue)}</span><span className="f">{revChg != null && <Delta value={revChg} />}</span>
-            </button></div>
+            <div className="limb"><span style={{ width: `${Math.min(100, k.returnPct / D2C_LIMIT * 100)}%`, background: k.returnPct > D2C_LIMIT ? '#b5483b' : '#1f5a3d' }} /><i style={{ left: 'calc(100% - 1px)' }} /></div>
+            <div className="cap"><span>{p1(k.returnPct)} of the {D2C_LIMIT}% limit</span><span>{head >= 0 ? `${head.toFixed(1)} pt headroom` : `${Math.abs(head).toFixed(1)} pt over`}</span></div>
           </div>
         </div>
-        <div className="why">
-          <h4>Why customers return</h4>
-          {why.length === 0 ? <div className="empty">No return reasons were recorded in this range.</div> : (
-            <>
-              {(showAll ? why : why.slice(0, 6)).map(w => (
-                <div className="wr" key={w.name}><span title={w.name} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.name}</span><div className="bar"><i style={{ width: `${Math.max(2, w.share)}%` }} /></div><span className="n">{fmtN(w.count)}</span><span className="n">{w.share.toFixed(0)}%</span></div>
-              ))}
-              {why.length > 6 && <button type="button" className="lk2" onClick={() => setShowAll(s => !s)}>{showAll ? 'Show fewer' : `Show all ${why.length} reasons`}</button>}
-              <p className="foot">Orders by reason, cancellation-in-return and exchanges together.</p>
-            </>
-          )}
+        <div className="box">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><span className="l">Of every ₹100 ordered</span><b>{fmt(h.gross)}</b></div>
+          <div className="bb">{bar.map(([key, c, , v]) => <span key={key} style={{ width: `${Math.max(0, v)}%`, background: c }} />)}</div>
+          <div className="lg2">{bar.map(([key, c, l, v]) => <div key={key}><span><i style={{ background: c }} />{l}</span><b>₹{v.toFixed(1)}</b></div>)}</div>
         </div>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: vw < 1440 ? '8px 0 2px' : '16px 0 4px', flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 12, color: '#76807b' }}>Charting <b style={{ color: '#1f5a3d' }}>{m.label}</b> by {grp === 'daily' ? 'day' : grp === 'weekly' ? 'week' : 'month'}{sel === 'totalReturnPct' ? ` · red line = the ${D2C_LIMIT}% limit` : ''}</div>
-        <Seg label="Group by" value={grp} onChange={setGrp} options={[['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]} />
+      <div className="kp">
+        {rate('cancelPct', 'Cancel %', k.cancelPct, k.prevCancelPct)}
+        {rate('rtoPct', 'RTO %', k.rtoPct, k.prevRtoPct)}
+        {rate('cirPct', 'CIR %', k.cirPct, k.prevCirPct)}
+        {rate('exchangePct', 'Exchange %', k.exchangePct, k.prevExchangePct)}
+        <Tile label="Retained revenue" value={fmt(h.retained)} delta={h.retainedChg != null ? <Delta value={h.retainedChg} /> : null} sub={`${p1(h.retainedPct)} of gross`} />
+        <Tile label="Units" value={fmtN(h.qty)} delta={null} sub={`${fmt(h.gross)} gross${revChg != null ? ` · ${revChg >= 0 ? '▲' : '▼'} ${Math.abs(revChg).toFixed(1)}%` : ''}`} />
       </div>
-      <Chart rows={rows} metric={{ key: sel, label: m.label, cur: r => r[sel], prev: () => null, fmt: m.fmt, axis: m.axis }} groupBy={grp === 'monthly' ? 'monthly' : grp === 'weekly' ? 'weekly' : 'daily'} partialLast={false} prevStart={null} height={vw < 1440 ? 180 : 220} shade={false} limit={sel === 'totalReturnPct' ? D2C_LIMIT : null} />
+      <div className="chh"><span>Charting <b>total return % by {grp === 'daily' ? 'day' : grp === 'weekly' ? 'week' : 'month'}</b>: cancel, RTO and CIR stacked</span>
+        <Seg label="Group by" value={grp} onChange={setGrp} options={[['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]} /></div>
+      <ReturnChartV2 rows={rows} groupBy={grp} limit={D2C_LIMIT} prevPct={k.prevReturnPct} prevLabel={`${prevTxt} (whole period)`} fmtMoney={fmt} />
+      <div className="lg">
+        <span><i style={{ background: '#c9cfcb' }} />Cancel</span><span><i style={{ background: '#1f5a3d' }} />RTO</span><span><i style={{ background: '#5e9a78' }} />CIR</span>
+        <span><svg width="22" height="8" style={{ display: 'inline-block', verticalAlign: 'middle', marginRight: 4 }}><line x1="0" y1="4" x2="22" y2="4" stroke="#18221d" strokeWidth="2" /></svg>Total return %</span>
+        {k.prevReturnPct != null && <span><svg width="22" height="8" style={{ display: 'inline-block', verticalAlign: 'middle', marginRight: 4 }}><line x1="0" y1="4" x2="22" y2="4" stroke="#9aa59f" strokeWidth="1.5" strokeDasharray="4 4" /></svg>{prevTxt} (whole period, {p1(k.prevReturnPct)})</span>}
+        {since && <span className="mu2">lighter bars and dotted line = still coming in, will rise</span>}
+      </div>
     </section>
   )
 }
 
-// ── One sortable table for product / payment type / month: label column(s) + Revenue|Qty + the five rates ──
-function BreakTable({ rows, labelCols, basis, getVariants, search = '', defaultSort = 'revenue', limits = true, footLabel = 'Total', minW = 620 }) {
-  const [sort, setSort] = useState({ key: defaultSort, dir: 'desc' })
+// ── Generic sortable table: cols = [{ key, label, left, name, v(row), f(value,row), bold }]; the totals row uses the same v() on the totals object ──
+function RTable({ cols, rows, total, defaultSort, defaultDir = 'desc', getSub, limitRows = 0, minW = 0, maxH = 480 }) {
+  const [sort, setSort] = useState({ key: defaultSort, dir: defaultDir })
   const [open, setOpen] = useState({})
-  const sfx = basis === 'qty' ? 'PctQty' : 'Pct'
-  const revKey = basis === 'qty' ? 'qty' : 'revenue'
-  const get = (r, key) => (key === 'revenue' ? r[revKey] : labelCols.some(c => c.key === key) ? r[key] : r[`${key.replace('Pct', '')}${sfx}`])
-  const q = search.trim().toLowerCase()
-  const filtered = q ? rows.filter(r => labelCols.some(c => String(r[c.key] || '').toLowerCase().includes(q))) : rows
-  const sorted = useMemo(() => [...filtered].sort((a, b) => {
-    const av = get(a, sort.key), bv = get(b, sort.key), s = sort.dir === 'asc' ? 1 : -1
-    return typeof av === 'string' ? s * av.localeCompare(bv) : s * ((av ?? -Infinity) - (bv ?? -Infinity))
-  }), [filtered, sort, basis]) // eslint-disable-line react-hooks/exhaustive-deps
-  const denom = filtered.reduce((s, r) => s + (r[revKey] || 0), 0)
-  const wp = key => (denom > 0 ? filtered.reduce((s, r) => s + (r[revKey] || 0) * (get(r, key) || 0), 0) / denom : 0)
-  const tot = { revenue: filtered.reduce((s, r) => s + (r.revenue || 0), 0), qty: filtered.reduce((s, r) => s + (r.qty || 0), 0) }
-  const cols = [['cancelPct', 'Cancel %'], ['rtoPct', 'RTO %'], ['cirPct', 'CIR %'], ['exchangePct', 'Exchange %'], ['totalReturnPct', 'Total return %']]
-  const cls = (key, v) => (limits ? tone(key, v) : '')
-  const th = (key, label, extra = '') => <th key={key} className={`s ${extra}`} onClick={() => setSort(s => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' }))} aria-sort={sort.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>{label}{sort.key === key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>
-  const cells = (r, bold) => (
-    <>
-      <td className="r">{basis === 'qty' ? fmtN(r.qty) : fmt(r.revenue)}</td>
-      {cols.map(([key]) => { const v = get(r, key); return <td key={key} className={`r ${cls(key, v)}`} style={key === 'totalReturnPct' || bold ? { fontWeight: 700 } : null}>{p1(v)}</td> })}
-    </>
-  )
+  const [all, setAll] = useState(false)
+  const sc = cols.find(c => c.key === sort.key) || cols[0]
+  const sorted = useMemo(() => [...rows].sort((a, b) => {
+    const av = sc.v(a), bv = sc.v(b), s = sort.dir === 'asc' ? 1 : -1
+    return typeof av === 'string' ? s * av.localeCompare(bv || '') : s * ((av ?? -Infinity) - (bv ?? -Infinity))
+  }), [rows, sc, sort.dir])
+  const shown = limitRows && !all ? sorted.slice(0, limitRows) : sorted
+  const nameCol = cols.findIndex(c => c.name)
   return (
-    <div className="tw">
-      <table className="tb" style={{ minWidth: minW }}>
-        <thead><tr>
-          {labelCols.map((c, i) => th(c.key, c.label, i === 0 ? 'f1' : ''))}
-          <th className="s r" onClick={() => setSort(s => (s.key === 'revenue' ? { key: 'revenue', dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key: 'revenue', dir: 'desc' }))} style={{ textAlign: 'right' }}>{basis === 'qty' ? 'Qty' : 'Revenue'}{sort.key === 'revenue' ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>
-          {cols.map(([key, l]) => <th key={key} className="s r" style={{ textAlign: 'right' }} onClick={() => setSort(s => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' }))}>{l}{sort.key === key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>)}
-        </tr></thead>
-        <tbody>
-          {sorted.map(r => {
-            const key = labelCols.map(c => r[c.key]).join('::')
-            const vs = getVariants ? getVariants(r) : null
-            const has = vs && vs.length > 0
-            return (
-              <Fragment key={key}>
-                <tr>
-                  {labelCols.map((c, i) => {
-                    const val = c.render ? c.render(r[c.key], r) : (r[c.key] ?? '—')
-                    const last = i === labelCols.length - 1
+    <>
+      <div className="tw" style={all || !limitRows ? { maxHeight: maxH } : null}>
+        <table className="t" style={minW ? { minWidth: minW } : null}>
+          <thead><tr>{cols.map(c => (
+            <th key={c.key} className={`s ${c.left ? 'tl' : ''}`} aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+              onClick={() => setSort(s => (s.key === c.key ? { key: c.key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key: c.key, dir: c.left ? 'asc' : 'desc' }))}>{c.label}{sort.key === c.key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>
+          ))}</tr></thead>
+          <tbody>
+            {shown.map(r => {
+              const id = r._id
+              const vs = getSub ? getSub(r) : null
+              const has = vs && vs.length > 0
+              return (
+                <Fragment key={id}>
+                  <tr>{cols.map((c, ci) => {
+                    const val = c.f ? c.f(c.v(r), r) : c.v(r)
                     return (
-                      <td key={c.key} className={`nm ${i === 0 ? 'f1' : ''}`} title={String(val)} style={{ fontWeight: last ? 600 : 400, color: last ? '#18221d' : '#5d6762' }}>
-                        {last && has ? <span style={{ cursor: 'pointer' }} role="button" tabIndex={0} aria-expanded={!!open[key]} onClick={() => setOpen(o => ({ ...o, [key]: !o[key] }))} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(o => ({ ...o, [key]: !o[key] })) } }}><span className={`chev ${open[key] ? 'o' : ''}`}>▶</span>{val}</span> : val}
+                      <td key={c.key} className={`${c.left ? 'tl' : ''} ${c.name ? 'nm' : ''} ${c.cat ? 'cat' : ''}`} style={c.bold ? { fontWeight: 700, color: '#2b3430' } : null}>
+                        {ci === nameCol && has
+                          ? <span style={{ cursor: 'pointer' }} role="button" tabIndex={0} aria-expanded={!!open[id]} onClick={() => setOpen(o => ({ ...o, [id]: !o[id] }))} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(o => ({ ...o, [id]: !o[id] })) } }}><span className={`chev ${open[id] ? 'o' : ''}`}>▶</span><span className="t1" title={String(c.v(r))}>{val}</span></span>
+                          : c.name ? <span className="t1" title={String(c.v(r))}>{val}</span> : val}
                       </td>
                     )
-                  })}
-                  {cells(r)}
-                </tr>
-                {open[key] && has && vs.map((v, vi) => (
-                  <tr className="sub" key={`${v.sku}-${vi}`}>
-                    {labelCols.map((c, i) => <td key={c.key} className={`nm ${i === 0 ? 'f1' : ''}`} style={{ paddingLeft: i === labelCols.length - 1 ? 26 : 9, background: '#fafbfa' }} title={i === labelCols.length - 1 ? v.sku : ''}>{i === labelCols.length - 1 ? `↳ ${v.sku}` : ''}</td>)}
-                    {cells(v)}
-                  </tr>
-                ))}
-              </Fragment>
-            )
-          })}
-          {sorted.length === 0 && <tr><td colSpan={labelCols.length + 6} className="empty">No data</td></tr>}
-          {sorted.length > 0 && (
-            <tr className="tot">
-              <td colSpan={labelCols.length} className="f1" style={{ background: '#f6f8f7' }}>{footLabel}</td>
-              <td className="r">{basis === 'qty' ? fmtN(tot.qty) : fmt(tot.revenue)}</td>
-              {cols.map(([key]) => { const v = wp(key); return <td key={key} className={`r ${cls(key, v)}`}>{p1(v)}</td> })}
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
+                  })}</tr>
+                  {open[id] && has && vs.map((v, vi) => (
+                    <tr className="sub" key={`${v.sku}-${vi}`}>{cols.map((c, ci) => (
+                      <td key={c.key} className={c.left ? 'tl' : ''} style={ci === nameCol ? { paddingLeft: 26 } : null}>
+                        {ci === nameCol ? `↳ ${v.sku}` : c.left ? '' : (c.f ? c.f(c.v(v), v) : c.v(v))}
+                      </td>
+                    ))}</tr>
+                  ))}
+                </Fragment>
+              )
+            })}
+            {rows.length === 0 && <tr><td colSpan={cols.length} className="tl" style={{ textAlign: 'center', color: '#76807b', padding: 24 }}>No data</td></tr>}
+            {rows.length > 0 && total && (
+              <tr className="tot">{cols.map((c, ci) => (
+                <td key={c.key} className={c.left ? 'tl' : ''}>{ci === 0 ? 'Total' : c.left ? '' : (c.f ? c.f(c.v(total), total) : c.v(total))}</td>
+              ))}</tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      {limitRows > 0 && rows.length > limitRows && <div className="ft" style={{ justifyContent: 'flex-end' }}><button type="button" className="lk2" onClick={() => setAll(a => !a)}>{all ? `Show top ${limitRows}` : `Show all ${rows.length}`}</button></div>}
+    </>
   )
 }
 
 const Basis = ({ value, onChange }) => <Seg label="Show by" value={value} onChange={onChange} options={[['revenue', 'Revenue'], ['qty', 'Qty']]} />
 const Search = ({ value, onChange, placeholder }) => <input className="inp" style={{ minWidth: 170 }} type="search" value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
+const money = v => fmt(v)
+const rateCols = () => [
+  { key: 'cancel', label: 'Cancel %', v: r => r.cancel, f: v => <Pill k="cancelPct" v={v} /> },
+  { key: 'rto', label: 'RTO %', v: r => r.rto, f: v => <Pill k="rtoPct" v={v} /> },
+  { key: 'cir', label: 'CIR %', v: r => r.cir, f: v => <Pill k="cirPct" v={v} /> },
+  { key: 'total', label: 'Total return %', v: r => r.total, f: v => <Pill k="totalReturnPct" v={v} />, bold: true },
+  { key: 'exch', label: 'Exchange %', v: r => r.exch, f: v => <Pill k="exchangePct" v={v} /> },
+]
 
+// ── 2. By product ──
 function ByProduct({ data }) {
   const [basis, setBasis] = useState('revenue')
   const [q, setQ] = useState('')
+  const rows = useMemo(() => {
+    const ql = q.trim().toLowerCase()
+    return (data.categoryTable || []).filter(r => !ql || `${r.category} ${r.subCategory}`.toLowerCase().includes(ql)).map(r => ({ ...enrich(r, basis), _id: `${r.category}::${r.subCategory}` }))
+  }, [data.categoryTable, q, basis])
+  const total = useMemo(() => totalsOf(rows, basis), [rows, basis])
+  const rc = rateCols()
+  const cols = [
+    { key: 'category', label: 'Category', left: true, cat: true, v: r => r.category || '' },
+    { key: 'subCategory', label: 'Product', left: true, name: true, v: r => r.subCategory || '' },
+    { key: 'qty', label: 'Qty', v: r => r.qty, f: fmtN },
+    { key: 'revenue', label: 'Gross revenue', v: r => r.revenue, f: money },
+    ...rc,
+    { key: 'retained', label: 'Retained revenue', v: r => r.retained, f: money },
+    { key: 'retainedPct', label: 'Retained %', v: r => r.retainedPct, f: p1 },
+  ]
+  const csv = () => exportCSV(rows.map(r => ({ Category: r.category, Product: r.subCategory, Qty: r.qty, 'Gross revenue': Math.round(r.revenue), 'Cancel %': r.cancel?.toFixed(2), 'RTO %': r.rto?.toFixed(2), 'CIR %': r.cir?.toFixed(2), 'Total return %': r.total?.toFixed(2), 'Exchange %': r.exch?.toFixed(2), 'Returned Rs': Math.round(r.lost), 'Retained revenue': Math.round(r.retained), 'Retained %': r.retainedPct?.toFixed(2), Basis: basis === 'qty' ? 'qty' : 'revenue' })), 'd2c_return_analysis_by_product.csv')
   return (
     <section className="card" aria-label="By product">
-      <div className="ct"><div><h3>By product</h3><span className="s">Return rates per product · expand a product for its SKUs</span></div>
+      <div className="ct"><div><h3>By product</h3><span className="s">expand a product for its SKUs</span></div>
         <div className="tools" style={{ margin: 0 }}><Search value={q} onChange={setQ} placeholder="Search products…" /><Basis value={basis} onChange={setBasis} />
-          <button type="button" className="btn ghost" onClick={() => exportCSV(data.categoryTable, 'd2c_return_analysis_category.csv')}>↓ CSV</button></div></div>
-      <BreakTable rows={data.categoryTable || []} labelCols={[{ key: 'category', label: 'Category' }, { key: 'subCategory', label: 'Product' }]} basis={basis} search={q} getVariants={r => data.skuVariants?.[`${r.category}::${r.subCategory}`]} />
-      <p className="foot">Total row: each rate weighted by the rows’ {basis === 'qty' ? 'units' : 'revenue'}. Red / amber against the limits (Cancel 3 / 4, RTO 9 / 12, CIR 9 / 12, Exchange 6 / 8, Total 23 / 25 %).</p>
+          <button type="button" className="btn ghost" onClick={csv}>↓ CSV</button></div></div>
+      <RTable cols={cols} rows={rows} total={total} defaultSort="revenue" limitRows={8} minW={900}
+        getSub={r => (data.skuVariants?.[r._id] || []).map(v => ({ ...enrich(v, basis), sku: v.sku }))} />
+      <div className="ft"><span>Total return = cancel + RTO + CIR · total row weighted by {basis === 'qty' ? 'units' : 'gross revenue'} · <span className="ha">amber</span> near the limit, <span className="hb">red</span> over it (Cancel 3 / 4, RTO 9 / 12, CIR 9 / 12, Exchange 6 / 8, Total 23 / 25 %)</span></div>
     </section>
   )
 }
 
-function ByPayment({ data }) {
-  const [basis, setBasis] = useState('revenue')
-  const rows = data.paymentTypeTable || []
-  return (
-    <section className="card" aria-label="By payment type" style={{ display: 'flex', flexDirection: 'column' }}>
-      <div className="ct"><div><h3>By payment type</h3></div><Basis value={basis} onChange={setBasis} /></div>
-      <BreakTable rows={rows} labelCols={[{ key: 'paymentType', label: 'Payment type' }]} basis={basis} defaultSort="revenue" footLabel="Overall" minW={0} />
-      <p className="foot" style={{ marginTop: 'auto', paddingTop: 12 }}>Overall: each type’s rate weighted by its own {basis === 'qty' ? 'units' : 'revenue'}, so it matches the headline.</p>
-    </section>
-  )
-}
-
-function Reasons({ data }) {
+// ── 3. Why customers return ──
+function Why({ data }) {
   const [kind, setKind] = useState('all')
   const [product, setProduct] = useState('')
   const [open, setOpen] = useState({})
-  const products = useMemo(() => reasonProducts(data.reasonsBySubCategory || []), [data])
-  const list = useMemo(() => reasonsFor(kind, data.returnReasons || [], data.exchangeReasons || [], data.reasonsBySubCategory || [], product), [kind, data, product])
-  const total = list.reduce((s, r) => s + r.count, 0)
-  const totRev = list.reduce((s, r) => s + (r.revenueImpact || 0), 0)
-  const groups = useMemo(() => {
-    const m = {}
-    list.forEach(r => { const g = m[r.reason] || (m[r.reason] = { reason: r.reason, count: 0, revenueImpact: 0, subs: [] }); g.count += r.count; g.revenueImpact += r.revenueImpact || 0; g.subs.push(r) })
-    return Object.values(m).sort((a, b) => b.count - a.count)
-  }, [list])
+  const bySub = useMemo(() => data.reasonsBySubCategory || [], [data])
+  const products = useMemo(() => reasonProducts(bySub), [bySub])
+  const list = useMemo(() => reasonsFor(kind, data.returnReasons || [], data.exchangeReasons || [], bySub, product), [kind, data, product, bySub])
+  const groups = useMemo(() => groupReasons(list), [list])
+  const { total, owners } = useMemo(() => ownerTotals(groups), [groups])
+  const totRev = groups.reduce((s, g) => s + g.revenueImpact, 0)
+  const max = Math.max(...groups.map(g => g.count), 1)
+  const catOf = useMemo(() => { const m = {}; (data.categoryTable || []).forEach(r => { m[r.subCategory] = r.category }); return m }, [data.categoryTable])
+  const grid = useMemo(() => reasonByCategory(bySub, kind, catOf), [bySub, kind, catOf])
+  const tk = useMemo(() => reasonTakeaways(grid), [grid])
   return (
-    <section className="card" aria-label="Return reasons" style={{ minWidth: 0 }}>
-      <div className="ct"><div><h3>Return reasons</h3></div><Seg label="Reason type" value={kind} onChange={v => { setKind(v); setOpen({}) }} options={REASON_KINDS.map(k => [k.id, k.label === 'Exch' ? 'Exchange' : k.label])} /></div>
-      <div className="tools" style={{ marginTop: 0 }}>
-        <select className="inp" value={product} onChange={e => { setProduct(e.target.value); setOpen({}) }} aria-label="Product" style={{ maxWidth: 260 }}>
-          <option value="">All products</option>{products.map(p => <option key={p.name} value={p.name}>{p.name} ({fmtN(p.count)})</option>)}
-        </select>
-      </div>
-      <div className="tw" style={{ maxHeight: 360 }}>
-        <table><thead><tr><th className="s f1">Reason</th><th className="s r" style={{ textAlign: 'right' }}>Orders</th><th className="s r" style={{ textAlign: 'right' }}>Share</th><th className="s r" style={{ textAlign: 'right' }}>Revenue impact</th></tr></thead>
-          <tbody>
-            {groups.map(g => (
-              <Fragment key={g.reason}>
-                <tr><td className="nm f1" style={{ fontWeight: 600 }} title={g.reason}><span style={{ cursor: 'pointer' }} role="button" tabIndex={0} aria-expanded={!!open[g.reason]} onClick={() => setOpen(o => ({ ...o, [g.reason]: !o[g.reason] }))} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(o => ({ ...o, [g.reason]: !o[g.reason] })) } }}><span className={`chev ${open[g.reason] ? 'o' : ''}`}>▶</span>{g.reason}</span></td>
-                  <td className="r">{fmtN(g.count)}</td><td className="r m">{total ? (g.count / total * 100).toFixed(1) : 0}%</td><td className="r">{fmt(g.revenueImpact)}</td></tr>
-                {open[g.reason] && [...g.subs].sort((a, b) => b.count - a.count).map((s, si) => (
-                  <tr className="sub" key={`${s.subReason}-${si}`}><td className="nm f1" style={{ paddingLeft: 26, background: '#fafbfa' }} title={s.subReason}>↳ {s.subReason}</td><td className="r">{fmtN(s.count)}</td><td className="r">{total ? (s.count / total * 100).toFixed(1) : 0}%</td><td className="r">{fmt(s.revenueImpact)}</td></tr>
+    <section className="card why" aria-label="Why customers return">
+      <div className="ct"><div><h3>Why customers return</h3><span className="s">reasons for CIR and exchange, and who can fix them</span></div>
+        <div className="tools" style={{ margin: 0 }}>
+          <select className="inp" value={product} onChange={e => { setProduct(e.target.value); setOpen({}) }} aria-label="Product" style={{ maxWidth: 240 }}>
+            <option value="">All products</option>{products.map(p => <option key={p.name} value={p.name}>{p.name} ({fmtN(p.count)})</option>)}
+          </select>
+          <Seg label="Reason type" value={kind} onChange={v => { setKind(v); setOpen({}) }} options={REASON_KINDS.map(k => [k.id, k.label === 'Exch' ? 'Exchange' : k.label])} /></div></div>
+      <div className="own">{owners.map(o => (
+        <div key={o.owner}><div className="l">{OWNERS[o.owner].title}</div><div className="vrow"><span className="ovl">{o.share.toFixed(1)}%</span><span className="mu2">{fmtN(o.count)} orders · {fmt(o.revenueImpact)}</span></div><div className="mu2" style={{ fontSize: 11.5 }}>{OWNERS[o.owner].note}</div></div>
+      ))}</div>
+      <div className="g2" style={{ gap: 24 }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="l" style={{ marginBottom: 4 }}>Reasons</div>
+          <div className="tw" style={{ maxHeight: 380 }}>
+            <table className="t"><thead><tr><th className="tl">Reason</th><th className="tl">Owner</th><th /><th>Orders</th><th>Share</th><th>Revenue impact</th><th>vs prev <Info label="vs previous period" text={NEEDS.prevReasons} /></th></tr></thead>
+              <tbody>
+                {groups.map(g => (
+                  <Fragment key={g.reason}>
+                    <tr>
+                      <td className="tl nm" style={{ whiteSpace: 'normal' }}><span style={{ cursor: 'pointer' }} role="button" tabIndex={0} aria-expanded={!!open[g.reason]} onClick={() => setOpen(o => ({ ...o, [g.reason]: !o[g.reason] }))} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(o => ({ ...o, [g.reason]: !o[g.reason] })) } }}><span className={`chev ${open[g.reason] ? 'o' : ''}`}>▶</span>{reasonLabel(g.reason)}</span></td>
+                      <td className="tl"><OwnerTag owner={g.owner} /></td>
+                      <td style={{ width: '14%', minWidth: 44 }}><div className="tb"><span style={{ width: `${Math.max(1, g.count / max * 100)}%` }} /></div></td>
+                      <td>{fmtN(g.count)}</td><td>{total ? (g.count / total * 100).toFixed(1) : 0}%</td><td>{fmt(g.revenueImpact)}</td><td><Placeholder title={NEEDS.prevReasons}>—</Placeholder></td>
+                    </tr>
+                    {open[g.reason] && [...g.subs].sort((a, b) => b.count - a.count).map((s, si) => (
+                      <tr className="sub" key={`${s.subReason}-${si}`}><td className="tl" style={{ paddingLeft: 26, whiteSpace: 'normal' }}>↳ {s.subReason}</td><td /><td /><td>{fmtN(s.count)}</td><td>{total ? (s.count / total * 100).toFixed(1) : 0}%</td><td>{fmt(s.revenueImpact)}</td><td /></tr>
+                    ))}
+                  </Fragment>
                 ))}
-              </Fragment>
-            ))}
-            {groups.length === 0 && <tr><td colSpan={4} className="empty">No data</td></tr>}
-            {groups.length > 0 && <tr className="tot"><td className="f1" style={{ background: '#f6f8f7' }}>Total</td><td className="r">{fmtN(total)}</td><td className="r">100%</td><td className="r">{fmt(totRev)}</td></tr>}
-          </tbody></table>
+                {groups.length === 0 && <tr><td colSpan={7} style={{ textAlign: 'center', color: '#76807b', padding: 24 }}>No data</td></tr>}
+                {groups.length > 0 && <tr className="tot"><td className="tl">Total</td><td /><td /><td>{fmtN(total)}</td><td>100%</td><td>{fmt(totRev)}</td><td /></tr>}
+              </tbody></table>
+          </div>
+        </div>
+        <div style={{ minWidth: 0 }}>
+          <div className="l" style={{ marginBottom: 4 }}>Reason mix by category · share of each category's returns <Info label="Reason mix" text="Each column adds to 100% of that category's reason rows. Counts come from the per-sub-category reason list (an order with items in two sub-categories counts in both), so use the shares, not the counts. Ignores the product filter." /></div>
+          {grid.cats.length === 0 ? <div className="empty">No reason data</div> : (
+            <table className="t hm"><thead><tr><th className="tl">Reason</th>{grid.cats.map(c => <th key={c}>{c}</th>)}</tr></thead>
+              <tbody>{grid.reasons.map(re => (
+                <tr key={re}><td className="tl" style={{ whiteSpace: 'normal' }}>{reasonLabel(re)}</td>{grid.cats.map(c => { const s = grid.share(c, re), a = Math.min(0.85, 0.06 + s / 100 * 1.4); return <td key={c} className="c" style={{ background: `rgba(31,90,61,${a.toFixed(2)})`, color: a > 0.5 ? '#fff' : '#18221d' }}>{s.toFixed(0)}%</td> })}</tr>
+              ))}</tbody></table>
+          )}
+          <div className="ins">{tk.length ? tk.map((t, i) => <div key={i}><b>{t.head}</b> {t.text}</div>) : <div className="mu2">Not enough reason data for takeaways.</div>}</div>
+        </div>
       </div>
     </section>
   )
 }
 
-function Losing({ data, payment, setPayment }) {
-  const [basis, setBasis] = useState('revenue')
+// ── 4. Where to act first ──
+function ActFirst({ data, payment, setPayment }) {
+  const [sortBy, setSortBy] = useState('lost')
   const [all, setAll] = useState(false)
   const opts = (data.paymentTypeTable || []).map(r => r.paymentType).filter(Boolean)
-  const rows = data.topProducts || []
-  const val = r => (basis === 'qty' ? r.returnQtyLost : r.returnRevLost)
-  const max = Math.max(...rows.map(val), 1)
+  const base = useMemo(() => actFirstRows({ topProducts: data.topProducts || [], types: data.topProductsTypes || [], bySub: data.reasonsBySubCategory || [] }), [data])
+  const rows = useMemo(() => [...base].sort((a, b) => (sortBy === 'pct' ? b.returnPct - a.returnPct : sortBy === 'qty' ? b.returnQtyLost - a.returnQtyLost : b.returnRevLost - a.returnRevLost)), [base, sortBy])
+  const allLost = base.reduce((s, r) => s + r.returnRevLost, 0)
   const shown = all ? rows : rows.slice(0, 6)
+  const topLost = shown.reduce((s, r) => s + r.returnRevLost, 0)
   return (
-    <section className="card" aria-label="Products losing the most" style={{ minWidth: 0 }}>
-      <div className="ct"><div><h3>Products losing the most</h3><span className="s">{basis === 'qty' ? 'Units' : 'Revenue'} lost to returns</span></div>
+    <section className="card" aria-label="Where to act first">
+      <div className="ct"><div><h3>Where to act first</h3><span className="s">products losing the most revenue to returns · ranked by {sortBy === 'lost' ? '₹ lost' : sortBy === 'pct' ? 'return %' : 'qty'}</span></div>
         <div className="tools" style={{ margin: 0 }}>
           <select className="inp" value={payment} onChange={e => setPayment(e.target.value)} aria-label="Payment type"><option value="">Payment: all</option>{opts.map(p => <option key={p} value={p}>{p}</option>)}</select>
-          <Basis value={basis} onChange={setBasis} /></div></div>
-      <div className={all ? 'tw' : ''} style={all ? { maxHeight: 360 } : null}>
-        {shown.map((r, i) => (
-          <div className="rk" key={`${r.category}::${r.subCategory}::${i}`}>
-            <span className="no">{i + 1}</span>
-            <div className="nmx"><b title={r.subCategory}>{r.subCategory}</b><span>{r.category} · {p1(r.returnPct)} of gross revenue</span></div>
-            <div className="bar"><i style={{ width: `${val(r) / max * 100}%` }} /></div>
-            <span className="v">{basis === 'qty' ? `${fmtN(val(r))} units` : fmt(val(r))}</span>
-          </div>
-        ))}
-        {rows.length === 0 && <div className="empty">No return data</div>}
+          <Seg label="Rank by" value={sortBy} onChange={setSortBy} options={[['lost', '₹ lost'], ['pct', 'Return %'], ['qty', 'Qty']]} /></div></div>
+      <div className="tw" style={all ? { maxHeight: 420 } : null}>
+        <table className="t"><thead><tr><th className="tl">Product</th><th>₹ lost</th><th>Total return %</th><th>Category avg</th><th>Gap</th><th className="tl">Main type</th><th className="tl">Top reason <Info label="Top reason" text="The most common customer-return (CIR) reason for this product in the range. Cancel and RTO reasons are not in the data, so the reason may not explain the Main type." /></th>
+          <th className="tl">6-month trend <Info label="6-month trend" text={NEEDS.trend6} /></th><th className="tl">Owner</th></tr></thead>
+          <tbody>
+            {shown.map((r, i) => (
+              <tr key={`${r.category}::${r.subCategory}::${i}`}>
+                <td className="tl nm" style={{ whiteSpace: 'normal' }}>{r.subCategory}<div className="mu2" style={{ fontSize: 11.5, fontWeight: 400 }}>{r.category}</div></td>
+                <td><b style={{ color: '#2b3430' }}>{sortBy === 'qty' ? `${fmtN(r.returnQtyLost)} units` : fmt(r.returnRevLost)}</b>{sortBy === 'qty' && <div className="mu2" style={{ fontSize: 11.5 }}>{fmt(r.returnRevLost)}</div>}</td>
+                <td><Pill k="totalReturnPct" v={r.returnPct} /></td>
+                <td className="mu2">{p1(r.catAvg)}</td>
+                <td>{r.gap != null && <span className={`pp ${Math.abs(r.gap) < 0.05 ? 'nu' : r.gap > 0 ? 'dn' : 'up'}`}>{r.gap > 0 ? '+' : r.gap < 0 ? '−' : ''}{Math.abs(r.gap).toFixed(1)} pt</span>}</td>
+                <td className="tl">{r.main || '—'}</td>
+                <td className="tl" style={{ whiteSpace: 'normal' }}>{r.reason ? reasonLabel(r.reason) : '—'}</td>
+                <td className="tl"><Placeholder title={NEEDS.trend6}>needs data</Placeholder></td>
+                <td className="tl">{r.reason ? <OwnerTag owner={r.owner} /> : '—'}</td>
+              </tr>
+            ))}
+            {rows.length === 0 && <tr><td colSpan={9} style={{ textAlign: 'center', color: '#76807b', padding: 24 }}>No return data</td></tr>}
+          </tbody></table>
       </div>
-      {rows.length > 6 && <button type="button" className="lk2" style={{ marginTop: 10 }} onClick={() => setAll(a => !a)}>{all ? 'Show top 6' : `Show all ${rows.length}`}</button>}
+      <div className="ft"><span>Top {shown.length} of {rows.length} · these lose {fmt(topLost)}, {allLost > 0 ? (topLost / allLost * 100).toFixed(0) : 0}% of all returns</span>
+        {rows.length > 6 && <button type="button" className="lk2" onClick={() => setAll(a => !a)}>{all ? 'Show top 6' : `Show all ${rows.length}`}</button>}</div>
     </section>
   )
 }
 
+// ── 5a. By payment type ──
+const BAR = { retained: '#1f5a3d', cancel: '#c9cfcb', rto: '#c9826f', cir: '#e2b8ab' }
+function ByPayment({ data }) {
+  const [basis, setBasis] = useState('revenue')
+  const rows = useMemo(() => (data.paymentTypeTable || []).map(r => enrich(r, basis)), [data.paymentTypeTable, basis])
+  const tot = useMemo(() => totalsOf(data.paymentTypeTable || [], basis), [data.paymentTypeTable, basis])
+  const tk = useMemo(() => paymentTakeaways(data.paymentTypeTable || [], basis), [data.paymentTypeTable, basis])
+  const bar = r => <div className="bb s" style={{ margin: 0 }}>{[['retained', r.retainedPct], ['cancel', r.cancel], ['rto', r.rto], ['cir', r.cir]].map(([k, v]) => <span key={k} style={{ width: `${Math.max(0, v || 0)}%`, background: BAR[k] }} />)}</div>
+  return (
+    <section className="card pc" aria-label="By payment type">
+      <div className="ct"><div><h3>By payment type</h3><span className="s">where every ₹100 ordered ends up</span></div><Basis value={basis} onChange={setBasis} /></div>
+      <div className="grow"><table className="t" style={{ height: '100%' }}>
+        <thead><tr><th className="tl">Payment</th><th className="tl">Where ₹100 goes</th><th>Cancel</th><th>RTO</th><th>CIR</th><th>Total</th><th>Retained</th></tr></thead>
+        <tbody>
+          {rows.map(r => (
+            <tr key={r.paymentType}>
+              <td className="tl"><b style={{ color: '#2b3430' }}>{r.paymentType}</b><div className="mu2" style={{ fontSize: 11.5 }}>{fmtN(r.qty)} units<br />{fmt(r.revenue)}</div></td>
+              <td className="tl" style={{ width: '16%', minWidth: 56 }}>{bar(r)}</td>
+              <td><Pill k="cancelPct" v={r.cancel} /></td><td><Pill k="rtoPct" v={r.rto} /></td><td><Pill k="cirPct" v={r.cir} /></td>
+              <td><b style={{ color: '#2b3430' }}><Pill k="totalReturnPct" v={r.total} /></b></td><td>{p1(r.retainedPct)}</td>
+            </tr>
+          ))}
+          <tr className="tot"><td className="tl">Overall</td><td /><td>{p1(tot.cancel)}</td><td>{p1(tot.rto)}</td><td>{p1(tot.cir)}</td><td>{p1(tot.total)}</td><td>{p1(tot.retainedPct)}</td></tr>
+        </tbody></table></div>
+      <div className="bot">
+        <div className="lg"><span><i style={{ background: BAR.retained }} />Retained</span><span><i style={{ background: BAR.cancel }} />Cancel</span><span><i style={{ background: BAR.rto }} />RTO</span><span><i style={{ background: BAR.cir }} />CIR</span></div>
+        <div className="ins">{[0, 1].map(i => <div key={i}>{tk[i] ? <><b>{tk[i].head}</b> {tk[i].text}</> : null}</div>)}</div>
+      </div>
+    </section>
+  )
+}
+
+// ── 5b. Cancellations by days after order ──
 const BUCKET_COLORS = ['#1f5a3d', '#2f7a55', '#5e9a78', '#8fb8a0', '#c4dccd']
 function Cancels({ rows }) {
   const [subs, setSubs] = useState([])
@@ -361,15 +431,18 @@ function Cancels({ rows }) {
     return Object.entries(mm).sort((a, b) => a[0].localeCompare(b[0])).map(([, month]) => {
       const row = { month, '0-1': 0, '2-4': 0, '5-7': 0, '8-10': 0, '10+': 0 }
       ;(rows || []).filter(r => r.month === month && (subs.length === 0 || subs.includes(r.subCategory))).forEach(r => { row[r.bucket] = (row[r.bucket] || 0) + r.cancelCount })
+      row.total = BUCKETS.reduce((s, k) => s + row[k], 0)
       return row
     })
   }, [rows, subs])
+  const sh = useMemo(() => cancelShares(rows, subs), [rows, subs])
   const shownOpts = options.filter(o => o.toLowerCase().includes(q.toLowerCase()))
   const label = subs.length === 0 ? 'All sub-categories' : subs.length === 1 ? subs[0] : `${subs[0]} +${subs.length - 1}`
   const close = () => { setOpen(false); setQ('') }
+  const pc = v => (v == null ? '—' : `${v.toFixed(0)}%`)
   return (
-    <section className="card" aria-label="Cancellations by days after order" style={{ minWidth: 0 }}>
-      <div className="ct"><div><h3>Cancellations · days after order</h3><span className="s">Last 6 months</span></div>
+    <section className="card pc" aria-label="Cancellations by days after order">
+      <div className="ct"><div><h3>Cancellations by days after order</h3><span className="s">last 6 months · hover for counts</span></div>
         <div style={{ position: 'relative' }}>
           <button type="button" className="btn ghost" aria-haspopup="true" aria-expanded={open} onClick={() => { setPending(subs); setOpen(o => !o) }}>{label} ▾</button>
           {open && (
@@ -380,47 +453,79 @@ function Cancels({ rows }) {
             </Dd>
           )}
         </div></div>
-      {chart.length === 0 ? <div className="empty">No cancellation data</div> : (
-        <>
-          <ResponsiveContainer width="100%" height={310}>
-            <BarChart data={chart} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barCategoryGap={12}>
+      {chart.length === 0 ? <div className="empty grow">No cancellation data</div> : (
+        <div className="grow" style={{ minHeight: 230 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={chart} margin={{ top: 18, right: 4, bottom: 0, left: 0 }} barCategoryGap={12}>
               <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#76807b' }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 11, fill: '#76807b' }} width={42} axisLine={false} tickLine={false} />
-              <Tooltip cursor={{ fill: '#f3f6f4' }} content={({ active, payload, label: l }) => {
+              <Tooltip isAnimationActive={false} cursor={{ fill: '#f3f6f4' }} wrapperStyle={{ pointerEvents: 'none', zIndex: 5 }} content={({ active, payload, label: l }) => {
                 if (!active || !payload?.length) return null
-                const b = payload[0].payload, t = ['0-1', '2-4', '5-7', '8-10', '10+'].reduce((s, k) => s + (b[k] || 0), 0)
-                return <div style={{ background: '#fff', border: '1px solid #e3e9e5', borderRadius: 10, padding: '8px 12px', fontSize: 12, boxShadow: '0 8px 24px rgba(15,42,29,.12)' }}><b>{l} · {fmtN(t)} cancellations</b>{['0-1', '2-4', '5-7', '8-10', '10+'].map((k, i) => <div key={k} style={{ display: 'flex', gap: 8, marginTop: 3 }}><i style={{ width: 8, height: 8, borderRadius: 2, background: BUCKET_COLORS[i], marginTop: 4 }} /><span style={{ flex: 1 }}>{k} days</span><b>{fmtN(b[k] || 0)}</b><span style={{ color: '#76807b' }}>{t ? Math.round((b[k] || 0) / t * 100) : 0}%</span></div>)}</div>
+                const b = payload[0].payload, t = b.total
+                return <div style={{ background: '#fff', border: '1px solid #e3e9e5', borderRadius: 10, padding: '8px 12px', fontSize: 12, boxShadow: '0 8px 24px rgba(15,42,29,.12)' }}><b>{l} · {fmtN(t)} cancellations</b>{BUCKETS.map((k, i) => <div key={k} style={{ display: 'flex', gap: 8, marginTop: 3 }}><i style={{ width: 8, height: 8, borderRadius: 2, background: BUCKET_COLORS[i], marginTop: 4 }} /><span style={{ flex: 1 }}>{k} days</span><b>{fmtN(b[k] || 0)}</b><span style={{ color: '#76807b' }}>{t ? Math.round((b[k] || 0) / t * 100) : 0}%</span></div>)}</div>
               }} />
-              {['0-1', '2-4', '5-7', '8-10', '10+'].map((k, i) => <Bar key={k} dataKey={k} stackId="a" fill={BUCKET_COLORS[i]} maxBarSize={34} />)}
+              {BUCKETS.map((k, i) => (
+                <Bar key={k} dataKey={k} stackId="a" fill={BUCKET_COLORS[i]} maxBarSize={34} isAnimationActive={false}>
+                  {i === BUCKETS.length - 1 && <LabelList dataKey="total" position="top" formatter={fmtN} style={{ fontSize: 10.5, fontWeight: 600, fill: '#18221d' }} />}
+                </Bar>
+              ))}
             </BarChart>
           </ResponsiveContainer>
-          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 11.5, color: '#5d6762', marginTop: 6 }}>{['0-1', '2-4', '5-7', '8-10', '10+'].map((k, i) => <span key={k}><i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: BUCKET_COLORS[i], marginRight: 5 }} />{k} days</span>)}</div>
-          <p className="foot">Each cancelled order is counted once (its main product); the date range does not change this card.</p>
-        </>
+        </div>
       )}
+      <div className="bot">
+        <div className="lg">{BUCKETS.map((k, i) => <span key={k}><i style={{ background: BUCKET_COLORS[i] }} />{k === '10+' ? '10+ days' : k.replace('-', '–') + (i === 0 ? ' days' : '')}</span>)}</div>
+        <div className="ins">
+          <div><b>{pc(sh.within1)}</b> cancel within a day, usually before dispatch: no freight lost.</div>
+          <div><b>{pc(sh.after5)}</b> cancel after 5+ days, usually once the parcel is moving: these cost both ways.</div>
+        </div>
+      </div>
     </section>
   )
 }
 
+// ── 6. Last 12 months ──
 function Months({ data }) {
   const [view, setView] = useState('table')
   const [basis, setBasis] = useState('revenue')
-  const [sel, setSel] = useState('totalReturnPct')
-  const rows = useMemo(() => data.monthlyTable || [], [data.monthlyTable])
-  const sfx = basis === 'qty' ? 'PctQty' : 'Pct'
-  const opts = [['totalReturnPct', 'Total return %'], ['cancelPct', 'Cancel %'], ['rtoPct', 'RTO %'], ['cirPct', 'CIR %'], ['exchangePct', 'Exchange %']]
-  const chartRows = useMemo(() => [...rows].sort((a, b) => a.month.localeCompare(b.month)).map(r => ({ date: `${r.month}-01`, v: r[`${sel.replace('Pct', '')}${sfx}`] })), [rows, sel, sfx])
+  const nowMonth = todayIso().slice(0, 7)
+  const rows = useMemo(() => (data.monthlyTable || []).map(r => ({ ...enrich(r, basis), _id: r.month })), [data.monthlyTable, basis])
+  const total = useMemo(() => totalsOf(data.monthlyTable || [], basis), [data.monthlyTable, basis])
+  const rc = rateCols()
+  const cols = [
+    { key: 'month', label: 'Month', left: true, name: true, v: r => r.month, f: (v, r) => (r.month ? <b>{monthLabel(r.month, r.month === nowMonth)}</b> : '') },
+    { key: 'qty', label: 'Qty', v: r => r.qty, f: fmtN },
+    { key: 'revenue', label: 'Gross revenue', v: r => r.revenue, f: money },
+    ...rc.slice(0, 4),
+    { key: 'lost', label: 'Returned ₹', v: r => r.lost, f: money },
+    rc[4],
+    { key: 'retained', label: 'Retained revenue', v: r => r.retained, f: money, bold: true },
+    { key: 'retainedPct', label: 'Retained %', v: r => r.retainedPct, f: p1 },
+  ]
+  const chartRows = useMemo(() => [...rows].sort((a, b) => a.month.localeCompare(b.month)).map(r => ({ m: monthLabel(r.month, r.month === nowMonth), 'Total return %': +r.total.toFixed(2), 'Retained %': +r.retainedPct.toFixed(2) })), [rows, nowMonth])
+  const csv = () => exportCSV([...rows].sort((a, b) => a.month.localeCompare(b.month)).map(r => ({ Month: r.month, Qty: r.qty, 'Gross revenue': Math.round(r.revenue), 'Cancel %': r.cancel?.toFixed(2), 'RTO %': r.rto?.toFixed(2), 'CIR %': r.cir?.toFixed(2), 'Total return %': r.total?.toFixed(2), 'Returned Rs': Math.round(r.lost), 'Exchange %': r.exch?.toFixed(2), 'Retained revenue': Math.round(r.retained), 'Retained %': r.retainedPct?.toFixed(2), Basis: basis === 'qty' ? 'qty' : 'revenue' })), 'd2c_return_analysis_last_12_months.csv')
   return (
     <section className="card" aria-label="Last 12 months">
-      <div className="ct"><div><h3>Last 12 months</h3><span className="s">Fixed window · the date range does not change it</span></div>
-        <div className="tools" style={{ margin: 0 }}>{view === 'table' && <Basis value={basis} onChange={setBasis} />}<Seg label="View" value={view} onChange={setView} options={[['chart', 'Chart'], ['table', 'Table']]} /></div></div>
+      <div className="ct"><div><h3>Last 12 months</h3><span className="s">fixed window · the date range does not change it</span></div>
+        <div className="tools" style={{ margin: 0 }}><Basis value={basis} onChange={setBasis} /><Seg label="View" value={view} onChange={setView} options={[['table', 'Table'], ['chart', 'Chart']]} />
+          <button type="button" className="btn ghost" onClick={csv}>↓ CSV</button></div></div>
       {view === 'table'
-        ? <BreakTable rows={rows} labelCols={[{ key: 'month', label: 'Month', render: monthLabel }]} basis={basis} defaultSort="month" />
+        ? <><RTable cols={cols} rows={rows} total={total} defaultSort="month" minW={900} maxH={560} />
+          <div className="ft"><span>* {monthLabel(nowMonth)} is still coming in: RTO and customer returns for its last ~2 weeks are not all recorded yet, so it will rise.</span></div></>
         : (
-          <>
-            <div className="tools" style={{ marginTop: 0 }}><Seg label="Rate" value={sel} onChange={setSel} options={opts} /></div>
-            <Chart rows={chartRows} metric={{ key: 'v', label: opts.find(o => o[0] === sel)[1], cur: r => r.v, prev: () => null, fmt: p1, axis: v => `${Math.round(v * 10) / 10}%` }} groupBy="monthly" partialLast={false} prevStart={null} height={240} shade={false} limit={sel === 'totalReturnPct' ? D2C_LIMIT : null} />
-          </>
+          <div style={{ height: 270 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={chartRows} margin={{ top: 8, right: 14, bottom: 0, left: 0 }}>
+                <CartesianGrid stroke="#eef1ef" vertical={false} />
+                <XAxis dataKey="m" tick={{ fontSize: 11, fill: '#76807b' }} axisLine={false} tickLine={false} />
+                <YAxis domain={[0, 100]} tickFormatter={v => `${v}%`} tick={{ fontSize: 11, fill: '#76807b' }} width={44} axisLine={false} tickLine={false} />
+                <Tooltip isAnimationActive={false} formatter={v => `${Number(v).toFixed(1)}%`} wrapperStyle={{ pointerEvents: 'none', zIndex: 5 }} contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} />
+                <Legend iconType="plainline" wrapperStyle={{ fontSize: 11.5 }} />
+                <Line type="monotone" dataKey="Total return %" stroke="#18221d" strokeWidth={2} dot={{ r: 3, fill: '#fff' }} isAnimationActive={false} />
+                <Line type="monotone" dataKey="Retained %" stroke="#5e9a78" strokeWidth={2} dot={{ r: 3, fill: '#fff' }} isAnimationActive={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
         )}
     </section>
   )
@@ -465,6 +570,7 @@ function Exchanges({ data, filters }) {
 
 export default function ReturnAnalysisV2({ filters, setFilters, subCatFirstOrderMap, onBack, onMenuExtra, expectedPct = null }) {
   const [payment, setPayment] = useState('')
+  const [view, setView] = useState('returns')
   // the sub-channel kept from the D2C tab can be 'ShopifyIndia' (Overall): the route only knows MyFrido / Mobility / all
   const raFilters = useMemo(() => ({ ...filters, subChannel: filters.subChannel === 'MyFrido' || filters.subChannel === 'Mobility' ? filters.subChannel : '' }), [filters])
   const { data, loading, error } = useReturnAnalysis({ filters: raFilters, subCatFirstOrderMap, topProductsPaymentType: payment })
@@ -491,20 +597,25 @@ export default function ReturnAnalysisV2({ filters, setFilters, subCatFirstOrder
         <h2>Return analysis</h2>
         <Seg label="Sub-channel" value={sub} onChange={setSub} options={[['all', 'Overall'], ['MyFrido', 'MyFrido'], ['Mobility', 'Mobility']]} />
         <span className="sp" />
+        <Seg label="View" value={view} onChange={setView} options={[['returns', 'Returns'], ['exchange', 'Exchange analysis']]} />
         {loading && data && <span style={{ fontSize: 12, color: '#76807b' }}>Updating…</span>}
       </div>
       {error && <div className="bn" role="alert" style={{ background: '#fdecea', borderColor: '#f3c5bf', color: '#8a2c20' }}>Couldn’t load the return analysis: {error}</div>}
       {!data && loading && <div className="card"><div className="empty">Loading return analysis…</div></div>}
       {data && (
         <>
-          <Headline data={data} filters={filters} expectedPct={expectedPct} />
-          <SectionHeading title="Return drivers" />
-          <ByProduct data={data} />
-          <div className="g2"><ByPayment data={data} /><Reasons data={data} /></div>
-          <div className="g2"><Losing data={data} payment={payment} setPayment={setPayment} /><Cancels rows={data.cancelByBucket} /></div>
-          <SectionHeading title="Trend over time" />
-          <Months data={data} />
-          <Exchanges data={data} filters={filters} />
+          {view === 'returns' ? (
+            <>
+              <Headline data={data} filters={filters} expectedPct={expectedPct} />
+              <SectionHeading title="Return drivers" />
+              <ByProduct data={data} />
+              <Why data={data} />
+              <ActFirst data={data} payment={payment} setPayment={setPayment} />
+              <div className="g2"><ByPayment data={data} /><Cancels rows={data.cancelByBucket} /></div>
+              <SectionHeading title="Trend over time" />
+              <Months data={data} />
+            </>
+          ) : <Exchanges data={data} filters={filters} />}
           <div className="card" style={{ padding: '14px 22px' }}>
             <div className="ds2"><span><b>Data</b> · {range}{filters.subChannel === 'MyFrido' || filters.subChannel === 'Mobility' ? ` · ${filters.subChannel}` : ' · all D2C'}</span>
               <span>Honoured: date range, sub-channel, category, sub-category, launch age{filt.length ? ` (now: ${filt.join(', ')})` : ''}.</span>
