@@ -49,8 +49,21 @@ export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, tren
   ]
   // Service health: what a CS manager watches. Same expressions as the old Resolution and speed tiles (FRT, FCR, Escalation, Calls);
   // "Pending beyond SLA" is the watchlist's own pending rule (parent + child tickets open more than 8 days, as of now).
+  // Tickets per day: interactions in the period ÷ days of the period that have passed (an unfinished week / month counts to yesterday, IST).
+  const [istYesterday] = useState(() => new Date(Date.now() + 5.5 * 3600e3 - 86400e3).toISOString().slice(0, 10))
+  const daysOf = key => {
+    if (grain === 'day') return 1
+    const a = new Date(`${grain === 'month' ? key.slice(0, 7) + '-01' : key}T00:00:00Z`)
+    const e = grain === 'month' ? new Date(Date.UTC(a.getUTCFullYear(), a.getUTCMonth() + 1, 0)) : new Date(a.getTime() + 6 * 86400e3)
+    const stop = e.toISOString().slice(0, 10) > istYesterday ? new Date(`${istYesterday}T00:00:00Z`) : e
+    return Math.max(1, Math.round((stop - a) / 86400e3) + 1)
+  }
+  const perDay = model.map(p => div(A(p)?.interactions, daysOf(p.key)))
+  const frtVals = col(p => avg(p.t('Chat'), 'afrt_sum', 'afrt_n'))
+  const frtNone = frtVals.at(-1) == null || !isFinite(frtVals.at(-1))
   const tilesHealth = [
-    mk('First response time', col(p => avg(p.t('Chat'), 'afrt_sum', 'afrt_n')), dur, 'down', { sub: `chat agent · target ${frtT < 3600 ? `${+(frtT / 60).toFixed(1)} min` : `${+(frtT / 3600).toFixed(1)} h`}`, chart: 'frt', info: 'Chat agent first public reply from a Freshdesk agent, in business hours. Starting target, to confirm with the CS head.' }),
+    mk('Tickets per day', perDay, v => (v == null || !isFinite(v) ? '—' : int(v)), null, { sub: `${int(inter)} interactions · ${daysOf(latest.key)} day${daysOf(latest.key) === 1 ? '' : 's'}`, info: 'Interactions in the period ÷ days of the period so far (an unfinished week or month counts up to yesterday). Same interactions figure as the channel mix.' }),
+    mk('First response', frtVals, dur, 'down', { ...(frtNone ? { value: <span className="xu-nodata">No data for this range</span>, chip: null } : {}), sub: `chat agent · target ${frtT < 3600 ? `${+(frtT / 60).toFixed(1)} min` : `${+(frtT / 3600).toFixed(1)} h`}`, chart: 'frt', info: 'Chat agent first public reply from a Freshdesk agent, in business hours. Starting target, to confirm with the CS head.' }),
     mk('Resolution rate (FCR)', col(p => fcr(A(p))), pctF, 'up', { sub: `${int(Math.max(0, (inter || 0) - (tasks || 0)))} with no task`, info: 'First contact resolution: 100% − MCR (MCR = child tickets ÷ parent + blank tickets). Higher is better.' }),
     { label: 'Pending beyond SLA', value: pending ? pending.valueText : '—', chip: null, sub: pending ? pending.line.split(' · ')[0] : '', info: 'Parent + child tickets still open after more than 8 days (as of now, whatever dates are chosen). Same figure as the watchlist, which also names the group holding most of them.' },
     mk('Escalation rate', col(p => div(A(p)?.escalations, A(p)?.interactions)), pctF, 'down', { sub: `${int(A(latest)?.escalations)} of ${int(inter)}`, info: 'Tickets in the Escalations or CXO-Escalations groups ÷ interactions. Lower is better.' }),
