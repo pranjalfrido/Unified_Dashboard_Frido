@@ -15,6 +15,8 @@ export const SALES_CSS = `
 .iv-sub{font-size:12.5px;font-weight:600;margin:18px 0 8px;color:#17211c}
 .iv-sub:first-child{margin-top:0}
 .iv-tscr{overflow:auto;border-radius:12px}
+@media (min-width:1280px){.iv-g2.iv-eq:not(.iv-open)>.iv-card{height:560px;min-height:0}.iv-g2.iv-eq:not(.iv-open) .iv-tpb{flex:1 1 0;min-height:0;overflow:hidden}.iv-g2.iv-eq:not(.iv-open) .iv-tscr{flex:1 1 0;min-height:0;overflow:hidden}}
+.iv-g2.iv-eq.iv-open{align-items:start}
 .iv-fm td.dg{background:#e3f0e7;font-weight:700;color:#1f5a3d}
 .iv-fm td.fr{font-variant-numeric:tabular-nums}
 .iv-fm td:first-child,.iv-fm th:first-child{white-space:nowrap;font-weight:600}

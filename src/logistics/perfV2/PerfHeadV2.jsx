@@ -56,7 +56,7 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, e
     ['Delivered', k.delivered, GOOD],
     ['In transit', (k.in_transit || 0) + (k.pickup_pending || 0), '#8fb8a0'],
     ['RTO', k.rto, BAD],
-    ['Cancelled', k.cancelled, '#d9a25a'],
+    ['Cancelled', k.cancelled, '#b4bcb7'],
   ]
   const hero = chgOf(tot, P.total_shipments, false)
   const tiles1 = [

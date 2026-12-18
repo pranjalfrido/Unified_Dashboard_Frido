@@ -2938,7 +2938,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
             )
           }
           return (
-            <div style={{ display: secCollapsed['geo'] ? 'none' : 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr 1fr', gap: 14 }}>
+            <div className={v2 ? 'xg-geo' : undefined} style={{ display: secCollapsed['geo'] ? 'none' : 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr 1fr', gap: 14 }}>
               {[
                 { title: 'Total Shipments by Drop City', sub: 'Top 10 destination cities', rawRows: data.topDropCities || [], key: 'city', color: C.acc, h: 340, stateKey: 'dropCity' },
                 { title: 'Total Shipments by Pickup City', sub: 'Top 10 origin cities', rawRows: data.topPickupCities || [], key: 'city', color: C.acc, h: 343, stateKey: 'pickupCity' },
@@ -2948,12 +2948,12 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                 const filtered = cardGeoType === 'all' ? rawRows : rawRows.filter(r => r.shipment_type?.toLowerCase() === cardGeoType.toLowerCase())
                 const merged = Object.values(filtered.reduce((m, r) => { const k = r[key]; m[k] = { [key]: k, total: (m[k]?.total || 0) + r.total }; return m }, {})).sort((a,b) => b.total - a.total).slice(0, 10)
                 return (
-                <div key={title} className="card-hoverable" style={{ ...cardStyle, display: 'flex', flexDirection: 'column', height: v2 ? 340 : h }}>
+                <div key={title} className="card-hoverable" style={{ ...cardStyle, display: 'flex', flexDirection: 'column', ...(v2 ? { height: 'auto' } : { height: h }) }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
                     <div style={chartTitle}>{title}</div>
                   </div>
                   <div style={{ fontSize: 11, color: C.t3, marginBottom: 12, marginTop: 2 }}>{sub}</div>
-                  <div style={{ overflowY: 'auto', flex: 1, paddingRight: 8 }}>{geoBar(merged, key, color)}</div>
+                  <div style={v2 ? { paddingRight: 8 } : { overflowY: 'auto', flex: 1, paddingRight: 8 }}>{geoBar(merged, key, color)}</div>
                 </div>
                 )
               })}

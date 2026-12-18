@@ -283,7 +283,6 @@ export function ProductsTable({ tabLabel, productRows, categoryRows, extraRows, 
     return sort.sort(list, (r, k) => (k === 'category' ? r.category : k === 'product' ? r.subCategory || '' : k === 'vs' ? pctChange(r.spend, (isP ? prevByProd?.[r.subCategory] : prevByCat?.[r.category])?.spend) : k === 'rvs' ? roasVsPrev(r) : k === 'share' ? r.spend : r[k]))
   }, [base, pill, ql, view, sort.key]) // eslint-disable-line react-hooks/exhaustive-deps -- sort carries its state
   function roasVsPrev(r) { const p = isP ? prevByProd?.[r.subCategory] : prevByCat?.[r.category]; return p && p.spend > 0 && p.revenue > 0 && r.roas > 0 ? pctChange(r.roas, p.revenue / p.spend) : null }
-  const maxSpend = Math.max(1, ...base.map(r => r.spend || 0))
   const extra = pill === 'all' && !ql ? extraRows : []
   const sumSpend = rows.reduce((s, r) => s + (r.spend || 0), 0) + extra.reduce((s, r) => s + (r.spend || 0), 0)
   const sumRev = rows.reduce((s, r) => s + (r.revenue || 0), 0) + extra.reduce((s, r) => s + (r.revenue || 0), 0)
@@ -316,7 +315,7 @@ export function ProductsTable({ tabLabel, productRows, categoryRows, extraRows, 
               return (
                 <tr key={keyOf(r)}>
                   <td className="l mu">{r.category}</td>
-                  {isP && <td className="l"><div className="cn" title={r.subCategory}>{r.subCategory}</div><div className="strip"><i style={{ width: `${Math.max(2, (r.spend || 0) / maxSpend * 100)}%` }} /></div></td>}
+                  {isP && <td className="l"><div className="cn" title={r.subCategory}>{r.subCategory}</div></td>}
                   <td className="r b">{money(r.spend)}</td>
                   <td className="r mu">{totalSpend > 0 ? `${((r.spend || 0) / totalSpend * 100).toFixed(1)}%` : '—'}</td>
                   <td className="r">{p && p.spend > 0 ? <Delta value={pctChange(r.spend, p.spend)} lowerIsBetter /> : dash}</td>

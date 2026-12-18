@@ -5,7 +5,7 @@ import { tatCallouts, tatRed, weightCallouts, ageingCallouts, reasonSplit, reaso
 
 // Logistics › Performance, new layout: the designed analysis cards (TAT buckets, weight slabs, RTO ageing, why RTO, NDR). Display only: every
 // number is read from the same arrays today's sections read, with today's aggregation. Callouts come from perfInsights.js (rules in perfInsightRules.js).
-const GREEN = '#1f5a3d', RED = '#b5483b'
+const GREEN = '#1f5a3d', RED = '#b5483b', DARK = '#2b3430'
 const nIN = v => (v || 0).toLocaleString('en-IN')
 const f1 = v => (v == null || !Number.isFinite(v) ? '—' : `${(+v).toFixed(1)}%`)
 const pcn = (a, b) => (b ? (a / b) * 100 : null)
@@ -32,15 +32,15 @@ const Toggle = ({ opts, value, onChange, label }) => (
 // ───────── TAT buckets ─────────
 // Fixed semantic bucket colours (not the series palette): fastest -> slowest.
 // Fastest % = first bucket's share; slow tail % = last two buckets' share (mockup I). Both from the same bucket counts as the table.
-const BUCKET = ['#1f5a3d', '#8fb8a0', '#d9a25a', '#b5483b']
+const BUCKET = ['#1f5a3d', '#6f9f84', '#b9d0c1', '#e3e8e5'] // one calm green ramp, fastest -> slowest (no amber / red segments)
 function StkRow({ r, labels, bands, tot }) {
   const p = r.p, fast = p[0], tail = p[2] == null && p[3] == null ? null : (p[2] || 0) + (p[3] || 0)
   return (
     <div className={`xg-tr${tot ? ' xg-tot' : ''}`}>
       <span className="xg-nm" title={r.name}>{r.name}</span>
       <span className="xg-stkbar">{p.map((x, i) => <span key={i} title={`${labels[i]}: ${f1(x)}`} style={{ width: `${Math.max(0, x || 0)}%`, background: BUCKET[i] }} />)}</span>
-      <span className="xg-n"><b className="g1" style={{ color: fast != null && tatRed(fast, bands, 0) ? RED : GREEN }}>{f1(fast)}</b></span>
-      <span className="xg-n"><b style={{ fontWeight: tot ? 700 : 500, color: p[3] != null && tatRed(p[3], bands, 3) ? RED : '#76807b' }}>{f1(tail)}</b></span>
+      <span className="xg-n"><b className="g1" style={{ color: DARK }}>{f1(fast)}</b></span>
+      <span className="xg-n"><b style={{ fontWeight: tot ? 700 : 500, color: p[3] != null && tatRed(p[3], bands, 3) ? RED : DARK }}>{f1(tail)}</b></span>
     </div>
   )
 }

@@ -128,13 +128,15 @@ export const IV_CSS = `
 .iv-capbody{max-height:620px;overflow:auto;border:1px solid #e3e9e5;border-radius:12px}.iv-capbody .iv-dtl th{position:sticky;top:0;z-index:2;background:#f6f9f7}.iv-capbody .iv-dtl tfoot td{position:sticky;bottom:0;z-index:2;background:#f6f9f7}
 .iv-dtl{border:0;border-radius:0;overflow:visible;table-layout:fixed;width:100%}
 .iv-dtl th{overflow:hidden;text-overflow:ellipsis}
-.iv-dtl thead th{position:sticky;top:55px;z-index:3;cursor:pointer;user-select:none}
+.iv-dscroll{max-height:484px;overflow:auto;border:1px solid #e3e9e5;border-radius:12px;position:relative;scrollbar-width:thin}.iv-dscroll .iv-dtl{border:0;border-radius:0}
+.iv-dtl thead th{position:sticky;top:0;z-index:6;background:#f1f5f2;cursor:pointer;user-select:none;box-shadow:0 1px 0 #d9e2dc}
+.iv-dscroll .iv-dtl tbody td{position:relative;z-index:0}
 .iv-dtl tbody td{height:34px;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .iv-oosdt th{white-space:nowrap}.iv-oosdt tbody td{max-width:none;height:auto;padding:7px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.iv-oosdt th{padding:0 8px;font-size:11.5px}.iv-oosdt tbody td{padding-left:8px;padding-right:8px}.iv-oosdt td .iv-note{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .iv-rsz{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize}.iv-rsz:hover{background:rgba(31,90,61,.25)}
 .iv-dtl tr.row{cursor:pointer}.iv-dtl tr.row:hover td{background:#f7faf8}
 .iv-dtl tr.loc td{background:#fafcfb;height:30px;font-size:12px;color:#3f4944}
-.iv-dtl tfoot td{position:sticky;bottom:0;z-index:2;background:#eef4f0;font-weight:700;border-top:2px solid var(--g);height:38px}
+.iv-dtl tfoot td{position:sticky;bottom:0;z-index:6;background:#eef4f0;font-weight:700;border-top:2px solid var(--g);height:38px}
 .iv-chev{display:inline-block;width:14px;color:#8a948f;transition:transform .15s}.iv-chev.open{transform:rotate(90deg)}
 .iv-wlist{min-width:0;display:flex;flex-direction:column}
 .iv-wl-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;font-size:13px}

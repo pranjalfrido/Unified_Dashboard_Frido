@@ -20,7 +20,7 @@ const RULE_PILLS = ['loss', 'thin', 'cm1', 'ret', 'cogs', 'gm']
 const RED = '#B91C1C'
 const AMBER = '#9a5b00'
 
-const CAT_W = 120, PROD_MIN = 170
+const CAT_W = 108, PROD_MIN = 170, PROD_MAX = 280
 const PT_CSS = `
 .ptv2{--g:#1f5a3d;--gl:#e6f0ea;--ln:#e6ebe8;--ln2:#f0f3f1;--tx:#18221d;--mu:#76807b;--dn:#c0392b;--am:#b7791f;background:#fff;border:1px solid var(--ln);border-radius:14px;padding:16px 18px;color:var(--tx);font-family:var(--font),system-ui,sans-serif;min-width:0}
 .ptv2 .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -40,11 +40,12 @@ const PT_CSS = `
 .ptv2 .pl:hover{background:#f6f8f7}
 .ptv2 .pl.on{background:var(--g);border-color:var(--g);color:#fff}.ptv2 .pl.on b{color:#d6e6dc}
 .ptv2 .pl[disabled]{opacity:.5;cursor:not-allowed}
-.ptv2 .sc{overflow:auto;max-height:340px;border:1px solid var(--ln);border-radius:10px}
+.ptv2 .sc{--rh:38px;overflow:auto;max-height:calc(var(--rh)*11 + 40px);border:1px solid var(--ln);border-radius:10px}
+@media (min-width:1024px) and (max-width:1439px){.ptv2 .sc{--rh:34px}}
 .ptv2 table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
-.ptv2 th{position:sticky!important;top:0;z-index:3;background:#f1f5f2;font-size:12px;font-weight:600;padding:9px 6px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--ln);border-top:0}
+.ptv2 th{position:sticky!important;top:0;z-index:3;background:#f1f5f2;font-size:12px;font-weight:600;padding:0 6px;height:38px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--ln);border-top:0}
 .ptv2 th.l,.ptv2 td.l{text-align:left}
-.ptv2 td{font-size:12px;padding:7px 6px;text-align:right;border-bottom:1px solid var(--ln2);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fff}
+.ptv2 td{font-size:12px;padding:0 6px;height:38px;text-align:right;border-bottom:1px solid var(--ln2);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fff}
 .ptv2 table th:first-child,.ptv2 table td:first-child{position:sticky!important;left:0;z-index:2;background:#fff;box-shadow:1px 0 0 var(--ln)}
 .ptv2 table thead th:first-child{z-index:5;background:#f1f5f2}.ptv2 table tfoot td:first-child{z-index:4;background:#eef4f0}
 .ptv2 table.hcat th:nth-child(2),.ptv2 table.hcat td:nth-child(2){position:sticky!important;left:var(--cw);z-index:2;background:#fff;box-shadow:1px 0 0 var(--ln)}
@@ -54,7 +55,7 @@ const PT_CSS = `
 .ptv2 tr.pr{cursor:pointer}.ptv2 tr.pr:hover td{background:#f6f9f7}
 .ptv2 tr.hl td{background:rgba(200,134,10,.14)!important}.ptv2 tr.hl td:first-child{box-shadow:inset 3px 0 0 #c8860a}
 .ptv2 tr.sk td{background:#f8faf9;font-size:11px;color:#46514b}
-.ptv2 tfoot td{position:sticky;bottom:0;z-index:3;background:#eef4f0;font-weight:700;border-top:1px solid var(--ln);border-bottom:0;padding:9px 6px}
+.ptv2 tfoot td{position:sticky;bottom:0;z-index:3;background:#eef4f0;font-weight:700;border-top:1px solid var(--ln);border-bottom:0;padding:0 6px;height:38px}
 .ptv2 .nm{display:flex;align-items:center;gap:6px;min-width:0;font-weight:600}
 .ptv2 .nm span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ptv2 .car{font-size:9px;color:var(--mu);transition:transform .15s;flex-shrink:0}
@@ -100,6 +101,14 @@ export default function ProductTableV2({ m: model, rowsRef }) {
   const { Th } = table
   const rootRef = useRef(null)
   const scrollRef = useRef(null)
+  const [availW, setAvailW] = useState(0)
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return undefined
+    const ro = new ResizeObserver(() => setAvailW(el.clientWidth))
+    ro.observe(el); setAvailW(el.clientWidth)
+    return () => ro.disconnect()
+  }, [])
   const q = search.trim().toLowerCase()
   const setRoot = el => { rootRef.current = el; if (outerRef) outerRef.current = el }
 
@@ -344,7 +353,13 @@ export default function ProductTableV2({ m: model, rowsRef }) {
   const n = filteredRows.length
   const subtitle = activeLabel ? `${n} products · ${activeLabel}` : `${n} products · by gross · ${flags.creditNotes ? 'Credit notes' : 'Returns'} % of gross, other % of net`
   const title = `Product P&L · ${m.title || ''}${m.note ? ` · ${m.note}` : ''}`
-  const tableMin = (showCat ? CAT_W : 0) + PROD_MIN + cols.reduce((s, c) => s + c.w, 0)
+  // Balanced widths: Product stays a readable 170-236 px (ellipsis + full name on hover), every spare pixel goes to the number columns (never narrower than their base width)
+  const catW = showCat ? CAT_W : 0
+  const baseSum = cols.reduce((s, c) => s + c.w, 0)
+  const prodW = availW > 0 ? Math.min(PROD_MAX, Math.max(PROD_MIN, Math.round(availW * 0.165))) : PROD_MIN
+  const scale = availW > 0 ? Math.max(1, (availW - catW - prodW) / baseSum) : 1
+  const colW = c => Math.floor(c.w * scale)
+  const tableMin = catW + PROD_MIN + baseSum
 
   return (
     <div className="ptv2" ref={setRoot} data-testid="product-table-v2">
@@ -399,8 +414,8 @@ export default function ProductTableV2({ m: model, rowsRef }) {
         <table className={showCat ? 'hcat' : undefined} style={{ minWidth: tableMin, '--cw': `${CAT_W}px` }}>
           <colgroup>
             {showCat && <col style={{ width: CAT_W }} />}
-            <col />
-            {cols.map(c => <col key={c.id} style={{ width: c.w }} />)}
+            <col style={{ width: prodW }} />
+            {cols.map(c => <col key={c.id} style={{ width: colW(c) }} />)}
           </colgroup>
           <thead>
             <tr>

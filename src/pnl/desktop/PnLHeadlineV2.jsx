@@ -45,12 +45,13 @@ const CSS = `
 .pv2 .br .col.minor{flex:0 0 46px}
 .pv2 .br .plot{position:relative;height:170px;width:100%}
 .pv2 .br .bar{position:absolute;left:50%;width:min(72%,64px);transform:translateX(-50%);border-radius:4px;min-height:3px}
-.pv2 .br .bar.total{background:#1f5a3d}.pv2 .br .bar.mid{background:#4f9a73}.pv2 .br .bar.cost{background:#f1c9c4;border:1.5px dashed #c98a82}.pv2 .br .bar.cm2{background:#1f8a4c}.pv2 .br .bar.neg{background:#c0392b}
+.pv2 .br .bar.total{background:#1f5a3d}.pv2 .br .bar.mid{background:#4f9a73}.pv2 .br .bar.cost{background:#c9826f;border:0}.pv2 .br .bar.cm2{background:#1f8a4c}.pv2 .br .bar.neg{background:#c0392b}
 .pv2 .br .col.minor .bar{width:40%;background:#9bbfae}
 .pv2 .br .val{position:absolute;left:-6px;right:-6px;text-align:center;font-size:12.5px;font-weight:700;white-space:nowrap;transform:translateY(-100%);padding-bottom:3px}
-.pv2 .br .nm{font-size:12px;font-weight:700;margin-top:8px;display:flex;gap:4px;align-items:center;justify-content:center;min-height:32px;flex-wrap:wrap;text-align:center}
-.pv2 .br .sb{font-size:11px;color:#76807b;min-height:28px;line-height:1.3;margin-top:2px;overflow-wrap:anywhere;padding:0 2px;display:flex;align-items:center;justify-content:center;width:100%;height:auto;margin-right:0;background:#eef1ef;border-radius:6px;text-align:center}
-.pv2 .br .ch{min-height:20px;margin-top:2px}
+.pv2 .br .lb{width:100%;margin-top:8px;flex:1 1 auto;background:#eef1ef;border-radius:8px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;min-width:0}
+.pv2 .br .nm{font-size:12px;font-weight:700;display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;text-align:center}
+.pv2 .br .sb{font-size:11px;color:#76807b;line-height:1.3;overflow-wrap:anywhere;text-align:center}
+.pv2 .br .ch{display:flex;justify-content:center;min-height:0}.pv2 .br .ch:empty{display:none}
 .pv2 .br .fn{font-size:11.5px;color:#76807b;margin-top:12px}
 `
 
@@ -185,9 +186,11 @@ export function PnLBridgeV2({ steps, prevLabel, estDays = 0 }) {
                 <div className={`bar ${cls(s)}`} style={{ top: `${topPct}%`, height: `${hPct}%` }} />
                 <div className="val" style={{ top: `${topPct}%` }}>{label(s)}</div>
               </div>
-              <div className="nm">{s.label}{TIPS[s.key] && <Info label={`What is ${s.label}?`} text={TIPS[s.key]} />}</div>
-              <div className="sb">{s.sub}</div>
-              <div className="ch">{s.change != null && <Delta value={s.change} lowerIsBetter={!!s.inverse} neutral={estDays > 0 && EST_KEYS.includes(s.key)} />}</div>
+              <div className="lb">
+                <div className="nm">{s.label}{TIPS[s.key] && <Info label={`What is ${s.label}?`} text={TIPS[s.key]} />}</div>
+                <div className="sb">{s.sub}</div>
+                <div className="ch">{s.change != null && <Delta value={s.change} lowerIsBetter={!!s.inverse} neutral={estDays > 0 && EST_KEYS.includes(s.key)} />}</div>
+              </div>
             </div>
           )
         })}

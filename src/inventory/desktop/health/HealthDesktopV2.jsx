@@ -158,7 +158,7 @@ function DetailCard({ m }) {
   useEffect(() => {
     const tbl = tblRef.current
     if (!tbl) return undefined
-    const sc = tbl.closest('.page-scroll') || document.scrollingElement
+    const sc = tbl.closest('.iv-dscroll') || tbl.closest('.page-scroll') || document.scrollingElement
     let raf = 0
     const calc = () => {
       raf = 0
@@ -223,6 +223,7 @@ function DetailCard({ m }) {
         {rtdOpts.length > 0 && <Seg label="RTD level" value={rtdValue} options={[['__all', 'RTD level: all'], ...rtdOpts.map(o => [o, o])]} onChange={v => setFilters(f => ({ ...f, rtdLevel: v === '__all' ? [] : [v] }))} />}
         <ColumnsMenu order={order} hidden={hidden} toggle={toggleCol} reset={() => { setHidden(new Set()); setOrder(baseOrder); setWOver({}) }} labels={labels} />
       </div>
+      <div className="iv-dscroll">
       <table className="iv-tbl iv-dtl" ref={tblRef}>
         <colgroup>{cols.map(k => <col key={k} style={{ width: `${(WID[k] || 8) / widSum * 100}%` }} />)}</colgroup>
         <thead>
@@ -269,6 +270,7 @@ function DetailCard({ m }) {
         </tbody>
         <tfoot><tr className="tot">{cols.map(k => <td key={k} className={isNum(k) ? 'r' : ''}>{tot(k)}</td>)}</tr></tfoot>
       </table>
+      </div>
       {detailSkus.length > 50 && (
         <div className="iv-more" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 10 }}>
           <span className="iv-note" aria-live="polite">{fmtInt(shownSkus.length)} of {fmtInt(detailSkus.length)} rows</span>
