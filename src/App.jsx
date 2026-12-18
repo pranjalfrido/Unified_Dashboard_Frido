@@ -3825,7 +3825,7 @@ function DateRangePicker({ filters, setFilters, theme: themeProp = C, onRefresh,
         setLeftMonth(new Date(startDate.getFullYear(), startDate.getMonth(), 1))
         setRightMonth(new Date(startDate.getFullYear(), startDate.getMonth() + 1, 1))
       }
-      setFilters(f => ({ ...f, start, end })); setOpen(false)
+      setFilters(f => ({ ...f, start, end })); setOpen(false); onRefresh?.()
     }
   }
 
