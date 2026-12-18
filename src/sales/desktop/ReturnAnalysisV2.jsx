@@ -82,7 +82,7 @@ const CSS = `
 .ra .exs td.f1,.ra .exs th.f1{position:sticky;left:0;background:#fff;z-index:2;box-shadow:1px 0 0 #eef1ef}.ra .exs td.nm.f1{max-width:none;overflow:visible}.ra .exs td.nm.sw1,.ra .exs td.nm.sw2,.ra .exs td.nm.sw3{max-width:none;overflow:visible;font-size:12px}
 .ra .exs .red{color:#c0392b;font-weight:700}.ra .exs .amb{color:#9a6a12;font-weight:700}
 .ra .exs .tw{max-height:425px}
-@media (min-width:1024px) and (max-width:1439px){.ra .big{font-size:36px}.ra .kp .v{font-size:17px}.ra .kp .vrow{flex-wrap:nowrap;gap:5px}.ra .kp>div{padding:0 10px}.ra .ins>div{font-size:11.5px}}`
+@media (min-width:1024px) and (max-width:1439px){.ra .big{font-size:36px}.ra .kp .v{font-size:17px}.ra .t th,.ra .t td{padding-left:4px;padding-right:4px}.ra .t td.nm span.t1{max-width:200px}.ra .why .t td.nm{min-width:84px}.ra .why .tb{min-width:30px}.ra .kp .sm{font-size:11px}.ra .kp .vrow{flex-wrap:nowrap;gap:5px}.ra .kp>div{padding:0 10px}.ra .ins>div{font-size:11.5px}}`
 
 const p1 = v => (v == null || isNaN(v) ? '—' : `${v.toFixed(1)}%`)
 const monthLabel = (m, star) => { const [y, mo] = (m || '').split('-'); const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return (y && mo ? `${M[parseInt(mo, 10) - 1]} ${y.slice(2)}` : m) + (star ? '*' : '') }
@@ -271,7 +271,7 @@ function ByProduct({ data }) {
       <div className="ct"><div><h3>By product</h3><span className="s">expand a product for its SKUs</span></div>
         <div className="tools" style={{ margin: 0 }}><Search value={q} onChange={setQ} placeholder="Search products…" /><Basis value={basis} onChange={setBasis} />
           <button type="button" className="btn ghost" onClick={csv}>↓ CSV</button></div></div>
-      <RTable cols={cols} rows={rows} total={total} defaultSort="revenue" limitRows={8} minW={900}
+      <RTable cols={cols} rows={rows} total={total} defaultSort="revenue" limitRows={8} minW={0}
         getSub={r => (data.skuVariants?.[r._id] || []).map(v => ({ ...enrich(v, basis), sku: v.sku }))} />
       <div className="ft"><span>Total return = cancel + RTO + CIR · total row weighted by {basis === 'qty' ? 'units' : 'gross revenue'} · <span className="ha">amber</span> near the limit, <span className="hb">red</span> over it (Cancel 3 / 4, RTO 9 / 12, CIR 9 / 12, Exchange 6 / 8, Total 23 / 25 %)</span></div>
     </section>
@@ -510,7 +510,7 @@ function Months({ data }) {
         <div className="tools" style={{ margin: 0 }}><Basis value={basis} onChange={setBasis} /><Seg label="View" value={view} onChange={setView} options={[['table', 'Table'], ['chart', 'Chart']]} />
           <button type="button" className="btn ghost" onClick={csv}>↓ CSV</button></div></div>
       {view === 'table'
-        ? <><RTable cols={cols} rows={rows} total={total} defaultSort="month" minW={900} maxH={560} />
+        ? <><RTable cols={cols} rows={rows} total={total} defaultSort="month" minW={0} maxH={560} />
           <div className="ft"><span>* {monthLabel(nowMonth)} is still coming in: RTO and customer returns for its last ~2 weeks are not all recorded yet, so it will rise.</span></div></>
         : (
           <div style={{ height: 270 }}>

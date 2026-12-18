@@ -44,6 +44,9 @@ The old headline "Return % booked so far" was `kpis.returnPct`, and `returnPct =
 - Months: the current calendar month is marked "*" with the footnote.
 - Unmapped reasons (not in the config) show an "Unmapped" tag and count in the total, not in the three owner boxes.
 
+## Data finding: cancelByBucket
+In the cached answer, `cancelByBucket` holds all 42,867 cancellations in the "0-1" bucket for every month and sub-category (the other four buckets are 0). The pre-existing page showed the same single-colour bars, so it is not caused by the redesign. The two takeaway boxes ("100% cancel within a day", "0% after 5+ days") therefore read 100% / 0% until the query is checked. Please look at how the bucket is derived in `api/return-analysis.js` (days between order date and cancel date; probably the cancel date is missing or equal to the order date). I did not touch `api/`.
+
 ## Not built, needs data (placeholders in the page)
 1. Reason change vs previous period: needs `reasonsBySubCategory` / `returnReasons` / `exchangeReasons` for the previous date range (grain: reason x kind; columns count, revenueImpact), e.g. the same query run for the previous range and returned as `prev*`. The column shows "-" with an ⓘ.
 2. 6-month trend per product in Where to act first: needs per sub-category x month: revenue, cancelRev, rtoRev, cirRev for the last 6 months (the existing `monthlyTable` is month only). Cell shows "needs data".
@@ -56,7 +59,13 @@ The old headline "Return % booked so far" was `kpis.returnPct`, and `returnPct =
 - Captures: `docs/responsive/return_analysis_crops/` before / after at 1366 and DPR 1.5 / 1280x720 (compact scale); after at 1440 and 1920.
 - The two cards in the payment | cancellations row are the same height; the legend and the four takeaway boxes sit on the same lines at 1280 (DPR 1.5), 1366, 1440, 1920. Tables sit inside their cards (payment table scrolls inside its card only below ~560 px).
 - Hover test (`.laptop/hover_test.mjs --extra --pages sales_returns,sales_shopify_myfrido`): 5 charts, equal, tooltips inside viewport. The Months chart view and the product table have no hover chart in the test.
-- Phone/tablet pixel diff (before vs after): 18 files; identical 15. Differing: `sales_returns` phone 360 flag-on (2,842 px; differs between two after runs too = noise, identical to before on the re-capture), `sales_shopify_mobility` phone 390 and 360 (961 / 976 px, scattered text anti-aliasing across the page, same in both after runs; the page does not render any changed file). Not proven against a clean checkout; if wanted, re-run on a clean worktree.
+- Phone/tablet pixel diff against a clean checkout (follow-up): temp worktree of c654d9a8 on Vite port 5250 (removed afterwards, server stopped), pages `sales_returns` and `sales_shopify_mobility`, 6 sizes each (phone 390 / 360, tablet 768, flag off/on = 12 files), two captures from base and two from current (same cached API on :3020).
+  - base1 vs base2: 11 of 12 identical; `sales_shopify_mobility` phone 360 differs by 976 px = capture noise with NO code difference.
+  - current1 vs current2: 11 of 12 identical; mobility phone 390 differs by 961 px.
+  - base1 vs current2: 12 of 12 identical. base1 vs current1: 11 of 12 (mobility phone 390, 961 px). base2 vs current1 / current2: only the same mobility phone 360 / 390 files, with the same 976 / 961 px.
+  - Conclusion: base-vs-base differs as much as base-vs-current, and one base-vs-current pair is fully identical. The differences are text anti-aliasing noise on the Mobility phone page; no code difference below 1024 px, nothing to fix. (The earlier `sales_returns` phone 360 flag-on difference did not reproduce: identical in all four runs.)
+- Hover test extended to the 12-month chart view (`hover_test.mjs` gained the item `sales_returns_months_chart`, which clicks "Chart"): 3 charts (headline chart, cancellations chart, 12-month line chart): card height equal before / during / after on all three; every tooltip is inside the viewport.
+- Overflow check at 1280 (layout measured at DPR 1.5 / compact scale, and unscaled 1280 at DPR 1): the by-product table, the reasons table and the 12-month table sit inside their cards. At DPR 1.5 nothing overflows except the pre-existing sidebar and the Sales tab strip (scrolls on purpose). At unscaled 1280 and at 1366 the only extra items are product names cut with an ellipsis at 200 px (full name in the tooltip). I first found the by-product table (997 vs 954 px) and the reasons table (507 vs 465 px) scrolling inside their cards at unscaled 1280, so I tightened cell padding below 1440 px; they now fit without scrolling.
 - MyFrido / Mobility sub-tabs: same component with `subChannel`; not separately captured (only the cached Overall answer was used).
 
 ## NavAI must update

@@ -39,6 +39,7 @@ const EXTRA = [
   ...['domestic', 'import', 'inhouse', 'packaging'].map(c => ({ route: `pnl/product-cost/${c}`, items: [[`pnl_productcost_${c}`, null]] })),
   ...['D2C', 'Amazon', 'Flipkart', 'Myntra', 'Blinkit', 'Zepto', 'Instamart', 'CRED'].map(c => ({ route: `ads/${c}`, items: [[`ads_ch_${c.toLowerCase()}`, null]] })),
   { route: 'inventory/inventory_health', items: [['inventory_oos_loss', 'btn:Open out-of-stock loss']] },
+  { route: 'sales/shopify/return_analysis', items: [['sales_returns_months_chart', 'btn:Chart']] },
 ]
 const pause = ms => new Promise(r => setTimeout(r, ms))
 async function settle(page, minMs = 3000, maxMs = 70000) {
