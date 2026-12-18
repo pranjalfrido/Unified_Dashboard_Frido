@@ -220,11 +220,96 @@ export function ledgerNotes(ctx) {
   return out
 }
 
+// Next-best points per tab, strongest first, used only to make the "What stands out" count even (two columns). Every one comes from
+// numbers the tab already shows; the same dedupe and base rules apply (a point never repeats a line already shown).
+export function overviewExtras(ctx) {
+  const { k, p } = ctx
+  const out = []
+  if (k.totalCustomers >= R.minBase && p.newCustomers > 0) {
+    const c = chg(k.newCustomers, p.newCustomers)
+    if (c != null) out.push(line('newcust', 'watch', `New customers ${up(c)} ${B(P1(c))} to ${B(fmtN(k.newCustomers))}, ${B(fmtN(k.returningCustomers || 0))} returning.`, 'newcust'))
+  }
+  if (k.repeatRate > 0 && p.repeatRate > 0) {
+    const d = (k.repeatRate - p.repeatRate) * 100
+    out.push(line('repeat', d >= 0 ? 'good' : 'watch', `Repeat rate is ${B((k.repeatRate * 100).toFixed(1) + '%')}, ${Math.abs(d) < 0.05 ? 'unchanged' : `${up(d, 'up', 'down')} ${B(Math.abs(d).toFixed(1) + ' pts')}`} on the previous period.`, 'repeat'))
+  }
+  if (k.roas > 0 && p.roas > 0) {
+    const c = chg(k.roas, p.roas)
+    out.push(line('roas', c >= 0 ? 'good' : 'watch', `ROAS is ${B(k.roas.toFixed(2) + 'x')}, ${up(c, 'up', 'down')} ${P1(c)} on the previous period.`, 'roas'))
+  }
+  return out
+}
+
+export function acquisitionExtras(ctx) {
+  const { k, p } = ctx
+  const out = []
+  if (k.cac > 0 && p.cac > 0) {
+    const c = chg(k.cac, p.cac)
+    out.push(line('cac', c <= 0 ? 'good' : 'watch', `CAC is ${B(fmt(k.cac))}, ${up(c, 'up', 'down')} ${B(P1(c))} on the previous period (${fmt(p.cac)}).`, 'cac'))
+  }
+  if (k.totalCustomers >= R.minBase && p.newCustomers > 0) {
+    const c = chg(k.newCustomers, p.newCustomers)
+    if (c != null) out.push(line('newvol', c >= 0 ? 'good' : 'watch', `New customers ${up(c)} ${B(P1(c))} to ${B(fmtN(k.newCustomers))} on the previous period.`, 'newvol'))
+  }
+  const all = completeDaily({ ...ctx })
+  const weeks = Math.floor(all.length / 7)
+  if (weeks >= 1) {
+    const use = all.slice(-weeks * 7), sum = Array(7).fill(0), cnt = Array(7).fill(0)
+    use.forEach(r => { const d = new Date(r.key).getDay(); sum[d] += r.newC; cnt[d]++ })
+    const avg = sum.map((s, i) => (cnt[i] ? s / cnt[i] : 0)), bi = avg.indexOf(Math.max(...avg))
+    if (avg[bi] > 0) out.push(line('dowany', 'watch', `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][bi]} brings the most new customers: ${B(fmtN(Math.round(avg[bi])) + ' a day')} on average.`, 'dow'))
+  }
+  return out
+}
+
+export function retentionExtras(ctx) {
+  const cm = cohortModel(ctx.data.cohort, 'customer', ctx.end)
+  const out = []
+  if (cm.avgM1 != null && cm.avgM6 != null && cm.avgM1 > 0) out.push(line('avgcurve', 'watch', `Average retention is ${B(cm.avgM1.toFixed(1) + '%')} after month 1 and ${B(cm.avgM6.toFixed(1) + '%')} after month 6.`, 'avgcurve'))
+  return out
+}
+
+export function behaviourExtras(ctx) {
+  const { data } = ctx
+  const out = []
+  const of = data.orderFreqDist || []
+  const tot = of.reduce((s, r) => s + (r.customers || 0), 0)
+  const two = of.find(r => r.orderCount === '2')?.customers || 0
+  if (tot >= R.minBase && two > 0) out.push(line('twoorders', 'watch', `${B((two / tot * 100).toFixed(1) + '%')} of customers have ordered exactly twice (${fmtN(two)}).`, 'twoorders'))
+  return out
+}
+
+export function segmentExtras(ctx) {
+  const m = rfmModel(ctx.data.rfm, ctx.data.inactivity)
+  const out = []
+  if (m.totalCust >= R.minBase && m.totalRev > 0) {
+    const top = [...ctx.data.rfm].sort((a, b) => (b.totalRevenue || 0) - (a.totalRevenue || 0))[0]
+    if (top && top.totalRevenue > 0) out.push(line('toprev', 'watch', `${B(top.segment)} holds the most revenue: ${B(fmt(top.totalRevenue))}, ${B((top.totalRevenue / m.totalRev * 100).toFixed(1) + '%')} of the 12-month total.`, 'toprev'))
+  }
+  return out
+}
+
+export function spendExtras(ctx) {
+  const { data } = ctx
+  const dm = discountModel(data.discountDist, data.discountRepeatRateByFirst)
+  const out = []
+  if (dm.all >= R.minBase && dm.nOrders >= R.minBase) out.push(line('fullprice', 'watch', `${B((dm.nOrders / dm.all * 100).toFixed(1) + '%')} of orders were at full price (${fmtN(dm.nOrders)}), averaging ${B(fmt(dm.nAov))}.`, 'fullprice'))
+  return out
+}
+
+const EXTRAS = { overview: overviewExtras, trends: acquisitionExtras, cohort: retentionExtras, purchase: behaviourExtras, rfm: segmentExtras, spend: spendExtras }
+
 export function insightsFor(tab, ctx) {
   const fn = { overview: overviewInsights, trends: acquisitionInsights, cohort: retentionInsights, purchase: behaviourInsights, rfm: segmentInsights, spend: spendInsights }[tab]
   if (!fn || !ctx?.data) return []
   const dedupe = makeDedupe()
-  return dedupe(fn(ctx)).slice(0, R.maxLines)
+  const lines = dedupe(fn(ctx)).slice(0, R.maxLines)
+  // Even count (A7): never drop a point; if odd, add the next-best one that is not already shown (same dedupe).
+  if (lines.length % 2 === 1 && EXTRAS[tab]) {
+    const next = dedupe(EXTRAS[tab](ctx))[0]
+    if (next) lines.push(next)
+  }
+  return lines
 }
 
 export const subLabel = (start, end, p) => `${rangeLabel(start, end)} vs ${rangeLabel(p.start, p.end)}`

@@ -20,6 +20,8 @@ const CSS = `
 .st2-ctl .tool-btn,.st2-ctl button{font-family:var(--font)}
 `
 
+export { CSS as SCROLLTABS_CSS }
+
 export default function ScrollTabs({ children, activeKey, right }) {
   const ref = useRef(null)
   const [edge, setEdge] = useState({ l: false, r: false })

@@ -1,4 +1,4 @@
-import { SUPPORT_INSIGHT_RULES as R } from '../supportInsightRules.js'
+import { SUPPORT_INSIGHT_RULES as R, makeDedupe } from '../supportInsightRules.js'
 import { avg, div, dur, int, pctF, periodLabel, pendencyRows, trimPunct, per100, fcr, DOW, MAIN } from '../supportModel.js'
 
 // Customer Support (new desktop layout): every "What stands out" line and in-card callout, computed from the response the page
@@ -128,7 +128,46 @@ export function supportStands({ data, model, back, grain, dayLoading }) {
   const e1 = div(A(latest)?.escalations, inter), e0 = div(A(prev)?.escalations, interP)
   if (e1 != null && e0 != null && base(inter, interP) && (e1 - e0) * 100 >= R.escalation.upPts) out.push(L('bad', `Escalation rate up **${f1((e1 - e0) * 100)} pts** to ${pctF(e1)}${part}.`, 'esc'))
 
-  return out.slice(0, R.maxLines)
+  // Dedupe first (the page applies the same step, so a line dropped here would otherwise change the count afterwards), then cap, then make the count even.
+  const dd = makeDedupe()
+  return evenLines(dd(out).slice(0, R.maxLines), () => dd(supportExtras({ data, model, back, grain, dayLoading })))
+}
+
+// "What stands out" always shows an even number of points (two columns). When the lines above come to an odd count, the next-best point
+// is added: the first of `extras` (computed from the same loaded data, priority order, already deduped against the lines).
+export function evenLines(lines, extras) {
+  if (lines.length % 2 === 0) return lines
+  const next = extras()[0]
+  return next ? [...lines, next] : lines
+}
+
+// Next-best points, strongest first. Levels (not changes), so they can run even when nothing moved by the watch thresholds.
+export function supportExtras({ data, model, back, grain, dayLoading }) {
+  const latest = model.at(-1), prev = model.length > back ? model.at(-1 - back) : null
+  const out = []
+  if (!latest) return out
+  const prevLbl = prev ? periodLabel(grain, prev.key) : ''
+  const part = dayLoading ? ' (partial day)' : ''
+  const inter = A(latest)?.interactions, interP = A(prev)?.interactions
+  const ok = inter >= R.extras.levelMinBase
+  if (ok && interP >= R.extras.levelMinBase) {
+    const c = chgPct(inter, interP)
+    if (c != null && !tooBig(c)) out.push(L('watch', `Interactions ${c >= 0 ? 'rose' : 'fell'} **${pctTxt(c)}** to ${int(inter)} (${int(interP)} on ${prevLbl})${part}.`, ['volume', 'ito']))
+  }
+  const e1 = div(A(latest)?.escalations, inter), e0 = div(A(prev)?.escalations, interP)
+  if (ok && e1 != null) {
+    const pts = e0 != null ? (e1 - e0) * 100 : null
+    out.push(L('watch', `Escalation rate is **${pctF(e1)}** (${int(A(latest).escalations)} of ${int(inter)})${pts != null ? `, ${Math.abs(pts) < 0.05 ? 'unchanged' : `${pts > 0 ? 'up' : 'down'} ${f1(Math.abs(pts))} pts`} on ${prevLbl}` : ''}${part}.`, 'esc'))
+  }
+  const f = fcr(A(latest)), f0 = fcr(A(prev))
+  if (ok && f != null) out.push(L('watch', `First-contact resolution is **${pctF(f)}**${f0 != null ? `, ${Math.abs(f - f0) * 100 < 0.05 ? 'unchanged' : `${f > f0 ? 'up' : 'down'} ${f1(Math.abs(f - f0) * 100)} pts`} on ${prevLbl}` : ''}${part}.`, 'good'))
+  const ca = div(latest.calls?.answered_calls, latest.calls?.total_calls)
+  if (ca != null && latest.calls.total_calls >= R.minBase) out.push(L(ca >= 0.9 ? 'good' : 'watch', `**${pctF(ca)}** of inbound calls were answered (${int(latest.calls.answered_calls)} of ${int(latest.calls.total_calls)}).`, 'calls'))
+  const pa = pendingOver(data)
+  if (pa.over > 0) out.push(L('bad', `**${int(pa.over)}** tickets are pending over ${R.pending.days} days, most in ${pa.top.grp}.`, 'pending'))
+  const chat = latest.t('Chat'), v = avg(chat, 'afrt_sum', 'afrt_n'), t = R.frt.targetSec.Chat
+  if (v != null && (chat?.afrt_n || 0) >= R.frt.minReplies && v <= t) out.push(L('good', `Chat agent first reply takes **${dur(v)}**, inside the ${tgt(t)} target${part}.`, 'frt'))
+  return out
 }
 
 // ── in-card callouts ──

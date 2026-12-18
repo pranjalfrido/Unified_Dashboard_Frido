@@ -5,7 +5,8 @@
 import { SUPPORT_RULES } from '../config/metricTargets.js'
 
 export const SUPPORT_INSIGHT_RULES = {
-  maxLines: 5,                 // lines in the "What stands out" card
+  maxLines: 6,                 // lines in the "What stands out" card (even: the card shows two columns, so an odd count gets one more point from `extras`)
+  extras: { levelMinBase: 100 }, // the "next best" points added when the count is odd: levels of FCR, escalation, calls, volume (same base rule as the lines above)
   calloutLines: 3,             // items in an in-card callout
   labels: { bad: 'Watch', good: 'Good', watch: 'Note' },
   minBase: 100,                // no ratio insight on a base under 100 (interactions, orders, tickets, calls, agent replies)

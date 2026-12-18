@@ -7,7 +7,7 @@ import { dayStatus, prevPeriod, cohortModel } from './intel/intelModel.js'
 import { cohortM1Ended } from './customerRules.js'
 import { pickView, viewKey } from '../apiViews.js'
 import { intelStatusText } from './frame/CustomerFrameV2.jsx'
-import { supportStands } from './support/supportInsights.js'
+import { supportStands, supportExtras, evenLines } from './support/supportInsights.js'
 
 // Frozen copy of the prebuilt file (public/customer-data.json is rebuilt hourly and moves on) carrying the 1-11 Dec 2026 view the page opens on.
 const file = JSON.parse(readFileSync(new URL('./fixtures/customer-data-2026-12-12.json', import.meta.url), 'utf8'))
@@ -121,5 +121,46 @@ describe('customer support insights', () => {
     const dd = supDedupe()
     expect(dd([{ text: 'x', topic: 't' }])).toHaveLength(1)
     expect(dd([{ text: 'y', topic: 't' }, { text: 'z' }])).toEqual([{ text: 'z' }])
+  })
+})
+
+describe('What stands out: always an even number of points', () => {
+  it('every Intelligence tab, on the frozen 1-11 Dec view, shows 2, 4 or 6 points', () => {
+    for (const today of ['2026-12-12', '2026-12-30']) for (const t of TABS) {
+      const n = insightsFor(t, ctxFor(today)).length
+      expect(n % 2, `${t} ${today}: ${n}`).toBe(0)
+      expect(n).toBeLessThanOrEqual(INTEL_RULES.maxLines)
+    }
+  })
+  it('an odd tab gets the next-best point and never repeats a line already shown', () => {
+    const ids = insightsFor('trends', ctxFor('2026-12-12')).map(l => l.id)
+    expect(ids).toEqual(['payback', 'cac'])
+    const ov = insightsFor('overview', ctxFor('2026-12-12')).map(l => l.id)
+    expect(ov).toEqual(['sales', 'conc', 'ltv', 'newcust'])
+    expect(new Set(ov).size).toBe(ov.length)
+  })
+  it('Support: odd count adds the next-best point from the same data; even stays untouched; capped at the (even) max', () => {
+    const lines = [{ text: 'a', topic: 'a' }, { text: 'b', topic: 'b' }, { text: 'c', topic: 'c' }]
+    expect(evenLines(lines, () => [{ text: 'd' }])).toHaveLength(4)
+    expect(evenLines(lines.slice(0, 2), () => { throw new Error('not called') })).toHaveLength(2)
+    expect(evenLines(lines, () => [])).toHaveLength(3) // nothing left to add: never drops one
+    expect(SUPPORT_INSIGHT_RULES.maxLines % 2).toBe(0)
+    expect(INTEL_RULES.maxLines % 2).toBe(0)
+  })
+  it('Support extras: escalation level, FCR level, calls and volume from the loaded model; none under the base', () => {
+    const row = { interactions: 1000, tasks: 300, escalations: 20, afrt_n: 0 }
+    const mk = (key, i) => ({ key, orders: { orders: 5000 }, calls: { answered_calls: 180, total_calls: 200 }, t: () => ({ ...row, interactions: i }) })
+    const ex = supportExtras({ data: {}, model: [mk('2026-12-04', 900), mk('2026-12-11', 1000)], back: 1, grain: 'day', dayLoading: false })
+    expect(ex.map(l => l.text).join(' | ')).toMatch(/Interactions rose.*\| Escalation rate is \*\*2\.0%\*\*.*\| First-contact resolution is \*\*70\.0%\*\*.*\| \*\*90\.0%\*\* of inbound calls/)
+    const small = supportExtras({ data: {}, model: [mk('2026-12-04', 50), mk('2026-12-11', 60)], back: 1, grain: 'day', dayLoading: false })
+    expect(small.some(l => /Escalation rate|First-contact/.test(l.text))).toBe(false)
+  })
+  it('Support stands: dedupe happens before the cap, so the page count is the shown count', () => {
+    const chat = { interactions: 1000, afrt_n: 300, afrt_sum: 300 * 2568, sla_40s: 4 }
+    const social = { interactions: 500, afrt_n: 200, afrt_sum: 200 * 2400, sla_40s: 0 }
+    const mk = (key, orders) => ({ key, orders: { orders }, t: ch => (ch === 'Chat' ? chat : ch === 'Social media' ? social : { interactions: 1000, afrt_n: 0 }) })
+    const lines = supportStands({ data: {}, model: [mk('2026-12-04', 5000), mk('2026-12-11', 5000)], back: 1, grain: 'day', dayLoading: false })
+    expect(lines.length % 2).toBe(0)
+    expect(lines.filter(l => l.topic === 'frt')).toHaveLength(1)
   })
 })

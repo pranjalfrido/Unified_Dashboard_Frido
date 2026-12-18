@@ -1,11 +1,12 @@
 /* eslint-disable react-refresh/only-export-components */
+import { SCROLLTABS_CSS } from '../../sales/desktop/ScrollTabs.jsx'
 // Shared frame bits of the new Customer desktop layout (Intelligence + Support): the title switch and the status line used by DesktopHeaderV2.
 // Layout only: routes and permission keys are the same as today (`customer`, `customer:support`).
+// The switch uses the standard pill tabs (ScrollTabs' `.st2 .stab`: white pill, green when selected); only the wrapper is its own.
 export const CUSTOMER_FRAME_CSS = `
-.xu-sw{display:inline-flex;background:#e3ebe6;border-radius:9px;padding:3px;align-self:center}
-.xu-sw button{border:0;background:transparent;padding:4px 12px;border-radius:7px;font-size:12px;font-weight:600;color:#5d6762;cursor:pointer;font-family:inherit}
-.xu-sw button.on{background:#fff;color:#1f5a3d;box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.xu-sw button:focus-visible{outline:2px solid #1f5a3d;outline-offset:1px}
+.xu-sw.st2{display:inline-flex;align-items:center;gap:6px;align-self:center}
+.xu-sw.st2 .stab{height:30px;padding:0 13px;font-size:12.5px}
+.xu-sw.st2 .stab:focus-visible{outline:2px solid #1f5a3d;outline-offset:1px}
 `
 
 // Intelligence | Support switch. Each side shows only if the user has its key (hasIntel / hasSupport); with one side it renders nothing.
@@ -13,10 +14,10 @@ export function CustomerSwitch({ page, onGo, hasIntel = true, hasSupport = true 
   if (!(hasIntel && hasSupport)) return null
   const items = [['customer', 'Intelligence'], ['customer-support', 'Support']]
   return (
-    <span className="xu-sw" role="tablist" aria-label="Customer view">
-      <style>{CUSTOMER_FRAME_CSS}</style>
+    <span className="st2 xu-sw" role="tablist" aria-label="Customer view">
+      <style>{SCROLLTABS_CSS}{CUSTOMER_FRAME_CSS}</style>
       {items.map(([id, label]) => (
-        <button key={id} type="button" role="tab" aria-selected={page === id} className={page === id ? 'on' : ''} onClick={() => page !== id && onGo(id)}>{label}</button>
+        <button key={id} type="button" role="tab" aria-selected={page === id} className={`stab${page === id ? ' active' : ''}`} onClick={() => page !== id && onGo(id)}>{label}</button>
       ))}
     </span>
   )

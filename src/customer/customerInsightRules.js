@@ -6,7 +6,7 @@
 export const INTEL_RULES = {
   // No ratio insight on a base under this many customers / orders / tickets.
   minBase: 100,
-  maxLines: 5,
+  maxLines: 6,          // even: the card has two columns; an odd count gets one more point from the tab's `extras` (see intelInsights.js)
   // Overview
   overview: {
     stepPct: 25,          // last 7 complete days' average vs the first 7 differ by more than this %
