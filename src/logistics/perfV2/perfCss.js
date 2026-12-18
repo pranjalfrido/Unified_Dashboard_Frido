@@ -61,8 +61,8 @@ export const PERF_CSS = `
 .xg-rr .xg-rn{display:flex;flex-direction:column;font-weight:500;min-width:0}.xg-rr .xg-rn small{font-size:10.5px;color:#76807b}
 .xg-rr b{text-align:right}.xg-rr .xg-mu{text-align:right;color:#76807b}
 .xg-flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin:12px 0 6px}
-.xg-fl{position:relative;border:1px solid #e3e9e5;border-radius:12px;padding:10px 14px;display:grid;gap:2px}
-.xg-fl small{font-size:11.5px;color:#76807b}.xg-fl b{font-size:22px;letter-spacing:-.02em}.xg-fl em{font-style:normal;font-size:11.5px;color:#76807b;min-height:15px}
+.xg-fl{position:relative;border:1px solid #e3e9e5;border-radius:12px;padding:8px 14px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;column-gap:8px;row-gap:0}.xg-fl small{grid-column:1/-1}
+.xg-fl small{font-size:11.5px;color:#76807b}.xg-fl b{font-size:22px;letter-spacing:-.02em}.xg-fl em{font-style:normal;font-size:11.5px;color:#76807b}
 .xg-fl u{position:absolute;right:-13px;top:50%;transform:translateY(-50%);text-decoration:none;color:#9aa39e;font-size:12px}
 .xg-insight.xg-stands{background:#f4f7f5}
 /* phase 6: What stands out sits directly in the card as a plain 2-column list (no grey box, no "Highlights" label) */
@@ -102,6 +102,11 @@ export const PERF_CSS = `
 .xg-kgrp .xc-kpis{margin-top:2px}.xg-chead{margin:2px 0 0}
 .xg-kgrp .xc-eye button{height:20px!important;margin:-1px -3px!important}
 .xg-kgrp .xc-chip{padding:1px 7px}.xg-kgrp .xc-kv{font-size:24px}
+.xg-kgrp .xc-kpi{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;column-gap:8px}
+.xg-kgrp .xc-kpi>.xc-eye{flex:0 0 100%}.xg-kgrp .xc-kpi>.xc-kv{margin-top:2px}
+.xg-kgrp .xc-kpi>.xc-kf{display:contents}
+.xg-kgrp .xc-kpi .xc-kf>span:not([class]){flex:0 0 100%;margin-top:3px;font-size:11.5px;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.xg-kgrp .xc-kpi .xc-kf>[class]{margin-top:2px}
 }
 @media (min-width:1024px) and (max-width:1439px){.xg-chart{height:180px}}
 `

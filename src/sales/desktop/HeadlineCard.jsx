@@ -20,25 +20,26 @@ const CSS = `
 .hc .lab{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#1f5a3d;display:flex;gap:6px;align-items:center}
 .hc .big{display:flex;align-items:center;gap:12px;margin-top:6px}.hc .big b{font-size:clamp(34px,2.6vw,44px);font-weight:700;letter-spacing:-.03em;line-height:1.05;white-space:nowrap}
 .hc .ctx{margin-top:8px;font-size:13px;color:#76807b;display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center}.hc .ctx .p{display:inline-flex;gap:5px;align-items:center}
-.hc .pace{background:#f6f8f7;border-radius:14px;padding:14px 16px;min-width:300px;flex:0 0 clamp(340px,27vw,380px)}
+.hc .pace{background:#f6f8f7;border-radius:12px;padding:10px 14px;min-width:300px;flex:0 0 clamp(340px,27vw,380px)}
 .hc .top{flex-wrap:nowrap}.hc .top>div:first-child{flex:1 1 0;min-width:0}
 @media (max-width:1099px){.hc .top{flex-wrap:wrap}.hc .top>div:first-child{flex:1 1 100%}.hc .pace{flex:0 1 340px}}
 .hc .pace .h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.hc .pace .h span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#76807b;display:inline-flex;gap:6px;align-items:center}
-.hc .pace .h b{font-size:24px;letter-spacing:-.02em;white-space:nowrap}
-.hc .pbar{height:10px;background:#e3e9e5;border-radius:6px;position:relative;margin:10px 0 8px}.hc .pbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#1f5a3d}.hc .pbar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:#18221d}
-.hc .pl{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#76807b;flex-wrap:wrap}.hc .pl em{font-style:normal;display:inline-flex;gap:6px;align-items:center}
-.hc .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:16px;overflow-x:auto;scrollbar-width:thin}
-.hc .kpi{font:inherit;text-align:left;background:none;border:0;border-left:1px solid #e6ebe8;padding:2px 14px 12px 18px;cursor:pointer;min-width:0;position:relative;color:inherit}
+.hc .pace .h b{font-size:22px;letter-spacing:-.02em;white-space:nowrap}
+.hc .pbar{height:8px;background:#e3e9e5;border-radius:6px;position:relative;margin:8px 0 6px}.hc .pbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#1f5a3d}.hc .pbar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#18221d}
+.hc .pl{display:flex;justify-content:space-between;gap:4px 10px;font-size:11.5px;color:#76807b;flex-wrap:wrap}.hc .pl em{font-style:normal;display:inline-flex;gap:6px;align-items:center}
+.hc .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:10px;overflow-x:auto;scrollbar-width:thin}
+.hc .kpi{font:inherit;text-align:left;background:none;border:0;border-left:1px solid #e6ebe8;padding:2px 10px 10px 14px;cursor:pointer;min-width:0;position:relative;color:inherit}
 .hc .kpi:first-child{border-left:0;padding-left:0}
 .hc .kpi.static{cursor:default}
 .hc .kpi .l{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b;display:flex;gap:6px;align-items:center;white-space:nowrap}
 .hc .kpi .l{white-space:normal;line-height:1.2;align-items:flex-start}
 @media (max-width:1500px){.hc .kpi .l{min-height:27px}}
-.hc .kpi .v{font-size:clamp(20px,1.6vw,24px);font-weight:700;letter-spacing:-.02em;margin-top:4px;white-space:nowrap}
-.hc .kpi .f{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:6px;font-size:12px;color:#76807b}.hc .kpi .f>span:not(.dl){white-space:normal;min-width:0}
-.hc .kpi[aria-pressed=true] .l{color:#1f5a3d}.hc .kpi[aria-pressed=true]:after{content:'';position:absolute;left:18px;right:auto;bottom:0;width:34px;height:3px;border-radius:3px;background:#1f5a3d}.hc .kpi:first-child[aria-pressed=true]:after{left:0}
+.hc .kpi .vr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:4px}
+.hc .kpi .v{font-size:clamp(20px,1.6vw,24px);font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.hc .kpi .f{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:4px;font-size:12px;color:#76807b}.hc .kpi .f>span[title]{white-space:nowrap;font-size:11.5px}.hc .kpi .f:empty{display:none}.hc .kpi .f>span:not(.dl){white-space:normal;min-width:0}
+.hc .kpi[aria-pressed=true] .l{color:#1f5a3d}.hc .kpi[aria-pressed=true]:after{content:'';position:absolute;left:14px;right:auto;bottom:0;width:34px;height:3px;border-radius:3px;background:#1f5a3d}.hc .kpi:first-child[aria-pressed=true]:after{left:0}
 .hc .kpi.bad .v{color:#c0392b}.hc .kpi.warn .v{color:#9a6a12}
-.hc .cl{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;font-size:12px;color:#76807b}.hc .cl b{color:#1f5a3d}
+.hc .cl{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px;font-size:12px;color:#76807b}.hc .cl b{color:#1f5a3d}
 .hc .cl select{font:inherit;font-size:12.5px;font-weight:600;color:#18221d;border:0;background:none;cursor:pointer}
 .hc .leg{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:#76807b;margin-top:4px}
 .hc .leg i{display:inline-block;width:18px;height:0;border-top:2.5px solid #1f5a3d;vertical-align:middle;margin-right:6px}.hc .leg i.p{border-top:2px dashed #9aa39e}
@@ -145,8 +146,8 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
           const st = q.status === 'bad' ? 'bad' : q.status === 'warn' ? 'warn' : ''
           const body = <>
             <span className="l">{q.label}<Info label={`What is ${q.label}?`} text={q.tip} /></span>
-            <span className="v">{q.value}</span>
-            <span className="f"><Delta value={q.delta} lowerIsBetter={q.lower} unit={q.unit} neutral={!!(cfg?.estDays || cfg?.cmpNote) && q.key !== 'returns'} />{cfg?.cmpNote && q.key !== 'returns' && <Info label={`${q.label}: compared with all of Amazon`} text={cfg.cmpNote} />}{cfg?.estDays > 0 && q.key !== 'returns' && ['net', 'orders', 'aov', 'asp'].includes(q.key) && <Info label={`${q.label}: incl. ${cfg.estDays} estimated day${cfg.estDays === 1 ? '' : 's'}`} text={`Incl. ${cfg.estDays} estimated day${cfg.estDays === 1 ? '' : 's'}. ${cfg.estTip}`} />}{q.sub ? <span title={q.sub}>{q.sub}</span> : q.was ? <span>{q.was}</span> : null}</span>
+            <span className="vr"><span className="v">{q.value}</span><Delta value={q.delta} lowerIsBetter={q.lower} unit={q.unit} neutral={!!(cfg?.estDays || cfg?.cmpNote) && q.key !== 'returns'} /></span>
+            <span className="f">{cfg?.cmpNote && q.key !== 'returns' && <Info label={`${q.label}: compared with all of Amazon`} text={cfg.cmpNote} />}{cfg?.estDays > 0 && q.key !== 'returns' && ['net', 'orders', 'aov', 'asp'].includes(q.key) && <Info label={`${q.label}: incl. ${cfg.estDays} estimated day${cfg.estDays === 1 ? '' : 's'}`} text={`Incl. ${cfg.estDays} estimated day${cfg.estDays === 1 ? '' : 's'}. ${cfg.estTip}`} />}{q.sub ? <span title={q.sub}>{q.sub}</span> : q.was ? <span>{q.was}</span> : null}</span>
           </>
           return q.none
             ? <div key={q.key} className={`kpi static ${st}`}>{body}</div>
@@ -159,7 +160,7 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
           <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
         </select>
       </div>
-      <Chart rows={series} metric={metric} groupBy={groupBy} partialLast={partialLast} prevStart={pr?.start} height={vw >= 1440 ? 260 : 220} shade={false} marks={marks} />
+      <Chart rows={series} metric={metric} groupBy={groupBy} partialLast={partialLast} prevStart={pr?.start} height={vw >= 1440 ? 260 : 200} shade={false} marks={marks} />
       <div className="leg">
         <span><i />{curName}</span><span><i className="p" />{prevName}</span><span className="sp" />
         {marks.best && <span><span className="dot" style={{ background: '#1f8a4c' }} />{dayName(marks.best.i)} best day · {signed(marks.best.pct)} vs average</span>}

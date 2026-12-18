@@ -20,12 +20,11 @@ const CSS = `
 .av2 .hero .big{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}
 .av2 .lab{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mu);display:inline-flex;gap:6px;align-items:center}
 .av2 .bigv{font-size:40px;font-weight:800;letter-spacing:-.025em;line-height:1.05;background:none;border:0;padding:0;font-family:inherit;color:var(--tx);cursor:pointer;text-align:left}
-.av2 .bigv[aria-pressed=true]{text-decoration:underline;text-decoration-color:#1f5a3d;text-decoration-thickness:3px;text-underline-offset:6px}
 .av2 .subl{margin-top:8px;font-size:12.5px;color:var(--mu)}
-.av2 .pace{background:#f3f7f4;border-radius:16px;padding:14px 16px;font-size:12px;color:var(--mu)}
+.av2 .pace{background:#f3f7f4;border-radius:14px;padding:10px 14px;font-size:11.5px;color:var(--mu)}
 .av2 .pace .pt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
 .av2 .pace .pv{font-size:22px;font-weight:800;color:var(--tx);letter-spacing:-.02em;text-transform:none}
-.av2 .pbar{position:relative;height:12px;border-radius:7px;background:#e3ece6;overflow:hidden;margin:10px 0 7px}
+.av2 .pbar{position:relative;height:12px;border-radius:7px;background:#e3ece6;overflow:hidden;margin:8px 0 5px}
 .av2 .pbar i.sp{position:absolute;left:0;top:0;bottom:0;background:#1f5a3d}.av2 .pbar i.pj{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,#a9cbb7 0 3px,#e3efe8 3px 7px)}
 .av2 .pbar i.mk{position:absolute;top:-2px;bottom:-2px;width:2px;background:#18221d}
 .av2 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:14px;border-top:1px solid var(--ln);padding-top:12px}
@@ -33,9 +32,9 @@ const CSS = `
 .av2 .kpi:first-child{border-left:0;padding-left:2px}
 @media (min-width:1181px) and (max-width:1599px){.av2 .kpi{padding:0 9px}.av2 .kpi:first-child{padding-left:2px}.av2 .ks{gap:4px}}
 .av2 .kpi[role=button]{cursor:pointer;border-radius:0}.av2 .kpi[role=button]:hover .kv{color:#1f5a3d}
-.av2 .kpi[aria-pressed=true] .kl{color:#1f5a3d}.av2 .kpi[aria-pressed=true] .kv{text-decoration:underline;text-decoration-color:#1f5a3d;text-decoration-thickness:2px;text-underline-offset:5px}
+.av2 .kpi[aria-pressed=true] .kl{color:#1f5a3d}
 .av2 .kl{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mu);display:flex;gap:6px;align-items:center}
-.av2 .kv{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:6px 0 6px;white-space:nowrap}
+.av2 .kv{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:4px 0 0;white-space:nowrap}
 .av2 .ks{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--mu);flex-wrap:nowrap}
 .av2 .becp{font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 6px;background:#eef0ef;color:#5d6762}
 .av2 .chead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0 6px;font-size:12.5px;color:var(--mu);flex-wrap:wrap}.av2 .chead b{color:var(--tx)}
@@ -317,7 +316,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
                   <div className="pt"><span>{pacing.monthLabel} pacing <Info text="Projection = spend so far ÷ days elapsed × days in the month. There is no budget source in the data, so this is a run-rate, not budget pacing." label="Pacing" /></span><span className="pv">{money(pacing.projected)}</span></div>
                   <div className="pbar"><i className="sp" style={{ width: `${Math.min(100, pacing.spent / Math.max(pacing.projected, pacing.lastMonth || 0) * 100)}%` }} /><i className="pj" style={{ left: `${Math.min(100, pacing.spent / Math.max(pacing.projected, pacing.lastMonth || 0) * 100)}%`, width: `${Math.max(0, (pacing.projected - pacing.spent) / Math.max(pacing.projected, pacing.lastMonth || 0) * 100)}%` }} />{pacing.lastMonth && <i className="mk" style={{ left: `${Math.min(99.5, pacing.lastMonth / Math.max(pacing.projected, pacing.lastMonth) * 100)}%` }} title={`${pacing.lastLabel} total`} />}</div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{money(pacing.spent)} spent · {pacing.daysElapsed} of {pacing.daysInMonth} days</span>{pacing.lastMonth && <span>{pacing.lastLabel} {money(pacing.lastMonth)}</span>}</div>
-                  <div style={{ marginTop: 6 }}>Run rate <b style={{ color: '#18221d' }}>{money(pacing.run)}/day</b> · on track for {money(pacing.projected)}{pacing.vsLast != null && <>, <b style={{ color: '#18221d' }}>{pacing.vsLast >= 0 ? '▲' : '▼'} {Math.abs(pacing.vsLast).toFixed(1)}%</b> vs {pacing.lastLabel}</>}</div>
+                  <div style={{ marginTop: 4 }}>Run rate <b style={{ color: '#18221d' }}>{money(pacing.run)}/day</b> · on track for {money(pacing.projected)}{pacing.vsLast != null && <>, <b style={{ color: '#18221d' }}>{pacing.vsLast >= 0 ? '▲' : '▼'} {Math.abs(pacing.vsLast).toFixed(1)}%</b> vs {pacing.lastLabel}</>}</div>
                 </div>
               )}
             </div>

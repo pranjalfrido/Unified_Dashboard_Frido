@@ -11,7 +11,7 @@ const PALETTE = ['#1f5a3d', '#5e9a78', '#c8a96a', '#6b7c86', '#a8c9b3', '#8c7651
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d }
 const SET = process.argv[2]
-if (!['before', 'after', 'sweep'].includes(SET)) { console.error('first argument must be before or after'); process.exit(1) }
+if (!/^[a-z0-9_]+$/.test(SET)) { console.error('first argument must be before or after'); process.exit(1) }
 const PORT = arg('port', '5240'), MOCK = arg('mock-port', '3001'), WORKERS = +arg('workers', '4'), ONLY = arg('only', 'all')
 const OUT = `${OUT_ROOT}/${SET}`; fs.mkdirSync(OUT, { recursive: true })
 const FLAG_KEY = 'nav.newLayout.00000000-0000-4000-8000-0000000000a1'

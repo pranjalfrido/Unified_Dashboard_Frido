@@ -42,6 +42,7 @@ export const XU_CSS = `
 .xu-kl{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#6a746f;display:flex;align-items:center;gap:3px;white-space:nowrap}
 .xu-kv{font-size:clamp(20px,1.7vw,25px);font-weight:720;letter-spacing:-.5px;white-space:nowrap}
 .xu-kf{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--mu);flex-wrap:wrap}.xu-kf .xu-delta{font-size:11px;padding:2px 6px}
+@media (min-width:1024px){.xu-kpi{flex-direction:row;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:2px 8px}.xu-kpi>.xu-kl{flex:0 0 100%}.xu-kpi>.xu-kf{display:contents}.xu-kpi .xu-kf>span:not(.xu-delta){flex:0 0 100%}}
 .xu-chartbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 0 6px;flex-wrap:wrap;font-size:12px;color:var(--mu)}
 .xu-chartbar b{color:var(--tx)}
 .xu-leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11.5px;color:#5d6762;margin:4px 0}

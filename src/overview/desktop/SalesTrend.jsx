@@ -44,6 +44,14 @@ const CSS = `
 .st-leg .sp{flex:1}.st-leg a,.st-leg button{font:inherit;font-size:11.5px;font-weight:600;color:${G};background:none;border:0;cursor:pointer;padding:0;text-decoration:underline}
 `
 
+// The chart's own hover styles: Chart is also drawn inside the headline cards, where the SalesTrend CSS block is not loaded.
+// Without these the tooltip was a plain block under the chart and made the card grow on hover.
+const CHART_CSS = `
+.st-chart{position:relative;width:100%}
+.st-tip{position:absolute;pointer-events:none;background:#17211c;color:#fff;border-radius:10px;padding:9px 12px;font-size:11px;min-width:150px;z-index:5;box-shadow:0 8px 20px rgba(0,0,0,.2);white-space:nowrap}
+.st-tip b{display:block;font-size:14px;margin:2px 0 3px}.st-tip .m{color:#b9c2bd;display:block}
+`
+
 // Tiles with a daily series are buttons (click to chart); Return % has none, so it is a plain block.
 function Tag({ t, on, onPick, children }) {
   return t.none
@@ -93,6 +101,7 @@ export function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 
   if (hr && groupBy === 'daily' && prevStart) { const d = new Date(`${prevStart}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + hi); prevLabel = `prev (${dayLabel(d.toISOString().slice(0, 10))})` }
   return (
     <div className="st-chart" ref={ref}>
+      <style>{CHART_CSS}</style>
       <svg width={w} height={H} onMouseMove={onMove} onMouseLeave={() => setHover(null)} role="img" aria-label={`${metric.label} trend chart`}>
         {ticks.map((t, i) => <g key={i}><line x1={L} x2={w - R} y1={y(t)} y2={y(t)} stroke="#eef0ee" /><text x={L - 8} y={y(t) + 4} fontSize="10.5" fill="#7b847f" textAnchor="end">{t === 0 ? '0' : metric.axis(t)}</text></g>)}
         {shade && groupBy === 'daily' && rows.map((r, i) => isWeekend(r.date) ? <rect key={r.date} x={Math.max(L, x(i) - step / 2)} width={Math.min(step, n > 1 ? step : iw)} y={T} height={ih} fill="#f3f5f3" /> : null)}

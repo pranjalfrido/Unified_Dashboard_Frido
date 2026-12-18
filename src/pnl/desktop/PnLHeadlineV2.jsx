@@ -5,6 +5,7 @@ import { groupHeroTrend } from '../../overview/overviewMetrics.js'
 import { Chart } from '../../overview/desktop/SalesTrend.jsx'
 import Info, { INFO_CSS } from '../../overview/desktop/InfoTip.jsx'
 import { Delta, Seg } from '../../sales/desktop/ui.jsx'
+import { useViewportWidth } from '../../responsive/useBreakpoint.js'
 
 const CSS = `
 .pv2 .hc{display:flex;flex-direction:column;gap:0}
@@ -12,27 +13,28 @@ const CSS = `
 .pv2 .hc .lab{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#1f5a3d;display:flex;gap:6px;align-items:center}
 .pv2 .hc .estd{font-size:11.5px;color:#76807b;background:#f1f4f2;border-radius:999px;padding:2px 9px;white-space:nowrap}.pv2 .hc .big{display:flex;align-items:center;gap:12px;margin-top:6px}.pv2 .hc .big b{font-size:clamp(34px,2.6vw,44px);font-weight:700;letter-spacing:-.03em;line-height:1.05;white-space:nowrap}
 .pv2 .hc .ctx{margin-top:8px;font-size:13px;color:#76807b}
-.pv2 .hc .room{background:#f6f8f7;border-radius:14px;padding:14px 16px;min-width:300px;flex:0 1 360px;min-height:118px}
+.pv2 .hc .room{background:#f6f8f7;border-radius:12px;padding:10px 14px;min-width:300px;flex:0 1 clamp(360px,41vw,570px)}
 .pv2 .hc .room .h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.pv2 .hc .room .h span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#76807b;display:inline-flex;gap:6px;align-items:center}
 .pv2 .hc .room .h b{font-size:22px;letter-spacing:-.02em;white-space:nowrap}
 .pv2 .hc .room.good .h b{color:#1f8a4c}.pv2 .hc .room.warn .h b{color:#b7791f}.pv2 .hc .room.bad .h b{color:#c0392b}
-.pv2 .hc .rbar{height:10px;background:#e3e9e5;border-radius:6px;position:relative;margin:10px 0 8px}.pv2 .hc .rbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#1f5a3d}.pv2 .hc .rbar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:#18221d}
+.pv2 .hc .rbar{height:10px;background:#e3e9e5;border-radius:6px;position:relative;margin:8px 0 6px}.pv2 .hc .rbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#1f5a3d}.pv2 .hc .rbar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:#18221d}
 .pv2 .hc .room.warn .rbar i{background:#b7791f}.pv2 .hc .room.bad .rbar i{background:#c0392b}
-.pv2 .hc .room .pl{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#76807b;flex-wrap:wrap}
-.pv2 .hc .room .sn{font-size:12px;color:#4d5953;margin-top:6px;line-height:1.4}
-.pv2 .hc .room .rn{font-size:11.5px;color:#76807b;margin-top:4px}
-.pv2 .hc .kpis{display:grid;margin-top:22px;overflow-x:auto;scrollbar-width:thin}
-.pv2 .hc .kpi{font:inherit;text-align:left;background:none;border:0;border-left:1px solid #e6ebe8;padding:2px 14px 12px 18px;cursor:pointer;min-width:0;position:relative;color:inherit}
+.pv2 .hc .room .pl{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;color:#76807b;flex-wrap:wrap}
+.pv2 .hc .room .sn{font-size:11px;color:#4d5953;margin-top:3px;line-height:1.3}
+.pv2 .hc .room .rn{font-size:11px;color:#76807b;margin-top:3px;line-height:1.3}
+.pv2 .hc .kpis{display:grid;margin-top:8px;overflow-x:auto;scrollbar-width:thin}
+.pv2 .hc .kpi{font:inherit;text-align:left;background:none;border:0;border-left:1px solid #e6ebe8;padding:2px 10px 10px 16px;cursor:pointer;min-width:0;position:relative;color:inherit}
 .pv2 .hc .kpi:first-child{border-left:0;padding-left:0}
 .pv2 .hc .kpi.static{cursor:default}
 .pv2 .hc .kpi .l{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b;display:flex;gap:6px;align-items:flex-start;white-space:normal;line-height:1.2}
-@media (max-width:1500px){.pv2 .hc .kpi .l{min-height:27px}}
+@media (max-width:1339px){.pv2 .hc .kpi .l{min-height:27px}}
 .pv2 .hc .kpi .v{font-size:clamp(20px,1.6vw,24px);font-weight:700;letter-spacing:-.02em;margin-top:4px;white-space:nowrap;display:flex;gap:6px;align-items:baseline}
 .pv2 .hc .kpi .v.na{font-size:14px;font-weight:600;color:#76807b;letter-spacing:0;min-height:29px;align-items:center}
-.pv2 .hc .kpi .f{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:6px;font-size:12px;color:#76807b;min-height:18px}.pv2 .hc .kpi .f>span:not(.dl){white-space:normal;min-width:0}
+.pv2 .hc .kpi .vr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:4px}.pv2 .hc .kpi .vr .v{margin-top:0}
+.pv2 .hc .kpi .f{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:4px;font-size:12px;color:#76807b}.pv2 .hc .kpi .f:empty{display:none}.pv2 .hc .kpi .f>span:not(.dl){white-space:normal;min-width:0}
 .pv2 .hc .kpi[aria-pressed=true] .l{color:#1f5a3d}.pv2 .hc .kpi[aria-pressed=true]:after{content:'';position:absolute;left:18px;bottom:0;width:34px;height:3px;border-radius:3px;background:#1f5a3d}.pv2 .hc .kpi:first-child[aria-pressed=true]:after{left:0}
 .pv2 .hc .estchip{font-size:10.5px;font-weight:600;color:#b7791f;background:#fbf3e3;border-radius:999px;padding:1px 7px;letter-spacing:0;text-transform:none}
-.pv2 .hc .cl{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;font-size:12px;color:#76807b}.pv2 .hc .cl b{color:#1f5a3d}
+.pv2 .hc .cl{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px;font-size:12px;color:#76807b}.pv2 .hc .cl b{color:#1f5a3d}
 .pv2 .hc .cl select{font:inherit;font-size:12.5px;font-weight:600;color:#18221d;border:0;background:none;cursor:pointer}
 .pv2 .hc .leg{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:#76807b;margin-top:4px}
 .pv2 .hc .leg i{display:inline-block;width:18px;height:0;border-top:2.5px solid #1f5a3d;vertical-align:middle;margin-right:6px}.pv2 .hc .leg i.p{border-top:2px dashed #9aa39e}
@@ -90,6 +92,7 @@ function RoomBox({ room, note }) {
 export default function PnLHeadlineV2({ h }) {
   const [sel, setSel] = useState('gross')
   const [grp, setGrp] = useState('daily')
+  const vw = useViewportWidth()
   const crows = h.chart?.rows
   const series = useMemo(() => groupHeroTrend((crows || []).map(r => ({
     date: r.date, revenue: r.gross ?? 0, netRevenue: r.net ?? 0, units: 0, orders: 0,
@@ -126,8 +129,8 @@ export default function PnLHeadlineV2({ h }) {
         {kpis.map(q => {
           const body = <>
             <span className="l">{q.label}{q.tip && <Info label={`What is ${q.label}?`} text={q.tip} />}</span>
-            {q.na ? <span className="v na">Not available</span> : <span className="v">{q.value}{q.est && <span className="estchip" title="Uses an estimate from ASP where the cost sheet has no price">est.</span>}</span>}
-            <span className="f">{!q.na && q.change != null && <Delta value={q.change} lowerIsBetter={!!q.inverse} unit={q.unit === 'pt' ? 'pts' : undefined} neutral={!!q.neutral} />}{q.subNode || (q.sub ? <span>{q.sub}</span> : null)}</span>
+            {q.na ? <span className="v na">Not available</span> : <span className="vr"><span className="v">{q.value}{q.est && <span className="estchip" title="Uses an estimate from ASP where the cost sheet has no price">est.</span>}</span>{q.change != null && <Delta value={q.change} lowerIsBetter={!!q.inverse} unit={q.unit === 'pt' ? 'pts' : undefined} neutral={!!q.neutral} />}</span>}
+            <span className="f">{q.subNode || (q.sub ? <span>{q.sub}</span> : null)}</span>
           </>
           return q.key === 'net' && q.chartable !== false
             ? <div key={q.key} role="button" tabIndex={0} className="kpi" aria-pressed={sel === 'net'} onClick={() => setSel(sel === 'net' ? 'gross' : 'net')} onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setSel(sel === 'net' ? 'gross' : 'net') } }}>{body}</div>
@@ -140,7 +143,7 @@ export default function PnLHeadlineV2({ h }) {
           <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
         </select>
       </div>
-      <Chart rows={series} metric={metric} groupBy={grp} partialLast={false} height={230} shade={false} marks={marks} />
+      <Chart rows={series} metric={metric} groupBy={grp} partialLast={false} height={vw >= 1440 ? 230 : 200} shade={false} marks={marks} />
       <div className="leg">
         <span><i />{h.chart?.curLabel}</span><span><i className="p" />{h.chart?.prevLabel}</span><span className="sp" />
         {marks.best && <span><span className="dot" style={{ background: '#1f8a4c' }} />{dayName(marks.best.i)} best day · {signed(marks.best.pct)} vs average</span>}

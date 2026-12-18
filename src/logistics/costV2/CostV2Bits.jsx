@@ -12,6 +12,7 @@ import { niceTicks } from './costTicks.js'
 // Height: 192 px below 1440 px, 240 px from 1440 px.
 export function CostChart({ rows, series, mode = 'bar', fmtVal, hi = null }) {
   const boxRef = useRef(null)
+  const [tip, setTip] = useState(null) // floating hover detail (never in the page flow)
   const [dim, setDim] = useState({ w: 1000, vw: typeof window === 'undefined' ? 1440 : window.innerWidth })
   useEffect(() => {
     const el = boxRef.current
@@ -22,15 +23,16 @@ export function CostChart({ rows, series, mode = 'bar', fmtVal, hi = null }) {
     ro?.observe(el); window.addEventListener('resize', read)
     return () => { ro?.disconnect(); window.removeEventListener('resize', read) }
   }, [rows.length])
-  const W = dim.w, H = dim.vw >= 1440 ? 240 : 192, L = 64, R = 8, T = 22, B = 26
+  const W = dim.w, H = dim.vw >= 1440 ? 240 : 176, L = 64, R = 8, T = 22, B = 26
   if (!rows.length) return <div className="xgc-note">No months to draw.</div>
   const tot = r => (mode === 'stack' ? series.reduce((s, k) => s + (r[k.key] || 0), 0) : (r[series[0].key] || 0))
   const ticks = niceTicks(Math.max(...rows.map(tot), 1))
   const max = ticks[ticks.length - 1]
   const iw = W - L - R, ih = H - T - B, slot = iw / rows.length
   const y = v => T + ih - (v / max) * ih
+  const showTip = (e, head, val) => { const r = e.currentTarget.ownerSVGElement.parentElement.getBoundingClientRect(); setTip({ x: Math.min(Math.max(e.clientX - r.left + 12, 4), Math.max(4, W - 190)), y: Math.max(e.clientY - r.top - 44, 2), head, val }) }
   return (
-    <div ref={boxRef} className="xgc-chartbox" style={{ width: '100%', height: H }}>
+    <div ref={boxRef} className="xgc-chartbox" style={{ width: '100%', height: H, position: 'relative' }} onMouseLeave={() => setTip(null)}>
     <svg className="xgc-chart" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="monthly chart">
       {ticks.map((t, i) => (
         <g key={i}>
@@ -44,7 +46,7 @@ export function CostChart({ rows, series, mode = 'bar', fmtVal, hi = null }) {
         return (
           <g>
             <polyline points={pts.map(p => p.join(',')).join(' ')} fill="none" stroke={k.color} strokeWidth="2.5" strokeLinejoin="round" />
-            {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="4" fill={k.color}><title>{`${rows[i].label}: ${fmtVal(rows[i][k.key] || 0)}`}</title></circle>)}
+            {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="4" fill={k.color} onMouseMove={e => showTip(e, rows[i].label, fmtVal(rows[i][k.key] || 0))} />)}
           </g>
         )
       })()}
@@ -58,7 +60,7 @@ export function CostChart({ rows, series, mode = 'bar', fmtVal, hi = null }) {
               const v = r[k.key] || 0, y0 = y(acc), y1 = y(acc + v)
               acc += v
               const dim = hi && hi !== k.key && mode === 'stack'
-              return <rect key={k.key} x={x} y={y1} width={bw} height={Math.max(y0 - y1, 0)} fill={k.color} opacity={dim ? 0.35 : 1} rx={mode === 'bar' ? 3 : 0}><title>{`${r.label} · ${k.label}: ${fmtVal(v)}`}</title></rect>
+              return <rect key={k.key} x={x} y={y1} width={bw} height={Math.max(y0 - y1, 0)} fill={k.color} opacity={dim ? 0.35 : 1} rx={mode === 'bar' ? 3 : 0} onMouseMove={e => showTip(e, `${r.label} · ${k.label}`, fmtVal(v))} />
             })}
           </g>
         )
@@ -67,6 +69,7 @@ export function CostChart({ rows, series, mode = 'bar', fmtVal, hi = null }) {
       {mode === 'line' && rows.map((r, i) => <text key={`v${i}`} x={L + slot * i + slot / 2} y={y(r[series[0].key] || 0) - 10} textAnchor="middle" fontSize="11" fontWeight="600" fill="#18221d">{fmtVal(r[series[0].key] || 0)}</text>)}
       {rows.map((r, i) => <text key={i} x={L + slot * i + slot / 2} y={H - 9} textAnchor="middle" fontSize="11.5" fill="#76807b">{r.label}</text>)}
     </svg>
+    {tip && <div className="xgc-tip" style={{ left: tip.x, top: tip.y }}><span>{tip.head}</span><b>{tip.val}</b></div>}
     </div>
   )
 }
@@ -131,7 +134,7 @@ export function CostHeadline({ eyebrow, value, delta, context, boxTitle, boxTota
         </span>
       </div>
       <CostChart rows={rows} series={c.series} mode={c.mode} fmtVal={c.fmtVal} hi={k?.hi || null} />
-      {c.legend && <div className="xgc-sleg" style={{ marginTop: 6 }}>{c.series.map(s => <span key={s.key}><i className="xgc-sw" style={{ background: s.color }} />{s.label}</span>)}</div>}
+      {c.legend && <div className="xgc-sleg" style={{ marginTop: 2 }}>{c.series.map(s => <span key={s.key}><i className="xgc-sw" style={{ background: s.color }} />{s.label}</span>)}</div>}
     </section>
   )
 }

@@ -42,6 +42,7 @@ export const COST_V2_CSS = `
 .xgc-tg button{border:1px solid #d6e3db;background:#fff;border-radius:999px;font:600 11.5px var(--font);color:#5d6762;height:26px;padding:0 11px;cursor:pointer}
 .xgc-tg button.on{background:#1f5a3d;border-color:#1f5a3d;color:#fff}
 .xgc-chart{display:block;max-width:100%}
+.xgc-tip{position:absolute;z-index:5;pointer-events:none;background:#17211c;color:#fff;border-radius:10px;padding:7px 11px;font-size:11px;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.2);display:flex;flex-direction:column;gap:1px}.xgc-tip span{color:#b9c2bd}.xgc-tip b{font-size:13px}
 .xgc-pt .xgc-gh th{text-align:center;border-bottom:1px solid #eef1ef;padding:4px 10px;color:#9aa5a0;font-size:9.5px}
 .xgc-pt{width:100%;border-collapse:collapse;font-size:13px}
 .xgc-pt th{text-align:right;font:700 10.5px var(--font);color:#76807b;letter-spacing:.4px;text-transform:uppercase;padding:8px 10px;border-bottom:1px solid #e6ebe8;white-space:nowrap}
@@ -113,7 +114,7 @@ export const COST_V2_CSS = `
 .xg-body [style*="display: grid"][style*="gap: 14px"]>.card-hoverable,.xgc-body [style*="display: grid"][style*="gap: 14px"]>.card-hoverable{display:flex!important;flex-direction:column}
 .xg-body [style*="gap: 14px"]>.card-hoverable>div[style*="height: 275px"],.xgc-body [style*="gap: 14px"]>.card-hoverable>div[style*="height: 275px"]{flex:1 1 auto;height:auto!important;min-height:275px}
 /* laptop polish self-review: Cost headline <= 560 px at 1366 */
-@media (min-width:1024px){.xgc-box{padding:12px 16px}.xgc-kpis{margin-top:14px;padding-top:12px}.xgc-chcap{margin:12px 0 4px}}
+@media (min-width:1024px){.xgc-box{padding:10px 14px}.xgc-kpis{margin-top:12px;padding-top:10px}.xgc-chcap{margin:8px 0 2px}.xgc-box .xgc-sbar{margin:8px 0 6px}.xgc-box .xgc-sleg{gap:3px 12px;font-size:11.5px}.xgc-kv{margin-top:3px}.xgc-kf{margin-top:3px}.xgc-ctx{margin-top:6px}.xgc-big{margin-top:6px}}
 `
 
 // Spend-type colours (B2C courier / FTL-PTL freight / 3PL warehousing) and leg colours: the shared series palette, in order.

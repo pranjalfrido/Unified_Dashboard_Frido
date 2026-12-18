@@ -31,3 +31,10 @@ Output: `C:\wt-revamp-baseline\laptop\<before|after>\`, log in `_capture.log`.
 - `overflowElements` = every element with scrollWidth > clientWidth + 1 (selector = up to 4 ancestors with first 3 classes). Flags: `scrollsOnPurpose` (overflow-x auto/scroll), `ellipsis` (text-overflow ellipsis on it or its parent). `measure.mjs` summary counts only the ones that are neither (those are clipped or spilling content).
 - Frame facts: `header.height`, `header.titleFontPx`, `strips` (every `[role=tablist]` right of the sidebar with left/right/top/bottom), `firstCardTopFromStrip`.
 - `flags`: apiError (page shows an API error text), loading (still shows Loading), textLength.
+
+## Hover test (preview round A1)
+```
+node .laptop/hover_test.mjs [--extra] [--pages id,id] [--workers 3]      # 1366x768, every chart of every page
+```
+Finds each chart (svg >= 160x50, recharts wrappers, elements with React mouse handlers), measures the height of every outermost card and the page body before hover, moves the mouse over a 5x2 grid plus the centres of the chart's own interactive children, measures again during hover and after leaving, and records equality (+-0.5 px) and whether a floating (absolute/fixed) element with text appeared and stayed inside the viewport. Output: `C:\wt-revamp-baseline\laptop\hover_test.json` (`hover_test_extra.json` with --extra). `nativeTitle` = number of SVG `<title>` children (a browser tooltip, never in the flow).
+`.laptop/_headcmp.py <set-folder>` prints headline card heights (old `after` vs a set) at 1366.
