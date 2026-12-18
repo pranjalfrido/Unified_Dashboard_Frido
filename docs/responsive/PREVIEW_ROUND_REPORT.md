@@ -186,3 +186,41 @@ Not reproducible. On local data it renders at 1366 and 1920 (5 agents, 316 / 340
 - `npx vitest run` 59 files / 617 tests pass; `npm run build` ok; ESLint clean on touched files.
 - Not done: Customer overview headline stays 531.6 at 1366 (A2 target 500) - would need a figure removed. NavAI: Support headline tiles / stands-out counts are display only, nothing to update.
 - Crops: `docs/responsive/preview_round_crops/t4_*`.
+
+## T3 Logistics, Courier allocation
+
+Local commits on `revamp/desktop`, cached data only, no BigQuery, no `api/*` change. Desktop only (`.app-shell.nl` / `v2on` / `isDesktopNL()`); phone and tablet untouched.
+
+### Performance
+- G1 font: "What stands out" and the sections below use the same 15.5 / 700 titles (verified in the font scan: only Inter).
+- G2 courier watch strip ("Watch ... · Best ..."): one line (`.xg-call.xg-one`, nowrap + ellipsis, no min-height, 2 px / 8 px margins). `Callout` got an opt-in `line` prop; the TAT cards keep their two-line callouts.
+- G3 Weight slab: the empty full-width table card is now table (left) + chart (right): bars = shipments (or value, follows the Qty / Value switch) `#1f5a3d`, RTO % line red `#b5483b` on a second axis, tooltip as the other charts. Same numbers; chart added only.
+- G4 NDR tiles: % beside the number (A10), verified.
+- G5 Reverse (App.jsx `fetchLogistics`): (1) `logistics_stale_v3` now stores `shipmentType` and `paymentMode` and the fallback is matched on date range + shipment type + payment mode (`src/logisticsStale.js`, 5 vitest cases; copies saved before the fields existed count as "all"); (2) `rawCodData` / `rawPrepaidData` are reset when the direction changes (`lastDirRef`). Same inputs behave as before. Reverse now shows reverse data at 1280 / 1366 / 1440 / 1920 (the old 1280 / 1440 captures showed Forward numbers). Not touched: the first-render `staleData` state (line ~551) still seeds from localStorage regardless of direction; it is only used while `rawData` is null.
+- Headline height 552.7 at 1366 (was 558.2; the minimum without removing a figure; A2 target 500 not reachable).
+
+### Cost
+- G-C1 headline 457 / 498 (B2C-FTL / Overview) at 1366, unchanged from the A2 round (checked).
+- G-C2 sub-tabs (Overview / B2C / FTL/PTL / 3PL) now use the shared `ScrollTabs` strip with `.stab` pills (green selected pill, white pills with border), same as Sales / Ads / Performance. `CostStrip` right-hand buttons keep their place.
+- G-C3 date control: Cost works in billing months, so it keeps `MonthRangePicker` (same semantics). In the standard header (`.dh2 .dctl`) the month pill is now restyled to the shared look: no border / fill of its own, mint left half, 13 / 600 text, calendar icon, no dropdown arrow; the "N mo" chip stays (it carries information the date picker has no equivalent for). Because the rule is in `DesktopHeaderV2`, Product cost (same picker) gets the same look.
+- G-C4 Monthly trend greens verified (palette).
+- G-C5 Category detail: "What this says" removed (`categoryLines` import dropped; the function stays in `costInsights.js`); at >= 1360 px the 11-column table no longer wraps (one line per row, right-aligned numbers).
+- G-C6 Like-for-like filters: the chip rows are replaced by four `SearchSelect` dropdowns (All zones / All weights / All legs / All slabs), the same component as the Cost filter panel; same state (`lflZones`, `lflBands`, `lflLegs`, `lflSlab`). Phone / tablet keep their chips.
+- G-C7 "Where the money goes": ONE card with a Zone / Leg pill switch in the header (sub-category dropdown stays beside it for Zone). The card is full width with chart on the left and table on the right (nothing to pair it with, so "same height as neighbour" became "no empty space"). Switching changes the card height by about 120 px (the Zone view has the "What this says" box); Leg view shows the donut + table.
+- G-C8 Rate card exposure: tables of 7+ columns use 5 px column padding so the right-hand columns are no longer clipped; the two cards keep the equal-height rule.
+- G-C9 / G-C10 tables (every table in `.xgc-flow` cards, all sub-tabs incl. 3PL and FTL/PTL): first column left, numeric (centre-aligned in source) columns right-aligned with 8 px padding, text columns (Transporter, Lane, Vehicle, Vehicle No., Type) left. Done by CSS on the `text-align` the table already sets, plus `align` left on those five text columns in v2 only.
+- A7 "What stands out": Performance Forward 4, Reverse 4, Cost B2C 4, FTL/PTL 2, 3PL 2 were already even. **Cost Overview had 3**: added the next-largest segment through the same rule config (`overviewLines`, loop over the remaining segments by size until even; same `fmt` / `pct`): "FTL/PTL freight is 20.7% of total logistics cost (₹84.73L)." (local data). Courier allocation Overview 6, Pincodes 4, Standards 4 even; Rule proposals has no such card.
+
+### Courier allocation
+- G-11: `allocData.js` loads with `authFetch(BASE + name, { cache: 'no-cache' })` (same fetcher `loadDataFile` uses, adds the Supabase Bearer token; local Vite dev without middleware works as before). All four tabs load with no HTTP 401.
+- **For Suraj / lead (not done, `api/_permissionMap.js` is off limits):** non-admins need a FILE_RULES entry for `/alloc/*.json` (unmatched = admin-only). Suggested: `[/^\/alloc\/.+\.json$/, [COST], ...]` — Suraj's decision on who may see the page.
+
+### Verification
+- Sizes 1280 / 1366 / 1440 / 1920: gutters 24 / 32; vertical gaps 16 (heading gaps 52-67 as before; the largest gap on Cost B2C fell from 202 to 114); bottom-empty max 37 (Performance Forward), 178 Reverse (data artefact, as before), others <= 22; overflow counts equal or lower.
+- Hover test: 24 charts on my pages, 0 unequal, 0 without tooltip, 0 outside viewport.
+- Theme / font scan: only Inter; colours are palette + semantic red / amber / status green / neutrals.
+- Phone 390x844, 360x780, tablet 768x1024, flag off and on: 36 files vs `before`, 36 identical (0 changed pixels).
+- Numbers: Performance Forward only chart-axis ticks added; Reverse same plus axis ticks (and the Forward-vs-Reverse cache collision no longer present at 1280 / 1440); Cost B2C: only the hidden "Cost by leg" card text moves behind the Zone / Leg switch (same figures appear in the Leg view); Cost Overview: the added point above; FTL/PTL, 3PL, alloc: no differences.
+- `npx vitest run` 59 files / 617 tests pass; `npm run build` ok; ESLint clean on touched files except the older `cell` unused variable in `PerfSectionsV2.jsx` (and the existing App.jsx / LogisticsCostPage.jsx findings, count unchanged).
+- Crops: `docs/responsive/preview_round_crops/t3_*` (before left, after right; alloc after only because before showed HTTP 401 on preview).
+- NavAI: layout only for the pages; the extra Cost Overview "What stands out" line is the only wording change (`PULSE_METRICS.md` mirrors need nothing; no metric logic changed). No NavAI redeploy needed.

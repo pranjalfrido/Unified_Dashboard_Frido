@@ -1,12 +1,14 @@
 // Courier allocation desktop page: data loading and formatting.
 // The page reads only the static files the nightly job writes to public/alloc/ (no API calls).
 
+import { authFetch } from '../authFetch.js'
+
 const BASE = '/alloc/'
 const cache = new Map()
 
 export function loadAlloc(name) {
   if (!cache.has(name)) {
-    const p = fetch(BASE + name, { cache: 'no-cache' }).then(r => {
+    const p = authFetch(BASE + name, { cache: 'no-cache' }).then(r => {
       if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`)
       return r.json()
     })
