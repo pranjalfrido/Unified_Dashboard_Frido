@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { clampWidth, isRail, SB_MIN, SB_MAX, AUTO_RAIL_MAX } from './layoutPrefs.js'
-import { scaleFor, scaleMediaText } from './displayScale.js'
+import { scaleFor, scaleMediaText, scaleViewportUnits } from './displayScale.js'
 import { pathForNav } from './navPaths.js'
 import { buildNavModel } from './navModel.js'
 
@@ -67,6 +67,9 @@ describe('display scale (A1)', () => {
     expect(scaleMediaText('(min-width:1440px)', 0.75)).toBe('(min-width:1080px)')
     expect(scaleMediaText('(min-width:1024px) and (max-width:1439px)', 0.75)).toBe('(min-width:768px) and (max-width:1079.25px)')
     expect(scaleMediaText('(max-width: 768px)', 1)).toBe('(max-width: 768px)')
+    expect(scaleViewportUnits('clamp(34px,2.6vw,44px)', 0.75)).toBe('clamp(34px,3.4667vw,44px)')
+    expect(scaleViewportUnits('calc(100vh - 170px)', 0.75)).toBe('calc(133.3333vh - 170px)')
+    expect(scaleViewportUnits('min(420px,100vw)', 1)).toBe('min(420px,100vw)')
     expect(scaleMediaText('(hover:none) and (pointer:coarse)', 0.75)).toBe('(hover:none) and (pointer:coarse)')
   })
 })

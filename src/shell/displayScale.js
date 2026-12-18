@@ -109,8 +109,26 @@ const WIDTH_RE = /((?:min|max)-width\s*:\s*)([\d.]+)px/g
 export function scaleMediaText(text, s) {
   return s === 1 ? text : text.replace(WIDTH_RE, (_m, pre, n) => pre + +(parseFloat(n) * s).toFixed(3) + 'px')
 }
+// Viewport units (vw, vh, dvh ...) are measured in raw pixels, then zoomed: 100vw would be 1280, not 1707. Divide the number by the scale.
+const origDecl = new WeakMap()
+const UNIT_RE = /(-?\d*\.?\d+)(vw|vh|vmin|vmax|dvw|dvh|svw|svh|lvw|lvh)\b/g
+export function scaleViewportUnits(v, s) {
+  return s === 1 ? v : v.replace(UNIT_RE, (_m, n, u) => +(parseFloat(n) / s).toFixed(4) + u)
+}
+function fixDeclarations(r, s) {
+  let orig = origDecl.get(r)
+  if (!origDecl.has(r)) {
+    if (!/\d(vw|vh|vmin|vmax|dvw|dvh|svw|svh|lvw|lvh)\b/.test(r.style.cssText)) { origDecl.set(r, null); return }
+    orig = {}
+    for (let i = 0; i < r.style.length; i++) { const n = r.style[i]; const v = r.style.getPropertyValue(n); if (/\d(vw|vh|vmin|vmax|dvw|dvh|svw|svh|lvw|lvh)\b/.test(v)) orig[n] = [v, r.style.getPropertyPriority(n)] }
+    origDecl.set(r, orig)
+  }
+  if (!orig) return
+  for (const n of Object.keys(orig)) { const [v, pr] = orig[n]; r.style.setProperty(n, scaleViewportUnits(v, s), pr) }
+}
 function walk(rules, s) {
   for (const r of rules) {
+    if (r.style && r.selectorText !== undefined) fixDeclarations(r, s)
     if (typeof CSSMediaRule !== 'undefined' && r instanceof CSSMediaRule) {
       if (!origMedia.has(r)) origMedia.set(r, r.media.mediaText)
       const next = scaleMediaText(origMedia.get(r), s)

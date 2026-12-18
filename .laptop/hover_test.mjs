@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import { OUT_ROOT } from './measure.mjs'
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d }
-const PORT = arg('port', '5240'), MOCK = arg('mock-port', '3001'), WORKERS = +arg('workers', '3'), VP = arg('vp', '1366x768')
+const PORT = arg('port', '5240'), MOCK = arg('mock-port', '3001'), WORKERS = +arg('workers', '3'), VP = arg('vp', '1366x768'), DPR = +arg('dpr', '1'), SCALE = arg('scale', 'larger')   // --scale compact --dpr 1.5: the display-size rule on a high-DPI laptop
 const EXTRA_ON = process.argv.includes('--extra'), pageFilter = arg('pages', null)?.split(',')
 const FLAG_KEY = 'nav.newLayout.00000000-0000-4000-8000-0000000000a1'
 const CLOCK = new Date('2026-12-12T10:00:00+05:30')
@@ -105,7 +105,8 @@ async function testPage(page, id, rec) {
     if (!info) continue
     await pause(120)
     const r = await page.evaluate(i => { const t = window.__ht.targets()[i]; const b = t.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height } }, i)
-    const vw = 1366, vh = 768
+    const Z = await page.evaluate(() => +document.documentElement.getAttribute('data-dscale') || 1)
+    const [vw, vh] = await page.evaluate(() => [innerWidth, innerHeight])   // page (scaled) coordinates; the mouse needs screen px = page px x Z
     const x0 = Math.max(r.x, 0), x1 = Math.min(r.x + r.w, vw), y0 = Math.max(r.y, 60), y1 = Math.min(r.y + r.h, vh)
     if (x1 - x0 < 40 || y1 - y0 < 30) { rec.push({ page: id, ...info, skipped: 'offscreen' }); continue }
     const before = await page.evaluate(() => { const h = window.__ht; return { ...h.snap(), f: h.floats().size, txt: document.body.innerText.length } })
@@ -115,7 +116,7 @@ async function testPage(page, id, rec) {
     const pos = kids.filter(([x, y]) => x > 0 && x < vw && y > 60 && y < vh); for (const fx of [0.08, 0.3, 0.5, 0.7, 0.92]) for (const fy of [0.35, 0.7]) pos.push([x0 + (x1 - x0) * fx, y0 + (y1 - y0) * fy])
     let maxDev = 0, tip = false, inflow = false, tipInside = true, devAt = null, tipSize = []
     for (const [x, y] of pos) {
-      await page.mouse.move(x, y, { steps: 3 }); await pause(90)
+      await page.mouse.move(x * Z, y * Z, { steps: 3 }); await pause(90)
       const d = await page.evaluate(([i, bef]) => {
         const h = window.__ht, s = h.snap()
         let dev = Math.abs(s.scroll - bef.scroll); s.cards.forEach((c, k) => { dev = Math.max(dev, Math.abs(c - (bef.cards[k] ?? c))) }); if (s.cards.length !== bef.cards.length) dev = 999
@@ -137,11 +138,11 @@ async function testPage(page, id, rec) {
   }
 }
 
-const OUT = `${OUT_ROOT}/hover_test${EXTRA_ON ? '_extra' : ''}.json`
+const OUT = `${OUT_ROOT}/hover_test${EXTRA_ON ? '_extra' : ''}${DPR !== 1 || SCALE !== 'larger' ? `_dpr${DPR}_${SCALE}` : ''}.json`
 const results = []
 const [W, H] = VP.split('x').map(Number)
 async function runGroups(browser, groups, log) {
-  const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, reducedMotion: 'reduce' })
+  const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR, reducedMotion: 'reduce' })
   let curRoute = ''
   await ctx.route(/supabase\.co/, r => r.abort())
   await ctx.route(/\/api\/product-cost(\?|$)/, async r => { try { const q = r.request(); const x = await fetch(`http://127.0.0.1:${MOCK}/api/product-cost`, { method: 'POST', body: q.postData() || '{}', headers: { 'content-type': 'application/json' } }); r.fulfill({ status: x.status, body: await x.text(), contentType: 'application/json' }) } catch { r.abort() } })
@@ -149,7 +150,7 @@ async function runGroups(browser, groups, log) {
     if (!curRoute.startsWith('inventory')) return r.fallback()
     r.fulfill({ status: 200, body: JSON.stringify({ rows: [] }), contentType: 'application/json' })
   })
-  await ctx.addInitScript(([k]) => { localStorage.setItem(k, '1'); localStorage.setItem('nav.sidebar', JSON.stringify({ w: 240, collapsed: false })) }, [FLAG_KEY])
+  await ctx.addInitScript(([k, sc]) => { localStorage.setItem(k, '1'); localStorage.setItem('nav.sidebar', JSON.stringify({ w: 240, collapsed: false })); localStorage.setItem('nav.displaySize.00000000-0000-4000-8000-0000000000a1', sc) }, [FLAG_KEY, SCALE])
   const page = await ctx.newPage()
   await page.clock.install({ time: CLOCK })
   for (const g of groups) {

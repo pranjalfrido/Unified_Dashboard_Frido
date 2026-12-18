@@ -13,6 +13,7 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
 const SET = process.argv[2]
 if (!/^[a-z0-9_]+$/.test(SET)) { console.error('first argument must be before or after'); process.exit(1) }
 const PORT = arg('port', '5240'), MOCK = arg('mock-port', '3001'), WORKERS = +arg('workers', '4'), ONLY = arg('only', 'all')
+const DPR = +arg('dpr', '1'), SCALE = arg('scale', 'larger')   // --scale compact turns the display-size rule on (default keeps the old unscaled look); --dpr 1.5 emulates a high-DPI laptop
 const OUT = `${OUT_ROOT}/${SET}`; fs.mkdirSync(OUT, { recursive: true })
 const FLAG_KEY = 'nav.newLayout.00000000-0000-4000-8000-0000000000a1'
 const CLOCK = new Date('2026-12-12T10:00:00+05:30')
@@ -52,7 +53,7 @@ const LAPTOP = ['1280x720', '1366x768', '1440x900', '1920x1080']
 const SMALL = [['phone', '390x844'], ['phone', '360x780'], ['tablet', '768x1024']]
 let variants = []
 const vpArg = arg('vps', null)
-if (ONLY !== 'small') for (const v of LAPTOP) if (!vpArg || vpArg.split(',').includes(v)) variants.push({ kind: 'laptop', size: v, flag: true, tag: v })
+if (ONLY !== 'small') for (const v of (vpArg ? vpArg.split(',').filter(x => /^\d+x\d+$/.test(x) && +x.split('x')[0] >= 1024) : LAPTOP)) variants.push({ kind: 'laptop', size: v, flag: true, tag: v })
 if (ONLY !== 'laptop') for (const [k, v] of SMALL) for (const flag of [false, true]) if (!vpArg || vpArg.split(',').includes(v)) variants.push({ kind: 'small', size: v, flag, tag: `${k}_${v}${flag ? '_flag' : ''}` })
 const EXTRA_ON = process.argv.includes('--extra')
 const pageFilter = arg('pages', null)?.split(',')
@@ -92,7 +93,7 @@ function mockCogs(body) {
 async function runVariant(browser, v, log) {
   const [W, H] = v.size.split('x').map(Number)
   const small = v.kind === 'small'
-  const ctx = await browser.newContext({ viewport: { width: W, height: H }, isMobile: small, hasTouch: small, deviceScaleFactor: 1, reducedMotion: 'reduce', acceptDownloads: false })
+  const ctx = await browser.newContext({ viewport: { width: W, height: H }, isMobile: small, hasTouch: small, deviceScaleFactor: small ? 1 : DPR, reducedMotion: 'reduce', acceptDownloads: false })
   let curRoute = ''
   await ctx.route(/supabase\.co/, r => r.abort())
   await ctx.route(/\/api\/product-cost(\?|$)/, async r => {
@@ -103,10 +104,11 @@ async function runVariant(browser, v, log) {
     let b = {}; try { b = JSON.parse(r.request().postData() || '{}') } catch { /* empty */ }
     r.fulfill({ status: 200, body: JSON.stringify(mockCogs(b)), contentType: 'application/json' })
   })
-  await ctx.addInitScript(([k, on]) => {
+  await ctx.addInitScript(([k, on, sc]) => {
     if (on) localStorage.setItem(k, '1'); else localStorage.removeItem(k)
     localStorage.setItem('nav.sidebar', JSON.stringify({ w: 240, collapsed: false }))
-  }, [FLAG_KEY, v.flag])
+    localStorage.setItem('nav.displaySize.00000000-0000-4000-8000-0000000000a1', sc)
+  }, [FLAG_KEY, v.flag, SCALE])
   const page = await ctx.newPage()
   const errs = []; page.on('pageerror', e => errs.push(String(e.message).slice(0, 160)))
   await page.clock.install({ time: CLOCK })
@@ -132,7 +134,8 @@ async function runVariant(browser, v, log) {
           try { m.bars = await page.evaluate(barsInPage); m.scan = await page.evaluate(scanInPage, PALETTE) } catch (e) { m.scanError = String(e.message).slice(0, 120) }
           fs.writeFileSync(base + '.json', JSON.stringify(m, null, 1))
           fs.writeFileSync(base + '.txt', await pageText(page))
-          const full = Math.min(16000, Math.max(H, Math.ceil(m.root.top + m.root.scrollHeight)))
+          const zz = await page.evaluate(() => +document.documentElement.getAttribute('data-dscale') || 1)
+          const full = Math.min(16000, Math.max(H, Math.ceil((m.root.top + m.root.scrollHeight) * zz)))
           await page.setViewportSize({ width: W, height: full }); await pause(1500)
           await page.screenshot({ path: base + '.png' })
           await page.setViewportSize({ width: W, height: H }); await pause(500)
