@@ -20811,7 +20811,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const [csRange, setCsRange] = useState(() => {
     const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     const y = new Date(); y.setDate(y.getDate() - 1)
-    return { start: iso(y), end: iso(y) }
+    const mtd = new Date(y.getFullYear(), y.getMonth(), 1)
+    return { start: iso(mtd), end: iso(y) }
   })
   const [csRefresh, setCsRefresh] = useState(0)
   // Export list + download function registered by the Customer Support page for the top bar's Export menu.
