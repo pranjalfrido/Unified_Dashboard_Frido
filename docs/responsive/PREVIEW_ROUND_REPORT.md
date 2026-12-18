@@ -256,3 +256,31 @@ Local commits on `revamp/desktop`. Cached data only (no BigQuery, no Supabase), 
 - `npx vitest run` 59 files / 617 tests pass (new test for `evenFill`); `npm run build` ok; ESLint clean on touched files except the older `InventoryPage.jsx` findings (5 errors, same as HEAD).
 - Crops: `docs/responsive/preview_round_crops/t2_*` (before left, after right).
 - NavAI: layout only; the Sales & allocation "What stands out" can now show up to six points (the new spare rules): nothing in the connector copies this text.
+
+
+## T1 Overview, Sales, P&L
+
+Local commits on `revamp/desktop`. Cached data only (no BigQuery), no `api/*` change, phone/tablet code untouched (desktop-only components / `.app-shell.nl` CSS). Captures: before = previous round `a4` set (copied to `laptop/t1base`), after = `laptop/t1fin` (1366 all Sales/P&L channel tabs + Overview; 1280/1440/1920 for Overview, Sales overall, D2C, Offline, Myntra, P&L overall, Amazon, D2C).
+
+| Item | Status |
+|---|---|
+| B1 hover heights (Overview, Sales overall, D2C, P&L overall) | `.laptop/hover_test.mjs`: 8 charts, all equal (0.0 px), all floating tooltips, none outside viewport |
+| B2 Ad spend and customers: 4 KPIs per card | Marketing: Ad spend, ROAS, CAC, new **Ad spend % of sales**. Customers: Customers, New customers, Repeat rate, **LTV : CAC** (moved up from the second row; target text now in the tile tooltip). Cards equal height (406 px at 1366, was 387/361) |
+| C1 hover tooltip | verified (see B1; Sales channel tabs in the earlier A1 table, unchanged) |
+| C2 Sales headline <= 500 | 484.5 at 1366 on Overall and every channel tab; Offline at 1280 was 507 (pace box wrapped to 3 lines) now one comparison line |
+| C3 Products and categories | Category mix + Best sellers: inner scroll (max 456 px body, sticky table head), both 538 px (was 798) on Overall and every channel; Detail table cap 480 px (card 546, was 608 at 1440) |
+| C4 D2C sub-channel vs previous | filled from the previous period's `subChannelMap.rev` (already in the fast Sales payload; `chSummary(prev).subRev`). Rows with no previous revenue keep "—". New figures: MyFrido +12.0%, Mobility +50.2% on the test data |
+| C5 FO/PI/CO badges | verified gone on Myntra (and all channel tabs, dot only) |
+| C6 Offline | headline 484.5 at 1366; 1280 fixed (see C2); tall cards: only Products/Detail (capped) |
+| D1 cost-sheet alert | unchanged logic; renders as the small amber line inside the headline |
+| D2 P&L headline <= 500 | 1366: Overall 545 -> 497, channel tabs 532 -> 484 (D2C/Amazon/Flipkart/Blinkit/Instamart/Zepto), 508 -> 460 (CRED/Firstcry/Myntra), 490 -> 442 (EBO/Offline). Cause: chart 156 px below 1440 (was 200), tile bottom padding 10 -> 6. The amber alert line (preview environment only) is included in these numbers. 1440+ unchanged (about 565-575) |
+| D3 "Where each rupee goes" label boxes | root cause: Sales `.sv2 .sb` (100x6 grey bar rule) leaked onto the P&L `.sb` caption; now flex centred, full column width |
+| D4 Product P&L table | bars removed (strip + legend + `stripOf`); Category 120 px, Product flexible (min 170, ellipsis + title), numeric columns fixed and right-aligned (Gross 88, Net 76, Returns 80, COGS 64, GM/S&D/CM1/Ads 52, ROAS 64, CM2 60, Flags 84); fits 1366 (table 1014 vs 1038 px), at 1280 it scrolls sideways inside the card with Category + Product frozen. Header now sticky (an inline `position:relative` in the shared `Th` used to win). Card capped: body 340 px (card 532, was 672). "Gross ▾ ▼" double arrow now "Gross ▼". Only on channel tabs: P&L Overall has no product table (it shows the 11-channel comparison, capped to 372 px body, card 558 vs 732) |
+| A7 What stands out | none of Overview, Sales, P&L has a "What stands out" card (Overview = Needs attention, P&L = Margin watchlist), so no point added |
+
+### Numbers (1366, before vs after text tokens)
+Only differences: Overview `3x` (LTV : CAC "target >= 3x" subtitle, now in the tooltip), new `19.2%` and `0.5` (Ad spend % of sales and its change in points; 19.2% = ad spend 3.48 Cr / ex-GST sales of the channels that run ads, = 1 / ROAS 5.20); Overview ROAS tile subtitle "ex-GST sales / spend" removed (text, in tooltip + info); every P&L channel tab lost the strip legend (`2`, `Rs100`); the three D2C pages gained `12.0%` and `50.2%` (C4). Ad spend % of sales previous period = prev ad spend / prev ex-GST sales of the same channels (Ads page rule, CRED excluded because the payload has no previous CRED spend). LTV:CAC uses the Customer page field `kpis.ltvCac` as before.
+
+### Verification
+Gutters 24 (32 at 1920), no page overflow, bottom-empty <= 16 (Sales) / <= 8 (P&L, Overview). Phone 390/360 and tablet 768, flag off and on, for Overview, Sales overall, D2C and P&L overall vs `before`: 0 changed pixels except the known Overview tablet 2786. Theme scan clean (only the known map-tile green ramp), fonts Inter only. vitest 617 pass, build ok, ESLint clean on touched files. Crops: `preview_round_crops/t1_*.png` (top = before, bottom = after). Note: running `hover_test.mjs --pages` overwrites the shared `hover_test.json` with the subset.
+NavAI: layout plus one derived figure (Ad spend % of sales = 1 / ROAS), nothing to update beyond that.
