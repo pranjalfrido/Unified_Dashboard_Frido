@@ -69,3 +69,28 @@ Not done / notes
 - Display size is shown to admins only (the new layout itself is admin-only).
 - `getClientRects` returns an array (not a DOMRectList) while the scale is on; `elementFromPoint` is not scaled (not used by the app).
 - NavAI: no endpoint, metric or number logic changed, nothing for the connector.
+
+## Agent T1 (A4 one toggle, A6 theme)
+
+Commit 135587bf. One component: `src/shell/Seg.jsx` (+ `segCss.js`), the exact Sales / P&L look (grey #f1f4f2 track, white raised selected segment, 12 px / 600). Selected state also has dot + count variants (Inventory status chips).
+
+Tick list (new layout >= 1024 px only; phone / tablet keep their own toggles):
+- [x] Sales / P&L / Ads `Seg` (sales/desktop/ui.jsx) delegates to the shared one (look unchanged). Ads Campaign / Product filter pills (single-select with counts) now use it.
+- [x] Overview: Gross/Net (Channels), Revenue/Growth (Top states), Daily/Weekly/Monthly (Sales trend), Shipment flow; Sales EntityTable Gross/Net.
+- [x] Inventory (ivKit Seg): Health status chips (All / Out of stock / Critical / Low / Sufficient / Excess ... with dots + counts), RTD level, Avg sale window, Slow and dead / cost detail views, Sales & allocation toggles, Inward, History views, Warehouse switch.
+- [x] Customer: Intelligence / Support title switch, every chart toggle (intelKit), Support toggles, TTR measure, Detailed KPI period.
+- [x] Logistics Performance (TAT / reverse toggles), Logistics Cost (Zone / Leg, 3M / 6M / 12M / All), Courier allocation (Forward / Reverse, COD / Prepaid, severity, list, group, problem).
+- [x] Product cost (pcDesk, Packaging): view toggles and the quick-filter chips with counts; gated by `isDesktopNL()` so tablet is unchanged.
+- [x] P&L Overall "Where the profit comes from" Profit / Size.
+- [x] Multi-select chips: the only multi-select chips (P&L Product table pills, Watch rules) keep the solid green selected state; they were not converted because they mix with a "vs last period" dropdown.
+- [x] A6: theme scan of all 73 pages (main + extra) at 1366: Logistics Cost has no off-palette bar or line (all greens of the series palette). Remaining non-palette marks are semantic only: red / amber good-bad dots and growth bars (Sales Best sellers / Category), missed-calls and OOS red, breakeven amber, Sales state ramp (left as asked), and the grey dashed previous-period lines (Overview, Sales, P&L, Ads headline). Decision for Suraj: say if the dashed grey previous-period line should become a palette green too.
+
+Checks:
+- Numbers (before = r2 sets, after = this round): 0 differences on 32 pages at 1280 (DPR 1.5) / 1366 / 1920 except the frozen-clock minute (01 -> 00) and the synthetic mock Product cost overall tiles (mock server answers, not related).
+- Phone / tablet pixel diff on 19 pages x 6 captures (114): 109 identical, 5 differ by 750-1,330 px of 1 px text shifts (Customer Intel overview phone 390, Cost 3PL phone 360 flag off/on, P&L overall tablet, Sales phone 360 flag-on). Reproducible on re-capture, so not noise; none of my changed files is rendered below 1024 px (checked every importer), the diffs sit in headers / card text, so they most likely come from the concurrent T2 commits (Notes / Filters drawer, shared CSS) that landed after the r2_small baseline. Not confirmed; T2 should re-diff.
+- Hover height test (12 pages, 22 charts): 22 equal, 0 unequal, 0 tooltips outside viewport.
+- npm test 631 passed, npm run build ok, ESLint: no new problem on any touched file (error count equal to HEAD).
+- Crops: `preview_round2_crops/inv_status_chips.png`, `cost_zoneleg_range.png`, `cust_toggles.png`.
+
+Not done: P&L Product table pills and the P&L watch chips are still the green-fill chip style (mixed with a dropdown); legacy (old layout) Inventory History / Inward keep their dark-theme `inventory/Seg.jsx` (old layout, outside scope). Captures at 1536 not repeated.
+NavAI: no endpoint, metric or number logic changed, nothing for the connector.
