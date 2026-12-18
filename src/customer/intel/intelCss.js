@@ -140,7 +140,7 @@ export const XU_CSS = `
 @media (min-width:1280px) and (max-width:1439px){.xu-g3>.xu-card:last-child:nth-child(odd){grid-column:1/-1}}
 /* laptop polish self-review: Customer headline cards <= 560 px at 1366 (sparkline beside the number, tighter groups and chart) */
 @media (min-width:1280px){.xu-hero>div:first-child{position:relative}.xu-hero .xu-spk{position:absolute;right:0;top:22px;margin:0;min-height:0;flex-direction:column;align-items:flex-end;gap:2px}.xu-hero .xu-spk svg{width:220px;height:42px}.xu-hero .xu-spk span{padding-bottom:0}}
-@media (min-width:1024px) and (max-width:1439px){.xu-hero ~ .xu-chart{height:180px!important}.xu-hero ~ .xu-gdiv{margin:10px 0 6px}.xu-hero ~ .xu-krow{gap:0}.xu-hero ~ .xu-chartbar{margin:8px 0 2px}}
+@media (min-width:1024px) and (max-width:1439px){.xu-hero ~ .xu-chart{height:180px!important}.xu-hero ~ .xu-grp ~ .xu-grp ~ .xu-chart{height:148px!important}.xu-hero ~ .xu-gdiv{margin:10px 0 6px}.xu-hero ~ .xu-krow{gap:0}.xu-hero ~ .xu-chartbar{margin:8px 0 2px}}
 /* sweep: from 1340 px the chart legend shares the caption row (saves a row on the headline card) */
 @media (min-width:1340px){.xu-hero ~ .xu-chartbar + .xu-leg{margin:-32px 197px 0 auto;height:32px;width:max-content;max-width:calc(100% - 760px);align-items:center;justify-content:flex-end;flex-wrap:nowrap;pointer-events:none;position:relative}}
 /* fix l: a chart bar with two switches (Spend and discounts) keeps its legend on its own row, under the switches */
