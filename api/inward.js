@@ -12,7 +12,9 @@
 //       SKU's/vendor's/sub-category's last 10 distinct GRN days (full history, not range-bound);
 //       or { mode: 'dq_export', kind: 'sku'|'vendor', start, end } — admins only — every raw GRN
 //       line (not aggregated) for SKUs/vendors unresolved in that date range, for the Data quality
-//       panel's export.
+//       panel's export;
+//       or { mode: 'incoming' } — Inventory → Incoming: every open purchase-order line (no date
+//       range), rules in api/_inward_core.js (INCOMING_SQL). Same access as Inward.
 // One BigQuery round (GRN lines, sales, SKU master, SKU mapping [+ data quality for admins]) per
 // date range, cached 15 min; filters are applied in JS on the cached rows, so changing a filter
 // never re-queries BigQuery. The page's own GRN-level COGS tiering was found unreliable and was
@@ -25,6 +27,7 @@ import {
   INWARD_PERMISSION, GRN_SQL, DQ_SQL, DQ_UNMAPPED_SKU_DETAIL_SQL, DQ_UNMAPPED_VENDOR_DETAIL_SQL, SALES_SQL,
   SKU_GRN_SQL, VENDOR_GRN_SQL, SUBCAT_GRN_SQL, MASTER_SQL, SKUMAP_SQL, FIRST_SKU_SQL, LAST_SKU_SQL, VENDOR_MASTER_SQL, EXCLUDED_PKG_SQL,
   periods, isIsoDate, normaliseFilters, nonSaleChannels, buildInwardPayload, buildLastGrnDays, buildVendorSkusSupplied, GRN_FLOOR,
+  INCOMING_SQL, INCOMING_UNRESOLVED_SQL, INCOMING_ASOF_SQL, buildIncomingPayload,
 } from './_inward_core.js'
 
 const DATA_TTL_MS = 15 * 60 * 1000
@@ -170,6 +173,30 @@ async function lastGrnDays(body, timer) {
   return { ok: true, data: out }
 }
 
+// Inventory → Incoming: open PO lines. One BigQuery round (3 small queries in parallel), cached
+// 15 min per warm instance; all filtering happens in the browser.
+let incomingCache = null
+let incomingInflight = null
+async function loadIncoming(timer) {
+  if (incomingCache && incomingCache.exp > Date.now()) { timer.markCacheHit('incoming'); return incomingCache.v }
+  if (incomingInflight) return incomingInflight
+  timer.markCacheMiss('incoming')
+  incomingInflight = (async () => {
+    const bq = getBQ()
+    const [rows, unresolved, asof] = await Promise.all([
+      q(bq, timer, 'incoming', INCOMING_SQL),
+      q(bq, timer, 'incoming_unresolved', INCOMING_UNRESOLVED_SQL),
+      q(bq, timer, 'incoming_asof', INCOMING_ASOF_SQL),
+    ])
+    // "Today" in IST — the date the business reads "overdue" against.
+    const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)
+    const v = buildIncomingPayload({ rows, unresolved: unresolved?.[0], asOf: asof?.[0]?.asof, today })
+    incomingCache = { v, exp: Date.now() + DATA_TTL_MS }
+    return v
+  })()
+  try { return await incomingInflight } finally { incomingInflight = null }
+}
+
 // Full GRN-level export (every raw line, not aggregated) for admins: SKUs or vendors unresolved
 // in the given date range. Loaded lazily, only when an admin clicks the export — never part of
 // the normal page payload.
@@ -204,6 +231,11 @@ export default async function inwardHandler(req, res) {
       const r = await lastGrnDays(body, timer)
       timer.finish(res)
       return r.ok ? res.json(r.data) : res.status(r.status).json({ error: r.error })
+    }
+    if (body.mode === 'incoming') {
+      const data = await loadIncoming(timer)
+      timer.finish(res)
+      return res.json(data)
     }
     if (body.mode === 'dq_export') {
       if (!auth.isAdmin) { timer.finish(res); return res.status(403).json({ error: 'Admins only.' }) }

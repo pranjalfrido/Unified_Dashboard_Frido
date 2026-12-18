@@ -691,3 +691,185 @@ export function buildVendorSkusSupplied({ grnRows, start, end }) {
   }
   return [...bySku.values()].map(x => ({ ...x, units: round(x.units) })).sort((a, b) => b.units - a.units)
 }
+
+// ── Incoming (open purchase orders) ───────────────────────────────────────────────────
+// Inventory → Incoming: what is still due from vendors on open POs. Source: production.
+// Unicommerce_Purchase_Orders (full snapshot, one row per PO line) + unicommerce_grn_refined for
+// what has actually arrived. Rules, checked against the data in Dec 2026:
+//   • One vendor order is entered many times under the same PO code — once per destination
+//     facility (full qty each), as -RTD/_RTD (the same order restated in pieces), with a leading or
+//     trailing ".", and as -1 … -99 copies (mostly single cartons received against the parent).
+//     All copies are one ORDER LINE: base PO (code with those stripped) + resolved SKU. Summing
+//     copies would multiply the order.
+//   • Ordered = the largest order qty on any copy (never the sum). Received = GRN units for that
+//     base PO + SKU from unicommerce_grn_refined (pack-converted, "WRONG" invoices dropped) — not
+//     the PO rows' own received qty, which double counts mirror copies.
+//   • Carton SKUs (…_RAW_PO<n>, n pieces per carton): PO quantities on these are entered
+//     inconsistently (sometimes cartons, sometimes pieces, sometimes qty and price swapped). Pieces
+//     ordered are used only when two sources agree: the line's piece-level copy (-RTD or a plain-SKU
+//     copy) is within ±10% of cartons × n on the parent carton copy (true for ~82% of lines that have
+//     both). Otherwise ordered / pending are not shown — the line is listed by status and date only.
+//   • Open = at least one APPROVED copy with pending qty. Same exclusions as Inward: Internal
+//     vendors, the Vadgaon traceability facility, PKG SKUs, SKUs not in the SKU master.
+const TBL_PO = '`frido-429506.production.Unicommerce_Purchase_Orders`'
+const BASE_PO = col => `REGEXP_REPLACE(REGEXP_REPLACE(TRIM(${col}), r'^\\.+|\\.+$', ''), r'([-_]RTD)?(-[0-9]{1,2})?$', '')`
+const FINAL_SKU = col => `TRIM(REGEXP_REPLACE(REGEXP_REPLACE(${col}, r'[-_]RAW[-_]?PO[-_]?[0-9]+$', ''), r'[-_]RAW$', ''))`
+const INCOMING_LOOKUP_CTES = `
+skumap AS (
+  SELECT TRIM(productid) AS productid, ANY_VALUE(TRIM(masterskucode)) AS masterskucode
+  FROM ${TBL.skuMap}
+  WHERE masterskucode IS NOT NULL AND LOWER(TRIM(masterskucode)) NOT IN ('', 'not found')
+  GROUP BY 1
+),
+master AS (
+  SELECT TRIM(Product_Code) AS product_code,
+    ANY_VALUE(TRIM(Category_Name)) AS category, ANY_VALUE(TRIM(Sub_category)) AS sub_category, ANY_VALUE(TRIM(Name)) AS name
+  FROM ${TBL.master}
+  WHERE Product_Code IS NOT NULL AND TRIM(Product_Code) != ''
+  GROUP BY 1
+),
+vmap AS (
+  SELECT vendor_name, ANY_VALUE(unified_vendor_name) AS unified_vendor_name, ANY_VALUE(vendor_type) AS vendor_type
+  FROM ${TBL.vendor}
+  GROUP BY 1
+),
+po AS (
+  SELECT ${BASE_PO('p.POCode')} AS base_po, ${FINAL_SKU('p.ItemSkuCode')} AS final_sku,
+    REGEXP_CONTAINS(p.ItemSkuCode, r'[-_]PO[-_]?[0-9]+$') AS is_carton,
+    COALESCE(SAFE_CAST(REGEXP_EXTRACT(p.ItemSkuCode, r'[-_]PO[-_]?([0-9]+)$') AS INT64), 1) AS pack,
+    REGEXP_CONTAINS(TRIM(p.POCode), r'-[0-9]{1,2}$') AS is_suffix_copy,
+    p.POCode AS po_code, p.Facility AS facility, p.PurchaseOrderStatus AS st,
+    p.OrderQuantity AS order_qty, p.PendingQuantity AS pending_qty,
+    SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(p.DeliveryDate, 1, 10)) AS eta,
+    SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(p.Created, 1, 10)) AS created,
+    COALESCE(v.unified_vendor_name, p.VendorName) AS vendor,
+    COALESCE(v.vendor_type, '${UNMAPPED_SOURCE}') AS source_type
+  FROM ${TBL_PO} p
+  LEFT JOIN vmap v ON v.vendor_name = p.VendorName
+  WHERE p.PurchaseOrderStatus IN ('APPROVED', 'COMPLETE')
+    AND SUBSTR(p.Created, 1, 10) >= '${GRN_FLOOR}'
+    AND p.Facility != 'myfrido-Vadgaon_Traceability'
+    AND NOT REGEXP_CONTAINS(UPPER(p.ItemSkuCode), r'PKG')
+    AND COALESCE(v.vendor_type, '${UNMAPPED_SOURCE}') != 'Internal'
+),
+pr AS (
+  SELECT po.*, m.product_code AS sku, m.name, m.category, m.sub_category,
+    (po.st = 'APPROVED' AND po.pending_qty > 0) AS is_open
+  FROM po
+  LEFT JOIN skumap s ON s.productid = po.final_sku
+  LEFT JOIN master m ON m.product_code = s.masterskucode
+)`
+
+// One row per open order line (base PO + SKU).
+export const INCOMING_SQL = `
+WITH ${INCOMING_LOOKUP_CTES},
+line AS (
+  SELECT base_po, sku,
+    ANY_VALUE(name) AS name, ANY_VALUE(category) AS category, ANY_VALUE(sub_category) AS sub_category,
+    ARRAY_AGG(vendor ORDER BY created DESC LIMIT 1)[OFFSET(0)] AS vendor,
+    ARRAY_AGG(source_type ORDER BY created DESC LIMIT 1)[OFFSET(0)] AS source_type,
+    LOGICAL_OR(is_carton) AS carton,
+    MAX(IF(NOT is_carton, order_qty, NULL)) AS ordered_plain,
+    MAX(IF(is_carton AND NOT is_suffix_copy, order_qty * pack, NULL)) AS ordered_cartons,
+    MIN(created) AS raised,
+    MAX(IF(is_open, eta, NULL)) AS eta,
+    ARRAY_AGG(IF(is_open, facility, NULL) IGNORE NULLS ORDER BY created DESC LIMIT 1)[SAFE_OFFSET(0)] AS facility,
+    COUNT(*) AS copies,
+    COUNTIF(is_open) AS open_copies
+  FROM pr
+  WHERE sku IS NOT NULL
+  GROUP BY base_po, sku
+  HAVING open_copies > 0
+),
+grn AS (
+  SELECT ${BASE_PO('g.POCode')} AS base_po, m.product_code AS sku,
+    SUM(SAFE_CAST(g.QuantityReceived AS FLOAT64)
+        * COALESCE(SAFE_CAST(REGEXP_EXTRACT(g.ItemSkuCode, r'[-_]RAW[-_]?PO[-_]?([0-9]+)$') AS INT64), 1)) AS received,
+    MAX(SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(g.GRNDate, 1, 10))) AS last_grn,
+    COUNT(DISTINCT g.GRNCode) AS grns
+  FROM ${TBL.grn} g
+  JOIN skumap s ON s.productid = ${FINAL_SKU('g.ItemSkuCode')}
+  JOIN master m ON m.product_code = s.masterskucode
+  WHERE SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(g.GRNDate, 1, 10)) >= DATE '${GRN_FLOOR}'
+    AND NOT REGEXP_CONTAINS(UPPER(IFNULL(CAST(g.GRNInvoiceNo AS STRING), '')), r'WRONG')
+  GROUP BY 1, 2
+)
+SELECT l.base_po AS po, l.sku AS s, l.name AS n, l.category AS c, l.sub_category AS sc,
+  l.vendor AS v, l.source_type AS t, l.facility AS f, l.carton AS ct,
+  l.ordered_plain AS op, l.ordered_cartons AS oc_pcs, IFNULL(g.received, 0) AS r, g.grns AS gn,
+  CAST(l.raised AS STRING) AS rd, CAST(l.eta AS STRING) AS eta, CAST(g.last_grn AS STRING) AS lg,
+  l.copies AS cp, l.open_copies AS oc
+FROM line l
+LEFT JOIN grn g USING (base_po, sku)`
+
+// Open lines left out because the SKU isn't in the SKU master (raw material, unmapped codes).
+export const INCOMING_UNRESOLVED_SQL = `
+WITH ${INCOMING_LOOKUP_CTES}
+SELECT COUNT(DISTINCT CONCAT(base_po, '|', final_sku)) AS lines, COUNT(DISTINCT base_po) AS pos
+FROM pr WHERE sku IS NULL AND is_open`
+
+export const INCOMING_ASOF_SQL = `SELECT CAST(MAX(last_refreshed_at) AS STRING) AS asof FROM ${TBL_PO}`
+
+// Status of one order line on `today` (YYYY-MM-DD). Order matters: a plain line already received in
+// full is 'full' whatever its date says (the PO just wasn't closed in Unicommerce).
+export const INCOMING_STATUSES = [
+  { id: 'due30', label: 'Due in 30 days' },
+  { id: 'later', label: 'Due later' },
+  { id: 'arriving', label: 'Overdue, still arriving' },
+  { id: 'stale', label: 'Overdue, no GRN 30d+' },
+  { id: 'noeta', label: 'No expected date' },
+  { id: 'full', label: 'Received in full, PO open' },
+]
+export const ACTIVE_GRN_DAYS = 30
+export function incomingStatus({ carton, pending, eta, lastGrn }, today) {
+  if (!carton && pending === 0) return 'full'
+  if (!eta) return 'noeta'
+  if (eta >= today) return dayDiff(today, eta) <= 30 ? 'due30' : 'later'
+  return lastGrn && dayDiff(lastGrn, today) <= ACTIVE_GRN_DAYS ? 'arriving' : 'stale'
+}
+
+// 'pieces' = plain SKU (units as entered); 'confirmed' = carton SKU whose piece-level copy matches
+// cartons × pack within ±10%; 'unclear' = carton SKU without that agreement.
+export const UNIT_MATCH_TOL = 0.1
+export function incomingUnit(r) {
+  if (!r.ct) return 'pieces'
+  const plain = Number(r.op), cartons = Number(r.oc_pcs)
+  if (plain > 0 && cartons > 0 && Math.abs(plain - cartons) <= UNIT_MATCH_TOL * cartons) return 'confirmed'
+  return 'unclear'
+}
+
+export const INCOMING_LINE_COLS = ['po', 'sku', 'vendor', 'sourceType', 'facility', 'unit', 'ordered', 'received', 'pending',
+  'grns', 'raised', 'eta', 'lastGrn', 'copies', 'openCopies', 'overdueDays', 'status']
+export function decodeIncomingLines(payload) {
+  const cols = payload?.lineCols || []
+  return (payload?.lines || []).map(a => Object.fromEntries(cols.map((c, i) => [c, a[i]])))
+}
+
+// SKU name / category / sub-category go once in `skus` (not on every line) to keep the response
+// well under Vercel's 4.5 MB body limit.
+export function buildIncomingPayload({ rows, unresolved, asOf, today }) {
+  const skus = {}
+  const lines = (rows || []).map(r => {
+    if (!skus[r.s]) skus[r.s] = { name: cleanLabel(r.n) || r.s, category: cleanLabel(r.c) || 'Uncategorized', subCategory: cleanLabel(r.sc) || 'Uncategorized' }
+    const unit = incomingUnit(r)
+    const carton = unit === 'unclear'
+    const ordered = carton ? null : Number(r.op) || 0
+    const received = Math.round(Number(r.r) || 0)
+    const pending = carton ? null : Math.max(ordered - received, 0)
+    const eta = r.eta || null, lastGrn = r.lg || null
+    return {
+      po: r.po, sku: r.s,
+      vendor: r.v, sourceType: r.t, facility: r.f || null, unit, ordered, received, pending,
+      grns: Number(r.gn) || 0, raised: r.rd || null, eta, lastGrn, copies: Number(r.cp) || 0, openCopies: Number(r.oc) || 0,
+      overdueDays: eta && eta < today ? dayDiff(eta, today) : 0,
+      status: incomingStatus({ carton, pending, eta, lastGrn }, today),
+    }
+  })
+  return {
+    asOf: asOf || null, today, statuses: INCOMING_STATUSES, activeGrnDays: ACTIVE_GRN_DAYS, skus,
+    // Columnar (one key list + value arrays) — ~half the bytes of an array of objects.
+    // The browser rebuilds objects with decodeIncomingLines().
+    lineCols: INCOMING_LINE_COLS, lines: lines.map(l => INCOMING_LINE_COLS.map(k => l[k])),
+    unresolved: { lines: Number(unresolved?.lines) || 0, pos: Number(unresolved?.pos) || 0 },
+  }
+}

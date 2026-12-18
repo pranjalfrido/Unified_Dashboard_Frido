@@ -3467,6 +3467,7 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Chan
             ...(hasHealth ? [{ id: 'health', label: 'Health & Overview' }] : []),
             ...(hasSales ? [{ id: 'sales', label: 'Sales & Allocation' }] : []),
             ...(hasInward ? [{ id: 'inward', label: 'Inward' }] : []),
+            ...(hasInward ? [{ id: 'incoming', label: 'Incoming (open POs)' }] : []),
           ]
           const hasBothInv = subTabs.length > 1
           const defaultInvTab = hasHealth ? 'health' : hasSales ? 'sales' : 'inward'
@@ -4493,8 +4494,8 @@ function MobileInvFilterPanel({ invTab, setInvTab, inventoryDateControl, onClose
 
       {/* Scrollable filter list */}
       <div style={{ flex: 1, overflowY: 'auto', paddingRight: 10, borderTop: `1px solid ${PV.border}` }}>
-        {invTab === 'inward' ? (
-          <div style={{ padding: 24, fontSize: 13, color: PV.sub, textAlign: 'center' }}>No filters for Inward</div>
+        {invTab === 'inward' || invTab === 'incoming' ? (
+          <div style={{ padding: 24, fontSize: 13, color: PV.sub, textAlign: 'center' }}>No filters for {invTab === 'incoming' ? 'Incoming' : 'Inward'}</div>
         ) : currentSlicers.length === 0 ? (
           <div style={{ padding: 24, fontSize: 13, color: PV.sub, textAlign: 'center' }}>Loading…</div>
         ) : currentSlicers.map((slicer, si) => {
@@ -4571,7 +4572,7 @@ function MobileInvFilterPanel({ invTab, setInvTab, inventoryDateControl, onClose
       </div>
 
       {/* Footer */}
-      {invTab !== 'inward' && (
+      {invTab !== 'inward' && invTab !== 'incoming' && (
         <div style={{ display: 'flex', gap: 8, padding: '12px 14px', borderTop: `1px solid ${PV.border}`, flexShrink: 0 }}>
           <button onClick={handleClearAll} disabled={totalActive === 0}
             style={{ flex: 1, padding: '10px', borderRadius: 10, border: `1px solid ${PV.border}`, background: 'transparent', color: totalActive > 0 ? PV.ink : PV.sub, fontSize: 13, cursor: totalActive > 0 ? 'pointer' : 'default', fontFamily: 'inherit', opacity: totalActive > 0 ? 1 : 0.5 }}>
@@ -5049,7 +5050,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
   const [liveOpen, setLiveOpen] = useState(false)
   const liveCount = useLiveCount(isAdmin)
   const titles = { overview: 'Overview', sales: 'Sales Analytics', pnl: 'P&L Analytics', ads: 'Ads Analytics', intelligence: 'Intelligence', logistics: 'Performance Analytics', 'logistics-cost': 'Cost Analytics', 'courier-allocation': 'Courier Allocation', 'cn-received': 'CN Received', inventory: 'Inventory, Sales & Allocation', customer: 'Customer Intelligence', 'customer-support': 'Customer Support', documents: 'Documents', cogs: 'COGS Ledger', 'logistics-ledger': 'Logistics Bill Ledger', 'logistics-cn': 'Logistics Credit Notes', feedback: 'Feedback' }
-  const invTitles = { health: 'Inventory Health', sales: 'Sales & Allocation', inward: 'Inward' }
+  const invTitles = { health: 'Inventory Health', sales: 'Sales & Allocation', inward: 'Inward', incoming: 'Incoming' }
   const salesChannelLabel = TABS.find(t => t.id === salesActiveTab)?.label || 'Sales Analytics'
   const adsTitle = page === 'ads' ? (adsSelPlatform ? `${adsSelPlatform} Ads Analytics` : 'Overview') : null
   const pageTitle = page === 'inventory' ? (invTitles[invTab] || titles.inventory) : page === 'sales' ? salesChannelLabel : page === 'ads' ? adsTitle : titles[page]
@@ -5084,7 +5085,14 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       const hasHealth = !allowedTabs || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail')
       const hasSales = !allowedTabs || allowedTabs.includes('inventory:sales')
       const hasInward = hasInwardAccess(allowedTabs)
-      const subTabs = [hasHealth && { id: 'health', label: 'Inventory Health' }, hasSales && { id: 'sales', label: 'Sales & Allocation' }, hasInward && { id: 'inward', label: 'Inward' }].filter(Boolean)
+      const subTabs = [hasHealth && { id: 'health', label: 'Inventory Health' }, hasSales && { id: 'sales', label: 'Sales & Allocation' }, hasInward && { id: 'inward', label: 'Inward' }, hasInward && { id: 'incoming', label: 'Incoming' }].filter(Boolean)
+      if (invTab === 'incoming') {
+        // Inventory → Incoming (open POs): no date or filter (status + search are in the page body).
+        const ic = ctrl?.invIncoming
+        return H({ title: 'Inventory',
+          menu: { items: ctrl?.onRefresh ? [{ id: 'refresh', label: 'Refresh data', onSelect: ctrl.onRefresh }] : [], title: 'Inventory · Incoming', note: ic?.note || 'Open POs from Unicommerce · stock as on Inventory Health' },
+          subTabs: subTabs.length > 1 ? subTabs : null, activeSub: 'incoming', onSub: setInvTab })
+      }
       if (invTab === 'inward') {
         // Inventory → Inward: date pill (1st of month → today by default), filter icon opening the
         // Inward filter sheet (its chips live in the page body), no "⋯" exports (each table has Copy / CSV).
@@ -21678,7 +21686,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   useEffect(() => {
     const labels = { overview: 'Overview', sales: 'Sales', pnl: 'P&L', ads: 'Ads', logistics: 'Logistics', 'logistics-cost': 'Logistics cost', 'courier-allocation': 'Courier allocation', 'cn-received': 'CN received', inventory: 'Inventory', customer: 'Customer', 'customer-support': 'Customer support', documents: 'Documents', ask: 'NavAI', profile: 'Profile', cogs: 'COGS ledger', 'logistics-ledger': 'Logistics bill ledger', 'logistics-cn': 'Logistics credit notes', 'purchase-ledger': 'Purchase ledger', 'packaging-bom': 'Packaging BOM', feedback: 'Feedback' }
     const channel = page === 'sales' ? (TABS.find(t => t.id === activeTab)?.label || activeTab)
-      : page === 'pnl' ? pnlActiveTab : page === 'ads' ? (adsSelPlatform || 'All') : page === 'inventory' ? (invTab === 'sales' ? 'Sales & Allocation' : invTab === 'inward' ? 'Inward' : 'Inventory Health') : ''
+      : page === 'pnl' ? pnlActiveTab : page === 'ads' ? (adsSelPlatform || 'All') : page === 'inventory' ? (invTab === 'sales' ? 'Sales & Allocation' : invTab === 'inward' ? 'Inward' : invTab === 'incoming' ? 'Incoming' : 'Inventory Health') : ''
     const extra = {}
     for (const [k, v] of Object.entries(filters)) { if (k === 'start' || k === 'end') continue; if (Array.isArray(v) ? v.length : v) extra[k] = v }
     fbk.publishView({ page: labels[page] || page, path: location.pathname, channel, subChannel: filters.subChannel || (page === 'sales' && salesSub2 !== 'overall' ? salesSub2 : ''), start: filters.start, end: filters.end, dateRange: `${filters.start} to ${filters.end}`, filters: extra })
