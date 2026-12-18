@@ -3613,10 +3613,11 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Chan
           // Customer Support (Freshdesk / Ozonetel). Each is gated by its own permission key.
           const hasIntel = !allowedTabs || allowedTabs.includes('customer')
           const hasSupport = !allowedTabs || allowedTabs.includes('customer:support')
+          const hasAgentAct = !allowedTabs || allowedTabs.includes('customer:agent-activity')
           const cusSubTabs = [
             ...(hasIntel ? [{ id: 'customer', label: 'Customer Intelligence' }] : []),
             ...(hasSupport ? [{ id: 'customer-support', label: 'Customer Support' }] : []),
-            ...(hasSupport ? [{ id: 'agent-activity', label: 'Agent Activity' }] : []),
+            ...(hasAgentAct ? [{ id: 'agent-activity', label: 'Agent Activity' }] : []),
           ]
           const defaultCusPage = hasIntel ? 'customer' : 'customer-support'
           const cusActive = page === 'customer' || page === 'customer-support' || page === 'agent-activity'
@@ -5134,7 +5135,8 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       // the slim second row of sub-tabs. Date range as a pill; Refresh / Export in "⋯".
       const hasIntel = !allowedTabs || allowedTabs.includes('customer')
       const hasSupport = !allowedTabs || allowedTabs.includes('customer:support')
-      const subTabs = [hasIntel && { id: 'customer', label: 'Intelligence' }, hasSupport && { id: 'customer-support', label: 'Support' }, hasSupport && { id: 'agent-activity', label: 'Agent Activity' }].filter(Boolean)
+      const hasAgentAct = !allowedTabs || allowedTabs.includes('customer:agent-activity')
+      const subTabs = [hasIntel && { id: 'customer', label: 'Intelligence' }, hasSupport && { id: 'customer-support', label: 'Support' }, hasAgentAct && { id: 'agent-activity', label: 'Agent Activity' }].filter(Boolean)
       const intel = page === 'customer'
       const agentAct = page === 'agent-activity'
       const sub2 = [{ id: 'overview', label: 'Overview' }, { id: 'trends', label: 'Acquisition' }, { id: 'cohort', label: 'Retention' }, { id: 'purchase', label: 'Behaviour' }, { id: 'rfm', label: 'Segments' }, { id: 'spend', label: 'Discounts' }]
@@ -20397,7 +20399,7 @@ function AppInner() {
   const hasPulse = PULSE_WHITELIST.includes(userEmail) || (allowedTabs || []).includes('ask');
   // Admins get null (all tabs) but pulse is added/removed based on whitelist
   const effectiveTabs = isAdmin
-    ? (hasPulse ? null : ['overview','sales','sales:all','sales:shopify','sales:ebo','sales:amazon','sales:flipkart','sales:blinkit','sales:cred','sales:firstcry','sales:instamart','sales:zepto','sales:myntra','sales:international','sales:offline','ads','ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ads:instamart','ads:flipkart','ads:myntra','ads:cred','pnl','pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline','logistics','logistics:cost','logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b','logistics:cost:tpl','inventory','inventory:detail','inventory:sales','inventory:inward','customer','customer:support','documents'])
+    ? (hasPulse ? null : ['overview','sales','sales:all','sales:shopify','sales:ebo','sales:amazon','sales:flipkart','sales:blinkit','sales:cred','sales:firstcry','sales:instamart','sales:zepto','sales:myntra','sales:international','sales:offline','ads','ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ads:instamart','ads:flipkart','ads:myntra','ads:cred','pnl','pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline','logistics','logistics:cost','logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b','logistics:cost:tpl','inventory','inventory:detail','inventory:sales','inventory:inward','customer','customer:support','customer:agent-activity','documents'])
     : normalizeTabs(allowedTabs) // the old single Product Cost key reads as the four source keys
 
   return <FeedbackProvider session={session} profile={profile}><Dashboard session={session} profile={profile} allowedTabs={effectiveTabs} onSignOut={() => setSession(null)} onProfileUpdated={() => supabase.from('user_profiles').select('*').eq('user_id', session.user.id).single().then(({ data }) => { if (data) setProfile(data) })} /></FeedbackProvider>
@@ -20579,12 +20581,13 @@ const ADS_KEYS = ['ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ad
 const PNL_KEYS = ['pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline']
 const COST_KEYS = ['logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b']
 const DOCS_KEYS = ['documents:cogs', 'documents:logistics-ledger', 'documents:logistics-cn', 'documents:purchase-ledger', 'documents:packaging-bom']
-const TAB_PRIORITY = ['overview', ...SALES_KEYS, ...ADS_KEYS, ...PNL_KEYS, ...PC_KEYS, 'logistics', ...COST_KEYS, 'inventory', 'inventory:detail', 'inventory:sales', 'inventory:inward', 'customer', 'customer:support', 'documents', ...DOCS_KEYS]
+const TAB_PRIORITY = ['overview', ...SALES_KEYS, ...ADS_KEYS, ...PNL_KEYS, ...PC_KEYS, 'logistics', ...COST_KEYS, 'inventory', 'inventory:detail', 'inventory:sales', 'inventory:inward', 'customer', 'customer:support', 'customer:agent-activity', 'documents', ...DOCS_KEYS]
 const permKeyToPage = {
   'logistics': 'logistics',
   'logistics:cost:all': 'logistics-cost', 'logistics:cost:b2c': 'logistics-cost', 'logistics:cost:b2b': 'logistics-cost',
   'inventory': 'inventory', 'inventory:detail': 'inventory', 'inventory:sales': 'inventory', 'inventory:inward': 'inventory',
   'customer:support': 'customer-support',
+  'customer:agent-activity': 'agent-activity',
   'documents:cogs': 'cogs', 'documents:logistics-ledger': 'logistics-ledger', 'documents:logistics-cn': 'logistics-cn',
   'documents:purchase-ledger': 'purchase-ledger', 'documents:packaging-bom': 'packaging-bom',
   ...Object.fromEntries(SALES_KEYS.map(k => [k, 'sales'])),
@@ -20838,7 +20841,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       page === 'cn-received' ? hasCostAccess(allowedTabs) :
       page === 'logistics-cost' ? hasCostAccess(allowedTabs) :
       page === 'customer-support' ? (!allowedTabs || allowedTabs.includes('customer:support')) :
-      page === 'agent-activity' ? (!allowedTabs || allowedTabs.includes('customer:support')) :
+      page === 'agent-activity' ? (!allowedTabs || allowedTabs.includes('customer:agent-activity')) :
       page === 'inventory' ? hasInventoryAccess(allowedTabs) :
       page === 'sales' ? hasSalesAccess(allowedTabs) :
       page === 'ads' ? hasAdsAccess(allowedTabs) :
@@ -21852,7 +21855,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
               <CustomerSupportPage dateRange={csRange} refreshTick={csRefresh} onExportReady={setCsExport} onNavigate={dest => (dest === 'returns' ? goTo('sales', 'shopify', 'return_analysis') : setPage('logistics'))} onAgentActivity={() => setPage('agent-activity')} />
             </div>
           )}
-          {page === 'agent-activity' && (!allowedTabs || allowedTabs.includes('customer:support')) && (
+          {page === 'agent-activity' && (!allowedTabs || allowedTabs.includes('customer:agent-activity')) && (
             <div className="page-scroll" style={{ position: 'relative' }}>
               <AgentActivityPage dateRange={csRange} refreshTick={csRefresh} onLoadingChange={v => { if (page === 'agent-activity') setLoading(v) }} />
             </div>
