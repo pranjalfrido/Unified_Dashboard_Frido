@@ -31,7 +31,7 @@ const PHONE_COLS = 4
 // ── Small building blocks ───────────────────────────────────────────────────────────────
 // Desktop chrome matches Inventory Health's GlassCard exactly (border, radius 16, 18px/20px
 // padding, card-hoverable, 13.5px title) so Inward's cards read as the same design system.
-function Card({ title, sub, subTitle, action, children, isPhone, id, style, inlineHeader }) {
+export function Card({ title, sub, subTitle, action, children, isPhone, id, style, inlineHeader }) {
   return (
     <section id={id} className={isPhone ? undefined : 'card-hoverable'} style={{
       background: isPhone ? M.card : IC.surface, border: isPhone ? 'none' : `1px solid ${IC.border}`,
@@ -105,7 +105,7 @@ function downloadCsv(filename, text) {
 // suppressed — the caller (InwardPage) renders search + ExportButton itself in the Card header's
 // top-right, matching Inventory Health's table convention, and filters by this value instead of an
 // internal q state. `search` (the predicate) is still required to actually filter rows.
-function InwardTable({ columns, rows, isPhone, filename, title, defaultSort, sortable = true, onRowClick, phoneKeys, search, searchPlaceholder, rowStyle, emptyText = 'No rows for these filters', fullNote, fixedHeight, totalRow, externalSearch, hideExport }) {
+export function InwardTable({ columns, rows, isPhone, filename, title, defaultSort, sortable = true, onRowClick, phoneKeys, search, searchPlaceholder, rowStyle, emptyText = 'No rows for these filters', fullNote, fixedHeight, totalRow, externalSearch, hideExport }) {
   const [sort, setSort] = useState(defaultSort || null)
   const [all, setAll] = useState(false)
   const [full, setFull] = useState(false)
@@ -190,7 +190,7 @@ function InwardTable({ columns, rows, isPhone, filename, title, defaultSort, sor
 
 // ── KPI tile (desktop / laptop) — same visual language as Inventory Health's KpiTile, plus a
 // ▲/▼ delta badge under the value (Health's own tiles have no period-over-period comparison).
-function KpiDesk({ label, value, delta, sub, title, neutral, lowerIsBetter }) {
+export function KpiDesk({ label, value, delta, sub, title, neutral, lowerIsBetter }) {
   return (
     <div title={title} className="card-hoverable" style={{
       background: IC.surface, border: `1px solid ${IC.border}`, borderRadius: 16, padding: '12px 16px',
