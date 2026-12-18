@@ -94,3 +94,40 @@ Checks:
 
 Not done: P&L Product table pills and the P&L watch chips are still the green-fill chip style (mixed with a dropdown); legacy (old layout) Inventory History / Inward keep their dark-theme `inventory/Seg.jsx` (old layout, outside scope). Captures at 1536 not repeated.
 NavAI: no endpoint, metric or number logic changed, nothing for the connector.
+
+## Agent T2 (A7 Notes button, A8 one Filters drawer)
+
+Commits 0fd3a23b (drawer on Sales, P&L, Product cost, Ads, Logistics Performance, Inventory x4), 24fae459 (Courier allocation), df75daa4 (Notes button), 13e6fb00 (chip-builder test).
+
+Components: `src/shell/FilterDrawer.jsx` + `filterKit.js` (the one drawer, chip builder, slot context), `src/shell/CardNotes.jsx` (Notes button + popover). New layout (>= 1024 px) only; phone / tablet filter UIs are untouched.
+
+Tick list:
+- [x] A8 one right-side drawer: header ("Filters", "n applied", close), scrolling body, sticky footer "Clear all" / "Apply" (Apply first commits any dropdown still open, then closes; Esc, the scrim and X also close).
+- [x] A8 dropdowns expand inside the drawer (inline, in the body, scrolled into view), never floating: Sales / P&L / Logistics dropdowns (SearchableSelect, LMultiDropdown, VoucherDropdown, LaunchDropdown) and the Inventory / Inward / Product cost SearchableMultiSelect (it used to portal to `body`). Search box, "Select all" and "n selected" are visible in every list; the old outer popovers and their empty white strip are gone.
+- [x] A8 applied-filter chips under the page tabs ("Category: Footwear ×", one per value up to 3, then "Category: 4 selected ×"; "Clear all" link when 2+). Chips live in a slot under `ScrollTabs` (Sales, P&L, Product cost, Ads, Logistics) or under the Inventory tab bar and Courier allocation tab strip. Sales' old "Filtered:" strip is replaced by these chips in the new layout.
+- [x] A8 on: Sales (all channel tabs), P&L (Overall + channels: Category / Sub-category), Product cost (Category / Sub-category / Vendor), Ads (Category / Sub-category), Inventory Health, Sales & allocation, Inward, Out-of-stock loss, Logistics Performance (Courier, Shipment type, Pickup / Drop state, Drop city, Payment, Category, Sub-category, Weight slab), Courier allocation (staged draft kept: Apply commits it; "(not used here)" greying kept; chips remove one filter).
+- [x] Customer and Logistics Cost have no Filters panel in the new layout (nothing to convert); Cost's own "1 filter" chip and drill-through chips are unchanged.
+- [x] Same results: the drawer only hosts the existing controls and state setters; Apply / Clear all call the same setters (Perf Clear all also resets the Shipment-type chip). Checked by request log: Sales sends the same `category` body as before.
+- [x] A7 Notes: every Cost card's "What this says" box (30 sites, all tabs) and Performance's "What to act on" (RTO reasons card) became a small "ⓘ Notes" button in the card header row; hover or click opens a popover with all of that card's points (click pins, Esc / outside click closes). Cards keep only chart + table (CostSay / "What stands out" cards are their own cards and stay).
+
+Measurements (panel [left, top, right, bottom] in layout px; viewport = scaled layout width x height):
+- DPR 1.5, 1280x720 (layout 1707x960): panel 1327-1707 x 0-960, footer 893-960, Apply 1522-1689 x 908-946 (inside).
+- 1366x768 (DPR 1): panel 986-1366 x 0-768, Apply 1182-1348 x 716-754.
+- 1920x1080 (layout 2560x1440): panel 2180-2560 x 0-1440, Apply 2376-2542 x 1388-1426.
+- Expanded dropdown stays inside the panel at all three (e.g. Logistics Category list 1346-1689 / 1005-1348 / 2199-2542 wide, scrolled into view); before it opened to x = 1765+ with Apply cut off.
+- Notes popover (Cost B2C): 360 px wide, fully inside the window at all three (e.g. 561-921 x 719-850 at DPR 1.5, window 1707x960); flips above when low.
+- Per page at all three scales (Sales, Product cost, Ads, Inventory x3, Logistics Performance, Courier allocation; P&L has no category options in the cached data, "No results", so only the open / close / Apply was exercised): drawer opens, Apply visible, pick + Apply gives a count badge and a chip, chip x removes the filter, Clear all empties chips and count. Zero page errors.
+
+Checks:
+- Numbers (before = t1b, after = t2a, 1366 and 1920, 17 pages): only the expected removals: Cost 3PL / B2C / Overview (20 / 37 / 22 tokens that now sit in the Notes popover) and Logistics Performance forward (3, "What to act on" bullets); Product cost: only the "Calculated" minute (mock clock). No filter page changed a number.
+- Phone / tablet pixel diff (14 pages touched by files I changed, 78 captures vs r2_small): 71 identical; 7 differ by 68-1,987 px of text anti-aliasing. The same pages / pixel counts differ between X's two baseline captures (r2_small vs r2_small2: Cost 3PL phone 360 941 px, P&L overall tablet 1,324, Sales phone 360 flag 1,226, Sales phone 390 1,152) and my re-capture is byte-identical to itself, and untouched pages (Overview, Customer) are identical, so it is capture noise (T1 reported the same ones). Not bisectable further (a clean-tree copy was blocked).
+- Hover height test (9 pages): 22 charts, 22 equal, 0 unequal, 0 tooltips outside viewport.
+- npm test 628 + 3 new passed (631), npm run build ok, ESLint: no new problem on any touched file (App.jsx 353 errors = HEAD).
+- Crops (`preview_round2_crops/`): `t2_filters_perf_dpr15_1280x720.png`, `t2_filters_perf_1366.png`, `t2_filters_perf_1920.png` (Filters panel on Logistics Performance, before | after, Category open), `t2_chips_under_tabs_dpr15.png`, `t2_notes_popover_1366.png`, `t2_notes_popover_dpr15_1280x720.png`.
+
+Not done / notes:
+- Overview's filter button (not in the A8 list) still uses its own popover.
+- One-line chip callouts in cards (Support, Performance, Inventory) were not moved: they are single quiet lines, not "What this says" blocks, and hiding them would remove numbers from the page.
+- In the dropdown lists, picks still need the list's own Apply (or the drawer Apply, which commits it), as before; applying a filter on Sales / Logistics reloads data, as before.
+- P&L filter options were empty in the cached data (pre-existing: `catMap` absent), so category picking on P&L was not exercised end to end.
+- NavAI: no endpoint, metric or number logic changed, nothing for the connector.
