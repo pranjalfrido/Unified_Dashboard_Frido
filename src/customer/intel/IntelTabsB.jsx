@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { fmt, fmtN } from '../../utils.js'
 import { SEG_META } from '../customerDefs.js'
-import { Card, Delta, Seg, Tile, Group, SplitBox, Stands, Legend, XChart, HBars, Tiles, Info, G, Chips } from './intelKit.jsx'
+import { Card, Delta, Seg, Tile, Group, SplitBox, Stands, Legend, XChart, HBars, Tiles, Info, G } from './intelKit.jsx'
 import { Hero } from './IntelTabsA.jsx'
 import { axisInr, axisNum, rangeLabel, dayLabel, crossModel, discountModel, rfmModel, buildSeries, autoGran, AT_RISK } from './intelModel.js'
 import { insightsFor } from './intelInsights.js'
@@ -242,8 +242,8 @@ export function Spend({ ctx }) {
   const cl = rangeLabel(start, end), pl = rangeLabel(prev.start, prev.end)
   const cats = data.categoryDiscountAnalysis || []
   const pbm = ctx.payback
-  const catFmt = v => (cw === 'totalOrders' ? fmtN(v) : `${v}%`)
-  const catRows = [...cats].sort((a, b) => (b[cw] || 0) - (a[cw] || 0)).map(r => ({ label: r.category, value: r[cw] || 0 }))
+  const discRevTot = cats.reduce((t, r) => t + (r.totalOrders || 0) * (r.discountedOrderPct || 0) * (r.aov || 0), 0)
+  const catTable = [...cats].sort((a, b) => (b[cw] || 0) - (a[cw] || 0)).map(r => ({ ...r, shareDisc: discRevTot > 0 ? ((r.totalOrders || 0) * (r.discountedOrderPct || 0) * (r.aov || 0)) / discRevTot * 100 : 0 }))
   const ddMap = { aov: ['aovExc', 'AOV (ex GST)', v => fmt(v)], disc: ['avgDiscPct', 'Avg discount %', v => `${v}%`], rev: ['revPct', 'Revenue %', v => `${v}%`], repeat: ['repeatPct', 'Repeat customer %', v => `${v}%`] }
   const [dk, dn, df] = ddMap[dd]
   const lineKey = line === 'gross' ? 'grossExc' : line === 'net' ? 'net' : 'discount'
@@ -285,9 +285,23 @@ export function Spend({ ctx }) {
         </Card>
       </div>
       {cats.length > 0 && (
-        <Card title="Discount by category" sub="one measure at a time" ctl={<Seg value={cw} onChange={setCw} options={[['discountedOrderPct', '% orders discounted'], ['avgDiscPct', 'Avg disc %'], ['repeatOrderPct', 'Repeat order %'], ['totalOrders', 'Orders']]} />}>
-          <Chips items={catRows.length > 1 ? [{ label: 'Most', tone: 'watch', text: catRows.filter(r => r.value === catRows[0].value).slice(0, 2).map(r => `${r.label} ${catFmt(r.value)}`).join(' · ') }, { label: 'Least', tone: 'good', text: catRows.filter(r => r.value === catRows.at(-1).value).slice(0, 2).map(r => `${r.label} ${catFmt(r.value)}`).join(' · ') }] : []} />
-          <HBars rows={catRows} lw={170} fmtVal={catFmt} />
+        <Card title="Discount by category" sub="sorted by the measure you pick" info="Orders, % of orders discounted, average discount % (on discounted orders) and repeat order % come from the same category query as before. Est. share of discounted revenue = category orders × % discounted × AOV, as a share of all categories (AOV is for all of the category's orders, so this is an estimate). Repeat order % is for all of the category's orders; the data does not split it by discounted orders."
+          ctl={<Seg value={cw} onChange={setCw} label="Sort categories by" options={[['discountedOrderPct', '% orders discounted'], ['avgDiscPct', 'Avg disc %'], ['repeatOrderPct', 'Repeat order %'], ['totalOrders', 'Orders']]} />}>
+          <table className="xu-tbl xu-cdt">
+            <thead><tr><th>Category</th><th className="r">Orders</th><th>% orders discounted</th><th className="r">Avg discount %</th><th className="r">Est. share of discounted revenue</th><th className="r">Repeat order %</th></tr></thead>
+            <tbody>
+              {catTable.map(r => (
+                <tr key={r.category}>
+                  <td><b>{r.category}</b></td>
+                  <td className="r">{fmtN(r.totalOrders)}</td>
+                  <td><span className="xu-cdb"><i style={{ width: `${Math.min(100, r.discountedOrderPct)}%` }} /></span><span className="xu-cdv">{r.discountedOrderPct}%</span></td>
+                  <td className="r">{r.avgDiscPct}%</td>
+                  <td className="r">{r.shareDisc.toFixed(1)}%</td>
+                  <td className="r">{r.repeatOrderPct}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </Card>
       )}
     </>

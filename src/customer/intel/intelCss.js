@@ -150,4 +150,12 @@ export const XU_CSS = `
 @media (min-width:1024px){.xu-hero .xu-split{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:10px 14px}.xu-hero .xu-split .t,.xu-hero .xu-split .xu-sbar{flex:1 1 100%}.xu-hero .xu-split .r{flex:0 0 auto;gap:6px}}
 /* fix b: the first group label follows the headline block, not a tile row, so it keeps the old 16 px; the chart caption sits tighter */
 @media (min-width:1024px){.xu-hero + .xu-grp{margin-top:16px}.xu-hero ~ .xu-chartbar{margin:4px 0 0!important}}
+.xu-cdt{border:0;border-radius:0}
+.xu-cdt th{background:#fff;color:#7b857f;font-size:10.5px;text-transform:uppercase;letter-spacing:.03em;border-bottom:1px solid #dfe6e2;white-space:normal;vertical-align:bottom;height:auto;padding:8px 12px}
+.xu-cdt td{height:38px;border-bottom:1px solid #eef2ef}
+.xu-cdt tr:hover td{background:#f7faf8}
+.xu-cdt td:nth-child(3){width:26%}
+.xu-cdb{display:inline-block;vertical-align:middle;width:calc(100% - 56px);max-width:150px;height:6px;border-radius:3px;background:#e9efeb;overflow:hidden}
+.xu-cdb i{display:block;height:100%;background:#2f7a55;border-radius:3px}
+.xu-cdv{display:inline-block;vertical-align:middle;width:48px;text-align:right;font-variant-numeric:tabular-nums}
 `
