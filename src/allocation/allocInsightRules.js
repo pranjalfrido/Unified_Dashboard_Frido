@@ -2,11 +2,12 @@
 // change sentences, statuses, "Our take", "What stands out" lines and alerts.
 // Writing rule (ALLOC_INTERACTIONS.md): warehouse → destination area → weight → courier first;
 // zone names, not letters; "returns" not "RTO" in sentences; How sure = High / Medium / Low.
-// A line whose data is missing is left out (returns null). What stands out is always an even count.
-import { makeDedupe, evenLines } from '../inventory/inventoryInsightRules.js'
+// A line whose data is missing is left out (returns null). What stands out is always an even count, reached by ADDING a spare point
+// (preview round A7), never by dropping one; only when no spare exists is the weakest dropped.
+import { makeDedupe, evenLines, evenFill } from '../inventory/inventoryInsightRules.js'
 import { int, pct, pct0, short, rs, nameOf, shortName, courierOf, zoneText, dayMonYear, monShort, daysBetween } from './allocData.js'
 
-export { makeDedupe, evenLines }
+export { makeDedupe, evenLines, evenFill }
 
 export const ALLOC_RULES = {
   watchRedPickup: 0.6,        // same-day pickup (AWB before 12:00) below this is red / a hold
@@ -185,6 +186,9 @@ export function contractTerms(t) {
   return out.join('; ')
 }
 
+// spare points: split the lines into the main rule set and a spare list, then even them up
+const withSpares = (L, spares, max) => evenFill(makeDedupe()(L), makeDedupe()(spares.filter(Boolean)), max)
+
 // ══ What stands out ═════════════════════════════════════════════════════════
 const active = ov => (ov?.account_health || []).filter(a => a.active)
 const mixShare = (ov, code) => (ov?.headline?.mix || []).find(m => m.code === code)?.share
@@ -231,7 +235,9 @@ export function overviewLines(ov, meta) {
   if (c) L.push({ id: 'contract', tone: 'watch', key: `contract:${c.courier}`, w: 1, text: `The **${c.courier}** contract ends on ${dayMonYear(c.end)} (${c.days_left} days).` })
   const disc = discountNotCredited(ov)
   if (disc.length) L.push({ id: 'disc', tone: 'watch', key: 'discount', w: 0.5, text: `${disc.map(d => `**${d.name}**`).join(' and ')} invoices are at the full rate: the volume discount is not on them.` })
-  return evenLines(makeDedupe()(L), 6)
+  const nAcc = acc.filter(a => (a.last_month || 0) > 0).length
+  const spares = [nAcc >= 2 ? { id: 'accounts', tone: 'watch', key: 'accounts', w: 0.3, text: `**${nAcc} courier accounts** carried parcels last month.` } : null]
+  return withSpares(L, spares, 6)
 }
 
 // accounts with weak same-day pickup at a warehouse where held proposals wait
@@ -276,7 +282,9 @@ export function pincodeLines(ps) {
   if (ps.reach_test?.pins) L.push({ id: 'reach', tone: 'watch', key: 'reach', w: 2, text: `**${int(ps.reach_test.pins)} pincodes** were kept out of the rules because the suggested courier has never delivered there.` })
   const unc = rto.find(c => /^unclear/.test(c.primary_cause))
   if (unc) L.push({ id: 'unclear', tone: 'watch', key: 'unclear', w: 1, text: `**${int(unc.pins)} problem pincodes** have no clear cause yet (${int(unc.excess_rto)} extra returns a year): keep watching.` })
-  return evenLines(makeDedupe()(L), 4)
+  const tot = rto.reduce((a, c) => ({ e: a.e + (c.excess_rto || 0), p: a.p + (c.pins || 0) }), { e: 0, p: 0 })
+  const spares = [tot.e > 0 ? { id: 'total', tone: 'watch', key: 'total', w: 0.3, text: `Problem pincodes add up to **${int(tot.e)} extra returns** a year across ${int(tot.p)} pincodes.` } : null]
+  return withSpares(L, spares, 4)
 }
 
 export const CAUSE = {
@@ -321,7 +329,9 @@ export function standardsLines(st, ov) {
     const bigRow = vals.find(x => x.row.code === mix[0]?.code)
     if (best && bigRow && best.row.code !== bigRow.row.code) L.push({ id: 'best', tone: 'good', key: `stdb:${best.row.code}`, w: 2, text: `**${shortName(best.row.name)}** is good on COD returns to ${g[i0].zone_name} (${pct(best.c.value)} vs ${pct(bigRow.c.value)} for ${shortName(bigRow.row.name)}).` })
   }
-  return evenLines(makeDedupe()(L), 4)
+  const nRed = st.grid.reduce((a, row) => a + row.cells.filter(c => c?.band === 'replace').length, 0)
+  const spares = [nRed ? { id: 'redcount', tone: 'watch', key: 'redcount', w: 0.3, text: `**${nRed} of the ${st.grid.length * g.length} courier-and-group cells** are red (replace).` } : null]
+  return withSpares(L, spares, 4)
 }
 
 export function accountLines(acc, ov, rules) {
@@ -352,7 +362,8 @@ export function accountLines(acc, ov, rules) {
   }
   if (a.std?.speed_p50 && replaceRed(a.std.speed_p50.replace)) L.push({ id: 'speed', tone: 'bad', key: 'speed', w: 3.5, text: `Delivery time is red on **${pct0(a.std.speed_p50.replace)}** of its volume against the standard.` })
   if (a.Prepaid_speed_p50 != null) L.push({ id: 'speedp', tone: 'good', key: 'speedp', w: 1, text: `Prepaid parcels take **${a.Prepaid_speed_p50.toFixed(1)} days** (median, AWB → delivered).` })
-  return evenLines(makeDedupe()(L), 4)
+  const spares = [a.shipments_12m ? { id: 'vol12', tone: 'watch', key: 'vol12', w: 0.3, text: `**${int(a.shipments_12m)} parcels** in 12 months${a.COD_share != null ? `, ${pct0(a.COD_share)} of them COD` : ''}.` } : null]
+  return withSpares(L, spares, 4)
 }
 
 // ══ Alerts (Overview) ═══════════════════════════════════════════════════════

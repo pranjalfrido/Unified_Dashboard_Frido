@@ -65,6 +65,14 @@ describe.runIf(have)('page config on the committed fixture', () => {
       expect(new Set(lines.map(l => l.key)).size).toBe(lines.length)
     }
   })
+  it('What stands out adds a spare point instead of dropping one (every account page stays even)', () => {
+    const cost = j('cost.json'); const ovx = { ...ov, _tiers: cost.tiers.contract_tiers }
+    for (const f of Object.values(ov.account_files)) {
+      const acc = j(`accounts/${f}.json`)
+      const lines = accountLines(acc, ovx, rf.rules)
+      expect(lines.length % 2).toBe(0); expect(lines.length).toBeGreaterThanOrEqual(2); expect(lines.length).toBeLessThanOrEqual(4)
+    }
+  })
   it('a line hides when its data is missing', () => {
     expect(overviewLines(null, meta)).toEqual([])
     const bare = { ...ov, levers: {}, lead: [], kpi: {}, sdp: [], week12: [], contracts: [], rate_flags: [] }
