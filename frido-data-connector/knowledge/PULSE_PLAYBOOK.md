@@ -39,7 +39,7 @@ Rules that code can enforce are enforced in the connector (section 1); text rule
 | **Inventory value at cost** (by product / SKU / category, units, DOI, status, SKUs without COGS, which COGS month) | Inventory Health → Inventory cost detail card — the **`inventory_cost` tool** (the card's own rule; permission `inventory:cost`) | Regular facilities; own COGS, else sub-category average, else not valued; counts = SKUs with stock; totals come from the tool |
 | **Inventory planning** (how much to order / transfer / required) | section 6 | inventory from Inventory Health (Regular + Live); avg sale by the planning method |
 | **P&L, COGS totals, CM1, margins, marketing %** | P&L page — the **`pnl` tool** (runs the page's own code; TEMPORARY copy, see BACKLOG) | one channel + month at a time; says which COGS month is used; labelled "Approximate, check the P&L page" until verified; Overall P&L "not available yet" |
-| Ads, customers | their pages | ACoS / TACoS → "not tracked on the dashboard yet"; Overall P&L → "not available yet" |
+| Ads, customers | their pages | ACoS / TACoS → "not tracked on the dashboard yet"; Ads **Net ROAS** = net revenue ÷ ad spend (Ads → Products table, laptop; shows a dash until the cache refresh after release) - ROAS stays gross ex-GST revenue ÷ spend; Overall P&L → "not available yet" |
 
 Pulse may read `_inventory_shared.js` (read-only) so inventory answers can follow the Inventory Health logic.
 

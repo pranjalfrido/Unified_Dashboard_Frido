@@ -1,4 +1,6 @@
-# E2 Net revenue and Net ROAS columns on Ads > Products (draft, not built)
+# E2 Net revenue and Net ROAS columns on Ads > Products (STATUS: GO from Suraj 19 Dec 2026, built; bytes confirmed)
+
+**Status 19 Dec 2026:** Suraj approved the +19 MB per run. Built: `scripts/generate-ads-cache.mjs` (5 extra SUMs, mapper fields `grossInc, cancelRev, returnRev, cirRev, exchRev`, rows sorted so the JSON is deterministic), `src/adsNetRevenue.js` (+ vitest), Ads Products table columns in `src/App.jsx`. Final `bq --dry_run` of the exact changed query text (window 2026-09-19 to 2026-12-17): **102,699,295 bytes**, identical to the draft figure. The cache job was NOT run; the columns fill after the hourly job rebuilds `ads-data.json` post merge.
 
 Decision (T3, Preview round 3): the columns are NOT shown. Reason: the Products table gets its rows from `allSpendDetail.subCategoryRows` / `spendDetailByPlatform[...]`.
 - Live path (`api/bq.js` `buildSpendDetail`): rows carry a real `netRevenue` (shared `computeNetRevenueMeasures`).

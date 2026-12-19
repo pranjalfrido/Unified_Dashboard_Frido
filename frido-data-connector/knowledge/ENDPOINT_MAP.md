@@ -159,7 +159,7 @@ Not a page: an analysis on the Inventory Health data. Stock = Regular facilities
 
 **P&L:** `/api/bq {start,end}` only holds revenue-side facts per channel (`chMap.<Channel>.{rev,excRev,orders,qty,returnRev}`, `flipkart.totals`, `myntra.totals`, `ebo.totals`/`ebo.storeRows`, `blinkit/zepto/instamart/cred/firstcry.totals`, `offline.totalsBySub`, `pnlSalesRows`, `pnlRawAdSpend` 77,617,165). **Net revenue, COGS, CM1, CM2, COGS %, CM1 %, marketing % are browser-computed → use the `pnl` tool** (per channel and month). COGS per unit: POST `cogs-monthly {startMonth:'2026-09-01',endMonth:'2026-09-01',skus?}` → `rows.*` `{sku,month,cogs (per unit ₹),cogsSource,carriedFromMonth}`; Sep 2026 all `actual`, Oct = carried from Sep. Total COGS = per-unit cost × net units — never hand-sum.
 
-**Ads** (`bq {start,end}`, block `ads.*`; 6-month table `bq {adsMonthly:true,from,to}`; file `ads-data` is a rolling 90 days):
+**Ads** (`bq {start,end}`, block `ads.*`; 6-month table `bq {adsMonthly:true,from,to}`; file `ads-data` is a rolling 90 days): **E2 (19 Dec 2026):** `ads-data` `ads.salesDailyByCategory.*` rows now also carry `grossInc, cancelRev, returnRev, cirRev, exchRev` (inc-GST sums; absent until the hourly job rebuilds the file after release). Net revenue per product = `revenue` x (1 - (cancelRev + returnRev + cirRev) / grossInc) summed over the days; Net ROAS = net revenue ÷ spend. The live `bq` route already returns `netRevenue` per row in `allSpendDetail`.
 | Need | Path | Sep 2026 |
 |---|---|---|
 | Spend by platform | `ads.totals` (platform,spend,revenue,impressions,clicks,orders,ctr,cpc,roas) | Meta ₹7.67 Cr; Amazon ₹1.14 Cr; Flipkart ₹36.78 L; Google ₹8.95 L; Myntra ₹7.05 L; Blinkit ₹4.44 L; Zepto ₹2.46 L; Instamart ₹1.32 L |
