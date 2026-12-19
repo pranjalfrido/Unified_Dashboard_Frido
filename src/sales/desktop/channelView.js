@@ -9,7 +9,7 @@ const num = v => (typeof v === 'number' && isFinite(v) ? v : 0)
 
 // id = the tab id used by SalesPage. key = chMap / dailyArr key. skuCh = `skuRows.channel` values. obj = per-channel object in the payload.
 export const CHANNELS = {
-  shopify: { id: 'shopify', name: 'D2C', key: 'Shopify', dailyKeys: ['Shopify', 'International'], skuCh: ['Shopify', 'International'], obj: 'shopify', catDaily: 'shopify', rich: true, entity: 'Sub-channels', kpis: ['net', 'orders', 'aov', 'asp', 'returns'] },
+  shopify: { id: 'shopify', name: 'D2C', key: 'Shopify', dailyKeys: ['Shopify'], skuCh: ['Shopify'], obj: 'shopify', catDaily: 'shopify', rich: true, entity: 'Sub-channels', kpis: ['net', 'orders', 'aov', 'asp', 'returns'] },
   ebo: { id: 'ebo', name: 'EBO', key: 'EBO', dailyKeys: ['EBO'], skuCh: ['Retail'], obj: 'ebo', catDaily: 'ebo', rich: true, entity: 'Stores', kpis: ['net', 'orders', 'aov', 'asp', 'returns'] },
   amazon: { id: 'amazon', name: 'Amazon', key: 'Amazon', dailyKeys: ['Amazon'], skuCh: ['Amazon'], obj: 'amzSC', catDaily: 'amazon', entity: 'Accounts', kpis: ['net', 'scGross', 'vcGross', 'orders', 'aov'] },
   flipkart: { id: 'flipkart', name: 'Flipkart', key: 'Flipkart', dailyKeys: ['Flipkart'], skuCh: ['Flipkart'], obj: 'flipkart', catDaily: 'flipkart', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp', 'delivered'], estimate: true },
@@ -131,7 +131,7 @@ export function geoOf(data, id, sub) {
     regionRows: o.regionRows?.length ? o.regionRows : regionsFrom(cities), tierRows: o.tierRows?.length ? o.tierRows : tiersFrom(cities) }
 }
 
-// ── Per-channel daily rows (dailyArr keeps one set of keys per channel; D2C also has the separate International key) ──
+// ── Per-channel daily rows (dailyArr keeps one set of keys per channel; International has its own key and is not part of D2C) ──
 export function dailyFor(dailyArr = [], id) {
   const c = CHANNELS[id], K = c.key
   return dailyArr.map(d => {
@@ -141,7 +141,7 @@ export function dailyFor(dailyArr = [], id) {
   })
 }
 
-// Totals of one channel from chMap. D2C's chMap row already includes International.
+// Totals of one channel from chMap. D2C's chMap row is Shopify India only (International has its own chMap row).
 export function channelTotals(data, id) {
   const c = CHANNELS[id], m = (data.chMap || {})[c.key] || {}
   const rev = num(m.rev), orders = num(m.orders), qty = num(m.qty)
@@ -259,8 +259,6 @@ export function entityRows(data, id, { sub, prevSub = null } = {}) {
     const sm = data.subChannelMap || {}
     const rows = Object.entries(sm).filter(([k]) => !['International', 'Shopify B2B', 'Shopify International', 'Unknown', 'Retail Store'].includes(k)).map(([k, v]) => ({
       key: k, name: k, value: num(v.rev), net: num(v.netCalc?.netRev), orders: num(v.orders), units: num(v.qty), returnPct: v.netCalc?.totalReturnPct != null ? v.netCalc.totalReturnPct * 100 : null, prev: prevSub?.[k] > 0 ? prevSub[k] : null }))
-    const i = data.international
-    if (i?.totals?.rev > 0) rows.push({ key: 'International', name: 'International', value: num(i.totals.rev), net: num(i.netCalc?.netRev), orders: num(i.totals.orders), units: num(i.totals.units), returnPct: null, prev: num(i.prevRev) || null })
     return { title: 'Sub-channels', rows }
   }
   if (id === 'amazon') {

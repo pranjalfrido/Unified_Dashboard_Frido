@@ -5,6 +5,7 @@ import { getStoreIdMap, getStoreCosts, getCostForMonth, storeNameFor } from './_
 import { getPhaseDef, pickPhaseFields } from './_bqPhases.js'
 import { withAdsSplit, adsDailyByCategorySQL, adsCategoryBreakdownSQL } from './_adsSplit.js'
 import { loadSndRateSlabs, rateForWeight, loadFkSndRatecard, resolveFkRate } from './_sndRates.js'
+import { addLegacyIntlToChMap } from './_intlSplit.js'
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -1813,19 +1814,20 @@ export default async function handler(req, res) {
       chMap[key].qty += parseInt(x.qty) || 0
     })
     // Override chMap['Shopify'] netRev using exact same shared-measures formula as the Shopify tab
-    // (India only, from shNetCalc) then add International net rev on top
+    // (India only, from shNetCalc). International is NOT part of D2C: the legacy Shopify International
+    // table (fact_shopify_international_orders) goes into chMap['International'] instead (B1, Dec 2026).
+    // Its net is its ex-GST revenue (no returns are tracked for it), so the sum of chMap is unchanged.
     const shM = computeNetRevenueMeasures(r.shNetCalc?.[0] || {})
     if (shM.grossIncGst > 0) {
-      const intlExcRev = parseFloat(r.shopifyIntlTotals?.[0]?.intl_exc_rev) || 0
-      const intlRev = parseFloat(r.shopifyIntlTotals?.[0]?.intl_rev) || 0
       if (chMap['Shopify']) {
-        chMap['Shopify'].netRev = shM.netRevenueExcGst + intlExcRev
-        chMap['Shopify'].rev = shM.grossIncGst + intlRev
-        chMap['Shopify'].excRev = shM.grossExcGst + intlExcRev
+        chMap['Shopify'].netRev = shM.netRevenueExcGst
+        chMap['Shopify'].rev = shM.grossIncGst
+        chMap['Shopify'].excRev = shM.grossExcGst
       } else {
-        chMap['Shopify'] = { rev: shM.grossIncGst + intlRev, excRev: shM.grossExcGst + intlExcRev, netRev: shM.netRevenueExcGst + intlExcRev, orders: 0, qty: 0 }
+        chMap['Shopify'] = { rev: shM.grossIncGst, excRev: shM.grossExcGst, netRev: shM.netRevenueExcGst, orders: 0, qty: 0 }
       }
     }
+    addLegacyIntlToChMap(chMap, r.shopifyIntlTotals?.[0], r.intlTotals?.[0])
 
     // (Myntra previously had excRev shown directly as netRev here, on the assumption the platform
     // reports net-of-returns — that's false, Myntra has real Return/Cancelled revenue in Order_Status,
@@ -2770,12 +2772,11 @@ export default async function handler(req, res) {
           m[key].rev += cm.grossIncGst; m[key].excRev += cm.grossExcGst; m[key].netRev += cm.netRevenueExcGst
         })
         const prevShM = computeNetRevenueMeasures(r.prevShNetCalc?.[0] || {})
-        const prevIntlExcRev = parseFloat(r.prevShopifyIntlTotals?.[0]?.intl_exc_rev) || 0
-        const prevIntlRev = parseFloat(r.prevShopifyIntlTotals?.[0]?.intl_rev) || 0
         if (prevShM.grossIncGst > 0) {
-          if (m['Shopify']) { m['Shopify'].rev = prevShM.grossIncGst + prevIntlRev; m['Shopify'].excRev = prevShM.grossExcGst + prevIntlExcRev; m['Shopify'].netRev = prevShM.netRevenueExcGst + prevIntlExcRev }
-          else m['Shopify'] = { rev: prevShM.grossIncGst + prevIntlRev, excRev: prevShM.grossExcGst + prevIntlExcRev, netRev: prevShM.netRevenueExcGst + prevIntlExcRev }
+          if (m['Shopify']) { m['Shopify'].rev = prevShM.grossIncGst; m['Shopify'].excRev = prevShM.grossExcGst; m['Shopify'].netRev = prevShM.netRevenueExcGst }
+          else m['Shopify'] = { rev: prevShM.grossIncGst, excRev: prevShM.grossExcGst, netRev: prevShM.netRevenueExcGst }
         }
+        addLegacyIntlToChMap(m, r.prevShopifyIntlTotals?.[0])
         return m
       })(),
       totalRev: adjTotalRev, totalExcRev: adjTotalExcRev, totalQty: adjTotalQty, aspQty: adjAspQty, nOrders: adjNOrders, nDays,
@@ -4027,7 +4028,7 @@ export default async function handler(req, res) {
         prevOrders: parseInt(r.prevIntl?.[0]?.orders) || 0,
         prevUnits: parseInt(r.prevIntl?.[0]?.units) || 0,
         prevDaily: prevDailyByChannelMap['International'] || [],
-        totals: r.intlTotals?.[0] ? { orders: parseInt(r.intlTotals[0].orders)||0, units: parseInt(r.intlTotals[0].units)||0, rev: parseFloat(r.intlTotals[0].rev)||0, excRev: parseFloat(r.intlTotals[0].exc_rev)||0, skus: parseInt(r.intlTotals[0].skus)||0, cities: parseInt(r.intlTotals[0].cities)||0, days: parseInt(r.intlTotals[0].days)||0 } : {},
+        totals: r.intlTotals?.[0] ? { orders: parseInt(r.intlTotals[0].orders)||0, units: parseInt(r.intlTotals[0].units)||0, rev: parseFloat(r.intlTotals[0].rev)||0, excRev: parseFloat(r.intlTotals[0].exc_rev)||0, skus: parseInt(r.intlTotals[0].skus)||0, cities: parseInt(r.intlTotals[0].cities)||0, days: parseInt(r.intlTotals[0].days)||0, chMapSplit: true } : {},
         daily: (r.intlDaily || []).map(x => ({ date: x.date, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0 })),
         categories: (r.intlCategories || []).map(x => ({ category: x.category, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0 })),
         subCategories: (r.intlSubCategories || []).map(x => ({ category: x.category, subcategory: x.subcategory, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0, returnRev: parseFloat(x.return_rev)||0 })),
@@ -4549,22 +4550,14 @@ export default async function handler(req, res) {
         // chMap[ch].excRev already holds this channel's real exc-GST total (set by the per-channel
         // override blocks above, or the generic byChannel loop) — reuse it for the GST ratio rather
         // than recomputing, same whole-range-GST-ratio formula every resolved-engine consumer uses.
-        // Shopify's chMap excRev includes International (added by the override above) but `gross` here is India-only (no
-        // resolved rows for International): take International out of the ratio, otherwise its GST-free amount is counted
-        // once in the ratio and once more when it is re-added below (≈1.8x). Correction, see RELEASE_NOTES.md.
-        const excForRatio = (ch === 'Shopify' ? (chMap[ch].excRev || 0) - (parseFloat(r.shopifyIntlTotals?.[0]?.intl_exc_rev) || 0) : (chMap[ch].excRev || 0))
+        // chMap.Shopify is India only since B1 (International has its own chMap key), same basis as `gross` here.
+        const excForRatio = chMap[ch].excRev || 0
         const gstRatio = 1 - (excForRatio / gross)
         chMap[ch].netRev = (gross - returnRev) * (1 - gstRatio)
         chMap[ch].returnRev = returnRev
       })
-      // Shopify's chMap entry includes Shopify International (no resolvedDailySKU coverage, no
-      // returns tracked for it) on top — keep that add-on by re-adding its exc-GST net share,
-      // mirroring the original override's `+ intlExcRev` term, so International isn't silently
-      // dropped out of the Overall tab's Shopify net figure.
-      if (resolvedByChannel.Shopify?.length) {
-        const intlExcRev = parseFloat(r.shopifyIntlTotals?.[0]?.intl_exc_rev) || 0
-        chMap['Shopify'].netRev += intlExcRev
-      }
+      // International (own chMap key since B1) has no resolvedDailySKU coverage and no tracked returns: its net stays
+      // its ex-GST revenue, as set by addLegacyIntlToChMap, so nothing is re-added here.
       payload.netRevenueCalc = Object.values(chMap).reduce((s, v) => s + (v.netRev || 0), 0)
       payload.rtoRev = (resolvedByChannel.Shopify || []).concat(resolvedByChannel.Amazon, resolvedByChannel.Myntra, resolvedByChannel.EBO).reduce((s, x) => s + (x.components?.rto?.rev || 0), 0)
       payload.cirRev = (resolvedByChannel.Shopify || []).concat(resolvedByChannel.Myntra, resolvedByChannel.EBO).reduce((s, x) => s + (x.components?.cir?.rev || 0), 0)

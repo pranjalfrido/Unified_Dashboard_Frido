@@ -27,7 +27,7 @@ export function useLastMonth(enabled, start, end, chKey = '', scope = '') {
     const run = () => prefetchLastMonth(start, end).then(j => {
       if (off || !j || j.mtdStart !== start || j.mtdEnd !== end) return
       const daily = (j.dailyArr || []).map(d => Object.entries(d).reduce((s, [k, v]) => (isMoney(k) && typeof v === 'number' && (!keys || keys.includes(k)) ? s + v : s), 0))
-      // D2C's chMap row already includes International, so only the first key's chMap row is the channel total
+      // D2C's chMap row is the channel total (International has its own chMap row), so only the first key's chMap row is used
       let v = { total: keys ? (j.chMap?.[keys[0]]?.rev || 0) : (j.totalRev || 0), daily }
       if (scope) {
         const src = scope === 'sc' ? j.amzSC : j.amzVC, rows = src?.daily, gross = scope === 'sc' ? src?.netCalc?.gross : src?.resolvedAgg?.gross

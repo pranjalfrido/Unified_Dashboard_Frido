@@ -333,10 +333,8 @@ export function vcReturnsSelectFragment(alias = '') {
 }
 
 const CHANNEL_GROUPS = {
-  // 'Shopify International' is now dead here — those rows moved to Channel='International' on
-  // the schema change (2026-08), so this subChannels list never matches them anymore. Left as-is
-  // (harmless no-op) rather than removed, since MyFrido/Mobility still need it.
-  d2c:           { channels: ['Shopify'], subChannels: ['MyFrido', 'Mobility', 'Shopify International'] },
+  // D2C = Shopify India (MyFrido, Mobility). International is its own channel (Channel='International').
+  d2c:           { channels: ['Shopify'], subChannels: ['MyFrido', 'Mobility'] },
   // EBO (Retail Store) rows carry Channel='Retail', not 'Shopify' — confirmed against BQ
   // 2026-08-19 (all 35k+ Retail Store rows since 2025-08-05 use Channel='Retail'). The old
   // Channel='Shopify' definition matched zero rows, silently breaking the channelGroup=ebo filter.

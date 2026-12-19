@@ -6,12 +6,13 @@
 //   W47        matured block vs a WBR data JSON (the WBR builder's own output for the same week)
 // Prints a markdown table; differences over 0.5% are flagged.
 import { readFileSync } from 'fs'
+import { splitLegacyIntl } from '../../src/intlSplit.js'
 import { fileURLToPath } from 'url'
 import { dirname, join } from 'path'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const J = f => JSON.parse(readFileSync(join(ROOT, f), 'utf8'))
 const file = J('public/weekly-review.json')
-const sales = [J('public/sales-data.json'), J('public/sales-data-lastmonth.json')]
+const sales = [J('public/sales-data.json'), J('public/sales-data-lastmonth.json')].map(splitLegacyIntl) // B1: old caches still carry International in chMap.Shopify
 const ads = J('public/ads-data.json')
 const rows = []
 const cmp = (what, mine, ref) => {

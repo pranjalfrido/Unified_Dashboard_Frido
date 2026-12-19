@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { splitLegacyIntl } from '../../intlSplit.js'
+
 import { CHANNELS, channelView, entityRows, chSummary, returnsModel, catHeatTable, amazonScope, channelReturn } from './channelView.js'
 import { channelReturnPcts } from '../../overview/desktop/overviewDesktopData.js'
 
-const d = JSON.parse(readFileSync('public/sales-data.json', 'utf8'))
+const d = splitLegacyIntl(JSON.parse(readFileSync('public/sales-data.json', 'utf8'))) // as dataCache.js loads it (B1)
 const ids = Object.keys(CHANNELS).filter(i => !CHANNELS[i].pending)
 const near = (a, b, tol = 1) => expect(Math.abs(a - b)).toBeLessThanOrEqual(tol)
 

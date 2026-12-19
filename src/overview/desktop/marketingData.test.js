@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { marketingData, customersData } from './marketingData.js'
+import { splitLegacyIntl } from '../../intlSplit.js'
 
 describe('marketingData', () => {
   const ads = { totals: [{ platform: 'Meta', spend: 800 }, { platform: 'Google', spend: 100 }, { platform: 'Amazon', spend: 300 }, { platform: 'Zepto', spend: 0 }], prevTotals: { Meta: { spend: 700 }, Google: { spend: 100 }, Amazon: { spend: 400 } } }
@@ -19,7 +20,7 @@ describe('marketingData', () => {
     expect(marketingData({ ads, chMap }).spendPctDelta).toBeNull()
   })
   it('real payload equals the Ads page "All" formulas (App.jsx AdsTab): spend, ROAS and D2C ROAS', async () => {
-    const fs = await import('node:fs'); let d; try { d = JSON.parse(fs.readFileSync('public/sales-data.json', 'utf8')) } catch { return }
+    const fs = await import('node:fs'); let d; try { d = splitLegacyIntl(JSON.parse(fs.readFileSync('public/sales-data.json', 'utf8'))) } catch { return }
     // AdsTab, selPlatform = null:
     const x = k => d.chMap[k]?.excRev || 0
     const allNetRev = x('Shopify') + x('Amazon') + x('Blinkit') + x('Zepto') + x('Instamart') + x('Myntra') + x('Flipkart') + x('CRED')

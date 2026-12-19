@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { channelRows } from './channelsData.js'
+import { splitLegacyIntl } from '../../intlSplit.js'
 
 const chMap = { Shopify: { rev: 1000, netRev: 700, orders: 10 }, Amazon: { rev: 500, netRev: 400, orders: 5 }, Zepto: { rev: 5, netRev: 4, orders: 1 }, CRED: { rev: 3, netRev: 3, orders: 1 }, Gone: { rev: 0, netRev: 0, orders: 0 } }
 const prevChMap = { Shopify: { rev: 800, netRev: 700 }, Amazon: { rev: 600, netRev: 300 } }
@@ -43,7 +44,7 @@ describe('channelRows', () => {
   })
   it('real cached payload: Σ channel net == Net tile; gross gap is surfaced, not hidden', async () => {
     const fs = await import('node:fs')
-    let d; try { d = JSON.parse(fs.readFileSync('public/sales-data.json', 'utf8')) } catch { return }
+    let d; try { d = splitLegacyIntl(JSON.parse(fs.readFileSync('public/sales-data.json', 'utf8'))) } catch { return }
     const g = channelRows({ chMap: d.chMap, tileTotal: d.totalRev }), n = channelRows({ chMap: d.chMap, mode: 'net', tileTotal: d.netRevenueCalc })
     expect(g.sum + g.adjustment).toBeCloseTo(d.totalRev, 0); expect(n.sum + n.adjustment).toBeCloseTo(d.netRevenueCalc, 0)
     expect(Math.abs(n.adjustment)).toBeLessThan(1)

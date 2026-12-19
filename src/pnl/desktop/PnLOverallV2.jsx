@@ -38,9 +38,7 @@ const CSS = `
 
 const f1 = v => (v == null ? null : `${v.toFixed(1)}%`)
 // Why a channel's P&L net can differ from the Sales page (checked in the code, see PNL_P1_REPORT.md). Shown only when the gap is more than rounding.
-const NET_REASON = {
-  shopify: 'Sales counts International inside D2C; the P&L D2C tab leaves International out (it has its own row). Returns totals read at slightly different times can add a little more.',
-}
+const NET_REASON = {}
 const NET_REASON_DEFAULT = 'The returns total that scales net revenue is read from the P&L detail data, which can be a little older or newer than the figure Sales uses.'
 const NET_TOL = 100 // ₹; anything smaller is rounding
 const Cell = ({ v, why, neg }) => (v == null ? <td className="na" title={why || 'Not available'}>—</td> : <td className={neg ? 'neg' : ''}>{v}</td>)

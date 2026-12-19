@@ -336,9 +336,9 @@ export default function AdsDesktopV2({ m, onNearBE }) {
 
             <div className="kpis">
               <div role="button" tabIndex={0} className="kpi" aria-pressed={metric === 'revenue'} onClick={() => setMetric('revenue')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMetric('revenue') } }}>
-                <div className="kl">Revenue ex GST <KpiTip t={TOTAL_SALES_ROAS_INFO + (isD2C ? ' D2C = Shopify sales, including International.' : '')} /></div>
+                <div className="kl">Revenue ex GST <KpiTip t={TOTAL_SALES_ROAS_INFO + (isD2C ? ' D2C = Shopify India sales, International excluded.' : '')} /></div>
                 <div className="kv">{money(m.revenue)}</div>
-                <div className="ks"><Delta value={pctChange(m.revenue, m.prevRevenue)} /> <span>{isOverall ? `was ${m.prevRevenue > 0 ? money(m.prevRevenue) : '—'}` : isD2C ? 'D2C incl. International' : `${tabLabel} sales ex GST`}</span></div>
+                <div className="ks"><Delta value={pctChange(m.revenue, m.prevRevenue)} /> <span>{isOverall ? `was ${m.prevRevenue > 0 ? money(m.prevRevenue) : '—'}` : isD2C ? 'D2C, International excluded' : `${tabLabel} sales ex GST`}</span></div>
               </div>
               <div role="button" tabIndex={0} className="kpi" aria-pressed={metric === 'roas'} onClick={() => setMetric('roas')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMetric('roas') } }}>
                 <div className="kl">ROAS <KpiTip t={`${TOTAL_SALES_ROAS_INFO} BE = breakeven ROAS from P&L (gross ex GST ÷ CM1): the ROAS at which profit after ads is zero.`} /></div>

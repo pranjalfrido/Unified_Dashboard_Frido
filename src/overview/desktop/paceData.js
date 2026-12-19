@@ -21,7 +21,7 @@ export function paceApplies(start, end, today) {
 
 // rows: daily rows (revenue per day). Only complete days count: a row dated today is dropped.
 // totalRev: the Gross KPI for the whole range. With no partial day, "so far" IS that number (the tile, header and
-// breakdown show it); the sum of the daily rows differs slightly (International is in the daily rows only).
+// breakdown show it); the sum of the daily rows can differ slightly.
 export function monthPace({ start, end, rows, today, totalRev, momRev, lastTotal, lastDaily }) {
   if (!paceApplies(start, end, today)) return null
   const done = rows.filter(r => r.date < today)

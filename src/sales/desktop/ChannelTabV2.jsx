@@ -78,7 +78,7 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
         <style>{SV2_CSS}{CSS}</style>
         <SubRow subTabs={subTabs} onOpenAnalysis={onOpenAnalysis} />
         <section className="card pend" aria-label="International sales"><h3>International sales · calculation pending</h3>
-          <p>International orders are {fmt(data.international?.totals?.rev || 0)} in this range ({(data.international?.totals?.orders || 0).toLocaleString('en-IN')} orders). They are part of the D2C total; the revenue, return and cost rules for them are still being decided, so no analysis is shown yet.</p></section>
+          <p>International orders are {fmt(data.international?.totals?.rev || 0)} in this range ({(data.international?.totals?.orders || 0).toLocaleString('en-IN')} orders). They are not part of the D2C total; the revenue, return and cost rules for them are still being decided, so no analysis is shown yet.</p></section>
       </div>
     )
   }
@@ -88,7 +88,7 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
       <SubRow subTabs={subTabs} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} />
       {c.estimate && estDays > 0 && o.latestRealDate && <div className="bn" role="note">Data available till {day(o.latestRealDate)}; the last {estDays} day{estDays === 1 ? '' : 's'} {estDays === 1 ? 'is a 7-day rolling estimate' : 'are 7-day rolling estimates'}.{id === 'flipkart' ? ` The category, product and location tables below use the reported days only (${fmt(Object.values(view.catMap).reduce((s, v) => s + v.rev, 0))} of ${fmt(view.totalRev)}), so their changes against the previous period read lower than they are.` : ''}</div>}
       <HeadlineCard data={view} filters={filters} prevState={chPrev} cfg={cfg} label={`${c.name} · gross revenue incl. GST`} />
-      <EntityTable partialLabel="SC only" title={ent.title} rows={entRows} hasType={ent.hasType} returnLabel={ent.returnLabel} status={retStatus} sub={id === 'ebo' ? 'stores come from the store master' : id === 'shopify' ? 'International is in the total' : ''} />
+      <EntityTable partialLabel="SC only" title={ent.title} rows={entRows} hasType={ent.hasType} returnLabel={ent.returnLabel} status={retStatus} sub={id === 'ebo' ? 'stores come from the store master' : ''} />
       {estFoot}
       {id === 'amazon' && <div className="nt" role="note">Products, categories and locations below are Seller Central only: Vendor Central reports no location, and only Seller Central has a previous-period comparison by product.</div>}
       <MoversCard data={view} prevState={chPrev} />
