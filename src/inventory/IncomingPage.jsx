@@ -11,7 +11,7 @@ import { IC } from './theme.jsx'
 import Seg from './Seg.jsx'
 import { C, fmtBig } from '../utils.js'
 import { usePhone } from './useInward.js'
-import { Card, InwardTable, KpiDesk, Legend } from './InwardPage.jsx'
+import { Card, InwardTable, KpiDesk, Legend, InfoTip } from './InwardPage.jsx'
 import { stockIndex, attachStock, fmtUnits, fmtDayYear, fmtPct, pctChange, addDays, dayDiff, SOURCE_COLORS, SOURCE_TYPES } from './inwardUtils.js'
 import { GRAINS, bucketLabel, decodeBooked, bookingTrend, bookedBetween, facilityBars, arrivalsByWeek, vendorPendency, sameDaysLastMonth } from './incomingModel.js'
 
@@ -193,14 +193,14 @@ export default function IncomingPage({ data, loading, error, invData, invLoading
   const sourceLabel = source === 'all' ? 'all sources' : source
   const axis = { tick: { fontSize: 12, fill: IC.t3 }, axisLine: false, tickLine: false }
   const note = data && (
-    <>
-      Purchase orders in Unicommerce since Apr 25{data.asOf ? `, data as of ${data.asOf.slice(0, 16)}` : ''}. Each vendor order is counted once,
-      however many warehouse or carton copies it has. Received = GRNs. Pieces are shown for plain SKUs and for carton SKUs whose piece count
-      is confirmed by a second copy of the order; other carton lines are counted as lines only ("unit unclear").
-      Internal POs are not counted. Vendors not in the vendor mapping are shown as Unmapped.
-      Inhouse includes the monthly production-plan POs (INHOUSE-PRODUCTION-…), which carry plan quantities; pick Domestic or Import to see vendor orders alone.
-      {data.unresolved?.lines ? ` ${fmtUnits(data.unresolved.lines)} open lines for raw material or SKUs not in the SKU master are not shown.` : ''}
-    </>
+    <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <li>Unicommerce POs since Apr 25{data.asOf ? ` · as of ${fmtDayYear(data.asOf.slice(0, 10))} ${data.asOf.slice(11, 16)}` : ''}.</li>
+      <li>Each order counted once across warehouse / carton copies. Received = GRNs.</li>
+      <li>Carton lines without a confirmed piece count show as "unit unclear" (no pieces).</li>
+      <li>Internal POs excluded. Vendors missing from the vendor mapping show as Unmapped.</li>
+      <li>Inhouse includes monthly production-plan POs (plan quantities).</li>
+      {data.unresolved?.lines ? <li>{fmtUnits(data.unresolved.lines)} open raw-material / unmapped-SKU lines not shown.</li> : null}
+    </ul>
   )
   const skel = h => <div aria-busy="true" style={{ height: h, borderRadius: isPhone ? M.radius.card : 16, background: isPhone ? '#ebe8e1' : IC.surface, opacity: 0.7 }} />
   const Kpi = isPhone ? KpiPhone : KpiDesk
@@ -209,13 +209,15 @@ export default function IncomingPage({ data, loading, error, invData, invLoading
     <div style={{ background: isPhone ? M.bg : IC.page, flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden',
       padding: isPhone ? '12px 16px 96px' : width >= 1280 ? '0px 24px 40px' : '0px 20px 40px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: isPhone ? gap : 18 }}>
       {error && !data && <div role="alert" style={{ padding: '12px 14px', borderRadius: 12, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12.5 }}>⚠ {error}</div>}
-      {note && <div style={{ fontSize: 12, color: isPhone ? M.muted : IC.t3, lineHeight: 1.5, maxWidth: 1100 }}>{note}</div>}
-
       {data && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+          {/* Notes behind an ⓘ at the row's right end (phone: beside the source picker). */}
+          <div style={{ order: isPhone ? 1 : 3, marginLeft: isPhone ? 0 : 'auto' }}>
+            <InfoTip text={note} label="About this data" width={340} />
+          </div>
           {isPhone ? (
             <select value={source} onChange={e => setSource(e.target.value)} aria-label="Source"
-              style={{ width: '100%', minHeight: 44, fontSize: 16, padding: '0 10px', borderRadius: 9, border: `1px solid ${M.line}`, background: '#fff', color: M.ink, fontFamily: 'var(--font)' }}>
+              style={{ order: 0, flex: 1, minWidth: 0, minHeight: 44, fontSize: 16, padding: '0 10px', borderRadius: 9, border: `1px solid ${M.line}`, background: '#fff', color: M.ink, fontFamily: 'var(--font)' }}>
               <option value="all">All sources</option>
               {sources.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
@@ -224,7 +226,7 @@ export default function IncomingPage({ data, loading, error, invData, invLoading
           )}
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search PO, SKU, product, vendor, warehouse" aria-label="Search incoming"
             title="Filters the Future POs and vendor tables"
-            style={{ width: isPhone ? '100%' : 300, boxSizing: 'border-box', minHeight: isPhone ? 44 : 32, fontSize: isPhone ? 16 : 12.5, padding: '0 12px', borderRadius: 9,
+            style={{ order: 2, width: isPhone ? '100%' : 300, boxSizing: 'border-box', minHeight: isPhone ? 44 : 32, fontSize: isPhone ? 16 : 12.5, padding: '0 12px', borderRadius: 9,
               border: `1px solid ${q ? IC.accBorder : (isPhone ? M.line : IC.border2)}`, background: isPhone ? '#fff' : IC.surface, color: IC.t1, fontFamily: 'var(--font)', outline: 'none' }} />
         </div>
       )}

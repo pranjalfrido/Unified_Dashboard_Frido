@@ -604,7 +604,7 @@ function FiltersButton({ opts, filters, setFilters }) {
 
 // Small "i" circle → popover with the ratio/finished-goods notes (desktop only; phone keeps the
 // always-visible lines under the master card, matching the mockup's inline ⓘ convention there).
-function InfoTip({ text }) {
+export function InfoTip({ text, label = 'Inward notes', width = 280 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
@@ -614,12 +614,12 @@ function InfoTip({ text }) {
   }, [])
   return (
     <div ref={ref} style={{ position: 'relative', flexShrink: 0 }}>
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Inward notes"
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={label}
         style={{ display: 'inline-grid', placeItems: 'center', width: 20, height: 20, borderRadius: '50%', border: `1px solid ${IC.border2}`, background: open ? IC.accDim : IC.surface, color: IC.t3, fontSize: 11, fontStyle: 'italic', fontWeight: 700, fontFamily: 'var(--font)', cursor: 'pointer', padding: 0 }}>
         i
       </button>
       {open && (
-        <div role="dialog" style={{ position: 'absolute', top: '125%', right: 0, zIndex: 200, width: 280, background: IC.surface, border: `1px solid ${IC.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.18)', padding: '10px 12px', fontSize: 12, color: IC.t2, lineHeight: 1.5 }}>
+        <div role="dialog" style={{ position: 'absolute', top: '125%', right: 0, zIndex: 200, width, maxWidth: 'calc(100vw - 32px)', background: IC.surface, border: `1px solid ${IC.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.18)', padding: '10px 12px', fontSize: 12, color: IC.t2, lineHeight: 1.5 }}>
           {text}
         </div>
       )}
