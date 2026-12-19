@@ -1,0 +1,218 @@
+// One deterministic date-range resolver for NavAI questions (IST). Same conventions as the
+// dashboard's date picker (src/App.jsx DateRangePicker PRESETS):
+//   MTD / "this month" = 1st → yesterday (the dashboard's MTD; empty on the 1st)
+//   last 7 / 15 / 30 days = today−6 / −14 / −29 → today (the picker's presets include today)
+//   quarters = Indian FY quarters (Q1 Apr–Jun … Q4 Jan–Mar); YTD = 1 Apr → today
+//   last week = Mon–Sun before this week
+// resolveDateRange(text, now?) → null when the text names no range, else
+//   { kind, label, start, end, phrase, compare?: { kind, label, start, end }, empty?: true }
+// Pure: no I/O. PULSE_NOW (via nowInstant) fixes the clock in tests.
+import { nowInstant } from './dates.js';
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const DAY = 86400000;
+const iso = d => d.toISOString().slice(0, 10);
+const addDays = (d, n) => new Date(d.getTime() + n * DAY);
+const ymd = (y, m, d) => new Date(Date.UTC(y, m, d)); // m 0-based; overflow allowed
+const monthEnd = (y, m) => ymd(y, m + 1, 0);
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONTH_RE = '(?<![a-z])(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?![a-z])';
+const monthIdx = s => MONTHS.indexOf(s.slice(0, 3).toLowerCase());
+const MON_LABEL = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function todayIst(now = nowInstant()) {
+  const w = new Date(now.getTime() + IST_OFFSET_MS);
+  return ymd(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate());
+}
+
+function fmtDay(d) { return `${d.getUTCDate()} ${MON_LABEL[d.getUTCMonth()]} ${d.getUTCFullYear()}`; }
+export function rangeLabel(start, end) {
+  const s = new Date(start + 'T00:00:00Z'), e = new Date(end + 'T00:00:00Z');
+  if (start === end) return fmtDay(s);
+  const sameMonth = s.getUTCFullYear() === e.getUTCFullYear() && s.getUTCMonth() === e.getUTCMonth();
+  if (sameMonth && s.getUTCDate() === 1 && iso(monthEnd(s.getUTCFullYear(), s.getUTCMonth())) === end) {
+    return `${MON_LABEL[s.getUTCMonth()]} ${s.getUTCFullYear()} (1–${e.getUTCDate()})`;
+  }
+  if (sameMonth) return `${s.getUTCDate()}–${e.getUTCDate()} ${MON_LABEL[s.getUTCMonth()]} ${s.getUTCFullYear()}`;
+  if (s.getUTCFullYear() === e.getUTCFullYear()) return `${s.getUTCDate()} ${MON_LABEL[s.getUTCMonth()]} – ${fmtDay(e)}`;
+  return `${fmtDay(s)} – ${fmtDay(e)}`;
+}
+
+function mk(kind, s, e, phrase, extra = {}) {
+  const start = iso(s), end = iso(e);
+  const out = { kind, start, end, label: rangeLabel(start, end), phrase, ...extra };
+  if (start > end) { out.empty = true; out.label = 'no completed days yet'; }
+  return out;
+}
+
+// Previous period of the same length, ending the day before start (the dashboard's "vs previous period").
+export function previousPeriod(r) {
+  const s = new Date(r.start + 'T00:00:00Z'), e = new Date(r.end + 'T00:00:00Z');
+  // Whole calendar month → whole previous month; MTD → same days of the previous month.
+  if (r.kind === 'month' || r.kind === 'last_month') {
+    const y = s.getUTCFullYear(), m = s.getUTCMonth() - 1;
+    return mk('month', ymd(y, m, 1), monthEnd(y, m), 'previous month');
+  }
+  if (r.kind === 'mtd') {
+    const y = s.getUTCFullYear(), m = s.getUTCMonth() - 1;
+    const endDay = Math.min(e.getUTCDate(), monthEnd(y, m).getUTCDate());
+    return mk('range', ymd(y, m, 1), ymd(y, m, endDay), 'same days last month');
+  }
+  const len = Math.round((e - s) / DAY) + 1;
+  return mk('range', addDays(s, -len), addDays(s, -1), 'previous period');
+}
+
+function fyStartYear(d) { return d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; }
+function fyQuarterStart(d) {
+  const m = d.getUTCMonth();
+  const qm = m >= 3 ? 3 + Math.floor((m - 3) / 3) * 3 : 0;
+  return ymd(d.getUTCFullYear(), qm, 1);
+}
+
+// A named month: "Oct", "October 2026", "Oct'26". Without a year → the latest one not in the future.
+function namedMonth(mi, yearStr, today) {
+  let y;
+  if (yearStr) { y = Number(yearStr.length === 2 ? '20' + yearStr : yearStr); }
+  else { y = today.getUTCFullYear(); if (ymd(y, mi, 1) > today) y -= 1; }
+  return { y, m: mi };
+}
+function monthRange(y, m, today, phrase) {
+  const s = ymd(y, m, 1);
+  const curMonth = y === today.getUTCFullYear() && m === today.getUTCMonth();
+  // The current month by name means month-to-date (till yesterday), like "this month".
+  if (curMonth) return mk('mtd', s, addDays(today, -1), phrase);
+  return mk('month', s, monthEnd(y, m), phrase);
+}
+
+function parseDay(dStr, mStr, yStr, today) {
+  const mi = monthIdx(mStr);
+  const { y } = yStr ? { y: Number(yStr.length === 2 ? '20' + yStr : yStr) } : namedMonth(mi, null, today);
+  const dt = ymd(y, mi, Number(dStr));
+  if (dt.getUTCMonth() !== mi) return null; // 31 Nov
+  return dt;
+}
+
+export function resolveDateRange(text, now = nowInstant()) {
+  if (!text) return null;
+  const t = ' ' + String(text).toLowerCase().replace(/[’']/g, "'").replace(/[–—]/g, '-').replace(/\s+/g, ' ') + ' ';
+  const today = todayIst(now);
+  const yest = addDays(today, -1);
+  const N = '(?<![\\w.])';
+  let m;
+
+  // 1. ISO dates: "2026-11-01 to 2026-11-15" or a single ISO date.
+  if ((m = t.match(/(\d{4}-\d{2}-\d{2})\s*(?:to|-|till|until|through)\s*(\d{4}-\d{2}-\d{2})/))) {
+    return mk('range', new Date(m[1] + 'T00:00:00Z'), new Date(m[2] + 'T00:00:00Z'), m[0].trim());
+  }
+
+  // 2. "1 to 28 Oct 2026", "21-27 Oct", "from 1 to 28 October".
+  if ((m = t.match(new RegExp(`${N}(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:to|-|till|until)\\s*(\\d{1,2})(?:st|nd|rd|th)?\\s+${MONTH_RE}(?:,?\\s*'?(\\d{4}|\\d{2})(?!\\d))?`)))) {
+    const a = parseDay(m[1], m[3], m[4], today), b = parseDay(m[2], m[3], m[4], today);
+    if (a && b) return mk('range', a, b, m[0].trim());
+  }
+  // 3. "1 Oct to 15 Nov 2026", "25 Nov - 3 Dec".
+  if ((m = t.match(new RegExp(`${N}(\\d{1,2})(?:st|nd|rd|th)?\\s+${MONTH_RE}(?:\\s+(\\d{4}))?\\s*(?:to|-|till|until)\\s*(\\d{1,2})(?:st|nd|rd|th)?\\s+${MONTH_RE}(?:,?\\s*(\\d{4}))?`)))) {
+    const yB = m[6] || m[3];
+    const b = parseDay(m[4], m[5], yB, today);
+    let a = parseDay(m[1], m[2], m[3] || (yB ? String(b.getUTCFullYear()) : null), today);
+    if (a && b && a > b && !m[3]) a = parseDay(m[1], m[2], String(b.getUTCFullYear() - 1), today);
+    if (a && b) return mk('range', a, b, m[0].trim());
+  }
+
+  // 4. Comparisons of named months: "Nov vs Oct", "October vs September 2026", "Nov 2026 compared to Oct".
+  if ((m = t.match(new RegExp(`${MONTH_RE}(?:\\s+'?(\\d{4}|\\d{2}))?\\s*(?:vs\\.?|versus|v/s|compared (?:to|with)|against)\\s*${MONTH_RE}(?:\\s+'?(\\d{4}|\\d{2}))?`)))) {
+    const yearA = m[2] || m[4] || null;
+    const a = namedMonth(monthIdx(m[1]), yearA, today);
+    let b = namedMonth(monthIdx(m[3]), m[4] || null, today);
+    if (!m[4]) { // the second month: the latest one not after the first
+      b = { y: a.y, m: monthIdx(m[3]) };
+      if (b.m > a.m) b.y -= 1;
+    }
+    const ra = monthRange(a.y, a.m, today, m[0].trim());
+    const rb = monthRange(b.y, b.m, today, m[0].trim());
+    // MTD vs a full month compares the same days, like the dashboard's previous-period view.
+    const cmp = ra.kind === 'mtd' ? { ...previousPeriod(ra), phrase: m[0].trim() } : rb;
+    return { ...ra, kind: 'compare', compare: { kind: cmp.kind, start: cmp.start, end: cmp.end, label: cmp.label } };
+  }
+
+  // 5. Relative phrases.
+  const rel = [
+    [/\bmtd\b|\bmonth to date\b|\bthis month\b|\bcurrent month\b|\bmonth so far\b/, () => mk('mtd', ymd(today.getUTCFullYear(), today.getUTCMonth(), 1), yest, 'this month till yesterday')],
+    [/\btoday\b|\bright now\b|\bso far today\b/, () => mk('today', today, today, 'today')],
+    [/\bday before yesterday\b/, () => mk('day', addDays(today, -2), addDays(today, -2), 'day before yesterday')],
+    [/\byesterday(?:'s)?\b/, () => mk('yesterday', yest, yest, 'yesterday')],
+    [/\blast (\d{1,3}) days\b|\bpast (\d{1,3}) days\b|\bprevious (\d{1,3}) days\b/, mm => { const n = Number(mm[1] || mm[2] || mm[3]); return mk('last_n_days', addDays(today, -(n - 1)), today, `last ${n} days`, { days: n }); }],
+    [/\blast (?:one |1 )?week\b|\bprevious week\b|\blast wk\b/, () => { const dow = (today.getUTCDay() + 6) % 7; const ws = addDays(today, -dow); return mk('last_week', addDays(ws, -7), addDays(ws, -1), 'last week'); }],
+    [/\bthis week\b|\bwtd\b|\bweek to date\b/, () => { const dow = (today.getUTCDay() + 6) % 7; return mk('wtd', addDays(today, -dow), today, 'this week'); }],
+    [/\blast fortnight\b|\blast two weeks\b|\blast 2 weeks\b/, () => mk('last_n_days', addDays(today, -13), today, 'last 14 days', { days: 14 })],
+    [/\blast month(?:'s)?\b|\bprevious month\b|\bpast month\b/, () => { const y = today.getUTCFullYear(), mo = today.getUTCMonth() - 1; return mk('last_month', ymd(y, mo, 1), monthEnd(y, mo), 'last month'); }],
+    [/\bmonth before last\b/, () => { const y = today.getUTCFullYear(), mo = today.getUTCMonth() - 2; return mk('month', ymd(y, mo, 1), monthEnd(y, mo), 'month before last'); }],
+    [/\blast quarter\b|\bprevious quarter\b/, () => { const qs = fyQuarterStart(today); const ps = ymd(qs.getUTCFullYear(), qs.getUTCMonth() - 3, 1); return mk('last_quarter', ps, addDays(qs, -1), 'last quarter (FY)'); }],
+    [/\bqtd\b|\bquarter to date\b|\bthis quarter\b|\bcurrent quarter\b/, () => mk('qtd', fyQuarterStart(today), yest, 'this quarter till yesterday (FY)')],
+    [/\blast (?:fy|financial year|fiscal year|fiscal)\b|\bprevious (?:fy|financial year)\b/, () => { const fy = fyStartYear(today) - 1; return mk('last_fy', ymd(fy, 3, 1), ymd(fy + 1, 2, 31), `FY ${fy}-${String(fy + 1).slice(2)}`); }],
+    [/\bytd\b|\byear to date\b|\bthis (?:fy|financial year|fiscal year|year)\b|\bcurrent (?:fy|financial year)\b/, () => { const fy = fyStartYear(today); return mk('ytd', ymd(fy, 3, 1), today, `FY ${fy}-${String(fy + 1).slice(2)} to date`); }],
+    [/\blast year\b|\bprevious year\b/, () => { const y = today.getUTCFullYear() - 1; return mk('year', ymd(y, 0, 1), ymd(y, 11, 31), `calendar ${y}`); }],
+  ];
+  // An explicit day or month WITH a year beats a relative phrase: "last month (Sep 2026)".
+  if (!/\b(?:vs\.?|versus|compared?)\b/.test(t)) {
+    const dy = t.match(new RegExp(`${N}(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH_RE},?\\s*(\\d{4})(?!\\d)`));
+    if (dy) { const d = parseDay(dy[1], dy[2], dy[3], today); if (d) return mk('day', d, d, dy[0].trim()); }
+    const my = t.match(new RegExp(`${MONTH_RE}\\s*'?(\\d{4})(?!\\d)`));
+    if (my) { const { y, m: mi } = namedMonth(monthIdx(my[1]), my[2], today); return monthRange(y, mi, today, my[0].trim()); }
+  }
+  // Explicit FY quarter: "Q3", "Q3 FY26", "Q2 2026-27".
+  if ((m = t.match(/\bq([1-4])(?:\s*(?:fy\s*'?|fy)?(\d{2,4})(?:-(\d{2}))?)?\b/))) {
+    const q = Number(m[1]);
+    let fy;
+    if (m[2]) { const n = Number(m[2].length === 2 ? '20' + m[2] : m[2]); fy = /fy/.test(m[0]) && m[2].length === 2 && !m[3] ? n - 1 : n; }
+    else {
+      fy = fyStartYear(today);
+      const qStartM = [3, 6, 9, 0][q - 1];
+      if (ymd(q === 4 ? fy + 1 : fy, qStartM, 1) > today) fy -= 1;
+    }
+    const sm = [3, 6, 9, 0][q - 1], sy = q === 4 ? fy + 1 : fy;
+    const s = ymd(sy, sm, 1), e = monthEnd(sy, sm + 2);
+    const curQ = s <= today && today <= e;
+    return mk(curQ ? 'qtd' : 'quarter', s, curQ ? yest : e, `Q${q} FY${String(fy + 1).slice(2)}`);
+  }
+  // Same-month comparisons phrased relatively: "this month vs last month", "vs previous period".
+  const wantsPrev = /\b(?:vs\.?|versus|compared? (?:to|with)|change|growth|against)\b[^.?]*\b(?:previous period|last period|prior period|last month|previous month|same period)\b|\bvs\.? (?:pp|previous)\b|\bmom\b|\bmonth on month\b/.test(t);
+  for (const [re, fn] of rel) {
+    const mm = t.match(re);
+    if (!mm) continue;
+    const r = fn(mm);
+    if (wantsPrev && r.kind !== 'last_month') {
+      const p = previousPeriod(r);
+      return { ...r, kind: 'compare', base_kind: r.kind, compare: { kind: p.kind, start: p.start, end: p.end, label: p.label } };
+    }
+    if (wantsPrev && r.kind === 'last_month' && /\bthis month\b|\bmtd\b/.test(t)) continue; // "this month vs last month" handled by mtd
+    return r;
+  }
+
+  // 6. A single day: "27 Oct 2026", "on 1 Nov", "Nov 27", "1 March 2023".
+  if ((m = t.match(new RegExp(`${N}(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH_RE}(?:,?\\s*'?(\\d{4}|\\d{2})(?!\\d))?`)))) {
+    const d = parseDay(m[1], m[2], m[3], today);
+    if (d) return mk('day', d, d, m[0].trim());
+    if (Number(m[1]) >= 1 && Number(m[1]) <= 31) return null; // "31 Nov": no such day, don't guess the month
+  }
+  if ((m = t.match(new RegExp(`${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s*(\\d{4}))?(?!\\d)`)))) {
+    const d = parseDay(m[2], m[1], m[3], today);
+    if (d && !(Number(m[2]) > 31)) return mk('day', d, d, m[0].trim());
+  }
+
+  // 7. A named month alone: "Sep 2026", "October", "in Oct'26".
+  if ((m = t.match(new RegExp(`(?<![a-z])${MONTH_RE}(?![a-z])(?:\\s*'?(\\d{4}|\\d{2})(?!\\d))?`)))) {
+    // "may" is also a verb: only take it with a year or after "in/for/of".
+    if (/^may$/.test(m[1]) && !m[2] && !new RegExp(`\\b(?:in|for|of|during)\\s+may\\b`).test(t)) return null;
+    const { y, m: mi } = namedMonth(monthIdx(m[1]), m[2] || null, today);
+    return monthRange(y, mi, today, m[0].trim());
+  }
+  // 8. A bare year: "in 2025" → calendar year (FY wording handled above).
+  if ((m = t.match(/\b(?:in|for|during)\s+(20\d{2})\b/))) {
+    const y = Number(m[1]);
+    return mk('year', ymd(y, 0, 1), y === today.getUTCFullYear() ? today : ymd(y, 11, 31), `calendar ${y}`);
+  }
+  if (/\ball months\b|\ball time\b|\bsince (?:the )?(?:start|beginning)\b|\bever\b/.test(t)) return { kind: 'all', start: null, end: null, label: 'all months', phrase: 'all months' };
+  return null;
+}

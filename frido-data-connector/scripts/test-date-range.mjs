@@ -1,0 +1,279 @@
+// Date-range resolver (lib/dateRange.js): every question in docs/pulse_test_set.csv, plus the other phrasings
+// NavAI is asked (last 7/30 days, last week, MTD, QTD, YTD, named months, "Nov vs Oct", custom dates).
+// Clock fixed at 15 Dec 2026 11:30 IST (the date the graded rows 121–182 were written).
+//   node scripts/test-date-range.mjs
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { resolveDateRange, previousPeriod } from '../lib/dateRange.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const NOW = new Date('2026-12-15T06:00:00Z');
+let bad = 0, n = 0;
+const show = x => x ? `${x.kind} ${x.start}..${x.end}${x.compare ? ' vs ' + x.compare.start + '..' + x.compare.end : ''}` : 'null';
+const check = (name, got, want) => { n++; const ok = got === want; if (!ok) { bad++; console.log(`FAIL ${name}\n     got  ${got}\n     want ${want}`); } };
+
+function readCsv(file) {
+  const csv = fs.readFileSync(file, 'utf8'); const rows = []; let cur = '', q = false, row = [];
+  for (let i = 0; i < csv.length; i++) {
+    const c = csv[i];
+    if (q) { if (c === '"' && csv[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur.replace(/\r$/, '')); rows.push(row); row = []; cur = ''; } else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.slice(1).filter(r => r.length > 2);
+}
+
+// Expected range per test-set row (id → "kind start..end"). Checked by hand against the row's
+// dashboard_page_and_filters column; relative rows use the 15 Dec clock.
+const EXPECT = {
+  1: "range 2026-10-01..2026-10-28",
+  2: "range 2026-10-01..2026-10-28",
+  3: "month 2026-09-01..2026-09-30",
+  4: "last_week 2026-12-07..2026-12-13",
+  5: "range 2026-10-01..2026-10-28",
+  6: "range 2026-10-01..2026-10-28",
+  7: "last_n_days 2026-11-16..2026-12-15",
+  8: "compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14",
+  9: "range 2026-10-01..2026-10-28",
+  10: "month 2026-09-01..2026-09-30",
+  11: "range 2026-10-01..2026-10-28",
+  12: "null",
+  13: "day 2026-10-27..2026-10-27",
+  14: "month 2026-09-01..2026-09-30",
+  15: "month 2026-09-01..2026-09-30",
+  16: "null",
+  17: "null",
+  18: "null",
+  19: "null",
+  20: "null",
+  21: "null",
+  22: "null",
+  23: "month 2026-09-01..2026-09-30",
+  24: "month 2026-09-01..2026-09-30",
+  25: "month 2026-09-01..2026-09-30",
+  26: "month 2026-09-01..2026-09-30",
+  27: "month 2026-09-01..2026-09-30",
+  28: "month 2026-09-01..2026-09-30",
+  29: "month 2026-09-01..2026-09-30",
+  30: "mtd 2026-12-01..2026-12-14",
+  31: "last_month 2026-11-01..2026-11-30",
+  32: "month 2026-10-01..2026-10-31",
+  33: "month 2026-10-01..2026-10-31",
+  34: "mtd 2026-12-01..2026-12-14",
+  35: "null",
+  36: "null",
+  37: "null",
+  38: "today 2026-12-15..2026-12-15",
+  39: "day 2023-03-01..2023-03-01",
+  40: "null",
+  41: "range 2026-10-01..2026-10-28",
+  42: "range 2026-10-01..2026-10-28",
+  43: "range 2026-10-01..2026-10-28",
+  44: "range 2026-10-01..2026-10-28",
+  45: "null",
+  46: "yesterday 2026-12-14..2026-12-14",
+  47: "month 2026-09-01..2026-09-30",
+  48: "month 2026-09-01..2026-09-30",
+  49: "range 2026-10-21..2026-10-27",
+  50: "null",
+  51: "null",
+  52: "null",
+  53: "null",
+  54: "null",
+  55: "null",
+  56: "null",
+  57: "month 2026-10-01..2026-10-31",
+  58: "month 2026-10-01..2026-10-31",
+  59: "month 2026-10-01..2026-10-31",
+  60: "month 2026-09-01..2026-09-30",
+  61: "month 2026-09-01..2026-09-30",
+  62: "month 2026-10-01..2026-10-31",
+  63: "month 2026-09-01..2026-09-30",
+  64: "month 2026-09-01..2026-09-30",
+  65: "month 2026-09-01..2026-09-30",
+  66: "month 2026-09-01..2026-09-30",
+  67: "range 2026-10-01..2026-10-31",
+  68: "month 2026-09-01..2026-09-30",
+  69: "null",
+  70: "null",
+  71: "last_month 2026-11-01..2026-11-30",
+  72: "all null..null",
+  73: "last_month 2026-11-01..2026-11-30",
+  74: "last_month 2026-11-01..2026-11-30",
+  75: "last_month 2026-11-01..2026-11-30",
+  76: "range 2026-10-01..2026-10-31",
+  77: "compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14",
+  78: "mtd 2026-12-01..2026-12-14",
+  79: "last_n_days 2026-11-16..2026-12-15",
+  80: "mtd 2026-12-01..2026-12-14",
+  81: "mtd 2026-12-01..2026-12-14",
+  82: "mtd 2026-12-01..2026-12-14",
+  83: "mtd 2026-12-01..2026-12-14",
+  84: "null",
+  85: "null",
+  86: "null",
+  87: "last_month 2026-11-01..2026-11-30",
+  88: "null",
+  89: "null",
+  90: "month 2026-10-01..2026-10-31",
+  91: "null",
+  92: "null",
+  93: "null",
+  94: "month 2026-09-01..2026-09-30",
+  95: "all null..null",
+  96: "all null..null",
+  97: "month 2026-09-01..2026-09-30",
+  98: "null",
+  99: "month 2026-09-01..2026-09-30",
+  100: "mtd 2026-12-01..2026-12-14",
+  101: "last_month 2026-11-01..2026-11-30",
+  102: "mtd 2026-12-01..2026-12-14",
+  103: "last_month 2026-11-01..2026-11-30",
+  104: "mtd 2026-12-01..2026-12-14",
+  105: "null",
+  106: "null",
+  107: "null",
+  108: "null",
+  109: "day 2026-11-01..2026-11-01",
+  110: "null",
+  111: "month 2026-10-01..2026-10-31",
+  112: "null",
+  113: "month 2026-11-01..2026-11-30",
+  114: "month 2026-11-01..2026-11-30",
+  115: "null",
+  116: "null",
+  117: "last_month 2026-11-01..2026-11-30",
+  118: "last_month 2026-11-01..2026-11-30",
+  119: "yesterday 2026-12-14..2026-12-14",
+  120: "yesterday 2026-12-14..2026-12-14",
+  121: "last_month 2026-11-01..2026-11-30",
+  122: "mtd 2026-12-01..2026-12-14",
+  123: "last_month 2026-11-01..2026-11-30",
+  124: "mtd 2026-12-01..2026-12-14",
+  125: "last_month 2026-11-01..2026-11-30",
+  126: "mtd 2026-12-01..2026-12-14",
+  127: "last_month 2026-11-01..2026-11-30",
+  128: "mtd 2026-12-01..2026-12-14",
+  129: "last_month 2026-11-01..2026-11-30",
+  130: "mtd 2026-12-01..2026-12-14",
+  131: "last_month 2026-11-01..2026-11-30",
+  132: "mtd 2026-12-01..2026-12-14",
+  133: "last_month 2026-11-01..2026-11-30",
+  134: "mtd 2026-12-01..2026-12-14",
+  135: "last_month 2026-11-01..2026-11-30",
+  136: "mtd 2026-12-01..2026-12-14",
+  137: "last_month 2026-11-01..2026-11-30",
+  138: "mtd 2026-12-01..2026-12-14",
+  139: "last_month 2026-11-01..2026-11-30",
+  140: "mtd 2026-12-01..2026-12-14",
+  141: "last_month 2026-11-01..2026-11-30",
+  142: "mtd 2026-12-01..2026-12-14",
+  143: "last_month 2026-11-01..2026-11-30",
+  144: "mtd 2026-12-01..2026-12-14",
+  145: "last_month 2026-11-01..2026-11-30",
+  146: "mtd 2026-12-01..2026-12-14",
+  147: "last_month 2026-11-01..2026-11-30",
+  148: "mtd 2026-12-01..2026-12-14",
+  149: "last_month 2026-11-01..2026-11-30",
+  150: "mtd 2026-12-01..2026-12-14",
+  151: "last_month 2026-11-01..2026-11-30",
+  152: "mtd 2026-12-01..2026-12-14",
+  153: "last_month 2026-11-01..2026-11-30",
+  154: "mtd 2026-12-01..2026-12-14",
+  155: "last_month 2026-11-01..2026-11-30",
+  156: "mtd 2026-12-01..2026-12-14",
+  157: "last_month 2026-11-01..2026-11-30",
+  158: "mtd 2026-12-01..2026-12-14",
+  159: "last_month 2026-11-01..2026-11-30",
+  160: "mtd 2026-12-01..2026-12-14",
+  161: "last_month 2026-11-01..2026-11-30",
+  162: "mtd 2026-12-01..2026-12-14",
+  163: "last_month 2026-11-01..2026-11-30",
+  164: "mtd 2026-12-01..2026-12-14",
+  165: "last_month 2026-11-01..2026-11-30",
+  166: "mtd 2026-12-01..2026-12-14",
+  167: "last_month 2026-11-01..2026-11-30",
+  168: "mtd 2026-12-01..2026-12-14",
+  169: "last_month 2026-11-01..2026-11-30",
+  170: "mtd 2026-12-01..2026-12-14",
+  171: "last_month 2026-11-01..2026-11-30",
+  172: "mtd 2026-12-01..2026-12-14",
+  173: "last_month 2026-11-01..2026-11-30",
+  174: "mtd 2026-12-01..2026-12-14",
+  175: "last_month 2026-11-01..2026-11-30",
+  176: "mtd 2026-12-01..2026-12-14",
+  177: "last_month 2026-11-01..2026-11-30",
+  178: "mtd 2026-12-01..2026-12-14",
+  179: "today 2026-12-15..2026-12-15",
+  180: "null",
+  181: "null",
+  182: "null",
+};
+
+const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
+for (const r of rows) {
+  if (!(r[0] in EXPECT)) { bad++; console.log(`FAIL row ${r[0]} has no expectation (new test-set row?)`); continue; }
+  check(`row ${r[0]}: ${r[2].slice(0, 60)}`, show(resolveDateRange(r[2], NOW)), EXPECT[r[0]]);
+}
+console.log(`test set: ${rows.length} rows (${Object.values(EXPECT).filter(v => v !== 'null').length} with a range)`);
+
+// Other phrasings (same clock: Tue 15 Dec 2026).
+const EXTRA = [
+  ['D2C revenue yesterday', 'yesterday 2026-12-14..2026-12-14'],
+  ['revenue day before yesterday', 'day 2026-12-13..2026-12-13'],
+  ['orders last 7 days', 'last_n_days 2026-12-09..2026-12-15'],
+  ['RTO in the past 30 days', 'last_n_days 2026-11-16..2026-12-15'],
+  ['last 15 days sales', 'last_n_days 2026-12-01..2026-12-15'],
+  ['sales last week', 'last_week 2026-12-07..2026-12-13'],
+  ['sales this week', 'wtd 2026-12-14..2026-12-15'],
+  ['MTD revenue', 'mtd 2026-12-01..2026-12-14'],
+  ['month to date ad spend', 'mtd 2026-12-01..2026-12-14'],
+  ['QTD revenue', 'qtd 2026-10-01..2026-12-14'],
+  ['revenue this quarter', 'qtd 2026-10-01..2026-12-14'],
+  ['last quarter revenue', 'last_quarter 2026-07-01..2026-09-30'],
+  ['YTD revenue', 'ytd 2026-04-01..2026-12-15'],
+  ['revenue this financial year', 'ytd 2026-04-01..2026-12-15'],
+  ['revenue last FY', 'last_fy 2025-04-01..2026-03-31'],
+  ['Q2 revenue', 'quarter 2026-07-01..2026-09-30'],
+  ['Q4 revenue', 'quarter 2026-01-01..2026-03-31'],
+  ['Q3 revenue', 'qtd 2026-10-01..2026-12-14'],
+  ['Q1 FY27 revenue', 'quarter 2026-04-01..2026-06-30'],
+  ['revenue in October', 'month 2026-10-01..2026-10-31'],
+  ['revenue in Oct\'26', 'month 2026-10-01..2026-10-31'],
+  ['revenue in March', 'month 2026-03-01..2026-03-31'],
+  ['revenue in December', 'mtd 2026-12-01..2026-12-14'],
+  ['RTO % Nov vs Oct', 'compare 2026-11-01..2026-11-30 vs 2026-10-01..2026-10-31'],
+  ['November vs October 2026 revenue', 'compare 2026-11-01..2026-11-30 vs 2026-10-01..2026-10-31'],
+  ['Jan vs Dec revenue', 'compare 2026-01-01..2026-01-31 vs 2025-12-01..2025-12-31'],
+  ['Dec vs Nov revenue', 'compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14'],
+  ['this month vs last month revenue', 'compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14'],
+  ['last 7 days vs previous period', 'compare 2026-12-09..2026-12-15 vs 2026-12-02..2026-12-08'],
+  ['revenue from 25 Nov to 3 Dec', 'range 2026-11-25..2026-12-03'],
+  ['revenue from 25 Dec to 3 Jan', 'range 2025-12-25..2026-01-03'],
+  ['revenue 2026-11-01 to 2026-11-15', 'range 2026-11-01..2026-11-15'],
+  ['revenue on Nov 27', 'day 2026-11-27..2026-11-27'],
+  ['revenue on 27th November 2026', 'day 2026-11-27..2026-11-27'],
+  ['what was revenue in 2025', 'year 2025-01-01..2025-12-31'],
+  ['we may need more stock', 'null'],
+  ['sales in may', 'month 2026-05-01..2026-05-31'],
+  ['decide which courier to keep', 'null'],
+  ['separately for Delhivery', 'null'],
+  ['Compare Delhivery vs Bluedart delivery rate', 'null'],
+  ['31 Nov revenue', 'null'],
+];
+for (const [q, want] of EXTRA) check(`"${q}"`, show(resolveDateRange(q, NOW)), want);
+
+// Clock edge cases.
+const on1st = new Date('2026-12-01T06:00:00Z');
+const r1 = resolveDateRange('revenue this month', on1st);
+check('on the 1st, "this month" is empty (the dashboard disables MTD)', `${r1.empty} ${r1.label}`, 'true no completed days yet');
+check('in January, "last month" is December of last year', show(resolveDateRange('last month revenue', new Date('2027-01-10T06:00:00Z'))), 'last_month 2026-12-01..2026-12-31');
+check('IST: 19:00 UTC on 14 Dec is already 15 Dec in India', show(resolveDateRange('yesterday', new Date('2026-12-14T19:00:00Z'))), 'yesterday 2026-12-14..2026-12-14');
+check('in March, MTD vs same days of Feb clamps to 28 Feb', show(previousPeriod(resolveDateRange('MTD', new Date('2027-03-31T06:00:00Z')))), 'range 2027-02-01..2027-02-28');
+check('label of a whole month', resolveDateRange('Sep 2026', NOW).label, 'Sep 2026 (1–30)');
+check('label of MTD', resolveDateRange('this month', NOW).label, '1–14 Dec 2026');
+
+console.log(bad ? `\n${bad} of ${n} failed` : `\nAll ${n} checks passed`);
+process.exit(bad ? 1 : 0);
