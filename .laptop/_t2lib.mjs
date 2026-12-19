@@ -2,7 +2,7 @@ import { chromium } from 'playwright'
 export const VPS = { s15: { w: 1280, h: 720, dpr: 1.5 }, s1366: { w: 1366, h: 768, dpr: 1 }, s1920: { w: 1920, h: 1080, dpr: 1 } }
 const FLAG_KEY = 'nav.newLayout.00000000-0000-4000-8000-0000000000a1'
 export const pause = ms => new Promise(r => setTimeout(r, ms))
-export async function openPage(browser, route, vp, { flag = true } = {}) {
+export async function openPage(browser, route, vp, { flag = true, hook = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: vp.w, height: vp.h }, deviceScaleFactor: vp.dpr, reducedMotion: 'reduce' })
   await ctx.route(/supabase\.co/, r => r.abort())
   await ctx.addInitScript(([k, on]) => {
@@ -19,6 +19,7 @@ export async function openPage(browser, route, vp, { flag = true } = {}) {
   await ctx.route(/\/api\/product-cost(\?|$)/, async r => { try { const q = r.request(); const x = await fetch('http://127.0.0.1:3001/api/product-cost', { method: 'POST', body: q.postData() || '{}', headers: { 'content-type': 'application/json' } }); r.fulfill({ status: x.status, body: await x.text(), contentType: 'application/json' }) } catch { r.abort() } })
   const page = await ctx.newPage()
   page.errs = []; page.on('pageerror', e => page.errs.push(String(e.message).slice(0, 200)))
+  if (hook) hook(page)
   await page.goto(`http://127.0.0.1:5240/${route}?as=admin`, { waitUntil: 'domcontentloaded', timeout: 120000 })
   let last = '', same = 0
   for (let i = 0; i < 40; i++) { await pause(1200); const s = await page.evaluate(() => document.body.innerText.length + '|' + document.querySelectorAll('svg').length); same = s === last ? same + 1 : 0; last = s; const busy = await page.evaluate(() => document.body.innerText.length < 400 || /Loading/.test(document.body.innerText.slice(0, 600))); if (same >= 2 && !busy && i > 3) break }

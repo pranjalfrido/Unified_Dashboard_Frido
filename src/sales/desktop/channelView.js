@@ -365,7 +365,9 @@ export function entityRows(data, id, { sub, prevSub = null, d2cSub = null } = {}
     const sm = data.subChannelMap || {}
     const rows = Object.entries(sm).filter(([k]) => !['International', 'Shopify B2B', 'Shopify International', 'Unknown', 'Retail Store'].includes(k)).map(([k, v]) => ({
       key: k, name: k, value: num(v.rev), net: num(v.netCalc?.netRev), orders: num(v.orders), units: num(v.qty), returnPct: v.netCalc?.totalReturnPct != null ? v.netCalc.totalReturnPct * 100 : null, prev: prevSub?.[k] > 0 ? prevSub[k] : null }))
-    return { title: 'Sub-channels', rows: d2cSub ? rows.filter(r => r.key === d2cSub).map(r => ({ ...r, net: d2cSubTotals(data, d2cSub).net })) : rows }
+      // MyFrido / Mobility rows show exactly what their own sub-tab headline shows (net + Return %), so the table never contradicts the tile
+      .map(r => { if (!D2C_SUBS.includes(r.key)) return r; const t = d2cSubTotals(data, r.key); return { ...r, net: t.net, returnPct: t.returnPct ?? r.returnPct } })
+    return { title: 'Sub-channels', rows: d2cSub ? rows.filter(r => r.key === d2cSub) : rows }
   }
   if (id === 'amazon') {
     const rows = [
