@@ -481,7 +481,7 @@ export function offlineBreakdown(data, sub) {
   const prev = (o.prevBySub || []).length ? part(o.prevBySub) : null
   const parts = [
     { key: 'net', label: 'Net revenue', value: cur.net },
-    { key: 'cn', label: 'Credit notes', value: cur.cn },
+    { key: 'cn', label: 'Credit notes (incl. GST)', value: cur.cn },
     { key: 'gst', label: 'GST', value: cur.gst },
   ].map(p => ({ ...p, pct: cur.gross > 0 ? p.value / cur.gross * 100 : 0, prevPct: prev && prev.gross > 0 ? prev[p.key] / prev.gross * 100 : null }))
   return { gross: cur.gross, parts }

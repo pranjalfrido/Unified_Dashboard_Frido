@@ -42,7 +42,7 @@ function LineChart({ points, fmt, tickFmt = fmt }) {
       <path d={path} fill="none" stroke="#1f5a3d" strokeWidth="2.2" />
       {pts.map((q, i) => { const last = i === pts.length - 1, p = q[2]; return (
         <g key={p.m}>
-          <circle cx={q[0]} cy={q[1]} r={last ? 5.5 : 4} fill={p.partial ? '#fff' : last ? '#1f5a3d' : '#fff'} stroke="#1f5a3d" strokeWidth="2" strokeDasharray={p.partial ? '3 2' : undefined} />
+          <circle cx={q[0]} cy={q[1]} r={last ? 5.5 : 4} fill={p.partial ? '#fff' : last ? '#1f5a3d' : '#fff'} stroke="#1f5a3d" strokeWidth="2" strokeDasharray={p.partial ? '3 2' : undefined}><title>{`${p.label}: ${fmt(p.v)}${p.partial ? ' (month not complete)' : ''}`}</title></circle>
           <text x={q[0]} y={q[1] - 12} textAnchor="middle" fontSize="12" fontWeight={last ? 700 : 500} fill={last ? '#18221d' : '#5d6762'}>{fmt(p.v)}</text>
         </g>) })}
       {points.map((p, i) => <text key={p.m} x={x(i)} y={H - 10} textAnchor="middle" fontSize="12.5" fontWeight={i === points.length - 1 ? 700 : 400} fill={i === points.length - 1 ? '#18221d' : '#76807b'}>{p.label}</text>)}

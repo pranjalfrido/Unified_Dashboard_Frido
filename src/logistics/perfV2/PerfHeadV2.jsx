@@ -12,6 +12,7 @@ import { SERIES, kGap } from '../../shell/seriesPalette.js'
 const GREEN = '#1f5a3d', GOOD = '#2f7a55', BAD = '#b5483b'
 const n = v => (v || 0).toLocaleString('en-IN')
 const p1 = (a, b) => (b ? `${((a / b) * 100).toFixed(1)}%` : '—')
+const rt = (a, b) => (b ? (a / b) * 100 : null)   // the rate itself, so the tile change is the change of the rate (same as the insight sentence)
 const d1 = v => (v != null ? `${(+v).toFixed(1)}d` : '—')
 const big = v => (v == null ? '—' : v >= 1e7 ? `${(v / 1e7).toFixed(2)} Cr` : v >= 1e5 ? `${(v / 1e5).toFixed(2)} L` : v >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : String(v))
 const gmv = v => (v == null ? '—' : v >= 1e7 ? `${(v / 1e7).toFixed(2)} Cr` : v >= 1e5 ? `${(v / 1e5).toFixed(1)} L` : v.toLocaleString('en-IN'))
@@ -62,8 +63,8 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, e
   const hero = chgOf(tot, P.total_shipments, false)
   const tiles1 = [
     { label: 'Total attempted', value: big(k.total_ofd_attempts), sub: `${p1(k.total_ofd_attempts, tot)} of total`, chg: chgOf(k.total_ofd_attempts, P.total_ofd_attempts), info: 'Shipments that went out for delivery at least once.' },
-    { label: 'FASR % (of att.)', value: p1(k.delivered_1attempt, k.total_ofd_attempts), sub: `${p1(k.delivered_1attempt, tot)} of total`, chg: chgOf(k.delivered_1attempt, P.delivered_1attempt), info: 'First-attempt success rate: delivered on the first attempt ÷ shipments attempted.' },
-    { label: 'RASR % (of att.)', value: p1(k.delivered_multi, k.total_ofd_attempts), sub: `${p1(k.delivered_multi, tot)} of total`, chg: chgOf(k.delivered_multi, P.delivered_multi), info: 'Re-attempt success rate: delivered after more than one attempt ÷ shipments attempted.' },
+    { label: 'FASR % (of att.)', value: p1(k.delivered_1attempt, k.total_ofd_attempts), sub: `${p1(k.delivered_1attempt, tot)} of total`, chg: chgOf(rt(k.delivered_1attempt, k.total_ofd_attempts), rt(P.delivered_1attempt, P.total_ofd_attempts)), info: 'First-attempt success rate: delivered on the first attempt ÷ shipments attempted.' },
+    { label: 'RASR % (of att.)', value: p1(k.delivered_multi, k.total_ofd_attempts), sub: `${p1(k.delivered_multi, tot)} of total`, chg: chgOf(rt(k.delivered_multi, k.total_ofd_attempts), rt(P.delivered_multi, P.total_ofd_attempts)), info: 'Re-attempt success rate: delivered after more than one attempt ÷ shipments attempted.' },
     { label: 'Multi-att del', value: big(k.delivered_multi), sub: `${p1(k.delivered_multi, tot)} of total`, chg: chgOf(k.delivered_multi, P.delivered_multi), info: 'Delivered on the second attempt or later.' },
     { label: 'Z-RTO', value: big(k.z_rto), sub: `${p1(k.z_rto, tot)} of total`, chg: chgOf(k.z_rto, P.z_rto, true), info: 'Shipments returned to origin without a delivery attempt. Lower is better.' },
   ]
