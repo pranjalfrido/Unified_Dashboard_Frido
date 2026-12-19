@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { fmtUpdated, fmtDateRangeHuman } from '../responsive/format.js'
+import { headerStatusText, headerStatusIsWarn } from './estimates.js'
 
 // The standard desktop page header (DESKTOP_DESIGN_SYSTEM.md §1c): title + "● Live · updated …" on the left; the split date
 // control, Refresh (icon) and Alerts on the right. Nothing else. The date picker and bell are the app's own components (slots).
@@ -27,14 +28,15 @@ const CSS = `
 `
 const STALE_MS = 7 * 60 * 60 * 1000
 
+// estimates (optional): { dataTill: '16 Dec', estimatedDays, comingIn, note } turns the status into 'Live · data till 16 Dec · 4 days estimated' with an amber dot (replaces the old full-width notice strips).
 // Optional slots (Product Cost): crumb before the title, badge after it, status in place of the live line, right in place of the "vs" box.
-export default function DesktopHeaderV2({ title, asOf, prev, onRefresh, loading, datePicker, bell, crumb = null, badge = null, status = null, right = null, noDate = false }) {
+export default function DesktopHeaderV2({ title, asOf, prev, onRefresh, loading, datePicker, bell, crumb = null, badge = null, status = null, right = null, noDate = false, estimates = null }) {
   const [now] = useState(() => Date.now())
   const old = asOf ? now - new Date(asOf).getTime() > STALE_MS : false
   return (
     <header className="dh2">
       <style>{CSS}</style>
-      <div className="tt">{crumb && <span className="crumb">{crumb}</span>}<h1>{title}</h1>{badge}{status ? <span className="lv"><i />{status}</span> : <span className={`lv${old ? ' old' : ''}`} title="When the data on this page was last built"><i />{asOf ? `Live · updated ${fmtUpdated(asOf)}` : 'Live'}</span>}</div>
+      <div className="tt">{crumb && <span className="crumb">{crumb}</span>}<h1>{title}</h1>{badge}{status ? <span className="lv"><i />{status}</span> : estimates && headerStatusIsWarn(estimates) ? <span className="lv old" title={estimates.note || 'Some days on this page are estimated'}><i />{headerStatusText(estimates)}</span> : <span className={`lv${old ? ' old' : ''}`} title="When the data on this page was last built"><i />{asOf ? `Live · updated ${fmtUpdated(asOf)}` : 'Live'}</span>}</div>
       <span className="sp" />
       {!noDate && <div className="dctl">
         <div className="l">{datePicker}</div>
