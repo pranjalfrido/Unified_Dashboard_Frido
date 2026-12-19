@@ -37,7 +37,7 @@ const CSS = `
 `
 const day = d => fmtDateRangeHuman(d, d, { withYear: false })
 // The hover note of the "incl. N estimated days" pill (replaces the old full-width banner).
-function estTipFor(name, o, view, id) {
+function estTipFor(name, o, view) {
   const n = num0(o?.estimatedDays)
   const catSum = Object.values(view.catMap).reduce((t, v) => t + v.rev, 0)
   const gap = view.totalRev - catSum > 1000
@@ -60,9 +60,9 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
   const ret = useMemo(() => (c.kpis.includes('returns') ? channelReturn(data, id) : null), [data, id, c])
   const extras = useMemo(() => extrasOf(data, id), [data, id])
   const cfg = useMemo(() => ({
-    cmpNote, scope: scoped ? amzView : '', kpis: c.kpis, name: c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: estTipFor(c.name, data[c.obj], view, id), chKey: c.dailyKeys.join(','), extras,
+    cmpNote, scope: scoped ? amzView : '', kpis: c.kpis, name: c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: estTipFor(c.name, data[c.obj], view), chKey: c.dailyKeys.join(','), extras,
     ret: ret ? { ...ret, tip: `Cancellations + RTO + customer returns as % of gross. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post. For ${c.name}, same value as its row of the Channels table on the Overview. Change is in points. There is no daily breakdown for this number here; the Returns card below charts each rate by day.` } : null,
-  }), [c, extras, ret, data, cmpNote, scoped, amzView])
+  }), [c, extras, ret, data, cmpNote, scoped, amzView, view])
   const ent = useMemo(() => entityRows(data, id, { sub: offlineSub, prevSub: prevAll?.subRev || null }), [data, id, offlineSub, prevAll])
   const entRows = id === 'amazon' && amzView === 'sc' ? ent.rows.filter(r => r.type === 'Seller Central') : id === 'amazon' && amzView === 'vc' ? ent.rows.filter(r => r.type === 'Vendor Central') : ent.rows
   const retStatus = v => (id === 'offline' ? null : channelReturnStatus(c.key, v))

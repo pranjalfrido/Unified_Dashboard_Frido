@@ -12,6 +12,7 @@ import { chColor, money, setAdsSolo } from './adsFmt.js'
 import { ChannelsTable, WatchTable, CampaignsTable, ProductsTable, CredTable } from './AdsTablesV2.jsx'
 import { PNL_V2_CSS } from '../../pnl/desktop/PnLFrameV2.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
+import { NotePill } from '../../shell/EstimatePieces.jsx'
 import { useViewportWidth } from '../../responsive/useBreakpoint.js'
 import { useAdsMonthly } from '../useAdsMonthly.js'
 
@@ -310,8 +311,6 @@ export default function AdsDesktopV2({ m, onNearBE }) {
       </ScrollTabs>
       <div className="page-scroll pg-strip" style={{ flex: 1, minHeight: 0 }}>
         <div className="sv2 av2">
-          {m.lagNote && <div className="note">{m.lagNote}</div>}
-          {filtered && <div className="note" role="status">Filtered by {[...m.filter.selCat, ...m.filter.selSubCat].join(', ')}: the headline, KPIs, chart, campaigns and product tables follow the filter. The channel / platform tables, daily-by-channel chart, pacing and Last 6 months below are not filtered.</div>}
 
           {/* Headline + KPIs + chart */}
           <section className="card" aria-label="Headline">
@@ -321,6 +320,8 @@ export default function AdsDesktopV2({ m, onNearBE }) {
                 <div className="big">
                   <button type="button" className="bigv" aria-pressed={metric === 'spend'} onClick={() => setMetric('spend')} title="Chart ad spend">{money(m.heroSpend)}</button>
                   <Delta value={pctChange(m.heroSpend, m.prevSpend)} lowerIsBetter />
+                  {m.lagNote && <NotePill label="latest day still coming in" note={m.lagNote} />}
+                  {filtered && <NotePill tone="grey" label={`Filtered: ${[...m.filter.selCat, ...m.filter.selSubCat].length > 1 ? `${[...m.filter.selCat, ...m.filter.selSubCat].length} selected` : [...m.filter.selCat, ...m.filter.selSubCat][0]}`} note={`Filtered by ${[...m.filter.selCat, ...m.filter.selSubCat].join(', ')}: the headline, KPIs, chart, campaigns and product tables follow the filter. The channel / platform tables, daily-by-channel chart, pacing and Last 6 months below are not filtered.`} />}
                 </div>
                 <div className="subl">{money(m.revenue)} {m.revLabel} · <b style={{ color: '#18221d' }}>{m.roas > 0 ? `${m.roas.toFixed(2)}x` : '—'}</b> total-sales ROAS · {m.prevSpend > 0 ? `${money(m.prevSpend)} in ${prevLabel}` : `no spend in ${prevLabel}`}</div>
               </div>
