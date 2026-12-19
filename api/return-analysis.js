@@ -1,5 +1,6 @@
 import { getBQ, buildQuery, netRevenueSelectFragment, computeNetRevenueMeasures, requestTimer } from './_bq.js'
 import { respCached } from './_respCache.js'
+import { getCancelledAtColumn, cancelByBucketSQL } from './_cancelTiming.js'
 
 // D2C – Return Analysis. Dedicated endpoint (mirrors api/returns.js's single-purpose style)
 // rather than growing api/bq.js further. Reuses buildQuery/netRevenueSelectFragment/
@@ -8,7 +9,7 @@ import { respCached } from './_respCache.js'
 
 const cache = new Map()
 const CACHE_TTL = 5 * 60 * 1000
-const CACHE_VERSION = 12 // 12: orders per row; prev-period reasons and daily trend (2026-12-19); 11: byMonth follows category/subCategory (2026-12-03); 7: cancelByBucket counts each cancelled order once; 8: exchangeReasons counts orders; 9: reasonsBySubCategory (2026-10-26); 10: topProductsTypes/topProductsSkus (2026-10-30)
+const CACHE_VERSION = 13 // 13: cancelTimingAvailable flag + Cancelled_At buckets when the column exists (2026-12-19); 12: orders per row; prev-period reasons and daily trend (2026-12-19); 11: byMonth follows category/subCategory (2026-12-03); 7: cancelByBucket counts each cancelled order once; 8: exchangeReasons counts orders; 9: reasonsBySubCategory (2026-10-26); 10: topProductsTypes/topProductsSkus (2026-10-30)
 
 function getCacheKey(body) {
   const { start, end, category, subCategory, subChannel, paymentType, topProductsPaymentType } = body
@@ -91,6 +92,9 @@ async function handler(req, res) {
 
     const catPaymentTypeClause = paymentType ? ` AND PaymentMode = '${paymentType.replace(/'/g, "''")}'` : ''
     const topProductsPaymentTypeClause = topProductsPaymentType ? ` AND PaymentMode = '${topProductsPaymentType.replace(/'/g, "''")}'` : ''
+
+    // Free metadata check (no query billed), memoised in _cancelTiming.js.
+    const cancelCol = await getCancelledAtColumn(bq)
 
     const queries = {
       // KPI totals — current + previous period, D2C-scoped. Never filtered by either widget's
@@ -233,33 +237,13 @@ async function handler(req, res) {
       // Cancellation by month + day-bucket + category/sub-category — fixed last 6 calendar months
       // from today (ignores the page date range picker intentionally — this chart is always "last 6
       // months from now" so the numbers don't shift when the user changes the date filter).
+      // Uses the fact table's Cancelled_At when that column exists (see _cancelTiming.js), else '0-1' for all.
       cancelByBucket: (() => {
         const today = new Date()
         const sixMonthsAgo = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 5, 1))
         const sixStart = sixMonthsAgo.toISOString().slice(0, 10)
         const sixEnd = today.toISOString().slice(0, 10)
-        // Each cancelled order is counted once, under its main product (its highest-value line),
-        // so the per-category / per-sub-category counts add up to the month's real number of
-        // cancelled orders. Before 2026-10-26 an order with products from 2+ sub-categories was
-        // counted once per sub-category and the chart's totals ran 14–20% high.
-        return `WITH o AS (
-          SELECT OrderId, OrderDate,
-            COALESCE(NULLIF(TRIM(Category), ''), 'Others') AS category,
-            COALESCE(NULLIF(TRIM(SubCategory), ''), 'Others') AS sub_category,
-            ROW_NUMBER() OVER (PARTITION BY OrderId ORDER BY SellingPrice_Inc_GST DESC, SubCategory, Category) AS rn
-          FROM \`frido-429506.production.fact_all_platform_sales_report\`
-          WHERE OrderDate BETWEEN '${sixStart}' AND '${sixEnd}' AND ${shWhere}
-            AND Order_Status = 'Cancelled')
-        SELECT
-          FORMAT_DATE('%b %Y', OrderDate) AS month,
-          DATE_TRUNC(OrderDate, MONTH) AS month_dt,
-          category,
-          sub_category,
-          '0-1' AS bucket,
-          COUNT(DISTINCT OrderId) AS cancel_count
-        FROM o WHERE rn = 1
-        GROUP BY month, month_dt, category, sub_category, bucket
-        ORDER BY month_dt, category, sub_category, bucket`
+        return cancelByBucketSQL({ sixStart, sixEnd, shWhere, col: cancelCol })
       })(),
 
       // Exchange spotlight: top sub-categories by exchange qty — feeds the horizontal bar chart.
@@ -472,6 +456,7 @@ async function handler(req, res) {
     }
 
     const payload = {
+      cancelTimingAvailable: !!cancelCol.present,
       kpis: {
         totalRevenue: kpiCur.grossIncGst,
         prevTotalRevenue: kpiPrev.grossIncGst,

@@ -20,3 +20,15 @@ Caveat: day-level return attribution is by order date, so recent days under-coun
 ## Route and cost
 - Route: none new. The existing hourly/nightly cache build (`scripts/generate-ads-cache.mjs`) runs the same single query with 5 extra SUMs over the same scan. Added bytes processed: about 0 (same columns of `fact_all_platform_sales_report` mostly already scanned: `SellingPrice_Inc_GST`, `Order_Status`; both already read by the sibling queries). Estimated extra cost: under 1 percent of the job. Cache JSON grows by about 5 numbers per row (~ +60 percent of that array; roughly +1 MB gzip-free, to be measured with a dry run).
 - Live path (`api/bq.js`): already returns the figures, nothing to change.
+
+## Dry run result (19 Dec 2026, `bq query --dry_run`, nothing billed) - NOT applied
+Window 2026-09-19 to 2026-12-17 (90 days), exact current query vs the draft query (5 extra SUMs + gross_inc_gst):
+
+| Query | Bytes processed (upper bound) |
+|---|---|
+| `salesDailyByCategory` today | 83,718,266 (83.7 MB) |
+| + `SUM(SellingPrice_Inc_GST)` only | 92,869,226 (+9.2 MB) |
+| + `COUNTIF(Order_Status = 'RTO')` only | 93,548,335 (+9.8 MB) |
+| draft query (all columns) | 102,699,295 (+19.0 MB, +22.7 %) |
+
+The estimate in this draft ("about 0 extra, both columns already scanned by sibling queries") was wrong for this query: sibling queries are separate jobs, so each query pays for the columns it reads. Extra cost is +19 MB per run of the cache job (about 0.0001 USD per run at on-demand rates); relative to this one query it is +23 %. Because the bytes are not about 0 extra, the change was NOT applied and no Net columns were built. Waiting for a decision.

@@ -452,12 +452,10 @@ function ByPayment({ data }) {
 }
 
 // ── 5b. Cancellations by days after order ──
-// Cancellation timing: the API still puts every cancellation in the '0-1' bucket (the fact table has no cancel date). The fix (join the Shopify cancel date)
-// was dry-run on 19 Dec and NOT applied: +0.3 to +1.2 GB per request (see RETURN_ANALYSIS_REPORT.md). The page already handles real buckets and an 'Unknown' share.
-// Set to true once api/return-analysis.js returns real buckets: the legend, bucket tooltip and the two takeaway boxes come back.
-const CANCEL_TIMING_AVAILABLE = false
+// Cancellation timing: api/return-analysis.js sets cancelTimingAvailable when the fact table has a Cancelled_At column (dbt change in DBT_CANCELLED_AT.md).
+// Without it every cancellation is in '0-1', so the legend, bucket tooltip and takeaway boxes stay hidden. The page already handles real buckets and an 'Unknown' share.
 const BUCKET_COLORS = ['#1f5a3d', '#2f7a55', '#5e9a78', '#8fb8a0', '#c4dccd']
-function Cancels({ rows }) {
+function Cancels({ rows, available: CANCEL_TIMING_AVAILABLE = false }) {
   const [subs, setSubs] = useState([])
   const options = useMemo(() => [...new Set((rows || []).map(r => r.subCategory))].sort(), [rows])
   const chart = useMemo(() => {
@@ -643,7 +641,7 @@ export default function ReturnAnalysisV2({ filters, setFilters, subCatFirstOrder
               <ByProduct data={data} />
               <Why data={data} />
               <ActFirst data={data} payment={payment} setPayment={setPayment} />
-              <div className="g2"><ByPayment data={data} /><Cancels rows={data.cancelByBucket} /></div>
+              <div className="g2"><ByPayment data={data} /><Cancels rows={data.cancelByBucket} available={!!data.cancelTimingAvailable} /></div>
               <SectionHeading title="Trend over time" />
               <Months data={data} />
             </>
