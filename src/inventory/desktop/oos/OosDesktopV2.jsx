@@ -12,7 +12,7 @@ const AGE_COLORS = ['#c4dccd', '#8fb8a0', '#5e9a78', '#c9826f', '#b5483b'] // th
 const inr = n => (n == null ? '—' : '₹' + Math.round(n).toLocaleString('en-IN'))
 const dec = n => (n == null ? '—' : n >= 10 ? Math.round(n).toLocaleString('en-IN') : n.toFixed(2))
 const SHORT = { daysOos: 'Days out', avgDailySale: 'Daily sale', asp: 'ASP', lossToDate: 'Loss so far', dailyLoss: 'Loss / day', oosSince: 'OOS since', windowDays: 'Sales window', lastSale: 'Last sale' }
-const W = { category: 136, sku: 150, daysOos: 76, avgDailySale: 80, asp: 88, lossToDate: 108, dailyLoss: 88, oosSince: 94, windowDays: 168, lastSale: 80 } // column weights for the table
+const W = { category: 122, sku: 222, daysOos: 62, avgDailySale: 70, asp: 80, lossToDate: 96, dailyLoss: 82, oosSince: 106, windowDays: 166, lastSale: 88 } // column weights for the table
 
 export default function OosDesktopV2({ o }) {
   const { data, rows, kpi, byCat, byAge, cats, setCats, age, setAge, search, setSearch, sort, onSort, categories, COLS, TIPS, cell, exportCols, active } = o
@@ -95,7 +95,7 @@ export default function OosDesktopV2({ o }) {
             <th key={c.key} className={c.align === 'left' ? '' : 'r'} title={`${c.label}${TIPS[c.key] ? ' — ' + TIPS[c.key] : ''}`} onClick={() => onSort(c.key)} style={{ cursor: 'pointer' }}>{SHORT[c.key] || c.label}{sort.key === c.key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>
           ))}</tr></thead>
           <tbody>
-            {rows.map(r => <tr key={r.skuKey} className="row">{COLS.map(c => <td key={c.key} className={c.align === 'left' ? '' : 'r'} style={c.key === 'sku' ? { maxWidth: 260 } : undefined}>{cell(r, c, { inr, dec, statusColor })}</td>)}</tr>)}
+            {rows.map(r => <tr key={r.skuKey} className="row">{COLS.map(c => <td key={c.key} className={c.align === 'left' ? '' : 'r'} style={c.key === 'sku' ? { maxWidth: 360 } : undefined}>{cell(r, c, { inr, dec, statusColor })}</td>)}</tr>)}
             {!rows.length && <tr><td colSpan={COLS.length} className="iv-note" style={{ padding: 24, textAlign: 'center' }}>No out-of-stock SKUs match.</td></tr>}
           </tbody>
           {rows.length > 0 && <tfoot><tr className="tot">{COLS.map(c => <td key={c.key} className={c.align === 'left' ? '' : 'r'}>{c.key === 'category' ? `Total · ${fmtInt(kpi.skus)}` : c.key === 'daysOos' ? (kpi.avgDays ? `${Math.round(kpi.avgDays)} avg` : '') : c.key === 'asp' ? (kpi.avgAsp == null ? '' : inr(kpi.avgAsp)) : c.key === 'lossToDate' ? fmtRupee(kpi.loss) : c.key === 'dailyLoss' ? fmtRupee(kpi.daily) : null}</td>)}</tr></tfoot>}

@@ -169,7 +169,7 @@ function DetailCard({ m }) {
   const wS = Math.min(win.s, shownSkus.length), wE = Math.min(Math.max(win.e, wS), shownSkus.length)
   const topH = wS * 34 + (exIdx >= 0 && exIdx < wS ? exExtra : 0)
   const botH = (shownSkus.length - wE) * 34 + (exIdx >= wE ? exExtra : 0)
-  const WID0 = { category: 8, subCategory: 23, sku: 11, rtdInvt: 7, rawInvt: 7, rawBlockedInvt: 7, totalInvt: 8, avgSale: 8, doi: 6, stockStatus: 10, websiteStatus: 7 }
+  const WID0 = { category: 11, subCategory: 17, sku: 15, rtdInvt: 8, rawInvt: 8, rawBlockedInvt: 8, totalInvt: 8, avgSale: 8, doi: 7, stockStatus: 11, websiteStatus: 8 }
   const WID = { ...WID0, ...wOver }
   const widSum = cols.reduce((a, k) => a + (WID[k] || 8), 0) || 1
   const cell = (s, k) => {

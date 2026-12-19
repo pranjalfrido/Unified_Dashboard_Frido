@@ -124,8 +124,8 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
 
   // ── Tables ──
   const vendorCols = [
-    { key: 'vendor', label: 'Vendor', w: 33, render: r => <b title={r.vendor}>{r.vendor}</b>, text: r => r.vendor },
-    { key: 'sourceType', label: 'Source', w: 9, render: r => (r.sourceType === 'Unmapped' ? <span className="iv-ac bad">Unmapped</span> : r.sourceType), text: r => r.sourceType },
+    { key: 'vendor', label: 'Vendor', w: 28, render: r => <b title={r.vendor}>{r.vendor}</b>, text: r => r.vendor },
+    { key: 'sourceType', label: 'Source', w: 12, render: r => (r.sourceType === 'Unmapped' ? <span className="iv-ac bad">Unmapped</span> : r.sourceType), text: r => r.sourceType },
     { key: 'grns', label: 'GRNs', num: true, w: 7, text: r => u(r.grns) },
     { key: 'units', label: 'Units', num: true, w: 10, render: r => <b>{u(r.units)}</b>, text: r => u(r.units) },
     { key: 'share', label: 'Share', num: true, w: 11, render: r => (r.share == null ? '' : <span className="iv-in-bar"><i style={{ width: `${Math.min(100, r.share * 100)}%` }} />{(r.share * 100).toFixed(1)}%</span>), title: 'Share of inward units (of the vendors listed)' },
@@ -134,15 +134,15 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
     { key: 'lastGrn', label: 'Last GRN', num: true, w: 15, sort: r => r.lastGrn, render: r => (r.lastGrn ? <>{fmtDay(r.lastGrn)}<em>· {agoText(r.lastGrn, today)}</em></> : ''), title: 'Date of the latest GRN, and days since' },
   ]
   const skuCols = [
-    { key: 'sku', label: 'SKU', w: 14, render: r => <b className="iv-in-sku">{r.sku}</b>, text: r => r.sku },
+    { key: 'sku', label: 'SKU', w: 17, render: r => <b className="iv-in-sku">{r.sku}</b>, text: r => r.sku },
     { key: 'subCategory', label: 'Sub-category', w: 20, render: r => <span className="iv-mu2">{r.subCategory}</span>, text: r => r.subCategory },
-    { key: 'mainVendor', label: 'Main vendor (lifetime)', w: 22, render: vendorCell, text: r => r.mainVendor || '', title: 'Vendor with the most units for this SKU across all GRNs' },
+    { key: 'mainVendor', label: 'Main vendor (lifetime)', w: 19, render: vendorCell, text: r => r.mainVendor || '', title: 'Vendor with the most units for this SKU across all GRNs' },
     { key: 'grns', label: 'GRNs', num: true, w: 5, text: r => u(r.grns), title: 'Distinct GRNs that included this SKU in the range' },
     { key: 'units', label: 'Inward', num: true, w: 8, render: r => <b>{u(r.units)}</b>, text: r => u(r.units), title: 'Inward units in the range' },
     { key: 'stock', label: 'Stock now', num: true, w: 8, render: r => (r.stock == null ? (invLoading ? '…' : '—') : fmtUnits(r.stock)), title: 'Current stock, Health 7-day feed (Regular facilities)' },
     { key: 'avgSale', label: 'Avg sale', num: true, w: 8, render: r => dash(r.avgSale), title: 'Avg sale per day' },
-    { key: 'doi', label: 'DOI', num: true, w: 6, render: doiCell, title: 'Days of inventory' },
-    { key: 'lastInward', label: 'Last inward', num: true, w: 9, render: r => (r.lastInward ? fmtDay(r.lastInward) : '—'), sort: r => r.lastInward },
+    { key: 'doi', label: 'DOI', num: true, w: 7, render: doiCell, title: 'Days of inventory' },
+    { key: 'lastInward', label: 'Last inward', num: true, w: 10, render: r => (r.lastInward ? fmtDay(r.lastInward) : '—'), sort: r => r.lastInward },
   ]
   const subCols = [
     { key: 'subCategory', label: 'Sub-category', w: 25, render: r => <b>{r.subCategory}</b>, text: r => r.subCategory },
@@ -155,14 +155,14 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
     { key: 'lastInward', label: 'Last inward', num: true, w: 12, render: r => (r.lastInward ? fmtDay(r.lastInward) : '—'), sort: r => r.lastInward },
   ]
   const vmCols = [
-    { key: 'vendor', label: 'Vendor', w: 18, render: r => <b title={r.vendor}>{r.vendor}</b>, text: r => r.vendor },
-    { key: 'sourceType', label: 'Source', w: 7, text: r => r.sourceType },
+    { key: 'vendor', label: 'Vendor', w: 17, render: r => <b title={r.vendor}>{r.vendor}</b>, text: r => r.vendor },
+    { key: 'sourceType', label: 'Source', w: 10, text: r => r.sourceType },
     { key: 'lastGrn', label: 'Last GRN', num: true, w: 8, render: r => fmtDay(r.lastGrn), sort: r => r.lastGrn },
     { key: 'rangeUnits', label: 'Range units', num: true, w: 9, text: r => u(r.rangeUnits), title: 'Units (range): units received in the selected date range' },
     { key: 'lifetimeGrns', label: 'Lifetime GRNs', num: true, w: 10, text: r => u(r.lifetimeGrns) },
     { key: 'lifetimeUnits', label: 'Lifetime units', num: true, w: 10, text: r => u(r.lifetimeUnits) },
     { key: 'skuCount', label: 'SKUs supplied', num: true, w: 9, text: r => u(r.skuCount) },
-    { key: 'productsSupplied', label: 'Products supplied', w: 21, render: r => <span className="iv-mu2">{(r.productsSupplied || []).map(p => p.subCategory).join(', ') || '—'}</span>, text: r => (r.productsSupplied || []).map(p => p.subCategory).join(', ') || '—' },
+    { key: 'productsSupplied', label: 'Products supplied', w: 19, render: r => <span className="iv-mu2">{(r.productsSupplied || []).map(p => p.subCategory).join(', ') || '—'}</span>, text: r => (r.productsSupplied || []).map(p => p.subCategory).join(', ') || '—' },
     { key: 'active', label: 'Status', w: 8, render: r => <span className={`iv-in-active${r.active ? '' : ' off'}`} style={r.active ? undefined : { background: '#eef0ef', color: '#5d6762' }}>{r.active ? 'Active' : 'Inactive'}</span>, text: r => (r.active ? 'Active' : 'Inactive'), sort: r => (r.active ? 1 : 0), title: `Active = a GRN in the last ${ACTIVE_DAYS} days` },
   ]
   const pmCols = [
