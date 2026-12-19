@@ -11,10 +11,13 @@ import { Card, Chips, KV, RowText, ShowAllButton } from '../../responsive/CardKi
 import { STATUS_ORDER, MIX_SEGMENTS, statusColor, mixParts } from './invStatus.js'
 import { explorerSkus, groupRows } from './invMobileData.js'
 
+// Worst status across a product's SKUs (Out of Stock > Critical > Low > Sufficient > Excess > …)
+const worstStatus = counts => STATUS_ORDER.find(s => (counts[s] || 0) > 0) || null
+
 // Stock explorer (INVENTORY_MOBILE_REDESIGN_PROMPT.md §2c): replaces Inventory Detail and the
 // Location-wise matrix on mobile. Category → Sub-category → SKU drill-down, location chips (the
 // matrix's numbers per location), status filter in "⋯" (every real status, existing logic),
-// search / "Show all" → full-screen SKU list, SKU → detail sheet.
+// search / "Show all" → full-screen product list → SKU list → detail sheet.
 const M = C.m
 const DOI_DEF = 'Days of inventory. On category and sub-category rows: total units ÷ total avg sale per day of the SKUs in the row ("—" when there is no avg sale). On SKU rows: the SKU\'s own DOI, as on desktop.'
 const SORTS = [
@@ -61,11 +64,15 @@ export default function StockExplorer({ skus, pivot, regularLocations, loc, setL
   const [status, setStatus] = useState('All')
   const [menuOpen, setMenuOpen] = useState(false)
   const [fullOpen, setFullOpen] = useState(false)
+  const [skuListOpen, setSkuListOpen] = useState(false)
+  const [selProduct, setSelProduct] = useState(null)
   const [sel, setSel] = useState(null)
   const [path, setPath] = useState([])
 
   const all = useMemo(() => explorerSkus({ skus, pivot, loc, regularLocations }), [skus, pivot, loc, regularLocations])
   const items = useMemo(() => (status === 'All' ? all : all.filter(it => it.status === status)), [all, status])
+  const products = useMemo(() => groupRows(items, 'subCategory'), [items])
+  const productSkus = useMemo(() => selProduct ? items.filter(it => it.subCategory === selProduct.name) : [], [items, selProduct])
   const cats = useMemo(() => groupRows(items, 'category'), [items])
   const getRows = path => {
     if (!path.length) return cats
@@ -102,7 +109,7 @@ export default function StockExplorer({ skus, pivot, regularLocations, loc, setL
             </>
           : <RowText name={r.sku} sub={<><StatusDot color={statusColor(r.status)} label={r.status || '—'} fontSize={12} muted /> · avg {perDay(r.avgSale)}</>}
               value={fmtInt(r.totalInvt)} valueSub={`DOI ${fmtDays(r.doi)}d`} />}
-        footer={p => !p.length && <ShowAllButton onClick={() => setFullOpen(true)}>Show all {fmtInt(items.length)} SKUs →</ShowAllButton>} />
+        footer={p => !p.length && <ShowAllButton onClick={() => setFullOpen(true)}>Show all {fmtInt(products.length)} products →</ShowAllButton>} />
 
       <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Show">
         {setRtdLevel && rtdOptions.length > 0 && (
@@ -122,9 +129,25 @@ export default function StockExplorer({ skus, pivot, regularLocations, loc, setL
         ))}
       </BottomSheet>
 
-      <FullScreenList open={fullOpen} onClose={() => setFullOpen(false)} title={loc === 'All' ? 'All SKUs' : `SKUs at ${loc}`} noun="SKUs" items={items} sorts={SORTS}
-        name={it => it.sku} sub={it => `${it.subCategory} · ${it.status || '—'}`} secondary={(it, k) => (k === 'units' ? `DOI ${fmtDays(it.doi)}d` : `${fmtInt(it.totalInvt)} units`)}
-        searchText={it => `${it.sku} ${it.category} ${it.subCategory}`} groupOf={it => it.status} onSelect={setSel} />
+      {/* Product list — tapping a product opens its SKU list */}
+      <FullScreenList open={fullOpen} onClose={() => setFullOpen(false)}
+        title={loc === 'All' ? 'All products' : `Products at ${loc}`} noun="products"
+        items={products} sorts={SORTS}
+        name={it => it.name}
+        sub={it => { const ws = worstStatus(it.counts); return <><StatusDot color={statusColor(ws)} label={ws || '—'} fontSize={12} muted /> · {it.skuCount} SKU{it.skuCount !== 1 ? 's' : ''}</> }}
+        secondary={(it, k) => (k === 'units' ? `DOI ${fmtDays(it.doi)}d` : `${fmtInt(it.totalInvt)} units`)}
+        searchText={it => it.name}
+        onSelect={p => { setSelProduct(p); setSkuListOpen(true) }} />
+
+      {/* SKU list for a selected product — tapping a SKU opens SkuSheet */}
+      <FullScreenList open={skuListOpen} onClose={() => setSkuListOpen(false)}
+        title={selProduct?.name || ''} noun="SKUs"
+        items={productSkus} sorts={SORTS}
+        name={it => it.sku}
+        sub={it => <StatusDot color={statusColor(it.status)} label={it.status || '—'} fontSize={12} muted />}
+        secondary={(it, k) => (k === 'units' ? `DOI ${fmtDays(it.doi)}d` : `${fmtInt(it.totalInvt)} units`)}
+        searchText={it => `${it.sku} ${it.subCategory}`}
+        onSelect={setSel} />
 
       <SkuSheet item={sel} loc={loc} regularLocations={regularLocations} onClose={() => setSel(null)} />
     </Card>
