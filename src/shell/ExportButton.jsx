@@ -24,14 +24,14 @@ export default function ExportButton({ get, tableRef, fileName, sheet = 'Export'
     document.addEventListener('mousedown', off); document.addEventListener('keydown', esc)
     return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', esc) }
   }, [open])
-  const grab = () => {
-    const t = get ? get() : readDomTable(tableRef?.current?.querySelector?.('table') || tableRef?.current)
+  const grab = async () => {
+    const t = get ? await get() : readDomTable(tableRef?.current?.querySelector?.('table') || tableRef?.current)
     const name = typeof fileName === 'function' ? fileName() : fileName
     return { ...t, fileName: name }
   }
   const run = async kind => {
     setOpen(false)
-    const t = grab(); if (!t.rows?.length && !t.headers?.length) return
+    const t = await grab(); if (!t.rows?.length && !t.headers?.length) return
     if (kind === 'xlsx') await downloadXlsx({ ...t, sheet }); else downloadCsv(t)
   }
   return (

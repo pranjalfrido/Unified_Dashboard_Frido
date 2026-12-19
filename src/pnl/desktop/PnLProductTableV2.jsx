@@ -308,7 +308,7 @@ export default function ProductTableV2({ m: model, rowsRef }) {
         'Gross Rev (Inc GST)': ri(gross),
         'Gross Rev (Ex GST)': ri(sk.excRev),
         Units: sk.units,
-        'Net Units': sk.netUnits,
+        'Net Units': ri(sk.netUnits),
         ASP: sk.units > 0 ? ri(gross / sk.units) : '',
         ...(hasReturnBreakdown ? {
           'Cancel Rev': ri(cancelRev), 'Cancel %': p2(pctOf(cancelRev, gross)),

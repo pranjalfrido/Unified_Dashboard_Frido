@@ -12,7 +12,8 @@ const CARD = 'section.card, .card, [class*="-card"], [class$="card"], .iv-card, 
 const HEAD = '.ct, .xu-ct, .iv-h, .xg-h, .xgc-h, .pv2-h, [class*="-head"], [class$="head"]'
 
 const bigTables = card => [...card.querySelectorAll('table')].filter(t => !t.parentElement.closest('table') && t.tBodies[0] && t.tBodies[0].rows.length >= MIN_ROWS && (t.rows[0]?.cells.length || 0) >= MIN_COLS)
-const nameOf = card => (card.querySelector('h3,h2,h4,.ct b,[class*="title"]')?.textContent || card.getAttribute('aria-label') || 'table').replace(/\s+/g, ' ').trim().slice(0, 60)
+const ownText = el => [...(el?.childNodes || [])].filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim()
+const nameOf = card => { const h = card.querySelector('h3,h2,h4,.ct b,[class*="title"]'); const own = ownText(h); return (own.length >= 3 ? own : (h?.textContent || card.getAttribute('aria-label') || 'table')).replace(/\s+/g, ' ').trim().slice(0, 60) }
 
 function headerRow(card, table) {
   const h = card.querySelector(`:scope > ${HEAD.split(',').map(s => s.trim()).join(', :scope > ')}`) || card.querySelector(HEAD)
@@ -65,8 +66,17 @@ export default function TableExportAuto({ root = '.nl-main', skip = [] }) {
 }
 
 function AutoBtn({ card }) {
-  const pick = () => bigTables(card).sort((a, b) => (b.offsetWidth * b.offsetHeight) - (a.offsetWidth * a.offsetHeight)).find(t => t.offsetParent !== null) || bigTables(card)[0]
-  const get = () => readDomTable(pick())
+  const pick = () => { const vis = [...card.querySelectorAll('table')].filter(t => !t.parentElement.closest('table') && t.tBodies[0] && t.offsetParent !== null && !t.closest('[aria-hidden="true"]')); return (vis.length ? vis : bigTables(card)).sort((a, b) => (b.offsetWidth * b.offsetHeight) - (a.offsetWidth * a.offsetHeight))[0] }
+  // A table cut to "top N" with a "Show all N" link exports all N: the link is pressed for a moment, the table read, then put back.
+  const get = async () => {
+    const more = [...card.querySelectorAll('button')].find(b => /^\s*Show all \d/i.test(b.textContent || ''))
+    if (!more) return readDomTable(pick())
+    more.click(); await new Promise(r => setTimeout(r, 80))
+    const out = readDomTable(pick())
+    const less = [...card.querySelectorAll('button')].find(b => /^\s*Show (top|less|fewer)/i.test(b.textContent || ''))
+    if (less) less.click()
+    return out
+  }
   const fileName = () => {
     const page = document.querySelector('.dh2 h1')?.textContent || 'page'
     const range = (document.querySelector('.dh2 .dctl .l')?.textContent || '').replace(/\s+/g, ' ').trim()

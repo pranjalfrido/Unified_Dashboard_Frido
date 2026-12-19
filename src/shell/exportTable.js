@@ -46,11 +46,30 @@ const txt = el => {
   if (el.dataset && el.dataset.x != null) { const n = Number(el.dataset.x); return el.dataset.x !== '' && Number.isFinite(n) ? n : el.dataset.x }
   return (el.innerText ?? el.textContent ?? '').replace(/\s+/g, ' ').replace(/^[▸▾▶]\s*/, '').replace(/\s*[▼▲↑↓]$/, '').replace(/(\S)\(/g, '$1 (').trim()
 }
+// One label per column. A head with several rows (a group label spanning columns above the column names) is merged:
+// each column gets its group label and its own label, e.g. "PNQ Stock Sale". colSpan and rowSpan are followed.
+function headerOf(table, cells) {
+  const rowsH = [...table.querySelectorAll('thead tr')]
+  if (!rowsH.length) return []
+  if (rowsH.length === 1) return cells(rowsH[0])
+  const grid = rowsH.map(() => [])
+  rowsH.forEach((tr, ri) => {
+    let ci = 0
+    ;[...tr.children].forEach(c => {
+      while (grid[ri][ci] !== undefined) ci++
+      const t = txt(c), cs = c.colSpan || 1, rs = Math.min(c.rowSpan || 1, rowsH.length - ri)
+      for (let r = 0; r < rs; r++) for (let k = 0; k < cs; k++) grid[ri + r][ci + k] = r === 0 ? t : ''
+      ci += cs
+    })
+  })
+  const n = Math.max(...grid.map(g => g.length))
+  return Array.from({ length: n }, (_, i) => grid.map(g => g[i] || '').filter((v, j, arr) => v && arr.indexOf(v) === j).join(' '))
+}
+
 export function readDomTable(table) {
   if (!table) return { headers: [], rows: [] }
   const cells = tr => [...tr.children].flatMap(c => [txt(c), ...Array(Math.max(0, (c.colSpan || 1) - 1)).fill('')])
-  const hr = table.querySelector('thead tr:last-child')
-  const headers = hr ? cells(hr) : []
+  const headers = headerOf(table, cells)
   const body = [...table.querySelectorAll('tbody tr, tfoot tr')].filter(visible)
   const rows = []
   body.forEach(tr => {
