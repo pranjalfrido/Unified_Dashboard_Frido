@@ -207,10 +207,10 @@ export default function IncomingPage({ data, loading, error, invData, invLoading
 
   return (
     <div style={{ background: isPhone ? M.bg : IC.page, flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden',
-      padding: isPhone ? '12px 16px 96px' : width >= 1280 ? '0px 24px 40px' : '0px 20px 40px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: isPhone ? gap : 18 }}>
+      padding: isPhone ? '12px 16px 96px' : width >= 1280 ? '14px 24px 40px' : '14px 20px 40px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: isPhone ? gap : 18 }}>
       {error && !data && <div role="alert" style={{ padding: '12px 14px', borderRadius: 12, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12.5 }}>⚠ {error}</div>}
       {data && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: isPhone ? 0 : 6 }}>
           {/* Notes behind an ⓘ at the row's right end (phone: beside the source picker). */}
           <div style={{ order: isPhone ? 1 : 3, marginLeft: isPhone ? 0 : 'auto' }}>
             <InfoTip text={note} label="About this data" width={340} />
