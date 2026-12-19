@@ -15712,6 +15712,8 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = fals
   // return for me") — cnPct is now shown as-is everywhere, no separate "Provisional" estimate
   // alongside it, same convention as every other channel's Return% (no more provisional labeling).
   const cnPct = grossRev > 0 ? cnRevAbs / grossRev * 100 : 0
+  // Credit notes % badge: compare the rate (not the ₹ amount) with the previous period; a rise is worse (red), a fall better (green).
+  const prevCnPct = prevGrossRev > 0 ? prevCnRev / prevGrossRev * 100 : 0
 
   const subLabel = sub !== 'all' ? ` · ${SUB_OPTIONS.find(o => o.id === sub)?.label || sub}` : ''
 
@@ -15736,8 +15738,6 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = fals
 
   // Mobile + tablet (< 1024px, phone landscape): the shared Sales mobile view, same values as the tiles
   // below (Daily avg follows desktop: gross per day - see backlog; Credit notes ▲/▼ as desktop).
-  // Credit notes % badge: compare the rate (not the ₹ amount) with the previous period; a rise is worse (red), a fall better (green).
-  const prevCnPct = prevGrossRev > 0 ? prevCnRev / prevGrossRev * 100 : 0
   if (salesMobile) {
     const mTrend = dailyArr.map((d, i) => ({ date: d.date, gross: d.rev ?? d.revSales ?? 0, net: d.net ?? null, orders: d.orders ?? null, units: d.units ?? null, prevGross: (prevDailyArr[i]?.rev ?? prevDailyArr[i]?.revSales) ?? null }))
     const mMetrics = {
