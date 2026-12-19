@@ -84,7 +84,8 @@ const CSS = `
 .av2 .nm{display:flex;gap:11px;align-items:center}.av2 .chk{display:inline-flex;align-items:center;gap:6px;flex:none}.av2 .chk .av2-dot{margin-right:0}.av2 .lg.lgn{background:#eef1ef;color:#18221d}.av2 .nm .lg{width:26px;height:26px}
 .av2 .cn{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.av2 table.camp td.l .cn,.av2 table.prod td.l .cn{max-width:100%}
 .av2 table.camp td.l,.av2 table.prod td.l{max-width:0}
-.av2 .roas{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.2}.av2 .roas small{font-size:10.5px;color:var(--mu);font-weight:500}
+.av2 .roas{display:inline-flex;flex-direction:row;align-items:baseline;justify-content:flex-end;gap:5px;white-space:nowrap;line-height:1.2}.av2 .roas small{font-size:11.5px;color:var(--mu);font-weight:500}
+.av2 table.atbl.prod td.l.mu{white-space:nowrap;padding-right:14px}.av2 table.atbl.prod th,.av2 table.atbl.prod td{padding-left:7px;padding-right:7px}.av2 table.atbl.prod .vp{padding:2px 7px}.av2 .vp{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;border-radius:999px;padding:2px 8px;font-size:11.5px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}.av2 .vp.up{background:#e3f1e8;color:#1f7a47}.av2 .vp.dn{background:#fbe5e2;color:#b5352a}.av2 .vp.nu{background:#eef0ef;color:#5d6762}
 .av2 .chip{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;display:inline-block;white-space:nowrap}.av2 .chip.red{background:#fbe5e2;color:#c0392b}.av2 .chip.amber{background:#fcf0dc;color:#b7791f}
 .av2 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:9px}
 .av2 .pills{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 12px}

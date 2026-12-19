@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from 'react'
-import { Delta, Seg } from '../../sales/desktop/ui.jsx'
+import { Seg } from '../../sales/desktop/ui.jsx'
 import { FilterPills } from '../../shell/FilterPills.jsx'
 import Info from '../../overview/desktop/InfoTip.jsx'
 import { fmtN, fmtBig, exportCSV } from '../../utils.js'
@@ -8,6 +8,15 @@ import { beStatus, BE_COLOR, campaignRows, campaignPills, productPills, pctChang
 import { money, chColor } from './adsFmt.js'
 
 const dash = <span className="mu">—</span>
+
+// "▲ 16.9%" in one pill. good = true green, false red; neutral = grey (spend: up is not automatically good).
+function VsPill({ value, lowerIsBetter = false, neutral = false }) {
+  if (value == null || !Number.isFinite(value)) return dash
+  const r = Math.round(Math.abs(value) * 10) / 10
+  const zero = r === 0
+  const good = lowerIsBetter ? value < 0 : value > 0
+  return <span className={`vp ${zero || neutral ? 'nu' : good ? 'up' : 'dn'}`}>{zero ? '' : value > 0 ? '▲ ' : '▼ '}{r.toFixed(1)}%</span>
+}
 
 function useSort(def, dir = -1) {
   const [s, setS] = useState({ key: def, dir })
@@ -26,9 +35,9 @@ function RoasCell({ roas, be, none = false }) {
   if (!(roas > 0)) return dash
   const st = beStatus(roas, be)
   return (
-    <span className="roas" style={{ color: st.kind === 'none' ? '#18221d' : BE_COLOR[st.kind] }}>
+    <span className="roas" style={st.kind === 'bad' ? { color: BE_COLOR.bad } : undefined}>
       <b>{roas.toFixed(2)}x</b>
-      <small>{be === Infinity ? 'BE: none' : be != null ? `BE ${be.toFixed(2)}x` : 'no BE'}</small>
+      <small>{be === Infinity ? '· BE none' : be != null ? `· BE ${be.toFixed(2)}x` : ''}</small>
     </span>
   )
 }
@@ -39,7 +48,7 @@ const Th = ({ children, k, sort, cls = 'r', w }) => (
 
 // ── Channels (Overall) / Platforms (channel tabs) — v14 design ──────────────────────────────────────────────────────
 const BE_AT = 40 // the breakeven tick always sits at 40% of the track, so every row reads "how far past breakeven"
-const Chg = ({ value }) => (value == null ? null : <span className="chn">{value >= 0 ? '▲' : '▼'} {Math.abs(value).toFixed(1)}%</span>)
+const Chg = ({ value }) => (value == null ? null : <span className="vp nu">{value >= 0 ? '▲' : '▼'} {Math.abs(value).toFixed(1)}%</span>)
 
 function RoasBar({ roas, be, pending, none }) {
   const st = beStatus(roas, be)
@@ -93,7 +102,7 @@ export function ChannelsTable({ title, subtitle, rows, total, kind, onOpen, note
                 <tr key={r.id} className={`clk${isOpen ? ' op' : ''}`} onClick={() => tog(r.id)} tabIndex={0} aria-expanded={isOpen} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(r.id) } }}>
                   {nameCell}
                   <td className="r"><div className="v2l"><b>{money(r.spend)}</b><span><Chg value={r.prevSpend > 0 ? pctChange(r.spend, r.prevSpend) : null} />{r.share != null ? ` ${r.prevSpend > 0 ? '· ' : ''}${r.share >= 10 ? Math.round(r.share) : r.share.toFixed(1).replace(/\.0$/, '')}% of spend` : ''}</span></div></td>
-                  <td className="r">{r.rev == null ? dash : <div className="v2l"><b>{money(r.rev)}</b><span>{r.prevRev > 0 ? <><Delta value={pctChange(r.rev, r.prevRev)} /> vs prev</> : ''}</span></div>}</td>
+                  <td className="r">{r.rev == null ? dash : <div className="v2l"><b>{money(r.rev)}</b><span>{r.prevRev > 0 ? <><VsPill value={pctChange(r.rev, r.prevRev)} /> vs prev</> : ''}</span></div>}</td>
                   <td className="l">{r.roas > 0 ? <RoasBar roas={r.roas} be={r.be} pending={bePending(r)} none={noBe(r)} /> : dash}</td>
                   <td className="r">{r.cpo != null ? <div className="v2l"><b>{money(r.cpo)}</b><span>{r.orders != null ? `${fmtN(Math.round(r.orders))} orders` : ''}</span></div> : dash}</td>
                   <td className="r mu chev" aria-hidden="true">{isOpen ? '⌃' : '⌄'}</td>
@@ -107,7 +116,7 @@ export function ChannelsTable({ title, subtitle, rows, total, kind, onOpen, note
           <tfoot><tr className="tot">
             <td className="l"><b>{total.label}</b></td>
             <td className="r"><div className="v2l"><b>{money(total.spend)}</b><span>{total.prevSpend > 0 ? <><Chg value={pctChange(total.spend, total.prevSpend)} /> vs prev</> : ''}</span></div></td>
-            <td className="r">{total.rev == null ? dash : <div className="v2l"><b>{money(total.rev)}</b><span>{total.prevRev > 0 ? <><Delta value={pctChange(total.rev, total.prevRev)} /> vs prev</> : ''}</span></div>}</td>
+            <td className="r">{total.rev == null ? dash : <div className="v2l"><b>{money(total.rev)}</b><span>{total.prevRev > 0 ? <><VsPill value={pctChange(total.rev, total.prevRev)} /> vs prev</> : ''}</span></div>}</td>
             <td className="l">{total.roas > 0 ? <span><b>{total.roas.toFixed(2)}x</b> <span className="mu sm">blended</span></span> : dash}</td>
             <td className="r">{total.cpo != null ? <div className="v2l"><b>{money(total.cpo)}</b><span>{total.orders != null ? `${fmtN(Math.round(total.orders))} orders` : ''}</span></div> : dash}</td>
             <td />
@@ -238,7 +247,7 @@ export function CampaignsTable({ campaigns, status, tabLabel, platforms, product
                 <td className="l"><div className="cn w2" title={r.name}>{r.name}</div></td>
                 <td className="l">{r.linked ? (r.productCount === 1 ? <><div className="cn" title={r.products[0]}>{r.products[0]}</div><div className="mu sm">{r.category}</div></> : <span title={r.products.join(', ')}>{r.productCount} products<div className="mu sm">hover for names</div></span>) : <><div>Not linked to a product</div><div className="mu sm">e.g. all-products sale campaign</div></>}</td>
                 <td className="r b">{money(r.spend)}</td>
-                <td className="r">{r.prevSpend != null && r.prevSpend > 0 ? <Delta value={pctChange(r.spend, r.prevSpend)} lowerIsBetter /> : dash}</td>
+                <td className="r">{r.prevSpend != null && r.prevSpend > 0 ? <VsPill value={pctChange(r.spend, r.prevSpend)} neutral /> : dash}</td>
                 <td className="r">{r.clicks > 0 ? fmtBig(r.clicks) : dash}</td>
                 {cols.impressions && <td className="r">{r.impressions > 0 ? fmtBig(r.impressions) : dash}</td>}
                 {cols.ctr && <td className="r">{r.ctr > 0 ? `${r.ctr.toFixed(2)}%` : dash}</td>}
@@ -252,7 +261,7 @@ export function CampaignsTable({ campaigns, status, tabLabel, platforms, product
           </tbody>
           <tfoot><tr className="tot">
             <td className="l" colSpan={2}><b>Total · {rows.length} campaigns</b> <span className="mu sm">{tabLabel}</span></td>
-            <td className="r b">{money(tot.spend)}</td><td className="r">{tot.prev > 0 ? <Delta value={pctChange(tot.spend, tot.prev)} lowerIsBetter /> : dash}</td>
+            <td className="r b">{money(tot.spend)}</td><td className="r">{tot.prev > 0 ? <VsPill value={pctChange(tot.spend, tot.prev)} neutral /> : dash}</td>
             <td className="r b">{tot.clicks > 0 ? fmtBig(tot.clicks) : dash}</td>
             {cols.impressions && <td className="r b">{tot.impressions > 0 ? fmtBig(tot.impressions) : dash}</td>}
             {cols.ctr && <td className="r b">{tot.ctr != null ? `${tot.ctr.toFixed(2)}%` : dash}</td>}{cols.cpc && <td className="r b">{tot.cpc != null ? `₹${tot.cpc.toFixed(2)}` : dash}</td>}
@@ -304,9 +313,9 @@ export function ProductsTable({ tabLabel, productRows, categoryRows, extraRows, 
       <div className="tw tall">
         <table className="atbl prod">
           <thead><tr>
-            <Th k="category" sort={sort} cls="l" w="13%">Category</Th>
-            {isP && <Th k="product" sort={sort} cls="l" w="27%">Product</Th>}
-            <Th k="spend" sort={sort}>Spend</Th><Th k="share" sort={sort}>Share</Th><Th k="vs" sort={sort}>vs prev</Th><Th k="revenue" sort={sort}>Revenue</Th><Th k="roas" sort={sort}>ROAS</Th><Th k="rvs" sort={sort}>ROAS vs prev</Th>{isP && <th className="l" style={{ width: 96 }}>Flags</th>}
+            <Th k="category" sort={sort} cls="l" w="11%">Category</Th>
+            {isP && <Th k="product" sort={sort} cls="l" w="38%">Product</Th>}
+            <Th k="spend" sort={sort} w="1%">Spend</Th><Th k="share" sort={sort} w="1%">Share</Th><Th k="vs" sort={sort} w="1%">vs prev</Th><Th k="revenue" sort={sort} w="1%">Revenue</Th><Th k="roas" sort={sort} w="1%">ROAS</Th><Th k="rvs" sort={sort} w="1%">ROAS vs prev</Th>{isP && <th className="l" style={{ width: 72 }}>Flags</th>}
           </tr></thead>
           <tbody>
             {rows.map(r => {
@@ -319,10 +328,10 @@ export function ProductsTable({ tabLabel, productRows, categoryRows, extraRows, 
                   {isP && <td className="l"><div className="cn" title={r.subCategory}>{r.subCategory}</div></td>}
                   <td className="r b">{money(r.spend)}</td>
                   <td className="r mu">{totalSpend > 0 ? `${((r.spend || 0) / totalSpend * 100).toFixed(1)}%` : '—'}</td>
-                  <td className="r">{p && p.spend > 0 ? <Delta value={pctChange(r.spend, p.spend)} lowerIsBetter /> : dash}</td>
+                  <td className="r">{p && p.spend > 0 ? <VsPill value={pctChange(r.spend, p.spend)} neutral /> : dash}</td>
                   <td className="r">{money(r.revenue)}</td>
                   <td className="r">{r.roas > 0 ? <RoasCell roas={r.roas} be={isP ? be : null} /> : dash}</td>
-                  <td className="r">{roasVsPrev(r) != null ? <Delta value={roasVsPrev(r)} /> : dash}</td>
+                  <td className="r">{roasVsPrev(r) != null ? <VsPill value={roasVsPrev(r)} /> : dash}</td>
                   {isP && <td className="l">{f.length ? <><span className={`chip ${f[0] === 'roasdown' ? 'amber' : 'red'}`}>{f[0] === 'loss' ? 'Loss' : f[0] === 'nosales' ? 'No sales' : 'ROAS ↓'}</span>{f.length > 1 && <span className="mu sm"> +{f.length - 1}</span>}</> : null}</td>}
                 </tr>
               )
@@ -339,7 +348,7 @@ export function ProductsTable({ tabLabel, productRows, categoryRows, extraRows, 
           </tr></tfoot>
         </table>
       </div>
-      <p className="foot tfoot-l"><span>ROAS = product sales ex GST ÷ product spend. BE = P&amp;L breakeven (gross ex GST ÷ CM1): red below it, amber within 15% above it. vs prev = {prevLabel}.</span><button type="button" className="lk" onClick={exportIt}>Export CSV ↓</button></p>
+      <p className="foot tfoot-l"><span>ROAS = product sales ex GST ÷ product spend. BE = P&amp;L breakeven (gross ex GST ÷ CM1): ROAS turns red when below it. vs prev = {prevLabel}.</span><button type="button" className="lk" onClick={exportIt}>Export CSV ↓</button></p>
     </section>
   )
 }
