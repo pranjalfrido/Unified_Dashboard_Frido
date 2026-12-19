@@ -2936,7 +2936,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
           const geoBar = (rows, labelKey, color) => {
             const grandTotal = rows.reduce((s,r) => s + (r.total||0), 0) || 1
             return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={v2 ? { display: 'flex', flexDirection: 'column', gap: rows.length < 6 ? 22 : 10, justifyContent: rows.length >= 6 ? 'space-between' : 'flex-start', height: '100%' } : { display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {rows.map(r => {
                   const pct = ((r.total / grandTotal) * 100).toFixed(1)
                   const w = ((r.total / rows[0].total) * 100).toFixed(1)
@@ -2971,7 +2971,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                     <div style={chartTitle}>{title}</div>
                   </div>
                   <div style={{ fontSize: 11, color: C.t3, marginBottom: 12, marginTop: 2 }}>{sub}</div>
-                  <div style={v2 ? { paddingRight: 8 } : { overflowY: 'auto', flex: 1, paddingRight: 8 }}>{geoBar(merged, key, color)}</div>
+                  <div style={v2 ? { paddingRight: 8, flex: 1, minHeight: 0 } : { overflowY: 'auto', flex: 1, paddingRight: 8 }}>{geoBar(merged, key, color)}</div>
                 </div>
                 )
               })}

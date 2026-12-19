@@ -146,7 +146,9 @@ export const SUPPORT_V2_CSS = `
 .xu-head>.xg-kgrp+.xg-kgrp{margin-top:22px}
 .xu-hbody{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:stretch}
 .xu-hbody .xu-chart{min-width:0}
-.xu-hbody .xc-box.xu-cmix{align-self:start;margin-top:4px;padding:12px 16px}
+.xu-hbody .xc-box.xu-cmix{align-self:stretch;margin:18px 0 30px;padding:12px 16px;display:flex;flex-direction:column;justify-content:space-between;min-height:0;box-sizing:border-box}
+.xu-hbody .xc-box.xu-cmix .xu-mr{padding:2px 0}
+@media (max-width:1439px){.xu-hbody .xc-box.xu-cmix{padding:8px 14px}.xu-hbody .xc-box.xu-cmix .xc-sbar{margin:5px 0}.xu-hbody .xc-box.xu-cmix .xu-mr{padding:0;font-size:11.5px}.xu-hbody .xc-box.xu-cmix .xc-tot{font-size:20px;line-height:1.1}.xu-hbody .xc-box.xu-cmix .xc-bt{gap:6px}}
 .xu-hbody .xc-box.xu-cmix.sel{box-shadow:inset 0 0 0 1.5px #1f5a3d}
 .xu-hbody .xc-box.xu-cmix .xc-sbar{margin:8px 0 8px}
 @media (max-width:1279px){.xu-hbody{grid-template-columns:minmax(0,1fr)}}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import CardNotes from '../../shell/CardNotes.jsx'
 import { Seg } from '../../shell/Seg.jsx'
+import { SERIES } from '../../shell/seriesPalette.js'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import { PERF_RULES as R } from './perfInsightRules.js'
 import { tatCallouts, tatRed, weightCallouts, ageingCallouts, reasonSplit, reasonActions, ndrCallouts } from './perfInsights.js'
@@ -196,28 +197,62 @@ export function AgeingSectionV2({ data, base, setBase }) {
 }
 
 // ───────── Why shipments go RTO ─────────
+// Side colours: three greens of the shared series palette (red stays for bad / semantic values only).
+const SIDE_COL = { customer: SERIES[0], order: SERIES[2], courier: SERIES[3] }
+const dtOf = x => { const v = x && typeof x === 'object' && 'value' in x ? x.value : x; const d = v ? new Date(`${String(v).slice(0, 10)}T00:00:00Z`) : null; return d && !Number.isNaN(+d) ? d : null }
+const dShort = d => `${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })}`
+// Trend under the side bar: RTO shipments per week (last 8 weeks of the range, by shipment-created week); a range under 3 weeks shows the last 14 days.
+// The page's payload has no reason-by-week split, so the bars are the RTO count (one series), not stacked by side.
+function rtoTrend(data) {
+  const mk = (rows, week) => rows.map(r => { const d = dtOf(r.dt); return { name: d ? dShort(d) : String(r.label || ''), rto: r.rto || 0, tip: week && d ? `Week of ${dShort(d)}` : (d ? dShort(d) : String(r.label || '')) } })
+  const wk = (data.byWeek || []).filter(r => r && r.dt != null)
+  if (wk.length >= 3) return { week: true, rows: mk(wk.slice(-8), true) }
+  return { week: false, rows: mk((data.byDay || []).filter(r => r && r.dt != null).slice(-14), false) }
+}
 export function ReasonsSectionV2({ data }) {
   const split = reasonSplit(data.rtoReasons)
   if (!split.total) return <div className="xg-card"><div className="xg-ch"><div><h3>Why shipments go RTO</h3></div></div><div className="xg-foot">No RTO reason data available.</div></div>
   const max = split.rows[0].total
   const actions = reasonActions(split)
   const sides = [['customer', 'Customer-side'], ['order', 'Order-side'], ['courier', 'Courier-side']]
+  const trend = rtoTrend(data)
   return (
-    <div className="xg-card">
+    <div className="xg-card xg-whyc">
       <div className="xg-ch"><div><h3>Why shipments go RTO</h3><span>{nIN(split.total)} RTO</span></div></div>
       <div className="xg-why">
-        <div>
-          {sides.map(([id, l]) => <div key={id} className="xg-side"><b>{l}</b><span className="xg-sv">{f1(pcn(split[id], split.total))}</span><small>{nIN(split[id])}</small></div>)}
+        <div className="xg-wl">
+          <div className="xg-sidebar" role="img" aria-label={sides.map(([id, l]) => `${l} ${f1(pcn(split[id], split.total))}`).join(', ')}>
+            {sides.map(([id, l]) => split[id] > 0 && <i key={id} title={`${l}: ${nIN(split[id])} (${f1(pcn(split[id], split.total))})`} style={{ flex: `${split[id]} 0 0`, background: SIDE_COL[id] }} />)}
+          </div>
+          <div className="xg-sides">
+            {sides.map(([id, l]) => <div key={id} className="xg-side"><span className="xg-sl"><i style={{ background: SIDE_COL[id] }} />{l}</span><span className="xg-sv">{f1(pcn(split[id], split.total))}</span><small>{nIN(split[id])}</small></div>)}
+          </div>
+          {trend.rows.length > 1 && (
+            <div className="xg-tr8">
+              <div className="xg-tr8h">RTO shipments per {trend.week ? 'week' : 'day'}<span>{trend.week ? `last ${trend.rows.length} weeks, by shipment created week` : `last ${trend.rows.length} days`}</span></div>
+              <div className="xg-tr8c"><ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={trend.rows} margin={{ top: 14, right: 4, left: 0, bottom: 0 }} barCategoryGap={12}>
+                  <CartesianGrid stroke="#eef2f0" vertical={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 10.5, fill: "#76807b" }} tickLine={false} axisLine={false} interval={trend.rows.length > 8 ? 1 : 0} />
+                  <YAxis tick={{ fontSize: 10.5, fill: '#76807b' }} tickLine={false} axisLine={false} width={34} allowDecimals={false} />
+                  <Tooltip cursor={{ fill: 'rgba(31,90,61,.06)' }} contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} labelFormatter={(_, pl) => pl?.[0]?.payload?.tip || ''} formatter={v => [nIN(v), 'RTO shipments']} />
+                  <Bar dataKey="rto" name="RTO shipments" fill={SERIES[0]} radius={[5, 5, 0, 0]} maxBarSize={34} isAnimationActive={false} />
+                </ComposedChart>
+              </ResponsiveContainer></div>
+            </div>
+          )}
           <CardNotes lines={actions} heading="What to act on" renderText={rich} />
         </div>
-        <div>
-          <div className="xg-rl-h"><span>Reason · {split.rows.length}</span><span>RTO</span><span>Share</span></div>
-          <div className="xg-rl">{split.rows.map(r => (
-            <div className="xg-rr" key={r.reason}>
-              <span className="xg-rn">{r.reason}<small>{r.group[0].toUpperCase() + r.group.slice(1)}</small></span>
-              <span className="xg-bar"><i style={{ width: `${(r.total / max) * 100}%`, background: GREEN }} /></span>
-              <b>{nIN(r.total)}</b><span className="xg-mu">{f1(r.share)}</span>
-            </div>))}</div>
+        <div className="xg-wr">
+          <div className="xg-wrin">
+            <div className="xg-rl-h"><span>Reason · {split.rows.length}</span><span>RTO</span><span>Share</span></div>
+            <div className="xg-rl">{split.rows.map(r => (
+              <div className="xg-rr" key={r.reason}>
+                <span className="xg-rn">{r.reason}<small><i style={{ background: SIDE_COL[r.group] }} />{r.group[0].toUpperCase() + r.group.slice(1)}</small></span>
+                <span className="xg-bar"><i style={{ width: `${(r.total / max) * 100}%`, background: SIDE_COL[r.group] }} /></span>
+                <b>{nIN(r.total)}</b><span className="xg-mu">{f1(r.share)}</span>
+              </div>))}</div>
+          </div>
         </div>
       </div>
       <div className="xg-foot">the list scrolls · customer / order (our side) / courier</div>
@@ -225,6 +260,7 @@ export function ReasonsSectionV2({ data }) {
   )
 }
 
+const FUN_COL = [SERIES[3], SERIES[0], SERIES[1], '#b5483b', SERIES[4]]
 // ───────── NDR ─────────  rows / totals: the page's own per-courier aggregate (payment filter applied)
 export function NdrSectionV2({ rows, totals, pay, setPay }) {
   const callouts = ndrCallouts(rows, totals)
@@ -232,37 +268,55 @@ export function NdrSectionV2({ rows, totals, pay, setPay }) {
   const nd = totals.ndr_count || 0
   const open = Math.max(0, nd - (totals.ndr_del || 0) - (totals.ndr_rto || 0))
   const flow = [['Shipments', totals.total_shipments, null], ['Hit an NDR', nd, p(nd, totals.total_shipments)], ['Delivered later', totals.ndr_del, p(totals.ndr_del, nd)], ['Went RTO', totals.ndr_rto, p(totals.ndr_rto, nd)], ['Still open', open, p(open, nd)]]
+  const flowMax = Math.max(0, ...flow.map(f => f[1] || 0))
+  const fw = v => Math.max(1.5, flowMax ? ((v || 0) / flowMax) * 100 : 0)
   const tN = totals
   const worse = (v, tv, hi) => v != null && tv != null && (hi ? v > tv : v < tv)
   const pv = (a, b) => pcn(a, b)
+  const pill = (bad, txt) => (bad ? <span className="xg-pill">{txt}</span> : txt)
   return (
     <div className="xg-card">
       <div className="xg-ch"><div><h3>NDR: courier-wise breakdown</h3><span>non-delivery reports · what happened next</span></div><Toggle label="Payment mode" opts={[['All', 'All'], ['COD', 'COD'], ['PREPAID', 'Prepaid']]} value={pay} onChange={setPay} /></div>
-      <div className="xg-flow">{flow.map(([l, v, s], i) => <div key={l} className="xg-fl"><small>{l}</small><b>{nIN(v)}</b><em>{s || ' '}</em>{i < 4 && <u>→</u>}</div>)}</div>
+      <div className="xg-fun" role="img" aria-label={flow.map(([l, v, sh]) => `${l} ${nIN(v)}${sh ? ` (${sh} ${l === 'Hit an NDR' ? 'of shipments' : 'of NDRs'})` : ''}`).join(', ')}>
+        {flow.map(([l, v, sh], i) => {
+          const w = fw(v), nx = flow[i + 1] ? fw(flow[i + 1][1]) : null
+          return (
+            <div key={l} className="xg-frow">
+              <span className="xg-fl2">{l}</span>
+              <span className="xg-fz" title={`${l}: ${nIN(v)}${sh ? ` (${sh} ${l === 'Hit an NDR' ? 'of shipments' : 'of NDRs'})` : ''}`}>
+                <i className="xg-fb" style={{ width: `${w}%`, background: FUN_COL[i] }} />
+                {nx != null && <i className="xg-fc" style={{ width: `${w}%`, background: FUN_COL[i], clipPath: `polygon(0 0,100% 0,${50 + (nx / w) * 50}% 100%,${50 - (nx / w) * 50}% 100%)` }} />}
+              </span>
+              <span className="xg-fn"><b>{nIN(v)}</b><em>{sh || ''}</em></span>
+            </div>
+          )
+        })}
+      </div>
       <Callout items={callouts} />
-      <table className="xg-tbl">
+      <table className="xg-tbl xg-ndrt">
         <thead>
-          <tr className="xg-gh"><th colSpan={2} /><th colSpan={2}>NDR</th><th colSpan={2}>After NDR %</th><th colSpan={3}>Delivered on attempt</th><th colSpan={3}>Avg (days)</th></tr>
-          <tr><th className="l">Courier</th><th title="Shipments">Shipments</th><th title="Shipments with an NDR">NDR</th><th title="NDR ÷ shipments">NDR %</th><th title="Delivered after the NDR">Delivered</th><th title="Went RTO after the NDR">RTO</th><th title="Delivered on the 2nd attempt">2nd</th><th title="Delivered on the 3rd attempt">3rd</th><th title="Delivered on the 4th attempt or later">3+</th><th title="Average attempts">Attempts</th><th title="Average days shipped → delivered">S2D</th><th title="Average days order → delivered">O2D</th></tr>
+          <tr className="xg-gh"><th colSpan={2} /><th colSpan={2} className="g1">NDR</th><th colSpan={3} className="g2">After NDR %</th><th colSpan={3} className="g1">Delivered on attempt</th><th colSpan={3} className="g2">Avg (days)</th></tr>
+          <tr><th className="l">Courier</th><th title="Shipments">Shipments</th><th className="g1" title="Shipments with an NDR">NDR</th><th className="g1" title="NDR ÷ shipments">NDR %</th><th className="g2" title="Delivered after the NDR (recovered)">Delivered</th><th className="g2" title="Share of NDRs recovered">Recovered</th><th className="g2" title="Went RTO after the NDR">RTO</th><th className="g1" title="Delivered on the 2nd attempt">2nd</th><th className="g1" title="Delivered on the 3rd attempt">3rd</th><th className="g1" title="Delivered on the 4th attempt or later">3+</th><th className="g2" title="Average attempts">Attempts</th><th className="g2" title="Average days shipped → delivered">S2D</th><th className="g2" title="Average days order → delivered">O2D</th></tr>
         </thead>
         <tbody>
           {rows.map(r => {
             const nr = pv(r.ndr_count, r.total_shipments), dl = pv(r.ndr_del, r.ndr_count), rt = pv(r.ndr_rto, r.ndr_count)
             return (
               <tr key={r.courier}>
-                <td className="l">{r.courier}</td><td>{nIN(r.total_shipments)}</td><td>{nIN(r.ndr_count)}</td>
-                <td className={worse(nr, pv(tN.ndr_count, tN.total_shipments), true) ? 'r' : ''}>{p(r.ndr_count, r.total_shipments)}</td>
-                <td className={worse(dl, pv(tN.ndr_del, tN.ndr_count), false) ? 'r' : ''}>{p(r.ndr_del, r.ndr_count)}</td>
-                <td className={worse(rt, pv(tN.ndr_rto, tN.ndr_count), true) ? 'r' : ''}>{p(r.ndr_rto, r.ndr_count)}</td>
-                <td>{nIN(r.del_att2)}</td><td>{nIN(r.del_att3)}</td><td>{nIN(r.del_att3plus)}</td>
-                <td>{r.avg_att ?? '—'}</td><td>{r.avg_intransit_days ?? '—'}</td><td>{r.avg_o2d ?? '—'}</td>
+                <td className="l">{r.courier}</td><td>{nIN(r.total_shipments)}</td><td className="g1">{nIN(r.ndr_count)}</td>
+                <td className="g1">{pill(worse(nr, pv(tN.ndr_count, tN.total_shipments), true), p(r.ndr_count, r.total_shipments))}</td>
+                <td className="g2">{pill(worse(dl, pv(tN.ndr_del, tN.ndr_count), false), p(r.ndr_del, r.ndr_count))}</td>
+                <td className="g2 xg-rec"><span className="xg-rb" title={dl == null ? '' : `${dl.toFixed(1)}% of NDRs delivered later`}><i style={{ width: `${Math.min(100, dl || 0)}%` }} /></span></td>
+                <td className="g2">{pill(worse(rt, pv(tN.ndr_rto, tN.ndr_count), true), p(r.ndr_rto, r.ndr_count))}</td>
+                <td className="g1">{nIN(r.del_att2)}</td><td className="g1">{nIN(r.del_att3)}</td><td className="g1">{nIN(r.del_att3plus)}</td>
+                <td className="g2">{r.avg_att ?? '—'}</td><td className="g2">{r.avg_intransit_days ?? '—'}</td><td className="g2">{r.avg_o2d ?? '—'}</td>
               </tr>
             )
           })}
         </tbody>
-        <tfoot><tr><td className="l">Total</td><td>{nIN(tN.total_shipments)}</td><td>{nIN(tN.ndr_count)}</td><td>{p(tN.ndr_count, tN.total_shipments)}</td><td>{p(tN.ndr_del, tN.ndr_count)}</td><td>{p(tN.ndr_rto, tN.ndr_count)}</td><td>{nIN(tN.del_att2)}</td><td>{nIN(tN.del_att3)}</td><td>{nIN(tN.del_att3plus)}</td><td>{tN.avg_att ?? '—'}</td><td>{tN.avg_intransit_days ?? '—'}</td><td>{tN.avg_o2d ?? '—'}</td></tr></tfoot>
+        <tfoot><tr><td className="l">Total</td><td>{nIN(tN.total_shipments)}</td><td className="g1">{nIN(tN.ndr_count)}</td><td className="g1">{p(tN.ndr_count, tN.total_shipments)}</td><td className="g2">{p(tN.ndr_del, tN.ndr_count)}</td><td className="g2 xg-rec"><span className="xg-rb"><i style={{ width: `${Math.min(100, pv(tN.ndr_del, tN.ndr_count) || 0)}%` }} /></span></td><td className="g2">{p(tN.ndr_rto, tN.ndr_count)}</td><td className="g1">{nIN(tN.del_att2)}</td><td className="g1">{nIN(tN.del_att3)}</td><td className="g1">{nIN(tN.del_att3plus)}</td><td className="g2">{tN.avg_att ?? '—'}</td><td className="g2">{tN.avg_intransit_days ?? '—'}</td><td className="g2">{tN.avg_o2d ?? '—'}</td></tr></tfoot>
       </table>
-      <div className="xg-foot">red = worse than the total</div>
+      <div className="xg-foot">red pill = worse than the total · the bar is the share of NDRs recovered (delivered later)</div>
     </div>
   )
 }
