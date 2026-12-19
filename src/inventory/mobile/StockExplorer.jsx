@@ -72,6 +72,15 @@ export default function StockExplorer({ skus, pivot, regularLocations, loc, setL
   const all = useMemo(() => explorerSkus({ skus, pivot, loc, regularLocations }), [skus, pivot, loc, regularLocations])
   const items = useMemo(() => (status === 'All' ? all : all.filter(it => it.status === status)), [all, status])
   const products = useMemo(() => groupRows(items, 'subCategory'), [items])
+  // Search index: subCategory → "productName category sku1 sku2 …" for full-text search
+  const productSearchText = useMemo(() => {
+    const m = new Map()
+    for (const it of items) {
+      if (!m.has(it.subCategory)) m.set(it.subCategory, `${it.subCategory} ${it.category}`)
+      m.set(it.subCategory, m.get(it.subCategory) + ' ' + it.sku)
+    }
+    return m
+  }, [items])
   const productSkus = useMemo(() => selProduct ? items.filter(it => it.subCategory === selProduct.name) : [], [items, selProduct])
   const cats = useMemo(() => groupRows(items, 'category'), [items])
   const getRows = path => {
@@ -136,7 +145,7 @@ export default function StockExplorer({ skus, pivot, regularLocations, loc, setL
         name={it => it.name}
         sub={it => { const ws = worstStatus(it.counts); return <><StatusDot color={statusColor(ws)} label={ws || '—'} fontSize={12} muted /> · {it.skuCount} SKU{it.skuCount !== 1 ? 's' : ''}</> }}
         secondary={(it, k) => (k === 'units' ? `DOI ${fmtDays(it.doi)}d` : `${fmtInt(it.totalInvt)} units`)}
-        searchText={it => it.name}
+        searchText={it => productSearchText.get(it.name) || it.name}
         onSelect={p => { setSelProduct(p); setSkuListOpen(true) }} />
 
       {/* SKU list for a selected product — tapping a SKU opens SkuSheet */}
