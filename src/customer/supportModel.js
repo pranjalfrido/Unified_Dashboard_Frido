@@ -70,6 +70,11 @@ export function buildModel(data) {
   }))
 }
 
+// Index of the newest period that has a real value (null / NaN / Infinity are skipped), or -1.
+// The First response tile uses it: the newest period (today, or yesterday before the 11:00 IST
+// rebuild) holds no agent replies yet, which used to blank the whole tile.
+export const lastValueIdx = (values) => { for (let i = (values?.length || 0) - 1; i >= 0; i--) { const v = values[i]; if (v != null && isFinite(v)) return i } return -1 }
+
 // avg of a sum/count pair on a ticket row
 export const avg = (row, sum, n) => (row && row[n] ? row[sum] / row[n] : null)
 

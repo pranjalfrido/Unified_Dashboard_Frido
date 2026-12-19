@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, LabelList } from 'recharts'
 import InfoPopover from '../../responsive/InfoPopover.jsx'
-import { avg, div, dur, int, pctF, ratio, fcr, periodLabel, MAIN } from '../supportModel.js'
+import { avg, div, lastValueIdx, dur, int, pctF, ratio, fcr, periodLabel, MAIN } from '../supportModel.js'
 import { SUPPORT_INSIGHT_RULES as R } from '../supportInsightRules.js'
 import { Rich, Seg, Leg } from './SupportBits.jsx'
 import { SERIES, kGap } from '../../shell/seriesPalette.js'
@@ -60,10 +60,13 @@ export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, tren
   }
   const perDay = model.map(p => div(A(p)?.interactions, daysOf(p.key)))
   const frtVals = col(p => avg(p.t('Chat'), 'afrt_sum', 'afrt_n'))
-  const frtNone = frtVals.at(-1) == null || !isFinite(frtVals.at(-1))
+  // Newest period without agent replies (today, or yesterday before the 11:00 rebuild): show the newest period that has them, named in the sub line.
+  const frtIdx = lastValueIdx(frtVals), frtNone = frtIdx < 0, frtStale = frtIdx >= 0 && frtIdx < frtVals.length - 1
+  const frtShown = frtStale ? frtVals.slice(0, frtIdx + 1) : frtVals
+  const frtSub = `chat agent · target ${frtT < 3600 ? `${+(frtT / 60).toFixed(1)} min` : `${+(frtT / 3600).toFixed(1)} h`}`
   const tilesHealth = [
     mk('Tickets per day', perDay, v => (v == null || !isFinite(v) ? '—' : int(v)), null, { sub: `${int(inter)} interactions · ${daysOf(latest.key)} day${daysOf(latest.key) === 1 ? '' : 's'}`, info: 'Interactions in the period ÷ days of the period so far (an unfinished week or month counts up to yesterday). Same interactions figure as the channel mix.' }),
-    mk('First response', frtVals, dur, 'down', { ...(frtNone ? { value: <span className="xu-nodata">No data for this range</span>, chip: null } : {}), sub: `chat agent · target ${frtT < 3600 ? `${+(frtT / 60).toFixed(1)} min` : `${+(frtT / 3600).toFixed(1)} h`}`, chart: 'frt', info: 'Chat agent first public reply from a Freshdesk agent, in business hours. Starting target, to confirm with the CS head.' }),
+    mk('First response', frtShown, dur, 'down', { ...(frtNone ? { value: <span className="xu-nodata">No data for this range</span>, chip: null } : {}), sub: frtStale ? `${periodLabel(grain, model[frtIdx].key)} · latest with replies` : frtSub, chart: 'frt', info: 'Chat agent first public reply from a Freshdesk agent, in business hours. Starting target, to confirm with the CS head.' }),
     mk('Resolution rate (FCR)', col(p => fcr(A(p))), pctF, 'up', { sub: `${int(Math.max(0, (inter || 0) - (tasks || 0)))} with no task`, info: 'First contact resolution: 100% − MCR (MCR = child tickets ÷ parent + blank tickets). Higher is better.' }),
     { label: 'Pending beyond SLA', value: pending ? pending.valueText : '—', chip: null, sub: pending ? pending.line.split(' · ')[0] : '', info: 'Parent + child tickets still open after more than 8 days (as of now, whatever dates are chosen). Same figure as the watchlist, which also names the group holding most of them.' },
     mk('Escalation rate', col(p => div(A(p)?.escalations, A(p)?.interactions)), pctF, 'down', { sub: `${int(A(latest)?.escalations)} of ${int(inter)}`, info: 'Tickets in the Escalations or CXO-Escalations groups ÷ interactions. Lower is better.' }),
