@@ -68,7 +68,7 @@ export async function runPnlTool(args = {}, seen) {
   const exact = verified().has(tab) || verified().has(key);
   const cogsLines = await cogsMonths(start, end);
   const rows = [
-    ['gross_revenue_inc_gst', s.gross], ['net_revenue', s.net], ['cogs', s.cogs], ['gross_margin', s.gm], ['snd', s.snd],
+    ['gross_revenue_inc_gst', s.gross], ['net_revenue', s.net], ['returns_rev', s.returnRev], ['cogs', s.cogs], ['gross_margin', s.gm], ['snd', s.snd],
     ['cm1', s.cm1], ['marketing_spend', s.spend], ['cm2', s.cm2],
   ];
   const lines = [
@@ -77,6 +77,8 @@ export async function runPnlTool(args = {}, seen) {
     `COGS month used: ${cogsLines.length ? cogsLines.join('; ') : 'not available'}`,
     'metric\tvalue',
     ...rows.map(([m, v]) => { if (seen && v != null) seen.add(formatRupees(v)); return `${m}\t${money(v)}`; }),
+    // Returns card: return revenue (cancel + RTO + CIR + return; credit notes on Offline) ÷ gross (PnLChannelTab.jsx).
+    `returns_pct_of_gross\t${s.returnRev != null && s.gross ? pct((s.returnRev / s.gross) * 100) : 'n/a'}`,
     `cogs_pct_of_net\t${pct(k.cogsPct)}`, `gross_margin_pct\t${pct(k.gmPct)}`, `snd_pct\t${pct(k.sndPct)}`, `cm1_pct\t${pct(k.cm1Pct)}`,
     `marketing_pct_of_net\t${pct(k.spendPct)}`, `cm2_pct\t${pct(k.cm2Pct)}`, `roas\t${k.roas == null ? 'n/a' : k.roas.toFixed(2)}`,
     `orders\t${s.orders == null ? 'n/a' : indianInt(s.orders)}`, `units\t${s.units == null ? 'n/a' : indianInt(s.units)}`,
@@ -84,7 +86,7 @@ export async function runPnlTool(args = {}, seen) {
   if (args.breakdown) {
     const m = Object.entries(s.margins || {}).map(([sc, v]) => ({ sc, cat: v.cat, excRev: v.excRev, cm1: v.cm1 })).sort((a, b) => b.cm1 - a.cm1);
     const fmt = r => `${r.sc}\t${r.cat}\t${money(r.excRev)}\t${money(r.cm1)}\t${r.excRev ? pct((r.cm1 / r.excRev) * 100) : 'n/a'}`;
-    lines.push('', 'product margins (sub-category, category, gross ex GST, CM1, CM1 % of gross ex GST) — top 10 and bottom 10 by CM1', 'sub_category\tcategory\tgross_revenue_ex_gst\tcm1\tcm1_pct_of_gross');
+    lines.push('', 'product margins (sub-category, category, gross ex GST, CM1 ₹ as on the Financial View) — top 10 and bottom 10 by CM1. The last column is CM1 ÷ gross ex GST, NOT the page\'s CM1 % column (the page divides by covered net revenue): label it "CM1 % of gross ex GST" if you show it.', 'sub_category\tcategory\tgross_revenue_ex_gst\tcm1\tcm1_pct_of_gross');
     lines.push(...m.slice(0, 10).map(fmt));
     if (m.length > 20) lines.push('…', ...m.slice(-10).map(fmt));
   }

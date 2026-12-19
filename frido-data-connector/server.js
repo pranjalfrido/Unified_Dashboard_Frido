@@ -26,13 +26,14 @@ import { isBillingError, alertBilling, UNAVAILABLE_MESSAGE } from './lib/billing
 import { normalizeSql, datesBlock } from './lib/dates.js';
 import { enrichSkus, wrongNames } from './lib/skuMaster.js';
 import { freshnessNote } from './lib/freshness.js';
-import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail } from './lib/productMatch.js';
+import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion } from './lib/productMatch.js';
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
 import { knownNumbers, unverified, replaceTables, tsvToMarkdown } from './lib/numberCheck.js';
 import { fillTotals, keyColumns } from './lib/tableHints.js';
 import { chooseModel, OPUS, SONNET } from './lib/modelChoice.js';
 import { detectFlow, preflightDenial, planMarkdown, resultMarkdown, parseSettingChange, classifyFollowUp, answerQuestion, phoneHints, isLiquidationTopic, ASK_LINE, ACK_LINE } from './lib/liquidationFlow.js';
 import { buildKnowledge, sectionsForTopics, TOPICS } from './lib/knowledgeSections.js';
+import { shouldContinue, CONTINUE_NUDGE } from './lib/promiseCheck.js';
 import { fetchEndpoint } from './lib/dashboardApi.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
 import { getBQ, guardSql } from './lib/bigquery.js';
@@ -194,6 +195,9 @@ async function productMatchBlock(messages, user) {
     const latest = String(users.at(-1)?.content ?? users.at(-1)?.text ?? '');
     // "ok" / "thanks" is not a question: never re-run the product of an earlier one (10 Dec 2026: "Ok" re-answered an old wheelchair question).
     if (isAcknowledgement(latest)) return { block: '', computed: null };
+    // Shipment-level metrics (FASR, NDR, Z-RTO, RTO %, TAT, courier...) cannot be filtered by product on the Logistics page: no
+    // product matching at all (15 Dec 2026 canary: "zero-attempt RTO" -> "Napa Zero Sneakers", "non-delivery" -> "Spare Parts").
+    if (isShipmentMetricQuestion(latest)) return { block: '', computed: null };
     // A question that names a facility is a new subject: match only its own words, never an earlier question's product.
     const lookBack = namesFacility(latest) ? 1 : 3;
     for (const [idx, m] of users.slice(-lookBack).reverse().entries()) {
@@ -316,7 +320,7 @@ async function executeDashboardApi(user, args, seen) {
   }
 }
 
-const DASHBOARD_API_DESCRIPTION = `Read the numbers a dashboard page shows by calling the page's own /api endpoint (same params the page sends). USE THIS FIRST for any dashboard question (read knowledge ENDPOINT_MAP.md for which endpoint, params and paths answer which question). endpoint: one of ${Object.keys(DASH_ENDPOINTS).join(', ')}. params: the request body the page sends (e.g. {start,end} or {months:['2026-09']}). paths: dot-paths into the response ("a.b", "rows.*.sku"); describe:true returns the response structure instead. For arrays of rows you can add groupBy (field), sum (fields to add up), sortBy, limit (default 20, max 50: longer lists are cut and the TOTAL covers all rows). First call for given params can take up to ~60-90 s, repeats are cached 30 min. Read-only.`;
+const DASHBOARD_API_DESCRIPTION = `Read the numbers a dashboard page shows by calling the page's own /api endpoint (same params the page sends). USE THIS FIRST for any dashboard question (read knowledge ENDPOINT_MAP.md for which endpoint, params and paths answer which question). endpoint: one of ${Object.keys(DASH_ENDPOINTS).join(', ')}. params: the request body the page sends (e.g. {start,end} or {months:['2026-09']}). paths: dot-paths into the response ("a.b", "rows.*.sku"); describe:true returns the response structure instead. For arrays of rows you can add groupBy (field), sum (fields to add up), sortBy, limit (default 20, max 50: longer lists are cut and the TOTAL covers all rows). First call for given params can take up to ~60-90 s, repeats are cached 30 min. Read-only. For logistics, logistics-data-*, bq, pnl-data*, customer the result STARTS with "PAGE METRICS": every percentage the page shows (FASR, RASR, Z-RTO, RTO, delivered, SLA/EDD breach, NDR, NDR resolved, SLA-met, TAT averages and buckets; Overview return %s; customer rates), computed with the page's own formulas: quote those values, never divide counts yourself. Logistics scope is locked: default = Logistics → Performance (forward shipments, as the page); pass scope "overview" only when the user asks about the Overview page's Logistics strip (every direction). Pass params.shipmentType only when the user asks for reverse or all directions.`;
 
 const PNL_TOOL_DESCRIPTION = 'P&L for ONE channel and period exactly as the dashboard P&L page computes it: gross, net revenue, COGS (and which COGS month is used), COGS %, gross margin, SnD, CM1, CM1 %, marketing %, CM2. Use for ANY P&L, COGS total, CM1, margin or marketing-% question. Arguments: channel (d2c, amazon, flipkart, ebo, offline, blinkit, zepto, instamart, cred, firstcry, myntra), month "YYYY-MM" OR start and end dates (IST), breakdown (true = also top/bottom product margins). Overall P&L is not available. Takes up to ~90 seconds on the first call for a period.';
 
@@ -543,6 +547,7 @@ const httpServer = http.createServer(async (req, res) => {
           limit: { type: 'integer' },
           where: { type: 'object', description: 'Keep only array rows where field = value, e.g. {"stockStatus":"Critical"}' },
           regular: { description: 'inv-data files only: true or {sku, location} — Regular-facility stock per location (the Inventory Health Regular view)' },
+          scope: { type: 'string', enum: ['logistics', 'overview'], description: 'logistics endpoint only: "logistics" (default) = Logistics → Performance page, forward shipments; "overview" = Overview Logistics & Ops strip, every direction' },
         },
         required: ['endpoint'],
       },
@@ -687,10 +692,12 @@ ${last.content}`;
 
       // At most 6 steps in the tool loop (12 for planning / analysis questions); a repeated identical tool call in the same answer reuses the result already fetched.
       const MAX_STEPS = choice.steps;
+      let extraSteps = 0;      // +1 once when an answer ends with a promise instead of a number (see lib/promiseCheck.js)
+      let promiseNudged = false;
       const failures = [];      // "tool: reason" for every tool call that failed, shown when nothing could be computed
       let lastStop = '';
       const reuse = new Map();
-      while (iterations < MAX_STEPS) {
+      while (iterations < MAX_STEPS + extraSteps) {
         iterations++;
         const reqParams = {
           model,
@@ -711,7 +718,18 @@ ${last.content}`;
         }
 
         lastStop = response.stop_reason;
-        if (response.stop_reason !== 'tool_use') break;
+        if (response.stop_reason !== 'tool_use') {
+          // An answer that ends by announcing a next step ("Let me fetch it.") or by sending the user to the page is not an
+          // answer: run the loop once more with tools, once per question.
+          if (shouldContinue({ stopReason: response.stop_reason, finalText, nudged: promiseNudged, forceFinal })) {
+            promiseNudged = true;
+            extraSteps = 1;
+            loopMessages = [...loopMessages, { role: 'assistant', content: response.content }, { role: 'user', content: [{ type: 'text', text: CONTINUE_NUDGE }] }];
+            finalText = '';
+            continue;
+          }
+          break;
+        }
 
         // Execute tool calls using the same executeTool() as MCP
         const toolResults = [];

@@ -1,0 +1,124 @@
+// Run the metric rows of docs/pulse_test_set.csv against a connector and grade the answers by number.
+//   node --env-file=.env scripts/grade-test-set.mjs <baseUrl> <out.json> [fromId] [toId]
+//   node scripts/grade-test-set.mjs --grade <out.json>          (re-grade saved answers, no calls)
+// Only rows whose notes carry "grade=<value>±<tol>" are run. <value> may end in "Cr" (₹ crore) and <tol> in "%"
+// (relative). Only the HEADLINE number is graded (15 Dec 2026: row 127 "passed" on a wrong 21.76 % because another number in
+// the answer was near 11.6): the first number in the metric's unit that is bolded or in the first sentence, whichever comes first.
+// Unit = % when the expected answer has "%", ₹ crore when the grade ends in "Cr", otherwise a plain count.
+// Set PULSE_NOW=2026-12-15 on the connector so "last month" = Nov and "this month till yesterday" = 1–14 Dec,
+// the ranges the expected values were taken for. The API key is read from CONNECTOR_API_KEY and is never printed.
+import { readFileSync, writeFileSync } from 'fs';
+import { fileURLToPath, pathToFileURL } from 'url';
+import path from 'path';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const csvPath = path.join(here, '..', '..', 'docs', 'pulse_test_set.csv');
+
+function parseCsv(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; continue; }
+    if (ch === '"') q = true; else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n') { row.push(cell.replace(/\r$/, '')); rows.push(row); row = []; cell = ''; } else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  const [head, ...body] = rows;
+  return body.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
+}
+
+export function parseGrade(notes, expected = '') {
+  const m = /grade=([\d.]+)(Cr)?±([\d.]+)(%)?/.exec(notes || '');
+  if (!m) return null;
+  const crore = !!m[2];
+  return { value: +m[1], crore, tol: +m[3], relative: !!m[4], unit: crore ? 'crore' : /%/.test(expected) ? 'pct' : 'count' };
+}
+
+// Every number in the answer with its unit: 'pct' (followed by %), 'money' (₹ before it, or Cr / crore / lakh / L after it),
+// 'date' (a day next to a month name, or a year), else 'count'. "₹60.93 Cr" / "60.93 crore" → crore numbers.
+const MONTH = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
+const DATE_AFTER = new RegExp(`^\\s*(?:${MONTH}|[–-]\\s*\\d{1,2}\\s+${MONTH})`, 'i');
+const DATE_BEFORE = new RegExp(`${MONTH}\\s*$`, 'i');
+export function numbersIn(text) {
+  const out = [];
+  const src = String(text || '');
+  const re = /(₹\s*)?(-?\d[\d,]*(?:\.\d+)?)\s*(%|cr\b|crore|l\b|lakh|k\b)?/gi;
+  for (const m of src.matchAll(re)) {
+    const n = +m[2].replace(/,/g, '');
+    if (!Number.isFinite(n)) continue;
+    const u = (m[3] || '').toLowerCase();
+    const before = src.slice(Math.max(0, m.index - 12), m.index);
+    const after = src.slice(m.index + m[0].length, m.index + m[0].length + 12);
+    let unit = 'count';
+    if (u === '%') unit = 'pct';
+    else if (m[1] || u.startsWith('cr') || u.startsWith('l')) unit = 'money';
+    else if (DATE_AFTER.test(after) || DATE_BEFORE.test(before) || (/^\d{4}$/.test(m[2]) && n >= 2020 && n <= 2035)) unit = 'date';
+    const crore = u.startsWith('cr') ? n : u.startsWith('l') ? n / 100 : u === 'k' ? n * 1000 / 1e7 : n / 1e7;
+    out.push({ n: u === 'k' ? n * 1000 : n, crore, unit, at: m.index });
+  }
+  return out;
+}
+
+const fits = (g, x) => (g.unit === 'pct' ? x.unit === 'pct' : g.unit === 'crore' ? x.unit === 'money' : x.unit === 'count' || x.unit === 'money');
+
+// The answer's HEADLINE number in the metric's unit: the first one that is bolded or in the first sentence, whichever comes
+// first. The "Unverified, please cross-check <page>:" opening line is skipped.
+export function headline(g, text) {
+  const t = String(text || '').replace(/^\s*Unverified, please cross-check[^\n]*:\s*/i, '').replace(/^\s+/, '');
+  const stop = /(?<!\d)\.(?=\s|$)|\n/.exec(t);
+  const firstEnd = stop ? stop.index : t.length;
+  const bold = [...t.matchAll(/\*\*([^*]+)\*\*/g)].map(b => [b.index, b.index + b[0].length]);
+  const inBold = x => bold.some(([a, b]) => x.at >= a && x.at < b);
+  return numbersIn(t).filter(x => fits(g, x) && (x.at < firstEnd || inBold(x))).sort((a, b) => a.at - b.at)[0] || null;
+}
+
+export function grade(g, text) {
+  const tol = g.relative ? g.value * g.tol / 100 : g.tol;
+  const h = headline(g, text);
+  return !!h && Math.abs((g.crore ? h.crore : h.n) - g.value) <= tol + 1e-9;
+}
+const showHead = (g, text) => { const h = headline(g, text); return h ? (g.crore ? `${+h.crore.toFixed(4)} Cr` : `${h.n}${g.unit === 'pct' ? '%' : ''}`) : 'none found'; };
+
+const args = process.argv.slice(2);
+const rows = parseCsv(readFileSync(csvPath, 'utf8')).map(r => ({ ...r, g: parseGrade(r.notes, r.expected_answer) })).filter(r => r.g);
+
+const isMain = !!process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href; // imported by tests: no CLI run
+if (!isMain) { /* library use */ } else if (args[0] === '--grade') {
+  const saved = JSON.parse(readFileSync(args[1], 'utf8'));
+  report(saved);
+} else {
+  const [base, out, from = '0', to = '99999'] = args;
+  const key = process.env.CONNECTOR_API_KEY;
+  if (!base || !out || !key) { console.error('usage: node --env-file=.env scripts/grade-test-set.mjs <baseUrl> <out.json> [fromId] [toId]'); process.exit(1); }
+  const access = process.env.PULSE_ASK_ACCESS ? JSON.parse(process.env.PULSE_ASK_ACCESS) : { isAdmin: true, tabs: [] };
+  const results = [];
+  for (const r of rows.filter(r => +r.id >= +from && +r.id <= +to)) {
+    const t0 = Date.now(); let status = 0, body = {};
+    try {
+      const res = await fetch(`${base}/chat`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': key },
+        body: JSON.stringify({ messages: [{ role: 'user', content: r.question }], access }),
+        signal: AbortSignal.timeout(290000),
+      });
+      status = res.status; body = await res.json().catch(() => ({}));
+    } catch (e) { body = { error: String(e.message) }; }
+    const text = body.text || body.error || '';
+    results.push({ id: r.id, question: r.question, status, seconds: Math.round((Date.now() - t0) / 100) / 10, text, pass: status === 200 && grade(r.g, text) });
+    console.log(`${r.id} ${results.at(-1).pass ? 'PASS' : 'FAIL'} [${status}] ${r.question}`);
+    writeFileSync(out, JSON.stringify(results, null, 2));
+  }
+  report(results);
+}
+
+function report(results) {
+  const byId = Object.fromEntries(rows.map(r => [r.id, r]));
+  let pass = 0;
+  for (const x of results) {
+    const r = byId[x.id]; if (!r) continue;
+    const ok = x.status === 200 && grade(r.g, x.text);
+    if (ok) pass++;
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${x.id} ${x.question} · expected ${r.g.value}±${r.g.tol}${r.g.relative ? '%' : ''} · headline ${showHead(r.g, x.text)}`);
+    if (!ok) console.log(`  got ${String(x.text).slice(0, 240).replace(/\s+/g, ' ')}`);
+  }
+  console.log(`\n${pass}/${results.length} passed (${results.length ? Math.round(pass / results.length * 100) : 0}%)`);
+}

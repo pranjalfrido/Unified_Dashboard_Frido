@@ -1,6 +1,6 @@
 // Product matching (lib/productMatch.js): same words -> same product set, several matches are never guessed, no match never means 0.
 // Offline: a fixture catalog that mirrors the real master's names (26 Nov 2026), no BigQuery.
-import { buildCatalog, matchProducts, describeMatch, isAcknowledgement, namesFacility, wantsSkuDetail } from '../lib/productMatch.js';
+import { buildCatalog, matchProducts, describeMatch, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion } from '../lib/productMatch.js';
 
 let bad = 0;
 const check = (name, cond, extra = '') => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${extra ? ' -> ' + extra : ''}`); if (!cond) bad++; };
@@ -92,5 +92,27 @@ check('SKU block: one row per SKU', /one row per SKU/.test(sl) && !/NEVER one ro
 check('the find_product tool block (skuDetail null) sets no level', !/Level:/.test(describeMatch(one('posture corrector'), { skuDetail: null })));
 check('"sku wise" alone is no product and no "no match"', (r => !r.mentions.length && !r.none.length)(one('sku wise')));
 check('a typed SKU code gets no product-level line', !/Level:/.test(describeMatch(one('FR-OPC-L1 sales'))));
+// 15 Dec 2026 canary: metric words matched products ("zero" -> Napa Zero Sneakers, "non" -> Spare Parts) and the answer began
+// "Napa Zero Sneakes, 12 SKUs — noted". Generic / metric / short words never match; shipment-metric questions skip matching.
+const catNdr = buildCatalog([
+  ...R('Napa Zero Sneakers', 'Footwear', 'FR-NZS-7', 'FR-NZS-8'),
+  { Product_Code: 'FR-SP-NST', Name: 'Wheelchair Non Slip Tip', Sub_category: 'Spare Parts', Category_Name: 'Mobility' },
+  { Product_Code: 'FR-SP-RR', Name: 'Rate Report Return Delivery Share Success Attempt Month', Sub_category: 'Spare Parts', Category_Name: 'Mobility' },
+  ...R('Orthotics Posture Corrector', 'Orthotics', 'FR-OPC-S1'),
+]);
+const oneNdr = q2 => matchProducts(catNdr, q2);
+const Q126 = 'What is the zero-attempt RTO share of RTO this month till yesterday?';
+const Q128 = 'What is the non-delivery report rate this month till yesterday?';
+for (const qq of [Q126, Q128, "last month's FASR", "last month's NDR %", 'first attempt success rate this month till yesterday', 'delivery success rate report this month', 'return share by month']) {
+  const r = oneNdr(qq);
+  check(`no product, no "no match" for: ${qq}`, !r.mentions.length && !r.none.length && describeMatch(r) === '', subs(r).join('; '));
+}
+check('row 126 / 128 / FASR questions are shipment-metric questions (server skips matching)', [Q126, Q128, "last month's FASR", "last month's RASR", 'Z-RTO this month', 'courier wise RTO %', 'NDR % for Nov'].every(isShipmentMetricQuestion));
+check('...a product sales / inward question is not', !isShipmentMetricQuestion('Napa Zero Sneakers sales last month') && !isShipmentMetricQuestion('posture corrector inward this month'));
+check('a named product with a generic word in its name still matches, once', (r => r.mentions.length === 1 && subs(r)[0] === 'Napa Zero Sneakers')(oneNdr('Napa Zero Sneakers sales last month')));
+check('"napa" alone still finds it', subs(oneNdr('napa sales')).join() === 'Napa Zero Sneakers');
+check('a real SKU-name word (5+ letters) still matches via the name', subs(oneNdr('wheelchair tip sales')).join() === 'Spare Parts');
+check('"non" never matches via a SKU name; only "slip" can', oneNdr('non slip').mentions.every(m => m.text === 'slip'));
+check('the block never asks to mention a product the person did not name', /Never mention a product match when the person did not name a product/.test(describeMatch(oneNdr('napa sales'))));
 console.log(bad ? `\n${bad} failed` : '\nAll checks passed');
 process.exit(bad ? 1 : 0);
