@@ -145,7 +145,7 @@ export default function PnLHeadlineV2({ h }) {
           <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
         </select>
       </div>
-      <Chart rows={series} metric={metric} groupBy={grp} partialLast={false} height={vw >= 1440 ? 230 : 156} shade={false} marks={marks} />
+      <Chart rows={series} metric={metric} groupBy={grp} partialLast={false} height={vw >= 1440 ? 230 : 156} shade={false} marks={marks} estFrom={h.estDays > 0 ? series.length - h.estDays : null} />
       <div className="leg">
         <span><i />{h.chart?.curLabel}</span><span><i className="p" />{h.chart?.prevLabel}</span><span className="sp" />
         {marks.best && <span><span className="dot" style={{ background: '#1f8a4c' }} />{dayName(marks.best.i)} best day · {signed(marks.best.pct)} vs average</span>}

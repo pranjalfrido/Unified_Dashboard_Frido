@@ -162,7 +162,7 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
           <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
         </select>
       </div>
-      <Chart rows={series} metric={metric} groupBy={groupBy} partialLast={partialLast} prevStart={pr?.start} height={vw >= 1440 ? 260 : 200} shade={false} marks={marks} />
+      <Chart rows={series} metric={metric} groupBy={groupBy} partialLast={partialLast} prevStart={pr?.start} height={vw >= 1440 ? 260 : 200} shade={false} marks={marks} estFrom={cfg?.estDays > 0 ? series.length - cfg.estDays : null} />
       <div className="leg">
         <span><i />{curName}</span><span><i className="p" />{prevName}</span><span className="sp" />
         {marks.best && <span><span className="dot" style={{ background: '#1f8a4c' }} />{dayName(marks.best.i)} best day · {signed(marks.best.pct)} vs average</span>}

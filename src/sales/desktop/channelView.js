@@ -365,7 +365,7 @@ export function entityRows(data, id, { sub, prevSub = null, d2cSub = null } = {}
     const sm = data.subChannelMap || {}
     const rows = Object.entries(sm).filter(([k]) => !['International', 'Shopify B2B', 'Shopify International', 'Unknown', 'Retail Store'].includes(k)).map(([k, v]) => ({
       key: k, name: k, value: num(v.rev), net: num(v.netCalc?.netRev), orders: num(v.orders), units: num(v.qty), returnPct: v.netCalc?.totalReturnPct != null ? v.netCalc.totalReturnPct * 100 : null, prev: prevSub?.[k] > 0 ? prevSub[k] : null }))
-    return { title: 'Sub-channels', rows: d2cSub ? rows.filter(r => r.key === d2cSub) : rows }
+    return { title: 'Sub-channels', rows: d2cSub ? rows.filter(r => r.key === d2cSub).map(r => ({ ...r, net: d2cSubTotals(data, d2cSub).net })) : rows }
   }
   if (id === 'amazon') {
     const rows = [

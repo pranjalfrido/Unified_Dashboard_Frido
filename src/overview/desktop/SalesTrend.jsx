@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { EST } from '../../shell/estimates.js'
 import { Seg } from '../../shell/Seg.jsx'
 import { fmt, fmtN } from './money.js'
 import { fmtCountCompact } from '../../responsive/format.js'
@@ -71,7 +72,7 @@ const dayLabel = d => { const x = new Date(`${d}T00:00:00Z`); return x.toLocaleD
 const axisLabel = (date, groupBy) => { const x = new Date(`${date}T00:00:00Z`); return groupBy === 'monthly' ? x.toLocaleDateString('en-IN', { month: 'short', year: '2-digit', timeZone: 'UTC' }) : x.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) }
 
 // limit (opt-in): a dashed red line at that value, e.g. the channel's Return % limit
-export function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 280, shade = true, marks = null, limit = null }) {
+export function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 280, shade = true, marks = null, limit = null, estFrom = null }) {
   const ref = useRef(null)
   const [w, setW] = useState(900)
   const [hover, setHover] = useState(null)
@@ -85,7 +86,11 @@ export function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 
   const step = n > 1 ? iw / (n - 1) : iw
   const line = (vals, upto = vals.length) => vals.slice(0, upto).map((v, i) => v == null ? null : [x(i), y(v)]).filter(Boolean)
   const doneN = partialLast ? n - 1 : n
-  const main = line(cur, doneN), prevPts = line(prv)
+  const prevPts = line(prv)
+  // estimated days (opt-in, daily only): the last days are drawn lighter and dashed after a divider, as on the other estimate charts
+  const est = estFrom != null && groupBy === 'daily' && estFrom > 0 && estFrom < doneN ? estFrom : null
+  const main = line(cur, est != null ? est : doneN)
+  const estPts = est != null ? line(cur, doneN).slice(-(doneN - est) - 1) : []
   const ticks = [0, 1, 2, 3, 4].map(t => top * t / 4)
   const labelEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 62))))
   const onMove = e => {
@@ -109,6 +114,11 @@ export function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 
         {prevPts.length > 1 && <polyline points={prevPts.map(p => p.join(',')).join(' ')} fill="none" stroke="#9aa39e" strokeWidth="1.6" strokeDasharray="5 4" />}
         {main.length > 1 && <polygon points={`${main[0][0]},${y(0)} ${main.map(p => p.join(',')).join(' ')} ${main[main.length - 1][0]},${y(0)}`} fill={G} opacity=".07" />}
         {main.length > 1 && <polyline points={main.map(p => p.join(',')).join(' ')} fill="none" stroke={G} strokeWidth="2.6" strokeLinejoin="round" />}
+        {est != null && estPts.length > 1 && <>
+          <polyline points={estPts.map(p => p.join(',')).join(' ')} fill="none" stroke={G} strokeWidth="2.6" strokeLinejoin="round" strokeOpacity={EST.fillOpacity} strokeDasharray={EST.dash} />
+          <line x1={x(est)} x2={x(est)} y1={T} y2={T + ih} stroke="#b9c2bd" strokeDasharray={EST.dash} />
+          <text x={x(est) + 5} y={T + 10} fontSize="10.5" fill="#76807b">{EST.word}</text>
+        </>}
         {main.length === 1 && <circle cx={main[0][0]} cy={main[0][1]} r="3.5" fill={G} />}
         {partialLast && main.length > 0 && cur[n - 1] != null && <>
           <line x1={main[main.length - 1][0]} y1={main[main.length - 1][1]} x2={x(n - 1)} y2={y(cur[n - 1])} stroke={G} strokeWidth="2.2" strokeDasharray="3 4" />
