@@ -13,6 +13,7 @@ const CSS = `
 .dt .hm td{text-align:right;padding:9px 8px;white-space:nowrap;font-size:12.5px}.dt .hm td:first-child{text-align:left;position:sticky;left:0;background:#fff;font-weight:600;z-index:1}
 .dt .hm th.we{color:#1f5a3d}.dt .hm td.tot,.dt .hm th.tot{font-weight:700;border-left:1px solid #e6ebe8}
 .dt .hm tr.sum td{font-weight:700;border-top:1px solid #d6e3db;position:sticky;bottom:0;background:#f6f8f7}
+.dt .tg{display:inline-block;width:14px;border:0;background:none;padding:0;cursor:pointer;color:#76807b;font-size:11px;text-align:left}.dt .sub td:first-child{font-weight:500;padding-left:26px}
 .dt .ls{display:flex;align-items:center;gap:6px}.dt .ls img{width:20px;height:20px;border-radius:5px;object-fit:contain}
 .dt select.inp{font-weight:600}
 `
@@ -25,6 +26,7 @@ export default function DetailSection({ data, logos = {}, renderMatrix, cat = nu
   const [group, setGroup] = useState('daily')
   const [cdAll, setCd] = useState({ key: null, state: 'idle', map: null })
   const holder = useRef(null)
+  const [open, setOpen] = useState({})
   const catKey = cat?.key
   const cd = cdAll.key === catKey ? cdAll : { state: 'idle', map: null }
   useEffect(() => {
@@ -59,9 +61,11 @@ export default function DetailSection({ data, logos = {}, renderMatrix, cat = nu
           <table>
             <thead><tr><th>{cat ? 'Category' : 'Channel'}</th>{t.cols.map(c => <th key={c.key} className={group === 'daily' && isWeekend(c.key) ? 'we' : ''}>{head(c)}</th>)}<th className="tot">Total</th></tr></thead>
             <tbody>
-              {t.rows.map(r => {
-                const mx = Math.max(1, ...r.cells)
-                return <tr key={r.key}><td><span className="ls">{logos[r.key] && <img src={logos[r.key]} alt="" />}{r.name}</span></td>{r.cells.map((v, i) => <td key={i} style={{ background: v > 0 ? shade(v / mx) : undefined }}>{v > 0 ? f(v) : '—'}</td>)}<td className="tot">{f(r.total)}</td></tr>
+              {t.rows.flatMap(r => {
+                const rowEl = (x, cls, label) => { const mx = Math.max(1, ...x.cells); return <tr key={x.key} className={cls}><td>{label}</td>{x.cells.map((v, i) => <td key={i} style={{ background: v > 0 ? shade(v / mx) : undefined }}>{v > 0 ? f(v) : '—'}</td>)}<td className="tot">{f(x.total)}</td></tr> }
+                const can = cat && r.subs && r.subs.length > 0, isOpen = can && open[r.key]
+                const lab = <span className="ls">{can ? <button type="button" className="tg" aria-expanded={!!isOpen} aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${r.name}`} onClick={() => setOpen(o => ({ ...o, [r.key]: !o[r.key] }))}>{isOpen ? '▾' : '▸'}</button> : null}{logos[r.key] && <img src={logos[r.key]} alt="" />}{r.name}</span>
+                return [rowEl(r, '', lab), ...(isOpen ? r.subs.map(sx => rowEl(sx, 'sub', sx.name)) : [])]
               })}
               <tr className="sum"><td>Total</td>{t.totals.map((v, i) => <td key={i}>{f(v)}</td>)}<td className="tot">{f(t.grand)}</td></tr>
             </tbody>

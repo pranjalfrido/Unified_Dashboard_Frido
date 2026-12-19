@@ -325,11 +325,17 @@ export function catHeatTable({ subCatDateMap = {}, dates = [], mode = 'net', gro
   for (const d of dates) { const b = bucket(d); if (!(b in idx)) { idx[b] = cols.length; cols.push({ key: b, first: d }) } }
   const rows = Object.entries(subCatDateMap).map(([cat, subs]) => {
     const cells = cols.map(() => 0)
-    for (const days of Object.values(subs)) for (const [date, v] of Object.entries(days)) {
-      const b = idx[bucket(date)]; if (b == null) continue
-      cells[b] += mode === 'units' ? num(v.units) : mode === 'net' ? num(v.rev) * ratio : num(v.rev)
+    const children = []
+    for (const [sub, days] of Object.entries(subs)) {
+      const sc = cols.map(() => 0)
+      for (const [date, v] of Object.entries(days)) {
+        const b = idx[bucket(date)]; if (b == null) continue
+        const x = mode === 'units' ? num(v.units) : mode === 'net' ? num(v.rev) * ratio : num(v.rev)
+        sc[b] += x; cells[b] += x
+      }
+      children.push({ key: `${cat}\u0001${sub}`, name: sub, cells: sc, total: sc.reduce((s, v) => s + v, 0) })
     }
-    return { key: cat, name: cat, cells, total: cells.reduce((s, v) => s + v, 0) }
+    return { key: cat, name: cat, cells, total: cells.reduce((s, v) => s + v, 0), subs: children.filter(r => r.total !== 0).sort((a, b) => b.total - a.total) }
   }).filter(r => r.total !== 0).sort((a, b) => b.total - a.total)
   const totals = cols.map((_, i) => rows.reduce((s, r) => s + r.cells[i], 0))
   return { cols, rows, totals, grand: totals.reduce((s, v) => s + v, 0) }

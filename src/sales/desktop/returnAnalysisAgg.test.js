@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
-import { enrich, totalsOf, headlineNumbers, prevRange, settledCutoff, groupTrend, canonReason, ownerOf, reasonLabel, groupReasons, ownerTotals, reasonByCategory, actFirstRows, paymentTakeaways, cancelShares, alignPrev, reasonShareChange } from './returnAnalysisAgg.js'
+import { enrich, totalsOf, headlineNumbers, prevRange, settledCutoff, groupTrend, canonReason, ownerOf, reasonLabel, groupReasons, ownerTotals, reasonByCategory, actFirstRows, paymentTakeaways, cancelShares, alignPrev, reasonShareChange, reasonsForProducts, pickBySub } from './returnAnalysisAgg.js'
 
 const row = (o = {}) => ({ revenue: 1000, qty: 10, cancelRev: 50, rtoRev: 100, cirRev: 50, cancelPct: 5, rtoPct: 10, cirPct: 5, exchangePct: 3, totalReturnPct: 20, cancelPctQty: 10, rtoPctQty: 10, cirPctQty: 0, exchangePctQty: 0, totalReturnPctQty: 20, ...o })
 
@@ -141,5 +141,23 @@ describe.skipIf(!file)('reconciliation on the cached D2C answer', () => {
     expect(d.categoryTable.reduce((s, r) => s + r.qty, 0)).toBe(d.dailyTrend.reduce((s, r) => s + r.qty, 0))
     const rows = actFirstRows({ topProducts: d.topProducts, types: d.topProductsTypes, bySub: d.reasonsBySubCategory })
     expect(rows).toHaveLength(d.topProducts.length)
+  })
+})
+
+describe('Why customers return: several products', () => {
+  const bySub = [
+    { subCategory: 'A', kind: 'cir', reason: 'Comfort Issue', subReason: 'x', count: 4, revenueImpact: 40 },
+    { subCategory: 'B', kind: 'cir', reason: 'Comfort Issue', subReason: 'x', count: 6, revenueImpact: 60 },
+    { subCategory: 'C', kind: 'exchange', reason: 'Wrong size', subReason: 'y', count: 3, revenueImpact: 30 },
+  ]
+  it('adds the selected products together; empty = all', () => {
+    const two = reasonsForProducts('all', [], [], bySub, ['A', 'B'])
+    expect(two).toHaveLength(1); expect(two[0].count).toBe(10); expect(two[0].revenueImpact).toBe(100)
+    expect(reasonsForProducts('all', [], [], bySub, ['A', 'B', 'C']).reduce((s, r) => s + r.count, 0)).toBe(13)
+    expect(reasonsForProducts('exchange', [], [], bySub, ['A', 'B'])).toHaveLength(0)
+    expect(reasonsForProducts('cir', [{ reason: 'z', subReason: 'z', count: 9 }], [], bySub, [])[0].count).toBe(9)
+  })
+  it('grid rows follow the selection', () => {
+    expect(pickBySub(bySub, ['C'])).toHaveLength(1); expect(pickBySub(bySub, [])).toBe(bySub)
   })
 })

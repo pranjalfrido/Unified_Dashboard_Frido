@@ -1,3 +1,4 @@
+import { reasonsFor } from '../returnAnalysisData.js'
 import { OWNER_OF, ALIASES, OWNERS } from '../../config/returnReasonOwners.js'
 
 // Return analysis (desktop): client-side aggregation of what /api/return-analysis already returns. No new numbers come from the server.
@@ -213,4 +214,23 @@ export function reasonShareChange(groups, prevGroups) {
   const out = {}
   groups.forEach(g => { out[g.reason] = g.count / a * 100 - (prevShare[g.reason] || 0) })
   return out
+}
+
+// ── "Why customers return": several products at once (the searchable multi-select) ──
+// products: array of sub-category names; empty = all products. Same merge rule as reasonsFor (same reason + sub-reason added together).
+export function pickBySub(bySub = [], products = []) {
+  if (!products || !products.length) return bySub
+  const set = new Set(products)
+  return bySub.filter(r => set.has(r.subCategory))
+}
+export function reasonsForProducts(kind, cir = [], exchange = [], bySub = [], products = []) {
+  if (!products || !products.length) return reasonsFor(kind, cir, exchange, bySub, '')
+  const src = pickBySub(bySub, products).filter(r => kind === 'all' || r.kind === kind)
+  const m = new Map()
+  src.forEach(r => {
+    const k = `${r.reason}|||${r.subReason}`
+    const g = m.get(k)
+    if (g) { g.count += r.count; g.revenueImpact += r.revenueImpact || 0 } else m.set(k, { ...r })
+  })
+  return [...m.values()]
 }

@@ -8,12 +8,12 @@ import { returnPctByChannel } from '../../config/metricTargets.js'
 import { OWNERS } from '../../config/returnReasonOwners.js'
 import { SV2_CSS, Delta, Seg } from './ui.jsx'
 import {
-  useReturnAnalysis, exportExchangeCsv, REASON_KINDS, reasonsFor, reasonProducts,
+  useReturnAnalysis, exportExchangeCsv, REASON_KINDS, reasonProducts,
   immatureSince, maturityText, sizeSwapPct, exchTone,
 } from '../returnAnalysisData.js'
 import {
   enrich, totalsOf, headlineNumbers, prevRange, settledCutoff, groupTrend, groupReasons, ownerTotals, reasonLabel, reasonByCategory, reasonTakeaways,
-  actFirstRows, paymentTakeaways, cancelShares, BUCKETS, alignPrev, reasonShareChange,
+  actFirstRows, paymentTakeaways, cancelShares, BUCKETS, alignPrev, reasonShareChange, reasonsForProducts, pickBySub,
 } from './returnAnalysisAgg.js'
 import ReturnChartV2 from './ReturnChartV2.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
@@ -105,6 +105,30 @@ function Dd({ children, onClose }) {
   return <div className="dd" ref={ref}><div className="pop" role="dialog">{children}</div></div>
 }
 
+// Searchable pick list shared by every product / category / payment dropdown on this page (same look as the Cancellations sub-category picker):
+// search box, checkboxes, Select all / Clear, Apply, "n selected". multi=false keeps one value (the payment filter: the API takes one value).
+function MultiPick({ options, value, onChange, allLabel, noun, multi = true, counts = null, width }) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [pending, setPending] = useState([])
+  const shown = options.filter(o => o.toLowerCase().includes(q.toLowerCase()))
+  const label = value.length === 0 ? allLabel : value.length === 1 ? value[0] : `${value.length} selected`
+  const close = () => { setOpen(false); setQ('') }
+  const flip = o => setPending(p => (p.includes(o) ? p.filter(x => x !== o) : multi ? [...p, o] : [o]))
+  return (
+    <div style={{ position: 'relative' }}>
+      <button type="button" className="btn ghost" aria-haspopup="true" aria-expanded={open} aria-label={noun} onClick={() => { setPending(value); setOpen(o => !o) }} style={width ? { maxWidth: width, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } : undefined}>{label} ▾</button>
+      {open && (
+        <Dd onClose={close}>
+          <input className="inp" style={{ width: '100%' }} autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder={`Search ${noun}…`} aria-label={`Search ${noun}`} />
+          <div className="mu2" style={{ fontSize: 11.5, margin: '6px 2px 0' }}>{pending.length === 0 ? `All ${noun}` : `${pending.length} selected`}</div>
+          <div className="opts">{shown.map(o => { const on = pending.includes(o); return <div key={o} className={`opt ${on ? 'on' : ''}`} role="checkbox" aria-checked={on} tabIndex={0} onClick={() => flip(o)} onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(o) } }}><span className="bx">{on ? '✓' : ''}</span><span style={{ flex: 1 }}>{o}</span>{counts && counts[o] != null && <span className="mu2">{fmtN(counts[o])}</span>}</div> })}{shown.length === 0 && <div className="empty" style={{ padding: 12 }}>No results</div>}</div>
+          <div className="acts">{multi && <button type="button" className="btn ghost" onClick={() => setPending(shown.length === options.length ? options : [...new Set([...pending, ...shown])])}>Select all</button>}<button type="button" className="btn ghost" onClick={() => setPending([])}>Clear</button><button type="button" className="btn" onClick={() => { onChange(pending); close() }}>Apply</button></div>
+        </Dd>
+      )}
+    </div>
+  )
+}
 
 const MATURING = 'Still maturing: returns for the latest days have not all been recorded yet, so this change is shown in grey, not as better or worse.'
 const Tile = ({ label, value, delta, sub, over }) => (
@@ -290,27 +314,26 @@ function ByProduct({ data }) {
 // ── 3. Why customers return ──
 function Why({ data }) {
   const [kind, setKind] = useState('all')
-  const [product, setProduct] = useState('')
+  const [product, setProduct] = useState([])
   const [open, setOpen] = useState({})
   const bySub = useMemo(() => data.reasonsBySubCategory || [], [data])
   const products = useMemo(() => reasonProducts(bySub), [bySub])
-  const list = useMemo(() => reasonsFor(kind, data.returnReasons || [], data.exchangeReasons || [], bySub, product), [kind, data, product, bySub])
+  const productCounts = useMemo(() => Object.fromEntries(products.map(p => [p.name, p.count])), [products])
+  const list = useMemo(() => reasonsForProducts(kind, data.returnReasons || [], data.exchangeReasons || [], bySub, product), [kind, data, product, bySub])
   const groups = useMemo(() => groupReasons(list), [list])
   const { total, owners } = useMemo(() => ownerTotals(groups), [groups])
   const hasPrev = !!(data.prevReturnReasons || data.prevExchangeReasons)
-  const change = useMemo(() => (hasPrev && !product ? reasonShareChange(groups, groupReasons(reasonsFor(kind, data.prevReturnReasons || [], data.prevExchangeReasons || [], [], ''))) : null), [hasPrev, product, groups, kind, data.prevReturnReasons, data.prevExchangeReasons])
+  const change = useMemo(() => (hasPrev && !product.length ? reasonShareChange(groups, groupReasons(reasonsForProducts(kind, data.prevReturnReasons || [], data.prevExchangeReasons || [], [], []))) : null), [hasPrev, product, groups, kind, data.prevReturnReasons, data.prevExchangeReasons])
   const totRev = groups.reduce((s, g) => s + g.revenueImpact, 0)
   const max = Math.max(...groups.map(g => g.count), 1)
   const catOf = useMemo(() => { const m = {}; (data.categoryTable || []).forEach(r => { m[r.subCategory] = r.category }); return m }, [data.categoryTable])
-  const grid = useMemo(() => reasonByCategory(bySub, kind, catOf), [bySub, kind, catOf])
+  const grid = useMemo(() => reasonByCategory(pickBySub(bySub, product), kind, catOf), [bySub, kind, catOf, product])
   const tk = useMemo(() => reasonTakeaways(grid), [grid])
   return (
     <section className="card why" aria-label="Why customers return">
       <div className="ct"><div><h3>Why customers return</h3><span className="s">reasons for CIR and exchange, and who can fix them</span></div>
         <div className="tools" style={{ margin: 0 }}>
-          <select className="inp" value={product} onChange={e => { setProduct(e.target.value); setOpen({}) }} aria-label="Product" style={{ maxWidth: 240 }}>
-            <option value="">All products</option>{products.map(p => <option key={p.name} value={p.name}>{p.name} ({fmtN(p.count)})</option>)}
-          </select>
+          <MultiPick options={products.map(p => p.name)} value={product} onChange={v => { setProduct(v); setOpen({}) }} allLabel="All products" noun="products" counts={productCounts} width={240} />
           <Seg label="Reason type" value={kind} onChange={v => { setKind(v); setOpen({}) }} options={REASON_KINDS.map(k => [k.id, k.label === 'Exch' ? 'Exchange' : k.label])} /></div></div>
       <div className="own">{owners.map(o => (
         <div key={o.owner}><div className="l">{OWNERS[o.owner].title}</div><div className="vrow"><span className="ovl">{o.share.toFixed(1)}%</span><span className="mu2">{fmtN(o.count)} orders · {fmt(o.revenueImpact)}</span></div><div className="mu2" style={{ fontSize: 11.5 }}>{OWNERS[o.owner].note}</div></div>
@@ -319,7 +342,7 @@ function Why({ data }) {
         <div style={{ minWidth: 0 }}>
           <div className="l" style={{ marginBottom: 4 }}>Reasons</div>
           <div className="tw" style={{ maxHeight: 380 }}>
-            <table className="t"><thead><tr><th className="tl">Reason</th><th className="tl">Owner</th><th /><th>Orders</th><th>Share</th><th>Revenue impact</th><th>vs prev <Info label="vs previous period" text={hasPrev ? 'Change in this reason\'s share of all reason orders against the previous period of the same length, in points. Not shown when a single product is selected.' : NEEDS.prevReasons} /></th></tr></thead>
+            <table className="t"><thead><tr><th className="tl">Reason</th><th className="tl">Owner</th><th /><th>Orders</th><th>Share</th><th>Revenue impact</th><th>vs prev <Info label="vs previous period" text={hasPrev ? 'Change in this reason\'s share of all reason orders against the previous period of the same length, in points. Not shown when products are selected: the previous period has no per-product reasons.' : NEEDS.prevReasons} /></th></tr></thead>
               <tbody>
                 {groups.map(g => (
                   <Fragment key={g.reason}>
@@ -327,7 +350,7 @@ function Why({ data }) {
                       <td className="tl nm" style={{ whiteSpace: 'normal' }}><span style={{ cursor: 'pointer' }} role="button" tabIndex={0} aria-expanded={!!open[g.reason]} onClick={() => setOpen(o => ({ ...o, [g.reason]: !o[g.reason] }))} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(o => ({ ...o, [g.reason]: !o[g.reason] })) } }}><span className={`chev ${open[g.reason] ? 'o' : ''}`}>▶</span>{reasonLabel(g.reason)}</span></td>
                       <td className="tl"><OwnerTag owner={g.owner} /></td>
                       <td style={{ width: '14%', minWidth: 44 }}><div className="tb"><span style={{ width: `${Math.max(1, g.count / max * 100)}%` }} /></div></td>
-                      <td>{fmtN(g.count)}</td><td>{total ? (g.count / total * 100).toFixed(1) : 0}%</td><td>{fmt(g.revenueImpact)}</td><td>{change && change[g.reason] != null ? (Math.abs(change[g.reason]) < 0.05 ? <span className="pp nu">0.0 pt</span> : <span className={`pp ${change[g.reason] > 0 ? 'dn' : 'nu'}`}>{change[g.reason] > 0 ? '+' : '−'}{Math.abs(change[g.reason]).toFixed(1)} pt</span>) : <Placeholder title={!hasPrev ? NEEDS.prevReasons : 'Previous-period reasons are for all products only'}>—</Placeholder>}</td>
+                      <td>{fmtN(g.count)}</td><td>{total ? (g.count / total * 100).toFixed(1) : 0}%</td><td>{fmt(g.revenueImpact)}</td><td>{change && change[g.reason] != null ? (Math.abs(change[g.reason]) < 0.05 ? <span className="pp nu">0.0 pt</span> : <span className={`pp ${change[g.reason] > 0 ? 'dn' : 'nu'}`}>{change[g.reason] > 0 ? '+' : '−'}{Math.abs(change[g.reason]).toFixed(1)} pt</span>) : <Placeholder title={!hasPrev ? NEEDS.prevReasons : 'Previous-period reasons are not split by product'}>—</Placeholder>}</td>
                     </tr>
                     {open[g.reason] && [...g.subs].sort((a, b) => b.count - a.count).map((s, si) => (
                       <tr className="sub" key={`${s.subReason}-${si}`}><td className="tl" style={{ paddingLeft: 26, whiteSpace: 'normal' }}>↳ {s.subReason}</td><td /><td /><td>{fmtN(s.count)}</td><td>{total ? (s.count / total * 100).toFixed(1) : 0}%</td><td>{fmt(s.revenueImpact)}</td><td /></tr>
@@ -340,7 +363,7 @@ function Why({ data }) {
           </div>
         </div>
         <div style={{ minWidth: 0 }}>
-          <div className="l" style={{ marginBottom: 4 }}>Reason mix by category · share of each category's returns <Info label="Reason mix" text="Each column adds to 100% of that category's reason rows. Counts come from the per-sub-category reason list (an order with items in two sub-categories counts in both), so use the shares, not the counts. Ignores the product filter." /></div>
+          <div className="l" style={{ marginBottom: 4 }}>Reason mix by category · share of each category's returns <Info label="Reason mix" text="Each column adds to 100% of that category's reason rows. Counts come from the per-sub-category reason list (an order with items in two sub-categories counts in both), so use the shares, not the counts. Follows the product selection." /></div>
           {grid.cats.length === 0 ? <div className="empty">No reason data</div> : (
             <table className="t hm"><thead><tr><th className="tl">Reason</th>{grid.cats.map(c => <th key={c}>{c}</th>)}</tr></thead>
               <tbody>{grid.reasons.map(re => (
@@ -368,7 +391,7 @@ function ActFirst({ data, payment, setPayment }) {
     <section className="card" aria-label="Where to act first">
       <div className="ct"><div><h3>Where to act first</h3><span className="s">products losing the most revenue to returns · ranked by {sortBy === 'lost' ? '₹ lost' : sortBy === 'pct' ? 'return %' : 'qty'}</span></div>
         <div className="tools" style={{ margin: 0 }}>
-          <select className="inp" value={payment} onChange={e => setPayment(e.target.value)} aria-label="Payment type"><option value="">Payment: all</option>{opts.map(p => <option key={p} value={p}>{p}</option>)}</select>
+          <MultiPick options={opts} value={payment ? [payment] : []} onChange={v => setPayment(v[0] || '')} allLabel="Payment: all" noun="payment types" multi={false} />
           <Seg label="Rank by" value={sortBy} onChange={setSortBy} options={[['lost', '₹ lost'], ['pct', 'Return %'], ['qty', 'Qty']]} /></div></div>
       <div className="tw" style={all ? { maxHeight: 420 } : null}>
         <table className="t"><thead><tr><th className="tl">Product</th><th>₹ lost</th><th>Total return %</th><th>Category avg</th><th>Gap</th><th className="tl">Main type</th><th className="tl">Top reason <Info label="Top reason" text="The most common customer-return (CIR) reason for this product in the range. Cancel and RTO reasons are not in the data, so the reason may not explain the Main type." /></th>
@@ -436,9 +459,6 @@ const CANCEL_TIMING_AVAILABLE = false
 const BUCKET_COLORS = ['#1f5a3d', '#2f7a55', '#5e9a78', '#8fb8a0', '#c4dccd']
 function Cancels({ rows }) {
   const [subs, setSubs] = useState([])
-  const [open, setOpen] = useState(false)
-  const [q, setQ] = useState('')
-  const [pending, setPending] = useState([])
   const options = useMemo(() => [...new Set((rows || []).map(r => r.subCategory))].sort(), [rows])
   const chart = useMemo(() => {
     const mm = {}
@@ -452,23 +472,12 @@ function Cancels({ rows }) {
     })
   }, [rows, subs])
   const sh = useMemo(() => cancelShares(rows, subs), [rows, subs])
-  const shownOpts = options.filter(o => o.toLowerCase().includes(q.toLowerCase()))
-  const label = subs.length === 0 ? 'All sub-categories' : subs.length === 1 ? subs[0] : `${subs[0]} +${subs.length - 1}`
-  const close = () => { setOpen(false); setQ('') }
   const pc = v => (v == null ? '—' : `${v.toFixed(0)}%`)
   return (
     <section className="card pc" aria-label="Cancellations by days after order">
       <div className="ct"><div><h3>Cancellations by days after order</h3><span className="s">last 6 months · hover for counts</span></div>
-        <div style={{ position: 'relative' }}>
-          <button type="button" className="btn ghost" aria-haspopup="true" aria-expanded={open} onClick={() => { setPending(subs); setOpen(o => !o) }}>{label} ▾</button>
-          {open && (
-            <Dd onClose={close}>
-              <input className="inp" style={{ width: '100%' }} autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search sub-categories…" aria-label="Search sub-categories" />
-              <div className="opts">{shownOpts.map(o => { const on = pending.includes(o); return <div key={o} className={`opt ${on ? 'on' : ''}`} role="checkbox" aria-checked={on} tabIndex={0} onClick={() => setPending(p => (on ? p.filter(x => x !== o) : [...p, o]))} onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setPending(p => (on ? p.filter(x => x !== o) : [...p, o])) } }}><span className="bx">{on ? '✓' : ''}</span>{o}</div> })}{shownOpts.length === 0 && <div className="empty" style={{ padding: 12 }}>No results</div>}</div>
-              <div className="acts"><button type="button" className="btn ghost" onClick={() => setPending([])}>Clear</button><button type="button" className="btn" onClick={() => { setSubs(pending); close() }}>Apply</button></div>
-            </Dd>
-          )}
-        </div></div>
+        <MultiPick options={options} value={subs} onChange={setSubs} allLabel="All sub-categories" noun="sub-categories" />
+</div>
       {chart.length === 0 ? <div className="empty grow">No cancellation data</div> : (
         <div className="grow" style={{ minHeight: 230 }}>
           <ResponsiveContainer width="100%" height="100%">

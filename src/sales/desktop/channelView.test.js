@@ -69,6 +69,16 @@ describe('returns and category × day', () => {
     expect(t.grand).toBe(22); expect(t.rows[0].name).toBe('A')
     expect(catHeatTable({ subCatDateMap: map, dates: ['2026-12-01', '2026-12-02'], mode: 'units' }).grand).toBe(4)
   })
+  it('sub-category rows add up to their category, in every measure and grouping', () => {
+    const map = { A: { s1: { '2026-12-01': { rev: 10, units: 1 }, '2026-12-08': { rev: 5, units: 1 } }, s2: { '2026-12-01': { rev: 2, units: 3 } } } }
+    for (const mode of ['gross', 'net', 'units']) for (const group of ['daily', 'weekly']) {
+      const t = catHeatTable({ subCatDateMap: map, dates: ['2026-12-01', '2026-12-08'], mode, group, ratio: 0.8 })
+      const r = t.rows[0]
+      expect(r.subs.map(x => x.name)).toEqual(mode === 'units' ? ['s2', 's1'] : ['s1', 's2'])
+      r.cells.forEach((v, i) => expect(r.subs.reduce((s, x) => s + x.cells[i], 0)).toBeCloseTo(v))
+      expect(r.subs.reduce((s, x) => s + x.total, 0)).toBeCloseTo(r.total)
+    }
+  })
 })
 describe('Amazon sections are Seller Central like-for-like', () => {
   it('category rows add up to Seller Central gross', () => {
