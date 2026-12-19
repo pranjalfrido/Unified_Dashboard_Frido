@@ -2,7 +2,7 @@
 // Data: POST /api/inward { mode: 'incoming' } (rules in api/_inward_core.js: INCOMING_SQL for open
 // order lines, INCOMING_BOOKED_SQL for every PO booked, INCOMING_VENDOR_PERF_SQL for fill rate) +
 // Inventory Health's own feed for current stock / DOI (invData), so those match Health exactly.
-// Only POs from Domestic / Import vendors in vendor_mapping (server-side filter).
+// Internal POs are excluded server-side; vendors missing from vendor_mapping show as "Unmapped".
 // One vendor order appears many times in Unicommerce (per warehouse, per carton lot, -RTD); the server
 // folds those into one PO / one order line, so every number here counts each order once.
 import { useMemo, useState } from 'react'
@@ -197,7 +197,8 @@ export default function IncomingPage({ data, loading, error, invData, invLoading
       Purchase orders in Unicommerce since Apr 25{data.asOf ? `, data as of ${data.asOf.slice(0, 16)}` : ''}. Each vendor order is counted once,
       however many warehouse or carton copies it has. Received = GRNs. Pieces are shown for plain SKUs and for carton SKUs whose piece count
       is confirmed by a second copy of the order; other carton lines are counted as lines only ("unit unclear").
-      Only Domestic and Import vendors listed in the vendor mapping are counted; Inhouse and Internal POs and unmapped vendors are left out.
+      Internal POs are not counted. Vendors not in the vendor mapping are shown as Unmapped.
+      Inhouse includes the monthly production-plan POs (INHOUSE-PRODUCTION-…), which carry plan quantities; pick Domestic or Import to see vendor orders alone.
       {data.unresolved?.lines ? ` ${fmtUnits(data.unresolved.lines)} open lines for raw material or SKUs not in the SKU master are not shown.` : ''}
     </>
   )

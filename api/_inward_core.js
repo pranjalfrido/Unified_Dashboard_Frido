@@ -710,10 +710,9 @@ export function buildVendorSkusSupplied({ grnRows, start, end }) {
 //     copy) is within ±10% of cartons × n on the parent carton copy (true for ~82% of lines that have
 //     both). Otherwise ordered / pending are not shown — the line is listed by status and date only.
 //   • Open = at least one APPROVED copy with pending qty.
-//   • Vendors: only POs whose vendor is in vendor_mapping (matched on trimmed, case-insensitive name)
-//     with vendor_type Domestic or Import — Inhouse and Internal POs and unmapped vendors are left
-//     out of every Incoming number. Also excluded: the Vadgaon traceability facility, PKG SKUs, SKUs
-//     not in the SKU master.
+//   • Vendors: vendor_mapping gives the unified name and type (matched on trimmed, case-insensitive
+//     name). Internal POs are left out; vendors not in the mapping are kept as type "Unmapped".
+//     Also excluded: the Vadgaon traceability facility, PKG SKUs, SKUs not in the SKU master.
 const TBL_PO = '`frido-429506.production.Unicommerce_Purchase_Orders`'
 const BASE_PO = col => `REGEXP_REPLACE(REGEXP_REPLACE(TRIM(${col}), r'^\\.+|\\.+$', ''), r'([-_]RTD)?(-[0-9]{1,2})?$', '')`
 const FINAL_SKU = col => `TRIM(REGEXP_REPLACE(REGEXP_REPLACE(${col}, r'[-_]RAW[-_]?PO[-_]?[0-9]+$', ''), r'[-_]RAW$', ''))`
@@ -746,14 +745,14 @@ po AS (
     SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(p.DeliveryDate, 1, 10)) AS eta,
     SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(p.Created, 1, 10)) AS created,
     COALESCE(v.unified_vendor_name, p.VendorName) AS vendor,
-    v.vendor_type AS source_type
+    COALESCE(v.vendor_type, '${UNMAPPED_SOURCE}') AS source_type
   FROM ${TBL_PO} p
-  JOIN vmap v ON v.vkey = UPPER(TRIM(p.VendorName))
+  LEFT JOIN vmap v ON v.vkey = UPPER(TRIM(p.VendorName))
   WHERE p.PurchaseOrderStatus IN ('APPROVED', 'COMPLETE')
     AND SUBSTR(p.Created, 1, 10) >= '${GRN_FLOOR}'
     AND p.Facility != 'myfrido-Vadgaon_Traceability'
     AND NOT REGEXP_CONTAINS(UPPER(p.ItemSkuCode), r'PKG')
-    AND v.vendor_type IN ('Domestic', 'Import')
+    AND COALESCE(v.vendor_type, '${UNMAPPED_SOURCE}') != 'Internal'
 ),
 pr AS (
   SELECT po.*, m.product_code AS sku, m.name, m.category, m.sub_category,
