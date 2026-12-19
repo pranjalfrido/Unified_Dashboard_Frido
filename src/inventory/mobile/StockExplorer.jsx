@@ -11,8 +11,15 @@ import { Card, Chips, KV, RowText, ShowAllButton } from '../../responsive/CardKi
 import { STATUS_ORDER, MIX_SEGMENTS, statusColor, mixParts } from './invStatus.js'
 import { explorerSkus, groupRows } from './invMobileData.js'
 
-// Worst status across a product's SKUs (Out of Stock > Critical > Low > Sufficient > Excess > …)
-const worstStatus = counts => STATUS_ORDER.find(s => (counts[s] || 0) > 0) || null
+// Product-level status from aggregated totals — same DOI bands as stockStatus in _inventory_shared.js
+const productStatus = (totalInvt, avgSale, doi) => {
+  if (totalInvt === 0) return 'Out of Stock'
+  if (avgSale === 0) return 'No Demand'
+  if (doi <= 2) return 'Critical'
+  if (doi <= 15) return 'Low'
+  if (doi <= 45) return 'Sufficient'
+  return 'Excess'
+}
 
 // Stock explorer (INVENTORY_MOBILE_REDESIGN_PROMPT.md §2c): replaces Inventory Detail and the
 // Location-wise matrix on mobile. Category → Sub-category → SKU drill-down, location chips (the
@@ -143,7 +150,7 @@ export default function StockExplorer({ skus, pivot, regularLocations, loc, setL
         title={loc === 'All' ? 'All products' : `Products at ${loc}`} noun="products"
         items={products} sorts={SORTS}
         name={it => it.name}
-        sub={it => { const ws = worstStatus(it.counts); return <><StatusDot color={statusColor(ws)} label={ws || '—'} fontSize={12} muted /> · {it.skuCount} SKU{it.skuCount !== 1 ? 's' : ''}</> }}
+        sub={it => { const ps = productStatus(it.totalInvt, it.avgSale, it.doi); return <><StatusDot color={statusColor(ps)} label={ps || '—'} fontSize={12} muted /> · {it.skuCount} SKU{it.skuCount !== 1 ? 's' : ''}</> }}
         secondary={(it, k) => (k === 'units' ? `DOI ${fmtDays(it.doi)}d` : `${fmtInt(it.totalInvt)} units`)}
         searchText={it => productSearchText.get(it.name) || it.name}
         onSelect={p => { setSelProduct(p); setSkuListOpen(true) }} />
