@@ -9,14 +9,15 @@ const dayLbl = d => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { wee
 const axLbl = (d, g) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', g === 'monthly' ? { month: 'short', year: '2-digit', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' })
 const p1 = v => `${v.toFixed(1)}`
 
-export default function ReturnChartV2({ rows, groupBy, limit, prevPct = null, prevLabel = 'previous period', height = 240, fmtMoney }) {
+// prevSeries: previous period's total return % per point (aligned with rows, null where missing); when absent the flat prevPct line is drawn.
+export default function ReturnChartV2({ rows, groupBy, limit, prevPct = null, prevSeries = null, prevLabel = 'previous period', height = 240, fmtMoney }) {
   const ref = useRef(null)
   const [w, setW] = useState(900)
   const [hi, setHi] = useState(null)
   useEffect(() => { const el = ref.current; if (!el) return undefined; const ro = new ResizeObserver(([e]) => setW(Math.max(360, e.contentRect.width))); ro.observe(el); return () => ro.disconnect() }, [])
   const H = height, L = 42, R = 14, T = 22, B = 26
   const n = rows.length, iw = w - L - R, ih = H - T - B
-  const top = niceTop(Math.max(limit || 0, ...rows.map(r => r.total), prevPct || 0) * 1.0 + 0.0001)
+  const top = niceTop(Math.max(limit || 0, ...rows.map(r => r.total), prevSeries ? Math.max(0, ...prevSeries.filter(v => v != null)) : prevPct || 0) * 1.0 + 0.0001)
   const slot = iw / Math.max(n, 1)
   const bw = Math.min(34, Math.max(4, slot - 12 > 4 ? slot - 12 : slot * 0.7))
   const cx = i => L + slot * (i + 0.5)
@@ -46,7 +47,8 @@ export default function ReturnChartV2({ rows, groupBy, limit, prevPct = null, pr
           )
         })}
         {rows.map((r, i) => (i % every === 0 ? <text key={`x${r.date}`} x={cx(i)} y={H - 8} fontSize="10.5" fill="#76807b" textAnchor="middle">{axLbl(r.date, groupBy)}</text> : null))}
-        {prevPct != null && <line x1={L} x2={w - R} y1={y(prevPct)} y2={y(prevPct)} stroke={GREY} strokeWidth="1.5" strokeDasharray="4 4" />}
+        {!prevSeries && prevPct != null && <line x1={L} x2={w - R} y1={y(prevPct)} y2={y(prevPct)} stroke={GREY} strokeWidth="1.5" strokeDasharray="4 4" />}
+        {prevSeries && prevSeries.filter(v => v != null).length > 1 && <polyline points={prevSeries.map((v, i) => (v == null ? null : `${cx(i)},${y(v)}`)).filter(Boolean).join(' ')} fill="none" stroke={GREY} strokeWidth="1.5" strokeDasharray="4 4" />}
         {solid.length > 1 && <polyline points={solid.map(p => p.join(',')).join(' ')} fill="none" stroke={LINE} strokeWidth="2" />}
         {dotted.length > 1 && <polyline points={dotted.map(p => p.join(',')).join(' ')} fill="none" stroke={LINE} strokeWidth="2" strokeDasharray="2 3" opacity=".7" />}
         {pts.map((p, i) => <circle key={`d${i}`} cx={p[0]} cy={p[1]} r="3.2" fill="#fff" stroke={LINE} strokeWidth="1.6" opacity={rows[i].settled ? 1 : 0.7} />)}
@@ -65,7 +67,7 @@ export default function ReturnChartV2({ rows, groupBy, limit, prevPct = null, pr
           <b style={{ display: 'block', fontSize: 14, margin: '2px 0 4px' }}>{p1(hr.total)}% total return</b>
           {[['Cancel', hr.cancel, CANCEL], ['RTO', hr.rto, '#5e9a78'], ['CIR', hr.cir, '#8fb8a0']].map(([l, v, c]) => <span key={l} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><i style={{ width: 8, height: 8, borderRadius: 2, background: c, display: 'inline-block' }} />{l}<b style={{ marginLeft: 'auto', paddingLeft: 14 }}>{p1(v)}%</b></span>)}
           <span style={{ color: '#b9c2bd', display: 'block', marginTop: 3 }}>Gross {fmtMoney(hr.revenue)}</span>
-          {prevPct != null && <span style={{ color: '#b9c2bd', display: 'block' }}>{prevLabel} {p1(prevPct)}%</span>}
+          {prevSeries ? (prevSeries[hi] != null && <span style={{ color: '#b9c2bd', display: 'block' }}>{prevLabel} {p1(prevSeries[hi])}%</span>) : prevPct != null && <span style={{ color: '#b9c2bd', display: 'block' }}>{prevLabel} {p1(prevPct)}%</span>}
         </div>
       )}
     </div>

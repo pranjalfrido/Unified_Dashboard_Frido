@@ -99,6 +99,8 @@ async function runVariant(browser, v, log) {
   await ctx.route(/\/api\/product-cost(\?|$)/, async r => {
     try { const q = r.request(); const x = await fetch(`http://127.0.0.1:${MOCK}/api/product-cost`, { method: 'POST', body: q.postData() || '{}', headers: { 'content-type': 'application/json' } }); r.fulfill({ status: x.status, body: await x.text(), contentType: 'application/json' }) } catch (e) { r.abort() }
   })
+  // RA_FIXTURE=<file>: answer /api/return-analysis from a local JSON file (synthetic fields for pages whose cached answer predates a field)
+  if (process.env.RA_FIXTURE) await ctx.route(/\/api\/return-analysis(\?|$)/, r => r.fulfill({ status: 200, body: fs.readFileSync(process.env.RA_FIXTURE, 'utf8'), contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }))
   await ctx.route(/\/api\/cogs-monthly(\?|$)/, async r => {
     if (!curRoute.startsWith('inventory')) return r.fallback()
     let b = {}; try { b = JSON.parse(r.request().postData() || '{}') } catch { /* empty */ }

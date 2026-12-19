@@ -82,3 +82,34 @@ In the cached answer, `cancelByBucket` holds all 42,867 cancellations in the "0-
 - **SQL drafts for review (not run, not applied)** in the same file: (a) order counts per product, payment type and month, (b) reason change vs previous period, (c) previous period's daily total return % line. Each has the diff, the route it changes, and a cost / runtime estimate with its reasoning. The other three placeholders are unchanged.
 - **NavAI docs updated (no connector logic, no redeploy):** `PULSE_METRICS.md` item 7 and `PULSE_PLAYBOOK.md` (Return Analysis lines) in `frido-data-connector/knowledge/` and the `docs/` mirror; `repo-scope.json` (`returnAnalysisAgg.js`, `returnReasonOwners.js`); `docs/pulse_test_set.csv` rows 139-142; canary redeploy step added to `docs/responsive/RELEASE_CHECKLIST.md` (step 7).
 - **Correction to NavAI wording, please confirm:** both files said the Return Analysis total used "prepaid-only cancellations". The page's Total return % uses all cancellations (COD included): `kpis.returnPct` in the route is `totalReturnPct` (cancel + RTO + CIR), not `overallReturnPct` (the prepaid-only one in `api/_bq.js` that is used for the Overall return %). Verified on every row of the cached data (cancel % = cancel revenue / gross; payment table sums to the same). I changed the wording to match the page.
+
+## Follow-up round 2 (19 Dec 2026, Suraj's decisions; api edit + `--dry_run` authorised)
+Only `bq query --dry_run` was run (bills nothing); no non-dry-run query, no credential file opened. SQL was captured from the route by patching `BigQuery.prototype.query` to write the text to disk instead of running it.
+
+**Dry-run bytes (real)**
+
+| Query | Bytes | Note |
+|---|---|---|
+| dailyTrend (baseline) | 21,889,684 | 2x limit = 43,779,368 |
+| kpiCurrent / kpiPrev | 20,688,308 / 21,001,848 | `COUNT(DISTINCT OrderId)` added, 0 extra bytes |
+| byCategorySubCategory / bySkuVariant | 22,083,503 each | + orders, 0 extra |
+| byPaymentType | 22,758,222 | + orders, 0 extra |
+| byMonth | 501,042,670 | + orders, 0 extra |
+| prevDailyTrend (new) | 22,221,240 | about 1.0x dailyTrend, applied |
+| prevReturnReasons (new) | 10,122,816 | applied |
+| prevExchangeReasons (new) | 10,122,816 | applied |
+| cancelByBucket, today (hard-coded `'0-1'`) | 218,153,551 | unchanged |
+| cancelByBucket, drafted fix | 1,438,220,356 | **NOT applied: 6.6x dailyTrend** |
+| cancelByBucket, lean variant (name + cancelled_at only, no date filter) | 513,238,900 | **NOT applied: 2.35x the old query (+295 MB), over the 2x rule** |
+
+**STOP notice, cancelByBucket.** `Frido_Shopify_orders` is 132 GB and unpartitioned, so the scan is the same for 2 weeks or 6 months. Per the rule the fix was not applied; the route's `cancelByBucket` is identical to HEAD and `CANCEL_TIMING_AVAILABLE` stays `false` (page still shows "Cancellation timing isn't available yet"). The page already handles real buckets and an `Unknown` share (ignored in bars, shown as a small grey "timing unknown" share in the tooltip) so turning it on is a one-line change. Options for Suraj: (1) accept the lean join (+295 MB per request, and the existing 15-min cache absorbs repeats); (2) pre-aggregate the cancel dates into a small table in the nightly job and join that (about the cost of today's query); (3) keep it hidden.
+
+**Applied in `api/return-analysis.js`** (`CACHE_VERSION` 11 to 12): `orders` (distinct OrderId) on every product / payment / month row, `kpis.orders`, `kpis.prevOrders`; new `prevDailyTrend`, `prevReturnReasons`, `prevExchangeReasons`. `kpiPrev` kept as is. `reasonsBySubCategory` not changed (as decided).
+
+**Wired into the page:** Orders tile with delta (the Units tile returns if the answer has no orders); Orders column in By product and Last 12 months, orders on the payment rows; footnote "an order is counted once under every product it contains, so product rows can add up to more orders than the total"; Units / Qty kept as its own column; Why customers return "vs prev" pills (change in share of returns, all products; "-" when no previous data or a product filter is set); real dashed previous-period line in the chart (flat placeholder line when the answer lacks `prevDailyTrend`). Payment rows put orders and units on separate lines so Retained is not clipped at 1366.
+
+**Still placeholder:** 6-month trend per product ("needs data"), exact reason x category counts (revenue-share estimate), RTO / cancel owners, cancellation timing.
+
+**Checks:** `npm test` 651/651; `npm run build` ok; ESLint clean on `api/return-analysis.js`, `ReturnAnalysisV2.jsx`, `ReturnChartV2.jsx`, `returnAnalysisAgg.js`, test file. The cached Dec 1-11 answer has none of the new fields, so the new-field tests use a synthetic fixture (orders add up, product rows can exceed the total, alignPrev, reasonShareChange, Unknown bucket) and the page was captured with a synthetic fixture (`RA_FIXTURE`, `.laptop/capture.mjs`) at 1366: Orders tile, Orders columns, vs prev pills and prev line render; the real cached payload still renders with the fallbacks. The fixture numbers are fake, for layout only. Phone / tablet `sales_returns` (360, 390, 768, flag off / on): 6/6 identical to base on the second run (the first run showed 2,842 px of scattered text noise at 360 only; a repeat run of the same code was identical to base).
+
+**NavAI must update (endpoint output changed):** `frido-data-connector/knowledge/ENDPOINT_MAP.md` (Group 4 `return-analysis` line: new fields `orders`, `kpis.orders`, `kpis.prevOrders`, `prevDailyTrend`, `prevReturnReasons`, `prevExchangeReasons`; "orders" is an order count, not units); mention in `PULSE_METRICS.md` / `PULSE_PLAYBOOK.md` once released; test questions (an orders-count and a reason-vs-previous question) in `docs/pulse_test_set.csv`. NavAI needs a manual canary redeploy only after this reaches main.

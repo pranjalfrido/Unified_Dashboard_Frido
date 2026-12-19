@@ -23,11 +23,13 @@ export function totalsOf(rows, basis = 'revenue') {
   const revenue = e.reduce((s, r) => s + (r.revenue || 0), 0)
   const lost = e.reduce((s, r) => s + r.lost, 0)
   const total = wp('total')
-  return { revenue, qty: e.reduce((s, r) => s + (r.qty || 0), 0), lost, retained: revenue - lost, cancel: wp('cancel'), rto: wp('rto'), cir: wp('cir'), exch: wp('exch'), total, retainedPct: 100 - total }
+  return { revenue, qty: e.reduce((s, r) => s + (r.qty || 0), 0), orders: e.reduce((s, r) => s + (r.orders || 0), 0), lost, retained: revenue - lost, cancel: wp('cancel'), rto: wp('rto'), cir: wp('cir'), exch: wp('exch'), total, retainedPct: 100 - total }
 }
 
 // ── headline ──
 export function headlineNumbers(k, qty = null) {
+  const orders = k.orders != null ? k.orders : null
+  const ordersChg = k.orders != null && k.prevOrders > 0 ? (k.orders - k.prevOrders) / k.prevOrders * 100 : null
   const lost = (k.cancelRev || 0) + (k.rtoRev || 0) + (k.cirRev || 0)
   const gross = k.totalRevenue || 0
   const retained = gross - lost
@@ -35,7 +37,7 @@ export function headlineNumbers(k, qty = null) {
   const prevRetained = prevGross > 0 && k.prevReturnPct != null ? prevGross * (1 - k.prevReturnPct / 100) : null
   const per100 = { cancel: k.cancelPct, rto: k.rtoPct, cir: k.cirPct, retained: 100 - k.returnPct }
   return {
-    gross, lost, retained, retainedPct: gross > 0 ? retained / gross * 100 : null, qty, per100,
+    gross, lost, retained, retainedPct: gross > 0 ? retained / gross * 100 : null, qty, orders, ordersChg, per100,
     retainedChg: prevRetained > 0 ? (retained - prevRetained) / prevRetained * 100 : null,
   }
 }
@@ -185,9 +187,30 @@ export function paymentTakeaways(rows, basis = 'revenue') {
 
 export const BUCKETS = ['0-1', '2-4', '5-7', '8-10', '10+']
 export function cancelShares(rows, subs = []) {
-  const t = Object.fromEntries(BUCKETS.map(b => [b, 0]))
+  const t = Object.fromEntries([...BUCKETS, 'Unknown'].map(b => [b, 0]))
   ;(rows || []).forEach(r => { if (subs.length === 0 || subs.includes(r.subCategory)) t[r.bucket] = (t[r.bucket] || 0) + r.cancelCount })
-  const total = BUCKETS.reduce((s, b) => s + t[b], 0)
+  const total = BUCKETS.reduce((s, b) => s + t[b], 0) // buckets with a known cancel date; 'Unknown' (no cancel date) is left out of the shares
   const pct = n => (total ? n / total * 100 : null)
-  return { total, within1: pct(t['0-1']), after5: pct(t['5-7'] + t['8-10'] + t['10+']) }
+  const all = total + t.Unknown
+  return { total, unknown: t.Unknown, unknownPct: all ? t.Unknown / all * 100 : null, within1: pct(t['0-1']), after5: pct(t['5-7'] + t['8-10'] + t['10+']) }
+}
+
+// Previous period's trend lined up with this period's points by position (day 1 with day 1, week 1 with week 1 ...).
+// Returns one value per current point, or null where the previous period has no point (null when there is no previous data at all).
+export function alignPrev(rows, prevDaily, groupBy) {
+  if (!prevDaily || !prevDaily.length) return null
+  const prev = groupTrend(prevDaily, groupBy, null)
+  return rows.map((_, i) => (prev[i] ? prev[i].total : null))
+}
+
+// Reasons table "vs prev": change in a reason's share of all reason orders, in points (now minus previous). Returns { reason: pts } or null.
+export function reasonShareChange(groups, prevGroups) {
+  const tot = g => g.reduce((s, x) => s + x.count, 0)
+  const a = tot(groups), b = tot(prevGroups || [])
+  if (!a || !b) return null
+  const prevShare = {}
+  prevGroups.forEach(g => { prevShare[g.reason] = g.count / b * 100 })
+  const out = {}
+  groups.forEach(g => { out[g.reason] = g.count / a * 100 - (prevShare[g.reason] || 0) })
+  return out
 }

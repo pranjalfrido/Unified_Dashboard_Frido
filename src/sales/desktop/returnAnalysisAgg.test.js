@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
-import { enrich, totalsOf, headlineNumbers, prevRange, settledCutoff, groupTrend, canonReason, ownerOf, reasonLabel, groupReasons, ownerTotals, reasonByCategory, actFirstRows, paymentTakeaways, cancelShares } from './returnAnalysisAgg.js'
+import { enrich, totalsOf, headlineNumbers, prevRange, settledCutoff, groupTrend, canonReason, ownerOf, reasonLabel, groupReasons, ownerTotals, reasonByCategory, actFirstRows, paymentTakeaways, cancelShares, alignPrev, reasonShareChange } from './returnAnalysisAgg.js'
 
 const row = (o = {}) => ({ revenue: 1000, qty: 10, cancelRev: 50, rtoRev: 100, cirRev: 50, cancelPct: 5, rtoPct: 10, cirPct: 5, exchangePct: 3, totalReturnPct: 20, cancelPctQty: 10, rtoPctQty: 10, cirPctQty: 0, exchangePctQty: 0, totalReturnPctQty: 20, ...o })
 
@@ -66,6 +66,40 @@ describe('where to act first / takeaways', () => {
     const t = paymentTakeaways([enrich(row()), row({ paymentType: 'COD', totalReturnPct: 40 })].map((r, i) => ({ ...r, paymentType: i ? 'COD' : 'Prepaid', ...(i ? { totalReturnPct: 40, cancelPct: 10 } : {}) })))
     expect(t).toHaveLength(2)
     expect(cancelShares([{ bucket: '0-1', cancelCount: 6 }, { bucket: '5-7', cancelCount: 2 }, { bucket: '10+', cancelCount: 2 }]).within1).toBe(60)
+  })
+})
+
+describe('new fields (orders, previous period) on a synthetic fixture', () => {
+  // The cached answer on this machine predates these fields, so they are tested on a small mock with the same shape.
+  const k = { totalRevenue: 1000, prevTotalRevenue: 800, returnPct: 20, prevReturnPct: 25, orders: 90, prevOrders: 60, cancelRev: 50, rtoRev: 100, cirRev: 50 }
+  it('orders and the orders change', () => {
+    const h = headlineNumbers(k, 120)
+    expect(h.orders).toBe(90); expect(h.ordersChg).toBeCloseTo(50)
+    expect(headlineNumbers({ ...k, orders: undefined, prevOrders: undefined }, 120).orders).toBeNull()
+  })
+  it('payment and month order counts add up to the total; product rows may add up to more', () => {
+    const pay = [{ ...row(), orders: 60, paymentType: 'Prepaid' }, { ...row(), orders: 30, paymentType: 'COD' }]
+    expect(totalsOf(pay).orders).toBe(k.orders)
+    const prod = [{ ...row(), orders: 60 }, { ...row(), orders: 50 }]
+    expect(totalsOf(prod).orders).toBeGreaterThan(k.orders)
+  })
+  it('previous-period line lines up day by day, week by week', () => {
+    const cur = groupTrend([{ date: '2026-12-02', revenue: 100, cancelRev: 0, rtoRev: 0, cirRev: 0 }, { date: '2026-12-03', revenue: 100, cancelRev: 0, rtoRev: 0, cirRev: 0 }], 'daily', null)
+    const prev = [{ date: '2026-11-30', revenue: 100, cancelRev: 10, rtoRev: 0, cirRev: 0 }, { date: '2026-12-01', revenue: 100, cancelRev: 20, rtoRev: 0, cirRev: 0 }]
+    expect(alignPrev(cur, prev, 'daily')).toEqual([10, 20])
+    expect(alignPrev(cur, [], 'daily')).toBeNull()
+    expect(alignPrev(cur, undefined, 'daily')).toBeNull()
+  })
+  it('reason share change in points, null without a previous list', () => {
+    const now = groupReasons([{ reason: 'Comfort Issue', count: 6, revenueImpact: 0 }, { reason: 'Missing Item/ Part', count: 4, revenueImpact: 0 }])
+    const prev = groupReasons([{ reason: 'Comfort Issue', count: 5, revenueImpact: 0 }, { reason: 'Missing Item/ Part', count: 5, revenueImpact: 0 }])
+    const c = reasonShareChange(now, prev)
+    expect(c['Comfort Issue']).toBeCloseTo(10); expect(c['Missing Item/ Part']).toBeCloseTo(-10)
+    expect(reasonShareChange(now, [])).toBeNull()
+  })
+  it('cancel shares ignore the Unknown bucket and report it separately', () => {
+    const s = cancelShares([{ bucket: '0-1', cancelCount: 3 }, { bucket: '5-7', cancelCount: 1 }, { bucket: 'Unknown', cancelCount: 4 }])
+    expect(s.within1).toBe(75); expect(s.after5).toBe(25); expect(s.unknown).toBe(4); expect(s.unknownPct).toBe(50)
   })
 })
 

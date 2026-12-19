@@ -13,7 +13,7 @@ import {
 } from '../returnAnalysisData.js'
 import {
   enrich, totalsOf, headlineNumbers, prevRange, settledCutoff, groupTrend, groupReasons, ownerTotals, reasonLabel, reasonByCategory, reasonTakeaways,
-  actFirstRows, paymentTakeaways, cancelShares, BUCKETS,
+  actFirstRows, paymentTakeaways, cancelShares, BUCKETS, alignPrev, reasonShareChange,
 } from './returnAnalysisAgg.js'
 import ReturnChartV2 from './ReturnChartV2.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
@@ -122,6 +122,7 @@ function Headline({ data, filters, expectedPct }) {
   const prevTxt = prev ? fmtDateRangeHuman(prev.start, prev.end, { withYear: false }) : 'previous period'
   const cutoff = settledCutoff(todayIso(), PROVISIONAL_MATURITY_CUTOFF_DAYS)
   const rows = useMemo(() => groupTrend(data.dailyTrend || [], grp, cutoff), [data.dailyTrend, grp, cutoff])
+  const prevSeries = useMemo(() => alignPrev(rows, data.prevDailyTrend, grp), [rows, data.prevDailyTrend, grp])
   const retDelta = k.prevReturnPct != null ? k.returnPct - k.prevReturnPct : null
   const head = D2C_LIMIT - k.returnPct
   const revChg = k.prevTotalRevenue > 0 ? (k.totalRevenue - k.prevTotalRevenue) / k.prevTotalRevenue * 100 : null
@@ -159,15 +160,17 @@ function Headline({ data, filters, expectedPct }) {
         {rate('cirPct', 'CIR %', k.cirPct, k.prevCirPct)}
         {rate('exchangePct', 'Exchange %', k.exchangePct, k.prevExchangePct)}
         <Tile label="Retained revenue" value={fmt(h.retained)} delta={h.retainedChg != null ? <Delta value={h.retainedChg} /> : null} sub={`${p1(h.retainedPct)} of gross`} />
-        <Tile label="Units" value={fmtN(h.qty)} delta={null} sub={`${fmt(h.gross)} gross${revChg != null ? ` · ${revChg >= 0 ? '▲' : '▼'} ${Math.abs(revChg).toFixed(1)}%` : ''}`} />
+        {h.orders != null
+          ? <Tile label="Orders" value={fmtN(h.orders)} delta={h.ordersChg != null ? <Delta value={h.ordersChg} /> : null} sub={`${fmtN(h.qty)} units · ${fmt(h.gross)} gross`} />
+          : <Tile label="Units" value={fmtN(h.qty)} delta={null} sub={`${fmt(h.gross)} gross${revChg != null ? ` · ${revChg >= 0 ? '▲' : '▼'} ${Math.abs(revChg).toFixed(1)}%` : ''}`} />}
       </div>
       <div className="chh"><span>Charting <b>total return % by {grp === 'daily' ? 'day' : grp === 'weekly' ? 'week' : 'month'}</b>: cancel, RTO and CIR stacked</span>
         <Seg label="Group by" value={grp} onChange={setGrp} options={[['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]} /></div>
-      <ReturnChartV2 rows={rows} groupBy={grp} limit={D2C_LIMIT} prevPct={k.prevReturnPct} prevLabel={`${prevTxt} (whole period)`} fmtMoney={fmt} />
+      <ReturnChartV2 rows={rows} groupBy={grp} limit={D2C_LIMIT} prevPct={k.prevReturnPct} prevSeries={prevSeries} prevLabel={prevSeries ? prevTxt : `${prevTxt} (whole period)`} fmtMoney={fmt} />
       <div className="lg">
         <span><i style={{ background: '#c9cfcb' }} />Cancel</span><span><i style={{ background: '#1f5a3d' }} />RTO</span><span><i style={{ background: '#5e9a78' }} />CIR</span>
         <span><svg width="22" height="8" style={{ display: 'inline-block', verticalAlign: 'middle', marginRight: 4 }}><line x1="0" y1="4" x2="22" y2="4" stroke="#18221d" strokeWidth="2" /></svg>Total return %</span>
-        {k.prevReturnPct != null && <span><svg width="22" height="8" style={{ display: 'inline-block', verticalAlign: 'middle', marginRight: 4 }}><line x1="0" y1="4" x2="22" y2="4" stroke="#9aa59f" strokeWidth="1.5" strokeDasharray="4 4" /></svg>{prevTxt} (whole period, {p1(k.prevReturnPct)})</span>}
+        {k.prevReturnPct != null && <span><svg width="22" height="8" style={{ display: 'inline-block', verticalAlign: 'middle', marginRight: 4 }}><line x1="0" y1="4" x2="22" y2="4" stroke="#9aa59f" strokeWidth="1.5" strokeDasharray="4 4" /></svg>{prevSeries ? prevTxt : `${prevTxt} (whole period, ${p1(k.prevReturnPct)})`}</span>}
         {since && <span className="mu2">lighter bars and dotted line = still coming in, will rise</span>}
       </div>
     </section>
@@ -254,18 +257,20 @@ function ByProduct({ data }) {
     const ql = q.trim().toLowerCase()
     return (data.categoryTable || []).filter(r => !ql || `${r.category} ${r.subCategory}`.toLowerCase().includes(ql)).map(r => ({ ...enrich(r, basis), _id: `${r.category}::${r.subCategory}` }))
   }, [data.categoryTable, q, basis])
-  const total = useMemo(() => totalsOf(rows, basis), [rows, basis])
+  const hasOrders = (data.categoryTable || []).some(r => r.orders > 0)
+  const total = useMemo(() => { const t = totalsOf(rows, basis); return !q.trim() && data.kpis?.orders != null ? { ...t, orders: data.kpis.orders } : t }, [rows, basis, q, data.kpis])
   const rc = rateCols()
   const cols = [
     { key: 'category', label: 'Category', left: true, cat: true, v: r => r.category || '' },
     { key: 'subCategory', label: 'Product', left: true, name: true, v: r => r.subCategory || '' },
+    ...(hasOrders ? [{ key: 'orders', label: 'Orders', v: r => r.orders, f: fmtN }] : []),
     { key: 'qty', label: 'Qty', v: r => r.qty, f: fmtN },
     { key: 'revenue', label: 'Gross revenue', v: r => r.revenue, f: money },
     ...rc,
     { key: 'retained', label: 'Retained revenue', v: r => r.retained, f: money },
     { key: 'retainedPct', label: 'Retained %', v: r => r.retainedPct, f: p1 },
   ]
-  const csv = () => exportCSV(rows.map(r => ({ Category: r.category, Product: r.subCategory, Qty: r.qty, 'Gross revenue': Math.round(r.revenue), 'Cancel %': r.cancel?.toFixed(2), 'RTO %': r.rto?.toFixed(2), 'CIR %': r.cir?.toFixed(2), 'Total return %': r.total?.toFixed(2), 'Exchange %': r.exch?.toFixed(2), 'Returned Rs': Math.round(r.lost), 'Retained revenue': Math.round(r.retained), 'Retained %': r.retainedPct?.toFixed(2), Basis: basis === 'qty' ? 'qty' : 'revenue' })), 'd2c_return_analysis_by_product.csv')
+  const csv = () => exportCSV(rows.map(r => ({ Category: r.category, Product: r.subCategory, ...(hasOrders ? { Orders: r.orders } : {}), Qty: r.qty, 'Gross revenue': Math.round(r.revenue), 'Cancel %': r.cancel?.toFixed(2), 'RTO %': r.rto?.toFixed(2), 'CIR %': r.cir?.toFixed(2), 'Total return %': r.total?.toFixed(2), 'Exchange %': r.exch?.toFixed(2), 'Returned Rs': Math.round(r.lost), 'Retained revenue': Math.round(r.retained), 'Retained %': r.retainedPct?.toFixed(2), Basis: basis === 'qty' ? 'qty' : 'revenue' })), 'd2c_return_analysis_by_product.csv')
   return (
     <section className="card" aria-label="By product">
       <div className="ct"><div><h3>By product</h3><span className="s">expand a product for its SKUs</span></div>
@@ -273,7 +278,7 @@ function ByProduct({ data }) {
           <button type="button" className="btn ghost" onClick={csv}>↓ CSV</button></div></div>
       <RTable cols={cols} rows={rows} total={total} defaultSort="revenue" limitRows={8} minW={0}
         getSub={r => (data.skuVariants?.[r._id] || []).map(v => ({ ...enrich(v, basis), sku: v.sku }))} />
-      <div className="ft"><span>Total return = cancel + RTO + CIR · total row weighted by {basis === 'qty' ? 'units' : 'gross revenue'} · <span className="ha">amber</span> near the limit, <span className="hb">red</span> over it (Cancel 3 / 4, RTO 9 / 12, CIR 9 / 12, Exchange 6 / 8, Total 23 / 25 %)</span></div>
+      <div className="ft"><span>{hasOrders ? 'An order is counted once under every product it contains, so product rows can add up to more orders than the total. ' : ''}Total return = cancel + RTO + CIR · total row weighted by {basis === 'qty' ? 'units' : 'gross revenue'} · <span className="ha">amber</span> near the limit, <span className="hb">red</span> over it (Cancel 3 / 4, RTO 9 / 12, CIR 9 / 12, Exchange 6 / 8, Total 23 / 25 %)</span></div>
     </section>
   )
 }
@@ -288,6 +293,8 @@ function Why({ data }) {
   const list = useMemo(() => reasonsFor(kind, data.returnReasons || [], data.exchangeReasons || [], bySub, product), [kind, data, product, bySub])
   const groups = useMemo(() => groupReasons(list), [list])
   const { total, owners } = useMemo(() => ownerTotals(groups), [groups])
+  const hasPrev = !!(data.prevReturnReasons || data.prevExchangeReasons)
+  const change = useMemo(() => (hasPrev && !product ? reasonShareChange(groups, groupReasons(reasonsFor(kind, data.prevReturnReasons || [], data.prevExchangeReasons || [], [], ''))) : null), [hasPrev, product, groups, kind, data.prevReturnReasons, data.prevExchangeReasons])
   const totRev = groups.reduce((s, g) => s + g.revenueImpact, 0)
   const max = Math.max(...groups.map(g => g.count), 1)
   const catOf = useMemo(() => { const m = {}; (data.categoryTable || []).forEach(r => { m[r.subCategory] = r.category }); return m }, [data.categoryTable])
@@ -308,7 +315,7 @@ function Why({ data }) {
         <div style={{ minWidth: 0 }}>
           <div className="l" style={{ marginBottom: 4 }}>Reasons</div>
           <div className="tw" style={{ maxHeight: 380 }}>
-            <table className="t"><thead><tr><th className="tl">Reason</th><th className="tl">Owner</th><th /><th>Orders</th><th>Share</th><th>Revenue impact</th><th>vs prev <Info label="vs previous period" text={NEEDS.prevReasons} /></th></tr></thead>
+            <table className="t"><thead><tr><th className="tl">Reason</th><th className="tl">Owner</th><th /><th>Orders</th><th>Share</th><th>Revenue impact</th><th>vs prev <Info label="vs previous period" text={hasPrev ? 'Change in this reason\'s share of all reason orders against the previous period of the same length, in points. Not shown when a single product is selected.' : NEEDS.prevReasons} /></th></tr></thead>
               <tbody>
                 {groups.map(g => (
                   <Fragment key={g.reason}>
@@ -316,7 +323,7 @@ function Why({ data }) {
                       <td className="tl nm" style={{ whiteSpace: 'normal' }}><span style={{ cursor: 'pointer' }} role="button" tabIndex={0} aria-expanded={!!open[g.reason]} onClick={() => setOpen(o => ({ ...o, [g.reason]: !o[g.reason] }))} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(o => ({ ...o, [g.reason]: !o[g.reason] })) } }}><span className={`chev ${open[g.reason] ? 'o' : ''}`}>▶</span>{reasonLabel(g.reason)}</span></td>
                       <td className="tl"><OwnerTag owner={g.owner} /></td>
                       <td style={{ width: '14%', minWidth: 44 }}><div className="tb"><span style={{ width: `${Math.max(1, g.count / max * 100)}%` }} /></div></td>
-                      <td>{fmtN(g.count)}</td><td>{total ? (g.count / total * 100).toFixed(1) : 0}%</td><td>{fmt(g.revenueImpact)}</td><td><Placeholder title={NEEDS.prevReasons}>—</Placeholder></td>
+                      <td>{fmtN(g.count)}</td><td>{total ? (g.count / total * 100).toFixed(1) : 0}%</td><td>{fmt(g.revenueImpact)}</td><td>{change && change[g.reason] != null ? (Math.abs(change[g.reason]) < 0.05 ? <span className="pp nu">0.0 pt</span> : <span className={`pp ${change[g.reason] > 0 ? 'dn' : 'nu'}`}>{change[g.reason] > 0 ? '+' : '−'}{Math.abs(change[g.reason]).toFixed(1)} pt</span>) : <Placeholder title={!hasPrev ? NEEDS.prevReasons : 'Previous-period reasons are for all products only'}>—</Placeholder>}</td>
                     </tr>
                     {open[g.reason] && [...g.subs].sort((a, b) => b.count - a.count).map((s, si) => (
                       <tr className="sub" key={`${s.subReason}-${si}`}><td className="tl" style={{ paddingLeft: 26, whiteSpace: 'normal' }}>↳ {s.subReason}</td><td /><td /><td>{fmtN(s.count)}</td><td>{total ? (s.count / total * 100).toFixed(1) : 0}%</td><td>{fmt(s.revenueImpact)}</td><td /></tr>
@@ -401,7 +408,7 @@ function ByPayment({ data }) {
         <tbody>
           {rows.map(r => (
             <tr key={r.paymentType}>
-              <td className="tl"><b style={{ color: '#2b3430' }}>{r.paymentType}</b><div className="mu2" style={{ fontSize: 11.5 }}>{fmtN(r.qty)} units<br />{fmt(r.revenue)}</div></td>
+              <td className="tl"><b style={{ color: '#2b3430' }}>{r.paymentType}</b><div className="mu2" style={{ fontSize: 11.5 }}>{r.orders > 0 ? <>{fmtN(r.orders)} orders<br /></> : null}{fmtN(r.qty)} units<br />{fmt(r.revenue)}</div></td>
               <td className="tl" style={{ width: '16%', minWidth: 56 }}>{bar(r)}</td>
               <td><Pill k="cancelPct" v={r.cancel} /></td><td><Pill k="rtoPct" v={r.rto} /></td><td><Pill k="cirPct" v={r.cir} /></td>
               <td><b style={{ color: '#2b3430' }}><Pill k="totalReturnPct" v={r.total} /></b></td><td>{p1(r.retainedPct)}</td>
@@ -418,7 +425,8 @@ function ByPayment({ data }) {
 }
 
 // ── 5b. Cancellations by days after order ──
-// Cancellation timing: the API puts every cancellation in the '0-1' bucket (no cancel date in the fact table, see RETURN_ANALYSIS_SQL_DRAFTS.md).
+// Cancellation timing: the API still puts every cancellation in the '0-1' bucket (the fact table has no cancel date). The fix (join the Shopify cancel date)
+// was dry-run on 19 Dec and NOT applied: +0.3 to +1.2 GB per request (see RETURN_ANALYSIS_REPORT.md). The page already handles real buckets and an 'Unknown' share.
 // Set to true once api/return-analysis.js returns real buckets: the legend, bucket tooltip and the two takeaway boxes come back.
 const CANCEL_TIMING_AVAILABLE = false
 const BUCKET_COLORS = ['#1f5a3d', '#2f7a55', '#5e9a78', '#8fb8a0', '#c4dccd']
@@ -432,9 +440,10 @@ function Cancels({ rows }) {
     const mm = {}
     ;(rows || []).forEach(r => { mm[r.monthDt] = r.month })
     return Object.entries(mm).sort((a, b) => a[0].localeCompare(b[0])).map(([, month]) => {
-      const row = { month, '0-1': 0, '2-4': 0, '5-7': 0, '8-10': 0, '10+': 0 }
+      const row = { month, '0-1': 0, '2-4': 0, '5-7': 0, '8-10': 0, '10+': 0, Unknown: 0 }
       ;(rows || []).filter(r => r.month === month && (subs.length === 0 || subs.includes(r.subCategory))).forEach(r => { row[r.bucket] = (row[r.bucket] || 0) + r.cancelCount })
       row.total = BUCKETS.reduce((s, k) => s + row[k], 0)
+      row.unknown = rows.filter(r => r.month === month && r.bucket === 'Unknown' && (subs.length === 0 || subs.includes(r.subCategory))).reduce((s, r) => s + r.cancelCount, 0)
       return row
     })
   }, [rows, subs])
@@ -465,7 +474,7 @@ function Cancels({ rows }) {
               <Tooltip isAnimationActive={false} cursor={{ fill: '#f3f6f4' }} wrapperStyle={{ pointerEvents: 'none', zIndex: 5 }} content={({ active, payload, label: l }) => {
                 if (!active || !payload?.length) return null
                 const b = payload[0].payload, t = b.total
-                return <div style={{ background: '#fff', border: '1px solid #e3e9e5', borderRadius: 10, padding: '8px 12px', fontSize: 12, boxShadow: '0 8px 24px rgba(15,42,29,.12)' }}><b>{l} · {fmtN(t)} cancellations</b>{CANCEL_TIMING_AVAILABLE && BUCKETS.map((k, i) => <div key={k} style={{ display: 'flex', gap: 8, marginTop: 3 }}><i style={{ width: 8, height: 8, borderRadius: 2, background: BUCKET_COLORS[i], marginTop: 4 }} /><span style={{ flex: 1 }}>{k} days</span><b>{fmtN(b[k] || 0)}</b><span style={{ color: '#76807b' }}>{t ? Math.round((b[k] || 0) / t * 100) : 0}%</span></div>)}</div>
+                return <div style={{ background: '#fff', border: '1px solid #e3e9e5', borderRadius: 10, padding: '8px 12px', fontSize: 12, boxShadow: '0 8px 24px rgba(15,42,29,.12)' }}><b>{l} · {fmtN(t)} cancellations</b>{CANCEL_TIMING_AVAILABLE && BUCKETS.map((k, i) => <div key={k} style={{ display: 'flex', gap: 8, marginTop: 3 }}><i style={{ width: 8, height: 8, borderRadius: 2, background: BUCKET_COLORS[i], marginTop: 4 }} /><span style={{ flex: 1 }}>{k} days</span><b>{fmtN(b[k] || 0)}</b><span style={{ color: '#76807b' }}>{t ? Math.round((b[k] || 0) / t * 100) : 0}%</span></div>)}{CANCEL_TIMING_AVAILABLE && b.unknown > 0 && <div style={{ marginTop: 4, color: '#9aa39e', fontSize: 11 }}>timing unknown: {fmtN(b.unknown)} ({Math.round(b.unknown / (t + b.unknown) * 100)}%)</div>}</div>
               }} />
               {BUCKETS.map((k, i) => (
                 <Bar key={k} dataKey={k} stackId="a" fill={BUCKET_COLORS[i]} maxBarSize={34} isAnimationActive={false}>
@@ -483,7 +492,7 @@ function Cancels({ rows }) {
         {CANCEL_TIMING_AVAILABLE
           ? (
             <div className="ins">
-              <div><b>{pc(sh.within1)}</b> cancel within a day, usually before dispatch: no freight lost.</div>
+              <div><b>{pc(sh.within1)}</b> cancel within a day, usually before dispatch: no freight lost.{sh.unknownPct > 0.5 && <span style={{ color: '#9aa39e' }}> ({sh.unknownPct.toFixed(0)}% timing unknown)</span>}</div>
               <div><b>{pc(sh.after5)}</b> cancel after 5+ days, usually once the parcel is moving: these cost both ways.</div>
             </div>
           )
@@ -503,6 +512,7 @@ function Months({ data }) {
   const rc = rateCols()
   const cols = [
     { key: 'month', label: 'Month', left: true, name: true, v: r => r.month, f: (v, r) => (r.month ? <b>{monthLabel(r.month, r.month === nowMonth)}</b> : '') },
+    ...((data.monthlyTable || []).some(r => r.orders > 0) ? [{ key: 'orders', label: 'Orders', v: r => r.orders, f: fmtN }] : []),
     { key: 'qty', label: 'Qty', v: r => r.qty, f: fmtN },
     { key: 'revenue', label: 'Gross revenue', v: r => r.revenue, f: money },
     ...rc.slice(0, 4),
