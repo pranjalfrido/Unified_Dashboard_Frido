@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, LabelList } from 'recharts'
 import InfoPopover from '../../responsive/InfoPopover.jsx'
-import { avg, div, lastValueIdx, dur, int, pctF, ratio, fcr, periodLabel, MAIN } from '../supportModel.js'
+import { avg, div, lastValueIdx, dur, hrs, int, pctF, ratio, fcr, periodLabel, MAIN } from '../supportModel.js'
 import { SUPPORT_INSIGHT_RULES as R } from '../supportInsightRules.js'
 import { Rich, Seg, Leg } from './SupportBits.jsx'
 import { SERIES, kGap } from '../../shell/seriesPalette.js'
@@ -39,13 +39,16 @@ export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, tren
   }
   const inter = A(latest)?.interactions, tasks = A(latest)?.tasks
   const uniq = col(p => A(p)?.unique_int)
-  // Load group: same five tiles as before. "Unique customers" is no longer chart-linked (it carried the green "selected" fill).
+  // Load group: the five tiles from before plus Avg resolution time. "Unique customers" is no longer chart-linked (it carried the green "selected" fill).
   const tilesLoad = [
     mk('Unique customers', uniq, int, null, { sub: prev && uniq.at(-1 - back) != null ? `was ${int(uniq.at(-1 - back))}` : '', info: 'Distinct contact id, else phone, else email, among interactions.' }),
     mk('Interactions / order', col(p => div(A(p)?.interactions, p.orders?.orders)), ratio, 'down', { sub: `${int(latest.orders?.orders)} orders`, chart: 'ito', info: 'Interactions ÷ Shopify D2C orders (ITO). Lower is better.' }),
     mk('Interactions / unit', col(p => div(A(p)?.interactions, p.orders?.units)), ratio, 'down', { sub: `${int(latest.orders?.units)} units`, chart: 'ito', info: 'Interactions ÷ Shopify D2C units sold (ITU). Lower is better.' }),
     mk('Tasks / order', col(p => div(A(p)?.tasks, p.orders?.orders)), ratio, 'down', { sub: `${int(tasks)} tasks`, chart: 'ito', info: 'Tasks (child tickets) ÷ Shopify D2C orders. Lower is better.' }),
     mk('Tasks / unit', col(p => div(A(p)?.tasks, p.orders?.units)), ratio, 'down', { sub: `${int(tasks)} tasks`, chart: 'ito', info: 'Tasks (child tickets) ÷ Shopify D2C units sold. Lower is better.' }),
+    // 6th tile so both rows share one 6-column grid. CSAT (no survey data synced), reopen rate (no reopen field) and tickets per agent
+    // (agents are only counted per channel) are not in the payload; resolution time is (the ART row of Resolution, all channels).
+    mk('Avg resolution time', col(p => avg(A(p), 'res_sum', 'res_n')), hrs, 'down', { sub: `${int(A(latest)?.res_n)} resolved tickets`, info: 'Average time from ticket created to resolved or closed, over the tickets of the period that are resolved (all channels). Lower is better.' }),
   ]
   // Service health: what a CS manager watches. Same expressions as the old Resolution and speed tiles (FRT, FCR, Escalation, Calls);
   // "Pending beyond SLA" is the watchlist's own pending rule (parent + child tickets open more than 8 days, as of now).

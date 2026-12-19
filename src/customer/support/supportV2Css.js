@@ -152,6 +152,6 @@ export const SUPPORT_V2_CSS = `
 .xu-hbody .xc-box.xu-cmix.sel{box-shadow:inset 0 0 0 1.5px #1f5a3d}
 .xu-hbody .xc-box.xu-cmix .xc-sbar{margin:8px 0 8px}
 @media (max-width:1279px){.xu-hbody{grid-template-columns:minmax(0,1fr)}}
-@media (min-width:1280px){.xu-head>.xg-kgrp:first-child .xc-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media (min-width:1280px){.xu-head .xc-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .xu-nodata{display:block;font-size:13px;font-weight:500;line-height:1.3;color:#76807b;letter-spacing:0;white-space:normal}
 `
