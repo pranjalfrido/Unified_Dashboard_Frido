@@ -15533,7 +15533,6 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = fals
   const cnRev = filteredTotals.reduce((s, r) => s + (r.cnRev || 0), 0)                  // Credit notes (Inc. GST)
   const cnRevAbs = Math.abs(cnRev)                                                       // absolute credit note amount
   const grossAfterCN = grossRev - cnRevAbs                                              // gross minus credit notes
-  const cnExcRev = filteredTotals.reduce((s, r) => s + (r.cnExcRev || 0), 0)
   const cnOrders = filteredTotals.reduce((s, r) => s + (r.cnOrders || 0), 0)
   const cnUnits = Math.abs(filteredTotals.reduce((s, r) => s + (r.cnUnits || 0), 0))
   const excRevSales = filteredTotals.reduce((s, r) => s + (r.excRevSales || 0), 0)
@@ -15549,8 +15548,6 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = fals
   const filteredPrev = filterSub(prevBySub)
   const prevGrossRev = filteredPrev.reduce((s, r) => s + (r.revSales || 0), 0)
   const prevCnRev = Math.abs(filteredPrev.reduce((s, r) => s + (r.cnRev || 0), 0))
-  const prevCnExcRev = Math.abs(filteredPrev.reduce((s, r) => s + (r.cnExcRev || 0), 0))
-  const prevExcRevSales = filteredPrev.reduce((s, r) => s + (r.excRevSales || 0), 0)
   const prevNetRev = offlineNet(filteredPrev).netRev
   const prevOrders = filteredPrev.reduce((s, r) => s + (r.orders || 0), 0)
   const prevUnits = filteredPrev.reduce((s, r) => s + (r.units || 0), 0)
