@@ -70,11 +70,11 @@ const CSS = `
 .ra .pp{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}.ra .pp.up{background:#e3f3ea;color:#1f5a3d}.ra .pp.dn{background:#f8e5e1;color:#b5483b}.ra .pp.nu{background:#eef0ef;color:#5d6762}
 .ra .pc{display:flex;flex-direction:column;min-width:0}.ra .pc .bot{margin-top:auto;padding-top:10px}.ra .pc .bot .lg{margin:0 0 8px;flex-wrap:nowrap;white-space:nowrap;min-height:18px}.ra .pc .bot .ins{margin-top:0}.ra .pc .bot .ins>div{height:84px;flex:1;overflow:hidden}
 .ra .pc .grow{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin}.ra .pc .t th,.ra .pc .t td{padding-left:4px;padding-right:4px}.ra .why .t td.nm{min-width:130px}.ra .why .t td,.ra .why .t th{padding-left:4px;padding-right:4px}
-.ra .dd{position:relative}.ra .dd .pop{position:absolute;right:0;top:calc(100% + 6px);z-index:50;background:#fff;border:1px solid #e3e9e5;border-radius:14px;box-shadow:0 12px 32px rgba(15,42,29,.14);width:250px;padding:8px}
+.ra .dd{position:relative}.ra .dd .pop{position:absolute;right:0;top:calc(100% + 6px);z-index:50;background:#fff;border:1px solid #e3e9e5;border-radius:14px;box-shadow:0 12px 32px rgba(15,42,29,.14);width:290px;padding:8px}
 .ra .dd .pop .opts{max-height:200px;overflow:auto;margin:6px 0;scrollbar-width:thin}
 .ra .dd .opt{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;font-size:12.5px;cursor:pointer}.ra .dd .opt:hover{background:#f0f3f1}
 .ra .dd .opt .bx{width:14px;height:14px;border-radius:4px;border:1.5px solid #c7d2cc;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff}.ra .dd .opt.on .bx{background:#1f5a3d;border-color:#1f5a3d}
-.ra .dd .acts{display:flex;gap:6px}.ra .dd .acts button{flex:1}
+.ra .dd .acts{display:flex;gap:6px}.ra .dd .acts button{flex:1;white-space:nowrap;padding-left:8px;padding-right:8px}
 .ra .xr{display:inline-block;padding:1px 7px;border-radius:999px;background:#e6f0ea;color:#1f5a3d;font-size:11px;font-weight:600;margin-left:6px;white-space:nowrap}
 .ra .ds2{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:12px;color:#5d6762}.ra .ds2 b{color:#18221d}
 .ra .exs th,.ra .exs td{padding-left:6px;padding-right:6px}.ra .exs td.nm{max-width:210px}.ra .exs .xr{margin-left:4px;padding:1px 5px;font-size:10.5px}

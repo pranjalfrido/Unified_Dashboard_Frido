@@ -13,7 +13,7 @@ const CSS = `
 .dt .hm td{text-align:right;padding:9px 8px;white-space:nowrap;font-size:12.5px}.dt .hm td:first-child{text-align:left;position:sticky;left:0;background:#fff;font-weight:600;z-index:1}
 .dt .hm th.we{color:#1f5a3d}.dt .hm td.tot,.dt .hm th.tot{font-weight:700;border-left:1px solid #e6ebe8}
 .dt .hm tr.sum td{font-weight:700;border-top:1px solid #d6e3db;position:sticky;bottom:0;background:#f6f8f7}
-.dt .tg{display:inline-block;width:14px;border:0;background:none;padding:0;cursor:pointer;color:#76807b;font-size:11px;text-align:left}.dt .sub td:first-child{font-weight:500;padding-left:26px}
+.dt .tg{display:inline-block;width:14px;border:0;background:none;padding:0;cursor:pointer;color:#4a5550;font-size:13px;text-align:left}.dt .sub td:first-child{font-weight:500;padding-left:26px}
 .dt .ls{display:flex;align-items:center;gap:6px}.dt .ls img{width:20px;height:20px;border-radius:5px;object-fit:contain}
 .dt select.inp{font-weight:600}
 `

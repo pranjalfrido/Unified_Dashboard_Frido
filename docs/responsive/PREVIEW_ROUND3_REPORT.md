@@ -97,3 +97,29 @@ Crops: `docs/responsive/preview_round3_crops/t4_*.png` (g1 forward/reverse, g2/g
 - Side-split weekly trend needs the SQL draft above (api change).
 - "Other origins" row needs a total-by-origin figure from the API.
 - Shared needs: none (no shared component edited).
+
+## Agent T1 (Sales + Return analysis: B1-B3, C1-C3)
+
+Commits (local, nothing pushed): 8ef0b1f4 (drill-down, multi-select, tests) plus the follow-up with picker/toggle polish, crops and this section.
+
+- [x] B1 International out of D2C: NOT built (needs api/bq.js change that moves reported numbers; analysis in B1_INTERNATIONAL_IMPACT.md; waits for Suraj's OK).
+- [x] B2 Best sellers: probe on all 13 Sales tabs at 1366 (Overall, D2C, EBO, Amazon, Flipkart, Blinkit, CRED, Firstcry, Instamart, Zepto, Myntra, Offline; International has no list). Every `.ws .stk` has 12 px right padding (scrollbar clear) and every Best sellers row is 7 px (was 9). Blinkit showed no rows in the cache, nothing to check there. Nothing to change.
+- [x] B3 Revenue by category, day by day: each category has a ▸/▾ toggle (`DetailSection.jsx`, `catHeatTable` in `channelView.js` now returns `subs` per category). Sub-category rows are indented, same heat colouring (per-row max), Net/Gross/Units and Daily/Weekly/Monthly/Quarterly apply at both levels, and sub-rows add up to their category (test). Product level NOT built: `/api/cat-daily` returns category > sub-category > date only. Missing for the third level: a product (SKU or product name) x date x {rev, units} grain in `api/cat-daily.js` (adds a `product` column to the GROUP BY; roughly 10-30x more rows than today). Not SQL-drafted per instructions. The cat-daily route is not served by the local cached server (503), so the visual check used a synthetic payload via a Playwright route (crop shows synthetic numbers).
+- [x] C1 By product footer: one line (G's change), table list unchanged; verified at 1366.
+- [x] C2 "Why customers return" product filter: new `MultiPick` (search box, checkboxes, Select all / Clear / Apply, "n selected", per-product order count). Reason table, owner boxes, reason x category grid, takeaways and the total row all follow the selection (`reasonsForProducts`, `pickBySub` in `returnAnalysisAgg.js`; tests added). Check: all products 9,982 orders; two products 4,318, owner shares recalculate. The "vs prev" column shows "—" when products are selected: the API's previous-period reasons are not split by product (shared need below). Info texts updated.
+- [x] C3 Same picker for every dropdown on the page: Payment (Where to act first) and the Cancellations sub-category picker now share `MultiPick`. Payment is single-value inside the picker (choosing one replaces the other): `/api/return-analysis` takes one `topProductsPaymentType` string, so several payments would need an API change (`PaymentMode IN (...)`) and `useReturnAnalysis` in `src/sales/returnAnalysisData.js` (shared with phone) to send a list. Picker widened 250 to 290 px, action buttons no-wrap.
+- Rules A1-A8 on my pages: pills already n/a (only Seg toggles here), scroll padding / compact rows verified (B2), name widths done by G, nothing further found.
+
+### Checks
+| Check | Result |
+|---|---|
+| Phone / tablet pixel diff (Overall, D2C; 3 sizes x flag off/on; return analysis has no phone entry in the capture list) vs clean worktree of 6a45ec32 | 12 / 12 identical |
+| Numbers 1366, 1920, 1280x720 DPR 1.5 (Overall, D2C) | 0 differences |
+| Return analysis page text before vs after (1366) | identical except the two dropdown lists (now a picker) |
+| Hover height test (Overall, D2C) | 5 charts, 5 equal, 0 tooltips outside viewport |
+| npm test | 662 / 662 (new: drill-down sums, multi-product reasons) |
+| npm run build, ESLint src/sales/desktop | ok / clean |
+
+### Shared needs
+- None for shared components. API needs (not built): product x day in cat-daily (B3 level 3); per-sub-category previous-period reasons and a multi-value payment filter in return-analysis (C2 prev column, C3 payment).
+- Crops: `docs/responsive/preview_round3_crops/t1_drill.png`, `t1_pick_open.png`, `t1_why_two.png`, `t1_pay_open.png`.
