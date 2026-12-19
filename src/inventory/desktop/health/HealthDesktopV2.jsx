@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Card, Seg, Tile, Group, SplitBox, Stands, ExportMenu, Chips, Info } from '../shared/ivKit.jsx'
+import { Card, Seg, Tile, Group, SplitBox, Stands, ExportMenu, Chips, Info, QuickPills } from '../shared/ivKit.jsx'
 import { TabControls } from '../frame/InventoryFrameV2.jsx'
 import FilterDrawer from '../../../shell/FilterDrawer.jsx'
 import { chipsFor } from '../../../shell/filterKit.js'
@@ -169,7 +169,7 @@ function DetailCard({ m }) {
   const wS = Math.min(win.s, shownSkus.length), wE = Math.min(Math.max(win.e, wS), shownSkus.length)
   const topH = wS * 34 + (exIdx >= 0 && exIdx < wS ? exExtra : 0)
   const botH = (shownSkus.length - wE) * 34 + (exIdx >= wE ? exExtra : 0)
-  const WID0 = { category: 9, subCategory: 15, sku: 15, rtdInvt: 7, rawInvt: 7, rawBlockedInvt: 7, totalInvt: 8, avgSale: 8, doi: 6, stockStatus: 9, websiteStatus: 10 }
+  const WID0 = { category: 8, subCategory: 23, sku: 11, rtdInvt: 7, rawInvt: 7, rawBlockedInvt: 7, totalInvt: 8, avgSale: 8, doi: 6, stockStatus: 10, websiteStatus: 7 }
   const WID = { ...WID0, ...wOver }
   const widSum = cols.reduce((a, k) => a + (WID[k] || 8), 0) || 1
   const cell = (s, k) => {
@@ -207,8 +207,8 @@ function DetailCard({ m }) {
         <ExportMenu title="Export CSV" items={[{ label: 'Inventory detail', onClick: () => m.exportCsv('inventory_detail.csv', m.DETAIL_EXPORT_COLS, m.exportRows.detail) }]} />
       </>}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px' }}>
-        <Seg label="Stock status" value={stValue} options={stOptions} onChange={v => setFilters(f => ({ ...f, stockStatus: v === '__all' ? [] : [v] }))} />
-        {rtdOpts.length > 0 && <Seg label="RTD level" value={rtdValue} options={[['__all', 'RTD level: all'], ...rtdOpts.map(o => [o, o])]} onChange={v => setFilters(f => ({ ...f, rtdLevel: v === '__all' ? [] : [v] }))} />}
+        <QuickPills label="Stock status" value={stValue} options={stOptions} onChange={v => setFilters(f => ({ ...f, stockStatus: v === '__all' ? [] : [v] }))} />
+        {rtdOpts.length > 0 && <QuickPills label="RTD level" value={rtdValue} options={[['__all', 'RTD level: all'], ...rtdOpts.map(o => [o, o])]} onChange={v => setFilters(f => ({ ...f, rtdLevel: v === '__all' ? [] : [v] }))} />}
         <ColumnsMenu order={order} hidden={hidden} toggle={toggleCol} reset={() => { setHidden(new Set()); setOrder(baseOrder); setWOver({}) }} labels={labels} />
       </div>
       <div className="iv-dscroll">
@@ -279,10 +279,11 @@ function WebsiteVsWarehouse({ skus, exportCsv }) {
   const list = (rows, all, setAll, title, sub, file, third) => (
     <div className="iv-wlist">
       <div className="iv-wl-h"><b>{title}</b><span className="iv-note">{sub}</span></div>
-      <table className="iv-tbl">
+      <table className="iv-tbl" style={{ tableLayout: 'fixed' }}>
+        <colgroup><col style={{ width: '38%' }} /><col style={{ width: '32%' }} /><col style={{ width: '15%' }} /><col style={{ width: '15%' }} /></colgroup>
         <thead><tr><th>Product ID</th><th>Sub-category</th><th className="r">{third[0]}</th><th className="r">Total</th></tr></thead>
         <tbody>
-          {(all ? rows : rows.slice(0, 5)).map(s => <tr key={s.skuKey || s.sku}><td title={s.sku} style={{ maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.sku}</td><td style={{ maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.subCategory}</td><td className="r">{fmtInt(s[third[1]])}</td><td className="r">{fmtInt(s.totalInvt)}</td></tr>)}
+          {(all ? rows : rows.slice(0, 5)).map(s => <tr key={s.skuKey || s.sku}><td title={s.sku} style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.sku}</td><td title={s.subCategory} style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.subCategory}</td><td className="r">{fmtInt(s[third[1]])}</td><td className="r">{fmtInt(s.totalInvt)}</td></tr>)}
           {rows.length === 0 && <tr><td colSpan={4} className="iv-note" style={{ padding: 16, textAlign: 'center' }}>None.</td></tr>}
         </tbody>
       </table>

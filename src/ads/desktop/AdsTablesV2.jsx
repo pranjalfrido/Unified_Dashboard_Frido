@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect } from 'react'
 import { Delta, Seg } from '../../sales/desktop/ui.jsx'
+import { FilterPills } from '../../shell/FilterPills.jsx'
 import Info from '../../overview/desktop/InfoTip.jsx'
 import { fmtN, fmtBig, exportCSV } from '../../utils.js'
 import { ADS_RULES } from '../../config/metricTargets.js'
@@ -220,7 +221,7 @@ export function CampaignsTable({ campaigns, status, tabLabel, platforms, product
           </div>
         </div>
       </div>
-      <div className="pills"><Seg wrap as="div" label="Campaign filters" options={pills.map(p => ({ id: p.id, label: p.label, count: p.n }))} value={pill} onChange={setPill} /></div>
+      <div className="pills"><FilterPills label="Campaign filters" options={pills.map(p => ({ id: p.id, label: p.label, count: p.n }))} value={pill} onChange={setPill} /></div>
       {filtered && <div className="note">Filtered: only campaigns linked to a matching product are listed (all-products campaigns are left out). Clicks, CTR and CPC are the campaign's own, not split by category.</div>}
       <div className="tw tall">
         <table className="atbl camp">
@@ -297,7 +298,7 @@ export function ProductsTable({ tabLabel, productRows, categoryRows, extraRows, 
         <div className="tools" style={{ margin: 0 }}><Seg value={view} onChange={v => { setView(v); setPill('all') }} options={[['products', 'Products'], ['categories', 'Categories']]} label="View" />
           <input className="inp" type="search" placeholder="Search" aria-label="Search products" value={q} onChange={e => setQ(e.target.value)} /></div>
       </div>
-      {isP && <div className="pills"><Seg wrap as="div" label="Product filters" options={pills.map(p => ({ id: p.id, label: p.label, count: p.n }))} value={pill} onChange={setPill} /></div>}
+      {isP && <div className="pills"><FilterPills label="Product filters" options={pills.map(p => ({ id: p.id, label: p.label, count: p.n }))} value={pill} onChange={setPill} /></div>}
       {unattributed > 0 && <div className="note"><b>{money(unattributed)} ({unPct.toFixed(1)}%)</b> of spend isn't linked to a product — e.g. "all products" sale campaigns. Product ROAS uses linked spend only; the Total includes it.</div>}
       {filtered && <div className="note">Filtered by category: spend and revenue only; the previous-period columns are not filtered.</div>}
       <div className="tw tall">

@@ -99,7 +99,7 @@ export const IV_CSS = `
 .iv-t5{background:#f4f8f5;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .iv-t5h{font-size:11px;font-weight:700;color:var(--g)}.iv-t5 div{display:flex;flex-direction:column}.iv-t5 div b{font-size:12.5px}.iv-t5 div span{font-size:11.5px;color:#5d6762}
 .iv-sg{display:flex;flex-direction:column}
-.iv-sgr{display:grid;grid-template-columns:minmax(120px,1.2fr) 1.4fr 70px 96px 52px 112px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #f0f3f1;font-size:12.5px}
+.iv-sgr{display:grid;grid-template-columns:minmax(120px,1.2fr) 1.4fr 70px 96px 52px 112px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #f0f3f1;font-size:12.5px}
 .iv-sgr .r{text-align:right}.iv-sgh{font-size:10.5px;color:#8a948f;font-weight:700;border-bottom:1px solid #e3e9e5;padding:0 0 6px}
 .iv-sgn{font-weight:600;display:flex;align-items:center;gap:4px;min-width:0}
 .iv-ac{font-size:10.5px;font-weight:700;border-radius:6px;padding:3px 7px;background:#eef2ef;color:#3f4944;justify-self:start;white-space:nowrap}.iv-ac.bad{background:#f6e3df;color:var(--bad)}.iv-ac.good{background:#e3f0e7;color:var(--g)}

@@ -106,7 +106,7 @@ export const XU_CSS = `
 .xu-t5{background:#f4f8f5;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .xu-t5h{font-size:11px;font-weight:700;color:var(--g)}.xu-t5 div{display:flex;flex-direction:column}.xu-t5 div b{font-size:12.5px}.xu-t5 div span{font-size:11.5px;color:#5d6762}
 .xu-sg{display:flex;flex-direction:column}
-.xu-sgr{display:grid;grid-template-columns:minmax(120px,1.2fr) 1.4fr 70px 96px 52px 112px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #f0f3f1;font-size:12.5px}
+.xu-sgr{display:grid;grid-template-columns:minmax(120px,1.2fr) 1.4fr 70px 96px 52px 112px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #f0f3f1;font-size:12.5px}
 .xu-sgr .r{text-align:right}.xu-sgh{font-size:10.5px;color:#8a948f;font-weight:700;border-bottom:1px solid #e3e9e5;padding:0 0 6px}
 .xu-sgn{font-weight:600;display:flex;align-items:center;gap:4px;min-width:0}
 @media (min-width:1024px) and (max-width:1439px){.xu-sgr{grid-template-columns:minmax(100px,1fr) 62px 84px 44px 100px;gap:8px}.xu-sgr .xu-hbar,.xu-sgh>span:nth-child(2){display:none}}

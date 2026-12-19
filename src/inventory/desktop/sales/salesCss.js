@@ -27,7 +27,7 @@ export const SALES_CSS = `
 .iv-redt{color:var(--bad);font-weight:700}
 .iv-f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:18px}
 .iv-sl{display:flex;flex-direction:column}
-.iv-slr{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 56px;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid #f0f3f1;font-size:12.5px}
+.iv-slr{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 56px;gap:12px;align-items:center;padding:5px 0;border-bottom:1px solid #f0f3f1;font-size:12.5px}
 .iv-slr>span:first-child{display:flex;flex-direction:column;min-width:0}
 .iv-slr>span:first-child b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .iv-slr em{font-style:normal;font-size:11px;color:#8a948f}

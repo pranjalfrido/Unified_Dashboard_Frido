@@ -5,7 +5,7 @@ import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import InventoryCostMobile from './mobile/InventoryCostMobile.jsx'
 import { COST_EXPORT_COLS } from './costExport.js'
 import { cogsRateLabel } from './costGroup.js'
-import { Card, Seg, ExportMenu } from './desktop/shared/ivKit.jsx'
+import { Card, QuickPills, ExportMenu } from './desktop/shared/ivKit.jsx'
 import { statusColor } from './desktop/shared/ivFormat.js'
 
 const API = import.meta.env.VITE_API_URL || ''
@@ -198,7 +198,7 @@ export default function InventoryCostTable({ skus, maxHeight = 520, isAdmin = fa
           {isAdmin && cogs && <button type="button" className="iv-btn" onClick={exportUnmapped} disabled={!unmapped.length} title="SKUs in this table with no COGS of their own (admin only)">Unmapped COGS ({unmapped.length.toLocaleString('en-IN')})</button>}
           <ExportMenu title="Export CSV" items={[{ label: 'Inventory cost detail', onClick: () => exportCsv('inventory_cost_detail.csv', COST_EXPORT_COLS, sorted), disabled: !cogs }]} />
         </>}>
-        <div style={{ margin: '0 0 12px' }}><Seg label="Cost detail view" value={catSel} options={chips} onChange={v => { setView(v === '__all' ? [] : [v]); setShown(SHOW_STEP) }} /></div>
+        <div style={{ margin: '0 0 12px' }}><QuickPills label="Cost detail view" value={catSel} options={chips} onChange={v => { setView(v === '__all' ? [] : [v]); setShown(SHOW_STEP) }} /></div>
         {err && <div className="iv-note" style={{ padding: 16, color: '#b5483b' }}>Could not load COGS ({err}). Cost values need the COGS table.</div>}
         {!err && !cogs && <div className="iv-note" style={{ padding: 16 }}>Loading COGS…</div>}
         {cogs && (<>

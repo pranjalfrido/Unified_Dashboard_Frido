@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dropdown } from '../components.jsx'
 import { isDesktopNL, BAR_MAX } from '../shell/seriesPalette.js'
 import { Seg as SharedSeg } from '../shell/Seg.jsx'
+import { FilterPills } from '../shell/FilterPills.jsx'
 import { SearchableMultiSelect } from '../inventory/theme.jsx'
 import InfoPopover from '../responsive/InfoPopover.jsx'
 import Skeleton from '../responsive/Skeleton.jsx'
@@ -520,7 +521,7 @@ export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions
         </div>
       </div>}>
       {isDesktopNL()
-        ? <div style={{ margin: '14px 0' }}><SharedSeg wrap as="div" label="Quick filter" options={quick.map(([k, l]) => ({ id: k, label: l, count: (k === 'all' ? rows.length : counts[k]).toLocaleString('en-IN') }))} value={chip} onChange={setChip} /></div>
+        ? <div style={{ margin: '14px 0' }}><FilterPills label="Quick filter" options={quick.map(([k, l]) => ({ id: k, label: l, count: (k === 'all' ? rows.length : counts[k]).toLocaleString('en-IN') }))} value={chip} onChange={setChip} /></div>
         : (
       <div style={{ display: 'flex', gap: 8, margin: '14px 0', flexWrap: 'wrap' }}>
         {quick.map(([k, l]) => {

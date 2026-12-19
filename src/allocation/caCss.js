@@ -306,6 +306,7 @@ export const CA_CSS = `
 .ca-root .ca-acc{white-space:normal;word-break:break-word}
 .ca-root .xu .xg-t th{white-space:normal!important;overflow:visible;text-overflow:clip;vertical-align:bottom}
 .ca-root button.ca-more{margin-top:10px;background:none;color:var(--g);border:1px solid var(--line,#dfe5e2);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600}
+.ca-root button.ca-lk{background:none;border:0;padding:0;color:var(--g);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;flex:none}
 .ca-root button.ca-more:hover{background:var(--g2,#eef3f0)}
 .ca-root .ca-mbc.part i{opacity:.4}
 .ca-root .ca-mbc.part em{white-space:nowrap}

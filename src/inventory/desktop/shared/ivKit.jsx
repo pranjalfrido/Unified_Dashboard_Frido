@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Cell, LabelList } from 'recharts'
 import InfoPopover from '../../../responsive/InfoPopover.jsx'
 import { Seg as SharedSeg } from '../../../shell/Seg.jsx'
+import { FilterPills } from '../../../shell/FilterPills.jsx'
 import { SERIES as PALETTE, BAR_MAX, kGap } from '../../../shell/seriesPalette.js'
 const chg = (cur, prev) => (prev ? (cur - prev) / Math.abs(prev) * 100 : null)
 
@@ -37,6 +38,9 @@ export function Card({ title, sub, ctl, children, className = '', info }) {
 }
 
 export const Seg = ({ value, options, onChange, label }) => <SharedSeg value={value} options={options} onChange={onChange} label={label} className="iv-seg" />
+
+// Quick-filter pills (preview round 3, A1): the P&L Product table pill look, count in grey, status dot inside.
+export const QuickPills = ({ value, options, onChange, label }) => <FilterPills value={value} options={options} onChange={onChange} label={label} />
 
 export const GranSeg = ({ value, onChange }) => <Seg value={value} onChange={onChange} label="Granularity" options={[['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]} />
 

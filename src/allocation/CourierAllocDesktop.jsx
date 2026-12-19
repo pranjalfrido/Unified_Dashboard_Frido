@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CA_CSS } from './caCss.js'
 import { Seg as SharedSeg } from '../shell/Seg.jsx'
+import { FilterPills } from '../shell/FilterPills.jsx'
 import FilterDrawer from '../shell/FilterDrawer.jsx'
 import { ChipSlotCtx } from '../shell/filterKit.js'
 import {
@@ -54,12 +55,12 @@ function Pop({ id, open, setOpen, icon, label, children, cls = 'exm', title }) {
     </span>
   )
 }
-function Card({ title, tip, sub, ctl, children, more, className = '' }) {
+function Card({ title, tip, sub, ctl, children, more, moreRight, className = '' }) {
   return (
     <div className={`card ${className}`}>
       <div className="ct"><h3>{title}<Tip t={tip} />{sub && <span className="s">{sub}</span>}</h3>{ctl && <div className="ctl">{ctl}</div>}</div>
       {children}
-      {more && <div className="xu-more">{more}</div>}
+      {(more || moreRight) && <div className="xu-more" style={moreRight ? { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 } : undefined}>{more ? <span>{more}</span> : <span />}{moreRight}</div>}
     </div>
   )
 }
@@ -357,7 +358,7 @@ function Overview({ ov, meta, rf, F, open, setOpen, openAcct, goTab }) {
       </Table>
     </Card>
     <Card title="Alerts" sub={`${alerts.length} open · most urgent first · each with the next step`}
-      ctl={<Seg value={sev} onChange={setSev} label="Severity" options={[['all', `All ${alerts.length}`], ['r', `Critical ${cnt('r')}`], ['w', `Watch ${cnt('w')}`], ['n', `Info ${cnt('n')}`]]} />}>
+      ctl={<FilterPills value={sev} onChange={setSev} label="Severity" options={[['all', `All ${alerts.length}`], ['r', `Critical ${cnt('r')}`], ['w', `Watch ${cnt('w')}`], ['n', `Info ${cnt('n')}`]]} />}>
       <div className="ca-als">{shown.map(a => <div className="ca-al" key={a.key}><span className={`ca-b ${a.sev}`}>{SEV[a.sev]}</span><span className="ca-at">{a.text}</span><span className="ca-aa">{a.act}</span></div>)}</div>
     </Card>
   </>
@@ -454,7 +455,7 @@ function Rules({ rf, rr, ov, meta, dir, ruleOk, open, setOpen }) {
     <Card title="Proposed rules" sub="click a row for the explanation and the ClickPost rule · returns and cost are per month"
       ctl={<label className="iv-srch">⌕ <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search pincode, courier…" aria-label="Search pincode or courier" /></label>}>
       <div className="iv-tools">
-        <Seg value={list} onChange={setList} label="Which list" options={[['a', `Ready · ${counts.a}`], ['c', `Needs courier OK · ${counts.c}`], ['b', `Later · ${counts.b}`]]} />
+        <FilterPills value={list} onChange={setList} label="Which list" options={[['a', 'Ready', { count: counts.a }], ['c', 'Needs courier OK', { count: counts.c }], ['b', 'Later', { count: counts.b }]]} />
         <span className="iv-sp" />
         <Seg value={group} onChange={setGroup} label="Group by" em="Group" options={[['none', 'None'], ['courier', 'Courier'], ['warehouse', 'Warehouse']]} />
       </div>
@@ -548,12 +549,12 @@ function Pincodes({ ps, rf, meta, F, open, setOpen, warehouses }) {
     <Card title="Shipped from the wrong warehouse" sub="same pincodes, far warehouse vs nearest · 12 months"
       tip="Pincodes where most parcels left from a far warehouse. We compare them with parcels to the same pincodes that left from the nearest warehouse. The difference is what far shipping costs us."
       ctl={<Pop id="fexp" open={open} setOpen={setOpen} icon="down" label="Export" title="Export"><a role="button" tabIndex={0} onClick={() => { setOpen(null); downloadCSV('far_warehouse_sets.csv', (ps.far_sets || []).map(f => ({ ...f, pins: (f.pins || []).join(',') }))) }}>↓ Pincode lists (CSV)</a></Pop>}
-      more="This is a stock problem, not a courier problem · same rule as Inventory › Sales & allocation (Pune + Mumbai one cluster)">
+      more="This is a stock problem, not a courier problem · same rule as Inventory › Sales & allocation (Pune + Mumbai one cluster)"
+      moreRight={far.length > 8 ? <button type="button" className="ca-lk" onClick={() => setAllFar(v => !v)}>{allFar ? 'Show the top 8' : `Show all ${far.length} groups`}</button> : null}>
       <Table cols={[{ h: 'Pincodes', w: '38%' }, { h: 'Far parcels a month', w: '12%', r: 1 }, { h: 'Extra returns a year', w: '12%', r: 1, title: 'Returns above what the nearest warehouse gets on the same pincodes' }, { h: 'Extra days for customers a year', w: '14%', r: 1 }, { h: 'What to do', w: '24%' }]}>
         {(allFar ? far : far.slice(0, 8)).map((f, i) => <tr key={i}><td>{int(f.pincodes)} pincode{f.pincodes === 1 ? '' : 's'} near <b>{f.nearest}</b>, shipped from <b>{f.from}</b><span className="iv-sub">{f.pay} · problem: {f.problem === 'RTO' ? 'more returns' : 'slower delivery'}</span></td><td className="r">{int(f.far_shipments_per_month_SepNov)}</td><td className="r"><b>{int(f.excess_rto_vs_near_12m)}</b></td><td className="r">{int(f.extra_days_vs_near_12m)}</td><td><span className="m">Keep stock at {f.nearest.replace(/ \(.*\)/, '')} for these pincodes</span></td></tr>)}
         {!far.length && <tr><td colSpan={5}><span className="m">Nothing matches the filters.</span></td></tr>}
       </Table>
-      {far.length > 8 && <button className="btn ca-more" onClick={() => setAllFar(v => !v)}>{allFar ? 'Show the top 8' : `Show all ${far.length} groups`}</button>}
     </Card>
     <Card title="Pincodes that do better with another courier" sub={`${(ps.courier_sets || []).length} groups that held all year · same warehouse, so the courier is the difference`}
       ctl={<Pop id="sexp" open={open} setOpen={setOpen} icon="down" label="Export" title="Export"><a role="button" tabIndex={0} onClick={() => { setOpen(null); downloadCSV('pincode_sets_recommended.csv', [...(ps.courier_sets || []), ...(ps.courier_sets_pilot || [])].map(s => ({ ...s, pincodes: (s.pincodes || []).join(','), rule: s.rule?.id || '', conflict: s.conflict?.why || '' }))) }}>↓ Pincode lists (CSV)</a></Pop>}

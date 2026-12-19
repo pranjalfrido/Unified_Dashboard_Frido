@@ -54,7 +54,7 @@ const CSS = `
 .ra .t td{padding:7px 6px;border-bottom:1px solid #f1f4f2;text-align:right;white-space:nowrap;color:#3b4540;font-size:12.5px}
 .ra .t th.tl,.ra .t td.tl{text-align:left}
 .ra .t td.nm{font-weight:600;color:#2b3430}.ra .t td.cat{color:#76807b}
-.ra .t td.nm span.t1{display:inline-block;max-width:250px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.ra .t td.nm span.t1{display:inline-block;max-width:360px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 .ra .t tr.tot td{font-weight:700;background:#f6f8f7;border-top:1px solid #e6ebe8;color:#2b3430}
 .ra .t tr.sub td{background:#fafbfa;color:#5d6762;font-size:12px}
 .ra .t tbody tr:hover td{background:#f8faf9}
@@ -82,7 +82,7 @@ const CSS = `
 .ra .exs td.f1,.ra .exs th.f1{position:sticky;left:0;background:#fff;z-index:2;box-shadow:1px 0 0 #eef1ef}.ra .exs td.nm.f1{max-width:none;overflow:visible}.ra .exs td.nm.sw1,.ra .exs td.nm.sw2,.ra .exs td.nm.sw3{max-width:none;overflow:visible;font-size:12px}
 .ra .exs .red{color:#c0392b;font-weight:700}.ra .exs .amb{color:#9a6a12;font-weight:700}
 .ra .exs .tw{max-height:425px}
-@media (min-width:1024px) and (max-width:1439px){.ra .big{font-size:36px}.ra .kp .v{font-size:17px}.ra .t th,.ra .t td{padding-left:4px;padding-right:4px}.ra .t td.nm span.t1{max-width:200px}.ra .why .t td.nm{min-width:84px}.ra .why .tb{min-width:30px}.ra .kp .sm{font-size:11px}.ra .kp .vrow{flex-wrap:nowrap;gap:5px}.ra .kp>div{padding:0 10px}.ra .ins>div{font-size:11.5px}}`
+@media (min-width:1024px) and (max-width:1439px){.ra .big{font-size:36px}.ra .kp .v{font-size:17px}.ra .t th,.ra .t td{padding-left:4px;padding-right:4px}.ra .t td.nm span.t1{max-width:270px}.ra .why .t td.nm{min-width:84px}.ra .why .tb{min-width:30px}.ra .kp .sm{font-size:11px}.ra .kp .vrow{flex-wrap:nowrap;gap:5px}.ra .kp>div{padding:0 10px}.ra .ins>div{font-size:11.5px}}`
 
 const p1 = v => (v == null || isNaN(v) ? '—' : `${v.toFixed(1)}%`)
 const monthLabel = (m, star) => { const [y, mo] = (m || '').split('-'); const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return (y && mo ? `${M[parseInt(mo, 10) - 1]} ${y.slice(2)}` : m) + (star ? '*' : '') }
@@ -178,7 +178,7 @@ function Headline({ data, filters, expectedPct }) {
 }
 
 // ── Generic sortable table: cols = [{ key, label, left, name, v(row), f(value,row), bold }]; the totals row uses the same v() on the totals object ──
-function RTable({ cols, rows, total, defaultSort, defaultDir = 'desc', getSub, limitRows = 0, minW = 0, maxH = 480 }) {
+function RTable({ cols, rows, total, defaultSort, defaultDir = 'desc', getSub, limitRows = 0, minW = 0, maxH = 480, foot = null }) {
   const [sort, setSort] = useState({ key: defaultSort, dir: defaultDir })
   const [open, setOpen] = useState({})
   const [all, setAll] = useState(false)
@@ -233,7 +233,11 @@ function RTable({ cols, rows, total, defaultSort, defaultDir = 'desc', getSub, l
           </tbody>
         </table>
       </div>
-      {limitRows > 0 && rows.length > limitRows && <div className="ft" style={{ justifyContent: 'flex-end' }}><button type="button" className="lk2" onClick={() => setAll(a => !a)}>{all ? `Show top ${limitRows}` : `Show all ${rows.length}`}</button></div>}
+      {(() => {
+        const more = limitRows > 0 && rows.length > limitRows && <button type="button" className="lk2" style={{ marginLeft: 'auto', flex: 'none' }} onClick={() => setAll(a => !a)}>{all ? `Show top ${limitRows}` : `Show all ${rows.length}`}</button>
+        if (!foot && !more) return null
+        return <div className="ft" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>{foot ? <span>{foot}</span> : null}{more}</div>
+      })()}
     </>
   )
 }
@@ -277,8 +281,8 @@ function ByProduct({ data }) {
         <div className="tools" style={{ margin: 0 }}><Search value={q} onChange={setQ} placeholder="Search products…" /><Basis value={basis} onChange={setBasis} />
           <button type="button" className="btn ghost" onClick={csv}>↓ CSV</button></div></div>
       <RTable cols={cols} rows={rows} total={total} defaultSort="revenue" limitRows={8} minW={0}
+        foot={<>{hasOrders ? 'An order is counted once under every product it contains, so product rows can add up to more orders than the total. ' : ''}Total return = cancel + RTO + CIR · total row weighted by {basis === 'qty' ? 'units' : 'gross revenue'} · <span className="ha">amber</span> near the limit, <span className="hb">red</span> over it (Cancel 3 / 4, RTO 9 / 12, CIR 9 / 12, Exchange 6 / 8, Total 23 / 25 %)</>}
         getSub={r => (data.skuVariants?.[r._id] || []).map(v => ({ ...enrich(v, basis), sku: v.sku }))} />
-      <div className="ft"><span>{hasOrders ? 'An order is counted once under every product it contains, so product rows can add up to more orders than the total. ' : ''}Total return = cancel + RTO + CIR · total row weighted by {basis === 'qty' ? 'units' : 'gross revenue'} · <span className="ha">amber</span> near the limit, <span className="hb">red</span> over it (Cancel 3 / 4, RTO 9 / 12, CIR 9 / 12, Exchange 6 / 8, Total 23 / 25 %)</span></div>
     </section>
   )
 }

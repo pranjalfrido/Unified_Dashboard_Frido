@@ -6968,7 +6968,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       }} />
                     <Legend {...chartLegendProps({ fontSize: 11.5 })} />
                     <Bar yAxisId="spend" dataKey="spend" name="Total spend" fill={v2on ? TOTAL_NEUTRAL : S2.blue}
-                      fillOpacity={0.82} radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 38} />
+                      fillOpacity={v2on ? 1 : 0.82} radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 38} />
                     <Line yAxisId="pct" type="monotone" dataKey="claimPct" name="Claim % of spend"
                       stroke={(v2on ? S2.blue : S2.orange)} strokeWidth={2.5}
                       dot={{ r: 3.5, fill: (v2on ? S2.blue : S2.orange), stroke: VIZ.surface, strokeWidth: 2 }}

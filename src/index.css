@@ -2022,3 +2022,13 @@ span.pm-act{ cursor:default; color:#1f8a4c }
 .app-shell.nl .rtile .f>*:not(:first-child){grid-column:1/-1}
 .app-shell.nl .rtile .v{white-space:nowrap}
 
+
+/* ---- Preview round 3 (agent G) ---- */
+/* A2: a scrollbar never touches content. Scrolling lists get 12 px of right padding, scrolling tables 12 px on the last column. */
+@media (min-width:1024px){
+  .app-shell.nl [style*="overflow-y: auto"][style*="padding-right: 10px"]{padding-right:12px!important}
+  .app-shell.nl .xg-rl,.app-shell.nl .scr,.app-shell.nl .pc-list.pc-ships,.app-shell.nl .pc-list.pkg-products,.app-shell.nl .ws .stk{padding-right:12px}
+  .app-shell.nl .tw.tall th:last-child,.app-shell.nl .tw.tall td:last-child,.app-shell.nl .iv-dscroll th:last-child,.app-shell.nl .iv-dscroll td:last-child,.app-shell.nl .ptv2 .sc th:last-child,.app-shell.nl .ptv2 .sc td:last-child,.app-shell.nl .ct2sc th:last-child,.app-shell.nl .ct2sc td:last-child,.app-shell.nl .iv-capbody th:last-child,.app-shell.nl .iv-capbody td:last-child{padding-right:12px}
+}
+/* A5: every dark-green primary button has white text (dropdown "Apply" buttons carried the dark-green text colour). */
+.app-shell.nl [data-fd-apply],.app-shell.nl [style*="background: rgb(31, 111, 92)"],.app-shell.nl [style*="background: rgb(31, 90, 61)"]{color:#fff!important}

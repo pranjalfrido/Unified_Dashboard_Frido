@@ -54,7 +54,7 @@ export const PERF_CSS = `
 .xg-side b{font-size:13px}.xg-side .xg-sv{font-size:22px;font-weight:700;letter-spacing:-.02em}.xg-side small{color:#76807b;font-size:12px}
 .xg-rl-h{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 54px 54px;gap:10px;font-size:11px;color:#76807b;font-weight:600;padding:0 4px 6px;border-bottom:1px solid #e3e9e5}.xg-rl-h span:nth-child(n+2){text-align:right}.xg-rl-h span:nth-child(2){text-align:left}
 .xg-rl{max-height:276px;overflow:auto}
-.xg-rr{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 54px 54px;gap:10px;align-items:center;min-height:46px;border-bottom:1px solid #f0f3f1;padding:0 4px;font-size:12.5px}
+.xg-rr{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 54px 54px;gap:10px;align-items:center;min-height:35px;border-bottom:1px solid #f0f3f1;padding:0 4px;font-size:12.5px}
 .xg-rr .xg-rn{display:flex;flex-direction:column;font-weight:500;min-width:0}.xg-rr .xg-rn small{font-size:10.5px;color:#76807b}
 .xg-rr b{text-align:right}.xg-rr .xg-mu{text-align:right;color:#76807b}
 .xg-flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin:12px 0 6px}
@@ -92,7 +92,6 @@ export const PERF_CSS = `
 .xg-body thead th{background:#f6f9f7!important}
 @media (max-width:1439px){.xg-body .card-hoverable{padding:16px 14px!important}.xg-body table th,.xg-body table td{padding-left:5px!important;padding-right:5px!important;font-size:11.5px!important}}
 .xg-body [style*="display: grid"][style*="gap: 14px"],.xgc-body [style*="display: grid"][style*="gap: 14px"]{gap:16px!important;align-items:stretch!important}
-.xg-body .xg-geo[style]{align-items:start!important}
 .xg-body [style*="display: grid"][style*="gap: 14px"]>.card-hoverable,.xgc-body [style*="display: grid"][style*="gap: 14px"]>.card-hoverable{display:flex!important;flex-direction:column}
 .xg-body [style*="gap: 14px"]>.card-hoverable>div[style*="height: 275px"],.xgc-body [style*="gap: 14px"]>.card-hoverable>div[style*="height: 275px"]{flex:1 1 auto;height:auto!important;min-height:275px}
 @media (max-width:1100px){.xg-grid2,.xg-why{grid-template-columns:minmax(0,1fr)}.xg-flow{grid-template-columns:repeat(2,minmax(0,1fr))}.xg-fl u{display:none}}

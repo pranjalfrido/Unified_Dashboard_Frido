@@ -9,7 +9,7 @@ import { useNeedPrevDetail } from './useNeedPrevDetail.js'
 const CSS = `
 .mv .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
 .mv .hd{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px;display:flex;justify-content:space-between}.mv .hd.g{color:#1f8a4c}.mv .hd.f{color:#c0392b}
-.mv .row{display:grid;grid-template-columns:20px minmax(0,1fr) 40px 78px 64px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid #f0f3f1}.mv .row:last-child{border-bottom:0}
+.mv .row{display:grid;grid-template-columns:20px minmax(0,1fr) 40px 78px 64px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #f0f3f1}.mv .row:last-child{border-bottom:0}
 .mv .rk{color:#76807b;font-weight:600}.mv .nm{min-width:0}.mv .nm b{display:block;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mv .nm span{display:block;font-size:11.5px;color:#76807b;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mv .bar{height:6px;border-radius:4px;background:#eef1ef;position:relative}.mv .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}.mv .g .bar i{background:#2f9d63}.mv .f .bar i{background:#d0675b}
 .mv .amt{font-weight:700;font-size:13px;white-space:nowrap;text-align:right}.mv .pc{font-size:12px;color:#76807b;white-space:nowrap;text-align:right}.mv .row .new{justify-self:end}

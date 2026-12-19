@@ -15,7 +15,7 @@ const CSS = `
 .wh .mapc .tg{position:absolute;right:12px;top:10px}.wh .mapt{position:absolute;pointer-events:none;background:#17211c;color:#fff;border-radius:9px;padding:8px 10px;font-size:11.5px;z-index:5;white-space:nowrap}
 .wh .reg{display:flex;height:22px;border-radius:7px;overflow:hidden;gap:1px}.wh .reg span{min-width:2px}
 .wh .regl{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12px;margin:8px 0 12px;color:#42504a}.wh .regl i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}.wh .regl em{font-style:normal;color:#76807b;margin-left:4px}
-.wh .lr{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(60px,1.4fr) 78px 52px auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #f0f3f1;font-size:13px}.wh .lr:last-child{border-bottom:0}
+.wh .lr{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(60px,1.4fr) 78px 52px auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #f0f3f1;font-size:13px}.wh .lr:last-child{border-bottom:0}
 .wh .lr .rk{color:#76807b;font-weight:600}.wh .lr .bar{height:6px;border-radius:4px;background:#eef1ef;position:relative}.wh .lr .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#2f7a55}
 .wh .bub{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:4px 0 16px;min-height:90px}.wh .bub div{text-align:center;font-size:11.5px;color:#42504a}.wh .bub i{display:block;border-radius:50%;margin:0 auto 4px}
 .wh .nt{margin-top:10px;font-size:12px;color:#76807b;background:#f6f8f7;border-radius:10px;padding:8px 12px}

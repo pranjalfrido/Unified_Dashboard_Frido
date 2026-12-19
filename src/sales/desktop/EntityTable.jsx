@@ -38,7 +38,7 @@ export default function EntityTable({ title, rows, hasType: wantType = false, re
       {sorted.length === 0 ? <div className="empty">Nothing sold here in this range.</div> : (
         <div className="ct2sc">
           <table>
-            <colgroup><col style={{ width: hasType ? '24%' : '26%' }} />{hasType && <col style={{ width: '12%' }} />}<col style={{ width: '13%' }} /><col /><col style={{ width: '10%' }} />{cols.orders && <col style={{ width: '9%' }} />}{cols.aov && <col style={{ width: '9%' }} />}{cols.net && <col style={{ width: '12%' }} />}{hasRet && <col style={{ width: '11%' }} />}</colgroup>
+            <colgroup><col style={{ width: hasType ? '29%' : '31%' }} />{hasType && <col style={{ width: '12%' }} />}<col style={{ width: '13%' }} /><col /><col style={{ width: '10%' }} />{cols.orders && <col style={{ width: '9%' }} />}{cols.aov && <col style={{ width: '9%' }} />}{cols.net && <col style={{ width: '12%' }} />}{hasRet && <col style={{ width: '11%' }} />}</colgroup>
             <thead><tr><th>{title.replace(/s$/, '')}</th>{hasType && <th>Type</th>}<th className="r">{net ? 'Net revenue' : 'Revenue'}</th><th>Share</th><th className="r">vs prev</th>{cols.orders && <th className="r">Orders</th>}{cols.aov && <th className="r">AOV</th>}{cols.net && <th className="r">{net ? 'Gross rev' : 'Net rev'}</th>}{hasRet && <th className="r">{returnLabel}</th>}</tr></thead>
             <tbody>
               {sorted.map(r => {

@@ -20,7 +20,7 @@ const CSS = `
 .ws .why{margin:10px 0 12px;font-size:12px;color:#76807b}
 .ws .dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:9px;vertical-align:-1px}
 .ws tr.fold td{background:#fafbfa;color:#76807b;font-size:12px}
-.ws .bs{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:9px 0;border-bottom:1px solid #f0f3f1}.ws .bs:last-child{border-bottom:0}
+.ws .bs{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:7px 0;border-bottom:1px solid #f0f3f1}.ws .bs:last-child{border-bottom:0}
 .ws .bs .rk{color:#76807b;font-weight:600;text-align:center}.ws .bs .nm{min-width:0}.ws .bs .nm b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ws .bs .nm span{display:block;font-size:11.5px;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .ws .bs .bar{grid-column:2;height:5px;background:#eef1ef;border-radius:4px;position:relative}.ws .bs .bar i{position:absolute;left:0;top:0;bottom:0;background:#2f7a55;border-radius:4px}
 .ws .bs .vv{text-align:right;display:flex;flex-direction:column;gap:3px;align-items:flex-end;grid-row:1/3;grid-column:3}.ws .bs .vv b{font-size:13px}
@@ -48,7 +48,7 @@ function Mix({ data, prevState }) {
           <div className="mixr"><span>This period</span>{bar(mix.cur)}</div>
           {mix.biggestGain && <p className="why">{mix.biggestGain.name} gained the most share ({pt(mix.biggestGain.shareChange)}){mix.biggestLoss ? `; ${mix.biggestLoss.name} lost the most (${pt(mix.biggestLoss.shareChange)})` : ''}.</p>}
           <table>
-            <colgroup><col /><col style={{ width: 90 }} /><col style={{ width: 64 }} /><col style={{ width: 118 }} /><col style={{ width: 86 }} /></colgroup>
+            <colgroup><col /><col style={{ width: 84 }} /><col style={{ width: 66 }} /><col style={{ width: 104 }} /><col style={{ width: 78 }} /></colgroup>
             <thead><tr><th>Category · top product</th><th className="r">Revenue</th><th className="r">Share</th><th className="r">Share change</th><th className="r">Growth</th></tr></thead>
             <tbody>
               {mix.rows.map(r => (
@@ -61,7 +61,7 @@ function Mix({ data, prevState }) {
         </div>
         <div className={`pane${view === 'sub' ? '' : ' off'}`} aria-hidden={view !== 'sub'}>
           <table>
-            <colgroup><col /><col style={{ width: '24%' }} /><col style={{ width: 92 }} /><col style={{ width: 130 }} /><col style={{ width: 92 }} /></colgroup>
+            <colgroup><col /><col style={{ width: '22%' }} /><col style={{ width: 84 }} /><col style={{ width: 112 }} /><col style={{ width: 76 }} /></colgroup>
             <thead><tr><th>Sub-category</th><th>Category</th><th className="r">Revenue</th><th>Share</th><th className="r">Growth</th></tr></thead>
             <tbody>
               {mix.subRows.map(r => <tr key={`${r.category}::${r.name}`}><td className="b" title={r.name}>{r.name}</td><td className="m" title={r.category}>{r.category}</td><td className="r b">{fmt(r.rev)}</td><td className="nw"><span className="sb" style={{ width: 70 }}><i style={{ width: `${Math.min(100, r.share * 4)}%` }} /></span><span className="m">{r.share.toFixed(1)}%</span></td><td className="r"><Delta value={r.growth} /></td></tr>)}

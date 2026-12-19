@@ -10,6 +10,16 @@ export const SEG_CSS = `
 .nseg button i.d{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
 .nseg button em{font-style:normal;font-weight:600;color:#9aa49f;font-size:11.5px}
 .nseg button[aria-pressed=true] em{color:#5d6762}
+.fpills{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fpill{font:600 12px var(--font),system-ui,sans-serif;border:1px solid #e6ebe8;background:#fff;color:#18221d;border-radius:999px;padding:4px 11px;cursor:pointer;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
+.fpill b{font-weight:600;color:#76807b}
+.fpill:hover:not(.on):not(:disabled){background:#f6f8f7}
+.fpill.on{background:#1f5a3d;border-color:#1f5a3d;color:#fff}
+.fpill.on b{color:#d6e6dc}
+.fpill:disabled{opacity:.5;cursor:not-allowed}
+.fpill:focus-visible{outline:2px solid #1f5a3d;outline-offset:1px}
+.fpill i.d{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.fpill.on i.d{box-shadow:0 0 0 1.5px #fff}
 `
 
 let injected = false

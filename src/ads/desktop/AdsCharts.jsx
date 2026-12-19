@@ -37,7 +37,7 @@ export function MetricChart({ points, lo, metric, fmtValue, height = 250, pendin
             if (p.value == null) return null
             const h = Math.max((p.value / max) * ih, p.value > 0 ? 1 : 0)
             const shade = p.value === lo && points.length > 2 ? '#5e9a78' : '#1f5a3d'
-            return <rect key={p.key} x={x(i) - bw / 2} y={padT + ih - h} width={bw} height={h} rx="3" fill={shade} opacity={hov == null || hov === i ? 1 : 0.55} />
+            return <rect key={p.key} x={x(i) - bw / 2} y={padT + ih - h} width={bw} height={h} rx="3" fill={shade} opacity={hov == null || hov === i ? 1 : 0.8} />
           })}
           {isLine && <path d={path(linePts.filter(Boolean))} fill="none" stroke="#1f5a3d" strokeWidth="2" />}
           {isLine && points.map((p, i) => p.value != null && <circle key={p.key} cx={x(i)} cy={y(p.value)} r={hov === i ? 4.5 : 3} fill="#1f5a3d" />)}
@@ -158,7 +158,7 @@ export function MonthlyColumns({ months, series, cells, totals, projectedTotal, 
 // Last 6 months (preview round E6): one grouped pair per month, spend (dark green) beside revenue (light green), bars <= 34 px.
 // months: [{ key, label, partial }]; total[monthKey] = { spend, rev }; proj = { spend, rev } for the last (partial) month or null.
 // The hover tooltip floats over the chart (absolute, no layout change) and shows spend, revenue, ROAS and the spend change vs the month before.
-export const PAIR_SPEND = '#1f5a3d', PAIR_REV = '#8fb8a0'
+export const PAIR_SPEND = '#1f5a3d', PAIR_REV = '#5e9a78'
 export function MonthlyPairs({ months, total, proj = null, height = 250, noSpend = false }) {
   const [ref, W] = useWidth()
   const [hov, setHov] = useState(null)
@@ -197,7 +197,7 @@ export function MonthlyPairs({ months, total, proj = null, height = 250, noSpend
           {months.map((m, i) => {
             const cx = padL + band * i + band / 2, t = total[m.key] || {}, last = i === months.length - 1 && proj
             return (
-              <g key={m.key} opacity={hov == null || hov === i ? 1 : 0.55}>
+              <g key={m.key} opacity={hov == null || hov === i ? 1 : 0.8}>
                 {one(cx - bw - 2, t.spend, last ? proj.spend : 0, PAIR_SPEND, 'av2hatchS')}
                 {one(cx + 2, t.rev, last ? proj.rev : 0, PAIR_REV, 'av2hatchR')}
                 <text x={cx} y={H - 9} textAnchor="middle" fontSize="11" fill="#76807b">{last && m.partial ? `${m.label} (so far)` : m.label}</text>

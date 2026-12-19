@@ -82,7 +82,7 @@ const CSS = `
 .av2 table.atbl tfoot td{position:sticky;bottom:0;background:#eaf2ed;border-top:1px solid #d6e3db;border-bottom:0;font-size:13px;z-index:2}
 .av2 table.atbl tr.xtra td{background:#fafbfa}
 .av2 .nm{display:flex;gap:11px;align-items:center}.av2 .chk{display:inline-flex;align-items:center;gap:6px;flex:none}.av2 .chk .av2-dot{margin-right:0}.av2 .lg.lgn{background:#eef1ef;color:#18221d}.av2 .nm .lg{width:26px;height:26px}
-.av2 .cn{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.av2 table.camp td.l .cn,.av2 table.prod td.l .cn{max-width:100%}
+.av2 .cn{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.av2 table.camp td.l .cn,.av2 table.prod td.l .cn{max-width:100%}
 .av2 table.camp td.l,.av2 table.prod td.l{max-width:0}
 .av2 .roas{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.2}.av2 .roas small{font-size:10.5px;color:var(--mu);font-weight:500}
 .av2 .chip{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;display:inline-block;white-space:nowrap}.av2 .chip.red{background:#fbe5e2;color:#c0392b}.av2 .chip.amber{background:#fcf0dc;color:#b7791f}

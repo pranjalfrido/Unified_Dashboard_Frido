@@ -82,7 +82,7 @@ export const SUPPORT_V2_CSS = `
 .xu-lk{border:0;background:none;padding:0;color:#1f5a3d;font:600 11px var(--font);cursor:pointer;text-decoration:none}.xu-lk:hover{text-decoration:underline}
 .xu-sub{font-size:12.5px;font-weight:600;margin:16px 0 2px;color:#17211c}
 .xu-sla{display:flex;flex-direction:column;gap:4px;flex:1;justify-content:space-around}
-.xu-slr{display:grid;grid-template-columns:150px minmax(0,1fr) 54px 76px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid #f0f3f1;font-size:12.5px}
+.xu-slr{display:grid;grid-template-columns:150px minmax(0,1fr) 54px 76px;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid #f0f3f1;font-size:12.5px}
 .xu-slr b{text-align:right}.xu-slr .xu-dl{justify-self:end}
 .xu-slb{position:relative;height:9px;border-radius:5px;background:#eef2ef;display:block}
 .xu-slb i{display:block;height:100%;border-radius:5px;background:#2f7a55}

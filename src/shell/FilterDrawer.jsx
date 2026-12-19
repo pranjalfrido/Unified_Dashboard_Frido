@@ -33,6 +33,7 @@ const FILTER_DRAWER_CSS = `
 .fd-ft button{flex:1;height:38px;border-radius:10px;font:600 13px var(--font);cursor:pointer}
 .fd-clr{border:1px solid #d6e3db;background:#fff;color:#18221d}.fd-clr:disabled{opacity:.45;cursor:default}
 .fd-app{border:1px solid #1f5a3d;background:#1f5a3d;color:#fff}
+.fd-panel [data-fd-apply]{background:#1f5a3d!important;color:#fff!important;border-radius:8px}
 .fd-chips{padding:8px var(--gut,24px) 0;background:#eef2f0;flex:none}
 .fd-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .fd-chips:empty{display:none}
