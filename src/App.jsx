@@ -7905,7 +7905,7 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
             {/* Category holds short labels (Pillows, Orthotics) so 16% left a wide gap
                 before Product; the 5% it gives up goes to Product, which holds the long
                 names and was the column actually running out of room. */}
-            <col style={{ width: '11%' }} /><col style={{ width: '25%' }} />
+            <col style={{ width: v2 ? '9%' : '11%' }} /><col style={{ width: v2 ? '30%' : '25%' }} />
             {ALL_COLUMNS.map(c => <col key={c.id} style={{ width: `${c.width}%` }} />)}
           </colgroup>
           {!isMob && <thead>
@@ -7966,7 +7966,7 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
                       <div style={{ maxHeight: 160, overflowY: 'auto', background: indentDate ? C.bg : `${C.acl}55` }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
                           <colgroup>
-                            <col style={{ width: '11%' }} /><col style={{ width: '25%' }} />
+                            <col style={{ width: v2 ? '9%' : '11%' }} /><col style={{ width: v2 ? '30%' : '25%' }} />
                             {ALL_COLUMNS.map(c => <col key={c.id} style={{ width: `${c.width}%` }} />)}
                           </colgroup>
                           <tbody>

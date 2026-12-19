@@ -8,7 +8,7 @@ await ctx.route(/\/api\/product-cost(\?|$)/, async r => { try { const q = r.requ
 await ctx.addInitScript(([sc]) => { localStorage.setItem('nav.newLayout.00000000-0000-4000-8000-0000000000a1', '1'); localStorage.setItem('nav.sidebar', JSON.stringify({ w: 240, collapsed: false })); localStorage.setItem('nav.displaySize.00000000-0000-4000-8000-0000000000a1', sc) }, [SCALE])
 const p = await ctx.newPage(); const CLOCK = new Date('2026-12-12T10:00:00+05:30'); await p.clock.install({ time: CLOCK })
 const pause = ms => new Promise(r => setTimeout(r, ms))
-await p.goto(`http://127.0.0.1:5240/${process.argv[2]}?as=admin`, { waitUntil: 'domcontentloaded' }); await pause(+arg('wait', 11000))
+await p.goto(`http://127.0.0.1:${arg('port','5240')}/${process.argv[2]}?as=admin`, { waitUntil: 'domcontentloaded' }); await pause(+arg('wait', 11000))
 if (arg('tab')) { await p.getByRole('tab', { name: arg('tab'), exact: true }).first().click(); await pause(4000) }
 if (arg('click')) { await p.getByText(arg('click'), { exact: true }).first().click(); await pause(2500) }
 await p.clock.setFixedTime(new Date(CLOCK.getTime() + 60000))

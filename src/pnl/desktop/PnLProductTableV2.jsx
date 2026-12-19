@@ -20,7 +20,7 @@ const RULE_PILLS = ['loss', 'thin', 'cm1', 'ret', 'cogs', 'gm']
 const RED = '#B91C1C'
 const AMBER = '#9a5b00'
 
-const CAT_W = 108, PROD_MIN = 170, PROD_MAX = 420, PROD_WANT = 250
+const CAT_W = 108, PROD_MIN = 170, PROD_MAX = 420
 const PT_CSS = `
 .ptv2{--g:#1f5a3d;--gl:#e6f0ea;--ln:#e6ebe8;--ln2:#f0f3f1;--tx:#18221d;--mu:#76807b;--dn:#c0392b;--am:#b7791f;background:#fff;border:1px solid var(--ln);border-radius:14px;padding:16px 18px;color:var(--tx);font-family:var(--font),system-ui,sans-serif;min-width:0}
 .ptv2 .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -356,13 +356,12 @@ export default function ProductTableV2({ m: model, rowsRef }) {
   // Balanced widths: Product stays a readable 170-236 px (ellipsis + full name on hover), every spare pixel goes to the number columns (never narrower than their base width)
   const catW = showCat ? CAT_W : 0
   const baseSum = cols.reduce((s, c) => s + c.w, 0)
-  // Product takes the spare width (up to PROD_MAX) so a name is cut only when it really does not fit. When the spare is less than PROD_WANT the number columns
-  // give up to 12% of their base width (never below 88%) instead of cutting the name.
+  // Product takes all the spare width (up to PROD_MAX), so a name is cut only when it really does not fit; the number columns keep their base width (never narrower)
   const spare = availW - catW - baseSum
-  const scale = availW > 0 ? (spare >= PROD_WANT ? Math.max(1, (availW - catW - Math.min(PROD_MAX, spare)) / baseSum) : Math.max(0.88, (availW - catW - PROD_WANT) / baseSum)) : 1
-  const prodW = availW > 0 ? Math.min(PROD_MAX, Math.max(PROD_MIN, Math.floor(availW - catW - baseSum * scale))) : PROD_MIN
+  const prodW = availW > 0 ? Math.min(PROD_MAX, Math.max(PROD_MIN, Math.floor(spare))) : PROD_MIN
+  const scale = availW > 0 ? Math.max(1, (availW - catW - prodW) / baseSum) : 1
   const colW = c => Math.floor(c.w * scale)
-  const tableMin = catW + PROD_MIN + Math.floor(baseSum * 0.88)
+  const tableMin = catW + PROD_MIN + baseSum
 
   return (
     <div className="ptv2" ref={setRoot} data-testid="product-table-v2">
