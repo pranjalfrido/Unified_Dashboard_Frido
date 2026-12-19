@@ -1,3 +1,19 @@
+# CN + E2 report (19 Dec)
+
+## Summary
+1. Offline credit notes: the premise was mostly wrong. Offline net already subtracted ex-GST credit notes on every current-period screen. Booking rule stays the credit-note date (CNs carry no original-invoice link).
+2. Fixed the real bug: previous-period Offline net was gross. `applyOfflinePrev` overrides `prevChMap.offline_sales` from the `prevOffline` rows already fetched (no new SQL). Offline vs previous on the 16 Dec cache, 1-15 Dec: -22.1% -> +1.0% (previous net 2,25,75,311 -> 1,74,17,884). Nov vs Oct: -56.8% -> -51.8%. Only visible once the API is deployed and caches refresh.
+3. One shared definition: `offlineNetFromTotals` (api/_bq.js) and `src/offlineNet.js`, used by chMap, Offline tab, Sales channelView and P&L Offline. Current-period numbers unchanged (tested).
+4. New "Credit notes" lines: Overview "Where gross revenue goes" (taken out of RTO & returns: 2.48 Cr / 10.5% -> 2.38 Cr / 10.1%, Credit notes 10.57 L / 0.4%), a new Sales > Offline card, and a clearer P&L Offline step. No phone card changed.
+5. "Credit Notes %" badge now compares the rate with the previous period and a rise is red (old tile, phone tile, new desktop card). On phone Sales > Offline the badge changes from red amount delta to green rate delta: the only intended phone change.
+6. NavAI: P&L bundle re-vendored, lib tools fixed (D2C excludes International, offline net ex-GST credit notes), knowledge files updated. No redeploy; canary after release to main (RELEASE_CHECKLIST step 7).
+7. E2 built: Net revenue and Net ROAS columns in the Ads Products/Categories tables (all tabs, Total row, CSV, sortable). Dry run 102,699,295 bytes (+19.0 MB per cache run, as approved). Cells show a dash until the hourly cache job reruns after merge; never gross.
+8. Net ROAS is plain text (net is already after returns); CRED and Flipkart/Myntra estimate rows show a dash.
+9. Checks: 698 tests pass, build ok, numbers differ only by the items above, phone/tablet identical except the Sales > Offline badge.
+10. For Suraj: after merge, rerun the ads cache job and the P&L/sales cache jobs, then verify Net columns fill and the Offline delta reads +1.0%. Still to check on your side: a Tally CN extract for Nov (feed treated as complete).
+
+---
+
 ## E2 Net revenue / Net ROAS (agent E2)
 
 Status: built, local commits, not pushed. The cache job was NOT run and no live query was run; only `bq --dry_run`.
