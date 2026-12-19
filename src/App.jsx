@@ -14885,12 +14885,9 @@ function MyntraTab({ data, rangeStart, rangeEnd }) {
   const nDays = totals.days || data.nDays || 1
   const rev = totals.rev || 0
   const gstCollected = mn.netCalc?.gstCollected || 0
-  const cancelRev = mn.netCalc?.cancelRev || 0
-  const cancelPct = rev > 0 ? cancelRev / rev * 100 : 0
   const nOrders = totals.orders || 0
   const qty = totals.units || 0
   const asp = qty ? rev / qty : 0
-  const mnReturnOrders = totals.returnOrders || 0
   // Returns %/Net Revenue — resolved per-component engine (confirmed 2026-10-22), same engine as
   // D2C/Amazon/Flipkart: mature days use real RTO+Return+CIR+Cancelled revenue, immature days
   // (last 15) substitute this SKU's own rolling 30-day-window rate per component. Replaces the
@@ -14899,6 +14896,11 @@ function MyntraTab({ data, rangeStart, rangeEnd }) {
   const mnResolvedGross = mnAgg.gross
   const mnReturnRev = mnAgg.totalReturnRev
   const mnReturnPct = mnResolvedGross > 0 ? (mnReturnRev / mnResolvedGross * 100) : 0
+  // Cancellation % uses the same resolved engine (and the same resolved gross) as Returns %, like
+  // Cred/Firstcry. Raw cancelled revenue ÷ headline gross understated it: Myntra cancellations keep
+  // landing after the order date and the headline gross includes estimated days with none booked.
+  const cancelRev = mnAgg.cancel
+  const cancelPct = mnResolvedGross > 0 ? (cancelRev / mnResolvedGross * 100) : 0
   const mnGstRatio = mnResolvedGross > 0 ? (mnResolvedGross - (totals.excRev || 0)) / mnResolvedGross : 0
   const netRev = Math.max(mnResolvedGross - mnReturnRev, 0) * (1 - mnGstRatio)
 
@@ -15028,7 +15030,7 @@ function MyntraTab({ data, rangeStart, rangeEnd }) {
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(nOrders ? rev / nOrders : 0).toLocaleString('en-IN')}` },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}` },
       activeProducts: { label: 'Active products', def: 'Product types sold.', value: fmtN(totals.skus) },
-      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(mnReturnRev)} returned · ${fmtN(mnReturnOrders)} orders.`, value: `${mnReturnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', mnReturnPct) },
+      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(mnReturnRev)} cancelled + returned (recent days estimated from each SKU's last 30 settled days).`, value: `${mnReturnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', mnReturnPct) },
       cancelPct: { label: 'Cancellation %', tileLabel: 'Cancel %', def: `${fmt(cancelRev)} cancelled revenue.`, value: `${cancelPct.toFixed(1)}%`, lowerIsBetter: true },
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: mnSkuMatrixResolved, subCatPrevMap: mnSubCatPrevMap, skuPrevMap: mn.skuPrevMap || {}, simpleReturns: true, netScale: mnMatrixNetScale, drrDays: daysInRange(rangeStart, rangeEnd) })
@@ -15075,7 +15077,7 @@ function MyntraTab({ data, rangeStart, rangeEnd }) {
             { label: 'AOV', value: `₹${Math.round(nOrders ? rev / nOrders : 0).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ orders', badge: chgBadge(nOrders ? rev / nOrders : 0, mn.prevOrders > 0 ? prevRev / mn.prevOrders : 0) },
             { label: 'ASP', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ units', badge: chgBadge(asp, mn.prevUnits > 0 ? prevRev / mn.prevUnits : 0) },
             { label: 'Active Products', value: fmtN(totals.skus), sub: 'Product types sold' },
-            { label: 'Returns %', value: `${mnReturnPct.toFixed(1)}%`, sub: `${fmt(mnReturnRev)} ret · ${fmtN(mnReturnOrders)} orders`, accent: mnReturnPct > 15 ? '#7A1A1A' : undefined },
+            { label: 'Returns %', value: `${mnReturnPct.toFixed(1)}%`, sub: `${fmt(mnReturnRev)} ret + cancelled (incl. est.)`, accent: mnReturnPct > 15 ? '#7A1A1A' : undefined },
             { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, sub: `${fmt(cancelRev)} rev`, accent: cancelPct > 10 ? '#7A1A1A' : undefined },
           ].map(k => (
             <div key={k.label} className="kpi-card" style={{ padding: '10px 13px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
