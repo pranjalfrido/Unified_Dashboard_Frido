@@ -121,7 +121,7 @@ function AllFeedback() {
           {error && <div className="fb-err">{error}</div>}
           <div className="fbx-list" role="list">
             {!loaded && <div className="fbx-muted">Loading…</div>}
-            {loaded && !data.items.length && <div className="fbx-empty">Nothing here{Object.values(filters).some(Boolean) ? ' for these filters' : ' yet'}.</div>}
+            {loaded && !error && !data.items.length && <div className="fbx-empty">Nothing here{Object.values(filters).some(Boolean) ? ' for these filters' : ' yet'}.</div>}
             {data.items.map(i => (
               <button key={i.id} type="button" role="listitem" className={`fbx-row${sel === i.id ? ' on' : ''}${i.status === 'new' ? ' isnew' : ''}`} onClick={() => setSel(i.id)} data-testid="fbx-row">
                 <span className={`fbx-ic t-${i.type}`}><TypeIcon type={i.type} /></span>

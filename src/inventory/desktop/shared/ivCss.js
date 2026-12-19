@@ -137,7 +137,7 @@ export const IV_CSS = `
 .iv-chev{display:inline-block;width:14px;color:#8a948f;transition:transform .15s}.iv-chev.open{transform:rotate(90deg)}
 .iv-wlist{min-width:0;display:flex;flex-direction:column}
 .iv-wl-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;font-size:13px}
-.iv-wl-f{display:flex;justify-content:space-between;margin-top:8px}
+.iv-wl-f{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
 .iv-link[disabled]{opacity:.4;cursor:default}
 .iv-pvt{max-width:100%}
 .iv-pills{display:flex;gap:8px;flex:0 0 auto;min-width:auto;overflow:visible}

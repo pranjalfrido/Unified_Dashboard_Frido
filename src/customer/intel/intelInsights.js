@@ -49,7 +49,7 @@ export function overviewInsights(ctx) {
   // 3. channel concentration
   if (k.totalSpend > 0 && k.metaSpend / k.totalSpend * 100 >= O.spendConcentrationPct) {
     const gc = p.googleSpend > 0 ? chg(k.googleSpend, p.googleSpend) : null
-    out.push(line('conc', 'watch', `Spend is almost all Meta: ${B(fmt(k.metaSpend))} of ${B(fmt(k.totalSpend))}.${gc != null ? ` Google ${up(gc, 'rose', 'fell')} ${P1(gc)}.` : ''}`, 'conc'))
+    out.push(line('conc', 'watch', `Spend is almost all Meta: ${B((k.metaSpend / k.totalSpend * 100).toFixed(1) + '%')} of ${B(fmt(k.totalSpend))}.${gc != null ? ` Google ${up(gc, 'rose', 'fell')} ${P1(gc)}.` : ''}`, 'conc'))
   }
   // 4. LTV:CAC on revenue vs on margin
   const lm = ltvCacOnMargin(k)

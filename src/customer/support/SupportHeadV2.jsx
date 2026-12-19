@@ -73,7 +73,7 @@ export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, tren
     mk('Resolution rate (FCR)', col(p => fcr(A(p))), pctF, 'up', { sub: `${int(Math.max(0, (inter || 0) - (tasks || 0)))} with no task`, info: 'First contact resolution: 100% − MCR (MCR = child tickets ÷ parent + blank tickets). Higher is better.' }),
     { label: 'Pending beyond SLA', value: pending ? pending.valueText : '—', chip: null, sub: pending ? pending.line.split(' · ')[0] : '', info: 'Parent + child tickets still open after more than 8 days (as of now, whatever dates are chosen). Same figure as the watchlist, which also names the group holding most of them.' },
     mk('Escalation rate', col(p => div(A(p)?.escalations, A(p)?.interactions)), pctF, 'down', { sub: `${int(A(latest)?.escalations)} of ${int(inter)}`, info: 'Tickets in the Escalations or CXO-Escalations groups ÷ interactions. Lower is better.' }),
-    mk('Calls answered', col(p => div(p.calls?.unique_answered, p.calls?.unique_calls)), pctF, 'up', { sub: latest.calls ? `of ${int(latest.calls.unique_calls)} callers` : 'no calls', info: 'Unique callers with at least one answered call (Ozonetel inbound line).' }),
+    mk('Callers answered', col(p => div(p.calls?.unique_answered, p.calls?.unique_calls)), pctF, 'up', { sub: latest.calls ? `of ${int(latest.calls.unique_calls)} callers` : 'no calls', info: 'Unique callers with at least one answered call (Ozonetel inbound line). The call funnel below counts calls, not callers, so its answer rate can differ.' }),
   ]
   // channel split of the four named channels
   const four = MAIN.map(ch => ({ ch, v: latest.t(ch)?.interactions || 0 })).filter(x => x.v > 0)

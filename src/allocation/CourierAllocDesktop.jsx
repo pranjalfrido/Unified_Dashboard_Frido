@@ -171,7 +171,7 @@ export default function CourierAllocDesktop({ onStatus }) {
       if (f && !d[`a:${acct}`]) loadAlloc(`accounts/${f}.json`).then(v => setD(p => ({ ...p, [`a:${acct}`]: v }))).catch(e => setErr(e.message))
       get('cost', 'cost.json')
     }
-  }, [tab, acct, dir, d.meta, d.ov, get, d])
+  }, [tab, acct, dir, d.meta, d.ov, get, d, tick])   // tick: "Try again" re-requests a tab file that failed (it used to re-run only the first load)
 
   // header status line
   const meta = d.meta

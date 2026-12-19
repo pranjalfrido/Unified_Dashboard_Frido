@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, Seg, Tile, Group, SplitBox, Stands, ExportMenu, Chips, Info, QuickPills } from '../shared/ivKit.jsx'
 import { TabControls } from '../frame/InventoryFrameV2.jsx'
 import FilterDrawer from '../../../shell/FilterDrawer.jsx'
+import ExportButton from '../../../shell/ExportButton.jsx'
 import { chipsFor } from '../../../shell/filterKit.js'
 import { IV_STATUS, IV_STATUS_ORDER, statusColor, allocClass, fmtInt, fmtUnitsShort, fmtIstTime } from '../shared/ivFormat.js'
 import { healthLines, STOCKED } from './healthInsights.js'
@@ -270,7 +271,7 @@ function DetailCard({ m }) {
 }
 
 // ── Website vs warehouse ──────────────────────────────────────────────────────────────────────────────────────────────
-function WebsiteVsWarehouse({ skus, exportCsv }) {
+function WebsiteVsWarehouse({ skus }) {
   const [all1, setAll1] = useState(false)
   const [all2, setAll2] = useState(false)
   const liveBad = useMemo(() => skus.filter(s => s.websiteStatus === 'Live' && BAD.has(s.stockStatus)).sort((a, b) => (b.avgSale || 0) - (a.avgSale || 0)), [skus])
@@ -289,7 +290,7 @@ function WebsiteVsWarehouse({ skus, exportCsv }) {
       </table>
       <div className="iv-wl-f">
         {rows.length > 5 ? <button type="button" className="iv-link" onClick={() => setAll(a => !a)}>{all ? 'Show top 5' : `View all ${fmtInt(rows.length)}`}</button> : <span />}
-        <button type="button" className="iv-link" disabled={!rows.length} onClick={() => exportCsv(file, cols, rows)}>Export CSV</button>
+        <ExportButton disabled={!rows.length} fileName={file} sheet={title} get={() => ({ headers: cols.map(c => c.label), rows: rows.map(r => cols.map(c => (c.get ? c.get(r) : r[c.key]))) })} />
       </div>
     </div>
   )
@@ -386,7 +387,7 @@ export default function HealthDesktopV2({ m }) {
         {!showDetailOnly && <WarehouseCards locations={whLocations} filters={filters} />}
         {!showDetailOnly && <Stands lines={lines} sub={snap ? `Snapshot ${snap}` : undefined} onLink={openOos} />}
 
-        {!showDetailOnly && <WebsiteVsWarehouse skus={webSkus} exportCsv={m.exportCsv} />}
+        {!showDetailOnly && <WebsiteVsWarehouse skus={webSkus} />}
 
         <DetailCard m={m} />
 
