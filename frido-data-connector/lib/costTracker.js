@@ -4,6 +4,7 @@ import { sendAlertEmail } from './mailer.js';
 const PRICING = {
   'claude-sonnet-4-6': { input: 3,  output: 15 },
   'claude-opus-4-7':   { input: 15, output: 75 },
+  'claude-haiku-5-5':  { input: 0.1, output: 0.5 }, // fast-lane router (NAVAI_ROUTER=haiku) only
 };
 
 const MONTHLY_LIMIT_USD  = 300;

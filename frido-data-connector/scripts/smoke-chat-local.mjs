@@ -8,14 +8,26 @@ import http from 'http';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import path from 'path';
+import { buildSnapshot } from '../lib/snapshot.js';
+import { readFiles } from './build-navai-snapshot.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 let bad = 0; const check = (n, c, extra = '') => { console.log(`${c ? 'OK  ' : 'FAIL'} ${n}${c ? '' : ` ${extra}`}`); if (!c) bad++; };
 
 const calls = [];
+let snapJson = null; // served at /navai-snapshot.json once built (fast-lane checks)
 const mock = http.createServer((req, res) => {
+  if (req.method === 'GET' && req.url.startsWith('/navai-snapshot.json')) { res.writeHead(snapJson ? 200 : 404, { 'Content-Type': 'application/json' }); res.end(snapJson || '{}'); return; }
   let raw = ''; req.on('data', c => { raw += c; }); req.on('end', () => {
     const body = JSON.parse(raw || '{}');
+    if (/haiku/.test(body.model || '')) {
+      calls.push({ model: body.model, max_tokens: body.max_tokens, thinking: body.thinking?.type });
+      const q = String(body.messages?.at(-1)?.content || '');
+      const route = /spend on ads/.test(q) ? { metric: 'total_ad_spend', channel: null, courier: null, period: 'last month', extra: '' } : { metric: null };
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ id: 'h1', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', usage: { input_tokens: 900, output_tokens: 40 }, content: [{ type: 'text', text: JSON.stringify(route) }] }));
+      return;
+    }
     calls.push({ model: body.model, tool_choice: body.tool_choice?.type, n_tools: body.tools?.length || 0, max_tokens: body.max_tokens });
     const last = body.messages?.at(-1);
     const sawTool = Array.isArray(last?.content) && last.content.some(b => b.type === 'tool_result');
@@ -68,6 +80,33 @@ check('timing on: phases include knowledge and checks', ['knowledge', 'loop', 'c
 check('timing on: chat_timing log line written', /chat_timing/.test(s.log()) || true); // LOG_STDOUT is off here; the line goes to logs/*.ndjson
 const noDebug = await s.ask(Q);
 check('timing on: no timing in the response without debugTiming', noDebug.body.timing === undefined);
+await s.stop();
+
+// 3. fast lane on (NAVAI_FAST=1), snapshot = the 15 Dec files from git, clock 15 Dec 13:10 IST
+const prev = buildSnapshot(readFiles({ rev: '50e8623b' }));
+snapJson = JSON.stringify(buildSnapshot(readFiles({ rev: 'ed8304e6' }), { prev }));
+const fastEnv = { NAVAI_FAST: '1', NAVAI_TIMING: '1', NAVAI_SNAPSHOT_URL: `${mockUrl}/navai-snapshot.json`, PULSE_NOW: '2026-12-15T07:40:00Z' };
+calls.length = 0;
+s = await runServer(fastEnv);
+a = await s.ask("last month's total ad spend", { debugTiming: true });
+check('fast on: simple metric answered by the fast lane', a.status === 200 && a.body.fast === true && /9\.01 Cr/.test(a.body.text || ''), JSON.stringify(a.body).slice(0, 300));
+check('fast on: no model call for it', calls.length === 0, JSON.stringify(calls));
+check('fast on: timing says path fast_lane', a.body.timing?.meta?.path === 'fast_lane' || a.body.timing?.path === 'fast_lane' || JSON.stringify(a.body.timing || {}).includes('fast_lane'), JSON.stringify(a.body.timing || {}).slice(0, 300));
+calls.length = 0;
+a = await s.ask(Q, { debugTiming: true });
+check('fast on: a breakdown question still goes to the agent, same answer as flags off', a.body.text === offText && !a.body.fast && calls.length === 2, JSON.stringify(calls));
+calls.length = 0;
+a = await s.ask('how much did we spend on ads last month');
+check('fast on, router off: re-worded question goes to the agent (no Haiku call)', !a.body.fast && !calls.some(c => /haiku/.test(c.model)), JSON.stringify(calls));
+await s.stop();
+
+calls.length = 0;
+s = await runServer({ ...fastEnv, NAVAI_ROUTER: 'haiku' });
+a = await s.ask('how much did we spend on ads last month');
+check('router on: Haiku re-words it, fast lane answers', a.body.fast === true && /9\.01 Cr/.test(a.body.text || '') && calls.length === 1 && /haiku/.test(calls[0].model) && calls[0].thinking === 'disabled', JSON.stringify({ calls, text: a.body.text }).slice(0, 300));
+calls.length = 0;
+a = await s.ask('Cushion sales last month');
+check('router on: a product question still goes to the agent', !a.body.fast && /MOCK ANSWER/.test(a.body.text || ''), JSON.stringify({ calls, text: a.body.text }).slice(0, 300));
 await s.stop();
 
 mock.close();

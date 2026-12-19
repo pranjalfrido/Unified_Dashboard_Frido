@@ -42,12 +42,26 @@ const P = [
   ['asp', String.raw`asp|average selling price(?: per unit)?`],
   ['orders', String.raw`orders|order count|number of orders`],
   ['units', String.raw`units(?: sold)?`],
+  ['new_customers_d2c', String.raw`new customers|new customer count`],
   ['doi', String.raw`doi|days of inventory(?: do we have)?|days of stock`],
   ['critical_low_skus', String.raw`skus are critically low|critically low skus|critical (?:and |& )?low skus`],
   ['dead_stock_units', String.raw`dead stock`],
 ].map(([id, src]) => [id, new RegExp(`(?<![\\w-])(?:${src})(?![\\w])`)]);
 
-const DOMAIN = id => (/_d2c$/.test(id) ? 'd2c' : ['doi', 'critical_low_skus', 'dead_stock_units'].includes(id) ? 'inventory'
+// One phrase per metric that the parser maps back to it (used by the Haiku router; test-fast-lane checks each).
+export const CANON = {
+  z_rto_share_of_rto: 'zero-attempt rto share of rto', z_rto_pct: 'z-rto', ndr_resolved_pct: 'ndr resolved %', ndr_pct: 'ndr %',
+  fasr_pct: 'fasr', rasr_pct: 'rasr', multi_att_del_pct: 'multi-attempt delivered %', edd_breach_pct: 'edd breach %',
+  rto_tat_days: 'rto tat', intransit_buckets: 'in-transit tat buckets', s2d_days: 's2d', o2d_days: 'o2d',
+  processing_days: 'processing tat', pickup_days: 'pickup tat', rto_value_pct_d2c: 'rto % by value', rto_pct: 'rto %',
+  delivered_pct: 'delivery %', cancel_pct: 'cancel %', cir_value: 'cir value', cir_pct_d2c: 'cir %', return_pct_d2c: 'return %',
+  ltv_cac_d2c: 'ltv to cac', roas_d2c: 'roas', cac_d2c: 'cac', repeat_revenue_pct_d2c: 'repeat revenue %', repeat_rate_d2c: 'repeat rate',
+  new_customers_d2c: 'new customers', total_ad_spend: 'total ad spend', net_revenue: 'net revenue', gross_revenue_ex_gst: 'gross revenue ex gst',
+  gross_revenue: 'gross revenue', aov: 'aov', asp: 'asp', orders: 'orders', units: 'units', doi: 'doi',
+  critical_low_skus: 'critical and low skus', dead_stock_units: 'dead stock',
+};
+
+export const metricDomain = id => (/_d2c$/.test(id) ? 'd2c' : ['doi', 'critical_low_skus', 'dead_stock_units'].includes(id) ? 'inventory'
   : ['shipments', 'delivered_pct', 'rto_pct', 'fasr_pct', 'rasr_pct', 'z_rto_pct', 'z_rto_share_of_rto', 'ndr_pct', 'ndr_resolved_pct', 'cancel_pct', 'edd_breach_pct', 'multi_att_del_pct', 's2d_days', 'o2d_days', 'processing_days', 'pickup_days', 'rto_tat_days', 'intransit_buckets'].includes(id) ? 'logistics' : 'sales');
 
 const CHANNEL_WORDS = [['d2c', /\bd2c\b|\bwebsite\b|\bshopify\b/], ['amazon', /\bamazon\b/], ['flipkart', /\bflipkart\b/], ['myntra', /\bmyntra\b/], ['blinkit', /\bblinkit\b/], ['zepto', /\bzepto\b/], ['instamart', /\binstamart\b/], ['ebo', /\bebo\b|\bexperience stores?\b/], ['cred', /\bcred\b/], ['firstcry', /\bfirstcry\b/], ['offline', /\boffline\b/], ['international', /\binternational\b/]];
@@ -78,7 +92,7 @@ export function parseQuestion(text, now) {
   if (!hits.length) return { decline: 'no known metric' };
   if (hits.length > 1) return { decline: `more than one metric (${hits.join(', ')})` };
   const metric = hits[0];
-  const domain = DOMAIN(metric);
+  const domain = metricDomain(metric);
   // scope
   let scope = domain === 'logistics' ? 'forward' : domain === 'd2c' ? 'd2c' : domain === 'inventory' ? 'company' : 'all';
   const chans = CHANNEL_WORDS.filter(([, re]) => re.test(rest));
@@ -132,8 +146,8 @@ const istTime = iso => {
 };
 function scopeLabel(metric, scope, entry) {
   if (scope.startsWith('courier:')) return `${entry.courier || scope.slice(8)}, forward shipments`;
-  if (DOMAIN(metric) === 'logistics') return 'forward shipments, all couriers';
-  if (DOMAIN(metric) === 'inventory') return 'company-wide, 7-day avg sale';
+  if (metricDomain(metric) === 'logistics') return 'forward shipments, all couriers';
+  if (metricDomain(metric) === 'inventory') return 'company-wide, 7-day avg sale';
   return CHANNEL_LABEL[scope] || scope;
 }
 

@@ -38,6 +38,8 @@ import { fetchEndpoint } from './lib/dashboardApi.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
 import { getBQ, guardSql } from './lib/bigquery.js';
 import { startTiming } from './lib/timing.js';
+import { tryFastLane } from './lib/fastPath.js';
+import { HAIKU } from './lib/router.js';
 import { runInventoryOpportunity, defaultSettings, mergeSettings, flowMessageFromChat, parseHidden, settingsFromChat, planText, resultText, buildWorkbook, SALES_SQL } from './lib/inventoryOpportunity.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -511,6 +513,22 @@ const httpServer = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ text: denial, sql: null, model: null, tableKeys: [], monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) }));
       return;
+    }
+    // Fast lane (NAVAI_FAST=1 only; lib/fastPath.js): a single simple metric question answered from the hourly snapshot,
+    // no model call. Anything it is unsure of returns null / declined and goes on to the agent below unchanged.
+    if (!flow) {
+      const fast = await tryFastLane({ text: lastUserMsg, user, attachments: lastAttached, anthropic, T });
+      const ru = fast?.routed?.usage;
+      if (ru) await trackUsage({ model: HAIKU, inputTokens: ru.input_tokens || 0, outputTokens: ru.output_tokens || 0, user }).catch(() => {});
+      if (fast?.text) {
+        const fastTiming = T.finish({ path: 'fast_lane', metric: fast.meta.metric, key: fast.meta.key });
+        log({ user: user.email, role: user.role, target: 'chat_fast_lane', allowed: true, metric: fast.meta.metric, key: fast.meta.key, source: fast.meta.source, as_of: fast.meta.asOf, routed: !!fast.meta.routed?.ok });
+        if (fastTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...fastTiming });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ text: fast.text, sql: null, model: fast.meta.routed?.ok ? HAIKU : null, tableKeys: [], fast: true, ...(fastTiming && body?.debugTiming === true ? { timing: fastTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) }));
+        return;
+      }
+      if (fast?.declined) log({ user: user.email, role: user.role, target: 'chat_fast_lane_declined', allowed: true, reason: String(fast.declined).slice(0, 160), routed: fast.routed ? { ok: fast.routed.ok, reason: fast.routed.reason, canonical: fast.routed.canonical, ms: fast.routed.ms } : null });
     }
     const choice = chooseModel(lastUserMsg, lastAttached);
     const model = choice.model;

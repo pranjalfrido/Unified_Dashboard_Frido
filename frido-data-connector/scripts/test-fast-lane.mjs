@@ -7,7 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSnapshot } from '../lib/snapshot.js';
-import { fastAnswer, parseQuestion } from '../lib/fastLane.js';
+import { fastAnswer, parseQuestion, CANON } from '../lib/fastLane.js';
+import { canonicalFromRoute } from '../lib/router.js';
+import { tryFastLane, _setSnapshotForTest } from '../lib/fastPath.js';
 import { readFiles } from './build-navai-snapshot.mjs';
 import { parseGrade, grade, headline } from './grade-test-set.mjs';
 
@@ -47,6 +49,17 @@ const MUST_PARSE = [
 ];
 for (const [q, metric, scope] of MUST_PARSE) { const p = parseQuestion(q, NOW); check(`parses: "${q}"`, p.metric === metric && p.scope === scope, JSON.stringify(p)); }
 
+// 1b. Every canonical phrase (used by the Haiku router) parses back to its own metric.
+for (const [id, phrase] of Object.entries(CANON)) {
+  const q = ['doi', 'critical_low_skus', 'dead_stock_units'].includes(id) ? phrase : `${phrase} last month`;
+  const p = parseQuestion(q, NOW); check(`canonical "${q}" → ${id}`, p.metric === id, JSON.stringify(p));
+}
+// 1c. Router output → canonical question: anything extra, no period, or an unknown metric is refused.
+check('router: plain mapping', canonicalFromRoute({ metric: 'fasr_pct', courier: 'bluedart', period: 'last month', extra: '' }).canonical === 'bluedart fasr last month');
+check('router: extra words refuse', !canonicalFromRoute({ metric: 'gross_revenue', period: 'last month', extra: 'cushion' }).ok);
+check('router: no period refuses', !canonicalFromRoute({ metric: 'gross_revenue', period: null, extra: '' }).ok);
+check('router: unknown metric refuses', !canonicalFromRoute({ metric: 'cm1', period: 'last month' }).ok);
+
 // 2. Test set.
 const t0 = Date.now();
 const prev = buildSnapshot(readFiles({ rev: '50e8623b' }));
@@ -72,6 +85,25 @@ for (const r of rows) {
     else res.oDeclined++;
   }
 }
+// 3. Server glue: off unless NAVAI_FAST=1; page access respected.
+_setSnapshotForTest(snap);
+delete process.env.NAVAI_FAST;
+check('flag off: tryFastLane does nothing', (await tryFastLane({ text: "last month's total ad spend", user: { access: { isAdmin: true, tabs: [] } }, now: NOW })) === null);
+process.env.NAVAI_FAST = '1';
+const admin = { access: { isAdmin: true, tabs: [] } };
+const ok1 = await tryFastLane({ text: "last month's total ad spend", user: admin, now: NOW });
+check('flag on: admin gets the fast answer', !!ok1?.text && /9\.01 Cr/.test(ok1.text), JSON.stringify(ok1)?.slice(0, 200));
+const noAds = await tryFastLane({ text: "last month's total ad spend", user: { access: { isAdmin: false, tabs: ['logistics'] } }, now: NOW });
+check('flag on: a user without Ads access is not answered (agent refuses properly)', !noAds?.text && noAds?.declined === 'no page access', JSON.stringify(noAds));
+const logi = await tryFastLane({ text: 'RTO % this month', user: { access: { isAdmin: false, tabs: ['logistics'] } }, now: NOW });
+check('flag on: logistics user gets logistics answer', !!logi?.text, JSON.stringify(logi));
+const att = await tryFastLane({ text: 'RTO % this month', user: admin, attachments: [{ name: 'x.xlsx' }], now: NOW });
+check('flag on: questions with a file go to the agent', att === null);
+const stale = await tryFastLane({ text: 'RTO % this month', user: admin, now: new Date('2026-12-15T15:00:00Z') });
+check('flag on: a snapshot older than 6 h is not served for MTD', !stale?.text && /stale/.test(stale?.declined || ''), JSON.stringify(stale));
+delete process.env.NAVAI_FAST;
+_setSnapshotForTest(null);
+
 times.sort((x, y) => x - y);
 console.log(`snapshot: ${snap.count} entries (${snap.carried} carried), built in ${buildMs} ms`);
 console.log(`graded rows (grade=): ${res.graded} · answered by the fast lane ${res.gAnswered} · correct ${res.gPass} · wrong ${res.gWrong.length} · declined ${res.gDeclined.length}`);
