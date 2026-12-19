@@ -14,6 +14,46 @@
 
 ---
 
+## Phase 2 + 3 summary (audit, fixes, final check)
+1. Audit of every desktop page at 1366 (DPR 1 and 1.5 for P2-B): 42 findings in `docs/responsive/AUDIT_FINDINGS.md` (P2-A Overview/Sales/P&L/Ads 15, P2-B Inventory/Logistics/Customer/workspace 18, P2-C coverage + exports 9). By severity: 10 major, 16 minor, 13 cosmetic, 2 info, 1 n/a. By status: 16 fixed, 13 waiting for OK, 10 won't fix (with reason), 2 open (developer-only console warning), 1 n/a (local test setup).
+2. Biggest number bugs fixed: D2C Sub-channels table Return % and Net now equal the sub-tab tiles (MyFrido 13.0% -> 20.3%, Mobility 14.7% -> 17.4%; net 12.40 -> 11.68 Cr, 1.17 -> 0.81 Cr; table total net 13.56 -> 12.49 Cr); Logistics FASR % / RASR % tile change is now the change of the rate (forward FASR ▼6.3% -> ▲4.6%, RASR ▼8.3% -> ▲2.3%; reverse FASR ▼2.8% -> ▲1.8%, RASR ▼53.3% -> ▼51.1%, desktop only).
+3. Export bugs found by opening 19 files and comparing with the screen: "Show all N" tables exported only the visible rows (Return analysis By product 8 of 233, Where to act first 9 of 199); Sales Offline Category mix exported an empty file; Inventory "Stock and sale by location" had no warehouse names in the header; decimals in Ads Orders and P&L Net Units. All fixed in the shared export code (desktop only).
+4. Wording: Support tile "Calls answered" -> "Callers answered" (the funnel counts calls: 95.8% vs 93.6%); Offline credit notes tile says "(ex GST)", the card row "(incl. GST)" (₹9.99 L vs ₹11.50 L, same 4.3% of gross); Customer insight "99.8% of ₹2.87 Cr" instead of two identical figures.
+5. Other fixes: Courier allocation "Try again" now retries a failed tab file; Inbox error no longer also says "Nothing here yet"; Health "Live on the website" cards use the shared Export button; Product cost trend points have hover titles.
+6. Double loads (P2A-10/11) are not real: a fresh load makes one call each; repeats were the walk revisiting tabs and the built-in cogs-monthly retry after the local shim's 404.
+7. Controls confirmed to change the data (reload per control): Return analysis (23), Product cost Domestic (52), Courier allocation (tabs, Forward/Reverse, COD/Prepaid, severity chips, account view).
+8. Final check since dbcb2147: phone/tablet 390/360/768, flag off and on, 29 page ids plus Offline, P&L Amazon and Ads D2C: 126 captures compared, 122 identical, 4 differ by 897-1,414 px (a header/row band); re-captured alone, base-vs-after is 24/24 identical while base-vs-base shows the same band, so it is per-run noise. No intended phone/tablet change (all changed files are desktop-only).
+9. npm test 715/715, build OK, ESLint clean on all 15 files touched since dbcb2147 (no errors, no warnings). Hover test on touched pages: 18 charts, 0 unequal card heights, 0 tooltips outside the window.
+10. Not covered: Logistics Cost drill-throughs and OOS loss numbers (cached server has no answer for those routes), NavAI (needs the connector), 1920 (skipped on purpose), exports other than the 19 compared. NavAI knowledge files updated (docs only, entries 60-62 in PULSE_METRICS, ENDPOINT_MAP note, test questions 158-160); NavAI needs a canary redeploy by Suraj.
+
+### Audit findings by status (mirror of AUDIT_FINDINGS.md)
+- Fixed (16): P2A-01, P2A-05, P2A-14 (P&L Amazon was a test false negative; Product cost points got titles), P2B-01 (desktop), P2B-02, P2B-03, P2B-05, P2B-09, P2B-12 (error text; title rename waits), P2B-18 (docs), P2C-01, P2C-02, P2C-03, P2C-04, P2C-05, P2C-06.
+- Waiting for OK (13): P2A-02, P2A-03, P2A-04, P2A-06, P2A-07, P2A-08, P2B-04, P2B-06, P2B-07, P2B-08, P2B-10, P2B-14, P2C-07 (plus the phone half of P2B-01 and the Inbox title of P2B-12).
+- Won't fix (10): P2A-09 (Rs 1-3 rounding), P2A-10 and P2A-11 (not reproducible, see 6), P2A-13 (by design), P2A-15 (test environment), P2B-11, P2B-13, P2B-15, P2C-08, P2C-09.
+- Open, developer only (2): P2B-16 and P2A-12 (the "stream" externalized console warning). n/a: P2B-17.
+
+### Decisions made while Suraj was away
+- P2B-01: tile change = relative change of the rate, identical to the sentence on the same page (the lead asked for "points"; the sentence uses relative %, so the tile matches the sentence). Phone keeps its documented count-based delta (waiting for OK).
+- Auto export of a collapsed table presses "Show all N", reads, and restores it; the export button of cards that already have a "↓ CSV" stays too (both now give all rows).
+- Multi-row table headers merge group and column in every export ("PNQ Stock Sale").
+- P2A-10/11 closed as not reproducible instead of adding a request cache (no code change needed; avoids touching the phone hook).
+- No change on Courier allocation banner (P2B-04), Myntra/Instamart ad spend, P2A-02/03/04, P2B-06/07/08: they need a definition or SQL.
+
+### Waiting for Suraj's OK (each with its draft; full text in AUDIT_FINDINGS.md)
+- P2A-02 D2C net: headline 12.80 Cr vs table total 12.49 Cr (gap 0.31 Cr = Mobility manager override). Draft: headline = sum of the sub-channel nets, or add a reconciling row.
+- P2A-03 EBO Stores table Return % 4.3% / net 1.92 Cr vs tile 6.9% / 1.87 Cr. Draft: Unmapped/Other row uses the channel resolved rate; column labelled "Booked return %".
+- P2A-04 Amazon Vendor Central: "Not available" return tile vs account table 18.9/25.9/2.4/9.6%, tile net 3.29 Cr vs account table 4.78 Cr. Draft: account-weighted ~21.5% with ⓘ, label the table "Ordered ex GST", hide SC-only tiles.
+- P2A-06 Vendor Central all-zero Detail rows. Draft: hide them, ⓘ on negative net.
+- P2A-07 / P2A-08 Ads vs P&L: ₹5.07 Cr vs ₹4.99 Cr = Myntra ₹8.23 L; Instamart ₹79,664 vs ₹79,219 (cache build times). Draft: sub-line "excl. Myntra ₹8.2 L", compare cache timestamps on live.
+- P2B-04 Courier allocation banner page-wide. Draft: per-card error state in 5 views.
+- P2B-06 Warehouse DOI vs avg sale; P2B-07 Allocation % on Health vs Sales & allocation use different windows; P2B-08 Momentum +162% from one day. Drafts: ⓘ texts with the basis; Momentum as 3-day vs 3-day.
+- P2B-10 win-back wording; P2B-12 Inbox title; P2B-14 Documents icons; P2C-07 export column "Credit Notes (incl. GST)".
+- P2B-01 phone: same rate-change rule on `PerfMobile.jsx`.
+- P2B-18 / NavAI: canary redeploy of the connector (Suraj).
+- Per-sub-channel SQL drafts (previous period for D2C sub-tabs, geo and return-reason split): see "SQL drafts (not built)" in the Agent A section below. Universal rule application lists (Export, strips, focus ring, KPI rows): Agent S2 and Agent S1 sections below.
+
+---
+
 
 ## Agent S2 (detail tables, Export, no status strips)
 
