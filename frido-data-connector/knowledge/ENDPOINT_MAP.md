@@ -29,7 +29,7 @@ Filters (request body / SQL): `start`,`end` (shipment CREATED date), `shipmentTy
 | RTO reasons / ageing | `rtoReasons.*`, `rtoAgeing.*` (`0_1`,`2_4`,`5_7`,`8_10`,`10plus` days) | |
 | Failed-delivery reasons | `failedDeliveryReasons.*` | |
 
-Browser-computed here: Delivery %, RTO %, Z-RTO %, FASR (`delivered_1attempt` ÷ `total_ofd_attempts`), EDD breach % (table), NDR %, TAT-bucket shares, "SLA breach" card (`sla_breach` ÷ total — different denominator from the table).
+Browser-computed here: Delivery %, RTO %, Z-RTO %, FASR (`delivered_1attempt` ÷ `total_ofd_attempts`), EDD breach % (table), NDR %, TAT-bucket shares, "SLA breach" card (`sla_breach` ÷ total — different denominator from the table). Logistics Performance (desktop): the FASR % and RASR % tile changes are the change of the rate, not of the delivery count (Round 4, 19 Dec 2026).
 
 ## Group 2 — Logistics → Cost
 
