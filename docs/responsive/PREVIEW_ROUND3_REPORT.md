@@ -156,3 +156,39 @@ Pills: P&L Product table pills and SKU explorer pills (done). Scroll padding / c
 
 ### Shared needs
 - None.
+
+## Agent T3 (Ads + Inventory: E1-E4, F1-F2)
+
+Commits (local): 5cfc427b (E1, E2 draft), 855e232b (inventory name columns). Branch revamp/desktop, nothing pushed.
+
+| Item | Status |
+|---|---|
+| E1 vs-prev cells | Done |
+| E2 Net revenue / Net ROAS | Not built (data not loaded), SQL draft written |
+| E3 Last 6 months theme | Verified on Overall + 8 channel tabs (#1f5a3d / #5e9a78 present) |
+| E4 pills | Verified: pill rows present on Overall, D2C, Amazon, Flipkart, Myntra, Blinkit, Zepto, Instamart (CRED has no tables) |
+| F1 Inventory status pills | Verified at 1280 (Health detail, status dot inside pill; cost detail pills by G) |
+| F2 Names | Done for Inventory OOS SKU detail, Health detail, Inward tables; see notes |
+
+### E1
+Root cause of the "big gap": the shared `Delta` renders class `dl`, and the Ads CSS already uses `.av2 .dl` as a flex row with 22 px gap, so arrow and number were separate flex items. New local `VsPill` (`AdsTablesV2.jsx`, CSS `.vp`): one rounded pill "▲ 16.9%", right aligned. Green = better, red = worse (revenue, ROAS: higher is better). Spend change is neutral grey (also the Channels table `Chg`). ROAS cell is one line "5.87x · BE 3.70x"; ROAS is red only when below break-even (the amber/green colours are gone; footnote updated). Applied on: Products table (Spend vs prev, ROAS vs prev), Campaigns table (vs prev, Product ROAS, total row), Channels/Platforms table revenue vs prev and spend change, on Overall and every channel tab. Products table column widths re-balanced (padding 7 px, number columns width 1 percent, Flags 72) so the Product name column is as wide as before (217 px at 1280, was about 215).
+Not changed: the KPI tiles on top (`.ks` Delta) were left as they are (not table cells); they use the same Delta/`dl` class, so if the same gap shows there it is a separate fix (shared need below is not required, it is in my file; not touched because outside the item).
+
+### E2
+Per-product net revenue is only real on the live API path; on the cache path (almost all ranges) `netRevenue` is set equal to gross revenue. So columns left out. SQL, route and cost: `docs/responsive/E2_NET_ROAS_SQL_DRAFT.md`. No query run.
+
+### F2 (names)
+- OOS SKU detail: SKU column 150 -> 222 weight, inner name no longer capped at 240 px (`ivCss.js` `.iv-oosdt`), td cap 260 -> 360; category and since / window / last-sale columns rebalanced (desktop-only constants in `OosDesktopV2.jsx`; shared `OosLossView.jsx` untouched, so phone/legacy are unchanged). Full name on hover (title already there).
+- Health inventory detail: weights category 11, sub-category 17, product ID 15, numbers 7-8 (G had category 8 which cut "Orthotics" to "Orthot…"). At 1280 long sub-category names ("Orthotics Posture Corrector Pro") are still cut with hover title; Product IDs show about 10 characters.
+- Inward: vendor 33 -> 28 percent, Source 9 -> 12 (Unmapped chip no longer cut), SKU 14 -> 17, vendor master Source 7 -> 10; "Aggregated" reference list names still ellipsised for the longest vendors.
+- Sales & allocation lists: viewed, no change needed.
+
+### Checks
+- npm test 662/662, npm run build ok, ESLint on touched files clean.
+- Laptop captures at 1280x720 DPR 1.5 (Ads Overall, Amazon, Inventory Health / OOS / Inward / Sales & allocation); 1366 and 1920 were not re-captured for these tables (time).
+- Phone / tablet pixel diff: NOT completed. A clean worktree of the previous commit could not render (needs Supabase env, dummy env did not help), so no baseline. Evidence instead: every edited file is desktop-only (`src/ads/desktop/*`, `src/inventory/desktop/*`; `ivCss.js` is only injected by `InventoryFrameV2`), and the shared phone files `OosLossView.jsx`, `InventoryHealthPage.jsx`, `InwardPage.jsx` were not touched. Suggest the final check agent diff phone/tablet for ads_overall and the four inventory pages against the commit before 5cfc427b.
+- Numbers check / hover test: not re-run (only formatting and widths changed; no data path touched). Final check agent should run them.
+- Crops: `docs/responsive/preview_round3_crops/t3_*.png`.
+
+### Shared needs
+- None required. Optional: the shared `Delta` in `src/sales/desktop/ui.jsx` collides with Ads' `.av2 .dl` class (gap), other pages are unaffected.
