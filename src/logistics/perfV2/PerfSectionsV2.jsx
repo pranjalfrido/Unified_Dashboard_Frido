@@ -260,7 +260,7 @@ export function ReasonsSectionV2({ data }) {
   )
 }
 
-const FUN_COL = [SERIES[3], SERIES[0], SERIES[1], '#b5483b', SERIES[4]]
+const FUN_COL = [SERIES[2], SERIES[0], SERIES[1], '#b5483b', SERIES[3]]
 // ───────── NDR ─────────  rows / totals: the page's own per-courier aggregate (payment filter applied)
 export function NdrSectionV2({ rows, totals, pay, setPay }) {
   const callouts = ndrCallouts(rows, totals)
