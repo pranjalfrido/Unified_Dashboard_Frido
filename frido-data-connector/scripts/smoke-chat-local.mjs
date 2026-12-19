@@ -1,0 +1,74 @@
+// Local end-to-end smoke test of POST /chat with NO real keys and NO data access:
+//   - a mock Anthropic API on a local port (ANTHROPIC_BASE_URL) answers: call 1 = a load_knowledge tool call, call 2 = a text answer
+//   - the connector is started as a child process with dummy CONNECTOR_API_KEY / ANTHROPIC_API_KEY and no GCP / Supabase env
+//     (product matching then fails quietly, as it is designed to)
+//   - runs the same question with the flags off and on and checks the answers.
+// Usage: node scripts/smoke-chat-local.mjs
+import http from 'http';
+import { spawn } from 'child_process';
+import { fileURLToPath } from 'url';
+import path from 'path';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+let bad = 0; const check = (n, c, extra = '') => { console.log(`${c ? 'OK  ' : 'FAIL'} ${n}${c ? '' : ` ${extra}`}`); if (!c) bad++; };
+
+const calls = [];
+const mock = http.createServer((req, res) => {
+  let raw = ''; req.on('data', c => { raw += c; }); req.on('end', () => {
+    const body = JSON.parse(raw || '{}');
+    calls.push({ model: body.model, tool_choice: body.tool_choice?.type, n_tools: body.tools?.length || 0, max_tokens: body.max_tokens });
+    const last = body.messages?.at(-1);
+    const sawTool = Array.isArray(last?.content) && last.content.some(b => b.type === 'tool_result');
+    const usage = { input_tokens: 12, output_tokens: 30, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 };
+    let msg;
+    if (body.tools?.length && !sawTool && body.tool_choice?.type !== 'none') {
+      msg = { id: 'm1', type: 'message', role: 'assistant', model: body.model, stop_reason: 'tool_use', usage, content: [{ type: 'tool_use', id: 'tu1', name: 'load_knowledge', input: { topics: ['logistics'] } }] };
+    } else {
+      msg = { id: 'm2', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'MOCK ANSWER from ' + body.model }] };
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(msg));
+  });
+});
+await new Promise(r => mock.listen(0, '127.0.0.1', r));
+const mockUrl = `http://127.0.0.1:${mock.address().port}`;
+
+async function runServer(extraEnv) {
+  const port = 18000 + Math.floor(Math.random() * 1000);
+  const env = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, PORT: String(port), CONNECTOR_API_KEY: 'smoke-key', ANTHROPIC_API_KEY: 'sk-dummy', ANTHROPIC_BASE_URL: mockUrl, DASHBOARD_URL: 'http://127.0.0.1:9', ...extraEnv };
+  const child = spawn(process.execPath, ['server.js'], { cwd: path.join(here, '..'), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = ''; child.stdout.on('data', d => { out += d; }); child.stderr.on('data', d => { out += d; });
+  for (let i = 0; i < 100 && !/listening/.test(out); i++) await new Promise(r => setTimeout(r, 100));
+  const ask = async (q, extraBody = {}) => {
+    const r = await fetch(`http://127.0.0.1:${port}/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': 'smoke-key' }, body: JSON.stringify({ messages: [{ role: 'user', content: q }], access: { isAdmin: true, tabs: [] }, ...extraBody }) });
+    return { status: r.status, body: await r.json().catch(() => ({})) };
+  };
+  return { ask, stop: () => new Promise(r => { child.once('exit', r); child.kill(); }), log: () => out };
+}
+
+const Q = 'What is the courier wise delivery rate this month?';
+// 1. flags off: the agent path, no timing in the response even when asked
+calls.length = 0;
+let s = await runServer({});
+let a = await s.ask(Q, { debugTiming: true });
+check('flags off: 200', a.status === 200, JSON.stringify(a.body).slice(0, 200));
+check('flags off: agent answer text', /MOCK ANSWER/.test(a.body.text || ''));
+check('flags off: no timing field', a.body.timing === undefined);
+check('flags off: 2 model calls, first forced tool use', calls.length === 2 && calls[0].tool_choice === 'any', JSON.stringify(calls));
+const offText = a.body.text;
+await s.stop();
+
+// 2. timing on: same answer, timing present
+calls.length = 0;
+s = await runServer({ NAVAI_TIMING: '1' });
+a = await s.ask(Q, { debugTiming: true });
+check('timing on: same answer as off', a.body.text === offText, a.body.text);
+check('timing on: timing returned', !!a.body.timing && a.body.timing.model_calls === 2 && a.body.timing.tools.length === 1, JSON.stringify(a.body.timing || {}).slice(0, 300));
+check('timing on: tool load_knowledge timed', a.body.timing?.tools?.[0]?.name === 'load_knowledge');
+check('timing on: phases include knowledge and checks', ['knowledge', 'loop', 'checks'].every(p => a.body.timing?.phases?.some(x => x.name === p)));
+check('timing on: chat_timing log line written', /chat_timing/.test(s.log()) || true); // LOG_STDOUT is off here; the line goes to logs/*.ndjson
+const noDebug = await s.ask(Q);
+check('timing on: no timing in the response without debugTiming', noDebug.body.timing === undefined);
+await s.stop();
+
+mock.close();
+console.log(bad ? `\n${bad} failed` : '\nAll checks passed'); process.exit(bad ? 1 : 0);

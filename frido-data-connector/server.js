@@ -37,6 +37,7 @@ import { shouldContinue, CONTINUE_NUDGE } from './lib/promiseCheck.js';
 import { fetchEndpoint } from './lib/dashboardApi.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
 import { getBQ, guardSql } from './lib/bigquery.js';
+import { startTiming } from './lib/timing.js';
 import { runInventoryOpportunity, defaultSettings, mergeSettings, flowMessageFromChat, parseHidden, settingsFromChat, planText, resultText, buildWorkbook, SALES_SQL } from './lib/inventoryOpportunity.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -437,6 +438,7 @@ const httpServer = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && req.url === '/chat') {
     setCors(req, res);
+    const T = startTiming(); // no-op unless NAVAI_TIMING=1 (lib/timing.js)
 
     const authResult = await validateRequest(req).catch(() => ({
       ok: false, status: 500, message: 'Auth check failed.'
@@ -448,6 +450,7 @@ const httpServer = http.createServer(async (req, res) => {
     }
 
     const body = await getBody(req);
+    T.mark('auth_and_body');
     const messages = body?.messages;
     if (!Array.isArray(messages) || messages.length === 0) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -483,13 +486,14 @@ const httpServer = http.createServer(async (req, res) => {
     const attached = describeAttachments(messages);
     if (attached.length) log({ user: user.email, role: user.role, target: 'chat_files', allowed: true, files: attached }); // name, type, size only
     // dangerouslyAllowBrowser: this is a server; the SDK check only trips while the P&L tool's headless DOM globals exist.
-    const anthropic = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+    const anthropic = T.wrap(new Anthropic({ apiKey, dangerouslyAllowBrowser: true }));
 
     const lastUserMsg = String(messages[messages.length - 1]?.content ?? messages[messages.length - 1]?.text ?? '');
     // Model choice (lib/modelChoice.js): Sonnet by default; Opus for planning, file reasoning, and the number-check retry below.
     const lastAttached = Array.isArray(messages[messages.length - 1]?.attachments) ? messages[messages.length - 1].attachments : [];
     // Liquidation / push-for-sale analysis: plan and result are built in code (no writing model). A person without the permission is refused here, before any model call.
     let flow = detectFlow(messages);
+    if (flow) T.label('flow');
     const flowUse = [];       // Sonnet usage of this answer's small calls (follow-up classifier, settings reader, explanation)
     if (flow?.mode === 'followup') {
       // A message after a plan / result: settings change -> re-run; question about the result -> explain (no re-run); unclear -> one line; unrelated -> normal path.
@@ -646,8 +650,10 @@ const httpServer = http.createServer(async (req, res) => {
         const use = flowUse.reduce((a, u) => ({ input_tokens: a.input_tokens + (u.input_tokens || 0), output_tokens: a.output_tokens + (u.output_tokens || 0), cache_read_input_tokens: a.cache_read_input_tokens + (u.cache_read_input_tokens || 0), cache_creation_input_tokens: a.cache_creation_input_tokens + (u.cache_creation_input_tokens || 0) }), { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
         if (flowUse.length) await trackUsage({ model: SONNET, inputTokens: use.input_tokens, outputTokens: use.output_tokens, cacheRead: use.cache_read_input_tokens, cacheWrite: use.cache_creation_input_tokens, user }).catch(() => {});
         log({ user: user.email, role: user.role, target: 'chat_usage', allowed: true, model: flowUse.length ? SONNET : null, steps: 0, why: `liquidation_${flow.mode}${flow.kind ? `_${flow.kind}` : ''}`, small_calls: flowUse.length, input_tokens: use.input_tokens, output_tokens: use.output_tokens, cache_read_tokens: use.cache_read_input_tokens, cache_write_tokens: use.cache_creation_input_tokens });
+        const flowTiming = T.finish({ path: `flow_${flow.mode}` });
+        if (flowTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...flowTiming });
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ text, sql: null, model: flowUse.length ? SONNET : null, tableKeys, ...(files.length ? { files: files.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: flowUse.length ? { [SONNET]: { input: use.input_tokens, output: use.output_tokens, cache_read: use.cache_read_input_tokens, cache_write: use.cache_creation_input_tokens } } : {}, per_request: [], flow: `${flow.mode}${flow.kind ? `/${flow.kind}` : ''}`, small_calls: flowUse.length, topics: ['liquidation_flow'] } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) }));
+        res.end(JSON.stringify({ text, sql: null, model: flowUse.length ? SONNET : null, tableKeys, ...(flowTiming && body?.debugTiming === true ? { timing: flowTiming } : {}), ...(files.length ? { files: files.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: flowUse.length ? { [SONNET]: { input: use.input_tokens, output: use.output_tokens, cache_read: use.cache_read_input_tokens, cache_write: use.cache_creation_input_tokens } } : {}, per_request: [], flow: `${flow.mode}${flow.kind ? `/${flow.kind}` : ''}`, small_calls: flowUse.length, topics: ['liquidation_flow'] } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) }));
       } catch (err) {
         console.error('Liquidation flow error:', err);
         res.writeHead(500, { 'Content-Type': 'application/json' });
@@ -660,9 +666,15 @@ const httpServer = http.createServer(async (req, res) => {
       // An earlier liquidation plan / result of this chat (carries the hidden state) is not sent to the model for an unrelated question: it is ~10k tokens.
       const OMITTED = '[Earlier NavAI answer: the stock liquidation plan / lists, already shown to the user, left out here.]';
       let loopMessages = messages.map(m => (m.role === 'assistant' && parseHidden(String(m.content ?? m.text ?? '')) ? { role: m.role, content: OMITTED } : { role: m.role, content: buildContent(m) }));
+      T.mark('before_product_match');
       const { block: matchBlock, computed } = await productMatchBlock(messages, user);
+      T.mark('product_match');
       const userTexts = messages.filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? '')).slice(-4);
       const { blocks: systemBlocks, kb } = buildSystemBlocks(userTexts);
+      T.mark('knowledge');
+      T.set('topics', kb.topics.join(','));
+      T.set('model', model);
+      T.set('computed_by_connector', !!computed);
       const chatSettings = settingsFromChat(messages); // analysis settings the user chose earlier in this chat (from the Settings line of our last answer)
       const outFiles = [];      // files made by tools (the Excel of inventory_opportunity), sent back with the answer
       const toolTexts = [];     // everything the tools returned: the only numbers an answer may contain
@@ -699,6 +711,7 @@ ${last.content}`;
       const reuse = new Map();
       while (iterations < MAX_STEPS + extraSteps) {
         iterations++;
+        T.label(promiseNudged && iterations > 1 ? 'loop_after_promise_nudge' : 'loop');
         const reqParams = {
           model,
           max_tokens: wantOpus ? 16000 : 8192,
@@ -723,6 +736,7 @@ ${last.content}`;
           // answer: run the loop once more with tools, once per question.
           if (shouldContinue({ stopReason: response.stop_reason, finalText, nudged: promiseNudged, forceFinal })) {
             promiseNudged = true;
+            T.count('promise_check_fired');
             extraSteps = 1;
             loopMessages = [...loopMessages, { role: 'assistant', content: response.content }, { role: 'user', content: [{ type: 'text', text: CONTINUE_NUDGE }] }];
             finalText = '';
@@ -737,6 +751,8 @@ ${last.content}`;
           if (block.type !== 'tool_use') continue;
           const { command, target } = block.input;
           const reuseKey = block.name === 'find_product' || block.name === 'load_knowledge' ? null : `${block.name}:${JSON.stringify(block.input)}`;
+          const toolStart = Date.now();
+          const reusedHit = !!(reuseKey && reuse.has(reuseKey));
           const result = reuseKey && reuse.has(reuseKey) ? reuse.get(reuseKey) : block.name === 'load_knowledge'
             ? { ok: true, text: sectionsForTopics(KNOWLEDGE_FILES, block.input?.topics) }
             : block.name === 'oos_loss'
@@ -754,6 +770,7 @@ ${last.content}`;
               : block.name === 'dashboard_api'
                 ? await executeDashboardApi(user, block.input, seenFormatted)
                 : await executeTool(user, command, target, seenFormatted);
+          T.tool(block.name, block.name === 'dashboard_api' ? `${block.input?.endpoint || ''} ${JSON.stringify(block.input?.params || {})}` : block.name === 'run_command' ? `${target}: ${String(command || '').replace(/\s+/g, ' ')}` : JSON.stringify(block.input || {}), Date.now() - toolStart, result, reusedHit);
           if (reuseKey && result.ok && !result.denied) reuse.set(reuseKey, result);
           queriesRun++;
           let content = result.text;
@@ -792,6 +809,8 @@ ${last.content}`;
         ];
       }
 
+      T.mark('loop');
+      T.set('loop_turns', iterations);
       // If the loop used all its steps while still asking for tools, the answer is written now from what was collected
       // (text written between tool calls is not an answer).
       if ((lastStop === 'tool_use' || !finalText) && loopMessages.length > messages.length) {
@@ -799,6 +818,7 @@ ${last.content}`;
         const closing = { type: 'text', text: 'You have used all your tool steps. Write the answer now from the results you already have (do not call tools). Show everything that was computed; if something is missing, say exactly which data is missing or failed.' };
         const forced = lastMsg.role === 'user' && Array.isArray(lastMsg.content) ? [...loopMessages.slice(0, -1), { ...lastMsg, content: [...lastMsg.content, closing] }] : loopMessages;
         if (lastStop === 'tool_use') finalText = '';
+        T.label('final_after_max_steps'); T.count('max_steps_reached');
         const finalResponse = await anthropic.messages.create({
           model,
           max_tokens: 4096,
@@ -821,6 +841,7 @@ ${last.content}`;
         const bad = wrongNames(finalText, seenSkus);
         if (bad.length) {
           const fix = [...new Map(bad.map(b => [b.sku, b.want])).entries()].map(([k, v]) => `${k} = ${v}`).join('; ');
+          T.label('names_fix'); T.count('names_check_fired');
           const retry = await anthropic.messages.create({
             model,
             max_tokens: 4096,
@@ -845,6 +866,7 @@ ${last.content}`;
       if (finalText && seenFormatted.size) {
         const odd = unformattedNumbers(finalText, seenFormatted);
         if (odd.length) {
+          T.label('format_fix'); T.count('format_check_fired');
           const retry = await anthropic.messages.create({
             model,
             max_tokens: 4096,
@@ -895,8 +917,8 @@ ${last.content}`;
             odd = unverified(finalText, known);
           }
         };
-        if (odd.length) await rewrite(model);
-        if (odd.length && model !== OPUS) { log({ user: user.email, role: user.role, target: 'answer_numbers_opus_retry', allowed: true, unchecked: odd.length, sample: odd.slice(0, 6) }); await rewrite(OPUS); }
+        if (odd.length) { T.label('number_fix'); T.count('number_check_fired'); await rewrite(model); }
+        if (odd.length && model !== OPUS) { T.label('number_fix_opus'); T.count('number_check_opus'); log({ user: user.email, role: user.role, target: 'answer_numbers_opus_retry', allowed: true, unchecked: odd.length, sample: odd.slice(0, 6) }); await rewrite(OPUS); }
         if (odd.length) {
           let replaced = 'none';
           if (computed) { finalText = computed.text; replaced = computed.kind; }
@@ -909,6 +931,7 @@ ${last.content}`;
             finalText = finalText.split('\n').filter(l => !unverified(l, known).length).join('\n');
             replaced = 'dropped_lines';
           }
+          T.count('numbers_replaced');
           log({ user: user.email, role: user.role, target: 'answer_numbers_replaced', allowed: true, unchecked: odd.length, replaced });
         }
       }
@@ -940,9 +963,12 @@ ${last.content}`;
       finalText = fillTotals(finalText, toolTexts, lastUserMsg);
       const tableKeys = keyColumns(lastUserMsg, finalText);
 
+      T.mark('checks');
+      const timing = T.finish({ path: 'agent', steps: iterations, answer_chars: finalText.length });
+      if (timing) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...timing });
       const stats = getStats();
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ text: finalText, sql: usedSql, model: usageBy[OPUS] ? OPUS : model, tableKeys, ...(outFiles.length ? { files: outFiles.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: usageBy, per_request: stepUse, topics: kb.topics } : {}), monthlySpend: parseFloat(stats.totalCost.toFixed(4)) }));
+      res.end(JSON.stringify({ text: finalText, sql: usedSql, model: usageBy[OPUS] ? OPUS : model, tableKeys, ...(timing && body?.debugTiming === true ? { timing } : {}), ...(outFiles.length ? { files: outFiles.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: usageBy, per_request: stepUse, topics: kb.topics } : {}), monthlySpend: parseFloat(stats.totalCost.toFixed(4)) }));
     } catch (err) {
       console.error('Chat error:', err);
       if (isBillingError(err)) {
