@@ -123,3 +123,36 @@ Commits (local, nothing pushed): 8ef0b1f4 (drill-down, multi-select, tests) plus
 ### Shared needs
 - None for shared components. API needs (not built): product x day in cat-daily (B3 level 3); per-sub-category previous-period reasons and a multi-value payment filter in return-analysis (C2 prev column, C3 payment).
 - Crops: `docs/responsive/preview_round3_crops/t1_drill.png`, `t1_pick_open.png`, `t1_why_two.png`, `t1_pay_open.png`.
+
+## Agent T2 (P&L + Product cost, section D)
+
+Commit: f9409891 (code) plus the report commit. Local only, nothing pushed. Files: `src/pnl/desktop/PnLProductTableV2.jsx`, `sndPill.js` (+test), `src/pnl/pcV2/PcTopV2.jsx`, `pcV2Css.js`, `src/pnl/pcDesk.jsx`, `productCostViews.js`, `productCostGroupWeights.test.js`.
+
+### Tick list
+- [x] D1 "S&D > X%" pill. Pure helper `sndPillThreshold` (src/pnl/desktop/sndPill.js): X = the tab's total S&D % (all products, at the 1-decimal precision the table shows) rounded up to a multiple of 5, plus 5. Tests: 19 -> 25, 21 -> 30, exactly 20 -> 25, 0 -> 5, 24.9 -> 30, 25.0 -> 30, 25.04 -> 30, 25.06 -> 35, null/NaN -> 5; count = products with S&D % > X (products without an S&D % never count). Pill sits in the Product P&L quick filters (exclusive with the other pills), subtitle shows "S&D > X%". Live values at 1366 (cached data): D2C 19.2% -> 25 (54 products), Amazon -> 35 (65), Offline -> 15 (17), EBO -> 15 (35). Applies to every channel tab that shows the product table (D2C, Amazon, EBO, Offline, Flipkart, Myntra, Blinkit, Zepto, Instamart, CRED, FirstCry, International); the Overall channel-wise page has no product table.
+- [x] D2 Names + Simulate. Category column 108 -> 88 px so the product column gains 20 px; the product column takes all spare width up to 420 px. Measured (all rows, cut = ellipsis): 1280 (DPR 1.5) and 1920: 0 names cut on D2C / Amazon / Offline / EBO (column 421 px); 1366: D2C 47 of 224 and Amazon 39 of 188 cut (column 226 px), EBO 7 of 180, Offline 1 of 141. Cut names keep the full-name hover title. The hover "Simulate" button was already there (D2C opens Price Simulator, Offline opens B2B costing, product preselected via `initialProductKey`; verified: hover shows the button, click opens the simulator with the product in the search box). Fix: the button used to reserve ~70 px inside every name cell (even invisible) and shortened names; it is now an overlay that appears on row hover (`display:none` otherwise). Other channels (Amazon, EBO ...) have no Simulate: the simulator only has D2C data, so a button there would open the wrong channel's numbers (decision, noted).
+- [x] D3 Product cost headline: 506.6 -> 448.8 px at 1366 (-57.8 px) on Overall. Domestic 424.8, Import 448.8 after (no before measured for those two). Delta chip now sits beside the tile number (own row removed), tighter hero/box/tiles/caption spacing, line chart capped at 200 px; desktop only (`@media (min-width:1024px)`, headline card only).
+- [x] D4 SKU cost explorer. Quick filters are pills (G; verified). Group rows (sub-category and category) in Domestic, Import and Overall (Inhouse has no explorer): Qty bought, Value bought, Units sold, Sales 60d are always the SUM of the group's SKUs, shown as 0 instead of a dash when the sum is 0 (this is the ErgoLuxe case: none of its SKUs was bought in the month). COGS / unit, P&L COGS, vs prev, Gap vs P&L are weighted by units sold in the ASP window (unchanged where something sold) and, only when nothing sold, fall back to qty bought, then equal weights. ASP stays weighted by units sold and is "—" when nothing sold (no price exists). COGS % price stays sum(COGS x units) / sum(ASP x units) ("—" without sales). Gross profit with no sales shows 0. New field `stats.all` in `groupStats` carries the never-blank values; the old fields are untouched, so the phone list (pcPhoneData) is unchanged. Unit test `productCostGroupWeights.test.js` (group = weighted result of its SKUs, fallbacks, category = all SKUs, sub groups add up). Decision: brief says COGS/unit "weighted by qty"; the table has always weighted by units sold ("group figures weighted by units sold" in its footnote) and keeping that keeps every existing number; qty is the fallback only.
+
+### A1-A8 on my pages
+Pills: P&L Product table pills and SKU explorer pills (done). Scroll padding / compact rows / footers / equal heights / theme: nothing missed on P&L channel pages or Product cost (G probes). White button text: Simulate button keeps the light style (it is not a primary button).
+
+### Checks
+| Check | Result |
+|---|---|
+| Phone / tablet pixel diff (P&L D2C, Amazon, Offline, Overall, Product cost Overall, Domestic, Import; 3 sizes x flag off/on = 42 files) vs a clean checkout of the commit before this work | 42 / 42 identical |
+| Numbers 1366 (7 pages) | only added tokens: the new pill (D2C 25% / 54, Amazon 35% / 65, Offline 15% / 17); nothing else changed |
+| Numbers 1920 Product cost (Overall, Domestic, Import) | 0 differences (the synthetic mock has no group with a dash, so D4 changes show only in unit tests; real data fills the dashes) |
+| Hover height test (1366) | 8 charts, all equal, 0 tooltip outside viewport |
+| npm test / build / ESLint touched files | 662 / 662, ok, clean |
+
+### Notes
+- One diagnostic script (`.laptop/_t2err.mjs`, loads a page without the fake clock) ran once against the cached server on a dev port; it may have sent one read-only /api/bq request with today's dates (same slip G reported). No writes. Script is untracked and not used again.
+- Crops: `docs/responsive/preview_round3_crops/t2_d3_headline.png` (before on top, after below), `t2_d1d2_pills_hover.png` (pills incl. S&D > 25%, Simulate on hover).
+
+### Not done
+- Names are still cut for ~20% of products at 1366 (column 226 px); more width would need narrower number columns, which clip percentages (G tried).
+- Simulate on channels other than D2C / Offline.
+
+### Shared needs
+- None.
