@@ -45,7 +45,7 @@ const Cell = ({ v, why, neg }) => (v == null ? <td className="na" title={why || 
 
 // entries: [{ id, label, gross, net, kpi, allocated, why:{gm,cm1,spend,cm2}, prevGross, prevNet, partial }]
 export default function PnLOverallV2({ model }) {
-  const { entries, gross, net, units, orders, daily, prevDaily, prevGrossAll, prevSummary, startDate, endDate, cogs, onPickTab } = model
+  const { returnPct, entries, gross, net, units, orders, daily, prevDaily, prevGrossAll, prevSummary, startDate, endDate, cogs, onPickTab } = model
   const [mode, setMode] = useState('profit')
   const [dotTip, setDotTip] = useState(null) // floating hover detail of the margin-vs-size dots (never in the page flow)
   const prevReady = prevSummary?.status === 'ready'
@@ -70,10 +70,11 @@ export default function PnLOverallV2({ model }) {
   const adSpend = spendEntries.reduce((s, e) => s + e.kpi.spend, 0)
   const h = {
     label: 'Gross revenue · all channels · incl. GST', tip: 'Total sales value including GST across every channel, before returns. COGS, margins and marketing aren’t complete for every channel yet, so a channel without them shows — and is left out of the margin totals. Revenue and units are final.', gross, grossChange: pctChange(gross, prevGrossAll), grossNeutral: false,
-    ctx: `${fmtN(units)} units · ${fmtN(orders)} orders · ${curLabel}`,
+    ctx: `${fmtN(units)} units · ${fmtN(orders)} orders${returnPct != null ? ` · return ${returnPct.toFixed(1)}%` : ''} · ${curLabel}`,
     room, roomNote: room.mode === 'ads' && room.channels?.length ? `ROAS and breakeven are over ${room.channels.join(', ')} (the channels with real ad spend).` : null,
     kpis: [
       { key: 'net', label: 'Net revenue', tip: 'Gross revenue minus returns and GST.', value: fmt(net), change: prevReady ? pctChange(net, prevSummary.net) : null, unit: '%', inverse: false, sub: gross > 0 ? `${(net / gross * 100).toFixed(1)}% of gross` : '', chartable: true },
+      { key: 'returns', label: 'Expected return %', tip: 'Cancellations + RTO + customer returns as % of gross, all channels. Same as Expected return % on the Sales Overview. Last 15 days use each SKU\'s own 30-day rate, because returns take about 2 weeks to post.', value: returnPct != null ? `${returnPct.toFixed(1)}%` : null, na: returnPct == null, naText: 'Not available', change: null, unit: 'pt', inverse: true, sub: '' },
       { key: 'gm', label: 'Gross margin', tip: `Over the ${tot.gm.n} channels that have COGS.`, value: M(f1(tot.gm.pct)), na: !loadingCogs && tot.gm.value == null, change: null, unit: 'pt', sub: tot.gm.value != null ? fmt(tot.gm.value) : '', est: !!cogs?.failed },
       { key: 'cm1', label: 'CM1', tip: `Over the ${tot.cm1.n} channels that have CM1.`, value: M(f1(tot.cm1.pct)), na: !loadingCogs && tot.cm1.value == null, change: null, unit: 'pt', sub: tot.cm1.value != null ? fmt(tot.cm1.value) : '', est: !!cogs?.failed },
       { key: 'spend', label: 'Ad spend', tip: 'Real ad spend on the 6 channels with ad data. EBO’s allocated marketing is shown separately.', value: tot.spend.value != null ? fmt(tot.spend.value) : null, na: tot.spend.value == null, change: null, unit: '%', inverse: true, sub: `${tot.spend.n} channels` },

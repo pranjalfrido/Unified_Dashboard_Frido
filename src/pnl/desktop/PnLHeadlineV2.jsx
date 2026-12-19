@@ -131,7 +131,7 @@ export default function PnLHeadlineV2({ h }) {
         {kpis.map(q => {
           const body = <>
             <span className="l">{q.label}{q.tip && <Info label={`What is ${q.label}?`} text={q.tip} />}</span>
-            {q.na ? <span className="v na">Not available</span> : <span className="vr"><span className="v">{q.value}{q.est && <span className="estchip" title="Uses an estimate from ASP where the cost sheet has no price">est.</span>}</span>{q.change != null && <Delta value={q.change} lowerIsBetter={!!q.inverse} unit={q.unit === 'pt' ? 'pts' : undefined} neutral={!!q.neutral} />}</span>}
+            {q.na ? <span className="v na">{q.naText || 'Not available'}</span> : <span className="vr"><span className="v">{q.value}{q.est && <span className="estchip" title="Uses an estimate from ASP where the cost sheet has no price">est.</span>}</span>{q.change != null && <Delta value={q.change} lowerIsBetter={!!q.inverse} unit={q.unit === 'pt' ? 'pts' : undefined} neutral={!!q.neutral} />}</span>}
             <span className="f">{q.subNode || (q.sub ? <span>{q.sub}</span> : null)}</span>
           </>
           return q.key === 'net' && q.chartable !== false

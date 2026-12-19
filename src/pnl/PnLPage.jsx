@@ -23,6 +23,7 @@ import { setPnlTool, usePnlTool, clearPnlToast } from './pnlToolStore.js'
 import { DetailGate } from '../DetailGate.jsx'
 import { useDetailReady } from '../detailPhase.js'
 import { offlineNet } from '../offlineNet.js'
+import { salesMetrics } from '../overview/overviewMetrics.js'
 import { authFetch } from '../authFetch.js'
 // The per-SKU-per-day arrays this page reads arrive as reductions / column packs (pnl_detail), or as
 // the rows themselves (static pnl-data*.json); these helpers give the identical values either way.
@@ -1723,7 +1724,10 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
         // Credit notes spread across a whole sub-tab (no sub-category, or none of its SKUs sold) — named
         // in the allocation note on the Offline GM/CM1 cards, waterfall and Financial View.
         const cnUnallocated = Object.values(offCnPool).reduce((a, b) => a + b, 0)
-        return { subCatData: offSubCatData, skuData: offSkuData, daily: offDaily, ...n, netScale: offNetScale, prevGross, prevExcRev, prevOrders, cnUnallocated }
+        // Credit notes (ex-GST and incl. GST) of the active sub-tab and of the previous period, for the Credit notes tile (same helper as Sales)
+        const cnCur = offlineNet(filterOffSub(off.totalsBySub || [])), cnPrev = offlineNet(filterOffSub(off.prevBySub || []))
+        const creditNote = { cnExc: cnCur.cnExcRev, cnRev: cnCur.cnRev, prevCnExc: (off.prevBySub || []).length ? cnPrev.cnExcRev : null }
+        return { subCatData: offSubCatData, skuData: offSkuData, daily: offDaily, ...n, netScale: offNetScale, prevGross, prevExcRev, prevOrders, cnUnallocated, creditNote }
       })(),
     }
   }, [data, amzChannelView, offlineSub, d2cSubCh, cogsMonthlyMap, sndRates])
@@ -2100,7 +2104,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
   const toolList = activeTab === 'shopify' ? PNL_TOOLS : activeTab === 'offline' ? OFFLINE_TOOLS : []
   const subTools = toolList.map(t => ({ id: t.id, label: t.label, active: activeTool === t.id, onPick: () => { setToolProduct(null); setActiveTool(activeTool === t.id ? null : t.id) } }))
   const TabComp = newFrame ? PnLChannelTabV2 : PnLChannelTab
-  const overallModel = channelKpis && activeData ? { entries: channelKpis, gross: activeData.gross, net: activeData.net, units: activeData.units, orders: activeData.orders, returnRev: activeData.returnRev, daily: activeData.daily, prevDaily: prevSummary.daily, prevGrossAll: activeData.prevGross, prevSummary, startDate: filters.start, endDate: filters.end, cogs: { failed: cogsState.failed, loading: cogsMonthlyMap == null }, onPickTab: id => { setActiveTool(null); setActiveTab(id) } } : null
+  const overallModel = channelKpis && activeData ? { returnPct: salesMetrics(data).totalReturnPct, entries: channelKpis, gross: activeData.gross, net: activeData.net, units: activeData.units, orders: activeData.orders, returnRev: activeData.returnRev, daily: activeData.daily, prevDaily: prevSummary.daily, prevGrossAll: activeData.prevGross, prevSummary, startDate: filters.start, endDate: filters.end, cogs: { failed: cogsState.failed, loading: cogsMonthlyMap == null }, onPickTab: id => { setActiveTool(null); setActiveTab(id) } } : null
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
@@ -2284,6 +2288,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
           returnsNotCaptured={['blinkit', 'instamart', 'zepto'].includes(activeTab)}
           spendAllocated={activeTab === 'ebo'}
           creditNotesStep={activeTab === 'offline'}
+          creditNote={activeTab === 'offline' ? activeData.creditNote : null}
           marginInfo={activeTab === 'offline' ? `Credit notes allocated by revenue share within sub-tab and sub-category; ${fmtSigned(activeData.cnUnallocated || 0)} had no sub-category and is spread across the sub-tab.` : null}
           estimatedDays={activeTab === 'flipkart' ? (data.flipkart?.estimatedDays || 0) : activeTab === 'myntra' ? (data.myntra?.estimatedDays || 0) : 0}
           startDate={filters.start}

@@ -12,17 +12,19 @@ import PnLHeadlineV2, { PnLBridgeV2 } from './PnLHeadlineV2.jsx'
 import { WatchlistV2, MatrixFixesV2 } from './PnLWatchV2.jsx'
 import ProductTableV2 from './PnLProductTableV2.jsx'
 import { SV2_CSS } from '../../sales/desktop/ui.jsx'
+import { returnPctByChannel } from '../../config/metricTargets.js'
 import { bridgeSteps, bridgeBars, roomForAds, pctChange, chartRowsOf } from './pnlV2Data.js'
 
 const ptChange = (cur, prev) => (typeof cur === 'number' && typeof prev === 'number' ? cur - prev : null)
 const f1 = v => (v == null ? null : `${v.toFixed(1)}%`)
 
+export const PNL_RET_KEY = { shopify: 'Shopify', amazon: 'Amazon', flipkart: 'Flipkart', myntra: 'Myntra', ebo: 'EBO', cred: 'CRED', firstcry: 'Firstcry', blinkit: 'Blinkit', instamart: 'Instamart', zepto: 'Zepto', offline: 'offline_sales' }
 const NOTE_CSS = `.pv2-note{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;background:#fff;border:1px solid #e3e9e5;font-size:13px;color:#4a5750}.pv2-note b{font-size:11px;color:#b45309;border:1px solid #b45309;border-radius:999px;padding:1px 8px}.pv2-warn{border-color:#c0392b;color:#7a1a1a}`
 
 export default function PnLChannelTabV2(p) {
   const { title, note, gross, net, units, orders, returnRev, prevGross, subCatData, skuData, sndBySku, adSpendMap, showMarketing, daily, kpiSummary: kpi, prevSummary, inProgress,
     returnsNotCaptured, spendAllocated, creditNotesStep, marginInfo, estimatedDays = 0, startDate, endDate, tab, onSimulate, simulateLabel, includeUnmatched, mobilityNetBySubCat, netScale, cogsMonthlyMap,
-    hasReturnBreakdown, cogs = { loading: false, failed: false } } = p
+    hasReturnBreakdown, creditNote = null, cogs = { loading: false, failed: false } } = p
   const tableRef = useRef(null)
   const productRowsRef = useRef(null)
   const [activeRule, setActiveRule] = useState(null)
@@ -48,8 +50,14 @@ export default function PnLChannelTabV2(p) {
   const allocated = !!spendAllocated
   const est = !!cogs.failed
 
+  // Return % = the same returned revenue as the "Expected returns" / "Credit notes" step of Where each rupee goes, ÷ gross
+  const retPct = !returnsNotCaptured && tab !== 'international' && gross > 0 ? returnRev / gross * 100 : null
+  const prevRetPct = prevReady && pv('returnRev') != null && prevGross > 0 ? pv('returnRev') / prevGross * 100 : null
+  const retLimit = returnPctByChannel[PNL_RET_KEY[tab]]?.red ?? null
   const kpis = [
     { key: 'net', neutral: estimatedDays > 0, label: 'Net revenue', tip: 'Gross revenue minus returns and GST. The same Net revenue as the Sales page.', value: fmt(net), change: prevReady ? pctChange(net, pv('net')) : null, unit: '%', inverse: false, sub: gross > 0 ? `${(net / gross * 100).toFixed(1)}% of gross` : '', chartable: true },
+    { key: 'returns', label: creditNotesStep ? 'Return %' : 'Expected return %', tip: creditNotesStep ? 'Credit notes (incl. GST) as % of gross. Offline has no cancellations or RTO: credit notes are its returns.' : 'Cancellations + RTO + customer returns as % of gross. The last 15 days use each SKU\'s own 30-day rate, because returns take about 2 weeks to post. Same basis as Expected return % on Sales.', value: retPct != null ? `${retPct.toFixed(1)}%` : null, na: retPct == null, naText: `Not available for ${title}`, change: prevReady && retPct != null && prevRetPct != null ? retPct - prevRetPct : null, unit: 'pt', inverse: true, sub: retLimit != null && retPct != null ? `limit ${retLimit}%` : '' },
+    ...(creditNote ? [{ key: 'cn', label: 'Credit notes', tip: 'Offline credit notes ex GST, booked on the credit-note date. Net revenue is ex-GST sales minus these. The line under it is credit notes (incl. GST) as % of gross.', value: fmt(creditNote.cnExc), change: prevReady && creditNote.prevCnExc > 0 ? pctChange(creditNote.cnExc, creditNote.prevCnExc) : null, unit: '%', inverse: true, sub: gross > 0 ? `${(creditNote.cnRev / gross * 100).toFixed(1)}% of gross` : '' }] : []),
     { key: 'gm', label: 'Gross margin', tip: 'Net revenue minus COGS, as % of net revenue that has a cost.', value: f1(kpi?.gmPct), na: kpi?.gm == null, change: prevReady ? ptChange(kpi?.gmPct, pv('gmPct')) : null, unit: 'pt', inverse: false, sub: kpi?.gm != null ? fmt(kpi.gm) : '', est },
     { key: 'cm1', label: 'CM1', tip: 'Gross margin minus shipping, fulfilment, payment gateway and software costs (S&D).', value: f1(kpi?.cm1Pct), na: kpi?.cm1 == null, change: prevReady ? ptChange(kpi?.cm1Pct, pv('cm1Pct')) : null, unit: 'pt', inverse: false, sub: kpi?.cm1 != null ? fmt(kpi.cm1) : '', est },
     ...(showMarketing ? [
@@ -79,7 +87,7 @@ export default function PnLChannelTabV2(p) {
   const showBanner = !!cogs?.failed
   const h = {
     label: 'Gross revenue · incl. GST', tip: `Total sales value including GST, before returns.${marginInfo && !inProgress ? ` ${marginInfo}` : ''}`, gross, grossChange: pctChange(gross, prevGross), grossNeutral: false, estDays: estimatedDays, estTip: `The last ${estimatedDays} day${estimatedDays === 1 ? ' is' : 's are'} 7-day rolling estimates (the report has not arrived yet), so the change vs the previous period is not like-for-like. It is shown in grey, not as ▲/▼.${actualNet != null ? ` Net revenue includes ${fmt(net - actualNet)} estimated (no product detail); margins are on actual net.` : ''}`,
-    ctx: `${fmtN(units)} units${orders > 0 ? ` · ${fmtN(orders)} orders` : ''} · ${curLabel}${note ? ` · ${note}` : ''}`,
+    ctx: `${fmtN(units)} units${orders > 0 ? ` · ${fmtN(orders)} orders` : ''}${retPct != null ? ` · return ${retPct.toFixed(1)}%` : ''} · ${curLabel}${note ? ` · ${note}` : ''}`,
     room, roomNote: null, kpis,
     chart: { rows: chartRows, curLabel, prevLabel }, banner: showBanner ? 'Cost sheet couldn’t be loaded: COGS and margins are estimates from ASP. Refresh to retry.' : null,
   }
