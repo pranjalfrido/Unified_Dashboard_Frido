@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { fmtDateRangeHuman } from '../../responsive/format.js'
 import { fmt } from '../../overview/desktop/money.js'
+import { estimateNote } from '../../shell/estimates.js'
 import { channelReturnStatus } from '../../config/metricTargets.js'
 import HeadlineCard from './HeadlineCard.jsx'
 import EntityTable from './EntityTable.jsx'
@@ -32,16 +33,16 @@ const CSS = `
 .rr2 td:first-child{white-space:nowrap}
 .sv2 .gf{max-height:60vh;overflow:auto}.sv2 .gf table{width:100%;border-collapse:collapse;font-size:13px}.sv2 .gf th{position:sticky;top:0;background:#fff;text-align:right;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#76807b;padding:8px;border-bottom:1px solid #eef1ef}.sv2 .gf th:first-child,.sv2 .gf td:first-child{text-align:left}
 .sv2 .gf td{text-align:right;padding:8px;border-bottom:1px solid #f3f5f4;font-variant-numeric:tabular-nums}
-.sv2 .bn{border:1px solid #f0dfb8;background:#fdf7e8;color:#7a5410;border-radius:12px;padding:10px 14px;font-size:12.5px;line-height:1.45}
-.sv2 .fn{font-size:11.5px;color:#7a5410;margin:-6px 4px 0}
-.sv2 .nt{border:1px solid #e1e8e4;background:#f6f8f7;color:#42504a;border-radius:12px;padding:10px 14px;font-size:12.5px;line-height:1.45}
-.sv2 .ds{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;font-size:12px;color:#5d6762}
-.sv2 .ds i{width:8px;height:8px;border-radius:50%;background:#1f8a4c;display:inline-block;margin-right:7px}.sv2 .ds i.w{background:#b7791f}
-.sv2 .ds .n{flex-basis:100%;color:#76807b;font-size:11.5px}
 .sv2 .pend{padding:36px 24px;text-align:center}.sv2 .pend h3{margin:0 0 6px;font-size:16px}.sv2 .pend p{margin:0;color:#76807b;font-size:13px}
 `
-const ago = ts => { if (!ts) return ''; const ms = Date.now() - new Date(ts).getTime(), m = Math.round(ms / 60000); return m < 60 ? `${Math.max(1, m)} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago` }
 const day = d => fmtDateRangeHuman(d, d, { withYear: false })
+// The hover note of the "incl. N estimated days" pill (replaces the old full-width banner).
+function estTipFor(name, o, view, id) {
+  const n = num0(o?.estimatedDays)
+  const catSum = Object.values(view.catMap).reduce((t, v) => t + v.rev, 0)
+  const gap = view.totalRev - catSum > 1000
+  return estimateNote({ what: name, dataTill: o?.latestRealDate ? day(o.latestRealDate) : null, estimatedDays: n, reported: gap && n > 0 ? fmt(catSum) : null, total: gap && n > 0 ? fmt(view.totalRev) : null, reportedOnly: gap ? ['The category, product and location tables'] : [] }) + ' A change that includes estimated days is not like-for-like, so it is shown in grey, not as ▲/▼.'
+}
 
 // One Sales channel tab for the new desktop layout: the Overall template, scoped to the channel.
 // subTabs: { opts: [{ id, label, active }], onPick(id) } — D2C Overall/MyFrido/Mobility, Amazon Overall/Seller Central/Vendor Central, Offline groups; SalesPage supplies the handlers so they keep working as before.
@@ -59,19 +60,18 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
   const ret = useMemo(() => (c.kpis.includes('returns') ? channelReturn(data, id) : null), [data, id, c])
   const extras = useMemo(() => extrasOf(data, id), [data, id])
   const cfg = useMemo(() => ({
-    cmpNote, scope: scoped ? amzView : '', kpis: c.kpis, name: c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: `The last ${num0(data[c.obj]?.estimatedDays)} day${num0(data[c.obj]?.estimatedDays) === 1 ? '' : 's'} of ${c.name} are 7-day rolling estimates, because the report has not arrived yet. A change that includes estimated days is not like-for-like, so it is shown in grey, not as ▲/▼.`, chKey: c.dailyKeys.join(','), extras,
+    cmpNote, scope: scoped ? amzView : '', kpis: c.kpis, name: c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: estTipFor(c.name, data[c.obj], view, id), chKey: c.dailyKeys.join(','), extras,
     ret: ret ? { ...ret, tip: `Cancellations + RTO + customer returns as % of gross. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post. For ${c.name}, same value as its row of the Channels table on the Overview. Change is in points. There is no daily breakdown for this number here; the Returns card below charts each rate by day.` } : null,
   }), [c, extras, ret, data, cmpNote, scoped, amzView])
   const ent = useMemo(() => entityRows(data, id, { sub: offlineSub, prevSub: prevAll?.subRev || null }), [data, id, offlineSub, prevAll])
   const entRows = id === 'amazon' && amzView === 'sc' ? ent.rows.filter(r => r.type === 'Seller Central') : id === 'amazon' && amzView === 'vc' ? ent.rows.filter(r => r.type === 'Vendor Central') : ent.rows
   const retStatus = v => (id === 'offline' ? null : channelReturnStatus(c.key, v))
   const catFetch = useMemo(() => (c.catDaily && catDailyFetch ? { key: `${id}|${filters.start}|${filters.end}`, fetch: () => catDailyFetch(c.catDaily), ratio: view.totalRev > 0 ? view.netRevenueCalc / view.totalRev : 1 } : null), [c, id, filters.start, filters.end, catDailyFetch, view.totalRev, view.netRevenueCalc])
-  const prevName = prevState?.pr ? fmtDateRangeHuman(prevState.pr.start, prevState.pr.end, { withYear: false }) : 'the previous period'
   const o = data[c.obj] || {}
   const estDays = c.estimate ? num0(o.estimatedDays) : 0
   const catSum = Object.values(view.catMap).reduce((t, v) => t + v.rev, 0)
   const estGap = c.estimate && estDays > 0 && view.totalRev - catSum > 1000 ? view.totalRev - catSum : 0
-  const estFoot = estGap > 0 ? <div className="fn" role="note">{fmt(estGap)} estimate not split by category: the category, product and location tables cover reported days only.</div> : null
+  const estFoot = estGap > 0 ? `Reported days only: ${fmt(view.totalRev - estGap)} of ${fmt(view.totalRev)} (the category, product and location tables leave out the ${fmt(estGap)} estimate)` : null
 
   if (c.pending) {
     return (
@@ -87,26 +87,17 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
     <div className="sv2 page">
       <style>{SV2_CSS}{CSS}</style>
       <SubRow subTabs={subTabs} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} />
-      {c.estimate && estDays > 0 && o.latestRealDate && <div className="bn" role="note">Data available till {day(o.latestRealDate)}; the last {estDays} day{estDays === 1 ? '' : 's'} {estDays === 1 ? 'is a 7-day rolling estimate' : 'are 7-day rolling estimates'}.{id === 'flipkart' ? ` The category, product and location tables below use the reported days only (${fmt(Object.values(view.catMap).reduce((s, v) => s + v.rev, 0))} of ${fmt(view.totalRev)}), so their changes against the previous period read lower than they are.` : ''}</div>}
       <HeadlineCard data={view} filters={filters} prevState={chPrev} cfg={cfg} label={`${c.name} · gross revenue incl. GST`} />
       {id === 'offline' && <OfflineBreakdownCard data={data} sub={offlineSub} />}
       <EntityTable partialLabel="SC only" title={ent.title} rows={entRows} hasType={ent.hasType} returnLabel={ent.returnLabel} status={retStatus} sub={id === 'ebo' ? 'stores come from the store master' : ''} />
-      {estFoot}
-      {id === 'amazon' && <div className="nt" role="note">Products, categories and locations below are Seller Central only: Vendor Central reports no location, and only Seller Central has a previous-period comparison by product.</div>}
       <MoversCard data={view} prevState={chPrev} />
-      <WhatSold data={view} prevState={chPrev} />
-      {estFoot}
+      <WhatSold data={view} prevState={chPrev} note={id === 'amazon' ? 'Seller Central only' : null} foot={estFoot} />
       {id === 'amazon' && amzView === 'vc'
         ? <section className="card nt" aria-label="Where"><b>Vendor Central has no location data.</b> Switch to Overall or Seller Central to see where Amazon sells.</section>
         : <WhereCard data={view} prevState={chPrev} geoFull={kind => <GeoTable kind={kind} view={view} />} />}
       
       {c.rich && <ReturnsCard data={data} id={id} ret={ret} prevRet={prevCh?.totalReturnPct ?? null} reasons={o.returnReasons || []} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} />}
       <DetailSection data={view} logos={logos} renderMatrix={renderMatrix} cat={catFetch} extra={c.rich ? reasonsNode : null} />
-      <section className="card ds" aria-label="Data status">
-        <span><i />Sales updated {ago(data.asOf)}{data.asOf ? ` (${new Date(data.asOf).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })})` : ''}</span>
-        {estDays > 0 && <span><i className="w" />{c.name} last {estDays} day{estDays === 1 ? '' : 's'} {estDays === 1 ? 'is an estimate' : 'are estimates'}</span>}
-        <span className="n">Hover ⓘ for definitions · ▲/▼ compare with {prevName} · numbers are {c.name} only and match its row on the Overview</span>
-      </section>
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { fmtDateRangeHuman } from '../../responsive/format.js'
 import { categoryMix, bestSellers } from './overallV2Data.js'
 import { Delta, Seg } from './ui.jsx'
 import { useNeedPrevDetail } from './useNeedPrevDetail.js'
+import { CardFootNote } from '../../shell/EstimatePieces.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
 
 const SHADES = SERIES
@@ -101,12 +102,13 @@ function Best({ data, prevState }) {
   )
 }
 
-export default function WhatSold({ data, prevState }) {
+export default function WhatSold({ data, prevState, note = null, foot = null }) {
   const needRef = useNeedPrevDetail(prevState)
   return (
     <>
-      <SectionHeading title="Products and categories" />
+      <SectionHeading title="Products and categories" note={note} />
       <div className="g2" ref={needRef}><Mix data={data} prevState={prevState} /><Best data={data} prevState={prevState} /></div>
+      {foot && <CardFootNote>{foot}</CardFootNote>}
     </>
   )
 }

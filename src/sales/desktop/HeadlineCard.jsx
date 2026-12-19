@@ -9,6 +9,7 @@ import { useLastMonth } from '../../overview/desktop/useLastMonth.js'
 import { UNITS_AS_ORDERS_TIP } from '../../unitsAsOrders.js'
 import Info, { INFO_CSS } from '../../overview/desktop/InfoTip.jsx'
 import { Delta } from './ui.jsx'
+import { EstimatedPill } from '../../shell/EstimatePieces.jsx'
 import { useViewportWidth } from '../../responsive/useBreakpoint.js'
 
 const rupees = v => `₹${Math.round(v || 0).toLocaleString('en-IN')}`
@@ -45,13 +46,12 @@ const CSS = `
 .hc .leg{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:#76807b;margin-top:4px}
 .hc .leg i{display:inline-block;width:18px;height:0;border-top:2.5px solid #1f5a3d;vertical-align:middle;margin-right:6px}.hc .leg i.p{border-top:2px dashed #9aa39e}
 .hc .leg .sp{flex:1}.hc .leg .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
-.hc .est{font-size:11.5px;color:#76807b;background:#f1f4f2;border-radius:999px;padding:2px 9px;white-space:nowrap}
 .hc .note{font-size:11.5px;color:#b7791f;margin-top:6px}
 .hc.rel{position:relative}.hc .olk{position:absolute;top:18px;right:22px;font:inherit;font-size:12.5px;font-weight:600;color:#1f5a3d;background:none;border:0;cursor:pointer;padding:0;flex:none;white-space:nowrap}.hc .olk:hover{text-decoration:underline}
 `
 
 // cfg (opt-in, channel tabs): { kpis: [keys], ret: {value,status,limit}, extras, chKey, name, lab (headline label), info }
-export default function HeadlineCard({ data, filters, prevState, label = 'Gross revenue incl. GST', cfg = null, showPace = true, onOpenSales = null }) {
+export default function HeadlineCard({ data, filters, prevState, label = 'Gross revenue incl. GST', cfg = null, showPace = true, onOpenSales = null, estimate = null }) {
   const { pr, prev, failed } = prevState
   const [sel, setSel] = useState('gross')
   const rangeKey = `${filters?.start}|${filters?.end}`
@@ -123,7 +123,7 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
       <div className="top">
         <div style={{ minWidth: 0 }}>
           <div className="lab">{label} <Info label="What is Gross revenue?" text={cfg ? `Gross revenue including GST of ${nm}. Equals the ${nm} row of the Channels table on the Overview for the same dates.${cfg.estDays > 0 ? ` The last ${cfg.estDays} day${cfg.estDays === 1 ? ' is' : 's are'} 7-day rolling estimates (the report has not arrived yet), so the change vs the previous period is shown in grey: it is not a like-for-like ▲/▼.` : ''}` : 'Gross revenue including GST, all channels. Equals the Gross tile on the Overview for the same dates.'} /></div>
-          <div className="big"><b>{fmt(m.totalRev)}</b><Delta value={d?.gross} neutral={!!(cfg?.estDays || cfg?.cmpNote)} />{cfg?.cmpNote && <Info label="Compared with all of Amazon" text={cfg.cmpNote} />}{cfg?.estDays > 0 && <span className="est" title={cfg.estTip}>incl. {cfg.estDays} estimated day{cfg.estDays === 1 ? '' : 's'}</span>}</div>
+          <div className="big"><b>{fmt(m.totalRev)}</b><Delta value={d?.gross} neutral={!!(cfg?.estDays || cfg?.cmpNote)} />{cfg?.cmpNote && <Info label="Compared with all of Amazon" text={cfg.cmpNote} />}{cfg?.estDays > 0 && <EstimatedPill days={cfg.estDays} note={cfg.estTip} />}{!cfg && estimate?.estimatedDays > 0 && <EstimatedPill days={estimate.estimatedDays} note={estimate.note} />}</div>
           <div className="ctx">
             <span>{count(m.nOrders)} orders · {count(m.totalQty)} units{cfg?.note ? ` · ${cfg.note}` : ''}{prevGross > 0 ? ` · ${fmt(prevGross)} in ${prevName}` : ''}</span>
             {data.momRev > 0 && <span className="p">MoM <Delta value={pctChange(m.totalRev, data.momRev)} /></span>}

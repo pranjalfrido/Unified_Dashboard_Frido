@@ -93,7 +93,7 @@ function TierPane({ data, prevState }) {
   )
 }
 
-export default function WhereCard({ data, prevState, geoFull }) {
+export default function WhereCard({ data, prevState, geoFull, headNote = null }) {
   const [view, setView] = useState('states')
   const [mapMode, setMapMode] = useState('share')
   const [full, setFull] = useState(false)
@@ -103,7 +103,7 @@ export default function WhereCard({ data, prevState, geoFull }) {
   const noLoc = st.unattributedShare
   return (
     <>
-      <SectionHeading title="Channels and states" />
+      <SectionHeading title="Channels and states" note={headNote} />
       <section className="card wh" aria-label="Where the sales came from" ref={needRef}>
         <style>{CSS}</style>
         <div className="ct">
