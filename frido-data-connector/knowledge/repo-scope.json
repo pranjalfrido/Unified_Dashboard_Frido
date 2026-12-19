@@ -13,6 +13,8 @@
     "api/_intlSplit.js",
     "src/intlSplit.js",
     "src/offlineNet.js",
+    "src/sales/desktop/channelView.js",
+    "api/cat-daily.js",
     "src/pnl/desktop/sndPill.js",
     "src/sales/desktop/returnAnalysisAgg.js",
     "src/config/returnReasonOwners.js",
