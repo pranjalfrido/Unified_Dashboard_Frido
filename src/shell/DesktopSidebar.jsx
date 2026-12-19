@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { SB_MIN, SB_MAX, SB_DEFAULT } from './layoutPrefs.js'
+import FridoNavigatorLogo from './FridoNavigatorLogo.jsx'
 
 // Desktop sidebar (>= 1024 px): white, grouped, resizable 200–300 px, collapsible to a 72 px icon rail.
 // Items are real links (Ctrl/⌘+click opens a new tab; Tab focuses them). Nothing here decides access: it only
@@ -8,9 +9,11 @@ const CSS = `
 .dsb{position:relative;flex:none;height:100%;background:#fff;border-right:1px solid #e6ebe8;display:flex;flex-direction:column;min-width:0;z-index:400;font-family:var(--font,'Inter',sans-serif);font-variant-numeric:tabular-nums;overflow:visible}
 .dsb-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 12px}
 .dsb-scroll::-webkit-scrollbar{width:0}
-.dsb-brand{display:flex;align-items:center;gap:10px;padding:18px 16px 14px;min-height:68px}
+.dsb-brand{display:flex;align-items:center;gap:10px;padding:16px 12px 12px 24px;min-height:68px}
 .dsb-bm{flex:none;display:flex}
-.dsb-bt{min-width:0;flex:1}.dsb-bt b{display:block;font-size:15px;font-weight:700;color:#18221d;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dsb-bt span{display:block;font-size:11px;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.dsb-home{flex:1;min-width:0;display:flex;align-items:center;padding:0;border:0;background:transparent;font:inherit;border-radius:8px;cursor:default}.dsb-home.go{cursor:pointer}
+.dsb-home:focus-visible{outline:2px solid #1f5a3d;outline-offset:3px}
+.dsb-bm{display:none}.dsb.rail .dsb-bm{display:flex}.dsb.rail .dsb-home{display:none}.dsb-bm.go{cursor:pointer}
 .dsb-col{flex:none;width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:#76807b;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .12s,background .12s}
 .dsb:hover .dsb-col,.dsb-col:focus-visible{opacity:1}.dsb-col:hover{background:#f1f4f2;color:#18221d}
 .dsb-gl{font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#76807b;padding:14px 12px 6px}
@@ -38,8 +41,8 @@ const CSS = `
 .dsb-rz{position:absolute;top:0;right:-3px;width:6px;height:100%;cursor:col-resize;z-index:5;background:transparent}
 .dsb-rz:hover,.dsb-rz:focus-visible,.dsb-rz.drag{background:linear-gradient(90deg,transparent 2px,rgba(31,90,61,.35) 2px,rgba(31,90,61,.35) 4px,transparent 4px);outline:none}
 .dsb.rail .dsb-scroll{padding:0 10px}
-.dsb.rail .dsb-brand{flex-direction:column;gap:8px;padding:14px 0 10px}
-.dsb.rail .dsb-bt,.dsb.rail .dsb-lb,.dsb.rail .dsb-un,.dsb.rail .dsb-dots,.dsb.rail .dsb-ftl{display:none}
+.dsb.rail .dsb-brand{flex-direction:column;align-items:center;gap:8px;padding:14px 0 10px}
+.dsb.rail .dsb-lb,.dsb.rail .dsb-un,.dsb.rail .dsb-dots,.dsb.rail .dsb-ftl{display:none}
 .dsb.rail .dsb-it,.dsb.rail .dsb-ft{justify-content:center;padding:0}
 .dsb.rail .dsb-gl{height:1px;padding:0;margin:10px 12px;background:#e6ebe8;font-size:0}
 .dsb.rail .dsb-bd{position:absolute;top:-3px;right:-4px;width:9px;height:9px;padding:0;font-size:0;line-height:0;background:#c0392b;border:2px solid #fff;box-sizing:content-box}
@@ -111,6 +114,7 @@ export default function DesktopSidebar({ groups, icons, width, rail, setWidth, r
   const keepFly = () => clearTimeout(flyTimer.current)
 
   const all = groups.flatMap(g => g.items)
+  const home = all.find(i => i.id === 'overview') // present only when the person may open Overview (navModel applies the access rules)
   const flyItem = fly && all.find(i => i.id === fly.id)
   const initials = (profile?.name || profile?.email || '?').trim().charAt(0).toUpperCase()
 
@@ -118,8 +122,10 @@ export default function DesktopSidebar({ groups, icons, width, rail, setWidth, r
     <nav className={`dsb${rail ? ' rail' : ''}`} style={{ width }} aria-label="Main">
       <style>{CSS}</style>
       <div className="dsb-brand">
-        <span className="dsb-bm">{brand}</span>
-        <span className="dsb-bt"><b>Navigator</b><span>Frido · Business OS</span></span>
+        <span className={`dsb-bm${home ? ' go' : ''}`} onClick={() => home && home.onSelect()} title={home ? 'Go to Overview' : undefined}>{brand}</span>
+        <button type="button" className={`dsb-home${home ? ' go' : ''}`} onClick={() => home && home.onSelect()} title={home ? 'Go to Overview' : undefined} aria-label="Frido Navigator" tabIndex={home ? 0 : -1}>
+          <FridoNavigatorLogo height={40} />
+        </button>
         <button type="button" className="dsb-col" onClick={toggleRail} aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'} title={rail ? 'Expand sidebar (Ctrl/⌘ B)' : 'Collapse sidebar (Ctrl/⌘ B)'}><Chevron rail={rail} /></button>
       </div>
       <div className="dsb-scroll">
