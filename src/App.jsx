@@ -70,6 +70,8 @@ import { desktopStatus } from './config/metricTargets.js'
 import DesktopSidebar from './shell/DesktopSidebar.jsx'
 import { useDisplayScale } from './shell/displayScale.js'
 import DesktopHeaderV2 from './shell/DesktopHeaderV2.jsx'
+import ExportButton from './shell/ExportButton.jsx'
+import { exportFileName } from './shell/exportTable.js'
 import { CustomerSwitch, intelStatusText, SUPPORT_STATUS_TEXT } from './customer/frame/CustomerFrameV2.jsx'
 const loadCustomerIntelV2 = () => import('./customer/intel/CustomerIntelV2.jsx')
 const CustomerIntelV2 = lazy(loadCustomerIntelV2)
@@ -7673,6 +7675,7 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
   const [search, setSearch] = useState('')
   const toggleSku = key => setExpandedSku(prev => ({ ...prev, [key]: !prev[key] }))
   const table = useSortableTable('gross')
+  const tblRef = useRef(null)
 
   if (!catData || Object.keys(catData).length === 0) {
     return (
@@ -7877,14 +7880,14 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
 .cm2 tr:not([style*="sticky"]) td:nth-child(1)>span,.cm2 tr:not([style*="sticky"]) td:nth-child(2)>span{display:block!important;overflow:hidden;text-overflow:ellipsis}
 .cm2 tr[style*="sticky"] td{white-space:nowrap}
 .cm2 th:first-child,.cm2 td:first-child{position:sticky;left:0;z-index:2;background:#fff!important;box-shadow:1px 0 0 #eef1ef}.cm2 th:first-child{z-index:4}
-.cm2 tr[style*="sticky"] td{position:sticky!important;bottom:0;background:#f6f9f7!important;color:#18221d!important;z-index:3;border-top:1px solid #d6e3db!important}
+.cm2 tr[style*="sticky"] td{position:sticky!important;bottom:0;background:#f3f6f4!important;color:#18221d!important;z-index:3;border-top:1px solid #d6e3db!important;box-shadow:0 2px 0 #f3f6f4}
 .cm2 tr[style*="sticky"] td:first-child{left:0;z-index:5}
 .cm2 tr[style*="sticky"]{z-index:6!important}
-.cm2 th,.cm2 td{font-family:var(--font)!important;font-variant-numeric:tabular-nums;overflow:visible!important;text-overflow:clip!important;background:transparent!important;border-bottom:1px solid #f0f3f1!important;color:#18221d}
+.cm2 th,.cm2 td{font-family:var(--font)!important;font-variant-numeric:tabular-nums;overflow:visible!important;text-overflow:clip!important;background:transparent!important;border-bottom:1px solid #f0f3f1!important;color:#2b3430}
 .cm2 th{font-size:10.5px!important;font-weight:700!important;letter-spacing:.06em!important;text-transform:uppercase;color:#76807b!important;background:#fff!important;border-bottom:1px solid #e6ebe8!important;padding:8px 10px!important}
 .cm2 td{font-size:12.5px!important;padding:9px 10px!important}
 .cm2 tr{box-shadow:none!important;background:transparent!important}.cm2 tbody tr:hover td{background:#f8faf9!important}
-.cm2 tfoot td,.cm2 tr[style*="sticky"] td{background:#f6f9f7!important;font-weight:700}
+.cm2 tfoot td,.cm2 tr[style*="sticky"] td{background:#f3f6f4!important;font-weight:700}
 .cm2 .pl{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;line-height:18px}
 .cm2 .pl.good{background:#e3f3ea;color:#1f8a4c}.cm2 .pl.warn{background:#fbf0d9;color:#9a6a12}.cm2 .pl.bad{background:#fbe5e2;color:#c0392b}
 `}</style>}
@@ -7895,9 +7898,10 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
             style={plainHeader
               ? { fontSize: 12, padding: '5px 10px', borderRadius: 6, border: `1px solid ${C.border2}`, background: '#fff', color: C.t1, outline: 'none', fontFamily: 'var(--font)', width: isMob ? 120 : 150 }
               : { fontSize: 11.5, padding: '4px 9px', borderRadius: 6, border: `1px solid ${C.border}`, background: C.card, color: C.t1, width: isMob ? 120 : 200, outline: 'none' }} />
+          {!isMob && <ExportButton tableRef={tblRef} sheet="Category matrix" fileName={() => exportFileName('sales_category_matrix', [title || 'category revenue matrix', rangeStart && rangeEnd ? `${rangeStart}_to_${rangeEnd}` : '', q ? `search ${q}` : ''])} />}
         </div>
       </div>
-      <div style={{ overflowX: 'auto', overflowY: 'auto', paddingRight: 10, maxHeight: 440 }}>
+      <div ref={tblRef} style={{ overflowX: 'auto', overflowY: 'auto', paddingRight: 10, maxHeight: 440 }}>
         {/* border-collapse:separate (only for the plainHeader variant) — collapse mode was
             silently failing to repaint the sticky header/footer's own border once scrolled (a
             known browser quirk with sticky <th>/<tr> + collapsed table borders); separate mode
