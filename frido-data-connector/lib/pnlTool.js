@@ -75,12 +75,14 @@ export async function runPnlTool(args = {}, seen) {
     `P&L → ${LABEL[tab]} · ${start} to ${end} (IST) · as the P&L page computes it`,
     `ACCURACY: ${exact ? 'matches the P&L page' : 'UNVERIFIED. Start your answer with exactly "Unverified, please cross-check the P&L page:" and then give the numbers.'}`,
     `COGS month used: ${cogsLines.length ? cogsLines.join('; ') : 'not available'}`,
+    tab === 'shopify' ? 'DEFINITION: D2C = Shopify India only (MyFrido + Mobility). International is its own channel and is not in these numbers.' : null,
+    tab === 'offline' ? 'DEFINITION: Offline net revenue = sales ex-GST minus credit notes ex-GST, credit notes booked on the credit-note date (they carry no link to the original invoice). Credit notes are already out of net_revenue; do not subtract them again.' : null,
     'metric\tvalue',
     ...rows.map(([m, v]) => { if (seen && v != null) seen.add(formatRupees(v)); return `${m}\t${money(v)}`; }),
     `cogs_pct_of_net\t${pct(k.cogsPct)}`, `gross_margin_pct\t${pct(k.gmPct)}`, `snd_pct\t${pct(k.sndPct)}`, `cm1_pct\t${pct(k.cm1Pct)}`,
     `marketing_pct_of_net\t${pct(k.spendPct)}`, `cm2_pct\t${pct(k.cm2Pct)}`, `roas\t${k.roas == null ? 'n/a' : k.roas.toFixed(2)}`,
     `orders\t${s.orders == null ? 'n/a' : indianInt(s.orders)}`, `units\t${s.units == null ? 'n/a' : indianInt(s.units)}`,
-  ];
+  ].filter(l => l != null);
   if (args.breakdown) {
     const m = Object.entries(s.margins || {}).map(([sc, v]) => ({ sc, cat: v.cat, excRev: v.excRev, cm1: v.cm1 })).sort((a, b) => b.cm1 - a.cm1);
     const fmt = r => `${r.sc}\t${r.cat}\t${money(r.excRev)}\t${money(r.cm1)}\t${r.excRev ? pct((r.cm1 / r.excRev) * 100) : 'n/a'}`;

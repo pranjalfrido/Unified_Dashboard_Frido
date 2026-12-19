@@ -12,6 +12,7 @@
     "api/_cancelTiming.js",
     "api/_intlSplit.js",
     "src/intlSplit.js",
+    "src/offlineNet.js",
     "src/pnl/desktop/sndPill.js",
     "src/sales/desktop/returnAnalysisAgg.js",
     "src/config/returnReasonOwners.js",

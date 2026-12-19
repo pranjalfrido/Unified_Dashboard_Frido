@@ -45,7 +45,7 @@ Pulse may read `_inventory_shared.js` (read-only) so inventory answers can follo
 
 ## 4. Answering rules
 
-1. **Defaults when not said:** dates = this month (1st to today, IST); channel = all channels. "D2C" = Shopify MyFrido + Mobility (Shopify India only: International is its own channel on the dashboard since 19 Dec 2026, no Retail Store).
+1. **Defaults when not said:** dates = this month (1st to today, IST); channel = all channels. "D2C" = Shopify MyFrido + Mobility (Shopify India only: International is its own channel on the dashboard since 19 Dec 2026, no Retail Store). "Offline net" = ex-GST sales minus ex-GST credit notes, booked on the credit-note date (the Sales, Overview and P&L figures agree; never subtract credit notes again).
 2. **Ask back only when the answer would change a lot:** Amazon Seller Central vs Vendor Central; "best/top courier" (by volume, delivery rate, RTO or cost?); a name matching several SKUs. Otherwise assume and state it.
 3. **Data missing** → one line ("COGS for October isn't loaded yet; latest is September.") and stop.
 4. **Read only:** never write, update, delete or create anything; if asked, refuse in one line.
