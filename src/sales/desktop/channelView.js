@@ -5,7 +5,7 @@ import { channelReturnPcts } from '../../overview/desktop/overviewDesktopData.js
 import { channelReturnStatus, returnPctByChannel } from '../../config/metricTargets.js'
 import { titleCase } from './overallV2Data.js'
 import { offlineNet } from '../../offlineNet.js'
-import { resolvedAggWhere, resolvedAggOf } from '../../../api/_resolvedAgg.js'
+import { resolvedAggWhere } from '../../../api/_resolvedAgg.js'
 
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0)
 
