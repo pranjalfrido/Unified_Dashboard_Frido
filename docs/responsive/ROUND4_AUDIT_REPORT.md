@@ -1,3 +1,19 @@
+# Round 4 + audit report
+
+## Phase 1 summary (pushed before Phase 2)
+1. Detail tables plain (no heat colouring), shared Export button (CSV/XLSX) on Sales detail tables and auto-added to any 6+ row, 3+ column table (Overview skipped). Agent S2.
+2. No full-width notice strips: replaced by "incl. N estimated days" headline pill, header status "Live · data till <date> · n days estimated", card footers. Real errors stay inside their card (P&L cost sheet, Customer/Inventory load errors, Courier allocation partial-load banner).
+3. Sub-tabs now filter the data. Cause: new layout D2C sub-tabs only set filters.subChannel and ChannelTabV2 read D2C-wide chMap.Shopify; narrowing existed only in the old ChannelTab. Fixed for D2C and Offline; Amazon/Return analysis/P&L already worked. Details: SUBTAB_BUG_FINDINGS.md.
+4. Previous period per D2C sub-tab has only gross; other deltas blank (never compared with all of D2C). SQL drafts for the rest are in the Agent A section.
+5. Return % tile on every Sales channel (Blinkit, Instamart, Zepto, International: "Not available") and on P&L Overall + every channel (sub-line "units · orders · return X.X%").
+6. Credit notes tile on Sales Offline (all sub-tabs) and P&L Offline.
+7. No black focus box: Chrome default focus ring replaced by one green keyboard-only ring (index.css, >=1024 px new layout).
+8. KPI rows line up: Support Load row gets a 6th tile "Avg resolution time" (CSAT, reopen rate, tickets per agent are not in the data). Sidebar polish done.
+9. Checks: 715 tests, build ok; phone/tablet 0 differing pixels in S1 (54 captures, 9 pages) and A (32 captures, Sales+P&L); S2's own phone diff was not run (covered by S1/A on those pages; remaining pages go to the final check).
+10. Not done in Phase 1: hover test and DPR 1.5 numbers pass for Agent A, 1920 tile-edge measurement, estimated-days pattern on charts outside Sales/P&L, own Export links on Ads/Inventory cards still not on the shared button.
+
+---
+
 
 ## Agent S2 (detail tables, Export, no status strips)
 
