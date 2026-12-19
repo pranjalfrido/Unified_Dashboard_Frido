@@ -177,7 +177,8 @@ export default function CourierAllocDesktop({ onStatus }) {
   const meta = d.meta
   useEffect(() => {
     if (!onStatus) return
-    onStatus(meta ? `Data to ${dataTimeText(meta.data_time)} · published ${dowDayMon(meta.publish_date)} · next publish ${dowDayMon(meta.next_publish)}` : 'Courier allocation')
+    const late = !!meta && daysBetween(meta.next_publish, new Date().toISOString().slice(0, 10)) > 1
+    onStatus(meta ? `Data to ${dataTimeText(meta.data_time)} · published ${dowDayMon(meta.publish_date)} · next publish ${dowDayMon(meta.next_publish)}${late ? ' (overdue: showing last week)' : ''}` : 'Courier allocation', late)
   }, [meta, onStatus])
 
   // close popovers on outside click / Esc
@@ -197,7 +198,6 @@ export default function CourierAllocDesktop({ onStatus }) {
   if (!d.meta || !d.ov) return <div className="ca-root" ref={root}><style>{CA_CSS}</style><div className="ca-state" aria-busy="true"><b>Loading courier allocation…</b>Reading this week's published data</div></div>
 
   const today = new Date().toISOString().slice(0, 10)
-  const stale = daysBetween(meta.next_publish, today) > 1
   const warehouses = [...new Set((ov.sdp || []).map(s => s.facility))].filter(w => w && w !== 'Other').sort()
   const actives = (ov.account_health || []).filter(a => a.active)
   const F = filters
@@ -256,7 +256,6 @@ export default function CourierAllocDesktop({ onStatus }) {
         </div>
         <div className="fd-chips" ref={setChipSlot} />
         <div className="wrap">
-          {stale && <div className="ca-stale" role="status">This week's update has not arrived: the data is from {dataTimeText(meta.data_time)} and was due on {dowDayMon(meta.next_publish)}. The numbers below are last week's.</div>}
           {err && <div className="ca-stale" role="alert">Part of the page could not load ({err}). <a className="lk" role="button" tabIndex={0} onClick={() => { setErr(null); setTick(t => t + 1) }}>Try again</a></div>}
           {tab === 'overview' && (dir === 'fwd' ? <Overview ov={ov} meta={meta} rf={d.rf} F={F} open={open} setOpen={setOpen} openAcct={openAcct} goTab={goTab} /> : <OverviewRev rr={d.rr} meta={meta} ov={ov} />)}
           {tab === 'rules' && <Rules rf={d.rf} rr={d.rr} ov={ov} meta={meta} dir={dir} ruleOk={ruleOk} open={open} setOpen={setOpen} />}

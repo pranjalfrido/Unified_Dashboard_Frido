@@ -1,7 +1,7 @@
 // Inventory > Sales & allocation, new desktop layout (>= 1024 px, admin "Use new layout"). Same numbers as today's page; browser-side derivation only.
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Card, Seg, GranSeg, Spark, Tile, SplitBox, Stands, Legend, XChart, HBars, Chips, ExportMenu, Delta, G } from '../shared/ivKit.jsx'
-import { fmtInt, fmtRupee, fmtUnitsShort, fmtDay, fmtIstTime } from '../shared/ivFormat.js'
+import { fmtInt, fmtRupee, fmtUnitsShort, fmtDay } from '../shared/ivFormat.js'
 import { TabControls } from '../frame/InventoryFrameV2.jsx'
 import { SearchableMultiSelect, exportCsv } from '../../theme.jsx'
 import { SALES_INSIGHT_RULES as R, makeDedupe } from '../../salesInsightRules.js'
@@ -200,7 +200,7 @@ function MatrixCard({ M, revenueAvailable, dates, setFilters, filters, data, exp
   )
 }
 
-export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilters, asOf, lastSalesDate, v2, filterPanel, filterCount, matrix, exportMatrix, revenueAvailable }) {
+export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilters, v2, filterPanel, filterCount, matrix, exportMatrix, revenueAvailable }) {
   const [gran, setGran] = useState('daily')
   const [tile, setTile] = useState('units')
   const dedupe = useMemo(() => makeDedupe(), [])
@@ -255,7 +255,6 @@ export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilt
     { label: 'Sales matrix (CSV)', onClick: exportMatrix },
   ]
 
-  const dsc = `Unicommerce${asOf ? `, updated ${fmtIstTime(asOf)}` : ''}`
   return (
     <>
       <style>{SALES_CSS}</style>
@@ -305,7 +304,6 @@ export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilt
 
       <MatrixCard M={matrix} revenueAvailable={revenueAvailable} dates={dateFilters} setFilters={setFilters} filters={filters} data={data} exportMatrix={exportMatrix} />
 
-      <section className="iv-card iv-dst"><span><b>Sales</b>{dsc}{lastSalesDate ? ` · to ${fmtDay(lastSalesDate)}` : ''}</span>{snapText && <span><b>Stock check</b>Health snapshot {snapText}</span>}{prev && <span><b>Compare</b>{rangeLabel(prev.range?.start, prev.range?.end)}, same number of days</span>}</section>
       </div>
     </>
   )

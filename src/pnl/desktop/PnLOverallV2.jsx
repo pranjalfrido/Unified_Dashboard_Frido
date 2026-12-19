@@ -45,7 +45,7 @@ const Cell = ({ v, why, neg }) => (v == null ? <td className="na" title={why || 
 
 // entries: [{ id, label, gross, net, kpi, allocated, why:{gm,cm1,spend,cm2}, prevGross, prevNet, partial }]
 export default function PnLOverallV2({ model }) {
-  const { entries, gross, net, units, orders, daily, prevDaily, prevGrossAll, prevSummary, startDate, endDate, estimatedNote, cogs, onPickTab } = model
+  const { entries, gross, net, units, orders, daily, prevDaily, prevGrossAll, prevSummary, startDate, endDate, cogs, onPickTab } = model
   const [mode, setMode] = useState('profit')
   const [dotTip, setDotTip] = useState(null) // floating hover detail of the margin-vs-size dots (never in the page flow)
   const prevReady = prevSummary?.status === 'ready'
@@ -90,7 +90,6 @@ export default function PnLOverallV2({ model }) {
   return (
     <div className="sv2 pv2 pvo" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <style>{SV2_CSS}{CSS}</style>
-      {estimatedNote && <div className="note" role="note"><span>{estimatedNote}</span></div>}
       <PnLHeadlineV2 h={h} />
       <PnLBridgeV2 steps={steps} prevLabel={prevLabel} />
       <section className="card" aria-label="Channels">

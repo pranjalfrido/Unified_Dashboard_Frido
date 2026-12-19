@@ -92,7 +92,7 @@ const CSS = `
 .av2 .pills{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 12px}
 .av2 .pl{font:inherit;font-size:12.5px;font-weight:600;border:1px solid #e1e8e4;background:#fff;color:var(--tx);border-radius:999px;padding:5px 13px;cursor:pointer;display:inline-flex;gap:7px;align-items:center}.av2 .pl b{color:var(--mu);font-weight:600}
 .av2 .pl:hover{background:#f6f9f7}.av2 .pl.on{background:#1f5a3d;border-color:#1f5a3d;color:#fff}.av2 .pl.on b{color:#d6e6dc}
-.av2 .note{background:#f6f8f7;border:1px solid var(--ln);border-radius:10px;padding:9px 13px;font-size:12.5px;color:#3c4a42;margin:0 0 12px}
+.av2 .note{background:none;border:0;border-radius:0;padding:0;font-size:11.5px;color:#76807b;margin:8px 0 0;line-height:1.4}
 .av2 .lk{font:inherit;font-size:12.5px;font-weight:700;color:#1f5a3d;background:none;border:0;cursor:pointer;padding:2px 0;white-space:nowrap}.av2 .lk:hover{text-decoration:underline}
 .av2 .pop{position:absolute;right:0;top:100%;margin-top:6px;background:#fff;border:1px solid var(--ln);border-radius:12px;box-shadow:0 8px 24px rgba(24,34,29,.12);padding:10px;z-index:60;text-align:left}
 .av2 .pop .pl{display:block;border:0;border-radius:0;padding:5px 4px;font-size:12.5px;font-weight:500;color:var(--tx)}.av2 .pop label{display:flex;gap:8px;align-items:center;font-size:12.5px;padding:5px 4px;cursor:pointer}

@@ -3,6 +3,7 @@ import { fmt } from '../../overview/desktop/money.js'
 import { fmtDateRangeHuman } from '../../responsive/format.js'
 import { groupHeroTrend } from '../../overview/overviewMetrics.js'
 import { Chart } from '../../overview/desktop/SalesTrend.jsx'
+import { EstimatedPill } from '../../shell/EstimatePieces.jsx'
 import Info, { INFO_CSS } from '../../overview/desktop/InfoTip.jsx'
 import { Delta, Seg } from '../../sales/desktop/ui.jsx'
 import { useViewportWidth } from '../../responsive/useBreakpoint.js'
@@ -121,7 +122,7 @@ export default function PnLHeadlineV2({ h }) {
       <div className="top">
         <div style={{ minWidth: 0 }}>
           <div className="lab">{h.label} {h.tip && <Info label={`What is ${h.label}?`} text={h.tip} />}</div>
-          <div className="big"><b>{fmt(h.gross)}</b><Delta value={signedNum(h.grossChange)} neutral={!!h.grossNeutral || h.estDays > 0} />{h.estDays > 0 && <><span className="estd" title={h.estTip}>incl. {h.estDays} estimated day{h.estDays === 1 ? '' : 's'}</span><Info label={`Change includes ${h.estDays} estimated day${h.estDays === 1 ? '' : 's'}`} text={h.estTip} /></>}</div>
+          <div className="big"><b>{fmt(h.gross)}</b><Delta value={signedNum(h.grossChange)} neutral={!!h.grossNeutral || h.estDays > 0} />{h.estDays > 0 && <><EstimatedPill days={h.estDays} note={h.estTip} /></>}</div>
           {h.ctx && <div className="ctx">{h.ctx}</div>}
         </div>
         <RoomBox room={h.room} note={h.roomNote} />

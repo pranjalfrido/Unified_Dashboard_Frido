@@ -462,11 +462,13 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
   const active = tab === 'health' ? inv : tab === 'sales' ? sales : inward
 
   // New layout: one status line + refresh for the page header (App.jsx renders it). Each sub-tab has its own date / window control in the tab bar.
-  const statusText = tab === 'health'
+  const staleText = v2on && inv.staleAsOf ? ` · showing ${inv.staleAsOf === 'earlier' ? 'an earlier refresh' : fmtIstTime(inv.staleAsOf)} (live refresh failed)` : ''
+  const statusText0 = tab === 'health'
     ? (inv.data?.asOf ? `Stock snapshot ${fmtIstTime(inv.data.asOf)}${invLastSales ? ` · sales to ${fmtDay(invLastSales)}` : ''}` : 'Inventory health')
     : tab === 'sales'
-      ? (sales.data?.lastSalesDateConsidered ? `Sales to ${fmtDay(sales.data.lastSalesDateConsidered)}${sales.data.asOf ? ` · updated ${fmtIstTime(sales.data.asOf)}` : ''}` : 'Sales & allocation')
+      ? (sales.data?.lastSalesDateConsidered ? `Sales to ${fmtDay(sales.data.lastSalesDateConsidered)}${sales.data.asOf ? ` · updated ${fmtIstTime(sales.data.asOf)}` : ''}${inv.data?.asOf ? ` · stock check ${fmtIstTime(inv.data.asOf)}` : ''}` : 'Sales & allocation')
       : (inward.data?.meta?.end ? `Inward to ${fmtDay(inward.data.meta.end)}` : 'Inward')
+  const statusText = statusText0 + staleText
   const headerLoading = tab === 'inward' ? !!inward.loading : !!active.loading
   const refreshRef = useRef(null)
   useEffect(() => {
@@ -476,9 +478,9 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
   })
   useEffect(() => {
     if (!onStatus || !v2on) return undefined
-    onStatus({ text: statusText, loading: headerLoading, refresh: () => refreshRef.current?.() })
+    onStatus({ text: statusText, warn: !!staleText, loading: headerLoading, refresh: () => refreshRef.current?.() })
     return undefined
-  }, [onStatus, v2on, statusText, headerLoading])
+  }, [onStatus, v2on, statusText, staleText, headerLoading])
   useEffect(() => () => { if (onStatus) onStatus(null) }, [onStatus])
 
   // Inventory Health's Warehouse Health cards (Avg Sale / Allocation %) previously always
@@ -774,11 +776,6 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
           <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(208,59,59,0.12)', border: '1px solid rgba(208,59,59,0.35)', color: '#ff8b8b', fontSize: 12.5, margin: '0 24px' }}>
             ⚠ {active.error}
           </div>
-        )}
-        {v2on && inv.staleAsOf && (
-          <p role="note" data-testid="inv-stale-note" style={{ margin: '6px 0 -4px', padding: `0 ${bp.width >= 1440 ? 32 : 24}px`, fontSize: 12, color: '#7a5a12' }}>
-            <span style={{ color: '#b8862b', fontWeight: 700 }}>◌</span> Showing data from {inv.staleAsOf === 'earlier' ? 'an earlier refresh' : fmtIstTime(inv.staleAsOf)} (live refresh failed)
-          </p>
         )}
 
         <div style={{ display: tab === 'health' ? 'contents' : 'none' }}><InventoryHealthPage data={invData} filters={healthFilters} setFilters={setHealthFilters} sidebarTop={sidebarTop} asOf={inv.data?.asOf || null} lastSalesDate={invLastSales} allowedTabs={allowedTabs} isAdmin={isAdmin} invMobile={invMobile} onMenu={setHealthMenu} v2={v2on ? { active: tab === 'health', oosOpen, setOosOpen, loading: !!inv.loading, rawSkus: inv.data?.skus || null } : null} /></div>

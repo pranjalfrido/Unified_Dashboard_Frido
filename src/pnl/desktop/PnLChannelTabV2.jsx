@@ -78,10 +78,10 @@ export default function PnLChannelTabV2(p) {
 
   const showBanner = !!cogs?.failed
   const h = {
-    label: 'Gross revenue · incl. GST', tip: `Total sales value including GST, before returns.${marginInfo && !inProgress ? ` ${marginInfo}` : ''}`, gross, grossChange: pctChange(gross, prevGross), grossNeutral: false, estDays: estimatedDays, estTip: `The last ${estimatedDays} day${estimatedDays === 1 ? ' is' : 's are'} 7-day rolling estimates (the report has not arrived yet), so the change vs the previous period is not like-for-like. It is shown in grey, not as ▲/▼.`,
+    label: 'Gross revenue · incl. GST', tip: `Total sales value including GST, before returns.${marginInfo && !inProgress ? ` ${marginInfo}` : ''}`, gross, grossChange: pctChange(gross, prevGross), grossNeutral: false, estDays: estimatedDays, estTip: `The last ${estimatedDays} day${estimatedDays === 1 ? ' is' : 's are'} 7-day rolling estimates (the report has not arrived yet), so the change vs the previous period is not like-for-like. It is shown in grey, not as ▲/▼.${actualNet != null ? ` Net revenue includes ${fmt(net - actualNet)} estimated (no product detail); margins are on actual net.` : ''}`,
     ctx: `${fmtN(units)} units${orders > 0 ? ` · ${fmtN(orders)} orders` : ''} · ${curLabel}${note ? ` · ${note}` : ''}`,
     room, roomNote: null, kpis,
-    chart: { rows: chartRows, curLabel, prevLabel }, banner: [showBanner ? 'Cost sheet couldn’t be loaded: COGS and margins are estimates from ASP. Refresh to retry.' : null, actualNet != null ? `Net revenue includes ${fmt(net - actualNet)} estimated (${estimatedDays} day${estimatedDays === 1 ? '' : 's'}, no product detail). Margins are on actual net.` : null].filter(Boolean).join(' ') || null,
+    chart: { rows: chartRows, curLabel, prevLabel }, banner: showBanner ? 'Cost sheet couldn’t be loaded: COGS and margins are estimates from ASP. Refresh to retry.' : null,
   }
   const m = {
     tab, title, note, fvRows, margin, activeRule, setActiveRule: id => { setHighlightKey(null); setActiveRule(id) }, onPickRule: pickRule, highlightKey, tableRef, pendingPrev, prevLabel, prevReady,
