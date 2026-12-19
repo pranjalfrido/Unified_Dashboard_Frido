@@ -45,8 +45,9 @@ function Mix({ data, prevState }) {
       <div className="ct"><div><h3>Category mix</h3><span className="s">how each category's share shifted</span></div><Seg label="Category view" value={view} onChange={setView} options={[['category', 'Category'], ['sub', 'Sub-category']]} /></div>
       <div className="stk">
         <div className={`pane${view === 'category' ? '' : ' off'}`} aria-hidden={view !== 'category'}>
-          <div className="mixr"><span>{prevState?.pr ? fmtDateRangeHuman(prevState.pr.start, prevState.pr.end, { withYear: false }) : 'Previous'}</span>{bar(mix.prev, true)}</div>
-          <div className="mixr"><span>This period</span>{bar(mix.cur)}</div>
+          {!data.noPrev && <div className="mixr"><span>{prevState?.pr ? fmtDateRangeHuman(prevState.pr.start, prevState.pr.end, { withYear: false }) : 'Previous'}</span>{bar(mix.prev, true)}</div>}
+          <div className="mixr"><span>This period</span>{bar(mix.cur, !!data.noPrev)}</div>
+          {data.noPrev && <p className="why" style={{ color: '#76807b' }}>The previous period is only loaded for all of D2C, so share changes are not shown on a sub-tab.</p>}
           {mix.biggestGain && <p className="why">{mix.biggestGain.name} gained the most share ({pt(mix.biggestGain.shareChange)}){mix.biggestLoss ? `; ${mix.biggestLoss.name} lost the most (${pt(mix.biggestLoss.shareChange)})` : ''}.</p>}
           <table>
             <colgroup><col /><col style={{ width: 84 }} /><col style={{ width: 66 }} /><col style={{ width: 104 }} /><col style={{ width: 78 }} /></colgroup>
@@ -78,7 +79,7 @@ function Mix({ data, prevState }) {
 function Best({ data, prevState }) {
   const [kind, setKind] = useState('products')
   const prevSkuRev = prevState?.prev?.skuRev || null
-  const sets = useMemo(() => ({ products: bestSellers('products', { ...data, prevSkuRev }), skus: bestSellers('skus', { ...data, prevSkuRev }) }), [data, prevSkuRev])
+  const sets = useMemo(() => ({ products: bestSellers('products', { ...data, prevSkuRev, noPrev: !!data.noPrev }), skus: bestSellers('skus', { ...data, prevSkuRev, noPrev: !!data.noPrev }) }), [data, prevSkuRev])
   const pane = (id, b) => (
     <div className={`pane${kind === id ? '' : ' off'}`} aria-hidden={kind !== id} key={id}>
       <div className="lst">

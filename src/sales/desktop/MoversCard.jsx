@@ -113,11 +113,13 @@ export default function MoversCard({ data, prevState }) {
     <section className="card mv" aria-label="Top movers" ref={needRef}>
       <style>{CSS}</style>
       <div className="ct"><div><h3>Top movers</h3><span className="s">biggest ₹ change vs {cmp}</span></div><Seg label="Movers of" value={kind} onChange={setKind} options={KINDS} /></div>
-      {kind === 'skus' && !skusReady
+      {data.noPrev
+        ? <div className="empty">Changes vs {cmp} are not available on this sub-tab: the previous period is only loaded for all of D2C, and comparing a sub-channel with the whole channel would mislead.</div>
+        : kind === 'skus' && !skusReady
         ? <div className="empty">Loading the previous period for SKU changes…</div>
         : <div className="cols"><List tone="g" rows={growing} /><List tone="f" rows={falling} /></div>}
-      <div className="foot2"><span className="m">Ranked by ₹ change, so small items with big % swings don't crowd the list</span>
-        <button type="button" className="btn" ref={opener} onClick={() => setOpen(true)}>View all movers →</button></div>
+      {!data.noPrev && <div className="foot2"><span className="m">Ranked by ₹ change, so small items with big % swings don't crowd the list</span>
+        <button type="button" className="btn" ref={opener} onClick={() => setOpen(true)}>View all movers →</button></div>}
       {open && <MoversModal data={data} prevSkuRev={prevSkuRev} pr={prevState?.pr} kind={kind} onClose={() => { setOpen(false); opener.current?.focus() }} />}
     </section>
   )

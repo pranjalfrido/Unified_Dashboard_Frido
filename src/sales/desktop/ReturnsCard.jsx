@@ -25,9 +25,9 @@ const pct1 = v => (v == null ? '—' : `${v.toFixed(1)}%`)
 
 // Returns card for D2C and EBO: the five rates (each charts daily; the Return % chart carries the channel's limit line)
 // and "Why customers return". Numbers come from resolvedAgg (the same sums the Overview channel row uses).
-export default function ReturnsCard({ data, id, ret, prevRet, reasons = [], onOpenAnalysis }) {
+export default function ReturnsCard({ data, id, ret, prevRet, reasons = [], onOpenAnalysis, d2cSub = null }) {
   const [sel, setSel] = useState('total')
-  const rm = useMemo(() => returnsModel(data, id), [data, id])
+  const rm = useMemo(() => returnsModel(data, id, { d2cSub }), [data, id, d2cSub])
   const why = useMemo(() => reasonGroups(reasons), [reasons])
   const [showAll, setShowAll] = useState(false)
   if (!rm) return null
@@ -58,7 +58,7 @@ export default function ReturnsCard({ data, id, ret, prevRet, reasons = [], onOp
       {status === 'bad' && <div style={{ fontSize: 11.5, color: '#c0392b', marginTop: 4 }}>Above the limit.</div>}
       </div>
       <div className="why">
-        <h4>Why customers return</h4>
+        <h4>Why customers return{d2cSub ? <span style={{ fontWeight: 500, color: '#76807b', fontSize: 11.5 }}> · all of D2C (not split by sub-channel yet)</span> : null}</h4>
         {why.length === 0 ? <div className="empty">No return reasons were recorded for this channel in this range.</div> : (
           <>
             {(showAll ? why : why.slice(0, 6)).map(w => (

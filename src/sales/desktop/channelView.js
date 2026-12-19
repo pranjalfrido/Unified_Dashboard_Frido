@@ -5,6 +5,7 @@ import { channelReturnPcts } from '../../overview/desktop/overviewDesktopData.js
 import { channelReturnStatus, returnPctByChannel } from '../../config/metricTargets.js'
 import { titleCase } from './overallV2Data.js'
 import { offlineNet } from '../../offlineNet.js'
+import { resolvedAggWhere, resolvedAggOf } from '../../../api/_resolvedAgg.js'
 
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0)
 
@@ -12,15 +13,15 @@ const num = v => (typeof v === 'number' && isFinite(v) ? v : 0)
 export const CHANNELS = {
   shopify: { id: 'shopify', name: 'D2C', key: 'Shopify', dailyKeys: ['Shopify'], skuCh: ['Shopify'], obj: 'shopify', catDaily: 'shopify', rich: true, entity: 'Sub-channels', kpis: ['net', 'orders', 'aov', 'asp', 'returns'] },
   ebo: { id: 'ebo', name: 'EBO', key: 'EBO', dailyKeys: ['EBO'], skuCh: ['Retail'], obj: 'ebo', catDaily: 'ebo', rich: true, entity: 'Stores', kpis: ['net', 'orders', 'aov', 'asp', 'returns'] },
-  amazon: { id: 'amazon', name: 'Amazon', key: 'Amazon', dailyKeys: ['Amazon'], skuCh: ['Amazon'], obj: 'amzSC', catDaily: 'amazon', entity: 'Accounts', kpis: ['net', 'scGross', 'vcGross', 'orders', 'aov'] },
-  flipkart: { id: 'flipkart', name: 'Flipkart', key: 'Flipkart', dailyKeys: ['Flipkart'], skuCh: ['Flipkart'], obj: 'flipkart', catDaily: 'flipkart', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp', 'delivered'], estimate: true },
-  myntra: { id: 'myntra', name: 'Myntra', key: 'Myntra', dailyKeys: ['Myntra'], skuCh: ['Myntra'], obj: 'myntra', catDaily: 'myntra', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp', 'active'], estimate: true },
-  blinkit: { id: 'blinkit', name: 'Blinkit', key: 'Blinkit', dailyKeys: ['Blinkit'], skuCh: ['Blinkit'], obj: 'blinkit', catDaily: 'blinkit', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp'] },
-  instamart: { id: 'instamart', name: 'Instamart', key: 'Instamart', dailyKeys: ['Instamart'], skuCh: ['Instamart'], obj: 'instamart', catDaily: 'instamart', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp'] },
-  zepto: { id: 'zepto', name: 'Zepto', key: 'Zepto', dailyKeys: ['Zepto'], skuCh: ['Zepto'], obj: 'zepto', catDaily: 'zepto', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp'] },
+  amazon: { id: 'amazon', name: 'Amazon', key: 'Amazon', dailyKeys: ['Amazon'], skuCh: ['Amazon'], obj: 'amzSC', catDaily: 'amazon', entity: 'Accounts', kpis: ['net', 'scGross', 'vcGross', 'orders', 'aov', 'returns'] },
+  flipkart: { id: 'flipkart', name: 'Flipkart', key: 'Flipkart', dailyKeys: ['Flipkart'], skuCh: ['Flipkart'], obj: 'flipkart', catDaily: 'flipkart', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp', 'delivered', 'returns'], estimate: true },
+  myntra: { id: 'myntra', name: 'Myntra', key: 'Myntra', dailyKeys: ['Myntra'], skuCh: ['Myntra'], obj: 'myntra', catDaily: 'myntra', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp', 'active', 'returns'], estimate: true },
+  blinkit: { id: 'blinkit', name: 'Blinkit', key: 'Blinkit', dailyKeys: ['Blinkit'], skuCh: ['Blinkit'], obj: 'blinkit', catDaily: 'blinkit', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp', 'returns'] },
+  instamart: { id: 'instamart', name: 'Instamart', key: 'Instamart', dailyKeys: ['Instamart'], skuCh: ['Instamart'], obj: 'instamart', catDaily: 'instamart', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp', 'returns'] },
+  zepto: { id: 'zepto', name: 'Zepto', key: 'Zepto', dailyKeys: ['Zepto'], skuCh: ['Zepto'], obj: 'zepto', catDaily: 'zepto', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp', 'returns'] },
   cred: { id: 'cred', name: 'CRED', key: 'CRED', dailyKeys: ['CRED'], skuCh: ['CRED'], obj: 'cred', catDaily: 'cred', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp', 'returns'] },
   firstcry: { id: 'firstcry', name: 'Firstcry', key: 'Firstcry', dailyKeys: ['Firstcry'], skuCh: ['Firstcry'], obj: 'firstcry', catDaily: 'firstcry', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp', 'returns'] },
-  offline: { id: 'offline', name: 'Offline', key: 'offline_sales', dailyKeys: ['offline_sales'], skuCh: ['offline_sales'], obj: 'offline', catDaily: 'offline', entity: 'Sub-channels', kpis: ['net', 'orders', 'aov', 'asp', 'upo'], noDaily: true },
+  offline: { id: 'offline', name: 'Offline', key: 'offline_sales', dailyKeys: ['offline_sales'], skuCh: ['offline_sales'], obj: 'offline', catDaily: 'offline', entity: 'Sub-channels', kpis: ['net', 'orders', 'aov', 'asp', 'upo', 'credit', 'returns'], noDaily: true },
   international: { id: 'international', name: 'International', key: 'International', dailyKeys: ['International'], skuCh: ['International'], obj: 'international', entity: 'Categories', kpis: [], pending: true },
 }
 export const CHANNEL_IDS = Object.keys(CHANNELS)
@@ -72,7 +73,70 @@ export function amazonSkuAgg(sc = {}) {
   }
   return { rows, catMap, subCatMap }
 }
-const aggFor = (d, id) => (id === 'amazon' ? amazonSkuAgg(d.amzSC) : skuAgg(d.skuRows, CHANNELS[id].skuCh))
+const aggFor = (d, id, { d2cSub = null, sub = null } = {}) => {
+  if (id === 'amazon') return amazonSkuAgg(d.amzSC)
+  if (id === 'shopify' && d2cSub) return d2cSkuAgg(d, d2cSub)
+  if (id === 'offline' && sub && sub !== 'all') return offlineSkuAgg(d.offline, sub)
+  return skuAgg(d.skuRows, CHANNELS[id].skuCh)
+}
+
+// ── D2C sub-tabs (MyFrido / Mobility): every figure comes from rows the payload already holds for that sub-channel ──
+// subChannelMap is the reference (it applies the category re-assignment); the raw daily rows differ by ~0.7% for Mobility, so the daily chart is rescaled to it.
+export const D2C_SUBS = ['MyFrido', 'Mobility']
+export const d2cSubOf = f => (D2C_SUBS.includes(f?.subChannel) ? f.subChannel : null)
+const emptyAgg = () => ({ rev: 0, excRev: 0, units: 0, orders: 0, cancelRev: 0, rtoRev: 0, cirRev: 0, returnRev: 0 })
+export function d2cSkuAgg(d, sub) {
+  const want = sub.toLowerCase(), catMap = {}, subCatMap = {}, rows = []
+  for (const [cat, subs] of Object.entries(d.shopify?.skuMap || {})) for (const [sc, skus] of Object.entries(subs)) for (const [sku, e] of Object.entries(skus)) {
+    const r = e?.subChannelRows?.[want]; if (!r) continue
+    const row = { sku, category: cat, subCategory: sc, channel: 'Shopify', units: num(r.units), orders: num(r.orders), rev: num(r.rev), exc_rev: num(r.excRev), cancel_rev: num(r.cancelRev), rto_rev: num(r.rtoRev), cir_rev: num(r.cirRev), return_rev: 0 }
+    rows.push(row)
+    for (const [m, k] of [[catMap, cat], [subCatMap, `${cat}::${sc}`]]) {
+      const x = m[k] || (m[k] = emptyAgg())
+      x.rev += row.rev; x.excRev += row.exc_rev; x.units += row.units; x.orders += row.orders; x.cancelRev += row.cancel_rev; x.rtoRev += row.rto_rev; x.cirRev += row.cir_rev
+    }
+  }
+  return { rows, catMap, subCatMap }
+}
+// Totals of one D2C sub-channel (same rule as the old D2C tab: subChannelMap, resolved returns, Mobility's net override)
+export function d2cSubTotals(d, sub) {
+  const sm = d.subChannelMap?.[sub] || {}, want = sub.toLowerCase()
+  const rev = num(sm.rev), orders = num(sm.orders), qty = num(sm.qty)
+  const agg = resolvedAggWhere(d.shopify || {}, r => r.subChannel === want, ['bySubChannel', want])
+  let net
+  if (sub === 'Mobility' && sm.netRev != null) net = num(sm.netRev)
+  else if (agg.gross > 0) net = (agg.gross - agg.totalReturnRev) * (num(sm.excRev) / agg.gross)
+  else net = num(sm.netCalc?.netRev)
+  return { rev, excRev: num(sm.excRev), net, orders, qty, aov: orders > 0 ? rev / orders : 0, asp: qty > 0 ? rev / qty : 0, upo: orders > 0 ? qty / orders : 0, returnPct: agg.gross > 0 ? agg.totalReturnRev / agg.gross * 100 : null }
+}
+// Daily rows of the sub-channel: raw dailySKU rows narrowed to it, scaled so the days add up to the headline (orders are shared out by revenue)
+export function d2cSubDaily(d, sub, tot) {
+  const want = sub.toLowerCase(), rows = d.shopify?.dailySKU || [], base = dailyFor(d.dailyArr, 'shopify')
+  const rv = {}, un = {}
+  for (const r of rows) if (r.subChannel === want) { rv[r.date] = (rv[r.date] || 0) + num(r.rev); un[r.date] = (un[r.date] || 0) + num(r.units) }
+  const sumR = Object.values(rv).reduce((a, b) => a + b, 0), sumU = Object.values(un).reduce((a, b) => a + b, 0)
+  const kr = sumR > 0 ? tot.rev / sumR : 0, ku = sumU > 0 ? tot.qty / sumU : 0
+  const ratio = tot.rev > 0 ? tot.net / tot.rev : 1
+  return base.map(b => { const g = num(rv[b.date]) * kr; return { date: b.date, Shopify: g, Shopify_net: g * ratio, Shopify_o: tot.rev > 0 ? tot.orders * g / tot.rev : 0, Shopify_u: num(un[b.date]) * ku } })
+}
+// Offline sub-tab rows: the offline rows carry a sub-channel, so category / product / SKU sections narrow to it
+export function offlineSkuAgg(o = {}, sub) {
+  const f = offlineSubMatch(sub), rows = [], catMap = {}, subCatMap = {}
+  for (const r of (o.skuRows || []).filter(f)) {
+    const row = { sku: r.sku, category: r.category, subCategory: r.subCategory, channel: 'offline_sales', units: num(r.units), orders: num(r.orders), rev: num(r.rev), exc_rev: num(r.excRev), cancel_rev: 0, rto_rev: 0, cir_rev: 0, return_rev: 0 }
+    rows.push(row)
+    for (const [m, k] of [[catMap, r.category], [subCatMap, `${r.category}::${r.subCategory}`]]) {
+      const x = m[k] || (m[k] = emptyAgg()); x.rev += row.rev; x.excRev += row.exc_rev; x.units += row.units; x.orders += row.orders
+    }
+  }
+  return { rows, catMap, subCatMap }
+}
+export function offlineSubDaily(o = {}, sub, dates, tot) {
+  const f = offlineSubMatch(sub), rv = {}, od = {}, un = {}
+  for (const r of (o.daily || []).filter(f)) { rv[r.date] = (rv[r.date] || 0) + num(r.rev); od[r.date] = (od[r.date] || 0) + num(r.orders); un[r.date] = (un[r.date] || 0) + num(r.units) }
+  const sumR = Object.values(rv).reduce((a, b) => a + b, 0), kr = sumR > 0 ? tot.rev / sumR : 0, ratio = tot.rev > 0 ? tot.net / tot.rev : 1
+  return dates.map(date => ({ date, offline_sales: num(rv[date]) * kr, offline_sales_net: num(rv[date]) * kr * ratio, offline_sales_o: num(od[date]), offline_sales_u: num(un[date]) }))
+}
 
 // Previous-period category / sub-category revenue, from the maps the payload carries for each channel (shapes differ).
 const stripSub = k => { const p = k.split('::'); return /^(NON-FBF|FBF)$/.test(p[p.length - 1]) ? p.slice(0, -1).join('::') : k }
@@ -186,9 +250,32 @@ export function d2cExpectedReturn(data, subChannel) {
   return gross > 0 ? f.reduce((s, x) => s + (x.totalReturnRev || 0), 0) / gross * 100 : null
 }
 
-export function channelReturn(data, id) {
-  const k = CHANNELS[id].key, v = channelReturnPcts(data)[k] ?? null
-  return { value: v, status: channelReturnStatus(k, v), limit: returnLimit(id) }
+const pctOf = (rows, filter) => {
+  const f = (rows || []).filter(filter || (() => true)), g = f.reduce((a, x) => a + num(x.gross), 0)
+  return g > 0 ? f.reduce((a, x) => a + num(x.totalReturnRev), 0) / g * 100 : null
+}
+const aggPct = a => (a && a.gross > 0 ? a.totalReturnRev / a.gross * 100 : null)
+// Return % of the view in front of the user. Same definition as the channel's existing figure (the Overview channel row):
+// D2C / Amazon / Flipkart / Myntra / EBO / CRED / Firstcry = resolved cancel + RTO + CIR + returns ÷ gross; Offline = credit notes ÷ gross.
+// A sub-tab uses its own rows. Blinkit, Zepto, Instamart and International have no return data → null ("Not available").
+export function viewReturnPct(data, id, { sub = null, d2cSub = null, amzView = null } = {}) {
+  if (id === 'shopify' && d2cSub) return d2cSubTotals(data, d2cSub).returnPct
+  if (id === 'offline' && sub && sub !== 'all') { const t = offlineNet(data.offline?.totalsBySub, offlineSubMatch(sub)); return t.revSales > 0 ? t.cnRev / t.revSales * 100 : null }
+  if (id === 'amazon' && (amzView === 'sc' || amzView === 'vc')) {
+    const ch = amzView === 'sc' ? data.amzSC : data.amzVC
+    return ch?.resolvedDailySKU?.length ? pctOf(ch.resolvedDailySKU) : amzView === 'sc' ? aggPct(data.amzSC?.resolvedAgg) : null
+  }
+  return channelReturnPcts(data)[CHANNELS[id].key] ?? null
+}
+export function channelReturn(data, id, opts = {}) {
+  const k = CHANNELS[id].key, v = viewReturnPct(data, id, opts)
+  return { value: v, status: channelReturnStatus(k, v), limit: returnLimit(id), name: CHANNELS[id].name }
+}
+// Offline credit notes (₹ ex-GST) and their share of gross, for the view's sub-channel; prev from prevBySub (same sub filter)
+export function offlineCredit(data, sub) {
+  const o = data.offline || {}, f = offlineSubMatch(sub)
+  const cur = offlineNet(o.totalsBySub, f), prev = (o.prevBySub || []).length ? offlineNet(o.prevBySub, f) : null
+  return { value: cur.cnExcRev, pctOfGross: cur.revSales > 0 ? cur.cnRev / cur.revSales * 100 : null, prev: prev ? prev.cnExcRev : null, prevPct: prev && prev.revSales > 0 ? prev.cnRev / prev.revSales * 100 : null, prevReturnPct: prev && prev.revSales > 0 ? prev.cnRev / prev.revSales * 100 : null }
 }
 
 // Previous-period summary of one channel, same field names as prevSummary() so tileDeltas() and the chart read it unchanged.
@@ -203,6 +290,8 @@ export function chSummary(d, id) {
     daily: rows.map(r => ({ date: r.date, revenue: r[c.key], netRevenue: r[c.key] * ratio, orders: r[`${c.key}_o`], units: r[`${c.key}_u`] })),
     regionRows: (g.regionRows || []).map(({ region, rev }) => ({ region, rev })), tierRows: (g.tierRows || []).map(({ tier, rev }) => ({ tier, rev })), skuRev,
     extras: extrasOf(d, id),
+    // Offline: the previous period's own sub-channel rows, so a sub-tab can compare with its own part of it
+    ...(id === 'offline' ? { off: { totalsBySub: d.offline?.totalsBySub || [], daily: d.offline?.daily || [], regionRows: d.offline?.regionRows || [], tierRows: d.offline?.tierRows || [], skuRows: (d.offline?.skuRows || []).map(r => ({ subChannel: r.subChannel, sku: r.sku, rev: r.rev })) } } : {}),
     // D2C: previous-period gross per sub-channel (feeds the "vs prev" column of the Sub-channels table)
     ...(id === 'shopify' ? { subRev: Object.fromEntries(Object.entries(d.subChannelMap || {}).map(([k, v]) => [k, num(v?.rev)])) } : {}),
     // Amazon: the same summary for Seller Central and Vendor Central alone, so each sub-view compares with its own part of the previous period
@@ -219,31 +308,47 @@ function scopeSummary(d, rows, scope) {
 }
 
 // ── The view the Overall components read ──
-export function channelView(data, id, { sub } = {}) {
+export function channelView(data, id, { sub, d2cSub = null } = {}) {
   const c = CHANNELS[id], t = channelTotals(data, id)
-  const sk = aggFor(data, id), pv = prevCatMaps(data, id), geo = geoOf(data, id, sub)
+  const offSub = id === 'offline' && sub && sub !== 'all' ? sub : null
+  const sk = aggFor(data, id, { d2cSub, sub: offSub }), geo = geoOf(data, id, sub)
   const o = data[c.obj] || {}
   // Offline's total comes from totalsBySub so the sub-view buttons change it; the "Overall" view equals the Overview row.
   let tot = t
-  if (id === 'offline' && sub && sub !== 'all') {
+  if (offSub) {
     const rows = (o.totalsBySub || []).filter(offlineSubMatch(sub))
     const gross = rows.reduce((s, r) => s + num(r.revSales), 0), orders = rows.reduce((s, r) => s + num(r.orders), 0), units = rows.reduce((s, r) => s + num(r.units), 0)
     const net = offlineNet(rows).netRev
     tot = { ...t, rev: gross, net, orders, qty: units, aov: orders > 0 ? gross / orders : 0, asp: units > 0 ? gross / units : 0, upo: orders > 0 ? units / orders : 0 }
   }
-  const dailyArr = dailyFor(data.dailyArr, id)
+  if (id === 'shopify' && d2cSub) tot = { ...t, ...d2cSubTotals(data, d2cSub) }
+  let dailyArr = dailyFor(data.dailyArr, id)
+  if (id === 'shopify' && d2cSub) dailyArr = d2cSubDaily(data, d2cSub, tot)
+  if (offSub) dailyArr = offlineSubDaily(o, sub, dailyArr.map(d => d.date), tot)
   const prevCh = (data.prevChMap || {})[c.key] || {}
   const prevRows = o.prevDaily || []
+  // Previous period of a sub-tab: Offline has it per sub-channel (categories, daily, totals); D2C only has gross per sub-channel,
+  // so a D2C sub-tab never compares against the wider D2C: orders / categories / products / days carry no previous figure.
+  const pv = id === 'shopify' && d2cSub ? { cat: {}, sub: {} } : offSub ? prevCatMapsOffline(o, sub) : prevCatMaps(data, id)
+  const prevOff = offSub ? offlineNet(o.prevBySub, offlineSubMatch(sub)) : null
+  const prevRev = id === 'shopify' && d2cSub ? num(data.prevSubChannelRev?.[d2cSub]) || undefined : offSub ? prevOff.revSales || undefined : num(prevCh.rev) || undefined
   return {
-    __channel: id, source: data.source, asOf: data.asOf,
+    __channel: id, source: data.source, asOf: data.asOf, noPrev: !!(id === 'shopify' && d2cSub), d2cSub,
     totalRev: tot.rev, totalExcRev: tot.excRev, netRevenueCalc: tot.net, nOrders: tot.orders, totalQty: tot.qty, aspQty: tot.qty, blendedAOV: tot.aov,
-    prevRev: num(prevCh.rev) || undefined, prevOrders: o.prevOrders,
-    dailyArr, chMap: { [c.key]: { rev: tot.rev, excRev: tot.excRev, netRev: tot.net, orders: tot.orders, qty: tot.qty } }, prevChMap: { [c.key]: prevCh },
-    prevDailyArr: id === 'offline' ? mergeDaily(prevRows, sub) : prevRows,
+    prevRev, prevOrders: id === 'shopify' && d2cSub ? undefined : offSub ? prevOff.orders || undefined : o.prevOrders,
+    dailyArr, chMap: { [c.key]: { rev: tot.rev, excRev: tot.excRev, netRev: tot.net, orders: tot.orders, qty: tot.qty } }, prevChMap: { [c.key]: id === 'shopify' && d2cSub ? {} : prevCh },
+    prevDailyArr: id === 'shopify' && d2cSub ? [] : id === 'offline' ? mergeDaily(prevRows, sub) : prevRows,
     catMap: sk.catMap, subCatMap: sk.subCatMap, skuRows: sk.rows, catPrevMap: pv.cat, subCatPrevMap: pv.sub,
     noLocNote: id === 'amazon' ? '(Vendor Central)' : '', scopeNote: id === 'amazon' ? 'Seller Central' : '',
     ...geo, estimatedDays: o.estimatedDays, latestRealDate: o.latestRealDate,
   }
+}
+// Offline previous-period categories, narrowed to one sub-channel
+function prevCatMapsOffline(o, sub) {
+  const f = offlineSubMatch(sub), cat = {}, sc = {}
+  for (const r of (o.catPrevRows || []).filter(f)) cat[r.category] = (cat[r.category] || 0) + num(r.rev)
+  for (const r of (o.subCatPrevRows || []).filter(f)) { const k = `${r.category}::${r.subcategory ?? r.subCategory}`; sc[k] = (sc[k] || 0) + num(r.rev) }
+  return { cat, sub: sc }
 }
 // Offline prevDaily has one row per day × sub-channel: add them up per day, in the order of the current days
 function mergeDaily(rows = [], sub) {
@@ -254,13 +359,13 @@ function mergeDaily(rows = [], sub) {
 
 // ── Entity table (the table under the headline): D2C sub-channels, Amazon accounts, Offline sub-channels, EBO stores, others categories ──
 // Rows: { key, name, type?, value (gross), net?, prev?, orders?, units?, returnPct? }
-export function entityRows(data, id, { sub, prevSub = null } = {}) {
+export function entityRows(data, id, { sub, prevSub = null, d2cSub = null } = {}) {
   const c = CHANNELS[id], o = data[c.obj] || {}
   if (id === 'shopify') {
     const sm = data.subChannelMap || {}
     const rows = Object.entries(sm).filter(([k]) => !['International', 'Shopify B2B', 'Shopify International', 'Unknown', 'Retail Store'].includes(k)).map(([k, v]) => ({
       key: k, name: k, value: num(v.rev), net: num(v.netCalc?.netRev), orders: num(v.orders), units: num(v.qty), returnPct: v.netCalc?.totalReturnPct != null ? v.netCalc.totalReturnPct * 100 : null, prev: prevSub?.[k] > 0 ? prevSub[k] : null }))
-    return { title: 'Sub-channels', rows }
+    return { title: 'Sub-channels', rows: d2cSub ? rows.filter(r => r.key === d2cSub) : rows }
   }
   if (id === 'amazon') {
     const rows = [
@@ -292,8 +397,9 @@ export function entityRows(data, id, { sub, prevSub = null } = {}) {
 
 // ── Returns card (D2C and EBO): daily rates from the per-date sums the page already holds (resolvedAgg.byDate) ──
 export const RATE_KEYS = [['total', 'Expected return %'], ['rto', 'RTO %'], ['cir', 'CIR %'], ['cancel', 'Cancel %'], ['exch', 'Exchange %']]
-export function returnsModel(data, id) {
-  const a = (data[CHANNELS[id].obj] || {}).resolvedAgg
+export function returnsModel(data, id, { d2cSub = null } = {}) {
+  const sh = data[CHANNELS[id].obj] || {}
+  const a = id === 'shopify' && d2cSub ? resolvedAggWhere(sh, r => r.subChannel === d2cSub.toLowerCase(), ['bySubChannel', d2cSub.toLowerCase()]) : sh.resolvedAgg
   if (!a || !(a.gross > 0)) return null
   const p = x => (a.gross > 0 ? x / a.gross * 100 : null)
   const tiles = { total: p(a.totalReturnRev), rto: p(num(a.rto) + num(a.return)), cir: p(a.cir), cancel: p(a.cancel), exch: p(a.exchange) }
@@ -377,4 +483,27 @@ export function offlineBreakdown(data, sub) {
     { key: 'gst', label: 'GST', value: cur.gst },
   ].map(p => ({ ...p, pct: cur.gross > 0 ? p.value / cur.gross * 100 : 0, prevPct: prev && prev.gross > 0 ? prev[p.key] / prev.gross * 100 : null }))
   return { gross: cur.gross, parts }
+}
+
+// ── Previous-period summary of a sub-tab (same shape as chSummary, so the headline, movers and where-cards read it unchanged) ──
+// Offline: the previous period's own rows of that sub-channel. D2C MyFrido / Mobility: only gross is known per sub-channel (subRev), so every
+// other field is null / empty and the cards show "not available" instead of comparing with all of D2C.
+export function offlineSubPrevSummary(off, sub) {
+  if (!off) return null
+  const f = offlineSubMatch(sub), t = offlineNet(off.totalsBySub, f), ratio = t.revSales > 0 ? t.netRev / t.revSales : 1
+  const dm = {}
+  for (const r of (off.daily || []).filter(f)) { const e = dm[r.date] || (dm[r.date] = { rev: 0, orders: 0, units: 0 }); e.rev += num(r.rev); e.orders += num(r.orders); e.units += num(r.units) }
+  const skuRev = {}; for (const r of (off.skuRows || []).filter(f)) skuRev[r.sku || 'Unknown'] = (skuRev[r.sku || 'Unknown'] || 0) + num(r.rev)
+  return {
+    totalRev: t.revSales, netRevenueCalc: t.netRev, nOrders: t.orders, totalQty: t.units, blendedAOV: t.orders > 0 ? t.revSales / t.orders : 0, blendedASP: t.units > 0 ? t.revSales / t.units : 0,
+    totalReturnPct: t.revSales > 0 ? t.cnRev / t.revSales * 100 : null,
+    daily: Object.keys(dm).sort().map(date => ({ date, revenue: dm[date].rev, netRevenue: dm[date].rev * ratio, orders: dm[date].orders, units: dm[date].units })),
+    regionRows: mergeBy((off.regionRows || []).filter(f), r => r.region, ['rev']).map(r => ({ region: r.region, rev: r.rev })),
+    tierRows: mergeBy((off.tierRows || []).filter(f), r => r.tier, ['rev']).map(r => ({ tier: r.tier, rev: r.rev })), skuRev, extras: {},
+  }
+}
+export function d2cSubPrevSummary(prevAll, sub) {
+  if (!prevAll) return null
+  const g = num(prevAll.subRev?.[sub])
+  return { totalRev: g > 0 ? g : null, netRevenueCalc: null, nOrders: null, totalQty: null, blendedAOV: null, blendedASP: null, totalReturnPct: null, daily: [], regionRows: null, tierRows: null, skuRev: null, extras: {}, subRev: prevAll.subRev }
 }

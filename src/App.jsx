@@ -16212,7 +16212,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   const prevDet = useSalesPrev(desktopV2 ? data : null, filters, desktopV2 ? prevLoaders : null, SALES_PREV_DETAILS, wantPrevDet)
   const prevState = useMemo(() => ({ ...(prevFast.prev && prevDet.prev ? { ...prevFast, prev: { ...prevFast.prev, regionRows: prevDet.prev.regionRows, tierRows: prevDet.prev.tierRows, skuRev: prevDet.prev.skuRev,
     // channel tabs: each channel's own region / tier / SKU rows come from the detail phase too
-    ch: Object.fromEntries(Object.entries(prevFast.prev.ch || {}).map(([k, v]) => { const dv = prevDet.prev.ch?.[k]; return [k, v && dv ? { ...v, regionRows: dv.regionRows, tierRows: dv.tierRows, skuRev: dv.skuRev } : v] })) } } : prevFast), needDetail: needPrevDet }), [prevFast, prevDet, needPrevDet])
+    ch: Object.fromEntries(Object.entries(prevFast.prev.ch || {}).map(([k, v]) => { const dv = prevDet.prev.ch?.[k]; return [k, v && dv ? { ...v, regionRows: dv.regionRows, tierRows: dv.tierRows, skuRev: dv.skuRev, ...(dv.off ? { off: { ...(v.off || {}), ...dv.off } } : {}) } : v] })) } } : prevFast), needDetail: needPrevDet }), [prevFast, prevDet, needPrevDet])
 
   // Return Analysis opened from Sales → D2C (the phone entry card or "⋯"): remember the D2C sub-tab
   // and scroll position so the page's back arrow (or Back) returns to the same spot.
@@ -17156,7 +17156,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
     if (activeTab === 'offline') return { opts: OFFLINE_SUB_OPTIONS.map(o => ({ id: o.id, label: o.label, active: offlineSub === o.id })), onPick: setOfflineSub }
     return null
   })()
-  const v2CatDaily = useCallback(channel => authFetch(`${import.meta.env.VITE_API_URL || ''}/api/cat-daily`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start: filters.start, end: filters.end, channel }) }).then(r => { if (!r.ok) throw new Error('cat-daily'); return r.json() }).then(j => j.subCatDateMap || {}), [filters.start, filters.end])
+  const v2CatDaily = useCallback((channel, subChannel) => authFetch(`${import.meta.env.VITE_API_URL || ''}/api/cat-daily`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start: filters.start, end: filters.end, channel, ...(subChannel ? { subChannel } : {}) }) }).then(r => { if (!r.ok) throw new Error('cat-daily'); return r.json() }).then(j => j.subCatDateMap || {}), [filters.start, filters.end])
   const v2Matrix = () => {
     const common = { rangeStart: filters.start, rangeEnd: filters.end, data: filteredData, matrixOnly: true }
     if (activeTab === 'shopify') return <ChannelTab {...common} channel="Shopify" filters={filters} setFilters={setFilters} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} onOpenReturns={openReturns} onRaMenu={setRaMenu} />

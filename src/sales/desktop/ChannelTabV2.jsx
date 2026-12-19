@@ -14,7 +14,7 @@ import DetailSection from './DetailSection.jsx'
 import { SV2_CSS, Delta } from './ui.jsx'
 import { pctChange } from '../../responsive/format.js'
 import { titleCase } from './overallV2Data.js'
-import { CHANNELS, channelView, amazonScope, entityRows, extrasOf, channelReturn } from './channelView.js'
+import { CHANNELS, channelView, amazonScope, entityRows, extrasOf, channelReturn, d2cSubOf, d2cSubPrevSummary, offlineSubPrevSummary, offlineCredit, channelTotals } from './channelView.js'
 
 const CSS = `
 .sv2.page{padding:0;display:flex;flex-direction:column;gap:16px}
@@ -48,25 +48,37 @@ function estTipFor(name, o, view) {
 // subTabs: { opts: [{ id, label, active }], onPick(id) } — D2C Overall/MyFrido/Mobility, Amazon Overall/Seller Central/Vendor Central, Offline groups; SalesPage supplies the handlers so they keep working as before.
 export default function ChannelTabV2({ id, data, filters, prevState, logos, subTabs = null, offlineSub, amzView, onOpenAnalysis, renderMatrix, catDailyFetch, reasonsNode = null }) {
   const c = CHANNELS[id]
-  const base = useMemo(() => channelView(data, id, { sub: offlineSub }), [data, id, offlineSub])
+  const d2cSub = id === 'shopify' ? d2cSubOf(filters) : null
+  const offSub = id === 'offline' && offlineSub && offlineSub !== 'all' ? offlineSub : null
+  const base = useMemo(() => channelView(data, id, { sub: offlineSub, d2cSub }), [data, id, offlineSub, d2cSub])
   const view = useMemo(() => (id === 'amazon' ? amazonScope(base, data, amzView) : base), [base, data, id, amzView])
   const prevAll = prevState?.prev?.ch?.[id] || null
   // Amazon Seller Central / Vendor Central compare with their own part of the previous period; if the payload has no split, the whole of Amazon is used and the change is shown in grey
   const scoped = id === 'amazon' && (amzView === 'sc' || amzView === 'vc')
   const ownPrev = scoped ? prevAll?.scopes?.[amzView] || null : null
-  const prevCh = scoped ? ownPrev || prevAll : prevAll
+  // D2C MyFrido / Mobility: only gross is known per sub-channel for the previous period; Offline sub-tabs read the previous period's own rows of that sub-channel
+  const subPrev = useMemo(() => (d2cSub ? d2cSubPrevSummary(prevAll, d2cSub) : offSub ? offlineSubPrevSummary(prevAll?.off, offSub) : null), [prevAll, d2cSub, offSub])
+  const prevCh = d2cSub || offSub ? subPrev : scoped ? ownPrev || prevAll : prevAll
   const cmpNote = scoped && prevAll && !ownPrev ? 'Compared with all of Amazon (Seller + Vendor Central), because the previous period has no split by account type.' : ''
   const chPrev = useMemo(() => ({ ...prevState, prev: prevCh }), [prevState, prevCh])
-  const ret = useMemo(() => (c.kpis.includes('returns') ? channelReturn(data, id) : null), [data, id, c])
-  const extras = useMemo(() => extrasOf(data, id), [data, id])
+  const ret = useMemo(() => {
+    const r = channelReturn(data, id, { sub: offlineSub, d2cSub, amzView })
+    const resolved = id !== 'offline'
+    return { ...r, label: resolved ? 'Expected return %' : 'Return %',
+      tip: resolved
+        ? `Cancellations + RTO + customer returns as % of gross${d2cSub ? ` for ${d2cSub}` : scoped ? ` for ${amzView === 'sc' ? 'Seller Central' : 'Vendor Central'}` : ''}. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post (so it is an expected figure until the data matures). For ${c.name}, same value as its row of the Channels table on the Overview. Change is in points${d2cSub ? ' and is not shown on a sub-tab: the previous period has no return split by sub-channel' : ''}. The Returns card below charts each rate by day where the channel has one.`
+        : `Credit notes (incl. GST) as % of gross for ${offSub ? 'this sub-channel' : 'Offline'}; Offline has no cancellations or RTO, credit notes are its returns. Same value as the Offline row of the Channels table on the Overview. Change is in points.` }
+  }, [data, id, c, offlineSub, d2cSub, amzView, scoped])
+  const extras = useMemo(() => ({ ...extrasOf(data, id), ...(id === 'offline' ? { credit: offlineCredit(data, offlineSub) } : {}) }), [data, id, offlineSub])
   const cfg = useMemo(() => ({
-    cmpNote, scope: scoped ? amzView : '', kpis: c.kpis, name: c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: estTipFor(c.name, data[c.obj], view), chKey: c.dailyKeys.join(','), extras,
-    ret: ret ? { ...ret, tip: `Cancellations + RTO + customer returns as % of gross. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post. For ${c.name}, same value as its row of the Channels table on the Overview. Change is in points. There is no daily breakdown for this number here; the Returns card below charts each rate by day.` } : null,
-  }), [c, extras, ret, data, cmpNote, scoped, amzView, view])
-  const ent = useMemo(() => entityRows(data, id, { sub: offlineSub, prevSub: prevAll?.subRev || null }), [data, id, offlineSub, prevAll])
+    cmpNote, scope: scoped ? amzView : '', noPace: !!(d2cSub || offSub), kpis: c.kpis, name: d2cSub ? `${c.name} · ${d2cSub}` : c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: estTipFor(c.name, data[c.obj], view), chKey: c.dailyKeys.join(','), extras,
+    ret,
+  }), [c, extras, ret, data, cmpNote, scoped, amzView, view, d2cSub, offSub])
+  const ent = useMemo(() => entityRows(data, id, { sub: offlineSub, prevSub: prevAll?.subRev || null, d2cSub }), [data, id, offlineSub, prevAll, d2cSub])
   const entRows = id === 'amazon' && amzView === 'sc' ? ent.rows.filter(r => r.type === 'Seller Central') : id === 'amazon' && amzView === 'vc' ? ent.rows.filter(r => r.type === 'Vendor Central') : ent.rows
-  const retStatus = v => (id === 'offline' ? null : channelReturnStatus(c.key, v))
-  const catFetch = useMemo(() => (c.catDaily && catDailyFetch ? { key: `${id}|${filters.start}|${filters.end}`, fetch: () => catDailyFetch(c.catDaily), ratio: view.totalRev > 0 ? view.netRevenueCalc / view.totalRev : 1 } : null), [c, id, filters.start, filters.end, catDailyFetch, view.totalRev, view.netRevenueCalc])
+  const retStatus = v => channelReturnStatus(c.key, v)
+  const catSub = d2cSub || offSub || null
+  const catFetch = useMemo(() => (c.catDaily && catDailyFetch ? { key: `${id}|${catSub || ''}|${filters.start}|${filters.end}`, fetch: () => catDailyFetch(c.catDaily, catSub), ratio: view.totalRev > 0 ? view.netRevenueCalc / view.totalRev : 1 } : null), [c, id, catSub, filters.start, filters.end, catDailyFetch, view.totalRev, view.netRevenueCalc])
   const o = data[c.obj] || {}
   const estDays = c.estimate ? num0(o.estimatedDays) : 0
   const catSum = Object.values(view.catMap).reduce((t, v) => t + v.rev, 0)
@@ -94,9 +106,9 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
       <WhatSold data={view} prevState={chPrev} note={id === 'amazon' ? 'Seller Central only' : null} foot={estFoot} />
       {id === 'amazon' && amzView === 'vc'
         ? <section className="card nt" aria-label="Where"><b>Vendor Central has no location data.</b> Switch to Overall or Seller Central to see where Amazon sells.</section>
-        : <WhereCard data={view} prevState={chPrev} geoFull={kind => <GeoTable kind={kind} view={view} />} />}
+        : <WhereCard data={d2cSub ? { ...view, totalRev: channelTotals(data, id).rev } : view} prevState={chPrev} headNote={d2cSub ? `all of D2C: the location data is not split by sub-channel yet` : null} geoFull={kind => <GeoTable kind={kind} view={view} />} />}
       
-      {c.rich && <ReturnsCard data={data} id={id} ret={ret} prevRet={prevCh?.totalReturnPct ?? null} reasons={o.returnReasons || []} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} />}
+      {c.rich && <ReturnsCard data={data} id={id} d2cSub={d2cSub} ret={ret} prevRet={prevCh?.totalReturnPct ?? null} reasons={o.returnReasons || []} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} />}
       <DetailSection data={view} logos={logos} renderMatrix={renderMatrix} cat={catFetch} extra={c.rich ? reasonsNode : null} />
     </div>
   )

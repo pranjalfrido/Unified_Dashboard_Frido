@@ -8,7 +8,7 @@ import { desktopStatus, DESKTOP_METRIC_TARGETS } from '../../config/metricTarget
 export function headlineModel({ data, prev, failed = false, filters, today, ret = null }) {
   const m0 = salesMetrics(data)
   // channel tabs: Return % is the channel row's own value (same as the Overview), not the all-channel sum
-  const m = ret && ret.value != null ? { ...m0, totalReturnPct: ret.value } : m0
+  const m = ret ? { ...m0, totalReturnPct: ret.value ?? null } : m0
   const rows = dailyRows(data.dailyArr, data.chMap, m.netRevenueCalc, m.totalRev)
   const { partial, k } = completeDays(rows, filters?.end, today, false)
   const totals = { gross: m.totalRev, net: m.netRevenueCalc, orders: m.nOrders, units: m.totalQty, aov: m.blendedAOV, asp: m.blendedASP, returnPct: m.totalReturnPct }

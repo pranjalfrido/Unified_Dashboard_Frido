@@ -80,13 +80,13 @@ export function categoryMix({ catMap = {}, catPrevMap = {}, subCatMap = {}, subC
 }
 
 // ── Best sellers ──
-export function bestSellers(kind, { skuRows = [], subCatMap = {}, subCatPrevMap = {}, prevSkuRev = null, totalRev = 0 }) {
+export function bestSellers(kind, { skuRows = [], subCatMap = {}, subCatPrevMap = {}, prevSkuRev = null, totalRev = 0, noPrev = false }) {
   let list
   if (kind === 'products') {
-    list = productRows({ skuRows, subCatMap, subCatPrevMap, totalRev }).rows.map(r => ({ key: r.key, name: r.name, sub: r.category, rev: r.value, delta: r.delta, isNew: subCatPrevMap[r.key] == null || subCatPrevMap[r.key] <= 0 }))
+    list = productRows({ skuRows, subCatMap, subCatPrevMap, totalRev }).rows.map(r => ({ key: r.key, name: r.name, sub: r.category, rev: r.value, delta: r.delta, isNew: !noPrev && (subCatPrevMap[r.key] == null || subCatPrevMap[r.key] <= 0) }))
   } else {
     const t = skuTotals(skuRows), pm = prevSkuRev || {}
-    list = Object.values(t).sort((a, b) => b.rev - a.rev).map(e => ({ key: e.sku, name: e.subCategory || e.sku, sub: `${e.category || ''} · ${e.sku}`, rev: e.rev, delta: pm[e.sku] > 0 ? (e.rev - pm[e.sku]) / pm[e.sku] * 100 : null, isNew: !(pm[e.sku] > 0) }))
+    list = Object.values(t).sort((a, b) => b.rev - a.rev).map(e => ({ key: e.sku, name: e.subCategory || e.sku, sub: `${e.category || ''} · ${e.sku}`, rev: e.rev, delta: pm[e.sku] > 0 ? (e.rev - pm[e.sku]) / pm[e.sku] * 100 : null, isNew: !noPrev && !(pm[e.sku] > 0) }))
   }
   const top = list.slice(0, 10)
   const topRev = top.reduce((s, r) => s + r.rev, 0)
