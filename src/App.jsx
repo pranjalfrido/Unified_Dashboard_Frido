@@ -71,6 +71,7 @@ import DesktopSidebar from './shell/DesktopSidebar.jsx'
 import { useDisplayScale } from './shell/displayScale.js'
 import DesktopHeaderV2 from './shell/DesktopHeaderV2.jsx'
 import ExportButton from './shell/ExportButton.jsx'
+import TableExportAuto from './shell/TableExportAuto.jsx'
 import { salesEstimateInfo } from './sales/desktop/estimateStatus.js'
 import { exportFileName } from './shell/exportTable.js'
 import { CustomerSwitch, intelStatusText, SUPPORT_STATUS_TEXT } from './customer/frame/CustomerFrameV2.jsx'
@@ -22291,6 +22292,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
 
   return (
     <div className={newShell ? 'app-shell nl' : 'app-shell'}>
+      {newShell && <TableExportAuto root=".app-shell" skip={['/overview']} />}
       {newShell ? <DesktopSidebar groups={navGroups} icons={NAV_ICONS} width={sbPrefs.width} rail={sbPrefs.rail} setWidth={sbPrefs.setWidth} resetWidth={sbPrefs.resetWidth} toggleRail={sbPrefs.toggleRail} brand={<BrandMark size={32} />} profile={{ name: profile?.name, avatar_url: profile?.avatar_url, email: session?.user?.email, is_admin: !!profile?.is_admin }} onProfile={() => setPage('profile')} onFeedback={() => fbk.open()} onSignOut={onSignOut} onUseOldLayout={() => writeNewLayout(session?.user?.id, false)} /> : <Sidebar page={page} setPage={setPage} invTab={invTab} setInvTab={setInvTab} allowedTabs={allowedTabs} profile={profile} theme={theme} setTheme={setTheme}
         pnlSub={page === 'pnl' ? pnlActiveTab : null} canProductCost={canProductCost} onPnlSub={id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab)} />}
       <div className="app-main">

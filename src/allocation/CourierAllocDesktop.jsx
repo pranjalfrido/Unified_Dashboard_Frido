@@ -197,7 +197,6 @@ export default function CourierAllocDesktop({ onStatus }) {
   if (err && !d.meta) return <div className="ca-root" ref={root}><style>{CA_CSS}</style><div className="ca-state" role="alert"><b>Courier allocation data could not be loaded</b>{err}<div style={{ marginTop: 12 }}><a className="btn" role="button" tabIndex={0} onClick={() => { setErr(null); setTick(t => t + 1) }}>Try again</a></div></div></div>
   if (!d.meta || !d.ov) return <div className="ca-root" ref={root}><style>{CA_CSS}</style><div className="ca-state" aria-busy="true"><b>Loading courier allocation…</b>Reading this week's published data</div></div>
 
-  const today = new Date().toISOString().slice(0, 10)
   const warehouses = [...new Set((ov.sdp || []).map(s => s.facility))].filter(w => w && w !== 'Other').sort()
   const actives = (ov.account_health || []).filter(a => a.active)
   const F = filters

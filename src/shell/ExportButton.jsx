@@ -8,13 +8,15 @@ export const EXPORT_CSS = `
 .xp{position:relative;display:inline-flex;flex:none}
 .xp>button.xpb{height:28px;padding:0 10px;border:1px solid #d6e3db;border-radius:8px;background:#fff;color:#1f5a3d;font:600 12px var(--font,inherit);cursor:pointer;display:inline-flex;align-items:center;gap:5px;line-height:1}
 .xp>button.xpb:hover{background:#e6f0ea}.xp>button.xpb:disabled{opacity:.5;cursor:default}
-.xp .xpm{position:absolute;right:0;top:32px;z-index:60;min-width:120px;background:#fff;border:1px solid #d6e3db;border-radius:10px;box-shadow:0 6px 20px rgba(24,34,29,.12);padding:4px}
+.xp .xpm{position:fixed;z-index:300;min-width:120px;background:#fff;border:1px solid #d6e3db;border-radius:10px;box-shadow:0 6px 20px rgba(24,34,29,.12);padding:4px}
 .xp .xpm button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;border-radius:6px;font:500 12.5px var(--font,inherit);color:#18221d;cursor:pointer}
 .xp .xpm button:hover{background:#f1f5f3}
 `
 export default function ExportButton({ get, tableRef, fileName, sheet = 'Export', xlsx = true, label = 'Export', disabled = false }) {
   const [open, setOpen] = useState(false)
   const box = useRef(null)
+  const [at, setAt] = useState({ top: 0, right: 0 })
+  const toggle = () => { const r = box.current?.getBoundingClientRect(); if (r) setAt({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) }); setOpen(o => !o) }
   useEffect(() => {
     if (!open) return
     const off = e => { if (box.current && !box.current.contains(e.target)) setOpen(false) }
@@ -36,10 +38,10 @@ export default function ExportButton({ get, tableRef, fileName, sheet = 'Export'
     <span className="xp" ref={box}>
       <style>{EXPORT_CSS}</style>
       <button type="button" className="xpb" disabled={disabled} aria-haspopup={xlsx ? 'menu' : undefined} aria-expanded={xlsx ? open : undefined}
-        title={xlsx ? 'Download what this table shows (CSV or Excel)' : 'Download what this table shows (CSV)'} onClick={() => (xlsx ? setOpen(o => !o) : run('csv'))}>
+        title={xlsx ? 'Download what this table shows (CSV or Excel)' : 'Download what this table shows (CSV)'} onClick={() => (xlsx ? toggle() : run('csv'))}>
         <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v8m0 0L5 7m3 3 3-3M3 13h10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>{label}
       </button>
-      {xlsx && open && <div className="xpm" role="menu"><button type="button" role="menuitem" onClick={() => run('csv')}>CSV</button><button type="button" role="menuitem" onClick={() => run('xlsx')}>Excel (.xlsx)</button></div>}
+      {xlsx && open && <div className="xpm" role="menu" style={at}><button type="button" role="menuitem" onClick={() => run('csv')}>CSV</button><button type="button" role="menuitem" onClick={() => run('xlsx')}>Excel (.xlsx)</button></div>}
     </span>
   )
 }
