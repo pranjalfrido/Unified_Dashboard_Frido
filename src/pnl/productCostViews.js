@@ -315,6 +315,12 @@ export function groupStats(list, skus) {
     split.pack += (r.pack || 0) * ww; split.dexp += (r.dexp || 0) * ww
   }
   const n = list.length
+  // Round 3 (D4): a group with no sales in the window has no units-sold weight; its per-unit figures fall back to qty bought,
+  // then to equal weights, so a group row is never blank only because nothing sold. Where units sold exist the old numbers are unchanged.
+  const uW = r => aspInfo(skus[r.k] || {})?.units || 0
+  const fb = [uW, r => r.qty || 0, () => 1]
+  const ratio = (num, den, ok) => { for (const w of fb) { let a = 0, b = 0; for (const r of list) { const wt = w(r); if (wt > 0 && ok(r)) { a += num(r) * wt; b += den(r) * wt } } if (b) return a / b } return null }
+  const mean = (val, ok) => { for (const w of fb) { let a = 0, b = 0; for (const r of list) { const wt = w(r); if (wt > 0 && ok(r)) { a += val(r) * wt; b += wt } } if (b) return a / b } return null }
   return {
     n, qty, value, rev60, units60: sold60, gp60: sold60 ? gp60 : null, over50, split,
     avgCogs: uAll ? cogsW / uAll : n ? list.reduce((a, r) => a + (r.cogs || 0), 0) / n : null,
@@ -323,6 +329,14 @@ export function groupStats(list, skus) {
     dPct: dDen ? dNum / dDen : null,
     gap: gDen ? gNum / gDen : null,
     avgCur: curU ? curW / curU : null,
+    // Laptop group rows (and the Excel export) read these: same numbers where units sold exist, never blank otherwise (the phone list keeps the fields above)
+    all: {
+      avgCogs: uAll ? cogsW / uAll : mean(r => r.cogs || 0, () => true),
+      dPct: dDen ? dNum / dDen : ratio(r => r.cogs - r.prev, r => r.prev, r => r.prev > 0),
+      gap: gDen ? gNum / gDen : ratio(r => r.cogs - r.cur, r => r.cur, r => r.cur > 0),
+      avgCur: curU ? curW / curU : mean(r => r.cur, r => r.cur > 0),
+      gp60: sold60 ? gp60 : 0,
+    },
   }
 }
 // Tree for a view: 'sku' → the rows; 'sub' → sub-category groups with their SKUs; 'cat' → categories → sub-categories →

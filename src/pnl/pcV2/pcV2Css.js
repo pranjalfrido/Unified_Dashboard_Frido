@@ -61,4 +61,19 @@ export const PC_V2_CSS = `
 @media (min-width:1024px){.xc-body section>div[style*="flex: 1 1 0"]>button:last-child{margin-top:auto!important}.xc-body .pc-row2 .pc-attention{flex:1 1 auto;justify-content:space-between}.xc-body .pc-row2 .pc-attention>button{flex:1 1 auto}.xc-body .pc-row2 .pc-list{flex:1 1 auto;display:flex;flex-direction:column}.xc-body .pc-row2 .pc-list>*{flex:1 1 auto}}
 @media (max-width:1099px){.xc-hero{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:1279px){.xc-kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:16px}.xc-kpi:nth-child(4){padding-left:0;border-left:0}}
+
+/* round 3 D3: compact headline (desktop only): delta beside the number, tighter spacing */
+@media (min-width:1024px){
+.xc-card[aria-label=Headline] .xc-hero{gap:16px}
+.xc-card[aria-label=Headline] .xc-big{font-size:clamp(30px,3vw,40px);margin-top:4px}
+.xc-card[aria-label=Headline] .xc-ctx{margin-top:4px}
+.xc-card[aria-label=Headline] .xc-box{padding:12px 16px}
+.xc-card[aria-label=Headline] .xc-sbar{margin:8px 0 6px}
+.xc-card[aria-label=Headline] .xc-kpis{margin-top:12px;padding-top:12px}
+.xc-card[aria-label=Headline] .xc-kvr{display:flex;align-items:center;gap:8px;margin-top:4px;min-width:0}
+.xc-card[aria-label=Headline] .xc-kvr .xc-kv{margin-top:0}
+.xc-card[aria-label=Headline] .xc-kf{margin-top:3px}
+.xc-card[aria-label=Headline] .xc-chcap{margin:10px 0 2px}
+.xc-card[aria-label=Headline] .xc-chart{max-height:200px}
+}
 `

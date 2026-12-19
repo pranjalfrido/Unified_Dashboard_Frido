@@ -5,6 +5,7 @@ import { MIN_REV_FOR_RATIOS } from '../financialRows.js'
 import { useSortableTable } from '../../components.jsx'
 import InfoPopover from '../../responsive/InfoPopover.jsx'
 import FlagChips from '../../responsive/FlagChips.jsx'
+import { sndPillThreshold, sndOverRows } from './sndPill.js'
 import { PNL_OTHERS_INFO, PNL_WATCHLIST_EXCLUDE } from '../../config/metricTargets.js'
 
 // Product P&L card (P&L desktop revamp, P1). Same numbers as PnLFinancialTable.jsx — every cell reads the
@@ -20,7 +21,7 @@ const RULE_PILLS = ['loss', 'thin', 'cm1', 'ret', 'cogs', 'gm']
 const RED = '#B91C1C'
 const AMBER = '#9a5b00'
 
-const CAT_W = 108, PROD_MIN = 170, PROD_MAX = 420
+const CAT_W = 88, PROD_MIN = 170, PROD_MAX = 420
 const PT_CSS = `
 .ptv2{--g:#1f5a3d;--gl:#e6f0ea;--ln:#e6ebe8;--ln2:#f0f3f1;--tx:#18221d;--mu:#76807b;--dn:#c0392b;--am:#b7791f;background:#fff;border:1px solid var(--ln);border-radius:14px;padding:16px 18px;color:var(--tx);font-family:var(--font),system-ui,sans-serif;min-width:0}
 .ptv2 .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -59,8 +60,8 @@ const PT_CSS = `
 .ptv2 .nm{display:flex;align-items:center;gap:6px;min-width:0;font-weight:600}
 .ptv2 .nm span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ptv2 .car{font-size:9px;color:var(--mu);transition:transform .15s;flex-shrink:0}
-.ptv2 .sim{margin-left:auto;flex-shrink:0;font:600 11px var(--font),system-ui,sans-serif;border:1px solid var(--ln);background:#fff;border-radius:6px;padding:1px 7px;cursor:pointer;opacity:0}
-.ptv2 tr.pr:hover .sim,.ptv2 tr.pr:focus-within .sim{opacity:1}
+.ptv2 .sim{position:absolute;right:6px;top:50%;transform:translateY(-50%);font:600 11px var(--font),system-ui,sans-serif;border:1px solid var(--ln);background:#fff;color:var(--tx);border-radius:6px;padding:1px 7px;cursor:pointer;display:none;box-shadow:-8px 0 8px #f6f9f7}
+.ptv2 tr.pr:hover .sim,.ptv2 tr.pr:focus-within .sim{display:block}
 .ptv2 .strip{position:relative;height:5px;border-radius:3px;background:#eef1ef;margin-top:4px;display:flex;overflow:visible}
 .ptv2 .strip i{display:block;height:100%}
 .ptv2 .strip i:first-child{border-radius:3px 0 0 3px}
@@ -95,6 +96,7 @@ export default function ProductTableV2({ m: model, rowsRef }) {
   const [search, setSearch] = useState('')
   const [cats, setCats] = useState(() => new Set())
   const [estOnly, setEstOnly] = useState(false)
+  const [sndOnly, setSndOnly] = useState(false)
   const [expanded, setExpanded] = useState({})
   const [visible, setVisible] = useState(() => readCols(tab))
   const table = useSortableTable('gross')
@@ -142,6 +144,11 @@ export default function ProductTableV2({ m: model, rowsRef }) {
   }
   const ruleKeys = ruleKeyOf()
   const estActive = estOnly && !activeRule
+  // D1: "S&D > X%": X comes from this channel's own total S&D % (all products, not the filtered view)
+  const sndAgg = allRows.reduce((a, r) => r.anySnd ? { snd: a.snd + r.snd, net: a.net + r.sndNetCovered } : a, { snd: 0, net: 0 })
+  const sndX = sndPillThreshold(sndAgg.net > 0 ? sndAgg.snd / sndAgg.net * 100 : 0)
+  const sndCount = sndOverRows(allRows, sndX).length
+  const sndActive = sndOnly && !activeRule && !estOnly
   const catList = [...new Set(allRows.map(r => r.cat))].sort()
   const estCount = allRows.filter(r => r.cogsEstimated).length
 
@@ -150,6 +157,7 @@ export default function ProductTableV2({ m: model, rowsRef }) {
     if (q && !(r.cat.toLowerCase().includes(q) || r.sc.toLowerCase().includes(q) || Object.keys(skuData?.[r.cat]?.[r.sc] || {}).some(sku => sku.toLowerCase().includes(q)))) return false
     if (ruleKeys && !ruleKeys.has(`${r.cat}::${r.sc}`)) return false
     if (estActive && !r.cogsEstimated) return false
+    if (sndActive && !(r.sndPct != null && r.sndPct > sndX)) return false
     return true
   })
 
@@ -276,11 +284,12 @@ export default function ProductTableV2({ m: model, rowsRef }) {
   const vsRules = (margin?.rules || []).filter(r => r.id === 'asp' || r.id === 'retup')
   const vsActive = vsRules.find(r => r.id === activeRule)
   const hasVs = !!margin && bars.aspDrop != null
-  const pickRule = id => { setEstOnly(false); m.setActiveRule?.(id); setOpen(null) }
-  const pickEst = () => { setEstOnly(v => !v); m.setActiveRule?.(null) }
-  const clearAll = () => { setEstOnly(false); m.setActiveRule?.(null) }
-  const noFilter = !activeRule && !estActive
-  const activeLabel = estActive ? 'COGS estimated' : activeRule === 'needs' ? 'Needs action' : activeRule ? (ruleLabel(activeRule) || margin?.rules.find(r => r.id === activeRule)?.name) : null
+  const pickRule = id => { setEstOnly(false); setSndOnly(false); m.setActiveRule?.(id); setOpen(null) }
+  const pickEst = () => { setEstOnly(v => !v); setSndOnly(false); m.setActiveRule?.(null) }
+  const pickSnd = () => { setSndOnly(v => !v); setEstOnly(false); m.setActiveRule?.(null) }
+  const clearAll = () => { setEstOnly(false); setSndOnly(false); m.setActiveRule?.(null) }
+  const noFilter = !activeRule && !estActive && !sndActive
+  const activeLabel = sndActive ? `S&D > ${sndX}%` : estActive ? 'COGS estimated' : activeRule === 'needs' ? 'Needs action' : activeRule ? (ruleLabel(activeRule) || margin?.rules.find(r => r.id === activeRule)?.name) : null
 
   const csvTitle = `Product P&L ${m.title || ''}`
   const buildCsvOut = () => {
@@ -399,6 +408,7 @@ export default function ProductTableV2({ m: model, rowsRef }) {
           <button type="button" key={r.id} className={`pl${activeRule === r.id && !estActive ? ' on' : ''}`} onClick={() => pickRule(activeRule === r.id ? null : r.id)}>{ruleLabel(r.id)} <b>{r.count}</b></button>
         ))}
         <button type="button" className={`pl${estActive ? ' on' : ''}`} onClick={pickEst} title="Products where more than half of the COGS is estimated from ASP">COGS estimated <b>{estCount}</b></button>
+        <button type="button" className={`pl${sndActive ? ' on' : ''}`} onClick={pickSnd} title={`Products whose S&D % of net revenue is above ${sndX}% (this tab's total S&D rounded up to the next 5, plus 5)`}>S&D &gt; {sndX}% <b>{sndCount}</b></button>
         {activeRule === 'needs' && <button type="button" className="pl on" onClick={clearAll}>Needs action <b>{margin?.needsAction?.length ?? 0}</b></button>}
         {hasVs && (
           <button type="button" className={`pl${vsActive ? ' on' : ''}`} disabled={!m.prevReady} title={m.prevReady ? `Compared with ${m.prevLabel || 'the previous period'}` : 'waiting for the previous period'}

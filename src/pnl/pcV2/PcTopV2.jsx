@@ -57,11 +57,8 @@ function Kpi({ t, sel, onClick, extra }) {
   return (
     <El role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined} onKeyDown={key} className={`xc-kpi${sel ? ' sel' : ''}`} onClick={onClick} aria-pressed={onClick && t.chartKey ? !!sel : undefined}>
       <div className="xc-eye" title={t.title}>{t.label}{t.info && <InfoPopover text={t.info} label={`About ${t.label}`} />}</div>
-      <div className="xc-kv" style={t.notFiltered ? { color: TK.faint } : undefined}>{t.value}</div>
-      <div className="xc-kf">
-        {t.delta && <span className={`xc-chip ${CHIP[t.tone || 'neutral']}`}>{t.delta}</span>}
-        <span title={extra || t.sub}>{extra || t.partial || t.sub}</span>
-      </div>
+      <div className="xc-kvr"><div className="xc-kv" style={t.notFiltered ? { color: TK.faint } : undefined}>{t.value}</div>{t.delta && <span className={`xc-chip ${CHIP[t.tone || 'neutral']}`}>{t.delta}</span>}</div>
+      <div className="xc-kf"><span title={extra || t.sub}>{extra || t.partial || t.sub}</span></div>
     </El>
   )
 }
