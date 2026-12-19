@@ -101,6 +101,8 @@ async function runVariant(browser, v, log) {
   })
   // RA_FIXTURE=<file>: answer /api/return-analysis from a local JSON file (synthetic fields for pages whose cached answer predates a field)
   if (process.env.RA_FIXTURE) await ctx.route(/\/api\/return-analysis(\?|$)/, r => r.fulfill({ status: 200, body: fs.readFileSync(process.env.RA_FIXTURE, 'utf8'), contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }))
+  // ADS_FIXTURE=<file>: answer /ads-data.json from a local file (E2: cache copy with synthetic net-revenue fields, to show the filled state)
+  if (process.env.ADS_FIXTURE) await ctx.route(/\/ads-data\.json(\?|$)/, r => r.fulfill({ status: 200, body: fs.readFileSync(process.env.ADS_FIXTURE, 'utf8'), contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }))
   await ctx.route(/\/api\/cogs-monthly(\?|$)/, async r => {
     if (!curRoute.startsWith('inventory')) return r.fallback()
     let b = {}; try { b = JSON.parse(r.request().postData() || '{}') } catch { /* empty */ }

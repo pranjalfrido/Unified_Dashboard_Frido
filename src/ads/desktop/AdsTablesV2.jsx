@@ -6,6 +6,7 @@ import { fmtN, fmtBig, exportCSV } from '../../utils.js'
 import { ADS_RULES } from '../../config/metricTargets.js'
 import { beStatus, BE_COLOR, campaignRows, campaignPills, productPills, pctChange } from './adsV2Data.js'
 import { money, chColor } from './adsFmt.js'
+import { netRoas, netTotal, NET_PENDING_TIP } from '../../adsNetRevenue.js'
 
 const dash = <span className="mu">—</span>
 
@@ -290,16 +291,21 @@ export function ProductsTable({ tabLabel, productRows, categoryRows, extraRows, 
   const flags = r => (isP ? flagsByKey[keyOf(r)] || [] : [])
   const rows = useMemo(() => {
     const list = base.filter(r => (!isP || pill === 'all' || flags(r).includes(pill)) && (!ql || `${r.category} ${r.subCategory || ''}`.toLowerCase().includes(ql)))
-    return sort.sort(list, (r, k) => (k === 'category' ? r.category : k === 'product' ? r.subCategory || '' : k === 'vs' ? pctChange(r.spend, (isP ? prevByProd?.[r.subCategory] : prevByCat?.[r.category])?.spend) : k === 'rvs' ? roasVsPrev(r) : k === 'share' ? r.spend : r[k]))
+    return sort.sort(list, (r, k) => (k === 'category' ? r.category : k === 'product' ? r.subCategory || '' : k === 'vs' ? pctChange(r.spend, (isP ? prevByProd?.[r.subCategory] : prevByCat?.[r.category])?.spend) : k === 'rvs' ? roasVsPrev(r) : k === 'share' ? r.spend : k === 'net' ? r.netRevenue : k === 'nroas' ? netRoas(r.netRevenue, r.spend) : r[k]))
   }, [base, pill, ql, view, sort.key]) // eslint-disable-line react-hooks/exhaustive-deps -- sort carries its state
   function roasVsPrev(r) { const p = isP ? prevByProd?.[r.subCategory] : prevByCat?.[r.category]; return p && p.spend > 0 && p.revenue > 0 && r.roas > 0 ? pctChange(r.roas, p.revenue / p.spend) : null }
   const extra = pill === 'all' && !ql ? extraRows : []
   const sumSpend = rows.reduce((s, r) => s + (r.spend || 0), 0) + extra.reduce((s, r) => s + (r.spend || 0), 0)
   const sumRev = rows.reduce((s, r) => s + (r.revenue || 0), 0) + extra.reduce((s, r) => s + (r.revenue || 0), 0)
   const full = pill === 'all' && !ql
+  // E2: Net revenue / Net ROAS (null = the cache has no net inputs yet, shown as a dash with a note)
+  const nt = netTotal(rows, extra)
+  const noNet = <span className="mu" title={NET_PENDING_TIP}>—</span>
+  const netCell = r => (r.netRevenue != null && r.netRevenue > 0 ? money(r.netRevenue) : noNet)
+  const nroasCell = r => { const v = netRoas(r.netRevenue, r.spend); return v != null ? `${v.toFixed(2)}x` : noNet }
   const totSpend = full ? sumSpend + unattributed : sumSpend
   const unPct = totalSpend > 0 ? unattributed / totalSpend * 100 : 0
-  const exportIt = () => exportCSV(rows.map(r => ({ Category: r.category, ...(isP ? { Product: r.subCategory } : {}), Spend: Math.round(r.spend || 0), 'Revenue ex GST': Math.round(r.revenue || 0), ROAS: r.roas > 0 ? +r.roas.toFixed(2) : '', 'Breakeven ROAS': isP && beByProd?.[r.subCategory] != null && beByProd[r.subCategory] !== Infinity ? +beByProd[r.subCategory].toFixed(2) : '', Flags: flags(r).join(', ') })), isP ? 'ads_products.csv' : 'ads_categories.csv')
+  const exportIt = () => exportCSV(rows.map(r => ({ Category: r.category, ...(isP ? { Product: r.subCategory } : {}), Spend: Math.round(r.spend || 0), 'Revenue ex GST': Math.round(r.revenue || 0), 'Net revenue ex GST': r.netRevenue != null ? Math.round(r.netRevenue) : '', ROAS: r.roas > 0 ? +r.roas.toFixed(2) : '', 'Net ROAS': netRoas(r.netRevenue, r.spend) != null ? +netRoas(r.netRevenue, r.spend).toFixed(2) : '', 'Breakeven ROAS': isP && beByProd?.[r.subCategory] != null && beByProd[r.subCategory] !== Infinity ? +beByProd[r.subCategory].toFixed(2) : '', Flags: flags(r).join(', ') })), isP ? 'ads_products.csv' : 'ads_categories.csv')
   useEffect(() => { window.__adsExportProducts = exportIt; return () => { delete window.__adsExportProducts } })
   return (
     <section className="card tcard" aria-label="Products" id="ads-products">
@@ -315,7 +321,7 @@ export function ProductsTable({ tabLabel, productRows, categoryRows, extraRows, 
           <thead><tr>
             <Th k="category" sort={sort} cls="l" w="11%">Category</Th>
             {isP && <Th k="product" sort={sort} cls="l" w="38%">Product</Th>}
-            <Th k="spend" sort={sort} w="1%">Spend</Th><Th k="share" sort={sort} w="1%">Share</Th><Th k="vs" sort={sort} w="1%">vs prev</Th><Th k="revenue" sort={sort} w="1%">Revenue</Th><Th k="roas" sort={sort} w="1%">ROAS</Th><Th k="rvs" sort={sort} w="1%">ROAS vs prev</Th>{isP && <th className="l" style={{ width: 72 }}>Flags</th>}
+            <Th k="spend" sort={sort} w="1%">Spend</Th><Th k="share" sort={sort} w="1%">Share</Th><Th k="vs" sort={sort} w="1%">vs prev</Th><Th k="revenue" sort={sort} w="1%">Revenue</Th><Th k="net" sort={sort} w="1%"><span title="Revenue ex GST after cancellations, returns / RTO and CIR">Net revenue</span></Th><Th k="roas" sort={sort} w="1%">ROAS</Th><Th k="nroas" sort={sort} w="1%"><span title="Net revenue ÷ spend">Net ROAS</span></Th><Th k="rvs" sort={sort} w="1%">ROAS vs prev</Th>{isP && <th className="l" style={{ width: 72 }}>Flags</th>}
           </tr></thead>
           <tbody>
             {rows.map(r => {
@@ -330,25 +336,29 @@ export function ProductsTable({ tabLabel, productRows, categoryRows, extraRows, 
                   <td className="r mu">{totalSpend > 0 ? `${((r.spend || 0) / totalSpend * 100).toFixed(1)}%` : '—'}</td>
                   <td className="r">{p && p.spend > 0 ? <VsPill value={pctChange(r.spend, p.spend)} neutral /> : dash}</td>
                   <td className="r">{money(r.revenue)}</td>
+                  <td className="r">{netCell(r)}</td>
                   <td className="r">{r.roas > 0 ? <RoasCell roas={r.roas} be={isP ? be : null} /> : dash}</td>
+                  <td className="r">{nroasCell(r)}</td>
                   <td className="r">{roasVsPrev(r) != null ? <VsPill value={roasVsPrev(r)} /> : dash}</td>
                   {isP && <td className="l">{f.length ? <><span className={`chip ${f[0] === 'roasdown' ? 'amber' : 'red'}`}>{f[0] === 'loss' ? 'Loss' : f[0] === 'nosales' ? 'No sales' : 'ROAS ↓'}</span>{f.length > 1 && <span className="mu sm"> +{f.length - 1}</span>}</> : null}</td>}
                 </tr>
               )
             })}
             {extra.map(r => (
-              <tr key={r.label} className="xtra"><td className="l mu">{r.category}</td>{isP ? <td className="l"><div className="cn">{r.label}</div></td> : null}<td className="r b">{r.spend > 0 ? money(r.spend) : dash}</td><td className="r mu">{r.spend > 0 && totalSpend > 0 ? `${(r.spend / totalSpend * 100).toFixed(1)}%` : '—'}</td><td className="r">{dash}</td><td className="r">{money(r.revenue)}</td><td className="r">{r.roas > 0 ? `${r.roas.toFixed(2)}x` : dash}</td><td className="r">{dash}</td>{isP && <td />}</tr>
+              <tr key={r.label} className="xtra"><td className="l mu">{r.category}</td>{isP ? <td className="l"><div className="cn">{r.label}</div></td> : null}<td className="r b">{r.spend > 0 ? money(r.spend) : dash}</td><td className="r mu">{r.spend > 0 && totalSpend > 0 ? `${(r.spend / totalSpend * 100).toFixed(1)}%` : '—'}</td><td className="r">{dash}</td><td className="r">{money(r.revenue)}</td><td className="r">{netCell(r)}</td><td className="r">{r.roas > 0 ? `${r.roas.toFixed(2)}x` : dash}</td><td className="r">{nroasCell(r)}</td><td className="r">{dash}</td>{isP && <td />}</tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={9} className="empty">No products match.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={11} className="empty">No products match.</td></tr>}
           </tbody>
           <tfoot><tr className="tot">
             <td className="l" colSpan={isP ? 2 : 1}><b>Total · {tabLabel}</b>{full && unattributed > 0 && <span className="mu sm"> incl. {money(unattributed)} not linked to a product</span>}</td>
             <td className="r b">{money(totSpend)}</td><td className="r">{full ? '100%' : totalSpend > 0 ? `${(totSpend / totalSpend * 100).toFixed(1)}%` : '—'}</td><td className="r" /><td className="r b">{money(sumRev)}</td>
-            <td className="r b">{totSpend > 0 && sumRev > 0 ? `${(sumRev / totSpend).toFixed(2)}x` : '—'}</td><td className="r" />{isP && <td />}
+            <td className="r b" title={nt.net == null ? NET_PENDING_TIP : nt.excluded.length ? `Excludes ${nt.excluded.join(', ')} (no net figure)` : undefined}>{nt.net != null && nt.net > 0 ? money(nt.net) : '—'}</td>
+            <td className="r b">{totSpend > 0 && sumRev > 0 ? `${(sumRev / totSpend).toFixed(2)}x` : '—'}</td>
+            <td className="r b" title={nt.net == null ? NET_PENDING_TIP : undefined}>{netRoas(nt.net, totSpend - nt.excludedSpend) != null ? `${netRoas(nt.net, totSpend - nt.excludedSpend).toFixed(2)}x` : '—'}</td><td className="r" />{isP && <td />}
           </tr></tfoot>
         </table>
       </div>
-      <p className="foot tfoot-l"><span>ROAS = product sales ex GST ÷ product spend. BE = P&amp;L breakeven (gross ex GST ÷ CM1): ROAS turns red when below it. vs prev = {prevLabel}.</span><button type="button" className="lk" onClick={exportIt}>Export CSV ↓</button></p>
+      <p className="foot tfoot-l"><span>ROAS = product sales ex GST ÷ product spend. Net revenue = sales ex GST after cancellations, returns / RTO and CIR; Net ROAS = net revenue ÷ spend. BE = P&amp;L breakeven (gross ex GST ÷ CM1): ROAS turns red when below it. vs prev = {prevLabel}.</span><button type="button" className="lk" onClick={exportIt}>Export CSV ↓</button></p>
     </section>
   )
 }

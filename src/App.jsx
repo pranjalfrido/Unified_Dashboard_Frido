@@ -15,6 +15,7 @@ import { NAV_PAGES } from './responsive/navConfig.js'
 import { publishNavStat } from './responsive/navStats.js'
 import { geoMercator, geoPath } from 'd3-geo'
 import { feature as topojsonFeature } from 'topojson-client'
+import { emptyParts, addParts, netRevenueOf, netRoas, NET_PENDING_TIP } from './adsNetRevenue.js'
 import { offlineNet, offlineNetFromParts } from './offlineNet.js'
 import { C, fmt, fmtN, fmtBig, pct, processData, detectAlerts, computeCombinedAlerts, exportCSV, getDefaultDates, getMaturityAdjustedRange, rangeTouchesImmatureWindow, COURIER_COLORS, COURIER_LOGOS, daysInRange, loadAlertsCache} from './utils.js'
 import { loadAlertsPhase2, getAlertsPhase2, computePhase2Alerts } from './alerts/phase2Rules.js'
@@ -12124,7 +12125,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
   // over render-local totals) are built there and just looked up by id against this order.
   const platformColumnOrder = useReorderableColumns('datatable-cols:ads-platform-overview', [{ id: 'spend' }, { id: 'rev' }, { id: 'roas' }])
   const adsCatColumnOrder = useReorderableColumns('datatable-cols:ads-by-category', [{ id: 'spend' }, { id: 'revenue' }, { id: 'roas' }])
-  const adsProdColumnOrder = useReorderableColumns('datatable-cols:ads-by-product', [{ id: 'spend' }, { id: 'revenue' }, { id: 'roas' }])
+  const adsProdColumnOrder = useReorderableColumns('datatable-cols:ads-by-product', [{ id: 'spend' }, { id: 'revenue' }, { id: 'netRevenue' }, { id: 'roas' }, { id: 'netRoas' }])
   const [selAdType, setSelAdType] = useState({})
   const [allCatSearch, setAllCatSearch] = useState('')
   const [allProdSearch, setAllProdSearch] = useState('')
@@ -12450,7 +12451,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
     if (!selPlatform && (chMap['CRED']?.excRev || 0) > 0) out.push({ category: 'CRED', label: 'CRED (not in categories)', spend: credAdditionalSpend, revenue: Math.round(chMap['CRED'].excRev) })
     const estRev = (!selPlatform || selPlatform === 'Flipkart' ? data.flipkart?.estTotalExcRev || 0 : 0) + (!selPlatform || selPlatform === 'Myntra' ? data.myntra?.estTotalExcRev || 0 : 0)
     if (estRev > 0) out.push({ category: 'Flipkart / Myntra', label: 'Flipkart / Myntra estimate (no product detail)', spend: 0, revenue: Math.round(estRev) })
-    return out.map(r => ({ ...r, netRevenue: r.revenue, orders: 0, returns: 0, cancellations: 0, roas: r.spend > 0 ? r.revenue / r.spend : 0 }))
+    return out.map(r => ({ ...r, netRevenue: null, orders: 0, returns: 0, cancellations: 0, roas: r.spend > 0 ? r.revenue / r.spend : 0 }))
   })()
   const adsPrevByProd = (() => {
     // previous equal-length window's product spend / sales (cached path only; see injectAdsFromCache)
@@ -13223,7 +13224,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
           const totalTdStyle = { ...tdStyle, padding: isMob ? '7px 4px' : '10px 12px', fontWeight: 700, color: C.t1, borderBottom: 'none' }
 
           const catGetters = { category: r => r.category, spend: r => r.spend, revenue: r => r.revenue, roas: r => r.roas, addlSpend: r => { const scs = slicedProdRows.filter(p => p.category === r.category).map(p => p.subCategory); return hasAddlSpendData ? scs.reduce((s, sc) => s + (getProductAddlSpend(sc) || 0), 0) : 0 } }
-          const prodGetters = { category: r => r.category, subCategory: r => r.subCategory, spend: r => r.spend, revenue: r => r.revenue, roas: r => r.roas, addlSpend: r => hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0 }
+          const prodGetters = { category: r => r.category, subCategory: r => r.subCategory, spend: r => r.spend, revenue: r => r.revenue, netRevenue: r => r.netRevenue ?? -1, netRoas: r => netRoas(r.netRevenue, r.spend + (hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0)) ?? -1, roas: r => r.roas, addlSpend: r => hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0 }
           const catQ = allCatSearch.trim().toLowerCase()
           const prodQ = allProdSearch.trim().toLowerCase()
           const filteredCatRows = catQ ? slicedCatRows.filter(r => r.category.toLowerCase().includes(catQ)) : slicedCatRows
@@ -13244,6 +13245,14 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
           // Sum addl spend from actual product rows (not KPI card) so total matches row sum
           const catAddlTotal = hasAddlSpendData ? filteredProdRows.reduce((s, r) => s + (getProductAddlSpend(r.subCategory) || 0), 0) : 0
           const prodAddlTotal = catAddlTotal
+          // E2: Net revenue total = sum of rows that have a net figure; the CRED / estimate rows have none, so the
+          // total says so and Net ROAS divides by the spend of the rows that are in the net total
+          const prodNetRows = filteredProdRows.filter(r => r.netRevenue != null)
+          const prodNetMissing = filteredProdRows.filter(r => r.netRevenue == null && (r.revenue > 0 || r.spend > 0))
+          const prodNetTotal = prodNetRows.length && !prodNetMissing.some(r => !adsExtraRows.some(e => e.label === r.subCategory)) ? prodNetRows.reduce((s, r) => s + r.netRevenue, 0) : null
+          const prodNetExcluded = prodNetMissing.map(r => r.subCategory)
+          const prodNetSpend = prodTotalAll.spend + catAddlTotal - prodNetMissing.reduce((s, r) => s + r.spend + (hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0), 0)
+          const prodNetRoasAll = netRoas(prodNetTotal, prodNetSpend)
 
           // red only below this product's P&L breakeven ROAS (be), else below 1x (roasColor)
           const roasCell = (r, be) => r > 0
@@ -13286,7 +13295,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
 
           const prodColumnDefs = [
             {
-              id: 'spend', label: 'Spend', sortKey: 'spend', width: '28%', style: thStyle,
+              id: 'spend', label: 'Spend', sortKey: 'spend', width: '16%', style: thStyle,
               row: r => {
                 const prodAddlSpend = hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0
                 const totalProdSpend = r.spend + prodAddlSpend
@@ -13299,12 +13308,17 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
               total: () => <td style={{ ...totalTdStyle, position: 'sticky', bottom: 0, background: C.acl }}>{fmt(prodTotalAll.spend + catAddlTotal)}</td>,
             },
             {
-              id: 'revenue', label: 'Revenue (Ex GST)', sortKey: 'revenue', width: '26%', style: thStyle,
+              id: 'revenue', label: 'Revenue (Ex GST)', sortKey: 'revenue', width: '16%', style: thStyle,
               row: r => <td style={tdStyle}>{r.revenue > 0 ? fmt(r.revenue) : '—'}</td>,
               total: () => <td style={{ ...totalTdStyle, position: 'sticky', bottom: 0, background: C.acl }}>{prodTotalAll.revenue > 0 ? fmt(prodTotalAll.revenue) : '—'}</td>,
             },
             {
-              id: 'roas', label: <span title={TOTAL_SALES_ROAS_INFO}>ROAS (total sales)</span>, sortKey: 'roas', width: '18%', style: thStyle,
+              id: 'netRevenue', label: <span title="Revenue (Ex GST) after cancellations, returns/RTO and CIR">Net revenue</span>, sortKey: 'netRevenue', width: '14%', style: thStyle,
+              row: r => <td style={tdStyle} title={r.netRevenue == null ? NET_PENDING_TIP : undefined}>{r.netRevenue != null && r.netRevenue > 0 ? fmt(r.netRevenue) : '—'}</td>,
+              total: () => <td style={{ ...totalTdStyle, position: 'sticky', bottom: 0, background: C.acl }} title={prodNetTotal == null ? NET_PENDING_TIP : prodNetExcluded.length ? `Excludes ${prodNetExcluded.join(', ')} (no net figure)` : undefined}>{prodNetTotal != null && prodNetTotal > 0 ? fmt(prodNetTotal) : '—'}</td>,
+            },
+            {
+              id: 'roas', label: <span title={TOTAL_SALES_ROAS_INFO}>ROAS (total sales)</span>, sortKey: 'roas', width: '14%', style: thStyle,
               row: r => {
                 const prodAddlSpend = hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0
                 const totalProdSpend = r.spend + prodAddlSpend
@@ -13312,6 +13326,16 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
                 return <td style={tdStyle} title={adsBeRoas?.[r.subCategory] != null && isFinite(adsBeRoas[r.subCategory]) ? `Breakeven ROAS ${adsBeRoas[r.subCategory].toFixed(2)}x (P&L)` : undefined}>{roasCell(effectiveRoas, adsBeRoas?.[r.subCategory])}</td>
               },
               total: () => <td style={{ ...totalTdStyle, position: 'sticky', bottom: 0, background: C.acl }}>{roasCell(prodRoasAll)}</td>,
+            },
+            {
+              // plain text, not coloured: net revenue is already after returns, so the gross ROAS thresholds (1x / breakeven) do not apply
+              id: 'netRoas', label: <span title="Net revenue ÷ spend">Net ROAS</span>, sortKey: 'netRoas', width: '10%', style: thStyle,
+              row: r => {
+                const spendAll = r.spend + (hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0)
+                const v = netRoas(r.netRevenue, spendAll)
+                return <td style={tdStyle} title={r.netRevenue == null ? NET_PENDING_TIP : undefined}>{v != null ? `${v.toFixed(2)}x` : '—'}</td>
+              },
+              total: () => <td style={{ ...totalTdStyle, position: 'sticky', bottom: 0, background: C.acl }} title={prodNetRoasAll == null ? NET_PENDING_TIP : undefined}>{prodNetRoasAll != null ? `${prodNetRoasAll.toFixed(2)}x` : '—'}</td>,
             },
           ]
           const orderedProdCols = adsProdColumnOrder.orderedColumns.map(oc => prodColumnDefs.find(c => c.id === oc.id) || oc)
@@ -13394,7 +13418,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <input value={allProdSearch} onChange={e => setAllProdSearch(e.target.value)} placeholder="Search…"
                       style={{ fontSize: 11.5, padding: '4px 9px', borderRadius: 6, border: `1px solid ${C.border}`, background: C.card, color: C.t1, width: isMob ? 110 : 180, outline: 'none' }} />
-                    <button className="mob-hidden" onClick={() => exportCSV(filteredProdRows.map(r => ({ Category: r.category, Product: r.subCategory, Spend: r.spend, Revenue: r.revenue, ROAS: r.roas })), 'ads_all_by_product.csv')}
+                    <button className="mob-hidden" onClick={() => exportCSV(filteredProdRows.map(r => ({ Category: r.category, Product: r.subCategory, Spend: r.spend, Revenue: r.revenue, ROAS: r.roas, NetRevenue: r.netRevenue ?? '', NetROAS: netRoas(r.netRevenue, r.spend) ?? '' })), 'ads_all_by_product.csv')}
                       style={{ fontSize: 10, color: C.t2, background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: '3px 8px', cursor: 'pointer' }}>
                       ⭳ Export
                     </button>
@@ -13453,7 +13477,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
                   <div className="kpi-inner-scroll" style={{ overflowX: 'auto', overflowY: 'auto', paddingRight: 10, flex: 1, width: '100%' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
                       <colgroup>
-                        <col style={{ width: '14%' }} /><col style={{ width: '26%' }} />
+                        <col style={{ width: '11%' }} /><col style={{ width: '19%' }} />
                         {orderedProdCols.map(c => <col key={c.id} style={{ width: c.width }} />)}
                       </colgroup>
                       <thead>
@@ -21933,6 +21957,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       })
       // Aggregate revenue by category and by subCategory from sales daily
       const salCatMap = {}; const salProdMap = {}
+      // E2: net revenue inputs per category / product (null net when the cache predates the field)
+      const salCatParts = {}; const salProdParts = {}
       slicedSalDBC.filter(x => !salChans || salChans.includes(x.platform)).forEach(x => {
         const cat = (x.category || 'Others').trim()
         const sub = (x.subCategory || 'Unspecified').trim()
@@ -21941,18 +21967,22 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         const key = `${cat}||${sub}`
         if (!salProdMap[key]) salProdMap[key] = 0
         salProdMap[key] += (x.revenue || 0)
+        addParts(salCatParts[cat] || (salCatParts[cat] = emptyParts()), x)
+        addParts(salProdParts[key] || (salProdParts[key] = emptyParts()), x)
       })
+      const salHasNet = slicedSalDBC.length > 0 && slicedSalDBC.every(x => x.grossInc != null)
+      const netFor = parts => parts ? netRevenueOf(parts) : (salHasNet ? 0 : null)
       // Category rows
       const categoryRowsAll = Object.entries(salCatMap).map(([cat, rev]) => ({
-        category: cat, spend: adCatMap[cat] || 0, revenue: Math.round(rev), netRevenue: Math.round(rev),
+        category: cat, spend: adCatMap[cat] || 0, revenue: Math.round(rev), netRevenue: netFor(salCatParts[cat]),
         orders: 0, returns: 0, cancellations: 0, roas: adCatMap[cat] > 0 ? rev / adCatMap[cat] : 0,
       }))
       // Dec 2026: a category with ad spend but no sales in the range keeps its own row (₹0 revenue) instead of
       // being folded into "Others", so product rows always sit under the same category as their spend and
       // the result does not depend on how far a channel's sales have reported (Flipkart/Myntra lag).
       Object.entries(adCatMap).filter(([c, v]) => !salCatMap[c] && v > 0)
-        .forEach(([c, v]) => categoryRowsAll.push({ category: c, spend: v, revenue: 0, netRevenue: 0, orders: 0, returns: 0, cancellations: 0, roas: 0 }))
-      if (unmatchedProdSpend > 0) categoryRowsAll.push({ category: 'Unattributed', spend: unmatchedProdSpend, revenue: 0, netRevenue: 0, orders: 0, returns: 0, cancellations: 0, roas: 0 })
+        .forEach(([c, v]) => categoryRowsAll.push({ category: c, spend: v, revenue: 0, netRevenue: netFor(null), orders: 0, returns: 0, cancellations: 0, roas: 0 }))
+      if (unmatchedProdSpend > 0) categoryRowsAll.push({ category: 'Unattributed', spend: unmatchedProdSpend, revenue: 0, netRevenue: netFor(null), orders: 0, returns: 0, cancellations: 0, roas: 0 })
       // Sub-category (product) rows — driven from ad spend
       const usedKeys = new Set()
       const adKeys = Object.keys(adProdMap)
@@ -21970,14 +22000,14 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         const prod = k.slice(k.indexOf('||') + 2)
         const cat = k.slice(0, k.indexOf('||'))
         const rev = salesKeyFor[k] ? salProdMap[salesKeyFor[k]] : 0
-        return { category: cat, subCategory: prod, spend, revenue: Math.round(rev), netRevenue: Math.round(rev), orders: 0, returns: 0, cancellations: 0, roas: spend > 0 && rev > 0 ? rev / spend : 0 }
+        return { category: cat, subCategory: prod, spend, revenue: Math.round(rev), netRevenue: netFor(salesKeyFor[k] ? salProdParts[salesKeyFor[k]] : null), orders: 0, returns: 0, cancellations: 0, roas: spend > 0 && rev > 0 ? rev / spend : 0 }
       })
       const unspentRows = Object.entries(salProdMap).filter(([k]) => !usedKeys.has(k)).map(([k, rev]) => {
         const [cat, sub] = k.split('||')
-        return { category: cat, subCategory: sub, spend: 0, revenue: Math.round(rev), netRevenue: Math.round(rev), orders: 0, returns: 0, cancellations: 0, roas: 0 }
+        return { category: cat, subCategory: sub, spend: 0, revenue: Math.round(rev), netRevenue: netFor(salProdParts[k]), orders: 0, returns: 0, cancellations: 0, roas: 0 }
       })
       const otherRows = unmatchedProdSpend > 0
-        ? [{ category: 'Others', subCategory: 'Unattributed', spend: unmatchedProdSpend, revenue: 0, netRevenue: 0, orders: 0, returns: 0, cancellations: 0, roas: 0 }]
+        ? [{ category: 'Others', subCategory: 'Unattributed', spend: unmatchedProdSpend, revenue: 0, netRevenue: netFor(null), orders: 0, returns: 0, cancellations: 0, roas: 0 }]
         : []
       const subCategoryRowsAll = [...spendMatchedRows, ...unspentRows, ...otherRows]
       // Reconcile to channel exc rev
@@ -21989,13 +22019,15 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         const res = Math.round(trueRev - tot)
         if (Math.abs(res) < 1) return rows
         const oth = rows.find(x => x.category === 'Others' && (isCat || x.subCategory === 'Unspecified'))
-        if (oth) { oth.revenue += res; oth.netRevenue += res }
+        // the residual carries the rows' own net/gross ratio (null stays null: no net inputs in the cache)
+        const resNet = salHasNet ? Math.round(res * (tot > 0 ? rows.reduce((s, x) => s + (x.netRevenue || 0), 0) / tot : 1)) : null
+        if (oth) { oth.revenue += res; if (oth.netRevenue != null && resNet != null) oth.netRevenue += resNet }
         // A residual under ₹100 is per-row rounding (channel totals vs category rows are rounded
         // separately): no new 'Others' row for it (A8: Zepto 'Others' ₹2, Instamart ₹4).
         else if (Math.abs(res) < 100) return rows
         else rows.push(isCat
-          ? { category: 'Others', spend: 0, revenue: res, netRevenue: res, orders: 0, returns: 0, cancellations: 0, roas: 0 }
-          : { category: 'Others', subCategory: 'Unspecified', spend: 0, revenue: res, netRevenue: res, orders: 0, returns: 0, cancellations: 0, roas: 0 })
+          ? { category: 'Others', spend: 0, revenue: res, netRevenue: resNet, orders: 0, returns: 0, cancellations: 0, roas: 0 }
+          : { category: 'Others', subCategory: 'Unspecified', spend: 0, revenue: res, netRevenue: resNet, orders: 0, returns: 0, cancellations: 0, roas: 0 })
         return rows
       }
       reconcile(categoryRowsAll, true); reconcile(subCategoryRowsAll, false)
