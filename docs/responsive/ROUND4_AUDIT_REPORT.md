@@ -64,3 +64,50 @@ Already existed: grouped headings, active light-green fill, thin guide line for 
 - Recharts svg tabindex elements keep `outline: none` (existing rule); not a clickable control.
 - The vite on :5240 is shared with the other agents, so a few captures can show their half-written changes; base-vs-after differences outside S1's scope are listed above.
 - NavAI: no metric logic changed except a display tile (avg resolution time, same expression as the existing ART row); nothing to update beyond an optional mention in the support metrics list.
+
+## Agent A (Sales + P&L: sub-tabs, Return %, Credit notes, NavAI docs)
+
+Commits: 7caa2cfe (sub-tabs + Return % + Credit notes, Sales), 04f626dc (P&L tiles), 0e641b1a (estimated-days chart pattern, sub-tab net), lint-fix commit, c4f9532e (NavAI docs), this report commit. npm test 715/715, build OK, ESLint clean on touched files (the D2CReturnAnalysisTab.jsx errors are old).
+
+### Tick list
+- [x] 2 Sub-tabs filter the data: D2C MyFrido / Mobility, Offline B2B / Stockist / MT GT / Miscellaneous. Amazon Seller / Vendor Central, Return analysis and P&L sub-tabs already worked (checked, unchanged). Ads sub-views: tabs work; Meta / Google ROAS are spend-share allocations by construction (D2C platform revenue = Shopify net x platform spend share), so both show the same ROAS: needs wording "allocated by spend" (not changed, definition change needs OK).
+- [x] 3 Return % tile on every Sales channel tab and sub-tab; P&L Overall + every channel tab (tile + sub-line "return X.X%").
+- [x] 4 Offline Credit notes tile: Sales Offline Overall + every sub-tab, P&L Offline.
+- [x] 5 NavAI docs (PULSE_METRICS 59 in both copies, PLAYBOOK both copies, ENDPOINT_MAP, repo-scope.json, pulse_test_set.csv rows 154-157). S1 report section was not present, so the Support KPI is not covered.
+- [x] Estimated-days chart pattern (lighter dashed line after a divider labelled "estimated") on Sales channel headline charts and P&L headline chart: `Chart` in `src/overview/desktop/SalesTrend.jsx` got an opt-in `estFrom` prop (null elsewhere, so the Overview chart is unchanged).
+- [ ] Own Export links to ExportButton: none on Sales / P&L tables (S2 auto button already covers them).
+
+### Sub-tab fix (what was done)
+`channelView(data, id, { sub, d2cSub })` (src/sales/desktop/channelView.js): D2C sub totals from `subChannelMap` (+ resolved returns, Mobility net override, same rule as the old D2C tab); categories / products / SKUs from `shopify.skuMap[..].subChannelRows`; daily from `shopify.dailySKU` rescaled to the headline (orders shared by revenue); returns card from `resolvedAggDetail.bySubChannel`. Offline sub: SKU / category rows, daily, previous categories and previous totals from `offline.skuRows / daily / catPrevRows / subCatPrevRows / prevBySub`; the previous-period summary of a sub-tab (`offlineSubPrevSummary`) uses the previous period's own rows of that sub-channel (chSummary now carries `off`, merged with the detail phase in App.jsx). Sub-channels table: one row on a sub-tab (D2C; Offline already filtered). Category-by-day table: `api/cat-daily.js` got an optional whitelisted `subChannel` (one WHERE; D2C raw SubChannel, so ~0.7% from the headline for Mobility). Not verified against live BQ (cached server has no such key: card shows "could not be loaded" in the cached run).
+- Where on a D2C sub-tab: previous period is only known as gross per sub-channel. So Net / Orders / AOV / ASP / Return % changes are blank (grey), Top movers shows an explanation, Category mix drops the previous bar and share change, Best sellers show no "new" / change, December pace card is hidden. Never compared with whole D2C.
+- Location card and "Why customers return" stay D2C-wide and are labelled so.
+- Decision: sub-tab headline Net follows the old D2C tab rule; the Sub-channels row Net on a sub-tab is set equal to it (the table's netCalc value differed: MyFrido 8.48 vs 8.28 Cr in the 1-11 Dec cache). Mobility's manager net override means MyFrido net + Mobility net (8.74 Cr) is not equal to Overall net (8.91 Cr); gross and orders add up exactly.
+- Tests (src/sales/desktop/subTabs.test.js, 11 tests): headline gross equals its Sub-channels row, sub-tabs sum to the channel, entity table single row, daily sums to headline, prev fields empty, Offline groups sum to Overall, credit notes add up, Return % rules.
+- Extra finding ("The dashboard could not load" after D2C MyFrido to Mobility): not an app error. The text comes from the boot watchdog in index.html: if nothing has drawn after 12 s, it reloads once, and a second boot within 120 s (same browser session, `sessionStorage frido.bootReloadAt`) shows that message. A second `page.goto` in one capture session while the dev server was busy compiling hits exactly that. Clicking sub-tabs MyFrido, Mobility, Overall, Mobility, MyFrido in one session: no error, and the /api/bq request is identical for both subs. No code change.
+
+### Return % per channel
+| Channel | Page | Field / formula | Status |
+|---|---|---|---|
+| D2C (+MyFrido / Mobility) | Sales | `shopify.resolvedAgg` / `resolvedDailySKU` total return rev ÷ gross, sub from `bySubChannel`; "Expected return %", limit 25 | yes; sub change blank |
+| Amazon (+Seller / Vendor) | Sales | `amzSC` + `amzVC` resolved rows ÷ gross; limit 20 | yes (Seller / Vendor from own rows) |
+| Flipkart, Myntra, EBO, CRED, Firstcry | Sales | `<ch>.resolvedAgg` ÷ gross; limits 15 / 15 / 10 / 10 / 10 | yes |
+| Offline (+ sub-tabs) | Sales | credit notes incl. GST ÷ gross ("Return %", booked); limit 10 | yes, sub change real |
+| Blinkit, Instamart, Zepto | Sales | no return data | tile says "Not available for <channel>" |
+| International | Sales | pending card, no tiles | not available |
+| All channel tabs | P&L | returned revenue of the "Expected returns / Credit notes" step ÷ gross | yes; Blinkit / Instamart / Zepto / International "Not available for <tab>" |
+| Overall | P&L | `salesMetrics(data).totalReturnPct` (= Sales Overview) | yes; no change shown (no previous figure) |
+
+### Checks
+- Numbers 1366 (1-11 Dec cache, base 66627348 vs now): Sales Overall, D2C, EBO identical. Changed only by additions: Amazon, Flipkart, Blinkit, Offline gain the Return % tile (Offline also Credit notes: ₹9.12 L, 5.4% of gross, Return % 5.4%, limit 10%); Flipkart 13.5% (limit 15%); Blinkit "Not available for Blinkit". P&L Overall sub-line gains "return 17.3%" and a tile. Sub-tab pages now differ from Overall (intended): MyFrido 11.74 Cr, 74,282 orders, return 20.4%; Offline B2B 1.82 Cr, 363 orders. Not run at DPR 1.5 / 1280x720 or 1920 (budget).
+- Phone 390x844 and tablet 768x1024, flag off and on, Sales and P&L, tabs default / D2C / Offline / Amazon (32 captures each side, clean temp worktree of 66627348 on a spare port): 0 differing pixels in all 32. Renders verified. The temp worktree folder `C:\wt-a-base` still holds only a node_modules junction (git entry removed; Claude's safety check blocked the final rmdir): delete it by hand, it is a link, not a copy.
+- Hover test not run (budget). The only chart change is the opt-in estimated-days drawing.
+- Crops: docs/responsive/round4_crops/A_sales_d2c_myfrido.png, A_sales_offline_tiles.png, A_sales_flipkart_estimated_chart.png.
+
+### SQL drafts (not built)
+1. Previous period per D2C sub-channel (orders, units, daily, categories, SKUs): add `SubChannel` to the GROUP BY of `prevShopify`, `prevShopifyDaily`, `shSubCategoryPrev`, `shSKUPrev` in api/bq.js (extra column, same scan); then fill `d2cSubPrevSummary` and drop the `noPrev` flag.
+2. Geo by sub-channel: `GROUP BY SubChannel` in the D2C state / city / region / tier CTEs of api/bq.js and a `subChannel` field on `stateMap` rows; then remove the "all of D2C" label.
+3. Return reasons per sub-channel: `SubChannel` column in the `returnReasons` query (the Return analysis API already has it).
+4. Amazon SC / VC previous period (scopes) per account type for category / SKU rows.
+
+### NavAI
+Updated (docs only): PULSE_METRICS 59 (both copies), PULSE_PLAYBOOK (both), ENDPOINT_MAP (cat-daily `subChannel`, note 3a), repo-scope.json (+channelView.js, cat-daily.js), pulse_test_set.csv 154-157. No lib code changed. Reminder: NavAI needs a canary redeploy to pick up the knowledge files (merging to main does not redeploy).
