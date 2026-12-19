@@ -63,14 +63,18 @@ export function grossBreakdown(data) {
   const gross = data?.totalRev || 0
   const net = data?.netRevenueCalc || 0
   const cancelled = data?.cancellRev || 0
-  const rto = (data?.rtoRevDirect || 0) + (data?.returnRev || 0)
+  // Offline credit notes (inc. GST) sit inside returnRev (the Return % numerator); show them on their own line, so RTO & returns
+  // keeps only the e-commerce part. Same total, nothing deducted twice. Credit notes are booked on the credit-note date.
+  const cn = Math.min(Math.max(data?.chMap?.offline_sales?.returnRev || 0, 0), Math.max(data?.returnRev || 0, 0))
+  const rto = (data?.rtoRevDirect || 0) + (data?.returnRev || 0) - cn
   const cir = data?.cirRev || 0
-  const adj = gross - net - cancelled - rto - cir
+  const adj = gross - net - cancelled - rto - cn - cir
   const parts = [
     { key: 'net', label: 'Net revenue', value: net },
     { key: 'gst', label: 'GST & adjustments', value: adj },
     { key: 'cancel', label: 'Cancelled', value: cancelled },
     { key: 'rto', label: 'RTO & returns', value: rto },
+    { key: 'cn', label: 'Credit notes', value: cn },
     { key: 'cir', label: 'Customer returns (CIR)', value: cir },
   ].map(p => ({ ...p, pct: gross > 0 ? p.value / gross * 100 : 0 }))
   return { gross, parts, negativeBalance: adj < 0 }

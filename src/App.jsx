@@ -15,6 +15,7 @@ import { NAV_PAGES } from './responsive/navConfig.js'
 import { publishNavStat } from './responsive/navStats.js'
 import { geoMercator, geoPath } from 'd3-geo'
 import { feature as topojsonFeature } from 'topojson-client'
+import { offlineNet, offlineNetFromParts } from './offlineNet.js'
 import { C, fmt, fmtN, fmtBig, pct, processData, detectAlerts, computeCombinedAlerts, exportCSV, getDefaultDates, getMaturityAdjustedRange, rangeTouchesImmatureWindow, COURIER_COLORS, COURIER_LOGOS, daysInRange, loadAlertsCache} from './utils.js'
 import { loadAlertsPhase2, getAlertsPhase2, computePhase2Alerts } from './alerts/phase2Rules.js'
 import PushPrompt from './push/PushPrompt.jsx'
@@ -15537,7 +15538,7 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = fals
   const cnUnits = Math.abs(filteredTotals.reduce((s, r) => s + (r.cnUnits || 0), 0))
   const excRevSales = filteredTotals.reduce((s, r) => s + (r.excRevSales || 0), 0)
   // Net Revenue = (Gross − Credit Notes) excluding GST
-  const netRev = excRevSales - Math.abs(cnExcRev)
+  const netRev = offlineNet(filteredTotals).netRev
   const gstCollected = grossAfterCN - netRev
   const nOrders = filteredTotals.reduce((s, r) => s + (r.orders || 0), 0)
   const qty = filteredTotals.reduce((s, r) => s + (r.units || 0), 0)
@@ -15550,7 +15551,7 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = fals
   const prevCnRev = Math.abs(filteredPrev.reduce((s, r) => s + (r.cnRev || 0), 0))
   const prevCnExcRev = Math.abs(filteredPrev.reduce((s, r) => s + (r.cnExcRev || 0), 0))
   const prevExcRevSales = filteredPrev.reduce((s, r) => s + (r.excRevSales || 0), 0)
-  const prevNetRev = prevExcRevSales - prevCnExcRev
+  const prevNetRev = offlineNet(filteredPrev).netRev
   const prevOrders = filteredPrev.reduce((s, r) => s + (r.orders || 0), 0)
   const prevUnits = filteredPrev.reduce((s, r) => s + (r.units || 0), 0)
   const revChg = prevGrossRev > 0 ? ((grossRev - prevGrossRev) / prevGrossRev * 100) : null
@@ -15574,7 +15575,7 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = fals
       m[d.date].orders += d.orders || 0
       m[d.date].units += d.units || 0
     })
-    Object.values(m).forEach(d => { d.net = (d.excRev || 0) - (d.cnExcRev || 0) })
+    Object.values(m).forEach(d => { d.net = offlineNetFromParts(d.excRev, d.cnExcRev) })
     return Object.values(m).sort((a, b) => a.date.localeCompare(b.date))
   }
   const dailyArr = aggByDate(off.daily || [])
@@ -15583,7 +15584,7 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = fals
     i, cur: dailyArr[i]?.rev ?? null, prev: prevDailyArr[i]?.rev ?? null
   }))
 
-  const chgBadge = (cur, prev) => { if (!prev) return null; const p = (cur - prev) / prev * 100; return <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: p >= 0 ? C.green.bg : C.red.bg, color: p >= 0 ? C.green.tx : C.red.tx, flexShrink: 0 }}>{p >= 0 ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%</span> }
+  const chgBadge = (cur, prev, invert = false) => { if (!prev) return null; const p = (cur - prev) / prev * 100; const good = invert ? p <= 0 : p >= 0; return <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: good ? C.green.bg : C.red.bg, color: good ? C.green.tx : C.red.tx, flexShrink: 0 }}>{p >= 0 ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%</span> }
 
   // Category aggregation — sum across selected sub-channel(s)
   const aggCat = rows => {
@@ -15714,6 +15715,8 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = fals
 
   // Mobile + tablet (< 1024px, phone landscape): the shared Sales mobile view, same values as the tiles
   // below (Daily avg follows desktop: gross per day - see backlog; Credit notes ▲/▼ as desktop).
+  // Credit notes % badge: compare the rate (not the ₹ amount) with the previous period; a rise is worse (red), a fall better (green).
+  const prevCnPct = prevGrossRev > 0 ? prevCnRev / prevGrossRev * 100 : 0
   if (salesMobile) {
     const mTrend = dailyArr.map((d, i) => ({ date: d.date, gross: d.rev ?? d.revSales ?? 0, net: d.net ?? null, orders: d.orders ?? null, units: d.units ?? null, prevGross: (prevDailyArr[i]?.rev ?? prevDailyArr[i]?.revSales) ?? null }))
     const mMetrics = {
@@ -15724,7 +15727,7 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = fals
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, delta: chg(asp, prevUnits > 0 ? prevGrossRev / prevUnits : 0) },
       orders: { label: 'Orders', def: `${fmtN(qty)} units.`, value: fmtN(nOrders), delta: chg(nOrders, prevOrders), point: r => r.orders, fmtPoint: fmtN },
       upo: { label: 'Units per order', tileLabel: 'Units / order', def: 'Average units per order.', value: nOrders ? Math.round(qty / nOrders).toLocaleString('en-IN') : '0', delta: chg(nOrders ? qty / nOrders : 0, prevOrders ? prevUnits / prevOrders : 0) },
-      creditNotesPct: { label: 'Credit notes %', tileLabel: 'Credit notes %', def: `${fmt(cnRevAbs)} · ${fmtN(cnOrders)} orders. ▲/▼ compares the credit-note amount, as desktop.`, value: `${cnPct.toFixed(1)}%`, delta: chg(cnRevAbs, prevCnRev) },
+      creditNotesPct: { label: 'Credit notes %', tileLabel: 'Credit notes %', def: `${fmt(cnRevAbs)} · ${fmtN(cnOrders)} orders. ▲/▼ compares the rate with the previous period; lower is better.`, value: `${cnPct.toFixed(1)}%`, delta: chg(cnPct, prevCnPct), lowerIsBetter: true },
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: skuMatrixData, subCatPrevMap, drrDays: daysInRange(rangeStart, rangeEnd) })
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(regionRows), tiers: tierList(tierRows), states: geoRows(stateRows, 'state'), cities: geoRows(cityRows, 'city'), categories: catRows, totalRev: totalRev, products: mCat.products, skus: mCat.skus }
@@ -15769,7 +15772,7 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = fals
             { label: 'ASP', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ units', badge: chgBadge(asp, prevUnits > 0 ? prevGrossRev / prevUnits : 0) },
             { label: 'Orders', value: fmtN(nOrders), sub: `${fmtN(qty)} units`, badge: chgBadge(nOrders, prevOrders) },
             { label: 'Units / Order', value: nOrders ? Math.round(qty / nOrders).toLocaleString('en-IN') : '0', sub: 'Avg units per order', badge: chgBadge(nOrders ? qty / nOrders : 0, prevOrders ? prevUnits / prevOrders : 0) },
-            { label: 'Credit Notes %', value: `${cnPct.toFixed(1)}%`, sub: `${fmt(cnRevAbs)} · ${fmtN(cnOrders)} orders`, accent: cnPct > 10 ? '#7A1A1A' : undefined, badge: chgBadge(cnRevAbs, prevCnRev) },
+            { label: 'Credit Notes %', value: `${cnPct.toFixed(1)}%`, sub: `${fmt(cnRevAbs)} · ${fmtN(cnOrders)} orders`, accent: cnPct > 10 ? '#7A1A1A' : undefined, badge: chgBadge(cnPct, prevCnPct, true) },
           ].map(k => (
             <div key={k.label} className="kpi-card" style={{ padding: '10px 13px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
               <div className="kpi-label">{k.label}</div>
@@ -16798,7 +16801,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
       return Object.values(m).sort((a,b) => a.date.localeCompare(b.date)).map(r => ({
         'Date': r.date, 'Orders': r.orders, 'Units': r.units,
         'Gross Revenue': Math.round(r.rev), 'Credit Notes': Math.round(r.cnRev),
-        'Net Revenue': Math.round((r.excRev || 0) - (r.cnExcRev || 0)),
+        'Net Revenue': Math.round(offlineNetFromParts(r.excRev, r.cnExcRev)),
       }))
     }
 

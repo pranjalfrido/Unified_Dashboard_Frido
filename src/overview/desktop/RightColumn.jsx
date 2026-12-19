@@ -36,11 +36,12 @@ const CSS = `
 .rc-cap{display:none;font-size:12.5px;color:#5d6762;line-height:1.5;margin:0}
 .rc-warn{font-size:11.5px;color:#b7791f;margin-top:8px}
 `
-const PART_COLOR = { net: '#1f5a3d', gst: '#8fb8a0', cancel: '#d9a441', rto: '#c0392b', cir: '#e29b91' }
+const PART_COLOR = { net: '#1f5a3d', gst: '#8fb8a0', cancel: '#d9a441', rto: '#c0392b', cir: '#e29b91', cn: '#8a6d3b' }
 const DEFS = {
   gst: null,
   rto: 'Return to origin: revenue of shipments that came back to the warehouse undelivered, plus revenue of returned orders (the RTO + returns figure used across the Overview).',
   cir: 'CIR = customer-initiated returns: revenue of orders the customer asked to return. Counted separately from RTO.',
+  cn: 'Offline credit notes, including GST, booked on the credit-note date (they carry no link to the original invoice). Offline net revenue is ex-GST sales minus ex-GST credit notes.',
 }
 const GST_TIP = 'Gross revenue includes GST. This part is what is left after net revenue, cancelled, RTO and returns: GST plus other adjustments. It is not the GST collected, because returned and cancelled revenue carry their own GST.'
 
@@ -68,14 +69,14 @@ function MonthPaceCard({ pace, loadingLast }) {
   )
 }
 
-const LOWER_BETTER = { cancel: true, rto: true, cir: true }
+const LOWER_BETTER = { cancel: true, rto: true, cir: true, cn: true }
 
 function BreakdownCard({ b, solo, changes }) {
   const ref = useRef(null)
   const legRef = useRef(null)
   const [cw, setCw] = useState(400)
   useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(([e]) => setCw(Math.round(e.contentRect.width))); ro.observe(el); return () => ro.disconnect() }, [])
-  const lost = b.parts.filter(p => ['cancel', 'rto', 'cir'].includes(p.key)).reduce((s, p) => s + p.pct, 0)
+  const lost = b.parts.filter(p => ['cancel', 'rto', 'cir', 'cn'].includes(p.key)).reduce((s, p) => s + p.pct, 0)
   // Labels are never cut and nothing is clipped. The legend tries three layouts in order and keeps the first that fits:
   // 4 columns (with the share change), 3 columns, then 3 columns with wrapping labels. Done on the DOM (before paint) by
   // switching classes, so it never loops through state.
@@ -93,7 +94,7 @@ function BreakdownCard({ b, solo, changes }) {
       <div className="rc-stack" role="img" aria-label="Gross revenue split">
         {b.parts.map(p => p.value > 0 && <span key={p.key} style={{ width: `${p.pct}%`, background: PART_COLOR[p.key] }} title={`${p.label} ${fmt(p.value)}`} />)}
       </div>
-      <div className="rc-cap">{b.parts[0].pct.toFixed(1)}% of gross revenue ends up as net revenue. Cancellations, RTO and customer-initiated returns take {lost.toFixed(1)}%.</div>
+      <div className="rc-cap">{b.parts[0].pct.toFixed(1)}% of gross revenue ends up as net revenue. Cancellations, RTO, customer-initiated returns and credit notes take {lost.toFixed(1)}%.</div>
       <div className="rc-leg" ref={legRef}>
         {changes && <><span className="hdr" /><span className="hdr" /><span className="hd hdr">share</span><span className="hd hdr" title="Change in share of gross vs the previous period, in percentage points">vs prev</span></>}
         {b.parts.map(p => (

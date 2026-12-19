@@ -22,6 +22,7 @@ import { toolPhoneCss } from './toolPhoneCss.js'
 import { setPnlTool, usePnlTool, clearPnlToast } from './pnlToolStore.js'
 import { DetailGate } from '../DetailGate.jsx'
 import { useDetailReady } from '../detailPhase.js'
+import { offlineNet } from '../offlineNet.js'
 import { authFetch } from '../authFetch.js'
 // The per-SKU-per-day arrays this page reads arrive as reductions / column packs (pnl_detail), or as
 // the rows themselves (static pnl-data*.json); these helpers give the identical values either way.
@@ -1709,7 +1710,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
         // Credit notes: Sales takes them off at their own ex-GST value (cn_exc_rev). The rows here carry them inc. GST and convert at the
         // sales GST rate, which over-deducts (credit notes carry more GST). Scale the rows to Sales' net, as every other channel does
         // (netScale), so the Offline tab, the Overall row and Sales agree. Correction, see RELEASE_NOTES.md.
-        const offSalesNet = filterOffSub((off.totalsBySub || []).map(x => ({ subChannel: x.subChannel, excRevSales: x.excRevSales || 0, cnExcRev: x.cnExcRev || 0 }))).reduce((a, x) => a + x.excRevSales - Math.abs(x.cnExcRev), 0)
+        const offSalesNet = offlineNet(filterOffSub(off.totalsBySub || [])).netRev
         const offRawNet = netOf(offSubCatData).net
         const offNetScale = offRawNet > 0 && offSalesNet > 0 ? offSalesNet / offRawNet : 1
         const n = netOf(offSubCatData, offNetScale)

@@ -4,6 +4,7 @@
 import { channelReturnPcts } from '../../overview/desktop/overviewDesktopData.js'
 import { channelReturnStatus, returnPctByChannel } from '../../config/metricTargets.js'
 import { titleCase } from './overallV2Data.js'
+import { offlineNet } from '../../offlineNet.js'
 
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0)
 
@@ -227,7 +228,7 @@ export function channelView(data, id, { sub } = {}) {
   if (id === 'offline' && sub && sub !== 'all') {
     const rows = (o.totalsBySub || []).filter(offlineSubMatch(sub))
     const gross = rows.reduce((s, r) => s + num(r.revSales), 0), orders = rows.reduce((s, r) => s + num(r.orders), 0), units = rows.reduce((s, r) => s + num(r.units), 0)
-    const net = rows.reduce((s, r) => s + num(r.excRevSales) - Math.abs(num(r.cnExcRev)), 0)
+    const net = offlineNet(rows).netRev
     tot = { ...t, rev: gross, net, orders, qty: units, aov: orders > 0 ? gross / orders : 0, asp: units > 0 ? gross / units : 0, upo: orders > 0 ? units / orders : 0 }
   }
   const dailyArr = dailyFor(data.dailyArr, id)
@@ -271,7 +272,7 @@ export function entityRows(data, id, { sub, prevSub = null } = {}) {
   if (id === 'offline') {
     const prev = Object.fromEntries((o.prevBySub || []).map(r => [r.subChannel, r]))
     const rows = (o.totalsBySub || []).filter(offlineSubMatch(sub)).map(r => ({ key: r.subChannel, name: r.subChannel.replace(/^(Offline_B2B_|Stockist_)/, ''), type: isB2B(r.subChannel) ? 'B2B' : isStockist(r.subChannel) ? 'Stockist' : r.subChannel === 'MTGT' ? 'MT / GT' : 'Other',
-      value: num(r.revSales), net: num(r.excRevSales) - Math.abs(num(r.cnExcRev)), orders: num(r.orders), units: num(r.units), returnPct: num(r.revSales) > 0 ? Math.abs(num(r.cnRev)) / num(r.revSales) * 100 : null, prev: prev[r.subChannel] ? num(prev[r.subChannel].revSales) : null }))
+      value: num(r.revSales), net: offlineNet([r]).netRev, orders: num(r.orders), units: num(r.units), returnPct: num(r.revSales) > 0 ? Math.abs(num(r.cnRev)) / num(r.revSales) * 100 : null, prev: prev[r.subChannel] ? num(prev[r.subChannel].revSales) : null }))
     return { title: 'Sub-channels', rows, hasType: true, returnLabel: 'Credit notes %' }
   }
   if (id === 'ebo') {
@@ -356,4 +357,24 @@ export function amazonScope(view, data, scope) {
   return { ...view, totalRev: rev, netRevenueCalc: net, nOrders: orders, totalQty: qty, aspQty: qty, blendedAOV: orders > 0 ? rev / orders : 0, dailyArr, chMap: { Amazon: { rev, excRev: rev, netRev: net, orders, qty } },
     prevRev: scope === 'sc' ? num(sc.prevRev) || undefined : num(vc.prevRev) || undefined, prevOrders: scope === 'sc' ? sc.prevOrders : undefined,
     prevDailyArr: scope === 'sc' ? (sc.prevDaily || []) : view.prevDailyArr.map(() => ({ rev: null })) }
+}
+
+// Offline: where gross (inc. GST) goes. Net revenue is ex-GST sales minus ex-GST credit notes (src/offlineNet.js); credit notes are
+// shown inc. GST (as in the Credit notes % column); GST is what is left, so the three parts add up to gross exactly.
+export function offlineBreakdown(data, sub) {
+  const o = data?.offline || {}
+  const f = offlineSubMatch(sub)
+  const part = rows => {
+    const t = offlineNet(rows || [], f)
+    const gross = t.revSales, cn = t.cnRev
+    return { gross, net: t.netRev, cn, gst: gross - cn - t.netRev }
+  }
+  const cur = part(o.totalsBySub)
+  const prev = (o.prevBySub || []).length ? part(o.prevBySub) : null
+  const parts = [
+    { key: 'net', label: 'Net revenue', value: cur.net },
+    { key: 'cn', label: 'Credit notes', value: cur.cn },
+    { key: 'gst', label: 'GST', value: cur.gst },
+  ].map(p => ({ ...p, pct: cur.gross > 0 ? p.value / cur.gross * 100 : 0, prevPct: prev && prev.gross > 0 ? prev[p.key] / prev.gross * 100 : null }))
+  return { gross: cur.gross, parts }
 }

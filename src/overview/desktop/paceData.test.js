@@ -72,7 +72,7 @@ describe('grossBreakdown', () => {
     const d = { totalRev: 230119264.65, netRevenueCalc: 169314485.95, cancellRev: 7100000.3, rtoRevDirect: 20000000.1, returnRev: 5700000.7, cirRev: 8000000.2 }
     const b = grossBreakdown(d)
     expect(b.parts.reduce((s, p) => s + p.value, 0)).toBeCloseTo(d.totalRev, 6)
-    expect(b.parts.map(p => p.key)).toEqual(['net', 'gst', 'cancel', 'rto', 'cir'])
+    expect(b.parts.map(p => p.key)).toEqual(['net', 'gst', 'cancel', 'rto', 'cn', 'cir'])
     expect(b.parts.find(p => p.key === 'rto').value).toBeCloseTo(25700000.8, 6)
     expect(b.parts.reduce((s, p) => s + p.pct, 0)).toBeCloseTo(100, 6); expect(b.negativeBalance).toBe(false)
   })

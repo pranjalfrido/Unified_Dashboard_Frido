@@ -1,4 +1,4 @@
-import { getBQ, buildQuery, netRevenueSelectFragment, computeNetRevenueMeasures, vcReturnsSelectFragment, runQueriesLimited, buildReturnRateMature, buildFkReturnRateMature, buildOfflineCreditNoteRateMature, requestTimer } from './_bq.js'
+import { getBQ, buildQuery, netRevenueSelectFragment, computeNetRevenueMeasures, vcReturnsSelectFragment, runQueriesLimited, buildReturnRateMature, buildFkReturnRateMature, buildOfflineCreditNoteRateMature, offlineNetFromTotals, applyOfflinePrev, requestTimer } from './_bq.js'
 import { buildRollingRateMap, resolveDailySkuComponents, CHANNEL_COMPONENTS } from './_returnComponents.js'
 import { getPool } from './_db.js'
 import { getStoreIdMap, getStoreCosts, getCostForMonth, storeNameFor } from './_store_pnl.js'
@@ -1865,17 +1865,10 @@ export default async function handler(req, res) {
     // Net Rev = Exc-GST Sales − Exc-GST Credit Notes (see offlineTotals) — mirror that here so the
     // All-tab total reconciles with the Offline tab.
     if (r.offlineTotals?.length) {
-      const offRevSales = r.offlineTotals.reduce((s, x) => s + (parseFloat(x.rev_sales) || 0), 0)
-      const offExcRevSales = r.offlineTotals.reduce((s, x) => s + (parseFloat(x.exc_rev_sales) || 0), 0)
-      const offOrders = r.offlineTotals.reduce((s, x) => s + (parseInt(x.orders) || 0), 0)
-      const offUnits = r.offlineTotals.reduce((s, x) => s + (parseInt(x.units) || 0), 0)
-      const offCnExcRev = Math.abs(r.offlineTotals.reduce((s, x) => s + (parseFloat(x.cn_exc_rev) || 0), 0))
-      // Credit Notes count as a real return for the company (confirmed 2026-10-22: "this is
-      // actually a return for me") — surfaced as returnRev (Inc-GST, matching every other
-      // channel's returnRev convention) so the Overall tab's Return% numerator includes Offline's
-      // Credit Notes too, not just e-commerce RTO/CIR/Cancelled/Return.
-      const offCnRev = Math.abs(r.offlineTotals.reduce((s, x) => s + (parseFloat(x.cn_rev) || 0), 0))
-      chMap['offline_sales'] = { rev: offRevSales, excRev: offExcRevSales, netRev: offExcRevSales - offCnExcRev, orders: offOrders, qty: offUnits, returnRev: offCnRev }
+      // Shared definition (api/_bq.js offlineNetFromTotals): net = Sales ex-GST − CN ex-GST; returnRev = CN inc-GST
+      // (feeds the Return % numerator only, never deducted from net again).
+      const off = offlineNetFromTotals(r.offlineTotals)
+      chMap['offline_sales'] = { rev: off.rev, excRev: off.excRev, netRev: off.netRev, orders: off.orders, qty: off.units, returnRev: off.returnRev }
     }
 
     const orderStatusMap = {}
@@ -2777,6 +2770,9 @@ export default async function handler(req, res) {
           else m['Shopify'] = { rev: prevShM.grossIncGst, excRev: prevShM.grossExcGst, netRev: prevShM.netRevenueExcGst }
         }
         addLegacyIntlToChMap(m, r.prevShopifyIntlTotals?.[0])
+        // Offline previous period: prevBase leaves credit notes out, so prevByChannel would give gross ex-GST as
+        // 'net'. Override from the prevOffline query (already fetched) with the same shared definition as chMap.
+        applyOfflinePrev(m, r.prevOffline)
         return m
       })(),
       totalRev: adjTotalRev, totalExcRev: adjTotalExcRev, totalQty: adjTotalQty, aspQty: adjAspQty, nOrders: adjNOrders, nDays,

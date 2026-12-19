@@ -8,6 +8,7 @@ import MoversCard from './MoversCard.jsx'
 import WhatSold from './WhatSold.jsx'
 import WhereCard from './WhereCard.jsx'
 import ReturnsCard from './ReturnsCard.jsx'
+import OfflineBreakdownCard from './OfflineBreakdownCard.jsx'
 import DetailSection from './DetailSection.jsx'
 import { SV2_CSS, Delta } from './ui.jsx'
 import { pctChange } from '../../responsive/format.js'
@@ -88,6 +89,7 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
       <SubRow subTabs={subTabs} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} />
       {c.estimate && estDays > 0 && o.latestRealDate && <div className="bn" role="note">Data available till {day(o.latestRealDate)}; the last {estDays} day{estDays === 1 ? '' : 's'} {estDays === 1 ? 'is a 7-day rolling estimate' : 'are 7-day rolling estimates'}.{id === 'flipkart' ? ` The category, product and location tables below use the reported days only (${fmt(Object.values(view.catMap).reduce((s, v) => s + v.rev, 0))} of ${fmt(view.totalRev)}), so their changes against the previous period read lower than they are.` : ''}</div>}
       <HeadlineCard data={view} filters={filters} prevState={chPrev} cfg={cfg} label={`${c.name} · gross revenue incl. GST`} />
+      {id === 'offline' && <OfflineBreakdownCard data={data} sub={offlineSub} />}
       <EntityTable partialLabel="SC only" title={ent.title} rows={entRows} hasType={ent.hasType} returnLabel={ent.returnLabel} status={retStatus} sub={id === 'ebo' ? 'stores come from the store master' : ''} />
       {estFoot}
       {id === 'amazon' && <div className="nt" role="note">Products, categories and locations below are Seller Central only: Vendor Central reports no location, and only Seller Central has a previous-period comparison by product.</div>}
