@@ -169,7 +169,7 @@ function DetailCard({ m }) {
   const wS = Math.min(win.s, shownSkus.length), wE = Math.min(Math.max(win.e, wS), shownSkus.length)
   const topH = wS * 34 + (exIdx >= 0 && exIdx < wS ? exExtra : 0)
   const botH = (shownSkus.length - wE) * 34 + (exIdx >= wE ? exExtra : 0)
-  const WID0 = { category: 11, subCategory: 17, sku: 15, rtdInvt: 8, rawInvt: 8, rawBlockedInvt: 8, totalInvt: 8, avgSale: 8, doi: 7, stockStatus: 11, websiteStatus: 8 }
+  const WID0 = { category: 9, subCategory: 21, sku: 14, rtdInvt: 7, rawInvt: 8, rawBlockedInvt: 8, totalInvt: 8, avgSale: 10, doi: 7, stockStatus: 11, websiteStatus: 9 }
   const WID = { ...WID0, ...wOver }
   const widSum = cols.reduce((a, k) => a + (WID[k] || 8), 0) || 1
   const cell = (s, k) => {
@@ -280,7 +280,7 @@ function WebsiteVsWarehouse({ skus, exportCsv }) {
     <div className="iv-wlist">
       <div className="iv-wl-h"><b>{title}</b><span className="iv-note">{sub}</span></div>
       <table className="iv-tbl" style={{ tableLayout: 'fixed' }}>
-        <colgroup><col style={{ width: '38%' }} /><col style={{ width: '32%' }} /><col style={{ width: '15%' }} /><col style={{ width: '15%' }} /></colgroup>
+        <colgroup><col style={{ width: '31%' }} /><col style={{ width: '41%' }} /><col style={{ width: '14%' }} /><col style={{ width: '14%' }} /></colgroup>
         <thead><tr><th>Product ID</th><th>Sub-category</th><th className="r">{third[0]}</th><th className="r">Total</th></tr></thead>
         <tbody>
           {(all ? rows : rows.slice(0, 5)).map(s => <tr key={s.skuKey || s.sku}><td title={s.sku} style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.sku}</td><td title={s.subCategory} style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.subCategory}</td><td className="r">{fmtInt(s[third[1]])}</td><td className="r">{fmtInt(s.totalInvt)}</td></tr>)}
