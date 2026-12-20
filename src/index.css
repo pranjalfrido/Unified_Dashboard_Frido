@@ -2046,4 +2046,9 @@ span.pm-act{ cursor:default; color:#1f8a4c }
   /* older components set outline:none inline on their buttons / selects: the inline style would hide the keyboard ring */
   :root:has(.app-shell.nl) [style*="outline: none"]:is(button,a,select,summary,[role=button],[role=tab],[tabindex]):focus-visible{outline:2px solid #1f5a3d!important;outline-offset:2px!important}
   :where(:root:has(.app-shell.nl)) :where([tabindex="-1"]):focus{outline:none}
+  /* Round 5 item 7: keyboard-only ring at the root. src/focusModality.js sets <html data-kbd> on a key press and removes it on any
+     mouse / touch / pen press. Without it no component ring (own outline rule, inline outline, window re-focus after Alt-Tab, focus
+     moved by script after a click) is drawn. Text fields keep their own field focus style. */
+  :root:has(.app-shell.nl):not([data-kbd]) :focus:not(input):not(textarea),
+  :root:has(.app-shell.nl):not([data-kbd]) :focus-visible:not(input):not(textarea){outline:none!important}
 }
