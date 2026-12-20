@@ -20,6 +20,7 @@ export const SKELETON_CSS = `
 .nsk-err button:hover{background:#f1f6f3}
 .nsk-page{display:flex;flex-direction:column;gap:16px;padding:0}
 .nsk-veil{position:absolute;inset:0;z-index:20;pointer-events:none;overflow:hidden;background:rgba(246,248,247,.5)}
+.nsk-veil-note{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid #e6ebe8;border-radius:999px;padding:4px 12px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .nsk-veil::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.7) 50%,transparent 70%);background-size:250% 100%;animation:nskSweep 1.6s ease-in-out infinite}
 @keyframes nskSweep{0%{background-position:150% 0}100%{background-position:-50% 0}}
 @media (prefers-reduced-motion:reduce){.nsk-b{animation:none}.nsk-veil::after{animation:none;display:none}}

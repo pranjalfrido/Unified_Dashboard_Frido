@@ -4,7 +4,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'
-import { Skeleton, CardState, CardError, PageSkeleton, SkeletonStack, LoadingLine } from './Skeleton.jsx'
+import { Skeleton, CardState, CardError, PageSkeleton, SkeletonStack, LoadingLine, ReloadVeil } from './Skeleton.jsx'
 import { setDesktopNL } from './seriesPalette.js'
 import { SK_HEIGHT, STILL_LOADING_MS, STILL_LOADING_TEXT } from './skeletonKit.js'
 import { SKELETON_CSS } from './skeletonCss.js'
@@ -99,5 +99,16 @@ describe('SkeletonStack / LoadingLine', () => {
     setDesktopNL(true)
     expect(renderToStaticMarkup(h(LoadingLine, { rows: 2 }, h('i', null, 'Loading…')))).toContain('data-shape="table"')
     setDesktopNL(false)
+  })
+})
+
+describe('ReloadVeil', () => {
+  it('sits over the old content and shows the still-loading note after 8 s', () => {
+    vi.useFakeTimers()
+    const el = mount(h(ReloadVeil, { label: 'Loading sales' }))
+    expect(el.querySelector('.nsk-veil')).not.toBeNull()
+    expect(el.textContent).toBe('')
+    act(() => { vi.advanceTimersByTime(STILL_LOADING_MS + 50) })
+    expect(el.textContent).toBe(STILL_LOADING_TEXT)
   })
 })

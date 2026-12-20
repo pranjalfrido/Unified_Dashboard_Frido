@@ -98,5 +98,6 @@ export function LoadingLine({ rows = 3, label = 'Loading', children }) {
 // Veil laid over a page whose cards are already on screen while a reload runs: the old content keeps its height, with a soft sweep over it.
 export function ReloadVeil({ label = 'Loading' }) {
   ensureSkeletonCss()
-  return <div className="nsk-veil" role="status" aria-live="polite" aria-label={label} />
+  const still = useStillLoading(true)
+  return <div className="nsk-veil" role="status" aria-live="polite" aria-label={label}>{still && <div className="nsk-still nsk-veil-note">{STILL_LOADING_TEXT}</div>}</div>
 }
