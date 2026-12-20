@@ -4,6 +4,8 @@
 // in Documents → Logistics Credit Notes. Built from the dashboard's own pieces (KPICard, Card,
 // MonthRangePicker, chartLegendProps, the Cost Analytics tooltip) and theme tokens only.
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { isDesktopNL } from "../shell/seriesPalette.js";
+import { CardError } from "../shell/Skeleton.jsx";
 import * as XLSX from "xlsx";
 import { ComposedChart, BarChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from "recharts";
 import { ChevronRight, Info } from "lucide-react";
@@ -403,14 +405,15 @@ export default function CnReceivedPage({ onBack, onOpenUploads, onMobileCtrl }) 
   // null until changed: the last 12 months with data. [] = every month.
   const [picked, setPicked] = useState(null);
 
+  const [tries, setTries] = useState(0);   // Try again on the failed card
   useEffect(() => {
     let live = true;
     supabase.rpc("cn_received_summary").then(({ data: d, error: e }) => {
       if (!live) return;
-      if (e) setError(e.message); else setData(d);
+      if (e) setError(e.message); else { setError(null); setData(d); }
     });
     return () => { live = false; };
-  }, []);
+  }, [tries]);
 
   const rows = useMemo(() => data?.rows ?? [], [data]);
   const allMonths = useMemo(() => [...new Set(rows.map((r) => r.month))].sort(), [rows]);
@@ -487,7 +490,9 @@ export default function CnReceivedPage({ onBack, onOpenUploads, onMobileCtrl }) 
       </div>
 
       {error ? (
-        <Card style={{ height: "auto" }}><div style={{ padding: 24, textAlign: "center", color: C.red.tx, fontSize: 13 }}>Could not load credit notes: {error}</div></Card>
+        isDesktopNL()
+          ? <CardError retry={() => { setError(null); setTries((n) => n + 1); }} height={140} detail={error} />
+          : <Card style={{ height: "auto" }}><div style={{ padding: 24, textAlign: "center", color: C.red.tx, fontSize: 13 }}>Could not load credit notes: {error}</div></Card>
       ) : loading ? (<>
         <div className="cnr-kpis"><Skeleton h={112} /><Skeleton h={112} /><Skeleton h={112} /><Skeleton h={112} /></div>
         <Skeleton h={340} />

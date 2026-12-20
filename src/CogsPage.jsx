@@ -2,6 +2,8 @@ import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import * as XLSX from "xlsx";
 import { Plus, Trash2, Download, Search, FileSpreadsheet, Upload, Save, RefreshCw, ArrowLeft } from "lucide-react";
 import { supabase } from "./supabase.js";
+import { isDesktopNL } from "./shell/seriesPalette.js";
+import { PageSkeleton } from "./shell/Skeleton.jsx";
 import { C as BASE_C } from "./utils.js";
 import { authFetch } from './authFetch.js';
 
@@ -528,6 +530,7 @@ export default function CogsPage({ onBack }) {
   const primaryBtn = { ...btnBase, background: C.accent, color: '#fff', border: 'none' };
   const chipBtn = { ...btnBase, background: '#EAF1EC', color: C.accent, borderRadius: 20 };
 
+  if (loading && isDesktopNL()) return <PageSkeleton label="Loading COGS data" />;
   if (loading) return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh', gap: 10, color: C.t3 }}>
       <RefreshCw size={20} style={{ animation: 'spin 1s linear infinite' }} />
