@@ -103,6 +103,7 @@ import { breakevenOf, PNL_ID, ADS_V2_TABS, AD_CHANNELS } from './ads/desktop/ads
 import SalesOverallV2 from './sales/desktop/SalesOverallV2.jsx'
 import ReturnAnalysisV2 from './sales/desktop/ReturnAnalysisV2.jsx'
 import ChannelTabV2 from './sales/desktop/ChannelTabV2.jsx'
+import { mobilityNotListed, mobilityNotListedMap, MOBILITY_NOT_LISTED_LABEL, MOBILITY_NOT_LISTED_TIP } from '../api/_d2cNet.js'
 import { CHANNELS as V2_CHANNELS, channelView as v2ChannelView, entityRows as v2EntityRows, d2cExpectedReturn } from './sales/desktop/channelView.js'
 import { setDesktopNL, isDesktopNL, dBar, dGap, SERIES, seriesColor } from './shell/seriesPalette.js'
 import SectionHeading from './shell/SectionHeading.jsx'
@@ -7645,7 +7646,7 @@ function AmazonCategoryMatrix({ channels, catChannel, subCatChannel, skuChannel,
 // background for a plain sticky-white band with lighter header-label ink, matching
 // ReturnBreakdownTable's calmer look — every other call site (EBO, Amazon, Flipkart, etc.) keeps
 // today's C.acl header unchanged since they weren't asked to match.
-function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPrevMap = {}, subCatPrevMap = {}, skuPrevMap = {}, simpleReturns = false, detailedReturns = false, noReturns = false, showReturnPct = false, mobilityNetBySubCat = {}, plainHeader = false, v2 = false, hideEmpty = false, rangeStart, rangeEnd, subCatDateMap: subCatDateMapProp = {}, channel = null, netScale = 1 }) {
+function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPrevMap = {}, subCatPrevMap = {}, skuPrevMap = {}, simpleReturns = false, detailedReturns = false, noReturns = false, showReturnPct = false, mobilityNetBySubCat = {}, mobNotListed = null, plainHeader = false, v2 = false, hideEmpty = false, rangeStart, rangeEnd, subCatDateMap: subCatDateMapProp = {}, channel = null, netScale = 1 }) {
   // Daily run rate divides by every day in the selected range, so each row uses the
   // same divisor and rows stay comparable. Without a range the column is hidden
   // rather than shown with a wrong or invented divisor.
@@ -7692,7 +7693,11 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
 
   // Rows (and mapRow for the SKU rows / CSV) come from the shared builder in src/sales/salesMobileData.js -
   // moved there unchanged so the mobile Sales view lists exactly the same rows and numbers.
-  const { mapRow, netShrink, allRows: allRowsRaw } = matrixRows({ subCatData, subCatPrevMap, simpleReturns, mobilityNetBySubCat, netScale })
+  const { mapRow, netShrink, allRows: allRowsMx } = matrixRows({ subCatData, subCatPrevMap, simpleReturns, mobilityNetBySubCat, netScale })
+  // Mobility whitelist guard (new desktop layout, D2C Mobility sub-tab only): products with Mobility gross that are not on the whitelist stay in the
+  // table, labelled. Their net is 0 (d2cMatrixInputs puts a 0 override for them, the same mechanism as the whitelist net), so the net adds up to the headline.
+  const nlOn = !!(v2 && !isMob && mobNotListed && Object.keys(mobNotListed).length)
+  const allRowsRaw = allRowsMx
   // new desktop layout, Amazon Vendor Central: the payload has no per-product detail for it, so products with nothing in the period are left out (a negative net row stays: returns booked now against earlier sales)
   const allRows = hideEmpty ? allRowsRaw.filter(r => !(r.gross === 0 && r.units === 0 && r.net === 0 && !(r.prevGross > 0) && !(r.prevNet > 0))) : allRowsRaw
   const pctOf = (n, d) => d > 0 ? (n / d * 100) : 0
@@ -7853,6 +7858,7 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
     const csvRows = rows.flatMap(r => {
       const main = {
         Category: r.cat, Product: r.sc,
+        ...(nlOn && mobNotListed[`${r.cat}::${r.sc}`] != null ? { Note: MOBILITY_NOT_LISTED_LABEL } : {}),
         'Gross Rev': Math.round(r.gross), 'Share %': tot.gross > 0 ? +(r.gross / tot.gross * 100).toFixed(1) : 0,
         'vs Prev %': r.prevGross > 0 ? +((r.gross - r.prevGross) / r.prevGross * 100).toFixed(1) : null,
         Units: r.units, ...(showDrr ? { DRR: r.units ? Math.max(1, Math.round(r.units / drrDays)) : 0 } : {}), ASP: Math.round(r.asp),
@@ -8026,7 +8032,7 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
               }
               return (
                 <Fragment key={skuKey}>
-                  <tr style={{ cursor: 'default', background: zebra, transition: 'background .16s ease, box-shadow .16s ease' }}
+                  <tr style={{ cursor: 'default', background: zebra, transition: 'background .16s ease, box-shadow .16s ease', ...(nlOn && mobNotListed[skuKey] != null ? { opacity: 0.7 } : {}) }}
                     onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 0 0 1px ${C.acc}40, 0 0 12px 2px ${C.acc}26` }}
                     onMouseLeave={e => { e.currentTarget.style.background = zebra; e.currentTarget.style.boxShadow = 'none' }}>
                     <td style={{ ...tdStyleL, color: C.t1 }} title={v2 ? r.cat : undefined}>
@@ -8037,11 +8043,12 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
                           </span>
                         : r.cat}
                     </td>
-                    <td style={{ ...tdStyleL, fontWeight: 600 }} title={v2 ? r.sc : undefined}>
+                    <td style={{ ...tdStyleL, fontWeight: 600, ...(nlOn && mobNotListed[skuKey] != null ? { color: C.t3 } : {}) }} title={v2 ? r.sc : undefined}>
                       <span onClick={() => { if (hasSkus) { if (!isOpen) setExpandedDateSc(prev => ({ ...prev, [skuKey]: false })); toggleSku(skuKey) } }} style={{ cursor: hasSkus ? 'pointer' : 'default', userSelect: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                         {hasSkus && <span style={{ fontSize: 9, color: plainHeader ? C.t3 : C.acm, display: 'inline-block', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform .15s' }}>▶</span>}
                         {r.sc}
                       </span>
+                      {nlOn && mobNotListed[skuKey] != null && <span style={{ display: 'block', width: 'fit-content', marginTop: 2, fontSize: 10.5, fontWeight: 600, color: '#8a5a00', background: '#fdf3dc', borderRadius: 999, padding: '1px 7px', whiteSpace: 'nowrap' }}>{MOBILITY_NOT_LISTED_LABEL} <span title={`${MOBILITY_NOT_LISTED_TIP}. Mobility gross: ${fmt(mobNotListed[skuKey])}.`} style={{ cursor: 'help' }}>ⓘ</span></span>}
                     </td>
                     {ALL_COLUMNS.map(c => <Fragment key={c.id}>{c.row(r)}</Fragment>)}
                   </tr>
@@ -9899,6 +9906,8 @@ function ShopifyTab({ data, filters, setFilters, rangeStart, rangeEnd, onOpenRet
             }
           })
         }
+        // Mobility whitelist guard: a product with Mobility gross but no whitelist entry gets a 0 override (net 0, as the sub-tab headline net has none for it)
+        if (matrixOnly && filters.subChannel === 'Mobility' && sh.mobilityNetBySubCat) mobilityNotListed(sh).items.forEach(i => { if (subCatData[i.category]?.[i.subCategory] && reconciledMobilityNetBySubCat[i.key] == null) reconciledMobilityNetBySubCat[i.key] = 0 })
         // Reconciliation scale (confirmed 2026-10-22, same pattern as pnlUtils.js's netScale) —
         // the table's own row-level-GST-ratio Net Revenue sum lands a hair apart from the KPI
         // card's single whole-channel blended-GST-ratio Net Revenue (both correct, different
@@ -9916,7 +9925,7 @@ function ShopifyTab({ data, filters, setFilters, rangeStart, rangeEnd, onOpenRet
           })
           return rawTotal > 0 ? netRev / rawTotal : 1
         })()
-    return { catData: (catData), subCatData: (subCatData), skuData: (skuData), catPrevMap: (sh.catPrevMap || {}), subCatPrevMap: (sh.subCatPrevMap || {}), skuPrevMap: (sh.skuPrevMap || {}), mobilityNetBySubCat: (reconciledMobilityNetBySubCat), netScale: (d2cMatrixNetScale) }
+    return { catData: (catData), subCatData: (subCatData), skuData: (skuData), catPrevMap: (sh.catPrevMap || {}), subCatPrevMap: (sh.subCatPrevMap || {}), skuPrevMap: (sh.skuPrevMap || {}), mobilityNetBySubCat: (reconciledMobilityNetBySubCat), mobNotListed: (filters.subChannel === 'Mobility' ? mobilityNotListedMap(mobilityNotListed(sh)) : null), netScale: (d2cMatrixNetScale) }
   }
   // MyFrido / Mobility: the daily series, sparklines and "per day" tiles are rebuilt from
   // sh.dailySKU, which arrives with the sales_detail group (staged /api/bq loading) — until then
@@ -9961,7 +9970,7 @@ function ShopifyTab({ data, filters, setFilters, rangeStart, rangeEnd, onOpenRet
       footer={onOpenReturns ? <ReturnEntryCard filters={filters} subCatFirstOrderMap={subCatFirstOrderMap} onOpen={onOpenReturns} subTab={filters.subChannel === 'MyFrido' || filters.subChannel === 'Mobility'} /> : null} />
   }
 
-  if (matrixOnly) { const __mx = d2cMatrixInputs(); return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={__mx.catData} subCatData={__mx.subCatData} skuData={__mx.skuData} title="Category Revenue Matrix · D2C India" catPrevMap={__mx.catPrevMap} subCatPrevMap={__mx.subCatPrevMap} skuPrevMap={__mx.skuPrevMap} mobilityNetBySubCat={__mx.mobilityNetBySubCat} showReturnPct={true} detailedReturns channel="shopify" netScale={__mx.netScale}  v2 /></DetailGate> }
+  if (matrixOnly) { const __mx = d2cMatrixInputs(); return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={__mx.catData} subCatData={__mx.subCatData} skuData={__mx.skuData} title="Category Revenue Matrix · D2C India" catPrevMap={__mx.catPrevMap} subCatPrevMap={__mx.subCatPrevMap} skuPrevMap={__mx.skuPrevMap} mobilityNetBySubCat={__mx.mobilityNetBySubCat} mobNotListed={__mx.mobNotListed} showReturnPct={true} detailedReturns channel="shopify" netScale={__mx.netScale}  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {(filters.category?.length > 0 || filters.subCategory?.length > 0) && (

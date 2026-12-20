@@ -7,6 +7,7 @@ import InfoPopover from '../../responsive/InfoPopover.jsx'
 import FlagChips from '../../responsive/FlagChips.jsx'
 import { sndPillThreshold, sndOverRows } from './sndPill.js'
 import { PNL_OTHERS_INFO, PNL_WATCHLIST_EXCLUDE } from '../../config/metricTargets.js'
+import { mobilityNotListedMap, mobilityNotListedPill, MOBILITY_NOT_LISTED_LABEL, MOBILITY_NOT_LISTED_TIP } from '../../../api/_d2cNet.js'
 
 // Product P&L card (P&L desktop revamp, P1). Same numbers as PnLFinancialTable.jsx — every cell reads the
 // row fields built by buildFinancialRows, the Total row / CSV / SKU sub-rows are copied from that file
@@ -71,6 +72,9 @@ const PT_CSS = `
 .ptv2 .dim{opacity:.35}
 .ptv2 .ft{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--mu)}
 .ptv2 .lg{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.ptv2 .lg i{display:inline-block;width:10px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.ptv2 .pl.am{background:#fdf3dc;border-color:#ecc77a;color:#8a5a00;cursor:default}.ptv2 .pl.am:hover{background:#fdf3dc}
+.ptv2 tr.pr.nl td{color:var(--mu)}.ptv2 tr.pr.nl td .t{font-weight:500}
+.ptv2 .nlr{display:flex;align-items:center;gap:4px;margin:-4px 0 0 0;line-height:1}.ptv2 .nlt{flex-shrink:0;font-size:10.5px;font-weight:600;color:#8a5a00;background:#fdf3dc;border-radius:999px;padding:0 7px;line-height:15px;white-space:nowrap}
 .ptv2 .empty{padding:26px;text-align:center;color:var(--mu);font-size:12.5px}
 `
 
@@ -87,7 +91,11 @@ function readCols(tab) {
 export default function ProductTableV2({ m: model, rowsRef }) {
   const { tableRef: outerRef, ...m } = model
   const { fvRows: allRows = [], margin = null, flags = {}, cogs = {}, src = {}, tab } = m
-  const { subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat = {}, netScale = 1, cogsMonthlyMap, startDate, endDate, includeUnmatched = false, headerInfo = null } = src
+  const { subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat = {}, netScale = 1, cogsMonthlyMap, startDate, endDate, includeUnmatched = false, headerInfo = null, mobNotListed = null } = src
+  // Mobility whitelist guard: products with Mobility gross but not on the whitelist stay in the table (net 0), labelled and muted
+  const nlMap = mobNotListed?.count > 0 ? mobilityNotListedMap(mobNotListed) : null
+  const nlMuted = r => { const g = nlOf(r); return g != null && r.gross <= g + 1 }
+  const nlOf = r => (nlMap && nlMap[`${r.cat}::${r.sc}`] != null ? nlMap[`${r.cat}::${r.sc}`] : null)
   const showMarketing = !!flags.showMarketing, spendAllocated = !!flags.spendAllocated
   const loading = !!cogs.loading, failed = !!cogs.failed
   const bars = margin?.bars || {}
@@ -305,6 +313,7 @@ export default function ProductTableV2({ m: model, rowsRef }) {
       return {
         Category: category,
         Product: product,
+        ...(nlMap && nlMap[`${category}::${product}`] != null ? { Note: MOBILITY_NOT_LISTED_LABEL } : {}),
         'Gross Rev (Inc GST)': ri(gross),
         'Gross Rev (Ex GST)': ri(sk.excRev),
         Units: sk.units,
@@ -410,6 +419,7 @@ export default function ProductTableV2({ m: model, rowsRef }) {
         <button type="button" className={`pl${estActive ? ' on' : ''}`} onClick={pickEst} title="Products where more than half of the COGS is estimated from ASP">COGS estimated <b>{estCount}</b></button>
         <button type="button" className={`pl${sndActive ? ' on' : ''}`} onClick={pickSnd} title={`Products whose S&D % of net revenue is above ${sndX}% (this tab's total S&D rounded up to the next 5, plus 5)`}>S&D &gt; {sndX}% <b>{sndCount}</b></button>
         {activeRule === 'needs' && <button type="button" className="pl on" onClick={clearAll}>Needs action <b>{margin?.needsAction?.length ?? 0}</b></button>}
+        {nlMap && <span className="pl am" role="note" title={MOBILITY_NOT_LISTED_TIP} data-testid="mob-not-listed-pill">{mobilityNotListedPill(mobNotListed.count)}</span>}
         {hasVs && (
           <button type="button" className={`pl${vsActive ? ' on' : ''}`} disabled={!m.prevReady} title={m.prevReady ? `Compared with ${m.prevLabel || 'the previous period'}` : 'waiting for the previous period'}
             onClick={() => setOpen(open === 'vs' ? null : 'vs')}>{vsActive ? `${vsActive.name} ` : 'vs last period '}<b>{vsActive ? vsActive.count : '▾'}</b></button>
@@ -446,7 +456,7 @@ export default function ProductTableV2({ m: model, rowsRef }) {
               const hasSkus = allSkus.length > 0
               return (
                 <Fragment key={key}>
-                  <tr className={`pr${m.highlightKey === key ? ' hl' : ''}`} data-key={key} onClick={() => hasSkus && setExpanded(p => ({ ...p, [key]: !p[key] }))}>
+                  <tr className={`pr${m.highlightKey === key ? ' hl' : ''}${nlMuted(r) ? ' nl' : ''}`} data-key={key} onClick={() => hasSkus && setExpanded(p => ({ ...p, [key]: !p[key] }))}>
                     {showCat && <td className="l" style={{ paddingLeft: 12 }} title={r.cat}>{r.cat}</td>}
                     <td className="l" style={{ paddingLeft: showCat ? 6 : 12 }} title={`${r.sc} · ${fmtN(r.units)} units · ASP ${r.asp > 0 ? '₹' + Math.round(r.asp).toLocaleString('en-IN') : '—'}`}>
                       <div className="nm">
@@ -455,6 +465,7 @@ export default function ProductTableV2({ m: model, rowsRef }) {
                         {PNL_WATCHLIST_EXCLUDE.has(r.sc) && <InfoPopover title={r.sc} text={PNL_OTHERS_INFO} style={{ width: 20, height: 20, margin: '-4px 0', flexShrink: 0 }} />}
                         {m.onSimulate && <button type="button" className="sim" onClick={e => { e.stopPropagation(); m.onSimulate(key) }} title={`${m.simulateLabel || 'Simulate'}: ${r.sc}`}>Simulate ›</button>}
                       </div>
+                      {nlOf(r) != null && <div className="nlr" style={{ marginLeft: hasSkus ? 15 : 0 }}><span className="nlt">{MOBILITY_NOT_LISTED_LABEL}</span><InfoPopover title={`${r.sc} · ${MOBILITY_NOT_LISTED_LABEL}`} text={`${MOBILITY_NOT_LISTED_TIP}. Mobility gross: ${fmt(nlOf(r))}.`} style={{ width: 16, height: 16, margin: 0, flexShrink: 0 }} /></div>}
                     </td>
                     {cols.map(c => <td key={c.id} className={c.left ? 'l' : undefined}>{dimTd(c.id, c.row(r))}</td>)}
                   </tr>

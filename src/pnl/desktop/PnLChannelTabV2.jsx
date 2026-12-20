@@ -23,7 +23,7 @@ const NOTE_CSS = `.pv2-note{display:flex;gap:10px;align-items:center;padding:10p
 
 export default function PnLChannelTabV2(p) {
   const { title, note, gross, net, units, orders, returnRev, prevGross, subCatData, skuData, sndBySku, adSpendMap, showMarketing, daily, kpiSummary: kpi, prevSummary, inProgress,
-    returnsNotCaptured, spendAllocated, creditNotesStep, marginInfo, estimatedDays = 0, startDate, endDate, tab, onSimulate, simulateLabel, includeUnmatched, mobilityNetBySubCat, netScale, cogsMonthlyMap,
+    returnsNotCaptured, spendAllocated, creditNotesStep, marginInfo, estimatedDays = 0, startDate, endDate, tab, onSimulate, simulateLabel, includeUnmatched, mobilityNetBySubCat, mobNotListed, netScale, cogsMonthlyMap,
     hasReturnBreakdown, creditNote = null, cogs = { loading: false, failed: false } } = p
   const tableRef = useRef(null)
   const productRowsRef = useRef(null)
@@ -95,7 +95,7 @@ export default function PnLChannelTabV2(p) {
     tab, title, note, fvRows, margin, activeRule, setActiveRule: id => { setHighlightKey(null); setActiveRule(id) }, onPickRule: pickRule, highlightKey, tableRef, pendingPrev, prevLabel, prevReady,
     selectProduct, onSimulate, simulateLabel, cogs,
     flags: { showMarketing, spendAllocated, returnsNotCaptured, creditNotes: creditNotesStep, hasReturnBreakdown },
-    src: { subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate, includeUnmatched, headerInfo: marginInfo },
+    src: { subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, mobNotListed, netScale, cogsMonthlyMap, startDate, endDate, includeUnmatched, headerInfo: marginInfo },
   }
   const slug = String(title).toLowerCase().replace(/[^a-z0-9]+/g, '_')
   const watchRows = () => {

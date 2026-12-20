@@ -14,12 +14,14 @@ import DetailSection from './DetailSection.jsx'
 import { SV2_CSS, Delta } from './ui.jsx'
 import { pctChange } from '../../responsive/format.js'
 import { titleCase } from './overallV2Data.js'
+import { mobilityNotListed, mobilityNotListedPill, MOBILITY_NOT_LISTED_TIP } from '../../../api/_d2cNet.js'
 import { CHANNELS, channelView, amazonScope, entityRows, extrasOf, channelReturn, d2cSubOf, d2cSubPrevSummary, offlineSubPrevSummary, offlineCredit, channelTotals } from './channelView.js'
 
 const CSS = `
 .sv2.page{padding:0;display:flex;flex-direction:column;gap:16px}
 .sv2 .sr{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:4px}
 .sv2 .sr .sp{flex:1}
+.sv2 .sr .nlp{font-size:11.5px;font-weight:600;color:#8a5a00;background:#fdf3dc;border:1px solid #ecc77a;border-radius:999px;padding:3px 10px;margin:0 8px 6px 0;white-space:nowrap}
 .sv2 .sr .tb{font:inherit;font-size:14px;font-weight:600;padding:8px 16px;background:none;border:0;border-bottom:2px solid transparent;color:#5d6762;cursor:pointer;margin-bottom:-1px}
 .sv2 .sr .tb:hover{color:#18221d}.sv2 .sr .tb[aria-pressed=true]{color:#1f5a3d;border-bottom-color:#1f5a3d}
 .sv2 .sr{border-bottom:1px solid #dfe6e2;padding:0}
@@ -49,6 +51,8 @@ function estTipFor(name, o, view) {
 export default function ChannelTabV2({ id, data, filters, prevState, logos, subTabs = null, offlineSub, amzView, onOpenAnalysis, renderMatrix, catDailyFetch, reasonsNode = null }) {
   const c = CHANNELS[id]
   const d2cSub = id === 'shopify' ? d2cSubOf(filters) : null
+  // Mobility whitelist guard: products with Mobility gross but not on the whitelist (shown labelled in the product table; amber pill on the sub-tab)
+  const mobNL = useMemo(() => (d2cSub === 'Mobility' ? mobilityNotListed(data.shopify) : null), [d2cSub, data.shopify])
   const offSub = id === 'offline' && offlineSub && offlineSub !== 'all' ? offlineSub : null
   const base = useMemo(() => channelView(data, id, { sub: offlineSub, d2cSub }), [data, id, offlineSub, d2cSub])
   const view = useMemo(() => (id === 'amazon' ? amazonScope(base, data, amzView) : base), [base, data, id, amzView])
@@ -102,7 +106,7 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
   return (
     <div className="sv2 page">
       <style>{SV2_CSS}{CSS}</style>
-      <SubRow subTabs={subTabs} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} />
+      <SubRow subTabs={subTabs} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} nl={mobNL} />
       <HeadlineCard data={view} filters={filters} prevState={chPrev} cfg={cfg} label={`${c.name} · gross revenue incl. GST`} />
       {id === 'offline' && <OfflineBreakdownCard data={data} sub={offlineSub} />}
       <EntityTable emptyNote={ent.allUnmapped ? 'Store mapping not available yet: all EBO sales are untagged.' : ''} partialLabel="SC only" title={ent.title} rows={entRows} hasType={ent.hasType} returnLabel={ent.returnLabel} returnTip={ent.returnTip} netTip={id === 'amazon' && amzView === 'vc' ? '' : ent.netTip} netLabel={id === 'amazon' && amzView === 'vc' ? 'Ordered ex GST' : ''} recon={recon} status={retStatus} sub={id === 'ebo' ? 'stores come from the store master' : ''} />
@@ -117,10 +121,11 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
     </div>
   )
 }
-const SubRow = ({ subTabs, onOpenAnalysis }) => (subTabs || onOpenAnalysis) ? (
+const SubRow = ({ subTabs, onOpenAnalysis, nl = null }) => (subTabs || onOpenAnalysis) ? (
   <div className="sr" role="tablist" aria-label="Sub-view">
     {subTabs?.opts.map(o => <button key={String(o.id)} type="button" role="tab" className="tb" aria-pressed={!!o.active} aria-selected={!!o.active} onClick={() => subTabs.onPick(o.id)}>{o.label}</button>)}
     <span className="sp" />
+    {nl?.count > 0 && <span className="nlp" role="note" title={MOBILITY_NOT_LISTED_TIP} data-testid="mob-not-listed-pill">{mobilityNotListedPill(nl.count)}</span>}
     {onOpenAnalysis && <button type="button" className="ob" onClick={onOpenAnalysis}>Return analysis →</button>}
   </div>
 ) : null

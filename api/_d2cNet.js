@@ -38,3 +38,35 @@ export function applyD2cSubChannelNet(chMap, shopify, subChannelMap) {
   chMap.Shopify.netRev = d.net
   return { before, after: d.net }
 }
+
+// ---- Mobility whitelist guard (desktop Sales + P&L, no SQL change) ----
+// The Mobility net is the manager whitelist sum (shopify.mobilityNetBySubCat: net per SubCategory for the whitelisted order / payment
+// statuses). A product (SubCategory) that sold on Mobility but has no entry there carries Mobility gross and NO Mobility net (net stays 0,
+// as before). This returns those products so Sales and the P&L can show them instead of hiding them. One place, pure, no BQ calls.
+// Input: the Shopify block of the payload (skuMap with per-SKU subChannelRows.mobility, mobilityNetBySubCat).
+// Output: { items: [{ key: 'Category::SubCategory', category, subCategory, gross }], count, gross, reliable }.
+// reliable = false when the whitelist map or the row detail is not in the payload (nothing can be said, so nothing is flagged).
+export const MOBILITY_NOT_LISTED_LABEL = 'Not on Mobility list'
+export const MOBILITY_NOT_LISTED_TIP = 'Net is 0 until the product is added to the Mobility list'
+export const mobilityNotListedPill = n => `${n} ${n === 1 ? 'product' : 'products'} not on Mobility list`
+
+export function mobilityNotListed(shopify) {
+  const wl = shopify?.mobilityNetBySubCat, skuMap = shopify?.skuMap
+  if (!wl || typeof wl !== 'object' || !skuMap || typeof skuMap !== 'object') return { items: [], count: 0, gross: 0, reliable: false }
+  const acc = {}
+  for (const [cat, scMap] of Object.entries(skuMap)) for (const [sc, skus] of Object.entries(scMap || {})) {
+    if (Object.prototype.hasOwnProperty.call(wl, sc)) continue
+    for (const e of Object.values(skus || {})) {
+      const rev = num(e?.subChannelRows?.mobility?.rev)
+      if (rev <= 0) continue
+      const key = `${cat}::${sc}`
+      acc[key] = acc[key] || { key, category: cat, subCategory: sc, gross: 0 }
+      acc[key].gross += rev
+    }
+  }
+  const items = Object.values(acc).filter(i => i.gross > 0).sort((a, b) => b.gross - a.gross)
+  return { items, count: items.length, gross: items.reduce((s, i) => s + i.gross, 0), reliable: true }
+}
+
+// key -> gross, for the row lookups in the tables
+export const mobilityNotListedMap = r => Object.fromEntries((r?.items || []).map(i => [i.key, i.gross]))

@@ -44,3 +44,30 @@ describe('ProductTableV2', () => {
     expect(html(model())).toContain('waiting for the previous period')
   })
 })
+
+describe('ProductTableV2: Mobility whitelist guard', () => {
+  const nl = { items: [{ key: 'Ortho::Belt', category: 'Ortho', subCategory: 'Belt', gross: 80000 }, { key: 'Foot::Insole', category: 'Foot', subCategory: 'Insole', gross: 20000 }], count: 2, gross: 100000, reliable: true }
+  const withNl = n => model({ src: { ...base, includeUnmatched: false, mobNotListed: n } })
+  it('shows the amber pill with the count, the label on the flagged rows, and keeps every row', () => {
+    const out = html(withNl(nl))
+    expect(out).toContain('2 products not on Mobility list')
+    expect(out.match(/class="nlt">Not on Mobility list/g).length).toBe(2) // one label per flagged row
+    expect(out).toContain('Belt'); expect(out).toContain('Insole'); expect(out).toContain('Heel Pad')
+  })
+  it('singular for one product; muted only when the whole row is Mobility gross', () => {
+    const out = html(withNl({ ...nl, items: [nl.items[0]], count: 1 }))
+    expect(out).toContain('1 product not on Mobility list')
+    expect(out).toContain('pr nl')              // Belt: row gross 80,000 == Mobility gross: muted
+    const mixed = html(withNl({ ...nl, items: [{ ...nl.items[1], gross: 20000 }], count: 1 }))
+    expect(mixed).not.toContain('pr nl')        // Insole row gross 50,000 > 20,000 flagged: labelled, not muted
+  })
+  it('renders nothing extra without the guard or with a zero count', () => {
+    expect(html(model())).not.toContain('Mobility list')
+    expect(html(withNl({ items: [], count: 0, gross: 0, reliable: true }))).not.toContain('Mobility list')
+  })
+  it('totals do not change', () => {
+    const a = html(model()), b = html(withNl(nl))
+    const tot = s => s.slice(s.indexOf('<tfoot'))
+    expect(tot(b)).toBe(tot(a))
+  })
+})

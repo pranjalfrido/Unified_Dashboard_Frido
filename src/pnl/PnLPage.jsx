@@ -18,6 +18,7 @@ import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import { fmtDateRange } from '../responsive/format.js'
 import { buildFinancialRows } from './financialRows.js'
 import { withD2cChannelNet, d2cOverallRows, netOfRows, sub1Scale } from './d2cNetPnl.js'
+import { mobilityNotListed } from '../../api/_d2cNet.js'
 import UndoToast from '../responsive/UndoToast.jsx'
 import { toolPhoneCss } from './toolPhoneCss.js'
 import { setPnlTool, usePnlTool, clearPnlToast } from './pnlToolStore.js'
@@ -1660,6 +1661,8 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
             }
           })
         }
+        // Mobility whitelist guard: a product with Mobility gross but no whitelist entry gets a 0 override (net 0, as the Mobility net has none for it); the table labels it
+        if (newFrame && d2cSubCh === 'Mobility' && sh.mobilityNetBySubCat) mobilityNotListed(sh).items.forEach(i => { if (shSubCatData[i.category]?.[i.subCategory] && reconciledMobilityNetBySubCat[i.key] == null) reconciledMobilityNetBySubCat[i.key] = 0 })
         // Scale daily values by subchannel share when MyFrido/Mobility is selected
         const shTotalRev = sh.totals?.rev || 0
         const isSubChFiltered = d2cSubCh === 'MyFrido' || d2cSubCh === 'Mobility'
@@ -1735,7 +1738,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
         return { subCatData: offSubCatData, skuData: offSkuData, daily: offDaily, ...n, netScale: offNetScale, prevGross, prevExcRev, prevOrders, cnUnallocated, creditNote }
       })(),
     }
-  }, [data, amzChannelView, offlineSub, d2cSubCh, cogsMonthlyMap, sndRates])
+  }, [data, amzChannelView, offlineSub, d2cSubCh, cogsMonthlyMap, sndRates, newFrame])
 
   const activeData = channelData ? (channelData[activeTab] || channelData.all) : null
   const activeTabMeta = PNL_TABS.find(t => t.id === activeTab)
@@ -2008,6 +2011,8 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   // card, the Financial Table) while the whole-range KPI net total included it — a real, visible
   // gap between the two for the exact same date range. See channelData's shopify branch above.
   const activeMobilityNetBySubCat = activeTab === 'shopify' && (d2cSubCh === 'Mobility' || d2cSubCh === 'all') ? (activeData?.mobilityNetBySubCat || {}) : {}
+  // Mobility whitelist guard (desktop frame only): products with Mobility gross that are not on the whitelist; the table shows them labelled, their net stays 0
+  const activeMobNotListed = newFrame && activeTab === 'shopify' && (d2cSubCh === 'Mobility' || d2cSubCh === 'all') ? mobilityNotListed(data?.shopify) : null
   // netScale reconciles PnL's row-level Net Revenue to the Sales tab's whole-range figure (see
   // the `shopify` block's netScale comment in channelData above) — only ever non-1 for D2C
   // Overall/MyFrido. Threaded into kpiSummary's own netRevenueOf() calls below so COGS%/GM%/
@@ -2286,6 +2291,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
           hasReturnBreakdown={['shopify', 'amazon', 'ebo'].includes(activeTab)}
           includeUnmatched={activeIncludeUnmatched}
           mobilityNetBySubCat={activeMobilityNetBySubCat}
+          mobNotListed={activeMobNotListed}
           netScale={activeData?.netScale ?? 1}
           hideTrendUnits={activeTab === 'amazon' || activeTab === 'shopify'}
           cogsMonthlyMap={PNL_IN_PROGRESS[activeTab] ? null : cogsMonthlyMap}
