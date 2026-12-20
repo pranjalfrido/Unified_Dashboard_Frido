@@ -10,7 +10,7 @@
 | 3 Cost sheet / COGS env | agent A | done (analysis): Preview needs SUPABASE_URL; see ROUND5_part_A.md | docs only |
 | 4 Remove est. pills | agent A | done | ec287fe1 |
 | 7 Focus ring keyboard-only | agent A | done (root rule + check script) | 785e9752 |
-| 5 Skeletons everywhere + speed | agent B | in progress (kit 3b866484; pages d4b9f132, f60ec514; see ROUND5_part_B.md) | 3b866484 |
+| 5 Skeletons everywhere + speed | agent B | done, see ROUND5_part_B.md (one pending file: HistoryCardV2, after agent A) | 3b866484 ... see part B |
 | 6 Partial current day | agent C | pending | |
 | Final checks + push | lead | pending | |
 
