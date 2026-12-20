@@ -28,8 +28,9 @@ import { enrichSkus, wrongNames } from './lib/skuMaster.js';
 import { freshnessNote } from './lib/freshness.js';
 import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion } from './lib/productMatch.js';
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
-import { knownNumbers, unverified, replaceTables, tsvToMarkdown } from './lib/numberCheck.js';
-import { sanitizeAnswer } from './lib/answerGuard.js';
+import { knownNumbers, unverified, underivable, connectorTotals, replaceTables, tsvToMarkdown } from './lib/numberCheck.js';
+import { fixFormats, finishAnswer } from './lib/answerFix.js';
+import { sanitizeAnswer, lengthLimit } from './lib/answerGuard.js';
 import { ANSWER_RULES } from './lib/answerRules.js';
 import { fillTotals, keyColumns } from './lib/tableHints.js';
 import { chooseModel, OPUS, SONNET, allowsForcedTool } from './lib/modelChoice.js';
@@ -890,29 +891,11 @@ ${last.content}`;
         }
       }
 
-      // Safety net: a rupee amount, or a bare number >= 1,00,000, that is not one of the connector's formatted
-      // values is sent back once (the model must copy formatted values, never convert units itself).
-      if (finalText && seenFormatted.size) {
-        const odd = unformattedNumbers(finalText, seenFormatted);
-        if (odd.length) {
-          T.label('format_fix'); T.count('format_check_fired');
-          const retry = await anthropic.messages.create({
-            model,
-            max_tokens: 4096,
-            system: systemBlocks,
-            tools,
-            tool_choice: { type: 'none' },
-            messages: [
-              ...loopMessages,
-              { role: 'assistant', content: finalText },
-              { role: 'user', content: `These numbers in your answer are not values the connector formatted: ${odd.slice(0, 12).join(', ')}. Rewrite the same answer using only the formatted values exactly as they appear in the results (never convert units yourself). If a number is a total you computed, take it from the query result instead, or say it is a computed figure. Output only the corrected answer; do not mention this instruction, an error or an apology.` },
-            ],
-          }).catch(() => null);
-          if (retry) {
-            addUse(model, retry.usage);
-            for (const block of retry.content) if (block.type === 'text') finalText = block.text;
-          }
-        }
+      // Formatting (₹ not in Cr/L/K, bare counts without Indian commas) is fixed in code, never by another model call
+      // (item 7, 20 Dec 2026: the format_fix call cost 4–5 s). The count is kept so the timing log still shows how often.
+      if (finalText && seenFormatted.size && unformattedNumbers(finalText, seenFormatted).length) {
+        T.count('format_check_fired');
+        finalText = fixFormats(finalText);
       }
 
       // Every number in the answer must come from a tool result (formatting like 66,074 / 66.07K / ₹1.5 L is fine). The model may
@@ -925,7 +908,10 @@ ${last.content}`;
         const attachedText = messages.flatMap(m => (Array.isArray(m.attachments) ? m.attachments.filter(a => a.type === 'text').map(a => String(a.data)) : []));
         const userText = messages.filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? ''));
         const known = knownNumbers([...toolTexts, ...attachedText, ...userText, matchBlock || '']);
-        let odd = hasBinary ? [] : unverified(finalText, known);
+        const wholes = connectorTotals(toolTexts);
+        // numbers the answer works out from its own verified numbers (sum, share, ratio, difference) need no rewrite (item 7)
+        const check = text => { const u = unverified(text, known); return u.length ? underivable(text, known, u, wholes) : u; };
+        let odd = hasBinary ? [] : check(finalText);
         // Rewrite with the same model first; if the numbers still do not check out, one last rewrite with Opus.
         const rewrite = async m => {
           const retry = await anthropic.messages.create({
@@ -943,7 +929,7 @@ ${last.content}`;
           if (retry) {
             addUse(m, retry.usage);
             for (const block of retry.content) if (block.type === 'text') finalText = block.text;
-            odd = unverified(finalText, known);
+            odd = check(finalText);
           }
         };
         if (odd.length) { T.label('number_fix'); T.count('number_check_fired'); await rewrite(model); }
@@ -972,6 +958,9 @@ ${last.content}`;
         const pageData = toolTexts.some(t => /^(?:ACCURACY|VERIFICATION):/m.test(t)) || !!computed;
         const cleaned = sanitizeAnswer(finalText, { productNamed: !!matchBlock, pageData, evidence: `${toolTexts.join('\n')}\n${lastQuestion}` });
         if (cleaned && cleaned !== finalText) { T.count('answer_sanitized'); finalText = cleaned; }
+        // Lists top 10, headline number first, claims that match the numbers, length limit: all in code (items 8–10).
+        const done = finishAnswer(finalText, { question: lastQuestion, limit: lengthLimit(lastQuestion), totals: connectorTotals(toolTexts) });
+        if (done.text && done.text !== finalText) { for (const f of done.fixes) T.count(`answer_fix_${f}`); finalText = done.text; }
       }
 
       // Cost per answer: one line with the model(s) used and the tokens (no question text), and the spend tracker per model.

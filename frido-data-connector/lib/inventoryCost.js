@@ -10,6 +10,7 @@
 // scripts/test-inventory-cost.mjs, which fails when the page's code changes.
 import { groupProducts, totalsOf, statusFor, hasStock, byValue, cogsRateLabel } from './inventoryCostGroup.js';
 import { formatTsv, indianInt, formatRupees } from './format.js';
+import { inventoryDataTime } from './dates.js';
 
 const pad = n => String(n).padStart(2, '0');
 const monthStart = (y, m) => `${y}-${pad(m)}-01`;
@@ -151,5 +152,5 @@ export async function runInventoryCost(args, deps, now = Date.now()) {
   const [file, cogsResp] = await Promise.all([deps.invFile('inv-data-7d'), deps.cogsMonthly(body)]);
   const cogs = buildCogs(cogsResp?.rows);
   const rows = regularRows(file).map(s => valueRow(s, cogs));
-  return { text: buildInventoryCostText({ rows, cogs, asOf: file?.asOf, window: `${file?.avgSaleWindowDays || 7} days`, args }), rows, cogs };
+  return { text: buildInventoryCostText({ rows, cogs, asOf: file ? inventoryDataTime(file) : null, window: `${file?.avgSaleWindowDays || 7} days`, args }), rows, cogs };
 }

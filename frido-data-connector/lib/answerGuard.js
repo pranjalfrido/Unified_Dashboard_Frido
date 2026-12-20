@@ -39,8 +39,16 @@ export function fixWeekdays(text, now = nowInstant()) {
     const w = wdFor(Number(d), mon, yr, now);
     return w ? w + m.slice(wd.length) : m;
   });
+  // "Sunday (7 Dec)", "previous week's Sunday (7 Dec 2026)" (item 16, 20 Dec 2026)
+  out = out.replace(new RegExp(`\\b(${WD_RE})(\\s*\\(\\s*)(\\d{1,2})(?:st|nd|rd|th)?\\s+${MON_RE}(?:\\s+(\\d{4}))?`, 'gi'), (m, wd, sep, d, mon, yr) => {
+    const w = wdFor(Number(d), mon, yr, now);
+    return w ? fullLike(wd, w) + m.slice(wd.length) : m;
+  });
   return out;
 }
+// keep the form the model used: "Sunday" → "Monday", "Sun" → "Mon"
+const FULL = { Sun: 'Sunday', Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' };
+const fullLike = (had, w) => (had.length > 3 ? FULL[w] : w);
 export const wrongWeekdays = (text, now = nowInstant()) => {
   const a = String(text), b = fixWeekdays(a, now);
   if (a === b) return [];
@@ -49,6 +57,8 @@ export const wrongWeekdays = (text, now = nowInstant()) => {
   for (const m of a.matchAll(re)) if (fixWeekdays(m[0], now) !== m[0]) bad.push(m[0].replace(/\*/g, ''));
   const re2 = new RegExp(`\\b${WD_RE},?\\s+\\d{1,2}(?:st|nd|rd|th)?\\s+${MON_RE}`, 'gi');
   for (const m of a.matchAll(re2)) if (fixWeekdays(m[0], now) !== m[0]) bad.push(m[0]);
+  const re3 = new RegExp(`\\b${WD_RE}\\s*\\(\\s*\\d{1,2}(?:st|nd|rd|th)?\\s+${MON_RE}(?:\\s+\\d{4})?`, 'gi');
+  for (const m of a.matchAll(re3)) if (fixWeekdays(m[0], now) !== m[0]) bad.push(m[0]);
   return bad;
 };
 
@@ -119,7 +129,11 @@ const stripTokens = s => String(s).replace(/`([^`\n]*)`/g, (m, x) => (hasInterna
 const DOUBLE_FIGURE = /\b(?:both|two)\s+figures\b|\bper the sub-channel map\b|\bsub-channel\s+net\s+is\b|\ball[-\s]channel\s+blended\s+AOV\b/i;
 // Causes the data does not show.
 const CAUSE_CLAIM = /\b(cyber\s*monday|black\s*friday|bfcm|big\s*billion|end\s+of\s+(?:the\s+)?(?:\w+\s+)?sale|sale\s+event|sale\/promotional|promotional\s+period|post[-\s]?sale|festive\s+season|diwali|christmas\s+sale|republic\s+day\s+sale|sale\s+hangover)\b/i;
-const FILLER_OPEN = /^\s*(?:great|good|excellent|interesting|nice|fair|that'?s a (?:great|good))\s+(?:question|point|catch)\s*[.!,—–-]*\s*/i;
+const FILLER_OPEN = /^\s*(?:(?:great|good|excellent|interesting|nice|fair|that'?s a (?:great|good))\s+(?:question|point|catch)|sure|certainly|of course|absolutely|okay|ok|got it|happy to help|great)\b\s*[.!,—–:-]*\s*/i;
+// A first line about the work instead of the answer (item 21): "The full definitions are loaded.", "Let me pull ...", "Based on the data, ..."
+const PROCESS_LINE = /^\s*(?:(?:the\s+)?(?:full\s+)?(?:definitions?|knowledge|data|rules?|files?)\s+(?:are|is|have been|has been)\s+(?:now\s+)?loaded\b|let me\b|i(?:'ll| will| have|'ve)\s+(?:now\s+)?(?:check|look|pull|fetch|load|loaded|run|query|gather)|(?:i\s+)?(?:now\s+)?(?:have|got)\s+(?:all\s+)?(?:the\s+)?data\b|(?:now\s+)?i\s+have\s+(?:everything|what)\b)[^\n]*$/i;
+const HERE_PREFIX = /^\s*(?:here(?:'s| is| are)|below (?:is|are))\s+(?:the\s+|your\s+)?/i;
+const BASED_ON = /^\s*(?:based on|according to|looking at|from)\s+(?:the\s+)?(?:data|numbers|results?|page|figures)[^,\n]{0,40},\s*/i;
 const LEAD_IN = /^\s*(?:here(?:'s| is| are)|below (?:is|are)|the following)\b[^\n|]{0,140}:\s*$/i;
 const PRODUCT_OPENER = /^(\s*)\*{0,2}[^\n*|]{2,120}?,\s*\d+\s+SKUs?\*{0,2}\s*[—–-]\s*/;
 const UNVERIFIED = /^\s*Unverified, please cross-check[^\n:]*:\s*/i;
@@ -170,7 +184,9 @@ export function sanitizeAnswer(text, opts = {}) {
     if (SEPARATOR.test(line)) continue;
     if (first && line.trim()) {
       if (opts.pageData !== false) line = line.replace(UNVERIFIED, '');
-      line = line.replace(FILLER_OPEN, '');
+      line = line.replace(FILLER_OPEN, '').replace(BASED_ON, '');
+      if (PROCESS_LINE.test(line)) continue;
+      if (HERE_PREFIX.test(line) && /\d/.test(line)) { const r = line.replace(HERE_PREFIX, ''); line = r.charAt(0).toUpperCase() + r.slice(1); }
       if (opts.productNamed === false) line = line.replace(PRODUCT_OPENER, '$1');
       if (!line.trim()) continue;
     }
@@ -217,6 +233,7 @@ export function auditAnswer(question, answer, opts = {}) {
   if (limit && a.length > limit) add(6, `${a.length} chars, limit ${limit}`);
   if (a.split('\n').some(l => SEPARATOR.test(l))) add(6, '"---" separator');
   if (FILLER_OPEN.test(a)) add(6, 'filler opener');
+  { const f = a.split('\n').find(l => l.trim()) || ''; if (PROCESS_LINE.test(f) || HERE_PREFIX.test(f) || BASED_ON.test(f)) add(6, `opener: ${f.slice(0, 40)}`); }
   if (new Set(a.match(/^#{1,6}(?=\s)/gm) || []).size > 1) add(6, 'more than one heading level');
   if (UNVERIFIED.test(a) && opts.pageData !== false) add(7, '"Unverified, please cross-check" on page data');
   if (DOUBLE_FIGURE.test(a)) add(8, 'two figures for one metric, explained');

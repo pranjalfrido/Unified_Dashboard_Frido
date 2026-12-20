@@ -3,6 +3,7 @@
 // its own database connection (cost ledger, support tickets, …), so the connector needs no new DB access.
 // Results are cached 30 minutes per endpoint+params (small LRU, the sales payload is ~10 MB).
 import { formatValueByName, formatTsv, indianInt } from './format.js';
+import { istTime, inventoryDataTime } from './dates.js';
 import { logisticsScope, logisticsMetricsText } from './logisticsMetrics.js';
 import { salesMetricsText, customerMetricsText } from './pageMetrics.js';
 
@@ -146,6 +147,7 @@ function tableOf(rows, { groupBy, sum, sortBy, desc = true, limit = 20, where },
 }
 
 function scalarText(v, name, seen) {
+  if (/^(asOf|lastSnapshotUpdated|generatedAt|updatedAt)$/.test(name) && typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v)) return istTime(v);
   if (isNum(v)) { const f = formatValueByName(name, v, seen); return f; }
   if (v && typeof v === 'object') return JSON.stringify(v).slice(0, 4000);
   return String(v);
@@ -169,7 +171,7 @@ function regularView(data, { sku, location }, seen) {
   const lines = Object.entries(byLoc).filter(([, n]) => n || !want).sort((a, b) => b[1] - a[1]).map(([l, n]) => { seen?.add(indianInt(n)); return l + '	' + indianInt(n); });
   seen?.add(indianInt(total));
   const sep = String.fromCharCode(10);
-  return ['Regular facilities only (Inventory Health Regular view)' + (want ? ' · SKU ' + sku : ''), 'location	units', ...lines, 'TOTAL	' + indianInt(total), 'snapshot: ' + (data.lastSnapshotUpdated || data.asOf || 'n/a')].join(sep);
+  return ['Regular facilities only (Inventory Health Regular view)' + (want ? ' · SKU ' + sku : ''), 'location	units', ...lines, 'TOTAL	' + indianInt(total), 'stock snapshot: ' + inventoryDataTime(data)].join(sep);
 }
 
 // Areas whose numbers have been checked against known dashboard values are listed in DASHBOARD_API_VERIFIED
@@ -218,6 +220,8 @@ export async function runDashboardApi(args = {}, seen) {
   let head = `dashboard_api ${endpoint} (${ENDPOINTS[endpoint]}) · params ${JSON.stringify(params)}${cached ? ' · cached' : ''}
 ${verificationLine(endpoint, args)}`;
   head += pageMetricsBlock(endpoint, data, lscope, params, seen);
+  // one inventory data time (the stock snapshot, IST); the raw UTC asOf / lastSnapshotUpdated strings are not quoted
+  if (/^inv-data-|^inventory$/.test(endpoint) && data) head += `\nDATA TIME: stock snapshot ${inventoryDataTime(data)} — quote only this time for inventory, never asOf or lastSnapshotUpdated.`;
   if (args.regular) {
     const t = regularView(data, args.regular === true ? {} : args.regular, seen);
     if (t) return { text: `${head}

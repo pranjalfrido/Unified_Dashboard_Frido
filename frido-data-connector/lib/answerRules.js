@@ -8,4 +8,12 @@ export const ANSWER_RULES = `## Answer quality rules (these override any older s
 5. Dates: never write a weekday name yourself. Write dates as "30 Nov" or use the weekday given in the Dates block. Never state a cause (sale, festival, campaign) the data does not show; say "possible reason:" only when the data shows it, for example a spike day.
 6. Length: at most about 900 characters for a simple or comparison question, about 1,800 for why / P&L / planning, unless the person asks for detail. Number first (bold), then one small table, then 2 to 4 short bullets, then one "Source:" line. No "Great question", no "---" lines, no "Here is..." lead-ins, one heading level at most.
 7. Do not start with "Unverified, please cross-check" when the figures come from a page tool or page file. Use it only for figures you worked out from raw data queries.
-8. One figure per metric: use the page's figure. Never show two figures for one metric or explain a difference between internal sources. AOV: give the page's headline AOV only; never show the all-channel blended AOV.`;
+8. One figure per metric: use the page's figure. Never show two figures for one metric or explain a difference between internal sources. AOV: give the page's headline AOV only; never show the all-channel blended AOV.
+9. Headline first: the first line is the number that answers the question, in bold, even when a table follows (P&L: net revenue and CM2). A change question also gives the % change in that line ("MyFrido net revenue ₹x, −14.9% vs ..."). Never open with "Sure", "Great", "Here's", or a line about what was loaded.
+10. Lists: at most 10 rows, then one line "N more — ask for the full list", unless the person asks for the full list.
+11. Words: "majority", "most", "more than half" only above 50%; "about half" only between 40% and 60%; "doubled" only at about 2×. Otherwise give the share or the change as a number.
+12. Counts must add up: "top 10 of 52" leaves 42, not any other number.
+13. Weeks: "last week" is the last full Mon–Sun week, compared with the full week before it. Only "this week" compares a part week, and then with the same number of days of the week before. Take every weekday name from the Dates block.
+14. Unsettled periods: when the current period still has many shipments in transit or pickup pending (or its return window is still open), do not say improved or worsened; say "not comparable yet" and give the settled-only comparison if the data has it.
+15. COGS: copy the COGS note (month used, actual or carried forward) exactly from the P&L result; never write your own.
+16. Never finish without the number asked for. If it cannot be computed, say in one line what is missing and what you would need.`;

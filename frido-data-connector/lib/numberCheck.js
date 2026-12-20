@@ -66,6 +66,118 @@ export function unverified(answer, known) {
   return [...new Set(bad)];
 }
 
+// Simple numbers the answer works out from numbers it shows (Suraj, 20 Dec 2026, item 7): a sum, a difference, a share, a
+// ratio or a % change of two verified numbers in the same answer, the sum of 2–3 of them, the sum of a table column (or of
+// its first k rows), and a share of a column total. Only numbers of the same kind are combined (₹ with ₹, plain with plain),
+// and a share must be part ÷ whole (part ≤ whole), so a random % is not "proved" by some pair of unrelated tool values.
+// `totals` = extra wholes the connector itself computed (TOTAL rows), used only as the denominator of a share.
+// Returns the subset of `odd` that is still unproved.
+const kindOfTok = t => (t.pct ? 'pct' : t.rupee ? 'rs' : 'n');
+function tableColumns(answer) {
+  const cols = [];
+  const lines = String(answer).split('\n');
+  let block = [];
+  const flush = () => {
+    if (block.length >= 3) {
+      const rows = block.filter(l => !/^\s*\|[\s:|-]+\|\s*$/.test(l)).slice(1).map(l => l.split('|').slice(1, -1));
+      const data = rows.filter(r => !/^\W*(?:grand\s+)?total\b/i.test(r[0] || ''));
+      const width = Math.max(0, ...data.map(r => r.length));
+      for (let j = 1; j < width; j++) {
+        const vals = [];
+        for (const r of data) { const m = [...String(r[j] || '').matchAll(NUM)].map(parse).filter(Boolean)[0]; if (m) vals.push(m); }
+        if (vals.length >= 2) cols.push(vals);
+      }
+    }
+    block = [];
+  };
+  for (const l of lines) { if (/^\s*\|.*\|\s*$/.test(l)) block.push(l); else flush(); }
+  flush();
+  return cols;
+}
+export function underivable(answer, known, odd, totals = []) {
+  if (!odd.length) return [];
+  const toks = [...String(answer).matchAll(NUM)].map(parse).filter(t => t && needsProof(t));
+  const ver = toks.filter(t => { const x = t.value * t.scale, tol = 0.5 * Math.pow(10, -t.decimals) * t.scale + 1e-6; return has(known, x, tol) || has(known, -x, tol); });
+  const uniq = (arr) => [...new Map(arr.map(t => [`${kindOfTok(t)}|${t.value * t.scale}`, t])).values()];
+  const V = uniq(ver).slice(0, 60);
+  const cols = tableColumns(answer);
+  // two passes: a number proved in pass 1 (₹15.68 Cr = a + b) may be the part of a share in pass 2 (48.5% of the whole)
+  let todo = [...odd];
+  for (let pass = 0; pass < 2; pass++) {
+    const left = proveAll(todo, toks, V, cols, totals);
+    if (left.length === todo.length) return left;
+    for (const raw of todo) if (!left.includes(raw)) { const t = toks.find(x => x.raw.trim() === raw); if (t) V.push(t); }
+    todo = left;
+  }
+  return todo;
+}
+function proveAll(odd, toks, V, cols, totals) {
+  const left = [];
+  for (const raw of odd) {
+    const t = toks.find(x => x.raw.trim() === raw);
+    if (!t) { left.push(raw); continue; }
+    const x = t.value * t.scale, tol = 0.5 * Math.pow(10, -t.decimals) * t.scale + 1e-6;
+    const near = c => Number.isFinite(c) && Math.abs(Math.abs(c) - Math.abs(x)) <= tol;
+    let ok = false;
+    if (t.pct) {
+      // share = part ÷ whole, % change = (b − a) ÷ a, both of the same kind
+      const wholes = [...V.filter(v => !v.pct), ...totals.map(v => ({ value: v, scale: 1, rupee: false, pct: false, any: true }))];
+      outer: for (const a of V) {
+        if (a.pct) continue;
+        const av = a.value * a.scale;
+        for (const b of wholes) {
+          if (b === a || (!b.any && kindOfTok(a) !== kindOfTok(b))) continue;
+          const bv = b.value * (b.scale || 1);
+          if (!bv) continue;
+          if (Math.abs(av) <= Math.abs(bv) && near((100 * av) / bv)) { ok = true; break outer; }
+          if (!b.any && near((100 * (av - bv)) / bv)) { ok = true; break outer; }
+        }
+      }
+      // difference of two percentages (pp change), sum of shares
+      if (!ok) for (const a of V) for (const b of V) if (a !== b && a.pct && b.pct && (near(a.value - b.value) || near(a.value + b.value))) ok = true;
+      // a share of a table column total / of the first k rows
+      if (!ok) for (const col of cols) {
+        if (col[0].pct) continue;
+        const vals = col.map(c => c.value * c.scale), sum = vals.reduce((s, v) => s + v, 0);
+        let pre = 0;
+        for (const v of vals) { pre += v; if (near((100 * v) / sum) || near((100 * pre) / sum)) { ok = true; break; } }
+        if (ok) break;
+      }
+    } else {
+      const same = V.filter(v => kindOfTok(v) === kindOfTok(t));
+      // a ratio (1.76 times): two numbers of the same kind, any kind
+      if (!t.rupee && t.scale === 1 && t.decimals > 0) {
+        for (const a of V) for (const b of V) if (!ok && a !== b && !a.pct && !b.pct && kindOfTok(a) === kindOfTok(b) && b.value && near((a.value * a.scale) / (b.value * b.scale))) ok = true;
+      }
+      for (let i = 0; i < same.length && !ok; i++) for (let j = 0; j < same.length && !ok; j++) {
+        if (i === j) continue;
+        const a = same[i].value * same[i].scale, b = same[j].value * same[j].scale;
+        if (near(a + b) || near(a - b)) ok = true;
+        else for (let k = j + 1; k < same.length && !ok; k++) if (k !== i && near(a + b + same[k].value * same[k].scale)) ok = true;
+      }
+      if (!ok) for (const col of cols) {
+        if (kindOfTok(col[0]) !== kindOfTok(t)) continue;
+        let pre = 0;
+        for (const c of col) { pre += c.value * c.scale; if (near(pre)) { ok = true; break; } }
+        if (ok) break;
+      }
+    }
+    if (!ok) left.push(raw);
+  }
+  return left;
+}
+
+// TOTAL-row values the connector computed (formatTsv), as raw numbers: wholes for a share.
+export function connectorTotals(texts) {
+  const out = [];
+  for (const text of texts) for (const line of String(text).split('\n')) {
+    if (!/^\s*(?:TOTAL|grand\s+total)\b/i.test(line)) continue;
+    for (const m of line.matchAll(/\(raw (-?[\d.]+)\)/g)) out.push(Number(m[1]));
+    for (const cell of line.split('\t').slice(1)) if (/^[\d,]+$/.test(cell.trim())) out.push(Number(cell.replace(/,/g, '')));
+  }
+  return out.filter(Number.isFinite);
+}
+
 // Replace every markdown table in `answer` with `table` (the first one is replaced, the rest dropped).
 export function replaceTables(answer, table) {
   const lines = String(answer).split('\n');

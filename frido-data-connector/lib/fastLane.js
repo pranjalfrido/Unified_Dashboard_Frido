@@ -5,6 +5,7 @@
 //   fastAnswer(snapshot, text, { now }) → { ok: true, text, entry, … } | { ok: false, reason }
 import { resolveDateRange, rangeLabel } from './dateRange.js';
 import { formatRupees } from './format.js';
+import { istTime } from './dates.js';
 import { METRICS, CHANNEL_LABEL, entryKey, maxAgeHours } from './snapshot.js';
 
 // Metric phrases, most specific first. Each: [metric id, regex source]. Matched on the normalised question.
@@ -149,11 +150,6 @@ export function fmtValue(v, unit, perUnit = false) {
   if (unit === 'count') return indian(v);
   return String(v);
 }
-const istTime = iso => {
-  if (!iso) return 'n/a';
-  const d = new Date(new Date(iso).getTime() + 5.5 * 3600e3);
-  return `${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} IST`;
-};
 function scopeLabel(metric, scope, entry) {
   if (scope.startsWith('courier:')) return `${entry.courier || scope.slice(8)}, forward shipments`;
   if (metricDomain(metric) === 'logistics') return 'forward shipments, all couriers';

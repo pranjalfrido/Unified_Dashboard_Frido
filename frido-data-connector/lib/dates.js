@@ -88,3 +88,15 @@ export function datesTouched(sql, now = nowInstant()) {
   }
   return [...out].sort();
 }
+
+// One time format for data timestamps: "19 Dec 19:14 IST" (never a raw UTC ISO string the model could misread).
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export function istTime(iso) {
+  const ms = iso ? new Date(iso).getTime() : NaN;
+  if (!Number.isFinite(ms)) return 'n/a';
+  const d = new Date(ms + 5.5 * 3600e3);
+  return `${d.getUTCDate()} ${MON3[d.getUTCMonth()]} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} IST`;
+}
+// The one inventory data time (item 11, 20 Dec 2026): the hourly stock snapshot time, as the Inventory Health page shows it.
+// The file's asOf (when the file was built) is never quoted; the fast lane, every tool and the agent use this.
+export const inventoryDataTime = data => istTime(data?.lastSnapshotUpdated || data?.asOf);

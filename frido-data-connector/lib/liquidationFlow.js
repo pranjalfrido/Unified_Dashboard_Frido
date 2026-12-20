@@ -59,7 +59,7 @@ export function preflightDenial(user, text, flow) {
 const pct = v => (v == null ? 'n/a' : `${v > 0 ? '+' : ''}${v}%`);
 const rs = v => (v == null ? 'n/a' : `₹${indianInt(Math.round(v))}`);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const istTime = iso => { const d = new Date(iso); if (!iso || Number.isNaN(d.getTime())) return 'n/a'; const t = new Date(d.getTime() + 5.5 * 3600e3); return `${t.getUTCDate()} ${MON[t.getUTCMonth()]} ${t.getUTCFullYear()} ${String(t.getUTCHours()).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')} IST`; };
+const istTime = iso => { if (/IST$/.test(String(iso))) return iso; const d = new Date(iso); if (!iso || Number.isNaN(d.getTime())) return 'n/a'; const t = new Date(d.getTime() + 5.5 * 3600e3); return `${t.getUTCDate()} ${MON[t.getUTCMonth()]} ${t.getUTCFullYear()} ${String(t.getUTCHours()).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')} IST`; };
 const skuWord = n => `${indianInt(n)} SKU${n === 1 ? '' : 's'}`;
 const doiTxt = v => (v == null ? 'n/a' : indianInt(v));
 const cell = v => String(v ?? '').replace(/\|/g, '/');
