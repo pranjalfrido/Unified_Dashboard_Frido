@@ -56,6 +56,15 @@ function lru(key, data) {
   while (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value);
 }
 
+// A dashboard static file (public/<name>.json) through the same URL and auth as fetchEndpoint, but outside its 4-entry
+// cache: the fast-lane snapshot (lib/snapshotLive.js) reads 7 files an hour and must not push out the agent's payloads.
+export async function fetchStaticFile(name, { fetchImpl = fetch, timeoutMs = 120000 } = {}) {
+  const r = await fetchImpl(`${DASH}/${name}.json`, { headers: dashAuth(), signal: AbortSignal.timeout(timeoutMs) });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`${name}.json returned ${r.status}`);
+  return r.json();
+}
+
 export async function fetchEndpoint(endpoint, params) {
   const key = `${endpoint}|${JSON.stringify(params, Object.keys(params || {}).sort())}`;
   const hit = cache.get(key);

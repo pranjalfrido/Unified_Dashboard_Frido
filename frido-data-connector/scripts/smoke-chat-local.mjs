@@ -8,16 +8,15 @@ import http from 'http';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import path from 'path';
-import { buildSnapshot } from '../lib/snapshot.js';
 import { readFiles } from './build-navai-snapshot.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 let bad = 0; const check = (n, c, extra = '') => { console.log(`${c ? 'OK  ' : 'FAIL'} ${n}${c ? '' : ` ${extra}`}`); if (!c) bad++; };
 
 const calls = [];
-let snapJson = null; // served at /navai-snapshot.json once built (fast-lane checks)
+const staticFiles = {}; // name -> JSON text, served as the dashboard public/<name>.json
 const mock = http.createServer((req, res) => {
-  if (req.method === 'GET' && req.url.startsWith('/navai-snapshot.json')) { res.writeHead(snapJson ? 200 : 404, { 'Content-Type': 'application/json' }); res.end(snapJson || '{}'); return; }
+  if (req.method === 'GET' && /^\/[\w-]+\.json$/.test(req.url)) { const t = staticFiles[req.url.slice(1, -5)]; res.writeHead(t ? 200 : 404, { 'Content-Type': 'application/json' }); res.end(t || '{}'); return; } // the dashboard's static files (in-connector snapshot)
   let raw = ''; req.on('data', c => { raw += c; }); req.on('end', () => {
     const body = JSON.parse(raw || '{}');
     if (/haiku/.test(body.model || '')) {
@@ -83,16 +82,18 @@ const noDebug = await s.ask(Q);
 check('timing on: no timing in the response without debugTiming', noDebug.body.timing === undefined);
 await s.stop();
 
-// 3. fast lane on (NAVAI_FAST=1), snapshot = the 15 Dec files from git, clock 15 Dec 13:10 IST
-const prev = buildSnapshot(readFiles({ rev: '50e8623b' }));
-snapJson = JSON.stringify(buildSnapshot(readFiles({ rev: 'ed8304e6' }), { prev }));
-const fastEnv = { NAVAI_FAST: '1', NAVAI_TIMING: '1', NAVAI_SNAPSHOT_URL: `${mockUrl}/navai-snapshot.json`, PULSE_NOW: '2026-12-15T07:40:00Z' };
+// 3. fast lane on (NAVAI_FAST=1): the connector builds the snapshot itself from the dashboard's static files (D1), served
+// here as the 15 Dec files from git; clock 15 Dec 13:10 IST.
+for (const [k, v] of Object.entries(readFiles({ rev: 'ed8304e6' }))) if (v) staticFiles[k] = JSON.stringify(v);
+const fastEnv = { NAVAI_FAST: '1', NAVAI_TIMING: '1', DASHBOARD_URL: mockUrl, PULSE_NOW: '2026-12-15T07:40:00Z', LOG_STDOUT: 'true' };
 calls.length = 0;
 s = await runServer(fastEnv);
+for (let i = 0; i < 300 && !/navai_snapshot_built/.test(s.log()); i++) await new Promise(r => setTimeout(r, 100));
+check('fast on: snapshot built in the connector at start-up', /navai_snapshot_built[^\n]*"ok":true/.test(s.log()), s.log().split('\n').filter(l => /snapshot/.test(l)).join(' ').slice(0, 300));
 a = await s.ask("last month's total ad spend", { debugTiming: true });
 check('fast on: simple metric answered by the fast lane', a.status === 200 && a.body.fast === true && /9\.01 Cr/.test(a.body.text || ''), JSON.stringify(a.body).slice(0, 300));
 check('fast on: no model call for it', calls.length === 0, JSON.stringify(calls));
-check('fast on: timing says path fast_lane', a.body.timing?.meta?.path === 'fast_lane' || a.body.timing?.path === 'fast_lane' || JSON.stringify(a.body.timing || {}).includes('fast_lane'), JSON.stringify(a.body.timing || {}).slice(0, 300));
+check('fast on: timing says path fast_lane', JSON.stringify(a.body.timing || {}).includes('fast_lane'), JSON.stringify(a.body.timing || {}).slice(0, 300));
 calls.length = 0;
 a = await s.ask(Q, { debugTiming: true });
 check('fast on: a breakdown question still goes to the agent, same answer as flags off', a.body.text === offText && !a.body.fast && calls.length === 2, JSON.stringify(calls));
@@ -103,6 +104,7 @@ await s.stop();
 
 calls.length = 0;
 s = await runServer({ ...fastEnv, NAVAI_ROUTER: 'haiku' });
+for (let i = 0; i < 300 && !/navai_snapshot_built/.test(s.log()); i++) await new Promise(r => setTimeout(r, 100));
 a = await s.ask('how much did we spend on ads last month');
 check('router on: Haiku re-words it, fast lane answers', a.body.fast === true && /9\.01 Cr/.test(a.body.text || '') && calls.length === 1 && /haiku/.test(calls[0].model) && calls[0].thinking === 'disabled', JSON.stringify({ calls, text: a.body.text }).slice(0, 300));
 calls.length = 0;

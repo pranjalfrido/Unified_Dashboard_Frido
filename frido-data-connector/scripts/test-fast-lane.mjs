@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSnapshot } from '../lib/snapshot.js';
+import { buildLiveSnapshot, _resetForTest } from '../lib/snapshotLive.js';
 import { fastAnswer, parseQuestion, CANON } from '../lib/fastLane.js';
 import { canonicalFromRoute } from '../lib/router.js';
 import { tryFastLane, _setSnapshotForTest } from '../lib/fastPath.js';
@@ -62,8 +63,10 @@ check('router: unknown metric refuses', !canonicalFromRoute({ metric: 'cm1', per
 
 // 2. Test set.
 const t0 = Date.now();
-const prev = buildSnapshot(readFiles({ rev: '50e8623b' }));
-const snap = buildSnapshot(readFiles({ rev: 'ed8304e6' }), { prev });
+const dec01 = readFiles({ rev: '50e8623b' });
+const dec15 = readFiles({ rev: 'ed8304e6' });
+const prev = buildSnapshot(dec01);
+const snap = buildSnapshot(dec15, { prev });
 const buildMs = Date.now() - t0;
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
 const res = { graded: 0, gAnswered: 0, gPass: 0, gWrong: [], gDeclined: [], other: 0, oAnswered: [], oDeclined: 0 };
@@ -113,5 +116,40 @@ console.log(`other rows: ${res.other} · answered ${res.oAnswered.length} (check
 for (const l of res.oAnswered) console.log('  ' + l);
 console.log(`fast-lane time per question: p50 ${times[Math.floor(times.length / 2)].toFixed(2)} ms, max ${times[times.length - 1].toFixed(2)} ms`);
 bad += res.gWrong.length;
+
+// 4. D2: with a last-month logistics file. Simulated with the 1 Dec month-end file (Nov 1-30) stamped as rewritten on
+// 15 Dec 07:30 IST; the real file (dashboard branch feature/logistics-lastmonth-file) is re-queried daily from the live
+// endpoint, so its November values will have moved on from these.
+const lm = { ...dec01['logistics-data-forward'], asOf: '2026-12-15T02:00:00.000Z' };
+const snapD2 = buildSnapshot({ ...dec15, 'logistics-data-forward-lastmonth': lm });
+let d2Ans = 0, d2Pass = 0, d2Graded = 0;
+for (const r of rows) { const g = parseGrade(r.notes, r.expected); if (!g) continue; d2Graded++; const a = fastAnswer(snapD2, r.question, { now: NOW }); if (a.ok) { d2Ans++; if (grade(g, a.text)) d2Pass++; } }
+console.log(`with a last-month logistics file (D2, simulated): ${d2Graded} graded rows · answered ${d2Ans} · correct ${d2Pass}`);
+check('D2: every graded row answered and correct', d2Ans === d2Graded && d2Pass === d2Graded, `${d2Ans}/${d2Pass}`);
+
+// 5. Freshness per source file (D1): 3 h after the 15 Dec files, hourly sources are stale, the daily last-month file is not.
+const late = new Date(NOW.getTime() + 3 * 3600e3);
+const f1 = fastAnswer(snapD2, 'RTO % this month', { now: late });
+check('stale hourly source declines (MTD logistics, 3 h old)', !f1.ok && /stale: logistics-data-forward is/.test(f1.reason), JSON.stringify(f1).slice(0, 160));
+const f2 = fastAnswer(snapD2, "last month's gross revenue", { now: late });
+check('stale hourly source declines closed months too (pnl-data-lastmonth)', !f2.ok && /stale: pnl-data-lastmonth/.test(f2.reason), f2.reason);
+const f3 = fastAnswer(snapD2, "last month's RTO %", { now: late });
+check('daily last-month logistics file still fresh at 4.7 h', f3.ok, f3.reason);
+const f4 = fastAnswer(snapD2, "last month's RTO %", { now: new Date('2026-12-16T05:00:00Z') });
+check('daily file stale after 27 h', !f4.ok && /stale: logistics-data-forward-lastmonth/.test(f4.reason), f4.reason);
+const noLm = buildSnapshot({ ...dec15, 'logistics-data-forward-lastmonth': null });
+check('missing last-month file is listed as missing, nothing breaks', noLm.sources['logistics-data-forward-lastmonth']?.missing === true && fastAnswer(noLm, 'RTO % this month', { now: NOW }).ok);
+
+// 6. In-connector build (lib/snapshotLive.js) through a fake fetch that serves the 15 Dec files: same entries as offline.
+const served = { ...dec15 };
+const fakeFetch = async url => { const name = String(url).split('/').pop().replace(/\.json$/, ''); const d = served[name]; return d ? { ok: true, status: 200, json: async () => d } : { ok: false, status: 404, json: async () => null }; };
+_resetForTest(null);
+const live = await buildLiveSnapshot({ fetchImpl: fakeFetch });
+check('live build: same entry count as the offline build (no prev)', live.snap.count === buildSnapshot(dec15).count, `${live.snap.count} vs ${buildSnapshot(dec15).count}`);
+check('live build: absent last-month file = missing, no error', live.snap.sources['logistics-data-forward-lastmonth']?.missing === true && !live.errors['logistics-data-forward-lastmonth']);
+const boom = async url => (String(url).includes('customer-data') ? { ok: false, status: 500, json: async () => null } : fakeFetch(url));
+const live2 = await buildLiveSnapshot({ fetchImpl: boom });
+check('live build: a failing file is recorded, the rest still build', !!live2.errors['customer-data'] && live2.snap.count > 1000 && !fastAnswer(live2.snap, "last month's CAC", { now: NOW }).ok);
+check('live build: answers from the live-built snapshot', fastAnswer(live.snap, "last month's total ad spend", { now: NOW }).ok);
 console.log(bad ? `\n${bad} problem(s)` : '\nAll checks passed');
 process.exit(bad ? 1 : 0);

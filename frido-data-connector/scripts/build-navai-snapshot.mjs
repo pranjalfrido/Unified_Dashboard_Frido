@@ -8,11 +8,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { buildSnapshot } from '../lib/snapshot.js';
+import { buildSnapshot, SNAPSHOT_FILES } from '../lib/snapshot.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..');
-export const SNAPSHOT_FILES = ['pnl-data', 'pnl-data-lastmonth', 'logistics-data-forward', 'customer-data', 'return-analysis-data', 'inv-data-7d'];
+export { SNAPSHOT_FILES };
 
 export function readFiles({ dir, rev } = {}) {
   const out = {};
@@ -22,7 +22,7 @@ export function readFiles({ dir, rev } = {}) {
         ? execFileSync('git', ['-C', repo, 'show', `${rev}:public/${f}.json`], { maxBuffer: 512 * 1024 * 1024, encoding: 'utf8' })
         : fs.readFileSync(path.join(dir || path.join(repo, 'public'), `${f}.json`), 'utf8');
       out[f] = JSON.parse(txt);
-    } catch (e) { out[f] = null; console.error(`missing ${f}: ${String(e.message).split('\n')[0]}`); }
+    } catch (e) { out[f] = null; if (f !== 'logistics-data-forward-lastmonth') console.error(`missing ${f}: ${String(e.message).split('\n')[0]}`); }
   }
   return out;
 }

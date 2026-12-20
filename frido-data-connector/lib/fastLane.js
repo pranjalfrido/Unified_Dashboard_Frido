@@ -2,9 +2,9 @@
 // model call. Strict by design: any word it does not understand (a product, a filter, a second metric, "why", "vs",
 // "by courier" …) and it declines, and the question goes to the full agent unchanged. Pure: no I/O.
 //   parseQuestion(text, now)                → { metric, scope, range } | { decline: reason }
-//   fastAnswer(snapshot, text, { now, maxAgeHours }) → { ok: true, text, entry, … } | { ok: false, reason }
+//   fastAnswer(snapshot, text, { now }) → { ok: true, text, entry, … } | { ok: false, reason }
 import { resolveDateRange, rangeLabel } from './dateRange.js';
-import { METRICS, CHANNEL_LABEL, entryKey } from './snapshot.js';
+import { METRICS, CHANNEL_LABEL, entryKey, maxAgeHours } from './snapshot.js';
 
 // Metric phrases, most specific first. Each: [metric id, regex source]. Matched on the normalised question.
 const P = [
@@ -171,9 +171,10 @@ export function formatAnswer(metric, scope, entry) {
   return out.join('\n');
 }
 
-// maxAgeHours applies to ranges that are still moving (MTD, single days of this month, current stock); a closed month is
-// served from its month-end file whatever its age.
-export function fastAnswer(snap, text, { now = new Date(), maxAgeHours = 6 } = {}) {
+// Freshness (D1, 20 Dec 2026): every entry is checked against ITS source file's as-of time. A file older than its normal
+// refresh (+1 h snapshot rebuild, +15 min job runtime; lib/snapshot.js maxAgeHours) means the dashboard job missed a run:
+// the fast lane declines every metric from that file, closed months included, and the agent answers live.
+export function fastAnswer(snap, text, { now = new Date() } = {}) {
   if (!snap?.entries) return { ok: false, reason: 'no snapshot' };
   const q = parseQuestion(text, now);
   if (q.decline) return { ok: false, reason: q.decline };
@@ -184,8 +185,10 @@ export function fastAnswer(snap, text, { now = new Date(), maxAgeHours = 6 } = {
   // Carried month-end entries are not served: shipment statuses (delivered, RTO, NDR …) keep moving for weeks after the
   // month closes (Nov NDR: 21.55 % in the 1 Dec file, 22.2 % on the live page later). The agent fetches them live.
   if (entry.carried) return { ok: false, reason: `month-end copy only (statuses still moving): ${key}`, metric, scope, range };
-  const closed = range && ['month', 'last_month'].includes(range.kind);
-  const ageH = (now.getTime() - new Date(entry.asOf).getTime()) / 3600e3;
-  if (!closed && !(ageH <= maxAgeHours)) return { ok: false, reason: `stale: ${key} is ${ageH.toFixed(1)} h old`, metric, scope, range };
+  const src = snap.sources?.[entry.source];
+  const srcAsOf = src?.asOf || entry.asOf;
+  const ageH = (now.getTime() - new Date(srcAsOf).getTime()) / 3600e3;
+  const limit = maxAgeHours(entry.source);
+  if (!(ageH <= limit)) return { ok: false, reason: `stale: ${entry.source} is ${ageH.toFixed(1)} h old (limit ${limit} h)`, metric, scope, range };
   return { ok: true, text: formatAnswer(metric, scope, entry), metric, scope, range, entry, key };
 }

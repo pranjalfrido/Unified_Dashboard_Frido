@@ -40,7 +40,8 @@ import { fetchEndpoint } from './lib/dashboardApi.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
 import { getBQ, guardSql } from './lib/bigquery.js';
 import { startTiming } from './lib/timing.js';
-import { tryFastLane } from './lib/fastPath.js';
+import { tryFastLane, fastLaneOn } from './lib/fastPath.js';
+import { startSnapshotSchedule } from './lib/snapshotLive.js';
 import { HAIKU } from './lib/router.js';
 import { runInventoryOpportunity, defaultSettings, mergeSettings, flowMessageFromChat, parseHidden, settingsFromChat, planText, resultText, buildWorkbook, SALES_SQL } from './lib/inventoryOpportunity.js';
 
@@ -1024,5 +1025,6 @@ function getBody(req) {
 }
 
 httpServer.listen(PORT, () => {
+  if (fastLaneOn() && !process.env.NAVAI_SNAPSHOT_URL) startSnapshotSchedule(); // fast-lane snapshot: build now, then hourly
   console.log(`frido-data-connector listening on port ${PORT}`);
 });

@@ -249,30 +249,53 @@ const isFullMonth = (s, e) => {
   return Number(e.slice(8)) === new Date(Date.UTC(y, m, 0)).getUTCDate();
 };
 
-// files: { 'pnl-data': json, 'pnl-data-lastmonth': json, 'logistics-data-forward': json, 'customer-data': json,
-//          'return-analysis-data': json, 'inv-data-7d': json }. prev: an earlier snapshot (closed months are kept).
-export function buildSnapshot(files, { builtAt = new Date().toISOString(), prev = null } = {}) {
-  const entries = {};
-  salesEntries(entries, files['pnl-data-lastmonth'], 'pnl-data-lastmonth');
-  salesEntries(entries, files['pnl-data'], 'pnl-data');
-  logisticsEntries(entries, files['logistics-data-forward'], 'logistics-data-forward');
-  customerEntries(entries, files['customer-data'], 'customer-data');
-  returnEntries(entries, files['return-analysis-data'], 'return-analysis-data');
-  inventoryEntries(entries, files['inv-data-7d'], 'inv-data-7d');
+// Each source file, how often the dashboard job rewrites it (hours), and the entry builder for it. A file older than its
+// refresh + 1 h (the connector rebuilds the snapshot hourly) + 15 min (job runtime) is stale: the fast lane declines every
+// metric that comes from it (lib/fastLane.js), and the agent answers from the live path instead.
+export const SOURCES = {
+  'pnl-data-lastmonth': { refreshH: 1, build: salesEntries },
+  'pnl-data': { refreshH: 1, build: salesEntries },
+  'logistics-data-forward': { refreshH: 1, build: logisticsEntries },
+  // D2 (dashboard branch feature/logistics-lastmonth-file): last full month from the live endpoint, rewritten daily.
+  'logistics-data-forward-lastmonth': { refreshH: 24, build: logisticsEntries, optional: true },
+  'customer-data': { refreshH: 1, build: customerEntries },
+  'return-analysis-data': { refreshH: 1, build: returnEntries },
+  'inv-data-7d': { refreshH: 1, build: inventoryEntries },
+};
+export const SNAPSHOT_FILES = Object.keys(SOURCES);
+export const maxAgeHours = name => (SOURCES[name]?.refreshH ?? 1) + 1.25;
+
+export function sourceMeta(d) {
+  if (!d) return { missing: true };
+  const m = { asOf: d.lastSnapshotUpdated || d.asOf || null };
+  if (d.mtdStart) m.range = rk(d.mtdStart, d.mtdEnd);
+  if (d.dateRange) m.range = rk(d.dateRange.start, d.dateRange.end);
+  if (d.views) m.ranges = Object.keys(d.views).map(k => { try { const r = JSON.parse(k); return rk(r.start, r.end); } catch { return k; } });
+  return m;
+}
+// Adds one file's entries. The connector calls this file by file and drops each payload straight after (pnl-data-lastmonth
+// is ~50 MB), so only one large file is in memory at a time.
+export function addFileEntries(entries, name, data) {
+  if (data && SOURCES[name]) SOURCES[name].build(entries, data, name);
+  return sourceMeta(data);
+}
+export function finishSnapshot(entries, sources, { builtAt = new Date().toISOString(), prev = null, buildMs = null } = {}) {
   let carried = 0;
   for (const [k, e] of Object.entries(prev?.entries || {})) {
     if (entries[k] || !isFullMonth(e.start, e.end)) continue;
     entries[k] = { ...e, carried: true }; carried++;
   }
-  const sources = {};
-  for (const [name, d] of Object.entries(files)) {
-    if (!d) { sources[name] = { missing: true }; continue; }
-    sources[name] = { asOf: d.lastSnapshotUpdated || d.asOf || null };
-    if (d.mtdStart) sources[name].range = rk(d.mtdStart, d.mtdEnd);
-    if (d.dateRange) sources[name].range = rk(d.dateRange.start, d.dateRange.end);
-    if (d.views) sources[name].ranges = Object.keys(d.views).map(k => { try { const r = JSON.parse(k); return rk(r.start, r.end); } catch { return k; } });
+  return { version: SNAPSHOT_VERSION, builtAt, buildMs, sources, carried, count: Object.keys(entries).length, needsLive: NEEDS_LIVE, entries };
+}
+
+// files: { '<source name>': json }. prev: an earlier snapshot (closed months are kept, marked carried; never served).
+export function buildSnapshot(files, opts = {}) {
+  const entries = {}, sources = {};
+  for (const name of SNAPSHOT_FILES) {
+    if (!(name in files)) continue;
+    sources[name] = addFileEntries(entries, name, files[name]);
   }
-  return { version: SNAPSHOT_VERSION, builtAt, sources, carried, count: Object.keys(entries).length, needsLive: NEEDS_LIVE, entries };
+  return finishSnapshot(entries, sources, opts);
 }
 
 export function lookup(snap, metric, scope, start, end) {
