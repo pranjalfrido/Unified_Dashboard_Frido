@@ -61,14 +61,14 @@ check('overview text says every direction and differs from the Logistics page', 
 
 // 4. runDashboardApi sends the locked params and returns the metrics (fetch mocked, no network)
 const sent = [];
-globalThis.fetch = async (url, opts) => { sent.push({ url, body: opts?.body ? JSON.parse(opts.body) : null }); return { ok: true, json: async () => nov.current, text: async () => '' }; };
+globalThis.fetch = async (url, opts) => { sent.push({ url, body: opts?.body ? JSON.parse(opts.body) : null }); return { ok: true, json: async () => nov.current, text: async () => JSON.stringify(nov.current) }; };
 const { runDashboardApi } = await import('../lib/dashboardApi.js');
 const r = await runDashboardApi({ endpoint: 'logistics', params: { start: '2026-11-01', end: '2026-11-30' }, paths: ['kpis.delivered_1attempt'] }, new Set());
 check('dashboard_api logistics: request body gets shipmentType forward', sent[0]?.body?.shipmentType === 'forward', JSON.stringify(sent[0]?.body));
 check('dashboard_api logistics: result has fasr_pct even when only a count path was asked', r.text.includes(`fasr_pct\t${m.pct.fasr_pct}%`));
 const r2 = await runDashboardApi({ endpoint: 'logistics', scope: 'overview', params: { start: '2026-11-01', end: '2026-11-30', shipmentType: 'forward' }, describe: true }, new Set());
 check('dashboard_api logistics scope overview: no shipmentType sent, overview metrics returned', sent[1]?.body && !('shipmentType' in sent[1].body) && /EVERY direction/.test(r2.text));
-globalThis.fetch = async () => ({ ok: true, json: async () => nov, text: async () => '' });
+globalThis.fetch = async () => ({ ok: true, json: async () => nov, text: async () => JSON.stringify(nov) });
 const r3 = await runDashboardApi({ endpoint: 'logistics-data-forward', describe: true }, new Set());
 check('static file: metrics from `current` + "covers ONLY" its range', r3.text.includes(`fasr_pct\t${m.pct.fasr_pct}%`) && /covers ONLY 2026-11-01 to 2026-11-30/.test(r3.text));
 
