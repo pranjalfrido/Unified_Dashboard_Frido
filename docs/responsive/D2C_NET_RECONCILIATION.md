@@ -59,3 +59,33 @@ Sub-channels table, D2C Overall only: new muted row "Reconciling difference (net
 - **A.** Keep the headline as the channel-level figure and leave the reconciling row (current state), or
 - **B.** Make the headline the sum of the sub-channel nets (12.60 Cr): then the Mobility override moves into the headline and Overview, P&L and NavAI D2C net follow; or
 - **C.** Apply the manager rule to the headline channel net as well (the headline falls by the same 0.29 Cr as B, but through the channel formula).
+
+
+## 6. Option C applied (20 Dec 2026, Suraj's decision)
+
+**Rule.** D2C net revenue = MyFrido net + Mobility net. Per sub-channel: net = (gross - resolved returns) x (ex-GST revenue / gross); Mobility keeps its manager-defined whitelist net. One shared helper, `api/_d2cNet.js` (`d2cSubNet`, `d2cChannelNet`, `applyD2cSubChannelNet`): `api/bq.js` calls it where `chMap.Shopify.netRev` is finalised (before `netRevenueCalc` is summed), and `src/sales/desktop/channelView.js` (`d2cSubTotals`, the sub-tab tiles and the table rows) calls the same `d2cSubNet`. Sales headline, Sub-channels table, Overview and the Overall net therefore all read the same number. Test: `src/sales/d2cNet.test.js` (channel net = MyFrido + Mobility on the cached payload; Overall moves by the same amount).
+
+**What the sum leaves out.** Orders in neither MyFrido nor Mobility (gross ₹9,730 in 1-19 Dec) carry no net any more; before, the channel formula gave them about ₹7,000 of net. The headline gross still includes them.
+
+**Before / after, 1-19 Dec 2026** (the real code run on the payload the Sales page holds; `.laptop/_w_d2cnet.mjs`; Cr):
+
+| Place | Before | After | Change |
+|---|---|---|---|
+| Sales > D2C headline Net revenue tile (chMap.Shopify.netRev) | 12.8916 | **12.5974** | -0.2942 |
+| Sales > D2C Sub-channels table, total net | 12.5974 (+ reconciling row 0.2942) | 12.5974, no row | row gone |
+| MyFrido net (row and sub-tab tile) | 11.7829 | 11.7829 | 0 |
+| Mobility net (row and sub-tab tile) | 0.8145 | 0.8145 | 0 |
+| Overview > Channels table, D2C row, Net mode | 12.8916 | 12.5974 | -0.2942 |
+| Overview and Sales > Overall net revenue (netRevenueCalc = sum of channel nets) | 26.2406 | **25.9464** | -0.2942 (exactly the D2C change, ₹29,42,602) |
+| Overall net as % of gross, D2C net as % of D2C gross | D2C 71.5% | D2C 69.9% | -1.6 pts |
+| Overall Return %, Expected return %, gross, orders, every other channel's net | unchanged | unchanged | 0 |
+| Ads (net ROAS uses ex-GST sales per channel, not net revenue) | n/a | n/a | not affected |
+| P&L > D2C tab net (own computation in `PnLPage.jsx`, `shNetScale` reconciles to the channel-level formula) | = old headline (8.92 Cr on its cached range, equals the old Sales headline on that range) | **not changed** | stays the old basis |
+| P&L > Overall net (reads `data.netRevenueCalc`) | sum of channel nets, old D2C | moves by the same -0.2942 after the cache rebuild | -0.2942 |
+| Phone Overview / Sales (read the same chMap / netRevenueCalc) | old | same new number | number fix, not a layout change |
+| Weekly review / alerts (`scripts/weekly-review`, `src/alerts`) | read the caches (chMap net) | move after the cache rebuild | LIST ONLY |
+| NavAI connector `frido-data-connector/lib/pnlHeadless.js` (copy of the P&L net logic from `pnl-data*.json`) | own copy | not changed | LIST ONLY |
+
+**P&L is separate (reported, not changed).** After the cache rebuild the P&L D2C tab (old channel-level basis) will be 0.29 Cr above the Sales D2C net on the same range, and the P&L Overall net will no longer equal the sum of its channel tabs by that amount. Decision needed from Suraj if P&L should follow.
+
+**Stale cached files.** `sales-data*.json` / `pnl-data*.json` were built before this change, so until the cache jobs rerun the headline still shows the old figure; the Sub-channels table then shows the labelled row again (only when the gap is above ₹50,000), and the row disappears after the refresh. Added to RELEASE_CHECKLIST.

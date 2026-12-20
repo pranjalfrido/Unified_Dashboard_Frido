@@ -101,7 +101,7 @@ export function d2cSkuAgg(d, sub) {
 }
 // Totals of one D2C sub-channel (same rule as the old D2C tab: subChannelMap, resolved returns, Mobility's net override)
 export function d2cSubTotals(d, sub) {
-  const sm = d.subChannelMap?.[sub] || {}, want = sub.toLowerCase()
+  const sm = d.subChannelMap?.[sub] || {}
   const rev = num(sm.rev), orders = num(sm.orders), qty = num(sm.qty)
   const { net, agg } = d2cSubNet(d.shopify || {}, sub, sm)   // the same helper api/bq.js sums into the D2C channel net (option C)
   return { rev, excRev: num(sm.excRev), net, orders, qty, aov: orders > 0 ? rev / orders : 0, asp: qty > 0 ? rev / qty : 0, upo: orders > 0 ? qty / orders : 0, returnPct: agg.gross > 0 ? agg.totalReturnRev / agg.gross * 100 : null }

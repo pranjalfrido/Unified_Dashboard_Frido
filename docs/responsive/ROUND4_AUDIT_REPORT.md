@@ -1,5 +1,14 @@
 # Round 4 + audit report
 
+## Decisions round (20 Dec)
+1. Suraj's decisions are built for the desktop / new layout only: P2A-04, 06, 07, P2B-04, 06, 07, 08, 10, 12 (title "Inbox"), 14 and P2C-07 (b6c43775), statuses in `AUDIT_FINDINGS.md`. P2B-08: the 3-day vs 3-day Momentum rule is in the Momentum ⓘ.
+2. P2A-03 changed: the EBO Unmapped / Other row keeps the booked basis (no channel rate); column is "Booked return %" with an ⓘ. In the cached range Unmapped / Other is 100% of EBO gross (one row, ₹2.23 Cr of ₹2.23 Cr): the store master tags no store in that range.
+3. SQL built (adabfd4c, additive fields, `CACHE_VERSION` 16): (1) previous period per D2C sub-channel and (2) geo GROUP BY SubChannel. Dry-run bytes (frido-429506, 30 days vs previous, dry runs only): prevShopify 50.82 MB 1.00x, prevShopifyDaily 45.02 MB 1.00x, shSubCategoryPrev and shSKUPrev 40.62 -> 45.22 MB 1.11x, shState 47.60 -> 52.08 MB 1.09x, shRegion and shTier 43.93 -> 48.41 MB 1.10x, shCity 44.66 -> 49.14 MB 1.10x; none near 2x; same number of queries. Client wiring done (2eb9ef22): a D2C sub-tab reads its own previous period (orders, units, AOV, ASP, daily, categories, products, regions, tiers) and its own location; net revenue and return % previous stay blank; an old cache without the fields keeps the grey "not available" and "all of D2C" labels. Details: `SUBCHANNEL_SQL_REPORT.md`. SQL drafts 3 and 4, P2A-08 (compare `ads-data.json` and P&L cache build times after the merge; rebuild both in one run if they differ) and the P2B-01 phone-only fix are in `RELEASE_CHECKLIST.md` "After release", together with "rerun the cache jobs so the new fields fill".
+4. P2A-02 is waiting for Suraj (A/B/C in `D2C_NET_RECONCILIATION.md`), headline unchanged. On 1-19 Dec: D2C 18.03 Cr gross, 19.84% return, 12.89 Cr net; MyFrido 16.60 / 19.96% / 11.78; Mobility 1.43 / 18.44% / 0.81; table total net 12.60 Cr. Gap 0.2943 Cr = ₹29,37,752 Mobility manager override + ₹4,850 + ₹9,730 gross in no named sub-channel. The labelled row "Reconciling difference (net basis)" makes the table tie to the headline until Suraj decides.
+5. The claim "D2C net 12.80 above gross 12.56" is not reproducible: net cannot exceed gross by construction; 12.56 Cr is the Sub-channels table's net total, 12.80 / 12.89 Cr the headline net. MyFrido net 11.68 (earlier range) at 20.3% return is gross 16.6 less returns less GST (ex-GST ratio 88.7%), so not "near gross". Open question for Suraj: which tab and date range showed a gross of 12.56 Cr?
+6. Checks since 7f57748b: see "Final check, decisions round" at the end of this section.
+
+
 ## Phase 1 summary (pushed before Phase 2)
 1. Detail tables plain (no heat colouring), shared Export button (CSV/XLSX) on Sales detail tables and auto-added to any 6+ row, 3+ column table (Overview skipped). Agent S2.
 2. No full-width notice strips: replaced by "incl. N estimated days" headline pill, header status "Live · data till <date> · n days estimated", card footers. Real errors stay inside their card (P&L cost sheet, Customer/Inventory load errors, Courier allocation partial-load banner).
@@ -28,7 +37,7 @@
 
 ### Audit findings by status (mirror of AUDIT_FINDINGS.md)
 - Fixed (16): P2A-01, P2A-05, P2A-14 (P&L Amazon was a test false negative; Product cost points got titles), P2B-01 (desktop), P2B-02, P2B-03, P2B-05, P2B-09, P2B-12 (error text; title rename waits), P2B-18 (docs), P2C-01, P2C-02, P2C-03, P2C-04, P2C-05, P2C-06.
-- Waiting for OK (13): P2A-02, P2A-03, P2A-04, P2A-06, P2A-07, P2A-08, P2B-04, P2B-06, P2B-07, P2B-08, P2B-10, P2B-14, P2C-07 (plus the phone half of P2B-01 and the Inbox title of P2B-12).
+- Waiting for OK (1): P2A-02. Approved and built on 20 Dec: P2A-03 (changed), P2A-04, 06, 07, P2B-04, 06, 07, 08, 10, 12 (title), 14, P2C-07. Moved to the release checklist: P2A-08, P2B-01 phone half.
 - Won't fix (10): P2A-09 (Rs 1-3 rounding), P2A-10 and P2A-11 (not reproducible, see 6), P2A-13 (by design), P2A-15 (test environment), P2B-11, P2B-13, P2B-15, P2C-08, P2C-09.
 - Open, developer only (2): P2B-16 and P2A-12 (the "stream" externalized console warning). n/a: P2B-17.
 
@@ -39,18 +48,15 @@
 - P2A-10/11 closed as not reproducible instead of adding a request cache (no code change needed; avoids touching the phone hook).
 - No change on Courier allocation banner (P2B-04), Myntra/Instamart ad spend, P2A-02/03/04, P2B-06/07/08: they need a definition or SQL.
 
-### Waiting for Suraj's OK (each with its draft; full text in AUDIT_FINDINGS.md)
-- P2A-02 D2C net: headline 12.80 Cr vs table total 12.49 Cr (gap 0.31 Cr = Mobility manager override). Draft: headline = sum of the sub-channel nets, or add a reconciling row.
-- P2A-03 EBO Stores table Return % 4.3% / net 1.92 Cr vs tile 6.9% / 1.87 Cr. Draft: Unmapped/Other row uses the channel resolved rate; column labelled "Booked return %".
-- P2A-04 Amazon Vendor Central: "Not available" return tile vs account table 18.9/25.9/2.4/9.6%, tile net 3.29 Cr vs account table 4.78 Cr. Draft: account-weighted ~21.5% with ⓘ, label the table "Ordered ex GST", hide SC-only tiles.
-- P2A-06 Vendor Central all-zero Detail rows. Draft: hide them, ⓘ on negative net.
-- P2A-07 / P2A-08 Ads vs P&L: ₹5.07 Cr vs ₹4.99 Cr = Myntra ₹8.23 L; Instamart ₹79,664 vs ₹79,219 (cache build times). Draft: sub-line "excl. Myntra ₹8.2 L", compare cache timestamps on live.
-- P2B-04 Courier allocation banner page-wide. Draft: per-card error state in 5 views.
-- P2B-06 Warehouse DOI vs avg sale; P2B-07 Allocation % on Health vs Sales & allocation use different windows; P2B-08 Momentum +162% from one day. Drafts: ⓘ texts with the basis; Momentum as 3-day vs 3-day.
-- P2B-10 win-back wording; P2B-12 Inbox title; P2B-14 Documents icons; P2C-07 export column "Credit Notes (incl. GST)".
-- P2B-01 phone: same rate-change rule on `PerfMobile.jsx`.
+### Waiting for Suraj (after the decisions round of 20 Dec; full text in AUDIT_FINDINGS.md)
+- P2A-02 D2C net headline vs table: choose A/B/C in `D2C_NET_RECONCILIATION.md` (headline unchanged; reconciling row in the table meanwhile). Also: which tab / range showed "net 12.80 above gross 12.56"?
 - P2B-18 / NavAI: canary redeploy of the connector (Suraj).
-- Per-sub-channel SQL drafts (previous period for D2C sub-tabs, geo and return-reason split): see "SQL drafts (not built)" in the Agent A section below. Universal rule application lists (Export, strips, focus ring, KPI rows): Agent S2 and Agent S1 sections below.
+- Release steps (RELEASE_CHECKLIST "After release"): rerun the cache jobs so the per-sub-channel fields fill; P2A-08 compare `ads-data.json` and P&L cache build times; P2B-01 phone-only fix; SQL drafts 3 (return reasons per sub-channel) and 4 (Amazon Seller / Vendor previous period).
+
+### Approved and built in the decisions round (desktop / new layout only)
+- P2A-04, P2A-06, P2A-07, P2B-04, P2B-06, P2B-07, P2B-08 (3 vs 3 days in the Momentum ⓘ), P2B-10, P2B-12 title "Inbox", P2B-14, P2C-07: built, b6c43775.
+- P2A-03: changed by Suraj, "Booked return %" with ⓘ, no channel rate on Unmapped / Other (100% of EBO gross in the cached range).
+- SQL (1) previous period per D2C sub-channel and (2) geo by SubChannel: built (adabfd4c), dry-run ratios 1.00 to 1.11x, client wired (2eb9ef22).
 
 ---
 
