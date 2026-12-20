@@ -216,6 +216,8 @@ const EXPECT = {
   185: "null",
   186: "null",
   187: "null",
+  188: "null",
+  189: "null",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

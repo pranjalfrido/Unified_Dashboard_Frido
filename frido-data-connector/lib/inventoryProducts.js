@@ -82,6 +82,10 @@ const SC_WORDS = new RegExp(`\\b(?:${COLOURS.join('|')}|gray|sizes?|uk\\s*\\d{1,
 export const isInventoryQuestion = q => INVENTORY_Q.test(String(q || '')) || (!!locationOf(String(q || '')) && !OTHER_METRIC.test(String(q || '')));
 export function locationOf(q) { for (const [code, re] of LOC_WORDS) if (re.test(q)) return code; return null; }
 const stripLocations = q => LOC_WORDS.reduce((t, [, re]) => t.replace(new RegExp(re.source, 'gi'), ' '), String(q));
+// SKU-level / list words ("SKU wise", "show all SKUs", "full list") are not product words.
+const LEVEL_WORDS = /\b(?:sku[\s_-]*(?:wise|level|split|list|table|details?|break[\s-]?up)|(?:show|give|share|list)(?:\s+me)?|full\s+list|complete\s+list|full|complete|all|skus?|please|pls)\b/gi;
+export const wantsSkuWise = q => /\bsku[\s_-]*(?:wise|level|split|list|table|details?|break[\s-]?up)\b|\ball\s+(?:the\s+)?skus?\b|\bskus?\s+of\b/i.test(String(q || ''));
+const wantsFull = q => /\b(?:full|complete|all)\b[^?]*\b(?:list|skus?)\b|\ball\s+skus?\b|^\s*(?:show|give|list)?\s*(?:me\s+)?(?:the\s+)?(?:all|full\s+list|everything)\s*[?.!]*\s*$/i.test(String(q || ''));
 
 let catCache = { idx: null, names: null, cat: null };
 export function catalogOf(idx, names = null) {
@@ -122,7 +126,7 @@ export function inventoryAnswer(idx, question, opts = {}) {
   const loc = locationOf(q);
   const cat = catalogOf(idx, opts.names);
   // size / colour words are SKU words, never product words ("black L" must not widen the product match)
-  const m = matchProducts(cat, stripLocations(q).replace(SC_WORDS, ' '));
+  const m = matchProducts(cat, stripLocations(q).replace(SC_WORDS, ' ').replace(LEVEL_WORDS, ' '));
   const skuMentions = m.mentions.filter(x => x.kind === 'sku');
   const prodMentions = m.mentions.filter(x => x.kind !== 'sku');
   if (!skuMentions.length && !prodMentions.length) return { ok: false, product: m.none.length > 0, reason: m.none.length ? `no product matches "${m.none[0].text}"` : 'no product named' };
@@ -130,7 +134,7 @@ export function inventoryAnswer(idx, question, opts = {}) {
   if (!opts.agent && NOT_FAST.test(q)) return { ok: false, product: true, reason: 'not a plain stock question' };
   const byProduct = new Map();
   for (const r of idx.rows) { if (!byProduct.has(r.p)) byProduct.set(r.p, []); byProduct.get(r.p).push(r); }
-  const full = /\b(?:full|complete|all)\b[^?]*\b(?:list|skus?)\b|\ball\s+skus?\b/i.test(q);
+  const full = wantsFull(q), skuWise = wantsSkuWise(q) || full;
 
   if (skuMentions.length) {
     if (skuMentions.length > 1 || prodMentions.length) return { ok: false, product: true, reason: 'several SKUs / products named' };
@@ -151,7 +155,7 @@ export function inventoryAnswer(idx, question, opts = {}) {
   }
   const label = prodMentions.map(x => x.text).join(', ');
   if (subs.length === 1) return { ok: true, kind: loc ? 'product_location' : 'product', text: productText(idx, subs[0], byProduct.get(subs[0]), loc, { full }) };
-  return { ok: true, kind: loc ? 'products_location' : 'products', text: productsText(idx, label, subs.map(s => [s, byProduct.get(s)]), loc, { full }) };
+  return { ok: true, kind: loc ? 'products_location' : 'products', text: productsText(idx, label, subs.map(s => [s, byProduct.get(s)]), loc, { full, skuWise }) };
 }
 
 // ── text (NAVAI_ANSWER_FORMAT: number first, Indian format, page terms only) ─
@@ -182,6 +186,13 @@ function zeroLine(zero, { full, loc }) {
   if (idle.length) parts.push(`${idle.length} with no sales: ${list(idle, false)}`);
   return `**${zero.length} SKU${zero.length === 1 ? '' : 's'} at 0 units${loc ? ` in ${loc}` : ''}** — ${parts.join(' · ')}.`;
 }
+// The website status of the SKUs in the table (phone layout: not a column). Zero-stock SKUs are in the zero line.
+function websiteLine(shown, full) {
+  const out = shown.filter(r => r.w === 'Stock Out').map(r => r.s);
+  if (!out.length) return `Website: all ${shown.length} SKUs above are Live.`;
+  const list = full ? out : out.slice(0, ZERO_LIST);
+  return `**Website Stock Out:** ${list.join(', ')}${out.length > list.length ? ` +${out.length - list.length} more` : ''} (${out.length} of ${shown.length} SKUs above).`;
+}
 function skuTable(rows, { full = false, loc = null } = {}) {
   const unitsOf = r => (loc ? r.L[loc]?.[0] || 0 : r.u);
   const inStock = rows.filter(r => unitsOf(r) > 0);
@@ -191,8 +202,9 @@ function skuTable(rows, { full = false, loc = null } = {}) {
   const out = [];
   if (shown.length) {
     out.push(...(loc
-      ? ['| SKU | Units | Avg sale/day | DOI | Status |', '|---|---|---|---|---|', ...shown.map(r => { const w = atLocation([r], loc); return `| ${r.s} | ${n0(w.units)} | ${perDay(w.avg)} | ${w.doi == null ? '—' : n0(w.doi)} | ${w.status} |`; })]
-      : ['| SKU | Units | Avg sale/day | DOI | Status | Website |', '|---|---|---|---|---|---|', ...shown.map(r => `| ${r.s} | ${n0(r.u)} | ${perDay(r.a)} | ${r.d == null ? '—' : n0(r.d)} | ${r.st} | ${r.w || '—'} |`)]));
+      ? ['| SKU | Units | Avg/day | DOI | Status |', '|---|---|---|---|---|', ...shown.map(r => { const w = atLocation([r], loc); return `| ${r.s} | ${n0(w.units)} | ${perDay(w.avg)} | ${w.doi == null ? '—' : n0(w.doi)} | ${w.status} |`; })]
+      : ['| SKU | Units | Avg/day | DOI | Status |', '|---|---|---|---|---|', ...shown.map(r => `| ${r.s} | ${n0(r.u)} | ${perDay(r.a)} | ${r.d == null ? '—' : n0(r.d)} | ${r.st} |`)]));
+    if (!loc) out.push('', websiteLine(shown, full)); // blank line first: a text line right under a table becomes a table row
     if (sorted.length > shown.length) out.push('', `${sorted.length - shown.length} more SKUs in stock — ask for the full list.`);
   }
   const z = zeroLine(zero, { full, loc });
@@ -231,14 +243,20 @@ function productsText(idx, label, groups, loc, opts) {
   const tot = loc ? atLocation(all, loc) : productTotal(all);
   const big = list[0];
   const where = loc ? ` in ${loc}` : '';
+  const head = [
+    `**${list.length} products (${all.length} SKUs) match "${label}"${where}: ${n0(tot.units)} units in total · ${doiTxt(tot.doi)}** · stock as of ${idx.time}`,
+    '',
+    '| Product | Units | DOI | Status |',
+    '|---|---|---|---|',
+    ...list.map(x => `| ${x.name} | ${n0(x.t.units)} | ${x.t.doi == null ? '—' : n0(x.t.doi)} | ${x.t.status} |`),
+    `| **Total** | ${n0(tot.units)} | ${tot.doi == null ? '—' : n0(tot.doi)} | ${tot.status} |`,
+    '',
+  ];
+  // "SKU wise" / "all SKUs": one SKU table over every matched product (no "ask for another" line: they are all shown)
+  if (opts.skuWise) return [...head, `**SKUs of ${list.length === 2 ? 'both' : `all ${list.length}`} products${where}:**`, '', skuTable(all, { ...opts, loc }), '', source(idx)].join('\n').replace(/\n{3,}/g, '\n\n');
+  const others = list.slice(1).map(x => x.name);
   return [
-    `**${list.length} products match "${label}"${where}: ${n0(tot.units)} units in total · ${doiTxt(tot.doi)}** · stock as of ${idx.time}`,
-    '',
-    '| Product | SKUs | Units | DOI | Status |',
-    '|---|---|---|---|---|',
-    ...list.map(x => `| ${x.name} | ${x.rows.length} | ${n0(x.t.units)} | ${x.t.doi == null ? '—' : n0(x.t.doi)} | ${x.t.status} |`),
-    `| **Total** | ${all.length} | ${n0(tot.units)} | ${tot.doi == null ? '—' : n0(tot.doi)} | ${tot.status} |`,
-    '',
+    ...head,
     loc
       ? `**Biggest${where}: ${big.name}: ${n0(big.t.units)} units · ${doiTxt(big.t.doi)} · ${big.t.status}**`
       : `**Biggest: ${big.name}: ${n0(big.t.units)} units · ${doiTxt(big.t.doi)} · ${big.t.status}** · 7-day avg sale ${perDay(big.t.avg)}/day${allocNote(big.t)}`,
@@ -246,7 +264,7 @@ function productsText(idx, label, groups, loc, opts) {
     '',
     skuTable(big.rows, { ...opts, loc }),
     '',
-    `Ask '<product> SKU wise' for any other.`,
+    `SKUs of the other ${others.length === 1 ? 'product' : `${others.length} products`}: ask ${others.slice(0, 3).map(n => `"${n}"`).join(', ')}${others.length > 3 ? ` (+${others.length - 3} more)` : ''}, or "SKU wise" for all ${all.length} SKUs.`,
     '',
     source(idx),
   ].join('\n').replace(/\n{3,}/g, '\n\n');
@@ -255,7 +273,7 @@ function skuText(idx, r, loc) {
   const size = r.s.toUpperCase().split('-').slice(2).map(x => x.replace(/1$/, '')).join(' ');
   const head = `${r.s} (${r.p}${size ? `, ${size}` : ''})`;
   const wrows = LOCS.map(l => ({ loc: l, ...atLocation([r], l) })).filter(w => w.units > 0 || w.avg > 0).sort((a, b) => b.units - a.units);
-  const table = ['| Warehouse | Units | Avg sale/day | DOI | Status |', '|---|---|---|---|---|', ...wrows.map(w => `| ${w.loc} | ${n0(w.units)} | ${perDay(w.avg)} | ${w.doi == null ? '—' : n0(w.doi)} | ${w.status} |`)].join('\n');
+  const table = ['| Warehouse | Units | Avg/day | DOI | Status |', '|---|---|---|---|---|', ...wrows.map(w => `| ${w.loc} | ${n0(w.units)} | ${perDay(w.avg)} | ${w.doi == null ? '—' : n0(w.doi)} | ${w.status} |`)].join('\n');
   if (loc) {
     const w = atLocation([r], loc);
     return [
@@ -289,3 +307,85 @@ export function inventoryProductsTool(idx, input = {}, opts = {}) {
   });
   return `Copy these figures as they are (Inventory > Health numbers; product total first, then the SKU table).\n\n${parts.join('\n\n---\n\n')}`;
 }
+
+// ── follow-ups in a stock chat (21 Dec 2026 live issue) ──────────────────────
+// "Posture corrector inventory" then "Orthotics Posture Corrector Pro" (no stock word) went to the model and lost the SKU table.
+// The chat's last topic decides: after a stock answer, a message that is only a product / SKU name, or only a modifier
+// ("SKU wise", "in BLR", "show all", "show all SKUs"), is a stock question. A message about another metric starts a new topic.
+const MAX_FOLLOW = 120;
+const ACK = /^\s*(?:ok(?:ay)?|k+|thanks?|thank\s*you|thx|ty|got\s*it|cool|great|fine|noted|nice|perfect)[\s.!]*$/i;
+const FILLER = /\b(?:and|what|about|how|now|also|only|just|then|for|of|the|it|its|this|that|same|me|please|pls|ok|okay|show|give|share|list|all|full|complete|everything|skus?|wise|level|split|table|details?|break[\s-]?up|in|at|warehouse|location|stock|inventory)\b/gi;
+const msgText = m => String(m?.content ?? m?.text ?? '');
+const isStockAnswer = t => /Source: Inventory > Health|Inventory > Health numbers/.test(t);
+// only modifiers: nothing left once warehouse names and level / list words are removed
+export const isModifierOnly = q => {
+  const t = String(q || '');
+  if (!t.trim() || t.length > MAX_FOLLOW) return false;
+  return !stripLocations(t).replace(FILLER, ' ').replace(/[^a-z0-9]+/gi, '');
+};
+const namesProduct = (idx, q, opts) => {
+  const m = matchProducts(catalogOf(idx, opts.names), stripLocations(q).replace(SC_WORDS, ' ').replace(LEVEL_WORDS, ' '));
+  return m.mentions.length > 0 && !m.none.length;
+};
+
+// Cheap check (no index needed): could the latest message be a stock ask? The caller loads the stock index only then.
+export function mayBeInventoryChat(messages = []) {
+  const users = messages.filter(m => m.role === 'user');
+  const latest = msgText(users.at(-1));
+  if (!latest || ACK.test(latest)) return false;
+  if (isInventoryQuestion(latest)) return true;
+  if (latest.length > MAX_FOLLOW || OTHER_METRIC.test(latest) || NOT_FAST.test(latest)) return false;
+  const lastBot = messages.slice(0, -1).filter(m => m.role === 'assistant').at(-1);
+  return (lastBot && isStockAnswer(msgText(lastBot))) || users.slice(-4, -1).some(m => isInventoryQuestion(msgText(m)));
+}
+
+// messages → { text, followUp } (the stock question to answer) or null (not a stock ask). "ok" / "thanks" is never re-answered.
+export function resolveInventoryAsk(messages = [], idx, opts = {}) {
+  const users = [];
+  for (let i = 0; i < messages.length; i++) if (messages[i].role === 'user') users.push(i);
+  if (!users.length || ACK.test(msgText(messages[users.at(-1)]))) return null;
+  // walk the last few user turns forward, carrying the topic (the resolved stock question of the turn before)
+  let topic = null;
+  const win = users.slice(-5);
+  for (const [k, i] of win.entries()) {
+    const q = msgText(messages[i]).trim();
+    if (ACK.test(q)) continue;                                   // an "ok" in between keeps the topic
+    if (!topic && k > 0) {                                       // the model answered the earlier turn with the stock tool
+      const bot = messages.slice(win[k - 1], i).filter(m => m.role === 'assistant').at(-1);
+      if (bot && isStockAnswer(msgText(bot))) topic = { text: msgText(messages[win[k - 1]]).trim(), followUp: false };
+    }
+    topic = resolveOne(q, topic?.text || null, idx, opts);
+  }
+  return topic;
+}
+function resolveOne(q, prev, idx, opts) {
+  const own = isInventoryQuestion(q) ? { text: q, followUp: false } : null;
+  if (!prev || q.length > MAX_FOLLOW || OTHER_METRIC.test(q) || NOT_FAST.test(q)) return own;
+  if (isModifierOnly(q)) {
+    // a new warehouse replaces the earlier one; "show all" / "SKU wise" keep it
+    let base = locationOf(q) ? stripLocations(prev) : prev;
+    // "SKU wise" / "all SKUs" after one SKU = the SKUs of its product
+    if (idx && (wantsSkuWise(q) || wantsFull(q))) base = base.replace(/\b[A-Z0-9]+(?:-[A-Z0-9]+)+\b/gi, c => idx.rows.find(r => r.s.toUpperCase() === c.toUpperCase())?.p || c);
+    return { text: `${base} ${q}`.replace(/\s+/g, ' ').trim(), followUp: true };
+  }
+  if (own) return own;
+  if (idx && namesProduct(idx, q, opts)) return { text: `${q} stock`, followUp: true };
+  return null;
+}
+
+// Agent path: a product stock answer computed in code is returned as it is; the model may add one insight line, and only
+// with numbers that are already in the code answer. codeText = the computed answer (or the inventory_products tool parts).
+export function inventoryFinal(modelText, codeText) {
+  const code = String(codeText || '').replace(/^Copy these figures as they are[^\n]*\n+/, '').trim();
+  if (!code) return modelText;
+  const nums = new Set((code.match(/\d[\d,.]*/g) || []).map(x => x.replace(/[.,]$/, '')));
+  const codeLines = new Set(code.split('\n').map(l => l.trim()));
+  const insight = String(modelText || '').split('\n').map(l => l.trim()).find(l => l && l.length <= 220
+    && !/^[|#>-]|^\*\*|^Source:|^By warehouse|^Company-wide|^7-day avg|^Website|^SKUs of|^Ask\b|SKU wise|stock as of/i.test(l)
+    && !codeLines.has(l) && /[a-z]{3}/i.test(l)
+    && (l.match(/\d[\d,.]*/g) || []).every(x => nums.has(x.replace(/[.,]$/, ''))));
+  if (!insight) return code;
+  const i = code.lastIndexOf('\nSource: ');
+  return i < 0 ? `${code}\n\n${insight}` : `${code.slice(0, i).trimEnd()}\n\n${insight}\n${code.slice(i)}`;
+}
+export const hasSkuTable = t => /^\|\s*(?:SKU|Warehouse)\s*\|/m.test(String(t || ''));

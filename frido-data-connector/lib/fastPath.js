@@ -9,7 +9,7 @@ import { checkEndpoint } from './pageAccess.js';
 import { dashAuth } from './dashboardApi.js';
 import { nowInstant } from './dates.js';
 import { getSnapshot } from './snapshotLive.js';
-import { inventoryAnswer, isInventoryQuestion } from './inventoryProducts.js';
+import { inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInventoryAsk } from './inventoryProducts.js';
 import { maxAgeHours } from './snapshot.js';
 import { cachedSkuNames } from './productMatch.js';
 
@@ -46,7 +46,7 @@ function accessFor(metric) {
 }
 
 // → null (go to the agent) or { text, meta }. Never throws.
-export async function tryFastLane({ text, user, attachments = [], anthropic, T, now = nowInstant() }) {
+export async function tryFastLane({ text, messages = null, user, attachments = [], anthropic, T, now = nowInstant() }) {
   if (!fastLaneOn() || attachments.length || !text || text.length > 300) return null;
   try {
     const snap = await loadSnapshot();
@@ -54,13 +54,18 @@ export async function tryFastLane({ text, user, attachments = [], anthropic, T, 
     if (!snap) return null;
     // Product / SKU / warehouse stock (item 15): answered from the snapshot's per-SKU index. A product inventory question the
     // lane cannot answer (several unrelated matches, a size that fits 0 or 2+ SKUs) goes to the agent; it never gets the company total.
-    if (snap.inventory && isInventoryQuestion(text)) {
+    // A follow-up in a stock chat ("Orthotics Posture Corrector Pro", "in BLR", "SKU wise", "show all SKUs" after a stock answer)
+    // is a stock question too: the chat's topic decides (lib/inventoryProducts.js resolveInventoryAsk).
+    const chat = messages?.length ? messages : [{ role: 'user', content: text }];
+    const ask = snap.inventory && mayBeInventoryChat(chat) ? resolveInventoryAsk(chat, snap.inventory, { names: cachedSkuNames() }) : null;
+    const invQ = ask?.text || (isInventoryQuestion(text) ? text : null);
+    if (snap.inventory && invQ) {
       const fresh = (now.getTime() - new Date(snap.inventory.asOf).getTime()) / 3600e3 <= maxAgeHours('inv-data-7d');
-      const inv = fresh ? inventoryAnswer(snap.inventory, text, { names: cachedSkuNames() }) : { ok: false, product: true, reason: 'stale stock file' };
+      const inv = fresh ? inventoryAnswer(snap.inventory, invQ, { names: cachedSkuNames() }) : { ok: false, product: true, reason: 'stale stock file' };
       if (inv.ok) {
         if (!checkEndpoint(user, 'inv-data-7d', {}).ok) { T?.set('fast_lane', 'no page access'); return { declined: 'no page access' }; }
-        T?.set('fast_lane', `answered: inventory ${inv.kind}`);
-        return { text: inv.text, meta: { metric: `inventory_${inv.kind}`, scope: 'product', key: inv.kind, source: 'inv-data-7d', asOf: snap.inventory.asOf } };
+        T?.set('fast_lane', `answered: inventory ${inv.kind}${ask?.followUp ? ' (follow-up)' : ''}`);
+        return { text: inv.text, meta: { metric: `inventory_${inv.kind}`, scope: 'product', key: inv.kind, source: 'inv-data-7d', asOf: snap.inventory.asOf, followUp: !!ask?.followUp } };
       }
       if (inv.product) { T?.set('fast_lane', `inventory: ${inv.reason}`); return { declined: `inventory: ${inv.reason}` }; }
     }

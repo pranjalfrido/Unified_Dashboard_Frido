@@ -110,8 +110,9 @@ Any stock / inventory / DOI question about a product, product family, sub-catego
 - SKU: Regular-facility units; avg sale, DOI, status and website status as on the page's SKU row.
 - Product: Σ SKU units; avg sale = Σ SKU 7-day B2C avg sale; DOI = floor(units ÷ ceil(max(Σ avg sale, Σ order allocation))), the page's total row with the Sub-category slicer on.
 - Warehouse: Regular units at that location; DOI = floor(units ÷ ceil(location avg sale)), the page's per-location rows.
-- Several matching products: a product table for all of them plus the SKU table of the biggest, ending "Ask '<product> SKU wise' for any other." More than 15 products, or 3+ categories: ask which one.
-- Up to 25 SKU rows, then "N more SKUs". Data time = the stock snapshot time in IST.
+- Several matching products: a product table (Product · Units · DOI · Status; SKU count in the headline) plus the SKU table of the biggest, ending with the other products' real names to ask for. "SKU wise" = one SKU table over all of them. More than 15 products, or 3+ categories: ask which one.
+- SKU table (phone layout, max 5 columns): SKU · Units · Avg/day · DOI · Status; website Stock Out SKUs in one line under it. Up to 25 in-stock rows, then "N more SKUs"; SKUs at 0 units in one line. Data time = the stock snapshot time in IST.
+- Follow-ups in a stock chat (21 Dec 2026): after a stock answer, a bare product / SKU name, "SKU wise", "in BLR", "show all (SKUs)" is a stock question about the chat's topic; the connector resolves it in code. The computed stock answer is shown as it is; the model may add at most one insight line.
 
 ## Group 3b — Inventory → Inward (`inward`, POST `/api/inward`, new page, merged 23 Nov 2026)
 

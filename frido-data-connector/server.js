@@ -32,7 +32,7 @@ import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetri
 import { knownNumbers, unverified, underivable, connectorTotals, replaceTables, tsvToMarkdown } from './lib/numberCheck.js';
 import { fixFormats, finishAnswer, quantityBackstop } from './lib/answerFix.js';
 import { sqlGuard } from './lib/sqlGuard.js';
-import { buildInventoryIndex, inventoryProductsTool, inventoryAnswer, isInventoryQuestion } from './lib/inventoryProducts.js';
+import { buildInventoryIndex, inventoryProductsTool, inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInventoryAsk, inventoryFinal, hasSkuTable } from './lib/inventoryProducts.js';
 import { getSnapshot } from './lib/snapshotLive.js';
 import { maxAgeHours } from './lib/snapshot.js';
 import { sanitizeAnswer, lengthLimit } from './lib/answerGuard.js';
@@ -229,6 +229,22 @@ async function productMatchBlock(messages, user) {
     // Shipment-level metrics (FASR, NDR, Z-RTO, RTO %, TAT, courier...) cannot be filtered by product on the Logistics page: no
     // product matching at all (15 Dec 2026 canary: "zero-attempt RTO" -> "Napa Zero Sneakers", "non-delivery" -> "Spare Parts").
     if (isShipmentMetricQuestion(latest)) return { block: '', computed: null };
+    // Product / SKU stock, also as a follow-up in a stock chat ("Orthotics Posture Corrector Pro", "in BLR", "SKU wise" after a
+    // stock answer; 21 Dec 2026 live issue): the chat's topic decides, the answer is computed here and returned as it is.
+    if (mayBeInventoryChat(messages) && checkEndpoint(user, 'inv-data-7d', {}).ok) {
+      const invIdx = await inventoryIndex();
+      const ask = resolveInventoryAsk(messages, invIdx, { names: cachedSkuNames() });
+      if (ask) {
+        const inv = inventoryAnswer(invIdx, ask.text, { agent: true, names: cachedSkuNames() });
+        let block = describeMatch(matchProducts(catalog, ask.text), { skuDetail: null });
+        if (ask.followUp) block = `[Follow-up in a stock chat: "${latest.trim()}" means "${ask.text}".]${block ? `\n${block}` : ''}`;
+        if (inv.ok) {
+          block += `\n\n[Computed result, FINAL stock numbers from Inventory > Health, calculated by the connector. This answer is shown to the person exactly as below (headline, warehouse line, tables, data time); write at most ONE short insight line, using only numbers in it. Never answer with the company total.]\n${inv.text}`;
+          return { block, computed: { text: inv.text, kind: 'inventory' } };
+        }
+        if (inv.product) return { block: `${block}\n\n[Stock question about a product: use the inventory_products tool with the product names or SKU codes above (${inv.reason}). Never answer with the company total.]`, computed: null };
+      }
+    }
     // A question that names a facility is a new subject: match only its own words, never an earlier question's product.
     const lookBack = namesFacility(latest) ? 1 : 3;
     for (const [idx, m] of users.slice(-lookBack).reverse().entries()) {
@@ -572,7 +588,7 @@ const httpServer = http.createServer(async (req, res) => {
     // Fast lane (NAVAI_FAST=1 only; lib/fastPath.js): a single simple metric question answered from the hourly snapshot,
     // no model call. Anything it is unsure of returns null / declined and goes on to the agent below unchanged.
     if (!flow) {
-      const fast = await tryFastLane({ text: lastUserMsg, user, attachments: lastAttached, anthropic, T });
+      const fast = await tryFastLane({ text: lastUserMsg, messages, user, attachments: lastAttached, anthropic, T });
       const ru = fast?.routed?.usage;
       if (ru) await trackUsage({ model: HAIKU, inputTokens: ru.input_tokens || 0, outputTokens: ru.output_tokens || 0, user }).catch(() => {});
       if (fast?.text) {
@@ -1037,6 +1053,18 @@ ${last.content}`;
         if (done.text && done.text !== finalText) { for (const f of done.fixes) T.count(`answer_fix_${f}`); finalText = done.text; }
         const withQty = quantityBackstop(lastQuestion, finalText, [...new Set(failures)]);
         if (withQty !== finalText) { T.count('answer_fix_quantity'); finalText = withQty; }
+      }
+      // Product stock answer (21 Dec 2026): the code answer as it is, plus at most one insight line of the model's. From the
+      // inventory_products tool too, when it is the only data, or when the model's answer lost the SKU table.
+      {
+        const invTool = toolTexts.filter(t => t.startsWith('Copy these figures as they are (Inventory > Health'));
+        const code = computed?.kind === 'inventory' ? computed.text
+          : invTool.length && (invTool.length === toolTexts.length || !hasSkuTable(finalText)) ? invTool.join('\n\n---\n\n').replace(/^Copy these figures as they are[^\n]*\n+/gm, '') : null;
+        if (code) {
+          const before = finalText;
+          finalText = inventoryFinal(finalText, code);
+          if (finalText !== before) T.count(hasSkuTable(before) ? 'answer_inventory_code' : 'answer_inventory_restored');
+        }
       }
 
       // Cost per answer: one line with the model(s) used and the tokens (no question text), and the spend tracker per model.
