@@ -21,7 +21,7 @@ const need = [
   [/ad spend|advertising spend/i, ['additionalSpend']], [/d2c roas|d2c return on ad spend/i, ['ROAS']], [/cac|acquisition cost/i, ['CAC']],
   [/repeat revenue|from returning/i, ['repeatRevenueRate']], [/repeat rate|bought before/i, ['repeat']], [/ltv/i, ['LTV']],
   [/return %|overall return rate/i, ['returnPct']], [/rto % by value|rto share of revenue/i, ['rtoPct']], [/cir %|customer initiated return rate/i, ['cirPct']],
-  [/doi|days of inventory/i, ['DOI', 'summary.doi']], [/critically low/i, ['criticalLowCount']], [/dead stock/i, ['deadStockUnits']],
+  [/doi|days of inventory/i, ['DOI', 'summary.doi']], [/critically low/i, ['criticalLowCount']], [/dead stock/i, ['deadStockUnits']], [/\b(?:inventory|stock)\b/i, ['inventory_products', 'Sub-category slicer']],
 ];
 const rows = readFileSync(csv, 'utf8').replace(/\r/g, '').split('\n').filter(l => /^(1[2-8]\d),/.test(l) && +l.split(',')[0] >= 121);
 let pass = 0; const fails = [];
