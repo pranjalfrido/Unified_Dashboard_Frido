@@ -56,6 +56,39 @@ export const wrongWeekdays = (text, now = nowInstant()) => {
 const RAW_PAREN = /\s*\(\s*raw\s+[-−]?[\d,]+(?:\.\d+)?\s*\)/gi;
 // ₹ amounts not written as Cr / L / K (₹37,553, ₹1,517.81, ₹21365735)
 const RUPEE_PLAIN = /([-−]?)₹\s?([\d,]+(?:\.\d+)?)(?!\d)(?!\s?(?:Cr|L|K)(?![A-Za-z]))/g;
+// Per-order / per-unit / per-customer amounts (AOV ₹1,694, CAC ₹641, ASP, price, cost per order or shipment, ₹/day) stay
+// whole rupees below ₹1 L (Suraj, 20 Dec 2026). Known from the words just before the amount (same line or table cell), the
+// words just after it ("₹420 per order", "₹1,200/day"), or the table column header.
+const PER_UNIT_BEFORE = /(?:\b(?:AOV|ASP|CAC|CPO|CPC|CPM|CPA|MRP|price|prices|priced|average order value|avg|average|per (?:order|unit|customer|shipment|day|item|piece|sku|pair)|cost per \w+|each|a day|daily)\b)[^₹|\n]{0,30}$/i;
+const PER_UNIT_AFTER = /^(?:\s*(?:\/|per|a|an)\s?(?:order|unit|customer|shipment|day|item|piece|sku|pair)\b|\**\s*·\s*(?:D2C\s+|Amazon\s+)?(?:AOV|ASP|CAC|CPO|MRP|price)\b)/i;
+const PER_UNIT_HEADER = /\b(?:AOV|ASP|CAC|CPO|CPC|CPM|CPA|MRP|price|avg|average|per\b|\/\s?(?:order|unit|day|shipment|customer)|daily)/i;
+const AGGREGATE = /\b(?:gross|net|revenue|spend|sales|total|value|gmv|loss|profit|inventory|stock)\b/i;
+const isRow = l => /^\s*\|.*\|\s*$/.test(l);
+const isSepRow = l => /^\s*\|[\s:|-]+\|\s*$/.test(l);
+// Calls fn(match, sign, num, perUnit) for every plain ₹ amount, line by line, knowing the table header of each cell.
+function mapRupees(text, fn) {
+  const lines = String(text).split('\n');
+  let header = null;
+  return lines.map((line, i) => {
+    if (isRow(line) && isSepRow(lines[i + 1] || '')) header = line.split('|');
+    else if (!isRow(line)) header = null;
+    return line.replace(RUPEE_PLAIN, (m, sign, num, off) => {
+      const before = line.slice(0, off), after = line.slice(off + m.length);
+      const cell = before.slice(before.lastIndexOf('|') + 1), pm = PER_UNIT_BEFORE.exec(cell);
+      // the per-unit word must not be followed by a total word ("AOV was flat while gross ₹37,553" is a total)
+      let per = (!!pm && !AGGREGATE.test(cell.slice(pm.index + pm[0].search(/\s|$/)))) || PER_UNIT_AFTER.test(after);
+      if (!per && header && isRow(line) && !isSepRow(line)) {
+        const col = (before.match(/\|/g) || []).length;
+        per = PER_UNIT_HEADER.test(header[col] || '');
+      }
+      return fn(m, sign, num, per);
+    });
+  }).join('\n');
+}
+export const perUnitRupees = text => { const out = []; mapRupees(text, (m, s, n, per) => { if (per) out.push(m.trim()); return m; }); return out; };
+
+// A per-order value written as K ("AOV ₹1.69 K"): the dashboard tiles show whole rupees.
+const PER_UNIT_KCR = /\b(?:AOV|ASP|CAC|CPO|MRP|price|avg selling price|average order value|cost per \w+)\b[^₹|\n]{0,30}₹\s?\d+(?:\.\d+)?\s?K\b/gi;
 const BARE_BIG = /(?<![\d,.₹A-Za-z-])(\d{7,})(?![\d,]*\.\d)(?!\s?(?:Cr|L|K)\b)/;
 
 // Internal names: field paths, camelCase / snake_case identifiers, file and endpoint names, tool talk, SQL talk.
@@ -125,9 +158,10 @@ export function sanitizeAnswer(text, opts = {}) {
   const now = opts.now || nowInstant();
   const evidence = String(opts.evidence || '').toLowerCase().replace(/\s+/g, ' ');
   let t = String(text ?? '').replace(/\r\n/g, '\n').replace(RAW_PAREN, '');
-  t = t.replace(RUPEE_PLAIN, (m, sign, num) => {
+  t = mapRupees(t, (m, sign, num, per) => {
     const n = Number(num.replace(/,/g, ''));
-    return Number.isFinite(n) && n >= 1000 ? `${sign ? '-' : ''}${formatRupees(n)}` : m;
+    if (!Number.isFinite(n) || n < 1000 || (per && n < 1e5)) return m;     // per-order values below ₹1 L stay whole rupees
+    return `${sign ? '-' : ''}${formatRupees(n)}`;
   });
   t = fixWeekdays(t, now);
   const out = [];
@@ -169,7 +203,10 @@ export function auditAnswer(question, answer, opts = {}) {
   const add = (n, why) => { (v[n] ||= []).push(why); };
   if (opts.productNamed === false && (PRODUCT_OPENER.test(a) || /did not appear in either/i.test(a))) add(1, 'product match mentioned without a named product');
   if (/\(\s*raw\s+[-−]?[\d,]+(?:\.\d+)?\s*\)/i.test(a)) add(2, '"(raw N)" value shown');
-  for (const m of a.matchAll(RUPEE_PLAIN)) { if (Number(m[2].replace(/,/g, '')) >= 1000) { add(2, `rupee amount not in Cr/L/K: ${m[0]}`); break; } }
+  let plain = null;
+  mapRupees(a, (m, sign, num, per) => { const n = Number(num.replace(/,/g, '')); if (!plain && n >= 1000 && !(per && n < 1e5)) plain = m; return m; });
+  if (plain) add(2, `rupee amount not in Cr/L/K: ${plain}`);
+  for (const m of a.matchAll(PER_UNIT_KCR)) { add(2, `per-order value in K/L instead of whole rupees: ${m[0]}`); break; }
   const internal = [...new Set(internalHits(a))];
   if (internal.length) add(3, `internal names: ${internal.slice(0, 5).join(', ')}`);
   if (/browser[- ]computed|not returned by the tool|negative CM2 products/i.test(a)) add(4, 'product CM2 not computed / CM1 shown as CM2');

@@ -2,7 +2,7 @@
 //   node scripts/test-answer-guard.mjs
 import { sanitizeAnswer, auditAnswer, lengthLimit, weekdayOf, fixWeekdays } from '../lib/answerGuard.js';
 import { productMarginLines } from '../lib/pnlTool.js';
-import { formatRupees } from '../lib/format.js';
+import { formatRupees, formatTsv, formatValueByName } from '../lib/format.js';
 import { datesBlock } from '../lib/dates.js';
 import { ANSWER_RULES } from '../lib/answerRules.js';
 import { buildCatalog, matchProducts } from '../lib/productMatch.js';
@@ -85,6 +85,24 @@ check('negative-CM2 list is the page\'s CM2 < 0 (not CM1 < 0)', negIdx > 0 && ne
 const noCm2 = productMarginLines({ A: { cat: 'x', excRev: 1000, cm1: -5 } });
 check('without CM2 the tool says so plainly and never offers CM1 as CM2', noCm2.some(l => /NOT AVAILABLE/.test(l) && /never show CM1/.test(l)) && !noCm2.some(l => /negative CM2/.test(l)));
 check('answer saying "CM2 is browser-computed" is flagged', !!auditAnswer('negative CM2', 'CM2 is browser-computed, not returned by the tool', { now: NOW })[4]);
+
+// Rule 2 exemption (Suraj, 20 Dec 2026): per-order / per-unit / per-customer values stay whole rupees below ₹1 L; totals Cr / L / K.
+check('formatter: AOV whole rupees', formatRupees(1694.45, { perUnit: true }) === '₹1,694');
+check('formatter: CAC whole rupees', formatRupees(640.87, { perUnit: true }) === '₹641');
+check('formatter: per-unit above ₹1 L still L', formatRupees(250000, { perUnit: true }) === '₹2.50 L');
+check('formatter: totals stay Cr / L / K', formatRupees(609300000) === '₹60.93 Cr' && formatRupees(1753000) === '₹17.53 L' && formatRupees(37553) === '₹37.55 K');
+const tsv = formatTsv('channel\tgross_rev\taov\tcac\tasp\tnet_revenue\nD2C\t323266353\t1783.2\t640.87\t1290.4\t225494214\nAmazon\t165570330\t1397.4\t0\t1250\t114807894', new Set());
+check('tool table: aov / cac / asp columns whole rupees', /₹1,783 \(raw/.test(tsv) && /₹641 \(raw/.test(tsv) && /₹1,290 \(raw/.test(tsv), tsv);
+check('tool table: gross / net columns Cr', /₹32\.33 Cr/.test(tsv) && /₹22\.55 Cr/.test(tsv), tsv);
+check('scalar by name: cac_rs whole rupees, total_spend Cr', /^₹641 /.test(formatValueByName('cac_rs', 640.87)) && /^₹9\.01 Cr/.test(formatValueByName('total_spend', 90100000)));
+const mixed = '**AOV ₹1,694** for Nov; CAC ₹641; ASP ₹1,290; cost per shipment ₹84; ₹1,250 per order; ₹3,400/day.\nGross ₹37,553 and ad spend ₹1,20,000.\n\n| Channel | Gross | AOV |\n|---|---|---|\n| D2C | ₹45,000 | ₹1,783 |';
+const mixedOut = S(mixed);
+check('sanitizer keeps per-order values whole', ['**AOV ₹1,694**', 'CAC ₹641', 'ASP ₹1,290', '₹1,250 per order', '₹3,400/day', '| ₹1,783 |'].every(x => mixedOut.includes(x)), mixedOut);
+check('sanitizer converts totals', mixedOut.includes('Gross ₹37.55 K') && mixedOut.includes('ad spend ₹1.20 L') && mixedOut.includes('| ₹45.00 K |'), mixedOut);
+check('"AOV was flat while gross ₹37,553": the gross is a total', S('AOV was flat while gross ₹37,553').includes('₹37.55 K'));
+check('audit: whole-rupee AOV / CAC is not a rule-2 break', !auditAnswer("last month's AOV", '**₹1,694** · AOV · D2C + Amazon SC · Nov 2026\nCAC ₹641', { now: NOW })[2]);
+check('audit: AOV written in K is a rule-2 break', !!auditAnswer("last month's AOV", 'AOV ₹1.69 K', { now: NOW })[2]);
+check('audit: plain total is still a rule-2 break', !!auditAnswer('gross', 'Gross was ₹37,553', { now: NOW })[2]);
 
 // rules reach the model
 check('system rules cover all 8 points', [1, 2, 3, 4, 5, 6, 7, 8].every(n => new RegExp(`^${n}\\. `, 'm').test(ANSWER_RULES)) && /900/.test(ANSWER_RULES) && /1,800/.test(ANSWER_RULES));

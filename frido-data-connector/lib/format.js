@@ -9,7 +9,7 @@
 // rev, revenue, gross, net, amount, value, cost, sales, asp, aov, price (and names ending in them, e.g. cir_rev,
 // totalrevenue, invoicevalue), plus loss / spend / cogs / margin / mrp / freight / refund. CLAUDE.md tells the
 // model to ALWAYS alias money columns with one of these words.
-const MONEY_WORDS = /^(rev|revenue|gross|net|amount|value|cost|sales|asp|aov|price|loss|spend|cogs|margin|cm1|mrp|freight|refund|gmv)$/;
+const MONEY_WORDS = /^(rev|revenue|gross|net|amount|value|cost|sales|asp|aov|price|loss|spend|cogs|margin|cm1|mrp|freight|refund|gmv|cac|cpo|cpa)$/;
 const MONEY_SUFFIX = /(rev|revenue|amount|value|cost|sales|price|loss|spend|cogs|margin|freight|refund|gmv)$/;
 const COUNT = /(units|qty|quantity|orders|count|shipments|stock|inventory|skus|customers|tickets|^n$|_n$|total_rows|rows|num_|stuck|pending|delivered|rto$|cir$)/i;
 const PCT = /(pct|percent|_percentage)/i;
@@ -29,9 +29,18 @@ export function indianInt(n) {
   return (neg ? '-' : '') + out;
 }
 
-export function formatRupees(n) {
+// Per-order / per-unit / per-customer values (AOV, ASP, CAC, price, cost per order or shipment, ₹/day averages) stay in whole
+// rupees with Indian commas below ₹1 L, as on the dashboard tiles (Suraj, 20 Dec 2026: AOV ₹1,694, CAC ₹641). Only totals
+// and aggregates use Cr / L / K.
+const PER_UNIT_TOKENS = new Set(['asp', 'aov', 'cac', 'cpo', 'cpc', 'cpm', 'cpa', 'cps', 'mrp', 'price', 'avg', 'average', 'daily', 'per', 'unit', 'perday']);
+export function isPerUnitName(header) {
+  const tokens = String(header).replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  return tokens.some(t => PER_UNIT_TOKENS.has(t));
+}
+export function formatRupees(n, opts = {}) {
   const a = Math.abs(n);
   const sign = n < 0 ? '-' : '';
+  if (opts.perUnit && a < 1e5) return a < 100 && a % 1 !== 0 ? `${sign}₹${a.toFixed(2)}` : `${sign}₹${indianInt(a)}`;
   if (a >= 1e7) return `${sign}₹${(a / 1e7).toFixed(2)} Cr`;
   if (a >= 1e5) return `${sign}₹${(a / 1e5).toFixed(2)} L`;
   if (a >= 1e3) return `${sign}₹${(a / 1e3).toFixed(2)} K`;
@@ -74,7 +83,7 @@ export function formatTsv(text, seen, opts = {}) {
       if (!k || c === '' || c === 'NULL' || !/^-?\d+(\.\d+)?$/.test(c.trim())) return c;
       const n = Number(c);
       if (!isTotalRow) { sums[j] += n; seenNum[j]++; }
-      if (k === 'money') { const f = formatRupees(n); if (seen) seen.add(f); return `${f} (raw ${c})`; }
+      if (k === 'money') { const f = formatRupees(n, { perUnit: isPerUnitName(headers[j]) }); if (seen) seen.add(f); return `${f} (raw ${c})`; }
       if (k === 'count') { const f = indianInt(n); if (seen) seen.add(f); return f; }
       return `${n.toFixed(1)}% (raw ${c})`;
     }).join('\t');
@@ -86,7 +95,7 @@ export function formatTsv(text, seen, opts = {}) {
       const k = kinds[j];
       if (!(k === 'money' || k === 'count') || NOT_SUMMED.test(h) || !seenNum[j]) return '';
       const n = opts.totals && h in opts.totals ? opts.totals[h] : sums[j];
-      if (k === 'money') { const f = formatRupees(n); if (seen) seen.add(f); return `${f} (raw ${Math.round(n * 100) / 100})`; }
+      if (k === 'money') { const f = formatRupees(n, { perUnit: isPerUnitName(h) }); if (seen) seen.add(f); return `${f} (raw ${Math.round(n * 100) / 100})`; }
       const f = indianInt(n); if (seen) seen.add(f); return f;
     });
     if (cells.some((c, j) => j > 0 && c)) out.push(cells.join('\t'));
@@ -130,7 +139,7 @@ export function unformattedNumbers(answer, seen) {
 // percent -> 1 decimal. Unrecognised names stay as they are.
 export function formatValueByName(name, value, seen) {
   const k = kindOf(String(name));
-  if (k === 'money') { const f = formatRupees(value); if (seen) seen.add(f); return `${f} (raw ${value})`; }
+  if (k === 'money') { const f = formatRupees(value, { perUnit: isPerUnitName(name) }); if (seen) seen.add(f); return `${f} (raw ${value})`; }
   if (k === 'count') { const f = indianInt(value); if (seen) seen.add(f); return f; }
   if (k === 'pct') return `${Number(value).toFixed(1)}% (raw ${value})`;
   return String(value);

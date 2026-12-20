@@ -147,7 +147,15 @@ check('DOI answer: headline = the page DOI and the working line is shown', doiAn
 // (2) AOV is labelled D2C + Amazon SC and money goes through the one formatter (Cr / L / K).
 const aovAns = fastAnswer(snap, "last month's AOV", { now: NOW });
 check('AOV label says D2C + Amazon SC, never "all channels"', aovAns.ok && /· D2C \+ Amazon SC ·/.test(aovAns.text) && !/all channels/.test(aovAns.text), aovAns.text);
-check('AOV value in K (answer rule 2: no plain rupees from 1,000)', /\*\*₹\d+\.\d{2} K\*\*/.test(aovAns.text), aovAns.text);
+// Rule 2 exemption (Suraj, 20 Dec): per-order / per-customer values in whole rupees like the dashboard tiles; totals in Cr / L.
+for (const [q, re, what] of [
+  ["last month's AOV", /^\*\*₹\d,\d{3}\*\*/, 'AOV whole rupees (₹1,6xx)'],
+  ["last month's CAC", /^\*\*₹\d{3,}\*\*/, 'CAC whole rupees'],
+  ["last month's ASP", /^\*\*₹\d,\d{3}\*\*/, 'ASP whole rupees'],
+  ["last month's gross revenue", /^\*\*₹\d+\.\d{2} (?:Cr|L)\*\*/, 'gross revenue in Cr/L'],
+  ["last month's net revenue", /^\*\*₹\d+\.\d{2} (?:Cr|L)\*\*/, 'net revenue in Cr/L'],
+  ["last month's total ad spend", /^\*\*₹\d+\.\d{2} (?:Cr|L)\*\*/, 'ad spend in Cr/L'],
+]) { const a = fastAnswer(snap, q, { now: NOW }); check(`rule 2: ${what}`, a.ok && re.test(a.text), a.text?.split('\n')[0] || a.reason); }
 // (3) "young period" note only while the period reaches into the last 15 days of the file.
 const ra = (asOf, end) => buildSnapshot({ 'return-analysis-data': { asOf, views: { [JSON.stringify({ start: '2026-11-01', end })]: { kpis: { returnPct: 21.31, rtoPct: 9.88, cirPct: 6.33, cancelPct: 5.1 } } } } });
 const noteOf = sn => { const e = Object.entries(sn.entries).find(([k]) => k.startsWith('return_pct_d2c|')); if (!e) throw new Error('no return_pct_d2c entry'); return e[1].note || ''; };

@@ -126,9 +126,9 @@ export function parseQuestion(text, now) {
 
 // ── answer format (docs/NAVAI_ANSWER_FORMAT.md) ──
 const indian = n => Math.round(n).toLocaleString('en-IN');
-export function fmtValue(v, unit) {
+export function fmtValue(v, unit, perUnit = false) {
   if (v == null) return 'n/a';
-  if (unit === 'inr') return formatRupees(v);   // the one ₹ formatter (Cr / L / K, whole ₹ below 1,000): answer rule 2
+  if (unit === 'inr') return formatRupees(v, { perUnit });   // the one ₹ formatter: totals Cr / L / K, per-order values whole ₹ (rule 2)
   if (unit === 'pct') return `${Number(v).toFixed(2)}%`;
   if (unit === 'x') return `${Number(v).toFixed(2)}x`;
   if (unit === 'days') return `${Number.isInteger(Number(v)) ? v : Number(v).toFixed(2)} days`;
@@ -153,7 +153,7 @@ export function formatAnswer(metric, scope, entry) {
   // The number comes first, so no digit in a label (S2D, D2C, 12-month) is read before it.
   const head = metric === 'intransit_buckets'
     ? `**${fmtValue(entry.v, 'pct')}** of delivered shipments took 2–4 days in transit (largest band) · ${m.label}`
-    : `**${fmtValue(entry.v, entry.unit || m.unit)}** · ${m.label}`;
+    : `**${fmtValue(entry.v, entry.unit || m.unit, !!m.perUnit)}** · ${m.label}`;
   const when = entry.start ? (entry.start === entry.end ? rangeLabel(entry.start, entry.end) : rangeLabel(entry.start, entry.end)) : `as of ${istTime(entry.asOf)}`;
   const out = [`${head} · ${scopeLabel(metric, scope, entry)} · ${when}`];
   if (entry.note) out.push(entry.note.charAt(0).toUpperCase() + entry.note.slice(1) + '.');
@@ -161,8 +161,9 @@ export function formatAnswer(metric, scope, entry) {
     const head2 = entry.rowHead || ['', ''];
     const cols = head2.length;
     const unitOf = i => (i === 1 ? (metric === 'intransit_buckets' ? 'pct' : entry.unit || m.unit) : 'count');
+    const perOf = i => i === 1 && !!m.perUnit;
     out.push('', `| ${head2.join(' | ')} |`, `|${' --- |'.repeat(cols)}`);
-    for (const r of entry.rows.slice(0, 8)) out.push(`| ${r.slice(0, cols).map((x, i) => (i === 0 ? x : fmtValue(x, unitOf(i)))).join(' | ')} |`);
+    for (const r of entry.rows.slice(0, 8)) out.push(`| ${r.slice(0, cols).map((x, i) => (i === 0 ? x : fmtValue(x, unitOf(i), perOf(i)))).join(' | ')} |`);
   }
   out.push('', `Source: ${m.page} · data as of ${istTime(entry.asOf)}${entry.carried ? ' (kept from the month-end file)' : ''}.`);
   return out.join('\n');
