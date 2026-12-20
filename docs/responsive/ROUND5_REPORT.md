@@ -11,7 +11,7 @@
 | 4 Remove est. pills | agent A | done | ec287fe1 |
 | 7 Focus ring keyboard-only | agent A | done (root rule + check script) | 785e9752 |
 | 5 Skeletons everywhere + speed | agent B | done, see ROUND5_part_B.md (one pending file: HistoryCardV2, after agent A) | 3b866484 ... see part B |
-| 6 Partial current day | agent C | pending | |
+| 6 Partial current day | agent C | done, see ROUND5_part_C.md (phone/tablet diff result in that file's final section) | see git log: partial-day |
 | Final checks + push | lead | pending | |
 
 ## Waiting for OK
