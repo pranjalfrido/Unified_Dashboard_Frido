@@ -43,13 +43,13 @@ export function pendingOver(data, kind) {
 }
 
 // ── headline "What stands out" ──
-export function supportStands({ data, model, back, grain, dayLoading }) {
+export function supportStands({ data, model, back, grain, dayLoading, partialToday = false }) {
   const latest = model.at(-1), prev = model.length > back ? model.at(-1 - back) : null
   const out = []
   if (!latest) return out
   const prevLbl = prev ? periodLabel(grain, prev.key) : ''
   const part = dayLoading ? ' (partial day)' : ''
-  if (dayLoading) out.push(L('watch', "Yesterday's support data is partial until the 11:00 IST rebuild; its changes are shown in grey and may move.", 'partial'))
+  if (dayLoading) out.push(L('watch', partialToday ? "Today is a partial day: tickets and calls are still arriving, so its changes are shown in grey and may move." : "Yesterday's support data is partial until the 11:00 IST rebuild; its changes are shown in grey and may move.", 'partial'))
 
   const inter = A(latest)?.interactions, interP = A(prev)?.interactions
   const ord = latest.orders?.orders, ordP = prev?.orders?.orders

@@ -10,7 +10,7 @@ import { computeSupportRules } from './customer/customerRules.js'
 import { publishNavStat } from './responsive/navStats.js'
 import CustomerSupportMobile from './customer/CustomerSupportMobile.jsx'
 import { C as BASE_C, fmtN, exportCSV } from './utils.js'
-import { yesterdayStillLoading, SUPPORT_LOAD_NOTE, orders7Of, per100, reasonLink, GRAINS, chLabel, trimPunct, dur, hrs, pctF, ratio, int, div, periodLabel, buildModel, avg, PCT_DEFAULT, fcr, sections, changeOf, ttrColumns, ttrRows, AGE_BUCKETS, pendencyRows, pendencyCsv, driverRows, detailedCsv, DOW, MAIN, shiftDay } from './customer/supportModel.js'
+import { yesterdayStillLoading, latestIsToday, SUPPORT_LOAD_NOTE, orders7Of, per100, reasonLink, GRAINS, chLabel, trimPunct, dur, hrs, pctF, ratio, int, div, periodLabel, buildModel, avg, PCT_DEFAULT, fcr, sections, changeOf, ttrColumns, ttrRows, AGE_BUCKETS, pendencyRows, pendencyCsv, driverRows, detailedCsv, DOW, MAIN, shiftDay } from './customer/supportModel.js'
 import InfoStrip from './responsive/InfoStrip.jsx'
 import { authFetch } from './authFetch.js'
 
@@ -838,6 +838,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
   const pendRule = watch?.rules?.find(r => r.id === 'pending')
   if (pendRule) publishNavStat('customer', { value: pendRule.valueText, label: pendRule.name.replace(/^Pending/, 'pending').replace('> 8 days', '9+ days') })
   const dayLoading = yesterdayStillLoading(grain, latest?.key) // C7
+  const todayPartial = latestIsToday(grain, latest?.key) // Round 5 item 6 (desktop layout only)
   const goRule = id => {
     const target = watch?.rules.find(r => r.id === id)?.target
     document.getElementById(`cs-${target}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -894,7 +895,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
     ] : []
     return (
       <Suspense fallback={<SkeletonStack label="Loading support data" />}>
-        <SupportDesktopV2 data={data} model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading}
+        <SupportDesktopV2 data={data} model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading || todayPartial} partialToday={todayPartial}
           watch={watch} orders7={orders7} onNavigate={onNavigate} loading={loading} error={error} onRetry={() => setRetry(n => n + 1)} Tables={Tables} exportItems={exportItems} runExport={runExport}
           dData={dData} dModel={dModel} dGrain={dGrain} setDGrain={setDGrain} dHidden={dHidden} dBack={dBack} secs={secs} dLoading={dLoading} dError={dError} gd={gd} />
       </Suspense>

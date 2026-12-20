@@ -89,7 +89,7 @@ function DetailedCard({ p, Tables }) {
 }
 
 export default function SupportDesktopV2(p) {
-  const { data, model, latest, prev, back, grain, setGrain, trendModel, dayLoading, watch, orders7, onNavigate, loading, error, Tables, exportItems, runExport, dLoading, onRetry } = p
+  const { data, model, latest, prev, back, grain, setGrain, trendModel, dayLoading, partialToday, watch, orders7, onNavigate, loading, error, Tables, exportItems, runExport, dLoading, onRetry } = p
   const [active, setActive] = useState('cs-top')
   const bodyRef = useRef(null)
 
@@ -113,7 +113,7 @@ export default function SupportDesktopV2(p) {
   const lines = useMemo(() => {
     if (!data || !latest) return null
     const dd = makeDedupe()
-    const stands = dd(supportStands({ data, model, back, grain, dayLoading }))
+    const stands = dd(supportStands({ data, model, back, grain, dayLoading, partialToday }))
     const drivers = dd(driversCallouts(data, orders7))
     const frt = Object.fromEntries(['Chat', 'Email', 'Social media', 'Escalation'].map(ch => [ch, dd(frtCallout(ch, latest))]))
     const sla = dd(slaCallout(latest, prev))
@@ -122,7 +122,7 @@ export default function SupportDesktopV2(p) {
     const orders = dd(ordersCallout(model, grain, back))
     const pend = { Parent: dd(pendingCallout(data, 'Parent')), Child: dd(pendingCallout(data, 'Child')) }
     return { stands, drivers, frt, sla, hours, heat, orders, pend }
-  }, [data, latest, prev, model, back, grain, dayLoading, orders7])
+  }, [data, latest, prev, model, back, grain, dayLoading, partialToday, orders7])
 
   const win = data ? `${dmShort(data.start)} → ${dmShort(data.end)}` : ''
   const standsSub = latest && prev ? `${periodLabel(grain, latest.key)} vs ${periodLabel(grain, prev.key)}` : latest ? periodLabel(grain, latest.key) : ''
@@ -144,7 +144,7 @@ export default function SupportDesktopV2(p) {
         {data && latest && (
           <div className={loading ? 'xu-load' : ''} style={{ display: 'flex', flexDirection: 'column', gap: 16, position: 'relative' }}>
             {loading && <ReloadVeil label="Loading support data" />}
-            <div id="cs-top" style={{ scrollMarginTop: 8 }}><SupportHeadV2 model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading} pending={watch?.rules.find(r => r.id === 'pending')} /></div>
+            <div id="cs-top" style={{ scrollMarginTop: 8 }}><SupportHeadV2 model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading} partialToday={partialToday} pending={watch?.rules.find(r => r.id === 'pending')} /></div>
             <StandsCard lines={lines.stands} sub={standsSub} />
             <WatchCard watch={watch} onRule={goRule} />
             <VolumeSection data={data} latest={latest} trendModel={trendModel} grain={grain} orders7={orders7} onNavigate={onNavigate} co={lines.drivers} />

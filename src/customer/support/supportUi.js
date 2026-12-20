@@ -39,3 +39,5 @@ export const kfmt = v => (Math.abs(v) >= 1e5 ? `${+(v / 1e5).toFixed(1)}L` : Mat
 export const yAxisOf = (max, n = 5) => { const ticks = niceTicks(Math.max(max, 1), n); return { ticks, domain: [0, ticks.at(-1)] } }
 // Chart x labels: days read "5 Dec" (no weekday, no ISO dates); weeks and months keep the page's period labels.
 export const axisLabel = (grain, key) => (grain === 'day' ? new Date(`${key}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : periodLabel(grain, key))
+// Round 5 item 6: x-axis name of today's partial day in a Day-grain trend (or null), for partialRef().
+export const partialAxisName = (trendModel, grain) => { const k = trendModel?.at(-1)?.key; return grain === 'day' && k && k === new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) ? axisLabel(grain, k) : null }

@@ -4,9 +4,10 @@ import { avg, div, dur, hrs, int, pctF, ratio, per100, reasonLink, trimPunct, pe
 import { SUPPORT_INSIGHT_RULES as R } from '../supportInsightRules.js'
 import { Callouts, Seg, Leg } from './SupportBits.jsx'
 import { SERIES, kGap } from '../../shell/seriesPalette.js'
-import { chipOf, yAxisOf, axisLabel, CH_COL, CH_ORDER, CH_SHORT, GREENS, BAD, WATCH, kfmt } from './supportUi.js'
+import { chipOf, yAxisOf, axisLabel, CH_COL, CH_ORDER, CH_SHORT, GREENS, BAD, WATCH, kfmt, partialAxisName } from './supportUi.js'
 import { channelNote, SLA_LIST, dmShort } from './supportInsights.js'
 import { niceTicks } from '../../logistics/costV2/costTicks.js'
+import { partialRef } from '../../shell/PartialBits.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
 import ViewAllModal from '../../shell/ViewAllModal.jsx'
 
@@ -86,6 +87,7 @@ function ChannelMix({ latest, trendModel, grain }) {
             <YAxis tick={tick} tickLine={false} axisLine={false} width={40} tickFormatter={kfmt} {...yAxisOf(Math.max(1, ...data.map(d => MAIN.reduce((s, ch) => s + d[ch], 0))))} />
             <Tooltip contentStyle={tip} formatter={(v, n) => [int(v), n]} />
             {CH_ORDER.map((ch, i) => <Bar key={ch} dataKey={ch} name={CH_SHORT[ch]} stackId="a" fill={CH_COL[ch]} radius={i === CH_ORDER.length - 1 ? [4, 4, 0, 0] : 0} maxBarSize={34} isAnimationActive={false} />)}
+            {partialRef(partialAxisName(trendModel, grain))}
           </ComposedChart>
         </ResponsiveContainer>
       </div>
@@ -128,6 +130,7 @@ function FrtCard({ trendModel, grain, co }) {
             <Tooltip contentStyle={tip} formatter={v => [dur(v), `${ch} agent FRT`]} />
             {target && <ReferenceLine y={target} stroke={BAD} strokeDasharray="5 4" label={{ value: `target ${dur(target)}`, position: 'insideTopRight', fontSize: 11, fill: BAD }} />}
             <Line type="monotone" dataKey="v" stroke={GREENS[0]} strokeWidth={2.4} dot={{ r: 3.5, fill: GREENS[0] }} connectNulls isAnimationActive={false} />
+            {partialRef(partialAxisName(trendModel, grain))}
           </ComposedChart>
         </ResponsiveContainer>
       </div>
@@ -267,6 +270,7 @@ function OrdersCard({ trendModel, grain, co }) {
             <Tooltip contentStyle={tip} formatter={(v, n) => [n === 'Interactions per order' ? ratio(v) : int(v), n]} />
             <Bar yAxisId="l" dataKey="Orders" fill={SERIES[0]} radius={[5, 5, 0, 0]} maxBarSize={34} isAnimationActive={false}><LabelList dataKey="Orders" position="top" formatter={kfmt} style={{ fontSize: 11, fill: '#3f4944' }} /></Bar>
             <Line yAxisId="r" type="monotone" dataKey="ITO" name="Interactions per order" stroke={SERIES[2]} strokeWidth={2.4} dot={{ r: 3.5, fill: SERIES[2] }} isAnimationActive={false} />
+            {partialRef(partialAxisName(trendModel, grain), { yAxisId: 'l' })}
           </ComposedChart>
         </ResponsiveContainer>
       </div>

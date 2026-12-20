@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
+import { partialRef } from '../../shell/PartialBits.jsx'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, LabelList } from 'recharts'
 import InfoPopover from '../../responsive/InfoPopover.jsx'
 import { avg, div, lastValueIdx, dur, hrs, int, pctF, ratio, fcr, periodLabel, MAIN } from '../supportModel.js'
 import { SUPPORT_INSIGHT_RULES as R } from '../supportInsightRules.js'
 import { Rich, Seg, Leg } from './SupportBits.jsx'
 import { SERIES, kGap } from '../../shell/seriesPalette.js'
-import { chipOf, usePopover, yAxisOf, axisLabel, CH_COL, CH_ORDER, CH_SHORT, GREENS, kfmt } from './supportUi.js'
+import { chipOf, usePopover, yAxisOf, axisLabel, CH_COL, CH_ORDER, CH_SHORT, GREENS, kfmt, partialAxisName } from './supportUi.js'
 
 // Customer Support, new desktop layout: the headline card (Interactions + channel split + two KPI rows + chart switched by tile),
 // "What stands out" and the watchlist. Display only: every number is the same expression today's KPI cards use.
@@ -123,6 +124,7 @@ export function SupportHeadV2({ model, latest, prev, back, grain, setGrain, tren
             {chart === 'chan' && <Line dataKey="total" name="Total" stroke="none" dot={false} legendType="none" isAnimationActive={false}><LabelList dataKey="total" position="top" formatter={int} style={{ fontSize: 11, fill: '#3f4944', fontWeight: 600 }} /></Line>}
             {chart === 'ito' && <Bar yAxisId="l" dataKey="Orders" name="Orders" fill={SERIES[0]} radius={[5, 5, 0, 0]} maxBarSize={34} isAnimationActive={false}><LabelList dataKey="Orders" position="top" formatter={kfmt} style={{ fontSize: 11, fill: '#3f4944' }} /></Bar>}
             {chart === 'ito' && <Line yAxisId="r" type="monotone" dataKey="ITO" name="Interactions per order" stroke={SERIES[2]} strokeWidth={2.4} dot={{ r: 3.5, fill: SERIES[2] }} isAnimationActive={false} />}
+            {partialRef(partialAxisName(trendModel, grain), { yAxisId: chart === 'ito' ? 'l' : undefined })}
             {chart === 'frt' && <Line type="monotone" dataKey="FRT" name="Chat agent FRT" stroke={GREENS[0]} strokeWidth={2.4} dot={{ r: 3.5, fill: GREENS[0] }} connectNulls isAnimationActive={false} />}
           </ComposedChart>
         </ResponsiveContainer>
