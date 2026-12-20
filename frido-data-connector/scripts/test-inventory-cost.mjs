@@ -72,5 +72,17 @@ check('numbers copied from the tool pass the number check', unverified('Total va
 check('a number the model worked out is caught (₹24,500)', unverified('Value ₹24,500', k).length === 1);
 check('read-only: the module has no write path (no insert/update/delete/upsert/fetch POST of its own)', !/\b(insert|upsert|delete|update)\b/i.test(readFileSync('lib/inventoryCost.js', 'utf8').replace(/\/\/.*$/gm, '')));
 
+// item 12: Spare Parts are never ranked with products; one separate line, still in the TOTAL
+{
+  const sp = { ...file, skus: [...file.skus, { sku: 'SP1', category: 'Spare Parts', subCategory: 'Wheel', facilities: fac(5000), avgSale: 1, doi: 5000, stockStatus: 'Excess' }] };
+  const cogsSp = buildCogs([...cogsRows, { sku: 'SP1', month: '2026-11-01', cogs: 1000, subCategory: 'Wheel', carriedFromMonth: null }]);
+  const r2 = regularRows(sp).map(s => valueRow(s, cogsSp));
+  const t = buildInventoryCostText({ rows: r2, cogs: cogsSp, args: { by: 'product' } });
+  const table = t.split('\n').filter(l => l.includes('\t'));
+  check('Spare Parts not in the product ranking', !table.some(l => /^Wheel\t/.test(l)), table.join(' | '));
+  check('Spare Parts on their own line', /Spare Parts \(separate, not in the ranking; included in the TOTAL\): 1 SKUs, 5,000 units, ₹50.00 L/.test(t));
+  check('asking for spare parts ranks them', /^Wheel\t/m.test(buildInventoryCostText({ rows: r2, cogs: cogsSp, args: { by: 'product', category: 'Spare Parts' } })));
+}
+
 console.log(bad ? `\n${bad} failed` : '\nAll checks passed');
 process.exit(bad ? 1 : 0);

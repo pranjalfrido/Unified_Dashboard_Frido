@@ -29,7 +29,8 @@ import { freshnessNote } from './lib/freshness.js';
 import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion } from './lib/productMatch.js';
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
 import { knownNumbers, unverified, underivable, connectorTotals, replaceTables, tsvToMarkdown } from './lib/numberCheck.js';
-import { fixFormats, finishAnswer } from './lib/answerFix.js';
+import { fixFormats, finishAnswer, quantityBackstop } from './lib/answerFix.js';
+import { sqlGuard } from './lib/sqlGuard.js';
 import { sanitizeAnswer, lengthLimit } from './lib/answerGuard.js';
 import { ANSWER_RULES } from './lib/answerRules.js';
 import { fillTotals, keyColumns } from './lib/tableHints.js';
@@ -727,6 +728,8 @@ ${last.content}`;
       let lastProblem = '';
       const seenSkus = new Map();
       const seenFormatted = new Set();
+      let sqlCount = 0;
+      const chatQuestion = String(messages.filter(m => m.role === 'user').at(-1)?.content ?? messages.filter(m => m.role === 'user').at(-1)?.text ?? '');
       const syncNotes = new Set();
       const usageBy = {};       // model -> { input, output } for this answer
       const stepUse = [];       // per request: model, input, output, cache read/write (debugUsage + chat_usage log; no text)
@@ -783,7 +786,11 @@ ${last.content}`;
           const reuseKey = block.name === 'find_product' || block.name === 'load_knowledge' ? null : `${block.name}:${JSON.stringify(block.input)}`;
           const toolStart = Date.now();
           const reusedHit = !!(reuseKey && reuse.has(reuseKey));
-          const result = reuseKey && reuse.has(reuseKey) ? reuse.get(reuseKey) : block.name === 'load_knowledge'
+          // ad-hoc SQL: page numbers first (returns), at most MAX_SQL queries per question (lib/sqlGuard.js)
+          const sqlStop = block.name === 'run_command' && target === 'bigquery' && !reusedHit ? sqlGuard(command, { question: chatQuestion, sqlCount }) : null;
+          if (block.name === 'run_command' && target === 'bigquery' && !reusedHit && !sqlStop) sqlCount++;
+          if (sqlStop) T.count('sql_guard_stopped');
+          const result = sqlStop ? { ok: false, guard: true, text: sqlStop } : reuseKey && reuse.has(reuseKey) ? reuse.get(reuseKey) : block.name === 'load_knowledge'
             ? { ok: true, text: sectionsForTopics(KNOWLEDGE_FILES, block.input?.topics) }
             : block.name === 'oos_loss'
             ? await executeOos(user, block.input, seenFormatted)
@@ -808,7 +815,7 @@ ${last.content}`;
             denials++;
             lastProblem = `denied: ${String(result.text).slice(0, 120)}`;
             content = `DENIED: ${result.text}. Do not retry this; use another route (the locked templates, other allowed tables, or your own logic labelled "Custom calculation, not from the dashboard:").`;
-          } else if (!result.ok) {
+          } else if (!result.ok && !result.guard) {
             queryErrors++;
             lastProblem = result.error || 'query failed';
             failures.push(`${block.name}: ${String(result.error || result.text || 'failed').slice(0, 140)}`);
@@ -961,6 +968,8 @@ ${last.content}`;
         // Lists top 10, headline number first, claims that match the numbers, length limit: all in code (items 8–10).
         const done = finishAnswer(finalText, { question: lastQuestion, limit: lengthLimit(lastQuestion), totals: connectorTotals(toolTexts) });
         if (done.text && done.text !== finalText) { for (const f of done.fixes) T.count(`answer_fix_${f}`); finalText = done.text; }
+        const withQty = quantityBackstop(lastQuestion, finalText, [...new Set(failures)]);
+        if (withQty !== finalText) { T.count('answer_fix_quantity'); finalText = withQty; }
       }
 
       // Cost per answer: one line with the model(s) used and the tokens (no question text), and the spend tracker per model.

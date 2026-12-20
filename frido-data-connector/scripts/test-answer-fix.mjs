@@ -98,3 +98,12 @@ eq(fixFormats('₹1.5 L and 45,000 units'), '₹1.5 L and 45,000 units');
   ok(auditAnswer('net revenue', 'Here is the data I found for you: ₹1 Cr')[6], 'opener flagged');
 }
 console.log(`test-answer-fix: ${n} checks passed (with items 11, 16, 18, 21)`);
+// item 23: a quantity question never ends without a quantity or what is missing
+{
+  const { quantityBackstop } = await import('../lib/answerFix.js');
+  const q = 'how much FR-OPC-M1 should we send to BLR';
+  ok(quantityBackstop(q, 'BLR has low stock and sells well.').startsWith('**Quantity not computed yet** — missing:'), 'no quantity → missing line first');
+  eq(quantityBackstop(q, '**Send 240 units** of FR-OPC-M1 to BLR.'), '**Send 240 units** of FR-OPC-M1 to BLR.');
+  eq(quantityBackstop('BLR stock of FR-OPC-M1', 'BLR has 40 units.'), 'BLR has 40 units.');
+  console.log(`test-answer-fix: ${n} checks passed (with item 23)`);
+}

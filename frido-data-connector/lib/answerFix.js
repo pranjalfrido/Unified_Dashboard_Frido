@@ -233,6 +233,16 @@ export function trimToLimit(text, limit) {
   return paras.filter((_, i) => keep[i]).join('\n\n');
 }
 
+// ── 6. a quantity question gets a quantity (item 23) ──────────────────────────
+// "How much FR-OPC-M1 should we send to BLR?" must end with a number of units, or one line saying what is missing.
+export const QUANTITY_Q = /\b(?:how\s+(?:much|many)|what\s+(?:qty|quantity)|quantity|qty)\b[^?]*\b(?:send|transfer|move|ship|dispatch|allocate|replenish|reorder|order|stock\s+up)\b|\b(?:send|transfer|move|replenish)\b[^?]*\bto\s+[A-Z]{3}\b/i;
+const QTY_IN = /\b\d[\d,]*\s*(?:units?|pcs|pieces|qty)\b|\b(?:send|transfer|move|ship|order)\s+\**\d[\d,]*\b/i;
+export function quantityBackstop(question, text, missing = []) {
+  if (!QUANTITY_Q.test(String(question || '')) || QTY_IN.test(String(text || ''))) return String(text || '');
+  const why = missing.length ? missing.slice(0, 2).join('; ') : 'a stock and sales figure for this SKU at the destination warehouse';
+  return `**Quantity not computed yet** — missing: ${why}.\n\n${String(text || '')}`.trim();
+}
+
 // ── all ──────────────────────────────────────────────────────────────────────
 export function finishAnswer(text, opts = {}) {
   const fixes = [];
