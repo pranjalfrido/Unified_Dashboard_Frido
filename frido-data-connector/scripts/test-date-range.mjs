@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveDateRange, previousPeriod } from '../lib/dateRange.js';
+import { resolveDateRange, previousPeriod, periodBlock } from '../lib/dateRange.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const NOW = new Date('2026-12-15T06:00:00Z');
@@ -233,7 +233,14 @@ const EXTRA = [
   ['RTO in the past 30 days', 'last_n_days 2026-11-16..2026-12-15'],
   ['last 15 days sales', 'last_n_days 2026-12-01..2026-12-15'],
   ['sales last week', 'last_week 2026-12-07..2026-12-13'],
-  ['sales this week', 'wtd 2026-12-14..2026-12-15'],
+  ['sales this week', 'wtd 2026-12-14..2026-12-14'],   // Monday till yesterday (complete days, like MTD)
+  // Item 17 (20 Dec): weeks are whole Mon–Sun weeks; "this week" compares the same weekdays of last week.
+  ['Why did D2C revenue drop last week compared with the week before?', 'compare 2026-12-07..2026-12-13 vs 2026-11-30..2026-12-06'],
+  ['revenue last week vs previous week', 'compare 2026-12-07..2026-12-13 vs 2026-11-30..2026-12-06'],
+  ['orders week on week', 'compare 2026-12-07..2026-12-13 vs 2026-11-30..2026-12-06'],
+  ['this week vs last week revenue', 'compare 2026-12-14..2026-12-14 vs 2026-12-07..2026-12-07'],
+  ['RTO % this week compared to last week', 'compare 2026-12-14..2026-12-14 vs 2026-12-07..2026-12-07'],
+  ['was revenue lower last week than the week before', 'compare 2026-12-07..2026-12-13 vs 2026-11-30..2026-12-06'],
   ['MTD revenue', 'mtd 2026-12-01..2026-12-14'],
   ['month to date ad spend', 'mtd 2026-12-01..2026-12-14'],
   ['QTD revenue', 'qtd 2026-10-01..2026-12-14'],
@@ -280,6 +287,17 @@ check('IST: 19:00 UTC on 14 Dec is already 15 Dec in India', show(resolveDateRan
 check('in March, MTD vs same days of Feb clamps to 28 Feb', show(previousPeriod(resolveDateRange('MTD', new Date('2027-03-31T06:00:00Z')))), 'range 2027-02-01..2027-02-28');
 check('label of a whole month', resolveDateRange('Sep 2026', NOW).label, 'Sep 2026 (1–30)');
 check('label of MTD', resolveDateRange('this month', NOW).label, '1–14 Dec 2026');
+
+// Items 16/17: the period note put in front of the question for the model (weekday names from code).
+const THU = new Date('2026-12-17T06:00:00Z');
+const wk = periodBlock('Why did D2C revenue drop last week compared with the week before?', THU);
+check('period note: last week vs the week before, Mon–Sun with weekdays', /7–13 Dec 2026 \(Monday–Sunday; start=2026-12-07 end=2026-12-13\) compared with 30 Nov – 6 Dec 2026 \(Monday–Sunday; start=2026-11-30 end=2026-12-06\)/.test(wk) && /same number of days/.test(wk) ? 'ok' : wk, 'ok');
+const tw = periodBlock('this week vs last week revenue', THU);
+check('period note: this week (Mon–Wed) vs the same weekdays last week', /14–16 Dec 2026 \(Monday–Wednesday;.*compared with 7–9 Dec 2026 \(Monday–Wednesday;/.test(tw) ? 'ok' : tw, 'ok');
+check('period note: 7 Dec 2026 is a Monday (item 16: never "Sunday (7 Dec)")', /\(Monday; start=2026-12-07/.test(periodBlock('revenue on 7 Dec 2026', THU)) ? 'ok' : periodBlock('revenue on 7 Dec 2026', THU), 'ok');
+check('period note: months show no weekdays, no "same days" claim for 30 vs 31', (b => !/day;|Monday|same number/.test(b) && /start=2026-11-01 end=2026-11-30\) compared with Oct 2026/.test(b) ? 'ok' : b)(periodBlock('Nov vs Oct revenue', THU)), 'ok');
+check('period note: this week on a Monday → no completed days, no partial-vs-full compare', /no completed days yet/.test(periodBlock('this week vs last week', new Date('2026-12-14T06:00:00Z'))) ? 'ok' : periodBlock('this week vs last week', new Date('2026-12-14T06:00:00Z')), 'ok');
+check('period note: no period named → empty', periodBlock('what is our DOI?', THU), '');
 
 console.log(bad ? `\n${bad} of ${n} failed` : `\nAll ${n} checks passed`);
 process.exit(bad ? 1 : 0);

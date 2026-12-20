@@ -7,7 +7,7 @@
 // resolveDateRange(text, now?) → null when the text names no range, else
 //   { kind, label, start, end, phrase, compare?: { kind, label, start, end }, empty?: true }
 // Pure: no I/O. PULSE_NOW (via nowInstant) fixes the clock in tests.
-import { nowInstant } from './dates.js';
+import { nowInstant, weekdayName } from './dates.js';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const DAY = 86400000;
@@ -54,6 +54,13 @@ export function previousPeriod(r) {
     const y = s.getUTCFullYear(), m = s.getUTCMonth() - 1;
     return mk('month', ymd(y, m, 1), monthEnd(y, m), 'previous month');
   }
+  // This week (Mon..today) → the same weekdays of last week (item 17: never a partial week vs a full one).
+  if (r.kind === 'wtd') {
+    const len = Math.round((e - s) / DAY) + 1;
+    return mk('range', addDays(s, -7), addDays(s, -8 + len), 'same days last week');
+  }
+  // Last week (a full Mon–Sun) → the full Mon–Sun before it.
+  if (r.kind === 'last_week') return mk('range', addDays(s, -7), addDays(s, -1), 'the week before');
   if (r.kind === 'mtd') {
     const y = s.getUTCFullYear(), m = s.getUTCMonth() - 1;
     const endDay = Math.min(e.getUTCDate(), monthEnd(y, m).getUTCDate());
@@ -143,8 +150,10 @@ export function resolveDateRange(text, now = nowInstant()) {
     [/\bday before yesterday\b/, () => mk('day', addDays(today, -2), addDays(today, -2), 'day before yesterday')],
     [/\byesterday(?:'s)?\b/, () => mk('yesterday', yest, yest, 'yesterday')],
     [/\blast (\d{1,3}) days\b|\bpast (\d{1,3}) days\b|\bprevious (\d{1,3}) days\b/, mm => { const n = Number(mm[1] || mm[2] || mm[3]); return mk('last_n_days', addDays(today, -(n - 1)), today, `last ${n} days`, { days: n }); }],
-    [/\blast (?:one |1 )?week\b|\bprevious week\b|\blast wk\b/, () => { const dow = (today.getUTCDay() + 6) % 7; const ws = addDays(today, -dow); return mk('last_week', addDays(ws, -7), addDays(ws, -1), 'last week'); }],
-    [/\bthis week\b|\bwtd\b|\bweek to date\b/, () => { const dow = (today.getUTCDay() + 6) % 7; return mk('wtd', addDays(today, -dow), today, 'this week'); }],
+    // Item 17: "last week" = the last full Mon–Sun; "week on week" alone = last week vs the week before.
+    [/\blast (?:one |1 )?week\b|\bprevious week\b|\blast wk\b|\bweek (?:on|over) week\b|\bwow\b/, () => { const dow = (today.getUTCDay() + 6) % 7; const ws = addDays(today, -dow); return mk('last_week', addDays(ws, -7), addDays(ws, -1), 'last week'); }],
+    // "This week" = Monday till yesterday (complete days, like MTD); compared with the same weekdays of last week.
+    [/\bthis week\b|\bwtd\b|\bweek to date\b/, () => { const dow = (today.getUTCDay() + 6) % 7; return mk('wtd', addDays(today, -dow), yest, 'this week till yesterday'); }],
     [/\blast fortnight\b|\blast two weeks\b|\blast 2 weeks\b/, () => mk('last_n_days', addDays(today, -13), today, 'last 14 days', { days: 14 })],
     [/\blast month(?:'s)?\b|\bprevious month\b|\bpast month\b/, () => { const y = today.getUTCFullYear(), mo = today.getUTCMonth() - 1; return mk('last_month', ymd(y, mo, 1), monthEnd(y, mo), 'last month'); }],
     [/\bmonth before last\b/, () => { const y = today.getUTCFullYear(), mo = today.getUTCMonth() - 2; return mk('month', ymd(y, mo, 1), monthEnd(y, mo), 'month before last'); }],
@@ -177,11 +186,12 @@ export function resolveDateRange(text, now = nowInstant()) {
     return mk(curQ ? 'qtd' : 'quarter', s, curQ ? yest : e, `Q${q} FY${String(fy + 1).slice(2)}`);
   }
   // Same-month comparisons phrased relatively: "this month vs last month", "vs previous period".
-  const wantsPrev = /\b(?:vs\.?|versus|compared? (?:to|with)|change|growth|against)\b[^.?]*\b(?:previous period|last period|prior period|last month|previous month|same period)\b|\bvs\.? (?:pp|previous)\b|\bmom\b|\bmonth on month\b/.test(t);
+  const wantsPrev = /\b(?:vs\.?|versus|compared? (?:to|with)|change|growth|against|than)\b[^.?]*\b(?:previous period|last period|prior period|last month|previous month|same period|(?:the )?week before|previous week|prior week|last week|week earlier)\b|\bvs\.? (?:pp|previous)\b|\bmom\b|\bmonth on month\b|\bwow\b|\bweek (?:on|over) week\b/.test(t);
   for (const [re, fn] of rel) {
     const mm = t.match(re);
     if (!mm) continue;
     const r = fn(mm);
+    if (r.kind === 'last_week' && /\bthis week\b|\bwtd\b|\bweek to date\b/.test(t)) continue;  // "this week vs last week" handled by wtd
     if (wantsPrev && r.kind !== 'last_month') {
       const p = previousPeriod(r);
       return { ...r, kind: 'compare', base_kind: r.kind, compare: { kind: p.kind, start: p.start, end: p.end, label: p.label } };
@@ -215,4 +225,21 @@ export function resolveDateRange(text, now = nowInstant()) {
   }
   if (/\ball months\b|\ball time\b|\bsince (?:the )?(?:start|beginning)\b|\bever\b/.test(t)) return { kind: 'all', start: null, end: null, label: 'all months', phrase: 'all months' };
   return null;
+}
+
+// Items 16/17 (20 Dec 2026): the period the connector resolved for this question, put in front of the question for the model,
+// so it never works out weeks or weekdays itself. Weekday names come from code. Returns '' when no period is named.
+const dayName = d => ({ Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' })[weekdayName(d)];
+const days = (s, e) => Math.round((Date.parse(e) - Date.parse(s)) / 864e5) + 1;
+// Weekdays only for spans up to 2 weeks (a day, a week, this week); months and longer show just the dates.
+const span = (s, e) => `${rangeLabel(s, e)} (${days(s, e) <= 14 ? `${s === e ? dayName(s) : `${dayName(s)}–${dayName(e)}`}; ` : ''}start=${s} end=${e})`;
+export function periodBlock(text, now = nowInstant()) {
+  const r = resolveDateRange(text, now);
+  if (!r) return '';
+  if (r.empty) return `[Period resolved by NavAI: ${r.label || 'no completed days yet'} for "${r.phrase || 'this period'}" — say so and offer the last complete period; do not compare a partial period with a full one.]`;
+  const base = span(r.start, r.end);
+  if (!r.compare) return `[Period resolved by NavAI for this question — use exactly: ${base}.]`;
+  const cmp = span(r.compare.start, r.compare.end);
+  const same = days(r.start, r.end) === days(r.compare.start, r.compare.end);
+  return `[Periods resolved by NavAI for this question — use exactly: ${base} compared with ${cmp}.${same ? ' Both have the same number of days.' : ''} Quote these dates${days(r.start, r.end) <= 14 ? ' and weekdays' : ''} as given.]`;
 }

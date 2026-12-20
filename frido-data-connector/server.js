@@ -24,6 +24,7 @@ import { runCnTool } from './lib/cnTool.js';
 import { runDashboardApi, ENDPOINTS as DASH_ENDPOINTS } from './lib/dashboardApi.js';
 import { isBillingError, alertBilling, UNAVAILABLE_MESSAGE } from './lib/billingAlert.js';
 import { normalizeSql, datesBlock } from './lib/dates.js';
+import { periodBlock } from './lib/dateRange.js';
 import { enrichSkus, wrongNames } from './lib/skuMaster.js';
 import { freshnessNote } from './lib/freshness.js';
 import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion, cachedSkuNames } from './lib/productMatch.js';
@@ -764,9 +765,14 @@ const httpServer = http.createServer(async (req, res) => {
       const toolTexts = [];     // everything the tools returned: the only numbers an answer may contain
       let lastTsv = '';         // the last table a tool returned (used to rebuild a table if the answer's numbers do not check out)
       if (computed) toolTexts.push(computed.text);
-      if (matchBlock && loopMessages.length && loopMessages[loopMessages.length - 1].role === 'user') {
+      // Items 16/17: the period resolved in code (whole Mon–Sun weeks, same weekdays for "this week", weekday names from code).
+      const latestQ = String(messages.filter(m => m.role === 'user').at(-1)?.content ?? messages.filter(m => m.role === 'user').at(-1)?.text ?? '');
+      const periodNote = isAcknowledgement(latestQ) ? '' : periodBlock(latestQ);
+      if (periodNote) T.count('period_resolved');
+      const preBlock = [periodNote, matchBlock].filter(Boolean).join('\n\n');
+      if (preBlock && loopMessages.length && loopMessages[loopMessages.length - 1].role === 'user') {
         const last = loopMessages[loopMessages.length - 1];
-        last.content = Array.isArray(last.content) ? [{ type: 'text', text: matchBlock }, ...last.content] : `${matchBlock}
+        last.content = Array.isArray(last.content) ? [{ type: 'text', text: preBlock }, ...last.content] : `${preBlock}
 
 ${last.content}`;
       }
