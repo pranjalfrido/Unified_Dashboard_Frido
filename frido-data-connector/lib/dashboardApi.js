@@ -67,6 +67,15 @@ export async function fetchStaticFile(name, { fetchImpl = fetch, timeoutMs = 120
   return r.json();
 }
 
+// The same file as text (lib/snapshotLive.js parses it itself, one file at a time, after parallel downloads). 404 → null.
+// A test fake without text() may return parsed JSON instead; the caller accepts either.
+export async function fetchStaticText(name, { fetchImpl = fetch, timeoutMs = 120000 } = {}) {
+  const r = await fetchImpl(`${DASH}/${name}.json`, { headers: dashAuth(), signal: AbortSignal.timeout(timeoutMs) });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`${name}.json returned ${r.status}`);
+  return typeof r.text === 'function' ? r.text() : r.json();
+}
+
 export async function fetchEndpoint(endpoint, params) {
   const key = `${endpoint}|${JSON.stringify(params, Object.keys(params || {}).sort())}`;
   const hit = cache.get(key);
@@ -202,6 +211,20 @@ export function pageMetricsBlock(endpoint, data, lscope, params = {}, seen) {
   } else if (endpoint === 'bq' || endpoint === 'pnl-data' || endpoint === 'pnl-data-lastmonth') t = salesMetricsText(data, seen);
   else if (endpoint === 'customer') t = customerMetricsText(data, seen);
   return t ? `\n${t}\n` : '';
+}
+
+// Request fixes before the call. bq {adsMonthly:true} (the Ads 6-month table) reads from / to, not start / end: the model
+// sent {start,end,adsMonthly:true} on 20 Dec and the route answered 400 "Bad from / to", costing 2 extra steps.
+// Returns { params } or { error } (a message for the model, no call made).
+export function normaliseParams(endpoint, params = {}) {
+  const p = { ...params };
+  if (endpoint === 'bq' && p.adsMonthly) {
+    const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
+    if (!isDate(p.from) && isDate(p.start)) p.from = p.start;
+    if (!isDate(p.to) && isDate(p.end)) p.to = p.end;
+    if (!isDate(p.from) || !isDate(p.to)) return { error: 'bq {adsMonthly:true} needs from and to as YYYY-MM-DD (the 6-month Ads table). For one period\'s ad spend use bq {start,end} (block ads.*) instead.' };
+  }
+  return { params: p };
 }
 
 export async function runDashboardApi(args = {}, seen) {

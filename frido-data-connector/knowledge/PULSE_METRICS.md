@@ -105,7 +105,7 @@ Match the user's word here first (case and punctuation ignored: "fasr%", "FASR",
 | BE ROAS, breakeven ROAS | Breakeven ROAS | gross ex GST ÷ CM1 (Financial View / Ads tooltip). The Breakeven ROAS calculator works on typed numbers NavAI cannot see | — |
 | EBITDA (store) | Store EBITDA (EBO Store-wise P&L) | CM2 − known store fixed costs (rent, utilities, employee, CAM, software); partial | not in the tool: say so |
 
-### Ads (`bq` block `ads.*`, file `ads-data` = rolling 90 days; 6-month table `bq {adsMonthly:true}`)
+### Ads (`bq` block `ads.*`, file `ads-data` = rolling 90 days; 6-month table `bq {adsMonthly:true,from,to}`; one period's ad spend = `bq {start,end}` block `ads.*`, not adsMonthly)
 | Term | Full name | Definition | Field |
 |---|---|---|---|
 | Spend, ad spend, total spend | Ad spend | Overall hero = Σ platform spend + CRED marketing spend (D2C additional spend NOT included); D2C tab = Meta + Google + D2C additional spend; marketplace tab = that platform | `ads.totals.*.spend`, `cred.additionalSpend`, `ads.additionalSpend` |

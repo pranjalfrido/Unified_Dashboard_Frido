@@ -279,8 +279,9 @@ const isFullMonth = (s, e) => {
 // refresh + 1 h (the connector rebuilds the snapshot hourly) + 15 min (job runtime) is stale: the fast lane declines every
 // metric that comes from it (lib/fastLane.js), and the agent answers from the live path instead.
 export const SOURCES = {
-  'pnl-data-lastmonth': { refreshH: 1, build: salesEntries },
-  'pnl-data': { refreshH: 1, build: salesEntries },
+  // The two P&L files are ~40-55 MB: their own 300 s download timeout (lib/snapshotLive.js; 120 s for the rest).
+  'pnl-data-lastmonth': { refreshH: 1, build: salesEntries, timeoutMs: 300000 },
+  'pnl-data': { refreshH: 1, build: salesEntries, timeoutMs: 300000 },
   'logistics-data-forward': { refreshH: 1, build: logisticsEntries },
   // D2 (dashboard branch feature/logistics-lastmonth-file): last full month from the live endpoint, rewritten daily.
   'logistics-data-forward-lastmonth': { refreshH: 24, build: logisticsEntries, optional: true },
@@ -289,7 +290,9 @@ export const SOURCES = {
   'inv-data-7d': { refreshH: 1, build: inventoryEntries },
 };
 export const SNAPSHOT_FILES = Object.keys(SOURCES);
-export const maxAgeHours = name => (SOURCES[name]?.refreshH ?? 1) + 1.25;
+// Hourly files: 3 h (a kept copy from a failed download is still served for up to 3 h, with its own data time); the daily
+// last-month logistics file: 24 h + 1.25 h.
+export const maxAgeHours = name => Math.max(3, (SOURCES[name]?.refreshH ?? 1) + 1.25);
 
 export function sourceMeta(d) {
   if (!d) return { missing: true };

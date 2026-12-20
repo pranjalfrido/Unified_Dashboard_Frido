@@ -349,3 +349,28 @@ Decisions for Suraj:
 - **D11.** "Stock on the way": still not included (no data source). If an in-transit feed exists (transfer orders), the tool can subtract it.
 
 **NavAI sync list for Phase 2** (CLAUDE.md rule): `ENDPOINT_MAP.md` (new tools and the snapshot P&L/sales blocks), `PULSE_PLAYBOOK.md` section 6 wording (tool replaces the SQL walk-through, same definitions) and `PULSE_METRICS.md` rows 33–34, mirrors in `docs/`, `lib/` copies (new `transferPlan.js`, `planningAvg.js`, `periodCompare.js`), `repo-scope.json`, `docs/pulse_test_set.csv` (new rows). **Reminder: NavAI needs a canary redeploy by manual `gcloud run deploy … --no-traffic --tag canary`; merging to main changes nothing on Cloud Run.**
+
+## P2.13 Longer term: build the snapshot from small summary queries, not 40–55 MB dashboard files
+
+**Why (20 Dec 2026):** every hourly snapshot build from 06:09 UTC (11:39 IST) on live 00103-cuy and canary 00107-civ timed
+out on `pnl-data` (38.5 MB) and `pnl-data-lastmonth` (52.7 MB) at the 120 s limit, while the same files downloaded in 63 s at
+05:02 UTC. Their sizes did not change in that window (pnl-data grows through the month, 27 → 38.5 MB over 13–20 Dec;
+pnl-data-lastmonth stays at about 52.7 MB). The fast lane uses a few hundred numbers from them: two whole-page payloads are the
+wrong unit to download every hour.
+
+**Stopgap (navai/speed, 20 Dec):** parallel downloads, 300 s timeout for the two P&L files, last good copy per source kept in
+memory and /tmp, served with its own data time for up to 3 h, then the agent answers live. Per-source size/time/status is
+logged on every build (`navai_snapshot_built.report`).
+
+**Target:** the snapshot reads summary rows only, a few KB per source:
+1. **Sales / Overview / Ads:** one BigQuery query per range (MTD, last month, yesterday) grouped by Channel / SubChannel,
+   using the dashboard's own `buildQuery()` CTE (same filters, same Channel grouping, same GST handling) so the numbers equal
+   the Sales page. Gross, net, cancellations, returns, orders, units, AOV inputs, ad spend by platform.
+2. **Logistics:** the `logistics` handler's KPI block only (forward; MTD and last month), not the full response.
+3. **Inventory:** unchanged (inv-data-7d is small enough and already per-SKU).
+Two ways to run it: (a) the connector runs the summary SQL itself, under the BQ concurrency ceiling (QUERY_CONCURRENCY=12,
+not raised) and the dry-run byte cap; or (b) the dashboard's hourly job writes one `navai-summary.json` (~50 KB) next to the
+existing caches, and the connector downloads only that. **Recommended: (b)**: one copy of the logic in the dashboard repo, no
+extra BigQuery cost per Cloud Run instance, and the file is small enough to download in under a second.
+**Checks before switching:** a parity script comparing every summary number with the current snapshot entries (same keys,
+equal values) for MTD and last month, and the test-set grades (62 graded rows) unchanged.

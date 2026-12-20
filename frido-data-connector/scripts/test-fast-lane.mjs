@@ -6,8 +6,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildSnapshot, doiWorking } from '../lib/snapshot.js';
+import { buildSnapshot, doiWorking, maxAgeHours, SOURCES, SNAPSHOT_FILES } from '../lib/snapshot.js';
+import { istTime } from '../lib/dates.js';
 import { buildLiveSnapshot, _resetForTest } from '../lib/snapshotLive.js';
+import { mkdtempSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join as joinPath } from 'path';
+const SNAP_DIR = mkdtempSync(joinPath(tmpdir(), 'navai-snap-test-'));
+process.env.NAVAI_SNAPSHOT_DIR = SNAP_DIR;
 import { fastAnswer, parseQuestion, CANON, formatAnswer, LIST_TOP } from '../lib/fastLane.js';
 import { canonicalFromRoute } from '../lib/router.js';
 import { tryFastLane, _setSnapshotForTest } from '../lib/fastPath.js';
@@ -202,8 +208,33 @@ const live = await buildLiveSnapshot({ fetchImpl: fakeFetch });
 check('live build: same entry count as the offline build (no prev)', live.snap.count === buildSnapshot(dec15).count, `${live.snap.count} vs ${buildSnapshot(dec15).count}`);
 check('live build: absent last-month file = missing, no error', live.snap.sources['logistics-data-forward-lastmonth']?.missing === true && !live.errors['logistics-data-forward-lastmonth']);
 const boom = async url => (String(url).includes('customer-data') ? { ok: false, status: 500, json: async () => null } : fakeFetch(url));
-const live2 = await buildLiveSnapshot({ fetchImpl: boom });
-check('live build: a failing file is recorded, the rest still build', !!live2.errors['customer-data'] && live2.snap.count > 1000 && !fastAnswer(live2.snap, "last month's CAC", { now: NOW }).ok);
 check('live build: answers from the live-built snapshot', fastAnswer(live.snap, "last month's total ad spend", { now: NOW }).ok);
+check('live build: per-source report (status, KB, ms, as-of)', live.report['customer-data']?.status === 'ok' && typeof live.report['customer-data'].ms === 'number' && 'kb' in live.report['customer-data'] && !!live.report['customer-data'].asOf && live.report['logistics-data-forward-lastmonth']?.status === 'not_found', JSON.stringify(live.report['customer-data']));
+// Last good copy (20 Dec): a failed download keeps the previous copy of that source; it is served with ITS data time until 3 h.
+const live2 = await buildLiveSnapshot({ fetchImpl: boom });
+const cac2 = fastAnswer(live2.snap, "last month's CAC", { now: NOW });
+check('kept copy: failing source → status kept_previous, error logged', live2.report['customer-data']?.status === 'kept_previous' && !!live2.errors['customer-data'] && live2.snap.sources['customer-data']?.kept === true, JSON.stringify(live2.report['customer-data']));
+check('kept copy: fast lane still answers, with the copy\'s own data time', cac2.ok && cac2.text.includes(`data as of ${istTime(dec15['customer-data'].asOf)}`), cac2.reason || cac2.text?.slice(-120));
+check('kept copy: same entry count as the good build', live2.snap.count === live.snap.count, `${live2.snap.count} vs ${live.snap.count}`);
+const cacOld = fastAnswer(live2.snap, "last month's CAC", { now: new Date(Date.parse(dec15['customer-data'].asOf) + 3.2 * 3600e3) });
+check('kept copy older than 3 h → declined (agent answers live)', !cacOld.ok && /stale: customer-data/.test(cacOld.reason), cacOld.reason);
+check('hourly sources: 3 h limit; daily last-month file: 25.25 h', maxAgeHours('pnl-data') === 3 && maxAgeHours('customer-data') === 3 && maxAgeHours('logistics-data-forward-lastmonth') === 25.25);
+check('P&L files get a 300 s download timeout, others the 120 s default', SOURCES['pnl-data'].timeoutMs === 300000 && SOURCES['pnl-data-lastmonth'].timeoutMs === 300000 && !SOURCES['customer-data'].timeoutMs);
+_resetForTest(null);
+rmSync(SNAP_DIR, { recursive: true, force: true }); // no memory copy and no disk copy
+const live3 = await buildLiveSnapshot({ fetchImpl: boom });
+check('no earlier copy: failing source is missing and its metrics decline', live3.snap.sources['customer-data']?.missing === true && live3.report['customer-data']?.status === 'error' && !fastAnswer(live3.snap, "last month's CAC", { now: NOW }).ok);
+// Parallel downloads: every file is requested before any finishes.
+let inFlight = 0, maxInFlight = 0;
+const slow = async url => { inFlight++; maxInFlight = Math.max(maxInFlight, inFlight); await new Promise(r => setTimeout(r, 30)); inFlight--; return fakeFetch(url); };
+_resetForTest(null);
+await buildLiveSnapshot({ fetchImpl: slow });
+check('downloads run in parallel', maxInFlight === SNAPSHOT_FILES.length, `max in flight ${maxInFlight} of ${SNAPSHOT_FILES.length}`);
+// /tmp copy: a new process (copies forgotten) whose downloads all fail starts from the disk copies.
+_resetForTest(null);
+const down = async () => ({ ok: false, status: 503, json: async () => null });
+const live4 = await buildLiveSnapshot({ fetchImpl: down });
+check('restart + all downloads fail → disk copies used, fast lane not empty', live4.snap.count === live.snap.count && live4.report['pnl-data']?.copy === 'disk' && fastAnswer(live4.snap, "last month's total ad spend", { now: NOW }).ok, `${live4.snap.count} ${JSON.stringify(live4.report['pnl-data'])}`);
+rmSync(SNAP_DIR, { recursive: true, force: true });
 console.log(bad ? `\n${bad} problem(s)` : '\nAll checks passed');
 process.exit(bad ? 1 : 0);

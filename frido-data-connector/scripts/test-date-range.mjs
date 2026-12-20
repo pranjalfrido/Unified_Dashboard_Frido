@@ -210,6 +210,12 @@ const EXPECT = {
   180: "null",
   181: "null",
   182: "null",
+  // Product / SKU stock questions (item 15): no date words → no range (stock is "now").
+  183: "null",
+  184: "null",
+  185: "null",
+  186: "null",
+  187: "null",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
