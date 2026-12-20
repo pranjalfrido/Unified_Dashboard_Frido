@@ -2,6 +2,7 @@
 // A line hides when its data is missing or its base is too small. "What stands out" always has an even number of points.
 import { SALES_INSIGHT_RULES as R, REGION_NAME, fillText } from '../../salesInsightRules.js'
 import { fmtInt, fmtDay } from '../shared/ivFormat.js'
+import { istTodayStr } from '../../../shell/partialDay.js'
 import { evenFill } from '../../inventoryInsightRules.js'
 
 const pct0 = x => `${Math.round(x * 100)}%`
@@ -10,7 +11,8 @@ const name = c => REGION_NAME[c] || c
 
 // Momentum of the range: units in the last 3 days vs the first 3 days (a single day swings too much). A range of 2-5 days uses half of its days
 // on each side; fewer than 2 days has no momentum. daily: [{ date, qty }] in date order.
-export function momentum3(daily = []) {
+export function momentum3(daily0 = [], today = istTodayStr()) {
+  const daily = daily0.length > 1 ? daily0.filter(d => d.date !== today) : daily0 // Round 5 item 6: today is a partial day
   const n = Math.min(3, Math.floor(daily.length / 2))
   if (n < 1) return null
   const sum = rows => rows.reduce((t, d) => t + (d.qty || 0), 0)
@@ -49,7 +51,7 @@ export function buildSalesStands({ fd, fs, swap, lists, risers, fallers, regions
   }
 
   // 4 momentum with the peak day (last 3 days vs first 3 days of the range, see momentum3)
-  const daily = fd?.daily || []
+  const daily = (fd?.daily || []).filter(d => d.date !== istTodayStr() || (fd?.daily || []).length < 2) // today is partial: no peak / momentum claims on it
   const m3 = momentum3(daily), mom = m3?.pct
   if (mom != null && m3.first >= R.momentum.minBaseUnits * m3.n && Math.abs(mom) >= R.momentum.minAbsPct) {
     const first = { qty: m3.first, date: daily[0].date }, last = { qty: m3.last, date: daily[daily.length - 1].date }

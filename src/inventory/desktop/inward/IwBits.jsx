@@ -73,7 +73,7 @@ export function IwChart({ data, grain, mode, types }) {
           {mode === 'units' ? (
             <>
               <Bar dataKey="total" name="Inward units" fill={G.g} radius={[4, 4, 0, 0]} maxBarSize={34} isAnimationActive={false}>
-                {data.map(d => <Cell key={d.date} fill={G.g} />)}
+                {data.map(d => <Cell key={d.date} fill={G.g} fillOpacity={d.partial ? 0.4 : 1} stroke={d.partial ? '#76807b' : undefined} strokeDasharray={d.partial ? '4 3' : undefined} />)}
                 {showVals && <LabelList dataKey="total" position="top" formatter={fmtUnitsShort} style={{ fontSize: 10.5, fill: '#4a5550', fontWeight: 600 }} />}
               </Bar>
               <Line type="monotone" dataKey="sales" name="Sales units" stroke={G.l2} strokeWidth={2.2} dot={data.length <= 31 ? { r: 3, fill: G.l2, stroke: '#fff', strokeWidth: 1 } : false} isAnimationActive={false} />

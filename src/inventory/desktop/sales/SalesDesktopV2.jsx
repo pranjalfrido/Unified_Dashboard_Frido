@@ -1,4 +1,5 @@
 // Inventory > Sales & allocation, new desktop layout (>= 1024 px, admin "Use new layout"). Same numbers as today's page; browser-side derivation only.
+import { istTodayStr } from '../../../shell/partialDay.js'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Card, Seg, GranSeg, Spark, Tile, SplitBox, Stands, Legend, XChart, HBars, Chips, ExportMenu, Delta, G } from '../shared/ivKit.jsx'
 import { fmtInt, fmtRupee, fmtUnitsShort, fmtDay } from '../shared/ivFormat.js'
@@ -244,7 +245,7 @@ export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilt
 
   const series = useMemo(() => {
     const s = fd[gran] || fd.daily
-    return s.map(d => ({ label: gran === 'monthly' ? d.date : fmtDay(d.date), units: d.qty, rev: d.rev }))
+    return s.map((d, i) => ({ label: gran === 'monthly' ? d.date : fmtDay(d.date), units: d.qty, rev: d.rev, partial: gran === 'daily' && s.length > 1 && i === s.length - 1 && d.date === istTodayStr() }))
   }, [fd, gran])
   const chart = tile === 'rev' ? { bars: [{ key: 'rev', name: 'Revenue', color: G.g, valFmt: fmtRupee }], lines: [], left: fmtRupee }
     : tile === 'asp' ? { bars: [], lines: [{ key: 'asp', name: 'ASP', color: G.g }], left: fmtRupee }

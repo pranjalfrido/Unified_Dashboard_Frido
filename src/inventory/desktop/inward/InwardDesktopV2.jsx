@@ -65,7 +65,7 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
   const subTable = useMemo(() => subCatTableRows(subCatRows, main, null), [subCatRows, main])
   const vMaster = useMemo(() => vendorMasterRows(data?.vendorMaster, today), [data?.vendorMaster, today])
   const grain = grainSel === 'auto' ? autoGrain(meta?.days || 0) : grainSel
-  const trend = useMemo(() => rollup(data?.daily || [], grain).map(r => ({ ...r, ratio: r.sales > 0 ? r.total / r.sales : null })), [data?.daily, grain])
+  const trend = useMemo(() => rollup(data?.daily || [], grain).map((r, i, a) => ({ ...r, ratio: r.sales > 0 ? r.total / r.sales : null, partial: grain === 'daily' && a.length > 1 && i === a.length - 1 && r.date === today })), [data?.daily, grain, today]) // partial = today (IST), Round 5 item 6
   const types = useMemo(() => (opts.sourceTypes || SOURCE_TYPES).filter(t => (data?.daily || []).some(d => d[t])), [opts.sourceTypes, data?.daily])
   const spark = useMemo(() => sparkValues(data?.daily), [data?.daily])
   const lines = useMemo(() => inwardInsights(data), [data])
