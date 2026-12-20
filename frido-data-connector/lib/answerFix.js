@@ -16,9 +16,11 @@
 //                                 a claim the numbers contradict is replaced by the computed share or change.
 //   changeHeadline(q, text)       a change / comparison question gets the % change (pp for % metrics) in the first line.
 //   cogsNoteFix(text, note)       one COGS note, copied from the pnl tool's "COGS month used:" line; reworded notes removed.
+//   pnlHeadline(text, facts)      a one-channel P&L answer with a waterfall starts "Net Revenue · CM1 · CM2" from the tool.
+//   tableTitles(text)             two or more tables: each gets a one-line title above it (21 Dec).
 //   trimToLimit(text, limit)      over the length limit: trailing prose paragraphs are dropped; table rows never (21 Dec).
 //   finishAnswer(text, opts)      all of the above in order; returns { text, fixes: [names] }.
-import { indianInt } from './format.js';
+import { indianInt, cogsSentence } from './format.js';
 import { LIST_TOP, CAP_MIN } from './fastLane.js';
 
 const isRow = l => /^\s*\|.*\|\s*$/.test(l);
@@ -224,7 +226,6 @@ const SCALE = { Cr: 1e7, L: 1e5, K: 1e3 };
 const numsIn = s => [...String(s).replace(/\b\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b(?:\s+\d{4})?/gi, '').matchAll(NUMV)]
   .map(m => ({ v: Number(m[2].replace(/,/g, '')) * (SCALE[m[3]] || 1), pct: m[3] === '%', rs: !!m[1] }))
   .filter(n => Number.isFinite(n.v) && !(n.v >= 1900 && n.v <= 2100 && !n.rs && !n.pct));
-const fmtPct = p => (Math.abs(p) >= 10 ? `${Math.round(p)}%` : `${p.toFixed(1)}%`);
 function tablesOf(text) {
   const lines = String(text).split('\n');
   return tableBlocks(lines).map(b => {
@@ -233,11 +234,31 @@ function tablesOf(text) {
     return { head, data: body.filter(r => !isTotalCell(r[0])), total: body.find(r => isTotalCell(r[0])) };
   });
 }
-// The share of the whole held by the table rows the sentence names, or null.
-function namedShare(sentence, tables, firstLine, totals) {
+// The kind of a value column / of a tool total, so a share is taken of the right whole (gross with gross, not ex GST).
+export function valueClass(name) {
+  const h = String(name || '').toLowerCase().replace(/[_*]/g, ' ');
+  if (/\b(?:ex|exc|excl)\.?\s*gst\b|\bexc\s*rev\b|excrev|ex\s+gst|exc\b/.test(h)) return 'gross_ex';
+  if (/\bnet\b/.test(h)) return 'net';
+  if (/\bunits?\b|\bqty\b|quantity/.test(h)) return 'units';
+  if (/\borders?\b/.test(h)) return 'orders';
+  if (/\bgross\b|\brev(?:enue)?\b|inc\.?\s*gst|\bsales\b|totalrev/.test(h)) return 'gross';
+  return null;
+}
+// "These two", "both", "the top 3": the rows the claim is about when the sentence names none.
+const WORDN = { two: 2, three: 3, four: 4, five: 5, both: 2 };
+const REFERENT = /\b(?:these|those|the|top|first)\s+(two|three|four|five|\d)\b|\bboth\b/i;
+// The share of the whole held by the table rows the sentence names, or null. `prev` = the sentence before (for "these two").
+// `totals`: numbers (unlabelled wholes) or { v, cls } (a tool total of a known kind, e.g. the period's gross revenue).
+function namedShare(sentence, tables, firstLine, totals, prev = '') {
   const s = sentence.toLowerCase();
   for (const t of tables) {
-    const named = t.data.filter(r => { const lab = plainCell(r[0]).toLowerCase(); return lab.length >= 3 && s.includes(lab); });
+    const byName = txt => t.data.filter(r => { const lab = plainCell(r[0]).toLowerCase(); return lab.length >= 3 && txt.toLowerCase().includes(lab); });
+    let named = byName(s);
+    if (!named.length) {
+      const rm = REFERENT.exec(sentence);
+      const n = rm ? WORDN[(rm[1] || 'both').toLowerCase()] ?? Number(rm[1]) : 0;
+      if (n > 0 && n < t.data.length) { const p = byName(prev); named = p.length === n ? p : t.data.slice(0, n); }
+    }
     if (!named.length) continue;
     const pcol = t.head.findIndex((h, j) => j > 0 && /%|share|pct|percent/i.test(h));
     if (pcol > 0) {
@@ -252,7 +273,11 @@ function namedShare(sentence, tables, firstLine, totals) {
     let whole = t.total && numsIn(t.total[col] || '')[0] ? numsIn(t.total[col])[0].v : null;
     if (whole === null) {
       const colSum = t.data.reduce((a, r) => a + val(r).v, 0);
-      const cands = [...numsIn(firstLine).filter(n => n.rs === rs && !n.pct).map(n => n.v), ...totals].filter(v => v >= colSum * 0.999);
+      // a tool total of the column's own kind (the period's gross revenue for a gross column) wins, printed or not (21 Dec)
+      const cls = valueClass(t.head[col]);
+      const typed = totals.filter(x => typeof x === 'object' && x && cls && x.cls === cls && x.v >= colSum * 0.999).map(x => x.v);
+      const plain = totals.filter(x => typeof x === 'number');
+      const cands = typed.length ? typed : [...numsIn(firstLine).filter(n => n.rs === rs && !n.pct).map(n => n.v), ...plain].filter(v => v >= colSum * 0.999);
       whole = cands.length ? Math.min(...cands) : null;
     }
     if (whole) return (100 * part) / whole;
@@ -266,20 +291,23 @@ export function claimCheck(text, opts = {}) {
   const firstLine = lines.find(l => l.trim()) || '';
   const out = lines.map(line => {
     if (isRow(line)) return line;
+    let prev = '';
     return line.split(/(?<=[^\d][.!?])\s+(?=[A-Z*"'(])/).map(sent => {
       let s = sent;
+      const before = prev;
+      prev = sent;
       const sm = SHARE_CLAIM.exec(s) || HALF_CLAIM.exec(s);
       if (sm) {
         const isHalf = !SHARE_CLAIM.test(s);
         const pcts = numsIn(s).filter(n => n.pct).map(n => n.v);
-        const share = pcts.length === 1 ? pcts[0] : namedShare(s, tables, firstLine, opts.totals || []);
+        const share = pcts.length === 1 ? pcts[0] : namedShare(s, tables, firstLine, opts.totals || [], before);
         if (share !== null && Number.isFinite(share)) {
           const ok = isHalf ? share >= 40 && share <= 60 : share > 50;
           if (!ok) {
             const phrase = sm[0].trim();
             const cap = w => (/^[A-Z]/.test(phrase) ? w[0].toUpperCase() + w.slice(1) : w);
-            s = pcts.length === 1 ? s.replace(phrase, cap(isHalf ? 'part' : 'a large part')) : s.replace(phrase, fmtPct(share));
-            fixes.push(`${phrase} → ${fmtPct(share)}`);
+            s = pcts.length === 1 ? s.replace(phrase, cap(isHalf ? 'part' : 'a large part')) : s.replace(phrase, `${share.toFixed(1)}%`);
+            fixes.push(`${phrase} → ${share.toFixed(1)}%`);
           }
         }
       }
@@ -314,6 +342,8 @@ export function fixCounts(text) {
   let M = null, K = null;
   const of = new RegExp(`\\b(?:top|showing|first)\\s+(\\d{1,3})\\s+(?:of|out of)\\s+(\\d[\\d,]*)\\b`, 'i').exec(prose);
   if (of) { K = nint(of[1]); M = nint(of[2]); }
+  // "52 of 234 D2C products had negative CM2": the list is the 52 (the part), not the 234 (21 Dec 2026, canary 00112)
+  if (M === null) { const p = new RegExp(`\\b(\\d[\\d,]*)\\s+(?:of|out of)\\s+\\d[\\d,]*(?:\\s+[A-Za-z0-9&-]+){0,3}?\\s+${NOUN}\\b`, 'i').exec(prose); if (p) M = nint(p[1]); }
   if (M === null) { const m = new RegExp(`\\b(\\d[\\d,]*)\\s+${NOUN}\\b`, 'i').exec(prose); if (m) M = nint(m[1]); }
   if (K === null) { const k = /\btop\s+(\d{1,3})\b/i.exec(prose); if (k) K = nint(k[1]); }
   if (K === null) { const b = tableBlocks(t.split('\n'))[0]; if (b) K = t.split('\n').slice(b.start + 2, b.end).filter(l => !isTotalCell(cellsOf(l)[0])).length; }
@@ -335,7 +365,7 @@ const COGS_NOTE = /\b(?:carried(?:\s+forward)?|own per-sku cost|its own|actual(?
 export function cogsNoteFix(text, note) {
   const t = String(text);
   if (!note || /^not available$/i.test(note.trim()) || !COGS_WORD.test(t)) return t;
-  const canon = `COGS basis: ${note.trim().replace(/\.$/, '')}.`;
+  const canon = `COGS basis: ${cogsSentence(note).replace(/\.$/, '')}.`;
   const out = [];
   for (const line of t.split('\n')) {
     if (isRow(line) || !COGS_WORD.test(line)) { out.push(line); continue; }
@@ -395,6 +425,87 @@ export function unsettledFix(text, unsettled) {
   return `**Not comparable yet** — ${unsettled.label} ended ${ago}; returns, RTO and delivery outcomes keep arriving for about 15 days, so the figures below will still move.\n\n${t}`;
 }
 
+// ── 4f. P&L headline + table titles (21 Dec 2026, canary 00112 "Full D2C P&L") ─
+// pnlFacts(toolTexts): one entry per pnl tool result: channel, period label and the display values of the headline lines.
+const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export function periodLabel(start, end) {
+  const [y1, m1, d1] = start.split('-').map(Number), [y2, m2, d2] = end.split('-').map(Number);
+  const last = new Date(Date.UTC(y2, m2, 0)).getUTCDate();
+  if (y1 === y2 && m1 === m2) return d1 === 1 && d2 === last ? `${MONS[m1 - 1]} ${y1}` : `${d1}–${d2} ${MONS[m1 - 1]} ${y1}`;
+  return `${d1} ${MONS[m1 - 1]}${y1 !== y2 ? ` ${y1}` : ''} – ${d2} ${MONS[m2 - 1]} ${y2}`;
+}
+export function pnlFacts(toolTexts = []) {
+  const out = [];
+  for (const t of toolTexts) {
+    const h = /^P&L → (.+?) · (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})/m.exec(String(t));
+    if (!h) continue;
+    const v = k => { const m = new RegExp(`^${k}\\t([^\\t\\n]+)$`, 'm').exec(t); return m ? m[1].replace(/\s*\(raw [-\d.]+\)/, '').trim() : null; };
+    const f = { channel: h[1], start: h[2], end: h[3], label: `${h[1]} P&L · ${periodLabel(h[2], h[3])}`, net: v('net_revenue'), cm1: v('cm1'), cm2: v('cm2'), cm1Pct: v('cm1_pct'), cm2Pct: v('cm2_pct') };
+    if (!out.some(o => o.channel === f.channel && o.start === f.start && o.end === f.end)) out.push(f);
+  }
+  return out;
+}
+const labelsOf = b => b.data.map(r => plainCell(r[0]).toLowerCase());
+const isWaterfall = t => { const l = labelsOf(t); return l.some(x => /^net revenue\b/.test(x)) && l.some(x => /^cm\s?[12]\b/.test(x)); };
+// A one-channel P&L answer with a waterfall starts with "Net Revenue · CM1 · CM2" (from the tool), then the waterfall.
+export function pnlHeadline(text, facts = []) {
+  const t = String(text);
+  if (facts.length !== 1) return t;
+  const f = facts[0];
+  if (!f.net || !f.cm1 || !f.cm2) return t;
+  const lines = t.split('\n');
+  const blocks = tableBlocks(lines);
+  const wf = blocks.find(b => isWaterfall({ data: lines.slice(b.start + 2, b.end).map(cellsOf) }));
+  if (!wf) return t;
+  const first = lines.find(l => l.trim()) || '';
+  if (/net\s+revenue/i.test(first) && /\bcm\s?1\b/i.test(first) && /\bcm\s?2\b/i.test(first)) return t;
+  const pc = p => (p && p !== 'n/a' ? ` (${p})` : '');
+  const head = `**Net Revenue ${f.net} · CM1 ${f.cm1}${pc(f.cm1Pct)} · CM2 ${f.cm2}${pc(f.cm2Pct)}** — ${f.label}`;
+  // prose before the waterfall moves below it, so the answer reads: headline, waterfall, the rest
+  const pre = lines.slice(0, wf.start).filter(l => l.trim() && !isRow(l));
+  const preTables = lines.slice(0, wf.start).some(isRow);
+  if (preTables) return [head, '', t].join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const rest = lines.slice(wf.end);
+  return [head, '', ...lines.slice(wf.start, wf.end), '', ...pre.flatMap(l => [l, '']), ...rest].join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+const plural = w => { const x = plainCell(w); if (!x) return 'Rows'; if (/y$/i.test(x) && !/[aeiou]y$/i.test(x)) return `${x.slice(0, -1)}ies`; return /s$/i.test(x) ? x : `${x}s`; };
+const signedVal = c => { const x = plainCell(c); const n = numsIn(x)[0]; if (!n) return null; return /^[-−]/.test(x) ? -Math.abs(n.v) : n.v; };
+function titleFor(head, data) {
+  if (isWaterfall({ data })) return '**Waterfall: gross revenue to CM2**';
+  const name = plural(head[0]);
+  const c2 = head.findIndex((h, j) => j > 0 && /^cm\s?2$/i.test(plainCell(h)));
+  if (c2 > 0) {
+    const v = data.map(r => signedVal(r[c2] || '')).filter(x => x != null);
+    if (v.length && v.every(x => x < 0)) return `**${name} with negative CM2 — most negative first**`;
+    if (v.length && v.every(x => x > 0)) return `**${name} with the highest CM2**`;
+  }
+  if (/^metrics?$/i.test(plainCell(head[0])) && head.length > 2) return `**${head.slice(1).map(plainCell).join(' vs ')}**`;
+  const sorted = head.findIndex((h, j) => j > 0 && data.length > 1 && data.every(r => signedVal(r[j] || '') != null) && data.every((r, i) => i === 0 || signedVal(r[j]) <= signedVal(data[i - 1][j])));
+  if (sorted > 0) return `**${name} by ${plainCell(head[sorted])}**`;
+  return `**${name}: ${head.slice(1).map(plainCell).join(' · ')}**`;
+}
+// Every table of an answer with two or more tables gets a one-line title above it, unless it has one already (a short line
+// right above it). The first line (the headline) and another table do not count as a title.
+export function tableTitles(text) {
+  const lines = String(text).split('\n');
+  const blocks = tableBlocks(lines);
+  if (blocks.length < 2) return String(text);
+  const firstIdx = lines.findIndex(l => l.trim());
+  const inserts = [];
+  for (const b of blocks) {
+    let p = b.start - 1;
+    while (p >= 0 && !lines[p].trim()) p--;
+    const prev = p >= 0 ? lines[p] : null;
+    const titled = prev !== null && !isRow(prev) && p !== firstIdx && prev.trim().length <= 120;
+    if (titled) continue;
+    const head = cellsOf(lines[b.start]);
+    const data = lines.slice(b.start + 2, b.end).map(cellsOf).filter(r => !isTotalCell(r[0]));
+    inserts.push([b.start, titleFor(head, data)]);
+  }
+  for (const [at, title] of inserts.reverse()) lines.splice(at, 0, ...(at > 0 && lines[at - 1].trim() ? [''] : []), title, '');
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
 // ── 5. length ────────────────────────────────────────────────────────────────
 export function trimToLimit(text, limit) {
   const t = String(text);
@@ -431,10 +542,12 @@ export function finishAnswer(text, opts = {}) {
   step('count', fixCounts(t));
   const c = claimCheck(t, { totals: opts.totals });
   if (c.fixes.length) { fixes.push('claim'); t = c.text; }
+  step('pnl_headline', pnlHeadline(t, opts.pnlFacts || []));
   step('headline', headlineFirst(t));
   step('change_pct', changeHeadline(opts.question, t));
   step('cogs_note', cogsNoteFix(t, opts.cogsNote));
   step('unsettled', unsettledFix(t, opts.unsettled));
   step('length', trimToLimit(t, opts.limit));
+  step('table_titles', tableTitles(t));
   return { text: t, fixes, claims: c.fixes };
 }

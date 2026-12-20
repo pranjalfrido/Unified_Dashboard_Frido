@@ -29,8 +29,9 @@ import { enrichSkus, wrongNames } from './lib/skuMaster.js';
 import { freshnessNote } from './lib/freshness.js';
 import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion, cachedSkuNames } from './lib/productMatch.js';
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
-import { knownNumbers, unverified, underivable, connectorTotals, replaceTables, tsvToMarkdown } from './lib/numberCheck.js';
-import { fixFormats, finishAnswer, quantityBackstop, QUANTITY_Q } from './lib/answerFix.js';
+import { knownNumbers, unverified, underivable, connectorTotals, replaceTables, tsvToMarkdown, claimWholes, fixTableCells } from './lib/numberCheck.js';
+import { completeDayCompare, compareNote, syncFix } from './lib/syncDay.js';
+import { fixFormats, finishAnswer, quantityBackstop, QUANTITY_Q, CHANGE_Q, pnlFacts } from './lib/answerFix.js';
 import { sqlGuard } from './lib/sqlGuard.js';
 import { buildInventoryIndex, inventoryProductsTool, inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInventoryAsk, inventoryFinal, hasSkuTable, isTransferQuestion, transferAnswer, stockCodeAnswer } from './lib/inventoryProducts.js';
 import { getSnapshot } from './lib/snapshotLive.js';
@@ -787,6 +788,7 @@ const httpServer = http.createServer(async (req, res) => {
       const chatSettings = settingsFromChat(messages); // analysis settings the user chose earlier in this chat (from the Settings line of our last answer)
       const outFiles = [];      // files made by tools (the Excel of inventory_opportunity), sent back with the answer
       const toolTexts = [];     // everything the tools returned: the only numbers an answer may contain
+      let syncCompare = null;   // complete-day compare when the current period's last day is still syncing (lib/syncDay.js)
       let lastTsv = '';         // the last table a tool returned (used to rebuild a table if the answer's numbers do not check out)
       if (computed) toolTexts.push(computed.text);
       // Items 16/17: the period resolved in code (whole Mon–Sun weeks, same weekdays for "this week", weekday names from code).
@@ -920,6 +922,12 @@ ${last.content}`;
             is_error: !result.ok,
           });
         }
+        // A period compare whose latest day is still syncing (orders far below the other days): the complete-day, same-weekday
+        // compare is computed here and given to the model once (lib/syncDay.js, 21 Dec 2026). Its numbers count as tool numbers.
+        if (!syncCompare) {
+          const cmp = completeDayCompare(toolTexts);
+          if (cmp) { syncCompare = cmp; const note = compareNote(cmp); toolTexts.push(note); toolResults.push({ type: 'text', text: note }); T.count('sync_day_excluded'); }
+        }
         // Max 2 denials per question, then answer with what we have.
         if (denials >= 2 && !forceFinal) {
           forceFinal = true;
@@ -1045,6 +1053,13 @@ ${last.content}`;
         }
       }
 
+      // Each table cell against the same row / column of the tool output (21 Dec 2026): a CM1 cell holding the row's gross ex
+      // GST passed the "number exists somewhere" check above. A cell that does not match is replaced by the tool's value.
+      if (finalText && toolTexts.length) {
+        const cells = fixTableCells(finalText, toolTexts);
+        if (cells.fixed.length) { T.count('answer_fix_cells'); log({ user: user.email, role: user.role, target: 'answer_cells_fixed', allowed: true, fixed: cells.fixed.length }); finalText = cells.text; }
+      }
+
       // Final-answer guard (lib/answerGuard.js): raw-rupee values, internal names, separators, filler, the Unverified prefix on page data,
       // a product-match opener when no product was named, extra heading levels and wrong weekday names are fixed in code.
       if (finalText) {
@@ -1057,8 +1072,10 @@ ${last.content}`;
         const invAns = computed?.kind === 'inventory' || toolTexts.some(t => t.startsWith('Copy these figures as they are (Inventory > Health'));
         // Item 19: the COGS note comes only from the pnl tool's own line (the last P&L result of this answer).
         const cogsNote = [...toolTexts.join('\n').matchAll(/^COGS month used: (.+)$/gm)].map(m => m[1].trim()).at(-1) || null;
-        const done = finishAnswer(finalText, { question: lastQuestion, limit: invAns ? null : lengthLimit(lastQuestion), top: invAns ? 25 : undefined, totals: connectorTotals(toolTexts), cogsNote, unsettled: period.unsettled });
+        const done = finishAnswer(finalText, { question: lastQuestion, limit: invAns ? null : lengthLimit(lastQuestion), top: invAns ? 25 : undefined, totals: claimWholes(toolTexts), pnlFacts: pnlFacts(toolTexts), cogsNote, unsettled: period.unsettled });
         if (done.text && done.text !== finalText) { for (const f of done.fixes) T.count(`answer_fix_${f}`); finalText = done.text; }
+        // a compare whose last day is still syncing: headline from the complete, same-weekday days; the day is never a driver
+        if (syncCompare && CHANGE_Q.test(lastQuestion)) { const sf = syncFix(finalText, syncCompare); if (sf !== finalText) { T.count('answer_fix_sync_day'); finalText = sf; } }
         const withQty = quantityBackstop(lastQuestion, finalText, [...new Set(failures)]);
         if (withQty !== finalText) { T.count('answer_fix_quantity'); finalText = withQty; }
       }

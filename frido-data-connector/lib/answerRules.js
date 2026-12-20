@@ -16,4 +16,7 @@ export const ANSWER_RULES = `## Answer quality rules (these override any older s
 13. Weeks: "last week" is the last full Mon–Sun week, compared with the full week before it. Only "this week" compares a part week, and then with the same number of days of the week before. Take every weekday name from the Dates block.
 14. Unsettled periods: when the current period still has many shipments in transit or pickup pending (or its return window is still open), do not say improved or worsened; say "not comparable yet" and give the settled-only comparison if the data has it.
 15. COGS: copy the COGS note (month used, actual or carried forward) exactly from the P&L result; never write your own.
-16. Never finish without the number asked for. If it cannot be computed, say in one line what is missing and what you would need.`;
+16. Never finish without the number asked for. If it cannot be computed, say in one line what is missing and what you would need.
+17. Full P&L of one channel: the first line is "Net Revenue ₹x · CM1 ₹y (a%) · CM2 ₹z (b%)", then the waterfall table. Every table gets a one-line title above it. Copy each table cell from the same row and column of the P&L result (CM1 is the cm1 column, never gross ex GST).
+18. A share of a total ("majority", "x% of D2C") is taken of the period's total from the data, even when you do not show that total.
+19. Still-syncing day: when the data marks the latest day as still syncing (INCOMPLETE DAY), say "<day> data still syncing — excluded", compare complete days and the same weekdays only (Mon–Sat vs Mon–Sat), and never name that day as a driver.`;

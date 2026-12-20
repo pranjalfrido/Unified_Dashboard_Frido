@@ -144,3 +144,25 @@ export function formatValueByName(name, value, seen) {
   if (k === 'pct') return `${Number(value).toFixed(1)}% (raw ${value})`;
   return String(value);
 }
+
+// One COGS-basis sentence, one clause per month (21 Dec 2026). product_cogs_monthly can hold both actual and carried-forward
+// rows for the same month (SKUs with an uploaded cost and SKUs reusing an older month's), which printed the month twice:
+// "Nov 2026 uses its own per-SKU cost (actual); Nov 2026 uses Sep 2026 per-SKU cost (carried forward)". Merged here into
+// "Nov 2026 uses its own per-SKU cost (actual) where available, else Sep 2026 per-SKU cost (carried forward)".
+export function cogsSentence(note) {
+  const clauses = String(note || '').split(/;\s*/).map(c => c.trim().replace(/\.$/, '')).filter(Boolean);
+  const months = new Map();
+  const other = [];
+  for (const c of clauses) {
+    const own = /^([A-Z][a-z]{2} \d{4}) uses its own per-SKU cost \(actual\)$/.exec(c);
+    const car = /^([A-Z][a-z]{2} \d{4}) uses ([A-Z][a-z]{2} \d{4}) per-SKU cost \(carried forward\)$/.exec(c);
+    const m = own?.[1] || car?.[1];
+    if (!m) { if (!other.includes(c)) other.push(c); continue; }
+    const e = months.get(m) || { own: false, from: null };
+    if (own) e.own = true; else e.from = car[2];
+    months.set(m, e);
+  }
+  const out = [...months].map(([m, e]) => (e.own && e.from ? `${m} uses its own per-SKU cost (actual) where available, else ${e.from} per-SKU cost (carried forward)`
+    : e.own ? `${m} uses its own per-SKU cost (actual)` : `${m} uses ${e.from} per-SKU cost (carried forward)`));
+  return [...out, ...other].join('; ');
+}

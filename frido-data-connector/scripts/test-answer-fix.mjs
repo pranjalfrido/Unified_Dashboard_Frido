@@ -55,7 +55,7 @@ eq(fixFormats('₹1.5 L and 45,000 units'), '₹1.5 L and 45,000 units');
 {
   const t = '**₹32.33 Cr** D2C gross, Nov.\n\n| Category | Gross |\n|---|---|\n| Footwear | ₹10.00 Cr |\n| Orthotics | ₹5.68 Cr |\n| Pillows | ₹4.00 Cr |\n\nFootwear and Orthotics together account for the majority of D2C gross revenue.';
   const c = claimCheck(t);
-  ok(c.text.includes('together account for 48% of D2C gross revenue'), c.text.split('\n').at(-1));
+  ok(c.text.includes('together account for 48.5% of D2C gross revenue'), c.text.split('\n').at(-1));
   const fine = '**₹10 Cr** total.\n\n| Category | Gross |\n|---|---|\n| Footwear | ₹6.00 Cr |\n| Orthotics | ₹1.00 Cr |\n\nFootwear makes up the majority of gross.';
   eq(claimCheck(fine).fixes.length, 0, '60% is a majority');
   eq(claimCheck('Most of the orders (38%) were COD.').text, 'A large part of the orders (38%) were COD.');

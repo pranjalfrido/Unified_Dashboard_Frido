@@ -188,6 +188,19 @@ function tableOf(rows, { groupBy, sum, sortBy, desc = true, limit = 20, where },
   return { text: formatTsv(tsv, seen, { totals, totalLabel: label }), total, shown: cut.length };
 }
 
+// A map of entries (catMap: { Footwear: { rev, excRev, units, … }, … }): the TOTAL of each numeric field over ALL entries,
+// calculated here. It is the period's whole for a share ("these two categories are 48.5% of D2C gross"), printed or not
+// in the answer (21 Dec 2026). Not for maps of scalars or of fewer than 2 entries.
+export function mapTotalLine(v, seen) {
+  const vals = Object.values(v || {});
+  if (vals.length < 2 || !vals.every(x => x && typeof x === 'object' && !Array.isArray(x))) return '';
+  const sums = {};
+  for (const x of vals) for (const [k, n] of Object.entries(x)) if (isNum(n)) sums[k] = (sums[k] || 0) + n;
+  const keys = Object.keys(sums).filter(k => !/(?:pct|percent|rate|ratio|avg|asp|aov|price|share|doi)/i.test(k));
+  if (!keys.length) return '';
+  return `TOTAL of all ${vals.length} entries (calculated by the connector)\t${keys.map(k => `${k} ${String(formatValueByName(k, sums[k], seen)).replace(/\s*\(raw [-\d.]+\)/, '')} (raw ${Math.round(sums[k] * 100) / 100})`).join('\t')}`;
+}
+
 function scalarText(v, name, seen) {
   if (/^(asOf|lastSnapshotUpdated|generatedAt|updatedAt)$/.test(name) && typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v)) return istTime(v);
   if (isNum(v)) { const f = formatValueByName(name, v, seen); return f; }
@@ -299,6 +312,8 @@ regular view needs an inventory file (inv-data-7d/15d/30d).` };
       } else out.push(JSON.stringify(v.slice(0, Math.min(Number(args.limit) || 20, 50))));
     } else if (v && typeof v === 'object') {
       out.push(Object.entries(v).slice(0, 80).map(([k, x]) => `${k}\t${scalarText(x, k, seen)}`).join('\n'));
+      const tl = mapTotalLine(v, seen);
+      if (tl) out.push(tl);
     } else if (v === undefined) out.push('(no such path — run with describe:true to see the structure)');
     else out.push(scalarText(v, path.split('.').pop(), seen));
   }

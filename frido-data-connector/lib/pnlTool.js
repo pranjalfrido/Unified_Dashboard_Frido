@@ -3,7 +3,7 @@
 // docs/BACKLOG.md: "temporary copy of PnLPage logic, replace with shared module".
 import { runPnl } from './pnlHeadless.js';
 import { runSupabase } from './supabase.js';
-import { formatRupees, indianInt } from './format.js';
+import { formatRupees, indianInt, cogsSentence } from './format.js';
 import { istDates } from './dates.js';
 
 // Channel name -> P&L tab id. Overall P&L is deliberately not available.
@@ -93,7 +93,7 @@ export async function runPnlTool(args = {}, seen) {
   const lines = [
     `P&L → ${LABEL[tab]} · ${start} to ${end} (IST) · as the P&L page computes it`,
     `ACCURACY: ${exact ? 'matches the P&L page' : 'figures come from the P&L page logic: give them without any "Unverified" prefix.'}`,
-    `COGS month used: ${cogsLines.length ? cogsLines.join('; ') : 'not available'}`,
+    `COGS month used: ${cogsLines.length ? cogsSentence(cogsLines.join('; ')) : 'not available'}`,
     'metric\tvalue',
     ...rows.map(([m, v]) => { if (seen && v != null) seen.add(formatRupees(v)); return `${m}\t${money(v)}`; }),
     // Returns card: return revenue (cancel + RTO + CIR + return; credit notes on Offline) ÷ gross (PnLChannelTab.jsx).
