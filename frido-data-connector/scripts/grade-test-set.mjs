@@ -7,7 +7,8 @@
 // Unit = % when the expected answer has "%", ₹ crore when the grade ends in "Cr", otherwise a plain count.
 // Set PULSE_NOW=2026-12-15 on the connector so "last month" = Nov and "this month till yesterday" = 1–14 Dec,
 // the ranges the expected values were taken for. The API key is read from CONNECTOR_API_KEY and is never printed.
-import { readFileSync, writeFileSync } from 'fs';
+import { readFileSync, writeFileSync, existsSync } from 'fs';
+import { logisticsPageMetrics } from '../lib/logisticsMetrics.js';
 import { fileURLToPath, pathToFileURL } from 'url';
 import path from 'path';
 
@@ -31,7 +32,58 @@ export function parseGrade(notes, expected = '') {
   const m = /grade=([\d.]+)(Cr)?±([\d.]+)(%)?/.exec(notes || '');
   if (!m) return null;
   const crore = !!m[2];
-  return { value: +m[1], crore, tol: +m[3], relative: !!m[4], unit: crore ? 'crore' : /%/.test(expected) ? 'pct' : 'count' };
+  const g = { value: +m[1], crore, tol: +m[3], relative: !!m[4], unit: crore ? 'crore' : /%/.test(expected) ? 'pct' : 'count' };
+  const lv = /\blive=([a-z0-9_]+)/.exec(notes || '');
+  return lv ? resolveLive({ ...g, live: lv[1] }) : g;
+}
+
+// ── Closed-month logistics are graded against the LIVE value, not a frozen number ──
+// A closed month keeps moving for weeks (Nov RTO % read 6.9 % on 1 Dec and 10.64 % on 20 Dec as shipments reached RTO), so
+// rows marked "live=<metric>" take their expected value from a logistics payload fetched at grade time
+// (scripts/fetch-live-expected.mjs writes it; default C:\temp\logistics-lastmonth-live.json, or NAVAI_LIVE_LOGISTICS=<path>).
+// The payload must cover LAST month and be under 24 h old; otherwise the frozen grade= number is used and the result says so
+// (g.source = 'frozen'). Tests call setLiveSource(false) to grade against frozen numbers only.
+const LIVE_DEFAULT = 'C:\\temp\\logistics-lastmonth-live.json';
+let liveSource;            // undefined = default path, false = off, string = path
+let liveCache = null;      // { path, values } | { path, values: null, why }
+export function setLiveSource(src) { liveSource = src; liveCache = null; }
+// Tests: grade live rows against values computed from a known payload (e.g. the file the fast lane was given).
+export function setLiveValues(values, label = 'test values') { liveCache = { path: label, values, asOf: 'test' }; }
+export function liveValuesFromPayload(data) {
+  if (!data?.current?.kpis) return null;
+  const m = logisticsPageMetrics(data.current), p = m.pct, t = m.tat_days;
+  const b = m.tat_buckets_pct?.intransit_0_2d_2_4d_4_5d_over5d || [];
+  return {
+    fasr_pct: p.fasr_pct, rasr_pct: p.rasr_pct, z_rto_pct: p.z_rto_pct_of_shipments, z_rto_share_of_rto: p.z_rto_pct_of_rto,
+    ndr_pct: p.ndr_pct, rto_pct: p.rto_pct, delivered_pct: p.delivered_pct, cancel_pct: p.cancel_pct, edd_breach_pct: p.edd_breach_pct,
+    multi_att_del_pct: p.multi_att_del_pct_of_shipments, s2d_days: t.avg_intransit_s2d, o2d_days: t.avg_fulfilment_o2d,
+    processing_days: t.avg_processing, pickup_days: t.avg_pickup, rto_tat_days: t.avg_rto_tat, intransit_2_4d_pct: b[1],
+  };
+}
+function lastMonthRange(now = new Date()) {
+  const ist = new Date(now.getTime() + 5.5 * 3600e3);
+  const end = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 0));
+  const f = d => d.toISOString().slice(0, 10);
+  return { start: f(new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1))), end: f(end) };
+}
+function loadLive() {
+  if (liveCache) return liveCache;
+  const p = liveSource === false ? null : liveSource || process.env.NAVAI_LIVE_LOGISTICS || LIVE_DEFAULT;
+  if (!p) return (liveCache = { path: null, values: null, why: 'live grading off' });
+  if (!existsSync(p)) return (liveCache = { path: p, values: null, why: `no live file ${p} (run scripts/fetch-live-expected.mjs)` });
+  try {
+    const d = JSON.parse(readFileSync(p, 'utf8'));
+    const lm = lastMonthRange();
+    const ageH = (Date.now() - Date.parse(d.asOf)) / 3600e3;
+    if (d.dateRange?.start !== lm.start || d.dateRange?.end !== lm.end) return (liveCache = { path: p, values: null, why: `live file covers ${d.dateRange?.start}..${d.dateRange?.end}, not last month ${lm.start}..${lm.end}` });
+    if (!(ageH < 24)) return (liveCache = { path: p, values: null, why: `live file is ${ageH.toFixed(0)} h old (limit 24 h)` });
+    return (liveCache = { path: p, values: liveValuesFromPayload(d), asOf: d.asOf });
+  } catch (e) { return (liveCache = { path: p, values: null, why: `live file unreadable: ${e.message}` }); }
+}
+export function liveStatus() { const l = loadLive(); return l.values ? `live values from ${l.path} (asOf ${l.asOf})` : `frozen values (${l.why})`; }
+function resolveLive(g) {
+  const v = loadLive().values?.[g.live];
+  return v == null ? { ...g, source: 'frozen' } : { ...g, frozen: g.value, value: v, source: 'live' };
 }
 
 // Every number in the answer with its unit: 'pct' (followed by %), 'money' (₹ before it, or Cr / crore / lakh / L after it),
@@ -111,13 +163,14 @@ if (!isMain) { /* library use */ } else if (args[0] === '--grade') {
 }
 
 function report(results) {
+  console.log(`Closed-month logistics rows graded on ${liveStatus()}\n`);
   const byId = Object.fromEntries(rows.map(r => [r.id, r]));
   let pass = 0;
   for (const x of results) {
     const r = byId[x.id]; if (!r) continue;
     const ok = x.status === 200 && grade(r.g, x.text);
     if (ok) pass++;
-    console.log(`${ok ? 'PASS' : 'FAIL'} ${x.id} ${x.question} · expected ${r.g.value}±${r.g.tol}${r.g.relative ? '%' : ''} · headline ${showHead(r.g, x.text)}`);
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${x.id} ${x.question} · expected ${r.g.value}±${r.g.tol}${r.g.relative ? '%' : ''}${r.g.live ? ` (${r.g.source}${r.g.source === 'live' ? `, frozen ${r.g.frozen}` : ''})` : ''} · headline ${showHead(r.g, x.text)}`);
     if (!ok) console.log(`  got ${String(x.text).slice(0, 240).replace(/\s+/g, ' ')}`);
   }
   console.log(`\n${pass}/${results.length} passed (${results.length ? Math.round(pass / results.length * 100) : 0}%)`);

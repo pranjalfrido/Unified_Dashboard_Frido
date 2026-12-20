@@ -12,7 +12,8 @@ import { fastAnswer, parseQuestion, CANON } from '../lib/fastLane.js';
 import { canonicalFromRoute } from '../lib/router.js';
 import { tryFastLane, _setSnapshotForTest } from '../lib/fastPath.js';
 import { readFiles } from './build-navai-snapshot.mjs';
-import { parseGrade, grade, headline } from './grade-test-set.mjs';
+import { parseGrade, grade, headline, setLiveSource, setLiveValues, liveValuesFromPayload } from './grade-test-set.mjs';
+setLiveSource(false);   // frozen expected values: this test reads fixed 15 Dec files, not today's endpoint
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const verbose = process.argv.includes('--verbose');
@@ -123,8 +124,11 @@ bad += res.gWrong.length;
 const lm = { ...dec01['logistics-data-forward'], asOf: '2026-12-15T02:00:00.000Z' };
 const snapD2 = buildSnapshot({ ...dec15, 'logistics-data-forward-lastmonth': lm });
 let d2Ans = 0, d2Pass = 0, d2Graded = 0;
+// Closed-month logistics rows are graded live ("live=" in notes): here "live" = the values in the simulated file itself.
+setLiveValues(liveValuesFromPayload(lm), 'simulated D2 file');
 for (const r of rows) { const g = parseGrade(r.notes, r.expected); if (!g) continue; d2Graded++; const a = fastAnswer(snapD2, r.question, { now: NOW }); if (a.ok) { d2Ans++; if (grade(g, a.text)) d2Pass++; } }
 console.log(`with a last-month logistics file (D2, simulated): ${d2Graded} graded rows · answered ${d2Ans} · correct ${d2Pass}`);
+setLiveSource(false);
 check('D2: every graded row answered and correct', d2Ans === d2Graded && d2Pass === d2Graded, `${d2Ans}/${d2Pass}`);
 
 // 5. Freshness per source file (D1): 3 h after the 15 Dec files, hourly sources are stale, the daily last-month file is not.
