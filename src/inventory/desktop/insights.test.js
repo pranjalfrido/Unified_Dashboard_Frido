@@ -45,3 +45,17 @@ describe('Website "Stock out" with stock', () => {
     expect(l?.text).toContain('**2** SKUs')
   })
 })
+
+import { stockOutRows } from './health/healthInsights.js'
+describe('Stock-out list: 3+ D2C units in 12 months (Round 5)', () => {
+  const mk = (sku, d2cUnits365, rtdInvt = 10) => ({ sku, stockStatus: 'Sufficient', websiteStatus: 'Stock Out', rtdInvt, totalInvt: 50, d2cUnits365 })
+  it('keeps every row, unfiltered, while the cache has no 12-month figure', () => {
+    const r = stockOutRows([mk('A', undefined), mk('B', undefined)])
+    expect(r.filtered).toBe(false); expect(r.rows).toHaveLength(2)
+  })
+  it('keeps only SKUs with 3 or more D2C units once the figure exists (3 is in, 2 and a missing SKU are out)', () => {
+    const r = stockOutRows([mk('A', 3, 5), mk('B', 2), mk('C', 40, 9), mk('D', null), mk('E', 0)])
+    expect(r.filtered).toBe(true); expect(r.rows.map(x => x.sku)).toEqual(['C', 'A']); expect(r.before).toBe(5)
+    expect(healthLines({ locations: [], skus: [mk('A', 3), mk('B', 2), { sku: 'X', stockStatus: 'Critical', websiteStatus: 'Live', totalInvt: 1 }], dead: [] }).find(x => x.id === 'web-out')?.text).toContain('**1** SKUs')
+  })
+})

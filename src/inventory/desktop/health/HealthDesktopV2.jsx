@@ -3,9 +3,11 @@ import { Card, Seg, Tile, Group, SplitBox, Stands, ExportMenu, Chips, Info, Quic
 import { TabControls } from '../frame/InventoryFrameV2.jsx'
 import FilterDrawer from '../../../shell/FilterDrawer.jsx'
 import ExportButton from '../../../shell/ExportButton.jsx'
+import ViewAllModal from '../../../shell/ViewAllModal.jsx'
+import { useViewAll } from '../../../shell/useViewAll.js'
 import { chipsFor } from '../../../shell/filterKit.js'
 import { IV_STATUS, IV_STATUS_ORDER, statusColor, allocClass, fmtInt, fmtUnitsShort, fmtIstTime } from '../shared/ivFormat.js'
-import { healthLines, STOCKED } from './healthInsights.js'
+import { healthLines, stockOutRows } from './healthInsights.js'
 import { useOosData, stockedSkus, oosSummary } from '../../oosData.js'
 import OosLossView from '../../OosLossView.jsx'
 
@@ -271,35 +273,51 @@ function DetailCard({ m }) {
 }
 
 // ── Website vs warehouse ──────────────────────────────────────────────────────────────────────────────────────────────
+const COLS = [
+  { key: 'sku', label: 'Product ID' }, { key: 'subCategory', label: 'Sub-category' }, { key: 'stockStatus', label: 'Stock status' },
+  { key: 'rtdInvt', label: 'RTD', num: true }, { key: 'totalInvt', label: 'Total', num: true }, { key: 'avgSale', label: 'Avg sale', num: true }, { key: 'websiteStatus', label: 'Website' },
+]
+const COLS_STOCKOUT = [...COLS.slice(0, 6), { key: 'd2cUnits365', label: 'D2C units, 12 mo', num: true }, COLS[6]]
+
 function WebsiteVsWarehouse({ skus }) {
-  const [all1, setAll1] = useState(false)
-  const [all2, setAll2] = useState(false)
+  const [modal, setModal] = useState(null)   // 'live' | 'out' | null: "View all" opens a modal, the card keeps its height
+  const va = useViewAll()
   const liveBad = useMemo(() => skus.filter(s => s.websiteStatus === 'Live' && BAD.has(s.stockStatus)).sort((a, b) => (b.avgSale || 0) - (a.avgSale || 0)), [skus])
-  const outStock = useMemo(() => skus.filter(s => s.websiteStatus === 'Stock Out' && STOCKED.has(s.stockStatus)).sort((a, b) => (b.rtdInvt || 0) - (a.rtdInvt || 0)), [skus])
-  const cols = [{ label: 'Product ID', key: 'sku' }, { label: 'Sub-category', key: 'subCategory' }, { label: 'Stock status', key: 'stockStatus' }, { label: 'RTD', key: 'rtdInvt' }, { label: 'Total', key: 'totalInvt' }, { label: 'Avg sale', key: 'avgSale' }, { label: 'Website', key: 'websiteStatus' }]
-  const list = (rows, all, setAll, title, sub, file, third) => (
+  const so = useMemo(() => stockOutRows(skus), [skus])
+  const outStock = so.rows
+  const MODALS = {
+    live: { title: 'Live on the website with no or critical stock', sub: 'Sorted by avg sale', rows: liveBad, columns: COLS, file: 'website_live_no_stock' },
+    out: { title: '“Stock out” on the website with stock in the warehouse', sub: so.filtered ? 'SKUs with 3+ D2C units sold in the last 12 months · sorted by ready stock' : 'Sorted by ready stock', rows: outStock, columns: so.filtered ? COLS_STOCKOUT : COLS, file: 'website_stockout_with_stock' },
+  }
+  const open = k => { setModal(k); va.show() }
+  const list = (rows, k, title, sub, file, third, info) => (
     <div className="iv-wlist">
-      <div className="iv-wl-h"><b>{title}</b><span className="iv-note">{sub}</span></div>
+      <div className="iv-wl-h"><b>{title}{info && <Info text={info} label={`About ${title}`} />}</b><span className="iv-note">{sub}</span></div>
       <table className="iv-tbl" style={{ tableLayout: 'fixed' }}>
         <colgroup><col style={{ width: '31%' }} /><col style={{ width: '41%' }} /><col style={{ width: '14%' }} /><col style={{ width: '14%' }} /></colgroup>
         <thead><tr><th>Product ID</th><th>Sub-category</th><th className="r">{third[0]}</th><th className="r">Total</th></tr></thead>
         <tbody>
-          {(all ? rows : rows.slice(0, 5)).map(s => <tr key={s.skuKey || s.sku}><td title={s.sku} style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.sku}</td><td title={s.subCategory} style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.subCategory}</td><td className="r">{fmtInt(s[third[1]])}</td><td className="r">{fmtInt(s.totalInvt)}</td></tr>)}
+          {rows.slice(0, 5).map(s => <tr key={s.skuKey || s.sku}><td title={s.sku} style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.sku}</td><td title={s.subCategory} style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.subCategory}</td><td className="r">{fmtInt(s[third[1]])}</td><td className="r">{fmtInt(s.totalInvt)}</td></tr>)}
           {rows.length === 0 && <tr><td colSpan={4} className="iv-note" style={{ padding: 16, textAlign: 'center' }}>None.</td></tr>}
         </tbody>
       </table>
       <div className="iv-wl-f">
-        {rows.length > 5 ? <button type="button" className="iv-link" onClick={() => setAll(a => !a)}>{all ? 'Show top 5' : `View all ${fmtInt(rows.length)}`}</button> : <span />}
-        <ExportButton disabled={!rows.length} fileName={file} sheet={title} get={() => ({ headers: cols.map(c => c.label), rows: rows.map(r => cols.map(c => (c.get ? c.get(r) : r[c.key]))) })} />
+        {rows.length > 5 ? <button type="button" className="iv-link" onClick={() => open(k)}>{`View all ${fmtInt(rows.length)}`}</button> : <span />}
+        <ExportButton disabled={!rows.length} fileName={file} sheet={title} get={() => ({ headers: MODALS[k].columns.map(c => c.label), rows: rows.map(r => MODALS[k].columns.map(c => (c.get ? c.get(r) : r[c.key]))) })} />
       </div>
     </div>
   )
+  const M = modal && MODALS[modal]
   return (
     <Card title="Website vs warehouse" sub="Where the website and the warehouse disagree">
       <div className="iv-g2" style={{ gap: 22 }}>
-        {list(liveBad, all1, setAll1, 'Live on the website with no or critical stock', `${fmtInt(liveBad.length)} SKUs · top 5 by avg sale`, 'website_live_no_stock.csv', ['Avg sale', 'avgSale'])}
-        {list(outStock, all2, setAll2, '"Stock out" on the website with stock in the warehouse', `${fmtInt(outStock.length)} SKUs · top 5 by ready stock`, 'website_stockout_with_stock.csv', ['RTD', 'rtdInvt'])}
+        {list(liveBad, 'live', 'Live on the website with no or critical stock', `${fmtInt(liveBad.length)} SKUs · top 5 by avg sale`, 'website_live_no_stock.csv', ['Avg sale', 'avgSale'])}
+        {list(outStock, 'out', '"Stock out" on the website with stock in the warehouse',
+          so.filtered ? `${fmtInt(outStock.length)} SKUs · 3+ D2C units in the last 12 months · top 5 by ready stock` : `${fmtInt(outStock.length)} SKUs · top 5 by ready stock · the 3+ D2C units in 12 months filter starts with the next data refresh`,
+          'website_stockout_with_stock.csv', ['RTD', 'rtdInvt'],
+          so.filtered ? 'SKUs with 3+ D2C units sold in the last 12 months. D2C = MyFrido + Mobility (Shopify India), cancelled orders left out. Website says Stock out but the warehouse has ready or other stock.' : 'Website says Stock out but the warehouse has stock. The filter to SKUs with 3+ D2C units sold in the last 12 months applies after the next data refresh; until then every such SKU is listed.')}
       </div>
+      {M && va.open && <ViewAllModal title={M.title} sub={M.sub} noun="SKUs" rows={M.rows} columns={M.columns} fileName={M.file} onClose={() => { setModal(null); va.close() }} rowKey={r => r.skuKey || r.sku} />}
     </Card>
   )
 }

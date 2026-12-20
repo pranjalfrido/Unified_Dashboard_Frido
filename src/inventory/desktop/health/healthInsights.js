@@ -6,6 +6,15 @@ import { fmtInt, fmtRupee } from '../shared/ivFormat.js'
 const BAD = new Set(['Out of Stock', 'Critical'])
 // "Stock out" on the website while the warehouse itself is Sufficient or Excess.
 export const STOCKED = new Set(['Sufficient', 'Excess'])
+// Stock-out list rule (Round 5 item 2): only SKUs with 3+ D2C (MyFrido + Mobility) units sold in the last 365 days. The per-SKU
+// 12-month figure (`d2cUnits365`) is written by the hourly cache job; a cache from before that field existed has none, so then nothing is
+// hidden (`filtered: false`) and the card says so. One rule for the card, its modal, its export and the "What stands out" line.
+export const STOCKOUT_MIN_D2C_UNITS = 3
+export const stockOutRows = skus => {
+  const has = skus.some(s => s.d2cUnits365 != null)
+  const base = skus.filter(s => s.websiteStatus === 'Stock Out' && STOCKED.has(s.stockStatus))
+  return { rows: (has ? base.filter(s => (s.d2cUnits365 || 0) >= STOCKOUT_MIN_D2C_UNITS) : base).sort((a, b) => (b.rtdInvt || 0) - (a.rtdInvt || 0)), filtered: has, before: base.length }
+}
 
 export function healthLines({ locations = [], skus = [], dead = [], oosRows = null, oosSummary = null }) {
   const out = []
@@ -36,8 +45,8 @@ export function healthLines({ locations = [], skus = [], dead = [], oosRows = nu
     const top = [...liveBad].sort((a, b) => (b.avgSale || 0) - (a.avgSale || 0))[0]
     out.push({ id: 'web-crit', key: 'web-crit', tone: 'bad', w: 5, text: fill(T.webCrit, { n: fmtInt(liveBad.length), top: top ? ` (largest seller ${top.sku})` : '' }) + ' See Website vs warehouse below.' })
   }
-  const stockOutWithStock = skus.filter(s => s.websiteStatus === 'Stock Out' && STOCKED.has(s.stockStatus))
-  if (stockOutWithStock.length) out.push({ id: 'web-out', key: 'web-out', tone: 'watch', w: 4, text: fill(T.webOut, { n: fmtInt(stockOutWithStock.length) }) })
+  const so = stockOutRows(skus), stockOutWithStock = so.rows
+  if (stockOutWithStock.length) out.push({ id: 'web-out', key: 'web-out', tone: 'watch', w: 4, text: fill(T.webOut, { n: fmtInt(stockOutWithStock.length) }) + (so.filtered ? ' Only SKUs with 3+ D2C units sold in the last 12 months are counted.' : '') })
   // Out-of-stock loss (from the OOS file the OOS view uses; hidden until it has loaded).
   if (oosSummary && oosSummary.skus > 0) {
     out.push({ id: 'oos', key: 'oos', tone: 'bad', w: 6, link: 'oos', text: fill(T.oos, { n: fmtInt(oosSummary.skus), loss: fmtRupee(oosSummary.loss), perDay: fmtRupee(oosSummary.daily) }) })
