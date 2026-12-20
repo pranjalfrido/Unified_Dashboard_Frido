@@ -215,8 +215,8 @@ export function logisticsScope(endpoint, args = {}) {
     const st = String(args.params?.shipmentType || 'forward').toLowerCase();
     return { scope: 'logistics', shipmentType: ['forward', 'reverse', 'all'].includes(st) ? st : 'forward' };
   }
-  const m = /^logistics-data(?:-(forward|reverse))?(?:-(cod|prepaid))?$/.exec(endpoint);
+  const m = /^logistics-data(?:-(forward|reverse))?(?:-(cod|prepaid|lastmonth))?$/.exec(endpoint);
   if (!m) return null;
   if (!m[1]) return { scope: 'overview', shipmentType: null, file: true };
-  return { scope: 'logistics', shipmentType: m[1] + (m[2] ? ` (${m[2]} only)` : ''), file: true };
+  return { scope: 'logistics', shipmentType: m[1] + (m[2] === 'lastmonth' ? ' (last full month)' : m[2] ? ` (${m[2]} only)` : ''), file: true };
 }

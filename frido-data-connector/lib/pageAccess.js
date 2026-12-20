@@ -35,7 +35,7 @@ const ENDPOINT_TABS = {
   'return-analysis': ['sales:*'], 'returns': ['sales:*'], 'cat-daily': ['sales:*'],
   'cogs-monthly': ['pnl:*', 'inventory:inward', 'inventory:cost'],
   'logistics': ['logistics'], 'logistics-data': ['logistics'], 'logistics-data-forward': ['logistics'],
-  'logistics-data-forward-cod': ['logistics'], 'logistics-data-forward-prepaid': ['logistics'], 'logistics-data-reverse': ['logistics'],
+  'logistics-data-forward-cod': ['logistics'], 'logistics-data-forward-prepaid': ['logistics'], 'logistics-data-forward-lastmonth': ['logistics'], 'logistics-data-reverse': ['logistics'],
   'logistics-cost-data': ['logistics:cost:*'], 'courier-allocation': ['logistics:cost:*'],
   'inventory': ['inventory', 'inventory:detail'], 'inventory-oos': ['inventory'],
   'inv-data-7d': ['inventory', 'inventory:detail'], 'inv-data-15d': ['inventory', 'inventory:detail'], 'inv-data-30d': ['inventory', 'inventory:detail'],

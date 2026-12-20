@@ -35,6 +35,7 @@ export const ENDPOINTS = {
   'inv-data-15d': 'Inventory Health pre-computed file (15-day avg sale)',
   'inv-data-30d': 'Inventory Health pre-computed file (30-day avg sale)',
   'logistics-data-forward': 'Logistics → Performance pre-computed file, forward shipments, month to date ending yesterday (dateRange; previous = same number of days before, never last month)',
+  'logistics-data-forward-lastmonth': 'Logistics → Performance file, forward shipments, LAST FULL MONTH (closed; refreshed daily; previous = null). If it is missing, call logistics with last month start/end instead',
   'logistics-data': 'Logistics → Performance pre-computed file, all directions',
   'logistics-data-forward-cod': 'Logistics → Performance file, forward COD',
   'logistics-data-forward-prepaid': 'Logistics → Performance file, forward prepaid',

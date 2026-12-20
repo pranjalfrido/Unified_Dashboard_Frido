@@ -568,7 +568,7 @@ const httpServer = http.createServer(async (req, res) => {
       input_schema: {
         type: 'object',
         properties: {
-          endpoint: { type: 'string', description: 'bq, logistics, inventory, inventory-oos, sales-allocation, inward, return-analysis, returns, customer, customer-support, cogs-monthly, cat-daily, courier-allocation, inv-data-7d, logistics-data-forward, logistics-cost-data, pnl-data-lastmonth, sales-alloc-data, inward-data, ads-data' },
+          endpoint: { type: 'string', description: 'bq, logistics, inventory, inventory-oos, sales-allocation, inward, return-analysis, returns, customer, customer-support, cogs-monthly, cat-daily, courier-allocation, inv-data-7d, logistics-data-forward, logistics-data-forward-lastmonth, logistics-cost-data, pnl-data-lastmonth, sales-alloc-data, inward-data, ads-data' },
           params: { type: 'object', description: 'Request body the page sends, e.g. {"start":"2026-09-01","end":"2026-09-30"}' },
           paths: { type: 'array', items: { type: 'string' }, description: 'Dot-paths into the response to return (max 8)' },
           describe: { type: 'boolean', description: 'Return the response structure instead of values' },
