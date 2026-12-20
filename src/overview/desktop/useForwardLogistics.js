@@ -19,6 +19,7 @@ export const useReverseLogistics = range => useShipmentLogistics(range, 'reverse
 export function useShipmentLogistics(range, type = 'forward') {
   const key = `${type}|${range.start}|${range.end}`
   const [st, setSt] = useState(() => ({ key, res: memo.get(key) || null, failed: false }))
+  const [tries, setTries] = useState(0)   // Try again on a failed card: refetch just this one
   useEffect(() => {
     if (memo.has(key)) return
     let live = true
@@ -36,7 +37,8 @@ export function useShipmentLogistics(range, type = 'forward') {
         })
     })
     return () => { live = false }
-  }, [key, range.start, range.end, type]) // eslint-disable-line react-hooks/exhaustive-deps -- range is fully described by start/end
+  }, [key, range.start, range.end, type, tries]) // eslint-disable-line react-hooks/exhaustive-deps -- range is fully described by start/end
   const res = (st.key === key ? st.res : null) || memo.get(key) || null
-  return { data: res?.data || null, matured: !!res?.matured, shown: res?.shown || null, failed: st.key === key ? st.failed : false }
+  const retry = () => { setSt({ key, res: null, failed: false }); setTries(n => n + 1) }
+  return { data: res?.data || null, matured: !!res?.matured, shown: res?.shown || null, failed: st.key === key ? st.failed : false, retry }
 }

@@ -4,6 +4,7 @@
 // Phone / tablet and the old layout keep CourierAllocationPage.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { CA_CSS } from './caCss.js'
+import { CardState, SkeletonStack } from '../shell/Skeleton.jsx'
 import { Seg as SharedSeg } from '../shell/Seg.jsx'
 import { FilterPills } from '../shell/FilterPills.jsx'
 import FilterDrawer from '../shell/FilterDrawer.jsx'
@@ -28,13 +29,11 @@ const NO_FILTERS = { wh: '', pay: '', zone: '', band: '', acct: '', sure: '' }
 // ── small pieces ─────────────────────────────────────────────────────────────
 // A failed file shows its error inside the card that needs it, with its own "Try again" (errs: { fileKey: message }).
 const ErrCtx = createContext({ errs: {}, retry: () => {} })
-function Wait({ keys, what, children, plain = false }) {
+function Wait({ keys, what, plain = false }) {
   const { errs, retry } = useContext(ErrCtx)
   const bad = keys.find(k => errs[k])
-  const inner = bad
-    ? <div className="ca-state" role="alert"><b>{what} could not be loaded</b>{errs[bad]}<div style={{ marginTop: 10 }}><a className="lk" role="button" tabIndex={0} onClick={() => retry(keys)}>Try again</a></div></div>
-    : <div className="ca-state" aria-busy="true">{children}</div>
-  return plain ? inner : <div className="card">{inner}</div>
+  // Shared loading kit: a table-shaped skeleton while the file loads, "Couldn't load this card" + Try again on failure (children = the old "Loading ..." text, now only the label).
+  return <CardState loading={!bad} error={bad ? errs[bad] : null} retry={() => retry(keys)} shape="table" height={plain ? 180 : 262} label={`Loading ${what}`} keepHeight={false} />
 }
 function Rich({ text }) {
   return String(text).split(/(\*\*[^*]+\*\*)/g).filter(Boolean).map((s, i) => (s.startsWith('**') ? <b key={i}>{s.slice(2, -2)}</b> : <span key={i}>{s}</span>))
@@ -208,8 +207,8 @@ export default function CourierAllocDesktop({ onStatus }) {
   const goTab = t => { setTab(t); setAcct(null); setOpen(null); root.current?.closest('.ca-scroll')?.scrollTo?.({ top: 0 }) }
   const openAcct = code => { setAcct(code); setTab('account'); setOpen(null); root.current?.closest('.ca-scroll')?.scrollTo?.({ top: 0 }) }
 
-  if (err && !d.meta) return <div className="ca-root" ref={root}><style>{CA_CSS}</style><div className="ca-state" role="alert"><b>Courier allocation data could not be loaded</b>{err}<div style={{ marginTop: 12 }}><a className="btn" role="button" tabIndex={0} onClick={() => { setErr(null); setTick(t => t + 1) }}>Try again</a></div></div></div>
-  if (!d.meta || !d.ov) return <div className="ca-root" ref={root}><style>{CA_CSS}</style><div className="ca-state" aria-busy="true"><b>Loading courier allocation…</b>Reading this week's published data</div></div>
+  if (err && !d.meta) return <div className="ca-root" ref={root}><style>{CA_CSS}</style><SkeletonStack error={err} retry={() => { setErr(null); setTick(t => t + 1) }} /></div>
+  if (!d.meta || !d.ov) return <div className="ca-root" ref={root}><style>{CA_CSS}</style><SkeletonStack label="Loading courier allocation" /></div>
 
   const warehouses = [...new Set((ov.sdp || []).map(s => s.facility))].filter(w => w && w !== 'Other').sort()
   const actives = (ov.account_health || []).filter(a => a.active)

@@ -3,6 +3,7 @@ import { CT2_CSS } from './ChannelsTable.jsx'
 import { inventoryTiles } from './inventoryData.js'
 import Info, { INFO_CSS } from './InfoTip.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
+import { CardState } from '../../shell/Skeleton.jsx'
 
 const CSS = `
 .sb2{margin:0 0 16px}
@@ -27,13 +28,13 @@ export default function StateOfBusiness({ inv, skuRows }) {
       <SectionHeading title="Stock position" className="nl-sh-b" />
       <section className="ct2 sb2" aria-label="Inventory">
         <div className="ct2-h"><h3>Inventory<span>all facilities combined{asOf ? ` · snapshot ${asOf}` : ''}</span></h3></div>
-        <div className="tl">
+        {!t ? <CardState loading shape="tiles" tiles={5} height={80} label="Loading inventory snapshot" keepHeight={false} /> : <div className="tl">
           <Tile k="Stockout-risk SKUs" v={t ? fmtN(t.risk.value) : dash} s="Critical + Low stock status" status={t?.risk.status} />
           <Tile k="Dead stock" v={t ? `${fmtN(t.dead.units)} units` : dash} s={t ? `${fmtN(t.dead.skus)} SKUs, no sale in 90d` : 'Loading inventory snapshot…'} />
           <Tile k="Total inventory" v={t ? `${fmtN(t.total.units)} units` : dash} s={t ? `Across ${fmtN(t.total.skus)} SKUs` : ''} />
           <Tile k="Days of inventory" v={t?.doi ? `${t.doi.value}d` : dash} s={t?.doi ? t.doi.band : dash} info="Units in stock ÷ average daily sales, across all SKUs. Bands: up to 2 days Critical, up to 15 Low, up to 45 Sufficient, above 45 Excess." />
           <Tile k="DOI, top 20 SKUs" v={t?.top20 ? `${t.top20.doi}d` : dash} s={t?.top20 ? `Weighted by units, ${t.top20.matched} of 20 matched` : t ? 'No match' : 'Loading…'} status={t?.top20?.status} info="Days of inventory for the 20 SKUs with the most revenue in the range, weighted by units in stock. A stock-out on a best-seller costs more than on a long-tail SKU." />
-        </div>
+        </div>}
       </section>
     </>
   )

@@ -7,6 +7,7 @@ import { PCT_DEFAULT, periodLabel } from '../supportModel.js'
 import { makeDedupe } from '../supportInsightRules.js'
 import { SUPPORT_V2_CSS } from './supportV2Css.js'
 import { Seg } from './SupportBits.jsx'
+import { CardState, CardError, SkeletonStack, ReloadVeil } from '../../shell/Skeleton.jsx'
 import { usePopover } from './supportUi.js'
 import { SupportHeadV2, StandsCard, WatchCard, GrainSeg } from './SupportHeadV2.jsx'
 import { VolumeSection, SpeedSection, CallsSection, DemandSection, PendingSection } from './SupportSectionsV2.jsx'
@@ -58,8 +59,8 @@ function DetailedCard({ p, Tables }) {
           <Seg label="Show tables as" options={[{ id: 'pct', label: '%' }, { id: 'count', label: 'Count' }]} value={cardMode} onChange={setAll} />
         </div>
       </div>
-      {dError && <div className="xu-err">Couldn't load the detailed tables: {dError}</div>}
-      {!dData && dLoading && <div className="xu-sk" />}
+      {dError && <CardError retry={p.onRetry} height={120} detail={dError} />}
+      {!dData && dLoading && <CardState loading shape="table" label="Loading detailed tables"><></></CardState>}
       {dData && (
         <div className={`xu-acc${dLoading ? ' xu-load' : ''}`}>
           {items.map(it => {
@@ -138,10 +139,11 @@ export default function SupportDesktopV2(p) {
         {SECTIONS.map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={active === id} className={`stab${active === id ? ' active' : ''}`} onClick={() => go(id)}>{l}</button>)}
       </ScrollTabs>
       <div className="xc-body xu-body" ref={bodyRef}>
-        {error && <div className="xu-err" role="alert">Couldn't load support data: {error}{onRetry && <button type="button" className="pv2-btn" onClick={onRetry}>Try again</button>}</div>}
-        {!data && loading && <div className="xu-sk" aria-busy="true" style={{ height: 320 }} />}
+        {error && <CardError retry={onRetry} height={140} detail={error} />}
+        {!data && loading && !error && <SkeletonStack label="Loading support data" />}
         {data && latest && (
-          <div className={loading ? 'xu-load' : ''} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className={loading ? 'xu-load' : ''} style={{ display: 'flex', flexDirection: 'column', gap: 16, position: 'relative' }}>
+            {loading && <ReloadVeil label="Loading support data" />}
             <div id="cs-top" style={{ scrollMarginTop: 8 }}><SupportHeadV2 model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading} pending={watch?.rules.find(r => r.id === 'pending')} /></div>
             <StandsCard lines={lines.stands} sub={standsSub} />
             <WatchCard watch={watch} onRule={goRule} />

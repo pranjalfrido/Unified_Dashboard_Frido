@@ -8,6 +8,7 @@ import { desktopStatus } from '../../config/metricTargets.js'
 import Info, { INFO_CSS } from './InfoTip.jsx'
 import { ROAS_FORMULA } from './marketingData.js'
 import SectionHeading from '../../shell/SectionHeading.jsx'
+import { CardState } from '../../shell/Skeleton.jsx'
 
 const CSS = `
 .mc2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch;margin:0 0 16px}.mc2.one{grid-template-columns:minmax(0,1fr)}
@@ -92,7 +93,7 @@ function Customers({ cust, onOpen }) {
   return (
     <section className="ct2" aria-label="Customers">
       <div className="ct2-h"><h3>Customers<Info text={CUSTOMER_NOTE} label="About the Customers numbers" /><span>D2C (Shopify) only</span></h3>{onOpen && <div className="r"><button type="button" className="lk" onClick={() => onOpen('customer')}>Open Customer →</button></div>}</div>
-      {!c.loaded ? <div className="note">Loading customer data…</div> : (
+      {!c.loaded ? <CardState loading shape="tiles" height={96} label="Loading customer data" keepHeight={false} /> : (
         <>
           <div className="tl c4">
             <Tile k="Customers" v={fmtN(c.customers.value)} d={<Pill value={c.customers.delta} />} />

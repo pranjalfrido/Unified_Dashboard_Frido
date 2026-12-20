@@ -8,6 +8,7 @@ import { CT2_CSS } from './ChannelsTable.jsx'
 import Info, { INFO_CSS } from './InfoTip.jsx'
 import { DESKTOP_METRIC_TARGETS, desktopStatus } from '../../config/metricTargets.js'
 import SectionHeading from '../../shell/SectionHeading.jsx'
+import { CardState } from '../../shell/Skeleton.jsx'
 
 // Delivery and operations (laptop polish block C): the phone card's layout on desktop. Left: delivered % ring, where shipments ended up,
 // four tiles. Right: Speed and SLA for one flow at a time (Forward / RTO / Reverse). Same values as before and as the phone card.
@@ -93,7 +94,7 @@ export default function LogisticsOps({ fwd, rev, onOpenPage }) {
           <span className={`badge${matured ? '' : ' warn'}`} title={matured ? 'Shipments this recent are still on their way, so the section uses a window old enough to be complete.' : 'The live call for the matured window was not available, so the last cached window is shown. Its shipments are still on their way: no colours, no alerts.'}>{badge}</span>
           {onOpenPage && <div className="r"><button type="button" className="lk" onClick={() => onOpenPage('logistics')}>Open Logistics →</button></div>}
         </div>
-        {!logisticsData ? <div className="note">{failed ? 'Could not load logistics data. Try Refresh.' : 'Loading logistics…'}</div> : (
+        {!logisticsData ? <CardState loading={!failed} error={failed} retry={fwd.retry} shape="chart" height={220} label="Loading logistics" keepHeight={false} /> : (
           <div className="cols">
             <div>
               <div className="hero">
@@ -119,7 +120,7 @@ export default function LogisticsOps({ fwd, rev, onOpenPage }) {
               <div className="sph"><b>Speed and SLA<Info text={SPEED_NOTE} label="About Speed and SLA" /></b>
                 <Seg as="div" className="ct2-seg" label="Shipment flow" value={flow} onChange={setFlow} options={Object.entries(flows).map(([id, x]) => [id, x.tab])} />
               </div>
-              {flow === 'rvp' && !rev?.data && <div className="rvcap">{rev?.failed ? 'Reverse shipments could not be loaded.' : 'Loading reverse shipments…'}</div>}
+              {flow === 'rvp' && !rev?.data && <CardState loading={!rev?.failed} error={rev?.failed} retry={rev?.retry} shape="table" height={150} rows={3} label="Loading reverse shipments" keepHeight={false} />}
               {flow === 'rvp' && rev?.shown && <div className="rvcap">Reverse shipments · {fmtDateRangeHuman(rev.shown.start, rev.shown.end)}{rev.matured ? '' : ' · not matured'}</div>}
               <div className="chips" style={{ gridTemplateColumns: `repeat(${f.chips.length},minmax(0,1fr))` }}>{f.chips.map(([l, v]) => <div className="chip" key={l}><div className="k" title={l}>{l}</div><b>{days(v)}</b></div>)}</div>
               {f.sla.map(([l, p, x, y]) => <Sla key={l} label={l} p={p} x={x} y={y} />)}
