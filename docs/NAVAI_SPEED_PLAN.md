@@ -125,3 +125,224 @@ gcloud logging read "resource.type=cloud_run_revision AND resource.labels.servic
 | Dashboard | The workflow step (7171cb1a). No page or `api/*.js` change. |
 
 **Reminder: NavAI changes only by a manual `gcloud` deploy.** Merging this branch, or the workflow commit, to main does not redeploy the connector.
+
+---
+
+# Phase 2: the complex questions (plan only, nothing built)
+
+20 Dec 2026. Written from `C:\temp\navai-timing-complex.json` (live revision 00101-bel, 10 complex questions, p50 **34.4 s**, p90 **210.3 s**, wall-clock only) and from reading `server.js`, `lib/modelChoice.js`, `lib/numberCheck.js`, `lib/pnlTool.js`, the knowledge files, `api/pulse.js` and `src/ask/`. No BigQuery, no model call, no deploy was used to write this.
+
+**Build rule (CLAUDE.md, NavAI sync rule).** Phase 2 work starts from `origin/main` in a **new worktree** (no long-lived connector branch); Phase 1 (`navai/speed`) is rebased or cherry-picked into it only after Phase 1 is accepted. Cloud Run changes only by a manual `gcloud run deploy … --no-traffic --tag canary`, graded on the canary first, then traffic is moved by Suraj. Merging to main never redeploys NavAI.
+
+## P2.0 What the baseline can and cannot tell us
+
+The 00101 revision has no per-step timing: the file has `seconds` and the answer text only (`timing: null`). Turn counts and tool trails below are therefore **inferred** from (a) the answer text, (b) the code path, and (c) the Phase 1 baseline of live logs (`NAVAI_PERF_BASELINE.md`: model call 2–25 s, `pnl` p50 18 s / p90 29 s, `bq` endpoint p50 4.9 s / p90 25.8 s, BigQuery SQL p50 0.7 s / p90 1.8 s, first call about 39k prompt tokens). **Confirm step before building:** run the three worst questions once each on a timing canary (command 2a in section 5, `debugTiming: true`) and paste the `chat_timing` line; it takes about 6 minutes of wall-clock and one canary deploy.
+
+How the loop spends time today (`server.js`):
+- Every model turn re-sends about 39k prompt tokens (cached after the first call) and writes its output serially; each turn is **2–25 s**.
+- The first step is a forced tool call (`tool_choice: any`), so even a pure explanation question pays one tool round trip.
+- Tool calls inside a turn run **one after another** (`for (const block of response.content)` with `await`), not in parallel.
+- Up to 6 steps (12 for "plan" or analysis words), then one more "write the answer now" call if steps ran out.
+- After the answer: names check, format check, number check. A number check failure costs **one more Sonnet call and then one Opus call with a full uncached prefix** (about 20–60 s) before unverified lines are dropped.
+- Nothing is streamed: the browser shows three dots until the whole JSON arrives, through `api/pulse.js` (4 Supabase round trips first).
+
+## P2.1 FR-OPC-M1 to BLR for 40 days: 210.3 s, and the answer has no quantity
+
+**What the answer shows.** It ran the locked "planning avg daily sale" SQL and got a result it judged "inflated by multi-line order rows" (so it queried again), then pulled BLR daily sales (30 days), BLR and Pune stock from `inv_snapshot`, and a 6-month trend. It then stopped with: "the transfer quantity … I cannot compute here". Final text is the "Custom calculation, not from the dashboard" label.
+
+**Where the time went (inferred, to be confirmed by the canary trace):**
+
+| Part | Estimate | Why |
+|---|---|---|
+| Model turns | ~6 loop turns + 1 "steps used up" turn, about 12–20 s each = **80–120 s** | The question has no "plan" word, so Sonnet with 6 steps; the model wrote and re-wrote SQL (planning SQL, then daily rows, then snapshot, then trend), one sequential tool per turn. The "all tool steps used" closing text is visible in the answer. |
+| Tools | **15–35 s** | 4–6 BigQuery runs (the planning SQL scans 90 days of `aggregated_uniware_sales_report` with window searches, a few seconds each, plus retries) and the inventory snapshot. All sequential. |
+| Check rewrites | **40–90 s (likely)** | The answer holds figures the model derived itself (22.27, 579 over 26 days, 29.5, "4 spike days removed"). `numberCheck` rejects numbers that are not in a tool result, so it asks Sonnet to rewrite and then **Opus** (16k tokens, uncached prefix). This is the most likely reason the run reached 210 s. |
+
+**Root causes.**
+1. The question is deterministic arithmetic (`avg × (cover + lead + safety) − stock − on the way`, never below 0) but the model has to assemble it from 4–6 pieces.
+2. `numberCheck` forbids derived numbers, so the model **could not** multiply 22.27 × 50; it gave up and the user got no quantity. Speed and correctness have the same fix: the tool must return the final quantity.
+3. No "per-facility" planning avg exists as one call: the model improvised a BLR query, and used a 30-day spike-removed median where the playbook says "best window in the last 90 days, every window 7–30 days, longest within 10% of the best" and "if best > 2× recent run rate, show two quantities". The answer **does not follow the page/playbook definition**.
+4. Steps exhausted, then forced-final, then rewrites.
+
+**Fix: one locked tool `transfer_plan`** (section P2.5).
+
+## P2.2 "Why did D2C revenue drop last week vs the week before": 80.5 s
+
+**Where the time went (inferred):**
+
+| Part | Estimate | Why |
+|---|---|---|
+| Model turns | ~5–6 turns, **45–55 s** | Question needs: two weekly totals, orders/units, daily series, category by week, return rate, so the model asks for them one by one (the answer quotes `dailyArr`, a category table for both weeks, return % per week: at least four distinct reads). Writing the long answer (~900 tokens, 4 tables) is ~12–15 s alone. |
+| Tools | **20–30 s** | `dashboard_api` `bq` endpoint (the sales payload is 60–70 MB, p50 4.9 s, p90 25.8 s) likely once per week (two date ranges) because the connector's cache keeps max 4 entries and the ranges differ; run one after the other. |
+| Checks | 0–10 s | |
+
+**Quality problems visible in the answer (the reason a deterministic tool also matters):**
+- Weekday labels are off by one: 30 Nov 2026 is a **Monday**, 7 Dec a Monday, but the table says "30 Nov (Sun)" and "7 Dec (Sun)".
+- "ASP ₹1,517.81 vs ₹1,240.82" does not equal the answer's own revenue ÷ units (₹5.67 Cr ÷ 41,162 = ₹1,377; ₹10.17 Cr ÷ 88,818 = ₹1,145). The conclusion "price not a driver" is therefore unproven.
+- "End of November sale / Cyber Monday" is stated as fact with no data row behind it (no promo calendar tool).
+- No ad-spend or traffic delta, although D2C revenue is mostly spend-driven.
+
+**Fix: one locked tool `period_compare`** (section P2.6).
+
+## P2.3 Full D2C P&L for last month: 43.5 s
+
+| Part | Estimate | Why |
+|---|---|---|
+| `pnl` tool | **18–29 s** | p50 18 s / p90 29 s in the live logs: it loads the P&L cache files and runs the bundled page logic (`pnlHeadless.js`) on every call, with no result cache. |
+| Model turns | ~2–3 turns, **15–22 s** | The forced first call, then writing ~2,400 tokens (a 12-row summary table plus **two 10-row product tables with "raw" figures**). |
+| Checks | 0–4 s | |
+
+**Quality problems in the answer:**
+- It starts with "**Full Finger With Touch Screen Finger Sport Gloves, 4 SKUs**": the product matcher read the word "Full" as a product name and put a "Product match" block in front of a channel question. That block costs tokens and misleads the answer. (Stop-list for "full/overall/total" when the question is a P&L/channel question.)
+- "(raw 21365735)" strings clutter every product row.
+
+**Fix:** result cache plus a P&L slice in the snapshot plus a connector-rendered table (section P2.7).
+
+## P2.4 The other seven (same run)
+
+| Question (id) | s | Turns / tools (inferred) | Root cause | Proposed fix | After (p50 / worst) |
+|---|---|---|---|---|---|
+| MyFrido revenue vs previous period this month (8) | 35.8 | 3–4 turns; `bq` endpoint twice or once with `prevNetCalc` (~5–15 s), 5 tables of figures | Period comparison done by the model; answer mixes two net figures (12.49 vs 13.22) and says so | `period_compare` with sub-channel scope; one number per metric | 14 / 25 s |
+| Delhivery vs Bluedart delivery rate, last month (25) | 26.1 | 2–3 turns; `logistics-data-forward` file + page metrics; 600-token table answer | Last-month logistics has no snapshot copy (decision D2); model writes a big table | Last-month logistics file (D2) plus fast-lane table for "courier A vs B" | 4 / 12 s |
+| D2C vs Amazon CM1 and CM2, last month (62) | 27.4 | 2–3 turns; `pnl` (18 s) once or twice | `pnl` has no cache; model wording | P&L cache and slice in snapshot (P2.7) | 6 / 14 s |
+| Which D2C products have negative CM2, last month (64) | 28.5 | 2–3 turns; `pnl` | The tool returns CM1 per product only; the model says CM2 is "browser-computed" and answers a different question (negative CM1) | Add per-product CM2 (the page's revenue-share marketing allocation) to the `pnl` tool output | 8 / 16 s |
+| Why did RTO % change this month vs last (RTO, no id) | 34.4 | 3–4 turns; `logistics` for Nov and Dec, per-courier tables | Same as P2.2, logistics flavour | `period_compare` logistics scope: courier mix vs rate effect computed in code | 12 / 22 s |
+| Avg in-transit TAT and EDD breach, last month, worst courier (26) | 20.8 | 2 turns; logistics file | Last-month file (D2) and a long answer | Fast lane / last-month file | 3 / 10 s |
+| Why is Avg Sale of a SKU different from D2C DRR (70) | 27.5 | 2 turns: a forced tool call that is not needed, then 1,300 tokens of explanation | Concept question: forced first tool call plus a long, repeated answer | Concept route: no forced tool, one turn from knowledge, 5-line answer format (Phase A rule) | 7 / 12 s |
+
+## P2.5 Locked path 1: `transfer_plan` (allocation and transfer planning)
+
+**One deterministic tool, called once, returns the finished table.** Inputs: SKU or sub-category (resolved by `find_product`/`productMatch`), destination facility (default: all 3PL warehouses), cover days (default 40), optional lead/safety days, source facility (default Vadgaon_OPS, with Frido_Sudhawadi as second).
+
+What the tool does (all with the playbook section 6 definitions, in `lib/transferPlan.js`):
+1. **Stock** per facility, Regular + Live, from `public/inv-data-7d.json` (the Inventory Health file, same snapshot the page uses; freshness rule below). Facility named means the whole facility (existing rule).
+2. **Planning avg daily sale**, per destination facility, from **one** SQL: the existing locked planning SQL moved out of the markdown into `lib/planningAvg.js` and parameterised by facility. B2C only, aliases resolved, best window searched in the last 90 days (every 7–30-day window, spike days above 3× median removed, longest window within 10% of the best), at least 7 selling days else the 180-day fallback flagged. Also returns the recent run rate and `show_two_quantities`. Cached per instance for 1 hour keyed on (facility set, latest sales date), so repeated questions are free. Dry-run first; expected bytes equal to the current locked SQL (90-day, one table, one extra filter), **to be proven by a dry-run before build**.
+3. **Plan quantity** = `avg × (cover + lead + safety) − stock − on the way`, never below 0, rounded up to pack size when the SKU master has one; two quantities when the 2× rule fires; Pune availability and "Pune short by X → PO needed". Lead time 7 + safety 3 until measured, said in the answer; "stock on the way not included" kept (no data source exists).
+4. Multi-SKU mode: "top 10 to replenish per warehouse" (cover days = stock ÷ avg; needs refill if cover < lead + safety; rank by ₹ at risk), same code path.
+5. Result is one TSV table plus a one-line settings header. Every number the answer will quote (avg, window dates, units, quantity, stock, Pune stock) is already in the tool result, so `numberCheck` passes and the model never does arithmetic.
+
+**Routing.** A cheap parser in `lib/fastLane.js` style detects "how much / how many … send / transfer / replenish / plan … for N days" plus a SKU or sub-category, and runs the tool **in code with no first model turn**; then one Sonnet call, `tool_choice: none`, to word the answer from the table. Where the parser is unsure, the model still gets `transfer_plan` as an 11th tool and the system prompt says "use this for any transfer, replenishment or how-much-to-send question; do not write your own SQL for it".
+
+**Estimated time (FR-OPC-M1 → BLR, 40 days):**
+- Tool: snapshot read 0.1 s + planning SQL (cold) 2–4 s, 0 s when cached = **0.1–4 s**.
+- Model: one wording call, ~350 output tokens, cached 39k prefix = **5–7 s**. (If left as 2 model turns, add one turn: 9–13 s.)
+- First status line at ~1 s (section P2.9).
+- **p50 about 8 s (cold 11 s), worst about 20 s** (down from 210 s); the answer now contains the quantity.
+
+## P2.6 Locked path 2: `period_compare` (week-over-week "why", month vs month)
+
+**One tool, one call, returns a ranked driver table.** Inputs: scope (D2C / MyFrido / Mobility / Amazon / all channels / logistics), period A and period B. Periods come from the existing `lib/dateRange.js` resolver ("last week vs the week before", "this month vs last month = same days", "Dec vs Nov").
+
+Output blocks, each computed in code with the page formulas (`pageMetrics.js`, `logisticsMetrics.js`, the Sales processing in `utils.js`):
+1. Headline: revenue A, B, Δ ₹, Δ %, with the **gross/net basis stated** (it must say which, and net for the latest 15 days is flagged provisional, as on the Sales page).
+2. **Decomposition:** orders Δ × AOV effect and units Δ × ASP effect (volume effect, price/mix effect, shown as ₹ and share of the change), so "volume or price?" is computed, not guessed.
+3. **Ranked contributors:** channel / sub-channel, category, then top sub-categories and top 10 SKUs by ₹ Δ, with each one's share of the total change.
+4. **Daily series** for both periods with weekday computed in code, and a flag for days above 1.5× the period median ("event day candidates"). The tool never says "sale" or "Cyber Monday"; it says "day above 1.5× median". The model may add context only if a tool row supports it.
+5. Return, cancel, RTO %, exchange (page definitions) A vs B.
+6. Ad spend and ROAS A vs B (`ads-data.json`), spend share of the change.
+7. Logistics scope: RTO / delivery / FASR / NDR per courier, split into **mix effect** (shipment share shift) and **rate effect** (rate change within courier), so the RTO question is answered in one table.
+
+**Data sources, snapshot first:** ads from `ads-data.json`, logistics from the logistics files (current and last-month), P&L slice from the snapshot. Daily D2C by category and weekly sales: the Sales endpoint is a 60–70 MB payload (p90 25.8 s), so the tool should **not** use it. Options (decision D8): (a) the hourly snapshot job gets a compact `sales-daily` block (daily × channel × category, last 120 days, one BigQuery query in the existing job, dry-run bytes first); (b) the tool runs one grouped BigQuery query (est. 1.5–4 s, cached 1 h per range). Recommended: (a) for the last 120 days, (b) as the fallback for older periods.
+
+**Answer form.** One short template filled by the model from the tool table: a headline sentence, the decomposition (volume vs price), top 3 contributors, returns and ad spend one line each, "what the data cannot say" one line. Target ~450 tokens, not 900.
+
+**Estimated time (D2C last week vs week before):**
+- Tool (snapshot path) 0.2 s; (cold grouped query) 2–4 s.
+- Model: one wording call, ~450 output tokens = **7–9 s**.
+- **p50 about 10 s (cold 14 s), worst about 25 s** (down from 80.5 s).
+
+## P2.7 Full P&L: cache, snapshot slice and connector-rendered answer
+
+1. **Result cache for `pnl`** in `lib/pnlTool.js`: in-memory, key = (range, channels, COGS file version, caller's channel access), 1 h TTL, max 8 entries. A repeat or "D2C vs Amazon" after "D2C" is then instant. Safe: the inputs are the committed cache files.
+2. **Pre-warm** at instance start (and min-instances 1 from Phase A keeps it warm): last month and MTD for D2C, Amazon, Overall. Cost: one cold 18 s computation at startup, off the user path.
+3. **Snapshot slice:** `scripts/build-navai-snapshot.mjs` adds P&L summary rows (gross, returns, net, COGS, GM, SnD, CM1, marketing, CM2, ROAS, orders, units) per channel for last month and MTD, computed with the same headless P&L code the `pnl` tool uses; the fast lane then answers "full D2C P&L last month" and "D2C vs Amazon CM1/CM2" with **0 model calls** (the answer is rendered by code, as the existing fast lane does).
+4. **Product tables:** rendered by code from the tool result (top 10 / bottom 10 by CM1, plus per-product **CM2** using the page's allocation, fixing question 64), without the "(raw …)" strings, and **not written by the model**. The model sees only a short stub and is skipped when the question is a plain P&L request.
+5. **Product-match guard:** do not run the product matcher on words like "full", "overall", "total" when the question contains a channel/P&L term (fixes the "Full Finger…" header).
+
+**Estimated time (full D2C P&L, last month):** snapshot hit **1–3 s** (0 model calls); cache hit with model wording 6–9 s; fully cold (new instance, not pre-warmed) 22–30 s. **p50 about 3 s, worst about 25 s** (down from 43.5 s).
+
+## P2.8 Cross-cutting engine changes (apply to every question)
+
+| Change | What | Saves | Risk and rule |
+|---|---|---|---|
+| **Parallel tool calls** | In the loop, run all `tool_use` blocks of one turn with `Promise.all`; keep result order; apply shared state (`reuse`, `toolTexts`, `seenSkus`, `denials`) after all finish, in block order. Tell the model in the system prompt: "when you need several independent reads, request them in the same turn". | 1–3 turns on multi-read questions (about 10–25 s); tool time becomes max, not sum | Concurrency ceiling `QUERY_CONCURRENCY=12` stays (do not raise). Denial cap counted after the batch. |
+| **Turn cap and time budget** | Normal 4 loop steps (was 6), analysis/plan 8 (was 12); **soft budget 60 s, hard 90 s of wall-clock per question**. At the soft budget no new tools: go to the final turn (`tool_choice: none`) with "write from what you have, say what is missing". At the hard budget return the best partial: the last tool table (existing `lastTsv` path) plus a one-line "answer is partial: <what is missing>". | Removes the 210 s tail: worst case about 90 s plus one answer call | A partial answer must say so. Both numbers are env-configurable (`NAVAI_STEPS`, `NAVAI_BUDGET_S`) and tuned on the canary. |
+| **Opus retry only inside the budget** | The check rewrite with Opus runs only if less than 40 s of budget has been used, otherwise unverified lines are dropped (existing path) and the answer is labelled "some figures could not be verified". | 20–60 s on the worst answers | Fewer retries means more dropped lines until locked tools cover the common questions; track `answer_numbers_replaced`. |
+| **No forced tool for concept questions** | If the question matches "why is X different from Y", "what does … mean", "how is … calculated" and no data terms, first step is `tool_choice: auto`, knowledge only. | 5–15 s on those | The existing topic regex decides; wrong guess costs one extra turn. |
+| **Snapshot first, freshness rule** | A tool or fast lane reads `navai-snapshot.json`/the static files first. Serve only if: `builtAt` within 6 h for MTD or "this week" periods; closed periods whose end is at least 1 day before `builtAt` for sales/P&L; **logistics closed months are never served from a month-end copy** (they keep moving for weeks; Phase 1 finding) except from the daily last-month file (D2). Otherwise go live. Every answer states the snapshot time. | Replaces most 5–25 s live reads | Wrong-staleness risk is covered by the rule plus the existing "snapshot older than 6 h is not served for MTD" test. |
+| **Shorter answers** | The Phase A answer-format rule (`NAVAI_ANSWER_FORMAT.md` §2): one headline, at most one table, no repeated tables. | 4–10 s per answer | – |
+| **Prompt trim for locked paths** | When a locked tool is routed to, send only its knowledge section (not all topic sections). | 1–3 s first-call latency | Keep "load_knowledge" for fall-back. |
+
+## P2.9 Streaming and status lines (progress in under 3 s)
+
+**Goal:** the user sees a first status line within about 1 s (3 s at the outside) and a live step list; the answer text can still arrive whole at the end, because the check steps may rewrite or drop lines after the model has written them. Token-by-token streaming of the draft is deliberately not done: it would show numbers that the number check might later remove.
+
+**Wire format:** NDJSON (one JSON object per line), content type `application/x-ndjson`, over the same `POST`. Chosen over SSE because it needs no `EventSource` (which cannot POST) and parses with a plain `fetch` reader.
+
+| Event | Fields | When |
+|---|---|---|
+| `status` | `{type:"status", id, text, state:"start"|"done", ms?}` | `Checking your access` (Vercel side), `Understanding the question`, one per tool start/finish with a plain label (`Reading Inventory Health snapshot`, `Running the planning-average query`, `Computing the P&L for 1–30 Nov`), `Checking the numbers`, `Writing the answer` |
+| `heartbeat` | `{type:"ping"}` | every 10 s, so proxies and the phone do not drop the connection |
+| `answer` | the existing JSON (`text`, `tableKeys`, `files`, `model`, `sql`, `monthlySpend`) | once, last |
+| `error` | `{type:"error", status, error}` | the same text the UI uses now per HTTP status |
+
+**Changes by layer:**
+- **Connector** `server.js` `/chat`: when the request has `stream:true` (and `NAVAI_STREAM=1`), `res.writeHead(200, {'Content-Type':'application/x-ndjson','Cache-Control':'no-store','X-Accel-Buffering':'no'})`, write the first status before the loop, and call `emit(...)` from the loop at tool start/finish (the timing helper `T.tool(...)` already knows name, key and ms, so labels hang off the same call site). The non-stream path stays byte-for-byte as today. Cloud Run supports chunked responses and the 300 s timeout stays.
+- **Vercel** `api/pulse.js`: auth and permissions stay first (they must still return real HTTP 401/403). Then pass `stream:true` upstream and pipe `upstream.body` to `res` (set the same headers, `res.write` per chunk, flush); write `status: Checking your access` once auth is done (about 0.3–0.6 s after the click). If the upstream is not NDJSON (old connector), fall back to `res.json(data)`.
+- **Browser** `src/ask/mockData.js` `sendMessage(messages, token, onStatus)`: `fetch` then `res.body.getReader()`, split on `\n`, call `onStatus` for `status` events, resolve with the `answer` event; keeps the existing JSON path if `Content-Type` is `application/json`. `src/ask/ChatThread.jsx`: `ThinkingDots` becomes `ThinkingSteps` (the current step in strong text with a spinner, finished steps with a tick and seconds). The same component serves phone (`PulseMobile.jsx`). The user can also see "still working, 40 s" via the heartbeat timer.
+- **Fast lane:** emits `status` then `answer` immediately (0 model calls), so those answers also feel instant.
+
+**First-status latency budget:** click, Vercel cold or warm 0.1–0.4 s, four Supabase checks 0.2–0.6 s, first status written, so **about 0.5–1 s** (worst about 2 s on a cold Vercel function). The connector's first status follows within 0.1 s of being called (cold Cloud Run start 12 s is hidden behind the "Checking access" and "Starting up" lines; min-instances 1 from Phase A removes it).
+
+**Rollout:** flag `NAVAI_STREAM` (connector) and `stream:true` sent only by a UI build that knows the format; old UI and old connector keep working together in either order.
+
+## P2.10 Estimated time per question after Phase 2
+
+Estimates are tool budget plus model turns, not measurements. Model turn = 5–9 s for a short wording call (cached 39k prefix, 300–500 output tokens), 12–15 s for a long one.
+
+| Question | Now | After (p50 / worst) | Reasoning |
+|---|---|---|---|
+| FR-OPC-M1 to BLR, 40 days | 210 s | **8 s / 20 s** | tool 0.1–4 s, one wording call 5–7 s, no check rewrites (numbers come from the tool); worst = cold SQL + cold instance |
+| D2C last week vs week before, "why" | 80.5 s | **10 s / 25 s** | tool 0.2 s from snapshot (2–4 s cold query), one wording call 7–9 s |
+| Full D2C P&L, last month | 43.5 s | **3 s / 25 s** | snapshot hit, code-rendered, 0 model calls; worst = cold instance, no pre-warm |
+| MyFrido vs previous period | 35.8 s | 14 s / 25 s | `period_compare` + wording |
+| RTO % change this month vs last | 34.4 s | 12 s / 22 s | `period_compare` logistics scope, mix vs rate effect in code |
+| D2C vs Amazon CM1 / CM2 | 27.4 s | 6 s / 14 s | P&L slice from snapshot, short wording |
+| Negative CM2 products | 28.5 s | 8 s / 16 s | per-product CM2 in the tool, table in code |
+| Delhivery vs Bluedart | 26.1 s | 4 s / 12 s | last-month logistics file + fast lane |
+| In-transit TAT / worst courier | 20.8 s | 3 s / 10 s | same |
+| Avg Sale vs D2C DRR (concept) | 27.5 s | 7 s / 12 s | no forced tool, one short turn |
+| **Complex set** | **p50 34.4 s, p90 210.3 s** | **p50 about 9 s, p90 about 25 s** (target, to be measured) | |
+
+Perceived time is better than these numbers: with status lines the user sees progress at about 1 s on every question.
+
+## P2.11 Risks and how to keep locked paths in sync with the pages
+
+| Risk | Control |
+|---|---|
+| Locked tool drifts from the page or playbook definition (planning avg, return %, P&L allocation) | The tool imports the **same copies** the connector already keeps (`pageMetrics.js`, `logisticsMetrics.js`, `pnlHeadless.js`) and the planning SQL moves to `lib/planningAvg.js` with the markdown section **generated or checked against it** (`scripts/test-knowledge-sync.mjs` fails if the SQL in `knowledge/CLAUDE.md` differs from the lib). |
+| Numbers differ from what the model produced before | **Parity tests offline:** `test-transfer-plan.mjs` (20 hand-checked SKU × facility cases, including a spike-day SKU, a <7-selling-days SKU and a `show_two_quantities` SKU), `test-period-compare.mjs` (decomposition adds back to the headline Δ exactly; weekday labels; the two weeks of the 80 s question reproduced from the snapshot), `test-pnl-render.mjs` (rendered table equals the `pnl` tool and the P&L page's cache numbers). All offline, no BigQuery. |
+| Routing parser sends a question to the wrong tool | Strict parser, declines when unsure (as in Phase 1: unknown wording goes to the agent, never guessed); the 11th/12th tool stays available to the model as the fallback. Add 30 rows to `docs/pulse_test_set.csv` for transfer and "why" questions and grade on the canary. |
+| Shorter turn cap hurts a hard question | Tune on the canary with `chat_timing`; `max_steps_reached` and "partial answer" counters are logged; the caps are env settings, so rollback is a config change. |
+| Snapshot staleness | Freshness rule in P2.8, snapshot time shown in each answer. |
+| Streaming breaks a client | Flag on both sides; JSON fallback; heartbeat; the phone view tested at DPR 1.5 / 1280×720 like other pages. |
+| Cost | Fewer model turns and no Opus retry lower the spend; the planning SQL stays one query per hour per facility set. New BigQuery work: the planning SQL per facility (dry-run first), and optionally the `sales-daily` block in the hourly job (dry-run first, decision D8). |
+
+## P2.12 Build order, decisions and what happens next
+
+Order (each step canary-graded alone; none changes live until Suraj moves traffic):
+1. **Confirm with one traced canary run** of the three worst questions (section P2.0).
+2. Parallel tool calls + turn cap + time budget + concept route (engine only, no new tools).
+3. Streaming status lines (connector, `api/pulse.js`, `src/ask`), behind flags.
+4. `pnl` cache + pre-warm + product-match guard + per-product CM2, then the snapshot P&L slice and code-rendered P&L.
+5. `transfer_plan`.
+6. `period_compare` (sales and logistics scopes).
+
+Decisions for Suraj:
+- **D7.** Approve the build order above, and that Phase 2 goes in a new worktree from `origin/main` after Phase 1 is accepted.
+- **D8.** `sales-daily` block in the hourly snapshot job (adds one BigQuery query per hour; dry-run bytes first) or the live grouped query only.
+- **D9.** Time budget: soft 60 s, hard 90 s, and 4 normal steps. Say if you prefer a different cap.
+- **D10.** Planning avg per **destination facility** (what the page-level logic implies) rather than company-wide: confirm, since the answer's company-wide 6-month trend line would then be shown only as context.
+- **D11.** "Stock on the way": still not included (no data source). If an in-transit feed exists (transfer orders), the tool can subtract it.
+
+**NavAI sync list for Phase 2** (CLAUDE.md rule): `ENDPOINT_MAP.md` (new tools and the snapshot P&L/sales blocks), `PULSE_PLAYBOOK.md` section 6 wording (tool replaces the SQL walk-through, same definitions) and `PULSE_METRICS.md` rows 33–34, mirrors in `docs/`, `lib/` copies (new `transferPlan.js`, `planningAvg.js`, `periodCompare.js`), `repo-scope.json`, `docs/pulse_test_set.csv` (new rows). **Reminder: NavAI needs a canary redeploy by manual `gcloud run deploy … --no-traffic --tag canary`; merging to main changes nothing on Cloud Run.**
