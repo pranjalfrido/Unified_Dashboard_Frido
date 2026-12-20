@@ -10,7 +10,7 @@
 | 3 Cost sheet / COGS env | agent A | pending | |
 | 4 Remove est. pills | agent A | pending | |
 | 7 Focus ring keyboard-only | agent A | pending | |
-| 5 Skeletons everywhere + speed | agent B | pending | |
+| 5 Skeletons everywhere + speed | agent B | in progress (kit 3b866484; pages d4b9f132, f60ec514; see ROUND5_part_B.md) | 3b866484 |
 | 6 Partial current day | agent C | pending | |
 | Final checks + push | lead | pending | |
 
