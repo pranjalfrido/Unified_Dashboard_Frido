@@ -7,24 +7,8 @@
 //   useStillLoading(active)                          true once a card has been loading for 8 s
 //
 // Desktop only: callers gate on isDesktopNL() (or live in desktop-only components). Phone / tablet keep their own loaders.
-import { useEffect, useState } from 'react'
 import { ensureSkeletonCss } from './skeletonCss.js'
-
-export const STILL_LOADING_MS = 8000
-export const STILL_LOADING_TEXT = 'Still loading. Large range'
-export const ERROR_TEXT = "Couldn't load this card"
-// Default heights per shape. A card keeps this height after its data arrives (min-height), so the page never jumps.
-export const SK_HEIGHT = { tiles: 96, chart: 260, table: 262 }
-
-export function useStillLoading(active, ms = STILL_LOADING_MS) {
-  const [still, setStill] = useState(false)
-  useEffect(() => {
-    if (!active) { setStill(false); return undefined }   // eslint-disable-line react-hooks/set-state-in-effect
-    const t = setTimeout(() => setStill(true), ms)
-    return () => clearTimeout(t)
-  }, [active, ms])
-  return active && still
-}
+import { useStillLoading, STILL_LOADING_TEXT, ERROR_TEXT, SK_HEIGHT } from './skeletonKit.js'
 
 const Bar = ({ w = '100%', h = 12, style }) => <span className="nsk-b" style={{ width: w, height: h, ...style }} />
 

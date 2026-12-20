@@ -2,6 +2,7 @@
 // (one /api/customer call or the prebuilt customer-data.json); nothing here fetches. Everything shown is computed in the browser.
 import { useEffect, useMemo, useState } from 'react'
 import { XU_CSS } from './intelCss.js'
+import { SkeletonStack, CardError, ReloadVeil } from '../../shell/Skeleton.jsx'
 import { Pills, ExportMenu } from './intelKit.jsx'
 import { Overview, Acquisition, Retention } from './IntelTabsA.jsx'
 import { Behaviour, Segments, Spend } from './IntelTabsB.jsx'
@@ -25,7 +26,7 @@ function download(name, text) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export default function CustomerIntelV2({ data, range, loading, error, filters, tab, setTab }) {
+export default function CustomerIntelV2({ data, range, loading, error, onRetry, filters, tab, setTab }) {
   const start = range?.start || filters?.start, end = range?.end || filters?.end
   const [slowFor, setSlowFor] = useState(null)
   const loadKey = loading ? `${start}|${end}` : null
@@ -71,13 +72,14 @@ export default function CustomerIntelV2({ data, range, loading, error, filters, 
 
   const id = INTEL_TABS.some(t => t[0] === tab) ? tab : 'overview'
   let body
-  if (error && !data) body = <div className="xu-state bad" role="alert">Could not load customer data: {error}</div>
-  else if (!data) body = <div className="xu-state" role="status">{loading ? (slow ? 'This range is not prebuilt, loading it from the live route. This can take up to a minute.' : 'Loading customer data…') : 'No data. Select a date range.'}</div>
+  if (error && !data) body = <SkeletonStack error={error} retry={onRetry} />
+  else if (!data) body = loading ? <SkeletonStack label="Loading customer data" note={slow ? 'This range is not prebuilt, loading it from the live route. This can take up to a minute.' : null} /> : <div className="xu-state" role="status">No data. Select a date range.</div>
   else {
     body = (
-      <div className="xu-wrap" style={{ opacity: loading ? 0.55 : 1, transition: "opacity .15s" }} aria-busy={loading}>
-        {loading && <div className="xu-state" role="status" style={{ marginBottom: 12 }}>{slow ? 'This range is not prebuilt, loading it from the live route. This can take up to a minute.' : 'Updating…'}</div>}
-        {error && <div className="xu-state bad" role="alert" style={{ marginBottom: 12 }}>Could not refresh: {error}. Showing the last loaded range.</div>}
+      <div className="xu-wrap" style={{ position: 'relative', opacity: loading ? 0.55 : 1, transition: "opacity .15s" }} aria-busy={loading}>
+        {loading && <ReloadVeil label="Loading customer data" />}
+        {loading && slow && <div className="xu-state" role="status" style={{ marginBottom: 12 }}>This range is not prebuilt, loading it from the live route. This can take up to a minute.</div>}
+        {error && !loading && <div style={{ marginBottom: 12 }}><CardError retry={onRetry} height={100} detail={error} /></div>}
         {id === 'overview' && <Overview ctx={ctx} go={setTab} />}
         {id === 'trends' && <Acquisition ctx={ctx} />}
         {id === 'cohort' && <Retention ctx={ctx} />}

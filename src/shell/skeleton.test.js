@@ -4,7 +4,8 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'
-import { Skeleton, CardState, CardError, PageSkeleton, SK_HEIGHT, STILL_LOADING_MS, STILL_LOADING_TEXT } from './Skeleton.jsx'
+import { Skeleton, CardState, CardError, PageSkeleton } from './Skeleton.jsx'
+import { SK_HEIGHT, STILL_LOADING_MS, STILL_LOADING_TEXT } from './skeletonKit.js'
 import { SKELETON_CSS } from './skeletonCss.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true

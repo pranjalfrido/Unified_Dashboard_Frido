@@ -26,6 +26,7 @@ import { ChartTooltip, KPICard, AlertCard, DataTable, Card, Badge, Dropdown, Sma
 import InventoryPage from './InventoryPage.jsx'
 import { IC } from './inventory/theme.jsx'
 import LoadingOverlay, { LoadingScreen, BrandMark } from './LoadingOverlay.jsx'
+import { PageSkeleton, CardError, Skeleton as NlSkeleton } from './shell/Skeleton.jsx'
 import { THEMES, applyTheme, readStoredTheme, storeTheme, invalidateTokenCache } from './theme.js'
 import { usePresenceHeartbeat, useLiveCount } from './presence.js'
 import { LivePill, LiveSheet } from './responsive/LiveUsers.jsx'
@@ -5675,6 +5676,7 @@ function IndiaChoropleth({ stateMap, totalRev, cityRows = [], mobile = false, de
     const rect = containerRef.current?.getBoundingClientRect()
     if (rect) setMousePos({ x: e.clientX - rect.left, y: e.clientY - rect.top })
   }
+  if (!geoData && isDesktopNL()) return <NlSkeleton shape="chart" height={260} label="Loading map" />
   if (!geoData) return <div style={{ width: '100%', aspectRatio: '1', display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.t3, fontSize: 11 }}>Loading map…</div>
   return (
     <div ref={containerRef} style={{ position: 'relative', width: '100%' }} onMouseMove={onMove}>
@@ -8053,7 +8055,7 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
                     {ALL_COLUMNS.map(c => <Fragment key={c.id}>{c.row(r)}</Fragment>)}
                   </tr>
                   {isScDateExpanded && (dateMapLoading
-                    ? <tr><td colSpan={ALL_COLUMNS.length + 2} style={{ padding: '10px 16px', fontSize: 11, color: C.t3, borderBottom: `1px solid ${C.border}` }}>Loading date data…</td></tr>
+                    ? <tr><td colSpan={ALL_COLUMNS.length + 2} style={{ padding: '10px 16px', fontSize: 11, color: C.t3, borderBottom: `1px solid ${C.border}` }}>{isDesktopNL() ? <NlSkeleton shape="table" rows={2} height={110} label="Loading date data" /> : 'Loading date data…'}</td></tr>
                     : renderDateRows(getScDateRows(r.cat, r.sc), true))}
                   {isOpen && skus.map(sk => (
                     <tr key={sk.sku} style={{ background: C.bg, cursor: 'default', transition: 'box-shadow .12s, background .12s' }}
@@ -17949,7 +17951,8 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
   const custMobile = bpCust.width < 1024
   const custPhoneHeader = bpCust.width <= 768 || bpCust.isPhoneLandscape
 
-  const custFetchKey = `${filters?.start}|${filters?.end}|${refreshTick}`
+  const [custRetryN, setCustRetryN] = useState(0)   // Try again on the failed card
+  const custFetchKey = `${filters?.start}|${filters?.end}|${refreshTick}|${custRetryN}`
   const prevCustFetchKey = useRef(null)
   useEffect(() => {
     if (!filters?.start || !filters?.end) return
@@ -17988,8 +17991,8 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
   )
 
   if (v2 && !custMobile) return (
-    <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: '#76807b', fontSize: 13 }}>Loading customer data…</div>}>
-      <CustomerIntelV2 data={custData} range={custRange} loading={loading} error={custError} filters={filters} tab={activeTab} setTab={setActiveTab} />
+    <Suspense fallback={isDesktopNL() ? <PageSkeleton label="Loading customer data" /> : <div style={{ padding: 40, textAlign: 'center', color: '#76807b', fontSize: 13 }}>Loading customer data…</div>}>
+      <CustomerIntelV2 data={custData} range={custRange} loading={loading} error={custError} onRetry={() => setCustRetryN(n => n + 1)} filters={filters} tab={activeTab} setTab={setActiveTab} />
     </Suspense>
   )
 
@@ -22342,7 +22345,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         )}
         {page === 'overview' && <OverviewFilterStrip filters={filters} setFilters={setFilters} />}
         <LoadingOverlay loading={(loading || fetchPending) && page !== 'inventory' && page !== 'logistics' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'customer' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'ask' && page !== 'scheduled-emails' && page !== 'notifications'} />
-        {error && (
+        {error && newShell && data && <div style={{ margin: '12px var(--gut, 16px) 0' }}><CardError retry={() => fetchData(filters.start, filters.end, {}, false, true)} detail={error} /></div>}
+        {error && !newShell && (
           <div style={{ margin: '12px 16px 0', padding: '10px 13px', borderRadius: 9, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
             <span>⚠ {error}</span>
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
@@ -22372,6 +22376,10 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
             </div>
           )}
           {/* Detail-group status for this page's <DetailGate> sections (staged /api/bq loading). */}
+          {/* New layout: while the page's one payload is on its way every card shows its own skeleton (never a blank page); a failed load is one card with Try again. */}
+          {newShell && !data && ['overview', 'sales', 'pnl', 'ads'].includes(page) && !(page === 'pnl' && pnlActiveTab === 'product-cost') && !(page === 'ads' && adsCache) && (loading || fetchPending || error) && (
+            <PageSkeleton error={error && !loading && !fetchPending ? error : null} retry={() => fetchData(filters.start, filters.end, {}, false, true)} label={`Loading ${page}`} />
+          )}
           <DetailPhaseContext.Provider value={detailCtx}>
           {page === 'overview' && data && (!allowedTabs || allowedTabs.includes('overview')) && (
             <div className="page-scroll">
@@ -22409,7 +22417,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'courier-allocation' && hasCostAccess(allowedTabs) && (
             newShell ? (
               <div className="ca-scroll" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                <Suspense fallback={<div style={{ padding: 48, textAlign: 'center', color: '#76807b', fontSize: 13 }}>Loading courier allocation…</div>}>
+                <Suspense fallback={<PageSkeleton label="Loading courier allocation" />}>
                   <CourierAllocDesktop onStatus={(t, w) => { setCaStatus(t); setCaWarn(!!w) }} />
                 </Suspense>
               </div>
