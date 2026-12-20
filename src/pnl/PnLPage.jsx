@@ -17,6 +17,7 @@ import { prevRange } from '../overview/usePrevPeriod.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import { fmtDateRange } from '../responsive/format.js'
 import { buildFinancialRows } from './financialRows.js'
+import { withD2cChannelNet, d2cOverallRows, netOfRows, sub1Scale } from './d2cNetPnl.js'
 import UndoToast from '../responsive/UndoToast.jsx'
 import { toolPhoneCss } from './toolPhoneCss.js'
 import { setPnlTool, usePnlTool, clearPnlToast } from './pnlToolStore.js'
@@ -208,7 +209,9 @@ function loadPnlPrev(loadPeriod, key, start, end) {
 const PREV_SS = 'pnl.prev3.' // v3: + the % lines and cover bases the new desktop layout compares
 const readPrevSummary = sig => { try { const v = sessionStorage.getItem(PREV_SS + sig); return v ? JSON.parse(v) : null } catch { return null } }
 const writePrevSummary = (sig, v) => { try { sessionStorage.setItem(PREV_SS + sig, JSON.stringify(v)) } catch { /* quota / private mode */ } }
-export default function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, amzChannelView: amzChannelViewProp, setAmzChannelView: setAmzChannelViewProp, offlineSub: offlineSubProp, setOfflineSub: setOfflineSubProp, d2cSubCh: d2cSubChProp, setD2cSubCh: setD2cSubChProp, allowedTabs, loadPeriod, summaryOnly = false, onSummary, withMargins = false, withChannelBE = false, onChannelBE, desktopV2 = false, filtersSlot = null }) {
+export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, amzChannelView: amzChannelViewProp, setAmzChannelView: setAmzChannelViewProp, offlineSub: offlineSubProp, setOfflineSub: setOfflineSubProp, d2cSubCh: d2cSubChProp, setD2cSubCh: setD2cSubChProp, allowedTabs, loadPeriod, summaryOnly = false, onSummary, withMargins = false, withChannelBE = false, onChannelBE, desktopV2 = false, filtersSlot = null }) {
+  // D2C net on the option-C basis (Sales' number): a payload built before the change is corrected here, a rebuilt one passes through unchanged
+  const data = useMemo(() => withD2cChannelNet(dataIn), [dataIn])
   const PNL_KEY_MAP = { 'all': 'pnl:all', 'shopify': 'pnl:shopify', 'ebo': 'pnl:ebo', 'amazon': 'pnl:amazon', 'flipkart': 'pnl:flipkart', 'blinkit': 'pnl:blinkit', 'cred': 'pnl:cred', 'firstcry': 'pnl:firstcry', 'instamart': 'pnl:instamart', 'zepto': 'pnl:zepto', 'myntra': 'pnl:myntra', 'international': 'pnl:international', 'offline': 'pnl:offline' }
   const allowedPnlTabs = PNL_TABS.filter(t => !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[t.id]))
   const [activeTabLocal, setActiveTabLocal] = useState('all')
@@ -1018,22 +1021,23 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
     // 'MyFrido' reconciles to subChannelMap.MyFrido.netCalc.netRev (added alongside bySubChannel
     // in api/bq.js). Mobility is excluded — it already has its own exact manager-defined whitelist
     // override, which must stay unscaled.
+    // D2C net = MyFrido net + Mobility net (option C, docs/responsive/PNL_D2C_NET_OPTION_C.md), the SAME numbers as Sales: the shared helper
+    // api/_d2cNet.js via src/pnl/d2cNetPnl.js. Overall D2C: MyFrido rows at the MyFrido scale + Mobility rows at the manager whitelist net
+    // (per Category::SubCategory), so the products add up to the channel net. MyFrido: scale targets the helper's MyFrido net. Mobility: unscaled
+    // (its whitelist override is applied on the aggregate below). A payload without sub-channel data keeps the former reconciliation.
+    const d2cC = d2cSubCh === 'all' && sh.skuMap && data.subChannelMap?.MyFrido && data.subChannelMap?.Mobility ? d2cOverallRows(sh, shSubCatData, data.subChannelMap) : null
     const shNetScale = (() => {
       if (d2cSubCh === 'Mobility') return 1
+      if (d2cC) return d2cC.netScale
+      if (d2cSubCh === 'MyFrido' && data.subChannelMap?.MyFrido) return sub1Scale(sh, shSubCatData, 'myfrido', data.subChannelMap)
       const rawNet = netOf(shSubCatData).net
-      // Target is now the SAME resolved engine Sales tab uses (sh.resolvedDailySKU, confirmed
-      // 2026-10-22) — NOT sh.netCalc.netRev, which is still computed from raw/live Order_Status
-      // revenue (shNetCalc in api/bq.js) and pre-dates the rolling-30-day resolution engine. Using
-      // the stale target here reconciled PnL's already-resolved row-level net back toward an
-      // unresolved figure, producing a real mismatch vs the Sales tab ("the net revenue differs").
-      // Replicates Sales tab's exact whole-range-GST-ratio formula (App.jsx: resolvedNetRev) rather
-      // than netOf()'s row-level-GST-ratio formula, which is what this scale factor reconciles.
       const { gross: resolvedGross, totalReturnRev: resolvedReturnRev } = shopifyNetScaleSums(sh, subChKeyForSubCat || 'notIntl')
       const excRevTarget = netOf(shSubCatData).excRev
       const gstRatio = resolvedGross > 0 ? 1 - (excRevTarget / resolvedGross) : 0
       const target = (resolvedGross - resolvedReturnRev) * (1 - gstRatio)
       return (target != null && rawNet > 0) ? target / rawNet : 1
     })()
+    const shOverallMobMap = d2cC ? d2cC.override : {}
     const shSkuData = {}
     const subChKey = d2cSubCh === 'MyFrido' ? 'myfrido' : d2cSubCh === 'Mobility' ? 'mobility' : null
     Object.entries(sh.skuMap || {}).forEach(([cat, scMap]) => {
@@ -1301,7 +1305,8 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
       rows.forEach(x => {
         if (!byDate[x.date]) byDate[x.date] = { date: x.date, gross: 0, excRev: 0, net: 0, totalReturnRev: 0, snd: 0, sndNetCovered: 0, anySnd: false, cogs: 0, netCovered: 0, anyCosted: false, cm1NetCovered: 0, cm2NetCovered: 0 }
         const d = byDate[x.date]
-        const r = netRevenueOf(x, undefined, {}, undefined, shNetScale)
+        // Overall D2C: the whitelist net has no per-day split, so Mobility days stay on the formula (as on the Mobility tab); MyFrido days use the MyFrido scale
+        const r = netRevenueOf(x, undefined, {}, undefined, d2cC && x.subChannel === 'mobility' ? 1 : shNetScale)
         d.gross += r.gross
         d.excRev += r.excRev
         d.net += r.net
@@ -1593,7 +1598,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
       shopify: (() => {
         // shNetScale (computed above, right after shSubCatData, so shDailyPnL can use it too) — see
         // that computation's comment for the full reconciliation rationale.
-        const n = netOf(shSubCatData, shNetScale)
+        const n = d2cC ? netOfRows(shSubCatData, shNetScale, shOverallMobMap) : netOf(shSubCatData, shNetScale)
         // For Mobility sub-channel, override net revenue with manager-defined filter
         // (paid/pending/partially_paid × Delivered/Dispatched/Exchange/Blank, SellingPrice_Exc_GST)
         // computed server-side as mobilityNetCalc and stored in subChannelMap.Mobility.netRev —
@@ -1668,7 +1673,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
         // MyFrido/Mobility split available) — scaled by the same subChRatio used for `daily`
         // above so a filtered sub-channel's hero delta isn't compared against the unfiltered
         // whole-channel prior-period number.
-        return { subCatData: shSubCatData, skuData: shSkuData, daily, dailyPnL: shDailyPnL, ...n, netScale: shNetScale, mobilityNetBySubCat: reconciledMobilityNetBySubCat, orders: d2cSubCh === 'all' ? (sh.totals?.orders || 0) : (data.subChannelMap?.[d2cSubCh]?.orders || 0), prevGross: (sh.prevRev || 0) * subChRatio, prevExcRev: (sh.prevExcRev || 0) * subChRatio, prevOrders: d2cSubCh === 'all' ? (sh.prevOrders || 0) : Math.round((sh.prevOrders || 0) * subChRatio) }
+        return { subCatData: shSubCatData, skuData: shSkuData, daily, dailyPnL: shDailyPnL, ...n, netScale: shNetScale, mobilityNetBySubCat: d2cC ? shOverallMobMap : reconciledMobilityNetBySubCat, orders: d2cSubCh === 'all' ? (sh.totals?.orders || 0) : (data.subChannelMap?.[d2cSubCh]?.orders || 0), prevGross: (sh.prevRev || 0) * subChRatio, prevExcRev: (sh.prevExcRev || 0) * subChRatio, prevOrders: d2cSubCh === 'all' ? (sh.prevOrders || 0) : Math.round((sh.prevOrders || 0) * subChRatio) }
       })(),
       ebo: (() => {
         // net/returnRev now derived from eboSubCatData (resolved-engine-correct via ebo.skuMap/
@@ -2002,7 +2007,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
   // to 'Others'), silently excluding that whitelist value from every per-row consumer (this KPI
   // card, the Financial Table) while the whole-range KPI net total included it — a real, visible
   // gap between the two for the exact same date range. See channelData's shopify branch above.
-  const activeMobilityNetBySubCat = activeTab === 'shopify' && d2cSubCh === 'Mobility' ? (activeData?.mobilityNetBySubCat || {}) : {}
+  const activeMobilityNetBySubCat = activeTab === 'shopify' && (d2cSubCh === 'Mobility' || d2cSubCh === 'all') ? (activeData?.mobilityNetBySubCat || {}) : {}
   // netScale reconciles PnL's row-level Net Revenue to the Sales tab's whole-range figure (see
   // the `shopify` block's netScale comment in channelData above) — only ever non-1 for D2C
   // Overall/MyFrido. Threaded into kpiSummary's own netRevenueOf() calls below so COGS%/GM%/
@@ -2035,10 +2040,10 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
     }
     return PNL_TABS.filter(t => t.id !== 'all' && channelData[t.id]).map(t => {
       const cd = channelData[t.id], inp = inputs[t.id] || {}
-      const kpi = kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[t.id], activeData: cd, activeSndBySku: inp.snd, activeAdSpendMap: inp.ad, cogsMonthlyMap, activeMobilityNetBySubCat: {}, activeNetScale: cd.netScale ?? 1, filters })
+      const kpi = kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[t.id], activeData: cd, activeSndBySku: inp.snd, activeAdSpendMap: inp.ad, cogsMonthlyMap, activeMobilityNetBySubCat: cd.mobilityNetBySubCat || {}, activeNetScale: cd.netScale ?? 1, filters })
       // Ads (hidden pass, withChannelBE): this channel's per-product Gross ex GST and CM1 ₹ (same rows the Ads channel-tab probe reads), so Ads can show
       // breakeven ROAS per channel and per product on its Overall tab without one probe per channel.
-      const margins = withChannelBE && cogsMonthlyMap ? buildFinancialRows({ subCatData: cd.subCatData, skuData: cd.skuData, adSpendMap: inp.ad || {}, sndBySku: inp.snd, mobilityNetBySubCat: {}, netScale: cd.netScale ?? 1, cogsMonthlyMap, startDate: filters.start, endDate: filters.end }).allRows.filter(r => r.cm1 != null).map(r => [r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1 }]) : null
+      const margins = withChannelBE && cogsMonthlyMap ? buildFinancialRows({ subCatData: cd.subCatData, skuData: cd.skuData, adSpendMap: inp.ad || {}, sndBySku: inp.snd, mobilityNetBySubCat: cd.mobilityNetBySubCat || {}, netScale: cd.netScale ?? 1, cogsMonthlyMap, startDate: filters.start, endDate: filters.end }).allRows.filter(r => r.cm1 != null).map(r => [r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1 }]) : null
       const salesKey = { shopify: 'Shopify', ebo: 'EBO', amazon: 'Amazon', flipkart: 'Flipkart', blinkit: 'Blinkit', cred: 'CRED', firstcry: 'Firstcry', instamart: 'Instamart', zepto: 'Zepto', myntra: 'Myntra', offline: 'offline_sales' }[t.id]
       const salesNet = salesKey ? data?.chMap?.[salesKey]?.netRev ?? null : null
       return { id: t.id, label: t.label, gross: cd.gross, net: cd.net, salesNet, prevGross: cd.prevGross, kpi, margins, allocated: t.id === 'ebo',

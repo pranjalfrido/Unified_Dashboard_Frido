@@ -86,6 +86,6 @@ Sub-channels table, D2C Overall only: new muted row "Reconciling difference (net
 | Weekly review / alerts (`scripts/weekly-review`, `src/alerts`) | read the caches (chMap net) | move after the cache rebuild | LIST ONLY |
 | NavAI connector `frido-data-connector/lib/pnlHeadless.js` (copy of the P&L net logic from `pnl-data*.json`) | own copy | not changed | LIST ONLY |
 
-**P&L is separate (reported, not changed).** After the cache rebuild the P&L D2C tab (old channel-level basis) will be 0.29 Cr above the Sales D2C net on the same range, and the P&L Overall net will no longer equal the sum of its channel tabs by that amount. Decision needed from Suraj if P&L should follow.
+**P&L (superseded 20 Dec 2026: P&L now follows option C, see `PNL_D2C_NET_OPTION_C.md`).** Earlier text:  After the cache rebuild the P&L D2C tab (old channel-level basis) will be 0.29 Cr above the Sales D2C net on the same range, and the P&L Overall net will no longer equal the sum of its channel tabs by that amount. Decision needed from Suraj if P&L should follow.
 
 **Stale cached files.** `sales-data*.json` / `pnl-data*.json` were built before this change, so until the cache jobs rerun the headline still shows the old figure; the Sub-channels table then shows the labelled row again (only when the gap is above ₹50,000), and the row disappears after the refresh. Added to RELEASE_CHECKLIST.
