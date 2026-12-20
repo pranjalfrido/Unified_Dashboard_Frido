@@ -1,10 +1,13 @@
 import { sendAlertEmail } from './mailer.js';
 
 // Pricing per million tokens (USD)
+// cacheRead: per-MTok price of a cache read when it is not 0.1x input. Opus 4.7 was listed at 15/75 until 20 Dec 2026
+// (Opus 3 prices), which made the $300 budget counter count Opus spend 3x.
 const PRICING = {
   'claude-sonnet-4-6': { input: 3,  output: 15 },
-  'claude-opus-4-7':   { input: 15, output: 75 },
-  'claude-haiku-5-5':  { input: 0.1, output: 0.5 }, // fast-lane router (NAVAI_ROUTER=haiku) only
+  'claude-opus-4-7':   { input: 5,  output: 25 },
+  'claude-sonnet-5-5': { input: 2,  output: 10, cacheRead: 0.1 }, // evaluation only (NAVAI_SONNET_MODEL)
+  'claude-haiku-5-5':  { input: 0.1, output: 0.5 },               // fast-lane router (NAVAI_ROUTER=haiku) only
 };
 
 const MONTHLY_LIMIT_USD  = 300;
@@ -34,17 +37,21 @@ function resetIfNewMonth() {
 }
 
 // Returns cost in USD for a single API response
-// Cached prompt tokens: reading costs 0.1x the input price, writing 1.25x (5-minute cache).
-export function calcCost(model, inputTokens, outputTokens, cacheRead = 0, cacheWrite = 0) {
+// Cached prompt tokens: reading costs 0.1x the input price; writing 1.25x for the 5-minute cache and 2x for the 1-hour
+// cache. cacheWrite is ALL written tokens; cacheWrite1h is the part of it written with ttl 1h.
+export function calcCost(model, inputTokens, outputTokens, cacheRead = 0, cacheWrite = 0, cacheWrite1h = 0) {
   const p = PRICING[model] || PRICING['claude-sonnet-4-6'];
-  return (inputTokens / 1_000_000) * p.input + (outputTokens / 1_000_000) * p.output + (cacheRead / 1_000_000) * p.input * 0.1 + (cacheWrite / 1_000_000) * p.input * 1.25;
+  const w1h = Math.min(cacheWrite1h, cacheWrite);
+  return (inputTokens / 1_000_000) * p.input + (outputTokens / 1_000_000) * p.output
+    + (cacheRead / 1_000_000) * (p.cacheRead ?? p.input * 0.1)
+    + ((cacheWrite - w1h) / 1_000_000) * p.input * 1.25 + (w1h / 1_000_000) * p.input * 2;
 }
 
 // Call after every successful /chat response
-export async function trackUsage({ model, inputTokens, outputTokens, cacheRead = 0, cacheWrite = 0, user }) {
+export async function trackUsage({ model, inputTokens, outputTokens, cacheRead = 0, cacheWrite = 0, cacheWrite1h = 0, user }) {
   resetIfNewMonth();
 
-  const cost = calcCost(model, inputTokens, outputTokens, cacheRead, cacheWrite);
+  const cost = calcCost(model, inputTokens, outputTokens, cacheRead, cacheWrite, cacheWrite1h);
   state.totalCost += cost;
   state.queryCount += 1;
 

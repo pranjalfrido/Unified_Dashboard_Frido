@@ -30,7 +30,9 @@ import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowled
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
 import { knownNumbers, unverified, replaceTables, tsvToMarkdown } from './lib/numberCheck.js';
 import { fillTotals, keyColumns } from './lib/tableHints.js';
-import { chooseModel, OPUS, SONNET } from './lib/modelChoice.js';
+import { chooseModel, OPUS, SONNET, allowsForcedTool } from './lib/modelChoice.js';
+// The liquidation flow's small calls force a tool (tool_choice tool): they stay on Sonnet 4.6 whatever NAVAI_SONNET_MODEL says.
+const FLOW_MODEL = 'claude-sonnet-4-6';
 import { detectFlow, preflightDenial, planMarkdown, resultMarkdown, parseSettingChange, classifyFollowUp, answerQuestion, phoneHints, isLiquidationTopic, ASK_LINE, ACK_LINE } from './lib/liquidationFlow.js';
 import { buildKnowledge, sectionsForTopics, TOPICS } from './lib/knowledgeSections.js';
 import { shouldContinue, CONTINUE_NUDGE } from './lib/promiseCheck.js';
@@ -58,6 +60,7 @@ const TOOL_DESCRIPTION = `Run a read-only command against Frido live data. Use f
 // /chat sends the knowledge in two cached blocks: the part every question needs, then the sections for the question's topics
 // (lib/knowledgeSections.js). The dates block changes every minute, so it goes last and is not cached.
 const KNOWLEDGE_FILES = { claude: CORE, map: readKnowledge('ENDPOINT_MAP.md'), playbook: readKnowledge('PULSE_PLAYBOOK.md'), metrics: readKnowledge('PULSE_METRICS.md') };
+const KB_CACHE = process.env.NAVAI_CACHE_TTL === '5m' ? { type: 'ephemeral' } : { type: 'ephemeral', ttl: '1h' };
 function buildSystemBlocks(userTexts) {
   const kb = buildKnowledge(KNOWLEDGE_FILES, userTexts);
   const head = `The assistant's name is NavAI. Refer to yourself only as NavAI, never as Pulse or Frido Pulse.
@@ -67,8 +70,11 @@ You have access to the run_command tool which connects to Frido's live business 
 ${kb.always}
 
 ${FILE_SAFETY_PROMPT}`;
-  const blocks = [{ type: 'text', text: head, cache_control: { type: 'ephemeral' } }];
-  if (kb.selected) blocks.push({ type: 'text', text: kb.selected, cache_control: { type: 'ephemeral' } });
+  // Knowledge blocks: 1-hour cache (20 Dec 2026, D3). At ~10 questions a day the 5-minute cache had expired before the next
+  // question in 38% of answers (first call re-wrote ~39k tokens). NAVAI_CACHE_TTL=5m restores the old behaviour.
+  const cc = KB_CACHE;
+  const blocks = [{ type: 'text', text: head, cache_control: cc }];
+  if (kb.selected) blocks.push({ type: 'text', text: kb.selected, cache_control: cc });
   blocks.push({ type: 'text', text: datesBlock() });
   return { blocks, kb };
 }
@@ -500,7 +506,7 @@ const httpServer = http.createServer(async (req, res) => {
     if (flow?.mode === 'followup') {
       // A message after a plan / result: settings change -> re-run; question about the result -> explain (no re-run); unclear -> one line; unrelated -> normal path.
       const prior = flowMessageFromChat(messages.slice(0, -1));
-      const c = await classifyFollowUp(anthropic, SONNET, lastUserMsg, mergeSettings(OPP_DEFAULTS, prior.settings).settings, prior.kind);
+      const c = await classifyFollowUp(anthropic, FLOW_MODEL, lastUserMsg, mergeSettings(OPP_DEFAULTS, prior.settings).settings, prior.kind);
       if (c.usage) flowUse.push(c.usage);
       flow = c.kind === 'change' ? { mode: 'run', parse: false, args: c.args, kind: 'change' }
         : c.kind === 'question' ? { mode: 'explain', prior, kind: 'question' }
@@ -655,18 +661,18 @@ const httpServer = http.createServer(async (req, res) => {
         if (flow.mode === 'ack') text = ACK_LINE;
         else if (flow.mode === 'ask') text = ASK_LINE;
         else if (flow.mode === 'explain') {
-          const a = await answerQuestion(anthropic, SONNET, lastUserMsg, flow.prior);
+          const a = await answerQuestion(anthropic, FLOW_MODEL, lastUserMsg, flow.prior);
           if (a.usage) flowUse.push(a.usage);
           text = a.text;
         } else {
           let args = flow.args || {};
-          if (flow.parse) { const p = await parseSettingChange(anthropic, SONNET, lastUserMsg, chatSet || OPP_DEFAULTS); args = p.args; if (p.usage) flowUse.push(p.usage); }
+          if (flow.parse) { const p = await parseSettingChange(anthropic, FLOW_MODEL, lastUserMsg, chatSet || OPP_DEFAULTS); args = p.args; if (p.usage) flowUse.push(p.usage); }
           const r = await executeInventoryOpportunity(user, { ...args, mode: flow.mode }, chatSet, files, true);
           text = r.ok || r.denied ? r.text : `${r.text}\n\nNothing could be computed, so there is no list yet. Try again in a few minutes, or contact data.team@myfrido.com.`;
           if (r.ok) tableKeys = phoneHints(text, mergeSettings(OPP_DEFAULTS, chatSet, args).settings);
         }
         const use = flowUse.reduce((a, u) => ({ input_tokens: a.input_tokens + (u.input_tokens || 0), output_tokens: a.output_tokens + (u.output_tokens || 0), cache_read_input_tokens: a.cache_read_input_tokens + (u.cache_read_input_tokens || 0), cache_creation_input_tokens: a.cache_creation_input_tokens + (u.cache_creation_input_tokens || 0) }), { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
-        if (flowUse.length) await trackUsage({ model: SONNET, inputTokens: use.input_tokens, outputTokens: use.output_tokens, cacheRead: use.cache_read_input_tokens, cacheWrite: use.cache_creation_input_tokens, user }).catch(() => {});
+        if (flowUse.length) await trackUsage({ model: FLOW_MODEL, inputTokens: use.input_tokens, outputTokens: use.output_tokens, cacheRead: use.cache_read_input_tokens, cacheWrite: use.cache_creation_input_tokens, user }).catch(() => {});
         log({ user: user.email, role: user.role, target: 'chat_usage', allowed: true, model: flowUse.length ? SONNET : null, steps: 0, why: `liquidation_${flow.mode}${flow.kind ? `_${flow.kind}` : ''}`, small_calls: flowUse.length, input_tokens: use.input_tokens, output_tokens: use.output_tokens, cache_read_tokens: use.cache_read_input_tokens, cache_write_tokens: use.cache_creation_input_tokens });
         const flowTiming = T.finish({ path: `flow_${flow.mode}` });
         if (flowTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...flowTiming });
@@ -718,7 +724,7 @@ ${last.content}`;
       const syncNotes = new Set();
       const usageBy = {};       // model -> { input, output } for this answer
       const stepUse = [];       // per request: model, input, output, cache read/write (debugUsage + chat_usage log; no text)
-      const addUse = (m, u) => { stepUse.push([m === OPUS ? 'O' : 'S', u?.input_tokens || 0, u?.output_tokens || 0, u?.cache_read_input_tokens || 0, u?.cache_creation_input_tokens || 0].join(':')); const x = usageBy[m] || (usageBy[m] = { input: 0, output: 0, cache_read: 0, cache_write: 0 }); x.input += u?.input_tokens || 0; x.output += u?.output_tokens || 0; x.cache_read += u?.cache_read_input_tokens || 0; x.cache_write += u?.cache_creation_input_tokens || 0; };
+      const addUse = (m, u) => { stepUse.push([m === OPUS ? 'O' : 'S', u?.input_tokens || 0, u?.output_tokens || 0, u?.cache_read_input_tokens || 0, u?.cache_creation_input_tokens || 0].join(':')); const x = usageBy[m] || (usageBy[m] = { input: 0, output: 0, cache_read: 0, cache_write: 0, cache_write_1h: 0 }); x.input += u?.input_tokens || 0; x.output += u?.output_tokens || 0; x.cache_read += u?.cache_read_input_tokens || 0; x.cache_write += u?.cache_creation_input_tokens || 0; x.cache_write_1h += u?.cache_creation?.ephemeral_1h_input_tokens || 0; };
 
       // At most 6 steps in the tool loop (12 for planning / analysis questions); a repeated identical tool call in the same answer reuses the result already fetched.
       const MAX_STEPS = choice.steps;
@@ -735,7 +741,7 @@ ${last.content}`;
           max_tokens: wantOpus ? 16000 : 8192,
           system: systemBlocks,
           tools,
-          tool_choice: forceFinal ? { type: 'none' } : (iterations === 1 ? { type: 'any' } : { type: 'auto' }),
+          tool_choice: forceFinal ? { type: 'none' } : (iterations === 1 && allowsForcedTool(model) ? { type: 'any' } : { type: 'auto' }),
           messages: withCache(loopMessages),
         };
         if (wantOpus) reqParams.thinking = { type: 'adaptive' };
@@ -955,7 +961,7 @@ ${last.content}`;
       }
 
       // Cost per answer: one line with the model(s) used and the tokens (no question text), and the spend tracker per model.
-      for (const [m, u] of Object.entries(usageBy)) await trackUsage({ model: m, inputTokens: u.input, outputTokens: u.output, cacheRead: u.cache_read, cacheWrite: u.cache_write, user }).catch(() => {});
+      for (const [m, u] of Object.entries(usageBy)) await trackUsage({ model: m, inputTokens: u.input, outputTokens: u.output, cacheRead: u.cache_read, cacheWrite: u.cache_write, cacheWrite1h: u.cache_write_1h, user }).catch(() => {});
       log({ user: user.email, role: user.role, target: 'chat_usage', allowed: true, model, models: Object.keys(usageBy), input_tokens: Object.values(usageBy).reduce((x, u) => x + u.input, 0), output_tokens: Object.values(usageBy).reduce((x, u) => x + u.output, 0), cache_read_tokens: Object.values(usageBy).reduce((x, u) => x + u.cache_read, 0), cache_write_tokens: Object.values(usageBy).reduce((x, u) => x + u.cache_write, 0), steps: iterations, topics: kb.topics.join(','), by_model: usageBy, per_request: stepUse.join(' '), why_opus: wantOpus ? choice.why : (usageBy[OPUS] ? 'number_check_retry' : null) });
 
       // Never "nothing usable came back" when something was computed: show the last table the tools returned, and say what is missing.

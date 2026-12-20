@@ -28,7 +28,7 @@ const mock = http.createServer((req, res) => {
       res.end(JSON.stringify({ id: 'h1', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', usage: { input_tokens: 900, output_tokens: 40 }, content: [{ type: 'text', text: JSON.stringify(route) }] }));
       return;
     }
-    calls.push({ model: body.model, tool_choice: body.tool_choice?.type, n_tools: body.tools?.length || 0, max_tokens: body.max_tokens });
+    calls.push({ model: body.model, tool_choice: body.tool_choice?.type, n_tools: body.tools?.length || 0, max_tokens: body.max_tokens, kb_ttl: Array.isArray(body.system) ? body.system[0]?.cache_control?.ttl : null });
     const last = body.messages?.at(-1);
     const sawTool = Array.isArray(last?.content) && last.content.some(b => b.type === 'tool_result');
     const usage = { input_tokens: 12, output_tokens: 30, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 };
@@ -66,6 +66,7 @@ check('flags off: 200', a.status === 200, JSON.stringify(a.body).slice(0, 200));
 check('flags off: agent answer text', /MOCK ANSWER/.test(a.body.text || ''));
 check('flags off: no timing field', a.body.timing === undefined);
 check('flags off: 2 model calls, first forced tool use', calls.length === 2 && calls[0].tool_choice === 'any', JSON.stringify(calls));
+check('knowledge block cached for 1 hour (D3)', calls[0]?.kb_ttl === '1h', JSON.stringify(calls[0]));
 const offText = a.body.text;
 await s.stop();
 
