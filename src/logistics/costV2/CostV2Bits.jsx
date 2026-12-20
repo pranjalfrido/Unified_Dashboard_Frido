@@ -2,6 +2,7 @@ import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
 import CardNotes from '../../shell/CardNotes.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Seg } from '../../shell/Seg.jsx'
+import { SkeletonStack, CardError } from '../../shell/Skeleton.jsx'
 import { BAR_MAX, BAR_GAP } from '../../shell/seriesPalette.js'
 import { COST_RULES } from './costInsightRules.js'
 import { niceTicks } from './costTicks.js'
@@ -196,19 +197,14 @@ export function CostPartnerTable({ title, sub, cols, rows, total, onRow, shareKe
 export function CostSkeleton() {
   return (
     <div className="xgc-body" aria-busy="true" data-testid="cost-skeleton">
-      <section className="xgc-card"><div className="xgc-skel" style={{ height: 150 }} /><div className="xgc-skel" style={{ height: 60, marginTop: 20 }} /><div className="xgc-skel" style={{ height: 240, marginTop: 20 }} /></section>
-      <section className="xgc-card"><div className="xgc-skel" style={{ height: 220 }} /></section>
+      <SkeletonStack label="Loading cost analytics" />
     </div>
   )
 }
 
 export function CostError({ message, onRetry }) {
   return (
-    <div className="xgc-body"><section className="xgc-card xgc-err" role="alert">
-      <b>Cost analytics could not load</b>
-      <span className="xgc-ctx" style={{ margin: 0 }}>{message}</span>
-      {onRetry && <button onClick={onRetry}>Try again</button>}
-    </section></div>
+    <div className="xgc-body"><CardError retry={onRetry} height={140} detail={message} /></div>
   )
 }
 

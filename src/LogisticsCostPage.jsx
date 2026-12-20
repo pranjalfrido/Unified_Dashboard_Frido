@@ -7404,7 +7404,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   return (
     <div className={v2on ? 'lc-page xgc-root' : 'lc-page'} style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
       {v2on && <style>{PNL_V2_CSS}{COST_V2_CSS}</style>}
-      {!v2on && <LoadingOverlay loading={loading} label="Loading costs" />}
+      <LoadingOverlay loading={v2on ? loading && !!agg : loading} label="Loading costs" />
       {v2on && (
         <CostStrip scopes={scopes} scope={scope} onScope={setScope} filterCount={activeCount} loading={loading && !!agg}
           onAlloc={onOpenAllocation} onCn={onOpenCreditNotes}

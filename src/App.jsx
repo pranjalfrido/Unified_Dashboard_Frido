@@ -26,7 +26,7 @@ import { ChartTooltip, KPICard, AlertCard, DataTable, Card, Badge, Dropdown, Sma
 import InventoryPage from './InventoryPage.jsx'
 import { IC } from './inventory/theme.jsx'
 import LoadingOverlay, { LoadingScreen, BrandMark } from './LoadingOverlay.jsx'
-import { PageSkeleton, CardError, Skeleton as NlSkeleton } from './shell/Skeleton.jsx'
+import { PageSkeleton, SkeletonStack, CardError, Skeleton as NlSkeleton } from './shell/Skeleton.jsx'
 import { THEMES, applyTheme, readStoredTheme, storeTheme, invalidateTokenCache } from './theme.js'
 import { usePresenceHeartbeat, useLiveCount } from './presence.js'
 import { LivePill, LiveSheet } from './responsive/LiveUsers.jsx'
@@ -1144,7 +1144,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     <div className={v2on ? 'xc-root' : undefined} style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
       {v2on && <style>{PNL_V2_CSS}{PC_V2_CSS}{PERF_CSS}</style>}
       {v2on && <PerfStripV2 dir={lFilters.shipmentType === 'reverse' ? 'reverse' : lFilters.shipmentType === 'forward' ? 'forward' : ''} onDir={d => setLFilters(f => ({ ...f, shipmentType: d }))} filterContent={filterSidebarContent} activeCount={lActiveCount} chips={lChips} onClear={lClearAll} exportItems={exportItems} />}
-      <LoadingOverlay loading={loading} label="Loading logistics" />
+      <LoadingOverlay loading={v2on ? loading && !!data : loading} label="Loading logistics" />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
 
         {/* ── Filter Sidebar: overlay drawer on mobile, inline panel on desktop ── */}
@@ -1184,7 +1184,8 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         <div className={v2on ? 'xc-body xg-body' : undefined} style={v2on ? undefined : { flex: 1, overflow: 'auto', padding: isMobile ? '8px 12px 16px' : '16px 20px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
 
 
-      {error && !rawData && !staleData && <div style={{ padding: '10px 14px', borderRadius: 9, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12 }}>⚠ {error} <button onClick={fetchLogistics} style={{ marginLeft: 8, fontSize: 11, cursor: 'pointer' }}>Retry</button></div>}
+      {error && !rawData && !staleData && (v2on ? <CardError retry={fetchLogistics} detail={error} /> : <div style={{ padding: '10px 14px', borderRadius: 9, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12 }}>⚠ {error} <button onClick={fetchLogistics} style={{ marginLeft: 8, fontSize: 11, cursor: 'pointer' }}>Retry</button></div>)}
+      {v2on && !data && !error && <SkeletonStack label="Loading logistics" />}
 
       {data && <>
 
