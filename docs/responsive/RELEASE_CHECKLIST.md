@@ -47,3 +47,8 @@ Open the preview with the new-layout switch on (admin), and compare with product
 - **C2 Per-product previous-period reasons** (Return analysis): `api/return-analysis` returns previous-period reasons per product.
 - **C3 Multi-value payment filter** (Return analysis): `PaymentMode IN (...)` in the API and `useReturnAnalysis` sending a list; shared with the phone view, so re-check the phone after.
 - **G2 RTO by-side weekly trend** (Logistics): `api/logistics.js`; draft SQL is in the appendix of `PREVIEW_ROUND3_REPORT.md`.
+- **P2A-08 Ads vs P&L build times:** after the merge, compare the build times of `ads-data.json` and the P&L cache on live (Instamart ad spend showed Rs 79,664 on Ads vs Rs 79,219 on P&L in the cached run). If they differ, rebuild both in one run.
+- **P2B-01 phone-only fix:** `src/.../PerfMobile.jsx` (Logistics Performance, phone) keeps the count-based FASR / RASR delta (documented on purpose). Change it to the rate delta on phone, same rule as desktop (relative change of the rate). Phone-only change: do the phone/tablet pixel check for that page.
+- **SQL draft 3, return reasons per sub-channel:** add a `SubChannel` column to the `returnReasons` query (the Return analysis API already has it). See "SQL drafts (not built)" in `ROUND4_AUDIT_REPORT.md`.
+- **SQL draft 4, Amazon Seller / Vendor previous period:** previous period per account type (Seller Central / Vendor Central scopes) for category and SKU rows. See "SQL drafts (not built)" in `ROUND4_AUDIT_REPORT.md`.
+- **SQL drafts 1 and 2** (previous period per D2C sub-channel, geo GROUP BY SubChannel) are being built separately in `api/bq.js` (Suraj approved).
