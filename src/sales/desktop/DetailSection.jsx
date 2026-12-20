@@ -8,6 +8,7 @@ import ExportButton from '../../shell/ExportButton.jsx'
 import { exportFileName } from '../../shell/exportTable.js'
 import { catHeatTable } from './channelView.js'
 import { Seg } from './ui.jsx'
+import { CardState } from '../../shell/Skeleton.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
 
 const CSS = DETAIL_TABLE_CSS + `
@@ -23,6 +24,7 @@ export default function DetailSection({ data, logos = {}, renderMatrix, cat = nu
   const [group, setGroup] = useState('daily')
   const [cdAll, setCd] = useState({ key: null, state: 'idle', map: null })
   const holder = useRef(null)
+  const [tries, setTry] = useState(0)   // Try again on the failed day-by-day categories card
   const [open, setOpen] = useState({})
   const catKey = cat?.key
   const cd = cdAll.key === catKey ? cdAll : { state: 'idle', map: null }
@@ -36,7 +38,7 @@ export default function DetailSection({ data, logos = {}, renderMatrix, cat = nu
     io.observe(el)
     return () => { off = true; io.disconnect() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catKey])
+  }, [catKey, tries])
   const t = useMemo(() => cat
     ? catHeatTable({ subCatDateMap: cd.map || {}, dates: (data.dailyArr || []).map(d => d.date), mode, group, ratio: cat.ratio ?? 1 })
     : heatTable({ dailyArr: data.dailyArr, chMap: data.chMap, mode, group }), [data, mode, group, cat, cd.map])
@@ -68,7 +70,7 @@ export default function DetailSection({ data, logos = {}, renderMatrix, cat = nu
             <ExportButton get={getExport} fileName={fileName} sheet={cat ? 'By category' : 'By channel'} disabled={cat && cd.state !== 'ok'} />
           </div>
         </div>
-        {cat && cd.state !== 'ok' && <div style={{ padding: '18px 4px', color: cd.state === 'fail' ? '#c0392b' : '#76807b', fontSize: 13 }}>{cd.state === 'fail' ? 'The day-by-day categories could not be loaded. Try again in a moment.' : 'Loading the day-by-day categories…'}</div>}
+        {cat && cd.state !== 'ok' && <CardState loading={cd.state !== 'fail'} error={cd.state === 'fail' ? true : null} retry={() => setTry(n => n + 1)} shape="table" height={200} label="Loading the day-by-day categories" keepHeight={false} />}
         <div className="dtx scr" style={cat && cd.state !== 'ok' ? { display: 'none' } : undefined}>
           <table>
             <thead><tr><th>{first}</th>{t.cols.map(c => <th key={c.key} className={group === 'daily' && isWeekend(c.key) ? 'we' : ''}>{head(c)}</th>)}<th className="tot">Total</th></tr></thead>

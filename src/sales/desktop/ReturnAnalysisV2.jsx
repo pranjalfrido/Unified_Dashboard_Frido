@@ -17,6 +17,7 @@ import {
 } from './returnAnalysisAgg.js'
 import ReturnChartV2 from './ReturnChartV2.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
+import { CardError, SkeletonStack } from '../../shell/Skeleton.jsx'
 
 // D2C · Return analysis for the new desktop layout (redesign, Dec 2026). Same request, same data and the same helpers as the existing page
 // (useReturnAnalysis → /api/return-analysis); everything is aggregated on the client (returnAnalysisAgg.js). Phone / tablet use ReturnAnalysisMobile.
@@ -603,7 +604,7 @@ export default function ReturnAnalysisV2({ filters, setFilters, subCatFirstOrder
   const [view, setView] = useState('returns')
   // the sub-channel kept from the D2C tab can be 'ShopifyIndia' (Overall): the route only knows MyFrido / Mobility / all
   const raFilters = useMemo(() => ({ ...filters, subChannel: filters.subChannel === 'MyFrido' || filters.subChannel === 'Mobility' ? filters.subChannel : '' }), [filters])
-  const { data, loading, error } = useReturnAnalysis({ filters: raFilters, subCatFirstOrderMap, topProductsPaymentType: payment })
+  const { data, loading, error, retry } = useReturnAnalysis({ filters: raFilters, subCatFirstOrderMap, topProductsPaymentType: payment })
   const sub = filters.subChannel === 'MyFrido' ? 'MyFrido' : filters.subChannel === 'Mobility' ? 'Mobility' : 'all'
   const setSub = v => setFilters(f => ({ ...f, subChannel: v === 'all' ? '' : v }))
   const range = filters.start && filters.end ? fmtDateRangeHuman(filters.start, filters.end) : ''
@@ -628,10 +629,9 @@ export default function ReturnAnalysisV2({ filters, setFilters, subCatFirstOrder
         <Seg label="Sub-channel" value={sub} onChange={setSub} options={[['all', 'Overall'], ['MyFrido', 'MyFrido'], ['Mobility', 'Mobility']]} />
         <span className="sp" />
         <Seg label="View" value={view} onChange={setView} options={[['returns', 'Returns'], ['exchange', 'Exchange analysis']]} />
-        {loading && data && <span style={{ fontSize: 12, color: '#76807b' }}>Updating…</span>}
       </div>
-      {error && <div className="bn" role="alert" style={{ background: '#fdecea', borderColor: '#f3c5bf', color: '#8a2c20' }}>Couldn’t load the return analysis: {error}</div>}
-      {!data && loading && <div className="card"><div className="empty">Loading return analysis…</div></div>}
+      {error && !loading && <CardError retry={retry} height={120} detail={error} />}
+      {!data && loading && <SkeletonStack label="Loading return analysis" />}
       {data && (
         <>
           {view === 'returns' ? (

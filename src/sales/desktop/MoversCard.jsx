@@ -5,6 +5,7 @@ import { desktopStatus } from '../../config/metricTargets.js'
 import { moverItems, topMovers } from './overallV2Data.js'
 import { Delta, Modal, Seg } from './ui.jsx'
 import { useNeedPrevDetail } from './useNeedPrevDetail.js'
+import { Skeleton } from '../../shell/Skeleton.jsx'
 
 const CSS = `
 .mv .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
@@ -116,7 +117,7 @@ export default function MoversCard({ data, prevState }) {
       {data.noPrev
         ? <div className="empty">Changes vs {cmp} are not available on this sub-tab yet: the previous period for this sub-channel is not loaded (it appears after the next data refresh). It is not compared with all of D2C, which would mislead.</div>
         : kind === 'skus' && !skusReady
-        ? <div className="empty">Loading the previous period for SKU changes…</div>
+        ? <Skeleton shape="table" rows={4} height={170} label="Loading the previous period for SKU changes" />
         : <div className="cols"><List tone="g" rows={growing} /><List tone="f" rows={falling} /></div>}
       {!data.noPrev && <div className="foot2"><span className="m">Ranked by ₹ change, so small items with big % swings don't crowd the list</span>
         <button type="button" className="btn" ref={opener} onClick={() => setOpen(true)}>View all movers →</button></div>}
