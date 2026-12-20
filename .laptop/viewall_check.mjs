@@ -37,7 +37,7 @@ for (const c of CASES) {
     const info = open ? await page.evaluate(() => { const m = document.querySelector('.vam'); const th = m.querySelector('th'); const pos = getComputedStyle(th).position; const r = m.getBoundingClientRect(); return { title: m.querySelector('h3')?.textContent, search: !!m.querySelector('input[type=search]'), exp: !!m.querySelector('.xpb'), sticky: pos, sortable: m.querySelectorAll('th button').length, rows: m.querySelectorAll('tbody tr').length, w: Math.round(r.width), h: Math.round(r.height), centred: Math.abs((r.left + r.right) / 2 - innerWidth / 2) < 2 && Math.abs((r.top + r.bottom) / 2 - innerHeight / 2) < 2 } }) : null
     let sorted = null
     if (open) { const first = () => page.locator('.vam tbody tr').first().innerText(); const a = await first(); await page.locator('.vam th button').nth(1).click(); await pause(150); const a2 = await first(); sorted = a !== a2 || 'same'; await page.locator('.vam input[type=search]').fill('zzzzqq'); await pause(150); const none = await page.locator('.vam-e').count(); await page.locator('.vam input[type=search]').fill(''); sorted = `${sorted}; search-empty-msg ${none}` }
-    if (open) await page.screenshot({ path: `${OUT}/${c.id}.png`, clip: { x: 0, y: 0, width: 1366, height: 768 } })
+    if (open) await page.screenshot({ path: `${OUT}/A_modal_${c.id}.png`, clip: { x: 0, y: 0, width: 1366, height: 768 } })
     const closes = []
     for (const how of ['esc', 'outside', 'x']) {
       if (how !== 'esc') { await page.locator('.vam').count() || (await btn.click({ force: true }), await pause(300)) }
