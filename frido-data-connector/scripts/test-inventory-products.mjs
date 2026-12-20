@@ -127,7 +127,16 @@ for (const q of ['cloud stock', 'comfort inventory']) {
   check('"Need arch support sleepers inventory": sleepers → slippers, product table + SKU table, not the company total',
     a.ok && /products match "arch support slipper"/.test(headOf(a.text)) && a.text.includes(`**Biggest: Cloud Comfort Arch Support Slippers: ${ind(pg.totalInvt)} units`) && !a.text.includes(ind(data.summary.totalInvt)), a.ok ? headOf(a.text) : a.reason);
   if (a.ok) {
-    check('  … SKU table shows 25 rows, then "N more SKUs"', (a.text.match(/^\| FR-/gm) || []).length === 25 && /\d+ more SKUs — ask for the full list\./.test(a.text));
+    // Zero-stock collapse (20 Dec): SKUs at 0 units are one line, not table rows; table rows + "N more" + zero line = all SKUs.
+    const inStock = pg.rows.filter(r => r.totalInvt > 0), zero = pg.rows.filter(r => !(r.totalInvt > 0));
+    const more = Number((a.text.match(/(\d+) more SKUs in stock — ask for the full list\./) || [])[1] || 0);
+    const zl = a.text.match(/\*\*(\d+) SKUs? at 0 units\*\*/);
+    check('  … SKU table shows 25 in-stock rows, then "N more SKUs in stock"', (a.text.match(/^\| FR-/gm) || []).length === Math.min(25, inStock.length) && more === Math.max(0, inStock.length - 25), `more ${more}, in stock ${inStock.length}`);
+    check(`  … zero-stock line counts ${zero.length} SKUs (page rows at 0 units)`, zero.length ? !!zl && Number(zl[1]) === zero.length : !zl, zl?.[0]);
+    check('  … every SKU accounted for: table + more + zero = page SKU count', Math.min(25, inStock.length) + more + zero.length === pg.rows.length);
+    check('  … no table row shows 0 units', !/^\| FR-[^|]+\| 0 \|/m.test(a.text));
+    const sellingZero = zero.filter(r => r.avgSale > 0);
+    if (sellingZero.length) check('  … zero-stock SKUs still selling are listed first, with their avg sale', new RegExp(`${sellingZero.length} still selling: `).test(a.text));
     check('  … ends with "Ask \'<product> SKU wise\' for any other."', a.text.includes("Ask '<product> SKU wise' for any other."));
     check('  … SKU rows = page rows', !skuRowsMatch(a.text), skuRowsMatch(a.text));
   }

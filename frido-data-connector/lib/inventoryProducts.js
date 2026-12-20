@@ -164,13 +164,39 @@ const whLine = rows => {
   const w = warehouses(rows).filter(x => x.units > 0).sort((a, b) => b.units - a.units);
   return w.length ? `By warehouse: ${w.map(x => `${x.loc} ${n0(x.units)} (${x.doi == null ? 'no sales' : `${n0(x.doi)} d`})`).join(' · ')}` : 'By warehouse: no stock in any warehouse';
 };
+// Zero-stock SKUs (0 units in the scope: company, or the asked warehouse) are not table rows: one line lists them, the ones
+// still selling (avg sale > 0, i.e. out of stock with demand) first. The table and its "N more" count cover in-stock SKUs.
+export const ZERO_LIST = 10;
+function zeroLine(zero, { full, loc }) {
+  if (!zero.length) return null;
+  const avgOf = r => (loc ? r.L[loc]?.[1] || 0 : r.a);
+  const selling = zero.filter(r => avgOf(r) > 0).sort((a, b) => avgOf(b) - avgOf(a) || a.s.localeCompare(b.s));
+  const idle = zero.filter(r => !(avgOf(r) > 0)).sort((a, b) => a.s.localeCompare(b.s));
+  const list = (rs, withAvg) => {
+    const shown = full ? rs : rs.slice(0, ZERO_LIST);
+    const txt = shown.map(r => (withAvg ? `${r.s} (${perDay(avgOf(r))}/day)` : r.s)).join(', ');
+    return rs.length > shown.length ? `${txt} +${rs.length - shown.length} more` : txt;
+  };
+  const parts = [];
+  if (selling.length) parts.push(`${selling.length} still selling: ${list(selling, true)}`);
+  if (idle.length) parts.push(`${idle.length} with no sales: ${list(idle, false)}`);
+  return `**${zero.length} SKU${zero.length === 1 ? '' : 's'} at 0 units${loc ? ` in ${loc}` : ''}** — ${parts.join(' · ')}.`;
+}
 function skuTable(rows, { full = false, loc = null } = {}) {
-  const sorted = [...rows].sort((a, b) => (loc ? (b.L[loc]?.[0] || 0) - (a.L[loc]?.[0] || 0) : b.u - a.u) || a.s.localeCompare(b.s));
+  const unitsOf = r => (loc ? r.L[loc]?.[0] || 0 : r.u);
+  const inStock = rows.filter(r => unitsOf(r) > 0);
+  const zero = rows.filter(r => !(unitsOf(r) > 0));
+  const sorted = inStock.sort((a, b) => unitsOf(b) - unitsOf(a) || a.s.localeCompare(b.s));
   const shown = full ? sorted : sorted.slice(0, SKU_ROWS);
-  const out = loc
-    ? ['| SKU | Units | Avg sale/day | DOI | Status |', '|---|---|---|---|---|', ...shown.map(r => { const w = atLocation([r], loc); return `| ${r.s} | ${n0(w.units)} | ${perDay(w.avg)} | ${w.doi == null ? '—' : n0(w.doi)} | ${w.status} |`; })]
-    : ['| SKU | Units | Avg sale/day | DOI | Status | Website |', '|---|---|---|---|---|---|', ...shown.map(r => `| ${r.s} | ${n0(r.u)} | ${perDay(r.a)} | ${r.d == null ? '—' : n0(r.d)} | ${r.st} | ${r.w || '—'} |`)];
-  if (sorted.length > shown.length) out.push('', `${sorted.length - shown.length} more SKUs — ask for the full list.`);
+  const out = [];
+  if (shown.length) {
+    out.push(...(loc
+      ? ['| SKU | Units | Avg sale/day | DOI | Status |', '|---|---|---|---|---|', ...shown.map(r => { const w = atLocation([r], loc); return `| ${r.s} | ${n0(w.units)} | ${perDay(w.avg)} | ${w.doi == null ? '—' : n0(w.doi)} | ${w.status} |`; })]
+      : ['| SKU | Units | Avg sale/day | DOI | Status | Website |', '|---|---|---|---|---|---|', ...shown.map(r => `| ${r.s} | ${n0(r.u)} | ${perDay(r.a)} | ${r.d == null ? '—' : n0(r.d)} | ${r.st} | ${r.w || '—'} |`)]));
+    if (sorted.length > shown.length) out.push('', `${sorted.length - shown.length} more SKUs in stock — ask for the full list.`);
+  }
+  const z = zeroLine(zero, { full, loc });
+  if (z) out.push(...(out.length ? [''] : []), z);
   return out.join('\n');
 }
 function productText(idx, name, rows, loc, opts) {
