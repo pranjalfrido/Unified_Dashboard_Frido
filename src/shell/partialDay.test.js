@@ -29,3 +29,6 @@ describe('partialDay', () => {
     expect(Math.min(...vals)).toBe(10)
   })
 })
+
+import { dayMonLabel } from './partialDay.js'
+describe('dayMonLabel', () => { it('matches FORMAT_DATE %d %b', () => { expect(dayMonLabel('2026-12-02')).toBe('02 Dec'); expect(dayMonLabel('2026-09-30')).toBe('30 Sep') }) })

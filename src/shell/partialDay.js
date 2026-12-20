@@ -18,3 +18,7 @@ export function partialIndex(rows, end, today = istTodayStr(), getDate = r => r?
 
 // Values without the partial day (for best / lowest / average): the partial entry becomes null so indexes stay valid.
 export const withoutPartial = (vals, idx) => (idx < 0 ? vals : vals.map((v, i) => (i === idx ? null : v)))
+
+// "12 Dec": the label BigQuery's FORMAT_DATE('%d %b') gives a day (Logistics daily trend), for today (IST) by default.
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+export const dayMonLabel = (iso = istTodayStr()) => `${iso.slice(8, 10)} ${MON[Number(iso.slice(5, 7)) - 1]}`
