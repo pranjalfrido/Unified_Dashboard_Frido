@@ -381,3 +381,21 @@ existing caches, and the connector downloads only that. **Recommended: (b)**: on
 extra BigQuery cost per Cloud Run instance, and the file is small enough to download in under a second.
 **Checks before switching:** a parity script comparing every summary number with the current snapshot entries (same keys,
 equal values) for MTD and last month, and the test-set grades (62 graded rows) unchanged.
+
+## P2.14 Snapshot build CPU: always-on CPU now, Cloud Scheduler as the fallback (not built)
+
+**Finding (20 Dec 2026, canary 00109-rod, 4ca52a8a):** the first build took 315 s. pnl-data, pnl-data-lastmonth (300 s),
+inv-data-7d and return-analysis-data (120 s) timed out, and the files that did arrive came at about 4 KB/s (customer-data
+341 KB in 94 s). Those revisions had no `run.googleapis.com/cpu-throttling: false`, so Cloud Run gives the container CPU only
+while it is handling a request. The snapshot builds in the background (start-up and hourly), often with no request running.
+Hypothesis: the build runs CPU-starved. It is unproven, and it does not explain the 63 s build at 05:02 UTC.
+**Test:** canary 00110-bac was deployed with `--no-cpu-throttling` (always-on CPU, billed for the whole time the instance
+runs, not just during requests; with min-instances 1 that is every hour of the day).
+
+**Fallback, if always-on CPU is too costly or does not fix it (not built):** run the build inside a request. Cloud Scheduler
+calls an authenticated endpoint on the connector (e.g. `POST /internal/snapshot-refresh`, OIDC token from a scheduler
+service account, invoker role only) every hour. The handler runs `refreshSnapshot()` and replies when it finishes, so the
+build has CPU for the whole time; the request timeout must cover the build (Cloud Run allows up to 60 min). Remove the
+in-process hourly timer then; keep the start-up build. Caveats: the refresh reaches only the instance that receives the call
+(other instances keep their own copy until their next call or restart), so with more than one instance add a short
+"refresh if older than 60 min" check on the chat path, run in the background. One more Scheduler job to own.
