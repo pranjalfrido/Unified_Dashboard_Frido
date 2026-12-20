@@ -40,7 +40,7 @@ export function Skeleton({ shape = 'chart', height, rows = 5, tiles = 4, label =
   return (
     <div className={`nsk nsk-chart ${className}`.trim()} {...common} style={{ minHeight: h }}>
       <Bar w="30%" h={12} />
-      <div className="nsk-bars" aria-hidden="true">{bars.map((p, i) => <span key={i} className="nsk-b" style={{ height: `${p}%` }} />)}</div>
+      <div className="nsk-bars" aria-hidden="true">{bars.map((p, i) => <span key={i} className="nsk-b" style={{ height: Math.round(p * 1.7) }} />)}</div>
     </div>
   )
 }

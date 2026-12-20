@@ -72,8 +72,8 @@ export default function CustomerIntelV2({ data, range, loading, error, onRetry, 
 
   const id = INTEL_TABS.some(t => t[0] === tab) ? tab : 'overview'
   let body
-  if (error && !data) body = <SkeletonStack error={error} retry={onRetry} />
-  else if (!data) body = loading ? <SkeletonStack label="Loading customer data" note={slow ? 'This range is not prebuilt, loading it from the live route. This can take up to a minute.' : null} /> : <div className="xu-state" role="status">No data. Select a date range.</div>
+  if (error && !data) body = <div className="xu-wrap"><SkeletonStack error={error} retry={onRetry} /></div>
+  else if (!data) body = loading ? <div className="xu-wrap"><SkeletonStack label="Loading customer data" note={slow ? 'This range is not prebuilt, loading it from the live route. This can take up to a minute.' : null} /></div> : <div className="xu-state" role="status">No data. Select a date range.</div>
   else {
     body = (
       <div className="xu-wrap" style={{ position: 'relative', opacity: loading ? 0.55 : 1, transition: "opacity .15s" }} aria-busy={loading}>

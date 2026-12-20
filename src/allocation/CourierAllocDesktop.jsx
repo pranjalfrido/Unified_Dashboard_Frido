@@ -208,8 +208,8 @@ export default function CourierAllocDesktop({ onStatus }) {
   const goTab = t => { setTab(t); setAcct(null); setOpen(null); root.current?.closest('.ca-scroll')?.scrollTo?.({ top: 0 }) }
   const openAcct = code => { setAcct(code); setTab('account'); setOpen(null); root.current?.closest('.ca-scroll')?.scrollTo?.({ top: 0 }) }
 
-  if (err && !d.meta) return <div className="ca-root" ref={root}><style>{CA_CSS}</style><SkeletonStack error={err} retry={() => { setErr(null); setTick(t => t + 1) }} /></div>
-  if (!d.meta || !d.ov) return <div className="ca-root" ref={root}><style>{CA_CSS}</style><SkeletonStack label="Loading courier allocation" /></div>
+  if (err && !d.meta) return <div className="ca-root" ref={root}><style>{CA_CSS}</style><div style={{ padding: '16px var(--gut, 24px)' }}><SkeletonStack error={err} retry={() => { setErr(null); setTick(t => t + 1) }} /></div></div>
+  if (!d.meta || !d.ov) return <div className="ca-root" ref={root}><style>{CA_CSS}</style><div style={{ padding: '16px var(--gut, 24px)' }}><SkeletonStack label="Loading courier allocation" /></div></div>
 
   const warehouses = [...new Set((ov.sdp || []).map(s => s.facility))].filter(w => w && w !== 'Other').sort()
   const actives = (ov.account_health || []).filter(a => a.active)

@@ -15,7 +15,7 @@ import ExportButton from './ExportButton.jsx'
 // Use `useViewAll()` from ./useViewAll.js for the open / close state (it also puts focus back on the opener).
 
 const VIEW_ALL_CSS = `
-.vam-ov{position:fixed;inset:0;z-index:250;background:rgba(24,34,29,.42);display:flex;align-items:center;justify-content:center;padding:24px}
+.vam-ov{position:fixed;inset:0;z-index:1000;background:rgba(24,34,29,.42);display:flex;align-items:center;justify-content:center;padding:24px}
 .vam{background:#fff;border-radius:16px;box-shadow:0 18px 60px rgba(24,34,29,.28);width:min(980px,94vw);max-height:min(82vh,760px);height:min(82vh,760px);display:flex;flex-direction:column;overflow:hidden;font-family:var(--font,inherit);color:#18221d}
 .vam-h{display:flex;align-items:flex-start;gap:12px;padding:16px 20px 10px}
 .vam-h h3{margin:0;font-size:16px;font-weight:700;line-height:1.3}
