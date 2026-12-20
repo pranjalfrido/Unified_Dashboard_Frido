@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { d2cChannelNet, d2cSubNet, applyD2cSubChannelNet } from '../../api/_d2cNet.js'
 import { accumSubCat, d2cOverallRows, netOfRows, sub1Scale, withD2cChannelNet } from './d2cNetPnl.js'
 import { buildFinancialRows } from './financialRows.js'
+import { netScaleSums } from '../../api/_pnlAgg.js'
 
 const raw = JSON.parse(readFileSync('public/pnl-data.json', 'utf8'))
 const sh = raw.shopify
@@ -35,6 +36,13 @@ describe('P&L D2C net follows option C (same helper as Sales)', () => {
     expect(Math.abs(wl - raw.subChannelMap.Mobility.netRev)).toBeLessThan(0.5)
     expect(Object.keys(mob).length).toBeGreaterThan(0)
     expect(Object.keys(r.override).length).toBeGreaterThan(0)
+  })
+  it('gives the same net from the live reductions (pnl_detail ships pnlAgg, no rows) and leaves a payload without inputs alone', () => {
+    const rows = sh.resolvedDailySKU
+    const slim = { ...raw, shopify: { ...sh, resolvedDailySKU: undefined, pnlAgg: { netScale: { notIntl: netScaleSums(rows.filter(r => r.subChannel !== 'shopify international')), myfrido: netScaleSums(rows.filter(r => r.subChannel === 'myfrido')), mobility: netScaleSums(rows.filter(r => r.subChannel === 'mobility')) } } } }
+    expect(Math.abs(withD2cChannelNet(slim).chMap.Shopify.netRev - d.chMap.Shopify.netRev)).toBeLessThan(0.5)
+    const none = { ...raw, shopify: { ...sh, resolvedDailySKU: undefined } }
+    expect(withD2cChannelNet(none)).toBe(none)
   })
   it('does nothing when the payload has no D2C block', () => {
     const x = { chMap: {}, netRevenueCalc: 5 }

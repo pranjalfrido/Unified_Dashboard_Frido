@@ -10,11 +10,15 @@ import { d2cChannelNet, d2cSubNet } from '../../api/_d2cNet.js'
 
 const pick = v => ({ rev: v.rev || 0, excRev: v.excRev || 0, units: v.units || v.aspUnits || 0, returnUnits: v.returnUnits || 0, cancelRev: v.cancelRev || 0, codCancelRev: v.codCancelRev || 0, rtoRev: v.rtoRev || 0, cirRev: v.cirRev || 0, exchRev: v.exchRev || 0, returnRev: v.returnRev || 0 })
 
+// The P&L payload may carry rows (static pnl-data*.json) or reductions (live pnl_detail): both go through shopifyNetScaleSums.
+const pnlAgg = sh => want => shopifyNetScaleSums(sh, want)
+
 export function withD2cChannelNet(data) {
   const sh = data?.shopify, cm = data?.chMap?.Shopify
   if (!sh || !cm) return data
-  const d = d2cChannelNet(sh, data.subChannelMap)
-  if (!d || !(d.net > 0)) return data
+  const d = d2cChannelNet(sh, data.subChannelMap, pnlAgg(sh))
+  // inputs not loaded yet (fast phase) or no sub-channel data: leave the payload as it is
+  if (!d || !d.reliable || !(d.net > 0)) return data
   const delta = d.net - (parseFloat(cm.netRev) || 0)
   if (Math.abs(delta) < 0.5) return data
   return { ...data, chMap: { ...data.chMap, Shopify: { ...cm, netRev: d.net } }, netRevenueCalc: (parseFloat(data.netRevenueCalc) || 0) + delta, d2cNetShift: delta }
@@ -52,7 +56,7 @@ export function sub1Scale(sh, subCatData, variant, subChannelMap) {
   const raw = netOfRows(subCatData).net
   if (!(raw > 0)) return 1
   const sm = subChannelMap?.MyFrido
-  if (sm) { const t = d2cSubNet(sh, 'MyFrido', sm).net; if (t > 0) return t / raw }
+  if (sm) { const r = d2cSubNet(sh, 'MyFrido', sm, pnlAgg(sh)); if (r.reliable && r.net > 0) return r.net / raw }
   const { gross, totalReturnRev } = shopifyNetScaleSums(sh, variant)
   const gstRatio = gross > 0 ? 1 - (netOfRows(subCatData).excRev / gross) : 0
   return (gross - totalReturnRev) * (1 - gstRatio) / raw
