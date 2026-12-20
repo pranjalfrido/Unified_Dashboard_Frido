@@ -165,12 +165,6 @@ jobs:
           NEON_URL: ${{ secrets.NEON_URL }}
         run: node scripts/generate-pnl-cache.mjs
 
-      # NavAI metric snapshot: one ~450 KB file built from the JSON files above with the pages' formulas (no BigQuery,
-      # no secrets). The connector's fast lane reads it when NAVAI_FAST=1. Non-fatal: a failure only skips the file.
-      - name: Build NavAI metric snapshot
-        continue-on-error: true
-        run: node frido-data-connector/scripts/build-navai-snapshot.mjs --dir public --prev public/navai-snapshot.json --out public/navai-snapshot.json
-
       - name: Commit and push static data files
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -192,7 +186,6 @@ jobs:
                   public/customer-data.json public/return-analysis-data.json public/oos-data.json \
                   public/logistics-data-forward-cod.json public/logistics-data-forward-prepaid.json \
                   public/logistics-data-reverse-cod.json public/logistics-data-reverse-prepaid.json
-          if [ -f public/navai-snapshot.json ]; then git add public/navai-snapshot.json; fi
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "chore: update static data cache"
           git push origin main
