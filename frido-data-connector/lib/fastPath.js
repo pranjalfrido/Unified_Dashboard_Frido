@@ -9,7 +9,7 @@ import { checkEndpoint } from './pageAccess.js';
 import { dashAuth } from './dashboardApi.js';
 import { nowInstant } from './dates.js';
 import { getSnapshot } from './snapshotLive.js';
-import { inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInventoryAsk } from './inventoryProducts.js';
+import { inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInventoryAsk, isTransferQuestion, transferAnswer } from './inventoryProducts.js';
 import { maxAgeHours } from './snapshot.js';
 import { cachedSkuNames } from './productMatch.js';
 
@@ -54,6 +54,17 @@ export async function tryFastLane({ text, messages = null, user, attachments = [
     if (!snap) return null;
     // Product / SKU / warehouse stock (item 15): answered from the snapshot's per-SKU index. A product inventory question the
     // lane cannot answer (several unrelated matches, a size that fits 0 or 2+ SKUs) goes to the agent; it never gets the company total.
+    // Transfer quantity (21 Dec 2026): need = days × destination avg sale − destination stock, computed here (no model call).
+    if (snap.inventory && isTransferQuestion(text)) {
+      const fresh = (now.getTime() - new Date(snap.inventory.asOf).getTime()) / 3600e3 <= maxAgeHours('inv-data-7d');
+      const tr = fresh ? transferAnswer(snap.inventory, text, { names: cachedSkuNames() }) : { ok: false, reason: 'stale stock file' };
+      if (tr.ok) {
+        if (!checkEndpoint(user, 'inv-data-7d', {}).ok) { T?.set('fast_lane', 'no page access'); return { declined: 'no page access' }; }
+        T?.set('fast_lane', `answered: ${tr.kind}`);
+        return { text: tr.text, meta: { metric: `inventory_${tr.kind}`, scope: 'product', key: tr.kind, source: 'inv-data-7d', asOf: snap.inventory.asOf } };
+      }
+      if (tr.product) { T?.set('fast_lane', `transfer: ${tr.reason}`); return { declined: `transfer: ${tr.reason}` }; }
+    }
     // A follow-up in a stock chat ("Orthotics Posture Corrector Pro", "in BLR", "SKU wise", "show all SKUs" after a stock answer)
     // is a stock question too: the chat's topic decides (lib/inventoryProducts.js resolveInventoryAsk).
     const chat = messages?.length ? messages : [{ role: 'user', content: text }];

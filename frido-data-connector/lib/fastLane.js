@@ -159,6 +159,7 @@ function scopeLabel(metric, scope, entry) {
 }
 
 export const LIST_TOP = 10;   // lists show the top 10, then "N more — ask for the full list" (item 8)
+export const CAP_MIN = 12;    // a list of 12 rows or fewer is shown whole (21 Dec 2026)
 export function formatAnswer(metric, scope, entry) {
   const m = METRICS[metric];
   // The number comes first, so no digit in a label (S2D, D2C, 12-month) is read before it.
@@ -174,8 +175,10 @@ export function formatAnswer(metric, scope, entry) {
     const unitOf = i => (i === 1 ? (metric === 'intransit_buckets' ? 'pct' : entry.unit || m.unit) : 'count');
     const perOf = i => i === 1 && !!m.perUnit;
     out.push('', `| ${head2.join(' | ')} |`, `|${' --- |'.repeat(cols)}`);
-    for (const r of entry.rows.slice(0, LIST_TOP)) out.push(`| ${r.slice(0, cols).map((x, i) => (i === 0 ? x : fmtValue(x, unitOf(i), perOf(i)))).join(' | ')} |`);
-    if (entry.rows.length > LIST_TOP) out.push(`${entry.rows.length - LIST_TOP} more — ask for the full list.`);
+    const shown = entry.rows.length <= CAP_MIN ? entry.rows : entry.rows.slice(0, LIST_TOP);
+    for (const r of shown) out.push(`| ${r.slice(0, cols).map((x, i) => (i === 0 ? x : fmtValue(x, unitOf(i), perOf(i)))).join(' | ')} |`);
+    // blank line first: a text line right under a table is read as a table row
+    if (entry.rows.length > shown.length) out.push('', `${entry.rows.length - shown.length} more — ask for the full list.`);
   }
   out.push('', `Source: ${m.page} · data as of ${istTime(entry.asOf)}${entry.carried ? ' (kept from the month-end file)' : ''}.`);
   return out.join('\n');

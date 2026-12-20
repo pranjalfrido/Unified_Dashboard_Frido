@@ -65,6 +65,8 @@ Pulse may read `_inventory_shared.js` (read-only) so inventory answers can follo
 
 ## 6. Inventory planning logic (build as a tool in Step 5; until then answer with this logic, labelled custom)
 
+**Transfer to one warehouse (computed by the connector, 21 Dec 2026):** "How much <SKU / product> should we send to <warehouse> to cover N days?" is answered in code, from Inventory Health (Regular warehouses, 7-day avg sale): need = N × destination avg sale/day (rounded up) − destination stock. Need ≤ 0 → "No transfer needed: BLR has X units (D days) vs Y needed for N days". Otherwise the quantity and the source warehouse with the most excess DOI that can spare stock beyond the same N days. No cover period in the question → 30 days, said in the answer. Copy it as it is. The full planning method below (best-window avg sale, lead time, safety days) is for order / replenishment plans, not for this transfer answer.
+
 **Stock** = Inventory Health logic, Regular + Live facilities (per warehouse or total as asked). Stock reaches 3PL warehouses by transfer from Pune (Vadgaon_OPS / Frido_Sudhawadi). PNQ also includes Vadgaon_Mobility (mobility products, from 10 Dec 2026). A facility named in the question ("Vadgaon Mobility", "Sudhawadi", "Vadgaon OPS" …) means that whole facility's stock, never a product-name filter (see facility names in knowledge/CLAUDE.md). Only Regular facilities are on Inventory Health; there is no Other Facilities (Dark Store / Frido Store) stock to quote.
 
 **Avg daily sale for planning (the most important step):**

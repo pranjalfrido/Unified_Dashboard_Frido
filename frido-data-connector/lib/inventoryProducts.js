@@ -389,3 +389,93 @@ export function inventoryFinal(modelText, codeText) {
   return i < 0 ? `${code}\n\n${insight}` : `${code.slice(0, i).trimEnd()}\n\n${insight}\n${code.slice(i)}`;
 }
 export const hasSkuTable = t => /^\|\s*(?:SKU|Warehouse)\s*\|/m.test(String(t || ''));
+
+// ── transfer quantity (21 Dec 2026): computed in code, never by the model ────
+// need = days × destination avg sale/day − destination stock (avg sale rounded up per day, as the page's DOI does).
+// need ≤ 0 → "No transfer needed"; else the quantity and the source warehouse with the most excess DOI (stock beyond the same
+// cover there). One SKU, or one product (all its SKUs together).
+const TRANSFER_Q = /\b(?:send(?!\s+(?:me|us)\b)|transfer|move|ship|dispatch|allocate|replenish|stock\s+up|top\s+up)\b/i;
+const TRANSFER_WORDS = /\b(?:how|much|many|should|shall|can|could|we|i|you|do|does|need|needs|needed|send|transfer|move|ship|dispatch|allocate|replenish|stock|up|top|to|into|from|for|cover|covers|covering|days?|weeks?|months?|of|qty|quantity|units?|the|a|an|enough|more|it|there|what|is|be|would|want|please|pls)\b/gi;
+const locInner = re => re.source.replace(/^\\b/, '').replace(/\\b$/, '');
+function locAfter(q, words) {
+  for (const [code, re] of LOC_WORDS) if (new RegExp(`\\b(?:${words})\\s+(?:the\\s+)?${locInner(re)}`, 'i').test(q)) return code;
+  return null;
+}
+export const transferDest = q => locAfter(String(q || ''), 'to|into|for|in|at') || (TRANSFER_Q.test(q) ? locationOf(String(q || '').replace(new RegExp(`\\bfrom\\s+\\w+`, 'gi'), ' ')) : null);
+export const isTransferQuestion = q => TRANSFER_Q.test(String(q || '')) && !!transferDest(q) && !OTHER_METRIC.test(String(q || ''));
+function coverDays(q) {
+  const t = String(q);
+  let m;
+  if ((m = /(\d{1,3})\s*(?:-\s*)?days?\b/i.exec(t))) return { days: Number(m[1]), given: true };
+  if ((m = /(\d{1,2})\s*(?:-\s*)?weeks?\b/i.exec(t))) return { days: Number(m[1]) * 7, given: true };
+  if ((m = /(\d{1,2})\s*(?:-\s*)?months?\b/i.exec(t))) return { days: Number(m[1]) * 30, given: true };
+  if (/\b(?:a|one)\s+month\b/i.test(t)) return { days: 30, given: true };
+  if (/\b(?:a|one)\s+week\b/i.test(t)) return { days: 7, given: true };
+  return { days: 30, given: false };
+}
+export function transferAnswer(idx, question, opts = {}) {
+  const q = String(question || '');
+  if (!idx?.rows?.length || !isTransferQuestion(q)) return { ok: false, reason: 'not a transfer question' };
+  const dest = transferDest(q), from = locAfter(q, 'from');
+  const { days, given } = coverDays(q);
+  const words = stripLocations(q).replace(/\d+\s*(?:-\s*)?(?:days?|weeks?|months?)\b/gi, ' ').replace(TRANSFER_WORDS, ' ').replace(SC_WORDS, ' ');
+  const m = matchProducts(catalogOf(idx, opts.names), words);
+  const skus = m.mentions.filter(x => x.kind === 'sku'), prods = m.mentions.filter(x => x.kind !== 'sku');
+  let rows, label;
+  if (skus.length === 1 && !prods.length) {
+    const r = idx.rows.find(x => x.s.toUpperCase() === skus[0].text.toUpperCase());
+    if (!r) return { ok: false, product: true, reason: `SKU ${skus[0].text} is not in the stock file` };
+    const size = r.s.toUpperCase().split('-').slice(2).map(x => x.replace(/1$/, '')).join(' ');
+    rows = [r]; label = `${r.s} (${r.p}${size ? `, ${size}` : ''})`;
+  } else if (!skus.length && prods.length && !m.none.length) {
+    const subs = [...new Set(prods.flatMap(x => x.matches.map(y => y.sub)))];
+    if (subs.length !== 1) return { ok: false, product: true, reason: `${subs.length} products match: ask which one` };
+    rows = idx.rows.filter(r => r.p === subs[0]); label = subs[0];
+    if (!rows.length) return { ok: false, product: true, reason: 'product not in the stock file' };
+  } else return { ok: false, product: m.mentions.length > 0 || m.none.length > 0, reason: m.none.length ? `unmatched words "${m.none[0].text}"` : 'no single SKU or product named' };
+
+  const at = loc => ({ loc, ...atLocation(rows, loc) });
+  const d = at(dest), daily = Math.ceil(d.avg), needed = days * daily, need = needed - d.units;
+  const per = loc => { const w = at(loc); return { ...w, spare: Math.max(0, w.units - days * Math.ceil(w.avg)) }; };
+  const others = LOCS.filter(l => l !== dest).map(per).filter(w => w.units > 0);
+  const cover = `${days} days${given ? '' : ' (no cover period given, 30 days used)'}`;
+  const dDoi = d.doi == null ? 'no sales' : `${n0(d.doi)} days`;
+  const head = [];
+  if (daily === 0) {
+    head.push(`**No transfer needed: ${dest} has no sales of ${label} in the last 7 days** (${n0(d.units)} units there) · stock as of ${idx.time}`);
+  } else if (need <= 0) {
+    head.push(`**No transfer needed: ${dest} has ${n0(d.units)} units (${dDoi}) vs ${n0(needed)} needed for ${cover}** · ${label} · avg sale ${perDay(d.avg)}/day at ${dest} · stock as of ${idx.time}`);
+  } else {
+    // source: the asked one, else the warehouse with the most excess DOI that has stock to spare beyond the same cover
+    const cands = (from ? others.filter(w => w.loc === from) : others.filter(w => w.spare > 0))
+      .sort((a, b) => (b.doi == null ? Infinity : b.doi) - (a.doi == null ? Infinity : a.doi) || b.spare - a.spare);
+    head.push(`**Send ${n0(need)} units of ${label} to ${dest}** — ${dest} has ${n0(d.units)} units (${dDoi}) vs ${n0(needed)} needed for ${cover} at ${perDay(d.avg)}/day · stock as of ${idx.time}`);
+    if (!cands.length) head.push('', `No other warehouse has stock beyond ${days} days of its own sales to spare${from ? ` (${from} has none)` : ''}: this needs a purchase / production order, not a transfer.`);
+    else {
+      const best = cands[0];
+      const take = Math.min(need, best.spare || best.units);
+      let line = `Suggested source: **${best.loc}** — ${n0(best.units)} units, DOI ${best.doi == null ? 'n/a (no sales)' : n0(best.doi)}; can spare ${n0(best.spare)} and still keep ${days} days.`;
+      if (take < need) {
+        const rest = cands.slice(1).filter(w => w.spare > 0);
+        line += rest.length ? ` That covers ${n0(take)}; the other ${n0(need - take)} from ${rest.slice(0, 2).map(w => `${w.loc} (can spare ${n0(w.spare)})`).join(', ')}.` : ` That covers ${n0(take)}; no other warehouse has stock to spare for the other ${n0(need - take)}.`;
+      }
+      head.push('', line);
+    }
+  }
+  const table = [`| Warehouse | Units | Avg/day | DOI | Spare beyond ${days} d |`, '|---|---|---|---|---|',
+    ...[d, ...others.sort((a, b) => b.units - a.units)].filter(w => w.units > 0 || w.avg > 0).map(w => { const p = w.loc === dest ? null : per(w.loc); return `| ${w.loc}${w.loc === dest ? ' (to)' : ''} | ${n0(w.units)} | ${perDay(w.avg)} | ${w.doi == null ? '—' : n0(w.doi)} | ${p ? n0(p.spare) : '—'} |`; })];
+  const text = [...head, '', ...table, '', `Rule: need = ${days} days × ${dest} avg sale (rounded up per day) − ${dest} stock; spare = a warehouse's stock beyond ${days} days of its own sales.`, '', source(idx)].join('\n');
+  return { ok: true, kind: need > 0 && daily > 0 ? 'transfer' : 'no_transfer', need: daily > 0 ? Math.max(0, need) : 0, text };
+}
+
+// Agent path: which code answer replaces the model's text (null = keep the model's). The computed stock / transfer answer
+// always; an inventory_products tool answer when it is the only data, or when the model's answer lost the SKU table. A transfer
+// / quantity question never gets a plain stock answer in place of its transfer answer (21 Dec 2026).
+const QTY_Q = /\b(?:how\s+(?:much|many)|what\s+(?:qty|quantity)|quantity|qty)\b[^?]*\b(?:send|transfer|move|ship|dispatch|allocate|replenish|reorder|order|stock\s+up)\b/i;
+export function stockCodeAnswer({ computed = null, toolTexts = [], finalText = '', question = '' } = {}) {
+  if (computed?.kind === 'inventory' || computed?.kind === 'transfer') return computed.text;
+  if (isTransferQuestion(question) || QTY_Q.test(String(question))) return null;
+  const inv = toolTexts.filter(t => String(t).startsWith('Copy these figures as they are (Inventory > Health'));
+  if (!inv.length || (inv.length !== toolTexts.length && hasSkuTable(finalText))) return null;
+  return inv.join('\n\n---\n\n').replace(/^Copy these figures as they are[^\n]*\n+/gm, '');
+}

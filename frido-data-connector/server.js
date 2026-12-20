@@ -30,9 +30,9 @@ import { freshnessNote } from './lib/freshness.js';
 import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion, cachedSkuNames } from './lib/productMatch.js';
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
 import { knownNumbers, unverified, underivable, connectorTotals, replaceTables, tsvToMarkdown } from './lib/numberCheck.js';
-import { fixFormats, finishAnswer, quantityBackstop } from './lib/answerFix.js';
+import { fixFormats, finishAnswer, quantityBackstop, QUANTITY_Q } from './lib/answerFix.js';
 import { sqlGuard } from './lib/sqlGuard.js';
-import { buildInventoryIndex, inventoryProductsTool, inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInventoryAsk, inventoryFinal, hasSkuTable } from './lib/inventoryProducts.js';
+import { buildInventoryIndex, inventoryProductsTool, inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInventoryAsk, inventoryFinal, hasSkuTable, isTransferQuestion, transferAnswer, stockCodeAnswer } from './lib/inventoryProducts.js';
 import { getSnapshot } from './lib/snapshotLive.js';
 import { maxAgeHours } from './lib/snapshot.js';
 import { sanitizeAnswer, lengthLimit } from './lib/answerGuard.js';
@@ -231,6 +231,14 @@ async function productMatchBlock(messages, user) {
     if (isShipmentMetricQuestion(latest)) return { block: '', computed: null };
     // Product / SKU stock, also as a follow-up in a stock chat ("Orthotics Posture Corrector Pro", "in BLR", "SKU wise" after a
     // stock answer; 21 Dec 2026 live issue): the chat's topic decides, the answer is computed here and returned as it is.
+    // Transfer quantity (21 Dec 2026): computed here; the model only adds one insight line.
+    if (isTransferQuestion(latest) && checkEndpoint(user, 'inv-data-7d', {}).ok) {
+      const tr = transferAnswer(await inventoryIndex(), latest, { names: cachedSkuNames() });
+      if (tr.ok) {
+        const block = `[Computed result, FINAL transfer quantity from Inventory > Health stock, calculated by the connector (need = days × destination avg sale − destination stock). This answer is shown to the person exactly as below; write at most ONE short insight line, using only numbers in it. Do not recompute or call tools.]\n${tr.text}`;
+        return { block, computed: { text: tr.text, kind: 'transfer' } };
+      }
+    }
     if (mayBeInventoryChat(messages) && checkEndpoint(user, 'inv-data-7d', {}).ok) {
       const invIdx = await inventoryIndex();
       const ask = resolveInventoryAsk(messages, invIdx, { names: cachedSkuNames() });
@@ -1057,9 +1065,8 @@ ${last.content}`;
       // Product stock answer (21 Dec 2026): the code answer as it is, plus at most one insight line of the model's. From the
       // inventory_products tool too, when it is the only data, or when the model's answer lost the SKU table.
       {
-        const invTool = toolTexts.filter(t => t.startsWith('Copy these figures as they are (Inventory > Health'));
-        const code = computed?.kind === 'inventory' ? computed.text
-          : invTool.length && (invTool.length === toolTexts.length || !hasSkuTable(finalText)) ? invTool.join('\n\n---\n\n').replace(/^Copy these figures as they are[^\n]*\n+/gm, '') : null;
+        const lastQ = String(messages.filter(m => m.role === 'user').at(-1)?.content ?? messages.filter(m => m.role === 'user').at(-1)?.text ?? '');
+        const code = stockCodeAnswer({ computed, toolTexts, finalText, question: lastQ });
         if (code) {
           const before = finalText;
           finalText = inventoryFinal(finalText, code);

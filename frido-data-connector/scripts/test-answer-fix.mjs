@@ -157,3 +157,61 @@ console.log(`test-answer-fix: ${n} checks passed (with items 11, 16, 18, 21)`);
   ok(f.fixes.includes('unsettled') && f.fixes.includes('change_pct') && /\(\+0\.5 pp\)/.test(f.text), 'finishAnswer: pp change and the unsettled line');
   console.log(`test-answer-fix: ${n} checks passed (with item 20)`);
 }
+
+// 21 Dec 2026 canary 00110-bac fixes: table caps, bucket %, hedges, headline, % change
+{
+  const { isRankedList, bucketShares, dropHedges, changeHeadline } = await import('../lib/answerFix.js');
+  const { lengthLimit, sanitizeAnswer, wrongWeekdays } = await import('../lib/answerGuard.js');
+  const rowsOf = t => t.split('\n').filter(l => /^\|/.test(l) && !/^\|[\s:|-]+\|$/.test(l)).length - 1;   // data rows of one table
+  const tbl = (head, rows) => [`| ${head.join(' | ')} |`, `|${' --- |'.repeat(head.length)}`, ...rows.map(r => `| ${r.join(' | ')} |`)].join('\n');
+  // 1a. Full D2C P&L: 14-line waterfall, a 10-row product table and a long note → nothing cut, prose goes first
+  const pnlLines = ['Gross Revenue (inc GST)', 'Returns & Cancellations', 'Net Revenue', 'COGS', 'Gross Margin', 'Packaging', 'Logistics', 'Payment gateway fees', 'CM1', 'Marketing (ads)', 'Other S&D', 'CM2', 'Fixed costs', 'EBITDA'];
+  const pnl = tbl(['Metric', '₹', '% of Net Rev'], pnlLines.map((l, i) => [l, `₹${(20 - i).toFixed(2)} Cr`, `${(40 - i).toFixed(1)}%`]));
+  const prods = tbl(['Product', 'Category', 'CM1', 'CM2'], Array.from({ length: 10 }, (_, i) => [`Product ${i + 1}`, 'Orthotics', `₹${90 - i * 5}.00 L`, `₹${30 - i}.00 L`]));
+  const longPnl = `**D2C Net Revenue: ₹22.55 Cr · CM1: ₹9.14 Cr (40.5%) · CM2: ₹1.80 Cr (8.0%)**\n\n${pnl}\n\n${'Commentary on the month. '.repeat(30)}\n\n### Top 10 Products by CM1\n\n${prods}\n\n${'More commentary here. '.repeat(30)}\n\nSource: P&L page · D2C · Nov 2026`;
+  const fp = finishAnswer(longPnl, { question: 'Full D2C P&L for last month', limit: lengthLimit('Full D2C P&L for last month') });
+  ok(pnlLines.every(l => fp.text.includes(`| ${l} |`)), 'P&L waterfall: every line kept (CM1, CM2, EBITDA)');
+  ok(prods.split('\n').every(l => fp.text.includes(l)), 'product table of 10 rows kept whole');
+  ok(!/more — ask for the full list/.test(fp.text) && !/Commentary on the month/.test(fp.text), 'no "N more"; prose dropped first');
+  ok(!isRankedList(['Metric', '₹'], pnlLines.map(l => [l, '₹1 Cr'])), 'P&L table is not a ranked list');
+  // 1b. ≤ 12 rows never cut (8 couriers; 12 channels)
+  const cour = tbl(['Courier', 'Shipments', 'Delivery %', 'RTO %', 'EDD Breach %'], Array.from({ length: 8 }, (_, i) => [`Courier ${i + 1}`, `${20 - i},000`, `${90 - i}.0%`, `${5 + i}.0%`, `${8 + i}.0%`]));
+  const fc = finishAnswer(`**Delivery rate 85.62% · RTO 10.64%** in Nov 2026.\n\n${cour}\n\n${'Notes. '.repeat(200)}\n\nSource: Logistics`, { question: 'Delivery rate and RTO % by courier, last month', limit: 900 });
+  eq(rowsOf(fc.text.split('\n\n').find(p => p.startsWith('| Courier'))), 8, 'all 8 couriers kept, even over the length limit');
+  // 1c. a ranked list over 12 rows: top 10 (or the N asked), the text's count fixed, the model's "more" line replaced
+  const neg = tbl(['Product', 'Category', 'CM1', 'Mktg Spend', 'CM2'], Array.from({ length: 25 }, (_, i) => [`Product ${i + 1}`, 'Cushions', '₹1.00 L', '₹2.00 L', `-₹${(25 - i) / 5} L`]));
+  const fn = finishAnswer(`**52 of 234 D2C products had negative CM2 in Nov 2026.** The top 25 by most negative CM2 are below; 27 more have smaller negative values.\n\n${neg}\n\n15 more — ask for the full list.\n\nSource: P&L`, { question: 'Which D2C products have negative CM2 last month?', limit: 1800 });
+  ok(/The top 10 by most negative CM2 are below; 42 more have smaller negative values\./.test(fn.text) && rowsOf(fn.text) === 10 && /^42 more — ask for the full list\./m.test(fn.text) && (fn.text.match(/more — ask for the full list/g) || []).length === 1, 'ranked 25 → top 10: "top 25" → "top 10", "27 more" → "42 more", one "42 more" line');
+  const f25 = finishAnswer(`**Top 25 SKUs by revenue**\n\n${neg}`, { question: 'top 25 SKUs by revenue last month' });
+  eq(rowsOf(f25.text), 25, '"top 25" asked → 25 rows kept');
+  // 1d. TAT buckets: 8 couriers kept, bucket % computed in code, the hedge line removed
+  const tat = tbl(['Courier', 'Delivered', '0–2 d', '2–4 d', '4–5 d', '5+ d'], [['Bluedart', '1,10,310', '14,516', '55,285', '17,985', '22,524'], ['ElasticRun', '19,555', '16,300', '2,851', '210', '194'], ...Array.from({ length: 6 }, (_, i) => [`C${i}`, '100', '40', '30', '20', '10'])]);
+  const ft = finishAnswer(`Avg in-transit: **3.46 days** across 1,79,884 delivered shipments.\n\n${tat}\n\nPer-courier shares are not pre-computed — the raw counts are shown above.\n\nSource: Logistics`, { question: 'in-transit TAT buckets last month', limit: 900 });
+  ok(/\| Bluedart \| 1,10,310 \| 14,516 \(13%\) \| 55,285 \(50%\) \| 17,985 \(16%\) \| 22,524 \(20%\) \|/.test(ft.text), 'bucket % added per courier');
+  ok(rowsOf(ft.text) === 8 && !/not pre-computed/.test(ft.text), 'all 8 couriers, hedge removed');
+  eq(bucketShares(tbl(['Courier', 'Delivered', '0–2 d', '2–4 d'], [['X', '100', '10', '20']])).includes('%'), false, 'buckets that do not add up to the total: no % (never guessed)');
+  // 4. % change in the headline when a period sits between value and "up from"
+  ok(/₹17\.56 Cr \(1–19 Dec 2026\), up from ₹17\.48 Cr \(\+0\.5%\)/.test(changeHeadline('How did MyFrido revenue change vs previous period this month?', '**MyFrido gross revenue is ₹17.56 Cr (1–19 Dec 2026), up from ₹17.48 Cr (1–19 Nov 2026) — a modest increase.**')), 'MyFrido: +0.5% in the headline');
+  // 4. AOV whole rupees on the agent path (table row label, and "from ₹1,726 to ₹1,624")
+  const aov = sanitizeAnswer('| Metric | 1–19 Dec 2026 | 1–19 Nov 2026 |\n|---|---|---|\n| Gross Revenue | ₹17,56,00,000 | ₹17,48,00,000 |\n| AOV | ₹1,624 | ₹1,726 |\n\nAOV dropped from ₹1,726 to ₹1,624.', { now: new Date('2026-12-20T15:00:00Z') });
+  ok(/\| AOV \| ₹1,624 \| ₹1,726 \|/.test(aov) && /from ₹1,726 to ₹1,624/.test(aov) && /₹17\.56 Cr/.test(aov) && !/K\b/.test(aov), 'AOV stays whole rupees; totals still Cr');
+  // 3. weekday labels on ranges
+  const wk = sanitizeAnswer('**D2C gross revenue was ₹5.67 Cr (7–13 Dec, Sun–Sun), down from ₹10.17 Cr (30 Nov – 6 Dec, Sun–Sun).**\n\nSource: Sales · 30 Nov – 6 Dec 2026 vs 7–13 Dec 2026 (Sun–Sun, IST)', { now: new Date('2026-12-20T15:00:00Z') });
+  ok(!/Sun–Sun/.test(wk) && (wk.match(/Mon–Sun/g) || []).length === 3, 'range weekday pairs fixed to Mon–Sun');
+  ok(wrongWeekdays('7–13 Dec, Sun–Sun', new Date('2026-12-20T15:00:00Z')).length === 1, 'audit flags a wrong range label');
+  // 5. headline first: a title line is not a headline
+  const fh = finishAnswer(`Full D2C P&L for November 2026:\n\n**D2C Net Revenue: ₹22.55 Cr · CM1: ₹9.14 Cr (40.5%) · CM2: ₹1.80 Cr (8.0%)**\n\n${pnl}`, { question: 'Full D2C P&L for last month' });
+  ok(fh.text.startsWith('**D2C Net Revenue: ₹22.55 Cr') && !/Full D2C P&L for November 2026:/.test(fh.text), 'P&L: value line first, the title lead-in dropped');
+  const cats = tbl(['Category', 'Gross Revenue', 'Orders'], [['Footwear', '₹8.31 Cr', '52,777'], ['Orthotics', '₹7.37 Cr', '83,303']]);
+  const fk = finishAnswer(`**Top 5 D2C categories by gross revenue — Nov 2026 (1–30 Nov)**\n\n${cats}\n\nFootwear leads.`, { question: 'Top 5 D2C categories by gross revenue last month' });
+  ok(fk.text.startsWith('**₹8.31 Cr** — Footwear'), 'top-5 title: headline built from the table first');
+  const fl = finishAnswer('**1. Channel scope**\n\nAvg Sale counts every channel; DRR counts Shopify only.', { question: 'Why is Avg Sale different from DRR?' });
+  ok(fl.text.startsWith('**1. Channel scope**'), 'a numbered section title is not moved as a headline');
+  // 6. hedges: computed in code when both values are there, else removed
+  const h1 = dropHedges('- **Volume:** Dec has 1,39,065 shipments vs 1,17,971 in Nov (+18% is not available from the page). Bluedart is largest.');
+  ok(/1,17,971 in Nov \(\+17\.9%\)\. Bluedart is largest\./.test(h1), 'bracketed hedge → change computed in code');
+  const h2 = dropHedges('Nearly 14% of Dec shipments are still in transit (the precise share is not available from the page).');
+  eq(h2, 'Nearly 14% of Dec shipments are still in transit.', 'bracketed hedge without two values → removed');
+  eq(dropHedges('No CN data has been uploaded for Nov 2026.'), 'No CN data has been uploaded for Nov 2026.', 'a real "no data" statement stays');
+  console.log(`test-answer-fix: ${n} checks passed (with the 21 Dec canary fixes)`);
+}

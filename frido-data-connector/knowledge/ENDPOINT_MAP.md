@@ -112,6 +112,7 @@ Any stock / inventory / DOI question about a product, product family, sub-catego
 - Warehouse: Regular units at that location; DOI = floor(units ÷ ceil(location avg sale)), the page's per-location rows.
 - Several matching products: a product table (Product · Units · DOI · Status; SKU count in the headline) plus the SKU table of the biggest, ending with the other products' real names to ask for. "SKU wise" = one SKU table over all of them. More than 15 products, or 3+ categories: ask which one.
 - SKU table (phone layout, max 5 columns): SKU · Units · Avg/day · DOI · Status; website Stock Out SKUs in one line under it. Up to 25 in-stock rows, then "N more SKUs"; SKUs at 0 units in one line. Data time = the stock snapshot time in IST.
+- Transfer quantity (21 Dec 2026): "send <SKU / product> to <warehouse> for N days" is computed by the connector: need = N × destination avg sale/day (rounded up) − destination stock; ≤ 0 = "No transfer needed"; else the quantity + the source with the most excess DOI. Shown as it is.
 - Follow-ups in a stock chat (21 Dec 2026): after a stock answer, a bare product / SKU name, "SKU wise", "in BLR", "show all (SKUs)" is a stock question about the chat's topic; the connector resolves it in code. The computed stock answer is shown as it is; the model may add at most one insight line.
 
 ## Group 3b — Inventory → Inward (`inward`, POST `/api/inward`, new page, merged 23 Nov 2026)

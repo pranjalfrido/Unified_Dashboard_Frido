@@ -4,7 +4,7 @@
 // regularLocations / regStockStatus).
 // Data: C:\temp\inv-data-7d-live.json (scripts/fetch-live-expected.mjs) if present, else ../public/inv-data-7d.json.
 import { readFileSync, existsSync } from 'fs';
-import { buildInventoryIndex, inventoryAnswer, inventoryProductsTool, isInventoryQuestion, resolveInventoryAsk, mayBeInventoryChat, inventoryFinal, hasSkuTable, isModifierOnly } from '../lib/inventoryProducts.js';
+import { buildInventoryIndex, inventoryAnswer, inventoryProductsTool, isInventoryQuestion, resolveInventoryAsk, mayBeInventoryChat, inventoryFinal, hasSkuTable, isModifierOnly, transferAnswer, isTransferQuestion, stockCodeAnswer } from '../lib/inventoryProducts.js';
 import { buildSnapshot } from '../lib/snapshot.js';
 import { tryFastLane, _setSnapshotForTest } from '../lib/fastPath.js';
 
@@ -239,6 +239,34 @@ const maxCols = t => Math.max(0, ...t.split('\n').filter(l => l.startsWith('|'))
   check('guard: an insight line with numbers not in the code answer is dropped', foreign === code);
 }
 
+// ── transfer quantity in code (21 Dec 2026): need = days × dest avg/day − dest stock ──
+{
+  const t1 = 'How much FR-OPC-M1 should we send to BLR to cover 40 days?';
+  const w = pageLocation([pageSku('FR-OPC-M1')], 'BLR'), needed = 40 * Math.ceil(w.avg), need = needed - w.units;
+  const a = transferAnswer(idx, t1);
+  check('transfer: the canary question is a transfer question', isTransferQuestion(t1));
+  check(need <= 0
+    ? `transfer: FR-OPC-M1 → BLR: "No transfer needed: BLR has ${ind(w.units)} units (${w.doi} days) vs ${ind(needed)} needed for 40 days"`
+    : `transfer: FR-OPC-M1 → BLR: send ${ind(need)}`,
+    a.ok && (need <= 0 ? headOf(a.text).startsWith(`**No transfer needed: BLR has ${ind(w.units)} units (${ind(w.doi)} days) vs ${ind(needed)} needed for 40 days**`) : headOf(a.text).startsWith(`**Send ${ind(need)} units of FR-OPC-M1`)), a.ok ? headOf(a.text) : a.reason);
+  // a SKU short at its destination: quantity + the source with the most excess DOI that can spare stock
+  const gg = pageLocation([pageSku('FR-OPPC-L1')], 'GGN'), need2 = 40 * Math.ceil(gg.avg) - gg.units;
+  const b = transferAnswer(idx, 'How much FR-OPPC-L1 should we send to GGN to cover 40 days?');
+  const spare = ['PNQ', 'BLR', 'MUM', 'KOL', 'HYD', 'CHN'].map(l => ({ l, ...pageLocation([pageSku('FR-OPPC-L1')], l) })).map(x => ({ ...x, spare: Math.max(0, x.units - 40 * Math.ceil(x.avg)) })).filter(x => x.spare > 0 && x.units > 0).sort((p, q) => (q.doi ?? Infinity) - (p.doi ?? Infinity));
+  if (need2 > 0) {
+    check(`transfer: FR-OPPC-L1 → GGN = ${ind(need2)} units, source ${spare[0]?.l}`, b.ok && headOf(b.text).startsWith(`**Send ${ind(need2)} units of FR-OPPC-L1`) && b.text.includes(`Suggested source: **${spare[0].l}**`), b.ok ? b.text.slice(0, 300) : b.reason);
+  }
+  const c = transferAnswer(idx, 'transfer Orthotics Posture Corrector Pro to MUM for 60 days');
+  check('transfer: a product (all its SKUs) works too, with the cover days asked', c.ok && /Orthotics Posture Corrector Pro to MUM|No transfer needed: MUM/.test(headOf(c.text)) && /needed for 60 days/.test(headOf(c.text)), c.ok ? headOf(c.text) : c.reason);
+  check('transfer: warehouse table has at most 5 columns', maxCols(b.text) <= 5 && maxCols(a.text) <= 5);
+  // the agent-path guard never puts a plain stock answer in place of a transfer answer
+  const stockTool = `Copy these figures as they are (Inventory > Health numbers; product total first, then the SKU table).\n\n${inventoryAnswer(idx, 'FR-OPC-M1 stock in BLR').text}`;
+  check('guard: transfer question + model transfer answer → kept (not replaced by the stock answer)', stockCodeAnswer({ toolTexts: [stockTool], finalText: '**Send 0 units** — BLR already has 243 days.', question: t1 }) === null);
+  check('guard: computed transfer answer → shown as it is', stockCodeAnswer({ computed: { kind: 'transfer', text: a.text }, question: t1 }) === a.text);
+  check('guard: plain stock question, model lost the SKU table → stock answer restored', !!stockCodeAnswer({ toolTexts: [stockTool], finalText: 'BLR has 4,909 units.', question: 'FR-OPC-M1 stock in BLR' }));
+  for (const q of ['FR-OPC-M1 stock in BLR', 'send me BLR stock', 'Delhivery RTO in BLR', 'sales in BLR last month']) check(`not a transfer question: "${q}"`, !isTransferQuestion(q));
+}
+
 // ── the agent tool returns the same text ─────────────────────────────────────
 {
   const t = inventoryProductsTool(idx, { products: ['arch support sleepers'] });
@@ -279,6 +307,8 @@ const maxCols = t => Math.max(0, ...t.split('\n').filter(l => l.startsWith('|'))
     const r = await tryFastLane({ text: f, messages: [...q2msgs, { role: 'assistant', content: q2?.text || '' }, { role: 'user', content: f }], user: admin, now });
     check(`fast lane: follow-up "${f}" after Q2 → answered in the lane`, !!r?.text && r.meta.followUp, JSON.stringify(r).slice(0, 160));
   }
+  const tq = await tryFastLane({ text: 'How much FR-OPC-M1 should we send to BLR to cover 40 days?', user: admin, now });
+  check('fast lane: transfer question answered in code (no model call)', !!tq?.text && /^inventory_(?:no_)?transfer$/.test(tq.meta.metric), JSON.stringify(tq).slice(0, 160));
   const okMsg = await tryFastLane({ text: 'ok', messages: [...q2msgs, { role: 'assistant', content: q2?.text || '' }, { role: 'user', content: 'ok' }], user: admin, now });
   check('fast lane: "ok" after a stock answer → not re-answered', !okMsg?.text);
   delete process.env.NAVAI_FAST;

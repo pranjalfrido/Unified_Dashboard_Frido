@@ -3,18 +3,23 @@
 //
 //   fixFormats(text)              bare counts ≥ 1,00,000 written without Indian commas (210091, 1,234,567) → 2,10,091 / 12,34,567.
 //                                 ₹ amounts are fixed by sanitizeAnswer (lib/answerGuard.js); this replaces the "format_fix" call.
-//   capTables(text, {full})       a markdown table with more than LIST_TOP data rows keeps the top 10 and says "N more — ask for
-//                                 the full list". Skipped when the question asks for the full list.
+//   capTables(text, {full})       only a RANKED LIST (top-N of products / SKUs / ...) with more than 12 data rows is cut, to the
+//                                 top 10 (or the N the question asks for), with "N more — ask for the full list" and the text's
+//                                 count fixed ("top 25 below" → "top 10 below"). P&L / waterfall / metric tables, totals rows,
+//                                 time series and tables of 12 rows or fewer are never cut; columns are never dropped (21 Dec).
+//   bucketShares(text)            TAT-style bucket counts (0–2 d, 2–4 d, 5+ d) get each row's share in code: "14,516 (13%)".
+//   dropHedges(text)              "(+18% is not available from the page)", "Per-courier shares are not pre-computed": the
+//                                 number is computed in code when the sentence gives both values, otherwise the hedge is removed.
 //   headlineFirst(text)           the answer starts with the headline number line: a leading table or heading gets the first
 //                                 prose line with a number moved above it, or a headline built from the table.
 //   claimCheck(text, {totals})    "majority / most / more than half / half / doubled / tripled / halved" must match the numbers;
 //                                 a claim the numbers contradict is replaced by the computed share or change.
 //   changeHeadline(q, text)       a change / comparison question gets the % change (pp for % metrics) in the first line.
 //   cogsNoteFix(text, note)       one COGS note, copied from the pnl tool's "COGS month used:" line; reworded notes removed.
-//   trimToLimit(text, limit)      over the length limit: tables are cut to 5 rows, then trailing prose paragraphs are dropped.
+//   trimToLimit(text, limit)      over the length limit: trailing prose paragraphs are dropped; table rows never (21 Dec).
 //   finishAnswer(text, opts)      all of the above in order; returns { text, fixes: [names] }.
 import { indianInt } from './format.js';
-import { LIST_TOP } from './fastLane.js';
+import { LIST_TOP, CAP_MIN } from './fastLane.js';
 
 const isRow = l => /^\s*\|.*\|\s*$/.test(l);
 const isSep = l => /^\s*\|[\s:|-]+\|\s*$/.test(l);
@@ -46,33 +51,131 @@ function tableBlocks(lines) {
   }
   return out;
 }
+// A ranked list: entity rows (products, SKUs, categories, states, campaigns, couriers ...) ordered by a metric. Never a P&L /
+// waterfall (most first cells are P&L lines), a metric comparison ("Metric" column), a time series or a bucket table.
+const PNL_LINE = /\b(?:revenue|cogs|margin|cm\s?[123]|ebitda|gross|net|returns?|cancell\w*|discounts?|marketing|ads?|s\s?&\s?d|snd|logistics|packaging|commissions?|fees?|gst|profit|contribution|expenses?|costs?|orders?|units|aov|roas)\b/i;
+const NOT_RANKED_HEAD = /^(?:metrics?|line(?:\s+item)?|particulars|kpis?|components?|months?|dates?|weeks?|days?|periods?|buckets?|stages?|steps?|p\s?&\s?l(?:\s+line)?|head|item\s+head)$/i;
+export function isRankedList(head, data) {
+  if (data.length <= CAP_MIN) return false;
+  if (NOT_RANKED_HEAD.test(plainCell(head[0] || ''))) return false;
+  if (data.filter(r => PNL_LINE.test(plainCell(r[0] || ''))).length >= data.length * 0.4) return false;
+  if (data.every(r => /^\W*(?:\d{1,2}\s+[A-Z][a-z]{2}|[A-Z][a-z]{2}\s+\d{4}|\d{4}-\d{2}|w\/?c|week)/i.test(plainCell(r[0] || '')))) return false;
+  return true;
+}
+const MORE_LINE = /\bmore\b[^\n]*\b(?:full\s+list|show\s+all|ask\b)/i;
 export function capTables(text, opts = {}) {
-  const top = opts.top ?? LIST_TOP;
+  const top = Math.max(opts.top ?? LIST_TOP, 1);
   if (opts.full) return String(text);
   const lines = String(text).split('\n');
   const blocks = tableBlocks(lines);
   if (!blocks.length) return String(text);
   const out = [];
+  const counts = [];                          // [shown, total] of every table that was cut
   let k = 0;
   for (const b of blocks) {
     out.push(...lines.slice(k, b.start + 2));
     const body = lines.slice(b.start + 2, b.end);
     const data = body.filter(l => !isTotalCell(cellsOf(l)[0]));
     const totals = body.filter(l => isTotalCell(cellsOf(l)[0]));
-    if (data.length > top) {
-      out.push(...data.slice(0, top), ...totals);
-      const already = /\bmore\b.*\bfull list\b/i.test(lines[b.end] || '') || /\bmore\b.*\bfull list\b/i.test(lines[b.end + 1] || '');
-      if (!already) out.push('', `${data.length - top} more — ask for the full list.`);
-    } else out.push(...body);
     k = b.end;
+    if (!isRankedList(cellsOf(lines[b.start]), data.map(cellsOf)) || data.length <= top) { out.push(...body); continue; }
+    out.push(...data.slice(0, top), ...totals);
+    // the model's own "N more …" line after the table is replaced by the right count
+    for (let j = k; j < Math.min(k + 3, lines.length); j++) if (MORE_LINE.test(lines[j])) { lines[j] = ''; }
+    out.push('', `${data.length - top} more — ask for the full list.`);
+    counts.push([top, data.length]);
   }
   out.push(...lines.slice(k));
-  return out.join('\n').replace(/\n{3,}/g, '\n\n');
+  let t = out.join('\n').replace(/\n{3,}/g, '\n\n');
+  // prose that names a count the table no longer shows ("the top 25 below", "here are the top 50") says what is shown
+  // and a "27 more have …" count in that sentence grows by the rows cut, as does the "N more" line under the table
+  for (const [shown, total] of counts) {
+    let extra = null;
+    t = t.split('\n').map(l => {
+      if (isRow(l)) return l;
+      let hit = false;
+      let x = l.replace(/\b(top|first|these)\s+(\d+)\b/gi, (m, w, n) => (Number(n) > shown && Number(n) <= Math.max(total, 50) ? ((hit = true), `${w} ${shown}`) : m));
+      if (hit) x = x.replace(/\b(\d+)(\s+more)\b(?!\s+—\s+ask)/i, (m, n, rest) => { extra = Number(n); return `${Number(n) + total - shown}${rest}`; });
+      return x;
+    }).join('\n');
+    if (extra != null) t = t.replace(`${total - shown} more — ask for the full list.`, `${extra + total - shown} more — ask for the full list.`);
+  }
+  return t;
+}
+
+// ── 2b. bucket shares (TAT buckets) ──────────────────────────────────────────
+const BUCKET_HEAD = /^(?:[<>≤≥]\s*)?\d+(?:\.\d+)?\s*(?:[–-]\s*\d+(?:\.\d+)?)?\s*\+?\s*(?:d|days?|h|hrs?|hours?)\s*\+?$/i;
+const TOTAL_HEAD = /^(?:delivered|shipments?|total|orders?|count|volume)$/i;
+const numIn = c => { const m = /^-?[\d,]+(?:\.\d+)?$/.exec(plainCell(c)); return m ? Number(m[0].replace(/,/g, '')) : null; };
+export function bucketShares(text) {
+  const lines = String(text).split('\n');
+  for (const b of tableBlocks(lines)) {
+    const head = cellsOf(lines[b.start]).map(plainCell);
+    const bcols = head.map((h, j) => (j > 0 && BUCKET_HEAD.test(h) ? j : -1)).filter(j => j > 0);
+    if (bcols.length < 2) continue;
+    const tcol = head.findIndex((h, j) => j > 0 && TOTAL_HEAD.test(h));
+    for (let i = b.start + 2; i < b.end; i++) {
+      const c = cellsOf(lines[i]);
+      const vals = bcols.map(j => numIn(c[j] || ''));
+      if (vals.some(v => v == null)) continue;                 // a cell with % already, or text: leave the row
+      const sum = vals.reduce((x, y) => x + y, 0);
+      const tot = tcol > 0 ? numIn(c[tcol] || '') : sum;
+      if (!tot || Math.abs(sum - tot) > tot * 0.01) continue;   // buckets must add up to the total: never guess
+      bcols.forEach((j, n) => { const p = (vals[n] / tot) * 100; c[j] = `${plainCell(c[j])} (${p < 1 && p > 0 ? p.toFixed(1) : Math.round(p)}%)`; });
+      lines[i] = `| ${c.join(' | ')} |`;
+    }
+  }
+  return lines.join('\n');
+}
+
+// ── 2c. hedges ───────────────────────────────────────────────────────────────
+const HEDGE = /\bnot\s+(?:directly\s+)?(?:available|shown|given|provided|computed)\s+(?:from|on|in|by)\s+the\s+(?:page|dashboard|data|tool)s?\b|\bnot\s+pre-?computed\b|\bthe\s+page\s+does(?:n't|\s+not)\s+(?:show|give|provide|compute)\b|\bthe\s+precise\s+\w+\s+is\s+not\s+available\b/i;
+const VAL2 = '(₹\\s?)?(-?\\d(?:[\\d,]*\\d)?(?:\\.\\d+)?)\\s?(%|Cr|L|K)?(?![A-Za-z0-9])';
+function changeIn(sentence) {
+  const m = new RegExp(`${VAL2}(?:\\s+[A-Za-z]+){0,3}\\s+(?:vs\\.?|versus|against|compared (?:to|with))\\s+\\**${VAL2}`, 'i').exec(sentence);
+  if (!m) return null;
+  const a = valOf(m[4], m[5], m[6]), b = valOf(m[1], m[2], m[3]);     // a = before (after "vs"), b = now
+  if (a.kind !== b.kind || !a.v || !Number.isFinite(b.v)) return null;
+  if (a.kind === 'pct') { const d = b.v - a.v; return `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} pp`; }
+  const p = ((b.v - a.v) / Math.abs(a.v)) * 100;
+  return `${p >= 0 ? '+' : '−'}${Math.abs(p).toFixed(1)}%`;
+}
+export function dropHedges(text) {
+  const out = [];
+  for (const line of String(text).split('\n')) {
+    if (isRow(line) || !HEDGE.test(line)) { out.push(line); continue; }
+    // a hedge in brackets: the change computed from the sentence's own two values, or nothing
+    let l = line.replace(/\s*\(([^()\n]*)\)/g, (m, inner) => {
+      if (!HEDGE.test(inner)) return m;
+      const sentence = line.slice(0, line.indexOf(m));
+      const c = changeIn(sentence.split(/(?<=[.!?])\s+/).pop() || sentence);
+      return c ? ` (${c})` : '';
+    });
+    if (HEDGE.test(l)) {
+      const prefix = (/^\s*(?:[-*•>]+\s+|\d+[.)]\s+)/.exec(l) || [''])[0];
+      const keep = l.slice(prefix.length).split(/(?<=[.!?])\s+(?=[A-Z*"'(])/).filter(x => !HEDGE.test(x));
+      l = keep.length ? prefix + keep.join(' ') : '';
+      if ((l.match(/\*\*/g) || []).length % 2) l = l.endsWith('**') ? l.slice(0, -2) : `${l}**`;
+    }
+    if (l.trim()) out.push(l);
+    else if (out.length && out.at(-1).trim()) out.push('');
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 // ── 3. headline first ────────────────────────────────────────────────────────
 const NOT_HEADLINE = l => !l.trim() || isRow(l) || /^\s*#{1,6}\s/.test(l) || /^\s*(?:_?source\b|_?data\s+as\s+of\b|as\s+of\b|\d+\s+more\b)/i.test(l.replace(/[*_>]/g, ''));
-const hasNumber = l => /\d/.test(l.replace(/\b\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b(?:\s+\d{4})?/gi, '').replace(/\b(?:19|20)\d{2}\b/g, ''));
+// A headline carries a value: ₹ amount, %, a count with a unit or Indian commas. Not a title: dates and date ranges, years,
+// "Top 5", list numbers ("1. Channel scope") and digits inside names (D2C, CM1) do not count (21 Dec 2026).
+const MON_W = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*';
+const hasNumber = l => {
+  const x = String(l).replace(/\*\*/g, '')
+    .replace(new RegExp(`\\b\\d{1,2}(?:\\s+${MON_W})?\\s*[–-]\\s*\\d{1,2}\\s+${MON_W}\\b(?:\\s+\\d{4})?`, 'gi'), ' ')
+    .replace(new RegExp(`\\b\\d{1,2}\\s+${MON_W}\\b(?:\\s+\\d{4})?|\\b${MON_W}\\s+\\d{4}\\b`, 'gi'), ' ')
+    .replace(/\b(?:19|20)\d{2}\b/g, ' ').replace(/\b(?:top|first|last|bottom)\s+\d+\b/gi, ' ')
+    .replace(/^\s*(?:[-*•]\s+)?\d+[.)]\s+/, ' ').replace(/\b[A-Za-z]+\d[A-Za-z\d]*\b/g, ' ');
+  return /₹\s?\d|\d\s?%|\d(?:[\d,]*\d)?(?:\.\d+)?\s?(?:Cr|L|K|pp|x|×|days?|d|hrs?|units?|orders?|shipments?|SKUs?|products?|customers?)\b|\d{1,3}(?:,\d{2,3})+|\b\d{3,}\b|\b\d+\.\d+\b/i.test(x);
+};
 const pctOf = c => { const m = /(-?\d+(?:\.\d+)?)\s?%/.exec(c); return m ? Number(m[1]) : null; };
 export function headlineFirst(text) {
   const lines = String(text).split('\n');
@@ -84,7 +187,8 @@ export function headlineFirst(text) {
   const idx = lines.findIndex((l, i) => i > first && !NOT_HEADLINE(l) && hasNumber(l) && !/^\s*[-*•]\s/.test(l));
   if (idx > 0) {
     const line = lines[idx].trim();
-    const rest = lines.filter((_, i) => i !== idx);
+    // a title / lead-in line with no value ("Full D2C P&L for November 2026:") is dropped when the headline moves above it
+    const rest = lines.filter((_, i) => i !== idx && !(i === first && /:\s*$/.test(L.trim()) && !isRow(L)));
     return [line, '', ...rest].join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
   // otherwise a headline from the first table
@@ -263,7 +367,7 @@ export function changeHeadline(question, text) {
   const h = lines[i];
   const pats = [
     { re: new RegExp(`\\bfrom\\s+\\**${VAL}\\**\\s+to\\s+\\**${VAL}`, 'i'), prev: 1, cur: 4 },
-    { re: new RegExp(`${VAL}\\**\\s*[,(]?\\s*(?:vs\\.?|versus|against|compared (?:to|with)|(?:down|up) from|from)\\s+\\**${VAL}`, 'i'), prev: 4, cur: 1 },
+    { re: new RegExp(`${VAL}\\**(?:\\s*\\([^()\\n]{1,40}\\))?\\s*[,(—–-]?\\s*(?:vs\\.?|versus|against|compared (?:to|with)|(?:down|up) from|from)\\s+\\**${VAL}`, 'i'), prev: 4, cur: 1 },
   ];
   for (const { re, prev, cur } of pats) {
     const m = re.exec(h);
@@ -293,13 +397,13 @@ export function unsettledFix(text, unsettled) {
 
 // ── 5. length ────────────────────────────────────────────────────────────────
 export function trimToLimit(text, limit) {
-  let t = String(text);
+  const t = String(text);
   if (!limit || t.length <= limit) return t;
-  t = capTables(t, { top: 5 }).replace(/(\d+) more — ask for the full list\./, m => m);
-  if (t.length <= limit) return t;
+  // prose goes first, from the end; table rows, the headline, "N more", the Source / COGS / Not-comparable lines stay
   const paras = t.split(/\n{2,}/);
   const keep = paras.map(() => true);
-  const essential = (p, i) => i === 0 || p.split('\n').some(isRow) || /\bmore — ask for the full list\b/.test(p) || /^\W*(?:source|data as of|as of)\b/i.test(p.replace(/[*_>]/g, ''));
+  const essential = (p, i) => i === 0 || p.split('\n').some(isRow) || /\bmore — ask for the full list\b/.test(p)
+    || /^\W*(?:source|data as of|as of|cogs basis|not comparable yet)\b/i.test(p.replace(/[*_>]/g, ''));
   for (let i = paras.length - 1; i > 0 && keep.reduce((n, k, j) => n + (k ? paras[j].length + 2 : 0), 0) > limit; i--) if (!essential(paras[i], i)) keep[i] = false;
   return paras.filter((_, i) => keep[i]).join('\n\n');
 }
@@ -320,7 +424,10 @@ export function finishAnswer(text, opts = {}) {
   let t = String(text);
   const step = (name, next) => { if (next !== t) { fixes.push(name); t = next; } };
   step('format', fixFormats(t));
-  step('list_cap', capTables(t, { full: WANTS_FULL.test(opts.question || ''), top: opts.top }));
+  const askedTop = Number((/\btop\s+(\d{1,3})\b/i.exec(opts.question || '') || [])[1] || 0);
+  step('list_cap', capTables(t, { full: WANTS_FULL.test(opts.question || ''), top: Math.max(opts.top ?? LIST_TOP, askedTop) }));
+  step('bucket_pct', bucketShares(t));
+  step('hedge', dropHedges(t));
   step('count', fixCounts(t));
   const c = claimCheck(t, { totals: opts.totals });
   if (c.fixes.length) { fixes.push('claim'); t = c.text; }

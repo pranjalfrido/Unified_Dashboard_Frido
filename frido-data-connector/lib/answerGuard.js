@@ -29,9 +29,23 @@ function wdFor(day, monName, explicitYear, now) {
 }
 
 // "30 Nov (Sun)" / "Sun, 30 Nov" / "Monday 1 Dec 2026": the weekday is replaced by the one the calendar gives.
+// A date range with a weekday pair: "7–13 Dec, Sun–Sun", "30 Nov – 6 Dec 2026 (Sun–Sat)" → the calendar's first and last day.
+const RANGE_WD = new RegExp(`(\\d{1,2})(?:\\s+${MON_RE})?(?:\\s+(\\d{4}))?\\s*[–-]\\s*(\\d{1,2})\\s+${MON_RE}(?:\\s+(\\d{4}))?(\\**\\s*[,(]\\s*)(${WD_RE})(\\s*[–-]\\s*)(${WD_RE})(?![A-Za-z])`, 'gi');
+function rangeDays(d1, mon1, y1, d2, mon2, y2, now) {
+  const m1 = mon1 || mon2;
+  let yy1 = y1 || null;
+  if (!yy1 && y2) yy1 = MON.indexOf(m1.slice(0, 3).toLowerCase()) > MON.indexOf(mon2.slice(0, 3).toLowerCase()) ? String(Number(y2) - 1) : y2;
+  return [wdFor(Number(d1), m1, yy1, now), wdFor(Number(d2), mon2, y2, now)];
+}
 export function fixWeekdays(text, now = nowInstant()) {
   let out = String(text);
-  out = out.replace(new RegExp(`(\\d{1,2})(?:st|nd|rd|th)?\\s+${MON_RE}(?:\\s+(\\d{4}))?(\\**\\s*[(,]\\s*)(${WD_RE})(?![A-Za-z])`, 'gi'), (m, d, mon, yr, glue, wd) => {
+  out = out.replace(RANGE_WD, (m, d1, mon1, y1, d2, mon2, y2, glue, w1, dash, w2) => {
+    const [a, b] = rangeDays(d1, mon1, y1, d2, mon2, y2, now);
+    if (!a || !b) return m;
+    const head = m.slice(0, m.length - (glue.length + w1.length + dash.length + w2.length));
+    return `${head}${glue}${fullLike(w1, a)}${dash}${fullLike(w2, b)}`;
+  });
+  out = out.replace(new RegExp(`(\\d{1,2})(?:st|nd|rd|th)?\\s+${MON_RE}(?:\\s+(\\d{4}))?(\\**\\s*[(,]\\s*)(${WD_RE})(?![A-Za-z])(?!\\s*[–-]\\s*${WD_RE})`, 'gi'), (m, d, mon, yr, glue, wd) => {
     const w = wdFor(Number(d), mon, yr, now);
     return w ? m.slice(0, m.length - wd.length) + w : m;
   });
@@ -59,6 +73,7 @@ export const wrongWeekdays = (text, now = nowInstant()) => {
   for (const m of a.matchAll(re2)) if (fixWeekdays(m[0], now) !== m[0]) bad.push(m[0]);
   const re3 = new RegExp(`\\b${WD_RE}\\s*\\(\\s*\\d{1,2}(?:st|nd|rd|th)?\\s+${MON_RE}(?:\\s+\\d{4})?`, 'gi');
   for (const m of a.matchAll(re3)) if (fixWeekdays(m[0], now) !== m[0]) bad.push(m[0]);
+  for (const m of a.matchAll(RANGE_WD)) if (fixWeekdays(m[0], now) !== m[0]) bad.push(m[0].replace(/\*/g, ''));
   return bad;
 };
 
@@ -69,7 +84,8 @@ const RUPEE_PLAIN = /([-−]?)₹\s?([\d,]+(?:\.\d+)?)(?!\d)(?!\s?(?:Cr|L|K)(?![
 // Per-order / per-unit / per-customer amounts (AOV ₹1,694, CAC ₹641, ASP, price, cost per order or shipment, ₹/day) stay
 // whole rupees below ₹1 L (Suraj, 20 Dec 2026). Known from the words just before the amount (same line or table cell), the
 // words just after it ("₹420 per order", "₹1,200/day"), or the table column header.
-const PER_UNIT_BEFORE = /(?:\b(?:AOV|ASP|CAC|CPO|CPC|CPM|CPA|MRP|price|prices|priced|average order value|avg|average|per (?:order|unit|customer|shipment|day|item|piece|sku|pair)|cost per \w+|each|a day|daily)\b)[^₹|\n]{0,30}$/i;
+const PER_UNIT_BEFORE = /(?:\b(?:AOV|ASP|CAC|CPO|CPC|CPM|CPA|MRP|price|prices|priced|average order value|avg|average|per (?:order|unit|customer|shipment|day|item|piece|sku|pair)|cost per \w+|each|a day|daily)\b)(?:[^₹|\n]{0,30}|[^|\n]{0,45}?\b(?:from|to|vs\.?|and|versus)\s+)$/i;
+const PER_UNIT_ROW = /^\W*(?:AOV|ASP|CAC|CPO|CPC|CPM|CPA|MRP|avg\.?\s+(?:order|selling)\s+(?:value|price)|average\s+(?:order\s+value|selling\s+price)|price|cost\s+per\s+\w+)\b/i;
 const PER_UNIT_AFTER = /^(?:\s*(?:\/|per|a|an)\s?(?:order|unit|customer|shipment|day|item|piece|sku|pair)\b|\**\s*·\s*(?:D2C\s+|Amazon\s+)?(?:AOV|ASP|CAC|CPO|MRP|price)\b)/i;
 const PER_UNIT_HEADER = /\b(?:AOV|ASP|CAC|CPO|CPC|CPM|CPA|MRP|price|avg|average|per\b|\/\s?(?:order|unit|day|shipment|customer)|daily)/i;
 const AGGREGATE = /\b(?:gross|net|revenue|spend|sales|total|value|gmv|loss|profit|inventory|stock)\b/i;
@@ -89,7 +105,7 @@ function mapRupees(text, fn) {
       let per = (!!pm && !AGGREGATE.test(cell.slice(pm.index + pm[0].search(/\s|$/)))) || PER_UNIT_AFTER.test(after);
       if (!per && header && isRow(line) && !isSepRow(line)) {
         const col = (before.match(/\|/g) || []).length;
-        per = PER_UNIT_HEADER.test(header[col] || '');
+        per = PER_UNIT_HEADER.test(header[col] || '') || (col > 1 && PER_UNIT_ROW.test(line.split('|')[1] || ''));   // row label "AOV"
       }
       return fn(m, sign, num, per);
     });
