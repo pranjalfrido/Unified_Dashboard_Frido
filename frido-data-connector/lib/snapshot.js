@@ -6,6 +6,7 @@
 // Entry: { v, unit, start, end, source, asOf, page, note?, rows? }  rows = a small breakdown table.
 // A range is present only when a file holds exactly that range (MTD files end yesterday; closed months come from the
 // last-month files, or are carried forward from the previous snapshot). Anything else falls back to the full agent.
+import { headlineAov, aovNote } from './aov.js';
 import { overviewSalesMetrics } from './pageMetrics.js';
 import { logisticsPageMetrics, courierRows } from './logisticsMetrics.js';
 
@@ -102,7 +103,8 @@ function salesEntries(out, data, file) {
   add(out, 'net_revenue', 'all', s, e, m.netRevenueCalc, src, { note: 'provisional for the latest 15 days (rolling return rate)' });
   add(out, 'orders', 'all', s, e, m.nOrders, src);
   add(out, 'units', 'all', s, e, m.totalQty, src);
-  add(out, 'aov', 'all', s, e, m.blendedAOV, src);
+  const hA = headlineAov(data);   // the one headline AOV: D2C + Amazon SC (lib/aov.js)
+  if (hA) add(out, 'aov', 'all', s, e, hA.value, src, { note: aovNote(hA) });
   add(out, 'asp', 'all', s, e, data.scopedASP, src, { note: 'gross ÷ units, COUP/DFA units removed, six-channel scope (PULSE_METRICS #6)' });
   add(out, 'cir_value', 'all', s, e, data.cirRev, src);
   add(out, 'cancel_value', 'all', s, e, m.cancelRev, src);
@@ -128,7 +130,8 @@ function salesEntries(out, data, file) {
     add(out, 'net_revenue', sc, s, e, c.netRev, src, { note: 'provisional for the latest 15 days' });
     add(out, 'orders', sc, s, e, c.orders, src);
     add(out, 'units', sc, s, e, c.qty, src);
-    if (c.orders) add(out, 'aov', sc, s, e, c.rev / c.orders, src);
+    if (k === 'Amazon') { if (hA?.scAov) add(out, 'aov', sc, s, e, hA.scAov, src, { note: 'Seller Central gross ÷ FBA + MFN orders (VC has no customer orders)' }); }
+    else if (c.orders) add(out, 'aov', sc, s, e, c.rev / c.orders, src);
   }
   if (data.shopify?.totals?.aspQty) add(out, 'asp', 'd2c', s, e, data.shopify.totals.rev / data.shopify.totals.aspQty, src);
   const byCh = metric => ch.map(([k, c]) => [CHANNEL_LABEL[CHANNELS[k]], r2(c[metric])]).filter(r => r[1]).sort((a, b) => b[1] - a[1]);

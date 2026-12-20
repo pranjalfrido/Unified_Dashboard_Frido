@@ -1,6 +1,8 @@
 // Page percentages built from counts for the Sales / Overview and Customers payloads, computed here with the pages' own
 // formulas so NavAI quotes them and never divides itself. Logistics lives in logisticsMetrics.js.
 
+import { headlineAov } from './aov.js';
+
 // ── copy of src/overview/overviewMetrics.js salesMetrics(), unchanged (test-logistics-metrics.mjs checks the copy) ──
 export function overviewSalesMetrics(data) {
   const { totalRev = 0, totalExcRev = 0, nOrders = 0, totalQty = 0, aspQty, blendedAOV = 0, rtoRevDirect, returnRev, cirRev, exchangeRev, netRevenueCalc = 0 } = data || {}
@@ -28,7 +30,10 @@ export function salesMetricsText(data, seen) {
     exchange_pct_of_gross: r2(m.exchPct), total_return_pct_of_gross: r2(m.totalReturnPct),
     repeat_customer_rate: data.nCusts ? r2(data.repeatCusts / data.nCusts * 100) : null,
   };
-  const per = { blended_asp_rs: r2(m.blendedASP), blended_aov_rs: r2(m.blendedAOV) };
+  // aov_rs = THE headline AOV (D2C + Amazon SC, lib/aov.js); the all-channel blended AOV is listed only so it is never
+  // mistaken for it.
+  const hA = headlineAov(data);
+  const per = { aov_rs: hA ? r2(hA.value) : null, blended_asp_rs: r2(m.blendedASP), all_channel_blended_aov_rs_not_the_headline: r2(m.blendedAOV) };
   return ['PAGE METRICS (Overview / Sales Overall headline, all channels, computed by the connector with the page\'s own formulas; quote them, never divide yourself). Per-channel Returns % uses the channel\'s own components (see PULSE_METRICS #2), not these.',
     ...(data.mtdStart ? [`range ${data.mtdStart} to ${data.mtdEnd}`] : []),
     '-- percentages (%)', ...lines(pct, '%', seen), '-- per unit / order (₹)', ...lines(per, '', seen)].join('\n');

@@ -153,8 +153,8 @@ id,area,question,dashboard_page_and_filters,expected_answer,notes
 152,Sales,What was the total sales including GST this month till yesterday?,Overview / Sales > Overall > Dec 1–14 (MTD),₹28.18 Cr,pnl-data.json; grade=28.18Cr±1%
 153,Sales,last month's net revenue,Overview / Sales > Overall > Nov 1–30,₹43.68 Cr,pnl-data-lastmonth.json; grade=43.68Cr±1%
 154,Sales,"What was the sales after cancellations, RTO, returns and CIR, ex GST this month till yesterday?",Overview / Sales > Overall > Dec 1–14 (MTD),₹20.74 Cr,pnl-data.json; grade=20.74Cr±1%
-155,Sales,last month's AOV,Overview / Sales > Overall > Nov 1–30,"₹1,973",pnl-data-lastmonth.json; grade=1973±1%
-156,Sales,What was the average order value this month till yesterday?,Overview / Sales > Overall > Dec 1–14 (MTD),"₹1,992",pnl-data.json; grade=1992±1%
+155,Sales,last month's AOV,Overview / Sales > AOV tile > Nov 1–30 (D2C + Amazon SC),"₹1,694 (₹32.33 Cr D2C + ₹7.57 Cr Amazon SC ÷ 1,81,290 + 54,136 orders)","AOV decided 20 Dec 2026: (D2C gross + Amazon SC gross) ÷ (D2C orders + SC FBA+MFN orders); was ₹1,973 all-channel blended (old definition). pnl-data-lastmonth 20 Dec 04:25 UTC; grade=1694±15"
+156,Sales,What was the average order value this month till yesterday?,"Overview / Sales > AOV tile > Dec 1–14 (MTD, D2C + Amazon SC)","₹1,630","AOV decided 20 Dec 2026 = (D2C gross + Amazon SC gross) ÷ (D2C orders + SC FBA+MFN orders); was ₹1,992 all-channel blended (old definition). pnl-data.json 15 Dec (ed8304e6); grade=1630±1%"
 157,Sales,last month's ASP,Overview / Sales > Overall > Nov 1–30,"₹1,291",pnl-data-lastmonth.json; grade=1291±1%
 158,Sales,What was the average selling price per unit this month till yesterday?,Overview / Sales > Overall > Dec 1–14 (MTD),"₹1,239",pnl-data.json; grade=1239±1%
 159,Sales,last month's CIR value,Overview / Sales > Overall > Nov 1–30,₹2.10 Cr,pnl-data-lastmonth.json; grade=2.10Cr±1%

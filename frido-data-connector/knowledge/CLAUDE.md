@@ -543,7 +543,7 @@ ORDER BY gross_inc_gst DESC
 - Spare-part categories → remapped to "Others"
 - Coupon/DFA SKUs (contain `COUP` or `DFA`) → excluded from ASP/AOV
 - Shopify International → excluded from blended metrics unless "International" channel selected
-- Quick-commerce + Offline → excluded from blended AOV
+- AOV (headline, 20 Dec 2026) = D2C (Shopify excl. International) + Amazon Seller Central only: gross ÷ orders, ₹0 cancelled SC orders not counted. Quote PAGE METRICS `aov_rs`
 - Exchange deduction from Net Revenue → **NOT applied** (reverted 2026-08-19)
 
 ### Return rates
