@@ -171,6 +171,7 @@ import { staleKey, staleMatches } from './logisticsStale.js'
 import { loadDataFile } from './dataCache.js'
 import { paceApplies, prevMonthOf } from './overview/desktop/paceData.js'
 import { todayIST } from './overview/desktop/salesTrendData.js'
+import { istYesterdayStr } from './shell/partialDay.js'
 import { prefetchLastMonth } from './overview/desktop/useLastMonth.js'
 import { loadView, loadViewMeta } from './apiViews.js'
 import { startPreload } from './preload.js'
@@ -21257,9 +21258,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // Customer Support date range — shared by the top-bar picker and the page. Defaults to the
   // last day (yesterday): today's tickets and calls are still arriving.
   const [csRange, setCsRange] = useState(() => {
-    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    const y = new Date(); y.setDate(y.getDate() - 1)
-    return { start: iso(y), end: iso(y) }
+    const y = istYesterdayStr() // last COMPLETE day in IST (today is partial)
+    return { start: y, end: y }
   })
   const [csRefresh, setCsRefresh] = useState(0)
   const [custStatus, setCustStatus] = useState({}) // Customer page -> new header: { loading, at }
