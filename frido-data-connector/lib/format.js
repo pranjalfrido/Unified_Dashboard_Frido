@@ -1,6 +1,7 @@
 // Formats query results in the Indian system BEFORE the model sees them, so the model copies the
 // formatted value and never converts units itself (the 12,330,000 = "₹12.33 L" bug).
-//   ₹ amounts: >= 1 Cr -> ₹x.xx Cr, >= 1 L -> ₹x.xx L, below -> ₹ with Indian commas
+//   ₹ amounts: >= 1 Cr -> ₹x.xx Cr, >= 1 L -> ₹x.xx L, >= 1 K -> ₹x.xx K, below 1,000 -> whole ₹ (the one ₹ formatter;
+//   an answer never shows a bare 7-digit rupee figure, see lib/answerGuard.js)
 //   counts: Indian commas (1,53,451)     percentages: 1 decimal
 // Every formatted cell carries the raw value:  ₹1.23 Cr (raw 12330000)
 
@@ -33,6 +34,7 @@ export function formatRupees(n) {
   const sign = n < 0 ? '-' : '';
   if (a >= 1e7) return `${sign}₹${(a / 1e7).toFixed(2)} Cr`;
   if (a >= 1e5) return `${sign}₹${(a / 1e5).toFixed(2)} L`;
+  if (a >= 1e3) return `${sign}₹${(a / 1e3).toFixed(2)} K`;
   if (a < 100 && a % 1 !== 0) return `${sign}₹${a.toFixed(2)}`;
   return `${sign}₹${indianInt(a)}`;
 }
@@ -112,11 +114,11 @@ function slim(lines, ncol) {
 export function unformattedNumbers(answer, seen) {
   const bad = [];
   const text = String(answer);
-  for (const m of text.matchAll(/₹\s?-?[\d,]+(?:\.\d+)?(?:\s?(?:Cr|L)(?![A-Za-z]))?/g)) {
+  for (const m of text.matchAll(/₹\s?-?[\d,]+(?:\.\d+)?(?:\s?(?:Cr|L|K)(?![A-Za-z]))?/g)) {
     const v = m[0].replace(/\s+/g, ' ').replace('₹ ', '₹').trim();
     if (![...seen].some(f => f === v || f.replace(/\s/g, '') === v.replace(/\s/g, ''))) bad.push(v);
   }
-  for (const m of text.matchAll(/(?<![\d,.₹])(\d{1,3}(?:,\d{2,3})+|\d{6,})(?![\d,]*\.\d)(?!\s?(?:Cr|L)(?![A-Za-z]))/g)) {
+  for (const m of text.matchAll(/(?<![\d,.₹])(\d{1,3}(?:,\d{2,3})+|\d{6,})(?![\d,]*\.\d)(?!\s?(?:Cr|L|K)(?![A-Za-z]))/g)) {
     const raw = m[1];
     const n = Number(raw.replace(/,/g, ''));
     if (n >= 100000 && !/^(19|20)\d{2}$/.test(raw) && ![...seen].includes(raw) && ![...seen].includes(indianInt(n))) bad.push(raw);

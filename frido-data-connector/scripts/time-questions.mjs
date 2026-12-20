@@ -11,6 +11,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { fileURLToPath } from 'url';
 import path from 'path';
 import { parseGrade, grade, headline } from './grade-test-set.mjs';
+import { auditAnswer, lengthLimit } from '../lib/answerGuard.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const csv = readFileSync(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'), 'utf8');
@@ -101,10 +102,11 @@ async function main() {
       const r = {
         rep, type, id, question, status, seconds: +seconds.toFixed(1), first_byte_s: headersMs != null ? +(headersMs / 1000).toFixed(1) : null,
         model: body.model || null, text, timing: body.timing || null,
+        quality: status === 200 ? { chars: text.length, limit: lengthLimit(question), rulesBroken: Object.keys(auditAnswer(question, text)).map(Number) } : null,   // answer-quality rules 1-8, docs/NAVAI_ANSWER_FORMAT.md
         grade: gradable ? { expected: g.value, tol: g.tol, relative: g.relative, headline: headline(g, text)?.n ?? null, pass: status === 200 && grade(g, text) } : null,
       };
       result.runs.push(r);
-      console.log(`${type.padEnd(9)} ${String(r.seconds).padStart(6)} s [${status}]${r.grade ? (r.grade.pass ? ' PASS' : ' FAIL') : '     '} ${question}`);
+      console.log(`${type.padEnd(9)} ${String(r.seconds).padStart(6)} s [${status}]${r.quality?.rulesBroken.length ? ` rules ${r.quality.rulesBroken.join(',')}` : ''}${r.grade ? (r.grade.pass ? ' PASS' : ' FAIL') : '     '} ${question}`);
       writeFileSync(out, JSON.stringify(result, null, 2));
       await new Promise(res => setTimeout(res, gap * 1000));
     }

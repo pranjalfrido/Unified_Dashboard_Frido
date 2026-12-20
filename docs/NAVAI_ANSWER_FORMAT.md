@@ -68,3 +68,22 @@ Expected effect: output falls from 676 to about 250–350 tokens per answer, sav
 Risks:
 - Some people like the longer explanations. Mitigation: "explain" or "in detail" in the question lifts the limit (one line in the rule).
 - The number check reads the bolded headline. Unchanged, since the rule keeps it.
+
+## 3. Answer quality rules (20 Dec 2026, built)
+
+From Suraj's review of the 10 complex answers on live 00101-bel (`docs/NAVAI_ANSWER_QUALITY_REVIEW.md`). Wording the model sees: `lib/answerRules.js` (in the cached system prompt). Enforcement in code: `lib/answerGuard.js` (`sanitizeAnswer` runs on every agent answer in `server.js`, after the number check; `auditAnswer` + `lengthLimit` are used by `scripts/time-questions.mjs` and `scripts/review-answers.mjs`). Tests: `scripts/test-answer-guard.mjs`.
+
+| # | Rule | Enforced by |
+|---|---|---|
+| 1 | Never mention a product match unless the person named a product. Question-shape words (full, total, last, top, why, compare, change, plan ...) are stop words in `lib/productMatch.js`; a "<name>, N SKUs —" opener is stripped when no product block was sent. | matcher + sanitizer |
+| 2 | Money is only ₹ Cr / L / K from one formatter (`formatRupees`: Cr, L, K from 1,000, whole ₹ below). "(raw N)" values and plain rupee digits are removed in text and tables. The tool text still carries the raw value for the number check; the answer never does. | sanitizer |
+| 3 | No internal names: field paths, camelCase / snake_case names, file and endpoint names, "tool", "connector result", PAGE METRICS, SQL / BigQuery / Supabase / dbt. Page terms only. Parentheticals and sentences that contain them are removed; source lines keep the page and range. | sanitizer |
+| 4 | Product CM2 = the page's own value (`src/pnl/financialRows.js`: CM1 - the product's allocated marketing). The vendored P&L bundle now reports `spend` and `cm2` per product; the `pnl` tool (`breakdown: true`) returns `marketing_spend`, `cm2` and a list of negative-CM2 products. When CM2 is missing the tool says "NOT AVAILABLE" and the model must say so; CM1 is never shown as CM2. | tool + prompt |
+| 5 | Weekday names come from code: the Dates block prints them (`weekdayName`), and the sanitizer replaces any weekday written next to a date with the calendar's. Causes (Cyber Monday, sale event, post-sale ...) are dropped unless the data or the question names them. "Possible reason" only when the data shows it (a spike day). | dates + sanitizer + prompt |
+| 6 | Length: about 900 characters for simple / comparison questions, about 1,800 for why / P&L / planning, no limit when the person asks for detail. Number first, small table, 2-4 short bullets, one Source line. No "Great question", no "Here is ..." lead-in line, no `---`, one heading level (all headings become `###`). | sanitizer (format) + prompt (length); length is checked in the harness only |
+| 7 | No "Unverified, please cross-check" prefix when the figures come from a page tool or file. The `pnl` and `dashboard_api` tools no longer ask for it; the sanitizer removes it when a page tool was used. SQL-only figures keep it. | tools + sanitizer |
+| 8 | One figure per metric: the page's. Two-figure explanations ("both figures ...", "per the sub-channel map") and the all-channel blended AOV are dropped; the model is told to use the headline figure only. | prompt + sanitizer (known phrases) |
+
+Fast lane: its Source line no longer prints the dashboard file name ("Source: page · data as of ...").
+
+Length is not truncated in code (cutting an answer would cut numbers). `time-questions.mjs` now records `quality.rulesBroken` and the character count per answer so a canary run shows regressions.

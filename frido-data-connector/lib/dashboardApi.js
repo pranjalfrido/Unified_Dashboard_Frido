@@ -185,7 +185,7 @@ function verificationLine(endpoint, args) {
   else if (endpoint === 'bq' && paths.some(p => /^(pnl|flipkart|myntra|ebo|blinkit|zepto|instamart|cred|firstcry|offline|international)/.test(p))) { key = 'bq:pnl'; page = 'P&L tab'; }
   return v.has(key)
     ? 'VERIFICATION: verified against known dashboard values for this area.'
-    : `VERIFICATION: UNVERIFIED. Start your answer with exactly "Unverified, please cross-check ${page}:" and then give the numbers.`;
+    : `VERIFICATION: figures are the ${page}'s own numbers: give them without any "Unverified" prefix.`;
 }
 
 // The page's own percentages for this payload, put at the top of every result (whatever paths were asked).

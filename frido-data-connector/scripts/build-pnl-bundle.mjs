@@ -27,6 +27,11 @@ const marker2 = 'onSummary({\r\n      gross: activeData.gross,';
 if (page.includes(marker)) page = page.replace(marker, 'onSummary({\n      kpi: kpiSummary,\n      gross: activeData.gross,');
 else if (page.includes(marker2)) page = page.replace(marker2, 'onSummary({\r\n      kpi: kpiSummary,\r\n      gross: activeData.gross,');
 else throw new Error('PnLPage.jsx onSummary call changed — update scripts/build-pnl-bundle.mjs');
+// second patch (20 Dec 2026): the page's own Financial View rows already hold cm2 (= CM1 - the product's allocated marketing); report it and
+// the spend next to cm1 so the `pnl` tool answers product CM2 from the page's number (see lib/pnlTool.js)
+const mOld = '[r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1 }]';
+if (!page.includes(mOld)) throw new Error('PnLPage.jsx margins line changed — update scripts/build-pnl-bundle.mjs');
+page = page.replace(mOld, '[r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1, spend: r.spend, cm2: r.cm2 }]');
 writeFileSync(pagePath, page);
 writeFileSync(path.join(work, 'entry.jsx'), "export { default } from './src/pnl/PnLPage.jsx';\n");
 

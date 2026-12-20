@@ -43,7 +43,13 @@ const STOP = new Set(('a an and any are as at be by can could did do does for fr
   'jan feb mar apr may jun jul aug sep sept oct nov dec january february march april june july august september october november december ' +
   'q1 q2 q3 q4 fy rs inr lakh lakhs cr crore crores percent pct rate ratio share by between within during after before since until till into over under ' +
   'out of oos low critical excess dead slow moving status location warehouse vendor vendors supplier suppliers rejected rejection rejections ' +
-  'wise level split breakup break variant variants size sizes facility facilities').split(/\s+/));
+  'wise level split breakup break variant variants size sizes facility facilities ' +
+  // 20 Dec 2026 live: "Full D2C P&L" began "Full Finger With Touch Screen Finger Sport Gloves, 4 SKUs". Question-shape words never name a product
+  // (only words that are not part of a real product name, because one stop word blocks the whole span).
+  'full complete entire whole every each some only just still yet ever more less same other another pnl p l statement report reports summary overview ' +
+  'trend trends change changes changed drop drops dropped fall fell rise rose increase decrease growth difference different reason reasons cause causes ' +
+  'driver drivers explain where does did done being been had having plan planning target targets goal goals forecast estimate expected actual ' +
+  'against among rank ranking ranked basis based bucket buckets band bands range ranges cm cm1 cm2 gm nr snd tat positive negative').split(/\s+/));
 
 // Generic and metric words (15 Dec 2026 canary: "zero-attempt RTO" matched "Napa Zero Sneakers", "non-delivery report" matched
 // "Spare Parts"). Unlike STOP they may sit inside a longer product name ("napa zero sneakers" still matches), but a span made

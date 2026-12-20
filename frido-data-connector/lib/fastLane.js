@@ -167,7 +167,7 @@ export function formatAnswer(metric, scope, entry) {
     out.push('', `| ${head2.join(' | ')} |`, `|${' --- |'.repeat(cols)}`);
     for (const r of entry.rows.slice(0, 8)) out.push(`| ${r.slice(0, cols).map((x, i) => (i === 0 ? x : fmtValue(x, unitOf(i)))).join(' | ')} |`);
   }
-  out.push('', `Source: ${m.page} · dashboard file ${entry.source}, data as of ${istTime(entry.asOf)}${entry.carried ? ' (kept from the month-end file)' : ''}.`);
+  out.push('', `Source: ${m.page} · data as of ${istTime(entry.asOf)}${entry.carried ? ' (kept from the month-end file)' : ''}.`);
   return out.join('\n');
 }
 

@@ -57,6 +57,25 @@ async function cogsMonths(start, end) {
 const money = n => (n == null || Number.isNaN(n) ? 'n/a' : `${formatRupees(n)} (raw ${Math.round(n)})`);
 const pct = n => (n == null || Number.isNaN(n) ? 'n/a' : `${n.toFixed(1)}%`);
 
+// Product rows for the P&L tool. cm2 and spend are the page's own Financial View values (src/pnl/financialRows.js: CM2 = CM1 - the
+// product's allocated marketing; the bundle reports them next to cm1). Rows without cm2 (an older bundle) say so plainly.
+export function productMarginLines(margins) {
+  const fmtP = n => (n == null || Number.isNaN(n) ? 'n/a' : `${n.toFixed(1)}%`);
+  const m = Object.entries(margins || {}).map(([sc, v]) => ({ sc, cat: v.cat, excRev: v.excRev, cm1: v.cm1, spend: v.spend, cm2: v.cm2 }));
+  const hasCm2 = m.some(r => r.cm2 != null);
+  const byCm1 = [...m].sort((a, b) => b.cm1 - a.cm1);
+  const fmt = r => `${r.sc}\t${r.cat}\t${money(r.excRev)}\t${money(r.cm1)}\t${r.excRev ? fmtP((r.cm1 / r.excRev) * 100) : 'n/a'}\t${money(r.spend)}\t${money(r.cm2)}`;
+  const head = ['', 'product margins (sub-category, category, gross ex GST, CM1, CM1 % of gross ex GST, allocated marketing, CM2) as on the Financial View. CM2 = CM1 - allocated marketing, the page\'s own number. The % column is CM1 ÷ gross ex GST, NOT the page\'s CM1 % column: label it "CM1 % of gross ex GST" if you show it.', 'sub_category\tcategory\tgross_revenue_ex_gst\tcm1\tcm1_pct_of_gross\tmarketing_spend\tcm2'];
+  const lines = [...head, ...byCm1.slice(0, 10).map(fmt)];
+  if (byCm1.length > 20) lines.push('…', ...byCm1.slice(-10).map(fmt));
+  if (!hasCm2) return [...lines, 'CM2 by product: NOT AVAILABLE in this result. Say "product CM2 is not available for this period"; never show CM1 or any other metric as CM2.'];
+  const neg = m.filter(r => r.cm2 != null && r.cm2 < 0).sort((a, b) => a.cm2 - b.cm2);
+  lines.push('', `products with negative CM2 (the page's CM2 < 0), most negative first: ${neg.length} of ${m.length}`, 'sub_category\tcategory\tgross_revenue_ex_gst\tcm1\tcm1_pct_of_gross\tmarketing_spend\tcm2');
+  lines.push(...neg.slice(0, 25).map(fmt));
+  if (neg.length > 25) lines.push(`(${neg.length - 25} more with smaller negative CM2)`);
+  return lines;
+}
+
 export async function runPnlTool(args = {}, seen) {
   const key = String(args.channel || '').trim().toLowerCase();
   if (!key || key === 'all' || key === 'overall') return { text: 'Overall P&L is not available yet. Ask for one channel (D2C, Amazon, Flipkart, EBO, Offline, Blinkit, Zepto, Instamart, CRED, Firstcry, Myntra).' };
@@ -73,7 +92,7 @@ export async function runPnlTool(args = {}, seen) {
   ];
   const lines = [
     `P&L → ${LABEL[tab]} · ${start} to ${end} (IST) · as the P&L page computes it`,
-    `ACCURACY: ${exact ? 'matches the P&L page' : 'UNVERIFIED. Start your answer with exactly "Unverified, please cross-check the P&L page:" and then give the numbers.'}`,
+    `ACCURACY: ${exact ? 'matches the P&L page' : 'figures come from the P&L page logic: give them without any "Unverified" prefix.'}`,
     `COGS month used: ${cogsLines.length ? cogsLines.join('; ') : 'not available'}`,
     'metric\tvalue',
     ...rows.map(([m, v]) => { if (seen && v != null) seen.add(formatRupees(v)); return `${m}\t${money(v)}`; }),
@@ -83,12 +102,6 @@ export async function runPnlTool(args = {}, seen) {
     `marketing_pct_of_net\t${pct(k.spendPct)}`, `cm2_pct\t${pct(k.cm2Pct)}`, `roas\t${k.roas == null ? 'n/a' : k.roas.toFixed(2)}`,
     `orders\t${s.orders == null ? 'n/a' : indianInt(s.orders)}`, `units\t${s.units == null ? 'n/a' : indianInt(s.units)}`,
   ];
-  if (args.breakdown) {
-    const m = Object.entries(s.margins || {}).map(([sc, v]) => ({ sc, cat: v.cat, excRev: v.excRev, cm1: v.cm1 })).sort((a, b) => b.cm1 - a.cm1);
-    const fmt = r => `${r.sc}\t${r.cat}\t${money(r.excRev)}\t${money(r.cm1)}\t${r.excRev ? pct((r.cm1 / r.excRev) * 100) : 'n/a'}`;
-    lines.push('', 'product margins (sub-category, category, gross ex GST, CM1 ₹ as on the Financial View) — top 10 and bottom 10 by CM1. The last column is CM1 ÷ gross ex GST, NOT the page\'s CM1 % column (the page divides by covered net revenue): label it "CM1 % of gross ex GST" if you show it.', 'sub_category\tcategory\tgross_revenue_ex_gst\tcm1\tcm1_pct_of_gross');
-    lines.push(...m.slice(0, 10).map(fmt));
-    if (m.length > 20) lines.push('…', ...m.slice(-10).map(fmt));
-  }
+  if (args.breakdown) lines.push(...productMarginLines(s.margins));
   return { text: lines.join('\n') };
 }

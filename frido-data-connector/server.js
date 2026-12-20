@@ -29,6 +29,8 @@ import { freshnessNote } from './lib/freshness.js';
 import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion } from './lib/productMatch.js';
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
 import { knownNumbers, unverified, replaceTables, tsvToMarkdown } from './lib/numberCheck.js';
+import { sanitizeAnswer } from './lib/answerGuard.js';
+import { ANSWER_RULES } from './lib/answerRules.js';
 import { fillTotals, keyColumns } from './lib/tableHints.js';
 import { chooseModel, OPUS, SONNET, allowsForcedTool } from './lib/modelChoice.js';
 // The liquidation flow's small calls force a tool (tool_choice tool): they stay on Sonnet 4.6 whatever NAVAI_SONNET_MODEL says.
@@ -69,6 +71,8 @@ function buildSystemBlocks(userTexts) {
 You have access to the run_command tool which connects to Frido's live business data. NEVER answer business questions from memory — always use run_command to query live data first.
 
 ${kb.always}
+
+${ANSWER_RULES}
 
 ${FILE_SAFETY_PROMPT}`;
   // Knowledge blocks: 1-hour cache (20 Dec 2026, D3). At ~10 questions a day the 5-minute cache had expired before the next
@@ -959,6 +963,15 @@ ${last.content}`;
           T.count('numbers_replaced');
           log({ user: user.email, role: user.role, target: 'answer_numbers_replaced', allowed: true, unchecked: odd.length, replaced });
         }
+      }
+
+      // Final-answer guard (lib/answerGuard.js): raw-rupee values, internal names, separators, filler, the Unverified prefix on page data,
+      // a product-match opener when no product was named, extra heading levels and wrong weekday names are fixed in code.
+      if (finalText) {
+        const lastQuestion = String(messages.filter(m => m.role === 'user').at(-1)?.content ?? messages.filter(m => m.role === 'user').at(-1)?.text ?? '');
+        const pageData = toolTexts.some(t => /^(?:ACCURACY|VERIFICATION):/m.test(t)) || !!computed;
+        const cleaned = sanitizeAnswer(finalText, { productNamed: !!matchBlock, pageData, evidence: `${toolTexts.join('\n')}\n${lastQuestion}` });
+        if (cleaned && cleaned !== finalText) { T.count('answer_sanitized'); finalText = cleaned; }
       }
 
       // Cost per answer: one line with the model(s) used and the tokens (no question text), and the spend tracker per model.

@@ -119668,7 +119668,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
     (activeData.dailyPnL || []).forEach((d) => {
       if (byDate[d.date]) Object.assign(byDate[d.date], d);
     });
-    const margins = withMargins ? Object.fromEntries(buildFinancialRows({ subCatData: activeData.subCatData, skuData: activeData.skuData, adSpendMap: activeAdSpendMap || {}, sndBySku: activeSndBySku, mobilityNetBySubCat: activeMobilityNetBySubCat, netScale: activeNetScale, cogsMonthlyMap, startDate: filters.start, endDate: filters.end }).allRows.filter((r) => r.cm1 != null).map((r) => [r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1 }])) : null;
+    const margins = withMargins ? Object.fromEntries(buildFinancialRows({ subCatData: activeData.subCatData, skuData: activeData.skuData, adSpendMap: activeAdSpendMap || {}, sndBySku: activeSndBySku, mobilityNetBySubCat: activeMobilityNetBySubCat, netScale: activeNetScale, cogsMonthlyMap, startDate: filters.start, endDate: filters.end }).allRows.filter((r) => r.cm1 != null).map((r) => [r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1, spend: r.spend, cm2: r.cm2 }])) : null;
     onSummary({
       kpi: kpiSummary,
       gross: activeData.gross,
