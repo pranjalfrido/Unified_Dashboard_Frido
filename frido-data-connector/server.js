@@ -24,7 +24,7 @@ import { runCnTool } from './lib/cnTool.js';
 import { runDashboardApi, ENDPOINTS as DASH_ENDPOINTS } from './lib/dashboardApi.js';
 import { isBillingError, alertBilling, UNAVAILABLE_MESSAGE } from './lib/billingAlert.js';
 import { normalizeSql, datesBlock } from './lib/dates.js';
-import { periodBlock } from './lib/dateRange.js';
+import { periodInfo } from './lib/dateRange.js';
 import { enrichSkus, wrongNames } from './lib/skuMaster.js';
 import { freshnessNote } from './lib/freshness.js';
 import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion, cachedSkuNames } from './lib/productMatch.js';
@@ -767,8 +767,10 @@ const httpServer = http.createServer(async (req, res) => {
       if (computed) toolTexts.push(computed.text);
       // Items 16/17: the period resolved in code (whole Mon–Sun weeks, same weekdays for "this week", weekday names from code).
       const latestQ = String(messages.filter(m => m.role === 'user').at(-1)?.content ?? messages.filter(m => m.role === 'user').at(-1)?.text ?? '');
-      const periodNote = isAcknowledgement(latestQ) ? '' : periodBlock(latestQ);
+      const period = isAcknowledgement(latestQ) ? { note: '', unsettled: null } : periodInfo(latestQ);
+      const periodNote = period.note;
       if (periodNote) T.count('period_resolved');
+      if (period.unsettled) T.count('period_unsettled');
       const preBlock = [periodNote, matchBlock].filter(Boolean).join('\n\n');
       if (preBlock && loopMessages.length && loopMessages[loopMessages.length - 1].role === 'user') {
         const last = loopMessages[loopMessages.length - 1];
@@ -1029,7 +1031,9 @@ ${last.content}`;
         // Lists top 10, headline number first, claims that match the numbers, length limit: all in code (items 8–10).
         // a product stock answer keeps its SKU table (up to 25 rows, item 15) and is not trimmed
         const invAns = computed?.kind === 'inventory' || toolTexts.some(t => t.startsWith('Copy these figures as they are (Inventory > Health'));
-        const done = finishAnswer(finalText, { question: lastQuestion, limit: invAns ? null : lengthLimit(lastQuestion), top: invAns ? 25 : undefined, totals: connectorTotals(toolTexts) });
+        // Item 19: the COGS note comes only from the pnl tool's own line (the last P&L result of this answer).
+        const cogsNote = [...toolTexts.join('\n').matchAll(/^COGS month used: (.+)$/gm)].map(m => m[1].trim()).at(-1) || null;
+        const done = finishAnswer(finalText, { question: lastQuestion, limit: invAns ? null : lengthLimit(lastQuestion), top: invAns ? 25 : undefined, totals: connectorTotals(toolTexts), cogsNote, unsettled: period.unsettled });
         if (done.text && done.text !== finalText) { for (const f of done.fixes) T.count(`answer_fix_${f}`); finalText = done.text; }
         const withQty = quantityBackstop(lastQuestion, finalText, [...new Set(failures)]);
         if (withQty !== finalText) { T.count('answer_fix_quantity'); finalText = withQty; }

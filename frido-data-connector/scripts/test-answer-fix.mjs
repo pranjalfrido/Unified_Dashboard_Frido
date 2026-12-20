@@ -107,3 +107,53 @@ console.log(`test-answer-fix: ${n} checks passed (with items 11, 16, 18, 21)`);
   eq(quantityBackstop('BLR stock of FR-OPC-M1', 'BLR has 40 units.'), 'BLR has 40 units.');
   console.log(`test-answer-fix: ${n} checks passed (with item 23)`);
 }
+
+// item 22: % change in the headline of a change question
+{
+  const { changeHeadline } = await import('../lib/answerFix.js');
+  const q = 'How did MyFrido revenue change vs previous period this month?';
+  eq(changeHeadline(q, '**MyFrido revenue: ₹1.20 Cr vs ₹1.41 Cr** in the same days last month.\n\nMore text.'),
+    '**MyFrido revenue: ₹1.20 Cr vs ₹1.41 Cr** (−14.9%) in the same days last month.\n\nMore text.');
+  eq(changeHeadline(q, 'MyFrido revenue went from ₹1.41 Cr to ₹1.20 Cr.'), 'MyFrido revenue went from ₹1.41 Cr to ₹1.20 Cr (−14.9%).');
+  eq(changeHeadline('RTO % this month compared to last month', '**RTO 7.4%, down from 6.9%** last month.'), '**RTO 7.4%, down from 6.9%** (+0.5 pp) last month.');
+  eq(changeHeadline('D2C orders last week vs the week before', 'D2C orders: 12,400 vs 10,000.'), 'D2C orders: 12,400 vs 10,000 (+24.0%).');
+  const has = '**MyFrido revenue ₹1.20 Cr, down 14.9%** vs ₹1.41 Cr.';
+  eq(changeHeadline(q, has), has, 'a headline that already gives the change is left alone');
+  eq(changeHeadline(q, '**MyFrido revenue ₹1.20 Cr (−14.9%)** vs ₹1.41 Cr.'), '**MyFrido revenue ₹1.20 Cr (−14.9%)** vs ₹1.41 Cr.');
+  eq(changeHeadline('What was MyFrido revenue this month?', 'MyFrido ₹1.20 Cr vs ₹1.41 Cr.'), 'MyFrido ₹1.20 Cr vs ₹1.41 Cr.', 'not a change question');
+  eq(changeHeadline(q, 'Revenue ₹1.20 Cr vs 38% last month.'), 'Revenue ₹1.20 Cr vs 38% last month.', 'different kinds: no %');
+  eq(changeHeadline(q, 'Revenue fell in 7 Dec vs 30 Nov week.'), 'Revenue fell in 7 Dec vs 30 Nov week.', 'dates are not values');
+}
+
+// item 19: one COGS note, from the pnl tool line only
+{
+  const { cogsNoteFix } = await import('../lib/answerFix.js');
+  const note = 'Nov 2026 uses its own per-SKU cost (actual)';
+  const ans = '**D2C CM2 ₹2.10 Cr** on net revenue ₹18.4 Cr.\n\n| Metric | Value |\n|---|---|\n| COGS | ₹5.2 Cr |\n\nCOGS for November is carried forward from October. Note: COGS uses estimated costs for new SKUs.\n\nSource: P&L · D2C · Nov 2026';
+  const out = cogsNoteFix(ans, note);
+  eq((out.match(/COGS basis:/g) || []).length, 1, 'exactly one note');
+  ok(out.includes('COGS basis: Nov 2026 uses its own per-SKU cost (actual).\n\nSource: P&L'), 'note copied as given, before the Source line');
+  ok(!/carried forward from October|estimated costs/.test(out), 'reworded notes removed');
+  ok(out.includes('| COGS | ₹5.2 Cr |') && out.startsWith('**D2C CM2 ₹2.10 Cr**'), 'figures and table kept');
+  eq(cogsNoteFix('COGS was ₹5.2 Cr, 28% of net.', note), 'COGS was ₹5.2 Cr, 28% of net.\n\nCOGS basis: Nov 2026 uses its own per-SKU cost (actual).', 'a figure sentence stays; note appended');
+  eq(cogsNoteFix('CM2 ₹2.1 Cr.', note), 'CM2 ₹2.1 Cr.', 'no COGS in the answer → no note');
+  eq(cogsNoteFix(ans, null), ans, 'no P&L result → unchanged');
+  eq(cogsNoteFix(ans, 'not available'), ans, 'tool had no COGS month → unchanged');
+  const twice = cogsNoteFix(cogsNoteFix(ans, note), note);
+  eq((twice.match(/COGS basis:/g) || []).length, 1, 'idempotent');
+  const f = finishAnswer(ans, { question: 'Full D2C P&L for last month', cogsNote: note });
+  ok(f.fixes.includes('cogs_note') && (f.text.match(/COGS basis:/g) || []).length === 1, 'finishAnswer applies it');
+  console.log(`test-answer-fix: ${n} checks passed (with items 19 and 22)`);
+}
+
+// item 20: "Not comparable yet" line when the period is unsettled and the model left it out
+{
+  const { unsettledFix } = await import('../lib/answerFix.js');
+  const u = { label: '1–16 Dec 2026', ago: 1 };
+  ok(unsettledFix('**RTO % 7.4% vs 6.9%** (+0.5 pp).', u).startsWith('**Not comparable yet** — 1–16 Dec 2026 ended 1 day ago;'), 'line added first');
+  eq(unsettledFix('Not comparable yet: Dec is still settling. RTO 7.4% vs 6.9%.', u), 'Not comparable yet: Dec is still settling. RTO 7.4% vs 6.9%.', 'model already said it');
+  eq(unsettledFix('RTO 7.4%.', null), 'RTO 7.4%.', 'settled → unchanged');
+  const f = finishAnswer('**RTO 7.4% vs 6.9%**', { question: 'RTO % this month vs last month', unsettled: u });
+  ok(f.fixes.includes('unsettled') && f.fixes.includes('change_pct') && /\(\+0\.5 pp\)/.test(f.text), 'finishAnswer: pp change and the unsettled line');
+  console.log(`test-answer-fix: ${n} checks passed (with item 20)`);
+}

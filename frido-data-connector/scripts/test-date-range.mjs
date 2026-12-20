@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveDateRange, previousPeriod, periodBlock } from '../lib/dateRange.js';
+import { resolveDateRange, previousPeriod, periodBlock, periodInfo } from '../lib/dateRange.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const NOW = new Date('2026-12-15T06:00:00Z');
@@ -298,6 +298,14 @@ check('period note: 7 Dec 2026 is a Monday (item 16: never "Sunday (7 Dec)")', /
 check('period note: months show no weekdays, no "same days" claim for 30 vs 31', (b => !/day;|Monday|same number/.test(b) && /start=2026-11-01 end=2026-11-30\) compared with Oct 2026/.test(b) ? 'ok' : b)(periodBlock('Nov vs Oct revenue', THU)), 'ok');
 check('period note: this week on a Monday → no completed days, no partial-vs-full compare', /no completed days yet/.test(periodBlock('this week vs last week', new Date('2026-12-14T06:00:00Z'))) ? 'ok' : periodBlock('this week vs last week', new Date('2026-12-14T06:00:00Z')), 'ok');
 check('period note: no period named → empty', periodBlock('what is our DOI?', THU), '');
+
+// Item 20: outcome comparisons whose current period ended < 15 days ago are "not comparable yet".
+const u1 = periodInfo('Why did RTO % change this month compared with last month?', THU);
+check('unsettled: RTO % this month vs last month (ended 1 day ago)', JSON.stringify(u1.unsettled) + (/Not comparable yet/.test(u1.note) ? ' noted' : ''), '{"label":"1–16 Dec 2026","ago":1} noted');
+check('unsettled: delivery % last week vs the week before', JSON.stringify(periodInfo('delivery % last week vs the week before', THU).unsettled), '{"label":"7–13 Dec 2026","ago":4}');
+check('settled: D2C return % Oct vs Sep (ended 47 days ago)', periodInfo('D2C return % Oct vs Sep', THU).unsettled, null);
+check('not an outcome metric: gross revenue last week vs the week before', periodInfo('gross revenue last week vs the week before', THU).unsettled, null);
+check('no comparison: RTO last week alone is not flagged', periodInfo('RTO % last week', THU).unsettled, null);
 
 console.log(bad ? `\n${bad} of ${n} failed` : `\nAll ${n} checks passed`);
 process.exit(bad ? 1 : 0);

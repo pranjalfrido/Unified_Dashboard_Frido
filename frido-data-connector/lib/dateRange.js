@@ -7,7 +7,7 @@
 // resolveDateRange(text, now?) → null when the text names no range, else
 //   { kind, label, start, end, phrase, compare?: { kind, label, start, end }, empty?: true }
 // Pure: no I/O. PULSE_NOW (via nowInstant) fixes the clock in tests.
-import { nowInstant, weekdayName } from './dates.js';
+import { nowInstant, weekdayName, istDates } from './dates.js';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const DAY = 86400000;
@@ -233,13 +233,26 @@ const dayName = d => ({ Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'T
 const days = (s, e) => Math.round((Date.parse(e) - Date.parse(s)) / 864e5) + 1;
 // Weekdays only for spans up to 2 weeks (a day, a week, this week); months and longer show just the dates.
 const span = (s, e) => `${rangeLabel(s, e)} (${days(s, e) <= 14 ? `${s === e ? dayName(s) : `${dayName(s)}–${dayName(e)}`}; ` : ''}start=${s} end=${e})`;
-export function periodBlock(text, now = nowInstant()) {
+// Item 20: outcome metrics (returns, RTO, delivery, NDR, FASR, CIR, net revenue) keep moving for about 15 days after a period
+// ends while statuses arrive (the 15-day "young period" rule agreed on 20 Dec, as in lib/snapshot.js). A comparison whose
+// current period ended less than 15 days ago is "not comparable yet".
+export const SETTLE_DAYS = 15;
+export const OUTCOME_Q = /\b(?:rto|returns?|returned|return\s*%|delivered|delivery|deliveries|undelivered|ndr|fasr|rasr|cir|first[- ]attempt|net revenue|net sales)\b/i;
+export function periodInfo(text, now = nowInstant()) {
   const r = resolveDateRange(text, now);
-  if (!r) return '';
-  if (r.empty) return `[Period resolved by NavAI: ${r.label || 'no completed days yet'} for "${r.phrase || 'this period'}" — say so and offer the last complete period; do not compare a partial period with a full one.]`;
+  if (!r) return { note: '', unsettled: null };
+  if (r.empty) return { note: `[Period resolved by NavAI: ${r.label || 'no completed days yet'} for "${r.phrase || 'this period'}" — say so and offer the last complete period; do not compare a partial period with a full one.]`, unsettled: null };
   const base = span(r.start, r.end);
-  if (!r.compare) return `[Period resolved by NavAI for this question — use exactly: ${base}.]`;
+  if (!r.compare) return { note: `[Period resolved by NavAI for this question — use exactly: ${base}.]`, unsettled: null };
   const cmp = span(r.compare.start, r.compare.end);
   const same = days(r.start, r.end) === days(r.compare.start, r.compare.end);
-  return `[Periods resolved by NavAI for this question — use exactly: ${base} compared with ${cmp}.${same ? ' Both have the same number of days.' : ''} Quote these dates${days(r.start, r.end) <= 14 ? ' and weekdays' : ''} as given.]`;
+  let note = `[Periods resolved by NavAI for this question — use exactly: ${base} compared with ${cmp}.${same ? ' Both have the same number of days.' : ''} Quote these dates${days(r.start, r.end) <= 14 ? ' and weekdays' : ''} as given.]`;
+  let unsettled = null;
+  const ago = days(r.end, istDates(now).today) - 1; // days since the current period ended
+  if (OUTCOME_Q.test(String(text)) && ago < SETTLE_DAYS) {
+    unsettled = { label: rangeLabel(r.start, r.end), ago };
+    note += `\n[Not comparable yet: ${unsettled.label} ended ${ago === 0 ? 'today' : ago === 1 ? '1 day ago' : `${ago} days ago`}; returns / RTO / delivery outcomes keep arriving for about ${SETTLE_DAYS} days, while ${rangeLabel(r.compare.start, r.compare.end)} is further along. Start with "Not comparable yet", do not call the change better or worse, and give a settled-only comparison (same order age in both periods) only if a tool result has one.]`;
+  }
+  return { note, unsettled };
 }
+export const periodBlock = (text, now = nowInstant()) => periodInfo(text, now).note;

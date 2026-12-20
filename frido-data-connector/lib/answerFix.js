@@ -9,6 +9,8 @@
 //                                 prose line with a number moved above it, or a headline built from the table.
 //   claimCheck(text, {totals})    "majority / most / more than half / half / doubled / tripled / halved" must match the numbers;
 //                                 a claim the numbers contradict is replaced by the computed share or change.
+//   changeHeadline(q, text)       a change / comparison question gets the % change (pp for % metrics) in the first line.
+//   cogsNoteFix(text, note)       one COGS note, copied from the pnl tool's "COGS month used:" line; reworded notes removed.
 //   trimToLimit(text, limit)      over the length limit: tables are cut to 5 rows, then trailing prose paragraphs are dropped.
 //   finishAnswer(text, opts)      all of the above in order; returns { text, fixes: [names] }.
 import { indianInt } from './format.js';
@@ -220,6 +222,75 @@ export function fixCounts(text) {
   });
 }
 
+// ── 4c. one COGS note, copied from the P&L result (item 19) ──────────────────
+// The pnl tool prints "COGS month used: Nov 2026 uses its own per-SKU cost (actual)". An answer that mentions COGS keeps exactly
+// one note, that line as given; every reworded COGS-basis sentence (carried forward / actual / uses … cost / estimated) is
+// removed. Sentences with a ₹ or % value are figures, not notes, and stay. No P&L result → the answer is left as it is.
+const COGS_WORD = /\b(?:cogs|cost of goods(?: sold)?|per-sku cost|product cost)\b/i;
+const COGS_NOTE = /\b(?:carried(?:\s+forward)?|own per-sku cost|its own|actual(?:s)?|uses|used|based on|basis|estimated|provisional|month used|not yet (?:final|available))\b/i;
+export function cogsNoteFix(text, note) {
+  const t = String(text);
+  if (!note || /^not available$/i.test(note.trim()) || !COGS_WORD.test(t)) return t;
+  const canon = `COGS basis: ${note.trim().replace(/\.$/, '')}.`;
+  const out = [];
+  for (const line of t.split('\n')) {
+    if (isRow(line) || !COGS_WORD.test(line)) { out.push(line); continue; }
+    const kept = line.split(/(?<=[.!?])\s+/).filter(s => !(COGS_WORD.test(s) && COGS_NOTE.test(s) && !/₹|%/.test(s)));
+    const joined = kept.join(' ').trim();
+    if (joined && !/^[\s*_>•-]*$/.test(joined)) out.push(kept.join(' '));
+  }
+  const lines = out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '').split('\n');
+  const src = lines.findIndex(l => /^\W*source\b/i.test(l.replace(/[*_>]/g, '')));
+  if (src >= 0) lines.splice(src, 0, canon, '');
+  else lines.push('', canon);
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+// ── 4d. a change question gets the % change in the headline (item 22) ───────
+// "How did MyFrido revenue change …" → the first line carries the change: "₹1.2 Cr vs ₹1.41 Cr (−14.9%)". Taken from the two
+// values the headline already gives ("from A to B", "B vs A", "B, down from A"); % metrics get a pp difference. A headline
+// that already states a change, or gives fewer than two values of one kind, is left as it is.
+export const CHANGE_Q = /\b(?:change[ds]?|vs\.?|versus|compared?|comparison|growth|grew|drop(?:ped)?|declined?|fell|fall(?:en)?|increased?|decreased?|rise|rose|mom|wow|week on week|month on month|previous period|last period)\b/i;
+const VAL = '(₹\\s?)?(-?\\d(?:[\\d,]*\\d)?(?:\\.\\d+)?)\\s?(%|Cr|L|K)?(?![A-Za-z0-9])';
+const HAS_CHANGE = /[+−-]\s?\d+(?:\.\d+)?\s?(?:%|pp)|\b(?:up|down|higher|lower|rose|fell|grew|dropped|declined|increased|decreased|gained|lost)\s+(?:by\s+)?\**[+−-]?\d+(?:\.\d+)?\s?(?:%|pp)|\(\s*[+−-]?\d+(?:\.\d+)?\s?(?:%|pp)\s*\)/i;
+const valOf = (rs, n, u) => ({ v: Number(n.replace(/,/g, '')) * (SCALE[u] || 1), kind: u === '%' ? 'pct' : rs ? 'rs' : 'n' });
+export function changeHeadline(question, text) {
+  const t = String(text);
+  if (!CHANGE_Q.test(String(question || ''))) return t;
+  const lines = t.split('\n');
+  const i = lines.findIndex(l => l.trim());
+  if (i < 0 || isRow(lines[i]) || HAS_CHANGE.test(lines[i])) return t;
+  const h = lines[i];
+  const pats = [
+    { re: new RegExp(`\\bfrom\\s+\\**${VAL}\\**\\s+to\\s+\\**${VAL}`, 'i'), prev: 1, cur: 4 },
+    { re: new RegExp(`${VAL}\\**\\s*[,(]?\\s*(?:vs\\.?|versus|against|compared (?:to|with)|(?:down|up) from|from)\\s+\\**${VAL}`, 'i'), prev: 4, cur: 1 },
+  ];
+  for (const { re, prev, cur } of pats) {
+    const m = re.exec(h);
+    if (!m) continue;
+    const a = valOf(m[prev], m[prev + 1], m[prev + 2]), b = valOf(m[cur], m[cur + 1], m[cur + 2]);
+    if (a.kind !== b.kind || !Number.isFinite(a.v) || !Number.isFinite(b.v)) continue;
+    let add;
+    if (a.kind === 'pct') { const d = b.v - a.v; add = ` (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} pp)`; }
+    else { if (!a.v) continue; const p = ((b.v - a.v) / Math.abs(a.v)) * 100; add = ` (${p >= 0 ? '+' : '−'}${Math.abs(p).toFixed(1)}%)`; }
+    let end = m.index + m[0].length;
+    while (h[end] === '*') end++; // keep "**…**" bold intact: insert after the closing marks
+    lines[i] = h.slice(0, end) + add + h.slice(end);
+    return lines.join('\n');
+  }
+  return t;
+}
+
+// ── 4e. unsettled period (item 20) ───────────────────────────────────────────
+// periodInfo() (lib/dateRange.js) marks a comparison of outcome metrics whose current period ended < 15 days ago. The model is
+// told to start with "Not comparable yet"; if it did not, the line is added in code.
+export function unsettledFix(text, unsettled) {
+  const t = String(text);
+  if (!unsettled || /\bnot comparable yet\b/i.test(t)) return t;
+  const ago = unsettled.ago === 0 ? 'today' : unsettled.ago === 1 ? '1 day ago' : `${unsettled.ago} days ago`;
+  return `**Not comparable yet** — ${unsettled.label} ended ${ago}; returns, RTO and delivery outcomes keep arriving for about 15 days, so the figures below will still move.\n\n${t}`;
+}
+
 // ── 5. length ────────────────────────────────────────────────────────────────
 export function trimToLimit(text, limit) {
   let t = String(text);
@@ -254,6 +325,9 @@ export function finishAnswer(text, opts = {}) {
   const c = claimCheck(t, { totals: opts.totals });
   if (c.fixes.length) { fixes.push('claim'); t = c.text; }
   step('headline', headlineFirst(t));
+  step('change_pct', changeHeadline(opts.question, t));
+  step('cogs_note', cogsNoteFix(t, opts.cogsNote));
+  step('unsettled', unsettledFix(t, opts.unsettled));
   step('length', trimToLimit(t, opts.limit));
   return { text: t, fixes, claims: c.fixes };
 }
