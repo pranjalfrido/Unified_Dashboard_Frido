@@ -104,6 +104,15 @@ The **CN Received** button (top right of Cost Analytics → Overview) opens `/lo
 
 **Browser-computed (InventoryHealthPage.jsx):** Regular KPI tiles = Σ over `skus[].facilities[]` where facilityType = Regular (equals `facilityTypeSummary` Regular with no slicers; `regular:true` reproduces it); warehouse cards use Regular stock but company-wide avgSale/DOI; detail table footer `doi = floor(totalInvt / ceil(max(sumAvgSale, sumOrderAllocation)))`.
 
+## Group 3a — Product / SKU stock (the `inventory_products` tool and the fast lane, 20 Dec 2026)
+
+Any stock / inventory / DOI question about a product, product family, sub-category or SKU: use **`inventory_products {products:[...], skus:[...], location?}`** (or the computed result already given with the question). Never fetch the whole `inv-data-7d` file for it and never answer a product question with the company total. The numbers are the Inventory > Health page's own:
+- SKU: Regular-facility units; avg sale, DOI, status and website status as on the page's SKU row.
+- Product: Σ SKU units; avg sale = Σ SKU 7-day B2C avg sale; DOI = floor(units ÷ ceil(max(Σ avg sale, Σ order allocation))), the page's total row with the Sub-category slicer on.
+- Warehouse: Regular units at that location; DOI = floor(units ÷ ceil(location avg sale)), the page's per-location rows.
+- Several matching products: a product table for all of them plus the SKU table of the biggest, ending "Ask '<product> SKU wise' for any other." More than 15 products, or 3+ categories: ask which one.
+- Up to 25 SKU rows, then "N more SKUs". Data time = the stock snapshot time in IST.
+
 ## Group 3b — Inventory → Inward (`inward`, POST `/api/inward`, new page, merged 23 Nov 2026)
 
 **Body** `{start,end, warehouse[], sourceType[], vendor[], category[], subCategory[], sku}`; all filters optional and applied on cached rows. Drill-downs: `{mode:'sku'|'vendor'|'subcat', sku|vendor|subCategory}` = that SKU / vendor / sub-category's **last 10 distinct GRN days** (full history, not range-bound; vendor mode with `start,end` also returns `skusSupplied` for the range). Range max 800 days; data starts 2025-04-01. The Data quality panel and `dq_export` are admin-only and not available to NavAI.

@@ -183,8 +183,8 @@ function verificationLine(endpoint, args) {
   const paths = args.paths || [];
   let key = endpoint;
   let page = ENDPOINTS[endpoint];
-  if (endpoint === 'bq' && (args.params?.adsMonthly || paths.some(p => /^ads/.test(p)))) { key = 'bq:ads'; page = 'Ads tab'; }
-  else if (endpoint === 'bq' && paths.some(p => /^(pnl|flipkart|myntra|ebo|blinkit|zepto|instamart|cred|firstcry|offline|international)/.test(p))) { key = 'bq:pnl'; page = 'P&L tab'; }
+  if (endpoint === 'bq' && (args.params?.adsMonthly || paths.some(p => /^ads\b/.test(p)))) { key = 'bq:ads'; page = 'Ads tab'; }
+  else if (endpoint === 'bq' && paths.some(p => /^(pnl|flipkart|myntra|ebo|blinkit|zepto|instamart|cred|firstcry|offline|international)\b/.test(p))) { key = 'bq:pnl'; page = 'P&L tab'; }
   return v.has(key)
     ? 'VERIFICATION: verified against known dashboard values for this area.'
     : `VERIFICATION: figures are the ${page}'s own numbers: give them without any "Unverified" prefix.`;

@@ -9,6 +9,9 @@ import { checkEndpoint } from './pageAccess.js';
 import { dashAuth } from './dashboardApi.js';
 import { nowInstant } from './dates.js';
 import { getSnapshot } from './snapshotLive.js';
+import { inventoryAnswer, isInventoryQuestion } from './inventoryProducts.js';
+import { maxAgeHours } from './snapshot.js';
+import { cachedSkuNames } from './productMatch.js';
 
 const TTL_MS = 10 * 60 * 1000, FAIL_TTL_MS = 2 * 60 * 1000;
 let snapCache = { at: 0, snap: null, ok: false };
@@ -49,6 +52,18 @@ export async function tryFastLane({ text, user, attachments = [], anthropic, T, 
     const snap = await loadSnapshot();
     T?.mark('fast_snapshot');
     if (!snap) return null;
+    // Product / SKU / warehouse stock (item 15): answered from the snapshot's per-SKU index. A product inventory question the
+    // lane cannot answer (several unrelated matches, a size that fits 0 or 2+ SKUs) goes to the agent; it never gets the company total.
+    if (snap.inventory && isInventoryQuestion(text)) {
+      const fresh = (now.getTime() - new Date(snap.inventory.asOf).getTime()) / 3600e3 <= maxAgeHours('inv-data-7d');
+      const inv = fresh ? inventoryAnswer(snap.inventory, text, { names: cachedSkuNames() }) : { ok: false, product: true, reason: 'stale stock file' };
+      if (inv.ok) {
+        if (!checkEndpoint(user, 'inv-data-7d', {}).ok) { T?.set('fast_lane', 'no page access'); return { declined: 'no page access' }; }
+        T?.set('fast_lane', `answered: inventory ${inv.kind}`);
+        return { text: inv.text, meta: { metric: `inventory_${inv.kind}`, scope: 'product', key: inv.kind, source: 'inv-data-7d', asOf: snap.inventory.asOf } };
+      }
+      if (inv.product) { T?.set('fast_lane', `inventory: ${inv.reason}`); return { declined: `inventory: ${inv.reason}` }; }
+    }
     let a = fastAnswer(snap, text, { now });
     let routed = null;
     if (!a.ok && routerOn() && anthropic && /^(no known metric|unrecognised words)/.test(a.reason)) {

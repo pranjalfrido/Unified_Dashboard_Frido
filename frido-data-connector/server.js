@@ -26,11 +26,14 @@ import { isBillingError, alertBilling, UNAVAILABLE_MESSAGE } from './lib/billing
 import { normalizeSql, datesBlock } from './lib/dates.js';
 import { enrichSkus, wrongNames } from './lib/skuMaster.js';
 import { freshnessNote } from './lib/freshness.js';
-import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion } from './lib/productMatch.js';
+import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion, cachedSkuNames } from './lib/productMatch.js';
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
 import { knownNumbers, unverified, underivable, connectorTotals, replaceTables, tsvToMarkdown } from './lib/numberCheck.js';
 import { fixFormats, finishAnswer, quantityBackstop } from './lib/answerFix.js';
 import { sqlGuard } from './lib/sqlGuard.js';
+import { buildInventoryIndex, inventoryProductsTool, inventoryAnswer, isInventoryQuestion } from './lib/inventoryProducts.js';
+import { getSnapshot } from './lib/snapshotLive.js';
+import { maxAgeHours } from './lib/snapshot.js';
 import { sanitizeAnswer, lengthLimit } from './lib/answerGuard.js';
 import { ANSWER_RULES } from './lib/answerRules.js';
 import { fillTotals, keyColumns } from './lib/tableHints.js';
@@ -204,6 +207,17 @@ async function executeFindProduct(args) {
 // in code, so the model never chooses a product set on its own. Returns '' when there is no product word or matching failed.
 // Also calculates, in code, the numbers for "<product> inward/sales <period>" (lib/productMetric.js) when the user may see that page.
 // Returns { block, computed } ('' / null when there is nothing to add).
+// The per-SKU stock index: the snapshot's (fresh) or one built from the inv-data-7d file (kept 10 min).
+let invIdxCache = { at: 0, idx: null };
+async function inventoryIndex() {
+  const snap = fastLaneOn() ? await getSnapshot() : null;
+  if (snap?.inventory && (Date.now() - new Date(snap.inventory.asOf).getTime()) / 3600e3 <= maxAgeHours('inv-data-7d')) return snap.inventory;
+  if (invIdxCache.idx && Date.now() - invIdxCache.at < 10 * 60 * 1000) return invIdxCache.idx;
+  const idx = buildInventoryIndex((await fetchEndpoint('inv-data-7d', {})).data);
+  invIdxCache = { at: Date.now(), idx };
+  return idx;
+}
+
 async function productMatchBlock(messages, user) {
   try {
     const catalog = await loadCatalog();
@@ -227,6 +241,18 @@ async function productMatchBlock(messages, user) {
       let block = describeMatch(result, { skuDetail });
       if (!block) continue;
       let computed = null;
+      // Product / SKU stock (item 15): the same answer as the fast lane, computed here, so the model never fetches the whole
+      // inventory file and never answers a product question with the company total.
+      if (idx === 0 && isInventoryQuestion(latest) && checkEndpoint(user, 'inv-data-7d', {}).ok) {
+        const inv = inventoryAnswer(await inventoryIndex(), latest, { agent: true, names: cachedSkuNames() });
+        if (inv.ok) {
+          computed = { text: inv.text, kind: 'inventory' };
+          block += `\n\n[Computed result, FINAL stock numbers from Inventory > Health, calculated by the connector. Copy the headline, the tables and the data time exactly; add at most two short sentences. For another product or SKU call inventory_products. Never answer with the company total.]\n${inv.text}`;
+          return { block, computed };
+        }
+        block += `\n\n[Stock question about a product: use the inventory_products tool with the product names or SKU codes above (${inv.reason}). Never answer with the company total.]`;
+        return { block, computed: null };
+      }
       const metric = skuDetail ? null : detectMetric(text); // the computed result is per product; SKU rows come from the model's query
       const allowed = metric === 'inward' ? checkEndpoint(user, 'inward').ok : metric === 'sales' ? checkEndpoint(user, 'bq').ok : false;
       if (allowed) computed = await computeProductMetric(text, result, liveDeps({ fetchEndpoint, getBQ }));
@@ -283,6 +309,21 @@ async function executeInventoryCost(user, args) {
   } catch (err) {
     log({ user: user.email, role: user.role, target: 'inventory_cost', allowed: true, error: err.message, duration: Date.now() - start });
     return { ok: false, text: `Inventory cost query failed: ${String(err.message).slice(0, 300)}`, error: String(err.message).slice(0, 160) };
+  }
+}
+
+// inventory_products: product / SKU stock from the snapshot's per-SKU index (fresh), else straight from the inv-data-7d file.
+async function executeInventoryProducts(user, args) {
+  const start = Date.now();
+  const page = checkEndpoint(user, 'inv-data-7d', {});
+  if (!page.ok) return { ok: false, denied: true, text: page.message || 'No access to Inventory > Health.' };
+  try {
+    const text = inventoryProductsTool(await inventoryIndex(), args || {}, { names: cachedSkuNames() });
+    log({ user: user.email, role: user.role, target: 'inventory_products', command: JSON.stringify(args || {}).slice(0, 200), allowed: true, resultSize: text.length, duration: Date.now() - start });
+    return { ok: true, text, skus: new Map(), sql: 'inventory_products (Inventory Health product / SKU stock)' };
+  } catch (err) {
+    log({ user: user.email, role: user.role, target: 'inventory_products', allowed: true, error: err.message, duration: Date.now() - start });
+    return { ok: false, text: `Product stock could not be read: ${String(err.message).slice(0, 200)}`, error: String(err.message).slice(0, 160) };
   }
 }
 
@@ -622,6 +663,18 @@ const httpServer = http.createServer(async (req, res) => {
         },
       },
     }, {
+      name: 'inventory_products',
+      description: 'Stock of named products and / or SKUs, from Inventory > Health (Regular warehouses, 7-day avg sale), as of the stock snapshot. Use it for EVERY inventory / stock / DOI question about a product, product family, sub-category or SKU (never fetch the whole inventory file for that, and never answer a product question with the company total). Returns the product total (units, warehouse split, avg sale/day, DOI, status) and the SKU table (units, avg sale/day, DOI, status, website status); several matching products come as a product table plus the SKU table of the biggest. Copy its figures and its data time as they are.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          products: { type: 'array', items: { type: 'string' }, description: 'Product names as the person wrote them (typos and plurals are fine), e.g. ["arch support slippers"]' },
+          skus: { type: 'array', items: { type: 'string' }, description: 'SKU codes, e.g. ["FR-OPC-M1"]' },
+          location: { type: 'string', description: 'One warehouse, e.g. BLR / GGN / PNQ / MUM / KOL / HYD / CHN (or the city name)' },
+          full: { type: 'boolean', description: 'true only when the person asks for the full SKU list' },
+        },
+      },
+    }, {
       name: 'find_product',
       description: FIND_PRODUCT_DESCRIPTION,
       input_schema: {
@@ -798,6 +851,8 @@ ${last.content}`;
               ? await executeFindProduct(block.input)
             : block.name === 'inventory_opportunity'
               ? await executeInventoryOpportunity(user, block.input, chatSettings, outFiles)
+            : block.name === 'inventory_products'
+              ? await executeInventoryProducts(user, block.input)
             : block.name === 'inventory_cost'
               ? await executeInventoryCost(user, block.input)
             : block.name === 'cn_received'
@@ -966,7 +1021,9 @@ ${last.content}`;
         const cleaned = sanitizeAnswer(finalText, { productNamed: !!matchBlock, pageData, evidence: `${toolTexts.join('\n')}\n${lastQuestion}` });
         if (cleaned && cleaned !== finalText) { T.count('answer_sanitized'); finalText = cleaned; }
         // Lists top 10, headline number first, claims that match the numbers, length limit: all in code (items 8–10).
-        const done = finishAnswer(finalText, { question: lastQuestion, limit: lengthLimit(lastQuestion), totals: connectorTotals(toolTexts) });
+        // a product stock answer keeps its SKU table (up to 25 rows, item 15) and is not trimmed
+        const invAns = computed?.kind === 'inventory' || toolTexts.some(t => t.startsWith('Copy these figures as they are (Inventory > Health'));
+        const done = finishAnswer(finalText, { question: lastQuestion, limit: invAns ? null : lengthLimit(lastQuestion), top: invAns ? 25 : undefined, totals: connectorTotals(toolTexts) });
         if (done.text && done.text !== finalText) { for (const f of done.fixes) T.count(`answer_fix_${f}`); finalText = done.text; }
         const withQty = quantityBackstop(lastQuestion, finalText, [...new Set(failures)]);
         if (withQty !== finalText) { T.count('answer_fix_quantity'); finalText = withQty; }

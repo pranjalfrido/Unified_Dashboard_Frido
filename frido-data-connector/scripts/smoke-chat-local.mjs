@@ -56,7 +56,7 @@ async function runServer(extraEnv) {
   return { ask, stop: () => new Promise(r => { child.once('exit', r); child.kill(); }), log: () => out };
 }
 
-const Q = 'What is the courier wise delivery rate this month?';
+const Q = 'What is the category wise gross revenue this month?';   // a breakdown the snapshot does not hold (courier-wise is a fast-lane answer since item 6)
 // 1. flags off: the agent path, no timing in the response even when asked
 calls.length = 0;
 let s = await runServer({});

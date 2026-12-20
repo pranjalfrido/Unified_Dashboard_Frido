@@ -1,0 +1,265 @@
+// Product / SKU / warehouse inventory answers from the Inventory Health file (inv-data-7d), no model call (Suraj, 20 Dec 2026,
+// item 15 + priority note). Used by the fast lane (from the hourly snapshot) and by the agent's inventory_products tool.
+// Pure functions, unit-tested in scripts/test-inventory-products.mjs against public/inv-data-7d.json.
+//
+// Same numbers as Inventory > Health (src/inventory/InventoryHealthPage.jsx):
+//   SKU units      = Σ Regular-facility totalInvt (regularSkus)                  SKU avg sale, DOI, status, website = the file's own
+//   product total  = Σ SKU units; avg sale = Σ SKU avgSale (7-day B2C); DOI = floor(units ÷ ceil(max(Σ avgSale, Σ orderAllocation)))
+//                    (tableTotals, the page's total row with the Sub-category slicer on); status = the page's bands on that DOI
+//   warehouse      = Σ Regular facilities at that location; avg sale = location avgSale; DOI = floor(units ÷ ceil(avg sale))
+//                    (regularLocations, the page's per-location rows)
+//   data time      = the stock snapshot time (lastSnapshotUpdated), in IST.
+//
+// Matching uses lib/productMatch.js on a catalog built from the file's own SKU rows (product = sub-category). Several matches
+// are answered (product table + SKU table of the biggest); only more than MAX_MATCHES products, or matches across 3+ categories,
+// go back to the agent to ask which one. A product question never falls back to the company total.
+import { buildCatalog, matchProducts, tokens } from './productMatch.js';
+import { indianInt } from './format.js';
+import { inventoryDataTime } from './dates.js';
+
+export const MAX_MATCHES = 15, SKU_ROWS = 25;
+const BANDS = { critical: 2, low: 15, sufficient: 45 };
+export function stockStatus(doi, avgSale, units) {
+  if (units === 0) return 'Out of Stock';
+  if (avgSale === 0 || avgSale == null) return 'No Demand';
+  if (doi <= BANDS.critical) return 'Critical';
+  if (doi <= BANDS.low) return 'Low';
+  if (doi <= BANDS.sufficient) return 'Sufficient';
+  return 'Excess';
+}
+export const LOCS = ['PNQ', 'GGN', 'BLR', 'MUM', 'KOL', 'HYD', 'CHN'];
+const LOC_NAMES = { PNQ: 'Pune', GGN: 'Gurgaon', BLR: 'Bangalore', MUM: 'Mumbai', KOL: 'Kolkata', HYD: 'Hyderabad', CHN: 'Chennai' };
+const LOC_WORDS = [
+  ['PNQ', /\b(?:pnq|pune)\b/i], ['GGN', /\b(?:ggn|gurgaon|gurugram)\b/i], ['BLR', /\b(?:blr|bangalore|bengaluru)\b/i],
+  ['MUM', /\b(?:mum|mumbai|bombay)\b/i], ['KOL', /\b(?:kol|kolkata|calcutta)\b/i], ['HYD', /\b(?:hyd|hyderabad)\b/i], ['CHN', /\b(?:chn|chennai|madras)\b/i],
+];
+
+// ── index (kept in the snapshot) ─────────────────────────────────────────────
+// rows: { s: sku, p: product, c: category, u: units, a: avg sale, o: order allocation, d: doi, st: status, w: website, L: { loc: [units, avg] } }
+export function buildInventoryIndex(data) {
+  if (!Array.isArray(data?.skus)) return null;
+  const rows = [];
+  for (const s of data.skus) {
+    const L = {};
+    const hasFac = Array.isArray(s.facilities) && s.facilities.length > 0;
+    if (hasFac) for (const f of s.facilities) {
+      if (f.facilityType !== 'Regular' || !f.location) continue;
+      (L[f.location] ||= [0, 0])[0] += f.totalInvt || 0;
+    } else for (const l of s.locations || []) (L[l.location] ||= [0, 0])[0] += l.totalInvt || 0;
+    for (const l of s.locations || []) if (L[l.location]) L[l.location][1] = Number(l.avgSale) || 0;
+    const u = Object.values(L).reduce((t, x) => t + x[0], 0);
+    rows.push({ s: s.sku, p: s.subCategory || '', c: s.category || '', u, a: Number(s.avgSale) || 0, o: Number(s.orderAllocation) || 0,
+      d: s.doi ?? null, st: s.stockStatus || '', w: s.websiteStatus || '', L });
+  }
+  return { asOf: data.lastSnapshotUpdated || data.asOf || null, time: inventoryDataTime(data), rows };
+}
+
+// ── aggregation (page rules) ─────────────────────────────────────────────────
+export function productTotal(rows) {
+  const units = rows.reduce((t, r) => t + r.u, 0), avg = rows.reduce((t, r) => t + r.a, 0), alloc = rows.reduce((t, r) => t + r.o, 0);
+  const denom = Math.ceil(Math.max(avg, alloc));
+  const doi = denom > 0 ? Math.floor(units / denom) : null;
+  return { units, avg, alloc, doi, status: doi == null ? stockStatus(0, avg, units) : stockStatus(doi, Math.max(avg, alloc), units), skus: rows.length };
+}
+export function atLocation(rows, loc) {
+  let units = 0, avg = 0;
+  for (const r of rows) { const x = r.L[loc]; if (x) { units += x[0]; avg += x[1]; } }
+  const denom = Math.ceil(avg);
+  const doi = units > 0 && denom === 0 ? null : denom > 0 ? Math.floor(units / denom) : 0;
+  return { units, avg, doi, status: doi == null ? stockStatus(0, avg, units) : stockStatus(doi, avg, units) };
+}
+const warehouses = rows => LOCS.map(l => ({ loc: l, ...atLocation(rows, l) })).filter(w => w.units > 0 || w.avg > 0);
+
+// ── matching ─────────────────────────────────────────────────────────────────
+const INVENTORY_Q = /\b(?:stocks?|inventor(?:y|ies)|in[\s-]?hand|on[\s-]?hand|doi|days?\s+of\s+(?:inventory|cover|stock)|units?\s+(?:left|available)|how\s+many\b[^?]*\b(?:left|available|have))\b/i;
+// questions the fast lane leaves to the agent: value / cost, movement over time, plans and comparisons
+const NOT_FAST = /\b(?:why|compare|comparison|vs\.?|versus|trend|last\s+(?:week|month|year)|yesterday|history|historical|transfer|send|move|ship|plan|forecast|reorder|replenish|should|value|worth|cost|cogs|₹|rs\.?|inward|grn|ageing|aging|dead|slow[\s-]?moving|liquidat|oos\s+loss)\b/i;
+const SIZE_WORDS = { s: 'S', small: 'S', m: 'M', medium: 'M', l: 'L', large: 'L', xl: 'XL', xxl: 'XXL', '2xl': 'XXL', '3xl': '3XL', xs: 'XS' };
+const COLOURS = ['black', 'blue', 'navy', 'grey', 'gray', 'beige', 'brown', 'white', 'red', 'green', 'pink', 'olive', 'tan', 'maroon', 'purple', 'cream'];
+// "FR-OPC-M1 in GGN": a SKU / product with a warehouse and no other metric word is a stock ask too
+const OTHER_METRIC = /\b(?:sales?|sold|sell|revenue|orders?|returns?|rto|ads?|spend|gross|net|aov|asp|price|deliver(?:y|ed)|shipments?|cancel\w*|inward|grn|pnl|p&l|margin|cm[12]?)\b/i;
+const SC_WORDS = new RegExp(`\\b(?:${COLOURS.join('|')}|gray|sizes?|uk\\s*\\d{1,2}|small|medium|large|xs|xxl|2xl|3xl)\\b`, 'gi');
+export const isInventoryQuestion = q => INVENTORY_Q.test(String(q || '')) || (!!locationOf(String(q || '')) && !OTHER_METRIC.test(String(q || '')));
+export function locationOf(q) { for (const [code, re] of LOC_WORDS) if (re.test(q)) return code; return null; }
+const stripLocations = q => LOC_WORDS.reduce((t, [, re]) => t.replace(new RegExp(re.source, 'gi'), ' '), String(q));
+
+let catCache = { idx: null, names: null, cat: null };
+export function catalogOf(idx, names = null) {
+  if (catCache.idx === idx && catCache.names === names) return catCache.cat;
+  const cat = buildCatalog(idx.rows.map(r => ({ Product_Code: r.s, Sub_category: r.p, Category_Name: r.c, Name: names?.get?.(r.s) || '' })));
+  catCache = { idx, names, cat };
+  return cat;
+}
+
+// Size / colour words in the question ("M size", "black L") → the one SKU of a single product that fits, or null.
+// Size from the SKU code (FR-OPPC-M1 = M) or the SKU master name; colour only from the name.
+function sizeColourWords(q) {
+  const t = String(q).toLowerCase();
+  const sizes = new Set(), colours = new Set();
+  for (const m of t.matchAll(/\b(?:size\s+)?(xs|s|m|l|xl|xxl|2xl|3xl|small|medium|large)(?:\s+size)?\b/g)) {
+    const before = t.slice(0, m.index);
+    if (/\b(?:size|in)\s*$/.test(before) || /size/.test(m[0]) || m[1].length > 1) sizes.add(SIZE_WORDS[m[1]]);
+  }
+  for (const m of String(q).matchAll(/(?<![&\w-])(XS|S|M|L|XL|XXL|2XL|3XL)(?![\w&-])/g)) sizes.add(SIZE_WORDS[m[1].toLowerCase()]);   // "black L"
+  for (const m of t.matchAll(/\b(?:uk|size)\s*(\d{1,2})\b/g)) sizes.add(String(Number(m[1])));
+  for (const c of COLOURS) if (new RegExp(`\\b${c}\\b`).test(t)) colours.add(c === 'gray' ? 'grey' : c);
+  return { sizes: [...sizes], colours: [...colours] };
+}
+function skuFits(row, name, { sizes, colours }) {
+  const segs = row.s.toUpperCase().split('-').slice(2).map(x => x.replace(/1$/, '').replace(/^0+(\d)/, '$1'));
+  const nameToks = new Set(tokens(name || ''));
+  const sizeOk = sizes.every(sz => segs.includes(sz) || nameToks.has(sz.toLowerCase()) || (/^\d+$/.test(sz) && segs.includes(sz.padStart(2, '0'))));
+  const colourOk = colours.every(c => nameToks.has(c));
+  return sizeOk && colourOk;
+}
+
+// question → { ok, text, kind } or { ok: false, product: true|false, reason }. product: true = a product / SKU inventory ask the
+// fast lane did not answer: the caller must not answer it with a company total.
+export function inventoryAnswer(idx, question, opts = {}) {
+  const q = String(question || '');
+  if (!idx?.rows?.length) return { ok: false, product: false, reason: 'no inventory index' };
+  if (!isInventoryQuestion(q)) return { ok: false, product: false, reason: 'not an inventory question' };
+  const loc = locationOf(q);
+  const cat = catalogOf(idx, opts.names);
+  // size / colour words are SKU words, never product words ("black L" must not widen the product match)
+  const m = matchProducts(cat, stripLocations(q).replace(SC_WORDS, ' '));
+  const skuMentions = m.mentions.filter(x => x.kind === 'sku');
+  const prodMentions = m.mentions.filter(x => x.kind !== 'sku');
+  if (!skuMentions.length && !prodMentions.length) return { ok: false, product: m.none.length > 0, reason: m.none.length ? `no product matches "${m.none[0].text}"` : 'no product named' };
+  if (m.none.length) return { ok: false, product: true, reason: `unmatched words "${m.none[0].text}"` };
+  if (!opts.agent && NOT_FAST.test(q)) return { ok: false, product: true, reason: 'not a plain stock question' };
+  const byProduct = new Map();
+  for (const r of idx.rows) { if (!byProduct.has(r.p)) byProduct.set(r.p, []); byProduct.get(r.p).push(r); }
+  const full = /\b(?:full|complete|all)\b[^?]*\b(?:list|skus?)\b|\ball\s+skus?\b/i.test(q);
+
+  if (skuMentions.length) {
+    if (skuMentions.length > 1 || prodMentions.length) return { ok: false, product: true, reason: 'several SKUs / products named' };
+    const row = idx.rows.find(r => r.s.toUpperCase() === skuMentions[0].text.toUpperCase());
+    if (!row) return { ok: false, product: true, reason: `SKU ${skuMentions[0].text} is not in the stock file` };
+    return { ok: true, kind: loc ? 'sku_location' : 'sku', text: skuText(idx, row, loc, opts) };
+  }
+  const subs = [...new Set(prodMentions.flatMap(x => x.matches.map(y => y.sub)))].filter(s => byProduct.has(s));
+  if (!subs.length) return { ok: false, product: true, reason: 'matched products have no rows in the stock file' };
+  const cats = new Set(subs.map(s => byProduct.get(s)[0].c));
+  if (subs.length > MAX_MATCHES || cats.size >= 3) return { ok: false, product: true, reason: `${subs.length} products across ${cats.size} categories: ask which one` };
+
+  const sc = sizeColourWords(stripLocations(q));
+  if (sc.sizes.length || sc.colours.length) {
+    const fits = subs.flatMap(s => byProduct.get(s)).filter(r => skuFits(r, opts.names?.get?.(r.s), sc));
+    if (fits.length !== 1) return { ok: false, product: true, reason: `${fits.length} SKUs fit the size / colour` };
+    return { ok: true, kind: loc ? 'sku_location' : 'sku', text: skuText(idx, fits[0], loc, opts) };
+  }
+  const label = prodMentions.map(x => x.text).join(', ');
+  if (subs.length === 1) return { ok: true, kind: loc ? 'product_location' : 'product', text: productText(idx, subs[0], byProduct.get(subs[0]), loc, { full }) };
+  return { ok: true, kind: loc ? 'products_location' : 'products', text: productsText(idx, label, subs.map(s => [s, byProduct.get(s)]), loc, { full }) };
+}
+
+// ── text (NAVAI_ANSWER_FORMAT: number first, Indian format, page terms only) ─
+const n0 = v => indianInt(v);
+const perDay = v => (v > 0 && v < 10 && v % 1 ? v.toFixed(1) : indianInt(v));
+const doiTxt = d => (d == null ? 'DOI n/a (no sales)' : `DOI ${n0(d)} days`);
+const source = idx => `Source: Inventory > Health (Regular warehouses, 7-day avg sale) · stock as of ${idx.time}.`;
+const allocNote = t => (t.alloc > t.avg ? ` (DOI uses order allocation ${perDay(t.alloc)}/day, the larger)` : '');
+const whLine = rows => {
+  const w = warehouses(rows).filter(x => x.units > 0).sort((a, b) => b.units - a.units);
+  return w.length ? `By warehouse: ${w.map(x => `${x.loc} ${n0(x.units)} (${x.doi == null ? 'no sales' : `${n0(x.doi)} d`})`).join(' · ')}` : 'By warehouse: no stock in any warehouse';
+};
+function skuTable(rows, { full = false, loc = null } = {}) {
+  const sorted = [...rows].sort((a, b) => (loc ? (b.L[loc]?.[0] || 0) - (a.L[loc]?.[0] || 0) : b.u - a.u) || a.s.localeCompare(b.s));
+  const shown = full ? sorted : sorted.slice(0, SKU_ROWS);
+  const out = loc
+    ? ['| SKU | Units | Avg sale/day | DOI | Status |', '|---|---|---|---|---|', ...shown.map(r => { const w = atLocation([r], loc); return `| ${r.s} | ${n0(w.units)} | ${perDay(w.avg)} | ${w.doi == null ? '—' : n0(w.doi)} | ${w.status} |`; })]
+    : ['| SKU | Units | Avg sale/day | DOI | Status | Website |', '|---|---|---|---|---|---|', ...shown.map(r => `| ${r.s} | ${n0(r.u)} | ${perDay(r.a)} | ${r.d == null ? '—' : n0(r.d)} | ${r.st} | ${r.w || '—'} |`)];
+  if (sorted.length > shown.length) out.push('', `${sorted.length - shown.length} more SKUs — ask for the full list.`);
+  return out.join('\n');
+}
+function productText(idx, name, rows, loc, opts) {
+  const t = productTotal(rows);
+  if (loc) {
+    const w = atLocation(rows, loc);
+    return [
+      `**${name} in ${loc} (${LOC_NAMES[loc]}): ${n0(w.units)} units · ${doiTxt(w.doi)} · ${w.status}** · avg sale ${perDay(w.avg)}/day · stock as of ${idx.time}`,
+      '',
+      `Company-wide: ${n0(t.units)} units · ${doiTxt(t.doi)} · ${t.status} · avg sale ${perDay(t.avg)}/day.`,
+      '',
+      skuTable(rows, { ...opts, loc }),
+      '',
+      source(idx),
+    ].join('\n');
+  }
+  return [
+    `**${name}: ${n0(t.units)} units · ${doiTxt(t.doi)} · ${t.status}** · ${t.skus} SKUs · stock as of ${idx.time}`,
+    '',
+    `7-day avg sale: ${perDay(t.avg)} units/day${allocNote(t)}.`,
+    whLine(rows),
+    '',
+    skuTable(rows, opts),
+    '',
+    source(idx),
+  ].join('\n');
+}
+function productsText(idx, label, groups, loc, opts) {
+  const list = groups.map(([name, rows]) => ({ name, rows, t: loc ? { ...atLocation(rows, loc), skus: rows.length } : productTotal(rows) }))
+    .sort((a, b) => b.t.units - a.t.units || a.name.localeCompare(b.name));
+  const all = list.flatMap(x => x.rows);
+  const tot = loc ? atLocation(all, loc) : productTotal(all);
+  const big = list[0];
+  const where = loc ? ` in ${loc}` : '';
+  return [
+    `**${list.length} products match "${label}"${where}: ${n0(tot.units)} units in total · ${doiTxt(tot.doi)}** · stock as of ${idx.time}`,
+    '',
+    '| Product | SKUs | Units | DOI | Status |',
+    '|---|---|---|---|---|',
+    ...list.map(x => `| ${x.name} | ${x.rows.length} | ${n0(x.t.units)} | ${x.t.doi == null ? '—' : n0(x.t.doi)} | ${x.t.status} |`),
+    `| **Total** | ${all.length} | ${n0(tot.units)} | ${tot.doi == null ? '—' : n0(tot.doi)} | ${tot.status} |`,
+    '',
+    loc
+      ? `**Biggest${where}: ${big.name}: ${n0(big.t.units)} units · ${doiTxt(big.t.doi)} · ${big.t.status}**`
+      : `**Biggest: ${big.name}: ${n0(big.t.units)} units · ${doiTxt(big.t.doi)} · ${big.t.status}** · 7-day avg sale ${perDay(big.t.avg)}/day${allocNote(big.t)}`,
+    loc ? '' : whLine(big.rows),
+    '',
+    skuTable(big.rows, { ...opts, loc }),
+    '',
+    `Ask '<product> SKU wise' for any other.`,
+    '',
+    source(idx),
+  ].join('\n').replace(/\n{3,}/g, '\n\n');
+}
+function skuText(idx, r, loc) {
+  const size = r.s.toUpperCase().split('-').slice(2).map(x => x.replace(/1$/, '')).join(' ');
+  const head = `${r.s} (${r.p}${size ? `, ${size}` : ''})`;
+  const wrows = LOCS.map(l => ({ loc: l, ...atLocation([r], l) })).filter(w => w.units > 0 || w.avg > 0).sort((a, b) => b.units - a.units);
+  const table = ['| Warehouse | Units | Avg sale/day | DOI | Status |', '|---|---|---|---|---|', ...wrows.map(w => `| ${w.loc} | ${n0(w.units)} | ${perDay(w.avg)} | ${w.doi == null ? '—' : n0(w.doi)} | ${w.status} |`)].join('\n');
+  if (loc) {
+    const w = atLocation([r], loc);
+    return [
+      `**${head} in ${loc}: ${n0(w.units)} units · ${doiTxt(w.doi)} · ${w.status}** · avg sale ${perDay(w.avg)}/day · stock as of ${idx.time}`,
+      '',
+      `Company-wide: ${n0(r.u)} units · ${doiTxt(r.d)} · ${r.st} · avg sale ${perDay(r.a)}/day · website ${r.w || 'n/a'}.`,
+      '',
+      source(idx),
+    ].join('\n');
+  }
+  return [
+    `**${head}: ${n0(r.u)} units · ${doiTxt(r.d)} · ${r.st}** · website ${r.w || 'n/a'} · stock as of ${idx.time}`,
+    '',
+    `7-day avg sale: ${perDay(r.a)} units/day.`,
+    '',
+    wrows.length ? table : 'No stock in any warehouse.',
+    '',
+    source(idx),
+  ].join('\n');
+}
+
+// The agent tool: product names and / or SKU codes → the same answer text (all of them, product totals + SKU rows).
+export function inventoryProductsTool(idx, input = {}, opts = {}) {
+  if (!idx?.rows?.length) return 'The stock file could not be read right now; say the product stock is not available and try again shortly.';
+  const names = [...(input.products || []), ...(input.skus || [])].map(String).filter(Boolean);
+  if (!names.length) return 'Give product names or SKU codes.';
+  const loc = input.location ? (locationOf(String(input.location)) || String(input.location).toUpperCase()) : null;
+  const parts = names.map(nm => {
+    const a = inventoryAnswer(idx, `${nm} stock${loc ? ` in ${loc}` : ''}${input.full ? ' full list' : ''}`, { ...opts, agent: true });
+    return a.ok ? a.text : `"${nm}": ${a.reason}. Ask the person which product they mean (do not answer with the company total).`;
+  });
+  return `Copy these figures as they are (Inventory > Health numbers; product total first, then the SKU table).\n\n${parts.join('\n\n---\n\n')}`;
+}

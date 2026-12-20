@@ -249,7 +249,7 @@ export function finishAnswer(text, opts = {}) {
   let t = String(text);
   const step = (name, next) => { if (next !== t) { fixes.push(name); t = next; } };
   step('format', fixFormats(t));
-  step('list_cap', capTables(t, { full: WANTS_FULL.test(opts.question || '') }));
+  step('list_cap', capTables(t, { full: WANTS_FULL.test(opts.question || ''), top: opts.top }));
   step('count', fixCounts(t));
   const c = claimCheck(t, { totals: opts.totals });
   if (c.fixes.length) { fixes.push('claim'); t = c.text; }

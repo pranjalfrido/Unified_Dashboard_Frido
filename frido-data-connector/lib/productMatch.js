@@ -28,6 +28,16 @@ export async function loadCatalog() {
   return catalog;
 }
 export function resetCatalogCache() { cache = null; }
+// SKU code → SKU master name, from the hourly catalog cache if it is loaded (never waits for BigQuery). Used for colour words.
+let namesMemo = { at: 0, map: null };
+export function cachedSkuNames() {
+  if (!cache) return null;
+  if (namesMemo.at === cache.at) return namesMemo.map;
+  const map = new Map();
+  for (const v of cache.catalog.codes.values()) if (v.name) map.set(v.code, v.name);
+  namesMemo = { at: cache.at, map };
+  return map;
+}
 
 // ── words ────────────────────────────────────────────────────────────────────────────────────────────────────
 // Words that describe the question, not the product. A product word is never in this list.
@@ -49,7 +59,13 @@ const STOP = new Set(('a an and any are as at be by can could did do does for fr
   'full complete entire whole every each some only just still yet ever more less same other another pnl p l statement report reports summary overview ' +
   'trend trends change changes changed drop drops dropped fall fell rise rose increase decrease growth difference different reason reasons cause causes ' +
   'driver drivers explain where does did done being been had having plan planning target targets goal goals forecast estimate expected actual ' +
-  'against among rank ranking ranked basis based bucket buckets band bands range ranges cm cm1 cm2 gm nr snd tat positive negative').split(/\s+/));
+  'against among rank ranking ranked basis based bucket buckets band bands range ranges cm cm1 cm2 gm nr snd tat positive negative ' +
+  // 20 Dec 2026 live: "Need arch support sleepers inventory"
+  'need needs needed want wants wanted kindly pls plz please check available availability remaining position level levels').split(/\s+/));
+
+// Short names and common misspellings people type for product words (20 Dec 2026). Applied word by word, before matching.
+const ALIASES = { sleeper: 'slipper', sliper: 'slipper', slipr: 'slipper', chappal: 'slipper', insol: 'insole', inosle: 'insole', insloe: 'insole', cusion: 'cushion', cushon: 'cushion', corector: 'corrector', posure: 'posture' };
+const PHRASE_ALIASES = [[/\bpcp\b/gi, 'posture corrector pro']];
 
 // Generic and metric words (15 Dec 2026 canary: "zero-attempt RTO" matched "Napa Zero Sneakers", "non-delivery report" matched
 // "Spare Parts"). Unlike STOP they may sit inside a longer product name ("napa zero sneakers" still matches), but a span made
@@ -60,7 +76,7 @@ const GENERIC = new Set(('zero non one two three rate rates report reports repor
   'shipment shipments shipped ship courier couriers pickup picked transit dispatch dispatched ofd ndr fasr rasr rto zrto tat sla edd ' +
   'breach breaches time timely late early delay delayed pending stuck lost damaged reverse forward cod prepaid payment mode zone ' +
   'first last second repeat new customer customers acquisition retention exchange refund refunds cir net gross good bad high low ' +
-  'net revenue spend cost costs price prices value').split(/\s+/));
+  'net revenue spend cost costs price prices value left hand').split(/\s+/));
 const isGeneric = w => GENERIC.has(w) || GENERIC.has(w + 's') || w.length < 4 || /^\d+$/.test(w);
 
 // Questions about a shipment-level metric (Logistics page: FASR, RASR, Z-RTO, NDR, RTO %, delivery %, TAT, EDD / SLA breach,
@@ -107,7 +123,7 @@ export function buildCatalog(rows) {
 // All n-grams (longest first) of the question's words.
 function spans(toks) {
   const out = [];
-  for (let n = Math.min(4, toks.length); n >= 1; n--) for (let i = 0; i + n <= toks.length; i++) out.push({ i, n, words: toks.slice(i, i + n) });
+  for (let n = Math.min(6, toks.length); n >= 1; n--) for (let i = 0; i + n <= toks.length; i++) out.push({ i, n, words: toks.slice(i, i + n) });
   return out;
 }
 const isStop = w => STOP.has(w) || STOP.has(w + 's');
@@ -192,7 +208,7 @@ export const isAcknowledgement = text => /^\s*(ok(ay)?|k|kk|okk+|thanks?|thank\s
 // text -> { mentions: [{ text, kind: 'sku'|'one'|'several', matches: [{sub, category, skus, score, exact, sku?}] }], none: [{ text, closest: [] }] }
 export function matchProducts(catalog, text) {
   // "right now" / "right away" are time words, not the product word "right" (Right wrist brace)
-  const raw = stripFacilities(String(text || '').replace(/\b(right|just)\s+(now|away)\b/gi, ' $2 ')).text;
+  const raw = PHRASE_ALIASES.reduce((t, [re, to]) => t.replace(re, to), stripFacilities(String(text || '').replace(/\b(right|just)\s+(now|away)\b/gi, ' $2 ')).text);
   const mentions = [];
   const taken = new Set(); // indexes of question words already explained by a SKU code or a product span
 
@@ -209,11 +225,13 @@ export function matchProducts(catalog, text) {
 
   // 2. product words: longest span first, never overlapping, never made only of question words
   // a word that is not a known word but is one letter or so away from one ("correctr", "sandle") is read as that word
-  const fix = w => {
+  // (an alias first: "sleepers" → slipper; long words may be two letters off: 0.7 from 7 letters, else 0.8)
+  const fix = w0 => {
+    const w = ALIASES[w0] && catalog.vocab.has(ALIASES[w0]) ? ALIASES[w0] : w0;
     if (isStop(w) || catalog.vocab.has(w) || w.length < 5) return w;
     let best = null, bs = 0;
     for (const v of catalog.vocab) { if (v[0] !== w[0] || Math.abs(v.length - w.length) > 2) continue; const x = sim(w, v); if (x > bs) { bs = x; best = v; } }
-    return bs >= 0.8 ? best : w;
+    return bs >= (w.length >= 7 ? 0.7 : 0.8) ? best : w;
   };
   const toks = tokens(raw.replace(/[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+/g, m => (catalog.codes.has(cleanCode(m.replace(/_/g, '-'))) ? ' ' : m))).map(fix);
   for (const s of spans(toks)) {

@@ -6,6 +6,7 @@
 // Entry: { v, unit, start, end, source, asOf, page, note?, rows? }  rows = a small breakdown table.
 // A range is present only when a file holds exactly that range (MTD files end yesterday; closed months come from the
 // last-month files, or are carried forward from the previous snapshot). Anything else falls back to the full agent.
+import { buildInventoryIndex } from './inventoryProducts.js';
 import { headlineAov, aovNote } from './aov.js';
 import { overviewSalesMetrics } from './pageMetrics.js';
 import { logisticsPageMetrics, courierRows } from './logisticsMetrics.js';
@@ -262,7 +263,11 @@ function inventoryEntries(out, data, file) {
   });
   add(out, 'dead_stock_units', 'company', now, null, s.deadStockUnits, src, { note: `across ${Number(s.deadStockCount).toLocaleString('en-IN')} SKUs` });
   for (const k of ['doi', 'critical_low_skus', 'dead_stock_units']) { const e = out[entryKey(k, 'company', now)]; if (e) { e.start = null; e.end = null; } }
+  // per-product / per-SKU stock for the product inventory lane (item 15); moved out of the entries by finishSnapshot
+  const idx = buildInventoryIndex(data);
+  if (idx) out[INV_INDEX] = { ...idx, source: file };
 }
+export const INV_INDEX = '_inventory_index';
 
 const isFullMonth = (s, e) => {
   if (!s || !e || s.slice(8) !== '01' || s.slice(0, 7) !== e.slice(0, 7)) return false;
@@ -301,12 +306,14 @@ export function addFileEntries(entries, name, data) {
   return sourceMeta(data);
 }
 export function finishSnapshot(entries, sources, { builtAt = new Date().toISOString(), prev = null, buildMs = null } = {}) {
+  const inventory = entries[INV_INDEX] || null;
+  delete entries[INV_INDEX];
   let carried = 0;
   for (const [k, e] of Object.entries(prev?.entries || {})) {
     if (entries[k] || !isFullMonth(e.start, e.end)) continue;
     entries[k] = { ...e, carried: true }; carried++;
   }
-  return { version: SNAPSHOT_VERSION, builtAt, buildMs, sources, carried, count: Object.keys(entries).length, needsLive: NEEDS_LIVE, entries };
+  return { version: SNAPSHOT_VERSION, builtAt, buildMs, sources, carried, count: Object.keys(entries).length, needsLive: NEEDS_LIVE, entries, inventory };
 }
 
 // files: { '<source name>': json }. prev: an earlier snapshot (closed months are kept, marked carried; never served).
