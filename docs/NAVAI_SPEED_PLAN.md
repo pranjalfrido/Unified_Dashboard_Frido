@@ -23,6 +23,13 @@ Updated 20 Dec 2026 after decisions D1–D6. Branch `navai/speed` in `C:\wt-nava
 | bb37146a | Phase 2 plan (complex questions), below | – |
 | e7e3c341 | Answer-quality rules 1–8 (other session): `lib/answerGuard.js` sanitizer, one ₹ K/L/Cr formatter, no "Unverified" prefix on PAGE METRICS / snapshot numbers, product CM2 in the P&L tool, weekdays from code, product-match stop words; `test-answer-guard.mjs` (38 checks) | Answers change format; model-dependent parts (length, product CM2 use) need the canary |
 | 8d496642 | **One headline AOV** = (D2C gross + Amazon SC gross) ÷ (D2C orders + SC orders), `lib/aov.js`, used by snapshot + PAGE METRICS (`aov_rs`) + knowledge wording; test rows 155/156 | AOV answers change: Nov **₹1,694** (was ₹1,973 all-channel / ₹1,621 six-channel) |
+| 2a233232, 1ea29f3d, 75bc542d | Items 6–13, 16, 18, 21, 23: breakdowns in the fast lane, code answer fixes (`lib/answerFix.js`), derived-number check, SQL cap 3 + returns guard, quantity backstop | Fewer model calls, fixed answer shape |
+| d772feb4, d7223364 | **Item 15:** product / SKU / warehouse stock (`lib/inventoryProducts.js`, `inventory_products` tool, fast lane); deployed as **00107-civ, live 100% on 20 Dec** | Stock answers in < 1 s |
+| 49a76f3d | Snapshot keeps the last good copy per source (parallel downloads, 300 s for the P&L files, /tmp copy, 3 h limit, per-source build log); `bq {adsMonthly}` gets from/to | Fast lane survives a failed download |
+| 879b434b | Zero-stock SKUs collapsed into one line (still-selling first) | Shorter stock answers |
+| f134fa9c, 2e6eb3f0 | **Item 14:** bq results cached 1 h per date range, size-bounded LRU, shared in-flight downloads | Repeat sales questions skip the 5–25 s call |
+| fa90366f | **Item 17:** whole Mon–Sun weeks, "this week" vs the same weekdays; the resolved period is put in front of the question | No wrong weeks / weekdays |
+| 36088c43 | **Items 19, 20, 22:** one COGS note from the pnl line; "Not comparable yet" for outcome comparisons < 15 days old; % change in the headline | Answer rules enforced in code |
 
 Dashboard branches (local commits, not pushed):
 
