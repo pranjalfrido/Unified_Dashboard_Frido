@@ -1,7 +1,9 @@
 // `dashboard_api` tool: call a dashboard /api/* endpoint server-side exactly as the page does, and return only what was asked.
 // Read-only: only the listed endpoints, POST bodies with the page's own params, no write actions. The endpoint already has
 // its own database connection (cost ledger, support tickets, …), so the connector needs no new DB access.
-// Results are cached 30 minutes per endpoint+params (small LRU, the sales payload is ~10 MB).
+// Results are cached per endpoint + params (item 14, 20 Dec 2026): bq (Sales / Ads / P&L inputs for one date range, all
+// channels) for 1 h, everything else 30 min. The cache is bounded by size (the bq / pnl-data payloads are 40-55 MB of JSON),
+// a hit moves the entry to the back of the queue, and identical requests in flight share one download.
 import { formatValueByName, formatTsv, indianInt } from './format.js';
 import { istTime, inventoryDataTime } from './dates.js';
 import { logisticsScope, logisticsMetricsText } from './logisticsMetrics.js';
@@ -12,8 +14,13 @@ const DASH = process.env.DASHBOARD_URL || 'https://frido-navigator.vercel.app';
 // x-navai-secret. Set NAVAI_API_SECRET on the service from Secret Manager (never in the image or the repo).
 export const dashAuth = () => (process.env.NAVAI_API_SECRET ? { 'x-navai-secret': process.env.NAVAI_API_SECRET } : {});
 const TTL_MS = 30 * 60 * 1000;
-const MAX_ENTRIES = 4;   // the sales payloads are 60-70 MB
-const cache = new Map(); // key -> { at, data }
+export const BQ_TTL_MS = 60 * 60 * 1000;
+const ttlFor = endpoint => (endpoint === 'bq' ? BQ_TTL_MS : TTL_MS);
+const MAX_ENTRIES = 12;
+const CACHE_BYTES = (Number(process.env.NAVAI_CACHE_MB) || 300) * 1048576; // JSON text size of all cached payloads
+const cache = new Map(); // key -> { at, data, bytes }
+const inflight = new Map(); // key -> promise
+let cacheBytes = 0;
 
 // endpoint -> page. Static files are the pre-computed copies the pages read first.
 export const ENDPOINTS = {
@@ -53,10 +60,25 @@ const STATIC_FILES = new Set(Object.keys(ENDPOINTS).filter(k => /^(inv-data-|log
 // Params that would change data or bypass the page's read path are refused.
 const BLOCKED_PARAMS = new Set(['action', 'refresh', 'invalidate', '__cubeSqlOnly']);
 
-function lru(key, data) {
-  cache.set(key, { at: Date.now(), data });
-  while (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value);
+function lru(key, data, bytes = 0) {
+  if (cache.has(key)) { cacheBytes -= cache.get(key).bytes || 0; cache.delete(key); }
+  cache.set(key, { at: Date.now(), data, bytes });
+  cacheBytes += bytes;
+  // Evict the oldest until within the size and count limits (the newest entry always stays, even if it alone is larger).
+  while (cache.size > 1 && (cache.size > MAX_ENTRIES || cacheBytes > CACHE_BYTES)) {
+    const k = cache.keys().next().value;
+    cacheBytes -= cache.get(k).bytes || 0;
+    cache.delete(k);
+  }
 }
+// Same request, same key: params in any order, empty values (null, '', [], {}) dropped.
+export function cacheKey(endpoint, params = {}) {
+  const empty = v => v == null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
+  const clean = Object.fromEntries(Object.entries(params || {}).filter(([, v]) => !empty(v)).sort(([a], [b]) => a.localeCompare(b)));
+  return `${endpoint}|${JSON.stringify(clean)}`;
+}
+export const _cacheStats = () => ({ entries: cache.size, bytes: cacheBytes, keys: [...cache.keys()] });
+export function _clearCacheForTest() { cache.clear(); inflight.clear(); cacheBytes = 0; }
 
 // A dashboard static file (public/<name>.json) through the same URL and auth as fetchEndpoint, but outside its 4-entry
 // cache: the fast-lane snapshot (lib/snapshotLive.js) reads 7 files an hour and must not push out the agent's payloads.
@@ -77,19 +99,30 @@ export async function fetchStaticText(name, { fetchImpl = fetch, timeoutMs = 120
 }
 
 export async function fetchEndpoint(endpoint, params) {
-  const key = `${endpoint}|${JSON.stringify(params, Object.keys(params || {}).sort())}`;
+  // (The old key used JSON.stringify(params, sortedTopLevelKeys), whose replacer list also dropped nested keys.)
+  const key = cacheKey(endpoint, params);
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL_MS) return { data: hit.data, cached: true };
-  let r;
-  if (STATIC_FILES.has(endpoint)) {
-    r = await fetch(`${DASH}/${endpoint}.json`, { headers: dashAuth(), signal: AbortSignal.timeout(150000) });
-  } else {
-    r = await fetch(`${DASH}/api/${endpoint}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...dashAuth() }, body: JSON.stringify(params || {}), signal: AbortSignal.timeout(170000) });
+  if (hit && Date.now() - hit.at < ttlFor(endpoint)) {
+    cache.delete(key); cache.set(key, hit); // most recently used goes to the back
+    return { data: hit.data, cached: true, ageMin: Math.round((Date.now() - hit.at) / 60000) };
   }
-  if (!r.ok) throw new Error(`/api/${endpoint} returned ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const data = await r.json();
-  lru(key, data);
-  return { data, cached: false };
+  if (inflight.has(key)) return { data: await inflight.get(key), cached: true, shared: true };
+  const p = (async () => {
+    let r;
+    if (STATIC_FILES.has(endpoint)) {
+      r = await fetch(`${DASH}/${endpoint}.json`, { headers: dashAuth(), signal: AbortSignal.timeout(150000) });
+    } else {
+      r = await fetch(`${DASH}/api/${endpoint}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...dashAuth() }, body: JSON.stringify(params || {}), signal: AbortSignal.timeout(170000) });
+    }
+    if (!r.ok) throw new Error(`/api/${endpoint} returned ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    const text = await r.text();
+    const data = JSON.parse(text);
+    lru(key, data, text.length);
+    return data;
+  })();
+  inflight.set(key, p);
+  try { return { data: await p, cached: false }; }
+  finally { inflight.delete(key); }
 }
 
 // "a.b[0].c" -> value. "*" walks every element of an array: "rows.*.sku".
@@ -239,8 +272,8 @@ export async function runDashboardApi(args = {}, seen) {
     if (lscope.scope === 'overview' || lscope.shipmentType === 'all') delete params.shipmentType;
     else params.shipmentType = lscope.shipmentType;
   }
-  const { data, cached } = await fetchEndpoint(endpoint, params);
-  let head = `dashboard_api ${endpoint} (${ENDPOINTS[endpoint]}) · params ${JSON.stringify(params)}${cached ? ' · cached' : ''}
+  const { data, cached, ageMin } = await fetchEndpoint(endpoint, params);
+  let head = `dashboard_api ${endpoint} (${ENDPOINTS[endpoint]}) · params ${JSON.stringify(params)}${cached ? ` · cached${ageMin ? ` (fetched ${ageMin} min ago)` : ''}` : ''}
 ${verificationLine(endpoint, args)}`;
   head += pageMetricsBlock(endpoint, data, lscope, params, seen);
   // one inventory data time (the stock snapshot, IST); the raw UTC asOf / lastSnapshotUpdated strings are not quoted
