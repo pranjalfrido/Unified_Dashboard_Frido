@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { fmt } from '../../overview/desktop/money.js'
 import { fmtDateRangeHuman } from '../../responsive/format.js'
 import { groupHeroTrend } from '../../overview/overviewMetrics.js'
+import { istTodayStr } from '../../shell/partialDay.js'
 import { Chart } from '../../overview/desktop/SalesTrend.jsx'
 import { EstimatedPill } from '../../shell/EstimatePieces.jsx'
 import Info, { INFO_CSS } from '../../overview/desktop/InfoTip.jsx'
@@ -103,7 +104,9 @@ export default function PnLHeadlineV2({ h }) {
     ? { key: 'net', label: 'Net revenue', cur: r => r.netRevenue, prev: r => r.prevNetRevenue ?? null, fmt, axis: fmt }
     : { key: 'gross', label: 'Gross revenue', cur: r => r.revenue, prev: r => r.prevRevenue, fmt, axis: fmt }
   const curVals = series.map(metric.cur)
-  const valid = curVals.map((v, i) => [v, i]).filter(([v]) => v != null)
+  // Round 5 item 6: today (IST) is a partial day: drawn with the estimated-days pattern, left out of best / lowest / average.
+  const partialLast = grp === 'daily' && series.length > 1 && series.at(-1)?.date === istTodayStr()
+  const valid = (partialLast ? curVals.slice(0, -1) : curVals).map((v, i) => [v, i]).filter(([v]) => v != null)
   const avg = valid.length ? valid.reduce((s, [v]) => s + v, 0) / valid.length : 0
   const best = grp === 'daily' && valid.length > 2 ? valid.reduce((a, b) => (b[0] > a[0] ? b : a)) : null
   const low = grp === 'daily' && valid.length > 2 ? valid.reduce((a, b) => (b[0] < a[0] ? b : a)) : null
@@ -144,7 +147,7 @@ export default function PnLHeadlineV2({ h }) {
           <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
         </select>
       </div>
-      <Chart rows={series} metric={metric} groupBy={grp} partialLast={false} height={vw >= 1440 ? 230 : 156} shade={false} marks={marks} estFrom={h.estDays > 0 ? series.length - h.estDays : null} />
+      <Chart rows={series} metric={metric} groupBy={grp} partialLast={partialLast} height={vw >= 1440 ? 230 : 156} shade={false} marks={marks} estFrom={h.estDays > 0 ? series.length - h.estDays : null} />
       <div className="leg">
         <span><i />{h.chart?.curLabel}</span><span><i className="p" />{h.chart?.prevLabel}</span><span className="sp" />
         {marks.best && <span><span className="dot" style={{ background: '#1f8a4c' }} />{dayName(marks.best.i)} best day · {signed(marks.best.pct)} vs average</span>}

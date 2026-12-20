@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { istTodayStr } from '../../shell/partialDay.js'
 import { Chart } from '../../overview/desktop/SalesTrend.jsx'
 import Info from '../../overview/desktop/InfoTip.jsx'
 import { RATE_KEYS, returnsModel, reasonGroups } from './channelView.js'
@@ -55,7 +56,7 @@ export default function ReturnsCard({ data, id, ret, prevRet, reasons = [], onOp
         })}
       </div>
       <div style={{ marginTop: 10, fontSize: 12, color: '#76807b' }}>Charting <b style={{ color: '#1f5a3d' }}>{lab}</b> by day{sel === 'total' && ret?.limit != null ? ` · red line = the ${ret.limit}% limit` : ''}</div>
-      <Chart rows={rm.days} metric={metric} groupBy="daily" partialLast={false} prevStart={null} height={200} shade={false} limit={sel === 'total' ? ret?.limit ?? null : null} />
+      <Chart rows={rm.days} metric={metric} groupBy="daily" partialLast={rm.days.length > 1 && rm.days.at(-1)?.date === istTodayStr()} prevStart={null} height={200} shade={false} limit={sel === 'total' ? ret?.limit ?? null : null} />
       {status === 'bad' && <div style={{ fontSize: 11.5, color: '#c0392b', marginTop: 4 }}>Above the limit.</div>}
       </div>
       <div className="why">

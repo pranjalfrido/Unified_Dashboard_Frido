@@ -121,7 +121,8 @@ export function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 
         </>}
         {main.length === 1 && <circle cx={main[0][0]} cy={main[0][1]} r="3.5" fill={G} />}
         {partialLast && main.length > 0 && cur[n - 1] != null && <>
-          <line x1={main[main.length - 1][0]} y1={main[main.length - 1][1]} x2={x(n - 1)} y2={y(cur[n - 1])} stroke={G} strokeWidth="2.2" strokeDasharray="3 4" />
+          <line x1={main[main.length - 1][0]} y1={main[main.length - 1][1]} x2={x(n - 1)} y2={y(cur[n - 1])} stroke={G} strokeWidth="2.2" strokeDasharray={EST.dash} strokeOpacity={EST.fillOpacity} />
+          <line x1={x(n - 2)} x2={x(n - 2)} y1={T} y2={T + ih} stroke="#b9c2bd" strokeDasharray={EST.dash} />
           <circle cx={x(n - 1)} cy={y(cur[n - 1])} r="4" fill="#fff" stroke={G} strokeWidth="2" />
           <g transform={`translate(${Math.min(x(n - 1) - 33, w - R - 70)},${Math.min(y(cur[n - 1]) + 10, H - B - 22)})`}><rect width="68" height="20" rx="6" fill="#fff" stroke="#e3e7e4" /><text x="34" y="14" fontSize="10.5" fill="#7b847f" textAnchor="middle">today · partial</text></g>
         </>}
