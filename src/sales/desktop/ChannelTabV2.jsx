@@ -57,7 +57,7 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
   const scoped = id === 'amazon' && (amzView === 'sc' || amzView === 'vc')
   const ownPrev = scoped ? prevAll?.scopes?.[amzView] || null : null
   // D2C MyFrido / Mobility: only gross is known per sub-channel for the previous period; Offline sub-tabs read the previous period's own rows of that sub-channel
-  const subPrev = useMemo(() => (d2cSub ? d2cSubPrevSummary(prevAll, d2cSub) : offSub ? offlineSubPrevSummary(prevAll?.off, offSub) : null), [prevAll, d2cSub, offSub])
+  const subPrev = useMemo(() => (d2cSub ? d2cSubPrevSummary(prevAll, d2cSub, data.shopify) : offSub ? offlineSubPrevSummary(prevAll?.off, offSub) : null), [prevAll, d2cSub, offSub, data.shopify])
   const prevCh = d2cSub || offSub ? subPrev : scoped ? ownPrev || prevAll : prevAll
   const cmpNote = scoped && prevAll && !ownPrev ? 'Compared with all of Amazon (Seller + Vendor Central), because the previous period has no split by account type.' : ''
   const chPrev = useMemo(() => ({ ...prevState, prev: prevCh }), [prevState, prevCh])
@@ -109,7 +109,7 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
       <WhatSold data={view} prevState={chPrev} note={id === 'amazon' ? 'Seller Central only' : null} foot={estFoot} />
       {id === 'amazon' && amzView === 'vc'
         ? <section className="card nt" aria-label="Where"><b>Vendor Central has no location data.</b> Switch to Overall or Seller Central to see where Amazon sells.</section>
-        : <WhereCard data={d2cSub ? { ...view, totalRev: channelTotals(data, id).rev } : view} prevState={chPrev} headNote={d2cSub ? `all of D2C: the location data is not split by sub-channel yet` : null} geoFull={kind => <GeoTable kind={kind} view={view} />} />}
+        : <WhereCard data={d2cSub && !view.geoBySub ? { ...view, totalRev: channelTotals(data, id).rev } : view} prevState={chPrev} headNote={d2cSub && !view.geoBySub ? `all of D2C: the location data is not split by sub-channel yet` : null} geoFull={kind => <GeoTable kind={kind} view={view} />} />}
       
       {c.rich && <ReturnsCard data={data} id={id} d2cSub={d2cSub} ret={ret} prevRet={prevCh?.totalReturnPct ?? null} reasons={o.returnReasons || []} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} />}
       <DetailSection data={view} logos={logos} renderMatrix={renderMatrix} cat={catFetch} extra={c.rich ? reasonsNode : null} />

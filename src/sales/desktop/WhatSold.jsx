@@ -47,7 +47,7 @@ function Mix({ data, prevState }) {
         <div className={`pane${view === 'category' ? '' : ' off'}`} aria-hidden={view !== 'category'}>
           {!data.noPrev && <div className="mixr"><span>{prevState?.pr ? fmtDateRangeHuman(prevState.pr.start, prevState.pr.end, { withYear: false }) : 'Previous'}</span>{bar(mix.prev, true)}</div>}
           <div className="mixr"><span>This period</span>{bar(mix.cur, !!data.noPrev)}</div>
-          {data.noPrev && <p className="why" style={{ color: '#76807b' }}>The previous period is only loaded for all of D2C, so share changes are not shown on a sub-tab.</p>}
+          {data.noPrev && <p className="why" style={{ color: '#76807b' }}>The previous period for this sub-channel is not loaded yet (it appears after the next data refresh), so share changes are not shown.</p>}
           {mix.biggestGain && <p className="why">{mix.biggestGain.name} gained the most share ({pt(mix.biggestGain.shareChange)}){mix.biggestLoss ? `; ${mix.biggestLoss.name} lost the most (${pt(mix.biggestLoss.shareChange)})` : ''}.</p>}
           <table>
             <colgroup><col /><col style={{ width: 84 }} /><col style={{ width: 66 }} /><col style={{ width: 104 }} /><col style={{ width: 78 }} /></colgroup>

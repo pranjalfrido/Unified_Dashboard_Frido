@@ -319,6 +319,10 @@ export function channelView(data, id, { sub, d2cSub = null } = {}) {
   const offSub = id === 'offline' && sub && sub !== 'all' ? sub : null
   const sk = aggFor(data, id, { d2cSub, sub: offSub }), geo = geoOf(data, id, sub)
   const o = data[c.obj] || {}
+  // D2C sub-tab: previous period and location of the sub-channel itself, when the data carries the per-sub fields (older cached files lack them)
+  const dk = id === 'shopify' && d2cSub ? d2cSub.toLowerCase() : null
+  const pSub = dk ? o.prevBySub?.[dk] || null : null
+  const geoSub = dk && o.stateMapBySub?.[dk] ? { stateMap: Object.fromEntries(Object.entries(o.stateMapBySub[dk]).map(([k, v]) => [up(k), { rev: num(v.rev), orders: num(v.orders) }])), statePrevMap: {}, cityRows: o.cityRowsBySub?.[dk] || [], cityPrevMap: {}, regionRows: o.regionRowsBySub?.[dk] || [], tierRows: o.tierRowsBySub?.[dk] || [] } : null
   // Offline's total comes from totalsBySub so the sub-view buttons change it; the "Overall" view equals the Overview row.
   let tot = t
   if (offSub) {
@@ -335,18 +339,18 @@ export function channelView(data, id, { sub, d2cSub = null } = {}) {
   const prevRows = o.prevDaily || []
   // Previous period of a sub-tab: Offline has it per sub-channel (categories, daily, totals); D2C only has gross per sub-channel,
   // so a D2C sub-tab never compares against the wider D2C: orders / categories / products / days carry no previous figure.
-  const pv = id === 'shopify' && d2cSub ? { cat: {}, sub: {} } : offSub ? prevCatMapsOffline(o, sub) : prevCatMaps(data, id)
+  const pv = id === 'shopify' && d2cSub ? { cat: o.catPrevBySub?.[dk] || {}, sub: o.subCatPrevBySub?.[dk] || {} } : offSub ? prevCatMapsOffline(o, sub) : prevCatMaps(data, id)
   const prevOff = offSub ? offlineNet(o.prevBySub, offlineSubMatch(sub)) : null
-  const prevRev = id === 'shopify' && d2cSub ? num(data.prevSubChannelRev?.[d2cSub]) || undefined : offSub ? prevOff.revSales || undefined : num(prevCh.rev) || undefined
+  const prevRev = id === 'shopify' && d2cSub ? num(pSub?.rev) || num(data.prevSubChannelRev?.[d2cSub]) || undefined : offSub ? prevOff.revSales || undefined : num(prevCh.rev) || undefined
   return {
-    __channel: id, source: data.source, asOf: data.asOf, noPrev: !!(id === 'shopify' && d2cSub), d2cSub,
+    __channel: id, source: data.source, asOf: data.asOf, noPrev: !!(id === 'shopify' && d2cSub && !pSub), d2cSub, geoBySub: !!geoSub,
     totalRev: tot.rev, totalExcRev: tot.excRev, netRevenueCalc: tot.net, nOrders: tot.orders, totalQty: tot.qty, aspQty: tot.qty, blendedAOV: tot.aov,
-    prevRev, prevOrders: id === 'shopify' && d2cSub ? undefined : offSub ? prevOff.orders || undefined : o.prevOrders,
-    dailyArr, chMap: { [c.key]: { rev: tot.rev, excRev: tot.excRev, netRev: tot.net, orders: tot.orders, qty: tot.qty } }, prevChMap: { [c.key]: id === 'shopify' && d2cSub ? {} : prevCh },
-    prevDailyArr: id === 'shopify' && d2cSub ? [] : id === 'offline' ? mergeDaily(prevRows, sub) : prevRows,
+    prevRev, prevOrders: id === 'shopify' && d2cSub ? (pSub ? pSub.orders || undefined : undefined) : offSub ? prevOff.orders || undefined : o.prevOrders,
+    dailyArr, chMap: { [c.key]: { rev: tot.rev, excRev: tot.excRev, netRev: tot.net, orders: tot.orders, qty: tot.qty } }, prevChMap: { [c.key]: id === 'shopify' && d2cSub ? (pSub ? { rev: pSub.rev, excRev: pSub.excRev, orders: pSub.orders, units: pSub.units } : {}) : prevCh },
+    prevDailyArr: id === 'shopify' && d2cSub ? (pSub ? o.prevDailyBySub?.[dk] || [] : []) : id === 'offline' ? mergeDaily(prevRows, sub) : prevRows,
     catMap: sk.catMap, subCatMap: sk.subCatMap, skuRows: sk.rows, catPrevMap: pv.cat, subCatPrevMap: pv.sub,
     noLocNote: id === 'amazon' ? '(Vendor Central)' : '', scopeNote: id === 'amazon' ? 'Seller Central' : '',
-    ...geo, estimatedDays: o.estimatedDays, latestRealDate: o.latestRealDate,
+    ...(geoSub || geo), estimatedDays: o.estimatedDays, latestRealDate: o.latestRealDate,
   }
 }
 // Offline previous-period categories, narrowed to one sub-channel
@@ -510,8 +514,19 @@ export function offlineSubPrevSummary(off, sub) {
     tierRows: mergeBy((off.tierRows || []).filter(f), r => r.tier, ['rev']).map(r => ({ tier: r.tier, rev: r.rev })), skuRev, extras: {},
   }
 }
-export function d2cSubPrevSummary(prevAll, sub) {
+// cur = the current payload's D2C block: its prevBySub / prevDailyBySub / regionRowsBySub... hold the previous period of each sub-channel (absent in older cached files).
+// Net revenue and return % stay null: the previous period has no per-sub-channel return split, so those deltas stay blank.
+export function d2cSubPrevSummary(prevAll, sub, cur = null) {
   if (!prevAll) return null
+  const key = String(sub).toLowerCase(), p = cur?.prevBySub?.[key]
   const g = num(prevAll.subRev?.[sub])
-  return { totalRev: g > 0 ? g : null, netRevenueCalc: null, nOrders: null, totalQty: null, blendedAOV: null, blendedASP: null, totalReturnPct: null, daily: [], regionRows: null, tierRows: null, skuRev: null, extras: {}, subRev: prevAll.subRev }
+  if (!p) return { totalRev: g > 0 ? g : null, netRevenueCalc: null, nOrders: null, totalQty: null, blendedAOV: null, blendedASP: null, totalReturnPct: null, daily: [], regionRows: null, tierRows: null, skuRev: null, extras: {}, subRev: prevAll.subRev }
+  const skuRev = {}
+  for (const subs of Object.values(cur.skuPrevBySub?.[key] || {})) for (const skus of Object.values(subs)) for (const [sku, rev] of Object.entries(skus)) skuRev[sku || 'Unknown'] = (skuRev[sku || 'Unknown'] || 0) + num(rev)
+  return {
+    totalRev: p.rev > 0 ? p.rev : g > 0 ? g : null, netRevenueCalc: null, nOrders: p.orders, totalQty: p.units, blendedAOV: p.orders > 0 ? p.rev / p.orders : 0, blendedASP: p.units > 0 ? p.rev / p.units : 0, totalReturnPct: null,
+    daily: (cur.prevDailyBySub?.[key] || []).map(r => ({ date: r.date, revenue: num(r.rev) })),
+    regionRows: (cur.regionRowsBySub?.[key] || []).map(({ region, rev }) => ({ region, rev })), tierRows: (cur.tierRowsBySub?.[key] || []).map(({ tier, rev }) => ({ tier, rev })),
+    skuRev, extras: {}, subRev: prevAll.subRev,
+  }
 }

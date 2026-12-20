@@ -41,6 +41,26 @@ describe('D2C sub-tabs', () => {
     expect(p.nOrders).toBeNull(); expect(p.netRevenueCalc).toBeNull(); expect(p.daily).toEqual([]); expect(p.skuRev).toBeNull()
     expect(p.totalRev).toBe(chSummary(d, 'shopify').subRev.Mobility)
   })
+  it('with the per-sub-channel previous period in the data, a D2C sub-tab compares with its own previous period; net and return % stay blank', () => {
+    const sh = d.shopify || {}
+    const fx = { ...d, shopify: { ...sh,
+      prevBySub: { mobility: { rev: 1000, excRev: 900, orders: 10, units: 20 } },
+      prevDailyBySub: { mobility: [{ date: '2026-01-01', rev: 400 }, { date: '2026-01-02', rev: 600 }] },
+      catPrevBySub: { mobility: { Chairs: 1000 } }, subCatPrevBySub: { mobility: { 'Chairs::Ergo': 1000 } },
+      skuPrevBySub: { mobility: { Chairs: { Ergo: { SKU1: 700, SKU2: 300 } } } },
+      regionRowsBySub: { mobility: [{ region: 'West', rev: 1000 }] }, tierRowsBySub: { mobility: [{ tier: 1, rev: 1000 }] } } }
+    const v = channelView(fx, 'shopify', { d2cSub: 'Mobility' })
+    expect(v.noPrev).toBe(false); expect(v.prevRev).toBe(1000); expect(v.prevOrders).toBe(10)
+    expect(v.prevDailyArr.length).toBe(2); expect(v.catPrevMap).toEqual({ Chairs: 1000 }); expect(v.subCatPrevMap).toEqual({ 'Chairs::Ergo': 1000 })
+    const p = d2cSubPrevSummary(chSummary(d, 'shopify'), 'Mobility', fx.shopify)
+    expect(p.totalRev).toBe(1000); expect(p.nOrders).toBe(10); expect(p.totalQty).toBe(20); expect(p.blendedAOV).toBe(100); expect(p.blendedASP).toBe(50)
+    expect(p.daily.map(x => x.revenue)).toEqual([400, 600]); expect(p.skuRev).toEqual({ SKU1: 700, SKU2: 300 })
+    expect(p.regionRows).toEqual([{ region: 'West', rev: 1000 }]); expect(p.tierRows).toEqual([{ tier: 1, rev: 1000 }])
+    expect(p.netRevenueCalc).toBeNull(); expect(p.totalReturnPct).toBeNull()
+    // another sub-tab whose key is missing stays "not available"
+    expect(channelView(fx, 'shopify', { d2cSub: 'MyFrido' }).noPrev).toBe(true)
+    expect(d2cSubPrevSummary(chSummary(d, 'shopify'), 'MyFrido', fx.shopify).nOrders).toBeNull()
+  })
   it('Return % follows the sub-tab (own resolved rows) and the returns card uses its rows', () => {
     for (const s of D2C) {
       const r = viewReturnPct(d, 'shopify', { d2cSub: s })

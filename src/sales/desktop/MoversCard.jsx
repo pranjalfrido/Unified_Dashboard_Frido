@@ -114,7 +114,7 @@ export default function MoversCard({ data, prevState }) {
       <style>{CSS}</style>
       <div className="ct"><div><h3>Top movers</h3><span className="s">biggest ₹ change vs {cmp}</span></div><Seg label="Movers of" value={kind} onChange={setKind} options={KINDS} /></div>
       {data.noPrev
-        ? <div className="empty">Changes vs {cmp} are not available on this sub-tab: the previous period is only loaded for all of D2C, and comparing a sub-channel with the whole channel would mislead.</div>
+        ? <div className="empty">Changes vs {cmp} are not available on this sub-tab yet: the previous period for this sub-channel is not loaded (it appears after the next data refresh). It is not compared with all of D2C, which would mislead.</div>
         : kind === 'skus' && !skusReady
         ? <div className="empty">Loading the previous period for SKU changes…</div>
         : <div className="cols"><List tone="g" rows={growing} /><List tone="f" rows={falling} /></div>}
