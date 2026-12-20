@@ -9,7 +9,7 @@ const base = {
   label: 'D2C gross revenue incl. GST', tip: 't', gross: 12.5e7, grossChange: -9.6, ctx: '1,03,798 units · ASP ₹1,210',
   kpis: [
     { key: 'net', label: 'Net revenue', value: '₹10 Cr', change: -3, sub: 'x' },
-    { key: 'gm', label: 'Gross margin', value: '50%', change: 1, unit: 'pt', est: true },
+    { key: 'gm', label: 'Gross margin', value: '50%', change: 1, unit: 'pt' },
     { key: 'cm2', label: 'CM2', na: true },
   ],
   chart: { rows, curLabel: '1 – 11 Dec', prevLabel: '20 – 30 Nov' },
@@ -23,7 +23,7 @@ describe('PnLHeadlineV2', () => {
     expect(html).toContain('3% headroom')
     expect(html).toContain('Ads use 96% of CM1')
     expect(html).toContain('Not available')
-    expect(html).toContain('est.')
+    expect(html).not.toContain('est.')   // Round 5: no per-tile est. pill (the card-level banner says it)
   })
   it('omits the box when room is none', () => {
     const html = head({ ...base, room: { mode: 'none' }, banner: 'Cost sheet' })

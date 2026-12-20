@@ -34,7 +34,6 @@ const CSS = `
 .pv2 .hc .kpi .vr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:4px}.pv2 .hc .kpi .vr .v{margin-top:0}
 .pv2 .hc .kpi .f{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:4px;font-size:12px;color:#76807b}.pv2 .hc .kpi .f:empty{display:none}.pv2 .hc .kpi .f>span:not(.dl){white-space:normal;min-width:0}
 .pv2 .hc .kpi[aria-pressed=true] .l{color:#1f5a3d}.pv2 .hc .kpi[aria-pressed=true]:after{content:'';position:absolute;left:18px;bottom:0;width:34px;height:3px;border-radius:3px;background:#1f5a3d}.pv2 .hc .kpi:first-child[aria-pressed=true]:after{left:0}
-.pv2 .hc .estchip{font-size:10.5px;font-weight:600;color:#b7791f;background:#fbf3e3;border-radius:999px;padding:1px 7px;letter-spacing:0;text-transform:none}
 .pv2 .hc .cl{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px;font-size:12px;color:#76807b}.pv2 .hc .cl b{color:#1f5a3d}
 .pv2 .hc .cl select{font:inherit;font-size:12.5px;font-weight:600;color:#18221d;border:0;background:none;cursor:pointer}
 .pv2 .hc .leg{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:#76807b;margin-top:4px}
@@ -131,7 +130,7 @@ export default function PnLHeadlineV2({ h }) {
         {kpis.map(q => {
           const body = <>
             <span className="l">{q.label}{q.tip && <Info label={`What is ${q.label}?`} text={q.tip} />}</span>
-            {q.na ? <span className="v na">{q.naText || 'Not available'}</span> : <span className="vr"><span className="v">{q.value}{q.est && <span className="estchip" title="Uses an estimate from ASP where the cost sheet has no price">est.</span>}</span>{q.change != null && <Delta value={q.change} lowerIsBetter={!!q.inverse} unit={q.unit === 'pt' ? 'pts' : undefined} neutral={!!q.neutral} />}</span>}
+            {q.na ? <span className="v na">{q.naText || 'Not available'}</span> : <span className="vr"><span className="v">{q.value}</span>{q.change != null && <Delta value={q.change} lowerIsBetter={!!q.inverse} unit={q.unit === 'pt' ? 'pts' : undefined} neutral={!!q.neutral} />}</span>}
             <span className="f">{q.subNode || (q.sub ? <span>{q.sub}</span> : null)}</span>
           </>
           return q.key === 'net' && q.chartable !== false
