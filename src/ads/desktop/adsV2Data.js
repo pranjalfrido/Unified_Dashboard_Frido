@@ -1,3 +1,4 @@
+import { istTodayStr } from '../../shell/partialDay.js'
 // Pure helpers for the new Ads desktop layout (ADS_INTERACTIONS.md). Nothing here changes a number the old Ads page
 // computes: totals, spend, revenue, ROAS, product rows and the watchlist are passed in from AdsTab. What is new here:
 // breakeven colouring, per-channel orders (D1 / D2), the channel / platform tables, the campaign rows and flags,
@@ -131,7 +132,7 @@ export function amazonPlatformRows({ byAdType = [] }) {
 
 // ── Daily chart ─────────────────────────────────────────────────────────────────────────────────────────────────
 // dailyArr: [{ date, spend, revenue }] ; prevDaily: [{ date, spend }] (spend only: revenue of the previous period is gross, not ex GST).
-export function chartSeries(dailyArr, prevDaily, metric, gran = 'daily', pendingAfter = null) {
+export function chartSeries(dailyArr, prevDaily, metric, gran = 'daily', pendingAfter = null, today = istTodayStr()) {
   const keyOf = d => {
     if (gran === 'weekly') { const x = new Date(d + 'T00:00:00'); const day = x.getDay(); x.setDate(x.getDate() - (day === 0 ? 6 : day - 1)); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
     if (gran === 'monthly') return d.slice(0, 7)
@@ -141,8 +142,9 @@ export function chartSeries(dailyArr, prevDaily, metric, gran = 'daily', pending
   const cur = agg(dailyArr || [])
   const prv = prevDaily && prevDaily.length ? agg(prevDaily) : null
   const val = o => metric === 'revenue' ? (o.pending ? null : o.revenue) : metric === 'roas' ? (o.pending ? null : o.spend > 0 ? o.revenue / o.spend : null) : o.spend
-  const points = cur.map((o, i) => ({ key: o.key, value: val(o), pending: o.pending, prev: metric === 'spend' && prv && prv[i] ? prv[i].spend : null, prevKey: prv && prv[i] ? prv[i].key : null }))
-  const vals = points.map(p => p.value).filter(v => v != null)
+  const points = cur.map((o, i) => ({ key: o.key, value: val(o), pending: o.pending, prev: metric === 'spend' && prv && prv[i] ? prv[i].spend : null, prevKey: prv && prv[i] ? prv[i].key : null, partial: gran === 'daily' && cur.length > 1 && i === cur.length - 1 && o.key === today }))
+  // Round 5 item 6: today (IST) is partial: drawn with the estimated-days pattern, never the highest / lowest day.
+  const vals = points.filter(p => !p.partial).map(p => p.value).filter(v => v != null)
   return { points, hi: vals.length ? Math.max(...vals) : null, lo: vals.length ? Math.min(...vals) : null }
 }
 

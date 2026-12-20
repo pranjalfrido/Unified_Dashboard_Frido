@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { niceTicks } from './adsV2Data.js'
 import { barWidth } from '../../shell/seriesPalette.js'
+import { EST } from '../../shell/estimates.js'
+import { istTodayStr } from '../../shell/partialDay.js'
 
 import { chColor, money, moneyAx, dayLabel, useWidth } from './adsFmt.js'
 
@@ -37,11 +39,12 @@ export function MetricChart({ points, lo, metric, fmtValue, height = 250, pendin
             if (p.value == null) return null
             const h = Math.max((p.value / max) * ih, p.value > 0 ? 1 : 0)
             const shade = p.value === lo && points.length > 2 ? '#5e9a78' : '#1f5a3d'
-            return <rect key={p.key} x={x(i) - bw / 2} y={padT + ih - h} width={bw} height={h} rx="3" fill={shade} opacity={hov == null || hov === i ? 1 : 0.8} />
+            return <rect key={p.key} x={x(i) - bw / 2} y={padT + ih - h} width={bw} height={h} rx="3" fill={shade} opacity={p.partial ? EST.fillOpacity : hov == null || hov === i ? 1 : 0.8} stroke={p.partial ? '#76807b' : undefined} strokeDasharray={p.partial ? EST.dash : undefined} />
           })}
           {isLine && <path d={path(linePts.filter(Boolean))} fill="none" stroke="#1f5a3d" strokeWidth="2" />}
-          {isLine && points.map((p, i) => p.value != null && <circle key={p.key} cx={x(i)} cy={y(p.value)} r={hov === i ? 4.5 : 3} fill="#1f5a3d" />)}
+          {isLine && points.map((p, i) => p.value != null && <circle key={p.key} cx={x(i)} cy={y(p.value)} r={hov === i ? 4.5 : 3} fill={p.partial ? '#fff' : '#1f5a3d'} stroke="#1f5a3d" strokeWidth={p.partial ? 1.6 : 0} opacity={p.partial ? EST.fillOpacity + 0.3 : 1} />)}
           {points.some(p => p.prev != null) && <path d={path(points.map((p, i) => (p.prev != null ? [x(i), y(p.prev)] : null)).filter(Boolean))} fill="none" stroke="#7d8a83" strokeWidth="1.6" strokeDasharray="5 4" />}
+          {points.map((p, i) => p.partial && <text key={'pt' + p.key} x={x(i)} y={padT + 10} textAnchor="middle" fontSize="10" fill="#76807b">partial</text>)}
           {points.map((p, i) => p.pending && <text key={'pn' + p.key} x={x(i)} y={padT + ih - 6} textAnchor="middle" fontSize="12" fill="#b8862b">◌</text>)}
           {points.map((p, i) => i % every === 0 && <text key={'l' + p.key} x={x(i)} y={H - 8} textAnchor="middle" fontSize="10.5" fill="#76807b">{dayLabel(p.key)}</text>)}
           {points.map((p, i) => <rect key={'h' + p.key} x={padL + band * i} y={padT} width={band} height={ih} fill="transparent" onMouseEnter={() => setHov(i)} />)}
@@ -72,6 +75,8 @@ export function StackedDaily({ rows, series, mode = 'abs', height = 250 }) {
   const n = rows.length || 1, band = iw / n, bw = barWidth(band)
   const y = v => padT + ih - (v / top) * ih
   const every = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(iw / 62))))
+  const todayStr = istTodayStr()
+  const isPartial = i => rows.length > 1 && i === rows.length - 1 && rows[i].date === todayStr // Round 5 item 6
   return (
     <div ref={ref} style={{ width: '100%', position: 'relative' }}>
       {W > 0 && (
@@ -83,7 +88,7 @@ export function StackedDaily({ rows, series, mode = 'abs', height = 250 }) {
             const tot = dayTotal(r) || 1
             let acc = 0
             return (
-              <g key={r.date} opacity={hov == null || hov === i ? 1 : 0.6}>
+              <g key={r.date} opacity={isPartial(i) ? EST.fillOpacity : hov == null || hov === i ? 1 : 0.6}>
                 {series.map(s => {
                   const v = r.spend[s.key] || 0
                   const val = mode === 'share' ? v / tot * 100 : v
@@ -95,6 +100,7 @@ export function StackedDaily({ rows, series, mode = 'abs', height = 250 }) {
               </g>
             )
           })}
+          {rows.map((r, i) => isPartial(i) && <g key={'pt' + r.date}><rect x={padL + band * i + (band - bw) / 2} y={padT} width={bw} height={ih} fill="none" stroke="#76807b" strokeDasharray={EST.dash} /><text x={padL + band * i + band / 2} y={padT + 10} textAnchor="middle" fontSize="10" fill="#76807b">partial</text></g>)}
           {rows.map((r, i) => i % every === 0 && <text key={'l' + r.date} x={padL + band * i + band / 2} y={H - 8} textAnchor="middle" fontSize="10.5" fill="#76807b">{dayLabel(r.date)}</text>)}
           {rows.map((r, i) => <rect key={'h' + r.date} x={padL + band * i} y={padT} width={band} height={ih} fill="transparent" onMouseEnter={() => setHov(i)} />)}
         </svg>

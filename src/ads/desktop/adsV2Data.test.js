@@ -37,3 +37,18 @@ describe('helpers', () => {
   })
   it('tab order follows Sales (D6)', () => { expect(AD_TAB_ORDER.slice(0, 3)).toEqual(['All', 'D2C', 'Amazon']) })
 })
+
+describe('chartSeries partial day (Round 5 item 6)', () => {
+  const daily = [{ date: '2026-12-10', spend: 100, revenue: 300 }, { date: '2026-12-11', spend: 120, revenue: 360 }, { date: '2026-12-12', spend: 5, revenue: 10 }]
+  it('marks today and keeps it out of highest / lowest', () => {
+    const r = chartSeries(daily, null, 'spend', 'daily', null, '2026-12-12')
+    expect(r.points.map(p => !!p.partial)).toEqual([false, false, true])
+    expect(r.lo).toBe(100)
+    expect(r.hi).toBe(120)
+  })
+  it('a fully past range is unaffected', () => {
+    const r = chartSeries(daily, null, 'spend', 'daily', null, '2026-12-13')
+    expect(r.points.some(p => p.partial)).toBe(false)
+    expect(r.lo).toBe(5)
+  })
+})

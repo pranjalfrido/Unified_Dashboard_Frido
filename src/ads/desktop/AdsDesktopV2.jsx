@@ -395,7 +395,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
             </div>
             <MetricChart points={chart.points} hi={chart.hi} lo={chart.lo} metric={metric} fmtValue={fmtVal} height={vw >= 1440 ? 260 : 164} />
             <div className="legend">
-              <span><i className="ln" />{+m.start.slice(8)} – {+m.end.slice(8)} {rangeMon(m.start, m.end)}</span>{chart.points.some(p => p.prev != null) && <span><i className="ln d" />{prevLabel}</span>}
+              <span><i className="ln" />{+m.start.slice(8)} – {+m.end.slice(8)} {rangeMon(m.start, m.end)}</span>{chart.points.some(p => p.prev != null) && <span><i className="ln d" />{prevLabel}</span>}{chart.points.some(p => p.partial) && <span><i className="ln d" />today, partial day (not in highest / lowest)</span>}
               {metric !== 'roas' && chart.hi != null && <span style={{ marginLeft: 'auto' }}><i className="av2-dot" style={{ background: '#1f5a3d' }} />highest-{metric === 'spend' ? 'spend' : 'revenue'} {gran === 'daily' ? 'day' : gran === 'weekly' ? 'week' : 'month'}</span>}
               {metric !== 'roas' && chart.lo != null && chart.points.length > 2 && <span><i className="av2-dot" style={{ background: '#5e9a78' }} />lowest-{metric === 'spend' ? 'spend' : 'revenue'} {gran === 'daily' ? 'day' : gran === 'weekly' ? 'week' : 'month'}</span>}
             </div>
