@@ -3,6 +3,7 @@ import { useIsMobile, useBreakpoint } from './responsive/useBreakpoint.js'
 import { createPortal } from 'react-dom'
 import { IC, getDefaultDates } from './inventory/theme.jsx'
 import LoadingOverlay from './LoadingOverlay.jsx'
+import { SkeletonStack, CardError } from './shell/Skeleton.jsx'
 import InventoryHealthPage from './inventory/InventoryHealthPage.jsx'
 import { HealthFilterSidebar } from './inventory/InventoryHealthPage.jsx'
 import { SalesFilterSidebar } from './inventory/SalesAllocationPage.jsx'
@@ -772,7 +773,9 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
       {/* No horizontal padding here — each sub-page applies its own paddingLeft to content. */}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
         <LoadingOverlay loading={tab === 'inward' ? (inward.loading && !inward.data) : active.loading} label={tab === 'inward' ? 'Loading inward' : 'Loading inventory'} />
-        {tab !== 'inward' && active.error && !active.data && (
+        {v2on && tab !== 'inward' && !active.data && !active.error && <SkeletonStack label="Loading inventory" />}
+        {v2on && tab !== 'inward' && active.error && !active.data && <CardError retry={() => active.fetchData?.()} detail={active.error} />}
+        {!v2on && tab !== 'inward' && active.error && !active.data && (
           <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(208,59,59,0.12)', border: '1px solid rgba(208,59,59,0.35)', color: '#ff8b8b', fontSize: 12.5, margin: '0 24px' }}>
             ⚠ {active.error}
           </div>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { SkeletonStack, CardError } from '../../../shell/Skeleton.jsx'
 import { LastGrnDrill } from '../../InwardPage.jsx'
 import { useDqExport } from '../../useInward.js'
 import {
@@ -189,9 +190,9 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
       <style>{IW_CSS}{SALES_CSS}</style>
       <TabControls>{actions}</TabControls>
       <div className="iv-wrap">
-        {error && !data && <div role="alert" className="iv-state err">⚠ {error}</div>}
+        {error && !data && <CardError retry={v2?.refresh} detail={error} />}
         {error && data && <div role="alert" className="iv-note" style={{ color: 'var(--bad)' }}>⚠ Couldn't refresh: {error} (showing the last result)</div>}
-        {loadingFirst && <div className="iv-state" aria-busy="true">Loading inward…</div>}
+        {loadingFirst && <SkeletonStack label="Loading inward" />}
         {data && k && (
           <div className={loading ? 'iv-fade' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 16, transition: 'opacity .2s' }}>
             <section className="iv-card iv-headcard iv-compact" aria-label="Inward headline">
