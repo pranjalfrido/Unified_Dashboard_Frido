@@ -6,7 +6,8 @@
 // Default out: C:\temp\logistics-lastmonth-live.json (where grade-test-set.mjs / time-questions.mjs / eval-sonnet55.mjs look;
 // override with NAVAI_LIVE_LOGISTICS=<path>). Dashboard order: the daily file logistics-data-forward-lastmonth.json (D2) if it
 // covers last month and is under 24 h old, else POST /api/logistics { start, end, shipmentType:'forward' } (the live endpoint,
-// one logistics query). The dashboard secret comes from your .env and is never printed or saved.
+// one logistics query). Also writes the current Inventory Health summary (DOI rows) to C:\temp\inv-data-7d-live.json.
+// The dashboard secret comes from your .env and is never printed or saved.
 import { writeFileSync, mkdirSync } from 'fs';
 import { pathToFileURL } from 'url';
 import path from 'path';
@@ -49,5 +50,12 @@ if (!v) { console.error('no kpis in the payload; nothing written'); process.exit
 mkdirSync(path.dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(payload));
 console.log(`${lm.start}..${lm.end} from ${payload.source} in ${Date.now() - t0} ms -> ${out}`);
+// Inventory Health right now (DOI rows): the dashboard file NavAI reads. Skipped in --in-process mode.
+if (!repo) {
+  const { fetchStaticFile } = await import('../lib/dashboardApi.js');
+  const inv = await fetchStaticFile('inv-data-7d').catch(e => { console.error(`inv-data-7d: ${e.message}`); return null; });
+  const invOut = process.env.NAVAI_LIVE_INVENTORY || 'C:\\temp\\inv-data-7d-live.json';
+  if (inv?.summary) { writeFileSync(invOut, JSON.stringify({ asOf: inv.asOf, lastSnapshotUpdated: inv.lastSnapshotUpdated, summary: inv.summary })); console.log(`inventory DOI ${inv.summary.doi} (as of ${inv.lastSnapshotUpdated || inv.asOf}) -> ${invOut}`); }
+}
 console.log(JSON.stringify(v));
 process.exit(0);

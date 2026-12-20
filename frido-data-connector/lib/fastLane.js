@@ -4,6 +4,7 @@
 //   parseQuestion(text, now)                → { metric, scope, range } | { decline: reason }
 //   fastAnswer(snapshot, text, { now }) → { ok: true, text, entry, … } | { ok: false, reason }
 import { resolveDateRange, rangeLabel } from './dateRange.js';
+import { formatRupees } from './format.js';
 import { METRICS, CHANNEL_LABEL, entryKey, maxAgeHours } from './snapshot.js';
 
 // Metric phrases, most specific first. Each: [metric id, regex source]. Matched on the normalised question.
@@ -127,12 +128,7 @@ export function parseQuestion(text, now) {
 const indian = n => Math.round(n).toLocaleString('en-IN');
 export function fmtValue(v, unit) {
   if (v == null) return 'n/a';
-  if (unit === 'inr') {
-    const a = Math.abs(v);
-    if (a >= 1e7) return `₹${(v / 1e7).toFixed(2)} Cr`;
-    if (a >= 1e5) return `₹${(v / 1e5).toFixed(2)} L`;
-    return `₹${indian(v)}`;
-  }
+  if (unit === 'inr') return formatRupees(v);   // the one ₹ formatter (Cr / L / K, whole ₹ below 1,000): answer rule 2
   if (unit === 'pct') return `${Number(v).toFixed(2)}%`;
   if (unit === 'x') return `${Number(v).toFixed(2)}x`;
   if (unit === 'days') return `${Number.isInteger(Number(v)) ? v : Number(v).toFixed(2)} days`;
@@ -148,6 +144,7 @@ function scopeLabel(metric, scope, entry) {
   if (scope.startsWith('courier:')) return `${entry.courier || scope.slice(8)}, forward shipments`;
   if (metricDomain(metric) === 'logistics') return 'forward shipments, all couriers';
   if (metricDomain(metric) === 'inventory') return 'company-wide, 7-day avg sale';
+  if (metric === 'aov' && scope === 'all') return 'D2C + Amazon SC';   // the one headline AOV (lib/aov.js), never "all channels"
   return CHANNEL_LABEL[scope] || scope;
 }
 

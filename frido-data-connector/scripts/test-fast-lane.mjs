@@ -6,13 +6,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildSnapshot } from '../lib/snapshot.js';
+import { buildSnapshot, doiWorking } from '../lib/snapshot.js';
 import { buildLiveSnapshot, _resetForTest } from '../lib/snapshotLive.js';
 import { fastAnswer, parseQuestion, CANON } from '../lib/fastLane.js';
 import { canonicalFromRoute } from '../lib/router.js';
 import { tryFastLane, _setSnapshotForTest } from '../lib/fastPath.js';
 import { readFiles } from './build-navai-snapshot.mjs';
-import { parseGrade, grade, headline, setLiveSource, setLiveValues, liveValuesFromPayload } from './grade-test-set.mjs';
+import { parseGrade, grade, headline, setLiveSource, setLiveValues, liveValuesFromPayload, setLiveInventoryValues, inventoryLiveValues } from './grade-test-set.mjs';
 setLiveSource(false);   // frozen expected values: this test reads fixed 15 Dec files, not today's endpoint
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -68,6 +68,8 @@ const dec01 = readFiles({ rev: '50e8623b' });
 const dec15 = readFiles({ rev: 'ed8304e6' });
 const prev = buildSnapshot(dec01);
 const snap = buildSnapshot(dec15, { prev });
+// DOI rows are graded live ("live=doi"): here "live" = the 15 Dec Inventory Health file this snapshot was built from.
+setLiveInventoryValues(inventoryLiveValues(dec15['inv-data-7d']), '15 Dec inv-data-7d');
 const buildMs = Date.now() - t0;
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
 const res = { graded: 0, gAnswered: 0, gPass: 0, gWrong: [], gDeclined: [], other: 0, oAnswered: [], oDeclined: 0 };
@@ -130,6 +132,27 @@ for (const r of rows) { const g = parseGrade(r.notes, r.expected); if (!g) conti
 console.log(`with a last-month logistics file (D2, simulated): ${d2Graded} graded rows · answered ${d2Ans} · correct ${d2Pass}`);
 setLiveSource(false);
 check('D2: every graded row answered and correct', d2Ans === d2Graded && d2Pass === d2Graded, `${d2Ans}/${d2Pass}`);
+
+// 4b. Canary fixes, 20 Dec (00103-cuy simple run).
+// (1) DOI working reproduces the page's DOI (÷ the larger of Σ B2C avg sale and Σ order allocation, not "Total Avg Sale").
+const inv15 = dec15['inv-data-7d'];
+const w15 = doiWorking(inv15);
+const denom15 = Number((/÷ ([\d,]+) units/.exec(w15.note || '') || [])[1]?.replace(/,/g, ''));
+check('DOI working shown and it reproduces the page DOI (15 Dec file)', !!w15.note && Math.floor(inv15.summary.totalInvt / denom15) === inv15.summary.doi, w15.note);
+check('DOI working is not the "Total Avg Sale" tile', !w15.note?.includes(Number(inv15.summary.totalAvgSale).toLocaleString('en-IN') + ' units'), w15.note);
+check('DOI working is dropped when it cannot reproduce the page figure', !doiWorking({ ...inv15, summary: { ...inv15.summary, doi: inv15.summary.doi + 5 } }).note);
+const doiAns = fastAnswer(snap, "What's our DOI right now?", { now: NOW });
+const doiHead = Number((/\*\*(\d+) days\*\*/.exec(doiAns.text || '') || [])[1]);
+check('DOI answer: headline = the page DOI and the working line is shown', doiAns.ok && doiHead === inv15.summary.doi && /rounded down/.test(doiAns.text), doiAns.text);
+// (2) AOV is labelled D2C + Amazon SC and money goes through the one formatter (Cr / L / K).
+const aovAns = fastAnswer(snap, "last month's AOV", { now: NOW });
+check('AOV label says D2C + Amazon SC, never "all channels"', aovAns.ok && /· D2C \+ Amazon SC ·/.test(aovAns.text) && !/all channels/.test(aovAns.text), aovAns.text);
+check('AOV value in K (answer rule 2: no plain rupees from 1,000)', /\*\*₹\d+\.\d{2} K\*\*/.test(aovAns.text), aovAns.text);
+// (3) "young period" note only while the period reaches into the last 15 days of the file.
+const ra = (asOf, end) => buildSnapshot({ 'return-analysis-data': { asOf, views: { [JSON.stringify({ start: '2026-11-01', end })]: { kpis: { returnPct: 21.31, rtoPct: 9.88, cirPct: 6.33, cancelPct: 5.1 } } } } });
+const noteOf = sn => { const e = Object.entries(sn.entries).find(([k]) => k.startsWith('return_pct_d2c|')); if (!e) throw new Error('no return_pct_d2c entry'); return e[1].note || ''; };
+check('closed month 20 days back: note is "actual statuses" only', noteOf(ra('2026-12-20T04:00:00Z', '2026-11-30')) === 'actual statuses' && !/young|still low/.test(noteOf(ra('2026-12-20T04:00:00Z', '2026-11-30'))), noteOf(ra('2026-12-20T04:00:00Z', '2026-11-30')));
+check('period ending 5 days back: "still low" note shown', /still low/.test(noteOf(ra('2026-12-05T04:00:00Z', '2026-11-30'))));
 
 // 5. Freshness per source file (D1): 3 h after the 15 Dec files, hourly sources are stale, the daily last-month file is not.
 const late = new Date(NOW.getTime() + 3 * 3600e3);

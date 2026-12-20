@@ -225,7 +225,10 @@ function returnEntries(out, data, file) {
     let r; try { r = JSON.parse(key); } catch { continue; }
     const k = v?.kpis; if (!k || !r.start || r.subChannel) continue;
     const parts = { rows: [['RTO', r2(k.rtoPct)], ['CIR', r2(k.cirPct)], ['Cancellations', r2(k.cancelPct)]], rowHead: ['Component', '% of revenue'] };
-    add(out, 'return_pct_d2c', 'd2c', r.start, r.end, k.returnPct, src, { ...parts, note: 'actual statuses; a young month is still low (RTO / CIR still arriving)' });
+    // "Still low" only while the period reaches into the page's latest-15-day window (statuses still arriving), not for a
+    // closed month whose last day is more than 15 days before the file.
+    const young = data?.asOf && Date.parse(data.asOf) - Date.parse(`${r.end}T23:59:59+05:30`) < 15 * 864e5;
+    add(out, 'return_pct_d2c', 'd2c', r.start, r.end, k.returnPct, src, { ...parts, note: young ? 'actual statuses; a young period is still low (RTO / CIR still arriving)' : 'actual statuses' });
     add(out, 'rto_value_pct_d2c', 'd2c', r.start, r.end, k.rtoPct, src);
     add(out, 'cir_pct_d2c', 'd2c', r.start, r.end, k.cirPct, src);
     add(out, 'cancel_pct_d2c', 'd2c', r.start, r.end, k.cancelPct, src);
@@ -233,12 +236,27 @@ function returnEntries(out, data, file) {
   }
 }
 
+// The page's company DOI (scripts/generate-inv-cache.mjs compDOI): floor(total inventory ÷ ceil(max(Σ B2C avg sale,
+// Σ order allocation))) per day. NOT ÷ "Total Avg Sale" (another tile). The working is shown only when it reproduces the
+// page's figure exactly, so the headline always equals the working.
+export function doiWorking(data) {
+  const s = data?.summary, skus = Array.isArray(data?.skus) ? data.skus : null;
+  if (!s || !skus?.length) return {};
+  const b2c = skus.reduce((t, r) => t + (Number(r.avgSale) || 0), 0);
+  const alloc = skus.reduce((t, r) => t + (Number(r.orderAllocation) || 0), 0);
+  const denom = Math.ceil(Math.max(b2c, alloc));
+  if (!denom || Math.floor(Number(s.totalInvt) / denom) !== Number(s.doi)) return {};
+  const f = v => Math.round(v).toLocaleString('en-IN');
+  const which = alloc >= b2c ? `order allocation (larger than B2C avg sale ${f(b2c)})` : `B2C avg sale (larger than order allocation ${f(alloc)})`;
+  return { note: `${f(s.totalInvt)} units ÷ ${f(denom)} units / day ${which}, 7-day = ${(Number(s.totalInvt) / denom).toFixed(1)}, rounded down` };
+}
+
 // ── Inventory Health (inv-data-7d summary, point in time) ──
 function inventoryEntries(out, data, file) {
   const s = data?.summary; if (!s) return;
   const src = { file, asOf: data.lastSnapshotUpdated || data.asOf };
   const now = 'now';
-  add(out, 'doi', 'company', now, null, s.doi, src, { note: `${Number(s.totalInvt).toLocaleString('en-IN')} units ÷ ${Number(s.totalAvgSale).toLocaleString('en-IN')} total avg sale / day (7-day)` });
+  add(out, 'doi', 'company', now, null, s.doi, src, doiWorking(data));
   add(out, 'critical_low_skus', 'company', now, null, s.criticalLowCount, src, {
     rows: (data.statusBreakdown || []).filter(r => /critical|low/i.test(r.status)).map(r => [r.status, r.count]), rowHead: ['Status', 'SKUs'],
   });

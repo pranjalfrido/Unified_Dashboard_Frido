@@ -46,7 +46,24 @@ export function parseGrade(notes, expected = '') {
 const LIVE_DEFAULT = 'C:\\temp\\logistics-lastmonth-live.json';
 let liveSource;            // undefined = default path, false = off, string = path
 let liveCache = null;      // { path, values } | { path, values: null, why }
-export function setLiveSource(src) { liveSource = src; liveCache = null; }
+export function setLiveSource(src) { liveSource = src; liveCache = null; invCache = null; }
+// Point-in-time inventory ("DOI right now") is graded against the current Inventory Health file too
+// (fetch-live-expected.mjs writes C:\temp\inv-data-7d-live.json; NAVAI_LIVE_INVENTORY=<path>; must be under 3 h old).
+const INV_DEFAULT = 'C:\\temp\\inv-data-7d-live.json';
+let invCache = null;
+export function setLiveInventoryValues(values, label = 'test values') { invCache = { path: label, values, asOf: 'test' }; }
+export function inventoryLiveValues(d) { return d?.summary ? { doi: Number(d.summary.doi) } : null; }
+function loadInv() {
+  if (invCache) return invCache;
+  const p = liveSource === false ? null : process.env.NAVAI_LIVE_INVENTORY || INV_DEFAULT;
+  if (!p || !existsSync(p)) return (invCache = { path: p, values: null, why: p ? `no live file ${p}` : 'live grading off' });
+  try {
+    const d = JSON.parse(readFileSync(p, 'utf8'));
+    const at = d.lastSnapshotUpdated || d.asOf, ageH = (Date.now() - Date.parse(at)) / 3600e3;
+    if (!(ageH < 3)) return (invCache = { path: p, values: null, why: `inventory file is ${ageH.toFixed(0)} h old (limit 3 h)` });
+    return (invCache = { path: p, values: inventoryLiveValues(d), asOf: at });
+  } catch (e) { return (invCache = { path: p, values: null, why: `inventory file unreadable: ${e.message}` }); }
+}
 // Tests: grade live rows against values computed from a known payload (e.g. the file the fast lane was given).
 export function setLiveValues(values, label = 'test values') { liveCache = { path: label, values, asOf: 'test' }; }
 export function liveValuesFromPayload(data) {
@@ -80,9 +97,9 @@ function loadLive() {
     return (liveCache = { path: p, values: liveValuesFromPayload(d), asOf: d.asOf });
   } catch (e) { return (liveCache = { path: p, values: null, why: `live file unreadable: ${e.message}` }); }
 }
-export function liveStatus() { const l = loadLive(); return l.values ? `live values from ${l.path} (asOf ${l.asOf})` : `frozen values (${l.why})`; }
+export function liveStatus() { const l = loadLive(), i = loadInv(); return `logistics: ${l.values ? `live values from ${l.path} (asOf ${l.asOf})` : `frozen values (${l.why})`}; inventory: ${i.values ? `live values from ${i.path} (asOf ${i.asOf})` : `frozen values (${i.why})`}`; }
 function resolveLive(g) {
-  const v = loadLive().values?.[g.live];
+  const v = loadLive().values?.[g.live] ?? loadInv().values?.[g.live];
   return v == null ? { ...g, source: 'frozen' } : { ...g, frozen: g.value, value: v, source: 'live' };
 }
 
