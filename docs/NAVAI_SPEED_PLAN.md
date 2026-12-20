@@ -21,6 +21,7 @@ Updated 20 Dec 2026 after decisions D1–D6. Branch `navai/speed` in `C:\wt-nava
 | 3b4a83b7 | **D5:** `scripts/eval-sonnet55.mjs` (no switch) | None |
 | b2ea7a16 | **Closed-month logistics graded live:** rows 121–149 (odd) carry `live=<metric>`; `fetch-live-expected.mjs` writes `C:\temp\logistics-lastmonth-live.json`; Nov re-derived 20 Dec from `api/logistics` (RTO 6.9% → **10.64%**, delivered 68.29% → **85.62%**, FASR 77.78%, NDR 22.22%) | Tests only |
 | bb37146a | Phase 2 plan (complex questions), below | – |
+| e7e3c341 | Answer-quality rules 1–8 (other session): `lib/answerGuard.js` sanitizer, one ₹ K/L/Cr formatter, no "Unverified" prefix on PAGE METRICS / snapshot numbers, product CM2 in the P&L tool, weekdays from code, product-match stop words; `test-answer-guard.mjs` (38 checks) | Answers change format; model-dependent parts (length, product CM2 use) need the canary |
 | 8d496642 | **One headline AOV** = (D2C gross + Amazon SC gross) ÷ (D2C orders + SC orders), `lib/aov.js`, used by snapshot + PAGE METRICS (`aov_rs`) + knowledge wording; test rows 155/156 | AOV answers change: Nov **₹1,694** (was ₹1,973 all-channel / ₹1,621 six-channel) |
 
 Dashboard branches (local commits, not pushed):
@@ -70,6 +71,8 @@ p50 16.9 s, p90 37 s (the 9 s /health shows a cold start). Re-graded with live l
 ## 4. Commands for you
 
 From `C:\wt-navai-speed\frido-data-connector`, with your own `.env` (`CONNECTOR_API_KEY`; for step 2 also the dashboard URL + NavAI secret the connector uses). Nothing below has been run.
+
+**Combined branch checked 20 Dec:** HEAD includes e7e3c341 (answer quality) on top of 82716820; all 23 offline test scripts + `smoke-chat-local.mjs` pass, `node --check server.js` OK, knowledge mirrors identical. Deploy from that HEAD.
 
 **(1) Canary: fast lane ON, timing, min-instances 1** (new revision, no traffic, tag `canary`; never `services update`):
 
