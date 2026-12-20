@@ -50,6 +50,8 @@ await page.goto(`http://127.0.0.1:${PORT}/inventory/inventory_health?as=admin`, 
 await page.keyboard.press('Tab'); await page.keyboard.press('Tab')
 const va = page.getByRole('button', { name: /View all/ }).first(); await va.click(); await pause(300)
 const mx = await page.evaluate(ringOf); n++; if (mx && (mx.out || mx.sh)) bad.push({ route: 'after-Tab click View all', ...mx })
+await page.locator('.vam-x').click(); await pause(400)   // mouse close: focus goes back to the opener by script, still no ring
+const mc = await page.evaluate(ringOf); n++; if (mc && (mc.out || mc.sh)) bad.push({ route: 'after mouse-close of the modal (focus back on opener)', ...mc })
 await page.getByRole('link', { name: /Customer/ }).first().click(); await pause(2500)
 const my = await page.evaluate(ringOf); n++; if (my && (my.out || my.sh)) bad.push({ route: 'after-Tab click sidebar Customer', ...my })
 console.log(`mouse clicks checked ${n}, with a ring: ${bad.length}`); for (const b of bad) console.log('  RING', b.route, b.lbl, 'outline', b.out, 'shadow', b.sh, ':focus-visible', b.fv)

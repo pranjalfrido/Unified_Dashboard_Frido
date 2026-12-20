@@ -5,14 +5,15 @@
 ## Status
 | Item | Owner | Status | Commit |
 |---|---|---|---|
-| 1 View all modal | agent A | pending | |
-| 2 Stock-out filter | agent A | pending | |
-| 3 Cost sheet / COGS env | agent A | pending | |
-| 4 Remove est. pills | agent A | pending | |
-| 7 Focus ring keyboard-only | agent A | pending | |
+| 1 View all modal | agent A | done: 20 places, see ROUND5_part_A.md (phone/tablet diff pending) | 188f9c6d, 28c2ef63, 8c273c63, 5d573bee |
+| 2 Stock-out filter | agent A | page rule built; data job waiting for OK (196 MB > 100 MB) | 188f9c6d |
+| 3 Cost sheet / COGS env | agent A | done (analysis): Preview needs SUPABASE_URL; see ROUND5_part_A.md | docs only |
+| 4 Remove est. pills | agent A | done | ec287fe1 |
+| 7 Focus ring keyboard-only | agent A | done (root rule + check script) | 785e9752 |
 | 5 Skeletons everywhere + speed | agent B | in progress (kit 3b866484; pages d4b9f132, f60ec514; see ROUND5_part_B.md) | 3b866484 |
 | 6 Partial current day | agent C | pending | |
 | Final checks + push | lead | pending | |
 
 ## Waiting for OK
-(none yet)
+- Item 2 data job: new daily D2C 365-day table + `d2cUnits365` in the cache generator. Dry run 196 MB per run (> 100 MB limit). Draft SQL and patch plan in ROUND5_part_A.md.
+- Item 3: add `SUPABASE_URL` to the Vercel Preview scope (settings change, not done by us).
