@@ -1,3 +1,4 @@
+import ViewAllModal from '../../shell/ViewAllModal.jsx'
 import { useEffect, useRef, useState } from 'react'
 
 import { compactCard } from './attentionText.js'
@@ -35,16 +36,15 @@ export default function NeedsAttention({ cards, onOpen }) {
   }, [cards.length])
   if (!cards.length) return null
   const fit = Math.max(1, Math.min(COLS, Math.floor((w + GAP) / (MIN_W + GAP))))
-  const hidden = open ? 0 : Math.max(0, cards.length - fit)
-  const shown = open ? cards : cards.slice(0, fit)
+  const hidden = Math.max(0, cards.length - fit)
+  const shown = cards.slice(0, fit)   // "Show all" opens the shared modal; the strip keeps its height
   const cols = Math.max(1, Math.min(fit, shown.length)) // fewer cards than columns: the cards share the full width
   return (
     <section className="na" aria-label="Needs attention" ref={ref}>
       <style>{CSS}</style>
       <div className="na-h">
         <h2>Needs attention</h2><span>{cards.length} item{cards.length > 1 ? 's' : ''} · built from this page's numbers and targets</span>
-        {hidden > 0 && <button type="button" className="na-more" onClick={() => setOpen(true)} aria-expanded="false">Show all {cards.length}</button>}
-        {open && cards.length > fit && <button type="button" className="na-more" onClick={() => setOpen(false)} aria-expanded="true">Show fewer</button>}
+        {hidden > 0 && <button type="button" className="na-more" onClick={() => setOpen(true)} aria-haspopup="dialog">Show all {cards.length}</button>}
       </div>
       <div className="na-g" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {shown.map(c => { const t = compactCard(c); return (
@@ -55,6 +55,10 @@ export default function NeedsAttention({ cards, onOpen }) {
           </div>
         ) })}
       </div>
+      {open && <ViewAllModal title="Needs attention" sub="Built from this page's numbers and targets" noun="items" rows={cards} rowKey={c => c.id}
+        columns={[{ key: 'severity', label: 'Severity', width: 90 }, { key: 'title', label: 'What', value: c => compactCard(c).fullTitle, width: 240 }, { key: 'fact', label: 'Detail', value: c => compactCard(c).fullFact },
+          { key: 'link', label: 'Go to', value: c => c.link.label, render: c => <button type="button" className="na-k" onClick={() => { setOpen(false); onOpen(c.link.page) }}>{c.link.label} →</button> }]}
+        fileName="overview_needs_attention" onClose={() => setOpen(false)} />}
     </section>
   )
 }

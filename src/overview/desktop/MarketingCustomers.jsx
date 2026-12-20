@@ -9,6 +9,7 @@ import Info, { INFO_CSS } from './InfoTip.jsx'
 import { ROAS_FORMULA } from './marketingData.js'
 import SectionHeading from '../../shell/SectionHeading.jsx'
 import { CardState } from '../../shell/Skeleton.jsx'
+import ViewAllModal from '../../shell/ViewAllModal.jsx'
 
 const CSS = `
 .mc2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch;margin:0 0 16px}.mc2.one{grid-template-columns:minmax(0,1fr)}
@@ -63,7 +64,7 @@ function Marketing({ data, partial, cust, onOpen }) {
         <colgroup><col /><col style={{ width: 84 }} /><col style={{ width: 100 }} /><col style={{ width: 78 }} /><col style={{ width: 62 }} /></colgroup>
         <thead><tr><th>Platform</th><th className="r">Spend</th><th>Share</th><th className="r">vs prev</th><th className="r">ROAS <Info text={ROAS_FORMULA} label="What is ROAS?" /></th></tr></thead>
         <tbody>
-          {(open ? m.rows : m.rows.slice(0, TOP_PLATFORMS)).map(r => (
+          {m.rows.slice(0, TOP_PLATFORMS).map(r => (
             <tr key={r.key}>
               <td style={{ fontWeight: 600 }} title={r.name}>{r.name}</td>
               <td className="r"><b>{fmt(r.spend)}</b></td>
@@ -76,8 +77,14 @@ function Marketing({ data, partial, cust, onOpen }) {
       </table>
       {(() => { const rest = m.rows.slice(TOP_PLATFORMS), restSpend = rest.reduce((a, r) => a + r.spend, 0); return (
         <div className="foot">
-          <span>{rest.length === 0 ? `${m.rows.length} platform${m.rows.length === 1 ? '' : 's'}` : open ? `All ${m.rows.length} platforms` : `+ ${rest.length} smaller platform${rest.length === 1 ? '' : 's'} · ${fmt(restSpend)}`}</span>
-          {rest.length > 0 && <button type="button" className="lk" aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? 'Show top 4' : 'Show all'}</button>}
+          <span>{rest.length === 0 ? `${m.rows.length} platform${m.rows.length === 1 ? '' : 's'}` : `+ ${rest.length} smaller platform${rest.length === 1 ? '' : 's'} · ${fmt(restSpend)}`}</span>
+          {rest.length > 0 && <button type="button" className="lk" aria-haspopup="dialog" onClick={() => setOpen(true)}>{`Show all ${m.rows.length}`}</button>}
+          {open && <ViewAllModal title="Marketing · all platforms" sub="Ad spend and return" noun="platforms" rows={m.rows} rowKey={r => r.key}
+            columns={[{ key: 'name', label: 'Platform' }, { key: 'spend', label: 'Spend', num: true, render: r => fmt(r.spend), text: r => String(Math.round(r.spend)) },
+              { key: 'share', label: 'Share', num: true, render: r => `${r.share.toFixed(1)}%`, text: r => r.share.toFixed(1) + '%' },
+              { key: 'delta', label: 'vs prev', num: true, value: r => (partial ? null : r.delta), render: r => (partial || r.delta == null ? '—' : `${r.delta > 0 ? '+' : ''}${r.delta.toFixed(1)}%`), text: r => (partial || r.delta == null ? '' : r.delta.toFixed(1) + '%') },
+              { key: 'roas', label: 'ROAS', num: true, render: r => roasTxt(r.roas), text: r => roasTxt(r.roas) }]}
+            defaultSort={{ key: 'spend', dir: -1 }} fileName="overview_marketing_platforms" onClose={() => setOpen(false)} />}
         </div>
       ) })()}
     </section>

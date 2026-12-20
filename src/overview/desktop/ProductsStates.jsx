@@ -1,3 +1,4 @@
+import ViewAllModal from '../../shell/ViewAllModal.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Seg } from '../../shell/Seg.jsx'
 import { fmt, fmtN } from './money.js'
@@ -37,15 +38,15 @@ const CSS = `
 const money = v => fmt(v)
 const signedMoney = v => `${v < 0 ? '−' : '+'}${fmt(Math.abs(v))}`
 
-// Footer: what the list shows, the revenue that has no row (moved here from a table row), and the Show all / Show top toggle.
-function Footer({ total, open, onToggle, noun, shown, extra, extraTip }) {
+// Footer: what the list shows, the revenue that has no row (moved here from a table row), and the Show all link (opens the shared modal).
+function Footer({ total, onToggle, noun, shown, extra, extraTip }) {
   const nn = extra && noun === 'states' ? '' : ` ${noun}`
-  const lead = total <= shown ? `${total}${nn}` : open ? `All ${total}${nn}` : `Top ${shown} of ${total}${nn}`
+  const lead = total <= shown ? `${total}${nn}` : `Top ${shown} of ${total}${nn}`
   const text = extra ? `${lead} · ${extra}` : lead
   return (
     <div className="more-r">
       <span title={extraTip ? `${text}. ${extraTip}` : text}>{text}</span>
-      {total > shown && <button type="button" className="lk" aria-expanded={open} onClick={onToggle}>{open ? `Show top ${shown}` : `Show all ${total}`}</button>}
+      {total > shown && <button type="button" className="lk" aria-haspopup="dialog" onClick={onToggle}>{`Show all ${total}`}</button>}
     </div>
   )
 }
@@ -57,7 +58,7 @@ function ProductsCard({ data, partial, onOpenSales }) {
   useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(([e]) => setW(e.contentRect.width)); ro.observe(el); return () => ro.disconnect() }, [])
   const showCat = w >= 820, showUnits = w >= 700, showNet = w >= 700
   const p = productRows({ skuRows: data.skuRows, subCatMap: data.subCatMap, subCatPrevMap: data.subCatPrevMap, totalRev: data.totalRev })
-  const rows = open ? p.rows : p.rows.slice(0, TOP_N)
+  const rows = p.rows.slice(0, TOP_N)
   const max = p.rows[0]?.value || 1
   const pct = r => (r.returnPct == null ? <span className="m">—</span> : returnStatus(r.returnPct) ? <span className={`pl ${returnStatus(r.returnPct)}`}>{r.returnPct.toFixed(1)}%</span> : `${r.returnPct.toFixed(1)}%`)
   return (
@@ -66,7 +67,7 @@ function ProductsCard({ data, partial, onOpenSales }) {
         <h3>Top sub-categories<span>gross revenue incl. GST</span></h3>
         <div className="r"><button type="button" className="lk" onClick={onOpenSales}>Open Sales →</button></div>
       </div>
-      <div className={`lst${open ? ' all' : ''}`}>
+      <div className="lst">
         <table>
           <colgroup><col />{showCat && <col style={{ width: 104 }} />}<col style={{ width: 86 }} /><col style={{ width: showUnits ? 104 : 88 }} /><col style={{ width: 98 }} />{showUnits && <col style={{ width: 62 }} />}<col style={{ width: 76 }} />{showNet && <col style={{ width: 90 }} />}</colgroup>
           <thead><tr>
@@ -88,9 +89,14 @@ function ProductsCard({ data, partial, onOpenSales }) {
           </tbody>
         </table>
       </div>
-      <Footer total={p.count} shown={TOP_N} open={open} onToggle={() => setOpen(o => !o)} noun="sub-categories"
+      <Footer total={p.count} shown={TOP_N} onToggle={() => setOpen(true)} noun="sub-categories"
         extra={p.unmapped !== 0 ? `${money(p.unmapped)} (${p.unmappedShare.toFixed(1)}%) not mapped to a sub-category` : ''}
         extraTip="Sales with no sub-category (credit notes, unmapped SKUs). Included so the rows add up to the Gross tile." />
+      {open && <ViewAllModal title="Top sub-categories" sub="Gross revenue incl. GST" noun="sub-categories" rows={p.rows} rowKey={r => r.key}
+        columns={[{ key: 'name', label: 'Sub-category' }, { key: 'category', label: 'Category' }, { key: 'value', label: 'Revenue', num: true, render: r => money(r.value), text: r => String(Math.round(r.value)) },
+          { key: 'share', label: 'Share', num: true, render: r => `${r.share.toFixed(1)}%`, text: r => r.share.toFixed(1) + '%' }, { key: 'delta', label: 'vs prev', num: true, value: r => (partial ? null : r.delta), render: r => (partial || r.delta == null ? '—' : <Delta value={r.delta} />), text: r => (partial || r.delta == null ? '' : r.delta.toFixed(1) + '%') },
+          { key: 'units', label: 'Units', num: true }, { key: 'returnPct', label: 'Return %', num: true, render: r => (r.returnPct == null ? '—' : `${r.returnPct.toFixed(1)}%`) }, { key: 'netRev', label: 'Net revenue', num: true, render: r => (r.netRev != null ? money(r.netRev) : '—'), text: r => (r.netRev != null ? String(Math.round(r.netRev)) : '') }]}
+        defaultSort={{ key: 'value', dir: -1 }} fileName="overview_top_subcategories" onClose={() => setOpen(false)} />}
     </section>
   )
 }
@@ -101,7 +107,7 @@ function StatesCard({ data, partial }) {
   const s = stateRows({ stateMap: data.stateMap, statePrevMap: data.statePrevMap, totalRev: data.totalRev })
   const growth = mode === 'growth'
   const ranked = growth ? stateGrowthRows(s, data.statePrevMap || {}) : s.rows
-  const rows = open ? ranked : ranked.slice(0, TOP_STATES)
+  const rows = ranked.slice(0, TOP_STATES)
   const max = s.rows[0]?.value || 1
   const rg = regionTotals(data.stateMap || {}, data.totalRev)
   const tot = data.totalRev > 0 ? data.totalRev : 1
@@ -118,7 +124,7 @@ function StatesCard({ data, partial }) {
       <div className="rg" role="img" aria-label="Share of gross revenue by region">{parts.map(x => x.v > 0 && <span key={x.key} style={{ width: `${x.v / tot * 100}%`, background: x.color }} title={`${x.label} ${money(x.v)}`} />)}</div>
       <div className="rg-l">{parts.map(x => <span key={x.key} title={`${x.label} ${money(x.v)}`}><i style={{ background: x.color }} />{x.label} <b>{(x.v / tot * 100).toFixed(0)}%</b></span>)}</div>
       <div className="slist">
-        <div className={`lst${open ? ' all' : ''}`} style={{ '--lh': '400px' }}>
+        <div className="lst" style={{ '--lh': '400px' }}>
           <table>
             <colgroup><col /><col style={{ width: 84 }} /><col style={{ width: growth ? 92 : 96 }} /><col style={{ width: 84 }} /></colgroup>
             <thead><tr><th className="stk">State</th><th className="stk r">Revenue</th><th className={`stk${growth ? ' r' : ''}`}>{growth ? 'Change' : 'Share'}</th><th className="stk r">vs prev</th></tr></thead>
@@ -137,9 +143,14 @@ function StatesCard({ data, partial }) {
           </table>
         </div>
       </div>
-      <Footer total={s.count} shown={TOP_STATES} open={open} onToggle={() => setOpen(o => !o)} noun="states"
+      <Footer total={s.count} shown={TOP_STATES} onToggle={() => setOpen(true)} noun="states"
         extra={s.unattributed !== 0 ? `${money(s.unattributed)} (${s.unattributedShare.toFixed(1)}%) no state recorded` : ''}
         extraTip="Sales with no state recorded (offline, B2B, international). Included so the rows add up to the Gross tile." />
+      {open && <ViewAllModal title={`Top states · ranked by ${growth ? 'growth' : 'revenue'}`} sub="Gross revenue incl. GST" noun="states" rows={ranked} rowKey={r => r.key}
+        columns={[{ key: 'name', label: 'State' }, { key: 'value', label: 'Revenue', num: true, render: r => money(r.value), text: r => String(Math.round(r.value)) },
+          growth ? { key: 'change', label: 'Change', num: true, render: r => (partial ? '—' : signedMoney(r.change)), text: r => String(Math.round(r.change)) } : { key: 'share', label: 'Share', num: true, render: r => `${r.share.toFixed(1)}%`, text: r => r.share.toFixed(1) + '%' },
+          { key: 'delta', label: 'vs prev', num: true, value: r => (partial ? null : r.delta), render: r => (partial || r.delta == null ? '—' : <Delta value={r.delta} />), text: r => (partial || r.delta == null ? '' : r.delta.toFixed(1) + '%') }]}
+        defaultSort={{ key: growth ? 'change' : 'value', dir: -1 }} fileName="overview_top_states" onClose={() => setOpen(false)} />}
     </section>
   )
 }

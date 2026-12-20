@@ -67,11 +67,18 @@ export default function TableExportAuto({ root = '.nl-main', skip = [] }) {
 
 function AutoBtn({ card }) {
   const pick = () => { const vis = [...card.querySelectorAll('table')].filter(t => !t.parentElement.closest('table') && t.tBodies[0] && t.offsetParent !== null && !t.closest('[aria-hidden="true"]')); return (vis.length ? vis : bigTables(card)).sort((a, b) => (b.offsetWidth * b.offsetHeight) - (a.offsetWidth * a.offsetHeight))[0] }
-  // A table cut to "top N" with a "Show all N" link exports all N: the link is pressed for a moment, the table read, then put back.
+  // A table cut to "top N" with a "Show all N" link exports all N. The link opens the shared ViewAllModal (Round 5): its table is read, then the
+  // modal is closed with Esc. (Older "Show all" toggles that still expand a card are pressed, read and put back, as before.)
   const get = async () => {
-    const more = [...card.querySelectorAll('button')].find(b => /^\s*Show all \d/i.test(b.textContent || ''))
+    const more = [...card.querySelectorAll('button')].find(b => /^\s*(Show|View) all \d/i.test(b.textContent || ''))
     if (!more) return readDomTable(pick())
-    more.click(); await new Promise(r => setTimeout(r, 80))
+    more.click(); await new Promise(r => setTimeout(r, 120))
+    const dlg = document.querySelector('.vam table')
+    if (dlg) {
+      const out = readDomTable(dlg)
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      return out
+    }
     const out = readDomTable(pick())
     const less = [...card.querySelectorAll('button')].find(b => /^\s*Show (top|less|fewer)/i.test(b.textContent || ''))
     if (less) less.click()
