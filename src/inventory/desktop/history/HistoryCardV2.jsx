@@ -6,6 +6,7 @@ import { Card, Seg, Spark, ExportMenu, G } from '../shared/ivKit.jsx'
 import { ensureSegCss } from '../../../shell/segCss.js'
 import { HISTORY_CSS } from './historyCss.js'
 import HistChart from './HistChart.jsx'
+import { CardState } from '../../../shell/Skeleton.jsx'
 import ViewAllModal from '../../../shell/ViewAllModal.jsx'
 import { useViewAll } from '../../../shell/useViewAll.js'
 import DateField from '../../history/DateField.jsx'
@@ -382,7 +383,7 @@ export default function HistoryCardV2({ filters, search, skus }) {
       </Card>
     </>
   )
-  if (!model || !r) return shell(h.error ? <Msg>History unavailable. Inventory Health above is not affected; try again in a few minutes.</Msg> : <Msg>Loading history…</Msg>)
+  if (!model || !r) return shell(h.error ? <Msg>History unavailable. Inventory Health above is not affected; try again in a few minutes.</Msg> : <CardState loading shape="chart" label="Loading history" />)
   return shell(
     <>
       <div className="iv-h-tools">
