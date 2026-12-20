@@ -71,7 +71,7 @@ export default function SalesFlowCard({ flow, hasRows, fd, rangeText, snapText, 
     return (
       <Card title="Where orders ship from" sub={`customer region vs the warehouse that shipped · ${rangeText}`}>
         <div className="iv-nf" style={{ marginBottom: 12 }}>The order-level view (flow matrix, avoidable long hauls, stock to place) needs the saved file's date window. Pick a range inside it to see those; this range shows the per-warehouse totals only.</div>
-        <div className="iv-tscr"><table className="iv-tbl"><thead><tr><th>Region</th><th className="r">Demand</th><th className="r">Local</th><th className="r">Local %</th><th className="r">Shipped</th><th className="r">Allocation</th></tr></thead>
+        <div className="iv-tscr"><table className="iv-tbl"><thead><tr><th>Region</th><th className="r">Demand</th><th className="r">Local</th><th className="r">Local %</th><th className="r">Shipped</th><th className="r" title={`Shipped ÷ demand for ${rangeText}`}>Allocation</th></tr></thead>
           <tbody>{rows.map(r => <tr key={r.code}><td><b>{r.code}</b></td><td className="r">{fmtInt(r.demand)}</td><td className="r">{fmtInt(r.local)}</td><td className="r">{pct0(r.demand > 0 ? r.local / r.demand : null)}</td><td className="r">{fmtInt(r.shipped)}</td><td className="r">{pct0(r.demand > 0 ? r.shipped / r.demand : null)}</td></tr>)}</tbody></table></div>
       </Card>
     )
@@ -134,7 +134,7 @@ export default function SalesFlowCard({ flow, hasRows, fd, rangeText, snapText, 
     <Card title="By region" sub={`how each region's orders were served · ${m === 'rev' ? '₹' : 'units'} · ${rangeText}`} ctl={seg}>
       <div className="iv-tscr">
         <table className="iv-tbl">
-          <thead><tr><th>Region</th><th className="r">Demand</th><th title="How the region's orders were served">How it was served</th><th className="r">Local</th><th className="r" title="Far, although the nearest warehouse had ready stock">Avoidable</th><th className="r" title="Far, because the nearest warehouse had none">No stock</th><th title="Warehouse that shipped most of the far units">Main far source</th><th className="r" title="Shipped from this warehouse ÷ this region's demand">Allocation</th></tr></thead>
+          <thead><tr><th>Region</th><th className="r">Demand</th><th title="How the region's orders were served">How it was served</th><th className="r">Local</th><th className="r" title="Far, although the nearest warehouse had ready stock">Avoidable</th><th className="r" title="Far, because the nearest warehouse had none">No stock</th><th title="Warehouse that shipped most of the far units">Main far source</th><th className="r" title={`Shipped from this warehouse ÷ this region's demand, for ${rangeText}, all sales types. Inventory Health shows a different Allocation: units shipped per day ÷ the warehouse's average sale over the last 7, 15 or 30 days.`}>Allocation</th></tr></thead>
           <tbody>
             {rg.map(r => {
               const dem = r.demand || 1

@@ -110,7 +110,7 @@ function AllFeedback() {
       {(showList || !phone) && (
         <div className="fbx-main" style={phone && sel ? { display: 'none' } : undefined}>
           <div className="fbx-top">
-            <h2>Feedback {data.newCount > 0 && <span className="fbx-badge">{data.newCount} new</span>}</h2>
+            <h2>{phone ? 'Feedback' : 'Inbox'} {data.newCount > 0 && <span className="fbx-badge">{data.newCount} new</span>}</h2>
           </div>
           <div className="fbx-filters">
             <select value={filters.status} onChange={set('status')} aria-label="Filter by status"><option value="">All statuses</option>{Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>

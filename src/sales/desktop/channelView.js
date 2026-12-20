@@ -255,6 +255,11 @@ const pctOf = (rows, filter) => {
   return g > 0 ? f.reduce((a, x) => a + num(x.totalReturnRev), 0) / g * 100 : null
 }
 const aggPct = a => (a && a.gross > 0 ? a.totalReturnRev / a.gross * 100 : null)
+// Vendor Central: return % from its account rows (returns ÷ ordered revenue), the same figure as the Accounts table's rows weighted by revenue.
+export function vcAccountReturnPct(data) {
+  const acc = data.amzVC?.accounts || [], g = acc.reduce((t, a) => t + num(a.orderedRev), 0)
+  return g > 0 ? acc.reduce((t, a) => t + num(a.returnRev), 0) / g * 100 : null
+}
 // Return % of the view in front of the user. Same definition as the channel's existing figure (the Overview channel row):
 // D2C / Amazon / Flipkart / Myntra / EBO / CRED / Firstcry = resolved cancel + RTO + CIR + returns ÷ gross; Offline = credit notes ÷ gross.
 // A sub-tab uses its own rows. Blinkit, Zepto, Instamart and International have no return data → null ("Not available").
@@ -263,7 +268,8 @@ export function viewReturnPct(data, id, { sub = null, d2cSub = null, amzView = n
   if (id === 'offline' && sub && sub !== 'all') { const t = offlineNet(data.offline?.totalsBySub, offlineSubMatch(sub)); return t.revSales > 0 ? t.cnRev / t.revSales * 100 : null }
   if (id === 'amazon' && (amzView === 'sc' || amzView === 'vc')) {
     const ch = amzView === 'sc' ? data.amzSC : data.amzVC
-    return ch?.resolvedDailySKU?.length ? pctOf(ch.resolvedDailySKU) : amzView === 'sc' ? aggPct(data.amzSC?.resolvedAgg) : null
+    const own = ch?.resolvedDailySKU?.length ? pctOf(ch.resolvedDailySKU) : amzView === 'sc' ? aggPct(data.amzSC?.resolvedAgg) : null
+    return own != null || amzView !== 'vc' ? own : vcAccountReturnPct(data)
   }
   return channelReturnPcts(data)[CHANNELS[id].key] ?? null
 }
@@ -374,7 +380,7 @@ export function entityRows(data, id, { sub, prevSub = null, d2cSub = null } = {}
       ...(o.fulfillment || []).map(f => ({ key: `SC·${f.type}`, name: `SC · ${f.type}`, type: 'Seller Central', value: num(f.rev), net: null, orders: num(f.orders), units: num(f.units), returnPct: null, prev: f.type === 'FBA' && o.prevFbaRev != null ? num(o.prevFbaRev) : null })),
       ...((data.amzVC?.accounts) || []).map(a => ({ key: `VC·${a.account}`, name: a.account, type: 'Vendor Central', value: num(a.orderedRev), net: num(a.orderedExcRev), orders: num(a.orderedUnits), units: num(a.orderedUnits), returnPct: num(a.orderedRev) > 0 ? num(a.returnRev) / num(a.orderedRev) * 100 : null, prev: null })),
     ]
-    return { title: 'Accounts', rows, hasType: true }
+    return { title: 'Accounts', rows, hasType: true, netTip: 'Vendor Central rows show ordered revenue ex GST, before returns, so this column is higher than the Net revenue tile (which is after returns). Seller Central rows have no net per row.' }
   }
   if (id === 'offline') {
     const prev = Object.fromEntries((o.prevBySub || []).map(r => [r.subChannel, r]))
@@ -388,7 +394,7 @@ export function entityRows(data, id, { sub, prevSub = null, d2cSub = null } = {}
       const e = m[r.storeName] || (m[r.storeName] = { key: r.storeName, name: r.storeName, value: 0, net: 0, orders: 0, units: 0, lost: 0, prev: null })
       e.value += num(r.gross); e.net += num(r.netRev); e.orders += num(r.orders); e.units += num(r.units); e.lost += num(r.cancelRev) + num(r.rtoRev) + num(r.returnRev) + num(r.cirRev)
     }
-    return { title: 'Stores', rows: Object.values(m).map(e => ({ ...e, muted: e.name === 'Unmapped / Other', returnPct: e.value > 0 ? e.lost / e.value * 100 : null })) }
+    return { title: 'Stores', rows: Object.values(m).map(e => ({ ...e, muted: e.name === 'Unmapped / Other', returnPct: e.value > 0 ? e.lost / e.value * 100 : null })), returnLabel: 'Booked return %', returnTip: 'Returns booked in the period. The headline Expected return % uses resolved returns, so they differ.' }
   }
   // Categories of every other channel (all of them)
   const sk = skuAgg(data.skuRows, c.skuCh), pv = prevCatMaps(data, id)

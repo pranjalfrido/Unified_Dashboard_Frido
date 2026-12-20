@@ -3,6 +3,7 @@ import { Seg } from '../../shell/Seg.jsx'
 import { fmt, fmtN } from '../../overview/desktop/money.js'
 import { CT2_CSS, Delta } from '../../overview/desktop/ChannelsTable.jsx'
 import { pctChange } from '../../responsive/format.js'
+import Info, { INFO_CSS } from '../../overview/desktop/InfoTip.jsx'
 
 const CSS = `
 .et2 .nm b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
@@ -13,7 +14,7 @@ const CSS = `
 `
 // The table under the headline on a channel tab: D2C sub-channels, Amazon accounts, Offline sub-channels, EBO stores, others' categories.
 // rows: [{ key, name, type?, value, net?, prev?, orders?, units?, returnPct? }]. status(returnPct) → 'good'|'warn'|'bad'|null.
-export default function EntityTable({ title, rows, hasType: wantType = false, returnLabel = 'Return %', status, sub = '', note = '', partialLabel = 'partial' }) {
+export default function EntityTable({ title, rows, hasType: wantType = false, returnLabel = 'Return %', returnTip = '', netTip = '', netLabel = '', recon = null, status, sub = '', note = '', partialLabel = 'partial' }) {
   const ref = useRef(null)
   const [w, setW] = useState(1000)
   const [mode, setMode] = useState('gross')
@@ -23,23 +24,24 @@ export default function EntityTable({ title, rows, hasType: wantType = false, re
   const net = canNet && mode === 'net'
   const val = r => (net ? r.net : r.value)
   const sorted = rows.slice().sort((a, b) => (a.muted ? 1 : 0) - (b.muted ? 1 : 0) || val(b) - val(a))
-  const total = sorted.reduce((s, r) => s + val(r), 0)
+  const reconNet = recon && canNet ? recon.net : 0
+  const total = sorted.reduce((s, r) => s + val(r), 0) + (net ? reconNet : 0)
   const hasOrders = sorted.some(r => r.orders != null), hasNet = sorted.some(r => r.net != null), hasRet = sorted.some(r => r.returnPct != null)
   const cols = { orders: hasOrders && w >= 640, aov: hasOrders && w >= 760, net: hasNet && w >= 700 }
   // A total is only shown when every row has the value. Orders / AOV with some rows missing (Amazon: Vendor Central has no orders) show the rows that have them, marked.
   const full = k => sorted.every(r => r[k] != null)
   const withO = sorted.filter(r => r.orders != null), partialO = withO.length > 0 && withO.length < sorted.length
   const totGross = sorted.reduce((s, r) => s + r.value, 0)
-  const totNet = sorted.reduce((s, r) => s + (r.net || 0), 0), totOrders = withO.reduce((s, r) => s + r.orders, 0), totOrdVal = withO.reduce((s, r) => s + r.value, 0)
+  const totNet = sorted.reduce((s, r) => s + (r.net || 0), 0) + reconNet, totOrders = withO.reduce((s, r) => s + r.orders, 0), totOrdVal = withO.reduce((s, r) => s + r.value, 0)
   return (
     <section className="ct2 et2" aria-label={title} ref={ref} style={{ margin: 0 }}>
-      <style>{CT2_CSS}{CSS}</style>
+      <style>{CT2_CSS}{INFO_CSS}{CSS}</style>
       <div className="ct2-h"><h3>{title}<span>{sorted.length} {sorted.length === 1 ? 'row' : 'rows'}{sub ? ` · ${sub}` : ''}</span></h3>{canNet && <div className="r"><Seg as="div" label="Revenue basis" value={net ? 'net' : 'gross'} onChange={setMode} options={[['gross', 'Gross'], ['net', 'Net']]} /></div>}</div>
       {sorted.length === 0 ? <div className="empty">Nothing sold here in this range.</div> : (
         <div className="ct2sc">
           <table>
-            <colgroup><col style={{ width: hasType ? '29%' : '31%' }} />{hasType && <col style={{ width: '12%' }} />}<col style={{ width: '13%' }} /><col /><col style={{ width: '10%' }} />{cols.orders && <col style={{ width: '9%' }} />}{cols.aov && <col style={{ width: '9%' }} />}{cols.net && <col style={{ width: '12%' }} />}{hasRet && <col style={{ width: '11%' }} />}</colgroup>
-            <thead><tr><th>{title.replace(/s$/, '')}</th>{hasType && <th>Type</th>}<th className="r">{net ? 'Net revenue' : 'Revenue'}</th><th>Share</th><th className="r">vs prev</th>{cols.orders && <th className="r">Orders</th>}{cols.aov && <th className="r">AOV</th>}{cols.net && <th className="r">{net ? 'Gross rev' : 'Net rev'}</th>}{hasRet && <th className="r">{returnLabel}</th>}</tr></thead>
+            <colgroup><col style={{ width: hasType ? '29%' : '31%' }} />{hasType && <col style={{ width: '12%' }} />}<col style={{ width: '13%' }} /><col /><col style={{ width: '10%' }} />{cols.orders && <col style={{ width: '9%' }} />}{cols.aov && <col style={{ width: '9%' }} />}{cols.net && <col style={{ width: '12%' }} />}{hasRet && <col style={{ width: returnTip ? '16%' : '11%' }} />}</colgroup>
+            <thead><tr><th>{title.replace(/s$/, '')}</th>{hasType && <th>Type</th>}<th className="r">{net ? 'Net revenue' : 'Revenue'}</th><th>Share</th><th className="r">vs prev</th>{cols.orders && <th className="r">Orders</th>}{cols.aov && <th className="r">AOV</th>}{cols.net && <th className="r">{net ? 'Gross rev' : netLabel || 'Net rev'}{!net && netTip && <> <Info text={netTip} label={`About ${netLabel || 'Net rev'}`} /></>}</th>}{hasRet && <th className="r">{returnLabel}{returnTip && <> <Info text={returnTip} label={`About ${returnLabel}`} /></>}</th>}</tr></thead>
             <tbody>
               {sorted.map(r => {
                 const share = total > 0 ? val(r) / total * 100 : 0
@@ -58,6 +60,14 @@ export default function EntityTable({ title, rows, hasType: wantType = false, re
                   </tr>
                 )
               })}
+              {recon && canNet && (
+                <tr className="um" title={recon.tip}>
+                  <td title={recon.name}><span className="nm"><i className="dt" aria-hidden="true" /><b>{recon.name}</b></span></td>{hasType && <td />}
+                  <td className="r">{net ? fmt(recon.net) : <span className="m">—</span>}</td><td><span className="sh"><span className="b"><i style={{ width: 0 }} /></span><span>{net && total > 0 ? (recon.net / total * 100).toFixed(1) : '—'}{net ? '%' : ''}</span></span></td>
+                  <td className="r"><span className="m">—</span></td>{cols.orders && <td className="r"><span className="m">—</span></td>}{cols.aov && <td className="r"><span className="m">—</span></td>}
+                  {cols.net && <td className="r">{net ? <span className="m">—</span> : fmt(recon.net)}</td>}{hasRet && <td className="r"><span className="m">—</span></td>}
+                </tr>
+              )}
               <tr className="tot">
                 <td>Total</td>{hasType && <td />}<td className="r">{fmt(total)}</td><td><span className="sh"><span className="b" /><span>100%</span></span></td><td className="r"><span className="m">—</span></td>
                 {cols.orders && <td className="r">{hasOrders ? fmtN(totOrders) : '—'}{partialO && <div className="m" style={{ fontWeight: 500, fontSize: 11, lineHeight: 1.2 }}>{partialLabel}</div>}</td>}{cols.aov && <td className="r">{totOrders > 0 ? `₹${Math.round((partialO ? totOrdVal : totGross) / totOrders).toLocaleString('en-IN')}` : '—'}{partialO && <div className="m" style={{ fontWeight: 500, fontSize: 11, lineHeight: 1.2 }}>{partialLabel}</div>}</td>}{cols.net && <td className="r">{full('net') ? fmt(net ? totGross : totNet) : <span className="m">—</span>}</td>}{hasRet && <td />}

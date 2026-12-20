@@ -71,7 +71,7 @@ function WarehouseCards({ locations, filters }) {
     topCover && { label: 'Most cover', tone: 'watch', text: `${topCover.location} ${fmtInt(topCover.doi)} days` },
   ].filter(Boolean)
   return (
-    <Card title="Warehouse health" sub={`${cards.length} ${cards.length === 1 ? 'location' : 'locations'}${locSel || stSel ? ' · following the Location and Status filters' : ''}`}>
+    <Card title="Warehouse health" info={`DOI = stock ÷ the larger of Avg sale and the orders allocated to the warehouse per day, so stock ÷ Avg sale shown here can differ from DOI. Allocation = units shipped from the warehouse per day ÷ its average sale (all sales types), over the last ${filters.avgSaleWindowDays || 7} days. Sales & allocation shows a different Allocation: shipped ÷ regional demand for the dates picked there.`} sub={`${cards.length} ${cards.length === 1 ? 'location' : 'locations'}${locSel || stSel ? ' · following the Location and Status filters' : ''}`}>
       {cards.length ? <Chips items={chips} /> : null}
       {cards.length === 0 ? <div className="iv-note">No warehouse matches the filters.</div> : (
         <div className="iv-wh" style={{ '--n': 7 }}>

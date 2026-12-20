@@ -2,7 +2,7 @@
 // Built from docs/responsive/mockups/courier_alloc_desktop_mockup.html (v2) and ALLOC_INTERACTIONS.md.
 // Reads only public/alloc/*.json (written by scripts/alloc/run_alloc.py); no API calls.
 // Phone / tablet and the old layout keep CourierAllocationPage.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { CA_CSS } from './caCss.js'
 import { Seg as SharedSeg } from '../shell/Seg.jsx'
 import { FilterPills } from '../shell/FilterPills.jsx'
@@ -26,6 +26,16 @@ function readView() { try { return JSON.parse(sessionStorage.getItem(VIEW_KEY) |
 const NO_FILTERS = { wh: '', pay: '', zone: '', band: '', acct: '', sure: '' }
 
 // ── small pieces ─────────────────────────────────────────────────────────────
+// A failed file shows its error inside the card that needs it, with its own "Try again" (errs: { fileKey: message }).
+const ErrCtx = createContext({ errs: {}, retry: () => {} })
+function Wait({ keys, what, children, plain = false }) {
+  const { errs, retry } = useContext(ErrCtx)
+  const bad = keys.find(k => errs[k])
+  const inner = bad
+    ? <div className="ca-state" role="alert"><b>{what} could not be loaded</b>{errs[bad]}<div style={{ marginTop: 10 }}><a className="lk" role="button" tabIndex={0} onClick={() => retry(keys)}>Try again</a></div></div>
+    : <div className="ca-state" aria-busy="true">{children}</div>
+  return plain ? inner : <div className="card">{inner}</div>
+}
 function Rich({ text }) {
   return String(text).split(/(\*\*[^*]+\*\*)/g).filter(Boolean).map((s, i) => (s.startsWith('**') ? <b key={i}>{s.slice(2, -2)}</b> : <span key={i}>{s}</span>))
 }
@@ -145,21 +155,25 @@ export default function CourierAllocDesktop({ onStatus }) {
   const [filters, setFilters] = useState(NO_FILTERS)
   const [draft, setDraft] = useState(NO_FILTERS)
   const [d, setD] = useState({})
-  const [err, setErr] = useState(null)
+  const [err, setErr] = useState(null)   // first load (meta / overview) only: page-level
+  const [errs, setErrs] = useState({})     // one entry per tab file: shown inside the card that needs it
   const [tick, setTick] = useState(0)
   const root = useRef(null)
 
+  const fail = useCallback((key, e) => setErrs(p => ({ ...p, [key]: e.message })), [])
+  const retry = useCallback(keys => { setErrs(p => { const n = { ...p }; keys.forEach(k => { delete n[k] }); return n }); setTick(t => t + 1) }, [])
   const get = useCallback((key, file) => {
-    if (d[key]) return
-    loadAlloc(file).then(v => setD(p => ({ ...p, [key]: v }))).catch(e => setErr(e.message))
-  }, [d])
+    if (d[key] || errs[key]) return
+    loadAlloc(file).then(v => setD(p => ({ ...p, [key]: v }))).catch(e => fail(key, e))
+  }, [d, errs, fail])
 
   // first paint: meta + overview; the rest loads per tab (rules in the background for alerts)
   useEffect(() => {
-    Promise.all([loadAlloc('meta.json'), loadAlloc('overview.json')]).then(([meta, ov]) => setD(p => ({ ...p, meta, ov })))
-      .then(() => loadAlloc('rules_fwd.json')).then(rf => setD(p => ({ ...p, rf })))
-      .catch(e => setErr(e.message))
-  }, [tick])
+    Promise.all([loadAlloc('meta.json'), loadAlloc('overview.json')]).then(([meta, ov]) => {
+      setD(p => ({ ...p, meta, ov }))
+      loadAlloc('rules_fwd.json').then(rf => setD(p => ({ ...p, rf }))).catch(e => fail('rf', e))   // background: only the alerts and Rule proposals need it
+    }).catch(e => setErr(e.message))
+  }, [tick, fail])
   useEffect(() => {
     if (!d.meta) return
     if (tab === 'rules') { get('rf', 'rules_fwd.json'); get('rr', 'rules_rev.json') }
@@ -168,10 +182,10 @@ export default function CourierAllocDesktop({ onStatus }) {
     if (tab === 'overview') { get('cost', 'cost.json'); if (dir === 'rev') get('rr', 'rules_rev.json') }
     if (tab === 'account' && acct) {
       const f = d.ov?.account_files?.[acct]
-      if (f && !d[`a:${acct}`]) loadAlloc(`accounts/${f}.json`).then(v => setD(p => ({ ...p, [`a:${acct}`]: v }))).catch(e => setErr(e.message))
+      if (f && !d[`a:${acct}`] && !errs[`a:${acct}`]) loadAlloc(`accounts/${f}.json`).then(v => setD(p => ({ ...p, [`a:${acct}`]: v }))).catch(e => fail(`a:${acct}`, e))
       get('cost', 'cost.json')
     }
-  }, [tab, acct, dir, d.meta, d.ov, get, d, tick])   // tick: "Try again" re-requests a tab file that failed (it used to re-run only the first load)
+  }, [tab, acct, dir, d.meta, d.ov, get, d, tick, errs, fail])   // tick: "Try again" re-requests a tab file that failed (it used to re-run only the first load)
 
   // header status line
   const meta = d.meta
@@ -241,6 +255,7 @@ export default function CourierAllocDesktop({ onStatus }) {
     <div className="ca-root" ref={root}>
       <style>{CA_CSS}</style>
       <ChipSlotCtx.Provider value={chipSlot}>
+      <ErrCtx.Provider value={{ errs, retry }}>
       <section className="pg xu" data-tab={`CA-${tab}`}>
         <div className="tabs5">
           {tab === 'account'
@@ -255,14 +270,14 @@ export default function CourierAllocDesktop({ onStatus }) {
         </div>
         <div className="fd-chips" ref={setChipSlot} />
         <div className="wrap">
-          {err && <div className="ca-stale" role="alert">Part of the page could not load ({err}). <a className="lk" role="button" tabIndex={0} onClick={() => { setErr(null); setTick(t => t + 1) }}>Try again</a></div>}
           {tab === 'overview' && (dir === 'fwd' ? <Overview ov={ov} meta={meta} rf={d.rf} F={F} open={open} setOpen={setOpen} openAcct={openAcct} goTab={goTab} /> : <OverviewRev rr={d.rr} meta={meta} ov={ov} />)}
           {tab === 'rules' && <Rules rf={d.rf} rr={d.rr} ov={ov} meta={meta} dir={dir} ruleOk={ruleOk} open={open} setOpen={setOpen} />}
           {tab === 'pincodes' && (dir === 'fwd' ? <Pincodes ps={d.ps} rf={d.rf} meta={meta} F={F} open={open} setOpen={setOpen} warehouses={warehouses} /> : <PincodesRev rr={d.rr} />)}
           {tab === 'standards' && (dir === 'fwd' ? <Standards st={d.st} cost={d.cost} ov={ov} meta={meta} F={F} open={open} setOpen={setOpen} /> : <StandardsRev rr={d.rr} meta={meta} />)}
-          {tab === 'account' && <Account acc={d[`a:${acct}`]} ov={ov} meta={meta} rf={d.rf} />}
+          {tab === 'account' && <Account acc={d[`a:${acct}`]} acct={acct} ov={ov} meta={meta} rf={d.rf} />}
         </div>
       </section>
+      </ErrCtx.Provider>
       </ChipSlotCtx.Provider>
     </div>
   )
@@ -270,6 +285,7 @@ export default function CourierAllocDesktop({ onStatus }) {
 
 // ══ Overview ════════════════════════════════════════════════════════════════
 function Overview({ ov, meta, rf, F, open, setOpen, openAcct, goTab }) {
+  const { errs: fileErrs, retry: retryFile } = useContext(ErrCtx)
   const [pay, setPay] = useState('COD')
   const [sev, setSev] = useState('all')
   const h = ov.headline, k = ov.kpi
@@ -357,6 +373,7 @@ function Overview({ ov, meta, rf, F, open, setOpen, openAcct, goTab }) {
     </Card>
     <Card title="Alerts" sub={`${alerts.length} open · most urgent first · each with the next step`}
       ctl={<FilterPills value={sev} onChange={setSev} label="Severity" options={[['all', `All ${alerts.length}`], ['r', `Critical ${cnt('r')}`], ['w', `Watch ${cnt('w')}`], ['n', `Info ${cnt('n')}`]]} />}>
+      {fileErrs.rf && !rf && <div className="ca-stale" role="alert" style={{ marginBottom: 10 }}>Alerts based on the rule proposals could not load ({fileErrs.rf}). <a className="lk" role="button" tabIndex={0} onClick={() => retryFile(['rf'])}>Try again</a></div>}
       <div className="ca-als">{shown.map(a => <div className="ca-al" key={a.key}><span className={`ca-b ${a.sev}`}>{SEV[a.sev]}</span><span className="ca-at">{a.text}</span><span className="ca-aa">{a.act}</span></div>)}</div>
     </Card>
   </>
@@ -365,7 +382,7 @@ const K = ({ l, tip, v, f }) => <div className="k9 nc"><span className="k9l">{l}
 const flatAcct = a => { const o = { ...a }; delete o.months; delete o.std; Object.entries(a.std_raw || {}).forEach(([k, v]) => { o[`std_${k}`] = v }); delete o.std_raw; Object.entries(a.months || {}).forEach(([m, v]) => { o[`m_${m}`] = v }); return o }
 
 function OverviewRev({ rr, meta }) {
-  if (!rr) return <div className="card"><div className="ca-state" aria-busy="true">Loading return pickups…</div></div>
+  if (!rr) return <Wait keys={['rr']} what="Return pickups">Loading return pickups…</Wait>
   const k = rr.kpi
   return <>
     <div className="card how9">
@@ -395,7 +412,7 @@ function Rules({ rf, rr, ov, meta, dir, ruleOk, open, setOpen }) {
   const [group, setGroup] = useState('none')
   const [q, setQ] = useState('')
   const [exp, setExp] = useState(() => new Set())
-  if (!rf) return <div className="card"><div className="ca-state" aria-busy="true">Loading rule proposals…</div></div>
+  if (!rf) return <Wait keys={['rf']} what="Rule proposals">Loading rule proposals…</Wait>
   const toggle = id => setExp(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const t = ov.tiles || {}
   const qq = q.trim().toLowerCase()
@@ -410,7 +427,7 @@ function Rules({ rf, rr, ov, meta, dir, ruleOk, open, setOpen }) {
   const reverseCard = (
     <Card title="Return pickups (reverse)" sub={`${rev.length} proposals · a separate rule set in ClickPost · judged on pickup success and time back to the warehouse`}
       more={rev.some(r => r.worse_metrics) ? 'A rule marked "but …" picks up more returns but brings them back more slowly: pilot it only if pickup failures are the bigger problem.' : null}>
-      {!rr ? <div className="ca-state" aria-busy="true">Loading…</div> : (
+      {!rr ? <Wait keys={['rr']} what="Return pickups" plain>Loading…</Wait> : (
         <Table cols={[{ h: 'Change', w: '34%' }, { h: 'Weight', w: '9%' }, { h: 'Pincodes', w: '10%', r: 1 }, { h: 'ClickPost account', w: '13%' }, { h: 'What improves', w: '26%' }, { h: 'How sure', w: '8%' }]}>
           {rev.map(r => { const better = revBetter(r.reason); const worse = revWorse(r.worse_metrics); return (
             <tr key={r.id}><td><Rich text={reverseChangeText(r, meta)} /></td><td>{r.weight_label}</td><td className="r">{int(r.pincode_count)}</td><td><AccCode meta={meta} code={r.new_account} /></td>
@@ -526,7 +543,7 @@ const revWorse = w => (w ? String(w).split(';').map(s => s.trim().replace(/ by u
 function Pincodes({ ps, rf, meta, F, open, setOpen, warehouses }) {
   const [prob, setProb] = useState('RTO')
   const [allFar, setAllFar] = useState(false)
-  if (!ps) return <div className="card"><div className="ca-state" aria-busy="true">Loading pincodes…</div></div>
+  if (!ps) return <Wait keys={['ps']} what="Pincodes">Loading pincodes…</Wait>
   const causes = (ps.causes || []).filter(c => c.problem === prob)
   const val = c => (prob === 'RTO' ? c.excess_rto : c.extra_days)
   const lines = pincodeLines(ps)
@@ -620,7 +637,7 @@ function PinCheck({ rf, meta, warehouses }) {
 }
 
 function PincodesRev({ rr }) {
-  if (!rr) return <div className="card"><div className="ca-state" aria-busy="true">Loading…</div></div>
+  if (!rr) return <Wait keys={['rr']} what="Return pickups">Loading…</Wait>
   return (
     <Card title="Return pickups that fail most" sub="customer pincodes with the most failed pickups above normal · 12 months">
       <Table cols={[{ h: 'Pincode', w: '18%' }, { h: 'Pickups', w: '10%', r: 1 }, { h: 'Picked up', w: '10%', r: 1 }, { h: 'Cancelled', w: '10%', r: 1 }, { h: 'Extra failed pickups', w: '14%', r: 1 }, { h: 'Accounts', w: '38%' }]}>
@@ -632,7 +649,7 @@ function PincodesRev({ rr }) {
 
 // ══ Standards & cost ════════════════════════════════════════════════════════
 function Standards({ st, cost, ov, meta, F, open, setOpen }) {
-  if (!st || !cost) return <div className="card"><div className="ca-state" aria-busy="true">Loading standards and cost…</div></div>
+  if (!st || !cost) return <Wait keys={['st', 'cost']} what="Standards and cost">Loading standards and cost…</Wait>
   const gi = (st.groups || []).map((g, i) => ({ g, i })).filter(({ g }) => (!F.pay || g.pay === F.pay) && (!F.zone || g.zone === F.zone))
   const grid = (st.grid || []).filter(r => !F.acct || r.code === F.acct)
   const lines = standardsLines(st, ov)
@@ -722,7 +739,7 @@ function Standards({ st, cost, ov, meta, F, open, setOpen }) {
 }
 
 function StandardsRev({ rr }) {
-  if (!rr) return <div className="card"><div className="ca-state" aria-busy="true">Loading…</div></div>
+  if (!rr) return <Wait keys={['rr']} what="Return pickups">Loading…</Wait>
   return (
     <Card title="Return pickup standards" sub="by zone · good / replace lines from our own reverse couriers · 12 months">
       <Table cols={[{ h: 'Zone', w: '16%' }, { h: 'Picked up: good from', w: '14%', r: 1 }, { h: 'replace below', w: '14%', r: 1 }, { h: 'In 2 days: good from', w: '14%', r: 1 }, { h: 'Back in 5 days: good from', w: '14%', r: 1 }, { h: 'Time back: good up to', w: '14%', r: 1 }, { h: 'replace above', w: '14%', r: 1 }]}>
@@ -733,8 +750,8 @@ function StandardsRev({ rr }) {
 }
 
 // ══ Account view ════════════════════════════════════════════════════════════
-function Account({ acc, ov, meta, rf }) {
-  if (!acc) return <div className="card"><div className="ca-state" aria-busy="true">Loading the account…</div></div>
+function Account({ acc, acct, ov, meta, rf }) {
+  if (!acc) return <Wait keys={[`a:${acct}`]} what="The account">Loading the account…</Wait>
   const a = acc.account
   const lines = accountLines(acc, ov, rf?.rules || acc.rules)
   const pw = (acc.pickups_by_warehouse || []).filter(p => p.share > 0.001)

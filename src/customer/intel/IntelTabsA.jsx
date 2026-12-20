@@ -71,7 +71,8 @@ export function Overview({ ctx, go }) {
   const gran = gs.rk === rk ? gs.g : autoGran(start, end)
   const series = useMemo(() => buildSeries(data, gran, partial), [data, gran, partial])
   const daily = useMemo(() => buildSeries(data, 'daily', partial).filter(r => !r.partial), [data, partial])
-  const watch = useMemo(() => computeCustomerRules(data, end, { m1EndRule: true }), [data, end])
+  // desktop wording: the Segments & RFM tab's "Win-back customers" also counts About To Sleep, so this rule names its own segments
+  const watch = useMemo(() => { const w = computeCustomerRules(data, end, { m1EndRule: true }); return { ...w, rules: w.rules.map(r => (r.id === 'winback' ? { ...r, name: 'Win-back pool (hibernating + cannot lose)' } : r)) } }, [data, end])
   const stands = useMemo(() => insightsFor('overview', ctx), [ctx])
   const notes = useMemo(() => ledgerNotes(ctx), [ctx])
   const lm = ltvCacOnMargin(k)

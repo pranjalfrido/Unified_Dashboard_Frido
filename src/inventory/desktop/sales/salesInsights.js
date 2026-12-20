@@ -8,6 +8,16 @@ const pct0 = x => `${Math.round(x * 100)}%`
 const pct1 = x => `${(x * 100).toFixed(1)}%`
 const name = c => REGION_NAME[c] || c
 
+// Momentum of the range: units in the last 3 days vs the first 3 days (a single day swings too much). A range of 2-5 days uses half of its days
+// on each side; fewer than 2 days has no momentum. daily: [{ date, qty }] in date order.
+export function momentum3(daily = []) {
+  const n = Math.min(3, Math.floor(daily.length / 2))
+  if (n < 1) return null
+  const sum = rows => rows.reduce((t, d) => t + (d.qty || 0), 0)
+  const first = sum(daily.slice(0, n)), last = sum(daily.slice(-n))
+  return { n, first, last, pct: first > 0 ? (last - first) / first * 100 : null }
+}
+
 // fd: the page's filtered data; fs: flowSummary(qty); swap: biggestSwap(qty); lists: flowLists(qty); movers: day2 qty risers (sub-category)
 export function buildSalesStands({ fd, fs, swap, lists, risers, fallers, regions, snapAsOf }) {
   const out = []
@@ -38,16 +48,17 @@ export function buildSalesStands({ fd, fs, swap, lists, risers, fallers, regions
       text: fillText(T.gap, { units: fmtInt(fs.none), sub: g.subCategory, top: fmtInt(g.qty), region: name(g.nearest), src: name(g.loc) }) })
   }
 
-  // 4 momentum with the peak day
+  // 4 momentum with the peak day (last 3 days vs first 3 days of the range, see momentum3)
   const daily = fd?.daily || []
-  const mom = fd?.summary?.momentumPct
-  if (mom != null && daily.length >= 2 && daily[0].qty >= R.momentum.minBaseUnits && Math.abs(mom) >= R.momentum.minAbsPct) {
-    const first = daily[0], last = daily[daily.length - 1]
-    let peak = first; for (const d of daily) if (d.qty > peak.qty) peak = d
-    const showPeak = peak.date !== first.date && peak.date !== last.date
+  const m3 = momentum3(daily), mom = m3?.pct
+  if (mom != null && m3.first >= R.momentum.minBaseUnits * m3.n && Math.abs(mom) >= R.momentum.minAbsPct) {
+    const first = { qty: m3.first, date: daily[0].date }, last = { qty: m3.last, date: daily[daily.length - 1].date }
+    let peak = daily[0]; for (const d of daily) if (d.qty > peak.qty) peak = d
+    const inEdge = daily.slice(0, m3.n).concat(daily.slice(-m3.n)).some(d => d.date === peak.date)
+    const showPeak = !inEdge
     out.push({ id: 'momentum', tone: mom < 0 ? 'bad' : 'good', topic: 'momentum', weight: R.priority.momentum,
       text: fillText(T.momentum, {
-        pct: `${mom > 0 ? '+' : '−'}${Math.abs(Math.round(mom))}%`, first: fmtInt(first.qty), firstDay: fmtDay(first.date), last: fmtInt(last.qty), lastDay: fmtDay(last.date),
+        pct: `${mom > 0 ? '+' : '−'}${Math.abs(Math.round(mom))}%`, first: fmtInt(first.qty), firstDay: fmtDay(first.date), last: fmtInt(last.qty), lastDay: fmtDay(last.date), n: m3.n,
         peak: showPeak ? fillText(T.momentumPeak, { peak: fmtInt(peak.qty), peakDay: fmtDay(peak.date) }) : '',
       }) })
   }

@@ -7,7 +7,7 @@ import { SearchableMultiSelect, exportCsv } from '../../theme.jsx'
 import { SALES_INSIGHT_RULES as R, makeDedupe } from '../../salesInsightRules.js'
 import { topProductsFrom } from '../../mobile/saMobileData.js'
 import { rangeLabel, previousPeriodFromRows, healthIndex, buildFlow, flowSummary, flowLists, regionTable, biggestSwap, splitMovers, matrixColumnInfo } from './salesModel.js'
-import { buildSalesStands, flowChips, channelChips, categoryChips } from './salesInsights.js'
+import { buildSalesStands, momentum3, flowChips, channelChips, categoryChips } from './salesInsights.js'
 import SalesFlowCard from './SalesFlowCard.jsx'
 import { SALES_CSS } from './salesCss.js'
 import { SalesRangeControl } from './SalesControls.jsx'
@@ -229,7 +229,7 @@ export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilt
   const ch = [...fd.channelSales2].filter(c => c.channel).sort((a, b) => (revenueAvailable ? b.rev - a.rev : b.qty - a.qty))
   const chTot = ch.reduce((s, c) => s + (revenueAvailable ? c.rev : c.qty), 0)
   const topCh = ch[0]
-  const firstD = fd.daily[0], lastD = fd.daily[fd.daily.length - 1]
+  const mom3 = momentum3(fd.daily)
 
   const series = useMemo(() => {
     const s = fd[gran] || fd.daily
@@ -284,8 +284,8 @@ export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilt
             value={sum.exactFillRate != null ? `${Math.round(sum.exactFillRate * 100)}%` : '—'}
             delta={sum.exactFillRate != null ? <span className={`iv-delta ${sum.exactFillRate >= R.fill.target ? 'good' : 'bad'}`}>{sum.exactFillRate >= R.fill.target ? 'on target' : `target ${Math.round(R.fill.target * 100)}%`}</span> : null}
             sub={fsQ?.hasStock && fsQ.total > 0 ? `${Math.round(fsQ.ready / fsQ.total * 100)}% avoidable from nearest WH` : 'nearest-warehouse units ÷ all units'} />
-          <Tile label="Momentum" info="Units on the last day vs the first day of the range." value={sum.momentumPct != null ? `${sum.momentumPct > 0 ? '+' : sum.momentumPct < 0 ? '−' : ''}${Math.abs(Math.round(sum.momentumPct))}%` : '—'}
-            sub={firstD && lastD ? `first vs last day ${fmtUnitsShort(firstD.qty)} → ${fmtUnitsShort(lastD.qty)}` : 'first vs last day'} />
+          <Tile label="Momentum" info="Units in the last 3 days vs the first 3 days of the range, as a % change (a range of 2-5 days uses half of its days on each side). One day alone swings too much to read as a trend." value={mom3?.pct != null ? `${mom3.pct > 0 ? '+' : mom3.pct < 0 ? '−' : ''}${Math.abs(Math.round(mom3.pct))}%` : '—'}
+            sub={mom3 ? `last ${mom3.n} vs first ${mom3.n} days ${fmtUnitsShort(mom3.first)} → ${fmtUnitsShort(mom3.last)}` : 'last 3 vs first 3 days'} />
           <Tile label="Top channel" info="The channel with the largest share (revenue when available, else units)." value={topCh ? topCh.channel : '—'} sub={topCh && chTot > 0 ? `${pct1((revenueAvailable ? topCh.rev : topCh.qty) / chTot)} · ${revenueAvailable ? fmtRupee(topCh.rev) : `${fmtInt(topCh.qty)} units`}` : ''} />
         </div>
         <div className="iv-chartbar">

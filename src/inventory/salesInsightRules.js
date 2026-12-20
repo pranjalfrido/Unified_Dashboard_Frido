@@ -24,7 +24,7 @@ export const SALES_INSIGHT_RULES = {
     fillNoStock: 'Only **{pct}** of units ship from the nearest warehouse.',
     swap: '**{a}** and **{b}** swap volume: {ab} {aName}-region units came from {bName} and {ba} {bName}-region units from {aName} in the period.',
     gap: '**{units}** units went far because the nearest warehouse had none; **{sub}** alone is {top} ({region} region, shipped from {src}).',
-    momentum: 'Momentum is **{pct}**: from {first} units on {firstDay} to {last} on {lastDay}{peak}.',
+    momentum: 'Momentum is **{pct}**: {last} units in the last {n} days against {first} in the first {n}{peak}.',
     momentumPeak: ', after a {peak} peak on {peakDay}',
     riser: '**{name}** jumped from {before} to {now} units a day{pct}{next}.',
     channel: '**{name}** is {pct} of units{revPct}; next by units: {others}.',

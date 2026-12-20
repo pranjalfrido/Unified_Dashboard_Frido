@@ -2,7 +2,7 @@
 import { createPortal } from 'react-dom'
 import * as XLSX from 'xlsx'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { SquaresFour, ChartBar, TrendUp, PlayCircle, Cube, Truck, Users, FileText, Receipt, Coins, Path, ShoppingCart, Package, Tray, Bell } from '@phosphor-icons/react'
+import { SquaresFour, ChartBar, TrendUp, PlayCircle, Cube, Truck, Users, FileText, Receipt, Coins, Path, ShoppingCart, Package, Tray, Bell, Calculator, EnvelopeSimple } from '@phosphor-icons/react'
 import NavAIIcon from './ask/NavAIIcon.jsx'
 import FeedbackProvider from './feedback/FeedbackProvider.jsx'
 import { useFeedback } from './feedback/feedbackCtx.js'
@@ -7645,7 +7645,7 @@ function AmazonCategoryMatrix({ channels, catChannel, subCatChannel, skuChannel,
 // background for a plain sticky-white band with lighter header-label ink, matching
 // ReturnBreakdownTable's calmer look — every other call site (EBO, Amazon, Flipkart, etc.) keeps
 // today's C.acl header unchanged since they weren't asked to match.
-function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPrevMap = {}, subCatPrevMap = {}, skuPrevMap = {}, simpleReturns = false, detailedReturns = false, noReturns = false, showReturnPct = false, mobilityNetBySubCat = {}, plainHeader = false, v2 = false, rangeStart, rangeEnd, subCatDateMap: subCatDateMapProp = {}, channel = null, netScale = 1 }) {
+function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPrevMap = {}, subCatPrevMap = {}, skuPrevMap = {}, simpleReturns = false, detailedReturns = false, noReturns = false, showReturnPct = false, mobilityNetBySubCat = {}, plainHeader = false, v2 = false, hideEmpty = false, rangeStart, rangeEnd, subCatDateMap: subCatDateMapProp = {}, channel = null, netScale = 1 }) {
   // Daily run rate divides by every day in the selected range, so each row uses the
   // same divisor and rows stay comparable. Without a range the column is hidden
   // rather than shown with a wrong or invented divisor.
@@ -7692,7 +7692,9 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
 
   // Rows (and mapRow for the SKU rows / CSV) come from the shared builder in src/sales/salesMobileData.js -
   // moved there unchanged so the mobile Sales view lists exactly the same rows and numbers.
-  const { mapRow, netShrink, allRows } = matrixRows({ subCatData, subCatPrevMap, simpleReturns, mobilityNetBySubCat, netScale })
+  const { mapRow, netShrink, allRows: allRowsRaw } = matrixRows({ subCatData, subCatPrevMap, simpleReturns, mobilityNetBySubCat, netScale })
+  // new desktop layout, Amazon Vendor Central: the payload has no per-product detail for it, so products with nothing in the period are left out (a negative net row stays: returns booked now against earlier sales)
+  const allRows = hideEmpty ? allRowsRaw.filter(r => !(r.gross === 0 && r.units === 0 && r.net === 0 && !(r.prevGross > 0) && !(r.prevNet > 0))) : allRowsRaw
   const pctOf = (n, d) => d > 0 ? (n / d * 100) : 0
 
   const filteredRows = q ? allRows.filter(r => r.cat.toLowerCase().includes(q) || r.sc.toLowerCase().includes(q) || Object.keys(skuData?.[r.cat]?.[r.sc] || {}).some(sku => sku.toLowerCase().includes(q))) : allRows
@@ -7787,7 +7789,7 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
       sku: sk => <td style={{ ...tdStyle, fontSize: 11 }}>{fmt(sk.gross)}{tot.gross > 0 && <span style={{ fontSize: 9, color: C.t3, marginLeft: 4 }}>({(sk.gross / tot.gross * 100).toFixed(1)}%)</span>}</td>,
       total: () => <td style={totalTdStyle}>{fmt(tot.gross)} <span style={{ color: C.t3, fontWeight: 400 }}>(100%)</span></td> },
     { id: 'net', label: 'Net Rev', sortKey: 'net', width: 9,
-      row: r => <td style={tdStyle}>{fmt(r.net)}</td>,
+      row: r => <td style={tdStyle}>{fmt(r.net)}{v2 && r.net < 0 && r.gross === 0 && <span title="Returns booked in this period against sales of an earlier period" style={{ marginLeft: 4, color: '#76807b', cursor: 'help' }}>ⓘ</span>}</td>,
       sku: sk => <td style={{ ...tdStyle, fontSize: 11 }}>{fmt(sk.net)}</td>,
       total: () => <td style={totalTdStyle}>{fmt(tot.net)}</td> },
     { id: 'prevGross', label: 'vs Prev', sortKey: 'prevGross', width: 9,
@@ -11198,7 +11200,7 @@ function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd, ma
     return <SalesMobileView channel={`amazon:${channelView}`} metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
-  if (matrixOnly) { const __mx = amzMatrixInputs(); return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={__mx.catData} subCatData={__mx.subCatData} skuData={__mx.skuData} title={`Category Revenue Matrix · Amazon India${channelView !== 'all' ? ` · ${channelView === 'sc' ? 'Seller Central' : 'Vendor Central'}` : ''}`} catPrevMap={__mx.catPrevMap} subCatPrevMap={__mx.subCatPrevMap} skuPrevMap={__mx.skuPrevMap} simpleReturns showReturnPct channel="amazon" netScale={__mx.netScale}  v2 /></DetailGate> }
+  if (matrixOnly) { const __mx = amzMatrixInputs(); return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={__mx.catData} subCatData={__mx.subCatData} skuData={__mx.skuData} title={`Category Revenue Matrix · Amazon India${channelView !== 'all' ? ` · ${channelView === 'sc' ? 'Seller Central' : 'Vendor Central'}` : ''}`} catPrevMap={__mx.catPrevMap} subCatPrevMap={__mx.subCatPrevMap} skuPrevMap={__mx.skuPrevMap} simpleReturns showReturnPct channel="amazon" netScale={__mx.netScale}  v2 hideEmpty={channelView === 'vc'} /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Mobile KPI list */}
@@ -16827,7 +16829,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
       })
       return Object.values(m).sort((a,b) => a.date.localeCompare(b.date)).map(r => ({
         'Date': r.date, 'Orders': r.orders, 'Units': r.units,
-        'Gross Revenue': Math.round(r.rev), 'Credit Notes': Math.round(r.cnRev),
+        'Gross Revenue': Math.round(r.rev), 'Credit Notes (incl. GST)': Math.round(r.cnRev),
         'Net Revenue': Math.round(offlineNetFromParts(r.excRev, r.cnExcRev)),
       }))
     }
@@ -20943,7 +20945,9 @@ function ScheduledEmailsPage({ onBack }) {
   )
 }
 
-function DocumentsPage({ setPage, isAdmin, allowedTabs }) {
+// v2 (new desktop layout): line icons like the sidebar and a three-column grid; phone / tablet / old layout keep the emoji cards.
+const DOC_LINE_ICONS = { cogs: Coins, 'logistics-ledger': Truck, 'logistics-cn': Calculator, 'purchase-ledger': Receipt, 'packaging-bom': Package, 'scheduled-emails': EnvelopeSimple, notifications: Bell }
+function DocumentsPage({ setPage, isAdmin, allowedTabs, v2 = false }) {
   const docs = [
     {
       id: 'cogs',
@@ -20991,9 +20995,9 @@ function DocumentsPage({ setPage, isAdmin, allowedTabs }) {
     },
   ]
   return (
-    <div style={{ padding: '32px 40px', maxWidth: 900 }}>
+    <div style={{ padding: '32px 40px', maxWidth: v2 ? 'none' : 900 }}>
       <div style={{ fontSize: 13, fontWeight: 600, color: C.t3, letterSpacing: '.06em', textTransform: 'uppercase', marginBottom: 8 }}>Documents</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 20, marginTop: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: v2 ? 'repeat(3, minmax(0, 1fr))' : 'repeat(auto-fill, minmax(220px, 1fr))', gap: 20, marginTop: 24 }}>
         {docs.filter(doc => {
           if (doc.adminOnly && !isAdmin) return false
           if (doc.everyone) return true
@@ -21004,7 +21008,7 @@ function DocumentsPage({ setPage, isAdmin, allowedTabs }) {
             onMouseEnter={e => { e.currentTarget.style.boxShadow = `inset 0 3px 0 0 ${C.acc}, 0 4px 20px rgba(0,0,0,0.08)`; e.currentTarget.style.borderColor = C.acm }}
             onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = C.border }}
           >
-            <div style={{ fontSize: 32 }}>{doc.icon}</div>
+            {v2 && DOC_LINE_ICONS[doc.id] ? (() => { const I = DOC_LINE_ICONS[doc.id]; return <span style={{ color: C.acc, lineHeight: 0 }}><I size={30} weight="regular" /></span> })() : <div style={{ fontSize: 32 }}>{doc.icon}</div>}
             <div>
               <div style={{ fontWeight: 700, fontSize: 15, color: C.t1, marginBottom: 4 }}>{doc.title}</div>
               <div style={{ fontSize: 12.5, color: C.t3, lineHeight: 1.5 }}>{doc.description}</div>
@@ -22432,7 +22436,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           )}
           {page === 'documents' && (
             <div className="page-scroll">
-              <DocumentsPage setPage={setPage} isAdmin={!!profile?.is_admin} allowedTabs={allowedTabs} />
+              <DocumentsPage setPage={setPage} isAdmin={!!profile?.is_admin} allowedTabs={allowedTabs} v2={newShell} />
             </div>
           )}
           {page === 'cogs' && (

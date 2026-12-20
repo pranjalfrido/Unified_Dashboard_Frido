@@ -64,18 +64,21 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
   const ret = useMemo(() => {
     const r = channelReturn(data, id, { sub: offlineSub, d2cSub, amzView })
     const resolved = id !== 'offline'
-    return { ...r, label: resolved ? 'Expected return %' : 'Return %',
-      tip: resolved
+    const vc = id === 'amazon' && amzView === 'vc'
+    return { ...r, label: resolved && !vc ? 'Expected return %' : 'Return %',
+      tip: vc ? 'Vendor Central: returns booked in the period ÷ ordered revenue, from the account rows in the table below, weighted by revenue. Vendor Central has no resolved (expected) return figure.' : resolved
         ? `Cancellations + RTO + customer returns as % of gross${d2cSub ? ` for ${d2cSub}` : scoped ? ` for ${amzView === 'sc' ? 'Seller Central' : 'Vendor Central'}` : ''}. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post (so it is an expected figure until the data matures). For ${c.name}, same value as its row of the Channels table on the Overview. Change is in points${d2cSub ? ' and is not shown on a sub-tab: the previous period has no return split by sub-channel' : ''}. The Returns card below charts each rate by day where the channel has one.`
         : `Credit notes (incl. GST) as % of gross for ${offSub ? 'this sub-channel' : 'Offline'}; Offline has no cancellations or RTO, credit notes are its returns. Same value as the Offline row of the Channels table on the Overview. Change is in points.` }
   }, [data, id, c, offlineSub, offSub, d2cSub, amzView, scoped])
   const extras = useMemo(() => ({ ...extrasOf(data, id), ...(id === 'offline' ? { credit: offlineCredit(data, offlineSub) } : {}) }), [data, id, offlineSub])
   const cfg = useMemo(() => ({
-    cmpNote, scope: scoped ? amzView : '', noPace: !!(d2cSub || offSub), kpis: c.kpis, name: d2cSub ? `${c.name} · ${d2cSub}` : c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: estTipFor(c.name, data[c.obj], view), chKey: c.dailyKeys.join(','), extras,
+    cmpNote, scope: scoped ? amzView : '', noPace: !!(d2cSub || offSub), kpis: id === 'amazon' && amzView === 'vc' ? c.kpis.filter(k => k !== 'scGross' && k !== 'aov') : c.kpis, name: d2cSub ? `${c.name} · ${d2cSub}` : c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: estTipFor(c.name, data[c.obj], view), chKey: c.dailyKeys.join(','), extras,
     ret,
-  }), [c, extras, ret, data, cmpNote, scoped, amzView, view, d2cSub, offSub])
+  }), [c, id, extras, ret, data, cmpNote, scoped, amzView, view, d2cSub, offSub])
   const ent = useMemo(() => entityRows(data, id, { sub: offlineSub, prevSub: prevAll?.subRev || null, d2cSub }), [data, id, offlineSub, prevAll, d2cSub])
   const entRows = id === 'amazon' && amzView === 'sc' ? ent.rows.filter(r => r.type === 'Seller Central') : id === 'amazon' && amzView === 'vc' ? ent.rows.filter(r => r.type === 'Vendor Central') : ent.rows
+  // D2C Overall: the table's net (per sub-channel rule) and the headline net (channel-level calculation) are two valid pipelines; until one is chosen a labelled row carries the difference so the table total equals the headline. See docs/responsive/D2C_NET_RECONCILIATION.md.
+  const recon = id === 'shopify' && !d2cSub && entRows.length > 0 && entRows.every(r => r.net != null) ? { name: 'Reconciling difference (net basis)', net: view.netRevenueCalc - entRows.reduce((s, r) => s + r.net, 0), tip: 'The headline net revenue comes from the D2C channel-level calculation; the rows above use the per-sub-channel rule (resolved returns, and the Mobility net override). Both are valid and not yet merged into one. This row is the difference.' } : null
   const retStatus = v => channelReturnStatus(c.key, v)
   const catSub = d2cSub || offSub || null
   const catFetch = useMemo(() => (c.catDaily && catDailyFetch ? { key: `${id}|${catSub || ''}|${filters.start}|${filters.end}`, fetch: () => catDailyFetch(c.catDaily, catSub), ratio: view.totalRev > 0 ? view.netRevenueCalc / view.totalRev : 1 } : null), [c, id, catSub, filters.start, filters.end, catDailyFetch, view.totalRev, view.netRevenueCalc])
@@ -101,7 +104,7 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
       <SubRow subTabs={subTabs} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} />
       <HeadlineCard data={view} filters={filters} prevState={chPrev} cfg={cfg} label={`${c.name} · gross revenue incl. GST`} />
       {id === 'offline' && <OfflineBreakdownCard data={data} sub={offlineSub} />}
-      <EntityTable partialLabel="SC only" title={ent.title} rows={entRows} hasType={ent.hasType} returnLabel={ent.returnLabel} status={retStatus} sub={id === 'ebo' ? 'stores come from the store master' : ''} />
+      <EntityTable partialLabel="SC only" title={ent.title} rows={entRows} hasType={ent.hasType} returnLabel={ent.returnLabel} returnTip={ent.returnTip} netTip={id === 'amazon' && amzView === 'vc' ? '' : ent.netTip} netLabel={id === 'amazon' && amzView === 'vc' ? 'Ordered ex GST' : ''} recon={recon} status={retStatus} sub={id === 'ebo' ? 'stores come from the store master' : ''} />
       <MoversCard data={view} prevState={chPrev} />
       <WhatSold data={view} prevState={chPrev} note={id === 'amazon' ? 'Seller Central only' : null} foot={estFoot} />
       {id === 'amazon' && amzView === 'vc'

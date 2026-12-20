@@ -316,7 +316,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
           <section className="card" aria-label="Headline">
             <div className="hero">
               <div>
-                <div className="lab">{m.heroLabel} <KpiTip t="Total ad spend in the period. D2C includes manually entered additional marketing spend; Overall adds CRED's monthly figure. ▼ spend is green: less spend." /></div>
+                <div className="lab">{m.heroLabel} <KpiTip t={`Total ad spend in the period. D2C includes manually entered additional marketing spend; Overall adds CRED's monthly figure. ▼ spend is green: less spend.${isOverall ? ' The P&L page leaves Myntra out of its ad spend (Myntra has no CM1 there), so its total is lower than this one.' : ''}`} /></div>
                 <div className="big">
                   <button type="button" className="bigv" aria-pressed={metric === 'spend'} onClick={() => setMetric('spend')} title="Chart ad spend">{money(m.heroSpend)}</button>
                   <Delta value={pctChange(m.heroSpend, m.prevSpend)} lowerIsBetter />
