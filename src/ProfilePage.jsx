@@ -1,4 +1,5 @@
-import LayoutSwitch, { DisplaySizeSwitch } from './shell/LayoutSwitch.jsx'
+import LayoutSwitch, { DisplaySizeSwitch } from './shell/LayoutSwitch.jsx'
+import { LoadingLine } from './shell/Skeleton.jsx'
 import { PASSWORD_RULE, passwordProblem, passwordErrorText } from './passwordRules.js'
 import { unsubscribePush } from './push/pushClient.js'
 import { useState, useEffect, useRef, useCallback } from 'react'
@@ -246,7 +247,7 @@ function ActivityLog({ userId, onClose }) {
           <div style={{ fontFamily: 'Georgia, serif', fontSize: 18, fontWeight: 700, color: '#1E2321' }}>Login activity</div>
           <button style={S.iconBtn} onClick={onClose}>✕</button>
         </div>
-        {loading ? <div style={{ color: '#4B534F', fontSize: 13 }}>Loading…</div> : logs.length === 0 ? (
+        {loading ? <LoadingLine rows={3} label="Loading activity"><div style={{ color: '#4B534F', fontSize: 13 }}>Loading…</div></LoadingLine> : logs.length === 0 ? (
           <div style={{ color: '#4B534F', fontSize: 13 }}>No activity recorded yet.</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 380, overflowY: 'auto' }}>
@@ -472,7 +473,7 @@ function TeamMembers({ session, showToast }) {
       </div>
 
       {loading ? (
-        <div style={{ color: '#4B534F', fontSize: 14, padding: '20px 0' }}>Loading…</div>
+        <LoadingLine rows={4} label="Loading profile"><div style={{ color: '#4B534F', fontSize: 14, padding: '20px 0' }}>Loading…</div></LoadingLine>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: '260px minmax(0,1fr)', alignItems: 'start' }}>
           {/* Left pane — member list: scrolls on its own and stays in view; the panel never sits under it */}

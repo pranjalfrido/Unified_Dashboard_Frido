@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { LoadingLine } from '../shell/Skeleton.jsx'
 import { Flag, CaretLeft } from '@phosphor-icons/react'
 import TypeIcon from './TypeIcon.jsx'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
@@ -23,7 +24,7 @@ function Detail({ id, token, onChanged, onBack, phone }) {
   }, [id, token])
 
   if (error) return <div className="fbx-detail"><div className="fb-err">{error}</div></div>
-  if (!item) return <div className="fbx-detail"><div className="fbx-muted">Loading…</div></div>
+  if (!item) return <div className="fbx-detail"><LoadingLine rows={4} label="Loading feedback"><div className="fbx-muted">Loading…</div></LoadingLine></div>
 
   const closing = status === 'done' || status === 'wont_do'
   const needReply = closing && reply.trim().length < 3
@@ -120,7 +121,7 @@ function AllFeedback() {
           </div>
           {error && <div className="fb-err">{error}</div>}
           <div className="fbx-list" role="list">
-            {!loaded && <div className="fbx-muted">Loading…</div>}
+            {!loaded && <LoadingLine rows={5} label="Loading feedback"><div className="fbx-muted">Loading…</div></LoadingLine>}
             {loaded && !error && !data.items.length && <div className="fbx-empty">Nothing here{Object.values(filters).some(Boolean) ? ' for these filters' : ' yet'}.</div>}
             {data.items.map(i => (
               <button key={i.id} type="button" role="listitem" className={`fbx-row${sel === i.id ? ' on' : ''}${i.status === 'new' ? ' isnew' : ''}`} onClick={() => setSel(i.id)} data-testid="fbx-row">

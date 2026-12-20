@@ -4,7 +4,8 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'
-import { Skeleton, CardState, CardError, PageSkeleton } from './Skeleton.jsx'
+import { Skeleton, CardState, CardError, PageSkeleton, SkeletonStack, LoadingLine } from './Skeleton.jsx'
+import { setDesktopNL } from './seriesPalette.js'
 import { SK_HEIGHT, STILL_LOADING_MS, STILL_LOADING_TEXT } from './skeletonKit.js'
 import { SKELETON_CSS } from './skeletonCss.js'
 
@@ -85,5 +86,18 @@ describe('PageSkeleton', () => {
   it('a failed page is one error card, not page-wide red text', () => {
     const m = renderToStaticMarkup(h(PageSkeleton, { error: 'x', retry: () => {} }))
     expect(m.match(/Couldn&#x27;t load this card|Couldn't load this card/g)).toHaveLength(1)
+  })
+})
+
+describe('SkeletonStack / LoadingLine', () => {
+  it('SkeletonStack with a slow note shows it under the cards', () => {
+    expect(renderToStaticMarkup(h(SkeletonStack, { note: 'not prebuilt' }))).toContain('not prebuilt')
+  })
+  it('LoadingLine is a skeleton on desktop NL and the legacy markup elsewhere (phone / tablet unchanged)', () => {
+    setDesktopNL(false)
+    expect(renderToStaticMarkup(h(LoadingLine, null, h('i', null, 'Loading…')))).toBe('<i>Loading…</i>')
+    setDesktopNL(true)
+    expect(renderToStaticMarkup(h(LoadingLine, { rows: 2 }, h('i', null, 'Loading…')))).toContain('data-shape="table"')
+    setDesktopNL(false)
   })
 })

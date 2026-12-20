@@ -8,6 +8,7 @@
 //
 // Desktop only: callers gate on isDesktopNL() (or live in desktop-only components). Phone / tablet keep their own loaders.
 import { ensureSkeletonCss } from './skeletonCss.js'
+import { isDesktopNL } from './seriesPalette.js'
 import { useStillLoading, STILL_LOADING_TEXT, ERROR_TEXT, SK_HEIGHT } from './skeletonKit.js'
 
 const Bar = ({ w = '100%', h = 12, style }) => <span className="nsk-b" style={{ width: w, height: h, ...style }} />
@@ -69,19 +70,29 @@ export function CardState({ loading, error, retry, shape = 'chart', height, rows
   return keepHeight ? <div className={`nsk-keep ${className}`.trim()} style={{ minHeight: h }}>{children}</div> : (children ?? null)
 }
 
-// While a page waits on ONE payload every card of the page shows its own skeleton (tile row, chart, table).
-export function PageSkeleton({ error, retry, label = 'Loading' }) {
+// A page's worth of per-card skeletons (tile row, chart, table), without the scroll wrapper. `error` makes it one error card.
+export function SkeletonStack({ error, retry, label = 'Loading', note }) {
   ensureSkeletonCss()
-  if (error) return <div className="page-scroll"><div className="nsk-page"><CardError retry={retry} height={140} detail={typeof error === 'string' ? error : error?.message} /></div></div>
+  if (error) return <div className="nsk-page"><CardError retry={retry} height={140} detail={typeof error === 'string' ? error : error?.message} /></div>
   return (
-    <div className="page-scroll" aria-busy="true">
-      <div className="nsk-page">
-        <CardState loading shape="tiles" label={label} />
-        <CardState loading shape="chart" label={label} />
-        <CardState loading shape="table" label={label} />
-      </div>
+    <div className="nsk-page" aria-busy="true">
+      <CardState loading shape="tiles" label={label} />
+      <CardState loading shape="chart" label={label} />
+      <CardState loading shape="table" label={label} />
+      {note && <div className="nsk-still" role="status">{note}</div>}
     </div>
   )
+}
+
+// While a page waits on ONE payload every card of the page shows its own skeleton (tile row, chart, table).
+export function PageSkeleton(props) {
+  return <div className="page-scroll"><SkeletonStack {...props} /></div>
+}
+
+// A small "Loading..." line inside a card: on the new desktop layout a short table-shaped skeleton, elsewhere the caller's own markup (children).
+export function LoadingLine({ rows = 3, label = 'Loading', children }) {
+  if (!isDesktopNL()) return children ?? null
+  return <Skeleton shape="table" rows={rows} height={rows * 38 + 30} label={label} />
 }
 
 // Veil laid over a page whose cards are already on screen while a reload runs: the old content keeps its height, with a soft sweep over it.
