@@ -14,7 +14,7 @@ const CSS = `
 `
 // The table under the headline on a channel tab: D2C sub-channels, Amazon accounts, Offline sub-channels, EBO stores, others' categories.
 // rows: [{ key, name, type?, value, net?, prev?, orders?, units?, returnPct? }]. status(returnPct) → 'good'|'warn'|'bad'|null.
-export default function EntityTable({ title, rows, hasType: wantType = false, returnLabel = 'Return %', returnTip = '', netTip = '', netLabel = '', recon = null, status, sub = '', note = '', partialLabel = 'partial' }) {
+export default function EntityTable({ title, rows, hasType: wantType = false, returnLabel = 'Return %', returnTip = '', netTip = '', netLabel = '', recon = null, status, sub = '', note = '', partialLabel = 'partial', emptyNote = '' }) {
   const ref = useRef(null)
   const [w, setW] = useState(1000)
   const [mode, setMode] = useState('gross')
@@ -37,7 +37,7 @@ export default function EntityTable({ title, rows, hasType: wantType = false, re
     <section className="ct2 et2" aria-label={title} ref={ref} style={{ margin: 0 }}>
       <style>{CT2_CSS}{INFO_CSS}{CSS}</style>
       <div className="ct2-h"><h3>{title}<span>{sorted.length} {sorted.length === 1 ? 'row' : 'rows'}{sub ? ` · ${sub}` : ''}</span></h3>{canNet && <div className="r"><Seg as="div" label="Revenue basis" value={net ? 'net' : 'gross'} onChange={setMode} options={[['gross', 'Gross'], ['net', 'Net']]} /></div>}</div>
-      {sorted.length === 0 ? <div className="empty">Nothing sold here in this range.</div> : (
+      {emptyNote ? <div className="empty">{emptyNote}</div> : sorted.length === 0 ? <div className="empty">Nothing sold here in this range.</div> : (
         <div className="ct2sc">
           <table>
             <colgroup><col style={{ width: hasType ? '29%' : '31%' }} />{hasType && <col style={{ width: '12%' }} />}<col style={{ width: '13%' }} /><col /><col style={{ width: '10%' }} />{cols.orders && <col style={{ width: '9%' }} />}{cols.aov && <col style={{ width: '9%' }} />}{cols.net && <col style={{ width: '12%' }} />}{hasRet && <col style={{ width: returnTip ? '16%' : '11%' }} />}</colgroup>

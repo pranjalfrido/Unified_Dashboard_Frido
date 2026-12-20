@@ -6,6 +6,7 @@ import { channelReturnStatus, returnPctByChannel } from '../../config/metricTarg
 import { titleCase } from './overallV2Data.js'
 import { offlineNet } from '../../offlineNet.js'
 import { resolvedAggWhere } from '../../../api/_resolvedAgg.js'
+import { d2cSubNet } from '../../../api/_d2cNet.js'
 
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0)
 
@@ -102,11 +103,7 @@ export function d2cSkuAgg(d, sub) {
 export function d2cSubTotals(d, sub) {
   const sm = d.subChannelMap?.[sub] || {}, want = sub.toLowerCase()
   const rev = num(sm.rev), orders = num(sm.orders), qty = num(sm.qty)
-  const agg = resolvedAggWhere(d.shopify || {}, r => r.subChannel === want, ['bySubChannel', want])
-  let net
-  if (sub === 'Mobility' && sm.netRev != null) net = num(sm.netRev)
-  else if (agg.gross > 0) net = (agg.gross - agg.totalReturnRev) * (num(sm.excRev) / agg.gross)
-  else net = num(sm.netCalc?.netRev)
+  const { net, agg } = d2cSubNet(d.shopify || {}, sub, sm)   // the same helper api/bq.js sums into the D2C channel net (option C)
   return { rev, excRev: num(sm.excRev), net, orders, qty, aov: orders > 0 ? rev / orders : 0, asp: qty > 0 ? rev / qty : 0, upo: orders > 0 ? qty / orders : 0, returnPct: agg.gross > 0 ? agg.totalReturnRev / agg.gross * 100 : null }
 }
 // Daily rows of the sub-channel: raw dailySKU rows narrowed to it, scaled so the days add up to the headline (orders are shared out by revenue)
@@ -322,7 +319,8 @@ export function channelView(data, id, { sub, d2cSub = null } = {}) {
   // D2C sub-tab: previous period and location of the sub-channel itself, when the data carries the per-sub fields (older cached files lack them)
   const dk = id === 'shopify' && d2cSub ? d2cSub.toLowerCase() : null
   const pSub = dk ? o.prevBySub?.[dk] || null : null
-  const geoSub = dk && o.stateMapBySub?.[dk] ? { stateMap: Object.fromEntries(Object.entries(o.stateMapBySub[dk]).map(([k, v]) => [up(k), { rev: num(v.rev), orders: num(v.orders) }])), statePrevMap: {}, cityRows: o.cityRowsBySub?.[dk] || [], cityPrevMap: {}, regionRows: o.regionRowsBySub?.[dk] || [], tierRows: o.tierRowsBySub?.[dk] || [] } : null
+  // Return values per state / city are left out on purpose: per-sub-channel returnRev is the booked figure, not the resolved one (release checklist: resolved returns per sub-channel geo)
+  const geoSub = dk && o.stateMapBySub?.[dk] ? { stateMap: Object.fromEntries(Object.entries(o.stateMapBySub[dk]).map(([k, v]) => [up(k), { rev: num(v.rev), orders: num(v.orders) }])), statePrevMap: {}, cityRows: (o.cityRowsBySub?.[dk] || []).map(({ city, state, region, orders, rev }) => ({ city, state, region, orders, rev })), cityPrevMap: {}, regionRows: o.regionRowsBySub?.[dk] || [], tierRows: o.tierRowsBySub?.[dk] || [] } : null
   // Offline's total comes from totalsBySub so the sub-view buttons change it; the "Overall" view equals the Overview row.
   let tot = t
   if (offSub) {
@@ -398,7 +396,10 @@ export function entityRows(data, id, { sub, prevSub = null, d2cSub = null } = {}
       const e = m[r.storeName] || (m[r.storeName] = { key: r.storeName, name: r.storeName, value: 0, net: 0, orders: 0, units: 0, lost: 0, prev: null })
       e.value += num(r.gross); e.net += num(r.netRev); e.orders += num(r.orders); e.units += num(r.units); e.lost += num(r.cancelRev) + num(r.rtoRev) + num(r.returnRev) + num(r.cirRev)
     }
-    return { title: 'Stores', rows: Object.values(m).map(e => ({ ...e, muted: e.name === 'Unmapped / Other', returnPct: e.value > 0 ? e.lost / e.value * 100 : null })), returnLabel: 'Booked return %', returnTip: 'Returns booked in the period. The headline Expected return % uses resolved returns, so they differ.' }
+    const stores = Object.values(m).map(e => ({ ...e, muted: e.name === 'Unmapped / Other', returnPct: e.value > 0 ? e.lost / e.value * 100 : null }))
+    // every sale untagged (the store master maps no store in this range): the table would be one row of 100%, so the card shows a note instead
+    const allUnmapped = stores.length > 0 && stores.every(r => r.muted)
+    return { title: 'Stores', allUnmapped, rows: stores, returnLabel: 'Booked return %', returnTip: 'Returns booked in the period. The headline Expected return % uses resolved returns, so they differ.' }
   }
   // Categories of every other channel (all of them)
   const sk = skuAgg(data.skuRows, c.skuCh), pv = prevCatMaps(data, id)

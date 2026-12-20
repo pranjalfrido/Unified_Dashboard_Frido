@@ -1,3 +1,4 @@
+import { applyD2cSubChannelNet } from './_d2cNet.js'
 import { splitRollupRows, ROLLUP_KEYS, prevSummaryBySub, prevDailyBySub, catPrevBySub, subCatPrevBySub, skuPrevBySub, stateMapBySub, cityRowsBySub, regionRowsBySub, tierRowsBySub } from './_subChannelRollup.js'
 import { getBQ, buildQuery, netRevenueSelectFragment, computeNetRevenueMeasures, vcReturnsSelectFragment, runQueriesLimited, buildReturnRateMature, buildFkReturnRateMature, buildOfflineCreditNoteRateMature, offlineNetFromTotals, applyOfflinePrev, requestTimer } from './_bq.js'
 import { buildRollingRateMap, resolveDailySkuComponents, CHANNEL_COMPONENTS } from './_returnComponents.js'
@@ -4568,6 +4569,9 @@ export default async function handler(req, res) {
         chMap[ch].netRev = (gross - returnRev) * (1 - gstRatio)
         chMap[ch].returnRev = returnRev
       })
+      // D2C net = MyFrido net + Mobility net (Mobility uses the manager-defined whitelist), so the Sales headline, the Sub-channels table,
+      // Overview and the Overall net all agree (option C, docs/responsive/D2C_NET_RECONCILIATION.md). One shared helper: api/_d2cNet.js.
+      applyD2cSubChannelNet(chMap, payload.shopify, payload.subChannelMap)
       // International (own chMap key since B1) has no resolvedDailySKU coverage and no tracked returns: its net stays
       // its ex-GST revenue, as set by addLegacyIntlToChMap, so nothing is re-added here.
       payload.netRevenueCalc = Object.values(chMap).reduce((s, v) => s + (v.netRev || 0), 0)

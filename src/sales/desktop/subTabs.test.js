@@ -114,3 +114,19 @@ describe('Return % tile on every channel', () => {
     for (const id of ['shopify', 'amazon', 'flipkart', 'myntra', 'ebo', 'cred', 'firstcry', 'offline']) expect(channelReturn(d, id).limit).not.toBeNull()
   })
 })
+
+describe('EBO Stores table and D2C sub-tab location', () => {
+  it('all EBO sales untagged -> note instead of the table; any mapped store keeps the table', () => {
+    const rows = (names) => names.map(n => ({ storeName: n, gross: 100, netRev: 80, orders: 1, units: 1, cancelRev: 0, rtoRev: 0, returnRev: 0, cirRev: 0 }))
+    const mk = names => ({ ...d, ebo: { ...(d.ebo || {}), storeRows: rows(names) } })
+    expect(entityRows(mk(['Unmapped / Other']), 'ebo').allUnmapped).toBe(true)
+    expect(entityRows(mk(['Unmapped / Other', 'Pune Store']), 'ebo').allUnmapped).toBe(false)
+    expect(entityRows(mk(['Pune Store']), 'ebo').allUnmapped).toBe(false)
+  })
+  it('D2C sub-tab location rows carry no return values (per-sub returnRev is booked, not resolved)', () => {
+    const fx = { ...d, shopify: { ...(d.shopify || {}), stateMapBySub: { mobility: { MH: { rev: 5, orders: 1, returnRev: 2 } } }, cityRowsBySub: { mobility: [{ city: 'pune', state: 'MH', region: 'West', orders: 1, rev: 5, rtoOrders: 1, returnRev: 2 }] } } }
+    const v = channelView(fx, 'shopify', { d2cSub: 'Mobility' })
+    expect(v.geoBySub).toBe(true); expect(v.cityRows[0]).toEqual({ city: 'pune', state: 'MH', region: 'West', orders: 1, rev: 5 })
+    expect(Object.keys(v.stateMap.MH)).toEqual(['rev', 'orders'])
+  })
+})

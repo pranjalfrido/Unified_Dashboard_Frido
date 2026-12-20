@@ -77,8 +77,9 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
   }), [c, id, extras, ret, data, cmpNote, scoped, amzView, view, d2cSub, offSub])
   const ent = useMemo(() => entityRows(data, id, { sub: offlineSub, prevSub: prevAll?.subRev || null, d2cSub }), [data, id, offlineSub, prevAll, d2cSub])
   const entRows = id === 'amazon' && amzView === 'sc' ? ent.rows.filter(r => r.type === 'Seller Central') : id === 'amazon' && amzView === 'vc' ? ent.rows.filter(r => r.type === 'Vendor Central') : ent.rows
-  // D2C Overall: the table's net (per sub-channel rule) and the headline net (channel-level calculation) are two valid pipelines; until one is chosen a labelled row carries the difference so the table total equals the headline. See docs/responsive/D2C_NET_RECONCILIATION.md.
-  const recon = id === 'shopify' && !d2cSub && entRows.length > 0 && entRows.every(r => r.net != null) ? { name: 'Reconciling difference (net basis)', net: view.netRevenueCalc - entRows.reduce((s, r) => s + r.net, 0), tip: 'The headline net revenue comes from the D2C channel-level calculation; the rows above use the per-sub-channel rule (resolved returns, and the Mobility net override). Both are valid and not yet merged into one. This row is the difference.' } : null
+  // D2C net is the sum of its sub-channel nets (api/_d2cNet.js, applied in api/bq.js), so the table total equals the headline. Only a cached file built before that rule (gap above Rs 50,000) still needs a labelled row, until the next data refresh.
+  const reconNet = id === 'shopify' && !d2cSub && entRows.length > 0 && entRows.every(r => r.net != null) ? view.netRevenueCalc - entRows.reduce((s, r) => s + r.net, 0) : 0
+  const recon = Math.abs(reconNet) > 50000 ? { name: 'Reconciling difference (net basis)', net: reconNet, tip: 'This data file was built before the D2C net rule changed: the headline still uses the older channel-level calculation. The row disappears after the next data refresh, when the headline equals MyFrido + Mobility.' } : null
   const retStatus = v => channelReturnStatus(c.key, v)
   const catSub = d2cSub || offSub || null
   const catFetch = useMemo(() => (c.catDaily && catDailyFetch ? { key: `${id}|${catSub || ''}|${filters.start}|${filters.end}`, fetch: () => catDailyFetch(c.catDaily, catSub), ratio: view.totalRev > 0 ? view.netRevenueCalc / view.totalRev : 1 } : null), [c, id, catSub, filters.start, filters.end, catDailyFetch, view.totalRev, view.netRevenueCalc])
@@ -104,7 +105,7 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
       <SubRow subTabs={subTabs} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} />
       <HeadlineCard data={view} filters={filters} prevState={chPrev} cfg={cfg} label={`${c.name} · gross revenue incl. GST`} />
       {id === 'offline' && <OfflineBreakdownCard data={data} sub={offlineSub} />}
-      <EntityTable partialLabel="SC only" title={ent.title} rows={entRows} hasType={ent.hasType} returnLabel={ent.returnLabel} returnTip={ent.returnTip} netTip={id === 'amazon' && amzView === 'vc' ? '' : ent.netTip} netLabel={id === 'amazon' && amzView === 'vc' ? 'Ordered ex GST' : ''} recon={recon} status={retStatus} sub={id === 'ebo' ? 'stores come from the store master' : ''} />
+      <EntityTable emptyNote={ent.allUnmapped ? 'Store mapping not available yet: all EBO sales are untagged.' : ''} partialLabel="SC only" title={ent.title} rows={entRows} hasType={ent.hasType} returnLabel={ent.returnLabel} returnTip={ent.returnTip} netTip={id === 'amazon' && amzView === 'vc' ? '' : ent.netTip} netLabel={id === 'amazon' && amzView === 'vc' ? 'Ordered ex GST' : ''} recon={recon} status={retStatus} sub={id === 'ebo' ? 'stores come from the store master' : ''} />
       <MoversCard data={view} prevState={chPrev} />
       <WhatSold data={view} prevState={chPrev} note={id === 'amazon' ? 'Seller Central only' : null} foot={estFoot} />
       {id === 'amazon' && amzView === 'vc'
