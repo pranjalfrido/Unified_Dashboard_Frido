@@ -38,6 +38,7 @@ const VIEW_ALL_CSS = `
 .vam-b td{padding:8px 12px;border-bottom:1px solid #f0f3f1;vertical-align:middle;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vam-b td.r{text-align:right;font-variant-numeric:tabular-nums}
 .vam-b tbody tr:hover td{background:#fafcfb}
+.vam-b tbody tr.clk{cursor:pointer}
 .vam-e{padding:36px 12px;text-align:center;color:#76807b;font-size:12.5px}
 .vam-f{display:flex;align-items:center;gap:10px;padding:10px 20px;border-top:1px solid #eef2ef;font-size:12px;color:#76807b}
 .vam-f .vam-sp{margin-left:auto}
@@ -52,7 +53,7 @@ const cmp = (a, b) => {
   return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' })
 }
 
-export default function ViewAllModal({ title, sub, noun = 'items', rows, columns, fileName, sheet, onClose, defaultSort = null, rowKey, note }) {
+export default function ViewAllModal({ title, sub, noun = 'items', rows, columns, fileName, sheet, onClose, defaultSort = null, rowKey, note, onRowClick }) {
   const [q, setQ] = useState('')
   const [sort, setSort] = useState(defaultSort)   // { key, dir: 1 | -1 } | null = the order the rows came in
   const box = useRef(null), closeBtn = useRef(null)
@@ -108,7 +109,7 @@ export default function ViewAllModal({ title, sub, noun = 'items', rows, columns
                 <button type="button" onClick={() => clickSort(c)} title={`Sort by ${c.label}`}>{c.label}<span className="ar" aria-hidden="true">{on ? (sort.dir === 1 ? '▲' : '▼') : ''}</span></button></th>
             })}</tr></thead>
             <tbody>
-              {shown.map((r, i) => <tr key={rowKey ? rowKey(r, i) : i}>{columns.map(c => {
+              {shown.map((r, i) => <tr key={rowKey ? rowKey(r, i) : i} className={onRowClick ? 'clk' : undefined} tabIndex={onRowClick ? 0 : undefined} onClick={onRowClick ? () => onRowClick(r) : undefined} onKeyDown={onRowClick ? e => { if (e.key === 'Enter') onRowClick(r) } : undefined}>{columns.map(c => {
                 const v = val(c, r); const shownCell = c.render ? c.render(r) : fmtCell(v)
                 return <td key={c.key} className={c.num ? 'r' : ''} title={typeof shownCell === 'string' ? shownCell : undefined}>{shownCell}</td>
               })}</tr>)}

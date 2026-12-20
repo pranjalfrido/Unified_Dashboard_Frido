@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
+import ViewAllModal from '../../../shell/ViewAllModal.jsx'
+import { useViewAll } from '../../../shell/useViewAll.js'
 
 // Framed, sortable table for Inward (new desktop layout): fixed column widths (never sideways), one-line normal-case headers with the full
-// name in the hover title, a Total row, "Top N of M · Show all". `scrollAll`: Show all opens a fixed-height vertical scroll box (long reference lists).
+// name in the hover title, a Total row, "Top N of M · Show all": Show all opens the shared ViewAllModal (the card keeps its height). `scrollAll` is kept for old callers and ignored.
 //   columns: [{ key, label, title?, num?, w (percent), render?(r), text?(r), sort?(r), cls?(r) }]
-export default function IwTable({ columns, rows, total, defaultSort, top = 10, search, q = '', onRowClick, scrollAll = false, empty = 'No rows for these filters', label }) {
+export default function IwTable({ columns, rows, total, defaultSort, top = 10, search, q = '', onRowClick, empty = 'No rows for these filters', label }) {
   const [sort, setSort] = useState(defaultSort || null)
-  const [all, setAll] = useState(false)
+  const va = useViewAll()
   const filtered = useMemo(() => (search && q.trim() ? rows.filter(r => search(r, q.trim().toLowerCase())) : rows), [rows, q, search])
   const sorted = useMemo(() => {
     if (!sort) return filtered
@@ -20,7 +22,7 @@ export default function IwTable({ columns, rows, total, defaultSort, top = 10, s
       return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * dir
     })
   }, [filtered, sort, columns])
-  const shown = all ? sorted : sorted.slice(0, top)
+  const shown = sorted.slice(0, top)
   const onSort = c => setSort(s => (s?.key === c.key ? { key: c.key, dir: s.dir === 'desc' ? 'asc' : 'desc' } : { key: c.key, dir: c.num ? 'desc' : 'asc' }))
   const tot = typeof total === 'function' ? total(filtered, !!q.trim()) : total
   const cell = (c, r) => (c.render ? c.render(r) : c.text ? c.text(r) : r[c.key] == null ? '' : String(r[c.key]))
@@ -57,13 +59,15 @@ export default function IwTable({ columns, rows, total, defaultSort, top = 10, s
   )
   return (
     <>
-      <div className={`iv-in-tw${all && scrollAll ? ' sc' : ''}`}>{table}</div>
+      <div className="iv-in-tw">{table}</div>
       {sorted.length > top && (
         <div className="iv-in-more">
-          {all ? <>Showing all {sorted.length.toLocaleString('en-IN')} · <button type="button" className="iv-link" onClick={() => setAll(false)}>Show top {top}</button></>
-            : <>Top {top} of {sorted.length.toLocaleString('en-IN')} · <button type="button" className="iv-link" onClick={() => setAll(true)}>Show all</button></>}
+          Top {top} of {sorted.length.toLocaleString('en-IN')} · <button type="button" className="iv-link" onClick={va.show}>Show all</button>
         </div>
       )}
+      {va.open && <ViewAllModal title={label || 'All rows'} noun="rows" rows={filtered}
+        columns={columns.map(c => ({ key: c.key, label: c.label, num: c.num, value: c.sort || (r => r[c.key]), text: c.text, render: c.render }))}
+        defaultSort={sort ? { key: sort.key, dir: sort.dir === 'asc' ? 1 : -1 } : null} fileName={label || 'inward'} rowKey={r => r._key} onRowClick={onRowClick ? r => { va.close(); onRowClick(r) } : undefined} onClose={va.close} />}
     </>
   )
 }

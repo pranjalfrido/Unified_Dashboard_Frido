@@ -1,5 +1,6 @@
 // "Where orders ship from": customer region vs the warehouse that shipped. Computed in the browser from the sales rows the page already
 // loaded and the Health feed's stock per SKU x location (no new call). Local = today's fill-rate rule (Mumbai and Pune are one cluster).
+import ViewAllModal from '../../../shell/ViewAllModal.jsx'
 import { useMemo, useState } from 'react'
 import { Card, Seg, Chips, ExportMenu, G } from '../shared/ivKit.jsx'
 import { fmtInt, fmtRupee } from '../shared/ivFormat.js'
@@ -82,7 +83,7 @@ export default function SalesFlowCard({ flow, hasRows, fd, rangeText, snapText, 
   const cs = dedupe ? dedupe(chips || [], 'flow') : (chips || [])
   const lim = R.lists.rows
   const sect = (key, title, list, cls, who, note) => {
-    const open = showAll[key], rows = open ? list.slice(0, R.lists.showAllRows) : list.slice(0, lim)
+    const open = showAll[key], rows = list.slice(0, lim)   // "Show all" opens a modal; the card keeps its height
     const mxv = Math.max(1, list[0]?.[m] || 1)
     return (
       <div>
@@ -97,7 +98,10 @@ export default function SalesFlowCard({ flow, hasRows, fd, rangeText, snapText, 
             </div>
           ))}
         </div>
-        <div className="iv-more"><span>{note}</span>{list.length > lim && <button type="button" className="iv-lk" onClick={() => setShowAll(a => ({ ...a, [key]: !a[key] }))}>{open ? 'Show fewer' : `Show more (${Math.min(list.length, R.lists.showAllRows)})`}</button>}</div>
+        <div className="iv-more"><span>{note}</span>{list.length > lim && <button type="button" className="iv-lk" onClick={() => setShowAll(a => ({ ...a, [key]: true }))}>{`Show all ${list.length}`}</button>}</div>
+        {open && <ViewAllModal title={title} sub={`${m === 'rev' ? 'Revenue' : 'Units'} · ${rangeText}`} noun="rows" rows={list} rowKey={r => `${r.subCategory}|${r.nearest}|${r.loc}`}
+          columns={[{ key: 'subCategory', label: 'Sub-category' }, { key: 'who', label: 'Where', value: r => String(who(r) ?? '') }, { key: m, label: m === 'rev' ? 'Revenue' : 'Units', num: true, render: r => fv(r[m]), text: r => String(r[m]) }]}
+          defaultSort={{ key: m, dir: -1 }} fileName={`inventory_${key}`} onClose={() => setShowAll(a => ({ ...a, [key]: false }))} />}
       </div>
     )
   }

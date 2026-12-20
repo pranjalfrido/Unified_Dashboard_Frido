@@ -9,6 +9,7 @@ import { topProductsFrom } from '../../mobile/saMobileData.js'
 import { rangeLabel, previousPeriodFromRows, healthIndex, buildFlow, flowSummary, flowLists, regionTable, biggestSwap, splitMovers, matrixColumnInfo } from './salesModel.js'
 import { buildSalesStands, momentum3, flowChips, channelChips, categoryChips } from './salesInsights.js'
 import SalesFlowCard from './SalesFlowCard.jsx'
+import ViewAllModal from '../../../shell/ViewAllModal.jsx'
 import { SALES_CSS } from './salesCss.js'
 import { SalesRangeControl } from './SalesControls.jsx'
 import FilterDrawer from '../../../shell/FilterDrawer.jsx'
@@ -38,15 +39,15 @@ function TopCards({ fd, filters, setFilters, data, revenueAvailable, dedupe, ran
 
   const tpRows = useMemo(() => topProductsFrom(fd, tpLevel, tm, tpCh), [fd, tpLevel, tm, tpCh])
   const tpTotal = tm === 'rev' ? fd.summary.totalRevenue : fd.summary.totalUnits
-  const tpShown = tpAll ? tpRows : tpRows.slice(0, Math.max(3, fit))
+  const tpShown = tpRows.slice(0, Math.max(3, fit))   // "Show all" opens a modal (tpAll = modal open): the card keeps its height
 
   const g2 = useRef(null)
   const bucket = fd.topMovers?.[mvLevel]?.[mvMode]?.[mm]
   const mvRaw = bucket ? (mvDir === 'risers' ? bucket.risers : bucket.fallers) : []
   const mvSearched = mvSearch.trim() ? mvRaw.filter(r => (r.sku || r.subCategory || r.category || '').toLowerCase().includes(mvSearch.trim().toLowerCase())) : mvRaw
   const { shown: mvShown, hidden: mvHidden } = splitMovers(mvSearched, mm, R.movers.floorUnits)
-  const mvRows = mvAll ? mvSearched : mvShown.slice(0, Math.max(3, mvFit))
-  const mvMore = mvAll ? 0 : mvShown.length - mvRows.length
+  const mvRows = mvShown.slice(0, Math.max(3, mvFit))
+  const mvMore = mvShown.length - mvRows.length
   const label = r => (mvLevel === 'sku' ? r.sku : mvLevel === 'subCategory' ? r.subCategory : r.category)
   const chips = {
     ch: dedupe(channelChips(chRows.map(r => ({ name: r.name, value: r.value })), sum(chRows)), 'channels'),
@@ -63,12 +64,12 @@ function TopCards({ fd, filters, setFilters, data, revenueAvailable, dedupe, ran
     if (!tp || !mv || !body || !scr) return
     const two = getComputedStyle(g).gridTemplateColumns.split(' ').length >= 2
     if (!two) return
-    if (!tpAll) {
+    {
       const rowH = body.firstElementChild && body.firstElementChild.children.length ? body.firstElementChild.scrollHeight / body.firstElementChild.children.length : 30
       const want = Math.max(3, Math.floor(body.clientHeight / Math.max(20, rowH)))
       if (want !== fit) setFit(want)
     }
-    if (!mvAll) {
+    {
       const rows = scr.querySelectorAll('tbody tr'), head = scr.querySelector('thead')?.offsetHeight || 38
       const rowH = rows.length ? (scr.querySelector('tbody').offsetHeight / rows.length) : 34
       const want = Math.max(3, Math.floor((scr.clientHeight - head) / Math.max(20, rowH)))
@@ -99,7 +100,7 @@ function TopCards({ fd, filters, setFilters, data, revenueAvailable, dedupe, ran
           {tail(catRows, gm) && <div className="iv-foot iv-note" style={{ marginTop: 10 }}>{tail(catRows, gm)}</div>}
         </Card>
       </div>
-      <div className={`iv-g2 iv-eq${tpAll || mvAll ? ' iv-open' : ''}`} ref={g2}>
+      <div className="iv-g2 iv-eq" ref={g2}>
         <Card className="iv-tp" title="Top products" sub={`${fmtInt(tpRows.length)} ${tpLevel === 'sku' ? 'SKUs' : tpLevel === 'subCategory' ? 'sub-categories' : 'categories'} · ${tm === 'rev' ? 'revenue' : 'units'}`}
           ctl={<>
             <Seg value={tpLevel} onChange={setTpLevel} label="Level" options={[['sku', 'SKU'], ['subCategory', 'Sub-cat'], ['category', 'Category']]} />
@@ -107,7 +108,11 @@ function TopCards({ fd, filters, setFilters, data, revenueAvailable, dedupe, ran
             <SearchableMultiSelect label="Channel" options={opts} selected={tpCh} onChange={setTpCh} width={118} height={34} />
           </>}>
           <div className="iv-tpb"><HBars rows={tpShown.map((r, i) => ({ key: r.name + i, label: `${i + 1}  ${r.name}`, value: r[tm], color: G.g, note: tpTotal > 0 ? pct1(r[tm] / tpTotal) : '' }))} lw={tpLevel === 'sku' ? 190 : 230} fmtVal={fvM(tm)} /></div>
-          {(tpRows.length > tpShown.length || tpAll) && <div className="iv-more iv-foot"><span>{tpAll ? `All ${fmtInt(tpRows.length)} shown` : `Top ${tpShown.length} of ${fmtInt(tpRows.length)}`}</span><button type="button" className="iv-lk" onClick={() => setTpAll(a => !a)}>{tpAll ? `Show top ${Math.max(3, fit)}` : 'Show all'}</button></div>}
+          {tpRows.length > tpShown.length && <div className="iv-more iv-foot"><span>{`Top ${tpShown.length} of ${fmtInt(tpRows.length)}`}</span><button type="button" className="iv-lk" onClick={() => setTpAll(true)}>Show all</button></div>}
+          {tpAll && <ViewAllModal title={`Top products · by ${tpLevel === 'sku' ? 'SKU' : tpLevel === 'subCategory' ? 'sub-category' : 'category'}`} sub={`${tm === 'rev' ? 'Revenue' : 'Units'} · ${rangeText}`} noun="rows" rows={tpRows} rowKey={(r, i) => r.name + i}
+            columns={[{ key: 'name', label: tpLevel === 'sku' ? 'SKU' : tpLevel === 'subCategory' ? 'Sub-category' : 'Category' }, { key: tm, label: tm === 'rev' ? 'Revenue' : 'Units', num: true, render: r => fvM(tm)(r[tm]), text: r => String(r[tm]) },
+              { key: 'share', label: 'Share', num: true, value: r => (tpTotal > 0 ? r[tm] / tpTotal : 0), render: r => (tpTotal > 0 ? pct1(r[tm] / tpTotal) : ''), text: r => (tpTotal > 0 ? pct1(r[tm] / tpTotal) : '') }]}
+            defaultSort={{ key: tm, dir: -1 }} fileName="inventory_top_products" onClose={() => setTpAll(false)} />}
         </Card>
         <Card className="iv-mv" title="Biggest movers" sub={`${lvlName} · ${mm === 'qty' ? `${R.movers.floorUnits}+ units` : 'revenue'}`}
           ctl={<ExportMenu title="Export" items={[{ label: 'Movers (CSV)', onClick: () => exportCsv('drastic_movers.csv', [{ label: lvlName, get: label }, { label: 'Category', key: 'category' }, { label: 'Last', key: 'lastVal' }, { label: 'Compare', key: 'compareVal' }, { label: '% Change', key: 'pctChange' }], mvSearched) }]} />}>
@@ -128,7 +133,13 @@ function TopCards({ fd, filters, setFilters, data, revenueAvailable, dedupe, ran
               </tbody>
             </table>
           </div>
-          {(mvHidden.length > 0 || mvMore > 0 || mvAll) && <div className="iv-more iv-foot"><span>{mvAll ? `Showing all ${mvSearched.length}` : `Top ${mvRows.length}${mvMore > 0 ? ` of ${mvShown.length}` : ''}${mvHidden.length > 0 ? ` · ${mvHidden.length} row${mvHidden.length === 1 ? '' : 's'} under ${R.movers.floorUnits} units hidden` : ''}`}</span><button type="button" className="iv-lk" onClick={() => setMvAll(a => !a)}>{mvAll ? 'Show fewer' : 'Show all'}</button></div>}
+          {(mvHidden.length > 0 || mvMore > 0) && <div className="iv-more iv-foot"><span>{`Top ${mvRows.length}${mvMore > 0 ? ` of ${mvShown.length}` : ''}${mvHidden.length > 0 ? ` · ${mvHidden.length} row${mvHidden.length === 1 ? '' : 's'} under ${R.movers.floorUnits} units hidden` : ''}`}</span><button type="button" className="iv-lk" onClick={() => setMvAll(true)}>Show all</button></div>}
+          {mvAll && <ViewAllModal title={`Biggest movers · ${lvlName}`} sub={`${mvDir === 'risers' ? 'Risers' : 'Fallers'} · ${mvMode === 'day2' ? 'last vs 2nd-last day' : 'last vs 7th-last day'} · ${mm === 'qty' ? 'units' : 'revenue'}`} noun="rows" rows={mvSearched} rowKey={(r, i) => `${label(r)}-${i}`}
+            columns={[{ key: 'label', label: lvlName[0].toUpperCase() + lvlName.slice(1), value: label }, { key: 'category', label: 'Category' },
+              { key: 'compareVal', label: 'Before', num: true, render: r => (mm === 'rev' ? fmtRupee(r.compareVal) : fmtInt(r.compareVal)), text: r => String(r.compareVal) },
+              { key: 'lastVal', label: 'Now', num: true, render: r => (mm === 'rev' ? fmtRupee(r.lastVal) : fmtInt(r.lastVal)), text: r => String(r.lastVal) },
+              { key: 'pctChange', label: 'Change %', num: true, render: r => <b className={r.pctChange >= 0 ? 'iv-pos' : 'iv-neg'}>{r.pctChange >= 0 ? '▲' : '▼'} {Math.abs(r.pctChange).toFixed(0)}%</b>, text: r => `${Math.round(r.pctChange)}%` }]}
+            defaultSort={{ key: 'pctChange', dir: -1 }} fileName="inventory_biggest_movers" onClose={() => setMvAll(false)} />}
         </Card>
       </div>
     </>

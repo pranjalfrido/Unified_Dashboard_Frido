@@ -6,6 +6,8 @@ import { Card, Seg, Spark, ExportMenu, G } from '../shared/ivKit.jsx'
 import { ensureSegCss } from '../../../shell/segCss.js'
 import { HISTORY_CSS } from './historyCss.js'
 import HistChart from './HistChart.jsx'
+import ViewAllModal from '../../../shell/ViewAllModal.jsx'
+import { useViewAll } from '../../../shell/useViewAll.js'
 import DateField from '../../history/DateField.jsx'
 import { useHistory, useHistoryFetch, downloadTrend, downloadProduct, productParams, dateParams } from '../../history/api.js'
 import {
@@ -59,64 +61,36 @@ function MoverRow({ m, level, onOpen }) {
   )
 }
 
-function AllMovers({ h, level, setLevel, onOpen, onBack, c }) {
+// "Show all N" of the Trend card: a modal with every mover (search, sort, export); a row opens that item's history.
+function AllMoversModal({ h, level, c, onOpen, onClose }) {
   const { model, r } = h
-  const rows0 = useMemo(() => movers(model, r, level), [model, r, level])
-  const [q, setQ] = useState('')
-  const [sort, setSort] = useState({ key: 'abs', dir: 'desc' })
-  const [cap, setCap] = useState(25)
-  const rows = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    const list = s ? rows0.filter(x => `${x.name} ${x.sub}`.toLowerCase().includes(s)) : rows0
-    const sg = sort.dir === 'asc' ? 1 : -1
-    const key = x => (sort.key === 'pct' ? x.pct.v : sort.key === 'abs' ? Math.abs(x.change) : x[sort.key])
-    return [...list].sort((a, b) => { const av = key(a), bv = key(b); return typeof av === 'string' ? sg * av.localeCompare(bv) : sg * ((av ?? -Infinity) - (bv ?? -Infinity)) })
-  }, [rows0, q, sort])
-  const onSort = k => setSort(p => (p.key === k ? { key: k, dir: p.dir === 'asc' ? 'desc' : 'asc' } : { key: k, dir: k === 'name' ? 'asc' : 'desc' }))
-  const th = (k, label, right) => <th className={`s${right ? ' r' : ''}`} onClick={() => onSort(k)} title={`Sort by ${label}`}>{label}{sort.key === k ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>
-  return (
-    <div>
-      <div className="iv-h-rh" style={{ marginBottom: 10 }}>
-        <button type="button" className="iv-h-back" onClick={onBack}>‹ Trend</button>
-        <b>Biggest movers · all {num(rows0.length)} {level === 'sku' ? 'SKUs' : 'sub-categories'}</b><span className="m">{fmtDay(r.from)} – {fmtDay(r.to)} · click a row for its history</span>
-        <Seg label="Level" value={level} onChange={v => { setLevel(v); setCap(25) }} options={[['sub', 'Sub-category'], ['sku', 'SKU']]} />
-        <input className="iv-input" placeholder={level === 'sku' ? 'Search SKU / sub-category…' : 'Search sub-category…'} value={q} onChange={e => setQ(e.target.value)} style={{ minWidth: 220 }} aria-label="Search movers" />
-      </div>
-      <table className="iv-h-t">
-        <thead><tr>{th('name', level === 'sku' ? 'SKU' : 'Sub-category')}{th('open', `Opening · ${fmtDay(c.open.date)}`, true)}{th('close', `Closing · ${fmtDay(c.close.date)}`, true)}{th('abs', 'Change', true)}{th('pct', 'Change %', true)}<th className="r">Trend</th>{level === 'sku' ? th('oosDays', 'OOS days', true) : th('wentOos', 'SKUs went OOS', true)}</tr></thead>
-        <tbody>
-          {rows.slice(0, cap).map(m => {
-            const v = level === 'sku' ? m.oosDays : m.wentOos
-            return (
-              <tr key={m.key} className="clk" onClick={() => onOpen(level === 'sku' ? { ms: m.ms } : { cat: m.cat, sub: m.name })}>
-                <td className="n" title={`${m.name} (${m.sub})`}><b>{m.name}</b><span className="sub">{m.sub}</span></td>
-                <td className="r">{num(m.open)}</td><td className="r"><b>{num(m.close)}</b></td>
-                <td className={`r ${cls(m.change)}`}>{m.change > 0 ? '+' : ''}{num(m.change)}</td><td className={`r ${cls(m.change)}`}><b>{m.pct.text}</b></td>
-                <td className="r"><span className="iv-h-msp" style={{ display: 'inline-block' }}><Spark vals={sparkVals(m.spark)} color={m.change >= 0 ? G.g : G.watch} /></span></td>
-                <td className={`r ${v ? 'iv-h-neg' : ''}`}>{num(v)}</td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-      {!rows.length && <Msg>No rows match.</Msg>}
-      {rows.length > cap && <div className="iv-h-more2"><button type="button" onClick={() => setCap(x => x + 100)}>Show {Math.min(100, rows.length - cap)} more</button> · <button type="button" onClick={() => setCap(rows.length)}>Show all {num(rows.length)}</button></div>}
-    </div>
-  )
+  const rows = useMemo(() => movers(model, r, level), [model, r, level])
+  const sku = level === 'sku'
+  const columns = [
+    { key: 'name', label: sku ? 'SKU' : 'Sub-category', text: m => `${m.name} (${m.sub})`, value: m => m.name },
+    { key: 'open', label: `Opening · ${fmtDay(c.open.date)}`, num: true },
+    { key: 'close', label: `Closing · ${fmtDay(c.close.date)}`, num: true },
+    { key: 'change', label: 'Change', num: true, value: m => m.change, render: m => <span className={cls(m.change)}>{m.change > 0 ? '+' : ''}{num(m.change)}</span> },
+    { key: 'pct', label: 'Change %', num: true, value: m => m.pct.v, text: m => m.pct.text, render: m => <b className={cls(m.change)}>{m.pct.text}</b> },
+    sku ? { key: 'oosDays', label: 'OOS days', num: true } : { key: 'wentOos', label: 'SKUs gone out of stock', num: true },
+  ]
+  columns[0].render = m => <span><b>{m.name}</b>{m.sub ? <span style={{ color: '#76807b', marginLeft: 6 }}>{m.sub}</span> : null}</span>
+  return <ViewAllModal title={`Biggest movers · ${sku ? 'SKUs' : 'sub-categories'}`} sub={`${fmtDay(r.from)} – ${fmtDay(r.to)} · click a row for its history`} noun={sku ? 'SKUs' : 'sub-categories'}
+    rows={rows} columns={columns} defaultSort={{ key: 'change', dir: -1 }} fileName={`inventory_movers_${sku ? 'sku' : 'subcategory'}`} rowKey={m => m.key}
+    onRowClick={m => { onClose(); onOpen(sku ? { ms: m.ms } : { cat: m.cat, sub: m.name }) }} onClose={onClose} />
 }
 
 function TrendView({ h, onOpen }) {
   const { model, r } = h
   const [metric, setMetric] = useState('total')
   const [level, setLevel] = useState('sub')
-  const [all, setAll] = useState(false)
+  const va = useViewAll()
   const c = useMemo(() => trendCards(model, r), [model, r])
   const subM = useMemo(() => movers(model, r, 'sub'), [model, r])
   const rows = useMemo(() => movers(model, r, level), [model, r, level])
   const { up, down } = useMemo(() => splitMovers(rows), [rows])
   const lines = useMemo(() => (c ? makeDedupe()(summaryLines(c, subM, dayDiff(c.open.date, c.close.date) + 1)) : []), [c, subM])
   if (!c) return <Msg>No data in this range.</Msg>
-  if (all) return <AllMovers h={h} level={level} setLevel={setLevel} onOpen={onOpen} onBack={() => setAll(false)} c={c} />
   const days = dayDiff(c.open.date, c.close.date) + 1
   return (
     <div className="iv-h-grid">
@@ -138,8 +112,9 @@ function TrendView({ h, onOpen }) {
         {down.length > 0 && <div className="iv-h-g">Falling</div>}
         {down.map(m => <MoverRow key={m.key} m={m} level={level} onOpen={onOpen} />)}
         {!up.length && !down.length && <Msg>No movement in this range.</Msg>}
-        <button type="button" className="iv-h-all" onClick={() => setAll(true)}>Show all {num(rows.length)} {level === 'sku' ? 'SKUs' : 'sub-categories'} ›</button>
+        <button type="button" className="iv-h-all" onClick={va.show}>Show all {num(rows.length)} {level === 'sku' ? 'SKUs' : 'sub-categories'} ›</button>
       </div>
+      {va.open && <AllMoversModal h={h} level={level} c={c} onOpen={onOpen} onClose={va.close} />}
     </div>
   )
 }
@@ -223,11 +198,9 @@ function ProductView({ h, sel, setSel, level, setLevel, focusKey, setExtra }) {
   const { r, model } = h
   const selKey = sel ? (sel.ms || `${sel.cat}|${sel.sub}`) : ''
   const [whS, setWhS] = useState({ k: '', v: null })
-  const [allS, setAllS] = useState({ k: '', v: false })
   const wh = whS.k === selKey ? whS.v : null
-  const allSkus = allS.k === selKey ? allS.v : false
   const setWh = v => setWhS({ k: selKey, v })
-  const setAllSkus = f => setAllS({ k: selKey, v: typeof f === 'function' ? f(allSkus) : f })
+  const vaSkus = useViewAll()
   const res = useHistoryFetch(productParams(h, sel))
   const hist = useMemo(() => (sel ? productHistory(res.data, r, { allFacilities: false, allList: model.facilities, meta: sel.ms ? h.index.byMs.get(sel.ms) : null }) : null), [res.data, r, model, h.index, sel])
   const agg = useMemo(() => productAgg(hist, wh), [hist, wh])
@@ -294,7 +267,7 @@ function ProductView({ h, sel, setSel, level, setLevel, focusKey, setExtra }) {
             <>
               <div className="iv-h-g" style={{ marginTop: 12 }}>SKUs in this sub-category</div>
               <div className="iv-h-w iv-h-wh"><span>SKU</span><span className="r">Opening</span><span className="r">Closing</span><span className="r">Change</span><span className="r">OOS days</span></div>
-              {(allSkus ? skus.rows : skus.rows.slice(0, 3)).map(x => {
+              {skus.rows.slice(0, 3).map(x => {
                 const p = pct(x.open, x.close)
                 return (
                   <button key={x.ms} type="button" className="iv-h-w" title="Open this SKU's history" onClick={() => setSel({ ms: x.ms })}>
@@ -302,7 +275,13 @@ function ProductView({ h, sel, setSel, level, setLevel, focusKey, setExtra }) {
                   </button>
                 )
               })}
-              {skus.rows.length > 3 && <button type="button" className="iv-h-all" onClick={() => setAllSkus(v => !v)}>{allSkus ? 'Show fewer' : `All ${skus.rows.length} SKUs ›`}</button>}
+              {skus.rows.length > 3 && <button type="button" className="iv-h-all" onClick={vaSkus.show}>{`All ${skus.rows.length} SKUs ›`}</button>}
+              {vaSkus.open && <ViewAllModal title={`SKUs in ${hist.title}`} sub={`${fmtDay(r.from)} → ${fmtDay(r.to)} · click a row for its history`} noun="SKUs" rows={skus.rows} rowKey={x => x.ms}
+                columns={[{ key: 'ms', label: 'SKU' }, { key: 'open', label: 'Opening', num: true }, { key: 'close', label: 'Closing', num: true },
+                  { key: 'change', label: 'Change', num: true, value: x => x.close - x.open, text: x => String((x.close - x.open) || 0) },
+                  { key: 'pct', label: 'Change %', num: true, value: x => pct(x.open, x.close).v, text: x => pct(x.open, x.close).text, render: x => <span className={pctCls(pct(x.open, x.close))}>{pct(x.open, x.close).text}</span> },
+                  { key: 'oosDays', label: 'OOS days', num: true }]}
+                defaultSort={{ key: 'oosDays', dir: -1 }} fileName="inventory_skus_in_subcategory" onRowClick={x => { vaSkus.close(); setSel({ ms: x.ms }) }} onClose={vaSkus.close} />}
             </>
           )}
           {!skus && <div className="iv-h-bot iv-note" style={{ marginTop: 'auto' }}>{oosDays} out-of-stock {oosDays === 1 ? 'day' : 'days'}{wh == null ? ' (all warehouses)' : ` (${hist.facilities[wh]})`}.</div>}
@@ -316,7 +295,7 @@ function ProductView({ h, sel, setSel, level, setLevel, focusKey, setExtra }) {
 function DateView({ h, date, setDate, setExtra }) {
   const { model } = h
   const [level, setLevel] = useState('sub')
-  const [allS, setAllS] = useState({ k: '', v: false })
+  const vaDate = useViewAll()
   const a = resolveDate(model, date || h.r.from)
   const b = resolveDate(model, model.today)
   const res = useHistoryFetch(dateParams(h, a, b))
@@ -324,16 +303,13 @@ function DateView({ h, date, setDate, setExtra }) {
   const rows = useMemo(() => (ready ? dateRows(res.data, a.shown, b.shown, level) : []), [ready, res.data, a.shown, b.shown, level])
   const tot = useMemo(() => rows.reduce((s, x) => ({ on: s.on + x.on, today: s.today + x.today }), { on: 0, today: 0 }), [rows])
   const skuCount = ready ? res.data.skus.length : 0
-  const allKey = `${level}|${a.shown}`
-  const all = allS.k === allKey ? allS.v : false
-  const setAll = f => setAllS({ k: allKey, v: typeof f === 'function' ? f(all) : f })
   useEffect(() => {
     if (ready) setExtra({ label: `Excel: stock on ${fmtDay(a.shown)} (by SKU × warehouse)`, run: () => writeXlsx([[a.shown, daySheetFull(res.data, a.shown, b.shown)]], `inventory_on_${a.shown}.xlsx`) })
     return () => setExtra(null)
   }, [ready, res.data, a.shown, b.shown, setExtra])
   const first = level === 'wh' ? 'Warehouse' : level === 'sku' ? 'SKU' : 'Sub-category'
   const unit = level === 'wh' ? 'warehouses' : level === 'sku' ? 'SKUs' : 'sub-categories'
-  const shown = all ? rows : rows.slice(0, R.dateTop)
+  const shown = rows.slice(0, R.dateTop)
   const totP = pct(tot.on, tot.today)
   const sameDay = a.shown === b.shown
   return (
@@ -365,7 +341,13 @@ function DateView({ h, date, setDate, setExtra }) {
               </tr>
             </tbody>
           </table>
-          <div className="iv-h-more2">Top {Math.min(R.dateTop, rows.length)} by stock on that date · {rows.length > R.dateTop && <><button type="button" onClick={() => setAll(v => !v)}>{all ? `Show top ${R.dateTop}` : `Show all ${num(rows.length)}`}</button> · </>}Export gives the full day, by SKU × warehouse</div>
+          <div className="iv-h-more2">Top {Math.min(R.dateTop, rows.length)} by stock on that date · {rows.length > R.dateTop && <><button type="button" onClick={vaDate.show}>{`Show all ${num(rows.length)}`}</button> · </>}Export gives the full day, by SKU × warehouse</div>
+          {vaDate.open && <ViewAllModal title={`Stock on ${fmtDay(a.shown)} · by ${first.toLowerCase()}`} sub={`Compared with today (${fmtDay(b.shown)})`} noun={unit} rows={rows} rowKey={x => x.key}
+            columns={[{ key: 'name', label: first, text: x => (x.note ? `${x.name} (${x.note})` : x.name), render: x => <span><b>{x.name}</b>{x.note ? <span style={{ color: '#76807b', marginLeft: 6 }}>{x.note}</span> : null}</span> },
+              { key: 'on', label: `On ${fmtDay(a.shown)}`, num: true }, { key: 'today', label: 'Today', num: true },
+              { key: 'change', label: 'Change', num: true, value: x => (sameDay ? 0 : x.change), render: x => <b className={cls(x.change)}>{sameDay ? '0' : signed(x.change)}</b>, text: x => String(sameDay ? 0 : x.change) },
+              { key: 'pct', label: '%', num: true, value: x => (sameDay ? 0 : x.pct.v), text: x => (sameDay ? '0%' : x.pct.text), render: x => <span className={pctCls(x.pct)}>{sameDay ? '0%' : x.pct.text}</span> }]}
+            defaultSort={{ key: 'on', dir: -1 }} fileName={`inventory_on_${a.shown}_by_${level}`} onClose={vaDate.close} />}
         </>
       )}
     </>
