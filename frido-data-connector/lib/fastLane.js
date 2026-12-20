@@ -29,7 +29,7 @@ const P = [
   ['cancel_pct', String.raw`cancel %|cancelled shipment rate|shipment cancel(?:lation)? rate`],
   ['cir_value', String.raw`cir value|customer[- ]initiated return value`],
   ['cir_pct_d2c', String.raw`cir %|customer[- ]initiated return rate(?: on d2c)?`],
-  ['return_pct_d2c', String.raw`overall return rate(?: \(rto \+ cir \+ cancellations\))?|return %|return rate`],
+  ['return_pct_d2c', String.raw`overall return rate(?: \(rto \+ cir \+ cancellations\))?|return %|return rate|returns?(?= (?:breakdown|break down|split))`],
   ['ltv_cac_d2c', String.raw`ltv ?: ?cac|ltv to cac(?: ratio)?|(?:12-month )?lifetime value to acquisition cost ratio`],
   ['roas_d2c', String.raw`roas|return on ad spend`],
   ['cac_d2c', String.raw`cac|customer acquisition cost`],
@@ -74,6 +74,17 @@ const FILLER = /\b(?:what|what's|whats|was|is|were|are|be|the|our|my|we|us|do|di
 // Anything here means the question is not a single number: decline straight away.
 const COMPLEX = /\b(?:why|how come|explain|reason|compare|comparison|vs\.?|versus|against|trend|growth|change|changed|drop|dropped|fell|rise|rose|increase|decrease|top|bottom|which|breakdown|break down|split|wise|each|per|by (?:channel|courier|category|product|sku|warehouse|state|city|zone|day|week|month|payment)|list|plan|should|forecast|predict|best|worst|highest|lowest|and|also|or|with|without|excluding|except|only|cod|prepaid|reverse|forward|warehouse|facility|category|sub-?category|product|sku|state|city|zone|pincode|myfrido|mobility|sc|vc)\b/;
 
+// A breakdown the snapshot already holds as the entry's table (item 6, 20 Dec): "net revenue by channel", "ad spend by
+// platform", "RTO % by courier", "D2C returns breakdown". Removed before the COMPLEX check; fastAnswer serves it only when
+// the entry's table is on that dimension, otherwise the agent answers.
+const BREAK_RE = /\b(?:(?:broken down|break ?down|split|grouped)\s+by|by|per|across)\s+(channels?|platforms?|couriers?|components?)\b|\b(channel|platform|courier|component)[- ]?wise\b|\b(breakdown|break ?down|split|bifurcation)\b/g;
+const BREAK_HEAD = { channel: 'Channel', platform: 'Platform', courier: 'Courier', component: 'Component' };
+function takeBreakdown(rest) {
+  const dims = new Set(); let hit = false;
+  const out = rest.replace(BREAK_RE, (m, a, b) => { hit = true; const d = (a || b || '').replace(/s$/, ''); if (d) dims.add(d); return ' '.repeat(m.length); });
+  return { rest: out, breakdown: hit ? (dims.size === 1 ? [...dims][0] : dims.size ? 'mixed' : 'any') : null };
+}
+
 const norm = s => ' ' + String(s || '').toLowerCase().replace(/[’']/g, "'").replace(/'s\b/g, '').replace(/[–—]/g, '-').replace(/[?!.]+(\s|$)/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
 
 export function parseQuestion(text, now) {
@@ -88,6 +99,9 @@ export function parseQuestion(text, now) {
   const hits = taken.map(f => f.id);
   let rest = t;
   for (const f of taken) rest = rest.slice(0, f.i) + ' '.repeat(f.n) + rest.slice(f.i + f.n);
+  const br = takeBreakdown(rest);
+  rest = br.rest;
+  if (br.breakdown === 'mixed') return { decline: 'more than one breakdown' };
   const c = rest.match(COMPLEX); // checked on what is left, so "returns and CIR" inside a metric name is fine
   if (c) return { decline: `not a single number ("${c[0]}")` };
   if (!hits.length) return { decline: 'no known metric' };
@@ -121,7 +135,7 @@ export function parseQuestion(text, now) {
   // nothing left over
   const left = rest.replace(RANGE_WORDS, ' ').replace(FILLER, ' ').replace(/[(),:;'"%&+\-/]/g, ' ').replace(/\s+/g, ' ').trim();
   if (left) return { decline: `unrecognised words: "${left}"` };
-  return { metric, scope, range: domain === 'inventory' ? null : range };
+  return { metric, scope, range: domain === 'inventory' ? null : range, ...(br.breakdown ? { breakdown: br.breakdown } : {}) };
 }
 
 // ── answer format (docs/NAVAI_ANSWER_FORMAT.md) ──
@@ -148,6 +162,7 @@ function scopeLabel(metric, scope, entry) {
   return CHANNEL_LABEL[scope] || scope;
 }
 
+export const LIST_TOP = 10;   // lists show the top 10, then "N more — ask for the full list" (item 8)
 export function formatAnswer(metric, scope, entry) {
   const m = METRICS[metric];
   // The number comes first, so no digit in a label (S2D, D2C, 12-month) is read before it.
@@ -163,7 +178,8 @@ export function formatAnswer(metric, scope, entry) {
     const unitOf = i => (i === 1 ? (metric === 'intransit_buckets' ? 'pct' : entry.unit || m.unit) : 'count');
     const perOf = i => i === 1 && !!m.perUnit;
     out.push('', `| ${head2.join(' | ')} |`, `|${' --- |'.repeat(cols)}`);
-    for (const r of entry.rows.slice(0, 8)) out.push(`| ${r.slice(0, cols).map((x, i) => (i === 0 ? x : fmtValue(x, unitOf(i), perOf(i)))).join(' | ')} |`);
+    for (const r of entry.rows.slice(0, LIST_TOP)) out.push(`| ${r.slice(0, cols).map((x, i) => (i === 0 ? x : fmtValue(x, unitOf(i), perOf(i)))).join(' | ')} |`);
+    if (entry.rows.length > LIST_TOP) out.push(`${entry.rows.length - LIST_TOP} more — ask for the full list.`);
   }
   out.push('', `Source: ${m.page} · data as of ${istTime(entry.asOf)}${entry.carried ? ' (kept from the month-end file)' : ''}.`);
   return out.join('\n');
@@ -188,5 +204,11 @@ export function fastAnswer(snap, text, { now = new Date() } = {}) {
   const ageH = (now.getTime() - new Date(srcAsOf).getTime()) / 3600e3;
   const limit = maxAgeHours(entry.source);
   if (!(ageH <= limit)) return { ok: false, reason: `stale: ${entry.source} is ${ageH.toFixed(1)} h old (limit ${limit} h)`, metric, scope, range };
+  if (q.breakdown) {
+    const head = entry.rowHead?.[0];
+    const want = BREAK_HEAD[q.breakdown];
+    const okDim = q.breakdown === 'any' || head === want || (metric === 'total_ad_spend' && want === 'Channel' && head === 'Platform');
+    if (!(entry.rows?.length >= 2) || !okDim) return { ok: false, reason: `no ${q.breakdown} table for ${key} in the snapshot`, metric, scope, range };
+  }
   return { ok: true, text: formatAnswer(metric, scope, entry), metric, scope, range, entry, key };
 }

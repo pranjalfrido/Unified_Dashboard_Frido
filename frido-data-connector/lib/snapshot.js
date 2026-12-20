@@ -193,7 +193,7 @@ function logisticsBlock(out, cur, range, src) {
   // by-courier breakdown on the all-courier entries
   for (const [metric, f] of Object.entries(per)) {
     const k = entryKey(metric, 'forward', s, e);
-    if (out[k]) { out[k].rows = rows.slice(0, 8).map(r => [r.courier, r[f], r.shipments]); out[k].rowHead = ['Courier', METRICS[metric].label, 'Shipments']; }
+    if (out[k]) { out[k].rows = rows.slice(0, 20).map(r => [r.courier, r[f], r.shipments]); out[k].rowHead = ['Courier', METRICS[metric].label, 'Shipments']; }
   }
 }
 function logisticsEntries(out, data, file) {

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSnapshot, doiWorking } from '../lib/snapshot.js';
 import { buildLiveSnapshot, _resetForTest } from '../lib/snapshotLive.js';
-import { fastAnswer, parseQuestion, CANON } from '../lib/fastLane.js';
+import { fastAnswer, parseQuestion, CANON, formatAnswer, LIST_TOP } from '../lib/fastLane.js';
 import { canonicalFromRoute } from '../lib/router.js';
 import { tryFastLane, _setSnapshotForTest } from '../lib/fastPath.js';
 import { readFiles } from './build-navai-snapshot.mjs';
@@ -36,13 +36,16 @@ function readCsv(file) {
 // 1. Parser: things the fast lane must NOT answer (they go to the agent).
 const MUST_DECLINE = [
   'Cushion sales last month', 'Why did RTO go up last month?', 'Compare Delhivery vs Bluedart FASR last month',
-  'RTO % by courier last month', 'Top 5 SKUs by revenue last month', 'What were sales on Amazon?', 'Revenue today',
+  'Top 5 SKUs by revenue last month', 'What were sales on Amazon?', 'Revenue today',
   'Amazon ROAS this month', 'MyFrido revenue last month', 'FASR and RASR last month', 'COD RTO % last month',
   'D2C CM1 last month', 'Nov vs Oct revenue', 'revenue this month vs last month', 'reverse RTO % last month',
   'inventory DOI last month', 'DOI of FR-OPC-M1', 'Posture corrector pro inventory', 'revenue in Q3',
   'How many D2C orders were cancelled last month, and what is the cancellation %?', 'Delete the test orders from sales',
 ];
 for (const q of MUST_DECLINE) { const p = parseQuestion(q, NOW); check(`declines: "${q}"`, !!p.decline, p.decline ? '' : JSON.stringify(p)); }
+// "RTO % by courier last month" parses as a courier breakdown since item 6; with the 15 Dec files November logistics is a
+// month-end copy, so the answer still declines (statuses still moving).
+{ const p = parseQuestion('RTO % by courier last month', NOW); check('courier breakdown parses (item 6)', p.breakdown === 'courier' && p.metric === 'rto_pct'); }
 const MUST_PARSE = [
   ['D2C revenue yesterday', 'gross_revenue', 'd2c'], ['RTO % this month', 'rto_pct', 'forward'], ["last month's FASR", 'fasr_pct', 'forward'],
   ['Bluedart FASR this month', 'fasr_pct', 'courier:bluedart'], ['What is our CAC last month?', 'cac_d2c', 'd2c'],
@@ -161,6 +164,22 @@ const ra = (asOf, end) => buildSnapshot({ 'return-analysis-data': { asOf, views:
 const noteOf = sn => { const e = Object.entries(sn.entries).find(([k]) => k.startsWith('return_pct_d2c|')); if (!e) throw new Error('no return_pct_d2c entry'); return e[1].note || ''; };
 check('closed month 20 days back: note is "actual statuses" only', noteOf(ra('2026-12-20T04:00:00Z', '2026-11-30')) === 'actual statuses' && !/young|still low/.test(noteOf(ra('2026-12-20T04:00:00Z', '2026-11-30'))), noteOf(ra('2026-12-20T04:00:00Z', '2026-11-30')));
 check('period ending 5 days back: "still low" note shown', /still low/.test(noteOf(ra('2026-12-05T04:00:00Z', '2026-11-30'))));
+
+check('RTO % by courier last month: declined while Nov logistics is a month-end copy', !fastAnswer(snap, 'RTO % by courier last month', { now: NOW }).ok);
+// Item 6: breakdowns the snapshot holds as a table are answered; others decline to the agent.
+for (const [q, head] of [['Net revenue by channel for last month', 'Channel'], ['gross revenue by channel last month', 'Channel'], ['ad spend by platform last month', 'Platform'],
+  ['last month ad spend platform-wise', 'Platform'], ['D2C returns breakdown last month', 'Component'], ['RTO % by courier this month', 'Courier'], ['orders by channel this month', 'Channel']]) {
+  const a = fastAnswer(snap, q, { now: NOW });
+  check(`breakdown answered: ${q}`, a.ok && new RegExp(`^\\| ${head} \\|`, 'm').test(a.text) && /^\*\*/.test(a.text), a.reason || a.text?.split('\n')[0]);
+}
+for (const q of ['net revenue by category last month', 'Top 5 D2C categories by gross revenue last month', 'gross revenue by courier last month', 'Delivery rate and RTO % by courier, last month', 'D2C CAC by channel last month']) {
+  const a = fastAnswer(snap, q, { now: NOW });
+  check(`breakdown declined (agent answers): ${q}`, !a.ok, a.text?.split('\n')[0]);
+}
+// Item 8: lists show the top 10, then "N more — ask for the full list".
+const longEntry = { v: 100, unit: 'count', start: '2026-11-01', end: '2026-11-30', asOf: '2026-12-15T02:00:00Z', rows: Array.from({ length: 15 }, (_, i) => [`Row ${i + 1}`, 15 - i]), rowHead: ['Channel', 'Orders'] };
+const longText = formatAnswer('orders', 'all', longEntry);
+check('list capped at 10 rows + "5 more — ask for the full list"', LIST_TOP === 10 && (longText.match(/^\| Row /gm) || []).length === 10 && /5 more — ask for the full list/.test(longText), longText);
 
 // 5. Freshness per source file (D1): 3 h after the 15 Dec files, hourly sources are stale, the daily last-month file is not.
 const late = new Date(NOW.getTime() + 3 * 3600e3);
