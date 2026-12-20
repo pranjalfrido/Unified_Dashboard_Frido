@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect } from 'react'
 import { Seg } from '../../sales/desktop/ui.jsx'
+import { CardState } from '../../shell/Skeleton.jsx'
 import { FilterPills } from '../../shell/FilterPills.jsx'
 import Info from '../../overview/desktop/InfoTip.jsx'
 import { fmtN, fmtBig, exportCSV } from '../../utils.js'
@@ -188,7 +189,7 @@ function useNarrow(px = 1280) {
   return n
 }
 
-export function CampaignsTable({ campaigns, status, tabLabel, platforms, productRows, beByProd, flagsByKey, prevByProd, prevLabel, tabSpend, pillRef, filtered, hasLink, selCat = [], selSubCat = [] }) {
+export function CampaignsTable({ campaigns, status, onRetry, tabLabel, platforms, productRows, beByProd, flagsByKey, prevByProd, prevLabel, tabSpend, pillRef, filtered, hasLink, selCat = [], selSubCat = [] }) {
   const [pill, setPill] = pillRef
   const [plat, setPlat] = useState('All')
   const [q, setQ] = useState('')
@@ -258,7 +259,9 @@ export function CampaignsTable({ campaigns, status, tabLabel, platforms, product
                 <td className="l">{flagChip(r)}</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={11} className="empty">{status === 'loading' || status === 'idle' ? 'Loading campaigns…' : status === 'error' ? 'Campaigns could not be loaded. Refresh to retry.' : 'No campaigns match.'}</td></tr>}
+            {rows.length === 0 && (status === 'loading' || status === 'idle' || status === 'error')
+              ? <tr><td colSpan={11}><CardState loading={status !== 'error'} error={status === 'error' ? true : null} retry={onRetry} shape="table" height={230} label="Loading campaigns" keepHeight={false} /></td></tr>
+              : rows.length === 0 && <tr><td colSpan={11} className="empty">No campaigns match.</td></tr>}
           </tbody>
           <tfoot><tr className="tot">
             <td className="l" colSpan={2}><b>Total · {rows.length} campaigns</b> <span className="mu sm">{tabLabel}</span></td>

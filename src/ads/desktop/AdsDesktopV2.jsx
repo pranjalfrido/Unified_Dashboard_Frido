@@ -15,6 +15,7 @@ import SectionHeading from '../../shell/SectionHeading.jsx'
 import { NotePill } from '../../shell/EstimatePieces.jsx'
 import { useViewportWidth } from '../../responsive/useBreakpoint.js'
 import { useAdsMonthly } from '../useAdsMonthly.js'
+import { CardState } from '../../shell/Skeleton.jsx'
 
 const CSS = `
 .av2{--g:#1f5a3d;--mu:#76807b;--tx:#18221d;--ln:#e6ebe8;padding:0;display:flex;flex-direction:column;gap:16px;min-width:0}
@@ -417,7 +418,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
           {isCred && m.cred && <><SectionHeading title="Revenue by category" note="CRED sales by category and product" /><CredTable cred={m.cred} /></>}
           {!isCred && <>
           <SectionHeading title="Campaigns and products" note="campaigns and the products they push" />
-          {m.hasCampaigns && <CampaignsTable campaigns={m.campaigns} status={m.campaignsStatus} tabLabel={tabLabel} platforms={m.campaignPlatforms} productRows={m.productRows} beByProd={m.beByProd} flagsByKey={m.watch?.flagsByKey || {}} prevByProd={m.prevByProd} prevLabel={prevLabel} tabSpend={m.heroSpend} pillRef={campPill} filtered={filtered} hasLink selCat={m.filter.selCat} selSubCat={m.filter.selSubCat} />}
+          {m.hasCampaigns && <CampaignsTable campaigns={m.campaigns} status={m.campaignsStatus} onRetry={m.campaignsRetry} tabLabel={tabLabel} platforms={m.campaignPlatforms} productRows={m.productRows} beByProd={m.beByProd} flagsByKey={m.watch?.flagsByKey || {}} prevByProd={m.prevByProd} prevLabel={prevLabel} tabSpend={m.heroSpend} pillRef={campPill} filtered={filtered} hasLink selCat={m.filter.selCat} selSubCat={m.filter.selSubCat} />}
           <ProductsTable tabLabel={tabLabel} productRows={m.productRows} categoryRows={m.categoryRows} extraRows={m.extraRows} unattributed={m.unattributed} totalSpend={m.totalSpendForShare} beByProd={m.beByProd} flagsByKey={m.watch?.flagsByKey || {}} prevByProd={m.prevByProd} prevByCat={m.prevByCat} prevLabel={prevLabel} pillRef={prodPill} filtered={filtered} />
 
           </>}
@@ -433,7 +434,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
           </section>}
           <section className="card" aria-label="Last 6 months">
             <div className="ct"><div><h3>Last 6 months</h3> <span className="s">{isCred ? 'revenue ex GST per month (the CRED spend is one manual figure per month and is not charted)' : 'ad spend and revenue ex GST per month'}{isCred ? '' : ' · hover a month for ROAS'} · fixed months, not the date picker{filtered ? ' · not filtered by category' : ''}</span></div></div>
-            {!mt || !cells ? <p className="empty">{monthly?.status === 'error' ? 'The monthly figures could not be loaded.' : 'Loading the last 6 months…'}</p> : (
+            {!mt || !cells ? <CardState loading={monthly?.status !== 'error'} error={monthly?.status === 'error' ? true : null} retry={monthly?.retry} shape="chart" height={220} label="Loading the last 6 months" keepHeight={false} /> : (
               <>
                 <MonthlyPairs months={mt.months} total={mt.total} proj={pairProj} noSpend={isCred} />
                 <div className="legend">{!isCred && <span><i className="av2-dot" style={{ background: PAIR_SPEND }} />Spend</span>}<span><i className="av2-dot" style={{ background: PAIR_REV }} />Revenue ex GST</span></div>

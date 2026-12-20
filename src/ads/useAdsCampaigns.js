@@ -12,6 +12,8 @@ export function useAdsCampaigns(start, end, enabled = true) {
     try { const v = sessionStorage.getItem(SS + key); if (v) return { key, status: 'ready', campaigns: JSON.parse(v) } } catch { /* storage blocked */ }
     return { key: null, status: 'idle', campaigns: [] }
   })
+  const [tries, setTries] = useState(0)   // Try again on the failed card
+  const retry = () => { try { sessionStorage.removeItem(SS + key) } catch { /* storage blocked */ } setState({ key: null, status: 'idle', campaigns: [] }); setTries(n => n + 1) }
   useEffect(() => {
     if (!enabled || !start || !end) return
     let gone = false
@@ -27,6 +29,6 @@ export function useAdsCampaigns(start, end, enabled = true) {
       })
       .catch(() => { if (!gone) setState({ key, status: 'error', campaigns: [] }) })
     return () => { gone = true }
-  }, [key, enabled]) // eslint-disable-line react-hooks/exhaustive-deps -- key = start|end
-  return state.key === key ? state : { key, status: enabled ? 'loading' : 'idle', campaigns: [] }
+  }, [key, enabled, tries]) // eslint-disable-line react-hooks/exhaustive-deps -- key = start|end
+  return state.key === key ? { ...state, retry } : { key, status: enabled ? 'loading' : 'idle', campaigns: [], retry }
 }
