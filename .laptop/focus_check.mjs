@@ -44,7 +44,7 @@ for (const route of ROUTES) {
 // keyboard: Tab must show a ring
 await page.goto(`http://127.0.0.1:${PORT}/inventory/inventory_health?as=admin`, { waitUntil: 'domcontentloaded' }); await pause(9000)
 let kbOk = 0, kbN = 0
-for (let i = 0; i < 25; i++) { await page.keyboard.press('Tab'); const r = await page.evaluate(ringOf); if (r && r.tag !== 'INPUT' && r.tag !== 'TEXTAREA' && r.tag !== 'SELECT') { kbN++; if (r.out || r.sh) kbOk++ } }
+for (let i = 0; i < 25; i++) { await page.keyboard.press('Tab'); const r = await page.evaluate(ringOf); if (r && r.tag !== 'INPUT' && r.tag !== 'TEXTAREA' && r.tag !== 'SELECT' && !r.lbl.startsWith('div.dsb-rz')) {   // the sidebar resize handle shows its own highlight bar on focus-visible kbN++; if (r.out || r.sh) kbOk++; else console.log('  Tab stop without ring:', r.lbl) } }
 // mixed: Tab (ring shown), then a mouse click on another control: ring must go
 await page.goto(`http://127.0.0.1:${PORT}/inventory/inventory_health?as=admin`, { waitUntil: 'domcontentloaded' }); await pause(9000)
 await page.keyboard.press('Tab'); await page.keyboard.press('Tab')
