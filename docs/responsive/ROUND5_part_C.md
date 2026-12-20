@@ -42,3 +42,8 @@ Phone and tablet layouts: not touched (all edits are in desktop-only components 
 ## Caveats
 - The cached API server has no answers for ranges that end today, so Sales / Ads / P&L could not be captured with a partial day. Support was captured by rewriting its cached 11 Dec answer into a 12 Dec period in the browser only (`.laptop/c_partial.mjs --fakesupport`); the other charts are covered by unit tests and the same shared code.
 - Hover test on 10 pages (32 charts): 0 height changes.
+
+## Phone / tablet pixel diff (390, 360, 768; flag off and on)
+7 touched pages x 6 variants = 42 shots, base = clean worktree of e794fc8e, spare ports 5251 (base) / 5252 (head), dummy VITE_API_URL / VITE_SUPABASE_*.
+- base vs base re-capture: 8 of 42 differ, 1.0k to 3.6k px each (header-band noise, different files each run).
+- base vs head: 5 of 42 differ, 1.2k to 3.6k px each. Same size class as the base-vs-base noise (ads 360/768 flag and support 390 show identical counts in both comparisons, so they are noise in the base itself). No phone/tablet change attributable to this item.
