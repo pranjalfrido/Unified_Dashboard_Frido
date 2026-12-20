@@ -1,3 +1,5 @@
+import ViewAllModal from '../../shell/ViewAllModal.jsx'
+import { useViewAll } from '../../shell/useViewAll.js'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LabelList, LineChart, Line, CartesianGrid, Legend } from 'recharts'
 import Info from '../../overview/desktop/InfoTip.jsx'
@@ -203,20 +205,20 @@ function Headline({ data, filters, expectedPct }) {
 }
 
 // ── Generic sortable table: cols = [{ key, label, left, name, v(row), f(value,row), bold }]; the totals row uses the same v() on the totals object ──
-function RTable({ cols, rows, total, defaultSort, defaultDir = 'desc', getSub, limitRows = 0, minW = 0, maxH = 480, foot = null }) {
+function RTable({ cols, rows, total, defaultSort, defaultDir = 'desc', getSub, limitRows = 0, minW = 0, maxH = 480, foot = null, title = 'All rows' }) {
   const [sort, setSort] = useState({ key: defaultSort, dir: defaultDir })
   const [open, setOpen] = useState({})
-  const [all, setAll] = useState(false)
+  const va = useViewAll()   // "Show all N" opens the shared modal; the card keeps its height
   const sc = cols.find(c => c.key === sort.key) || cols[0]
   const sorted = useMemo(() => [...rows].sort((a, b) => {
     const av = sc.v(a), bv = sc.v(b), s = sort.dir === 'asc' ? 1 : -1
     return typeof av === 'string' ? s * av.localeCompare(bv || '') : s * ((av ?? -Infinity) - (bv ?? -Infinity))
   }), [rows, sc, sort.dir])
-  const shown = limitRows && !all ? sorted.slice(0, limitRows) : sorted
+  const shown = limitRows ? sorted.slice(0, limitRows) : sorted
   const nameCol = cols.findIndex(c => c.name)
   return (
     <>
-      <div className="tw" style={all || !limitRows ? { maxHeight: maxH } : null}>
+      <div className="tw" style={!limitRows ? { maxHeight: maxH } : null}>
         <table className="t" style={minW ? { minWidth: minW } : null}>
           <thead><tr>{cols.map(c => (
             <th key={c.key} className={`s ${c.left ? 'tl' : ''}`} aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
@@ -259,10 +261,13 @@ function RTable({ cols, rows, total, defaultSort, defaultDir = 'desc', getSub, l
         </table>
       </div>
       {(() => {
-        const more = limitRows > 0 && rows.length > limitRows && <button type="button" className="lk2" style={{ marginLeft: 'auto', flex: 'none' }} onClick={() => setAll(a => !a)}>{all ? `Show top ${limitRows}` : `Show all ${rows.length}`}</button>
+        const more = limitRows > 0 && rows.length > limitRows && <button type="button" className="lk2" style={{ marginLeft: 'auto', flex: 'none' }} onClick={va.show}>{`Show all ${rows.length}`}</button>
         if (!foot && !more) return null
         return <div className="ft" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>{foot ? <span>{foot}</span> : null}{more}</div>
       })()}
+      {va.open && <ViewAllModal title={title} sub="Sorted as the table; SKU rows are in the card (expand a product)" noun="rows" rows={rows} rowKey={r => r._id}
+        columns={cols.map(c => ({ key: c.key, label: c.label, num: !c.left, value: c.v, render: c.f ? r => c.f(c.v(r), r) : undefined, text: r => { const v = c.v(r); return v == null ? '' : typeof v === 'number' ? String(Math.round(v * 100) / 100) : String(v) } }))}
+        defaultSort={{ key: sort.key, dir: sort.dir === 'asc' ? 1 : -1 }} fileName={`return_analysis_${title.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`} onClose={va.close} />}
     </>
   )
 }
@@ -305,7 +310,7 @@ function ByProduct({ data }) {
       <div className="ct"><div><h3>By product</h3><span className="s">expand a product for its SKUs</span></div>
         <div className="tools" style={{ margin: 0 }}><Search value={q} onChange={setQ} placeholder="Search products…" /><Basis value={basis} onChange={setBasis} />
           <button type="button" className="btn ghost" onClick={csv}>↓ CSV</button></div></div>
-      <RTable cols={cols} rows={rows} total={total} defaultSort="revenue" limitRows={8} minW={0}
+      <RTable title="By product" cols={cols} rows={rows} total={total} defaultSort="revenue" limitRows={8} minW={0}
         foot={<>{hasOrders ? 'An order is counted once under every product it contains, so product rows can add up to more orders than the total. ' : ''}Total return = cancel + RTO + CIR · total row weighted by {basis === 'qty' ? 'units' : 'gross revenue'} · <span className="ha">amber</span> near the limit, <span className="hb">red</span> over it (Cancel 3 / 4, RTO 9 / 12, CIR 9 / 12, Exchange 6 / 8, Total 23 / 25 %)</>}
         getSub={r => (data.skuVariants?.[r._id] || []).map(v => ({ ...enrich(v, basis), sku: v.sku }))} />
     </section>
@@ -381,12 +386,12 @@ function Why({ data }) {
 // ── 4. Where to act first ──
 function ActFirst({ data, payment, setPayment }) {
   const [sortBy, setSortBy] = useState('lost')
-  const [all, setAll] = useState(false)
+  const va = useViewAll()
   const opts = (data.paymentTypeTable || []).map(r => r.paymentType).filter(Boolean)
   const base = useMemo(() => actFirstRows({ topProducts: data.topProducts || [], types: data.topProductsTypes || [], bySub: data.reasonsBySubCategory || [] }), [data])
   const rows = useMemo(() => [...base].sort((a, b) => (sortBy === 'pct' ? b.returnPct - a.returnPct : sortBy === 'qty' ? b.returnQtyLost - a.returnQtyLost : b.returnRevLost - a.returnRevLost)), [base, sortBy])
   const allLost = base.reduce((s, r) => s + r.returnRevLost, 0)
-  const shown = all ? rows : rows.slice(0, 6)
+  const shown = rows.slice(0, 6)
   const topLost = shown.reduce((s, r) => s + r.returnRevLost, 0)
   return (
     <section className="card" aria-label="Where to act first">
@@ -394,7 +399,7 @@ function ActFirst({ data, payment, setPayment }) {
         <div className="tools" style={{ margin: 0 }}>
           <MultiPick options={opts} value={payment ? [payment] : []} onChange={v => setPayment(v[0] || '')} allLabel="Payment: all" noun="payment types" multi={false} />
           <Seg label="Rank by" value={sortBy} onChange={setSortBy} options={[['lost', '₹ lost'], ['pct', 'Return %'], ['qty', 'Qty']]} /></div></div>
-      <div className="tw" style={all ? { maxHeight: 420 } : null}>
+      <div className="tw">
         <table className="t"><thead><tr><th className="tl">Product</th><th>₹ lost</th><th>Total return %</th><th>Category avg</th><th>Gap</th><th className="tl">Main type</th><th className="tl">Top reason <Info label="Top reason" text="The most common customer-return (CIR) reason for this product in the range. Cancel and RTO reasons are not in the data, so the reason may not explain the Main type." /></th>
           <th className="tl">6-month trend <Info label="6-month trend" text={NEEDS.trend6} /></th><th className="tl">Owner</th></tr></thead>
           <tbody>
@@ -415,7 +420,13 @@ function ActFirst({ data, payment, setPayment }) {
           </tbody></table>
       </div>
       <div className="ft"><span>Top {shown.length} of {rows.length} · these lose {fmt(topLost)}, {allLost > 0 ? (topLost / allLost * 100).toFixed(0) : 0}% of all returns</span>
-        {rows.length > 6 && <button type="button" className="lk2" onClick={() => setAll(a => !a)}>{all ? 'Show top 6' : `Show all ${rows.length}`}</button>}</div>
+        {rows.length > 6 && <button type="button" className="lk2" onClick={va.show}>{`Show all ${rows.length}`}</button>}</div>
+      {va.open && <ViewAllModal title="Where to act first" sub={`Products losing the most revenue to returns · ranked by ${sortBy === 'lost' ? '₹ lost' : sortBy === 'pct' ? 'return %' : 'qty'}`} noun="products" rows={rows} rowKey={(r, i) => `${r.category}::${r.subCategory}::${i}`}
+        columns={[{ key: 'subCategory', label: 'Product', text: r => `${r.subCategory} (${r.category})` }, { key: 'returnRevLost', label: '₹ lost', num: true, render: r => fmt(r.returnRevLost), text: r => String(Math.round(r.returnRevLost)) },
+          { key: 'returnQtyLost', label: 'Units lost', num: true }, { key: 'returnPct', label: 'Total return %', num: true, render: r => p1(r.returnPct), text: r => String(r.returnPct) }, { key: 'catAvg', label: 'Category avg', num: true, render: r => p1(r.catAvg), text: r => String(r.catAvg) },
+          { key: 'gap', label: 'Gap (pt)', num: true, render: r => (r.gap == null ? '' : `${r.gap > 0 ? '+' : ''}${r.gap.toFixed(1)}`) }, { key: 'main', label: 'Main type' }, { key: 'reason', label: 'Top reason', render: r => (r.reason ? reasonLabel(r.reason) : '—'), text: r => (r.reason ? reasonLabel(r.reason) : '') },
+          { key: 'owner', label: 'Owner', value: r => (r.reason ? r.owner : ''), render: r => (r.reason ? <OwnerTag owner={r.owner} /> : '—') }]}
+        defaultSort={{ key: sortBy === 'pct' ? 'returnPct' : sortBy === 'qty' ? 'returnQtyLost' : 'returnRevLost', dir: -1 }} fileName="return_analysis_where_to_act_first" onClose={va.close} />}
     </section>
   )
 }

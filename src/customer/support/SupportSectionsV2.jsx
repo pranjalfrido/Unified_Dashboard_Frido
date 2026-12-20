@@ -8,6 +8,7 @@ import { chipOf, yAxisOf, axisLabel, CH_COL, CH_ORDER, CH_SHORT, GREENS, BAD, WA
 import { channelNote, SLA_LIST, dmShort } from './supportInsights.js'
 import { niceTicks } from '../../logistics/costV2/costTicks.js'
 import SectionHeading from '../../shell/SectionHeading.jsx'
+import ViewAllModal from '../../shell/ViewAllModal.jsx'
 
 // Customer Support, new desktop layout: Volume, Speed and SLA, Calls, Demand and Pending. Same data, formulas and counting rules as
 // today's page (CustomerSupportPage.jsx); only the layout, colours and the callout lines are new.
@@ -27,7 +28,7 @@ const DRIVERS_SHOWN = 8
 function Drivers({ data, orders7, onNavigate, co }) {
   const [more, setMore] = useState(false)
   const all = useMemo(() => (data.dispo7 || []).filter(r => r.dispo !== '(blank)').map(r => ({ name: trimPunct(r.dispo), cur: Number(r.cur) || 0, prev: Number(r.prev) || 0 })).sort((a, b) => b.cur - a.cur).slice(0, 12), [data])
-  const rows = more ? all : all.slice(0, DRIVERS_SHOWN)
+  const rows = all.slice(0, DRIVERS_SHOWN)   // `more` = the modal is open: the card keeps its height
   const max = Math.max(...all.map(r => r.cur), 1)
   return (
     <Card title="Top volume drivers" sub={`dispositions · last 7 days to ${dmShort(data.end)} vs the 7 before`}>
@@ -48,7 +49,11 @@ function Drivers({ data, orders7, onNavigate, co }) {
           )
         })}
       </div>
-      {all.length > DRIVERS_SHOWN && <div className="xu-more">{more ? '' : `+ ${all.length - DRIVERS_SHOWN} more drivers · `}<button type="button" onClick={() => setMore(a => !a)}>{more ? 'Show top drivers only' : 'Show all'}</button></div>}
+      {all.length > DRIVERS_SHOWN && <div className="xu-more">{`+ ${all.length - DRIVERS_SHOWN} more drivers · `}<button type="button" onClick={() => setMore(true)}>{`Show all ${all.length}`}</button></div>}
+      {more && <ViewAllModal title="Top volume drivers" sub={`Dispositions · last 7 days to ${dmShort(data.end)} vs the 7 before`} noun="drivers" rows={all} rowKey={r => r.name}
+        columns={[{ key: 'name', label: 'Disposition' }, { key: 'cur', label: 'Last 7 days', num: true }, { key: 'prev', label: 'Previous 7 days', num: true },
+          { key: 'chg', label: 'Change', num: true, value: r => r.cur - r.prev }, { key: 'per100', label: 'Per 100 orders', num: true, value: r => (orders7 > 0 ? (r.cur / orders7) * 100 : null), render: r => (orders7 > 0 ? per100(r.cur, orders7) : '—'), text: r => (orders7 > 0 ? String(per100(r.cur, orders7)) : '') }]}
+        defaultSort={{ key: 'cur', dir: -1 }} fileName="support_volume_drivers" onClose={() => setMore(false)} />}
       <span className="xu-note">Last 7 days vs the 7 days before. Rising drivers (red) are where extra volume is coming from.{orders7 > 0 ? ` Per 100 orders = contacts ÷ ${int(orders7)} Shopify D2C orders in the same 7 days.` : ' Per 100 orders shows in the Daily view (orders for the same 7 days).'}</span>
     </Card>
   )
@@ -324,7 +329,7 @@ function PendingTable({ data, kind, note, co }) {
   if (!total) return <Card title={`${kind} tickets`}><div className="xu-mu" style={{ padding: 20 }}>No pending {kind.toLowerCase()} tickets.</div></Card>
   const max = Math.max(...rows.flatMap(r => Object.values(r.v)), 1)
   const over = v => OLD_B.reduce((s, b) => s + (v[b] || 0), 0)
-  const shown = all ? rows : rows.slice(0, 6)
+  const shown = rows.slice(0, 6)   // `all` = the modal is open: the card keeps its height
   const cls = (o, t) => (t && o / t > R.pending.overShare ? 'xu-red' : '')
   const W = ['24%', ...AGE_BUCKETS.map(() => '7%'), '9%', '9%']
   return (
@@ -350,7 +355,11 @@ function PendingTable({ data, kind, note, co }) {
           </tbody>
         </table>
       </div>
-      {rows.length > 6 && <div className="xu-more">{all ? '' : `+ ${rows.length - 6} more groups · `}<button type="button" onClick={() => setAll(a => !a)}>{all ? 'Show top groups only' : 'Show all'}</button></div>}
+      {rows.length > 6 && <div className="xu-more">{`+ ${rows.length - 6} more groups · `}<button type="button" onClick={() => setAll(true)}>{`Show all ${rows.length}`}</button></div>}
+      {all && <ViewAllModal title={`${kind} tickets by resolver group`} sub={`${int(total)} pending`} noun="groups" rows={rows} rowKey={r => r.grp}
+        columns={[{ key: 'grp', label: 'Resolver group' }, ...AGE_BUCKETS.map(([k]) => ({ key: `a${k}`, label: `${AGE_SHORT[k]}`, num: true, value: r => r.v[k] || 0, render: r => (r.v[k] ? int(r.v[k]) : '—'), text: r => String(r.v[k] || 0) })),
+          { key: 'over', label: 'Over 8d', num: true, value: r => over(r.v), render: r => <span className={cls(over(r.v), r.total)}>{int(over(r.v))}</span>, text: r => String(over(r.v)) }, { key: 'total', label: 'Total', num: true }]}
+        defaultSort={{ key: 'total', dir: -1 }} fileName={`support_pending_${kind.toLowerCase()}`} onClose={() => setAll(false)} />}
       <span className="xu-note">{note} “Over 8d” = the 9–10, 11–15 and 15+ day columns; red when it is more than {Math.round(R.pending.overShare * 100)}% of the row.</span>
     </Card>
   )

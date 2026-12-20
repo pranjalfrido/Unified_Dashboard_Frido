@@ -3,6 +3,7 @@ import { Chart } from '../../overview/desktop/SalesTrend.jsx'
 import Info from '../../overview/desktop/InfoTip.jsx'
 import { RATE_KEYS, returnsModel, reasonGroups } from './channelView.js'
 import { Delta } from './ui.jsx'
+import ViewAllModal from '../../shell/ViewAllModal.jsx'
 
 const CSS = `
 .rc .rt{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin-top:6px}
@@ -61,10 +62,11 @@ export default function ReturnsCard({ data, id, ret, prevRet, reasons = [], onOp
         <h4>Why customers return{d2cSub ? <span style={{ fontWeight: 500, color: '#76807b', fontSize: 11.5 }}> · all of D2C (not split by sub-channel yet)</span> : null}</h4>
         {why.length === 0 ? <div className="empty">No return reasons were recorded for this channel in this range.</div> : (
           <>
-            {(showAll ? why : why.slice(0, 6)).map(w => (
+            {why.slice(0, 6).map(w => (
               <div className="wr" key={w.name}><span title={w.name} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.name}</span><div className="bar"><i style={{ width: `${Math.max(2, w.share)}%` }} /></div><span className="n">{w.orders.toLocaleString('en-IN')}</span><span className="n">{w.share.toFixed(0)}%</span></div>
             ))}
-            {why.length > 6 && <button type="button" className="lk2" onClick={() => setShowAll(s => !s)}>{showAll ? 'Show fewer' : `Show all ${why.length} reasons`}</button>}
+            {why.length > 6 && <button type="button" className="lk2" onClick={() => setShowAll(true)}>{`Show all ${why.length} reasons`}</button>}
+            {showAll && <ViewAllModal title="Why customers return" sub={`${why.length} reasons`} noun="reasons" rows={why} rowKey={w => w.name} columns={[{ key: 'name', label: 'Reason' }, { key: 'orders', label: 'Orders', num: true }, { key: 'share', label: 'Share', num: true, render: w => `${w.share.toFixed(1)}%`, text: w => w.share.toFixed(1) + '%' }]} defaultSort={{ key: 'orders', dir: -1 }} fileName="return_reasons" onClose={() => setShowAll(false)} />}
           </>
         )}
       </div></div>

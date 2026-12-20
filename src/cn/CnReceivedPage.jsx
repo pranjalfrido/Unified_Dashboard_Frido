@@ -6,6 +6,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { isDesktopNL } from "../shell/seriesPalette.js";
 import { CardError } from "../shell/Skeleton.jsx";
+import ViewAllModal from "../shell/ViewAllModal.jsx";
 import * as XLSX from "xlsx";
 import { ComposedChart, BarChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from "recharts";
 import { ChevronRight, Info } from "lucide-react";
@@ -316,7 +317,8 @@ function TopPartners({ view }) {
   const [showZero, setShowZero] = useState(false);
   const withCn = view.partners.filter((p) => p.total.received > 0).map((p) => ({ ...p, received: p.total.received }));
   const zero = view.partners.filter((p) => p.total.received === 0);
-  const data = all ? withCn : withCn.slice(0, 5);
+  const dnl = isDesktopNL();   // new desktop layout: "Show all" opens the shared modal and the card keeps its height; phone / tablet / old layout expand as before
+  const data = all && !dnl ? withCn : withCn.slice(0, 5);
   const present = FORMATS.filter((f) => withCn.some((p) => p.category === f.key));
   return (
     <Card title="Top partners" note="by received CN"
@@ -336,7 +338,10 @@ function TopPartners({ view }) {
         </ResponsiveContainer>
       )}
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 8 }}>
-        {withCn.length > 5 && <button onClick={() => setAll((v) => !v)} style={textBtn}>{all ? "Show top 5" : `Show all partners (${withCn.length})`}</button>}
+        {withCn.length > 5 && <button onClick={() => setAll((v) => (dnl ? true : !v))} style={textBtn}>{all && !dnl ? "Show top 5" : `Show all partners (${withCn.length})`}</button>}
+        {dnl && all && <ViewAllModal title="Top partners" sub="By received CN" noun="partners" rows={withCn} rowKey={(p) => `${p.category}|${p.partner}`}
+          columns={[{ key: "partner", label: "Partner" }, { key: "category", label: "Format" }, { key: "received", label: "Received CN", num: true, render: (p) => formatInr(p.received), text: (p) => String(Math.round(p.received)) }]}
+          defaultSort={{ key: "received", dir: -1 }} fileName="cn_received_top_partners" onClose={() => setAll(false)} />}
         {zero.length > 0 && (
           <button onClick={() => setShowZero((v) => !v)} style={textBtn}>
             {`${showZero ? "Hide" : "Show"} ${zero.length} partner${zero.length === 1 ? "" : "s"} with no CN`}
@@ -362,10 +367,11 @@ function TopPartners({ view }) {
 function MonthTable({ view }) {
   const [all, setAll] = useState(false);
   const rows = [...view.months].reverse().filter((m) => hasActivity(m.total)); // newest first
-  const shown = all ? rows : rows.slice(0, 6);
+  const dnl = isDesktopNL();
+  const shown = all && !dnl ? rows : rows.slice(0, 6);
   return (
     <Card title="Month by format" note="invoice month" style={{ height: "auto", marginTop: 14 }}>
-      <div style={{ overflow: "auto", maxHeight: all ? 520 : undefined }}>
+      <div style={{ overflow: "auto", maxHeight: all && !dnl ? 520 : undefined }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr>
             <Th>Month</Th>
@@ -386,8 +392,12 @@ function MonthTable({ view }) {
         </table>
       </div>
       {rows.length > 6 && (
-        <button onClick={() => setAll((v) => !v)} style={{ ...textBtn, marginTop: 10 }}>{all ? "Show the latest 6 months" : "Show all months"}</button>
+        <button onClick={() => setAll((v) => (dnl ? true : !v))} style={{ ...textBtn, marginTop: 10 }}>{all && !dnl ? "Show the latest 6 months" : `Show all ${rows.length} months`}</button>
       )}
+      {dnl && all && <ViewAllModal title="Month by format" sub="Invoice month" noun="months" rows={rows} rowKey={(m) => m.month}
+        columns={[{ key: "month", label: "Month", render: (m) => monthName(m.month) }, ...FORMATS.map((f) => ({ key: f.id, label: f.key === "B2C" ? "B2C" : f.label, num: true, value: (m) => (m.byCat[f.key].n ? m.byCat[f.key].received : null), render: (m) => formatInr(m.byCat[f.key].received), text: (m) => String(Math.round(m.byCat[f.key].received || 0)) })),
+          { key: "rec", label: "Total received", num: true, value: (m) => m.total.received, render: (m) => formatInr(m.total.received) }, { key: "inv", label: "Invoice value", num: true, value: (m) => m.total.invoice, render: (m) => formatInr(m.total.invoice) }, { key: "pct", label: "% of invoice", num: true, value: (m) => shareOf(m.total), render: (m) => formatPct(shareOf(m.total)) }]}
+        defaultSort={{ key: "month", dir: -1 }} fileName="cn_received_month_by_format" onClose={() => setAll(false)} />}
     </Card>
   );
 }

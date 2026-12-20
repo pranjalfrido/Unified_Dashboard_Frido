@@ -9,6 +9,7 @@ import { Seg as SharedSeg } from '../shell/Seg.jsx'
 import { FilterPills } from '../shell/FilterPills.jsx'
 import FilterDrawer from '../shell/FilterDrawer.jsx'
 import { ChipSlotCtx } from '../shell/filterKit.js'
+import ViewAllModal from '../shell/ViewAllModal.jsx'
 import {
   loadAlloc, loadPinShard, int, pct, pct0, days, short, rs, rsSigned, signedInt, rupee1, dayMonYear, dowDayMon, dataTimeText, monYear, monShort,
   nameOf, accountLabel, shortName, courierOf, zoneText, BANDS, bandOfRule, downloadCSV, download, copyText, daysBetween,
@@ -564,11 +565,16 @@ function Pincodes({ ps, rf, meta, F, open, setOpen, warehouses }) {
       tip="Pincodes where most parcels left from a far warehouse. We compare them with parcels to the same pincodes that left from the nearest warehouse. The difference is what far shipping costs us."
       ctl={<Pop id="fexp" open={open} setOpen={setOpen} icon="down" label="Export" title="Export"><a role="button" tabIndex={0} onClick={() => { setOpen(null); downloadCSV('far_warehouse_sets.csv', (ps.far_sets || []).map(f => ({ ...f, pins: (f.pins || []).join(',') }))) }}>↓ Pincode lists (CSV)</a></Pop>}
       more="This is a stock problem, not a courier problem · same rule as Inventory › Sales & allocation (Pune + Mumbai one cluster)"
-      moreRight={far.length > 8 ? <button type="button" className="ca-lk" onClick={() => setAllFar(v => !v)}>{allFar ? 'Show the top 8' : `Show all ${far.length} groups`}</button> : null}>
+      moreRight={far.length > 8 ? <button type="button" className="ca-lk" onClick={() => setAllFar(true)}>{`Show all ${far.length} groups`}</button> : null}>
       <Table cols={[{ h: 'Pincodes', w: '38%' }, { h: 'Far parcels a month', w: '12%', r: 1 }, { h: 'Extra returns a year', w: '12%', r: 1, title: 'Returns above what the nearest warehouse gets on the same pincodes' }, { h: 'Extra days for customers a year', w: '14%', r: 1 }, { h: 'What to do', w: '24%' }]}>
-        {(allFar ? far : far.slice(0, 8)).map((f, i) => <tr key={i}><td>{int(f.pincodes)} pincode{f.pincodes === 1 ? '' : 's'} near <b>{f.nearest}</b>, shipped from <b>{f.from}</b><span className="iv-sub">{f.pay} · problem: {f.problem === 'RTO' ? 'more returns' : 'slower delivery'}</span></td><td className="r">{int(f.far_shipments_per_month_SepNov)}</td><td className="r"><b>{int(f.excess_rto_vs_near_12m)}</b></td><td className="r">{int(f.extra_days_vs_near_12m)}</td><td><span className="m">Keep stock at {f.nearest.replace(/ \(.*\)/, '')} for these pincodes</span></td></tr>)}
+        {far.slice(0, 8).map((f, i) => <tr key={i}><td>{int(f.pincodes)} pincode{f.pincodes === 1 ? '' : 's'} near <b>{f.nearest}</b>, shipped from <b>{f.from}</b><span className="iv-sub">{f.pay} · problem: {f.problem === 'RTO' ? 'more returns' : 'slower delivery'}</span></td><td className="r">{int(f.far_shipments_per_month_SepNov)}</td><td className="r"><b>{int(f.excess_rto_vs_near_12m)}</b></td><td className="r">{int(f.extra_days_vs_near_12m)}</td><td><span className="m">Keep stock at {f.nearest.replace(/ \(.*\)/, '')} for these pincodes</span></td></tr>)}
         {!far.length && <tr><td colSpan={5}><span className="m">Nothing matches the filters.</span></td></tr>}
       </Table>
+      {allFar && <ViewAllModal title="Shipped from the wrong warehouse" sub="Same pincodes, far warehouse vs nearest · 12 months" noun="groups" rows={far} rowKey={(f, i) => i}
+        columns={[{ key: 'what', label: 'Pincodes', value: f => `${f.pincodes} near ${f.nearest}, from ${f.from} (${f.pay}, ${f.problem === 'RTO' ? 'more returns' : 'slower delivery'})`, render: f => <span>{int(f.pincodes)} pincode{f.pincodes === 1 ? '' : 's'} near <b>{f.nearest}</b>, shipped from <b>{f.from}</b><span className="iv-sub">{f.pay} · problem: {f.problem === 'RTO' ? 'more returns' : 'slower delivery'}</span></span> },
+          { key: 'far_shipments_per_month_SepNov', label: 'Far parcels a month', num: true }, { key: 'excess_rto_vs_near_12m', label: 'Extra returns a year', num: true }, { key: 'extra_days_vs_near_12m', label: 'Extra days for customers a year', num: true },
+          { key: 'todo', label: 'What to do', value: f => `Keep stock at ${f.nearest.replace(/ \(.*\)/, '')} for these pincodes` }]}
+        defaultSort={{ key: 'excess_rto_vs_near_12m', dir: -1 }} fileName="courier_allocation_far_warehouse" onClose={() => setAllFar(false)} />}
     </Card>
     <Card title="Pincodes that do better with another courier" sub={`${(ps.courier_sets || []).length} groups that held all year · same warehouse, so the courier is the difference`}
       ctl={<Pop id="sexp" open={open} setOpen={setOpen} icon="down" label="Export" title="Export"><a role="button" tabIndex={0} onClick={() => { setOpen(null); downloadCSV('pincode_sets_recommended.csv', [...(ps.courier_sets || []), ...(ps.courier_sets_pilot || [])].map(s => ({ ...s, pincodes: (s.pincodes || []).join(','), rule: s.rule?.id || '', conflict: s.conflict?.why || '' }))) }}>↓ Pincode lists (CSV)</a></Pop>}
