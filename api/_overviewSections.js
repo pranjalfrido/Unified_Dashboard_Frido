@@ -37,8 +37,20 @@ export function overviewSections({ admin = false, tabs = [] } = {}) {
   }
 }
 
-// Ad-spend fields of the sales payload (/api/bq, sales-data*.json). Not `cred`: that one also carries CRED's sales.
+// Ad-spend fields of the sales payload (/api/bq, sales-data*.json). `cred` is kept (CRED sales) but loses CRED_AD_FIELDS, below.
 export const ADS_PAYLOAD_FIELDS = ['ads', 'pnlAdSpendMap', 'pnlRawAdSpend']
+// CRED's manager-entered ad spend inside the cred block: the total, the per-product map, and the per-row spend in dailyByCategory.
+// The rest of cred (revenue, orders, units, categories) stays.
+export const CRED_AD_FIELDS = ['additionalSpend', 'additionalSpendByProduct']
+
+const credHasAds = c => !!c && typeof c === 'object' && (CRED_AD_FIELDS.some(f => f in c) || (Array.isArray(c.dailyByCategory) && c.dailyByCategory.some(r => r && 'spend' in r)))
+export function stripCredAds(cred) {
+  if (!credHasAds(cred)) return cred
+  const out = { ...cred }
+  for (const f of CRED_AD_FIELDS) delete out[f]
+  if (Array.isArray(out.dailyByCategory)) out.dailyByCategory = out.dailyByCategory.map(r => { if (!r || !('spend' in r)) return r; const rest = { ...r }; delete rest.spend; return rest })
+  return out
+}
 
 // May this person receive the ad-spend part of the sales payload? Their Ads or P&L pages need it; so does overview:ads.
 export function mayReadAdsData({ admin = false, tabs = [] } = {}) {
@@ -50,9 +62,10 @@ export function mayReadAdsData({ admin = false, tabs = [] } = {}) {
 // A copy of a /api/bq answer without the ad-spend fields (the original is a shared cache entry: never changed in place).
 export function stripAdsPayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return payload
-  if (!ADS_PAYLOAD_FIELDS.some(f => f in payload)) return payload
+  if (!ADS_PAYLOAD_FIELDS.some(f => f in payload) && !credHasAds(payload.cred)) return payload
   const out = { ...payload }
   for (const f of ADS_PAYLOAD_FIELDS) delete out[f]
+  if ('cred' in out) out.cred = stripCredAds(out.cred)
   out.adsWithheld = true
   return out
 }

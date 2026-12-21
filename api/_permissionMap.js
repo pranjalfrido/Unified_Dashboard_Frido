@@ -33,6 +33,7 @@ export const API_RULES = [
   ['cat-daily',         [ SALES, PNL, ADS ], 'Category / SKU daily expand in Sales, P&L, Ads tables'],
   ['customer',          [ OV_CUST, 'customer' ], 'Overview customers section (overview:customers), Customer Intelligence'],
   ['customer-support',  [ 'customer:support' ], 'Customer Support'],
+  ['agent-activity',    [ 'customer:agent-activity' ], 'Customer > Agent Activity (CS KRA scores). Was missing from this map, so enforce would have shut it for everyone but admins'],
   ['return-analysis',   [ 'overview', SALES ], 'Overview, Sales > return analysis'],
   ['email-controls',    [ 'admin' ], 'Scheduler pause / resume (also checks admin itself)'],
   ['permission-denials',[ 'admin' ], 'Would-be denial log (also checks admin itself)'],

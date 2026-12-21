@@ -44,7 +44,8 @@
     "src/pnl/d2cNetPnl.js",
     "src/adsNetRevenue.js",
     "src/shell/partialDay.js",
-    "scripts/inv-d2c365.mjs"
+    "scripts/inv-d2c365.mjs",
+    "src/salesCutFile.js"
   ],
   "blocked": [
     ".env",

@@ -88,3 +88,28 @@ describe('server: ad spend leaves /api/bq only for people who may read it', () =
   it('admin: full response', async () => { const r = await run(fakeDb(true, [])); expect(r.ads).toBeDefined() })
   it('unidentifiable caller: fails closed', async () => { const r = await run(fakeDb(false, ['overview', 'overview:ads'], false)); expect(r.ads).toBeUndefined() })
 })
+
+describe('CRED ad spend inside the cred block', () => {
+  const cred = { totals: { rev: 5, orders: 2 }, additionalSpend: 9000, additionalSpendByProduct: { Pillow: { '2026-12-01': 10 } }, dailyByCategory: [{ date: '2026-12-01', category: 'Pillows', rev: 5, spend: 3 }], byCategory: [{ category: 'Pillows', rev: 5 }] }
+  const full = { totalRev: 10, cred, ads: { totals: [] } }
+  it('stripped copy has no CRED ad fields and keeps CRED sales', () => {
+    const out = stripAdsPayload(full)
+    expect('additionalSpend' in out.cred).toBe(false)
+    expect('additionalSpendByProduct' in out.cred).toBe(false)
+    expect(out.cred.dailyByCategory[0]).toEqual({ date: '2026-12-01', category: 'Pillows', rev: 5 })
+    expect(out.cred.totals).toEqual({ rev: 5, orders: 2 })
+    expect(out.cred.byCategory).toEqual(cred.byCategory)
+    expect(JSON.stringify(out).includes('additionalSpend')).toBe(false)
+  })
+  it('a cred-only phase answer is stripped too, and the original is untouched', () => {
+    const out = stripAdsPayload({ cred })
+    expect('additionalSpend' in out.cred).toBe(false)
+    expect(cred.additionalSpend).toBe(9000); expect(cred.dailyByCategory[0].spend).toBe(3)
+  })
+  it('people with ad rights get the full cred block (same object, nothing removed)', async () => {
+    const db = { auth: { getUser: async () => ({ data: { user: { id: 'u' } }, error: null }) }, from: t => ({ select: () => (t === 'user_profiles' ? { eq: () => ({ maybeSingle: async () => ({ data: { is_admin: false, is_active: true } }) }) } : { eq: async () => ({ data: [{ tab: 'overview' }, { tab: 'overview:ads' }] }) }) }) }
+    let sent = null; const res = { json: b => { sent = b; return res } }
+    await gateAdsPayload({ headers: { authorization: 'Bearer x' } }, res, db); res.json(full)
+    expect(sent.cred.additionalSpend).toBe(9000); expect(sent.cred.dailyByCategory[0].spend).toBe(3)
+  })
+})

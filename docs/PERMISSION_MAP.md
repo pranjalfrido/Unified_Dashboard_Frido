@@ -27,6 +27,7 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 | `/api/cat-daily` | `sales*`, `pnl-channel`, `ads*` | Category / SKU daily expand in Sales, P&L, Ads tables |
 | `/api/customer` | `overview:customers`, `customer` | Overview customers section (overview:customers), Customer Intelligence |
 | `/api/customer-support` | `customer:support` | Customer Support |
+| `/api/agent-activity` | `customer:agent-activity` | Customer > Agent Activity (CS KRA scores). Was missing from this map, so enforce would have shut it for everyone but admins |
 | `/api/return-analysis` | `overview`, `sales*` | Overview, Sales > return analysis |
 | `/api/email-controls` | `admin` | Scheduler pause / resume (also checks admin itself) |
 | `/api/permission-denials` | `admin` | Would-be denial log (also checks admin itself) |

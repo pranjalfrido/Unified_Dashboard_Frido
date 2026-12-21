@@ -73,3 +73,19 @@ describe('file permission rules match the file chosen', () => {
     }
   })
 })
+
+describe('ad-free sales cut: CRED block', () => {
+  const sample = { totalRev: 1, ads: {}, cred: { totals: { rev: 1 }, additionalSpend: 5, additionalSpendByProduct: {}, dailyByCategory: [{ date: 'd', rev: 1, spend: 2 }] } }
+  it('has no CRED ad spend, keeps CRED sales', () => {
+    const out = salesCutNoAds(sample)
+    expect(out.cred.totals.rev).toBe(1)
+    expect(JSON.stringify(out).includes('additionalSpend')).toBe(false)
+    expect(out.cred.dailyByCategory[0]).toEqual({ date: 'd', rev: 1 })
+  })
+  it('real cut file: no additionalSpend / cred spend after stripping', () => {
+    if (!existsSync(cutFile)) return
+    const out = salesCutNoAds(JSON.parse(readFileSync(cutFile, 'utf8')))
+    expect(JSON.stringify(out.cred).includes('additionalSpend')).toBe(false)
+    expect((out.cred.dailyByCategory || []).some(r => 'spend' in r)).toBe(false)
+  })
+})
