@@ -5,6 +5,9 @@
 //   3. two tool calls in one turn run at the same time (2 × 1.5 s tools ≈ 1.5 s, not 3 s)
 //   4. soft limit passed → the next model call has tool_choice none and the time-limit note
 //   5. hard limit passed while the model is still writing → 200 with a "Partial answer", never empty
+//   6. streamed reply: the mock answers streamed calls with SSE; "Writing the answer" starts as soon as the model writes
+//      answer text (before "Checking the numbers"), a one-line text before a tool call does not count, and a streamed call
+//      that runs past the hard limit is aborted (partial answer at the limit)
 // Usage: node scripts/smoke-stream-budget.mjs
 import http from 'http';
 import { spawn } from 'child_process';
@@ -25,7 +28,7 @@ const mock = http.createServer((req, res) => {
     const last = body.messages?.at(-1);
     const sawTool = Array.isArray(last?.content) && last.content.some(b => b.type === 'tool_result');
     const timeNote = Array.isArray(last?.content) && last.content.some(b => b.type === 'text' && /Time limit/.test(b.text || ''));
-    calls.push({ q: first.slice(0, 400), tool_choice: body.tool_choice?.type, sawTool, timeNote });
+    calls.push({ q: first.slice(0, 400), tool_choice: body.tool_choice?.type, sawTool, timeNote, stream: !!body.stream });
     const usage = { input_tokens: 12, output_tokens: 30, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 };
     const delay = /SLOWWRITE/.test(first) && sawTool ? 9000 : /SLOW/.test(first) && !sawTool ? 1500 : 50;
     await sleep(delay);
@@ -37,7 +40,27 @@ const mock = http.createServer((req, res) => {
     } else {
       msg = { id: 'm2', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'MOCK ANSWER' }] };
     }
-    if (!res.destroyed) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(msg)); }
+    if (/LONGWRITE/.test(first) && msg.stop_reason === 'end_turn') msg.content[0].text = `MOCK ANSWER ${'and the words keep coming '.repeat(12)}`;
+    if (/PREAMBLE/.test(first) && msg.stop_reason === 'tool_use') msg.content.unshift({ type: 'text', text: 'Let me check.' });
+    if (res.destroyed) return;
+    if (!body.stream) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(msg)); return; }
+    // the SDK's messages.stream(): server-sent events, text in small pieces
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    const ev = (type, data) => { if (!res.destroyed) res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`); };
+    ev('message_start', { message: { ...msg, content: [], stop_reason: null, usage: { ...usage, output_tokens: 1 } } });
+    for (const [i, b] of msg.content.entries()) {
+      if (b.type === 'text') {
+        ev('content_block_start', { index: i, content_block: { type: 'text', text: '' } });
+        for (const piece of b.text.match(/.{1,20}/gs)) { ev('content_block_delta', { index: i, delta: { type: 'text_delta', text: piece } }); await sleep(/LONGWRITE/.test(first) ? 60 : 5); }
+      } else {
+        ev('content_block_start', { index: i, content_block: { type: 'tool_use', id: b.id, name: b.name, input: {} } });
+        ev('content_block_delta', { index: i, delta: { type: 'input_json_delta', partial_json: JSON.stringify(b.input) } });
+      }
+      ev('content_block_stop', { index: i });
+    }
+    ev('message_delta', { delta: { stop_reason: msg.stop_reason, stop_sequence: null }, usage: { output_tokens: usage.output_tokens } });
+    ev('message_stop', {});
+    res.end();
   });
 });
 await new Promise(r => mock.listen(0, '127.0.0.1', r));
@@ -93,6 +116,35 @@ const Q = 'What is the category wise gross revenue this month?';
   check('hard limit: 200 with a partial answer, never empty', r2.status === 200 && /^\*\*Partial answer\*\* — the 6 s time limit/.test(r2.body?.text || ''), r2.text.slice(0, 300));
   check('hard limit: returned at the limit, not after the slow call', r2.ms < 8500, String(r2.ms));
   check('hard limit: counted in timing', r2.body?.timing?.partial === true, JSON.stringify(r2.body?.timing || {}).slice(0, 200));
+  await s.stop();
+}
+{
+  const s = await runServer({ NAVAI_STREAM: '1', NAVAI_TIMING: '1' });
+  calls.length = 0;
+  const r = await s.ask(`LONGWRITE ${Q}`, { stream: true, debugTiming: true });
+  const ev = r.events || [];
+  const at = (text, state) => ev.findIndex(e => e.type === 'status' && e.text === text && e.state === state);
+  const w = at('Writing the answer', 'start'), rr = at('Reading the results', 'done'), ck = at('Checking the numbers', 'start');
+  check('stream: "Writing the answer" starts while the model writes', w > 0, JSON.stringify(ev.filter(e => e.type === 'status')));
+  check('stream: "Reading the results" closes first, "Checking the numbers" comes after', rr >= 0 && rr < w && w < ck, `${rr} ${w} ${ck}`);
+  check('stream: "Writing the answer" also finishes', at('Writing the answer', 'done') > w && at('Writing the answer', 'done') < ck);
+  check('stream: the answer is still one event, last, whole', ev.filter(e => e.type === 'answer').length === 1 && /^MOCK ANSWER and the words keep coming/.test(ev.at(-1).text || ''), JSON.stringify(ev.at(-1)).slice(0, 200));
+  check('stream: the loop calls were streamed (SDK stream)', calls.length >= 2 && calls.every(c => c.stream), JSON.stringify(calls.map(c => c.stream)));
+  const tm = ev.at(-1)?.timing?.models || [];
+  check('stream: streamed calls still in chat_timing (tokens, stop)', tm.length >= 2 && tm.every(m => m.streamed && m.out === 30 && m.stop) && (ev.at(-1)?.timing?.counters?.status_writing || 0) === 1, JSON.stringify(tm));
+  const r2 = await s.ask(`PREAMBLE ${Q}`, { stream: true });
+  const st2 = (r2.events || []).filter(e => e.type === 'status');
+  check('stream: a short text before a tool call is not "Writing the answer"', st2.findIndex(e => e.text === 'Writing the answer') === -1 || st2.findIndex(e => e.text === 'Writing the answer') > st2.findIndex(e => e.text === 'Reading the metric definitions'), JSON.stringify(st2.map(e => `${e.text}:${e.state}`)));
+  check('stream: PREAMBLE answer arrives', (r2.events || []).at(-1)?.type === 'answer');
+  const r3 = await s.ask(Q);
+  check('no stream flag → plain JSON (create, not stream)', /application\/json/.test(r3.type) && /MOCK ANSWER/.test(r3.body?.text || '') && calls.slice(-2).every(c => !c.stream), JSON.stringify(calls.slice(-2)));
+  await s.stop();
+}
+{
+  const s = await runServer({ NAVAI_STREAM: '1', NAVAI_BUDGET_SOFT_S: '1', NAVAI_BUDGET_HARD_S: '6' });
+  const r = await s.ask(`SLOWWRITE ${Q}`, { stream: true });
+  const last = (r.events || []).at(-1);
+  check('stream: hard limit while a streamed call runs → partial answer at the limit', last?.type === 'answer' && /^\*\*Partial answer\*\*/.test(last.text || '') && r.ms < 8500, `${r.ms} ${JSON.stringify(last).slice(0, 200)}`);
   await s.stop();
 }
 mock.close();

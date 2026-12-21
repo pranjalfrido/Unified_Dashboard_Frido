@@ -231,6 +231,8 @@ const EXPECT = {
   // Phase 2 canary 00116 fixes (category totals)
   197: "last_month 2026-11-01..2026-11-30",
   198: "mtd 2026-12-01..2026-12-14",
+  199: "compare 2026-12-07..2026-12-13 vs 2026-11-30..2026-12-06",
+  200: "last_week 2026-12-07..2026-12-13",   // "drop" is not a compare word here; planCompare still runs last week vs the week before
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

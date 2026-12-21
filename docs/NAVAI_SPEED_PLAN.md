@@ -463,3 +463,12 @@ Phase 2 went live as 00119-lep with `NAVAI_STREAM=1`. Suraj's phone test "why di
 2. **Weekend vs weekday** ("flat weekend the prior week (Mon 7 Dec …)"). `period_compare` prints a weekends table (Sat + Sun of each period) and a weekend sentence; `weekendFix` replaces a weekend sentence that cites a Monday–Friday day with it. Sentences about weekdays are left alone.
 3. **Stream facts in the log:** `chat_timing` now has `stream`, `status_lines` and `first_byte_ms` = when the first status line went out (it used to equal `total_ms`). The proxy and the browser are not logged by the connector.
 Tests: `scripts/test-canary7-fixes.mjs` (62 checks); `test-period-compare` size cap 9,000 → 11,000 chars (the two new blocks add about 1,500).
+
+### Live 00121-lar: "Writing the answer" (21 Dec 2026)
+Stream check on 00121: first status at 0.2 s, but "Understanding the question" stayed up for 16 s while the model wrote. Streamed
+requests now make the tool-loop model call with the SDK's `messages.stream` (`lib/progress.js` `modelCall`); after 80 characters of
+answer text, with no tool call yet in that reply, the step switches to "Writing the answer" (counter `status_writing`). A short
+"Let me check…" before a tool call does not switch it. The text is still sent once, after the checks. Non-streamed requests keep
+`messages.create`. A call that passes the 90 s limit is now aborted (it used to be left running). chat_timing keeps streamed calls
+(`streamed: true` on the model record). Test: `scripts/smoke-stream-budget.mjs` (mock answers streamed calls with SSE).
+Token-by-token answer text: not built; see the plan in the 21 Dec report (about half of the agent answers had numbers changed by the checks).

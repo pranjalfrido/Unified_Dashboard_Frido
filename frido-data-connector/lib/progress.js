@@ -12,6 +12,7 @@
 //
 //   startReply(res, { stream })  → { stream, status(text, id?) → done(), send(httpStatus, obj), closed }
 //   toolLabel(name, input)       a plain label for a tool call ("Computing the P&L for D2C, Nov 2026").
+//   modelCall(client, params, {stream, onWriting})  a loop model call; streamed replies say "Writing the answer" when it starts.
 // Pure apart from the res it writes to; unit-tested in scripts/test-progress.mjs with a fake res.
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -66,6 +67,27 @@ export function startReply(res, { stream = false, heartbeatMs = 10000, t0 = Date
       res.end(JSON.stringify(obj));
     },
   };
+}
+
+// One tool-loop model call. A plain (non-streamed) reply: messages.create, exactly as before. A streamed reply: the SDK's
+// messages.stream, only to see WHEN the model starts writing answer text, so the status can switch from "Understanding the
+// question" / "Reading the results" to "Writing the answer" (live 00121, 21 Dec 2026: 16 s of "Understanding the question"
+// while the model wrote). onWriting fires once, after minChars of text and before any tool call in that reply (a one-line
+// "Let me check…" before a tool call does not count). The text itself is still sent once, checked, at the end.
+//   → { promise (the final Message, same shape as create's), abort() (stops a call that ran out of time) }
+export function modelCall(client, params, { stream = false, onWriting, minChars = 80 } = {}) {
+  if (!stream || !onWriting || typeof client?.messages?.stream !== 'function') return { promise: client.messages.create(params), abort() {} };
+  const s = client.messages.stream(params);
+  let chars = 0, toolSeen = false, fired = false;
+  s.on('streamEvent', ev => {
+    if (fired || toolSeen) return;
+    if (ev?.type === 'content_block_start' && ev.content_block?.type === 'tool_use') { toolSeen = true; return; }
+    if (ev?.type === 'content_block_delta' && ev.delta?.type === 'text_delta') {
+      chars += String(ev.delta.text || '').length;
+      if (chars >= minChars) { fired = true; try { onWriting(); } catch { /* a status line never breaks the call */ } }
+    }
+  });
+  return { promise: s.finalMessage(), abort: () => { try { s.abort(); } catch { /* already finished */ } } };
 }
 
 const ENDPOINT_PAGE = { bq: 'Sales', logistics: 'Logistics', returns: 'Returns', customer: 'Customer', inventory: 'Inventory', 'sales-allocation': 'Sales allocation', inward: 'Inward', ads: 'Ads' };

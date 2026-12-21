@@ -32,7 +32,7 @@ import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowled
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
 import { knownNumbers, unverified, underivable, connectorTotals, replaceTables, tsvToMarkdown, claimWholes, fixTableCells } from './lib/numberCheck.js';
 import { completeDayCompare, compareNote, syncFix } from './lib/syncDay.js';
-import { startReply, streamWanted, toolLabel } from './lib/progress.js';
+import { startReply, streamWanted, toolLabel, modelCall } from './lib/progress.js';
 import { budgetFrom, withDeadline, TIMED_OUT, partialAnswer } from './lib/budget.js';
 import { fixFormats, finishAnswer, quantityBackstop, QUANTITY_Q, CHANGE_Q, pnlFacts } from './lib/answerFix.js';
 import { sqlGuard } from './lib/sqlGuard.js';
@@ -903,9 +903,13 @@ ${last.content}`;
         };
         if (wantOpus) reqParams.thinking = { type: 'adaptive' };
         const doneModel = iterations === 1 ? doneUnderstanding : out.status(forceFinal ? 'Writing the answer' : 'Reading the results');
-        const response = await withDeadline(anthropic.messages.create(reqParams), B.left() - 1500);
+        // streamed replies: "Writing the answer" as soon as the model starts writing answer text (lib/progress.js modelCall)
+        let doneWritingStep = () => {};
+        const call = modelCall(anthropic, reqParams, { stream: out.stream && !forceFinal, onWriting: () => { doneModel(); doneWritingStep = out.status('Writing the answer'); T.count('status_writing'); } });
+        const response = await withDeadline(call.promise, B.left() - 1500);
         doneModel();
-        if (response === TIMED_OUT) { hardStop = true; T.count('budget_hard'); break; }
+        doneWritingStep();
+        if (response === TIMED_OUT) { call.abort(); hardStop = true; T.count('budget_hard'); break; }
 
         addUse(model, response.usage);
 

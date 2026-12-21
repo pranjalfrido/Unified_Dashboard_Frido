@@ -40,6 +40,19 @@ export function startTiming(now = Date.now()) {
       const create = client.messages.create.bind(client.messages);
       const messages = new Proxy(client.messages, {
         get(target, prop) {
+          // streamed loop calls (lib/progress.js modelCall): the same record, written when the final message arrives
+          if (prop === 'stream') {
+            return params => {
+              const s = Date.now();
+              const label = nextLabel;
+              const st = target.stream(params);
+              st.finalMessage().then(r => {
+                const u = r?.usage || {};
+                rec.models.push({ label, model: params?.model, ms: Date.now() - s, in: u.input_tokens || 0, cache_read: u.cache_read_input_tokens || 0, cache_write: u.cache_creation_input_tokens || 0, out: u.output_tokens || 0, stop: r?.stop_reason || null, streamed: true });
+              }, e => { rec.models.push({ label, model: params?.model, ms: Date.now() - s, error: String(e?.status || e?.message || e).slice(0, 60), streamed: true }); });
+              return st;
+            };
+          }
           if (prop !== 'create') return Reflect.get(target, prop);
           return async params => {
             const s = Date.now();
