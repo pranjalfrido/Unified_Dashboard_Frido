@@ -44,6 +44,14 @@ Open the preview with the new-layout switch on (admin), and compare with product
 - **Offline credit notes:** pending Suraj's OK. Investigation report: `OFFLINE_CN_REPORT.md`. Nothing applied to the code yet.
 
 ## After release (not built; do not start before the release is live)
+- **Five slowest endpoints, with the proposed fix for each (slowest first; measured 21 Dec):**
+  1. **`/api/logistics-cost` + `/api/courier-allocation`** (Logistics Cost / Courier allocation): 30-60 s on the first load; the cost file is 25 MB (2.6 MB gzip). Fix: build the default-filter cube in the nightly job, and stream the cost scopes separately.
+  2. **`/api/bq` live uncached filters:** 8-25 s. `pnl_detail` is 11.7 MB, `adsCampaigns` 31 MB (5.3 MB gzip), `pnl-data.json` 32.7 MB (5.5 MB gzip). Fix: trim unused fields, split Ads campaigns by platform, preload the last-month P&L file after idle.
+  3. **`/api/product-cost`:** 12-15 s, 3.3 MB. Fix: summary tiles first, the tree on tab open.
+  4. **`/api/sales-allocation`:** 11.4 s, 4.3 MB answer; the static file is 48.9 MB (8.9 MB gzip). Fix: split by card, do not preload.
+  5. **`/api/customer`:** 9 s on the first call, 0.2 MB. Fix: pre-build more default ranges in the hourly job.
+- **Item 2 data job (12-month D2C units):** the first nightly run (21:00 UTC) fills `d2cUnits365` in `inv-data-*.json` (the hourly runs carry it forward). After it, check the Inventory Health stock-out count (105 before) and that the card no longer says "starts with the next data refresh".
+- **Add `SUPABASE_URL` to the Vercel Preview scope** (`/api/cogs-monthly` returns 500 on previews without it).
 - **B3 Product x date drill** (Sales): needs a product x date grain in `api/cat-daily.js`.
 - **C2 Per-product previous-period reasons** (Return analysis): `api/return-analysis` returns previous-period reasons per product.
 - **C3 Multi-value payment filter** (Return analysis): `PaymentMode IN (...)` in the API and `useReturnAnalysis` sending a list; shared with the phone view, so re-check the phone after.
