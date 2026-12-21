@@ -4,9 +4,9 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'
-import { Skeleton, CardState, CardError, PageSkeleton, SkeletonStack, LoadingLine, ReloadVeil } from './Skeleton.jsx'
-import { setDesktopNL } from './seriesPalette.js'
-import { SK_HEIGHT, STILL_LOADING_MS, STILL_LOADING_TEXT } from './skeletonKit.js'
+import { Skeleton, CardState, CardError, PageSkeleton, SkeletonStack, LoadingLine, ReloadVeil, MSkeletonStack, MPageSkeleton, MListLoading, MReloadVeil, SkeletonLine } from './Skeleton.jsx'
+import { setDesktopNL, setPhoneShell, isPhoneShell, isDesktopNL } from './seriesPalette.js'
+import { SK_HEIGHT, SK_M, STILL_LOADING_MS, STILL_LOADING_TEXT, skMHeight, mShapeFor } from './skeletonKit.js'
 import { SKELETON_CSS } from './skeletonCss.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -108,6 +108,97 @@ describe('ReloadVeil', () => {
     const el = mount(h(ReloadVeil, { label: 'Loading sales' }))
     expect(el.querySelector('.nsk-veil')).not.toBeNull()
     expect(el.textContent).toBe('')
+    act(() => { vi.advanceTimersByTime(STILL_LOADING_MS + 50) })
+    expect(el.textContent).toBe(STILL_LOADING_TEXT)
+  })
+})
+
+// ---- Phone / tablet (< 1024 px): same kit, phone shapes ----
+describe('phone shapes (variant m)', () => {
+  it('tile grid is 2 columns and fills whole rows', () => {
+    const m = renderToStaticMarkup(h(Skeleton, { m: true, shape: 'tiles', tiles: 6 }))
+    expect(m).toContain('grid-template-columns:repeat(2,minmax(0,1fr))')
+    expect(m.match(/class="nsk-tile"/g)).toHaveLength(6)
+    expect(m).toContain(`min-height:${3 * SK_M.tile + 2 * SK_M.tileGap}px`)
+  })
+  it('ranked list is a title plus 5 rows by default', () => {
+    const m = renderToStaticMarkup(h(Skeleton, { m: true, shape: 'list' }))
+    expect(m.match(/class="nsk-row"/g)).toHaveLength(5)
+    expect(m).toContain('nsk-m nsk-list')
+  })
+  it('chart / hero use the phone heights and pills render a row of pills', () => {
+    expect(renderToStaticMarkup(h(Skeleton, { m: true, shape: 'chart' }))).toContain(`min-height:${SK_M.chart}px`)
+    // jsdom is 1024 wide = tablet: 4 tile columns, 419 px; narrowing the window to 390 makes it the phone card (2 columns, 556 px)
+    const tab = renderToStaticMarkup(h(Skeleton, { m: true, shape: 'hero' }))
+    expect(tab).toContain(`min-height:${SK_M.heroTablet}px`); expect(tab).toContain('repeat(4,minmax(0,1fr))')
+    const el = mount(h(Skeleton, { m: true, shape: 'hero' }))
+    window.innerWidth = 390; act(() => { window.dispatchEvent(new Event('resize')) })
+    expect(el.querySelector('.nsk-hero').style.minHeight).toBe(`${SK_M.hero}px`)
+    expect(el.querySelectorAll('.nsk-tile')).toHaveLength(6)   // the trend card carries its own 6 tiles
+    expect(el.querySelector('.nsk-m-grid').style.gridTemplateColumns).toBe('repeat(2,minmax(0,1fr))')
+    window.innerWidth = 1024; act(() => { window.dispatchEvent(new Event('resize')) })
+    expect(renderToStaticMarkup(h(Skeleton, { m: true, shape: 'hero', tiles: 0 }))).not.toContain('nsk-tile')
+    const p = renderToStaticMarkup(h(Skeleton, { m: true, shape: 'pills' }))
+    expect(p).toContain('nsk-pills'); expect(p.match(/class="nsk-b"/g)).toHaveLength(4)
+  })
+  it('desktop shapes are unchanged when m is not set', () => {
+    const m = renderToStaticMarkup(h(Skeleton, { shape: 'tiles', tiles: 4 }))
+    expect(m).not.toContain('nsk-m'); expect(m).toContain(`min-height:${SK_HEIGHT.tiles}px`)
+  })
+  it('skMHeight / mShapeFor', () => {
+    expect(skMHeight('list', 5)).toBe(40 + 5 * SK_M.row)
+    expect(mShapeFor('Loading category matrix', 220)).toBe('list')
+    expect(mShapeFor('Loading region split', 320)).toBe('chart')
+    expect(mShapeFor('x', 100)).toBe('tiles')
+    expect(mShapeFor('x', 300, true)).toBe('tiles')
+  })
+  it('CSS: phone placeholders have no animation under prefers-reduced-motion (they share .nsk-b) and the phone veil has none either', () => {
+    const rm = SKELETON_CSS.slice(SKELETON_CSS.indexOf('@media (prefers-reduced-motion'))
+    expect(rm).toContain('.nsk-b{animation:none}'); expect(rm).toContain('.nsk-mveil::after')
+  })
+  it('a phone card: skeleton -> 8 s note -> own error + Try again -> loaded keeps the skeleton height', () => {
+    vi.useFakeTimers()
+    const el = mount(h(CardState, { m: true, loading: true, shape: 'chart' }, h('p', null, 'data')))
+    expect(el.querySelector('.nsk-m.nsk-chart').style.minHeight).toBe(`${SK_M.chart}px`)
+    act(() => { vi.advanceTimersByTime(STILL_LOADING_MS + 50) })
+    expect(el.textContent).toContain(STILL_LOADING_TEXT)
+    const retry = vi.fn()
+    act(() => root.render(h(CardState, { m: true, error: 'boom', retry, shape: 'chart' })))
+    expect(el.textContent).toContain("Couldn't load this card"); expect(el.querySelector('.nsk-m-err')).not.toBeNull()
+    act(() => el.querySelector('button').click()); expect(retry).toHaveBeenCalledTimes(1)
+    act(() => root.render(h(CardState, { m: true, loading: false, shape: 'chart' }, h('p', null, 'data'))))
+    expect(el.querySelector('.nsk-keep').style.minHeight).toBe(`${SK_M.chart}px`)
+  })
+  it('a phone page is one skeleton per card; a failed page is a single error card (with its extra action)', () => {
+    const m = renderToStaticMarkup(h(MSkeletonStack, { kind: 'dash' }))
+    for (const sh of ['hero', 'list']) expect(m).toContain(`data-shape="${sh}"`)
+    const e = renderToStaticMarkup(h(MSkeletonStack, { error: 'x', retry: () => {}, errorExtra: h('i', null, 'extra') }))
+    expect(e.match(/Couldn&#x27;t load this card|Couldn't load this card/g)).toHaveLength(1); expect(e).toContain('extra')
+    expect(renderToStaticMarkup(h(MPageSkeleton, { kind: 'list' }))).toContain('page-scroll')
+  })
+})
+
+describe('phone shell flag', () => {
+  it('LoadingLine becomes a flat phone list skeleton on phone / tablet only', () => {
+    setPhoneShell(false); setDesktopNL(false)
+    expect(renderToStaticMarkup(h(LoadingLine, null, h('i', null, 'Loading…')))).toBe('<i>Loading…</i>')
+    setPhoneShell(true)
+    expect(isPhoneShell()).toBe(true); expect(isDesktopNL()).toBe(false)
+    const m = renderToStaticMarkup(h(LoadingLine, { rows: 3 }, h('i', null, 'Loading…')))
+    expect(m).toContain('nsk-m-flat'); expect(m).not.toContain('Loading…<')
+    setPhoneShell(false)
+  })
+  it('MListLoading shows the failure card with Try again', () => {
+    const m = renderToStaticMarkup(h(MListLoading, { error: 'x', retry: () => {} }))
+    expect(m).toContain("Couldn&#x27;t load this card"); expect(m).toContain('Try again')
+  })
+  it('SkeletonLine is one shimmer line', () => {
+    expect(renderToStaticMarkup(h(SkeletonLine, { w: 80 }))).toContain('width:80')
+  })
+  it('MReloadVeil is a sweep with the same 8 s note', () => {
+    vi.useFakeTimers()
+    const el = mount(h('div', null, h(MReloadVeil, { label: 'Loading sales' })))
+    expect(el.querySelector('.nsk-mveil')).not.toBeNull(); expect(el.textContent).toBe('')
     act(() => { vi.advanceTimersByTime(STILL_LOADING_MS + 50) })
     expect(el.textContent).toBe(STILL_LOADING_TEXT)
   })

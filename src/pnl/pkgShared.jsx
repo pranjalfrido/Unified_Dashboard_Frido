@@ -5,6 +5,7 @@ import { unit, total, fmtQty, fmtDate } from './productCostFmt.js'
 import { TK, NUM } from './pcDefs.jsx'
 import { ReasonForm, ExcludeAction, PkgOverrideForm, ExcludedLines } from './pcReviewParts.jsx'
 import { srcLabel } from './packagingViews.js'
+import { MListLoading } from '../shell/Skeleton.jsx'
 
 // Product Cost → Packaging tab: page state shared by the laptop and phone views, the scroll table, and the packaging SKU
 // drill-down (read-only for everyone who can open the tab; reviewers also get Approve, Exclude a line, Override the rate).
@@ -55,7 +56,8 @@ export const SrcPill = ({ s }) => { const [c, bg] = SRC_TONE[s] || [TK.ink2, TK.
 // ── Packaging SKU drill-down (laptop drawer body / phone sheet body) ──
 export function PkgDetail({ k, month, months, rv, phone = false, onNext, d }) {
   const [st, setSt] = useState({ key: null, data: null, error: null })
-  const key = `${k}|${month}|${rv?.ver ?? 0}|${d?.loadedAt || ''}`
+  const [tick, setTick] = useState(0)   // phone "Try again"
+  const key = `${k}|${month}|${rv?.ver ?? 0}|${d?.loadedAt || ''}|${tick}`
   useEffect(() => {
     let live = true
     post({ source: 'packaging', startMonth: d.startMonth, endMonth: d.endMonth, action: 'pkgDetail', sku: k, month })
@@ -65,8 +67,8 @@ export function PkgDetail({ k, month, months, rv, phone = false, onNext, d }) {
   const x = st.key === key ? st.data : null
   const fs = phone ? 13.5 : 12.5
   const h = { fontSize: phone ? 12 : 13, fontWeight: 700, textTransform: phone ? 'uppercase' : 'none', color: phone ? TK.muted : TK.ink, margin: '14px 0 6px' }
-  if (st.error && st.key === key) return <div style={{ color: TK.red, fontSize: 13 }}>Couldn't load: {st.error}</div>
-  if (!x) return <div style={{ color: TK.muted, fontSize: 13 }}>Loading {k}…</div>
+  if (st.error && st.key === key) return phone ? <MListLoading rows={3} label={`Loading ${k}`} error={st.error} retry={() => setTick(t => t + 1)} /> : <div style={{ color: TK.red, fontSize: 13 }}>Couldn't load: {st.error}</div>
+  if (!x) return phone ? <MListLoading rows={4} label={`Loading ${k}`} /> : <div style={{ color: TK.muted, fontSize: 13 }}>Loading {k}…</div>
   const lines = x.lines.length ? x.lines : x.sourceLines
   const maxR = Math.max(1e-9, ...x.history.map(hh => hh.rate || 0))
   return (

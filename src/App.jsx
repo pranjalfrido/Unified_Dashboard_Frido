@@ -26,7 +26,7 @@ import { ChartTooltip, KPICard, AlertCard, DataTable, Card, Badge, Dropdown, Sma
 import InventoryPage from './InventoryPage.jsx'
 import { IC } from './inventory/theme.jsx'
 import LoadingOverlay, { LoadingScreen, BrandMark } from './LoadingOverlay.jsx'
-import { PageSkeleton, SkeletonStack, CardError, Skeleton as NlSkeleton } from './shell/Skeleton.jsx'
+import { PageSkeleton, SkeletonStack, CardError, Skeleton as NlSkeleton, MPageSkeleton, MSkeletonStack, MCardState, MListLoading } from './shell/Skeleton.jsx'
 import { THEMES, applyTheme, readStoredTheme, storeTheme, invalidateTokenCache } from './theme.js'
 import { usePresenceHeartbeat, useLiveCount } from './presence.js'
 import { LivePill, LiveSheet } from './responsive/LiveUsers.jsx'
@@ -113,7 +113,7 @@ import ReturnAnalysisV2 from './sales/desktop/ReturnAnalysisV2.jsx'
 import ChannelTabV2 from './sales/desktop/ChannelTabV2.jsx'
 import { mobilityNotListed, mobilityNotListedMap, MOBILITY_NOT_LISTED_LABEL, MOBILITY_NOT_LISTED_TIP } from '../api/_d2cNet.js'
 import { CHANNELS as V2_CHANNELS, channelView as v2ChannelView, entityRows as v2EntityRows, d2cExpectedReturn } from './sales/desktop/channelView.js'
-import { setDesktopNL, isDesktopNL } from './shell/seriesPalette.js'
+import { setDesktopNL, isDesktopNL, setPhoneShell, isPhoneShell } from './shell/seriesPalette.js'
 import SectionHeading from './shell/SectionHeading.jsx'
 import { plainTitle } from './shell/plainTitle.js'
 import { useSidebarPrefs, useSidebarShortcut, useNewLayout, NEW_LAYOUT_DEFAULT } from './shell/layoutPrefs.js'
@@ -1125,13 +1125,11 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
       // mobile view is its own scroll container. The loading veil sits on a non-scrolling wrapper around
       // it: inside the scroll box it only covered the first screen-height and scrolled away with the cards.
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, position: 'relative' }}>
-      <LoadingOverlay loading={loading} label="Loading logistics" />
+      <LoadingOverlay loading={loading && !!data} label="Loading logistics" />
       <div className="log-mobile-scroll" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
-        {error && !rawData && !staleData && (
-          <div role="alert" style={{ margin: 12, padding: '10px 14px', borderRadius: 12, background: '#fff', border: `1px solid ${C.m.line}`, color: C.m.down, fontSize: 13 }}>
-            Could not load logistics data. <button type="button" onClick={fetchLogistics} style={{ border: 'none', background: 'none', color: C.m.green, fontWeight: 700, fontFamily: 'var(--font)', cursor: 'pointer' }}>Retry</button>
-          </div>
-        )}
+        {/* Phone / tablet: one skeleton per card while the page waits for its data; a failed load is one card with Try again. */}
+        {!data && !(error && !rawData && !staleData) && <div style={{ padding: 12 }}><MSkeletonStack kind="dash" label="Loading logistics" /></div>}
+        {error && !rawData && !staleData && <div style={{ padding: 12 }}><MSkeletonStack error={error} retry={fetchLogistics} /></div>}
         {data && (
           <PerfMobile data={data} prevData={prevData} breakdownSrc={breakdownSrc} filters={filters} lFilters={lFilters}
             sc={{ cSelected, setCSelected, cPrimary, setCPrimary, cView, cDrill, cTier, setCTier, cPayment, setCPayment }}
@@ -4625,7 +4623,7 @@ function MobileInvFilterPanel({ invTab, setInvTab, inventoryDateControl, onClose
         {invTab === 'inward' ? (
           <div style={{ padding: 24, fontSize: 13, color: PV.sub, textAlign: 'center' }}>No filters for Inward</div>
         ) : currentSlicers.length === 0 ? (
-          <div style={{ padding: 24, fontSize: 13, color: PV.sub, textAlign: 'center' }}>Loading…</div>
+          <div style={{ padding: isPhoneShell() ? 12 : 24, fontSize: 13, color: PV.sub, textAlign: 'center' }}>{isPhoneShell() ? <MListLoading rows={4} label="Loading filters" /> : 'Loading…'}</div>
         ) : currentSlicers.map((slicer, si) => {
           const isExpanded = expandedKey === slicer.key
           const selCount = slicer.isRadio ? 0 : (Array.isArray(slicer.selected) ? slicer.selected.length : 0)
@@ -5703,6 +5701,7 @@ function IndiaChoropleth({ stateMap, totalRev, cityRows = [], mobile = false, de
     if (rect) setMousePos({ x: e.clientX - rect.left, y: e.clientY - rect.top })
   }
   if (!geoData && isDesktopNL()) return <NlSkeleton shape="chart" height={260} label="Loading map" />
+  if (!geoData && isPhoneShell()) return <NlSkeleton m shape="chart" height={300} label="Loading map" />
   if (!geoData) return <div style={{ width: '100%', aspectRatio: '1', display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.t3, fontSize: 11 }}>Loading map…</div>
   return (
     <div ref={containerRef} style={{ position: 'relative', width: '100%' }} onMouseMove={onMove}>
@@ -5883,7 +5882,7 @@ const WideCard = ({ span = 12, children, style }) => (
   </div>
 )
 
-function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, hideInventory = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory }) {
+function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, hideInventory = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory, logisticsError = null, onRetryLogistics, custError = null, onRetryCust, invError = null, onRetryInv }) {
   // Which Overview sections this person may see (api/_overviewSections.js; the server holds back the data too).
   const sec = sections || OVERVIEW_ALL_SECTIONS
   const [productSearch, setProductSearch] = useState('')
@@ -6329,11 +6328,14 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
         </div>}
 
         {/* One title for this section: the card's own "Logistics & Ops" heading. */}
-        {sec.logistics && <LogisticsOpsMobile m={logM} prev={null} prevStatus="off" badgeText={logBadge} dataLoading={!logisticsData}
+        {sec.logistics && logisticsError && <MCardState error={logisticsError} retry={onRetryLogistics} shape="hero" />}
+        {sec.logistics && !logisticsError && <LogisticsOpsMobile m={logM} prev={null} prevStatus="off" badgeText={logBadge} dataLoading={!logisticsData}
           info="Whole-business shipment data, not D2C-only. Auto-shifts to a mature 30-day window if the range is too recent." twoCol={bp.isPhoneLandscape} />}
 
         {(sec.customers || sec.inventory) && mobileSectionLabel('State of the Business')}
-        {(sec.customers || sec.inventory) && <BusinessStateMobile showCust={sec.customers} showInv={sec.inventory} cust={{ custNewRev, custRepeatRev, custLtv, custTotalCustomers, custNewCustomers, custKpis, loaded: !!overviewCustData }}
+        {sec.customers && custError && <MCardState error={custError} retry={onRetryCust} shape="tiles" />}
+        {sec.inventory && invError && <MCardState error={invError} retry={onRetryInv} shape="tiles" />}
+        {((sec.customers && !custError) || (sec.inventory && !invError)) && <BusinessStateMobile showCust={sec.customers && !custError} showInv={sec.inventory && !invError} cust={{ custNewRev, custRepeatRev, custLtv, custTotalCustomers, custNewCustomers, custKpis, loaded: !!overviewCustData }}
           custPrevKpis={null} ltvPrev={null} ltvPrevStatus="off"
           inv={{ loaded: !!invSnapshotData, criticalLowCount: invSummary.criticalLowCount || 0, deadStockUnits: invSummary.deadStockUnits || 0, deadStockCount: invSummary.deadStockCount || 0,
             totalInvt: invSummary.totalInvt || 0, skuCount: invSummary.skuCount || 0, doi: invSummary.doi ?? null, top20Doi: top30SkuDoi?.doi ?? null, top20Matched: top30SkuDoi?.matched ?? null }}
@@ -18030,6 +18032,13 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
     </Suspense>
   )
 
+  // Phone / tablet: tabs stay on screen, every card shows its phone-shaped skeleton (first load and every date / refresh reload); a failure is one card with Try again.
+  if (custMobile && (loading || custError)) return (
+    <div style={{ background: CP.bg, fontFamily: 'Space Grotesk, var(--font)' }}>
+      {tabBar}
+      <div style={{ padding: 12 }}><MSkeletonStack kind="dash" error={!loading && custError ? custError : null} retry={() => setCustRetryN(n => n + 1)} label="Loading customer data" /></div>
+    </div>
+  )
   if (loading) return (
     <div style={{ background: CP.bg, fontFamily: 'Space Grotesk, var(--font)' }}>
       {tabBar}
@@ -21372,10 +21381,12 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const [invSnapshotData, setInvSnapshotData] = useState(null)
   // Failed Overview tile fetches (desktop cards show "Couldn't load this card" + Try again; phone / tablet ignore these).
   const [invSnapshotError, setInvSnapshotError] = useState(null)
+  const [logisticsError, setLogisticsError] = useState(null)   // phone Overview: the Logistics card says "Couldn't load this card" + Try again (it used to stay on its skeleton)
   const [overviewCustError, setOverviewCustError] = useState(null)
   const tileRetryRef = useRef({})
   const retryCust = useCallback(() => tileRetryRef.current.cust?.(), [])
   const retryInv = useCallback(() => tileRetryRef.current.inv?.(), [])
+  const retryLogistics = useCallback(() => tileRetryRef.current.log?.(), [])
   // Fixed-window alerts (#3/#4/#6/#11) read public/alerts-data.json, produced hourly by
   // scripts/generate-alerts-cache.mjs — never the viewer's own selected date range. Fetched once on
   // mount; _alertsTick just forces computeCombinedAlerts' useMemo to re-run once it resolves.
@@ -21796,14 +21807,15 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           } catch {}
           return false
         }
-        tryStatic().then(hit => {
-          if (!hit) {
-            authFetch(`${API}/api/logistics`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start: logRange.start, end: logRange.end }) })
-              .then(r => r.ok ? r.json() : null)
-              .then(j => { if (j) setLogisticsData(j) })
-              .catch(() => {})
-          }
-        })
+        const runLog = () => {
+          setLogisticsError(null)
+          return authFetch(`${API}/api/logistics`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start: logRange.start, end: logRange.end }) })
+            .then(r => { if (!r.ok) throw new Error(`logistics ${r.status}`); return r.json() })
+            .then(j => { if (j) setLogisticsData(j) })
+            .catch(e => { setLogisticsError(e instanceof Error ? e : new Error(String(e || 'Request failed'))) })
+        }
+        tileRetryRef.current.log = runLog
+        tryStatic().then(hit => { if (!hit) runLog() })
       }
 
       // Overview-only fetches — all fired in parallel, gated behind page==='overview' so
@@ -22323,6 +22335,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const newLayoutOn = useNewLayout()
   const newShell = bpShell.isDesktop && newLayoutOn
   useDisplayScale(newShell, session?.user?.id)   // preview round 2 A1: the 75% look at 100% zoom (desktop new layout only)
+  setPhoneShell(!bpShell.isDesktop)   // phone / tablet shell: the shared loading kit uses its phone-shaped placeholders (no effect on any desktop layout)
   setDesktopNL(newShell)   // chart helpers (bar width / gap) read this; phone and tablet never turn it on
   // Month-pace card (Overview / Sales, new layout): last month's file is requested with the page's own data instead of after it,
   // so it is already in by the time the numbers are on screen (useLastMonth reads the same in-flight request).
@@ -22396,9 +22409,18 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           </div>
         )}
         {page === 'overview' && <OverviewFilterStrip filters={filters} setFilters={setFilters} />}
-        <LoadingOverlay loading={(loading || fetchPending) && !(newShell && !data) && page !== 'inventory' && page !== 'logistics' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'customer' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && page !== 'ask' && page !== 'scheduled-emails' && page !== 'notifications'} />
+        <LoadingOverlay loading={(loading || fetchPending) && !((newShell || !bpShell.isDesktop) && !data) && page !== 'inventory' && page !== 'logistics' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'customer' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && page !== 'ask' && page !== 'scheduled-emails' && page !== 'notifications'} />
         {error && newShell && data && <div style={{ margin: '12px var(--gut, 16px) 0' }}><CardError retry={() => fetchData(filters.start, filters.end, {}, false, true)} detail={error} /></div>}
-        {error && !newShell && (
+        {error && !bpShell.isDesktop && data && (
+          <div style={{ margin: '12px 12px 0' }}>
+            <CardError m retry={() => fetchData(filters.start, filters.end, {}, false, true)} detail={error} />
+            {(Date.parse(filters.end) - Date.parse(filters.start)) / 86400000 > 90 && (
+              <button onClick={() => { const end = filters.end; const d = new Date(end); d.setDate(d.getDate() - 90); setFilters(f => ({ ...f, start: d.toISOString().slice(0, 10), end })) }}
+                style={{ marginTop: 8, width: '100%', minHeight: 44, fontSize: 13, borderRadius: 12, border: `1px solid ${C.border}`, background: '#fff', color: C.acc, cursor: 'pointer', fontFamily: 'var(--font)' }}>Show last 90 days</button>
+            )}
+          </div>
+        )}
+        {error && bpShell.isDesktop && !newShell && (
           <div style={{ margin: '12px 16px 0', padding: '10px 13px', borderRadius: 9, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
             <span>⚠ {error}</span>
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
@@ -22432,13 +22454,17 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {newShell && !data && ['overview', 'sales', 'pnl', 'ads'].includes(page) && !(page === 'pnl' && pnlActiveTab === 'product-cost') && !(page === 'ads' && adsCache) && (loading || fetchPending || error) && (
             <PageSkeleton error={error && !loading && !fetchPending ? error : null} retry={() => fetchData(filters.start, filters.end, {}, false, true)} label={`Loading ${page}`} />
           )}
+          {/* Phone / tablet: the same per-card skeletons in their phone shapes (2-column tiles, 5 ranked rows); header, tabs and the date picker are already on screen. */}
+          {!bpShell.isDesktop && !data && ['overview', 'sales', 'pnl', 'ads'].includes(page) && !(page === 'pnl' && pnlActiveTab === 'product-cost') && !(page === 'ads' && adsCache) && (loading || fetchPending || error) && (
+            <MPageSkeleton kind="dash" errorExtra={(Date.parse(filters.end) - Date.parse(filters.start)) / 86400000 > 90 ? <button onClick={() => { const end = filters.end; const d = new Date(end); d.setDate(d.getDate() - 90); setFilters(f => ({ ...f, start: d.toISOString().slice(0, 10), end })) }} style={{ width: '100%', minHeight: 44, fontSize: 13, borderRadius: 12, border: `1px solid ${C.border}`, background: '#fff', color: C.acc, cursor: 'pointer', fontFamily: 'var(--font)' }}>Show last 90 days</button> : null} error={error && !loading && !fetchPending ? error : null} retry={() => fetchData(filters.start, filters.end, {}, false, true)} label={`Loading ${page}`} />
+          )}
           <DetailPhaseContext.Provider value={detailCtx}>
           {page === 'overview' && data && (!allowedTabs || allowedTabs.includes('overview')) && (
             <div className="page-scroll">
               {newShell
                 ? <OverviewDesktopV2 sections={ovSections} data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} customerData={overviewCustData} customerError={tileError(overviewCustData, overviewCustError)} onRetryCustomer={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} canSeeAds={ovSections.ads} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
                     legacy={<OverviewPage sections={ovSections} hideSalesTrend hideChannels hideProductsStates hideCustomers hideLogistics hideInventory data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
-                : <OverviewPage sections={ovSections} data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />}
+                : <OverviewPage sections={ovSections} data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} logisticsError={tileError(logisticsData, logisticsError)} onRetryLogistics={retryLogistics} custError={tileError(overviewCustData, overviewCustError)} onRetryCust={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} />}
             </div>
           )}
           {page === 'sales' && data && hasSalesAccess(allowedTabs) && <SalesPage desktopV2={newShell} prevLoaders={prevLoaders} data={data} filters={filters} setFilters={setFilters} activeTab={activeTab} setActiveTab={setActiveTab} fetchData={fetchData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} shopifyView={shopifyView} setShopifyView={setShopifyView} d2cSubChannelFromUrl={d2cSubChannelFromUrl} onD2cSubChange={goToSalesSub} allowedTabs={allowedTabs} subCatFirstOrderMap={subCatFirstOrderMap} setPage={setPage} onMenu={setSalesMenu} />}

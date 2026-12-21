@@ -4,6 +4,8 @@ import { useIsMobile } from './responsive/useBreakpoint.js'
 import SegmentToggle from './responsive/SegmentToggle.jsx'
 import { authFetch } from './authFetch.js'
 import AgentActivityV2 from './customer/agent/AgentActivityV2.jsx'
+import { MListLoading } from './shell/Skeleton.jsx'
+import { isPhoneShell } from './shell/seriesPalette.js'
 
 const API = import.meta.env.VITE_API_URL || ''
 
@@ -392,10 +394,8 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
             {data && <span style={{ fontSize: 12, color: M.muted, flexShrink: 0 }}>By KRA score</span>}
           </div>
 
-          {loading && <div style={{ padding: 40, textAlign: 'center', color: M.muted, fontSize: 13 }}>Loading KRA data…</div>}
-          {error && !loading && (
-            <div style={{ padding: 16, color: M.down, fontSize: 13, lineHeight: 1.6 }}><strong>Error:</strong> {error}</div>
-          )}
+          {loading && <div style={{ padding: 12 }}><MListLoading rows={5} label="Loading KRA data" /></div>}
+          {error && !loading && <div style={{ padding: 12 }}><MListLoading rows={3} error={error} retry={() => setRetryTick(t => t + 1)} /></div>}
           {!loading && !error && data && (
             <MobileAgentList key={`${activeTab}|${search}`} rows={rows} allRows={allRows} channel={activeTab} />
           )}
@@ -479,14 +479,16 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
           {data && <span style={{ marginLeft: 'auto', fontSize: 11, color: C.t3 }}>Sorted by KRA score</span>}
         </div>
 
-        {loading && (
-          <div style={{ padding: 40, textAlign: 'center', color: C.t3, fontSize: 13 }}>Loading KRA data…</div>
-        )}
-        {error && !loading && (
+        {loading && (isPhoneShell()
+          ? <div style={{ padding: 12 }}><MListLoading rows={5} label="Loading KRA data" /></div>
+          : <div style={{ padding: 40, textAlign: 'center', color: C.t3, fontSize: 13 }}>Loading KRA data…</div>)}
+        {error && !loading && (isPhoneShell()
+          ? <div style={{ padding: 12 }}><MListLoading rows={3} error={error} retry={() => setRetryTick(t => t + 1)} /></div>
+          : (
           <div style={{ padding: 20, color: '#D62828', fontSize: 13, lineHeight: 1.6 }}>
             <strong>Error:</strong> {error}
           </div>
-        )}
+        ))}
         {!loading && !error && data && <ChannelTable rows={rows} channel={activeTab} />}
       </div>
 

@@ -41,6 +41,7 @@ export function useHistoryFetch(params, { debounce = 250 } = {}) {
   const key = params ? JSON.stringify(params) : null
   const [state, setState] = useState({ key: null, data: null, error: null })
   const seq = useRef(0)
+  const [tick, setTick] = useState(0)
   useEffect(() => {
     if (!key) return
     const my = ++seq.current
@@ -48,8 +49,10 @@ export function useHistoryFetch(params, { debounce = 250 } = {}) {
       data => { if (seq.current === my) setState({ key, data, error: null }) },
       error => { if (seq.current === my) setState({ key, data: null, error }) }), state.key ? debounce : 0)
     return () => clearTimeout(t)
-  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
-  return { data: state.data, error: state.key === key ? state.error : null, loading: !!key && state.key !== key }
+  }, [key, tick]) // eslint-disable-line react-hooks/exhaustive-deps
+  // retry (phone "Try again"): a failed request is already dropped from the memo, so this sends one new request for this card only.
+  const retry = () => { setState(s => ({ ...s, key: null, error: null })); setTick(t => t + 1) }
+  return { data: state.data, error: state.key === key ? state.error : null, loading: !!key && state.key !== key, retry }
 }
 
 // Shared state of the section: Health's filters → params; the range (7 / 15 / 30 days are sliced from one 30-day
@@ -67,7 +70,7 @@ export function useHistory({ filters, search, skus }) {
     if (v === 'custom' && !custom && model) setCustom({ from: model.from, to: model.to })
     setPreset(v)
   }
-  return { params, filtered: hasFilters(params), preset, setPreset: pickPreset, custom: custom || (model ? { from: model.from, to: model.to } : null), setCustom, model, r, index, error: trend.error, loading: trend.loading }
+  return { params, filtered: hasFilters(params), preset, setPreset: pickPreset, custom: custom || (model ? { from: model.from, to: model.to } : null), setCustom, model, r, index, error: trend.error, retry: trend.retry, loading: trend.loading }
 }
 
 export const productParams = (h, sel) => (sel ? { kind: 'product', ...h.params, from: h.r.from, to: h.r.to, ...(sel.ms ? { ms: sel.ms } : { cat: sel.cat, sub: sel.sub }) } : null)

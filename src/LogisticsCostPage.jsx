@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, Children } from 'react'
 import { C as BASE_C, fmt, fmtN, fmtBig, exportCSV, COURIER_COLORS, COURIER_LOGOS } from './utils.js'
 import LoadingOverlay from './LoadingOverlay.jsx'
+import { MSkeletonStack } from './shell/Skeleton.jsx'
 import { Seg } from './shell/Seg.jsx'
 import { useBreakpoint } from './responsive/useBreakpoint.js'
 import MonthRangePicker from './responsive/MonthRangePicker.jsx'
@@ -7476,12 +7477,15 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       mob = <Cost3plMobile tpl={tpl} agg={agg} tplTrend={tplTrend} shareBySite={tplShareBySite} whTrend={tplWhTrend} whNames={tplWhNames} layout={mobileLayout} />
     }
     if (mob) content = <div className="log-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, background: BASE_C.m.bg, color: BASE_C.m.ink, padding: phoneHeader ? '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' : '4px 0 24px' }}>{mob}</div>
+    // Phone / tablet loading: one skeleton per card (phone shapes) instead of the old "Loading ..." cards; a failed load is one card with Try again.
+    else if (error) content = <div style={{ padding: 12 }}><MSkeletonStack error={error} retry={() => { setError(null); setReloadKey(k => k + 1) }} /></div>
+    else if (scope === 'all' ? !overall : scope === 'b2c' ? (loading && !agg) : scope === 'b2b' ? !b2b : scope === 'tpl' ? !tpl : false) content = <div style={{ padding: 12 }}><MSkeletonStack kind={scope === 'all' ? 'dash' : 'list'} label="Loading costs" /></div>
   }
 
   return (
     <div className={v2on ? 'lc-page xgc-root' : 'lc-page'} style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
       {v2on && <style>{PNL_V2_CSS}{COST_V2_CSS}</style>}
-      <LoadingOverlay loading={v2on ? loading && !!agg : loading} label="Loading costs" />
+      <LoadingOverlay loading={v2on || costMobile ? loading && !!agg : loading} label="Loading costs" />
       {v2on && (
         <CostStrip scopes={scopes} scope={scope} onScope={setScope} filterCount={activeCount} loading={loading && !!agg}
           filters={scope !== 'all' && costHasFilters(scope) ? <FilterDrawer count={activeCount} onClear={() => { clearDeskFilters(); setDrill(null) }}>{slicerPanel}</FilterDrawer> : null}

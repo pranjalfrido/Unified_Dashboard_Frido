@@ -6,6 +6,7 @@ import InventoryCostMobile from './mobile/InventoryCostMobile.jsx'
 import { COST_EXPORT_COLS } from './costExport.js'
 import { cogsRateLabel } from './costGroup.js'
 import { Card, QuickPills, ExportMenu } from './desktop/shared/ivKit.jsx'
+import { CardState } from '../shell/Skeleton.jsx'
 import { statusColor } from './desktop/shared/ivFormat.js'
 
 const API = import.meta.env.VITE_API_URL || ''
@@ -110,7 +111,10 @@ export default function InventoryCostTable({ skus, maxHeight = 520, isAdmin = fa
   const [sort, setSort] = useState({ key: 'totalCost', dir: 'desc' })
   const [shown, setShown] = useState(SHOW_STEP)
 
-  useEffect(() => { let on = true; loadLatestCogs().then(c => on && setCogs(c)).catch(e => on && setErr(e.message)); return () => { on = false } }, [])
+  const [tick, setTick] = useState(0)
+  useEffect(() => { let on = true; loadLatestCogs().then(c => on && setCogs(c)).catch(e => on && setErr(e.message)); return () => { on = false } }, [tick])
+  // Phone / tablet "Try again" (only that card): forget the failed request and ask once more.
+  const retryCogs = () => { cogsPromise = null; setErr(null); setCogs(null); setTick(t => t + 1) }
 
   const viewOptions = useMemo(() => {
     const present = new Set((skus || []).map(s => s.stockStatus))
@@ -184,7 +188,7 @@ export default function InventoryCostTable({ skus, maxHeight = 520, isAdmin = fa
 
   // Phone (<= 767 px, or a phone turned sideways) on the mobile Inventory Health page: card layout. Same rows and totals as below.
   if (phoneLayout && (bp.width <= 767 || bp.isPhoneLandscape)) {
-    return <InventoryCostMobile cogs={cogs} err={err} skus={skus} allRows={allRows} viewOptions={viewOptions} slowSkus={slowSkus} deadSkus={deadSkus} isAdmin={isAdmin} />
+    return <InventoryCostMobile onRetry={retryCogs} cogs={cogs} err={err} skus={skus} allRows={allRows} viewOptions={viewOptions} slowSkus={slowSkus} deadSkus={deadSkus} isAdmin={isAdmin} />
   }
 
   // New desktop layout: same rows, columns, totals and gating (the caller only renders this for inventory:cost); v6 card look.
@@ -260,8 +264,8 @@ export default function InventoryCostTable({ skus, maxHeight = 520, isAdmin = fa
         </div>
       }
     >
-      {err && <div style={{ padding: 16, color: IC.status.Critical.c, fontSize: 13 }}>Could not load COGS ({err}). Cost values need the COGS table.</div>}
-      {!err && !cogs && <div style={{ padding: 16, color: IC.t3, fontSize: 13 }}>Loading COGS…</div>}
+      {err && (phoneLayout ? <CardState m error={err} retry={retryCogs} /> : <div style={{ padding: 16, color: IC.status.Critical.c, fontSize: 13 }}>Could not load COGS ({err}). Cost values need the COGS table.</div>)}
+      {!err && !cogs && (phoneLayout ? <CardState m loading shape="list" rows={4} label="Loading inventory cost" /> : <div style={{ padding: 16, color: IC.t3, fontSize: 13 }}>Loading COGS…</div>)}
       {cogs && (<>
         {/* Desktop table */}
         <div className="inv-detail-desktop-only" style={{ maxHeight, overflow: 'auto' }}>
