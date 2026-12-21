@@ -5123,7 +5123,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         <SectionHdr title="Monthly Trend" note="freight spend, cost per trip and full-truck share per billing period" collapsed={secHid['ftl-trend']} onToggle={() => toggleSec('ftl-trend')} />
         <Card style={secHid['ftl-trend'] ? { display: 'none' } : undefined}
           title={isMobile ? <span style={{ fontSize: 15 }}>Freight spend and cost per trip</span> : "Freight spend and cost per trip"}
-          note={isMobile ? "" : "bars = total spend (left axis) · lines = cost per trip and FTL share (right axis)"}
+          note={(isMobile || v2on) ? "" : "bars = total spend (left axis) · lines = cost per trip and FTL share (right axis)"}
           action={
             // Range applies to THIS chart only. Options beyond the available history are
             // dimmed rather than hidden, so the reader can see how much data exists.
@@ -6216,7 +6216,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       <SectionHdr title="Monthly Trend"
         note={`${trendWindow.length} of ${trendRows.length} period${trendRows.length === 1 ? '' : 's'}`} collapsed={secHid['trend']} onToggle={() => toggleSec('trend')} />
       <Card style={{ ...(secHid['trend'] ? { display: 'none' } : {}), ...(isMobile ? { paddingLeft: 8 } : {}) }} title={isMobile ? <span style={{ fontSize: 15 }}>Freight spend and unit cost</span> : "Freight spend and unit cost"}
-        note={isMobile ? "" : "bars = total spend (left axis) · lines = cost per unit (right axis)"}
+        note={(isMobile || v2on) ? "" : "bars = total spend (left axis) · lines = cost per unit (right axis)"}
         action={
           // Range applies to THIS chart only. Options above the available history are
           // disabled rather than hidden, so the reader can see how much data exists.
@@ -7009,7 +7009,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(360px,1fr))', gap: 14 , ...(secHid['recover'] ? { display: 'none' } : {}) }}>
             <Card style={{ display: 'flex', flexDirection: 'column' }} title="Spend and claim by courier"
-              note="bars = total spend (left axis) · line = claim as % of that courier's spend (right axis)">
+              note={v2on ? "" : "bars = total spend (left axis) · line = claim as % of that courier's spend (right axis)"}>
               {v2on && <CostCallout pair lines={dd(recoverLines(recoverRows, recoverTotals))} />}
               <div style={{ flex: 1, minHeight: 200 }}>
                 <ResponsiveContainer width="100%" height="100%">
