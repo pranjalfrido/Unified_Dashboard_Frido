@@ -5,7 +5,8 @@
   "regions": ["bom1"],
   "functions": {
     "api/*.js": {
-      "maxDuration": 300
+      "maxDuration": 300,
+      "excludeFiles": "{public/*-data*.json,dist/**}"
     }
   },
   "crons": [
