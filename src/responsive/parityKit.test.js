@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { liveSorts, isDashText } from './rankSort.js'
 import { trendPartialIdx, trendParts, isPartialBar } from './partialTrend.js'
-import { barColors } from './StackedDailyBars.jsx'
+import { barColors } from './barTheme.js'
 import { SERIES, BAR_ONE } from '../shell/seriesPalette.js'
 
 describe('N2 hide all-dash sort chips', () => {
