@@ -136,8 +136,8 @@ export const IV_CSS = `
 .iv-dtl tfoot td{position:sticky;bottom:0;z-index:6;background:#eef4f0;font-weight:700;border-top:2px solid var(--g);height:38px}
 .iv-chev{display:inline-block;width:14px;color:#8a948f;transition:transform .15s}.iv-chev.open{transform:rotate(90deg)}
 .iv-wlist{min-width:0;display:flex;flex-direction:column}
-.iv-wl-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;font-size:13px}
-.iv-wl-f{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.iv-wl-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;font-size:13px;height:24px;min-width:0}.iv-wl-h>b{display:flex;align-items:center;gap:4px;min-width:0}.iv-wl-tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.iv-wl-h>b>*:not(.iv-wl-tt){flex:none}.iv-wl-h>.iv-note{white-space:nowrap;flex:none}
+.iv-wl-t{flex:1 1 auto}.iv-wl-f{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:8px;min-height:34px}
 .iv-link[disabled]{opacity:.4;cursor:default}
 .iv-pvt{max-width:100%}
 .iv-pills{display:flex;gap:8px;flex:0 0 auto;min-width:auto;overflow:visible}
