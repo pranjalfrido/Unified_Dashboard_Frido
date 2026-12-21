@@ -16,7 +16,9 @@ import MarginMatrix from '../responsive/MarginMatrix.jsx'
 import { QUADRANTS } from '../responsive/marginMatrixPoints.js'
 import BiggestFixes from '../responsive/BiggestFixes.jsx'
 import FlagChips from '../responsive/FlagChips.jsx'
+import DeltaBadge from '../responsive/DeltaBadge.jsx'
 import { PNL_OTHERS_INFO, PNL_WATCHLIST_EXCLUDE, PNL_MATERIALITY } from '../config/metricTargets.js'
+import { returnView, overallSummary, bridgeRows, roomView, roomForAds, pctChange } from './pnlParityMobile.js'
 
 // P&L below 1024px (PNL_MASTER_PLAN.md Part B §4, mockups/pnl_mockup.html phone; PNL_MOBILE_PLAN.md §4).
 // Display only: every number comes from what PnLChannelTab already has (the KPI cards' values,
@@ -43,10 +45,14 @@ const PROGRESS_NOTE = {
 
 // Tile lists (PNL_MOBILE_PLAN.md §4). Tiles whose value doesn't exist on the tab are left out
 // (one InfoStrip names them) and the grid is kept even.
-function tileKeys({ tab, amzView, showMarketing, spendAllocated, returnsNotCaptured, inProgress }) {
+function tileKeys({ tab, amzView, showMarketing, spendAllocated, returnsNotCaptured, inProgress, overall }) {
+  // Overall (desktop PnLOverallV2): Gross, Net, Expected return %, GM, CM1, Ad spend, ROAS, CM2
+  if (overall) return ['gross', 'net', 'returns', 'gm', 'cm1', 'mktg', 'roas', 'cm2']
   if (inProgress) return ['gross', 'net', 'returns', 'units']
   if (tab === 'ebo') return ['gross', 'net', 'returns', 'cogs', 'gm', 'snd', 'cm1', 'units']
-  if (tab === 'offline' || (tab === 'amazon' && amzView !== 'all')) return ['gross', 'asp', 'net', 'returns', 'cogs', 'gm', 'snd', 'cm1']
+  // Offline: credit notes (ex GST) is its own tile next to the booked Return % (desktop `cn` tile)
+  if (tab === 'offline') return ['gross', 'net', 'returns', 'cn', 'cogs', 'gm', 'snd', 'cm1']
+  if (tab === 'amazon' && amzView !== 'all') return ['gross', 'asp', 'net', 'returns', 'cogs', 'gm', 'snd', 'cm1']
   if (['cred', 'firstcry', 'myntra'].includes(tab)) return ['gross', 'net', 'returns', 'cogs', 'gm', 'units']
   const ads = showMarketing && !spendAllocated ? ['mktg', 'roas', 'cm2'] : []
   return returnsNotCaptured ? ['gross', 'net', 'units', 'cogs', 'gm', 'snd', 'cm1', ...ads] : ['gross', 'net', 'returns', 'cogs', 'gm', 'snd', 'cm1', ...ads]
@@ -96,19 +102,40 @@ function ProductSheet({ row, flags, ruleName, derived, tabLabel, period, cols, o
   )
 }
 
+// "Where each rupee goes": the desktop bridge steps (Gross, Expected returns / Credit notes, GST, Net, COGS, Gross margin, S&D, CM1, Ad spend, CM2),
+// one bar per step against gross, the change vs the previous period beside it (costs: a fall is good).
 function Ladder({ steps }) {
-  const top = steps[0]?.value || 1
+  const top = Math.max(1, ...steps.map(s => Math.abs(s.value)))
   return steps.map(s => (
-    <div key={s.name} style={{ padding: '7px 0' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
-        <b style={{ color: M.ink }}>{s.name}</b>
-        <span style={{ color: M.muted, fontVariantNumeric: 'tabular-nums' }}>{s.pct ? `${s.pct} · ` : ''}<b style={{ color: s.value < 0 ? M.down : M.ink }}>{fmt(s.value)}</b></span>
+    <div key={s.key} style={{ padding: '7px 0' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', columnGap: 10, alignItems: 'baseline', fontSize: 13 }}>
+        <b style={{ color: M.ink, fontWeight: s.kind === 'total' ? 700 : 600 }}>{s.label}</b>
+        <b style={{ color: s.key === 'cm2' && s.value < 0 ? M.down : M.ink, fontVariantNumeric: 'tabular-nums' }}>{fmt(s.value + 0)}</b>
+        <span style={{ fontSize: 12, color: M.muted, fontVariantNumeric: 'tabular-nums' }}>{s.sub}</span>
+        <span style={{ textAlign: 'right', minHeight: 16 }}>{s.change != null && <DeltaBadge delta={s.change} lowerIsBetter={!!s.inverse} size={12} />}</span>
       </div>
-      <div style={{ height: 8, borderRadius: 4, background: M.soft, marginTop: 5, overflow: 'hidden' }}>
-        <i style={{ display: 'block', height: '100%', width: `${Math.max(1, Math.min(100, Math.abs(s.value) / top * 100))}%`, background: s.value < 0 ? M.down : s.light ? M.g2 : M.green, borderRadius: 4 }} />
+      <div style={{ height: 8, borderRadius: 4, background: M.soft, marginTop: 4, overflow: 'hidden' }}>
+        <i style={{ display: 'block', height: '100%', width: `${Math.max(1, Math.min(100, Math.abs(s.value) / top * 100))}%`, background: s.key === 'cm2' && s.value < 0 ? M.down : s.kind === 'cost' ? M.g3 : s.minor ? M.g2 : M.green, borderRadius: 4 }} />
       </div>
     </div>
   ))
+}
+
+// Room for ads (desktop RoomBox): how far ROAS can fall before CM2 turns negative.
+function RoomCard({ view }) {
+  const col = view.tone === 'bad' ? M.down : view.tone === 'warn' ? M.amber : M.up
+  return (
+    <Card title="Room for ads" right={<b style={{ fontSize: 14, color: col, fontVariantNumeric: 'tabular-nums' }}>{view.head}</b>}>
+      {view.fill != null && (
+        <div role="img" aria-label={`${view.left} against ${view.right}`} style={{ position: 'relative', height: 8, borderRadius: 4, background: M.soft, overflow: 'hidden' }}>
+          <i style={{ display: 'block', height: '100%', width: `${view.fill}%`, background: col, borderRadius: 4 }} />
+          <u aria-hidden="true" style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: 2, background: M.ink, opacity: 0.55, textDecoration: 'none' }} />
+        </div>
+      )}
+      {view.left && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12, color: M.muted, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}><span>{view.left}</span><span>{view.right}</span></div>}
+      <div style={{ fontSize: 12, color: M.muted, marginTop: 6, lineHeight: 1.4 }}>{view.note}</div>
+    </Card>
+  )
 }
 
 // EBO stores: list + the wide store table full-screen.
@@ -149,9 +176,10 @@ function StoresCard({ rows, renderTable }) {
 }
 
 export default function PnLMobileView({
-  tab, amzView, title, period, start, end, gross, net, units, returnRev, prevGross, daily, dailyPnL, kpiSummary, prevSummary,
+  tab, amzView, title, period, start, end, gross, net, units, orders, returnRev, prevGross, daily, dailyPnL, kpiSummary, prevSummary,
   showMarketing, spendAllocated, returnsNotCaptured, inProgress, actualNet, margin, fvRows, adSpendReal,
   onSimulate, simulateLabel, tools = [], onTool, storeRows, renderStoreTable, notAvailableNote,
+  creditNote = null, creditNotesStep = false, estimatedDays = 0, overall = null, cogsFailed = false,
 }) {
   const bp = useBreakpoint()
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
@@ -162,6 +190,12 @@ export default function PnLMobileView({
   const ps = prevReady ? prevSummary : {}
   const asp = units > 0 ? gross / units : null
   const onNet = actualNet != null ? ' of actual net' : ' of net'
+  // Parity with the desktop channel tabs (MOBILE_PARITY M17-M21): Return % = returned revenue ÷ gross with the change in points,
+  // the Overall tab's own totals, the credit-note tile, Room for ads and the "Where each rupee goes" steps.
+  const rv = returnView({ tab, gross, returnRev, prevGross, prevReturnRev: prevReady ? ps.returnRev : null, returnsNotCaptured, overallReturnPct: overall?.returnPct ?? null })
+  const ov = overall ? overallSummary(overall.entries) : null
+  const loadingCogs = !!overall?.cogsLoading
+  const heroCtx = `${fmtN(units)} units${orders > 0 ? ` · ${fmtN(orders)} orders` : ''}${rv.pct != null ? ` · return ${rv.pct.toFixed(1)}%` : ''}`
 
   // ── Daily rows: gross / ex-GST / units from `daily` (one row per date), the day's net and margin
   // %s from `dailyPnL`; each % carries its numerator and weight so weekly / monthly grouping stays a
@@ -199,14 +233,24 @@ export default function PnLMobileView({
 
   const all = {
     gross: { label: 'Gross revenue', tileLabel: 'Gross', def: 'Gross revenue including GST.', value: fmt(gross), delta: chg(gross, prevGross),
-      sub: [`Net ${fmt(net)}`, ks.cm2 != null && showMarketing && !spendAllocated ? `CM2 ${pctTxt(ks.cm2Pct)}` : null, ks.roas != null && !spendAllocated && showMarketing ? `ROAS ${ks.roas.toFixed(2)}x` : null].filter(Boolean).join(' · '),
+      sub: heroCtx,
       point: r => r.rev, prevPoint: r => r.pRev ?? null, fmtPoint: money },
     net: { label: 'Net revenue', tileLabel: 'Net rev', def: returnsNotCaptured ? 'Gross ex GST: returns are not captured for this channel.' : 'Ex GST, after cancellations, RTO and returns.', value: fmt(net),
       delta: chg(net, ps.net), deltaLoading: prevLoading, sub: gross > 0 ? `${(net / gross * 100).toFixed(1)}% of gross` : undefined,
       ...(hasDayNet ? { point: r => r.dayNet ?? null, prevPoint: r => r.pDayNet ?? null, fmtPoint: money }
         : returnsNotCaptured ? { point: r => r.excRev, prevPoint: r => r.pExcRev ?? null, fmtPoint: money } : {}) },
-    returns: returnsNotCaptured ? null : { label: 'Returns', def: 'Returned, cancelled and RTO revenue (of gross).', value: fmt(returnRev), tileValue: <>{fmt(returnRev)}<Pct v={gross > 0 ? returnRev / gross * 100 : null} /></>,
-      delta: chg(returnRev, ps.returnRev), deltaLoading: prevLoading, lowerIsBetter: true, sub: gross > 0 ? `${(returnRev / gross * 100).toFixed(1)}% of gross` : undefined, ...pctSeries('returnPct') },
+    // Desktop: "Expected return %" (booked "Return %" for Offline), points change, limit line; "Not available" where the desktop says so
+    returns: returnsNotCaptured && !overall ? null : {
+      label: creditNotesStep ? 'Return %' : 'Expected return %', tileLabel: creditNotesStep ? 'Return %' : 'Exp. return',
+      def: creditNotesStep ? 'Credit notes (incl. GST) as % of gross. Offline has no cancellations or RTO: credit notes are its returns.'
+        : overall ? 'Cancellations + RTO + customer returns as % of gross, all channels. Same as Expected return % on the Sales Overview. Last 15 days use each SKU\'s own 30-day rate, because returns take about 2 weeks to post.'
+        : 'Cancellations + RTO + customer returns as % of gross. The last 15 days use each SKU\'s own 30-day rate, because returns take about 2 weeks to post. Same basis as Expected return % on Sales.',
+      value: rv.pct != null ? pctTxt(rv.pct) : '—', delta: rv.change, deltaPts: true, deltaLoading: prevLoading && rv.pct != null && !overall, deltasHidden: !!overall || rv.pct == null, lowerIsBetter: true,
+      sub: rv.pct == null ? (overall ? '' : `Not available for ${title}`) : overall ? '' : `${fmt(returnRev)} ${creditNotesStep ? 'credit notes incl. GST' : 'returned'}${rv.limit != null ? ` · limit ${rv.limit}%` : ''}`,
+      ...(overall ? {} : pctSeries('returnPct')) },
+    cn: creditNote ? { label: 'Credit notes', tileLabel: 'Credit notes', def: 'Offline credit notes ex GST, booked on the credit-note date. Net revenue is ex-GST sales minus these. The line under it is credit notes (incl. GST) as % of gross.',
+      value: fmt(creditNote.cnExc), delta: prevReady && creditNote.prevCnExc > 0 ? pctChange(creditNote.cnExc, creditNote.prevCnExc) : null, deltaLoading: prevLoading, lowerIsBetter: true,
+      sub: gross > 0 ? `ex GST · ${(creditNote.cnRev / gross * 100).toFixed(1)}% of gross incl. GST` : 'ex GST' } : null,
     units: { label: 'Units', def: 'Units sold.', value: fmtN(units), delta: chg(units, ps.units), deltaLoading: prevLoading, point: r => r.units, prevPoint: r => r.pUnits ?? null, fmtPoint: v => fmtN(Math.round(v)) },
     asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: asp != null ? `₹${Math.round(asp).toLocaleString('en-IN')}` : '—',
       delta: prevReady && ps.units > 0 && asp != null ? chg(asp, ps.gross / ps.units) : null, deltaLoading: prevLoading,
@@ -219,8 +263,21 @@ export default function PnLMobileView({
     roas: ks.roas == null ? null : { label: 'ROAS', def: 'Gross revenue (ex GST) ÷ ad spend.', value: `${ks.roas.toFixed(2)}x`, delta: chg(ks.roas, ps.roas), deltaLoading: prevLoading, sub: 'Gross ex GST ÷ spend' },
     cm2: ks.cm2 == null ? null : { label: 'CM2', def: 'CM1 − marketing spend.', value: fmt(ks.cm2), tileValue: <>{fmt(ks.cm2)}<Pct v={ks.cm2Pct} /></>, valueColor: ks.cm2 < 0 ? M.down : undefined, delta: chg(ks.cm2, ps.cm2), deltaLoading: prevLoading, sub: `${pctTxt(ks.cm2Pct)}${onNet}${hasPct('cm2Pct') ? ' · chart: daily %' : ''}`, ...pctSeries('cm2Pct') },
   }
-  const wanted = tileKeys({ tab, amzView, showMarketing, spendAllocated, returnsNotCaptured, inProgress })
-  let tiles = wanted.filter(k => all[k]).map(k => ({ key: k, ...all[k] }))
+  if (ov) {
+    // Overall (desktop PnLOverallV2): totals over the channels that have each figure; no change shown (the desktop shows none)
+    const { tot, room: oRoom } = ov
+    const wait = v => (loadingCogs ? '…' : v)
+    const money2 = (x, pct) => ({ value: wait(x != null ? fmt(x) : '—'), tileValue: loadingCogs ? '…' : x != null ? <>{fmt(x)}<Pct v={pct} /></> : '—', deltasHidden: true })
+    all.gm = { label: 'Gross margin', tileLabel: 'GM', def: `Over the ${tot.gm.n} channels that have COGS.`, ...money2(tot.gm.value, tot.gm.pct), sub: `${pctTxt(tot.gm.pct)} of net · ${tot.gm.n} channels` }
+    all.cm1 = { label: 'CM1', def: `Over the ${tot.cm1.n} channels that have CM1.`, ...money2(tot.cm1.value, tot.cm1.pct), sub: `${pctTxt(tot.cm1.pct)} of net · ${tot.cm1.n} channels` }
+    all.mktg = { label: 'Ad spend', tileLabel: 'Ad spend', def: 'Real ad spend on the channels with ad data and a CM1. Myntra is not included here (Myntra has no CM1), so the Ads page total, which includes Myntra, is a little higher. EBO’s allocated marketing is shown separately.',
+      value: tot.spend.value != null ? fmt(tot.spend.value) : '—', deltasHidden: true, sub: `${tot.spend.n} channels, excl. Myntra` }
+    all.roas = { label: 'ROAS', def: 'Gross revenue ex GST ÷ ad spend over the channels with real ad spend.', value: wait(oRoom.mode === 'ads' ? `${oRoom.roas.toFixed(2)}x` : '—'), deltasHidden: true, sub: oRoom.mode === 'ads' ? 'Gross ex GST ÷ spend' : '' }
+    all.cm2 = { label: 'CM2', def: `Over the ${tot.cm2.n} channels that have CM2 (incl. EBO’s allocated marketing).`, ...money2(tot.cm2.value, tot.cm2.pct), sub: `${pctTxt(tot.cm2.pct)} of net · ${tot.cm2.n} channels` }
+  }
+  const wanted = tileKeys({ tab, amzView, showMarketing, spendAllocated, returnsNotCaptured, inProgress, overall: !!overall })
+  // a tile with a ▲/▼ has no room for the % beside the ₹ (it was cut off): the % is in the hero line when the tile is selected
+  let tiles = wanted.filter(k => all[k]).map(k => ({ key: k, ...all[k], ...(all[k].deltasHidden ? {} : { tileValue: undefined }) }))
   // Even grid: drop the last tile if a missing value left an odd count (the strip names what's missing)
   if (tiles.length % 2 && tiles.length > 1) tiles = tiles.slice(0, -1)
   // The laptop cards that say "Not available" on this tab are left out here; one strip names them.
@@ -327,13 +384,11 @@ export default function PnLMobileView({
     return () => window.removeEventListener('pnl:export', onExport)
   }, [fvRows, margin, tab, cols.spend])
 
-  const ladder = [
-    { name: 'Gross revenue', value: gross },
-    { name: 'Net revenue', value: net, pct: gross > 0 ? `${(net / gross * 100).toFixed(1)}% of gross` : null },
-    ks.gm != null && { name: 'Gross margin', value: ks.gm, pct: pctTxt(ks.gmPct) },
-    ks.cm1 != null && { name: 'CM1', value: ks.cm1, pct: pctTxt(ks.cm1Pct) },
-    ks.cm2 != null && showMarketing && !spendAllocated && { name: 'CM2', value: ks.cm2, pct: pctTxt(ks.cm2Pct), light: true },
-  ].filter(Boolean)
+  const steps = bridgeRows({ gross, returnRev, net, kpi: ks, prevSummary, prevGross, estimatedDays,
+    flags: { returnsNotCaptured, inProgress: !!inProgress, creditNotes: creditNotesStep, showMarketing, spendAllocated }, overall: ov })
+  const room = ov ? (loadingCogs ? null : ov.room) : inProgress ? null : roomForAds({ roas: ks.roas, spend: ks.spend, cm1: ks.cm1, cm1ExcRev: ks.cm1ExcRev, cm1Pct: ks.cm1Pct, cm1Bar: margin?.bars?.cm1, allocated: !!spendAllocated })
+  const roomCard = roomView(room)
+  const roomNote = ov && ov.room.mode === 'ads' && ov.room.channels?.length ? `ROAS and breakeven are over ${ov.room.channels.join(', ')} (the channels with real ad spend).` : null
 
   const sheetRow = sheetKey ? rowByKey[sheetKey] : null
   const productListProps = {
@@ -346,7 +401,10 @@ export default function PnLMobileView({
     <div className="pnl-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24, color: M.ink }}>
       {(inProgress || PROGRESS_NOTE[tab]) && <InfoStrip icon="◔" text={`In progress. ${inProgress || PROGRESS_NOTE[tab]}`} />}
       {!inProgress && !PROGRESS_NOTE[tab] && missing.length > 0 && <InfoStrip text={notAvailableNote || `${listJoin(missing)} ${missing.length === 1 ? "isn't" : "aren't"} available for ${title} yet.`} />}
+      {cogsFailed && <InfoStrip text="Cost sheet couldn’t be loaded: COGS and margins are estimates from ASP. Refresh to retry." />}
       <MasterTrendCard key={`${tab}:${amzView}:${title}`} metrics={tiles} rawRows={rawRows} groupTrend={groupSumTrend} start={start} end={end} layout={layout} />
+
+      {roomCard && <RoomCard view={{ ...roomCard, note: roomNote ? `${roomCard.note} ${roomNote}` : roomCard.note }} />}
 
       {margin && (
         <WatchlistCard result={margin} channel={title} variant="mobile" onOpenRule={setRuleList}
@@ -364,9 +422,9 @@ export default function PnLMobileView({
         </Card>
       )}
 
-      {!inProgress && ladder.length > 2 && (
-        <Card title="Margin ladder" right={<span style={{ fontSize: 12, color: M.muted }}>% of net rev</span>}>
-          <Ladder steps={ladder} />
+      {steps.length > 2 && (
+        <Card title="Where each rupee goes" sub={`gross to ${inProgress && !overall ? 'net' : 'profit after ads'} · ▲/▼ vs previous period`}>
+          <Ladder steps={steps} />
         </Card>
       )}
 

@@ -153,6 +153,7 @@ import { useAdsMonthly } from './ads/useAdsMonthly.js'
 import { useAdsCampaigns } from './ads/useAdsCampaigns.js'
 import { readAdsBe, writeAdsBe } from './ads/desktop/adsBeCache.js'
 import { seriesFor, buildDailyByChannel, computeAdsRules, OVERALL_CHANNELS, TOTAL_SALES_ROAS_INFO } from './ads/adsData.js'
+import { adsOrders, tabBreakeven, channelBreakevens, overallBeByProd, beLine, credView, pctChange as adsPctChange } from './ads/adsParityMobile.js'
 import { SalesFilterButton } from './sales/SalesFilters.jsx'
 import { InvFilterButton } from './inventory/mobile/InvFilters.jsx'
 import { invStripItems, invRemoveFilter, invClearFilters } from './inventory/mobile/invFilterState.js'
@@ -12233,6 +12234,14 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
   const adsCampaignsState = useAdsCampaigns(filters.start, filters.end, desktopV2 && selPlatform !== 'CRED')
   const adsBp = useBreakpoint()
   const adsMobileLayout = adsBp.width < 1024 || adsBp.isPhoneLandscape
+  // Phone / tablet Overall: the per-channel breakeven pass (hidden P&L Overall) starts once the page has painted, as on desktop
+  useEffect(() => {
+    if (!adsMobileLayout || selPlatform) return undefined
+    const ric = typeof requestIdleCallback === 'function' ? requestIdleCallback : cb => setTimeout(cb, 200)
+    const cic = typeof cancelIdleCallback === 'function' ? cancelIdleCallback : clearTimeout
+    const id = ric(() => setAdsBeWanted(true), { timeout: 1500 })
+    return () => cic(id)
+  }, [adsMobileLayout, selPlatform])
 
   // B2: ROAS is plain text; red only where it's below 1x (the product rows use the product's
   // breakeven ROAS where P&L has it). The old green / amber chips were decorative.
@@ -12567,11 +12576,21 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
   }
 
   // ── Below 1024px: the mobile layout (ADS_MASTER_PLAN.md Part B §3), same values as the laptop cards ──
-  if (adsMobileLayout && selPlatform !== 'CRED') {
+  if (adsMobileLayout) {
     const chg = (cur, prev) => (prev > 0 && cur != null ? (cur - prev) / prev * 100 : null)
+    // Desktop parity (MOBILE_PARITY M22 / M23 / N7): orders and cost / order from the Sales order counts (Overall = ad channels only),
+    // breakeven ROAS from P&L (channel tabs: their own pass; Overall: the hidden Overall pass), CRED on its own phone cards.
+    const isCredM = selPlatform === 'CRED'
+    const beKeyM = [filters.start, filters.end, ...['category', 'subCategory', 'sku', 'subChannel', 'region', 'state', 'city', 'paymentType', 'channelGroup'].map(k => [].concat(filters[k] || '').join(','))].join('|')
+    const beHitM = !selPlatform ? (adsChBE && adsChBE.key === beKeyM ? adsChBE : readAdsBe(beKeyM)) : null
+    const chBeM = channelBreakevens(beHitM)
+    const tabBeM = selPlatform && adsPnlTab && adsMargHit?.margins ? tabBreakeven(adsMargHit.margins) : null
+    const overallBeProdM = overallBeByProd(beHitM)
     const metaSp = filtTotals.find(t => t.platform === 'Meta')?.spend || 0
     const googleSp = filtTotals.find(t => t.platform === 'Google')?.spend || 0
     const heroSpend = isD2C ? (isCatFiltered ? totalSpend : totalSpend + (additionalSpend || 0)) : totalSpend
+    const ordM = adsOrders({ tab: selPlatform, data, totals, prevTotals, netRev: platformNetRev, prevNetRev: prevPlatformNetRev, credSpend: credAdditionalSpend, channelBE: chBeM, ordersReady: chMapLive, filtered: isCatFiltered, heroSpend, prevSpend })
+    const roasBe = !isCatFiltered && tabBeM != null && tabBeM !== Infinity ? beLine(overallRoas, tabBeM) : null
     // daily rows: spend / revenue (dailyArr, as the laptop trend) + clicks / impressions; previous period by day index
     const clk = {}
     filtDaily.forEach(d => { const o = clk[d.date] || (clk[d.date] = { clicks: 0, impressions: 0, meta: 0, google: 0 }); o.clicks += d.clicks || 0; o.impressions += d.impressions || 0; if (d.platform === 'Meta') o.meta += d.spend || 0; if (d.platform === 'Google') o.google += d.spend || 0 })
@@ -12591,9 +12610,10 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
       spend: { label: 'Total spend', tileLabel: 'Spend', value: fmt(heroSpend), delta: chg(heroSpend, prevSpend), lowerIsBetter: true, def: 'Ad spend in the period.',
         sub: `Ad rev ${fmt(totalRevenue)} · ROAS ${overallRoas.toFixed(2)}x`, point: r => r.spend, prevPoint: r => r.pSpend, fmtPoint: money },
       revenue: { label: 'Ad revenue (total sales)', tileLabel: 'Ad revenue', value: fmt(totalRevenue), delta: chg(totalRevenue, prevRevenue), def: TOTAL_SALES_ROAS_INFO, point: r => r.revenue, fmtPoint: money },
-      roas: { label: 'Total-sales ROAS', tileLabel: 'ROAS', value: `${overallRoas.toFixed(2)}x`, delta: chg(overallRoas, prevRoas), def: TOTAL_SALES_ROAS_INFO, point: r => (r.spend > 0 ? r.revenue / r.spend : null), fmtPoint: v => `${v.toFixed(2)}x` },
-      orders: { label: 'Orders', value: fmtN(currentOrders), delta: chg(currentOrders, prevOrders), def: 'Distinct orders in the channel.' },
-      cpo: { label: 'Cost per order', tileLabel: 'Cost / order', value: costPerOrder > 0 ? `₹${Math.round(costPerOrder).toLocaleString('en-IN')}` : '—', delta: chg(costPerOrder, prevCpo), lowerIsBetter: true, def: 'Spend ÷ orders.' },
+      roas: { label: 'Total-sales ROAS', tileLabel: 'ROAS', value: `${overallRoas.toFixed(2)}x`, delta: chg(overallRoas, prevRoas), def: `${TOTAL_SALES_ROAS_INFO} BE = breakeven ROAS from P&L (gross ex GST ÷ CM1): the ROAS at which profit after ads is zero.`, sub: roasBe?.text, point: r => (r.spend > 0 ? r.revenue / r.spend : null), fmtPoint: v => `${v.toFixed(2)}x` },
+      orders: { label: 'Orders', value: ordM.cur != null ? fmtN(Math.round(ordM.cur)) : '—', delta: adsPctChange(ordM.cur, ordM.prev), deltasHidden: isCatFiltered, sub: isCatFiltered ? 'not by category' : !selPlatform ? 'ad channels only' : isD2C ? 'Shopify orders' : undefined,
+        def: isCatFiltered ? 'Not available by category.' : !selPlatform ? 'Orders of the ad channels only (EBO and offline are left out). Vendor Central and quick commerce report units, counted as orders. Same figure as the Sales page per channel.' : 'Same order count as the Sales page for this channel (Amazon: Seller Central orders + Vendor Central units, Flipkart: with its estimated days, quick commerce: units).' },
+      cpo: { label: 'Cost per order', tileLabel: 'Cost / order', value: ordM.cpo != null ? `₹${Math.round(ordM.cpo).toLocaleString('en-IN')}` : '—', delta: adsPctChange(ordM.cpo, ordM.prevCpo), deltasHidden: isCatFiltered, lowerIsBetter: true, sub: isCatFiltered ? 'not by category' : 'spend ÷ orders', def: isCatFiltered ? 'Not available by category.' : 'Ad spend ÷ orders.' },
       ctr: { label: 'CTR', value: `${overallCtr.toFixed(2)}%`, delta: chg(overallCtr, prevCtr), def: 'Clicks ÷ impressions.', point: r => (r.impressions > 0 ? r.clicks / r.impressions * 100 : null), prevPoint: r => (r.pImpr > 0 ? r.pClicks / r.pImpr * 100 : null), fmtPoint: v => `${v.toFixed(2)}%` },
       cpc: { label: 'CPC', value: `₹${overallCpc.toFixed(2)}`, delta: chg(overallCpc, prevCpc), lowerIsBetter: true, def: 'Spend ÷ clicks.', point: r => (r.clicks > 0 ? r.spend / r.clicks : null), prevPoint: r => (r.pClicks > 0 ? r.pSpend / r.pClicks : null), fmtPoint: v => `₹${v.toFixed(2)}` },
       cpm: { label: 'CPM', value: overallCpm > 0 ? `₹${Math.round(overallCpm).toLocaleString('en-IN')}` : '—', delta: chg(overallCpm, prevCpm), lowerIsBetter: true, def: 'Cost per 1,000 impressions.', point: r => (r.impressions > 0 ? r.spend / r.impressions * 1000 : null), prevPoint: r => (r.pImpr > 0 ? r.pSpend / r.pImpr * 1000 : null), fmtPoint: v => `₹${Math.round(v)}` },
@@ -12602,21 +12622,44 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
       cac: { label: 'CAC (D2C)', tileLabel: 'CAC', value: cac > 0 ? `₹${Math.round(cac).toLocaleString('en-IN')}` : '—', delta: null, deltasHidden: true, def: `Meta + Google spend ÷ ${fmtN(shopifyNewCustomers)} new customers. No previous new-customer count, so no ▲/▼.` },
     }
     const keys = isD2C ? ['spend', 'meta', 'google', 'revenue', 'roas', 'orders', 'cac', 'ctr'] : ['spend', 'revenue', 'roas', 'orders', 'cpo', 'ctr', 'cpc', 'cpm']
-    const metrics = keys.map(k => ({ key: k, ...all[k] }))
+    // CRED (desktop `cred` block): one monthly manual spend figure, no ad platform, no daily series: its own tiles
+    const cv = isCredM ? credView(data.cred) : null
+    const credAll = isCredM ? {
+      spend: { label: 'CRED ad spend', tileLabel: 'Spend', value: cv.spend != null ? fmt(cv.spend) : '—', deltasHidden: true, def: 'One monthly manual figure entered by the team, not read from an ad platform. Overall adds it to the total.', sub: cv.spend > 0 ? 'one monthly manual figure' : 'no spend entered this month' },
+      revenue: { label: 'Revenue ex GST', tileLabel: 'Revenue', value: fmt(totalRevenue), deltasHidden: true, sub: 'CRED sales ex GST', def: `${TOTAL_SALES_ROAS_INFO}` },
+      orders: { label: 'Orders', value: fmtN(Math.round(cv.orders || 0)), deltasHidden: true, def: 'Orders on CRED in the period.' },
+      cpo: { label: 'Cost per order', tileLabel: 'Cost / order', value: cv.spend > 0 && cv.orders > 0 ? fmt(cv.spend / cv.orders) : '—', deltasHidden: true, def: 'The monthly CRED figure ÷ orders.', sub: 'spend ÷ orders' },
+      units: { label: 'Units', value: fmtN(Math.round(cv.units || 0)), deltasHidden: true, def: 'Items sold on CRED in the period.' },
+      aov: { label: 'AOV', value: cv.aov != null ? fmt(cv.aov) : '—', deltasHidden: true, def: 'Average order value, gross inc GST.' },
+    } : null
+    const metrics = isCredM ? ['revenue', 'spend', 'orders', 'cpo', 'units', 'aov'].map(k => ({ key: k, ...credAll[k] })) : keys.map(k => ({ key: k, ...all[k] }))
     const chLabel = ADS_PLATFORMS.find(p => p.id === (selPlatform || 'All'))?.label || 'Overall'
+    // Platform overview: spend, total-sales ROAS and the channel's breakeven ROAS from P&L (CRED's monthly figure is a row too, as the desktop Channels table)
     const overview = !selPlatform ? (() => {
-      const rows = OVERALL_CHANNELS.map(c => ({ key: c.key, label: c.label, spend: filtTotals.filter(t => c.platforms.includes(t.platform)).reduce((s2, t) => s2 + (t.spend || 0), 0), rev: platformNetRev[c.key] || 0 })).filter(r2 => r2.spend > 0)
+      const rows = [...OVERALL_CHANNELS.map(c => ({ key: c.key, label: c.label, spend: filtTotals.filter(t => c.platforms.includes(t.platform)).reduce((s2, t) => s2 + (t.spend || 0), 0), rev: platformNetRev[c.key] || 0 })),
+        { key: 'CRED', label: 'CRED', spend: credAdditionalSpend || 0, rev: platformNetRev.CRED || 0 }].filter(r2 => r2.spend > 0)
       const top = Math.max(1, ...rows.map(r2 => r2.spend))
-      return rows.sort((p, q) => q.spend - p.spend).map(r2 => ({ ...r2, roas: r2.spend > 0 ? r2.rev / r2.spend : null, share: r2.spend / top * 100 }))
+      return rows.sort((p, q) => q.spend - p.spend).map(r2 => {
+        const roas = r2.spend > 0 ? r2.rev / r2.spend : null, be = chBeM[r2.key]
+        return { ...r2, roas, share: r2.spend / top * 100, be: beLine(roas, be), noBe: r2.key === 'Myntra' || r2.key === 'CRED' }
+      })
     })() : null
     const amazonSplit = selPlatform === 'Amazon' ? ['Sponsored Products', 'Sponsored Brands', 'Sponsored Display'].map((n2, i) => ({ key: n2, label: n2.replace('Sponsored ', ''), value: (ads.byAdType || []).filter(r2 => r2.platform === 'Amazon' && r2.adType === n2).reduce((s2, r2) => s2 + (r2.spend || 0), 0), color: [C.m.green, C.m.g2, C.m.g3][i] })).filter(p => p.value > 0) : null
-    const catRowsM = (() => {
+    const catRowsM = isCredM ? cv.cats.map(r2 => ({ isCat: true, category: r2.name, spend: r2.spend, revenue: r2.rev, n: cv.prods.filter(x => x.cat === r2.name).length })) : (() => {
       const m = {}
       adsProductRows.forEach(r2 => { const o = m[r2.category] || (m[r2.category] = { isCat: true, category: r2.category, spend: 0, revenue: 0, n: 0 }); o.spend += r2.spend || 0; o.revenue += r2.revenue || 0; o.n++ })
       // D3 labelled rows, the same as the laptop table
       adsExtraRows.forEach(r2 => { m[r2.label] = { isCat: true, category: r2.label, spend: r2.spend, revenue: r2.revenue, n: 1 } })
       return Object.values(m)
     })()
+    // Overall: the spending-at-a-loss rule needs each product's breakeven from the hidden Overall P&L pass (same rule as the desktop v2Watch)
+    const watchM = isCredM ? null : (selPlatform || !overallBeProdM ? adsWatch : computeAdsRules({
+      rows: adsProductRows, prevByProd: adsPrevByProd, beRoasByProd: overallBeProdM, unattributed: adsUnattributed, totalSpend,
+      cpc: totalClicks > 0 ? totalSpend / totalClicks : null, prevCpc: prevClicks > 0 ? prevSpend / prevClicks : null, channel: chLabel, fmt,
+    }))
+    const lastAdsDateM = dailyArr.length ? dailyArr[dailyArr.length - 1].date : null
+    const dayMsM = 86400000, ddM = x => Date.parse(`${x}T00:00:00Z`)
+    const dataMatchesRangeM = dailyArr.length > 0 && Math.abs(ddM(dailyArr[0].date) - ddM(filters.start)) <= 3 * dayMsM && Math.abs(ddM(filters.end) - ddM(lastAdsDateM)) <= 3 * dayMsM
     return (
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
         {adsPnlTab && data && adsPnlReady && (
@@ -12624,11 +12667,17 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
             offlineSub="all" setOfflineSub={() => {}} d2cSubCh="all" setD2cSubCh={() => {}} summaryOnly withMargins
             onSummary={sm => setAdsMargins({ key: adsProbeKey, margins: sm.margins })} />
         )}
+        {!selPlatform && data && adsPnlReady && adsBeWanted && !beHitM && (
+          <PnLPage data={data} filters={filters} activeTab="all" setActiveTab={() => {}} amzChannelView="all" setAmzChannelView={() => {}}
+            offlineSub="all" setOfflineSub={() => {}} d2cSubCh="all" setD2cSubCh={() => {}} summaryOnly withChannelBE
+            onChannelBE={v => { const o = { key: beKeyM, ...v }; if (dataMatchesRangeM && Object.values(v.channels || {}).some(x => x && x.cm1 != null)) writeAdsBe(beKeyM, o); setAdsChBE(o) }} />
+        )}
         <div className="page-scroll" style={{ padding: '12px 12px 0' }}>
-          <AdsMobileView channel={chLabel} metrics={metrics} trendRows={trendRows} start={filters.start} end={filters.end} fmt={fmt}
-            watch={adsWatch} dayRows={adsDayRows} series={adsSeries} monthly={adsMonthly} shareRows={adsShareRows} pacing={adsPacing}
-            overview={overview} amazonSplit={amazonSplit} unattributed={adsUnattributed} totalSpend={totalSpend}
-            catRows={catRowsM} prodRows={[...adsProductRows, ...adsExtraRows.map(r2 => ({ ...r2, subCategory: r2.label }))]} beRoas={adsBeRoas} pendingNote={adsPendingNote} />
+          <AdsMobileView channel={chLabel} metrics={metrics} trendRows={isCredM ? [] : trendRows} start={filters.start} end={filters.end} fmt={fmt} credMode={isCredM}
+            watch={watchM} dayRows={isCredM ? [] : adsDayRows} series={adsSeries} monthly={adsMonthly} shareRows={adsShareRows} pacing={adsPacing}
+            overview={overview} amazonSplit={amazonSplit} unattributed={isCredM ? 0 : adsUnattributed} totalSpend={totalSpend}
+            catRows={catRowsM} prodRows={isCredM ? cv.prods.map(r2 => ({ category: r2.cat, subCategory: r2.name, spend: r2.spend, revenue: r2.rev })) : [...adsProductRows, ...adsExtraRows.map(r2 => ({ ...r2, subCategory: r2.label }))]}
+            beRoas={selPlatform ? adsBeRoas : overallBeProdM} pendingNote={adsPendingNote} beNote={roasBe ? { text: roasBe.text.replace(/^BE /, ''), color: roasBe.color } : null} />
         </div>
       </div>
     )
