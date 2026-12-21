@@ -38,8 +38,8 @@ function SummaryCard({ summary, regular, lastSalesDate, layout }) {
     { key: 'blk', label: 'Blocked RAW', value: fmtNum(regular.rawBlockedInvt), def: 'RAW units blocked (on hold) in the warehouse.' },
     { key: 'b2c', label: 'Avg sale (B2C)', value: `${fmtNum(summary.avgSaleB2C)}/day`, def: 'Average B2C units sold per day over the avg sale window.' },
     { key: 'tot', label: 'Total avg sale', value: `${fmtNum(summary.totalAvgSale)}/day`, def: 'Average units sold per day across all sales types (B2C + B2B + PO).' },
-    { key: 'cover', label: 'Ready-to-ship cover', tileLabel: 'RTS cover', value: rtdCover == null ? '—' : `${fmtInt(rtdCover)} days`, def: 'Ready-to-dispatch units ÷ total avg sale: how many days the stock that can ship today would last.' },
     { key: 'doi', label: 'Days of inventory', value: `${fmtDays(doi)} days`, status: doi <= 15 ? 'bad' : undefined, def: 'Total units ÷ average units sold per day (or order allocation, if higher).' },
+    { key: 'cover', label: 'Ready-to-ship cover', value: rtdCover == null ? '—' : `${fmtInt(rtdCover)} days`, def: 'Ready-to-dispatch units ÷ total avg sale: how many days the stock that can ship today would last.' },
   ]
   const parts = [{ ...SPLIT[0], value: regular.rtdInvt }, { ...SPLIT[1], value: regular.rawInvt }, { ...SPLIT[2], value: regular.rawBlockedInvt }]
   return (
