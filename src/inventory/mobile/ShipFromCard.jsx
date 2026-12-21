@@ -34,7 +34,7 @@ export default function ShipFromCard({ fd, invData, rangeText, revenueAvailable 
   ]
   const tile = (label, value, sub, def, color) => (
     <div style={{ background: M.soft, borderRadius: M.radius.tile, padding: '10px 12px', minWidth: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.03em', color: M.muted }}><span style={{ minWidth: 0 }}>{label}</span>{def && <InfoPopover title={label} text={def} />}</div>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 4, minHeight: 30, fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.03em', color: M.muted }}><span style={{ minWidth: 0 }}>{label}</span>{def && <InfoPopover title={label} text={def} />}</div>
       <div style={{ fontSize: M.type.tileValue + 4, fontWeight: 700, color: color || M.ink, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>{value}</div>
       <div style={{ fontSize: 12, color: M.muted, marginTop: 2 }}>{sub}</div>
     </div>
@@ -55,8 +55,8 @@ export default function ShipFromCard({ fd, invData, rangeText, revenueAvailable 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8, marginBottom: 12 }}>
         <div style={{ gridColumn: '1 / -1' }}>{tile('Shipped from the nearest warehouse', pct1(s.localPct), `${fv(s.local)} of ${fv(s.total)}`, 'Orders shipped from the warehouse nearest to the customer (Mumbai and Pune count as one), as in the Fill rate.')}</div>
         {s.hasStock && <>
-          {tile('Avoidable long hauls', fv(s.ready), 'far, nearest had ready stock', 'Far shipments while the nearest warehouse had ready stock.', M.down)}
-          {tile('Stock-placement gap', fv(s.none), 'far, nearest had none', 'Far shipments because the nearest warehouse had none of the SKU.')}
+          {tile('Avoidable long hauls', fv(s.ready), 'far, nearest had ready stock', null, M.down)}
+          {tile('Stock-placement gap', fv(s.none), 'far, nearest had none', null)}
         </>}
       </div>
       <MixBar parts={parts} height={8} legend fmt={fv} label="Shipments by outcome" />
