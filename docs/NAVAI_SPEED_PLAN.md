@@ -399,3 +399,20 @@ build has CPU for the whole time; the request timeout must cover the build (Clou
 in-process hourly timer then; keep the start-up build. Caveats: the refresh reaches only the instance that receives the call
 (other instances keep their own copy until their next call or restart), so with more than one instance add a short
 "refresh if older than 60 min" check on the chat path, run in the background. One more Scheduler job to own.
+
+## P2.15 Build status (branch navai/phase2, from navai/speed 447c7ff3; local commits only)
+
+**Step 1: streaming status lines + time budget + parallel tool calls (built 21 Dec 2026).**
+- Connector: `lib/progress.js` (NDJSON reply when the body has `stream:true` and `NAVAI_STREAM=1`; status start/done lines,
+  10 s ping, one `answer` line, `error` line instead of an HTTP error once streaming started); `lib/budget.js` (D9: soft 60 s,
+  hard 90 s, 4 steps; `NAVAI_BUDGET_SOFT_S`, `NAVAI_BUDGET_HARD_S`, `NAVAI_STEPS`). Past soft: no new tools, the next call
+  writes the answer and says what is missing. Past hard: a "**Partial answer**" with the last computed table, never empty.
+  Number-check rewrite only while it can finish before the soft limit, the Opus retry only in the first 40 s. All tool calls of
+  one turn run together (results applied in the order asked).
+- Dashboard: `api/pulse.js` passes `stream:true` up and pipes the NDJSON back after a "Checking your access" line (auth
+  failures keep their real 401/403/503); `src/ask/mockData.js` reads the stream; `ThinkingSteps` shows the steps (desktop and
+  phone). Old connector or `NAVAI_STREAM` off → plain JSON, unchanged.
+- Tests: `scripts/test-budget.mjs`, `scripts/smoke-stream-budget.mjs` (mock model: NDJSON, flag off, parallel tools, soft and
+  hard limits), `src/ask/stream.test.js`.
+- Rollout: deploy the connector with `NAVAI_STREAM=1`; the UI asks for the stream only after the dashboard change is merged.
+  Either side alone keeps working.

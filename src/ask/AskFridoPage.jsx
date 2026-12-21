@@ -5,6 +5,7 @@ import ChatTopBar from './ChatTopBar.jsx';
 import ChatThread from './ChatThread.jsx';
 import ChatComposer from './ChatComposer.jsx';
 import { sendMessage } from './mockData.js';
+import { addStep } from './thinkingSteps.js';
 import PulseMobile from './PulseMobile.jsx';
 import { useBreakpoint } from '../responsive/useBreakpoint.js';
 import { cleanConversations, newChatId, titleFrom } from './pulseShared.js';
@@ -108,7 +109,7 @@ export default function AskFridoPage({ userProfile, session, areas, canFiles = f
         messages: [
           ...c.messages,
           { id: 'm' + Date.now(), role: 'user', text, ...(extra?.chips?.length ? { files: extra.chips } : {}) },
-          { id: 'thinking-' + Date.now(), role: 'assistant', thinking: true },
+          { id: 'thinking-' + Date.now(), role: 'assistant', thinking: true, steps: [], startedAt: Date.now() },
         ],
       };
     }));
@@ -116,7 +117,11 @@ export default function AskFridoPage({ userProfile, session, areas, canFiles = f
     let failed = false;
     setSending(true); setBusy('navai-answer', true);
     try {
-      const response = await sendMessage(messagesForApi, session?.access_token);
+      // status lines while NavAI works (streamed; the thinking bubble shows them as steps)
+      const onStatus = ev => setConversations(prev => prev.map(c => (c.id !== currentId ? c : {
+        ...c, messages: c.messages.map(m => (m.thinking ? { ...m, steps: addStep(m.steps, ev) } : m)),
+      })));
+      const response = await sendMessage(messagesForApi, session?.access_token, onStatus);
       setConversations(prev => prev.map(c => {
         if (c.id !== currentId) return c;
         const msgs = c.messages.filter(m => !m.thinking);

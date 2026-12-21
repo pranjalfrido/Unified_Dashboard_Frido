@@ -31,6 +31,8 @@ import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowled
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
 import { knownNumbers, unverified, underivable, connectorTotals, replaceTables, tsvToMarkdown, claimWholes, fixTableCells } from './lib/numberCheck.js';
 import { completeDayCompare, compareNote, syncFix } from './lib/syncDay.js';
+import { startReply, streamWanted, toolLabel } from './lib/progress.js';
+import { budgetFrom, withDeadline, TIMED_OUT, partialAnswer } from './lib/budget.js';
 import { fixFormats, finishAnswer, quantityBackstop, QUANTITY_Q, CHANGE_Q, pnlFacts } from './lib/answerFix.js';
 import { sqlGuard } from './lib/sqlGuard.js';
 import { buildInventoryIndex, inventoryProductsTool, inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInventoryAsk, inventoryFinal, hasSkuTable, isTransferQuestion, transferAnswer, stockCodeAnswer } from './lib/inventoryProducts.js';
@@ -521,6 +523,7 @@ const httpServer = http.createServer(async (req, res) => {
   if (req.method === 'POST' && req.url === '/chat') {
     setCors(req, res);
     const T = startTiming(); // no-op unless NAVAI_TIMING=1 (lib/timing.js)
+    const chatStart = Date.now();
 
     const authResult = await validateRequest(req).catch(() => ({
       ok: false, status: 500, message: 'Auth check failed.'
@@ -557,12 +560,16 @@ const httpServer = http.createServer(async (req, res) => {
 
     // The asking person's page access comes from api/pulse.js; without it (a direct call) NavAI gets no pages.
     const user = { ...authResult.user, access: normaliseAccess(body?.access) };
+    // Streaming status lines (stream:true + NAVAI_STREAM=1, lib/progress.js) and the 60 / 90 s budget (lib/budget.js, D9).
+    // Errors above keep their real HTTP status; from here on every reply goes through out.send().
+    const out = startReply(res, { stream: streamWanted(body) });
+    const B = budgetFrom(process.env, chatStart);
+    const doneUnderstanding = out.status('Understanding the question');
 
     // Files attached to the question (second check; api/pulse.js already did the first). Needs 'ask:files' (admins have it).
     const filesOk = checkAttachments(messages, user);
     if (!filesOk.ok) {
-      res.writeHead(filesOk.status, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: filesOk.error }));
+      out.send(filesOk.status, { error: filesOk.error });
       return;
     }
     const attached = describeAttachments(messages);
@@ -590,8 +597,7 @@ const httpServer = http.createServer(async (req, res) => {
     const denial = preflightDenial(user, lastUserMsg, flow?.mode === 'ack' ? null : flow);
     if (denial) {
       log({ user: user.email, role: user.role, target: 'chat_refused_no_permission', allowed: false });
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ text: denial, sql: null, model: null, tableKeys: [], monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) }));
+      out.send(200, { text: denial, sql: null, model: null, tableKeys: [], monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
       return;
     }
     // Fast lane (NAVAI_FAST=1 only; lib/fastPath.js): a single simple metric question answered from the hourly snapshot,
@@ -604,8 +610,7 @@ const httpServer = http.createServer(async (req, res) => {
         const fastTiming = T.finish({ path: 'fast_lane', metric: fast.meta.metric, key: fast.meta.key });
         log({ user: user.email, role: user.role, target: 'chat_fast_lane', allowed: true, metric: fast.meta.metric, key: fast.meta.key, source: fast.meta.source, as_of: fast.meta.asOf, routed: !!fast.meta.routed?.ok });
         if (fastTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...fastTiming });
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ text: fast.text, sql: null, model: fast.meta.routed?.ok ? HAIKU : null, tableKeys: [], fast: true, ...(fastTiming && body?.debugTiming === true ? { timing: fastTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) }));
+        out.send(200, { text: fast.text, sql: null, model: fast.meta.routed?.ok ? HAIKU : null, tableKeys: [], fast: true, ...(fastTiming && body?.debugTiming === true ? { timing: fastTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
         return;
       }
       if (fast?.declined) log({ user: user.email, role: user.role, target: 'chat_fast_lane_declined', allowed: true, reason: String(fast.declined).slice(0, 160), routed: fast.routed ? { ok: fast.routed.ok, reason: fast.routed.reason, canonical: fast.routed.canonical, ms: fast.routed.ms } : null });
@@ -762,12 +767,10 @@ const httpServer = http.createServer(async (req, res) => {
         log({ user: user.email, role: user.role, target: 'chat_usage', allowed: true, model: flowUse.length ? SONNET : null, steps: 0, why: `liquidation_${flow.mode}${flow.kind ? `_${flow.kind}` : ''}`, small_calls: flowUse.length, input_tokens: use.input_tokens, output_tokens: use.output_tokens, cache_read_tokens: use.cache_read_input_tokens, cache_write_tokens: use.cache_creation_input_tokens });
         const flowTiming = T.finish({ path: `flow_${flow.mode}` });
         if (flowTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...flowTiming });
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ text, sql: null, model: flowUse.length ? SONNET : null, tableKeys, ...(flowTiming && body?.debugTiming === true ? { timing: flowTiming } : {}), ...(files.length ? { files: files.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: flowUse.length ? { [SONNET]: { input: use.input_tokens, output: use.output_tokens, cache_read: use.cache_read_input_tokens, cache_write: use.cache_creation_input_tokens } } : {}, per_request: [], flow: `${flow.mode}${flow.kind ? `/${flow.kind}` : ''}`, small_calls: flowUse.length, topics: ['liquidation_flow'] } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) }));
+        out.send(200, { text, sql: null, model: flowUse.length ? SONNET : null, tableKeys, ...(flowTiming && body?.debugTiming === true ? { timing: flowTiming } : {}), ...(files.length ? { files: files.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: flowUse.length ? { [SONNET]: { input: use.input_tokens, output: use.output_tokens, cache_read: use.cache_read_input_tokens, cache_write: use.cache_creation_input_tokens } } : {}, per_request: [], flow: `${flow.mode}${flow.kind ? `/${flow.kind}` : ''}`, small_calls: flowUse.length, topics: ['liquidation_flow'] } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
       } catch (err) {
         console.error('Liquidation flow error:', err);
-        res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'The stock analysis failed. Please try again.' }));
+        out.send(500, { error: 'The stock analysis failed. Please try again.' });
       }
       return;
     }
@@ -823,7 +826,9 @@ ${last.content}`;
       const addUse = (m, u) => { stepUse.push([m === OPUS ? 'O' : 'S', u?.input_tokens || 0, u?.output_tokens || 0, u?.cache_read_input_tokens || 0, u?.cache_creation_input_tokens || 0].join(':')); const x = usageBy[m] || (usageBy[m] = { input: 0, output: 0, cache_read: 0, cache_write: 0, cache_write_1h: 0 }); x.input += u?.input_tokens || 0; x.output += u?.output_tokens || 0; x.cache_read += u?.cache_read_input_tokens || 0; x.cache_write += u?.cache_creation_input_tokens || 0; x.cache_write_1h += u?.cache_creation?.ephemeral_1h_input_tokens || 0; };
 
       // At most 6 steps in the tool loop (12 for planning / analysis questions); a repeated identical tool call in the same answer reuses the result already fetched.
-      const MAX_STEPS = choice.steps;
+      const MAX_STEPS = Math.min(choice.steps, B.steps);   // D9: at most 4 tool steps (NAVAI_STEPS)
+      let hardStop = false;     // the 90 s limit was reached: the best answer so far is returned, marked partial
+      const pendingTools = new Set();
       let extraSteps = 0;      // +1 once when an answer ends with a promise instead of a number (see lib/promiseCheck.js)
       let promiseNudged = false;
       const failures = [];      // "tool: reason" for every tool call that failed, shown when nothing could be computed
@@ -832,6 +837,14 @@ ${last.content}`;
       while (iterations < MAX_STEPS + extraSteps) {
         iterations++;
         T.label(promiseNudged && iterations > 1 ? 'loop_after_promise_nudge' : 'loop');
+        // soft limit (60 s): no new tools; the next call writes the answer from what it has and says what is missing
+        if (!forceFinal && B.pastSoft()) {
+          forceFinal = true;
+          T.count('budget_soft');
+          const last = loopMessages[loopMessages.length - 1];
+          const note = { type: 'text', text: `Time limit: write the answer now from the results you already have (no more tools). Say in one line which part could not be checked in time.` };
+          if (last?.role === 'user') loopMessages = [...loopMessages.slice(0, -1), { ...last, content: Array.isArray(last.content) ? [...last.content, note] : [{ type: 'text', text: String(last.content) }, note] }];
+        }
         const reqParams = {
           model,
           max_tokens: wantOpus ? 16000 : 8192,
@@ -841,7 +854,10 @@ ${last.content}`;
           messages: withCache(loopMessages),
         };
         if (wantOpus) reqParams.thinking = { type: 'adaptive' };
-        const response = await anthropic.messages.create(reqParams);
+        const doneModel = iterations === 1 ? doneUnderstanding : out.status(forceFinal ? 'Writing the answer' : 'Reading the results');
+        const response = await withDeadline(anthropic.messages.create(reqParams), B.left() - 1500);
+        doneModel();
+        if (response === TIMED_OUT) { hardStop = true; T.count('budget_hard'); break; }
 
         addUse(model, response.usage);
 
@@ -865,19 +881,15 @@ ${last.content}`;
           break;
         }
 
-        // Execute tool calls using the same executeTool() as MCP
+        // Execute tool calls using the same executeTool() as MCP. All tool calls of one turn run at the same time (plan P2.8:
+        // tool time becomes the longest call, not the sum); their results are applied below in the order the model asked.
         const toolResults = [];
-        for (const block of response.content) {
-          if (block.type !== 'tool_use') continue;
+        const runTool = async (block, reuseKey, reusedHit, sqlStop) => {
           const { command, target } = block.input;
-          const reuseKey = block.name === 'find_product' || block.name === 'load_knowledge' ? null : `${block.name}:${JSON.stringify(block.input)}`;
-          const toolStart = Date.now();
-          const reusedHit = !!(reuseKey && reuse.has(reuseKey));
-          // ad-hoc SQL: page numbers first (returns), at most MAX_SQL queries per question (lib/sqlGuard.js)
-          const sqlStop = block.name === 'run_command' && target === 'bigquery' && !reusedHit ? sqlGuard(command, { question: chatQuestion, sqlCount }) : null;
-          if (block.name === 'run_command' && target === 'bigquery' && !reusedHit && !sqlStop) sqlCount++;
-          if (sqlStop) T.count('sql_guard_stopped');
-          const result = sqlStop ? { ok: false, guard: true, text: sqlStop } : reuseKey && reuse.has(reuseKey) ? reuse.get(reuseKey) : block.name === 'load_knowledge'
+          const label = toolLabel(block.name, block.input);
+          const doneTool = reusedHit || sqlStop ? () => {} : out.status(label);
+          pendingTools.add(label);
+          const work = (async () => sqlStop ? { ok: false, guard: true, text: sqlStop } : reuseKey && reuse.has(reuseKey) ? reuse.get(reuseKey) : block.name === 'load_knowledge'
             ? { ok: true, text: sectionsForTopics(KNOWLEDGE_FILES, block.input?.topics) }
             : block.name === 'oos_loss'
             ? await executeOos(user, block.input, seenFormatted)
@@ -895,7 +907,33 @@ ${last.content}`;
               ? await executePnl(user, block.input, seenFormatted)
               : block.name === 'dashboard_api'
                 ? await executeDashboardApi(user, block.input, seenFormatted)
-                : await executeTool(user, command, target, seenFormatted);
+                : await executeTool(user, command, target, seenFormatted))();
+          const r = await withDeadline(work, B.left() - 1500);
+          doneTool();
+          if (r === TIMED_OUT) return { ok: false, timedOut: true, error: `${label}: not finished within the time limit`, text: '' };
+          pendingTools.delete(label);
+          return r;
+        };
+        const jobs = [];
+        for (const block of response.content) {
+          if (block.type !== 'tool_use') continue;
+          const { command, target } = block.input;
+          const reuseKey = block.name === 'find_product' || block.name === 'load_knowledge' ? null : `${block.name}:${JSON.stringify(block.input)}`;
+          const reusedHit = !!(reuseKey && reuse.has(reuseKey));
+          // ad-hoc SQL: page numbers first (returns), at most MAX_SQL queries per question (lib/sqlGuard.js)
+          const sqlStop = block.name === 'run_command' && target === 'bigquery' && !reusedHit ? sqlGuard(command, { question: chatQuestion, sqlCount }) : null;
+          if (block.name === 'run_command' && target === 'bigquery' && !reusedHit && !sqlStop) sqlCount++;
+          if (sqlStop) T.count('sql_guard_stopped');
+          const toolStart = Date.now();
+          jobs.push({ block, reuseKey, reusedHit, toolStart, promise: runTool(block, reuseKey, reusedHit, sqlStop) });
+        }
+        if (jobs.length > 1) T.count('tools_parallel');
+        const settled = await Promise.all(jobs.map(j => j.promise.catch(e => ({ ok: false, error: String(e?.message || e), text: '' }))));
+        for (const [ji, job] of jobs.entries()) {
+          const { block, reuseKey, reusedHit, toolStart } = job;
+          const { target, command } = block.input;
+          const result = settled[ji];
+          if (result.timedOut) hardStop = true;
           T.tool(block.name, block.name === 'dashboard_api' ? `${block.input?.endpoint || ''} ${JSON.stringify(block.input?.params || {})}` : block.name === 'run_command' ? `${target}: ${String(command || '').replace(/\s+/g, ' ')}` : JSON.stringify(block.input || {}), Date.now() - toolStart, result, reusedHit);
           if (reuseKey && result.ok && !result.denied) reuse.set(reuseKey, result);
           queriesRun++;
@@ -939,26 +977,30 @@ ${last.content}`;
           { role: 'assistant', content: response.content },
           { role: 'user', content: toolResults },
         ];
+        if (hardStop) break;
       }
 
       T.mark('loop');
       T.set('loop_turns', iterations);
       // If the loop used all its steps while still asking for tools, the answer is written now from what was collected
       // (text written between tool calls is not an answer).
-      if ((lastStop === 'tool_use' || !finalText) && loopMessages.length > messages.length) {
+      if (!hardStop && (lastStop === 'tool_use' || !finalText) && loopMessages.length > messages.length) {
         const lastMsg = loopMessages[loopMessages.length - 1];
         const closing = { type: 'text', text: 'You have used all your tool steps. Write the answer now from the results you already have (do not call tools). Show everything that was computed; if something is missing, say exactly which data is missing or failed.' };
         const forced = lastMsg.role === 'user' && Array.isArray(lastMsg.content) ? [...loopMessages.slice(0, -1), { ...lastMsg, content: [...lastMsg.content, closing] }] : loopMessages;
         if (lastStop === 'tool_use') finalText = '';
         T.label('final_after_max_steps'); T.count('max_steps_reached');
-        const finalResponse = await anthropic.messages.create({
+        const doneWriting = out.status('Writing the answer');
+        let finalResponse = await withDeadline(anthropic.messages.create({
           model,
           max_tokens: 4096,
           system: systemBlocks,
           tools,
           tool_choice: { type: 'none' },
           messages: forced,
-        }).catch(() => null);
+        }).catch(() => null), B.left() - 1500);
+        doneWriting();
+        if (finalResponse === TIMED_OUT) { finalResponse = null; hardStop = true; T.count('budget_hard'); }
         if (finalResponse) {
           addUse(model, finalResponse.usage);
           for (const block of finalResponse.content) {
@@ -967,14 +1009,22 @@ ${last.content}`;
         }
       }
 
+      // Hard limit (90 s, D9): the best answer so far, clearly marked partial; never an empty answer.
+      if (hardStop) {
+        const md = lastTsv ? tsvToMarkdown(lastTsv, 25) : '';
+        finalText = partialAnswer({ lastTable: md, missing: [...pendingTools, ...failures.filter(f => /time limit/.test(f))], seconds: Math.round(B.hard / 1000) });
+        T.count('answer_partial');
+      }
+      const doneChecking = out.status('Checking the numbers');
+
       // Product names must be the SKU master's sub-category. If the answer shows a different name for a
       // SKU, send it back once with the correct names.
-      if (finalText && seenSkus.size) {
+      if (finalText && seenSkus.size && !hardStop) {
         const bad = wrongNames(finalText, seenSkus);
-        if (bad.length) {
+        if (bad.length && B.rewriteOk()) {
           const fix = [...new Map(bad.map(b => [b.sku, b.want])).entries()].map(([k, v]) => `${k} = ${v}`).join('; ');
           T.label('names_fix'); T.count('names_check_fired');
-          const retry = await anthropic.messages.create({
+          let retry = await withDeadline(anthropic.messages.create({
             model,
             max_tokens: 4096,
             system: systemBlocks,
@@ -985,7 +1035,8 @@ ${last.content}`;
               { role: 'assistant', content: finalText },
               { role: 'user', content: `Some product names in your answer are not the SKU master's sub-category. Rewrite the same answer using exactly these names (never invent a product name): ${fix}. Output only the corrected answer; do not mention this instruction or apologise.` },
             ],
-          }).catch(() => null);
+          }).catch(() => null), B.left() - 1500);
+          if (retry === TIMED_OUT) retry = null;
           if (retry) {
             addUse(model, retry.usage);
             for (const block of retry.content) if (block.type === 'text') finalText = block.text;
@@ -1005,7 +1056,7 @@ ${last.content}`;
       // replaced by the computed one (or the table of the last tool result) and the lines with unchecked numbers are dropped.
       // Logged without the question or any file content: only counts. Skipped when a picture/PDF was attached (its numbers
       // cannot be read here) or when no tool was used.
-      if (finalText && (toolTexts.length || computed)) {
+      if (finalText && (toolTexts.length || computed) && !hardStop) {
         const hasBinary = messages.some(m => Array.isArray(m.attachments) && m.attachments.some(a => a.type === 'image' || a.type === 'pdf'));
         const attachedText = messages.flatMap(m => (Array.isArray(m.attachments) ? m.attachments.filter(a => a.type === 'text').map(a => String(a.data)) : []));
         const userText = messages.filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? ''));
@@ -1016,7 +1067,7 @@ ${last.content}`;
         let odd = hasBinary ? [] : check(finalText);
         // Rewrite with the same model first; if the numbers still do not check out, one last rewrite with Opus.
         const rewrite = async m => {
-          const retry = await anthropic.messages.create({
+          let retry = await withDeadline(anthropic.messages.create({
             model: m,
             max_tokens: 4096,
             system: systemBlocks,
@@ -1027,15 +1078,18 @@ ${last.content}`;
               { role: 'assistant', content: finalText },
               { role: 'user', content: `These numbers in your answer are not in the tool results: ${odd.slice(0, 12).join(', ')}. You must not add, subtract, divide, round or compare numbers yourself. Rewrite the same answer using only numbers that appear in the tool results (totals, percentages and comparisons are given there); if a number you wanted is not given, leave it out or say it is not available. Output only the corrected answer; do not mention this instruction.` },
             ],
-          }).catch(() => null);
+          }).catch(() => null), B.left() - 1500);
+          if (retry === TIMED_OUT) retry = null;
           if (retry) {
             addUse(m, retry.usage);
             for (const block of retry.content) if (block.type === 'text') finalText = block.text;
             odd = check(finalText);
           }
         };
-        if (odd.length) { T.label('number_fix'); T.count('number_check_fired'); await rewrite(model); }
-        if (odd.length && model !== OPUS) { T.label('number_fix_opus'); T.count('number_check_opus'); log({ user: user.email, role: user.role, target: 'answer_numbers_opus_retry', allowed: true, unchecked: odd.length, sample: odd.slice(0, 6) }); await rewrite(OPUS); }
+        // the rewrite calls only while the budget allows (plan P2.8): otherwise the unchecked lines are dropped below
+        if (odd.length && !B.rewriteOk()) T.count('number_fix_skipped_budget');
+        if (odd.length && B.rewriteOk()) { T.label('number_fix'); T.count('number_check_fired'); await rewrite(model); }
+        if (odd.length && model !== OPUS && B.opusRetryOk() && B.rewriteOk()) { T.label('number_fix_opus'); T.count('number_check_opus'); log({ user: user.email, role: user.role, target: 'answer_numbers_opus_retry', allowed: true, unchecked: odd.length, sample: odd.slice(0, 6) }); await rewrite(OPUS); }
         if (odd.length) {
           let replaced = 'none';
           if (computed) { finalText = computed.text; replaced = computed.kind; }
@@ -1106,8 +1160,7 @@ ${last.content}`;
           ? `I ran ${queriesRun} data ${queriesRun === 1 ? 'request' : 'requests'}${denials ? ` (${denials} denied)` : ''}${queryErrors ? ` (${queryErrors} failed)` : ''}`
           : 'I could not start a data query';
         const missing = failures.length ? `; data that failed: ${[...new Set(failures)].join('; ')}. Nothing was computed, so I can't give a number yet.` : lastProblem ? `; the last problem was: ${lastProblem}. Missing: a usable result, so I can't give a number yet.` : '; every request ran but returned no rows, so there is nothing to show yet.';
-        res.writeHead(502, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: `${tried}${missing} Try again, or contact data.team@myfrido.com.` }));
+        out.send(502, { error: `${tried}${missing} Try again, or contact data.team@myfrido.com.` });
         return;
       }
 
@@ -1118,23 +1171,21 @@ ${last.content}`;
       finalText = fillTotals(finalText, toolTexts, lastUserMsg);
       const tableKeys = keyColumns(lastUserMsg, finalText);
 
+      doneChecking();
       T.mark('checks');
-      const timing = T.finish({ path: 'agent', steps: iterations, answer_chars: finalText.length });
+      const timing = T.finish({ path: 'agent', steps: iterations, answer_chars: finalText.length, partial: hardStop });
       if (timing) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...timing });
       const stats = getStats();
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ text: finalText, sql: usedSql, model: usageBy[OPUS] ? OPUS : model, tableKeys, ...(timing && body?.debugTiming === true ? { timing } : {}), ...(outFiles.length ? { files: outFiles.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: usageBy, per_request: stepUse, topics: kb.topics } : {}), monthlySpend: parseFloat(stats.totalCost.toFixed(4)) }));
+      out.send(200, { text: finalText, sql: usedSql, model: usageBy[OPUS] ? OPUS : model, tableKeys, ...(timing && body?.debugTiming === true ? { timing } : {}), ...(outFiles.length ? { files: outFiles.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: usageBy, per_request: stepUse, topics: kb.topics } : {}), monthlySpend: parseFloat(stats.totalCost.toFixed(4)) });
     } catch (err) {
       console.error('Chat error:', err);
       if (isBillingError(err)) {
         // Credits / billing / quota: say so plainly and alert the team (once per hour).
         alertBilling(err, authResult.user).catch(() => {});
-        res.writeHead(503, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: UNAVAILABLE_MESSAGE }));
+        out.send(503, { error: UNAVAILABLE_MESSAGE });
         return;
       }
-      res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Chat failed. Please try again.' }));
+      out.send(500, { error: 'Chat failed. Please try again.' });
     }
     return;
   }
