@@ -84,3 +84,23 @@ Checks ran on code commit 967f81b1 (clean tracked tree); the one commit after it
 - (b) Phone / tablet pixel diff, 390x844, 360x780, 768x1024, flag off and on, 10 pages (Overview, Inventory Health, Sales, P&L, Support, Logistics performance, Logistics cost, Ads, Customer, Courier allocation) = 60 shots, base (323da368, own Vite port, dummy VITE_API_URL=http://127.0.0.1:3020 and dummy VITE_SUPABASE_*) vs head: 53 identical, 7 differ by 1.2-3.5k px of text anti-aliasing (maximum colour step about 116, text-sized clusters, nothing moved). Noise proof: base vs base re-capture shows the same kind of diff in 8 other files at the same size (68 to 1.7k px), and head vs head re-capture reproduces 3 of the 7 with identical pixel counts (1728, 1185, 3461). A third base capture on a second base server vs head differs in only 2 files, both of which also differ between base captures with the same counts (ads tablet 1728, support phone 360 3588). So the differences are per-run render noise, not a change. The error card and the new field are desktop / data only.
 - (c) npm test: 83 files, 777 tests passed.
 - (d) npm run build: built OK.
+
+---
+
+## Merge decision (21 Dec)
+
+Release prep merged origin/main (df12bbb0) into revamp/desktop. Main had moved 228 commits since the branch point; 12 were real code/feature commits (the rest are bot cache commits; see MAIN_COMMITS_IN_NEW_LAYOUT.md).
+
+**Customer Support + Agent Activity default range = main's #157 month-to-date, per Suraj.** Both pages share one range (`csRange` in App.jsx), so both default to the 1st of the month through yesterday. My earlier "yesterday only" default is dropped (the `istYesterdayStr` call in that initial state is gone).
+- **Today's partial day is excluded:** the end date is always yesterday in IST, never today. Computed by `mtdDefaultRange()` in `src/shell/partialDay.js` from the app clock (IST), not the browser's local date. Main's own code used the browser-local date; the IST version gives the same result for users in India and fixes the 00:00-05:30 window for anyone else.
+- **Edge case, per Suraj:** on the 1st of a month there is no complete day in the month yet, so the default is the whole previous month (1 Jan rolls back to 1-31 Dec of the previous year).
+- Unit tests (`src/shell/partialDay.test.js`): mid-month, the 2nd, the 1st, 1 Jan, and an IST-not-UTC boundary at 00:30 IST.
+- Main's comparison logic for the MTD range is unchanged (the previous-period maths in CustomerSupportPage.jsx is main's).
+- Still works with a range that ends today: the Support "Day view" partial-day note and the charts' partial-day marking stay; the new Agent Activity page shows a one-line partial-day note when its range includes today.
+- Why: it is main's behaviour and the user-visible default people already have; it already leaves out today's partial day, which was the reason for the yesterday-only default.
+
+**Other merge resolutions.** App.jsx loading overlay + error: old layout keeps main's red banner and overlay; the new layout uses the per-card error. Support page render: all props kept (`onAgentActivity` from main, `v2` and `onStatus` from this branch) plus main's agent-activity page block. CustomerSupportPage signature: `onAgentActivity`, `v2`, `onStatus`.
+
+**Agent Activity in the new layout** (desktop new layout only, `api/agent-activity.js` untouched): sidebar sub-entry under Customer and an Intelligence | Support | Agent Activity switch in the header, both gated by the `customer:agent-activity` permission like main; table skeleton, reload veil, per-card "Couldn't load this card" + Try again, "Show all N" modal for long agent lists, shared Export, keyboard-only focus ring (through the existing `html[data-kbd]` rules; no ring on mouse click), same numbers as main's page.
+
+**Tests pinned to the 1-15 Dec cache** (Mobility whitelist guard on `public/*.json`, previous-period Offline on `pnl-data.json`) now skip unless that window is on disk, because the merge brought in main's newer nightly caches (1-20 Dec). `pnlAccess.test.js` counts 62 grantable tabs (adds `customer:agent-activity`).

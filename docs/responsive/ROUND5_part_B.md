@@ -57,6 +57,7 @@ Triggers: **first** = first load, **reload** = date range, comparison, filter, t
 | Courier allocation: Overview, Rule proposals, Pincodes, Standards and cost, account drill-down | yes | n/a (static files) | yes (per file) | |
 | Customer Intelligence: Overview, Acquisition, Retention, Purchase behaviour, Segments and RFM, Spend and discounts | yes | yes | yes | one payload for all six tabs |
 | Customer Support: all 7 tabs | yes | yes | yes | detailed tables card has its own skeleton / error |
+| Agent Activity (main #153, added at the 21 Dec merge) | yes (table skeleton) | yes (veil over the old rows) | yes (that card only: "Couldn't load this card" + Try again re-runs the fetch) | `src/customer/agent/AgentActivityV2.jsx`; one payload, one scorecard card; Show all N (agents) opens the shared modal |
 | Drill-downs / back pages: Return analysis "<- D2C", Courier account, Support day drill | yes | yes | yes | in-page drill-downs (partner, product, category) read data already on the page, so there is no loading moment |
 | CN received | yes (existing) | n/a | yes | |
 | COGS, Packaging BOM | yes | n/a | no | admin pages; load errors are a status banner (not page-wide) and stay |
