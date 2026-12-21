@@ -9,7 +9,7 @@ import ExportButton from '../../shell/ExportButton.jsx'
 import { Seg } from '../../shell/Seg.jsx'
 import { rangeIncludesToday } from '../../shell/partialDay.js'
 
-export const AGENT_SHOWN = 10
+const AGENT_SHOWN = 10
 const CH_COLOR = { Voice: '#1F3864', Chat: '#1E6B3C', ORM: '#7B4F00', Email: '#B8450A' }
 const CH_BG = { Voice: '#E8EDF5', Chat: '#E2EFDA', ORM: '#FFF3CD', Email: '#FCE4D6' }
 const fmtPct = n => (n != null ? `${n.toFixed(1)}%` : '—')
@@ -18,7 +18,7 @@ const secToHm = s => { if (!s) return '0h 0m'; return `${Math.floor(s / 3600)}h 
 const kraColor = k => (k == null ? '#76807b' : k >= 100 ? '#1E6B3C' : k >= 90 ? '#2E86AB' : k >= 70 ? '#F4A261' : '#D62828')
 const stars = r => (r == null ? '—' : '★'.repeat(r) + '☆'.repeat(5 - r))
 
-export const AGENT_V2_CSS = `
+const AGENT_V2_CSS = `
 .xa-root{padding:var(--gut,16px);display:flex;flex-direction:column;gap:16px;max-width:1180px;margin:0 auto;width:100%}
 .xa-card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--card-pad,20px 22px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0;position:relative}
 .xa-ct{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:36px;margin-bottom:10px;flex-wrap:wrap}
@@ -76,7 +76,7 @@ function Detail({ row }) {
 }
 
 // Columns shared by the table, the Show-all modal and the export. Values are the page's own numbers, unchanged.
-export const agentColumns = voice => [
+const agentColumns = voice => [
   { key: 'name', label: 'Agent' }, { key: 'channel', label: 'Ch' },
   { key: 'qa', label: 'QA %', num: true, value: r => r.qa?.avg, render: r => fmtPct(r.qa?.avg), text: r => fmtPct(r.qa?.avg) },
   { key: 'sch', label: 'Sch %', num: true, value: r => r.sch?.adherence, render: r => fmtPct(r.sch?.adherence), text: r => fmtPct(r.sch?.adherence) },

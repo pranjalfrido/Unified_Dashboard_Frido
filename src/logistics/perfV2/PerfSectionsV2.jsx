@@ -50,7 +50,6 @@ function TatCard({ spec }) {
   const { rows, total, bands, labels } = spec
   const withPct = r => ({ ...r, p: r.v.map(x => pcn(x, r.tot)) })
   const rs = rows.map(withPct), tt = withPct(total)
-  const cell = (p, i, strong) => <b style={{ color: p != null && tatRed(p, bands, i) ? RED : undefined, fontWeight: strong ? 700 : 500 }} className={strong ? 'g1' : 'g2'}>{p == null ? '—' : f1(p)}</b>
   return (
     <div className="xg-tcard">
       <div className="xg-ch"><div><h3>{spec.title}</h3><span>{spec.by} · {spec.flow}</span></div><Toggle label={`${spec.title} view`} opts={[['bars', 'Bars'], ['table', 'Table']]} value={mode} onChange={setMode} /></div>

@@ -107,7 +107,7 @@ import ReturnAnalysisV2 from './sales/desktop/ReturnAnalysisV2.jsx'
 import ChannelTabV2 from './sales/desktop/ChannelTabV2.jsx'
 import { mobilityNotListed, mobilityNotListedMap, MOBILITY_NOT_LISTED_LABEL, MOBILITY_NOT_LISTED_TIP } from '../api/_d2cNet.js'
 import { CHANNELS as V2_CHANNELS, channelView as v2ChannelView, entityRows as v2EntityRows, d2cExpectedReturn } from './sales/desktop/channelView.js'
-import { setDesktopNL, isDesktopNL, dBar, dGap, SERIES, seriesColor } from './shell/seriesPalette.js'
+import { setDesktopNL, isDesktopNL } from './shell/seriesPalette.js'
 import SectionHeading from './shell/SectionHeading.jsx'
 import { plainTitle } from './shell/plainTitle.js'
 import { useSidebarPrefs, useSidebarShortcut, useNewLayout, writeNewLayout, NEW_LAYOUT_KEY } from './shell/layoutPrefs.js'
@@ -15590,7 +15590,6 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = fals
   const grossAfterCN = grossRev - cnRevAbs                                              // gross minus credit notes
   const cnOrders = filteredTotals.reduce((s, r) => s + (r.cnOrders || 0), 0)
   const cnUnits = Math.abs(filteredTotals.reduce((s, r) => s + (r.cnUnits || 0), 0))
-  const excRevSales = filteredTotals.reduce((s, r) => s + (r.excRevSales || 0), 0)
   // Net Revenue = (Gross − Credit Notes) excluding GST
   const netRev = offlineNet(filteredTotals).netRev
   const gstCollected = grossAfterCN - netRev
