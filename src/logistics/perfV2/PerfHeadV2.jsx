@@ -7,7 +7,7 @@ import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
 import FilterDrawer from '../../shell/FilterDrawer.jsx'
 import { prevRange } from '../../overview/usePrevPeriod.js'
 import { rangeShort } from './perfFmt.js'
-import { SERIES, kGap } from '../../shell/seriesPalette.js'
+import { SERIES, kGap, BAR_UNDER, LINE_ONE } from '../../shell/seriesPalette.js'
 
 // Logistics › Performance, new desktop layout: the strip (Forward / Reverse, Filters, Export), the headline, the two KPI rows and the trend chart.
 // Display only: every number is the same expression today's hero / KPI cards use (k = current period, pk = previous period).
@@ -119,12 +119,12 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, e
             {!speedMode && <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={36} tickFormatter={v => `${v}%`} />}
             <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} formatter={(v, name) => (name === 'RTO % (×10 scale)' ? [`${(v / 10).toFixed(1)}%`, 'RTO %'] : [v, name])} />
             <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-            {!speedMode && <Bar yAxisId="l" dataKey="total" name="Shipments" fill={GREEN} radius={[3, 3, 0, 0]} maxBarSize={34} />}
-            {!speedMode && <Line yAxisId="r" type="monotone" dataKey="del_pct" name="Delivered %" stroke={SERIES[2]} strokeWidth={2} dot={{ r: 2.5 }} />}
-            {!speedMode && <Line yAxisId="r" type="monotone" dataKey="rto_x10" name="RTO % (×10 scale)" stroke={BAD} strokeWidth={2} strokeDasharray="5 4" dot={{ r: 2.5 }} />}
+            {!speedMode && <Bar yAxisId="l" dataKey="total" name="Shipments" fill={BAR_UNDER} radius={[3, 3, 0, 0]} maxBarSize={34} />}
+            {!speedMode && <Line connectNulls yAxisId="r" type="monotone" dataKey="del_pct" name="Delivered %" stroke={LINE_ONE} strokeWidth={2} dot={{ r: 2.5 }} />}
+            {!speedMode && <Line connectNulls yAxisId="r" type="monotone" dataKey="rto_x10" name="RTO % (×10 scale)" stroke={BAD} strokeWidth={2} strokeDasharray="5 4" dot={{ r: 2.5 }} />}
             {partialRef(gran === 'Daily' && chartData.length > 1 && chartData.at(-1)?.label === dayMonLabel() && String(end || "").slice(0, 10) >= istTodayStr() ? chartData.at(-1).label : null, { yAxisId: speedMode ? undefined : 'l' })}
             {speedMode && [['avg_processing_days', 'Order → AWB', SERIES[0]], ['avg_pickup_days', 'AWB → pickup', SERIES[1]], ['avg_intransit_days', 'Pickup → delivery', SERIES[2]], ['avg_fulfilment_days', 'Order → delivery', SERIES[3]]].map(([key, name, col]) => (
-              <Line key={key} type="monotone" dataKey={key} name={name} stroke={col} strokeWidth={mode === key ? 3 : 1.6} strokeOpacity={mode === key ? 1 : 0.55} dot={false} />))}
+              <Line connectNulls key={key} type="monotone" dataKey={key} name={name} stroke={col} strokeWidth={mode === key ? 3 : 1.6} strokeOpacity={mode === key ? 1 : 0.55} dot={false} />))}
           </ComposedChart>
         </ResponsiveContainer>
       </div>

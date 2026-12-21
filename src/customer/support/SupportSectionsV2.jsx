@@ -3,7 +3,7 @@ import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, C
 import { avg, div, dur, hrs, int, pctF, ratio, per100, reasonLink, trimPunct, periodLabel, pendencyRows, AGE_BUCKETS, chLabel, DOW, MAIN } from '../supportModel.js'
 import { SUPPORT_INSIGHT_RULES as R } from '../supportInsightRules.js'
 import { Callouts, Seg, Leg } from './SupportBits.jsx'
-import { SERIES, kGap } from '../../shell/seriesPalette.js'
+import { SERIES, kGap, BAR_UNDER, LINE_ONE } from '../../shell/seriesPalette.js'
 import { chipOf, yAxisOf, axisLabel, CH_COL, CH_ORDER, CH_SHORT, GREENS, BAD, WATCH, kfmt, partialAxisName } from './supportUi.js'
 import { channelNote, SLA_LIST, dmShort } from './supportInsights.js'
 import { niceTicks } from '../../logistics/costV2/costTicks.js'
@@ -208,9 +208,9 @@ function HoursCard({ data, win, co }) {
               <YAxis yAxisId="l" tick={tick} tickLine={false} axisLine={false} width={40} tickFormatter={kfmt} {...yAxisOf(Math.max(1, ...rows.map(r => r.Answered + r.Missed)))} />
               <YAxis yAxisId="r" orientation="right" tick={tick} tickLine={false} axisLine={false} width={40} domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tickFormatter={v => `${Math.round(v * 100)}%`} />
               <Tooltip contentStyle={tip} formatter={(v, n) => [n === 'Answer rate' ? pctF(v) : int(v), n]} />
-              <Bar yAxisId="l" dataKey="Answered" stackId="c" fill={SERIES[0]} maxBarSize={34} isAnimationActive={false} />
+              <Bar yAxisId="l" dataKey="Answered" stackId="c" fill={BAR_UNDER} maxBarSize={34} isAnimationActive={false} />
               <Bar yAxisId="l" dataKey="Missed" stackId="c" fill={WATCH} radius={[4, 4, 0, 0]} maxBarSize={34} isAnimationActive={false} />
-              <Line yAxisId="r" type="monotone" dataKey="rate" name="Answer rate" stroke={SERIES[2]} strokeWidth={2.2} dot={{ r: 2.5, fill: SERIES[2] }} isAnimationActive={false} />
+              <Line connectNulls yAxisId="r" type="monotone" dataKey="rate" name="Answer rate" stroke={LINE_ONE} strokeWidth={2.2} dot={{ r: 2.5, fill: LINE_ONE }} isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
         </div></>
@@ -268,8 +268,8 @@ function OrdersCard({ trendModel, grain, co }) {
             <YAxis yAxisId="l" tick={tick} tickLine={false} axisLine={false} width={40} tickFormatter={kfmt} {...yAxisOf(Math.max(1, ...data.map(d => d.Orders)))} />
             <YAxis yAxisId="r" orientation="right" tick={tick} tickLine={false} axisLine={false} width={34} tickFormatter={v => v.toFixed(1)} domain={[0, 'auto']} />
             <Tooltip contentStyle={tip} formatter={(v, n) => [n === 'Interactions per order' ? ratio(v) : int(v), n]} />
-            <Bar yAxisId="l" dataKey="Orders" fill={SERIES[0]} radius={[5, 5, 0, 0]} maxBarSize={34} isAnimationActive={false}><LabelList dataKey="Orders" position="top" formatter={kfmt} style={{ fontSize: 11, fill: '#3f4944' }} /></Bar>
-            <Line yAxisId="r" type="monotone" dataKey="ITO" name="Interactions per order" stroke={SERIES[2]} strokeWidth={2.4} dot={{ r: 3.5, fill: SERIES[2] }} isAnimationActive={false} />
+            <Bar yAxisId="l" dataKey="Orders" fill={BAR_UNDER} radius={[5, 5, 0, 0]} maxBarSize={34} isAnimationActive={false}><LabelList dataKey="Orders" position="top" formatter={kfmt} style={{ fontSize: 11, fill: '#3f4944' }} /></Bar>
+            <Line connectNulls yAxisId="r" type="monotone" dataKey="ITO" name="Interactions per order" stroke={LINE_ONE} strokeWidth={2.4} dot={{ r: 3.5, fill: LINE_ONE }} isAnimationActive={false} />
             {partialRef(partialAxisName(trendModel, grain), { yAxisId: 'l' })}
           </ComposedChart>
         </ResponsiveContainer>

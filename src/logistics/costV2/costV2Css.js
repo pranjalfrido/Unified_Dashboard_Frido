@@ -161,5 +161,5 @@ export const COST_COLORS = { b2c: P[0], b2b: P[1], tpl: P[2], Forward: P[0], Rev
 export const GREENS = ['#1f5a3d', '#2f7a55', '#5e9a78', '#8fb8a0', '#c4dccd']
 export const V2_SER = { blue: P[0], orange: P[1], aqua: P[2], yellow: P[3] }
 export const V2_MODE = { Forward: P[0], Reverse: P[1], RTO: P[2] }
-export const V2_OVS = { b2c: P[0], b2b: P[1], tpl: P[2] }   // Monthly trend lines: B2C, FTL/PTL, 3PL = greens in order, over light-green Total bars
+export const V2_OVS = { b2c: '#1f5a3d', b2b: '#6b7c86', tpl: '#95a3ab' }   // chart theme: lines over the #5e9a78 Total bars = #1f5a3d, #6b7c86, then slate   // Monthly trend lines: B2C, FTL/PTL, 3PL = greens in order, over light-green Total bars
 export const V2_DRIFT = [...P, ...P]   // up to fourteen couriers: from the eighth on the line is dashed so it stays apart

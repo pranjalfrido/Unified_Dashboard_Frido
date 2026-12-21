@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import CardNotes from '../../shell/CardNotes.jsx'
 import { Seg } from '../../shell/Seg.jsx'
-import { SERIES } from '../../shell/seriesPalette.js'
+import { SERIES, BAR_ONE, BAR_UNDER } from '../../shell/seriesPalette.js'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import { PERF_RULES as R } from './perfInsightRules.js'
 import { tatCallouts, tatRed, weightCallouts, ageingCallouts, reasonSplit, reasonActions, ndrCallouts } from './perfInsights.js'
@@ -144,8 +144,8 @@ export function WeightSectionV2({ data, metric, setMetric }) {
               <YAxis yAxisId="l" tick={{ fontSize: 10.5, fill: '#76807b' }} tickLine={false} axisLine={false} width={44} tickFormatter={v => (qty ? (v >= 1000 ? `${Math.round(v / 1000)}k` : v) : fmtV(v))} />
               <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 10.5, fill: '#76807b' }} tickLine={false} axisLine={false} width={34} tickFormatter={v => `${v}%`} />
               <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} formatter={(v, name) => (name === 'RTO %' ? [f1(v), name] : [qty ? nIN(v) : fmtV(v), name])} />
-              <Bar yAxisId="l" dataKey="v" name={qty ? 'Shipments' : 'Value'} fill={GREEN} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
-              <Line yAxisId="r" dataKey="rto" name="RTO %" stroke={RED} strokeWidth={2} dot={{ r: 3, fill: RED, stroke: '#fff', strokeWidth: 1 }} isAnimationActive={false} />
+              <Bar yAxisId="l" dataKey="v" name={qty ? 'Shipments' : 'Value'} fill={BAR_UNDER} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
+              <Line connectNulls yAxisId="r" dataKey="rto" name="RTO %" stroke={RED} strokeWidth={2} dot={{ r: 3, fill: RED, stroke: '#fff', strokeWidth: 1 }} isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer></div>
         </div>
@@ -235,7 +235,7 @@ export function ReasonsSectionV2({ data }) {
                   <XAxis dataKey="name" tick={{ fontSize: 10.5, fill: "#76807b" }} tickLine={false} axisLine={false} interval={trend.rows.length > 8 ? 1 : 0} />
                   <YAxis tick={{ fontSize: 10.5, fill: '#76807b' }} tickLine={false} axisLine={false} width={34} allowDecimals={false} />
                   <Tooltip cursor={{ fill: 'rgba(31,90,61,.06)' }} contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} labelFormatter={(_, pl) => pl?.[0]?.payload?.tip || ''} formatter={v => [nIN(v), 'RTO shipments']} />
-                  <Bar dataKey="rto" name="RTO shipments" fill={SERIES[0]} radius={[5, 5, 0, 0]} maxBarSize={34} isAnimationActive={false} />
+                  <Bar dataKey="rto" name="RTO shipments" className="bar-hv" fill={BAR_ONE} radius={[5, 5, 0, 0]} maxBarSize={34} isAnimationActive={false} />
                 </ComposedChart>
               </ResponsiveContainer></div>
             </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { niceTicks } from './adsV2Data.js'
-import { barWidth } from '../../shell/seriesPalette.js'
+import { barWidth, BAR_ONE, BAR_ONE_HOVER } from '../../shell/seriesPalette.js'
 import { EST } from '../../shell/estimates.js'
 import { istTodayStr } from '../../shell/partialDay.js'
 
@@ -38,7 +38,7 @@ export function MetricChart({ points, lo, metric, fmtValue, height = 250, pendin
           {!isLine && points.map((p, i) => {
             if (p.value == null) return null
             const h = Math.max((p.value / max) * ih, p.value > 0 ? 1 : 0)
-            const shade = p.value === lo && points.length > 2 ? '#5e9a78' : '#1f5a3d'
+            const shade = hov === i ? BAR_ONE_HOVER : p.value === lo && points.length > 2 ? '#5e9a78' : BAR_ONE
             return <rect key={p.key} x={x(i) - bw / 2} y={padT + ih - h} width={bw} height={h} rx="3" fill={shade} opacity={p.partial ? EST.fillOpacity : hov == null || hov === i ? 1 : 0.8} stroke={p.partial ? '#76807b' : undefined} strokeDasharray={p.partial ? EST.dash : undefined} />
           })}
           {isLine && <path d={path(linePts.filter(Boolean))} fill="none" stroke="#1f5a3d" strokeWidth="2" />}
@@ -94,7 +94,7 @@ export function StackedDaily({ rows, series, mode = 'abs', height = 250 }) {
                   const val = mode === 'share' ? v / tot * 100 : v
                   const y0 = y(acc + val), h = y(acc) - y0
                   acc += val
-                  return h > 0.3 ? <rect key={s.key} x={padL + band * i + (band - bw) / 2} y={y0} width={bw} height={h} fill={series.length === 1 ? '#1f5a3d' : chColor(s.key)} /> : null
+                  return h > 0.3 ? <rect key={s.key} x={padL + band * i + (band - bw) / 2} y={y0} width={bw} height={h} fill={series.length === 1 ? (hov === i ? BAR_ONE_HOVER : BAR_ONE) : chColor(s.key)} /> : null
                 })}
                 {series.some(s => r.pending?.[s.key]) && <text x={padL + band * i + band / 2} y={padT + ih + 0} textAnchor="middle" fontSize="11" fill="#b8862b" dy="-2">◌</text>}
               </g>
@@ -145,9 +145,9 @@ export function MonthlyColumns({ months, series, cells, totals, projectedTotal, 
                   if (isRatio) return null
                   const y0 = y(acc + v), h = y(acc) - y0
                   acc += v
-                  return h > 0.3 ? <rect key={s.key} x={cx - bw / 2} y={y0} width={bw} height={h} fill={series.length === 1 ? '#1f5a3d' : chColor(s.key)} /> : null
+                  return h > 0.3 ? <rect key={s.key} x={cx - bw / 2} y={y0} width={bw} height={h} className={series.length === 1 ? 'bar-hv-svg' : undefined} fill={series.length === 1 ? BAR_ONE : chColor(s.key)} /> : null
                 })}
-                {isRatio && total > 0 && <rect x={cx - bw / 2} y={y(total)} width={bw} height={y(0) - y(total)} rx="3" fill="#1f5a3d" />}
+                {isRatio && total > 0 && <rect x={cx - bw / 2} y={y(total)} width={bw} height={y(0) - y(total)} rx="3" className="bar-hv-svg" fill={BAR_ONE} />}
                 {last && projectedTotal > total && <rect x={cx - bw / 2} y={y(projectedTotal)} width={bw} height={y(total) - y(projectedTotal)} fill="url(#av2hatch)" stroke="#8fb8a0" strokeWidth="1" />}
                 {last && projectedTotal > total && !isRatio && y(0) - y(total) > 26 && <text x={cx} y={y(total) + 17} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#fff">{fmtValue(total)}</text>}
                 <text x={cx} y={y(last && projectedTotal > total ? projectedTotal : total) - 7} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#18221d">{fmtValue(last && projectedTotal > total ? projectedTotal : total)}{last && projectedTotal > total ? ' projected' : ''}</text>

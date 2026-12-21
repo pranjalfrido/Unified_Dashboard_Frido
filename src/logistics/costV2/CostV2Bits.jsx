@@ -208,13 +208,13 @@ export function CostError({ message, onRetry }) {
   )
 }
 
-export function CostStrip({ scopes, scope, onScope, filterCount, loading, onAlloc, onCn, left, right }) {
+export function CostStrip({ scopes, scope, onScope, loading, onAlloc, onCn, left, right, filters }) {
   // same pill tabs + strip as every other page (Sales, Ads, Performance)
   const ctl = (
     <>
       {left}
       {loading && <span className="xgc-load"><i />Reloading…</span>}
-      {scope !== 'all' && filterCount > 0 && <span className="xgc-fchip">{filterCount} filter{filterCount === 1 ? '' : 's'}</span>}
+      {filters}
       {scope === 'all' && onCn && <button className="xgc-btn" onClick={onCn}>₹ CN received</button>}
       {scope === 'b2c' && onAlloc && <button className="xgc-btn" onClick={onAlloc}>Allocation ›</button>}
       {right}

@@ -4,7 +4,7 @@
 // in Documents → Logistics Credit Notes. Built from the dashboard's own pieces (KPICard, Card,
 // MonthRangePicker, chartLegendProps, the Cost Analytics tooltip) and theme tokens only.
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { isDesktopNL } from "../shell/seriesPalette.js";
+import { isDesktopNL, SERIES, LINE_TWO } from "../shell/seriesPalette.js";
 import { CardError } from "../shell/Skeleton.jsx";
 import ViewAllModal from "../shell/ViewAllModal.jsx";
 import * as XLSX from "xlsx";
@@ -30,14 +30,14 @@ const GREEN = () => C.green.tx; // success green: every Received CN amount
 // Analytics' overview trend (OV_SERIES there): B2C lightest, FTL/PTL the accent, 3PL deepest.
 // `id` is the chart data key ("FTL/PTL" is not a safe one).
 const FORMATS = [
-  { key: "B2C", id: "b2c", get color() { return "#4FA88E"; } },
-  { key: "FTL/PTL", id: "ftl", get color() { return C.acc; } },
-  { key: "3PL", id: "tpl", get color() { return C.acd; } },
+  { key: "B2C", id: "b2c", get color() { return isDesktopNL() ? SERIES[0] : "#4FA88E"; } },
+  { key: "FTL/PTL", id: "ftl", get color() { return isDesktopNL() ? SERIES[1] : C.acc; } },
+  { key: "3PL", id: "tpl", get color() { return isDesktopNL() ? SERIES[2] : C.acd; } },
 ].map((f) => ({ ...f, label: categoryLabel(f.key) }));
 const LEGEND_ORDER = [...FORMATS.map((f) => f.id), "pct"];
 const formatOf = (key) => FORMATS.find((f) => f.key === key);
 // The "% of invoice" line: the palette's first non-accent series hue, so it never reads as a format.
-const LINE = () => C.series[1];
+const LINE = () => (isDesktopNL() ? LINE_TWO : C.series[1]);
 
 // ── Shared pieces ────────────────────────────────────────────────────────────
 
@@ -143,7 +143,7 @@ function TrendChart({ months }) {
               {data.map((d) => <Cell key={d.month} fillOpacity={d.partial ? 0.45 : 1} radius={d.top === f.id ? [4, 4, 0, 0] : 0} />)}
             </Bar>
           ))}
-          <Line yAxisId="pct" type="monotone" dataKey="pct" name="% of invoice" stroke={LINE()} strokeWidth={2}
+          <Line connectNulls yAxisId="pct" type="monotone" dataKey="pct" name="% of invoice" stroke={LINE()} strokeWidth={2}
             dot={{ r: 3.5, fill: LINE(), stroke: C.card, strokeWidth: 1.5 }} activeDot={{ r: 5, fill: LINE(), stroke: C.card, strokeWidth: 2 }} connectNulls={false} isAnimationActive={false} />
         </ComposedChart>
       </ResponsiveContainer>
