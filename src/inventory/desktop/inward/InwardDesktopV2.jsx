@@ -192,7 +192,7 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
       <div className="iv-wrap">
         {error && !data && <CardError retry={v2?.refresh} detail={error} />}
         {error && data && <div role="alert" className="iv-note" style={{ color: 'var(--bad)' }}>⚠ Couldn't refresh: {error} (showing the last result)</div>}
-        {loadingFirst && <SkeletonStack label="Loading inward" />}
+        {loadingFirst && <SkeletonStack layout="inventory" label="Loading inward" />}
         {data && k && (
           <div className={loading ? 'iv-fade' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 16, transition: 'opacity .2s' }}>
             <section className="iv-card iv-headcard iv-compact" aria-label="Inward headline">

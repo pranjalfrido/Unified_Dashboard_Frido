@@ -11,7 +11,7 @@ import SectionHeading from '../../shell/SectionHeading.jsx'
 const SHADES = SERIES
 const CSS = `
 .ws{display:flex;flex-direction:column}.ws .stk{display:grid;flex:1}.ws .pane{grid-area:1/1;min-width:0;display:flex;flex-direction:column}.ws .pane.off{visibility:hidden;pointer-events:none}
-.ws .stk{max-height:456px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-gutter:stable}
+.ws .stk{overflow-x:hidden}
 .ws .stk thead th{position:sticky;top:0;z-index:2;background:#fff}
 .ws .pane>table{flex:1;height:100%;table-layout:fixed;width:100%}
 .ws .cn{display:flex;align-items:center;min-width:0;white-space:nowrap}.ws .cn .dot{flex:none}.ws .cn .cl{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px;line-height:1.25}.ws .cn b,.ws .cn .m{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}.ws .cn .m{font-size:11.5px}
@@ -50,7 +50,7 @@ function Mix({ data, prevState }) {
           {data.noPrev && <p className="why" style={{ color: '#76807b' }}>The previous period for this sub-channel is not loaded yet (it appears after the next data refresh), so share changes are not shown.</p>}
           {mix.biggestGain && <p className="why">{mix.biggestGain.name} gained the most share ({pt(mix.biggestGain.shareChange)}){mix.biggestLoss ? `; ${mix.biggestLoss.name} lost the most (${pt(mix.biggestLoss.shareChange)})` : ''}.</p>}
           <table>
-            <colgroup><col /><col style={{ width: 84 }} /><col style={{ width: 66 }} /><col style={{ width: 104 }} /><col style={{ width: 78 }} /></colgroup>
+            <colgroup><col /><col style={{ width: 84 }} /><col style={{ width: 62 }} /><col style={{ width: 118 }} /><col style={{ width: 94 }} /></colgroup>
             <thead><tr><th>Category · top product</th><th className="r">Revenue</th><th className="r">Share</th><th className="r">Share change</th><th className="r">Growth</th></tr></thead>
             <tbody>
               {mix.rows.map(r => (
@@ -63,7 +63,7 @@ function Mix({ data, prevState }) {
         </div>
         <div className={`pane${view === 'sub' ? '' : ' off'}`} aria-hidden={view !== 'sub'}>
           <table>
-            <colgroup><col /><col style={{ width: '22%' }} /><col style={{ width: 84 }} /><col style={{ width: 112 }} /><col style={{ width: 76 }} /></colgroup>
+            <colgroup><col /><col style={{ width: '22%' }} /><col style={{ width: 84 }} /><col style={{ width: 112 }} /><col style={{ width: 94 }} /></colgroup>
             <thead><tr><th>Sub-category</th><th>Category</th><th className="r">Revenue</th><th>Share</th><th className="r">Growth</th></tr></thead>
             <tbody>
               {mix.subRows.map(r => <tr key={`${r.category}::${r.name}`}><td className="b" title={r.name}>{r.name}</td><td className="m" title={r.category}>{r.category}</td><td className="r b">{fmt(r.rev)}</td><td className="nw"><span className="sb" style={{ width: 70 }}><i style={{ width: `${Math.min(100, r.share * 4)}%` }} /></span><span className="m">{r.share.toFixed(1)}%</span></td><td className="r"><Delta value={r.growth} /></td></tr>)}

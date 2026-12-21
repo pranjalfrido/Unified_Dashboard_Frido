@@ -8,10 +8,11 @@ export const SKELETON_CSS = `
 .nsk-tiles{display:grid;gap:12px}
 .nsk-tile{border:1px solid #e6ebe8;border-radius:12px;background:#fff;padding:14px 16px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box}
 .nsk-chart{border:1px solid #e6ebe8;border-radius:12px;background:#fff;padding:14px 16px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px}
-.nsk-bars{flex:1;display:flex;align-items:flex-end;gap:12px;min-height:170px}
-.nsk-bars .nsk-b{flex:1;max-width:34px;border-radius:6px 6px 2px 2px}
+.nsk-bars{flex:1;display:flex;align-items:flex-end;gap:8px;min-height:170px}
+.nsk-bars .nsk-b{flex:1;max-width:none;border-radius:6px 6px 2px 2px}
 .nsk-table{border:1px solid #e6ebe8;border-radius:12px;background:#fff;padding:12px 16px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px}
 .nsk-still{font-size:12px;color:#76807b;padding:2px 4px}
+.nsk-still-in{text-align:center;padding:4px 0 0}
 .nsk-keep{box-sizing:border-box}
 .nsk-err{border:1px solid #e6ebe8;border-radius:12px;background:#fff;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}
 .nsk-err b{font-size:13px;font-weight:600;color:#18221d}

@@ -210,3 +210,145 @@ Phone and tablet loaded state vs a throwaway origin/main tree (port 5370, now re
 1. App-wide Cr / L / K unit choice (unchanged, your call).
 2. P&L product table (in-place expand rows), Inventory tables, B2C Category / Sub-category: unchanged, see the D-audit table above.
 3. Biggest fixes / Shipments at 10 rows instead of 6 (needs a taller neighbour card or a different layout).
+
+
+---
+
+# Section C: desktop alignment, skeleton shapes, P&L Blinkit load (desktop only)
+
+Branch `fix/mobile-skeletons`. Phone / tablet (< 1024 px) loaded state is unchanged (pixel check below). Own Vite on 5320, cached API on 3020, fake clock 12 Dec 2026 10:00 IST, DPR 1.5 at 1366. Shots: `docs/responsive/mobile_skeleton_shots/` (`c1_*`, `c2_*`, `c3_*`, `qa_*`).
+
+## C1. Inventory, "Website vs warehouse" and every other side-by-side pair
+
+What changed (`src/inventory/desktop/health/HealthDesktopV2.jsx`, `src/inventory/desktop/shared/ivCss.js`):
+
+- Right title is now "Out of stock on website, in stock at warehouse" (also in the View all window and the export sheet name); the info icon keeps the full definition, now including "the filter to 3+ D2C units in 12 months starts with the next data refresh".
+- Subtitles are one line in both cards: "51 SKUs · top 5 by avg sale" and "87 SKUs · top 5 by ready stock".
+- Equal header height (24 px, title and subtitle never wrap, the title shortens with an ellipsis and the info icon stays visible), tables start at the same height, "View all" and Export are pinned to the bottom of the card on the same line in both.
+- Before / after: `c1_before_1366.png`, `c1_after_1366.png`, `c1_after_1280.png`.
+
+Other side-by-side pairs checked on desktop (measured: height, header offset, table start, footer offset; then looked at each one):
+
+| Page | Pair | Result |
+|---|---|---|
+| Overview | Top sub-categories / Top states | same height, headers and footers aligned. Table starts differ on purpose (the states card has the region share strip above its table). Left as is |
+| Overview | Marketing / Customers | OK |
+| Overview | Delivery health / Speed and SLA (one card) | OK |
+| Overview | Headline card / December pace + Where gross revenue goes (stacked) | OK (two stacked cards = one headline card height) |
+| Sales (Overall, D2C, Amazon, EBO, Flipkart...) | Category mix / Best sellers | FIXED: Best sellers was an inner scroll box that cut off row 8 and hid the footer; the inner scroll is gone, all 10 rows and the footer show, both cards the same height. The Category mix "Share change" header and the Growth pills were cut off ("SHARE CHA...", dots), columns widened |
+| Sales | Movers growing / falling, Share by region / West, Expected return / Why customers return | OK |
+| P&L Overall | Where the profit comes from / Margin vs size | OK |
+| P&L channels | Margin matrix / Biggest fixes | OK (equal height, headers aligned; the matrix caption sits under the chart, not pinned, because the chart fills the card) |
+| Ads | headline spend / pacing | OK (side box is a tinted box inside the headline card, aligned at the top) |
+| Inventory Health | Live with no stock / Out of stock on website | FIXED (C1) |
+| Inventory Health | Slow moving / Dead stock | OK |
+| Inventory Sales and allocation | Channels / Categories, Top products / Biggest movers, Avoidable / Stock to place | OK |
+| Inventory Inward, Sales and allocation | headline / side box | OK |
+| Logistics Performance | Order processing / Order pickup, In-transit / Fulfilment | FIXED: the footnote under each table was at a different height in the two cards (more rows on the left); pinned to the card bottom in both |
+| Logistics Performance | RTO ageing / RTO delivery ageing, RTO side split / reasons | OK |
+| Logistics Cost (Overview, B2C, 3PL) | headline / spend split, cost per shipment / rate drift, cost by zone | OK (zone chart and zone table have different heights by design, inside one card) |
+| Logistics FTL/PTL | vehicle / lane / transporter tables | not touched here (owned by the charts/tables work, section D) |
+| Customer (Overview, Acquisition, Retention) | Ad spend / Revenue and LTV, New vs returning / Day of week, Spend and CAC / CAC efficiency, Cohort quality / Cohort size | OK |
+| Customer support | the four pairs (drivers / channel mix, first response / SLA, call funnel / hourly, heatmap / orders vs interactions) | OK |
+| Agent activity, Courier allocation | no pairs | n/a |
+
+## C2. Desktop skeletons match the page they replace
+
+What changed (`src/shell/Skeleton.jsx`, `skeletonKit.js`, `skeletonCss.js`, `src/DetailGate.jsx` plus one prop on each call site):
+
+- `SkeletonStack` takes a `layout` (tile count, chart height, table rows): `pnl` 5 tiles + 340 px chart + 5 rows, `sales` / `overview` 4 + 340 + 5, `ads` 5 + 340 + 5, `inventory` 5 + 300 + 5, `logistics` 6 + 320 + 5, `customer` 5 + 320 + 5, `support` 4 + 300 + 5, `cost` 4 + 320 + 5, `alloc` 4 + 280 + 5. The real headline cards are 460 to 500 px (tile row 96 + gap + chart about 340), the skeleton is 452 px.
+- The skeleton chart is now one full-width bar field: 28 bars spread over the whole card (they were capped at 34 px and bunched on the left), heights scale with the card.
+- Table skeleton is exactly 5 rows (plus the header line).
+- The P&L page body waits for the detail group (`pnl_detail`) behind a gate. That gate was a single grey card; it is now the same tile row + chart + 5 rows (`DetailGate stack="pnl"`), under the channel strip that is already on screen (`c2_pnl_detail_gate_after_1366.png`).
+- "Still loading. Large range" (after 8 s) now sits INSIDE the last card, under the table rows, not below the card. The page-level stack shows one note, not one per card. The customer "this range is not prebuilt" note moved inside the card the same way. Phone / tablet keep their own note below the card (unchanged).
+- Pages wired: Overview, Sales (all channels, Return analysis), P&L (all channels, detail gate), Ads, Inventory (Health, Sales and allocation, Inward), Logistics Performance (Forward, Reverse), Logistics Cost (all tabs), Courier allocation, Customer (all tabs), Customer support, Agent activity (own scorecard card, unchanged).
+
+| Page / tab | Skeleton before | Skeleton now | Checked |
+|---|---|---|---|
+| Overview | 4 tiles, bars capped, one wide table | tiles + full-width chart + 5 rows | yes (before / after sheet a) |
+| Sales Overall / D2C / Amazon / EBO / Flipkart | same | same as Overview | yes |
+| Sales Return analysis | same | `sales` layout | yes |
+| P&L channel pages (all channels) | 4 tiles + short chart | 5 tiles + 340 chart + 5 rows; detail gate = same | yes (`c2_pnl_*`) |
+| P&L Product cost (Overall, Domestic, Import, Packaging) | its own hero + list skeleton | not changed (own component, owned by the Product cost chart work) | looked, close to loaded |
+| Ads (overall, per channel) | generic | `ads` layout | yes |
+| Inventory Health, Sales and allocation, Inward | generic | `inventory` layout | yes |
+| Logistics Performance Forward / Reverse | generic | `logistics` layout | yes |
+| Logistics Cost Overview / B2C / 3PL | generic | `cost` layout | yes (Overview, 3PL looked); FTL/PTL and B2C tab loads come from cache and never showed a skeleton locally, same component |
+| Courier allocation | generic | `alloc` layout | yes (`c2_courier_alloc_loading_after_1366.png`) |
+| Customer Overview / Acquisition / Retention | generic | `customer` layout, slow-range note inside the card | yes |
+| Customer support (Overview, Support) | generic | `support` layout | yes |
+| Agent activity | scorecard table card | unchanged | yes |
+
+Sheets (loaded | old skeleton | new skeleton, top 1000 px): `c2_pages_loaded_before_after_a/b/c.png`.
+
+## C3. P&L, Blinkit, 1 to 21 Dec vs 10 to 30 Nov stays loading
+
+Measured on the cached local setup (3020, fake clock), cold reload of `/pnl/blinkit` with the range 1-21 Dec set, 3 runs:
+
+| Request | Start (s after reload) | Done | Payload |
+|---|---|---|---|
+| `/pnl-data.json`, `/pnl-data-lastmonth.json` (static windows, checked first) | 2.1 | 2.7 (both) | window check: 1-21 Dec matches neither the MTD window (1-11 Dec) nor last month, so a miss |
+| `/api/bq` phase `fast`, 1-21 Dec | 2.71 | 2.79 | 1.42 MB |
+| `/api/bq` phase `pnl_detail`, 1-21 Dec | 2.80 | 2.95 | page body gate (payload not captured; the same group for 10-30 Nov is 9.92 MB) |
+| `/api/bq` phase `fast`, 10-30 Nov (previous period) | 2.80 | 3.01 | 1.40 MB |
+| `/api/bq` phase `pnl_detail`, 10-30 Nov | 2.80 | 3.64 | 9.92 MB |
+| `/api/cogs-monthly` | 2.8, 3.7, 4.8, 5.6 (4 tries) | aborted at once | the cached API has no route for it, so the "Cost sheet couldn't be loaded" banner shows locally only |
+| `/snd-rates.json` | 2.8 | 2.9 | 63 KB |
+
+Result: it completes, no error, nothing is retried in a loop. The page skeleton ends when the current range's `pnl_detail` lands (about 3 s after reload) and the previous-period comparison is in about 0.7 s later (3.6 s in total). One run took 13 s while a full-page capture job ran on the same machine. It does NOT reproduce more than 8 s locally.
+
+What the code does: P&L reads two static files first (pnl-data.json MTD and pnl-data-lastmonth.json). A custom range that matches neither goes to `/api/bq` live: `fast` first (headline numbers), then `pnl_detail` (costs, S&D, margins; about 10 MB) for the page, and the same two requests again for the previous equal-length period (10-30 Nov) to fill the comparison deltas. The P&L body is held behind `DetailGate` until `pnl_detail` of the current range is in; the previous period never blocks the page, it only fills the deltas later.
+
+Cause: not a client bug. In production a custom range is four live BigQuery queries (two ranges x fast + pnl_detail), and `pnl_detail` is the heavy one; the code comment on the previous-period loader quotes about 16 s for a live load. The cached local API answers each in under a second, so it cannot show it. Nothing in the client loops, fails or waits on the wrong thing.
+
+What I changed because of it (client only): the wait now looks like the page (C2) and says "Still loading. Large range" inside the card after 8 s, instead of one empty grey box that looks hung.
+
+Waiting for OK (needs API / SQL / job changes, nothing built, nothing run against BigQuery):
+
+1. Draft A, API only (no SQL change): a short server-side result cache for `/api/bq` keyed by (start, end, filters, phase), for example 30 min in the Vercel runtime cache, so the previous-period request and a repeat open of the same range are instant. Touches `api/bq.js` only.
+2. Draft B, job: pre-compute the common rolling windows (last 7, 14, 21, 30 days) next to the MTD / last-month files in the nightly P&L job and let `fetchData` use them like `pnl-data.json`. Adds files to `public/` (size to be measured; each is about the size of the MTD file).
+3. Draft C, API: split `pnl_detail` so the headline cards (gross, net, units) can render from `fast` and only the cost lines wait; changes what appears when, not any number.
+No SQL was run, no table was written.
+
+## Visual QA (section C)
+
+Desktop 1366 (DPR 1.5) and 1280 were looked at in loading and loaded state; phone / tablet shots in loading state were looked at, loaded state by pixel diff against main.
+
+| Screen | Width | State | Result |
+|---|---|---|---|
+| Inventory Health, Website vs warehouse | 1366 | loaded | fixed (`c1_before_1366` / `c1_after_1366`) |
+| Inventory Health, Website vs warehouse | 1280 | loaded | OK (`c1_after_1280`, title ellipsis keeps the info icon) |
+| Inventory Health | 1366 | loading | OK (`c2_pages_loaded_before_after_a`) |
+| Sales Overall, Category mix / Best sellers | 1366 | loaded | fixed (`c2_sales_bestsellers_before_1366` / `_after_1366`) |
+| Sales Category mix / Best sellers | 1280 | loaded | OK, the Export button of Category mix wraps under its toggle (acceptable, listed below) (`c2_sales_bestsellers_after_1280`) |
+| Sales, Overview, Ads, Inventory, Logistics, Customer, Support, Inward, P&L Overall and channel | 1366 | loading | fixed / OK (sheets a, b, c; `c2_pnl_loading_before_1366` / `_after_1366`) |
+| P&L channel detail gate | 1366 | loading | fixed (`c2_pnl_detail_gate_after_1366`) |
+| Still loading note (P&L, Customer) | 1366 | loading, after 8 s | fixed, inside the card (`c2_still_loading_in_card_1366`, `c2_customer_slow_note_1366`) |
+| Courier allocation | 1366 | loading | fixed (`c2_courier_alloc_loading_after_1366`) |
+| Logistics Performance, TAT cards | 1366 | loaded | fixed footers (`c2_perf_tat_after_1366`) |
+| P&L Blinkit 1-21 Dec vs 10-30 Nov | 1366 | loaded | OK (`c3_blinkit_1_21_dec_loaded_1366`) |
+| Overview, Sales, P&L, Ads, Inventory, Logistics, Customer, Support | 390 / 360 / 768 | loading | OK, unchanged phone skeletons (`qa_phone_loading_390`, `_360`, `_768`), no horizontal scroll |
+| Same pages | 390 / 360 / 768 | loaded | identical to main (pixel check below) |
+
+## Phone / tablet loaded check (pages touched in section C)
+
+Throwaway worktree `C:\wt-skel-main2` at abf3cf8c (the commit this branch started from; same data files), Vite on 5330, this branch on 5320, admin, 390 / 360 / 768, 26 routes x 3 widths = 78 images each side: 67 identical, 11 different on the first run.
+
+- Agent activity and Courier allocation (6 images): the local read-only API has no route for them, both trees show an error state; main shows red text, the branch shows the error card with Try again. Same as the section B finding, intended.
+- The other 5 images (Overview 390, Customer Retention 390, Logistics Cost 3PL 360, Cost Overview 768, Cost B2C 768; 800 to 1,600 px on very tall pages): I re-captured Overview and Logistics Cost at 390 / 768 (10 of 10 identical) and Customer and Logistics Cost at 390 / 360 (19 of 20 identical; the one that differed, Customer Behaviour 390, was identical in the first run). The differences move from run to run, so they are chart animation noise. No loaded-state difference traced to this section.
+
+## Tests, lint, build (section C)
+
+- `npx vitest run`: 855 passed, 3 failed, 9 skipped. The 3 are the known ones (navaiPnlConsistency x2, sales/desktop/subTabs.test.js x1). New tests in `src/shell/skeleton.test.js` (layout shape, full-width bars, note inside the card on desktop, note below the card on phone).
+- `npm run build`: passes.
+- ESLint on the 19 touched files: 364 errors on this branch, 364 at abf3cf8c (all in App.jsx and old files); no file worse.
+
+## Waiting for OK (section C)
+
+- C3 API / job drafts A, B, C above.
+- Sales Category mix header at 1280 px: the Export button wraps under the Category / Sub-category toggle. Not changed (cosmetic; fixing it means moving Export into the header on every sales card).
+- Overview Top sub-categories / Top states: tables start at different heights (the states card has the region strip). Kept; making them equal would mean adding an empty strip to the left card.
+- Product cost skeleton (own component) and the FTL/PTL vehicle, lane and transporter tables belong to the charts / tables work (section D) and were not touched.
+- Other inner-scroll boxes elsewhere on desktop were not audited (only the one visible in the Sales pair was removed).
+
+NavAI: no endpoint, metric or definition changed (UI only), so no NavAI update and no canary redeploy.

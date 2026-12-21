@@ -14,12 +14,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { ensureSkeletonCss } from './skeletonCss.js'
 import { isDesktopNL, isPhoneShell } from './seriesPalette.js'
-import { useStillLoading, STILL_LOADING_TEXT, ERROR_TEXT, SK_HEIGHT, SK_M, skMHeight } from './skeletonKit.js'
+import { useStillLoading, STILL_LOADING_TEXT, ERROR_TEXT, SK_HEIGHT, SK_M, skMHeight, PAGE_LAYOUTS } from './skeletonKit.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 
 const Bar = ({ w = '100%', h = 12, style, className = '' }) => <span className={`nsk-b ${className}`.trim()} style={{ width: w, height: h, ...style }} />
 
-export function Skeleton({ shape = 'chart', height, rows = 5, tiles: tilesProp, cols, label = 'Loading', className = '', m = false }) {
+export function Skeleton({ shape = 'chart', height, rows = 5, tiles: tilesProp, cols, label = 'Loading', className = '', m = false, note = null }) {
   ensureSkeletonCss()
   if (m) return <MSkeleton shape={shape} height={height} rows={rows} tiles={tilesProp} cols={cols} label={label} className={className} />
   const tiles = tilesProp ?? 4
@@ -33,6 +33,7 @@ export function Skeleton({ shape = 'chart', height, rows = 5, tiles: tilesProp, 
             <Bar w="45%" h={11} /><Bar w="70%" h={22} /><Bar w="35%" h={10} />
           </div>
         ))}
+        {note && <div className="nsk-still nsk-still-in" role="status" style={{ gridColumn: '1 / -1' }}>{note}</div>}
       </div>
     )
   }
@@ -41,14 +42,17 @@ export function Skeleton({ shape = 'chart', height, rows = 5, tiles: tilesProp, 
       <div className={`nsk nsk-table ${className}`.trim()} {...common} style={{ minHeight: h }}>
         <Bar w="100%" h={14} style={{ opacity: .8 }} />
         {Array.from({ length: rows }, (_, i) => <Bar key={i} w="100%" h={28} />)}
+        {note && <div className="nsk-still nsk-still-in" role="status">{note}</div>}
       </div>
     )
   }
-  const bars = [46, 62, 38, 74, 55, 82, 49, 68, 58, 90, 64, 52]
+  // bars spread over the whole card width (like the real chart), their height scaled to the card
+  const bars = [46, 62, 38, 74, 55, 82, 49, 68, 58, 90, 64, 52, 70, 44, 78, 60, 86, 50, 66, 72, 42, 80, 56, 64, 48, 76, 58, 68]
   return (
     <div className={`nsk nsk-chart ${className}`.trim()} {...common} style={{ minHeight: h }}>
       <Bar w="30%" h={12} />
-      <div className="nsk-bars" aria-hidden="true">{bars.map((p, i) => <span key={i} className="nsk-b" style={{ height: Math.round(p * 1.7) }} />)}</div>
+      <div className="nsk-bars" aria-hidden="true">{bars.map((p, i) => <span key={i} className="nsk-b" style={{ height: Math.round(p / 100 * (h - 76)) }} />)}</div>
+      {note && <div className="nsk-still nsk-still-in" role="status">{note}</div>}
     </div>
   )
 }
@@ -126,7 +130,7 @@ export function CardError({ retry, height, detail, className = '', m = false }) 
   )
 }
 
-export function CardState({ loading, error, retry, shape = 'chart', height, rows, tiles, cols, label, keepHeight = true, children, className = '', m = false }) {
+export function CardState({ loading, error, retry, shape = 'chart', height, rows, tiles, cols, label, keepHeight = true, children, className = '', m = false, note: noteProp = null }) {
   const h = height ?? (m ? undefined : SK_HEIGHT[shape] ?? SK_HEIGHT.chart)
   const keepH = h ?? (m ? skMHeight(shape, rows) : undefined)
   const still = useStillLoading(!!loading && !error)
@@ -134,8 +138,8 @@ export function CardState({ loading, error, retry, shape = 'chart', height, rows
   if (loading) {
     return (
       <div className={className || undefined} aria-busy="true">
-        <Skeleton shape={shape} height={h} rows={rows} tiles={tiles} cols={cols} label={label} m={m} />
-        {still && <div className={m ? 'nsk-still nsk-m-still' : 'nsk-still'} role="status">{STILL_LOADING_TEXT}</div>}
+        <Skeleton shape={shape} height={h} rows={rows} tiles={tiles} cols={cols} label={label} m={m} note={m ? null : still ? STILL_LOADING_TEXT : noteProp} />
+        {m && still && <div className="nsk-still nsk-m-still" role="status">{STILL_LOADING_TEXT}</div>}
       </div>
     )
   }
@@ -143,15 +147,19 @@ export function CardState({ loading, error, retry, shape = 'chart', height, rows
 }
 
 // A page's worth of per-card skeletons (tile row, chart, table), without the scroll wrapper. `error` makes it one error card.
-export function SkeletonStack({ error, retry, label = 'Loading', note }) {
+// `layout` picks the shape of the page it stands in for (tile count, chart height, table rows), so the loaded page lands without a jump:
+// headline tile row + full-width chart + a 5-row table (the headline card of the real pages is 460-500 px: tiles 96 + chart ~340).
+export function SkeletonStack({ error, retry, label = 'Loading', note, layout = 'default' }) {
   ensureSkeletonCss()
+  const still = useStillLoading(!error)
   if (error) return <div className="nsk-page"><CardError retry={retry} height={140} detail={typeof error === 'string' ? error : error?.message} /></div>
+  const L = PAGE_LAYOUTS[layout] || PAGE_LAYOUTS.default
+  // one "Still loading" note for the whole page, inside the last card (under the table rows)
   return (
-    <div className="nsk-page" aria-busy="true">
-      <CardState loading shape="tiles" label={label} />
-      <CardState loading shape="chart" label={label} />
-      <CardState loading shape="table" label={label} />
-      {note && <div className="nsk-still" role="status">{note}</div>}
+    <div className="nsk-page" aria-busy="true" data-layout={layout}>
+      <Skeleton shape="tiles" tiles={L.tiles} label={label} />
+      <Skeleton shape="chart" height={L.chartH} label={label} />
+      <Skeleton shape="table" rows={L.rows} label={label} note={note || (still ? STILL_LOADING_TEXT : null)} />
     </div>
   )
 }

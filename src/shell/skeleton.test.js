@@ -203,3 +203,33 @@ describe('phone shell flag', () => {
     expect(el.textContent).toBe(STILL_LOADING_TEXT)
   })
 })
+
+describe('Desktop page skeleton matches the page (C2)', () => {
+  it('SkeletonStack: tile row + full-width chart + 5 table rows, sized by layout', () => {
+    const m = renderToStaticMarkup(h(SkeletonStack, { layout: 'pnl' }))
+    expect(m.match(/class="nsk-tile"/g)).toHaveLength(5)
+    expect(m).toContain('data-shape="chart"')
+    expect(m.match(/class="nsk-b" style="width:100%;height:28px"/g)).toHaveLength(5)
+    expect(m.match(/class="nsk-b" style="height:\d+px"/g).length).toBeGreaterThanOrEqual(24)   // bars spread over the whole width
+  })
+  it('chart bars are not capped in width (they fill the card)', () => {
+    expect(SKELETON_CSS).toMatch(/\.nsk-bars \.nsk-b\{flex:1;max-width:none/)
+  })
+  it('the "Still loading" note sits inside the card, under the skeleton', () => {
+    vi.useFakeTimers()
+    setDesktopNL(true)
+    const el = mount(h(CardState, { loading: true, shape: 'table' }))
+    act(() => { vi.advanceTimersByTime(STILL_LOADING_MS + 50) })
+    const note = el.querySelector('.nsk-still')
+    expect(note?.textContent).toBe(STILL_LOADING_TEXT)
+    expect(note.closest('.nsk-table')).not.toBeNull()
+  })
+  it('phone keeps the note below its card', () => {
+    vi.useFakeTimers()
+    const el = mount(h(CardState, { m: true, loading: true, shape: 'list' }))
+    act(() => { vi.advanceTimersByTime(STILL_LOADING_MS + 50) })
+    const note = el.querySelector('.nsk-m-still')
+    expect(note).not.toBeNull()
+    expect(note.closest('.nsk')).toBeNull()
+  })
+})

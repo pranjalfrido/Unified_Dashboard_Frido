@@ -1197,7 +1197,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
 
 
       {error && !rawData && !staleData && (v2on ? <CardError retry={fetchLogistics} detail={error} /> : <div style={{ padding: '10px 14px', borderRadius: 9, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12 }}>⚠ {error} <button onClick={fetchLogistics} style={{ marginLeft: 8, fontSize: 11, cursor: 'pointer' }}>Retry</button></div>)}
-      {v2on && !data && !error && <SkeletonStack label="Loading logistics" />}
+      {v2on && !data && !error && <SkeletonStack layout="logistics" label="Loading logistics" />}
 
       {data && <>
 
@@ -18027,7 +18027,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
   )
 
   if (v2 && !custMobile) return (
-    <Suspense fallback={isDesktopNL() ? <PageSkeleton label="Loading customer data" /> : <div style={{ padding: 40, textAlign: 'center', color: '#76807b', fontSize: 13 }}>Loading customer data…</div>}>
+    <Suspense fallback={isDesktopNL() ? <PageSkeleton layout="customer" label="Loading customer data" /> : <div style={{ padding: 40, textAlign: 'center', color: '#76807b', fontSize: 13 }}>Loading customer data…</div>}>
       <CustomerIntelV2 data={custData} range={custRange} loading={loading} error={custError} onRetry={() => setCustRetryN(n => n + 1)} filters={filters} tab={activeTab} setTab={setActiveTab} />
     </Suspense>
   )
@@ -22452,7 +22452,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {/* Detail-group status for this page's <DetailGate> sections (staged /api/bq loading). */}
           {/* New layout: while the page's one payload is on its way every card shows its own skeleton (never a blank page); a failed load is one card with Try again. */}
           {newShell && !data && ['overview', 'sales', 'pnl', 'ads'].includes(page) && !(page === 'pnl' && pnlActiveTab === 'product-cost') && !(page === 'ads' && adsCache) && (loading || fetchPending || error) && (
-            <PageSkeleton error={error && !loading && !fetchPending ? error : null} retry={() => fetchData(filters.start, filters.end, {}, false, true)} label={`Loading ${page}`} />
+            <PageSkeleton layout={page} error={error && !loading && !fetchPending ? error : null} retry={() => fetchData(filters.start, filters.end, {}, false, true)} label={`Loading ${page}`} />
           )}
           {/* Phone / tablet: the same per-card skeletons in their phone shapes (2-column tiles, 5 ranked rows); header, tabs and the date picker are already on screen. */}
           {!bpShell.isDesktop && !data && ['overview', 'sales', 'pnl', 'ads'].includes(page) && !(page === 'pnl' && pnlActiveTab === 'product-cost') && !(page === 'ads' && adsCache) && (loading || fetchPending || error) && (
@@ -22495,7 +22495,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'courier-allocation' && hasCostAccess(allowedTabs) && (
             newShell ? (
               <div className="ca-scroll" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                <Suspense fallback={<PageSkeleton label="Loading courier allocation" />}>
+                <Suspense fallback={<PageSkeleton layout="alloc" label="Loading courier allocation" />}>
                   <CourierAllocDesktop onStatus={(t, w) => { setCaStatus(t); setCaWarn(!!w) }} />
                 </Suspense>
               </div>

@@ -777,7 +777,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
         {invMobile && tab !== 'inward' && !active.data && (active.error
           ? <div style={{ padding: 12 }}><MSkeletonStack error={active.error} retry={() => active.fetchData?.()} /></div>
           : <div style={{ padding: 12 }}><MSkeletonStack kind="dash" label="Loading inventory" /></div>)}
-        {v2on && tab !== 'inward' && !active.data && !active.error && <SkeletonStack label="Loading inventory" />}
+        {v2on && tab !== 'inward' && !active.data && !active.error && <SkeletonStack layout="inventory" label="Loading inventory" />}
         {v2on && tab !== 'inward' && active.error && !active.data && <CardError retry={() => active.fetchData?.()} detail={active.error} />}
         {!v2on && !invMobile && tab !== 'inward' && active.error && !active.data && (
           <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(208,59,59,0.12)', border: '1px solid rgba(208,59,59,0.35)', color: '#ff8b8b', fontSize: 12.5, margin: '0 24px' }}>

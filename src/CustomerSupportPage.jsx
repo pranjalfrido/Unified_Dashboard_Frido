@@ -896,7 +896,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
       { id: 'pend-parent', title: 'Pending ageing · parent (CSV)' }, { id: 'pend-child', title: 'Pending ageing · child (CSV)' },
     ] : []
     return (
-      <Suspense fallback={<SkeletonStack label="Loading support data" />}>
+      <Suspense fallback={<SkeletonStack layout="support" label="Loading support data" />}>
         <SupportDesktopV2 data={data} model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading || todayPartial} partialToday={todayPartial}
           watch={watch} orders7={orders7} onNavigate={onNavigate} loading={loading} error={error} onRetry={() => setRetry(n => n + 1)} Tables={Tables} exportItems={exportItems} runExport={runExport}
           dData={dData} dModel={dModel} dGrain={dGrain} setDGrain={setDGrain} dHidden={dHidden} dBack={dBack} secs={secs} dLoading={dLoading} dError={dError} gd={gd} />

@@ -28,3 +28,18 @@ export function mShapeFor(label = '', height = 140, compact = false) {
   if (compact || height <= 120) return 'tiles'
   return /matrix|states|cities|reasons|campaign|watch|table|list|rank|top |categor|sku|product/i.test(label) ? 'list' : 'chart'
 }
+
+// Desktop page skeleton shapes (tile count, chart height, table rows) per page, so the loaded page lands without a jump: the headline card of the real pages is 460-500 px (tile row 96 + chart ~340).
+export const PAGE_LAYOUTS = {
+  default: { tiles: 4, chartH: 340, rows: 5 },
+  pnl: { tiles: 5, chartH: 340, rows: 5 },
+  sales: { tiles: 4, chartH: 340, rows: 5 },
+  overview: { tiles: 4, chartH: 340, rows: 5 },
+  ads: { tiles: 5, chartH: 340, rows: 5 },
+  inventory: { tiles: 5, chartH: 300, rows: 5 },
+  logistics: { tiles: 6, chartH: 320, rows: 5 },
+  customer: { tiles: 5, chartH: 320, rows: 5 },
+  support: { tiles: 4, chartH: 300, rows: 5 },
+  cost: { tiles: 4, chartH: 320, rows: 5 },
+  alloc: { tiles: 4, chartH: 280, rows: 5 },
+}
