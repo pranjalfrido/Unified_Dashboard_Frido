@@ -1,5 +1,7 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, createContext, useContext } from 'react'
 import { C } from './utils.js'
+import { useIsMobile } from './responsive/useBreakpoint.js'
+import SegmentToggle from './responsive/SegmentToggle.jsx'
 import { authFetch } from './authFetch.js'
 import AgentActivityV2 from './customer/agent/AgentActivityV2.jsx'
 
@@ -53,13 +55,19 @@ function RatingStars({ r }) {
 }
 
 // ── Expandable detail panel (shown below a row on click) ──────────────────────
+// Phone: metrics sit in a 2-column grid of tiles instead of a wrapping flex row.
+const MobileCtx = createContext(false)
+
 function MetricGroup({ label, color, children }) {
+  const mobile = useContext(MobileCtx)
   return (
     <div style={{ marginBottom: 12 }}>
-      <div style={{ fontSize: 10.5, fontWeight: 700, color, textTransform: 'uppercase', letterSpacing: '.07em', marginBottom: 6 }}>
+      <div style={{ fontSize: mobile ? 12 : 10.5, fontWeight: 700, color, textTransform: 'uppercase', letterSpacing: '.07em', marginBottom: 6 }}>
         {label}
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      <div style={mobile
+        ? { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 6 }
+        : { display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {children}
       </div>
     </div>
@@ -67,76 +75,130 @@ function MetricGroup({ label, color, children }) {
 }
 
 function Cell({ label, value }) {
+  const mobile = useContext(MobileCtx)
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '7px 10px', background: C.bg, borderRadius: 6, minWidth: 88 }}>
-      <span style={{ fontSize: 10, color: C.t3, textTransform: 'uppercase', letterSpacing: '.04em' }}>{label}</span>
-      <span style={{ fontSize: 13, fontWeight: 600, color: C.t1 }}>{value}</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: mobile ? '8px 10px' : '7px 10px', background: mobile ? '#fff' : C.bg, borderRadius: mobile ? 10 : 6, minWidth: mobile ? 0 : 88 }}>
+      <span style={{ fontSize: mobile ? 12 : 10, color: C.t3, textTransform: 'uppercase', letterSpacing: '.04em' }}>{label}</span>
+      <span style={{ fontSize: mobile ? 14 : 13, fontWeight: 600, color: C.t1, fontVariantNumeric: 'tabular-nums' }}>{value}</span>
     </div>
   )
 }
 
-function DetailPanel({ row }) {
+function DetailPanel({ row, mobile = false }) {
   const isVoice = row.channel === 'Voice'
   return (
-    <div style={{ padding: '12px 14px 14px', background: C.ach, borderTop: `1px solid ${C.border}` }}>
-      <MetricGroup label={`QA — Weight ${row.qa.weight}%`} color="#1E6B3C">
-        <Cell label="Avg Score"    value={fmtPct(row.qa.avg)} />
-        <Cell label="KRA Score"    value={fmtPct(row.qa.kra)} />
-        <Cell label="Contribution" value={fmt2(row.qa.contribution)} />
-      </MetricGroup>
-
-      <MetricGroup label={`Schedule — Weight ${row.sch.weight}%`} color="#4B1E6B">
-        {isVoice ? (
-          <>
-            <Cell label="Busy"    value={secToHm(row.sch.busySec)} />
-            <Cell label="Idle"    value={secToHm(row.sch.idleSec)} />
-            <Cell label="Wrapup"  value={secToHm(row.sch.wrapupSec)} />
-            <Cell label="Login"   value={secToHm(row.sch.loginSec)} />
-          </>
-        ) : (
-          <>
-            <Cell label="Available"   value={secToHm(row.sch.availSec)} />
-            <Cell label="Approved N/A" value={secToHm(row.sch.apprSec)} />
-          </>
-        )}
-        <Cell label="Productive"  value={secToHm(row.sch.prodSec)} />
-        <Cell label="Adherence"   value={fmtPct(row.sch.adherence)} />
-        <Cell label="KRA Score"   value={fmtPct(row.sch.kra)} />
-        <Cell label="Contribution" value={fmt2(row.sch.contribution)} />
-      </MetricGroup>
-
-      <MetricGroup label={`AHT — Weight ${row.aht.weight}%`} color="#1F4E79">
-        {isVoice ? (
-          <>
-            <Cell label="Total Calls" value={row.aht.totalCalls} />
-            <Cell label="Answered"    value={row.aht.answered} />
-            <Cell label="Avg AHT"     value={row.aht.avgHms || '—'} />
-          </>
-        ) : (
-          <>
-            <Cell label="Tickets"     value={row.totalTickets} />
-            <Cell label="Met ≤300s"   value={row.aht.met} />
-            <Cell label="Adherence"   value={fmtPct(row.aht.adherence)} />
-          </>
-        )}
-        <Cell label="KRA Score"    value={fmtPct(row.aht.kra)} />
-        <Cell label="Contribution" value={fmt2(row.aht.contribution)} />
-      </MetricGroup>
-
-      {!isVoice && (
-        <MetricGroup label={`FRT — Weight ${row.frt.weight}%`} color="#B8450A">
-          <Cell label="Replied"      value={row.frt.replied} />
-          <Cell label="Met Target"   value={row.frt.met} />
-          <Cell label="Adherence"    value={fmtPct(row.frt.adherence)} />
-          <Cell label="KRA Score"    value={fmtPct(row.frt.kra)} />
-          <Cell label="Contribution" value={fmt2(row.frt.contribution)} />
+    <MobileCtx.Provider value={mobile}>
+      <div style={{ padding: '12px 14px 14px', background: mobile ? C.m.soft : C.ach, borderTop: `1px solid ${mobile ? C.m.line : C.border}` }}>
+        <MetricGroup label={`QA — Weight ${row.qa.weight}%`} color="#1E6B3C">
+          <Cell label="Avg Score"    value={fmtPct(row.qa.avg)} />
+          <Cell label="KRA Score"    value={fmtPct(row.qa.kra)} />
+          <Cell label="Contribution" value={fmt2(row.qa.contribution)} />
         </MetricGroup>
+
+        <MetricGroup label={`Schedule — Weight ${row.sch.weight}%`} color="#4B1E6B">
+          {isVoice ? (
+            <>
+              <Cell label="Busy"    value={secToHm(row.sch.busySec)} />
+              <Cell label="Idle"    value={secToHm(row.sch.idleSec)} />
+              <Cell label="Wrapup"  value={secToHm(row.sch.wrapupSec)} />
+              <Cell label="Login"   value={secToHm(row.sch.loginSec)} />
+            </>
+          ) : (
+            <>
+              <Cell label="Available"    value={secToHm(row.sch.availSec)} />
+              <Cell label="Approved N/A" value={secToHm(row.sch.apprSec)} />
+            </>
+          )}
+          <Cell label="Productive"   value={secToHm(row.sch.prodSec)} />
+          <Cell label="Adherence"    value={fmtPct(row.sch.adherence)} />
+          <Cell label="KRA Score"    value={fmtPct(row.sch.kra)} />
+          <Cell label="Contribution" value={fmt2(row.sch.contribution)} />
+        </MetricGroup>
+
+        <MetricGroup label={`AHT — Weight ${row.aht.weight}%`} color="#1F4E79">
+          {isVoice ? (
+            <>
+              <Cell label="Total Calls" value={row.aht.totalCalls} />
+              <Cell label="Answered"    value={row.aht.answered} />
+              <Cell label="Avg AHT"     value={row.aht.avgHms || '—'} />
+            </>
+          ) : (
+            <>
+              <Cell label="Tickets"   value={row.totalTickets} />
+              <Cell label="Met ≤300s" value={row.aht.met} />
+              <Cell label="Adherence" value={fmtPct(row.aht.adherence)} />
+            </>
+          )}
+          <Cell label="KRA Score"    value={fmtPct(row.aht.kra)} />
+          <Cell label="Contribution" value={fmt2(row.aht.contribution)} />
+        </MetricGroup>
+
+        {!isVoice && (
+          <MetricGroup label={`FRT — Weight ${row.frt.weight}%`} color="#B8450A">
+            <Cell label="Replied"      value={row.frt.replied} />
+            <Cell label="Met Target"   value={row.frt.met} />
+            <Cell label="Adherence"    value={fmtPct(row.frt.adherence)} />
+            <Cell label="KRA Score"    value={fmtPct(row.frt.kra)} />
+            <Cell label="Contribution" value={fmt2(row.frt.contribution)} />
+          </MetricGroup>
+        )}
+      </div>
+    </MobileCtx.Provider>
+  )
+}
+
+// ── Phone list: one card per agent (replaces the wide table below 768px) ──────
+const PAGE_SIZE = 20
+
+function MobileAgentList({ rows, allRows, channel }) {
+  const M = C.m
+  const [expanded, setExpanded] = useState(null)
+  const [shown, setShown] = useState(PAGE_SIZE)
+  const isVoice = channel === 'Voice'
+
+  if (!rows.length) return (
+    <div style={{ padding: '20px 16px', color: M.muted, fontSize: 13 }}>No data for {channel} in this period.</div>
+  )
+
+  const visible = rows.slice(0, shown)
+
+  return (
+    <div>
+      {visible.map((row, i) => {
+        const open = expanded === i
+        const rank = allRows.indexOf(row) + 1 || i + 1
+        return (
+          <div key={`${row.name}-${i}`} style={{ borderTop: i === 0 ? 'none' : `1px solid ${M.line}` }}>
+            <button type="button" aria-expanded={open} onClick={() => setExpanded(open ? null : i)}
+              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '11px 14px', border: 'none', background: open ? M.soft : '#fff', cursor: 'pointer', fontFamily: 'var(--font)', color: M.ink }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ flex: '0 0 auto', width: 22, color: M.muted, fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{rank}</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: M.type.listValue, fontWeight: 700, lineHeight: '18px', overflowWrap: 'anywhere' }}>{row.name}</div>
+                  <div style={{ marginTop: 2, fontSize: 12, color: M.muted, fontVariantNumeric: 'tabular-nums' }}>
+                    {`QA ${fmtPct(row.qa?.avg)} · Sch ${fmtPct(row.sch?.adherence)} · ${isVoice ? (row.aht?.avgHms || '—') : 'AHT ' + fmtPct(row.aht?.adherence)}${isVoice ? '' : ' · FRT ' + fmtPct(row.frt?.adherence)}`}
+                  </div>
+                </div>
+                <KraBadge score={row.kraScore} />
+              </div>
+            </button>
+            {open && <DetailPanel row={row} mobile />}
+          </div>
+        )
+      })}
+      {rows.length > shown && (
+        <div style={{ padding: '10px 14px 14px' }}>
+          <button type="button" onClick={() => setShown(n => n + PAGE_SIZE)}
+            style={{ width: '100%', minHeight: 44, borderRadius: 12, border: `1px solid ${M.line}`, background: '#fff', color: M.green, fontSize: 13.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font)' }}>
+            Show more ({rows.length - shown} left)
+          </button>
+        </div>
       )}
     </div>
   )
 }
 
-// ── Per-channel table ─────────────────────────────────────────────────────────
+// ── Per-channel table (desktop) ───────────────────────────────────────────────
 const TH = { padding: '10px 12px', fontSize: 11, fontWeight: 700, color: C.t1, textTransform: 'uppercase', letterSpacing: '.07em', whiteSpace: 'nowrap', borderBottom: `1px solid ${C.border2}`, position: 'sticky', top: 0, zIndex: 1, background: C.card }
 const TD = { padding: '10px 12px', fontSize: 13, borderTop: `1px solid ${C.border}`, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', verticalAlign: 'middle' }
 
@@ -203,16 +265,18 @@ function ChannelTable({ rows, channel }) {
 }
 
 // ── Colour legend ─────────────────────────────────────────────────────────────
-function Legend() {
+function Legend({ mobile = false }) {
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', padding: '10px 2px 2px' }}>
+    <div style={mobile
+      ? { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: '8px 12px', padding: '14px 4px 2px' }
+      : { display: 'flex', flexWrap: 'wrap', gap: '6px 16px', padding: '10px 2px 2px' }}>
       {[
         { color: '#1E6B3C', label: '≥ 100%  (Rating 4–5)' },
         { color: '#2E86AB', label: '90–99%  (Rating 3)' },
         { color: '#F4A261', label: '70–89%  (Rating 2)' },
         { color: '#D62828', label: '< 70%  (Rating 1)' },
       ].map(({ color, label }) => (
-        <span key={color} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: C.t3 }}>
+        <span key={color} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: mobile ? 12 : 11, color: mobile ? C.m.muted : C.t3 }}>
           <span style={{ width: 10, height: 10, background: color, borderRadius: 2, flexShrink: 0 }} />
           {label}
         </span>
@@ -230,6 +294,7 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
   const [loading, setLoading] = useState(false)
   const [error, setError]     = useState(null)
   const [activeTab, setActiveTab] = useState('Voice')
+  const isMobile = useIsMobile()
 
   const setLoadingState = useCallback(v => { setLoading(v); onLoadingChange?.(v) }, [onLoadingChange])
 
@@ -261,12 +326,88 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
 
   const [search, setSearch] = useState('')
 
-  const counts = data ? { Voice: data.voice?.length || 0, Chat: data.chat?.length || 0, ORM: data.orm?.length || 0, Email: data.email?.length || 0 } : {}
+  const counts  = data ? { Voice: data.voice?.length || 0, Chat: data.chat?.length || 0, ORM: data.orm?.length || 0, Email: data.email?.length || 0 } : {}
   const allRows = data ? (data[activeTab.toLowerCase()] || []) : []
   const rows    = search.trim() ? allRows.filter(r => r.name.toLowerCase().includes(search.trim().toLowerCase())) : allRows
 
   if (v2) return <AgentActivityV2 end={dateRange?.end} data={data} loading={loading} error={error} retry={() => setRetryTick(t => t + 1)} channels={CHANNELS} activeTab={activeTab} setActiveTab={setActiveTab} search={search} setSearch={setSearch} />
 
+  // ── Mobile layout ──────────────────────────────────────────────────────────
+  if (isMobile) {
+    const M = C.m
+    const card = { background: M.card, borderRadius: M.radius.card, boxShadow: M.cardShadow, minWidth: 0 }
+    return (
+      <div style={{ padding: '8px 12px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+
+        {/* Period + weights */}
+        <section style={{ ...card, padding: '12px 14px' }}>
+          {data?.period && (
+            <div style={{ fontSize: 12, color: M.muted, marginBottom: 6 }}>
+              Period: <strong style={{ color: M.ink }}>{data.period.start}</strong> → <strong style={{ color: M.ink }}>{data.period.end}</strong>
+            </div>
+          )}
+          <details>
+            <summary style={{ fontSize: 13, fontWeight: 600, color: M.green, cursor: 'pointer' }}>KRA weights</summary>
+            <table style={{ marginTop: 8, borderCollapse: 'collapse', width: '100%', fontSize: 12 }}>
+              <tbody>
+                {[
+                  ['Voice',      'QA 35%', 'Sch 30%', 'AHT 35%', ''],
+                  ['Chat/Email', 'QA 35%', 'FRT 10%', 'Sch 25%', 'AHT 30%'],
+                  ['ORM',        'QA 30%', 'FRT 20%', 'Sch 25%', 'AHT 25%'],
+                ].map(([ch, ...cols]) => (
+                  <tr key={ch}>
+                    <td style={{ paddingRight: 10, paddingBottom: 4, fontWeight: 700, color: M.ink, whiteSpace: 'nowrap', verticalAlign: 'top' }}>{ch}</td>
+                    {cols.map((v, i) => (
+                      <td key={i} style={{ paddingRight: 8, paddingBottom: 4, color: v ? M.muted : 'transparent', whiteSpace: 'nowrap', verticalAlign: 'top', fontVariantNumeric: 'tabular-nums' }}>{v || '—'}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </section>
+
+        {/* Channel switcher + search */}
+        <div>
+          <SegmentToggle full label="Channel"
+            options={CHANNELS.map(ch => ({ id: ch, label: counts[ch] != null ? `${ch} (${counts[ch]})` : ch }))}
+            value={activeTab}
+            onChange={ch => { setActiveTab(ch); setSearch('') }} />
+          <div style={{ position: 'relative', marginTop: 8 }}>
+            <input type="text" placeholder="Search agent…" value={search} onChange={e => setSearch(e.target.value)}
+              style={{ width: '100%', boxSizing: 'border-box', minHeight: 44, padding: '0 36px 0 14px', fontSize: 16, borderRadius: 12, border: `1px solid ${M.line}`, background: '#fff', color: M.ink, outline: 'none', fontFamily: 'inherit' }} />
+            {search && (
+              <button type="button" aria-label="Clear search" onClick={() => setSearch('')}
+                style={{ position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)', width: 36, height: 36, background: 'none', border: 'none', cursor: 'pointer', color: M.muted, fontSize: 20, lineHeight: 1, padding: 0 }}>
+                ×
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Scorecard card */}
+        <section style={{ ...card, overflow: 'hidden' }}>
+          <div style={{ background: '#fff', borderBottom: `1px solid ${M.line}`, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: M.type.cardTitle, fontWeight: 700, color: M.ink, flex: 1, minWidth: 0 }}>{activeTab} KRA Scorecard</span>
+            {data && <span style={{ fontSize: 12, color: M.muted, flexShrink: 0 }}>By KRA score</span>}
+          </div>
+
+          {loading && <div style={{ padding: 40, textAlign: 'center', color: M.muted, fontSize: 13 }}>Loading KRA data…</div>}
+          {error && !loading && (
+            <div style={{ padding: 16, color: M.down, fontSize: 13, lineHeight: 1.6 }}><strong>Error:</strong> {error}</div>
+          )}
+          {!loading && !error && data && (
+            <MobileAgentList key={`${activeTab}|${search}`} rows={rows} allRows={allRows} channel={activeTab} />
+          )}
+        </section>
+
+        <Legend mobile />
+
+      </div>
+    )
+  }
+
+  // ── Desktop layout (unchanged) ─────────────────────────────────────────────
   return (
     <div style={{ padding: '16px', maxWidth: 960, margin: '0 auto' }}>
 
@@ -330,7 +471,6 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
 
       {/* Table card */}
       <div style={{ background: C.card, borderRadius: C.r.lg, boxShadow: C.sh1, overflow: 'hidden', border: `1px solid ${C.border}` }}>
-        {/* Card header */}
         <div style={{ background: C.ach, padding: '12px 18px', display: 'flex', alignItems: 'center', gap: 10, borderBottom: `1px solid ${C.border}` }}>
           <span style={{ width: 4, height: 18, borderRadius: 2, background: C.acd, flexShrink: 0 }} />
           <span style={{ fontSize: 13, fontWeight: 800, color: C.t1, textTransform: 'uppercase', letterSpacing: '.08em' }}>
@@ -350,7 +490,6 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
         {!loading && !error && data && <ChannelTable rows={rows} channel={activeTab} />}
       </div>
 
-      {/* Legend */}
       <Legend />
 
       {!loading && !error && data && rows.length > 0 && (
