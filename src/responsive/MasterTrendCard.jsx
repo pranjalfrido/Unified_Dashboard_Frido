@@ -23,6 +23,7 @@ import { trendPartialIdx, trendParts } from './partialTrend.js'
 //          [{ key, label, tileLabel, def, value, tileValue (optional node for the tile, e.g. ₹ + %), valueColor, sub, delta, deltaLoading, deltasHidden, lowerIsBetter,
 //             status, point(row) → number|null, prevPoint(row) → number|null, fmtPoint,
 //             compare: [{ label, delta }] → labelled ▲/▼ in the hero instead of "vs prev" (e.g. MoM, YoY) }]
+// fillLast: an odd last tile stretches over the rest of its row (default off)
 // layout:  'phone' | 'tablet' | 'landscape'
 // note:    optional slim info strip at the top of the card (data availability etc.)
 // granularity: fix the chart grain (e.g. 'monthly' for billing-month ledgers); the "⋯" then offers
@@ -46,7 +47,7 @@ function pointLabel(key, gran) {
 
 const CHART_H = 120
 
-export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = 'phone', note = null, summary = null, granularity = null, windowMenu = null }) {
+export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = 'phone', note = null, summary = null, granularity = null, windowMenu = null, fillLast = false }) {
   const M = C.m
   const [selKey, setSelKey] = useState(metrics[0].key)
   const [granOverride, setGranOverride] = useState('auto')
@@ -140,12 +141,17 @@ export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, e
   const cols = layout === 'tablet' ? (n % 3 === 0 && n % 4 !== 0 ? 3 : 4) : 2
   const tiles = (
     <div role="group" aria-label={isSummary ? 'Metrics' : 'Choose metric'} className="master-tiles" style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))`, gap: 8, marginTop: layout === 'landscape' ? 0 : 10 }}>
-      {tileMetrics.map(x => (
-        <KpiTile key={x.key} label={x.tileLabel || x.label} value={x.tileValue ?? x.value} valueColor={x.valueColor} delta={x.delta} deltaLoading={x.deltaLoading} deltaPts={x.deltaPts} deltaNeutral={x.deltaNeutral} deltaHidden={isSummary || x.deltasHidden}
-          deltaText={isSummary ? undefined : x.deltaText} deltaColor={x.deltaColor}
-          lowerIsBetter={x.lowerIsBetter} status={x.status} onGradient selected={!isSummary && x.key === m.key} def={x.def}
-          onSelect={isSummary ? undefined : () => { setSelKey(x.key); setScrub(null) }} />
-      ))}
+      {tileMetrics.map((x, ti) => {
+        const tile = (
+          <KpiTile key={x.key} label={x.tileLabel || x.label} value={x.tileValue ?? x.value} valueColor={x.valueColor} delta={x.delta} deltaLoading={x.deltaLoading} deltaPts={x.deltaPts} deltaNeutral={x.deltaNeutral} deltaHidden={isSummary || x.deltasHidden}
+            deltaText={isSummary ? undefined : x.deltaText} deltaColor={x.deltaColor}
+            lowerIsBetter={x.lowerIsBetter} status={x.status} onGradient selected={!isSummary && x.key === m.key} def={x.def}
+            onSelect={isSummary ? undefined : () => { setSelKey(x.key); setScrub(null) }} />
+        )
+        return fillLast && ti === n - 1 && layout !== 'landscape' && n % cols !== 0
+          ? <div key={x.key} style={{ gridColumn: `span ${cols - (n % cols) + 1}`, display: 'grid', minWidth: 0 }}>{tile}</div>
+          : tile
+      })}
     </div>
   )
   if (isSummary) {

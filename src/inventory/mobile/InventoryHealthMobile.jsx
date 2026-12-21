@@ -17,6 +17,8 @@ import Skeleton from '../../responsive/Skeleton.jsx'
 import { CardState } from '../../shell/Skeleton.jsx'
 import { useOosData, stockedSkus, oosSummary } from '../oosData.js'
 import InventoryCostTable from '../InventoryCostTable.jsx'
+import WebsiteVsWarehouse from './WebsiteVsWarehouse.jsx'
+import { rtdCoverDays } from './healthParity.js'
 
 // Inventory Health below 1024px (docs/responsive/INVENTORY_MOBILE_REDESIGN_PROMPT.md §2). Display
 // only: every value comes from InventoryHealthPage's own memos (Regular facilities - mobile is
@@ -26,6 +28,7 @@ const SPLIT = [{ key: 'rtd', label: 'RTD', color: M.green }, { key: 'raw', label
 
 function SummaryCard({ summary, regular, lastSalesDate, layout }) {
   const doi = summary.doi
+  const rtdCover = rtdCoverDays(regular.rtdInvt, summary.totalAvgSale)
   const metrics = [
     { key: 'total', label: 'Total inventory', value: <>{fmtNum(regular.totalInvt)} <span style={{ fontSize: 15, color: M.muted, fontWeight: 600 }}>units</span></>,
       sub: `${fmtDays(doi)} days of inventory${lastSalesDate ? ` · latest sales ${shortDay(lastSalesDate)}` : ''}`,
@@ -35,11 +38,12 @@ function SummaryCard({ summary, regular, lastSalesDate, layout }) {
     { key: 'blk', label: 'Blocked RAW', value: fmtNum(regular.rawBlockedInvt), def: 'RAW units blocked (on hold) in the warehouse.' },
     { key: 'b2c', label: 'Avg sale (B2C)', value: `${fmtNum(summary.avgSaleB2C)}/day`, def: 'Average B2C units sold per day over the avg sale window.' },
     { key: 'tot', label: 'Total avg sale', value: `${fmtNum(summary.totalAvgSale)}/day`, def: 'Average units sold per day across all sales types (B2C + B2B + PO).' },
+    { key: 'cover', label: 'Ready-to-ship cover', tileLabel: 'RTS cover', value: rtdCover == null ? '—' : `${fmtInt(rtdCover)} days`, def: 'Ready-to-dispatch units ÷ total avg sale: how many days the stock that can ship today would last.' },
     { key: 'doi', label: 'Days of inventory', value: `${fmtDays(doi)} days`, status: doi <= 15 ? 'bad' : undefined, def: 'Total units ÷ average units sold per day (or order allocation, if higher).' },
   ]
   const parts = [{ ...SPLIT[0], value: regular.rtdInvt }, { ...SPLIT[1], value: regular.rawInvt }, { ...SPLIT[2], value: regular.rawBlockedInvt }]
   return (
-    <MasterTrendCard metrics={metrics} layout={layout}
+    <MasterTrendCard metrics={metrics} layout={layout} fillLast
       summary={<MixBar parts={parts} height={8} legend fmt={v => ` ${fmtNum(v)}`} label="RTD, RAW and Blocked split" style={{ margin: '2px 0 4px' }} />} />
   )
 }
@@ -113,7 +117,7 @@ function WarehouseCard({ locations, onSeeStock }) {
   )
 }
 
-export default function InventoryHealthMobile({ data, regular, locations, lastSalesDate, showDetailOnly, skus, pivot, regularLocations, filterKey, slow, dead, rtdLevel, setRtdLevel, rtdOptions, allowedTabs, detailSkus, slowSkus, deadSkus, history = null }) {
+export default function InventoryHealthMobile({ data, regular, locations, lastSalesDate, showDetailOnly, skus, pivot, regularLocations, filterKey, slow, dead, rtdLevel, setRtdLevel, rtdOptions, allowedTabs, detailSkus, slowSkus, deadSkus, history = null, webSkus = null }) {
   const bp = useBreakpoint()
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
   const [loc, setLoc] = useState('All')
@@ -127,6 +131,7 @@ export default function InventoryHealthMobile({ data, regular, locations, lastSa
       {!showDetailOnly && <SummaryCard summary={data.summary} regular={regular} lastSalesDate={lastSalesDate} layout={layout} />}
       {!showDetailOnly && <OosEntryRow data={oos.data} error={oos.error} retry={oos.retry} onOpen={() => setOosOpen(true)} />}
       {!showDetailOnly && <WarehouseCard locations={locations} onSeeStock={seeStock} />}
+      {!showDetailOnly && webSkus && <WebsiteVsWarehouse skus={webSkus} />}
       <StockExplorer skus={skus} pivot={pivot} regularLocations={regularLocations} loc={loc} setLoc={setLoc} resetKey={filterKey} rtdLevel={rtdLevel} setRtdLevel={setRtdLevel} rtdOptions={rtdOptions} />
       {!showDetailOnly && <AgeingCard slow={slow} dead={dead} />}
       {history}

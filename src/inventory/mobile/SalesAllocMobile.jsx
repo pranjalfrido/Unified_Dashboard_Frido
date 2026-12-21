@@ -9,7 +9,11 @@ import { MixLegend } from '../../responsive/MixBar.jsx'
 import { Card, Chips, ShowAllButton } from '../../responsive/CardKit.jsx'
 import { TopProductsCard, MoversCard } from './SaRankCards.jsx'
 import DailySalesCard from './SaDailySales.jsx'
-import { salesMatrixExport } from './saMobileData.js'
+import { salesMatrixExport, salesTypeUnits } from './saMobileData.js'
+import ShipFromCard from './ShipFromCard.jsx'
+import { momentum3 } from '../desktop/sales/salesInsights.js'
+import { fmtUnitsShort } from '../desktop/shared/ivFormat.js'
+import { rangeLabel } from '../desktop/sales/salesModel.js'
 
 // Sales & Allocation below 1024px (docs/responsive/INVENTORY_MOBILE_REDESIGN_PROMPT.md §3). Display
 // only: every value comes from SalesAllocationPage's own filteredData / memos (or the shared
@@ -17,9 +21,12 @@ import { salesMatrixExport } from './saMobileData.js'
 const M = C.m
 const pct1 = v => `${v.toFixed(1)}%`
 
-function MasterCard({ fd, revenueAvailable, mix, dateFilters, layout }) {
+function MasterCard({ fd, revenueAvailable, dateFilters, layout }) {
   const s = fd.summary
-  const fill = s.exactFillRate, mom = s.momentumPct
+  const fill = s.exactFillRate
+  // Momentum and sales type: the desktop's own functions (last 3 vs first 3 days, today left out; B2C / PO / B2B by units).
+  const m3 = momentum3(fd.daily), mom = m3?.pct
+  const types = salesTypeUnits(fd.channelTypeSales)
   // The desktop trend's own daily / weekly / monthly rows (filteredData), daily cut to the range.
   const groupTrend = useMemo(() => (_rows, gran) => {
     const series = fd[gran] || fd.daily || []
@@ -35,10 +42,11 @@ function MasterCard({ fd, revenueAvailable, mix, dateFilters, layout }) {
       point: revenueAvailable ? r => (r.qty > 0 ? Math.round(r.rev / r.qty) : null) : undefined, fmtPoint: fmtCurrency, def: 'Average selling price: revenue ÷ units sold.' },
     { key: 'fill', label: 'Fill rate', value: fill != null ? `${Math.round(fill * 100)}%` : '—', status: fill == null ? undefined : fill >= 0.9 ? 'good' : 'warn',
       sub: 'Nearest-warehouse-correct units ÷ total units', def: 'Fill rate: units shipped from the correct nearest warehouse ÷ all units (PNQ and MUM count as one). Under 90% shows amber.' },
-    { key: 'mom', label: 'Momentum', value: mom != null ? `${mom > 0 ? '+' : ''}${mom.toFixed(0)}%` : '—', valueColor: mom != null && mom < 0 ? M.down : undefined,
-      sub: 'First vs last day', def: 'Momentum: units on the last day vs the first day of the range, as a % change.' },
-    { key: 'mix', label: 'Sales type mix', tileLabel: 'Sales mix', value: mix ? `${mix.b2c}% B2C` : '—', sub: mix ? `${mix.b2b}% B2B · ${mix.po}% PO` : '',
-      def: 'Share of B2C orders, B2B orders and purchase orders, by revenue (by units when revenue is not available).' },
+    { key: 'mom', label: 'Momentum', value: mom != null ? `${mom > 0 ? '+' : mom < 0 ? '−' : ''}${Math.abs(Math.round(mom))}%` : '—', valueColor: mom != null && mom < 0 ? M.down : undefined,
+      sub: m3 ? `Last ${m3.n} vs first ${m3.n} days ${fmtUnitsShort(m3.first)} → ${fmtUnitsShort(m3.last)}` : 'Last 3 vs first 3 days',
+      def: 'Units in the last 3 days vs the first 3 days of the range, as a % change (a range of 2-5 days uses half of its days on each side). One day alone swings too much to read as a trend.' },
+    { key: 'mix', label: 'Sales type mix', tileLabel: 'Sales mix', value: types ? `${types.b2c}% B2C` : '—', sub: types ? `${types.b2b}% B2B · ${types.po}% PO` : '',
+      def: 'Share of B2C orders, B2B orders and purchase orders, by units.' },
   ].map(m => ({ ...m, deltasHidden: true }))
   return <MasterTrendCard metrics={metrics} rawRows={fd.daily || []} groupTrend={groupTrend} start={dateFilters?.start} end={dateFilters?.end} layout={layout} />
 }
@@ -87,7 +95,7 @@ function ContributionCard({ channels, categories, revenueAvailable }) {
   )
 }
 
-export default function SalesAllocMobile({ fd, filters, dateFilters, revenueAvailable, mix, locationRows, channels, categories, onMenu }) {
+export default function SalesAllocMobile({ fd, filters, dateFilters, revenueAvailable, locationRows, channels, categories, onMenu, invData = null }) {
   const [movers, setMovers] = useState(null) // the Biggest movers card's current rows, for its CSV export
   const bp = useBreakpoint()
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
@@ -105,7 +113,8 @@ export default function SalesAllocMobile({ fd, filters, dateFilters, revenueAvai
   useEffect(() => () => onMenu?.([]), [onMenu])
   return (
     <div className="inv-mobile sa-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, flex: 1, background: M.bg, color: M.ink, padding: '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' }}>
-      <MasterCard fd={fd} revenueAvailable={revenueAvailable} mix={mix} dateFilters={dateFilters} layout={layout} />
+      <MasterCard fd={fd} revenueAvailable={revenueAvailable} dateFilters={dateFilters} layout={layout} />
+      <ShipFromCard fd={fd} invData={invData} rangeText={rangeLabel(dateFilters?.start, dateFilters?.end)} revenueAvailable={revenueAvailable} />
       <PairsCard rows={locationRows} />
       <ContributionCard channels={channels} categories={categories} revenueAvailable={revenueAvailable} />
       <TopProductsCard fd={fd} channels={filters.topChannel} revenueAvailable={revenueAvailable} />
