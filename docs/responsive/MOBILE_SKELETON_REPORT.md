@@ -332,7 +332,7 @@ Desktop 1366 (DPR 1.5) and 1280 were looked at in loading and loaded state; phon
 
 ## Phone / tablet loaded check (pages touched in section C)
 
-Throwaway worktree `C:\wt-skel-main2` at abf3cf8c (the commit this branch started from; same data files), Vite on 5330, this branch on 5320, admin, 390 / 360 / 768, 26 routes x 3 widths = 78 images each side: 67 identical, 11 different on the first run.
+Throwaway worktree `C:\wt-skel-main2` at abf3cf8c (the commit this branch started from; same data files), Vite on 5330, this branch on 5320, admin, 390 / 360 / 768, 25 route views x 3 widths = 75 images each side: 64 identical, 11 different on the first run.
 
 - Agent activity and Courier allocation (6 images): the local read-only API has no route for them, both trees show an error state; main shows red text, the branch shows the error card with Try again. Same as the section B finding, intended.
 - The other 5 images (Overview 390, Customer Retention 390, Logistics Cost 3PL 360, Cost Overview 768, Cost B2C 768; 800 to 1,600 px on very tall pages): I re-captured Overview and Logistics Cost at 390 / 768 (10 of 10 identical) and Customer and Logistics Cost at 390 / 360 (19 of 20 identical; the one that differed, Customer Behaviour 390, was identical in the first run). The differences move from run to run, so they are chart animation noise. No loaded-state difference traced to this section.
