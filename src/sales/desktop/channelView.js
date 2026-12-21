@@ -379,8 +379,8 @@ export function entityRows(data, id, { sub, prevSub = null, d2cSub = null } = {}
   }
   if (id === 'amazon') {
     const rows = [
-      ...(o.fulfillment || []).map(f => ({ key: `SC·${f.type}`, name: `SC · ${f.type}`, type: 'Seller Central', value: num(f.rev), net: null, orders: num(f.orders), units: num(f.units), returnPct: null, prev: f.type === 'FBA' && o.prevFbaRev != null ? num(o.prevFbaRev) : null })),
-      ...((data.amzVC?.accounts) || []).map(a => ({ key: `VC·${a.account}`, name: a.account, type: 'Vendor Central', value: num(a.orderedRev), net: num(a.orderedExcRev), orders: num(a.orderedUnits), units: num(a.orderedUnits), returnPct: num(a.orderedRev) > 0 ? num(a.returnRev) / num(a.orderedRev) * 100 : null, prev: null })),
+      ...(o.fulfillment || []).map(f => ({ key: `SC·${f.type}`, name: `SC · ${f.type}`, type: 'Seller Central', value: num(f.rev), net: null, orders: num(f.orders), units: num(f.units), returnPct: null, prev: f.type === 'FBA' && o.prevFbaRev != null ? num(o.prevFbaRev) : f.type === 'MFN' && o.prevRev != null && o.prevFbaRev != null && num(o.prevRev) - num(o.prevFbaRev) > 0 ? num(o.prevRev) - num(o.prevFbaRev) : null })), // MFN = Seller Central previous total minus its FBA part (both already in the payload)
+      ...((data.amzVC?.accounts) || []).map(a => ({ key: `VC·${a.account}`, name: a.account, type: 'Vendor Central', value: num(a.orderedRev), net: num(a.orderedExcRev), orders: num(a.orderedUnits), units: num(a.orderedUnits), returnPct: num(a.orderedRev) > 0 ? num(a.returnRev) / num(a.orderedRev) * 100 : null, prev: a.prevOrderedRev > 0 ? num(a.prevOrderedRev) : null })),
     ]
     return { title: 'Accounts', rows, hasType: true, netTip: 'Vendor Central rows show ordered revenue ex GST, before returns, so this column is higher than the Net revenue tile (which is after returns). Seller Central rows have no net per row.' }
   }

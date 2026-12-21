@@ -24,36 +24,38 @@ const HERO_CSS = `.ovh{display:grid;grid-template-columns:minmax(0,1fr) clamp(30
 
 // Desktop Overview (>= 1024 px). Built section by section: the frame and "Needs attention" are new; the rest of
 // the page is still the existing OverviewPage (passed in as `legacy`) until each section is replaced.
-export default function OverviewDesktopV2({ data, filters, invSnapshotData, prevLoaders, logos, onOpenPage, customerData, customerError, onRetryCustomer, invError, onRetryInv, canSeeAds, legacy }) {
+export default function OverviewDesktopV2({ sections, data, filters, invSnapshotData, prevLoaders, logos, onOpenPage, customerData, customerError, onRetryCustomer, invError, onRetryInv, canSeeAds, legacy }) {
+  // Which sections this person may see (src/overview/sectionAccess.js). A section that is off is not fetched, drawn or counted in "Needs attention"; the rest closes up.
+  const sec = sections || { sales: true, ads: canSeeAds, customers: true, inventory: true, logistics: true }
   // Delivery numbers everywhere on this page come from forward shipments in the matured window, like the Logistics page.
   const lrange = getMaturityAdjustedRange({ start: filters?.start, end: filters?.end })
-  const fwd = useForwardLogistics(lrange)
-  const rev = useReverseLogistics(lrange)
+  const fwd = useForwardLogistics(lrange, sec.logistics)
+  const rev = useReverseLogistics(lrange, sec.logistics)
   const prevState = useSalesPrev(data, filters, prevLoaders) // same request the old trend card and the right column already share
   const cards = (() => {
     const days = filters?.start && filters?.end ? Math.round((Date.parse(filters.end) - Date.parse(filters.start)) / 86400000) + 1 : 1
     const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
     return buildAttention({
       chMap: data?.chMap, prevChMap: data?.prevChMap, chReturn: channelReturnPcts(data),
-      logistics: attentionLogistics(fwd),
-      inv: invSnapshotData ? { loaded: true, criticalLowCount: invSnapshotData.summary?.criticalLowCount || 0, skus: invSnapshotData.skus } : null,
+      logistics: sec.logistics ? attentionLogistics(fwd) : null,
+      inv: sec.inventory && invSnapshotData ? { loaded: true, criticalLowCount: invSnapshotData.summary?.criticalLowCount || 0, skus: invSnapshotData.skus } : null,
       skuRows: data?.skuRows, days, partial: !!filters?.end && filters.end >= t,
     })
   })()
   return (
     <div style={{ width: '100%' }}>
       <NeedsAttention cards={cards} onOpen={onOpenPage} />
-      <div className="ovh">
+      {sec.sales && <div className="ovh">
         <style>{HERO_CSS}</style>
         <div className="sv2"><style>{SV2_CSS}</style><HeadlineCard data={data} filters={filters} prevState={prevState} showPace={false} onOpenSales={() => onOpenPage('sales')} /></div>
         <RightColumn data={data} rows={dailyRows(data.dailyArr, data.chMap, data.netRevenueCalc, data.totalRev)} filters={filters} prevLoaders={prevLoaders} />
-      </div>
-      <ChannelsTable data={data} filters={filters} logos={logos} onOpenSales={() => onOpenPage('sales')} />
-      <ProductsStates data={data} filters={filters} onOpenSales={() => onOpenPage('sales')} />
-      <MarketingCustomers data={data} customerData={customerData} customerError={customerError} onRetryCustomer={onRetryCustomer} canSeeAds={canSeeAds} onOpenPage={onOpenPage} partial={!!filters?.end && filters.end >= todayIST() && data.dailyArr?.[data.dailyArr.length - 1]?.date === todayIST()} />
-      <LogisticsOps fwd={fwd} rev={rev} onOpenPage={onOpenPage} />
-      <StateOfBusiness inv={invSnapshotData} skuRows={data.skuRows} error={invError} onRetry={onRetryInv} />
-      <DataStatus sources={[{ label: 'Sales & ads', asOf: data.asOf }, { label: 'Inventory stock snapshot', asOf: invSnapshotData?.lastSnapshotUpdated }]} />
+      </div>}
+      {sec.sales && <ChannelsTable data={data} filters={filters} logos={logos} onOpenSales={() => onOpenPage('sales')} />}
+      {sec.sales && <ProductsStates data={data} filters={filters} onOpenSales={() => onOpenPage('sales')} />}
+      <MarketingCustomers canSeeCustomers={sec.customers} data={data} customerData={customerData} customerError={customerError} onRetryCustomer={onRetryCustomer} canSeeAds={sec.ads} onOpenPage={onOpenPage} partial={!!filters?.end && filters.end >= todayIST() && data.dailyArr?.[data.dailyArr.length - 1]?.date === todayIST()} />
+      {sec.logistics && <LogisticsOps fwd={fwd} rev={rev} onOpenPage={onOpenPage} />}
+      {sec.inventory && <StateOfBusiness inv={invSnapshotData} skuRows={data.skuRows} error={invError} onRetry={onRetryInv} />}
+      <DataStatus sources={[{ label: sec.ads ? 'Sales & ads' : 'Sales', asOf: data.asOf }, ...(sec.inventory ? [{ label: 'Inventory stock snapshot', asOf: invSnapshotData?.lastSnapshotUpdated }] : [])]} />
       {legacy}
     </div>
   )

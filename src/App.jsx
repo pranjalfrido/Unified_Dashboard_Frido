@@ -45,6 +45,7 @@ import PackagingBomPage from './PackagingBomPage.jsx'
 import CourierAllocationPage from './CourierAllocationPage.jsx'
 import CnReceivedPage from './cn/CnReceivedPage.jsx'
 import { supabase } from './supabase.js'
+import { overviewSectionsFor, OVERVIEW_ALL_SECTIONS } from './overview/sectionAccess.js'
 import { hasPermission, normalizeTabs, productCostSources, PC_KEYS } from './permissionTree.js'
 import { wantsSalesData, wantsAlerts, isRefused } from './fetchGate.js'
 import PnLPage from './pnl/PnLPage.jsx'
@@ -5867,7 +5868,9 @@ const WideCard = ({ span = 12, children, style }) => (
   </div>
 )
 
-function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, hideInventory = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory }) {
+function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, hideInventory = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory }) {
+  // Which Overview sections this person may see (api/_overviewSections.js; the server holds back the data too).
+  const sec = sections || OVERVIEW_ALL_SECTIONS
   const [productSearch, setProductSearch] = useState('')
   // Product Performance / Top States read the sales_detail group (staged /api/bq loading).
   const overviewDetailReady = useDetailReady()
@@ -6293,11 +6296,11 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProduc
     // Plain section labels (not collapsible): every section is always shown.
     return (
       <div className="ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 24 }}>
-        <MasterTrendCard rawRows={mobileTrendRows} groupTrend={groupHeroTrend} start={filters?.start} end={filters?.end}
-          layout={bp.isPhoneLandscape ? 'landscape' : bp.isTablet ? 'tablet' : 'phone'} metrics={trendMetrics} />
+        {sec.sales && <MasterTrendCard rawRows={mobileTrendRows} groupTrend={groupHeroTrend} start={filters?.start} end={filters?.end}
+          layout={bp.isPhoneLandscape ? 'landscape' : bp.isTablet ? 'tablet' : 'phone'} metrics={trendMetrics} />}
 
-        {mobileSectionLabel('Where Revenue Came From')}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 12 }}>
+        {sec.sales && mobileSectionLabel('Where Revenue Came From')}
+        {sec.sales && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 12 }}>
           <ChannelScorecardMobile channels={scorecardChannels} cols={scorecardCols} dense={bp.width < 400} />
           {/* Product Performance and Top States come from the sales_detail group (skuRows /
               subCatMap / stateMap / cityRows) — a loader until it lands (src/DetailGate.jsx). */}
@@ -6308,18 +6311,18 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProduc
             <TopStatesMobile stateMap={stateMap} cityRows={data.cityRows || []} totalRev={totalRev} period={fmtDateRange(filters?.start, filters?.end)}
               map={<IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={data.cityRows || []} mobile />} />
           </DetailGate>
-        </div>
+        </div>}
 
         {/* One title for this section: the card's own "Logistics & Ops" heading. */}
-        <LogisticsOpsMobile m={logM} prev={null} prevStatus="off" badgeText={logBadge} dataLoading={!logisticsData}
-          info="Whole-business shipment data, not D2C-only. Auto-shifts to a mature 30-day window if the range is too recent." twoCol={bp.isPhoneLandscape} />
+        {sec.logistics && <LogisticsOpsMobile m={logM} prev={null} prevStatus="off" badgeText={logBadge} dataLoading={!logisticsData}
+          info="Whole-business shipment data, not D2C-only. Auto-shifts to a mature 30-day window if the range is too recent." twoCol={bp.isPhoneLandscape} />}
 
-        {mobileSectionLabel('State of the Business')}
-        <BusinessStateMobile cust={{ custNewRev, custRepeatRev, custLtv, custTotalCustomers, custNewCustomers, custKpis, loaded: !!overviewCustData }}
+        {(sec.customers || sec.inventory) && mobileSectionLabel('State of the Business')}
+        {(sec.customers || sec.inventory) && <BusinessStateMobile showCust={sec.customers} showInv={sec.inventory} cust={{ custNewRev, custRepeatRev, custLtv, custTotalCustomers, custNewCustomers, custKpis, loaded: !!overviewCustData }}
           custPrevKpis={null} ltvPrev={null} ltvPrevStatus="off"
           inv={{ loaded: !!invSnapshotData, criticalLowCount: invSummary.criticalLowCount || 0, deadStockUnits: invSummary.deadStockUnits || 0, deadStockCount: invSummary.deadStockCount || 0,
             totalInvt: invSummary.totalInvt || 0, skuCount: invSummary.skuCount || 0, doi: invSummary.doi ?? null, top20Doi: top30SkuDoi?.doi ?? null, top20Matched: top30SkuDoi?.matched ?? null }}
-          invUpdated={invSnapshotData?.asOf ? fmtUpdated(invSnapshotData.asOf) : ''} onOpenInventory={onOpenInventory} twoCol={twoUp} />
+          invUpdated={invSnapshotData?.asOf ? fmtUpdated(invSnapshotData.asOf) : ''} onOpenInventory={onOpenInventory} twoCol={twoUp} />}
       </div>
     )
   }
@@ -6335,7 +6338,7 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProduc
           section-label rule instead of just spacing. ═══════════════════════ */}
       <div style={deckGrid}>
 
-        {!hideSalesTrend && <div style={{ gridColumn: 'span 12' }}>
+        {!hideSalesTrend && sec.sales && <div style={{ gridColumn: 'span 12' }}>
           {/* Matches Return Analysis's "Return Metrics Trend" card exactly: TrendStatTile row
               (color bar + label + value + badge) above a dual-axis ComposedChart, with the same
               daily/weekly/monthly grouping dropdown. Only Revenue + Net Revenue are plotted (both
@@ -6394,7 +6397,7 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProduc
           </Card>
         </div>}
 
-        {!hideChannels && <>
+        {!hideChannels && sec.sales && <>
         {deckSectionLabel('Where Revenue Came From')}
         {/* One consistent soft gold glow on every card (not per-delta red/green — that read as a
             wall of traffic lights) — the deck itself reads as a unified "channel" identity, while
@@ -6455,7 +6458,7 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProduc
         </WideCard>
         </>}
 
-        {!hideProductsStates && <>
+        {!hideProductsStates && sec.sales && <>
         {/* Product Performance + Top States: sales_detail fields (skuRows, subCatMap, stateMap,
             cityRows) — a per-section loader / error until that group lands. */}
         {!overviewDetailReady && (
@@ -6548,7 +6551,7 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProduc
         </WideCard>
         </>}
 
-        {!hideLogistics && <>
+        {!hideLogistics && sec.logistics && <>
         {deckSectionLabel('Logistics & Ops Performance')}
 
         {/* One consolidated card for Ops + Logistics Performance — both are facets of the same
@@ -6704,14 +6707,14 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProduc
             (ads:all/d2c/amazon/etc. permission keys), which already has it in full. */}
         </>}
 
-        {!hideInventory && <>
+        {!hideInventory && (sec.customers || sec.inventory) && <>
         {deckSectionLabel('State of the Business')}
         {/* 2 columns on a phone, 3 on a tablet / phone in landscape.
             Local 5-column grid (rather than the shared 12-col deck grid used by span={n} elsewhere
             on this page) — 5 tiles per group needs its own column count to lay out evenly instead
             of wrapping a 5th tile onto its own half-empty row. */}
         <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: `repeat(${phonePortrait ? 2 : (phone || bp.isTablet) ? 3 : 5}, minmax(0,1fr))`, gap: phonePortrait ? 10 : 14 }}>
-          {!hideCustomers && <>
+          {!hideCustomers && sec.customers && <>
           <div style={{ gridColumn: '1 / -1', fontSize: 10.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.06em', color: C.t2, marginBottom: -6, paddingLeft: 10, borderLeft: `2.5px solid ${C.acc}` }}>Customer (D2C)</div>
           <StatTile span={1} compact={phonePortrait} label="New Customer Revenue" value={overviewCustData ? fmt(custNewRev) : '—'} />
           <StatTile span={1} compact={phonePortrait} label="Repeat Customer Revenue" value={overviewCustData ? fmt(custRepeatRev) : '—'} />
@@ -6732,6 +6735,7 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProduc
           <StatTile span={1} compact={phonePortrait} label="Total Inventory" value={invSnapshotData ? `${fmtN(invSummary.totalInvt || 0)} units` : '—'} sub={invSnapshotData ? `Across ${fmtN(invSummary.skuCount || 0)} SKUs` : ''} />
           {/* Sub-label derives a Critical/Low/Sufficient/Excess band from THIS tile's own 57d-style
               DOI figure (thresholds match api/_inventory_shared.js DOI_BANDS: <=2/<=15/<=45/>45).
+          {sec.inventory && <>
               Previously showed invSummary.stockStatus, the single most-common per-SKU status across
               thousands of SKUs (a mode, not derived from the aggregate DOI at all) — e.g. it could
               read "Out of Stock" underneath a healthy 57d aggregate, which is contradictory, not
@@ -6758,6 +6762,7 @@ function OverviewPage({ hideSalesTrend = false, hideChannels = false, hideProduc
 const TABS = [
   { id: 'all', label: 'Overall' },
   { id: 'shopify', label: 'D2C', ch: 'Shopify', logo: '/logo-shopify.png' },
+          </>}
   { id: 'ebo', label: 'EBO', ch: 'EBO', logo: '/ebo.png' },
   { id: 'amazon', label: 'Amazon', ch: 'Amazon', logo: '/logo-amazon.png' },
   { id: 'flipkart', label: 'Flipkart', ch: 'Flipkart', logo: '/logo-flipkart.png' },
@@ -21222,6 +21227,10 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const pnlActiveTab = page === 'pnl' ? (!canPnlChannel && canProductCost ? 'product-cost' : urlSub === 'product-cost' && !canProductCost ? defaultPnlTab : (urlSub || defaultPnlTab)) : defaultPnlTab
   const setPnlActiveTab = (tab) => goTo('pnl', tab)
   const defaultAdsPlatform = (() => {
+  // Overview sections this person may see (defaults in api/_overviewSections.js). Sections that are off are neither fetched nor drawn.
+  const ovSections = overviewSectionsFor({ isAdmin: !!profile?.is_admin, tabs: allowedTabs })
+  const ovSectionsRef = useRef(ovSections)
+  useEffect(() => { ovSectionsRef.current = ovSections }, [ovSections.sales, ovSections.ads, ovSections.customers, ovSections.inventory, ovSections.logistics]) // eslint-disable-line react-hooks/exhaustive-deps -- ovSections is rebuilt each render; its five flags are the real inputs
     if (!allowedTabs) return null
     const adsOrder = ['All','D2C','Amazon','Blinkit','Zepto','Instamart','Flipkart','Myntra','CRED']
     const found = adsOrder.find(p => allowedTabs.includes(ADS_KEY_MAP[p]))
@@ -21750,7 +21759,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       // Gated to page==='overview' (confirmed 2026-10-19) — this feeds ONLY Overview's logistics
       // tile (setLogisticsData), so it was previously firing on every filter change on every OTHER
       // tab too, for a result nothing there ever reads — same waste as the main fetchData gate above.
-      if (page === 'overview') {
+      if (page === 'overview' && ovSectionsRef.current.logistics) {
         const logRange = getMaturityAdjustedRange({ start, end })
         setLogisticsRangeLabel(logRange.label || `· ${logRange.start} – ${logRange.end}`)
         // Try static CDN file first (same file the Logistics tab uses) — instant load.
@@ -21787,7 +21796,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         // Errors are passed through (tileFetch.js): the desktop Customers card shows "Couldn't load this card" + Try again.
         const runCust = () => runTileFetch(customerTileFetcher({ loadView, authFetch, API, start, end }), { setData: setOverviewCustData, setError: setOverviewCustError })
         tileRetryRef.current.cust = runCust
-        runCust()
+        if (secs.customers) runCust()
         // The 45 MB allocation file and the inventory snapshot only feed secondary tiles: read them once the main
         // numbers (sales-data, fetched above) are on screen and the browser is idle, so they never compete with them.
         const runInv = () => runTileFetch(fileTileFetcher(loadDataFile, '/inv-data-7d.json', j => setInvSnapshotData(j)), { setData: setInvSnapshotData, setError: setInvSnapshotError })
@@ -21797,6 +21806,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           runInv()
         }
         if (typeof requestIdleCallback === 'function') requestIdleCallback(loadTiles, { timeout: 3000 })
+        const secs = ovSectionsRef.current
         else setTimeout(loadTiles, 1000)
       }
     }, debounceMs)
@@ -21805,6 +21815,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
 
   // ── Previous-period loaders for the mobile Overview's ▲/▼ (overview/usePrevPeriod.js) ──
   // Each one repeats a request the page already makes, for another date range, and returns the
+          if (!secs.inventory) return
   // response without touching any page state. Same endpoints, same bodies, same static-cache
   // shortcuts, same server-side byte limits - only the dates differ.
   // `details`: the /api/bq detail groups the caller reads on top of 'fast' (src/bqPhaseMerge.js) —
@@ -22409,9 +22420,9 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'overview' && data && (!allowedTabs || allowedTabs.includes('overview')) && (
             <div className="page-scroll">
               {newShell
-                ? <OverviewDesktopV2 data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} customerData={overviewCustData} customerError={tileError(overviewCustData, overviewCustError)} onRetryCustomer={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} canSeeAds={hasAdsAccess(allowedTabs)} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
-                    legacy={<OverviewPage hideSalesTrend hideChannels hideProductsStates hideCustomers hideLogistics hideInventory data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
-                : <OverviewPage data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />}
+                ? <OverviewDesktopV2 sections={ovSections} data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} customerData={overviewCustData} customerError={tileError(overviewCustData, overviewCustError)} onRetryCustomer={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} canSeeAds={ovSections.ads} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
+                    legacy={<OverviewPage sections={ovSections} hideSalesTrend hideChannels hideProductsStates hideCustomers hideLogistics hideInventory data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
+                : <OverviewPage sections={ovSections} data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />}
             </div>
           )}
           {page === 'sales' && data && hasSalesAccess(allowedTabs) && <SalesPage desktopV2={newShell} prevLoaders={prevLoaders} data={data} filters={filters} setFilters={setFilters} activeTab={activeTab} setActiveTab={setActiveTab} fetchData={fetchData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} shopifyView={shopifyView} setShopifyView={setShopifyView} d2cSubChannelFromUrl={d2cSubChannelFromUrl} onD2cSubChange={goToSalesSub} allowedTabs={allowedTabs} subCatFirstOrderMap={subCatFirstOrderMap} setPage={setPage} onMenu={setSalesMenu} />}

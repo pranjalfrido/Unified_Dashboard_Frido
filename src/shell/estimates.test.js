@@ -3,9 +3,9 @@ import { headerStatusText, estimatedPillText, estimateNote, markEstimated, repor
 
 describe('estimate helpers', () => {
   it('writes the header status', () => {
-    expect(headerStatusText({ dataTill: '16 Dec', estimatedDays: 4 })).toBe('Live · data till 16 Dec · 4 days estimated')
-    expect(headerStatusText({ dataTill: '16 Dec', estimatedDays: 1 })).toBe('Live · data till 16 Dec · 1 day estimated')
-    expect(headerStatusText({})).toBe('Live')
+    expect(headerStatusText({ dataTill: '16 Dec', estimatedDays: 4 })).toBe('Data till 16 Dec · 4 days estimated')
+    expect(headerStatusText({ dataTill: '16 Dec', estimatedDays: 1 })).toBe('Data till 16 Dec · 1 day estimated')
+    expect(headerStatusText({ comingIn: 1 })).toBe('1 day still coming in')
     expect(headerStatusIsWarn({ estimatedDays: 0 })).toBe(false)
   })
   it('pill and note', () => {

@@ -12,16 +12,17 @@ const memo = new Map()
 const MAX_AGE = 7 * 60 * 60 * 1000
 const same = (a, b) => a?.start === b.start && a?.end === b.end
 
-export const useForwardLogistics = range => useShipmentLogistics(range, 'forward')
-export const useReverseLogistics = range => useShipmentLogistics(range, 'reverse')
+export const useForwardLogistics = (range, enabled = true) => useShipmentLogistics(range, 'forward', enabled)
+export const useReverseLogistics = (range, enabled = true) => useShipmentLogistics(range, 'reverse', enabled)
 
 // type: 'forward' | 'reverse' - the same split as the Logistics page's Shipment Direction filter.
-export function useShipmentLogistics(range, type = 'forward') {
+// enabled=false: nothing is fetched (the Overview's Logistics section is off for this person).
+export function useShipmentLogistics(range, type = 'forward', enabled = true) {
   const key = `${type}|${range.start}|${range.end}`
   const [st, setSt] = useState(() => ({ key, res: memo.get(key) || null, failed: false }))
   const [tries, setTries] = useState(0)   // Try again on a failed card: refetch just this one
   useEffect(() => {
-    if (memo.has(key)) return
+    if (!enabled || memo.has(key)) return
     let live = true
     const done = res => { memo.set(key, res); if (live) setSt({ key, res, failed: false }) }
     const accept = j => !!j?.current && same(j.dateRange, range) && (j.asOf ? Date.now() - new Date(j.asOf).getTime() : Infinity) <= MAX_AGE
@@ -37,7 +38,7 @@ export function useShipmentLogistics(range, type = 'forward') {
         })
     })
     return () => { live = false }
-  }, [key, range.start, range.end, type, tries]) // eslint-disable-line react-hooks/exhaustive-deps -- range is fully described by start/end
+  }, [key, range.start, range.end, type, tries, enabled]) // eslint-disable-line react-hooks/exhaustive-deps -- range is fully described by start/end
   const res = (st.key === key ? st.res : null) || memo.get(key) || null
   const retry = () => { setSt({ key, res: null, failed: false }); setTries(n => n + 1) }
   return { data: res?.data || null, matured: !!res?.matured, shown: res?.shown || null, failed: st.key === key ? st.failed : false, retry }

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+
 import { LoadingLine } from '../shell/Skeleton.jsx'
 import { Flag, CaretLeft } from '@phosphor-icons/react'
 import TypeIcon from './TypeIcon.jsx'
@@ -7,6 +8,8 @@ import { fb, TYPES, TYPE_LABEL, STATUS_LABEL, when } from './feedbackApi.js'
 import { useFeedback } from './feedbackCtx.js'
 import { filterText } from './feedbackContext.js'
 import MyFeedback from './MyFeedback.jsx'
+import FilterDrawer, { FilterChipsRow } from '../shell/FilterDrawer.jsx'
+import { isDesktopNL } from '../shell/seriesPalette.js'
 import './feedback.css'
 
 function Detail({ id, token, onChanged, onBack, phone }) {
@@ -102,6 +105,29 @@ function AllFeedback() {
   }, [isAdmin, filters, token, reload])
 
   const set = k => e => setFilters(f => ({ ...f, [k]: e.target.value }))
+  const nl = isDesktopNL() && !phone
+  const selects = (
+    <>
+      <label>Status<select value={filters.status} onChange={set('status')} aria-label="Filter by status"><option value="">All statuses</option>{Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      <label>Type<select value={filters.type} onChange={set('type')} aria-label="Filter by type"><option value="">All types</option>{TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
+      <label>Page<select value={filters.page} onChange={set('page')} aria-label="Filter by page"><option value="">All pages</option>{data.pages.map(p => <option key={p} value={p}>{p}</option>)}</select></label>
+      <label>User<select value={filters.user} onChange={set('user')} aria-label="Filter by user"><option value="">All users</option>{data.users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+    </>
+  )
+  const plainSelects = (
+    <>
+      <select value={filters.status} onChange={set('status')} aria-label="Filter by status"><option value="">All statuses</option>{Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+      <select value={filters.type} onChange={set('type')} aria-label="Filter by type"><option value="">All types</option>{TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
+      <select value={filters.page} onChange={set('page')} aria-label="Filter by page"><option value="">All pages</option>{data.pages.map(p => <option key={p} value={p}>{p}</option>)}</select>
+      <select value={filters.user} onChange={set('user')} aria-label="Filter by user"><option value="">All users</option>{data.users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
+    </>
+  )
+  const chips = [
+    filters.status && { key: 'status', label: `Status: ${STATUS_LABEL[filters.status] || filters.status}`, onRemove: () => setFilters(f => ({ ...f, status: '' })) },
+    filters.type && { key: 'type', label: `Type: ${TYPE_LABEL?.[filters.type] || filters.type}`, onRemove: () => setFilters(f => ({ ...f, type: '' })) },
+    filters.page && { key: 'page', label: `Page: ${filters.page}`, onRemove: () => setFilters(f => ({ ...f, page: '' })) },
+    filters.user && { key: 'user', label: `User: ${data.users.find(u => u.id === filters.user)?.name || filters.user}`, onRemove: () => setFilters(f => ({ ...f, user: '' })) },
+  ].filter(Boolean)
   const changed = () => { setReload(n => n + 1); refresh() }
   const showList = !phone || !sel
   const showDetail = sel && (!phone || true)
@@ -113,12 +139,15 @@ function AllFeedback() {
           <div className="fbx-top">
             <h2>{phone ? 'Feedback' : 'Inbox'} {data.newCount > 0 && <span className="fbx-badge">{data.newCount} new</span>}</h2>
           </div>
-          <div className="fbx-filters">
-            <select value={filters.status} onChange={set('status')} aria-label="Filter by status"><option value="">All statuses</option>{Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-            <select value={filters.type} onChange={set('type')} aria-label="Filter by type"><option value="">All types</option>{TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
-            <select value={filters.page} onChange={set('page')} aria-label="Filter by page"><option value="">All pages</option>{data.pages.map(p => <option key={p} value={p}>{p}</option>)}</select>
-            <select value={filters.user} onChange={set('user')} aria-label="Filter by user"><option value="">All users</option>{data.users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
-          </div>
+          {nl ? (
+            // New desktop layout: the same right-hand Filters drawer as every other page (applied chips under the button).
+            <div className="fbx-fd" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+              <FilterDrawer count={chips.length} chips={null} onClear={() => setFilters({ status: '', type: '', page: '', user: '' })}>
+                {selects}
+              </FilterDrawer>
+              <FilterChipsRow chips={chips} onClear={() => setFilters({ status: '', type: '', page: '', user: '' })} />
+            </div>
+          ) : <div className="fbx-filters">{plainSelects}</div>}
           {error && <div className="fb-err">{error}</div>}
           <div className="fbx-list" role="list">
             {!loaded && <LoadingLine rows={5} label="Loading feedback"><div className="fbx-muted">Loading…</div></LoadingLine>}
