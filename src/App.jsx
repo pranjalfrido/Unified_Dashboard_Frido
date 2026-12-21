@@ -12178,7 +12178,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
     const run = () => requestProbeSnap(filters.start, filters.end, ['category', 'subCategory', 'sku', 'subChannel', 'region', 'state', 'city', 'paymentType', 'channelGroup'].some(k => [].concat(filters[k] || '').join(',')))
     if (typeof requestIdleCallback === 'function') { const h = requestIdleCallback(run, { timeout: 2500 }); return () => cancelIdleCallback(h) }
     const h = setTimeout(run, 800); return () => clearTimeout(h)
-  }, [probeNeeded, requestProbeSnap, filters.start, filters.end])
+  }, [probeNeeded, requestProbeSnap, filters.start, filters.end]) // eslint-disable-line react-hooks/exhaustive-deps -- the other filters only matter through the range
   const adsMonthly = useAdsMonthly(selPlatform !== 'CRED')
   const adsCampaignsState = useAdsCampaigns(filters.start, filters.end, desktopV2 && selPlatform !== 'CRED')
   const adsBp = useBreakpoint()
