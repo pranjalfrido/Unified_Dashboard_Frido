@@ -44,6 +44,7 @@ Open the preview with the new-layout switch on (admin), and compare with product
 - **Offline credit notes:** pending Suraj's OK. Investigation report: `OFFLINE_CN_REPORT.md`. Nothing applied to the code yet.
 
 ## After release (not built; do not start before the release is live)
+- **Rebuild P&L Overall properly (incl. Mobility rule per product on the all-channel Product P&L table).** Until then the Overall hero net (D2C net option C) and the Product P&L Total row differ (about 17.24 vs 17.42 Cr on the cached range); decided 21 Dec: no reconciling row, leave as is.
 - **Keep every api function < 150 MB uncompressed** (Vercel fails the build at 250 MB). Before each release run `NFT_DIR=<dir with @vercel/nft in node_modules> node scripts/check-function-sizes.mjs` (main checker from PR #164; see `VERCEL_BUNDLE_SIZE.md`). Never read files from `public/` with a variable path in an api function (vercel.json excludeFiles keeps `public/*-data*.json` out of every function).
 - **Five slowest endpoints, with the proposed fix for each (slowest first; measured 21 Dec):**
   1. **`/api/logistics-cost` + `/api/courier-allocation`** (Logistics Cost / Courier allocation): 30-60 s on the first load; the cost file is 25 MB (2.6 MB gzip). Fix: build the default-filter cube in the nightly job, and stream the cost scopes separately.
