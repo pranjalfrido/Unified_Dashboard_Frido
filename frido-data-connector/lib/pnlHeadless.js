@@ -69,10 +69,11 @@ async function loadPayload(start, end) {
 }
 
 // tab: shopify (D2C) | amazon | flipkart | ebo | offline | blinkit | zepto | instamart | cred | firstcry | myntra
-async function runPnlOnce({ tab, start, end }) {
+// payload: an /api/bq-shaped object already in memory (the snapshot's pnl-data file, lib/pnlCache.js pre-warm); else fetched.
+async function runPnlOnce({ tab, start, end, data: payload }) {
   setupDom();
   if (!PnLPage) PnLPage = (await import('../vendor/pnl/pnl-bundle.mjs')).default;
-  const data = await loadPayload(start, end);
+  const data = payload || await loadPayload(start, end);
   const mount = document.createElement('div');
   document.body.appendChild(mount);
   const root = createRoot(mount);
@@ -95,7 +96,9 @@ async function runPnlOnce({ tab, start, end }) {
 
 export function runPnl(args) {
   const run = chain.then(async () => {
-    try { return await runPnlOnce(args); } finally { teardownDom(); }
+    // React schedules a last bit of work just after unmount; removing the DOM globals first made it throw "window is not
+    // defined" (logged as uncaughtException on every pnl call, 00112 / 00114). Let it run, then tear down.
+    try { return await runPnlOnce(args); } finally { await new Promise(r => setTimeout(r, 30)); teardownDom(); }
   });
   chain = run.catch(() => {});
   return run;

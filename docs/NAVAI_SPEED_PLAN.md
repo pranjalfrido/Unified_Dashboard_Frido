@@ -416,3 +416,17 @@ in-process hourly timer then; keep the start-up build. Caveats: the refresh reac
   hard limits), `src/ask/stream.test.js`.
 - Rollout: deploy the connector with `NAVAI_STREAM=1`; the UI asks for the stream only after the dashboard change is merged.
   Either side alone keeps working.
+
+**Step 2: cached + pre-warmed P&L (built 21 Dec 2026).**
+- `lib/pnlCache.js`: the page's P&L summary per (channel, start, end), 1 h for live results, max 24 entries. The hourly snapshot
+  build hands each parsed `pnl-data` / `pnl-data-lastmonth` payload to `warmFromPayload` (hook in `lib/snapshotLive.js`), which
+  runs the same page bundle for `NAVAI_PNL_WARM` (default `shopify,amazon`) and caches the result until the next build (max
+  2.5 h); the payload is not kept. The build log shows `pnl_warm {range, tabs, ms}` per file. `NAVAI_PNL_WARM=''` turns it off.
+- `pnl` tool: cache hit → no payload fetch, no render; prints `Data as of: <file time>`. The COGS-month note is memoised 1 h.
+- Offline check on the committed 19 Dec files (dev machine, COGS endpoint unreachable so CM1 uses the page's fallback): warm of
+  D2C + Amazon took 0.8 s for last month and 0.3 s for MTD; a cached tool call 1 ms; heap 187–299 MB while one payload is held.
+- `lib/pnlHeadless.js`: DOM teardown waits 30 ms after unmount. Live logs show `uncaughtException ReferenceError: window is
+  not defined` after pnl calls (00112 18:41–18:42 UTC, 00114 02:29–02:30 UTC; logged, not fatal); locally the delay removed it.
+  To confirm on the canary: no such line after pnl calls and warm runs.
+- Tests: `scripts/test-pnl-cache.mjs` (stub page run). `smoke-chat-local` runs with warm off (its mock would count the page's
+  fetches as model calls).

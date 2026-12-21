@@ -18,6 +18,10 @@ import { SNAPSHOT_FILES, SOURCES, INV_INDEX, addFileEntries, finishSnapshot } fr
 import { fetchStaticText } from './dashboardApi.js';
 import { log } from './logger.js';
 
+// Called with each parsed payload while it is in memory (lib/pnlCache.js pre-warms the P&L from pnl-data); set by server.js.
+let payloadHook = null;
+export function setPayloadHook(fn) { payloadHook = typeof fn === 'function' ? fn : null; }
+
 export const REBUILD_MS = 60 * 60 * 1000;
 export const DEFAULT_TIMEOUT_MS = 120000;
 let current = null;        // last merged snapshot
@@ -58,7 +62,7 @@ export async function buildLiveSnapshot({ fetchImpl } = {}) {
   const t0 = Date.now();
   loadDisk();
   const downloads = await Promise.all(SNAPSHOT_FILES.map(name => download(name, fetchImpl)));
-  const report = {}, errors = {};
+  const report = {}, errors = {}, warm = {};
   for (const d of downloads) {
     let status = d.status, error = d.error;
     const bytes = typeof d.body === 'string' ? d.body.length : 0;
@@ -68,6 +72,9 @@ export async function buildLiveSnapshot({ fetchImpl } = {}) {
         d.body = null; // let the text go before the next parse
         const entries = {};
         const meta = addFileEntries(entries, d.name, data);
+        if (payloadHook) {
+          try { const w = await payloadHook(d.name, data); if (w) warm[d.name] = w; } catch (e) { warm[d.name] = { error: String(e?.message || e).slice(0, 100) }; }
+        }
         data = null;
         const inventory = entries[INV_INDEX] || null;
         delete entries[INV_INDEX];
@@ -81,6 +88,7 @@ export async function buildLiveSnapshot({ fetchImpl } = {}) {
       status: status === 'ok' ? 'ok' : g ? 'kept_previous' : status,
       kb: Math.round(bytes / 1024), ms: d.ms, asOf: g?.meta?.asOf || null,
       ...(error ? { error } : {}), ...(status !== 'ok' && g?.fromDisk ? { copy: 'disk' } : {}),
+      ...(warm[d.name] ? { pnl_warm: warm[d.name] } : {}),
     };
   }
   // Merge in SOURCES order (a later file wins a shared key, as when all files were added to one object).

@@ -45,7 +45,7 @@ const mockUrl = `http://127.0.0.1:${mock.address().port}`;
 
 async function runServer(extraEnv) {
   const port = 18000 + Math.floor(Math.random() * 1000);
-  const env = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, PORT: String(port), CONNECTOR_API_KEY: 'smoke-key', ANTHROPIC_API_KEY: 'sk-dummy', ANTHROPIC_BASE_URL: mockUrl, DASHBOARD_URL: 'http://127.0.0.1:9', ...extraEnv };
+  const env = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, PORT: String(port), CONNECTOR_API_KEY: 'smoke-key', ANTHROPIC_API_KEY: 'sk-dummy', ANTHROPIC_BASE_URL: mockUrl, DASHBOARD_URL: 'http://127.0.0.1:9', NAVAI_PNL_WARM: '', ...extraEnv };   // P&L pre-warm off: its page fetches would hit the mock (tested in test-pnl-cache)
   const child = spawn(process.execPath, ['server.js'], { cwd: path.join(here, '..'), env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = ''; child.stdout.on('data', d => { out += d; }); child.stderr.on('data', d => { out += d; });
   for (let i = 0; i < 100 && !/listening/.test(out); i++) await new Promise(r => setTimeout(r, 100));

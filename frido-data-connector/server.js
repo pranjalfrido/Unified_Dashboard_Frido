@@ -52,7 +52,9 @@ import { runInventoryCost } from './lib/inventoryCost.js';
 import { getBQ, guardSql } from './lib/bigquery.js';
 import { startTiming } from './lib/timing.js';
 import { tryFastLane, fastLaneOn } from './lib/fastPath.js';
-import { startSnapshotSchedule } from './lib/snapshotLive.js';
+import { startSnapshotSchedule, setPayloadHook } from './lib/snapshotLive.js';
+import { warmFromPayload, warmTabs } from './lib/pnlCache.js';
+import { runPnl } from './lib/pnlHeadless.js';
 import { HAIKU } from './lib/router.js';
 import { runInventoryOpportunity, defaultSettings, mergeSettings, flowMessageFromChat, parseHidden, settingsFromChat, planText, resultText, buildWorkbook, SALES_SQL } from './lib/inventoryOpportunity.js';
 
@@ -1206,6 +1208,9 @@ function getBody(req) {
 }
 
 httpServer.listen(PORT, () => {
+  // P&L pre-warm (Phase 2 step 2): each hourly build computes the D2C / Amazon P&L (NAVAI_PNL_WARM) from the pnl-data files it
+  // already downloads, so the pnl tool answers last month and MTD from the cache (lib/pnlCache.js). NAVAI_PNL_WARM='' turns it off.
+  if (warmTabs().length) setPayloadHook((name, data) => warmFromPayload(name, data, runPnl));
   if (fastLaneOn() && !process.env.NAVAI_SNAPSHOT_URL) startSnapshotSchedule(); // fast-lane snapshot: build now, then hourly
   console.log(`frido-data-connector listening on port ${PORT}`);
 });

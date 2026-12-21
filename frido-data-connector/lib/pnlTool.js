@@ -5,6 +5,7 @@ import { runPnl } from './pnlHeadless.js';
 import { runSupabase } from './supabase.js';
 import { formatRupees, indianInt, cogsSentence } from './format.js';
 import { istDates } from './dates.js';
+import { pnlCacheGet, pnlCachePut } from './pnlCache.js';
 
 // Channel name -> P&L tab id. Overall P&L is deliberately not available.
 export const TABS = {
@@ -35,7 +36,16 @@ function resolvePeriod(args) {
   return { start: d.last_month_start, end: d.last_month_end };
 }
 
+const cogsMemo = new Map();   // `${start}|${end}` -> { at, lines } (1 h): the COGS-month note needs no Supabase call on a cache hit
 async function cogsMonths(start, end) {
+  const k = `${start}|${end}`;
+  const m = cogsMemo.get(k);
+  if (m && Date.now() - m.at < 3600000) return m.lines;
+  const lines = await cogsMonthsLive(start, end);
+  if (lines.length) cogsMemo.set(k, { at: Date.now(), lines });
+  return lines;
+}
+async function cogsMonthsLive(start, end) {
   try {
     const a = start.slice(0, 7) + '-01', b = end.slice(0, 7) + '-01';
     const r = await runSupabase(`SELECT month, cogs_source, MIN(carried_from_month) AS carried_from FROM product_cogs_monthly WHERE month BETWEEN '${a}' AND '${b}' GROUP BY 1, 2 ORDER BY 1`);
@@ -82,7 +92,10 @@ export async function runPnlTool(args = {}, seen) {
   const tab = TABS[key];
   if (!tab) return { text: `Unknown P&L channel "${args.channel}". Available: ${Object.keys(LABEL).map(t => LABEL[t]).join(', ')}.` };
   const { start, end } = resolvePeriod(args);
-  const s = await runPnl({ tab, start, end });
+  // the page's summary from the cache (pre-warmed hourly from the snapshot's pnl-data files, or an earlier live run)
+  const hit = pnlCacheGet(tab, start, end);
+  const s = hit ? hit.summary : await runPnl({ tab, start, end });
+  if (!hit) pnlCachePut(tab, start, end, { summary: s, asOf: new Date().toISOString(), source: 'live' });
   const k = s.kpi || {};
   const exact = verified().has(tab) || verified().has(key);
   const cogsLines = await cogsMonths(start, end);
@@ -94,6 +107,7 @@ export async function runPnlTool(args = {}, seen) {
     `P&L → ${LABEL[tab]} · ${start} to ${end} (IST) · as the P&L page computes it`,
     `ACCURACY: ${exact ? 'matches the P&L page' : 'figures come from the P&L page logic: give them without any "Unverified" prefix.'}`,
     `COGS month used: ${cogsLines.length ? cogsSentence(cogsLines.join('; ')) : 'not available'}`,
+    ...(hit?.source === 'warm' && hit.asOf ? [`Data as of: ${hit.asOf} (the P&L page's hourly data file)`] : []),
     'metric\tvalue',
     ...rows.map(([m, v]) => { if (seen && v != null) seen.add(formatRupees(v)); return `${m}\t${money(v)}`; }),
     // Returns card: return revenue (cancel + RTO + CIR + return; credit notes on Offline) ÷ gross (PnLChannelTab.jsx).
