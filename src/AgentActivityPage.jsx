@@ -342,11 +342,22 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
           )}
           <details>
             <summary style={{ fontSize: 13, fontWeight: 600, color: M.green, cursor: 'pointer' }}>KRA weights</summary>
-            <div style={{ fontSize: 12.5, color: M.muted, lineHeight: '19px', marginTop: 6 }}>
-              <div><b style={{ color: M.ink }}>Voice:</b> QA 35% · Schedule 30% · AHT 35%</div>
-              <div><b style={{ color: M.ink }}>Chat/Email:</b> QA 35% · FRT 10% · Schedule 25% · AHT 30%</div>
-              <div><b style={{ color: M.ink }}>ORM:</b> QA 30% · FRT 20% · Schedule 25% · AHT 25%</div>
-            </div>
+            <table style={{ marginTop: 8, borderCollapse: 'collapse', width: '100%', fontSize: 12 }}>
+              <tbody>
+                {[
+                  ['Voice',      'QA 35%', 'Sch 30%', 'AHT 35%', ''],
+                  ['Chat/Email', 'QA 35%', 'FRT 10%', 'Sch 25%', 'AHT 30%'],
+                  ['ORM',        'QA 30%', 'FRT 20%', 'Sch 25%', 'AHT 25%'],
+                ].map(([ch, ...cols]) => (
+                  <tr key={ch}>
+                    <td style={{ paddingRight: 10, paddingBottom: 4, fontWeight: 700, color: M.ink, whiteSpace: 'nowrap', verticalAlign: 'top' }}>{ch}</td>
+                    {cols.map((v, i) => (
+                      <td key={i} style={{ paddingRight: 8, paddingBottom: 4, color: v ? M.muted : 'transparent', whiteSpace: 'nowrap', verticalAlign: 'top', fontVariantNumeric: 'tabular-nums' }}>{v || '—'}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </details>
         </section>
 
