@@ -53,14 +53,14 @@ export default function ShipFromCard({ fd, invData, rangeText, revenueAvailable 
     <Card title="Where orders ship from" sub={`region vs shipping warehouse · ${rangeText || ''}`}>
       <Chips label="Measure" options={[{ id: 'qty', label: 'Units' }, ...(revenueAvailable ? [{ id: 'rev', label: 'Revenue' }] : [])]} value={metric} onChange={setMetric} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8, marginBottom: 12 }}>
-        <div style={{ gridColumn: s.hasStock ? '1 / -1' : undefined }}>{tile('Shipped from the nearest warehouse', pct1(s.localPct), `${fv(s.local)} of ${fv(s.total)}`, 'Orders shipped from the warehouse nearest to the customer (Mumbai and Pune count as one), as in the Fill rate.')}</div>
+        <div style={{ gridColumn: '1 / -1' }}>{tile('Shipped from the nearest warehouse', pct1(s.localPct), `${fv(s.local)} of ${fv(s.total)}`, 'Orders shipped from the warehouse nearest to the customer (Mumbai and Pune count as one), as in the Fill rate.')}</div>
         {s.hasStock && <>
           {tile('Avoidable long hauls', fv(s.ready), 'far, nearest had ready stock', 'Far shipments while the nearest warehouse had ready stock.', M.down)}
           {tile('Stock-placement gap', fv(s.none), 'far, nearest had none', 'Far shipments because the nearest warehouse had none of the SKU.')}
         </>}
       </div>
       <MixBar parts={parts} height={8} legend fmt={fv} label="Shipments by outcome" />
-      {!s.hasStock && <div style={{ marginTop: 10, fontSize: 12.5, color: M.muted, lineHeight: 1.45 }}>The stock check (avoidable long hauls, stock-placement gap) needs the Health snapshot, which has not loaded.</div>}
+      {!s.hasStock && <div style={{ marginTop: 10, fontSize: 12.5, color: M.muted, lineHeight: 1.45 }}>Avoidable long hauls and the stock-placement gap show here once the Health stock snapshot has loaded.</div>}
       {s.hasStock && list('Avoidable long hauls', ls.avoid, r => `${r.nearest} ← ${r.loc}`)}
       {s.hasStock && list('Stock to place', ls.place, r => `${r.nearest} ← ${r.loc}`)}
     </Card>

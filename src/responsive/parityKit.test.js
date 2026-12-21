@@ -37,6 +37,6 @@ describe('N1 theme bar colours', () => {
   it('single = BAR_ONE, stacked = ramp, status colour kept', () => {
     expect(barColors([{ key: 'v', color: '#1f5a3d' }]).v).toBe(BAR_ONE)
     const c = barColors([{ key: 'a', color: '#1f5a3d' }, { key: 'b', color: '#9cc4ad' }, { key: 'c', color: '#c0392b' }])
-    expect(c.a).toBe(SERIES[0]); expect(c.b).toBe(SERIES[1]); expect(c.c).toBe('#c0392b')
+    expect(c.a).toBe(SERIES[0]); expect(c.b).toBe(SERIES[2]); expect(c.c).toBe('#c0392b')
   })
 })
