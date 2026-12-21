@@ -73,3 +73,20 @@ describe('display scale (A1)', () => {
     expect(scaleMediaText('(hover:none) and (pointer:coarse)', 0.75)).toBe('(hover:none) and (pointer:coarse)')
   })
 })
+
+describe('nav model: Agent Activity (main #153) under Customer', () => {
+  const customer = (tabs, page = 'overview') => base(tabs, { page }).flatMap(g => g.items).find(i => i.id === 'customer')
+  it('adds a sub-page only with the customer:agent-activity key', () => {
+    expect(customer(['customer', 'customer:support']).subs.map(s => s.id)).toEqual(['customer', 'customer-support'])
+    const s = customer(['customer', 'customer:support', 'customer:agent-activity'], 'agent-activity')
+    expect(s.subs.map(x => x.id)).toEqual(['customer', 'customer-support', 'agent-activity'])
+    expect(s.active).toBe(true); expect(s.subs[2].active).toBe(true); expect(s.subs[2].href).toBe('/agent-activity')
+  })
+  it('a person with only that key still gets the Customer entry and opens it first', () => {
+    const c = customer(['customer:agent-activity'])
+    expect(c).toBeTruthy(); expect(c.href).toBe('/agent-activity'); expect(c.subs).toEqual([])
+  })
+  it('a person with all three keys sees all three', () => {
+    expect(customer(['customer', 'customer:support', 'customer:agent-activity']).subs.map(s => s.id)).toEqual(['customer', 'customer-support', 'agent-activity'])
+  })
+})

@@ -20,7 +20,7 @@ export function canSee(id, tabs, d) {
   if (id === 'pnl') return access.pnl(tabs) || !!canProductCost
   if (id === 'logistics') return tabs.includes('logistics') || access.cost(tabs)
   if (id === 'inventory') return access.inventory(tabs)
-  if (id === 'customer') return tabs.includes('customer') || tabs.includes('customer:support')
+  if (id === 'customer') return tabs.includes('customer') || tabs.includes('customer:support') || tabs.includes('customer:agent-activity')
   if (id === 'documents') return access.docs(tabs)
   return tabs.includes(id)
 }
@@ -69,13 +69,15 @@ export function buildNavModel(d) {
     if (id === 'customer') {
       const intel = !tabs || tabs.includes('customer')
       const support = !tabs || tabs.includes('customer:support')
-      const first = intel ? 'customer' : 'customer-support'
+      const agent = !tabs || tabs.includes('customer:agent-activity')
+      const first = intel ? 'customer' : support ? 'customer-support' : 'agent-activity'
       it.href = pathForNav(first)
       it.onSelect = () => go.setPage(first)
-      it.active = page === 'customer' || page === 'customer-support'
+      it.active = page === 'customer' || page === 'customer-support' || page === 'agent-activity'
       it.subs = [
         ...(intel ? [sub('customer', 'Customer Intelligence', pathForNav('customer'), page === 'customer', () => go.setPage('customer'))] : []),
         ...(support ? [sub('customer-support', 'Customer Support', pathForNav('customer-support'), page === 'customer-support', () => go.setPage('customer-support'))] : []),
+        ...(agent ? [sub('agent-activity', 'Agent Activity', pathForNav('agent-activity'), page === 'agent-activity', () => go.setPage('agent-activity'))] : []),
       ]
     }
     if (it.subs.length < 2) it.subs = [] // one sub-page: no sub-menu (same as the old flyouts)

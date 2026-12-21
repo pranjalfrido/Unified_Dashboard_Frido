@@ -76,7 +76,7 @@ import ExportButton from './shell/ExportButton.jsx'
 import TableExportAuto from './shell/TableExportAuto.jsx'
 import { salesEstimateInfo } from './sales/desktop/estimateStatus.js'
 import { exportFileName } from './shell/exportTable.js'
-import { CustomerSwitch, intelStatusText, SUPPORT_STATUS_TEXT } from './customer/frame/CustomerFrameV2.jsx'
+import { CustomerSwitch, intelStatusText, SUPPORT_STATUS_TEXT, AGENT_STATUS_TEXT } from './customer/frame/CustomerFrameV2.jsx'
 const loadCustomerIntelV2 = () => import('./customer/intel/CustomerIntelV2.jsx')
 const CustomerIntelV2 = lazy(loadCustomerIntelV2)
 // Courier allocation desktop page (new layout only): its own chunk, reads public/alloc/*.json.
@@ -21277,6 +21277,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const [caWarn, setCaWarn] = useState(false)
   const [caStatus, setCaStatus] = useState(null) // Courier allocation desktop page -> new header status line
   const [csStatus, setCsStatus] = useState({}) // Support page -> new header: { loading, vs }
+  const [aaStatus, setAaStatus] = useState({}) // Agent Activity page -> new header: { loading }
   // Export list + download function registered by the Customer Support page for the top bar's Export menu.
   const [csExport, setCsExport] = useState(null)
   // "⋯" actions of the Sales page (exports, …) for the phone header; set by SalesPage.
@@ -22322,7 +22323,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   })
   const pcHeaderV2 = newShell && page === 'pnl' && pnlActiveTab === 'product-cost'
   const costHeaderV2 = newShell && (page === 'logistics-cost' || page === 'courier-allocation' || page === 'cn-received')
-  const custHeaderV2 = newShell && (page === 'customer' || page === 'customer-support')
+  const custHeaderV2 = newShell && (page === 'customer' || page === 'customer-support' || page === 'agent-activity')
   const invHeaderV2 = newShell && page === 'inventory'
   const showDesktopHeader = newShell && (page === 'overview' || page === 'sales' || page === 'ads' || page === 'pnl' || page === 'logistics' || costHeaderV2)
 
@@ -22339,10 +22340,10 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
             bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
         ) : custHeaderV2 ? (
           <DesktopHeaderV2 title="Customer"
-            badge={<CustomerSwitch page={page} onGo={setPage} hasIntel={!allowedTabs || allowedTabs.includes('customer')} hasSupport={!allowedTabs || allowedTabs.includes('customer:support')} />}
-            status={page === 'customer' ? intelStatusText(filters.end, custStatus.at, custStatus.file) : SUPPORT_STATUS_TEXT}
+            badge={<CustomerSwitch page={page} onGo={setPage} hasIntel={!allowedTabs || allowedTabs.includes('customer')} hasSupport={!allowedTabs || allowedTabs.includes('customer:support')} hasAgent={!allowedTabs || allowedTabs.includes('customer:agent-activity')} />}
+            status={page === 'customer' ? intelStatusText(filters.end, custStatus.at, custStatus.file) : page === 'agent-activity' ? AGENT_STATUS_TEXT : SUPPORT_STATUS_TEXT}
             prev={page === 'customer' ? prevRange(filters.start, filters.end) : null} right={page === 'customer-support' && csStatus.vs ? <div className="r" title="What every change arrow on this page compares with">vs <b>{csStatus.vs}</b></div> : page === 'customer-support' ? <span /> : null}
-            onRefresh={() => (page === 'customer' ? setCustRefresh(t => t + 1) : setCsRefresh(t => t + 1))} loading={page === 'customer' ? !!custStatus.loading : !!csStatus.loading}
+            onRefresh={() => (page === 'customer' ? setCustRefresh(t => t + 1) : setCsRefresh(t => t + 1))} loading={page === 'customer' ? !!custStatus.loading : page === 'agent-activity' ? !!aaStatus.loading : !!csStatus.loading}
             datePicker={page === 'customer' ? <DateRangePicker filters={filters} setFilters={setFilters} humanLabel /> : csRange ? <DateRangePicker filters={csRange} setFilters={setCsRange} humanLabel /> : null}
             bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
         ) : showDesktopHeader ? (
@@ -22385,7 +22386,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           </div>
         )}
         <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-          {!data && !loading && !fetchPending && !error && page !== 'logistics' && page !== 'customer-support' && page !== 'inventory' && page !== 'documents' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'profile' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'ads' && page !== 'packaging-bom' && page !== 'ask' && (
+          {!data && !loading && !fetchPending && !error && !(newShell && page === 'agent-activity') && page !== 'logistics' && page !== 'customer-support' && page !== 'inventory' && page !== 'documents' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'profile' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'ads' && page !== 'packaging-bom' && page !== 'ask' && (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
               <div style={{ width: 64, height: 64, borderRadius: 18, background: C.acl, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>📊</div>
               <div style={{ textAlign: 'center' }}>
@@ -22475,7 +22476,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           )}
           {page === 'agent-activity' && (!allowedTabs || allowedTabs.includes('customer:agent-activity')) && (
             <div className="page-scroll" style={{ position: 'relative' }}>
-              <AgentActivityPage dateRange={csRange} refreshTick={csRefresh} onLoadingChange={v => { if (page === 'agent-activity') setLoading(v) }} />
+              <AgentActivityPage dateRange={csRange} refreshTick={csRefresh} onLoadingChange={v => { if (page === 'agent-activity') setLoading(v) }} v2={newShell} onStatus={setAaStatus} />
             </div>
           )}
           {page === 'documents' && (

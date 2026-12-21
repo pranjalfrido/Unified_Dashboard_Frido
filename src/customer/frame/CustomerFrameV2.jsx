@@ -4,10 +4,10 @@ import { Seg } from '../../shell/Seg.jsx'
 // Layout only: routes and permission keys are the same as today (`customer`, `customer:support`).
 // The switch is the one standard segmented toggle (shell/Seg.jsx).
 
-// Intelligence | Support switch. Each side shows only if the user has its key (hasIntel / hasSupport); with one side it renders nothing.
-export function CustomerSwitch({ page, onGo, hasIntel = true, hasSupport = true }) {
-  if (!(hasIntel && hasSupport)) return null
-  const items = [['customer', 'Intelligence'], ['customer-support', 'Support']]
+// Intelligence | Support | Agent Activity switch. Each side shows only if the user has its key (hasIntel / hasSupport / hasAgent); with one side it renders nothing.
+export function CustomerSwitch({ page, onGo, hasIntel = true, hasSupport = true, hasAgent = false }) {
+  const items = [hasIntel && ['customer', 'Intelligence'], hasSupport && ['customer-support', 'Support'], hasAgent && ['agent-activity', 'Agent Activity']].filter(Boolean)
+  if (items.length < 2) return null
   return (
     <Seg style={{ alignSelf: 'center' }} label="Customer view" options={items} value={page} onChange={id => id !== page && onGo(id)} />
   )
@@ -27,3 +27,4 @@ export function intelStatusText(endIso, asOf, fromFile = false) {
   return `Orders to ${d} ${MON[m - 1]}${t ? ` · ${fromFile ? 'refreshed' : 'loaded'}${t.replace(' ·', '')}` : ''}`
 }
 export const SUPPORT_STATUS_TEXT = 'Rebuilt daily 11:00 IST'
+export const AGENT_STATUS_TEXT = 'Agent KRA scorecard'
