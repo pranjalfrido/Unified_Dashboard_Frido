@@ -29,7 +29,7 @@ Both failing endpoints (P&L "Cost sheet couldn't be loaded", Inventory "cogs-mon
 Summary: first load 19 yes / 4 no / 2 n/a; reload 14 yes; failure card 14 yes / 8 no (each "no" has a reason: NavAI typing dots, Documents launcher cards, ledger iframes, legacy filter list, COGS/BOM/ledger banners). Full table: ROUND5_part_B.md.
 
 ## 7. Waiting for my OK
-- Item 2: 12-month D2C units query scans 196 MB per run (> 100 MB). Draft SQL + plan in ROUND5_part_A.md.
+- Item 2: approved and built (see Follow-up 21 Dec); no longer waiting.
 - Item 3: add SUPABASE_URL to Vercel Preview (settings change, not done by us).
 
 Known small gaps: Overview Customers/Inventory-snapshot tiles keep their skeleton if their fetch fails (shared fetch swallows the error); Sales/Ads/P&L partial-day views could not be captured (cached API has no ranges ending today) - covered by unit tests.
@@ -42,7 +42,7 @@ Known small gaps: Overview Customers/Inventory-snapshot tiles keep their skeleto
 | Item | Owner | Status | Commit |
 |---|---|---|---|
 | 1 View all modal | agent A | done: 20 places, see ROUND5_part_A.md (phone/tablet diff pending) | 188f9c6d, 28c2ef63, 8c273c63, 5d573bee |
-| 2 Stock-out filter | agent A | page rule built; data job waiting for OK (196 MB > 100 MB) | 188f9c6d |
+| 2 Stock-out filter | agent A | page rule built; data job built after approval (see Follow-up 21 Dec) | 188f9c6d |
 | 3 Cost sheet / COGS env | agent A | done (analysis): Preview needs SUPABASE_URL; see ROUND5_part_A.md | docs only |
 | 4 Remove est. pills | agent A | done | ec287fe1 |
 | 7 Focus ring keyboard-only | agent A | done (root rule + check script) | 785e9752 |
@@ -51,5 +51,36 @@ Known small gaps: Overview Customers/Inventory-snapshot tiles keep their skeleto
 | Final checks + push | lead | done | see git log |
 
 ## Waiting for OK
-- Item 2 data job: new daily D2C 365-day table + `d2cUnits365` in the cache generator. Dry run 196 MB per run (> 100 MB limit). Draft SQL and patch plan in ROUND5_part_A.md.
+- Item 2 data job: approved and built (Follow-up 21 Dec).
 - Item 3: add `SUPABASE_URL` to the Vercel Preview scope (settings change, not done by us).
+
+---
+
+## Follow-up (21 Dec)
+
+Suraj approved item 2 and asked for the follow-ups below. Branch revamp/desktop, local commits only (not pushed by this agent). Base for the checks: 323da368.
+
+### 1. 12-month D2C units per SKU (item 2 data job): built
+- Final query text (scripts/inv-d2c365.mjs): D2C = Channel Shopify, SubChannel MyFrido + Mobility, last 365 complete days, cancelled orders left out (as the card's tooltip says), grouped by masterskucode. **Dry run: 197,562,428 bytes (197.6 MB)**, under the 250 MB stop line. Read-only dry run, never executed.
+- Where it runs: inside scripts/generate-inv-cache.mjs, so no new table and no change to export_to_supabase.mjs. api/inventory.js (the fallback) does not run it and omits the field.
+- **Gating rule (one rule):** the query runs only when the workflow's nightly gate is on (the 21:00 UTC run = 02:31 IST, or a manual refresh_cost dispatch; passed as D2C365_NIGHTLY from the existing costgate step) AND the previous inv-data-30d.json has no d2cUnits365AsOf or one older than 12 h. Catch-up: if a stamp exists but is older than 36 h (a night was missed) it runs at the next hourly run. Every other hourly run carries the previous per-SKU values and the stamp forward unchanged. A previous file with no stamp waits for the nightly window. A failed query keeps the previous values (run never fails because of it). Unit test: src/invD2c365Gate.test.js.
+- Cost: 197.6 MB once a day (not 4.7 GB).
+- Payload (additive): each SKU row in inv-data-7d/15d/30d.json gets d2cUnits365 (0 for a SKU with no D2C sale in the year) and each file gets d2cUnits365AsOf. Browser data cache version bumped v1 -> v2 (src/dataCache.js DATA_CACHE_VERSION; there is no separate inventory-cache constant). Readers stay tolerant: stockOutRows keeps every row and the card says so while the field is absent.
+- Page: stockOutRows reads d2cUnits365 exactly as named (rule >= 3). Verified in the browser at 1366 x 768, DPR 1.5, with an in-browser synthetic rewrite of the cached file (test only, nothing written to public/): with synthetic values the card, the modal count and the What stands out line all read 70 of the 105 rows; with the real cached file (no field yet) the card still shows 105 and the explanatory subtitle.
+- **Stock-out count 105 -> ?: not known yet.** It fills after the first nightly job run (the next 21:00 UTC run after this is merged and deployed). Check the card after that run; I did not invent a number.
+- NavAI (CLAUDE.md sync rule): PULSE_METRICS item 50 (knowledge/ and docs/ mirror) now has one sentence on the 3+ D2C units in 12 months rule. Still to update by hand: frido-data-connector/knowledge/ENDPOINT_MAP.md (nothing changes for endpoints; note inv-data-*.json gained d2cUnits365 / d2cUnits365AsOf), frido-data-connector/knowledge/repo-scope.json (no new file in scope; scripts/inv-d2c365.mjs is new if scripts are listed), docs/pulse_test_set.csv (add a question: how many SKUs are out of stock on the website with stock in the warehouse and 3+ D2C units in 12 months). No lib/ change. **NavAI needs a canary redeploy** (merging to main does not redeploy the connector; manual gcloud deploy).
+
+### 2. Overview Customers and Inventory-snapshot tiles: error card + Try again (desktop)
+- Cause: App.jsx swallowed both fetches (.catch(() => null) / .catch(() => {})), and loadDataFile answers null for a failed file, so the tile stayed on its skeleton for ever.
+- Fix: src/overview/tileFetch.js (runTileFetch, customerTileFetcher, fileTileFetcher, tileError). The shared fetch now passes the error through (non-200 from /api/customer and a null file answer are errors). App.jsx keeps one error state per tile and a retry that re-runs only that fetch. OverviewDesktopV2, MarketingCustomers (Customers card) and StateOfBusiness (Inventory card) render CardState error + Try again. The error card shows only while there is no data; a failed re-fetch keeps the numbers on screen. No other consumer of these two fetches exists (grep: the phone OverviewPage and the alerts use the same state but ignore the error; phone / tablet get no new UI).
+- Test: src/overview/tileFetch.test.js (error -> error set; Try again calls the fetch once more and clears the error; non-200 customer is an error; null file is an error). Browser check at 1366 with both requests forced to 500: 2 error cards, no skeleton; Try again on Customers made one /api/customer call and no inventory call.
+
+### 3. RELEASE_CHECKLIST: After release
+Added the 5 slowest endpoints with their fixes (Logistics Cost / Courier allocation first), the "first nightly run fills d2cUnits365, check the stock-out count" item and "add SUPABASE_URL to the Vercel Preview scope".
+
+### 4. Final checks
+Checks ran on code commit 967f81b1 (clean tracked tree); the one commit after it changes only this report. Base for comparison: temp worktree of 323da368.
+- (a) ESLint src + api: base 508 errors / 61 warnings, head 508 / 61, identical per file (App.jsx 354/30, api/bq.js 8/0, unchanged). No new errors.
+- (b) Phone / tablet pixel diff, 390x844, 360x780, 768x1024, flag off and on, 10 pages (Overview, Inventory Health, Sales, P&L, Support, Logistics performance, Logistics cost, Ads, Customer, Courier allocation) = 60 shots, base (323da368, own Vite port, dummy VITE_API_URL=http://127.0.0.1:3020 and dummy VITE_SUPABASE_*) vs head: 53 identical, 7 differ by 1.2-3.5k px of text anti-aliasing (maximum colour step about 116, text-sized clusters, nothing moved). Noise proof: base vs base re-capture shows the same kind of diff in 8 other files at the same size (68 to 1.7k px), and head vs head re-capture reproduces 3 of the 7 with identical pixel counts (1728, 1185, 3461). A third base capture on a second base server vs head differs in only 2 files, both of which also differ between base captures with the same counts (ads tablet 1728, support phone 360 3588). So the differences are per-run render noise, not a change. The error card and the new field are desktop / data only.
+- (c) npm test: 83 files, 777 tests passed.
+- (d) npm run build: built OK.
