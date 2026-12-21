@@ -44,6 +44,7 @@ Open the preview with the new-layout switch on (admin), and compare with product
 - **Offline credit notes:** pending Suraj's OK. Investigation report: `OFFLINE_CN_REPORT.md`. Nothing applied to the code yet.
 
 ## After release (not built; do not start before the release is live)
+- **Keep every api function < 150 MB uncompressed** (Vercel fails the build at 250 MB). Before each release run `NFT_DIR=<dir with @vercel/nft in node_modules> node scripts/check-function-sizes.mjs` (see `VERCEL_BUNDLE_SIZE.md`). Never read files from `public/` with a variable path in an api function.
 - **Five slowest endpoints, with the proposed fix for each (slowest first; measured 21 Dec):**
   1. **`/api/logistics-cost` + `/api/courier-allocation`** (Logistics Cost / Courier allocation): 30-60 s on the first load; the cost file is 25 MB (2.6 MB gzip). Fix: build the default-filter cube in the nightly job, and stream the cost scopes separately.
   2. **`/api/bq` live uncached filters:** 8-25 s. `pnl_detail` is 11.7 MB, `adsCampaigns` 31 MB (5.3 MB gzip), `pnl-data.json` 32.7 MB (5.5 MB gzip). Fix: trim unused fields, split Ads campaigns by platform, preload the last-month P&L file after idle.
