@@ -3,7 +3,9 @@ import CardNotes from '../../shell/CardNotes.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Seg } from '../../shell/Seg.jsx'
 import { SkeletonStack, CardError } from '../../shell/Skeleton.jsx'
-import { BAR_MAX, BAR_GAP } from '../../shell/seriesPalette.js'
+import { BAR_MAX, BAR_GAP, BAR_ONE } from '../../shell/seriesPalette.js'
+import { isPartialMonth } from './costPartial.js'
+import { hatchDefs } from './costHatch.js'
 import { COST_RULES } from './costInsightRules.js'
 import { niceTicks } from './costTicks.js'
 
@@ -38,6 +40,7 @@ export function CostChart({ rows, series, mode = 'bar', fmtVal, hi = null }) {
   return (
     <div ref={boxRef} className="xgc-chartbox" style={{ width: '100%', height: H, position: 'relative' }} onMouseLeave={() => setTip(null)}>
     <svg className="xgc-chart" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="monthly chart">
+      {hatchDefs()}
       {ticks.map((t, i) => (
         <g key={i}>
           <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#eef1ef" />
@@ -64,8 +67,9 @@ export function CostChart({ rows, series, mode = 'bar', fmtVal, hi = null }) {
               const v = r[k.key] || 0, y0 = y(acc), y1 = y(acc + v)
               acc += v
               const dim = hi && hi !== k.key && mode === 'stack'
-              return <rect key={k.key} x={x} y={y1} width={bw} height={Math.max(y0 - y1, 0)} fill={k.color} opacity={dim ? 0.35 : 1} rx={mode === 'bar' ? 3 : 0} onMouseMove={e => showTip(e, `${r.label} · ${k.label}`, fmtVal(v))} />
+              return <rect key={k.key} x={x} y={y1} width={bw} height={Math.max(y0 - y1, 0)} fill={mode === 'bar' ? BAR_ONE : k.color} className={mode === 'bar' ? 'bar-hv-svg' : undefined} opacity={dim ? 0.35 : 1} rx={mode === 'bar' ? 3 : 0} onMouseMove={e => showTip(e, `${r.label} · ${k.label}`, fmtVal(v))} />
             })}
+            {isPartialMonth(r.raw) && <rect x={x - 2} y={T} width={bw + 4} height={ih} fill="url(#costHatch)" stroke="#9aa39e" strokeDasharray="3 3" pointerEvents="none"><title>Part-invoiced month</title></rect>}
           </g>
         )
       })}
@@ -93,7 +97,7 @@ const WINDOWS = [[3, '3M'], [6, '6M'], [12, '12M'], [999, 'All']]
 
 // Headline: big number + change, context, split box on the right, KPI row (some switch the chart), chart.
 // kpis[i].chart = { rows, series, mode, fmtVal, caption } makes that KPI a button that switches the chart to it.
-export function CostHeadline({ eyebrow, value, delta, context, boxTitle, boxTotal, parts, kpis, chart }) {
+export function CostHeadline({ eyebrow, value, delta, context, boxTitle, boxTotal, parts, kpis, chart, note }) {
   const [sel, setSel] = useState(null)
   const [win, setWin] = useState(6)
   const k = kpis.find(x => x.id === sel)
@@ -137,6 +141,7 @@ export function CostHeadline({ eyebrow, value, delta, context, boxTitle, boxTota
       </div>
       <CostChart rows={rows} series={c.series} mode={c.mode} fmtVal={c.fmtVal} hi={k?.hi || null} />
       {c.legend && <div className="xgc-sleg" style={{ marginTop: 2 }}>{c.series.map(s => <span key={s.key}><i className="xgc-sw" style={{ background: s.color }} />{s.label}</span>)}</div>}
+      {note && <p className="xgc-cardnote" data-testid="cost-card-note">{note}</p>}
     </section>
   )
 }
