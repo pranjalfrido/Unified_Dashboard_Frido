@@ -33,6 +33,7 @@ import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetri
 import { knownNumbers, unverified, underivable, connectorTotals, replaceTables, tsvToMarkdown, claimWholes, fixTableCells } from './lib/numberCheck.js';
 import { completeDayCompare, compareNote, syncFix } from './lib/syncDay.js';
 import { startReply, streamWanted, toolLabel, modelCall } from './lib/progress.js';
+import { shadowDraft } from './lib/draftShadow.js';
 import { budgetFrom, withDeadline, TIMED_OUT, partialAnswer } from './lib/budget.js';
 import { fixFormats, finishAnswer, quantityBackstop, QUANTITY_Q, CHANGE_Q, pnlFacts } from './lib/answerFix.js';
 import { sqlGuard } from './lib/sqlGuard.js';
@@ -856,6 +857,8 @@ const httpServer = http.createServer(async (req, res) => {
 ${last.content}`;
       }
       let finalText = '';
+      let draftTrace = null;    // step 0 shadow (lib/draftShadow.js): the streamed call that wrote finalText, with its line times
+      let shadowCheck = null;   // the answer's number check, kept for the shadow measurement
       let usedSql = null;
       let iterations = 0;
       // Per-question state: denial cap, SKU names from the master, sync notes, what was tried.
@@ -905,7 +908,8 @@ ${last.content}`;
         const doneModel = iterations === 1 ? doneUnderstanding : out.status(forceFinal ? 'Writing the answer' : 'Reading the results');
         // streamed replies: "Writing the answer" as soon as the model starts writing answer text (lib/progress.js modelCall)
         let doneWritingStep = () => {};
-        const call = modelCall(anthropic, reqParams, { stream: out.stream && !forceFinal, onWriting: () => { doneModel(); doneWritingStep = out.status('Writing the answer'); T.count('status_writing'); } });
+        const trace = out.stream ? { t0: chatStart } : null;
+        const call = modelCall(anthropic, reqParams, { stream: out.stream, trace, onWriting: forceFinal ? null : () => { doneModel(); doneWritingStep = out.status('Writing the answer'); T.count('status_writing'); } });
         const response = await withDeadline(call.promise, B.left() - 1500);
         doneModel();
         doneWritingStep();
@@ -930,6 +934,7 @@ ${last.content}`;
             finalText = '';
             continue;
           }
+          draftTrace = trace && trace.text === finalText ? trace : null;
           break;
         }
 
@@ -1043,6 +1048,7 @@ ${last.content}`;
         const closing = { type: 'text', text: 'You have used all your tool steps. Write the answer now from the results you already have (do not call tools). Show everything that was computed; if something is missing, say exactly which data is missing or failed.' };
         const forced = lastMsg.role === 'user' && Array.isArray(lastMsg.content) ? [...loopMessages.slice(0, -1), { ...lastMsg, content: [...lastMsg.content, closing] }] : loopMessages;
         if (lastStop === 'tool_use') finalText = '';
+        draftTrace = null; // this closing call is not streamed
         T.label('final_after_max_steps'); T.count('max_steps_reached');
         const doneWriting = out.status('Writing the answer');
         let finalResponse = await withDeadline(anthropic.messages.create({
@@ -1118,6 +1124,7 @@ ${last.content}`;
         const wholes = connectorTotals(toolTexts);
         // numbers the answer works out from its own verified numbers (sum, share, ratio, difference) need no rewrite (item 7)
         const check = text => { const u = unverified(text, known); return u.length ? underivable(text, known, u, wholes) : u; };
+        if (!hasBinary) shadowCheck = check;
         let odd = hasBinary ? [] : check(finalText);
         // Rewrite with the same model first; if the numbers still do not check out, one last rewrite with Opus.
         const rewrite = async m => {
@@ -1232,7 +1239,19 @@ ${last.content}`;
 
       doneChecking();
       T.mark('checks');
-      const timing = T.finish({ path: 'agent', steps: iterations, answer_chars: finalText.length, partial: hardStop, ...out.timingExtra() });
+      // Step 0 of line-checked streaming: what a checked line-by-line stream would have shown, and how much of it survived
+      // into this final answer. Counts and times only (lib/draftShadow.js); nothing extra is sent. NAVAI_DRAFT_SHADOW=0 turns it off.
+      let draftShadow = null;
+      if (out.stream && process.env.NAVAI_DRAFT_SHADOW !== '0') {
+        try {
+          draftShadow = hardStop ? { eligible: false, why: 'partial' }
+            : !draftTrace ? { eligible: false, why: 'final_not_streamed' }
+            : !shadowCheck ? { eligible: false, why: 'no_number_check' }
+            : shadowDraft({ raw: draftTrace.text, lineTimes: draftTrace.lines, endMs: draftTrace.endMs, final: finalText, check: t => !shadowCheck(t).length, format: fixFormats, sentMs: Date.now() - chatStart });
+        } catch { draftShadow = { eligible: false, why: 'error' }; }
+        if (draftShadow) T.count(draftShadow.eligible ? `draft_shadow_prefix_${draftShadow.prefix}` : `draft_shadow_${draftShadow.why}`);
+      }
+      const timing = T.finish({ path: 'agent', steps: iterations, answer_chars: finalText.length, partial: hardStop, ...out.timingExtra(), ...(draftShadow ? { draft_shadow: draftShadow } : {}) });
       if (timing) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...timing });
       const stats = getStats();
       out.send(200, { text: finalText, sql: usedSql, model: usageBy[OPUS] ? OPUS : model, tableKeys, ...(timing && body?.debugTiming === true ? { timing } : {}), ...(outFiles.length ? { files: outFiles.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: usageBy, per_request: stepUse, topics: kb.topics } : {}), monthlySpend: parseFloat(stats.totalCost.toFixed(4)) });

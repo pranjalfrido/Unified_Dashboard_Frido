@@ -472,3 +472,17 @@ answer text, with no tool call yet in that reply, the step switches to "Writing 
 `messages.create`. A call that passes the 90 s limit is now aborted (it used to be left running). chat_timing keeps streamed calls
 (`streamed: true` on the model record). Test: `scripts/smoke-stream-budget.mjs` (mock answers streamed calls with SSE).
 Token-by-token answer text: not built; see the plan in the 21 Dec report (about half of the agent answers had numbers changed by the checks).
+
+### Step 0 of line-checked answer streaming: shadow measurement (21 Dec 2026)
+Nothing extra is sent to the client. On a streamed request, the tool-loop call that writes the answer records when each line
+of its text arrived (in memory). After the checks, `lib/draftShadow.js` works out what a line-checked stream would have shown:
+blocks (paragraphs; a table or list is one block) released in order while every number in them passes the answer's number check
+(after the format fix), stopping at the first block that fails. chat_timing gets `draft_shadow` (numbers and short codes only,
+never text): `eligible` / `why` (`partial`, `final_not_streamed`, `no_number_check`, `error`), `blocks`, `released`, `stop`
+(`none` / `number`), `prefix` (1 = the released draft is exactly the start of the final answer, so the end swap only adds text),
+`kept`, `same`, `first_ms` (when the first block would have gone out), `end_ms`, `sent_ms`, `raw_chars`, `draft_chars`,
+`final_chars`; counters `draft_shadow_prefix_0|1|null` / `draft_shadow_<why>`. Off with NAVAI_DRAFT_SHADOW=0. Needs NAVAI_TIMING=1.
+Decision after ~1 day live: build line-checked streaming if the prefix rate is high and first_ms is well before sent_ms.
+Read it (counts only):
+`gcloud logging read 'resource.labels.service_name="frido-data-connector" AND jsonPayload.target="chat_timing" AND jsonPayload.draft_shadow.eligible=true' --project frido-429506 --freshness 2d --format=json`
+Tests: `scripts/test-draft-shadow.mjs` (14), `scripts/smoke-chat-local.mjs` (7 new, a streamed period_compare answer), `scripts/smoke-stream-budget.mjs` (3 new).

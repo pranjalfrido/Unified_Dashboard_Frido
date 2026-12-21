@@ -37,7 +37,27 @@ const mock = http.createServer((req, res) => {
     } else {
       msg = { id: 'm2', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'MOCK ANSWER from ' + body.model }] };
     }
-    res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(msg));
+    // SHADOWQ (step 0 draft shadow): an answer from the PERIOD COMPARE numbers, then a block with a number not in the data;
+    // the rewrite call (number check) gets the same answer without that block
+    const all = JSON.stringify(body.messages || []);
+    if (/SHADOWQ/.test(all) && msg.stop_reason === 'end_turn') {
+      const amt = (/PERIOD COMPARE[\s\S]*?(₹[\d.,]+ (?:Cr|L|K))/.exec(all) || [])[1] || '₹1 Cr';
+      const head = `D2C gross this month is ${amt}.\n\nThe mix moved towards bigger orders.`;
+      msg.content = [{ type: 'text', text: /not in the tool results/.test(all) ? head : `${head}\n\nA one-off order added ₹987.65 Cr.` }];
+    }
+    if (!body.stream) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(msg)); return; }
+    // the SDK's messages.stream(): server-sent events
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    const ev = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+    ev('message_start', { message: { ...msg, content: [], stop_reason: null, usage: { ...usage, output_tokens: 1 } } });
+    for (const [i, b] of msg.content.entries()) {
+      if (b.type === 'text') { ev('content_block_start', { index: i, content_block: { type: 'text', text: '' } }); for (const piece of b.text.match(/.{1,12}/gs)) ev('content_block_delta', { index: i, delta: { type: 'text_delta', text: piece } }); }
+      else { ev('content_block_start', { index: i, content_block: { type: 'tool_use', id: b.id, name: b.name, input: {} } }); ev('content_block_delta', { index: i, delta: { type: 'input_json_delta', partial_json: JSON.stringify(b.input) } }); }
+      ev('content_block_stop', { index: i });
+    }
+    ev('message_delta', { delta: { stop_reason: msg.stop_reason, stop_sequence: null }, usage: { output_tokens: usage.output_tokens } });
+    ev('message_stop', {});
+    res.end();
   });
 });
 await new Promise(r => mock.listen(0, '127.0.0.1', r));
@@ -51,6 +71,7 @@ async function runServer(extraEnv) {
   for (let i = 0; i < 100 && !/listening/.test(out); i++) await new Promise(r => setTimeout(r, 100));
   const ask = async (q, extraBody = {}) => {
     const r = await fetch(`http://127.0.0.1:${port}/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': 'smoke-key' }, body: JSON.stringify({ messages: [{ role: 'user', content: q }], access: { isAdmin: true, tabs: [] }, ...extraBody }) });
+    if (extraBody.stream) { const t = await r.text(); const events = t.trim().split('\n').map(l => JSON.parse(l)); return { status: r.status, events, body: events.at(-1) }; }
     return { status: r.status, body: await r.json().catch(() => ({})) };
   };
   return { ask, stop: () => new Promise(r => { child.once('exit', r); child.kill(); }), log: () => out };
@@ -124,6 +145,24 @@ calls.length = 0;
 a = await s.ask('Top 5 D2C categories by gross revenue last month', { debugTiming: true });
 const cc = a.body.timing?.counters || {};
 check('category totals run in code: first model call has them, not forced to a tool', cc.category_totals_prerun === 1 && calls[0]?.ct === true && calls[0]?.tool_choice === 'auto', JSON.stringify({ calls, cc }).slice(0, 300));
+await s.stop();
+
+// Step 0 of line-checked streaming (lib/draftShadow.js): a streamed "why" answer with real tool numbers gets a draft_shadow
+// measurement in chat_timing: 3 blocks, the first 2 check out, the 3rd has a number not in the data (the gate stops there;
+// the number check's rewrite drops it). Counts only.
+s = await runServer({ ...fastEnv, NAVAI_STREAM: '1' });
+for (let i = 0; i < 300 && !/navai_snapshot_built/.test(s.log()); i++) await new Promise(r => setTimeout(r, 100));
+calls.length = 0;
+a = await s.ask('SHADOWQ How did D2C revenue change this month vs last month?', { stream: true, debugTiming: true });
+const sh = a.body?.timing?.draft_shadow;
+check('shadow: streamed answer with tool numbers is eligible', sh?.eligible === true, JSON.stringify(a.body?.timing?.counters || a.body).slice(0, 400));
+check('shadow: 3 blocks, 2 released, stopped at the unchecked number', sh?.blocks === 3 && sh?.released === 2 && sh?.stop === 'number', JSON.stringify(sh));
+check('shadow: the number check removed that block from the final answer', !/987\.65/.test(a.body?.text || '') && (a.body?.timing?.counters?.number_check_fired || 0) === 1, (a.body?.text || '').slice(0, 300));
+check('shadow: times set (first block before the call ended, answer sent after)', Number.isFinite(sh?.first_ms) && sh.first_ms <= sh.end_ms && sh.end_ms <= sh.sent_ms, JSON.stringify(sh));
+check('shadow: prefix / kept / same are numbers', [0, 1].includes(sh?.prefix) && Number.isFinite(sh?.kept) && sh?.same === 0, JSON.stringify(sh));
+const logLine = s.log().split('\n').find(l => /"target":"chat_timing"/.test(l) && /draft_shadow/.test(l)) || '';
+check('shadow: chat_timing log line has draft_shadow and no answer text', /"draft_shadow":\{"eligible":true/.test(logLine) && !/one-off|bigger orders|D2C gross this month/.test(logLine), logLine.slice(0, 300));
+check('shadow: counter draft_shadow_prefix_* recorded', Object.keys(a.body?.timing?.counters || {}).some(k => /^draft_shadow_prefix_[01]$/.test(k)), JSON.stringify(a.body?.timing?.counters));
 await s.stop();
 
 mock.close();

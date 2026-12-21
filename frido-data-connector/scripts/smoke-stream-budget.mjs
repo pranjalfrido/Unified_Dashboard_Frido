@@ -8,6 +8,7 @@
 //   6. streamed reply: the mock answers streamed calls with SSE; "Writing the answer" starts as soon as the model writes
 //      answer text (before "Checking the numbers"), a one-line text before a tool call does not count, and a streamed call
 //      that runs past the hard limit is aborted (partial answer at the limit)
+//   7. step 0 shadow (lib/draftShadow.js): a streamed answer gets draft_shadow in chat_timing (counts only); plain JSON does not
 // Usage: node scripts/smoke-stream-budget.mjs
 import http from 'http';
 import { spawn } from 'child_process';
@@ -119,7 +120,7 @@ const Q = 'What is the category wise gross revenue this month?';
   await s.stop();
 }
 {
-  const s = await runServer({ NAVAI_STREAM: '1', NAVAI_TIMING: '1' });
+  const s = await runServer({ NAVAI_STREAM: '1', NAVAI_TIMING: '1', LOG_STDOUT: 'true' });
   calls.length = 0;
   const r = await s.ask(`LONGWRITE ${Q}`, { stream: true, debugTiming: true });
   const ev = r.events || [];
@@ -132,12 +133,18 @@ const Q = 'What is the category wise gross revenue this month?';
   check('stream: the loop calls were streamed (SDK stream)', calls.length >= 2 && calls.every(c => c.stream), JSON.stringify(calls.map(c => c.stream)));
   const tm = ev.at(-1)?.timing?.models || [];
   check('stream: streamed calls still in chat_timing (tokens, stop)', tm.length >= 2 && tm.every(m => m.streamed && m.out === 30 && m.stop) && (ev.at(-1)?.timing?.counters?.status_writing || 0) === 1, JSON.stringify(tm));
+  const ds = ev.at(-1)?.timing?.draft_shadow;
+  // the mock's tools (load_knowledge) give no numbers, so the answer has no number check: measured as not eligible, with the reason
+  check('stream: draft_shadow recorded for a streamed answer (counts only)', ds && ds.eligible === false && ds.why === 'no_number_check' && !/MOCK|words/.test(JSON.stringify(ds)), JSON.stringify(ds));
+  check('stream: chat_timing log line has draft_shadow, no answer text in it', /"draft_shadow":\{"eligible":false,"why":"no_number_check"\}/.test(s.log()) && !/"draft_shadow":[^}]*MOCK/.test(s.log()), s.log().slice(-400));
   const r2 = await s.ask(`PREAMBLE ${Q}`, { stream: true });
   const st2 = (r2.events || []).filter(e => e.type === 'status');
   check('stream: a short text before a tool call is not "Writing the answer"', st2.findIndex(e => e.text === 'Writing the answer') === -1 || st2.findIndex(e => e.text === 'Writing the answer') > st2.findIndex(e => e.text === 'Reading the metric definitions'), JSON.stringify(st2.map(e => `${e.text}:${e.state}`)));
   check('stream: PREAMBLE answer arrives', (r2.events || []).at(-1)?.type === 'answer');
   const r3 = await s.ask(Q);
   check('no stream flag → plain JSON (create, not stream)', /application\/json/.test(r3.type) && /MOCK ANSWER/.test(r3.body?.text || '') && calls.slice(-2).every(c => !c.stream), JSON.stringify(calls.slice(-2)));
+  const r4 = await s.ask(Q, { debugTiming: true });
+  check('no stream flag → no draft_shadow', r4.body?.timing && !('draft_shadow' in r4.body.timing), JSON.stringify(r4.body?.timing || {}).slice(0, 200));
   await s.stop();
 }
 {

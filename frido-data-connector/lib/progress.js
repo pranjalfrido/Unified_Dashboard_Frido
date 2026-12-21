@@ -75,19 +75,33 @@ export function startReply(res, { stream = false, heartbeatMs = 10000, t0 = Date
 // while the model wrote). onWriting fires once, after minChars of text and before any tool call in that reply (a one-line
 // "Let me check…" before a tool call does not count). The text itself is still sent once, checked, at the end.
 //   → { promise (the final Message, same shape as create's), abort() (stops a call that ran out of time) }
-export function modelCall(client, params, { stream = false, onWriting, minChars = 80 } = {}) {
-  if (!stream || !onWriting || typeof client?.messages?.stream !== 'function') return { promise: client.messages.create(params), abort() {} };
+// trace (optional, lib/draftShadow.js step 0): { t0 } is filled with text (the current text block), lines ([{ at, ms }]: index
+// of each '\n' and when it arrived, ms since t0) and endMs (when the reply finished). Times and text stay in memory only.
+export function modelCall(client, params, { stream = false, onWriting, minChars = 80, trace = null } = {}) {
+  if (!stream || (!onWriting && !trace) || typeof client?.messages?.stream !== 'function') return { promise: client.messages.create(params), abort() {} };
   const s = client.messages.stream(params);
   let chars = 0, toolSeen = false, fired = false;
+  if (trace) { trace.text = ''; trace.lines = []; trace.endMs = null; }
+  const t0 = trace?.t0 ?? Date.now();
   s.on('streamEvent', ev => {
-    if (fired || toolSeen) return;
+    if (trace) {
+      if (ev?.type === 'content_block_start' && ev.content_block?.type === 'text') { trace.text = ''; trace.lines = []; }
+      if (ev?.type === 'content_block_delta' && ev.delta?.type === 'text_delta') {
+        const piece = String(ev.delta.text || ''), ms = Date.now() - t0;
+        for (let i = piece.indexOf('\n'); i !== -1; i = piece.indexOf('\n', i + 1)) trace.lines.push({ at: trace.text.length + i, ms });
+        trace.text += piece;
+      }
+    }
+    if (!onWriting || fired || toolSeen) return;
     if (ev?.type === 'content_block_start' && ev.content_block?.type === 'tool_use') { toolSeen = true; return; }
     if (ev?.type === 'content_block_delta' && ev.delta?.type === 'text_delta') {
       chars += String(ev.delta.text || '').length;
       if (chars >= minChars) { fired = true; try { onWriting(); } catch { /* a status line never breaks the call */ } }
     }
   });
-  return { promise: s.finalMessage(), abort: () => { try { s.abort(); } catch { /* already finished */ } } };
+  const promise = s.finalMessage();
+  if (trace) promise.then(() => { trace.endMs = Date.now() - t0; }, () => {});
+  return { promise, abort: () => { try { s.abort(); } catch { /* already finished */ } } };
 }
 
 const ENDPOINT_PAGE = { bq: 'Sales', logistics: 'Logistics', returns: 'Returns', customer: 'Customer', inventory: 'Inventory', 'sales-allocation': 'Sales allocation', inward: 'Inward', ads: 'Ads' };
