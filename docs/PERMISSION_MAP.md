@@ -68,7 +68,8 @@ There is no separate "manage" key in the permission tree for Cost Analytics, and
 | File | Allowed keys | Used by |
 |---|---|---|
 | `^/pnl-data(-lastmonth)?\.json$` | `pnl-channel` | Full P&L payload (COGS, margins, costs): P&L only. Others read sales-data*.json |
-| `^/sales-data(-lastmonth)?\.json$` | `overview`, `sales*`, `ads*`, `pnl-channel` | Sales cut of the same query (no P&L detail): Overview, Sales, Ads read it before calling /api/bq |
+| `^/sales-data(-lastmonth)?-noads\.json$` | `overview`, `sales*`, `ads*`, `pnl-channel` | Sales cut without ad-spend fields: Overview, Sales read it before calling /api/bq (src/salesCutFile.js picks it for people without ad rights) |
+| `^/sales-data(-lastmonth)?\.json$` | `overview:ads`, `ads*`, `pnl-channel` | Sales cut of the same query (no P&L detail) WITH the ad-spend fields: needs ad rights (overview:ads, an Ads page or a P&L channel key), the same rule as /api/bq (api/_overviewGate.js). Others read sales-data*-noads.json |
 | `/ads-data.json` | `overview:ads`, `ads*` | Ads cache (Ads page, Overview ad-spend section) |
 | `/ads-be-data.json` | `pnl-channel` | Ads breakeven results taken from the P&L snapshot (CM1-based): same people as pnl-data*.json |
 | `/alerts-data.json` | `admin` | Raw alerts input, read by /api/alerts (server) only |

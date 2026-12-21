@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { loadDataFile } from '../../dataCache.js'
+import { currentSalesCutFiles } from '../../salesCutFile.js'
 
 // Last month's own file gives its full-month total. It is the file the Sales tab already reads for "Last month";
 // loaded lazily (idle, only when the pace card is on screen) through the shared saved-copy cache, and only the two
@@ -10,8 +11,9 @@ const lastMonthMemo = new Map()
 // prefetchLastMonth) and the hook below: a second ask is the same in-flight / finished request, not another round trip.
 const fileMemo = new Map()
 export function prefetchLastMonth(start, end) {
-  const k = `${start}|${end}`
-  if (!fileMemo.has(k)) fileMemo.set(k, loadDataFile('/sales-data-lastmonth.json', { accept: j => j?.mtdStart === start && j?.mtdEnd === end }).then(j => { if (!j) fileMemo.delete(k); return j }, () => { fileMemo.delete(k); return null }))
+  const url = currentSalesCutFiles().last
+  const k = `${url}|${start}|${end}`
+  if (!fileMemo.has(k)) fileMemo.set(k, loadDataFile(url, { accept: j => j?.mtdStart === start && j?.mtdEnd === end }).then(j => { if (!j) fileMemo.delete(k); return j }, () => { fileMemo.delete(k); return null }))
   return fileMemo.get(k)
 }
 const isMoney = k => k !== 'date' && !k.endsWith('_o') && !k.endsWith('_u') && !k.endsWith('_net')

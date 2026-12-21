@@ -77,7 +77,7 @@ Browser check on the dev server (cached API, test person `asha` = Overview + Inv
 
 ### Known gaps (honest)
 
-1. `/sales-data.json` and `/sales-data-lastmonth.json` are CDN files that still contain the ad-spend fields; a file cannot be trimmed per person, so a person with `overview` only can still read them (the app does read them first, then falls back to `/api/bq`). Fully closing this means an ad-free copy of the sales cut (extra ~12 MB file in the hourly job) or sending those people to `/api/bq` (slower, BigQuery cost). **Waiting for OK.** The files are listed in the permission map with a NOTE.
+1. **Closed (approved 21 Dec 2026).** `/sales-data.json` and `/sales-data-lastmonth.json` hold the ad-spend fields and a file cannot be trimmed per person. The hourly job now also writes `sales-data-noads.json` and `sales-data-lastmonth-noads.json` (`scripts/_salesCut.mjs` `salesCutNoAds`, written by `generate-pnl-cache.mjs` and `derive-sales-cut.mjs`; no `ads`, `pnlAdSpendMap`, `pnlRawAdSpend`, flag `adsWithheld`). The app (`src/salesCutFile.js`) loads the ad-free files unless the person is admin or holds `overview:ads`, an Ads page key or a P&L channel key, the same rule as `/api/bq`; the permission map asks those keys for the full files and `overview` / Sales / Ads / P&L for the ad-free ones. Proof: `src/salesCutFile.test.js` (generated shape has none of the ad keys, file rule per role, every role is sent to a file it may read) and a browser check as test person `asha` with Overview + Inventory only (`?as=asha&tabs=overview,inventory` on dev 5280): the sales files requested were `/sales-data-noads.json` and `/sales-data-lastmonth-noads.json`, both with none of the three ad keys and `adsWithheld: true`; admin loaded the full files with the keys present. Until the workflow has produced the new files, those people fall back to `/api/bq` (slower, already trimmed). The files were never public (the login wall answers 401 to anyone logged out, see `PUBLIC_DATA_FILES.md`); the file rule only refuses people with a token but no ad rights when `PERMISSION_ENFORCE=enforce` is on in Vercel: please confirm. `cred` stays in both (it also carries CRED sales).
 2. People who already see the Marketing card today through an Ads page key lose it until `overview:ads` is granted (spec: Ad spend hidden by default). Grant the chip to whoever should keep it.
 3. The profile permission test count went from 62 to 67 (five new keys).
 4. Alerts that read `data.ads` (bell) simply see no ad data for a person without access.
@@ -138,7 +138,7 @@ Method: scanned every table with a change column ("vs prev", "Share change", "Gr
 Waiting for OK list for this part:
 
 1. EBO per-store previous period (119.54 MB dry-run, over the 100 MB limit): SQL is in the table row above (same as `eboStoreMonthly`, previous range, gross only).
-2. Ad-free copy of the sales cut or routing Overview-only people to `/api/bq` (Item 1 gap 1).
+2. ~~Ad-free copy of the sales cut~~ done (Item 1 gap 1), see above.
 3. Drawer for the COGS ledger and Logistics bill ledger search/month controls (Item 7), only if wanted.
 4. Deny rule if Sales / Logistics should be switchable off per person (Item 1).
 Note on the instruction "incl. Amazon SC/VC per-account previous period": the Vendor Central query dry-runs at 33 MB and is additive, so I built it under the "<= 100 MB" rule; it is one self-contained query + one line in each of three files and easy to remove if you wanted it held back. Seller Central needed no new query.

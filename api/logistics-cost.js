@@ -1743,8 +1743,19 @@ async function handlerCore(req, res) {
         // reported 4,156 false positives — valid ElasticRun IDs such as FR4C4FF49E26WY
         // that merely contain "E2". Real corruption count is zero.
         () => query(pool, `
+          -- unpriced_rows / unpriced_cost: invoice lines in months where the pricing run (scripts/price-ledger.mjs) has
+          -- priced nothing yet ("uploaded but not priced yet"). Same idea as the FTL/PTL count (b2bTotals.unpriced_*): per
+          -- month, so couriers that never have a card rate inside a priced month do not count. Read-only.
+          WITH up AS (
+            SELECT COUNT(*)::int AS unpriced_rows, COALESCE(SUM(i.total_cost), 0)::float8 AS unpriced_cost
+              FROM public.logistics_invoices_b2c i
+             WHERE i.total_cost > 0
+               AND i.month_year IN (SELECT month_year FROM public.logistics_invoices_b2c GROUP BY 1 HAVING COUNT(frido_total_cost) = 0)
+          )
           SELECT
             COUNT(*)::int AS total_rows,
+            (SELECT unpriced_rows FROM up) AS unpriced_rows,
+            (SELECT unpriced_cost FROM up) AS unpriced_cost,
             COUNT(*) FILTER (WHERE total_cost <= 0)::int AS zero_cost,
             -- Unmappable now, not merely non-A-E: region names are mapped, so this counts
             -- only values no rule covers (currently zero).

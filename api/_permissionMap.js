@@ -97,7 +97,10 @@ export const ACTION_RULES = {
 // [file matcher (exact path or /regex/), specs, note]
 export const FILE_RULES = [
   [ /^\/pnl-data(-lastmonth)?\.json$/,        [ PNL ], 'Full P&L payload (COGS, margins, costs): P&L only. Others read sales-data*.json' ],
-  [ /^\/sales-data(-lastmonth)?\.json$/,      [ 'overview', SALES, ADS, PNL ], 'Sales cut of the same query (no P&L detail): Overview, Sales, Ads read it before calling /api/bq. NOTE: still holds the ad-spend fields (a CDN file cannot be trimmed per person); /api/bq trims them, see api/_overviewGate.js' ],
+  // The full sales cut holds the ad-spend fields: only people who may read ad data. Everyone else reads the '-noads' copy
+  // (same cut without ads / pnlAdSpendMap / pnlRawAdSpend, written by scripts/generate-pnl-cache.mjs).
+  [ /^\/sales-data(-lastmonth)?-noads\.json$/, [ 'overview', SALES, ADS, PNL ], 'Sales cut without ad-spend fields: Overview, Sales read it before calling /api/bq (src/salesCutFile.js picks it for people without ad rights)' ],
+  [ /^\/sales-data(-lastmonth)?\.json$/,      [ OV_ADS, ADS, PNL ], 'Sales cut of the same query (no P&L detail) WITH the ad-spend fields: needs ad rights (overview:ads, an Ads page or a P&L channel key), the same rule as /api/bq (api/_overviewGate.js). Others read sales-data*-noads.json' ],
   [ '/ads-data.json',                          [ OV_ADS, ADS ], 'Ads cache (Ads page, Overview ad-spend section)' ],
   [ '/ads-be-data.json',                       [ PNL ], 'Ads breakeven results taken from the P&L snapshot (CM1-based): same people as pnl-data*.json' ],
   // The bell reads /api/alerts, which filters these two per person on the server. The raw files hold every channel.

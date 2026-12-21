@@ -6068,12 +6068,15 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         const legs = modeRows.filter(r => r.cost > 0)
         const legCol = m => COST_COLORS[m] || COST_COLORS.Reverse
         const cost = { rows: trendRows, series: [{ key: 'cost', label: 'Freight cost', color: COST_COLORS.b2c }], mode: 'bar', fmtVal: v => fmt(v), caption: 'B2C courier cost, per month' }
+        // Invoice lines uploaded for a month the pricing run has not priced yet (api/logistics-cost.js health.unpriced_*): same note as FTL/PTL.
+        const unpN = Number(agg.health?.unpriced_rows) || 0, unpCost = Number(agg.health?.unpriced_cost) || 0
         return (
           <>
             <CostHeadline
               eyebrow="B2C courier cost"
               value={fmt(agg.cost)}
-              delta={dl ? { pct: dl.pct, up: dl.up, good: dl.good, note: 'vs previous month' } : null}
+              delta={dl && unpN === 0 ? { pct: dl.pct, up: dl.up, good: dl.good, note: 'vs previous month' } : null}
+              note={unpN > 0 ? `${fmtN(unpN)} invoice lines (${fmt(unpCost)}) are uploaded but not priced yet. Figures update after pricing.` : null}
               context={[
                 kpis.costPctValue != null ? `${kpis.costPctValue.toFixed(2)}% of GMV` : null,
                 `${fmtN(kpis.shipments)} invoices`, `${fmtKg(kpis.chargedWt)} billed`, `${fmtN(reverseBurden.n)} return legs`,

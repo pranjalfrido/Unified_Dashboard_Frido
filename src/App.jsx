@@ -180,6 +180,7 @@ import { paceApplies, prevMonthOf } from './overview/desktop/paceData.js'
 import { todayIST } from './overview/desktop/salesTrendData.js'
 import { mtdDefaultRange } from './shell/partialDay.js'
 import { prefetchLastMonth } from './overview/desktop/useLastMonth.js'
+import { salesCutFiles, setSalesCutFiles } from './salesCutFile.js'
 import { loadView, loadViewMeta } from './apiViews.js'
 import { runTileFetch, customerTileFetcher, fileTileFetcher, tileError } from './overview/tileFetch.js'
 import { startPreload } from './preload.js'
@@ -21402,7 +21403,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // Sales and Ads, without the P&L detail). Someone with none of those pages reads neither.
   const salesCacheFiles = hasPnlAccess(allowedTabs)
     ? { cur: '/pnl-data.json', last: '/pnl-data-lastmonth.json', full: true }
-    : { cur: '/sales-data.json', last: '/sales-data-lastmonth.json', full: false }
+    : { ...salesCutFiles({ isAdmin: !!profile?.is_admin, tabs: allowedTabs }), full: false }
+  setSalesCutFiles(salesCutFiles({ isAdmin: !!profile?.is_admin, tabs: allowedTabs }))
   const salesCacheWanted = !allowedTabs || allowedTabs.includes('overview') || hasSalesAccess(allowedTabs) || hasAdsAccess(allowedTabs) || hasPnlAccess(allowedTabs)
   const salesCacheFilesRef = useRef(salesCacheFiles)
   salesCacheFilesRef.current = salesCacheFiles
