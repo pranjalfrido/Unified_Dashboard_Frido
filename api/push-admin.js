@@ -5,11 +5,6 @@ import { getAdminClient, requireActiveAdmin } from './_auth.js'
 import { computePhase1StaticAlerts } from '../src/alerts/phase1Rules.js'
 import { runSend } from './push-cron.js'
 import * as webpush from 'web-push'
-import { readFileSync } from 'fs'
-import { fileURLToPath } from 'url'
-import { join, dirname } from 'path'
-
-const __dirname = dirname(fileURLToPath(import.meta.url))
 
 function setupVapid() {
   const pub = process.env.VAPID_PUBLIC_KEY
@@ -19,24 +14,19 @@ function setupVapid() {
   webpush.setVapidDetails(email, pub, priv)
 }
 
-async function loadJson(rel) {
-  const candidates = [
-    join(__dirname, '..', 'public', rel),
-    join(__dirname, '..', rel),
-    join(process.cwd(), 'public', rel),
-    join(process.cwd(), rel),
-  ]
-  for (const p of candidates) {
-    try { return JSON.parse(readFileSync(p, 'utf-8')) } catch { /* try next */ }
-  }
-  const domain = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
-  if (domain) {
-    try {
-      const r = await fetch(`https://${domain}/${rel}`)
-      if (r.ok) return await r.json()
-    } catch { /* ignore */ }
-  }
-  return null
+// The two alert inputs are read through this deployment's own URL with the cron secret (as api/alerts.js and api/push-cron.js
+// do), never from disk: a readFileSync of join(__dirname, '..', 'public', rel) with a variable file name makes Vercel's file
+// tracer bundle the whole public/ folder (~250 MB of data caches) into this function, and on 21 Dec 2026 api/push-admin reached
+// 255.07 MB, over the 250 MB limit, so every production deploy failed.
+async function loadJson(rel, req) {
+  const host = req?.headers?.['x-forwarded-host'] || req?.headers?.host
+  const secret = process.env.CRON_SECRET
+  if (!host || !secret) return null
+  const proto = req?.headers?.['x-forwarded-proto'] || 'https'
+  try {
+    const r = await fetch(`${proto}://${host}/${rel}`, { headers: { 'x-cron-secret': secret } })
+    return r.ok ? await r.json() : null
+  } catch { return null }
 }
 
 export default async function handler(req, res) {
@@ -149,8 +139,8 @@ export default async function handler(req, res) {
 
   // ── GET preview-alerts — what would go out right now ──────────────────────
   if (action === 'preview-alerts') {
-    const alertsData = await loadJson('alerts-data.json')
-    const invData = await loadJson('inv-data.json')
+    const alertsData = await loadJson('alerts-data.json', req)
+    const invData = await loadJson('inv-data.json', req)
     if (!alertsData || !invData) return res.status(200).json({ alerts: [], error: 'Alert data not available' })
 
     const alerts = computePhase1StaticAlerts(alertsData, invData?.summary)
