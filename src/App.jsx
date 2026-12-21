@@ -92,6 +92,11 @@ import { headlineBullets, courierCallouts } from './logistics/perfV2/perfInsight
 import { PERF_SHORT } from './logistics/perfV2/perfShort.js'
 import { rangeShort } from './logistics/perfV2/perfFmt.js'
 import ColGroupRow from './logistics/perfV2/ColGroupRow.jsx'
+import { CWT_CSS, CwtBox } from './logistics/perfV2/CourierTableStyle.jsx'
+import InfoPopover from './responsive/InfoPopover.jsx'
+import ViewAllModal from './shell/ViewAllModal.jsx'
+import { useViewAll } from './shell/useViewAll.js'
+import { readDomTable } from './shell/exportTable.js'
 import { PERF_CSS } from './logistics/perfV2/perfCss.js'
 import { PC_V2_CSS } from './pnl/pcV2/pcV2Css.js'
 import { PNL_V2_CSS } from './pnl/desktop/PnLFrameV2.jsx'
@@ -521,6 +526,9 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   const [trendMetric, setTrendMetric] = useState('Qty')
   const [courierTatGran, setCourierTatGran] = useState('Daily')
   const [cSort, setCSort] = useState({ col: 'total', dir: 'desc' })
+  const cwtRef = useRef(null)   // the rendered Courier-wise breakdown table (Export + View all read it)
+  const cwtAll = useViewAll()
+  const [cwtSnap, setCwtSnap] = useState(null)   // rows of the breakdown table as shown when View all was pressed
   // Every row-per-entity table in Courier-wise Breakdown (Courier/Facility/Month) must be
   // independently sortable by clicking its headers — Courier view's own sort state (cSort)
   // is scoped to byCourierData only, so Facility/Month each need their own state rather than
@@ -1003,7 +1011,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     }
     return acc
   }, {}))
-  const trendData = trendDeduped.map(d => ({ ...d, rto_pct: d.total ? +((d.rto / d.total) * 100).toFixed(1) : 0, del_pct: d.total ? +((d.delivered / d.total) * 100).toFixed(1) : 0, del_value_pct: d.del_value_pct ?? (d.total_value ? +((d.total_value - (d.rto_value||0)) / d.total_value * 100).toFixed(1) : 0), rto_value_pct: d.rto_value_pct ?? (d.total_value ? +((d.rto_value||0) / d.total_value * 100).toFixed(1) : 0), rto_value: d.rto_value ?? 0 }))
+  const trendData = trendDeduped.map(d => ({ ...d, rto_pct: d.total ? +((d.rto / d.total) * 100).toFixed(1) : (isDesktopNL() ? null : 0), del_pct: d.total ? +((d.delivered / d.total) * 100).toFixed(1) : (isDesktopNL() ? null : 0), del_value_pct: d.del_value_pct ?? (d.total_value ? +((d.total_value - (d.rto_value||0)) / d.total_value * 100).toFixed(1) : 0), rto_value_pct: d.rto_value_pct ?? (d.total_value ? +((d.rto_value||0) / d.total_value * 100).toFixed(1) : 0), rto_value: d.rto_value ?? 0 }))
   const tierFilteredData = cTier ? (() => {
     const src = cPaymentData || data
     if (!src) return null
@@ -1135,6 +1143,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
 
   // New desktop layout (LOGI_DESKTOP_BUILD_PROMPT.md): same data, same filters; only the frame, headline and KPI rows are rebuilt.
   const v2on = !!v2
+  const DP = v2on ? 1 : 2   // new layout: one decimal on % and days in the breakdown tables
   const stands = v2on && data ? headlineBullets(data, prevData?.kpis) : []   // never drop a line; an odd last item spans the row (CSS)
   const courierCall = v2on && data ? courierCallouts(data) : []
   const hs = l => (v2on && PERF_SHORT[l]) || l
@@ -1146,7 +1155,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   ] : null
   return (
     <div className={v2on ? 'xc-root' : undefined} style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
-      {v2on && <style>{PNL_V2_CSS}{PC_V2_CSS}{PERF_CSS}</style>}
+      {v2on && <style>{PNL_V2_CSS}{PC_V2_CSS}{PERF_CSS}{CWT_CSS}</style>}
       {v2on && <PerfStripV2 dir={lFilters.shipmentType === 'reverse' ? 'reverse' : lFilters.shipmentType === 'forward' ? 'forward' : ''} onDir={d => setLFilters(f => ({ ...f, shipmentType: d }))} filterContent={filterSidebarContent} activeCount={lActiveCount} chips={lChips} onClear={lClearAll} exportItems={exportItems} />}
       <LoadingOverlay loading={v2on ? loading && !!data : loading} label="Loading logistics" />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
@@ -1415,8 +1424,8 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
 <div style={{ display: secCollapsed['courier'] ? 'none' : 'grid', gridTemplateColumns: '1fr', gap: 14, minWidth: 0 }}>
           <div className="card-hoverable" style={{ ...cardStyle, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <div style={chartTitle}>Courier-wise Breakdown</div>
-            <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+            <div style={{ ...chartTitle, ...(v2on ? { display: 'flex', alignItems: 'center', gap: 6, marginBottom: 0 } : null) }}>Courier-wise Breakdown{v2on && <InfoPopover label="About the courier-wise breakdown" text="One row per courier, tier, zone, facility or month (pick above), with the same columns everywhere: volume, outcome % and average days. Numbers use one decimal. The only colour is red on an RTO % that is above the table's Total row. Tier I-III and COD / Prepaid narrow the table to that group; Zone, Facility and Month are off while a courier or category filter is on. View all opens every row; Export saves what is shown." />}</div>
+            <div className={v2on ? 'xg-pvh' : undefined} style={v2on ? undefined : { display: 'flex', gap: 4, alignItems: 'center' }}>
               {(() => {
                 const hasActiveFilter = (lFilters.couriers?.length > 0) || (lFilters.category?.length > 0) || (lFilters.subCategory?.length > 0)
                 const unfilteredViews = ['Zone','Facility','Month']
@@ -1429,7 +1438,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                   const cantDeselect = isActive && cSelected.size === 1
                   return (
                     <div key={v} style={{ display: 'flex', alignItems: 'center' }}>
-                      {i > 0 && <div style={{ width: 1, height: 14, background: C.border2, margin: '0 4px' }} />}
+                      {i > 0 && !v2on && <div style={{ width: 1, height: 14, background: C.border2, margin: '0 4px' }} />}
                       <button
                         onClick={() => {
                           if (isDisabled || cantDeselect) return
@@ -1452,7 +1461,8 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                           setCExpanded({}); setZExpanded({}); setFExpanded({})
                         }}
                         title={isDisabled ? 'Clear courier/category filters to use this view' : undefined}
-                        style={{
+                        className={v2on ? `fpill${isActive ? ' on' : ''}` : undefined} aria-pressed={v2on ? isActive : undefined} aria-disabled={v2on && isDisabled ? true : undefined}
+                        style={v2on ? (isDisabled ? { opacity: 0.45, cursor: 'not-allowed' } : undefined) : {
                           fontSize: 11, fontWeight: isActive ? 700 : 500, padding: '3px 9px', borderRadius: 6,
                           border: 'none', outline: 'none',
                           background: isPrimary ? C.acs : isDrill ? C.ach : 'transparent',
@@ -1469,10 +1479,11 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                   const isActive = cPayment === p
                   return (
                     <div key={p} style={{ display: 'flex', alignItems: 'center' }}>
-                      {i > 0 && <div style={{ width: 1, height: 14, background: C.border2, margin: '0 4px' }} />}
+                      {i > 0 && !v2on && <div style={{ width: 1, height: 14, background: C.border2, margin: '0 4px' }} />}
                       <button
                         onClick={() => setCPayment(isActive ? null : p)}
-                        style={{
+                        className={v2on ? `fpill${isActive ? ' on' : ''}` : undefined} aria-pressed={v2on ? isActive : undefined}
+                        style={v2on ? undefined : {
                           fontSize: 11, fontWeight: isActive ? 700 : 500, padding: '3px 9px', borderRadius: 6,
                           border: 'none', outline: 'none',
                           background: isActive ? C.acs : 'transparent',
@@ -1488,10 +1499,11 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                   const isActive = cTier === tierMap[t]
                   return (
                     <div key={t} style={{ display: 'flex', alignItems: 'center' }}>
-                      {i > 0 && <div style={{ width: 1, height: 14, background: C.border2, margin: '0 4px' }} />}
+                      {i > 0 && !v2on && <div style={{ width: 1, height: 14, background: C.border2, margin: '0 4px' }} />}
                       <button
                         onClick={() => setCTier(isActive ? null : tierMap[t])}
-                        style={{
+                        className={v2on ? `fpill${isActive ? ' on' : ''}` : undefined} aria-pressed={v2on ? isActive : undefined}
+                        style={v2on ? undefined : {
                           fontSize: 11, fontWeight: isActive ? 700 : 500, padding: '3px 9px', borderRadius: 6,
                           border: 'none', outline: 'none',
                           background: isActive ? C.acs : 'transparent',
@@ -1502,7 +1514,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                     </div>
                   )
                 })
-                return [...tierToggles, <div key="sep-tier" style={{ width: 16 }} />, ...payToggles, <div key="sep" style={{ width: 20 }} />, ...viewToggles]
+                return [...tierToggles, <div key="sep-tier" className={v2on ? 'xg-pvs' : undefined} style={v2on ? undefined : { width: 16 }} />, ...payToggles, <div key="sep" className={v2on ? 'xg-pvs' : undefined} style={v2on ? undefined : { width: 20 }} />, ...viewToggles, ...(v2on ? [<div key="sep-x" className="xg-pvs" />, <button key="va" type="button" className="fpill" onClick={() => { setCwtSnap(readDomTable(cwtRef.current?.querySelector('table'))); cwtAll.show() }}>View all</button>, <ExportButton key="ex" tableRef={cwtRef} fileName={() => exportFileName('logistics_courier_breakdown', [cView, filters.start, filters.end])} sheet="Courier breakdown" />] : [])]
               })()}
             </div>
           </div>
@@ -1511,7 +1523,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
               ~53px, so 450 clipped it and the table always showed a scrollbar despite
               having few rows. The cap stays so a long Month view still scrolls rather
               than running off the page; overflowY:auto hides the bar when it fits. */}
-          <div style={{ overflowX: 'auto', overflowY: 'auto', paddingRight: 10, maxHeight: 720 }}>
+          <CwtBox ref={cwtRef} on={v2on} style={{ overflowX: 'auto', overflowY: 'auto', paddingRight: 10, maxHeight: 720 }}>
             {(() => {
               const totalAll = byCourierData.reduce((s, r) => s + (r.total || 0), 0) || 1
               const COLS = [
@@ -1549,7 +1561,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                 if (typeof av === 'string') return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av)
                 return sortDir === 'asc' ? av - bv : bv - av
               }) : enriched
-              const d = (v) => v != null ? (+v).toFixed(2) + 'd' : '—'
+              const d = (v) => v != null ? (+v).toFixed(DP) + 'd' : '—'
               // ── Month view ──────────────────────────────────
               const byMonthAll = (data?.byMonthAll || [])
               const monthTotalAll = byMonthAll.reduce((s,r) => s + (r.total||0), 0) || 1
@@ -1678,14 +1690,14 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                             {cDrill && <span onClick={() => setZExpanded(e => ({ ...e, [r.zone_group]: !e[r.zone_group] }))} style={{ fontSize:9, color:C.t3, display:'inline-block', transform:zExpanded[r.zone_group]?'rotate(90deg)':'rotate(0deg)', transition:'transform .15s', cursor:'pointer', flexShrink:0 }}>▶</span>}
                             Zone {r.zone_group}
                           </td>
-                          <td style={td9z}>{r._volPct.toFixed(2)}%</td>
+                          <td style={td9z}>{r._volPct.toFixed(DP)}%</td>
                           <td style={{ ...td9z, color:C.t1, fontWeight:600 }}>{n(r.total)}</td>
-                          <td style={td9z}>{r._delPct.toFixed(2)}%</td>
-                          <td style={td9z}>{r._rtoPct.toFixed(2)}%</td>
-                          <td style={td9z}>{r._cancPct.toFixed(2)}%</td>
-                          <td style={td9z}>{r._fasrPct!=null?r._fasrPct.toFixed(2)+'%':'—'}</td>
-                          <td style={td9z}>{r._rasrPct!=null?r._rasrPct.toFixed(2)+'%':'—'}</td>
-                          <td style={td9z}>{r._eddBreachPct!=null?r._eddBreachPct.toFixed(2)+'%':'—'}</td>
+                          <td style={td9z}>{r._delPct.toFixed(DP)}%</td>
+                          <td style={td9z}>{r._rtoPct.toFixed(DP)}%</td>
+                          <td style={td9z}>{r._cancPct.toFixed(DP)}%</td>
+                          <td style={td9z}>{r._fasrPct!=null?r._fasrPct.toFixed(DP)+'%':'—'}</td>
+                          <td style={td9z}>{r._rasrPct!=null?r._rasrPct.toFixed(DP)+'%':'—'}</td>
+                          <td style={td9z}>{r._eddBreachPct!=null?r._eddBreachPct.toFixed(DP)+'%':'—'}</td>
                           <td style={td9z}>{d(r.avg_processing_days)}</td>
                           <td style={td9z}>{d(r.avg_pickup_days)}</td>
                           <td style={td9z}>{d(r.avg_intransit_days)}</td>
@@ -1711,13 +1723,13 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                                 onMouseEnter={e => { e.currentTarget.style.background='#FDF8ED' }}
                                 onMouseLeave={e => { e.currentTarget.style.background='#FAFAF8' }}>
                                 <td style={{ padding:'4px 7px 4px 32px', color:C.t2, fontSize:11, whiteSpace:'nowrap' }}>{drillKey}</td>
-                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zvp.toFixed(2)}%</td>
+                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zvp.toFixed(DP)}%</td>
                                 <td style={{ ...td9z, padding:'4px 7px', fontSize:11, color:C.t1, fontWeight:600 }}>{n(z.total)}</td>
-                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zd.toFixed(2)}%</td>
-                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zr.toFixed(2)}%</td>
-                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zc.toFixed(2)}%</td>
-                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zf!=null?_zf.toFixed(2)+'%':'—'}</td>
-                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zra!=null?_zra.toFixed(2)+'%':'—'}</td>
+                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zd.toFixed(DP)}%</td>
+                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zr.toFixed(DP)}%</td>
+                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zc.toFixed(DP)}%</td>
+                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zf!=null?_zf.toFixed(DP)+'%':'—'}</td>
+                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zra!=null?_zra.toFixed(DP)+'%':'—'}</td>
                                 <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{(z.on_time||z.sla_breach)?((z.sla_breach||0)/((z.on_time||0)+(z.sla_breach||0))*100).toFixed(2)+'%':'—'}</td>
                                 <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{d(z.avg_processing_days)}</td>
                                 <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{d(z.avg_pickup_days)}</td>
@@ -1734,14 +1746,14 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                     <tfoot>
                       <tr style={{ borderTop:`2px solid ${C.border}`, background:C.acl, fontWeight:700 }}>
                         <td style={{ padding:'9px 10px', color:C.t1, fontWeight:700 }}>Total</td>
-                        <td style={{ ...td9z, fontWeight:700 }}>100.00%</td>
+                        <td style={{ ...td9z, fontWeight:700 }}>{(100).toFixed(DP)}%</td>
                         <td style={{ ...td9z, color:C.t1, fontWeight:700 }}>{n(zoneTotalAll)}</td>
-                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZD/zoneTotalAll*100).toFixed(2)}%</td>
-                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZR/zoneTotalAll*100).toFixed(2)}%</td>
-                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZC/zoneTotalAll*100).toFixed(2)}%</td>
-                        <td style={{ ...td9z, fontWeight:700 }}>{sumZOfd?(sumZD1/sumZOfd*100).toFixed(2)+'%':'—'}</td>
-                        <td style={{ ...td9z, fontWeight:700 }}>{sumZOfd?(sumZRN/sumZOfd*100).toFixed(2)+'%':'—'}</td>
-                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZOnTime+sumZSlaBreach)?(sumZSlaBreach/(sumZOnTime+sumZSlaBreach)*100).toFixed(2)+'%':'—'}</td>
+                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZD/zoneTotalAll*100).toFixed(DP)}%</td>
+                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZR/zoneTotalAll*100).toFixed(DP)}%</td>
+                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZC/zoneTotalAll*100).toFixed(DP)}%</td>
+                        <td style={{ ...td9z, fontWeight:700 }}>{sumZOfd?(sumZD1/sumZOfd*100).toFixed(DP)+'%':'—'}</td>
+                        <td style={{ ...td9z, fontWeight:700 }}>{sumZOfd?(sumZRN/sumZOfd*100).toFixed(DP)+'%':'—'}</td>
+                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZOnTime+sumZSlaBreach)?(sumZSlaBreach/(sumZOnTime+sumZSlaBreach)*100).toFixed(DP)+'%':'—'}</td>
                         <td style={{ ...td9z, fontWeight:700 }}>{d(wavgZ('avg_processing_days'))}</td>
                         <td style={{ ...td9z, fontWeight:700 }}>{d(wavgZ('avg_pickup_days'))}</td>
                         <td style={{ ...td9z, fontWeight:700 }}>{d(wavgZ('avg_intransit_days'))}</td>
@@ -1822,15 +1834,15 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                               <span style={{ overflow:'hidden', textOverflow:'ellipsis' }}>{r.facility}</span>
                             </span>
                           </td>
-                          <td style={td9}>{r._volPct.toFixed(2)}%</td>
+                          <td style={td9}>{r._volPct.toFixed(DP)}%</td>
                           <td style={{ ...td9, color:C.t1, fontWeight:600 }}>{n(r.total)}</td>
-                          <td style={td9}>{r._delPct.toFixed(2)}%</td>
-                          <td style={td9}>{r._rtoPct.toFixed(2)}%</td>
-                          <td style={td9}>{r._zrtoPct.toFixed(2)}%</td>
-                          <td style={td9}>{r._cancPct.toFixed(2)}%</td>
-                          <td style={td9}>{r._fasrPct!=null?r._fasrPct.toFixed(2)+'%':'—'}</td>
-                          <td style={td9}>{r._rasrPct!=null?r._rasrPct.toFixed(2)+'%':'—'}</td>
-                          <td style={td9}>{r._eddBreachPct!=null?r._eddBreachPct.toFixed(2)+'%':'—'}</td>
+                          <td style={td9}>{r._delPct.toFixed(DP)}%</td>
+                          <td style={td9}>{r._rtoPct.toFixed(DP)}%</td>
+                          <td style={td9}>{r._zrtoPct.toFixed(DP)}%</td>
+                          <td style={td9}>{r._cancPct.toFixed(DP)}%</td>
+                          <td style={td9}>{r._fasrPct!=null?r._fasrPct.toFixed(DP)+'%':'—'}</td>
+                          <td style={td9}>{r._rasrPct!=null?r._rasrPct.toFixed(DP)+'%':'—'}</td>
+                          <td style={td9}>{r._eddBreachPct!=null?r._eddBreachPct.toFixed(DP)+'%':'—'}</td>
                           <td style={td9}>{d(r.avg_processing_days)}</td>
                           <td style={td9}>{d(r.avg_pickup_days)}</td>
                           <td style={td9}>{d(r.avg_intransit_days)}</td>
@@ -1858,14 +1870,14 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                                 onMouseEnter={e => { e.currentTarget.style.background='#FDF8ED' }}
                                 onMouseLeave={e => { e.currentTarget.style.background='#FAFAF8' }}>
                                 <td style={{ padding:'4px 7px 4px 32px', color:C.t2, fontSize:11, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', maxWidth:0 }}>{drillKey}</td>
-                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fvp.toFixed(2)}%</td>
+                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fvp.toFixed(DP)}%</td>
                                 <td style={{ ...td9, padding:'4px 7px', fontSize:11, color:C.t1, fontWeight:600 }}>{n(f.total)}</td>
-                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fd.toFixed(2)}%</td>
-                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fr.toFixed(2)}%</td>
-                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fzr.toFixed(2)}%</td>
-                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fc.toFixed(2)}%</td>
-                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_ff!=null?_ff.toFixed(2)+'%':'—'}</td>
-                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fra!=null?_fra.toFixed(2)+'%':'—'}</td>
+                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fd.toFixed(DP)}%</td>
+                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fr.toFixed(DP)}%</td>
+                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fzr.toFixed(DP)}%</td>
+                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fc.toFixed(DP)}%</td>
+                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_ff!=null?_ff.toFixed(DP)+'%':'—'}</td>
+                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fra!=null?_fra.toFixed(DP)+'%':'—'}</td>
                                 <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{'—'}</td>
                                 <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{d(f.avg_processing_days)}</td>
                                 <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{d(f.avg_pickup_days)}</td>
@@ -1883,15 +1895,15 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                     <tfoot>
                       <tr style={{ borderTop:`2px solid ${C.border}`, background:C.acl, fontWeight:700 }}>
                         <td style={{ padding:'9px 10px', color:C.t1, fontWeight:700, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', maxWidth:0 }}>Total</td>
-                        <td style={{ ...td9 }}>100.00%</td>
+                        <td style={{ ...td9 }}>{(100).toFixed(DP)}%</td>
                         <td style={{ ...td9, color:C.t1, fontWeight:700 }}>{n(facTotalAll)}</td>
-                        <td style={{ ...td9, fontWeight:700 }}>{(sumD/facTotalAll*100).toFixed(2)}%</td>
-                        <td style={{ ...td9, fontWeight:700 }}>{(sumR/facTotalAll*100).toFixed(2)}%</td>
-                        <td style={td9}>{(sumZ/facTotalAll*100).toFixed(2)}%</td>
-                        <td style={td9}>{(sumC/facTotalAll*100).toFixed(2)}%</td>
-                        <td style={{ ...td9, fontWeight:700 }}>{sumOfd?(sumD1/sumOfd*100).toFixed(2)+'%':'—'}</td>
-                        <td style={{ ...td9, fontWeight:700 }}>{sumOfd?(sumRN/sumOfd*100).toFixed(2)+'%':'—'}</td>
-                        <td style={td9}>{(sumFacOnTime+sumFacSlaBreach)?(sumFacSlaBreach/(sumFacOnTime+sumFacSlaBreach)*100).toFixed(2)+'%':'—'}</td>
+                        <td style={{ ...td9, fontWeight:700 }}>{(sumD/facTotalAll*100).toFixed(DP)}%</td>
+                        <td style={{ ...td9, fontWeight:700 }}>{(sumR/facTotalAll*100).toFixed(DP)}%</td>
+                        <td style={td9}>{(sumZ/facTotalAll*100).toFixed(DP)}%</td>
+                        <td style={td9}>{(sumC/facTotalAll*100).toFixed(DP)}%</td>
+                        <td style={{ ...td9, fontWeight:700 }}>{sumOfd?(sumD1/sumOfd*100).toFixed(DP)+'%':'—'}</td>
+                        <td style={{ ...td9, fontWeight:700 }}>{sumOfd?(sumRN/sumOfd*100).toFixed(DP)+'%':'—'}</td>
+                        <td style={td9}>{(sumFacOnTime+sumFacSlaBreach)?(sumFacSlaBreach/(sumFacOnTime+sumFacSlaBreach)*100).toFixed(DP)+'%':'—'}</td>
                         <td style={td9}>{d(wavg('avg_processing_days'))}</td>
                         <td style={td9}>{d(wavg('avg_pickup_days'))}</td>
                         <td style={td9}>{d(wavg('avg_intransit_days'))}</td>
@@ -1938,26 +1950,26 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                           onMouseEnter={e => { e.currentTarget.style.background='#FDF8ED' }}
                           onMouseLeave={e => { e.currentTarget.style.background='' }}>
                           <td style={{ padding:'9px 10px', color:C.t1, fontWeight:600, whiteSpace:'nowrap' }}>{ {'Tier 1':'Tier I','Tier 2':'Tier II','Tier 3':'Tier III'}[r.tier] || r.tier }</td>
-                          <td style={tdT}>{r._volPct.toFixed(2)}%</td>
+                          <td style={tdT}>{r._volPct.toFixed(DP)}%</td>
                           <td style={{ ...tdT, color:C.t1, fontWeight:600 }}>{n(r.total)}</td>
-                          <td style={tdT}>{r._delPct.toFixed(2)}%</td>
-                          <td style={tdT}>{r._rtoPct.toFixed(2)}%</td>
-                          <td style={tdT}>{r._cancPct.toFixed(2)}%</td>
-                          <td style={tdT}>{r.avg_intransit_days!=null?r.avg_intransit_days.toFixed(2)+'d':'—'}</td>
-                          <td style={tdT}>{r.avg_fulfilment_days!=null?r.avg_fulfilment_days.toFixed(2)+'d':'—'}</td>
+                          <td style={tdT}>{r._delPct.toFixed(DP)}%</td>
+                          <td style={tdT}>{r._rtoPct.toFixed(DP)}%</td>
+                          <td style={tdT}>{r._cancPct.toFixed(DP)}%</td>
+                          <td style={tdT}>{r.avg_intransit_days!=null?r.avg_intransit_days.toFixed(DP)+'d':'—'}</td>
+                          <td style={tdT}>{r.avg_fulfilment_days!=null?r.avg_fulfilment_days.toFixed(DP)+'d':'—'}</td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
                       <tr style={{ borderTop:`2px solid ${C.border}`, background:C.acl, fontWeight:700 }}>
                         <td style={{ padding:'9px 10px', color:C.t1, fontWeight:700 }}>Total</td>
-                        <td style={{ ...tdT, fontWeight:700 }}>100.00%</td>
+                        <td style={{ ...tdT, fontWeight:700 }}>{(100).toFixed(DP)}%</td>
                         <td style={{ ...tdT, color:C.t1, fontWeight:700 }}>{n(tierTotalAll)}</td>
-                        <td style={{ ...tdT, fontWeight:700 }}>{(sumTD/tierTotalAll*100).toFixed(2)}%</td>
-                        <td style={{ ...tdT, fontWeight:700 }}>{(sumTR/tierTotalAll*100).toFixed(2)}%</td>
-                        <td style={{ ...tdT, fontWeight:700 }}>{(sumTC/tierTotalAll*100).toFixed(2)}%</td>
-                        <td style={tdT}>{wavgT('avg_intransit_days')!=null?wavgT('avg_intransit_days').toFixed(2)+'d':'—'}</td>
-                        <td style={tdT}>{wavgT('avg_fulfilment_days')!=null?wavgT('avg_fulfilment_days').toFixed(2)+'d':'—'}</td>
+                        <td style={{ ...tdT, fontWeight:700 }}>{(sumTD/tierTotalAll*100).toFixed(DP)}%</td>
+                        <td style={{ ...tdT, fontWeight:700 }}>{(sumTR/tierTotalAll*100).toFixed(DP)}%</td>
+                        <td style={{ ...tdT, fontWeight:700 }}>{(sumTC/tierTotalAll*100).toFixed(DP)}%</td>
+                        <td style={tdT}>{wavgT('avg_intransit_days')!=null?wavgT('avg_intransit_days').toFixed(DP)+'d':'—'}</td>
+                        <td style={tdT}>{wavgT('avg_fulfilment_days')!=null?wavgT('avg_fulfilment_days').toFixed(DP)+'d':'—'}</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -2014,15 +2026,15 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                             onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 1px 0 0 ${C.acm}55, inset 0 -1px 0 0 ${C.acm}55, 0 0 8px 0 ${C.acc}33` }}
                             onMouseLeave={e => { e.currentTarget.style.background = ri % 2 === 1 ? C.hov : 'transparent'; e.currentTarget.style.boxShadow = 'none' }}>
                             <td style={{ padding:'9px 10px', color:C.t1, fontWeight:600, whiteSpace:'nowrap' }}>{r.month_label}</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{r._volPct.toFixed(2)}%</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{r._volPct.toFixed(DP)}%</td>
                             <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontWeight:600 }}>{n(r.total)}</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:delColor, fontSize:11 }}>{r._delPct.toFixed(2)}%</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:rtoColor, fontSize:11 }}>{r._rtoPct.toFixed(2)}%</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{r._zrtoPct.toFixed(2)}%</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{r._cancPct.toFixed(2)}%</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:C.t1, fontSize:11 }}>{r._fasrPct!=null?r._fasrPct.toFixed(2)+'%':'—'}</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:C.t1, fontSize:11 }}>{r._rasrPct!=null?r._rasrPct.toFixed(2)+'%':'—'}</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontSize:11 }}>{r._eddBreachPct!=null?r._eddBreachPct.toFixed(2)+'%':'—'}</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:delColor, fontSize:11 }}>{r._delPct.toFixed(DP)}%</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:rtoColor, fontSize:11 }}>{r._rtoPct.toFixed(DP)}%</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{r._zrtoPct.toFixed(DP)}%</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{r._cancPct.toFixed(DP)}%</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:C.t1, fontSize:11 }}>{r._fasrPct!=null?r._fasrPct.toFixed(DP)+'%':'—'}</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:C.t1, fontSize:11 }}>{r._rasrPct!=null?r._rasrPct.toFixed(DP)+'%':'—'}</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontSize:11 }}>{r._eddBreachPct!=null?r._eddBreachPct.toFixed(DP)+'%':'—'}</td>
                             <td style={{ padding:'9px 10px', textAlign:'center', color:tatColor(r.avg_processing_days,2,1), fontSize:11 }}>{d(r.avg_processing_days)}</td>
                             <td style={{ padding:'9px 10px', textAlign:'center', color:tatColor(r.avg_pickup_days,1,0.5), fontSize:11 }}>{d(r.avg_pickup_days)}</td>
                             <td style={{ padding:'9px 10px', textAlign:'center', color:tatColor(r.avg_intransit_days,4,2), fontSize:11 }}>{d(r.avg_intransit_days)}</td>
@@ -2036,21 +2048,21 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                     <tfoot>
                       <tr style={{ borderTop:`2px solid ${C.border}`, background:C.acl, fontWeight:700 }}>
                         <td style={{ padding:'9px 10px', color:C.t1, fontWeight:700 }}>Total</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>100.00%</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{(100).toFixed(DP)}%</td>
                         <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontWeight:700 }}>{n(tot)}</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.green.tx, fontWeight:700, fontSize:11 }}>{(sumD/tot*100).toFixed(2)}%</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.red.tx, fontWeight:700, fontSize:11 }}>{(sumR/tot*100).toFixed(2)}%</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{(sumZ/tot*100).toFixed(2)}%</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{(sumC/tot*100).toFixed(2)}%</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontWeight:700, fontSize:11 }}>{sumOfd?(sumD1/sumOfd*100).toFixed(2)+'%':'—'}</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontWeight:700, fontSize:11 }}>{sumOfd?(sumRN/sumOfd*100).toFixed(2)+'%':'—'}</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{(sumMOnTime+sumMSlaBreach)?(sumMSlaBreach/(sumMOnTime+sumMSlaBreach)*100).toFixed(2)+'%':'—'}</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_processing_days').toFixed(2)}d</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_pickup_days').toFixed(2)}d</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_intransit_days').toFixed(2)}d</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_fulfilment_days').toFixed(2)}d</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_rto_tat_days').toFixed(2)}d</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_s2a_days').toFixed(2)}d</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.green.tx, fontWeight:700, fontSize:11 }}>{(sumD/tot*100).toFixed(DP)}%</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.red.tx, fontWeight:700, fontSize:11 }}>{(sumR/tot*100).toFixed(DP)}%</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{(sumZ/tot*100).toFixed(DP)}%</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{(sumC/tot*100).toFixed(DP)}%</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontWeight:700, fontSize:11 }}>{sumOfd?(sumD1/sumOfd*100).toFixed(DP)+'%':'—'}</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontWeight:700, fontSize:11 }}>{sumOfd?(sumRN/sumOfd*100).toFixed(DP)+'%':'—'}</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{(sumMOnTime+sumMSlaBreach)?(sumMSlaBreach/(sumMOnTime+sumMSlaBreach)*100).toFixed(DP)+'%':'—'}</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_processing_days').toFixed(DP)}d</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_pickup_days').toFixed(DP)}d</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_intransit_days').toFixed(DP)}d</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_fulfilment_days').toFixed(DP)}d</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_rto_tat_days').toFixed(DP)}d</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_s2a_days').toFixed(DP)}d</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -2097,14 +2109,14 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                               <span style={{ color: C.t1, fontWeight: 600, fontSize: 11 }}>{r.courier_group}</span>
                             </div>
                           </td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._volPct.toFixed(2)}%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._volPct.toFixed(DP)}%</td>
                           <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1 }}>{n(r.total)}</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._delPct.toFixed(2)}%</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: rtoColor, fontSize: 11 }}>{r._rtoPct.toFixed(2)}%</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._cancPct.toFixed(2)}%</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._fasrPct != null ? r._fasrPct.toFixed(2) + '%' : '—'}</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._rasrPct != null ? r._rasrPct.toFixed(2) + '%' : '—'}</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._eddBreachPct != null ? r._eddBreachPct.toFixed(2) + '%' : '—'}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._delPct.toFixed(DP)}%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: rtoColor, fontSize: 11 }}>{r._rtoPct.toFixed(DP)}%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._cancPct.toFixed(DP)}%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._fasrPct != null ? r._fasrPct.toFixed(DP) + '%' : '—'}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._rasrPct != null ? r._rasrPct.toFixed(DP) + '%' : '—'}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._eddBreachPct != null ? r._eddBreachPct.toFixed(DP) + '%' : '—'}</td>
                           <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{d(r.avg_processing_days)}</td>
                           <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{d(r.avg_pickup_days)}</td>
                           <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{d(r.avg_intransit_days)}</td>
@@ -2134,13 +2146,13 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                                 onMouseEnter={e => { e.currentTarget.style.background='#FDF8ED'; e.currentTarget.style.boxShadow=`inset 0 1px 0 0 ${C.acm}55, inset 0 -1px 0 0 ${C.acm}55, 0 0 8px 0 ${C.acc}33`; e.currentTarget.querySelectorAll('td[data-sticky]').forEach(td => { td.style.background='#FDF8ED' }) }}
                                 onMouseLeave={e => { e.currentTarget.style.background='#FAFAF8'; e.currentTarget.style.boxShadow='none'; e.currentTarget.querySelectorAll('td[data-sticky]').forEach(td => { td.style.background='#FAFAF8' }) }}>
                                 <td data-sticky style={{ padding:'4px 7px 4px 46px', color:C.t2, fontSize:11, whiteSpace:'nowrap', position:'sticky', left:0, background:'#FAFAF8', zIndex:1 }}>{drillLabel}</td>
-                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_vp.toFixed(2)}%</td>
+                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_vp.toFixed(DP)}%</td>
                                 <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{n(z.total)}</td>
-                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_dp.toFixed(2)}%</td>
-                                <td style={{ padding:'4px 7px', textAlign:'center', color:_rc, fontSize:11 }}>{_rp.toFixed(2)}%</td>
-                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_cp.toFixed(2)}%</td>
-                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_fp!=null?_fp.toFixed(2)+'%':'—'}</td>
-                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_rap!=null?_rap.toFixed(2)+'%':'—'}</td>
+                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_dp.toFixed(DP)}%</td>
+                                <td style={{ padding:'4px 7px', textAlign:'center', color:_rc, fontSize:11 }}>{_rp.toFixed(DP)}%</td>
+                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_cp.toFixed(DP)}%</td>
+                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_fp!=null?_fp.toFixed(DP)+'%':'—'}</td>
+                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_rap!=null?_rap.toFixed(DP)+'%':'—'}</td>
                                 <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{'—'}</td>
                                 <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{d(z.avg_processing_days)}</td>
                                 <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{d(z.avg_pickup_days)}</td>
@@ -2168,22 +2180,23 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                       const sumSlaBreach = enriched.reduce((s,r) => s + (r.sla_breach||0), 0)
                       const sumOnTime = enriched.reduce((s,r) => s + (r.on_time||0), 0)
                       const wavg = (key) => { const w = enriched.reduce((s,r) => s + (r[key]!=null ? r[key]*r.total : 0),0); return w/tot }
+                      const wv = k => (enriched.some(r => r[k] != null) ? wavg(k).toFixed(DP) + 'd' : '—')   // no row has the figure (e.g. Reverse has no order-to-AWB): a dash, not 0.0d
                       return (
                         <tr style={{ borderTop: `2px solid ${C.border}`, background: C.acl, fontWeight: 700 }}>
                           <td style={{ padding: '7px 10px', color: C.t1, fontWeight: 700, position: 'sticky', left: 0, background: C.acl, zIndex: 1 }}>Total</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>100.00%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(100).toFixed(DP)}%</td>
                           <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1 }}>{n(tot)}</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumD/tot*100).toFixed(2)}%</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumR/tot*100).toFixed(2)}%</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumC/tot*100).toFixed(2)}%</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{sumOfd ? (sumD1/sumOfd*100).toFixed(2)+'%' : '—'}</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{sumOfd ? (sumRN/sumOfd*100).toFixed(2)+'%' : '—'}</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumOnTime+sumSlaBreach) ? (sumSlaBreach/(sumOnTime+sumSlaBreach)*100).toFixed(2)+'%' : '—'}</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wavg('avg_processing_days').toFixed(2)}d</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wavg('avg_pickup_days').toFixed(2)}d</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wavg('avg_intransit_days').toFixed(2)}d</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wavg('avg_fulfilment_days').toFixed(2)}d</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wavg('avg_rto_tat_days').toFixed(2)}d</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumD/tot*100).toFixed(DP)}%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumR/tot*100).toFixed(DP)}%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumC/tot*100).toFixed(DP)}%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{sumOfd ? (sumD1/sumOfd*100).toFixed(DP)+'%' : '—'}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{sumOfd ? (sumRN/sumOfd*100).toFixed(DP)+'%' : '—'}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumOnTime+sumSlaBreach) ? (sumSlaBreach/(sumOnTime+sumSlaBreach)*100).toFixed(DP)+'%' : '—'}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wv('avg_processing_days')}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wv('avg_pickup_days')}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wv('avg_intransit_days')}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wv('avg_fulfilment_days')}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wv('avg_rto_tat_days')}</td>
                         </tr>
                       )
                     })()}
@@ -2191,7 +2204,8 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                 </table>
               )
             })()}
-          </div>
+          </CwtBox>
+          {v2on && cwtAll.open && cwtSnap && (() => { const t = cwtSnap; const pv = x => { const m = /^\s*(-?[\d,]*\.?\d+)\s*(%|d)?\s*$/.exec(String(x)); return m ? parseFloat(m[1].replace(/,/g, '')) : String(x) }; return <ViewAllModal title="Courier-wise breakdown" sub={`${cView.charAt(0).toUpperCase() + cView.slice(1)} view · RTO % above the Total row is red`} noun="rows" rows={t.rows.filter(r => r[0] !== 'Total').map((r, i) => ({ i, r }))} note={(() => { const tr = t.rows.find(r => r[0] === 'Total'); return tr ? `Total: ${tr.slice(1).filter(x => x !== '').join(' · ')}` : undefined })()} columns={t.headers.map((h, ci) => ({ key: `c${ci}`, label: h, num: ci > 0, value: o => (ci === 0 ? o.r[0] : pv(o.r[ci])), render: o => o.r[ci], text: o => o.r[ci] }))} fileName="courier_wise_breakdown" onClose={cwtAll.close} /> })()}
         </div>
         </div>
 
@@ -6723,6 +6737,7 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
           <StatTile span={1} compact={phonePortrait} label="Total Customers" value={overviewCustData ? fmtN(custTotalCustomers) : '—'} sub={overviewCustData ? `${fmtN(custNewCustomers)} new this period` : ''} />
           </>}
 
+          {sec.inventory && <>
           {/* Stockout-Risk SKUs previously carried a lone red/green accent bar that no sibling tile
               in this grid had — it read as visually isolated rather than as one consistent deck.
               Colour now lives only in the number itself (same treatment as every other tile here),
@@ -6735,7 +6750,6 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
           <StatTile span={1} compact={phonePortrait} label="Total Inventory" value={invSnapshotData ? `${fmtN(invSummary.totalInvt || 0)} units` : '—'} sub={invSnapshotData ? `Across ${fmtN(invSummary.skuCount || 0)} SKUs` : ''} />
           {/* Sub-label derives a Critical/Low/Sufficient/Excess band from THIS tile's own 57d-style
               DOI figure (thresholds match api/_inventory_shared.js DOI_BANDS: <=2/<=15/<=45/>45).
-          {sec.inventory && <>
               Previously showed invSummary.stockStatus, the single most-common per-SKU status across
               thousands of SKUs (a mode, not derived from the aggregate DOI at all) — e.g. it could
               read "Out of Stock" underneath a healthy 57d aggregate, which is contradictory, not
@@ -6750,6 +6764,7 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
           <StatTile span={1} compact={phonePortrait} label="DOI — Top 20 SKUs" value={top30SkuDoi ? `${top30SkuDoi.doi}d` : '—'}
             color={top30SkuDoi ? (top30SkuDoi.doi <= 2 ? C.red.tx : top30SkuDoi.doi <= 15 ? C.amber.tx : C.green.tx) : C.t1}
             sub={top30SkuDoi ? `Weighted by units, ${top30SkuDoi.matched} of 20 matched` : (invSnapshotData ? 'No match' : 'Loading...')} />
+          </>}
         </div>
         </>}
       </div>
@@ -6762,7 +6777,6 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
 const TABS = [
   { id: 'all', label: 'Overall' },
   { id: 'shopify', label: 'D2C', ch: 'Shopify', logo: '/logo-shopify.png' },
-          </>}
   { id: 'ebo', label: 'EBO', ch: 'EBO', logo: '/ebo.png' },
   { id: 'amazon', label: 'Amazon', ch: 'Amazon', logo: '/logo-amazon.png' },
   { id: 'flipkart', label: 'Flipkart', ch: 'Flipkart', logo: '/logo-flipkart.png' },
@@ -21215,6 +21229,10 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // P&L: Channel-wise P&L needs a channel key; Product Cost needs admin or a pnl:product-cost:<source> key (only those
   // sources show). Someone with Product Cost only always lands on Product Cost.
   const pcSources = productCostSources({ isAdmin: !!profile?.is_admin, tabs: allowedTabs })
+  // Overview sections this person may see (defaults in api/_overviewSections.js). Sections that are off are neither fetched nor drawn.
+  const ovSections = overviewSectionsFor({ isAdmin: !!profile?.is_admin, tabs: allowedTabs })
+  const ovSectionsRef = useRef(ovSections)
+  useEffect(() => { ovSectionsRef.current = ovSections }, [ovSections.sales, ovSections.ads, ovSections.customers, ovSections.inventory, ovSections.logistics]) // eslint-disable-line react-hooks/exhaustive-deps -- ovSections is rebuilt each render; its five flags are the real inputs
   const canProductCost = pcSources.length > 0
   const canPnlChannel = hasPnlAccess(allowedTabs)
   const defaultPnlTab = !canPnlChannel && canProductCost ? 'product-cost' : (() => {
@@ -21227,10 +21245,6 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const pnlActiveTab = page === 'pnl' ? (!canPnlChannel && canProductCost ? 'product-cost' : urlSub === 'product-cost' && !canProductCost ? defaultPnlTab : (urlSub || defaultPnlTab)) : defaultPnlTab
   const setPnlActiveTab = (tab) => goTo('pnl', tab)
   const defaultAdsPlatform = (() => {
-  // Overview sections this person may see (defaults in api/_overviewSections.js). Sections that are off are neither fetched nor drawn.
-  const ovSections = overviewSectionsFor({ isAdmin: !!profile?.is_admin, tabs: allowedTabs })
-  const ovSectionsRef = useRef(ovSections)
-  useEffect(() => { ovSectionsRef.current = ovSections }, [ovSections.sales, ovSections.ads, ovSections.customers, ovSections.inventory, ovSections.logistics]) // eslint-disable-line react-hooks/exhaustive-deps -- ovSections is rebuilt each render; its five flags are the real inputs
     if (!allowedTabs) return null
     const adsOrder = ['All','D2C','Amazon','Blinkit','Zepto','Instamart','Flipkart','Myntra','CRED']
     const found = adsOrder.find(p => allowedTabs.includes(ADS_KEY_MAP[p]))
@@ -21794,6 +21808,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       // filter changes on other tabs don't waste BQ quota on /api/customer.
       if (page === 'overview') {
         // Errors are passed through (tileFetch.js): the desktop Customers card shows "Couldn't load this card" + Try again.
+        const secs = ovSectionsRef.current
         const runCust = () => runTileFetch(customerTileFetcher({ loadView, authFetch, API, start, end }), { setData: setOverviewCustData, setError: setOverviewCustError })
         tileRetryRef.current.cust = runCust
         if (secs.customers) runCust()
@@ -21802,11 +21817,11 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         const runInv = () => runTileFetch(fileTileFetcher(loadDataFile, '/inv-data-7d.json', j => setInvSnapshotData(j)), { setData: setInvSnapshotData, setError: setInvSnapshotError })
         tileRetryRef.current.inv = runInv
         const loadTiles = () => {
+          if (!secs.inventory) return
           loadDataFile('/sales-alloc-data.json', { onFresh: j => setSalesAllocData(j) }).then(j => { if (j) setSalesAllocData(j) }).catch(() => {})
           runInv()
         }
         if (typeof requestIdleCallback === 'function') requestIdleCallback(loadTiles, { timeout: 3000 })
-        const secs = ovSectionsRef.current
         else setTimeout(loadTiles, 1000)
       }
     }, debounceMs)
@@ -21815,7 +21830,6 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
 
   // ── Previous-period loaders for the mobile Overview's ▲/▼ (overview/usePrevPeriod.js) ──
   // Each one repeats a request the page already makes, for another date range, and returns the
-          if (!secs.inventory) return
   // response without touching any page state. Same endpoints, same bodies, same static-cache
   // shortcuts, same server-side byte limits - only the dates differ.
   // `details`: the /api/bq detail groups the caller reads on top of 'fast' (src/bqPhaseMerge.js) —
