@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { fmtUpdated, fmtDateRangeHuman } from '../responsive/format.js'
 import { headerStatusText, headerStatusIsWarn } from './estimates.js'
 
-// The standard desktop page header (DESKTOP_DESIGN_SYSTEM.md §1c): title + "● Live · updated …" on the left; the split date
+// The standard desktop page header (DESKTOP_DESIGN_SYSTEM.md §1c): title (and, only when there is one, a warning such as "4 days estimated") on the left; the split date
 // control, Refresh (icon) and Alerts on the right. Nothing else. The date picker and bell are the app's own components (slots).
 // `--gut` is defined once in index.css (.app-shell.nl) and used by the header, the tab strip and the page body.
 const CSS = `
@@ -28,15 +28,18 @@ const CSS = `
 `
 const STALE_MS = 7 * 60 * 60 * 1000
 
-// estimates (optional): { dataTill: '16 Dec', estimatedDays, comingIn, note } turns the status into 'Live · data till 16 Dec · 4 days estimated' with an amber dot (replaces the old full-width notice strips).
-// Optional slots (Product Cost): crumb before the title, badge after it, status in place of the live line, right in place of the "vs" box.
+// estimates (optional): { dataTill: '16 Dec', estimatedDays, comingIn, note } turns the warning into 'Data till 16 Dec · 4 days estimated' with an amber dot (replaces the old full-width notice strips).
+// Optional slots (Product Cost): crumb before the title, badge after it, status text (shown only with statusWarn), right in place of the "vs" box.
 export default function DesktopHeaderV2({ title, asOf, prev, onRefresh, loading, datePicker, bell, crumb = null, badge = null, status = null, right = null, noDate = false, estimates = null, statusWarn = false }) {
   const [now] = useState(() => Date.now())
   const old = asOf ? now - new Date(asOf).getTime() > STALE_MS : false
+  // Only a real warning is written next to the title (no "Live · updated ..." line any more): a page's own warning (statusWarn),
+  // estimated / still-coming-in days, or data that has not been rebuilt for more than 7 hours.
+  const warn = status && statusWarn ? { text: status } : estimates && headerStatusIsWarn(estimates) ? { text: headerStatusText(estimates), title: estimates.note || 'Some days on this page are estimated' } : old ? { text: `Data last updated ${fmtUpdated(asOf)}`, title: 'The data on this page has not been rebuilt for more than 7 hours' } : null
   return (
     <header className="dh2">
       <style>{CSS}</style>
-      <div className="tt">{crumb && <span className="crumb">{crumb}</span>}<h1>{title}</h1>{badge}{status ? <span className={`lv${statusWarn ? ' old' : ''}`}><i />{status}</span> : estimates && headerStatusIsWarn(estimates) ? <span className="lv old" title={estimates.note || 'Some days on this page are estimated'}><i />{headerStatusText(estimates)}</span> : <span className={`lv${old ? ' old' : ''}`} title="When the data on this page was last built"><i />{asOf ? `Live · updated ${fmtUpdated(asOf)}` : 'Live'}</span>}</div>
+      <div className="tt">{crumb && <span className="crumb">{crumb}</span>}<h1>{title}</h1>{badge}{warn && <span className="lv old" title={warn.title}><i />{warn.text}</span>}</div>
       <span className="sp" />
       {!noDate && <div className="dctl">
         <div className="l">{datePicker}</div>

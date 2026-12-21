@@ -6,7 +6,7 @@
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 import { measurePage, pageText, OUT_ROOT } from './measure.mjs'
-import { barsInPage, scanInPage } from './scan.mjs'
+import { barsInPage, scanInPage, chartsInPage } from './scan.mjs'
 const PALETTE = ['#1f5a3d', '#5e9a78', '#c8a96a', '#6b7c86', '#a8c9b3', '#8c7651', '#d8c9a0', '#e3e8e5']
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d }
@@ -137,7 +137,7 @@ async function runVariant(browser, v, log) {
         await freeze(page)
         if (!small) {
           const m = await measurePage(page); m.page = id; m.route = g.route; m.tab = tab; m.pageErrors = errs.slice(-3)
-          try { m.bars = await page.evaluate(barsInPage); m.scan = await page.evaluate(scanInPage, PALETTE) } catch (e) { m.scanError = String(e.message).slice(0, 120) }
+          try { m.bars = await page.evaluate(barsInPage); m.scan = await page.evaluate(scanInPage, PALETTE); m.charts = await page.evaluate(chartsInPage) } catch (e) { m.scanError = String(e.message).slice(0, 120) }
           fs.writeFileSync(base + '.json', JSON.stringify(m, null, 1))
           fs.writeFileSync(base + '.txt', await pageText(page))
           const zz = await page.evaluate(() => +document.documentElement.getAttribute('data-dscale') || 1)

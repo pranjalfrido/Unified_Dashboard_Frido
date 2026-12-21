@@ -4,7 +4,7 @@ import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, C
 import InfoPopover from '../../../responsive/InfoPopover.jsx'
 import { Seg as SharedSeg } from '../../../shell/Seg.jsx'
 import { FilterPills } from '../../../shell/FilterPills.jsx'
-import { SERIES as PALETTE, BAR_MAX, kGap } from '../../../shell/seriesPalette.js'
+import { SERIES as PALETTE, BAR_MAX, kGap, themeSeries, themeLegend } from '../../../shell/seriesPalette.js'
 const chg = (cur, prev) => (prev ? (cur - prev) / Math.abs(prev) * 100 : null)
 
 export const G = { g: '#1f5a3d', g2: '#2f7a55', g3: '#5e9a78', g4: '#8fb8a0', g5: '#c4dccd', bad: '#b5483b', watch: '#c9826f', l2: PALETTE[2] }
@@ -104,12 +104,14 @@ export function Stands({ lines, sub, title = 'What stands out', onLink }) {
   )
 }
 
-export function Legend({ items }) {
+export function Legend({ items: itemsIn }) {
+  const items = themeLegend(itemsIn)
   return <div className="iv-leg">{items.map(it => <span key={it.name} style={{ '--c': it.color }}><i className={it.type === 'line' ? 'l' : it.type === 'dash' ? 'd' : 'b'} />{it.name}</span>)}</div>
 }
 
 // Bars + lines on one chart (rounded tops, green only, values on the bars when there are 8 bars or fewer). A bucket flagged `partial` is faded.
-export function XChart({ data, bars = [], lines = [], xKey = 'label', height = 260, leftFmt, rightFmt, tipFmt, stacked = false, values = true, dots = true, rightDomain, leftDomain }) {
+export function XChart({ data, bars: barsIn = [], lines: linesIn = [], xKey = 'label', height = 260, leftFmt, rightFmt, tipFmt, stacked = false, values = true, dots = true, rightDomain, leftDomain }) {
+  const { bars, lines } = themeSeries(barsIn, linesIn, stacked)
   const showVals = values && data.length <= 8 && bars.length === 1
   const hasRight = lines.some(l => l.axis === 'r')
   const [cw, setCw] = useState(0)
@@ -124,7 +126,7 @@ export function XChart({ data, bars = [], lines = [], xKey = 'label', height = 2
           {hasRight && <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={56} tickFormatter={rightFmt} domain={rightDomain} />}
           <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} formatter={fm} />
           {bars.map(b => (
-            <Bar key={b.key} yAxisId="l" dataKey={b.key} name={b.name} fill={b.color} stackId={stacked ? 's' : undefined} radius={stacked ? [0, 0, 0, 0] : [4, 4, 0, 0]} maxBarSize={Math.min(b.max || BAR_MAX, BAR_MAX)} isAnimationActive={false}>
+            <Bar key={b.key} className={b.cls} yAxisId="l" dataKey={b.key} name={b.name} fill={b.color} stackId={stacked ? 's' : undefined} radius={stacked ? [0, 0, 0, 0] : [4, 4, 0, 0]} maxBarSize={Math.min(b.max || BAR_MAX, BAR_MAX)} isAnimationActive={false}>
               {data.map((d, i) => <Cell key={i} fill={b.colors?.[i] || b.color} fillOpacity={d.partial ? 0.35 : 1} />)}
               {showVals && <LabelList dataKey={b.key} position="top" formatter={b.valFmt || leftFmt} style={{ fontSize: 10.5, fill: '#4a5550', fontWeight: 600 }} />}
             </Bar>

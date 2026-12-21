@@ -69,7 +69,7 @@ function AlertRow({ label, value, note, status, onClick, hint, loading }) {
   )
 }
 
-export default function BusinessStateMobile({ cust, custPrevKpis, ltvPrev, ltvPrevStatus, inv, invUpdated, onOpenInventory, twoCol = false }) {
+export default function BusinessStateMobile({ cust, custPrevKpis, ltvPrev, ltvPrevStatus, inv, invUpdated, onOpenInventory, twoCol = false, showCust = true, showInv = true }) {
   const { custNewRev, custRepeatRev, custLtv, custTotalCustomers, custNewCustomers, custKpis, loaded } = cust
   const splitTotal = custNewRev + custRepeatRev
   const newShare = splitTotal > 0 ? custNewRev / splitTotal * 100 : 0
@@ -136,7 +136,10 @@ export default function BusinessStateMobile({ cust, custPrevKpis, ltvPrev, ltvPr
     </Card>
   )
 
-  return twoCol
-    ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 12, alignItems: 'start' }}>{customers}{inventory}</div>
-    : <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 12 }}>{customers}{inventory}</div>
+  // A card the person may not see is not built at all (no empty slot): the other one takes the full width.
+  const cards = [showCust && customers, showInv && inventory].filter(Boolean)
+  if (!cards.length) return null
+  return twoCol && cards.length > 1
+    ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 12, alignItems: 'start' }}>{cards}</div>
+    : <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 12 }}>{cards}</div>
 }

@@ -9,7 +9,7 @@ import { fmtUnitsShort } from '../shared/ivFormat.js'
 // Axis ticks in K / L so the scale reads the same all the way up (8K, 16K, 1.2 L).
 const axisUnits = n => (n >= 1e5 ? `${+(n / 1e5).toFixed(2)} L` : n >= 1000 ? `${+(n / 1000).toFixed(1)}K` : String(n))
 import { G } from '../shared/ivKit.jsx'
-import { kGap } from '../../../shell/seriesPalette.js'
+import { kGap, BAR_UNDER, LINE_ONE } from '../../../shell/seriesPalette.js'
 import { IW_SOURCE_COLORS } from './inwardModel.js'
 
 // ▲/▼ chip. `neutral`: inward volumes are neither good nor bad, so they are grey. `low`: lower is better (rejection). Hidden with no previous value.
@@ -72,11 +72,11 @@ export function IwChart({ data, grain, mode, types }) {
           <Tooltip content={<Tip grain={grain} mode={mode} types={types} />} cursor={{ fill: 'rgba(31,90,61,.06)' }} />
           {mode === 'units' ? (
             <>
-              <Bar dataKey="total" name="Inward units" fill={G.g} radius={[4, 4, 0, 0]} maxBarSize={34} isAnimationActive={false}>
-                {data.map(d => <Cell key={d.date} fill={G.g} fillOpacity={d.partial ? 0.4 : 1} stroke={d.partial ? '#76807b' : undefined} strokeDasharray={d.partial ? '4 3' : undefined} />)}
+              <Bar dataKey="total" name="Inward units" fill={BAR_UNDER} radius={[4, 4, 0, 0]} maxBarSize={34} isAnimationActive={false}>
+                {data.map(d => <Cell key={d.date} fill={BAR_UNDER} fillOpacity={d.partial ? 0.4 : 1} stroke={d.partial ? '#76807b' : undefined} strokeDasharray={d.partial ? '4 3' : undefined} />)}
                 {showVals && <LabelList dataKey="total" position="top" formatter={fmtUnitsShort} style={{ fontSize: 10.5, fill: '#4a5550', fontWeight: 600 }} />}
               </Bar>
-              <Line type="monotone" dataKey="sales" name="Sales units" stroke={G.l2} strokeWidth={2.2} dot={data.length <= 31 ? { r: 3, fill: G.l2, stroke: '#fff', strokeWidth: 1 } : false} isAnimationActive={false} />
+              <Line connectNulls type="monotone" dataKey="sales" name="Sales units" stroke={LINE_ONE} strokeWidth={2.2} dot={data.length <= 31 ? { r: 3, fill: LINE_ONE, stroke: '#fff', strokeWidth: 1 } : false} isAnimationActive={false} />
             </>
           ) : (
             <>

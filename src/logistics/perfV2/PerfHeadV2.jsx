@@ -7,11 +7,11 @@ import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
 import FilterDrawer from '../../shell/FilterDrawer.jsx'
 import { prevRange } from '../../overview/usePrevPeriod.js'
 import { rangeShort } from './perfFmt.js'
-import { SERIES, kGap } from '../../shell/seriesPalette.js'
+import { SERIES, kGap, BAR_UNDER, LINE_ONE } from '../../shell/seriesPalette.js'
 
 // Logistics › Performance, new desktop layout: the strip (Forward / Reverse, Filters, Export), the headline, the two KPI rows and the trend chart.
 // Display only: every number is the same expression today's hero / KPI cards use (k = current period, pk = previous period).
-const GREEN = '#1f5a3d', GOOD = '#2f7a55', BAD = '#b5483b'
+const GOOD = '#2f7a55', BAD = '#b5483b'
 const n = v => (v || 0).toLocaleString('en-IN')
 const p1 = (a, b) => (b ? `${((a / b) * 100).toFixed(1)}%` : '—')
 const rt = (a, b) => (b ? (a / b) * 100 : null)   // the rate itself, so the tile change is the change of the rate (same as the insight sentence)
@@ -56,6 +56,7 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, e
   const [mode, setMode] = useState('main')
   const P = pk || {}
   const tot = k.total_shipments
+  const rev = dirLabel === 'Reverse'
   const status = [
     ['Delivered', k.delivered, GOOD],
     ['In transit', (k.in_transit || 0) + (k.pickup_pending || 0), '#8fb8a0'],
@@ -64,11 +65,13 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, e
   ]
   const hero = chgOf(tot, P.total_shipments, false)
   const tiles1 = [
-    { label: 'Total attempted', value: big(k.total_ofd_attempts), sub: `${p1(k.total_ofd_attempts, tot)} of total`, chg: chgOf(k.total_ofd_attempts, P.total_ofd_attempts), info: 'Shipments that went out for delivery at least once.' },
-    { label: 'FASR % (of att.)', value: p1(k.delivered_1attempt, k.total_ofd_attempts), sub: `${p1(k.delivered_1attempt, tot)} of total`, chg: chgOf(rt(k.delivered_1attempt, k.total_ofd_attempts), rt(P.delivered_1attempt, P.total_ofd_attempts)), info: 'First-attempt success rate: delivered on the first attempt ÷ shipments attempted.' },
-    { label: 'RASR % (of att.)', value: p1(k.delivered_multi, k.total_ofd_attempts), sub: `${p1(k.delivered_multi, tot)} of total`, chg: chgOf(rt(k.delivered_multi, k.total_ofd_attempts), rt(P.delivered_multi, P.total_ofd_attempts)), info: 'Re-attempt success rate: delivered after more than one attempt ÷ shipments attempted.' },
-    { label: 'Multi-att del', value: big(k.delivered_multi), sub: `${p1(k.delivered_multi, tot)} of total`, chg: chgOf(k.delivered_multi, P.delivered_multi), info: 'Delivered on the second attempt or later.' },
-    { label: 'Z-RTO', value: big(k.z_rto), sub: `${p1(k.z_rto, tot)} of total`, chg: chgOf(k.z_rto, P.z_rto, true), info: 'Shipments returned to origin without a delivery attempt. Lower is better.' },
+    rev
+      ? { label: 'Failed pickup %', value: p1(k.cancelled, tot), sub: `${n(k.cancelled)} of ${n(tot)} pickups`, chg: chgOf(rt(k.cancelled, tot), rt(P.cancelled, P.total_shipments), true), info: 'Reverse pickups that were cancelled (the customer return never got collected) ÷ all reverse shipments created in the period. Reverse shipments are not returned to origin, so this is the Reverse equivalent of RTO %. A rise is bad (red).' }
+      : { label: 'RTO %', value: p1(k.rto, tot), sub: `${n(k.rto)} of ${n(tot)} shipments`, chg: chgOf(rt(k.rto, tot), rt(P.rto, P.total_shipments), true), info: 'Shipments returned to origin (RTO) ÷ all shipments created in the period. A rise is bad (red).' },
+    { label: 'FASR % (of att.)', value: p1(k.delivered_1attempt, k.total_ofd_attempts), sub: `${p1(k.delivered_1attempt, tot)} of total`, chg: chgOf(rt(k.delivered_1attempt, k.total_ofd_attempts), rt(P.delivered_1attempt, P.total_ofd_attempts)), info: rev ? 'First-attempt success rate: reverse pickups completed on the first attempt ÷ reverse pickups attempted.' : 'First-attempt success rate: delivered on the first attempt ÷ shipments attempted.' },
+    { label: 'RASR % (of att.)', value: p1(k.delivered_multi, k.total_ofd_attempts), sub: `${p1(k.delivered_multi, tot)} of total`, chg: chgOf(rt(k.delivered_multi, k.total_ofd_attempts), rt(P.delivered_multi, P.total_ofd_attempts)), info: rev ? 'Re-attempt success rate: reverse pickups completed after more than one attempt ÷ reverse pickups attempted.' : 'Re-attempt success rate: delivered after more than one attempt ÷ shipments attempted.' },
+    { label: 'Multi-att del', value: big(k.delivered_multi), sub: `${p1(k.delivered_multi, tot)} of total`, chg: chgOf(k.delivered_multi, P.delivered_multi), info: rev ? 'Reverse pickups completed on the second attempt or later.' : 'Delivered on the second attempt or later.' },
+    { label: 'Total attempted', value: big(k.total_ofd_attempts), sub: `${p1(k.total_ofd_attempts, tot)} of total`, chg: chgOf(k.total_ofd_attempts, P.total_ofd_attempts), info: rev ? 'Reverse pickups the courier attempted at least once.' : 'Shipments that went out for delivery at least once.' },
   ]
   const spd = (label, key, sub, info, mk) => ({ label, value: d1(k[key]), sub, chg: chgOf(k[key], P[key], true), info, mode: mk })
   const tiles2 = [
@@ -80,7 +83,7 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, e
   ]
   const speedMode = mode !== 'main'
   const pr = prevRange(start, end)
-  const chartData = trendData.map(d => ({ ...d, rto_x10: d.rto_pct != null ? +(d.rto_pct * 10).toFixed(1) : null }))
+  const chartData = trendData
   const caption = speedMode ? 'Average days · order → AWB, AWB → pickup, pickup → delivery, order → delivery' : 'Shipments, delivered % and RTO %'
   return (
     <section className="xc-card" aria-label="Headline">
@@ -116,15 +119,16 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, e
             {speedMode
               ? <YAxis tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={34} tickFormatter={v => `${v}d`} />
               : <YAxis yAxisId="l" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={44} tickFormatter={v => (v >= 1000 ? `${v / 1000}k` : v)} />}
-            {!speedMode && <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={36} tickFormatter={v => `${v}%`} />}
-            <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} formatter={(v, name) => (name === 'RTO % (×10 scale)' ? [`${(v / 10).toFixed(1)}%`, 'RTO %'] : [v, name])} />
+            {!speedMode && <YAxis yAxisId="r" orientation="right" domain={[0, 100]} tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={36} tickFormatter={v => `${v}%`} />}
+            {!speedMode && <YAxis yAxisId="r2" orientation="right" domain={[0, 'auto']} tick={{ fontSize: 11, fill: BAD }} tickLine={false} axisLine={false} width={36} tickFormatter={v => `${v}%`} />}
+            <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} formatter={(v, name) => (typeof v === 'number' && /%/.test(name) ? [`${v.toFixed(1)}%`, name] : [v, name])} />
             <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-            {!speedMode && <Bar yAxisId="l" dataKey="total" name="Shipments" fill={GREEN} radius={[3, 3, 0, 0]} maxBarSize={34} />}
-            {!speedMode && <Line yAxisId="r" type="monotone" dataKey="del_pct" name="Delivered %" stroke={SERIES[2]} strokeWidth={2} dot={{ r: 2.5 }} />}
-            {!speedMode && <Line yAxisId="r" type="monotone" dataKey="rto_x10" name="RTO % (×10 scale)" stroke={BAD} strokeWidth={2} strokeDasharray="5 4" dot={{ r: 2.5 }} />}
+            {!speedMode && <Bar yAxisId="l" dataKey="total" name="Shipments" fill={BAR_UNDER} radius={[3, 3, 0, 0]} maxBarSize={34} />}
+            {!speedMode && <Line connectNulls yAxisId="r" type="monotone" dataKey="del_pct" name="Delivered %" stroke={LINE_ONE} strokeWidth={2} dot={{ r: 2.5 }} />}
+            {!speedMode && <Line connectNulls yAxisId="r2" type="monotone" dataKey="rto_pct" name="RTO %" stroke={BAD} strokeWidth={2} strokeDasharray="5 4" dot={{ r: 2.5 }} />}
             {partialRef(gran === 'Daily' && chartData.length > 1 && chartData.at(-1)?.label === dayMonLabel() && String(end || "").slice(0, 10) >= istTodayStr() ? chartData.at(-1).label : null, { yAxisId: speedMode ? undefined : 'l' })}
             {speedMode && [['avg_processing_days', 'Order → AWB', SERIES[0]], ['avg_pickup_days', 'AWB → pickup', SERIES[1]], ['avg_intransit_days', 'Pickup → delivery', SERIES[2]], ['avg_fulfilment_days', 'Order → delivery', SERIES[3]]].map(([key, name, col]) => (
-              <Line key={key} type="monotone" dataKey={key} name={name} stroke={col} strokeWidth={mode === key ? 3 : 1.6} strokeOpacity={mode === key ? 1 : 0.55} dot={false} />))}
+              <Line connectNulls key={key} type="monotone" dataKey={key} name={name} stroke={col} strokeWidth={mode === key ? 3 : 1.6} strokeOpacity={mode === key ? 1 : 0.55} dot={false} />))}
           </ComposedChart>
         </ResponsiveContainer>
       </div>

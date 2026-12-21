@@ -11,6 +11,7 @@ import { addLegacyIntlToChMap } from './_intlSplit.js'
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
+import { gateAdsPayload } from './_overviewGate.js'
 
 // Sub-category "first order date" lookup — precomputed static file (public/subcat-first-order.json),
 // read here server-side once and cached in a module-level variable.
@@ -159,6 +160,8 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
   if (req.method === 'OPTIONS') return res.status(200).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
+  // Overview section access: the ad-spend fields leave the server only for people who may read them (api/_overviewGate.js).
+  await gateAdsPayload(req, res)
 
   // Ads "Last 6 months" (ADS_MASTER_PLAN.md Part B §1.2): monthly ad spend / clicks / impressions per
   // platform + monthly channel sales ex GST (same base and Channel grouping as the cards' chMap, no
@@ -1220,6 +1223,8 @@ export default async function handler(req, res) {
     // vcReturnsSelectFragment, same fragment amzVCCat/SubCat/SKU/DailySKU use) is the canonical
     // revenue-based figure: Returns% = return_rev ÷ ordered_rev. See src/App.jsx's vcReturnRate.
     amzVCAccounts: `WITH q AS (${base}) SELECT ChannelAccount AS vendor_account, SUM(ItemQty) AS ordered_units, ROUND(SUM(SellingPrice_Inc_GST),0) AS ordered_rev, ROUND(SUM(SellingPrice_Exc_GST),0) AS ordered_exc_rev, SUM(ItemQty) AS shipped_units, ROUND(SUM(SellingPrice_Inc_GST),0) AS shipped_rev, COUNT(DISTINCT CASE WHEN Order_Status = 'Return' THEN OrderId END) AS returns, ${vcReturnsSelectFragment()} FROM q WHERE SubChannel = 'Amazon Vendor Central' GROUP BY vendor_account ORDER BY ordered_rev DESC`,
+    // Vendor Central accounts, previous period: gives each account row its own 'vs prev' on Sales > Amazon > Vendor Central (dry run 33 MB, additive).
+    amzVCAccountsPrev: `WITH q AS (${prevBase}) SELECT ChannelAccount AS vendor_account, ROUND(SUM(SellingPrice_Inc_GST),0) AS ordered_rev FROM q WHERE SubChannel = 'Amazon Vendor Central' GROUP BY vendor_account`,
     amzVCDaily: `WITH q AS (${base}) SELECT CAST(OrderDate AS STRING) AS date, SUM(ItemQty) AS ordered_units, ROUND(SUM(SellingPrice_Inc_GST),0) AS ordered_rev, SUM(ItemQty) AS shipped_units FROM q WHERE SubChannel = 'Amazon Vendor Central' GROUP BY date ORDER BY date`,
     amzVCASINs: `WITH q AS (${base}) SELECT ProductId AS asin, COALESCE(NULLIF(TRIM(ChannelSKUCode),''), NULLIF(TRIM(MasterSKU),'')) AS sku, SUM(ItemQty) AS ordered_units, ROUND(SUM(SellingPrice_Inc_GST),0) AS ordered_rev, SUM(ItemQty) AS shipped_units, 0 AS returns FROM q WHERE SubChannel = 'Amazon Vendor Central' GROUP BY asin, sku ORDER BY ordered_rev DESC LIMIT 20`,
     // amzIntlPrev/ReturnRate/ReturnCat/ReturnSubCat/ReturnSKU/Countries/CatChannel/SubCatChannel/
@@ -3728,7 +3733,7 @@ export default async function handler(req, res) {
         // for any consumer still displaying a raw returned-order count, but Returns% must ALWAYS
         // be derived as returnRev ÷ orderedRev (revenue ÷ revenue) — never returns ÷ units, which
         // divides a line-item count by an unrelated unit sum (the confirmed Sales-tab VC bug).
-        accounts: (r.amzVCAccounts || []).map(x => ({ account: x.vendor_account, orderedUnits: parseInt(x.ordered_units)||0, orderedRev: parseFloat(x.ordered_rev)||0, orderedExcRev: parseFloat(x.ordered_exc_rev)||0, shippedUnits: parseInt(x.shipped_units)||0, shippedRev: parseFloat(x.shipped_rev)||0, returns: parseInt(x.returns)||0, returnRev: parseFloat(x.return_rev)||0 })),
+        accounts: (r.amzVCAccounts || []).map(x => ({ prevOrderedRev: (() => { const p = (r.amzVCAccountsPrev || []).find(y => y.vendor_account === x.vendor_account); return p ? parseFloat(p.ordered_rev) || 0 : null })(), account: x.vendor_account, orderedUnits: parseInt(x.ordered_units)||0, orderedRev: parseFloat(x.ordered_rev)||0, orderedExcRev: parseFloat(x.ordered_exc_rev)||0, shippedUnits: parseInt(x.shipped_units)||0, shippedRev: parseFloat(x.shipped_rev)||0, returns: parseInt(x.returns)||0, returnRev: parseFloat(x.return_rev)||0 })),
         daily: (() => {
           const realDaily = (r.amzVCDaily || []).map(x => ({ date: x.date, orderedUnits: parseInt(x.ordered_units)||0, orderedRev: parseFloat(x.ordered_rev)||0, shippedUnits: parseInt(x.shipped_units)||0, returnedOrders: 0, estimated: false }))
           const vcDates = realDaily.map(x => x.date).sort()

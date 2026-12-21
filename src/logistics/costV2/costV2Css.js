@@ -52,6 +52,7 @@ export const COST_V2_CSS = `
 .xgc-sh{display:inline-flex;align-items:center;gap:7px;justify-content:flex-end}.xgc-sh span{display:inline-block;height:6px;border-radius:3px;background:#5e9a78}
 .xgc-pth{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}.xgc-pth h3{margin:0;font-size:15.5px;font-weight:700;letter-spacing:-.01em}.xgc-pth span{font-size:12px;color:#76807b}
 .xgc-tw{overflow-x:auto;border:1px solid #e3e9e5;border-radius:12px}
+.xgc-cardnote{margin:10px 0 0;font-size:12px;line-height:1.45;color:#76807b}
 .xgc-note{font-size:12.5px;color:#76807b;background:#f4f7f5;border-radius:10px;padding:10px 14px}
 .xgc-skel{border-radius:10px;background:linear-gradient(90deg,#edf1ef,#f6f9f7,#edf1ef);background-size:200% 100%;animation:xcsk 1.3s ease-in-out infinite}
 @keyframes xcsk{to{background-position:-200% 0}}
@@ -161,5 +162,5 @@ export const COST_COLORS = { b2c: P[0], b2b: P[1], tpl: P[2], Forward: P[0], Rev
 export const GREENS = ['#1f5a3d', '#2f7a55', '#5e9a78', '#8fb8a0', '#c4dccd']
 export const V2_SER = { blue: P[0], orange: P[1], aqua: P[2], yellow: P[3] }
 export const V2_MODE = { Forward: P[0], Reverse: P[1], RTO: P[2] }
-export const V2_OVS = { b2c: P[0], b2b: P[1], tpl: P[2] }   // Monthly trend lines: B2C, FTL/PTL, 3PL = greens in order, over light-green Total bars
+export const V2_OVS = { b2c: '#1f5a3d', b2b: '#6b7c86', tpl: '#95a3ab' }   // chart theme: lines over the #5e9a78 Total bars = #1f5a3d, #6b7c86, then slate   // Monthly trend lines: B2C, FTL/PTL, 3PL = greens in order, over light-green Total bars
 export const V2_DRIFT = [...P, ...P]   // up to fourteen couriers: from the eighth on the line is dashed so it stays apart

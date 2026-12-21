@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 // Return analysis headline chart (desktop only): daily stacked bars (cancel, RTO, CIR) with the total on top, a total return % line
 // (solid = settled, dotted = still coming in), the previous period's total return % as a light dashed line, the limit line.
 // The tooltip is absolute inside the chart box: hovering never changes the card's height.
-const CANCEL = '#c9cfcb', RTO = '#1f5a3d', CIR = '#5e9a78', LINE = '#18221d', LIMIT = '#b5483b', GREY = '#9aa59f'
+// chart theme: stacked bars use the green ramp in order (the first shade is left for the line), the Total return % line is #1f5a3d
+const CANCEL = '#2f7a55', RTO = '#5e9a78', CIR = '#8fb8a0', LINE = '#1f5a3d', LIMIT = '#b5483b', GREY = '#9aa59f'
 const niceTop = v => { const s = [10, 15, 20, 25, 30, 40, 50, 60, 80, 100]; return s.find(x => x >= v) || Math.ceil(v / 10) * 10 }
 const dayLbl = d => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 const axLbl = (d, g) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', g === 'monthly' ? { month: 'short', year: '2-digit', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -65,7 +66,7 @@ export default function ReturnChartV2({ rows, groupBy, limit, prevPct = null, pr
         <div className="st-tip" style={{ position: 'absolute', pointerEvents: 'none', left: Math.min(Math.max(cx(hi) + 16, L), w - 200), top: 8, minWidth: 170, whiteSpace: 'nowrap', background: '#17211c', color: '#fff', borderRadius: 10, padding: '9px 12px', fontSize: 11, boxShadow: '0 8px 20px rgba(0,0,0,.2)', zIndex: 5 }}>
           <span style={{ color: '#b9c2bd', display: 'block' }}>{groupBy === 'daily' ? dayLbl(hr.date) : groupBy === 'weekly' ? `Week of ${axLbl(hr.date, 'daily')}` : axLbl(hr.date, 'monthly')}{hr.settled ? '' : ' · still coming in'}</span>
           <b style={{ display: 'block', fontSize: 14, margin: '2px 0 4px' }}>{p1(hr.total)}% total return</b>
-          {[['Cancel', hr.cancel, CANCEL], ['RTO', hr.rto, '#5e9a78'], ['CIR', hr.cir, '#8fb8a0']].map(([l, v, c]) => <span key={l} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><i style={{ width: 8, height: 8, borderRadius: 2, background: c, display: 'inline-block' }} />{l}<b style={{ marginLeft: 'auto', paddingLeft: 14 }}>{p1(v)}%</b></span>)}
+          {[['Cancel', hr.cancel, CANCEL], ['RTO', hr.rto, RTO], ['CIR', hr.cir, CIR]].map(([l, v, c]) => <span key={l} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><i style={{ width: 8, height: 8, borderRadius: 2, background: c, display: 'inline-block' }} />{l}<b style={{ marginLeft: 'auto', paddingLeft: 14 }}>{p1(v)}%</b></span>)}
           <span style={{ color: '#b9c2bd', display: 'block', marginTop: 3 }}>Gross {fmtMoney(hr.revenue)}</span>
           {prevSeries ? (prevSeries[hi] != null && <span style={{ color: '#b9c2bd', display: 'block' }}>{prevLabel} {p1(prevSeries[hi])}%</span>) : prevPct != null && <span style={{ color: '#b9c2bd', display: 'block' }}>{prevLabel} {p1(prevPct)}%</span>}
         </div>

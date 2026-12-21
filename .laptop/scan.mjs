@@ -83,3 +83,34 @@ export const scanInPage = (PALETTE) => {
   out.wrapped = out.wrapped.slice(0, 12); out.truncNoTitle = out.truncNoTitle.slice(0, 12); out.nested = out.nested.slice(0, 12)
   return out
 }
+
+// Chart theme scan (INSIDE the page): for every chart svg, the fill of each bar layer (gradients / patterns resolved to their first colour),
+// line strokes, and the y-axis tick labels (to spot % mixed with rupees / counts on one axis).
+export const chartsInPage = () => {
+  const norm = c => { const m = c && c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/); return m ? '#' + [m[1], m[2], m[3]].map(x => (+x).toString(16).padStart(2, '0')).join('') : null }
+  const resolve = (svg, el) => {
+    const raw = el.getAttribute('fill') || ''; const u = raw.match(/url\(#([^)]+)\)/)
+    if (!u) return norm(getComputedStyle(el).fill) || raw
+    const d = svg.querySelector('#' + CSS.escape(u[1])); if (!d) return raw
+    const s = d.querySelector('stop'); if (s) return 'grad:' + (norm(getComputedStyle(s).stopColor) || s.getAttribute('stop-color'))
+    const r = d.querySelector('rect,path'); return 'pattern:' + (r ? r.getAttribute('fill') : '?')
+  }
+  const titleOf = el => { let p = el; for (let i = 0; i < 9 && p; i++, p = p.parentElement) { const h = p.querySelector && p.querySelector('b,h3,h2,[class*=title],[class*=ttl],[class*=cap]'); if (h && h.textContent.trim() && !h.closest('svg')) return h.textContent.trim().slice(0, 60) } return '?' }
+  const out = []
+  for (const svg of document.querySelectorAll('svg')) {
+    const sr = svg.getBoundingClientRect(); if (sr.width < 200 || sr.height < 60) continue
+    const bars = [], lines = []
+    svg.querySelectorAll('.recharts-bar').forEach(L => {
+      const cells = [...L.querySelectorAll('.recharts-bar-rectangle path, .recharts-bar-rectangle rect')]; if (!cells.length) return
+      const set = [...new Set(cells.map(c => resolve(svg, c)))]; if (set.every(f => f === 'transparent' || f === 'none')) return
+      bars.push(set.slice(0, 6).join(' '))
+    })
+    svg.querySelectorAll('.recharts-line-curve').forEach(L => lines.push(norm(getComputedStyle(L).stroke) || L.getAttribute('stroke')))
+    const axes = []
+    svg.querySelectorAll('.recharts-yAxis').forEach(a => axes.push([...a.querySelectorAll('.recharts-cartesian-axis-tick-value')].map(t => t.textContent).slice(0, 6).join(' | ')))
+    let hand = []
+    if (!bars.length && !lines.length) { const rs = [...svg.querySelectorAll('rect[fill]')].filter(r => { const b = r.getBoundingClientRect(); return b.width > 3 && b.width < 120 && b.height > 3 }); hand = [...new Set(rs.map(r => resolve(svg, r)))].slice(0, 6) }
+    if (bars.length || lines.length || hand.length) out.push({ title: titleOf(svg), bars, lines, axes, hand })
+  }
+  return out
+}

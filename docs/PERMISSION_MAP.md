@@ -25,8 +25,9 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 | `/api/cogs-context` | `documents*` | Documents > COGS ledger |
 | `/api/packaging-products` | `documents*` | Documents > Packaging BOM |
 | `/api/cat-daily` | `sales*`, `pnl-channel`, `ads*` | Category / SKU daily expand in Sales, P&L, Ads tables |
-| `/api/customer` | `overview`, `customer` | Overview customer tile, Customer Intelligence |
+| `/api/customer` | `overview:customers`, `customer` | Overview customers section (overview:customers), Customer Intelligence |
 | `/api/customer-support` | `customer:support` | Customer Support |
+| `/api/agent-activity` | `customer:agent-activity` | Customer > Agent Activity (CS KRA scores). Was missing from this map, so enforce would have shut it for everyone but admins |
 | `/api/return-analysis` | `overview`, `sales*` | Overview, Sales > return analysis |
 | `/api/email-controls` | `admin` | Scheduler pause / resume (also checks admin itself) |
 | `/api/permission-denials` | `admin` | Would-be denial log (also checks admin itself) |
@@ -68,8 +69,9 @@ There is no separate "manage" key in the permission tree for Cost Analytics, and
 | File | Allowed keys | Used by |
 |---|---|---|
 | `^/pnl-data(-lastmonth)?\.json$` | `pnl-channel` | Full P&L payload (COGS, margins, costs): P&L only. Others read sales-data*.json |
-| `^/sales-data(-lastmonth)?\.json$` | `overview`, `sales*`, `ads*`, `pnl-channel` | Sales cut of the same query (no P&L detail): Overview, Sales, Ads read it before calling /api/bq |
-| `/ads-data.json` | `overview`, `ads*` | Ads cache |
+| `^/sales-data(-lastmonth)?-noads\.json$` | `overview`, `sales*`, `ads*`, `pnl-channel` | Sales cut without ad-spend fields: Overview, Sales read it before calling /api/bq (src/salesCutFile.js picks it for people without ad rights) |
+| `^/sales-data(-lastmonth)?\.json$` | `overview:ads`, `ads*`, `pnl-channel` | Sales cut of the same query (no P&L detail) WITH the ad-spend fields: needs ad rights (overview:ads, an Ads page or a P&L channel key), the same rule as /api/bq (api/_overviewGate.js). Others read sales-data*-noads.json |
+| `/ads-data.json` | `overview:ads`, `ads*` | Ads cache (Ads page, Overview ad-spend section) |
 | `/ads-be-data.json` | `pnl-channel` | Ads breakeven results taken from the P&L snapshot (CM1-based): same people as pnl-data*.json |
 | `/alerts-data.json` | `admin` | Raw alerts input, read by /api/alerts (server) only |
 | `/alerts-phase2.json` | `admin` | Raw alerts input, read by /api/alerts (server) only |
@@ -79,9 +81,9 @@ There is no separate "manage" key in the permission tree for Cost Analytics, and
 | `/flipkart-snd-ratecard.json` | `pnl-channel` | P&L Flipkart rate card |
 | `/india-states.json` | `any` | Map outlines (no business data) |
 | `/india-districts-full.json` | `any` | Map outlines (no business data) |
-| `/inv-data-7d.json` | `overview`, `inventory*` | Overview inventory tile, Inventory |
+| `/inv-data-7d.json` | `overview:inventory`, `inventory*` | Overview inventory snapshot (overview:inventory), Inventory |
 | `^/inv-data(-\d+d)?\.json$` | `inventory*` | Inventory Health snapshots |
-| `/customer-data.json` | `overview`, `customer` | Pre-built /api/customer answers (this month, last month): same keys as the route |
+| `/customer-data.json` | `overview:customers`, `customer` | Pre-built /api/customer answers (this month, last month): same keys as the route |
 | `/oos-data.json` | `inventory*` | Pre-built /api/inventory-oos answer: same keys as the route |
 | `/return-analysis-data.json` | `overview`, `sales*` | Pre-built /api/return-analysis answers (this month, last month): same keys as the route |
 | `/inward-data.json` | `inventory*` | Inventory > Inward |
@@ -89,7 +91,7 @@ There is no separate "manage" key in the permission tree for Cost Analytics, and
 | `^/alloc/.+\.json$` | `logistics:cost*` | Courier allocation page data (nightly job, public/alloc/*.json incl. accounts/): same people as Cost Analytics and /api/courier-allocation |
 | `/logistics-data.json` | `overview`, `logistics` | Logistics cache (Overview tile + Performance) |
 | `^/logistics-data-[a-z-]+\.json$` | `logistics` | Logistics > Performance forward / reverse / COD / prepaid cuts |
-| `/sales-alloc-data.json` | `overview`, `inventory*` | Overview tile, Inventory > Sales & Allocation |
+| `/sales-alloc-data.json` | `overview:inventory`, `inventory*` | Overview inventory snapshot (overview:inventory), Inventory > Sales & Allocation |
 | `^/purchase-parser-(domestic|import|packaging)\.html$` | `documents*` | Documents > Purchase Ledger parser pages (loaded with the login token) |
 | `/subcat-first-order.json` | `admin` | Server-side input of api/bq.js |
 | `/vc-event-calendar.json` | `admin` | Server-side input of api/bq.js |

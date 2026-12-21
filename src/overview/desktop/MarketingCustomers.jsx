@@ -122,16 +122,18 @@ function Customers({ cust, onOpen, error, onRetry }) {
   )
 }
 
-export default function MarketingCustomers({ data, customerData, customerError, onRetryCustomer, canSeeAds, partial, onOpenPage }) {
+export default function MarketingCustomers({ data, customerData, customerError, onRetryCustomer, canSeeAds, canSeeCustomers = true, partial, onOpenPage }) {
   const { custKpis } = customerMetrics(customerData)
   const cust = { kpis: custKpis, prev: customerData?.prevKpis || {} }
+  // Each card is its own Overview section (api/_overviewSections.js): one that may not be seen is not drawn and leaves no gap.
+  if (!canSeeAds && !canSeeCustomers) return null
   return (
     <>
       <style>{CT2_CSS}{INFO_CSS}{CSS}</style>
-      <SectionHeading title="Ad spend and customers" className="nl-sh-b" />
-      <div className={`mc2${canSeeAds ? '' : ' one'}`}>
+      <SectionHeading title={canSeeAds && canSeeCustomers ? 'Ad spend and customers' : canSeeAds ? 'Ad spend' : 'Customers'} className="nl-sh-b" />
+      <div className={`mc2${canSeeAds && canSeeCustomers ? '' : ' one'}`}>
         {canSeeAds && <Marketing data={data} partial={partial} cust={cust} onOpen={onOpenPage} />}
-        <Customers cust={cust} onOpen={onOpenPage} error={customerError} onRetry={onRetryCustomer} />
+        {canSeeCustomers && <Customers cust={cust} onOpen={onOpenPage} error={customerError} onRetry={onRetryCustomer} />}
       </div>
     </>
   )

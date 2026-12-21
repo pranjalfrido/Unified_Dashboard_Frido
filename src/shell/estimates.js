@@ -9,13 +9,14 @@ export const EST = {
 }
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
 
-// 'Live · data till 16 Dec · 4 days estimated'  (dataTill already formatted by the caller, e.g. via fmtDateRangeHuman)
-export function headerStatusText({ base = 'Live', dataTill = null, estimatedDays = 0, comingIn = 0 } = {}) {
-  const bits = [base]
-  if (dataTill) bits.push(`data till ${dataTill}`)
+// 'Data till 16 Dec · 4 days estimated'  (dataTill already formatted by the caller, e.g. via fmtDateRangeHuman). Shown only when there is a warning.
+export function headerStatusText({ dataTill = null, estimatedDays = 0, comingIn = 0 } = {}) {
+  const bits = []
+  if (dataTill) bits.push(`Data till ${dataTill}`)
   if (estimatedDays > 0) bits.push(`${plural(estimatedDays, 'day')} estimated`)
   if (comingIn > 0) bits.push(`${plural(comingIn, 'day')} still coming in`)
-  return bits.join(' · ')
+  const t = bits.join(' · ')
+  return t.charAt(0).toUpperCase() + t.slice(1)
 }
 export const headerStatusIsWarn = ({ estimatedDays = 0, comingIn = 0 } = {}) => estimatedDays > 0 || comingIn > 0
 

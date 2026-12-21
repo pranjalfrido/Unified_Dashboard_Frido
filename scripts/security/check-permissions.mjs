@@ -54,7 +54,7 @@ const unrelated = specs => OTHER.find(k => !isAllowed(specs, { admin: false, tab
 const admin = user([], { admin: true })
 const targets = [
   ...API_RULES.map(([r, specs]) => ({ path: '/api/' + r, method: 'POST', specs })),
-  ...FILE_RULES.map(([f, specs]) => ({ path: typeof f === 'string' ? f : f.source.includes('purchase-parser') ? '/purchase-parser-domestic.html' : f.source.includes('sales-data') ? '/sales-data-lastmonth.json' : f.source.includes('pnl-data') ? '/pnl-data-lastmonth.json' : f.source.includes('logistics-data') ? '/logistics-data-reverse-cod.json' : '/inv-data-15d.json', method: 'GET', specs })),
+  ...FILE_RULES.map(([f, specs]) => ({ path: typeof f === 'string' ? f : f.source.includes('purchase-parser') ? '/purchase-parser-domestic.html' : f.source.includes('alloc') ? '/alloc/courier-allocation.json' : f.source.includes('sales-data') ? (f.source.includes('noads') ? '/sales-data-lastmonth-noads.json' : '/sales-data-lastmonth.json') : f.source.includes('pnl-data') ? '/pnl-data-lastmonth.json' : f.source.includes('logistics-data') ? '/logistics-data-reverse-cod.json' : '/inv-data-15d.json', method: 'GET', specs })),
 ]
 for (const t of targets) {
   const selfOnly = t.specs.includes('self'), adminOnly = t.specs.every(s => s === 'admin')
@@ -95,7 +95,7 @@ for (const t of targets) {
   T('logistics-cost with an unreadable body is treated as a read', (await run(cost, '/api/logistics-cost', 'POST', 'enforce', {}, undefined)) === undefined) }
 
 // shared data: any one relevant key is enough
-for (const [path, method, keys] of [['/api/cogs-monthly', 'POST', ['pnl:amazon', 'inventory:cost', 'inventory:inward']], ['/sales-data.json', 'GET', ['overview', 'sales:ebo', 'pnl:all', 'ads:d2c']], ['/pnl-data.json', 'GET', ['pnl:all', 'pnl:amazon']], ['/sales-alloc-data.json', 'GET', ['overview', 'inventory:sales']], ['/api/bq', 'POST', ['overview', 'sales:cred', 'ads:all', 'pnl:zepto']]])
+for (const [path, method, keys] of [['/api/cogs-monthly', 'POST', ['pnl:amazon', 'inventory:cost', 'inventory:inward']], ['/sales-data-noads.json', 'GET', ['overview', 'sales:ebo', 'pnl:all', 'ads:d2c']], ['/sales-data.json', 'GET', ['overview:ads', 'pnl:all', 'ads:d2c']], ['/pnl-data.json', 'GET', ['pnl:all', 'pnl:amazon']], ['/sales-alloc-data.json', 'GET', ['overview:inventory', 'inventory:sales']], ['/api/bq', 'POST', ['overview', 'sales:cred', 'ads:all', 'pnl:zepto']]])
   for (const k of keys) T(`${method} ${path} allowed by ${k}`, (await run(user([k]), path, method, 'enforce')) === undefined)
 T('inventory-only people cannot read COGS', (await run(user(['inventory']), '/api/cogs-monthly', 'POST', 'enforce'))?.status === 403)
 T('a person with only NavAI (ask) cannot use /api/bq in enforce mode', (await run(user(['ask']), '/api/bq', 'POST', 'enforce'))?.status === 403)

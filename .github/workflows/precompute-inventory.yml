@@ -195,6 +195,7 @@ jobs:
                   public/logistics-data-forward.json public/logistics-data-reverse.json \
                   public/logistics-cost-data.json public/ads-data.json public/pnl-data.json \
                   public/pnl-data-lastmonth.json public/sales-data.json public/sales-data-lastmonth.json \
+                  public/sales-data-noads.json public/sales-data-lastmonth-noads.json \
                   public/alerts-data.json public/alerts-phase2.json \
                   public/customer-data.json public/return-analysis-data.json public/oos-data.json \
                   public/logistics-data-forward-cod.json public/logistics-data-forward-prepaid.json \

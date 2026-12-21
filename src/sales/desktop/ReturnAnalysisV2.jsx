@@ -195,8 +195,8 @@ function Headline({ data, filters, expectedPct }) {
         <Seg label="Group by" value={grp} onChange={setGrp} options={[['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]} /></div>
       <ReturnChartV2 rows={rows} groupBy={grp} limit={D2C_LIMIT} prevPct={k.prevReturnPct} prevSeries={prevSeries} prevLabel={prevSeries ? prevTxt : `${prevTxt} (whole period)`} fmtMoney={fmt} />
       <div className="lg">
-        <span><i style={{ background: '#c9cfcb' }} />Cancel</span><span><i style={{ background: '#1f5a3d' }} />RTO</span><span><i style={{ background: '#5e9a78' }} />CIR</span>
-        <span><svg width="22" height="8" style={{ display: 'inline-block', verticalAlign: 'middle', marginRight: 4 }}><line x1="0" y1="4" x2="22" y2="4" stroke="#18221d" strokeWidth="2" /></svg>Total return %</span>
+        <span><i style={{ background: '#2f7a55' }} />Cancel</span><span><i style={{ background: '#5e9a78' }} />RTO</span><span><i style={{ background: '#8fb8a0' }} />CIR</span>
+        <span><svg width="22" height="8" style={{ display: 'inline-block', verticalAlign: 'middle', marginRight: 4 }}><line x1="0" y1="4" x2="22" y2="4" stroke="#1f5a3d" strokeWidth="2" /></svg>Total return %</span>
         {k.prevReturnPct != null && <span><svg width="22" height="8" style={{ display: 'inline-block', verticalAlign: 'middle', marginRight: 4 }}><line x1="0" y1="4" x2="22" y2="4" stroke="#9aa59f" strokeWidth="1.5" strokeDasharray="4 4" /></svg>{prevSeries ? prevTxt : `${prevTxt} (whole period, ${p1(k.prevReturnPct)})`}</span>}
         {since && <span className="mu2">lighter bars and dotted line = still coming in, will rise</span>}
       </div>
@@ -563,8 +563,8 @@ function Months({ data }) {
                 <YAxis domain={[0, 100]} tickFormatter={v => `${v}%`} tick={{ fontSize: 11, fill: '#76807b' }} width={44} axisLine={false} tickLine={false} />
                 <Tooltip isAnimationActive={false} formatter={v => `${Number(v).toFixed(1)}%`} wrapperStyle={{ pointerEvents: 'none', zIndex: 5 }} contentStyle={{ borderRadius: 10, border: '1px solid #e3e9e5', fontSize: 12 }} />
                 <Legend iconType="plainline" wrapperStyle={{ fontSize: 11.5 }} />
-                <Line type="monotone" dataKey="Total return %" stroke="#18221d" strokeWidth={2} dot={{ r: 3, fill: '#fff' }} isAnimationActive={false} />
-                <Line type="monotone" dataKey="Retained %" stroke="#5e9a78" strokeWidth={2} dot={{ r: 3, fill: '#fff' }} isAnimationActive={false} />
+                <Line connectNulls type="monotone" dataKey="Total return %" stroke="#18221d" strokeWidth={2} dot={{ r: 3, fill: '#fff' }} isAnimationActive={false} />
+                <Line connectNulls type="monotone" dataKey="Retained %" stroke="#5e9a78" strokeWidth={2} dot={{ r: 3, fill: '#fff' }} isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>

@@ -1,6 +1,7 @@
 import { useState, useRef, Fragment, useEffect } from 'react'
 import { C, fmt, fmtN, pct } from './utils.js'
 import { useIsMobile } from './responsive/useBreakpoint.js'
+import { isDesktopNL } from './shell/seriesPalette.js'
 import { BarChart, Bar, LineChart, Line, AreaChart, Area, ComposedChart, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine, LabelList, ResponsiveContainer, PieChart, Pie, Cell, Treemap } from 'recharts'
 
 export { BarChart, Bar, LineChart, Line, AreaChart, Area, ComposedChart, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine, LabelList, ResponsiveContainer, PieChart, Pie, Cell, Treemap }
@@ -439,7 +440,7 @@ export function MultiLineChart({ dailyArr, channels }) {
         <YAxis tick={{ fontSize: 10, fill: C.t3 }} tickFormatter={v => v >= 1e5 ? `${(v / 1e5).toFixed(0)}L` : v} width={40} />
         <Tooltip content={<ChartTooltip />} />
         <Legend {...chartLegendProps({ fontSize: 10, iconSize: 8 })} />
-        {channels.map(ch => <Line key={ch} type="monotone" dataKey={ch} stroke={C.ch[ch]} strokeWidth={2} dot={false} />)}
+        {channels.map(ch => <Line key={ch} type="monotone" dataKey={ch} stroke={C.ch[ch]} strokeWidth={2} dot={false} connectNulls={isDesktopNL()} />)}
       </LineChart>
     </ResponsiveContainer>
   )
@@ -604,8 +605,8 @@ export function TrendAnalysisCard({ title, daily, grossColor, grossGradId, revKe
           {!isMob && <Legend {...chartLegendProps({ fontSize: 11 })} />}
           <Area yAxisId="rev" type="monotone" dataKey={revKey} name="Gross Revenue" stroke={grossColor} fill={`url(#${gradId})`} strokeWidth={2} dot={false} />
           {showNet && <Area yAxisId="rev" type="monotone" dataKey="_net" name="Net Revenue" stroke={C.acd} fill={`url(#${gradId}_net)`} strokeWidth={2} dot={false} strokeDasharray="4 2" />}
-          {showCogs && <Line yAxisId="rev" type="monotone" dataKey="_cogs" name="COGS" stroke="#F59E0B" strokeWidth={1.5} dot={false} strokeDasharray="3 3" />}
-          {showSnd && <Line yAxisId="rev" type="monotone" dataKey="_snd" name="SnD" stroke="#92720A" strokeWidth={1.5} dot={false} strokeDasharray="3 3" />}
+          {showCogs && <Line yAxisId="rev" type="monotone" dataKey="_cogs" name="COGS" stroke="#F59E0B" strokeWidth={1.5} dot={false} strokeDasharray="3 3" connectNulls={isDesktopNL()} />}
+          {showSnd && <Line yAxisId="rev" type="monotone" dataKey="_snd" name="SnD" stroke="#92720A" strokeWidth={1.5} dot={false} strokeDasharray="3 3" connectNulls={isDesktopNL()} />}
         </ComposedChart>
       </ResponsiveContainer>
       </div>
