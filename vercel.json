@@ -5,11 +5,8 @@
   "regions": ["bom1"],
   "functions": {
     "api/*.js": {
-      "maxDuration": 300
-    },
-    "api/push-admin.js": {
       "maxDuration": 300,
-      "includeFiles": "public/{alerts-data,inv-data}.json"
+      "excludeFiles": "{public/*-data*.json,dist/**}"
     }
   },
   "crons": [
