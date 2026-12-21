@@ -27,7 +27,7 @@ const mock = http.createServer((req, res) => {
       res.end(JSON.stringify({ id: 'h1', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', usage: { input_tokens: 900, output_tokens: 40 }, content: [{ type: 'text', text: JSON.stringify(route) }] }));
       return;
     }
-    calls.push({ model: body.model, tool_choice: body.tool_choice?.type, n_tools: body.tools?.length || 0, max_tokens: body.max_tokens, kb_ttl: Array.isArray(body.system) ? body.system[0]?.cache_control?.ttl : null, pc: JSON.stringify(body.messages || []).includes('PERIOD COMPARE') });
+    calls.push({ model: body.model, tool_choice: body.tool_choice?.type, n_tools: body.tools?.length || 0, max_tokens: body.max_tokens, kb_ttl: Array.isArray(body.system) ? body.system[0]?.cache_control?.ttl : null, pc: JSON.stringify(body.messages || []).includes('PERIOD COMPARE'), ct: JSON.stringify(body.messages || []).includes('CATEGORY TOTALS') });
     const last = body.messages?.at(-1);
     const sawTool = Array.isArray(last?.content) && last.content.some(b => b.type === 'tool_result');
     const usage = { input_tokens: 12, output_tokens: 30, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 };
@@ -119,6 +119,11 @@ check('period_compare run in code: first model call has it and is not forced to 
 calls.length = 0;
 a = await s.ask('Why did RTO % change this month vs last month?', { debugTiming: true });
 check('not a sales question (RTO): no period_compare, agent as before', !(a.body.timing?.counters || {}).period_compare_prerun && calls[0]?.pc === false && calls[0]?.tool_choice === 'any', JSON.stringify(calls).slice(0, 300));
+// Category totals for one period (canary 00116, 21 Dec 2026: 27 s with an uncached bq read) come from memory, in code
+calls.length = 0;
+a = await s.ask('Top 5 D2C categories by gross revenue last month', { debugTiming: true });
+const cc = a.body.timing?.counters || {};
+check('category totals run in code: first model call has them, not forced to a tool', cc.category_totals_prerun === 1 && calls[0]?.ct === true && calls[0]?.tool_choice === 'auto', JSON.stringify({ calls, cc }).slice(0, 300));
 await s.stop();
 
 mock.close();

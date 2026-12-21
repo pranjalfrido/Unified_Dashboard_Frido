@@ -100,3 +100,15 @@ export function istTime(iso) {
 // The one inventory data time (item 11, 20 Dec 2026): the hourly stock snapshot time, as the Inventory Health page shows it.
 // The file's asOf (when the file was built) is never quoted; the fast lane, every tool and the agent use this.
 export const inventoryDataTime = data => istTime(data?.lastSnapshotUpdated || data?.asOf);
+
+// A query that reads no table ("SELECT 1", "SELECT CURRENT_DATE()") is a connection probe: it costs a BigQuery round trip
+// (1.6 s on canary 00116, 21 Dec 2026) and answers nothing. Not run; today's date is already in the prompt.
+export function isProbeSql(sql) {
+  const body = String(sql || '')
+    .replace(/--[^\n]*|#[^\n]*/g, ' ')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g, "''")
+    .trim();
+  if (!/^\(?\s*(?:with|select)\b/i.test(body)) return false;
+  return !/\bfrom\b/i.test(body);
+}

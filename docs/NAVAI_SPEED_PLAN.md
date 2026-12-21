@@ -446,3 +446,13 @@ in-process hourly timer then; keep the start-up build. Caveats: the refresh reac
   ads / margin / P&L / stock questions are not routed. Outside the covered dates it declines and the agent works as before.
 - Tests: `scripts/test-period-compare.mjs` (41 checks on the committed files + synthetic syncing day + routing),
   `smoke-chat-local` (pre-run in /chat; an RTO question is not routed). Test set rows 195–196.
+
+### Canary 00116-xaw fixes (21 Dec 2026, navai/phase2)
+
+Canary 00116 (d1497810, streaming off): wow 12.8 s (was 52.4), MyFrido 13.7 s (was 45.9), P&L 9.5 s (cache hit 1 ms), no "window is not defined". Fixes:
+1. **% of change**: contributor / effect shares only when every part is within the net change, else `pct_of_previous_total`; the answer's "x% of the change" is rewritten by the same rule (`compareShareFix`).
+2. **Whole-rupee ASP / AOV after an arrow**: the ₹ guard read "₹1,392 → ₹1,340" as a total and wrote ₹1.34 K; "→" / "->" now count as a continuation of the per-unit word, and a K value after ASP / AOV is restored from the tool's whole-rupee value (`perUnitWholeFix`).
+3. **Transfer averages**: both paths already use the same Inventory Health 7-day avg (`transferAnswer` on the same index). The two answers differed because the file's 7-day window moved from 13–19 to 14–20 Dec between the runs (FR-OPC-M1 BLR 20 → 37/day; 12–18 Dec gave 16). The source line now names the window; a test checks both paths give identical text for the same file.
+4. **SQL probes**: a query that reads no table is not run (`isProbeSql`).
+5. **Category totals in code** (`category_totals` pre-run): from the Sales file's own catMap for last month / MTD, else the daily SKU copy; ~10 ms instead of a 16 s bq read.
+Tests: scripts/test-canary6-fixes.mjs (66), smoke-chat-local category pre-run, test set rows 197–198.

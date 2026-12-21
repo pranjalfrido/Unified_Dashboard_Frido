@@ -23,9 +23,9 @@ import { runPnlTool, TABS as PNL_TAB } from './lib/pnlTool.js';
 import { runCnTool } from './lib/cnTool.js';
 import { runDashboardApi, ENDPOINTS as DASH_ENDPOINTS } from './lib/dashboardApi.js';
 import { isBillingError, alertBilling, UNAVAILABLE_MESSAGE } from './lib/billingAlert.js';
-import { normalizeSql, datesBlock, istDates } from './lib/dates.js';
+import { normalizeSql, datesBlock, istDates, isProbeSql } from './lib/dates.js';
 import { periodInfo, resolveDateRange, previousPeriod } from './lib/dateRange.js';
-import { captureSalesDaily, periodCompare, planCompare } from './lib/periodCompare.js';
+import { captureSalesDaily, periodCompare, planCompare, compareShareFix, perUnitWholeFix, categoryTotals, planCategory } from './lib/periodCompare.js';
 import { enrichSkus, wrongNames } from './lib/skuMaster.js';
 import { freshnessNote } from './lib/freshness.js';
 import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion, cachedSkuNames } from './lib/productMatch.js';
@@ -128,6 +128,10 @@ async function executeTool(user, command, target, seen) {
   if (!sqlOk.ok) return sqlOk;
   // Force IST in any SQL the model wrote (CURRENT_DATE() -> CURRENT_DATE('Asia/Kolkata')).
   if (target === 'bigquery' || target === 'supabase') command = normalizeSql(command, target);
+  if ((target === 'bigquery' || target === 'supabase') && isProbeSql(command)) {
+    log({ user: user.email, role: user.role, target, command: command.slice(0, 200), allowed: false, reason: 'probe_query' });
+    return { ok: false, denied: true, text: 'Not run: this query reads no table. The connection works and today\'s date is in the prompt — query the table you need, or answer from the data you already have.' };
+  }
 
   const authzResult = authorizeToolCall(user, 'run_command', target);
   if (!authzResult.ok) {
@@ -837,7 +841,14 @@ const httpServer = http.createServer(async (req, res) => {
         if (r.ok) { preCompare = r; toolTexts.push(r.text); T.count('period_compare_prerun'); }
         else T.count('period_compare_not_covered');
       }
-      const preBlock = [periodNote, preCompare ? `PERIOD COMPARE (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
+      // Category / sub-category totals for one period (canary 00116: 27 s, 16 s of it an uncached bq read): from memory, in code.
+      const catPlan = preCompare || isAcknowledgement(latestQ) ? null : planCategory(latestQ, q => resolveDateRange(q));
+      if (catPlan && checkEndpoint(user, 'bq', { params: {} }).ok) {
+        const r = categoryTotals(catPlan);
+        if (r.ok) { preCompare = r; toolTexts.push(r.text); T.count('category_totals_prerun'); }
+        else T.count('category_totals_not_covered');
+      }
+      const preBlock = [periodNote, preCompare ? `${preCompare.text.startsWith('category_totals') ? 'CATEGORY TOTALS' : 'PERIOD COMPARE'} (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
       if (preBlock && loopMessages.length && loopMessages[loopMessages.length - 1].role === 'user') {
         const last = loopMessages[loopMessages.length - 1];
         last.content = Array.isArray(last.content) ? [{ type: 'text', text: preBlock }, ...last.content] : `${preBlock}
@@ -1169,6 +1180,9 @@ ${last.content}`;
         if (done.text && done.text !== finalText) { for (const f of done.fixes) T.count(`answer_fix_${f}`); finalText = done.text; }
         // a compare whose last day is still syncing: headline from the complete, same-weekday days; the day is never a driver
         if (syncCompare && CHANGE_Q.test(lastQuestion)) { const sf = syncFix(finalText, syncCompare, toolTexts); if (sf !== finalText) { T.count('answer_fix_sync_day'); finalText = sf; } }
+        // "x% of the change" only when the part fits inside the net change; otherwise % of the previous period (period_compare headline)
+        { const cs = compareShareFix(finalText, toolTexts); if (cs !== finalText) { T.count('answer_fix_change_share'); finalText = cs; } }
+        { const pw = perUnitWholeFix(finalText, toolTexts); if (pw !== finalText) { T.count('answer_fix_per_unit_whole'); finalText = pw; } }
         const withQty = quantityBackstop(lastQuestion, finalText, [...new Set(failures)]);
         if (withQty !== finalText) { T.count('answer_fix_quantity'); finalText = withQty; }
       }

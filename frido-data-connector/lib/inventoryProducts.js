@@ -36,6 +36,12 @@ const LOC_WORDS = [
 
 // ── index (kept in the snapshot) ─────────────────────────────────────────────
 // rows: { s: sku, p: product, c: category, u: units, a: avg sale, o: order allocation, d: doi, st: status, w: website, L: { loc: [units, avg] } }
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export function windowText(w) {
+  const a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(w?.start || ''), b = /^(\d{4})-(\d{2})-(\d{2})$/.exec(w?.end || '');
+  if (!a || !b) return null;
+  return a[2] === b[2] ? `${+a[3]}–${+b[3]} ${MON3[+b[2] - 1]}` : `${+a[3]} ${MON3[+a[2] - 1]} – ${+b[3]} ${MON3[+b[2] - 1]}`;
+}
 export function buildInventoryIndex(data) {
   if (!Array.isArray(data?.skus)) return null;
   const rows = [];
@@ -51,7 +57,9 @@ export function buildInventoryIndex(data) {
     rows.push({ s: s.sku, p: s.subCategory || '', c: s.category || '', u, a: Number(s.avgSale) || 0, o: Number(s.orderAllocation) || 0,
       d: s.doi ?? null, st: s.stockStatus || '', w: s.websiteStatus || '', L });
   }
-  return { asOf: data.lastSnapshotUpdated || data.asOf || null, time: inventoryDataTime(data), rows };
+  // the 7-day sales window behind every avg sale (it moves one day each morning; 21 Dec 2026: FR-OPC-M1 went 173 → 315/day when
+  // 13–19 Dec became 14–20 Dec, and two answers an hour apart looked inconsistent)
+  return { asOf: data.lastSnapshotUpdated || data.asOf || null, time: inventoryDataTime(data), win: windowText(data.avgSaleWindow), rows };
 }
 
 // ── aggregation (page rules) ─────────────────────────────────────────────────
@@ -162,7 +170,7 @@ export function inventoryAnswer(idx, question, opts = {}) {
 const n0 = v => indianInt(v);
 const perDay = v => (v > 0 && v < 10 && v % 1 ? v.toFixed(1) : indianInt(v));
 const doiTxt = d => (d == null ? 'DOI n/a (no sales)' : `DOI ${n0(d)} days`);
-const source = idx => `Source: Inventory > Health (Regular warehouses, 7-day avg sale) · stock as of ${idx.time}.`;
+const source = idx => `Source: Inventory > Health (Regular warehouses, 7-day avg sale${idx.win ? ` ${idx.win}` : ''}) · stock as of ${idx.time}.`;
 const allocNote = t => (t.alloc > t.avg ? ` (DOI uses order allocation ${perDay(t.alloc)}/day, the larger)` : '');
 const whLine = rows => {
   const w = warehouses(rows).filter(x => x.units > 0).sort((a, b) => b.units - a.units);

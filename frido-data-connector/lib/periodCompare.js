@@ -41,6 +41,21 @@ const money = v => `${formatRupees(v)} (raw ${Math.round(v)})`;
 const pct = (a, b) => (b ? ((a - b) / Math.abs(b)) * 100 : null);
 const pctText = p => (p == null ? 'n/a' : `${p >= 0 ? '+' : '−'}${Math.abs(p).toFixed(1)}%`);
 const share = (part, whole) => (whole ? `${((part / whole) * 100).toFixed(1)}%` : 'n/a');
+// "share of the change" only means something when no single part is bigger than the net change (Suraj, 21 Dec 2026, canary
+// 00116: "Heating Belt +₹11.23 L (+2.2% of change)" when the net change was ₹8.26 L). Shares are written as placeholders and
+// settled at the end: share of the change when every part fits inside it, otherwise % of the previous period's total.
+const SHARE_MARK = '\u0000S';
+const shareMark = part => `${SHARE_MARK}${part}\u0000`;
+function settleShares(text, dGross, prevGross) {
+  const parts = [...text.matchAll(/\u0000S(-?[\d.e+-]+)\u0000/g)].map(m => Math.abs(Number(m[1])));
+  const ofChange = dGross !== 0 && parts.every(p => p <= Math.abs(dGross) * 1.0005);
+  const body = text.replace(/\u0000S(-?[\d.e+-]+)\u0000/g, (_, v) => {
+    const x = Number(v);
+    if (ofChange) return share(x, dGross);
+    return prevGross ? `${x >= 0 ? '+' : '−'}${Math.abs((x / prevGross) * 100).toFixed(1)}%` : 'n/a';
+  });
+  return { ofChange, text: ofChange ? body : body.replace(/\bshare_of_(?:total_)?change\b/g, 'pct_of_previous_total') };
+}
 
 // ── store ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const store = new Map();   // file name -> { asOf, start, end, d2cSku, skuInfo, d2cDay, chDay, adsDay }
@@ -78,7 +93,12 @@ export function captureSalesDaily(name, data) {
     return o;
   });
   const adsDay = (data.ads?.daily || []).map(r => [own(r.date), own(r.platform), Number(r.spend) || 0]);
-  const copy = { asOf: own(data.asOf || data.lastSnapshotUpdated || null), start: own(data.mtdStart), end: own(data.mtdEnd), d2cSku, skuInfo: ownInfo, d2cDay, chDay, adsDay };
+  // the Sales page's own D2C category / sub-category totals for the file's whole range (orders are distinct orders, which a
+  // sum of days or SKUs cannot give); used by categoryTotals when a question's range is exactly the file's range
+  const ordersOf = o => (typeof o === 'number' ? o : Number(o?.size) || 0);
+  const catRows = mapObj => Object.entries(mapObj || {}).map(([k, v]) => [own(k), Number(v?.rev) || 0, ordersOf(v?.orders), Number(v?.units) || 0]);
+  const cats = { cat: catRows(data.shopify.catMap), sub: catRows(data.shopify.subCatMap) };
+  const copy = { asOf: own(data.asOf || data.lastSnapshotUpdated || null), start: own(data.mtdStart), end: own(data.mtdEnd), d2cSku, skuInfo: ownInfo, d2cDay, chDay, adsDay, cats };
   store.set(name, copy);
   return { rows: n, days: d2cDay.length };
 }
@@ -214,13 +234,13 @@ export function periodCompare({ scope = 'd2c', current, previous } = {}, { today
     const aspA = A.gross / A.units, aspB = Bp.gross / Bp.units;
     const vol = (A.units - Bp.units) * aspB, price = (aspA - aspB) * A.units;
     lines.push('', '== why: volume vs price (Δ gross = volume effect + price/mix effect, exactly; units × ASP)', 'effect\tvalue\tshare_of_change\tdetail',
-      `volume (units)\t${money(vol)}\t${share(vol, dGross)}\tunits ${indianInt(Bp.units)} → ${indianInt(A.units)} at the previous ASP ${formatRupees(aspB, { perUnit: true })}`,
-      `price / mix (ASP)\t${money(price)}\t${share(price, dGross)}\tASP ${formatRupees(aspB, { perUnit: true })} → ${formatRupees(aspA, { perUnit: true })} (gross ÷ units)`);
+      `volume (units)\t${money(vol)}\t${shareMark(vol)}\tunits ${indianInt(Bp.units)} → ${indianInt(A.units)} at the previous ASP ${formatRupees(aspB, { perUnit: true })}`,
+      `price / mix (ASP)\t${money(price)}\t${shareMark(price)}\tASP ${formatRupees(aspB, { perUnit: true })} → ${formatRupees(aspA, { perUnit: true })} (gross ÷ units)`);
     if (!A.noOrders && !Bp.noOrders && A.orders && Bp.orders) {
       const aovA = A.gross / A.orders, aovB = Bp.gross / Bp.orders;
       const ov = (A.orders - Bp.orders) * aovB, ap = (aovA - aovB) * A.orders;
-      lines.push('', '== why: orders vs order value (the same change split by orders × AOV)', 'effect\tvalue\tshare_of_change\tdetail', `orders\t${money(ov)}\t${share(ov, dGross)}\torders ${indianInt(Bp.orders)} → ${indianInt(A.orders)} at the previous AOV ${formatRupees(aovB, { perUnit: true })}`,
-        `order value (AOV)\t${money(ap)}\t${share(ap, dGross)}\tAOV ${formatRupees(aovB, { perUnit: true })} → ${formatRupees(aovA, { perUnit: true })} (gross ÷ orders)`);
+      lines.push('', '== why: orders vs order value (the same change split by orders × AOV)', 'effect\tvalue\tshare_of_change\tdetail', `orders\t${money(ov)}\t${shareMark(ov)}\torders ${indianInt(Bp.orders)} → ${indianInt(A.orders)} at the previous AOV ${formatRupees(aovB, { perUnit: true })}`,
+        `order value (AOV)\t${money(ap)}\t${shareMark(ap)}\tAOV ${formatRupees(aovB, { perUnit: true })} → ${formatRupees(aovA, { perUnit: true })} (gross ÷ orders)`);
     }
   }
 
@@ -240,7 +260,7 @@ export function periodCompare({ scope = 'd2c', current, previous } = {}, { today
       });
       return [...o.values()];
     };
-    const row = (label, x) => `${label}\t${money(x.a)}\t${money(x.b)}\t${money(x.a - x.b)}\t${pctText(pct(x.a, x.b))}\t${share(x.a - x.b, dGross)}\t${indianInt(x.ua)}\t${indianInt(x.ub)}`;
+    const row = (label, x) => `${label}\t${money(x.a)}\t${money(x.b)}\t${money(x.a - x.b)}\t${pctText(pct(x.a, x.b))}\t${shareMark(x.a - x.b)}\t${indianInt(x.ua)}\t${indianInt(x.ub)}`;
     const hdr = name => `${name}\tcurrent\tprevious\tchange\tchange_pct\tshare_of_total_change\tunits_current\tunits_previous`;
     if (scope === 'd2c') {
       const sc = agg(r => r[2]).sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b));
@@ -270,7 +290,7 @@ export function periodCompare({ scope = 'd2c', current, previous } = {}, { today
       rows.push({ k: k === 'Shopify' ? 'D2C' : k, a, b });
     }
     rows.sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b));
-    lines.push('', '== by channel', 'channel\tcurrent\tprevious\tchange\tchange_pct\tshare_of_total_change', ...rows.map(x => `${x.k}\t${money(x.a)}\t${money(x.b)}\t${money(x.a - x.b)}\t${pctText(pct(x.a, x.b))}\t${share(x.a - x.b, dGross)}`));
+    lines.push('', '== by channel', 'channel\tcurrent\tprevious\tchange\tchange_pct\tshare_of_total_change', ...rows.map(x => `${x.k}\t${money(x.a)}\t${money(x.b)}\t${money(x.a - x.b)}\t${pctText(pct(x.a, x.b))}\t${shareMark(x.a - x.b)}`));
   } else {
     lines.push('', `NOTE: category / SKU detail by day is not in the data files for ${SCOPE_LABEL(scope)}; use dashboard_api bq with this channel's subChannel and both ranges if the question needs it.`);
   }
@@ -298,8 +318,12 @@ export function periodCompare({ scope = 'd2c', current, previous } = {}, { today
       ...plats.map(p => `${p}\t${money(sa[p] || 0)}\t${money(sb[p] || 0)}\t${pctText(pct(sa[p] || 0, sb[p] || 0))}`),
       `TOTAL\t${money(ta)}\t${money(tb)}\t${pctText(pct(ta, tb))}`);
   }
-  lines.push('', 'WRITE: the headline line (gross current vs previous, change %); one line on volume vs price; the top 3 contributors with their share of the change; one line each on returns and ad spend if they moved; one line on what this data cannot say (no promotions calendar, no traffic data). Name a day only from the daily table, with its weekday as given.');
-  return { ok: true, text: lines.join('\n'), meta: { scope, current: { start: current.start, end: curEnd }, previous: { start: previous.start, end: prevEnd }, dGross } };
+  const settled = settleShares(lines.join('\n'), dGross, Bp.gross);
+  const shareRule = settled.ofChange
+    ? 'the top 3 contributors with their ₹ change and their share of the change (share_of_total_change)'
+    : 'the top 3 contributors with their ₹ change, and if a % is given, the pct_of_previous_total column written as "x% of the previous period" — never "% of the change": single contributors are bigger than the net change here';
+  const text = `${settled.text}\n\nWRITE: the headline line (gross current vs previous, change %); one line on volume vs price (₹ effects; ASP / AOV in whole rupees as given); ${shareRule}; one line each on returns and ad spend if they moved; one line on what this data cannot say (no promotions calendar, no traffic data). Name a day only from the daily table, with its weekday as given.`;
+  return { ok: true, text, meta: { scope, current: { start: current.start, end: curEnd }, previous: { start: previous.start, end: prevEnd }, dGross, prevGross: Bp.gross, ofChange: settled.ofChange } };
 }
 
 // ── routing: a sales "why did it change" question gets the compare in code, before the first model call ──────────────
@@ -316,4 +340,120 @@ export function planCompare(question, resolve, previous) {
   const prev = r.compare || previous(r);
   if (!prev?.start || !prev?.end) return null;
   return { scope: scopeOf(q) || 'all', current: { start: r.start, end: r.end }, previous: { start: prev.start, end: prev.end } };
+}
+
+// ── answer check: "x% of (the) change" in the written answer (Suraj, 21 Dec 2026, canary 00116) ─────────────────────────
+// The net change and the previous total come from the period_compare headline in the tool texts. For each "₹A … x% of the
+// change": when |A| is bigger than the net change the phrase becomes "x% of the previous period" (A ÷ previous total); when it
+// fits, a wrong x is replaced by A ÷ net change. Lines without a ₹ amount before the % are left alone.
+const OF_CHANGE = /([+−-]?)(\d+(?:\.\d+)?)\s?%\s+of\s+(?:the\s+)?(?:total\s+|net\s+|overall\s+)?change\b/gi;
+export function compareFacts(toolTexts = []) {
+  const t = [...toolTexts].reverse().find(x => String(x).startsWith('period_compare →'));
+  if (!t) return null;
+  const m = /^gross_revenue\t[^\t]*\(raw (-?\d+)\)\t[^\t]*\(raw (-?\d+)\)\t[^\t]*\(raw (-?\d+)\)/m.exec(t);
+  return m ? { cur: Number(m[1]), prev: Number(m[2]), net: Number(m[3]) } : null;
+}
+export function compareShareFix(text, toolTexts) {
+  const f = compareFacts(toolTexts);
+  const s = String(text || '');
+  if (!f || !f.net || !f.prev) return s;
+  return s.split('\n').map(line => line.replace(OF_CHANGE, (whole, sign, num, at) => {
+    const before = line.slice(0, at);
+    const rs = [...before.matchAll(/([+−-]?)₹\s?(\d(?:[\d,]*\d)?(?:\.\d+)?)\s?(Cr|L|K)?(?![A-Za-z0-9])/g)].at(-1);
+    if (!rs) return whole;
+    const a = Number(rs[2].replace(/,/g, '')) * ({ Cr: 1e7, L: 1e5, K: 1e3 }[rs[3]] || 1) * (/[−-]/.test(rs[1]) ? -1 : 1);
+    const dec = (num.split('.')[1] || '').length;
+    const fmt = v => `${sign || v < 0 ? (v < 0 ? '−' : '+') : ''}${Math.abs(v).toFixed(Math.max(1, dec))}%`;
+    if (Math.abs(a) > Math.abs(f.net) * 1.0005) return `${fmt((a / f.prev) * 100)} of the previous period`;
+    const want = (a / f.net) * 100, shown = Number(num) * (/[−-]/.test(sign) ? -1 : 1);
+    const unit = rs[3] ? { Cr: 1e7, L: 1e5, K: 1e3 }[rs[3]] : 1;
+    const tol = 0.5 * 10 ** -dec + ((unit * 0.005 * (rs[2].includes('.') ? 1 : 100)) / Math.abs(f.net)) * 100;
+    if (Math.abs(Math.abs(shown) - Math.abs(want)) <= tol) return whole;
+    return whole.replace(`${sign}${num}`, fmt(want).replace(/%$/, ''));
+  })).join('\n');
+}
+
+// ASP / AOV written in K ("₹1,392 → ₹1.34 K"): per-unit and per-order values are whole rupees. The whole-rupee value is taken
+// from a tool text's ASP / AOV line that rounds to the K figure; with none, the K figure stays (the guard flags it).
+const PER_WORD = /\b(?:ASP|AOV|average selling price|average order value|avg\.? selling price|avg\.? order value|revenue per (?:unit|order))\b/i;
+export function perUnitWholeFix(text, toolTexts = []) {
+  const s = String(text || '');
+  const whole = [];
+  for (const l of toolTexts.join('\n').split('\n')) if (PER_WORD.test(l)) for (const m of l.matchAll(/₹\s?(\d{1,3}(?:,\d{2,3})+|\d{3,5})(?![\d.,]*\s?(?:Cr|L|K)\b)/g)) whole.push(Number(m[1].replace(/,/g, '')));
+  if (!whole.length) return s;
+  return s.split('\n').map(line => {
+    const w = PER_WORD.exec(line);
+    if (!w) return line;
+    const head = line.slice(0, w.index + w[0].length);
+    const tail = line.slice(w.index + w[0].length).replace(/^([^\n]{0,60}?)₹\s?(\d+(?:\.\d+)?)\s?K\b/, (all, pre, k) => {
+      const dec = (k.split('.')[1] || '').length;
+      const hit = whole.find(v => (v / 1000).toFixed(dec) === Number(k).toFixed(dec));
+      return hit ? `${pre}₹${indianInt(hit)}` : all;
+    });
+    const tail2 = tail.replace(/^([^\n]{0,60}?(?:→|->|\bto\b)\s*\**)₹\s?(\d+(?:\.\d+)?)\s?K\b/, (all, pre, k) => {
+      const dec = (k.split('.')[1] || '').length;
+      const hit = whole.find(v => (v / 1000).toFixed(dec) === Number(k).toFixed(dec));
+      return hit ? `${pre}₹${indianInt(hit)}` : all;
+    });
+    return head + tail2;
+  }).join('\n');
+}
+
+
+// ── category totals (Suraj, 21 Dec 2026, canary 00116: "Top 5 D2C categories by gross revenue last month" took 27 s, 16 s of it
+// an uncached dashboard_api bq read). Served from memory:
+//   - range = a Sales data file's own range (last month, month to date): the page's catMap / subCatMap, orders included;
+//   - any other covered range: the daily SKU copy summed (gross and units; orders by category are distinct orders and are not
+//     in the daily copy, so that column is left out).
+// D2C, MyFrido and Mobility only (marketplaces have no category split in these files).
+export function categoryTotals({ scope = 'd2c', start, end, level = 'category', daily = false } = {}) {
+  if (!['d2c', 'myfrido', 'mobility'].includes(scope)) return { ok: false, text: `category totals cover D2C only (asked: ${SCOPE_LABEL(scope)}).` };
+  const m = merged();
+  if (!m.first || !start || !end || start < m.first || end > m.last || start > end) return { ok: false, text: `category totals: ${start}..${end} is outside the data files (${m.first}..${m.last}).` };
+  const sub = level === 'sub_category';
+  const file = scope === 'd2c' && !daily ? [...store.values()].find(f => f.start === start && f.end === end && f.cats?.cat?.length) : null;
+  let rows, exact = false;
+  if (file) {
+    exact = true;
+    rows = (sub ? file.cats.sub : file.cats.cat).map(([k, g, o, u]) => ({ k, g, o, u }));
+  } else {
+    const days = new Set(datesOf(start, end));
+    const o = new Map();
+    eachSku(m, (d, sku, sb, gross, units) => {
+      if (!days.has(d) || (scope !== 'd2c' && sb !== scope)) return;
+      const k = (sub ? m.skuInfo[sku]?.[1] : m.skuInfo[sku]?.[0]) || 'Other';
+      const x = o.get(k) || { k, g: 0, o: null, u: 0 };
+      x.g += gross; x.u += units; o.set(k, x);
+    });
+    rows = [...o.values()];
+  }
+  rows = rows.filter(r => r.g || r.u).sort((a, b) => b.g - a.g);
+  const tot = rows.reduce((t, r) => ({ g: t.g + r.g, u: t.u + r.u, o: r.o == null || t.o == null ? null : t.o + r.o }), { g: 0, u: 0, o: 0 });
+  const withOrders = exact && rows.every(r => r.o != null);
+  const name = sub ? 'sub_category' : 'category';
+  const lines = [
+    `category_totals → ${SCOPE_LABEL(scope)} gross revenue (inc GST) by ${sub ? 'sub-category' : 'category'} · ${rangeText(start, end)} · computed by the connector from the Sales page's ${exact ? 'own category table for this range' : 'daily SKU data, summed'}${m.asOf ? ` (as of ${m.asOf})` : ''}`,
+    'VERIFICATION: figures are the Sales page\'s own numbers. Quote them as they are; ranks, shares and the total are computed here, do not recompute them.',
+    ...(withOrders ? [] : ['NOTE: orders by category are not in the daily data for this range (an order can hold several categories); give gross and units only.']),
+    '',
+    `rank\t${name}\tgross\tshare_of_total\t${withOrders ? 'orders\t' : ''}units`,
+    ...rows.map((r, i) => `${i + 1}\t${r.k}\t${money(r.g)}\t${share(r.g, tot.g)}\t${withOrders ? `${indianInt(r.o)}\t` : ''}${indianInt(r.u)}`),
+    `TOTAL\tall ${rows.length} ${sub ? 'sub-categories' : 'categories'}\t${money(tot.g)}\t100.0%\t${withOrders ? 'n/a (one order can span categories)\t' : ''}${indianInt(tot.u)}`,
+    '',
+    'WRITE: headline = the top one with its gross and share; the table of the ranks asked for (top 5 if asked, else top 10) with gross, share, units (and orders if given); one line on what the shown ones add up to as a share of the total (sum the share_of_total values shown). Source: Sales page.',
+  ];
+  return { ok: true, text: lines.join('\n'), meta: { scope, start, end, exact, rows: rows.length } };
+}
+
+const CATEGORY_WORDS = /\b(?:categor(?:y|ies)|sub-?\s?categor(?:y|ies))\b/i;
+// "Top 5 D2C categories by gross revenue last month", "category-wise sales this month", "sales by sub-category in Nov".
+export function planCategory(question, resolve) {
+  const q = String(question || '');
+  if (!CATEGORY_WORDS.test(q) || NOT_SALES.test(q) || CHANGE_WORDS.test(q)) return null;
+  if (!SALES_WORDS.test(q) && !/\b(?:top|best|biggest|largest|leading)\b/i.test(q)) return null;
+  const scope = scopeOf(q) || 'd2c';
+  if (!['d2c', 'myfrido', 'mobility'].includes(scope)) return null;
+  const r = resolve(q);
+  if (!r || r.empty || !r.start || !r.end || r.compare) return null;
+  return { scope, start: r.start, end: r.end, level: /\bsub-?\s?categor/i.test(q) ? 'sub_category' : 'category' };
 }

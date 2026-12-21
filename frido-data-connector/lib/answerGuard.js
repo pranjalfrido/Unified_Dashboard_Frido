@@ -84,7 +84,7 @@ const RUPEE_PLAIN = /([-−]?)₹\s?([\d,]+(?:\.\d+)?)(?!\d)(?!\s?(?:Cr|L|K)(?![
 // Per-order / per-unit / per-customer amounts (AOV ₹1,694, CAC ₹641, ASP, price, cost per order or shipment, ₹/day) stay
 // whole rupees below ₹1 L (Suraj, 20 Dec 2026). Known from the words just before the amount (same line or table cell), the
 // words just after it ("₹420 per order", "₹1,200/day"), or the table column header.
-const PER_UNIT_BEFORE = /(?:\b(?:AOV|ASP|CAC|CPO|CPC|CPM|CPA|MRP|price|prices|priced|average order value|avg|average|per (?:order|unit|customer|shipment|day|item|piece|sku|pair)|cost per \w+|each|a day|daily)\b)(?:[^₹|\n]{0,30}|[^|\n]{0,45}?\b(?:from|to|vs\.?|and|versus)\s+)$/i;
+const PER_UNIT_BEFORE = /(?:\b(?:AOV|ASP|CAC|CPO|CPC|CPM|CPA|MRP|price|prices|priced|average order value|avg|average|per (?:order|unit|customer|shipment|day|item|piece|sku|pair)|cost per \w+|each|a day|daily)\b)(?:[^₹|\n]{0,30}|[^|\n]{0,45}?(?:\b(?:from|to|vs\.?|and|versus)\s+|(?:→|->|⟶|=>)\s*))$/i;
 const PER_UNIT_ROW = /^\W*(?:AOV|ASP|CAC|CPO|CPC|CPM|CPA|MRP|avg\.?\s+(?:order|selling)\s+(?:value|price)|average\s+(?:order\s+value|selling\s+price)|price|cost\s+per\s+\w+)\b/i;
 const PER_UNIT_AFTER = /^(?:\s*(?:\/|per|a|an)\s?(?:order|unit|customer|shipment|day|item|piece|sku|pair)\b|\**\s*·\s*(?:D2C\s+|Amazon\s+)?(?:AOV|ASP|CAC|CPO|MRP|price)\b)/i;
 const PER_UNIT_HEADER = /\b(?:AOV|ASP|CAC|CPO|CPC|CPM|CPA|MRP|price|avg|average|per\b|\/\s?(?:order|unit|day|shipment|customer)|daily)/i;
