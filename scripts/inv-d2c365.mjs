@@ -1,12 +1,12 @@
 // 12-month D2C units per SKU for Inventory Health's stock-out table ("SKUs with 3+ D2C units sold in the last 12 months").
 // Used ONLY by scripts/generate-inv-cache.mjs inside the nightly window. Never by a request (api/inventory.js omits the field).
-// BigQuery scan: ~196 MB per run (dry run, 21 Dec 2026), so it runs once a day, not hourly.
+// Cancelled orders are left out (the page tooltip says so). BigQuery scan: ~197.6 MB per run (dry run, 21 Dec 2026), so it runs once a day, not hourly.
 
 export const D2C365_SQL = `SELECT masterskucode AS final_sku, SUM(ItemQty) AS units
 FROM \`frido-429506.production.fact_all_platform_sales_report\`
 WHERE Channel = 'Shopify' AND SubChannel IN ('MyFrido', 'Mobility')
   AND OrderDate BETWEEN DATE_SUB(CURRENT_DATE('Asia/Kolkata'), INTERVAL 365 DAY) AND DATE_SUB(CURRENT_DATE('Asia/Kolkata'), INTERVAL 1 DAY)
-  AND masterskucode IS NOT NULL
+  AND masterskucode IS NOT NULL AND Cancelled_At IS NULL
 GROUP BY masterskucode`
 
 const HOUR = 3600 * 1000
