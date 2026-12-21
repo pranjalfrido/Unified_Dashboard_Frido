@@ -7,7 +7,7 @@ const BAD = new Set(['Out of Stock', 'Critical'])
 // "Stock out" on the website while the warehouse itself is Sufficient or Excess.
 export const STOCKED = new Set(['Sufficient', 'Excess'])
 // Stock-out list rule (Round 5 item 2): only SKUs with 3+ D2C (MyFrido + Mobility) units sold in the last 365 days. The per-SKU
-// 12-month figure (`d2cUnits365`) is written by the hourly cache job; a cache from before that field existed has none, so then nothing is
+// 12-month figure (`d2cUnits365`) is written by the nightly cache job (carried forward by the hourly runs; written to inv-data-*.json beside `d2cUnits365AsOf`); a cache from before that field existed has none, so then nothing is
 // hidden (`filtered: false`) and the card says so. One rule for the card, its modal, its export and the "What stands out" line.
 export const STOCKOUT_MIN_D2C_UNITS = 3
 export const stockOutRows = skus => {

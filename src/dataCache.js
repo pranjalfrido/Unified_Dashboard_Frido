@@ -17,7 +17,7 @@ import { authFetch } from './authFetch.js'
 import { splitLegacyIntl } from './intlSplit.js' // B1: old cache files still carry International inside chMap.Shopify
 
 // Bump when the shape of a data file changes in a way old code cannot read, to drop every saved copy.
-export const DATA_CACHE_VERSION = 'v1'
+export const DATA_CACHE_VERSION = 'v2' // v2: inv-data-*.json gained per-SKU d2cUnits365 + d2cUnits365AsOf (21 Dec 2026)
 export const MAX_BYTES = 300 * 1024 * 1024
 
 const DB_NAME = 'frido-data-cache'

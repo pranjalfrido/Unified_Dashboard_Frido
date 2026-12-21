@@ -62,6 +62,8 @@ jobs:
         id: inv_cache
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          # The 12-month D2C units query (~196 MB of BigQuery) runs only in the nightly window (or a refresh_cost dispatch); other hours carry the values forward.
+          D2C365_NIGHTLY: ${{ steps.costgate.outputs.run }}
         run: node scripts/generate-inv-cache.mjs
 
       - name: Refresh facility/state/channel reference data from BQ

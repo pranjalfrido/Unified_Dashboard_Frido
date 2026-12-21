@@ -2,7 +2,7 @@
 // inventory payload for 7d/15d/30d windows, writes 3 static JSON files to public/.
 
 import pkg from 'pg'
-import { writeFileSync } from 'fs'
+import { writeFileSync, readFileSync } from 'fs'
 import {
   buildFacilityMaps, norm, normSku, cleanLabel, computeRowInventory, isStockFacility,
   stockStatus, requiredStock, rtdLevel, parseLaunchDate, isNewLaunch, isPseudoSku,
@@ -10,6 +10,7 @@ import {
   resolveMasterSkuKey, sortByLocationOrder,
 } from '../api/_inventory_shared.js'
 import { getBQ } from '../api/_bq.js'
+import { D2C365_SQL, shouldRunD2c365 } from './inv-d2c365.mjs'
 
 const { Pool } = pkg
 const pool = new Pool({
@@ -93,6 +94,35 @@ for (const r of lastSaleRows) {
   const existing = lastSaleBySkuKey.get(key)
   if (!existing) { lastSaleBySkuKey.set(key, { lastSaleDate: rowDate, qty90d: rowQty }) }
   else { existing.qty90d += rowQty; if (rowDate && (!existing.lastSaleDate || rowDate > existing.lastSaleDate)) existing.lastSaleDate = rowDate }
+}
+
+// 12-month D2C units per SKU (stock-out table rule: 3+ units). One BigQuery scan of ~196 MB, so it is NOT run hourly: only in the
+// nightly window (workflow `costgate`, 21:00 UTC) or as a catch-up when the previous value is over 36 h old (see scripts/inv-d2c365.mjs).
+// Otherwise the previous file's per-SKU values and stamp are carried forward unchanged. Failure never fails the run.
+let d2cBySkuKey = null, d2cAsOf = null
+{
+  let prev = null
+  try { prev = JSON.parse(readFileSync('public/inv-data-30d.json', 'utf8')) } catch { /* no previous file */ }
+  const prevAsOf = prev?.d2cUnits365AsOf || null
+  const gate = shouldRunD2c365({ nightly: process.env.D2C365_NIGHTLY === 'true', prevAsOf })
+  console.log(`d2cUnits365: ${gate.run ? 'running the 12-month query' : 'skipped'} (${gate.reason})`)
+  if (gate.run) {
+    try {
+      const [rows] = await getBQ().query({ query: D2C365_SQL })
+      d2cBySkuKey = new Map()
+      for (const r of rows) {
+        if (isPseudoSku(r.final_sku)) continue
+        const { key } = resolveMasterSkuKey(r.final_sku, skuMap)
+        if (key) d2cBySkuKey.set(key, (d2cBySkuKey.get(key) || 0) + Number(r.units || 0))
+      }
+      d2cAsOf = new Date().toISOString()
+      console.log(`d2cUnits365: ${d2cBySkuKey.size} SKUs with D2C sales in the last 12 months`)
+    } catch (e) { console.warn(`d2cUnits365 query failed, carrying the previous values forward: ${e.message}`) }
+  }
+  if (!d2cBySkuKey && prevAsOf && Array.isArray(prev?.skus)) {
+    d2cBySkuKey = new Map(); d2cAsOf = prevAsOf
+    for (const s of prev.skus) if (s.skuKey && s.d2cUnits365 != null) d2cBySkuKey.set(s.skuKey, s.d2cUnits365)
+  }
 }
 
 const baseLiveInvRows = invRows.filter(row => {
@@ -346,6 +376,7 @@ function computePayload(windowDays) {
       requiredStock: Math.round(requiredStock(avgSale, s.leadTime, s.productSource, s.totalInvt)),
       locations: sortByLocationOrder(s.locations, l => l.location),
       websiteStatus: liveOnWebsite.has(normSku(s.sku)) ? 'Live' : 'Stock Out',
+      ...(d2cBySkuKey ? { d2cUnits365: d2cBySkuKey.get(s.skuKey) || 0 } : {}),
     }
   }).sort((a, b) => b.totalInvt - a.totalInvt).filter(s => s.category !== 'Uncategorized')
 
@@ -477,6 +508,7 @@ function computePayload(windowDays) {
 
   return {
     asOf: new Date().toISOString(), avgSaleWindowDays: windowDays,
+    ...(d2cAsOf ? { d2cUnits365AsOf: d2cAsOf } : {}),
     avgSaleWindow: { start, end },
     lastSalesDateConsidered: end, lastSnapshotUpdated,
     summary: {
