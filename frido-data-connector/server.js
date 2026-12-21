@@ -23,8 +23,9 @@ import { runPnlTool, TABS as PNL_TAB } from './lib/pnlTool.js';
 import { runCnTool } from './lib/cnTool.js';
 import { runDashboardApi, ENDPOINTS as DASH_ENDPOINTS } from './lib/dashboardApi.js';
 import { isBillingError, alertBilling, UNAVAILABLE_MESSAGE } from './lib/billingAlert.js';
-import { normalizeSql, datesBlock } from './lib/dates.js';
-import { periodInfo } from './lib/dateRange.js';
+import { normalizeSql, datesBlock, istDates } from './lib/dates.js';
+import { periodInfo, resolveDateRange, previousPeriod } from './lib/dateRange.js';
+import { captureSalesDaily, periodCompare, planCompare } from './lib/periodCompare.js';
 import { enrichSkus, wrongNames } from './lib/skuMaster.js';
 import { freshnessNote } from './lib/freshness.js';
 import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion, cachedSkuNames } from './lib/productMatch.js';
@@ -371,6 +372,15 @@ async function executeCn(user, args, seen) {
     log({ user: user.email, role: user.role, target: 'cn_received', allowed: true, error: err.message, duration: Date.now() - start });
     return { ok: false, text: `CN Received query failed: ${String(err.message).slice(0, 300)}`, error: String(err.message).slice(0, 160) };
   }
+}
+
+// Sales change between two periods from the Sales page's daily data (lib/periodCompare.js; Phase 2 step 3). Sales page access.
+function executePeriodCompare(user, args) {
+  const page = checkEndpoint(user, 'bq', { params: {} });
+  if (!page.ok) return page;
+  const r = periodCompare({ scope: args?.scope, current: { start: args?.current_start, end: args?.current_end }, previous: { start: args?.previous_start, end: args?.previous_end } }, { today: istDates().today });
+  log({ user: user.email, role: user.role, target: 'period_compare', command: JSON.stringify(args || {}).slice(0, 300), allowed: true, ok: r.ok, resultSize: r.text.length });
+  return { ok: r.ok, text: r.text, ...(r.ok ? {} : { error: r.text.slice(0, 140) }) };
 }
 
 // P&L per channel and month, as the P&L page computes it (TEMPORARY COPY of the page logic, see lib/pnlTool.js).
@@ -741,6 +751,20 @@ const httpServer = http.createServer(async (req, res) => {
         required: ['channel'],
       },
     }, {
+      name: 'period_compare',
+      description: 'Sales change between two periods ("why did D2C revenue drop last week", "MyFrido this month vs last month"), computed in code from the Sales page\'s daily data: gross, orders, units; volume vs price (units × ASP) and orders × AOV effects that add back to the change; sub-channel, category, sub-category and SKU contributors with their share of the change; the daily series with weekdays and unusual days flagged; returns % and ad spend by platform. A still-syncing latest day is excluded and the same weekdays are compared. Covers the 1st of last month to the latest synced day; for earlier periods use dashboard_api. Use this instead of several dashboard_api calls for any sales "why / change / vs" question.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          scope: { type: 'string', description: 'd2c, myfrido, mobility, all, or a channel: amazon, flipkart, blinkit, zepto, instamart, myntra, ebo, cred, firstcry, international' },
+          current_start: { type: 'string', description: 'Current period start YYYY-MM-DD' },
+          current_end: { type: 'string', description: 'Current period end YYYY-MM-DD' },
+          previous_start: { type: 'string', description: 'Previous period start YYYY-MM-DD' },
+          previous_end: { type: 'string', description: 'Previous period end YYYY-MM-DD' },
+        },
+        required: ['scope', 'current_start', 'current_end', 'previous_start', 'previous_end'],
+      },
+    }, {
       name: 'load_knowledge',
       description: 'Load the knowledge sections for a topic that the prompt says was left out (see "Knowledge not loaded"). Topics: ' + TOPICS.join(', ') + '. Returns the locked SQL / formulas for that topic. Not data: call it only when you need a formula or SQL that is not in your instructions.',
       input_schema: { type: 'object', properties: { topics: { type: 'array', items: { type: 'string', enum: TOPICS } } }, required: ['topics'] },
@@ -802,7 +826,18 @@ const httpServer = http.createServer(async (req, res) => {
       const periodNote = period.note;
       if (periodNote) T.count('period_resolved');
       if (period.unsettled) T.count('period_unsettled');
-      const preBlock = [periodNote, matchBlock].filter(Boolean).join('\n\n');
+      // Phase 2 step 3: a plain sales "why did it change" question gets period_compare in code before the first model call,
+      // so the model only writes the answer (one call instead of 3–5 turns of dashboard_api reads).
+      let preCompare = null;
+      const pcPlan = isAcknowledgement(latestQ) ? null : planCompare(latestQ, q => resolveDateRange(q), previousPeriod);
+      if (pcPlan && checkEndpoint(user, 'bq', { params: {} }).ok) {
+        const doneCmp = out.status('Comparing the two periods');
+        const r = periodCompare(pcPlan, { today: istDates().today });
+        doneCmp();
+        if (r.ok) { preCompare = r; toolTexts.push(r.text); T.count('period_compare_prerun'); }
+        else T.count('period_compare_not_covered');
+      }
+      const preBlock = [periodNote, preCompare ? `PERIOD COMPARE (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
       if (preBlock && loopMessages.length && loopMessages[loopMessages.length - 1].role === 'user') {
         const last = loopMessages[loopMessages.length - 1];
         last.content = Array.isArray(last.content) ? [{ type: 'text', text: preBlock }, ...last.content] : `${preBlock}
@@ -852,7 +887,7 @@ ${last.content}`;
           max_tokens: wantOpus ? 16000 : 8192,
           system: systemBlocks,
           tools,
-          tool_choice: forceFinal ? { type: 'none' } : (iterations === 1 && allowsForcedTool(model) ? { type: 'any' } : { type: 'auto' }),
+          tool_choice: forceFinal ? { type: 'none' } : (iterations === 1 && !preCompare && allowsForcedTool(model) ? { type: 'any' } : { type: 'auto' }),
           messages: withCache(loopMessages),
         };
         if (wantOpus) reqParams.thinking = { type: 'adaptive' };
@@ -907,6 +942,8 @@ ${last.content}`;
               ? await executeCn(user, block.input, seenFormatted)
             : block.name === 'pnl'
               ? await executePnl(user, block.input, seenFormatted)
+            : block.name === 'period_compare'
+              ? executePeriodCompare(user, block.input)
               : block.name === 'dashboard_api'
                 ? await executeDashboardApi(user, block.input, seenFormatted)
                 : await executeTool(user, command, target, seenFormatted))();
@@ -1210,7 +1247,12 @@ function getBody(req) {
 httpServer.listen(PORT, () => {
   // P&L pre-warm (Phase 2 step 2): each hourly build computes the D2C / Amazon P&L (NAVAI_PNL_WARM) from the pnl-data files it
   // already downloads, so the pnl tool answers last month and MTD from the cache (lib/pnlCache.js). NAVAI_PNL_WARM='' turns it off.
-  if (warmTabs().length) setPayloadHook((name, data) => warmFromPayload(name, data, runPnl));
+  // and keeps the compact daily sales copy period_compare reads (lib/periodCompare.js, ~2 MB).
+  setPayloadHook(async (name, data) => {
+    const daily = captureSalesDaily(name, data);
+    const warm = warmTabs().length ? await warmFromPayload(name, data, runPnl) : null;
+    return daily || warm ? { ...(warm || {}), ...(daily ? { sales_daily: daily } : {}) } : null;
+  });
   if (fastLaneOn() && !process.env.NAVAI_SNAPSHOT_URL) startSnapshotSchedule(); // fast-lane snapshot: build now, then hourly
   console.log(`frido-data-connector listening on port ${PORT}`);
 });

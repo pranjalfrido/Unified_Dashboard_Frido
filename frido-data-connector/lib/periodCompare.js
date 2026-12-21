@@ -1,0 +1,319 @@
+// `period_compare` (Phase 2 step 3, plan P2.6): "why did X change" for sales, computed in code in one call.
+//
+// Data: the Sales page's own data files the hourly snapshot already downloads — pnl-data (MTD) and pnl-data-lastmonth
+// (last month), the same shape as /api/bq. While each payload is in memory (lib/snapshotLive.js payload hook) a compact
+// daily copy is kept (captureSalesDaily):
+//   d2cSku   shopify.resolvedDailySKU: date × SKU × sub-channel (myfrido / mobility) with category, sub-category, gross,
+//            units, return revenue. Sums to shopify.daily exactly (the Sales page's D2C gross).
+//   d2cDay   shopify.daily: date, gross, gross ex GST, orders, units (D2C India).
+//   chDay    dailyArr: date × channel gross / orders / units (every channel on the Sales page).
+//   adsDay   ads.daily: date × platform spend (Ads page).
+// So every period from the 1st of last month to the latest synced day is covered, with no BigQuery and no 60 MB fetch.
+// Older periods return { ok: false } and the agent uses dashboard_api as before.
+//
+// periodCompare({ scope, current: {start, end}, previous: {start, end} }) returns one text block:
+//   1. headline: gross A vs B, Δ ₹, Δ %, orders and units (complete days only: a still-syncing latest day is dropped and the
+//      previous period is cut to the same number of days, so Mon–Sat is compared with Mon–Sat)
+//   2. decomposition: volume effect (Δ units × previous ASP) + price / mix effect (Δ ASP × current units) = Δ gross exactly;
+//      for D2C also orders × AOV
+//   3. contributors: sub-channel, category, top sub-categories, top SKUs by Δ gross, each with its share of the change
+//   4. daily series side by side with weekdays from the calendar, days ≥ 1.5× or ≤ 0.5× the period's median day flagged
+//   5. returns % of gross (provisional when the period ended < 15 days ago), ad spend by platform
+// Every number is printed with "(raw n)" so the number check knows it; nothing here is the model's arithmetic.
+// Pure apart from the in-memory store; unit-tested in scripts/test-period-compare.mjs on the committed pnl-data files.
+import { formatRupees, indianInt } from './format.js';
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY = 86400000;
+const dt = iso => new Date(`${iso}T00:00:00Z`);
+const iso = d => d.toISOString().slice(0, 10);
+const addDays = (s, n) => iso(new Date(dt(s).getTime() + n * DAY));
+const daysBetween = (a, b) => Math.round((dt(b) - dt(a)) / DAY) + 1;
+const wd = s => WD[dt(s).getUTCDay()];
+const dm = s => { const d = dt(s); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
+const rangeText = (a, b) => {
+  const da = dt(a), db = dt(b);
+  const dates = a === b ? `${dm(a)} ${db.getUTCFullYear()}` : da.getUTCMonth() === db.getUTCMonth() ? `${da.getUTCDate()}–${db.getUTCDate()} ${MON[db.getUTCMonth()]} ${db.getUTCFullYear()}` : `${dm(a)} – ${dm(b)} ${db.getUTCFullYear()}`;
+  return daysBetween(a, b) <= 14 ? `${dates} (${wd(a)}–${wd(b)})` : dates;
+};
+const money = v => `${formatRupees(v)} (raw ${Math.round(v)})`;
+const pct = (a, b) => (b ? ((a - b) / Math.abs(b)) * 100 : null);
+const pctText = p => (p == null ? 'n/a' : `${p >= 0 ? '+' : '−'}${Math.abs(p).toFixed(1)}%`);
+const share = (part, whole) => (whole ? `${((part / whole) * 100).toFixed(1)}%` : 'n/a');
+
+// ── store ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+const store = new Map();   // file name -> { asOf, start, end, d2cSku, skuInfo, d2cDay, chDay, adsDay }
+
+export const CHANNEL_KEYS = { amazon: 'Amazon', flipkart: 'Flipkart', blinkit: 'Blinkit', zepto: 'Zepto', instamart: 'Instamart', myntra: 'Myntra', ebo: 'EBO', retail: 'EBO', cred: 'CRED', firstcry: 'Firstcry', international: 'International' };
+
+// A string read from JSON.parse can be a slice of the whole 40–55 MB file text, which then stays in memory as long as the
+// slice does. Every string kept here is copied out first.
+const own = v => (v == null ? v : Buffer.from(String(v), 'utf8').toString('utf8'));
+
+export function captureSalesDaily(name, data) {
+  if (!/^pnl-data(?:-lastmonth)?$/.test(name) || !data?.shopify) return null;
+  // columns, with each date / SKU / sub-channel string kept once (79 MB as row arrays → ~2 MB)
+  const skuInfo = {};
+  const src = (data.shopify.resolvedDailySKU || []).filter(r => r?.date && r.sku);
+  const n = src.length;
+  const d2cSku = { n, date: new Uint16Array(n), sku: new Uint32Array(n), sub: new Uint8Array(n), gross: new Float64Array(n), units: new Float64Array(n), ret: new Float64Array(n), dates: [], skus: [], subs: [] };
+  const idx = (list, map, v) => { let i = map.get(v); if (i == null) { i = list.length; list.push(v); map.set(v, i); } return i; };
+  const dm_ = new Map(), sm_ = new Map(), bm_ = new Map();
+  src.forEach((r, i) => {
+    d2cSku.date[i] = idx(d2cSku.dates, dm_, String(r.date));
+    d2cSku.sku[i] = idx(d2cSku.skus, sm_, String(r.sku));
+    d2cSku.sub[i] = idx(d2cSku.subs, bm_, String(r.subChannel || 'myfrido'));
+    const k = d2cSku.skus[d2cSku.sku[i]];
+    if (!skuInfo[k]) skuInfo[k] = [String(r.category || 'Other'), String(r.subCategory || r.sku)];
+    d2cSku.gross[i] = Number(r.gross) || 0; d2cSku.units[i] = Number(r.units) || 0; d2cSku.ret[i] = Number(r.totalReturnRev) || 0;
+  });
+  for (const list of [d2cSku.dates, d2cSku.skus, d2cSku.subs]) for (let i = 0; i < list.length; i++) list[i] = own(list[i]);
+  const ownInfo = {};
+  for (const [k, [c, sc]] of Object.entries(skuInfo)) ownInfo[own(k)] = [own(c), own(sc)];
+  const d2cDay = (data.shopify.daily || []).map(r => [own(r.date), Number(r.rev) || 0, Number(r.excRev) || 0, Number(r.orders) || 0, Number(r.units) || 0]);
+  const chDay = (data.dailyArr || []).map(r => {
+    const o = { date: own(r.date) };
+    for (const [k, v] of Object.entries(r)) if (k !== 'date' && !k.includes('_')) o[own(k)] = [Number(v) || 0, Number(r[`${k}_o`]) || 0, Number(r[`${k}_u`]) || 0];
+    return o;
+  });
+  const adsDay = (data.ads?.daily || []).map(r => [own(r.date), own(r.platform), Number(r.spend) || 0]);
+  const copy = { asOf: own(data.asOf || data.lastSnapshotUpdated || null), start: own(data.mtdStart), end: own(data.mtdEnd), d2cSku, skuInfo: ownInfo, d2cDay, chDay, adsDay };
+  store.set(name, copy);
+  return { rows: n, days: d2cDay.length };
+}
+
+export function _resetSalesDaily() { store.clear(); }
+
+// every D2C SKU-day row of the merged files: fn(date, sku, sub, gross, units, ret). A date in two files counts once (later file).
+function eachSku(m, fn) {
+  for (const [fi, c] of m.d2cSku.entries()) {
+    for (let i = 0; i < c.n; i++) {
+      const d = c.dates[c.date[i]];
+      if (m.dateOwner.get(d) !== fi) continue;
+      fn(d, c.skus[c.sku[i]], c.subs[c.sub[i]], c.gross[i], c.units[i], c.ret[i]);
+    }
+  }
+}
+
+function merged() {
+  const files = [...store.values()].sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  const skuInfo = {};
+  const d2cSku = [], d2cDay = new Map(), chDay = new Map(), adsDay = [];
+  const asOf = [];
+  const dateOwner = new Map();   // date -> index of the file whose SKU rows count for it
+  for (const f of files) {
+    for (const d of f.d2cSku.dates) dateOwner.set(d, d2cSku.length);
+    Object.assign(skuInfo, f.skuInfo);
+    d2cSku.push(f.d2cSku);
+    for (const r of f.d2cDay) d2cDay.set(r[0], r);        // a later file wins a shared date
+    for (const r of f.chDay) chDay.set(r.date, r);
+    for (const r of f.adsDay) adsDay.push(r);
+    if (f.asOf) asOf.push(f.asOf);
+  }
+  const dates = [...d2cDay.keys()].sort();
+  return { skuInfo, d2cSku, dateOwner, d2cDay, chDay, adsDay, first: dates[0] || null, last: dates.at(-1) || null, asOf: asOf.sort().at(-1) || null };
+}
+
+export function salesDailyCoverage() {
+  const m = merged();
+  return m.first ? { start: m.first, end: m.last, asOf: m.asOf } : null;
+}
+
+// ── scope ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+export function scopeOf(text = '') {
+  const t = String(text).toLowerCase();
+  if (/\bmy\s?frido\b/.test(t)) return 'myfrido';
+  if (/\bmobility\b/.test(t)) return 'mobility';
+  for (const k of Object.keys(CHANNEL_KEYS)) if (new RegExp(`\\b${k}\\b`).test(t)) return k;
+  if (/\b(?:d2c|shopify|website|own site)\b/.test(t)) return 'd2c';
+  if (/\b(?:overall|all channels|total|company|business)\b/.test(t)) return 'all';
+  return null;
+}
+const SCOPE_LABEL = s => ({ d2c: 'D2C', myfrido: 'MyFrido (D2C)', mobility: 'Mobility (D2C)', all: 'All channels' }[s] || CHANNEL_KEYS[s] || s);
+
+// daily rows { date, gross, orders, units } for a scope
+function dailyFor(m, scope) {
+  const out = new Map();
+  if (scope === 'd2c') for (const [d, r] of m.d2cDay) out.set(d, { date: d, gross: r[1], orders: r[3], units: r[4] });
+  else if (scope === 'myfrido' || scope === 'mobility') {
+    eachSku(m, (d, sku, sub, gross, units) => {
+      if (sub !== scope) return;
+      const x = out.get(d) || { date: d, gross: 0, orders: null, units: 0 };
+      x.gross += gross; x.units += units;
+      out.set(d, x);
+    });
+  } else {
+    for (const [d, r] of m.chDay) {
+      const keys = scope === 'all' ? Object.keys(r).filter(k => k !== 'date') : [CHANNEL_KEYS[scope]];
+      let g = 0, o = 0, u = 0, any = false;
+      for (const k of keys) if (r[k]) { any = true; g += r[k][0]; o += r[k][1]; u += r[k][2]; }
+      if (any) out.set(d, { date: d, gross: g, orders: o, units: u });
+    }
+  }
+  return out;
+}
+
+const median = xs => { const a = xs.filter(Number.isFinite).sort((x, y) => x - y); const n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : 0; };
+function datesOf(a, b) { const out = []; for (let d = a; d <= b; d = addDays(d, 1)) out.push(d); return out; }
+
+// ── the compare ───────────────────────────────────────────────────────────────────────────────────────────────────────
+export function periodCompare({ scope = 'd2c', current, previous } = {}, { today = null } = {}) {
+  const m = merged();
+  if (!m.first) return { ok: false, text: 'period_compare: the Sales data files are not loaded yet. Use dashboard_api.' };
+  if (!current?.start || !current?.end || !previous?.start || !previous?.end) return { ok: false, text: 'period_compare needs current {start,end} and previous {start,end} (YYYY-MM-DD).' };
+  scope = String(scope || 'd2c').toLowerCase();
+  if (scope === 'shopify') scope = 'd2c';
+  if (!['d2c', 'myfrido', 'mobility', 'all'].includes(scope) && !CHANNEL_KEYS[scope]) return { ok: false, text: `period_compare: unknown scope "${scope}". Use d2c, myfrido, mobility, all or a channel (${Object.keys(CHANNEL_KEYS).join(', ')}).` };
+  if (current.start > m.last) return { ok: false, text: `period_compare: the Sales data files run to ${dm(m.last)}; ${rangeText(current.start, current.end)} is not in them yet. Use dashboard_api.` };
+  if (previous.start < m.first || current.start < m.first) return { ok: false, text: `period_compare covers ${rangeText(m.first, m.last)} only (the Sales page's MTD and last-month files). Use dashboard_api for earlier dates.` };
+
+  const notes = [];
+  const daily = dailyFor(m, scope);
+  // current period: up to the latest day in the data
+  let curEnd = current.end > m.last ? m.last : current.end;
+  if (curEnd !== current.end) notes.push(`data runs to ${dm(m.last)}: ${rangeText(current.start, current.end)} is compared up to ${dm(curEnd)}`);
+  // a still-syncing latest day (orders far below the other days of the period) is dropped
+  const d2cOrders = d => m.d2cDay.get(d)?.[3];
+  const curDates0 = datesOf(current.start, curEnd);
+  if (curDates0.length >= 4) {
+    const lastD = curDates0.at(-1);
+    const sig = scope === 'myfrido' || scope === 'mobility' || scope === 'd2c' ? d2cOrders : d => daily.get(d)?.orders;
+    const med = median(curDates0.slice(0, -1).map(sig).filter(x => x > 0));
+    const lo = sig(lastD);
+    if (Number.isFinite(lo) && med && lo < 0.4 * med) {
+      curEnd = addDays(lastD, -1);
+      notes.push(`${dm(lastD)} data still syncing (${indianInt(lo)} orders vs a median of ${indianInt(Math.round(med))}) — excluded`);
+    }
+  }
+  const curDates = datesOf(current.start, curEnd);
+  // previous period: the same number of days from its start (Mon–Sat vs Mon–Sat; 1–19 Dec vs 1–19 Nov)
+  let prevDates = datesOf(previous.start, previous.end);
+  if (prevDates.length > curDates.length && daysBetween(current.start, current.end) === prevDates.length) prevDates = prevDates.slice(0, curDates.length);
+  const prevEnd = prevDates.at(-1);
+
+  const sumDays = ds => ds.reduce((a, d) => { const r = daily.get(d); if (r) { a.gross += r.gross; a.units += r.units; if (r.orders != null) a.orders += r.orders; else a.noOrders = true; } else a.missing.push(d); return a; }, { gross: 0, orders: 0, units: 0, noOrders: false, missing: [] });
+  const A = sumDays(curDates), Bp = sumDays(prevDates);
+  if (A.missing.length || Bp.missing.length) notes.push(`no data for ${[...A.missing, ...Bp.missing].map(dm).join(', ')}`);
+  const dGross = A.gross - Bp.gross;
+  const head = [
+    `period_compare → ${SCOPE_LABEL(scope)} gross revenue (inc GST) · ${rangeText(current.start, curEnd)} vs ${rangeText(previous.start, prevEnd)} · computed by the connector from the Sales page's data files${m.asOf ? ` (as of ${m.asOf})` : ''}`,
+    'VERIFICATION: figures are the Sales page\'s own daily numbers, summed here. Quote them as they are; the shares and effects below are computed, do not recompute them.',
+    ...(notes.length ? [`NOTE: ${notes.join('; ')}.`] : []),
+    '',
+    '== headline',
+    'metric\tcurrent\tprevious\tchange\tchange_pct',
+    `gross_revenue\t${money(A.gross)}\t${money(Bp.gross)}\t${money(dGross)}\t${pctText(pct(A.gross, Bp.gross))}`,
+    ...(!A.noOrders && !Bp.noOrders ? [`orders\t${indianInt(A.orders)}\t${indianInt(Bp.orders)}\t${indianInt(A.orders - Bp.orders)}\t${pctText(pct(A.orders, Bp.orders))}`] : []),
+    `units\t${indianInt(A.units)}\t${indianInt(Bp.units)}\t${indianInt(A.units - Bp.units)}\t${pctText(pct(A.units, Bp.units))}`,
+  ];
+  const lines = [...head];
+
+  // decomposition (adds back to Δ gross exactly)
+  if (A.units && Bp.units) {
+    const aspA = A.gross / A.units, aspB = Bp.gross / Bp.units;
+    const vol = (A.units - Bp.units) * aspB, price = (aspA - aspB) * A.units;
+    lines.push('', '== why: volume vs price (Δ gross = volume effect + price/mix effect, exactly; units × ASP)', 'effect\tvalue\tshare_of_change\tdetail',
+      `volume (units)\t${money(vol)}\t${share(vol, dGross)}\tunits ${indianInt(Bp.units)} → ${indianInt(A.units)} at the previous ASP ${formatRupees(aspB, { perUnit: true })}`,
+      `price / mix (ASP)\t${money(price)}\t${share(price, dGross)}\tASP ${formatRupees(aspB, { perUnit: true })} → ${formatRupees(aspA, { perUnit: true })} (gross ÷ units)`);
+    if (!A.noOrders && !Bp.noOrders && A.orders && Bp.orders) {
+      const aovA = A.gross / A.orders, aovB = Bp.gross / Bp.orders;
+      const ov = (A.orders - Bp.orders) * aovB, ap = (aovA - aovB) * A.orders;
+      lines.push('', '== why: orders vs order value (the same change split by orders × AOV)', 'effect\tvalue\tshare_of_change\tdetail', `orders\t${money(ov)}\t${share(ov, dGross)}\torders ${indianInt(Bp.orders)} → ${indianInt(A.orders)} at the previous AOV ${formatRupees(aovB, { perUnit: true })}`,
+        `order value (AOV)\t${money(ap)}\t${share(ap, dGross)}\tAOV ${formatRupees(aovB, { perUnit: true })} → ${formatRupees(aovA, { perUnit: true })} (gross ÷ orders)`);
+    }
+  }
+
+  // contributors (D2C scopes: SKU rows; channels: one line per channel for "all")
+  const inA = new Set(curDates), inB = new Set(prevDates);
+  if (scope === 'd2c' || scope === 'myfrido' || scope === 'mobility') {
+    const agg = keyFn => {
+      const o = new Map();
+      eachSku(m, (d, sku, sub, gross, units, ret) => {
+        if (scope !== 'd2c' && sub !== scope) return;
+        const a = inA.has(d), b = inB.has(d);
+        if (!a && !b) return;
+        const k = keyFn([d, sku, sub]);
+        const x = o.get(k) || { k, a: 0, b: 0, ua: 0, ub: 0, ra: 0, rb: 0 };
+        if (a) { x.a += gross; x.ua += units; x.ra += ret; } else { x.b += gross; x.ub += units; x.rb += ret; }
+        o.set(k, x);
+      });
+      return [...o.values()];
+    };
+    const row = (label, x) => `${label}\t${money(x.a)}\t${money(x.b)}\t${money(x.a - x.b)}\t${pctText(pct(x.a, x.b))}\t${share(x.a - x.b, dGross)}\t${indianInt(x.ua)}\t${indianInt(x.ub)}`;
+    const hdr = name => `${name}\tcurrent\tprevious\tchange\tchange_pct\tshare_of_total_change\tunits_current\tunits_previous`;
+    if (scope === 'd2c') {
+      const sc = agg(r => r[2]).sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b));
+      lines.push('', '== by sub-channel', hdr('sub_channel'), ...sc.map(x => row(x.k === 'myfrido' ? 'MyFrido' : x.k === 'mobility' ? 'Mobility' : x.k, x)));
+    }
+    const cat = agg(r => m.skuInfo[r[1]]?.[0] || 'Other').sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b));
+    lines.push('', '== by category (all categories; sorted by size of change)', hdr('category'), ...cat.map(x => row(x.k, x)));
+    const sub = agg(r => m.skuInfo[r[1]]?.[1] || r[1]).sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b));
+    lines.push('', `== top sub-categories by size of change (${Math.min(8, sub.length)} of ${sub.length})`, hdr('sub_category'), ...sub.slice(0, 8).map(x => row(x.k, x)));
+    const sku = agg(r => r[1]).sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b));
+    lines.push('', `== top SKUs by size of change (${Math.min(10, sku.length)} of ${sku.length}; product name = sub-category)`, hdr('sku\tsub_category'),
+      ...sku.slice(0, 10).map(x => row(`${x.k}\t${m.skuInfo[x.k]?.[1] || ''}`, x)));
+    // returns % of gross
+    const ret = agg(() => 'all')[0] || { ra: 0, rb: 0, a: 0, b: 0 };
+    const provisional = today && daysBetween(curEnd, today) - 1 < 15;
+    lines.push('', '== returns (return revenue ÷ gross, the Sales page\'s resolved returns)', 'metric\tcurrent\tprevious',
+      `return_pct_of_gross\t${ret.a ? ((ret.ra / ret.a) * 100).toFixed(1) + '%' : 'n/a'}\t${ret.b ? ((ret.rb / ret.b) * 100).toFixed(1) + '%' : 'n/a'}`,
+      ...(provisional ? ['NOTE: returns for the latest 15 days are still arriving (provisional), so a lower current return % is not yet an improvement.'] : []));
+  } else if (scope === 'all') {
+    const rows = [];
+    const keys = new Set();
+    for (const d of [...curDates, ...prevDates]) for (const k of Object.keys(m.chDay.get(d) || {})) if (k !== 'date') keys.add(k);
+    for (const k of keys) {
+      let a = 0, b = 0;
+      for (const d of curDates) a += m.chDay.get(d)?.[k]?.[0] || 0;
+      for (const d of prevDates) b += m.chDay.get(d)?.[k]?.[0] || 0;
+      rows.push({ k: k === 'Shopify' ? 'D2C' : k, a, b });
+    }
+    rows.sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b));
+    lines.push('', '== by channel', 'channel\tcurrent\tprevious\tchange\tchange_pct\tshare_of_total_change', ...rows.map(x => `${x.k}\t${money(x.a)}\t${money(x.b)}\t${money(x.a - x.b)}\t${pctText(pct(x.a, x.b))}\t${share(x.a - x.b, dGross)}`));
+  } else {
+    lines.push('', `NOTE: category / SKU detail by day is not in the data files for ${SCOPE_LABEL(scope)}; use dashboard_api bq with this channel's subChannel and both ranges if the question needs it.`);
+  }
+
+  // daily series, side by side by day number, weekdays from the calendar
+  const medA = median(curDates.map(d => daily.get(d)?.gross)), medB = median(prevDates.map(d => daily.get(d)?.gross));
+  const flag = (v, med) => (!med || v == null ? '' : v >= 1.5 * med ? 'above 1.5× median day' : v <= 0.5 * med ? 'below 0.5× median day' : '');
+  if (curDates.length <= 31) {
+    lines.push('', '== daily (day n of each period; weekdays from the calendar)', 'day\tcurrent_date\tcurrent_gross\tcurrent_flag\tprevious_date\tprevious_gross\tprevious_flag');
+    const n = Math.max(curDates.length, prevDates.length);
+    for (let i = 0; i < n; i++) {
+      const a = curDates[i], b = prevDates[i];
+      const va = a ? daily.get(a)?.gross : null, vb = b ? daily.get(b)?.gross : null;
+      lines.push(`${i + 1}\t${a ? `${wd(a)} ${dm(a)}` : ''}\t${va != null ? money(va) : ''}\t${flag(va, medA)}\t${b ? `${wd(b)} ${dm(b)}` : ''}\t${vb != null ? money(vb) : ''}\t${flag(vb, medB)}`);
+    }
+  }
+
+  // ad spend by platform (Ads page; all platforms)
+  const spend = (ds) => { const s = new Set(ds); const o = {}; for (const r of m.adsDay) if (s.has(r[0])) o[r[1]] = (o[r[1]] || 0) + r[2]; return o; };
+  const sa = spend(curDates), sb = spend(prevDates);
+  const plats = [...new Set([...Object.keys(sa), ...Object.keys(sb)])].sort((p, q) => (sa[q] || 0) - (sa[p] || 0));
+  if (plats.length) {
+    const ta = plats.reduce((t, p) => t + (sa[p] || 0), 0), tb = plats.reduce((t, p) => t + (sb[p] || 0), 0);
+    lines.push('', '== ad spend by platform (Ads page, all platforms; CRED additional spend not included)', 'platform\tcurrent\tprevious\tchange_pct',
+      ...plats.map(p => `${p}\t${money(sa[p] || 0)}\t${money(sb[p] || 0)}\t${pctText(pct(sa[p] || 0, sb[p] || 0))}`),
+      `TOTAL\t${money(ta)}\t${money(tb)}\t${pctText(pct(ta, tb))}`);
+  }
+  lines.push('', 'WRITE: the headline line (gross current vs previous, change %); one line on volume vs price; the top 3 contributors with their share of the change; one line each on returns and ad spend if they moved; one line on what this data cannot say (no promotions calendar, no traffic data). Name a day only from the daily table, with its weekday as given.');
+  return { ok: true, text: lines.join('\n'), meta: { scope, current: { start: current.start, end: curEnd }, previous: { start: previous.start, end: prevEnd }, dGross } };
+}
+
+// ── routing: a sales "why did it change" question gets the compare in code, before the first model call ──────────────
+// Only plain sales questions (revenue / sales / orders / units / AOV / ASP) with a change word and a resolvable period.
+// Returns, RTO, delivery, ads, margins, P&L and stock questions are left to the agent (other definitions and tools).
+const SALES_WORDS = /\b(?:revenue|sales|gmv|gross|orders?|units?|aov|asp|business|topline)\b/i;
+const CHANGE_WORDS = /\b(?:why|what (?:drove|caused|changed)|drivers?|reasons?|change[ds]?|vs\.?|versus|compared?|comparison|drop(?:ped)?|declin(?:e|ed)|fell|fall(?:en)?|down|dip(?:ped)?|grew|growth|increased?|decreased?|rose|rise|up)\b/i;
+const NOT_SALES = /\b(?:rto|returns?|cancel\w*|deliver\w*|courier|ndr|fasr|tat|ads?|ad spend|spend|roas|cac|cpc|ctr|campaigns?|margin|cm1|cm2|cogs|p&l|pnl|profit|inventory|stock|doi|oos|customers?|repeat|retention|refund|exchange)\b/i;
+export function planCompare(question, resolve, previous) {
+  const q = String(question || '');
+  if (!SALES_WORDS.test(q) || !CHANGE_WORDS.test(q) || NOT_SALES.test(q)) return null;
+  const r = resolve(q);
+  if (!r || r.empty || !r.start || !r.end) return null;
+  const prev = r.compare || previous(r);
+  if (!prev?.start || !prev?.end) return null;
+  return { scope: scopeOf(q) || 'all', current: { start: r.start, end: r.end }, previous: { start: prev.start, end: prev.end } };
+}

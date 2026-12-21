@@ -430,3 +430,19 @@ in-process hourly timer then; keep the start-up build. Caveats: the refresh reac
   To confirm on the canary: no such line after pnl calls and warm runs.
 - Tests: `scripts/test-pnl-cache.mjs` (stub page run). `smoke-chat-local` runs with warm off (its mock would count the page's
   fetches as model calls).
+
+**Step 3: `period_compare` (built 21 Dec 2026).**
+- `lib/periodCompare.js`: the hourly snapshot's payload hook keeps a compact daily copy of the Sales page's data (D2C SKU × day
+  × sub-channel with category / sub-category / gross / units / returns, D2C daily orders, every channel's daily totals, ads by
+  platform per day): ~1.5 MB (typed columns, strings copied out of the 40–55 MB JSON text). Covers the 1st of last month to the
+  latest synced day; no BigQuery, no `bq` fetch (decision D8's "sales-daily block" without a new query: the files already hold it).
+- One call returns headline, units × ASP and orders × AOV effects (add back to Δ exactly), sub-channel / category / top 8
+  sub-categories / top 10 SKUs with share of the change, the daily series with calendar weekdays and flagged days, return %
+  (provisional < 15 days) and ad spend by platform. A still-syncing last day is dropped and the previous period cut to the same
+  days. On the committed 19 Dec files the plan's 80 s question (7–13 Dec vs 30 Nov–6 Dec) computes in ~30 ms and reproduces
+  ₹5.67 Cr vs ₹10.17 Cr, 41,162 vs 88,818 units.
+- Routing: a plain sales "why / change / vs" question with a resolvable period runs it in code before the first model call
+  (first call not forced to a tool), so the agent needs one wording call; also offered to the model as a tool. RTO / returns /
+  ads / margin / P&L / stock questions are not routed. Outside the covered dates it declines and the agent works as before.
+- Tests: `scripts/test-period-compare.mjs` (41 checks on the committed files + synthetic syncing day + routing),
+  `smoke-chat-local` (pre-run in /chat; an RTO question is not routed). Test set rows 195–196.

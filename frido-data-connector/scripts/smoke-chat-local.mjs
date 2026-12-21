@@ -27,7 +27,7 @@ const mock = http.createServer((req, res) => {
       res.end(JSON.stringify({ id: 'h1', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', usage: { input_tokens: 900, output_tokens: 40 }, content: [{ type: 'text', text: JSON.stringify(route) }] }));
       return;
     }
-    calls.push({ model: body.model, tool_choice: body.tool_choice?.type, n_tools: body.tools?.length || 0, max_tokens: body.max_tokens, kb_ttl: Array.isArray(body.system) ? body.system[0]?.cache_control?.ttl : null });
+    calls.push({ model: body.model, tool_choice: body.tool_choice?.type, n_tools: body.tools?.length || 0, max_tokens: body.max_tokens, kb_ttl: Array.isArray(body.system) ? body.system[0]?.cache_control?.ttl : null, pc: JSON.stringify(body.messages || []).includes('PERIOD COMPARE') });
     const last = body.messages?.at(-1);
     const sawTool = Array.isArray(last?.content) && last.content.some(b => b.type === 'tool_result');
     const usage = { input_tokens: 12, output_tokens: 30, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 };
@@ -110,6 +110,15 @@ check('router on: Haiku re-words it, fast lane answers', a.body.fast === true &&
 calls.length = 0;
 a = await s.ask('Cushion sales last month');
 check('router on: a product question still goes to the agent', !a.body.fast && /MOCK ANSWER/.test(a.body.text || ''), JSON.stringify({ calls, text: a.body.text }).slice(0, 300));
+// Phase 2 step 3: a sales "why / change" question gets period_compare in code before the first model call (the served data files
+// run to 14 Dec 2026; the server's clock is PULSE_NOW = 15 Dec, so "this month" is covered)
+calls.length = 0;
+a = await s.ask('How did D2C revenue change this month vs last month?', { debugTiming: true });
+const cnt = a.body.timing?.counters || {};
+check('period_compare run in code: first model call has it and is not forced to a tool', cnt.period_compare_prerun === 1 && calls[0]?.pc === true && calls[0]?.tool_choice === 'auto', JSON.stringify({ calls, cnt }).slice(0, 300));
+calls.length = 0;
+a = await s.ask('Why did RTO % change this month vs last month?', { debugTiming: true });
+check('not a sales question (RTO): no period_compare, agent as before', !(a.body.timing?.counters || {}).period_compare_prerun && calls[0]?.pc === false && calls[0]?.tool_choice === 'any', JSON.stringify(calls).slice(0, 300));
 await s.stop();
 
 mock.close();

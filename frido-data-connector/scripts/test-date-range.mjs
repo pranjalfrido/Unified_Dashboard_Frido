@@ -225,6 +225,9 @@ const EXPECT = {
   193: "compare 2026-12-07..2026-12-13 vs 2026-11-30..2026-12-06",
   // 21 Dec 2026 canary 00114 fixes
   194: "compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14",
+  // Phase 2 step 3 (period_compare)
+  195: "last_week 2026-12-07..2026-12-13",
+  196: "compare 2026-12-14..2026-12-14 vs 2026-12-07..2026-12-07",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
