@@ -12306,7 +12306,9 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
   const prevCpm = prevImpressions > 0 ? (prevSpend / prevImpressions) * 1000 : 0
   const prevOrders = (() => {
     if (isD2C) return data.shopify?.prevOrders || 0
-    if (!selPlatform) return data.prevOrders || 0
+    // All channels: the server's previous-period order count was made the old way (VC / quick commerce lines), the current one counts units (src/unitsAsOrders.js);
+    // comparing the two would show a false change, so the ▲/▼ is hidden (same rule as the Sales All view)
+    if (!selPlatform) return data.ordersBasisChanged ? 0 : (data.prevOrders || 0)
     if (selPlatform === 'Amazon') return data.amzSC?.prevOrders || 0
     if (selPlatform === 'Flipkart') return data.flipkart?.prevOrders || 0
     if (selPlatform === 'Myntra') return data.myntra?.prevOrders || 0
