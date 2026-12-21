@@ -47,7 +47,8 @@ const sumPage = (a, b, k) => [...pageDaily.values()].filter(r => r.date >= a && 
   ok(/^\d+\tMon 7 Dec\t₹1\.23 Cr \(raw \d+\)\tabove 1\.5× median day/m.test(r.text), '7 Dec flagged against the median day');
   ok(/FR-OPC-M1\tOrthotics Posture Corrector\t/.test(r.text), 'SKU rows carry the sub-category name');
   ok(/NOTE: returns for the latest 15 days are still arriving/.test(r.text), 'returns provisional');
-  ok(r.text.length < 9000, `compact: ${r.text.length} chars`);
+  // 9,000 before the per-category products and weekend blocks (21 Dec 2026, live 00119 fixes); they add about 1,500
+  ok(r.text.length < 11000, `compact: ${r.text.length} chars`);
 }
 // MyFrido MTD vs same days last month
 {

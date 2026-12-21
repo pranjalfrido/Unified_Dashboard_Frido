@@ -25,7 +25,7 @@ import { runDashboardApi, ENDPOINTS as DASH_ENDPOINTS } from './lib/dashboardApi
 import { isBillingError, alertBilling, UNAVAILABLE_MESSAGE } from './lib/billingAlert.js';
 import { normalizeSql, datesBlock, istDates, isProbeSql } from './lib/dates.js';
 import { periodInfo, resolveDateRange, previousPeriod } from './lib/dateRange.js';
-import { captureSalesDaily, periodCompare, planCompare, compareShareFix, perUnitWholeFix, categoryTotals, planCategory } from './lib/periodCompare.js';
+import { captureSalesDaily, periodCompare, planCompare, compareShareFix, perUnitWholeFix, categoryProductFix, weekendFix, categoryTotals, planCategory } from './lib/periodCompare.js';
 import { enrichSkus, wrongNames } from './lib/skuMaster.js';
 import { freshnessNote } from './lib/freshness.js';
 import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion, cachedSkuNames } from './lib/productMatch.js';
@@ -578,7 +578,7 @@ const httpServer = http.createServer(async (req, res) => {
     const user = { ...authResult.user, access: normaliseAccess(body?.access) };
     // Streaming status lines (stream:true + NAVAI_STREAM=1, lib/progress.js) and the 60 / 90 s budget (lib/budget.js, D9).
     // Errors above keep their real HTTP status; from here on every reply goes through out.send().
-    const out = startReply(res, { stream: streamWanted(body) });
+    const out = startReply(res, { stream: streamWanted(body), t0: chatStart });
     const B = budgetFrom(process.env, chatStart);
     const doneUnderstanding = out.status('Understanding the question');
 
@@ -623,7 +623,7 @@ const httpServer = http.createServer(async (req, res) => {
       const ru = fast?.routed?.usage;
       if (ru) await trackUsage({ model: HAIKU, inputTokens: ru.input_tokens || 0, outputTokens: ru.output_tokens || 0, user }).catch(() => {});
       if (fast?.text) {
-        const fastTiming = T.finish({ path: 'fast_lane', metric: fast.meta.metric, key: fast.meta.key });
+        const fastTiming = T.finish({ path: 'fast_lane', metric: fast.meta.metric, key: fast.meta.key, ...out.timingExtra() });
         log({ user: user.email, role: user.role, target: 'chat_fast_lane', allowed: true, metric: fast.meta.metric, key: fast.meta.key, source: fast.meta.source, as_of: fast.meta.asOf, routed: !!fast.meta.routed?.ok });
         if (fastTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...fastTiming });
         out.send(200, { text: fast.text, sql: null, model: fast.meta.routed?.ok ? HAIKU : null, tableKeys: [], fast: true, ...(fastTiming && body?.debugTiming === true ? { timing: fastTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
@@ -795,7 +795,7 @@ const httpServer = http.createServer(async (req, res) => {
         const use = flowUse.reduce((a, u) => ({ input_tokens: a.input_tokens + (u.input_tokens || 0), output_tokens: a.output_tokens + (u.output_tokens || 0), cache_read_input_tokens: a.cache_read_input_tokens + (u.cache_read_input_tokens || 0), cache_creation_input_tokens: a.cache_creation_input_tokens + (u.cache_creation_input_tokens || 0) }), { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
         if (flowUse.length) await trackUsage({ model: FLOW_MODEL, inputTokens: use.input_tokens, outputTokens: use.output_tokens, cacheRead: use.cache_read_input_tokens, cacheWrite: use.cache_creation_input_tokens, user }).catch(() => {});
         log({ user: user.email, role: user.role, target: 'chat_usage', allowed: true, model: flowUse.length ? SONNET : null, steps: 0, why: `liquidation_${flow.mode}${flow.kind ? `_${flow.kind}` : ''}`, small_calls: flowUse.length, input_tokens: use.input_tokens, output_tokens: use.output_tokens, cache_read_tokens: use.cache_read_input_tokens, cache_write_tokens: use.cache_creation_input_tokens });
-        const flowTiming = T.finish({ path: `flow_${flow.mode}` });
+        const flowTiming = T.finish({ path: `flow_${flow.mode}`, ...out.timingExtra() });
         if (flowTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...flowTiming });
         out.send(200, { text, sql: null, model: flowUse.length ? SONNET : null, tableKeys, ...(flowTiming && body?.debugTiming === true ? { timing: flowTiming } : {}), ...(files.length ? { files: files.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: flowUse.length ? { [SONNET]: { input: use.input_tokens, output: use.output_tokens, cache_read: use.cache_read_input_tokens, cache_write: use.cache_creation_input_tokens } } : {}, per_request: [], flow: `${flow.mode}${flow.kind ? `/${flow.kind}` : ''}`, small_calls: flowUse.length, topics: ['liquidation_flow'] } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
       } catch (err) {
@@ -1183,6 +1183,8 @@ ${last.content}`;
         // "x% of the change" only when the part fits inside the net change; otherwise % of the previous period (period_compare headline)
         { const cs = compareShareFix(finalText, toolTexts); if (cs !== finalText) { T.count('answer_fix_change_share'); finalText = cs; } }
         { const pw = perUnitWholeFix(finalText, toolTexts); if (pw !== finalText) { T.count('answer_fix_per_unit_whole'); finalText = pw; } }
+        { const cp = categoryProductFix(finalText, toolTexts); if (cp !== finalText) { T.count('answer_fix_category_product'); finalText = cp; } }
+        { const wk = weekendFix(finalText, toolTexts); if (wk !== finalText) { T.count('answer_fix_weekend'); finalText = wk; } }
         const withQty = quantityBackstop(lastQuestion, finalText, [...new Set(failures)]);
         if (withQty !== finalText) { T.count('answer_fix_quantity'); finalText = withQty; }
       }
@@ -1226,7 +1228,7 @@ ${last.content}`;
 
       doneChecking();
       T.mark('checks');
-      const timing = T.finish({ path: 'agent', steps: iterations, answer_chars: finalText.length, partial: hardStop });
+      const timing = T.finish({ path: 'agent', steps: iterations, answer_chars: finalText.length, partial: hardStop, ...out.timingExtra() });
       if (timing) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...timing });
       const stats = getStats();
       out.send(200, { text: finalText, sql: usedSql, model: usageBy[OPUS] ? OPUS : model, tableKeys, ...(timing && body?.debugTiming === true ? { timing } : {}), ...(outFiles.length ? { files: outFiles.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: usageBy, per_request: stepUse, topics: kb.topics } : {}), monthlySpend: parseFloat(stats.totalCost.toFixed(4)) });

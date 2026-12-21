@@ -268,11 +268,23 @@ export function periodCompare({ scope = 'd2c', current, previous } = {}, { today
     }
     const cat = agg(r => m.skuInfo[r[1]]?.[0] || 'Other').sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b));
     lines.push('', '== by category (all categories; sorted by size of change)', hdr('category'), ...cat.map(x => row(x.k, x)));
+    // product name (sub-category) → its category, from the same SKU rows (Suraj, 21 Dec 2026, live 00119: "Orthotics Heel Protector"
+    // was listed under Footwear and "Orthopaedic Heating Belt" under Orthotics; the P&L master has Orthotics and Personal Care)
+    const catOfSub = new Map();
+    for (const [, sc] of Object.entries(m.skuInfo)) if (!catOfSub.has(sc[1])) catOfSub.set(sc[1], sc[0]);
     const sub = agg(r => m.skuInfo[r[1]]?.[1] || r[1]).sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b));
-    lines.push('', `== top sub-categories by size of change (${Math.min(8, sub.length)} of ${sub.length})`, hdr('sub_category'), ...sub.slice(0, 8).map(x => row(x.k, x)));
+    lines.push('', `== top sub-categories by size of change (${Math.min(8, sub.length)} of ${sub.length}; product name = sub-category)`, `${hdr('sub_category')}\tcategory`, ...sub.slice(0, 8).map(x => `${row(x.k, x)}\t${catOfSub.get(x.k) || 'Other'}`));
+    // each moving category's own products: the only rows a bullet about that category may name
+    const subRows = agg(r => `${m.skuInfo[r[1]]?.[0] || 'Other'}\u0001${m.skuInfo[r[1]]?.[1] || r[1]}`);
+    const topCats = cat.slice(0, 6).map(x => x.k);
+    lines.push('', '== products inside each category (top 3 sub-categories of the 6 categories that moved most; a product belongs ONLY to the category it is listed under here)', 'category\tsub_category\tchange\tunits_current\tunits_previous');
+    for (const c of topCats) {
+      const own = subRows.filter(x => x.k.startsWith(`${c}\u0001`)).sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b)).slice(0, 3);
+      for (const x of own) lines.push(`${c}\t${x.k.split('\u0001')[1]}\t${money(x.a - x.b)}\t${indianInt(x.ua)}\t${indianInt(x.ub)}`);
+    }
     const sku = agg(r => r[1]).sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b));
-    lines.push('', `== top SKUs by size of change (${Math.min(10, sku.length)} of ${sku.length}; product name = sub-category)`, hdr('sku\tsub_category'),
-      ...sku.slice(0, 10).map(x => row(`${x.k}\t${m.skuInfo[x.k]?.[1] || ''}`, x)));
+    lines.push('', `== top SKUs by size of change (${Math.min(10, sku.length)} of ${sku.length}; product name = sub-category)`, `${hdr('sku\tsub_category')}\tcategory`,
+      ...sku.slice(0, 10).map(x => `${row(`${x.k}\t${m.skuInfo[x.k]?.[1] || ''}`, x)}\t${m.skuInfo[x.k]?.[0] || 'Other'}`));
     // returns % of gross
     const ret = agg(() => 'all')[0] || { ra: 0, rb: 0, a: 0, b: 0 };
     const provisional = today && daysBetween(curEnd, today) - 1 < 15;
@@ -308,6 +320,21 @@ export function periodCompare({ scope = 'd2c', current, previous } = {}, { today
     }
   }
 
+  // weekends: Sat / Sun only, each period's against the other's (Suraj, 21 Dec 2026, live 00119: "flat weekend the prior week
+  // (Mon 7 Dec … spike day)" cited a Monday as the weekend)
+  const wkend = ds => ds.filter(d => [0, 6].includes(dt(d).getUTCDay()) && daily.get(d));
+  const wA = wkend(curDates), wB = wkend(prevDates);
+  const wSum = ds => ds.reduce((t, d) => t + daily.get(d).gross, 0);
+  const wDays = ds => (ds.length === 1 ? `${wd(ds[0])} ${dm(ds[0])}` : `${wd(ds[0])} ${dt(ds[0]).getUTCDate()}–${wd(ds.at(-1))} ${dm(ds.at(-1))}`);
+  let weekendLine = null;
+  if (wA.length && wB.length) {
+    const ga = wSum(wA), gb = wSum(wB);
+    weekendLine = `Weekend (${wDays(wA)}) ${formatRupees(ga)} vs the previous weekend (${wDays(wB)}) ${formatRupees(gb)}, ${pctText(pct(ga, gb))}.`;
+    lines.push('', '== weekends (Saturday and Sunday only; a weekend sentence compares these two rows and nothing else)', 'period\tdays\tgross\tper_day',
+      `current\t${wDays(wA)}\t${money(ga)}\t${money(ga / wA.length)}`, `previous\t${wDays(wB)}\t${money(gb)}\t${money(gb / wB.length)}`,
+      `weekend_sentence\t${weekendLine}`);
+  }
+
   // ad spend by platform (Ads page; all platforms)
   const spend = (ds) => { const s = new Set(ds); const o = {}; for (const r of m.adsDay) if (s.has(r[0])) o[r[1]] = (o[r[1]] || 0) + r[2]; return o; };
   const sa = spend(curDates), sb = spend(prevDates);
@@ -322,7 +349,7 @@ export function periodCompare({ scope = 'd2c', current, previous } = {}, { today
   const shareRule = settled.ofChange
     ? 'the top 3 contributors with their ₹ change and their share of the change (share_of_total_change)'
     : 'the top 3 contributors with their ₹ change, and if a % is given, the pct_of_previous_total column written as "x% of the previous period" — never "% of the change": single contributors are bigger than the net change here';
-  const text = `${settled.text}\n\nWRITE: the headline line (gross current vs previous, change %); one line on volume vs price (₹ effects; ASP / AOV in whole rupees as given); ${shareRule}; one line each on returns and ad spend if they moved; one line on what this data cannot say (no promotions calendar, no traffic data). Name a day only from the daily table, with its weekday as given.`;
+  const text = `${settled.text}\n\nWRITE: the headline line (gross current vs previous, change %); one line on volume vs price (₹ effects; ASP / AOV in whole rupees as given); ${shareRule}; one line each on returns and ad spend if they moved; one line on what this data cannot say (no promotions calendar, no traffic data). Name a day only from the daily table, with its weekday as given. A product named under a category must come from that category's rows in "products inside each category" (its category column elsewhere); never list a product under another category. A weekend sentence compares Sat/Sun with Sat/Sun from the weekends table; never call a Monday–Friday day part of a weekend.`;
   return { ok: true, text, meta: { scope, current: { start: current.start, end: curEnd }, previous: { start: previous.start, end: prevEnd }, dGross, prevGross: Bp.gross, ofChange: settled.ofChange } };
 }
 
@@ -397,6 +424,193 @@ export function perUnitWholeFix(text, toolTexts = []) {
     });
     return head + tail2;
   }).join('\n');
+}
+
+
+// ── answer check: products under the wrong category (Suraj, 21 Dec 2026, live 00119) ──────────────────────────────────────
+// A bullet labelled with a category (the label: bold, or before the first ":" / "—") may name only that category's own
+// products. Product names are the sub-categories and SKUs of the Sales data files (each belongs to one category, as on the
+// P&L / product master). A product listed under another category is taken out of that bullet and moved: to the bullet of
+// its own category when the answer has one, else to a new bullet "**<its category>**: …" after the block.
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const NAME_EDGE = n => `(?<![A-Za-z0-9])(?:${n})(?![A-Za-z0-9])`;
+const lastCompare = toolTexts => [...toolTexts].reverse().find(x => String(x).startsWith('period_compare →'));
+function productCats(toolText) {
+  const prod = new Map();   // lower-case name -> category
+  const cats = new Set();
+  for (const [sku, [c, sc]] of Object.entries(merged().skuInfo)) {
+    cats.add(c);
+    prod.set(sku.toLowerCase(), c);
+    if (sc && sc !== sku) prod.set(sc.toLowerCase(), c);
+  }
+  // the tool text's own category columns (also when the store has been reset, e.g. in tests)
+  let blk = '';
+  for (const l of String(toolText).split('\n')) {
+    if (l.startsWith('== ')) { blk = l; continue; }
+    const c = l.split('\t');
+    if (blk.startsWith('== by category') && c.length > 3 && c[0] !== 'category') cats.add(c[0]);
+    if (blk.startsWith('== products inside each category') && c.length > 3 && c[0] !== 'category') { cats.add(c[0]); prod.set(c[1].toLowerCase(), c[0]); }
+    if (blk.startsWith('== top sub-categories') && c.length > 8 && c[0] !== 'sub_category') prod.set(c[0].toLowerCase(), c.at(-1));
+  }
+  for (const c of cats) prod.delete(c.toLowerCase());   // "Others" is both: it counts as a category
+  return { prod, cats };
+}
+export function categoryProductFix(text, toolTexts = []) {
+  const s = String(text || '');
+  const t = lastCompare(toolTexts);
+  if (!t || !/== by category/.test(t)) return s;
+  const { prod, cats } = productCats(t);
+  if (!prod.size || !cats.size) return s;
+  const prodRe = new RegExp(NAME_EDGE([...prod.keys()].sort((a, b) => b.length - a.length).map(reEsc).join('|')), 'gi');
+  const catRe = new RegExp(NAME_EDGE([...cats].sort((a, b) => b.length - a.length).map(reEsc).join('|')), 'gi');
+  const catName = new Map([...cats].map(c => [c.toLowerCase(), c]));
+  const lines = s.split('\n');
+  const BULLET = /^(\s*)((?:[-*•]|\d+[.)])\s+)/;
+  const stack = [];            // { indent, cat, i }
+  const labelLine = new Map(); // category -> first line labelled with it
+  const moved = [];            // { cat, seg, root }
+  let changed = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.trim()) continue;
+    const bm = BULLET.exec(line);
+    const indent = bm ? bm[1].length : -1;
+    // products first, so "Orthotics Heel Protector" is a product and not the category "Orthotics"
+    const prods = [...line.matchAll(prodRe)].map(m => ({ s: m.index, e: m.index + m[0].length, cat: prod.get(m[0].toLowerCase()) }));
+    let masked = line;
+    for (const p of prods) masked = masked.slice(0, p.s) + ' '.repeat(p.e - p.s) + masked.slice(p.e);
+    // the label: bold text, else the text before the first ":" / " — " / " – " (and before the first product)
+    const body = bm ? bm[0].length : line.search(/\S/);
+    const boldM = /^\*\*([^*]+)\*\*/.exec(masked.slice(body));
+    const cut = masked.slice(body).search(/:|\s[—–]\s/);
+    const labelEnd = boldM ? body + boldM[0].length : cut >= 0 ? body + cut : -1;
+    const firstProd = prods.length ? prods[0].s : Infinity;
+    const labelCats = labelEnd > 0 && labelEnd <= firstProd ? [...new Set([...masked.slice(body, labelEnd).matchAll(catRe)].map(m => catName.get(m[0].toLowerCase())))] : [];
+    while (stack.length && stack.at(-1).indent >= indent && indent >= 0) stack.pop();
+    if (indent < 0) stack.length = 0;   // a paragraph or heading ends the list
+    let ctx = null;
+    if (labelCats.length === 1) {
+      ctx = labelCats[0];
+      stack.push({ indent: Math.max(indent, -0.5), cat: ctx, i });
+      if (!labelLine.has(ctx)) labelLine.set(ctx, i);
+      if (indent < 0 && /:\s*$/.test(line)) stack[stack.length - 1].indent = -1;   // "**Footwear**:" heading over a list
+      else if (indent < 0) stack.length = 0;
+    } else if (labelCats.length > 1) {
+      stack.push({ indent, cat: null, i });
+      continue;
+    } else if (stack.length && stack.at(-1).indent < indent) {
+      ctx = stack.at(-1).cat;
+    }
+    if (!ctx) continue;
+    const wrong = prods.filter(p => p.cat && p.cat !== ctx && (labelCats.length !== 1 || p.s >= labelEnd));
+    if (!wrong.length) continue;
+    // paren depth per character, so commas inside "(1,797 → 2,799, +56%)" do not split
+    const depth = []; let d = 0;
+    for (let k = 0; k < line.length; k++) { if (line[k] === '(') d++; depth[k] = d; if (line[k] === ')') d = Math.max(0, d - 1); }
+    const sepAt = k => depth[k] === 0 && (line[k] === ',' || line[k] === ';' || line[k] === ':' || ((line[k] === '—' || line[k] === '–') && line[k - 1] === ' '));
+    const root = stack.find(x => x.cat === ctx)?.i ?? i;
+    let out = line;
+    const done = [];   // segments already moved: a name and its SKU in one segment move once
+    for (const p of [...wrong].reverse()) {
+      if (done.some(([a, b]) => p.s >= a && p.e <= b)) continue;
+      let L = p.s - 1; while (L >= body && !sepAt(L)) L--;
+      let R = p.e; while (R < line.length && !sepAt(R) && !(line[R] === '.' && depth[R] === 0 && (R + 1 === line.length || line[R + 1] === ' ') && !/\d/.test(line[R - 1] || ''))) R++;
+      done.push([L + 1, R]);
+      if (L < Math.max(body, labelEnd) && ctx !== labelCats[0]) {
+        // the whole line is the product (a sub-bullet under the category): move the line itself
+        moved.push({ cat: p.cat, seg: line.slice(body).trim(), root });
+        out = null;
+        break;
+      }
+      const seg = line.slice(L + 1, R).trim().replace(/^and\s+/i, '');
+      moved.push({ cat: p.cat, seg, root });
+      const leftSep = line[L];
+      if (leftSep === ',' || leftSep === ';') out = out.slice(0, L) + out.slice(R);
+      else out = out.slice(0, L + 1) + (line[R] === ',' || line[R] === ';' ? out.slice(R + 1) : out.slice(R));
+    }
+    if (out != null) out = out.replace(/\s+,/g, ',').replace(/:\s*[,;]\s*/, ': ').replace(/[,;]\s*(?=\.?\s*$)/, '').replace(/:\s*\.?\s*$/, '').replace(/ {2,}/g, ' ');
+    lines[i] = out;
+    changed = true;
+  }
+  if (!changed) return s;
+  // put each moved product with its own category
+  const after = new Map();   // line index -> lines to insert after it
+  const blockEnd = i0 => {
+    const ind = (BULLET.exec(lines[i0] || '') || [, ''])[1].length;
+    let j = i0;
+    for (let k = i0 + 1; k < lines.length; k++) {
+      if (lines[k] == null) { j = k; continue; }
+      const bm = BULLET.exec(lines[k]);
+      if (bm && bm[1].length > ind) j = k; else break;
+    }
+    return j;
+  };
+  for (const mv of moved) {
+    const li = labelLine.get(mv.cat);
+    if (li != null && lines[li] != null) {
+      const end = blockEnd(li);
+      if (end > li) {
+        const childInd = (BULLET.exec(lines[end] || '') || [, '  '])[1];
+        (after.get(end) || after.set(end, []).get(end)).push(`${childInd}- ${mv.seg}`);
+      } else {
+        const dot = /\.\s*$/.test(lines[li]) || /\.$/.test(mv.seg);
+        lines[li] = `${lines[li].replace(/[.\s]+$/, '')}; ${mv.seg.replace(/\.$/, '')}${dot ? '.' : ''}`;
+      }
+    } else {
+      const end = blockEnd(mv.root);
+      const ind = (BULLET.exec(lines[mv.root] || '') || [, ''])[1];
+      const line = `${ind}- **${mv.cat}**: ${mv.seg}`;
+      (after.get(end) || after.set(end, []).get(end)).push(line);
+    }
+  }
+  // products of one category that had no bullet of its own share the new bullet
+  const merged2 = [];
+  for (let k = 0; k < lines.length; k++) {
+    if (lines[k] != null) merged2.push(lines[k]);
+    const add = after.get(k);
+    if (!add) continue;
+    const seen = new Map();
+    for (const a of add) {
+      const m = /^(\s*- \*\*([^*]+)\*\*: )(.*)$/.exec(a);
+      if (m && seen.has(m[2])) { merged2[seen.get(m[2])] += `; ${m[3]}`; continue; }
+      merged2.push(a);
+      if (m) seen.set(m[2], merged2.length - 1);
+    }
+  }
+  return merged2.join('\n');
+}
+
+// ── answer check: weekend sentences (Suraj, 21 Dec 2026, live 00119) ─────────────────────────────────────────────────────
+// A sentence about the weekend that cites a Monday–Friday day ("flat weekend the prior week (Mon 7 Dec … spike day)") is
+// replaced by the period_compare weekend sentence (Sat/Sun vs Sat/Sun, computed). Sentences that also talk about weekdays
+// are left alone.
+const WEEKDAY_NAME = /\b(?:Mon(?:day)?|Tue(?:s|sday)?|Wed(?:nesday)?|Thu(?:r|rs|rsday)?|Fri(?:day)?)\b/;
+export function weekendFix(text, toolTexts = []) {
+  const s = String(text || '');
+  const t = lastCompare(toolTexts);
+  const ws = t && /^weekend_sentence\t(.+)$/m.exec(t);
+  if (!ws) return s;
+  const wdOf = new Map();
+  for (const l of t.split('\n')) for (const m of l.matchAll(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\d{1,2} [A-Z][a-z]{2})\b/g)) wdOf.set(m[2], m[1]);
+  const weekdayCited = sent => WEEKDAY_NAME.test(sent)
+    || [...sent.matchAll(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g)].some(m => /^(?:Mon|Tue|Wed|Thu|Fri)$/.test(wdOf.get(`${Number(m[1])} ${m[2]}`) || ''));
+  let used = s.includes(ws[1]);
+  return s.split('\n').map(line => {
+    if (!/\bweekends?\b/i.test(line)) return line;
+    const m = /^(\s*(?:(?:[-*•]|\d+[.)])\s+)?(?:\*\*[^*]+\*\*:?\s*)?)(.*)$/.exec(line);
+    const sents = m[2].match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g) || [m[2]];
+    let hit = false;
+    const outS = [];
+    for (const x of sents) {
+      if (/\bweekends?\b/i.test(x) && !/\bweekdays?\b/i.test(x) && weekdayCited(x)) {
+        hit = true;
+        if (!used) { outS.push(` ${ws[1]}`); used = true; }
+      } else outS.push(x);
+    }
+    if (!hit) return line;
+    const rest = outS.join('').trim();
+    return rest ? `${m[1]}${rest}` : null;
+  }).filter(l => l != null).join('\n');
 }
 
 

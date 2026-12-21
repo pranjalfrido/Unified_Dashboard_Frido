@@ -456,3 +456,10 @@ Canary 00116 (d1497810, streaming off): wow 12.8 s (was 52.4), MyFrido 13.7 s (w
 4. **SQL probes**: a query that reads no table is not run (`isProbeSql`).
 5. **Category totals in code** (`category_totals` pre-run): from the Sales file's own catMap for last month / MTD, else the daily SKU copy; ~10 ms instead of a 16 s bq read.
 Tests: scripts/test-canary6-fixes.mjs (66), smoke-chat-local category pre-run, test set rows 197–198.
+
+### Live 00119-lep fixes (21 Dec 2026, navai/phase2)
+Phase 2 went live as 00119-lep with `NAVAI_STREAM=1`. Suraj's phone test "why did D2C revenue change last week" had correct numbers but two wording faults, fixed in code:
+1. **Products under the wrong category** ("Orthotics Heel Protector" under Footwear, "Orthopaedic Heating Belt" FR-IMP-EHP1 under Orthotics; the master has Orthotics and Personal Care). `period_compare` now prints "products inside each category" and a category column on the sub-category and SKU tables; `categoryProductFix` moves a product listed under another category's bullet to its own category's bullet (or a new one), name and SKU together, numbers kept.
+2. **Weekend vs weekday** ("flat weekend the prior week (Mon 7 Dec …)"). `period_compare` prints a weekends table (Sat + Sun of each period) and a weekend sentence; `weekendFix` replaces a weekend sentence that cites a Monday–Friday day with it. Sentences about weekdays are left alone.
+3. **Stream facts in the log:** `chat_timing` now has `stream`, `status_lines` and `first_byte_ms` = when the first status line went out (it used to equal `total_ms`). The proxy and the browser are not logged by the connector.
+Tests: `scripts/test-canary7-fixes.mjs` (62 checks); `test-period-compare` size cap 9,000 → 11,000 chars (the two new blocks add about 1,500).

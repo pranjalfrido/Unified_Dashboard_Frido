@@ -6,7 +6,7 @@
 //             promise_nudge / flow), model, input tokens uncached / cache read / cache write, output tokens, ms, stop reason
 //   tools   : every tool call: name, short key (endpoint or first 120 chars of SQL), ms, result chars, ok, reused
 //   counters: loop turns, retries, number check / promise check / names check / format check fired, numbers replaced
-//   total_ms and first_byte_ms (the same today: the answer is sent in one piece, nothing is streamed)
+//   total_ms and first_byte_ms (= total_ms unless the reply was streamed: then the first status line, from lib/progress.js)
 // The record is written as one log line (target "chat_timing") and, when the request body has debugTiming:true, returned
 // in the response as `timing`.
 
@@ -65,7 +65,7 @@ export function startTiming(now = Date.now()) {
       const prompt = sum('in') + sum('cache_read') + sum('cache_write');
       return {
         total_ms: total,
-        first_byte_ms: total, // no streaming yet: the first byte the user sees is the whole answer
+        first_byte_ms: total, // a streamed reply overrides this (extra.first_byte_ms: its first status line)
         model_ms: sum('ms'),
         tool_ms: rec.tools.reduce((a, x) => a + (x.ms || 0), 0),
         model_calls: m.length,

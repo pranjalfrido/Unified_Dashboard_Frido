@@ -20,11 +20,17 @@ export function streamWanted(body, env = process.env) {
   return body?.stream === true && env.NAVAI_STREAM === '1';
 }
 
-export function startReply(res, { stream = false, heartbeatMs = 10000 } = {}) {
+export function startReply(res, { stream = false, heartbeatMs = 10000, t0 = Date.now() } = {}) {
   let ended = false;
   let n = 0;
   let timer = null;
-  const write = obj => { if (!ended && !res.writableEnded) res.write(`${JSON.stringify(obj)}\n`); };
+  // what reached the socket, for the chat_timing log line: status lines written and when the first one went out
+  const sent = { lines: 0, firstMs: null };
+  const write = obj => {
+    if (ended || res.writableEnded) return;
+    res.write(`${JSON.stringify(obj)}\n`);
+    if (obj.type === 'status') { sent.lines++; if (sent.firstMs == null) sent.firstMs = Date.now() - t0; }
+  };
   const stop = () => { ended = true; if (timer) clearInterval(timer); timer = null; };
   if (stream) {
     res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
@@ -36,6 +42,8 @@ export function startReply(res, { stream = false, heartbeatMs = 10000 } = {}) {
   return {
     stream,
     get closed() { return ended; },
+    // fields for T.finish(): with streaming, the first byte the user sees is the first status line, not the answer
+    timingExtra() { return stream ? { stream: true, status_lines: sent.lines, first_byte_ms: sent.firstMs } : { stream: false }; },
     // a status line now; the returned function marks it done (with the seconds it took)
     status(text, id) {
       if (!stream) return () => {};
