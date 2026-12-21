@@ -55,25 +55,16 @@ export function useSidebarShortcut(toggle) {
   }, [toggle])
 }
 
-// "Use new layout" switch: admin-only, OFF by default (everyone keeps the old layout), remembered per user on this browser.
-// A server-side per-user flag would need a column in Supabase; nothing here writes to it.
+// New desktop layout (>= 1024 px) is the default for EVERY user, admin or not. There is no switch in the app and any stored
+// nav.newLayout.* key is ignored. Emergency fallback only: flip NEW_LAYOUT_DEFAULT to false and deploy to bring the old desktop layout back
+// for everyone. Delete the old desktop layout code after 2 weeks of stable live use (docs/responsive/RELEASE_CHECKLIST.md).
+export const NEW_LAYOUT_DEFAULT = true
 const LAYOUT_EVENT = 'nav-newlayout-change'
 const layoutKey = uid => `${NEW_LAYOUT_KEY}.${uid || 'anon'}`
-export function readNewLayout(uid, isAdmin) {
-  if (!isAdmin) return false
-  try { return localStorage.getItem(layoutKey(uid)) === '1' } catch { return false }
-}
+export function readNewLayout() { return NEW_LAYOUT_DEFAULT }
+// Kept only so the (unreachable) old LayoutSwitch component still compiles; nothing in the app calls it.
 export function writeNewLayout(uid, on) {
   try { localStorage.setItem(layoutKey(uid), on ? '1' : '0') } catch { /* ignore */ }
   try { window.dispatchEvent(new Event(LAYOUT_EVENT)) } catch { /* ignore */ }
 }
-export function useNewLayout(uid, isAdmin) {
-  const [on, setOn] = useState(() => readNewLayout(uid, isAdmin))
-  useEffect(() => {
-    const sync = () => setOn(readNewLayout(uid, isAdmin))
-    sync()
-    window.addEventListener(LAYOUT_EVENT, sync); window.addEventListener('storage', sync)
-    return () => { window.removeEventListener(LAYOUT_EVENT, sync); window.removeEventListener('storage', sync) }
-  }, [uid, isAdmin])
-  return on
-}
+export function useNewLayout() { return NEW_LAYOUT_DEFAULT }

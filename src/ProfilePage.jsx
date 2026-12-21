@@ -1,4 +1,5 @@
-import LayoutSwitch, { DisplaySizeSwitch } from './shell/LayoutSwitch.jsx'
+import { DisplaySizeSwitch } from './shell/LayoutSwitch.jsx'
+
 import { LoadingLine } from './shell/Skeleton.jsx'
 import { PASSWORD_RULE, passwordProblem, passwordErrorText } from './passwordRules.js'
 import { unsubscribePush } from './push/pushClient.js'
@@ -597,7 +598,6 @@ export default function ProfilePage({ session, profile, onSignOut, onProfileUpda
       </div>
 
       <MyProfile session={session} onProfileUpdated={onProfileUpdated} />
-      {profile?.is_admin && <LayoutSwitch userId={session?.user?.id} />}
       {profile?.is_admin && <DisplaySizeSwitch userId={session?.user?.id} />}
       {profile?.is_admin && <TeamMembers session={session} showToast={showToast} />}
 

@@ -83,7 +83,7 @@ const CustomerIntelV2 = lazy(loadCustomerIntelV2)
 const CourierAllocDesktop = lazy(() => import('./allocation/CourierAllocDesktop.jsx'))
 // New layout on + opening the Customer page: start fetching the page's chunk now, in parallel with the data request, instead of after it renders.
 try {
-  if (typeof window !== 'undefined' && /^\/customer(\/|$)/.test(window.location.pathname) && Object.keys(localStorage).some(k => k.startsWith(NEW_LAYOUT_KEY + '.') && localStorage.getItem(k) === '1')) loadCustomerIntelV2()
+  if (typeof window !== 'undefined' && /^\/customer(\/|$)/.test(window.location.pathname) && NEW_LAYOUT_DEFAULT) loadCustomerIntelV2()
 } catch { /* storage blocked: the chunk loads when the page renders, as before */ }
 import { PerfHeadV2, PerfStripV2 } from './logistics/perfV2/PerfHeadV2.jsx'
 import { Callout, Bullets, TatSectionV2, WeightSectionV2, AgeingSectionV2, ReasonsSectionV2, NdrSectionV2 } from './logistics/perfV2/PerfSectionsV2.jsx'
@@ -110,7 +110,7 @@ import { CHANNELS as V2_CHANNELS, channelView as v2ChannelView, entityRows as v2
 import { setDesktopNL, isDesktopNL } from './shell/seriesPalette.js'
 import SectionHeading from './shell/SectionHeading.jsx'
 import { plainTitle } from './shell/plainTitle.js'
-import { useSidebarPrefs, useSidebarShortcut, useNewLayout, writeNewLayout, NEW_LAYOUT_KEY } from './shell/layoutPrefs.js'
+import { useSidebarPrefs, useSidebarShortcut, useNewLayout, NEW_LAYOUT_DEFAULT } from './shell/layoutPrefs.js'
 import OverviewDesktopV2 from './overview/desktop/OverviewDesktopV2.jsx'
 import SalesMobileView from './sales/SalesMobileView.jsx'
 import { mergePhase, DETAIL_PHASES, PAGE_DETAIL_PHASES, PHASE_COVERED_BY } from './bqPhaseMerge.js'
@@ -22293,7 +22293,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
 
   // Desktop shell (>= 1024 px, new layout on): grouped sidebar + Overview header. Below 1024 px nothing here is used.
   const bpShell = useBreakpoint()
-  const newLayoutOn = useNewLayout(session?.user?.id, !!profile?.is_admin)
+  const newLayoutOn = useNewLayout()
   const newShell = bpShell.isDesktop && newLayoutOn
   useDisplayScale(newShell, session?.user?.id)   // preview round 2 A1: the 75% look at 100% zoom (desktop new layout only)
   setDesktopNL(newShell)   // chart helpers (bar width / gap) read this; phone and tablet never turn it on
@@ -22334,7 +22334,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   return (
     <div className={newShell ? 'app-shell nl' : 'app-shell'}>
       {newShell && <TableExportAuto root=".app-shell" skip={['/overview']} />}
-      {newShell ? <DesktopSidebar groups={navGroups} icons={NAV_ICONS} width={sbPrefs.width} rail={sbPrefs.rail} setWidth={sbPrefs.setWidth} resetWidth={sbPrefs.resetWidth} toggleRail={sbPrefs.toggleRail} brand={<BrandMark size={32} />} profile={{ name: profile?.name, avatar_url: profile?.avatar_url, email: session?.user?.email, is_admin: !!profile?.is_admin }} onProfile={() => setPage('profile')} onFeedback={() => fbk.open()} onSignOut={onSignOut} onUseOldLayout={() => writeNewLayout(session?.user?.id, false)} /> : <Sidebar page={page} setPage={setPage} invTab={invTab} setInvTab={setInvTab} allowedTabs={allowedTabs} profile={profile} theme={theme} setTheme={setTheme}
+      {newShell ? <DesktopSidebar groups={navGroups} icons={NAV_ICONS} width={sbPrefs.width} rail={sbPrefs.rail} setWidth={sbPrefs.setWidth} resetWidth={sbPrefs.resetWidth} toggleRail={sbPrefs.toggleRail} brand={<BrandMark size={32} />} profile={{ name: profile?.name, avatar_url: profile?.avatar_url, email: session?.user?.email, is_admin: !!profile?.is_admin }} onProfile={() => setPage('profile')} onFeedback={() => fbk.open()} onSignOut={onSignOut} /> : <Sidebar page={page} setPage={setPage} invTab={invTab} setInvTab={setInvTab} allowedTabs={allowedTabs} profile={profile} theme={theme} setTheme={setTheme}
         pnlSub={page === 'pnl' ? pnlActiveTab : null} canProductCost={canProductCost} onPnlSub={id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab)} />}
       <div className="app-main">
         {invHeaderV2 ? (
