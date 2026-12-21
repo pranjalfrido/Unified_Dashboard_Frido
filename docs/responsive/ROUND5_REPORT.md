@@ -104,3 +104,11 @@ Release prep merged origin/main (df12bbb0) into revamp/desktop. Main had moved 2
 **Agent Activity in the new layout** (desktop new layout only, `api/agent-activity.js` untouched): sidebar sub-entry under Customer and an Intelligence | Support | Agent Activity switch in the header, both gated by the `customer:agent-activity` permission like main; table skeleton, reload veil, per-card "Couldn't load this card" + Try again, "Show all N" modal for long agent lists, shared Export, keyboard-only focus ring (through the existing `html[data-kbd]` rules; no ring on mouse click), same numbers as main's page.
 
 **Tests pinned to the 1-15 Dec cache** (Mobility whitelist guard on `public/*.json`, previous-period Offline on `pnl-data.json`) now skip unless that window is on disk, because the merge brought in main's newer nightly caches (1-20 Dec). `pnlAccess.test.js` counts 62 grantable tabs (adds `customer:agent-activity`).
+
+## Release-prep checks after the main merge (21 Dec)
+
+Code checked at 3e44306a (clean tracked tree); later commits are docs only. Base = temp worktree of origin/main df12bbb0, both apps on spare Vite ports, cached local API (no live BigQuery), fake clock 12 Dec 2026 10:00 IST, animations off.
+- npm test: 84 files, 782 passed, 5 skipped (the three data tests pinned to the 1-15 Dec cache skip now). npm run build: ok.
+- ESLint src + api per file vs main: 504 errors / 62 warnings on this branch, 508 / 62 on main. Files that differ: App.jsx 349 / 30 (main 353 / 29), PnLPage.jsx 7 / 3 (main 7 / 4). No file with more errors than main.
+- Phone / tablet (390, 360, 768, flag off and on, 18 pages incl. Stock Explorer inside Inventory Health): identical to main except (a) intended number changes (D2C net option C, previous-period Offline, orders = units where no order data, FASR/RASR) and (b) text anti-aliasing bands of 100-450 px that also appear base-vs-base (proved by re-captures).
+- Desktop flag off (1366 and 1920, 18 pages plus 34 channel / sub-tab routes at 1366): identical to main except the intended changes listed in the release summary. Two leaks were found and fixed: the category-matrix Export button (Sales channel tabs) and the EBO header Export menu rendered in the old layout; both now render only in the new layout.
