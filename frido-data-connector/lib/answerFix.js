@@ -14,6 +14,8 @@
 //                                 prose line with a number moved above it, or a headline built from the table.
 //   claimCheck(text, {totals})    "majority / most / more than half / half / doubled / tripled / halved" must match the numbers;
 //                                 a claim the numbers contradict is replaced by the computed share or change.
+//   derivedFix(text)              ASP / AOV / % change / share in the answer recomputed from the numbers they come from
+//                                 (lib/derivedCheck.js, 21 Dec); wrong → replaced.
 //   changeHeadline(q, text)       a change / comparison question gets the % change (pp for % metrics) in the first line.
 //   cogsNoteFix(text, note)       one COGS note, copied from the pnl tool's "COGS month used:" line; reworded notes removed.
 //   pnlHeadline(text, facts)      a one-channel P&L answer with a waterfall starts "Net Revenue · CM1 · CM2" from the tool.
@@ -21,6 +23,7 @@
 //   trimToLimit(text, limit)      over the length limit: trailing prose paragraphs are dropped; table rows never (21 Dec).
 //   finishAnswer(text, opts)      all of the above in order; returns { text, fixes: [names] }.
 import { indianInt, cogsSentence } from './format.js';
+import { derivedFix } from './derivedCheck.js';
 import { LIST_TOP, CAP_MIN } from './fastLane.js';
 
 const isRow = l => /^\s*\|.*\|\s*$/.test(l);
@@ -542,6 +545,7 @@ export function finishAnswer(text, opts = {}) {
   step('count', fixCounts(t));
   const c = claimCheck(t, { totals: opts.totals });
   if (c.fixes.length) { fixes.push('claim'); t = c.text; }
+  step('derived', derivedFix(t).text);
   step('pnl_headline', pnlHeadline(t, opts.pnlFacts || []));
   step('headline', headlineFirst(t));
   step('change_pct', changeHeadline(opts.question, t));
