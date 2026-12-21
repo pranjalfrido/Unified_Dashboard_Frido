@@ -13,10 +13,17 @@
 import Skeleton from './responsive/Skeleton.jsx'
 import { C } from './utils.js'
 import { useDetailPhase } from './detailPhase.js'
+import { isDesktopNL } from './shell/seriesPalette.js'
+import { CardState } from './shell/Skeleton.jsx'
 
-export function DetailGate({ label = 'Loading details', height = 140, children, style, compact = false, phase }) {
+export function DetailGate({ label = 'Loading details', height = 140, children, style, compact = false, phase, shape: shapeProp }) {
   const { status, error, retry } = useDetailPhase(phase)
   if (status === 'ready') return children ?? null
+  // Desktop / new layout: the shared card states (skeleton shaped like the card, "Still loading" after 8 s, per-card Try again).
+  if (isDesktopNL()) {
+    const shape = shapeProp || (compact || height <= 120 ? 'tiles' : /matrix|states|cities|reasons|campaign|watch|table/i.test(label) ? 'table' : 'chart')
+    return <CardState loading={status !== 'error'} error={status === 'error' ? (error || true) : null} retry={retry} shape={shape} height={height} label={label} keepHeight={false} />
+  }
   const box = {
     background: C.card, border: `1px solid ${C.border}`, borderRadius: 12,
     padding: compact ? '10px 12px' : '14px 16px', minHeight: compact ? undefined : height,

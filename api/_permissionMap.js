@@ -96,6 +96,7 @@ export const FILE_RULES = [
   [ /^\/pnl-data(-lastmonth)?\.json$/,        [ PNL ], 'Full P&L payload (COGS, margins, costs): P&L only. Others read sales-data*.json' ],
   [ /^\/sales-data(-lastmonth)?\.json$/,      [ 'overview', SALES, ADS, PNL ], 'Sales cut of the same query (no P&L detail): Overview, Sales, Ads read it before calling /api/bq' ],
   [ '/ads-data.json',                          [ 'overview', ADS ], 'Ads cache' ],
+  [ '/ads-be-data.json',                       [ PNL ], 'Ads breakeven results taken from the P&L snapshot (CM1-based): same people as pnl-data*.json' ],
   // The bell reads /api/alerts, which filters these two per person on the server. The raw files hold every channel.
   [ '/alerts-data.json',                       [ 'admin' ], 'Raw alerts input, read by /api/alerts (server) only' ],
   [ '/alerts-phase2.json',                     [ 'admin' ], 'Raw alerts input, read by /api/alerts (server) only' ],
@@ -113,6 +114,7 @@ export const FILE_RULES = [
   [ '/return-analysis-data.json',              [ 'overview', SALES ], 'Pre-built /api/return-analysis answers (this month, last month): same keys as the route' ],
   [ '/inward-data.json',                       [ INV ], 'Inventory > Inward' ],
   [ '/logistics-cost-data.json',               [ COST ], 'Cost Analytics cache' ],
+  [ /^\/alloc\/.+\.json$/,                    [ COST ], 'Courier allocation page data (nightly job, public/alloc/*.json incl. accounts/): same people as Cost Analytics and /api/courier-allocation' ],
   [ '/logistics-data.json',                    [ 'overview', 'logistics' ], 'Logistics cache (Overview tile + Performance)' ],
   [ /^\/logistics-data-[a-z-]+\.json$/,        [ 'logistics' ], 'Logistics > Performance forward / reverse / COD / prepaid cuts' ],
   [ '/sales-alloc-data.json',                  [ 'overview', INV ], 'Overview tile, Inventory > Sales & Allocation' ],

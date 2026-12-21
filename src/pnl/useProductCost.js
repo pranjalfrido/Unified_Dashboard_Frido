@@ -59,6 +59,9 @@ export function useProductCost(source, range) {
       .finally(() => inflight.current.delete(`${dataKey}|gaps`))
   }, [base, d0, gaps, dataKey])
 
+  // The Data health lists on demand, returned (Export ▾ → Data health lists): the same 'gaps' request the page already makes.
+  const fetchGaps = useCallback(() => (!base ? Promise.resolve(null) : d0?.gaps ? Promise.resolve(d0.gaps) : gaps.key === dataKey && gaps.data ? Promise.resolve(gaps.data) : post({ ...base, action: 'gaps' }).then(r => r.gaps)), [base, d0, gaps, dataKey])
+
   const d = useMemo(() => {
     if (!d0) return null
     const extraRows = Object.values(months).flatMap(x => x.rows)
@@ -67,5 +70,5 @@ export function useProductCost(source, range) {
     return { ...d0, rows: extraRows.length ? [...d0.rows, ...extraRows] : d0.rows, skus: Object.assign({}, d0.skus, ...Object.values(months).map(x => x.skus)), gaps: gapLists, gapCounts }
   }, [d0, months, gaps, dataKey])
 
-  return { d, loading: state.key !== reqKey, error: state.error, loadedMonths, loadMonth, loadAll, loadGaps, gapsError: gaps.key === dataKey ? gaps.error : null, reload, nonce }
+  return { d, loading: state.key !== reqKey, error: state.error, loadedMonths, loadMonth, loadAll, loadGaps, fetchGaps, gapsError: gaps.key === dataKey ? gaps.error : null, reload, nonce }
 }

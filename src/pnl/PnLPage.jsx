@@ -1,21 +1,31 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import PnLChannelTab from './PnLChannelTab.jsx'
+import PnLChannelTabV2 from './desktop/PnLChannelTabV2.jsx'
+import PnLOverallV2 from './desktop/PnLOverallV2.jsx'
+import { PNL_V2_CSS, PnLStripControls, PnLSubRow } from './desktop/PnLFrameV2.jsx'
+import ScrollTabs from '../sales/desktop/ScrollTabs.jsx'
 import StorePnLTable from './StorePnLTable.jsx'
 import PriceSimulator from './PriceSimulator.jsx'
 import BreakevenRoasCalculator from './BreakevenRoasCalculator.jsx'
 import B2BCostingCalculator from './B2BCostingCalculator.jsx'
 import POApprovalChecker from './POApprovalChecker.jsx'
-import { fmtSigned, netRevenueOf, cogsMonthlyMapOf, getCogsPerUnit, getCogsForRange } from './pnlUtils.js'
+import { fmtSigned, netRevenueOf, getCogsPerUnit, getCogsForRange } from './pnlUtils.js'
+import { loadCogsMonthly } from './cogsLoad.js'
+import { kpiSummaryOf } from './kpiSummary.js'
 import { C } from '../utils.js'
 import { prevRange } from '../overview/usePrevPeriod.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import { fmtDateRange } from '../responsive/format.js'
 import { buildFinancialRows } from './financialRows.js'
+import { withD2cChannelNet, d2cOverallRows, netOfRows, sub1Scale } from './d2cNetPnl.js'
+import { mobilityNotListed } from '../../api/_d2cNet.js'
 import UndoToast from '../responsive/UndoToast.jsx'
 import { toolPhoneCss } from './toolPhoneCss.js'
 import { setPnlTool, usePnlTool, clearPnlToast } from './pnlToolStore.js'
 import { DetailGate } from '../DetailGate.jsx'
 import { useDetailReady } from '../detailPhase.js'
+import { offlineNet } from '../offlineNet.js'
+import { salesMetrics } from '../overview/overviewMetrics.js'
 import { authFetch } from '../authFetch.js'
 // The per-SKU-per-day arrays this page reads arrive as reductions / column packs (pnl_detail), or as
 // the rows themselves (static pnl-data*.json); these helpers give the identical values either way.
@@ -183,12 +193,6 @@ function fulfilmentForWeight(slabs, weightGm) {
   return match || slabs[0]
 }
 
-// Month-aware per-SKU COGS (replaces the flat public/cogs-data.json rate card, 2026-10-18) —
-// api/cogs-monthly.js serves public.product_cogs_monthly. Cached per (startMonth, endMonth) key
-// so switching date ranges that land on the same month pair is free, same spirit as the old
-// cogsMapPromise singleton. Returns shape via cogsMonthlyMapOf(): { [sku]: { [month]: {...} } }.
-const cogsMonthlyCache = new Map()
-
 // Previous-period payloads for the KPI cards' ▲/▼ (fix/pnl-data item 1), loaded through App's shared
 // loader (same /api/bq request and static-file shortcuts as the page itself, previous equal-length
 // range). In memory per (range, filters) for the session; only the last few kept — they're large.
@@ -203,37 +207,12 @@ function loadPnlPrev(loadPeriod, key, start, end) {
 // The small per-view result (one channel / sub-tab's previous-period KPI totals) is also kept in
 // sessionStorage, so the ▲/▼ come back instantly for the rest of the session — after a reload too —
 // without re-running the ~16 s live load. Storage can be full or disabled: try/catch, then reload.
-const PREV_SS = 'pnl.prev2.' // v2: summaries carry per-product rows + daily series
+const PREV_SS = 'pnl.prev3.' // v3: + the % lines and cover bases the new desktop layout compares
 const readPrevSummary = sig => { try { const v = sessionStorage.getItem(PREV_SS + sig); return v ? JSON.parse(v) : null } catch { return null } }
 const writePrevSummary = (sig, v) => { try { sessionStorage.setItem(PREV_SS + sig, JSON.stringify(v)) } catch { /* quota / private mode */ } }
-// One retry after COGS_RETRY_MS if the request fails or comes back with no rows (every month has a row for every SKU, so
-// an empty answer is a failure too). If it still fails the page falls back exactly as before: an empty COGS map, so the
-// ASP-based estimate is used. A failed answer is not kept in the cache, so the next page load asks again.
-const cogsRetry = { ms: globalThis.__COGS_RETRY_MS ?? 2000 } // scripts/test-cogs-retry.mjs sets __COGS_RETRY_MS = 0
-async function fetchCogsRows(startMonth, endMonth) {
-  const r = await authFetch('/api/cogs-monthly', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ startMonth, endMonth }) })
-  if (!r.ok) throw new Error(`cogs-monthly ${r.status}`)
-  const d = await r.json()
-  if (!Array.isArray(d.rows) || d.rows.length === 0) throw new Error('cogs-monthly returned no rows')
-  return d.rows
-}
-function loadCogsMonthly(startDate, endDate) {
-  const startMonth = `${String(startDate).slice(0, 7)}-01`
-  const endMonth = `${String(endDate).slice(0, 7)}-01`
-  const key = `${startMonth}|${endMonth}`
-  if (!cogsMonthlyCache.has(key)) {
-    const p = (async () => {
-      try { return { map: cogsMonthlyMapOf(await fetchCogsRows(startMonth, endMonth)), failed: false } } catch { /* retry once */ }
-      await new Promise(res => setTimeout(res, cogsRetry.ms))
-      try { return { map: cogsMonthlyMapOf(await fetchCogsRows(startMonth, endMonth)), failed: false } } catch { return { map: {}, failed: true } }
-    })()
-    cogsMonthlyCache.set(key, p)
-    p.then(r => { if (r.failed && cogsMonthlyCache.get(key) === p) cogsMonthlyCache.delete(key) })
-  }
-  return cogsMonthlyCache.get(key).then(r => r.map)
-}
-
-export default function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, amzChannelView: amzChannelViewProp, setAmzChannelView: setAmzChannelViewProp, offlineSub: offlineSubProp, setOfflineSub: setOfflineSubProp, d2cSubCh: d2cSubChProp, setD2cSubCh: setD2cSubChProp, allowedTabs, loadPeriod, summaryOnly = false, onSummary, withMargins = false }) {
+export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, amzChannelView: amzChannelViewProp, setAmzChannelView: setAmzChannelViewProp, offlineSub: offlineSubProp, setOfflineSub: setOfflineSubProp, d2cSubCh: d2cSubChProp, setD2cSubCh: setD2cSubChProp, allowedTabs, loadPeriod, summaryOnly = false, onSummary, withMargins = false, withChannelBE = false, onChannelBE, desktopV2 = false, filtersSlot = null }) {
+  // D2C net on the option-C basis (Sales' number): a payload built before the change is corrected here, a rebuilt one passes through unchanged
+  const data = useMemo(() => withD2cChannelNet(dataIn), [dataIn])
   const PNL_KEY_MAP = { 'all': 'pnl:all', 'shopify': 'pnl:shopify', 'ebo': 'pnl:ebo', 'amazon': 'pnl:amazon', 'flipkart': 'pnl:flipkart', 'blinkit': 'pnl:blinkit', 'cred': 'pnl:cred', 'firstcry': 'pnl:firstcry', 'instamart': 'pnl:instamart', 'zepto': 'pnl:zepto', 'myntra': 'pnl:myntra', 'international': 'pnl:international', 'offline': 'pnl:offline' }
   const allowedPnlTabs = PNL_TABS.filter(t => !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[t.id]))
   const [activeTabLocal, setActiveTabLocal] = useState('all')
@@ -246,6 +225,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
   // null means "show the normal channel tab content". Independent of activeTab so switching back
   // just restores whichever channel was already selected.
   const [activeTool, setActiveTool] = useState(null) // null | 'priceSimulator' | 'breakevenRoas' | 'b2bCosting' | 'poApproval'
+  const exportsRef = useRef({}) // new layout: export handlers the channel tab registers for the strip's Export menu
   // "Simulate ↗" (watchlist / Financial View): opens the channel's tool on that product ('cat::sc').
   // D2C → Price Simulator, Offline → B2B Costing; other channels have no product tool.
   const [toolProduct, setToolProduct] = useState(null)
@@ -254,6 +234,8 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
   const bp = useBreakpoint()
   const phoneHeader = bp.width <= 768 || bp.isPhoneLandscape
   const mobileLayout = bp.width < 1024 || bp.isPhoneLandscape
+  // New desktop layout (behind the admin switch): desktop width only, never the hidden previous-period instance
+  const newFrame = desktopV2 && !mobileLayout && !summaryOnly
   const activeTab = activeTabProp !== undefined ? activeTabProp : activeTabLocal
   const setActiveTab = setActiveTabProp || setActiveTabLocal
   const amzChannelView = amzChannelViewProp !== undefined ? amzChannelViewProp : amzChannelViewLocal
@@ -280,7 +262,9 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
   }, [summaryOnly, phoneHeader, activeTool, activeTab])
   useEffect(() => () => { if (!summaryOnly) setPnlTool(null) }, [summaryOnly])
   const [sndRates, setSndRates] = useState(null)
-  const [cogsMonthlyMap, setCogsMonthlyMap] = useState(null)
+  // cogsState.map: null while /api/cogs-monthly is loading, {} when it failed (ASP estimate), else the cost sheet by SKU and month
+  const [cogsState, setCogsState] = useState({ map: null, failed: false })
+  const cogsMonthlyMap = cogsState.map
 
   useEffect(() => { loadSndRates().then(setSndRates) }, [])
 
@@ -314,7 +298,9 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
     : { status: 'loading' }
   useEffect(() => {
     if (!filters?.start || !filters?.end) return
-    loadCogsMonthly(filters.start, filters.end).then(setCogsMonthlyMap)
+    let off = false
+    loadCogsMonthly(filters.start, filters.end).then(r => { if (!off) setCogsState(r) })
+    return () => { off = true }
   }, [filters?.start, filters?.end])
 
   // Units-weighted average weight-SLAB per SKU — this is a courier-BILLING weight (real per-unit
@@ -1036,22 +1022,23 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
     // 'MyFrido' reconciles to subChannelMap.MyFrido.netCalc.netRev (added alongside bySubChannel
     // in api/bq.js). Mobility is excluded — it already has its own exact manager-defined whitelist
     // override, which must stay unscaled.
+    // D2C net = MyFrido net + Mobility net (option C, docs/responsive/PNL_D2C_NET_OPTION_C.md), the SAME numbers as Sales: the shared helper
+    // api/_d2cNet.js via src/pnl/d2cNetPnl.js. Overall D2C: MyFrido rows at the MyFrido scale + Mobility rows at the manager whitelist net
+    // (per Category::SubCategory), so the products add up to the channel net. MyFrido: scale targets the helper's MyFrido net. Mobility: unscaled
+    // (its whitelist override is applied on the aggregate below). A payload without sub-channel data keeps the former reconciliation.
+    const d2cC = d2cSubCh === 'all' && sh.skuMap && data.subChannelMap?.MyFrido && data.subChannelMap?.Mobility ? d2cOverallRows(sh, shSubCatData, data.subChannelMap) : null
     const shNetScale = (() => {
       if (d2cSubCh === 'Mobility') return 1
+      if (d2cC) return d2cC.netScale
+      if (d2cSubCh === 'MyFrido' && data.subChannelMap?.MyFrido) return sub1Scale(sh, shSubCatData, 'myfrido', data.subChannelMap)
       const rawNet = netOf(shSubCatData).net
-      // Target is now the SAME resolved engine Sales tab uses (sh.resolvedDailySKU, confirmed
-      // 2026-10-22) — NOT sh.netCalc.netRev, which is still computed from raw/live Order_Status
-      // revenue (shNetCalc in api/bq.js) and pre-dates the rolling-30-day resolution engine. Using
-      // the stale target here reconciled PnL's already-resolved row-level net back toward an
-      // unresolved figure, producing a real mismatch vs the Sales tab ("the net revenue differs").
-      // Replicates Sales tab's exact whole-range-GST-ratio formula (App.jsx: resolvedNetRev) rather
-      // than netOf()'s row-level-GST-ratio formula, which is what this scale factor reconciles.
       const { gross: resolvedGross, totalReturnRev: resolvedReturnRev } = shopifyNetScaleSums(sh, subChKeyForSubCat || 'notIntl')
       const excRevTarget = netOf(shSubCatData).excRev
       const gstRatio = resolvedGross > 0 ? 1 - (excRevTarget / resolvedGross) : 0
       const target = (resolvedGross - resolvedReturnRev) * (1 - gstRatio)
       return (target != null && rawNet > 0) ? target / rawNet : 1
     })()
+    const shOverallMobMap = d2cC ? d2cC.override : {}
     const shSkuData = {}
     const subChKey = d2cSubCh === 'MyFrido' ? 'myfrido' : d2cSubCh === 'Mobility' ? 'mobility' : null
     Object.entries(sh.skuMap || {}).forEach(([cat, scMap]) => {
@@ -1319,7 +1306,8 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
       rows.forEach(x => {
         if (!byDate[x.date]) byDate[x.date] = { date: x.date, gross: 0, excRev: 0, net: 0, totalReturnRev: 0, snd: 0, sndNetCovered: 0, anySnd: false, cogs: 0, netCovered: 0, anyCosted: false, cm1NetCovered: 0, cm2NetCovered: 0 }
         const d = byDate[x.date]
-        const r = netRevenueOf(x, undefined, {}, undefined, shNetScale)
+        // Overall D2C: the whitelist net has no per-day split, so Mobility days stay on the formula (as on the Mobility tab); MyFrido days use the MyFrido scale
+        const r = netRevenueOf(x, undefined, {}, undefined, d2cC && x.subChannel === 'mobility' ? 1 : shNetScale)
         d.gross += r.gross
         d.excRev += r.excRev
         d.net += r.net
@@ -1611,7 +1599,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
       shopify: (() => {
         // shNetScale (computed above, right after shSubCatData, so shDailyPnL can use it too) — see
         // that computation's comment for the full reconciliation rationale.
-        const n = netOf(shSubCatData, shNetScale)
+        const n = d2cC ? netOfRows(shSubCatData, shNetScale, shOverallMobMap) : netOf(shSubCatData, shNetScale)
         // For Mobility sub-channel, override net revenue with manager-defined filter
         // (paid/pending/partially_paid × Delivered/Dispatched/Exchange/Blank, SellingPrice_Exc_GST)
         // computed server-side as mobilityNetCalc and stored in subChannelMap.Mobility.netRev —
@@ -1673,6 +1661,8 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
             }
           })
         }
+        // Mobility whitelist guard: a product with Mobility gross but no whitelist entry gets a 0 override (net 0, as the Mobility net has none for it); the table labels it
+        if (newFrame && d2cSubCh === 'Mobility' && sh.mobilityNetBySubCat) mobilityNotListed(sh).items.forEach(i => { if (shSubCatData[i.category]?.[i.subCategory] && reconciledMobilityNetBySubCat[i.key] == null) reconciledMobilityNetBySubCat[i.key] = 0 })
         // Scale daily values by subchannel share when MyFrido/Mobility is selected
         const shTotalRev = sh.totals?.rev || 0
         const isSubChFiltered = d2cSubCh === 'MyFrido' || d2cSubCh === 'Mobility'
@@ -1686,7 +1676,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
         // MyFrido/Mobility split available) — scaled by the same subChRatio used for `daily`
         // above so a filtered sub-channel's hero delta isn't compared against the unfiltered
         // whole-channel prior-period number.
-        return { subCatData: shSubCatData, skuData: shSkuData, daily, dailyPnL: shDailyPnL, ...n, netScale: shNetScale, mobilityNetBySubCat: reconciledMobilityNetBySubCat, orders: d2cSubCh === 'all' ? (sh.totals?.orders || 0) : (data.subChannelMap?.[d2cSubCh]?.orders || 0), prevGross: (sh.prevRev || 0) * subChRatio, prevExcRev: (sh.prevExcRev || 0) * subChRatio, prevOrders: d2cSubCh === 'all' ? (sh.prevOrders || 0) : Math.round((sh.prevOrders || 0) * subChRatio) }
+        return { subCatData: shSubCatData, skuData: shSkuData, daily, dailyPnL: shDailyPnL, ...n, netScale: shNetScale, mobilityNetBySubCat: d2cC ? shOverallMobMap : reconciledMobilityNetBySubCat, orders: d2cSubCh === 'all' ? (sh.totals?.orders || 0) : (data.subChannelMap?.[d2cSubCh]?.orders || 0), prevGross: (sh.prevRev || 0) * subChRatio, prevExcRev: (sh.prevExcRev || 0) * subChRatio, prevOrders: d2cSubCh === 'all' ? (sh.prevOrders || 0) : Math.round((sh.prevOrders || 0) * subChRatio) }
       })(),
       ebo: (() => {
         // net/returnRev now derived from eboSubCatData (resolved-engine-correct via ebo.skuMap/
@@ -1726,7 +1716,13 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
       myntra: (() => { const sc = simpleSubCatOf(mn.subCategories || []); const mnNetScale = resolvedNetScale(channelNetScaleSums(mn), sc); const n = netOf(sc, mnNetScale); return { subCatData: sc, skuData: mn.skuMatrix || {}, daily: mn.daily || [], ...n, netScale: mnNetScale, prevGross: mn.prevRev || 0, prevExcRev: mn.prevExcRev || 0, prevOrders: mn.prevOrders || 0 } })(),
       international: (() => { const sc = simpleSubCatOf(intl.subCategories || []); const n = netOf(sc); return { subCatData: sc, skuData: intl.skuMatrix || {}, daily: intl.daily || [], ...n, prevGross: intl.prevRev || 0, prevExcRev: intl.prevExcRev || 0, prevOrders: intl.prevOrders || 0 } })(),
       offline: (() => {
-        const n = netOf(offSubCatData)
+        // Credit notes: Sales takes them off at their own ex-GST value (cn_exc_rev). The rows here carry them inc. GST and convert at the
+        // sales GST rate, which over-deducts (credit notes carry more GST). Scale the rows to Sales' net, as every other channel does
+        // (netScale), so the Offline tab, the Overall row and Sales agree. Correction, see RELEASE_NOTES.md.
+        const offSalesNet = offlineNet(filterOffSub(off.totalsBySub || [])).netRev
+        const offRawNet = netOf(offSubCatData).net
+        const offNetScale = offRawNet > 0 && offSalesNet > 0 ? offSalesNet / offRawNet : 1
+        const n = netOf(offSubCatData, offNetScale)
         // Prev-period offline data is per-subChannel (prevBySub) — filter it the same way
         // filterOffSub() filters the current period's rows, then sum to match the active toggle.
         const prevRows = filterOffSub((off.prevBySub || []).map(x => ({ subChannel: x.subChannel, rev: x.revSales, excRev: x.excRevSales, orders: x.orders })))
@@ -1736,10 +1732,13 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
         // Credit notes spread across a whole sub-tab (no sub-category, or none of its SKUs sold) — named
         // in the allocation note on the Offline GM/CM1 cards, waterfall and Financial View.
         const cnUnallocated = Object.values(offCnPool).reduce((a, b) => a + b, 0)
-        return { subCatData: offSubCatData, skuData: offSkuData, daily: offDaily, ...n, prevGross, prevExcRev, prevOrders, cnUnallocated }
+        // Credit notes (ex-GST and incl. GST) of the active sub-tab and of the previous period, for the Credit notes tile (same helper as Sales)
+        const cnCur = offlineNet(filterOffSub(off.totalsBySub || [])), cnPrev = offlineNet(filterOffSub(off.prevBySub || []))
+        const creditNote = { cnExc: cnCur.cnExcRev, cnRev: cnCur.cnRev, prevCnExc: (off.prevBySub || []).length ? cnPrev.cnExcRev : null }
+        return { subCatData: offSubCatData, skuData: offSkuData, daily: offDaily, ...n, netScale: offNetScale, prevGross, prevExcRev, prevOrders, cnUnallocated, creditNote }
       })(),
     }
-  }, [data, amzChannelView, offlineSub, d2cSubCh, cogsMonthlyMap, sndRates])
+  }, [data, amzChannelView, offlineSub, d2cSubCh, cogsMonthlyMap, sndRates, newFrame])
 
   const activeData = channelData ? (channelData[activeTab] || channelData.all) : null
   const activeTabMeta = PNL_TABS.find(t => t.id === activeTab)
@@ -2011,7 +2010,9 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
   // to 'Others'), silently excluding that whitelist value from every per-row consumer (this KPI
   // card, the Financial Table) while the whole-range KPI net total included it — a real, visible
   // gap between the two for the exact same date range. See channelData's shopify branch above.
-  const activeMobilityNetBySubCat = activeTab === 'shopify' && d2cSubCh === 'Mobility' ? (activeData?.mobilityNetBySubCat || {}) : {}
+  const activeMobilityNetBySubCat = activeTab === 'shopify' && (d2cSubCh === 'Mobility' || d2cSubCh === 'all') ? (activeData?.mobilityNetBySubCat || {}) : {}
+  // Mobility whitelist guard (desktop frame only): products with Mobility gross that are not on the whitelist; the table shows them labelled, their net stays 0
+  const activeMobNotListed = newFrame && activeTab === 'shopify' && (d2cSubCh === 'Mobility' || d2cSubCh === 'all') ? mobilityNotListed(data?.shopify) : null
   // netScale reconciles PnL's row-level Net Revenue to the Sales tab's whole-range figure (see
   // the `shopify` block's netScale comment in channelData above) — only ever non-1 for D2C
   // Overall/MyFrido. Threaded into kpiSummary's own netRevenueOf() calls below so COGS%/GM%/
@@ -2030,118 +2031,47 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
   // range's net instead (as an earlier version of this did for cogsPct/sndPct/cm1Pct/cm2Pct)
   // silently disagreed with both of those by a few points whenever coverage is partial (COGS in
   // particular, since not every SKU has a cogs-data.json entry).
-  const kpiSummary = useMemo(() => {
-    if (PNL_IN_PROGRESS[activeTab]) {
-      return { net: activeData?.net ?? 0, cogs: null, gm: null, snd: null, cm1: null, spend: null, cm2: null, roas: null, cogsPct: null, gmPct: null, sndPct: null, cm1Pct: null, spendPct: null, cm2Pct: null }
-    }
-    let net = 0, grossExcRev = 0, netCovered = 0, cogs = 0, anyCosted = false, snd = 0, sndNetCovered = 0, anySnd = false, spend = 0
-    let cm1 = 0, cm1NetCovered = 0, anyCm1 = false, cm2NetCovered = 0
-    if (!activeData) {
-      return { net, cogs: null, gm: null, snd: null, cm1: null, spend, cm2: null, roas: null, cogsPct: null, gmPct: null, sndPct: null, cm1Pct: null, spendPct: null, cm2Pct: null }
-    }
-    // Ad spend is keyed by SubCategory name only (activeAdSpendMap[sc]) — sum it once per unique
-    // sc, NOT once per (cat, sc) iteration below, or any SubCategory name that appears under 2+
-    // Categories gets its spend added multiple times (this previously inflated D2C's "All" Mktg
-    // Spend/CM2 by counting "Mouse Wrist Support"/"Sparepart" — both shared across categories —
-    // 2x). PnLFinancialTable.jsx's totSpend avoids this the same way, by summing Object.entries
-    // (adSpendMap) directly instead of accumulating inside the per-row loop.
-    const visibleScSet = new Set()
-    Object.values(activeData.subCatData || {}).forEach(scMap => Object.keys(scMap).forEach(sc => visibleScSet.add(sc)))
-    Array.from(visibleScSet).forEach(sc => { spend += activeAdSpendMap?.[sc] || 0 })
-    Object.entries(activeData.subCatData || {}).forEach(([cat, scMap]) => {
-      Object.entries(scMap).forEach(([sc, d]) => {
-        // Net Revenue via the shared netRevenueOf() formula (./pnlUtils.js) — previously this
-        // block hand-rolled its own totalReturn = cancelRev+rtoRev+cirRev+returnRev WITHOUT
-        // subtracting codCancelRev, unlike netRevenueOf()/netOf() (which the KPI card's own
-        // "Net Revenue" figure, the Financial View Total row, and the trend chart all use). COD
-        // cancellations are pre-dispatch drops, not true returns, so omitting the exclusion here
-        // overstated Returns and understated Net Revenue for D2C specifically (the only channel
-        // with real cod_cancel_rev) versus every other number on this exact same KPI row.
-        const rowR = netRevenueOf(d, sc, activeMobilityNetBySubCat, cat, activeNetScale)
-        const rowNet = rowR.net
-        const excRev = d.excRev || 0
-        net += rowNet
-        grossExcRev += excRev
+  const kpiSummary = useMemo(() => kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[activeTab], activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale, filters }), [activeTab, activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale]) // eslint-disable-line react-hooks/exhaustive-deps -- filters.start/end ride along with activeData
 
-        let rowCogs = 0, rowNetCovered = 0, rowAnyCosted = false, rowSnd = 0, rowSndNetCovered = 0, rowAnySnd = false
-        const skuEntriesForRow = Object.entries(activeData.skuData?.[cat]?.[sc] || {})
-        // Mobility whitelist net is a SUBCATEGORY-level override — distribute it proportionally
-        // across this subcategory's SKUs by each SKU's own standard-formula net share, exactly
-        // like PnLFinancialTable.jsx's costsForSkus() does (same whitelistNet/standardNetTotal
-        // pattern). Without this, kpiSummary summed each SKU's un-overridden netRevenueOf(sd).net
-        // directly — since that call passes no scName/catName, the whitelist guard is a permissive
-        // no-op there, so every Mobility SKU's COGS/GM/CM1 silently used the standard formula
-        // instead of the manager-defined whitelist net the Financial Table's Total row correctly
-        // uses, producing a real KPI-vs-Total CM1%/CM2% mismatch confirmed live (58.6% vs 38.4%
-        // for the same date range).
-        const rowWhitelistNet = activeMobilityNetBySubCat[`${cat}::${sc}`] != null ? activeMobilityNetBySubCat[`${cat}::${sc}`] : null
-        const rowStandardNetTotal = rowWhitelistNet != null ? skuEntriesForRow.reduce((s, [, sd]) => s + netRevenueOf(sd, undefined, {}, undefined, activeNetScale).net, 0) : 0
-        skuEntriesForRow.forEach(([sku, sd]) => {
-          const skRStandard = netRevenueOf(sd, undefined, {}, undefined, activeNetScale)
-          const skR = rowWhitelistNet != null && rowStandardNetTotal > 0
-            ? { ...skRStandard, net: rowWhitelistNet * (skRStandard.net / rowStandardNetTotal) }
-            : skRStandard
-          const skNet = skR.net
-          const netUnits = skR.netUnits
-          // Month-aware COGS, split proportionally across the months this date range touches
-          // (same as PnLFinancialTable.jsx's costsForSkus() and this file's own amzDailyPnL),
-          // falling back to the ASP-based estimate for any sku+month missing a real entry —
-          // without this fallback, this block silently dropped uncosted SKUs from both cogs and
-          // netCovered instead of estimating them, so kpiSummary's COGS%/GM%/CM1%/CM2% covered a
-          // DIFFERENT set of SKUs than the Financial View table's identical-looking %s for the
-          // same date range.
-          const skUnits = skR.units || 0
-          const skAsp = skUnits > 0 ? skR.gross / skUnits : 0
-          const perUnitCogs = getCogsForRange({ sku, units: skUnits, startDate: filters.start, endDate: filters.end, cogsMonthlyMap, asp: skAsp }).perUnitBlended
-          if (perUnitCogs > 0 || netUnits > 0) { rowCogs += perUnitCogs * netUnits; rowNetCovered += skNet; rowAnyCosted = true }
-          if (activeSndBySku && activeSndBySku[sku] != null) { rowSnd += activeSndBySku[sku]; rowSndNetCovered += skNet; rowAnySnd = true }
-        })
-        if (rowAnyCosted) { cogs += rowCogs; netCovered += rowNetCovered; anyCosted = true }
-        if (rowAnySnd) { snd += rowSnd; sndNetCovered += rowSndNetCovered; anySnd = true }
-        // CM1 is computed and gated PER ROW (rowGm - rowSnd, only when BOTH costs are known for
-        // this row) then summed — exactly like PnLFinancialTable.jsx's tot.cm1 (which sums only
-        // rows where r.cm1Covered is true). Previously this derived CM1 from whole-range
-        // accumulators (netCovered - cogs - snd) gated on whole-range anyCosted/anySnd flags,
-        // which let a row that's COGS-covered but NOT SnD-covered (or vice versa) leak its COGS/
-        // net into the global gm term even though the table correctly excludes that exact row
-        // from CM1 — a genuine per-row-vs-aggregate mismatch, not just a rounding difference.
-        if (rowAnyCosted && rowAnySnd) {
-          const rowGm = rowNetCovered - rowCogs
-          cm1 += rowGm - rowSnd
-          // Product-level net (same base as COGS%/GM%) — rowNet also counts revenue with no product
-          // detail (Flipkart/Myntra estimated days), which put CM1%/CM2% on a different base from
-          // GM% on the same card (fix/pnl-data item 2).
-          cm1NetCovered += rowNetCovered
-          cm2NetCovered += rowNetCovered
-          anyCm1 = true
-        }
-      })
+
+  // Overall (new layout): every channel's own kpiSummary, computed from the same inputs its tab uses, with every sub-view on 'all'
+  // (the sub-view state is reset while Overall is open, see the effect below).
+  const channelKpis = useMemo(() => {
+    if (!(newFrame || withChannelBE) || activeTab !== 'all' || !channelData) return null
+    const inputs = {
+      shopify: { snd: shSndBySku, ad: data?.pnlAdSpendMap || {} }, ebo: { snd: eboSndBySku, ad: channelData.ebo?.adSpendMap || {} }, amazon: { snd: amzAllSndBySku, ad: amzAdSpendMap },
+      flipkart: { snd: data?.flipkart?.sndBySku, ad: fkAdSpendMap }, blinkit: { snd: data?.blinkit?.sndBySku, ad: qcAdSpendMap?.blinkit }, cred: {}, firstcry: {},
+      instamart: { snd: data?.instamart?.sndBySku, ad: qcAdSpendMap?.instamart }, zepto: { snd: data?.zepto?.sndBySku, ad: qcAdSpendMap?.zepto }, myntra: {}, international: {}, offline: { snd: offSndBySku },
+    }
+    return PNL_TABS.filter(t => t.id !== 'all' && channelData[t.id]).map(t => {
+      const cd = channelData[t.id], inp = inputs[t.id] || {}
+      const kpi = kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[t.id], activeData: cd, activeSndBySku: inp.snd, activeAdSpendMap: inp.ad, cogsMonthlyMap, activeMobilityNetBySubCat: cd.mobilityNetBySubCat || {}, activeNetScale: cd.netScale ?? 1, filters })
+      // Ads (hidden pass, withChannelBE): this channel's per-product Gross ex GST and CM1 ₹ (same rows the Ads channel-tab probe reads), so Ads can show
+      // breakeven ROAS per channel and per product on its Overall tab without one probe per channel.
+      const margins = withChannelBE && cogsMonthlyMap ? buildFinancialRows({ subCatData: cd.subCatData, skuData: cd.skuData, adSpendMap: inp.ad || {}, sndBySku: inp.snd, mobilityNetBySubCat: cd.mobilityNetBySubCat || {}, netScale: cd.netScale ?? 1, cogsMonthlyMap, startDate: filters.start, endDate: filters.end }).allRows.filter(r => r.cm1 != null).map(r => [r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1 }]) : null
+      const salesKey = { shopify: 'Shopify', ebo: 'EBO', amazon: 'Amazon', flipkart: 'Flipkart', blinkit: 'Blinkit', cred: 'CRED', firstcry: 'Firstcry', instamart: 'Instamart', zepto: 'Zepto', myntra: 'Myntra', offline: 'offline_sales' }[t.id]
+      const salesNet = salesKey ? data?.chMap?.[salesKey]?.netRev ?? null : null
+      return { id: t.id, label: t.label, gross: cd.gross, net: cd.net, salesNet, prevGross: cd.prevGross, kpi, margins, allocated: t.id === 'ebo',
+        why: { gm: t.id === 'international' ? 'COGS for International products isn’t reliable yet' : 'No cost data for this channel yet', cm1: t.id === 'international' ? 'COGS for International products isn’t reliable yet' : t.id === 'myntra' ? 'Myntra has COGS but no shipping and fulfilment rates yet, so CM1 can’t be worked out' : 'No cost data for this channel yet', spend: t.id === 'offline' || t.id === 'international' ? 'No ad spend is attributable to this channel' : 'No ad spend source for this channel yet', cm2: 'Needs ad spend or an allocation' } }
     })
-    const gm = anyCosted ? netCovered - cogs : null
-    const cm1Covered = anyCm1
-    const cm1Final = cm1Covered ? cm1 : null
-    // No ad-spend source for this channel (CRED, Firstcry, Myntra, …): spend is unknown, not ₹0 —
-    // so Mktg shows "Not available" and CM2 stays — (fix/pnl-data 4d).
-    const hasSpendSource = activeAdSpendMap != null
-    const cm2 = cm1Covered && hasSpendSource ? cm1 - spend : null
-    return {
-      net, cogs: anyCosted ? cogs : null, gm, snd: anySnd ? snd : null, cm1: cm1Final, spend: hasSpendSource ? spend : null, cm2,
-      // Net Revenue the margin lines are measured on (product-level rows only) — below `net` when
-      // part of the period has no product detail (Flipkart/Myntra estimated days, fix/pnl-data item 2).
-      actualNet: anyCosted ? netCovered : null,
-      // ROAS = Gross Revenue (Ex GST, before returns) ÷ Marketing Spend — same formula and same
-      // numerator base ("Revenue (Ex GST) / Spend") the Ads tab's own Overall ROAS card uses, so
-      // this always matches that number exactly rather than drifting via a different revenue base.
-      roas: spend > 0 ? grossExcRev / spend : null,
-      cogsPct: anyCosted && netCovered > 0 ? (cogs / netCovered * 100) : null,
-      gmPct: gm != null && netCovered > 0 ? (gm / netCovered * 100) : null,
-      sndPct: anySnd && sndNetCovered > 0 ? (snd / sndNetCovered * 100) : null,
-      cm1Pct: cm1Final != null && cm1NetCovered > 0 ? (cm1Final / cm1NetCovered * 100) : null,
-      spendPct: hasSpendSource && net > 0 ? (spend / net * 100) : null,
-      cm2Pct: cm2 != null && cm2NetCovered > 0 ? (cm2 / cm2NetCovered * 100) : null,
-    }
-  }, [activeTab, activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale])
-
+  }, [newFrame, withChannelBE, activeTab, channelData, cogsMonthlyMap, data, shSndBySku, eboSndBySku, amzAllSndBySku, amzAdSpendMap, fkAdSpendMap, qcAdSpendMap, offSndBySku, filters.start, filters.end]) // eslint-disable-line react-hooks/exhaustive-deps -- filters ride along with channelData
+  // Ads hidden pass on Overall (withChannelBE): report each channel's CM1 and CM1-covered gross ex GST (breakeven ROAS = gross ÷ CM1) and the per-product
+  // rows once, when the cost sheet and rate card are in. Renders nothing (summaryOnly).
+  const chBeSig = withChannelBE && channelKpis && cogsMonthlyMap && sndRates ? JSON.stringify(channelKpis.map(c => [c.id, c.kpi.cm1, c.kpi.cm1ExcRev, c.margins?.length])) : null
+  useEffect(() => {
+    if (!chBeSig || !onChannelBE) return
+    onChannelBE({
+      channels: Object.fromEntries(channelKpis.map(c => [c.id, { cm1: c.kpi.cm1 ?? null, cm1ExcRev: c.kpi.cm1ExcRev ?? null }])),
+      margins: channelKpis.reduce((acc, c) => { (c.margins || []).forEach(([sc, v]) => { const o = acc[sc] || (acc[sc] = { cat: v.cat, excRev: 0, cm1: 0 }); o.excRev += v.excRev || 0; o.cm1 += v.cm1 || 0 }); return acc }, {}),
+    })
+  }, [chBeSig]) // eslint-disable-line react-hooks/exhaustive-deps -- chBeSig captures every reported value
+  // Overall shows every channel as a whole: a sub-view picked on D2C / Amazon / Offline must not leak into it.
+  useEffect(() => {
+    if (!newFrame || activeTab !== 'all') return
+    if (d2cSubCh !== 'all') setD2cSubCh('all')
+    if (amzChannelView !== 'all') setAmzChannelView('all')
+    if (offlineSub !== 'all') setOfflineSub('all')
+  }, [newFrame, activeTab]) // eslint-disable-line react-hooks/exhaustive-deps -- runs on entering Overall
 
   // Summary-only instance (the previous period, see prevSummary above): report this view's KPI totals
   // once COGS-by-month and the rate card have loaded, render nothing.
@@ -2170,16 +2100,41 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
     onSummary({
       gross: activeData.gross, net: activeData.net, returnRev: activeData.returnRev, orders: activeData.orders, units: activeData.units,
       cogs: kpiSummary.cogs, gm: kpiSummary.gm, snd: kpiSummary.snd, cm1: kpiSummary.cm1, spend: kpiSummary.spend, roas: kpiSummary.roas, cm2: kpiSummary.cm2,
+      cogsPct: kpiSummary.cogsPct, gmPct: kpiSummary.gmPct, sndPct: kpiSummary.sndPct, cm1Pct: kpiSummary.cm1Pct, spendPct: kpiSummary.spendPct, cm2Pct: kpiSummary.cm2Pct, actualNet: kpiSummary.actualNet, cm1ExcRev: kpiSummary.cm1ExcRev,
       rows, daily: Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date)), margins,
     })
   }, [summarySig]) // eslint-disable-line react-hooks/exhaustive-deps -- summarySig captures every reported value
   if (summaryOnly) return null
 
   if (!data || !channelData) return null
+  const subOpts = activeTab === 'shopify' ? [{ id: 'all', label: 'Overall' }, { id: 'MyFrido', label: 'MyFrido' }, { id: 'Mobility', label: 'Mobility' }].map(o => ({ ...o, active: !activeTool && d2cSubCh === o.id, onPick: () => { setActiveTool(null); setD2cSubCh(o.id) } }))
+    : activeTab === 'amazon' ? [{ id: 'all', label: 'Overall' }, { id: 'sc', label: 'Seller Central' }, { id: 'vc', label: 'Vendor Central' }].map(o => ({ ...o, active: amzChannelView === o.id, onPick: () => setAmzChannelView(o.id) }))
+    : activeTab === 'offline' ? [{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'MTGT', label: 'MT GT' }, { id: 'misc', label: 'Miscellaneous' }].map(o => ({ ...o, active: !activeTool && offlineSub === o.id, onPick: () => { setActiveTool(null); setOfflineSub(o.id) } }))
+    : null
+  const toolList = activeTab === 'shopify' ? PNL_TOOLS : activeTab === 'offline' ? OFFLINE_TOOLS : []
+  const subTools = toolList.map(t => ({ id: t.id, label: t.label, active: activeTool === t.id, onPick: () => { setToolProduct(null); setActiveTool(activeTool === t.id ? null : t.id) } }))
+  const TabComp = newFrame ? PnLChannelTabV2 : PnLChannelTab
+  const overallModel = channelKpis && activeData ? { returnPct: salesMetrics(data).totalReturnPct, entries: channelKpis, gross: activeData.gross, net: activeData.net, units: activeData.units, orders: activeData.orders, returnRev: activeData.returnRev, daily: activeData.daily, prevDaily: prevSummary.daily, prevGrossAll: activeData.prevGross, prevSummary, startDate: filters.start, endDate: filters.end, cogs: { failed: cogsState.failed, loading: cogsMonthlyMap == null }, onPickTab: id => { setActiveTool(null); setActiveTab(id) } } : null
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
-      {!phoneHeader && <div className="sales-tabs">
+      {newFrame && <style>{PNL_V2_CSS}</style>}
+      {newFrame && (
+        <ScrollTabs activeKey={activeTab} right={<PnLStripControls filtersNode={filtersSlot} exportItems={activeTab === 'all' ? [] : [{ label: 'Product P&L (CSV)', onClick: () => exportsRef.current.product?.() }, { label: 'Watchlist (CSV)', onClick: () => exportsRef.current.watchlist?.() }, { label: 'Full P&L (Excel, 3 sheets)', onClick: () => exportsRef.current.full?.() }]} />}>
+          {PNL_TABS.map(tab => {
+            const allowed = !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[tab.id])
+            const isActive = !activeTool && activeTab === tab.id
+            return (
+              <button key={tab.id} type="button" onClick={() => { if (!allowed) return; setActiveTool(null); if (tab.id === 'all') { setD2cSubCh('all'); setAmzChannelView('all'); setOfflineSub('all') } setActiveTab(tab.id) }} className={`stab${isActive ? ' active' : ''}`} aria-selected={isActive} role="tab" title={allowed ? undefined : 'No access to this tab'} style={!allowed ? { opacity: 0.35, cursor: 'not-allowed', pointerEvents: 'auto' } : undefined}>
+                {tab.logo && <img src={tab.logo} alt="" style={{ width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: 'contain', filter: tab.id === 'cred' ? 'invert(1)' : 'none' }} />}
+                {tab.label}
+              </button>
+            )
+          })}
+        </ScrollTabs>
+      )}
+      {newFrame && <PnLSubRow opts={subOpts} tools={activeTool ? null : subTools} />}
+      {!phoneHeader && !newFrame && <div className="sales-tabs">
         {PNL_TABS.map(tab => {
           const allowed = !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[tab.id])
           const isActive = !activeTool && activeTab === tab.id
@@ -2191,7 +2146,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
           )
         })}
       </div>}
-      {!phoneHeader && (!activeTool || activeTab === 'shopify') && <div className="fbar">
+      {!phoneHeader && !newFrame && (!activeTool || activeTab === 'shopify') && <div className="fbar">
         <div className="fbar-inner">
           {activeTab === 'shopify' && (
             [{ id: 'all', label: 'Overall' }, { id: 'MyFrido', label: 'MyFrido' }, { id: 'Mobility', label: 'Mobility' }].map((opt, i) => (
@@ -2279,10 +2234,17 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
           )}
         </div>
       </div>}
-      <div className="page-scroll">
+      <div className={newFrame ? 'page-scroll pg-strip' : 'page-scroll'}>
         {phoneHeader && activeTool && (
           // Phone tools: inputs 16px (no iOS zoom) and in ink (not blue / amber); room for the sticky result bar
           <style>{`${toolPhoneCss()}.pnl-tool-phone input,.pnl-tool-phone select,.pnl-tool-phone textarea{font-size:16px!important;color:${C.m.ink}!important}.pnl-tool-phone{padding-bottom:72px}`}</style>
+        )}
+        {newFrame && activeTool && (
+          <div className="pv2-ts" role="tablist" aria-label="Planning tools">
+            <button type="button" className="bk" onClick={() => setActiveTool(null)}>‹ Back to {activeTabMeta?.label}</button>
+            <span className="sp" />
+            {subTools.map(t => <button key={t.id} type="button" role="tab" aria-selected={t.active} aria-pressed={t.active} className="tt" onClick={() => { setToolProduct(null); setActiveTool(t.id) }}>{t.label}</button>)}
+          </div>
         )}
         {phoneHeader && activeTool && <UndoToast toast={toolStore.toast} onDone={clearPnlToast} />}
         {!pnlDetailReady ? (
@@ -2295,8 +2257,12 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
           <div className={phoneHeader ? 'pnl-tool-phone' : undefined}><B2BCostingCalculator key={toolProduct || 'none'} productGroups={offlineProductGroups} initialProductKey={toolProduct} phone={phoneHeader} /></div>
         ) : activeTool === 'poApproval' ? (
           <div className={phoneHeader ? 'pnl-tool-phone' : undefined}><POApprovalChecker productGroups={offlineProductGroups} phone={phoneHeader} offlineCm1={offlineCm1ByProduct} /></div>
+        ) : newFrame && activeTab === 'all' ? (
+          channelKpis ? <PnLOverallV2 model={overallModel} /> : <DetailGate label="Loading channel margins" height={420} />
         ) : (
-        <PnLChannelTab
+        <TabComp
+          exportsRef={exportsRef}
+          cogs={{ loading: cogsMonthlyMap == null, failed: cogsState.failed }}
           title={activeTabMeta?.label || 'PnL'}
           note={activeTab === 'amazon' ? (amzChannelView === 'all' ? 'SC + VC' : amzChannelView === 'sc' ? 'Seller Central' : 'Vendor Central') : activeTab === 'offline' ? (offlineSub === 'all' ? undefined : offlineSub === 'misc' ? 'Miscellaneous' : offlineSub) : activeTab === 'shopify' ? (d2cSubCh === 'all' ? undefined : d2cSubCh) : undefined}
           gross={activeData.gross}
@@ -2325,6 +2291,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
           hasReturnBreakdown={['shopify', 'amazon', 'ebo'].includes(activeTab)}
           includeUnmatched={activeIncludeUnmatched}
           mobilityNetBySubCat={activeMobilityNetBySubCat}
+          mobNotListed={activeMobNotListed}
           netScale={activeData?.netScale ?? 1}
           hideTrendUnits={activeTab === 'amazon' || activeTab === 'shopify'}
           cogsMonthlyMap={PNL_IN_PROGRESS[activeTab] ? null : cogsMonthlyMap}
@@ -2332,6 +2299,7 @@ export default function PnLPage({ data, filters, setFilters, activeTab: activeTa
           returnsNotCaptured={['blinkit', 'instamart', 'zepto'].includes(activeTab)}
           spendAllocated={activeTab === 'ebo'}
           creditNotesStep={activeTab === 'offline'}
+          creditNote={activeTab === 'offline' ? activeData.creditNote : null}
           marginInfo={activeTab === 'offline' ? `Credit notes allocated by revenue share within sub-tab and sub-category; ${fmtSigned(activeData.cnUnallocated || 0)} had no sub-category and is spread across the sub-tab.` : null}
           estimatedDays={activeTab === 'flipkart' ? (data.flipkart?.estimatedDays || 0) : activeTab === 'myntra' ? (data.myntra?.estimatedDays || 0) : 0}
           startDate={filters.start}

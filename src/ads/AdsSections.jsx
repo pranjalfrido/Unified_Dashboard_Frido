@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { C } from '../utils.js'
+import { isDesktopNL } from '../shell/seriesPalette.js'
+import { CardState } from '../shell/Skeleton.jsx'
 import SegmentToggle from '../responsive/SegmentToggle.jsx'
 import StackedDailyBars from '../responsive/StackedDailyBars.jsx'
 import HeatTable from '../responsive/HeatTable.jsx'
@@ -66,7 +68,9 @@ export function SixMonthsCard({ monthly, series, fmt }) {
   return (
     <Card title="Last 6 months" right={<SegmentToggle options={[{ id: 'spend', label: 'Spend' }, { id: 'rev', label: 'Revenue' }, { id: 'roas', label: 'ROAS' }]} value={mode} onChange={setMode} label="Month view" />}
       sub="Fixed to the last 6 calendar months (not the date picker)">
-      {monthly.status === 'loading' || monthly.status === 'idle'
+      {isDesktopNL() && !t
+        ? <CardState loading={monthly.status !== 'error'} error={monthly.status === 'error' ? true : null} retry={monthly.retry} shape="table" height={200} label="Loading monthly data" keepHeight={false} />
+        : monthly.status === 'loading' || monthly.status === 'idle'
         ? <div aria-busy="true" style={{ height: 180, borderRadius: 10, background: C.bg }} />
         : !t ? <div style={{ fontSize: 13, color: C.t3 }}>Couldn't load the monthly data.</div>
           : <MonthChannelTable months={t.months} fmt={mode === 'roas' ? v => `${v.toFixed(2)}x` : fmt} change={mode === 'spend' ? 'neutral' : 'good-up'}

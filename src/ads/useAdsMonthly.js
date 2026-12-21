@@ -22,6 +22,8 @@ export function useAdsMonthly(enabled = true) {
     try { const v = sessionStorage.getItem(key); if (v) return { status: 'ready', data: JSON.parse(v) } } catch { /* storage blocked */ }
     return { status: 'idle', data: null }
   })
+  const [tries, setTries] = useState(0)   // Try again on the failed card
+  const retry = () => { setState({ status: 'idle', data: null }); setTries(n => n + 1) }
   useEffect(() => {
     if (!enabled || state.status !== 'idle') return
     let gone = false
@@ -34,6 +36,6 @@ export function useAdsMonthly(enabled = true) {
       })
       .catch(() => { if (!gone) setState({ status: 'error', data: null }) })
     return () => { gone = true }
-  }, [enabled, key]) // eslint-disable-line react-hooks/exhaustive-deps -- key captures the window
-  return { ...state, win }
+  }, [enabled, key, tries]) // eslint-disable-line react-hooks/exhaustive-deps -- key captures the window
+  return { ...state, win, retry }
 }

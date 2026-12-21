@@ -6,10 +6,13 @@ import {
 } from './theme.jsx'
 import OosLossView from './OosLossView.jsx'
 import InventoryCostTable from './InventoryCostTable.jsx'
+import HealthDesktopV2 from './desktop/health/HealthDesktopV2.jsx'
+import { fmtUnitsShort } from './desktop/shared/ivFormat.js'
 // Inventory history (admin only), at the end of the page. Its code is a separate chunk, fetched (and its data
 // requested) only when the section scrolls into view; if it fails, the section says so and Health is untouched.
 const HistoryDesktop = lazy(() => import('./history/HistoryDesktop.jsx'))
 const HistoryMobile = lazy(() => import('./history/HistoryMobile.jsx'))
+const HistoryCardV2 = lazy(() => import('./desktop/history/HistoryCardV2.jsx')) // new layout only
 
 class HistoryBoundary extends React.Component {
   constructor(p) { super(p); this.state = { failed: false } }
@@ -428,7 +431,7 @@ function WebsiteStatusBadge({ status, stockStatus }) {
 
 // Sub-category rollup table for Slow-Moving / Dead Stock — click a sub-category row
 // to expand into its SKUs.
-function SubCatStockTable({ rows, emptyLabel, search = '' }) {
+function SubCatStockTable({ rows, emptyLabel, search = '', v2 = false }) {
   const [expanded, setExpanded] = useState(new Set())
   const toggle = key => setExpanded(prev => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n })
   const [sort, setSort] = useState(null)
@@ -492,14 +495,14 @@ function SubCatStockTable({ rows, emptyLabel, search = '' }) {
                   </td>
                   <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}>{fmtInt(r.totalInvt)}</td>
                   <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: IC.t2 }}>{fmtNum(r.avgSale)}</td>
-                  <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: IC.t1 }}>{fmtDays(r.doi)}d</td>
+                  <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: IC.t1 }}>{v2 && !(r.avgSale > 0) ? <span style={{ color: IC.t3, fontWeight: 600 }} title="No sale in the window, so days of inventory don't apply">no sale</span> : `${fmtDays(r.doi)}d`}</td>
                 </tr>
                 {isOpen && r.skus.map((s, j) => (
                   <tr key={key + '-' + j} style={{ background: 'rgba(0,0,0,0.02)', borderBottom: `1px solid ${IC.border}`, height: 28 }}>
                     <td style={{ padding: '5px 8px 5px 26px', color: IC.t3, fontSize: 11.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>↳ {s.sku}</td>
                     <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontSize: 11.5, color: IC.t2 }}>{fmtInt(s.totalInvt)}</td>
                     <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontSize: 11.5, color: IC.t2 }}>{fmtNum(s.avgSale)}</td>
-                    <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontSize: 11.5, color: IC.t1 }}>{fmtDays(s.doi)}d</td>
+                    <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontSize: 11.5, color: IC.t1 }}>{v2 && !(s.avgSale > 0) ? <span style={{ color: IC.t3 }} title="No sale in the window">no sale</span> : `${fmtDays(s.doi)}d`}</td>
                   </tr>
                 ))}
               </React.Fragment>
@@ -621,7 +624,7 @@ function MobileAccordionSlicer({ label, options, selected, onChange, getKey, get
   )
 }
 
-function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sidebarTop, popover }) {
+function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sidebarTop, popover, drawer = false }) {
   const opts = data.filterOptions
   // Facility slicer offers Regular facilities only — the page shows Regular facilities only
   // (the Other Facilities view was removed 10-Dec-2026; the inventory source no longer carries
@@ -706,8 +709,8 @@ function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sid
       // page ground shows around the floating panel card.
     }}>
       <div style={{
-        width: popover ? 248 : SIDEBAR_WIDTH, padding: popover ? 0 : '12px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 10,
-        ...(popover ? { maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 } : { background: IC.surface }),
+        width: popover ? (drawer ? '100%' : 248) : SIDEBAR_WIDTH, padding: popover ? 0 : '12px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 10,
+        ...(popover ? (drawer ? {} : { maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 }) : { background: IC.surface }),
         ...(!popover && open ? {
           position: 'fixed', top: 'calc(var(--nav) + 18px)', left: 'calc(var(--sb) + 18px)',
           height: 'calc(var(--app-h) - var(--nav) - 30px)', overflowY: 'auto', paddingRight: 10,
@@ -766,8 +769,10 @@ function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sid
 }
 
 // ── Collapsible pivot table: Category > Sub-category > SKU rows, Location columns ──
+const PivotV2 = p => <PivotTable v2 {...p} />
+const SubCatV2 = p => <SubCatStockTable v2 {...p} />
 // Each location shows Invt and Avg Sale side by side (not toggled) so both are visible together.
-function PivotTable({ pivot, search, facilityTypeFilter }) {
+function PivotTable({ pivot, search, facilityTypeFilter, v2 = false }) {
   const [expanded, setExpanded] = useState(new Set())
   const toggle = key => setExpanded(prev => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n })
 
@@ -854,6 +859,7 @@ function PivotTable({ pivot, search, facilityTypeFilter }) {
     return g
   }, [tree, pivot.locations])
 
+  const pf = x => (v2 ? fmtUnitsShort(x) : fmtInt(x))
   const SUBCOL_W = 48
   // isLeaf: true for a SKU row's own byLocation (raw cells, never filtered yet — cellInvt()
   // must run). false for cat/sub/grandTotal .byLoc rollups, which were already filtered while
@@ -863,10 +869,10 @@ function PivotTable({ pivot, search, facilityTypeFilter }) {
     const v = obj[loc] || { totalInvt: 0, avgSale: 0 }
     const invt = isLeaf ? cellInvt(v) : (v.totalInvt || 0)
     return (
-      <td key={loc} style={{ padding: '8px 12px', borderRight: `1px solid ${IC.border}` }}>
+      <td key={loc} style={{ padding: v2 ? '8px 6px' : '8px 12px', borderRight: `1px solid ${IC.border}` }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontVariantNumeric: 'tabular-nums' }}>
-          <span style={{ color, flex: 1, textAlign: 'right', paddingRight: 4 }}>{fmtInt(invt)}</span>
-          <span style={{ color: IC.t3, flex: 1, textAlign: 'right' }}>{fmtInt(v.avgSale)}</span>
+          <span title={v2 ? `${fmtInt(invt)} units` : undefined} style={{ color, flex: 1, textAlign: 'right', paddingRight: 4 }}>{v2 ? fmtUnitsShort(invt) : fmtInt(invt)}</span>
+          <span title={v2 ? `${fmtInt(v.avgSale)} per day` : undefined} style={{ color: IC.t3, flex: 1, textAlign: 'right' }}>{v2 ? fmtUnitsShort(v.avgSale) : fmtInt(v.avgSale)}</span>
         </div>
       </td>
     )
@@ -874,12 +880,12 @@ function PivotTable({ pivot, search, facilityTypeFilter }) {
 
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ maxHeight: TABLE_SCROLL_HEIGHT, overflow: 'auto' }}>
+      <div style={v2 ? undefined : { maxHeight: TABLE_SCROLL_HEIGHT, overflow: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, tableLayout: 'fixed' }}>
           <colgroup>
-            <col style={{ width: 200 }} />
-            {pivot.locations.map(loc => <col key={loc} style={{ width: 100 }} />)}
-            <col style={{ width: 110 }} />
+            <col style={{ width: v2 ? '19%' : 200 }} />
+            {pivot.locations.map(loc => <col key={loc} style={{ width: v2 ? `${72 / Math.max(1, pivot.locations.length)}%` : 100 }} />)}
+            <col style={{ width: v2 ? '9%' : 110 }} />
           </colgroup>
           <thead style={{ position: 'sticky', top: 0, zIndex: 2 }}>
             <tr>
@@ -892,7 +898,7 @@ function PivotTable({ pivot, search, facilityTypeFilter }) {
             <tr>
               {pivot.locations.map(loc => (
                 <th key={loc} style={{ fontSize: 11, fontWeight: 600, color: IC.t3, padding: '0 6px 6px', borderRight: `1px solid ${IC.border}`, background: IC.surface }}>
-                  <span style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ flex: 1, textAlign: 'right', paddingRight: 4 }}>Inventory</span><span style={{ flex: 1, textAlign: 'right' }}>Avg Sale</span></span>
+                  <span style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ flex: 1, textAlign: 'right', paddingRight: 4 }}>{v2 ? 'Stock' : 'Inventory'}</span><span style={{ flex: 1, textAlign: 'right' }}>{v2 ? 'Sale' : 'Avg Sale'}</span></span>
                 </th>
               ))}
             </tr>
@@ -919,8 +925,8 @@ function PivotTable({ pivot, search, facilityTypeFilter }) {
                       {cat.name}
                     </td>
                     {pivot.locations.map(loc => locCell(cat.byLoc, loc, IC.t1))}
-                    <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: IC.t1 }}>
-                      {fmtInt(cat.totalInvt)} <span style={{ color: IC.t3, fontWeight: 500 }}>/ {fmtInt(cat.avgSale)}</span>
+                    <td title={v2 ? `${fmtInt(cat.totalInvt)} units / ${fmtInt(cat.avgSale)} per day` : undefined} style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: IC.t1 }}>
+                      {pf(cat.totalInvt)} <span style={{ color: IC.t3, fontWeight: 500 }}>/ {pf(cat.avgSale)}</span>
                     </td>
                   </tr>
                   {catOpen && [...cat.subs.values()].sort((a, b) => b.totalInvt - a.totalInvt).map(sub => {
@@ -936,16 +942,16 @@ function PivotTable({ pivot, search, facilityTypeFilter }) {
                             {sub.name}
                           </td>
                           {pivot.locations.map(loc => locCell(sub.byLoc, loc, IC.t2))}
-                          <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: IC.t1 }}>
-                            {fmtInt(sub.totalInvt)} <span style={{ color: IC.t3 }}>/ {fmtInt(sub.avgSale)}</span>
+                          <td title={v2 ? `${fmtInt(sub.totalInvt)} units / ${fmtInt(sub.avgSale)} per day` : undefined} style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: IC.t1 }}>
+                            {pf(sub.totalInvt)} <span style={{ color: IC.t3 }}>/ {pf(sub.avgSale)}</span>
                           </td>
                         </tr>
                         {subOpen && sub.skus.sort((a, b) => b.totalInvt - a.totalInvt).map(sku => (
                           <tr key={sku.sku} style={{ borderBottom: `1px solid ${IC.border}`, background: 'rgba(0,0,0,0.015)' }}>
                             <td style={{ padding: '5px 10px 5px 46px', color: IC.t3, fontSize: 12, position: 'sticky', left: 0, background: IC.surface, borderRight: `1px solid ${IC.border}` }}>{sku.sku}</td>
                             {pivot.locations.map(loc => locCell(sku.byLocation, loc, IC.t3, true))}
-                            <td style={{ padding: '5px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: IC.t2, fontSize: 12 }}>
-                              {fmtInt(sku.totalInvt)} <span style={{ color: IC.t3 }}>/ {fmtInt(sku.avgSale)}</span>
+                            <td title={v2 ? `${fmtInt(sku.totalInvt)} units / ${fmtInt(sku.avgSale)} per day` : undefined} style={{ padding: '5px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: IC.t2, fontSize: 12 }}>
+                              {pf(sku.totalInvt)} <span style={{ color: IC.t3 }}>/ {pf(sku.avgSale)}</span>
                             </td>
                           </tr>
                         ))}
@@ -964,8 +970,8 @@ function PivotTable({ pivot, search, facilityTypeFilter }) {
             <tr style={{ background: IC.surface }}>
               <td style={{ padding: '7px 10px', fontWeight: 700, color: IC.t1, position: 'sticky', left: 0, background: IC.surface, borderRight: `1px solid ${IC.border}` }}>Grand Total</td>
               {pivot.locations.map(loc => locCell(grandTotal.byLoc, loc, IC.t1))}
-              <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: IC.t1 }}>
-                {fmtInt(grandTotal.totalInvt)} <span style={{ color: IC.t2, fontWeight: 600 }}>/ {fmtInt(grandTotal.avgSale)}</span>
+              <td title={v2 ? `${fmtInt(grandTotal.totalInvt)} units / ${fmtInt(grandTotal.avgSale)} per day` : undefined} style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: IC.t1 }}>
+                {pf(grandTotal.totalInvt)} <span style={{ color: IC.t2, fontWeight: 600 }}>/ {pf(grandTotal.avgSale)}</span>
               </td>
             </tr>
           </tfoot>
@@ -1010,7 +1016,7 @@ function InvFilterPopover({ filters, setFilters, data, sidebarTop, isMobile, set
   )
 }
 
-const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, filters, setFilters, sidebarTop, sidebarOpen, setSidebarOpen, asOf, lastSalesDate, allowedTabs, isAdmin = false, invMobile = false, onMenu }) {
+const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, filters, setFilters, sidebarTop, sidebarOpen, setSidebarOpen, asOf, lastSalesDate, allowedTabs, isAdmin = false, invMobile = false, onMenu, v2 = null }) {
   const isMobile = useIsMobile()
   const [search, setSearch] = useState('')
   const searchDebounceRef = useRef(null)
@@ -1336,6 +1342,22 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
     )
   }
 
+  // New desktop layout (admin "Use new layout"): same derived values, laid out by HealthDesktopV2. The old render below is untouched.
+  if (v2) {
+    const costNode = (allowedTabs == null || allowedTabs.includes('inventory:cost')) ? <InventoryCostTable v2 skus={detailSkus} isAdmin={allowedTabs == null} slowSkus={slowSkuSet} deadSkus={deadSkuSet} /> : null
+    // New-layout Inventory history card (v7.5): same data and endpoints as main's history section, laid out as one card.
+    const historyNode = isAdmin && !showDetailOnly ? <LazyOnView minHeight={520}><HistoryCardV2 filters={filters} search={search} skus={data.skus} /></LazyOnView> : null
+    return (
+      <HealthDesktopV2 m={{ historyNode,
+        data, filters, setFilters, v2: { open: v2.oosOpen, setOpen: v2.setOosOpen, active: v2.active }, rawSkus: v2.rawSkus, regularSummary, whLocations: facilityScopedLocations || data.locations, regularSkus,
+        asOf, lastSalesDate, showDetailOnly, FilterPanel: FilterSidebar, detailSkus, tableTotals, sort, onSort, expandedSku, toggleExpandedSku, regularLocations, COLUMN_DEFS, DEFAULT_COL_ORDER, fmtDays,
+        handleSearchChange, exportCsv, DETAIL_EXPORT_COLS, PIVOT_EXPORT_COLS, AGEING_EXPORT_COLS,
+        exportRows: { detail: inventoryDetailExportRows, pivot: pivotExportRows, slow: slowMovingExportRows, dead: deadStockExportRows },
+        costNode, pivotSearch, setPivotSearch, filteredPivot, PivotTable: PivotV2, SubCatStockTable: SubCatV2, slowSearch, setSlowSearch, deadSearch, setDeadSearch, filteredSlow: filteredSlowMoving, filteredDead: filteredDeadStock,
+      }} />
+    )
+  }
+
   // The collapse-toggle button used to sit in normal document flow right after the fixed
   // sidebar, assuming it would land flush against the sidebar's edge — but a position:fixed
   // sibling doesn't participate in flow at all, so this button's actual position depended on
@@ -1615,14 +1637,14 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
   )
 })
 
-export default function InventoryHealthPage({ data, filters, setFilters, sidebarTop, asOf, lastSalesDate, allowedTabs, isAdmin = false, invMobile, onMenu }) {
+export default function InventoryHealthPage({ data, filters, setFilters, sidebarTop, asOf, lastSalesDate, allowedTabs, isAdmin = false, invMobile, onMenu, v2 = null }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   if (!data) return null
   return (
     <InventoryHealthInner
       data={data} filters={filters} setFilters={setFilters}
       sidebarTop={sidebarTop} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen}
-      asOf={asOf} lastSalesDate={lastSalesDate} allowedTabs={allowedTabs} isAdmin={isAdmin} invMobile={invMobile} onMenu={onMenu}
+      asOf={asOf} lastSalesDate={lastSalesDate} allowedTabs={allowedTabs} isAdmin={isAdmin} invMobile={invMobile} onMenu={onMenu} v2={v2}
     />
   )
 }

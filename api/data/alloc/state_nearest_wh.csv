@@ -1,0 +1,38 @@
+shipping_address_state,region,nearest_wh
+Karnataka,South,BLR
+Kerala,South,BLR
+Lakshadweep,South,BLR
+Andaman & Nicobar Islands,South,CHN
+Puducherry,South,CHN
+Tamil Nadu,South,CHN
+Madhya Pradesh,Central,GGN
+Chandigarh,North,GGN
+Delhi,North,GGN
+Haryana,North,GGN
+Himachal Pradesh,North,GGN
+Jammu & Kashmir,North,GGN
+Ladakh,North,GGN
+Punjab,North,GGN
+Rajasthan,North,GGN
+Uttar Pradesh,North,GGN
+Uttarakhand,North,GGN
+Chhattisgarh,Central,HYD
+Andhra Pradesh,South,HYD
+Telangana,South,HYD
+Bihar,East,KOL
+Jharkhand,East,KOL
+Odisha,East,KOL
+West Bengal,East,KOL
+Arunachal Pradesh,North-East,KOL
+Assam,North-East,KOL
+Manipur,North-East,KOL
+Meghalaya,North-East,KOL
+Mizoram,North-East,KOL
+Nagaland,North-East,KOL
+Sikkim,North-East,KOL
+Tripura,North-East,KOL
+Dadra and Nagar Haveli and Daman and Diu,West,MUM
+Daman & Diu,West,MUM
+Goa,West,MUM
+Gujarat,West,MUM
+Maharashtra,West,PNQ

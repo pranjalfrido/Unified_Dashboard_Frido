@@ -1,0 +1,12 @@
+import { chromium } from 'playwright'
+const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1366, height: 768 } })
+await ctx.route(/supabase\.co/, r => r.abort())
+await ctx.addInitScript(() => { localStorage.setItem('nav.newLayout.00000000-0000-4000-8000-0000000000a1', '1') })
+const p = await ctx.newPage(); await p.goto('http://127.0.0.1:5271/ads?as=admin'); await p.waitForSelector('table.prod', { timeout: 90000 })
+const before = await p.evaluate(() => document.querySelector('.page-scroll').scrollHeight)
+const cell = p.locator('table.prod tbody td span[title]').first()
+await cell.hover(); await p.waitForTimeout(400)
+const after = await p.evaluate(() => document.querySelector('.page-scroll').scrollHeight)
+console.log('title:', await cell.getAttribute('title'), '| height before/after hover', before, after)
+console.log('headers:', await p.locator('table.prod thead th').allInnerTexts())
+await b.close()

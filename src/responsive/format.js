@@ -45,6 +45,17 @@ export function fmtDateRange(start, end) {
   return `${a.d} ${MONTHS[a.m - 1]}${a.y !== b.y ? ` ${a.y}` : ''} – ${b.d} ${MONTHS[b.m - 1]}${showYear ? ` ${b.y}` : ''}`
 }
 
+// Desktop header: '2026-12-01','2026-12-11' → "1 – 11 Dec 2026"; across months "28 Nov – 11 Dec 2026";
+// across years "20 Dec 2025 – 5 Jan 2026". withYear:false drops the year ("20 – 30 Nov").
+export function fmtDateRangeHuman(start, end, { withYear = true } = {}) {
+  if (!start || !end) return ''
+  const a = ymd(start), b = ymd(end)
+  const y = withYear ? ` ${b.y}` : ''
+  if (a.y !== b.y) return `${a.d} ${MONTHS[a.m - 1]} ${a.y} – ${b.d} ${MONTHS[b.m - 1]} ${b.y}`
+  if (a.m === b.m) return a.d === b.d ? `${b.d} ${MONTHS[b.m - 1]}${y}` : `${a.d} – ${b.d} ${MONTHS[b.m - 1]}${y}`
+  return `${a.d} ${MONTHS[a.m - 1]} – ${b.d} ${MONTHS[b.m - 1]}${y}`
+}
+
 // ISO timestamp → "25 Oct, 2:33 pm" (local time).
 export function fmtUpdated(ts) {
   const d = new Date(ts)

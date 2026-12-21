@@ -3,6 +3,7 @@ import { useIsMobile, useBreakpoint } from './responsive/useBreakpoint.js'
 import { createPortal } from 'react-dom'
 import { IC, getDefaultDates } from './inventory/theme.jsx'
 import LoadingOverlay from './LoadingOverlay.jsx'
+import { SkeletonStack, CardError } from './shell/Skeleton.jsx'
 import InventoryHealthPage from './inventory/InventoryHealthPage.jsx'
 import { HealthFilterSidebar } from './inventory/InventoryHealthPage.jsx'
 import { SalesFilterSidebar } from './inventory/SalesAllocationPage.jsx'
@@ -11,6 +12,8 @@ import InwardPage from './inventory/InwardPage.jsx'
 import { useInwardData, inwardFilterCount } from './inventory/useInward.js'
 import { thisMonthRange, fmtUnits, fmtRange } from './inventory/inwardUtils.js'
 import InvTabletBar from './inventory/mobile/InvTabletBar.jsx'
+import { InventoryFrameV2 } from './inventory/desktop/frame/InventoryFrameV2.jsx'
+import { fmtDay, fmtIstTime } from './inventory/desktop/shared/ivFormat.js'
 import { authFetch } from './authFetch.js'
 import { loadDataFile } from './dataCache.js'
 
@@ -327,12 +330,14 @@ function useStatic(staticPath, fallbackApiPath, fallbackBody = {}, enabled = tru
 
 // Inventory Health uses 3 separate static files (one per avg-sale window).
 // Falls back to POST /api/inventory if the file is missing or stale (>2h).
-function useStaticInv(enabled = true, windowDays = 7) {
+// keepStale (new desktop layout only): when the live fallback also fails, show the stale snapshot with a note instead of an error.
+function useStaticInv(enabled = true, windowDays = 7, keepStale = false) {
   const def = getDefaultDates()
   const [dateFilters, setDateFilters] = useState({ start: def.start, end: def.end })
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [staleAsOf, setStaleAsOf] = useState(null)
   const reqIdRef = useRef(0)
   const API = import.meta.env.VITE_API_URL || ''
 
@@ -340,15 +345,18 @@ function useStaticInv(enabled = true, windowDays = 7) {
     const reqId = ++reqIdRef.current
     setLoading(true)
     setError(null)
+    setStaleAsOf(null)
     let staticOk = false
+    let staleJson = null
+    const fresh = j => !!j && !!j.asOf && Date.now() - new Date(j.asOf).getTime() <= 2 * 60 * 60 * 1000
+    const apply = j => { setData(j); if (j.avgSaleWindow) setDateFilters({ start: j.avgSaleWindow.start, end: j.avgSaleWindow.end }) }
     try {
       // Saved copy (src/dataCache.js) is shown at once only while it passes the same 2 h age rule; a changed file
       // replaces it quietly.
-      const fresh = j => !!j && !!j.asOf && Date.now() - new Date(j.asOf).getTime() <= 2 * 60 * 60 * 1000
-      const apply = j => { setData(j); if (j.avgSaleWindow) setDateFilters({ start: j.avgSaleWindow.start, end: j.avgSaleWindow.end }) }
       const json = await loadDataFile(`/inv-data-${windowDays}d.json`, { accept: fresh, onFresh: j => { if (reqId === reqIdRef.current && fresh(j)) apply(j) } })
       if (!json) throw new Error('static file missing')
       if (reqId !== reqIdRef.current) return
+      staleJson = json
       if (!fresh(json)) throw new Error('static file stale')
       staticOk = true
       apply(json)
@@ -366,9 +374,12 @@ function useStaticInv(enabled = true, windowDays = 7) {
         if (reqId !== reqIdRef.current) return
         setData(json2)
         if (json2.avgSaleWindow) setDateFilters({ start: json2.avgSaleWindow.start, end: json2.avgSaleWindow.end })
-      } catch (e2) { if (reqId === reqIdRef.current) setError(e2.message) }
+      } catch (e2) {
+        if (reqId !== reqIdRef.current) return
+        if (keepStale && staleJson?.skus) { apply(staleJson); setStaleAsOf(staleJson.asOf || 'earlier') } else setError(e2.message)
+      }
     } finally { if (reqId === reqIdRef.current) setLoading(false) }
-  }, [API])
+  }, [API, keepStale])
 
   const windowDaysRef = useRef(null)
   useEffect(() => {
@@ -379,15 +390,18 @@ function useStaticInv(enabled = true, windowDays = 7) {
     fetchData(w)
   }, [enabled, data, windowDays, fetchData])
 
-  return { dateFilters, setDateFilters, data, loading, error, fetchData }
+  return { dateFilters, setDateFilters, data, loading, error, fetchData, staleAsOf }
 }
 
-export default function InventoryPage({ onTopbarDateControl, tab = 'health', setTab = () => {}, allowedTabs, preset, isAdmin = false }) {
+export default function InventoryPage({ onTopbarDateControl, tab = 'health', setTab = () => {}, allowedTabs, preset, v2 = false, onStatus, isAdmin = false }) {
   const isMobile = useIsMobile()
   // Below 1024px (and phones in landscape) the sub-pages render their mobile views
   // (INVENTORY_MOBILE_REDESIGN_PROMPT.md); mobile is locked to Regular facilities.
   const bp = useBreakpoint()
   const invMobile = bp.width < 1024 || bp.isPhoneLandscape
+  // New desktop layout (admin "Use new layout", >= 1024 px). Phone and tablet never get it.
+  const v2on = !!v2 && !invMobile
+  const [oosOpen, setOosOpen] = useState(false) // Out-of-stock loss opens from Health (page state, no route)
   // "⋯" actions (CSV exports) each mobile sub-page registers for the header's ActionMenu.
   const [healthMenu, setHealthMenu] = useState([])
   const [salesMenu, setSalesMenu] = useState([])
@@ -440,13 +454,35 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
   // dateFilters to exist before Health can sync to them.
   // Inward reuses Inventory Health's own feed (always the 7-day Avg Sale window, Health's default)
   // for current stock / Avg Sale / DOI, so those numbers are identical to the Health page.
-  const inv = useStaticInv(tab === 'health' || (tab === 'inward' && hasInward), tab === 'inward' ? 7 : (healthFilters.avgSaleWindowDays || 7))
+  const sales = useStatic('/sales-alloc-data.json', '/api/sales-allocation', salesFilterBody, true)
+  const inv = useStaticInv(tab === 'health' || (v2on && tab === 'sales' && !!sales.data) || (tab === 'inward' && hasInward), tab === 'inward' ? 7 : (healthFilters.avgSaleWindowDays || 7), v2on)
   // The pre-built inv-data-*.json files call it lastSalesDateConsidered; the live /api/inventory
   // fallback (used when those files are missing or over 2 h old) calls it lastSalesDate.
   const invLastSales = inv.data?.lastSalesDateConsidered || inv.data?.lastSalesDate || null
-  const sales = useStatic('/sales-alloc-data.json', '/api/sales-allocation', salesFilterBody, true)
   const inward = useInwardData(tab === 'inward' && hasInward, inwardDates, inwardFilters)
   const active = tab === 'health' ? inv : tab === 'sales' ? sales : inward
+
+  // New layout: one status line + refresh for the page header (App.jsx renders it). Each sub-tab has its own date / window control in the tab bar.
+  const staleText = v2on && inv.staleAsOf ? ` · showing ${inv.staleAsOf === 'earlier' ? 'an earlier refresh' : fmtIstTime(inv.staleAsOf)} (live refresh failed)` : ''
+  const statusText0 = tab === 'health'
+    ? (inv.data?.asOf ? `Stock snapshot ${fmtIstTime(inv.data.asOf)}${invLastSales ? ` · sales to ${fmtDay(invLastSales)}` : ''}` : 'Inventory health')
+    : tab === 'sales'
+      ? (sales.data?.lastSalesDateConsidered ? `Sales to ${fmtDay(sales.data.lastSalesDateConsidered)}${sales.data.asOf ? ` · updated ${fmtIstTime(sales.data.asOf)}` : ''}${inv.data?.asOf ? ` · stock check ${fmtIstTime(inv.data.asOf)}` : ''}` : 'Sales & allocation')
+      : (inward.data?.meta?.end ? `Inward to ${fmtDay(inward.data.meta.end)}` : 'Inward')
+  const statusText = statusText0 + staleText
+  const headerLoading = tab === 'inward' ? !!inward.loading : !!active.loading
+  const refreshRef = useRef(null)
+  useEffect(() => {
+    refreshRef.current = tab === 'health' ? () => inv.fetchData(healthFilters.avgSaleWindowDays || 7)
+      : tab === 'sales' ? () => sales.fetchData({ ...sales.dateFilters, ...salesFilterBody })
+      : () => inward.refresh?.()
+  })
+  useEffect(() => {
+    if (!onStatus || !v2on) return undefined
+    onStatus({ text: statusText, warn: !!staleText, loading: headerLoading, refresh: () => refreshRef.current?.() })
+    return undefined
+  }, [onStatus, v2on, statusText, staleText, headerLoading])
+  useEffect(() => () => { if (onStatus) onStatus(null) }, [onStatus])
 
   // Inventory Health's Warehouse Health cards (Avg Sale / Allocation %) previously always
   // used their own fixed trailing-window, independent of any date picker — which made those
@@ -525,7 +561,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
   // holds the Health/Sales/Inward switcher plus whatever per-tab info/date-control used to
   // live in the old second top bar (snapshot timestamp, Inward's own date range — Sales'
   // date range now lives in App.jsx's actual top bar instead, see onTopbarDateControl above).
-  const sidebarTop = (
+  const sidebarTop = v2on ? null : (
     <div style={{ marginBottom: 4 }}>
       {/* Inward's own page is reachable only by already hovering/clicking the Inventory tab icon
           (desktop nav) or its mobile sub-tab, so repeating the Health/Sales/Inward switcher at
@@ -705,7 +741,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inv.data, healthFilters])
 
-  return (
+  const inner = (
     <div style={{ background: IC.page, height: '100%', display: 'flex', flexDirection: 'column', color: IC.t1, fontFamily: 'Inter, sans-serif' }}>
       {/* Mobile-only tab bar — the desktop tab switcher lives inside the FilterSidebar. On
           mobile the sidebar is hidden, so we surface the same tabs as a horizontal scroll row. */}
@@ -737,20 +773,33 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
       {/* No horizontal padding here — each sub-page applies its own paddingLeft to content. */}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
         <LoadingOverlay loading={tab === 'inward' ? (inward.loading && !inward.data) : active.loading} label={tab === 'inward' ? 'Loading inward' : 'Loading inventory'} />
-        {tab !== 'inward' && active.error && !active.data && (
+        {v2on && tab !== 'inward' && !active.data && !active.error && <SkeletonStack label="Loading inventory" />}
+        {v2on && tab !== 'inward' && active.error && !active.data && <CardError retry={() => active.fetchData?.()} detail={active.error} />}
+        {!v2on && tab !== 'inward' && active.error && !active.data && (
           <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(208,59,59,0.12)', border: '1px solid rgba(208,59,59,0.35)', color: '#ff8b8b', fontSize: 12.5, margin: '0 24px' }}>
             ⚠ {active.error}
           </div>
         )}
 
-        <div style={{ display: tab === 'health' ? 'contents' : 'none' }}><InventoryHealthPage data={invData} filters={healthFilters} setFilters={setHealthFilters} sidebarTop={sidebarTop} asOf={inv.data?.asOf || null} lastSalesDate={invLastSales} allowedTabs={allowedTabs} isAdmin={isAdmin} invMobile={invMobile} onMenu={setHealthMenu} /></div>
-        <div style={{ display: tab === 'sales' ? 'contents' : 'none' }}><SalesAllocationPage data={sales.data} filters={salesFilters} setFilters={setSalesFilters} sidebarTop={sidebarTop} dateFilters={sales.dateFilters} asOf={sales.data?.asOf || null} lastSalesDate={sales.data?.lastSalesDateConsidered || null} invMobile={invMobile} onMenu={setSalesMenu} /></div>
+        <div style={{ display: tab === 'health' ? 'contents' : 'none' }}><InventoryHealthPage data={invData} filters={healthFilters} setFilters={setHealthFilters} sidebarTop={sidebarTop} asOf={inv.data?.asOf || null} lastSalesDate={invLastSales} allowedTabs={allowedTabs} isAdmin={isAdmin} invMobile={invMobile} onMenu={setHealthMenu} v2={v2on ? { active: tab === 'health', oosOpen, setOosOpen, loading: !!inv.loading, rawSkus: inv.data?.skus || null } : null} /></div>
+        <div style={{ display: tab === 'sales' ? 'contents' : 'none' }}><SalesAllocationPage data={sales.data} filters={salesFilters} setFilters={setSalesFilters} sidebarTop={sidebarTop} dateFilters={sales.dateFilters} asOf={sales.data?.asOf || null} lastSalesDate={sales.data?.lastSalesDateConsidered || null} invMobile={invMobile} onMenu={setSalesMenu} v2={v2on ? { active: tab === 'sales', setDateFilters: sales.setDateFilters, refresh: () => sales.fetchData({ ...sales.dateFilters, ...salesFilterBody }), loading: !!sales.loading, invData: inv.data } : null} /></div>
         {tab === 'inward' && (hasInward
           ? <InwardPage data={inward.data} loading={inward.loading} error={inward.error} status={inward.status}
               invData={inv.data} invLoading={inv.loading} filters={inwardFilters} setFilters={setInwardFilters} sidebarTop={sidebarTop}
-              sheetOpen={inwardSheetOpen} setSheetOpen={setInwardSheetOpen} />
+              sheetOpen={inwardSheetOpen} setSheetOpen={setInwardSheetOpen} v2={v2on ? { active: true, dates: inwardDates, setDates: setInwardDates, refresh: inward.refresh, loading: !!inward.loading } : null} />
           : <div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>You don't have access to Inventory → Inward.</div>)}
       </div>
     </div>
+  )
+  if (!v2on) return inner
+  const tabs = [
+    (!allowedTabs || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail')) && ['health', 'Health'],
+    (!allowedTabs || allowedTabs.includes('inventory:sales')) && ['sales', 'Sales & allocation'],
+    hasInward && ['inward', 'Inward'],
+  ].filter(Boolean)
+  return (
+    <InventoryFrameV2 tab={tab} setTab={t => { setOosOpen(false); setTab(t) }} tabs={tabs} oosOpen={tab === 'health' && oosOpen} onBack={() => setOosOpen(false)}>
+      {inner}
+    </InventoryFrameV2>
   )
 }

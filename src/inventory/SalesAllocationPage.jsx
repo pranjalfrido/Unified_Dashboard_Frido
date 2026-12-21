@@ -1,6 +1,8 @@
-import { useMemo, useState, useEffect, useRef, useCallback, Children, Fragment } from 'react'
+import { useMemo, useState, useEffect, useRef, useCallback, Children, Fragment, lazy, Suspense } from 'react'
 import { useIsMobile } from '../responsive/useBreakpoint.js'
 import SalesAllocMobile from './mobile/SalesAllocMobile.jsx'
+// New desktop layout (admin "Use new layout"): loaded only when it is used, so the old layout's bundle is unchanged.
+const SalesDesktopV2 = lazy(() => import('./desktop/sales/SalesDesktopV2.jsx'))
 import { topProductsFrom, matrixBucketKeyFor, matrixCellsFor } from './mobile/saMobileData.js'
 import {
   ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -102,7 +104,7 @@ function ChangeBadge({ pct }) {
 
 // ── Tiny inline sparkline (single series, no axes/legend — the mark IS the label) ──
 // ── Left filter sidebar — same pattern/component set as Inventory Health, for consistency ──
-function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sidebarTop, popover}) {
+function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sidebarTop, popover, drawer = false }) {
   const opts = data.filterOptions
   const set = (key, arr) => setFilters(f => ({ ...f, [key]: arr }))
   const anyActive = ['category', 'subCategory', 'sku', 'channel', 'salesType', 'facility', 'region']
@@ -111,7 +113,7 @@ function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sid
   const filterContent = (isMobileCtx) => (
     <>
       {!isMobileCtx && sidebarTop}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '6px 0 4px' }}>
+      <div className="fd-dup" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '6px 0 4px' }}>
         <div style={{ width: 3, height: 12, borderRadius: 2, background: IC.accBorder, flexShrink: 0 }} />
         <span style={{ fontSize: 10, fontWeight: 800, color: IC.t2, letterSpacing: '.05em', textTransform: 'uppercase' }}>Filters</span>
       </div>
@@ -169,8 +171,8 @@ function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sid
       // page ground shows around the floating panel card.
     }}>
       <div style={{
-        width: popover ? 248 : SIDEBAR_WIDTH, padding: popover ? 0 : '12px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 10,
-        ...(popover ? { maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 } : { background: IC.surface }),
+        width: popover ? (drawer ? '100%' : 248) : SIDEBAR_WIDTH, padding: popover ? 0 : '12px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 10,
+        ...(popover ? (drawer ? {} : { maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 }) : { background: IC.surface }),
         ...(!popover && open ? {
           position: 'fixed', top: 'calc(var(--nav) + 18px)', left: 'calc(var(--sb) + 18px)',
           height: 'calc(var(--app-h) - var(--nav) - 30px)', overflowY: 'auto', paddingRight: 10,
@@ -326,7 +328,7 @@ function DrasticMoversTable({ rows, metric, level, isMobile = false }) {
   )
 }
 
-export default function SalesAllocationPage({ data, filters, setFilters, sidebarTop, dateFilters, asOf, lastSalesDate, invMobile = false, onMenu }) {
+export default function SalesAllocationPage({ data, filters, setFilters, sidebarTop, dateFilters, asOf, lastSalesDate, invMobile = false, onMenu, v2 = null }) {
   const isMobile = useIsMobile()
   const [trendGranularity, setTrendGranularity] = useState('daily') // 'daily' | 'weekly' | 'monthly'
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -490,6 +492,7 @@ export default function SalesAllocationPage({ data, filters, setFilters, sidebar
     return {
       ...data,
       rawRows: data.rawRows,
+      filteredRows: rows, // the rows in range after the filters (read by the new desktop layout's order-flow card)
       summary: {
         ...data.summary,
         totalUnits: Math.round(totalQty),
@@ -719,12 +722,70 @@ export default function SalesAllocationPage({ data, filters, setFilters, sidebar
     return { b2c: pct('B2C Order'), b2b: pct('B2B Order'), po: pct('Purchase Order') }
   })()
 
+  const exportMatrixCsv = () => {
+                  // Export the matrix exactly as shown: category, sub-category and SKU rows (current
+                  // search + channel filter), one column per visible date/week/month bucket for the
+                  // active metric, then Total and a Grand Total row. Built from the same cells as the
+                  // table (matrixCellsByPath) - the old export read rawRows, which only the pre-built
+                  // file carries, so it came out empty whenever the page was on the live API.
+                  const metricLabel = matrixMetric === 'rev' ? 'Revenue' : 'Units'
+                  const line = (level, category, subCategory, sku, path) => {
+                    const o = { level, category, subCategory, sku }
+                    for (const col of matrixColumns) o[col] = matrixValueFor(path, col)
+                    o.total = matrixValueFor(path, 'total')
+                    return o
+                  }
+                  const rows = []
+                  for (const { category, subs } of matrixCategoryTree) {
+                    rows.push(line('Category', category, '', '', `${category}${MSEP}${MSEP}`))
+                    for (const { subCategory, skus } of subs) {
+                      rows.push(line('Sub-category', category, subCategory, '', `${category}${MSEP}${subCategory}${MSEP}`))
+                      for (const sk of skus) rows.push(line('SKU', category, subCategory, sk.sku, `${category}${MSEP}${subCategory}${MSEP}${sk.skuKey}`))
+                    }
+                  }
+                  const gt = { level: 'Grand Total', category: '', subCategory: '', sku: '' }
+                  for (const col of matrixColumns) gt[col] = (matrixGrandTotal.perBucket.get(col) || { qty: 0, rev: 0 })[matrixMetric]
+                  gt.total = matrixGrandTotal.total[matrixMetric]
+                  rows.push(gt)
+                  const round = v => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)
+                  exportCsv(
+                    `sales_matrix_${metricLabel.toLowerCase()}_${matrixGranularity}_${dateFilters?.start || 'all'}_${dateFilters?.end || 'all'}.csv`,
+                    [
+                      { label: 'Level', key: 'level' },
+                      { label: 'Category', key: 'category' },
+                      { label: 'Sub-Category', key: 'subCategory' },
+                      { label: 'SKU', key: 'sku' },
+                      ...matrixColumns.map(col => ({ label: col, get: r => round(r[col]) })),
+                      { label: `Total ${metricLabel}`, get: r => round(r.total) },
+                    ],
+                    rows
+                  )
+                }
+
   // Below 1024px: the mobile view (INVENTORY_MOBILE_REDESIGN_PROMPT.md §3), from the same values.
   if (invMobile) {
     return (
       <SalesAllocMobile fd={filteredData} dateFilters={dateFilters} revenueAvailable={revenueAvailable} mix={salesTypeMix}
         filters={filters} locationRows={locationStackedRows} channels={filteredData.channelSales2.map(c => ({ name: c.channel, qty: c.qty, rev: c.rev }))} categories={categoryRollup}
         onMenu={onMenu} />
+    )
+  }
+
+  // New desktop layout: same data, same derived structures (matrix tree, movers, filters); only the presentation changes.
+  if (v2 && !isMobile) {
+    const filterCount = ['category', 'subCategory', 'sku', 'channel', 'salesType', 'facility', 'region'].reduce((n, k) => n + (filters[k]?.length || 0), 0)
+    const matrix = {
+      MSEP, tree: matrixCategoryTree, columns: matrixColumns, cells: matrixCellsByPath, rowTotal: matrixRowTotal, grandTotal: matrixGrandTotal,
+      sort: matrixSort, toggleSort: toggleMatrixSort, expanded: matrixExpanded, toggleExpanded: toggleMatrixExpanded,
+      search: matrixSearch, setSearch: setMatrixSearch, metric: matrixMetric, setMetric: setMatrixMetric,
+      granularity: matrixGranularity, setGranularity: g => { setMatrixGranularity(g); setMatrixSort({ key: 'total', dir: 'desc' }) },
+    }
+    return (
+      <Suspense fallback={null}>
+        <SalesDesktopV2 fd={filteredData} data={data} filters={filters} setFilters={setFilters} dateFilters={dateFilters} asOf={asOf} lastSalesDate={lastSalesDate}
+          v2={v2} revenueAvailable={revenueAvailable} matrix={matrix} exportMatrix={exportMatrixCsv} filterCount={filterCount}
+          filterPanel={<FilterSidebar data={data} filters={filters} setFilters={setFilters} open popover drawer />} />
+      </Suspense>
     )
   }
 
@@ -960,45 +1021,7 @@ export default function SalesAllocationPage({ data, filters, setFilters, sidebar
               <PillToggle value={matrixGranularity} onChange={g => { setMatrixGranularity(g); setMatrixSort({ key: 'total', dir: 'desc' }) }}
                 options={[{ value: 'date', label: 'Date' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }]} />
               <button
-                onClick={() => {
-                  // Export the matrix exactly as shown: category, sub-category and SKU rows (current
-                  // search + channel filter), one column per visible date/week/month bucket for the
-                  // active metric, then Total and a Grand Total row. Built from the same cells as the
-                  // table (matrixCellsByPath) - the old export read rawRows, which only the pre-built
-                  // file carries, so it came out empty whenever the page was on the live API.
-                  const metricLabel = matrixMetric === 'rev' ? 'Revenue' : 'Units'
-                  const line = (level, category, subCategory, sku, path) => {
-                    const o = { level, category, subCategory, sku }
-                    for (const col of matrixColumns) o[col] = matrixValueFor(path, col)
-                    o.total = matrixValueFor(path, 'total')
-                    return o
-                  }
-                  const rows = []
-                  for (const { category, subs } of matrixCategoryTree) {
-                    rows.push(line('Category', category, '', '', `${category}${MSEP}${MSEP}`))
-                    for (const { subCategory, skus } of subs) {
-                      rows.push(line('Sub-category', category, subCategory, '', `${category}${MSEP}${subCategory}${MSEP}`))
-                      for (const sk of skus) rows.push(line('SKU', category, subCategory, sk.sku, `${category}${MSEP}${subCategory}${MSEP}${sk.skuKey}`))
-                    }
-                  }
-                  const gt = { level: 'Grand Total', category: '', subCategory: '', sku: '' }
-                  for (const col of matrixColumns) gt[col] = (matrixGrandTotal.perBucket.get(col) || { qty: 0, rev: 0 })[matrixMetric]
-                  gt.total = matrixGrandTotal.total[matrixMetric]
-                  rows.push(gt)
-                  const round = v => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)
-                  exportCsv(
-                    `sales_matrix_${metricLabel.toLowerCase()}_${matrixGranularity}_${dateFilters?.start || 'all'}_${dateFilters?.end || 'all'}.csv`,
-                    [
-                      { label: 'Level', key: 'level' },
-                      { label: 'Category', key: 'category' },
-                      { label: 'Sub-Category', key: 'subCategory' },
-                      { label: 'SKU', key: 'sku' },
-                      ...matrixColumns.map(col => ({ label: col, get: r => round(r[col]) })),
-                      { label: `Total ${metricLabel}`, get: r => round(r.total) },
-                    ],
-                    rows
-                  )
-                }}
+                onClick={exportMatrixCsv}
                 style={{ fontSize: 11, color: IC.t2, background: IC.surface, border: `1px solid ${IC.border2}`, borderRadius: 7, padding: '5px 10px', cursor: 'pointer' }}>
                 ⭳ Export CSV
               </button>

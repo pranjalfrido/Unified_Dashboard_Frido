@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import * as XLSX from "xlsx";
 import { Plus, Trash2, Save, RefreshCw, Search, FileSpreadsheet, Upload, Download, ArrowLeft } from "lucide-react";
 import { supabase } from "./supabase.js";
+import { isDesktopNL } from "./shell/seriesPalette.js";
+import { PageSkeleton } from "./shell/Skeleton.jsx";
 import { C as BASE_C } from "./utils.js";
 import { authFetch } from './authFetch.js';
 import { similarPackaging, bomMasterGaps } from "./packagingBomChecks.js";
@@ -879,6 +881,7 @@ export default function PackagingBomPage({ onBack }) {
     }
   };
 
+  if (loading && isDesktopNL()) return <PageSkeleton label="Loading packaging BOM" />;
   if (loading) return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh', gap: 10, color: C.t3 }}>
       <RefreshCw size={20} style={{ animation: 'spin 1s linear infinite' }} />

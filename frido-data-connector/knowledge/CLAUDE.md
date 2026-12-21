@@ -455,7 +455,7 @@ ORDER BY gross_inc_gst DESC
 - COD cancellations → NOT counted in Returns %, only in Net Revenue deduction
 - Spare-part categories → remapped to "Others"
 - Coupon/DFA SKUs (contain `COUP` or `DFA`) → excluded from ASP/AOV
-- Shopify International → excluded from blended metrics unless "International" channel selected
+- Shopify International → its own channel **International** since 19 Dec 2026 (B1); not part of D2C or Shopify totals; included in Overall
 - Quick-commerce + Offline → excluded from blended AOV
 - Exchange deduction from Net Revenue → **NOT applied** (reverted 2026-08-19)
 
@@ -466,7 +466,7 @@ ORDER BY gross_inc_gst DESC
 - Myntra uses `FulfilmentStatus` for cancellations, not `Order_Status`
 
 ### Channel groups
-- **d2c**: Channel='Shopify', SubChannels: MyFrido, Mobility, Shopify International
+- **d2c**: Channel='Shopify', SubChannels: MyFrido, Mobility (Shopify India only; International is separate since 19 Dec 2026)
 - **marketplace**: Amazon, Flipkart, CRED, Myntra, Firstcry
 - **quick_commerce**: Blinkit, Zepto, Instamart
 - **ebo**: Channel='Retail', SubChannel='Retail Store'

@@ -1,7 +1,8 @@
 // Notification settings page — two modes:
 //   Regular user: device subscribe toggle + per-category prefs + test button
 //   Admin: full panel — stats dashboard, subscriber list, alert preview, manual send, schedule config
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
+import { LoadingLine } from '../shell/Skeleton.jsx'
 import { C } from '../utils.js'
 import { pushSupported, permissionState, fetchPushStatus, subscribePush, unsubscribePush, savePrefs, sendTestNotification, getActiveSub } from './pushClient.js'
 import { isIOS, isStandalone } from '../pwa.js'
@@ -169,7 +170,7 @@ function AdminPanel() {
     background: activeTab === id ? C.acc : 'transparent', color: activeTab === id ? '#fff' : C.t2,
   })
 
-  if (loading) return <div style={{ color: C.t3, fontSize: 14, padding: '20px 0' }}>Loading…</div>
+  if (loading) return <LoadingLine rows={4} label="Loading notification settings"><div style={{ color: C.t3, fontSize: 14, padding: '20px 0' }}>Loading…</div></LoadingLine>
 
   return (
     <div>
@@ -222,7 +223,7 @@ function AdminPanel() {
       {/* ── Subscribers tab ── */}
       {activeTab === 'subscribers' && (
         <div>
-          {!subscribers && <div style={{ color: C.t3, fontSize: 14 }}>Loading…</div>}
+          {!subscribers && <LoadingLine rows={4} label="Loading subscribers"><div style={{ color: C.t3, fontSize: 14 }}>Loading…</div></LoadingLine>}
           {subscribers?.length === 0 && <div style={{ color: C.t3, fontSize: 14 }}>No subscribed users yet.</div>}
           {subscribers?.map(u => (
             <div key={u.userId} style={{ padding: '14px 0', borderBottom: `1px solid ${C.border}` }}>
@@ -277,7 +278,7 @@ function AdminPanel() {
       {/* ── Alert preview tab ── */}
       {activeTab === 'alerts' && (
         <div>
-          {!alertPreview && <div style={{ color: C.t3, fontSize: 14 }}>Loading…</div>}
+          {!alertPreview && <LoadingLine rows={4} label="Loading alert preview"><div style={{ color: C.t3, fontSize: 14 }}>Loading…</div></LoadingLine>}
           {alertPreview && (
             <>
               <div style={{ fontSize: 12, color: C.t3, marginBottom: 12 }}>
@@ -394,7 +395,7 @@ export default function NotificationSettingsPage({ onBack, isAdmin }) {
   if (loading) return (
     <div style={{ padding: '32px 24px' }}>
       <button onClick={onBack} style={{ font: 'inherit', background: 'none', border: 'none', color: C.acc, cursor: 'pointer', fontSize: 14, fontWeight: 600, padding: 0, marginBottom: 24 }}>← Back</button>
-      <div style={{ color: C.t3, fontSize: 14 }}>Loading…</div>
+      <LoadingLine rows={4} label="Loading"><div style={{ color: C.t3, fontSize: 14 }}>Loading…</div></LoadingLine>
     </div>
   )
 

@@ -1,0 +1,16 @@
+{
+  "_note": "Courier contract terms for the allocation page (Suraj, 16 Dec 2026). Phase 1 reads this file; Phase 2 moves it to an editable table. Rates themselves always come from the invoice ledger (latest months), not from here.",
+  "asOf": "2026-12-16",
+  "couriers": {
+    "Bluedart":   { "start": "2022-05-05", "end": null, "minVolume": null, "minChargeableKg": { "Apex": 10, "Surfaceline": 10 }, "capacity": null, "slaGuaranteed": false, "revision": "yearly minimum increase (percentage illegible in scan); Bluedart can revise anytime", "volumeTiers": null },
+    "Delhivery":  { "start": "2025-04-03", "rateFrom": "2026-04-01", "end": null, "minVolume": null, "capacity": null, "revision": "no end date", "volumeTiers": { "account": "NDD only", "basis": "shipments/month", "discountPct": [[15000, 2], [30000, 4]] } },
+    "Ekart":      { "start": "2025-11-10", "end": null, "minVolume": null, "capacity": null, "revision": "no revision clause", "openIssue": "Annexure 2 rates unreadable in text; check the PDF" },
+    "ElasticRun": { "start": "2026-01-27", "end": "2027-01-27", "autoRenew": false, "minVolume": { "basis": "orders per pickup point per day", "SDD": 80, "NDD": 100, "shortfall": "consequence unclear in contract" }, "capacity": { "basis": "share of demand forecast we give them", "maxPct": 120 }, "rtoCostPctOfForward": 80, "revision": "rates not stated as valid for any period" },
+    "Swift":      { "aka": "GoSprint", "start": "2023", "rateFrom": "2026-03-01", "end": null, "minVolume": null, "capacity": null, "revision": "can change fees on 30 days' notice", "fuelSurchargeTiers": { "basis": "shipments/month", "from": [[20000, 20.5], [100000, 0]], "note": "falls from 20.5% to 0% as volume rises from 20k to 100k; intermediate steps per addendum" } },
+    "Safexpress": { "start": "2025-05-07", "end": "2028-04-30", "minFreight": { "surface": 500, "air": 1000 }, "minChargeableKg": { "surface": 20, "air": 10 }, "capacity": null, "revision": "fixed 5% annual increment on freight", "fuelSurchargePct": 10 },
+    "Shadowfax":  { "start": "2025-12-12", "end": null, "minVolume": null, "capacity": null, "slaGuaranteed": false, "revision": "rates were for a Jan–Feb 2026 pilot, to be relooked after it", "openIssue": "confirm current rates after the pilot", "volumeTiers": { "basis": "shipments/month", "discountPct": [[10000, 5], [15000, 10]] } },
+    "SkyAir":     { "aka": "Skye Air", "rateFrom": "2026-03-01", "mainAgreement": "2025-12-03 (not in folder)", "serviceArea": ["Delhi NCR", "Bangalore"], "minVolume": null, "capacity": null, "volumeTiers": { "basis": "shipments/month", "basePriceInr": [[1500, 47], [10000, 37]], "note": "steps down between these points per addendum" } },
+    "Urbanbolt":  { "start": "2026-01", "end": "2027-01", "minVolume": null, "capacity": null, "revision": "annual increase mutually agreed", "fuelSurchargePct": 10 },
+    "Shiprocket": { "aka": "Pickrr", "amendment": "2023-02-24", "mainAgreement": "2022-11 (not in folder)", "aggregator": true, "minVolume": null, "capacity": null, "fuelSurcharge": "only if diesel above ₹99" }
+  }
+}

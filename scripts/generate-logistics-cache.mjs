@@ -11,9 +11,15 @@ const bq = new BigQuery({ keyFilename: 'sa_key.json' })
 const fmtLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
 const argStart = process.argv.find(a => a.startsWith('--start='))?.split('=')[1]
 const argEnd   = process.argv.find(a => a.startsWith('--end='))?.split('=')[1]
-const endD = argEnd ? new Date(argEnd) : new Date(); if (!argEnd) endD.setDate(endD.getDate() - 1)
+// --matured (desktop revamp, NOT run yet; ships with the release PR): the window the Overview shows, the same as
+// src/utils.js getMaturityAdjustedRange fallback = today-45d .. today-15d, plus the equal window before it.
+// Writes public/logistics-data-matured.json only (current + previous, all couriers/payments/directions) and exits.
+const MATURED = process.argv.includes('--matured')
+const matEnd = new Date(); matEnd.setDate(matEnd.getDate() - 15)
+const matStart = new Date(); matStart.setDate(matStart.getDate() - 45)
+const endD = argEnd ? new Date(argEnd) : MATURED ? matEnd : new Date(); if (!argEnd && !MATURED) endD.setDate(endD.getDate() - 1)
 const end = argEnd || fmtLocal(endD)
-const startD = argStart ? new Date(argStart) : new Date(endD.getFullYear(), endD.getMonth(), 1)
+const startD = argStart ? new Date(argStart) : MATURED ? matStart : new Date(endD.getFullYear(), endD.getMonth(), 1)
 const start = argStart || fmtLocal(startD)
 const days = Math.round((endD - startD) / 86400000) + 1
 
@@ -874,6 +880,17 @@ SELECT
 }
 
 console.log(`Running logistics BQ query for ${start} → ${end} (+ prev period ${prevStartStr} → ${prevEndStr})`)
+
+if (MATURED) {
+  const [[cur], [prev]] = await Promise.all([
+    bq.query({ query: buildQuery(start, end), maximumBytesBilled: '10000000000' }),
+    bq.query({ query: buildQuery(prevStartStr, prevEndStr), maximumBytesBilled: '10000000000' }),
+  ])
+  const mp = { asOf: new Date().toISOString(), dateRange: { start, end, days }, prevDateRange: { start: prevStartStr, end: prevEndStr }, current: cur.length ? parseRow(cur[0]) : {}, previous: prev.length ? parseRow(prev[0]) : null }
+  writeFileSync('public/logistics-data-matured.json', JSON.stringify(mp))
+  console.log(`Written public/logistics-data-matured.json (${start} → ${end}, prev ${prevStartStr} → ${prevEndStr})`)
+  process.exit(0)
+}
 
 const [
   [rows], [prevRows],

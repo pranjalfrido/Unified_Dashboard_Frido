@@ -22,7 +22,9 @@ const result = (all, label, rulesLines) => {
 // ── Customer Intelligence ──
 // M1 retention of the latest complete cohort (its M1 month has ended before the end date's month) vs the
 // size-weighted M1 of the 12 cohorts before it. Customers basis, as the Retention tab's default.
-export function latestCohortM1(cohort, end, minSize = CUSTOMER_RULES.m1MinCohort) {
+// endRule = false (phone + NavAI, unchanged): the M1 month must be before the end date's month.
+// endRule = true (desktop revamp): the M1 month has ended on or before the end date (range ending 30 Nov -> the Oct cohort is complete).
+export function latestCohortM1(cohort, end, minSize = CUSTOMER_RULES.m1MinCohort, endRule = false) {
   const by = {}
   for (const r of cohort || []) {
     const cm = r.cohortMonth || r.cohort_month
@@ -32,7 +34,8 @@ export function latestCohortM1(cohort, end, minSize = CUSTOMER_RULES.m1MinCohort
   }
   const endMonth = (end || '').slice(0, 7)
   const addMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7) }
-  const complete = Object.keys(by).sort().filter(cm => by[cm][1] && by[cm][0]?.customers > 0 && addMonth(cm, 1) < endMonth)
+  const m1Done = cm => (endRule ? cohortM1Ended(cm, end) : addMonth(cm, 1) < endMonth)
+  const complete = Object.keys(by).sort().filter(cm => by[cm][1] && by[cm][0]?.customers > 0 && m1Done(cm))
   const rate = cm => by[cm][1].customers / by[cm][0].customers * 100
   const eligible = complete.filter(cm => by[cm][0].customers >= minSize)
   const latest = eligible.at(-1)
@@ -44,7 +47,15 @@ export function latestCohortM1(cohort, end, minSize = CUSTOMER_RULES.m1MinCohort
   return { cohort: latest, size: by[latest][0].customers, m1: rate(latest), avg: den ? num / den * 100 : null, n: before.length }
 }
 
-export function computeCustomerRules(custData, end) {
+// True when the cohort's month-1 calendar month has ended on or before the end date (YYYY-MM-DD).
+export function cohortM1Ended(cohortMonth, end) {
+  if (!end || !cohortMonth) return true
+  const [y, m] = cohortMonth.split('-').map(Number)
+  const lastDay = new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10) // day 0 of the month after M1 = last day of M1
+  return lastDay <= end.slice(0, 10)
+}
+
+export function computeCustomerRules(custData, end, opts = {}) {
   if (!custData) return null
   const R = CUSTOMER_RULES
   const k = custData.kpis || {}, p = custData.prevKpis || {}
@@ -67,7 +78,7 @@ export function computeCustomerRules(custData, end) {
     info: 'LTV here is revenue per customer over the last 12 months (not margin), so 3x on revenue is a soft bar.',
   })
 
-  const m1 = latestCohortM1(custData.cohort, end)
+  const m1 = latestCohortM1(custData.cohort, end, undefined, !!opts.m1EndRule)
   const m1Gap = m1 && m1.avg != null ? m1.m1 - m1.avg : null
   rules.push({
     id: 'm1', name: 'M1 retention slipping', target: 'cohort', red: false, count: m1Gap != null && m1Gap < -R.m1DropPts ? 1 : 0,

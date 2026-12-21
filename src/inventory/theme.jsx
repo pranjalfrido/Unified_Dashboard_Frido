@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { cssVar } from '../theme.js'
+import { useInlineFlyout } from '../shell/filterKit.js'
 
 export const IC = {
   // Chrome colours read live from the CSS custom properties in index.css, so the
@@ -336,8 +337,9 @@ export function SearchableMultiSelect({ label, options, selected, onChange, getK
   const apply = () => { onChange(draft); closeMenu() }
   const clear = () => { setDraft([]); onChange([]) }
 
-  const panel = open && pos && createPortal(
-    <div data-smsel-panel ref={ref} style={{
+  const inl = useInlineFlyout()   // inside the Filters drawer the list expands in place instead of floating
+  const panelEl = open && pos && (
+    <div data-smsel-panel className="fd-fly" ref={ref} style={{
       position: 'fixed', left: pos.left, top: pos.top, bottom: pos.bottom, zIndex: 400, width: panelWidth,
       background: IC.surfaceHi, border: `1px solid ${IC.border2}`, borderRadius: 10, boxShadow: '0 8px 20px rgba(0,0,0,0.12)',
       display: 'flex', flexDirection: 'column', maxHeight: pos.maxHeight,
@@ -346,6 +348,7 @@ export function SearchableMultiSelect({ label, options, selected, onChange, getK
         <input autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder={`Search ${label.toLowerCase()}…`}
           style={{ width: '100%', background: IC.page, border: `1px solid ${IC.border2}`, borderRadius: 6, padding: '5px 8px', color: IC.t1, fontSize: 11.5, boxSizing: 'border-box' }} />
       </div>
+      {inl && <div className="fd-cnt">{draft.length} selected</div>}
       {filtered.length > 0 && (
         <div onClick={toggleSelectAll}
           style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '7px 12px', cursor: 'pointer', fontSize: 11.5, fontWeight: 600, color: IC.t2, borderBottom: `1px solid ${IC.border}` }}
@@ -382,14 +385,14 @@ export function SearchableMultiSelect({ label, options, selected, onChange, getK
           style={{ fontSize: 11, color: IC.t3, background: 'none', border: `1px solid ${IC.border2}`, borderRadius: 6, padding: '5px 10px', cursor: 'pointer' }}>
           Clear
         </button>
-        <button onClick={apply}
+        <button data-fd-apply onClick={apply}
           style={{ fontSize: 11, fontWeight: 700, color: IC.t1, background: IC.accDim, border: `1px solid ${IC.accBorder}`, borderRadius: 6, padding: '5px 12px', cursor: 'pointer' }}>
           Apply{draft.length > 0 ? ` (${draft.length})` : ''}
         </button>
       </div>
-    </div>,
-    document.body
+    </div>
   )
+  const panel = inl ? panelEl : panelEl && createPortal(panelEl, document.body)
 
   // Selecting every available option is functionally identical to selecting none (no
   // filtering actually happens either way) — so it should look like the default,
@@ -399,7 +402,7 @@ export function SearchableMultiSelect({ label, options, selected, onChange, getK
   const isFiltered = selected.length > 0 && !isAllSelected
 
   return (
-    <div style={{ position: 'relative', width, flexShrink: 0 }}>
+    <div style={{ position: 'relative', width: inl ? '100%' : width, flexShrink: 0 }}>
       <button ref={btnRef} onClick={() => open ? closeMenu() : openMenu()}
         onMouseEnter={e => e.currentTarget.style.background = IC.hoverBg}
         onMouseLeave={e => e.currentTarget.style.background = IC.surface}

@@ -1,4 +1,4 @@
-import { netRevenueOf, getCogsForRange } from './pnlUtils.js'
+import { netRevenueOf, getCogsForRange, cogsTierSplit } from './pnlUtils.js'
 
 // Financial View rows — one per Category × Product (SubCategory), moved unchanged out of
 // PnLFinancialTable.jsx (feature/responsive-pnl) so the table, the margin watchlist / matrix /
@@ -26,7 +26,7 @@ export function buildFinancialRows({ subCatData, skuData, adSpendMap = {}, sndBy
   // how much of this row's Net Revenue is backed by an SnD entry (SnD has no fallback estimate).
   const costsForSkus = (cat, sc) => {
     const skus = skuData?.[cat]?.[sc] || {}
-    let cogs = 0, netCovered = 0, anyCosted = false
+    let cogs = 0, netCovered = 0, anyCosted = false, estCogs = 0
     let snd = 0, sndNetCovered = 0, anySnd = false
     // For Mobility subcategories: distribute the manager-defined whitelist net revenue
     // proportionally across SKUs by each SKU's standard-formula net share, so per-SKU COGS%/GM%/
@@ -48,6 +48,8 @@ export function buildFinancialRows({ subCatData, skuData, adSpendMap = {}, sndBy
       const { perUnitBlended: perUnitCogs } = getCogsForRange({ sku, units: r.units, startDate, endDate, cogsMonthlyMap, asp })
       if (perUnitCogs > 0 || r.netUnits > 0) {
         cogs += perUnitCogs * r.netUnits
+        // share of this SKU's COGS ₹ that is the ASP guess (read-only; feeds the "~" marker, changes no figure)
+        if (cogsMonthlyMap !== undefined) { const t = cogsTierSplit({ sku, units: r.units, startDate, endDate, cogsMonthlyMap, asp }); if (t.total > 0 && t.est > 0) estCogs += perUnitCogs * r.netUnits * (t.est / t.total) }
         netCovered += r.net
         anyCosted = true
       }
@@ -57,7 +59,7 @@ export function buildFinancialRows({ subCatData, skuData, adSpendMap = {}, sndBy
         anySnd = true
       }
     })
-    return { cogs, netCovered, anyCosted, snd, sndNetCovered, anySnd }
+    return { cogs, netCovered, anyCosted, snd, sndNetCovered, anySnd, estCogs }
   }
 
   const allRows = []
@@ -65,7 +67,7 @@ export function buildFinancialRows({ subCatData, skuData, adSpendMap = {}, sndBy
     Object.entries(scMap).forEach(([sc, d]) => {
       const r = mapRow(d, sc, cat)
       const spend = adSpendMap != null ? (adSpendMap[sc] || 0) : null
-      const { cogs, netCovered, anyCosted, snd, sndNetCovered, anySnd } = (cogsMonthlyMap || sndBySku) ? costsForSkus(cat, sc) : { cogs: 0, netCovered: 0, anyCosted: false, snd: 0, sndNetCovered: 0, anySnd: false }
+      const { cogs, netCovered, anyCosted, snd, sndNetCovered, anySnd, estCogs } = (cogsMonthlyMap || sndBySku) ? costsForSkus(cat, sc) : { cogs: 0, netCovered: 0, anyCosted: false, snd: 0, sndNetCovered: 0, anySnd: false, estCogs: 0 }
       const gm = anyCosted ? netCovered - cogs : null
       // CM1 = GM − SnD, only meaningful where BOTH costs are known for the same covered revenue —
       // a row costed for GM but not SnD (or vice versa) can't produce an honest CM1.
@@ -82,7 +84,7 @@ export function buildFinancialRows({ subCatData, skuData, adSpendMap = {}, sndBy
       // meaningfully covered" instead, same treatment a true-zero-revenue row already gets.
       const belowFloor = r.net <= MIN_REV_FOR_RATIOS
       allRows.push({
-        cat, sc, ...r, spend, cogs, netCovered, anyCosted, gm, snd, sndNetCovered, anySnd, cm1, cm1Covered, cm2, cm2Covered,
+        cat, sc, ...r, spend, cogs, estCogs, cogsEstimated: cogs > 0 && estCogs / cogs > 0.5, netCovered, anyCosted, gm, snd, sndNetCovered, anySnd, cm1, cm1Covered, cm2, cm2Covered,
         returnPct: pctOf(r.totalReturnRev, r.gross),
         spendPct: belowFloor ? 0 : (r.net > 0 ? (spend / r.net * 100) : 0),
         roas: belowFloor ? null : (spend > 0 ? r.excRev / spend : null),

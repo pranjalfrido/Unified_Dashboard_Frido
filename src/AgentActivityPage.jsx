@@ -3,6 +3,7 @@ import { C } from './utils.js'
 import { useIsMobile } from './responsive/useBreakpoint.js'
 import SegmentToggle from './responsive/SegmentToggle.jsx'
 import { authFetch } from './authFetch.js'
+import AgentActivityV2 from './customer/agent/AgentActivityV2.jsx'
 
 const API = import.meta.env.VITE_API_URL || ''
 
@@ -287,7 +288,8 @@ function Legend({ mobile = false }) {
 // ── Main page ─────────────────────────────────────────────────────────────────
 const CHANNELS = ['Voice', 'Chat', 'ORM', 'Email']
 
-export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadingChange }) {
+// v2 = the new desktop layout (App passes newShell): same fetch and numbers, laid out by customer/agent/AgentActivityV2.jsx. onStatus feeds its header.
+export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadingChange, v2 = false, onStatus }) {
   const [data, setData]       = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError]     = useState(null)
@@ -318,13 +320,17 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
     return () => ctl.abort()
   }, [dateRange?.start, dateRange?.end])
 
-  useEffect(() => load(), [load, refreshTick])
+  const [retryTick, setRetryTick] = useState(0) // new layout: "Try again" on the failed card
+  useEffect(() => load(), [load, refreshTick, retryTick])
+  useEffect(() => { if (onStatus) onStatus({ loading }) }, [onStatus, loading])
 
   const [search, setSearch] = useState('')
 
   const counts  = data ? { Voice: data.voice?.length || 0, Chat: data.chat?.length || 0, ORM: data.orm?.length || 0, Email: data.email?.length || 0 } : {}
   const allRows = data ? (data[activeTab.toLowerCase()] || []) : []
   const rows    = search.trim() ? allRows.filter(r => r.name.toLowerCase().includes(search.trim().toLowerCase())) : allRows
+
+  if (v2) return <AgentActivityV2 end={dateRange?.end} data={data} loading={loading} error={error} retry={() => setRetryTick(t => t + 1)} channels={CHANNELS} activeTab={activeTab} setActiveTab={setActiveTab} search={search} setSearch={setSearch} />
 
   // ── Mobile layout ──────────────────────────────────────────────────────────
   if (isMobile) {

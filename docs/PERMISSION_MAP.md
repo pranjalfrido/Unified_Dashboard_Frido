@@ -70,6 +70,7 @@ There is no separate "manage" key in the permission tree for Cost Analytics, and
 | `^/pnl-data(-lastmonth)?\.json$` | `pnl-channel` | Full P&L payload (COGS, margins, costs): P&L only. Others read sales-data*.json |
 | `^/sales-data(-lastmonth)?\.json$` | `overview`, `sales*`, `ads*`, `pnl-channel` | Sales cut of the same query (no P&L detail): Overview, Sales, Ads read it before calling /api/bq |
 | `/ads-data.json` | `overview`, `ads*` | Ads cache |
+| `/ads-be-data.json` | `pnl-channel` | Ads breakeven results taken from the P&L snapshot (CM1-based): same people as pnl-data*.json |
 | `/alerts-data.json` | `admin` | Raw alerts input, read by /api/alerts (server) only |
 | `/alerts-phase2.json` | `admin` | Raw alerts input, read by /api/alerts (server) only |
 | `/weekly-review.json` | `admin` | Weekly review data file (built weekly-review.yml); no page reads it yet |
@@ -85,6 +86,7 @@ There is no separate "manage" key in the permission tree for Cost Analytics, and
 | `/return-analysis-data.json` | `overview`, `sales*` | Pre-built /api/return-analysis answers (this month, last month): same keys as the route |
 | `/inward-data.json` | `inventory*` | Inventory > Inward |
 | `/logistics-cost-data.json` | `logistics:cost*` | Cost Analytics cache |
+| `^/alloc/.+\.json$` | `logistics:cost*` | Courier allocation page data (nightly job, public/alloc/*.json incl. accounts/): same people as Cost Analytics and /api/courier-allocation |
 | `/logistics-data.json` | `overview`, `logistics` | Logistics cache (Overview tile + Performance) |
 | `^/logistics-data-[a-z-]+\.json$` | `logistics` | Logistics > Performance forward / reverse / COD / prepaid cuts |
 | `/sales-alloc-data.json` | `overview`, `inventory*` | Overview tile, Inventory > Sales & Allocation |

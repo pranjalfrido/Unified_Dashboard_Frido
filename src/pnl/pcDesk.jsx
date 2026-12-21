@@ -1,5 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dropdown } from '../components.jsx'
+import { isDesktopNL, BAR_MAX } from '../shell/seriesPalette.js'
+import { Seg as SharedSeg } from '../shell/Seg.jsx'
+import { FilterPills } from '../shell/FilterPills.jsx'
 import { SearchableMultiSelect } from '../inventory/theme.jsx'
 import InfoPopover from '../responsive/InfoPopover.jsx'
 import Skeleton from '../responsive/Skeleton.jsx'
@@ -105,17 +108,14 @@ export function FilteredStrip({ p }) {
 }
 
 // ── Page frame: second bar, scrolling body, the SKU and gap drawers ───────────
-export function DeskFrame({ tab, onSub, counts, p, onExport, children, extraDrawer }) {
+// The SKU drawer and the Data health list drawer (both layouts).
+export function PcDrawers({ tab, p, extraDrawer }) {
   const { d, drawer, setDrawer, skus } = p || {}
   const close = useCallback(() => setDrawer?.(null), [setDrawer])
   const gap = drawer?.type === 'gap' ? drawer.card : null
   const def = gap && GAP_COLS[gap.key]
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0, background: TK.bg, color: TK.ink, fontFamily: TK.text, fontSize: 13 }}>
-      <SecondBar tab={tab} onSub={onSub} counts={counts} p={p} onExport={onExport} />
-      <div className="page-scroll pc-scroll" style={{ padding: 0, background: TK.bg }}>
-        <div style={{ padding: '20px 24px 40px', display: 'flex', flexDirection: 'column', gap: 16, width: '100%', boxSizing: 'border-box', minWidth: 0 }}><FilteredStrip p={p} />{children}</div>
-      </div>
+    <>
       {p && <>
         <Drawer open={drawer?.type === 'sku'} onClose={close} title={drawer?.row ? drawer.row.k : ''} sub={drawer?.row ? whereOf(skus[drawer.row.k]) || '—' : ''}>
           {drawer?.type === 'sku' && <SkuDetail source={tab} sku={drawer.row.k} month={drawer.row.m} row={p.freshRow ? p.freshRow(drawer.row) : drawer.row} skuInfo={skus[drawer.row.k]} rv={p.rv?.can ? p.rv : null} months={d?.range || []} />}
@@ -126,6 +126,17 @@ export function DeskFrame({ tab, onSub, counts, p, onExport, children, extraDraw
         </Drawer>
       </>}
       {extraDrawer}
+    </>
+  )
+}
+export function DeskFrame({ tab, onSub, counts, p, onExport, children, extraDrawer }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0, background: TK.bg, color: TK.ink, fontFamily: TK.text, fontSize: 13 }}>
+      <SecondBar tab={tab} onSub={onSub} counts={counts} p={p} onExport={onExport} />
+      <div className="page-scroll pc-scroll" style={{ padding: 0, background: TK.bg }}>
+        <div style={{ padding: '20px 24px 40px', display: 'flex', flexDirection: 'column', gap: 16, width: '100%', boxSizing: 'border-box', minWidth: 0 }}><FilteredStrip p={p} />{children}</div>
+      </div>
+      <PcDrawers tab={tab} p={p} extraDrawer={extraDrawer} />
     </div>
   )
 }
@@ -196,6 +207,8 @@ export function DRow({ cols = 'repeat(2, minmax(0, 1fr))', children, className }
   return <div className={className} style={{ display: 'grid', gridTemplateColumns: cols, gap: 16, alignItems: 'stretch', minWidth: 0 }}>{children}</div>
 }
 export function Seg({ value, onChange, options }) {
+  // One toggle on the new desktop layout (A4); the legacy look stays for tablet / old layout.
+  if (isDesktopNL()) return <SharedSeg value={value} onChange={onChange} options={options} as="div" />
   return (
     <div role="group" style={{ display: 'flex', background: TK.bg, borderRadius: 8, padding: 3 }}>
       {options.map(([id, l]) => <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}
@@ -260,7 +273,7 @@ export function StackBars({ rows, minHeight = 210, totalFmt = v => `₹${(v / 1e
           return (
             <div key={r.key} title={r.parts.filter(x => x[1] > 0).map(x => `${x[0]}: ${pct ? pctTxt(x[1]) : total(x[1])}`).join('\n')} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 4, minWidth: 0 }}>
               <span style={{ ...NUM, fontSize: 11.5, fontWeight: 600, color: TK.ink2, whiteSpace: 'nowrap' }}>{r.totalText ?? (sum ? totalFmt(sum) : '')}</span>
-              <div style={{ width: '100%', maxWidth: 64, height: `calc((100% - 22px) * ${(sum / max).toFixed(4)})`, display: 'flex', flexDirection: 'column-reverse', borderRadius: '4px 4px 0 0', overflow: 'hidden' }}>
+              <div style={{ width: '100%', maxWidth: isDesktopNL() ? BAR_MAX : 64, height: `calc((100% - 22px) * ${(sum / max).toFixed(4)})`, display: 'flex', flexDirection: 'column-reverse', borderRadius: '4px 4px 0 0', overflow: 'hidden' }}>
                 {r.parts.map(x => (x[1] > 0 ? <div key={x[0]} style={{ flex: `${x[1]} 0 0`, minHeight: 1, background: x[2] }} /> : null))}
               </div>
             </div>
@@ -346,22 +359,22 @@ function colsFor(source, partial, prevLabel, wide, srcRange) {
   return [
     { k: 'product', label: 'SKU', w: wide ? 'minmax(200px, 2.6fr)' : 'minmax(168px, 2.6fr)', def: true, sv: r => r.k.toLowerCase(), gv: () => 0 },
     ...(isAll ? [{ k: 'src', label: 'Source', w: '84px', def: true, sv: r => sourceRank(sourceOf(r, srcRange)), cell: r => <SrcTag x={sourceOf(r, srcRange)} />, gv: (st, n) => sourceRank(groupSourceOf(n.items, srcRange)), gcell: g => <SrcTag x={groupSourceOf(g.items, srcRange)} /> }] : []),
-    { k: 'qty', label: 'Qty bought', w: '88px', right: true, def: true, sv: r => r.qty || 0, cell: r => (r.qty ? fmtQty(r.qty) : '—'), gv: st => st.qty, gcell: g => (g.stats.qty ? fmtQty(g.stats.qty) : '—') },
-    { k: 'value', label: 'Value bought', w: '100px', right: true, def: true, sv: r => valueBought(r), cell: r => { const v = valueBought(r); return v > 0 ? <span title="Bought this month: domestic at purchase value ex-GST, import at landed value">{total(v)}</span> : '—' }, gv: st => st.value, gcell: g => (g.stats.value > 0 ? total(g.stats.value) : '—') },
-    { k: 'split', label: 'Cost split', w: 'minmax(78px, 0.7fr)', def: wide, sv: r => r.cogs, cell: r => <SplitBar parts={rowSplit(r)} />, gv: st => st.avgCogs ?? -Infinity, gcell: g => <SplitBar parts={g.stats.split} /> },
+    { k: 'qty', label: 'Qty bought', w: '88px', right: true, def: true, sv: r => r.qty || 0, cell: r => (r.qty ? fmtQty(r.qty) : '—'), gv: st => st.qty, gcell: g => <span title="Sum of the group's SKUs">{fmtQty(g.stats.qty)}</span> },
+    { k: 'value', label: 'Value bought', w: '100px', right: true, def: true, sv: r => valueBought(r), cell: r => { const v = valueBought(r); return v > 0 ? <span title="Bought this month: domestic at purchase value ex-GST, import at landed value">{total(v)}</span> : '—' }, gv: st => st.value, gcell: g => <span title="Sum of the group's SKUs">{total(g.stats.value)}</span> },
+    { k: 'split', label: 'Cost split', w: 'minmax(78px, 0.7fr)', def: wide, sv: r => r.cogs, cell: r => <SplitBar parts={rowSplit(r)} />, gv: st => st.all.avgCogs ?? -Infinity, gcell: g => <SplitBar parts={g.stats.split} /> },
     ...(isImp ? [{ k: 'landed', label: 'Landed / unit', w: '96px', right: true, def: true, sv: r => r.landed ?? -Infinity, cell: r => unit(r.landed), gv: () => 0, gcell: () => null }] : []),
-    { k: 'cogs', label: 'COGS / unit', w: '88px', right: true, def: true, sv: r => r.cogs, cell: r => <span style={{ fontWeight: 700 }}>{unit(r.cogs)}</span>, gv: st => st.avgCogs ?? -Infinity, gcell: g => <span style={{ fontWeight: 700 }} title="Average, weighted by units sold">{unit(g.stats.avgCogs)}</span> },
+    { k: 'cogs', label: 'COGS / unit', w: '88px', right: true, def: true, sv: r => r.cogs, cell: r => <span style={{ fontWeight: 700 }}>{unit(r.cogs)}</span>, gv: st => st.all.avgCogs ?? -Infinity, gcell: g => <span style={{ fontWeight: 700 }} title="Average, weighted by units sold">{unit(g.stats.all.avgCogs)}</span> },
     { k: 'asp', label: 'ASP', w: '80px', right: true, def: true, sv: (r, s) => aspInfo(s)?.asp ?? -Infinity,
       cell: (r, s) => { const a = aspInfo(s); return a ? <span title={`Selling price ex-GST, last ${a.days} days (${Math.round(a.units).toLocaleString('en-IN')} units)`}>{unit(a.asp)}{a.days === 60 && <span style={{ marginLeft: 4, fontSize: 10.5, fontWeight: 600, color: TK.muted, background: TK.chip, borderRadius: 4, padding: '0 4px' }}>60d</span>}</span> : dash },
       gv: st => st.avgAsp ?? -Infinity, gcell: g => (g.stats.avgAsp == null ? dash : <span title="Average, weighted by units sold">{unit(g.stats.avgAsp)}</span>) },
-    { k: 'dPct', label: `vs ${prevLabel}`, w: '64px', right: true, def: true, sv: r => dPct(r) ?? -Infinity, cell: r => (partial ? dash : signed(dPct(r))), gv: st => st.dPct ?? -Infinity, gcell: g => (partial ? dash : signed(g.stats.dPct)) },
+    { k: 'dPct', label: `vs ${prevLabel}`, w: '64px', right: true, def: true, sv: r => dPct(r) ?? -Infinity, cell: r => (partial ? dash : signed(dPct(r))), gv: st => st.all.dPct ?? -Infinity, gcell: g => (partial ? dash : signed(g.stats.all.dPct)) },
     { k: 'pct', label: 'COGS % price', w: '96px', right: true, def: true, sv: (r, s) => pctOf(r, s) ?? -Infinity, cell: (r, s) => pctCell(pctOf(r, s)), gv: st => st.cogsPct ?? -Infinity, gcell: g => pctCell(g.stats.cogsPct) },
-    { k: 'cur', label: 'P&L COGS', w: '84px', right: true, def: wide, sv: r => r.cur ?? -Infinity, cell: r => <span style={{ color: TK.ink2 }}>{unit(r.cur)}</span>, gv: st => st.avgCur ?? -Infinity, gcell: g => <span style={{ color: TK.ink2 }} title="Average, weighted by units sold">{unit(g.stats.avgCur)}</span> },
-    { k: 'units', label: 'Units sold', w: '88px', right: true, def: true, sv: (r, s) => units60(s), cell: (r, s) => (units60(s) ? <span title="Units sold in the last 60 days">{fmtQty(units60(s))}</span> : '—'), gv: st => st.units60, gcell: g => (g.stats.units60 ? fmtQty(g.stats.units60) : '—') },
-    { k: 'sales', label: 'Sales 60d', w: '84px', right: true, def: true, sv: (r, s) => s?.rev60 || 0, cell: (r, s) => <span style={{ fontWeight: 600 }}>{s?.rev60 ? total(s.rev60) : '—'}</span>, gv: st => st.rev60, gcell: g => <span style={{ fontWeight: 600 }}>{g.stats.rev60 ? total(g.stats.rev60) : '—'}</span> },
-    { k: 'gp', label: 'Gross profit', w: '96px', right: true, def: true, sv: (r, s) => grossProfit60(r, s) ?? -Infinity, cell: (r, s) => { const v = grossProfit60(r, s); return v == null ? '—' : <span title="Last 60 days: sales − COGS / unit × units sold" style={{ color: v < 0 ? TK.red : TK.ink, fontWeight: 600 }}>{v < 0 ? '−' : ''}{total(Math.abs(v))}</span> }, gv: st => st.gp60 ?? -Infinity, gcell: g => { const v = g.stats.gp60; return v == null ? '—' : <span style={{ color: v < 0 ? TK.red : TK.ink, fontWeight: 600 }}>{v < 0 ? '−' : ''}{total(Math.abs(v))}</span> } },
+    { k: 'cur', label: 'P&L COGS', w: '84px', right: true, def: wide, sv: r => r.cur ?? -Infinity, cell: r => <span style={{ color: TK.ink2 }}>{unit(r.cur)}</span>, gv: st => st.all.avgCur ?? -Infinity, gcell: g => <span style={{ color: TK.ink2 }} title="Average, weighted by units sold (by qty bought when nothing sold)">{unit(g.stats.all.avgCur)}</span> },
+    { k: 'units', label: 'Units sold', w: '88px', right: true, def: true, sv: (r, s) => units60(s), cell: (r, s) => (units60(s) ? <span title="Units sold in the last 60 days">{fmtQty(units60(s))}</span> : '—'), gv: st => st.units60, gcell: g => <span title="Sum of the group's SKUs, last 60 days">{fmtQty(g.stats.units60)}</span> },
+    { k: 'sales', label: 'Sales 60d', w: '84px', right: true, def: true, sv: (r, s) => s?.rev60 || 0, cell: (r, s) => <span style={{ fontWeight: 600 }}>{s?.rev60 ? total(s.rev60) : '—'}</span>, gv: st => st.rev60, gcell: g => <span style={{ fontWeight: 600 }}>{total(g.stats.rev60)}</span> },
+    { k: 'gp', label: 'Gross profit', w: '96px', right: true, def: true, sv: (r, s) => grossProfit60(r, s) ?? -Infinity, cell: (r, s) => { const v = grossProfit60(r, s); return v == null ? '—' : <span title="Last 60 days: sales − COGS / unit × units sold" style={{ color: v < 0 ? TK.red : TK.ink, fontWeight: 600 }}>{v < 0 ? '−' : ''}{total(Math.abs(v))}</span> }, gv: st => st.all.gp60, gcell: g => { const v = g.stats.all.gp60; return v == null ? '—' : <span style={{ color: v < 0 ? TK.red : TK.ink, fontWeight: 600 }}>{v < 0 ? '−' : ''}{total(Math.abs(v))}</span> } },
     // Columns chooser (hidden by default)
-    { k: 'gap', label: 'Gap vs P&L', w: '84px', right: true, def: wide, sv: r => vPct(r) ?? -Infinity, cell: r => signed(vPct(r), false), gv: st => st.gap ?? -Infinity, gcell: g => signed(g.stats.gap, false) },
+    { k: 'gap', label: 'Gap vs P&L', w: '84px', right: true, def: wide, sv: r => vPct(r) ?? -Infinity, cell: r => signed(vPct(r), false), gv: st => st.all.gap ?? -Infinity, gcell: g => signed(g.stats.all.gap, false) },
     { k: 'rate', label: isImp ? 'Goods rate' : 'Product rate', w: '100px', right: true, sv: r => r.rate ?? -Infinity, cell: r => unit(r.rate) },
     ...(isImp ? [{ k: 'duty', label: 'Duty / unit', w: '90px', right: true, sv: r => r.duty || 0, cell: r => unit(r.duty) }, { k: 'fc', label: 'Freight + CHA', w: '100px', right: true, sv: r => (r.frt || 0) + (r.cha || 0), cell: r => unit((r.frt || 0) + (r.cha || 0)) }] : []),
     ...(isAll ? [{ k: 'extras', label: 'Landed extras', w: '100px', right: true, sv: r => extras(r), cell: r => unit(extras(r)) }, { k: 'dq', label: 'Domestic qty', w: '96px', right: true, sv: r => r.dq || 0, cell: r => fmtQty(r.dq || 0) }, { k: 'iq', label: 'Import qty', w: '90px', right: true, sv: r => r.iq || 0, cell: r => fmtQty(r.iq || 0) }] : []),
@@ -386,7 +399,7 @@ function exportRowsOf(tree, skus, isAll, srcRange) {
       if (n.type === 'sku') { skuRow(n.r, depth); continue }
       const st = n.stats
       out.push({ Level: n.level === 'cat' ? 'Category' : 'Sub-category', Depth: depth, Category: n.cat || '', 'Sub-category': n.level === 'sub' ? n.name : '', SKU: '', ...(isAll ? { Source: srcTxt(groupSourceOf(n.items, srcRange)) } : {}), 'Qty bought': st.qty, 'Value bought ₹': st.value,
-        'COGS / unit': st.avgCogs, 'ASP ex-GST': st.avgAsp, 'ASP window (days)': null, 'COGS % of price': st.cogsPct, 'Δ% vs prev month': st.dPct, 'P&L COGS today': st.avgCur, 'Gap vs P&L': st.gap, 'Units sold 60d': st.units60, 'Sales 60d ₹': st.rev60, 'Gross profit 60d ₹': st.gp60,
+        'COGS / unit': st.all.avgCogs, 'ASP ex-GST': st.avgAsp, 'ASP window (days)': null, 'COGS % of price': st.cogsPct, 'Δ% vs prev month': st.all.dPct, 'P&L COGS today': st.all.avgCur, 'Gap vs P&L': st.all.gap, 'Units sold 60d': st.units60, 'Sales 60d ₹': st.rev60, 'Gross profit 60d ₹': st.all.gp60,
         'SKUs': st.n, 'SKUs with COGS > 50%': st.over50 })
       walk(n.children, depth + 1)
     }
@@ -425,13 +438,30 @@ const GroupRowView = memo(function GroupRowView({ n, depth, visible, grid, isOpe
     </div>
   )
 })
-export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions, setMonth, monthLoading, partial, chip, setChip, onRow, pickedKey, exportRef, exportName, onExportAll, exporting }) {
+export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions, setMonth, monthLoading, partial, chip, setChip, onRow, pickedKey, exportRef, exportName, onExportAll, exporting, hideMonth = false }) {
   const prevLabel = month ? mon3(prevMonth(month)) : 'prev'
   const wide = useBreakpoint().width >= 1680
   const cols = useMemo(() => colsFor(source, partial, prevLabel, wide, srcRange), [source, partial, prevLabel, wide, srcRange])
   const storeKey = `pc.cols5.${source}`
   const [shown, setShown] = useState(() => { try { const v = JSON.parse(localStorage.getItem(storeKey) || 'null'); if (Array.isArray(v)) return v } catch { /* */ } return null })
-  const visible = useMemo(() => cols.filter(c => c.k === 'product' || (shown ? shown.includes(c.k) : c.def)), [cols, shown])
+  const boxRef = useRef(null)
+  const [boxW, setBoxW] = useState(0)
+  useEffect(() => {
+    const el = boxRef.current
+    if (!hideMonth || !el || typeof ResizeObserver === 'undefined') return undefined
+    const ro = new ResizeObserver(() => setBoxW(Math.round(el.clientWidth)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [hideMonth])
+  // New layout: with default columns, the lowest-priority ones step aside until the table fits (no sideways scroll).
+  const visible = useMemo(() => {
+    let v = cols.filter(c => c.k === 'product' || (shown ? shown.includes(c.k) : c.def))
+    if (hideMonth && !shown && boxW > 0) {
+      const need = list => list.reduce((a, c) => a + (parseInt(c.w.replace(/^minmax\(/, ''), 10) || 0), 0) + 12 * (list.length - 1) + 28
+      for (const k of ['split', 'cur', 'gap', 'qty', 'value', 'units', 'src', 'landed', 'asp', 'dPct']) { if (need(v) <= boxW) break; v = v.filter(c => c.k !== k) }
+    }
+    return v
+  }, [cols, shown, hideMonth, boxW])
   const [view, setView] = useState('sub')
   const [open, setOpen] = useState(() => new Set())
   const [sort, setSort] = useState({ k: 'sales', dir: 'desc' })
@@ -482,7 +512,7 @@ export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions
         <Seg value={view} onChange={v => { setView(v); setOpen(new Set()) }} options={[['sub', 'Sub-category'], ['sku', 'SKU']]} />
         {view !== 'sku' && <button type="button" onClick={() => setOpen(anyOpen ? new Set() : new Set(allKeys))} style={{ ...F(600, 12), border: 'none', background: 'none', color: TK.green, cursor: 'pointer', padding: '0 4px', whiteSpace: 'nowrap' }}>{anyOpen ? 'Collapse all' : 'Expand all'}</button>}
         {source === 'overall' && <Dropdown value={srcF} onChange={setSrcF} options={[{ id: '', label: 'All sources' }, { id: 'D', label: 'Dom' }, { id: 'I', label: 'Imp' }, { id: 'DI', label: 'Dom, Imp' }, { id: 'carried', label: 'Carried' }]} style={{ fontSize: 12.5, padding: '6px 10px', borderRadius: 8, minHeight: 32, border: `1px solid ${TK.line2}`, color: TK.ink }} />}
-        <Dropdown value={month} onChange={v => setMonth(v)} options={monthOptions} style={{ fontSize: 12.5, padding: '6px 10px', borderRadius: 8, minHeight: 32, border: `1px solid ${TK.line2}`, color: TK.ink }} />
+        {!hideMonth && <Dropdown value={month} onChange={v => setMonth(v)} options={monthOptions} style={{ fontSize: 12.5, padding: '6px 10px', borderRadius: 8, minHeight: 32, border: `1px solid ${TK.line2}`, color: TK.ink }} />}
         <div style={{ position: 'relative' }}>
           <button type="button" onClick={() => setColsOpen(o => !o)} style={btn}>Columns ▾</button>
           {colsOpen && <div onMouseLeave={() => setColsOpen(false)} style={{ position: 'absolute', right: 0, top: '100%', marginTop: 4, zIndex: 50, background: TK.card, border: `1px solid ${TK.line}`, borderRadius: 10, boxShadow: '0 6px 20px rgba(0,0,0,.10)', padding: 8, minWidth: 210 }}>
@@ -490,6 +520,9 @@ export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions
           </div>}
         </div>
       </div>}>
+      {isDesktopNL()
+        ? <div style={{ margin: '14px 0' }}><FilterPills label="Quick filter" options={quick.map(([k, l]) => ({ id: k, label: l, count: (k === 'all' ? rows.length : counts[k]).toLocaleString('en-IN') }))} value={chip} onChange={setChip} /></div>
+        : (
       <div style={{ display: 'flex', gap: 8, margin: '14px 0', flexWrap: 'wrap' }}>
         {quick.map(([k, l]) => {
           const on = chip === k
@@ -498,7 +531,8 @@ export function SkuTable({ id, source, rows, skus, srcRange, month, monthOptions
             {l} <span style={{ ...NUM, opacity: 0.7, marginLeft: 3 }}>{(k === 'all' ? rows.length : counts[k]).toLocaleString('en-IN')}</span></button>
         })}
       </div>
-      <div className="pc-skus-box" onScroll={onBoxScroll} style={{ overflow: 'auto', maxHeight: 560, border: `1px solid ${TK.line}`, borderRadius: 10 }}>
+        )}
+      <div className="pc-skus-box" ref={boxRef} onScroll={onBoxScroll} style={{ overflow: 'auto', maxHeight: 560, border: `1px solid ${TK.line}`, borderRadius: 10 }}>
         <div style={{ minWidth: minW }}>
           <div role="row" style={{ ...grid, position: 'sticky', top: 0, zIndex: 1, background: TK.head, height: 38, borderBottom: `1px solid ${TK.line2}`, fontSize: 11.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.03em', color: TK.muted }}>
             {visible.map(c => <button key={c.k} type="button" onClick={() => setSort(s => ({ k: c.k, dir: s.k === c.k && s.dir === 'desc' ? 'asc' : 'desc' }))}

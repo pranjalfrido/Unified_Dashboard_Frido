@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, Children } from 'react'
 import { C as BASE_C, fmt, fmtN, fmtBig, exportCSV, COURIER_COLORS, COURIER_LOGOS } from './utils.js'
 import LoadingOverlay from './LoadingOverlay.jsx'
+import { Seg } from './shell/Seg.jsx'
 import { useBreakpoint } from './responsive/useBreakpoint.js'
 import MonthRangePicker from './responsive/MonthRangePicker.jsx'
 import BottomSheet from './responsive/BottomSheet.jsx'
@@ -11,6 +12,16 @@ import CostOverviewMobile from './logistics/mobile/CostOverviewMobile.jsx'
 import CostB2CMobile from './logistics/mobile/CostB2CMobile.jsx'
 import CostFtlMobile from './logistics/mobile/CostFtlMobile.jsx'
 import Cost3plMobile from './logistics/mobile/Cost3plMobile.jsx'
+import { SERIES, TOTAL_NEUTRAL, isDesktopNL } from './shell/seriesPalette.js'
+import SectionHeading from './shell/SectionHeading.jsx'
+import { plainTitle } from './shell/plainTitle.js'
+import { COST_V2_CSS, COST_COLORS, V2_SER, V2_MODE, V2_OVS, V2_DRIFT } from './logistics/costV2/costV2Css.js'
+import { PNL_V2_CSS } from './pnl/desktop/PnLFrameV2.jsx'
+import { COST_RULES } from './logistics/costV2/costInsightRules.js'
+import { normalizeLocation } from '../scripts/b2b-locations.mjs'
+import { ovB2cLines, ovFtlLines, ftlTrendLines, ftlTransTrendLines, ftlRateLines, ftlVehicleLines, ftlLaneLines, ftlTypeLines, ftlSpreadLines, ftlInvoiceLines, makeDedupe, percentile, upTo, ovChange, driftOf, trendLines, slabDetailLines, recoverLines, tplPartnerLines, tplSiteLines, tplTrendLines, tplRateLines, tplVolumeLines, tplWhTrendLines, courierLines, slabLines, zoneLines, legLines, driftLines, lflLines, overviewLines, freightLines, tplLines } from './logistics/costV2/costInsights.js'
+import { niceTicks } from './logistics/costV2/costTicks.js'
+import { FlatBar, CostHeadline, CostSay, CostCallout, CostPartnerTable, CostSkeleton, CostError, CostStrip } from './logistics/costV2/CostV2Bits.jsx'
 import { authFetch } from './authFetch.js'
 import { CnEntryCard } from './cn/CnReceivedMobile.jsx'
 import {
@@ -339,6 +350,7 @@ function shapeResponse(j) {
     dtWeightN: Number(t.dt_weight_n) || 0,
     dtRateN: Number(t.dt_rate_n) || 0,
     skipped: Number(j.skipped) || 0,
+    asOf: j.asOf || null,
     health: j.health || null,
     claims: j.claims || [],
     byZone: toMap(j.byZone),
@@ -474,17 +486,18 @@ function partnersNote(shownKeys, allKeys) {
 
 function SectionHdr({ title, note, noteTitle, collapsed, onToggle }) {
   const clickable = typeof onToggle === 'function'
+  if (isDesktopNL()) return <SectionHeading title={plainTitle(title)} note={note || undefined} collapsed={collapsed} onToggle={clickable ? onToggle : undefined} />   // new layout: the one shared heading
   return (
-    <div onClick={clickable ? onToggle : undefined}
+    <div onClick={clickable ? onToggle : undefined} className="xgc-sechdr"
       style={{ display: 'flex', alignItems: 'baseline', gap: 10, margin: '22px 0 11px',
                cursor: clickable ? 'pointer' : 'default', userSelect: clickable ? 'none' : undefined }}>
       {clickable && (
         <span style={{ fontSize: 9, color: C.t3, display: 'inline-block', flexShrink: 0,
                        transform: collapsed ? 'rotate(-90deg)' : 'rotate(0deg)', transition: 'transform .2s' }}>▼</span>
       )}
-      <span style={{ fontSize: 12, fontWeight: 700, color: C.t2, letterSpacing: '.06em', textTransform: 'uppercase' }}>{title}</span>
-      {note && <span title={noteTitle} style={{ fontSize: 11.5, color: C.t3, cursor: noteTitle ? 'help' : undefined }}>{note}</span>}
-      <div style={{ flex: 1, height: 1, background: C.border }} />
+      <span className="xgc-sht" style={{ fontSize: 12, fontWeight: 700, color: C.t2, letterSpacing: '.06em', textTransform: 'uppercase' }}>{title}</span>
+      {note && <span className="xgc-shn" title={noteTitle} style={{ fontSize: 11.5, color: C.t3, cursor: noteTitle ? 'help' : undefined }}>{note}</span>}
+      <div className="xgc-shl" style={{ flex: 1, height: 1, background: C.border }} />
     </div>
   )
 }
@@ -576,7 +589,7 @@ function ChipRow({ options, selected, onToggle, small }) {
 //
 // Charts are NOT exported as images: a CSV of the chart's own series is more useful than a
 // PNG, and every chart here is backed by a table or row array, so the data is the export.
-function ExportMenu({ items, suffix, raw }) {
+function ExportMenu({ items, suffix, raw, v2 = false }) {
   const [open, setOpen] = useState(false)
   // Raw export is a live query, not a slice of what is already loaded, so it needs its own
   // pending/error state — the aggregate items download instantly and have neither.
@@ -610,6 +623,9 @@ function ExportMenu({ items, suffix, raw }) {
 
   return (
     <div ref={ref} style={{ position: 'relative', flexShrink: 0 }}>
+      {v2 ? (
+        <button type="button" className="pv2-btn" aria-haspopup="menu" aria-expanded={open} title="Download the tables on screen as CSV" onClick={() => setOpen(o => !o)}>Export ▾</button>
+      ) : (
       <button onClick={() => setOpen(o => !o)}
         title="Download the tables on screen as CSV"
         style={{
@@ -627,6 +643,7 @@ function ExportMenu({ items, suffix, raw }) {
         Export
         <span style={{ fontSize: 7, opacity: .7, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .18s' }}>▼</span>
       </button>
+      )}
 
       {open && (
         <div style={{
@@ -911,6 +928,15 @@ function SlabDropdown({ value, onChange, slabs }) {
   )
 }
 
+// Zone / Leg switch (new layout): the two "Where the money goes" views share one card.
+function ZoneLegSwitch({ value, onChange }) {
+  return (
+    <Seg className="xgc-seg" as="div" label="Cost by" options={[['zone', 'Zone'], ['leg', 'Leg']]} value={value} onChange={onChange} />
+  )
+}
+// Wrapper that only exists in the new layout (a Fragment elsewhere, so phone / tablet markup is unchanged).
+const ZW = ({ children, ...p }) => (p.className ? <div {...p}>{children}</div> : <>{children}</>)
+
 function SegPair({ options, value, onChange }) {
   return (
     // flexShrink: 0 — the sidebar is a flex column, so without it this control gets
@@ -952,7 +978,8 @@ function SegPair({ options, value, onChange }) {
 //   card header        nothing clips it, so absolute positioning lets the browser keep the
 //                      panel glued to the button — no JS tracking, so no lag while the
 //                      page scrolls underneath.
-function SearchSelect({ label, options, value, onChange, multi, selected, anchored }) {
+function SearchSelect({ label, options, value, onChange, multi, selected, anchored, display }) {
+  const show = display || (x => x)
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [staged, setStaged] = useState([])
@@ -1010,12 +1037,12 @@ function SearchSelect({ label, options, value, onChange, multi, selected, anchor
   const sel = multi ? (selected || []) : []
   const active = multi ? sel.length > 0 : !!value
   const searchable = list.length > 8
-  const filtered = list.filter(o => o.toLowerCase().includes(search.toLowerCase())).slice(0, 200)
+  const filtered = list.filter(o => (o.toLowerCase() + ' ' + String(show(o)).toLowerCase()).includes(search.toLowerCase())).slice(0, 200)
   const allSelected = filtered.length > 0 && filtered.every(o => staged.includes(o))
 
   const summary = multi
-    ? (sel.length === 0 ? label : sel.length === 1 ? sel[0] : `${label} · ${sel.length}`)
-    : (value || label)
+    ? (sel.length === 0 ? label : sel.length === 1 ? show(sel[0]) : `${label} · ${sel.length}`)
+    : (value ? show(value) : label)
 
   const handleOpen = () => { setStaged([...sel]); setSearch(''); setOpen(true) }
   const handleApply = () => { onChange(staged.length ? staged : null); setOpen(false); setSearch('') }
@@ -1086,7 +1113,7 @@ function SearchSelect({ label, options, value, onChange, multi, selected, anchor
                       {on ? '✓' : ''}
                     </span>
                   )}
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{o}</span>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{show(o)}</span>
                 </div>
               )
             })}
@@ -1430,7 +1457,7 @@ const W = 104
 // Why the RTO column is not comparable with Forward/Reverse. Shown on hover.
 const RTO_NOTE = "Return-to-origin leg. Six couriers (Delhivery, Ekart, ElasticRun, Shadowfax, SkyAir, Swift) bundle the original forward leg into the RTO invoice, so that portion is subtracted here: this is the return's own incremental cost, not the full invoice. Bluedart and Urbanbolt bill the return separately, so theirs passes through as-is. Not comparable with Forward and Reverse, which are full per-leg costs."
 
-export default function LogisticsCostPage({ externalFilters, setExternalFilters, allowedTabs, onOpenAllocation, onOpenCreditNotes, onMobileCtrl } = {}) {
+export default function LogisticsCostPage({ externalFilters, setExternalFilters, allowedTabs, onOpenAllocation, onOpenCreditNotes, onMobileCtrl, v2 = false, onDeskCtrl } = {}) {
   const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768
   const [agg, setAgg] = useState(null)
   const [b2bRows, setB2bRows] = useState(null)
@@ -1473,6 +1500,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   // they open live here. Below 1024px the month picker is a bottom sheet instead of the popover.
   const bp = useBreakpoint()
   const costMobile = bp.width < 1024 || bp.isPhoneLandscape
+  // New desktop layout only: a bill with no vehicle type reads "Not specified" rather than a bare dash.
+  const NOVEH = v2 && !costMobile ? 'Not specified' : '—'
   const phoneHeader = bp.width <= 768 || bp.isPhoneLandscape
   const [monthsOpen, setMonthsOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -1484,6 +1513,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
     () => ({ ...sharedFilters, months: monthsByScope[scope] ?? sharedFilters.months ?? [] }),
     [sharedFilters, monthsByScope, scope],
   )
+  // Trend callouts describe this month against the one before it (the last selected month; the newest when none is selected).
+  const selMonth = useMemo(() => [...(filters.months || [])].sort().pop() || null, [filters.months])
 
   // A write touching `months` lands in this scope's slot; anything else goes to the shared
   // object, so courier/zone/payment keep applying across tabs as they did before.
@@ -1498,7 +1529,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
     setSharedFilters(next)
   }, [filters, scope, setSharedFilters])
 
-  const [reloadKey] = useState(0)
+  const [reloadKey, setReloadKey] = useState(0)
 
   // Raw full-dataset JSON — loaded once from CDN, never re-fetched for cube-compatible filters.
   const [baseData, setBaseData] = useState(null)
@@ -1749,6 +1780,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         totals: b2bTotals,
         transporters: filteredB2bTrans,
         months: filteredB2bMonths,
+        // The full ledger months, for the trend series and month-on-month: `months` is cut to the selection.
+        allMonths: baseData.b2bMonths || [],
         types: (baseData.b2bTypes || []).filter(r => (!freightTypes || freightTypes.has(r.key))),
         variance: baseData.b2bVar || null,
         // NO month clause: this is the month-grain series the trend charts and every
@@ -2205,6 +2238,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   // slicers (zone, mode, payment, weight band) do not reach this chart — trendAll is
   // aggregated at (month, courier) only. That is the right call here: "has this carrier's
   // rate moved" is a question about the carrier, not about a slice of its parcels.
+  const [hoverDrift, setHoverDrift] = useState(null)   // courier name under the pointer in the legend (new layout): its line is drawn on top, the rest fade
   const driftCouriers = useMemo(() => {
     // trendAll, not byCourierMonth: see driftSeries below.
     const rows = agg?.trendAll || []
@@ -2258,6 +2292,20 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       })
       .sort((a, b) => b.drift - a.drift)
   }, [agg])
+
+  // Callout-only drift: up to the selected month, starting at the first month with enough shipments (a tiny first month makes
+  // any later figure look like a collapse or a surge).
+  const driftRowsCk = useMemo(() => {
+    const rows = agg?.trendAll || []
+    if (!rows.length) return []
+    const by = {}
+    for (const r of rows) {
+      const courier = r.courier_name, month = r.month_year
+      if (!courier || !month || (selMonth && month > selMonth)) continue
+      ;(by[courier] ??= []).push({ m: month, n: num(r.n), cpk: r.wt ? r.cost / r.wt : 0 })
+    }
+    return Object.entries(by).map(([courier, pts]) => driftOf(courier, pts)).filter(Boolean).sort((a, b) => b.drift - a.drift)
+  }, [agg, selMonth])
 
   // Couriers ranked by what is recoverable from them, for the cause-split chart.
   // Pre-computed per-slab costs. Filter-independent, like the trend and the rate grid, so it
@@ -2381,6 +2429,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   const [lflBands, setLflBands] = useState([])
   const [lflLegs, setLflLegs] = useState([])
   const [lflSlab, setLflSlab] = useState('')
+  const [zlView, setZlView] = useState('zone') // new layout: Cost by zone / Cost by leg share one card
   const [subQuery, setSubQuery] = useState('')
   // Collapsed sections, persisted so the layout a user settles on survives a reload.
   const [slabSearch, setSlabSearch] = useState('')
@@ -2518,6 +2567,15 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
     }
     return out
   }, [agg, openCats, costToServe, subQuery])
+
+  // New layout: the category table plus an "Uncategorised" row so its Total equals the headline (shipments without a product category).
+  const productRowsV2 = useMemo(() => {
+    if (!agg || subQuery.trim()) return productRows
+    const cats = (agg.byProduct || []).reduce((t, c) => ({ n: t.n + num(c.n), cost: t.cost + num(c.cost) }), { n: 0, cost: 0 })
+    const gapN = Math.max(0, num(agg.n) - cats.n), gapC = Math.max(0, num(agg.cost) - cats.cost)
+    if (!(gapN > 0 || gapC >= 1)) return productRows
+    return [...productRows, { label: 'Uncategorised', isSub: false, hasKids: false, uncat: true, open: false, n: gapN, fwd: 0, rev: 0, rto: 0, ctsReal: null, cw: 0, masterKg: 0, masterSlab: 0, overSlabN: 0, underSlabN: 0, cmpN: 0, vw: 0, cost: gapC }]
+  }, [agg, productRows, subQuery])
 
   // Weight slab is where rate-card leakage usually hides — a slab whose ₹/kg is
   // out of line with its neighbours is a rounding or slab-boundary problem.
@@ -3038,10 +3096,19 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       a.billedPriced += num(m.billed_priced); a.card += num(m.card_total)
       a.variance += num(m.variance)
     }
+    // New layout, no transporter / vehicle / freight-type slicer: use the invoice-ledger month totals (the Overview figure). The trips
+    // invoiced after the last priced-trip build are in the ledger but not in this series (Oct 2026: 17 trips, ₹9,18,700).
+    if (v2 && !costMobile && !b2bTrendPick) {
+      for (const m of b2b.allMonths || b2b.months || []) {
+        if (!by.has(m.key)) by.set(m.key, { month: monthLabel(m.key), raw: m.key, trips: 0, billed: 0, billedPriced: 0, card: 0, variance: 0 })
+        const a = by.get(m.key)
+        a.trips = Number(m.trips) || 0; a.billed = Number(m.cost) || 0
+      }
+    }
     return [...by.values()]
       .map(a => ({ ...a, variancePct: a.card ? (a.billedPriced / a.card - 1) * 100 : 0 }))
       .sort((x, y) => String(x.raw).localeCompare(String(y.raw)))
-  }, [b2b, b2bTrendPick])
+  }, [b2b, b2bTrendPick, v2, costMobile])
 
   // ── FTL/PTL monthly trend ──
   //
@@ -3068,15 +3135,25 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       // would report a full-truck share the book does not have.
       if (String(m.freight_type || '').toUpperCase() === 'FTL') a.ftlBilled += num(m.billed)
     }
+    // New layout, no slicer: spend and trips come from the invoice ledger (the Overview
+    // figure). FTL share stays measured on the priced trips only.
+    if (v2 && !costMobile && !b2bTrendPick) {
+      for (const m of b2b.allMonths || b2b.months || []) {
+        if (!by.has(m.key)) by.set(m.key, { month: monthLabel(m.key), raw: m.key, trips: 0, billed: 0, ftlBilled: 0 })
+      }
+    }
     const rows = [...by.values()].sort((x, y) => String(x.raw).localeCompare(String(y.raw)))
+    const ledger = v2 && !costMobile && !b2bTrendPick ? new Map((b2b.allMonths || b2b.months || []).map(m => [m.key, m])) : null
+    const pricedBilled = new Map(rows.map(r => [r.raw, r.billed]))
+    if (ledger) for (const r of rows) { const l = ledger.get(r.raw); if (l) { r.billed = Number(l.cost) || 0; r.trips = Number(l.trips) || 0 } }
     const grand = rows.reduce((t, r) => t + r.billed, 0)
     return rows.map(r => ({
       ...r,
       perTrip: r.trips ? r.billed / r.trips : 0,
-      ftlShare: r.billed ? (r.ftlBilled / r.billed) * 100 : 0,
+      ftlShare: pricedBilled.get(r.raw) ? (r.ftlBilled / pricedBilled.get(r.raw)) * 100 : 0,
       shareOfSpend: grand ? (r.billed / grand) * 100 : 0,
     }))
-  }, [b2b, b2bTrendPick])
+  }, [b2b, b2bTrendPick, v2, costMobile])
 
   // Range applies to this chart only, same as the B2C trend. Six months by default:
   // long enough to show direction, short enough that the recent months stay legible.
@@ -3095,7 +3172,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
     const by = new Map()
     for (const v of b2b.vehicles || []) {
       if (b2bPick && !b2bPick(v)) continue
-      const k = v.vehicle || '—'
+      const k = v.vehicle || NOVEH
       if (!by.has(k)) by.set(k, { vehicle: k, trips: 0, cost: 0, lanes: new Set(), carriers: new Set(), priced: 0, variance: 0 })
       const a = by.get(k)
       a.trips += num(v.trips); a.cost += num(v.billed)
@@ -3105,7 +3182,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
     // Count distinct lanes per vehicle from the lane-detail rows (same filter applied).
     for (const r of b2b.laneVeh || []) {
       if (b2bPick && !b2bPick(r)) continue
-      const a = by.get(r.vehicle || '—')
+      const a = by.get(r.vehicle || NOVEH)
       if (a) a.lanes.add(r.lane)
     }
     const rows = [...by.values()]
@@ -3117,7 +3194,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       variance: r.priced ? r.variance : null,
       share: total ? (r.cost / total) * 100 : 0,
     })).sort((a, b2) => b2.cost - a.cost)
-  }, [b2b, b2bPick])
+  }, [b2b, b2bPick, NOVEH])
 
   // Lane x vehicle, re-aggregated. min/max are true extremes across the selected carriers,
   // so they still answer "what is the cheapest and dearest this lane was billed at".
@@ -3126,9 +3203,9 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
     const by = new Map()
     for (const r of b2b.laneVeh || []) {
       if (b2bPick && !b2bPick(r)) continue
-      const k = r.lane + '|' + (r.vehicle || '—')
+      const k = r.lane + '|' + (r.vehicle || NOVEH)
       if (!by.has(k)) by.set(k, {
-        lane: r.lane, origin: r.origin, dest: r.dest, vehicle: r.vehicle || '—',
+        lane: r.lane, origin: r.origin, dest: r.dest, vehicle: r.vehicle || NOVEH,
         trips: 0, cost: 0, minCost: Infinity, maxCost: 0,
         carriers: new Set(), priced: 0, card: 0, variance: 0,
       })
@@ -3149,7 +3226,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       card: a.priced ? a.card : null,
       variance: a.priced ? a.variance : null,
     })).sort((a, b2) => b2.cost - a.cost)
-  }, [b2b, b2bPick])
+  }, [b2b, b2bPick, NOVEH])
 
   // Single-sourcing: share of spend on lanes served by exactly one transporter. A commercial
   // risk rather than a cost — there is no fallback and no competitive reference price.
@@ -3240,6 +3317,98 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       .sort((a, b) => (b.spread * b.trips) - (a.spread * a.trips))
       .slice(0, 8)
   }, [b2b, b2bTrendPick])
+
+  // Carrier x vehicle type (trips, cost) for the like-for-like rate line: two transporters are only
+  // compared on the SAME vehicle type.
+  const b2bVehCarrierRows = useMemo(() => {
+    if (!b2b) return []
+    const by = new Map()
+    for (const v of b2b.vehicles || []) {
+      if (b2bPick && !b2bPick(v)) continue
+      const veh = v.vehicle || NOVEH, k = veh + '|' + v.transporter
+      if (!by.has(k)) by.set(k, { vehicle: veh, transporter: v.transporter, trips: 0, cost: 0 })
+      const a = by.get(k)
+      a.trips += num(v.trips); a.cost += num(v.billed)
+    }
+    return [...by.values()]
+  }, [b2b, b2bPick, NOVEH])
+
+  // New layout: rate consistency for ONE month (the last selected month, or the newest), lanes with 5+ trips, the middle 80% of trips
+  // (P10 to P90 per trip) so one stray bill cannot set the range. Primary source: the per-month P10/P90 the lane query now returns
+  // (any month). Fallback when a payload predates that (static file) or a transporter / freight-type slicer is on: the bill list
+  // the page holds (latest 500 bills). Lanes use the grouped names (Delhi NCR → Bangalore) everywhere.
+  const b2bSpreadV2 = useMemo(() => {
+    const none = { rows: [], label: null, source: null }
+    if (!v2 || costMobile) return none
+    const MIN = COST_RULES.ftlSpread.minTrips
+    const sliced = (filters.couriers || []).length || (filters.freightTypes || []).length
+    const lv = (b2b?.laneVeh || []).filter(r => r.p10 != null && r.p90 != null)
+    if (lv.length && !sliced) {
+      const months = [...new Set(lv.map(r => r.month_year))].sort()
+      const want = (filters.months || []).length ? [...filters.months].sort().pop() : months[months.length - 1]
+      const V = (filters.vehicleTypes || []).length ? new Set(filters.vehicleTypes) : null
+      const by = new Map()
+      for (const r of lv) {
+        if (r.month_year !== want || (V && !V.has(r.vehicle))) continue
+        const vehicle = r.vehicle || 'Not specified', k = r.lane + '|' + vehicle
+        if (by.has(k)) continue   // p10/p90/lv_trips are per lane + vehicle + month, repeated on every carrier row
+        by.set(k, { r, vehicle })
+      }
+      const k1 = n => '₹' + (n >= 100000 ? (n / 100000).toFixed(2) + 'L' : (n / 1000).toFixed(1) + 'k')
+      const rows = [...by.values()].filter(({ r }) => num(r.lv_trips) >= MIN && num(r.p90) > num(r.p10) && num(r.p10) > 0).map(({ r, vehicle }) => {
+        const p10 = num(r.p10), p90 = num(r.p90), trips = num(r.lv_trips)
+        return { key: r.lane + ' · ' + vehicle, lane: r.lane, vehicle, trips, p10, p90, lo: p10, hi: p90, band: p90 - p10, spread: p90 - p10, avg: (p10 + p90) / 2, rangeLabel: k1(p10) + ' to ' + k1(p90) }
+      }).sort((a, b) => (b.spread * b.trips) - (a.spread * a.trips))
+      return { rows, label: monthLabel(want), source: 'query' }
+    }
+    if (!b2bRows?.length) return none
+    const M = (filters.months || []).length ? new Set(filters.months) : null
+    const T = (filters.couriers || []).length ? new Set(filters.couriers) : null
+    const V = (filters.vehicleTypes || []).length ? new Set(filters.vehicleTypes) : null
+    const F = (filters.freightTypes || []).length ? new Set(filters.freightTypes) : null
+    const by = new Map()
+    for (const r of b2bRows) {
+      const cost = num(r.total_cost)
+      if (!(cost > 0)) continue
+      if (M && !M.has(r.month_year)) continue
+      if (T && !T.has(r.transporter_name)) continue
+      const veh = vehicleKeyOf(r.vehicle_type)
+      if (V && !V.has(veh)) continue
+      if (F && !F.has(r.freight_type)) continue
+      const o = normalizeLocation(r.origin_location), d = normalizeLocation(r.destination_location)
+      if (!o || !d) continue
+      const vehicle = veh === '—' ? 'Not specified' : veh, lane = o + ' → ' + d, k = lane + '|' + vehicle
+      if (!by.has(k)) by.set(k, { key: lane + ' · ' + vehicle, lane, vehicle, costs: [] })
+      by.get(k).costs.push(cost)
+    }
+    const k1 = n => '₹' + (n >= 100000 ? (n / 100000).toFixed(2) + 'L' : (n / 1000).toFixed(1) + 'k')
+    const rows = [...by.values()].filter(e => e.costs.length >= MIN).map(e => {
+      const p10 = percentile(e.costs, COST_RULES.ftlSpread.lo), p90 = percentile(e.costs, COST_RULES.ftlSpread.hi)
+      const sum = e.costs.reduce((a, b) => a + b, 0)
+      return { key: e.key, lane: e.lane, vehicle: e.vehicle, trips: e.costs.length, p10, p90, lo: p10, hi: p90, band: p90 - p10, spread: p90 - p10, avg: sum / e.costs.length, rangeLabel: k1(p10) + ' to ' + k1(p90) }
+    }).filter(e => e.p90 > e.p10 && e.p10 > 0).sort((a, b) => (b.spread * b.trips) - (a.spread * a.trips))
+    return { rows, label: null, source: 'bills' }
+  }, [v2, costMobile, b2b, b2bRows, filters.months, filters.couriers, filters.vehicleTypes, filters.freightTypes])
+
+  // Invoice rows with the grouped lane name (same grouping as the lane query: satellites folded into their metro).
+  const b2bRowsLane = useMemo(() => (v2 && !costMobile && b2bRows ? b2bRows.map(r => { const o = normalizeLocation(r.origin_location), d = normalizeLocation(r.destination_location); return { ...r, lane: o && d ? o + ' → ' + d : null } }) : b2bRows), [v2, costMobile, b2bRows])
+
+  // Callout-only warehouse trend: a site-month enters the per-unit series only with 1,000+ units (otherwise the rate is a data gap).
+  const tplWhTrendCk = useMemo(() => {
+    const selP = filters.tplPartners || [], selS = filters.tplSites || [], selL = filters.tplLocations || []
+    const locByPin = new Map((b2b?.tplWarehouses || []).map(w => [String(w.pincode ?? ''), w.location]))
+    const rows = (b2b?.tplWhMonths || []).filter(r =>
+      (!selS.length || selS.includes(r.warehouse)) && (!selP.length || selP.includes(r.partner))
+      && (!selL.length || selL.includes(locByPin.get(String(r.pincode ?? '')))))
+    const byMonth = new Map()
+    for (const r of rows) {
+      if (!r.month_year) continue
+      if (!byMonth.has(r.month_year)) byMonth.set(r.month_year, { key: r.month_year, month: monthLabel(r.month_year) })
+      if (num(r.shipments) >= COST_RULES.data.minSiteUnits) byMonth.get(r.month_year)[r.warehouse] = r.cost / r.shipments
+    }
+    return [...byMonth.values()].sort((a, b) => String(a.key).localeCompare(String(b.key)))
+  }, [b2b, filters.tplPartners, filters.tplSites, filters.tplLocations])
+
 
 
   // Headline figures for the Cost Overview tiles. Derived from the per-transporter rows so
@@ -3431,6 +3600,29 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   // FTL/PTL partner cards. No shipment value or weight in that ledger, so the comparable
   // figures are spend, share, trips and cost per trip — stating less rather than padding the
   // card with metrics the data cannot support.
+  // The invoice ledger (Overview) and the priced-trip table (this tab's per-transporter rows) can differ: trips invoiced after the
+  // last scripts/build-b2b-variance.mjs run are in the ledger but not yet in b2b_trip_priced (Oct 2026: 17 trips, ₹9,18,700). The
+  // new layout shows the ledger total everywhere and names that difference as its own line. Only when no transporter / vehicle /
+  // freight-type slicer is on: the ledger cannot be sliced by those.
+  const b2bUnpriced = useMemo(() => {
+    const none = { cost: 0, trips: 0 }
+    if (!b2b || (filters.couriers || []).length || (filters.vehicleTypes || []).length || (filters.freightTypes || []).length) return none
+    const mo = filters.months || [], M = mo.length ? new Set(mo) : null
+    const led = (b2b.months || []).filter(m => !M || M.has(m.key))
+    const ledCost = led.reduce((s, m) => s + (Number(m.cost) || 0), 0), ledTrips = led.reduce((s, m) => s + (Number(m.trips) || 0), 0)
+    const pr = (b2b.varMonths || []).filter(m => !M || M.has(m.month))
+    const prCost = pr.reduce((s, m) => s + num(m.billed), 0), prTrips = pr.reduce((s, m) => s + num(m.trips), 0)
+    return { cost: Math.max(0, ledCost - prCost), trips: Math.max(0, ledTrips - prTrips) }
+  }, [b2b, filters.couriers, filters.vehicleTypes, filters.freightTypes, filters.months])
+
+  // Transporter rows + the named "Not yet priced" line, shares against the full total.
+  const b2bPartnerRows = useMemo(() => {
+    const priced = b2bTransRows.reduce((s, t) => s + t.cost, 0), full = priced + b2bUnpriced.cost
+    const rows = b2bTransRows.map(t => ({ ...t, share: full ? (t.cost / full) * 100 : 0 }))
+    if (b2bUnpriced.cost > 0) rows.push({ key: 'Not yet priced', unpriced: true, cost: b2bUnpriced.cost, trips: b2bUnpriced.trips, avgCost: b2bUnpriced.trips ? b2bUnpriced.cost / b2bUnpriced.trips : 0, share: full ? (b2bUnpriced.cost / full) * 100 : 0, topVehicle: '—', vehicleCount: 0 })
+    return rows
+  }, [b2bTransRows, b2bUnpriced])
+
   const overviewB2bCards = useMemo(() => {
     if (!b2b) return []
     const total = b2bTransRows.reduce((s, t) => s + t.cost, 0)
@@ -3960,8 +4152,33 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   }, [onMobileCtrl, ctrlKey])
   useEffect(() => () => onMobileCtrl?.(null), [onMobileCtrl])
 
+  // New layout: the month control and the "Invoices to … · calculated …" line live in the page header, so they are handed up as plain values
+  // (only when the text changes; the apply action reads the latest closure through deskLive).
+  const deskOn = v2 && !costMobile
+  const deskLive = useRef(null)
+  useEffect(() => { deskLive.current = { setMonths: v => setOne('months', v) } })
+  const deskKey = (() => {
+    if (!deskOn || !onDeskCtrl) return ''
+    const ms = [...scopeMonths].sort()
+    const sel = [...(filters.months || [])].sort()
+    const cur = sel.length ? sel[sel.length - 1] : ms[ms.length - 1]
+    const pi = ms.indexOf(cur) - 1
+    return JSON.stringify({
+      scope, months: scopeMonths, value: filters.months || [],
+      invoicesTo: ms.length ? monthLabel(ms[ms.length - 1]) : null,
+      asOf: agg?.asOf || null,
+      prev: sel.length <= 1 && pi >= 0 ? monthLabel(ms[pi]) : (sel.length > 1 ? 'the same months earlier' : null),
+    })
+  })()
+  useEffect(() => {
+    if (!onDeskCtrl) return
+    if (!deskKey) { onDeskCtrl(null); return }
+    onDeskCtrl({ ...JSON.parse(deskKey), loading, onApply: v => deskLive.current.setMonths(v), onReload: () => { setError(null); setReloadKey(k => k + 1) } })
+  }, [onDeskCtrl, deskKey, loading])
+  useEffect(() => () => onDeskCtrl?.(null), [onDeskCtrl])
+
   const sidebar = (
-    <div style={{ width: sidebarOpen ? 220 : 0, minWidth: sidebarOpen ? 220 : 0, transition: 'width .25s ease, min-width .25s ease', overflow: 'hidden', borderRight: `1px solid ${C.border}`, background: C.card, display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
+    <div style={{ width: sidebarOpen ? 220 : 0, minWidth: sidebarOpen ? 220 : 0, transition: 'width .25s ease, min-width .25s ease', overflow: 'hidden', borderRight: v2 && !costMobile && !sidebarOpen ? 'none' : `1px solid ${C.border}`, background: C.card, display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
       {/* The column scrolls, so nothing inside it should ever be compressed to fit —
           `> * { flex-shrink: 0 }` keeps every control at its natural height instead of
           letting the last ones collapse into slivers. */}
@@ -4060,7 +4277,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         {/* Everything else as full-width labelled dropdowns under one FILTERS heading. */}
         <div style={{ fontSize: 10, fontWeight: 800, color: C.t3, letterSpacing: '.06em', textTransform: 'uppercase' }}>Filters</div>
 
-        <SearchSelect label="Billing Period" options={scopeMonths} multi
+        <SearchSelect label="Billing Period" options={scopeMonths} multi display={v2 ? monthLabel : undefined}
           selected={filters.months}
           onChange={v => (v === null ? setOne('months', []) : toggleIn('months', v))} />
 
@@ -4134,8 +4351,54 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
     </div>
   )
 
+  const v2on = v2 && !costMobile
+  // One dedupe per render of the tab: a callout never repeats a line another card on the tab already shows.
+  const dd = makeDedupe()
+  const spreadShown = v2on ? b2bSpreadV2.rows.slice(0, 8) : b2bSpreadRows   // the chart shows the 8 widest; the callout counts every lane with 5+ trips
+  // New layout: green only (single series #1f5a3d; multi-series shades of green; red only for bad values).
+  const S2 = v2on ? V2_SER : SER
+  const MD = v2on ? V2_MODE : MODE
+  const OVS = v2on ? V2_OVS : OV_SERIES
+  const DRc = v2on ? V2_DRIFT : DRIFT.colors
+  const BG = v2on ? FlatBar : BarGradient
+  const scopeAllowed = id => !allowedTabs || allowedTabs.includes(`logistics:cost:${id}`) || allowedTabs.includes('logistics:cost')
+  // Drill from an Overview card to a partner's tab. On the desktop layout it also pushes a history entry (browser Back returns to
+  // the Overview with the earlier filters) and remembers the drill so the page can show a removable chip and "← All partners".
+  const [drill, setDrill] = useState(null)
+  const drillStack = useRef([])
+  useEffect(() => {
+    const onPop = () => {
+      const prev = drillStack.current.pop()
+      if (!prev) return
+      setScope(prev.scope); setFilters(prev.filters); setDrill(drillStack.current.length ? drillStack.current[drillStack.current.length - 1].d : null)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const openPartner = (sc, key, val) => {
+    if (!scopeAllowed(sc)) return
+    if (v2on) {
+      const d = { key, val, scope: sc, noun: sc === 'tpl' ? 'partners' : sc === 'b2b' ? 'transporters' : 'couriers' }
+      drillStack.current.push({ scope, filters, d })
+      try { window.history.pushState({ ...(window.history.state || {}), costDrill: drillStack.current.length }, '') } catch { /* ignore */ }
+      setDrill(d)
+    }
+    setScope(sc); setFilters(f => ({ ...f, [key]: [val] }))
+  }
+  const deskChips = (() => {
+    if (!v2on || scope === 'all') return []
+    const items = costStripItems(scope, filters, { bands: WEIGHT_BANDS, slabLabelOf: s => `${s} kg` })
+    if (scope === 'b2b' && filters.transporters?.length) items.unshift({ key: 'transporters', label: `Transporter: ${filters.transporters.length > 1 ? `${filters.transporters[0]} +${filters.transporters.length - 1}` : filters.transporters[0]}` })
+    return items
+  })()
+  const clearDeskFilters = () => setFilters(f => ({ ...costClear(scope)(f), ...(scope === 'b2b' ? { transporters: [] } : {}) }))
+  const allDrilled = drill && drill.scope === scope && deskChips.some(c => c.key === drill.key) ? () => { setFilters(f => ({ ...f, [drill.key]: [] })); setDrill(null) } : null
   let content
-  if (error) {
+  if (v2on && error) {
+    content = <CostError message={error} onRetry={() => { setError(null); setReloadKey(k => k + 1) }} />
+  } else if (v2on && loading && !agg) {
+    content = <CostSkeleton />
+  } else if (error) {
     content = (
       <Card title="Could not load cost ledger">
         <div style={{ fontSize: 12.5, color: C.red.tx, marginBottom: 8 }}>{error}</div>
@@ -4180,7 +4443,57 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             it made every tab but B2C sit lower than B2C does. */}
         {/* Hero plus a 3x2 tile grid, then the combined trend, then a card per carrier. Same
             hero + tile geometry as the other two tabs so the three read as one dashboard. */}
-        <div className="ov-hero cost-kpi-desktop-grid" style={{ display: 'grid', gridTemplateColumns: '2.2fr 5fr', gap: 12, alignItems: 'stretch' }}>
+        {v2on && (() => {
+          const ms = overallMonths
+          const sel = [...(filters.months || [])].sort()
+          const curRaw = sel.length ? sel[sel.length - 1] : ms[ms.length - 1]?.raw
+          const ix = ms.findIndex(x => x.raw === curRaw)
+          const prevM = ix > 0 ? ms[ix - 1] : null
+          // ONE change figure for the headline badge, the callout and (below) the chart's selected bar: the selected month's total
+          // (the headline value) against the month before it.
+          const chg = sel.length <= 1 ? ovChange(overall.total, prevM) : null
+          const d = chg ? chg.pct : null
+          const sh = v => (overall.total ? (v / overall.total) * 100 : 0)
+          const series = [
+            { key: 'b2c', label: 'B2C courier', color: COST_COLORS.b2c },
+            { key: 'b2b', label: 'FTL/PTL freight', color: COST_COLORS.b2b },
+            { key: 'tpl', label: '3PL warehousing', color: COST_COLORS.tpl },
+          ]
+          // The selected month's bar carries exactly the headline figures, so bar, headline and callout cannot disagree.
+          const msPin = sel.length <= 1 ? ms.map(r => (r.raw === curRaw ? { ...r, b2c: overall.b2cCost, b2b: overall.b2bCost, tpl: overall.tplCost, total: overall.total } : r)) : ms
+          const stack = { rows: msPin, series, mode: 'stack', fmtVal: v => fmt(v), caption: 'Spend by type, per month', legend: true }
+          return (
+            <>
+              <CostHeadline
+                eyebrow="Total logistics cost"
+                value={fmt(overall.total)}
+                delta={d == null ? null : { pct: d, up: d > 0, good: d <= 0, note: `vs ${prevM.month}` }}
+                context={[
+                  overall.logisticsPct != null ? `${overall.logisticsPct.toFixed(2)}% of shipment value` : null,
+                  `${fmtN(overall.b2cUnits)} parcels`, `${fmtN(overall.b2bUnits)} freight trips`,
+                  `${fmtN(overall.carriers + overall.tplPartners)} partners`,
+                  prevM ? `${prevM.month} ${fmt(prevM.total)}` : null,
+                ].filter(Boolean).join(' · ')}
+                boxTitle="Spend split" boxTotal={fmt(overall.total)}
+                parts={[
+                  { label: 'B2C courier', value: overall.b2cCost, color: COST_COLORS.b2c, text: `${fmt(overall.b2cCost)} · ${sh(overall.b2cCost).toFixed(0)}%` },
+                  { label: 'FTL/PTL freight', value: overall.b2bCost, color: COST_COLORS.b2b, text: `${fmt(overall.b2bCost)} · ${sh(overall.b2bCost).toFixed(0)}%` },
+                  { label: '3PL warehousing', value: overall.tplCost, color: COST_COLORS.tpl, text: `${fmt(overall.tplCost)} · ${sh(overall.tplCost).toFixed(0)}%` },
+                ]}
+                chart={stack}
+                kpis={[
+                  { id: 'b2c', label: 'B2C courier cost', value: fmt(overall.b2cCost), sub: `${sh(overall.b2cCost).toFixed(1)}% of spend`, chart: stack, hi: 'b2c', info: 'Courier freight billed on B2C parcels, all legs.' },
+                  { id: 'b2b', label: 'FTL/PTL freight', value: fmt(overall.b2bCost), sub: `${sh(overall.b2bCost).toFixed(1)}% of spend`, chart: stack, hi: 'b2b', info: 'Full-truck and part-load transport bills.' },
+                  { id: 'tpl', label: '3PL warehousing', value: overall.tplCost > 0 ? fmt(overall.tplCost) : '—', sub: overall.tplCost > 0 ? `${sh(overall.tplCost).toFixed(1)}% of spend` : 'no warehousing bills', chart: stack, hi: 'tpl', info: 'Operations, rental and other fees billed by 3PL partners.' },
+                  { id: 'sv', label: 'B2C shipment value', value: fmt(overall.shipValue), sub: 'goods moved by courier' },
+                  { id: 'lp', label: 'Logistics % of value', value: overall.logisticsPct != null ? overall.logisticsPct.toFixed(2) + '%' : (overall.b2cLogisticsPct != null ? overall.b2cLogisticsPct.toFixed(2) + '%' : '—'), sub: overall.b2bValue == null ? 'B2C basis · freight value pending' : 'all cost ÷ all shipment value', info: 'Total logistics cost divided by the value of the goods it moved.' },
+                ]}
+              />
+              <CostSay title="What stands out" lines={dd(overviewLines(overall, chg))} />
+            </>
+          )
+        })()}
+        <div className={`ov-hero cost-kpi-desktop-grid${v2on ? ' xgc-old' : ''}`} style={{ display: 'grid', gridTemplateColumns: '2.2fr 5fr', gap: 12, alignItems: 'stretch' }}>
           <Hero sparkMin={22}
             label="Total Logistics Cost"
             value={fmt(overall.total)}
@@ -4206,7 +4519,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       index and the hover reads "1" instead of "Apr 2026". */}
                   <XAxis dataKey="month" hide />
                   <Tooltip content={<ChartTooltip formatter={v => fmt(v)} />} />
-                  <Area type="monotone" dataKey="total" name="Total" stroke={C.acm}
+                  <Area type="monotone" dataKey="total" name="Total" stroke={(v2on ? SERIES[0] : C.acm)}
                     strokeWidth={2} fill="url(#ovHero)" />
                 </AreaChart>
               </ResponsiveContainer>
@@ -4305,14 +4618,14 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           )}>
           <div style={{ height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={ovTrendWindow} margin={{ top: 12, right: 18, left: 6, bottom: 4 }}>
+              <ComposedChart {...(v2on ? { barCategoryGap: 12 } : {})} data={ovTrendWindow} margin={{ top: 12, right: 18, left: 6, bottom: 4 }}>
                 {/* Vertical accent ramp for the magnitude bars. Built from the theme's own
                     accent tokens (acc -> acm -> acd, light to dark) rather than a literal
                     colour, so the bars follow a palette switch like everything else — in the
                     forest theme that reads as a green gradient, in gold as a gold one.
                     Darker at the base gives the bar a defined foot against the axis; the
                     lighter top keeps the two trend lines in front of it. */}
-                <BarGradient id="ovTotalBar" />
+                <BG id="ovTotalBar" />
                 <CartesianGrid stroke={VIZ.grid} vertical={false} />
                 <XAxis dataKey="month" tick={{ fontSize: 11.5, fill: VIZ.muted }}
                   axisLine={{ stroke: VIZ.axis }} tickLine={false} />
@@ -4326,19 +4639,19 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       <div style={{ background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, padding: '9px 11px', boxShadow: '0 6px 20px rgba(0,0,0,.12)', minWidth: 160 }}>
                         <div style={{ fontSize: 11.5, fontWeight: 700, color: C.t1, marginBottom: 7 }}>{label}</div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, fontSize: 12, fontWeight: 700, color: C.t1, marginBottom: 5, borderBottom: `1px solid ${C.border2}`, paddingBottom: 5 }}>
-                          <span><span style={{ color: C.acm, fontWeight: 700 }}>■</span> Total</span>
+                          <span><span style={{ color: (v2on ? TOTAL_NEUTRAL : C.acm), fontWeight: 700 }}>■</span> Total</span>
                           <span>{fmt(r.total)}</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, fontSize: 11, color: C.t2, marginBottom: 3 }}>
-                          <span><span style={{ color: OV_SERIES.b2c, fontWeight: 700 }}>■</span> B2C</span>
+                          <span><span style={{ color: OVS.b2c, fontWeight: 700 }}>■</span> B2C</span>
                           <span>{fmt(r.b2c)}</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, fontSize: 11, color: C.t2, marginBottom: 3 }}>
-                          <span><span style={{ color: OV_SERIES.b2b, fontWeight: 700 }}>■</span> FTL/PTL</span>
+                          <span><span style={{ color: OVS.b2b, fontWeight: 700 }}>■</span> FTL/PTL</span>
                           <span>{fmt(r.b2b)}</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, fontSize: 11, color: C.t2 }}>
-                          <span><span style={{ color: OV_SERIES.tpl, fontWeight: 700 }}>■</span> 3PL</span>
+                          <span><span style={{ color: OVS.tpl, fontWeight: 700 }}>■</span> 3PL</span>
                           <span>{fmt(r.tpl)}</span>
                         </div>
                       </div>
@@ -4357,20 +4670,20 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     card the fill alone is too faint to hold an edge, so it carries a stroke in
                     the deeper accent (C.acm) to define the bar. Hue clash is not a concern
                     here: yellow against blue and orange separates cleanly (CVD dE 24.7). */}
-                <Bar dataKey="total" name="Total" fill="url(#ovTotalBar)"
-                  radius={[4, 4, 0, 0]} maxBarSize={56} />
-                {/* One shade per stream, stepped by lightness — see OV_SERIES. A white dot
+                <Bar dataKey="total" name="Total" fill={v2on ? TOTAL_NEUTRAL : 'url(#ovTotalBar)'}
+                  radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 56} />
+                {/* One shade per stream, stepped by lightness — see OVS. A white dot
                     ring lifts each marker off the bar behind it, which is the same green
                     family and would otherwise swallow the dots. */}
-                <Line type="monotone" dataKey="b2c" name="B2C courier" stroke={OV_SERIES.b2c}
-                  strokeWidth={2.5} dot={{ r: 3.5, fill: OV_SERIES.b2c, stroke: VIZ.surface, strokeWidth: 1.5 }}
-                  activeDot={{ r: 6, fill: OV_SERIES.b2c, stroke: VIZ.surface, strokeWidth: 2 }} />
-                <Line type="monotone" dataKey="b2b" name="FTL/PTL freight" stroke={OV_SERIES.b2b}
-                  strokeWidth={2.5} dot={{ r: 3.5, fill: OV_SERIES.b2b, stroke: VIZ.surface, strokeWidth: 1.5 }}
-                  activeDot={{ r: 6, fill: OV_SERIES.b2b, stroke: VIZ.surface, strokeWidth: 2 }} />
-                <Line type="monotone" dataKey="tpl" name="3PL warehousing" stroke={OV_SERIES.tpl}
-                  strokeWidth={2.5} dot={{ r: 3.5, fill: OV_SERIES.tpl, stroke: VIZ.surface, strokeWidth: 1.5 }}
-                  activeDot={{ r: 6, fill: OV_SERIES.tpl, stroke: VIZ.surface, strokeWidth: 2 }} />
+                <Line type="monotone" dataKey="b2c" name="B2C courier" stroke={OVS.b2c}
+                  strokeWidth={2.5} dot={{ r: 3.5, fill: OVS.b2c, stroke: VIZ.surface, strokeWidth: 1.5 }}
+                  activeDot={{ r: 6, fill: OVS.b2c, stroke: VIZ.surface, strokeWidth: 2 }} />
+                <Line type="monotone" dataKey="b2b" name="FTL/PTL freight" stroke={OVS.b2b}
+                  strokeWidth={2.5} dot={{ r: 3.5, fill: OVS.b2b, stroke: VIZ.surface, strokeWidth: 1.5 }}
+                  activeDot={{ r: 6, fill: OVS.b2b, stroke: VIZ.surface, strokeWidth: 2 }} />
+                <Line type="monotone" dataKey="tpl" name="3PL warehousing" stroke={OVS.tpl}
+                  strokeWidth={2.5} dot={{ r: 3.5, fill: OVS.tpl, stroke: VIZ.surface, strokeWidth: 1.5 }}
+                  activeDot={{ r: 6, fill: OVS.tpl, stroke: VIZ.surface, strokeWidth: 2 }} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -4388,7 +4701,19 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             note={`${pn.text} · ${fmt(overall.b2cCost)}`} noteTitle={pn.title}
             collapsed={secHid['ov-b2c-cards']} onToggle={() => toggleSec('ov-b2c-cards')} />
         })()}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(232px,1fr))', gap: 12 , ...(secHid['ov-b2c-cards'] ? { display: 'none' } : {}) }}>
+        {v2on && !secHid['ov-b2c-cards'] && (
+          <CostPartnerTable title="B2C courier partners" sub={`${overviewB2cCards.length} partners · ${fmt(overall.b2cCost)}`} callout={dd(ovB2cLines(overviewB2cCards))}
+            rows={overviewB2cCards} onRow={r => openPartner('b2c', 'couriers', r.key)}
+            cols={[
+              { key: 'cost', group: 'Volume', label: 'Cost', render: r => fmt(r.cost) },
+              { key: 'n', group: 'Volume', label: 'Shipments', render: r => fmtN(r.shipments) },
+              { key: 'per', group: 'Rate', label: '₹ / shpmt', title: 'Cost per shipment', render: r => '₹' + r.avgCost.toFixed(2) },
+              { key: 'kg', group: 'Rate', label: '₹ / kg', title: 'Cost per billed kg', render: r => (r.cpk != null ? '₹' + r.cpk.toFixed(2) : '—') },
+              { key: 'val', group: 'Rate', label: '% value', title: 'Freight as a share of shipment value', render: r => (r.pctValue != null ? r.pctValue.toFixed(2) + '%' : '—') },
+            ]}
+            total={{ cost: fmt(overall.b2cCost), n: fmtN(overall.b2cUnits), per: '₹' + (overall.b2cUnits ? overall.b2cCost / overall.b2cUnits : 0).toFixed(2), kg: kpis?.cpk != null ? '₹' + kpis.cpk.toFixed(2) : '—', val: overall.b2cLogisticsPct != null ? overall.b2cLogisticsPct.toFixed(2) + '%' : '—' }} />
+        )}
+        <div className={v2on ? 'xgc-old' : undefined} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(232px,1fr))', gap: 12 , ...(secHid['ov-b2c-cards'] ? { display: 'none' } : {}) }}>
           {overviewB2cCards.map(c => (
             <div key={c.key} className="kpi-card channel-card-hover" style={{ padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: 7 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -4424,7 +4749,18 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             note={`${pn.text} · ${fmt(overall.b2bCost)}`} noteTitle={pn.title}
             collapsed={secHid['ov-b2b-cards']} onToggle={() => toggleSec('ov-b2b-cards')} />
         })()}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(232px,1fr))', gap: 12 , ...(secHid['ov-b2b-cards'] ? { display: 'none' } : {}) }}>
+        {v2on && !secHid['ov-b2b-cards'] && (
+          <CostPartnerTable title="FTL/PTL transport partners" callout={dd(ovFtlLines(b2bPartnerRows, b2bVehCarrierRows))} sub={`${overviewB2bCards.length} partners · ${fmt(overall.b2bCost)}${b2bUnpriced.cost > 0 ? ' · incl. not yet priced' : ''}`}
+            rows={b2bPartnerRows} name={r => (r.unpriced ? `Not yet priced · ${fmtN(r.trips)} trips` : r.key)} onRow={r => (r.unpriced ? null : openPartner('b2b', 'transporters', r.key))}
+            cols={[
+              { key: 'cost', group: 'Volume', label: 'Cost', render: r => fmt(r.cost) },
+              { key: 'n', group: 'Volume', label: 'Trips', render: r => fmtN(r.trips) },
+              { key: 'per', group: 'Rate', label: '₹ / trip', title: 'Cost per trip', render: r => '₹' + Math.round(r.avgCost).toLocaleString('en-IN') },
+              { key: 'mix', group: 'Mix', label: 'Mostly', title: 'Vehicle used for most trips', render: r => r.topVehicle || '—' },
+            ]}
+            total={{ cost: fmt(overall.b2bCost), n: fmtN(overall.b2bUnits), per: '₹' + Math.round(overall.b2bUnits ? overall.b2bCost / overall.b2bUnits : 0).toLocaleString('en-IN'), mix: '' }} />
+        )}
+        <div className={v2on ? 'xgc-old' : undefined} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(232px,1fr))', gap: 12 , ...(secHid['ov-b2b-cards'] ? { display: 'none' } : {}) }}>
           {overviewB2bCards.map(c => (
             <div key={c.key} className="kpi-card channel-card-hover" style={{ padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: 7 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -4510,7 +4846,27 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 note={`${pn.text} · ${fmtN(overall.tplSites)} sites · ${fmt(overall.tplCost)}`} noteTitle={pn.title}
                 collapsed={secHid['ov-tpl-cards']} onToggle={() => toggleSec('ov-tpl-cards')} />
             })()}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(232px,1fr))', gap: 12,
+            {v2on && !secHid['ov-tpl-cards'] && (() => {
+              const rowsT = tpl.partners.map(pp => ({ ...pp, share: overall.tplCost > 0 ? (pp.cost / overall.tplCost) * 100 : 0 }))
+              const ships = tpl.partners.reduce((s, p) => s + (p.shipments > 0 ? p.shipments : 0), 0)
+              const costS = tpl.partners.reduce((s, p) => s + (p.shipments > 0 ? p.cost : 0), 0)
+              const kgs = tpl.partners.reduce((s, p) => s + (p.weight_kg > 0 ? p.weight_kg : 0), 0)
+              const costK = tpl.partners.reduce((s, p) => s + (p.weight_kg > 0 ? p.cost : 0), 0)
+              const tm = tpl.totals?.months
+              return (
+                <CostPartnerTable title="3PL warehousing partners" callout={dd(tplPartnerLines({ cost: overall.tplCost }, tpl.partners))} sub={`${rowsT.length} partners · ${fmtN(overall.tplSites)} sites · ${fmt(overall.tplCost)}`}
+                  rows={rowsT} onRow={r => openPartner('tpl', 'tplPartners', r.key)}
+                  cols={[
+                    { key: 'cost', group: 'Volume', label: 'Cost', render: r => fmt(r.cost) },
+                    { key: 'sites', group: 'Volume', label: 'Sites', render: r => fmtN(r.warehouses) },
+                    { key: 'mo', group: 'Rate', label: '₹ / month', title: 'Cost per month', render: r => (r.months > 0 ? fmt(r.cost / r.months) : '—') },
+                    { key: 'unit', group: 'Rate', label: '₹ / unit', title: 'Cost per dispatched unit', render: r => (r.shipments > 0 ? money1(r.cost / r.shipments) : '—') },
+                    { key: 'kg', group: 'Rate', label: '₹ / kg', title: 'Cost per kg handled', render: r => (r.weight_kg > 0 ? money1(r.cost / r.weight_kg) : '—') },
+                  ]}
+                  total={{ cost: fmt(overall.tplCost), sites: fmtN(overall.tplSites), mo: tm > 0 ? fmt(overall.tplCost / tm) : '—', unit: ships > 0 ? money1(costS / ships) : '—', kg: kgs > 0 ? money1(costK / kgs) : '—' }} />
+              )
+            })()}
+            <div className={v2on ? 'xgc-old' : undefined} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(232px,1fr))', gap: 12,
               ...(secHid['ov-tpl-cards'] ? { display: 'none' } : {}) }}>
               {tpl.partners.map(pp => {
                 const pct = overall.tplCost > 0 ? (pp.cost / overall.tplCost) * 100 : 0
@@ -4578,7 +4934,45 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             tabs read as one dashboard. Every figure derives from b2bHead, which is built off
             the per-transporter rows — so the whole block responds to the sidebar selection
             rather than only the charts below it. */}
-        <div style={{ display: 'grid', gridTemplateColumns: '2.2fr 5fr', gap: 14, alignItems: 'stretch' }}>
+        {v2on && (() => {
+          // One figure: the invoice-ledger total (same as Overview). The part not yet in the priced-trip table is its own named line.
+          const spend = b2bHead ? b2bHead.spend : b2b.totals.cost
+          const trips = b2bHead ? b2bHead.trips : b2b.totals.trips
+          const pal = SERIES.slice(0, 4)
+          const top = b2bTransRows.slice(0, 3)
+          const rest = b2bTransRows.slice(3).reduce((s, r) => s + r.cost, 0) + b2bUnpriced.cost
+          const parts = top.map((r, i) => ({ label: r.key, value: r.cost, color: pal[i], text: `${fmt(r.cost)} · ${spend ? ((r.cost / spend) * 100).toFixed(0) : 0}%` }))
+          if (rest > 0) parts.push({ label: b2bUnpriced.cost > 0 && b2bTransRows.length <= 3 ? 'Not yet priced' : 'Others', value: rest, color: pal[3], text: fmt(rest) })
+          const ledM = new Map((b2b.allMonths || b2b.months || []).map(m => [m.key, m]))
+          const rowsM = b2bVarMonthRows.map(m => { const l = !(filters.couriers || []).length && !(filters.vehicleTypes || []).length && !(filters.freightTypes || []).length ? ledM.get(m.raw) : null; const billed = l ? Number(l.cost) || 0 : m.billed, tr = l ? Number(l.trips) || 0 : m.trips; return { ...m, billed, trips: tr, perTrip: tr ? billed / tr : 0 } })
+          const selM = filters.months || [], lastM = (selM.length ? rowsM.filter(m => selM.includes(m.raw)) : rowsM).slice(-1)[0], prevM = lastM ? rowsM[rowsM.findIndex(m => m.raw === lastM.raw) - 1] : null
+          const mom = lastM && prevM && prevM.billed ? (lastM.billed / prevM.billed - 1) * 100 : (b2bHead && b2bHead.momPct != null ? b2bHead.momPct : null)
+          return (
+            <>
+              <CostHeadline
+                eyebrow="FTL/PTL freight cost"
+                value={fmt(spend)}
+                delta={mom == null ? null : { pct: mom, up: mom > 0, good: mom < 0, note: 'vs previous month' }}
+                context={[
+                  b2bVariance?.freightPctValue != null ? `${b2bVariance.freightPctValue.toFixed(2)}% of shipment value` : null,
+                  `${fmtN(trips)} trips`, `${fmtN(b2bHead ? b2bHead.lanes : b2b.totals.lanes)} lanes`, `${fmtN(b2bTransRows.length)} transporters`,
+                ].filter(Boolean).join(' · ')}
+                boxTitle="Spend by transporter" boxTotal={fmt(spend)}
+                parts={parts}
+                chart={{ rows: rowsM, series: [{ key: 'billed', label: 'Freight', color: COST_COLORS.b2c }], mode: 'bar', fmtVal: v => fmt(v), caption: 'Freight spend, per month' }}
+                kpis={[
+                  { id: 'trip', label: 'Avg cost / trip', value: '₹' + Math.round(trips ? spend / trips : 0).toLocaleString('en-IN'), sub: b2bHead ? `across ${fmtN(b2bHead.lanes)} lanes` : '', chart: { rows: rowsM, series: [{ key: 'perTrip', label: 'Cost per trip', color: COST_COLORS.b2c }], mode: 'line', fmtVal: v => '₹' + Math.round(v).toLocaleString('en-IN'), caption: 'Cost per trip, per month' } },
+                  { id: 'rent', label: 'Rental fixed vehicle', value: fixedVeh && fixedVeh.months > 0 ? fmt(fixedVeh.cost / fixedVeh.months) : '—', sub: fixedVeh && fixedVeh.vehicles > 0 ? `${fmtN(fixedVeh.distinct_vehicles)} vehicles` : 'none uploaded for this period' },
+                  { id: 'veh', label: 'Vehicle types', value: fmtN(b2bVehicleRows.length), sub: b2bVehicleRows[0] ? `${b2bVehicleRows[0].vehicle} leads · ${fmt(b2bVehicleRows[0].cost)}` : '' },
+                  { id: 'tt', label: 'Top transporter share', value: b2bTransRows[0] && spend ? ((b2bTransRows[0].cost / spend) * 100).toFixed(1) + '%' : '—', sub: b2bTransRows[0] ? b2bTransRows[0].key : '' },
+                  { id: 't3', label: 'Top 3 lane share', value: b2bHead ? b2bHead.top3Pct.toFixed(1) + '%' : '—', sub: 'of total freight spend' },
+                ]}
+              />
+              <CostSay title="What stands out" lines={dd(freightLines(b2bHead, b2bTransRows, b2bSole, b2bTransRows.reduce((s, x) => s + x.cost, 0) + b2bUnpriced.cost))} />
+            </>
+          )
+        })()}
+        <div className={v2on ? 'xgc-old' : undefined} style={{ display: 'grid', gridTemplateColumns: '2.2fr 5fr', gap: 14, alignItems: 'stretch' }}>
           <Hero
             label="Total Freight Cost"
             value={fmt(b2bHead ? b2bHead.spend : b2b.totals.cost)}
@@ -4599,15 +4993,15 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 <AreaChart data={b2bVarMonthRows} margin={{ top: 6, right: 0, bottom: 0, left: 0 }}>
                   <defs>
                     <linearGradient id="ftlHero" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={SER.blue} stopOpacity={0.22} />
-                      <stop offset="95%" stopColor={SER.blue} stopOpacity={0} />
+                      <stop offset="5%" stopColor={S2.blue} stopOpacity={0.22} />
+                      <stop offset="95%" stopColor={S2.blue} stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   {/* Hidden axis bound to month: without it Recharts labels the tooltip by
                       array index and the hover reads "1" instead of "Apr 2026". */}
                   <XAxis dataKey="month" hide />
                   <Tooltip content={<ChartTooltip formatter={v => fmt(v)} />} />
-                  <Area type="monotone" dataKey="billed" name="Freight" stroke={SER.blue}
+                  <Area type="monotone" dataKey="billed" name="Freight" stroke={S2.blue}
                     strokeWidth={2} fill="url(#ftlHero)" />
                 </AreaChart>
               </ResponsiveContainer>
@@ -4703,12 +5097,13 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             </div>
             )
           }>
+        {v2on && <CostCallout lines={dd(ftlTrendLines(upTo(b2bTrendRows, 'raw', selMonth, b2bTrendWindow.length)))} />}
           <div style={{ height: 210, marginTop: isMobile ? 20 : 0 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={b2bTrendWindow} margin={{ top: 12, right: isMobile ? -28 : 14, left: isMobile ? -4 : 4, bottom: 4 }}>
+              <ComposedChart {...(v2on ? { barCategoryGap: 12 } : {})} data={b2bTrendWindow} margin={{ top: 12, right: isMobile ? -28 : 14, left: isMobile ? -4 : 4, bottom: 4 }}>
                 {/* Its own gradient id: two SVG gradients sharing one id resolve to whichever
                     mounted last, which silently blanks one chart's bars. */}
-                <BarGradient id="ftlTrendBar" />
+                <BG id="ftlTrendBar" />
                 <CartesianGrid stroke={VIZ.grid} vertical={false} />
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: VIZ.muted }}
                   axisLine={{ stroke: VIZ.axis }} tickLine={false} />
@@ -4733,7 +5128,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                         <div style={{ fontSize: 11.5, color: C.acm, marginTop: 5, fontWeight: 600 }}>
                           ₹{Math.round(r.perTrip).toLocaleString('en-IN')} / trip
                         </div>
-                        <div style={{ fontSize: 11.5, color: '#2BB3A3', fontWeight: 600 }}>
+                        <div style={{ fontSize: 11.5, color: S2.aqua, fontWeight: 600 }}>
                           {r.ftlShare.toFixed(1)}% full-truck
                         </div>
                       </div>
@@ -4741,16 +5136,16 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   }} />
                 <Legend {...chartLegendProps({ fontSize: 11.5 })} />
                 <Bar yAxisId="spend" dataKey="billed" name="Total freight spend"
-                  fill="url(#ftlTrendBar)" radius={[4, 4, 0, 0]} maxBarSize={64} />
+                  fill={v2on ? TOTAL_NEUTRAL : 'url(#ftlTrendBar)'} radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 64} />
                 <Line yAxisId="unit" type="monotone" dataKey="perTrip" name="Cost / trip"
-                  stroke={C.acm} strokeWidth={2.5}
-                  dot={{ r: 3.5, fill: C.acm, stroke: VIZ.surface, strokeWidth: 2 }}
-                  activeDot={{ r: 6, fill: C.acm, stroke: VIZ.surface, strokeWidth: 2 }} />
+                  stroke={(v2on ? SERIES[0] : C.acm)} strokeWidth={2.5}
+                  dot={{ r: 3.5, fill: (v2on ? SERIES[0] : C.acm), stroke: VIZ.surface, strokeWidth: 2 }}
+                  activeDot={{ r: 6, fill: (v2on ? SERIES[0] : C.acm), stroke: VIZ.surface, strokeWidth: 2 }} />
                 {/* Dashed so it reads as a share, not a second rupee series sharing the axis. */}
                 <Line yAxisId="unit" type="monotone" dataKey="ftlShare" name="FTL share %"
-                  stroke="#2BB3A3" strokeWidth={2.5} strokeDasharray="4 3"
-                  dot={{ r: 3.5, fill: '#2BB3A3', stroke: VIZ.surface, strokeWidth: 2 }}
-                  activeDot={{ r: 6, fill: '#2BB3A3', stroke: VIZ.surface, strokeWidth: 2 }} />
+                  stroke={S2.aqua} strokeWidth={2.5} strokeDasharray="4 3"
+                  dot={{ r: 3.5, fill: S2.aqua, stroke: VIZ.surface, strokeWidth: 2 }}
+                  activeDot={{ r: 6, fill: S2.aqua, stroke: VIZ.surface, strokeWidth: 2 }} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -4786,6 +5181,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(360px,1fr))', gap: 14 , ...(secHid['ftl-transporters'] ? { display: 'none' } : {}) }}>
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Spend by transporter"
             note="a gap means no invoice was raised that period">
+            {v2on && <CostCallout pair lines={dd(ftlTransTrendLines(upTo(b2bTransTrendRows, 'raw', selMonth), b2bTransKeys))} />}
             <div style={{ flex: 1, minHeight: 210 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={b2bTransTrendRows} margin={{ top: 10, right: 14, left: 4, bottom: 4 }}>
@@ -4800,7 +5196,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       transporter keeps its colour even as the series count changes. */}
                   {b2bTransKeys.map((k, idx) => (
                     <Line key={k} type="monotone" dataKey={k} name={k}
-                      stroke={DRIFT.colors[idx % DRIFT.colors.length]} strokeWidth={2}
+                      stroke={DRc[idx % DRc.length]} strokeDasharray={v2on && idx >= SERIES.length ? '5 3' : undefined} strokeWidth={2}
                       dot={{ r: 3 }} connectNulls={false} />
                   ))}
                 </LineChart>
@@ -4810,6 +5206,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
 
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Transporter share"
             note="spend, unit cost and share of the freight book">
+            {v2on && <CostCallout pair lines={dd(ftlRateLines(b2bVehCarrierRows))} />}
             <DataTable
               columns={[
                 { key: 'key', label: 'Transporter' },
@@ -4818,7 +5215,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 { key: 'avgCost', label: 'Avg Cost / Trip', align: 'center', render: (_, r) => '₹' + Math.round(r.avgCost).toLocaleString('en-IN') },
                 { key: 'share', label: 'Share', align: 'center', render: (_, r) => <ShareBar pct={r.share}>{r.share.toFixed(1) + '%'}</ShareBar> },
               ]}
-              rows={b2bTransRows}
+              rows={b2bPartnerRows}
+              footer={v2on ? { trips: fmtN(b2bTransRows.reduce((s, t) => s + t.trips, 0) + b2bUnpriced.trips), cost: fmt(b2bTransRows.reduce((s, t) => s + t.cost, 0) + b2bUnpriced.cost), avgCost: '₹' + Math.round((() => { const c = b2bTransRows.reduce((s, t) => s + t.cost, 0) + b2bUnpriced.cost, t = b2bTransRows.reduce((s, t2) => s + t2.trips, 0) + b2bUnpriced.trips; return t ? c / t : 0 })()).toLocaleString('en-IN'), share: '100%' } : undefined}
             />
           </Card>
         </div>
@@ -4833,10 +5231,11 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(360px,1fr))', gap: 14 , ...(secHid['ftl-vehicles'] ? { display: 'none' } : {}) }}>
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Spend by vehicle type"
             note="total freight per vehicle">
+            {v2on && <CostCallout pair lines={dd(ftlVehicleLines(b2bVehicleRows, 'spend'))} />}
             <div style={{ flex: 1, minHeight: 210 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={b2bVehicleRows} margin={{ top: 10, right: 14, left: 4, bottom: 4 }}>
-                  <BarGradient id="gVehSpend" />
+                <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={b2bVehicleRows} margin={{ top: 10, right: 14, left: 4, bottom: 4 }}>
+                  <BG id="gVehSpend" />
                   <CartesianGrid stroke={VIZ.grid} vertical={false} />
                   <XAxis dataKey="vehicle" tick={{ fontSize: 10, fill: VIZ.muted }}
                     axisLine={{ stroke: VIZ.axis }} tickLine={false} interval={0}
@@ -4861,7 +5260,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       )
                     }} />
                   <Bar dataKey="cost" name="Freight spend" fill="url(#gVehSpend)"
-                    radius={[4, 4, 0, 0]} maxBarSize={38} />
+                    radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 38} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -4869,16 +5268,17 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
 
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Cost per trip by vehicle"
             note="the comparable unit rate — total spend only reflects how often it was used">
+            {v2on && <CostCallout pair lines={dd(ftlVehicleLines(b2bVehicleRows, 'rate'))} />}
             <div style={{ flex: 1, minHeight: 210 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={b2bVehicleRows} layout="vertical"
+                <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={b2bVehicleRows} layout="vertical"
                   margin={{ top: 6, right: 62, left: 8, bottom: 4 }}>
                   {/* Horizontal bars, so the ramp runs left-to-right rather than top-down. */}
-                  <BarGradient id="gVehRate" horizontal />
+                  <BG id="gVehRate" horizontal />
                   <CartesianGrid stroke={VIZ.grid} horizontal={false} />
                   <XAxis type="number" tick={{ fontSize: 10.5, fill: VIZ.muted }} axisLine={false}
                     tickLine={false} tickFormatter={v => fmt(v)} />
-                  <YAxis type="category" dataKey="vehicle" width={72}
+                  <YAxis type="category" dataKey="vehicle" width={72} interval={0}
                     tick={{ fontSize: 10, fill: VIZ.muted }} axisLine={false} tickLine={false} />
                   <Tooltip cursor={{ fill: 'rgba(11,11,11,0.04)' }}
                     content={({ active, payload }) => {
@@ -4905,6 +5305,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
 
         <div style={{ marginTop: 14 , ...(secHid['ftl-vehicles'] ? { display: 'none' } : {}) }}>
           <Card>
+            {v2on && <CostCallout lines={dd(ftlVehicleLines(b2bVehicleRows))} />}
             <DataTable
               columns={[
                 { key: 'vehicle', label: 'Vehicle' },
@@ -4923,10 +5324,11 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         <SectionHdr title="Lane Detail" note="one row per lane and vehicle size — the grain a freight rate is quoted at" collapsed={secHid['ftl-lanes']} onToggle={() => toggleSec('ftl-lanes')} />
         <div style={{ marginTop: 14 , ...(secHid['ftl-lanes'] ? { display: 'none' } : {}) }}>
           <Card>
+            {v2on && <CostCallout lines={dd(ftlLaneLines(b2bLaneVehRows))} />}
             <DataTable
               columns={[
                 { key: 'lane', label: 'Lane' },
-                { key: 'vehicle', label: 'Vehicle', align: 'center' },
+                { key: 'vehicle', label: 'Vehicle', align: v2on ? undefined : 'center' },
                 { key: 'trips', label: 'Trips', align: 'center', render: (_, r) => fmtN(r.trips) },
                 { key: 'cost', label: 'Total', align: 'center', render: (_, r) => fmt(r.cost) },
                 { key: 'avgCost', label: 'Avg Cost / Trip', align: 'center', render: (_, r) => '₹' + Math.round(r.avgCost).toLocaleString('en-IN') },
@@ -4950,6 +5352,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               are what a reader actually needs for those two. */}
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Freight type mix"
             note="share of total freight spend">
+            {v2on && <CostCallout pair lines={dd(ftlTypeLines(b2bTypeRows))} />}
             {/* flex:1, not a fixed 168px. This card shares an auto-fit grid row with Rate
                 consistency by lane, which sizes to its row count — so the card grows but a
                 fixed-height chart left the donut stranded at the top with dead space under
@@ -4979,7 +5382,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     stroke={VIZ.surface} strokeWidth={2} label={false} labelLine={false}>
                     {/* Fixed order by spend, so a type keeps its colour as the filter changes. */}
                     {b2bTypeRows.map((r, i) => (
-                      <Cell key={r.key} fill={[SER.blue, SER.orange, SER.aqua][i % 3]} />
+                      <Cell key={r.key} fill={[S2.blue, S2.orange, S2.aqua][i % 3]} />
                     ))}
                   </Pie>
                 </PieChart>
@@ -4990,7 +5393,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', justifyContent: 'center', marginTop: 2, marginBottom: 8 }}>
               {b2bTypeRows.map((r, i) => (
                 <span key={r.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, color: C.t2 }}>
-                  <span style={{ width: 8, height: 8, borderRadius: 2, background: [SER.blue, SER.orange, SER.aqua][i % 3], flexShrink: 0 }} />
+                  <span style={{ width: 8, height: 8, borderRadius: 2, background: [S2.blue, S2.orange, S2.aqua][i % 3], flexShrink: 0 }} />
                   {r.key} <strong style={{ color: C.t1 }}>{r.share.toFixed(1)}%</strong>
                 </span>
               ))}
@@ -5012,18 +5415,19 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               stake (spread x trips), so a wide gap on two trips does not outrank a smaller
               one repeated two hundred times. */}
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Rate consistency by lane"
-            note="cheapest to dearest trip on the same lane and vehicle · all periods · min 8 trips">
-            {b2bSpreadRows.length ? (
+            note={v2on ? `P10 to P90 per trip · ${b2bSpreadV2.label || 'selected period'} · 5+ trips` : 'cheapest to dearest trip on the same lane and vehicle · all periods · min 8 trips'}>
+            {v2on && <CostCallout pair lines={dd(ftlSpreadLines(v2on ? b2bSpreadV2.rows : b2bSpreadRows))} />}
+            {spreadShown.length ? (
               <>
                 {/* Height follows the row count: 8 lanes in a fixed 200px left ~25px a
                     row, so a two-line label overlapped its neighbour's bar. 34px a row
                     plus the axis gives each label its own line and a clear gap. */}
-                <div style={{ flex: 1, minHeight: Math.max(200, b2bSpreadRows.length * 34 + 40) }}>
+                <div style={{ flex: 1, minHeight: Math.max(200, spreadShown.length * 34 + 40) }}>
                   <ResponsiveContainer width="100%" height="100%">
                     {/* A floating band: `lo` is stacked first with a transparent fill and the
                         visible bar sits on top of it, so each bar spans min to max. Recharts
                         has no native range bar. */}
-                    <BarChart data={b2bSpreadRows} layout="vertical"
+                    <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={spreadShown} layout="vertical"
                       margin={{ top: 6, right: 58, left: 4, bottom: 4 }}>
                       <CartesianGrid stroke={VIZ.grid} horizontal={false} />
                       <XAxis type="number" tick={{ fontSize: 10.5, fill: VIZ.muted }}
@@ -5033,7 +5437,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                           ("Pune → Hyderabad · 20FT") and wrapped to two lines at the old
                           width. The truncation point drops to 22 so anything longer is
                           shortened rather than wrapped — one line per lane either way. */}
-                      <YAxis type="category" dataKey="key" width={176}
+                      <YAxis type="category" dataKey="key" width={176} interval={0}
                         tick={{ fontSize: 10, fill: C.t2 }} axisLine={false} tickLine={false}
                         interval={0}
                         tickFormatter={v => (String(v).length > 22 ? String(v).slice(0, 21) + '…' : v)} />
@@ -5046,32 +5450,38 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                               <div style={{ fontSize: 11.5, fontWeight: 700, color: C.t1, marginBottom: 6 }}>{r.lane}</div>
                               <div style={{ fontSize: 10.5, color: C.t3, marginBottom: 6 }}>{r.vehicle} · {fmtN(r.trips)} trips</div>
                               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, fontSize: 11.5, color: C.t2 }}>
-                                <span>Cheapest</span><span>{fmt(r.lo)}</span>
+                                <span>{v2on ? 'P10 (cheaper trips)' : 'Cheapest'}</span><span>{fmt(r.lo)}</span>
                               </div>
                               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, fontSize: 11.5, color: C.t2 }}>
                                 <span>Average</span><span>{fmt(r.avg)}</span>
                               </div>
                               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, fontSize: 11.5, color: C.t2, marginBottom: 5 }}>
-                                <span>Dearest</span><span>{fmt(r.hi)}</span>
+                                <span>{v2on ? 'P90 (dearer trips)' : 'Dearest'}</span><span>{fmt(r.hi)}</span>
                               </div>
                               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, fontSize: 11.5, fontWeight: 700, color: C.t1, borderTop: `1px solid ${C.border2}`, paddingTop: 5 }}>
-                                <span>Spread</span><span>{fmt(r.spread)} ({r.spreadPct.toFixed(0)}%)</span>
+                                <span>{v2on ? 'Range' : 'Spread'}</span><span>{fmt(r.spread)}{v2on ? '' : ` (${r.spreadPct.toFixed(0)}%)`}</span>
                               </div>
                             </div>
                           )
                         }} />
-                      <Bar dataKey="lo" stackId="s" fill="transparent" isAnimationActive={false} />
+                      <Bar dataKey="lo" stackId="s" fill="transparent" isAnimationActive={false} {...(v2on ? { maxBarSize: 16 } : {})} />
                       {/* 16px against a 34px row: enough weight to read as a band without
                           closing the gap between neighbours. At the old 13px in a taller
                           row the bars looked stranded. */}
-                      <Bar dataKey="band" stackId="s" fill={SER.blue} radius={[3, 3, 3, 3]} barSize={16}>
-                        <LabelList dataKey="spreadPct" position="right"
-                          formatter={v => '+' + Math.round(v) + '%'}
+                      <Bar dataKey="band" stackId="s" fill={S2.blue} radius={[3, 3, 3, 3]} barSize={16}>
+                        <LabelList dataKey={v2on ? 'rangeLabel' : 'spreadPct'} position="right"
+                          formatter={v => (v2on ? v : '+' + Math.round(v) + '%')}
                           style={{ fontSize: 10, fill: C.t2, fontWeight: 600 }} />
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
+                {v2on ? (
+                  <div style={{ marginTop: 8, fontSize: 11, color: C.t3, lineHeight: 1.5 }}>
+                    Each bar covers the middle 80% of trips (10th to 90th percentile of the bill per trip) on that lane and
+                    vehicle in the selected period, so one stray bill cannot set the range. Only lanes with 5+ trips are shown, from the latest 500 bills.
+                  </div>
+                ) : (
                 <div style={{ marginTop: 8, fontSize: 11, color: C.t3, lineHeight: 1.5 }}>
                   Each bar runs from the cheapest to the dearest trip billed on that lane and
                   vehicle, across every billing period rather than the one selected above —
@@ -5080,11 +5490,11 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   be a rate that legitimately changed mid-year; either way it is worth
                   checking against the rate card before assuming the average is the rate.
                 </div>
+                )}
               </>
             ) : (
               <div style={{ fontSize: 12.5, color: C.t2 }}>
-                No lane has 8+ trips on one vehicle size yet, so there is no rate pattern to
-                read — only individual quotes.
+                {v2on ? 'No lane has 5+ billed trips on one vehicle size in the selected period, so there is no rate pattern to read.' : 'No lane has 8+ trips on one vehicle size yet, so there is no rate pattern to read — only individual quotes.'}
               </div>
             )}
           </Card>
@@ -5093,22 +5503,24 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         {/* The raw invoice table, moved here from the B2C tab where it didn't belong. */}
         <SectionHdr title="Transporter Invoices" note="most recent 500 bills" collapsed={secHid['ftl-invoices']} onToggle={() => toggleSec('ftl-invoices')} />
         <Card style={secHid['ftl-invoices'] ? { display: 'none' } : undefined}>
+          {v2on && <CostCallout lines={dd(ftlInvoiceLines(b2bRowsLane))} />}
           {b2bRows && b2bRows.length ? (
             <DataTable
               columns={[
                 { key: 'month_year', label: 'Period', render: (_, r) => monthLabel(r.month_year) },
                 { key: 'transporter_name', label: 'Transporter' },
-                { key: 'origin_location', label: 'Origin' },
-                { key: 'destination_location', label: 'Destination' },
-                { key: 'vehicle_type', label: 'Vehicle', align: 'center',
+                ...(v2on
+                  ? [{ key: 'lane', label: 'Lane', render: (_, r) => <span title={`${r.origin_location || '—'} → ${r.destination_location || '—'}`}>{r.lane || '—'}</span> }]
+                  : [{ key: 'origin_location', label: 'Origin' }, { key: 'destination_location', label: 'Destination' }]),
+                { key: 'vehicle_type', label: 'Vehicle', align: v2on ? undefined : 'center',
                   // Normalised to the same key the charts group on, so "20 FT", "20FT" and
                   // "20 Ft" read as one vehicle here too rather than three.
-                  render: (_, r) => vehicleKeyOf(r.vehicle_type) },
-                { key: 'vehicle_number', label: 'Vehicle No.', align: 'center' },
-                { key: 'freight_type', label: 'Type', align: 'center' },
+                  render: (_, r) => { const v = vehicleKeyOf(r.vehicle_type); return v2on && v === '—' ? 'Not specified' : v } },
+                { key: 'vehicle_number', label: 'Vehicle No.', align: v2on ? undefined : 'center' },
+                { key: 'freight_type', label: 'Type', align: v2on ? undefined : 'center' },
                 { key: 'total_cost', label: 'Total', align: 'center', render: (_, r) => fmt(r.total_cost) },
               ]}
-              rows={b2bRows}
+              rows={v2on ? b2bRowsLane : b2bRows}
               maxRows={500}
               maxHeight={382}
             />
@@ -5171,11 +5583,54 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       const last = mRates[mRates.length - 1], prev = mRates[mRates.length - 2]
       const rateDelta = last && prev && prev.per_ship > 0
         ? ((last.per_ship - prev.per_ship) / prev.per_ship) * 100 : null
+      // New layout headline: warehousing cost against the previous billed month (one month selected only),
+      // green when cost falls. The ₹/unit move above stays, as a line under "What stands out".
+      const mk1 = t.monthKeys || []
+      const ci = mk1.length === 1 ? tplTrendMonths.findIndex(m => m.key === mk1[0]) : -1
+      const pm = ci > 0 ? tplTrendMonths[ci - 1] : null
+      const costDelta = pm && pm.cost > 0 ? ((t.cost - pm.cost) / pm.cost) * 100 : null
+      // Cost per unit for the SELECTED month against the previous billed month (not the latest two months overall).
+      const curM = mk1.length === 1 && ci >= 0 ? tplTrendMonths[ci] : null
+      const selRate = curM && pm && curM.shipments > 0 && pm.shipments > 0 && pm.cost > 0
+        ? { pct: ((curM.cost / curM.shipments) / (pm.cost / pm.shipments) - 1) * 100, prev: monthLabel(pm.key), from: pm.cost / pm.shipments, to: curM.cost / curM.shipments } : null
 
       return (
       <>
         {/* No leading spacer — see the Overview block; B2C has none and sets the gap. */}
-        <div style={{ display: 'grid', gridTemplateColumns: '2.2fr 5fr', gap: 14, alignItems: 'stretch' }}>
+        {v2on && (() => {
+          // v6: the split box is by charge (the partner split is the table below).
+          const otherFee = Math.max(0, t.cost - (t.operation_fee || 0) - (t.rental_fee || 0))
+          const parts = [
+            { label: 'Operations', value: t.operation_fee || 0, color: COST_COLORS.b2c },
+            { label: 'Rental', value: t.rental_fee || 0, color: COST_COLORS.b2b },
+            { label: 'Other', value: otherFee, color: COST_COLORS.tpl },
+          ].filter(x => x.value > 0.5).map(x => ({ ...x, text: `${fmt(x.value)} · ${share(x.value).toFixed(0)}%` }))
+          const rowsM = tplTrendMonths.map(m => ({ ...m, label: monthLabel(m.key), raw: m.key, perUnit: m.shipments > 0 ? m.cost / m.shipments : 0 }))
+          return (
+            <>
+              <CostHeadline
+                eyebrow="3PL warehousing cost"
+                value={fmt(t.cost)}
+                delta={costDelta != null ? { pct: costDelta, up: costDelta > 0, good: costDelta <= 0, note: `vs ${monthLabel(pm.key)}` } : null}
+                context={`${fmt(perMonth)} per month · ${fmtN(t.partners)} partners · ${fmtN(t.warehouses)} sites${pm ? ` · ${monthLabel(pm.key)} ${fmt(pm.cost)}` : ''}`}
+                boxTitle="Warehousing by charge" boxTotal={fmt(t.cost)}
+                parts={parts}
+                chart={{ rows: rowsM, series: [{ key: 'cost', label: 'Warehousing', color: COST_COLORS.b2c }], mode: 'bar', fmtVal: v => fmt(v), caption: 'Warehousing spend, per month' }}
+                kpis={[
+                  { id: 'unit', label: 'Cost / unit', value: perShip != null ? money1(perShip) : '—', sub: perShip != null ? `across ${fmtN(totalShip)} units` : 'no volume matched', chart: { rows: rowsM, series: [{ key: 'perUnit', label: 'Cost per unit', color: COST_COLORS.b2c }], mode: 'line', fmtVal: v => '₹' + v.toFixed(0), caption: 'Cost per unit, per month' } },
+                  { id: 'kg', label: 'Cost / kg', value: perKg != null ? money1(perKg) : '—', sub: perKg != null ? `${fmtN(Math.round(totalKg))} kg handled` : 'no weight matched' },
+                  { id: 'site', label: 'Cost / site / month', value: t.warehouses > 0 && t.months > 0 ? fmt(t.cost / t.warehouses / t.months) : '—', sub: `${fmtN(t.warehouses)} sites · ${fmtN(t.months)} month${t.months === 1 ? '' : 's'}` },
+                  { id: 'ops', label: 'Operations', value: fmt(t.operation_fee), sub: `${share(t.operation_fee).toFixed(1)}% of spend` },
+                  { id: 'rent', label: 'Rental', value: t.rental_fee > 0 ? fmt(t.rental_fee) : '—', sub: t.rental_fee > 0 ? `${share(t.rental_fee).toFixed(1)}% · fixed, volume-blind` : 'nothing billed' },
+                  { id: 'wt', label: 'Avg unit weight', value: avgWt != null ? `${avgWt.toFixed(2)} kg` : '—', sub: 'dispatched weight ÷ units' },
+                  { id: 'wp', label: '% of value', info: 'Warehousing cost as a share of the shipment value in the same months.', value: tplValuePct != null ? tplValuePct.toFixed(2) + '%' : '—', sub: tplValuePct != null ? `${fmt(t.cost)} on ${fmt(tplShipValue)} shipped` : 'no matching months' },
+                ]}
+              />
+              <CostSay title="What stands out" sub={pm ? `${monthLabel(mk1[0])} vs ${monthLabel(pm.key)}` : null} lines={dd(tplLines(t, tpl.partners, selRate || (mk1.length === 1 ? null : (rateDelta != null ? { pct: rateDelta, prev: monthLabel(prev.key), from: prev.per_ship, to: last.per_ship } : null))))} />
+            </>
+          )
+        })()}
+        <div className={v2on ? 'xgc-old' : undefined} style={{ display: 'grid', gridTemplateColumns: '2.2fr 5fr', gap: 14, alignItems: 'stretch' }}>
           <Hero
             label="Total Warehousing Cost"
             value={fmt(t.cost)}
@@ -5192,11 +5647,11 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 <AreaChart data={tplTrendMonths} margin={{ top: 6, right: 0, bottom: 0, left: 0 }}>
                   <defs>
                     <linearGradient id="tplHero" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={SER.blue} stopOpacity={0.22} />
-                      <stop offset="95%" stopColor={SER.blue} stopOpacity={0} />
+                      <stop offset="5%" stopColor={S2.blue} stopOpacity={0.22} />
+                      <stop offset="95%" stopColor={S2.blue} stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <Area type="monotone" dataKey="cost" stroke={SER.blue}
+                  <Area type="monotone" dataKey="cost" stroke={S2.blue}
                     strokeWidth={2} fill="url(#tplHero)" />
                 </AreaChart>
               </ResponsiveContainer>
@@ -5245,9 +5700,30 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           </div>
         </div>
 
-        <SectionHdr title="3PL Partners" note={`${fmtN(tpl.partners.length)} partners · ${fmt(t.cost)}`}
+        <SectionHdr title={v2on ? 'Warehousing partners' : '3PL Partners'} note={`${fmtN(tpl.partners.length)} partners · ${fmt(t.cost)}`}
           collapsed={secHid['tpl-partners']} onToggle={() => toggleSec('tpl-partners')} />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(232px,1fr))', gap: 12,
+        {v2on && !secHid['tpl-partners'] && (() => {
+          const blend = perShip
+          const rows = tpl.partners.map(pp => ({ key: pp.key, share: share(pp.cost), cost: pp.cost, sites: pp.warehouses, perMonth: pp.months > 0 ? pp.cost / pp.months : null, perUnit: pp.shipments > 0 ? pp.cost / pp.shipments : null, perKg: pp.weight_kg > 0 ? pp.cost / pp.weight_kg : null }))
+          const unit = (v, bad) => (v == null ? '—' : <span style={bad ? { color: '#b5483b', fontWeight: 700 } : undefined}>{money1(v)}</span>)
+          return (
+            <CostPartnerTable
+              title="3PL warehousing partners" sub={(t.monthKeys || []).length > 3 ? `${monthLabel(t.monthKeys[0])} – ${monthLabel(t.monthKeys[t.monthKeys.length - 1])}` : (t.monthKeys || []).map(monthLabel).join(', ')}
+              callout={dd(tplPartnerLines(t, tpl.partners))}
+              shareLabel="Share of spend" totalLabel={`Total · ${fmtN(tpl.partners.length)} partner${tpl.partners.length === 1 ? '' : 's'}`}
+              cols={[
+                { key: 'cost', label: 'Cost', title: 'Warehousing cost', render: r => <b>{fmt(r.cost)}</b> },
+                { key: 'sites', label: 'Sites', title: 'Warehouses billed', render: r => fmtN(r.sites) },
+                { key: 'perMonth', label: '₹ / month', title: 'Cost per billed month', render: r => (r.perMonth != null ? fmt(r.perMonth) : '—') },
+                { key: 'perUnit', label: '₹ / unit', title: 'Cost per unit handled', render: r => unit(r.perUnit, blend > 0 && r.perUnit != null && r.perUnit >= blend * COST_RULES.tplPartner.gapMult) },
+                { key: 'perKg', label: '₹ / kg', title: 'Cost per kg handled', render: r => (r.perKg != null ? money1(r.perKg) : '—') },
+              ]}
+              rows={rows}
+              total={{ cost: fmt(t.cost), sites: fmtN(t.warehouses), perMonth: fmt(perMonth), perUnit: perShip != null ? money1(perShip) : '—', perKg: perKg != null ? money1(perKg) : '—' }}
+            />
+          )
+        })()}
+        <div className={v2on ? 'xgc-old' : undefined} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(232px,1fr))', gap: 12,
           ...(secHid['tpl-partners'] ? { display: 'none' } : {}) }}>
           {tpl.partners.map(pp => {
             const pct = share(pp.cost)
@@ -5267,7 +5743,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   it — at 7 partners a share-of-total bar would leave every card nearly empty. */}
               <div style={{ height: 3, borderRadius: 2, background: C.border, overflow: 'hidden' }}>
                 <div style={{
-                  height: '100%', borderRadius: 2, background: SER.blue,
+                  height: '100%', borderRadius: 2, background: S2.blue,
                   width: `${tpl.partners[0]?.cost > 0 ? (pp.cost / tpl.partners[0].cost) * 100 : 0}%`,
                 }} />
               </div>
@@ -5289,6 +5765,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           note="cost per unit against spend — the rate is what the chart is for"
           collapsed={secHid['tpl-trend']} onToggle={() => toggleSec('tpl-trend')} />
         <div style={{ marginTop: 14, ...(secHid['tpl-trend'] ? { display: 'none' } : {}) }}><Card>
+          {v2on && <CostCallout lines={dd(tplTrendLines(upTo(tplTrend, 'key', selMonth)))} />}
           <div style={{ height: 300 }}>
             <ResponsiveContainer width="100%" height="100%">
               {/* Total spend as the bar, its components and the unit rate as lines.
@@ -5300,8 +5777,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   Two axes on purpose — rupees and a per-unit rate are different quantities,
                   and a month can bill MORE in total while getting cheaper per unit, which is
                   exactly what this data does and what the chart is for. */}
-              <ComposedChart data={tplTrend} margin={{ top: 12, right: 18, left: 6, bottom: 4 }}>
-                <BarGradient id="tplTotalBar" />
+              <ComposedChart {...(v2on ? { barCategoryGap: 12 } : {})} data={tplTrend} margin={{ top: 12, right: 18, left: 6, bottom: 4 }}>
+                <BG id="tplTotalBar" />
                 <CartesianGrid stroke={VIZ.grid} vertical={false} />
                 <XAxis dataKey="month" tick={{ fontSize: 10.5, fill: VIZ.muted }}
                   axisLine={{ stroke: VIZ.axis }} tickLine={false} />
@@ -5325,16 +5802,16 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       <div style={{ background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, padding: '9px 11px', boxShadow: '0 6px 20px rgba(0,0,0,.12)' }}>
                         <div style={{ fontSize: 11.5, fontWeight: 700, color: C.t1, marginBottom: 5 }}>{label}</div>
                         <div style={{ fontSize: 15, fontWeight: 800, color: C.t1 }}>{fmt(r.cost)}</div>
-                        <div style={{ fontSize: 11.5, color: SER.blue, marginTop: 5, fontWeight: 600 }}>
+                        <div style={{ fontSize: 11.5, color: S2.blue, marginTop: 5, fontWeight: 600 }}>
                           {fmt(r.operation_fee)} operations
                         </div>
-                        <div style={{ fontSize: 11.5, color: SER.orange, fontWeight: 600 }}>
+                        <div style={{ fontSize: 11.5, color: S2.orange, fontWeight: 600 }}>
                           {fmt(r.rental_fee)} rental
                         </div>
                         {/* Other is usually zero; shown only when it is not, so the tooltip
                             does not carry a dead row on every hover. */}
                         {num(r.other_fee) > 0 && (
-                          <div style={{ fontSize: 11.5, color: SER.yellow, fontWeight: 600 }}>
+                          <div style={{ fontSize: 11.5, color: S2.yellow, fontWeight: 600 }}>
                             {fmt(r.other_fee)} other
                           </div>
                         )}
@@ -5347,22 +5824,22 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     )
                   }} />
                 <Legend {...chartLegendProps({ fontSize: 11 })} />
-                <Bar yAxisId="l" dataKey="cost" name="Total spend" fill="url(#tplTotalBar)"
-                  radius={[4, 4, 0, 0]} maxBarSize={54} />
+                <Bar yAxisId="l" dataKey="cost" name="Total spend" fill={v2on ? TOTAL_NEUTRAL : 'url(#tplTotalBar)'}
+                  radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 54} />
                 {/* Components as lines over the bar. Not stacked — each is read against the
                     same rupee axis as the total, so Rental sitting near zero in three months
                     is visible as a fact rather than hidden inside a band. */}
                 <Line yAxisId="l" type="monotone" dataKey="operation_fee" name="Operations"
-                  stroke={SER.blue} strokeWidth={2} dot={{ r: 3, fill: SER.blue }} />
+                  stroke={S2.blue} strokeWidth={2} dot={{ r: 3, fill: S2.blue }} />
                 <Line yAxisId="l" type="monotone" dataKey="rental_fee" name="Rental"
-                  stroke={SER.orange} strokeWidth={2} dot={{ r: 3, fill: SER.orange }} />
+                  stroke={S2.orange} strokeDasharray={v2on ? '5 3' : undefined} strokeWidth={2} dot={{ r: 3, fill: S2.orange }} />
                 <Line yAxisId="l" type="monotone" dataKey="other_fee" name="Other"
-                  stroke={SER.yellow} strokeWidth={2} dot={{ r: 3, fill: SER.yellow }} />
+                  stroke={S2.yellow} strokeDasharray={v2on ? '2 3' : undefined} strokeWidth={2} dot={{ r: 3, fill: S2.yellow }} />
                 {/* Drawn last so the rate — the reason this chart exists — sits on top. */}
                 <Line yAxisId="r" type="monotone" dataKey="per_ship" name="₹ / unit"
-                  stroke={SER.aqua} strokeWidth={2.5} connectNulls={false}
-                  dot={{ r: 3.5, fill: SER.aqua, stroke: VIZ.surface, strokeWidth: 2 }}
-                  activeDot={{ r: 5, fill: SER.aqua, stroke: VIZ.surface, strokeWidth: 2 }} />
+                  stroke={S2.aqua} strokeWidth={2.5} connectNulls={false}
+                  dot={{ r: 3.5, fill: S2.aqua, stroke: VIZ.surface, strokeWidth: 2 }}
+                  activeDot={{ r: 5, fill: S2.aqua, stroke: VIZ.surface, strokeWidth: 2 }} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -5372,6 +5849,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           note="per-unit costs are per SITE — one shipment stream cannot be split between contracts"
           collapsed={secHid['tpl-sites']} onToggle={() => toggleSec('tpl-sites')} />
         <div style={{ marginTop: 14, ...(secHid['tpl-sites'] ? { display: 'none' } : {}) }}><Card>
+          {v2on && <CostCallout lines={dd(tplSiteLines(tpl.warehouses))} />}
           <DataTable
             rows={tpl.warehouses}
             columns={[
@@ -5394,10 +5872,13 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               // The two figures this tab exists to produce. Shown as a dash, never as zero
               // or infinity, where the site billed a month that has no shipment data.
               { key: 'per_ship', label: '₹ / Unit', align: 'center',
-                render: (_, r) => (r.shipments > 0 ? money1(r.cost / r.shipments) : '—') },
+                render: (_, r) => (v2on && r.shipments > 0 && r.shipments < COST_RULES.data.minSiteUnits
+                  ? <span title={`Under ${COST_RULES.data.minSiteUnits.toLocaleString('en-IN')} units in the period: the unit count is incomplete, so no per-unit rate is shown`} style={{ color: C.t3, fontStyle: 'italic' }}>units incomplete</span>
+                  : (r.shipments > 0 ? money1(r.cost / r.shipments) : (v2on ? <span style={{ color: C.t3, fontStyle: 'italic' }}>units incomplete</span> : '—'))) },
               { key: 'per_kg', label: '₹ / kg', align: 'center',
-                render: (_, r) => (r.weight_kg > 0 ? money1(r.cost / r.weight_kg) : '—') },
+                render: (_, r) => (v2on && !(r.shipments >= COST_RULES.data.minSiteUnits) ? <span style={{ color: C.t3, fontStyle: 'italic' }}>units incomplete</span> : (r.weight_kg > 0 ? money1(r.cost / r.weight_kg) : '—')) },
             ]}
+            footer={v2on ? { key: `Total · ${fmtN(tpl.warehouses.length)} sites`, shipments: fmtN(totalShip), weight_kg: fmtN(Math.round(totalKg)) + ' kg', cost: fmt(t.cost), per_ship: perShip != null ? money1(perShip) : '—', per_kg: perKg != null ? money1(perKg) : '—' } : undefined}
             search searchKeys={['key', 'pincode', 'location', 'partner']} searchPlaceholder="Find a facility, pincode or partner…"
             maxRows={120}
             maxHeight={420}
@@ -5416,13 +5897,14 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(340px,1fr))',
           gap: 14, ...(secHid['tpl-rate'] ? { display: 'none' } : {}) }}>
           <Card title="Cost per unit by partner" note="partners with no matched volume are omitted">
+            {v2on && <CostCallout pair lines={dd(tplRateLines(tplRateBySite))} />}
             <div style={{ height: 275 }}>
               <ResponsiveContainer width="100%" height="100%">
                 {/* Horizontal bars: site names are words, not dates, and reading them along
                     a vertical axis beats rotating them under a column chart. */}
-                <BarChart data={tplRateBySite} layout="vertical"
+                <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={tplRateBySite} layout="vertical"
                   margin={{ top: 4, right: 46, left: 4, bottom: 4 }}>
-                  <BarGradient id="gTplRate" horizontal />
+                  <BG id="gTplRate" horizontal />
                   <CartesianGrid stroke={VIZ.grid} horizontal={false} />
                   <XAxis type="number" tick={{ fontSize: 10.5, fill: VIZ.muted }}
                     axisLine={false} tickLine={false} tickFormatter={v => '₹' + Math.round(v)} />
@@ -5430,7 +5912,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       clipped them mid-word ("areiq_HYD_item"). Truncation with an ellipsis
                       is deliberate over wrapping — a wrapped label pushes the bars apart
                       and the full name is in the tooltip. */}
-                  <YAxis type="category" dataKey="key" width={150}
+                  <YAxis type="category" dataKey="key" width={150} interval={0}
                     tick={{ fontSize: 11, fill: C.t2 }} axisLine={false} tickLine={false}
                     tickFormatter={v => (String(v).length > 20 ? String(v).slice(0, 19) + '…' : v)} />
                   <Tooltip content={<ChartTooltip formatter={v => money1(v)} />} />
@@ -5444,17 +5926,18 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             </div>
           </Card>
           <Card title="Spend vs volume" note="a taller spend bar means the partner charges above the blended rate">
+            {v2on && <CostCallout pair lines={dd(tplVolumeLines(tplShareBySite))} />}
             <div style={{ height: 275 }}>
               <ResponsiveContainer width="100%" height="100%">
                 {/* Deliberately NOT a scatter plot: with six sites a labelled bar pair reads
                     faster and needs no legend-hunting to tell which dot is which site. Share
                     of spend against share of units — the gap between the two bars IS the
                     story, so they sit adjacent rather than stacked. */}
-                <BarChart data={tplShareBySite} margin={{ top: 8, right: 8, left: 4, bottom: 8 }}>
+                <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={tplShareBySite} margin={{ top: 8, right: 8, left: 4, bottom: 8 }}>
                   {/* Only the spend series takes the ramp. This chart is read by comparing
                       the two bars in each pair, so gradienting both would blur exactly the
                       distinction it exists to show. */}
-                  <BarGradient id="gTplSpend" />
+                  <BG id="gTplSpend" />
                   <CartesianGrid stroke={VIZ.grid} vertical={false} />
                   {/* Angled ticks need room reserved once, via the axis `height`. Setting a
                       bottom margin as well double-counted it and left a dead band between
@@ -5468,8 +5951,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     tickFormatter={v => v + '%'} />
                   <Tooltip content={<ChartTooltip formatter={v => Number(v).toFixed(1) + '%'} />} />
                   <Legend {...chartLegendProps({ fontSize: 10.5 })} />
-                  <Bar dataKey="cost_pct" name="% of spend" fill="url(#gTplSpend)" radius={[3, 3, 0, 0]} />
-                  <Bar dataKey="ship_pct" name="% of units" fill={SER.aqua} radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="cost_pct" name="% of spend" fill="url(#gTplSpend)" radius={[3, 3, 0, 0]} {...(v2on ? { maxBarSize: 34 } : {})} />
+                  <Bar dataKey="ship_pct" name="% of units" fill={S2.aqua} radius={[3, 3, 0, 0]} {...(v2on ? { maxBarSize: 34 } : {})} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -5479,6 +5962,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         <SectionHdr title="Warehouse Trend" note="cost per unit by site, per billing month"
           collapsed={secHid['tpl-whtrend']} onToggle={() => toggleSec('tpl-whtrend')} />
         <div style={{ marginTop: 14, ...(secHid['tpl-whtrend'] ? { display: 'none' } : {}) }}><Card>
+          {v2on && <CostCallout lines={dd(tplWhTrendLines(upTo(tplWhTrendCk, 'key', selMonth), tplWhNames))} />}
           <div style={{ height: 300 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={tplWhTrend} margin={{ top: 12, right: 18, left: 6, bottom: 4 }}>
@@ -5494,7 +5978,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     as a steady rate through a period with no data at all. */}
                 {tplWhNames.map((w, i) => (
                   <Line key={w} type="monotone" dataKey={w} name={w} connectNulls={false}
-                    stroke={DRIFT.colors[i % DRIFT.colors.length]} strokeWidth={2} dot={{ r: 2.5 }} />
+                    stroke={DRc[i % DRc.length]} strokeDasharray={v2on && i >= SERIES.length ? '5 3' : undefined} strokeWidth={2} dot={{ r: 2.5 }} />
                 ))}
               </LineChart>
             </ResponsiveContainer>
@@ -5508,6 +5992,36 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       <>
 
       {/* ── Cost overview: hero + 2 rows of 4 ── */}
+      {v2on && (() => {
+        const dl = heroDeltas.find(x => x.note === 'MoM')
+        const legs = modeRows.filter(r => r.cost > 0)
+        const legCol = m => COST_COLORS[m] || COST_COLORS.Reverse
+        const cost = { rows: trendRows, series: [{ key: 'cost', label: 'Freight cost', color: COST_COLORS.b2c }], mode: 'bar', fmtVal: v => fmt(v), caption: 'B2C courier cost, per month' }
+        return (
+          <>
+            <CostHeadline
+              eyebrow="B2C courier cost"
+              value={fmt(agg.cost)}
+              delta={dl ? { pct: dl.pct, up: dl.up, good: dl.good, note: 'vs previous month' } : null}
+              context={[
+                kpis.costPctValue != null ? `${kpis.costPctValue.toFixed(2)}% of GMV` : null,
+                `${fmtN(kpis.shipments)} invoices`, `${fmtKg(kpis.chargedWt)} billed`, `${fmtN(reverseBurden.n)} return legs`,
+              ].filter(Boolean).join(' · ')}
+              boxTitle="Spend by leg" boxTotal={fmt(agg.cost)}
+              parts={legs.map(r => ({ label: r.mode, value: r.cost, color: legCol(r.mode), text: `${fmt(r.cost)} · ${r.share.toFixed(0)}%` }))}
+              chart={cost}
+              kpis={[
+                { id: 'avg', label: 'Cost per shipment', value: kpis.avgCost != null ? '₹' + kpis.avgCost.toFixed(2) : '—', sub: 'freight ÷ invoices', chart: { rows: trendRows, series: [{ key: 'avgCost', label: 'Cost per shipment', color: COST_COLORS.b2c }], mode: 'line', fmtVal: v => '₹' + v.toFixed(0), caption: 'Cost per shipment, per month' } },
+                { id: 'cpk', label: 'Cost per kg', value: kpis.cpk != null ? '₹' + kpis.cpk.toFixed(2) : '—', sub: `${fmtKg(kpis.chargedWt)} billed`, chart: { rows: trendRows, series: [{ key: 'cpk', label: 'Cost per kg', color: COST_COLORS.b2c }], mode: 'line', fmtVal: v => '₹' + v.toFixed(0), caption: 'Cost per kg, per month' } },
+                { id: 'sv', label: 'Shipment value', value: fmt(agg.shipValue), sub: 'goods shipped' },
+                { id: 'sc', label: 'Surcharge % of freight', value: kpis.surchargePct != null ? kpis.surchargePct.toFixed(1) + '%' : '—', sub: `${fmt(agg.surcharge)} of ${fmt(agg.cost)} billed` },
+                { id: 'wf', label: 'Wasted freight', value: fmt(reverseBurden.cost), sub: `${fmtN(reverseBurden.n)} legs · ${reverseBurden.pct.toFixed(1)}% of spend`, info: 'Reverse and RTO legs: cost with no sale against it.' },
+              ]}
+            />
+            <CostSay title="What stands out" lines={dd([...legLines(modeRows, agg.cost), ...driftLines(driftRowsCk)].slice(0, COST_RULES.maxLines))} />
+          </>
+        )
+      })()}
       {isMobile ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
           {/* Sparklines read trendRows, not monthSeries. monthSeries carries only the
@@ -5559,7 +6073,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           })}
         </div>
       ) : (
-      <div style={{ display: 'grid', gridTemplateColumns: '2.2fr 5fr', gap: 18, alignItems: 'stretch' }}>
+      <div className={v2on ? 'xgc-old' : undefined} style={{ display: 'grid', gridTemplateColumns: '2.2fr 5fr', gap: 18, alignItems: 'stretch' }}>
         <Hero
           label="Total Logistics Cost"
           value={fmt(kpis.total)}
@@ -5575,12 +6089,12 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               <AreaChart data={trendRows} margin={{ top: 6, right: 0, bottom: 0, left: 0 }}>
                 <defs>
                   <linearGradient id="lcHero" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={SER.blue} stopOpacity={0.22} />
-                    <stop offset="95%" stopColor={SER.blue} stopOpacity={0} />
+                    <stop offset="5%" stopColor={S2.blue} stopOpacity={0.22} />
+                    <stop offset="95%" stopColor={S2.blue} stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <XAxis dataKey="month" hide />
-                <Area type="monotone" dataKey="cost" name="Freight cost" stroke={SER.blue}
+                <Area type="monotone" dataKey="cost" name="Freight cost" stroke={S2.blue}
                   strokeWidth={2} fill="url(#lcHero)" dot={false} />
                 <Tooltip content={<ChartTooltip formatter={v => fmt(v)} />} />
               </AreaChart>
@@ -5666,13 +6180,14 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           </div>
           )
         }>
+        {v2on && <CostCallout lines={dd(trendLines(upTo(trendRows, 'raw', selMonth, trendWindow.length)))} />}
         <div style={{ height: 200, marginTop: isMobile ? 20 : 0 }}>
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={trendWindow} margin={{ top: 12, right: isMobile ? -28 : 14, left: isMobile ? -4 : 4, bottom: 4 }}>
+            <ComposedChart {...(v2on ? { barCategoryGap: 12 } : {})} data={trendWindow} margin={{ top: 12, right: isMobile ? -28 : 14, left: isMobile ? -4 : 4, bottom: 4 }}>
               {/* Same accent ramp as the Overview trend — both bars carry period magnitude
                   with a rate line in front, so they get the same treatment. Its own id: two
                   SVG gradients sharing one id would resolve to whichever mounted last. */}
-              <BarGradient id="ftlTotalBar" />
+              <BG id="ftlTotalBar" />
               <CartesianGrid stroke={VIZ.grid} vertical={false} />
               <XAxis dataKey="month" tick={{ fontSize: 11, fill: VIZ.muted }}
                 axisLine={{ stroke: VIZ.axis }} tickLine={false} />
@@ -5694,7 +6209,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       <div style={{ fontSize: 11.5, color: C.acm, marginTop: 5, fontWeight: 600 }}>
                         ₹{r.avgCost.toFixed(2)} / shipment
                       </div>
-                      <div style={{ fontSize: 11.5, color: '#2BB3A3', fontWeight: 600 }}>
+                      <div style={{ fontSize: 11.5, color: S2.aqua, fontWeight: 600 }}>
                         ₹{r.cpk.toFixed(2)} / kg
                       </div>
                     </div>
@@ -5702,15 +6217,15 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 }} />
               <Legend {...chartLegendProps({ fontSize: 11.5 })} />
               <Bar yAxisId="spend" dataKey="cost" name="Total freight spend"
-                fill="url(#ftlTotalBar)" radius={[4, 4, 0, 0]} maxBarSize={64} />
+                fill={v2on ? TOTAL_NEUTRAL : 'url(#ftlTotalBar)'} radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 64} />
               <Line yAxisId="unit" type="monotone" dataKey="avgCost" name="Avg / shipment"
-                stroke={C.acm} strokeWidth={2.5}
-                dot={{ r: 3.5, fill: C.acm, stroke: VIZ.surface, strokeWidth: 2 }}
-                activeDot={{ r: 6, fill: C.acm, stroke: VIZ.surface, strokeWidth: 2 }} />
+                stroke={(v2on ? SERIES[0] : C.acm)} strokeWidth={2.5}
+                dot={{ r: 3.5, fill: (v2on ? SERIES[0] : C.acm), stroke: VIZ.surface, strokeWidth: 2 }}
+                activeDot={{ r: 6, fill: (v2on ? SERIES[0] : C.acm), stroke: VIZ.surface, strokeWidth: 2 }} />
               <Line yAxisId="unit" type="monotone" dataKey="cpk" name="Cost per kg"
-                stroke="#2BB3A3" strokeWidth={2.5}
-                dot={{ r: 3.5, fill: '#2BB3A3', stroke: VIZ.surface, strokeWidth: 2 }}
-                activeDot={{ r: 6, fill: '#2BB3A3', stroke: VIZ.surface, strokeWidth: 2 }} />
+                stroke={S2.aqua} strokeWidth={2.5}
+                dot={{ r: 3.5, fill: S2.aqua, stroke: VIZ.surface, strokeWidth: 2 }}
+                activeDot={{ r: 6, fill: S2.aqua, stroke: VIZ.surface, strokeWidth: 2 }} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
@@ -5754,7 +6269,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               { key: 'month', label: 'Period' },
               { key: 'cost', label: 'Freight cost', align: 'center', render: (_, r) => fmt(r.cost) },
               { key: 'shipments', label: 'Shipments', align: 'center', render: (_, r) => fmtN(r.shipments) },
-              { key: 'avgCost', label: 'Avg Cost / Shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
+              { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
               { key: 'cpk', label: 'Cost / kg', align: 'center', render: (_, r) => '₹' + r.cpk.toFixed(2) },
               { key: 'wt', label: 'Billed wt', align: 'center', render: (_, r) => fmtKg(r.wt) },
               { key: 'pctGmv', label: '% of GMV', align: 'center', render: (_, r) => (
@@ -5780,6 +6295,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       <SectionHdr title="By Courier Partner"
         note={courierRows.length === 1 ? 'one partner in the ledger so far' : `${courierRows.length} partners`} collapsed={secHid['courier']} onToggle={() => toggleSec('courier')} />
       <Card style={secHid['courier'] ? { display: 'none' } : undefined}>
+        {v2on && <CostCallout lines={dd(courierLines(courierRows))} />}
         {isMobile ? (
           <div style={{ overflowX: 'auto', marginLeft: -8, marginRight: -8, WebkitOverflowScrolling: 'touch' }}>
             <table style={{ borderCollapse: 'collapse', tableLayout: 'fixed', width: 'max-content', minWidth: '100%', fontSize: 11.5 }}>
@@ -5819,7 +6335,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             { key: 'courier', label: 'Courier', render: v => <CourierCell name={v} /> },
             { key: 'shipments', label: 'Shipments', align: 'center', render: (_, r) => fmtN(r.shipments) },
             { key: 'cost', label: 'Cost', align: 'center', render: (_, r) => fmt(r.cost) },
-            { key: 'avgCost', label: 'Avg Cost / Shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
+            { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
             { key: 'cpk', label: 'Cost / kg', align: 'center', render: (_, r) => (r.cpk != null ? '₹' + r.cpk.toFixed(2) : '—') },
             // Replaces the old single '% Wrong Weight'. That column counted mis-weighed
             // shipments without saying which WAY, so a courier we under-declare to looked
@@ -5848,6 +6364,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             } },
           ]}
           rows={courierRows}
+          footer={v2on ? { courier: `Total · ${courierRows.length} couriers`, shipments: fmtN(agg.n), cost: fmt(agg.cost), avgCost: '₹' + (agg.n ? agg.cost / agg.n : 0).toFixed(2), cpk: kpis?.cpk != null ? '₹' + kpis.cpk.toFixed(2) : '—', overPct: `${fmtN(courierRows.reduce((s, r) => s + (r.overN || 0), 0))} (${(agg.n ? courierRows.reduce((s, r) => s + (r.overN || 0), 0) / agg.n * 100 : 0).toFixed(1)}%)`, underPct: `${fmtN(courierRows.reduce((s, r) => s + (r.underN || 0), 0))} (${(agg.n ? courierRows.reduce((s, r) => s + (r.underN || 0), 0) / agg.n * 100 : 0).toFixed(1)}%)`, shareSpend: '100%' } : undefined}
         />
         )}
         {courierRows.length === 1 && (
@@ -5872,6 +6389,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               style={{ fontSize: 11.5, padding: '4px 8px', borderRadius: 7, border: `1px solid ${C.border2}`, background: C.bg, color: C.t1, outline: 'none', width: isMobile ? 100 : 160 }}
             />
           }>
+          {v2on && <CostCallout lines={dd(slabDetailLines(slabRows))} />}
           {isMobile ? (
             <>
               <div style={{ overflowX: 'auto', overflowY: 'auto', paddingRight: 10, maxHeight: 320, marginLeft: -8, marginRight: -8, WebkitOverflowScrolling: 'touch' }}>
@@ -5917,7 +6435,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               ) },
               { key: 'n', label: 'Shipments', align: 'center', render: (_, r) => fmtN(r.n) },
               { key: 'cost', label: 'Total Spend', align: 'center', render: (_, r) => fmt(r.cost) },
-              { key: 'avgCost', label: 'Avg Cost / Shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(0) },
+              { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(0) },
               { key: 'cpk', label: 'Cost / kg', align: 'center', render: (_, r) => '₹' + r.cpk.toFixed(1) },
               { key: 'fwdAvg', label: 'Forward', align: 'center', render: (_, r) => (r.fwdAvg ? '₹' + r.fwdAvg.toFixed(0) : '—') },
               { key: 'revAvg', label: 'Reverse', align: 'center', render: (_, r) => (r.revAvg ? '₹' + r.revAvg.toFixed(0) : '—') },
@@ -5939,6 +6457,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             rows={slabSearch.trim() ? slabRows.filter(r => String(r.slab ?? '').toLowerCase().includes(slabSearch.trim().toLowerCase())) : slabRows}
             maxRows={200}
             maxHeight={420}
+            footer={v2on ? { slab: `Total · ${slabRows.length} slabs`, n: fmtN(slabRows.reduce((s, r) => s + r.n, 0)), cost: fmt(slabRows.reduce((s, r) => s + r.cost, 0)), avgCost: '₹' + (slabRows.reduce((s, r) => s + r.n, 0) ? slabRows.reduce((s, r) => s + r.cost, 0) / slabRows.reduce((s, r) => s + r.n, 0) : 0).toFixed(0), share: '100%' } : undefined}
           />
           )}
         </Card>
@@ -5948,21 +6467,28 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
 
       {/* ── Zone + mode ── */}
       <SectionHdr title="Where The Money Goes" collapsed={secHid['money']} onToggle={() => toggleSec('money')} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(330px,1fr))', gap: 14 , ...(secHid['money'] ? { display: 'none' } : {}) }}>
-        <Card title="Cost by zone"
+      <div style={{ display: 'grid', gridTemplateColumns: v2on ? 'minmax(0,1fr)' : 'repeat(auto-fit,minmax(330px,1fr))', gap: 14 , ...(secHid['money'] ? { display: 'none' } : {}) }}>
+        <Card title="Cost by zone" style={v2on ? { gridArea: '1 / 1', ...(zlView !== 'zone' ? { visibility: 'hidden', pointerEvents: 'none' } : {}) } : undefined}
           note={zoneSub ? `${zoneSub} · ${zoneRowsShown.length} zones` : ''}
-          action={zoneSubOptions.length ? (
-            <SearchSelect label="All sub-categories" options={zoneSubOptions}
-              value={zoneSub || null} anchored
-              onChange={v => setZoneSub(v || '')} />
+          action={(zoneSubOptions.length || v2on) ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {v2on && <ZoneLegSwitch value={zlView} onChange={setZlView} />}
+              {zoneSubOptions.length ? <SearchSelect label="All sub-categories" options={zoneSubOptions}
+                value={zoneSub || null} anchored
+                onChange={v => setZoneSub(v || '')} /> : null}
+            </div>
           ) : null}>
+          <ZW {...(v2on ? { className: 'xgc-zl' } : {})}>
+          {v2on && <CostCallout pair lines={dd(zoneLines(zoneRowsShown))} />}
+          <ZW {...(v2on ? { className: 'xgc-zl-l' } : {})}>
           <div style={{ height: 200 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={zoneRowsShown} margin={{ top: 10, right: isMobile ? 10 : 12, left: isMobile ? -14 : 4, bottom: 4 }}>
+              <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={zoneRowsShown} margin={{ top: v2on ? 20 : 10, right: isMobile ? 10 : 12, left: isMobile ? -14 : 4, bottom: 4 }}>
                 <CartesianGrid stroke={VIZ.grid} vertical={false} />
                 <XAxis dataKey="zone" tickFormatter={z => `Zone ${z}`} tick={{ fontSize: 11.5, fill: VIZ.muted }} axisLine={{ stroke: VIZ.axis }} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={false} tickLine={false}
-                  tickFormatter={v => fmt(v)} />
+                  tickFormatter={v => fmt(v)}
+                  {...(v2on ? (() => { const tk = niceTicks(Math.max(1, ...zoneRowsShown.map(z => z.cost))); return { ticks: tk, domain: [0, tk[tk.length - 1]] } })() : {})} />
                 <Tooltip cursor={{ fill: 'rgba(11,11,11,0.04)' }}
                   content={({ active, payload }) => {
                     if (!active || !payload?.length) return null
@@ -5980,18 +6506,21 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       </div>
                     )
                   }} />
-                <Bar dataKey="cost" name="Cost" radius={[4, 4, 0, 0]} maxBarSize={44}
+                <Bar dataKey="cost" name="Cost" radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 44}
                   onClick={d => d?.zone && ZONES.includes(d.zone) && toggleIn('zones', d.zone)}
                   style={{ cursor: 'pointer' }}>
                   {zoneRowsShown.map(r => (
-                    <Cell key={r.zone} fill={zoneColor(r.zone, zoneOrder)}
+                    <Cell key={r.zone} fill={v2on ? '#1f5a3d' : zoneColor(r.zone, zoneOrder)}
                       opacity={filters.zones.length && !filters.zones.includes(r.zone) ? 0.35 : 1} />
                   ))}
+                  {v2on && <LabelList dataKey="cost" position="top" formatter={v => fmt(v)} style={{ fontSize: 10.5, fill: '#18221d', fontWeight: 600 }} />}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
           {!isMobile && <div style={{ fontSize: 10.5, color: VIZ.muted, marginTop: -2, marginBottom: 6 }}>Click a bar to filter by zone</div>}
+          </ZW>
+          <ZW {...(v2on ? { className: 'xgc-zl-r' } : {})}>
           {isMobile ? (
             <div style={{ overflowX: 'auto', marginTop: 8, marginLeft: -8, marginRight: -8 }}>
               <table style={{ borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: 11, width: '100%' }}>
@@ -6022,13 +6551,16 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             columns={[
               { key: 'zone', label: 'Zone', render: v => `Zone ${v}` },
               { key: 'shipments', label: 'Shipments', align: 'center', render: (_, r) => fmtN(r.shipments) },
-              { key: 'avgCost', label: 'Avg Cost / Shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
+              { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
               { key: 'cpk', label: 'Cost / kg', align: 'center', render: (_, r) => (r.cpk != null ? '₹' + r.cpk.toFixed(2) : '—') },
               { key: 'share', label: 'Share', align: 'center', render: (_, r) => <ShareBar pct={r.share}>{r.share.toFixed(1) + '%'}</ShareBar> },
             ]}
             rows={zoneRowsShown}
+            footer={v2on ? { zone: 'Total', shipments: fmtN(zoneRowsShown.reduce((s, r) => s + r.shipments, 0)), avgCost: '₹' + (zoneRowsShown.reduce((s, r) => s + r.shipments, 0) ? zoneRowsShown.reduce((s, r) => s + r.cost, 0) / zoneRowsShown.reduce((s, r) => s + r.shipments, 0) : 0).toFixed(2), cpk: !zoneSub && kpis?.cpk != null ? '₹' + kpis.cpk.toFixed(2) : '—', share: '100%' } : undefined}
           />
           )}
+          </ZW>
+          </ZW>
         </Card>
 
         {/* Part-to-whole is valid here: the three legs are mutually exclusive and sum to
@@ -6037,7 +6569,11 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             while Reverse (28°) and RTO (15°) are thin wedges — the labels carry the
             comparison that the angles cannot. RVP and DTO are folded into Reverse
             upstream in api/logistics-cost.js; RTO is its own leg. */}
-        <Card style={{ display: 'flex', flexDirection: 'column' }} title="Cost by leg" note={isMobile ? "" : "RVP and DTO count as reverse · RTO shown separately — both are cost with no revenue"}>
+        <Card style={{ display: 'flex', flexDirection: 'column', ...(v2on ? { gridArea: '1 / 1', ...(zlView !== 'leg' ? { visibility: 'hidden', pointerEvents: 'none' } : {}) } : {}) }} title="Cost by leg" note={isMobile ? "" : "RVP and DTO count as reverse · RTO shown separately — both are cost with no revenue"}
+          action={v2on ? <ZoneLegSwitch value={zlView} onChange={setZlView} /> : undefined}>
+          <ZW {...(v2on ? { className: 'xgc-zl' } : {})}>
+          {v2on && <CostCallout pair lines={dd(legLines(modeRows, agg.cost))} />}
+          <ZW {...(v2on ? { className: 'xgc-zl-l' } : {})}>
           {isMobile ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
               <div style={{ width: 150, height: 150, flexShrink: 0 }}>
@@ -6060,7 +6596,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       onClick={d => d?.mode && toggleIn('modes', d.mode)}
                       style={{ cursor: 'pointer' }} label={false} labelLine={false}>
                       {modeRows.map(r => (
-                        <Cell key={r.mode} fill={MODE[r.mode] || VIZ.muted}
+                        <Cell key={r.mode} fill={MD[r.mode] || VIZ.muted}
                           opacity={filters.modes.length && !filters.modes.includes(r.mode) ? 0.35 : 1} />
                       ))}
                     </Pie>
@@ -6070,7 +6606,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginLeft: 'auto' }}>
                 {modeRows.map(r => (
                   <div key={r.mode} style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                    <span style={{ width: 10, height: 10, borderRadius: '50%', background: MODE[r.mode] || VIZ.muted, flexShrink: 0 }} />
+                    <span style={{ width: 10, height: 10, borderRadius: '50%', background: MD[r.mode] || VIZ.muted, flexShrink: 0 }} />
                     <div>
                       <div style={{ fontSize: 12, fontWeight: 700, color: C.t1, lineHeight: 1.2 }}>{r.mode} <span style={{ fontWeight: 400, color: C.t3 }}>{r.share.toFixed(1)}%</span></div>
                       <div style={{ fontSize: 11, color: C.t3 }}>{fmt(r.cost)}</div>
@@ -6090,7 +6626,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       return (
                         <div style={{ background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, padding: '9px 11px', boxShadow: '0 6px 20px rgba(0,0,0,.12)' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 4 }}>
-                            <span style={{ width: 9, height: 9, borderRadius: 2, background: MODE[r.mode] || VIZ.muted, flexShrink: 0 }} />
+                            <span style={{ width: 9, height: 9, borderRadius: 2, background: MD[r.mode] || VIZ.muted, flexShrink: 0 }} />
                             <span style={{ fontSize: 11.5, fontWeight: 700, color: C.t1 }}>{r.mode}</span>
                           </div>
                           <div style={{ fontSize: 15, fontWeight: 800, color: C.t1 }}>{fmt(r.cost)}</div>
@@ -6119,7 +6655,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     labelLine={{ stroke: VIZ.axis, strokeWidth: 1 }}
                   >
                     {modeRows.map(r => (
-                      <Cell key={r.mode} fill={MODE[r.mode] || VIZ.muted}
+                      <Cell key={r.mode} fill={MD[r.mode] || VIZ.muted}
                         opacity={filters.modes.length && !filters.modes.includes(r.mode) ? 0.35 : 1} />
                     ))}
                   </Pie>
@@ -6128,6 +6664,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             </div>
           )}
           {!isMobile && <div style={{ fontSize: 10.5, color: VIZ.muted, marginTop: -2, marginBottom: 6 }}>Click a slice to filter by leg</div>}
+          </ZW>
+          <ZW {...(v2on ? { className: 'xgc-zl-r' } : {})}>
           {isMobile ? (
             <div style={{ overflowX: 'auto', marginLeft: -8, marginRight: -8, WebkitOverflowScrolling: 'touch' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: 11.5 }}>
@@ -6159,12 +6697,15 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               { key: 'mode', label: 'Mode' },
               { key: 'shipments', label: 'Shipments', align: 'center', render: (_, r) => fmtN(r.shipments) },
               { key: 'cost', label: 'Cost', align: 'center', render: (_, r) => fmt(r.cost) },
-              { key: 'avgCost', label: 'Avg Cost / Shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
+              { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
               { key: 'share', label: 'Share', align: 'center', render: (_, r) => <ShareBar pct={r.share}>{r.share.toFixed(1) + '%'}</ShareBar> },
             ]}
             rows={modeRows}
+            footer={v2on ? { mode: 'Total', shipments: fmtN(modeRows.reduce((s, r) => s + r.shipments, 0)), cost: fmt(modeRows.reduce((s, r) => s + r.cost, 0)), avgCost: '₹' + (modeRows.reduce((s, r) => s + r.shipments, 0) ? modeRows.reduce((s, r) => s + r.cost, 0) / modeRows.reduce((s, r) => s + r.shipments, 0) : 0).toFixed(2), share: '100%' } : undefined}
           />
           )}
+          </ZW>
+          </ZW>
         </Card>
       </div>
 
@@ -6180,13 +6721,15 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             below and in the tooltip, where its own scale does it justice. */}
         <Card style={{ display: 'flex', flexDirection: 'column' }} title={isMobile ? "Cost Efficiency Across Weight Slabs" : "Cost per shipment vs cost per kg, by weight slab"}
           note={isMobile ? "" : "both in ₹ on one axis — heavier slabs cost more per parcel but less per kg"}>
-          <div style={{ flex: 1, minHeight: 200 }}>
+          {v2on && <CostCallout pair lines={dd(slabLines(slabRows, kpis?.cpk))} />}
+          <div className="xgc-multi" style={{ flex: 1, minHeight: v2on ? 260 : 200 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={bandRows} margin={isMobile ? { top: 12, right: 10, left: -24, bottom: 4 } : { top: 12, right: 12, left: 4, bottom: 4 }} barGap={4}>
+              <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={bandRows} margin={isMobile ? { top: 12, right: 10, left: -24, bottom: 4 } : { top: 12, right: 12, left: 4, bottom: 4 }} barGap={4}>
                 <CartesianGrid stroke={VIZ.grid} vertical={false} />
                 <XAxis dataKey="band" tick={{ fontSize: 10.5, fill: VIZ.muted }} axisLine={{ stroke: VIZ.axis }} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={false} tickLine={false}
-                  tickFormatter={v => '₹' + v.toFixed(0)} />
+                  tickFormatter={v => '₹' + v.toFixed(0)}
+                  {...(v2on ? (() => { const tk = niceTicks(Math.max(1, ...bandRows.map(z => Math.max(z.avgCost || 0, z.cpk || 0)))); return { ticks: tk, domain: [0, tk[tk.length - 1]] } })() : {})} />
                 <Tooltip cursor={{ fill: 'rgba(11,11,11,0.04)' }}
                   content={({ active, payload, label }) => {
                     if (!active || !payload?.length) return null
@@ -6195,12 +6738,12 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       <div style={{ background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, padding: '9px 11px', boxShadow: '0 6px 20px rgba(0,0,0,.12)' }}>
                         <div style={{ fontSize: 11.5, fontWeight: 700, color: C.t1, marginBottom: 6 }}>{label}</div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                          <span style={{ width: 9, height: 9, borderRadius: 2, background: SER.blue, flexShrink: 0 }} />
+                          <span style={{ width: 9, height: 9, borderRadius: 2, background: S2.blue, flexShrink: 0 }} />
                           <span style={{ fontSize: 13, fontWeight: 800, color: C.t1 }}>₹{r.avgCost.toFixed(2)}</span>
                           <span style={{ fontSize: 11, color: C.t3 }}>per shipment</span>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 3 }}>
-                          <span style={{ width: 9, height: 9, borderRadius: 2, background: SER.orange, flexShrink: 0 }} />
+                          <span style={{ width: 9, height: 9, borderRadius: 2, background: S2.orange, flexShrink: 0 }} />
                           <span style={{ fontSize: 13, fontWeight: 800, color: C.t1 }}>₹{r.cpk != null ? r.cpk.toFixed(2) : '—'}</span>
                           <span style={{ fontSize: 11, color: C.t3 }}>per kg</span>
                         </div>
@@ -6211,8 +6754,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     )
                   }} />
                 <Legend {...chartLegendProps({ fontSize: 11.5 })} />
-                <Bar dataKey="avgCost" name="Avg ₹ / shipment" fill={SER.blue} radius={[4, 4, 0, 0]} maxBarSize={30} />
-                <Bar dataKey="cpk" name="Cost / kg" fill={SER.orange} radius={[4, 4, 0, 0]} maxBarSize={30} />
+                <Bar dataKey="avgCost" name="Avg ₹ / shipment" fill={S2.blue} radius={[4, 4, 0, 0]} maxBarSize={30} />
+                <Bar dataKey="cpk" name="Cost / kg" fill={v2on ? S2.aqua : S2.orange} radius={[4, 4, 0, 0]} maxBarSize={30} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -6252,12 +6795,13 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               { key: 'shipments', label: 'Shipments', align: 'center', render: (_, r) => fmtN(r.shipments) },
               { key: 'cost', label: isMobile ? 'Cost' : 'Total Cost', align: 'center', render: (_, r) => fmt(r.cost) },
               { key: 'share', label: 'Share', align: 'center', render: (_, r) => <ShareBar pct={r.share}>{r.share.toFixed(1) + '%'}</ShareBar> },
-              { key: 'avgCost', label: 'Avg Cost / Shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
+              { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
               { key: 'cpk', label: 'Cost / kg', align: 'center', render: (_, r) => (r.cpk != null ? '₹' + r.cpk.toFixed(2) : '—') },
               { key: 'overPct', label: 'Overbilled', align: 'center', render: (_, r) => r.overPct.toFixed(1) + '%' },
             ]}
             rows={bandRows}
             maxHeight={220}
+            footer={v2on ? { band: 'Total', shipments: fmtN(bandRows.reduce((s, r) => s + r.shipments, 0)), cost: fmt(bandRows.reduce((s, r) => s + r.cost, 0)), avgCost: '₹' + (bandRows.reduce((s, r) => s + r.shipments, 0) ? bandRows.reduce((s, r) => s + r.cost, 0) / bandRows.reduce((s, r) => s + r.shipments, 0) : 0).toFixed(2), share: '100%' } : undefined}
           />
           )}
         </Card>
@@ -6277,9 +6821,10 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             wrapped to two lines and pushed this chart down relative to its neighbour. */}
         <Card style={{ display: 'flex', flexDirection: 'column' }} title="Effective rate drift by courier"
           note={isMobile ? "" : "₹/kg per month — a rising line is a rate increase, not a heavier mix"}>
+          {v2on && <CostCallout pair lines={dd(driftLines(driftRowsCk))} />}
           <div style={{ flex: 1, minHeight: 200 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={driftSeries} margin={isMobile ? { top: 12, right: 16, left: -24, bottom: 4 } : { top: 12, right: 44, left: 4, bottom: 4 }}>
+              <ComposedChart {...(v2on ? { barCategoryGap: 12 } : {})} data={driftSeries} margin={isMobile ? { top: 12, right: 16, left: -24, bottom: 4 } : { top: 12, right: 44, left: 4, bottom: 4 }}>
                 <CartesianGrid stroke={VIZ.grid} vertical={false} />
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={{ stroke: VIZ.axis }} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={false} tickLine={false}
@@ -6302,12 +6847,18 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 <Legend {...chartLegendProps({ fontSize: 9.5, iconSize: 7, height: 24 })}
                   iconType="plainline"
                   wrapperStyle={{ fontSize: 9.5, paddingTop: 2, lineHeight: 1.2 }}
-                  wrapperClassName="drift-legend" />
-                {driftCouriers.map((c, i) => (
-                  <Line key={c} type="monotone" dataKey={c} name={c}
-                    stroke={DRIFT.colors[i % DRIFT.colors.length]} strokeWidth={2}
-                    dot={{ r: 2.5 }} connectNulls />
-                ))}
+                  wrapperClassName="drift-legend"
+                  {...(v2on ? { onMouseEnter: e => setHoverDrift(e?.dataKey ?? null), onMouseLeave: () => setHoverDrift(null) } : {})} />
+                {/* New layout: the 5 couriers with the most spend (driftCouriers is sorted by spend) take palette colours, the rest are light grey. */}
+                {driftCouriers.map((c, i) => {
+                  const top = v2on ? i < 5 : true
+                  const dim = v2on && hoverDrift != null && hoverDrift !== c
+                  return (
+                    <Line key={c} type="monotone" dataKey={c} name={c}
+                      stroke={v2on ? (top ? SERIES[i] : SERIES[5]) : DRc[i % DRc.length]} strokeWidth={v2on && hoverDrift === c ? 3 : 2}
+                      strokeOpacity={dim ? 0.18 : undefined} dot={dim ? { r: 2.5, fillOpacity: 0.18, strokeOpacity: 0.18 } : { r: 2.5 }} connectNulls />
+                  )
+                })}
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -6385,9 +6936,10 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(360px,1fr))', gap: 14 , ...(secHid['recover'] ? { display: 'none' } : {}) }}>
             <Card style={{ display: 'flex', flexDirection: 'column' }} title="Spend and claim by courier"
               note="bars = total spend (left axis) · line = claim as % of that courier's spend (right axis)">
+              {v2on && <CostCallout pair lines={dd(recoverLines(recoverRows, recoverTotals))} />}
               <div style={{ flex: 1, minHeight: 200 }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={courierSpendRows} margin={{ top: 10, right: 14, left: 4, bottom: 4 }}>
+                  <ComposedChart {...(v2on ? { barCategoryGap: 12 } : {})} data={courierSpendRows} margin={{ top: 10, right: 14, left: 4, bottom: 4 }}>
                     <CartesianGrid stroke={VIZ.grid} vertical={false} />
                     <XAxis dataKey="courier" tick={{ fontSize: 9.5, fill: VIZ.muted }}
                       axisLine={{ stroke: VIZ.axis }} tickLine={false} interval={0}
@@ -6415,12 +6967,12 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                         )
                       }} />
                     <Legend {...chartLegendProps({ fontSize: 11.5 })} />
-                    <Bar yAxisId="spend" dataKey="spend" name="Total spend" fill={SER.blue}
-                      fillOpacity={0.82} radius={[4, 4, 0, 0]} maxBarSize={38} />
+                    <Bar yAxisId="spend" dataKey="spend" name="Total spend" fill={v2on ? TOTAL_NEUTRAL : S2.blue}
+                      fillOpacity={v2on ? 1 : 0.82} radius={[4, 4, 0, 0]} maxBarSize={v2on ? 34 : 38} />
                     <Line yAxisId="pct" type="monotone" dataKey="claimPct" name="Claim % of spend"
-                      stroke={SER.orange} strokeWidth={2.5}
-                      dot={{ r: 3.5, fill: SER.orange, stroke: VIZ.surface, strokeWidth: 2 }}
-                      activeDot={{ r: 6, fill: SER.orange, stroke: VIZ.surface, strokeWidth: 2 }} />
+                      stroke={(v2on ? S2.blue : S2.orange)} strokeWidth={2.5}
+                      dot={{ r: 3.5, fill: (v2on ? S2.blue : S2.orange), stroke: VIZ.surface, strokeWidth: 2 }}
+                      activeDot={{ r: 6, fill: (v2on ? S2.blue : S2.orange), stroke: VIZ.surface, strokeWidth: 2 }} />
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
@@ -6428,6 +6980,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
 
             <Card title="Escalation priority"
               note="what each courier over-billed, and how concentrated it is">
+              {v2on && <CostCallout pair lines={dd(recoverLines(recoverRows, recoverTotals))} />}
               <DataTable
                 columns={[
                   { key: 'courier', label: 'Courier', render: v => <CourierCell name={v} /> },
@@ -6512,15 +7065,15 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               // W: one shared width for every measure column. These were auto-sizing, so a
               // long header like 'Charged Underweight' stole width from its neighbours and the
               // row read as a ragged grid. The label column stays auto.
-              { key: 'n', label: 'Shipments', align: 'center', width: W, render: (_, r) => fmtN(r.n) },
-              { key: 'cost', label: 'Spend', align: 'center', width: W, render: (_, r) => fmt(r.cost) },
-              { key: 'fwd', label: 'Forward', align: 'center', width: W, render: (_, r) => r.fwd ? fmt(r.fwd) : '—' },
-              { key: 'rev', label: 'Reverse', align: 'center', width: W, render: (_, r) => r.rev ? fmt(r.rev) : '—' },
+              { key: 'n', label: 'Shipments', align: 'center', width: v2on ? 80 : W, render: (_, r) => fmtN(r.n) },
+              { key: 'cost', label: 'Spend', align: 'center', width: v2on ? 80 : W, render: (_, r) => fmt(r.cost) },
+              { key: 'fwd', label: 'Forward', align: 'center', width: v2on ? 80 : W, render: (_, r) => r.fwd ? fmt(r.fwd) : '—' },
+              { key: 'rev', label: 'Reverse', align: 'center', width: v2on ? 80 : W, render: (_, r) => r.rev ? fmt(r.rev) : '—' },
               // Label carries a native-title tooltip rather than a longer header: at the
               // shared 104px width 'RTO (net of fwd)' wraps to three lines, and the caveat
               // needs more words than a header can hold anyway. The dotted underline is the
               // affordance — without it nobody discovers the explanation.
-              { key: 'rto', align: 'center', width: W,
+              { key: 'rto', align: 'center', width: v2on ? 80 : W,
                 label: (
                   <span title={RTO_NOTE} style={{ borderBottom: `1px dotted ${C.t3}`, cursor: 'help' }}>
                     RTO<span style={{ fontWeight: 400, color: C.t3 }}> net</span>
@@ -6532,12 +7085,12 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               // because every order has one; returns are the exception at 3-21%. A raw sum of
               // the three averages would assume every shipment goes out, is picked up AND is
               // RTO'd — overstating Footwear by ~2.5x (₹264 vs ₹103).
-              { key: 'ctsReal', label: 'Cost / Order', align: 'center', width: W, render: (_, r) => (
+              { key: 'ctsReal', label: 'Cost / Order', align: 'center', width: v2on ? 80 : W, render: (_, r) => (
                 r.ctsReal ? <span style={{ fontWeight: 700 }}>{fmt(r.ctsReal)}</span> : '—'
               ) },
               // Weight Slab: one real billable slab on sub-category rows, the
               // shipment-weighted average across the category on category rows.
-              { key: 'slab', label: 'Billed Slab', align: 'center', width: W, render: (_, r) => {
+              { key: 'slab', label: 'Billed Slab', align: 'center', width: v2on ? 80 : W, render: (_, r) => {
                 // Sub-category rows: the ONE billable slab from the item master — a real
                 // value the courier charges on.
                 if (r.masterSlab > 0) return <strong>{r.masterSlab} kg</strong>
@@ -6560,7 +7113,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               //
               // Distinct from the Weight Slab column beside it: that shows the BILLABLE
               // slab the courier charges on, this shows the true weight.
-              { key: 'masterKg', label: 'Actual Wt', align: 'center', width: W, render: (_, r) => (
+              { key: 'masterKg', label: 'Actual Wt', align: 'center', width: v2on ? 80 : W, render: (_, r) => (
                 r.masterKg > 0 ? r.masterKg.toFixed(2) + ' kg' : '—'
               ) },
               // Average BILLABLE weight: every shipment is slabbed first (0.5 kg floor, then
@@ -6571,14 +7124,14 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               // Reads from the same cw_slab_avg the Weight Slab column falls back to, so the
               // two never disagree. Distinct from Weight Slab beside it: that names the slab
               // the group is charged at, this is the mean across a mixed group.
-              { key: 'cw', label: 'Avg Billed Wt', align: 'center', width: W, render: (_, r) => (
+              { key: 'cw', label: 'Avg Billed Wt', align: 'center', width: v2on ? 80 : W, render: (_, r) => (
                 r.cw > 0 ? r.cw.toFixed(2) + ' kg' : '—'
               ) },
               // Shipments whose CHARGED slab sits above / below the slab the product's true
               // weight earns. The % denominator is cmpN, not n: rows with no master weight
               // can be neither over nor under, so dividing by all shipments would understate
               // both rates on exactly the products where coverage is worst.
-              { key: 'overSlabN', label: 'Over Wt', align: 'center', width: W, render: (_, r) => (
+              { key: 'overSlabN', label: 'Over Wt', align: 'center', width: v2on ? 80 : W, render: (_, r) => (
                 r.cmpN > 0
                   ? <span style={{ fontWeight: r.overSlabN > 0 ? 700 : 400, color: r.overSlabN > 0 ? C.red.tx : C.t3 }}>
                       {fmtN(r.overSlabN)}{' '}
@@ -6586,7 +7139,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     </span>
                   : '—'
               ) },
-              { key: 'underSlabN', label: 'Under Wt', align: 'center', width: W, render: (_, r) => (
+              { key: 'underSlabN', label: 'Under Wt', align: 'center', width: v2on ? 80 : W, render: (_, r) => (
                 r.cmpN > 0
                   ? <span style={{ color: C.t2 }}>
                       {fmtN(r.underSlabN)}{' '}
@@ -6595,7 +7148,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   : '—'
               ) },
             ]}
-            rows={productRows}
+            rows={v2on ? productRowsV2 : productRows}
+            footer={v2on ? { label: subQuery.trim() ? 'Total (matching)' : 'Total', n: fmtN(productRowsV2.filter(r => !r.isSub).reduce((s, r) => s + r.n, 0)), cost: fmt(productRowsV2.filter(r => !r.isSub).reduce((s, r) => s + r.cost, 0)) } : undefined}
             maxHeight={480}
             maxRows={200}
             style={isMobile ? { marginLeft: -8, marginRight: -8 } : undefined}
@@ -6615,7 +7169,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       {/* ── Like-for-like courier comparison ── */}
       {activeCell && (
         <>
-          <SectionHdr title="Like-for-Like Courier Cost"
+      <SectionHdr title="Like-for-Like Courier Cost"
             note={isMobile ? "" : "same zone, same weight slab, same leg — the only fair comparison"} collapsed={secHid['lfl']} onToggle={() => toggleSec('lfl')} />
           {/* Three independent multi-selects instead of one combined dropdown. Selecting
               nothing in a row means ALL of it, so the card always has data to show. */}
@@ -6643,6 +7197,18 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   onToggle={l => setLflLegs(t => t.includes(l) ? t.filter(x => x !== l) : [...t, l])} />
               </div>
             </div>
+          ) : v2on ? (
+          // new layout: the same dropdowns the filter panel uses (SearchSelect), one row
+          <div className="xgc-lflrow" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 12, ...(secHid['lfl'] ? { display: 'none' } : {}) }}>
+            <div style={{ width: 170 }}><SearchSelect label="All zones" options={lflOptions.zones} multi selected={lflZones}
+              onChange={v => setLflZones(v === null ? [] : v)} /></div>
+            <div style={{ width: 170 }}><SearchSelect label="All weights" options={lflOptions.bands} multi selected={lflBands}
+              onChange={v => setLflBands(v === null ? [] : v)} /></div>
+            <div style={{ width: 170 }}><SearchSelect label="All legs" options={lflOptions.legs} multi selected={lflLegs}
+              onChange={v => setLflLegs(v === null ? [] : v)} /></div>
+            <div style={{ width: 170 }}><SearchSelect label="All slabs" options={lflOptions.slabs.map(String)} value={lflSlab === '' ? null : String(lflSlab)} display={x => x + ' kg'}
+              onChange={v => setLflSlab(v === null ? '' : v)} /></div>
+          </div>
           ) : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, marginBottom: 12, ...(secHid['lfl'] ? { display: 'none' } : {}) }}>
             <div>
@@ -6687,6 +7253,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               ? (isMobile ? '' : `${fmtN(activeCell.n)} shipments · min 50 per courier per cell`)
               : 'no shipments match this combination'}
           >
+          {v2on && <CostCallout lines={dd(lflLines(activeCell))} />}
           {/* Empty and single-courier results render an explanation instead of a blank
               chart. Returning null from activeCell used to unmount this entire section —
               zone E is served by one courier — leaving no filters to click back with. */}
@@ -6704,13 +7271,13 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 against — the figures below are that courier alone.
               </div>
             )}
-            <div style={{ height: 200 }}>
+            <div style={{ height: v2on ? Math.max(200, activeCell.rows.length * 26 + 30) : 200 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={activeCell.rows} layout="vertical" margin={{ top: 10, right: 46, left: 8, bottom: 4 }}>
+                <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={activeCell.rows} layout="vertical" margin={{ top: 10, right: 46, left: 8, bottom: 4 }}>
                   <CartesianGrid stroke={VIZ.grid} horizontal={false} />
                   <XAxis type="number" tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={false} tickLine={false}
                     tickFormatter={v => '₹' + v.toFixed(0)} />
-                  <YAxis type="category" dataKey="courier" width={82} tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={false} tickLine={false} />
+                  <YAxis type="category" dataKey="courier" width={82} interval={0} tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={false} tickLine={false} />
                   <Tooltip cursor={{ fill: 'rgba(11,11,11,0.04)' }}
                     content={({ active, payload }) => {
                       if (!active || !payload?.length) return null
@@ -6731,7 +7298,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   <Bar dataKey="avgCost" name="Avg ₹ / shipment" radius={[0, 4, 4, 0]} maxBarSize={26}>
                     {activeCell.rows.map((r, i) => (
                       // Cheapest in the cell is highlighted; the rest recede.
-                      <Cell key={r.courier} fill={i === 0 ? SER.aqua : SER.blue} fillOpacity={i === 0 ? 1 : 0.55} />
+                      <Cell key={r.courier} fill={i === 0 ? S2.aqua : S2.blue} fillOpacity={i === 0 ? 1 : 0.55} />
                     ))}
                     <LabelList dataKey="avgCost" position="right" offset={8} fontSize={10.5}
                       fontWeight={700} fill={C.t2} formatter={v => '₹' + num(v).toFixed(0)} />
@@ -6835,8 +7402,27 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   }
 
   return (
-    <div className="lc-page" style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
-      <LoadingOverlay loading={loading} label="Loading costs" />
+    <div className={v2on ? 'lc-page xgc-root' : 'lc-page'} style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
+      {v2on && <style>{PNL_V2_CSS}{COST_V2_CSS}</style>}
+      <LoadingOverlay loading={v2on ? loading && !!agg : loading} label="Loading costs" />
+      {v2on && (
+        <CostStrip scopes={scopes} scope={scope} onScope={setScope} filterCount={activeCount} loading={loading && !!agg}
+          onAlloc={onOpenAllocation} onCn={onOpenCreditNotes}
+          right={(
+            <span className="pv2-ctl" style={{ display: 'contents' }}>
+              <DataInfo scope={scope} health={agg?.health} months={opts.months} b2bMonths={b2b?.varMonths} b2bTotals={b2b?.totals}
+                couriers={opts.couriers} transporters={opts.transporters} tplMonths={b2b?.tplWhMonths} tplTotals={tpl?.totals} />
+              <ExportMenu v2={v2on} items={exportItems} suffix={exportSuffix} raw={rawExport} />
+            </span>
+          )} />
+      )}
+      {v2on && deskChips.length > 0 && (
+        <div className="xgc-chips" role="group" aria-label="Applied filters">
+          {allDrilled && <button type="button" className="xgc-back" onClick={allDrilled}>← All {drill.noun}</button>}
+          {deskChips.map(c => <button type="button" key={c.key} className="xgc-chip" title={`Remove ${c.label}`} aria-label={`Remove filter ${c.label}`} onClick={() => { setFilters(costRemove(c.key)); if (drill?.key === c.key) setDrill(null) }}>{c.label}<span aria-hidden="true"> ×</span></button>)}
+          {deskChips.length > 1 && <button type="button" className="xgc-clr" onClick={() => { clearDeskFilters(); setDrill(null) }}>Clear all</button>}
+        </div>
+      )}
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
         {!isMobile && scope !== 'all' && sidebar}
 
@@ -6849,10 +7435,10 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           </button>
         )}
 
-        <div style={{ flex: 1, overflow: 'auto', padding: costMobile && phoneHeader ? 0 : isMobile ? '6px 8px 40px' : '6px 24px 40px 14px', background: costMobile && phoneHeader ? BASE_C.m.bg : undefined }}>
+        <div className={v2on ? 'xgc-body' : undefined} style={{ flex: 1, overflow: 'auto', padding: v2on ? undefined : costMobile && phoneHeader ? 0 : isMobile ? '6px 8px 40px' : '6px 24px 40px 14px', background: costMobile && phoneHeader ? BASE_C.m.bg : undefined }}>
           {/* Scope tabs: which ledger this page is reporting on. Sits above everything
               it scopes, alongside the filter summary. */}
-          {!phoneHeader && (
+          {!phoneHeader && !v2on && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', paddingTop: 2, marginBottom: 18 }}>
             <div style={{ display: 'inline-flex', background: C.bg, borderRadius: 9, padding: 3, gap: 2 }}>
               {SCOPES.filter(sc => !allowedTabs || allowedTabs.includes(`logistics:cost:${sc.id}`) || allowedTabs.includes('logistics:cost')).map(sc => {
@@ -6970,7 +7556,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           )}
           {/* Refetch holds the previous render at reduced opacity — no skeleton flash,
               no layout jump, per the interaction rules. */}
-          <div style={{ opacity: loading && agg ? 0.55 : 1, transition: 'opacity .18s ease' }}>
+          <div className={v2on ? 'xgc-flow' : undefined} style={{ opacity: loading && agg ? 0.55 : 1, transition: 'opacity .18s ease' }}>
             {content}
           </div>
         </div>

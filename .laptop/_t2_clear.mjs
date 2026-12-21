@@ -1,0 +1,12 @@
+import { chromium, openPage, VPS, pause } from './_t2lib.mjs'
+const [route, ddl] = process.argv.slice(2)
+const b = await chromium.launch()
+const { ctx, page } = await openPage(b, route, VPS.s1366)
+await page.getByRole('button', { name: /^Filters/ }).first().click(); await pause(400)
+await page.locator('.fd-body').getByText(new RegExp(ddl)).first().click(); await pause(400)
+await page.locator('.fd-fly div[style*="cursor: pointer"], .fd-fly label').nth(2).click(); await page.locator('.fd-app').click(); await pause(2500)
+const c1 = await page.locator('.fd-chip').count()
+await page.getByRole('button', { name: /^Filters/ }).first().click(); await pause(400)
+await page.locator('.fd-clr').click(); await pause(2000)
+console.log(route, 'chips after apply', c1, 'after Clear all', await page.locator('.fd-chip').count(), 'count', await page.locator('.fd-btn .n').count(), page.errs)
+await b.close()

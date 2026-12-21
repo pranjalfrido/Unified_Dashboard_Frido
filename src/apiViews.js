@@ -16,6 +16,23 @@ export const VIEW_FILES = { customer: '/customer-data.json', 'return-analysis': 
 
 // The file is small, so it is always checked with the server (304 = no download): a prebuilt answer is never shown from a
 // saved copy without that check.
+// Pure part of loadView: the view for this exact request plus the file's asOf, or null (no file, too old, other range).
+export function pickView(j, body, now = Date.now()) {
+  if (!j || !j.asOf || !j.views || now - new Date(j.asOf).getTime() > VIEW_MAX_AGE_MS) return null
+  const view = j.views[viewKey(body)]
+  return view ? { view, asOf: j.asOf } : null
+}
+
+// Same as loadView but also says when the file was built: { view, asOf } or null. The Customer header shows that time.
+export async function loadViewMeta(route, body, fetcher) {
+  const file = VIEW_FILES[route]
+  if (!file) return null
+  try {
+    const j = await loadDataFile(file, { accept: () => false, ...(fetcher ? { fetcher } : {}) })
+    return pickView(j, body)
+  } catch { return null }
+}
+
 export async function loadView(route, body, fetcher) {
   const file = VIEW_FILES[route]
   if (!file) return null
