@@ -8,6 +8,9 @@ import Sparkline from '../../responsive/Sparkline.jsx'
 import InfoStrip from '../../responsive/InfoStrip.jsx'
 import { Card, ShowAllButton, KV } from '../../responsive/CardKit.jsx'
 import { PartnerRow, SplitTop } from './CostOverviewMobile.jsx'
+import PartialNote from './PartialNote.jsx'
+import { isPartialMonth } from '../costV2/costPartial.js'
+import { SERIES } from '../../shell/seriesPalette.js'
 
 // Logistics → Cost → FTL/PTL below 1024px (LOGISTICS_MOBILE_REDESIGN_PROMPT.md §5). Display only:
 // b2bHead, b2bTransRows, b2bVehicleRows, b2bLaneVehRows, b2bSpreadRows, b2bTypeRows and the trend
@@ -16,16 +19,16 @@ const M = C.m
 const rsTrip = v => '₹' + Math.round(v).toLocaleString('en-IN')
 const FTL_WINDOWS = [{ id: 1, label: '1M' }, { id: 3, label: '3M' }, { id: 6, label: '6M' }, { id: 999, label: 'All' }]
 
-function FtlMaster({ b2b, b2bHead, b2bVariance, fixedVeh, vehicleRows, transRows, b2bSole, trendWindow, trendMonths, setTrendMonths, layout, onShowTable }) {
+function FtlMaster({ b2b, b2bHead, b2bVariance, fixedVeh, vehicleRows, transRows, b2bSole, trendWindow, trendMonths, setTrendMonths, layout, onShowTable, headDelta }) {
   const groupTrend = useCallback(rows => (rows || []).map(r => ({ ...r, date: `${r.raw}-01` })), [])
   const head = b2bHead
   const spend = head ? head.spend : b2b.totals.cost
   const dearest = vehicleRows.length ? vehicleRows.reduce((a, v) => (v.avgCost > a.avgCost ? v : a)) : null
   const top = transRows[0]
   const metrics = [
-    { key: 'cost', label: 'Total freight cost', tileLabel: 'Freight cost', value: fmt(spend), delta: head?.momPct ?? null, compare: head?.momPct != null ? [{ label: 'MoM', delta: head.momPct }] : null, lowerIsBetter: true,
+    { key: 'cost', label: 'Total freight cost', tileLabel: 'Freight cost', value: fmt(spend), delta: headDelta ?? null, deltasHidden: headDelta == null, compare: headDelta != null ? [{ label: 'vs previous month', delta: headDelta }] : null, lowerIsBetter: true,
       sub: `${b2bVariance?.freightPctValue != null ? `${b2bVariance.freightPctValue.toFixed(2)}% of shipment value · ` : ''}${fmtN(head ? head.trips : b2b.totals.trips)} trips · ${fmtN(head ? head.lanes : b2b.totals.lanes)} lanes`,
-      def: 'FTL/PTL freight for the selected billing months. MoM: the last selected month vs the month before.', point: r => r.billed, fmtPoint: fmt },
+      def: 'FTL/PTL freight for the selected billing months. ▲/▼: the last selected (else last fully invoiced) month vs the month before; hidden while a part-invoiced month or unpriced invoice lines are involved.', point: r => r.billed, fmtPoint: fmt },
     { key: 'trip', label: 'Avg cost / trip', tileLabel: 'Avg cost/trip', value: rsTrip(head ? head.avgTrip : b2b.totals.avg_cost), sub: head ? `across ${fmtN(head.lanes)} lanes` : '', deltasHidden: true, point: r => r.perTrip, fmtPoint: rsTrip },
     { key: 'rental', label: 'Rental fixed vehicle', tileLabel: 'Rental vehicles', value: fixedVeh && fixedVeh.months > 0 ? fmt(fixedVeh.cost / fixedVeh.months) : '—', deltasHidden: true,
       sub: fixedVeh && fixedVeh.vehicles > 0 ? `${fmtN(fixedVeh.distinct_vehicles)} vehicles · ${fmt(fixedVeh.cost)} total${fixedVeh.carried?.length ? ` · ${fixedVeh.carried.length} mo carried` : ''}` : b2b?.fixedVehMonths?.length > 0 ? 'not uploaded for this period' : 'no fixed rentals uploaded',
@@ -122,7 +125,7 @@ function FreightMix({ typeRows }) {
   const tot = typeRows.reduce((s, r) => s + r.cost, 0)
   return (
     <Card title="Freight type mix" sub="FTL = full truck, PTL = part load">
-      <SplitTop parts={typeRows.map((r, i) => ({ key: r.key, label: r.key, value: r.cost, color: [M.green, M.g2, M.g3, M.g4][i] || M.g4 }))} />
+      <SplitTop parts={typeRows.map((r, i) => ({ key: r.key, label: r.key, value: r.cost, color: SERIES[i] || SERIES[4] }))} />
       <div style={{ marginTop: 6 }}>
         {typeRows.map(r => <PartnerRow key={r.key} name={r.key} sub={`${fmtN(r.trips)} trips · ${rsTrip(r.avgCost)}/trip`} value={fmt(r.cost)} valueSub={tot ? `${((r.cost / tot) * 100).toFixed(1)}%` : '—'} bar={null} />)}
       </div>
@@ -152,7 +155,8 @@ export default function CostFtlMobile(props) {
   const tot = trendWindow.reduce((a, x) => a + (Number(x.billed) || 0), 0)
   return (
     <>
-      {b2b.totals?.unpriced_rows > 0 && <InfoStrip text={`${fmtN(b2b.totals.unpriced_rows)} invoice lines (${fmt(b2b.totals.unpriced_cost)}) are uploaded but not yet priced, so they are missing from every figure on this tab.`} />}
+      {b2b.totals?.unpriced_rows > 0 && <InfoStrip text={`${fmtN(b2b.totals.unpriced_rows)} invoice lines (${fmt(b2b.totals.unpriced_cost)}) are uploaded but not priced yet. Figures update after pricing.`} />}
+      <PartialNote rows={trendWindow} />
       <FtlMaster {...props} onShowTable={() => setTable(true)} />
       <Transporters transRows={props.transRows} transTrendRows={props.transTrendRows} />
       <Vehicles vehicleRows={props.vehicleRows} />
@@ -162,7 +166,7 @@ export default function CostFtlMobile(props) {
       <Invoices rows={props.invoiceRows} monthLabel={monthLabel} />
       <FullScreenList open={table} onClose={() => setTable(false)} title="Monthly FTL/PTL freight" noun="months" items={trendWindow}
         sorts={[{ key: 'cost', label: 'Freight cost', value: r => r.billed, format: r => fmt(r.billed) }]}
-        name={r => r.month} sub={r => `${fmtN(r.trips)} trips · ${rsTrip(r.perTrip)}/trip · FTL share ${r.ftlShare.toFixed(1)}%`}
+        name={r => r.month} sub={r => `${isPartialMonth(r.raw) ? 'part-invoiced · ' : ''}${fmtN(r.trips)} trips · ${rsTrip(r.perTrip)}/trip · FTL share ${r.ftlShare.toFixed(1)}%`}
         secondary={r => (tot > 0 ? `${(((Number(r.billed) || 0) / tot) * 100).toFixed(1)}% of spend` : '—')} searchText={r => r.month} />
     </>
   )

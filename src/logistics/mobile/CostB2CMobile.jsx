@@ -10,6 +10,9 @@ import Sparkline from '../../responsive/Sparkline.jsx'
 import ActionMenu from '../../responsive/ActionMenu.jsx'
 import { Card, ShowAllButton, KV, RowText, Chips } from '../../responsive/CardKit.jsx'
 import { PartnerRow } from './CostOverviewMobile.jsx'
+import InfoStrip from '../../responsive/InfoStrip.jsx'
+import PartialNote from './PartialNote.jsx'
+import { isPartialMonth } from '../costV2/costPartial.js'
 
 // Logistics → Cost → B2C below 1024px (LOGISTICS_MOBILE_REDESIGN_PROMPT.md §4). Display only: every
 // list is one of LogisticsCostPage's memos (courierRows, slabRows, bandRows, zoneRowsShown, modeRows,
@@ -22,17 +25,18 @@ const rs = (v, d = 2) => (v == null ? '—' : '₹' + Number(v).toFixed(d))
 const B2C_WINDOWS = [{ id: 1, label: '1M' }, { id: 3, label: '3M' }, { id: 6, label: '6M' }, { id: 999, label: 'All' }]
 const Logo = ({ name }) => (COURIER_LOGOS[name] ? <img src={COURIER_LOGOS[name]} alt="" style={{ display: 'inline-block', width: 16, height: 16, objectFit: 'contain', borderRadius: 3, verticalAlign: '-3px', marginRight: 6 }} /> : null)
 
-function B2CMaster({ kpis, agg, mom, heroDeltas, reverseBurden, trendRows, trendWindow, trendMonths, setTrendMonths, fmtKg, layout, onShowTable }) {
+function B2CMaster({ kpis, agg, mom, heroDeltas, reverseBurden, trendRows, trendWindow, trendMonths, setTrendMonths, fmtKg, layout, onShowTable, unpriced }) {
   const groupTrend = useCallback(rows => (rows || []).map(r => ({ ...r, date: `${r.raw}-01` })), [])
   // MoM compares the ledger's latest two months (desktop heroDeltas), not the selected month, so the
   // label names them ("Sep vs Aug").
-  const momD = heroDeltas.find(d => d.note === 'MoM')
+  // Desktop: no change while invoice lines are uploaded but not priced yet
+  const momD = unpriced?.n > 0 ? null : heroDeltas.find(d => d.note === 'MoM')
   const momLabel = mom ? `${monShort(mom.curr.raw)} vs ${monShort(mom.prev.raw)}` : 'MoM'
   const compare = momD ? [{ label: momLabel, delta: momD.pct }] : null
   const sub = `${kpis.costPctValue != null ? `${kpis.costPctValue.toFixed(2)}% of GMV · ` : ''}${fmtBig(kpis.shipments)} invoices · ${fmtKg(kpis.chargedWt)} billed`
   const metrics = [
     { key: 'cost', label: 'B2C logistics cost', tileLabel: 'B2C cost', value: fmt(kpis.total), sub, compare, delta: momD ? momD.pct : null, lowerIsBetter: true,
-      def: 'B2C courier freight for the selected billing months. ▲/▼ compares the ledger\'s latest two months.', point: r => r.cost, fmtPoint: fmt },
+      def: 'B2C courier freight for the selected billing months. ▲/▼ compares the latest two fully invoiced months (a part-invoiced month is never compared).', point: r => r.cost, fmtPoint: fmt },
     { key: 'value', label: 'Total shipment value', tileLabel: 'Shipment value', value: fmt(agg.shipValue), sub: 'goods shipped', deltasHidden: true, point: r => r.value, fmtPoint: fmt },
     { key: 'cpk', label: 'Cost per kg', value: kpis.cpk != null ? '₹' + kpis.cpk.toFixed(2) : '—', sub: `${fmtKg(kpis.chargedWt)} billed`, deltasHidden: true, point: r => r.cpk, fmtPoint: v => rs(v) },
     { key: 'avg', label: 'Avg cost / shipment', tileLabel: 'Cost / shpmt', value: kpis.avgCost != null ? '₹' + kpis.avgCost.toFixed(2) : '—', sub: 'freight ÷ invoices', deltasHidden: true, point: r => r.avgCost, fmtPoint: v => rs(v) },
@@ -42,6 +46,8 @@ function B2CMaster({ kpis, agg, mom, heroDeltas, reverseBurden, trendRows, trend
   ]
   return (
     <div>
+      {unpriced?.n > 0 && <div style={{ marginBottom: 12 }}><InfoStrip text={`${unpriced.n.toLocaleString('en-IN')} invoice lines (${fmt(unpriced.cost)}) are uploaded but not priced yet. Figures update after pricing.`} /></div>}
+      <div style={{ marginBottom: 12 }}><PartialNote rows={trendWindow} /></div>
       <MasterTrendCard metrics={metrics} rawRows={trendWindow} groupTrend={groupTrend} layout={layout} granularity="monthly"
         windowMenu={{ title: 'Show months', options: B2C_WINDOWS, value: trendMonths, onChange: setTrendMonths }} />
       {trendRows.length > 0 && <ShowAllButton onClick={onShowTable}>Show monthly table →</ShowAllButton>}
@@ -236,7 +242,7 @@ export default function CostB2CMobile(props) {
       <LikeForLike activeCell={props.activeCell} lflOptions={props.lflOptions} lfl={props.lfl} />
       <FullScreenList open={table} onClose={() => setTable(false)} title="Monthly B2C freight" noun="months" items={trendWindow.length ? trendWindow : trendRows}
         sorts={[{ key: 'raw', label: 'Month', value: r => -Number(String(r.raw).replace('-', '')), format: r => fmt(r.cost) }, { key: 'cost', label: 'Freight cost', value: r => r.cost, format: r => fmt(r.cost) }]}
-        name={r => r.month} sub={r => `${fmtN(r.shipments)} shpmt · ₹${r.avgCost.toFixed(2)}/shpmt · ₹${r.cpk.toFixed(2)}/kg · ${fmtKg(r.wt)} · ${r.pctGmv != null ? r.pctGmv.toFixed(2) + '%' : '—'} of GMV`}
+        name={r => r.month} sub={r => `${isPartialMonth(r.raw) ? 'part-invoiced · ' : ''}${fmtN(r.shipments)} shpmt · ₹${r.avgCost.toFixed(2)}/shpmt · ₹${r.cpk.toFixed(2)}/kg · ${fmtKg(r.wt)} · ${r.pctGmv != null ? r.pctGmv.toFixed(2) + '%' : '—'} of GMV`}
         secondary={r => (tot > 0 ? `${(((Number(r.cost) || 0) / tot) * 100).toFixed(1)}% of spend` : '—')} searchText={r => r.month} />
     </>
   )

@@ -6,6 +6,9 @@ import FullScreenList from '../../responsive/FullScreenList.jsx'
 import Sparkline from '../../responsive/Sparkline.jsx'
 import { Card, ShowAllButton, KV, RowText, Chips } from '../../responsive/CardKit.jsx'
 import { PartnerRow, SplitTop } from './CostOverviewMobile.jsx'
+import InfoStrip from '../../responsive/InfoStrip.jsx'
+import PartialNote from './PartialNote.jsx'
+import { SERIES } from '../../shell/seriesPalette.js'
 
 // Logistics → Cost → 3PL below 1024px (LOGISTICS_MOBILE_REDESIGN_PROMPT.md §5). Display only: the
 // hero and tile figures are the desktop 3PL block's own inline calculations (copied as-is below),
@@ -37,14 +40,14 @@ function tplFigures(tpl, agg, tplTrend) {
   return { t, perMonth, share, tplShipValue, tplValuePct, perShip, perKg, avgWt, totalShip, totalKg, rateDelta, prev }
 }
 
-function TplMaster({ f, tplTrend, layout }) {
+function TplMaster({ f, tplTrend, layout, headDelta }) {
   const { t, share } = f
   const groupTrend = useCallback(rows => (rows || []).map(r => ({ ...r, date: `${r.key}-01` })), [])
   const metrics = [
     { key: 'cost', label: 'Total warehousing cost', tileLabel: 'Total cost', value: fmt(t.cost), lowerIsBetter: true,
-      compare: f.rateDelta != null ? [{ label: `₹/unit vs ${monShort(f.prev.key)}`, delta: f.rateDelta }] : null, delta: f.rateDelta,
+      compare: headDelta ? [{ label: `vs ${monShort(headDelta.prev)}`, delta: headDelta.pct }] : null, delta: headDelta ? headDelta.pct : null, deltasHidden: !headDelta,
       sub: `${fmt(f.perMonth)} per month · ${fmtN(t.partners)} partners · ${fmtN(t.warehouses)} sites`,
-      def: '3PL warehousing for the selected billing months. ▲/▼: change in cost per unit between the latest two months with volume.', point: r => r.cost, fmtPoint: fmt },
+      def: '3PL warehousing for the selected billing months. ▲/▼: the one selected month against the previous billed month (hidden for several months, a part-invoiced month, or while a site is billed but not matched to volume).', point: r => r.cost, fmtPoint: fmt },
     { key: 'parcel', label: 'Cost / unit', value: f.perShip != null ? money1(f.perShip) : '—', sub: f.perShip != null ? `across ${fmtN(f.totalShip)} units` : 'no volume matched', deltasHidden: true, point: r => r.per_ship, fmtPoint: money1 },
     { key: 'kg', label: 'Cost / kg', value: f.perKg != null ? money1(f.perKg) : '—', sub: f.perKg != null ? `${fmtN(Math.round(f.totalKg))} kg handled` : 'no weight matched', deltasHidden: true },
     { key: 'wt', label: 'Avg unit weight', value: f.avgWt != null ? `${f.avgWt.toFixed(2)} kg` : '—', sub: 'dispatched weight ÷ units', deltasHidden: true },
@@ -56,9 +59,9 @@ function TplMaster({ f, tplTrend, layout }) {
   return (
     <MasterTrendCard metrics={metrics} rawRows={tplTrend} groupTrend={groupTrend} layout={layout} granularity="monthly"
       note={<SplitTop parts={[
-        { key: 'ops', label: 'Operations', value: t.operation_fee || 0, color: M.green },
-        { key: 'rent', label: 'Rental', value: t.rental_fee || 0, color: M.g3 },
-        ...(t.other_fee > 0 ? [{ key: 'other', label: 'Other', value: t.other_fee, color: M.g4 }] : []),
+        { key: 'ops', label: 'Operations', value: t.operation_fee || 0, color: SERIES[0] },
+        { key: 'rent', label: 'Rental', value: t.rental_fee || 0, color: SERIES[1] },
+        ...(t.other_fee > 0 ? [{ key: 'other', label: 'Other', value: t.other_fee, color: SERIES[2] }] : []),
       ]} />} />
   )
 }
@@ -70,8 +73,8 @@ function DualRow({ name, sub, value, valueSub, costPct, shipPct, onClick }) {
       <RowText name={name} sub={sub} value={value} valueSub={valueSub} />
       {costPct != null && (
         <span aria-hidden="true" style={{ display: 'block', marginTop: 6 }}>
-          <i style={{ display: 'block', height: 4, width: `${Math.max(1, costPct)}%`, background: M.green, borderRadius: 2 }} />
-          <i style={{ display: 'block', height: 4, width: `${Math.max(1, shipPct)}%`, background: M.g3, borderRadius: 2, marginTop: 2 }} />
+          <i style={{ display: 'block', height: 4, width: `${Math.max(1, costPct)}%`, background: SERIES[0], borderRadius: 2 }} />
+          <i style={{ display: 'block', height: 4, width: `${Math.max(1, shipPct)}%`, background: SERIES[3], borderRadius: 2, marginTop: 2 }} />
         </span>
       )}
     </button>
@@ -94,8 +97,8 @@ function Partners({ partners, shareBySite }) {
           valueSub={s ? `${s.cost_pct.toFixed(1)}% spend · ${s.ship_pct.toFixed(0)}% units` : 'no units matched'} costPct={s?.cost_pct ?? null} shipPct={s?.ship_pct ?? 0} onClick={() => setPick(p)} />
       })}
       <div style={{ display: 'flex', gap: 14, marginTop: 8, fontSize: 12, color: M.muted, flexWrap: 'wrap' }}>
-        <span><i style={{ display: 'inline-block', width: 10, height: 4, background: M.green, borderRadius: 2, marginRight: 5, verticalAlign: 'middle' }} />% of spend</span>
-        <span><i style={{ display: 'inline-block', width: 10, height: 4, background: M.g3, borderRadius: 2, marginRight: 5, verticalAlign: 'middle' }} />% of units</span>
+        <span><i style={{ display: 'inline-block', width: 10, height: 4, background: SERIES[0], borderRadius: 2, marginRight: 5, verticalAlign: 'middle' }} />% of spend</span>
+        <span><i style={{ display: 'inline-block', width: 10, height: 4, background: SERIES[3], borderRadius: 2, marginRight: 5, verticalAlign: 'middle' }} />% of units</span>
         <span>spend &gt; units = above blended rate</span>
       </div>
       <BottomSheet open={!!pick} onClose={() => setPick(null)} title={pick?.key || ''} subtitle="3PL partner">
@@ -141,13 +144,17 @@ function SiteTrend({ whTrend, names, tplTrend }) {
   )
 }
 
-export default function Cost3plMobile({ tpl, agg, tplTrend, shareBySite, whTrend, whNames, layout }) {
+export default function Cost3plMobile({ tpl, agg, tplTrend, shareBySite, whTrend, whNames, layout, headDelta }) {
   if (!tpl) return null
   if (!tpl.totals?.rows) return <Card title="No 3PL invoices yet"><div style={{ fontSize: 13, color: M.muted }}>Add warehousing bills from the Logistics Bill Ledger page and the site breakdown will appear here.</div></Card>
   const f = tplFigures(tpl, agg, tplTrend)
+  const unm = (tpl.warehouses || []).filter(w => !(w.shipments > 0))
+  const unmCost = unm.reduce((a, w) => a + Number(w.cost || 0), 0)
   return (
     <>
-      <TplMaster f={f} tplTrend={tplTrend} layout={layout} />
+      {unm.length > 0 && <InfoStrip text={`${fmtN(unm.length)} site${unm.length === 1 ? '' : 's'} (${fmt(unmCost)}) billed but not matched to shipment volume yet. Per-unit figures exclude ${unm.length === 1 ? 'it' : 'them'} and update after matching.`} />}
+      <PartialNote rows={tplTrend} rawKey="key" />
+      <TplMaster f={f} tplTrend={tplTrend} layout={layout} headDelta={headDelta} />
       <Partners partners={tpl.partners} shareBySite={shareBySite} />
       <Warehouses warehouses={tpl.warehouses || []} />
       <SiteTrend whTrend={whTrend || []} names={whNames || []} tplTrend={tplTrend} />

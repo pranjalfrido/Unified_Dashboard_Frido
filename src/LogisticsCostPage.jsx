@@ -10,6 +10,7 @@ import CostFilterSheet from './logistics/mobile/CostFilters.jsx'
 import { costFilterCount, costHasFilters, costStripItems, costRemove, costClear } from './logistics/mobile/costFilterState.js'
 import { monthsLabel } from './responsive/monthRange.js'
 import CostOverviewMobile from './logistics/mobile/CostOverviewMobile.jsx'
+import { overviewHeadDelta, ftlMonthRows, ftlHeadDelta, tplHeadDelta } from './logistics/mobile/costMobileData.js'
 import CostB2CMobile from './logistics/mobile/CostB2CMobile.jsx'
 import CostFtlMobile from './logistics/mobile/CostFtlMobile.jsx'
 import Cost3plMobile from './logistics/mobile/Cost3plMobile.jsx'
@@ -2654,10 +2655,10 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   // stay correct and stay scoped to whatever carrier is selected.
   const mom = useMemo(() => {
     // New layout: only fully invoiced months are compared (a part-invoiced month would read as a saving).
-    const rows = nlTrend ? fullMonthsOnly(trendRows, 'raw') : trendRows
+    const rows = nlTrend || costMobile ? fullMonthsOnly(trendRows, 'raw') : trendRows   // phone / tablet: same rule as the desktop headline
     if (rows.length < 2) return null
     return { curr: rows[rows.length - 1], prev: rows[rows.length - 2] }
-  }, [trendRows, nlTrend])
+  }, [trendRows, nlTrend, costMobile])
 
   // Stacked deltas on the hero, like the Sales page's WoW/MoM/YoY badges. Freight cost
   // is a cost, so DOWN is good — the colour follows that, not the arrow direction.
@@ -7478,22 +7479,26 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
     if (scope === 'all' && overall) {
       mob = <CostOverviewMobile overall={overall} months={ovTrendWindow} trendWindow={ovTrendMonths} setTrendWindow={setOvTrendMonths}
         b2cCards={overviewB2cCards} b2bCards={overviewB2bCards} fixedVeh={fixedVeh} fixedVehMonths={b2b?.fixedVehMonths} tplPartners={tpl?.partners} layout={mobileLayout}
-        cnEntry={onOpenCreditNotes ? <CnEntryCard onOpen={onOpenCreditNotes} /> : null} />
+        cnEntry={onOpenCreditNotes ? <CnEntryCard onOpen={onOpenCreditNotes} /> : null}
+        headDelta={overviewHeadDelta(overallMonths, filters.months, overall.total)} />
     }
     if (scope === 'b2c' && agg && kpis) {
       mob = <CostB2CMobile kpis={kpis} agg={agg} mom={mom} heroDeltas={heroDeltas} reverseBurden={reverseBurden} trendRows={trendRows} trendWindow={trendWindow}
         trendMonths={trendMonths} setTrendMonths={setTrendMonths} fmtKg={fmtKg} courierRows={courierRows} zoneRows={zoneRowsShown} modeRows={modeRows}
         zoneSub={zoneSub} setZoneSub={setZoneSub} zoneSubOptions={zoneSubOptions} slabRows={slabRows} bandRows={bandRows} driftRows={driftRows}
         costToServe={costToServe} activeCell={activeCell} lflOptions={lflOptions} layout={mobileLayout}
+        unpriced={{ n: Number(agg.health?.unpriced_rows) || 0, cost: Number(agg.health?.unpriced_cost) || 0 }}
         lfl={{ zones: lflZones, setZones: setLflZones, bands: lflBands, setBands: setLflBands, legs: lflLegs, setLegs: setLflLegs, slab: lflSlab, setSlab: setLflSlab }} />
     }
     if (scope === 'b2b' && b2b) {
       mob = <CostFtlMobile b2b={b2b} b2bHead={b2bHead} b2bVariance={b2bVariance} fixedVeh={fixedVeh} vehicleRows={b2bVehicleRows} transRows={b2bTransRows} b2bSole={b2bSole}
         trendWindow={b2bTrendWindow} trendMonths={b2bTrendMonths} setTrendMonths={setB2bTrendMonths} transTrendRows={b2bTransTrendRows} laneRows={b2bLaneVehRows}
-        spreadRows={b2bSpreadRows} typeRows={b2bTypeRows} invoiceRows={b2bRows} monthLabel={monthLabel} layout={mobileLayout} />
+        spreadRows={b2bSpreadRows} typeRows={b2bTypeRows} invoiceRows={b2bRows} monthLabel={monthLabel} layout={mobileLayout}
+        headDelta={ftlHeadDelta(ftlMonthRows(b2bVarMonthRows, b2b, filters), filters.months, b2bHead, Number(b2b.totals?.unpriced_rows) || 0)} />
     }
     if (scope === 'tpl' && tpl) {
-      mob = <Cost3plMobile tpl={tpl} agg={agg} tplTrend={tplTrend} shareBySite={tplShareBySite} whTrend={tplWhTrend} whNames={tplWhNames} layout={mobileLayout} />
+      mob = <Cost3plMobile tpl={tpl} agg={agg} tplTrend={tplTrend} shareBySite={tplShareBySite} whTrend={tplWhTrend} whNames={tplWhNames} layout={mobileLayout}
+        headDelta={tplHeadDelta(tpl.totals?.monthKeys, tplTrendMonths, tpl.totals?.cost, (tpl.warehouses || []).some(w => !(w.shipments > 0)))} />
     }
     if (mob) content = <div className="log-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, background: BASE_C.m.bg, color: BASE_C.m.ink, padding: phoneHeader ? '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' : '4px 0 24px' }}>{mob}</div>
     // Phone / tablet loading: one skeleton per card (phone shapes) instead of the old "Loading ..." cards; a failed load is one card with Try again.
