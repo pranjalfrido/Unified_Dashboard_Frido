@@ -24,7 +24,7 @@ const HERO_CSS = `.ovh{display:grid;grid-template-columns:minmax(0,1fr) clamp(30
 
 // Desktop Overview (>= 1024 px). Built section by section: the frame and "Needs attention" are new; the rest of
 // the page is still the existing OverviewPage (passed in as `legacy`) until each section is replaced.
-export default function OverviewDesktopV2({ data, filters, invSnapshotData, prevLoaders, logos, onOpenPage, customerData, canSeeAds, legacy }) {
+export default function OverviewDesktopV2({ data, filters, invSnapshotData, prevLoaders, logos, onOpenPage, customerData, customerError, onRetryCustomer, invError, onRetryInv, canSeeAds, legacy }) {
   // Delivery numbers everywhere on this page come from forward shipments in the matured window, like the Logistics page.
   const lrange = getMaturityAdjustedRange({ start: filters?.start, end: filters?.end })
   const fwd = useForwardLogistics(lrange)
@@ -50,9 +50,9 @@ export default function OverviewDesktopV2({ data, filters, invSnapshotData, prev
       </div>
       <ChannelsTable data={data} filters={filters} logos={logos} onOpenSales={() => onOpenPage('sales')} />
       <ProductsStates data={data} filters={filters} onOpenSales={() => onOpenPage('sales')} />
-      <MarketingCustomers data={data} customerData={customerData} canSeeAds={canSeeAds} onOpenPage={onOpenPage} partial={!!filters?.end && filters.end >= todayIST() && data.dailyArr?.[data.dailyArr.length - 1]?.date === todayIST()} />
+      <MarketingCustomers data={data} customerData={customerData} customerError={customerError} onRetryCustomer={onRetryCustomer} canSeeAds={canSeeAds} onOpenPage={onOpenPage} partial={!!filters?.end && filters.end >= todayIST() && data.dailyArr?.[data.dailyArr.length - 1]?.date === todayIST()} />
       <LogisticsOps fwd={fwd} rev={rev} onOpenPage={onOpenPage} />
-      <StateOfBusiness inv={invSnapshotData} skuRows={data.skuRows} />
+      <StateOfBusiness inv={invSnapshotData} skuRows={data.skuRows} error={invError} onRetry={onRetryInv} />
       <DataStatus sources={[{ label: 'Sales & ads', asOf: data.asOf }, { label: 'Inventory stock snapshot', asOf: invSnapshotData?.lastSnapshotUpdated }]} />
       {legacy}
     </div>

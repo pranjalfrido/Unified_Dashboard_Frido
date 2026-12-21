@@ -17,7 +17,7 @@ const CSS = `
 `
 const Tile = ({ k, v, s, status, info }) => <div className={`t ${status || ''}`}><div className="k">{k}{info && <> <Info text={info} label={`What is ${k}?`} /></>}</div><div className="v">{v}</div><div className="s">{s}</div></div>
 
-export default function StateOfBusiness({ inv, skuRows }) {
+export default function StateOfBusiness({ inv, skuRows, error, onRetry }) {
   const t = inventoryTiles({ inv, skuRows })
   // The stock snapshot's own time (latest warehouse update in the file), not when the file was built or the page loaded.
   const asOf = inv?.lastSnapshotUpdated ? new Date(inv.lastSnapshotUpdated).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }) : null
@@ -28,7 +28,7 @@ export default function StateOfBusiness({ inv, skuRows }) {
       <SectionHeading title="Stock position" className="nl-sh-b" />
       <section className="ct2 sb2" aria-label="Inventory">
         <div className="ct2-h"><h3>Inventory<span>all facilities combined{asOf ? ` · snapshot ${asOf}` : ''}</span></h3></div>
-        {!t ? <CardState loading shape="tiles" tiles={5} height={80} label="Loading inventory snapshot" keepHeight={false} /> : <div className="tl">
+        {!t ? <CardState loading={!error} error={error} retry={onRetry} shape="tiles" tiles={5} height={80} label="Loading inventory snapshot" keepHeight={false} /> : <div className="tl">
           <Tile k="Stockout-risk SKUs" v={t ? fmtN(t.risk.value) : dash} s="Critical + Low stock status" status={t?.risk.status} />
           <Tile k="Dead stock" v={t ? `${fmtN(t.dead.units)} units` : dash} s={t ? `${fmtN(t.dead.skus)} SKUs, no sale in 90d` : 'Loading inventory snapshot…'} />
           <Tile k="Total inventory" v={t ? `${fmtN(t.total.units)} units` : dash} s={t ? `Across ${fmtN(t.total.skus)} SKUs` : ''} />

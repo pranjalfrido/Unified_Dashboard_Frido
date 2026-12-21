@@ -174,6 +174,7 @@ import { todayIST } from './overview/desktop/salesTrendData.js'
 import { istYesterdayStr } from './shell/partialDay.js'
 import { prefetchLastMonth } from './overview/desktop/useLastMonth.js'
 import { loadView, loadViewMeta } from './apiViews.js'
+import { runTileFetch, customerTileFetcher, fileTileFetcher, tileError } from './overview/tileFetch.js'
 import { startPreload } from './preload.js'
 
 // ── Logistics Page ────────────────────────────────────────────
@@ -21332,6 +21333,12 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // just re-fetched here for Overview's own summary tiles.
   const [salesAllocData, setSalesAllocData] = useState(null)
   const [invSnapshotData, setInvSnapshotData] = useState(null)
+  // Failed Overview tile fetches (desktop cards show "Couldn't load this card" + Try again; phone / tablet ignore these).
+  const [invSnapshotError, setInvSnapshotError] = useState(null)
+  const [overviewCustError, setOverviewCustError] = useState(null)
+  const tileRetryRef = useRef({})
+  const retryCust = useCallback(() => tileRetryRef.current.cust?.(), [])
+  const retryInv = useCallback(() => tileRetryRef.current.inv?.(), [])
   // Fixed-window alerts (#3/#4/#6/#11) read public/alerts-data.json, produced hourly by
   // scripts/generate-alerts-cache.mjs — never the viewer's own selected date range. Fetched once on
   // mount; _alertsTick just forces computeCombinedAlerts' useMemo to re-run once it resolves.
@@ -21764,13 +21771,17 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       // Overview-only fetches — all fired in parallel, gated behind page==='overview' so
       // filter changes on other tabs don't waste BQ quota on /api/customer.
       if (page === 'overview') {
-        loadView('customer', { start, end }).then(v => v || authFetch(`${API}/api/customer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start, end }) }).then(r => r.ok ? r.json() : null)).catch(() => null)
-          .then(custData => { if (custData) setOverviewCustData(custData) })
+        // Errors are passed through (tileFetch.js): the desktop Customers card shows "Couldn't load this card" + Try again.
+        const runCust = () => runTileFetch(customerTileFetcher({ loadView, authFetch, API, start, end }), { setData: setOverviewCustData, setError: setOverviewCustError })
+        tileRetryRef.current.cust = runCust
+        runCust()
         // The 45 MB allocation file and the inventory snapshot only feed secondary tiles: read them once the main
         // numbers (sales-data, fetched above) are on screen and the browser is idle, so they never compete with them.
+        const runInv = () => runTileFetch(fileTileFetcher(loadDataFile, '/inv-data-7d.json', j => setInvSnapshotData(j)), { setData: setInvSnapshotData, setError: setInvSnapshotError })
+        tileRetryRef.current.inv = runInv
         const loadTiles = () => {
           loadDataFile('/sales-alloc-data.json', { onFresh: j => setSalesAllocData(j) }).then(j => { if (j) setSalesAllocData(j) }).catch(() => {})
-          loadDataFile('/inv-data-7d.json', { onFresh: j => setInvSnapshotData(j) }).then(j => { if (j) setInvSnapshotData(j) }).catch(() => {})
+          runInv()
         }
         if (typeof requestIdleCallback === 'function') requestIdleCallback(loadTiles, { timeout: 3000 })
         else setTimeout(loadTiles, 1000)
@@ -22385,7 +22396,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'overview' && data && (!allowedTabs || allowedTabs.includes('overview')) && (
             <div className="page-scroll">
               {newShell
-                ? <OverviewDesktopV2 data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} customerData={overviewCustData} canSeeAds={hasAdsAccess(allowedTabs)} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
+                ? <OverviewDesktopV2 data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} customerData={overviewCustData} customerError={tileError(overviewCustData, overviewCustError)} onRetryCustomer={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} canSeeAds={hasAdsAccess(allowedTabs)} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
                     legacy={<OverviewPage hideSalesTrend hideChannels hideProductsStates hideCustomers hideLogistics hideInventory data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
                 : <OverviewPage data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />}
             </div>

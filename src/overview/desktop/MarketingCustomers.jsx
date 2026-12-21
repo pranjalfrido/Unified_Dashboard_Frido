@@ -91,7 +91,7 @@ function Marketing({ data, partial, cust, onOpen }) {
   )
 }
 
-function Customers({ cust, onOpen }) {
+function Customers({ cust, onOpen, error, onRetry }) {
   const c = customersData({ kpis: cust.kpis, prev: cust.prev })
   const tot = c.newRev + c.repeatRev
   const ns = tot > 0 ? c.newRev / tot * 100 : 0
@@ -100,7 +100,7 @@ function Customers({ cust, onOpen }) {
   return (
     <section className="ct2" aria-label="Customers">
       <div className="ct2-h"><h3>Customers<Info text={CUSTOMER_NOTE} label="About the Customers numbers" /><span>D2C (Shopify) only</span></h3>{onOpen && <div className="r"><button type="button" className="lk" onClick={() => onOpen('customer')}>Open Customer →</button></div>}</div>
-      {!c.loaded ? <CardState loading shape="tiles" height={96} label="Loading customer data" keepHeight={false} /> : (
+      {!c.loaded ? <CardState loading={!error} error={error} retry={onRetry} shape="tiles" height={96} label="Loading customer data" keepHeight={false} /> : (
         <>
           <div className="tl c4">
             <Tile k="Customers" v={fmtN(c.customers.value)} d={<Pill value={c.customers.delta} />} />
@@ -122,7 +122,7 @@ function Customers({ cust, onOpen }) {
   )
 }
 
-export default function MarketingCustomers({ data, customerData, canSeeAds, partial, onOpenPage }) {
+export default function MarketingCustomers({ data, customerData, customerError, onRetryCustomer, canSeeAds, partial, onOpenPage }) {
   const { custKpis } = customerMetrics(customerData)
   const cust = { kpis: custKpis, prev: customerData?.prevKpis || {} }
   return (
@@ -131,7 +131,7 @@ export default function MarketingCustomers({ data, customerData, canSeeAds, part
       <SectionHeading title="Ad spend and customers" className="nl-sh-b" />
       <div className={`mc2${canSeeAds ? '' : ' one'}`}>
         {canSeeAds && <Marketing data={data} partial={partial} cust={cust} onOpen={onOpenPage} />}
-        <Customers cust={cust} onOpen={onOpenPage} />
+        <Customers cust={cust} onOpen={onOpenPage} error={customerError} onRetry={onRetryCustomer} />
       </div>
     </>
   )
