@@ -126,6 +126,17 @@ import { DetailPhaseContext, useDetailReady } from './detailPhase.js'
 import ReturnEntryCard from './sales/ReturnEntryCard.jsx'
 import { rememberSalesSpot, peekSalesSpot, takeSalesSpot, useRaBasis } from './sales/returnAnalysisData.js'
 import { chg, mobileMatrix, matrixRows, geoRows, regionList, tierList, reasonList, eboStoreRows } from './sales/salesMobileData.js'
+import { SalesPrevContext } from './sales/salesPrevContext.js'
+import { headlineModel } from './sales/desktop/headlineData.js'
+import { dailyRows as ovDailyRows } from './overview/desktop/salesTrendData.js'
+import { monthPace } from './overview/desktop/paceData.js'
+import { useForwardLogistics, useReverseLogistics } from './overview/desktop/useForwardLogistics.js'
+import { deliveryHealth } from './overview/desktop/logisticsData.js'
+import PaceCardMobile from './sales/PaceCardMobile.jsx'
+import InfoStrip from './responsive/InfoStrip.jsx'
+import GrossFlowMobile from './sales/GrossFlowMobile.jsx'
+import MarketingMobile from './overview/MarketingMobile.jsx'
+import { useSalesParity, applyParity, flowCard } from './sales/salesParityMobile.js'
 import TopStatesMobile from './overview/TopStatesMobile.jsx'
 import MobilePageHeader from './responsive/MobilePageHeader.jsx'
 import ActionMenu from './responsive/ActionMenu.jsx'
@@ -155,11 +166,11 @@ import ChannelScorecardMobile from './overview/ChannelScorecardMobile.jsx'
 import LogisticsOpsMobile from './overview/LogisticsOpsMobile.jsx'
 import BusinessStateMobile from './overview/BusinessStateMobile.jsx'
 import { salesMetrics, trendRows, groupHeroTrend, logisticsMetrics, customerMetrics } from './overview/overviewMetrics.js'
-import { usePrevPeriod, prevRange } from './overview/usePrevPeriod.js'
+import { prevRange } from './overview/usePrevPeriod.js'
 import { useStickyOptions } from './sales/desktop/useStickyOptions.js'
 import { unitsAsOrders } from './unitsAsOrders.js'
 import { METRICS } from './overview/metricLabels.js'
-import { pctChange, fmtDateRange, fmtDateRangeHuman, fmtUpdated } from './responsive/format.js'
+import { fmtDateRange, fmtDateRangeHuman, fmtUpdated } from './responsive/format.js'
 import MobileRankedList from './responsive/MobileRankedList.jsx'
 import { metricStatus } from './config/metricTargets.js'
 
@@ -179,7 +190,7 @@ import { loadDataFile } from './dataCache.js'
 import { paceApplies, prevMonthOf } from './overview/desktop/paceData.js'
 import { todayIST } from './overview/desktop/salesTrendData.js'
 import { mtdDefaultRange } from './shell/partialDay.js'
-import { prefetchLastMonth } from './overview/desktop/useLastMonth.js'
+import { prefetchLastMonth, useLastMonth } from './overview/desktop/useLastMonth.js'
 import { salesCutFiles, setSalesCutFiles } from './salesCutFile.js'
 import { loadView, loadViewMeta } from './apiViews.js'
 import { runTileFetch, customerTileFetcher, fileTileFetcher, tileError } from './overview/tileFetch.js'
@@ -6197,21 +6208,9 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
   // ── Previous period for the mobile ▲/▼ (deferred, cached; see overview/usePrevPeriod.js) ──
   // Same request the page made for this range, for the equal-length range before it, run through
   // the same salesMetrics()/trendRows() code. Only the small derived result is kept.
-  const prevSalesRange = prevRange(filters?.start, filters?.end)
-  const filterSig = Object.fromEntries(Object.entries(filters || {}).filter(([k]) => k !== 'start' && k !== 'end'))
-  const salesPrev = usePrevPeriod(
-    ovMobile && prevLoaders && prevSalesRange ? `sales:${prevSalesRange.start}:${prevSalesRange.end}:${JSON.stringify(filterSig)}` : null,
-    async () => {
-      const d = await prevLoaders.sales(prevSalesRange.start, prevSalesRange.end)
-      const m = salesMetrics(d)
-      return {
-        range: prevSalesRange, totalRev: m.totalRev, nOrders: m.nOrders, netRevenueCalc: m.netRevenueCalc, totalQty: m.totalQty,
-        blendedAOV: m.blendedAOV, blendedASP: m.blendedASP, totalReturnPct: m.totalReturnPct,
-        daily: trendRows(d.dailyArr).map(r => ({ netRevenue: r.netRevenue, units: r.units, orders: r.orders })),
-      }
-    },
-    { ready: !!data },
-  )
+  // Same previous-period summary and headline model the desktop Overview card reads (useSalesPrev, headlineModel): one set of changes.
+  const salesPrevD = useSalesPrev(data, filters, ovMobile ? prevLoaders : null)
+  const salesPrev = { value: salesPrevD.prev, status: salesPrevD.failed ? 'error' : salesPrevD.loading ? 'loading' : 'ok' }
   const sp = salesPrev.value
   const spLoading = salesPrev.status === 'loading'
   // All or none per card: if the previous period could not be loaded, the whole Sales Trend card
@@ -6221,23 +6220,37 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
     ? heroTrendRaw.map((r, i) => ({ ...r, prevNetRevenue: sp.daily[i]?.netRevenue ?? null, prevUnits: sp.daily[i]?.units ?? null, prevOrders: sp.daily[i]?.orders ?? null }))
     : heroTrendRaw
   const rupees = v => `₹${Math.round(v).toLocaleString('en-IN')}`
+  // Headline changes = the desktop headline model (net, orders, AOV, ASP in %, Return % in points; a partial current day is compared like for like).
+  const ovHm = ovMobile ? headlineModel({ data, prev: sp, failed: spHidden, filters, today: todayIST() }) : null
+  const ovD = ovHm?.deltas
   const trendMetrics = [
-    { key: 'gross', label: METRICS.gross.label, tileLabel: 'Gross rev', def: METRICS.gross.def, value: fmt(totalRev), delta: revDelta, deltasHidden: spHidden,
+    { key: 'gross', label: METRICS.gross.label, tileLabel: 'Gross rev', def: METRICS.gross.def, value: fmt(totalRev), delta: ovD?.gross ?? revDelta, deltasHidden: spHidden,
       sub: `${fmtN(nOrders)} orders · ${fmtN(totalQty)} units`,
       point: r => r.revenue, prevPoint: r => r.prevRevenue, fmtPoint: fmt },
-    { key: 'net', label: METRICS.net.label, tileLabel: 'Net rev', def: METRICS.net.def, value: fmt(netRevenueCalc), delta: pctChange(netRevenueCalc, sp?.netRevenueCalc), deltaLoading: spLoading, deltasHidden: spHidden,
+    { key: 'net', label: METRICS.net.label, tileLabel: 'Net rev', def: METRICS.net.def, value: fmt(netRevenueCalc), delta: ovD?.net, deltaLoading: spLoading, deltasHidden: spHidden,
       point: r => r.netRevenue, prevPoint: r => r.prevNetRevenue ?? null, fmtPoint: fmt },
-    { key: 'orders', label: METRICS.orders.label, def: METRICS.orders.def, value: fmtN(nOrders), delta: ordDelta, deltasHidden: spHidden,
+    { key: 'orders', label: METRICS.orders.label, def: METRICS.orders.def, value: fmtN(nOrders), delta: ovD?.orders ?? ordDelta, deltaLoading: spLoading && ovD?.orders == null, deltasHidden: spHidden,
       point: r => r.orders, prevPoint: r => r.prevOrders ?? null, fmtPoint: fmtN },
-    { key: 'units', label: METRICS.units.label, def: METRICS.units.def, value: fmtN(totalQty), delta: pctChange(totalQty, sp?.totalQty), deltaLoading: spLoading, deltasHidden: spHidden,
+    { key: 'units', label: METRICS.units.label, def: METRICS.units.def, value: fmtN(totalQty), delta: ovD?.units, deltaLoading: spLoading, deltasHidden: spHidden,
       point: r => r.units, prevPoint: r => r.prevUnits ?? null, fmtPoint: fmtN },
-    { key: 'aov', label: METRICS.aov.label, tileLabel: 'AOV', def: METRICS.aov.def, value: rupees(blendedAOV), delta: pctChange(blendedAOV, sp?.blendedAOV), deltaLoading: spLoading, deltasHidden: spHidden,
+    { key: 'aov', label: METRICS.aov.label, tileLabel: 'AOV', def: METRICS.aov.def, value: rupees(blendedAOV), delta: ovD?.aov, deltaLoading: spLoading, deltasHidden: spHidden,
       point: r => (r.orders ? r.revenue / r.orders : null), prevPoint: r => (r.prevOrders && r.prevRevenue != null ? r.prevRevenue / r.prevOrders : null), fmtPoint: rupees },
-    // ASP is left out on mobile to keep the tile grid even (6); it stays on the desktop card.
-    // No daily Return % series exists in this data (heroTrendRaw's note): value + "No daily breakdown".
-    { key: 'returns', label: METRICS.returnPct.label, def: METRICS.returnPct.def, value: `${totalReturnPct.toFixed(1)}%`, delta: pctChange(totalReturnPct, sp?.totalReturnPct), deltaLoading: spLoading, deltasHidden: spHidden, lowerIsBetter: true,
+    { key: 'asp', label: 'ASP', tileLabel: 'ASP', def: 'Average selling price, all channels: gross revenue ÷ units.', value: rupees(blendedASP), delta: ovD?.asp, deltaLoading: spLoading, deltasHidden: spHidden,
+      point: r => (r.units ? r.revenue / r.units : null), prevPoint: r => (r.prevUnits && r.prevRevenue != null ? r.prevRevenue / r.prevUnits : null), fmtPoint: rupees },
+    // No daily Return % series exists in this data (heroTrendRaw's note): value + "No daily breakdown". Change in points, like the desktop.
+    { key: 'returns', label: METRICS.returnPct.label, def: METRICS.returnPct.def, value: `${totalReturnPct.toFixed(1)}%`, delta: ovD?.returns, deltaPts: true, deltaLoading: spLoading, deltasHidden: spHidden, lowerIsBetter: true,
       status: metricStatus('returnPct', totalReturnPct) },
   ]
+  // December pace + where gross revenue goes (the desktop right column): same functions, phone cards.
+  const ovToday = todayIST()
+  const ovPaceOn = ovMobile && sec.sales && paceApplies(filters?.start, filters?.end, ovToday)
+  const ovPm = ovPaceOn ? prevMonthOf(filters.start) : null
+  const ovLast = useLastMonth(ovPaceOn, ovPm?.start, ovPm?.end)
+  const ovPace = ovPaceOn ? monthPace({ start: filters.start, end: filters.end, rows: ovDailyRows(data.dailyArr, data.chMap, data.netRevenueCalc, data.totalRev), today: ovToday, totalRev: data.totalRev, momRev: data.momRev, lastTotal: ovLast?.total, lastDaily: ovLast?.daily }) : null
+  // Delivery and operations: forward shipments in the matured window, like the desktop (useForwardLogistics, deliveryHealth).
+  const ovLRange = getMaturityAdjustedRange({ start: filters?.start, end: filters?.end })
+  const fwdM = useForwardLogistics(ovLRange, ovMobile && !!sec.logistics)
+  const revM = useReverseLogistics(ovLRange, ovMobile && !!sec.logistics)
 
   // Channel Scorecard, mobile: the desktop cards' own per-channel figures, pre-formatted.
   const scorecardChannels = sortedCh.map(([ch, v]) => {
@@ -6256,8 +6269,13 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
 
   // Logistics & Ops, mobile. Badge: same maturity logic as the logistics fetch, friendlier wording.
   const logM = logisticsMetrics(logisticsData)
-  const logRangeM = filters?.start && filters?.end ? getMaturityAdjustedRange(filters) : null
-  const logBadge = logRangeM ? `Showing ${fmtDateRange(logRangeM.start, logRangeM.end)}${logRangeM.isFallback ? ' · latest complete data' : ''}` : ''
+  const fwdH = fwdM.data ? deliveryHealth(fwdM.data) : null
+  const rvK = revM.data?.kpis ? logisticsMetrics(revM.data) : null
+  const logMp = fwdH ? { ...fwdH.m, lNdrPct: fwdH.tiles.ndrPct, lNdrResolvedPct: fwdH.tiles.ndrResolvedPct, lSlaPct: fwdH.tiles.slaBreachPct,
+    lAvgRvpCreatedToPickup: rvK?.lAvgRvpCreatedToPickup ?? null, lAvgRvpPickupToDelivery: rvK?.lAvgRvpPickupToDelivery ?? null, lAvgRvpTat: rvK?.lAvgRvpTat ?? null,
+    lRvpDoneWithin2dPct: rvK?.lRvpDoneWithin2dPct ?? null, lRvpDoneWithin2d: rvK?.lRvpDoneWithin2d ?? 0, lRvpCreated: rvK?.lRvpCreated ?? 0,
+    lRvpDeliveredWithin5dPct: rvK?.lRvpDeliveredWithin5dPct ?? null, lRvpDeliveredWithin5d: rvK?.lRvpDeliveredWithin5d ?? 0, lRvpDone: rvK?.lRvpDone ?? 0 } : logM
+  const logBadge = fwdM.shown ? `${fwdM.matured ? 'Matured window' : 'Matured data not available · showing cached'} · ${fmtDateRange(fwdM.shown.start, fwdM.shown.end)}${fwdM.matured ? '' : ' · not matured yet'}` : ''
 
   // ▲/▼ are limited to the master card (one previous-period request); the Logistics and Customer
   // cards show none for now (backlog: pre-computed previous-period values).
@@ -6311,7 +6329,10 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
     return (
       <div className="ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 24 }}>
         {sec.sales && <MasterTrendCard rawRows={mobileTrendRows} groupTrend={groupHeroTrend} start={filters?.start} end={filters?.end}
-          layout={bp.isPhoneLandscape ? 'landscape' : bp.isTablet ? 'tablet' : 'phone'} metrics={trendMetrics} />}
+          layout={bp.isPhoneLandscape ? 'landscape' : bp.isTablet ? 'tablet' : 'phone'} metrics={trendMetrics} fillLast
+          note={ovHm?.partial ? <InfoStrip text={`Today is partial: ▲/▼ compare ${ovHm.k} complete day${ovHm.k === 1 ? '' : 's'} with the first ${ovHm.k} of the previous period, and today is left out of the pace.`} /> : null} />}
+        {sec.sales && ovPace && <PaceCardMobile pace={ovPace} loadingLast={!ovLast} />}
+        {sec.sales && <GrossFlowMobile flow={flowCard({ id: 'all', data, prevParts: sp?.parts })} />}
 
         {sec.sales && mobileSectionLabel('Where Revenue Came From')}
         {sec.sales && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 12 }}>
@@ -6328,9 +6349,11 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
         </div>}
 
         {/* One title for this section: the card's own "Logistics & Ops" heading. */}
-        {sec.logistics && logisticsError && <MCardState error={logisticsError} retry={onRetryLogistics} shape="hero" />}
-        {sec.logistics && !logisticsError && <LogisticsOpsMobile m={logM} prev={null} prevStatus="off" badgeText={logBadge} dataLoading={!logisticsData}
-          info="Whole-business shipment data, not D2C-only. Auto-shifts to a mature 30-day window if the range is too recent." twoCol={bp.isPhoneLandscape} />}
+        {sec.ads && <MarketingMobile data={data} custKpis={custKpis} custPrev={overviewCustData?.prevKpis || {}} partial={!!filters?.end && filters.end >= ovToday} />}
+
+        {sec.logistics && (fwdM.failed || (logisticsError && !fwdH)) && <MCardState error={fwdM.failed ? true : logisticsError} retry={fwdM.failed ? fwdM.retry : onRetryLogistics} shape="hero" />}
+        {sec.logistics && !(fwdM.failed || (logisticsError && !fwdH)) && <LogisticsOpsMobile m={logMp} prev={null} prevStatus="off" badgeText={logBadge} dataLoading={!fwdH} immature={!!fwdH && !fwdM.matured}
+          info="Forward shipments of the whole business (not D2C-only), in a matured window old enough to be complete: the same numbers as the Logistics page and the desktop Overview." twoCol={bp.isPhoneLandscape} />}
 
         {(sec.customers || sec.inventory) && mobileSectionLabel('State of the Business')}
         {sec.customers && custError && <MCardState error={custError} retry={onRetryCust} shape="tiles" />}
@@ -8612,6 +8635,7 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'all', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const { totalRev, totalExcRev, gstCollected, nOrders, totalQty, blendedAOV, scopedAOV = 0, scopedASP = 0, prevScopedAOV = 0, prevScopedASP = 0, nDays, dailyArr, chMap, catMap, subCatMap, catPrevMap = {}, subCatPrevMap = {}, stateMap, statePrevMap = {}, stateTotal = 0, cityRows = [], cityPrevMap = {}, cityTotal = 0, regionRows = [], tierRows = [], buckets, bucketRev, rows, orders, orderStatusRevMap = {}, orderStatusMap = {}, catChannelMap = {}, subCatChannelMap: serverSubCatChannelMap = {}, skuRows: allSkuRows = [], prevRev = 0, prevExcRev = 0, prevOrders = 0, prevQty = 0, prevDailyArr = [], prevChMap = {}, nCusts = 0, repeatCusts = 0, prevNCusts = 0, prevRepeatCusts = 0, rtoRev = 0, cirRev = 0, cancellRev = 0, momRev = 0, yoyRev = 0, momPeriod = '', yoyPeriod = '', prevRtoOrders = 0, prevCirOrders = 0, netRevenueCalc = 0 } = data
   const channels = Object.keys(chMap).filter(ch => chMap[ch]?.rev > 0).sort((a, b) => {
     if (a === 'offline_sales') return 1
@@ -8908,7 +8932,7 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
     const mCat = mobileMatrix({ subCatData: subCatMatrixDataAll, skuData: skuChannelMapBySku, subCatPrevMap, drrDays: daysInRange(rangeStart, rangeEnd) })
     const gx = allGeoInputs()
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), channels: sortedCh.map(([ch, v]) => ({ key: ch, id: TABS.find(t => t.ch === ch)?.id, name: ch === 'offline_sales' ? 'Offline Sales' : ch === 'Shopify' ? 'D2C' : ch, gross: v.rev ?? v.netRev ?? 0, net: v.netRev ?? v.excRev ?? 0 })), regions: regionList(regionRows), tiers: tierList(tierRows), states: geoRows(gx.enrichedStates, 'state'), cities: geoRows(gx.enrichedCities, 'city'), categories: allCatRows, totalRev: totalRev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="all" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} onOpenChannel={onOpenChannel} />
+    return <SalesMobileView channel="all" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} onOpenChannel={onOpenChannel} />
   }
 
   return (
@@ -9557,6 +9581,7 @@ function ShopifyTab({ data, filters, setFilters, rangeStart, rangeEnd, onOpenRet
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'shopify', data, filters: { start: rangeStart, end: rangeEnd }, d2cSub: filters.subChannel === 'MyFrido' || filters.subChannel === 'Mobility' ? filters.subChannel : null }) // phone: the desktop headline numbers
   const isMob = useIsMobile()
   const shDetailReady = useDetailReady()
   const [catRevView, setCatRevView] = useState('category') // 'category' | 'product'
@@ -10000,7 +10025,7 @@ function ShopifyTab({ data, filters, setFilters, rangeStart, rangeEnd, onOpenRet
     const mCat = mobileMatrix({ ...mx, drrDays: daysInRange(rangeStart, rangeEnd) })
     const rr = isD2CSubChFiltered ? { rows: [] } : reasonList(sh.returnReasons || [])
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), reasons: rr.rows, reasonsSub: rr.sub, regions: regionList(sh.regionRows), tiers: tierList(sh.tierRows), states: geoRows(stateRows, 'state'), cities: geoRows(enrichedCityRows, 'city'), geoNote: isD2CSubChFiltered ? 'All D2C · sub-channel breakdown unavailable' : null, categories: catRows, totalRev: totalRev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="shopify" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData}
+    return <SalesMobileView channel="shopify" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData}
       footer={onOpenReturns ? <ReturnEntryCard filters={filters} subCatFirstOrderMap={subCatFirstOrderMap} onOpen={onOpenReturns} subTab={filters.subChannel === 'MyFrido' || filters.subChannel === 'Mobility'} /> : null} />
   }
 
@@ -10339,6 +10364,7 @@ function EBOTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'ebo', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const isMob = useIsMobile()
   // The theme's own accent, not a literal. This was '#8B5E3C', a hardcoded brown, which
   // left the EBO sparkline and toggle reading as a different product from every other
@@ -10630,7 +10656,7 @@ function EBOTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
     const st = eboStoreRows(ebo.storeRows || [])
     const stores = st.rows.map(r => ({ name: r.storeName, gross: r.gross, net: r.netRev, orders: r.orders, units: r.units, aov: r.orders ? r.gross / r.orders : 0, sharePct: st.tot.gross > 0 ? r.gross / st.tot.gross * 100 : 0, cancelPct: r.gross > 0 ? r.cancelRev / r.gross * 100 : null, cirPct: r.gross > 0 ? r.cirRev / r.gross * 100 : null, returnPct: r.gross > 0 ? (r.cancelRev + r.rtoRev + r.returnRev + r.cirRev) / r.gross * 100 : null }))
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), reasons: rr.rows, reasonsSub: rr.sub, stores, storeTotal: `${st.rows.length} stores · ${fmt(st.tot.gross)} gross · ${fmt(st.tot.netRev)} net`, regions: regionList(regionRows), tiers: tierList(tierRows), states: geoRows(stateRows, 'state'), cities: geoRows(enrichedCityRows, 'city'), categories: catRows, totalRev: totalRev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="ebo" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="ebo" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
   if (matrixOnly) { const __mx = eboMatrixInputs(); return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={__mx.catData} subCatData={__mx.subCatData} skuData={__mx.skuData} title="Category Revenue Matrix · EBO" catPrevMap={__mx.catPrevMap} subCatPrevMap={__mx.subCatPrevMap} skuPrevMap={__mx.skuPrevMap} showReturnPct={true} detailedReturns channel="ebo" netScale={__mx.netScale}  v2 /></DetailGate> }
@@ -10863,6 +10889,7 @@ function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd, ma
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'amazon', data, filters: { start: rangeStart, end: rangeEnd }, amzView: channelView }) // phone: the desktop headline numbers
   const isMob = useIsMobile()
   const [selectedCat, setSelectedCat] = useState(null)
   const [selectedSubCat, setSelectedSubCat] = useState(null)
@@ -11240,7 +11267,7 @@ function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd, ma
     const gx = channelView === 'vc' ? null : amzGeoInputs()
     const ax = channelView === 'sc' ? null : amzAccountInputs()
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), accounts: ax ? ax.rows.map(r => ({ name: r.name, rev: r.rev, units: r.units })) : [], accountsNote: ax?.chNote, regions: regionList(amzSC.regionRows), tiers: tierList(amzSC.tierRows), regionNote: 'Seller Central only', ...(gx ? { states: geoRows(gx.enrichedStates, 'state'), cities: geoRows(gx.enrichedCities, 'city'), geoNote: 'Seller Central only' } : { geoUnavailable: 'Not available for Vendor Central: VC data has no state- or city-level granularity.' }), categories: cx.catRows, totalRev: cx.totalRev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel={`amazon:${channelView}`} metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel={`amazon:${channelView}`} metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
   if (matrixOnly) { const __mx = amzMatrixInputs(); return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={__mx.catData} subCatData={__mx.subCatData} skuData={__mx.skuData} title={`Category Revenue Matrix · Amazon India${channelView !== 'all' ? ` · ${channelView === 'sc' ? 'Seller Central' : 'Vendor Central'}` : ''}`} catPrevMap={__mx.catPrevMap} subCatPrevMap={__mx.subCatPrevMap} skuPrevMap={__mx.skuPrevMap} simpleReturns showReturnPct channel="amazon" netScale={__mx.netScale}  v2 hideEmpty={channelView === 'vc'} /></DetailGate> }
@@ -11530,6 +11557,7 @@ function FlipkartTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'flipkart', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const isMob = useIsMobile()
   const [fkTrendGroup, setFkTrendGroup] = useState('daily')
   const [fkTrendMetric, setFkTrendMetric] = useState('rev')
@@ -11803,7 +11831,7 @@ function FlipkartTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
     const gx = fkGeoInputs(), rx = fkRegionInputs()
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(rx.regionRows), tiers: tierList([]), states: geoRows(gx.enrichedStates, 'state'), cities: geoRows(gx.enrichedCities, 'city'), categories: cx.catRows, totalRev: cx.totalRev, products: mCat.products, skus: mCat.skus,
       note: fkEstimatedDays > 0 ? `⏳ Data available till ${fkLatestReal} · Last ${fkEstimatedDays} day${fkEstimatedDays > 1 ? 's' : ''} shown as 7-day rolling avg estimate` : null }
-    return <SalesMobileView channel="flipkart" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="flipkart" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
   if (matrixOnly) { const __mx = fkMatrixInputs(); return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={__mx.catData} subCatData={__mx.subCatData} skuData={__mx.skuData} title="Category Revenue Matrix · Flipkart" catPrevMap={__mx.catPrevMap} subCatPrevMap={__mx.subCatPrevMap} skuPrevMap={__mx.skuPrevMap} simpleReturns showReturnPct channel="flipkart" netScale={__mx.netScale}  v2 /></DetailGate> }
@@ -14005,6 +14033,7 @@ function BlinkitTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'blinkit', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const bl = data.blinkit || {}
   const t = bl.totals || {}
   const nDays = t.days || 1
@@ -14109,7 +14138,7 @@ function BlinkitTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: {}, subCatPrevMap: bl.subCatPrevMap || {}, drrDays: daysInRange(rangeStart, rangeEnd) })
     const gx = blGeoInputs(), rx = blRegionInputs()
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(rx.regionRows), tiers: tierList(rx.tierRows), states: geoRows(gx.enrichedStates, 'state'), cities: geoRows(gx.enrichedCities, 'city'), categories: catRowsForCatSubCat, totalRev: rev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="blinkit" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="blinkit" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
   if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={{}} title="Category Revenue Matrix · Blinkit" catPrevMap={bl.catPrevMap || {}} subCatPrevMap={bl.subCatPrevMap || {}} noReturns channel="blinkit"  v2 /></DetailGate> }
@@ -14210,6 +14239,7 @@ function InstaTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'instamart', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const ins = data.instamart || {}
   const t = ins.totals || {}
   const nDays = t.days || 1
@@ -14314,7 +14344,7 @@ function InstaTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: {}, subCatPrevMap: ins.subCatPrevMap || {}, drrDays: daysInRange(rangeStart, rangeEnd) })
     const gx = insGeoInputs(), rx = insRegionInputs()
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(rx.regionRows), tiers: tierList(rx.tierRows), states: geoRows(gx.enrichedStates, 'state'), cities: geoRows(gx.enrichedCities, 'city'), categories: catRowsForCatSubCat, totalRev: rev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="instamart" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="instamart" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
   if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={{}} title="Category Revenue Matrix · Instamart" catPrevMap={ins.catPrevMap || {}} subCatPrevMap={ins.subCatPrevMap || {}} noReturns channel="instamart"  v2 /></DetailGate> }
@@ -14411,6 +14441,7 @@ function ZeptoTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'zepto', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const zp = data.zepto || {}
   const t = zp.totals || {}
   const nDays = t.days || 1
@@ -14515,7 +14546,7 @@ function ZeptoTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: {}, subCatPrevMap: zp.subCatPrevMap || {}, drrDays: daysInRange(rangeStart, rangeEnd) })
     const gx = zpGeoInputs(), rx = zpRegionInputs()
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(rx.regionRows), tiers: tierList(rx.tierRows), states: geoRows(gx.enrichedStates, 'state'), cities: geoRows(gx.enrichedCities, 'city'), categories: catRowsForCatSubCat, totalRev: (t.rev || 0), products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="zepto" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="zepto" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
   if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={{}} title="Category Revenue Matrix · Zepto" catPrevMap={zp.catPrevMap || {}} subCatPrevMap={zp.subCatPrevMap || {}} noReturns channel="zepto"  v2 /></DetailGate> }
@@ -14612,6 +14643,7 @@ function CredTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'cred', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const cr = data.cred || {}
   const t = cr.totals || {}
   const nDays = t.days || 1
@@ -14755,7 +14787,7 @@ function CredTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: crSkuMatrixResolved, subCatPrevMap, skuPrevMap: cr.skuPrevMap || {}, simpleReturns: true, netScale: crMatrixNetScale, drrDays: daysInRange(rangeStart, rangeEnd) })
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(cr.regionRows), tiers: tierList(cr.tierRows), states: geoRows(enrichedStates, 'state'), cities: geoRows(enrichedCities, 'city'), categories: catRows, totalRev: rev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="cred" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="cred" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
   if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={crSkuMatrixResolved} title="Category Revenue Matrix · CRED" catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} skuPrevMap={cr.skuPrevMap || {}} simpleReturns showReturnPct channel="cred" netScale={crMatrixNetScale}  v2 /></DetailGate> }
@@ -14934,6 +14966,7 @@ function FirstcryTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'firstcry', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const fc = data.firstcry || {}
   const t = fc.totals || {}
   const nDays = t.days || 1
@@ -15072,7 +15105,7 @@ function FirstcryTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: fcSkuMatrixResolved, subCatPrevMap, skuPrevMap: fc.skuPrevMap || {}, simpleReturns: true, netScale: fcMatrixNetScale, drrDays: daysInRange(rangeStart, rangeEnd) })
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(fc.regionRows), tiers: tierList(fc.tierRows), states: geoRows(enrichedStates, 'state'), cities: geoRows(enrichedCities, 'city'), categories: catRows, totalRev: rev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="firstcry" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="firstcry" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
   if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={fcSkuMatrixResolved} title="Category Revenue Matrix · Firstcry" catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} skuPrevMap={fc.skuPrevMap || {}} simpleReturns showReturnPct channel="firstcry" netScale={fcMatrixNetScale}  v2 /></DetailGate> }
@@ -15243,6 +15276,7 @@ function MyntraTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'myntra', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const mn = data.myntra || {}
   const totals = mn.totals || {}
   const nDays = totals.days || data.nDays || 1
@@ -15400,7 +15434,7 @@ function MyntraTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
     const rx = mnRegionInputs()
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(rx.regionRows), tiers: tierList(rx.tierRows), states: geoRows(mnEnrichedStates, 'state'), cities: geoRows(mnEnrichedCities, 'city'), categories: catRowsForCatSubCat, totalRev: rev, products: mCat.products, skus: mCat.skus,
       note: mnEstimatedDays > 0 ? `⏳ Data available till ${mnLatestReal} · Last ${mnEstimatedDays} day${mnEstimatedDays > 1 ? 's' : ''} shown as 7-day rolling avg estimate` : null }
-    return <SalesMobileView channel="myntra" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="myntra" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
   if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={mnSkuMatrixResolved} title="Category Revenue Matrix · Myntra" catPrevMap={mnCatPrevMap} subCatPrevMap={mnSubCatPrevMap} skuPrevMap={mn.skuPrevMap || {}} simpleReturns showReturnPct channel="myntra" netScale={mnMatrixNetScale}  v2 /></DetailGate> }
@@ -15586,6 +15620,7 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = fals
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'offline', data, filters: { start: rangeStart, end: rangeEnd }, offlineSub: sub }) // phone: the desktop headline numbers
   const off = data.offline || {}
   const [catRevView, setCatRevView] = useState('category')
   const [selectedCat, setSelectedCat] = useState(null)
@@ -15807,7 +15842,7 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = fals
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: skuMatrixData, subCatPrevMap, drrDays: daysInRange(rangeStart, rangeEnd) })
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(regionRows), tiers: tierList(tierRows), states: geoRows(stateRows, 'state'), cities: geoRows(cityRows, 'city'), categories: catRows, totalRev: totalRev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView key={sub} channel="offline" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView key={sub} channel="offline" metrics={applyParity(mMetrics, par)} par={par} flow={flowCard({ id: 'offline', data, sub })} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
   if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={skuMatrixData} title={`Category Revenue Matrix · Offline${subLabel}`} catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} noReturns  v2 /></DetailGate> }
@@ -16007,7 +16042,7 @@ function ChannelTab({ matrixOnly = false, data, channel, filters, setFilters, ch
   if (channel === 'CRED') return <CredTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
   if (channel === 'Firstcry') return <FirstcryTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
   if (channel === 'Myntra') return <MyntraTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'International') return salesMobile ? <SalesMobileView channel="international" /> : <InternationalPlaceholderTab />
+  if (channel === 'International') return salesMobile ? <SalesMobileView channel="international" data={{ intl: { rev: data.international?.totals?.rev || 0, orders: data.international?.totals?.orders || 0 } }} /> : <InternationalPlaceholderTab />
   const chOrders = data.orders.filter(o => o.channel === channel)
   const chRows = data.rows.filter(r => r.Channel === channel)
   const rev = chOrders.reduce((s, o) => s + o.rev, 0)
@@ -16253,7 +16288,9 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   const tierOpts = useStickyOptions((data?.tierRows || []).map(r => r.tier).filter(Boolean), activeTab)
   const geoStateOpts = useStickyOptions(Object.keys(data?.stateMap || {}).filter(k => k.length > 3 && (data.stateMap[k]?.rev || 0) > 0).sort(), activeTab)
   const cityOpts = useStickyOptions([...new Set((data?.cityRows || []).map(r => r.city).filter(Boolean))].sort(), activeTab)
-  const prevFast = useSalesPrev(desktopV2 ? data : null, filters, desktopV2 ? prevLoaders : null) // same request as the Overview: headline changes
+  const salesBpP = useBreakpoint()
+  const phoneSales = salesBpP.width < 1024 || salesBpP.isPhoneLandscape // phone / tablet read the same headline changes (SalesPrevContext)
+  const prevFast = useSalesPrev(desktopV2 || phoneSales ? data : null, filters, desktopV2 || phoneSales ? prevLoaders : null) // same request as the Overview: headline changes
   // + region / tier / SKU rows of the previous period: ~8 MB, read only by the cards below the fold, so it is requested
   // when one of them nears the screen (useNeedPrevDetail) and not on page load.
   const [wantPrevDet, setWantPrevDet] = useState(false)
@@ -17537,6 +17574,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   )
   if (!filteredData) return null
   return (
+    <SalesPrevContext.Provider value={prevState}>
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {/* Tab bar */}
       {(desktopV2 ? ch => <ScrollTabs activeKey={activeTab} right={rightCtl}>{ch}</ScrollTabs> : ch => <div className="sales-tabs">{ch}</div>)(
@@ -17587,6 +17625,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
         {activeTab === 'cx' && <CXTab data={filteredData} />}
       </div>
     </div>
+    </SalesPrevContext.Provider>
   )
 }
 
