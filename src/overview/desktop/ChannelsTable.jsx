@@ -25,7 +25,7 @@ export const CT2_CSS = `
 .ct2 .r{text-align:right}
 .ct2 th.r{text-align:right}
 .ct2 tr:last-child td{border-bottom:0}
-.ct2 .ct2sc{max-height:425px;overflow:auto;scrollbar-width:thin}.ct2 .ct2sc::-webkit-scrollbar{width:4px}.ct2 .ct2sc::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}
+.ct2 .ct2sc{max-height:640px;overflow:auto;scrollbar-width:thin}.ct2 .ct2sc::-webkit-scrollbar{width:4px}.ct2 .ct2sc::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}
 .ct2 .ct2sc th{position:sticky;top:0;background:#fff;z-index:2}.ct2 .ct2sc tr.adj td{position:sticky;bottom:0;background:#fff;border-top:1px solid #eef1ef;z-index:1}
 .ct2 .nm{display:flex;align-items:center;gap:9px;font-weight:600}.ct2 .nm img{width:20px;height:20px;object-fit:contain;border-radius:5px;background:#f5f5f5;flex:none}
 .ct2 .nm i.dt{width:8px;height:8px;border-radius:50%;background:#1f5a3d;flex:none;margin:0 6px 0 4px}.ct2 tr.um .nm i.dt{background:#6b7c86}

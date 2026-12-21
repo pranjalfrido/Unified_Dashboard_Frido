@@ -80,3 +80,92 @@ Desktop 1366, admin, new layout and old layout (84 images): differences were sma
 
 - CN received loading state in a browser (Supabase is blocked in the local setup); covered by unit test and code reading.
 - Real-network timing on a physical phone.
+
+---
+
+# Section D: desktop charts and tables (new layout, 1024 px and up only)
+
+Everything below sits behind `v2on` / `.app-shell.nl` / the desktop-only components. Phone and tablet loaded state is unchanged (see Visual QA). Shots: `docs/responsive/mobile_skeleton_shots/D_*_before.png` / `_after.png` (1366, downscaled).
+
+## D-audit
+
+Method: every desktop route at 1366 (admin, new layout) was scanned in the browser for scroll containers taller than 80 px with hidden content, rupee columns that mix units (Cr / L / K / plain) and tables above 12 rows. Result and what was done:
+
+| Page / card | Finding | Status |
+|---|---|---|
+| Ads / Channels | 2-line cells, side notes under the name, mixed Cr / L units | FIXED (D2) |
+| Ads / Campaigns, Products (Overall, Amazon, all channel tabs) | inner scroll (263 products, 224 rows), mixed units | FIXED: top 10 + View all modal; Spend / Revenue / Net revenue in whole rupees |
+| P&L / Product cost trend (Overall, Domestic, Import) | first label collided with the y-axis label, empty margins | FIXED (D1) |
+| Logistics / Cost / FTL/PTL: Spend by vehicle type, Cost per trip by vehicle | 20+ thin bars, slanted labels, registration numbers as vehicle types | FIXED (D3, D4) |
+| Logistics / Cost / FTL/PTL: Vehicle table | 22 rows with inner scroll | FIXED (D5) |
+| Logistics / Cost / FTL/PTL: Lane detail | inner scroll (81 rows), Min / Max in K / L, Avg in plain rupees | FIXED (D6) |
+| Logistics / Cost / FTL/PTL: Transporter invoices | inner scroll (268 rows), bold Period, centred Total in L / K | FIXED (D6) |
+| Logistics / Cost / 3PL warehouse detail; B2C weight slabs; slab bands; rate drift | `maxHeight` inner scroll | FIXED (top 10 + View all through the shared DataTable) |
+| Overview and Sales: Channels table (11 to 12 rows) | 57 px inner scroll | FIXED (cap raised so the rows fit) |
+| Logistics / Cost / B2C: Category / Sub-category table | inner scroll (477 of 593 px); rows expand in place | WAITING FOR OK: top-N would break the expand rows |
+| Sales: Category mix, Best sellers (456 px cap) | inner scroll of about 200 px, two panes kept equal height on purpose | WAITING FOR OK: needs a design call (fold more rows or taller cards) |
+| Sales: Category / Product table (200+ rows), Revenue by channel day by day | inner scroll; the second is a wide day matrix | WAITING FOR OK: Sales detail tables, owned by the Sales round |
+| P&L Channels (372/615), Shopify category/product (455/8588), Biggest fixes (388/1363), Product cost Import "Shipments", Packaging "products" | inner scroll | NOT DONE (each is its own table component; needs the same top-N pattern per table) |
+| Inventory detail, Slow and dead stock (x2), Inventory cost detail | inner scroll | NOT DONE (Inventory table kit, separate round) |
+| Logistics performance "Why shipments go RTO" list | 236 of 573 px | NOT DONE |
+| Mixed Cr / L / K units inside one column | found on Overview, Sales, P&L, Customer, Ads watchlist, many others: the app-wide adaptive `₹1.2 Cr / ₹45 L` style | WAITING FOR OK: a global choice (whole rupees vs one unit per column). Fixed only in the tables named in D2 to D6 |
+
+Shared helper added (desktop only): `DataTable` in `src/components.jsx` takes `topN`, `viewAllTitle`, `viewAllNoun`, `viewAllSub`, `viewAllFile`; without `topN` it behaves as before. It reuses `ViewAllModal` (search, sortable columns, sticky header, Export). Changed places: Logistics Cost (vehicle table, lane detail, invoices, 3PL warehouses, weight slabs, slab bands, rate drift), Ads (Campaigns, Products), Overview/Sales Channels (CSS cap), P&L product cost chart, Ads Channels.
+
+## D1. P&L / Product cost analysis trend chart
+`src/pnl/pcV2/PcTopV2.jsx`: the line is drawn at the card's real pixel width (no scaled viewBox), left margin 52 px for the y labels, first point inset 26 px so its value label clears the y-axis ("46.0%" no longer sits on "46.0%/45.5%"), right margin only wide enough for the last label. Shots: `D_D1_pc_trend_before/after.png`.
+
+## D2. Ads / Channels table
+`src/ads/desktop/AdsTablesV2.jsx` (`ChannelsTable`, rewritten) + CSS in `AdsDesktopV2.jsx`. One line per channel: Channel, Ad spend, vs prev, Share of spend, Sales, vs prev, ROAS, Breakeven, Headroom (with a thin 46 px bar), Cost / order, Orders. Whole-rupee amounts in one style, % with one decimal. Side notes ("ad report lags a day", "revenue includes N estimated days", "one monthly manual figure") are in an info icon next to the name. Myntra and CRED (no breakeven) show a dash with an info icon. Bold Total row. Click-to-expand (clicks, CTR, CPC) is kept. The list has at most 11 rows plus Total, so it is shown whole (no View all).
+
+## D3. Cost per trip / Spend by vehicle type
+`src/logistics/costV2/VehicleBits.jsx` (`VehicleBars`), `src/shell/topNOther.js`. Both charts: top 10 vehicle types by trips, the rest as one "Other" bar (last, tooltip lists the folded types); bars sorted by value; horizontal bars 21 px thick with a 10 px gap (measured in the browser), value at the bar end, full horizontal labels on the left (no slanted text). Shots: `D_D3_*`; `D_D3_vehicle_spend_all_months_after.png` shows the "Other" bar with all months selected.
+
+## D4. Vehicle data quality
+Classifier `src/logistics/costV2/vehicleType.js`: a vehicle-type value that looks like a registration number (UP78CT9664, MH14LB7237, also with spaces / hyphens), or "0" / blank, is grouped as "Vehicle no. entered (unmapped)" in the FTL/PTL charts, vehicle table, lane detail and invoices, with an info icon ("what it is, fix it in the freight ledger").
+
+Count, from the cached `public/logistics-cost-data.json` (`b2bVehicles`, Apr to Nov 2026, read only):
+
+| Group | Aggregate rows | Trips | Rupees |
+|---|---|---|---|
+| Registration numbers (9 different, all Nov 2026) | 9 | 9 | 5,59,200 |
+| "0" | 1 | 1 | 6,000 |
+| Blank / null (Sep and Oct 2026) | 2 | 122 | 8,44,900 |
+| Total unmapped | 12 | 132 | 14,10,100 (14.10 L) |
+| All vehicle rows in the file | 157 | 3,735 | 5,73,47,150 (5.73 Cr) |
+
+So 3.5% of trips and 2.5% of rupees. For the 9 registration-number trips the `vehicle_number` column of the same invoice holds the vehicle SIZE (for example "32FTSXL"): the two fields were typed the wrong way round in the source, so swapping them in the ledger fixes those rows. (In the latest-500-bills list: 22 bills, 6,43,100.) No data was written.
+
+## D5. FTL/PTL vehicle table
+Top 10 by spend + View all (12 types), compact fixed column widths, Total Spend in whole rupees, unmapped row with the info icon. Shot: `D_D5_vehicle_table_*`.
+
+## D6. Lane detail and Transporter invoices
+Lane detail: no inner scroll, top 10 + View all 81 (search moved into the modal); Total, Avg, Min, Max all in whole rupees. Transporter invoices: top 10 + View all 268, Period in regular weight, Total right-aligned in whole rupees, Vehicle shows the grouped unmapped label. Shots: `D_D6_*` (incl. the modal).
+
+## Visual QA (section D)
+
+1366 shots were looked at one by one (before and after). Loaded and loading states: the loading skeletons are the page-level ones (other section of this branch) and were not changed by D; checked `D_loading_*_after.png` for Ads, FTL/PTL and Product cost: no layout problem.
+
+| Screen | 1366 | 768 / 390 / 360 |
+|---|---|---|
+| P&L Product cost trend (Domestic, Overall, Import) | OK (fixed: label collision, margins; before/after shot) | identical to main |
+| Ads / Channels | OK (fixed: one line, aligned numbers; before/after) | identical to main |
+| Ads / Campaigns, Products | OK (top 10 + View all; after shot) | identical to main |
+| Logistics FTL/PTL: Spend by vehicle type | OK (fixed: bar thickness 9 px to 21 px found and corrected during QA) | identical to main |
+| Logistics FTL/PTL: Cost per trip | OK (same fix) | identical to main |
+| Logistics FTL/PTL: vehicle table, lane detail, invoices, View all modal | OK (fixed: column widths, whole-rupee totals) | identical to main |
+| Logistics 3PL / B2C tables with top 10 | OK in the audit scan (no inner scroll); not shot individually | identical to main |
+| Overview and Sales Channels | OK (no inner scroll) | identical to main |
+
+Phone and tablet loaded state vs a throwaway origin/main tree (port 5350): 11 routes (Overview, Sales all and Flipkart, Ads and Ads/Amazon, Product cost overall and domestic, Logistics cost Overview, FTL/PTL, 3PL) x 390 / 360 / 768 = 33 images, 32 identical; the one difference (sales/all at 390, 2,541 px) did not repeat when re-captured (main and branch identical), so it is chart animation noise.
+
+## Tests, lint, build (section D)
+- `npx vitest run`: 851 passed, 3 failed (the 3 known: `navaiPnlConsistency` x2, `sales/desktop/subTabs.test.js` x1). New tests: `src/shell/topNOther.test.js` (top N + Other), `src/logistics/costV2/vehicleType.test.js` (classifier).
+- ESLint on touched files: no more errors than HEAD (`components.jsx` 8 / 8, `LogisticsCostPage.jsx` 9 / 9, others 0).
+- NavAI: UI only, no metric, endpoint or definition change, so no NavAI update or canary redeploy.
+
+## Waiting for OK (section D)
+1. Global number-format rule (one unit per column everywhere): Cr / L / K mixes remain in most other tables.
+2. B2C Category / Sub-category table (expandable rows), Sales Category mix / Best sellers, Sales Category / Product and day-by-day tables: need a design decision.
+3. Not done in this pass: P&L Channels / category-product / Biggest fixes, Product cost Import Shipments and Packaging products, Inventory detail / Slow and dead stock / Inventory cost detail, Logistics "Why shipments go RTO".
+4. Source fix for the 12 unmapped vehicle rows (swap vehicle type and vehicle number in the ledger).

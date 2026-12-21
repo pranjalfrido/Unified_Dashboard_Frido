@@ -33,7 +33,7 @@ export const PC_V2_CSS = `
 .xc-kv{font-size:clamp(20px,1.9vw,26px);font-weight:700;letter-spacing:-.02em;margin-top:6px;white-space:nowrap}
 .xc-kf{display:flex;gap:6px;align-items:center;font-size:11.5px;color:#76807b;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .xc-chcap{font-size:12px;color:#76807b;margin:20px 0 6px}.xc-chcap b{color:#18221d}
-.xc-chart{width:100%;height:auto;display:block}
+.xc-chart{max-width:100%;height:auto;display:block}
 .xc-rev{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 20px}
 .xc-status{font-size:11.5px;color:#76807b;line-height:1.6;padding:4px 2px}
 .xc-hl{display:flex;align-items:center;gap:10px}

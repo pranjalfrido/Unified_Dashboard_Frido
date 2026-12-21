@@ -2,6 +2,8 @@ import { useState, useRef, Fragment, useEffect } from 'react'
 import { C, fmt, fmtN, pct } from './utils.js'
 import { useIsMobile } from './responsive/useBreakpoint.js'
 import { isDesktopNL } from './shell/seriesPalette.js'
+import ViewAllModal from './shell/ViewAllModal.jsx'
+import { useViewAll } from './shell/useViewAll.js'
 import { BarChart, Bar, LineChart, Line, AreaChart, Area, ComposedChart, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine, LabelList, ResponsiveContainer, PieChart, Pie, Cell, Treemap } from 'recharts'
 
 export { BarChart, Bar, LineChart, Line, AreaChart, Area, ComposedChart, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine, LabelList, ResponsiveContainer, PieChart, Pie, Cell, Treemap }
@@ -204,7 +206,14 @@ export function CategoryRevenueCard({ catRows, subCatRows, skuMap, totalRev, vie
 // (if less human-readable) storage key rather than colliding with every other unkeyed DataTable.
 // maxHeight scrolls the body vertically while the header stays put, so a card can hold a long
 // table at a fixed height instead of stretching the whole row.
-export function DataTable({ columns, rows, maxRows = 50, storageKey, maxHeight, search, searchKeys, searchPlaceholder, style, footer }) {
+// New desktop layout: `topN` (a number) shows only the first N rows (no inner scroll, the card height follows the rows) and a
+// "View all N" link that opens the shared ViewAllModal (search, sortable columns, sticky header, Export). Without `topN` nothing changes.
+// `viewAllTitle` / `viewAllNoun` / `viewAllSub` name the modal. A column may carry `exportText(value, row)` for the modal's search / Export
+// text when its `render` returns JSX. Order of the rows is the caller's (sorted by the main measure).
+export function DataTable({ columns, rows, maxRows: maxRowsProp = 50, storageKey, maxHeight: maxHeightProp, search: searchProp, searchKeys, searchPlaceholder, style, footer, topN, viewAllTitle, viewAllNoun = 'rows', viewAllSub, viewAllFile }) {
+  const va = useViewAll()
+  const limited = typeof topN === 'number' && topN > 0
+  const search = limited ? false : searchProp, maxHeight = limited ? undefined : maxHeightProp, maxRows = limited ? topN : maxRowsProp
   // Opt-in search. Long tables (139 weight slabs, ~290 sub-categories) are scroll-only
   // otherwise, so finding one row means dragging through the whole list.
   const [q, setQ] = useState('')
@@ -273,7 +282,18 @@ export function DataTable({ columns, rows, maxRows = 50, storageKey, maxHeight, 
           </tfoot>
         )}
       </table>
-      {matched.length > maxRows && <div className="text-xs text-center py-2" style={{ color: C.t3, paddingBottom: 14 }}>Showing {maxRows} of {matched.length}</div>}
+      {limited && rows.length > topN && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 5px 2px', fontSize: 11.5, color: C.t3 }}>
+          <span>Top {topN} of {rows.length.toLocaleString('en-IN')}</span>
+          <button type="button" onClick={va.show} style={{ border: 'none', background: 'none', color: C.acm, fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'var(--font)', padding: '2px 0' }}>View all {rows.length.toLocaleString('en-IN')} →</button>
+        </div>
+      )}
+      {limited && va.open && <ViewAllModal title={viewAllTitle || 'All rows'} sub={viewAllSub} noun={viewAllNoun} rows={rows} fileName={viewAllFile || viewAllTitle} onClose={va.close}
+        columns={columns.map(c => ({ key: c.key, label: typeof c.label === 'string' ? c.label : c.title || c.key, num: c.align === 'center' || c.align === 'right',
+          value: r => r[c.key],
+          render: r => (c.render ? c.render(r[c.key], r) : r[c.key]),
+          text: r => { const o = c.render ? c.render(r[c.key], r) : r[c.key]; return typeof o === 'string' || typeof o === 'number' ? String(o) : c.exportText ? c.exportText(r[c.key], r) : String(r[c.key] ?? '') } }))} />}
+      {!limited && matched.length > maxRows && <div className="text-xs text-center py-2" style={{ color: C.t3, paddingBottom: 14 }}>Showing {maxRows} of {matched.length}</div>}
       {needle && !matched.length && <div className="text-xs text-center py-2" style={{ color: C.t3, paddingBottom: 14 }}>No rows match “{q}”</div>}
     </div>
     </>

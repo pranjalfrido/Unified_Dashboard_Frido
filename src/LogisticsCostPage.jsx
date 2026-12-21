@@ -24,6 +24,9 @@ import { COST_RULES } from './logistics/costV2/costInsightRules.js'
 import { normalizeLocation } from '../scripts/b2b-locations.mjs'
 import { ovB2cLines, ovFtlLines, ftlTrendLines, ftlTransTrendLines, ftlRateLines, ftlVehicleLines, ftlLaneLines, ftlTypeLines, ftlSpreadLines, ftlInvoiceLines, makeDedupe, percentile, upTo, ovChange, driftOf, trendLines, slabDetailLines, recoverLines, tplPartnerLines, tplSiteLines, tplTrendLines, tplRateLines, tplVolumeLines, tplWhTrendLines, courierLines, slabLines, zoneLines, legLines, driftLines, lflLines, overviewLines, freightLines, tplLines } from './logistics/costV2/costInsights.js'
 import { niceTicks } from './logistics/costV2/costTicks.js'
+import { vehicleDisplayLabel, mergeOtherVehicles } from './logistics/costV2/vehicleType.js'
+import { VehicleName, VehicleBars } from './logistics/costV2/VehicleBits.jsx'
+import { chartRowsTopN } from './shell/topNOther.js'
 import { lastFullMonth, isPartialMonth, fullMonthsOnly } from './logistics/costV2/costPartial.js'
 import { partialMonthAreas } from './logistics/costV2/costHatch.js'
 import { FlatBar, CostHeadline, CostSay, CostCallout, CostPartnerTable, CostSkeleton, CostError, CostStrip } from './logistics/costV2/CostV2Bits.jsx'
@@ -201,6 +204,9 @@ function CourierCell({ name, size = 18 }) {
 // Mirrors vehicleKey() in scripts/b2b-rate-card.mjs — duplicated rather than imported because
 // that module pulls in xlsx and pg, which have no business in a browser bundle. If the rule
 // changes, change it in both places.
+// Whole-rupee amount in one style (₹10,500) for columns that must not mix 10.5 K / 1.04 L / 10,500.
+const rs0 = n => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN')
+
 function vehicleKeyOf(vt) {
   const s = String(vt || '').toUpperCase().replace(/\s+/g, '')
   // Pickup BEFORE the footage pattern: "Pickup/10 Ft" is a pickup, and the digits inside it
@@ -3217,10 +3223,12 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   // counts across transporters would double-count a lane both of them serve.
   const b2bVehicleRows = useMemo(() => {
     if (!b2b) return []
+    // New desktop layout: registration numbers / "0" / blank typed in the vehicle-type field are ONE group (see vehicleType.js).
+    const vk = v2 && !costMobile ? vehicleDisplayLabel : x => x
     const by = new Map()
     for (const v of b2b.vehicles || []) {
       if (b2bPick && !b2bPick(v)) continue
-      const k = v.vehicle || NOVEH
+      const k = vk(v.vehicle || NOVEH)
       if (!by.has(k)) by.set(k, { vehicle: k, trips: 0, cost: 0, lanes: new Set(), carriers: new Set(), priced: 0, variance: 0 })
       const a = by.get(k)
       a.trips += num(v.trips); a.cost += num(v.billed)
@@ -3230,7 +3238,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
     // Count distinct lanes per vehicle from the lane-detail rows (same filter applied).
     for (const r of b2b.laneVeh || []) {
       if (b2bPick && !b2bPick(r)) continue
-      const a = by.get(r.vehicle || NOVEH)
+      const a = by.get(vk(r.vehicle || NOVEH))
       if (a) a.lanes.add(r.lane)
     }
     const rows = [...by.values()]
@@ -3242,18 +3250,23 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       variance: r.priced ? r.variance : null,
       share: total ? (r.cost / total) * 100 : 0,
     })).sort((a, b2) => b2.cost - a.cost)
-  }, [b2b, b2bPick, NOVEH])
+  }, [b2b, b2bPick, NOVEH, v2, costMobile])
+
+  // Charts: the 10 vehicle types with the most trips, everything else as one "Other" bar (last), the bars sorted by the plotted value.
+  const b2bVehChartSpend = useMemo(() => chartRowsTopN(b2bVehicleRows, 10, { by: r => r.trips, merge: mergeOtherVehicles, sortBy: r => r.cost }), [b2bVehicleRows])
+  const b2bVehChartRate = useMemo(() => chartRowsTopN(b2bVehicleRows, 10, { by: r => r.trips, merge: mergeOtherVehicles, sortBy: r => r.avgCost }), [b2bVehicleRows])
 
   // Lane x vehicle, re-aggregated. min/max are true extremes across the selected carriers,
   // so they still answer "what is the cheapest and dearest this lane was billed at".
   const b2bLaneVehRows = useMemo(() => {
     if (!b2b) return []
+    const vk = v2 && !costMobile ? vehicleDisplayLabel : x => x
     const by = new Map()
     for (const r of b2b.laneVeh || []) {
       if (b2bPick && !b2bPick(r)) continue
-      const k = r.lane + '|' + (r.vehicle || NOVEH)
+      const k = r.lane + '|' + vk(r.vehicle || NOVEH)
       if (!by.has(k)) by.set(k, {
-        lane: r.lane, origin: r.origin, dest: r.dest, vehicle: r.vehicle || NOVEH,
+        lane: r.lane, origin: r.origin, dest: r.dest, vehicle: vk(r.vehicle || NOVEH),
         trips: 0, cost: 0, minCost: Infinity, maxCost: 0,
         carriers: new Set(), priced: 0, card: 0, variance: 0,
       })
@@ -3274,7 +3287,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       card: a.priced ? a.card : null,
       variance: a.priced ? a.variance : null,
     })).sort((a, b2) => b2.cost - a.cost)
-  }, [b2b, b2bPick, NOVEH])
+  }, [b2b, b2bPick, NOVEH, v2, costMobile])
 
   // Single-sourcing: share of spend on lanes served by exactly one transporter. A commercial
   // risk rather than a cost — there is no fallback and no competitive reference price.
@@ -5297,6 +5310,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Spend by vehicle type"
             note="total freight per vehicle">
             {v2on && <CostCallout pair lines={dd(ftlVehicleLines(b2bVehicleRows, 'spend'))} />}
+            {v2on ? <VehicleBars rows={b2bVehChartSpend} dataKey="cost" /> : (
             <div style={{ flex: 1, minHeight: 210 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={b2bVehicleRows} margin={{ top: 10, right: 14, left: 4, bottom: 4 }}>
@@ -5329,11 +5343,13 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 </BarChart>
               </ResponsiveContainer>
             </div>
+            )}
           </Card>
 
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Cost per trip by vehicle"
             note="cost per trip, by vehicle type">
             {v2on && <CostCallout pair lines={dd(ftlVehicleLines(b2bVehicleRows, 'rate'))} />}
+            {v2on ? <VehicleBars rows={b2bVehChartRate} dataKey="avgCost" /> : (
             <div style={{ flex: 1, minHeight: 210 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={b2bVehicleRows} layout="vertical"
@@ -5365,6 +5381,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 </BarChart>
               </ResponsiveContainer>
             </div>
+            )}
           </Card>
         </div>
 
@@ -5373,15 +5390,16 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             {v2on && <CostCallout lines={dd(ftlVehicleLines(b2bVehicleRows))} />}
             <DataTable
               columns={[
-                { key: 'vehicle', label: 'Vehicle' },
-                { key: 'trips', label: 'Trips', align: 'center', render: (_, r) => fmtN(r.trips) },
-                { key: 'cost', label: 'Total Spend', align: 'center', render: (_, r) => fmt(r.cost) },
-                { key: 'avgCost', label: 'Avg Cost / Trip', align: 'center', render: (_, r) => '₹' + Math.round(r.avgCost).toLocaleString('en-IN') },
-                { key: 'lanes', label: 'Lanes', align: 'center', render: (_, r) => fmtN(r.lanes) },
-                { key: 'transporters', label: 'Transporters', align: 'center', render: (_, r) => fmtN(r.transporters) },
-                { key: 'share', label: 'Share', align: 'center', render: (_, r) => <ShareBar pct={r.share}>{r.share.toFixed(1) + '%'}</ShareBar> },
+                { key: 'vehicle', label: 'Vehicle', render: (_, r) => (v2on ? <VehicleName name={r.vehicle} /> : r.vehicle), exportText: (_, r) => r.vehicle },
+                { key: 'trips', label: 'Trips', align: 'center', width: v2on ? 110 : undefined, render: (_, r) => fmtN(r.trips) },
+                { key: 'cost', label: 'Total Spend', align: 'center', width: v2on ? 140 : undefined, render: (_, r) => (v2on ? rs0(r.cost) : fmt(r.cost)) },
+                { key: 'avgCost', label: 'Avg Cost / Trip', align: 'center', width: v2on ? 140 : undefined, render: (_, r) => '₹' + Math.round(r.avgCost).toLocaleString('en-IN') },
+                { key: 'lanes', label: 'Lanes', align: 'center', width: v2on ? 90 : undefined, render: (_, r) => fmtN(r.lanes) },
+                { key: 'transporters', label: 'Transporters', align: 'center', width: v2on ? 130 : undefined, render: (_, r) => fmtN(r.transporters) },
+                { key: 'share', label: 'Share', align: 'center', width: v2on ? 170 : undefined, render: (_, r) => <ShareBar pct={r.share}>{r.share.toFixed(1) + '%'}</ShareBar>, exportText: (_, r) => r.share.toFixed(1) + '%' },
               ]}
               rows={b2bVehicleRows}
+              {...(v2on ? { topN: 10, viewAllTitle: 'Vehicle types', viewAllNoun: 'vehicle types', viewAllSub: 'FTL/PTL freight by vehicle type, sorted by spend', viewAllFile: 'ftl_ptl_vehicle_types' } : {})}
             />
           </Card>
         </div>
@@ -5393,18 +5411,18 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             <DataTable
               columns={[
                 { key: 'lane', label: 'Lane' },
-                { key: 'vehicle', label: 'Vehicle', align: v2on ? undefined : 'center' },
+                { key: 'vehicle', label: 'Vehicle', align: v2on ? undefined : 'center', render: (_, r) => (v2on ? <VehicleName name={r.vehicle} /> : r.vehicle), exportText: (_, r) => r.vehicle },
                 { key: 'trips', label: 'Trips', align: 'center', render: (_, r) => fmtN(r.trips) },
-                { key: 'cost', label: 'Total', align: 'center', render: (_, r) => fmt(r.cost) },
+                { key: 'cost', label: 'Total', align: 'center', render: (_, r) => (v2on ? rs0(r.cost) : fmt(r.cost)) },
                 { key: 'avgCost', label: 'Avg Cost / Trip', align: 'center', render: (_, r) => '₹' + Math.round(r.avgCost).toLocaleString('en-IN') },
-                { key: 'minCost', label: 'Min', align: 'center', render: (_, r) => fmt(r.minCost) },
-                { key: 'maxCost', label: 'Max', align: 'center', render: (_, r) => fmt(r.maxCost) },
+                { key: 'minCost', label: 'Min', align: 'center', render: (_, r) => (v2on ? rs0(r.minCost) : fmt(r.minCost)) },
+                { key: 'maxCost', label: 'Max', align: 'center', render: (_, r) => (v2on ? rs0(r.maxCost) : fmt(r.maxCost)) },
                 { key: 'transporters', label: 'Carriers', align: 'center', render: (_, r2) => fmtN(r2.transporters) },
               ]}
               rows={b2bLaneVehRows}
-              search searchKeys={['lane', 'vehicle']} searchPlaceholder="Find a lane or vehicle…"
-              maxRows={120}
-              maxHeight={420}
+              {...(v2on
+                ? { topN: 10, viewAllTitle: 'Lane detail', viewAllNoun: 'lanes', viewAllSub: 'One row per lane and vehicle size, sorted by total spend', viewAllFile: 'ftl_ptl_lanes' }
+                : { search: true, searchKeys: ['lane', 'vehicle'], searchPlaceholder: 'Find a lane or vehicle…', maxRows: 120, maxHeight: 420 })}
             />
           </Card>
         </div>
@@ -5570,7 +5588,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         <Card style={secHid['ftl-invoices'] ? { display: 'none' } : undefined}>
           {v2on && <CostCallout lines={dd(ftlInvoiceLines(b2bRowsLane))} />}
           {b2bRows && b2bRows.length ? (
-            <DataTable
+            <div className="ftl-inv"><DataTable
               columns={[
                 { key: 'month_year', label: 'Period', render: (_, r) => monthLabel(r.month_year) },
                 { key: 'transporter_name', label: 'Transporter' },
@@ -5580,15 +5598,17 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 { key: 'vehicle_type', label: 'Vehicle', align: v2on ? undefined : 'center',
                   // Normalised to the same key the charts group on, so "20 FT", "20FT" and
                   // "20 Ft" read as one vehicle here too rather than three.
-                  render: (_, r) => { const v = vehicleKeyOf(r.vehicle_type); return v2on && v === '—' ? 'Not specified' : v } },
+                  render: (_, r) => { const v = vehicleKeyOf(r.vehicle_type); return v2on ? <VehicleName name={vehicleDisplayLabel(v === '—' ? '' : v)} /> : v },
+                  exportText: (_, r) => vehicleDisplayLabel(vehicleKeyOf(r.vehicle_type) === '—' ? '' : vehicleKeyOf(r.vehicle_type)) },
                 { key: 'vehicle_number', label: 'Vehicle No.', align: v2on ? undefined : 'center' },
                 { key: 'freight_type', label: 'Type', align: v2on ? undefined : 'center' },
-                { key: 'total_cost', label: 'Total', align: 'center', render: (_, r) => fmt(r.total_cost) },
+                { key: 'total_cost', label: 'Total', align: v2on ? 'right' : 'center', render: (_, r) => (v2on ? rs0(r.total_cost) : fmt(r.total_cost)) },
               ]}
               rows={v2on ? b2bRowsLane : b2bRows}
-              maxRows={500}
-              maxHeight={382}
-            />
+              {...(v2on
+                ? { topN: 10, viewAllTitle: 'Transporter invoices', viewAllNoun: 'invoices', viewAllSub: 'Most recent 500 bills, newest first', viewAllFile: 'ftl_ptl_invoices' }
+                : { maxRows: 500, maxHeight: 382 })}
+            /></div>
           ) : (
             <div style={{ fontSize: 12.5, color: C.t2 }}>No transporter invoices to show.</div>
           )}
@@ -5950,9 +5970,9 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 render: (_, r) => (v2on && !(r.shipments >= COST_RULES.data.minSiteUnits) ? <span style={{ color: C.t3, fontStyle: 'italic' }}>units incomplete</span> : (r.weight_kg > 0 ? money1(r.cost / r.weight_kg) : '—')) },
             ]}
             footer={v2on ? { key: `Total · ${fmtN(tpl.warehouses.length)} sites`, shipments: fmtN(totalShip), weight_kg: fmtN(Math.round(totalKg)) + ' kg', cost: fmt(t.cost), per_ship: perShip != null ? money1(perShip) : '—', per_kg: perKg != null ? money1(perKg) : '—' } : undefined}
-            search searchKeys={['key', 'pincode', 'location', 'partner']} searchPlaceholder="Find a facility, pincode or partner…"
-            maxRows={120}
-            maxHeight={420}
+            {...(v2on
+              ? { topN: 10, viewAllTitle: '3PL facilities', viewAllNoun: 'facilities', viewAllSub: 'Warehousing spend per facility, sorted by spend', viewAllFile: '3pl_facilities' }
+              : { search: true, searchKeys: ['key', 'pincode', 'location', 'partner'], searchPlaceholder: 'Find a facility, pincode or partner…', maxRows: 120, maxHeight: 420 })}
           />
           {tpl.warehouses.some(w => !(w.shipments > 0)) && (
             <div style={{ marginTop: 10, fontSize: 11, color: C.t3, lineHeight: 1.5 }}>
@@ -6459,7 +6479,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       <div style={{ marginTop: 14 , ...(secHid['courier'] ? { display: 'none' } : {}) }}>
         <Card title="Weight slab detail"
           note={isMobile ? "" : "spend, unit cost and leg split per billable slab"}
-          action={
+          action={v2on ? undefined :
             <input
               value={slabSearch} onChange={e => setSlabSearch(e.target.value)}
               placeholder="Find a weight slab…"
@@ -6532,8 +6552,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               ) },
             ]}
             rows={slabSearch.trim() ? slabRows.filter(r => String(r.slab ?? '').toLowerCase().includes(slabSearch.trim().toLowerCase())) : slabRows}
-            maxRows={200}
-            maxHeight={420}
+            {...(v2on ? { topN: 10, viewAllTitle: 'Weight slab detail', viewAllNoun: 'weight slabs', viewAllSub: 'Spend, unit cost and leg split per billable slab, sorted by spend', viewAllFile: 'b2c_weight_slabs' } : { maxRows: 200, maxHeight: 420 })}
             footer={v2on ? { slab: `Total · ${slabRows.length} slabs`, n: fmtN(slabRows.reduce((s, r) => s + r.n, 0)), cost: fmt(slabRows.reduce((s, r) => s + r.cost, 0)), avgCost: '₹' + (slabRows.reduce((s, r) => s + r.n, 0) ? slabRows.reduce((s, r) => s + r.cost, 0) / slabRows.reduce((s, r) => s + r.n, 0) : 0).toFixed(0), share: '100%' } : undefined}
           />
           )}
@@ -6877,7 +6896,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               { key: 'overPct', label: 'Overbilled', align: 'center', render: (_, r) => r.overPct.toFixed(1) + '%' },
             ]}
             rows={bandRows}
-            maxHeight={220}
+            {...(v2on ? { topN: 10, viewAllTitle: 'Slab bands', viewAllNoun: 'bands', viewAllFile: 'b2c_slab_bands' } : { maxHeight: 220 })}
             footer={v2on ? { band: 'Total', shipments: fmtN(bandRows.reduce((s, r) => s + r.shipments, 0)), cost: fmt(bandRows.reduce((s, r) => s + r.cost, 0)), avgCost: '₹' + (bandRows.reduce((s, r) => s + r.shipments, 0) ? bandRows.reduce((s, r) => s + r.cost, 0) / bandRows.reduce((s, r) => s + r.shipments, 0) : 0).toFixed(2), share: '100%' } : undefined}
           />
           )}
@@ -6985,7 +7004,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               { key: 'months', label: 'Months', align: 'center', render: (_, r) => fmtN(r.months) },
             ]}
             rows={driftRows}
-            maxHeight={220}
+            {...(v2on ? { topN: 10, viewAllTitle: 'Rate drift by courier', viewAllNoun: 'couriers', viewAllFile: 'b2c_rate_drift' } : { maxHeight: 220 })}
           />
           )}
           {/* Caption removed at the user's request — it was costing two lines of height
