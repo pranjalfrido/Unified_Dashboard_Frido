@@ -56,3 +56,15 @@ describe('netTotal', () => {
     expect(netTotal([]).net).toBeNull()
   })
 })
+
+// Flag off = main: the By product table keeps main's three columns; Net revenue / Net ROAS render in the new desktop layout only.
+import { readFileSync } from 'node:fs'
+describe('Ads By product net columns are new-layout only', () => {
+  const src = readFileSync(new URL('./App.jsx', import.meta.url), 'utf8')
+  it('column order default, widths, filter and export depend on isDesktopNL()', () => {
+    expect(src).toContain("isDesktopNL() ? [{ id: 'spend' }, { id: 'revenue' }, { id: 'netRevenue' }, { id: 'roas' }, { id: 'netRoas' }] : [{ id: 'spend' }, { id: 'revenue' }, { id: 'roas' }]")
+    expect(src).toContain('const adsNetCols = isDesktopNL()')
+    expect(src).toContain("filter(c => adsNetCols || (c.id !== 'netRevenue' && c.id !== 'netRoas'))")
+    expect(src).toContain("width: adsNetCols ? '16%' : '28%'")
+  })
+})

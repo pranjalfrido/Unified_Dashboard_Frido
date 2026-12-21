@@ -12154,7 +12154,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
   // over render-local totals) are built there and just looked up by id against this order.
   const platformColumnOrder = useReorderableColumns('datatable-cols:ads-platform-overview', [{ id: 'spend' }, { id: 'rev' }, { id: 'roas' }])
   const adsCatColumnOrder = useReorderableColumns('datatable-cols:ads-by-category', [{ id: 'spend' }, { id: 'revenue' }, { id: 'roas' }])
-  const adsProdColumnOrder = useReorderableColumns('datatable-cols:ads-by-product', [{ id: 'spend' }, { id: 'revenue' }, { id: 'netRevenue' }, { id: 'roas' }, { id: 'netRoas' }])
+  const adsProdColumnOrder = useReorderableColumns('datatable-cols:ads-by-product', isDesktopNL() ? [{ id: 'spend' }, { id: 'revenue' }, { id: 'netRevenue' }, { id: 'roas' }, { id: 'netRoas' }] : [{ id: 'spend' }, { id: 'revenue' }, { id: 'roas' }])   // Net revenue / Net ROAS (E2) are new-layout only; flag off = main's three columns
   const [selAdType, setSelAdType] = useState({})
   const [allCatSearch, setAllCatSearch] = useState('')
   const [allProdSearch, setAllProdSearch] = useState('')
@@ -13322,9 +13322,10 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
           ]
           const orderedCatCols = adsCatColumnOrder.orderedColumns.map(oc => catColumnDefs.find(c => c.id === oc.id) || oc)
 
+          const adsNetCols = isDesktopNL()
           const prodColumnDefs = [
             {
-              id: 'spend', label: 'Spend', sortKey: 'spend', width: '16%', style: thStyle,
+              id: 'spend', label: 'Spend', sortKey: 'spend', width: adsNetCols ? '16%' : '28%', style: thStyle,
               row: r => {
                 const prodAddlSpend = hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0
                 const totalProdSpend = r.spend + prodAddlSpend
@@ -13337,7 +13338,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
               total: () => <td style={{ ...totalTdStyle, position: 'sticky', bottom: 0, background: C.acl }}>{fmt(prodTotalAll.spend + catAddlTotal)}</td>,
             },
             {
-              id: 'revenue', label: 'Revenue (Ex GST)', sortKey: 'revenue', width: '16%', style: thStyle,
+              id: 'revenue', label: 'Revenue (Ex GST)', sortKey: 'revenue', width: adsNetCols ? '16%' : '26%', style: thStyle,
               row: r => <td style={tdStyle}>{r.revenue > 0 ? fmt(r.revenue) : '—'}</td>,
               total: () => <td style={{ ...totalTdStyle, position: 'sticky', bottom: 0, background: C.acl }}>{prodTotalAll.revenue > 0 ? fmt(prodTotalAll.revenue) : '—'}</td>,
             },
@@ -13347,7 +13348,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
               total: () => <td style={{ ...totalTdStyle, position: 'sticky', bottom: 0, background: C.acl }} title={prodNetTotal == null ? NET_PENDING_TIP : prodNetExcluded.length ? `Excludes ${prodNetExcluded.join(', ')} (no net figure)` : undefined}>{prodNetTotal != null && prodNetTotal > 0 ? fmt(prodNetTotal) : '—'}</td>,
             },
             {
-              id: 'roas', label: <span title={TOTAL_SALES_ROAS_INFO}>ROAS (total sales)</span>, sortKey: 'roas', width: '14%', style: thStyle,
+              id: 'roas', label: <span title={TOTAL_SALES_ROAS_INFO}>ROAS (total sales)</span>, sortKey: 'roas', width: adsNetCols ? '14%' : '18%', style: thStyle,
               row: r => {
                 const prodAddlSpend = hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0
                 const totalProdSpend = r.spend + prodAddlSpend
@@ -13367,7 +13368,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
               total: () => <td style={{ ...totalTdStyle, position: 'sticky', bottom: 0, background: C.acl }} title={prodNetRoasAll == null ? NET_PENDING_TIP : undefined}>{prodNetRoasAll != null ? `${prodNetRoasAll.toFixed(2)}x` : '—'}</td>,
             },
           ]
-          const orderedProdCols = adsProdColumnOrder.orderedColumns.map(oc => prodColumnDefs.find(c => c.id === oc.id) || oc)
+          const orderedProdCols = adsProdColumnOrder.orderedColumns.map(oc => prodColumnDefs.find(c => c.id === oc.id) || oc).filter(c => adsNetCols || (c.id !== 'netRevenue' && c.id !== 'netRoas'))
 
           return (
             <div style={{ marginBottom: 16 }}>
@@ -13447,7 +13448,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <input value={allProdSearch} onChange={e => setAllProdSearch(e.target.value)} placeholder="Search…"
                       style={{ fontSize: 11.5, padding: '4px 9px', borderRadius: 6, border: `1px solid ${C.border}`, background: C.card, color: C.t1, width: isMob ? 110 : 180, outline: 'none' }} />
-                    <button className="mob-hidden" onClick={() => exportCSV(filteredProdRows.map(r => ({ Category: r.category, Product: r.subCategory, Spend: r.spend, Revenue: r.revenue, ROAS: r.roas, NetRevenue: r.netRevenue ?? '', NetROAS: netRoas(r.netRevenue, r.spend) ?? '' })), 'ads_all_by_product.csv')}
+                    <button className="mob-hidden" onClick={() => exportCSV(filteredProdRows.map(r => ({ Category: r.category, Product: r.subCategory, Spend: r.spend, Revenue: r.revenue, ROAS: r.roas, ...(adsNetCols ? { NetRevenue: r.netRevenue ?? '', NetROAS: netRoas(r.netRevenue, r.spend) ?? '' } : {}) })), 'ads_all_by_product.csv')}
                       style={{ fontSize: 10, color: C.t2, background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: '3px 8px', cursor: 'pointer' }}>
                       ⭳ Export
                     </button>
@@ -13506,7 +13507,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
                   <div className="kpi-inner-scroll" style={{ overflowX: 'auto', overflowY: 'auto', paddingRight: 10, flex: 1, width: '100%' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
                       <colgroup>
-                        <col style={{ width: '11%' }} /><col style={{ width: '19%' }} />
+                        <col style={{ width: adsNetCols ? '11%' : '14%' }} /><col style={{ width: adsNetCols ? '19%' : '26%' }} />
                         {orderedProdCols.map(c => <col key={c.id} style={{ width: c.width }} />)}
                       </colgroup>
                       <thead>
