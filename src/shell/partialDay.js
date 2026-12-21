@@ -22,3 +22,15 @@ export const withoutPartial = (vals, idx) => (idx < 0 ? vals : vals.map((v, i) =
 // "12 Dec": the label BigQuery's FORMAT_DATE('%d %b') gives a day (Logistics daily trend), for today (IST) by default.
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 export const dayMonLabel = (iso = istTodayStr()) => `${iso.slice(8, 10)} ${MON[Number(iso.slice(5, 7)) - 1]}`
+
+// Customer Support / Agent Activity default range (main #157): month-to-date, 1st of the month -> yesterday (IST), so
+// today's partial day is never in the default. On the 1st of a month there is no complete day yet, so use the whole
+// PREVIOUS month (1 Jan rolls back to December of the previous year).
+export function mtdDefaultRange(now = new Date()) {
+  const today = istTodayStr(now)
+  const y = istYesterdayStr(now)
+  if (today.slice(8, 10) === '01') {
+    return { start: `${y.slice(0, 8)}01`, end: y }
+  }
+  return { start: `${today.slice(0, 8)}01`, end: y }
+}

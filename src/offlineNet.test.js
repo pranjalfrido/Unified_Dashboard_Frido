@@ -38,7 +38,7 @@ describe('previous-period Offline override', () => {
     const n = { offline_sales: { rev: 5, excRev: 4, netRev: 4 } }
     expect(applyOfflinePrev(n, []).offline_sales.netRev).toBe(4) // no rows: untouched
   })
-  it.skipIf(!cached)('16 Dec cache: Offline vs previous goes from about -22% to about +1%; Overall and current period unchanged', () => {
+  it.skipIf(!cached || cached.mtdEnd !== '2026-12-15')('16 Dec cache: Offline vs previous goes from about -22% to about +1%; Overall and current period unchanged', () => {
     const d = cached
     const prevRows = (d.offline.prevBySub || []).map(snake)
     const fixed = applyOfflinePrev(JSON.parse(JSON.stringify(d.prevChMap)), prevRows)

@@ -721,7 +721,7 @@ const row2 = (a, b) => ({ display: 'grid', gridTemplateColumns: `minmax(0, ${a}f
 // The date range lives in App so the shared date-range picker can sit in the top bar; the top
 // bar's Refresh button bumps `refreshTick` to bypass the API's 30-minute cache.
 // v2 = the new desktop layout (App passes newShell): same data, model and exports, laid out by customer/support/SupportDesktopV2.jsx. The phone view is unchanged.
-export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExportReady, onNavigate, v2 = false, onStatus }) {
+export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExportReady, onNavigate, onAgentActivity, v2 = false, onStatus }) {
   const [grain, setGrain] = useState('day')
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -921,6 +921,9 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
           <div style={{ display: 'flex', gap: 4, background: C.card, padding: 4, borderRadius: 24, boxShadow: C.sh1 }}>
             {GRAINS.map(x => <button key={x.id} style={{ ...btn(grain === x.id), border: 'none' }} onClick={() => setGrain(x.id)}>{x.label}</button>)}
           </div>
+          {onAgentActivity && (
+            <button className="tool-btn" onClick={onAgentActivity}>Agent Activity →</button>
+          )}
         </div>
       </div>
 

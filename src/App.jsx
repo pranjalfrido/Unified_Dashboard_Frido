@@ -39,6 +39,7 @@ import LogisticsLedgerPage from './LogisticsLedgerPage.jsx'
 import CnModulePage from './cn/CnModulePage.jsx'
 import LogisticsCostPage from './LogisticsCostPage.jsx'
 import CustomerSupportPage, { ExportMenu as CsExportMenu } from './CustomerSupportPage.jsx'
+import AgentActivityPage from './AgentActivityPage.jsx'
 import PurchaseLedgerPage from './PurchaseLedgerPage.jsx'
 import PackagingBomPage from './PackagingBomPage.jsx'
 import CourierAllocationPage from './CourierAllocationPage.jsx'
@@ -171,7 +172,7 @@ import { staleKey, staleMatches } from './logisticsStale.js'
 import { loadDataFile } from './dataCache.js'
 import { paceApplies, prevMonthOf } from './overview/desktop/paceData.js'
 import { todayIST } from './overview/desktop/salesTrendData.js'
-import { istYesterdayStr } from './shell/partialDay.js'
+import { mtdDefaultRange } from './shell/partialDay.js'
 import { prefetchLastMonth } from './overview/desktop/useLastMonth.js'
 import { loadView, loadViewMeta } from './apiViews.js'
 import { runTileFetch, customerTileFetcher, fileTileFetcher, tileError } from './overview/tileFetch.js'
@@ -3722,12 +3723,14 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Chan
           // Customer Support (Freshdesk / Ozonetel). Each is gated by its own permission key.
           const hasIntel = !allowedTabs || allowedTabs.includes('customer')
           const hasSupport = !allowedTabs || allowedTabs.includes('customer:support')
+          const hasAgentAct = !allowedTabs || allowedTabs.includes('customer:agent-activity')
           const cusSubTabs = [
             ...(hasIntel ? [{ id: 'customer', label: 'Customer Intelligence' }] : []),
             ...(hasSupport ? [{ id: 'customer-support', label: 'Customer Support' }] : []),
+            ...(hasAgentAct ? [{ id: 'agent-activity', label: 'Agent Activity' }] : []),
           ]
           const defaultCusPage = hasIntel ? 'customer' : 'customer-support'
-          const cusActive = page === 'customer' || page === 'customer-support'
+          const cusActive = page === 'customer' || page === 'customer-support' || page === 'agent-activity'
           const showPopup = cusSubTabs.length > 1
           return (
             <Fragment key="customer">
@@ -3822,7 +3825,7 @@ function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, the
   }
   const pages = NAV_PAGES.filter(p => can(p.id)).map(p => ({ ...p, Icon: NAV_ICONS[p.id] }))
   // Sub-pages light up their parent; Logistics / Customer open the sub-page this user may see.
-  const active = page === 'logistics-cost' || page === 'cn-received' ? 'logistics' : page === 'customer-support' ? 'customer' : page
+  const active = page === 'logistics-cost' || page === 'cn-received' ? 'logistics' : page === 'customer-support' || page === 'agent-activity' ? 'customer' : page
   const onSelect = id => {
     if (id === 'logistics' && allowedTabs && !allowedTabs.includes('logistics')) return setPage('logistics-cost')
     if (id === 'customer' && allowedTabs && !allowedTabs.includes('customer')) return setPage('customer-support')
@@ -3932,7 +3935,7 @@ function DateRangePicker({ filters, setFilters, theme: themeProp = C, onRefresh,
         setLeftMonth(new Date(startDate.getFullYear(), startDate.getMonth(), 1))
         setRightMonth(new Date(startDate.getFullYear(), startDate.getMonth() + 1, 1))
       }
-      setFilters(f => ({ ...f, start, end })); setOpen(false)
+      setFilters(f => ({ ...f, start, end })); setOpen(false); onRefresh?.()
     }
   }
 
@@ -5237,20 +5240,24 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
         subTabs2: cc?.scopes?.length > 1 ? cc.scopes : null, activeSub2: cc?.scope, onSub2: id => cc?.setScope(id),
         strip: cc?.strip })
     }
-    if (page === 'customer' || page === 'customer-support') {
+    if (page === 'customer' || page === 'customer-support' || page === 'agent-activity') {
       // CUSTOMER_MASTER_PLAN.md Part B §B3: Intelligence | Support underline tabs and, on Intelligence,
       // the slim second row of sub-tabs. Date range as a pill; Refresh / Export in "⋯".
       const hasIntel = !allowedTabs || allowedTabs.includes('customer')
       const hasSupport = !allowedTabs || allowedTabs.includes('customer:support')
-      const subTabs = [hasIntel && { id: 'customer', label: 'Intelligence' }, hasSupport && { id: 'customer-support', label: 'Support' }].filter(Boolean)
+      const hasAgentAct = !allowedTabs || allowedTabs.includes('customer:agent-activity')
+      const subTabs = [hasIntel && { id: 'customer', label: 'Intelligence' }, hasSupport && { id: 'customer-support', label: 'Support' }, hasAgentAct && { id: 'agent-activity', label: 'Agent Activity' }].filter(Boolean)
       const intel = page === 'customer'
+      const agentAct = page === 'agent-activity'
       const sub2 = [{ id: 'overview', label: 'Overview' }, { id: 'trends', label: 'Acquisition' }, { id: 'cohort', label: 'Retention' }, { id: 'purchase', label: 'Behaviour' }, { id: 'rfm', label: 'Segments' }, { id: 'spend', label: 'Discounts' }]
       const items = intel ? [{ id: 'refresh', label: 'Refresh data', onSelect: onCustRefresh }]
+        : agentAct ? [{ id: 'refresh', label: 'Refresh data', onSelect: onCsRefresh }]
         : [{ id: 'refresh', label: 'Refresh data', onSelect: onCsRefresh },
           ...(csExport && !csExport.busy && csExport.items?.length ? [{ id: 'exp-all', label: 'Export all detailed KPIs (CSV)', onSelect: () => csExport.run('all') }] : [])]
+      const pageTitle = intel ? 'Customers · Intelligence' : agentAct ? 'Customers · Agent Activity' : 'Customers · Support'
       return H({ title: 'Customers',
         date: intel ? datePill(filters, setFilters, onCustRefresh, loading) : csRange && datePill(csRange, setCsRange, onCsRefresh),
-        menu: { items, title: intel ? 'Customers · Intelligence' : 'Customers · Support' },
+        menu: { items, title: pageTitle },
         subTabs: subTabs.length > 1 ? subTabs : null, activeSub: page, onSub: setPage,
         subTabs2: intel ? sub2 : null, activeSub2: customerTab, onSub2: setCustomerTab, subTabs2Scroll: true })
     }
@@ -15216,12 +15223,9 @@ function MyntraTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   const nDays = totals.days || data.nDays || 1
   const rev = totals.rev || 0
   const gstCollected = mn.netCalc?.gstCollected || 0
-  const cancelRev = mn.netCalc?.cancelRev || 0
-  const cancelPct = rev > 0 ? cancelRev / rev * 100 : 0
   const nOrders = totals.orders || 0
   const qty = totals.units || 0
   const asp = qty ? rev / qty : 0
-  const mnReturnOrders = totals.returnOrders || 0
   // Returns %/Net Revenue — resolved per-component engine (confirmed 2026-10-22), same engine as
   // D2C/Amazon/Flipkart: mature days use real RTO+Return+CIR+Cancelled revenue, immature days
   // (last 15) substitute this SKU's own rolling 30-day-window rate per component. Replaces the
@@ -15230,6 +15234,11 @@ function MyntraTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   const mnResolvedGross = mnAgg.gross
   const mnReturnRev = mnAgg.totalReturnRev
   const mnReturnPct = mnResolvedGross > 0 ? (mnReturnRev / mnResolvedGross * 100) : 0
+  // Cancellation % uses the same resolved engine (and the same resolved gross) as Returns %, like
+  // Cred/Firstcry. Raw cancelled revenue ÷ headline gross understated it: Myntra cancellations keep
+  // landing after the order date and the headline gross includes estimated days with none booked.
+  const cancelRev = mnAgg.cancel
+  const cancelPct = mnResolvedGross > 0 ? (cancelRev / mnResolvedGross * 100) : 0
   const mnGstRatio = mnResolvedGross > 0 ? (mnResolvedGross - (totals.excRev || 0)) / mnResolvedGross : 0
   const netRev = Math.max(mnResolvedGross - mnReturnRev, 0) * (1 - mnGstRatio)
 
@@ -15359,7 +15368,7 @@ function MyntraTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(nOrders ? rev / nOrders : 0).toLocaleString('en-IN')}` },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}` },
       activeProducts: { label: 'Active products', def: 'Product types sold.', value: fmtN(totals.skus) },
-      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(mnReturnRev)} returned · ${fmtN(mnReturnOrders)} orders.`, value: `${mnReturnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', mnReturnPct) },
+      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(mnReturnRev)} cancelled + returned (recent days estimated from each SKU's last 30 settled days).`, value: `${mnReturnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', mnReturnPct) },
       cancelPct: { label: 'Cancellation %', tileLabel: 'Cancel %', def: `${fmt(cancelRev)} cancelled revenue.`, value: `${cancelPct.toFixed(1)}%`, lowerIsBetter: true },
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: mnSkuMatrixResolved, subCatPrevMap: mnSubCatPrevMap, skuPrevMap: mn.skuPrevMap || {}, simpleReturns: true, netScale: mnMatrixNetScale, drrDays: daysInRange(rangeStart, rangeEnd) })
@@ -15407,7 +15416,7 @@ function MyntraTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
             { label: 'AOV', value: `₹${Math.round(nOrders ? rev / nOrders : 0).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ orders', badge: chgBadge(nOrders ? rev / nOrders : 0, mn.prevOrders > 0 ? prevRev / mn.prevOrders : 0) },
             { label: 'ASP', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ units', badge: chgBadge(asp, mn.prevUnits > 0 ? prevRev / mn.prevUnits : 0) },
             { label: 'Active Products', value: fmtN(totals.skus), sub: 'Product types sold' },
-            { label: 'Returns %', value: `${mnReturnPct.toFixed(1)}%`, sub: `${fmt(mnReturnRev)} ret · ${fmtN(mnReturnOrders)} orders`, accent: mnReturnPct > 15 ? '#7A1A1A' : undefined },
+            { label: 'Returns %', value: `${mnReturnPct.toFixed(1)}%`, sub: `${fmt(mnReturnRev)} ret + cancelled (incl. est.)`, accent: mnReturnPct > 15 ? '#7A1A1A' : undefined },
             { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, sub: `${fmt(cancelRev)} rev`, accent: cancelPct > 10 ? '#7A1A1A' : undefined },
           ].map(k => (
             <div key={k.label} className="kpi-card" style={{ padding: '10px 13px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
@@ -20856,7 +20865,7 @@ function AppInner() {
   const hasPulse = PULSE_WHITELIST.includes(userEmail) || (allowedTabs || []).includes('ask');
   // Admins get null (all tabs) but pulse is added/removed based on whitelist
   const effectiveTabs = isAdmin
-    ? (hasPulse ? null : ['overview','sales','sales:all','sales:shopify','sales:ebo','sales:amazon','sales:flipkart','sales:blinkit','sales:cred','sales:firstcry','sales:instamart','sales:zepto','sales:myntra','sales:international','sales:offline','ads','ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ads:instamart','ads:flipkart','ads:myntra','ads:cred','pnl','pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline','logistics','logistics:cost','logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b','logistics:cost:tpl','inventory','inventory:detail','inventory:sales','inventory:inward','customer','customer:support','documents'])
+    ? (hasPulse ? null : ['overview','sales','sales:all','sales:shopify','sales:ebo','sales:amazon','sales:flipkart','sales:blinkit','sales:cred','sales:firstcry','sales:instamart','sales:zepto','sales:myntra','sales:international','sales:offline','ads','ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ads:instamart','ads:flipkart','ads:myntra','ads:cred','pnl','pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline','logistics','logistics:cost','logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b','logistics:cost:tpl','inventory','inventory:detail','inventory:sales','inventory:inward','customer','customer:support','customer:agent-activity','documents'])
     : normalizeTabs(allowedTabs) // the old single Product Cost key reads as the four source keys
 
   return <FeedbackProvider session={session} profile={profile}><Dashboard session={session} profile={profile} allowedTabs={effectiveTabs} onSignOut={() => setSession(null)} onProfileUpdated={() => supabase.from('user_profiles').select('*').eq('user_id', session.user.id).single().then(({ data }) => { if (data) setProfile(data) })} /></FeedbackProvider>
@@ -21040,12 +21049,13 @@ const ADS_KEYS = ['ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ad
 const PNL_KEYS = ['pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline']
 const COST_KEYS = ['logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b']
 const DOCS_KEYS = ['documents:cogs', 'documents:logistics-ledger', 'documents:logistics-cn', 'documents:purchase-ledger', 'documents:packaging-bom']
-const TAB_PRIORITY = ['overview', ...SALES_KEYS, ...ADS_KEYS, ...PNL_KEYS, ...PC_KEYS, 'logistics', ...COST_KEYS, 'inventory', 'inventory:detail', 'inventory:sales', 'inventory:inward', 'customer', 'customer:support', 'documents', ...DOCS_KEYS]
+const TAB_PRIORITY = ['overview', ...SALES_KEYS, ...ADS_KEYS, ...PNL_KEYS, ...PC_KEYS, 'logistics', ...COST_KEYS, 'inventory', 'inventory:detail', 'inventory:sales', 'inventory:inward', 'customer', 'customer:support', 'customer:agent-activity', 'documents', ...DOCS_KEYS]
 const permKeyToPage = {
   'logistics': 'logistics',
   'logistics:cost:all': 'logistics-cost', 'logistics:cost:b2c': 'logistics-cost', 'logistics:cost:b2b': 'logistics-cost',
   'inventory': 'inventory', 'inventory:detail': 'inventory', 'inventory:sales': 'inventory', 'inventory:inward': 'inventory',
   'customer:support': 'customer-support',
+  'customer:agent-activity': 'agent-activity',
   'documents:cogs': 'cogs', 'documents:logistics-ledger': 'logistics-ledger', 'documents:logistics-cn': 'logistics-cn',
   'documents:purchase-ledger': 'purchase-ledger', 'documents:packaging-bom': 'packaging-bom',
   ...Object.fromEntries(SALES_KEYS.map(k => [k, 'sales'])),
@@ -21256,11 +21266,10 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
 
   const [customerTab, setCustomerTab] = useState('overview')
   const [custRefresh, setCustRefresh] = useState(0) // phone header Refresh (Customer Intelligence)
-  // Customer Support date range — shared by the top-bar picker and the page. Defaults to the
-  // last day (yesterday): today's tickets and calls are still arriving.
+  // Customer Support + Agent Activity date range — shared by the top-bar picker and the pages. Defaults to
+  // month-to-date ending yesterday (today's tickets and calls are still arriving).
   const [csRange, setCsRange] = useState(() => {
-    const y = istYesterdayStr() // last COMPLETE day in IST (today is partial)
-    return { start: y, end: y }
+    return mtdDefaultRange() // month-to-date ending yesterday (IST); on the 1st: the previous full month
   })
   const [csRefresh, setCsRefresh] = useState(0)
   const [custStatus, setCustStatus] = useState({}) // Customer page -> new header: { loading, at }
@@ -21295,6 +21304,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       page === 'cn-received' ? hasCostAccess(allowedTabs) :
       page === 'logistics-cost' ? hasCostAccess(allowedTabs) :
       page === 'customer-support' ? (!allowedTabs || allowedTabs.includes('customer:support')) :
+      page === 'agent-activity' ? (!allowedTabs || allowedTabs.includes('customer:agent-activity')) :
       page === 'inventory' ? hasInventoryAccess(allowedTabs) :
       page === 'sales' ? hasSalesAccess(allowedTabs) :
       page === 'ads' ? hasAdsAccess(allowedTabs) :
@@ -22356,7 +22366,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           </div>
         )}
         {page === 'overview' && <OverviewFilterStrip filters={filters} setFilters={setFilters} />}
-        <LoadingOverlay loading={(loading || fetchPending) && !(newShell && !data) && page !== 'inventory' && page !== 'logistics' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'customer' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'ask' && page !== 'scheduled-emails' && page !== 'notifications'} />
+        <LoadingOverlay loading={(loading || fetchPending) && !(newShell && !data) && page !== 'inventory' && page !== 'logistics' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'customer' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && page !== 'ask' && page !== 'scheduled-emails' && page !== 'notifications'} />
         {error && newShell && data && <div style={{ margin: '12px var(--gut, 16px) 0' }}><CardError retry={() => fetchData(filters.start, filters.end, {}, false, true)} detail={error} /></div>}
         {error && !newShell && (
           <div style={{ margin: '12px 16px 0', padding: '10px 13px', borderRadius: 9, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -22460,7 +22470,12 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           )}
           {page === 'customer-support' && (!allowedTabs || allowedTabs.includes('customer:support')) && (
             <div className="page-scroll" style={{ padding: 0 }}>
-              <CustomerSupportPage dateRange={csRange} refreshTick={csRefresh} onExportReady={setCsExport} onStatus={setCsStatus} onNavigate={dest => (dest === 'returns' ? goTo('sales', 'shopify', 'return_analysis') : setPage('logistics'))} v2={newShell} />
+              <CustomerSupportPage dateRange={csRange} refreshTick={csRefresh} onExportReady={setCsExport} onStatus={setCsStatus} onNavigate={dest => (dest === 'returns' ? goTo('sales', 'shopify', 'return_analysis') : setPage('logistics'))} onAgentActivity={() => setPage('agent-activity')} v2={newShell} />
+            </div>
+          )}
+          {page === 'agent-activity' && (!allowedTabs || allowedTabs.includes('customer:agent-activity')) && (
+            <div className="page-scroll" style={{ position: 'relative' }}>
+              <AgentActivityPage dateRange={csRange} refreshTick={csRefresh} onLoadingChange={v => { if (page === 'agent-activity') setLoading(v) }} />
             </div>
           )}
           {page === 'documents' && (

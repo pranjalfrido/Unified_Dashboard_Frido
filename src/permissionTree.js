@@ -104,8 +104,9 @@ export const PERMISSION_TREE = [
   },
   {
     key: 'customer', label: 'Customer', isGroup: true, children: [
-      { key: 'customer',         label: 'Customer Intelligence' },
-      { key: 'customer:support', label: 'Customer Support' },
+      { key: 'customer',                label: 'Customer Intelligence' },
+      { key: 'customer:support',        label: 'Customer Support' },
+      { key: 'customer:agent-activity', label: 'Agent Activity' },
     ],
   },
   {
