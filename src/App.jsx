@@ -5263,7 +5263,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       const subTabs = [hasIntel && { id: 'customer', label: 'Intelligence' }, hasSupport && { id: 'customer-support', label: 'Support' }, hasAgentAct && { id: 'agent-activity', label: 'Agent Activity' }].filter(Boolean)
       const intel = page === 'customer'
       const agentAct = page === 'agent-activity'
-      const sub2 = [{ id: 'overview', label: 'Overview' }, { id: 'trends', label: 'Acquisition' }, { id: 'cohort', label: 'Retention' }, { id: 'purchase', label: 'Behaviour' }, { id: 'rfm', label: 'Segments' }, { id: 'spend', label: 'Discounts' }]
+      const sub2 = [{ id: 'overview', label: 'Overview' }, { id: 'trends', label: 'Acquisition' }, { id: 'cohort', label: 'Retention' }, { id: 'purchase', label: 'Purchase behaviour' }, { id: 'rfm', label: 'Segments & RFM' }, { id: 'spend', label: 'Spend & discounts' }]
       const items = intel ? [{ id: 'refresh', label: 'Refresh data', onSelect: onCustRefresh }]
         : agentAct ? [{ id: 'refresh', label: 'Refresh data', onSelect: onCsRefresh }]
         : [{ id: 'refresh', label: 'Refresh data', onSelect: onCsRefresh },

@@ -22,7 +22,7 @@ const STATUS_ORDER = ['Excess', 'Sufficient', 'Low', 'Critical', 'Out of Stock',
 const LIST_STATUSES = ['Slow Moving', 'Dead Stock'] // the laptop "Category" dropdown also offers these two lists
 // DOI chip colours (inventory_cost_mobile_mockup.html .d-ex / .d-ok / .d-lo / .d-cr / .d-nd)
 const TONE = {
-  Excess: ['#e8f0fa', '#2f6fb3'], Sufficient: ['#e4f3ea', '#2e7d4f'], Low: ['#fdf3e1', AMBER], Critical: ['#fbe9e7', '#c0392b'],
+  Excess: ['#eef1f2', '#6b7c86'], Sufficient: ['#e4f3ea', '#2e7d4f'], Low: ['#fdf3e1', AMBER], Critical: ['#fbe9e7', '#c0392b'],
   'Out of Stock': ['#fbe9e7', '#c0392b'], 'No Demand': ['#eceae6', '#6f7471'], 'Dead / No Sale': ['#eceae6', '#6f7471'],
 }
 const statusText = s => (s === 'No Demand' ? 'No demand' : s === 'Dead / No Sale' ? 'Dead / no sale' : s || '—')

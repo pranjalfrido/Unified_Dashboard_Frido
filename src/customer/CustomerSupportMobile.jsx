@@ -21,6 +21,7 @@ import {
 } from './supportModel.js'
 import { yesterdayStillLoading, SUPPORT_LOAD_NOTE } from './supportModel.js'
 import { CardState, MReloadVeil } from '../shell/Skeleton.jsx'
+import { daysOfPeriod, istYesterdayKey } from './supportParity.js'
 
 // Customer Support below 1024px (CUSTOMER_MASTER_PLAN.md Part B §B4 / B4a / B4b, mockups/customer_mockup.html).
 // Display only. Everything is read from the laptop's own model (supportModel.js): the Detailed KPI sheets
@@ -53,6 +54,7 @@ export default function CustomerSupportMobile(p) {
 
   // ── master card: same values and change rule as the laptop KPI cards ──
   const all = q => q.t('All')
+  const yest = istYesterdayKey()
   const kp = [
     { key: 'int', label: 'Interactions', get: q => all(q)?.interactions, f: int, good: null },
     { key: 'uniq', label: 'Unique customers', get: q => all(q)?.unique_int, f: int, good: null },
@@ -60,8 +62,15 @@ export default function CustomerSupportMobile(p) {
     { key: 'itu', label: 'Interactions per unit (ITU)', tileLabel: 'ITU', get: q => div(all(q)?.interactions, q.orders?.units), f: ratio, good: 'down' },
     { key: 'mcr', label: 'MCR (multiple contact)', tileLabel: 'MCR', get: q => div(all(q)?.tasks, all(q)?.interactions), f: pctF, good: 'down' },
     { key: 'fcr', label: 'FCR (first contact)', tileLabel: 'FCR', get: q => fcr(all(q)), f: pctF, good: 'up' },
-    { key: 'frt', label: 'Chat agent FRT', get: q => avg(q.t('Chat'), 'afrt_sum', 'afrt_n'), f: dur, good: 'down' },
+    { key: 'frt', label: 'First response', get: q => avg(q.t('Chat'), 'afrt_sum', 'afrt_n'), f: dur, good: 'down' },
     { key: 'esc', label: 'Escalation rate', get: q => div(all(q)?.escalations, all(q)?.interactions), f: pctF, good: 'down' },
+    // Desktop headline tiles (SupportHeadV2): same expressions
+    { key: 'tpd', label: 'Tickets per day', get: q => div(all(q)?.interactions, daysOfPeriod(grain, q.key, yest)), f: v => (v == null || !isFinite(v) ? '—' : int(v)), good: null,
+      def: 'Interactions in the period ÷ days of the period so far (an unfinished week or month counts up to yesterday).' },
+    { key: 'art', label: 'Avg resolution time', tileLabel: 'Avg resolution', get: q => avg(all(q), 'res_sum', 'res_n'), f: hrs, good: 'down',
+      def: 'Average time from ticket created to resolved or closed, over the tickets of the period that are resolved (all channels). Lower is better.' },
+    { key: 'ans', label: 'Callers answered', get: q => div(q.calls?.unique_answered, q.calls?.unique_calls), f: pctF, good: 'up',
+      def: 'Unique callers with at least one answered call (Ozonetel inbound line).' },
   ]
   const rows = trendModel.map(q => ({ date: grain === 'month' ? `${q.key}-01` : q.key, ...Object.fromEntries(kp.map(k => [k.key, k.get(q) ?? null])) }))
   const dayLoading = yesterdayStillLoading(grain, latest?.key) // C7: grey changes, strip on top
@@ -75,7 +84,11 @@ export default function CustomerSupportMobile(p) {
       point: r => r[k.key], fmtPoint: k.f,
     }
   }
-  const metrics = kp.map(metric)
+  const pend = watch?.rules?.find(r => r.id === 'pending')
+  const subs = { art: `${int(all(latest)?.res_n)} resolved tickets`, ans: latest.calls ? `of ${int(latest.calls.unique_calls)} callers` : 'no calls', tpd: `${int(all(latest)?.interactions)} interactions` }
+  const metrics = [...kp.map(metric).map(m => (subs[m.key] ? { ...m, sub: subs[m.key] } : m)),
+    { key: 'pend', label: 'Pending beyond SLA', tileLabel: 'Pending > SLA', value: pend ? pend.valueText : '—', sub: pend ? pend.line.split(' · ')[0] : '', deltasHidden: true,
+      def: 'Parent + child tickets still open after more than 8 days (as of now, whatever dates are chosen). Same figure as the watchlist.' }]
   const gran = grain === 'month' ? 'monthly' : grain === 'week' ? 'weekly' : 'daily'
 
   // ── volume ──

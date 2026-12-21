@@ -30,6 +30,9 @@ const p1 = v => (v != null && isFinite(v) ? `${v.toFixed(1)}%` : '—')
 const FMT = { money: fmt, int: fmtN, x: v => `${(v || 0).toFixed(2)}×`, pct: v => `${(v || 0).toFixed(1)}%` }
 const Muted = ({ children, style }) => <div style={{ fontSize: 12, color: M.muted, ...style }}>{children}</div>
 
+// Rates change in percentage points, as the desktop Customer tiles (Delta pts)
+const ptsChg = (cur, prev) => (cur == null || prev == null || !isFinite(cur) || !isFinite(prev) ? null : cur - prev)
+
 const asOf = end => (end ? new Date(`${end}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'the end date')
 
 export default function CustomerMobileView({ custData: cd, tab, setTab, start, end, watch }) {
@@ -63,7 +66,7 @@ function Overview({ cd, rows, start, end, layout, watch, onOpenRule }) {
     { key: 'spend', label: 'Ad spend', value: fmt(k.totalSpend), sub: `Meta ${fmt(k.metaSpend)} · Google ${fmt(k.googleSpend)} · Add. ${fmt(k.additionalSpend || 0)}`, delta: pctChg(k.totalSpend, p.totalSpend), point: r => r.spend, fmtPoint: fmt, lowerIsBetter: false },
     { key: 'roas', label: 'ROAS', value: `${(k.roas || 0).toFixed(2)}x`, sub: 'Gross rev (ex GST) ÷ ad spend', delta: pctChg(k.roas, p.roas), point: r => (r.spend > 0 ? r.gross / r.spend : null), fmtPoint: x2 },
     { key: 'cac', label: 'CAC', value: fmt(k.cac), sub: 'Total spend (incl. offline) ÷ new customers', delta: pctChg(k.cac, p.cac), lowerIsBetter: true, point: r => (r.newC > 0 ? r.spend / r.newC : null), fmtPoint: fmt },
-    { key: 'rep', label: 'Repeat revenue %', tileLabel: 'Repeat rev %', value: `${((k.repeatRevenueRate || 0) * 100).toFixed(1)}%`, sub: `${fmt(k.repeatRevenue || 0)} of gross sales`, delta: pctChg(k.repeatRevenueRate, p.repeatRevenueRate), point: r => (r.gross > 0 ? r.repRev / r.gross * 100 : null), fmtPoint: p1 },
+    { key: 'rep', label: 'Repeat revenue %', tileLabel: 'Repeat rev %', value: `${((k.repeatRevenueRate || 0) * 100).toFixed(1)}%`, sub: `${fmt(k.repeatRevenue || 0)} of gross sales`, delta: ptsChg((k.repeatRevenueRate || 0) * 100, p.repeatRevenueRate == null ? null : p.repeatRevenueRate * 100), deltaPts: true, point: r => (r.gross > 0 ? r.repRev / r.gross * 100 : null), fmtPoint: p1 },
   ]
   const L = ledgers(k, p)
   return (
@@ -105,7 +108,7 @@ function Acquisition({ cd, rows, start, end, layout, pay }) {
     { key: 'new', label: 'New customers', tileLabel: 'New', value: fmtN(k.newCustomers), sub: `${fmtN(k.returningCustomers || 0)} returning`, delta: pctChg(k.newCustomers, p.newCustomers), point: r => r.newC, fmtPoint: fmtN },
     { key: 'cac', label: 'CAC', value: fmt(k.cac), sub: 'Total spend (incl. offline) ÷ new customers', delta: pctChg(k.cac, p.cac), lowerIsBetter: true, point: r => (r.newC > 0 && r.spend > 0 ? r.spend / r.newC : null), fmtPoint: fmt },
     { key: 'roas', label: 'ROAS', value: `${(k.roas || 0).toFixed(2)}x`, sub: 'Gross rev (ex GST) ÷ spend', delta: pctChg(k.roas, p.roas), point: r => (r.spend > 0 ? r.gross / r.spend : null), fmtPoint: x2 },
-    { key: 'acq', label: 'Acquisition rate', value: `${(a.acqRate * 100).toFixed(1)}%`, sub: 'New ÷ total customers', delta: pctChg(a.acqRate, a.pAcqRate), point: r => (r.newC + r.repC > 0 ? r.newC / (r.newC + r.repC) * 100 : null), fmtPoint: p1 },
+    { key: 'acq', label: 'Acquisition rate', value: `${(a.acqRate * 100).toFixed(1)}%`, sub: 'New ÷ total customers', delta: ptsChg(a.acqRate * 100, a.pAcqRate == null ? null : a.pAcqRate * 100), deltaPts: true, point: r => (r.newC + r.repC > 0 ? r.newC / (r.newC + r.repC) * 100 : null), fmtPoint: p1 },
     { key: 'ltvcac', label: 'LTV : CAC', value: a.ltvCac > 0 ? `${a.ltvCac.toFixed(2)}x` : '—', sub: ltvCacOnMargin(a.k) != null ? `On margin ${ltvCacOnMargin(a.k).toFixed(2)}x · ${ltvCacOnMargin(a.k) >= 3 ? 'Healthy' : 'Watch'} (35% margin, P&L CM1 link later)` : 'Needs LTV data', delta: pctChg(a.ltvCac, a.pLtvCac) },
     { key: 'payback', label: 'Payback', value: a.paybackMonths != null ? `${a.paybackMonths.toFixed(1)} mo` : '—', sub: `Months of customer margin to recover CAC, at ${pay.label}`, delta: null, lowerIsBetter: true },
   ]
@@ -163,7 +166,7 @@ function Retention({ cd, layout, end }) {
   const [allCurve, setAllCurve] = useState(false)
   const [heat, setHeat] = useState(false)
   const metrics = [
-    { key: 'm1', label: 'M1 retention', value: `${r.avgM1.toFixed(1)}%`, sub: 'Size-weighted, all cohorts', delta: pctChg(r.avgM1, r.prevAvgM1) },
+    { key: 'm1', label: 'M1 retention', value: `${r.avgM1.toFixed(1)}%`, sub: 'Size-weighted, all cohorts', delta: ptsChg(r.avgM1, r.prevAvgM1), deltaPts: true },
     { key: 'm1t', label: 'M1 retention', tileLabel: 'M1', value: `${r.avgM1.toFixed(1)}%` },
     { key: 'm6', label: 'M6 retention', tileLabel: 'M6', value: `${r.avgM6.toFixed(1)}%` },
     { key: 'lost', label: 'Inactive 90+', value: fmtN(r.lost90), def: `D2C customers with no order in the 90 days before ${asOf(end)}` },
@@ -285,7 +288,7 @@ function Segments({ cd, layout, end }) {
     { key: 'cust', label: 'Customers analysed', value: fmtN(s.totalCust), sub: 'D2C customers with an order in the last 12 months', deltasHidden: true },
     { key: 'risk', label: 'Revenue at risk', value: fmt(s.atRiskRev), def: `Every win-back segment: ${Object.keys(SEG_META).filter(n => ['WIN-BACK', 'URGENT SAVE'].includes(SEG_META[n].action)).join(', ')} (${s.atRiskSegs.length} with customers now)` },
     { key: 'healthy', label: 'Healthy base revenue', tileLabel: 'Healthy base rev', value: fmt(s.healthyRev), def: 'Champions + Loyal Customers' },
-    { key: 'life', label: 'Lifetime revenue', value: fmt(s.totalRev), def: 'All segments combined' },
+    { key: 'life', label: 'Revenue, last 12 months', tileLabel: 'Revenue, 12 mo', value: fmt(s.totalRev), sub: 'all segments', def: 'Revenue of all segments combined over the 12-month RFM window (not lifetime).' },
     { key: 'wbc', label: 'Win-back customers', value: fmtN(s.atRiskCust), def: 'Customers in WIN-BACK / URGENT SAVE segments' },
   ]
   const grid = Array.from({ length: 3 }, () => Array.from({ length: 3 }, () => []))
@@ -298,9 +301,9 @@ function Segments({ cd, layout, end }) {
   return (
     <>
       <InfoStrip text={`${fmtN(s.atRiskCust)} customers (${s.totalCust > 0 ? (s.atRiskCust / s.totalCust * 100).toFixed(1) : 0}%) in win-back segments · ${fmt(s.atRiskRev)} at risk`}
-        detail={`Healthy segments (Champions + Loyal) hold ${fmt(s.healthyRev)} (${s.totalRev > 0 ? (s.healthyRev / s.totalRev * 100).toFixed(1) : 0}% of lifetime revenue). RFM = the 12 months up to the end date.`} />
+        detail={`Healthy segments (Champions + Loyal) hold ${fmt(s.healthyRev)} (${s.totalRev > 0 ? (s.healthyRev / s.totalRev * 100).toFixed(1) : 0}% of revenue in the last 12 months). RFM = the 12 months up to the end date.`} />
       <MasterTrendCard metrics={metrics} layout={layout} summary={<div style={{ height: 6 }} />} />
-      <Card title="Segments" sub="Sorted by lifetime revenue · tap for the action">
+      <Card title="Segments" sub="Sorted by revenue, last 12 months · tap for the action">
         <MobileRankedList noun="segments" items={s.sorted} itemKey={r => r.segment} topN={8}
           sorts={[{ key: 'rev', label: 'Revenue', value: r => r.totalRevenue || 0, format: r => fmt(r.totalRevenue || 0) }, { key: 'cust', label: 'Customers', value: r => r.customers || 0, format: r => fmtN(r.customers || 0) }]}
           name={r => r.segment} sub={r => `${fmtN(r.customers || 0)} customers · ${s.totalRev > 0 ? ((r.totalRevenue || 0) / s.totalRev * 100).toFixed(1) : 0}% of revenue`}
@@ -310,7 +313,7 @@ function Segments({ cd, layout, end }) {
               <div style={{ marginBottom: 10 }}>{chip(meta(r.segment).action)}</div>
               <div style={{ fontSize: 13.5, color: M.ink, marginBottom: 6 }}>{meta(r.segment).desc}</div>
               {meta(r.segment).tooltip && <Muted style={{ marginBottom: 12 }}>{meta(r.segment).tooltip}</Muted>}
-              <KV items={[{ label: 'Customers', value: fmtN(r.customers || 0) }, { label: 'Lifetime revenue', value: fmt(r.totalRevenue || 0) }, { label: 'Share of revenue', value: s.totalRev > 0 ? `${((r.totalRevenue || 0) / s.totalRev * 100).toFixed(1)}%` : '—' }, { label: 'Share of customers', value: s.totalCust > 0 ? `${((r.customers || 0) / s.totalCust * 100).toFixed(1)}%` : '—' }]} />
+              <KV items={[{ label: 'Customers', value: fmtN(r.customers || 0) }, { label: 'Revenue, last 12 months', value: fmt(r.totalRevenue || 0) }, { label: 'Share of revenue', value: s.totalRev > 0 ? `${((r.totalRevenue || 0) / s.totalRev * 100).toFixed(1)}%` : '—' }, { label: 'Share of customers', value: s.totalCust > 0 ? `${((r.customers || 0) / s.totalCust * 100).toFixed(1)}%` : '—' }]} />
             </div>
           )} />
       </Card>

@@ -131,6 +131,8 @@ export default function OosLossMobile({ open, onClose, data, error, onRetry }) {
   const ageTotal = byAge.reduce((t, b) => t + b.loss, 0)
   const pctOf = (v, t) => (t > 0 ? `${Math.round((v / t) * 100)}%` : '')
   const out30 = useMemo(() => oosSummary(scoped.filter(r => r.daysOos >= 31 && (!cats.length || cats.includes(r.category)))), [scoped, cats])
+  // Loss until restock (desktop OosDesktopV2): loss per day x item-master lead time, SKUs with a lead time only
+  const restock = useMemo(() => { const w = rows.filter(r => r.lossTillRestock != null); return w.length ? w.reduce((t, r) => t + r.lossTillRestock, 0) : null }, [rows])
   const sort = SORTS.find(s => s.key === sortKey)
   const sorted = useMemo(() => [...rows].sort((a, b) => sort.value(b) - sort.value(a)), [rows, sort])
   const categories = useMemo(() => {
@@ -157,6 +159,7 @@ export default function OosLossMobile({ open, onClose, data, error, onRetry }) {
     { key: 'skus', label: 'SKUs out', value: fmtInt(s.skus) || '0', def: 'SKUs with no stock in live warehouses today that sold (B2C) in the last 180 days.' },
     { key: 'day', label: 'Loss / day', value: inrShort(s.daily), def: 'Avg daily sale × ASP, added up: what each further day out of stock costs.' },
     { key: 'asp', label: 'Avg ASP', value: s.avgAsp == null ? '—' : inr(s.avgAsp), def: `Average selling price across ${s.aspSkus} SKUs (simple average of their 180-day ASPs).` },
+    { key: 'restock', label: 'Loss until restock', tileLabel: 'Until restock', value: restock == null ? '—' : inrShort(restock), def: 'Loss per day × the item-master lead time: what is lost before a PO raised today arrives (SKUs with a lead time only).' },
     { key: 'days', label: 'Avg days out', value: s.skus ? `${Math.round(s.avgDays)} days` : '—', def: `Average out-of-stock streak; the longest is ${s.maxDays} days.` },
   ]
   const menu = {
@@ -191,7 +194,7 @@ export default function OosLossMobile({ open, onClose, data, error, onRetry }) {
         )}
 
         {data && <>
-          <MasterTrendCard metrics={metrics} layout={layout} summary={false} />
+          <MasterTrendCard metrics={metrics} layout={layout} summary={false} fillLast />
 
           {/* Watch row: SKUs out for more than 30 days (31-60 d and 60+ d) - filters the list. */}
           <button type="button" onClick={() => { setAge(OUT30); toList() }} aria-pressed={age === OUT30}
