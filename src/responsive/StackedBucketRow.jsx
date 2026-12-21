@@ -9,7 +9,8 @@ import BottomSheet from './BottomSheet.jsx'
 // the inline labels crowded a 375px screen). Flagged values (an existing desktop red rule) show in
 // red. `soft` = the Total row's background. onClick (instead of labels): the caller's own action.
 //   pcts: [number|null] per bucket · flags: [bool] · right / rightSub: headline value + its label
-const SHADES = ['#1f5a3d', '#5f8f75', '#9cc4ad', '#d5dbd7', '#eeebe4']
+import { SERIES } from '../shell/seriesPalette.js'
+const SHADES = SERIES.slice(0, 5) // N1: the same 5-shade green ramp as the desktop charts
 
 export default function StackedBucketRow({ name, sub, right, rightSub, pcts, labels, flags = [], soft = false, onClick }) {
   const M = C.m

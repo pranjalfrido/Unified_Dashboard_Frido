@@ -13,3 +13,8 @@ export function rankItems(items, value, dir = 'desc') {
 }
 export const barMax = (rows, value) => Math.max(...rows.map(it => Math.abs(value(it) || 0)), 0) || 1
 export const barPctOf = (it, value, max) => (Math.abs(value(it) || 0) / max) * 100
+
+// N2 (parity round): a sort chip whose value is "—" on every row is hidden (desktop hides an all-dash column). The active
+// sort always stays. `isDash` is the display text check; the chip stays when at least one row has a real value.
+export const isDashText = t => t == null || /^[\s—–-]*$/.test(String(t))
+export const liveSorts = (items, sorts, keepKey) => (items?.length ? sorts.filter(s => s.key === keepKey || items.some(it => !isDashText(s.format ? s.format(it) : s.value(it)))) : sorts)

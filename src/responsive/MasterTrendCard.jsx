@@ -3,6 +3,7 @@ import { C } from '../utils.js'
 import DeltaBadge from './DeltaBadge.jsx'
 import InfoPopover from './InfoPopover.jsx'
 import KpiTile from './KpiTile.jsx'
+import { trendPartialIdx, trendParts } from './partialTrend.js'
 
 // Master trend card (docs/responsive/MOBILE_DESIGN_SYSTEM.md §2, mockups/sales_mobile_mockup.html #master).
 // Shared by every page that has KPIs + a trend: the page passes its metrics, this card only lays
@@ -59,6 +60,8 @@ export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, e
   const rows = useMemo(() => (isSummary ? [] : groupTrend(rawRows, gran)), [isSummary, rawRows, gran, groupTrend])
   const m = isSummary ? { ...metrics[0], deltasHidden: true, compare: null } : (metrics.find(x => x.key === selKey) || metrics[0])
   const hasSeries = typeof m.point === 'function'
+  // Partial current day (IST): left out of the average guide, drawn faded, labelled "today, partial" (daily grain only).
+  const pIdx = trendPartialIdx(rows, end, gran)
 
   useEffect(() => {
     if (!menuOpen) return
@@ -106,7 +109,7 @@ export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, e
         {/* Fixed two-line sub-line: the chart and tiles never move when it changes. */}
         <div style={{ fontSize: 12.5, lineHeight: '18px', height: 36, overflow: 'hidden', color: M.muted }}>
           {scrubRow
-            ? <>{pointLabel(scrubRow.date, gran)}{scrubPrev != null && <> · prev {m.fmtPoint(scrubPrev)}</>}</>
+            ? <>{pointLabel(scrubRow.date, gran)}{scrub === pIdx && ' · today, partial'}{scrubPrev != null && <> · prev {m.fmtPoint(scrubPrev)}</>}</>
             : m.compare && !m.deltasHidden
               ? <>{m.compare.map((c, i) => <span key={c.label}>{i > 0 && ' · '}<DeltaBadge delta={c.delta} lowerIsBetter={m.lowerIsBetter} size={12.5} /> {c.label}</span>)}{m.sub && <> · {m.sub}</>}</>
               : m.deltaText != null
@@ -120,7 +123,7 @@ export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, e
   const chart = (
     <div style={{ margin: layout === 'landscape' ? '6px 0 0' : '6px -16px 0' }}>
       {hasSeries
-        ? <ScrubChart rows={rows} point={m.point} prevPoint={prevAvailable ? m.prevPoint : null} scrub={scrub} setScrub={setScrub} label={`${m.label}, ${GRAN_LABEL[gran].toLowerCase()}`} />
+        ? <ScrubChart rows={rows} partialIdx={pIdx} point={m.point} prevPoint={prevAvailable ? m.prevPoint : null} scrub={scrub} setScrub={setScrub} label={`${m.label}, ${GRAN_LABEL[gran].toLowerCase()}`} />
         : <div style={{ height: CHART_H, display: 'flex', alignItems: 'center', justifyContent: 'center', color: M.muted, fontSize: 13 }}>No {granularity === 'monthly' ? 'monthly' : 'daily'} breakdown</div>}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: layout === 'landscape' ? '6px 0 0' : '6px 16px 0', fontSize: 12, color: M.muted, minHeight: 24 }}>
         {hasSeries && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><i style={{ width: 9, height: 9, borderRadius: 2, background: M.green, display: 'inline-block' }} />This period</span>}
@@ -168,7 +171,7 @@ export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, e
 
 // SVG line chart with no axes. Pointer down/move maps the finger's x to the nearest point;
 // touch-action pan-y keeps vertical page scrolling working while horizontal drags scrub.
-function ScrubChart({ rows, point, prevPoint, scrub, setScrub, label }) {
+function ScrubChart({ rows, point, prevPoint, scrub, setScrub, label, partialIdx = -1 }) {
   const M = C.m
   const H = CHART_H, PAD_T = 8, PAD_B = 8
   const boxRef = useRef(null)
@@ -198,11 +201,13 @@ function ScrubChart({ rows, point, prevPoint, scrub, setScrub, label }) {
     })
     return d
   }
-  const curPath = path(cur)
-  const firstIdx = cur.findIndex(v => v != null), lastIdx = cur.length - 1 - [...cur].reverse().findIndex(v => v != null)
+  const { solid, avg } = trendParts(cur, partialIdx)
+  const curPath = path(solid)
+  const firstIdx = solid.findIndex(v => v != null), lastIdx = solid.length - 1 - [...solid].reverse().findIndex(v => v != null)
   const areaPath = curPath && firstIdx >= 0 ? `${curPath}L${x(lastIdx).toFixed(1)},${H}L${x(firstIdx).toFixed(1)},${H}Z` : ''
-  const nonNull = cur.filter(v => v != null && isFinite(v))
-  const avg = nonNull.length ? nonNull.reduce((s, v) => s + v, 0) / nonNull.length : null
+  // today (partial): a faded dashed segment from the last complete day, and a hollow dot
+  const pv = partialIdx >= 0 ? cur[partialIdx] : null, lv = partialIdx > 0 ? cur[partialIdx - 1] : null
+  const partialSeg = pv != null && lv != null && isFinite(pv) && isFinite(lv) ? `M${x(partialIdx - 1).toFixed(1)},${y(lv).toFixed(1)}L${x(partialIdx).toFixed(1)},${y(pv).toFixed(1)}` : ''
 
   const idxAt = clientX => {
     const r = boxRef.current.getBoundingClientRect()
@@ -231,6 +236,8 @@ function ScrubChart({ rows, point, prevPoint, scrub, setScrub, label }) {
           {areaPath && <path d={areaPath} fill="url(#mtcGrad)" />}
           {prevPoint && <path d={path(prev)} fill="none" stroke={M.prev} strokeWidth={1.5} strokeDasharray="4 4" />}
           <path d={curPath} fill="none" stroke={M.green} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round" />
+          {partialSeg && <path d={partialSeg} fill="none" stroke={M.green} strokeOpacity={0.45} strokeWidth={2.4} strokeDasharray="3 3" strokeLinecap="round" />}
+          {pv != null && isFinite(pv) && <circle cx={x(partialIdx)} cy={y(pv)} r={3.5} fill="#fff" stroke={M.green} strokeOpacity={0.6} strokeWidth={1.8} />}
           {scrub != null && (
             <g>
               <line x1={x(scrub)} x2={x(scrub)} y1={0} y2={H} stroke={M.ink} strokeOpacity={0.3} strokeWidth={1} />

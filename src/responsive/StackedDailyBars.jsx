@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { C } from '../utils.js'
+import { istTodayStr } from '../shell/partialDay.js'
+import { isPartialBar } from './partialTrend.js'
+import { BAR_ONE, SERIES } from '../shell/seriesPalette.js'
 
 // Stacked bars per day (or any period): one stack per bar, one segment per series, Frido green shades.
 //   bars    [{ key, label, segs: { [seriesKey]: number }, pending?: bool, tip?: string }]
@@ -10,7 +13,7 @@ import { C } from '../utils.js'
 // A pending bar (e.g. revenue not loaded yet) draws as a dotted outline with ◌ under it.
 const M = C.m
 
-export default function StackedDailyBars({ bars = [], series = [], fmt = v => String(Math.round(v)), variant = 'laptop', height, onSelect, ariaLabel = 'Daily bars' }) {
+export default function StackedDailyBars({ bars = [], series = [], fmt = v => String(Math.round(v)), variant = 'laptop', height, onSelect, ariaLabel = 'Daily bars', partialKey }) {
   const [hover, setHover] = useState(null)
   const mobile = variant === 'mobile'
   const W = mobile ? 335 : 1140, H = height || (mobile ? 124 : 230)
@@ -22,6 +25,10 @@ export default function StackedDailyBars({ bars = [], series = [], fmt = v => St
   const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => f * max)
   const labelEvery = Math.max(1, Math.ceil(bars.length / (mobile ? 6 : 16)))
   const hb = hover != null ? bars[hover] : null
+  // Partial current day (IST, desktop rule): the bar whose key is today's date is drawn faded. Automatic for daily bars keyed by date.
+  const pKey = partialKey === undefined ? istTodayStr() : partialKey
+  const partialAt = mobile ? bars.findIndex(bar => isPartialBar(bar, pKey)) : -1
+  const colors = mobile ? barColors(series) : Object.fromEntries(series.map(s => [s.key, s.color]))
   return (
     <div style={{ position: 'relative' }}>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio={mobile ? 'none' : 'xMidYMid meet'} role="img" aria-label={ariaLabel} style={{ display: 'block' }}
@@ -45,7 +52,7 @@ export default function StackedDailyBars({ bars = [], series = [], fmt = v => St
                   const v = Math.max(0, bar.segs[s.key] || 0)
                   const h = (v / max) * (H - t - b)
                   top -= h
-                  return h > 0 ? <rect key={s.key} x={x} y={top} width={w} height={h} fill={s.color} stroke="#fff" strokeWidth="0.5" opacity={hover != null && hover !== i ? 0.55 : 1} /> : null
+                  return h > 0 ? <rect key={s.key} x={x} y={top} width={w} height={h} fill={colors[s.key]} stroke="#fff" strokeWidth="0.5" opacity={(hover != null && hover !== i ? 0.55 : 1) * (i === partialAt ? 0.45 : 1)} /> : null
                 })}
               {!mobile && i % labelEvery === 0 && <text x={l + i * bw + bw / 2} y={H - 7} fontSize="11" fill={M.muted} textAnchor="middle">{bar.label}</text>}
               {bar.pending && !mobile && <text x={l + i * bw + bw / 2} y={H - b - 16} fontSize="11" fill={M.g2} textAnchor="middle">◌</text>}
@@ -66,18 +73,28 @@ export default function StackedDailyBars({ bars = [], series = [], fmt = v => St
             ))}
         </div>
       )}
-      <Legend series={series} mobile={mobile} />
+      <Legend series={series} mobile={mobile} colors={colors} />
+      {partialAt >= 0 && <div style={{ marginTop: 4, fontSize: 12, color: M.muted }}>Faded bar: today, partial day</div>}
     </div>
   )
 }
 
-function Legend({ series, mobile }) {
+function Legend({ series, mobile, colors }) {
   const shown = mobile ? series.slice(0, 4) : series
   if (series.length < 2) return null
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', justifyContent: mobile ? 'flex-start' : 'center', marginTop: 6, fontSize: 12, color: M.muted }}>
-      {shown.map(s => <span key={s.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><i style={{ width: 9, height: 9, borderRadius: 2, background: s.color, border: `1px solid ${M.g4}`, display: 'inline-block' }} />{s.label}</span>)}
+      {shown.map(s => <span key={s.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><i style={{ width: 9, height: 9, borderRadius: 2, background: colors[s.key], border: `1px solid ${M.g4}`, display: 'inline-block' }} />{s.label}</span>)}
       {mobile && series.length > 4 && <span>+{series.length - 4} more</span>}
     </div>
   )
+}
+
+// N1: theme greens (shell/seriesPalette.js). One series = BAR_ONE; stacked series take the 5-shade ramp in stack order;
+// a status colour (red / amber) a caller passes on purpose is kept.
+const PHONE_GREENS = new Set([M.green, M.g2, M.g3, M.g4, '#1f5a3d', '#5f8f75', '#9cc4ad', '#d5dbd7', '#eeebe4', '#2f7a55', '#5e9a78', '#8fb8a0', '#c4dccd'])
+export function barColors(series) {
+  const out = {}
+  series.forEach((s, i) => { out[s.key] = !s.color || PHONE_GREENS.has(s.color) ? (series.length === 1 ? BAR_ONE : SERIES[i % SERIES.length]) : s.color })
+  return out
 }
