@@ -7920,7 +7920,7 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
             style={plainHeader
               ? { fontSize: 12, padding: '5px 10px', borderRadius: 6, border: `1px solid ${C.border2}`, background: '#fff', color: C.t1, outline: 'none', fontFamily: 'var(--font)', width: isMob ? 120 : 150 }
               : { fontSize: 11.5, padding: '4px 9px', borderRadius: 6, border: `1px solid ${C.border}`, background: C.card, color: C.t1, width: isMob ? 120 : 200, outline: 'none' }} />
-          {!isMob && <ExportButton tableRef={tblRef} sheet="Category matrix" fileName={() => exportFileName('sales_category_matrix', [title || 'category revenue matrix', rangeStart && rangeEnd ? `${rangeStart}_to_${rangeEnd}` : '', q ? `search ${q}` : ''])} />}
+          {!isMob && isDesktopNL() && <ExportButton tableRef={tblRef} sheet="Category matrix" fileName={() => exportFileName('sales_category_matrix', [title || 'category revenue matrix', rangeStart && rangeEnd ? `${rangeStart}_to_${rangeEnd}` : '', q ? `search ${q}` : ''])} />}
         </div>
       </div>
       <div ref={tblRef} style={{ overflowX: 'auto', overflowY: 'auto', paddingRight: 10, maxHeight: 440 }}>
@@ -17315,7 +17315,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
                 )}
               </div>
             )}
-            {activeTab === 'ebo' && (
+            {activeTab === 'ebo' && isDesktopNL() && (
               <div style={{ position: 'relative' }}>
                 <button disabled={!salesDetailReady} title={salesDetailReady ? undefined : 'Available once the detail data has loaded'} onClick={() => setEboExportOpen(o => !o)} style={{ opacity: salesDetailReady ? 1 : 0.5,  fontSize: 12, fontWeight: 600, padding: '5px 12px', borderRadius: 8, border: `1px solid ${C.border2}`, background: C.card, color: C.t1, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}>
                   ↓ Export <span style={{ fontSize: 10, color: C.t3 }}>▾</span>
