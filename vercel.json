@@ -6,6 +6,10 @@
   "functions": {
     "api/*.js": {
       "maxDuration": 300
+    },
+    "api/push-admin.js": {
+      "maxDuration": 300,
+      "includeFiles": "public/{alerts-data,inv-data}.json"
     }
   },
   "crons": [

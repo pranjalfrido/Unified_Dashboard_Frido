@@ -19,13 +19,27 @@ function setupVapid() {
   webpush.setVapidDetails(email, pub, priv)
 }
 
+// Local candidates per file. The paths are written as string literals ON PURPOSE: Vercel's
+// file tracer (nft) turns a join(__dirname, '..', 'public', <variable>) into "include the
+// whole public/ folder" (~250 MB of cache JSON), which pushed this function over the 250 MB
+// limit. With literals only the two files below are bundled. Do not make these dynamic.
+const LOCAL_JSON = {
+  'alerts-data.json': () => [
+    join(__dirname, '..', 'public', 'alerts-data.json'),
+    join(__dirname, '..', 'alerts-data.json'),
+    join(process.cwd(), 'public', 'alerts-data.json'),
+    join(process.cwd(), 'alerts-data.json'),
+  ],
+  'inv-data.json': () => [
+    join(__dirname, '..', 'public', 'inv-data.json'),
+    join(__dirname, '..', 'inv-data.json'),
+    join(process.cwd(), 'public', 'inv-data.json'),
+    join(process.cwd(), 'inv-data.json'),
+  ],
+}
+
 async function loadJson(rel) {
-  const candidates = [
-    join(__dirname, '..', 'public', rel),
-    join(__dirname, '..', rel),
-    join(process.cwd(), 'public', rel),
-    join(process.cwd(), rel),
-  ]
+  const candidates = LOCAL_JSON[rel] ? LOCAL_JSON[rel]() : []
   for (const p of candidates) {
     try { return JSON.parse(readFileSync(p, 'utf-8')) } catch { /* try next */ }
   }
