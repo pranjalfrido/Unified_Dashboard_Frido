@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, createContext, useContext } from 'react'
 import { C } from './utils.js'
-import { authFetch } from './authFetch.js'
 import { useIsMobile } from './responsive/useBreakpoint.js'
 import SegmentToggle from './responsive/SegmentToggle.jsx'
+import { authFetch } from './authFetch.js'
 
 const API = import.meta.env.VITE_API_URL || ''
 
@@ -23,9 +23,6 @@ function kraColor(kra) {
 // ── Channel accent colours ────────────────────────────────────────────────────
 const CH_COLOR = { Voice: '#1F3864', Chat: '#1E6B3C', ORM: '#7B4F00', Email: '#B8450A' }
 const CH_BG    = { Voice: '#E8EDF5', Chat: '#E2EFDA', ORM: '#FFF3CD', Email: '#FCE4D6' }
-
-// ── Mobile context (2-col grid for DetailPanel cells) ────────────────────────
-const MobileCtx = createContext(false)
 
 // ── Small building blocks ─────────────────────────────────────────────────────
 function ChannelChip({ ch }) {
@@ -57,13 +54,19 @@ function RatingStars({ r }) {
 }
 
 // ── Expandable detail panel (shown below a row on click) ──────────────────────
+// Phone: metrics sit in a 2-column grid of tiles instead of a wrapping flex row.
+const MobileCtx = createContext(false)
+
 function MetricGroup({ label, color, children }) {
+  const mobile = useContext(MobileCtx)
   return (
     <div style={{ marginBottom: 12 }}>
-      <div style={{ fontSize: 10.5, fontWeight: 700, color, textTransform: 'uppercase', letterSpacing: '.07em', marginBottom: 6 }}>
+      <div style={{ fontSize: mobile ? 12 : 10.5, fontWeight: 700, color, textTransform: 'uppercase', letterSpacing: '.07em', marginBottom: 6 }}>
         {label}
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      <div style={mobile
+        ? { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 6 }
+        : { display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {children}
       </div>
     </div>
@@ -73,19 +76,18 @@ function MetricGroup({ label, color, children }) {
 function Cell({ label, value }) {
   const mobile = useContext(MobileCtx)
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '7px 10px', background: C.bg, borderRadius: 6, minWidth: mobile ? 0 : 88, flex: mobile ? '1 1 calc(50% - 3px)' : undefined }}>
-      <span style={{ fontSize: 10, color: C.t3, textTransform: 'uppercase', letterSpacing: '.04em' }}>{label}</span>
-      <span style={{ fontSize: 13, fontWeight: 600, color: C.t1 }}>{value}</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: mobile ? '8px 10px' : '7px 10px', background: mobile ? '#fff' : C.bg, borderRadius: mobile ? 10 : 6, minWidth: mobile ? 0 : 88 }}>
+      <span style={{ fontSize: mobile ? 12 : 10, color: C.t3, textTransform: 'uppercase', letterSpacing: '.04em' }}>{label}</span>
+      <span style={{ fontSize: mobile ? 14 : 13, fontWeight: 600, color: C.t1, fontVariantNumeric: 'tabular-nums' }}>{value}</span>
     </div>
   )
 }
 
-function DetailPanel({ row }) {
-  const mobile = useContext(MobileCtx)
+function DetailPanel({ row, mobile = false }) {
   const isVoice = row.channel === 'Voice'
   return (
     <MobileCtx.Provider value={mobile}>
-      <div style={{ padding: '12px 14px 14px', background: C.ach, borderTop: `1px solid ${C.border}` }}>
+      <div style={{ padding: '12px 14px 14px', background: mobile ? C.m.soft : C.ach, borderTop: `1px solid ${mobile ? C.m.line : C.border}` }}>
         <MetricGroup label={`QA — Weight ${row.qa.weight}%`} color="#1E6B3C">
           <Cell label="Avg Score"    value={fmtPct(row.qa.avg)} />
           <Cell label="KRA Score"    value={fmtPct(row.qa.kra)} />
@@ -102,13 +104,13 @@ function DetailPanel({ row }) {
             </>
           ) : (
             <>
-              <Cell label="Available"   value={secToHm(row.sch.availSec)} />
+              <Cell label="Available"    value={secToHm(row.sch.availSec)} />
               <Cell label="Approved N/A" value={secToHm(row.sch.apprSec)} />
             </>
           )}
-          <Cell label="Productive"  value={secToHm(row.sch.prodSec)} />
-          <Cell label="Adherence"   value={fmtPct(row.sch.adherence)} />
-          <Cell label="KRA Score"   value={fmtPct(row.sch.kra)} />
+          <Cell label="Productive"   value={secToHm(row.sch.prodSec)} />
+          <Cell label="Adherence"    value={fmtPct(row.sch.adherence)} />
+          <Cell label="KRA Score"    value={fmtPct(row.sch.kra)} />
           <Cell label="Contribution" value={fmt2(row.sch.contribution)} />
         </MetricGroup>
 
@@ -121,9 +123,9 @@ function DetailPanel({ row }) {
             </>
           ) : (
             <>
-              <Cell label="Tickets"     value={row.totalTickets} />
-              <Cell label="Met ≤300s"   value={row.aht.met} />
-              <Cell label="Adherence"   value={fmtPct(row.aht.adherence)} />
+              <Cell label="Tickets"   value={row.totalTickets} />
+              <Cell label="Met ≤300s" value={row.aht.met} />
+              <Cell label="Adherence" value={fmtPct(row.aht.adherence)} />
             </>
           )}
           <Cell label="KRA Score"    value={fmtPct(row.aht.kra)} />
@@ -141,6 +143,57 @@ function DetailPanel({ row }) {
         )}
       </div>
     </MobileCtx.Provider>
+  )
+}
+
+// ── Phone list: one card per agent (replaces the wide table below 768px) ──────
+const PAGE_SIZE = 20
+
+function MobileAgentList({ rows, allRows, channel }) {
+  const M = C.m
+  const [expanded, setExpanded] = useState(null)
+  const [shown, setShown] = useState(PAGE_SIZE)
+  const isVoice = channel === 'Voice'
+
+  if (!rows.length) return (
+    <div style={{ padding: '20px 16px', color: M.muted, fontSize: 13 }}>No data for {channel} in this period.</div>
+  )
+
+  const visible = rows.slice(0, shown)
+
+  return (
+    <div>
+      {visible.map((row, i) => {
+        const open = expanded === i
+        const rank = allRows.indexOf(row) + 1 || i + 1
+        return (
+          <div key={`${row.name}-${i}`} style={{ borderTop: i === 0 ? 'none' : `1px solid ${M.line}` }}>
+            <button type="button" aria-expanded={open} onClick={() => setExpanded(open ? null : i)}
+              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '11px 14px', border: 'none', background: open ? M.soft : '#fff', cursor: 'pointer', fontFamily: 'var(--font)', color: M.ink }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ flex: '0 0 auto', width: 22, color: M.muted, fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{rank}</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: M.type.listValue, fontWeight: 700, lineHeight: '18px', overflowWrap: 'anywhere' }}>{row.name}</div>
+                  <div style={{ marginTop: 2, fontSize: 12, color: M.muted, fontVariantNumeric: 'tabular-nums' }}>
+                    {`QA ${fmtPct(row.qa?.avg)} · Sch ${fmtPct(row.sch?.adherence)} · ${isVoice ? (row.aht?.avgHms || '—') : 'AHT ' + fmtPct(row.aht?.adherence)}${isVoice ? '' : ' · FRT ' + fmtPct(row.frt?.adherence)}`}
+                  </div>
+                </div>
+                <KraBadge score={row.kraScore} />
+              </div>
+            </button>
+            {open && <DetailPanel row={row} mobile />}
+          </div>
+        )
+      })}
+      {rows.length > shown && (
+        <div style={{ padding: '10px 14px 14px' }}>
+          <button type="button" onClick={() => setShown(n => n + PAGE_SIZE)}
+            style={{ width: '100%', minHeight: 44, borderRadius: 12, border: `1px solid ${M.line}`, background: '#fff', color: M.green, fontSize: 13.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font)' }}>
+            Show more ({rows.length - shown} left)
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -211,23 +264,18 @@ function ChannelTable({ rows, channel }) {
 }
 
 // ── Colour legend ─────────────────────────────────────────────────────────────
-const LEGEND_ITEMS = [
-  { color: '#1E6B3C', label: '≥ 100%  (Rating 4–5)' },
-  { color: '#2E86AB', label: '90–99%  (Rating 3)' },
-  { color: '#F4A261', label: '70–89%  (Rating 2)' },
-  { color: '#D62828', label: '< 70%  (Rating 1)' },
-]
-
 function Legend({ mobile = false }) {
   return (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: mobile ? '1fr 1fr' : 'repeat(4, auto)',
-      gap: mobile ? '6px 8px' : '6px 16px',
-      padding: '10px 2px 2px',
-    }}>
-      {LEGEND_ITEMS.map(({ color, label }) => (
-        <span key={color} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: C.t3 }}>
+    <div style={mobile
+      ? { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: '8px 12px', padding: '14px 4px 2px' }
+      : { display: 'flex', flexWrap: 'wrap', gap: '6px 16px', padding: '10px 2px 2px' }}>
+      {[
+        { color: '#1E6B3C', label: '≥ 100%  (Rating 4–5)' },
+        { color: '#2E86AB', label: '90–99%  (Rating 3)' },
+        { color: '#F4A261', label: '70–89%  (Rating 2)' },
+        { color: '#D62828', label: '< 70%  (Rating 1)' },
+      ].map(({ color, label }) => (
+        <span key={color} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: mobile ? 12 : 11, color: mobile ? C.m.muted : C.t3 }}>
           <span style={{ width: 10, height: 10, background: color, borderRadius: 2, flexShrink: 0 }} />
           {label}
         </span>
@@ -236,90 +284,15 @@ function Legend({ mobile = false }) {
   )
 }
 
-// ── Mobile agent card list ────────────────────────────────────────────────────
-const PAGE_SIZE = 20
-
-function MobileAgentList({ rows, channel }) {
-  const [expanded, setExpanded] = useState(null)
-  const [page, setPage] = useState(1)
-  const isVoice = channel === 'Voice'
-  const visible = rows.slice(0, page * PAGE_SIZE)
-
-  if (!rows.length) return (
-    <div style={{ padding: '20px 16px', color: C.t3, fontSize: 13 }}>No data for {channel} in this period.</div>
-  )
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '8px 0' }}>
-      {visible.map((row, i) => {
-        const open = expanded === i
-        return (
-          <div key={i} style={{ background: C.card, borderRadius: 10, border: `1px solid ${open ? C.acd : C.border}`, overflow: 'hidden', boxShadow: open ? C.sh1 : 'none' }}>
-            {/* Card header row */}
-            <div onClick={() => setExpanded(open ? null : i)}
-              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', cursor: 'pointer' }}>
-              {/* Rank badge */}
-              <span style={{ width: 26, height: 26, borderRadius: '50%', background: C.ach, color: C.t3, fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                {i + 1}
-              </span>
-              {/* Name + stars + KRA badge */}
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: C.t1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.name}</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                  <RatingStars r={row.kraRating} />
-                  <ChannelChip ch={row.channel} />
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
-                <KraBadge score={row.kraScore} />
-                <span style={{ fontSize: 11, color: C.t3 }}>{open ? '▲' : '▼'}</span>
-              </div>
-            </div>
-
-            {/* Summary metric tiles */}
-            <div style={{ display: 'grid', gridTemplateColumns: isVoice ? 'repeat(3, 1fr)' : 'repeat(4, 1fr)', gap: 1, borderTop: `1px solid ${C.border}`, background: C.border }}>
-              {[
-                { label: 'QA', value: fmtPct(row.qa?.avg) },
-                { label: 'Sch', value: fmtPct(row.sch?.adherence) },
-                { label: isVoice ? 'AHT' : 'AHT %', value: isVoice ? (row.aht?.avgHms || '—') : fmtPct(row.aht?.adherence) },
-                ...(!isVoice ? [{ label: 'FRT', value: fmtPct(row.frt?.adherence) }] : []),
-              ].map(({ label, value }) => (
-                <div key={label} style={{ background: C.bg, padding: '7px 6px', textAlign: 'center' }}>
-                  <div style={{ fontSize: 9.5, color: C.t3, textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 2 }}>{label}</div>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: C.t2 }}>{value}</div>
-                </div>
-              ))}
-            </div>
-
-            {/* Expanded detail */}
-            {open && (
-              <MobileCtx.Provider value={true}>
-                <DetailPanel row={row} />
-              </MobileCtx.Provider>
-            )}
-          </div>
-        )
-      })}
-
-      {visible.length < rows.length && (
-        <button onClick={() => setPage(p => p + 1)}
-          style={{ margin: '4px auto 0', padding: '10px 24px', borderRadius: 20, border: `1px solid ${C.border2}`, background: C.card, color: C.t2, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-          Show more ({rows.length - visible.length} remaining)
-        </button>
-      )}
-    </div>
-  )
-}
-
 // ── Main page ─────────────────────────────────────────────────────────────────
 const CHANNELS = ['Voice', 'Chat', 'ORM', 'Email']
 
 export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadingChange }) {
-  const isMobile = useIsMobile()
   const [data, setData]       = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError]     = useState(null)
   const [activeTab, setActiveTab] = useState('Voice')
+  const isMobile = useIsMobile()
 
   const setLoadingState = useCallback(v => { setLoading(v); onLoadingChange?.(v) }, [onLoadingChange])
 
@@ -349,94 +322,70 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
 
   const [search, setSearch] = useState('')
 
-  const counts = data ? { Voice: data.voice?.length || 0, Chat: data.chat?.length || 0, ORM: data.orm?.length || 0, Email: data.email?.length || 0 } : {}
+  const counts  = data ? { Voice: data.voice?.length || 0, Chat: data.chat?.length || 0, ORM: data.orm?.length || 0, Email: data.email?.length || 0 } : {}
   const allRows = data ? (data[activeTab.toLowerCase()] || []) : []
   const rows    = search.trim() ? allRows.filter(r => r.name.toLowerCase().includes(search.trim().toLowerCase())) : allRows
 
   // ── Mobile layout ──────────────────────────────────────────────────────────
   if (isMobile) {
+    const M = C.m
+    const card = { background: M.card, borderRadius: M.radius.card, boxShadow: M.cardShadow, minWidth: 0 }
     return (
-      <div style={{ padding: '12px', maxWidth: 960, margin: '0 auto' }}>
+      <div style={{ padding: '8px 12px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
 
-        {/* Period + KRA weights note */}
-        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: C.r.lg, padding: '10px 14px', marginBottom: 12, boxShadow: C.sh1 }}>
+        {/* Period + weights */}
+        <section style={{ ...card, padding: '12px 14px' }}>
           {data?.period && (
-            <div style={{ fontSize: 12, color: C.t3, marginBottom: 6 }}>
-              Period: <strong style={{ color: C.t2 }}>{data.period.start}</strong> → <strong style={{ color: C.t2 }}>{data.period.end}</strong>
+            <div style={{ fontSize: 12, color: M.muted, marginBottom: 6 }}>
+              Period: <strong style={{ color: M.ink }}>{data.period.start}</strong> → <strong style={{ color: M.ink }}>{data.period.end}</strong>
             </div>
           )}
-          {/* KRA weights as a 3-row mini table */}
-          <div style={{ fontSize: 11, color: C.t2 }}>
-            <div style={{ fontWeight: 700, marginBottom: 4 }}>KRA weights</div>
-            <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 11 }}>
-              <tbody>
-                {[
-                  ['Voice', 'QA 35% · Sch 30% · AHT 35%'],
-                  ['Chat / Email', 'QA 35% · FRT 10% · Sch 25% · AHT 30%'],
-                  ['ORM', 'QA 30% · FRT 20% · Sch 25% · AHT 25%'],
-                ].map(([ch, w]) => (
-                  <tr key={ch}>
-                    <td style={{ paddingRight: 8, paddingBottom: 2, color: C.t3, whiteSpace: 'nowrap', verticalAlign: 'top', fontWeight: 600 }}>{ch}</td>
-                    <td style={{ paddingBottom: 2, color: C.t2 }}>{w}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <details>
+            <summary style={{ fontSize: 13, fontWeight: 600, color: M.green, cursor: 'pointer' }}>KRA weights</summary>
+            <div style={{ fontSize: 12.5, color: M.muted, lineHeight: '19px', marginTop: 6 }}>
+              <div><b style={{ color: M.ink }}>Voice:</b> QA 35% · Schedule 30% · AHT 35%</div>
+              <div><b style={{ color: M.ink }}>Chat/Email:</b> QA 35% · FRT 10% · Schedule 25% · AHT 30%</div>
+              <div><b style={{ color: M.ink }}>ORM:</b> QA 30% · FRT 20% · Schedule 25% · AHT 25%</div>
+            </div>
+          </details>
+        </section>
+
+        {/* Channel switcher + search */}
+        <div>
+          <SegmentToggle full label="Channel"
+            options={CHANNELS.map(ch => ({ id: ch, label: counts[ch] != null ? `${ch} (${counts[ch]})` : ch }))}
+            value={activeTab}
+            onChange={ch => { setActiveTab(ch); setSearch('') }} />
+          <div style={{ position: 'relative', marginTop: 8 }}>
+            <input type="text" placeholder="Search agent…" value={search} onChange={e => setSearch(e.target.value)}
+              style={{ width: '100%', boxSizing: 'border-box', minHeight: 44, padding: '0 36px 0 14px', fontSize: 16, borderRadius: 12, border: `1px solid ${M.line}`, background: '#fff', color: M.ink, outline: 'none', fontFamily: 'inherit' }} />
+            {search && (
+              <button type="button" aria-label="Clear search" onClick={() => setSearch('')}
+                style={{ position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)', width: 36, height: 36, background: 'none', border: 'none', cursor: 'pointer', color: M.muted, fontSize: 20, lineHeight: 1, padding: 0 }}>
+                ×
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Channel switcher (full-width SegmentToggle) */}
-        <SegmentToggle
-          options={CHANNELS.map(ch => ({ id: ch, label: counts[ch] != null ? `${ch} (${counts[ch]})` : ch }))}
-          value={activeTab}
-          onChange={ch => { setActiveTab(ch); setSearch('') }}
-          full
-          style={{ marginBottom: 10 }}
-        />
+        {/* Scorecard card */}
+        <section style={{ ...card, overflow: 'hidden' }}>
+          <div style={{ background: '#fff', borderBottom: `1px solid ${M.line}`, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: M.type.cardTitle, fontWeight: 700, color: M.ink, flex: 1, minWidth: 0 }}>{activeTab} KRA Scorecard</span>
+            {data && <span style={{ fontSize: 12, color: M.muted, flexShrink: 0 }}>By KRA score</span>}
+          </div>
 
-        {/* Search box */}
-        <div style={{ position: 'relative', marginBottom: 12 }}>
-          <input
-            type="text"
-            placeholder="Search agent…"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            style={{
-              width: '100%', boxSizing: 'border-box',
-              padding: '10px 36px 10px 12px', fontSize: 13, borderRadius: 10,
-              border: `1px solid ${C.border2}`, background: C.card, color: C.t1,
-              outline: 'none', fontFamily: 'inherit', minHeight: 44,
-            }}
-          />
-          {search && (
-            <button onClick={() => setSearch('')}
-              style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)',
-                background: 'none', border: 'none', cursor: 'pointer', color: C.t3, fontSize: 18, lineHeight: 1, padding: 0 }}>
-              ×
-            </button>
+          {loading && <div style={{ padding: 40, textAlign: 'center', color: M.muted, fontSize: 13 }}>Loading KRA data…</div>}
+          {error && !loading && (
+            <div style={{ padding: 16, color: M.down, fontSize: 13, lineHeight: 1.6 }}><strong>Error:</strong> {error}</div>
           )}
-        </div>
-
-        {/* Channel heading */}
-        <div style={{ background: C.ach, borderRadius: 8, padding: '8px 14px', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, border: `1px solid ${C.border}` }}>
-          <span style={{ width: 4, height: 16, borderRadius: 2, background: C.acd, flexShrink: 0 }} />
-          <span style={{ fontSize: 12, fontWeight: 800, color: C.t1, textTransform: 'uppercase', letterSpacing: '.07em' }}>
-            {activeTab} — KRA Scorecard
-          </span>
-          {data && <span style={{ marginLeft: 'auto', fontSize: 11, color: C.t3 }}>By KRA score</span>}
-        </div>
-
-        {loading && (
-          <div style={{ padding: 40, textAlign: 'center', color: C.t3, fontSize: 13 }}>Loading KRA data…</div>
-        )}
-        {error && !loading && (
-          <div style={{ padding: 20, color: '#D62828', fontSize: 13, lineHeight: 1.6 }}>
-            <strong>Error:</strong> {error}
-          </div>
-        )}
-        {!loading && !error && data && <MobileAgentList rows={rows} channel={activeTab} />}
+          {!loading && !error && data && (
+            <MobileAgentList key={`${activeTab}|${search}`} rows={rows} allRows={allRows} channel={activeTab} />
+          )}
+        </section>
 
         <Legend mobile />
+
       </div>
     )
   }
@@ -505,7 +454,6 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
 
       {/* Table card */}
       <div style={{ background: C.card, borderRadius: C.r.lg, boxShadow: C.sh1, overflow: 'hidden', border: `1px solid ${C.border}` }}>
-        {/* Card header */}
         <div style={{ background: C.ach, padding: '12px 18px', display: 'flex', alignItems: 'center', gap: 10, borderBottom: `1px solid ${C.border}` }}>
           <span style={{ width: 4, height: 18, borderRadius: 2, background: C.acd, flexShrink: 0 }} />
           <span style={{ fontSize: 13, fontWeight: 800, color: C.t1, textTransform: 'uppercase', letterSpacing: '.08em' }}>
@@ -525,7 +473,6 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
         {!loading && !error && data && <ChannelTable rows={rows} channel={activeTab} />}
       </div>
 
-      {/* Legend */}
       <Legend />
 
       {!loading && !error && data && rows.length > 0 && (
