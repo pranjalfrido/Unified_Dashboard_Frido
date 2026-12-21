@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import ViewAllModal from '../../shell/ViewAllModal.jsx'
+import { useViewAll } from '../../shell/useViewAll.js'
 import CardNotes from '../../shell/CardNotes.jsx'
 import { Seg } from '../../shell/Seg.jsx'
 import { SERIES, BAR_ONE, BAR_UNDER } from '../../shell/seriesPalette.js'
@@ -209,6 +211,7 @@ function rtoTrend(data) {
   return { week: false, rows: mk((data.byDay || []).filter(r => r && r.dt != null).slice(-14), false) }
 }
 export function ReasonsSectionV2({ data }) {
+  const rsAll = useViewAll()
   const split = reasonSplit(data.rtoReasons)
   if (!split.total) return <div className="xg-card"><div className="xg-ch"><div><h3>Why shipments go RTO</h3></div></div><div className="xg-foot">No RTO reason data available.</div></div>
   const max = split.rows[0].total
@@ -244,17 +247,24 @@ export function ReasonsSectionV2({ data }) {
         </div>
         <div className="xg-wr">
           <div className="xg-wrin">
-            <div className="xg-rl-h"><span>Reason · {split.rows.length}</span><span>RTO</span><span>Share</span></div>
-            <div className="xg-rl">{split.rows.map(r => (
+            <div className="xg-rl-h"><span>Reason · {split.rows.length}</span><span /><span>RTO</span><span>Share</span></div>
+            <div className="xg-rl">{split.rows.slice(0, 10).map(r => (
               <div className="xg-rr" key={r.reason}>
                 <span className="xg-rn">{r.reason}<small><i style={{ background: SIDE_COL[r.group] }} />{r.group[0].toUpperCase() + r.group.slice(1)}</small></span>
                 <span className="xg-bar"><i style={{ width: `${(r.total / max) * 100}%`, background: SIDE_COL[r.group] }} /></span>
                 <b>{nIN(r.total)}</b><span className="xg-mu">{f1(r.share)}</span>
               </div>))}</div>
+            {split.rows.length > 10 && <div className="xg-wfoot"><span>Top 10 of {split.rows.length} reasons</span><button type="button" onClick={rsAll.show}>View all {split.rows.length} →</button></div>}
           </div>
         </div>
+        {rsAll.open && <ViewAllModal title="Why shipments go RTO" sub={`${nIN(split.total)} RTO shipments · sorted by count`} noun="reasons" rows={split.rows} rowKey={r => r.reason} fileName="rto_reasons" onClose={rsAll.close} columns={[
+          { key: 'reason', label: 'Reason', value: r => r.reason, render: r => r.reason },
+          { key: 'side', label: 'Side', value: r => r.group[0].toUpperCase() + r.group.slice(1), render: r => r.group[0].toUpperCase() + r.group.slice(1) },
+          { key: 'n', label: 'RTO', num: true, value: r => r.total, render: r => nIN(r.total), text: r => nIN(r.total) },
+          { key: 'share', label: 'Share', num: true, value: r => r.share, render: r => f1(r.share), text: r => f1(r.share) },
+        ]} />}
       </div>
-      <div className="xg-foot">the list scrolls · customer / order (our side) / courier</div>
+      <div className="xg-foot">customer / order (our side) / courier</div>
     </div>
   )
 }

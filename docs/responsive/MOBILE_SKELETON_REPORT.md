@@ -169,3 +169,44 @@ Phone and tablet loaded state vs a throwaway origin/main tree (port 5350): 11 ro
 2. B2C Category / Sub-category table (expandable rows), Sales Category mix / Best sellers, Sales Category / Product and day-by-day tables: need a design decision.
 3. Not done in this pass: P&L Channels / category-product / Biggest fixes, Product cost Import Shipments and Packaging products, Inventory detail / Slow and dead stock / Inventory cost detail, Logistics "Why shipments go RTO".
 4. Source fix for the 12 unmapped vehicle rows (swap vehicle type and vehicle number in the ledger).
+
+# D-audit completion (desktop 1024 px and up, new layout only)
+
+Same pattern as D2 to D6: top rows, no inner scroll, "Top N of M" with "View all M" opening the shared `ViewAllModal` (search, sortable columns, sticky header, Export). New shared bits: `src/shell/TopRows.jsx` (top-N list + modal), `src/shell/rupees.js` (`rsWhole`: whole rupees, Indian grouping, minus sign). Shots: `docs/responsive/mobile_skeleton_shots/D2_*_before.png` / `_after.png` and `D2_*_modal.png` (1366).
+
+| Table | What changed | Status |
+|---|---|---|
+| P&L Overall / Channels | Top 10 channels by gross (was: 372 px inner scroll that hid Offline Sales and more), View all 11; Gross, Net, Ad spend, CM2 and the Total row in whole rupees (was Cr / L mixed), % one decimal; Total row bold, outside top-N, no longer sticky; "Not in the page total" line in whole rupees | DONE |
+| P&L Biggest fixes | Top 6 (not 10, see below), View all N modal (CM1 %, S&D %, COGS %, biggest drag, rupee gap); gap in whole rupees; list no longer scrolls; the two cards in the row are equal height (matrix chart made taller, column split 1:1 so "COGS 47.2%" is not cut) | DONE |
+| Product cost Import / Shipments | Top 6, View all 115 modal (invoice, supplier, date, status, landed ÷ goods, goods value); value column in whole rupees; row click still opens the shipment drawer | DONE |
+| Product cost Packaging / Packaging cost by product | Top 10 + View all (Sub-category and SKU views); rupee per unit column keeps its existing per-unit format (one style already); row click still opens the BOM drawer. With the test data the Sub-category view has 9 rows, so no link shows | DONE |
+| Logistics / Why shipments go RTO | Top 10 reasons + View all 16; list no longer scrolls; column header aligned over RTO and Share (the header had 3 cells over a 4-column grid) | DONE |
+| P&L product table ("Product P&L", Shopify category / product, 224 rows) | rows expand in place and it has its own filters / column picker / sort | SKIPPED, as instructed (rows expand in place) |
+
+Deviations from "top 10": Biggest fixes and Import Shipments show 6, because each sits next to a card of fixed content (the margin matrix, a 3-row duty list); 10 rows would leave a 200 to 250 px empty gap in the neighbour. Say if you want 10 anyway.
+
+## Visual QA (D-audit completion)
+
+Loading states are the page-level skeletons (not changed here, checked in the skeleton sections). Loaded state, 1366:
+
+| Screen | 1366 | 768 / 390 / 360 |
+|---|---|---|
+| P&L Overall / Channels | OK (fixed during QA: change badge stuck to the number in the modal; "Not in the page total" text still in Cr / L) | identical to main |
+| P&L Biggest fixes + Margin matrix | OK (fixed: sub line "COGS 47.2%" was cut off by the wider rupee text; empty gap under the matrix) | identical to main |
+| Product cost Import / Shipments | OK (fixed: 10 rows left a large gap next to the 3-row card, now 6) | identical to main |
+| Product cost Packaging / by product | OK (no change needed after the top-10 cap) | identical to main |
+| Logistics / Why shipments go RTO | OK (fixed: header over the wrong columns) | identical to main |
+| View all modals (Channels, Biggest fixes, Shipments, RTO reasons) | OK | n/a (desktop only) |
+
+Phone and tablet loaded state vs a throwaway origin/main tree (port 5370, now removed together with `C:\wt-skel-main3`): P&L Overall, P&L D2C, Product cost Import and Packaging, Logistics Performance x 390 / 360 / 768 = 15 images, 15 identical (0 differing pixels).
+
+## Tests, lint, build (D-audit completion)
+- `npx vitest run`: 851 passed, 3 failed (the 3 known: `navaiPnlConsistency` x2, `sales/desktop/subTabs.test.js` x1).
+- ESLint on the touched files: 0 errors, 0 warnings.
+- `vite build`: OK.
+- NavAI: UI only, no metric, endpoint or definition change; no NavAI update or canary redeploy.
+
+## Waiting for OK (D-audit completion)
+1. App-wide Cr / L / K unit choice (unchanged, your call).
+2. P&L product table (in-place expand rows), Inventory tables, B2C Category / Sub-category: unchanged, see the D-audit table above.
+3. Biggest fixes / Shipments at 10 rows instead of 6 (needs a taller neighbour card or a different layout).

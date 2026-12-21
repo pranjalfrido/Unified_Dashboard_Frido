@@ -3,6 +3,9 @@ import { C } from '../../utils.js'
 import { SV2_CSS } from '../../sales/desktop/ui.jsx'
 import Info, { INFO_CSS } from '../../overview/desktop/InfoTip.jsx'
 import { fmt } from '../../overview/desktop/money.js'
+import { rsWhole } from '../../shell/rupees.js'
+import ViewAllModal from '../../shell/ViewAllModal.jsx'
+import { useViewAll } from '../../shell/useViewAll.js'
 import { PNL_MATERIALITY } from '../../config/metricTargets.js'
 import { matrixPoints } from '../../responsive/marginMatrixPoints.js'
 
@@ -24,18 +27,18 @@ const CSS = `
 .pv2 .wl .imp i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--dn)}
 .pv2 .wl .lk{font:inherit;font-size:12.5px;font-weight:600;color:var(--g);background:none;border:0;cursor:pointer;padding:2px 0;white-space:nowrap}
 .pv2 .wl .lk:hover{text-decoration:underline}
-.pv2 .mf{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.pv2 .mf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
 .pv2 .mf .card{display:flex;flex-direction:column;min-height:0}
-.pv2 .mf .fx-scroll{flex:1 1 0;min-height:0;overflow:auto;scrollbar-width:thin}
-.pv2 .fx-row{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto auto;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--ln2)}
+.pv2 .mf .fx-scroll{flex:1 1 auto;min-height:0}
+.pv2 .fx-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto auto auto;align-items:center;gap:6px;padding:9px 0;border-bottom:1px solid var(--ln2)}
 .pv2 .fx-row:last-child{border-bottom:0}
 .pv2 .fx-n{color:var(--mu);font-size:12px;font-weight:700;text-align:right}
 .pv2 .fx-nm{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pv2 .fx-sub{font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pv2 .fx-tag{font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 6px;background:#fcf0dc;color:var(--am);margin-left:6px;vertical-align:middle}
 .pv2 .fx-amt{font-size:13px;font-weight:700;color:var(--dn);white-space:nowrap}
-.pv2 .fx-sim{font:inherit;font-size:12.5px;font-weight:600;border:1px solid #d6e3db;background:#fff;color:var(--g);border-radius:8px;padding:4px 9px;cursor:pointer;white-space:nowrap}
-@media (max-width:1180px){.pv2 .mf{grid-template-columns:minmax(0,1fr)}.pv2 .mf .fx-scroll{flex:none;height:360px}}
+.pv2 .fx-sim{font:inherit;font-size:12.5px;font-weight:600;border:1px solid #d6e3db;background:#fff;color:var(--g);border-radius:8px;padding:4px 8px;cursor:pointer;white-space:nowrap}
+@media (max-width:1180px){.pv2 .mf{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:1360px){.pv2 .wl th:nth-child(2),.pv2 .wl td:nth-child(2),.pv2 .wl th:nth-child(4),.pv2 .wl td:nth-child(4){display:none}}
 `
 
@@ -145,7 +148,7 @@ function MatrixSvg({ rows, bar, onSelect }) {
   const ys = pts.map(p => p.y)
   const minY = Math.min(bar - 10, Math.floor(Math.min(...ys) / 10) * 10)
   const maxY = Math.max(bar + 10, Math.ceil(Math.max(...ys) / 10) * 10)
-  const W = 600, H = 330, padL = 44, padB = 26, padT = 8, padR = 8
+  const W = 600, H = 480, padL = 44, padB = 26, padT = 8, padR = 8
   const sx = x => padL + (Math.sqrt(Math.max(0, x)) / maxX) * (W - padL - padR)
   const sy = y => padT + (1 - (y - minY) / (maxY - minY)) * (H - padT - padB)
   const ticks = []
@@ -179,9 +182,11 @@ function MatrixSvg({ rows, bar, onSelect }) {
 const pc = v => (v != null ? `${v.toFixed(1)}%` : '—')
 // Orange tag = the cost line dragging CM1 most. Rule: S&D when it is more than half the COGS % (S&D rarely
 // exceeds COGS, so any S&D at that size is the outlier), otherwise COGS.
+const FX_TOP = 6
 const dragTag = r => ((r.sndPct || 0) > (r.cogsPct || 0) * 0.5 ? 'S&D' : 'COGS')
 
 export function MatrixFixesV2({ m }) {
+  const fxAll = useViewAll()
   const mg = m?.margin
   const cm1Rule = mg?.rules?.find(r => r.id === 'cm1')
   if (!mg || !cm1Rule || mg.bars?.cm1 == null) return null
@@ -199,10 +204,10 @@ export function MatrixFixesV2({ m }) {
         </div>
         <div className="card" style={{ position: 'relative' }}>
           <div className="ct"><div><h3>Biggest fixes</h3><span className="s">all {items.length} below the {bar}% CM1 bar · biggest ₹ gap first</span></div></div>
-          <div className="fx-scroll" style={{ position: 'relative' }}>
-            <div style={{ position: 'absolute', inset: 0, overflow: 'auto' }} className="scr">
+          <div className="fx-scroll">
+            <div>
               {!items.length && <div className="empty">All clear for this period</div>}
-              {items.map((x, i) => (
+              {items.slice(0, FX_TOP).map((x, i) => (
                 <div className="fx-row" key={x.key}>
                   <span className="fx-n">{i + 1}</span>
                   <div style={{ minWidth: 0 }}>
@@ -210,12 +215,27 @@ export function MatrixFixesV2({ m }) {
                     <div className="fx-sub" title={`CM1 ${pc(x.row.cm1Pct)} · S&D ${pc(x.row.sndPct)} · COGS ${pc(x.row.cogsPct)}`}>CM1 {pc(x.row.cm1Pct)} · S&amp;D {pc(x.row.sndPct)} · COGS {pc(x.row.cogsPct)}</div>
                   </div>
                   <span className="fx-tag" style={{ margin: 0 }}>{dragTag(x.row)}</span>
-                  <span className="fx-amt" title={`₹ CM1 below the ${bar}% bar`}>{fmt(x.impact)}</span>
+                  <span className="fx-amt" title={`₹ CM1 below the ${bar}% bar`}>{rsWhole(x.impact)}</span>
                   {m.onSimulate ? <button type="button" className="fx-sim" title={`${simTitle}: ${x.row.sc}`} onClick={() => m.onSimulate(x.key)}>Simulate</button> : <span />}
                 </div>
               ))}
             </div>
+            {items.length > FX_TOP && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, fontSize: 12, color: 'var(--mu)' }}>
+                <span>Top {FX_TOP} of {items.length}</span>
+                <button type="button" onClick={fxAll.show} style={{ border: 'none', background: 'none', color: 'var(--g)', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', padding: '2px 0' }}>View all {items.length} →</button>
+              </div>
+            )}
           </div>
+          {fxAll.open && <ViewAllModal title="Biggest fixes" sub={`Products below the ${bar}% CM1 bar · biggest ₹ gap first`} noun="products" rows={items} rowKey={x => x.key} fileName="pnl_biggest_fixes" onClose={fxAll.close} columns={[
+            { key: 'n', label: '#', num: true, value: x => items.indexOf(x) + 1 },
+            { key: 'sc', label: 'Product', value: x => x.row.sc, render: x => x.row.sc },
+            { key: 'cm1', label: 'CM1 %', num: true, value: x => x.row.cm1Pct, render: x => pc(x.row.cm1Pct), text: x => pc(x.row.cm1Pct) },
+            { key: 'snd', label: 'S&D %', num: true, value: x => x.row.sndPct, render: x => pc(x.row.sndPct), text: x => pc(x.row.sndPct) },
+            { key: 'cogs', label: 'COGS %', num: true, value: x => x.row.cogsPct, render: x => pc(x.row.cogsPct), text: x => pc(x.row.cogsPct) },
+            { key: 'drag', label: 'Biggest drag', value: x => dragTag(x.row), render: x => dragTag(x.row) },
+            { key: 'gap', label: `₹ below the ${bar}% bar`, num: true, value: x => x.impact, render: x => rsWhole(x.impact), text: x => rsWhole(x.impact) },
+          ]} />}
           <p className="foot">Orange tag = the cost line dragging CM1 down most.{m.onSimulate ? ` Simulate opens ${simTitle === 'Simulate' ? 'the simulator' : `the ${simTitle}`} on that product.` : ''}</p>
         </div>
       </div>
