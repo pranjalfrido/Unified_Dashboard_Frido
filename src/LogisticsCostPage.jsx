@@ -4933,9 +4933,9 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     { key: 'sites', group: 'Volume', label: 'Sites', render: r => fmtN(r.warehouses) },
                     { key: 'mo', group: 'Rate', label: '₹ / month', title: 'Cost per month', render: r => (r.months > 0 ? fmt(r.cost / r.months) : '—') },
                     { key: 'unit', group: 'Rate', label: '₹ / unit', title: 'Cost per dispatched unit', render: r => (r.shipments > 0 ? money1(r.cost / r.shipments) : '—') },
-                    { key: 'kg', group: 'Rate', label: '₹ / kg', title: 'Cost per kg handled', render: r => (r.weight_kg > 0 ? money1(r.cost / r.weight_kg) : '—') },
+                    { key: 'kg', group: 'Rate', label: '₹ / kg', title: 'Cost per kg handled', render: r => (r.weight_kg > 0 ? fmtRate(r.cost / r.weight_kg, 2) : '—') },
                   ]}
-                  total={{ cost: fmt(overall.tplCost), sites: fmtN(overall.tplSites), mo: tm > 0 ? fmt(overall.tplCost / tm) : '—', unit: ships > 0 ? money1(costS / ships) : '—', kg: kgs > 0 ? money1(costK / kgs) : '—' }} />
+                  total={{ cost: fmt(overall.tplCost), sites: fmtN(overall.tplSites), mo: tm > 0 ? fmt(overall.tplCost / tm) : '—', unit: ships > 0 ? money1(costS / ships) : '—', kg: kgs > 0 ? fmtRate(costK / kgs, 2) : '—' }} />
               )
             })()}
             <div className={v2on ? 'xgc-old' : undefined} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(232px,1fr))', gap: 12,
@@ -4962,7 +4962,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                           never a zero, which would read as "free" rather than "unknown". */}
                       <span>{pp.shipments > 0 ? `${money1(pp.cost / pp.shipments)} / unit` : '— / unit'}</span>
                       <span style={{ textAlign: 'right' }}>
-                        {pp.weight_kg > 0 ? `${money1(pp.cost / pp.weight_kg)} / kg` : '— / kg'}
+                        {pp.weight_kg > 0 ? `${fmtRate(pp.cost / pp.weight_kg, 2)} / kg` : '— / kg'}
                       </span>
                     </div>
                   </div>
@@ -5605,7 +5605,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   exportText: (_, r) => vehicleDisplayLabel(vehicleKeyOf(r.vehicle_type) === '—' ? '' : vehicleKeyOf(r.vehicle_type)) },
                 { key: 'vehicle_number', label: 'Vehicle No.', align: v2on ? undefined : 'center' },
                 { key: 'freight_type', label: 'Type', align: v2on ? undefined : 'center' },
-                { key: 'total_cost', label: 'Total', align: v2on ? 'right' : 'center', render: (_, r) => (v2on ? colTot(b2bRowsLane, 'total_cost')(r.total_cost) : fmt(r.total_cost)) },
+                { key: 'total_cost', label: 'Total', align: v2on ? 'right' : 'center', render: (_, r) => (v2on ? fmtUnit(r.total_cost) : fmt(r.total_cost)) },  // one bill: whole rupees (a column unit of L showed small bills as ₹0.0 L)
               ]}
               rows={v2on ? b2bRowsLane : b2bRows}
               {...(v2on
@@ -5711,7 +5711,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 chart={{ rows: rowsM, series: [{ key: 'cost', label: 'Warehousing', color: COST_COLORS.b2c }], mode: 'bar', fmtVal: v => fmt(v), caption: 'Warehousing spend, per month' }}
                 kpis={[
                   { id: 'unit', label: 'Cost / unit', value: perShip != null ? money1(perShip) : '—', sub: perShip != null ? `across ${fmtN(totalShip)} units` : 'no volume matched', chart: { rows: rowsM, series: [{ key: 'perUnit', label: 'Cost per unit', color: COST_COLORS.b2c }], mode: 'line', fmtVal: v => fmtUnit(v), caption: 'Cost per unit, per month' } },
-                  { id: 'kg', label: 'Cost / kg', value: perKg != null ? money1(perKg) : '—', sub: perKg != null ? `${fmtN(Math.round(totalKg))} kg handled` : 'no weight matched' },
+                  { id: 'kg', label: 'Cost / kg', value: perKg != null ? fmtRate(perKg, 2) : '—', sub: perKg != null ? `${fmtN(Math.round(totalKg))} kg handled` : 'no weight matched' },
                   { id: 'site', label: 'Cost / site / month', value: t.warehouses > 0 && t.months > 0 ? fmt(t.cost / t.warehouses / t.months) : '—', sub: `${fmtN(t.warehouses)} sites · ${fmtN(t.months)} month${t.months === 1 ? '' : 's'}` },
                   { id: 'ops', label: 'Operations', value: fmt(t.operation_fee), sub: `${share(t.operation_fee).toFixed(1)}% of spend` },
                   { id: 'rent', label: 'Rental', value: t.rental_fee > 0 ? fmt(t.rental_fee) : '—', sub: t.rental_fee > 0 ? `${share(t.rental_fee).toFixed(1)}% · fixed, volume-blind` : 'nothing billed' },
@@ -5759,7 +5759,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             <Tile label="Cost / Unit" value={perShip != null ? money1(perShip) : '—'}
               accent={C.acc}
               sub={perShip != null ? `across ${fmtN(totalShip)} units` : 'no volume matched'} />
-            <Tile label="Cost / kg" value={perKg != null ? money1(perKg) : '—'}
+            <Tile label="Cost / kg" value={perKg != null ? fmtRate(perKg, 2) : '—'}
               sub={perKg != null ? `${fmtN(Math.round(totalKg))} kg handled` : 'no weight matched'} />
             <Tile label="Avg Unit Weight" value={avgWt != null ? `${avgWt.toFixed(2)} kg` : '—'}
               sub="dispatched weight ÷ units" />
@@ -5809,10 +5809,10 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 { key: 'sites', label: 'Sites', title: 'Warehouses billed', render: r => fmtN(r.sites) },
                 { key: 'perMonth', label: '₹ / month', title: 'Cost per billed month', render: r => (r.perMonth != null ? fmt(r.perMonth) : '—') },
                 { key: 'perUnit', label: '₹ / unit', title: 'Cost per unit handled', render: r => unit(r.perUnit, blend > 0 && r.perUnit != null && r.perUnit >= blend * COST_RULES.tplPartner.gapMult) },
-                { key: 'perKg', label: '₹ / kg', title: 'Cost per kg handled', render: r => (r.perKg != null ? money1(r.perKg) : '—') },
+                { key: 'perKg', label: '₹ / kg', title: 'Cost per kg handled', render: r => (r.perKg != null ? fmtRate(r.perKg, 2) : '—') },
               ]}
               rows={rows}
-              total={{ cost: fmt(t.cost), sites: fmtN(t.warehouses), perMonth: fmt(perMonth), perUnit: perShip != null ? money1(perShip) : '—', perKg: perKg != null ? money1(perKg) : '—' }}
+              total={{ cost: fmt(t.cost), sites: fmtN(t.warehouses), perMonth: fmt(perMonth), perUnit: perShip != null ? money1(perShip) : '—', perKg: perKg != null ? fmtRate(perKg, 2) : '—' }}
             />
           )
         })()}
@@ -5847,7 +5847,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 </span>
                 <span>{pp.shipments > 0 ? `${money1(pp.cost / pp.shipments)} / unit` : '— / unit'}</span>
                 <span style={{ textAlign: 'right' }}>
-                  {pp.weight_kg > 0 ? `${money1(pp.cost / pp.weight_kg)} / kg` : '— / kg'}
+                  {pp.weight_kg > 0 ? `${fmtRate(pp.cost / pp.weight_kg, 2)} / kg` : '— / kg'}
                 </span>
               </div>
             </div>
@@ -5970,9 +5970,9 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   ? <span title={`Under ${COST_RULES.data.minSiteUnits.toLocaleString('en-IN')} units in the period: the unit count is incomplete, so no per-unit rate is shown`} style={{ color: C.t3, fontStyle: 'italic' }}>units incomplete</span>
                   : (r.shipments > 0 ? money1(r.cost / r.shipments) : (v2on ? <span style={{ color: C.t3, fontStyle: 'italic' }}>units incomplete</span> : '—'))) },
               { key: 'per_kg', label: '₹ / kg', align: 'center',
-                render: (_, r) => (v2on && !(r.shipments >= COST_RULES.data.minSiteUnits) ? <span style={{ color: C.t3, fontStyle: 'italic' }}>units incomplete</span> : (r.weight_kg > 0 ? money1(r.cost / r.weight_kg) : '—')) },
+                render: (_, r) => (v2on && !(r.shipments >= COST_RULES.data.minSiteUnits) ? <span style={{ color: C.t3, fontStyle: 'italic' }}>units incomplete</span> : (r.weight_kg > 0 ? fmtRate(r.cost / r.weight_kg, 2) : '—')) },
             ]}
-            footer={v2on ? { key: `Total · ${fmtN(tpl.warehouses.length)} sites`, shipments: fmtN(totalShip), weight_kg: fmtN(Math.round(totalKg)) + ' kg', cost: fmt(t.cost), per_ship: perShip != null ? money1(perShip) : '—', per_kg: perKg != null ? money1(perKg) : '—' } : undefined}
+            footer={v2on ? { key: `Total · ${fmtN(tpl.warehouses.length)} sites`, shipments: fmtN(totalShip), weight_kg: fmtN(Math.round(totalKg)) + ' kg', cost: fmt(t.cost), per_ship: perShip != null ? money1(perShip) : '—', per_kg: perKg != null ? fmtRate(perKg, 2) : '—' } : undefined}
             {...(v2on
               ? { topN: 10, viewAllTitle: '3PL facilities', viewAllNoun: 'facilities', viewAllSub: 'Warehousing spend per facility, sorted by spend', viewAllFile: '3pl_facilities' }
               : { search: true, searchKeys: ['key', 'pincode', 'location', 'partner'], searchPlaceholder: 'Find a facility, pincode or partner…', maxRows: 120, maxHeight: 420 })}
