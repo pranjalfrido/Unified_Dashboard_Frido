@@ -172,6 +172,33 @@ export function getCogsForRange({ sku, units, startDate, endDate, cogsMonthlyMap
   return { totalCogs, perUnitBlended: totalCogs / units }
 }
 
+// Which tier priced a SKU's COGS over [startDate, endDate]: the same month-by-month lookup as getCogsPerUnit / getCogsForRange
+// (real month entry, then the sub-category average, then the ASP guess), but reporting the SHARE of the SKU's COGS ₹ that
+// came from each tier instead of a rate. Read-only helper for the "~" marker; it changes no figure.
+// -> { total, est, avg } ₹ for `units` units (est = priced by the ASP guess, avg = by the sub-category average)
+export function cogsTierSplit({ sku, units, startDate, endDate, cogsMonthlyMap, asp }) {
+  if (!(units > 0)) return { total: 0, est: 0, avg: 0 }
+  const months = monthsBetween(startDate, endDate)
+  const totalDays = months.reduce((s, m) => s + m.daysInRange, 0) || 1
+  let total = 0, est = 0, avg = 0
+  const list = months.length ? months : [{ month: `${String(startDate).slice(0, 7)}-01`, daysInRange: 1 }]
+  list.forEach(m => {
+    const slice = units * (m.daysInRange / totalDays)
+    const entry = cogsMonthlyMap?.[sku]?.[m.month]
+    let rate, tier = 'real'
+    if (entry && entry.cogs != null) rate = entry.cogs
+    else {
+      const subCat = Object.values(cogsMonthlyMap?.[sku] || {})[0]?.subCategory
+      const a = subCat ? cogsMonthlyMap?.__subCategoryAvg?.[subCat]?.[m.month] : null
+      if (a != null) { rate = a; tier = 'avg' } else { rate = estimateCogsPerUnit(asp); tier = 'asp' }
+    }
+    total += rate * slice
+    if (tier === 'asp') est += rate * slice
+    else if (tier === 'avg') avg += rate * slice
+  })
+  return { total, est, avg }
+}
+
 // Internal: list of {month: 'YYYY-MM-01', daysInRange} for every calendar month touched by
 // [startDate, endDate], clipped to the range itself.
 //

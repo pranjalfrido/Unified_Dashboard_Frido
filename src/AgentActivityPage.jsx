@@ -3,6 +3,9 @@ import { C } from './utils.js'
 import { useIsMobile } from './responsive/useBreakpoint.js'
 import SegmentToggle from './responsive/SegmentToggle.jsx'
 import { authFetch } from './authFetch.js'
+import AgentActivityV2 from './customer/agent/AgentActivityV2.jsx'
+import { MListLoading } from './shell/Skeleton.jsx'
+import { isPhoneShell } from './shell/seriesPalette.js'
 
 const API = import.meta.env.VITE_API_URL || ''
 
@@ -287,7 +290,8 @@ function Legend({ mobile = false }) {
 // ── Main page ─────────────────────────────────────────────────────────────────
 const CHANNELS = ['Voice', 'Chat', 'ORM', 'Email']
 
-export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadingChange }) {
+// v2 = the new desktop layout (App passes newShell): same fetch and numbers, laid out by customer/agent/AgentActivityV2.jsx. onStatus feeds its header.
+export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadingChange, v2 = false, onStatus }) {
   const [data, setData]       = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError]     = useState(null)
@@ -318,13 +322,17 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
     return () => ctl.abort()
   }, [dateRange?.start, dateRange?.end])
 
-  useEffect(() => load(), [load, refreshTick])
+  const [retryTick, setRetryTick] = useState(0) // new layout: "Try again" on the failed card
+  useEffect(() => load(), [load, refreshTick, retryTick])
+  useEffect(() => { if (onStatus) onStatus({ loading }) }, [onStatus, loading])
 
   const [search, setSearch] = useState('')
 
   const counts  = data ? { Voice: data.voice?.length || 0, Chat: data.chat?.length || 0, ORM: data.orm?.length || 0, Email: data.email?.length || 0 } : {}
   const allRows = data ? (data[activeTab.toLowerCase()] || []) : []
   const rows    = search.trim() ? allRows.filter(r => r.name.toLowerCase().includes(search.trim().toLowerCase())) : allRows
+
+  if (v2) return <AgentActivityV2 end={dateRange?.end} data={data} loading={loading} error={error} retry={() => setRetryTick(t => t + 1)} channels={CHANNELS} activeTab={activeTab} setActiveTab={setActiveTab} search={search} setSearch={setSearch} />
 
   // ── Mobile layout ──────────────────────────────────────────────────────────
   if (isMobile) {
@@ -386,10 +394,8 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
             {data && <span style={{ fontSize: 12, color: M.muted, flexShrink: 0 }}>By KRA score</span>}
           </div>
 
-          {loading && <div style={{ padding: 40, textAlign: 'center', color: M.muted, fontSize: 13 }}>Loading KRA data…</div>}
-          {error && !loading && (
-            <div style={{ padding: 16, color: M.down, fontSize: 13, lineHeight: 1.6 }}><strong>Error:</strong> {error}</div>
-          )}
+          {loading && <div style={{ padding: 12 }}><MListLoading rows={5} label="Loading KRA data" /></div>}
+          {error && !loading && <div style={{ padding: 12 }}><MListLoading rows={3} error={error} retry={() => setRetryTick(t => t + 1)} /></div>}
           {!loading && !error && data && (
             <MobileAgentList key={`${activeTab}|${search}`} rows={rows} allRows={allRows} channel={activeTab} />
           )}
@@ -473,14 +479,16 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
           {data && <span style={{ marginLeft: 'auto', fontSize: 11, color: C.t3 }}>Sorted by KRA score</span>}
         </div>
 
-        {loading && (
-          <div style={{ padding: 40, textAlign: 'center', color: C.t3, fontSize: 13 }}>Loading KRA data…</div>
-        )}
-        {error && !loading && (
+        {loading && (isPhoneShell()
+          ? <div style={{ padding: 12 }}><MListLoading rows={5} label="Loading KRA data" /></div>
+          : <div style={{ padding: 40, textAlign: 'center', color: C.t3, fontSize: 13 }}>Loading KRA data…</div>)}
+        {error && !loading && (isPhoneShell()
+          ? <div style={{ padding: 12 }}><MListLoading rows={3} error={error} retry={() => setRetryTick(t => t + 1)} /></div>
+          : (
           <div style={{ padding: 20, color: '#D62828', fontSize: 13, lineHeight: 1.6 }}>
             <strong>Error:</strong> {error}
           </div>
-        )}
+        ))}
         {!loading && !error && data && <ChannelTable rows={rows} channel={activeTab} />}
       </div>
 

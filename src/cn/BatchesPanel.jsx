@@ -1,6 +1,7 @@
 // Upload history: every CN upload, newest first. Open one to see its scopes, rows and error
 // report; managers can roll back a saved upload, and an unsaved one can be discarded.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { LoadingLine } from '../shell/Skeleton.jsx'
 import { ArrowLeft, Eye, RotateCcw, X, RefreshCw } from "lucide-react";
 import { C } from "../utils.js";
 import { listBatches, fetchBatchDetail, rollbackBatch } from "./cnData.js";
@@ -37,7 +38,7 @@ function BatchDetail({ b, cfg, onBack }) {
           batchId: b.id, headers: detail.headers, headerMap: detail.header_map, fileName: b.file_name,
           totalRows: b.total_rows, failedRows: b.failed_rows, warningRows: b.warning_rows,
         }} />
-      ) : !error && <div style={{ fontSize: 12.5, color: C.t3 }}>Loading…</div>}
+      ) : !error && <LoadingLine rows={4} label="Loading batch"><div style={{ fontSize: 12.5, color: C.t3 }}>Loading…</div></LoadingLine>}
     </div>
   );
 }

@@ -1,0 +1,10 @@
+import { chromium } from 'playwright'
+const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1366, height: 768 } })
+await ctx.route(/supabase\.co/, r => r.abort())
+await ctx.addInitScript(() => { localStorage.setItem('nav.newLayout.00000000-0000-4000-8000-0000000000a1', '1'); localStorage.setItem('nav.sidebar', JSON.stringify({ w: 240, collapsed: false })); localStorage.setItem('nav.displaySize.00000000-0000-4000-8000-0000000000a1', 'compact') })
+const p = await ctx.newPage(); const CLOCK = new Date('2026-12-12T10:00:00+05:30'); await p.clock.install({ time: CLOCK })
+await p.goto(`http://127.0.0.1:5240/${process.argv[2]}?as=admin`); await new Promise(r => setTimeout(r, 10000))
+await p.getByText('Filters', { exact: true }).first().click(); await new Promise(r => setTimeout(r, 1500))
+await p.getByText('All Categories').first().click(); await new Promise(r => setTimeout(r, 1500))
+const r = await p.evaluate(() => [...document.querySelectorAll('[data-fd-apply],button')].filter(e => /^Apply/.test(e.textContent.trim())).map(e => { const s = getComputedStyle(e); return [e.className, s.backgroundColor, s.color] }))
+console.log(JSON.stringify(r)); await p.clock.setFixedTime(new Date(CLOCK.getTime() + 60000)); await p.screenshot({ path: process.argv[3] }); await b.close()

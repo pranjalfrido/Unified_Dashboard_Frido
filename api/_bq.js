@@ -333,10 +333,8 @@ export function vcReturnsSelectFragment(alias = '') {
 }
 
 const CHANNEL_GROUPS = {
-  // 'Shopify International' is now dead here — those rows moved to Channel='International' on
-  // the schema change (2026-08), so this subChannels list never matches them anymore. Left as-is
-  // (harmless no-op) rather than removed, since MyFrido/Mobility still need it.
-  d2c:           { channels: ['Shopify'], subChannels: ['MyFrido', 'Mobility', 'Shopify International'] },
+  // D2C = Shopify India (MyFrido, Mobility). International is its own channel (Channel='International').
+  d2c:           { channels: ['Shopify'], subChannels: ['MyFrido', 'Mobility'] },
   // EBO (Retail Store) rows carry Channel='Retail', not 'Shopify' — confirmed against BQ
   // 2026-08-19 (all 35k+ Retail Store rows since 2025-08-05 use Channel='Retail'). The old
   // Channel='Shopify' definition matched zero rows, silently breaking the channelGroup=ebo filter.
@@ -677,4 +675,30 @@ export async function syncRange(pool, start, end) {
   }
   console.log(`[sync] ✅ ${start}→${end}: ${bqRows.length} rows in ${((Date.now()-t0)/1000).toFixed(1)}s`)
   return bqRows.length
+}
+
+// Shared Offline net definition (one place; src/offlineNet.js mirrors it for the front end).
+//   net = Σ Sales ex-GST − |Σ Credit Note ex-GST|, credit notes booked on the credit-note date.
+// Credit notes carry no link to the original invoice. returnRev is the CN amount incl. GST
+// (the Return % numerator convention); it is NOT deducted from net a second time.
+// rows: offlineTotals / prevOffline rows (one per SubChannel).
+export function offlineNetFromTotals(rows) {
+  const sum = (k, parse) => (rows || []).reduce((s, x) => s + (parse(x?.[k]) || 0), 0)
+  const f = v => parseFloat(v)
+  const i = v => parseInt(v)
+  const rev = sum('rev_sales', f)
+  const excRev = sum('exc_rev_sales', f)
+  const cnRev = Math.abs(sum('cn_rev', f))
+  const cnExcRev = Math.abs(sum('cn_exc_rev', f))
+  return { rev, excRev, cnRev, cnExcRev, netRev: excRev - cnExcRev, orders: sum('orders', i), units: sum('units', i), returnRev: cnRev }
+}
+
+// Previous-period Offline entry for prevChMap. prevBase leaves credit notes out, so prevByChannel would give gross
+// ex-GST as "net"; this replaces it with the shared definition from the prevOffline rows (already fetched, no extra SQL).
+export function applyOfflinePrev(m, prevOfflineRows) {
+  if (prevOfflineRows?.length) {
+    const p = offlineNetFromTotals(prevOfflineRows)
+    m['offline_sales'] = { rev: p.rev, excRev: p.excRev, netRev: p.netRev }
+  }
+  return m
 }

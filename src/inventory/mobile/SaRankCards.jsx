@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { C } from '../../utils.js'
-import { fmtInt, fmtCurrency } from '../theme.jsx'
+import { fmtInt } from '../theme.jsx'
+import { rsTotalDash as fmtCurrency } from '../../responsive/phoneMoney.js'
 import MobileRankedList from '../../responsive/MobileRankedList.jsx'
 import SegmentToggle from '../../responsive/SegmentToggle.jsx'
 import FullScreenList from '../../responsive/FullScreenList.jsx'

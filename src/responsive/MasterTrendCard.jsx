@@ -3,6 +3,7 @@ import { C } from '../utils.js'
 import DeltaBadge from './DeltaBadge.jsx'
 import InfoPopover from './InfoPopover.jsx'
 import KpiTile from './KpiTile.jsx'
+import { trendPartialIdx, trendParts } from './partialTrend.js'
 
 // Master trend card (docs/responsive/MOBILE_DESIGN_SYSTEM.md §2, mockups/sales_mobile_mockup.html #master).
 // Shared by every page that has KPIs + a trend: the page passes its metrics, this card only lays
@@ -22,10 +23,13 @@ import KpiTile from './KpiTile.jsx'
 //          [{ key, label, tileLabel, def, value, tileValue (optional node for the tile, e.g. ₹ + %), valueColor, sub, delta, deltaLoading, deltasHidden, lowerIsBetter,
 //             status, point(row) → number|null, prevPoint(row) → number|null, fmtPoint,
 //             compare: [{ label, delta }] → labelled ▲/▼ in the hero instead of "vs prev" (e.g. MoM, YoY) }]
+// fillLast: an odd last tile stretches over the rest of its row (default off)
 // layout:  'phone' | 'tablet' | 'landscape'
 // note:    optional slim info strip at the top of the card (data availability etc.)
 // granularity: fix the chart grain (e.g. 'monthly' for billing-month ledgers); the "⋯" then offers
 //          windowMenu instead: { title, options: [{ id, label }], value, onChange } (e.g. 3M / 6M / 12M / All)
+// partialKeys: optional list of 'YYYY-MM' months (monthly grain only) that are only part-invoiced: drawn hatched with a dashed
+//          outline (same look as the desktop Cost charts) and named "Part-invoiced (hatched)" in the legend. Default off.
 // summary: summary mode for snapshots (no trend): metrics[0] is the hero, metrics[1..] the tiles
 //          (tap = definition, no switching), and this node (e.g. a split bar) sits between them.
 //          No chart, no ⋯; rawRows / groupTrend are not needed.
@@ -45,7 +49,7 @@ function pointLabel(key, gran) {
 
 const CHART_H = 120
 
-export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = 'phone', note = null, summary = null, granularity = null, windowMenu = null }) {
+export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = 'phone', note = null, summary = null, granularity = null, windowMenu = null, fillLast = false, partialKeys = null }) {
   const M = C.m
   const [selKey, setSelKey] = useState(metrics[0].key)
   const [granOverride, setGranOverride] = useState('auto')
@@ -59,6 +63,10 @@ export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, e
   const rows = useMemo(() => (isSummary ? [] : groupTrend(rawRows, gran)), [isSummary, rawRows, gran, groupTrend])
   const m = isSummary ? { ...metrics[0], deltasHidden: true, compare: null } : (metrics.find(x => x.key === selKey) || metrics[0])
   const hasSeries = typeof m.point === 'function'
+  // Partial current day (IST): left out of the average guide, drawn faded, labelled "today, partial" (daily grain only).
+  const pIdx = trendPartialIdx(rows, end, gran)
+  // Part-invoiced months (billing ledgers): row indexes to hatch.
+  const hatchIdx = useMemo(() => (partialKeys && partialKeys.length && gran === 'monthly' ? rows.map((r, i) => (partialKeys.includes(String(r.date).slice(0, 7)) ? i : -1)).filter(i => i >= 0) : []), [partialKeys, rows, gran])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -106,7 +114,7 @@ export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, e
         {/* Fixed two-line sub-line: the chart and tiles never move when it changes. */}
         <div style={{ fontSize: 12.5, lineHeight: '18px', height: 36, overflow: 'hidden', color: M.muted }}>
           {scrubRow
-            ? <>{pointLabel(scrubRow.date, gran)}{scrubPrev != null && <> · prev {m.fmtPoint(scrubPrev)}</>}</>
+            ? <>{pointLabel(scrubRow.date, gran)}{scrub === pIdx && ' · today, partial'}{scrubPrev != null && <> · prev {m.fmtPoint(scrubPrev)}</>}</>
             : m.compare && !m.deltasHidden
               ? <>{m.compare.map((c, i) => <span key={c.label}>{i > 0 && ' · '}<DeltaBadge delta={c.delta} lowerIsBetter={m.lowerIsBetter} size={12.5} /> {c.label}</span>)}{m.sub && <> · {m.sub}</>}</>
               : m.deltaText != null
@@ -120,10 +128,11 @@ export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, e
   const chart = (
     <div style={{ margin: layout === 'landscape' ? '6px 0 0' : '6px -16px 0' }}>
       {hasSeries
-        ? <ScrubChart rows={rows} point={m.point} prevPoint={prevAvailable ? m.prevPoint : null} scrub={scrub} setScrub={setScrub} label={`${m.label}, ${GRAN_LABEL[gran].toLowerCase()}`} />
+        ? <ScrubChart rows={rows} partialIdx={pIdx} hatchIdx={hatchIdx} point={m.point} prevPoint={prevAvailable ? m.prevPoint : null} scrub={scrub} setScrub={setScrub} label={`${m.label}, ${GRAN_LABEL[gran].toLowerCase()}`} />
         : <div style={{ height: CHART_H, display: 'flex', alignItems: 'center', justifyContent: 'center', color: M.muted, fontSize: 13 }}>No {granularity === 'monthly' ? 'monthly' : 'daily'} breakdown</div>}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: layout === 'landscape' ? '6px 0 0' : '6px 16px 0', fontSize: 12, color: M.muted, minHeight: 24 }}>
         {hasSeries && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><i style={{ width: 9, height: 9, borderRadius: 2, background: M.green, display: 'inline-block' }} />This period</span>}
+        {hasSeries && hatchIdx.length > 0 && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><i aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 2, display: 'inline-block', border: '1px dashed #9aa39e', background: 'repeating-linear-gradient(45deg, #fff 0 2px, #b9c3c9 2px 4px)' }} />Part-invoiced</span>}
         {hasSeries && prevAvailable && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><i style={{ width: 9, height: 9, borderRadius: 2, background: M.prev, display: 'inline-block' }} />Prev period</span>}
         <span style={{ marginLeft: 'auto' }}>{GRAN_LABEL[gran]}{windowMenu ? ` · ${windowMenu.options.find(o => o.id === windowMenu.value)?.label || ''}` : granularity ? '' : granOverride === 'auto' ? ' · auto' : ''}</span>
       </div>
@@ -137,12 +146,17 @@ export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, e
   const cols = layout === 'tablet' ? (n % 3 === 0 && n % 4 !== 0 ? 3 : 4) : 2
   const tiles = (
     <div role="group" aria-label={isSummary ? 'Metrics' : 'Choose metric'} className="master-tiles" style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))`, gap: 8, marginTop: layout === 'landscape' ? 0 : 10 }}>
-      {tileMetrics.map(x => (
-        <KpiTile key={x.key} label={x.tileLabel || x.label} value={x.tileValue ?? x.value} valueColor={x.valueColor} delta={x.delta} deltaLoading={x.deltaLoading} deltaPts={x.deltaPts} deltaNeutral={x.deltaNeutral} deltaHidden={isSummary || x.deltasHidden}
-          deltaText={isSummary ? undefined : x.deltaText} deltaColor={x.deltaColor}
-          lowerIsBetter={x.lowerIsBetter} status={x.status} onGradient selected={!isSummary && x.key === m.key} def={x.def}
-          onSelect={isSummary ? undefined : () => { setSelKey(x.key); setScrub(null) }} />
-      ))}
+      {tileMetrics.map((x, ti) => {
+        const tile = (
+          <KpiTile key={x.key} label={x.tileLabel || x.label} value={x.tileValue ?? x.value} valueColor={x.valueColor} delta={x.delta} deltaLoading={x.deltaLoading} deltaPts={x.deltaPts} deltaNeutral={x.deltaNeutral} deltaHidden={isSummary || x.deltasHidden}
+            deltaText={isSummary ? undefined : x.deltaText} deltaColor={x.deltaColor}
+            lowerIsBetter={x.lowerIsBetter} status={x.status} onGradient selected={!isSummary && x.key === m.key} def={x.def}
+            onSelect={isSummary ? undefined : () => { setSelKey(x.key); setScrub(null) }} />
+        )
+        return fillLast && ti === n - 1 && layout !== 'landscape' && n % cols !== 0
+          ? <div key={x.key} style={{ gridColumn: `span ${cols - (n % cols) + 1}`, display: 'grid', minWidth: 0 }}>{tile}</div>
+          : tile
+      })}
     </div>
   )
   if (isSummary) {
@@ -168,7 +182,7 @@ export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, e
 
 // SVG line chart with no axes. Pointer down/move maps the finger's x to the nearest point;
 // touch-action pan-y keeps vertical page scrolling working while horizontal drags scrub.
-function ScrubChart({ rows, point, prevPoint, scrub, setScrub, label }) {
+function ScrubChart({ rows, point, prevPoint, scrub, setScrub, label, partialIdx = -1, hatchIdx = [] }) {
   const M = C.m
   const H = CHART_H, PAD_T = 8, PAD_B = 8
   const boxRef = useRef(null)
@@ -198,11 +212,13 @@ function ScrubChart({ rows, point, prevPoint, scrub, setScrub, label }) {
     })
     return d
   }
-  const curPath = path(cur)
-  const firstIdx = cur.findIndex(v => v != null), lastIdx = cur.length - 1 - [...cur].reverse().findIndex(v => v != null)
+  const { solid, avg } = trendParts(cur, partialIdx)
+  const curPath = path(solid)
+  const firstIdx = solid.findIndex(v => v != null), lastIdx = solid.length - 1 - [...solid].reverse().findIndex(v => v != null)
   const areaPath = curPath && firstIdx >= 0 ? `${curPath}L${x(lastIdx).toFixed(1)},${H}L${x(firstIdx).toFixed(1)},${H}Z` : ''
-  const nonNull = cur.filter(v => v != null && isFinite(v))
-  const avg = nonNull.length ? nonNull.reduce((s, v) => s + v, 0) / nonNull.length : null
+  // today (partial): a faded dashed segment from the last complete day, and a hollow dot
+  const pv = partialIdx >= 0 ? cur[partialIdx] : null, lv = partialIdx > 0 ? cur[partialIdx - 1] : null
+  const partialSeg = pv != null && lv != null && isFinite(pv) && isFinite(lv) ? `M${x(partialIdx - 1).toFixed(1)},${y(lv).toFixed(1)}L${x(partialIdx).toFixed(1)},${y(pv).toFixed(1)}` : ''
 
   const idxAt = clientX => {
     const r = boxRef.current.getBoundingClientRect()
@@ -226,11 +242,24 @@ function ScrubChart({ rows, point, prevPoint, scrub, setScrub, label }) {
               <stop offset="0" stopColor={M.green} stopOpacity={0.18} />
               <stop offset="1" stopColor={M.green} stopOpacity={0} />
             </linearGradient>
+            {hatchIdx.length > 0 && (
+              <pattern id="mtcHatch" patternUnits="userSpaceOnUse" width={7} height={7} patternTransform="rotate(45)">
+                <rect width={7} height={7} fill="#fff" fillOpacity={0.55} />
+                <line x1={0} y1={0} x2={0} y2={7} stroke="#6b7c86" strokeOpacity={0.6} strokeWidth={2} />
+              </pattern>
+            )}
           </defs>
+          {hatchIdx.map(i => {
+            const half = Math.min(n > 1 ? w / (n - 1) / 2 : 22, 26)
+            const x0 = Math.max(0, x(i) - half), x1 = Math.min(w, x(i) + half)
+            return <rect key={`h${i}`} x={x0} y={0} width={Math.max(0, x1 - x0)} height={H} fill="url(#mtcHatch)" stroke="#9aa39e" strokeDasharray="3 3" pointerEvents="none"><title>Part-invoiced month</title></rect>
+          })}
           {avg != null && <line x1={0} x2={w} y1={y(avg)} y2={y(avg)} stroke={M.line} strokeWidth={1} />}
           {areaPath && <path d={areaPath} fill="url(#mtcGrad)" />}
           {prevPoint && <path d={path(prev)} fill="none" stroke={M.prev} strokeWidth={1.5} strokeDasharray="4 4" />}
           <path d={curPath} fill="none" stroke={M.green} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round" />
+          {partialSeg && <path d={partialSeg} fill="none" stroke={M.green} strokeOpacity={0.45} strokeWidth={2.4} strokeDasharray="3 3" strokeLinecap="round" />}
+          {pv != null && isFinite(pv) && <circle cx={x(partialIdx)} cy={y(pv)} r={3.5} fill="#fff" stroke={M.green} strokeOpacity={0.6} strokeWidth={1.8} />}
           {scrub != null && (
             <g>
               <line x1={x(scrub)} x2={x(scrub)} y1={0} y2={H} stroke={M.ink} strokeOpacity={0.3} strokeWidth={1} />

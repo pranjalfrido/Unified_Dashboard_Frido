@@ -9,14 +9,7 @@ import { renderMarkdown } from './markdown.js';
 import { answerBlocks } from './answerTables.js';
 import ExcelButton from './ExcelButton.jsx';
 import AnswerFiles from './AnswerFiles.jsx';
-
-function ThinkingDots() {
-  return (
-    <div className="af-thinking">
-      <span /><span /><span />
-    </div>
-  );
-}
+import ThinkingSteps from './ThinkingSteps.jsx';
 
 function AssistantTable({ table }) {
   if (!table) return null;
@@ -71,7 +64,7 @@ function AssistantMessage({ msg, question, isAdmin }) {
       </div>
       <div className="af-assistant-body">
         {msg.thinking ? (
-          <ThinkingDots />
+          <ThinkingSteps steps={msg.steps} startedAt={msg.startedAt} />
         ) : (
           <>
             {msg.text && (

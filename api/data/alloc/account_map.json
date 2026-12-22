@@ -1,0 +1,215 @@
+{
+ "_note": "The one place for courier account names (round 2, 16 Dec 2026). Key = ClickPost account_code. display = our name on the page and in the analysis CSVs; courier = the courier label ClickPost shows before the account name (\"Courier - account\"); contract = the courier key in courier_contracts.json the account bills under (used for the contract Active flag). Read by scripts/alloc/cfg.py and p4_common.py; the page gets it through meta.json.",
+ "accounts": {
+  "test": {
+   "display": "Shadowfax (forward)",
+   "courier": "Shadowfax",
+   "contract": "Shadowfax"
+  },
+  "Shadofax_NDD_Large": {
+   "display": "Shadowfax Large",
+   "courier": "Shadowfax",
+   "contract": "Shadowfax"
+  },
+  "Shadofax Reverse Prime Small": {
+   "display": "Shadowfax Reverse (small)",
+   "courier": "Shadowfax Reverse",
+   "contract": "Shadowfax"
+  },
+  "Shadofax Reverse Prime large": {
+   "display": "Shadowfax Reverse (large)",
+   "courier": "Shadowfax Reverse",
+   "contract": "Shadowfax"
+  },
+  "Bluedart_b2c": {
+   "display": "Bluedart B2C",
+   "courier": "Bluedart",
+   "contract": "Bluedart"
+  },
+  "Bludart_Air": {
+   "display": "Bluedart Air",
+   "courier": "Bluedart",
+   "contract": "Bluedart"
+  },
+  "Bludart__Air_Etail_COD": {
+   "display": "Bluedart Air (COD)",
+   "courier": "Bluedart",
+   "contract": "Bluedart"
+  },
+  "Bluedart_RVP": {
+   "display": "Bluedart Reverse",
+   "courier": "Bluedart Reverse",
+   "contract": "Bluedart"
+  },
+  "Bluedart": {
+   "display": "Bluedart (old)",
+   "courier": "Bluedart",
+   "contract": "Bluedart"
+  },
+  "Delhivery NDD": {
+   "display": "Delhivery NDD (express)",
+   "courier": "Delhivery",
+   "contract": "Delhivery"
+  },
+  "DELHIVERY SURFACE TIER 2": {
+   "display": "Delhivery Surface T2",
+   "courier": "Delhivery",
+   "contract": "Delhivery"
+  },
+  "Delhivery": {
+   "display": "Delhivery (heavy, misc)",
+   "courier": "Delhivery",
+   "contract": "Delhivery"
+  },
+  "Delhivery_heavy": {
+   "display": "Delhivery Heavy",
+   "courier": "Delhivery",
+   "contract": "Delhivery"
+  },
+  "Delhivery_HLD": {
+   "display": "Delhivery Hyperlocal",
+   "courier": "Delhivery HLD",
+   "contract": "Delhivery"
+  },
+  "DELHIVERY EXPRESS TIER 2": {
+   "display": "Delhivery Express T2",
+   "courier": "Delhivery",
+   "contract": "Delhivery"
+  },
+  "Delhivery-Reverse": {
+   "display": "Delhivery Reverse",
+   "courier": "Delhivery Reverse",
+   "contract": "Delhivery"
+  },
+  "Delhivery Large- Reverse": {
+   "display": "Delhivery Reverse (large)",
+   "courier": "Delhivery Reverse",
+   "contract": "Delhivery"
+  },
+  "Delhivery Large mOBILITY - Reverse": {
+   "display": "Delhivery Reverse (large mobility)",
+   "courier": "Delhivery Reverse",
+   "contract": "Delhivery"
+  },
+  "Delhivery_RVP_Mobility": {
+   "display": "Delhivery Reverse (mobility)",
+   "courier": "Delhivery Reverse",
+   "contract": "Delhivery"
+  },
+  "Elasticrun_sdd&ndd": {
+   "display": "ElasticRun SDD/NDD",
+   "courier": "ElasticRun",
+   "contract": "ElasticRun"
+  },
+  "Elasticrun": {
+   "display": "ElasticRun (15 Jun bulk)",
+   "courier": "ElasticRun",
+   "contract": "ElasticRun"
+  },
+  "GoSwift Forward": {
+   "display": "Swift (forward)",
+   "courier": "Swift",
+   "contract": "Swift"
+  },
+  "Swift_NDD": {
+   "display": "Swift NDD (express)",
+   "courier": "Swift",
+   "contract": "Swift"
+  },
+  "Swift Mobility": {
+   "display": "Swift Mobility",
+   "courier": "Swift",
+   "contract": "Swift"
+  },
+  "GoSwift-Reverse": {
+   "display": "Swift Reverse",
+   "courier": "Swift Reverse",
+   "contract": "Swift"
+  },
+  "swift_revers": {
+   "display": "Swift Reverse (old)",
+   "courier": "Swift Reverse",
+   "contract": "Swift"
+  },
+  "SKYE Air": {
+   "display": "Skye Air",
+   "courier": "Skye Air",
+   "contract": "SkyAir"
+  },
+  "Urbanbolt": {
+   "display": "Urbane Bolt",
+   "courier": "Urbane Bolt",
+   "contract": "Urbanbolt"
+  },
+  "Zippee": {
+   "display": "Zippee",
+   "courier": "Zippee HLD"
+  },
+  "Ekart - b2c": {
+   "display": "Ekart B2C",
+   "courier": "Ekart Logistics",
+   "contract": "Ekart"
+  },
+  "Ekart_SPS": {
+   "display": "Ekart Large",
+   "courier": "Ekart Logistics Large SPS",
+   "contract": "Ekart"
+  },
+  "Ekart larg SPS": {
+   "display": "Ekart Large (MPS)",
+   "courier": "Ekart Logistics Large MPS",
+   "contract": "Ekart"
+  },
+  "Ekart_larg_RVP": {
+   "display": "Ekart Reverse (large)",
+   "courier": "Ekart Large Reverse",
+   "contract": "Ekart"
+  },
+  "Shiprocket-Shopify": {
+   "display": "Shiprocket",
+   "courier": "Shiprocket",
+   "contract": "Shiprocket"
+  },
+  "shiproket_RVP": {
+   "display": "Shiprocket Reverse",
+   "courier": "Shiprocket Reverse",
+   "contract": "Shiprocket"
+  },
+  "Wareiq": {
+   "display": "WareIQ",
+   "courier": "WareIQ"
+  },
+  "Self Reverse": {
+   "display": "Self-ship return",
+   "courier": "Self Reverse"
+  },
+  "Safexpress Sudhavadi": {
+   "courier": "Safexpress B2B MPS",
+   "contract": "Safexpress"
+  },
+  "Safeexpress_heavy": {
+   "courier": "Safexpress B2B MPS",
+   "contract": "Safexpress"
+  },
+  "Safeexpress_mobility": {
+   "courier": "Safexpress B2B MPS",
+   "contract": "Safexpress"
+  },
+  "Safeexpress_talawade": {
+   "courier": "Safexpress B2B MPS",
+   "contract": "Safexpress"
+  },
+  "Bluedart_b2b_MPS": {
+   "courier": "Bluedart B2B MPS",
+   "contract": "Bluedart"
+  },
+  "mobility bd": {
+   "courier": "Bluedart B2B MPS",
+   "contract": "Bluedart"
+  },
+  "Bluedart Heavy RVP": {
+   "courier": "Bluedart MPS Reverse [B2B]",
+   "contract": "Bluedart"
+  }
+ }
+}

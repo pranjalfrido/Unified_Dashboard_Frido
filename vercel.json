@@ -102,6 +102,15 @@
       ]
     },
     {
+      "source": "/sales-data(.*).json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/pnl-data.json",
       "headers": [
         {

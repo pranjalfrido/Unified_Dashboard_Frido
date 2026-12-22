@@ -10,6 +10,7 @@ import BottomSheet from '../../responsive/BottomSheet.jsx'
 import Sparkline from '../../responsive/Sparkline.jsx'
 import { TrendLine, ProductLines } from './Charts.jsx'
 import DateField from './DateField.jsx'
+import { CardState } from '../../shell/Skeleton.jsx'
 import { useHistory, useHistoryFetch, downloadTrend, downloadProduct, downloadDay, productParams, dateParams, defaultProduct } from './api.js'
 import {
   num, big, signed, fmtDay, fmtTime, trendCards, movers, productHistory, subSkus, searchAll, resolveDate, compareRows,
@@ -124,8 +125,8 @@ function ProductTab({ h, sel, setSel }) {
       </div>}
       <div style={{ fontSize: 12, color: M.muted, marginTop: 6 }}>{fmtDay(r.from)} – {fmtDay(r.to)} (the Trend range){res.loading ? ' · loading…' : ''}</div>
       {!sel ? <Msg>Search a SKU or sub-category, or tap a row in Biggest movers.</Msg>
-        : res.error ? <Msg>History unavailable for {name}. Try again in a minute.</Msg>
-        : !hist ? <Msg>Loading {name}…</Msg>
+        : res.error ? <CardState m error={res.error} retry={res.retry} shape="list" rows={3} />
+        : !hist ? <CardState m loading shape="list" rows={4} label={`Loading ${name}`} />
         : hist.empty ? <Msg>No history for {name} in this range{h.filtered ? ' with these filters' : ''}.</Msg> : <>
         <div style={{ margin: '12px 0 6px' }}>
           <div style={{ fontSize: 15.5, fontWeight: 700, overflowWrap: 'anywhere' }}>{hist.title}</div>
@@ -195,7 +196,7 @@ function DateTab({ h, date, setDate, cmp, setCmp }) {
           {b?.fellBack && <div><b>{fmtDay(b.asked)}</b> has no data. Comparing with <b>{fmtDay(b.shown)}</b>.</div>}
         </div>
       )}
-      {res.error ? <Msg>History unavailable for this date. Try again in a minute.</Msg> : !ready ? <Msg>Loading {fmtDay(a.shown)}…</Msg> : <>
+      {res.error ? <CardState m error={res.error} retry={res.retry} shape="list" rows={4} /> : !ready ? <CardState m loading shape="list" rows={5} label={`Loading ${fmtDay(a.shown)}`} /> : <>
         <div style={{ fontSize: 12, color: M.muted, margin: '8px 0' }}>{num(rows.length)} SKUs · {big(total)} units · <span style={{ color: M.down }}>{num(oos)} out of stock</span>{b ? ` · change to ${fmtDay(b.shown)}` : ''}</div>
         <input type="search" aria-label="Search SKUs" placeholder="Search SKU or sub-category…" value={q} onChange={e => setQ(e.target.value)} style={search} />
         <div style={{ marginTop: 6 }} />
@@ -221,7 +222,7 @@ export default function HistoryMobile({ filters, search: q, skus }) {
   const [date, setDate] = useState(null)
   const [cmp, setCmp] = useState('')
   const sub = `${scopeLabel(filters)} · Health filters apply; stock status doesn't`
-  if (!h.model) return <Card title="Inventory history · data from 20 Oct" sub={sub}><Msg>{h.error ? 'History unavailable. Inventory Health above is not affected; try again in a few minutes.' : 'Loading history…'}</Msg></Card>
+  if (!h.model) return <Card title="Inventory history · data from 20 Oct" sub={sub}>{h.error ? <CardState m error={h.error} retry={h.retry} shape="list" rows={3} /> : <CardState m loading shape="list" rows={4} label="Loading history" />}</Card>
   return (
     <Card title="Inventory history · data from 20 Oct" sub={sub}>
       <div style={{ marginBottom: 12 }}><SegmentToggle full tall label="History view" options={TABS} value={tab} onChange={v => { if (v === 'product' && !sel) setSel(defaultProduct(h)); setTab(v) }} /></div>

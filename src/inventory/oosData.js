@@ -24,13 +24,16 @@ function loadOos() {
 
 export function useOosData(enabled = true) {
   const [state, setState] = useState({ data: null, error: null })
+  const [tick, setTick] = useState(0)
   useEffect(() => {
     if (!enabled) return
     let alive = true
     loadOos().then(d => alive && setState({ data: d, error: null }), e => alive && setState({ data: null, error: e.message }))
     return () => { alive = false }
-  }, [enabled])
-  return state
+  }, [enabled, tick])
+  // Phone "Try again": the failed promise is already forgotten (loadOos clears it), so asking again makes one new request.
+  const retry = () => { setState({ data: null, error: null }); setTick(t => t + 1) }
+  return { ...state, retry }
 }
 
 // SKUs with no stock in any live warehouse for all 180 days are left out: they kept selling, so

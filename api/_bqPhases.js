@@ -30,7 +30,7 @@ const TABLE = {
     queries: [
       'adsByAdType', 'adsByCategory', 'adsBySku', 'adsCampaigns', 'adsDaily', 'adsTotals',
       'allSubChannels', 'amzSCComponentRateMature', 'amzSCDaily', 'amzSCDailyNetBySKU', 'amzSCFulfillment', 'amzSCNetCalc',
-      'amzSCStatus', 'amzSCSubCatChannel', 'amzSCTotals', 'amzVCASINs', 'amzVCAccounts', 'amzVCComponentRateMature',
+      'amzSCStatus', 'amzSCSubCatChannel', 'amzSCTotals', 'amzVCASINs', 'amzVCAccounts', 'amzVCAccountsPrev', 'amzVCComponentRateMature',
       'amzVCDaily', 'amzVCDailySKUComponents', 'aspAovTotals', 'blCategories', 'blDaily', 'blTotals',
       'byChannel', 'byDailyReturnTrend', 'byDate', 'byFinancialStatus', 'byFulfilmentStatus', 'byOrderStatus',
       'byPaymentMode', 'byRefundTrend', 'bySubChannel', 'byVoucher', 'byVoucherRaw', 'crComponentRateMature',

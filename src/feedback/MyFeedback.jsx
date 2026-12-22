@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { LoadingLine } from '../shell/Skeleton.jsx'
 import { fb, TYPE_LABEL, STATUS_LABEL, when } from './feedbackApi.js'
 import { useFeedback } from './feedbackCtx.js'
 import TypeIcon from './TypeIcon.jsx'
@@ -19,7 +20,7 @@ export default function MyFeedback({ compact = false }) {
     <section className={`fbm${compact ? ' compact' : ''}`} data-testid="my-feedback" aria-label="My feedback">
       <div className="fbm-head"><h3>My feedback</h3><button type="button" className="fb-ghost" onClick={() => open()}>Send feedback</button></div>
       {error && <div className="fb-err">{error}</div>}
-      {items === null && !error && <div className="fbx-muted">Loading…</div>}
+      {items === null && !error && <LoadingLine rows={3} label="Loading your feedback"><div className="fbx-muted">Loading…</div></LoadingLine>}
       {items && !items.length && <div className="fbx-muted">You haven't sent any feedback yet.</div>}
       {items && items.map(i => (
         <article key={i.id} className="fbm-item">

@@ -1,7 +1,8 @@
 // Documents → Logistics Credit Notes. Each upload type has an Upload view and a Saved data
 // view; Upload history lists every batch; Masters holds the names uploads are matched to.
 // Upload types come from cn_upload_types (scripts/sql/cn/003–006).
-import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { LoadingLine } from '../shell/Skeleton.jsx'
 import { ArrowLeft } from "lucide-react";
 import { C } from "../utils.js";
 import { supabase } from "../supabase.js";
@@ -104,7 +105,7 @@ export default function CnModulePage({ onBack }) {
       {view === "masters" ? (
         <MastersPanel manage={manage} />
       ) : !types ? (
-        !typesError && <div style={{ fontSize: 13, color: C.t3 }}>Loading…</div>
+        !typesError && <LoadingLine rows={4} label="Loading uploads"><div style={{ fontSize: 13, color: C.t3 }}>Loading…</div></LoadingLine>
       ) : view === "batches" ? (
         <BatchesPanel types={types} manage={manage} />
       ) : cfg ? (

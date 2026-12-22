@@ -15,7 +15,7 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
-  const { messages, callerToken } = req.body || {}
+  const { messages, callerToken, stream } = req.body || {}
 
   if (!callerToken) return res.status(401).json({ error: 'Not logged in.' })
   if (!Array.isArray(messages) || messages.length === 0) return res.status(400).json({ error: 'messages array required' })
@@ -74,8 +74,34 @@ export default async function handler(req, res) {
         'Content-Type': 'application/json',
         'x-api-key': connectorKey,
       },
-      body: JSON.stringify({ messages: checked.messages, access }),
+      body: JSON.stringify({ messages: checked.messages, access, ...(stream === true ? { stream: true } : {}) }),
     })
+
+    // Streaming status lines (NavAI Phase 2): an NDJSON reply from the connector is passed through line by line, after one
+    // "Checking your access" line (auth and permissions are already done above, with their real HTTP statuses). An old
+    // connector, or one with NAVAI_STREAM off, answers with JSON and is handled exactly as before.
+    if (stream === true && /application\/x-ndjson/.test(upstream.headers.get('content-type') || '') && upstream.body) {
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('X-Accel-Buffering', 'no')
+      res.write(`${JSON.stringify({ type: 'status', id: 'access', text: 'Checking your access', state: 'done', ms: 0 })}\n`)
+      const reader = upstream.body.getReader()
+      // the browser left (tab closed, new question): stop reading the connector's reply
+      // (res, not req: req 'close' fires as soon as the request body has been read)
+      res.on?.('close', () => { if (!res.writableEnded) reader.cancel().catch(() => {}) })
+      try {
+        for (;;) {
+          const { done, value } = await reader.read()
+          if (done) break
+          res.write(value)
+        }
+      } catch {
+        // headers are already sent, so a dropped connector becomes an error line the page shows as a sentence
+        if (!res.writableEnded) res.write(`\n${JSON.stringify({ type: 'error', status: 502, error: 'Could not reach data connector. Please try again.' })}\n`)
+      }
+      return res.end()
+    }
 
     const data = await upstream.json().catch(() => ({}))
 

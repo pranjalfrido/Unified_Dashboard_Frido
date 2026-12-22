@@ -1,3 +1,4 @@
+import { MListLoading } from '../shell/Skeleton.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { C } from '../utils.js'
 import BottomSheet from './BottomSheet.jsx'
@@ -20,7 +21,7 @@ export function LiveList({ isAdmin, mobile = false }) {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t) }, [])
   if (!isAdmin) return null
   const ink = mobile ? M.ink : C.t1, muted = mobile ? M.muted : C.t3, line = mobile ? M.line : C.border
-  if (!p.loaded) return <div style={{ padding: '12px 4px', fontSize: 13, color: muted }}>Loading…</div>
+  if (!p.loaded) return mobile ? <MListLoading rows={3} label="Loading who's online" /> : <div style={{ padding: '12px 4px', fontSize: 13, color: muted }}>Loading…</div>
   if (p.error) return <div style={{ padding: '12px 4px', fontSize: 13, color: muted }}>Couldn't load who's online. It will retry in a moment.</div>
   const others = p.live.filter(u => u.userId !== p.me)
   return (

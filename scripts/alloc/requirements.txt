@@ -1,0 +1,3 @@
+# Courier allocation data job (scripts/alloc/run_alloc.py). Only these two; versions as used for the 16 Dec parity run.
+pandas==2.3.3
+numpy==2.3.5

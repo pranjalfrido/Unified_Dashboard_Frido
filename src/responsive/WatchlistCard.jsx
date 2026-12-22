@@ -1,8 +1,13 @@
 import { useState, useRef, useEffect } from 'react'
 import { C } from '../utils.js'
-import { fmtSigned } from '../pnl/pnlUtils.js'
+import { fmtSigned as fmtSignedDesk } from '../pnl/pnlUtils.js'
+import { rsTotal } from './phoneMoney.js'
+import { isPhoneShell } from '../shell/seriesPalette.js'
+// Phone / tablet: Cr / L / K with one decimal (docs/responsive/NUMBER_FORMAT_PHONE.md); the shared formatter keeps desktop text as it is.
+const fmtSigned = v => (isPhoneShell() ? rsTotal(v) : fmtSignedDesk(v))
 import { PNL_MATERIALITY } from '../config/metricTargets.js'
 import InfoPopover from './InfoPopover.jsx'
+import { SkeletonLine } from '../shell/Skeleton.jsx'
 
 // P&L margin watchlist (PNL_MASTER_PLAN.md Part B §3.1 laptop / §4 mobile), one card for every tab
 // whose rules exist (useMarginRules.js). Laptop: a grid of rule tiles (4 per row); click a tile →
@@ -130,7 +135,7 @@ function WatchlistMobile({ title = 'Margin watchlist', rules, header, needs, nee
         </button>
       ))}
       {pendingPrev.map(name => (
-        <div key={name} aria-busy="true" style={{ minHeight: 52, padding: '6px 0', borderTop: `1px solid ${M.line}`, fontSize: 13.5, fontWeight: 600, color: M.muted }}>{name}<div style={{ fontSize: 12, fontWeight: 400 }}>Loading the previous period…</div></div>
+        <div key={name} aria-busy="true" style={{ minHeight: 52, padding: '6px 0', borderTop: `1px solid ${M.line}`, fontSize: 13.5, fontWeight: 600, color: M.muted }}>{name}<SkeletonLine w="55%" h={10} style={{ marginTop: 8 }} /></div>
       ))}
       {rules.length > 5 && (
         <button type="button" onClick={() => setAll(a => !a)}

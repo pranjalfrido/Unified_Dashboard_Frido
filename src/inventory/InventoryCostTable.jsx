@@ -1,3 +1,5 @@
+import CapView from '../shell/CapView.jsx'
+import { rsTotalCol } from '../shell/rupees.js'
 import { useState, useMemo, useEffect } from 'react'
 import { IC, fmtDays, GlassCard, StatusChip, ExportButton, exportCsv, SearchableMultiSelect } from './theme.jsx'
 import { authFetch } from '../authFetch.js'
@@ -5,6 +7,9 @@ import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import InventoryCostMobile from './mobile/InventoryCostMobile.jsx'
 import { COST_EXPORT_COLS } from './costExport.js'
 import { cogsRateLabel } from './costGroup.js'
+import { Card, QuickPills, ExportMenu } from './desktop/shared/ivKit.jsx'
+import { CardState } from '../shell/Skeleton.jsx'
+import { statusColor } from './desktop/shared/ivFormat.js'
 
 const API = import.meta.env.VITE_API_URL || ''
 
@@ -99,7 +104,7 @@ const STATUS_ORDER = ['Excess', 'Sufficient', 'Low', 'Critical', 'Out of Stock',
 
 // slowSkus / deadSkus: Sets of SKU codes from the page's own Slow Moving / Dead Stock sub-category
 // lists, so this filter agrees with those two cards.
-export default function InventoryCostTable({ skus, maxHeight = 520, isAdmin = false, slowSkus, deadSkus, phoneLayout = false }) {
+export default function InventoryCostTable({ skus, maxHeight = 520, isAdmin = false, slowSkus, deadSkus, phoneLayout = false, v2 = false }) {
   const bp = useBreakpoint()
   const [search, setSearch] = useState('')
   const [view, setView] = useState([])   // selected categories; empty = all SKUs
@@ -108,7 +113,10 @@ export default function InventoryCostTable({ skus, maxHeight = 520, isAdmin = fa
   const [sort, setSort] = useState({ key: 'totalCost', dir: 'desc' })
   const [shown, setShown] = useState(SHOW_STEP)
 
-  useEffect(() => { let on = true; loadLatestCogs().then(c => on && setCogs(c)).catch(e => on && setErr(e.message)); return () => { on = false } }, [])
+  const [tick, setTick] = useState(0)
+  useEffect(() => { let on = true; loadLatestCogs().then(c => on && setCogs(c)).catch(e => on && setErr(e.message)); return () => { on = false } }, [tick])
+  // Phone / tablet "Try again" (only that card): forget the failed request and ask once more.
+  const retryCogs = () => { cogsPromise = null; setErr(null); setCogs(null); setTick(t => t + 1) }
 
   const viewOptions = useMemo(() => {
     const present = new Set((skus || []).map(s => s.stockStatus))
@@ -182,7 +190,61 @@ export default function InventoryCostTable({ skus, maxHeight = 520, isAdmin = fa
 
   // Phone (<= 767 px, or a phone turned sideways) on the mobile Inventory Health page: card layout. Same rows and totals as below.
   if (phoneLayout && (bp.width <= 767 || bp.isPhoneLandscape)) {
-    return <InventoryCostMobile cogs={cogs} err={err} skus={skus} allRows={allRows} viewOptions={viewOptions} slowSkus={slowSkus} deadSkus={deadSkus} isAdmin={isAdmin} />
+    return <InventoryCostMobile onRetry={retryCogs} cogs={cogs} err={err} skus={skus} allRows={allRows} viewOptions={viewOptions} slowSkus={slowSkus} deadSkus={deadSkus} isAdmin={isAdmin} />
+  }
+
+  // New desktop layout: same rows, columns, totals and gating (the caller only renders this for inventory:cost); v6 card look.
+  if (v2) {
+    const catSel = view.length === 1 ? view[0] : '__all'
+    const chips = [['__all', 'All'], ...(slowSkus ? [['Slow Moving', 'Slow moving']] : []), ...(deadSkus ? [['Dead Stock', 'Dead stock']] : [])]
+    return (
+      <Card title="Inventory cost detail" sub={note}
+        ctl={<>
+          <input className="iv-input" placeholder="Search SKU…" aria-label="Search inventory cost" value={search} onChange={e => { setSearch(e.target.value); setShown(SHOW_STEP) }} />
+          {isAdmin && cogs && <button type="button" className="iv-btn" onClick={exportUnmapped} disabled={!unmapped.length} title="SKUs in this table with no COGS of their own (admin only)">Unmapped COGS ({unmapped.length.toLocaleString('en-IN')})</button>}
+          <ExportMenu title="Export CSV" items={[{ label: 'Inventory cost detail', onClick: () => exportCsv('inventory_cost_detail.csv', COST_EXPORT_COLS, sorted), disabled: !cogs }]} />
+        </>}>
+        <div style={{ margin: '0 0 12px' }}><QuickPills label="Cost detail view" value={catSel} options={chips} onChange={v => { setView(v === '__all' ? [] : [v]); setShown(SHOW_STEP) }} /></div>
+        {err && <div className="iv-note" style={{ padding: 16, color: '#b5483b' }}>Could not load COGS ({err}). Cost values need the COGS table.</div>}
+        {!err && !cogs && <div className="iv-note" style={{ padding: 16 }}>Loading COGS…</div>}
+        {cogs && (<>
+          {(() => {
+            const fInv = rsTotalCol([...sorted.map(r => r.totalCost), totals.totalCost]) // Inv value: Cr / L / K, one unit for the column
+            const tbl = limited => (
+              <div>
+              <table className="iv-tbl iv-dtl">
+                <colgroup>{[9, 15, 14, 8, 8, 7, 11, 6, 11, 11].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
+                <thead><tr>{COLS.map(c => <th key={c.key} className={c.align === 'right' ? 'r' : ''} title={c.label} onClick={() => onSort(c.key)} style={{ cursor: 'pointer' }}>{c.label}{sort.key === c.key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>)}</tr></thead>
+                <tbody>
+                  {(limited ? sorted.slice(0, 10) : sorted).map(r => (
+                    <tr key={r.skuKey || r.sku} className="row">
+                      <td>{r.category}</td><td>{r.subCategory}</td><td><b>{r.sku}</b></td>
+                      <td className="r">{r.cogs != null ? inr(r.cogs) : '—'}</td>
+                      <td className="r">{Math.round(r.totalInvt || 0).toLocaleString('en-IN')}</td>
+                      <td className="r">{Math.round(r.avgSale || 0).toLocaleString('en-IN')}</td>
+                      <td className="r"><b>{r.totalCost != null ? fInv(r.totalCost) : '—'}</b></td>
+                      <td className="r"><b>{fmtDays(r.doi)}d</b></td>
+                      <td className="r"><span className="iv-st"><i className="iv-dot" style={{ background: statusColor(r.stockStatus) }} />{r.stockStatus}</span></td>
+                      <td className="r"><MapChip kind={r.cogsMap} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot><tr className="tot">
+                  <td>Total</td><td className="iv-note">{totals.n.toLocaleString('en-IN')} SKUs</td><td /><td />
+                  <td className="r">{Math.round(totals.totalInvt).toLocaleString('en-IN')}</td>
+                  <td className="r">{Math.round(totals.avgSale).toLocaleString('en-IN')}</td>
+                  <td className="r">{fInv(totals.totalCost)}</td><td /><td />
+                  <td className="r iv-note">{totals.avgMapped ? `${totals.avgMapped} avg · ` : ''}{totals.missing ? `${totals.missing} missing` : 'all mapped'}</td>
+                </tr></tfoot>
+              </table>
+              </div>
+            )
+            // New desktop layout: first 10 SKUs in the card, every SKU in the View all window; Total row covers all of them
+            return <CapView total={sorted.length} topN={10} noun="SKUs" title="Inventory cost detail" sub={note} width={1250} render={tbl} />
+          })()}
+        </>)}
+      </Card>
+    )
   }
 
   return (
@@ -210,8 +272,8 @@ export default function InventoryCostTable({ skus, maxHeight = 520, isAdmin = fa
         </div>
       }
     >
-      {err && <div style={{ padding: 16, color: IC.status.Critical.c, fontSize: 13 }}>Could not load COGS ({err}). Cost values need the COGS table.</div>}
-      {!err && !cogs && <div style={{ padding: 16, color: IC.t3, fontSize: 13 }}>Loading COGS…</div>}
+      {err && (phoneLayout ? <CardState m error={err} retry={retryCogs} /> : <div style={{ padding: 16, color: IC.status.Critical.c, fontSize: 13 }}>Could not load COGS ({err}). Cost values need the COGS table.</div>)}
+      {!err && !cogs && (phoneLayout ? <CardState m loading shape="list" rows={4} label="Loading inventory cost" /> : <div style={{ padding: 16, color: IC.t3, fontSize: 13 }}>Loading COGS…</div>)}
       {cogs && (<>
         {/* Desktop table */}
         <div className="inv-detail-desktop-only" style={{ maxHeight, overflow: 'auto' }}>
