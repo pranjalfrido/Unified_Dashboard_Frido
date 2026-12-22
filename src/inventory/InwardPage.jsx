@@ -34,7 +34,7 @@ const PHONE_COLS = 4
 // ── Small building blocks ───────────────────────────────────────────────────────────────
 // Desktop chrome matches Inventory Health's GlassCard exactly (border, radius 16, 18px/20px
 // padding, card-hoverable, 13.5px title) so Inward's cards read as the same design system.
-function Card({ title, sub, subTitle, action, children, isPhone, id, style, inlineHeader }) {
+export function Card({ title, sub, subTitle, action, children, isPhone, id, style, inlineHeader }) {
   return (
     <section id={id} className={isPhone ? undefined : 'card-hoverable'} style={{
       background: isPhone ? M.card : IC.surface, border: isPhone ? 'none' : `1px solid ${IC.border}`,
@@ -108,7 +108,7 @@ function downloadCsv(filename, text) {
 // suppressed — the caller (InwardPage) renders search + ExportButton itself in the Card header's
 // top-right, matching Inventory Health's table convention, and filters by this value instead of an
 // internal q state. `search` (the predicate) is still required to actually filter rows.
-function InwardTable({ columns, rows, isPhone, filename, title, defaultSort, sortable = true, onRowClick, phoneKeys, search, searchPlaceholder, rowStyle, emptyText = 'No rows for these filters', fullNote, fixedHeight, totalRow, externalSearch, hideExport }) {
+export function InwardTable({ columns, rows, isPhone, filename, title, defaultSort, sortable = true, onRowClick, phoneKeys, search, searchPlaceholder, rowStyle, emptyText = 'No rows for these filters', fullNote, fixedHeight, totalRow, externalSearch, hideExport }) {
   const [sort, setSort] = useState(defaultSort || null)
   const [all, setAll] = useState(false)
   const [full, setFull] = useState(false)
@@ -193,7 +193,7 @@ function InwardTable({ columns, rows, isPhone, filename, title, defaultSort, sor
 
 // ── KPI tile (desktop / laptop) — same visual language as Inventory Health's KpiTile, plus a
 // ▲/▼ delta badge under the value (Health's own tiles have no period-over-period comparison).
-function KpiDesk({ label, value, delta, sub, title, neutral, lowerIsBetter }) {
+export function KpiDesk({ label, value, delta, sub, title, neutral, lowerIsBetter }) {
   return (
     <div title={title} className="card-hoverable" style={{
       background: IC.surface, border: `1px solid ${IC.border}`, borderRadius: 16, padding: '12px 16px',
@@ -244,7 +244,7 @@ function TrendTip({ active, payload, label, grain, typesInTrend }) {
   )
 }
 
-function Legend({ items, isPhone }) {
+export function Legend({ items, isPhone }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', marginTop: 8 }}>
       {items.map(it => (
@@ -614,7 +614,7 @@ function FiltersButton({ opts, filters, setFilters }) {
 
 // Small "i" circle → popover with the ratio/finished-goods notes (desktop only; phone keeps the
 // always-visible lines under the master card, matching the mockup's inline ⓘ convention there).
-function InfoTip({ text }) {
+export function InfoTip({ text, label = 'Inward notes', width = 280 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
@@ -624,12 +624,12 @@ function InfoTip({ text }) {
   }, [])
   return (
     <div ref={ref} style={{ position: 'relative', flexShrink: 0 }}>
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Inward notes"
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={label}
         style={{ display: 'inline-grid', placeItems: 'center', width: 20, height: 20, borderRadius: '50%', border: `1px solid ${IC.border2}`, background: open ? IC.accDim : IC.surface, color: IC.t3, fontSize: 11, fontStyle: 'italic', fontWeight: 700, fontFamily: 'var(--font)', cursor: 'pointer', padding: 0 }}>
         i
       </button>
       {open && (
-        <div role="dialog" style={{ position: 'absolute', top: '125%', right: 0, zIndex: 200, width: 280, background: IC.surface, border: `1px solid ${IC.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.18)', padding: '10px 12px', fontSize: 12, color: IC.t2, lineHeight: 1.5 }}>
+        <div role="dialog" style={{ position: 'absolute', top: '125%', right: 0, zIndex: 200, width, maxWidth: 'calc(100vw - 32px)', background: IC.surface, border: `1px solid ${IC.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.18)', padding: '10px 12px', fontSize: 12, color: IC.t2, lineHeight: 1.5 }}>
           {text}
         </div>
       )}

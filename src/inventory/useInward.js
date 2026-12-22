@@ -154,3 +154,26 @@ export function useDqExport() {
   }, [])
   return { fetchRows, loading }
 }
+
+// Inventory → Incoming: one POST /api/inward { mode: 'incoming' } when the tab is first opened
+// (open PO lines — no date range or server-side filters; the page filters in the browser).
+export function useIncomingData(enabled) {
+  const [state, setState] = useState({ data: null, loading: false, error: null, status: null })
+  const reqId = useRef(0)
+  const run = useCallback(async () => {
+    const id = ++reqId.current
+    setState(s => ({ ...s, loading: true, error: null }))
+    try {
+      const res = await authFetch(`${API}/api/inward`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'incoming' }) })
+      const json = await res.json().catch(() => ({}))
+      if (id !== reqId.current) return
+      if (!res.ok) { setState(s => ({ ...s, loading: false, error: json.error || `API error ${res.status}`, status: res.status })); return }
+      setState({ data: json, loading: false, error: null, status: 200 })
+    } catch (e) {
+      if (id === reqId.current) setState(s => ({ ...s, loading: false, error: e.message, status: null }))
+    }
+  }, [])
+  const loaded = state.data != null
+  useEffect(() => { if (enabled && !loaded) run() }, [enabled, loaded, run])
+  return { ...state, refresh: run }
+}
