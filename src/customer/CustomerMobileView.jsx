@@ -147,7 +147,7 @@ function Acquisition({ cd, rows, start, end, layout, pay }) {
       <Card title="Day of week" sub={a.dowInsufficient ? 'Needs at least 7 days' : `Average per weekday, last ${a.dowWeeks} full week${a.dowWeeks === 1 ? '' : 's'}`}>
         <SegmentToggle options={[{ id: 'customers', label: 'New cust.' }, { id: 'revenue', label: 'Revenue' }, { id: 'orders', label: 'Orders' }]} value={dowMode} onChange={setDowMode} label="Day of week metric" full />
         <div style={{ height: 6 }} />
-        {a.dow.map((d, i) => <CompactRankRow key={d.day} name={d.day} value={dowMode === 'revenue' ? fmt(d[dowKey]) : fmtN(d[dowKey])} pct={dowTot > 0 ? `${(d[dowKey] / dowTot * 100).toFixed(1)}%` : ''} barPct={d[dowKey] / dowMax * 100} last={i === 6} />)}
+        {a.dow.map((d, i) => <CompactRankRow lines={2} key={d.day} name={d.day} value={dowMode === 'revenue' ? fmt(d[dowKey]) : fmtN(d[dowKey])} pct={dowTot > 0 ? `${(d[dowKey] / dowTot * 100).toFixed(1)}%` : ''} barPct={d[dowKey] / dowMax * 100} last={i === 6} />)}
       </Card>
       <Card title="Spend vs sales · CAC" sub={`CAC efficiency: ${a.efficient} days efficient · ${a.costly} costly (avg ${rsUnit(a.cacAvg)} ± ${rsUnit(a.cacStd)})`}>
         <SegmentToggle options={[{ id: 'spend', label: 'Spend' }, { id: 'sales', label: 'Sales' }, { id: 'cac', label: 'CAC' }]} value={spMode} onChange={setSpMode} label="Spend view" full />
@@ -181,7 +181,7 @@ function Retention({ cd, layout, end }) {
     <>
       <MasterTrendCard metrics={metrics} layout={layout} summary={<Muted style={{ margin: '4px 0 10px' }}>M1 retention vs the earlier half of the cohorts. Customers basis.</Muted>} />
       <Card title="Retention curve" sub="Share of a cohort that came back in month n (M0 excluded)">
-        {curve.map((c, i) => <CompactRankRow key={c.month} name={c.month} value={`${c.pct.toFixed(1)}%`} barPct={c.pct / cMax * 100} last={i === curve.length - 1} />)}
+        {curve.map((c, i) => <CompactRankRow lines={2} key={c.month} name={c.month} value={`${c.pct.toFixed(1)}%`} barPct={c.pct / cMax * 100} last={i === curve.length - 1} />)}
         {r.curve.length > 12 && <ShowAllButton onClick={() => setAllCurve(v => !v)}>{allCurve ? 'Show M1–M12' : `Show all ${r.curve.length}`}</ShowAllButton>}
       </Card>
       <Card title="Cohorts" sub="Latest first · size · M1 · M3 · M6">
@@ -223,29 +223,29 @@ function Behaviour({ cd, layout }) {
     <>
       <MasterTrendCard metrics={metrics} layout={layout} summary={<div style={{ height: 6 }} />} />
       <Card title="Top cross-sell opportunities" sub="First category → next category, lift vs average (same-category pairs left out)">
-        {b.top5.length ? b.top5.map((x, i) => <CompactRankRow key={x.f + x.s} name={`${x.f} → ${x.s}`} value={`${x.lift}×`} pct={`${fmtN(x.count)} cust.`} barPct={Math.min(100, x.lift / (b.top5[0].lift || 1) * 100)} last={i === b.top5.length - 1} />) : <Muted>No pair with enough customers.</Muted>}
+        {b.top5.length ? b.top5.map((x, i) => <CompactRankRow lines={2} key={x.f + x.s} name={`${x.f} → ${x.s}`} value={`${x.lift}×`} pct={`${fmtN(x.count)} cust.`} barPct={Math.min(100, x.lift / (b.top5[0].lift || 1) * 100)} last={i === b.top5.length - 1} />) : <Muted>No pair with enough customers.</Muted>}
         <ShowAllButton onClick={() => setHeat(true)}>Full heatmap →</ShowAllButton>
       </Card>
       <FullScreenTable open={heat} onClose={() => setHeat(false)} title="Cross-sell lift" note="Rows = first purchase, columns = next purchase. Lift = how much more likely than average; same category greyed." head="First →" cols={mx.cols}
         rows={mx.rows.map(f => ({ key: f, label: f, cells: mx.cols.map(s => { const lv = mx.lift(f, s); return f === s ? { text: lv != null ? `${lv}×` : '—', bg: M.soft, color: M.muted } : { text: lv != null ? `${lv}×` : '—', bg: lv != null && lv >= 1 ? heatBg(lv, liftMax) : 'transparent', color: lv != null && lv >= 1 ? heatInk(lv, liftMax) : M.muted, title: `${fmtN(mx.count(f, s))} customers · ${mx.rate(f, s)}%` } }) }))} />
       {b.cycle.length > 0 && (
         <Card title="Repurchase cycle" sub="Median days to repurchase, by first category">
-          {b.cycle.map((c, i) => <CompactRankRow key={c.category} name={c.category} value={`${c.medianDays}d`} pct={`${fmtN(c.repeatCustomers)}`} barPct={c.medianDays / cyMax * 100} last={i === b.cycle.length - 1} />)}
+          {b.cycle.map((c, i) => <CompactRankRow lines={2} key={c.category} name={c.category} value={`${c.medianDays}d`} pct={`${fmtN(c.repeatCustomers)}`} barPct={c.medianDays / cyMax * 100} last={i === b.cycle.length - 1} />)}
         </Card>
       )}
       {b.days2.length > 0 && (
         <Card title="Days to 2nd purchase" sub="Repeat customers by gap">
-          {b.days2.map((c, i) => <CompactRankRow key={c.bucket} name={c.bucket} value={fmtN(c.customers)} pct={`${(+c.pct).toFixed(1)}%`} barPct={c.customers / d2Max * 100} last={i === b.days2.length - 1} />)}
+          {b.days2.map((c, i) => <CompactRankRow lines={2} key={c.bucket} name={c.bucket} value={fmtN(c.customers)} pct={`${(+c.pct).toFixed(1)}%`} barPct={c.customers / d2Max * 100} last={i === b.days2.length - 1} />)}
         </Card>
       )}
       {b.freq.length > 0 && (
         <Card title="Order frequency" sub={`${(+b.oneTimePct).toFixed(1)}% of customers ordered once`}>
-          {b.freq.map((c, i) => <CompactRankRow key={c.orderCount} name={`${ord(c.orderCount)} time`} value={fmtN(c.customers)} pct={`${(+c.pct).toFixed(1)}%`} barPct={c.customers / fqMax * 100} last={i === b.freq.length - 1} />)}
+          {b.freq.map((c, i) => <CompactRankRow lines={2} key={c.orderCount} name={`${ord(c.orderCount)} time`} value={fmtN(c.customers)} pct={`${(+c.pct).toFixed(1)}%`} barPct={c.customers / fqMax * 100} last={i === b.freq.length - 1} />)}
         </Card>
       )}
       {b.aovByOrder.length > 0 && (
         <Card title="AOV by order number" sub="AOV ex GST · customers">
-          {b.aovByOrder.map((c, i) => <CompactRankRow key={c.orderLabel} name={`${c.orderLabel} order`} value={rsUnit(c.aov)} pct={fmtN(c.customers)} barPct={c.aov / aoMax * 100} last={i === b.aovByOrder.length - 1} />)}
+          {b.aovByOrder.map((c, i) => <CompactRankRow lines={2} key={c.orderLabel} name={`${c.orderLabel} order`} value={rsUnit(c.aov)} pct={fmtN(c.customers)} barPct={c.aov / aoMax * 100} last={i === b.aovByOrder.length - 1} />)}
         </Card>
       )}
       {basket.totalOrders > 0 && (
@@ -259,13 +259,13 @@ function Behaviour({ cd, layout }) {
             { label: 'Categories / order', value: basket.avgCategoriesPerOrder?.toFixed(2) || '—' },
             { label: 'SKUs / order', value: basket.avgSkusPerOrder?.toFixed(2) || '—' },
             { label: 'Items / order', value: basket.avgItemsPerOrder?.toFixed(1) || '—' },
-            { label: 'Multi-category cust.', value: pb.multiCatCustomers != null ? fmtN(pb.multiCatCustomers) : '—' },
+            { label: 'Multi-cat. cust.', value: pb.multiCatCustomers != null ? fmtN(pb.multiCatCustomers) : '—' },
           ]} />
         </Card>
       )}
       {b.topPairs.length > 0 && (
         <Card title="Top category pairs" sub="First purchase → then bought, customers">
-          {b.topPairs.map((c, i) => <CompactRankRow key={c.first + c.second} name={`${c.first || '—'} → ${c.second || '—'}`} value={fmtN(c.customers)} barPct={c.customers / tpMax * 100} last={i === b.topPairs.length - 1} />)}
+          {b.topPairs.map((c, i) => <CompactRankRow lines={2} key={c.first + c.second} name={`${c.first || '—'} → ${c.second || '—'}`} value={fmtN(c.customers)} barPct={c.customers / tpMax * 100} last={i === b.topPairs.length - 1} />)}
         </Card>
       )}
       {(cd.repurchaseDue || []).length > 0 && (() => {
@@ -273,7 +273,7 @@ function Behaviour({ cd, layout }) {
         const due = cd.repurchaseDue, dMax = Math.max(...due.map(r => r.dueCustomers), 1)
         return (
           <Card title="Repurchase due" sub={`Last order in the category 1–2× its median cycle · ${fmtN(due.reduce((s, r) => s + r.dueCustomers, 0))} due across categories`}>
-            {due.map((r, i) => <CompactRankRow key={r.category} name={r.category} value={fmtN(r.dueCustomers)} pct={`${r.medianDays}–${r.medianDays * 2}d`} barPct={r.dueCustomers / dMax * 100} last={i === due.length - 1} />)}
+            {due.map((r, i) => <CompactRankRow lines={2} key={r.category} name={r.category} value={fmtN(r.dueCustomers)} pct={`${r.medianDays}–${r.medianDays * 2}d`} barPct={r.dueCustomers / dMax * 100} last={i === due.length - 1} />)}
           </Card>
         )
       })()}
@@ -345,9 +345,9 @@ function Segments({ cd, layout, end }) {
           </div>
         ))}
       </BottomSheet>
-      {fd.length > 0 && <Card title="Purchase frequency" sub="Customers by order count">{fd.map((x, i) => <CompactRankRow key={x.label} name={x.label} value={fmtN(x.customers)} pct={`${fmtN(x.totalOrders)} ord.`} barPct={x.customers / fMax * 100} last={i === fd.length - 1} />)}</Card>}
-      {md.length > 0 && <Card title="Monetary distribution" sub="Customers by lifetime spend tier">{md.map((x, i) => <CompactRankRow key={x.bucket} name={x.bucket} value={fmtN(x.customers)} pct={fmt(x.revenue)} barPct={x.customers / mMax * 100} last={i === md.length - 1} />)}</Card>}
-      {inact.length > 0 && <Card title="Inactivity" sub={`Days since last purchase, as of ${asOf(end)}`}>{inact.map((x, i) => <CompactRankRow key={x.bucket} name={x.bucket} value={fmtN(x.customers)} pct={iTot > 0 ? `${(x.customers / iTot * 100).toFixed(1)}%` : ''} barPct={x.customers / iMax * 100} last={i === inact.length - 1} />)}</Card>}
+      {fd.length > 0 && <Card title="Purchase frequency" sub="Customers by order count">{fd.map((x, i) => <CompactRankRow lines={2} key={x.label} name={x.label} value={fmtN(x.customers)} pct={`${fmtN(x.totalOrders)} ord.`} barPct={x.customers / fMax * 100} last={i === fd.length - 1} />)}</Card>}
+      {md.length > 0 && <Card title="Monetary distribution" sub="Customers by lifetime spend tier">{md.map((x, i) => <CompactRankRow lines={2} key={x.bucket} name={x.bucket} value={fmtN(x.customers)} pct={fmt(x.revenue)} barPct={x.customers / mMax * 100} last={i === md.length - 1} />)}</Card>}
+      {inact.length > 0 && <Card title="Inactivity" sub={`Days since last purchase, as of ${asOf(end)}`}>{inact.map((x, i) => <CompactRankRow lines={2} key={x.bucket} name={x.bucket} value={fmtN(x.customers)} pct={iTot > 0 ? `${(x.customers / iTot * 100).toFixed(1)}%` : ''} barPct={x.customers / iMax * 100} last={i === inact.length - 1} />)}</Card>}
     </>
   )
 }
@@ -393,7 +393,7 @@ function Discounts({ cd, layout, pay }) {
       <Card title="Discount distribution" sub="By actual % off MRP">
         <SegmentToggle options={[{ id: 'totalOrders', label: 'Orders' }, { id: 'aov', label: 'AOV' }, { id: 'repeat', label: 'Repeat %' }]} value={bMode} onChange={setBMode} label="Discount band metric" full />
         <div style={{ height: 6 }} />
-        {d.bands.map((x, i) => <CompactRankRow key={x.bucket} name={x.bucket} value={bandFmt(x[bandKey] || 0)} pct={`${(+x.revPct).toFixed(1)}% rev`} barPct={(x[bandKey] || 0) / bMax * 100} last={i === d.bands.length - 1} />)}
+        {d.bands.map((x, i) => <CompactRankRow lines={2} key={x.bucket} name={x.bucket} value={bandFmt(x[bandKey] || 0)} pct={`${(+x.revPct).toFixed(1)}% rev`} barPct={(x[bandKey] || 0) / bMax * 100} last={i === d.bands.length - 1} />)}
       </Card>
       {d.allOrders > 0 && (
         <Card title="Discounted vs full price" sub={`${fmtN(d.allOrders)} orders`}>
@@ -409,7 +409,7 @@ function Discounts({ cd, layout, pay }) {
         <Card title="Category-wise discount" sub="% orders discounted · avg discount · repeat order %">
           <SegmentToggle options={[{ id: 'discountedOrderPct', label: '% disc.' }, { id: 'avgDiscPct', label: 'Avg disc' }, { id: 'repeatOrderPct', label: 'Repeat %' }]} value={cMode} onChange={setCMode} label="Category metric" full />
           <div style={{ height: 6 }} />
-          {cats.map((x, i) => <CompactRankRow key={x.category} name={x.category} value={`${(+x[cMode] || 0).toFixed(1)}%`} pct={`${fmtN(x.totalOrders)} ord.`} barPct={(x[cMode] || 0) / cMax * 100} last={i === cats.length - 1} />)}
+          {cats.map((x, i) => <CompactRankRow lines={2} key={x.category} name={x.category} value={`${(+x[cMode] || 0).toFixed(1)}%`} pct={`${fmtN(x.totalOrders)} ord.`} barPct={(x[cMode] || 0) / cMax * 100} last={i === cats.length - 1} />)}
         </Card>
       )}
     </>
