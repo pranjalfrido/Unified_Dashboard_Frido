@@ -19,7 +19,7 @@ const BRAND_RULES = [
   [/sk(y|ye)\s*air|skye/, 'Skye Air'],
   [/elastic\s*run|elasticrun/, 'ElasticRun'],
   [/urban\s*e?\s*bolt/, 'Urban Bolt'],
-  [/blitz/, 'Blitz'],
+  [/blitz|grow\s*simplee/, 'Blitz'],  // ClickPost names it "Blitz (Formerly Grow Simplee)"
   [/safe?\s*express/, 'Safexpress'],
   [/ekart/, 'Ekart'],
   [/swift|goswift/, 'Swift'],

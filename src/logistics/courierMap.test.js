@@ -8,7 +8,7 @@ describe('brandOf merges spelling variants', () => {
     ['Urban Bolt', 'Urban Bolt'], ['Urbanbolt', 'Urban Bolt'], ['Urbane Bolt', 'Urban Bolt'], ['URBANBOLT', 'Urban Bolt'],
     ['Skye Air', 'Skye Air'], ['SkyAir', 'Skye Air'], ['SKYE Air', 'Skye Air'], ['Sky Air', 'Skye Air'],
     ['Shadowfax', 'Shadowfax'], ['Shadofax_NDD_Large', 'Shadowfax'], ['Shadofax Reverse Prime Small', 'Shadowfax'], ['test', 'Shadowfax'],
-    ['ElasticRun', 'ElasticRun'], ['Elasticrun_sdd&ndd', 'ElasticRun'], ['Blitz', 'Blitz'], ['Blitz Logistics', 'Blitz'],
+    ['ElasticRun', 'ElasticRun'], ['Elasticrun_sdd&ndd', 'ElasticRun'], ['Blitz', 'Blitz'], ['Blitz (Formerly Grow Simplee)', 'Blitz'], ['Grow Simplee', 'Blitz'], ['Blitz Logistics', 'Blitz'],
     ['Safexpress', 'Safexpress'], ['Safeexpress_heavy', 'Safexpress'], ['GoSwift Forward', 'Swift'], ['shiproket_RVP', 'Shiprocket'],
   ])('%s -> %s', (n, b) => expect(brandOf(n)).toBe(b))
   it('unknown names keep a readable brand', () => expect(brandOf('Acme_courier')).toBe('Acme courier'))
@@ -29,7 +29,7 @@ describe('serviceTypeOf: owner rules', () => {
     expect(serviceTypeOf('Acme AIR')).toBe(SDD_NDD)
   })
   it('named couriers', () => {
-    for (const n of ['ElasticRun', 'Elasticrun', 'Urban Bolt', 'Urbanbolt', 'Urbane Bolt', 'Skye Air', 'SkyAir', 'Blitz']) expect(serviceTypeOf(n)).toBe(SDD_NDD)
+    for (const n of ['ElasticRun', 'Elasticrun', 'Urban Bolt', 'Urbanbolt', 'Urbane Bolt', 'Skye Air', 'SkyAir', 'Blitz', 'Blitz (Formerly Grow Simplee)']) expect(serviceTypeOf(n)).toBe(SDD_NDD)
   })
   it('everything else is Standard', () => {
     for (const n of ['Bluedart_b2c', 'Delhivery', 'Delhivery_heavy', 'DELHIVERY SURFACE TIER 2', 'Ekart_SPS', 'test', 'Zippee', 'Bluedart Reverse', 'Self Reverse', 'Hair care']) expect(serviceTypeOf(n)).toBe(STANDARD)
