@@ -135,7 +135,7 @@ Accounts that matched no rule and look ordinary (Bluedart_b2c, Delhivery Surface
 
 Blitz IS in the logistics data, under the courier name **"Blitz (Formerly Grow Simplee)"** (ClickPost `courier_partner`; "Grow Simplee" was its earlier name, so the map now treats both spellings as brand Blitz):
 
-* Performance payload, 1-21 Dec 2026 (cached `logistics-data-forward.json`, `-forward-prepaid.json`, `-prepaid.json`, `logistics-data.json`): **1 forward prepaid shipment**, value Rs 1,000, drop Bangalore / Kolar (Karnataka), status pickup pending (not yet delivered). It sits in its own courier group, ahead of the other couriers it is lost among the 9 listed ones only because of its size.
+* Performance payload, 1-21 Dec 2026 (cached `logistics-data-forward.json`, `-forward-prepaid.json`, `-prepaid.json`, `logistics-data.json`): **1 forward prepaid shipment**, value Rs 1,000, drop Bangalore / Kolar (Karnataka), status pickup pending (not yet delivered). It shows as its own courier group (tiny, so it sits at the bottom of the list).
 * NOT found: in Courier allocation's 25 ClickPost accounts (12 months to 16 Dec 2026; the shipment was created after the 16 Dec fixture), in the invoice ledger (Jan-Nov 2026), or in the previous-period payload (20-30 Nov). So it is a brand-new courier: first shipment seen in December 2026, the account code is not visible in the cached payload (the new `byAccount` field will show it).
 * Not covered: ClickPost data older than 12 months. The 2-year query below would confirm there is no earlier Blitz history; it was not run.
 
