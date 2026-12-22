@@ -200,6 +200,7 @@ import { todayIST } from './overview/desktop/salesTrendData.js'
 import { mtdDefaultRange } from './shell/partialDay.js'
 import { prefetchLastMonth, useLastMonth } from './overview/desktop/useLastMonth.js'
 import { salesCutFiles, setSalesCutFiles } from './salesCutFile.js'
+import { vcGrossOf } from './sales/vcGross.js'
 import { loadView, loadViewMeta } from './apiViews.js'
 import { runTileFetch, customerTileFetcher, fileTileFetcher, tileError } from './overview/tileFetch.js'
 import { startPreload } from './preload.js'
@@ -10973,7 +10974,7 @@ function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd, ma
   const amzSCResolvedReturnPct = amzSCResolvedGross > 0 ? (amzSCResolvedReturnRev / amzSCResolvedGross * 100) : 0
   // Amazon Vendor Central's own resolved Return Revenue (single Return-status component).
   const amzVCAgg = resolvedAggOf(amzVC)
-  const amzVCResolvedGross = amzVCAgg.gross
+  const amzVCResolvedGross = vcGrossOf(amzVC) // account rows (same basis as the API's Amazon total); SKU-grain gross only as fallback
   const amzVCResolvedReturnRev = amzVCAgg.totalReturnRev
   // Combined SC+VC Returns % for the "All" toggle — both sides now resolved-engine-derived, so
   // the combined figure is never a mix of one resolved and one raw-live number.

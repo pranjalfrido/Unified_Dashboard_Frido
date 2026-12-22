@@ -7,6 +7,7 @@ import { titleCase } from './overallV2Data.js'
 import { offlineNet } from '../../offlineNet.js'
 import { resolvedAggWhere } from '../../../api/_resolvedAgg.js'
 import { d2cSubNet } from '../../../api/_d2cNet.js'
+import { vcGrossOf } from '../vcGross.js'
 
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0)
 
@@ -215,7 +216,7 @@ export function extrasOf(data, id) {
   const out = {}
   if (id === 'amazon') {
     const sc = data.amzSC || {}, vc = data.amzVC || {}
-    const scG = num(sc.netCalc?.gross), vcG = num(vc.resolvedAgg?.gross), scO = scOrdersOf(sc)
+    const scG = num(sc.netCalc?.gross), vcG = vcGrossOf(vc), scO = scOrdersOf(sc)
     out.scGross = { value: scG, prev: sc.prevRev != null ? num(sc.prevRev) : null }
     out.vcGross = { value: vcG, prev: vc.prevRev != null ? num(vc.prevRev) : null }
     out.aovSC = { value: scO > 0 ? scG / scO : 0, prev: num(sc.prevOrders) > 0 && sc.prevRev != null ? num(sc.prevRev) / num(sc.prevOrders) : null }
@@ -469,7 +470,7 @@ export function amazonScope(view, data, scope) {
   if (scope === 'sc') {
     rev = num(sc.netCalc?.gross); net = num(sc.netCalc?.netRev); orders = scOrdersOf(sc); qty = num(sc.totalUnits); day = byDate(sc.daily, r => r.rev); dayO = byDate(sc.daily, r => r.orders); dayU = byDate(sc.daily, r => r.units)
   } else {
-    rev = num(vc.resolvedAgg?.gross); net = Math.max(0, num(all.netRev) - num(sc.netCalc?.netRev)); qty = (vc.accounts || []).reduce((s, a) => s + num(a.orderedUnits), 0); orders = qty /* Vendor Central reports units, not orders: units count as orders */; day = byDate(vc.daily, r => r.orderedRev); dayO = dayU = byDate(vc.daily, r => r.orderedUnits)
+    rev = vcGrossOf(vc); net = Math.max(0, num(all.netRev) - num(sc.netCalc?.netRev)); qty = (vc.accounts || []).reduce((s, a) => s + num(a.orderedUnits), 0); orders = qty /* Vendor Central reports units, not orders: units count as orders */; day = byDate(vc.daily, r => r.orderedRev); dayO = dayU = byDate(vc.daily, r => r.orderedUnits)
   }
   const ratio = rev > 0 ? net / rev : 1
   const dailyArr = view.dailyArr.map(d => ({ date: d.date, Amazon: num(day[d.date]), Amazon_net: num(day[d.date]) * ratio, Amazon_o: num(dayO[d.date]), Amazon_u: num(dayU[d.date]) }))

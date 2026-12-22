@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { loadDataFile } from '../../dataCache.js'
 import { currentSalesCutFiles } from '../../salesCutFile.js'
+import { vcGrossOf } from '../../sales/vcGross.js'
 
 // Last month's own file gives its full-month total. It is the file the Sales tab already reads for "Last month";
 // loaded lazily (idle, only when the pace card is on screen) through the shared saved-copy cache, and only the two
@@ -32,7 +33,7 @@ export function useLastMonth(enabled, start, end, chKey = '', scope = '') {
       // D2C's chMap row is the channel total (International has its own chMap row), so only the first key's chMap row is used
       let v = { total: keys ? (j.chMap?.[keys[0]]?.rev || 0) : (j.totalRev || 0), daily }
       if (scope) {
-        const src = scope === 'sc' ? j.amzSC : j.amzVC, rows = src?.daily, gross = scope === 'sc' ? src?.netCalc?.gross : src?.resolvedAgg?.gross
+        const src = scope === 'sc' ? j.amzSC : j.amzVC, rows = src?.daily, gross = scope === 'sc' ? src?.netCalc?.gross : vcGrossOf(src)
         if (Array.isArray(rows) && gross > 0) {
           const byDate = {}; for (const r of rows) byDate[r.date] = (byDate[r.date] || 0) + (Number(scope === 'sc' ? r.rev : r.orderedRev) || 0)
           v = { total: Number(gross), daily: (j.dailyArr || []).map(d => byDate[d.date] || 0) }
