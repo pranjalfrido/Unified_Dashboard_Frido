@@ -18,7 +18,12 @@ export function enrichRow(r, totalAll) {
 const METRICS = [['Vol %', '_volPct'], ['Total', 'total'], ['Del %', '_delPct'], ['RTO %', '_rtoPct'], ['Canc %', '_cancPct'], ['FASR %', '_fasrPct'], ['RASR %', '_rasrPct'], ['EDD Breach %', '_eddBreachPct'],
   ['Avg Processing (d)', 'avg_processing_days'], ['Avg Pickup (d)', 'avg_pickup_days'], ['Avg S2D (d)', 'avg_intransit_days'], ['Avg O2D (d)', 'avg_fulfilment_days'], ['Avg RTO TAT (d)', 'avg_rto_tat_days']]
 export function groupTable(groups, rowOf, serviceName, order = 'export') {
-  const val = (x, k) => { const v = x[k]; return v == null || !Number.isFinite(+v) ? '' : (k === 'total' ? +v : +(+v).toFixed(2)) }
+  // export: plain numbers; modal: shown like the table (60,292 · 84.8% · 0.8d)
+  const val = (x, k) => {
+    const v = x[k]; if (v == null || !Number.isFinite(+v)) return order === 'export' ? '' : '—'
+    if (order === 'export') return k === 'total' ? +v : +(+v).toFixed(2)
+    return k === 'total' ? (+v).toLocaleString('en-IN') : k.startsWith('avg_') ? `${(+v).toFixed(1)}d` : `${(+v).toFixed(1)}%`
+  }
   const lead = (level, name, svc) => (order === 'export' ? [level, name, svc] : [name, svc, level])
   const rows = []
   for (const b of groups.brands) {

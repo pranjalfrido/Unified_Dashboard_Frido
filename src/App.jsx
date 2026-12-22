@@ -2132,7 +2132,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                     </tr>
                   </thead>
                   <tbody>
-                    {groupedView && <BrandRows groups={groups} rowOf={grpRow} expanded={bExpanded} setExpanded={setBExpanded} avgRtoPct={enriched.reduce((s, r) => s + (r.rto || 0), 0) / (enriched.reduce((s, r) => s + r.total, 0) || 1) * 100} DP={DP} C={C} n={n} d={d} />}
+                    {groupedView && <BrandRows groups={groups} rowOf={grpRow} expanded={bExpanded} setExpanded={setBExpanded} avgRtoPct={enriched.reduce((s, r) => s + (r.rto || 0), 0) / (enriched.reduce((s, r) => s + r.total, 0) || 1) * 100} DP={DP} C={C} n={n} d={d} badge={!v2on} />}
                     {!groupedView && sorted.map((r, ri) => {
                       const _totAll = enriched.reduce((s,r) => s + r.total, 0) || 1
                       const _sumR = enriched.reduce((s,r) => s + (r.rto||0), 0)
@@ -2254,7 +2254,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
               )
             })()}
           </CwtBox>
-          {v2on && cwtAll.open && cwtSnap && (() => { const t = cwtSnap; const pv = x => { const m = /^\s*(-?[\d,]*\.?\d+)\s*(%|d)?\s*$/.exec(String(x)); return m ? parseFloat(m[1].replace(/,/g, '')) : String(x) }; return <ViewAllModal title="Courier-wise breakdown" sub={`${cView.charAt(0).toUpperCase() + cView.slice(1)} view · RTO % above the Total row is red`} noun="rows" rows={t.rows.filter(r => r[0] !== 'Total').map((r, i) => ({ i, r }))} note={(() => { const tr = t.rows.find(r => r[0] === 'Total'); return tr ? `Total: ${tr.slice(1).filter(x => x !== '').join(' · ')}` : undefined })()} columns={t.headers.map((h, ci) => ({ key: `c${ci}`, label: h, num: ci >= (t.textCols || 1), value: o => (ci === 0 ? o.r[0] : pv(o.r[ci])), render: o => o.r[ci], text: o => o.r[ci] }))} fileName="courier_wise_breakdown" onClose={cwtAll.close} /> })()}
+          {v2on && cwtAll.open && cwtSnap && (() => { const t = cwtSnap; const pv = x => { const m = /^\s*(-?[\d,]*\.?\d+)\s*(%|d)?\s*$/.exec(String(x)); return m ? parseFloat(m[1].replace(/,/g, '')) : String(x) }; return <ViewAllModal title="Courier-wise breakdown" sub={`${cView.charAt(0).toUpperCase() + cView.slice(1)} view · RTO % above the Total row is red`} noun="rows" rows={t.rows.filter(r => r[0] !== 'Total').map((r, i) => ({ i, r }))} note={(() => { const tr = t.rows.find(r => r[0] === 'Total'); return tr ? `Total: ${tr.slice(t.textCols || 1).filter(x => x !== '').join(' · ')}` : undefined })()} columns={t.headers.map((h, ci) => ({ key: `c${ci}`, label: h, num: ci >= (t.textCols || 1), value: o => (ci === 0 ? o.r[0] : pv(o.r[ci])), render: o => o.r[ci], text: o => o.r[ci] }))} fileName="courier_wise_breakdown" onClose={cwtAll.close} /> })()}
         </div>
         </div>
 

@@ -5,7 +5,7 @@ import { COURIER_LOGOS, COURIER_COLORS } from '../../utils.js'
 // Cells are the same 13 the flat table draws; every % comes from the summed counts (see courierGroup.js), never from an average of rates.
 const logoOf = brand => COURIER_LOGOS[brand] || (brand === 'Urban Bolt' ? COURIER_LOGOS['Urbane Bolt'] : null)
 
-export default function BrandRows({ groups, rowOf, expanded, setExpanded, avgRtoPct, DP, C, n, d }) {
+export default function BrandRows({ groups, rowOf, expanded, setExpanded, avgRtoPct, DP, C, n, d, badge = true }) {
   const pc = v => (v != null ? v.toFixed(DP) + '%' : '—')
   return groups.brands.map((b, bi) => {
     const r = rowOf(b.row)
@@ -37,7 +37,7 @@ export default function BrandRows({ groups, rowOf, expanded, setExpanded, avgRto
                 : <span style={{ width: 14, flexShrink: 0 }} />}
               {logo
                 ? <img src={logo} alt="" style={{ width: 24, height: 24, objectFit: 'contain', borderRadius: 4, flexShrink: 0, background: '#fff', border: `1px solid ${C.border}` }} onError={e => { e.currentTarget.style.display = 'none' }} />
-                : <span style={{ width: 24, height: 24, borderRadius: 4, background: color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: '#fff', flexShrink: 0 }}>{b.brand.charAt(0)}</span>}
+                : badge && <span style={{ width: 24, height: 24, borderRadius: 4, background: color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: '#fff', flexShrink: 0 }}>{b.brand.charAt(0)}</span>}
               <span style={{ color: C.t1, fontWeight: 700, fontSize: 11 }}>{b.brand}</span>
               {many && <span style={{ color: C.t3, fontSize: 10, fontWeight: 500 }}>{b.accounts.length}</span>}
             </div>
