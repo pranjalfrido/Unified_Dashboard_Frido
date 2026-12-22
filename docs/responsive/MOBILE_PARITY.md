@@ -1,6 +1,6 @@
 # Mobile parity: phone and tablet (< 1024 px) against the desktop new layout
 
-Branch `fix/mobile-parity` (from `fix/mobile-skeletons` 46cc7f45). Phone and tablet only; desktop is not touched. This file is the audit (written 22 Dec 2026, no feature code yet). Builders tick the **result** columns as they finish.
+Branch `fix/mobile-parity` (from `fix/mobile-skeletons` 46cc7f45). Phone and tablet only; desktop is not touched. This file started as the audit (22 Dec 2026) and now carries the results: the builders (G1-G4) and then the verifier filled the result columns, the final 87-number check (section 6), the Visual QA (section 8) and the consolidated waiting-for-OK list (section 9). Per-group notes: `parity_results_G1.md` ... `parity_results_G4.md`.
 
 ## MORNING REPORT
 
@@ -27,6 +27,10 @@ _(placeholder: the coordinator fills this in. Branch 1 `fix/mobile-skeletons`: c
 
 
 Baseline (section 6): 70 numbers, 33 match, 27 mismatch, 10 not shown on phone.
+
+**After (final code, 22 Dec 2026): 87 numbers, 87 match, 0 mismatch, 0 not shown.** All 14 wrong numbers (W1-W14) now equal the desktop; W14 (Avg net/day change) was read by eye (D2C: Avg net/day and Net revenue both ▼7.6%).
+
+Status of the 39 MUST and 14 NICE items: all MUST items built except M31 (Courier allocation phone page) and the hatching of M29; NICE: N1, N2, N3, N7, N10-N13, N15, N16 built, N8 verified (no change needed), N4, N5, N9 and N11 (Main vendor) waiting for OK. See section 9.
 
 ## 2. Wrong numbers found (fix first)
 
@@ -241,10 +245,10 @@ Files G4 may edit: `src/inventory/mobile/*`, `src/inventory/history/HistoryMobil
 
 ## 6. Spot check of 20+ numbers (phone vs desktop)
 
-Script: `.parity/check.mjs` (committed; reads only, no BigQuery / Supabase call). Run with the app on 5380 and the cached API on 3020:
+Script: `.parity/check.mjs` (committed, the single script for all sections: `--port`, `--only`, `--match`, `--out`, `--json`; reads only, no BigQuery / Supabase call). Needs the app with `VITE_FEEDBACK_LOCAL=1 VITE_API_URL=http://127.0.0.1:3020 VITE_SUPABASE_URL=http://127.0.0.1:1 VITE_SUPABASE_ANON_KEY=x` and the cached API on 3020:
 
 ```
-node .parity/check.mjs --workers 5 --out .parity/after.md --json .parity/after.json
+node .parity/check.mjs --port 5430 --workers 4 --out docs/responsive/parity_baseline/after.md --json docs/responsive/parity_baseline/after.json
 node .parity/check.mjs --only S            # one group: O Overview, S Sales, P P&L, A Ads, I Inventory, L Logistics, C Customer, U Support
 node .parity/check.mjs --match "Seller Central|Stockist"
 ```
@@ -270,79 +274,128 @@ Not in the table because the cached environment cannot serve them: **Agent Activ
 
 | # | Page | Metric | Desktop | Phone | Result (before) | After |
 |---|---|---|---|---|---|---|
-| 1 | Overview | Gross revenue | ₹23.56 Cr | ₹23.56 Cr | match | |
-| 2 | Overview | Net revenue | ₹17.42 Cr | ₹17.42 Cr | match | |
-| 3 | Overview | Return % (value) | 17.3% | 17.3% | match | |
-| 4 | Overview | Return % (change) | ▼ 2.1 pt | ▼10.8% | MISMATCH | |
-| 5 | Overview | Orders (change) | ▼ 2.1% | — | MISMATCH | |
-| 6 | Overview > Marketing card | Ad spend | ₹3.48 Cr | (not shown) | not shown on phone | |
-| 7 | Overview > Logistics | Forward shipments (Delivery health) | 2,03,114 | 2,42,374 | MISMATCH | |
-| 8 | Overview > Logistics | RTO % (Delivery health) | 10.9% | 9.1% | MISMATCH | |
-| 9 | Overview > Top states (drill-down: Maharashtra) | Maharashtra revenue | ₹5.32 Cr | ₹5.32 Cr | match | |
-| 10 | Sales > Overall | Gross revenue | ₹23.56 Cr | ₹23.56 Cr | match | |
-| 11 | Sales > Overall | Return % (value) | 17.3% | 17.3% | match | |
-| 12 | Sales > Overall | Return % (change) | ▼ 2.1 pt | — | MISMATCH | |
-| 13 | Sales > D2C | Net revenue (change) | ▼ 7.6% | ▼7.6% | match | |
-| 14 | Sales > D2C | Return % (change) | ▼ 1.3 pt | ▲33.1% | MISMATCH | |
-| 15 | Sales > D2C > Mobility (sub-tab) | Gross revenue (change) | ▲ 50.2% | ▼94.1% | MISMATCH | |
-| 16 | Sales > D2C (drill-down: state Maharashtra) | Maharashtra revenue | ₹2.95 Cr | ₹2.10 Cr | MISMATCH | |
-| 17 | Sales > Amazon > Seller Central (sub-tab) | Net revenue | ₹1.90 Cr | ₹1.69 Cr | MISMATCH | |
-| 18 | Sales > Amazon > Vendor Central (sub-tab) | Return % | 20.6% | 24.9% | MISMATCH | |
-| 19 | Sales > Flipkart | Net revenue (change) | ▲ 67.2% | ▲51.6% | MISMATCH | |
-| 20 | Sales > Offline > Stockist (sub-tab) | Credit notes ex GST (tile) | ₹8.36 L | 68.6% | MISMATCH | |
-| 21 | Sales > Offline > Stockist (sub-tab) | Return % (tile) | 68.6% | (not shown) | not shown on phone | |
-| 22 | Sales > Blinkit | Orders (change) | ▲ 17.1% | ▲17.1% | match | |
-| 23 | P&L > D2C | Net revenue | ₹8.74 Cr | ₹8.74 Cr | match | |
-| 24 | P&L > D2C | Return % (change, points) | ▼ 1.3 pt | ▼15.1% | MISMATCH | |
-| 25 | P&L > D2C | CM1 (rupees) | ₹2.85 Cr | ₹2.85 Cr32.6% | match | |
-| 26 | P&L > Overall | Return % (value) | 17.3% | 6.1% | MISMATCH | |
-| 27 | P&L > Overall | CM1 shown at all | 30.9% | (not shown) | not shown on phone | |
-| 28 | P&L > Offline | Credit notes (ex GST, rupees) | ₹9.12 L | (not shown) | not shown on phone | |
-| 29 | P&L > Amazon > Vendor Central (sub-tab) | Gross revenue | ₹3.54 Cr | ₹3.54 Cr | match | |
-| 30 | P&L > D2C (drill-down: product row) | Cloud Comfort Arch Support Slippers revenue | ₹73.01 L | ₹73.01 L | match | |
-| 31 | Ads > Overall | Orders | 1,32,766 | 1,35,767 | MISMATCH | |
-| 32 | Ads > Overall | Cost / order | ₹262 | ₹256 | MISMATCH | |
-| 33 | Ads > Overall | ROAS | 5.20x | 5.20x | match | |
-| 34 | Ads > Overall | Watchlist: Spending at a loss (products) | 20 | (not shown) | not shown on phone | |
-| 35 | Ads > D2C (channel tab) | Ad spend | ₹2.87 Cr | ₹2.87 Cr | match | |
-| 36 | Ads > D2C (channel tab) | Breakeven ROAS | 3.92 | (not shown) | not shown on phone | |
-| 37 | Ads > Amazon (channel tab) | Cost / order | ₹105 | ₹255 | MISMATCH | |
-| 38 | Ads > D2C (drill-down: watchlist rule) | Spending at a loss (products) | 27 | 27 | match | |
-| 39 | Inventory > Health | Total inventory (units) | 10,25,699 | 10.26L | match | |
-| 40 | Inventory > Health | Days of inventory | 57 | 57 | match | |
-| 41 | Inventory > Health | Ready-to-ship cover (days) | 12 | (not shown) | not shown on phone | |
-| 42 | Inventory > Health | Website vs warehouse: live with no / critical stock (SKUs) | 51 | (not shown) | not shown on phone | |
-| 43 | Inventory > Health (drill-down: PNQ warehouse) | PNQ allocation % | 121% | 121% | match | |
-| 44 | Inventory > Sales & allocation | Momentum | −44% | -29% | MISMATCH | |
-| 45 | Inventory > Sales & allocation | Fill rate | 38% | 38% | match | |
-| 46 | Inventory > Sales & allocation | B2C share of units | 50.8% | 77 | MISMATCH | |
-| 47 | Inventory > Sales & allocation (drill-down: PNQ row) | PNQ shipped units | 73,381 | 73,381 | match | |
-| 48 | Logistics > Performance (Forward) | RTO % | 6.3% | 6.3% | match | |
-| 49 | Logistics > Performance (Forward) | FASR % (change of the rate) | ▲ 6.1% | ▲13.0% | MISMATCH | |
-| 50 | Logistics > Performance (Forward) | RASR % (change of the rate) | ▲ 4.7% | ▲11.5% | MISMATCH | |
-| 51 | Logistics > Performance > Reverse (sub-tab) | Failed pickup % | 22.6% | (not shown) | not shown on phone | |
-| 52 | Logistics > Performance (drill-down: courier Bluedart) | Bluedart RTO % | 7.0% | 6.96 | match | |
-| 53 | Logistics > Cost > Overview | Total logistics cost | ₹4.10 Cr | ₹4.10 Cr | match | |
-| 54 | Logistics > Cost > Overview | Logistics % of value | 9.28% | 6.01% | MISMATCH | |
-| 55 | Logistics > Cost > B2C (sub-tab) | B2C cost (change vs previous month) | ▼ 7.4% | ▼30.1% | MISMATCH | |
-| 56 | Logistics > Cost > B2C (drill-down: Bluedart) | Bluedart cost | ₹1.51 Cr | ₹1.51 Cr | match | |
-| 57 | Customer > Overview | Customers | 69,943 | 69,943 | match | |
-| 58 | Customer > Overview | Repeat revenue % (change, points) | ▼ 1.5 pts | ▼3.9% | MISMATCH | |
-| 59 | Customer > Overview | CAC | ₹613 | ₹613 | match | |
-| 60 | Customer > Segments & RFM (sub-tab) | Revenue, last 12 months (value) | ₹341.10 Cr | ₹341.10 Cr | match | |
-| 61 | Customer > Segments & RFM (sub-tab) | Win-back customers | 10.94 L | 10,94,094 | match | |
-| 62 | Customer > Segments & RFM (drill-down: Hibernating) | Hibernating customers | 9.54 L | 9,53,803 | match | |
-| 63 | Customer > Support > Overview | Tickets (interactions) per day | 2,745 | 2,745 | match | |
-| 64 | Customer > Support > Overview | Avg resolution time | 27.1h | (not shown) | not shown on phone | |
-| 65 | Customer > Support > Overview | Callers answered | 95.8% | 95.8% | match | |
-| 66 | Customer > Support > Overview | First response (chat) | 42.8m | 42.8m | match | |
-| 67 | Customer > Support > Pending (sub-tab) | Pending > 8 days (tickets) | 1,294 | 1,294 | match | |
-| 68 | Logistics > Performance > Reverse (sub-tab) | RTO % tile (phone) vs Failed pickup % (desktop) | Failed pickup % 22.6% | RTO % 0.0% | MISMATCH (read by hand: .parity/probe3.mjs) | |
-| 69 | Logistics > Performance > Reverse (sub-tab) | FASR % (change) | ▲ 4.0% | ▲53.7% | MISMATCH (read by hand: .parity/probe3.mjs) | |
-| 70 | Logistics > Performance > Reverse (sub-tab) | RASR % (change) | ▼ 66.7% | ▼50.8% | MISMATCH (read by hand: .parity/probe3.mjs) | |
+| 1 | Overview | Gross revenue | ₹23.56 Cr | ₹23.56 Cr | match | ₹23.56 Cr (match) |
+| 2 | Overview | Net revenue | ₹17.42 Cr | ₹17.42 Cr | match | ₹17.42 Cr (match) |
+| 3 | Overview | Return % (value) | 17.3% | 17.3% | match | 17.3% (match) |
+| 4 | Overview | Return % (change) | ▼ 2.1 pt | ▼10.8% | MISMATCH | ▼2.1 pts (match) |
+| 5 | Overview | Orders (change) | ▼ 2.1% | — | MISMATCH | ▼2.1% (match) |
+| 6 | Overview > Marketing card | Ad spend | ₹3.48 Cr | (not shown) | not shown on phone | ₹3.48 Cr (match) |
+| 7 | Overview > Logistics | Forward shipments (Delivery health) | 2,03,114 | 2,42,374 | MISMATCH | 2,03,114 (match) |
+| 8 | Overview > Logistics | RTO % (Delivery health) | 10.9% | 9.1% | MISMATCH | 10.9% (match) |
+| 9 | Overview > Top states (drill-down: Maharashtra) | Maharashtra revenue | ₹5.32 Cr | ₹5.32 Cr | match | ₹5.32 Cr (match) |
+| 10 | Sales > Overall | Gross revenue | ₹23.56 Cr | ₹23.56 Cr | match | ₹23.56 Cr (match) |
+| 11 | Sales > Overall | Return % (value) | 17.3% | 17.3% | match | 17.3% (match) |
+| 12 | Sales > Overall | Return % (change) | ▼ 2.1 pt | — | MISMATCH | ▼2.1 pts (match) |
+| 13 | Sales > D2C | Net revenue (change) | ▼ 7.6% | ▼7.6% | match | ▼7.6% (match) |
+| 14 | Sales > D2C | Return % (change) | ▼ 1.3 pt | ▲33.1% | MISMATCH | ▼1.3 pts (match) |
+| 15 | Sales > D2C > Mobility (sub-tab) | Gross revenue (change) | ▲ 50.2% | ▼94.1% | MISMATCH | ▲50.2% (match) |
+| 16 | Sales > D2C (drill-down: state Maharashtra) | Maharashtra revenue | ₹2.95 Cr | ₹2.10 Cr | MISMATCH | ₹2.95 Cr (match) |
+| 17 | Sales > Amazon > Seller Central (sub-tab) | Net revenue | ₹1.90 Cr | ₹1.69 Cr | MISMATCH | ₹1.90 Cr (match) |
+| 18 | Sales > Amazon > Vendor Central (sub-tab) | Return % | 20.6% | 24.9% | MISMATCH | 20.6% (match) |
+| 19 | Sales > Flipkart | Net revenue (change) | ▲ 67.2% | ▲51.6% | MISMATCH | ▲67.2% (match) |
+| 20 | Sales > Offline > Stockist (sub-tab) | Credit notes ex GST (tile) | ₹8.36 L | 68.6% | MISMATCH | ₹8.36 L (match) |
+| 21 | Sales > Offline > Stockist (sub-tab) | Return % (tile) | 68.6% | (not shown) | not shown on phone | 68.6% (match) |
+| 22 | Sales > Blinkit | Orders (change) | ▲ 17.1% | ▲17.1% | match | ▲17.1% (match) |
+| 23 | P&L > D2C | Net revenue | ₹8.74 Cr | ₹8.74 Cr | match | ₹8.74 Cr (match) |
+| 24 | P&L > D2C | Return % (change, points) | ▼ 1.3 pt | ▼15.1% | MISMATCH | ▼1.3 pts (match) |
+| 25 | P&L > D2C | CM1 (rupees) | ₹2.85 Cr | ₹2.85 Cr32.6% | match | ₹2.85 Cr (match) |
+| 26 | P&L > Overall | Return % (value) | 17.3% | 6.1% | MISMATCH | 17.3% (match) |
+| 27 | P&L > Overall | CM1 shown at all | 30.9% | (not shown) | not shown on phone | 30.9% (match) |
+| 28 | P&L > Offline | Credit notes (ex GST, rupees) | ₹9.12 L | (not shown) | not shown on phone | ₹9.12 L (match) |
+| 29 | P&L > Amazon > Vendor Central (sub-tab) | Gross revenue | ₹3.54 Cr | ₹3.54 Cr | match | ₹3.54 Cr (match) |
+| 30 | P&L > D2C (drill-down: product row) | Cloud Comfort Arch Support Slippers revenue | ₹73.01 L | ₹73.01 L | match | ₹73.01 L (match) |
+| 31 | Ads > Overall | Orders | 1,32,766 | 1,35,767 | MISMATCH | 1,32,766 (match) |
+| 32 | Ads > Overall | Cost / order | ₹262 | ₹256 | MISMATCH | ₹262 (match) |
+| 33 | Ads > Overall | ROAS | 5.20x | 5.20x | match | 5.20x (match) |
+| 34 | Ads > Overall | Watchlist: Spending at a loss (products) | 20 | (not shown) | not shown on phone | 20 (match) |
+| 35 | Ads > D2C (channel tab) | Ad spend | ₹2.87 Cr | ₹2.87 Cr | match | ₹2.87 Cr (match) |
+| 36 | Ads > D2C (channel tab) | Breakeven ROAS | 3.92 | (not shown) | not shown on phone | 3.92 (match) |
+| 37 | Ads > Amazon (channel tab) | Cost / order | ₹105 | ₹255 | MISMATCH | ₹105 (match) |
+| 38 | Ads > D2C (drill-down: watchlist rule) | Spending at a loss (products) | 27 | 27 | match | 27 (match) |
+| 39 | Inventory > Health | Total inventory (units) | 10,25,699 | 10.26L | match | 10.26L (match) |
+| 40 | Inventory > Health | Days of inventory | 57 | 57 | match | 57 (match) |
+| 41 | Inventory > Health | Ready-to-ship cover (days) | 12 | (not shown) | not shown on phone | 12 (match) |
+| 42 | Inventory > Health | Website vs warehouse: live with no / critical stock (SKUs) | 51 | (not shown) | not shown on phone | 51 (match) |
+| 43 | Inventory > Health (drill-down: PNQ warehouse) | PNQ allocation % | 121% | 121% | match | 121% (match) |
+| 44 | Inventory > Sales & allocation | Momentum | −44% | -29% | MISMATCH | −44% (match) |
+| 45 | Inventory > Sales & allocation | Fill rate | 38% | 38% | match | 38% (match) |
+| 46 | Inventory > Sales & allocation | B2C share of units | 50.8% | 77 | MISMATCH | 50.8% (match) |
+| 47 | Inventory > Sales & allocation (drill-down: PNQ row) | PNQ shipped units | 73,381 | 73,381 | match | 73,381 (match) |
+| 48 | Logistics > Performance (Forward) | RTO % | 6.3% | 6.3% | match | 6.3% (match) |
+| 49 | Logistics > Performance (Forward) | FASR % (change of the rate) | ▲ 6.1% | ▲13.0% | MISMATCH | ▲6.1% (match) |
+| 50 | Logistics > Performance (Forward) | RASR % (change of the rate) | ▲ 4.7% | ▲11.5% | MISMATCH | ▲4.7% (match) |
+| 51 | Logistics > Performance > Reverse (sub-tab) | Failed pickup % | 22.6% | (not shown) | not shown on phone | 22.6% (match) |
+| 52 | Logistics > Performance (drill-down: courier Bluedart) | Bluedart RTO % | 7.0% | 6.96 | match | 6.96 (match) |
+| 53 | Logistics > Cost > Overview | Total logistics cost | ₹4.10 Cr | ₹4.10 Cr | match | ₹4.10 Cr (match) |
+| 54 | Logistics > Cost > Overview | Logistics % of value | 9.28% | 6.01% | MISMATCH | 9.28% (match) |
+| 55 | Logistics > Cost > B2C (sub-tab) | B2C cost (change vs previous month) | ▼ 7.4% | ▼30.1% | MISMATCH | ▼7.4% (match) |
+| 56 | Logistics > Cost > B2C (drill-down: Bluedart) | Bluedart cost | ₹1.51 Cr | ₹1.51 Cr | match | ₹1.51 Cr (match) |
+| 57 | Customer > Overview | Customers | 69,943 | 69,943 | match | 69,943 (match) |
+| 58 | Customer > Overview | Repeat revenue % (change, points) | ▼ 1.5 pts | ▼3.9% | MISMATCH | ▼1.5 pts (match) |
+| 59 | Customer > Overview | CAC | ₹613 | ₹613 | match | ₹613 (match) |
+| 60 | Customer > Segments & RFM (sub-tab) | Revenue, last 12 months (value) | ₹341.10 Cr | ₹341.10 Cr | match | ₹341.10 Cr (match) |
+| 61 | Customer > Segments & RFM (sub-tab) | Win-back customers | 10.94 L | 10,94,094 | match | 10,94,094 (match) |
+| 62 | Customer > Segments & RFM (drill-down: Hibernating) | Hibernating customers | 9.54 L | 9,53,803 | match | 9,53,803 (match) |
+| 63 | Customer > Support > Overview | Tickets (interactions) per day | 2,745 | 2,745 | match | 2,745 (match) |
+| 64 | Customer > Support > Overview | Avg resolution time | 27.1h | (not shown) | not shown on phone | 27.1h (match) |
+| 65 | Customer > Support > Overview | Callers answered | 95.8% | 95.8% | match | 95.8% (match) |
+| 66 | Customer > Support > Overview | First response (chat) | 42.8m | 42.8m | match | 42.8m (match) |
+| 67 | Customer > Support > Pending (sub-tab) | Pending > 8 days (tickets) | 1,294 | 1,294 | match | 1,294 (match) |
+| 68 | Logistics > Performance > Reverse (sub-tab) | RTO % tile (phone) vs Failed pickup % (desktop) | Failed pickup % 22.6% | RTO % 0.0% | MISMATCH (read by hand: .parity/probe3.mjs) | 22.6% (match) |
+| 69 | Logistics > Performance > Reverse (sub-tab) | FASR % (change) | ▲ 4.0% | ▲53.7% | MISMATCH (read by hand: .parity/probe3.mjs) | ▲4.0% (match) |
+| 70 | Logistics > Performance > Reverse (sub-tab) | RASR % (change) | ▼ 66.7% | ▼50.8% | MISMATCH (read by hand: .parity/probe3.mjs) | ▼66.7% (match) |
 
 
-Raw JSON: `docs/responsive/parity_baseline/baseline_before.json`.
+### Final spot check (final code, 22 Dec 2026)
+
+All 87 numbers of the script (87 match, 0 mismatch, 0 not shown on phone, 0 reader failed): `docs/responsive/parity_baseline/after.md` / `after.json`. Same page, date range (1 - 11 Dec 2026 vs 20 - 30 Nov), filters (none), admin login and cached API for desktop (1366) and phone (390). Selection of 40 below, at least one sub-tab and one drill-down per section (Overview has no sub-tab: its Logistics and Marketing cards stand in; Support has no numeric sheet: the agent leaderboard row is its drill-down).
+
+| # | Section | Page | Metric | Desktop | Phone | Match |
+|---|---|---|---|---|---|---|
+| 1 | O | Overview | Gross revenue | ₹23.56 Cr | ₹23.56 Cr | match |
+| 2 | O | Overview | Return % (change) | ▼ 2.1 pt | ▼2.1 pts | match |
+| 3 | O | Overview | Orders (change) | ▼ 2.1% | ▼2.1% | match |
+| 4 | O | Overview > Marketing card | Ad spend | ₹3.48 Cr | ₹3.48 Cr | match |
+| 5 | O | Overview > Logistics | Forward shipments (Delivery health) | 2,03,114 | 2,03,114 | match |
+| 6 | O | Overview > Logistics | NDR % | 20.7% | 20.7% | match |
+| 7 | O | Overview > Top states (drill-down: Maharashtra) | Maharashtra revenue | ₹5.32 Cr | ₹5.32 Cr | match |
+| 8 | S | Sales > Overall | Return % (change) | ▼ 2.1 pt | ▼2.1 pts | match |
+| 9 | S | Sales > D2C > Mobility (sub-tab) | Gross revenue (change) | ▲ 50.2% | ▲50.2% | match |
+| 10 | S | Sales > D2C (drill-down: state Maharashtra) | Maharashtra revenue | ₹2.95 Cr | ₹2.95 Cr | match |
+| 11 | S | Sales > Amazon > Vendor Central (sub-tab) | Return % | 20.6% | 20.6% | match |
+| 12 | S | Sales > Offline > Stockist (sub-tab) | Credit notes ex GST (tile) | ₹8.36 L | ₹8.36 L | match |
+| 13 | S | Sales > D2C > Return analysis | Total return % booked so far (value) | 17.2% | 17.2% | match |
+| 14 | S | Sales > D2C > Return analysis (drill-down: product row) | Orthotics Posture Corrector total return % | 16.5% | 16.5% | match |
+| 15 | P | P&L > Overall | Return % (value) | 17.3% | 17.3% | match |
+| 16 | P | P&L > Overall | CM1 shown at all | 30.9% | 30.9% | match |
+| 17 | P | P&L > Amazon > Seller Central (sub-tab) | Expected return % (change, points) | ▼ 3.0 pt | ▼3.0 pts | match |
+| 18 | P | P&L > Offline > Stockist (sub-tab) | Credit notes (ex GST, rupees) | ₹8.36 L | ₹8.36 L | match |
+| 19 | P | P&L > D2C (drill-down: product row) | Cloud Comfort Arch Support Slippers revenue | ₹73.01 L | ₹73.01 L | match |
+| 20 | A | Ads > Overall | Orders | 1,32,766 | 1,32,766 | match |
+| 21 | A | Ads > Amazon (channel tab) | Breakeven ROAS | 5.12 | 5.12 | match |
+| 22 | A | Ads > D2C (drill-down: watchlist rule) | Spending at a loss (products) | 27 | 27 | match |
+| 23 | I | Inventory > Health | Ready-to-ship cover (days) | 12 | 12 | match |
+| 24 | I | Inventory > Health (drill-down: PNQ warehouse) | PNQ allocation % | 121% | 121% | match |
+| 25 | I | Inventory > Sales & allocation | Momentum | −44% | −44% | match |
+| 26 | I | Inventory > Sales & allocation | B2C share of units | 50.8% | 50.8% | match |
+| 27 | I | Inventory > Sales & allocation (drill-down: PNQ row) | PNQ shipped units | 73,381 | 73,381 | match |
+| 28 | L | Logistics > Performance (Forward) | FASR % (change of the rate) | ▲ 6.1% | ▲6.1% | match |
+| 29 | L | Logistics > Performance > Reverse (sub-tab) | Failed pickup % | 22.6% | 22.6% | match |
+| 30 | L | Logistics > Performance > Reverse (sub-tab) | RASR % (change of the rate) | ▼ 66.7% | ▼66.7% | match |
+| 31 | L | Logistics > Performance (drill-down: courier Bluedart) | Bluedart RTO % | 7.0% | 6.96 | match |
+| 32 | L | Logistics > Cost > Overview | Logistics % of value | 9.28% | 9.28% | match |
+| 33 | L | Logistics > Cost > B2C (sub-tab) | B2C cost (change vs previous month) | ▼ 7.4% | ▼7.4% | match |
+| 34 | L | Logistics > Cost > B2C (drill-down: Bluedart) | Bluedart cost | ₹1.51 Cr | ₹1.51 Cr | match |
+| 35 | C | Customer > Overview | Repeat revenue % (change, points) | ▼ 1.5 pts | ▼1.5 pts | match |
+| 36 | C | Customer > Segments & RFM (sub-tab) | Revenue, last 12 months (value) | ₹341.10 Cr | ₹341.10 Cr | match |
+| 37 | C | Customer > Segments & RFM (drill-down: Hibernating) | Hibernating customers | 9.54 L | 9,53,803 | match |
+| 38 | U | Customer > Support > Overview | Avg resolution time | 27.1h | 27.1h | match |
+| 39 | U | Customer > Support > Pending (sub-tab) | Pending > 8 days (tickets) | 1,294 | 1,294 | match |
+| 40 | U | Customer > Support > Agent leaderboard (drill-down: agent row) | Surajit Sarkar interactions | 1,608 | 1,608 | match |
+
+Reader notes: the phone tile labels differ from desktop in places by design ("Exp. return" / "Returns" for "Expected return %", "Net rev" for "Net revenue"); the script maps them. The Offline Return % is booked (credit notes / gross), as on desktop. Phone changes in points are printed "pts", desktop "pt".
+
+Raw JSON: `docs/responsive/parity_baseline/baseline_before.json` (before), `docs/responsive/parity_baseline/after.json` (after).
 
 ## 7. Coverage checklist
 
@@ -350,70 +403,119 @@ Raw JSON: `docs/responsive/parity_baseline/baseline_before.json`.
 
 | Page | Tab / sub-tab | Drill-down / sheet | Matches desktop? | Status (item) | Result |
 |---|---|---|---|---|---|
-| Overview | main: hero, Channel scorecard, Product performance, Top states, Logistics & Ops, State of the business | state -> cities sheet, product list full-screen, date picker | tiles yes; Return change no; Orders change no; Logistics no; Marketing missing; pace, gross flow missing | M2, M1, M9, M10, M7, M11, M8, N5 | |
-| Sales | Overall | channel share row -> channel tab, category / product / SKU lists + sheets, state / city sheet | gross yes, Return change no, pace missing | M1, M2, M7, M8, M11, M14, N3, N4 | |
-| Sales | D2C Overall | return reasons sheet, category list, region / tier | value yes; changes partly; states net | M1, M2, M6, M14, M16 | |
-| Sales | D2C > MyFrido | same | no (previous period) | M4, M1 | |
-| Sales | D2C > Mobility | same | no (previous period) | M4, M1, N15 | |
-| Sales | D2C > Return analysis (Overall / MyFrido / Mobility) | product / payment / reason sheets | label and changes no | M12 | |
-| Sales | EBO | Stores list + sheet | values yes; label "Total return %" | M1, M2, M16 | |
-| Sales | Amazon Overall | accounts list | no | M3, M1, M2 | |
-| Sales | Amazon > Seller Central | category list | no (net, units) | M3 | |
-| Sales | Amazon > Vendor Central | accounts list | no (net, return %) | M3 | |
-| Sales | Flipkart | | net change no; Delivered % missing | M2, M15, M1 | |
-| Sales | Blinkit / Instamart / Zepto | category lists | orders change yes; "Return % not available" note missing | M1 (note) | |
-| Sales | CRED / Firstcry / Myntra | category, SKU lists | values yes; no changes shown | M2, M1 | |
-| Sales | International | placeholder | no (₹, orders missing) | M13 | |
-| Sales | Offline Overall | category list | no (credit notes, return %) | M5, M11 | |
-| Sales | Offline > B2B / Stockist / MT GT / Miscellaneous | same | no | M5 | |
-| P&L | Overall | margin watchlist, margin matrix, Biggest fixes, product list + sheet | gross, net yes; Return % no; GM / CM1 / CM2 / ROAS missing | M17, M19, M20 | |
-| P&L | D2C (Overall / MyFrido / Mobility) | rule list, product sheet | net, CM1 yes; Return % change no | M17, M20, M21 | |
-| P&L | EBO, Flipkart, Blinkit, CRED, Firstcry, Instamart, Zepto, Myntra, International | same | Return % change no | M17, M20 | |
-| P&L | Amazon Overall / SC / VC | same | gross yes | M17, M20 | |
-| P&L | Offline Overall / B2B / Stockist / MT GT / Misc | same | no (credit notes) | M18, M17, M21 | |
-| P&L | Product cost Overall / Domestic / Import / In-house | SKU sheet, review sheet, data-health sheet | not baselined (needs Supabase mock) | N8 (verify) | |
-| P&L | Product cost Packaging | product / SKU sheet | not baselined | verify | |
-| P&L | Planning tools (Price simulator, Breakeven ROAS, B2B costing, PO approval) | result sheet | out of scope, no number change | skip (tools unchanged by the revamp) | |
-| Ads | Overall | day sheet, month sheet, rule list, product sheet, category list, share sheet | ROAS, spend yes; Orders, Cost / order no; loss rule and breakeven missing | M22, M23 | |
-| Ads | D2C / Amazon / Flipkart / Myntra / Blinkit / Zepto / Instamart | same | D2C spend yes; Amazon cost / order no; breakeven missing | M22, M23 | |
-| Ads | CRED | by category / product list | numbers yes, layout old | N7 | |
-| Inventory | Health | warehouse sheet, stock explorer (category -> SKU), ageing lists, filters | totals, DOI, allocation yes; cover and website card missing | M35, M36 | |
-| Inventory | Health > Out-of-stock loss | OOS SKU sheet | loss, SKUs yes; wording | N13 | |
-| Inventory | Health > Inventory cost, Historical inventory (admin) | month sheets | not baselined | verify | |
-| Inventory | Sales & allocation | location row sheet, biggest movers, daily sales by product | fill rate, PNQ yes; Momentum, mix no; ship-from missing | M32, M33, M34, M8 | |
-| Inventory | Inward | vendor / SKU lists | vendor columns missing | N11 | |
-| Logistics | Performance Forward | courier sheet, RTO ageing / delivery ageing / reasons, NDR sheet, weight, geography | RTO yes; FASR / RASR changes no; Total attempted missing | M24, M26, N10 | |
-| Logistics | Performance Reverse (Filters > Reverse) | same | no | M25, M24 | |
-| Logistics | Cost Overview | partner sheet, month table | total yes; % of value no | M27, M28, M29 | |
-| Logistics | Cost B2C | courier sheet, monthly table | cost yes; change no | M28, M29 | |
-| Logistics | Cost FTL/PTL | lane / transporter sheets | not baselined; notes missing | M30, M28, M29 | |
-| Logistics | Cost 3PL | warehouse sheet | not baselined; notes missing | M30, M28, M29 | |
-| Logistics | Courier allocation (Overview, Rule proposals, Pincodes, Standards & cost) | rule / pincode / account views | no (different page and data) | M31 | |
-| Logistics | CN received | list | not baselined | verify | |
-| Customer | Intelligence Overview | rule list, previous-period sheets | counts yes; Repeat change no | M37, M8 | |
-| Customer | Intelligence Acquisition / Retention / Behaviour / Segments / Discounts | cohort heatmap, cross-sell, segment sheet | Segments counts yes, label no | M38, N12 | |
-| Customer | Support (Overview, Volume, Speed & SLA, Calls, Demand, Pending, Detailed KPIs as sections) | heatmap full screen, pending lists, TTR sheet | counts yes; tiles missing | M39 | |
-| Customer | Agent Activity (Voice / Chat / ORM / Email) | agent sheet | not comparable (API not cached) | verify when the API is reachable | |
-| All | Date picker, filter sheets, header, bottom bar, launcher | | phone-specific | skip (desktop patterns: drawers, modals) | |
-| All | Alerts bell, notifications sheet | | same data | skip | |
-| Documents, NavAI, Profile, COGS, Logistics ledger, Purchase ledger, Packaging BOM | | | no revamp number changes | skip | |
+| Overview | main: hero, Channel scorecard, Product performance, Top states, Logistics & Ops, State of the business | state -> cities sheet, product list full-screen, date picker | tiles yes; Return change no; Orders change no; Logistics no; Marketing missing; pace, gross flow missing | M2, M1, M9, M10, M7, M11, M8, N5 | fixed (M2 headline from the same model, M7 pace card, M9 forward logistics on the matured window, M10 Marketing card gated by `overview:ads`, M11 gross-flow card, M8); Top movers / Needs attention / Marketing "open Ads" link: waiting for OK |
+| Sales | Overall | channel share row -> channel tab, category / product / SKU lists + sheets, state / city sheet | gross yes, Return change no, pace missing | M1, M2, M7, M8, M11, M14, N3, N4 | fixed (M1, M2, M7, M8, M14, N3, N16); M11 card skipped (desktop Sales Overall has none); N4 Top movers: waiting for OK |
+| Sales | D2C Overall | return reasons sheet, category list, region / tier | value yes; changes partly; states net | M1, M2, M6, M14, M16 | fixed (M1, M2, M6, M14, M16); "Reconciling difference (net basis)" row: waiting for OK (not reproducible in the cached data) |
+| Sales | D2C > MyFrido | same | no (previous period) | M4, M1 | fixed (M4, M1) |
+| Sales | D2C > Mobility | same | no (previous period) | M4, M1, N15 | fixed (M4, M1, N15) |
+| Sales | D2C > Return analysis (Overall / MyFrido / Mobility) | product / payment / reason sheets | label and changes no | M12 | fixed (M12; the entry card on D2C now shows the change in points too, found in QA) |
+| Sales | EBO | Stores list + sheet | values yes; label "Total return %" | M1, M2, M16 | fixed (M1, M2, M16) |
+| Sales | Amazon Overall | accounts list | no | M3, M1, M2 | fixed (M3, M1, M2) |
+| Sales | Amazon > Seller Central | category list | no (net, units) | M3 | fixed (M3) |
+| Sales | Amazon > Vendor Central | accounts list | no (net, return %) | M3 | fixed (M3) |
+| Sales | Flipkart | | net change no; Delivered % missing | M2, M15, M1 | fixed (M2, M15, M1) |
+| Sales | Blinkit / Instamart / Zepto | category lists | orders change yes; "Return % not available" note missing | M1 (note) | fixed (M1: "Not available" tile) |
+| Sales | CRED / Firstcry / Myntra | category, SKU lists | values yes; no changes shown | M2, M1 | fixed (M2, M1) |
+| Sales | International | placeholder | no (₹, orders missing) | M13 | fixed (M13) |
+| Sales | Offline Overall | category list | no (credit notes, return %) | M5, M11 | fixed (M5, M11) |
+| Sales | Offline > B2B / Stockist / MT GT / Miscellaneous | same | no | M5 | fixed (M5) |
+| P&L | Overall | margin watchlist, margin matrix, Biggest fixes, product list + sheet | gross, net yes; Return % no; GM / CM1 / CM2 / ROAS missing | M17, M19, M20 | fixed (M17, M19, M20, M21; QA: the old "In progress" strip is gone from Overall because it contradicted the new tiles) |
+| P&L | D2C (Overall / MyFrido / Mobility) | rule list, product sheet | net, CM1 yes; Return % change no | M17, M20, M21 | fixed (M17, M20, M21) |
+| P&L | EBO, Flipkart, Blinkit, CRED, Firstcry, Instamart, Zepto, Myntra, International | same | Return % change no | M17, M20 | fixed (M17, M20; International return shows "—" as desktop) |
+| P&L | Amazon Overall / SC / VC | same | gross yes | M17, M20 | fixed (M17, M20) |
+| P&L | Offline Overall / B2B / Stockist / MT GT / Misc | same | no (credit notes) | M18, M17, M21 | fixed (M18, M17, M21) |
+| P&L | Product cost Overall / Domestic / Import / In-house | SKU sheet, review sheet, data-health sheet | not baselined (needs Supabase mock) | N8 (verify) | matches (checked on the Supabase-backed mock on :3001: tiles and weighted group rows equal desktop, N8); no change needed |
+| P&L | Product cost Packaging | product / SKU sheet | not baselined | verify | skip: unchanged by this branch (no number or wording change); render checked only |
+| P&L | Planning tools (Price simulator, Breakeven ROAS, B2B costing, PO approval) | result sheet | out of scope, no number change | skip (tools unchanged by the revamp) | skip: tools unchanged by the revamp |
+| Ads | Overall | day sheet, month sheet, rule list, product sheet, category list, share sheet | ROAS, spend yes; Orders, Cost / order no; loss rule and breakeven missing | M22, M23 | fixed (M22, M23) |
+| Ads | D2C / Amazon / Flipkart / Myntra / Blinkit / Zepto / Instamart | same | D2C spend yes; Amazon cost / order no; breakeven missing | M22, M23 | fixed (M22, M23); category filter chips (N9): waiting for OK |
+| Ads | CRED | by category / product list | numbers yes, layout old | N7 | fixed (N7); "Last 6 months" chart: waiting for OK |
+| Inventory | Health | warehouse sheet, stock explorer (category -> SKU), ageing lists, filters | totals, DOI, allocation yes; cover and website card missing | M35, M36 | fixed (M35, M36) |
+| Inventory | Health > Out-of-stock loss | OOS SKU sheet | loss, SKUs yes; wording | N13 | fixed (N13) |
+| Inventory | Health > Inventory cost, Historical inventory (admin) | month sheets | not baselined | verify | fixed (N1 colours); numbers not comparable in the cached environment (API not served): verify after deploy |
+| Inventory | Sales & allocation | location row sheet, biggest movers, daily sales by product | fill rate, PNQ yes; Momentum, mix no; ship-from missing | M32, M33, M34, M8 | fixed (M32, M33, M34, M8) |
+| Inventory | Inward | vendor / SKU lists | vendor columns missing | N11 | partly fixed (N11: Status, last-GRN age, Units / GRN); Main vendor: waiting for OK |
+| Logistics | Performance Forward | courier sheet, RTO ageing / delivery ageing / reasons, NDR sheet, weight, geography | RTO yes; FASR / RASR changes no; Total attempted missing | M24, M26, N10 | fixed (M24, M26, N10) |
+| Logistics | Performance Reverse (Filters > Reverse) | same | no | M25, M24 | fixed (M25, M24); a separate Reverse tab on the phone: waiting for OK (stays under Filters) |
+| Logistics | Cost Overview | partner sheet, month table | total yes; % of value no | M27, M28, M29 | fixed (M27, M28); hatched part-invoiced bars (M29): waiting for OK |
+| Logistics | Cost B2C | courier sheet, monthly table | cost yes; change no | M28, M29 | fixed (M28, M30); hatching waiting for OK |
+| Logistics | Cost FTL/PTL | lane / transporter sheets | not baselined; notes missing | M30, M28, M29 | fixed (M28, M30; by code and unit test, no desktop figure to compare); hatching waiting for OK |
+| Logistics | Cost 3PL | warehouse sheet | not baselined; notes missing | M30, M28, M29 | fixed (M28, M30; by code and unit test); hatching waiting for OK |
+| Logistics | Courier allocation (Overview, Rule proposals, Pincodes, Standards & cost) | rule / pincode / account views | no (different page and data) | M31 | waiting for OK (M31): the phone keeps the old BigQuery-based page; draft plan in section 9 |
+| Logistics | CN received | list | not baselined | verify | skip: no revamp number change, not baselined |
+| Customer | Intelligence Overview | rule list, previous-period sheets | counts yes; Repeat change no | M37, M8 | fixed (M37, M8) |
+| Customer | Intelligence Acquisition / Retention / Behaviour / Segments / Discounts | cohort heatmap, cross-sell, segment sheet | Segments counts yes, label no | M38, N12 | fixed (M38, N12, change in points, N1 colours) |
+| Customer | Support (Overview, Volume, Speed & SLA, Calls, Demand, Pending, Detailed KPIs as sections) | heatmap full screen, pending lists, TTR sheet | counts yes; tiles missing | M39 | fixed (M39, N1) |
+| Customer | Agent Activity (Voice / Chat / ORM / Email) | agent sheet | not comparable (API not cached) | verify when the API is reachable | skip: `/api/agent-activity` is not served by the cached API (both layouts show "Couldn't load this card"); no number or wording changed; verify after deploy |
+| All | Date picker, filter sheets, header, bottom bar, launcher | | phone-specific | skip (desktop patterns: drawers, modals) | skip: phone-specific |
+| All | Alerts bell, notifications sheet | | same data | skip | skip: same data |
+| Documents, NavAI, Profile, COGS, Logistics ledger, Purchase ledger, Packaging BOM | | | no revamp number changes | skip | skip: no revamp number changes |
 
-## 8. Visual QA (filled by builders)
+## 8. Visual QA
 
-| Screen / width | 390 | 360 | 768 | 1366 | Loading + loaded | Result (OK / fixed, before / after shot) |
+Every changed screen was captured by the verifier at 390, 360, 768 and 1366 (admin, cached API, fake clock 12 Dec 2026 10:00 IST), loaded and loading (first 0.9 s), and looked at, for this branch and for the base `fix/mobile-skeletons` (46cc7f45). 77 routes / tabs x 4 widths = 308 loaded shots each; the phone shots are one tall page (the app scrolls inside its container, so the viewport is grown to the tallest scroller). Automatic checks on every phone screen at 390 / 360 / 768: `document.scrollWidth - innerWidth` = 0 (no horizontal scroll anywhere) and a DOM scan for text that runs past the screen or is cut by overflow (`.parity/overflow.mjs`; only ellipsis on long product / account names and scrolling chip rows remain, plus the three pre-existing tile labels listed below). Scripts: `.parity/shoot.mjs`, `.parity/overflow.mjs`, `.parity/sheet.py` (the before / after pixel comparison is a short Pillow `ImageChops.difference` loop over the same file names; shots themselves are not committed except the compact set below).
+
+Compact set (downscaled JPEG, 3.5 MB): `docs/responsive/parity_shots/<screen>_390_before.jpg` (base) and `<screen>_390_after.jpg`, plus `_360_after`, `_768_after` for the screens fixed in QA and `loading_390_before.jpg` / `loading_390_after.jpg` (first-paint montage of 8 screens).
+
+| Screen | 390 | 360 | 768 | 1366 | Loading + loaded | Result (shots) |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| Overview | OK | OK | OK | identical | both OK | OK. New: Marketing card (admin only), pace, gross-flow, logistics block (`overview_390_before/after`). Asha: no Marketing card (page 823 px shorter) |
+| Sales Overall, Amazon (Overall / SC / VC), Flipkart, Blinkit, Instamart, Zepto, CRED, Firstcry, Myntra, EBO, International | OK | OK | OK | identical | both OK | OK (`sales_all_*`, `sales_flipkart_*`) |
+| Sales D2C, MyFrido, Mobility | OK | OK | OK | identical | both OK | **fixed**: the "Return analysis" entry card showed the change as relative % (▼20.2%) while its page and the desktop say points; now ▼4.3 pts (`sales_shopify_390_before/after`) |
+| Sales Return analysis | OK | OK | OK | identical | both OK | OK (`sales_returns_*`); header title not cut at 360 |
+| Sales Offline (Overall, B2B, Stockist, MT GT, Misc) | OK | OK | OK | identical | both OK | OK. Known: hero sub-line wraps to a second line at 360, not clipped (`sales_offline_*`) |
+| P&L Overall | OK | OK | OK | identical | both OK | **fixed**: the old "In progress ... they show —" strip contradicted the new GM / CM1 / CM2 tiles; removed on Overall only (`pnl_all_390_before/after`, `pnl_all_768_after`) |
+| P&L D2C, EBO, Amazon, Flipkart, Blinkit, Instamart, Zepto, CRED, Firstcry, Myntra, International, Offline (+ Stockist) | OK | OK | OK | identical | both OK | OK (`pnl_offline_*`) |
+| Product cost Overall / Domestic / Import / In-house / Packaging | OK | OK | OK | identical | both OK | unchanged (pixel-identical to base) |
+| Ads Overall, D2C, Amazon, Flipkart, Myntra, Blinkit, Zepto, Instamart | OK | OK | OK | identical | both OK | OK (`ads_all_*`); bars on the green ramp |
+| Ads CRED | OK | OK | OK | identical | both OK | **fixed**: empty band between the hero text and the tiles (spacer 10 px to 0) (`ads_CRED_*`) |
+| Inventory Health, Sales & allocation, Inward | OK | OK | OK | identical | both OK | OK (`inv_health_*`, `inv_sa_*`); M8 partial day is visible on the Inward trend (dashed last point, hollow dot: the range ends today). Source mix keeps the desktop's source colours (blue Domestic / Import), see section 9 |
+| Logistics Performance (Forward, Reverse via Filters) | OK | OK | OK | identical | both OK | OK (`logi_fwd_*`, `logi_rev_*`) |
+| Logistics Cost (Overview, B2C, FTL/PTL, 3PL) | OK | OK | OK | identical | both OK | OK; part-invoiced note on all four (`cost_overview_*`) |
+| Courier allocation, CN received | OK | OK | OK | identical | both OK | unchanged (pixel-identical to base at all four widths; CN received renders a short page in the cached environment) |
+| Customer Overview, Acquisition, Retention, Purchase behaviour, Spend & discounts | OK | OK | OK | identical | both OK | OK; **fixed**: the second-level tab strip now keeps the selected tab centred (before, at 360 the selected tab sat on the right edge with "Acquisition" cut) |
+| Customer Segments & RFM | OK | OK | OK | identical | both OK | **fixed**: tile label "Win-back customers" was cut ("WIN-BACK CUSTOME..."), the tile now reads "Win-back" (full name in the info) (`cust_SegmentsRFM_390_before/after`, `_360_after`) |
+| Support (Overview ... Detailed KPIs, one long page) | OK | OK | OK | identical | both OK | OK; 12 tiles even (`support_overview_*`) |
+| Agent Activity | error card | same | same | identical | same | unchanged: the cached API does not serve it |
 
-## 9. Waiting for OK / unclear
+Pre-existing, not changed by this branch (identical in the base): tile labels "Days between orders" (Purchase behaviour) and "Avg discount / order" (Spend & discounts) are cut with an ellipsis at 360; summary-hero cards (Customer Segments, Retention, CRED) leave a small gap between the hero text and the tiles; the P&L Margin matrix is cramped. Not reverted, not touched.
 
-- **M31 Courier allocation on phone** is large (L) and the desktop page is an admin ops tool; confirm scope (Overview + Rule proposals first?).
-- **M19 P&L Overall tiles**: desktop Overall now shows GM / CM1 / CM2 (PULSE item 38 still says "not available yet"; the metrics doc is stale). Confirm the phone should show them with the same "Cost sheet couldn't be loaded: estimates" warning.
-- **M10 Marketing card** on Overview phone is new UI; confirm it should follow `overview:ads` like desktop.
-- **N4 / N5** (Top movers, Needs attention) are extra cards; decide whether they are wanted on phone.
-- **Phone Z-RTO tile** (documented as kept on phone in item 60): keep or drop?
-- Items that cannot be measured in the cached environment: Agent Activity, Product cost, Inventory cost / History, CN received, FTL/PTL and 3PL changes (listed as "verify").
-- The current-day rules (M8, M32) cannot trigger on the fake clock (range ends 11 Dec); test with a range that ends today (12 Dec 2026) in the browser and with unit tests.
+Pixel diff (phone and tablet, admin and asha, base vs this branch, loaded): every difference falls in an intended area. List by page: Overview (+1,392 px: pace, gross flow, Marketing, logistics; asha +834 without Marketing), Sales (all channels +260 to +630: Return % / Orders tiles, pace card, location note; Offline +630: credit notes + gross-flow card; International: ₹ and orders; Return analysis: tile changes in points only), P&L (+330 to +840: tiles, Room for ads, ladder wording; Overall +836), Ads (+61 to +186: breakeven strip, loss rule; CRED new layout, Myntra / Logistics / Customer Acquisition: chart colours only, same height), Inventory (Health +1,205, Sales & allocation +941: ship-from, website vs warehouse, cover tile; Inward 130 px: partial-day dashed point), Logistics (Forward: Total attempted tile, chart colours; Reverse -255: failed-pickup tile, empty card hidden; Cost +77: part-invoiced note), Customer (tab strip text, points changes, colours, "Revenue, 12 mo"), Support (+137: four tiles). Identical to base: Courier allocation, Agent Activity, Product cost (5 tabs). Desktop 1366 admin: 77 of 77 screens identical to the base (one 34 px anti-aliasing speck at y = 3073 on Logistics Cost B2C), re-checked after the QA fixes. The old desktop layout no longer exists in this branch (the new layout is always on), so there is no second 1366 layout to compare.
+
+## 9. Waiting for OK (consolidated)
+
+Nothing below is shipped; each has a reason and, where useful, a draft.
+
+| # | Item | Why not done | Draft / what is needed |
+|---|---|---|---|
+| 1 | **Courier allocation phone page (M31)** | Large (L); the desktop page is an admin ops tool on weekly files `public/alloc/*.json`; the phone / tablet keeps the old BigQuery-based page (it also fails on the cached API) | New `src/allocation/CourierAllocMobile.jsx` reading `public/alloc/*.json` through `allocData.js`; cut 1 = Overview + Rule proposals as ranked lists and sheets; cut 2 = Pincodes and Standards & cost; route below 1024 px. Needs scope OK |
+| 2 | Top movers (N4) | Extra card, owner decision | Top 3 up / top 3 down categories vs previous period, same rows as the desktop card |
+| 3 | Needs attention (N5) | Extra card, owner decision | Channels over the return limit or with falling net, tap to open the channel |
+| 4 | Reverse as its own tab on the phone | Owner: stays under Filters > Courier direction | Add a Reverse pill to the Performance header |
+| 5 | Main vendor on Inward (N11) | Needs the vendor master index on the phone cards | Pass `mainVendorIndex` to the Inward phone lists |
+| 6 | Ads category filter chips (N9) | New phone filter UI, not in the MUST list | The unused `AdsMobCatDropdown` exists; data path already works |
+| 7 | Ads CRED "Last 6 months" chart | `useAdsMonthly` is off for CRED, new data path | Enable the monthly hook for CRED |
+| 8 | Marketing card "open Ads" link (Overview) | `OverviewPage` has no navigation prop | Add `onOpenAds` like the other Overview cards |
+| 9 | Hatched part-invoiced bars on the phone Cost trend (M29) | Needs a `partialKeys` prop on the shared `MasterTrendCard`; today a note above the chart, a "part-invoiced" tag in the lists, and the month is left out of every change | Add the prop, draw the month with a hatch |
+| 10 | Chart colours via `CompactRankRow` (G1) | The ranked-list bars on Sales / Overview use one theme green from the shared row; the multi-series ramp (`SERIES`) is not applied there (single series, so nothing looks off). No G1 write-up for this item was found; left as is | Confirm single green is wanted |
+| 11 | "Reconciling difference (net basis)" row on D2C Sub-channels (M16) | The row appears only with an old data file; not reproducible in the cached data | Verify on a live range |
+| 12 | Partial-day check on live data (M8) | The cached data has no 12 Dec; on Sales and Overview no range ends today. The rule is covered by unit tests and is visible on the Inward trend (range 1-12 Dec: dashed last point, hollow dot) | Look at a Sales / Overview range ending today after the first live deploy |
+| 13 | Inventory cost, Historical inventory, Agent Activity, CN received numbers | The cached API does not serve them ("Couldn't load this card") | Compare after deploy; no number or wording changed |
+| 14 | Inward "Source mix" dots and vendor tags keep the desktop source colours (blue Domestic / Import, amber Inhouse) | They identify a source on both layouts and come from the shared page; changing them would touch desktop | Confirm the identity colours stay |
+| 15 | Pre-existing cut tile labels at 360 ("Days between orders", "Avg discount / order") | Not part of this branch, identical in the base | Rename the two tiles or let the label wrap |
+| 16 | Phone Z-RTO tile | Dropped on the phone Delivery row (owner decision, as on desktop) | none |
+
+Verified, no longer waiting: **Product cost weighted group rows (N8)**: compared on the Supabase-backed mock (:3001, read-only), Overall tab, Oct 26: purchase spend ₹4.42 Cr, COGS % of price 46.9% ▲0.3 pts, 75 SKUs costed, not in COGS ₹3.8 L, 37 SKUs above 50%; Ergo Chair ₹4,239 / ₹10,130 / +0.9% / 41.8% / ₹2.08 Cr, Mattress Topper, Cloud Comfort Shoes and Slippers rows equal the desktop (phone rounds rupees, e.g. ₹329 for ₹328.60). The "S&D > X%" pill stays a desktop quick filter (the phone SnD % sort chip covers it).
+
+Environment note: the cached environment shows "Cost sheet couldn't be loaded" on P&L and "Couldn't load this card" on Inventory history; these are the missing COGS and history APIs, not the screens.
 
 ## 10. NavAI note
 
-Phone-only presentation changes; no endpoint, metric or definition changes. NavAI: nothing to update unless M10 / M19 change an `api/*` file (they should not). `docs/PULSE_METRICS.md` item 38 ("Overall P&L: CM1 not available yet") and item 60 ("phone still shows the count-based change") become stale after M19 / M24 and should be reworded then; mention a canary redeploy only if connector files change.
+Phone-only presentation changes; no endpoint, metric or definition changed (`api/*` untouched). Wording refreshed in `docs/PULSE_METRICS.md` and `frido-data-connector/knowledge/PULSE_METRICS.md`: item 38 (Overall P&L now shows GM / CM1 / CM2 / ROAS tiles on desktop and phone), item 60 (phone rate tiles show the change of the rate; Z-RTO tile dropped). Nothing else for NavAI: `ENDPOINT_MAP.md`, `repo-scope.json`, the connector `lib/` logic and `docs/pulse_test_set.csv` need no change. The two wording edits only reach NavAI after the connector is redeployed (canary, manual `gcloud deploy`); until then NavAI answers keep the old wording of items 38 and 60.
+
+## 11. Integration and checks (verifier, 22 Dec 2026)
+
+- Integrity: tree clean after G1-G4 (no stray hunks); the two per-group copies of the check script were merged into one `.parity/check.mjs`.
+- Tests: `npx vitest run`: 895 pass, 3 known failures (`navaiPnlConsistency` x2: International split; `sales/desktop/subTabs` x1: previous-period fields), all present in the base.
+- Build: `npm run build` OK. ESLint on the 57 source files changed since 46cc7f45: 17 errors before and after, identical per file (`InventoryHealthPage` 5, `SalesAllocationPage` 2, `PnLChannelTab` 3, `PnLPage` 7), no new ones.
+- QA fixes made by the verifier: Return analysis entry card in points, P&L Overall "In progress" strip removed, CRED hero gap, Win-back tile label, Customer second-level tab strip centred, check-script readers for the final labels.

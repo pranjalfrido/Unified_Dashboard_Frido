@@ -27,7 +27,7 @@ Tested on cached API (fake clock 12 Dec 2026 10:00 IST), range 1-11 Dec, no live
 
 Environment note: "Cost sheet couldn't be loaded" strip shows on all P&L tabs in the cached env because the COGS API is not served there.
 
-## Phone vs desktop numbers (24 checked, `.parity/check_g2.mjs`, 24/24 match)
+## Phone vs desktop numbers (24 checked, `.parity/check.mjs`, 24/24 match)
 | # | Page | Metric | Desktop | Phone | Result |
 |---|---|---|---|---|---|
 | 1 | P&L > D2C | Net revenue | ₹8.74 Cr | ₹8.74 Cr | match |

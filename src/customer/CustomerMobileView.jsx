@@ -289,7 +289,7 @@ function Segments({ cd, layout, end }) {
     { key: 'risk', label: 'Revenue at risk', value: fmt(s.atRiskRev), def: `Every win-back segment: ${Object.keys(SEG_META).filter(n => ['WIN-BACK', 'URGENT SAVE'].includes(SEG_META[n].action)).join(', ')} (${s.atRiskSegs.length} with customers now)` },
     { key: 'healthy', label: 'Healthy base revenue', tileLabel: 'Healthy base rev', value: fmt(s.healthyRev), def: 'Champions + Loyal Customers' },
     { key: 'life', label: 'Revenue, last 12 months', tileLabel: 'Revenue, 12 mo', value: fmt(s.totalRev), sub: 'all segments', def: 'Revenue of all segments combined over the 12-month RFM window (not lifetime).' },
-    { key: 'wbc', label: 'Win-back customers', value: fmtN(s.atRiskCust), def: 'Customers in WIN-BACK / URGENT SAVE segments' },
+    { key: 'wbc', label: 'Win-back customers', tileLabel: 'Win-back', value: fmtN(s.atRiskCust), def: 'Customers in WIN-BACK / URGENT SAVE segments' },
   ]
   const grid = Array.from({ length: 3 }, () => Array.from({ length: 3 }, () => []))
   for (const seg of cd.rfm || []) { const pl = GRID_PLACEMENT[seg.segment]; if (pl) grid[pl.row][pl.col].push(seg) }

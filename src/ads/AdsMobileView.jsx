@@ -76,7 +76,7 @@ export default function AdsMobileView({
   return (
     <div className="ads-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24 }}>
       {credMode && <InfoStrip text="CRED spend is one monthly manual figure, not read from an ad platform. It is shared across categories and products by their share of CRED revenue." />}
-      <MasterTrendCard key={channel} metrics={metrics} rawRows={trendRows} groupTrend={groupSumTrend} start={start} end={end} layout={layout} fillLast={credMode} summary={credMode ? <div style={{ height: 10 }} /> : null} />
+      <MasterTrendCard key={channel} metrics={metrics} rawRows={trendRows} groupTrend={groupSumTrend} start={start} end={end} layout={layout} fillLast={credMode} summary={credMode ? <div style={{ height: 0 }} /> : null} />
 
       {beNote && <div style={{ background: M.card, borderRadius: M.radius.card, padding: '10px 16px', boxShadow: M.cardShadow, fontSize: 13, fontWeight: 600, color: beNote.color }}>Breakeven ROAS {beNote.text}</div>}
 

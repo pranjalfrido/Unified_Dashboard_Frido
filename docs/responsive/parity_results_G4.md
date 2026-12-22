@@ -49,7 +49,7 @@ Skipped by decision: M31 Courier allocation phone page, N4 Top movers, N5 Needs 
 | 66 | First response (chat) | 42.8m | match | 42.8m match |
 | 67 | Pending > 8 days (Pending sub-tab) | 1,294 | match | match |
 
-Run with `node .parity/check_g4.mjs --port 5390 --only I,C,U` (a copy of `check.mjs` with the phone tab names / tile labels updated; reader logic unchanged). 20 of 20 match for these sections. Raw: `.parity/after_g4.json` (first run, before the reader update) and the re-run of the changed rows.
+Run with `node .parity/check.mjs --port 5390 --only I,C,U` (a copy of `check.mjs` with the phone tab names / tile labels updated; reader logic unchanged). 20 of 20 match for these sections. Raw: `.parity/after_g4.json` (first run, before the reader update) and the re-run of the changed rows.
 
 ## 3. Coverage checklist, G4 rows
 
@@ -93,7 +93,7 @@ Horizontal scroll: none on any screen at any width (checked `scrollWidth - inner
 - Website vs warehouse, phone with a Status filter set from the Overview alert rows: the list uses the already filtered feed (the desktop uses the unfiltered feed); minor.
 - Inventory cost / Historical inventory numbers and Agent Activity cannot be compared in the cached environment.
 - M31 Courier allocation phone page, N4 Top movers, N5 Needs attention: decided not to build (owner), listed for OK.
-- `.parity/check_g4.mjs` is committed (e5a897ba) besides `check.mjs`; drop it if you prefer one script.
+- The per-group copy of the check script was merged into the single `.parity/check.mjs` (verifier).
 
 ## 6. NavAI
 
