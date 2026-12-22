@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect, useCallback, Children, laz
 import CapView from '../shell/CapView.jsx'
 import { useIsMobile } from '../responsive/useBreakpoint.js'
 import InventoryHealthMobile from './mobile/InventoryHealthMobile.jsx'
+import { websiteSkus } from './mobile/healthParity.js'
 import {
   IC, fmtNum, fmtInt, fmtDays, GlassCard, KpiTile, StatusChip, SearchableMultiSelect, DraggableTh, SortableTh, ExportButton, exportCsv,
 } from './theme.jsx'
@@ -1137,6 +1138,8 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
       return { ...s, totalInvt, rtdInvt, rawInvt, rawBlockedInvt }
     })
   }, [data, selectedFacilitySet, selectedLocationSet])
+  // Phone: Website vs warehouse card (same SKU rule as the desktop card, see mobile/healthParity.js)
+  const webSkus = useMemo(() => (invMobile ? websiteSkus({ filters, regularSkus, rawSkus: v2?.rawSkus || null }) : null), [invMobile, filters, regularSkus, v2?.rawSkus])
 
   // KPI row totals for the Regular view — summed from regularSkus (Regular-only inventory),
   // not data.summary (company-wide across every facility type).
@@ -1340,7 +1343,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
         skus={filteredSkus} pivot={filteredPivot} regularLocations={regularLocations} filterKey={JSON.stringify(filters)}
         rtdLevel={filters.rtdLevel || []} setRtdLevel={v => setFilters(f => ({ ...f, rtdLevel: v }))} rtdOptions={data.filterOptions?.rtdLevels || []}
         slow={filteredSlowMoving} dead={filteredDeadStock}
-        allowedTabs={allowedTabs} detailSkus={detailSkus} slowSkus={slowSkuSet} deadSkus={deadSkuSet}
+        allowedTabs={allowedTabs} detailSkus={detailSkus} slowSkus={slowSkuSet} deadSkus={deadSkuSet} webSkus={webSkus}
         history={isAdmin && !showDetailOnly ? <LazyOnView><HistoryMobile filters={filters} skus={data.skus} /></LazyOnView> : null} />
     )
   }

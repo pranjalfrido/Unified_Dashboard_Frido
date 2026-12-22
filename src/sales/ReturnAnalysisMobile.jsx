@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { C, fmt, fmtN, exportCSV } from '../utils.js'
+import { C, fmtN, exportCSV } from '../utils.js'
+import { rsTotal as fmt } from '../responsive/phoneMoney.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import MasterTrendCard from '../responsive/MasterTrendCard.jsx'
 import InfoStrip from '../responsive/InfoStrip.jsx'
@@ -48,13 +49,15 @@ function MasterCard({ data, filters, layout }) {
   const k = data.kpis
   const vsPrev = `vs ${prevRangeLabel(filters.start, filters.end)}`
   const of = `of ${fmt(k.totalRevenue)}`
+  const since = immatureSince(filters.end)
+  // Rates change in points (as the desktop tiles); grey while the latest days are still maturing.
   const rate = (key, label, tileLabel, value, prev, sub) => ({
     key, label, tileLabel, def: rateDef[key], value: p1(value), lowerIsBetter: true, sub,
-    delta: chg(value, prev), compare: [{ label: vsPrev, delta: chg(value, prev) }],
+    delta: prev != null ? value - prev : null, deltaPts: true, deltaNeutral: !!since && key !== 'cancelPct',
     point: r => r[key], fmtPoint: p1,
   })
   const metrics = [
-    rate('returnPct', 'Total return %', 'Return %', k.returnPct, k.prevReturnPct, `${fmt(k.totalRevenue * k.returnPct / 100)} returned ${of}`),
+    rate('returnPct', 'Total return % · booked so far', 'Return %', k.returnPct, k.prevReturnPct, `${fmt(k.totalRevenue * k.returnPct / 100)} returned ${of}`),
     rate('cancelPct', 'Cancel %', 'Cancel %', k.cancelPct, k.prevCancelPct, `${of} revenue`),
     rate('rtoPct', 'RTO %', 'RTO %', k.rtoPct, k.prevRtoPct, `${of} revenue`),
     rate('cirPct', 'CIR %', 'CIR %', k.cirPct, k.prevCirPct, `${of} revenue`),
@@ -68,7 +71,6 @@ function MasterCard({ data, filters, layout }) {
   metrics[0].point = r => r.totalReturnPct
   // Order as the desktop tiles: Revenue first (the default hero), then Return %, then the rest.
   metrics.unshift(metrics.pop())
-  const since = immatureSince(filters.end)
   return (
     <MasterTrendCard metrics={metrics} rawRows={data.dailyTrend || []} groupTrend={groupReturnTrend} start={filters.start} end={filters.end} layout={layout}
       note={since ? <InfoStrip text={maturityText(since)} detail="RTO and customer returns take up to ~2 weeks to arrive, so the last days of the range read low (the same 14-day window as Provisional Return % elsewhere)." /> : null} />

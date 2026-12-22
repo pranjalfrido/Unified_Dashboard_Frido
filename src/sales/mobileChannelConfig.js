@@ -1,4 +1,4 @@
-import { fmt } from '../utils.js'
+import { rsTotal as fmt } from '../responsive/phoneMoney.js'
 
 // Sales tab, mobile layout per channel (docs/responsive/SALES_MOBILE_REDESIGN_PROMPT.md, decisions of
 // 2026-10-26). A new channel or card is a change here, not a new layout. Values never come from
@@ -32,26 +32,27 @@ const BASE = ['gross', 'net', 'vsPrev', 'units', 'drr', 'asp']
 const DETAILED = [...BASE, 'cancelPct', 'rtoPct', 'cirPct', 'exchPct', 'totalReturnPct']
 const SIMPLE = [...BASE, 'returnPct']
 
-const QUICK = { tiles: ['gross', 'net', 'dailyNet', 'orders', 'aov', 'asp'], deltas: true, sections: ['categories', 'regionTier', 'geo'], productSorts: BASE, sku: false }
-const MARKET = { tiles: ['gross', 'net', 'dailyNet', 'aov', 'asp', 'orders', 'returnPct', 'cancelPct'], deltas: false, sections: ['categories', 'regionTier', 'geo'], productSorts: SIMPLE, sku: true }
+// Parity with the desktop headline (docs/responsive/MOBILE_PARITY.md M1 M2 M5 M15): Orders on every channel, the return tile on every
+// channel ("Expected return %", booked "Return %" for Offline and Vendor Central, "Not available" where the desktop says so), a ▲/▼ on
+// every headline tile, Credit notes (ex GST) on Offline, Delivered % on Flipkart. An odd last tile stretches over its row (fillLast).
+const QUICK = { tiles: ['gross', 'net', 'orders', 'dailyNet', 'aov', 'asp', 'returnPct'], deltas: true, sections: ['categories', 'regionTier', 'geo'], productSorts: BASE, sku: false }
+const MARKET = { tiles: ['gross', 'net', 'orders', 'dailyNet', 'aov', 'asp', 'returnPct', 'cancelPct'], deltas: true, sections: ['categories', 'regionTier', 'geo'], productSorts: SIMPLE, sku: true }
 
 export const SALES_MOBILE = {
-  all: { tiles: ['gross', 'net', 'atRisk', 'aov', 'dailyNet', 'asp', 'gst', 'returnPct'], deltas: true, sections: ['channelShare', 'categories', 'regionTier', 'geo'], productSorts: SIMPLE, sku: true },
-  shopify: { tiles: ['gross', 'net', 'dailyNet', 'aov', 'asp', 'returnPct', 'rtoPct', 'cirPct', 'cancelPct', 'exchangePct'], deltas: true, sections: ['categories', 'reasons', 'regionTier', 'geo'], productSorts: DETAILED, sku: true },
-  ebo: { tiles: ['gross', 'net', 'dailyNet', 'aov', 'asp', 'returnPct', 'rtoPct', 'cirPct', 'cancelPct', 'exchangePct'], deltas: true, sections: ['categories', 'stores', 'reasons', 'regionTier', 'geo'], productSorts: DETAILED, sku: true },
-  // Amazon Overall: desktop has no ▲/▼ on Returns % → none on the card (all or none).
-  'amazon:all': { tiles: ['gross', 'grossSc', 'grossVc', 'net', 'dailyNet', 'asp', 'aov', 'returnPct'], deltas: false, sections: ['categories', 'accounts', 'geo'], productSorts: SIMPLE, sku: true },
-  'amazon:sc': { tiles: ['gross', 'net', 'gst', 'dailyNet', 'asp', 'aov', 'cancelPct', 'returnPct'], deltas: false, sections: ['categories', 'regionTier', 'geo'], productSorts: SIMPLE, sku: true },
-  'amazon:vc': { tiles: ['gross', 'net', 'gst', 'dailyNet', 'asp', 'returnPct'], deltas: false, sections: ['categories', 'accounts', 'geo'], productSorts: SIMPLE, sku: true },
-  // Flipkart: GST instead of Delivered % (no desktop ▲/▼); Delivered % moves into Returns %'s definition.
-  flipkart: { tiles: ['gross', 'net', 'dailyNet', 'aov', 'asp', 'gst', 'cancelPct', 'returnPct'], deltas: true, sections: ['categories', 'regionTier', 'geo'], productSorts: SIMPLE, sku: true },
+  all: { tiles: ['gross', 'net', 'orders', 'returnPct', 'aov', 'asp', 'atRisk', 'dailyNet', 'gst'], deltas: true, sections: ['channelShare', 'categories', 'regionTier', 'geo'], productSorts: SIMPLE, sku: true },
+  shopify: { tiles: ['gross', 'net', 'orders', 'returnPct', 'aov', 'asp', 'dailyNet', 'rtoPct', 'cirPct', 'cancelPct', 'exchangePct'], deltas: true, sections: ['categories', 'reasons', 'regionTier', 'geo'], productSorts: DETAILED, sku: true },
+  ebo: { tiles: ['gross', 'net', 'orders', 'returnPct', 'aov', 'asp', 'dailyNet', 'rtoPct', 'cirPct', 'cancelPct', 'exchangePct'], deltas: true, sections: ['categories', 'stores', 'reasons', 'regionTier', 'geo'], productSorts: DETAILED, sku: true },
+  'amazon:all': { tiles: ['gross', 'grossSc', 'grossVc', 'net', 'orders', 'returnPct', 'aov', 'asp', 'dailyNet'], deltas: true, sections: ['categories', 'accounts', 'geo'], productSorts: SIMPLE, sku: true },
+  'amazon:sc': { tiles: ['gross', 'net', 'orders', 'returnPct', 'aov', 'asp', 'gst', 'dailyNet', 'cancelPct'], deltas: true, sections: ['categories', 'regionTier', 'geo'], productSorts: SIMPLE, sku: true },
+  'amazon:vc': { tiles: ['gross', 'net', 'orders', 'returnPct', 'gst', 'dailyNet', 'asp'], deltas: true, sections: ['categories', 'accounts', 'geo'], productSorts: SIMPLE, sku: true },
+  flipkart: { tiles: ['gross', 'net', 'orders', 'returnPct', 'delivered', 'aov', 'asp', 'gst', 'dailyNet', 'cancelPct'], deltas: true, sections: ['categories', 'regionTier', 'geo'], productSorts: SIMPLE, sku: true },
   blinkit: QUICK,
   instamart: QUICK,
   zepto: QUICK,
   cred: MARKET,
   firstcry: MARKET,
-  myntra: { ...MARKET, tiles: ['gross', 'net', 'dailyNet', 'aov', 'asp', 'activeProducts', 'returnPct', 'cancelPct'] },
-  offline: { tiles: ['gross', 'net', 'dailyNet', 'aov', 'asp', 'orders', 'upo', 'creditNotesPct'], deltas: true, sections: ['categories', 'regionTier', 'geo'], productSorts: BASE, sku: true },
+  myntra: { ...MARKET, tiles: ['gross', 'net', 'orders', 'dailyNet', 'aov', 'asp', 'activeProducts', 'returnPct', 'cancelPct'] },
+  offline: { tiles: ['gross', 'net', 'orders', 'credit', 'returnPct', 'aov', 'asp', 'dailyNet', 'upo'], deltas: true, sections: ['categories', 'regionTier', 'geo'], productSorts: BASE, sku: true },
   international: { placeholder: { title: 'International sales', text: 'Calculation pending. International orders have their own channel since Aug 2026; the Sales breakdown is not built yet.' } },
 }
 

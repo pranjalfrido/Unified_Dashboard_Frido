@@ -2067,3 +2067,6 @@ span.pm-act{ cursor:default; color:#1f8a4c }
 .app-shell.nl .bar-hv .recharts-bar-rectangle:hover path,
 .app-shell.nl .bar-hv .recharts-bar-rectangle:hover rect{fill:#1f5a3d}
 .app-shell.nl .bar-hv-svg:hover{fill:#1f5a3d}
+
+/* Phone ranked-list bars: theme green (#2f7a55), deepest green on hover when the device has a pointer (CompactRankRow / RankedRow). */
+@media (hover:hover){ button:hover .rk-bar{ background:#1f5a3d !important } }

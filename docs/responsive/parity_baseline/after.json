@@ -1,0 +1,785 @@
+[
+ {
+  "section": "O",
+  "page": "Overview",
+  "metric": "Gross revenue",
+  "desktop": "₹23.56 Cr",
+  "phone": "₹23.56 Cr",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "O",
+  "page": "Overview",
+  "metric": "Net revenue",
+  "desktop": "₹17.42 Cr",
+  "phone": "₹17.42 Cr",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "O",
+  "page": "Overview",
+  "metric": "Return % (value)",
+  "desktop": "17.3%",
+  "phone": "17.3%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "O",
+  "page": "Overview",
+  "metric": "Return % (change)",
+  "desktop": "▼ 2.1 pt",
+  "phone": "▼2.1 pts",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "O",
+  "page": "Overview",
+  "metric": "Orders (change)",
+  "desktop": "▼ 2.1%",
+  "phone": "▼2.1%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "O",
+  "page": "Overview > Marketing card",
+  "metric": "Ad spend",
+  "desktop": "₹3.48 Cr",
+  "phone": "₹3.48 Cr",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "O",
+  "page": "Overview > Logistics",
+  "metric": "Forward shipments (Delivery health)",
+  "desktop": "2,03,114",
+  "phone": "2,03,114",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "O",
+  "page": "Overview > Logistics",
+  "metric": "RTO % (Delivery health)",
+  "desktop": "10.9%",
+  "phone": "10.9%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "O",
+  "page": "Overview > Top states (drill-down: Maharashtra)",
+  "metric": "Maharashtra revenue",
+  "desktop": "₹5.32 Cr",
+  "phone": "₹5.32 Cr",
+  "result": "match",
+  "note": "tap \"Maharashtra\" not found; "
+ },
+ {
+  "section": "O",
+  "page": "Overview > Logistics",
+  "metric": "First attempt %",
+  "desktop": "79.0%",
+  "phone": "79.0%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "O",
+  "page": "Overview > Logistics",
+  "metric": "NDR %",
+  "desktop": "20.7%",
+  "phone": "20.7%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "O",
+  "page": "Overview > Logistics",
+  "metric": "Delivered %",
+  "desktop": "87.0%",
+  "phone": "87.0%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > Overall",
+  "metric": "Gross revenue",
+  "desktop": "₹23.56 Cr",
+  "phone": "₹23.56 Cr",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > Overall",
+  "metric": "Return % (value)",
+  "desktop": "17.3%",
+  "phone": "17.3%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > Overall",
+  "metric": "Return % (change)",
+  "desktop": "▼ 2.1 pt",
+  "phone": "▼2.1 pts",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > D2C",
+  "metric": "Net revenue (change)",
+  "desktop": "▼ 7.6%",
+  "phone": "▼7.6%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > D2C",
+  "metric": "Return % (change)",
+  "desktop": "▼ 1.3 pt",
+  "phone": "▼1.3 pts",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > D2C > Mobility (sub-tab)",
+  "metric": "Gross revenue (change)",
+  "desktop": "▲ 50.2%",
+  "phone": "▲50.2%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > D2C (drill-down: state Maharashtra)",
+  "metric": "Maharashtra revenue",
+  "desktop": "₹2.95 Cr",
+  "phone": "₹2.95 Cr",
+  "result": "match",
+  "note": "tap \"Maharashtra\" not found; "
+ },
+ {
+  "section": "S",
+  "page": "Sales > Amazon > Seller Central (sub-tab)",
+  "metric": "Net revenue",
+  "desktop": "₹1.90 Cr",
+  "phone": "₹1.90 Cr",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > Amazon > Vendor Central (sub-tab)",
+  "metric": "Return %",
+  "desktop": "20.6%",
+  "phone": "20.6%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > Flipkart",
+  "metric": "Net revenue (change)",
+  "desktop": "▲ 67.2%",
+  "phone": "▲67.2%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > Offline > Stockist (sub-tab)",
+  "metric": "Credit notes ex GST (tile)",
+  "desktop": "₹8.36 L",
+  "phone": "₹8.36 L",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > Offline > Stockist (sub-tab)",
+  "metric": "Return % (tile)",
+  "desktop": "68.6%",
+  "phone": "68.6%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > Blinkit",
+  "metric": "Orders (change)",
+  "desktop": "▲ 17.1%",
+  "phone": "▲17.1%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > D2C > Return analysis",
+  "metric": "Total return % booked so far (value)",
+  "desktop": "17.2%",
+  "phone": "17.2%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > D2C > Return analysis",
+  "metric": "Total return % (change, points)",
+  "desktop": "▼ 4.3 pt",
+  "phone": "▼4.3 pts",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > D2C > Return analysis",
+  "metric": "Cancel %",
+  "desktop": "5.8%",
+  "phone": "5.8%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > D2C > Return analysis",
+  "metric": "RTO %",
+  "desktop": "5.5%",
+  "phone": "5.5%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "S",
+  "page": "Sales > D2C > Return analysis (drill-down: product row)",
+  "metric": "Orthotics Posture Corrector total return %",
+  "desktop": "16.5%",
+  "phone": "16.5%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "P",
+  "page": "P&L > D2C",
+  "metric": "Net revenue",
+  "desktop": "₹8.74 Cr",
+  "phone": "₹8.74 Cr",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "P",
+  "page": "P&L > D2C",
+  "metric": "Return % (change, points)",
+  "desktop": "▼ 1.3 pt",
+  "phone": "▼1.3 pts",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "P",
+  "page": "P&L > D2C",
+  "metric": "CM1 (rupees)",
+  "desktop": "₹2.85 Cr",
+  "phone": "₹2.85 Cr",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "P",
+  "page": "P&L > Overall",
+  "metric": "Return % (value)",
+  "desktop": "17.3%",
+  "phone": "17.3%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "P",
+  "page": "P&L > Overall",
+  "metric": "CM1 shown at all",
+  "desktop": "30.9%",
+  "phone": "30.9%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "P",
+  "page": "P&L > Offline",
+  "metric": "Credit notes (ex GST, rupees)",
+  "desktop": "₹9.12 L",
+  "phone": "₹9.12 L",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "P",
+  "page": "P&L > Amazon > Vendor Central (sub-tab)",
+  "metric": "Gross revenue",
+  "desktop": "₹3.54 Cr",
+  "phone": "₹3.54 Cr",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "P",
+  "page": "P&L > D2C (drill-down: product row)",
+  "metric": "Cloud Comfort Arch Support Slippers revenue",
+  "desktop": "₹73.01 L",
+  "phone": "₹73.01 L",
+  "result": "match",
+  "note": "tap \"Cloud Comfort Arch Support Slippers\" not found; "
+ },
+ {
+  "section": "P",
+  "page": "P&L > Amazon > Seller Central (sub-tab)",
+  "metric": "Expected return % (value)",
+  "desktop": "13.9%",
+  "phone": "13.9%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "P",
+  "page": "P&L > Amazon > Seller Central (sub-tab)",
+  "metric": "Expected return % (change, points)",
+  "desktop": "▼ 3.0 pt",
+  "phone": "▼3.0 pts",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "P",
+  "page": "P&L > Offline > Stockist (sub-tab)",
+  "metric": "Credit notes (ex GST, rupees)",
+  "desktop": "₹8.36 L",
+  "phone": "₹8.36 L",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "P",
+  "page": "P&L > Offline > Stockist (sub-tab)",
+  "metric": "Return % (value)",
+  "desktop": "68.6%",
+  "phone": "68.6%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "P",
+  "page": "P&L > Overall",
+  "metric": "Net revenue",
+  "desktop": "₹17.24 Cr",
+  "phone": "₹17.24 Cr",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "A",
+  "page": "Ads > Overall",
+  "metric": "Orders (change)",
+  "desktop": "▼ 2.1%",
+  "phone": "▼2.1%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "A",
+  "page": "Ads > Amazon (channel tab)",
+  "metric": "Orders",
+  "desktop": "43,029",
+  "phone": "43,029",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "A",
+  "page": "Ads > Amazon (channel tab)",
+  "metric": "Breakeven ROAS",
+  "desktop": "5.12",
+  "phone": "5.12",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "A",
+  "page": "Ads > Overall",
+  "metric": "Orders",
+  "desktop": "1,32,766",
+  "phone": "1,32,766",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "A",
+  "page": "Ads > Overall",
+  "metric": "Cost / order",
+  "desktop": "₹262",
+  "phone": "₹262",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "A",
+  "page": "Ads > Overall",
+  "metric": "ROAS",
+  "desktop": "5.20x",
+  "phone": "5.20x",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "A",
+  "page": "Ads > Overall",
+  "metric": "Watchlist: Spending at a loss (products)",
+  "desktop": "20",
+  "phone": "20",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "A",
+  "page": "Ads > D2C (channel tab)",
+  "metric": "Ad spend",
+  "desktop": "₹2.87 Cr",
+  "phone": "₹2.87 Cr",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "A",
+  "page": "Ads > D2C (channel tab)",
+  "metric": "Breakeven ROAS",
+  "desktop": "3.92",
+  "phone": "3.92",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "A",
+  "page": "Ads > Amazon (channel tab)",
+  "metric": "Cost / order",
+  "desktop": "₹105",
+  "phone": "₹105",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "A",
+  "page": "Ads > D2C (drill-down: watchlist rule)",
+  "metric": "Spending at a loss (products)",
+  "desktop": "27",
+  "phone": "27",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "I",
+  "page": "Inventory > Health",
+  "metric": "Total inventory (units)",
+  "desktop": "10,25,699",
+  "phone": "10.26L",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "I",
+  "page": "Inventory > Health",
+  "metric": "Days of inventory",
+  "desktop": "57",
+  "phone": "57",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "I",
+  "page": "Inventory > Health",
+  "metric": "Ready-to-ship cover (days)",
+  "desktop": "12",
+  "phone": "12",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "I",
+  "page": "Inventory > Health",
+  "metric": "Website vs warehouse: live with no / critical stock (SKUs)",
+  "desktop": "51",
+  "phone": "51",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "I",
+  "page": "Inventory > Health (drill-down: PNQ warehouse)",
+  "metric": "PNQ allocation %",
+  "desktop": "121%",
+  "phone": "121%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "I",
+  "page": "Inventory > Sales & allocation",
+  "metric": "Momentum",
+  "desktop": "−44%",
+  "phone": "−44%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "I",
+  "page": "Inventory > Sales & allocation",
+  "metric": "Fill rate",
+  "desktop": "38%",
+  "phone": "38%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "I",
+  "page": "Inventory > Sales & allocation",
+  "metric": "B2C share of units",
+  "desktop": "50.8%",
+  "phone": "50.8%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "I",
+  "page": "Inventory > Sales & allocation (drill-down: PNQ row)",
+  "metric": "PNQ shipped units",
+  "desktop": "73,381",
+  "phone": "73,381",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "L",
+  "page": "Logistics > Performance (Forward)",
+  "metric": "RTO %",
+  "desktop": "6.3%",
+  "phone": "6.3%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "L",
+  "page": "Logistics > Performance (Forward)",
+  "metric": "FASR % (change of the rate)",
+  "desktop": "▲ 6.1%",
+  "phone": "▲6.1%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "L",
+  "page": "Logistics > Performance (Forward)",
+  "metric": "RASR % (change of the rate)",
+  "desktop": "▲ 4.7%",
+  "phone": "▲4.7%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "L",
+  "page": "Logistics > Performance > Reverse (sub-tab)",
+  "metric": "Failed pickup %",
+  "desktop": "22.6%",
+  "phone": "22.6%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "L",
+  "page": "Logistics > Performance > Reverse (sub-tab)",
+  "metric": "FASR % (change of the rate)",
+  "desktop": "▲ 4.0%",
+  "phone": "▲4.0%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "L",
+  "page": "Logistics > Performance > Reverse (sub-tab)",
+  "metric": "RASR % (change of the rate)",
+  "desktop": "▼ 66.7%",
+  "phone": "▼66.7%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "L",
+  "page": "Logistics > Performance (drill-down: courier Bluedart)",
+  "metric": "Bluedart RTO %",
+  "desktop": "7.0%",
+  "phone": "6.96",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "L",
+  "page": "Logistics > Cost > Overview",
+  "metric": "Total logistics cost",
+  "desktop": "₹4.10 Cr",
+  "phone": "₹4.10 Cr",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "L",
+  "page": "Logistics > Cost > Overview",
+  "metric": "Logistics % of value",
+  "desktop": "9.28%",
+  "phone": "9.28%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "L",
+  "page": "Logistics > Cost > B2C (sub-tab)",
+  "metric": "B2C cost (change vs previous month)",
+  "desktop": "▼ 7.4%",
+  "phone": "▼7.4%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "L",
+  "page": "Logistics > Cost > B2C (drill-down: Bluedart)",
+  "metric": "Bluedart cost",
+  "desktop": "₹1.51 Cr",
+  "phone": "₹1.51 Cr",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "C",
+  "page": "Customer > Overview",
+  "metric": "Customers",
+  "desktop": "69,943",
+  "phone": "69,943",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "C",
+  "page": "Customer > Overview",
+  "metric": "Repeat revenue % (change, points)",
+  "desktop": "▼ 1.5 pts",
+  "phone": "▼1.5 pts",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "C",
+  "page": "Customer > Overview",
+  "metric": "CAC",
+  "desktop": "₹613",
+  "phone": "₹613",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "C",
+  "page": "Customer > Segments & RFM (sub-tab)",
+  "metric": "Revenue, last 12 months (value)",
+  "desktop": "₹341.10 Cr",
+  "phone": "₹341.10 Cr",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "C",
+  "page": "Customer > Segments & RFM (sub-tab)",
+  "metric": "Win-back customers",
+  "desktop": "10.94 L",
+  "phone": "10,94,094",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "C",
+  "page": "Customer > Segments & RFM (drill-down: Hibernating)",
+  "metric": "Hibernating customers",
+  "desktop": "9.54 L",
+  "phone": "9,53,803",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "U",
+  "page": "Customer > Support > Overview",
+  "metric": "Tickets (interactions) per day",
+  "desktop": "2,745",
+  "phone": "2,745",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "U",
+  "page": "Customer > Support > Overview",
+  "metric": "Avg resolution time",
+  "desktop": "27.1h",
+  "phone": "27.1h",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "U",
+  "page": "Customer > Support > Overview",
+  "metric": "Callers answered",
+  "desktop": "95.8%",
+  "phone": "95.8%",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "U",
+  "page": "Customer > Support > Overview",
+  "metric": "First response (chat)",
+  "desktop": "42.8m",
+  "phone": "42.8m",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "U",
+  "page": "Customer > Support > Agent leaderboard (drill-down: agent row)",
+  "metric": "Surajit Sarkar interactions",
+  "desktop": "1,608",
+  "phone": "1,608",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "U",
+  "page": "Customer > Support > Agent leaderboard (drill-down: agent row)",
+  "metric": "Surajit Sarkar first response (FRT)",
+  "desktop": "8.3m",
+  "phone": "8.3m",
+  "result": "match",
+  "note": ""
+ },
+ {
+  "section": "U",
+  "page": "Customer > Support > Pending (sub-tab)",
+  "metric": "Pending > 8 days (tickets)",
+  "desktop": "1,294",
+  "phone": "1,294",
+  "result": "match",
+  "note": ""
+ }
+]

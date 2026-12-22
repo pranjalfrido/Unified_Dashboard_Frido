@@ -43,6 +43,14 @@ export default function MobilePageHeader({ onBack, backLabel, lead, tag, title, 
     else if (left < row.scrollLeft + 12) row.scrollLeft = Math.max(0, left - 12)
   }, [activeChip, chipsClear])
 
+  // Second-level scrolling tabs (Customers): keep the selected tab centred so it is never cut at either edge.
+  const sub2Row = useRef(null)
+  useEffect(() => {
+    const row = sub2Row.current, el = row?.querySelector('[aria-selected="true"]')
+    if (!row || !el || row.scrollWidth <= row.clientWidth + 2) return
+    row.scrollLeft = Math.max(0, el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2)
+  }, [activeSub2])
+
   const hasStrip = !!strip?.items?.length
   const n = notifications?.count || 0
   const fbk = useFeedback()
@@ -86,7 +94,7 @@ export default function MobilePageHeader({ onBack, backLabel, lead, tag, title, 
           </div>
         )}
         {subTabs2?.length > 0 && (
-          <div role="tablist" aria-label="Section" className={`mph-r3 mph-r3b${subTabs2Scroll ? '' : ' mph-even'}`}>
+          <div ref={sub2Row} role="tablist" aria-label="Section" className={`mph-r3 mph-r3b${subTabs2Scroll ? '' : ' mph-even'}`}>
             {subTabs2.map(t => (
               <button key={t.id} type="button" role="tab" className="mph-tab" aria-selected={t.id === activeSub2} onClick={() => onSub2(t.id)}>{t.label}</button>
             ))}

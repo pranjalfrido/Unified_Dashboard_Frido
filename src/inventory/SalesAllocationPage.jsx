@@ -328,7 +328,7 @@ function DrasticMoversTable({ rows, metric, level, isMobile = false }) {
   )
 }
 
-export default function SalesAllocationPage({ data, filters, setFilters, sidebarTop, dateFilters, asOf, lastSalesDate, invMobile = false, onMenu, v2 = null }) {
+export default function SalesAllocationPage({ data, filters, setFilters, sidebarTop, dateFilters, asOf, lastSalesDate, invMobile = false, onMenu, v2 = null, mobileInvData = null }) {
   const isMobile = useIsMobile()
   const [trendGranularity, setTrendGranularity] = useState('daily') // 'daily' | 'weekly' | 'monthly'
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -767,7 +767,7 @@ export default function SalesAllocationPage({ data, filters, setFilters, sidebar
     return (
       <SalesAllocMobile fd={filteredData} dateFilters={dateFilters} revenueAvailable={revenueAvailable} mix={salesTypeMix}
         filters={filters} locationRows={locationStackedRows} channels={filteredData.channelSales2.map(c => ({ name: c.channel, qty: c.qty, rev: c.rev }))} categories={categoryRollup}
-        onMenu={onMenu} />
+        onMenu={onMenu} invData={mobileInvData} />
     )
   }
 

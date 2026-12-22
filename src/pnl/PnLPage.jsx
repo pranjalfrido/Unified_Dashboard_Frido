@@ -2037,7 +2037,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   // Overall (new layout): every channel's own kpiSummary, computed from the same inputs its tab uses, with every sub-view on 'all'
   // (the sub-view state is reset while Overall is open, see the effect below).
   const channelKpis = useMemo(() => {
-    if (!(newFrame || withChannelBE) || activeTab !== 'all' || !channelData) return null
+    if (!(newFrame || withChannelBE || (mobileLayout && !summaryOnly)) || activeTab !== 'all' || !channelData) return null
     const inputs = {
       shopify: { snd: shSndBySku, ad: data?.pnlAdSpendMap || {} }, ebo: { snd: eboSndBySku, ad: channelData.ebo?.adSpendMap || {} }, amazon: { snd: amzAllSndBySku, ad: amzAdSpendMap },
       flipkart: { snd: data?.flipkart?.sndBySku, ad: fkAdSpendMap }, blinkit: { snd: data?.blinkit?.sndBySku, ad: qcAdSpendMap?.blinkit }, cred: {}, firstcry: {},
@@ -2054,7 +2054,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
       return { id: t.id, label: t.label, gross: cd.gross, net: cd.net, salesNet, prevGross: cd.prevGross, kpi, margins, allocated: t.id === 'ebo',
         why: { gm: t.id === 'international' ? 'COGS for International products isn’t reliable yet' : 'No cost data for this channel yet', cm1: t.id === 'international' ? 'COGS for International products isn’t reliable yet' : t.id === 'myntra' ? 'Myntra has COGS but no shipping and fulfilment rates yet, so CM1 can’t be worked out' : 'No cost data for this channel yet', spend: t.id === 'offline' || t.id === 'international' ? 'No ad spend is attributable to this channel' : 'No ad spend source for this channel yet', cm2: 'Needs ad spend or an allocation' } }
     })
-  }, [newFrame, withChannelBE, activeTab, channelData, cogsMonthlyMap, data, shSndBySku, eboSndBySku, amzAllSndBySku, amzAdSpendMap, fkAdSpendMap, qcAdSpendMap, offSndBySku, filters.start, filters.end]) // eslint-disable-line react-hooks/exhaustive-deps -- filters ride along with channelData
+  }, [newFrame, withChannelBE, mobileLayout, summaryOnly, activeTab, channelData, cogsMonthlyMap, data, shSndBySku, eboSndBySku, amzAllSndBySku, amzAdSpendMap, fkAdSpendMap, qcAdSpendMap, offSndBySku, filters.start, filters.end]) // eslint-disable-line react-hooks/exhaustive-deps -- filters ride along with channelData
   // Ads hidden pass on Overall (withChannelBE): report each channel's CM1 and CM1-covered gross ex GST (breakeven ROAS = gross ÷ CM1) and the per-product
   // rows once, when the cost sheet and rate card are in. Renders nothing (summaryOnly).
   const chBeSig = withChannelBE && channelKpis && cogsMonthlyMap && sndRates ? JSON.stringify(channelKpis.map(c => [c.id, c.kpi.cm1, c.kpi.cm1ExcRev, c.margins?.length])) : null
@@ -2309,7 +2309,8 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
           simulateLabel={activeTab === 'offline' ? 'B2B costing' : 'Price simulator'}
           mobileLayout={mobileLayout}
           mobileExtras={mobileLayout ? {
-            amzView: amzChannelView, period: fmtDateRange(filters.start, filters.end),
+            amzView: amzChannelView, period: fmtDateRange(filters.start, filters.end), cogsFailed: cogsState.failed,
+            overall: activeTab === 'all' && channelKpis ? { entries: channelKpis, returnPct: salesMetrics(data).totalReturnPct, cogsLoading: cogsMonthlyMap == null } : null,
             tools: MOBILE_TOOLS[activeTab] || [], onTool: id => { setToolProduct(null); setActiveTool(id); window.scrollTo({ top: 0 }) },
             storeRows: activeTab === 'ebo' ? storePnLRows : null, renderStoreTable: () => <StorePnLTable rows={storePnLRows} stickyFirst />,
           } : null}

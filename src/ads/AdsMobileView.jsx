@@ -18,6 +18,8 @@ import PacingBar from '../responsive/PacingBar.jsx'
 import CompactRankRow from '../responsive/CompactRankRow.jsx'
 import MixBar from '../responsive/MixBar.jsx'
 import { monthlyTable } from './adsData.js'
+import { barColors } from '../responsive/barTheme.js'
+import { BE_COLOR } from './desktop/adsV2Data.js'
 import { DetailGate } from '../DetailGate.jsx'
 import { CardState } from '../shell/Skeleton.jsx'
 import { useDetailReady } from '../detailPhase.js'
@@ -33,7 +35,7 @@ const x2 = v => (v != null && isFinite(v) ? `${v.toFixed(2)}x` : '—')
 export default function AdsMobileView({
   channel, metrics, trendRows, start, end, fmt,
   watch, dayRows, series, monthly, shareRows, pacing, overview, amazonSplit,
-  unattributed, totalSpend, catRows, prodRows, beRoas, pendingNote,
+  unattributed, totalSpend, catRows, prodRows, beRoas, pendingNote, credMode = false, beNote = null,
 }) {
   const bp = useBreakpoint()
   // Watchlist, daily-by-channel revenue and category / product spend come from the ads_detail group
@@ -52,6 +54,9 @@ export default function AdsMobileView({
   const chipProps = { names: watch?.ruleName, labels: watch?.chipName, redIds: ['loss', 'nosales'] }
   const rule = watch?.rules.find(r => r.id === ruleOpen) || null
   const t = monthly?.status === 'ready' ? monthlyTable(monthly.data, monthly.win, series) : null
+  // N1: the theme green ramp (shell/seriesPalette.js) for every channel split, the same shades as the daily bars
+  const shade = barColors(series)
+  const splitShade = barColors((amazonSplit || []).map(x => ({ key: x.key })))
 
   const listProps = {
     itemKey: r => (r.isCat ? `c:${r.category}` : `${r.category}::${r.subCategory}`),
@@ -70,9 +75,12 @@ export default function AdsMobileView({
   const day = daySel != null ? dayRows[daySel] : null
   return (
     <div className="ads-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24 }}>
-      <MasterTrendCard key={channel} metrics={metrics} rawRows={trendRows} groupTrend={groupSumTrend} start={start} end={end} layout={layout} />
+      {credMode && <InfoStrip text="CRED spend is one monthly manual figure, not read from an ad platform. It is shared across categories and products by their share of CRED revenue." />}
+      <MasterTrendCard key={channel} metrics={metrics} rawRows={trendRows} groupTrend={groupSumTrend} start={start} end={end} layout={layout} fillLast={credMode} summary={credMode ? <div style={{ height: 0 }} /> : null} />
 
-      {!detailReady && <DetailGate phase="ads_detail" label="Loading watchlist & daily spend" height={200} />}
+      {beNote && <div style={{ background: M.card, borderRadius: M.radius.card, padding: '10px 16px', boxShadow: M.cardShadow, fontSize: 13, fontWeight: 600, color: beNote.color }}>Breakeven ROAS {beNote.text}</div>}
+
+      {!credMode && !detailReady && <DetailGate phase="ads_detail" label="Loading watchlist & daily spend" height={200} />}
       {detailReady && watch && <WatchlistCard result={watch} channel={channel} variant="mobile" title="Ads watchlist" onOpenRule={setRuleOpen} />}
 
       {detailReady && dayRows.length > 0 && (
@@ -85,15 +93,15 @@ export default function AdsMobileView({
         </Card>
       )}
 
-      <Card title="Last 6 months" right={<span style={{ fontSize: 12, color: M.muted }}>tap a month</span>}>
+      {!credMode && <Card title="Last 6 months" right={<span style={{ fontSize: 12, color: M.muted }}>tap a month</span>}>
         {!t ? <CardState m loading={monthly?.status !== 'error'} error={monthly?.status === 'error' ? true : null} retry={monthly?.retry} shape="list" rows={4} label="Loading last 6 months" />
           : <MonthRows onSelect={setMonthSel} months={[...t.months].reverse().map(m => ({
             key: m.key, label: `${m.label} ${m.key.slice(0, 4)}`, partial: m.partial ? `${m.partial}, partial` : null, value: fmt(t.total[m.key].spend),
             sub: `Rev ${fmt(t.total[m.key].rev)} · ROAS ${x2(t.total[m.key].spend > 0 ? t.total[m.key].rev / t.total[m.key].spend : null)}`,
-            parts: t.rows.map(r => ({ key: r.key, value: r.byMonth[m.key].spend, color: r.color })),
+            parts: t.rows.map(r => ({ key: r.key, value: r.byMonth[m.key].spend, color: shade[r.key] || r.color })),
           }))} />}
         <div style={{ fontSize: 12, color: M.muted, marginTop: 6 }}>Fixed to the last 6 calendar months (not the date picker). Revenue without late-report estimates.</div>
-      </Card>
+      </Card>}
 
       {shareRows?.length > 0 && <Card title="Spend vs revenue share"><DualShareBar rows={shareRows} limit={5} onAll={() => setRuleOpen('__share')} /></Card>}
 
@@ -101,24 +109,25 @@ export default function AdsMobileView({
 
       {overview?.length > 0 && (
         <Card title="Platform overview" right={<span style={{ fontSize: 12, color: M.muted }}>spend · total-sales ROAS</span>}>
-          {overview.map((p, i) => <CompactRankRow key={p.key} name={p.label} value={fmt(p.spend)} pct={`${x2(p.roas)}`} barPct={p.share} last={i === overview.length - 1} />)}
+          {overview.map((p, i) => <CompactRankRow key={p.key} name={p.label} value={fmt(p.spend)} pct={`${x2(p.roas)}`} barPct={p.share} last={i === overview.length - 1}
+            sub={p.be ? p.be.text : p.noBe ? (p.key === 'Myntra' ? 'no P&L CM1, so no breakeven' : 'one monthly manual figure') : undefined} subColor={p.be ? BE_COLOR[p.be.kind] : undefined} />)}
         </Card>
       )}
 
       {amazonSplit?.length > 0 && (
         <Card title="Spend type split">
-          <MixBar parts={amazonSplit} height={10} legend fmt={fmt} label="Amazon spend type split" />
+          <MixBar parts={amazonSplit.map(p => ({ ...p, color: splitShade[p.key] }))} height={10} legend fmt={fmt} label="Amazon spend type split" />
         </Card>
       )}
 
       {unattributed > 0 && <InfoStrip text={`${fmt(unattributed)} (${totalSpend > 0 ? (unattributed / totalSpend * 100).toFixed(1) : 0}%) not linked to a product`} detail={'e.g. "all products" sale campaigns. Category and product ROAS are on linked spend only; totals include it.'} />}
 
-      {!detailReady && <DetailGate phase="ads_detail" label="Loading category & product spend" height={200} />}
-      {detailReady && (prodRows.length > 0 || catRows.length > 0) && (
+      {!credMode && !detailReady && <DetailGate phase="ads_detail" label="Loading category & product spend" height={200} />}
+      {(credMode || detailReady) && (prodRows.length > 0 || catRows.length > 0) && (
         <Card title="By category · By product" right={<span style={{ fontSize: 12, color: M.muted }}>{grp === 'prod' ? `${prodRows.length} products` : `${catRows.length} categories`}</span>}>
           <SegmentToggle options={[{ id: 'cat', label: 'Category' }, { id: 'prod', label: 'Product' }]} value={grp} onChange={setGrp} label="Group by" full />
           <div style={{ height: 6 }} />
-          <MobileRankedList key={grp} noun={grp === 'prod' ? 'products' : 'categories'} items={grp === 'prod' ? prodRows : catRows} topN={8} {...listProps}
+          <MobileRankedList key={grp} noun={grp === 'prod' ? 'products' : 'categories'} items={grp === 'prod' ? prodRows : catRows} topN={8} {...listProps} defaultSort={credMode ? 'rev' : undefined}
             onSelect={r => (r.isCat ? setCatOpen(r.category) : setProdSel(r))} />
         </Card>
       )}
