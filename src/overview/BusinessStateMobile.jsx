@@ -1,4 +1,5 @@
-import { C, fmt, fmtN } from '../utils.js'
+import { C, fmtN } from '../utils.js'
+import { rsTotal as fmt, rsUnit } from '../responsive/phoneMoney.js'
 import DeltaBadge from '../responsive/DeltaBadge.jsx'
 import InfoPopover from '../responsive/InfoPopover.jsx'
 import Skeleton from '../responsive/Skeleton.jsx'
@@ -104,7 +105,7 @@ export default function BusinessStateMobile({ cust, custPrevKpis, ltvPrev, ltvPr
         <SmallTile k="repeatRate" dataLoading={!loaded} value={repeatRate != null ? `${(repeatRate * 100).toFixed(1)}%` : '—'}
           note={loaded && custKpis.returningCustomers != null ? `${fmtN(custKpis.returningCustomers)} repeat` : ''}
           delta={pctChange(repeatRate, custPrevKpis?.repeatRate)} loading={loading} hidden={hidden} />
-        <SmallTile k="ltv" dataLoading={!loaded} value={loaded ? fmt(custLtv) : ''} note={loaded ? '12-month avg' : ''}
+        <SmallTile k="ltv" dataLoading={!loaded} value={loaded ? rsUnit(custLtv) : ''} note={loaded ? '12-month avg' : ''}
           delta={pctChange(custLtv, ltvPrev)} loading={loading} hidden={hidden} />
       </div>
     </Card>

@@ -1,3 +1,4 @@
+import { rsTotal } from '../../responsive/phoneMoney.js'
 // Logistics → Performance on phones: the desktop LogisticsPage calculations, unchanged, as plain
 // functions for the mobile cards. Every formula below is copied from the desktop JSX it names, so the
 // numbers match the desktop tables cell for cell (scripts/responsive/check-log-perf-numbers.mjs).
@@ -184,7 +185,7 @@ export function weightRows(data, metric) {
     rto_pct: r.rto_pct, avg_tat: r.avg_tat, total: r.total, total_value: r.total_value,
   })).sort((a, b) => b.value - a.value)
 }
-export const fmtSlabValue = v => (v >= 10000000 ? '₹' + (v / 10000000).toFixed(1) + 'Cr' : v >= 100000 ? '₹' + (v / 100000).toFixed(1) + 'L' : v >= 1000 ? '₹' + (v / 1000).toFixed(0) + 'K' : '₹' + v)
+export const fmtSlabValue = v => rsTotal(v)
 
 // ── Geography: top 10 merged by name (all shipment types), % of those rows ──
 export const GEO_VIEWS = [{ id: 'dropCity', label: 'Drop city', src: 'topDropCities', key: 'city' }, { id: 'pickupCity', label: 'Pickup city', src: 'topPickupCities', key: 'city' }, { id: 'dropState', label: 'Drop state', src: 'topDropStates', key: 'state' }]

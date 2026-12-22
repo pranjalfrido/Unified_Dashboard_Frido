@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { C, fmtN } from '../utils.js'
+import { BAR_ONE } from '../shell/seriesPalette.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import MasterTrendCard from '../responsive/MasterTrendCard.jsx'
 import { Card, Chips, ShowAllButton } from '../responsive/CardKit.jsx'
@@ -197,7 +198,7 @@ export default function CustomerSupportMobile(p) {
                   {orders7 > 0 ? `${per100(r.cur, orders7)} per 100 orders` : 'per 100 orders: Daily view'}
                   {link && onNavigate && <> · <button type="button" onClick={() => onNavigate(link.dest)} style={{ border: 'none', background: 'none', padding: 0, color: M.green, fontSize: 12, fontWeight: 600, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'var(--font)' }}>{link.label} →</button></>}
                 </div>
-                <div aria-hidden="true" style={{ height: 3, background: M.line, borderRadius: 2, marginTop: 4 }}><i style={{ display: 'block', height: '100%', width: `${r.cur / dMax * 100}%`, background: M.green, borderRadius: 2 }} /></div>
+                <div aria-hidden="true" style={{ height: 3, background: M.line, borderRadius: 2, marginTop: 4 }}><i style={{ display: 'block', height: '100%', width: `${r.cur / dMax * 100}%`, background: BAR_ONE, borderRadius: 2 }} /></div>
               </div>
             )
           })}

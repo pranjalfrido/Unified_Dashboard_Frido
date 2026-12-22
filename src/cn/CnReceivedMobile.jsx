@@ -6,6 +6,7 @@
 // CnReceivedPage through onMobileCtrl.
 import { useEffect, useRef, useState } from "react";
 import { C } from "../utils.js";
+import { BAR_ONE } from "../shell/seriesPalette.js";
 import { supabase } from "../supabase.js";
 import MasterTrendCard from "../responsive/MasterTrendCard.jsx";
 import BottomSheet from "../responsive/BottomSheet.jsx";
@@ -188,7 +189,7 @@ function Row({ name, color, sub, value, valueSub, bar: b, onClick, expanded, ind
         padding: `10px 0 10px ${indent ? 16 : 0}px`, fontFamily: "var(--font)", color: muted ? M.muted : M.ink, cursor: onClick ? "pointer" : "default" }}>
       <RowText name={<>{color && <Dot color={color} />}{name}{expanded != null && <span aria-hidden="true" style={{ display: "inline-block", marginLeft: 6, color: M.muted, transform: expanded ? "rotate(90deg)" : "none", transition: `transform ${C.motion.base} ease` }}>›</span>}</>}
         sub={sub} value={value} valueSub={valueSub} />
-      {b != null && <span aria-hidden="true" style={{ display: "block", height: 3, marginTop: 6, borderRadius: 2, background: M.line }}><i style={{ display: "block", height: "100%", width: `${Math.max(1, Math.min(100, b))}%`, background: M.green, borderRadius: 2 }} /></span>}
+      {b != null && <span aria-hidden="true" style={{ display: "block", height: 3, marginTop: 6, borderRadius: 2, background: M.line }}><i style={{ display: "block", height: "100%", width: `${Math.max(1, Math.min(100, b))}%`, background: BAR_ONE, borderRadius: 2 }} /></span>}
     </Tag>
   );
 }

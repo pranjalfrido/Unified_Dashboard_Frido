@@ -1,4 +1,4 @@
-import { fmt } from '../utils.js'
+import { rsTotal as fmt } from '../responsive/phoneMoney.js'
 
 // Sales tab, mobile layout per channel (docs/responsive/SALES_MOBILE_REDESIGN_PROMPT.md, decisions of
 // 2026-10-26). A new channel or card is a change here, not a new layout. Values never come from

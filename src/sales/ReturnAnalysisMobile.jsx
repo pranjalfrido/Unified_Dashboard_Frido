@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { C, fmt, fmtN, exportCSV } from '../utils.js'
+import { C, fmtN, exportCSV } from '../utils.js'
+import { rsTotal as fmt } from '../responsive/phoneMoney.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import MasterTrendCard from '../responsive/MasterTrendCard.jsx'
 import InfoStrip from '../responsive/InfoStrip.jsx'

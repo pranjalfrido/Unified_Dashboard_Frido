@@ -1,5 +1,5 @@
 import { C } from '../utils.js'
-import { fmt } from '../overview/desktop/money.js'
+import { rsTotal as fmt } from '../responsive/phoneMoney.js'
 import DeltaBadge from '../responsive/DeltaBadge.jsx'
 import InfoPopover from '../responsive/InfoPopover.jsx'
 

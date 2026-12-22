@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { C } from '../../utils.js'
-import { fmtNum, fmtInt, exportCsv } from '../theme.jsx'
+import { fmtInt, exportCsv } from '../theme.jsx'
+import { rsTotal } from '../../responsive/phoneMoney.js'
 import MobilePageHeader from '../../responsive/MobilePageHeader.jsx'
 import HeaderFilterButton from '../../responsive/HeaderFilterButton.jsx'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
@@ -24,7 +25,8 @@ const OUT30 = '30+'   // the "Out 30+ days" watch row = the 31-60 d and 60+ d bu
 const TOP = 10
 
 const inr = n => (n == null ? '—' : '₹' + Math.round(n).toLocaleString('en-IN'))
-const inrShort = n => (n == null || n === 0 ? '—' : '₹' + fmtNum(n))
+const inrShort = n => (n == null || n === 0 ? '—' : rsTotal(n))
+const inrTot = n => (n == null ? '—' : rsTotal(n))
 const dt = iso => (iso ? new Date(iso + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—')
 const dec = n => (n == null ? '—' : n >= 10 ? Math.round(n).toLocaleString('en-IN') : n.toFixed(2))
 // Days-out colour, the same thresholds as the laptop table (30+ red, 7+ amber).
@@ -35,8 +37,8 @@ const inAge = (r, age) => (age === OUT30 ? r.daysOos >= 31 : ageOf(r.daysOos) ==
 const ageLabel = age => (age === OUT30 ? 'Out 30+ days' : `${age} out`)
 
 const SORTS = [
-  { key: 'loss', label: 'Loss so far', value: r => r.lossToDate || 0, format: r => inr(r.lossToDate) },
-  { key: 'day', label: 'Loss / day', value: r => r.dailyLoss || 0, format: r => `${inr(r.dailyLoss)}/day` },
+  { key: 'loss', label: 'Loss so far', value: r => r.lossToDate || 0, format: r => inrTot(r.lossToDate) },
+  { key: 'day', label: 'Loss / day', value: r => r.dailyLoss || 0, format: r => `${inrTot(r.dailyLoss)}/day` },
   { key: 'days', label: 'Days out', value: r => r.daysOos, format: r => `${r.daysOos} d` },
 ]
 
@@ -58,7 +60,7 @@ function SkuRow({ r, onOpen, last }) {
         <span style={{ display: 'block', fontSize: 13, fontWeight: 700, letterSpacing: '.01em' }}>{r.sku}</span>
         <span style={{ display: 'block', fontSize: 12, color: M.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subCat(r)}</span>
         <span style={{ display: 'block', fontSize: 12, color: M.muted, marginTop: 3 }}>
-          <b style={{ color: daysColor(r.daysOos) }}>{r.daysOos} d out</b> · {inr(r.dailyLoss)}/day
+          <b style={{ color: daysColor(r.daysOos) }}>{r.daysOos} d out</b> · {inrTot(r.dailyLoss)}/day
           {flag && <span style={{ display: 'block', color: M.amber, marginTop: 2 }}>{flag}</span>}
         </span>
       </span>
@@ -76,8 +78,8 @@ function SkuSheet({ r, onClose }) {
     <BottomSheet open={!!r} onClose={onClose} title={r?.sku || ''} subtitle={r ? `${subCat(r)} · ${r.category}` : null}>
       {r && (
         <KV items={[
-          { label: 'Loss so far', value: inr(r.lossToDate), color: M.down },
-          { label: 'Loss / day', value: inr(r.dailyLoss) },
+          { label: 'Loss so far', value: inrTot(r.lossToDate), color: M.down },
+          { label: 'Loss / day', value: inrTot(r.dailyLoss) },
           { label: 'Days out', value: <span style={{ color: daysColor(r.daysOos) }}>{r.daysOos}<span style={{ display: 'block', fontSize: 12, fontWeight: 400, color: M.muted }}>since {dt(r.oosSince)} · {r.oosSource === 'D2C sales stop' ? 'D2C sales stop' : 'stock'}</span></span> },
           { label: 'Avg daily sale', value: <>{dec(r.avgDailySale)}{flag && <span style={{ display: 'block', fontSize: 12, fontWeight: 400, color: M.amber }}>{flag}</span>}</> },
           { label: 'ASP', value: inr(r.asp) },

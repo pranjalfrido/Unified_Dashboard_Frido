@@ -1,5 +1,8 @@
 import { C } from '../utils.js'
-import { fmtSigned } from '../pnl/pnlUtils.js'
+import { fmtSigned as fmtSignedDesk } from '../pnl/pnlUtils.js'
+import { rsTotal } from './phoneMoney.js'
+import { isPhoneShell } from '../shell/seriesPalette.js'
+const fmtSigned = v => (isPhoneShell() ? rsTotal(v) : fmtSignedDesk(v))
 
 // Biggest fixes (PNL_MASTER_PLAN.md Part B §3.3 / §4): the products furthest below the channel's CM1
 // bar in ₹ (the watchlist's CM1 rule, largest gap first). Laptop: top 6, "Simulate ↗" when a tool
