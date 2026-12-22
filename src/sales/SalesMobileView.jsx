@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { C, fmt, fmtN } from '../utils.js'
+import { C, fmt, fmtUnit, fmtN } from '../utils.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import MasterTrendCard from '../responsive/MasterTrendCard.jsx'
 import MobileRankedList from '../responsive/MobileRankedList.jsx'
@@ -204,7 +204,7 @@ function StoresCard({ stores, total, period }) {
     { key: 'net', label: 'Net rev', value: r => r.net, format: r => fmt(r.net) },
     { key: 'orders', label: 'Orders', value: r => r.orders, format: r => fmtN(r.orders) },
     { key: 'units', label: 'Units', value: r => r.units, format: r => fmtN(r.units) },
-    { key: 'aov', label: 'AOV', value: r => r.aov, format: r => fmt(r.aov) },
+    { key: 'aov', label: 'AOV', value: r => r.aov, format: r => fmtUnit(r.aov) },
     { key: 'cancelPct', label: 'Cancel %', value: r => r.cancelPct, format: r => p2(r.cancelPct), bar: 'bad' },
     { key: 'cirPct', label: 'CIR %', value: r => r.cirPct, format: r => p2(r.cirPct), bar: 'bad' },
     { key: 'returnPct', label: 'Total return %', value: r => r.returnPct, format: r => p2(r.returnPct), bar: 'bad' },

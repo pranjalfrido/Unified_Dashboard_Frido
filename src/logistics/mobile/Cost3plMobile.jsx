@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { C, fmt, fmtN } from '../../utils.js'
+import { C, fmt, fmtUnit, fmtN } from '../../utils.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import BottomSheet from '../../responsive/BottomSheet.jsx'
 import FullScreenList from '../../responsive/FullScreenList.jsx'
@@ -13,7 +13,7 @@ import { PartnerRow, SplitTop } from './CostOverviewMobile.jsx'
 const M = C.m
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const monShort = raw => MON[parseInt(String(raw).split('-')[1], 10) - 1] || raw
-const money1 = v => (v == null || !isFinite(v) ? '—' : '₹' + Number(v).toFixed(1))
+const money1 = v => (v == null || !isFinite(v) ? '—' : fmtUnit(v))  // per-unit: whole rupees
 
 // Desktop 3PL block (LogisticsCostPage "scope === 'tpl'") figures.
 function tplFigures(tpl, agg, tplTrend) {

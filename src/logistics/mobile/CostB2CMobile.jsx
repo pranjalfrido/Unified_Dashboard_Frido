@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { C, fmt, fmtN, fmtBig, COURIER_LOGOS } from '../../utils.js'
+import { C, fmt, fmtUnit, fmtN, fmtBig, COURIER_LOGOS } from '../../utils.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import SegmentToggle from '../../responsive/SegmentToggle.jsx'
 import BottomSheet from '../../responsive/BottomSheet.jsx'
@@ -34,8 +34,8 @@ function B2CMaster({ kpis, agg, mom, heroDeltas, reverseBurden, trendRows, trend
     { key: 'cost', label: 'B2C logistics cost', tileLabel: 'B2C cost', value: fmt(kpis.total), sub, compare, delta: momD ? momD.pct : null, lowerIsBetter: true,
       def: 'B2C courier freight for the selected billing months. ▲/▼ compares the ledger\'s latest two months.', point: r => r.cost, fmtPoint: fmt },
     { key: 'value', label: 'Total shipment value', tileLabel: 'Shipment value', value: fmt(agg.shipValue), sub: 'goods shipped', deltasHidden: true, point: r => r.value, fmtPoint: fmt },
-    { key: 'cpk', label: 'Cost per kg', value: kpis.cpk != null ? '₹' + kpis.cpk.toFixed(2) : '—', sub: `${fmtKg(kpis.chargedWt)} billed`, deltasHidden: true, point: r => r.cpk, fmtPoint: v => rs(v) },
-    { key: 'avg', label: 'Avg cost / shipment', tileLabel: 'Cost / shpmt', value: kpis.avgCost != null ? '₹' + kpis.avgCost.toFixed(2) : '—', sub: 'freight ÷ invoices', deltasHidden: true, point: r => r.avgCost, fmtPoint: v => rs(v) },
+    { key: 'cpk', label: 'Cost per kg', value: kpis.cpk != null ? fmtUnit(kpis.cpk) : '—', sub: `${fmtKg(kpis.chargedWt)} billed`, deltasHidden: true, point: r => r.cpk, fmtPoint: v => rs(v) },
+    { key: 'avg', label: 'Avg cost / shipment', tileLabel: 'Cost / shpmt', value: kpis.avgCost != null ? fmtUnit(kpis.avgCost) : '—', sub: 'freight ÷ invoices', deltasHidden: true, point: r => r.avgCost, fmtPoint: v => rs(v) },
     { key: 'sur', label: 'Surcharge % of freight', tileLabel: 'Surcharge %', value: kpis.surchargePct != null ? kpis.surchargePct.toFixed(1) + '%' : '—', sub: `${fmt(agg.surcharge)} of ${fmt(agg.cost)} billed`, deltasHidden: true },
     { key: 'waste', label: 'Wasted freight (returns)', tileLabel: 'Wasted freight', value: fmt(reverseBurden.cost), valueColor: M.down, sub: `${fmtN(reverseBurden.n)} legs · ${reverseBurden.pct.toFixed(1)}% of spend`, deltasHidden: true,
       def: 'Freight on RTO and reverse legs: cost with no sale against it.' },
@@ -62,7 +62,7 @@ function Couriers({ courierRows }) {
     <Card title="Couriers" right={<span style={{ fontSize: 12, color: M.muted }}>{courierRows.length} partners</span>}>
       <Chips label="Sort by" options={[{ id: 'cost', label: 'Cost' }, { id: 'ship', label: '₹ / shipment' }, { id: 'kg', label: '₹ / kg' }, { id: 'over', label: 'Over-weight' }]} value={sort} onChange={setSort} />
       {rows.map(r => (
-        <PartnerRow key={r.courier} name={<><Logo name={r.courier} />{r.courier}</>} sub={`${fmtN(r.shipments)} · ₹${r.avgCost.toFixed(2)}/shpmt${r.cpk != null ? ` · ₹${r.cpk.toFixed(2)}/kg` : ''}`}
+        <PartnerRow key={r.courier} name={<><Logo name={r.courier} />{r.courier}</>} sub={`${fmtN(r.shipments)} · ${fmtUnit(r.avgCost)}/shpmt${r.cpk != null ? ` · ${fmtUnit(r.cpk)}/kg` : ''}`}
           value={value(r)} valueSub={<>{share(r) != null ? `${share(r).toFixed(1)}%` : '—'} · over-wt {overNode(r)}</>} bar={sort === 'cost' ? share(r) : null} onClick={() => setPick(r)} />
       ))}
       <BottomSheet open={!!pick} onClose={() => setPick(null)} title={pick?.courier || ''} subtitle="Courier partner">
@@ -82,8 +82,8 @@ function MoneyCard({ zoneRows, modeRows, zoneSub, setZoneSub, zoneSubOptions }) 
   const [view, setView] = useState('zone')
   const [pickSub, setPickSub] = useState(false)
   const rows = view === 'zone'
-    ? zoneRows.map(r => ({ key: r.zone, name: `Zone ${r.zone}`, value: fmt(r.cost), valueSub: `${r.share.toFixed(1)}%`, bar: r.share, sub: `${fmtN(r.shipments)} shpmt · ₹${r.avgCost.toFixed(2)}/shpmt${r.cpk != null ? ` · ₹${r.cpk.toFixed(2)}/kg` : ''}` }))
-    : modeRows.map(r => ({ key: r.mode, name: r.mode, value: fmt(r.cost), valueSub: `${r.share.toFixed(1)}%`, bar: r.share, sub: `${fmtN(r.shipments)} shpmt · ₹${r.avgCost.toFixed(2)}/shpmt` }))
+    ? zoneRows.map(r => ({ key: r.zone, name: `Zone ${r.zone}`, value: fmt(r.cost), valueSub: `${r.share.toFixed(1)}%`, bar: r.share, sub: `${fmtN(r.shipments)} shpmt · ${fmtUnit(r.avgCost)}/shpmt${r.cpk != null ? ` · ${fmtUnit(r.cpk)}/kg` : ''}` }))
+    : modeRows.map(r => ({ key: r.mode, name: r.mode, value: fmt(r.cost), valueSub: `${r.share.toFixed(1)}%`, bar: r.share, sub: `${fmtN(r.shipments)} shpmt · ${fmtUnit(r.avgCost)}/shpmt` }))
   return (
     <Card title="Where the money goes">
       <SegmentToggle full label="Split by" options={[{ id: 'zone', label: 'By zone' }, { id: 'leg', label: 'By leg' }]} value={view} onChange={setView} />
@@ -106,7 +106,7 @@ function SlabsCard({ slabRows, bandRows }) {
   const [full, setFull] = useState(false)
   const [pick, setPick] = useState(null)
   const bySpend = useMemo(() => [...slabRows].sort((a, b) => b.cost - a.cost), [slabRows])
-  const slabSub = r => `${fmtN(r.n)} shpmt · ₹${r.avgCost.toFixed(0)}/shpmt · ₹${r.cpk.toFixed(1)}/kg`
+  const slabSub = r => `${fmtN(r.n)} shpmt · ${fmtUnit(r.avgCost)}/shpmt · ${fmtUnit(r.cpk)}/kg`
   const menu = view === 'slab' ? [{ id: 'search', label: 'Search slabs', onSelect: () => setFull(true) }] : []
   return (
     <Card title="Weight slabs" right={<ActionMenu items={menu} tone="light" title="Weight slabs" />}>
@@ -118,11 +118,11 @@ function SlabsCard({ slabRows, bandRows }) {
       </div>
       {view === 'slab' && bySpend.length > 8 && <ShowAllButton onClick={() => setFull(true)}>Show all {bySpend.length} slabs →</ShowAllButton>}
       <FullScreenList open={full} onClose={() => setFull(false)} title="Weight slabs" noun="slabs" items={bySpend}
-        sorts={[{ key: 'cost', label: 'Spend', value: r => r.cost, format: r => fmt(r.cost) }, { key: 'cpk', label: '₹ / kg', value: r => r.cpk, format: r => `₹${r.cpk.toFixed(1)}` }, { key: 'n', label: 'Shipments', value: r => r.n, format: r => fmtN(r.n) }]}
+        sorts={[{ key: 'cost', label: 'Spend', value: r => r.cost, format: r => fmt(r.cost) }, { key: 'cpk', label: '₹ / kg', value: r => r.cpk, format: r => `${fmtUnit(r.cpk)}` }, { key: 'n', label: 'Shipments', value: r => r.n, format: r => fmtN(r.n) }]}
         name={r => `${r.slab} kg`} sub={slabSub} secondary={r => `${r.share.toFixed(1)}%`} searchText={r => `${r.slab} kg`} onSelect={r => setPick({ slab: r })} />
       <BottomSheet open={!!pick} onClose={() => setPick(null)} title={pick?.slab ? `${pick.slab.slab} kg` : pick?.band?.band || ''} subtitle={pick?.slab ? 'Billed weight slab' : 'Rate card band'}>
-        {pick?.slab && <KV items={[{ label: 'Shipments', value: fmtN(pick.slab.n) }, { label: 'Total spend', value: fmt(pick.slab.cost) }, { label: 'Avg / shipment', value: `₹${pick.slab.avgCost.toFixed(0)}` }, { label: 'Cost / kg', value: `₹${pick.slab.cpk.toFixed(1)}` },
-          { label: 'Forward', value: pick.slab.fwdAvg ? `₹${pick.slab.fwdAvg.toFixed(0)}` : '—' }, { label: 'Reverse', value: pick.slab.revAvg ? `₹${pick.slab.revAvg.toFixed(0)}` : '—' }, { label: 'RTO', value: pick.slab.rtoAvg ? `₹${pick.slab.rtoAvg.toFixed(0)}` : '—' }, { label: 'Share of spend', value: `${pick.slab.share.toFixed(1)}%` }]} />}
+        {pick?.slab && <KV items={[{ label: 'Shipments', value: fmtN(pick.slab.n) }, { label: 'Total spend', value: fmt(pick.slab.cost) }, { label: 'Avg / shipment', value: `${fmtUnit(pick.slab.avgCost)}` }, { label: 'Cost / kg', value: `${fmtUnit(pick.slab.cpk)}` },
+          { label: 'Forward', value: pick.slab.fwdAvg ? `${fmtUnit(pick.slab.fwdAvg)}` : '—' }, { label: 'Reverse', value: pick.slab.revAvg ? `${fmtUnit(pick.slab.revAvg)}` : '—' }, { label: 'RTO', value: pick.slab.rtoAvg ? `${fmtUnit(pick.slab.rtoAvg)}` : '—' }, { label: 'Share of spend', value: `${pick.slab.share.toFixed(1)}%` }]} />}
         {pick?.band && <KV items={[{ label: 'Shipments', value: fmtN(pick.band.shipments) }, { label: 'Total cost', value: fmt(pick.band.cost) }, { label: 'Share', value: `${pick.band.share.toFixed(1)}%` }, { label: 'Avg / shipment', value: rs(pick.band.avgCost) },
           { label: 'Cost / kg', value: rs(pick.band.cpk) }, { label: 'Overbilled', value: `${pick.band.overPct.toFixed(1)}%` }]} />}
       </BottomSheet>
@@ -141,14 +141,14 @@ function DriftCard({ driftRows, trendAll }) {
   return (
     <Card title="Rate drift by courier" sub="₹ per kg, first month → latest month">
       {driftRows.map(r => (
-        <PartnerRow key={r.courier} name={<><Logo name={r.courier} />{r.courier}</>} sub={`₹${r.first.toFixed(2)} → ₹${r.last.toFixed(2)} /kg · ${fmtN(r.months)} months`}
+        <PartnerRow key={r.courier} name={<><Logo name={r.courier} />{r.courier}</>} sub={`${fmtUnit(r.first)} → ${fmtUnit(r.last)} /kg · ${fmtN(r.months)} months`}
           value={<span style={{ color: tone(r) }}>{r.months < 2 ? '—' : (r.drift >= 0 ? '+' : '') + r.drift.toFixed(1) + '%'}</span>} valueSub="drift" bar={null} onClick={() => setPick(r)} />
       ))}
       <BottomSheet open={!!pick} onClose={() => setPick(null)} title={pick?.courier || ''} subtitle="₹ per kg by month">
         {pick && (
           <>
             <div style={{ padding: '4px 0 12px' }}><Sparkline values={series.map(s => s.cpk)} width={300} height={60} color={M.green} label={`${pick.courier} ₹ per kg by month`} /></div>
-            <KV items={series.map(s => ({ label: `${monShort(s.m)} ${s.m.slice(0, 4)}`, value: `₹${s.cpk.toFixed(2)}` }))} />
+            <KV items={series.map(s => ({ label: `${monShort(s.m)} ${s.m.slice(0, 4)}`, value: `${fmtUnit(s.cpk)}` }))} />
           </>
         )}
       </BottomSheet>
@@ -169,11 +169,11 @@ function ProductCard({ byProduct, costToServe }) {
   return (
     <Card title="Cost by product">
       <DrillDownList rootLabel="All categories" getRows={getRows} rowKey={r => r.key} rowLabel={r => r.label} canOpen={(r, depth) => depth === 0 && r.kids.length > 0} onLeaf={r => setLeaf(r)}
-        renderRow={r => <RowText name={r.label} sub={`${fmtN(r.n)} shpmt · ${r.ctsReal ? `${fmt(r.ctsReal)}/order` : '—/order'}`} value={fmt(r.cost)} valueSub={r.overSlabN > 0 ? <span style={{ color: M.down, fontWeight: 700 }}>over-wt {over(r)}</span> : 'spend'} />} />
+        renderRow={r => <RowText name={r.label} sub={`${fmtN(r.n)} shpmt · ${r.ctsReal ? `${fmtUnit(r.ctsReal)}/order` : '—/order'}`} value={fmt(r.cost)} valueSub={r.overSlabN > 0 ? <span style={{ color: M.down, fontWeight: 700 }}>over-wt {over(r)}</span> : 'spend'} />} />
       <BottomSheet open={!!leaf} onClose={() => setLeaf(null)} title={leaf?.label || ''} subtitle="Cost by product">
         {leaf && <KV items={[
           { label: 'Shipments', value: fmtN(leaf.n) }, { label: 'Spend', value: fmt(leaf.cost) }, { label: 'Forward', value: leaf.fwd ? fmt(leaf.fwd) : '—' }, { label: 'Reverse', value: leaf.rev ? fmt(leaf.rev) : '—' },
-          { label: 'RTO (net)', value: leaf.rto ? fmt(leaf.rto) : '—' }, { label: 'Cost / order', value: leaf.ctsReal ? fmt(leaf.ctsReal) : '—' },
+          { label: 'RTO (net)', value: leaf.rto ? fmt(leaf.rto) : '—' }, { label: 'Cost / order', value: leaf.ctsReal ? fmtUnit(leaf.ctsReal) : '—' },
           { label: 'Billed slab', value: leaf.masterSlab > 0 ? `${leaf.masterSlab} kg` : leaf.cw > 0 ? `~${leaf.cw.toFixed(1)} kg` : '—' }, { label: 'Actual wt', value: leaf.masterKg > 0 ? `${leaf.masterKg.toFixed(2)} kg` : '—' },
           { label: 'Avg billed wt', value: leaf.cw > 0 ? `${leaf.cw.toFixed(2)} kg` : '—' }, { label: 'Over wt', value: over(leaf), color: leaf.overSlabN > 0 ? M.down : undefined },
           { label: 'Under wt', value: leaf.cmpN > 0 ? `${fmtN(leaf.underSlabN)} (${((leaf.underSlabN / leaf.cmpN) * 100).toFixed(1)}%)` : '—' },
@@ -208,8 +208,8 @@ function LikeForLike({ activeCell, lflOptions, lfl }) {
       {rows.length >= 2 && rows.map(r => {
         const d = r.avgCost - rows[0].avgCost
         return (
-          <PartnerRow key={r.courier} name={<><Logo name={r.courier} />{r.courier}</>} sub={`${fmtN(r.n)} shpmt · ₹${r.cpk.toFixed(2)}/kg`} value={`₹${r.avgCost.toFixed(2)}`}
-            valueSub={d < 0.01 ? <span style={{ color: M.up, fontWeight: 700 }}>cheapest</span> : <span style={{ color: M.down }}>{'+₹' + d.toFixed(2)}</span>} bar={null} />
+          <PartnerRow key={r.courier} name={<><Logo name={r.courier} />{r.courier}</>} sub={`${fmtN(r.n)} shpmt · ${fmtUnit(r.cpk)}/kg`} value={`${fmtUnit(r.avgCost)}`}
+            valueSub={d < 0.01 ? <span style={{ color: M.up, fontWeight: 700 }}>cheapest</span> : <span style={{ color: M.down }}>{'+' + fmtUnit(d)}</span>} bar={null} />
         )
       })}
       <BottomSheet open={!!p} onClose={() => setPicker(null)} title={p?.title || ''}>
@@ -236,7 +236,7 @@ export default function CostB2CMobile(props) {
       <LikeForLike activeCell={props.activeCell} lflOptions={props.lflOptions} lfl={props.lfl} />
       <FullScreenList open={table} onClose={() => setTable(false)} title="Monthly B2C freight" noun="months" items={trendWindow.length ? trendWindow : trendRows}
         sorts={[{ key: 'raw', label: 'Month', value: r => -Number(String(r.raw).replace('-', '')), format: r => fmt(r.cost) }, { key: 'cost', label: 'Freight cost', value: r => r.cost, format: r => fmt(r.cost) }]}
-        name={r => r.month} sub={r => `${fmtN(r.shipments)} shpmt · ₹${r.avgCost.toFixed(2)}/shpmt · ₹${r.cpk.toFixed(2)}/kg · ${fmtKg(r.wt)} · ${r.pctGmv != null ? r.pctGmv.toFixed(2) + '%' : '—'} of GMV`}
+        name={r => r.month} sub={r => `${fmtN(r.shipments)} shpmt · ${fmtUnit(r.avgCost)}/shpmt · ${fmtUnit(r.cpk)}/kg · ${fmtKg(r.wt)} · ${r.pctGmv != null ? r.pctGmv.toFixed(2) + '%' : '—'} of GMV`}
         secondary={r => (tot > 0 ? `${(((Number(r.cost) || 0) / tot) * 100).toFixed(1)}% of spend` : '—')} searchText={r => r.month} />
     </>
   )

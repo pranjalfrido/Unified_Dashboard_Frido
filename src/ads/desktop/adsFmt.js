@@ -1,4 +1,5 @@
 import { SERIES as P } from '../../shell/seriesPalette.js'
+import { rsTotal, rsUnit } from '../../shell/rupees.js'
 import { useEffect, useRef, useState } from 'react'
 
 // Colours, money format and day labels shared by the new Ads desktop layout (Frido palette only, ADS_INTERACTIONS.md "Theme").
@@ -10,13 +11,9 @@ let solo = false
 export const setAdsSolo = v => { solo = !!v }
 export const chColor = k => (solo ? P[0] : CH_COLORS[k] || P[0])
 
-export const money = v => {
-  if (v == null || !Number.isFinite(+v)) return '—'
-  const a = Math.abs(v), s = v < 0 ? '−' : ''
-  if (a >= 1e7) return `${s}₹${(a / 1e7).toFixed(2)} Cr`
-  if (a >= 1e5) return `${s}₹${(a / 1e5).toFixed(2)} L`
-  return `${s}₹${Math.round(a).toLocaleString('en-IN')}`
-}
+// Totals: Cr / L / K (src/shell/rupees.js). Per-unit values (AOV, cost / order, CAC): moneyUnit, whole rupees.
+export const money = v => rsTotal(v)
+export const moneyUnit = v => rsUnit(v)
 export const moneyAx = v => (v === 0 ? '₹0' : money(v))
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 export const dayLabel = k => (k.length === 7 ? `${MON[+k.slice(5) - 1]} ${k.slice(2, 4)}` : `${+k.slice(8)} ${MON[+k.slice(5, 7) - 1]}`)

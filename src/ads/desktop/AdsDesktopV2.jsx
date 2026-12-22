@@ -8,7 +8,7 @@ import { fmtN, fmtBig, exportCSV } from '../../utils.js'
 import { monthlyTable, TOTAL_SALES_ROAS_INFO } from '../adsData.js'
 import { AD_TAB_ORDER, channelTableRows, d2cPlatformRows, amazonPlatformRows, chartSeries, pacingBox, beStatus, BE_COLOR, monthValue, projectLast, pctChange, channelOrders } from './adsV2Data.js'
 import { MetricChart, StackedDaily, MonthlyPairs, PAIR_SPEND, PAIR_REV, Spark } from './AdsCharts.jsx'
-import { chColor, money, setAdsSolo } from './adsFmt.js'
+import { chColor, money, moneyUnit, setAdsSolo } from './adsFmt.js'
 import { ChannelsTable, WatchTable, CampaignsTable, ProductsTable, CredTable } from './AdsTablesV2.jsx'
 import { PNL_V2_CSS } from '../../pnl/desktop/PnLFrameV2.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
@@ -356,9 +356,9 @@ export default function AdsDesktopV2({ m, onNearBE }) {
               </div>
               {isCred ? (
                 <>
-                  <div className="kpi"><div className="kl">Cost / order <KpiTip t="The monthly CRED figure ÷ orders." /></div><div className="kv">{m.cred?.spend > 0 && m.cred.orders > 0 ? money(m.cred.spend / m.cred.orders) : '—'}</div><div className="ks"><span>spend ÷ orders</span></div></div>
+                  <div className="kpi"><div className="kl">Cost / order <KpiTip t="The monthly CRED figure ÷ orders." /></div><div className="kv">{m.cred?.spend > 0 && m.cred.orders > 0 ? moneyUnit(m.cred.spend / m.cred.orders) : '—'}</div><div className="ks"><span>spend ÷ orders</span></div></div>
                   <div className="kpi"><div className="kl">Units <KpiTip t="Items sold on CRED in the period." /></div><div className="kv">{fmtN(m.cred?.units || 0)}</div><div className="ks"><span>items sold</span></div></div>
-                  <div className="kpi"><div className="kl">AOV <KpiTip t="Average order value, gross inc GST." /></div><div className="kv">{m.cred?.aov != null ? money(m.cred.aov) : '—'}</div><div className="ks"><span>per order</span></div></div>
+                  <div className="kpi"><div className="kl">AOV <KpiTip t="Average order value, gross inc GST." /></div><div className="kv">{m.cred?.aov != null ? moneyUnit(m.cred.aov) : '—'}</div><div className="ks"><span>per order</span></div></div>
                 </>
               ) : (
                 <>
@@ -371,7 +371,7 @@ export default function AdsDesktopV2({ m, onNearBE }) {
               ) : (
                 <div className="kpi">
                   <div className="kl">Cost / order <KpiTip t={filtered ? 'Not available by category.' : 'Ad spend ÷ orders.'} /></div>
-                  <div className="kv">{filtered || cpo == null ? '—' : money(cpo)}</div>
+                  <div className="kv">{filtered || cpo == null ? '—' : moneyUnit(cpo)}</div>
                   <div className="ks">{filtered ? <span>not by category</span> : <><Delta value={pctChange(cpo, prevCpo)} lowerIsBetter /> <span>spend ÷ orders</span></>}</div>
                 </div>
               )}

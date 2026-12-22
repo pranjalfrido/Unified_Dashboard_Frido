@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { C, fmt, fmtN, fmtBig } from '../../utils.js'
+import { C, fmt, fmtUnit, fmtN, fmtBig } from '../../utils.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import MixBar, { MixLegend } from '../../responsive/MixBar.jsx'
 import SegmentToggle from '../../responsive/SegmentToggle.jsx'
@@ -11,7 +11,7 @@ import { TREND_WINDOWS } from './costMobileData.js'
 // `overall`, the monthly series and the partner rows are LogisticsCostPage's own memos (the same
 // values the desktop Overview tiles and partner cards print).
 const M = C.m
-const money1 = v => (v == null || !isFinite(v) ? '—' : '₹' + Number(v).toFixed(1))
+const money1 = v => (v == null || !isFinite(v) ? '—' : fmtUnit(v))  // per-unit: whole rupees
 const shareOf = (v, t) => (t ? (v / t) * 100 : 0)
 
 // Split bar shared by the Overview (B2C / FTL/PTL / 3PL) and 3PL (Operations / Rental / Other) cards.
@@ -72,9 +72,9 @@ function Partners({ overall, b2cCards, b2bCards, fixedVeh, fixedVehMonths, tplPa
   if (view === 'b2c') {
     rows = b2cCards.map(c => ({
       key: c.key, name: c.key, value: fmt(c.cost), valueSub: `${c.share.toFixed(1)}%`, bar: c.share,
-      sub: `${fmtBig(c.shipments)} shpmt · ₹${c.avgCost.toFixed(0)}/shpmt${c.cpk != null ? ` · ₹${c.cpk.toFixed(1)}/kg` : ''}`,
-      kv: [{ label: 'Cost', value: fmt(c.cost) }, { label: 'Share', value: `${c.share.toFixed(1)}%` }, { label: 'Shipments', value: fmtBig(c.shipments) }, { label: '₹ / shipment', value: `₹${c.avgCost.toFixed(0)}` },
-        { label: '₹ / kg', value: c.cpk != null ? `₹${c.cpk.toFixed(1)}` : '—' }, { label: '% of value', value: c.pctValue != null ? c.pctValue.toFixed(2) + '%' : '—' }],
+      sub: `${fmtBig(c.shipments)} shpmt · ${fmtUnit(c.avgCost)}/shpmt${c.cpk != null ? ` · ${fmtUnit(c.cpk)}/kg` : ''}`,
+      kv: [{ label: 'Cost', value: fmt(c.cost) }, { label: 'Share', value: `${c.share.toFixed(1)}%` }, { label: 'Shipments', value: fmtBig(c.shipments) }, { label: '₹ / shipment', value: `${fmtUnit(c.avgCost)}` },
+        { label: '₹ / kg', value: c.cpk != null ? `${fmtUnit(c.cpk)}` : '—' }, { label: '% of value', value: c.pctValue != null ? c.pctValue.toFixed(2) + '%' : '—' }],
     }))
   } else if (view === 'b2b') {
     rows = b2bCards.map(c => ({

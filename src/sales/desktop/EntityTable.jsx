@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Seg } from '../../shell/Seg.jsx'
-import { fmt, fmtN } from '../../overview/desktop/money.js'
+import { rsTotalCol } from '../../shell/rupees.js'
+import { fmtN } from '../../overview/desktop/money.js'
 import { CT2_CSS, Delta } from '../../overview/desktop/ChannelsTable.jsx'
 import { pctChange } from '../../responsive/format.js'
 import Info, { INFO_CSS } from '../../overview/desktop/InfoTip.jsx'
@@ -42,6 +43,8 @@ export default function EntityTable({ title, rows, hasType: wantType = false, re
   const totRet = retW > 0 ? retRows.reduce((s, r) => s + r.returnPct * r.value, 0) / retW : null
   const partialR = retRows.length > 0 && retRows.length < sorted.length
   const totNet = sorted.reduce((s, r) => s + (r.net || 0), 0) + reconNet, totOrders = withO.reduce((s, r) => s + r.orders, 0), totOrdVal = withO.reduce((s, r) => s + r.value, 0)
+  // totals in Cr / L / K, one unit per column (revenue column; the other-basis column)
+  const fV = rsTotalCol([...sorted.map(val), total, net ? recon?.net : null]), fN = rsTotalCol([...sorted.map(r => (r.net != null ? (net ? r.value : r.net) : null)), net ? null : recon?.net, net ? totGross : totNet])
   return (
     <section className="ct2 et2" aria-label={title} ref={ref} style={{ margin: 0 }}>
       <style>{CT2_CSS}{INFO_CSS}{CSS}</style>
@@ -59,12 +62,12 @@ export default function EntityTable({ title, rows, hasType: wantType = false, re
                   <tr key={r.key} className={r.muted ? 'um' : undefined}>
                     <td title={r.name}><span className="nm"><i className="dt" aria-hidden="true" /><b>{r.name}</b></span></td>
                     {hasType && <td className="ty">{r.type}</td>}
-                    <td className="r"><b>{fmt(val(r))}</b></td>
+                    <td className="r"><b>{fV(val(r))}</b></td>
                     <td><span className="sh"><span className="b"><i style={{ width: `${Math.min(100, share)}%` }} /></span><span>{share.toFixed(1)}%</span></span></td>
                     {hasPrev && <td className="r">{r.prev != null && r.prev > 0 ? <Delta value={pctChange(r.value, r.prev)} /> : <span className="m" title="No previous-period figure for this row">—</span>}</td>}
                     {cols.orders && <td className="r">{r.orders != null ? fmtN(r.orders) : <span className="m">—</span>}</td>}
                     {cols.aov && <td className="r">{r.orders > 0 ? `₹${Math.round(r.value / r.orders).toLocaleString('en-IN')}` : <span className="m">—</span>}</td>}
-                    {cols.net && <td className="r">{r.net != null ? fmt(net ? r.value : r.net) : <span className="m">—</span>}</td>}
+                    {cols.net && <td className="r">{r.net != null ? fN(net ? r.value : r.net) : <span className="m">—</span>}</td>}
                     {hasRet && <td className="r">{r.returnPct == null ? <span className="m">—</span> : st ? <span className={`pl ${st}`}>{r.returnPct.toFixed(1)}%</span> : `${r.returnPct.toFixed(1)}%`}</td>}
                   </tr>
                 )
@@ -72,14 +75,14 @@ export default function EntityTable({ title, rows, hasType: wantType = false, re
               {recon && canNet && (
                 <tr className="um" title={recon.tip}>
                   <td title={recon.name}><span className="nm"><i className="dt" aria-hidden="true" /><b>{recon.name}</b></span></td>{hasType && <td />}
-                  <td className="r">{net ? fmt(recon.net) : <span className="m">—</span>}</td><td><span className="sh"><span className="b"><i style={{ width: 0 }} /></span><span>{net && total > 0 ? (recon.net / total * 100).toFixed(1) : '—'}{net ? '%' : ''}</span></span></td>
+                  <td className="r">{net ? fV(recon.net) : <span className="m">—</span>}</td><td><span className="sh"><span className="b"><i style={{ width: 0 }} /></span><span>{net && total > 0 ? (recon.net / total * 100).toFixed(1) : '—'}{net ? '%' : ''}</span></span></td>
                   {hasPrev && <td className="r"><span className="m">—</span></td>}{cols.orders && <td className="r"><span className="m">—</span></td>}{cols.aov && <td className="r"><span className="m">—</span></td>}
-                  {cols.net && <td className="r">{net ? <span className="m">—</span> : fmt(recon.net)}</td>}{hasRet && <td className="r"><span className="m">—</span></td>}
+                  {cols.net && <td className="r">{net ? <span className="m">—</span> : fN(recon.net)}</td>}{hasRet && <td className="r"><span className="m">—</span></td>}
                 </tr>
               )}
               <tr className="tot">
-                <td>Total</td>{hasType && <td />}<td className="r">{fmt(total)}</td><td><span className="sh"><span className="b" /><span>100%</span></span></td>{hasPrev && <td className="r">{totPrev > 0 ? <Delta value={pctChange(totGross, totPrev)} /> : <span className="m" title="Not every row has a previous-period figure">—</span>}</td>}
-                {cols.orders && <td className="r">{hasOrders ? fmtN(totOrders) : '—'}{partialO && <div className="m" style={{ fontWeight: 500, fontSize: 11, lineHeight: 1.2 }}>{partialLabel}</div>}</td>}{cols.aov && <td className="r">{totOrders > 0 ? `₹${Math.round((partialO ? totOrdVal : totGross) / totOrders).toLocaleString('en-IN')}` : '—'}{partialO && <div className="m" style={{ fontWeight: 500, fontSize: 11, lineHeight: 1.2 }}>{partialLabel}</div>}</td>}{cols.net && <td className="r">{full('net') ? fmt(net ? totGross : totNet) : <span className="m">—</span>}</td>}{hasRet && <td className="r">{totRet == null ? <span className="m">—</span> : <>{`${totRet.toFixed(1)}%`}{partialR && <div className="m" style={{ fontWeight: 500, fontSize: 11, lineHeight: 1.2 }} title="Revenue-weighted over the rows that have a return figure">rows with data</div>}</>}</td>}
+                <td>Total</td>{hasType && <td />}<td className="r">{fV(total)}</td><td><span className="sh"><span className="b" /><span>100%</span></span></td>{hasPrev && <td className="r">{totPrev > 0 ? <Delta value={pctChange(totGross, totPrev)} /> : <span className="m" title="Not every row has a previous-period figure">—</span>}</td>}
+                {cols.orders && <td className="r">{hasOrders ? fmtN(totOrders) : '—'}{partialO && <div className="m" style={{ fontWeight: 500, fontSize: 11, lineHeight: 1.2 }}>{partialLabel}</div>}</td>}{cols.aov && <td className="r">{totOrders > 0 ? `₹${Math.round((partialO ? totOrdVal : totGross) / totOrders).toLocaleString('en-IN')}` : '—'}{partialO && <div className="m" style={{ fontWeight: 500, fontSize: 11, lineHeight: 1.2 }}>{partialLabel}</div>}</td>}{cols.net && <td className="r">{full('net') ? fN(net ? totGross : totNet) : <span className="m">—</span>}</td>}{hasRet && <td className="r">{totRet == null ? <span className="m">—</span> : <>{`${totRet.toFixed(1)}%`}{partialR && <div className="m" style={{ fontWeight: 500, fontSize: 11, lineHeight: 1.2 }} title="Revenue-weighted over the rows that have a return figure">rows with data</div>}</>}</td>}
               </tr>
             </tbody>
           </table>
