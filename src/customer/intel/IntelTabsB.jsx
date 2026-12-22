@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { fmt, fmtN } from '../../utils.js'
+import { fmt, fmtUnit, fmtN } from '../../utils.js'
 import { SEG_META } from '../customerDefs.js'
 import { Card, Delta, Seg, Tile, Group, SplitBox, Stands, Legend, XChart, HBars, Tiles, Info, G } from './intelKit.jsx'
 import { Hero } from './IntelTabsA.jsx'
@@ -244,7 +244,7 @@ export function Spend({ ctx }) {
   const pbm = ctx.payback
   const discRevTot = cats.reduce((t, r) => t + (r.totalOrders || 0) * (r.discountedOrderPct || 0) * (r.aov || 0), 0)
   const catTable = [...cats].sort((a, b) => (b[cw] || 0) - (a[cw] || 0)).map(r => ({ ...r, shareDisc: discRevTot > 0 ? ((r.totalOrders || 0) * (r.discountedOrderPct || 0) * (r.aov || 0)) / discRevTot * 100 : 0 }))
-  const ddMap = { aov: ['aovExc', 'AOV (ex GST)', v => fmt(v)], disc: ['avgDiscPct', 'Avg discount %', v => `${v}%`], rev: ['revPct', 'Revenue %', v => `${v}%`], repeat: ['repeatPct', 'Repeat customer %', v => `${v}%`] }
+  const ddMap = { aov: ['aovExc', 'AOV (ex GST)', v => fmtUnit(v)], disc: ['avgDiscPct', 'Avg discount %', v => `${v}%`], rev: ['revPct', 'Revenue %', v => `${v}%`], repeat: ['repeatPct', 'Repeat customer %', v => `${v}%`] }
   const [dk, dn, df] = ddMap[dd]
   const lineKey = line === 'gross' ? 'grossExc' : line === 'net' ? 'net' : 'discount'
   const lineName = { gross: 'Gross sales ex GST', net: 'Net revenue', disc: 'Discount given' }[line === 'disc' ? 'disc' : line] || 'Gross sales ex GST'
@@ -256,8 +256,8 @@ export function Spend({ ctx }) {
         groups={<Group title="Spend and discount" n={5}>
           <Tile label="Ad spend" info="Meta + Google + offline, prorated by days." value={fmt(k.totalSpend || 0)} delta={<Delta cur={k.totalSpend} prev={p.totalSpend} low />} sub={`Meta ${fmt(k.metaSpend || 0)} · Google ${fmt(k.googleSpend || 0)}`} />
           <Tile label="ROAS" info="Gross revenue (ex GST) ÷ total ad spend." value={`${(k.roas || 0).toFixed(2)}x`} delta={<Delta cur={k.roas} prev={p.roas} />} sub="gross ex GST ÷ spend" />
-          <Tile label="CAC" info="Total spend ÷ new customers. Lower is better." value={fmt(k.cac || 0)} delta={<Delta cur={k.cac} prev={p.cac} low />} sub="spend ÷ new customers" />
-          <Tile label="Avg discount / order" info="Average ₹ discount on discounted orders." value={dm.discValuePerOrder != null ? fmt(dm.discValuePerOrder) : '—'} sub={dm.avgDiscPct != null ? `${dm.avgDiscPct.toFixed(1)}% off on discounted orders` : ''} />
+          <Tile label="CAC" info="Total spend ÷ new customers. Lower is better." value={fmtUnit(k.cac || 0)} delta={<Delta cur={k.cac} prev={p.cac} low />} sub="spend ÷ new customers" />
+          <Tile label="Avg discount / order" info="Average ₹ discount on discounted orders." value={dm.discValuePerOrder != null ? fmtUnit(dm.discValuePerOrder) : '—'} sub={dm.avgDiscPct != null ? `${dm.avgDiscPct.toFixed(1)}% off on discounted orders` : ''} />
           <Tile label="Payback" info="Months of customer margin needed to recover CAC." value={pbm != null ? `${pbm.toFixed(1)} mo` : '—'} sub={ctx.paybackLabel ? `at ${ctx.paybackLabel}` : ''} />
         </Group>}>
         <div className="xu-chartbar"><span>Charting <b>ad spend and {lineName.toLowerCase()}</b> · {cl}</span><span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}><Seg value={line} onChange={setLine} label="Sales measure" options={[['gross', 'Gross sales'], ['net', 'Net revenue'], ['disc', 'Discount given']]} /><GranSeg value={gran} onChange={g => setGs({ rk, g })} /></span></div>

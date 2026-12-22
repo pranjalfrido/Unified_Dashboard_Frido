@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Seg } from '../../shell/Seg.jsx'
 import { fmt, fmtN } from './money.js'
+import { rsTotalCol } from '../../shell/rupees.js'
+import { fmtUnit } from '../../utils.js'
 import { deltaView } from './delta.js'
 import Spark from './Spark.jsx'
 import { channelRows } from './channelsData.js'
@@ -51,17 +53,17 @@ export const Delta = ({ value, blank }) => {
   return <span className={`pl ${v.zero ? 'zero' : v.good ? 'up' : 'dn'}`}>{v.arrow && `${v.arrow} `}{v.text}</span>
 }
 
-function Row({ r, mode, cols, partial, logos, sub, onOpen }) {
+function Row({ r, mode, cols, partial, logos, sub, onOpen, fV = fmt, fO = fmt }) {
   const rp = r.returnPct
   return (
     <tr className={sub ? 'sub' : undefined} style={onOpen ? { cursor: 'pointer' } : undefined} onClick={onOpen ? () => onOpen(r.key) : undefined} tabIndex={onOpen ? 0 : undefined} onKeyDown={onOpen ? e => { if (e.key === 'Enter') onOpen(r.key) } : undefined}>
       <td><span className="nm">{logos[r.key] ? <img src={logos[r.key]} alt="" /> : <i className="dt" aria-hidden="true" />}{r.name}</span></td>
-      <td className="r"><b>{fmt(r.value)}</b></td>
+      <td className="r"><b>{fV(r.value)}</b></td>
       <td><span className="sh"><span className="b"><i style={{ width: `${Math.min(100, r.share)}%` }} /></span><span>{r.share.toFixed(1)}%</span></span></td>
       <td className="r"><Delta value={r.delta} blank={partial} /></td>
       {cols.orders && <td className="r">{fmtN(r.orders)}</td>}
-      {cols.aov && <td className="r">{r.aov != null ? `₹${Math.round(r.aov).toLocaleString('en-IN')}` : '—'}</td>}
-      <td className="r">{r.other != null ? fmt(r.other) : '—'}</td>
+      {cols.aov && <td className="r">{r.aov != null ? fmtUnit(r.aov) : '—'}</td>}
+      <td className="r">{r.other != null ? fO(r.other) : '—'}</td>
       <td className="r">{rp == null ? <span className="m" title="No return data for this channel">—</span> : r.returnStatus ? <span className={`pl ${r.returnStatus}`}>{rp.toFixed(1)}%</span> : `${rp.toFixed(1)}%`}</td>
       {cols.spark && <td className="r"><Spark values={r.spark} color={mode === 'net' ? '#0D9E68' : '#1f5a3d'} width={84} height={22} /></td>}
     </tr>
@@ -79,6 +81,9 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, 
   const partial = !!filters?.end && filters.end >= today && last === today
   const m = salesMetrics(data)
   const t = channelRows({ chMap: data.chMap, prevChMap: data.prevChMap, dailyArr: data.dailyArr, chReturn: channelReturnPcts(data), mode, tileTotal: mode === 'net' ? m.netRevenueCalc : m.totalRev })
+  const allRows = [...t.rows, ...t.folded]
+  // one unit per column (Cr / L / K): revenue column and the other-basis column
+  const fV = rsTotalCol([...allRows.map(r => r.value), t.adjustment]), fO = rsTotalCol(allRows.map(r => r.other))
   return (
     <>
       <style>{CT2_CSS}{INFO_CSS}</style>
@@ -102,11 +107,11 @@ export default function ChannelsTable({ data, filters, logos = {}, onOpenSales, 
             {cols.orders && <th className="r">Orders <Info text={UNITS_AS_ORDERS_TIP} label="About orders" /></th>}{cols.aov && <th className="r">AOV</th>}<th className="r">{mode === 'net' ? 'Gross rev' : 'Net rev'}</th><th className="r">Return %</th>{cols.spark && <th className="r">Daily trend</th>}
           </tr></thead>
           <tbody>
-            {[...t.rows, ...t.folded].map(r => <Row key={r.key} r={r} mode={mode} cols={cols} partial={partial} logos={logos} onOpen={onRowOpen} />)}
+            {[...t.rows, ...t.folded].map(r => <Row key={r.key} r={r} mode={mode} cols={cols} partial={partial} logos={logos} onOpen={onRowOpen} fV={fV} fO={fO} />)}
             {t.adjustment !== 0 && (
               <tr className="adj">
                 <td><span className="nm"><span className="ph">±</span>Not in the page total <Info label="Why is this row here?" text={ADJ_TIP} /></span></td>
-                <td className="r"><b>{fmt(t.adjustment)}</b></td>
+                <td className="r"><b>{fV(t.adjustment)}</b></td>
                 <td><span className="sh"><span className="b" /><span>{t.adjustmentShare.toFixed(1)}%</span></span></td>
                 <td className="r"><span className="m">—</span></td>
                 {cols.orders && <td className="r"><span className="m">—</span></td>}{cols.aov && <td className="r"><span className="m">—</span></td>}

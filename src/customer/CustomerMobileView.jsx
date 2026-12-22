@@ -28,7 +28,7 @@ const DAY = d => { const [, m, dd] = String(d).split('-').map(Number); return dd
 const COH = c => { const [y, m] = String(c).split('-').map(Number); return m ? `${MON[m - 1]} ${String(y).slice(2)}` : c }
 const x2 = v => (v != null && isFinite(v) ? `${v.toFixed(2)}x` : '—')
 const p1 = v => (v != null && isFinite(v) ? `${v.toFixed(1)}%` : '—')
-const FMT = { money: fmt, int: fmtN, x: v => `${(v || 0).toFixed(2)}×`, pct: v => `${(v || 0).toFixed(1)}%` }
+const FMT = { money: fmt, unit: rsUnit, int: fmtN, x: v => `${(v || 0).toFixed(2)}×`, pct: v => `${(v || 0).toFixed(1)}%` }
 const Muted = ({ children, style }) => <div style={{ fontSize: 12, color: M.muted, ...style }}>{children}</div>
 
 // Rates change in percentage points, as the desktop Customer tiles (Delta pts)

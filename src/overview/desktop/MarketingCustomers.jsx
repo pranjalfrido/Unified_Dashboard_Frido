@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { fmt, fmtN } from './money.js'
+import { fmtUnit } from '../../utils.js'
 import { deltaView } from './delta.js'
 import { CT2_CSS } from './ChannelsTable.jsx'
 import { marketingData, customersData } from './marketingData.js'
@@ -113,7 +114,7 @@ function Customers({ cust, onOpen, error, onRetry }) {
           <div className="bl"><span><i style={{ background: '#1f5a3d' }} />New customers <b>{fmt(c.newRev)}</b> ({ns.toFixed(1)}%)</span><span><i style={{ background: '#2f7a55' }} />Repeat customers <b>{fmt(c.repeatRev)}</b> ({(100 - ns).toFixed(1)}%)</span></div>
           <div className="tl c4 end">
             <Tile k="Orders / customer" v={c.opc.value != null ? c.opc.value.toFixed(2) : '—'} d={<Pill value={c.opc.delta} />} />
-            <Tile k="LTV (12 mo)" v={c.ltv.value != null ? fmt(c.ltv.value) : '—'} sub={dash} />
+            <Tile k="LTV (12 mo)" v={c.ltv.value != null ? fmtUnit(c.ltv.value) : '—'} sub={dash} />
           </div>
           <div className="foot"><span title={CUSTOMER_NOTE}>New + repeat = D2C gross incl. GST ({fmt(c.grossSales)})</span></div>
         </>

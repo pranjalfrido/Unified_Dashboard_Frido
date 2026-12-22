@@ -141,13 +141,19 @@ export const COURIER_LOGOS = {
   'Urbane Bolt': '/urban-bolt.jpg', Urbanbolt: '/urban-bolt.jpg',
 }
 
+// TOTALS: Cr (2 decimals) / L (1) / K (1), minus sign for losses. Per-unit values use fmtUnit below (src/shell/rupees.js holds the same rule).
 export const fmt = v => {
   if (v == null || isNaN(v)) return '₹0'
-  if (v >= 1e7) return `₹${(v / 1e7).toFixed(2)} Cr`
-  if (v >= 1e5) return `₹${(v / 1e5).toFixed(2)} L`
-  if (v >= 1e3) return `₹${(v / 1e3).toFixed(2)} K`
-  return `₹${Math.round(v).toLocaleString('en-IN')}`
+  const a = Math.abs(v), s = v < 0 ? '−' : ''
+  if (a >= 1e7) return `${s}₹${(a / 1e7).toFixed(2)} Cr`
+  if (a >= 1e5) return `${s}₹${(a / 1e5).toFixed(1)} L`
+  if (a >= 1e3) return `${s}₹${(a / 1e3).toFixed(1)} K`
+  return `${s}₹${Math.round(a).toLocaleString('en-IN')}`
 }
+// Per-unit values (AOV, ASP, CAC, cost per order / trip / shipment, per-unit rates): whole rupees. Totals use fmt() above (Cr / L / K).
+export const fmtUnit = v => (v == null || isNaN(v) ? '₹0' : `${v < 0 ? '−' : ''}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}`)
+// Rate per kg / per click: KEEPS its decimals (owner decision, Dec 2026): ₹31.40/kg, CPC ₹4.25. Not part of the whole-rupee rule.
+export const fmtRate = (v, dp = 2) => (v == null || isNaN(v) ? '₹0' : `${v < 0 ? '−' : ''}₹${Math.abs(v).toFixed(dp)}`)
 export const fmtN = v => (v || 0).toLocaleString('en-IN')
 export const fmtBig = v => {
   if (v == null || isNaN(v)) return '0'
