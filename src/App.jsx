@@ -12,6 +12,7 @@ import { LOCAL_MODE } from './feedback/feedbackApi.js'
 import { localSession, isLocalSession, localProfileFor } from './feedback/localAuth.js'
 import LocalPicker from './feedback/LocalPicker.jsx'
 import { NAV_PAGES } from './responsive/navConfig.js'
+import { logisticsPhoneTabs, hasCostAccess as costAccess } from './responsive/logisticsTabs.js'
 import { publishNavStat } from './responsive/navStats.js'
 import { geoMercator, geoPath } from 'd3-geo'
 import { feature as topojsonFeature } from 'topojson-client'
@@ -146,7 +147,7 @@ import InfoStrip from './responsive/InfoStrip.jsx'
 import GrossFlowMobile from './sales/GrossFlowMobile.jsx'
 import MarketingMobile from './overview/MarketingMobile.jsx'
 import { rsTotal, rsUnit } from './responsive/phoneMoney.js'
-import { useSalesParity, applyParity, flowCard } from './sales/salesParityMobile.js'
+import { useSalesParity, applyParity, flowCard, dailyNetTile } from './sales/salesParityMobile.js'
 import TopStatesMobile from './overview/TopStatesMobile.jsx'
 import MobilePageHeader from './responsive/MobilePageHeader.jsx'
 import ActionMenu from './responsive/ActionMenu.jsx'
@@ -183,7 +184,7 @@ import { unitsAsOrders } from './unitsAsOrders.js'
 import { METRICS } from './overview/metricLabels.js'
 import { fmtDateRange, fmtDateRangeHuman, fmtUpdated } from './responsive/format.js'
 import MobileRankedList from './responsive/MobileRankedList.jsx'
-import { metricStatus } from './config/metricTargets.js'
+import { metricStatus, statusColor } from './config/metricTargets.js'
 
 // Maps the Inventory dashboard's dark IC palette onto the {t1,t2,t3,acc,acl,border,border2,
 // bg,card} shape DateRangePicker expects (that shape mirrors the light C theme it was built
@@ -3918,7 +3919,7 @@ function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, the
   }
   const pages = NAV_PAGES.filter(p => can(p.id)).map(p => ({ ...p, Icon: NAV_ICONS[p.id] }))
   // Sub-pages light up their parent; Logistics / Customer open the sub-page this user may see.
-  const active = page === 'logistics-cost' || page === 'cn-received' ? 'logistics' : page === 'customer-support' || page === 'agent-activity' ? 'customer' : page
+  const active = page === 'logistics-cost' || page === 'cn-received' || page === 'courier-allocation' ? 'logistics' : page === 'customer-support' || page === 'agent-activity' ? 'customer' : page
   const onSelect = id => {
     if (id === 'logistics' && allowedTabs && !allowedTabs.includes('logistics')) return setPage('logistics-cost')
     if (id === 'customer' && allowedTabs && !allowedTabs.includes('customer')) return setPage('customer-support')
@@ -5274,11 +5275,12 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
   useEffect(() => {
     if (!ownsHeader) return undefined
     publishPhoneHeaderExtras({
+      logisticsTabs: { tabs: logisticsPhoneTabs(allowedTabs), onSub: setPage },
       notifications: { count: nAlerts, onOpen: () => setTimeout(() => setAlertsOpen(true), 350) },
       liveItem: isAdmin ? { id: 'live-users', label: liveCount == null ? 'Live users' : `Live users (${liveCount})`, onSelect: () => setTimeout(() => setLiveOpen(true), 350) } : null,
     })
     return () => publishPhoneHeaderExtras(null)
-  }, [ownsHeader, nAlerts, isAdmin, liveCount])
+  }, [ownsHeader, nAlerts, isAdmin, liveCount, allowedTabs]) // eslint-disable-line react-hooks/exhaustive-deps -- setPage is stable (the same call as before this change)
   // Pulse draws its own header on phones too (history · conversation title · new question · ⋯).
   if (page === 'ask') return null
   // Courier allocation draws its own header below 1024 px (like Pulse); App only keeps the sheets and hands over what the header
@@ -5332,9 +5334,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       // LOGISTICS_MOBILE_REDESIGN_PROMPT.md §1: Performance / Cost underline tabs; Cost adds the slim
       // Overview · B2C · FTL/PTL · 3PL row and the billing-month pill (its sheet and the filter sheet live
       // in LogisticsCostPage, reached through logCostCtrl). Refresh / Export / info → "⋯".
-      const hasPerf = !allowedTabs || allowedTabs.includes('logistics')
-      const hasCost = hasCostAccess(allowedTabs)
-      const subTabs = [hasPerf && { id: 'logistics', label: 'Performance' }, hasCost && { id: 'logistics-cost', label: 'Cost' }].filter(Boolean)
+      const subTabs = logisticsPhoneTabs(allowedTabs)
       const tabs = { subTabs: subTabs.length > 1 ? subTabs : null, activeSub: page, onSub: setPage }
       if (page === 'logistics') {
         return H({ title: 'Logistics', ...tabs,
@@ -6325,6 +6325,8 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
       point: r => (r.orders ? r.revenue / r.orders : null), prevPoint: r => (r.prevOrders && r.prevRevenue != null ? r.prevRevenue / r.prevOrders : null), fmtPoint: rupees },
     { key: 'asp', label: 'ASP', tileLabel: 'ASP', def: 'Average selling price, all channels: gross revenue ÷ units.', value: rupees(blendedASP), delta: ovD?.asp, deltaLoading: spLoading, deltasHidden: spHidden,
       point: r => (r.units ? r.revenue / r.units : null), prevPoint: r => (r.prevUnits && r.prevRevenue != null ? r.prevRevenue / r.prevUnits : null), fmtPoint: rupees },
+    // Avg net/day: the same function as Sales (dailyNetTile). No daily series of its own: the chart falls back to "No daily breakdown".
+    { key: 'dailyNet', ...dailyNetTile({ netRev: netRevenueCalc, start: filters?.start, end: filters?.end, delta: ovD?.net, loading: spLoading }), deltasHidden: spHidden },
     // No daily Return % series exists in this data (heroTrendRaw's note): value + "No daily breakdown". Change in points, like the desktop.
     { key: 'returns', label: METRICS.returnPct.label, def: METRICS.returnPct.def, value: `${totalReturnPct.toFixed(1)}%`, delta: ovD?.returns, deltaPts: true, deltaLoading: spLoading, deltasHidden: spHidden, lowerIsBetter: true,
       status: metricStatus('returnPct', totalReturnPct) },
@@ -6494,7 +6496,7 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
               <TrendStatTile label="Units" value={fmtN(totalQty)} color={C.border2} />
               <TrendStatTile label="AOV (Inc. GST)" value={`₹${Math.round(blendedAOV).toLocaleString('en-IN')}`} color={C.border2} />
               <TrendStatTile label="ASP (Inc. GST)" value={`₹${Math.round(blendedASP).toLocaleString('en-IN')}`} color={C.border2} />
-              <TrendStatTile label="Return %" value={`${totalReturnPct.toFixed(1)}%`} color={totalReturnPct > 15 ? C.red.tx : totalReturnPct > 8 ? C.amber.tx : C.green.tx} />
+              <TrendStatTile label="Return %" value={`${totalReturnPct.toFixed(1)}%`} color={statusColor(metricStatus('returnPct', totalReturnPct)) || C.green.tx} />
             </div>
             <ChartFrame title="Sales Trend" height={{ mobile: 240, tablet: 260, desktop: 240 }} loading={!heroTrendGrouped.length}
               series={[{ key: 'revenue', name: 'Gross Revenue', color: C.acc }, { key: 'prevRevenue', name: 'Prev Period', color: C.t3, dashed: true }]}>
@@ -6571,7 +6573,7 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
                     {[
                       { label: 'Net Rev', value: v.netRev != null ? fmt(v.netRev) : '—', style: { color: C.t2, fontFamily: 'var(--mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
                       { label: 'AOV', value: v.orders ? `₹${Math.round(aov).toLocaleString('en-IN')}` : '—', style: { color: C.t2, fontFamily: 'var(--mono)' } },
-                      { label: 'Return %', value: chReturnPct !== null ? `${chReturnPct.toFixed(1)}%` : '—', right: true, style: { color: chReturnPct !== null ? (chReturnPct > 15 ? '#C97A72' : chReturnPct > 8 ? '#C99A4E' : '#4C9A6A') : C.t3 } },
+                      { label: 'Return %', value: chReturnPct !== null ? `${chReturnPct.toFixed(1)}%` : '—', right: true, style: { color: chReturnPct !== null ? ({ bad: '#C97A72', warn: '#C99A4E', good: '#4C9A6A' }[metricStatus('returnPct', chReturnPct, { channel: ch })] || C.t3) : C.t3 } },
                     ].map(s => (
                       <div key={s.label} style={phonePortrait ? { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, minWidth: 0 } : { textAlign: s.right ? 'right' : undefined }}>
                         <div style={{ fontSize: phonePortrait ? 9.5 : 8.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.05em', color: C.t3, marginBottom: phonePortrait ? 0 : 2, whiteSpace: 'nowrap' }}>{s.label}</div>
@@ -6663,7 +6665,7 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
                 { key: 'asp', label: 'ASP', align: 'right', priority: 3, mono: true, cellStyle: { color: C.t2 },
                   render: (_, g) => g.units > 0 ? `₹${Math.round(g.rev / g.units).toLocaleString('en-IN')}` : '—' },
                 { key: 'returnPct', label: 'Return %', align: 'right', priority: 2,
-                  render: v => <span style={{ fontWeight: 600, color: v !== null ? (v > 15 ? C.red.tx : v > 8 ? C.amber.tx : C.green.tx) : C.t3 }}>{v !== null ? `${v.toFixed(1)}%` : '—'}</span> },
+                  render: v => <span style={{ fontWeight: 600, color: v !== null ? (statusColor(metricStatus('returnPct', v)) || C.green.tx) : C.t3 }}>{v !== null ? `${v.toFixed(1)}%` : '—'}</span> },
                 { key: 'netRev', label: phonePortrait ? 'Net Rev' : 'Net Revenue', align: 'right', priority: 1, mono: true, cellStyle: { color: C.t2 },
                   render: v => v != null ? fmt(v) : '—' },
               ]} />
@@ -10115,7 +10117,7 @@ function ShopifyTab({ data, filters, setFilters, rangeStart, rangeEnd, onOpenRet
       dailyNet: { label: 'Daily avg net revenue', tileLabel: 'Avg net/day', def: `Net revenue ÷ ${nDays} days.`, value: fmt(netRev / nDays), delta: chg(netRev / nDays, prevRev > 0 ? prevRev / nDays : 0) },
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(aov).toLocaleString('en-IN')}`, delta: chg(aov, prevOrders > 0 ? prevRev / prevOrders : 0) },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units sold.', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, delta: chg(asp, prevUnits > 0 ? prevRev / prevUnits : 0) },
-      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `RTO + CIR + cancelled revenue ÷ gross revenue (${fmt(shResolvedReturnRev)}).`, value: `${returnRevPct.toFixed(1)}%`, delta: chg(returnRevPct, prevReturnRevPct), lowerIsBetter: true, status: metricStatus('returnPct', returnRevPct), point: pctPoint('retNum'), fmtPoint: pctFmt },
+      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `RTO + CIR + cancelled revenue ÷ gross revenue (${fmt(shResolvedReturnRev)}).`, value: `${returnRevPct.toFixed(1)}%`, delta: chg(returnRevPct, prevReturnRevPct), lowerIsBetter: true, status: metricStatus('returnPct', returnRevPct, { channel: 'Shopify' }), point: pctPoint('retNum'), fmtPoint: pctFmt },
       rtoPct: { label: 'RTO %', def: `RTO revenue ÷ gross revenue (${fmt(shResolvedRtoRev)}).`, value: `${rtoPct.toFixed(1)}%`, delta: chg(rtoPct, prevOrders > 0 ? prevRtoOrders / prevOrders * 100 : 0), lowerIsBetter: true, point: pctPoint('rtoNum'), fmtPoint: pctFmt },
       cirPct: { label: 'CIR %', def: `Customer-initiated return revenue ÷ gross revenue (${fmt(shResolvedCirRevSum)}).`, value: `${shCirPct.toFixed(1)}%`, delta: chg(shCirPct, prevOrders > 0 ? prevCirOrders / prevOrders * 100 : 0), lowerIsBetter: true, point: pctPoint('cirNum'), fmtPoint: pctFmt },
       cancelPct: { label: 'Cancellation %', tileLabel: 'Cancel %', def: `Cancelled revenue ÷ gross revenue (${fmt(shResolvedCancelRev)}).`, value: `${shResolvedCancelPct.toFixed(1)}%`, delta: chg(shResolvedCancelPct, prevCancelPct), lowerIsBetter: true, point: pctPoint('cancelNum'), fmtPoint: pctFmt },
@@ -10744,7 +10746,7 @@ function EBOTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
       dailyNet: { label: 'Daily avg net revenue', tileLabel: 'Avg net/day', def: `Net revenue ÷ ${nDays} days.`, value: fmt(netRev / nDays), delta: deskChg(netRev / nDays, prevRev > 0 ? prevRev / nDays : 0) },
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(aov).toLocaleString('en-IN')}`, delta: deskChg(aov, prevOrders > 0 ? prevRev / prevOrders : 0) },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, delta: deskChg(asp, prevUnits > 0 ? prevRev / prevUnits : 0) },
-      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `RTO + return + CIR + cancelled revenue ÷ gross revenue (${fmt(eboResolvedTotalReturnRev)}).`, value: `${returnRevPct.toFixed(1)}%`, delta: deskChg(returnRevPct, prevReturnRevPct), lowerIsBetter: true, status: metricStatus('returnPct', returnRevPct), point: pctPoint('retNum'), fmtPoint: pctFmt },
+      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `RTO + return + CIR + cancelled revenue ÷ gross revenue (${fmt(eboResolvedTotalReturnRev)}).`, value: `${returnRevPct.toFixed(1)}%`, delta: deskChg(returnRevPct, prevReturnRevPct), lowerIsBetter: true, status: metricStatus('returnPct', returnRevPct, { channel: 'EBO' }), point: pctPoint('retNum'), fmtPoint: pctFmt },
       rtoPct: { label: 'RTO %', def: `RTO + in-store return revenue ÷ gross revenue (${fmt(rtoRev + returnRev)}).`, value: `${rtoPct.toFixed(1)}%`, delta: deskChg(rtoPct, prevOrders > 0 ? prevRtoOrders / prevOrders * 100 : 0), lowerIsBetter: true, point: pctPoint('rtoNum'), fmtPoint: pctFmt },
       cirPct: { label: 'CIR %', def: `Customer-initiated return revenue ÷ gross revenue (${fmt(cirRev)}).`, value: `${cirPct.toFixed(1)}%`, delta: deskChg(cirPct, prevOrders > 0 ? prevCirOrders / prevOrders * 100 : 0), lowerIsBetter: true, point: pctPoint('cirNum'), fmtPoint: pctFmt },
       cancelPct: { label: 'Cancellation %', tileLabel: 'Cancel %', def: `Cancelled revenue ÷ gross revenue (${fmt(cancelRev)}).`, value: `${cancelPct.toFixed(1)}%`, delta: deskChg(cancelPct, prevCancelPct), lowerIsBetter: true, point: pctPoint('cancelNum'), fmtPoint: pctFmt },
@@ -11357,10 +11359,10 @@ function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd, ma
       aov: { label: 'AOV', def: 'Seller Central gross revenue ÷ Seller Central orders.', value: `₹${chScCatOrders ? Math.round(chScCatRev / chScCatOrders).toLocaleString('en-IN') : 0}`, point: r => (r.orders > 0 ? r.sc / r.orders : null), fmtPoint: v => `₹${Math.round(v).toLocaleString('en-IN')}` },
       cancelPct: { label: 'Cancellation rate', tileLabel: 'Cancel rate', def: `${fmtN(scCancelOrders)} cancelled orders (SC).`, value: `${scCancelRate.toFixed(1)}%`, lowerIsBetter: true },
       returnPct: channelView === 'vc'
-        ? { label: 'Returns % (VC)', tileLabel: 'Returns', def: `${fmt(vcTotalReturnRev)} returned of ${fmt(vcTotalOrdered)} gross revenue.`, value: `${vcReturnRate.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', vcReturnRate) }
+        ? { label: 'Returns % (VC)', tileLabel: 'Returns', def: `${fmt(vcTotalReturnRev)} returned of ${fmt(vcTotalOrdered)} gross revenue.`, value: `${vcReturnRate.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', vcReturnRate, { channel: 'Amazon' }) }
         : channelView === 'sc'
-        ? { label: 'Returns % (SC)', tileLabel: 'Returns', def: returnRateReliable ? `${fmt(amzSCResolvedReturnRev)} returned of ${fmt(amzSCResolvedGross)} SC revenue.` : 'No reliable data.', value: returnRateReliable ? `${amzSCResolvedReturnPct.toFixed(1)}%` : 'N/A', lowerIsBetter: true, status: returnRateReliable ? metricStatus('returnPct', amzSCResolvedReturnPct) : null }
-        : { label: 'Returns %', tileLabel: 'Returns', def: returnRateReliable ? `${fmt(amzCombinedReturnedRev)} returned of ${fmt(amzCombinedGrossRev)} SC + VC revenue.` : 'No reliable data.', value: returnRateReliable ? `${amzCombinedReturnPct.toFixed(1)}%` : 'N/A', lowerIsBetter: true, status: returnRateReliable ? metricStatus('returnPct', amzCombinedReturnPct) : null },
+        ? { label: 'Returns % (SC)', tileLabel: 'Returns', def: returnRateReliable ? `${fmt(amzSCResolvedReturnRev)} returned of ${fmt(amzSCResolvedGross)} SC revenue.` : 'No reliable data.', value: returnRateReliable ? `${amzSCResolvedReturnPct.toFixed(1)}%` : 'N/A', lowerIsBetter: true, status: returnRateReliable ? metricStatus('returnPct', amzSCResolvedReturnPct, { channel: 'Amazon' }) : null }
+        : { label: 'Returns %', tileLabel: 'Returns', def: returnRateReliable ? `${fmt(amzCombinedReturnedRev)} returned of ${fmt(amzCombinedGrossRev)} SC + VC revenue.` : 'No reliable data.', value: returnRateReliable ? `${amzCombinedReturnPct.toFixed(1)}%` : 'N/A', lowerIsBetter: true, status: returnRateReliable ? metricStatus('returnPct', amzCombinedReturnPct, { channel: 'Amazon' }) : null },
     }
     const cx = amzCategoryInputs(), mx = amzMatrixInputs()
     const mCat = mobileMatrix({ ...mx, simpleReturns: true, drrDays: daysInRange(rangeStart, rangeEnd) })
@@ -11923,7 +11925,7 @@ function FlipkartTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
       gst: { label: 'GST', def: 'Inc GST − Exc GST.', value: fmt(rev - excRev), delta: chg(rev - excRev, fkPrevGST) },
       cancelPct: { label: 'Cancellation %', tileLabel: 'Cancel %', def: `${fmtN(cancelOrders)} cancelled orders · ${fmt(cancelRev)} revenue.`, value: `${nOrders > 0 ? (cancelOrders / nOrders * 100).toFixed(1) : 0}%`, delta: fkPrevCancelPct > 0 ? chg(curCancelPct, fkPrevCancelPct) : null, lowerIsBetter: true },
       returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(fkReturnCur.returnRev)} returned of ${fmt(fkReturnCur.deliveredRev)} gross.${totalReturns > 0 ? ` Returns: ${fmtN(totalReturns)}${nOrders > 0 ? ` (${(totalReturns / nOrders * 100).toFixed(1)}% of orders)` : ''}.` : ''} Delivered: ${fkDeliveredPct.pct.toFixed(1)}% (${fmtN(fkDeliveredPct.deliveredOrders)} of ${fmtN(fkDeliveredPct.nonCancelledOrders)} non-cancelled orders).`,
-        value: `${fkReturnCur.pct.toFixed(1)}%`, delta: fkPrevReturnPct > 0 ? chg(fkReturnCur.pct, fkPrevReturnPct) : null, lowerIsBetter: true, status: metricStatus('returnPct', fkReturnCur.pct),
+        value: `${fkReturnCur.pct.toFixed(1)}%`, delta: fkPrevReturnPct > 0 ? chg(fkReturnCur.pct, fkPrevReturnPct) : null, lowerIsBetter: true, status: metricStatus('returnPct', fkReturnCur.pct, { channel: 'Flipkart' }),
         point: r => (r.gross > 0 ? r.retNum / r.gross * 100 : null), fmtPoint: v => `${v.toFixed(1)}%` },
     }
     const cx = fkCategoryInputs(), mx = fkMatrixInputs()
@@ -12727,12 +12729,13 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
     const credAll = isCredM ? {
       spend: { label: 'CRED ad spend', tileLabel: 'Spend', value: cv.spend != null ? fmt(cv.spend) : '—', deltasHidden: true, def: 'One monthly manual figure entered by the team, not read from an ad platform. Overall adds it to the total.', sub: cv.spend > 0 ? 'one monthly manual figure' : 'no spend entered this month' },
       revenue: { label: 'Revenue ex GST', tileLabel: 'Revenue', value: fmt(totalRevenue), deltasHidden: true, sub: 'CRED sales ex GST', def: `${TOTAL_SALES_ROAS_INFO}` },
+      roas: { label: 'ROAS', value: cv.spend > 0 ? `${(totalRevenue / cv.spend).toFixed(2)}x` : '—', deltasHidden: true, sub: 'revenue ÷ spend', def: TOTAL_SALES_ROAS_INFO },
       orders: { label: 'Orders', value: fmtN(Math.round(cv.orders || 0)), deltasHidden: true, def: 'Orders on CRED in the period.' },
       cpo: { label: 'Cost per order', tileLabel: 'Cost / order', value: cv.spend > 0 && cv.orders > 0 ? rsUnit(cv.spend / cv.orders) : '—', deltasHidden: true, def: 'The monthly CRED figure ÷ orders.', sub: 'spend ÷ orders' },
       units: { label: 'Units', value: fmtN(Math.round(cv.units || 0)), deltasHidden: true, def: 'Items sold on CRED in the period.' },
       aov: { label: 'AOV', value: cv.aov != null ? rsUnit(cv.aov) : '—', deltasHidden: true, def: 'Average order value, gross inc GST.' },
     } : null
-    const metrics = isCredM ? ['revenue', 'spend', 'orders', 'cpo', 'units', 'aov'].map(k => ({ key: k, ...credAll[k] })) : keys.map(k => ({ key: k, ...all[k] }))
+    const metrics = isCredM ? ['revenue', 'spend', 'roas', 'orders', 'cpo', 'units', 'aov'].map(k => ({ key: k, ...credAll[k] })) : keys.map(k => ({ key: k, ...all[k] }))
     const chLabel = ADS_PLATFORMS.find(p => p.id === (selPlatform || 'All'))?.label || 'Overall'
     // Platform overview: spend, total-sales ROAS and the channel's breakeven ROAS from P&L (CRED's monthly figure is a row too, as the desktop Channels table)
     const overview = !selPlatform ? (() => {
@@ -14919,7 +14922,7 @@ function CredTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
     { label: 'AOV', value: crFmtS(orders ? rev / orders : 0), spark: daily.map(d => (d.orders || 0) > 0 ? (d.rev || 0) / d.orders : null) },
     { label: 'ASP', value: crFmtS(asp), spark: daily.map(d => (d.units || 0) > 0 ? (d.rev || 0) / d.units : null) },
     { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, spark: cancelPct > 0 ? daily.map(d => (d.rev || 0) * (rev > 0 ? cancelPct / 100 : 0)) : daily.map(d => d.rev || 0) },
-    { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, spark: returnPct > 0 ? daily.map(d => (d.rev || 0) * (rev > 0 ? returnPct / 100 : 0)) : daily.map(d => d.rev || 0), accent: returnPct > 20 ? '#7A1A1A' : undefined },
+    { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, spark: returnPct > 0 ? daily.map(d => (d.rev || 0) * (rev > 0 ? returnPct / 100 : 0)) : daily.map(d => d.rev || 0), accent: metricStatus('returnPct', returnPct, { channel: 'CRED' }) === 'bad' ? '#7A1A1A' : undefined },
   ]
 
   // Mobile + tablet (< 1024px, phone landscape): the shared Sales mobile view, same values as the tiles
@@ -14933,7 +14936,7 @@ function CredTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(orders ? rev / orders : 0).toLocaleString('en-IN')}` },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}` },
       orders: { label: 'Orders', def: `${fmtN(units)} units.`, value: fmtN(orders), point: r => r.orders, fmtPoint: fmtN },
-      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(totalReturnRev)} returned revenue.`, value: `${returnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', returnPct) },
+      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(totalReturnRev)} returned revenue.`, value: `${returnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', returnPct, { channel: 'CRED' }) },
       cancelPct: { label: 'Cancellation %', tileLabel: 'Cancel %', def: `${fmt(cancelRev)} cancelled revenue.`, value: `${cancelPct.toFixed(1)}%`, lowerIsBetter: true },
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: crSkuMatrixResolved, subCatPrevMap, skuPrevMap: cr.skuPrevMap || {}, simpleReturns: true, netScale: crMatrixNetScale, drrDays: daysInRange(rangeStart, rangeEnd) })
@@ -14978,7 +14981,7 @@ function CredTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
             { label: 'AOV', value: `₹${Math.round(orders ? rev / orders : 0).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ orders', badge: crChgBadge(orders ? rev / orders : 0, crPrevOrders > 0 ? crPrevRev / crPrevOrders : 0) },
             { label: 'ASP', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ units', badge: crChgBadge(asp, crPrevUnits > 0 ? crPrevRev / crPrevUnits : 0) },
             { label: 'Orders', value: fmtN(orders), sub: `${fmtN(units)} units`, badge: crChgBadge(orders, crPrevOrders) },
-            { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, sub: `${fmt(totalReturnRev)} rev`, accent: returnPct > 20 ? '#7A1A1A' : undefined },
+            { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, sub: `${fmt(totalReturnRev)} rev`, accent: metricStatus('returnPct', returnPct, { channel: 'CRED' }) === 'bad' ? '#7A1A1A' : undefined },
             { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, sub: `${fmt(cancelRev)} rev`, accent: cancelPct > 10 ? '#7A1A1A' : undefined },
           ].map(k => (
             <div key={k.label} className="kpi-card" style={{ padding: '10px 13px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
@@ -15237,7 +15240,7 @@ function FirstcryTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
     { label: 'AOV', value: fcFmtS(orders ? rev / orders : 0), spark: daily.map(d => (d.orders || 0) > 0 ? (d.rev || 0) / d.orders : null) },
     { label: 'ASP', value: fcFmtS(asp), spark: daily.map(d => (d.units || 0) > 0 ? (d.rev || 0) / d.units : null) },
     { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, spark: cancelPct > 0 ? daily.map(d => (d.rev || 0) * (rev > 0 ? cancelPct / 100 : 0)) : daily.map(d => d.rev || 0) },
-    { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, spark: returnPct > 0 ? daily.map(d => (d.rev || 0) * (rev > 0 ? returnPct / 100 : 0)) : daily.map(d => d.rev || 0), accent: returnPct > 20 ? '#7A1A1A' : undefined },
+    { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, spark: returnPct > 0 ? daily.map(d => (d.rev || 0) * (rev > 0 ? returnPct / 100 : 0)) : daily.map(d => d.rev || 0), accent: metricStatus('returnPct', returnPct, { channel: 'Firstcry' }) === 'bad' ? '#7A1A1A' : undefined },
   ]
 
   // Mobile + tablet (< 1024px, phone landscape): the shared Sales mobile view, same values as the tiles
@@ -15251,7 +15254,7 @@ function FirstcryTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(orders ? rev / orders : 0).toLocaleString('en-IN')}` },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}` },
       orders: { label: 'Orders', def: `${fmtN(units)} units.`, value: fmtN(orders), point: r => r.orders, fmtPoint: fmtN },
-      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(totalReturnRev)} returned revenue.`, value: `${returnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', returnPct) },
+      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(totalReturnRev)} returned revenue.`, value: `${returnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', returnPct, { channel: 'Firstcry' }) },
       cancelPct: { label: 'Cancellation %', tileLabel: 'Cancel %', def: `${fmt(cancelRev)} cancelled revenue.`, value: `${cancelPct.toFixed(1)}%`, lowerIsBetter: true },
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: fcSkuMatrixResolved, subCatPrevMap, skuPrevMap: fc.skuPrevMap || {}, simpleReturns: true, netScale: fcMatrixNetScale, drrDays: daysInRange(rangeStart, rangeEnd) })
@@ -15294,7 +15297,7 @@ function FirstcryTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
             { label: 'AOV', value: `₹${Math.round(orders ? rev / orders : 0).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ orders', badge: fcChgBadge(orders ? rev / orders : 0, fcPrevOrders > 0 ? fcPrevRev / fcPrevOrders : 0) },
             { label: 'ASP', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ units', badge: fcChgBadge(asp, fcPrevUnits > 0 ? fcPrevRev / fcPrevUnits : 0) },
             { label: 'Orders', value: fmtN(orders), sub: `${fmtN(units)} units`, badge: fcChgBadge(orders, fcPrevOrders) },
-            { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, sub: `${fmt(totalReturnRev)} rev`, accent: returnPct > 20 ? '#7A1A1A' : undefined },
+            { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, sub: `${fmt(totalReturnRev)} rev`, accent: metricStatus('returnPct', returnPct, { channel: 'Firstcry' }) === 'bad' ? '#7A1A1A' : undefined },
             { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, sub: `${fmt(cancelRev)} rev`, accent: cancelPct > 10 ? '#7A1A1A' : undefined },
           ].map(k => (
             <div key={k.label} className="kpi-card" style={{ padding: '10px 13px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
@@ -15555,7 +15558,7 @@ function MyntraTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
     { label: 'ASP', value: mnFmtS(asp), spark: dailyArr.map(d => (d.units || 0) > 0 ? (d.rev || 0) / d.units : null) },
     { label: 'Active Products', value: String(totals.skus || 0), spark: dailyArr.map(d => d.rev || 0) },
     { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, spark: cancelPct > 0 ? dailyArr.map(d => (d.rev || 0) * (rev > 0 ? cancelPct / 100 : 0)) : dailyArr.map(d => d.rev || 0) },
-    { label: 'Returns %', value: `${mnReturnPct.toFixed(1)}%`, spark: mnReturnPct > 0 ? dailyArr.map(d => (d.rev || 0) * (rev > 0 ? mnReturnPct / 100 : 0)) : dailyArr.map(d => d.rev || 0), accent: mnReturnPct > 15 ? '#7A1A1A' : undefined },
+    { label: 'Returns %', value: `${mnReturnPct.toFixed(1)}%`, spark: mnReturnPct > 0 ? dailyArr.map(d => (d.rev || 0) * (rev > 0 ? mnReturnPct / 100 : 0)) : dailyArr.map(d => d.rev || 0), accent: metricStatus('returnPct', mnReturnPct, { channel: 'Myntra' }) === 'bad' ? '#7A1A1A' : undefined },
   ]
 
   // Inputs of this tab's block (moved unchanged from the render so the mobile view can reuse them).
@@ -15578,7 +15581,7 @@ function MyntraTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(nOrders ? rev / nOrders : 0).toLocaleString('en-IN')}` },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}` },
       activeProducts: { label: 'Active products', def: 'Product types sold.', value: fmtN(totals.skus) },
-      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(mnReturnRev)} cancelled + returned (recent days estimated from each SKU's last 30 settled days).`, value: `${mnReturnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', mnReturnPct) },
+      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(mnReturnRev)} cancelled + returned (recent days estimated from each SKU's last 30 settled days).`, value: `${mnReturnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', mnReturnPct, { channel: 'Myntra' }) },
       cancelPct: { label: 'Cancellation %', tileLabel: 'Cancel %', def: `${fmt(cancelRev)} cancelled revenue.`, value: `${cancelPct.toFixed(1)}%`, lowerIsBetter: true },
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: mnSkuMatrixResolved, subCatPrevMap: mnSubCatPrevMap, skuPrevMap: mn.skuPrevMap || {}, simpleReturns: true, netScale: mnMatrixNetScale, drrDays: daysInRange(rangeStart, rangeEnd) })
@@ -15626,7 +15629,7 @@ function MyntraTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
             { label: 'AOV', value: `₹${Math.round(nOrders ? rev / nOrders : 0).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ orders', badge: chgBadge(nOrders ? rev / nOrders : 0, mn.prevOrders > 0 ? prevRev / mn.prevOrders : 0) },
             { label: 'ASP', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ units', badge: chgBadge(asp, mn.prevUnits > 0 ? prevRev / mn.prevUnits : 0) },
             { label: 'Active Products', value: fmtN(totals.skus), sub: 'Product types sold' },
-            { label: 'Returns %', value: `${mnReturnPct.toFixed(1)}%`, sub: `${fmt(mnReturnRev)} ret + cancelled (incl. est.)`, accent: mnReturnPct > 15 ? '#7A1A1A' : undefined },
+            { label: 'Returns %', value: `${mnReturnPct.toFixed(1)}%`, sub: `${fmt(mnReturnRev)} ret + cancelled (incl. est.)`, accent: metricStatus('returnPct', mnReturnPct, { channel: 'Myntra' }) === 'bad' ? '#7A1A1A' : undefined },
             { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, sub: `${fmt(cancelRev)} rev`, accent: cancelPct > 10 ? '#7A1A1A' : undefined },
           ].map(k => (
             <div key={k.label} className="kpi-card" style={{ padding: '10px 13px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
@@ -21287,7 +21290,7 @@ const permKeyToPage = {
 function hasSalesAccess(allowedTabs) { return !allowedTabs || SALES_KEYS.some(k => allowedTabs.includes(k)) }
 function hasAdsAccess(allowedTabs) { return !allowedTabs || ADS_KEYS.some(k => allowedTabs.includes(k)) }
 function hasPnlAccess(allowedTabs) { return !allowedTabs || PNL_KEYS.some(k => allowedTabs.includes(k)) }
-function hasCostAccess(allowedTabs) { return !allowedTabs || allowedTabs.includes('logistics:cost') || COST_KEYS.some(k => allowedTabs.includes(k)) }
+function hasCostAccess(allowedTabs) { return costAccess(allowedTabs) }
 // Full 'documents' key grants all; individual keys grant specific sub-tabs
 function hasDocsAccess(allowedTabs) { return !allowedTabs || allowedTabs.includes('documents') || DOCS_KEYS.some(k => allowedTabs.includes(k)) }
 function hasDocSubAccess(allowedTabs, subKey) { return !allowedTabs || allowedTabs.includes('documents') || allowedTabs.includes(`documents:${subKey}`) }
