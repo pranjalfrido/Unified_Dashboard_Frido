@@ -37,7 +37,7 @@ export function brandOf(name) {
   if (!n) return 'Unknown'
   if (BRAND_BY_CODE[n]) return BRAND_BY_CODE[n]
   for (const [re, b] of BRAND_RULES) if (re.test(n)) return b
-  const raw = String(name).replace(/[_\-]+/g, ' ').trim()
+  const raw = String(name).replace(/[_-]+/g, ' ').trim()
   return raw.charAt(0).toUpperCase() + raw.slice(1)
 }
 

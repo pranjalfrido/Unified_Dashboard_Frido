@@ -4,6 +4,7 @@ import { istTodayStr, dayMonLabel } from '../../shell/partialDay.js'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
 import InfoPopover from '../../responsive/InfoPopover.jsx'
 import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
+import { Seg } from '../../shell/Seg.jsx'
 import FilterDrawer from '../../shell/FilterDrawer.jsx'
 import { prevRange } from '../../overview/usePrevPeriod.js'
 import { rangeShort } from './perfFmt.js'
@@ -137,7 +138,8 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, e
 }
 
 // The strip: Forward / Reverse pills on the left; Filters and Export on the right.
-export function PerfStripV2({ dir, onDir, filterContent, activeCount, chips, onClear, exportItems }) {
+const SERVICE_OPTS = [['all', 'All'], ['Standard', 'Standard'], ['SDD/NDD', 'SDD/NDD']]
+export function PerfStripV2({ dir, onDir, service = 'all', onService, filterContent, activeCount, chips, onClear, exportItems }) {
   const [eo, setEo] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
@@ -148,6 +150,7 @@ export function PerfStripV2({ dir, onDir, filterContent, activeCount, chips, onC
   }, [eo])
   const right = (
     <div className="pv2-ctl xc-strip-r" ref={ref}>
+      {onService && <Seg options={SERVICE_OPTS} value={service === 'Regular' ? 'Standard' : service} onChange={onService} label="Service type: Standard or SDD/NDD" />}
       <FilterDrawer count={activeCount} chips={chips} onClear={onClear}>{filterContent}</FilterDrawer>
       {exportItems?.length > 0 && (
         <div style={{ position: 'relative' }}>

@@ -4,6 +4,7 @@
 export const staleKey = (lFilters = {}) => ({
   shipmentType: lFilters.shipmentType && lFilters.shipmentType !== 'all' ? String(lFilters.shipmentType).toLowerCase() : 'all',
   paymentMode: lFilters.paymentMode?.length === 1 ? String(lFilters.paymentMode[0]).toLowerCase() : 'all',
+  service: lFilters.sddNdd === 'SDD/NDD' ? 'sdd_ndd' : lFilters.sddNdd && lFilters.sddNdd !== 'all' ? 'standard' : 'all',   // the All / Standard / SDD/NDD toggle
 })
 
 export function staleMatches(saved, filters, lFilters) {
@@ -11,5 +12,5 @@ export function staleMatches(saved, filters, lFilters) {
   if (saved.dateRange.start !== filters.start || saved.dateRange.end !== filters.end) return false
   const k = staleKey(lFilters)
   // copies saved before these fields existed count as "all"
-  return (saved.shipmentType || 'all') === k.shipmentType && (saved.paymentMode || 'all') === k.paymentMode
+  return (saved.shipmentType || 'all') === k.shipmentType && (saved.paymentMode || 'all') === k.paymentMode && (saved.service || 'all') === k.service
 }

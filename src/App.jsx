@@ -97,6 +97,10 @@ import { rangeShort } from './logistics/perfV2/perfFmt.js'
 import ColGroupRow from './logistics/perfV2/ColGroupRow.jsx'
 import { CWT_CSS, CwtBox } from './logistics/perfV2/CourierTableStyle.jsx'
 import InfoPopover from './responsive/InfoPopover.jsx'
+import { serviceMatcher, SERVICE_LABEL } from './logistics/courierMap.js'
+import { accountRows, brandGroups } from './logistics/courierGroup.js'
+import BrandRows from './logistics/perfV2/BrandRows.jsx'
+import { enrichRow, groupTable } from './logistics/perfV2/brandTable.js'
 import ViewAllModal from './shell/ViewAllModal.jsx'
 import { useViewAll } from './shell/useViewAll.js'
 import { readDomTable } from './shell/exportTable.js'
@@ -578,10 +582,12 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   }, [lFilters.couriers, lFilters.shipmentType, lFilters.category, lFilters.subCategory]) // eslint-disable-line react-hooks/exhaustive-deps
   const [filterSidebarOpen, setFilterSidebarOpen] = useState(false)
   const [cExpanded, setCExpanded] = useState({})
+  const [bExpanded, setBExpanded] = useState({})   // brand rows opened to their accounts (Courier-wise breakdown, Courier view)
   const [zExpanded, setZExpanded] = useState({})
   const [fExpanded, setFExpanded] = useState({})
   const [rawData, setRawData] = useState(null)
   const [rawPrevData, setRawPrevData] = useState(null)
+  const [serviceApprox, setServiceApprox] = useState(false)   // service-type view answered from the cached file by courier (the API was not reachable)
   const [rawCodData, setRawCodData] = useState(null)   // cached COD BQ response for current date range
   const [rawPrepaidData, setRawPrepaidData] = useState(null) // cached Prepaid BQ response
   const lastDirRef = useRef(null) // shipment type of the previous Logistics request
@@ -619,9 +625,12 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         ? `/logistics-data-${singleShipmentType}.json`
         : '/logistics-data.json'
       const hasGeoFilter = lFilters.pickupState?.length || lFilters.dropState?.length || lFilters.dropCity?.length || lFilters.weightSlabs?.length
-      const canPrefetchPayment = !hasPaymentFilter && !hasGeoFilter && !lFilters.category?.length && !lFilters.subCategory?.length
+      // All / Standard / SDD/NDD toggle: a chosen service type is answered by the API (account-level rule, every number); the cached files are All only
+      const sddLive = !!lFilters.sddNdd && lFilters.sddNdd !== 'all'
+      const canPrefetchPayment = !hasPaymentFilter && !hasGeoFilter && !sddLive && !lFilters.category?.length && !lFilters.subCategory?.length
       let usedStatic = false
-      if (!hasGeoFilter && (!hasPaymentFilter || singlePayment)) {
+      setServiceApprox(false)
+      if (!hasGeoFilter && !sddLive && (!hasPaymentFilter || singlePayment)) {
         try {
           // Fetch main + COD + Prepaid CDN files in parallel — single loading bar
           const stPrefix = singleShipmentType ? `${singleShipmentType}-` : ''
@@ -665,6 +674,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         if (lFilters.dropState?.length) body.dropState = lFilters.dropState
         if (lFilters.dropCity?.length) body.dropCity = lFilters.dropCity
         if (lFilters.weightSlabs?.length) body.weightSlabs = lFilters.weightSlabs
+        if (sddLive) body.sddNdd = lFilters.sddNdd === 'SDD/NDD' ? 'SDD/NDD' : 'Standard'
         const s = new Date(filters.start), e = new Date(filters.end)
         const days = Math.round((e - s) / 86400000) + 1
         const prevEnd = new Date(s); prevEnd.setDate(prevEnd.getDate() - 1)
@@ -683,6 +693,14 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         try { localStorage.setItem('logistics_stale_v3', JSON.stringify({ current: cur, previous: prev, dateRange: { start: filters.start, end: filters.end }, ...staleKey(lFilters), savedAt: Date.now() })) } catch {}
       }
     } catch (e) {
+      // service-type view and the API is not reachable: show the cached All file filtered by courier (approximate) rather than nothing
+      if (lFilters.sddNdd && lFilters.sddNdd !== 'all') {
+        try {
+          const st = lFilters.shipmentType && lFilters.shipmentType !== 'all' ? `-${String(lFilters.shipmentType).toLowerCase()}` : ''
+          const j = await loadDataFile(`/logistics-data${st}.json`, { accept: x => !!x?.current })
+          if (j?.current) { setRawData(j.current); setRawPrevData(j.previous || null); setServiceApprox(true); return }
+        } catch { /* no cached copy: fall through to the saved answer / error */ }
+      }
       // API failed — try localStorage stale data before showing error
       try {
         const stale = localStorage.getItem('logistics_stale_v3')
@@ -695,7 +713,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     }
     finally { setLoading(false) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters.start, filters.end, lFilters.shipmentType, JSON.stringify(lFilters.paymentMode), JSON.stringify(lFilters.pickupState), JSON.stringify(lFilters.dropState), JSON.stringify(lFilters.dropCity), JSON.stringify(lFilters.weightSlabs), JSON.stringify(lFilters.category), JSON.stringify(lFilters.subCategory)])
+  }, [filters.start, filters.end, lFilters.shipmentType, lFilters.sddNdd, JSON.stringify(lFilters.paymentMode), JSON.stringify(lFilters.pickupState), JSON.stringify(lFilters.dropState), JSON.stringify(lFilters.dropCity), JSON.stringify(lFilters.weightSlabs), JSON.stringify(lFilters.category), JSON.stringify(lFilters.subCategory)])
 
   useEffect(() => { fetchLogistics() }, [fetchLogistics])
 
@@ -741,12 +759,11 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
       const { couriers, paymentMode, pickupState, dropState, dropCity, category, subCategory, sddNdd, shipmentType, weightSlabs, zone } = lFilters
       const hasCourier = couriers.length > 0
       const hasZone = zone?.length > 0
-      const NDD_COURIERS = ['Delhivery NDD', 'Skye Air', 'Urbane Bolt', 'ElasticRun']
-      const isNdd = cg => NDD_COURIERS.includes(cg)
+      // Service type (All / Standard / SDD/NDD): the API already filtered by account when it answered (raw.serviceFilter); a cached All file is
+      // filtered here by courier group with the same courier map (approximate for brands that mix, e.g. Bluedart B2C + Bluedart Air)
       const hasSddNdd = sddNdd && sddNdd !== 'all'
-      const sddNddFilter = hasSddNdd
-        ? (sddNdd === 'SDD/NDD' ? cg => isNdd(cg) : cg => !isNdd(cg))
-        : () => true
+      const svcClient = !!hasSddNdd && raw.serviceFilter !== (sddNdd === 'SDD/NDD' ? 'SDD/NDD' : 'Standard')   // true only when this browser has to do the service filtering
+      const sddNddFilter = svcClient ? serviceMatcher(sddNdd) : () => true
       const hasShipmentType = shipmentType && shipmentType !== 'all'
       const shipmentTypeFilter = x => !hasShipmentType || x.shipment_type == null || (x.shipment_type || '').toLowerCase() === shipmentType.toLowerCase()
       const hasCategory = category?.length > 0
@@ -762,7 +779,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
       // derive kpis from byCourier rows (all fields now present in each courier row)
       // when only shipmentType filter is active (no courier/sddNdd), use raw.kpis directly
       // since the API already filtered by shipmentType — byCourier.total uses COUNT(awb) not DISTINCT
-      const kpis = (hasCourier || hasSddNdd || hasZone)
+      const kpis = (hasCourier || svcClient || hasZone)
         ? filteredCouriers.reduce((acc, x) => {
             const n = k => typeof x[k] === 'number' ? x[k] : 0
             acc.total_shipments = (acc.total_shipments || 0) + n('total')
@@ -796,7 +813,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
           }, {})
         : raw.kpis
 
-      if ((hasCourier || hasSddNdd || hasZone) && kpis._wt) {
+      if ((hasCourier || svcClient || hasZone) && kpis._wt) {
         kpis.avg_intransit = +(kpis._avg_intransit / Math.max(kpis.delivered, 1)).toFixed(2)
         kpis.avg_fulfilment = +(kpis._avg_fulfilment / Math.max(kpis.delivered, 1)).toFixed(1)
         kpis.avg_pickup = +(kpis._avg_pickup / Math.max(kpis._wt, 1)).toFixed(2)
@@ -809,6 +826,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         ...raw,
         kpis,
         byCourier: filteredCouriers,
+        byAccount: (raw.byAccount || []).filter(x => (!hasCourier || couriers.includes(x.courier_group)) && (!svcClient || serviceMatcher(sddNdd)(x.account)) && shipmentTypeFilter(x) && zoneFilter(x)),
         byCourierDay: (raw.byCourierDay || []).filter(courierFilter),
         byCourierWeek: (raw.byCourierWeek || []).filter(courierFilter),
         byCourierMonth: (raw.byCourierMonth || []).filter(courierFilter),
@@ -828,7 +846,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         topDropCities: dropCity?.length ? (raw.topDropCities || []).filter(x => dropCity.map(c=>c.toLowerCase()).includes(x.city?.toLowerCase())) : raw.topDropCities,
         topPickupCities: pickupState?.length ? (raw.topPickupCities || []).filter(x => pickupState.map(s=>s.toLowerCase()).includes(x.pickup_state?.toLowerCase())) : raw.topPickupCities,
         byChannel: hasCourier ? (raw.byChannel || []).filter(x => couriers.some(c => x.channel?.toLowerCase().includes(c.toLowerCase()))) : raw.byChannel,
-        byStatus: (hasCourier || hasSddNdd || hasShipmentType)
+        byStatus: (hasCourier || svcClient || hasShipmentType)
           ? (() => {
               const statusMap = {}
               filteredCouriers.forEach(x => {
@@ -840,7 +858,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
               return Object.entries(statusMap).map(([unified_status, total]) => ({ unified_status, total }))
             })()
           : raw.byStatus,
-        byDay: (hasCourier || hasSddNdd || hasShipmentType) ? Object.values(
+        byDay: (hasCourier || svcClient || hasShipmentType) ? Object.values(
             (raw.byCourierDay || []).filter(courierFilter)
               .reduce((acc, x) => {
                 const key = x.period_label
@@ -852,7 +870,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                 return acc
               }, {})
           ).sort((a, b) => a.dt < b.dt ? -1 : 1) : raw.byDay,
-        byWeek: (hasCourier || hasSddNdd || hasShipmentType) ? Object.values(
+        byWeek: (hasCourier || svcClient || hasShipmentType) ? Object.values(
             (raw.byCourierWeek || []).filter(courierFilter)
               .reduce((acc, x) => {
                 const key = x.period_label
@@ -864,7 +882,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                 return acc
               }, {})
           ).sort((a, b) => a.dt < b.dt ? -1 : 1) : raw.byWeek,
-        byMonth: (hasCourier || hasSddNdd || hasShipmentType) ? Object.values(
+        byMonth: (hasCourier || svcClient || hasShipmentType) ? Object.values(
             (raw.byCourierMonth || []).filter(courierFilter)
               .reduce((acc, x) => {
                 const key = x.month_label
@@ -1034,6 +1052,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     if (!src) return null
     return {
       ...src,
+      byAccount: [],
       byCourier: (src.byCourierTier || []).filter(r => r.tier === cTier),
       byZoneFrido: (src.byZoneFridoTier || []).filter(r => r.tier === cTier),
       byFacility: (src.byFacilityTier || []).filter(r => r.tier === cTier),
@@ -1042,6 +1061,20 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   const breakdownSrc = tierFilteredData || cPaymentData || data
   const byCourierData = (breakdownSrc?.byCourier || []).map(d => ({ ...d, del_pct: d.total ? +((d.delivered / d.total) * 100).toFixed(1) : 0, rto_pct: d.total ? +((d.rto / d.total) * 100).toFixed(1) : 0 }))
   const maxCourierTotal = byCourierData[0]?.total || 1
+  // Courier view: brand rows (all accounts added up) that open into accounts. Sorted by the column chosen in the table, volume by default.
+  const svcMode = lFilters.sddNdd || 'all'
+  const accRows = accountRows(breakdownSrc)
+  const grpTotal = brandGroups(accRows, svcMode).total.total || 1
+  const grpRow = r => enrichRow(r, grpTotal)
+  const grpCmp = (a, b) => {
+    const col = cSort?.col || 'total', dir = cSort?.dir === 'asc' ? 1 : -1
+    const av = col === 'courier_group' ? (a._label || a.courier_group) : grpRow(a)[col], bv = col === 'courier_group' ? (b._label || b.courier_group) : grpRow(b)[col]
+    if (av == null) return 1; if (bv == null) return -1
+    return (typeof av === 'string' ? av.localeCompare(bv) : av - bv) * dir
+  }
+  const groups = brandGroups(accRows, svcMode, grpCmp)
+  const multiBrands = groups.brands.filter(b => b.accounts.length > 1).map(b => b.brand)
+  const groupedView = cView === 'courier' && !cDrill
 
   const statusDonutData = [...(data?.byStatus || [])].sort((a, b) => b.total - a.total)
   const paymentDonutData = data?.byPayment || []
@@ -1061,7 +1094,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   const setL = (key, extra) => v => setLFilters(f => ({ ...f, [key]: v, ...(extra || {}) }))
   const lChips = [
     ...chipsFor('Courier', lFilters.couriers, setL('couriers'), 'couriers'),
-    ...(lFilters.sddNdd && lFilters.sddNdd !== 'all' ? [{ key: 'sddNdd', label: `Shipment type: ${lFilters.sddNdd}`, onRemove: () => setLFilters(f => ({ ...f, sddNdd: 'all' })) }] : []),
+    ...(lFilters.sddNdd && lFilters.sddNdd !== 'all' ? [{ key: 'sddNdd', label: `Service: ${lFilters.sddNdd === 'Regular' ? 'Standard' : lFilters.sddNdd}${serviceApprox ? ' (by courier, approx.)' : ''}`, onRemove: () => setLFilters(f => ({ ...f, sddNdd: 'all' })) }] : []),
     ...chipsFor('Pickup state', lFilters.pickupState, setL('pickupState'), 'pickupState'),
     ...chipsFor('Drop state', lFilters.dropState, setL('dropState'), 'dropState'),
     ...chipsFor('Drop city', lFilters.dropCity, setL('dropCity'), 'dropCity'),
@@ -1086,7 +1119,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
           <div style={{ height: 1, background: C.border, margin: '4px 0' }} />
           <div style={{ fontSize: 13, fontWeight: 700, color: C.t1, letterSpacing: 0 }}>Courier Direction</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {[['Forward','Reverse'],['Regular','SDD/NDD']].map((opts, gi) => {
+            {[['Forward','Reverse'],['Standard','SDD/NDD']].filter((_, gi) => !(!!v2 && gi === 1)).map((opts, gi) => {
               const val = gi === 0 ? lFilters.shipmentType : lFilters.sddNdd
               const onChange = v => gi === 0 ? setLFilters(f => ({ ...f, shipmentType: v })) : setLFilters(f => ({ ...f, sddNdd: v }))
               return (
@@ -1171,7 +1204,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   return (
     <div className={v2on ? 'xc-root' : undefined} style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
       {v2on && <style>{PNL_V2_CSS}{PC_V2_CSS}{PERF_CSS}{CWT_CSS}</style>}
-      {v2on && <PerfStripV2 dir={lFilters.shipmentType === 'reverse' ? 'reverse' : lFilters.shipmentType === 'forward' ? 'forward' : ''} onDir={d => setLFilters(f => ({ ...f, shipmentType: d }))} filterContent={filterSidebarContent} activeCount={lActiveCount} chips={lChips} onClear={lClearAll} exportItems={exportItems} />}
+      {v2on && <PerfStripV2 dir={lFilters.shipmentType === 'reverse' ? 'reverse' : lFilters.shipmentType === 'forward' ? 'forward' : ''} onDir={d => setLFilters(f => ({ ...f, shipmentType: d }))} service={lFilters.sddNdd || 'all'} onService={v => setLFilters(f => ({ ...f, sddNdd: v }))} filterContent={filterSidebarContent} activeCount={lActiveCount} chips={lChips} onClear={lClearAll} exportItems={exportItems} />}
       <LoadingOverlay loading={v2on ? loading && !!data : loading} label="Loading logistics" />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
 
@@ -1529,7 +1562,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                     </div>
                   )
                 })
-                return [...tierToggles, <div key="sep-tier" className={v2on ? 'xg-pvs' : undefined} style={v2on ? undefined : { width: 16 }} />, ...payToggles, <div key="sep" className={v2on ? 'xg-pvs' : undefined} style={v2on ? undefined : { width: 20 }} />, ...viewToggles, ...(v2on ? [<div key="sep-x" className="xg-pvs" />, <button key="va" type="button" className="fpill" onClick={() => { setCwtSnap(readDomTable(cwtRef.current?.querySelector('table'))); cwtAll.show() }}>View all</button>, <ExportButton key="ex" tableRef={cwtRef} fileName={() => exportFileName('logistics_courier_breakdown', [cView, filters.start, filters.end])} sheet="Courier breakdown" />] : [])]
+                return [...tierToggles, <div key="sep-tier" className={v2on ? 'xg-pvs' : undefined} style={v2on ? undefined : { width: 16 }} />, ...payToggles, <div key="sep" className={v2on ? 'xg-pvs' : undefined} style={v2on ? undefined : { width: 20 }} />, ...viewToggles, ...(v2on ? [<div key="sep-x" className="xg-pvs" />, ...(groupedView && multiBrands.length ? [<button key="ea" type="button" className="fpill" onClick={() => setBExpanded(multiBrands.every(m => bExpanded[m]) ? {} : Object.fromEntries(multiBrands.map(m => [m, true])))}>{multiBrands.every(m => bExpanded[m]) ? 'Collapse all' : 'Expand all'}</button>] : []), <button key="va" type="button" className="fpill" onClick={() => { setCwtSnap(groupedView ? { ...groupTable(groups, grpRow, t => SERVICE_LABEL[t], 'modal'), textCols: 3 } : readDomTable(cwtRef.current?.querySelector('table'))); cwtAll.show() }}>View all</button>, <ExportButton key="ex" tableRef={cwtRef} get={groupedView ? () => groupTable(groups, grpRow, t => SERVICE_LABEL[t], 'export') : undefined} fileName={() => exportFileName('logistics_courier_breakdown', [cView, filters.start, filters.end])} sheet="Courier breakdown" />] : [])]
               })()}
             </div>
           </div>
@@ -1557,7 +1590,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                 { key: 'avg_fulfilment_days', label: 'Avg O2D', center: true },
                 { key: 'avg_rto_tat_days', label: 'Avg RTO TAT', center: true, truncate: true },
               ]
-              const enriched = byCourierData.map(r => ({
+              const enriched = groupedView ? groups.brands.map(b => grpRow(b.row)) : byCourierData.map(r => ({
                 ...r,
                 _volPct: +((r.total / totalAll) * 100).toFixed(2),
                 _delPct: r.total ? +((r.delivered / r.total) * 100).toFixed(2) : 0,
@@ -2099,7 +2132,8 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                     </tr>
                   </thead>
                   <tbody>
-                    {sorted.map((r, ri) => {
+                    {groupedView && <BrandRows groups={groups} rowOf={grpRow} expanded={bExpanded} setExpanded={setBExpanded} avgRtoPct={enriched.reduce((s, r) => s + (r.rto || 0), 0) / (enriched.reduce((s, r) => s + r.total, 0) || 1) * 100} DP={DP} C={C} n={n} d={d} />}
+                    {!groupedView && sorted.map((r, ri) => {
                       const _totAll = enriched.reduce((s,r) => s + r.total, 0) || 1
                       const _sumR = enriched.reduce((s,r) => s + (r.rto||0), 0)
                       const avgRtoPct = _sumR / _totAll * 100
@@ -2220,7 +2254,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
               )
             })()}
           </CwtBox>
-          {v2on && cwtAll.open && cwtSnap && (() => { const t = cwtSnap; const pv = x => { const m = /^\s*(-?[\d,]*\.?\d+)\s*(%|d)?\s*$/.exec(String(x)); return m ? parseFloat(m[1].replace(/,/g, '')) : String(x) }; return <ViewAllModal title="Courier-wise breakdown" sub={`${cView.charAt(0).toUpperCase() + cView.slice(1)} view · RTO % above the Total row is red`} noun="rows" rows={t.rows.filter(r => r[0] !== 'Total').map((r, i) => ({ i, r }))} note={(() => { const tr = t.rows.find(r => r[0] === 'Total'); return tr ? `Total: ${tr.slice(1).filter(x => x !== '').join(' · ')}` : undefined })()} columns={t.headers.map((h, ci) => ({ key: `c${ci}`, label: h, num: ci > 0, value: o => (ci === 0 ? o.r[0] : pv(o.r[ci])), render: o => o.r[ci], text: o => o.r[ci] }))} fileName="courier_wise_breakdown" onClose={cwtAll.close} /> })()}
+          {v2on && cwtAll.open && cwtSnap && (() => { const t = cwtSnap; const pv = x => { const m = /^\s*(-?[\d,]*\.?\d+)\s*(%|d)?\s*$/.exec(String(x)); return m ? parseFloat(m[1].replace(/,/g, '')) : String(x) }; return <ViewAllModal title="Courier-wise breakdown" sub={`${cView.charAt(0).toUpperCase() + cView.slice(1)} view · RTO % above the Total row is red`} noun="rows" rows={t.rows.filter(r => r[0] !== 'Total').map((r, i) => ({ i, r }))} note={(() => { const tr = t.rows.find(r => r[0] === 'Total'); return tr ? `Total: ${tr.slice(1).filter(x => x !== '').join(' · ')}` : undefined })()} columns={t.headers.map((h, ci) => ({ key: `c${ci}`, label: h, num: ci >= (t.textCols || 1), value: o => (ci === 0 ? o.r[0] : pv(o.r[ci])), render: o => o.r[ci], text: o => o.r[ci] }))} fileName="courier_wise_breakdown" onClose={cwtAll.close} /> })()}
         </div>
         </div>
 
@@ -4831,7 +4865,7 @@ function MobileLogisticsPanel({ page, setPage, onClose, lFilters, setLFilters, f
           {/* Shipment Direction */}
           {[
             { key: 'shipmentDir', label: 'Shipment Direction', opts: ['Forward', 'Reverse'], val: lf.shipmentType, onChange: v => setLf(f => ({ ...f, shipmentType: v })), normalize: v => v.toLowerCase() },
-            { key: 'shipmentType', label: 'Shipment Type', opts: ['Regular', 'SDD/NDD'], val: lf.sddNdd, onChange: v => setLf(f => ({ ...f, sddNdd: v })), normalize: v => v },
+            { key: 'shipmentType', label: 'Shipment Type', opts: ['Standard', 'SDD/NDD'], val: lf.sddNdd, onChange: v => setLf(f => ({ ...f, sddNdd: v })), normalize: v => v },
           ].map(grp => {
             const isExpanded = expandedKey === grp.key
             const hasVal = grp.val && grp.val !== 'all'
