@@ -16,6 +16,7 @@
 import { authFetch } from './authFetch.js'
 import { splitLegacyIntl } from './intlSplit.js' // B1: old cache files still carry International inside chMap.Shopify
 import { logError } from './errorLogger.js'
+import { overlayStatus, STATUS_FILE } from './dataStatus.js' // freshness stamps of every data file live in ONE small file
 
 // Bump when the shape of a data file changes in a way old code cannot read, to drop every saved copy.
 export const DATA_CACHE_VERSION = 'v2' // v2: inv-data-*.json gained per-SKU d2cUnits365 + d2cUnits365AsOf (21 Dec 2026)
@@ -125,6 +126,20 @@ function accessDenied() {
 
 const inflight = new Map()
 
+// public/data-status.json: the as-of time of every hourly data file, written on every run (the job commits a big data file only when
+// its content changed, so a file's own asOf can be hours old although the data is current). Overlaid on each loaded file here, before
+// any page or accept() reads asOf. Missing / unreadable status (old deploy, offline) = the file's own stamps, as before.
+let statusP = null, statusAt = 0
+export function _resetStatus() { statusP = null; statusAt = 0 } // tests
+function loadStatus(fetcher) {
+  if (statusP && Date.now() - statusAt < 60_000) return statusP
+  statusAt = Date.now()
+  statusP = Promise.resolve().then(() => fetcher(`/${STATUS_FILE}`, { cache: 'no-cache' }))
+    .then(r => (r && r.ok ? r.json() : null)).then(j => (j && typeof j.files === 'object' ? j : null)).catch(() => null)
+  return statusP
+}
+const withStatus = (status, url, data) => (status ? overlayStatus(status, url, data) : data)
+
 async function conditionalFetch(url, saved, fetcher) {
   const headers = {}
   if (saved?.etag) headers['If-None-Match'] = saved.etag
@@ -170,18 +185,20 @@ export async function loadDataFile(url, { accept = () => true, onFresh, fetcher 
 }
 
 async function plain(url, fetcher) {
-  const res = await fetcher(url)
+  const [res, status] = await Promise.all([fetcher(url), loadStatus(fetcher)])
   if (res.status === 401 || res.status === 403) { accessDenied(); return null }
-  return res.ok ? splitLegacyIntl(await res.json()) : null
+  return res.ok ? withStatus(status, url, splitLegacyIntl(await res.json())) : null
 }
 
 async function run(url, key, uid, accept, onFresh, fetcher) {
+  const statusP0 = loadStatus(fetcher)   // asked at once, in parallel with the saved copy and the file
   await purgeOthers(uid)
   let saved = null
   try { saved = await backend().get(key) } catch { saved = null }
   let parsed = null
   if (saved?.text) { try { parsed = splitLegacyIntl(JSON.parse(saved.text)) } catch { saved = null; dropKey(key) } }
   if (saved && !parsed) saved = null
+  if (parsed) parsed = withStatus(await statusP0, url, parsed)
 
   const network = async () => {
     const res = await conditionalFetch(url, saved, fetcher)
@@ -193,7 +210,7 @@ async function run(url, key, uid, accept, onFresh, fetcher) {
     let data
     try { data = splitLegacyIntl(JSON.parse(text)) } catch (e) { logError('dataCache.network JSON.parse', e, { url }); return { failed: true } }
     save(key, uid, url, res, text)
-    return { data }
+    return { data: withStatus(await loadStatus(fetcher), url, data) }
   }
 
   if (saved && accept(parsed)) {

@@ -246,37 +246,47 @@ jobs:
           npx playwright install --with-deps chromium
           node scripts/generate-ads-be.mjs
 
+      # Pushes only data files whose content really changed (scripts/commit-data-cache.mjs: stamps, key/row order and float jitter are
+      # ignored) plus public/data-status.json (the as-of time of every file, read by the app for its "updated" labels). Bounded:
+      # each fetch/push is capped, a stalled transfer is cut after 60 s below 1 KB/s, and a push that fails because main moved is
+      # redone from the fresh origin/main (up to 3 tries). It fails fast with one clear message instead of hanging until the job timeout.
       - name: Commit and push static data files
+        timeout-minutes: 28
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git remote set-url origin https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}
           rm -rf /tmp/public_generated && cp -r public /tmp/public_generated
-          git fetch origin main
-          git reset --hard origin/main
-          cp /tmp/public_generated/*.json public/
-          # Courier allocation files exist only when this run rebuilt them (nightly or refresh_alloc); other runs keep origin/main's.
-          if [ "${{ steps.allocgate.outputs.run }}" = "true" ] && [ "${{ steps.alloc_build.outcome }}" = "success" ]; then
-            mkdir -p public/alloc && cp -r /tmp/public_generated/alloc/. public/alloc/
+          MAX_TRIES=3
+          ok=0
+          for try in $(seq 1 $MAX_TRIES); do
+            # no new attempt once 20 minutes of this step are gone: the step is capped at 28 minutes
+            if [ "$SECONDS" -gt 1200 ]; then echo "::warning::push step used $SECONDS s, no further attempt"; break; fi
+            echo "--- push attempt $try of $MAX_TRIES"
+            if ! timeout 300 git fetch origin main; then echo "::warning::git fetch timed out or failed (attempt $try)"; sleep $((try * 10)); continue; fi
+            git reset --hard origin/main
+            node scripts/commit-data-cache.mjs --generated /tmp/public_generated --out /tmp/commit_list.txt
+            # Courier allocation files exist only when this run rebuilt them (nightly or refresh_alloc); other runs keep origin/main's.
+            if [ "${{ steps.allocgate.outputs.run }}" = "true" ] && [ "${{ steps.alloc_build.outcome }}" = "success" ]; then
+              mkdir -p public/alloc && cp -r /tmp/public_generated/alloc/. public/alloc/
+            fi
+            xargs git add < /tmp/commit_list.txt
+            if [ "${{ steps.alloc_build.outcome }}" = "success" ]; then git add public/alloc; fi
+            git diff --cached --quiet && { echo "No changes"; ok=1; break; }
+            git commit -q -m "chore: update static data cache"
+            echo "pushing: $(git show --stat --format= HEAD | tail -1)"
+            if timeout 600 git push origin main; then ok=1; break; fi
+            echo "::warning::push attempt $try failed: main moved or the transfer stalled"
+            sleep $((try * 15))
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error title=Static data cache NOT pushed::push failed after $MAX_TRIES tries: main moved / transfer stalled. The data files on main are from the previous successful run; data-status.json shows their age. Re-run the workflow."
+            exit 1
           fi
-          git add public/inv-data-7d.json public/inv-data-15d.json public/inv-data-30d.json \
-                  public/sales-alloc-data.json public/inward-data.json public/logistics-data.json \
-                  public/logistics-data-cod.json public/logistics-data-prepaid.json \
-                  public/logistics-data-forward.json public/logistics-data-reverse.json \
-                  public/logistics-cost-data.json public/ads-data.json public/pnl-data.json \
-                  public/pnl-data-lastmonth.json public/sales-data.json public/sales-data-lastmonth.json \
-                  public/sales-data-noads.json public/sales-data-lastmonth-noads.json \
-                  public/alerts-data.json public/alerts-phase2.json \
-                  public/customer-data.json public/return-analysis-data.json public/oos-data.json \
-                  public/logistics-data-forward-cod.json public/logistics-data-forward-prepaid.json \
-                  public/logistics-data-reverse-cod.json public/logistics-data-reverse-prepaid.json
-          if [ -f public/ads-be-data.json ]; then git add public/ads-be-data.json; fi
-          if [ "${{ steps.alloc_build.outcome }}" = "success" ]; then git add public/alloc; fi
-          git diff --cached --quiet && echo "No changes" && exit 0
-          git commit -m "chore: update static data cache"
-          git push origin main
 
       # Day-wise closing stock (production.inventory_daily_snapshot): copy the table this run's first step
       # built into its IST day's partition; the day's last run leaves its close. Runs AFTER the cache commit

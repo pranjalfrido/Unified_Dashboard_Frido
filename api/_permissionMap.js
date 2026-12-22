@@ -112,6 +112,7 @@ export const FILE_RULES = [
   [ '/cogs-data.json',                         [ PNL, ADS, 'inventory:cost', 'inventory:inward' ], 'COGS rate card (no page reads it directly any more; /api/cogs-monthly is the source)' ],
   [ '/snd-rates.json',                         [ PNL ], 'P&L shipping-and-delivery rates' ],
   [ '/flipkart-snd-ratecard.json',             [ PNL ], 'P&L Flipkart rate card' ],
+  [ '/data-status.json',                       [ 'any' ], 'As-of time of every hourly data file (timestamps only, no business data); the app overlays them on the data files it loads' ],
   [ '/india-states.json',                      [ 'any' ], 'Map outlines (no business data)' ],
   [ '/india-districts-full.json',              [ 'any' ], 'Map outlines (no business data)' ],
   [ '/inv-data-7d.json',                       [ OV_INV, INV ], 'Overview inventory snapshot (overview:inventory), Inventory' ],
