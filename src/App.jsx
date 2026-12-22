@@ -98,7 +98,7 @@ import ColGroupRow from './logistics/perfV2/ColGroupRow.jsx'
 import { CWT_CSS, CwtBox } from './logistics/perfV2/CourierTableStyle.jsx'
 import InfoPopover from './responsive/InfoPopover.jsx'
 import { serviceMatcher, SERVICE_LABEL } from './logistics/courierMap.js'
-import { accountRows, brandGroups } from './logistics/courierGroup.js'
+import { accountRows, brandGroups, expandable } from './logistics/courierGroup.js'
 import BrandRows from './logistics/perfV2/BrandRows.jsx'
 import { enrichRow, groupTable } from './logistics/perfV2/brandTable.js'
 import ViewAllModal from './shell/ViewAllModal.jsx'
@@ -1073,7 +1073,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     return (typeof av === 'string' ? av.localeCompare(bv) : av - bv) * dir
   }
   const groups = brandGroups(accRows, svcMode, grpCmp)
-  const multiBrands = groups.brands.filter(b => b.accounts.length > 1).map(b => b.brand)
+  const multiBrands = groups.brands.filter(b => expandable(b.accounts, b.brand)).map(b => b.brand)
   const groupedView = cView === 'courier' && !cDrill
 
   const statusDonutData = [...(data?.byStatus || [])].sort((a, b) => b.total - a.total)

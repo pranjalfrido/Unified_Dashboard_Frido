@@ -11,6 +11,7 @@ import StackedBucketRow from '../../responsive/StackedBucketRow.jsx'
 import CompactRankRow from '../../responsive/CompactRankRow.jsx'
 import BottomSheet from '../../responsive/BottomSheet.jsx'
 import ActionMenu from '../../responsive/ActionMenu.jsx'
+import { expandable } from '../courierGroup.js'
 import { Card, ShowAllButton, KV } from '../../responsive/CardKit.jsx'
 import {
   kpiDelta, rateDelta, rtoPctDelta, failedPickupDelta, isReverseDir, visibleCols, SCORE_VIEWS, scoreCols, fmtCol, scoreRows, drillRows, monthTone,
@@ -129,7 +130,7 @@ function Scorecard({ data, breakdownSrc, lFilters, sc, rev }) {
       style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', background: 'transparent', padding: isDrill ? '8px 0 8px 18px' : '10px 0', borderTop: `1px solid ${M.line}`, fontFamily: 'var(--font)', color: M.ink, cursor: 'pointer' }}>
       <span style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', columnGap: 10, alignItems: 'baseline' }}>
         <span style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 7 }}>
-          {!isDrill && (cDrill || r._accounts?.length > 1) && <span aria-hidden="true" style={{ fontSize: 10, color: M.muted, transform: open[r._key] ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▶</span>}
+          {!isDrill && (cDrill || expandable(r._accounts || [], r._name)) && <span aria-hidden="true" style={{ fontSize: 10, color: M.muted, transform: open[r._key] ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▶</span>}
           {!isDrill && cView === 'courier' && COURIER_LOGOS[r.courier_group] && <img src={COURIER_LOGOS[r.courier_group]} alt="" style={{ width: 18, height: 18, objectFit: 'contain', borderRadius: 4, flexShrink: 0 }} />}
           <span style={{ minWidth: 0 }}>
             <span style={{ display: 'block', fontSize: isDrill ? 13 : M.type.listValue, fontWeight: isDrill ? 500 : 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r._name}</span>
@@ -155,14 +156,14 @@ function Scorecard({ data, breakdownSrc, lFilters, sc, rev }) {
       {showing && <div style={{ fontSize: 12, color: M.muted, marginTop: 6 }}>Showing {showing}</div>}
       <div style={{ marginTop: 6 }}>
         {!sorted.length && <div style={{ padding: '12px 0', fontSize: 13, color: M.muted }}>No data for this view.</div>}
-        {grouped && sorted.some(r => r._accounts?.length > 1) && (() => {
-          const multi = sorted.filter(r => r._accounts.length > 1), all = multi.every(r => open[r._key])
+        {grouped && sorted.some(r => expandable(r._accounts || [], r._name)) && (() => {
+          const multi = sorted.filter(r => expandable(r._accounts, r._name)), all = multi.every(r => open[r._key])
           return <button type="button" onClick={() => setOpen(all ? {} : Object.fromEntries(multi.map(r => [r._key, true])))} style={{ display: 'block', marginLeft: 'auto', border: 'none', background: 'none', color: M.green, fontSize: 12.5, fontWeight: 600, fontFamily: 'var(--font)', cursor: 'pointer', padding: '4px 0 8px' }}>{all ? 'Collapse all' : 'Expand all'}</button>
         })()}
         {sorted.map(r => (
           <div key={r._key}>
-            {leaf(r, false, () => (cDrill || r._accounts?.length > 1 ? setOpen(o => ({ ...o, [r._key]: !o[r._key] })) : setSheet({ row: r })))}
-            {grouped && r._accounts?.length > 1 && open[r._key] && (
+            {leaf(r, false, () => (cDrill || expandable(r._accounts || [], r._name) ? setOpen(o => ({ ...o, [r._key]: !o[r._key] })) : setSheet({ row: r })))}
+            {grouped && expandable(r._accounts || [], r._name) && open[r._key] && (
               <>
                 {[...r._accounts].sort((a, b) => (+b[sortCol.key] || 0) - (+a[sortCol.key] || 0)).map(z => <div key={z._key}>{leaf(z, true, () => setSheet({ row: z, drill: true }))}</div>)}
                 <button type="button" onClick={() => setSheet({ row: r })} style={{ display: 'block', margin: '4px 0 8px 18px', border: 'none', background: 'none', color: M.green, fontSize: 12.5, fontWeight: 600, fontFamily: 'var(--font)', cursor: 'pointer', padding: '6px 0' }}>All columns for {r._name} →</button>

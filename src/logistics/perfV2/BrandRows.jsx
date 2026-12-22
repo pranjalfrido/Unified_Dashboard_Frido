@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 import { COURIER_LOGOS, COURIER_COLORS } from '../../utils.js'
+import { expandable } from '../courierGroup.js'
 
 // Courier-wise breakdown, Courier view: one bold brand row (all its accounts added up) that opens into its accounts (indented, regular weight).
 // Cells are the same 13 the flat table draws; every % comes from the summed counts (see courierGroup.js), never from an average of rates.
@@ -9,7 +10,7 @@ export default function BrandRows({ groups, rowOf, expanded, setExpanded, avgRto
   const pc = v => (v != null ? v.toFixed(DP) + '%' : '—')
   return groups.brands.map((b, bi) => {
     const r = rowOf(b.row)
-    const many = b.accounts.length > 1
+    const many = expandable(b.accounts, b.brand)
     const open = many && !!expanded[b.brand]
     const logo = logoOf(b.brand), color = COURIER_COLORS[b.brand] || C.t3
     const rowBg = bi % 2 === 1 ? C.hov : 'transparent', stickyBg = bi % 2 === 1 ? C.hov : C.card
@@ -39,7 +40,7 @@ export default function BrandRows({ groups, rowOf, expanded, setExpanded, avgRto
                 ? <img src={logo} alt="" style={{ width: 24, height: 24, objectFit: 'contain', borderRadius: 4, flexShrink: 0, background: '#fff', border: `1px solid ${C.border}` }} onError={e => { e.currentTarget.style.display = 'none' }} />
                 : badge && <span style={{ width: 24, height: 24, borderRadius: 4, background: color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: '#fff', flexShrink: 0 }}>{b.brand.charAt(0)}</span>}
               <span style={{ color: C.t1, fontWeight: 700, fontSize: 11 }}>{b.brand}</span>
-              {many && <span style={{ color: C.t3, fontSize: 10, fontWeight: 500 }}>{b.accounts.length}</span>}
+              {many && b.accounts.length > 1 && <span style={{ color: C.t3, fontSize: 10, fontWeight: 500 }}>{b.accounts.length}</span>}
             </div>
           </td>
           {cells(r, '7px 7px', 12)}

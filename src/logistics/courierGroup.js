@@ -57,3 +57,6 @@ export function flattenForExport(groups) {
   out.push({ Level: 'Total', Courier: 'Total', ...groups.total })
   return out
 }
+
+// a brand opens when it has several accounts, or one account that is not just the brand again (Standard view of Bluedart = Bluedart B2C)
+export const expandable = (accounts, brand) => accounts.length > 1 || (accounts.length === 1 && (accounts[0]._label || accounts[0]._name) !== brand)
