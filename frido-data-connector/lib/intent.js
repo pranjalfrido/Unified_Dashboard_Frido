@@ -187,7 +187,7 @@ export function intentBlock(intent) {
   L.push(`- metric: ${intent.metrics.length ? fmtMetrics(intent.metrics) : 'not named (use the topic of the chat)'}`);
   L.push(`- entity: ${intent.entity ? `${intent.entity.level} ${intent.entity.several ? intent.entity.names.slice(0, 10).join(' | ') : intent.entity.name}${intent.entity.category ? ` (category ${intent.entity.category})` : ''}` : intent.subChannel ? `sub-channel ${SUBCHANNEL_LABEL[intent.subChannel]}` : intent.channel ? `channel ${CHANNEL_LABEL[intent.channel]}` : 'company (all channels)'}`);
   if (intent.channel) L.push(`- channel: ${CHANNEL_LABEL[intent.channel] || intent.channel}`);
-  if (intent.subChannel) L.push(`- sub-channel: ${SUBCHANNEL_LABEL[intent.subChannel]} ONLY — every number and label is for ${SUBCHANNEL_LABEL[intent.subChannel]}, never the whole channel (D2C = MyFrido + Mobility; Amazon = SC + VC). ${['myfrido', 'mobility'].includes(intent.subChannel) ? `period_compare / category_totals scope "${intent.subChannel}"; the P&L tool has no ${SUBCHANNEL_LABEL[intent.subChannel]}-only P&L: say P&L numbers are for D2C (MyFrido + Mobility).` : ''}`.trim());
+  if (intent.subChannel) L.push(`- sub-channel: ${SUBCHANNEL_LABEL[intent.subChannel]} ONLY — every number and label is for ${SUBCHANNEL_LABEL[intent.subChannel]}, never the whole channel (D2C = MyFrido + Mobility; Amazon = SC + VC). If the data read has no ${SUBCHANNEL_LABEL[intent.subChannel]}-only figure, say so and label the figure with its real scope — never put a whole-channel number under the ${SUBCHANNEL_LABEL[intent.subChannel]} label. ${['myfrido', 'mobility'].includes(intent.subChannel) ? `period_compare / category_totals scope "${intent.subChannel}"; the P&L tool has no ${SUBCHANNEL_LABEL[intent.subChannel]}-only P&L: say P&L numbers are for D2C (MyFrido + Mobility).` : ''}`.trim());
   if (intent.list) L.push('- answer shape: a LIST / ranking across the products (or items) that match, never one channel total: how many match out of how many (e.g. "52 of 234 products"), the top 10 with their numbers, then "N more — ask for the full list". For product P&L lists use the pnl tool with breakdown.');
   if (intent.comparison) {
     const c = intent.comparison;
@@ -265,19 +265,48 @@ function valueFromTables(text, intent) {
 }
 
 export function headlineGuard(text, intent, opts = {}) {
-  const sc = subChannelFix(text, intent);
+  const sc = subChannelFix(text, intent, opts.sources);
   const r = headlineGuard0(sc.text, intent, opts);
   return sc.fixed && !r.fixed ? { text: r.text, fixed: sc.fixed } : r;
 }
-// A MyFrido / Mobility question answered "D2C …" (the whole channel): the labels name the sub-channel the numbers are for.
-function subChannelFix(text, intent) {
-  if (!text || !['myfrido', 'mobility'].includes(intent?.subChannel)) return { text, fixed: null };
+// A MyFrido / Mobility question: the headline's label must match the scope its NUMBER comes from (canary 00124: never relabel a
+// number to a narrower scope). The headline's first ₹ figure is looked up in the tool texts this answer used:
+//   - found in a sub-channel source (a text scoped to MyFrido / Mobility, or a "MyFrido" row of a D2C breakdown) → the label
+//     names the sub-channel (a "D2C" headline is relabelled);
+//   - found only in a D2C-wide source → the label says D2C (MyFrido + Mobility) and a note says the sub-channel figure is not in
+//     the data read;
+//   - not found, or no sources given → no change.
+const figureOf = s => (plain(s).match(/₹\s?[\d,]+(?:\.\d+)?\s?(?:Cr|L|K)?\b/) || [null])[0];
+function scopeEvidence(sources, L) {
+  const sub = [], d2c = [];
+  for (const t of [].concat(sources || []).filter(Boolean)) {
+    const ls = String(t).split('\n');
+    const head = ls.find(l => l.trim()) || '';
+    const scoped = new RegExp(`\\b${L}\\b`, 'i').test(head.split('·')[0]);
+    for (const l of ls) (scoped || new RegExp(`^\\s*\\|?\\s*${L}\\b`, 'i').test(l) ? sub : d2c).push(l);
+  }
+  return { sub: sub.join('\n'), d2c: d2c.join('\n') };
+}
+function subChannelFix(text, intent, sources) {
+  if (!text || !['myfrido', 'mobility'].includes(intent?.subChannel) || !sources) return { text, fixed: null };
   const L = SUBCHANNEL_LABEL[intent.subChannel];
   const lines = String(text).split('\n');
   const i = lines.findIndex(l => l.trim());
+  if (i < 0) return { text, fixed: null };
+  const fig = figureOf(lines[i]);
+  if (!fig) return { text, fixed: null };
+  const ev = scopeEvidence(sources, L);
+  const inSub = ev.sub.includes(fig), inD2c = !inSub && ev.d2c.includes(fig);
+  const namesSub = new RegExp(`\\b${L}\\b`, 'i').test(lines[i]);
   let fixed = null;
-  if (i >= 0 && !new RegExp(L, 'i').test(lines[i]) && /\bD2C\b/.test(lines[i])) { lines[i] = lines[i].replace(/\bD2C\b/, L); fixed = 'sub_channel_label'; }
-  for (let k = 0; k < lines.length; k++) if (/^\s*_?Sources?:/i.test(lines[k]) && /D2C \(MyFrido \+ Mobility\)/.test(lines[k])) { lines[k] = lines[k].replace(/D2C \(MyFrido \+ Mobility\)/, `${L} (D2C)`); fixed = 'sub_channel_label'; }
+  if (inSub && !namesSub && /\bD2C\b/.test(lines[i])) { lines[i] = lines[i].replace(/\bD2C\b(?:\s*\(MyFrido \+ Mobility\))?/, L); fixed = 'sub_channel_label'; }
+  if (inSub) for (let k = 0; k < lines.length; k++) if (/^\s*_?Sources?:/i.test(lines[k]) && /D2C \(MyFrido \+ Mobility\)/.test(lines[k])) { lines[k] = lines[k].replace(/D2C \(MyFrido \+ Mobility\)/, `${L} (D2C)`); fixed = 'sub_channel_label'; }
+  if (inD2c) {
+    if (namesSub) lines[i] = lines[i].replace(new RegExp(`\\b${L}\\b(?:\\s*\\(D2C\\))?`, 'i'), 'D2C (MyFrido + Mobility)');
+    lines.splice(i + 1, 0, '', `_${L} on its own is not in the data I read for this period — the figure above is D2C (MyFrido + Mobility)._`);
+    for (let k = 0; k < lines.length; k++) if (/^\s*_?Sources?:/i.test(lines[k])) lines[k] = lines[k].replace(new RegExp(`${L} \\(D2C\\)`, 'i'), 'D2C (MyFrido + Mobility)');
+    fixed = 'sub_channel_scope';
+  }
   return { text: lines.join('\n'), fixed };
 }
 function headlineGuard0(text, intent, { hasRanked = false } = {}) {

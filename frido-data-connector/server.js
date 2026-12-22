@@ -1298,7 +1298,7 @@ ${last.content}`;
           const noTot = finalText.split('\n').filter(l => !/^\s*\|\s*\**\s*(?:grand\s+)?total\b/i.test(l)).join('\n');
           if (noTot !== finalText) { T.count('answer_fix_product_total_dropped'); finalText = noTot; }
         }
-        const hg = headlineGuard(finalText, intent, { hasRanked: /\btop\s*\d+|\bbest\b|\bworst\b|\brank/i.test(lastUserMsg) });
+        const hg = headlineGuard(finalText, intent, { hasRanked: /\btop\s*\d+|\bbest\b|\bworst\b|\brank/i.test(lastUserMsg), sources: toolTexts });
         if (hg.fixed) T.count(`answer_fix_${hg.fixed}`);
         finalText = hg.text;
       }

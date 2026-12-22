@@ -10,7 +10,7 @@ const { savedPayload } = await import('./fixtures/pnl-offline.mjs');
 const { runPnl } = await import('../lib/pnlHeadless.js');
 const { parseIntent, intentBlock, headlineGuard } = await import('../lib/intent.js');
 const { wantsLane, pnlLaneAnswer, pnlComparePrerun } = await import('../lib/pnlLane.js');
-const { planCompare, planCategory } = await import('../lib/periodCompare.js');
+const { planCompare, planCategory, periodCompare, captureSalesDaily } = await import('../lib/periodCompare.js');
 const { resolveDateRange, previousPeriod } = await import('../lib/dateRange.js');
 const { checkToolSource } = await import('../lib/metricRegistry.js');
 const { formatRupees } = await import('../lib/format.js');
@@ -79,9 +79,36 @@ const clean = t => !ASKS.test(t) && !/\btop of \d+|\bthe largest of \d+/i.test(t
   ok(wantsLane(i, q) === null && (await pnlComparePrerun(i, q, deps)) === null, 'c5 myfrido: no D2C P&L lane / pre-run');
   ok(planCompare(q, resolve, previousPeriod)?.scope === 'myfrido', 'c5 myfrido: period_compare scope myfrido');
   ok(/sub-channel: MyFrido ONLY/.test(intentBlock(i)) && /entity: sub-channel MyFrido/.test(intentBlock(i)), 'c5 myfrido: block says MyFrido only');
-  const live = '**D2C gross revenue ₹20.16 Cr for 1–21 Dec 2026, +5.4% vs ₹19.12 Cr for 1–21 Nov 2026.**\n\nUnits grew +18.4%.\n\nSource: Sales page · D2C (MyFrido + Mobility) · 1–21 Dec 2026 vs 1–21 Nov 2026';
-  const g = headlineGuard(live, i);
-  ok(/^\*\*MyFrido gross revenue ₹20\.16 Cr/.test(g.text) && /Source: Sales page · MyFrido \(D2C\)/.test(g.text), `c5 myfrido: labels fixed (${first(g.text)})`);
+  // canary 00124: the scope comes from the number, never the label. Same range, the Sales page's saved files (1–18 Dec):
+  // MyFrido < D2C and MyFrido + Mobility = D2C (to the rupee).
+  for (const f of ['pnl-data-lastmonth', 'pnl-data']) captureSalesDaily(f, JSON.parse(readFileSync(new URL(`../../public/${f}.json`, import.meta.url), 'utf8')));
+  const rng = { current: { start: '2026-12-01', end: '2026-12-18' }, previous: { start: '2026-11-01', end: '2026-11-18' } };
+  const pc = Object.fromEntries(['myfrido', 'mobility', 'd2c'].map(sc => [sc, periodCompare({ scope: sc, ...rng })]));
+  const raw = t => Number((t.match(/^gross_revenue\t₹[^\t]+ \(raw (-?\d+)\)/m) || [])[1]);
+  const [mf, mb, dc] = ['myfrido', 'mobility', 'd2c'].map(sc => raw(pc[sc].text));
+  ok(pc.myfrido.ok && /^period_compare → MyFrido \(D2C\)/.test(pc.myfrido.text), 'myfrido: period_compare is MyFrido-scoped');
+  ok(mf > 0 && mb > 0 && mf < dc && Math.abs(mf + mb - dc) <= 1, `myfrido: MyFrido ${mf} < D2C ${dc}; MyFrido + Mobility ${mf + mb} = D2C`);
+  ok(planCompare(q, resolve, previousPeriod)?.scope === 'myfrido', 'myfrido: the plan the server runs is MyFrido-scoped');
+  const mfCr = formatRupees(mf), dcCr = formatRupees(dc);
+  // (a) the model wrote "D2C" over the MyFrido figure → the label names MyFrido
+  const a = headlineGuard(`**D2C gross revenue ${mfCr} for 1–18 Dec 2026.**\n\nSource: Sales page · D2C (MyFrido + Mobility) · 1–18 Dec 2026`, i, { sources: [pc.myfrido.text] });
+  ok(a.fixed === 'sub_channel_label' && a.text.startsWith(`**MyFrido gross revenue ${mfCr}`) && /Source: Sales page · MyFrido \(D2C\)/.test(a.text), `myfrido (a): ${first(a.text)}`);
+  // (b) a D2C figure under the MyFrido label → never relabelled narrower: says D2C + a note
+  const b = headlineGuard(`**MyFrido gross revenue ${dcCr} for 1–18 Dec 2026.**\n\nSource: Sales page · MyFrido (D2C) · 1–18 Dec 2026`, i, { sources: [pc.d2c.text] });
+  ok(b.fixed === 'sub_channel_scope' && b.text.startsWith(`**D2C (MyFrido + Mobility) gross revenue ${dcCr}`) && /MyFrido on its own is not in the data I read/.test(b.text) && !/MyFrido \(D2C\)/.test(b.text), `myfrido (b): ${first(b.text)}`);
+  // (c) "D2C" over a D2C figure → stays D2C, with the note (no relabel)
+  const c = headlineGuard(`**D2C gross revenue ${dcCr} for 1–18 Dec 2026.**`, i, { sources: [pc.d2c.text] });
+  ok(c.text.startsWith(`**D2C gross revenue ${dcCr}`) && /MyFrido on its own is not in the data/.test(c.text), `myfrido (c): ${first(c.text)}`);
+  // (d) MyFrido figure read from the D2C compare's "by sub-channel" row → counts as MyFrido; the correct answer is left alone
+  const d = headlineGuard(`**MyFrido gross revenue ${mfCr} for 1–18 Dec 2026.**`, i, { sources: [pc.d2c.text] });
+  ok(d.fixed === null && d.text.startsWith(`**MyFrido gross revenue ${mfCr}`), `myfrido (d): ${first(d.text)}`);
+  // (e) the canary 00124 answer (₹20.16 Cr = MyFrido 1–21 Dec on the 22 Dec file; D2C was ₹21.78 Cr) with its MyFrido source: unchanged
+  const live = '**MyFrido gross revenue ₹20.16 Cr (1–21 Dec 2026), up +5.4% vs ₹19.12 Cr (1–21 Nov 2026).**\n\nSource: Sales page · MyFrido (D2C) · 1–21 Dec 2026 vs 1–21 Nov 2026';
+  const e = headlineGuard(live, i, { sources: ['period_compare → MyFrido (D2C) gross revenue (inc GST) · 1–21 Dec 2026 vs 1–21 Nov 2026\ngross_revenue\t₹20.16 Cr (raw 201570885)\t₹19.12 Cr'] });
+  ok(e.fixed === null && e.text === live, 'myfrido (e): canary 00124 answer kept');
+  // (f) no sources → no relabel at all
+  ok(headlineGuard(`**D2C gross revenue ${dcCr}.**`, i).text.startsWith('**D2C gross'), 'myfrido (f): no sources, no relabel');
+  ok(/never put a whole-channel number under the MyFrido label/.test(intentBlock(i)), 'myfrido: block forbids a narrower label');
   for (const [q2, sub] of [['Mobility orders last month', 'mobility'], ['Amazon VC revenue last month', 'amazon_vc'], ['amazon seller central units this month', 'amazon_sc'], ['quick commerce orders this month', 'quick_commerce'], ['MyFrido CM2 last month', 'myfrido']])
     ok(P(q2).subChannel === sub && wantsLane(P(q2), q2) === null, `sub-channel kept: ${q2}`);
   ok(P('Mobility category CM2 on Amazon last month').subChannel === null, '"Mobility category … Amazon" is the category, not the sub-channel');

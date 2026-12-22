@@ -525,4 +525,6 @@ fixed in code when an answer says "D2C" for MyFrido; a full P&L is the waterfall
 "n/a" in cards; channel breakeven ROAS from the page's ROAS × spend ÷ CM1; family headline = family total; a product missing
 from a tab is matched by the tab's own name (words in order) before "no row", which lists related rows (verified on the
 saved Nov file: the Amazon tab has no Orthotics Posture Corrector Pro row and no FR-OPPC SKU in Amazon SKU rows, SC or VC);
-the 90-day ad spend headline is the table's ₹ Total. Tests: `scripts/test-canary-regressions.mjs` (all 20 canary chats).
+the 90-day ad spend headline is the table's ₹ Total. Tests: `scripts/test-canary-regressions.mjs` (all 20 canary chats). Canary 00124 follow-up: the sub-channel label fix now
+checks the headline's ₹ figure against the tool texts the answer used (MyFrido-scoped source → MyFrido label; only a D2C source →
+D2C label + "MyFrido on its own is not in the data" note; neither → unchanged); test: MyFrido < D2C, MyFrido + Mobility = D2C.
