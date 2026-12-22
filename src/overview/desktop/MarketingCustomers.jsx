@@ -9,7 +9,8 @@ import { desktopStatus } from '../../config/metricTargets.js'
 import Info, { INFO_CSS } from './InfoTip.jsx'
 import { ROAS_FORMULA } from './marketingData.js'
 import SectionHeading from '../../shell/SectionHeading.jsx'
-import { CardState } from '../../shell/Skeleton.jsx'
+import { CardState, CardError } from '../../shell/Skeleton.jsx'
+import { ACCESS_FAILED_TEXT } from '../accessFailure.js'
 import ViewAllModal from '../../shell/ViewAllModal.jsx'
 
 const CSS = `
@@ -123,7 +124,17 @@ function Customers({ cust, onOpen, error, onRetry }) {
   )
 }
 
-export default function MarketingCustomers({ data, customerData, customerError, onRetryCustomer, canSeeAds, canSeeCustomers = true, partial, onOpenPage }) {
+// The server's admin check failed and held the figures back: say so (api/_overviewGate.js marker) instead of an empty card.
+function AccessFailedCard({ title, sub }) {
+  return (
+    <section className="ct2" aria-label={title}>
+      <div className="ct2-h"><h3>{title}<span>{sub}</span></h3></div>
+      <CardError text={ACCESS_FAILED_TEXT} height={96} />
+    </section>
+  )
+}
+
+export default function MarketingCustomers({ accessFailed, data, customerData, customerError, onRetryCustomer, canSeeAds, canSeeCustomers = true, partial, onOpenPage }) {
   const { custKpis } = customerMetrics(customerData)
   const cust = { kpis: custKpis, prev: customerData?.prevKpis || {} }
   // Each card is its own Overview section (api/_overviewSections.js): one that may not be seen is not drawn and leaves no gap.
@@ -133,8 +144,8 @@ export default function MarketingCustomers({ data, customerData, customerError, 
       <style>{CT2_CSS}{INFO_CSS}{CSS}</style>
       <SectionHeading title={canSeeAds && canSeeCustomers ? 'Ad spend and customers' : canSeeAds ? 'Ad spend' : 'Customers'} className="nl-sh-b" />
       <div className={`mc2${canSeeAds && canSeeCustomers ? '' : ' one'}`}>
-        {canSeeAds && <Marketing data={data} partial={partial} cust={cust} onOpen={onOpenPage} />}
-        {canSeeCustomers && <Customers cust={cust} onOpen={onOpenPage} error={customerError} onRetry={onRetryCustomer} />}
+        {canSeeAds && (accessFailed?.ads ? <AccessFailedCard title="Marketing" sub="ad spend and return" /> : <Marketing data={data} partial={partial} cust={cust} onOpen={onOpenPage} />)}
+        {canSeeCustomers && (accessFailed?.customers ? <AccessFailedCard title="Customers" sub="D2C (Shopify) only" /> : <Customers cust={cust} onOpen={onOpenPage} error={customerError} onRetry={onRetryCustomer} />)}
       </div>
     </>
   )

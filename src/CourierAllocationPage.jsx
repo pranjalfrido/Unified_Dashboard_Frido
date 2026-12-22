@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo, lazy, Suspense } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, lazy, Suspense } from 'react'
+import { gate, createSessionCache } from './staleGate.js'
 import { useBreakpoint } from './responsive/useBreakpoint.js'
 import { C as BASE_C, fmt, fmtN, exportCSV } from './utils.js'
 import { Card, Delta } from './components.jsx'
@@ -43,11 +44,16 @@ export default function CourierAllocationPage(props) {
 }
 
 function CourierAllocationOld({ onBack }) {
-  const [data, setData] = useState(null)
+  // Stale-number rule (src/staleGate.js): the answer carries the lookback window it was fetched for; shown only while that is the window asked for now.
+  const [dataBox, setDataBox] = useState({ d: null, k: null })
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState(null)
   const [pay, setPay] = useState('Prepaid')
   const [lookback, setLookback] = useState(90)
+  const data = gate(dataBox.d, dataBox.k, lookback)
+  const [sess] = useState(() => createSessionCache(8))
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useLayoutEffect(() => { const hit = sess.get(lookback); if (hit) setDataBox(b => (b.k === lookback ? b : { d: hit, k: lookback })) }, [lookback, sess])
   const [w, setW] = useState(DEFAULT_W)
   const [openBand, setOpenBand] = useState(null)
   const [zoneMetric, setZoneMetric] = useState('landedCost')
@@ -69,7 +75,7 @@ function CourierAllocationOld({ onBack }) {
         if (!res.ok) throw new Error(`API ${res.status}`)
         const j = await res.json()
         if (j.error) throw new Error(j.error)
-        setData(j)
+        sess.set(lookback, j); setDataBox({ d: j, k: lookback })
       } catch (e) {
         if (e.name !== 'AbortError') setErr(e.message)
       } finally {

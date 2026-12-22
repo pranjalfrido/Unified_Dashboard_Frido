@@ -7,6 +7,7 @@ import { titleCase } from './overallV2Data.js'
 import { offlineNet } from '../../offlineNet.js'
 import { resolvedAggWhere } from '../../../api/_resolvedAgg.js'
 import { d2cSubNet } from '../../../api/_d2cNet.js'
+import { vcGrossOf } from '../vcGross.js'
 
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0)
 
@@ -39,8 +40,7 @@ export const offlineSubMatch = sub => r => {
   if (!sub || sub === 'all') return true
   if (sub === 'b2b') return isB2B(sc)
   if (sub === 'Stockist') return isStockist(sc)
-  if (sub === 'MTGT') return sc === 'MTGT'
-  if (sub === 'misc') return !isB2B(sc) && !isStockist(sc) && sc !== 'MTGT'
+  if (sub === 'misc') return !isB2B(sc) && !isStockist(sc)
   return sc === sub
 }
 
@@ -215,7 +215,7 @@ export function extrasOf(data, id) {
   const out = {}
   if (id === 'amazon') {
     const sc = data.amzSC || {}, vc = data.amzVC || {}
-    const scG = num(sc.netCalc?.gross), vcG = num(vc.resolvedAgg?.gross), scO = scOrdersOf(sc)
+    const scG = num(sc.netCalc?.gross), vcG = vcGrossOf(vc), scO = scOrdersOf(sc)
     out.scGross = { value: scG, prev: sc.prevRev != null ? num(sc.prevRev) : null }
     out.vcGross = { value: vcG, prev: vc.prevRev != null ? num(vc.prevRev) : null }
     out.aovSC = { value: scO > 0 ? scG / scO : 0, prev: num(sc.prevOrders) > 0 && sc.prevRev != null ? num(sc.prevRev) / num(sc.prevOrders) : null }
@@ -386,7 +386,7 @@ export function entityRows(data, id, { sub, prevSub = null, d2cSub = null } = {}
   }
   if (id === 'offline') {
     const prev = Object.fromEntries((o.prevBySub || []).map(r => [r.subChannel, r]))
-    const rows = (o.totalsBySub || []).filter(offlineSubMatch(sub)).map(r => ({ key: r.subChannel, name: r.subChannel.replace(/^(Offline_B2B_|Stockist_)/, ''), type: isB2B(r.subChannel) ? 'B2B' : isStockist(r.subChannel) ? 'Stockist' : r.subChannel === 'MTGT' ? 'MT / GT' : 'Other',
+    const rows = (o.totalsBySub || []).filter(offlineSubMatch(sub)).map(r => ({ key: r.subChannel, name: r.subChannel.replace(/^(Offline_B2B_|Stockist_)/, ''), type: isB2B(r.subChannel) ? 'B2B' : isStockist(r.subChannel) ? 'Stockist' : 'Other',
       value: num(r.revSales), net: offlineNet([r]).netRev, orders: num(r.orders), units: num(r.units), returnPct: num(r.revSales) > 0 ? Math.abs(num(r.cnRev)) / num(r.revSales) * 100 : null, prev: prev[r.subChannel] ? num(prev[r.subChannel].revSales) : null }))
     return { title: 'Sub-channels', rows, hasType: true, returnLabel: 'Credit notes %' }
   }
@@ -469,7 +469,7 @@ export function amazonScope(view, data, scope) {
   if (scope === 'sc') {
     rev = num(sc.netCalc?.gross); net = num(sc.netCalc?.netRev); orders = scOrdersOf(sc); qty = num(sc.totalUnits); day = byDate(sc.daily, r => r.rev); dayO = byDate(sc.daily, r => r.orders); dayU = byDate(sc.daily, r => r.units)
   } else {
-    rev = num(vc.resolvedAgg?.gross); net = Math.max(0, num(all.netRev) - num(sc.netCalc?.netRev)); qty = (vc.accounts || []).reduce((s, a) => s + num(a.orderedUnits), 0); orders = qty /* Vendor Central reports units, not orders: units count as orders */; day = byDate(vc.daily, r => r.orderedRev); dayO = dayU = byDate(vc.daily, r => r.orderedUnits)
+    rev = vcGrossOf(vc); net = Math.max(0, num(all.netRev) - num(sc.netCalc?.netRev)); qty = (vc.accounts || []).reduce((s, a) => s + num(a.orderedUnits), 0); orders = qty /* Vendor Central reports units, not orders: units count as orders */; day = byDate(vc.daily, r => r.orderedRev); dayO = dayU = byDate(vc.daily, r => r.orderedUnits)
   }
   const ratio = rev > 0 ? net / rev : 1
   const dailyArr = view.dailyArr.map(d => ({ date: d.date, Amazon: num(day[d.date]), Amazon_net: num(day[d.date]) * ratio, Amazon_o: num(dayO[d.date]), Amazon_u: num(dayU[d.date]) }))

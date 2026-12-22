@@ -10,6 +10,7 @@ import OosLossView from './OosLossView.jsx'
 import InventoryCostTable from './InventoryCostTable.jsx'
 import HealthDesktopV2 from './desktop/health/HealthDesktopV2.jsx'
 import { fmtUnitsShort } from './desktop/shared/ivFormat.js'
+import { statusFor } from '../config/metricTargets.js'
 // Inventory history (admin only), at the end of the page. Its code is a separate chunk, fetched (and its data
 // requested) only when the section scrolls into view; if it fails, the section says so and Health is untouched.
 const HistoryDesktop = lazy(() => import('./history/HistoryDesktop.jsx'))
@@ -1419,7 +1420,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
           <KpiTile compact label="Blocked RAW" value={fmtNum(regularSummary.rawBlockedInvt)} unit="units" accent={IC.status.Low.c} icon="/inv-icon-blocked.png" />
           <KpiTile compact label="Avg Sale (B2C)" value={fmtNum(data.summary.avgSaleB2C)} unit="units/day" icon="/inv-icon-avgsale.png" />
           <KpiTile compact label="Total Avg Sale" value={fmtNum(data.summary.totalAvgSale)} unit="units/day" icon="/inv-icon-totalavgsale.png" />
-          <KpiTile compact label="Days of Inventory" value={data.summary.doi} unit="days" accent={data.summary.doi <= 15 ? IC.status.Critical.c : IC.positive} icon="/inv-icon-doi.png" />
+          <KpiTile compact label="Days of Inventory" value={data.summary.doi} unit="days" accent={statusFor('doiTile', data.summary.doi) === 'bad' ? IC.status.Critical.c : IC.positive} icon="/inv-icon-doi.png" />
         </KpiCarousel>}
 
         {/* Warehouse Health — desktop: GlassCard grid; mobile: swipe carousel */}

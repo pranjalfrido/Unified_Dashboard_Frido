@@ -47,9 +47,9 @@ describe('channel view = the Overview channel row', () => {
       near(entityRows(d, id).rows.reduce((s, r) => s + r.value, 0), v.totalRev, Math.max(500, v.totalRev * 0.001))
     }
   })
-  it('Offline sub-view B2B + Stockist + MT GT + Misc = Overall', () => {
+  it('Offline sub-view B2B + Stockist + Misc = Overall', () => {
     const all = channelView(d, 'offline').totalRev
-    near(['b2b', 'Stockist', 'MTGT', 'misc'].reduce((s, x) => s + channelView(d, 'offline', { sub: x }).totalRev, 0), all, 1)
+    near(['b2b', 'Stockist', 'misc'].reduce((s, x) => s + channelView(d, 'offline', { sub: x }).totalRev, 0), all, 1)
   })
   it('Amazon Seller + Vendor Central = Amazon', () => {
     const b = channelView(d, 'amazon')

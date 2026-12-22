@@ -1,6 +1,7 @@
 // Hooks for the Inventory → Inward page (kept out of InwardPage.jsx so that file only exports a
 // component — React fast refresh).
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
+import { gate, createSessionCache } from '../staleGate.js'
 import { authFetch } from '../authFetch.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import { cogsMonthlyMapOf, getCogsPerUnit } from '../pnl/pnlUtils.js'
@@ -19,8 +20,11 @@ export function inwardFilterCount(f = {}) {
 
 // One POST /api/inward per (dates, filters) change, debounced so quick changes batch.
 export function useInwardData(enabled, dates, filters) {
-  const [state, setState] = useState({ data: null, loading: false, error: null, status: null })
+  // Stale-number rule (src/staleGate.js): the answer carries the key it was fetched for and is returned only while that is the key asked for now.
+  const [state, setState] = useState({ data: null, loading: false, error: null, status: null, key: null })
   const reqId = useRef(0)
+  const session = useRef(null)
+  if (!session.current) session.current = createSessionCache(12)
   const key = JSON.stringify({ start: dates.start, end: dates.end, ...filters })
   const run = useCallback(async bodyStr => {
     const id = ++reqId.current
@@ -29,18 +33,27 @@ export function useInwardData(enabled, dates, filters) {
       const res = await authFetch(`${API}/api/inward`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: bodyStr })
       const json = await res.json().catch(() => ({}))
       if (id !== reqId.current) return
-      if (!res.ok) { setState(s => ({ ...s, loading: false, error: json.error || `API error ${res.status}`, status: res.status })); return }
-      setState({ data: json, loading: false, error: null, status: 200 })
+      if (!res.ok) { setState(s => ({ ...s, loading: false, error: json.error || `API error ${res.status}`, status: res.status, key: bodyStr })); return }
+      session.current.set(bodyStr, json)
+      setState({ data: json, loading: false, error: null, status: 200, key: bodyStr })
     } catch (e) {
-      if (id === reqId.current) setState(s => ({ ...s, loading: false, error: e.message, status: null }))
+      if (id === reqId.current) setState(s => ({ ...s, loading: false, error: e.message, status: null, key: bodyStr }))
     }
   }, [])
+  // a range / filter set answered earlier in this session is on screen before paint (the request below refreshes it quietly)
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useLayoutEffect(() => {
+    if (!enabled) return
+    const hit = session.current.get(key)
+    if (hit) setState(s => (s.key === key ? s : { data: hit, loading: false, error: null, status: 200, key }))
+  }, [enabled, key])
   useEffect(() => {
     if (!enabled) return
-    const t = setTimeout(() => run(key), 300)
+    const t = setTimeout(() => run(key), session.current.has(key) ? 0 : 300)
     return () => clearTimeout(t)
   }, [enabled, key, run])
-  return { ...state, refresh: () => run(key) }
+  const mine = state.key === key
+  return { data: gate(state.data, state.key, key), loading: state.loading || (enabled && !mine), error: mine ? state.error : null, status: mine ? state.status : null, refresh: () => run(key) }
 }
 
 // One SKU's, vendor's, or sub-category's last 10 distinct GRN days (full history, not range-bound).
@@ -140,4 +153,27 @@ export function useDqExport() {
     }
   }, [])
   return { fetchRows, loading }
+}
+
+// Inventory → Incoming: one POST /api/inward { mode: 'incoming' } when the tab is first opened
+// (open PO lines — no date range or server-side filters; the page filters in the browser).
+export function useIncomingData(enabled) {
+  const [state, setState] = useState({ data: null, loading: false, error: null, status: null })
+  const reqId = useRef(0)
+  const run = useCallback(async () => {
+    const id = ++reqId.current
+    setState(s => ({ ...s, loading: true, error: null }))
+    try {
+      const res = await authFetch(`${API}/api/inward`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'incoming' }) })
+      const json = await res.json().catch(() => ({}))
+      if (id !== reqId.current) return
+      if (!res.ok) { setState(s => ({ ...s, loading: false, error: json.error || `API error ${res.status}`, status: res.status })); return }
+      setState({ data: json, loading: false, error: null, status: 200 })
+    } catch (e) {
+      if (id === reqId.current) setState(s => ({ ...s, loading: false, error: e.message, status: null }))
+    }
+  }, [])
+  const loaded = state.data != null
+  useEffect(() => { if (enabled && !loaded) run() }, [enabled, loaded, run])
+  return { ...state, refresh: run }
 }

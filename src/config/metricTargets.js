@@ -232,8 +232,11 @@ export function statusFor(key, value, ctx = {}) {
   }
   const t = key in DESKTOP_METRIC_TARGETS ? DESKTOP_METRIC_TARGETS[key] : METRIC_TARGETS[key]
   if (!t) return null
-  if (t.lowerIsBetter) return value > t.red ? 'bad' : value > t.amber ? 'warn' : 'good'
-  return value < t.red ? 'bad' : value < t.amber ? 'warn' : 'good'
+  // inclusive: the limit itself already counts as that colour (value <= red / value >= red), used by the
+  // inventory DOI rules that have always been written as "<= 15".
+  const inc = !!t.inclusive
+  if (t.lowerIsBetter) return (inc ? value >= t.red : value > t.red) ? 'bad' : (inc ? value >= t.amber : value > t.amber) ? 'warn' : 'good'
+  return (inc ? value <= t.red : value < t.red) ? 'bad' : (inc ? value <= t.amber : value < t.amber) ? 'warn' : 'good'
 }
 export const metricStatus = statusFor
 
@@ -264,6 +267,13 @@ export const DESKTOP_METRIC_TARGETS = {
   repeatRate: { lowerIsBetter: false, amber: 28, red: 23.5 },
   stockoutRiskSkus: { lowerIsBetter: true, amber: 200, red: 250 }, // red = ALERT_RULES.fleetStockoutSkus
   deadStockUnits: null, // no history and no approved rule yet
+  // Moved here from inline code (live feedback 3), thresholds exactly as they were - no behaviour change.
+  // doiTile: Inventory Health "Days of inventory" tile (phone + desktop): red at <= 15 days, otherwise neutral-good.
+  doiTile: { lowerIsBetter: false, inclusive: true, amber: 15, red: 15 },
+  // doiBand: Sales/Overview inventory DOI bands (api/_inventory_shared.js DOI_BANDS): <= 2 red, <= 15 amber, else green.
+  doiBand: { lowerIsBetter: false, inclusive: true, amber: 15, red: 2 },
+  // rtoPctAllShipments: the old Logistics page RTO % (RTO / ALL shipments): red above 15 %, never amber.
+  rtoPctAllShipments: { lowerIsBetter: true, amber: 15, red: 15 },
 }
 
 // Channel Return % limits (red) from the P&L returns bars (PNL_RULE_BARS / PNL_RULE_BAR_OVERRIDES, 27 Oct);

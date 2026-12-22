@@ -120,11 +120,11 @@ export function SkeletonLine({ w = '55%', h = 10, m = true, style }) {
   return <span className={m ? 'nsk-m' : undefined} style={{ display: 'block', ...style }}><Bar w={w} h={h} /></span>
 }
 
-export function CardError({ retry, height, detail, className = '', m = false }) {
+export function CardError({ retry, height, detail, className = '', m = false, text }) {
   ensureSkeletonCss()
   return (
     <div className={`nsk-err ${m ? 'nsk-m-err ' : ''}${className}`.trim()} role="alert" style={height ? { minHeight: Math.min(height, 140) } : undefined} title={detail ? String(detail).slice(0, 200) : undefined}>
-      <b>{ERROR_TEXT}</b>
+      <b>{text || ERROR_TEXT}</b>
       {retry && <button type="button" onClick={retry}>Try again</button>}
     </div>
   )

@@ -29,7 +29,7 @@ const S = [
   { id: 'sales-D2C-Mobility', route: '/sales/shopify', taps: [tab('Mobility')] },
   { id: 'sales-Amazon-SC', route: '/sales/amazon', taps: [tab('Seller Central')] },
   { id: 'sales-Amazon-VC', route: '/sales/amazon', taps: [tab('Vendor Central')] },
-  ...['B2B', 'Stockist', 'MT GT', 'Miscellaneous'].map(l => ({ id: `sales-Offline-${l}`, route: '/sales/offline', taps: [tab(l)] })),
+  ...['B2B', 'Stockist', 'Miscellaneous'].map(l => ({ id: `sales-Offline-${l}`, route: '/sales/offline', taps: [tab(l)] })),
   { id: 'sales-return-analysis', route: '/sales/shopify/return_analysis' },
   ...PNL.map(l => ({ id: `pnl-${l}`, route: '/pnl/all', taps: [chip(l)] })),
   { id: 'pnl-D2C-MyFrido', route: '/pnl/shopify', taps: [tab('MyFrido')] },
