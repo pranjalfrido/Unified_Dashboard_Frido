@@ -89,3 +89,23 @@ Two decimals of L / one of K are the only rounding changes (owner format rule); 
 - Left out of the phone view (not in the mockup or prompt): desktop's "What stands out" on Pincodes and Standards, the zone × weight standards grid, the "If proposals go live" volume-discount note, per-card exports.
 - Return pickups: accounts are not tappable and reverse rules have no Copy buttons (same as desktop).
 - Mockup mismatches left: none beyond the table above (all approved). Phone landscape not captured.
+
+## Visual QA error states (22 Dec 2026)
+
+Shots: `docs/responsive/courier_alloc_shots2/` (script `.ca/err4.mjs`: the allocation JSON file is aborted or held for 90 s through request interception; source unchanged). Horizontal overflow: 0 px everywhere at 390, 360, 768.
+
+| Screen | 390 | 360 | 768 |
+|---|---|---|---|
+| First load fails (overview/meta) | OK (header + "Couldn't load this card" + Try again) | OK | OK |
+| First load slow (skeleton) | OK | OK | OK |
+| Forward Rules fails | OK | OK | OK |
+| Forward Pincodes fails | OK (two stacked identical cards, see below) | OK | OK |
+| Forward Standards fails | OK | OK | OK |
+| Account view: file fails / slow | OK (back arrow, two error cards, rules list still shown) / OK | OK | OK |
+| Return pickups Overview and Rules fail | OK | OK | OK |
+| Return Pincodes, Standards | loaded (they do not read the failed files) | same | same |
+| Return Rules slow (skeleton) | OK | OK | OK |
+| Forward Overview with cost.json failing | loaded (does not need it) | same | same |
+| ⋯ menu, Data window sheet, Filters sheet (loaded) | OK | OK | OK |
+
+Nothing changed in the source. Left: where two files fail on one tab (Pincodes) the two error cards read the same ("Couldn't load this card") because the shared skeleton kit has no per-card title; each has its own Try again.
