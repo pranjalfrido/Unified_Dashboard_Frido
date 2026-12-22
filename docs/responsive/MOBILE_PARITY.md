@@ -564,3 +564,27 @@ Phone-only presentation changes; no endpoint, metric or definition changed (`api
 - Tests: `npx vitest run`: 895 pass, 3 known failures (`navaiPnlConsistency` x2: International split; `sales/desktop/subTabs` x1: previous-period fields), all present in the base.
 - Build: `npm run build` OK. ESLint on the 57 source files changed since 46cc7f45: 17 errors before and after, identical per file (`InventoryHealthPage` 5, `SalesAllocationPage` 2, `PnLChannelTab` 3, `PnLPage` 7), no new ones.
 - QA fixes made by the verifier: Return analysis entry card in points, P&L Overall "In progress" strip removed, CRED hero gap, Win-back tile label, Customer second-level tab strip centred, check-script readers for the final labels.
+
+## 12. Visual QA round 4 (final head after the skeletons merge, 22 Dec 2026)
+
+Shots: `docs/responsive/parity_shots3/` (loaded, admin, cached API, clock 12 Dec 2026). Automated horizontal-overflow check (`documentElement.scrollWidth - innerWidth`) in `.parity/shoot.mjs`: 0 px on every screen at 390, 360 and 768. Every screen was looked at (390 all; 360 and 768 contact sheets of Cost x3, all Customer tabs, Sales Overall/D2C/Amazon/EBO/Offline B2B/Zepto).
+
+| Screen | 390 | 360 | 768 |
+|---|---|---|---|
+| Customer Overview | OK | OK | OK |
+| Customer Acquisition | OK | OK | OK |
+| Customer Retention | fixed (odd note "Hero vs the earlier half ... as on laptop" reworded) | fixed (same) | fixed (same) |
+| Customer Purchase behaviour (Order gap, Multi-category) | fixed (percent column mixed "1%" and "1.1%": now one decimal) | fixed | fixed |
+| Customer Segments & RFM | OK | OK | OK |
+| Customer Spend & discounts (Avg disc. / order) | fixed (percent columns "15%", "78%" now "15.0%", "78.0%") | fixed | fixed |
+| Sales Overall, D2C, MyFrido, Mobility | OK | OK | OK |
+| Sales EBO, Amazon (SC/VC), Flipkart, Blinkit, CRED, Firstcry, Instamart, Zepto, Myntra | OK | OK | OK |
+| Sales Offline (Overall, B2B, Stockist, MT GT, Misc) | OK | OK | OK |
+| Sales International | OK (placeholder card) | OK | OK |
+| Cost Overview | OK | OK | OK |
+| Cost B2C (part-invoiced hatch + note, Return in points) | OK | left: courier rows wrap to 3 lines (sub line + over-wt), shared row, readable | OK |
+| Cost 3PL | OK | left: 2 site rows wrap one extra line | OK |
+
+Fixed (file `src/customer/CustomerMobileView.jsx`): percentages on Purchase behaviour (days to 2nd purchase, order frequency, one-time share, repeat/multi-category rate), Spend & discounts (discount bands rev %, category-wise %, repeat %) now always one decimal (they came from `parseFloat(x.toFixed(1))`, which drops ".0"); Retention hero note reworded.
+
+Left: MT GT with no data shows "Top 0 of 0 categories" (empty-state wording, same as base); hero cards on snapshot tabs keep the ~35 px space where the trend would be (shared `MasterTrendCard`); "Multi-category cust." tile label wraps at 390 (tile heights stay equal). Parity features confirmed present: hatched part-invoiced bars and note on Cost, Return % change in points, "Order gap", "Avg disc. / order". The Overview Marketing link is outside the screens covered here. Cost row sheets (tap a courier / zone) were not re-captured in this round.
