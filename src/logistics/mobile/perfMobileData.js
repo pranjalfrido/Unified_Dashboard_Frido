@@ -1,4 +1,5 @@
 import { rsTotal } from '../../responsive/phoneMoney.js'
+import { accountRows, brandGroups } from '../courierGroup.js'
 // Logistics → Performance on phones: the desktop LogisticsPage calculations, unchanged, as plain
 // functions for the mobile cards. Every formula below is copied from the desktop JSX it names, so the
 // numbers match the desktop tables cell for cell (scripts/responsive/check-log-perf-numbers.mjs).
@@ -78,7 +79,19 @@ function totalsOf(rows, tot) {
 
 // Level-1 rows for a view, with names, keys, the desktop Total row and the RTO colour rule.
 //   courier: breakdownSrc.byCourier · zone: byZoneFrido · facility: byFacility · month: data.byMonthAll
-export function scoreRows(view, data, breakdownSrc) {
+export function scoreRows(view, data, breakdownSrc, group) {
+  // group = { svc }: Courier view as brand rows (accounts added up) that open into their accounts; see courierGroup.js
+  if (group && view === 'courier') {
+    const g = brandGroups(accountRows(breakdownSrc), group.svc || 'all')
+    const totalAll = g.total.total || 1
+    const rows = g.brands.map(b => ({
+      ...enrich([b.row], totalAll)[0], courier_group: b.brand, _name: b.brand, _key: b.brand,
+      _accounts: b.accounts.map(a => ({ ...enrich([a], totalAll)[0], _name: a._label, _key: `${b.brand}|${a.account}|${a.courier_group}` })),
+    }))
+    const total = totalsOf(rows, totalAll)
+    const avgRtoPct = (rows.reduce((s, r) => s + (r.rto || 0), 0) / (rows.reduce((s, r) => s + r.total, 0) || 1)) * 100
+    return { rows, total, avgRtoPct }
+  }
   let raw, nameOf
   if (view === 'zone') { raw = (breakdownSrc?.byZoneFrido || []).filter(r => r.zone_group); nameOf = r => `Zone ${r.zone_group}` }
   else if (view === 'facility') { raw = (breakdownSrc?.byFacility || []).filter(r => r.facility); nameOf = r => r.facility }
