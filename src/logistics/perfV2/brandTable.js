@@ -9,15 +9,21 @@ export function enrichRow(r, totalAll) {
     _cancPct: t ? +(((r.cancelled || 0) / t) * 100).toFixed(2) : 0,
     _fasrPct: r.ofd_total ? +((r.d1 / r.ofd_total) * 100).toFixed(2) : null,
     _rasrPct: r.ofd_total ? +(((r.rasr_num || 0) / r.ofd_total) * 100).toFixed(2) : null,
+    // SDD/NDD: delivered on the order date / the day after, over DELIVERED shipments (page definition: same date fields as Avg O2D)
+    _sameDayPct: r.delivered ? +(((r.delivered_same_day || 0) / r.delivered) * 100).toFixed(2) : null,
+    _nextDayPct: r.delivered ? +(((r.delivered_next_day || 0) / r.delivered) * 100).toFixed(2) : null,
     _eddBreachPct: (r.on_time || r.sla_breach) ? +(((r.sla_breach || 0) / ((r.on_time || 0) + (r.sla_breach || 0))) * 100).toFixed(2) : null,
   }
 }
 
 // { headers, rows } for Export and View all: brand rows, then their accounts, then Total, with a Level column.
 // order 'export' = Level, Courier, Service type, ...metrics;  order 'modal' = Courier, Service type, Level, ...metrics (name stays first column).
-const METRICS = [['Vol %', '_volPct'], ['Total', 'total'], ['Del %', '_delPct'], ['RTO %', '_rtoPct'], ['Canc %', '_cancPct'], ['FASR %', '_fasrPct'], ['RASR %', '_rasrPct'], ['EDD Breach %', '_eddBreachPct'],
+const BASE_METRICS = [['Vol %', '_volPct'], ['Total', 'total'], ['Del %', '_delPct'], ['RTO %', '_rtoPct'], ['Canc %', '_cancPct'], ['FASR %', '_fasrPct'], ['RASR %', '_rasrPct'], ['EDD Breach %', '_eddBreachPct'],
   ['Avg Processing (d)', 'avg_processing_days'], ['Avg Pickup (d)', 'avg_pickup_days'], ['Avg S2D (d)', 'avg_intransit_days'], ['Avg O2D (d)', 'avg_fulfilment_days'], ['Avg RTO TAT (d)', 'avg_rto_tat_days']]
-export function groupTable(groups, rowOf, serviceName, order = 'export') {
+const SDD_METRICS = [['Same-day %', '_sameDayPct'], ['Next-day %', '_nextDayPct']]
+// sdd = true adds the two delivered-same-day / next-day columns after EDD Breach % (SDD/NDD view only)
+export function groupTable(groups, rowOf, serviceName, order = 'export', sdd = false) {
+  const METRICS = sdd ? [...BASE_METRICS.slice(0, 8), ...SDD_METRICS, ...BASE_METRICS.slice(8)] : BASE_METRICS
   // export: plain numbers; modal: shown like the table (60,292, 84.8%, 0.8d)
   const val = (x, k) => {
     const v = x[k]; if (v == null || !Number.isFinite(+v)) return order === 'export' ? '' : '\u2014'

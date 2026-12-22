@@ -28,3 +28,6 @@ Runtime about 8 minutes, peak memory about 3 GB (runner 7 GB); the job's 45-minu
 ## Not changed
 All 38 existing steps, both schedules' behaviour (hourly dispatch, nightly full cost build) and the `concurrency` group. YAML parsed with PyYAML: 44 steps (38 + 6 new), inputs `refresh_cost`, `refresh_alloc`.
 Page text "fixture: ClickPost to 16 Dec" is replaced after the first run, because `--data-label` is not passed (empty label).
+
+## Owner decision (22 Dec 2026)
+All four differences from the snippet are ACCEPTED as wired: (1) UTC-hour gate instead of `github.event.schedule`, (2) the `gcloud auth activate-service-account` step before `bq`, (3) `continue-on-error` on the four alloc steps, (4) the `sed` month filter with its fail-loud check. No change to the workflow.

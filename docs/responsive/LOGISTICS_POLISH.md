@@ -99,3 +99,58 @@ Nothing NavAI reads changes shape: `byAccount` and `serviceFilter` are new field
 5. With a View-by drill (Courier plus Zone / Facility / Month) the Courier-wise table stays flat by courier group, as before.
 6. Live check of the new API path: only dry-run validated (no live BigQuery allowed); first live run should compare Standard + SDD/NDD with All.
 7. Cron-written cached files (`public/logistics-data*.json`) will carry `byAccount` after their next regeneration; until then the grouping falls back to courier groups.
+
+---
+
+# Round 2 (22 Dec 2026): owner decisions, 2-year listing, same / next-day delivery, brand grouping everywhere
+
+## Summary (6 lines)
+
+1. Courier map decisions applied: Safexpress (4 accounts) = Standard (brand name, flag removed); `test` = Standard, shown "Shadowfax (forward · test)"; Shadofax_NDD_Large and Delhivery_HLD = SDD/NDD. Tests and `COURIER_MAP.md` updated.
+2. One-time 2-year account listing run (dry run 281,308,735 bytes, actual same, cap 400 MB): 48 accounts, 4.0M shipments; `courier_accounts_2y.csv` + COURIER_MAP volumes. Blitz: 1 shipment ever (21 Dec 2026), no Grow Simplee history.
+3. SDD/NDD "Delivered same day %" / "Delivered next day %": additive query columns (`delivered_same_day`, `delivered_next_day`) in `kpis`, `byCourier`, `byAccount`; tiles (desktop + phone) and Courier-wise columns, SDD/NDD view only. Extra cost: 0 bytes (dry run 1,233,667,422 before and after).
+4. Brand grouping (bold brand row, expandable accounts, Expand/Collapse all, Total, View all / Export with Level) on every other courier list: TAT by courier (pickup, in-transit), RTO ageing and RTO delivery ageing, NDR, daily / weekly / monthly courier tables, and the Courier-wise View-by drill; desktop and phone.
+5. Nightly alloc step: owner accepted all four deviations (recorded). NavAI docs updated (docs only). Live check step added to RELEASE_CHECKLIST.
+6. Live confirmation "Standard + SDD/NDD = All" on real data is STILL OPEN (needs the next cron run on the preview).
+
+## Courier map changes
+See `COURIER_MAP.md` (decisions table). Code: `courierMap.js` `OWNER_DECISIONS` (test, Shadofax_NDD_Large, Delhivery_HLD) and the Safexpress brand rule; label of `test` changed; new accounts from the listing labelled (Shipyaari SDD/NDD, Delhivery Express T1, Bluedart MPS one box, Blitz SDD/NDD) and a Shipyaari brand rule. Still flagged and left as mapped: Delhivery (misc), Zippee, Shiprocket-Shopify, Self Reverse. SQL (`SDD_NDD_SQL`) needed no change: it already gives the same verdicts (`delhivery_hld` explicit, Safexpress not matched by the whole-word rule, `test` has no match).
+
+## 2-year listing
+Dry run 281,308,735 bytes (limit 400 MB), run once with `--maximum_bytes_billed 400000000`: same 281 MB. Read only, not in any workflow. Result `courier_accounts_2y.csv` (account code, display name, brand, service type, rule, first / last month, status, shipments 2y). Earliest month shows Dec 2024 = the window start for accounts that predate it. **Blitz history:** only account `Blitz SDD/NDD` (partner "Blitz (Formerly Grow Simplee)"), 1 forward shipment on 21 Dec 2026; no other Blitz / Grow Simplee spelling in the account, partner or type columns.
+
+## Same-day / next-day definition and dry-run delta
+Delivered same day % = shipments with status Delivered whose delivery date equals the order date, divided by delivered shipments; next day % = delivery date = order date + 1 day, over delivered (not cumulative, so same + next <= 100%). Uses the page's existing `order_date` and `delivery_date` (date part of the ClickPost strings, the same fields as Avg O2D), so it is consistent with the page's IST dates. Denominator = delivered shipments (shipments with a delivered status but no delivery date count in the denominator, not the numerator). Shown only in the SDD/NDD view, Forward; hidden for All, Standard and Reverse (no SDD/NDD reverse). Brand rows and the Total row come from summed counts (unit tests in `brandTable.test.js`). Dry run: 1,233,667,422 bytes before and after (+0, the date columns were already read; limit was +100 MB).
+
+## Brand grouping coverage
+| List | Desktop | Phone | Level of "accounts" |
+|---|---|---|---|
+| Courier-wise breakdown (Courier view) | yes (Round 1) | yes | ClickPost account when `byAccount` exists, else courier group |
+| Courier-wise with a View-by drill (zone / facility / month) | yes: brand opens into its zones / facilities / months (all its courier groups added up) | yes | brand level only: the drill sources have no account |
+| TAT: order pickup time, in-transit time (by courier) | yes | yes | courier group |
+| RTO ageing, RTO delivery ageing | yes | yes | courier group |
+| NDR courier-wise | yes | yes | courier group |
+| Daily / weekly / monthly courier tables | yes (with Total row) | n/a (phone has no such table) | courier group |
+| Pickup ageing | hidden in the page today (not shown), unchanged | n/a | |
+Not changed: the old (non-new-layout) pivots, which are behind the layout switch and not shown on the live page.
+
+These lists group at courier-group level (Delhivery + Delhivery NDD under Delhivery) through the courier map, because the payload keys those CTEs by courier group, not account. So Bluedart Air is not separable from Bluedart B2C inside TAT / ageing / NDR (only in the Courier-wise breakdown). The real fix is to add `account` to those CTEs as new additive `...ByAccount` arrays: it costs 0 extra scanned bytes (account is already read) but grows the payload (about 45 accounts x days for the period tables) and needs a payload-size decision, so it is listed under "waiting for OK". The Standard / SDD/NDD toggle is honoured because the API (or the page's courier-group filter for cached files) already filters every list.
+
+## Cross-check, All = Standard + SDD/NDD
+Counts (shipments, delivered, RTO, FASR numerator, FASR denominator) on the cached 1-20 Dec payload are unchanged from Round C above (all match). New columns: cannot be checked on cached files (they do not carry the columns yet); the QA fixture builds them per account, and unit tests assert brand = sum of accounts and rate = summed counts. Live confirmation is open (RELEASE_CHECKLIST, "After release").
+
+## Visual QA (screens in `logistics_polish_shotsD/`, fixture data)
+Same capture setup as Round C (cached API 3020, fake clock 12 Dec 2026 10:00 IST, own Vite 5580). The cached payload has no accounts or same / next-day counts, so `.lc/fixture.mjs` (untracked) splits groups into accounts and invents same / next-day shares: layout QA only, the numbers in these shots are NOT real. Shots: Performance All / Standard / SDD/NDD (expanded), Reverse, View all modal, loading, at 1366 and 1280x720 DPR 1.5; phone 390 / 360 / 768 All, SDD/NDD (tiles, scorecard), NDR, loading. Pixel diff of unaffected pages against a throwaway worktree of 81129d40 (port 5581, removed after): see the result line in the final report.
+
+## Checks
+`npx vitest run`: all pass (109 files). `npm run build`: passes. eslint: new files clean, `App.jsx` 349 errors before and after.
+
+## Waiting for OK
+1. Account-level arrays for TAT / ageing / NDR / period tables (`...ByAccount`, +0 bytes scanned, larger payload).
+2. Live check of Standard + SDD/NDD = All and of the new same / next-day columns (needs live BigQuery / next cron).
+3. Same / next-day columns for the All view (mixed brands such as Bluedart would need a per-account split of the denominator).
+4. Export of drill rows (the export lists brands and accounts; the drill rows are what is on screen only).
+5. Still flagged: Delhivery (misc), Zippee, Shiprocket-Shopify, Self Reverse (Standard as mapped).
+
+## NavAI (docs done, no deploy)
+Updated: `frido-data-connector/knowledge/ENDPOINT_MAP.md` (sddNdd wording, `byAccount`, `serviceFilter`, same / next-day fields), PULSE_METRICS and PULSE_PLAYBOOK in both `frido-data-connector/knowledge/` and `docs/`, `repo-scope.json` (courierMap.js, courierGroup.js, brandList.js, brandTable.js, COURIER_MAP.md), `docs/pulse_test_set.csv` (rows 177-179). `frido-data-connector/lib` copies no logistics logic (only page labels): nothing to change there. NavAI needs a canary redeploy (merging does not redeploy it).

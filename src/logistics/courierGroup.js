@@ -5,7 +5,7 @@
 import { brandOf, accountLabel, classify, SERVICE_LABEL } from './courierMap.js'
 
 export const ADDITIVE = ['total', 'total_value', 'delivered', 'rto', 'in_transit', 'pickup_pending', 'cancelled', 'lost_damaged', 'z_rto', 'd1', 'delivered_1attempt',
-  'rasr_num', 'delivered_multi', 'ofd_total', 'total_ofd_attempts', 'rto_undelivered', 'delivered_2attempt_rto', 'on_time', 'sla_breach', 'critical_stuck', 'rto_10plus', 'edd_breached']
+  'rasr_num', 'delivered_multi', 'ofd_total', 'total_ofd_attempts', 'rto_undelivered', 'delivered_2attempt_rto', 'on_time', 'sla_breach', 'critical_stuck', 'rto_10plus', 'edd_breached', 'delivered_same_day', 'delivered_next_day']
 export const AVG_KEYS = ['avg_processing_days', 'avg_pickup_days', 'avg_intransit_days', 'avg_fulfilment_days', 'avg_rto_tat_days', 'avg_s2a_days']
 
 export function sumRows(rows) {

@@ -1,5 +1,6 @@
 import { rsTotal } from '../../responsive/phoneMoney.js'
 import { accountRows, brandGroups } from '../courierGroup.js'
+import { groupByBrand, mergeRows, ndrMerge } from '../brandList.js'
 // Logistics → Performance on phones: the desktop LogisticsPage calculations, unchanged, as plain
 // functions for the mobile cards. Every formula below is copied from the desktop JSX it names, so the
 // numbers match the desktop tables cell for cell (scripts/responsive/check-log-perf-numbers.mjs).
@@ -40,7 +41,10 @@ const BASE_COLS = [
   { key: 'avg_intransit_days', label: 'Avg S2D', days: true }, { key: 'avg_fulfilment_days', label: 'Avg O2D', days: true },
   { key: 'avg_rto_tat_days', label: 'Avg RTO TAT', days: true },
 ]
-export function scoreCols(view) {
+const SDD_COLS = [{ key: '_sameDayPct', label: 'Same-day %', pct: true }, { key: '_nextDayPct', label: 'Next-day %', pct: true }]
+// sdd: SDD/NDD toggle in the Courier view -> two columns after EDD breach % (delivered on the order date / the day after, over delivered)
+export function scoreCols(view, sdd = false) {
+  if (sdd && view === 'courier') return [...BASE_COLS.slice(0, 8), ...SDD_COLS, ...BASE_COLS.slice(8)]
   if (view !== 'facility' && view !== 'month') return BASE_COLS
   const c = [...BASE_COLS]
   c.splice(4, 0, { key: '_zrtoPct', label: 'Z-RTO %', pct: true })
@@ -60,6 +64,8 @@ function enrich(rows, totalAll) {
     _fasrPct: r.ofd_total ? fx2((r.d1 / r.ofd_total) * 100) : null,
     _rasrPct: r.ofd_total ? fx2(((r.rasr_num || 0) / r.ofd_total) * 100) : null,
     _eddBreachPct: (r.on_time || r.sla_breach) ? fx2(((r.sla_breach || 0) / ((r.on_time || 0) + (r.sla_breach || 0))) * 100) : null,
+    _sameDayPct: r.delivered ? fx2(((r.delivered_same_day || 0) / r.delivered) * 100) : null,
+    _nextDayPct: r.delivered ? fx2(((r.delivered_next_day || 0) / r.delivered) * 100) : null,
   }))
 }
 // Total row (each view's tfoot): sums, weighted TAT averages over the view's total.
@@ -107,7 +113,15 @@ export function scoreRows(view, data, breakdownSrc, group) {
 
 // Level-2 rows (the desktop ▸ drill): source, order and label per (view, drill); % of the parent.
 export function drillRows(view, drill, parent, src) {
-  const by = (arr, k, v) => (src?.[arr] || []).filter(x => x[k] === v)
+  const names = view === 'courier' && parent._accounts ? new Set(parent._accounts.map(a => a.courier_group)) : null   // brand row: all its courier groups added up
+  const keyOf = { zone: 'zone_group', facility: 'facility', month: 'month_label' }[drill]
+  const DAVG = { avg_processing_days: 'total', avg_pickup_days: 'total', avg_intransit_days: 'total', avg_fulfilment_days: 'total', avg_rto_tat_days: 'total' }
+  const by = (arr, k, v) => {
+    const rows = (src?.[arr] || []).filter(x => (names && k === 'courier_group' ? names.has(x[k]) : x[k] === v))
+    if (!names || k !== 'courier_group') return rows
+    const m = new Map(); rows.forEach(x => { const kk = x[keyOf]; if (!m.has(kk)) m.set(kk, []); m.get(kk).push(x) })
+    return [...m.values()].map(rs => ({ ...rs[0], ...mergeRows(rs, { avg: DAVG }) }))
+  }
   const byTotal = (a, b) => b.total - a.total, byZone = (a, b) => (a.zone_group < b.zone_group ? -1 : 1)
   let rows = [], label = () => ''
   if (view === 'courier') {
@@ -173,12 +187,15 @@ export function tatTable(view, data) {
   // In-transit percentages are of delivered shipments; the others of the four buckets' sum.
   const rowTot = r => (view === 'transit' ? r.delivered || 0 : v.keys.reduce((s, k) => s + (r[k] || 0), 0))
   const pct = (x, t) => (t ? +((x / t) * 100).toFixed(1) : null)
-  const rows = src.map((r, i, arr) => {
+  const shape = (r, name, isLast) => {
     const t = rowTot(r)
     const pcts = v.keys.map(k => pct(r[k] || 0, t))
-    const isLast = i === arr.length - 1
-    return { name: nameOf(r), pcts, flags: v.keys.map((k, ci) => !isLast && severity(t ? ((r[k] || 0) / t) * 100 : 0, TAT_CFG[view][ci]) === 'red') }
-  })
+    return { name, pcts, flags: v.keys.map((k, ci) => !isLast && severity(t ? ((r[k] || 0) / t) * 100 : 0, TAT_CFG[view][ci]) === 'red') }
+  }
+  // courier lists: brand rows (courier groups of a brand added up) that open into the groups; facility lists stay flat
+  const rows = v.src === 'facility'
+    ? src.map((r, i, arr) => shape(r, nameOf(r), i === arr.length - 1))
+    : groupByBrand(src, { nameOf, merge: rs => mergeRows(rs), weight: r => r.total }).map((b, i, arr) => ({ ...shape(b.row, b.brand, i === arr.length - 1), many: b.many, kids: b.accounts.map(a => shape(a, a._label, false)) }))
   // Total row: Pickup sums the facility rows (as desktop), In-transit the courier rows over delivered.
   const totSrc = sumKeys(view === 'transit' ? tatByCourier : tatByFacility)
   const tt = view === 'transit' ? totSrc.delivered || 0 : v.keys.reduce((s, k) => s + (totSrc[k] || 0), 0)
@@ -219,7 +236,8 @@ export function rtoAgeingRows(data, mode, base) {
   const pfx = mode === 'delivery' ? 'rtodel' : base
   const rowTotal = r => (mode === 'delivery' ? RTO_BUCKETS.reduce((s, b) => s + (r[bKey('rtodel', b)] || 0), 0) : r.total_rto)
   const shape = (name, counts, tot) => ({ name, total: tot, counts, pcts: counts.map(c => (c > 0 ? pct1(c, tot) : null)) })
-  const rows = ageing.map(r => shape(r.courier_group, RTO_BUCKETS.map(b => r[bKey(pfx, b)] || 0), rowTotal(r)))
+  const mk = (r, name) => shape(name, RTO_BUCKETS.map(b => r[bKey(pfx, b)] || 0), rowTotal(r))
+  const rows = groupByBrand(ageing, { weight: r => r.total_rto }).map(b => ({ ...mk(b.row, b.brand), many: b.many, kids: b.accounts.map(a => mk(a, a._label)) }))
   const sums = RTO_BUCKETS.map(b => ageing.reduce((s, r) => s + (r[bKey(pfx, b)] || 0), 0))
   const totAll = mode === 'delivery' ? sums.reduce((a, b) => a + b, 0) : ageing.reduce((s, r) => s + (r.total_rto || 0), 0)
   return { rows, total: shape('Total', sums, totAll) }
@@ -244,8 +262,9 @@ export function ndrTable(data, pay) {
   const fin = c => ({ ...c, avg_att: c._att_n ? +(c._att_sum / c._att_n).toFixed(2) : null, avg_intransit_days: c._tat_n ? +(c._tat_sum / c._tat_n).toFixed(2) : null, avg_o2d: c._o2d_n ? +(c._o2d_sum / c._o2d_n).toFixed(2) : null })
   const map = {}
   for (const r of filtered) { if (!map[r.courier]) map[r.courier] = { courier: r.courier, ...blank() }; add(map[r.courier], r) }
-  const rows = Object.values(map).sort((a, b) => b.ndr_count - a.ndr_count).map(fin)
-  const tot = blank(); for (const r of rows) add(tot, r)
+  const flat = Object.values(map).sort((a, b) => b.ndr_count - a.ndr_count).map(fin)
+  const tot = blank(); for (const r of flat) add(tot, r)
+  const rows = groupByBrand(flat, { nameOf: r => r.courier, merge: ndrMerge, weight: r => r.ndr_count }).map(b => ({ ...b.row, courier: b.brand, many: b.many, kids: b.accounts.map(a => ({ ...a, courier: a._label })) }))
   return { rows, total: fin(tot) }
 }
 export const ndrPct = (a, b) => (b ? ((a / b) * 100).toFixed(1) + '%' : '—')

@@ -48,3 +48,21 @@ describe('cached payload cross-check', () => {
   it.each(['total', 'delivered', 'rto', 'd1', 'ofd_total', 'cancelled', 'rasr_num'])('All = Standard + SDD/NDD for %s', k => expect(all.total[k]).toBe(s.total[k] + d.total[k]))
   it('All equals the plain sum of byCourier', () => expect(all.total.total).toBe(j.byCourier.reduce((x, c) => x + c.total, 0)))
 })
+
+import { sumRows as _sumRows } from '../courierGroup.js'
+import { enrichRow as _enrich, groupTable as _gt } from './brandTable.js'
+describe('SDD/NDD delivered same day / next day', () => {
+  const a = { total: 100, delivered: 80, delivered_same_day: 40, delivered_next_day: 24 }
+  const b = { total: 50, delivered: 20, delivered_same_day: 2, delivered_next_day: 10 }
+  it('brand = summed counts, rate over delivered (not the mean of the two rates)', () => {
+    const s = _sumRows([a, b]); expect(s.delivered_same_day).toBe(42); expect(s.delivered_next_day).toBe(34)
+    const e = _enrich(s, 150); expect(e._sameDayPct).toBe(42); expect(e._nextDayPct).toBe(34)
+    expect(_enrich(a, 150)._sameDayPct).toBe(50)
+  })
+  it('no delivered -> null; export gains two columns only with sdd', () => {
+    expect(_enrich({ total: 5, delivered: 0 }, 5)._sameDayPct).toBe(null)
+    const g = { brands: [{ brand: 'X', row: a, accounts: [{ ...a, _label: 'x1', _service: 'sdd_ndd' }] }], total: a }
+    const base = _gt(g, r => _enrich(r, 100), t => t).headers.length
+    expect(_gt(g, r => _enrich(r, 100), t => t, 'export', true).headers.length).toBe(base + 2)
+  })
+})
