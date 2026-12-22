@@ -18,6 +18,8 @@ export default function KpiTile({ label, value, valueColor, loading = false, del
   const dot = status && !loading ? { good: M.up, warn: M.amber, bad: M.down }[status] : null
   // A value with a small % beside the amount (a node, not a string): the amount never shrinks or gets "…"; the % drops to its own line when the tile is too narrow.
   const rich = !loading && value != null && typeof value === 'object'
+  // next to a ▲/▼ the % always sits under the amount (every tile alike); alone, it follows the amount and wraps only if it must
+  const withDelta = deltaText != null || !deltaHidden
   const body = (
     <>
       {/* Label gets its own full-width line so it never truncates (e.g. "INWARD UNITS", "ACTIVE
@@ -28,7 +30,7 @@ export default function KpiTile({ label, value, valueColor, loading = false, del
         {dot && <span aria-label={`status ${status}`} style={{ width: 7, height: 7, borderRadius: '50%', background: dot, flexShrink: 0 }} />}
       </span>
       <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, marginTop: 3, minWidth: 0 }}>
-        <span style={{ fontSize: M.type.tileValue, fontWeight: 700, color: valueColor || M.ink, fontVariantNumeric: 'tabular-nums', minWidth: 0, ...(rich ? { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 5, whiteSpace: 'nowrap' } : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>{loading ? <Skeleton width="55%" height={15} /> : value}</span>
+        <span style={{ fontSize: M.type.tileValue, fontWeight: 700, color: valueColor || M.ink, fontVariantNumeric: 'tabular-nums', minWidth: 0, ...(rich ? { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 5, whiteSpace: 'nowrap', ...(withDelta ? { flexDirection: 'column', alignItems: 'flex-start' } : null) } : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>{loading ? <Skeleton width="55%" height={15} /> : value}</span>
         {deltaText != null
           ? <span style={{ fontSize: 11.5, fontWeight: 700, color: deltaColor || M.muted, whiteSpace: 'nowrap', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{deltaText}</span>
           : !deltaHidden && <DeltaBadge delta={delta} loading={deltaLoading} hidden={deltaHidden} lowerIsBetter={lowerIsBetter} pts={deltaPts} neutral={deltaNeutral} size={11.5} />}
