@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react'
-import { C, fmt, fmtN, fmtBig } from '../../utils.js'
+import { C, fmtN, fmtBig } from '../../utils.js'
+import { rsTotal as fmt, rsUnit } from '../../responsive/phoneMoney.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import MixBar, { MixLegend } from '../../responsive/MixBar.jsx'
 import SegmentToggle from '../../responsive/SegmentToggle.jsx'
 import BottomSheet from '../../responsive/BottomSheet.jsx'
 import { Card, ShowAllButton, KV, RowText } from '../../responsive/CardKit.jsx'
-import { TREND_WINDOWS } from './costMobileData.js'
+import { TREND_WINDOWS, partialMonthsOf } from './costMobileData.js'
 import PartialNote from './PartialNote.jsx'
 import { SERIES, BAR_ONE } from '../../shell/seriesPalette.js'
 
@@ -50,7 +51,7 @@ export function CostMaster({ overall, months, trendWindow, setTrendWindow, layou
     { key: 'pct', label: 'Logistics % of value', tileLabel: '% of value', value: pctValue.value, sub: pctValue.sub, deltasHidden: true, def: 'Logistics cost ÷ shipment value.' },
   ]
   return (
-    <MasterTrendCard metrics={metrics} rawRows={months} groupTrend={groupTrend} layout={layout} granularity="monthly"
+    <MasterTrendCard metrics={metrics} rawRows={months} partialKeys={partialMonthsOf(months, 'raw')} groupTrend={groupTrend} layout={layout} granularity="monthly"
       windowMenu={{ title: 'Show months', options: TREND_WINDOWS, value: trendWindow, onChange: setTrendWindow }}
       note={<SplitTop parts={[
         { key: 'b2c', label: 'B2C', value: o.b2cCost, color: SERIES[0] },
@@ -78,15 +79,15 @@ function Partners({ overall, b2cCards, b2bCards, fixedVeh, fixedVehMonths, tplPa
   if (view === 'b2c') {
     rows = b2cCards.map(c => ({
       key: c.key, name: c.key, value: fmt(c.cost), valueSub: `${c.share.toFixed(1)}%`, bar: c.share,
-      sub: `${fmtBig(c.shipments)} shpmt · ₹${c.avgCost.toFixed(0)}/shpmt${c.cpk != null ? ` · ₹${c.cpk.toFixed(1)}/kg` : ''}`,
-      kv: [{ label: 'Cost', value: fmt(c.cost) }, { label: 'Share', value: `${c.share.toFixed(1)}%` }, { label: 'Shipments', value: fmtBig(c.shipments) }, { label: '₹ / shipment', value: `₹${c.avgCost.toFixed(0)}` },
+      sub: `${fmtBig(c.shipments)} shpmt · ${rsUnit(c.avgCost)}/shpmt${c.cpk != null ? ` · ₹${c.cpk.toFixed(1)}/kg` : ''}`,
+      kv: [{ label: 'Cost', value: fmt(c.cost) }, { label: 'Share', value: `${c.share.toFixed(1)}%` }, { label: 'Shipments', value: fmtBig(c.shipments) }, { label: '₹ / shipment', value: rsUnit(c.avgCost) },
         { label: '₹ / kg', value: c.cpk != null ? `₹${c.cpk.toFixed(1)}` : '—' }, { label: '% of value', value: c.pctValue != null ? c.pctValue.toFixed(2) + '%' : '—' }],
     }))
   } else if (view === 'b2b') {
     rows = b2bCards.map(c => ({
       key: c.key, name: c.key, value: fmt(c.cost), valueSub: `${c.share.toFixed(1)}%`, bar: c.share,
-      sub: `${fmtN(c.trips)} trips · ₹${Math.round(c.avgCost).toLocaleString('en-IN')}/trip`,
-      kv: [{ label: 'Cost', value: fmt(c.cost) }, { label: 'Share', value: `${c.share.toFixed(1)}%` }, { label: 'Trips', value: fmtN(c.trips) }, { label: '₹ / trip', value: `₹${Math.round(c.avgCost).toLocaleString('en-IN')}` },
+      sub: `${fmtN(c.trips)} trips · ${rsUnit(c.avgCost)}/trip`,
+      kv: [{ label: 'Cost', value: fmt(c.cost) }, { label: 'Share', value: `${c.share.toFixed(1)}%` }, { label: 'Trips', value: fmtN(c.trips) }, { label: '₹ / trip', value: rsUnit(c.avgCost) },
         { label: 'Vehicles', value: `${c.vehicleCount}${c.freightTypes ? ` · ${c.freightTypes}` : ''}` }, { label: 'Mostly', value: c.topVehicle || '—' }],
     }))
     // Rental fixed vehicle: its own row, billed monthly and never added to the freight total (as desktop).
@@ -105,9 +106,9 @@ function Partners({ overall, b2cCards, b2bCards, fixedVeh, fixedVehMonths, tplPa
       const pct = overall.tplCost > 0 ? (pp.cost / overall.tplCost) * 100 : 0
       return {
         key: pp.key, name: pp.key, value: fmt(pp.cost), valueSub: `${pct.toFixed(1)}%`, bar: pct,
-        sub: `${fmtN(pp.warehouses)} site${pp.warehouses === 1 ? '' : 's'} · ${pp.shipments > 0 ? `${money1(pp.cost / pp.shipments)}/unit` : '—/unit'}`,
+        sub: `${fmtN(pp.warehouses)} site${pp.warehouses === 1 ? '' : 's'} · ${pp.shipments > 0 ? `${rsUnit(pp.cost / pp.shipments)}/unit` : '—/unit'}`,
         kv: [{ label: 'Cost', value: fmt(pp.cost) }, { label: 'Share', value: `${pct.toFixed(1)}%` }, { label: 'Sites', value: fmtN(pp.warehouses) }, { label: 'Per month', value: pp.months > 0 ? fmt(pp.cost / pp.months) : '—' },
-          { label: '₹ / unit', value: pp.shipments > 0 ? money1(pp.cost / pp.shipments) : '—' }, { label: '₹ / kg', value: pp.weight_kg > 0 ? money1(pp.cost / pp.weight_kg) : '—' }],
+          { label: '₹ / unit', value: pp.shipments > 0 ? rsUnit(pp.cost / pp.shipments) : '—' }, { label: '₹ / kg', value: pp.weight_kg > 0 ? money1(pp.cost / pp.weight_kg) : '—' }],
       }
     })
   }

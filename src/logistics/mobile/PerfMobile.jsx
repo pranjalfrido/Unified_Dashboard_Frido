@@ -1,6 +1,7 @@
 import { publishNavStat } from '../../responsive/navStats.js'
 import { useCallback, useMemo, useState } from 'react'
 import { C, fmtBig, COURIER_LOGOS } from '../../utils.js'
+import { rsTotal } from '../../responsive/phoneMoney.js'
 import { SERIES, BAR_ONE } from '../../shell/seriesPalette.js'
 import { useBreakpoint } from '../../responsive/useBreakpoint.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
@@ -24,7 +25,6 @@ const M = C.m
 const n = v => (v || 0).toLocaleString('en-IN')
 const pct2 = (a, b) => (b ? ((a / b) * 100).toFixed(1) + '%' : '—')
 const d1 = v => (v != null ? (+v).toFixed(1) + 'd' : '—')
-const fmtGMV = v => (v == null ? '—' : v >= 1e7 ? (v / 1e7).toFixed(2) + ' Cr' : v >= 1e5 ? (v / 1e5).toFixed(1) + ' L' : v.toLocaleString('en-IN'))
 
 // ── 2a Master card ─────────────────────────────────────────────────────────
 function PerfMaster({ data, prevData, start, end, layout, rev }) {
@@ -52,7 +52,7 @@ function PerfMaster({ data, prevData, start, end, layout, rev }) {
         def: 'Shipments returned to origin (RTO) ÷ all shipments created in the period. A rise is bad (red).', point: rtoShare, prevPoint: r => rtoShare(r._prev), fmtPoint: v => `${(+v).toFixed(1)}%` }
   const metrics = [
     { key: 'ship', label: 'Total shipments', tileLabel: 'Shipments', value: n(tot), delta: kpiDelta(tot, pk.total_shipments),
-      sub: `GMV ₹${fmtGMV(k.total_value)} · ${pct2(k.delivered, tot)} delivered · ${rev ? `${pct2(k.cancelled, tot)} failed pickup` : `${pct2(k.rto, tot)} RTO`}`,
+      sub: `GMV ${rsTotal(k.total_value)} · ${pct2(k.delivered, tot)} delivered · ${rev ? `${pct2(k.cancelled, tot)} failed pickup` : `${pct2(k.rto, tot)} RTO`}`,
       def: `Every ${rev ? 'reverse ' : ''}shipment created in the selected period, after the page filters. Total attempted: ${n(k.total_ofd_attempts)} (${pct2(k.total_ofd_attempts, tot)} of shipments).`,
       point: r => r.total, prevPoint: r => r._prev?.total ?? null, fmtPoint: n },
     first,

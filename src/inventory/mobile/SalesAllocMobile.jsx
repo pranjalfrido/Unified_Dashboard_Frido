@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { C } from '../../utils.js'
-import { fmtNum, fmtInt, fmtCurrency, exportCsv } from '../theme.jsx'
+import { fmtNum, fmtInt, exportCsv } from '../theme.jsx'
+import { rsTotalDash as fmtCurrency, rsUnit } from '../../responsive/phoneMoney.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import { useBreakpoint } from '../../responsive/useBreakpoint.js'
 import CompactRankRow from '../../responsive/CompactRankRow.jsx'
@@ -38,7 +39,7 @@ function MasterCard({ fd, revenueAvailable, dateFilters, layout }) {
       sub: revenueAvailable ? `Avg ${fmtCurrency(s.avgDailyRevenue)}/day · ${fmtNum(s.totalUnits)} units` : 'Pending pipeline sync for recent dates',
       point: revenueAvailable ? r => r.rev : undefined, fmtPoint: fmtCurrency, def: 'Revenue from Unicommerce sales in the selected dates.' },
     { key: 'units', label: 'Units sold', value: fmtNum(s.totalUnits), sub: `Avg ${fmtNum(s.avgDailyUnits)}/day`, point: r => r.qty, fmtPoint: fmtInt, def: 'Units sold in the selected dates.' },
-    { key: 'asp', label: 'Avg selling price', tileLabel: 'ASP', value: revenueAvailable ? fmtCurrency(s.avgSellingPrice) : '—', sub: 'Revenue ÷ units',
+    { key: 'asp', label: 'Avg selling price', tileLabel: 'ASP', value: revenueAvailable && s.avgSellingPrice ? rsUnit(s.avgSellingPrice) : '—', sub: 'Revenue ÷ units',
       point: revenueAvailable ? r => (r.qty > 0 ? Math.round(r.rev / r.qty) : null) : undefined, fmtPoint: fmtCurrency, def: 'Average selling price: revenue ÷ units sold.' },
     { key: 'fill', label: 'Fill rate', value: fill != null ? `${Math.round(fill * 100)}%` : '—', status: fill == null ? undefined : fill >= 0.9 ? 'good' : 'warn',
       sub: 'Nearest-warehouse-correct units ÷ total units', def: 'Fill rate: units shipped from the correct nearest warehouse ÷ all units (PNQ and MUM count as one). Under 90% shows amber.' },

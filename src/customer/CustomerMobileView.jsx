@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { C, fmt, fmtN } from '../utils.js'
+import { C, fmtN } from '../utils.js'
+import { rsTotal as fmt, rsUnit } from '../responsive/phoneMoney.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import MasterTrendCard from '../responsive/MasterTrendCard.jsx'
 import { groupSumTrend } from '../responsive/trend.js'
@@ -27,7 +28,7 @@ const DAY = d => { const [, m, dd] = String(d).split('-').map(Number); return dd
 const COH = c => { const [y, m] = String(c).split('-').map(Number); return m ? `${MON[m - 1]} ${String(y).slice(2)}` : c }
 const x2 = v => (v != null && isFinite(v) ? `${v.toFixed(2)}x` : '—')
 const p1 = v => (v != null && isFinite(v) ? `${v.toFixed(1)}%` : '—')
-const FMT = { money: fmt, int: fmtN, x: v => `${(v || 0).toFixed(2)}×`, pct: v => `${(v || 0).toFixed(1)}%` }
+const FMT = { money: fmt, unit: rsUnit, int: fmtN, x: v => `${(v || 0).toFixed(2)}×`, pct: v => `${(v || 0).toFixed(1)}%` }
 const Muted = ({ children, style }) => <div style={{ fontSize: 12, color: M.muted, ...style }}>{children}</div>
 
 // Rates change in percentage points, as the desktop Customer tiles (Delta pts)
@@ -59,13 +60,13 @@ function Overview({ cd, rows, start, end, layout, watch, onOpenRule }) {
   const k = cd.kpis || {}, p = cd.prevKpis || {}
   const [sel, setSel] = useState(null)
   const metrics = [
-    { key: 'gross', label: 'Gross sales', value: fmt(k.grossSales), sub: `${fmtN(k.totalOrders || 0)} orders · AOV ${fmt(k.aov)}`, delta: pctChg(k.grossSales, p.grossSales), point: r => r.gross, fmtPoint: fmt, def: 'Shopify D2C gross sales incl. GST, _EX orders excluded' },
+    { key: 'gross', label: 'Gross sales', value: fmt(k.grossSales), sub: `${fmtN(k.totalOrders || 0)} orders · AOV ${rsUnit(k.aov)}`, delta: pctChg(k.grossSales, p.grossSales), point: r => r.gross, fmtPoint: fmt, def: 'Shopify D2C gross sales incl. GST, _EX orders excluded' },
     { key: 'cust', label: 'Customers', value: fmtN(k.totalCustomers), sub: `${fmtN(k.newCustomers || 0)} new · ${fmtN(k.returningCustomers || 0)} returning`, delta: pctChg(k.totalCustomers, p.totalCustomers), point: r => r.newC + r.repC, fmtPoint: fmtN, def: 'Unique customers with an order in the period (the chart adds up daily customers)' },
     { key: 'new', label: 'New customers', tileLabel: 'New', value: fmtN(k.newCustomers), delta: pctChg(k.newCustomers, p.newCustomers), point: r => r.newC, fmtPoint: fmtN },
     { key: 'ret', label: 'Returning customers', tileLabel: 'Returning', value: fmtN(k.returningCustomers), delta: pctChg(k.returningCustomers, p.returningCustomers), point: r => r.repC, fmtPoint: fmtN },
     { key: 'spend', label: 'Ad spend', value: fmt(k.totalSpend), sub: `Meta ${fmt(k.metaSpend)} · Google ${fmt(k.googleSpend)} · Add. ${fmt(k.additionalSpend || 0)}`, delta: pctChg(k.totalSpend, p.totalSpend), point: r => r.spend, fmtPoint: fmt, lowerIsBetter: false },
     { key: 'roas', label: 'ROAS', value: `${(k.roas || 0).toFixed(2)}x`, sub: 'Gross rev (ex GST) ÷ ad spend', delta: pctChg(k.roas, p.roas), point: r => (r.spend > 0 ? r.gross / r.spend : null), fmtPoint: x2 },
-    { key: 'cac', label: 'CAC', value: fmt(k.cac), sub: 'Total spend (incl. offline) ÷ new customers', delta: pctChg(k.cac, p.cac), lowerIsBetter: true, point: r => (r.newC > 0 ? r.spend / r.newC : null), fmtPoint: fmt },
+    { key: 'cac', label: 'CAC', value: rsUnit(k.cac), sub: 'Total spend (incl. offline) ÷ new customers', delta: pctChg(k.cac, p.cac), lowerIsBetter: true, point: r => (r.newC > 0 ? r.spend / r.newC : null), fmtPoint: rsUnit },
     { key: 'rep', label: 'Repeat revenue %', tileLabel: 'Repeat rev %', value: `${((k.repeatRevenueRate || 0) * 100).toFixed(1)}%`, sub: `${fmt(k.repeatRevenue || 0)} of gross sales`, delta: ptsChg((k.repeatRevenueRate || 0) * 100, p.repeatRevenueRate == null ? null : p.repeatRevenueRate * 100), deltaPts: true, point: r => (r.gross > 0 ? r.repRev / r.gross * 100 : null), fmtPoint: p1 },
   ]
   const L = ledgers(k, p)
@@ -106,7 +107,7 @@ function Acquisition({ cd, rows, start, end, layout, pay }) {
   const [spMode, setSpMode] = useState('spend')
   const metrics = [
     { key: 'new', label: 'New customers', tileLabel: 'New', value: fmtN(k.newCustomers), sub: `${fmtN(k.returningCustomers || 0)} returning`, delta: pctChg(k.newCustomers, p.newCustomers), point: r => r.newC, fmtPoint: fmtN },
-    { key: 'cac', label: 'CAC', value: fmt(k.cac), sub: 'Total spend (incl. offline) ÷ new customers', delta: pctChg(k.cac, p.cac), lowerIsBetter: true, point: r => (r.newC > 0 && r.spend > 0 ? r.spend / r.newC : null), fmtPoint: fmt },
+    { key: 'cac', label: 'CAC', value: rsUnit(k.cac), sub: 'Total spend (incl. offline) ÷ new customers', delta: pctChg(k.cac, p.cac), lowerIsBetter: true, point: r => (r.newC > 0 && r.spend > 0 ? r.spend / r.newC : null), fmtPoint: rsUnit },
     { key: 'roas', label: 'ROAS', value: `${(k.roas || 0).toFixed(2)}x`, sub: 'Gross rev (ex GST) ÷ spend', delta: pctChg(k.roas, p.roas), point: r => (r.spend > 0 ? r.gross / r.spend : null), fmtPoint: x2 },
     { key: 'acq', label: 'Acquisition rate', value: `${(a.acqRate * 100).toFixed(1)}%`, sub: 'New ÷ total customers', delta: ptsChg(a.acqRate * 100, a.pAcqRate == null ? null : a.pAcqRate * 100), deltaPts: true, point: r => (r.newC + r.repC > 0 ? r.newC / (r.newC + r.repC) * 100 : null), fmtPoint: p1 },
     { key: 'ltvcac', label: 'LTV : CAC', value: a.ltvCac > 0 ? `${a.ltvCac.toFixed(2)}x` : '—', sub: ltvCacOnMargin(a.k) != null ? `On margin ${ltvCacOnMargin(a.k).toFixed(2)}x · ${ltvCacOnMargin(a.k) >= 3 ? 'Healthy' : 'Watch'} (35% margin, P&L CM1 link later)` : 'Needs LTV data', delta: pctChg(a.ltvCac, a.pLtvCac) },
@@ -148,7 +149,7 @@ function Acquisition({ cd, rows, start, end, layout, pay }) {
         <div style={{ height: 6 }} />
         {a.dow.map((d, i) => <CompactRankRow key={d.day} name={d.day} value={dowMode === 'revenue' ? fmt(d[dowKey]) : fmtN(d[dowKey])} pct={dowTot > 0 ? `${(d[dowKey] / dowTot * 100).toFixed(1)}%` : ''} barPct={d[dowKey] / dowMax * 100} last={i === 6} />)}
       </Card>
-      <Card title="Spend vs sales · CAC" sub={`CAC efficiency: ${a.efficient} days efficient · ${a.costly} costly (avg ${fmt(a.cacAvg)} ± ${fmt(a.cacStd)})`}>
+      <Card title="Spend vs sales · CAC" sub={`CAC efficiency: ${a.efficient} days efficient · ${a.costly} costly (avg ${rsUnit(a.cacAvg)} ± ${rsUnit(a.cacStd)})`}>
         <SegmentToggle options={[{ id: 'spend', label: 'Spend' }, { id: 'sales', label: 'Sales' }, { id: 'cac', label: 'CAC' }]} value={spMode} onChange={setSpMode} label="Spend view" full />
         <div style={{ height: 8 }} />
         <StackedDailyBars variant="mobile" fmt={fmt} ariaLabel={`${spMode} per day`}
@@ -206,7 +207,7 @@ function Behaviour({ cd, layout }) {
   const metrics = [
     { key: 'rr', label: 'Repeat purchase rate', value: pb.repeatRate != null ? `${pb.repeatRate}%` : '—', sub: `${fmtN(pb.repeatCustomers || 0)} of ${fmtN(pb.totalCustomers || 0)} D2C customers (lifetime)`, deltasHidden: true },
     { key: 'opc', label: 'Orders / customer', value: pb.avgOrdersPerCustomer ? pb.avgOrdersPerCustomer.toFixed(2) : '—', def: 'Lifetime, to the end date' },
-    { key: 'gap', label: 'Days between orders', value: pb.avgDaysBetweenOrders ? `${pb.avgDaysBetweenOrders}d` : '—', def: "Average gap between a customer's orders" },
+    { key: 'gap', label: 'Days between orders', tileLabel: 'Order gap', value: pb.avgDaysBetweenOrders ? `${pb.avgDaysBetweenOrders}d` : '—', def: "Average gap between a customer's orders" },
     { key: 'multi', label: 'Multi-category', value: pb.multiCatRate != null ? `${pb.multiCatRate}%` : '—', def: 'Customers who bought 2+ categories ever' },
     { key: 'cpo', label: 'Categories / order', value: basket.avgCategoriesPerOrder ? basket.avgCategoriesPerOrder.toFixed(2) : '—', def: `${basket.avgItemsPerOrder ? basket.avgItemsPerOrder.toFixed(1) : '—'} items per order` },
   ]
@@ -244,7 +245,7 @@ function Behaviour({ cd, layout }) {
       )}
       {b.aovByOrder.length > 0 && (
         <Card title="AOV by order number" sub="AOV ex GST · customers">
-          {b.aovByOrder.map((c, i) => <CompactRankRow key={c.orderLabel} name={`${c.orderLabel} order`} value={fmt(c.aov)} pct={fmtN(c.customers)} barPct={c.aov / aoMax * 100} last={i === b.aovByOrder.length - 1} />)}
+          {b.aovByOrder.map((c, i) => <CompactRankRow key={c.orderLabel} name={`${c.orderLabel} order`} value={rsUnit(c.aov)} pct={fmtN(c.customers)} barPct={c.aov / aoMax * 100} last={i === b.aovByOrder.length - 1} />)}
         </Card>
       )}
       {basket.totalOrders > 0 && (
@@ -362,13 +363,13 @@ function Discounts({ cd, layout, pay }) {
     { key: 'spend', label: 'Total spend', value: fmt(k.totalSpend || 0), sub: `Meta ${fmt(k.metaSpend || 0)} · Google ${fmt(k.googleSpend || 0)}${k.additionalSpend > 0 ? ` · Add. ${fmt(k.additionalSpend)}` : ''}`, deltasHidden: true },
     { key: 'spend2', label: 'Total spend', value: fmt(k.totalSpend || 0) },
     { key: 'roas', label: 'Blended ROAS', value: `${(k.roas || 0).toFixed(2)}x`, def: 'Gross rev (ex GST) ÷ spend' },
-    { key: 'cac', label: 'Blended CAC', value: fmt(k.cac || 0), def: 'Total spend ÷ new customers' },
+    { key: 'cac', label: 'Blended CAC', value: rsUnit(k.cac || 0), def: 'Total spend ÷ new customers' },
     { key: 'pb', label: 'Payback', value: d.paybackMonths != null ? `${d.paybackMonths.toFixed(1)} mo` : '—', def: `CAC ÷ monthly margin per customer, at ${pay.label} (same as Acquisition)` },
     { key: 'share', label: 'Discounted orders', value: d.allOrders > 0 ? `${(d.discOrders / d.allOrders * 100).toFixed(1)}%` : '—', def: d.allOrders > 0 ? `${fmtN(d.discOrders)} of ${fmtN(d.allOrders)} orders` : 'No data' },
-    { key: 'dpo', label: 'Avg discount / order', value: d.discPerOrder != null ? fmt(d.discPerOrder) : '—', def: d.avgDiscPct != null ? `${d.avgDiscPct.toFixed(1)}% avg discount on discounted orders` : '' },
+    { key: 'dpo', label: 'Avg discount / order', tileLabel: 'Avg disc. / order', value: d.discPerOrder != null ? rsUnit(d.discPerOrder) : '—', def: d.avgDiscPct != null ? `${d.avgDiscPct.toFixed(1)}% avg discount on discounted orders` : '' },
   ]
   const bandKey = { totalOrders: 'totalOrders', aov: 'aovExc', repeat: 'repeatPct', disc: 'avgDiscPct' }[bMode]
-  const bandFmt = v => (bMode === 'totalOrders' ? fmtN(v) : bMode === 'aov' ? fmt(v) : `${v}%`)
+  const bandFmt = v => (bMode === 'totalOrders' ? fmtN(v) : bMode === 'aov' ? rsUnit(v) : `${v}%`)
   const bMax = Math.max(...d.bands.map(x => x[bandKey] || 0), 1)
   const cats = [...d.cats].sort((a, b) => (b[cMode] || 0) - (a[cMode] || 0))
   const cMax = Math.max(...cats.map(x => x[cMode] || 0), 1)
@@ -376,7 +377,7 @@ function Discounts({ cd, layout, pay }) {
     <div style={{ background: M.soft, borderRadius: M.radius.tile, padding: '10px 12px' }}>
       <div style={{ fontSize: 12, fontWeight: 600, color: M.muted, textTransform: 'uppercase' }}>{name}</div>
       <div style={{ fontSize: 16, fontWeight: 700, color: M.ink, fontVariantNumeric: 'tabular-nums' }}>{fmtN(orders)}</div>
-      <div style={{ fontSize: 12.5, color: M.ink, marginTop: 2 }}>AOV {fmt(aov)}</div>
+      <div style={{ fontSize: 12.5, color: M.ink, marginTop: 2 }}>AOV {rsUnit(aov)}</div>
       <div style={{ fontSize: 12.5, color: M.ink }}>Repeat {rep ? `${rep.repeatRate}%` : '—'}</div>
     </div>
   )

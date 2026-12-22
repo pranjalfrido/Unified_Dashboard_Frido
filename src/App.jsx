@@ -17,7 +17,9 @@ import { geoMercator, geoPath } from 'd3-geo'
 import { feature as topojsonFeature } from 'topojson-client'
 import { emptyParts, addParts, netRevenueOf, netRoas, NET_PENDING_TIP } from './adsNetRevenue.js'
 import { offlineNet, offlineNetFromParts } from './offlineNet.js'
-import { C, fmt, fmtN, fmtBig, pct, processData, detectAlerts, computeCombinedAlerts, exportCSV, getDefaultDates, getMaturityAdjustedRange, rangeTouchesImmatureWindow, COURIER_COLORS, COURIER_LOGOS, daysInRange, loadAlertsCache} from './utils.js'
+import CapView from './shell/CapView.jsx'
+import { rsTotalCol } from './shell/rupees.js'
+import { C, fmt, fmtUnit, fmtN, fmtBig, pct, processData, detectAlerts, computeCombinedAlerts, exportCSV, getDefaultDates, getMaturityAdjustedRange, rangeTouchesImmatureWindow, COURIER_COLORS, COURIER_LOGOS, daysInRange, loadAlertsCache} from './utils.js'
 import { loadAlertsPhase2, getAlertsPhase2, computePhase2Alerts } from './alerts/phase2Rules.js'
 import PushPrompt from './push/PushPrompt.jsx'
 import NotificationSettingsPage from './push/NotificationSettingsPage.jsx'
@@ -137,6 +139,7 @@ import PaceCardMobile from './sales/PaceCardMobile.jsx'
 import InfoStrip from './responsive/InfoStrip.jsx'
 import GrossFlowMobile from './sales/GrossFlowMobile.jsx'
 import MarketingMobile from './overview/MarketingMobile.jsx'
+import { rsTotal, rsUnit } from './responsive/phoneMoney.js'
 import { useSalesParity, applyParity, flowCard } from './sales/salesParityMobile.js'
 import TopStatesMobile from './overview/TopStatesMobile.jsx'
 import MobilePageHeader from './responsive/MobilePageHeader.jsx'
@@ -5913,7 +5916,7 @@ const WideCard = ({ span = 12, children, style }) => (
   </div>
 )
 
-function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, hideInventory = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory, logisticsError = null, onRetryLogistics, custError = null, onRetryCust, invError = null, onRetryInv }) {
+function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, hideInventory = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory, onOpenAds, logisticsError = null, onRetryLogistics, custError = null, onRetryCust, invError = null, onRetryInv }) {
   // Which Overview sections this person may see (api/_overviewSections.js; the server holds back the data too).
   const sec = sections || OVERVIEW_ALL_SECTIONS
   const [productSearch, setProductSearch] = useState('')
@@ -6240,15 +6243,17 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
     ? heroTrendRaw.map((r, i) => ({ ...r, prevNetRevenue: sp.daily[i]?.netRevenue ?? null, prevUnits: sp.daily[i]?.units ?? null, prevOrders: sp.daily[i]?.orders ?? null }))
     : heroTrendRaw
   const rupees = v => `₹${Math.round(v).toLocaleString('en-IN')}`
+  // Phone / tablet Overview: totals in Cr / L / K (₹12.4 L), per-unit values in whole rupees (docs/responsive/NUMBER_FORMAT_PHONE.md); desktop keeps its own formatter.
+  const fmtOv = ovMobile ? rsTotal : fmt
   // Headline changes = the desktop headline model (net, orders, AOV, ASP in %, Return % in points; a partial current day is compared like for like).
   const ovHm = ovMobile ? headlineModel({ data, prev: sp, failed: spHidden, filters, today: todayIST() }) : null
   const ovD = ovHm?.deltas
   const trendMetrics = [
-    { key: 'gross', label: METRICS.gross.label, tileLabel: 'Gross rev', def: METRICS.gross.def, value: fmt(totalRev), delta: ovD?.gross ?? revDelta, deltasHidden: spHidden,
+    { key: 'gross', label: METRICS.gross.label, tileLabel: 'Gross rev', def: METRICS.gross.def, value: fmtOv(totalRev), delta: ovD?.gross ?? revDelta, deltasHidden: spHidden,
       sub: `${fmtN(nOrders)} orders · ${fmtN(totalQty)} units`,
-      point: r => r.revenue, prevPoint: r => r.prevRevenue, fmtPoint: fmt },
-    { key: 'net', label: METRICS.net.label, tileLabel: 'Net rev', def: METRICS.net.def, value: fmt(netRevenueCalc), delta: ovD?.net, deltaLoading: spLoading, deltasHidden: spHidden,
-      point: r => r.netRevenue, prevPoint: r => r.prevNetRevenue ?? null, fmtPoint: fmt },
+      point: r => r.revenue, prevPoint: r => r.prevRevenue, fmtPoint: fmtOv },
+    { key: 'net', label: METRICS.net.label, tileLabel: 'Net rev', def: METRICS.net.def, value: fmtOv(netRevenueCalc), delta: ovD?.net, deltaLoading: spLoading, deltasHidden: spHidden,
+      point: r => r.netRevenue, prevPoint: r => r.prevNetRevenue ?? null, fmtPoint: fmtOv },
     { key: 'orders', label: METRICS.orders.label, def: METRICS.orders.def, value: fmtN(nOrders), delta: ovD?.orders ?? ordDelta, deltaLoading: spLoading && ovD?.orders == null, deltasHidden: spHidden,
       point: r => r.orders, prevPoint: r => r.prevOrders ?? null, fmtPoint: fmtN },
     { key: 'units', label: METRICS.units.label, def: METRICS.units.def, value: fmtN(totalQty), delta: ovD?.units, deltaLoading: spLoading, deltasHidden: spHidden,
@@ -6280,9 +6285,9 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
     return {
       key: ch, name: ch === 'offline_sales' ? 'Offline Sales' : ch === 'Shopify' ? 'D2C' : ch,
       logo: CHANNEL_LOGOS[ch], color: C.ch[ch] || C.acc,
-      value: fmt(v.rev), delta: prevChRev > 0 ? (v.rev - prevChRev) / prevChRev * 100 : null,
+      value: fmtOv(v.rev), delta: prevChRev > 0 ? (v.rev - prevChRev) / prevChRev * 100 : null,
       sharePct, shareText: `${sharePct.toFixed(1)}% of revenue · ${fmtN(v.orders)} orders`,
-      netRev: v.netRev != null ? fmt(v.netRev) : '—', aov: v.orders ? `₹${Math.round(aov).toLocaleString('en-IN')}` : '—',
+      netRev: v.netRev != null ? fmtOv(v.netRev) : '—', aov: v.orders ? `₹${Math.round(aov).toLocaleString('en-IN')}` : '—',
       returnPct: chReturnPctMap[ch] ?? null,
     }
   })
@@ -6323,21 +6328,21 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
           name={g => g.subCategory} sub={g => g.category} groupOf={g => g.category} searchText={g => `${g.subCategory} ${g.category}`}
           sheetSubtitle={fmtDateRange(filters?.start, filters?.end)}
           sorts={[
-            { key: 'rev', label: 'Gross rev', value: g => g.rev, format: g => fmt(g.rev) },
-            { key: 'netRev', label: 'Net rev', value: g => g.netRev, format: g => (g.netRev != null ? fmt(g.netRev) : '—') },
+            { key: 'rev', label: 'Gross rev', value: g => g.rev, format: g => fmtOv(g.rev) },
+            { key: 'netRev', label: 'Net rev', value: g => g.netRev, format: g => (g.netRev != null ? fmtOv(g.netRev) : '—') },
             { key: 'units', label: 'Units', value: g => g.units, format: g => fmtN(g.units) },
             { key: 'asp', label: 'ASP', value: asp, format: g => rupees(asp(g)) },
             { key: 'returnPct', label: 'Return %', value: g => g.returnPct, format: pctText, bar: 'bad' },
           ]}
-          secondary={(g, k) => (k === 'rev' ? `${share(g)}% · Net ${g.netRev != null ? fmt(g.netRev) : '—'}` : `Gross ${fmt(g.rev)}`)}
+          secondary={(g, k) => (k === 'rev' ? `${share(g)}% · Net ${g.netRev != null ? fmtOv(g.netRev) : '—'}` : `Gross ${fmtOv(g.rev)}`)}
           details={[
             { label: 'Category', value: g => g.category },
-            { label: 'Revenue (Inc. GST)', value: g => fmt(g.rev) },
+            { label: 'Revenue (Inc. GST)', value: g => fmtOv(g.rev) },
             { label: 'Share', value: g => `${share(g)}%` },
             { label: 'Units', value: g => fmtN(g.units) },
             { label: 'ASP', value: g => rupees(asp(g)) },
             { label: 'Return %', value: pctText },
-            { label: 'Net Revenue', value: g => (g.netRev != null ? fmt(g.netRev) : '—') },
+            { label: 'Net Revenue', value: g => (g.netRev != null ? fmtOv(g.netRev) : '—') },
           ]} />
       </div>
     )
@@ -6369,7 +6374,7 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
         </div>}
 
         {/* One title for this section: the card's own "Logistics & Ops" heading. */}
-        {sec.ads && <MarketingMobile data={data} custKpis={custKpis} custPrev={overviewCustData?.prevKpis || {}} partial={!!filters?.end && filters.end >= ovToday} />}
+        {sec.ads && <MarketingMobile data={data} custKpis={custKpis} custPrev={overviewCustData?.prevKpis || {}} partial={!!filters?.end && filters.end >= ovToday} onOpenAds={onOpenAds} />}
 
         {sec.logistics && (fwdM.failed || (logisticsError && !fwdH)) && <MCardState error={fwdM.failed ? true : logisticsError} retry={fwdM.failed ? fwdM.retry : onRetryLogistics} shape="hero" />}
         {sec.logistics && !(fwdM.failed || (logisticsError && !fwdH)) && <LogisticsOpsMobile m={logMp} prev={null} prevStatus="off" badgeText={logBadge} dataLoading={!fwdH} immature={!!fwdH && !fwdM.matured}
@@ -7864,16 +7869,19 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
   // just 1 column (Total Return%) — both keyed 'totalReturnPct' plus the extra 4 when detailed,
   // so a saved order from one variant degrades gracefully if the variant later changes for this
   // exact title (falls back to default per useReorderableColumns' validation).
+  // new desktop layout: totals in Cr / L / K with ONE unit per column (rows, SKU lines and the Total row)
+  const colU = !isMob && isDesktopNL()
+  const fG = colU ? rsTotalCol([...rows.map(r => r.gross), tot.gross]) : fmt, fNt = colU ? rsTotalCol([...rows.map(r => r.net), tot.net]) : fmt
   const MOB_HIDDEN_COLS = new Set(['prevGross'])
   const ALL_COLUMNS_RAW = [
     { id: 'gross', label: isMob ? 'Gross Rev' : 'Gross Rev / Share', sortKey: 'gross', width: 13,
-      row: r => <td style={tdStyle}>{fmt(r.gross)}{!isMob && tot.gross > 0 && <span style={{ fontSize: 10, color: C.t3, marginLeft: 4 }}>({(r.gross / tot.gross * 100).toFixed(1)}%)</span>}</td>,
-      sku: sk => <td style={{ ...tdStyle, fontSize: 11 }}>{fmt(sk.gross)}{tot.gross > 0 && <span style={{ fontSize: 9, color: C.t3, marginLeft: 4 }}>({(sk.gross / tot.gross * 100).toFixed(1)}%)</span>}</td>,
-      total: () => <td style={totalTdStyle}>{fmt(tot.gross)} <span style={{ color: C.t3, fontWeight: 400 }}>(100%)</span></td> },
+      row: r => <td style={tdStyle}>{fG(r.gross)}{!isMob && tot.gross > 0 && <span style={{ fontSize: 10, color: C.t3, marginLeft: 4 }}>({(r.gross / tot.gross * 100).toFixed(1)}%)</span>}</td>,
+      sku: sk => <td style={{ ...tdStyle, fontSize: 11 }}>{fG(sk.gross)}{tot.gross > 0 && <span style={{ fontSize: 9, color: C.t3, marginLeft: 4 }}>({(sk.gross / tot.gross * 100).toFixed(1)}%)</span>}</td>,
+      total: () => <td style={totalTdStyle}>{fG(tot.gross)} <span style={{ color: C.t3, fontWeight: 400 }}>(100%)</span></td> },
     { id: 'net', label: 'Net Rev', sortKey: 'net', width: 9,
-      row: r => <td style={tdStyle}>{fmt(r.net)}{v2 && r.net < 0 && r.gross === 0 && <span title="Returns booked in this period against sales of an earlier period" style={{ marginLeft: 4, color: '#76807b', cursor: 'help' }}>ⓘ</span>}</td>,
-      sku: sk => <td style={{ ...tdStyle, fontSize: 11 }}>{fmt(sk.net)}</td>,
-      total: () => <td style={totalTdStyle}>{fmt(tot.net)}</td> },
+      row: r => <td style={tdStyle}>{fNt(r.net)}{v2 && r.net < 0 && r.gross === 0 && <span title="Returns booked in this period against sales of an earlier period" style={{ marginLeft: 4, color: '#76807b', cursor: 'help' }}>ⓘ</span>}</td>,
+      sku: sk => <td style={{ ...tdStyle, fontSize: 11 }}>{fNt(sk.net)}</td>,
+      total: () => <td style={totalTdStyle}>{fNt(tot.net)}</td> },
     { id: 'prevGross', label: 'vs Prev', sortKey: 'prevGross', width: 9,
       row: r => <td style={tdStyle}>{vsPrevCell(r.net, r.prevNet)}</td>,
       sku: sk => <td style={{ ...tdStyle, fontSize: 11 }}>{sk.prevGross > 0 ? vsPrevCell(sk.net, sk.prevGross * netShrink) : <span style={{ color: C.t3 }}>—</span>}</td>,
@@ -7956,6 +7964,180 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
     exportCSV(csvRows, `${(title || 'category_revenue_matrix').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`)
   }
 
+  const capOn = !isMob && isDesktopNL() && rows.length > 10 // new desktop layout: first 10 rows + View all window (no inner scroll)
+  const matrixTbl = (limited, ref) => (
+        <div ref={ref} style={capOn ? (limited ? { overflowX: 'auto', paddingRight: 10 } : { paddingRight: 10 }) : { overflowX: 'auto', overflowY: 'auto', paddingRight: 10, maxHeight: 440 }}>
+          {/* border-collapse:separate (only for the plainHeader variant) — collapse mode was
+              silently failing to repaint the sticky header/footer's own border once scrolled (a
+              known browser quirk with sticky <th>/<tr> + collapsed table borders); separate mode
+              gives every cell an independent border so the sticky divider renders reliably. */}
+          <table style={{ width: '100%', borderCollapse: plainHeader ? 'separate' : 'collapse', borderSpacing: plainHeader ? 0 : undefined, tableLayout: 'fixed', minWidth: isMob ? 0 : 760 }}>
+            <colgroup>
+              {/* Category holds short labels (Pillows, Orthotics) so 16% left a wide gap
+                  before Product; the 5% it gives up goes to Product, which holds the long
+                  names and was the column actually running out of room. */}
+              <col style={{ width: v2 ? '9%' : '11%' }} /><col style={{ width: v2 ? '30%' : '25%' }} />
+              {ALL_COLUMNS.map(c => <col key={c.id} style={{ width: `${c.width}%` }} />)}
+            </colgroup>
+            {!isMob && <thead>
+              <tr style={{ background: headerBg }}>
+                <Th label="Category" sortKey="cat" style={{ ...thStyleL, position: 'sticky', top: 0, background: headerBg, zIndex: 1 }} align="left" />
+                <Th label="Product" sortKey="sc" style={{ ...thStyleL, position: 'sticky', top: 0, background: headerBg, zIndex: 1 }} align="left" />
+                {ALL_COLUMNS.map(c => (
+                  <Th key={c.id} label={c.label} sortKey={c.sortKey} style={{ ...thStyle, position: 'sticky', top: 0, background: headerBg, zIndex: 1 }}
+                     />
+                ))}
+              </tr>
+            </thead>}
+            <tbody>
+              {(limited ? rows.slice(0, 10) : rows).map((r, i) => {
+                const skuKey = `${r.cat}::${r.sc}`
+                const isOpen = expandedSku[skuKey]
+                const isFirstOfCat = i === 0 || rows[i - 1].cat !== r.cat
+                const isLastOfCat = i === rows.length - 1 || rows[i + 1].cat !== r.cat
+                const isDateExpanded = expandedDateCat[r.cat]
+                const allSkus = Object.entries(skuData?.[r.cat]?.[r.sc] || {}).map(([sku, d]) => { const prevGross = skuPrevMap?.[r.cat]?.[r.sc]?.[sku] || 0; return { sku, ...mapRow(d), prevGross } }).sort((a, b) => b.gross - a.gross)
+                const skus = q ? allSkus.filter(sk => r.cat.toLowerCase().includes(q) || r.sc.toLowerCase().includes(q) || sk.sku.toLowerCase().includes(q)) : allSkus
+                const hasSkus = allSkus.length > 0
+                if (isMob) {
+                  const mobZebra = i % 2 === 1 ? C.hov : 'transparent'
+                  return (
+                    <tr key={skuKey} style={{ cursor: 'default', background: mobZebra, transition: 'box-shadow .12s, background .12s' }}
+                      onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 0 0 1px ${C.acc}40, 0 0 12px 2px ${C.acc}26` }}
+                      onMouseLeave={e => { e.currentTarget.style.background = mobZebra; e.currentTarget.style.boxShadow = 'none' }}>
+                      <td colSpan={ALL_COLUMNS.length + 2} style={{ padding: '8px 12px', borderBottom: `1px solid ${C.border}` }}>
+                        <div style={{ fontWeight: 700, fontSize: 12, color: C.t1, marginBottom: 1 }}>{r.sc}</div>
+                        <div style={{ fontSize: 11, color: C.t3, marginBottom: 3 }}>{r.cat}</div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
+                          {ALL_COLUMNS.map(c => {
+                            const tdEl = c.row(r)
+                            const rawVal = tdEl?.props?.children
+                            return (
+                              <span key={c.id} style={{ fontSize: 11, color: C.t2 }}>
+                                <span style={{ fontWeight: 600, color: C.t3, textTransform: 'uppercase', fontSize: 9.5, letterSpacing: 0.3 }}>{c.label} </span>
+                                <span style={{ fontWeight: 700, color: C.t1, fontFamily: 'var(--num)' }}>{rawVal}</span>
+                              </span>
+                            )
+                          })}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                }
+                const zebra = i % 2 === 1 ? C.hov : 'transparent'
+                const isScDateExpanded = expandedDateSc[skuKey]
+                const renderDateRows = (dateRows, indentDate = false) => {
+                  if (!dateRows.length) return null
+                  const colCount = ALL_COLUMNS.length + 2
+                  const dateTdStyle = { fontSize: 11, padding: '5px 12px', textAlign: 'right', color: C.t2, borderBottom: `1px solid ${C.border}`, fontFamily: 'var(--num)', whiteSpace: 'nowrap' }
+                  const dateTdStyleL = { ...dateTdStyle, fontFamily: 'inherit', textAlign: 'left' }
+                  return (
+                    <tr>
+                      <td colSpan={colCount} style={{ padding: 0, borderBottom: `1px solid ${C.border}` }}>
+                        <div style={{ maxHeight: 160, overflowY: 'auto', background: indentDate ? C.bg : `${C.acl}55` }}>
+                          <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+                            <colgroup>
+                              <col style={{ width: v2 ? '9%' : '11%' }} /><col style={{ width: v2 ? '30%' : '25%' }} />
+                              {ALL_COLUMNS.map(c => <col key={c.id} style={{ width: `${c.width}%` }} />)}
+                            </colgroup>
+                            <tbody>
+                              {dateRows.map((d, di) => {
+                                const gross = d.rev
+                                const excRev = d.excRev
+                                const net = gross > 0 ? (gross - d.cancelRev - d.rtoRev - d.cirRev) * (excRev / gross) : 0
+                                const prevGross = di > 0 ? dateRows[di - 1].rev : null
+                                const asp = d.units > 0 ? gross / d.units : 0
+                                const cancelPct = gross > 0 ? d.cancelRev / gross * 100 : 0
+                                const rtoPct = gross > 0 ? d.rtoRev / gross * 100 : 0
+                                const cirPct = gross > 0 ? d.cirRev / gross * 100 : 0
+                                const exchPct = gross > 0 ? d.exchRev / gross * 100 : 0
+                                const totalReturnPct = gross > 0 ? (d.cancelRev + d.rtoRev + d.cirRev) / gross * 100 : 0
+                                return (
+                                  <tr key={d.date} style={{ background: di % 2 === 0 ? 'transparent' : `${C.border}55` }}>
+                                    <td style={{ ...dateTdStyleL, fontStyle: 'italic', color: C.t3, paddingLeft: indentDate ? 24 : 12 }}>{fmtDate(d.date)}</td>
+                                    <td style={dateTdStyleL}></td>
+                                    {ALL_COLUMNS.map(c => {
+                                      if (c.id === 'gross') return <td key={c.id} style={dateTdStyle}>{fmt(gross)}</td>
+                                      if (c.id === 'net') return <td key={c.id} style={dateTdStyle}>{fmt(net)}</td>
+                                      if (c.id === 'prevGross') {
+                                        if (!prevGross || Math.abs(prevGross) < 1) return <td key={c.id} style={dateTdStyle}><span style={{ color: C.t3 }}>—</span></td>
+                                        const p = (gross - prevGross) / prevGross * 100
+                                        const pos = p >= 0
+                                        return <td key={c.id} style={dateTdStyle}><span style={{ fontSize: 10.5, color: pos ? C.green.tx : C.red.tx }}>{pos ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%</span></td>
+                                      }
+                                      if (c.id === 'units') return <td key={c.id} style={dateTdStyle}>{fmtN(d.units)}</td>
+                                      if (c.id === 'drr') return <td key={c.id} style={dateTdStyle}>{fmtN(d.units)}</td>
+                                      if (c.id === 'asp') return <td key={c.id} style={dateTdStyle}>₹{Math.round(asp).toLocaleString('en-IN')}</td>
+                                      if (c.id === 'cancelPct') return <td key={c.id} style={dateTdStyle}>{cancelPct > 0 ? `${cancelPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
+                                      if (c.id === 'rtoPct') return <td key={c.id} style={dateTdStyle}>{rtoPct > 0 ? `${rtoPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
+                                      if (c.id === 'cirPct') return <td key={c.id} style={dateTdStyle}>{cirPct > 0 ? `${cirPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
+                                      if (c.id === 'exchPct') return <td key={c.id} style={dateTdStyle}>{exchPct > 0 ? `${exchPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
+                                      if (c.id === 'totalReturnPct') return <td key={c.id} style={dateTdStyle}>{totalReturnPct > 0 ? <span style={{ color: totalReturnPct > 20 ? C.red.tx : 'inherit' }}>{totalReturnPct.toFixed(2)}%</span> : <span style={{ color: C.t3 }}>—</span>}</td>
+                                      return <td key={c.id} style={dateTdStyle}><span style={{ color: C.t3 }}>—</span></td>
+                                    })}
+                                  </tr>
+                                )
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                }
+                return (
+                  <Fragment key={skuKey}>
+                    <tr style={{ cursor: 'default', background: zebra, transition: 'background .16s ease, box-shadow .16s ease', ...(nlOn && mobNotListed[skuKey] != null ? { opacity: 0.7 } : {}) }}
+                      onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 0 0 1px ${C.acc}40, 0 0 12px 2px ${C.acc}26` }}
+                      onMouseLeave={e => { e.currentTarget.style.background = zebra; e.currentTarget.style.boxShadow = 'none' }}>
+                      <td style={{ ...tdStyleL, color: C.t1 }} title={v2 ? r.cat : undefined}>
+                        {showDateExpand
+                          ? <span onClick={() => toggleDateSc(skuKey)} style={{ cursor: 'pointer', userSelect: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <span style={{ fontSize: 9, color: C.acm, display: 'inline-block', transform: isScDateExpanded ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform .15s' }}>▶</span>
+                              {r.cat}
+                            </span>
+                          : r.cat}
+                      </td>
+                      <td style={{ ...tdStyleL, fontWeight: 600, ...(nlOn && mobNotListed[skuKey] != null ? { color: C.t3 } : {}) }} title={v2 ? r.sc : undefined}>
+                        <span onClick={() => { if (hasSkus) { if (!isOpen) setExpandedDateSc(prev => ({ ...prev, [skuKey]: false })); toggleSku(skuKey) } }} style={{ cursor: hasSkus ? 'pointer' : 'default', userSelect: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          {hasSkus && <span style={{ fontSize: 9, color: plainHeader ? C.t3 : C.acm, display: 'inline-block', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform .15s' }}>▶</span>}
+                          {r.sc}
+                        </span>
+                        {nlOn && mobNotListed[skuKey] != null && <span style={{ display: 'block', width: 'fit-content', marginTop: 2, fontSize: 10.5, fontWeight: 600, color: '#8a5a00', background: '#fdf3dc', borderRadius: 999, padding: '1px 7px', whiteSpace: 'nowrap' }}>{MOBILITY_NOT_LISTED_LABEL} <span title={`${MOBILITY_NOT_LISTED_TIP}. Mobility gross: ${fmt(mobNotListed[skuKey])}.`} style={{ cursor: 'help' }}>ⓘ</span></span>}
+                      </td>
+                      {ALL_COLUMNS.map(c => <Fragment key={c.id}>{c.row(r)}</Fragment>)}
+                    </tr>
+                    {isScDateExpanded && (dateMapLoading
+                      ? <tr><td colSpan={ALL_COLUMNS.length + 2} style={{ padding: '10px 16px', fontSize: 11, color: C.t3, borderBottom: `1px solid ${C.border}` }}>{isDesktopNL() ? <NlSkeleton shape="table" rows={2} height={110} label="Loading date data" /> : 'Loading date data…'}</td></tr>
+                      : renderDateRows(getScDateRows(r.cat, r.sc), true))}
+                    {isOpen && skus.map(sk => (
+                      <tr key={sk.sku} style={{ background: C.bg, cursor: 'default', transition: 'box-shadow .12s, background .12s' }}
+                        onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 0 0 1px ${C.acc}40, 0 0 12px 2px ${C.acc}26` }}
+                        onMouseLeave={e => { e.currentTarget.style.background = C.bg; e.currentTarget.style.boxShadow = 'none' }}>
+                        <td style={{ ...tdStyleL, borderBottom: `1px solid ${C.border}` }}></td>
+                        <td style={{ ...tdStyleL, borderBottom: `1px solid ${C.border}`, fontFamily: 'var(--num)', fontSize: 11, color: C.t2, paddingLeft: 22 }}>└ {sk.sku}</td>
+                        {ALL_COLUMNS.map(c => <Fragment key={c.id}>{c.sku(sk)}</Fragment>)}
+                      </tr>
+                    ))}
+                  </Fragment>
+                )
+              })}
+            </tbody>
+            {!isMob && <tfoot>
+              {/* Plain border-top on each cell, not box-shadow — box-shadow on table cells is not
+                  rendered at all under border-collapse:collapse (confirmed: the header's line went
+                  missing entirely with boxShadow). A real border works correctly here since
+                  border-collapse de-dupes the shared edge between this sticky row and the last body
+                  row into one clean line, rather than doubling or hiding it. */}
+              <tr style={{ background: headerBg, position: 'sticky', bottom: 0 }}>
+                <td style={{ ...totalTdStyle, textAlign: 'left', background: headerBg }} colSpan={2}>Total</td>
+                {ALL_COLUMNS.map(c => <Fragment key={c.id}>{c.total()}</Fragment>)}
+              </tr>
+            </tfoot>}
+          </table>
+        </div>
+  )
+
   return (
     <div className={v2 ? 'cm2' : plainHeader ? 'card-hoverable' : 'kpi-card'} style={v2 ? { display: 'flex', flexDirection: 'column' } : plainHeader
       ? { background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: isMob ? '12px 4px' : '16px 18px', display: 'flex', flexDirection: 'column' }
@@ -7988,176 +8170,12 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
           {!isMob && isDesktopNL() && <ExportButton tableRef={tblRef} sheet="Category matrix" fileName={() => exportFileName('sales_category_matrix', [title || 'category revenue matrix', rangeStart && rangeEnd ? `${rangeStart}_to_${rangeEnd}` : '', q ? `search ${q}` : ''])} />}
         </div>
       </div>
-      <div ref={tblRef} style={{ overflowX: 'auto', overflowY: 'auto', paddingRight: 10, maxHeight: 440 }}>
-        {/* border-collapse:separate (only for the plainHeader variant) — collapse mode was
-            silently failing to repaint the sticky header/footer's own border once scrolled (a
-            known browser quirk with sticky <th>/<tr> + collapsed table borders); separate mode
-            gives every cell an independent border so the sticky divider renders reliably. */}
-        <table style={{ width: '100%', borderCollapse: plainHeader ? 'separate' : 'collapse', borderSpacing: plainHeader ? 0 : undefined, tableLayout: 'fixed', minWidth: isMob ? 0 : 760 }}>
-          <colgroup>
-            {/* Category holds short labels (Pillows, Orthotics) so 16% left a wide gap
-                before Product; the 5% it gives up goes to Product, which holds the long
-                names and was the column actually running out of room. */}
-            <col style={{ width: v2 ? '9%' : '11%' }} /><col style={{ width: v2 ? '30%' : '25%' }} />
-            {ALL_COLUMNS.map(c => <col key={c.id} style={{ width: `${c.width}%` }} />)}
-          </colgroup>
-          {!isMob && <thead>
-            <tr style={{ background: headerBg }}>
-              <Th label="Category" sortKey="cat" style={{ ...thStyleL, position: 'sticky', top: 0, background: headerBg, zIndex: 1 }} align="left" />
-              <Th label="Product" sortKey="sc" style={{ ...thStyleL, position: 'sticky', top: 0, background: headerBg, zIndex: 1 }} align="left" />
-              {ALL_COLUMNS.map(c => (
-                <Th key={c.id} label={c.label} sortKey={c.sortKey} style={{ ...thStyle, position: 'sticky', top: 0, background: headerBg, zIndex: 1 }}
-                   />
-              ))}
-            </tr>
-          </thead>}
-          <tbody>
-            {rows.map((r, i) => {
-              const skuKey = `${r.cat}::${r.sc}`
-              const isOpen = expandedSku[skuKey]
-              const isFirstOfCat = i === 0 || rows[i - 1].cat !== r.cat
-              const isLastOfCat = i === rows.length - 1 || rows[i + 1].cat !== r.cat
-              const isDateExpanded = expandedDateCat[r.cat]
-              const allSkus = Object.entries(skuData?.[r.cat]?.[r.sc] || {}).map(([sku, d]) => { const prevGross = skuPrevMap?.[r.cat]?.[r.sc]?.[sku] || 0; return { sku, ...mapRow(d), prevGross } }).sort((a, b) => b.gross - a.gross)
-              const skus = q ? allSkus.filter(sk => r.cat.toLowerCase().includes(q) || r.sc.toLowerCase().includes(q) || sk.sku.toLowerCase().includes(q)) : allSkus
-              const hasSkus = allSkus.length > 0
-              if (isMob) {
-                const mobZebra = i % 2 === 1 ? C.hov : 'transparent'
-                return (
-                  <tr key={skuKey} style={{ cursor: 'default', background: mobZebra, transition: 'box-shadow .12s, background .12s' }}
-                    onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 0 0 1px ${C.acc}40, 0 0 12px 2px ${C.acc}26` }}
-                    onMouseLeave={e => { e.currentTarget.style.background = mobZebra; e.currentTarget.style.boxShadow = 'none' }}>
-                    <td colSpan={ALL_COLUMNS.length + 2} style={{ padding: '8px 12px', borderBottom: `1px solid ${C.border}` }}>
-                      <div style={{ fontWeight: 700, fontSize: 12, color: C.t1, marginBottom: 1 }}>{r.sc}</div>
-                      <div style={{ fontSize: 11, color: C.t3, marginBottom: 3 }}>{r.cat}</div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
-                        {ALL_COLUMNS.map(c => {
-                          const tdEl = c.row(r)
-                          const rawVal = tdEl?.props?.children
-                          return (
-                            <span key={c.id} style={{ fontSize: 11, color: C.t2 }}>
-                              <span style={{ fontWeight: 600, color: C.t3, textTransform: 'uppercase', fontSize: 9.5, letterSpacing: 0.3 }}>{c.label} </span>
-                              <span style={{ fontWeight: 700, color: C.t1, fontFamily: 'var(--num)' }}>{rawVal}</span>
-                            </span>
-                          )
-                        })}
-                      </div>
-                    </td>
-                  </tr>
-                )
-              }
-              const zebra = i % 2 === 1 ? C.hov : 'transparent'
-              const isScDateExpanded = expandedDateSc[skuKey]
-              const renderDateRows = (dateRows, indentDate = false) => {
-                if (!dateRows.length) return null
-                const colCount = ALL_COLUMNS.length + 2
-                const dateTdStyle = { fontSize: 11, padding: '5px 12px', textAlign: 'right', color: C.t2, borderBottom: `1px solid ${C.border}`, fontFamily: 'var(--num)', whiteSpace: 'nowrap' }
-                const dateTdStyleL = { ...dateTdStyle, fontFamily: 'inherit', textAlign: 'left' }
-                return (
-                  <tr>
-                    <td colSpan={colCount} style={{ padding: 0, borderBottom: `1px solid ${C.border}` }}>
-                      <div style={{ maxHeight: 160, overflowY: 'auto', background: indentDate ? C.bg : `${C.acl}55` }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
-                          <colgroup>
-                            <col style={{ width: v2 ? '9%' : '11%' }} /><col style={{ width: v2 ? '30%' : '25%' }} />
-                            {ALL_COLUMNS.map(c => <col key={c.id} style={{ width: `${c.width}%` }} />)}
-                          </colgroup>
-                          <tbody>
-                            {dateRows.map((d, di) => {
-                              const gross = d.rev
-                              const excRev = d.excRev
-                              const net = gross > 0 ? (gross - d.cancelRev - d.rtoRev - d.cirRev) * (excRev / gross) : 0
-                              const prevGross = di > 0 ? dateRows[di - 1].rev : null
-                              const asp = d.units > 0 ? gross / d.units : 0
-                              const cancelPct = gross > 0 ? d.cancelRev / gross * 100 : 0
-                              const rtoPct = gross > 0 ? d.rtoRev / gross * 100 : 0
-                              const cirPct = gross > 0 ? d.cirRev / gross * 100 : 0
-                              const exchPct = gross > 0 ? d.exchRev / gross * 100 : 0
-                              const totalReturnPct = gross > 0 ? (d.cancelRev + d.rtoRev + d.cirRev) / gross * 100 : 0
-                              return (
-                                <tr key={d.date} style={{ background: di % 2 === 0 ? 'transparent' : `${C.border}55` }}>
-                                  <td style={{ ...dateTdStyleL, fontStyle: 'italic', color: C.t3, paddingLeft: indentDate ? 24 : 12 }}>{fmtDate(d.date)}</td>
-                                  <td style={dateTdStyleL}></td>
-                                  {ALL_COLUMNS.map(c => {
-                                    if (c.id === 'gross') return <td key={c.id} style={dateTdStyle}>{fmt(gross)}</td>
-                                    if (c.id === 'net') return <td key={c.id} style={dateTdStyle}>{fmt(net)}</td>
-                                    if (c.id === 'prevGross') {
-                                      if (!prevGross || Math.abs(prevGross) < 1) return <td key={c.id} style={dateTdStyle}><span style={{ color: C.t3 }}>—</span></td>
-                                      const p = (gross - prevGross) / prevGross * 100
-                                      const pos = p >= 0
-                                      return <td key={c.id} style={dateTdStyle}><span style={{ fontSize: 10.5, color: pos ? C.green.tx : C.red.tx }}>{pos ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%</span></td>
-                                    }
-                                    if (c.id === 'units') return <td key={c.id} style={dateTdStyle}>{fmtN(d.units)}</td>
-                                    if (c.id === 'drr') return <td key={c.id} style={dateTdStyle}>{fmtN(d.units)}</td>
-                                    if (c.id === 'asp') return <td key={c.id} style={dateTdStyle}>₹{Math.round(asp).toLocaleString('en-IN')}</td>
-                                    if (c.id === 'cancelPct') return <td key={c.id} style={dateTdStyle}>{cancelPct > 0 ? `${cancelPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
-                                    if (c.id === 'rtoPct') return <td key={c.id} style={dateTdStyle}>{rtoPct > 0 ? `${rtoPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
-                                    if (c.id === 'cirPct') return <td key={c.id} style={dateTdStyle}>{cirPct > 0 ? `${cirPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
-                                    if (c.id === 'exchPct') return <td key={c.id} style={dateTdStyle}>{exchPct > 0 ? `${exchPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
-                                    if (c.id === 'totalReturnPct') return <td key={c.id} style={dateTdStyle}>{totalReturnPct > 0 ? <span style={{ color: totalReturnPct > 20 ? C.red.tx : 'inherit' }}>{totalReturnPct.toFixed(2)}%</span> : <span style={{ color: C.t3 }}>—</span>}</td>
-                                    return <td key={c.id} style={dateTdStyle}><span style={{ color: C.t3 }}>—</span></td>
-                                  })}
-                                </tr>
-                              )
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              }
-              return (
-                <Fragment key={skuKey}>
-                  <tr style={{ cursor: 'default', background: zebra, transition: 'background .16s ease, box-shadow .16s ease', ...(nlOn && mobNotListed[skuKey] != null ? { opacity: 0.7 } : {}) }}
-                    onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 0 0 1px ${C.acc}40, 0 0 12px 2px ${C.acc}26` }}
-                    onMouseLeave={e => { e.currentTarget.style.background = zebra; e.currentTarget.style.boxShadow = 'none' }}>
-                    <td style={{ ...tdStyleL, color: C.t1 }} title={v2 ? r.cat : undefined}>
-                      {showDateExpand
-                        ? <span onClick={() => toggleDateSc(skuKey)} style={{ cursor: 'pointer', userSelect: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            <span style={{ fontSize: 9, color: C.acm, display: 'inline-block', transform: isScDateExpanded ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform .15s' }}>▶</span>
-                            {r.cat}
-                          </span>
-                        : r.cat}
-                    </td>
-                    <td style={{ ...tdStyleL, fontWeight: 600, ...(nlOn && mobNotListed[skuKey] != null ? { color: C.t3 } : {}) }} title={v2 ? r.sc : undefined}>
-                      <span onClick={() => { if (hasSkus) { if (!isOpen) setExpandedDateSc(prev => ({ ...prev, [skuKey]: false })); toggleSku(skuKey) } }} style={{ cursor: hasSkus ? 'pointer' : 'default', userSelect: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                        {hasSkus && <span style={{ fontSize: 9, color: plainHeader ? C.t3 : C.acm, display: 'inline-block', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform .15s' }}>▶</span>}
-                        {r.sc}
-                      </span>
-                      {nlOn && mobNotListed[skuKey] != null && <span style={{ display: 'block', width: 'fit-content', marginTop: 2, fontSize: 10.5, fontWeight: 600, color: '#8a5a00', background: '#fdf3dc', borderRadius: 999, padding: '1px 7px', whiteSpace: 'nowrap' }}>{MOBILITY_NOT_LISTED_LABEL} <span title={`${MOBILITY_NOT_LISTED_TIP}. Mobility gross: ${fmt(mobNotListed[skuKey])}.`} style={{ cursor: 'help' }}>ⓘ</span></span>}
-                    </td>
-                    {ALL_COLUMNS.map(c => <Fragment key={c.id}>{c.row(r)}</Fragment>)}
-                  </tr>
-                  {isScDateExpanded && (dateMapLoading
-                    ? <tr><td colSpan={ALL_COLUMNS.length + 2} style={{ padding: '10px 16px', fontSize: 11, color: C.t3, borderBottom: `1px solid ${C.border}` }}>{isDesktopNL() ? <NlSkeleton shape="table" rows={2} height={110} label="Loading date data" /> : 'Loading date data…'}</td></tr>
-                    : renderDateRows(getScDateRows(r.cat, r.sc), true))}
-                  {isOpen && skus.map(sk => (
-                    <tr key={sk.sku} style={{ background: C.bg, cursor: 'default', transition: 'box-shadow .12s, background .12s' }}
-                      onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 0 0 1px ${C.acc}40, 0 0 12px 2px ${C.acc}26` }}
-                      onMouseLeave={e => { e.currentTarget.style.background = C.bg; e.currentTarget.style.boxShadow = 'none' }}>
-                      <td style={{ ...tdStyleL, borderBottom: `1px solid ${C.border}` }}></td>
-                      <td style={{ ...tdStyleL, borderBottom: `1px solid ${C.border}`, fontFamily: 'var(--num)', fontSize: 11, color: C.t2, paddingLeft: 22 }}>└ {sk.sku}</td>
-                      {ALL_COLUMNS.map(c => <Fragment key={c.id}>{c.sku(sk)}</Fragment>)}
-                    </tr>
-                  ))}
-                </Fragment>
-              )
-            })}
-          </tbody>
-          {!isMob && <tfoot>
-            {/* Plain border-top on each cell, not box-shadow — box-shadow on table cells is not
-                rendered at all under border-collapse:collapse (confirmed: the header's line went
-                missing entirely with boxShadow). A real border works correctly here since
-                border-collapse de-dupes the shared edge between this sticky row and the last body
-                row into one clean line, rather than doubling or hiding it. */}
-            <tr style={{ background: headerBg, position: 'sticky', bottom: 0 }}>
-              <td style={{ ...totalTdStyle, textAlign: 'left', background: headerBg }} colSpan={2}>Total</td>
-              {ALL_COLUMNS.map(c => <Fragment key={c.id}>{c.total()}</Fragment>)}
-            </tr>
-          </tfoot>}
-        </table>
-      </div>
+      {capOn ? (
+        <>
+          <CapView total={rows.length} topN={10} noun="products" title={title || 'Category Revenue Matrix'} sub="Category → product → SKU · click a product to open its SKUs" width={1250} render={limited => matrixTbl(limited, null)} />
+          <div style={{ position: 'absolute', left: -99999, top: 0, width: 1300, height: 0, overflow: 'hidden', pointerEvents: 'none' }} inert>{matrixTbl(false, tblRef)}</div>
+        </>
+      ) : matrixTbl(false, tblRef)}
     </div>
   )
 }
@@ -8798,7 +8816,6 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
   const mobGstSpark = mobRevSpark.map(r => r * (totalRev > 0 ? gstCollected / totalRev : 0))
   const mobAtRiskSpark = mobRevSpark.map(r => r * (totalRev > 0 ? atRiskRev / totalRev : 0))
 
-  const fmtShort = v => v >= 1e7 ? `₹${(v/1e7).toFixed(2)}Cr` : v >= 1e5 ? `₹${(v/1e5).toFixed(2)}L` : v >= 1e3 ? `₹${(v/1e3).toFixed(2)}K` : `₹${Math.round(v)}`
   const fmtNShort = v => v >= 1e5 ? `${(v/1e5).toFixed(2)}L` : v >= 1e3 ? `${(v/1e3).toFixed(2)}K` : `${v}`
 
   const mobKpis = [
@@ -8807,8 +8824,8 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
     { label: 'Revenue at Risk', value: fmt(atRiskRev), spark: mobAtRiskSpark, accent: atRiskRev > 0 ? '#7A4000' : undefined },
     { label: 'Orders', value: fmtNShort(nOrders), chg: ordChg, spark: mobOrdersSpark },
     { label: 'Units', value: fmtNShort(aspQtyAll), spark: mobUnitsSpark },
-    { label: 'AOV', value: fmtShort(scopedAOV), spark: mobAovSpark },
-    { label: 'ASP', value: fmtShort(scopedASP), spark: mobAspSpark },
+    { label: 'AOV', value: fmtUnit(scopedAOV), spark: mobAovSpark },
+    { label: 'ASP', value: fmtUnit(scopedASP), spark: mobAspSpark },
     { label: 'Daily Avg Net Rev', value: fmt(netRevenueCalc / nDays), spark: mobRevSpark },
     { label: 'GST', value: fmt(gstCollected), spark: mobGstSpark },
     { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, spark: mobReturnSpark, accent: returnPct > 10 ? '#7A1A1A' : undefined },
@@ -12596,6 +12613,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
 
   // ── Below 1024px: the mobile layout (ADS_MASTER_PLAN.md Part B §3), same values as the laptop cards ──
   if (adsMobileLayout) {
+    const fmt = rsTotal // phone: totals in Cr / L / K; per-unit values (cost / order, CPM, CAC, AOV) in whole rupees
     const chg = (cur, prev) => (prev > 0 && cur != null ? (cur - prev) / prev * 100 : null)
     // Desktop parity (MOBILE_PARITY M22 / M23 / N7): orders and cost / order from the Sales order counts (Overall = ad channels only),
     // breakeven ROAS from P&L (channel tabs: their own pass; Overall: the hidden Overall pass), CRED on its own phone cards.
@@ -12647,9 +12665,9 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
       spend: { label: 'CRED ad spend', tileLabel: 'Spend', value: cv.spend != null ? fmt(cv.spend) : '—', deltasHidden: true, def: 'One monthly manual figure entered by the team, not read from an ad platform. Overall adds it to the total.', sub: cv.spend > 0 ? 'one monthly manual figure' : 'no spend entered this month' },
       revenue: { label: 'Revenue ex GST', tileLabel: 'Revenue', value: fmt(totalRevenue), deltasHidden: true, sub: 'CRED sales ex GST', def: `${TOTAL_SALES_ROAS_INFO}` },
       orders: { label: 'Orders', value: fmtN(Math.round(cv.orders || 0)), deltasHidden: true, def: 'Orders on CRED in the period.' },
-      cpo: { label: 'Cost per order', tileLabel: 'Cost / order', value: cv.spend > 0 && cv.orders > 0 ? fmt(cv.spend / cv.orders) : '—', deltasHidden: true, def: 'The monthly CRED figure ÷ orders.', sub: 'spend ÷ orders' },
+      cpo: { label: 'Cost per order', tileLabel: 'Cost / order', value: cv.spend > 0 && cv.orders > 0 ? rsUnit(cv.spend / cv.orders) : '—', deltasHidden: true, def: 'The monthly CRED figure ÷ orders.', sub: 'spend ÷ orders' },
       units: { label: 'Units', value: fmtN(Math.round(cv.units || 0)), deltasHidden: true, def: 'Items sold on CRED in the period.' },
-      aov: { label: 'AOV', value: cv.aov != null ? fmt(cv.aov) : '—', deltasHidden: true, def: 'Average order value, gross inc GST.' },
+      aov: { label: 'AOV', value: cv.aov != null ? rsUnit(cv.aov) : '—', deltasHidden: true, def: 'Average order value, gross inc GST.' },
     } : null
     const metrics = isCredM ? ['revenue', 'spend', 'orders', 'cpo', 'units', 'aov'].map(k => ({ key: k, ...credAll[k] })) : keys.map(k => ({ key: k, ...all[k] }))
     const chLabel = ADS_PLATFORMS.find(p => p.id === (selPlatform || 'All'))?.label || 'Overall'
@@ -12672,10 +12690,12 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
       return Object.values(m)
     })()
     // Overall: the spending-at-a-loss rule needs each product's breakeven from the hidden Overall P&L pass (same rule as the desktop v2Watch)
-    const watchM = isCredM ? null : (selPlatform || !overallBeProdM ? adsWatch : computeAdsRules({
-      rows: adsProductRows, prevByProd: adsPrevByProd, beRoasByProd: overallBeProdM, unattributed: adsUnattributed, totalSpend,
-      cpc: totalClicks > 0 ? totalSpend / totalClicks : null, prevCpc: prevClicks > 0 ? prevSpend / prevClicks : null, channel: chLabel, fmt,
-    }))
+    // Always built here (not reused from adsWatch) so its text lines use the phone rupee format (fmt = rsTotal above).
+    const watchM = isCredM ? null : computeAdsRules({
+      rows: adsProductRows, prevByProd: adsPrevByProd, beRoasByProd: selPlatform || !overallBeProdM ? adsBeRoas : overallBeProdM, unattributed: adsUnattributed, totalSpend,
+      cpc: totalClicks > 0 ? totalSpend / totalClicks : null, prevCpc: prevClicks > 0 ? prevSpend / prevClicks : null,
+      channel: selPlatform ? (ADS_PLATFORMS.find(p => p.id === selPlatform)?.label || 'Overall') : chLabel, fmt,
+    })
     const lastAdsDateM = dailyArr.length ? dailyArr[dailyArr.length - 1].date : null
     const dayMsM = 86400000, ddM = x => Date.parse(`${x}T00:00:00Z`)
     const dataMatchesRangeM = dailyArr.length > 0 && Math.abs(ddM(dailyArr[0].date) - ddM(filters.start)) <= 3 * dayMsM && Math.abs(ddM(filters.end) - ddM(lastAdsDateM)) <= 3 * dayMsM
@@ -13731,9 +13751,9 @@ function AdsCredView({ data, filters = {} }) {
     { label: 'ROAS', value: roas > 0 ? `${roas.toFixed(2)}x` : '—', sub: 'Rev (Ex GST) / Spend', roasVal: roas, spark: credRoasSpark },
     { label: 'Orders', value: fmtN(totalOrders), sub: 'Distinct orders', spark: credOrdersSpark },
     { label: 'Units', value: fmtN(totalUnits), sub: 'Items sold', spark: credUnitsSpark },
-    { label: 'ASP', value: fmt(asp), sub: 'Avg selling price', spark: credAspSpark },
-    { label: 'AOV', value: fmt(aov), sub: 'Avg order value', spark: credAovSpark },
-    { label: 'Cost Per Order', value: (additionalSpend && totalOrders > 0) ? fmt(additionalSpend / totalOrders) : '—', sub: 'Spend / Orders', spark: credCpoSpark },
+    { label: 'ASP', value: fmtUnit(asp), sub: 'Avg selling price', spark: credAspSpark },
+    { label: 'AOV', value: fmtUnit(aov), sub: 'Avg order value', spark: credAovSpark },
+    { label: 'Cost Per Order', value: (additionalSpend && totalOrders > 0) ? fmtUnit(additionalSpend / totalOrders) : '—', sub: 'Spend / Orders', spark: credCpoSpark },
   ]
 
   const thStyle = { fontSize: 12, fontWeight: 600, color: C.t1, letterSpacing: 0.2, padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap', borderBottom: `1px solid ${C.border}` }
@@ -18381,7 +18401,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
             { label: 'Gross Rev (ex GST)',   cur: kpis.grossExcGst || 0,           prev: prevKpis.grossExcGst || 0,           f: fmt },
             { label: 'Net Rev (ex GST)',     cur: kpis.netRevenue || 0,             prev: prevKpis.netRevenue || 0,            f: fmt },
             { label: 'Repeat Rev %',         cur: (kpis.repeatRevenueRate||0)*100,  prev: (prevKpis.repeatRevenueRate||0)*100, f: v => `${v.toFixed(1)}%` },
-            { label: 'LTV (12-mo revenue)',  cur: kpis.ltv12 || 0,                 prev: pLtv12,                              f: fmt, maturing: !pLtv12 },
+            { label: 'LTV (12-mo revenue)',  cur: kpis.ltv12 || 0,                 prev: pLtv12,                              f: fmtUnit, maturing: !pLtv12 },
             { label: 'LTV : CAC',            cur: kpis.ltvCac || 0,                prev: pLtvCac,                             f: v => `${v.toFixed(2)}×`, maturing: !pLtvCac, ltvCacRow: true },
           ]
 
@@ -18501,12 +18521,12 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                   return gs > 0 ? (r.repeatRevenue || 0) / gs * 100 : 0
                 })
                 const heroCards = [
-                  { label: 'GROSS SALES', value: fmt(kpis.grossSales), sub: `${fmtN(kpis.totalOrders||0)} orders · AOV ${fmt(kpis.aov)}`, badge: chgBadgeCp(kpis.grossSales, prevKpis.grossSales), accent: C.acc, valColor: C.t1, sparkVals: dailyVals, sparkColor: C.acm, fmt: v => fmt(v) },
+                  { label: 'GROSS SALES', value: fmt(kpis.grossSales), sub: `${fmtN(kpis.totalOrders||0)} orders · AOV ${fmtUnit(kpis.aov)}`, badge: chgBadgeCp(kpis.grossSales, prevKpis.grossSales), accent: C.acc, valColor: C.t1, sparkVals: dailyVals, sparkColor: C.acm, fmt: v => fmt(v) },
                   { label: 'TOTAL CUSTOMERS', value: fmtN(kpis.totalCustomers), sub: `${fmtN(kpis.newCustomers||0)} new · ${fmtN(kpis.returningCustomers||0)} returning`, badge: chgBadgeCp(kpis.totalCustomers, prevKpis.totalCustomers), accent: C.acc, valColor: C.t1, sparkVals: newCustVals, sparkColor: C.acm, fmt: v => fmtN(v) },
                   { label: 'TOTAL AD SPEND', value: fmt(kpis.totalSpend), sub: `Meta ${fmt(kpis.metaSpend)} · Google ${fmt(kpis.googleSpend)} · Add. ${fmt(kpis.additionalSpend || 0)}`, badge: chgBadgeCp(kpis.totalSpend, prevKpis.totalSpend), accent: C.acc, valColor: C.t1, sparkVals: spendVals, sparkColor: C.acm, fmt: v => fmt(v) },
                   { label: 'ROAS', value: `${(kpis.roas||0).toFixed(2)}x`, sub: 'Gross Rev (Ex GST) / Ad Spend', badge: chgBadgeCp(kpis.roas, prevKpis.roas), accent: C.acc, valColor: C.acm, sparkVals: roasVals, sparkColor: C.acm, fmt: v => `${v.toFixed(2)}x` },
-                  { label: 'CAC', value: fmt(kpis.cac), sub: 'Total Spend (incl. offline) / New Customers', badge: chgBadgeCp(kpis.cac, prevKpis.cac, true), accent: C.acc, valColor: C.t1, sparkVals: cacVals, sparkColor: C.acm, fmt: v => fmt(v) },
-                  { label: 'LTV (12-MO REVENUE)', value: fmt(kpis.ltv12 || 0), sub: 'Revenue per customer, last 12 months', badge: null, accent: C.acc, valColor: C.t1, sparkVals: dailyVals, sparkColor: C.acm, fmt: v => fmt(v) },
+                  { label: 'CAC', value: fmtUnit(kpis.cac), sub: 'Total Spend (incl. offline) / New Customers', badge: chgBadgeCp(kpis.cac, prevKpis.cac, true), accent: C.acc, valColor: C.t1, sparkVals: cacVals, sparkColor: C.acm, fmt: v => fmt(v) },
+                  { label: 'LTV (12-MO REVENUE)', value: fmtUnit(kpis.ltv12 || 0), sub: 'Revenue per customer, last 12 months', badge: null, accent: C.acc, valColor: C.t1, sparkVals: dailyVals, sparkColor: C.acm, fmt: v => fmtUnit(v) },
                   { label: 'LTV : CAC', value: (kpis.ltvCac||0).toFixed(2)+'x', sub: ltvCacOnMargin(kpis) != null ? `On revenue · on 35% margin ${ltvCacOnMargin(kpis).toFixed(2)}x (P&L CM1 link later)` : 'On revenue (12-mo revenue ÷ CAC)', badge: null, accent: C.acc, valColor: C.t1, sparkVals: roasVals, sparkColor: C.acm, fmt: v => `${v.toFixed(2)}x` },
                   { label: 'REPEAT REVENUE %', value: `${((kpis.repeatRevenueRate||0)*100).toFixed(1)}%`, sub: `${fmt(kpis.repeatRevenue||0)} of Gross Sales`, badge: chgBadgeCp(kpis.repeatRevenueRate, prevKpis.repeatRevenueRate), accent: C.acc, valColor: C.t1, sparkVals: repeatRevPctVals, sparkColor: C.acm, fmt: v => `${v.toFixed(1)}%` },
                 ]
@@ -18618,8 +18638,8 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                             <CartesianGrid stroke={C.border} />
                             <XAxis dataKey="label" tick={{ fontSize: 10, fill: C.t3 }} />
                             <YAxis yAxisId="cust" tick={{ fontSize: 10, fill: C.t3 }} tickFormatter={v => fmtN(v)} />
-                            <YAxis yAxisId="cac" orientation="right" tick={{ fontSize: 10, fill: C.t3 }} tickFormatter={v => fmt(v)} />
-                            <Tooltip contentStyle={ttStyle} itemStyle={{ color: C.t1 }} labelStyle={{ color: C.t1, fontWeight: 700 }} formatter={(v, name) => name === 'CAC' ? [fmt(v), name] : [fmtN(v), name]} />
+                            <YAxis yAxisId="cac" orientation="right" tick={{ fontSize: 10, fill: C.t3 }} tickFormatter={v => fmtUnit(v)} />
+                            <Tooltip contentStyle={ttStyle} itemStyle={{ color: C.t1 }} labelStyle={{ color: C.t1, fontWeight: 700 }} formatter={(v, name) => name === 'CAC' ? [fmtUnit(v), name] : [fmtN(v), name]} />
                             <Legend {...chartLegendProps({ fontSize: 10 })} />
                             <BarGradient id="gNewCust" />
                             <Bar yAxisId="cust" dataKey="newCustomers"    name="New Customers"    fill="url(#gNewCust)" maxBarSize={32} radius={[3,3,0,0]} />
@@ -18630,7 +18650,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                           <ComposedChart data={chartData} margin={{ top: 4, right: 6, bottom: 4, left: 10 }}>
                             <CartesianGrid stroke={C.border} />
                             <XAxis dataKey="label" tick={{ fontSize: 10, fill: C.t3 }} />
-                            <YAxis yAxisId="aov" tick={{ fontSize: 10, fill: C.t3 }} tickFormatter={v => fmt(v)} />
+                            <YAxis yAxisId="aov" tick={{ fontSize: 10, fill: C.t3 }} tickFormatter={v => fmtUnit(v)} />
                             <YAxis yAxisId="rr" orientation="right" tick={{ fontSize: 10, fill: C.t3 }} tickFormatter={v => `${v.toFixed(1)}×`} />
                             <Tooltip contentStyle={ttStyle} itemStyle={{ color: C.t1 }} labelStyle={{ color: C.t1, fontWeight: 700 }} formatter={(v, name) => name === 'RoAS' ? [`${v.toFixed(2)}×`, name] : [fmt(v), name]} />
                             <Legend {...chartLegendProps({ fontSize: 10 })} />
@@ -18782,7 +18802,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
 
           const kpiCards = [
             { label: 'New Customers', val: fmtN(kpis.newCustomers), sub: `${fmtN(kpis.returningCustomers || 0)} returning`, spark: newCustVals, cur: kpis.newCustomers, prev: prevKpis.newCustomers },
-            { label: 'CAC', val: fmt(kpis.cac), sub: 'Total Spend (incl. offline) / New Customers', spark: cacVals, cur: kpis.cac, prev: prevKpis.cac, lowerBetter: true },
+            { label: 'CAC', val: fmtUnit(kpis.cac), sub: 'Total Spend (incl. offline) / New Customers', spark: cacVals, cur: kpis.cac, prev: prevKpis.cac, lowerBetter: true },
             { label: 'RoAS', val: `${(kpis.roas||0).toFixed(2)}×`, sub: 'Gross Rev (ex GST) / Spend', spark: roasVals, cur: kpis.roas, prev: prevKpis.roas },
             { label: 'Acquisition Rate', val: `${(acqRate*100).toFixed(1)}%`, sub: 'New / Total Customers', spark: acqRateVals, cur: acqRate, prev: pAcqRate },
             {
@@ -18971,7 +18991,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                     <ComposedChart data={cacRoasData} margin={{ top: 4, right: 8, bottom: 4, left: 0 }}>
                       <CartesianGrid stroke={T.borderSoft} />
                       <XAxis dataKey="label" tick={{ fontSize: 9, fill: T.t3 }} />
-                      <YAxis yAxisId="cac" orientation="left" tick={{ fontSize: 9, fill: T.t3 }} tickFormatter={v => fmt(v)} />
+                      <YAxis yAxisId="cac" orientation="left" tick={{ fontSize: 9, fill: T.t3 }} tickFormatter={v => fmtUnit(v)} />
                       <YAxis yAxisId="roas" orientation="right" tick={{ fontSize: 9, fill: T.t3 }} tickFormatter={v => `${v.toFixed(1)}×`} />
                       <Tooltip contentStyle={ttS} itemStyle={ttItemStyle} labelStyle={{ color: '#1a1a1a' }} />
                       <Legend {...chartLegendProps({ fontSize: 10 })} />
@@ -19068,9 +19088,9 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                       <CartesianGrid stroke={T.borderSoft} />
                       <XAxis dataKey="date" tick={{ fontSize: 9, fill: T.t3 }} />
                       <YAxis yAxisId="spend" orientation="left" tick={{ fontSize: 9, fill: T.t3 }} tickFormatter={v => fmtBig(v)} />
-                      <YAxis yAxisId="cac" orientation="right" tick={{ fontSize: 9, fill: T.t3 }} tickFormatter={v => fmt(v)} />
+                      <YAxis yAxisId="cac" orientation="right" tick={{ fontSize: 9, fill: T.t3 }} tickFormatter={v => fmtUnit(v)} />
                       <Tooltip contentStyle={ttS} itemStyle={ttItemStyle} labelStyle={{ color: '#1a1a1a' }}
-                        formatter={(v, n) => n === 'CAC' ? [fmt(v), n] : [fmt(v), n]} />
+                        formatter={(v, n) => n === 'CAC' ? [fmtUnit(v), n] : [fmtUnit(v), n]} />
                       <Legend {...chartLegendProps({ fontSize: 10 })} />
                       <Bar yAxisId="spend" dataKey="spend" fill={C.acc} maxBarSize={14} name="Ad Spend" radius={[3,3,0,0]} />
                       <Line yAxisId="cac" dataKey="cac" stroke={C.acd} strokeWidth={2.5} dot={false} name="CAC" />
@@ -19103,7 +19123,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                           <XAxis dataKey="date" tick={{ fontSize: 9, fill: T.t3 }} />
                           <YAxis tick={{ fontSize: 9, fill: T.t3 }} tickFormatter={v => fmt(v)} />
                           <Tooltip contentStyle={ttS} itemStyle={ttItemStyle} labelStyle={{ color: '#1a1a1a' }}
-                            formatter={(v, n) => n === 'CAC' ? [fmt(v), n] : [fmt(v), n]} />
+                            formatter={(v, n) => n === 'CAC' ? [fmtUnit(v), n] : [fmtUnit(v), n]} />
                           <Legend {...chartLegendProps({ fontSize: 10 })} />
                           <Line dataKey="avg" stroke={T.amberLine} strokeWidth={1.5} dot={false} strokeDasharray="6 3" name="Avg CAC" legendType="plainline" />
                           <Line dataKey="cac" stroke={C.acd} strokeWidth={2.5} dot={false} name="CAC" connectNulls />
@@ -19807,7 +19827,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                           <ComposedChart data={custData.aovByOrderNumber} margin={{ top: 4, right: 16, bottom: 4, left: 0 }}>
                             <CartesianGrid stroke={CP.lineSoft} />
                             <XAxis dataKey="orderLabel" tick={{ fontSize: 8.5, fill: CP.ink3 }} interval={0} tickFormatter={v => `${v} time`} />
-                            <YAxis yAxisId="aov" tick={{ fontSize: 9, fill: CP.ink3 }} tickFormatter={v => fmt(v)} />
+                            <YAxis yAxisId="aov" tick={{ fontSize: 9, fill: CP.ink3 }} tickFormatter={v => fmtUnit(v)} />
                             <YAxis yAxisId="cust" orientation="right" tick={{ fontSize: 9, fill: CP.ink3 }} tickFormatter={v => fmtBig(v)} />
                             <Tooltip contentStyle={ttStyle} itemStyle={{ color: CP.ink }} labelStyle={{ color: CP.ink, fontWeight: 700 }} labelFormatter={v => `${v} time`} formatter={(v, name) => name === 'Customers' ? [fmtN(v), name] : [fmt(v), name]} />
                             <Legend {...chartLegendProps({ fontSize: 9 })} />
@@ -20538,10 +20558,10 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                   return [
                     { label: 'Total Spend', value: fmt(kpis.totalSpend || 0), sub: `Meta ${fmt(kpis.metaSpend || 0)} · Google ${fmt(kpis.googleSpend || 0)}${kpis.additionalSpend > 0 ? ` · Add. ${fmt(kpis.additionalSpend)}` : ''}` },
                     { label: 'Blended RoAS', value: `${blendedRoAS.toFixed(2)}×`, sub: 'Gross Rev (ex GST) / Spend' },
-                    { label: 'Blended CAC', value: fmt(blendedCAC), sub: 'Total Spend / New Customers' },
+                    { label: 'Blended CAC', value: fmtUnit(blendedCAC), sub: 'Total Spend / New Customers' },
                     { label: 'Payback Period', value: paybackMonths != null ? `${paybackMonths.toFixed(1)} mo` : '—', sub: `CAC ÷ monthly margin per customer, at ${payMarginLabel}` },
                     { label: 'Discounted Order Share', value: totalAllOrders > 0 ? `${(totalFirstOrders / totalAllOrders * 100).toFixed(1)}%` : '—', sub: totalAllOrders > 0 ? `${fmtN(totalFirstOrders)} of ${fmtN(totalAllOrders)} orders` : 'No data' },
-                    { label: 'Avg Discount / Order', value: discValuePerOrder != null ? fmt(discValuePerOrder) : '—', sub: avgDiscPctOverall != null ? `${avgDiscPctOverall.toFixed(1)}% avg discount on discounted orders` : 'Avg ₹ discount on discounted orders' },
+                    { label: 'Avg Discount / Order', value: discValuePerOrder != null ? fmtUnit(discValuePerOrder) : '—', sub: avgDiscPctOverall != null ? `${avgDiscPctOverall.toFixed(1)}% avg discount on discounted orders` : 'Avg ₹ discount on discounted orders' },
                   ]
                 })().map((k, i) => (
                   <div key={i} style={{ background: SD.card, borderRadius: 12, padding: '12px 14px', border: `1px solid ${SD.border}` }}>
@@ -20620,9 +20640,9 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                           <CartesianGrid stroke={SD.borderSoft} />
                           <XAxis dataKey="bucket" tick={{ fontSize: 9.5, fill: SD.t3 }} />
                           <YAxis yAxisId="orders" tick={{ fontSize: 10, fill: SD.t3 }} tickFormatter={v => fmtBig(v)} />
-                          <YAxis yAxisId="aov" orientation="right" tick={{ fontSize: 10, fill: SD.t3 }} tickFormatter={v => fmt(v)} />
+                          <YAxis yAxisId="aov" orientation="right" tick={{ fontSize: 10, fill: SD.t3 }} tickFormatter={v => fmtUnit(v)} />
                           <YAxis yAxisId="pct" orientation="right" hide />
-                          <Tooltip contentStyle={{ background: '#fff', border: `1px solid ${SD.border}`, borderRadius: 7, fontSize: 11, color: SD.t1 }} formatter={(v, name) => [name === 'AOV (ex GST)' ? fmt(v) : (name === 'Avg Disc %' || name === 'Revenue %' || name === 'Repeat Customer %') ? `${v}%` : fmtN(v), name]} labelStyle={{ color: SD.t1, fontWeight: 700 }} itemStyle={{ color: SD.t1 }} />
+                          <Tooltip contentStyle={{ background: '#fff', border: `1px solid ${SD.border}`, borderRadius: 7, fontSize: 11, color: SD.t1 }} formatter={(v, name) => [name === 'AOV (ex GST)' ? fmtUnit(v) : (name === 'Avg Disc %' || name === 'Revenue %' || name === 'Repeat Customer %') ? `${v}%` : fmtN(v), name]} labelStyle={{ color: SD.t1, fontWeight: 700 }} itemStyle={{ color: SD.t1 }} />
                           <Legend {...chartLegendProps({ fontSize: 11 })} />
                           <Bar yAxisId="orders" dataKey="totalOrders" fill={SD.amberDeep} name="Total Orders" radius={[3,3,0,0]} />
                           {ddLine === 'aov' && <Line yAxisId="aov" type="monotone" dataKey="aovExc" stroke={C.acd} strokeWidth={2} dot={{ r: 3, fill: C.acd }} name="AOV (ex GST)" />}
@@ -20728,7 +20748,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                           itemStyle={{ color: SD.t1 }}
                           formatter={(v, name) => {
                             if (name === 'Total Orders') return [fmtN(v), name]
-                            if (name === 'AOV') return [fmt(v), name]
+                            if (name === 'AOV') return [fmtUnit(v), name]
                             return [`${v}%`, name]
                           }}
                         />
@@ -22571,7 +22591,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
               {newShell
                 ? <OverviewDesktopV2 sections={ovSections} data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} customerData={overviewCustData} customerError={tileError(overviewCustData, overviewCustError)} onRetryCustomer={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} canSeeAds={ovSections.ads} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
                     legacy={<OverviewPage sections={ovSections} hideSalesTrend hideChannels hideProductsStates hideCustomers hideLogistics hideInventory data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
-                : <OverviewPage sections={ovSections} data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} logisticsError={tileError(logisticsData, logisticsError)} onRetryLogistics={retryLogistics} custError={tileError(overviewCustData, overviewCustError)} onRetryCust={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} />}
+                : <OverviewPage sections={ovSections} data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} onOpenAds={hasAdsAccess(allowedTabs) ? () => goTo('ads') : undefined} logisticsError={tileError(logisticsData, logisticsError)} onRetryLogistics={retryLogistics} custError={tileError(overviewCustData, overviewCustError)} onRetryCust={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} />}
             </div>
           )}
           {page === 'sales' && data && hasSalesAccess(allowedTabs) && <SalesPage desktopV2={newShell} prevLoaders={prevLoaders} data={data} filters={filters} setFilters={setFilters} activeTab={activeTab} setActiveTab={setActiveTab} fetchData={fetchData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} shopifyView={shopifyView} setShopifyView={setShopifyView} d2cSubChannelFromUrl={d2cSubChannelFromUrl} onD2cSubChange={goToSalesSub} allowedTabs={allowedTabs} subCatFirstOrderMap={subCatFirstOrderMap} setPage={setPage} onMenu={setSalesMenu} />}

@@ -1,5 +1,6 @@
 import { C } from '../utils.js'
 import DeltaBadge from './DeltaBadge.jsx'
+import { BAR_ONE } from '../shell/seriesPalette.js'
 
 // One line per item for simple breakdowns (channels, categories, regions, tiers, states):
 // name · value · % on one line, a thin Frido-green bar under it. Tappable when onClick is given.
@@ -19,7 +20,7 @@ export default function CompactRankRow({ name, value, pct, barPct, onClick, last
       {delta !== undefined && <span style={{ minWidth: 52, textAlign: 'right' }}><DeltaBadge delta={delta} size={12} /></span>}
       {sub && <span style={{ gridColumn: '1 / -1', fontSize: 12, color: subColor || M.muted, lineHeight: 1.35, fontVariantNumeric: 'tabular-nums' }}>{sub}</span>}
       <span aria-hidden="true" style={{ gridColumn: '1 / -1', height: 3, background: M.line, borderRadius: 2, overflow: 'hidden', marginTop: 1 }}>
-        <i style={{ display: 'block', height: '100%', width: `${Math.max(1, Math.min(100, barPct || 0))}%`, background: M.green, borderRadius: 2 }} />
+        <i className="rk-bar" style={{ display: 'block', height: '100%', width: `${Math.max(1, Math.min(100, barPct || 0))}%`, background: BAR_ONE, borderRadius: 2 }} />
       </span>
     </Tag>
   )

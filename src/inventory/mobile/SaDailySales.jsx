@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { C } from '../../utils.js'
-import { fmtInt, fmtCurrency } from '../theme.jsx'
+import { fmtInt } from '../theme.jsx'
+import { rsTotalDash as fmtCurrency } from '../../responsive/phoneMoney.js'
 import DrillDownList from '../../responsive/DrillDownList.jsx'
 import Sparkline from '../../responsive/Sparkline.jsx'
 import BottomSheet from '../../responsive/BottomSheet.jsx'

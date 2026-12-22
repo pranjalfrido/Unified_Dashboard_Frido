@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { fmt, fmtN } from '../../utils.js'
+import { fmt, fmtUnit, fmtN } from '../../utils.js'
 import { computeCustomerRules } from '../customerRules.js'
 import { ltvCacOnMargin, paybackMonthsOf, paybackMargin } from '../customerDerive.js'
 import { Card, Delta, Seg, GranSeg, Spark, Tile, Group, SplitBox, Stands, Legend, XChart, WatchTile, Info, G, Rich, Chips } from './intelKit.jsx'
@@ -83,14 +83,14 @@ export function Overview({ ctx, go }) {
     { id: 'cust', label: 'Customers', info: 'Distinct Shopify D2C customers with an order in the period. New = first-ever order inside the range; returning = first order before it.', value: fmtN(k.totalCustomers), delta: <Delta cur={k.totalCustomers} prev={p.totalCustomers} />, sub: `${fmtN(k.newCustomers)} new` },
     { id: 'spend', label: 'Ad spend', info: 'Meta + Google (ads table) + offline spend, prorated by days of each month in the range.', value: fmt(k.totalSpend), delta: <Delta cur={k.totalSpend} prev={p.totalSpend} low />, sub: k.totalSpend > 0 ? `${(k.metaSpend / k.totalSpend * 100).toFixed(1)}% Meta · Google ${fmt(k.googleSpend || 0)}` : '' },
     { id: 'eff', label: 'ROAS', info: 'Gross revenue (ex GST) ÷ total ad spend.', value: `${(k.roas || 0).toFixed(2)}x`, delta: <Delta cur={k.roas} prev={p.roas} />, sub: 'gross ex GST ÷ spend', roas: true },
-    { id: 'eff', label: 'CAC', info: 'Total spend (incl. offline) ÷ new customers. Lower is better.', value: fmt(k.cac), delta: <Delta cur={k.cac} prev={p.cac} low />, sub: 'spend ÷ new customers' },
+    { id: 'eff', label: 'CAC', info: 'Total spend (incl. offline) ÷ new customers. Lower is better.', value: fmtUnit(k.cac), delta: <Delta cur={k.cac} prev={p.cac} low />, sub: 'spend ÷ new customers' },
   ]
   return (
     <>
       <Hero
         label="Gross sales" info="Order revenue incl. GST, Shopify D2C; exchange orders are left out." selected={mode === 'sales'} onSelect={() => setMode('sales')}
         value={fmt(k.grossSales)} delta={<Delta cur={k.grossSales} prev={p.grossSales} />}
-        ctx={`${fmtN(k.totalOrders || 0)} orders · AOV ${fmt(k.aov)} · ${cl} vs ${pl}`}
+        ctx={`${fmtN(k.totalOrders || 0)} orders · AOV ${fmtUnit(k.aov)} · ${cl} vs ${pl}`}
         spark={daily.map(r => r.gross)} sparkCap={`gross sales per day · ${dRange}`}
         split={<SplitBox title={`Customers · ${cl}`} total={fmtN(k.totalCustomers)} rows={[{ label: 'New', value: k.newCustomers, color: G.g }, { label: 'Returning', value: k.returningCustomers, color: G.g4 }]} />}
         groups={<>
@@ -98,7 +98,7 @@ export function Overview({ ctx, go }) {
           <Group title="Value" n={4}>
             <Tile label="Net revenue" info="Mature orders: revenue minus RTO, cancelled and returned; the last 14 days use a rolling return-rate estimate. Ex GST." value={fmt(k.netRevenue)} delta={<Delta cur={k.netRevenue} prev={p.netRevenue} />} sub="after RTO and returns" />
             <Tile label="Repeat revenue" info="Revenue of customers whose first order was before the period, as a % of gross sales." value={`${((k.repeatRevenueRate || 0) * 100).toFixed(1)}%`} delta={<Delta cur={(k.repeatRevenueRate || 0) * 100} prev={(p.repeatRevenueRate || 0) * 100} pts />} sub={`${fmt(k.repeatRevenue || 0)} of gross sales`} />
-            <Tile label="LTV (12-month revenue)" info="Revenue per customer over the last 12 months to the end date. Revenue, not margin." value={fmt(k.ltv12 || 0)} sub="per customer, 12 months" />
+            <Tile label="LTV (12-month revenue)" info="Revenue per customer over the last 12 months to the end date. Revenue, not margin." value={fmtUnit(k.ltv12 || 0)} sub="per customer, 12 months" />
             <Tile label="LTV : CAC" info="LTV (12-month revenue) ÷ CAC. The 3x bar is read on margin as well." value={`${(k.ltvCac || 0).toFixed(2)}x`} delta={<span className="xu-delta nu">target 3x</span>} sub={lm != null ? `${lm.toFixed(2)}x on margin` : ''} />
           </Group>
         </>}>
@@ -122,7 +122,7 @@ export function Overview({ ctx, go }) {
           { label: 'Gross revenue (ex GST)', prev: p.grossExcGst || 0, cur: k.grossExcGst || 0, f: fmt },
           { label: 'Net revenue (ex GST)', prev: p.netRevenue || 0, cur: k.netRevenue || 0, f: fmt },
           { label: 'Repeat revenue %', prev: (p.repeatRevenueRate || 0) * 100, cur: (k.repeatRevenueRate || 0) * 100, f: v => `${v.toFixed(1)}%`, pts: true },
-          { label: 'LTV (12-month revenue)', cur: k.ltv12 || 0, f: fmt, prevText: 'not kept', chip: <span className="xu-mu">—</span> },
+          { label: 'LTV (12-month revenue)', cur: k.ltv12 || 0, f: fmtUnit, prevText: 'not kept', chip: <span className="xu-mu">—</span> },
           { label: 'LTV : CAC', cur: k.ltvCac || 0, f: v => `${v.toFixed(2)}x`, prevText: 'not kept', chip: <span className="xu-mu">target 3x</span> },
         ]} />
       </div>
@@ -197,7 +197,7 @@ export function Acquisition({ ctx }) {
         ctx={`${fmtN(k.returningCustomers)} returning · ${cl} vs ${pl}`} spark={sparkNew} sparkCap={`new customers per day · ${complete.length ? rangeLabel(complete[0].key, complete.at(-1).key) : ''}`}
         split={<SplitBox title={`Buyers · ${cl}`} total={fmtN(k.totalCustomers)} rows={[{ label: 'New', value: k.newCustomers, color: G.g }, { label: 'Returning', value: k.returningCustomers, color: G.g4 }]} />}
         groups={<Group title="Efficiency" n={5}>
-          <Tile label="CAC" info="Total spend (incl. offline) ÷ new customers. Lower is better." value={fmt(k.cac)} delta={<Delta cur={k.cac} prev={p.cac} low />} sub="spend ÷ new customers" sel={mode === 'eff'} onClick={() => setMode('eff')} />
+          <Tile label="CAC" info="Total spend (incl. offline) ÷ new customers. Lower is better." value={fmtUnit(k.cac)} delta={<Delta cur={k.cac} prev={p.cac} low />} sub="spend ÷ new customers" sel={mode === 'eff'} onClick={() => setMode('eff')} />
           <Tile label="ROAS" info="Gross revenue (ex GST) ÷ total ad spend." value={`${(k.roas || 0).toFixed(2)}x`} delta={<Delta cur={k.roas} prev={p.roas} />} sub="gross ex GST ÷ spend" sel={mode === 'eff'} onClick={() => setMode('eff')} />
           <Tile label="Acquisition rate" info="New customers ÷ all buyers in the period." value={`${(acq * 100).toFixed(1)}%`} delta={<Delta cur={acq * 100} prev={pAcq * 100} pts />} sub="new ÷ total buyers" />
           <Tile label="LTV : CAC" info="LTV (12-month revenue) ÷ CAC; the 3x bar is read on margin." value={ltvCac > 0 ? `${ltvCac.toFixed(2)}x` : '—'} sub={lm != null ? `${lm.toFixed(2)}x on margin` : 'needs LTV data'} />
@@ -231,7 +231,7 @@ export function Acquisition({ ctx }) {
           <XChart data={spendSeries} bars={[{ key: 'spend', name: 'Ad spend', color: G.g, max: 24 }]} lines={[{ key: 'cac', name: 'CAC', color: G.l2, axis: 'r' }]} leftFmt={axisInr} rightFmt={axisInr} tipFmt={(v, n) => [fmt(v), n]} />
         </Card>
         <Card title="CAC efficiency" sub={`${eff} ${unit} efficient · ${costly} ${unit} costly`}>
-          <div className="xu-call">Average CAC <b>{fmt(avgCac)}</b>; efficient below {fmt(Math.max(0, avgCac - std))}, costly above {fmt(avgCac + std)}.</div>
+          <div className="xu-call">Average CAC <b>{fmtUnit(avgCac)}</b>; efficient below {fmtUnit(Math.max(0, avgCac - std))}, costly above {fmtUnit(avgCac + std)}.</div>
           <Legend items={[{ name: 'CAC', color: G.g, type: 'line' }, { name: 'Average', color: G.g3, type: 'dash' }]} />
           <XChart data={cacBand.map(r => ({ ...r, avg: Math.round(avgCac) }))} lines={[{ key: 'cac', name: 'CAC', color: G.g }, { key: 'avg', name: 'Average CAC', color: G.g3, dash: true }]} leftFmt={axisInr} dots={false} tipFmt={(v, n) => [fmt(v), n]} />
         </Card>

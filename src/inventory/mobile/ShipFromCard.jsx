@@ -5,7 +5,8 @@ import MixBar from '../../responsive/MixBar.jsx'
 import CompactRankRow from '../../responsive/CompactRankRow.jsx'
 import InfoPopover from '../../responsive/InfoPopover.jsx'
 import { SERIES } from '../../shell/seriesPalette.js'
-import { fmtInt, fmtRupee } from '../desktop/shared/ivFormat.js'
+import { fmtInt } from '../desktop/shared/ivFormat.js'
+import { rsTotal as fmtRupee } from '../../responsive/phoneMoney.js'
 import { healthIndex, buildFlow, flowSummary, flowLists } from '../desktop/sales/salesModel.js'
 
 // Where orders ship from (M34): the desktop card's numbers (customer region vs the warehouse that shipped, checked against the Health

@@ -1,5 +1,6 @@
 import { C } from '../utils.js'
 import DeltaBadge from '../responsive/DeltaBadge.jsx'
+import { BAR_ONE } from '../shell/seriesPalette.js'
 import { metricStatus } from '../config/metricTargets.js'
 
 // Channel Scorecard on mobile (< 1024px). Every card has the same fixed rows, so each row lines up
@@ -49,7 +50,7 @@ export default function ChannelScorecardMobile({ channels, cols, dense = false }
               </div>
               {/* 3 share bar */}
               <div aria-hidden="true" style={{ height: 6, borderRadius: 3, background: M.g4, overflow: 'hidden', alignSelf: 'center' }}>
-                <div style={{ height: '100%', width: `${Math.min(100, c.sharePct)}%`, background: M.green, borderRadius: 3 }} />
+                <div style={{ height: '100%', width: `${Math.min(100, c.sharePct)}%`, background: BAR_ONE, borderRadius: 3 }} />
               </div>
               {/* 4 share + orders, fixed 2-line height */}
               <div style={{ fontSize: 12, lineHeight: '17px', color: M.muted, overflow: 'hidden' }}>{c.shareText}</div>

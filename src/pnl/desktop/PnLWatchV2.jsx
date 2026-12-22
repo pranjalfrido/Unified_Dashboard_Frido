@@ -3,7 +3,7 @@ import { C } from '../../utils.js'
 import { SV2_CSS } from '../../sales/desktop/ui.jsx'
 import Info, { INFO_CSS } from '../../overview/desktop/InfoTip.jsx'
 import { fmt } from '../../overview/desktop/money.js'
-import { rsWhole } from '../../shell/rupees.js'
+import { rsTotalCol } from '../../shell/rupees.js'
 import ViewAllModal from '../../shell/ViewAllModal.jsx'
 import { useViewAll } from '../../shell/useViewAll.js'
 import { PNL_MATERIALITY } from '../../config/metricTargets.js'
@@ -193,6 +193,7 @@ export function MatrixFixesV2({ m }) {
   const bar = mg.bars.cm1
   const rows = (m.fvRows || []).filter(r => mg.derived[`${r.cat}::${r.sc}`]?.material)
   const items = cm1Rule.items
+  const fxFmt = rsTotalCol(items.map(x => x.impact)) // totals in Cr / L / K, one unit for the whole column
   const simTitle = m.simulateLabel || 'Simulate'
   return (
     <section className="sv2 pv2">
@@ -215,7 +216,7 @@ export function MatrixFixesV2({ m }) {
                     <div className="fx-sub" title={`CM1 ${pc(x.row.cm1Pct)} · S&D ${pc(x.row.sndPct)} · COGS ${pc(x.row.cogsPct)}`}>CM1 {pc(x.row.cm1Pct)} · S&amp;D {pc(x.row.sndPct)} · COGS {pc(x.row.cogsPct)}</div>
                   </div>
                   <span className="fx-tag" style={{ margin: 0 }}>{dragTag(x.row)}</span>
-                  <span className="fx-amt" title={`₹ CM1 below the ${bar}% bar`}>{rsWhole(x.impact)}</span>
+                  <span className="fx-amt" title={`₹ CM1 below the ${bar}% bar`}>{fxFmt(x.impact)}</span>
                   {m.onSimulate ? <button type="button" className="fx-sim" title={`${simTitle}: ${x.row.sc}`} onClick={() => m.onSimulate(x.key)}>Simulate</button> : <span />}
                 </div>
               ))}
@@ -234,7 +235,7 @@ export function MatrixFixesV2({ m }) {
             { key: 'snd', label: 'S&D %', num: true, value: x => x.row.sndPct, render: x => pc(x.row.sndPct), text: x => pc(x.row.sndPct) },
             { key: 'cogs', label: 'COGS %', num: true, value: x => x.row.cogsPct, render: x => pc(x.row.cogsPct), text: x => pc(x.row.cogsPct) },
             { key: 'drag', label: 'Biggest drag', value: x => dragTag(x.row), render: x => dragTag(x.row) },
-            { key: 'gap', label: `₹ below the ${bar}% bar`, num: true, value: x => x.impact, render: x => rsWhole(x.impact), text: x => rsWhole(x.impact) },
+            { key: 'gap', label: `₹ below the ${bar}% bar`, num: true, value: x => x.impact, render: x => fxFmt(x.impact), text: x => fxFmt(x.impact) },
           ]} />}
           <p className="foot">Orange tag = the cost line dragging CM1 down most.{m.onSimulate ? ` Simulate opens ${simTitle === 'Simulate' ? 'the simulator' : `the ${simTitle}`} on that product.` : ''}</p>
         </div>

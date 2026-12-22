@@ -4,7 +4,7 @@ import { Card, ShowAllButton, KV } from '../../responsive/CardKit.jsx'
 import FullScreenList from '../../responsive/FullScreenList.jsx'
 import BottomSheet from '../../responsive/BottomSheet.jsx'
 import { CardState } from '../../shell/Skeleton.jsx'
-import { fmtCompact } from '../../responsive/format.js'
+import { rsTotal } from '../../responsive/phoneMoney.js'
 import { fmtDays, exportCsv } from '../theme.jsx'
 import Seg from '../Seg.jsx'
 import { COST_EXPORT_COLS } from '../costExport.js'
@@ -86,11 +86,11 @@ const rowLine3 = (cogs, u, avg) => `${perUnit(cogs)}${units(u)} u · ${units(avg
 
 function ProductRow({ p, onClick }) {
   const line2 = `${p.category || '—'} · ${plural(p.variants.length, 'variant')}${p.missingN ? ` · ${p.missingN} No COGS` : ''}`
-  return <Row main={p.name} line2={line2} line3={rowLine3(p.cogs, p.units, p.avgSale)} value={p.value > 0 ? fmtCompact(p.value) : '—'} chip={doiPill(p.doi, p.status)} onClick={onClick} />
+  return <Row main={p.name} line2={line2} line3={rowLine3(p.cogs, p.units, p.avgSale)} value={p.value > 0 ? rsTotal(p.value) : '—'} chip={doiPill(p.doi, p.status)} onClick={onClick} />
 }
 // sku rows: main = SKU code, second line = product (sub-category) name
 function SkuRow({ r, onClick }) {
-  return <Row main={r.sku} tag={<Tag r={r} />} line2={r.subCategory || '—'} line3={rowLine3(r.cogs, r.totalInvt, r.avgSale)} value={r.totalCost != null ? fmtCompact(r.totalCost) : '—'} chip={doiPill(r.doi, r.stockStatus)} onClick={onClick} />
+  return <Row main={r.sku} tag={<Tag r={r} />} line2={r.subCategory || '—'} line3={rowLine3(r.cogs, r.totalInvt, r.avgSale)} value={r.totalCost != null ? rsTotal(r.totalCost) : '—'} chip={doiPill(r.doi, r.stockStatus)} onClick={onClick} />
 }
 
 function Tile({ label, hint, value, sub, onClick, warn = false }) {
@@ -180,7 +180,7 @@ export default function InventoryCostMobile({ cogs, err, skus, allRows, slowSkus
     return (
       <div style={green}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, fontSize: M.type.listValue, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-          <span>Total · {plural(l.length, product ? 'product' : 'SKU')}</span><span>{fmtCompact(t.value)}</span>
+          <span>Total · {plural(l.length, product ? 'product' : 'SKU')}</span><span>{rsTotal(t.value)}</span>
         </div>
         <div style={{ fontSize: 12, opacity: 0.9, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{units(t.units)} u · {units(t.avgSale)}/day avg sale · {t.missing.toLocaleString('en-IN')} no COGS</div>
       </div>
@@ -204,7 +204,7 @@ export default function InventoryCostMobile({ cogs, err, skus, allRows, slowSkus
     { label: 'COGS / unit', value: r.cogs != null ? rupees(r.cogs) : '—' },
     { label: 'Total inventory', value: `${units(r.totalInvt)} units` },
     { label: 'Avg sale (B2C)', value: `${units(r.avgSale)}/day` },
-    { label: 'Total value', value: r.totalCost != null ? rupees(r.totalCost) : '—' },
+    { label: 'Total value', value: r.totalCost != null ? rsTotal(r.totalCost) : '—' },
     { label: 'DOI', value: r.doi == null ? 'No demand' : `${fmtDays(r.doi)}d` },
     { label: 'Status', value: <Pill status={r.stockStatus} big>{statusText(r.stockStatus)}</Pill> },
     { label: 'COGS status', value: MAP_TEXT[r.cogsMap] || r.cogsMap, color: r.cogsMap === 'Missing' ? AMBER : undefined },
@@ -231,7 +231,7 @@ export default function InventoryCostMobile({ cogs, err, skus, allRows, slowSkus
       ) : <div style={{ fontSize: 12, color: M.muted, margin: '-4px 0 8px' }}>{rate.text}</div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,.85fr) minmax(0,1.25fr)', gap: 8, margin: '14px 0 8px' }}>
-        <Tile label="Inv. value" value={fmtCompact(totals.value)} sub="at cost" />
+        <Tile label="Inv. value" value={rsTotal(totals.value)} sub="at cost" />
         <Tile label="Units" value={compactUnits(totals.units)} sub="in stock" />
         <Tile warn label="No COGS" hint={<span aria-hidden="true" style={{ marginLeft: 3 }}>ⓘ</span>} value={totals.missing.toLocaleString('en-IN')} sub={`SKUs · ${compactUnits(totals.missingUnits)} u`} onClick={() => setNoCogsOpen(true)} />
       </div>
@@ -263,7 +263,7 @@ export default function InventoryCostMobile({ cogs, err, skus, allRows, slowSkus
           <div style={{ background: M.soft, borderRadius: M.radius.tile, padding: '9px 11px', minWidth: 0 }}>
             <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', color: M.muted }}>Valued at sub-cat avg</div>
             <div style={{ fontSize: 15, fontWeight: 700, marginTop: 3 }}>{plural(totals.avgMapped, 'SKU')}</div>
-            <div style={{ fontSize: 12, color: M.muted }}>included in {fmtCompact(totals.avgValue)}</div>
+            <div style={{ fontSize: 12, color: M.muted }}>included in {rsTotal(totals.avgValue)}</div>
           </div>
           <div style={{ background: AMBER_BG, borderRadius: M.radius.tile, padding: '9px 11px', minWidth: 0 }}>
             <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', color: AMBER }}>Not valued</div>
@@ -308,7 +308,7 @@ export default function InventoryCostMobile({ cogs, err, skus, allRows, slowSkus
         {p && (
           <>
             <KV items={[
-              { label: 'Inventory value', value: rupees(p.value) },
+              { label: 'Inventory value', value: rsTotal(p.value) },
               { label: 'Units', value: units(p.units) },
               { label: 'Avg sale (B2C)', value: `${units(p.avgSale)}/day` },
               { label: 'DOI · status', value: <span>{p.doi == null ? 'No demand' : `${fmtDays(p.doi)}d`} <Pill status={p.status} big>{statusText(p.status)}</Pill></span> },

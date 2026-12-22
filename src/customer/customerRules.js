@@ -1,4 +1,4 @@
-import { fmt, fmtN } from '../utils.js'
+import { fmt, fmtN, fmtUnit } from '../utils.js'
 import { CUSTOMER_RULES, SUPPORT_RULES } from '../config/metricTargets.js'
 import { avg, div, dur, pendencyRows, periodLabel } from './supportModel.js'
 
@@ -66,7 +66,7 @@ export function computeCustomerRules(custData, end, opts = {}) {
   rules.push({
     id: 'cac', name: 'Acquisition getting expensive', target: 'trends', red: true, count: cacHit ? 1 : 0,
     valueText: cacChg == null ? '—' : `${arrow(cacChg)}${Math.abs(cacChg).toFixed(1)}%`,
-    line: cacChg == null ? 'No previous period to compare' : `CAC ${fmt(k.cac)} vs ${fmt(p.cac)} · ROAS ${(k.roas || 0).toFixed(2)}x vs ${(p.roas || 0).toFixed(2)}x`,
+    line: cacChg == null ? 'No previous period to compare' : `CAC ${fmtUnit(k.cac)} vs ${fmtUnit(p.cac)} · ROAS ${(k.roas || 0).toFixed(2)}x vs ${(p.roas || 0).toFixed(2)}x`,
     info: `CAC up at least ${R.cacUpPct}% vs the previous period while ROAS fell.`,
   })
 
@@ -74,7 +74,7 @@ export function computeCustomerRules(custData, end, opts = {}) {
   rules.push({
     id: 'ltvcac', name: `LTV:CAC below ${R.ltvCacMin}x`, target: 'overview', red: false, count: lc > 0 && lc < R.ltvCacMin ? 1 : 0,
     valueText: lc > 0 ? `${lc.toFixed(2)}x` : '—',
-    line: `LTV ${fmt(k.ltv12 || 0)} (12-mo revenue) ÷ CAC ${fmt(k.cac || 0)}`,
+    line: `LTV ${fmtUnit(k.ltv12 || 0)} (12-mo revenue) ÷ CAC ${fmtUnit(k.cac || 0)}`,
     info: 'LTV here is revenue per customer over the last 12 months (not margin), so 3x on revenue is a soft bar.',
   })
 

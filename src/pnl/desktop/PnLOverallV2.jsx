@@ -3,7 +3,7 @@
 // channels that have the figure and the table says so.
 import { useMemo, useState } from 'react'
 import { fmt, fmtN } from '../../overview/desktop/money.js'
-import { rsWhole } from '../../shell/rupees.js'
+import { rsTotal, rsTotalCol } from '../../shell/rupees.js'
 import ViewAllModal from '../../shell/ViewAllModal.jsx'
 import { useViewAll } from '../../shell/useViewAll.js'
 import { fmtDateRangeHuman } from '../../responsive/format.js'
@@ -65,7 +65,10 @@ export default function PnLOverallV2({ model }) {
   const without = entries.filter(e => e.kpi?.gm == null && e.kpi?.cm1 == null)
   const TOP = 10
   const sortedIn = useMemo(() => [...inTable].sort((a, b) => (b.gross || 0) - (a.gross || 0)), [inTable])
-  const gcell = e => <>{rsWhole(e.gross)}{e.prevGross > 0 && (() => { const c = pctChange(e.gross, e.prevGross); return c == null ? null : <span className={`chg ${c >= 0 ? 'up' : 'dn'}`} style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: c >= 0 ? '#1f8a4c' : '#c0392b' }}>{c >= 0 ? '▲' : '▼'} {Math.abs(c).toFixed(1)}%</span> })()}</>
+  // Totals in Cr / L / K, one unit per column (rows and the Total row together)
+  const fG = rsTotalCol([...entries.map(e => e.gross), tot.gross, gross]), fN = rsTotalCol([...entries.map(e => e.net), tot.net, net])
+  const fS = rsTotalCol([...entries.map(e => (e.allocated ? null : e.kpi?.spend)), tot.spend.value]), fC = rsTotalCol([...entries.map(e => e.kpi?.cm2), tot.cm2.value])
+  const gcell = e => <>{fG(e.gross)}{e.prevGross > 0 && (() => { const c = pctChange(e.gross, e.prevGross); return c == null ? null : <span className={`chg ${c >= 0 ? 'up' : 'dn'}`} style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: c >= 0 ? '#1f8a4c' : '#c0392b' }}>{c >= 0 ? '▲' : '▼'} {Math.abs(c).toFixed(1)}%</span> })()}</>
   const withCost = entries.filter(e => e.kpi?.cm1 != null) // charts below need CM1
   const chartRows = useMemo(() => {
     const rows = chartRowsOf({ daily, prevDaily: prevReady ? prevDaily : null, net })
@@ -113,30 +116,30 @@ export default function PnLOverallV2({ model }) {
                   <tr key={e.id}>
                     <td className="nm"><button type="button" onClick={() => onPickTab(e.id)} style={{ all: 'unset', cursor: 'pointer', color: '#1f5a3d', fontWeight: 700 }}>{e.label}</button></td>
                     <td>{gcell(e)}</td>
-                    <td>{rsWhole(e.net)}{e.salesNet != null && Math.abs(e.net - e.salesNet) > NET_TOL && <sup title={`Differs from Sales by ${fmt(Math.abs(e.net - e.salesNet))}: ${NET_REASON[e.id] || NET_REASON_DEFAULT}`} style={{ color: '#b7791f', marginLeft: 3, cursor: 'help' }}>†</sup>}</td>
+                    <td>{fN(e.net)}{e.salesNet != null && Math.abs(e.net - e.salesNet) > NET_TOL && <sup title={`Differs from Sales by ${fmt(Math.abs(e.net - e.salesNet))}: ${NET_REASON[e.id] || NET_REASON_DEFAULT}`} style={{ color: '#b7791f', marginLeft: 3, cursor: 'help' }}>†</sup>}</td>
                     <Cell v={M(f1(k.gmPct))} why={e.why?.gm} />
                     <Cell v={M(f1(k.cm1Pct))} why={e.why?.cm1} neg={k.cm1 < 0} />
-                    <Cell v={e.allocated ? null : (k.spend != null ? rsWhole(k.spend) : null)} why={e.allocated ? 'EBO’s marketing is a flat 1.5% allocation, not ad spend' : e.why?.spend} />
+                    <Cell v={e.allocated ? null : (k.spend != null ? fS(k.spend) : null)} why={e.allocated ? 'EBO’s marketing is a flat 1.5% allocation, not ad spend' : e.why?.spend} />
                     <Cell v={e.allocated || k.roas == null ? null : M(`${k.roas.toFixed(2)}x`)} why={e.why?.spend} />
-                    <Cell v={k.cm2 != null ? M(rsWhole(k.cm2)) : null} why={e.why?.cm2} neg={k.cm2 < 0} />
+                    <Cell v={k.cm2 != null ? M(fC(k.cm2)) : null} why={e.why?.cm2} neg={k.cm2 < 0} />
                     <Cell v={M(f1(k.cm2Pct))} why={e.why?.cm2} neg={k.cm2 < 0} />
                   </tr>
                 )
               })}
               <tr className="tot">
                 <td>Total</td>
-                <td>{rsWhole(gross)}</td><td>{rsWhole(net)}</td>
+                <td>{fG(gross)}</td><td>{fN(net)}</td>
                 <td>{M(f1(tot.gm.pct) || '—')}</td><td>{M(f1(tot.cm1.pct) || '—')}</td>
-                <td>{tot.spend.value != null ? rsWhole(tot.spend.value) : '—'}</td>
+                <td>{tot.spend.value != null ? fS(tot.spend.value) : '—'}</td>
                 <td>{loadingCogs ? '…' : room.mode === 'ads' ? `${room.roas.toFixed(2)}x` : '—'}</td>
-                <td>{M(tot.cm2.value != null ? rsWhole(tot.cm2.value) : '—')}</td><td>{M(f1(tot.cm2.pct) || '—')}</td>
+                <td>{M(tot.cm2.value != null ? fC(tot.cm2.value) : '—')}</td><td>{M(f1(tot.cm2.pct) || '—')}</td>
               </tr>
-              {Math.abs(tot.gross - gross) > 0.5 && <tr className="sep"><td colSpan={9} title="Channels' own gross adds to a slightly different figure than the Sales total">Not in the page total: {rsWhole(tot.gross - gross)} gross, {rsWhole(tot.net - net)} net (channel rows add to {rsWhole(tot.gross)} / {rsWhole(tot.net)})</td></tr>}
+              {Math.abs(tot.gross - gross) > 0.5 && <tr className="sep"><td colSpan={9} title="Channels' own gross adds to a slightly different figure than the Sales total">Not in the page total: {rsTotal(tot.gross - gross)} gross, {rsTotal(tot.net - net)} net (channel rows add to {fG(tot.gross)} / {fN(tot.net)})</td></tr>}
               {without.length > 0 && <tr className="sep"><td colSpan={9}>Not in the margin totals (no cost data yet)</td></tr>}
               {without.map(e => (
                 <tr key={e.id}>
                   <td className="nm"><button type="button" onClick={() => onPickTab(e.id)} style={{ all: 'unset', cursor: 'pointer', color: '#1f5a3d', fontWeight: 700 }}>{e.label}</button></td>
-                  <td>{rsWhole(e.gross)}</td><td>{rsWhole(e.net)}</td>
+                  <td>{fG(e.gross)}</td><td>{fN(e.net)}</td>
                   <td className="na" colSpan={6} style={{ textAlign: 'left' }}>{e.why?.gm || 'No cost data for this channel yet'}</td>
                 </tr>
               ))}
@@ -149,15 +152,15 @@ export default function PnLOverallV2({ model }) {
             <button type="button" onClick={chAll.show} style={{ border: 'none', background: 'none', color: '#1f5a3d', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'var(--font)', padding: '2px 0' }}>View all {sortedIn.length} →</button>
           </div>
         )}
-        {chAll.open && <ViewAllModal title="Channels" sub="Sorted by gross revenue · whole rupees" noun="channels" rows={sortedIn} rowKey={e => e.id} fileName="pnl_channels" onClose={chAll.close} columns={[
+        {chAll.open && <ViewAllModal title="Channels" sub="Sorted by gross revenue" noun="channels" rows={sortedIn} rowKey={e => e.id} fileName="pnl_channels" onClose={chAll.close} columns={[
           { key: 'ch', label: 'Channel', value: e => e.label, render: e => e.label },
-          { key: 'gross', label: 'Gross', num: true, value: e => e.gross, render: e => gcell(e), text: e => rsWhole(e.gross) },
-          { key: 'net', label: 'Net', num: true, value: e => e.net, render: e => rsWhole(e.net), text: e => rsWhole(e.net) },
+          { key: 'gross', label: 'Gross', num: true, value: e => e.gross, render: e => gcell(e), text: e => fG(e.gross) },
+          { key: 'net', label: 'Net', num: true, value: e => e.net, render: e => fN(e.net), text: e => fN(e.net) },
           { key: 'gm', label: 'GM %', num: true, value: e => e.kpi.gmPct, render: e => M(f1(e.kpi.gmPct) || '—'), text: e => f1(e.kpi.gmPct) || '' },
           { key: 'cm1', label: 'CM1 %', num: true, value: e => e.kpi.cm1Pct, render: e => M(f1(e.kpi.cm1Pct) || '—'), text: e => f1(e.kpi.cm1Pct) || '' },
-          { key: 'sp', label: 'Ad spend', num: true, value: e => (e.allocated ? null : e.kpi.spend), render: e => (e.allocated || e.kpi.spend == null ? '—' : rsWhole(e.kpi.spend)), text: e => (e.allocated || e.kpi.spend == null ? '' : rsWhole(e.kpi.spend)) },
+          { key: 'sp', label: 'Ad spend', num: true, value: e => (e.allocated ? null : e.kpi.spend), render: e => (e.allocated || e.kpi.spend == null ? '—' : fS(e.kpi.spend)), text: e => (e.allocated || e.kpi.spend == null ? '' : fS(e.kpi.spend)) },
           { key: 'roas', label: 'ROAS', num: true, value: e => (e.allocated ? null : e.kpi.roas), render: e => (e.allocated || e.kpi.roas == null ? '—' : M(`${e.kpi.roas.toFixed(2)}x`)), text: e => (e.allocated || e.kpi.roas == null ? '' : `${e.kpi.roas.toFixed(2)}x`) },
-          { key: 'cm2', label: 'CM2', num: true, value: e => e.kpi.cm2, render: e => (e.kpi.cm2 == null ? '—' : M(rsWhole(e.kpi.cm2))), text: e => (e.kpi.cm2 == null ? '' : rsWhole(e.kpi.cm2)) },
+          { key: 'cm2', label: 'CM2', num: true, value: e => e.kpi.cm2, render: e => (e.kpi.cm2 == null ? '—' : M(fC(e.kpi.cm2))), text: e => (e.kpi.cm2 == null ? '' : fC(e.kpi.cm2)) },
           { key: 'cm2p', label: 'CM2 %', num: true, value: e => e.kpi.cm2Pct, render: e => M(f1(e.kpi.cm2Pct) || '—'), text: e => f1(e.kpi.cm2Pct) || '' },
         ]} />}
         {inTable.concat(without).filter(e => e.salesNet != null && Math.abs(e.net - e.salesNet) > NET_TOL).map(e => (
