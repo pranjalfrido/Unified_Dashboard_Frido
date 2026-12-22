@@ -11,7 +11,9 @@ import { addLegacyIntlToChMap } from './_intlSplit.js'
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { gateAdsPayload } from './_overviewGate.js'
+import { gateAdsPayload, callerAccess } from './_overviewGate.js'
+import { mayReadAdsData } from './_overviewSections.js'
+import { createRangeCache, rangeKey, isLiveRange } from './_liveRangeCache.js'
 
 // Sub-category "first order date" lookup — precomputed static file (public/subcat-first-order.json),
 // read here server-side once and cached in a module-level variable.
@@ -153,7 +155,35 @@ function mapAdsCampaign(x) {
   return { platform: x.platform, adType: x.ad_type, campaign: x.campaign_name, spend: parseFloat(x.spend)||0, revenue: parseFloat(x.revenue)||0, impressions: parseFloat(x.impressions)||0, clicks: parseFloat(x.clicks)||0, orders: parseFloat(x.orders)||0, ctr: parseFloat(x.ctr)||0, cpc: parseFloat(x.cpc)||0, roas: parseFloat(x.roas)||0, prevSpend: parseFloat(x.prev_spend)||0, nPlatform: parseInt(x.n_platform)||0, products: x.link_products ? String(x.link_products).split('||') : [], categories: x.link_categories ? String(x.link_categories).split('||') : [] }
 }
 
+// Live-range answers (end date today or later): 10-minute per-instance cache keyed by phase + range + every filter + the caller's ad
+// visibility, single flight, admin-only bypass. See api/_liveRangeCache.js and docs/responsive/LIVE_RANGE_CACHE.md. No SQL change.
+const liveCache = createRangeCache()
+export const _liveCache = liveCache
+const captureRes = () => {
+  const r = { code: 200, body: undefined, headers: {}, setHeader(k, v) { r.headers[k] = v }, status(c) { r.code = c; return r }, json(b) { r.body = b; return r }, end() { return r } }
+  return r
+}
 export default async function handler(req, res) {
+  const b = req.body
+  if (req.method !== 'POST' || !b || typeof b !== 'object' || b.adsMonthly || b.adsCampaigns || !b.start || !b.end || !isLiveRange(b.end)) return handlerCore(req, res)
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  const who = await callerAccess(req)
+  const scope = who.everything || mayReadAdsData(who) ? 'ads' : 'noads'
+  const hdr = n => String(req.headers?.[n] || '')
+  const wantsBypass = b.nocache === true || b.nocache === 1 || hdr('x-nocache') === '1' || req.query?.nocache === '1'
+  const bypass = wantsBypass && who.admin === true
+  const out = await liveCache.get(rangeKey('bq', b, scope), async () => {
+    const cap = captureRes()
+    await handlerCore(Object.assign(Object.create(req), { __access: who }), cap)
+    return { status: cap.code, body: cap.body }
+  }, { bypass })
+  res.setHeader('X-Cache-Live', out.source.toUpperCase())
+  return res.status(out.status).json(out.body)
+}
+
+async function handlerCore(req, res) {
   const timer = requestTimer('bq')
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
@@ -222,7 +252,8 @@ export default async function handler(req, res) {
   if (!start || !end) return res.status(400).json({ error: 'Missing start or end date' })
 
   const cacheKey = getCacheKey(req.body)
-  const cached = getFromCache(cacheKey)
+  const liveRange = isLiveRange(end)   // live ranges are cached by the 10-minute layer in handler() instead
+  const cached = liveRange ? null : getFromCache(cacheKey)
   if (cached) {
     timer.markCacheHit(cacheKey)
     res.setHeader('X-Cache', 'HIT')
@@ -5015,13 +5046,13 @@ export default async function handler(req, res) {
     // the full response.
     if (phaseDef) {
       const phasePayload = pickPhaseFields(payload, phaseDef)
-      setInCache(cacheKey, phasePayload)
+      if (!liveRange) setInCache(cacheKey, phasePayload)
       res.setHeader('X-Cache', 'MISS')
       timer.finish(res)
       return res.json(phasePayload)
     }
 
-    setInCache(cacheKey, payload)
+    if (!liveRange) setInCache(cacheKey, payload)
     res.setHeader('X-Cache', 'MISS')
     timer.finish(res)
     res.json(payload)
@@ -5038,8 +5069,8 @@ export default async function handler(req, res) {
       for (const sc of ['MyFrido', 'Mobility']) {
         const prewarmBody = { ...req.body, subChannel: sc }
         const prewarmKey = getCacheKey(prewarmBody)
-        if (getFromCache(prewarmKey)) continue
-        handler({ method: 'POST', body: prewarmBody }, {
+        if (!liveRange && getFromCache(prewarmKey)) continue
+        handler({ method: 'POST', body: prewarmBody, headers: req.headers, query: req.query }, {
           setHeader() {}, status() { return this }, json() {}, end() {},
         }).catch(e => console.error('[api/bq] prewarm failed', sc, e.message))
       }

@@ -14,6 +14,7 @@ const header = (req, name) => String(req.headers?.[name] || req.headers?.[name.t
 const same = (a, b) => !!a && !!b && a.length === b.length && a === b
 
 export async function callerAccess(req, admin) {
+  if (req.__access) return req.__access   // already read for this request (api/bq.js live-range cache)
   const auth = header(req, 'authorization')
   const token = auth.replace(/^Bearer\s+/i, '').trim()
   const cron = process.env.CRON_SECRET || ''
