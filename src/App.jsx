@@ -595,9 +595,8 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   const [dataKey, setDataKey] = useState(null)
   const [rawKey, setRawKey] = useState(null)
   const logReqKey = requestKey(filters.start, filters.end, lFilters.shipmentType || 'all', lFilters.paymentMode, lFilters.pickupState, lFilters.dropState, lFilters.dropCity, lFilters.weightSlabs, lFilters.category, lFilters.subCategory)
-  const logSession = useRef(null)
   const cpKeyRef = useRef(null)
-  if (!logSession.current) logSession.current = createSessionCache(24)
+  const [logSession] = useState(() => createSessionCache(24))
   const data = gate(dataRaw, dataKey, logReqKey)
   const prevData = data ? prevDataRaw : null
   const [loading, setLoading] = useState(false)
@@ -615,7 +614,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     setRawCodData(null); setRawPrepaidData(null) // the cached COD / Prepaid answers belong to the previous range / direction / filters
     lastDirRef.current = dirNow
     const myKey = logReqKey
-    const setRaw = (cur, prev) => { setRawData(cur); setRawPrevData(prev); setRawKey(myKey); logSession.current.set(myKey, { cur, prev }) }
+    const setRaw = (cur, prev) => { setRawData(cur); setRawPrevData(prev); setRawKey(myKey); logSession.set(myKey, { cur, prev }) }
     setLoading(true); setError(null)
     try {
       // Try static file first — served from Vercel CDN in ~14ms
@@ -709,11 +708,13 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   }, [logReqKey, filters.start, filters.end, lFilters.shipmentType, JSON.stringify(lFilters.paymentMode), JSON.stringify(lFilters.pickupState), JSON.stringify(lFilters.dropState), JSON.stringify(lFilters.dropCity), JSON.stringify(lFilters.weightSlabs), JSON.stringify(lFilters.category), JSON.stringify(lFilters.subCategory)])
 
   // A range / filter set already fetched in this session shows at once (before paint); the request below still refreshes it quietly.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useLayoutEffect(() => {
     if (rawKey === logReqKey) return
-    const hit = logSession.current.get(logReqKey)
+    const hit = logSession.get(logReqKey)
     if (hit) { setRawData(hit.cur); setRawPrevData(hit.prev); setRawKey(logReqKey) }
   }, [logReqKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  /* eslint-enable react-hooks/set-state-in-effect */
   useEffect(() => { fetchLogistics() }, [fetchLogistics])
 
   // reset breakdown payment toggle when sidebar payment filter is applied
@@ -18141,6 +18142,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
   // Stale-number rule (src/staleGate.js): custRange is the range custData answers; it is shown only while that is the range asked for now.
   const custCacheRef = useRef({ tick: 0, m: createSessionCache(12) })
   const custFresh = !!custRange && custRange.start === filters?.start && custRange.end === filters?.end
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useLayoutEffect(() => {
     if (custCacheRef.current.tick !== refreshTick) custCacheRef.current = { tick: refreshTick, m: createSessionCache(12) }
     const hit = custCacheRef.current.m.get(`${filters?.start}|${filters?.end}`)
@@ -21535,7 +21537,16 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // Overview tiles that load their own range (stale-number rule, src/staleGate.js): each answer carries the range it was fetched for.
   const [logBox, setLogBox] = useState({ d: null, k: null })
   const logNowRange = getMaturityAdjustedRange({ start: filters.start, end: filters.end })
-  const logisticsData = gate(logBox.d, logBox.k, `${logNowRange.start}|${logNowRange.end}`)
+  const logKeyNow = `${logNowRange.start}|${logNowRange.end}`
+  const logisticsData = gate(logBox.d, logBox.k, logKeyNow)
+  const [tileCache] = useState(() => ({ log: createSessionCache(12), cust: createSessionCache(12) }))   // range -> tile answers fetched in this session: a range picked again shows them at once
+  const putLogBox = (d, k) => { tileCache.log.set(k, d); setLogBox({ d, k }) }
+  const putCustBox = (d, k) => { tileCache.cust.set(k, d); setCustBox({ d, k }) }
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useLayoutEffect(() => {
+    const l = tileCache.log.get(logKeyNow); if (l) setLogBox(b => (b.k === logKeyNow ? b : { d: l, k: logKeyNow }))
+    const c = tileCache.cust.get(`${filters.start}|${filters.end}`); if (c) setCustBox(b => (b.k === `${filters.start}|${filters.end}` ? b : { d: c, k: `${filters.start}|${filters.end}` }))
+  }, [logKeyNow, filters.start, filters.end]) // eslint-disable-line react-hooks/exhaustive-deps
   const [logisticsRangeLabel, setLogisticsRangeLabel] = useState('')
   // Overview-tab-only static fetches — same minimal fire-and-forget pattern as logisticsData
   // above (no staleness check, no live-API fallback): these are cheap CDN-served precomputed
@@ -21921,6 +21932,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const refetchMain = (force = true) => { askedScopeRef.current = mainScopeOf(filters); return fetchData(filters.start, filters.end, buildBqExtra(filters, subCatFirstOrderMap), false, force) }
   // A range / filter set already answered in this session is on screen before the next paint (no skeleton, no debounce).
   const mainScopeNow = mainScopeOf(filters)
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useLayoutEffect(() => {
     if (rawScopeRef.current === mainScopeNow || !filters.start || !filters.end) return
     const extra = buildBqExtra(filters, subCatFirstOrderMap)
@@ -21996,9 +22008,9 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
               const dateMatches = json.dateRange && json.dateRange.start === logRange.start && json.dateRange.end === logRange.end
               return ageMs <= 7 * 60 * 60 * 1000 && dateMatches && !json._placeholder && !!json.current
             }
-            const json = await loadDataFile('/logistics-data.json', { accept: usable, onFresh: j => { if (usable(j)) setLogBox({ d: j.current, k: `${logRange.start}|${logRange.end}` }) } })
+            const json = await loadDataFile('/logistics-data.json', { accept: usable, onFresh: j => { if (usable(j)) putLogBox(j.current, `${logRange.start}|${logRange.end}`) } })
             if (usable(json)) {
-              setLogBox({ d: json.current, k: `${logRange.start}|${logRange.end}` })
+              putLogBox(json.current, `${logRange.start}|${logRange.end}`)
               return true
             }
           } catch {}
@@ -22008,7 +22020,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           setLogisticsError(null)
           return authFetch(`${API}/api/logistics`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start: logRange.start, end: logRange.end }) })
             .then(r => { if (!r.ok) throw new Error(`logistics ${r.status}`); return r.json() })
-            .then(j => { if (j) setLogBox({ d: j, k: `${logRange.start}|${logRange.end}` }) })
+            .then(j => { if (j) putLogBox(j, `${logRange.start}|${logRange.end}`) })
             .catch(e => { setLogisticsError(e instanceof Error ? e : new Error(String(e || 'Request failed'))) })
         }
         tileRetryRef.current.log = runLog
@@ -22020,7 +22032,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       if (page === 'overview') {
         // Errors are passed through (tileFetch.js): the desktop Customers card shows "Couldn't load this card" + Try again.
         const secs = ovSectionsRef.current
-        const runCust = () => runTileFetch(customerTileFetcher({ loadView, authFetch, API, start, end }), { setData: d => setCustBox({ d, k: `${start}|${end}` }), setError: setOverviewCustError })
+        const runCust = () => runTileFetch(customerTileFetcher({ loadView, authFetch, API, start, end }), { setData: d => putCustBox(d, `${start}|${end}`), setError: setOverviewCustError })
         tileRetryRef.current.cust = runCust
         if (secs.customers) runCust()
         // The 45 MB allocation file and the inventory snapshot only feed secondary tiles: read them once the main

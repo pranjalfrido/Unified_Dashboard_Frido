@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, createContext, useContext } from 'react'
+import { useState, useEffect, useLayoutEffect, useCallback, createContext, useContext } from 'react'
 import { requestKey, gate, createSessionCache } from './staleGate.js'
 import { C } from './utils.js'
 import { useIsMobile } from './responsive/useBreakpoint.js'
@@ -300,9 +300,9 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
   const rangeKey = requestKey(dateRange?.start, dateRange?.end)
   const data = gate(dataBox.d, dataBox.k, rangeKey)
   const loading = loadingRaw || (dataBox.k !== rangeKey && !error)
-  const sess = useRef(null)
-  if (!sess.current) sess.current = createSessionCache(12)
-  useLayoutEffect(() => { const hit = sess.current.get(rangeKey); if (hit) setDataBox(b => (b.k === rangeKey ? b : { d: hit, k: rangeKey })) }, [rangeKey])
+  const [sess] = useState(() => createSessionCache(12))
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useLayoutEffect(() => { const hit = sess.get(rangeKey); if (hit) setDataBox(b => (b.k === rangeKey ? b : { d: hit, k: rangeKey })) }, [rangeKey, sess])
   const [activeTab, setActiveTab] = useState('Voice')
   const isMobile = useIsMobile()
 
@@ -325,7 +325,7 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
         if (!r.ok || !j) throw new Error(j?.error || `API returned ${r.status}`)
         return j
       })
-      .then(j => { sess.current.set(myKey, j); setDataBox({ d: j, k: myKey }) })
+      .then(j => { sess.set(myKey, j); setDataBox({ d: j, k: myKey }) })
       .catch(e => { if (e.name !== 'AbortError') setError(e.message) })
       .finally(() => setLoadingState(false))
     return () => ctl.abort()

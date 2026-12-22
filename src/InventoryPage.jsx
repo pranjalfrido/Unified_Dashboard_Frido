@@ -401,6 +401,7 @@ function useStaticInv(enabled = true, windowDays = 7, keepStale = false) {
 
   const windowDaysRef = useRef(null)
   // a window picked earlier in this session shows before paint (the request below still refreshes it quietly)
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useLayoutEffect(() => {
     const w = windowDays || 7
     const hit = winCache.current[w]

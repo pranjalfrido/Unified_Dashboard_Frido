@@ -732,9 +732,9 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
   const mainKey = requestKey(grain, dateRange?.start, dateRange?.end)
   const data = gate(dataBox.d, dataBox.k, mainKey)
   const loading = loadingRaw || (dataBox.k !== mainKey && !error)
-  const sessRef = useRef(null)
-  if (!sessRef.current) sessRef.current = createSessionCache(16)
-  useLayoutEffect(() => { const hit = sessRef.current.get(mainKey); if (hit) setDataBox(b => (b.k === mainKey ? b : { d: hit, k: mainKey })) }, [mainKey])
+  const [sessRef] = useState(() => createSessionCache(16))
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useLayoutEffect(() => { const hit = sessRef.get(mainKey); if (hit) setDataBox(b => (b.k === mainKey ? b : { d: hit, k: mainKey })) }, [mainKey, sessRef])
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 1100)
   const [vw, setVw] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1600))
 
@@ -759,7 +759,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
         if (!r.ok || !j) throw new Error(j?.error || `the API returned ${r.status}${text ? '' : ' with an empty body'} — is the backend running with the customer-support route?`)
         return j
       })
-      .then(j => { sessRef.current.set(myKey, j); setDataBox({ d: j, k: myKey }) })
+      .then(j => { sessRef.set(myKey, j); setDataBox({ d: j, k: myKey }) })
       .catch(e => { if (e.name !== 'AbortError') setError(e.message) })
       .finally(() => setLoading(false))
     return () => ctl.abort()
@@ -775,9 +775,9 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
   const [dLoadingRaw, setDLoading] = useState(false)
   const dKey = requestKey(dGrain, dateRange?.end)
   const dData = gate(dBox.d, dBox.k, dKey)
-  const dSessRef = useRef(null)
-  if (!dSessRef.current) dSessRef.current = createSessionCache(16)
-  useLayoutEffect(() => { const hit = dSessRef.current.get(dKey); if (hit) setDBox(b => (b.k === dKey ? b : { d: hit, k: dKey })) }, [dKey])
+  const [dSessRef] = useState(() => createSessionCache(16))
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useLayoutEffect(() => { const hit = dSessRef.get(dKey); if (hit) setDBox(b => (b.k === dKey ? b : { d: hit, k: dKey })) }, [dKey, dSessRef])
   const [dError, setDError] = useState(null)
   const [dRetry, setDRetry] = useState(0)   // phone "Try again" on the detailed-tables card
   const dLoading = dLoadingRaw || (dBox.k !== dKey && !dError)
@@ -799,7 +799,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
         if (!r.ok || !j) throw new Error(j?.error || `the API returned ${r.status}`)
         return j
       })
-      .then(j => { dSessRef.current.set(myKey, j); setDBox({ d: j, k: myKey }) })
+      .then(j => { dSessRef.set(myKey, j); setDBox({ d: j, k: myKey }) })
       .catch(e => { if (e.name !== 'AbortError') setDError(e.message) })
       .finally(() => setDLoading(false))
     return () => ctl.abort()

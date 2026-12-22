@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, lazy, Suspense } from 'react'
 import { gate, createSessionCache } from './staleGate.js'
 import { useBreakpoint } from './responsive/useBreakpoint.js'
 import { C as BASE_C, fmt, fmtN, exportCSV } from './utils.js'
@@ -51,9 +51,9 @@ function CourierAllocationOld({ onBack }) {
   const [pay, setPay] = useState('Prepaid')
   const [lookback, setLookback] = useState(90)
   const data = gate(dataBox.d, dataBox.k, lookback)
-  const sess = useRef(null)
-  if (!sess.current) sess.current = createSessionCache(8)
-  useLayoutEffect(() => { const hit = sess.current.get(lookback); if (hit) setDataBox(b => (b.k === lookback ? b : { d: hit, k: lookback })) }, [lookback])
+  const [sess] = useState(() => createSessionCache(8))
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useLayoutEffect(() => { const hit = sess.get(lookback); if (hit) setDataBox(b => (b.k === lookback ? b : { d: hit, k: lookback })) }, [lookback, sess])
   const [w, setW] = useState(DEFAULT_W)
   const [openBand, setOpenBand] = useState(null)
   const [zoneMetric, setZoneMetric] = useState('landedCost')
@@ -75,7 +75,7 @@ function CourierAllocationOld({ onBack }) {
         if (!res.ok) throw new Error(`API ${res.status}`)
         const j = await res.json()
         if (j.error) throw new Error(j.error)
-        sess.current.set(lookback, j); setDataBox({ d: j, k: lookback })
+        sess.set(lookback, j); setDataBox({ d: j, k: lookback })
       } catch (e) {
         if (e.name !== 'AbortError') setErr(e.message)
       } finally {

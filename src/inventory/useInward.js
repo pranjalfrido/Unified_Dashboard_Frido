@@ -41,6 +41,7 @@ export function useInwardData(enabled, dates, filters) {
     }
   }, [])
   // a range / filter set answered earlier in this session is on screen before paint (the request below refreshes it quietly)
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useLayoutEffect(() => {
     if (!enabled) return
     const hit = session.current.get(key)
