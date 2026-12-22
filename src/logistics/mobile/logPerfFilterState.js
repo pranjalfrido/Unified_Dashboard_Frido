@@ -11,8 +11,8 @@ export function perfFilterCount(f) {
   return Object.entries(f || {}).reduce((n, [k, v]) => (k === 'shipmentType' || k === 'sddNdd' ? n : n + (Array.isArray(v) ? v.length : v ? 1 : 0)), 0)
 }
 export const perfStripItems = f => [
-  ...(f?.sddNdd && f.sddNdd !== 'all' ? [{ key: 'sddNdd', label: `Service: ${f.sddNdd === 'Regular' ? 'Standard' : f.sddNdd}` }] : []),
-  ...LIST_KEYS.filter(k => f?.[k]?.length).map(k => ({ key: k, label: `${PERF_LABELS[k]}: ${f[k].length > 1 ? `${f[k][0]} +${f[k].length - 1}` : f[k][0]}` })),
+  ...(f?.sddNdd && f.sddNdd !== 'all' ? [{ key: 'sddNdd', label: 'Service', text: f.sddNdd === 'Regular' ? 'Standard' : f.sddNdd }] : []),
+  ...LIST_KEYS.filter(k => f?.[k]?.length).map(k => ({ key: k, label: PERF_LABELS[k], text: f[k].length > 1 ? `${f[k][0]} +${f[k].length - 1}` : f[k][0] })),
 ]
 export const perfRemove = (set, key) => set(p => ({ ...p, [key]: key === 'sddNdd' ? 'all' : [], ...(key === 'category' ? { subCategory: [] } : {}) }))
 export const perfClear = set => set(p => ({ ...p, sddNdd: 'all', ...Object.fromEntries(LIST_KEYS.map(k => [k, []])) }))
