@@ -192,6 +192,7 @@ import { ReferenceLine, LabelList, ScatterChart, Scatter } from 'recharts'
 import { authFetch } from './authFetch.js'
 import { staleKey, staleMatches } from './logisticsStale.js'
 import { loadDataFile } from './dataCache.js'
+import { requestKey, gate, createSessionCache } from './staleGate.js'
 import { paceApplies, prevMonthOf } from './overview/desktop/paceData.js'
 import { todayIST } from './overview/desktop/salesTrendData.js'
 import { mtdDefaultRange } from './shell/partialDay.js'
@@ -587,8 +588,18 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   const lastDirRef = useRef(null) // shipment type of the previous Logistics request
   const logisticsGenRef = useRef(0) // which Logistics request is on screen: a changed static file only swaps in for the latest
   const paymentPrefetchActive = useRef(false) // true while background COD/Prepaid fetch is in flight
-  const [data, setData] = useState(null)
-  const [prevData, setPrevData] = useState(null)
+  // Stale-number rule (src/staleGate.js): the payload on hand carries the request key it answers; the page renders it only while that
+  // key is the one asked for now, otherwise the skeleton shows (never old numbers under a new range / filter / direction).
+  const [dataRaw, setData] = useState(null)
+  const [prevDataRaw, setPrevData] = useState(null)
+  const [dataKey, setDataKey] = useState(null)
+  const [rawKey, setRawKey] = useState(null)
+  const logReqKey = requestKey(filters.start, filters.end, lFilters.shipmentType || 'all', lFilters.paymentMode, lFilters.pickupState, lFilters.dropState, lFilters.dropCity, lFilters.weightSlabs, lFilters.category, lFilters.subCategory)
+  const logSession = useRef(null)
+  const cpKeyRef = useRef(null)
+  if (!logSession.current) logSession.current = createSessionCache(24)
+  const data = gate(dataRaw, dataKey, logReqKey)
+  const prevData = data ? prevDataRaw : null
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [staleData, setStaleData] = useState(() => { try { const s = localStorage.getItem('logistics_stale_v3'); return s ? JSON.parse(s) : null } catch { return null } })
@@ -601,8 +612,10 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     if (!filters.start || !filters.end) return
     // direction changed: the cached COD / Prepaid answers belong to the other direction
     const dirNow = lFilters.shipmentType || 'all'
-    if (lastDirRef.current !== null && lastDirRef.current !== dirNow) { setRawCodData(null); setRawPrepaidData(null) }
+    setRawCodData(null); setRawPrepaidData(null) // the cached COD / Prepaid answers belong to the previous range / direction / filters
     lastDirRef.current = dirNow
+    const myKey = logReqKey
+    const setRaw = (cur, prev) => { setRawData(cur); setRawPrevData(prev); setRawKey(myKey); logSession.current.set(myKey, { cur, prev }) }
     setLoading(true); setError(null)
     try {
       // Try static file first — served from Vercel CDN in ~14ms
@@ -632,8 +645,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
             !!j.dateRange && j.dateRange.start === filters.start && j.dateRange.end === filters.end && !j._placeholder && !!j.current
           const sameRange = j => !!j?.current && j.dateRange?.start === filters.start && j.dateRange?.end === filters.end
           const applyMain = j => {
-            setRawData(j.current)
-            setRawPrevData(j.previous || null)
+            setRaw(j.current, j.previous || null)
             try { localStorage.setItem('logistics_stale_v3', JSON.stringify({ current: j.current, previous: j.previous || null, dateRange: j.dateRange, ...staleKey(lFilters), savedAt: Date.now() })) } catch {}
           }
           const live = () => gen === logisticsGenRef.current
@@ -678,8 +690,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         ])
         if (!r.ok) throw new Error(await r.text())
         const [cur, prev] = await Promise.all([r.json(), rPrev.ok ? rPrev.json() : Promise.resolve(null)])
-        setRawData(cur)
-        setRawPrevData(prev)
+        setRaw(cur, prev)
         try { localStorage.setItem('logistics_stale_v3', JSON.stringify({ current: cur, previous: prev, dateRange: { start: filters.start, end: filters.end }, ...staleKey(lFilters), savedAt: Date.now() })) } catch {}
       }
     } catch (e) {
@@ -688,15 +699,21 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         const stale = localStorage.getItem('logistics_stale_v3')
         if (stale) {
           const parsed = JSON.parse(stale)
-          if (staleMatches(parsed, filters, lFilters)) { setRawData(parsed.current); setRawPrevData(parsed.previous || null); return }
+          if (staleMatches(parsed, filters, lFilters)) { setRaw(parsed.current, parsed.previous || null); return }
         }
       } catch {}
       setError(e.message)
     }
     finally { setLoading(false) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters.start, filters.end, lFilters.shipmentType, JSON.stringify(lFilters.paymentMode), JSON.stringify(lFilters.pickupState), JSON.stringify(lFilters.dropState), JSON.stringify(lFilters.dropCity), JSON.stringify(lFilters.weightSlabs), JSON.stringify(lFilters.category), JSON.stringify(lFilters.subCategory)])
+  }, [logReqKey, filters.start, filters.end, lFilters.shipmentType, JSON.stringify(lFilters.paymentMode), JSON.stringify(lFilters.pickupState), JSON.stringify(lFilters.dropState), JSON.stringify(lFilters.dropCity), JSON.stringify(lFilters.weightSlabs), JSON.stringify(lFilters.category), JSON.stringify(lFilters.subCategory)])
 
+  // A range / filter set already fetched in this session shows at once (before paint); the request below still refreshes it quietly.
+  useLayoutEffect(() => {
+    if (rawKey === logReqKey) return
+    const hit = logSession.current.get(logReqKey)
+    if (hit) { setRawData(hit.cur); setRawPrevData(hit.prev); setRawKey(logReqKey) }
+  }, [logReqKey]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { fetchLogistics() }, [fetchLogistics])
 
   // reset breakdown payment toggle when sidebar payment filter is applied
@@ -708,6 +725,9 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   useEffect(() => {
     if (!cPayment) { setCPaymentData(null); return }
     const shipmentType = lFilters.shipmentType && lFilters.shipmentType !== 'all' ? lFilters.shipmentType.toLowerCase() : null
+    // the COD / Prepaid copy belongs to one range + direction: never keep it under another
+    const cpKeyNow = `${filters.start}|${filters.end}|${shipmentType || 'all'}|${cPayment}`
+    if (cpKeyRef.current !== cpKeyNow) { cpKeyRef.current = cpKeyNow; setCPaymentData(null) }
 
     // 1. Use in-memory BQ cache if available (works for any shipmentType)
     if (cPayment === 'COD' && rawCodData) { setCPaymentData(rawCodData); return }
@@ -950,7 +970,8 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     const effectivePrev = rawPrevData || (staleData?.previous ?? null)
     setData(applyFilters(effectiveRaw))
     setPrevData(applyFilters(effectivePrev))
-  }, [rawData, rawPrevData, staleData, lFilters])
+    setDataKey(rawData ? rawKey : (staleData && staleMatches(staleData, filters, lFilters) ? requestKey(filters.start, filters.end, lFilters.shipmentType || 'all', lFilters.paymentMode, lFilters.pickupState, lFilters.dropState, lFilters.dropCity, lFilters.weightSlabs, lFilters.category, lFilters.subCategory) : null))
+  }, [rawData, rawPrevData, rawKey, staleData, lFilters])
 
   const fetchReturns = useCallback(async () => {
     if (!filters.start || !filters.end) return
@@ -1008,8 +1029,8 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     if (flags.length === 0) flags.push({ level: 'ok', icon: '🟢', title: 'All metrics within range', msg: 'No critical issues detected for the selected period.' })
     return flags
   }, [data, k])
-  const opts = data?.filterOpts || NO_FILTER_OPTS
-  useEffect(() => { if (onFilterOptsChange && data?.filterOpts) onFilterOptsChange(data.filterOpts) }, [data?.filterOpts])
+  const opts = dataRaw?.filterOpts || NO_FILTER_OPTS
+  useEffect(() => { if (onFilterOptsChange && dataRaw?.filterOpts) onFilterOptsChange(dataRaw.filterOpts) }, [dataRaw?.filterOpts])
   const toggleCourier = c => setLFilters(f => ({ ...f, couriers: f.couriers.includes(c) ? f.couriers.filter(x => x !== c) : [...f.couriers, c] }))
 
   const STATUS_COLORS = { Delivered: C.acc, RTO: '#F87171', Intransit: '#60A5FA', 'Pickup Pending': '#FBBF24', Cancelled: '#C084FC', Lost: '#FB923C', Damaged: '#94A3B8' }
@@ -21243,6 +21264,10 @@ function hasInventoryAccess(allowedTabs) { return !allowedTabs || allowedTabs.in
 // Client-side /api/bq response cache size (entries = one request × one phase).
 const BQ_CLIENT_CACHE_MAX = 16
 
+// What the main /api/bq payload was asked for, as the filters state it (src/staleGate.js): range + every server-side filter.
+// Independent of the channel tab (it does not refetch) and of subCatFirstOrderMap (it only turns productAge into subCategory).
+const mainScopeOf = f => JSON.stringify([f.start, f.end, f.category, f.subCategory, f.sku, f.subChannel, f.voucher, f.region, f.tier, f.state, f.city, f.country, f.paymentType, f.channelGroup, f.productAge])
+
 function buildBqExtra(f, subCatFirstOrderMap) {
   const { category, subCategory, sku, subChannel, voucher, region, tier, state, city, country, paymentType, channelGroup, productAge } = f
   const extra = {}
@@ -21626,7 +21651,13 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // the bounded cache, is what the per-section loaders read — an evicted cache entry can never leave
   // a section stuck on its loader when the data is already on screen.
   const [rawPhases, setRawPhases] = useState([])
-  const setRawFor = (reqKey, next, phases = []) => { rawKeyRef.current = reqKey; setRawKey(reqKey); setRawPhases(phases); setRawRows(next) }
+  // rawScope: the filters-scope (mainScopeOf) of the request whose answer `rawRows` holds. `data` is only derived from it while that is
+  // the scope asked for NOW, so a changed range / filter never shows the old numbers (skeleton instead) - see src/staleGate.js.
+  const askedScopeRef = useRef(null)
+  const rawScopeRef = useRef(null)
+  const [rawScope, setRawScope] = useState(null)
+  const [reqScope, setReqScope] = useState(null)
+  const setRawFor = (reqKey, next, phases = []) => { rawKeyRef.current = reqKey; setRawKey(reqKey); setRawPhases(phases); setRawRows(next); const sc = reqKey == null ? null : askedScopeRef.current; rawScopeRef.current = sc; setRawScope(sc) }
   const lastReqRef = useRef(null)
   // Detail requests in flight / failed, by phase cache key: { status: 'loading' | 'error', error }.
   const [phaseStatus, setPhaseStatus] = useState({})
@@ -21870,6 +21901,25 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     return { ...byPhase[pageDetailPhases[0]], byPhase }
   })()
 
+  const staticWindowHit = (start, end) => [salesCutCacheRef.current, pnlCacheRef.current, pnlCacheRef.lastMonth].some(c => c && c.mtdStart === start && c.mtdEnd === end)
+  // Same request the fetch effect makes, for the retry / refresh buttons (they used to send no filters at all).
+  const refetchMain = (force = true) => { askedScopeRef.current = mainScopeOf(filters); return fetchData(filters.start, filters.end, buildBqExtra(filters, subCatFirstOrderMap), false, force) }
+  // A range / filter set already answered in this session is on screen before the next paint (no skeleton, no debounce).
+  const mainScopeNow = mainScopeOf(filters)
+  useLayoutEffect(() => {
+    if (rawScopeRef.current === mainScopeNow || !filters.start || !filters.end) return
+    const extra = buildBqExtra(filters, subCatFirstOrderMap)
+    const ch = TAB_TO_CHANNEL[activeTabRef.current] || null
+    const keyFor = phase => JSON.stringify({ start: filters.start, end: filters.end, ...extra, channel: ch, phase })
+    const full = cacheGet(keyFor('full'))
+    if (full) { askedScopeRef.current = mainScopeNow; setRawFor(keyFor(null), full, ['full']); return }
+    const fast = cacheGet(keyFor('fast'))
+    if (fast) {
+      const det = DETAIL_PHASES.filter(p => clientCacheRef.current.has(keyFor(p)))
+      askedScopeRef.current = mainScopeNow
+      setRawFor(keyFor(null), det.reduce((d, p) => mergePhase(d, clientCacheRef.current.get(keyFor(p))), fast), ['fast', ...det])
+    }
+  }, [mainScopeNow]) // eslint-disable-line react-hooks/exhaustive-deps
   const debounceRef = useRef(null)
   const prevDateRef = useRef({ start: null, end: null })
   const filtersRef = useRef(filters)
@@ -21882,11 +21932,16 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     // empty state flashing during the debounce window.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setFetchPending(true)
+    const scopeNow = mainScopeOf(filters)
+    askedScopeRef.current = scopeNow
+    setReqScope(scopeNow)
     const dateChanged = filters.start !== prevDateRef.current.start || filters.end !== prevDateRef.current.end
-    if (dateChanged) { prevDateRef.current = { start: filters.start, end: filters.end }; setRawFor(null, null) }
-    // Debounce only when the date changed (user may still be typing in date picker).
+    // An answer already on hand for exactly this scope (the layout effect below put a session-cached one on screen) stays.
+    if (dateChanged) { prevDateRef.current = { start: filters.start, end: filters.end }; if (rawScopeRef.current !== scopeNow) setRawFor(null, null) }
+    // Debounce only when the date changed (user may still be typing in date picker) - and not when the answer is already in
+    // the session cache or a pre-computed window (it would only delay a hit).
     // For all other filter changes (tab clicks, category, subChannel, etc.) fire immediately.
-    const debounceMs = dateChanged ? 600 : 0
+    const debounceMs = dateChanged && rawScopeRef.current !== scopeNow && !staticWindowHit(filters.start, filters.end) ? 600 : 0
     debounceRef.current = setTimeout(() => {
       const { start, end } = filtersRef.current
       const extra = buildBqExtra(filtersRef.current, subCatFirstOrderMap)
@@ -22362,7 +22417,11 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   }
 
   // unitsAsOrders: Vendor Central and quick commerce give units, not orders - those channels count units as orders (src/unitsAsOrders.js)
-  const data = useMemo(() => { if (!rawRows) return null; if (rawRows.source === 'postgres-aggregated' || rawRows.totalRev !== undefined) return unitsAsOrders(rawRows); return unitsAsOrders(processData(rawRows)) }, [rawRows])
+  const dataAny = useMemo(() => { if (!rawRows) return null; if (rawRows.source === 'postgres-aggregated' || rawRows.totalRev !== undefined) return unitsAsOrders(rawRows); return unitsAsOrders(processData(rawRows)) }, [rawRows])
+  // Stale-number rule: the payload on hand answers rawScope; it is shown only while that is the scope asked for now.
+  const data = rawScope === mainScopeNow ? dataAny : null
+  // the render between a changed filter and the effect that sends the request: already "loading", never the empty state
+  const mainNotYetAsked = reqScope !== mainScopeNow
   // D5 (Suraj 27 Oct): the Ads CRED tab follows the global dates. The live data.cred is used only when
   // its days fall inside the selected range; otherwise (a previous range's payload while a fetch is
   // pending, or after one failed) the cache sliced to the selected dates wins.
@@ -22496,7 +22555,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const invHeaderV2 = newShell && page === 'inventory'
   const showDesktopHeader = newShell && (page === 'overview' || page === 'sales' || page === 'ads' || page === 'pnl' || page === 'logistics' || costHeaderV2)
 
-  const onRefreshMain = () =>  { resetCogsFailures(); const { start, end, category, subCategory, sku, subChannel, voucher, region, tier, state, city, country } = filters; const e = {}; if (category?.length) e.category = category.join(','); if (subCategory?.length) e.subCategory = subCategory.join(','); if (sku?.length) e.sku = sku.join(','); if (subChannel) e.subChannel = subChannel; if (voucher) e.voucher = voucher; if (region?.length) e.region = region.join(','); if (tier?.length) e.tier = tier.join(','); if (state?.length) e.state = state.join(','); if (city) e.city = city; if (country) e.country = country; fetchData(start, end, e, false, true) }
+  const onRefreshMain = () => { resetCogsFailures(); refetchMain(true) }
 
   return (
     <div className={newShell ? 'app-shell nl' : 'app-shell'}>
@@ -22520,7 +22579,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
             crumb={costHeaderV2 ? (page === 'logistics-cost' || page === 'courier-allocation' ? 'Logistics' : 'Logistics › Cost analytics') : pcHeaderV2 ? 'P&L' : page === 'logistics' ? 'Logistics' : null} badge={pcHeaderV2 ? <PcPreviewChip /> : null} noDate={page === 'courier-allocation'} estimates={page === 'sales' ? salesEstimateInfo(data, activeTab) : page === 'pnl' ? salesEstimateInfo(data, pnlActiveTab) : page === 'ads' && ['Blinkit', 'Zepto', 'Instamart'].includes(adsSelPlatform) ? { comingIn: 1, note: `${adsSelPlatform}'s ad report can arrive about a day late, so the latest day's spend may still change.` } : null} statusWarn={page === 'courier-allocation' && caWarn} status={page === 'courier-allocation' ? (caStatus || 'Courier allocation') : costHeaderV2 && page === 'logistics-cost' && costDesk?.invoicesTo ? <CostInvoicesText invoicesTo={costDesk.invoicesTo} asOf={costDesk.asOf} /> : pcHeaderV2 && pcCtrl?.calculatedAt ? <PcCalcText at={pcCtrl.calculatedAt} /> : null} right={costHeaderV2 ? (page === 'logistics-cost' ? <CostVsPrev prev={costDesk?.prev} /> : <span />) : pcHeaderV2 ? <PcCostedMonth value={pcCtrl?.value} /> : null}
             datePicker={costHeaderV2 ? (page === 'logistics-cost' && costDesk?.months?.length > 0 ? <MonthRangePicker months={costDesk.months} value={costDesk.value} onApply={costDesk.onApply} title="Billing months" /> : null) : pcHeaderV2 ? (pcCtrl?.months?.length > 0 ? <MonthRangePicker months={pcCtrl.months} value={pcCtrl.value} onApply={pcCtrl.onApply} title="Purchase months" /> : null) : <DateRangePicker filters={filters} setFilters={setFilters} humanLabel />}
             bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
-        ) : <Topnav logCostCtrl={logCostCtrl} cnCtrl={cnCtrl} pcCtrl={pcCtrl} allowedTabs={allowedTabs} salesMenu={salesMenu} goToSalesSub={goToSalesSub} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} logisticsFilterUI={logisticsFilterUI} page={page} setPage={setPage} customerTab={customerTab} setCustomerTab={setCustomerTab} onCustRefresh={() => setCustRefresh(t => t + 1)} csRange={csRange} setCsRange={setCsRange} csExport={csExport} onCsRefresh={() => setCsRefresh(t => t + 1)} invTab={invTab} setInvTab={setInvTab} combinedAlerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} lFilters={lFilters} setLFilters={setLFilters} logisticsFilterOpts={logisticsFilterOpts} costFilters={costFilters} setCostFilters={setCostFilters} onRefresh={onRefreshMain} loading={loading} filters={filters} setFilters={setFilters} rawRows={rawRows} inventoryDateControl={inventoryDateControl} salesActiveTab={activeTab} setSalesActiveTab={setActiveTab} salesData={data} salesChannelView={salesChannelView} setSalesChannelView={setSalesChannelView} salesOfflineSub={salesOfflineSub} setSalesOfflineSub={setSalesOfflineSub} adsSelPlatform={adsSelPlatform} setAdsSelPlatform={setAdsSelPlatform} pnlActiveTab={pnlActiveTab} setPnlActiveTab={setPnlActiveTab} pnlAmzView={pnlAmzView} setPnlAmzView={setPnlAmzView} pnlOfflineSub={pnlOfflineSub} setPnlOfflineSub={setPnlOfflineSub} pnlD2cSubCh={pnlD2cSubCh} setPnlD2cSubCh={setPnlD2cSubCh} isAdmin={!!profile?.is_admin} canProductCost={canProductCost} alertsComputedAt={alertsComputedAt} onAlertNav={navAlert} userId={session?.user?.id} targetAlerts={targetAlerts} targetsAt={targetsAt} forceAlertsOpen={alertsOpenFromSW} onForceAlertsHandled={() => setAlertsOpenFromSW(false)} />}
+        ) : <Topnav logCostCtrl={logCostCtrl} cnCtrl={cnCtrl} pcCtrl={pcCtrl} allowedTabs={allowedTabs} salesMenu={salesMenu} goToSalesSub={goToSalesSub} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} logisticsFilterUI={logisticsFilterUI} page={page} setPage={setPage} customerTab={customerTab} setCustomerTab={setCustomerTab} onCustRefresh={() => setCustRefresh(t => t + 1)} csRange={csRange} setCsRange={setCsRange} csExport={csExport} onCsRefresh={() => setCsRefresh(t => t + 1)} invTab={invTab} setInvTab={setInvTab} combinedAlerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} lFilters={lFilters} setLFilters={setLFilters} logisticsFilterOpts={logisticsFilterOpts} costFilters={costFilters} setCostFilters={setCostFilters} onRefresh={onRefreshMain} loading={loading} filters={filters} setFilters={setFilters} rawRows={rawRows} inventoryDateControl={inventoryDateControl} salesActiveTab={activeTab} setSalesActiveTab={setActiveTab} salesData={dataAny} salesChannelView={salesChannelView} setSalesChannelView={setSalesChannelView} salesOfflineSub={salesOfflineSub} setSalesOfflineSub={setSalesOfflineSub} adsSelPlatform={adsSelPlatform} setAdsSelPlatform={setAdsSelPlatform} pnlActiveTab={pnlActiveTab} setPnlActiveTab={setPnlActiveTab} pnlAmzView={pnlAmzView} setPnlAmzView={setPnlAmzView} pnlOfflineSub={pnlOfflineSub} setPnlOfflineSub={setPnlOfflineSub} pnlD2cSubCh={pnlD2cSubCh} setPnlD2cSubCh={setPnlD2cSubCh} isAdmin={!!profile?.is_admin} canProductCost={canProductCost} alertsComputedAt={alertsComputedAt} onAlertNav={navAlert} userId={session?.user?.id} targetAlerts={targetAlerts} targetsAt={targetsAt} forceAlertsOpen={alertsOpenFromSW} onForceAlertsHandled={() => setAlertsOpenFromSW(false)} />}
         {fromAlert && (
           <div className="from-alert-chip" style={{
             display: 'flex', alignItems: 'center', gap: 6, margin: '8px 16px 0', padding: '5px 10px',
@@ -22537,10 +22596,10 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         )}
         {page === 'overview' && <OverviewFilterStrip filters={filters} setFilters={setFilters} />}
         <LoadingOverlay loading={(loading || fetchPending) && !((newShell || !bpShell.isDesktop) && !data) && page !== 'inventory' && page !== 'logistics' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'customer' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && page !== 'ask' && page !== 'scheduled-emails' && page !== 'notifications'} />
-        {error && newShell && data && <div style={{ margin: '12px var(--gut, 16px) 0' }}><CardError retry={() => fetchData(filters.start, filters.end, {}, false, true)} detail={error} /></div>}
+        {error && newShell && data && <div style={{ margin: '12px var(--gut, 16px) 0' }}><CardError retry={() => refetchMain(true)} detail={error} /></div>}
         {error && !bpShell.isDesktop && data && (
           <div style={{ margin: '12px 12px 0' }}>
-            <CardError m retry={() => fetchData(filters.start, filters.end, {}, false, true)} detail={error} />
+            <CardError m retry={() => refetchMain(true)} detail={error} />
             {(Date.parse(filters.end) - Date.parse(filters.start)) / 86400000 > 90 && (
               <button onClick={() => { const end = filters.end; const d = new Date(end); d.setDate(d.getDate() - 90); setFilters(f => ({ ...f, start: d.toISOString().slice(0, 10), end })) }}
                 style={{ marginTop: 8, width: '100%', minHeight: 44, fontSize: 13, borderRadius: 12, border: `1px solid ${C.border}`, background: '#fff', color: C.acc, cursor: 'pointer', fontFamily: 'var(--font)' }}>Show last 90 days</button>
@@ -22551,7 +22610,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           <div style={{ margin: '12px 16px 0', padding: '10px 13px', borderRadius: 9, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
             <span>⚠ {error}</span>
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-              <button onClick={() => fetchData(filters.start, filters.end, {}, false, true)} style={{ fontSize: 11, padding: '3px 8px', borderRadius: 5, border: `1px solid ${C.red.bd}`, background: 'transparent', color: C.red.tx, cursor: 'pointer', fontFamily: 'var(--font)' }}>Retry</button>
+              <button onClick={() => refetchMain(true)} style={{ fontSize: 11, padding: '3px 8px', borderRadius: 5, border: `1px solid ${C.red.bd}`, background: 'transparent', color: C.red.tx, cursor: 'pointer', fontFamily: 'var(--font)' }}>Retry</button>
               {(Date.parse(filters.end) - Date.parse(filters.start)) / 86400000 > 90 && (
                 <button onClick={() => {
                   const end = filters.end
@@ -22564,13 +22623,13 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           </div>
         )}
         <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-          {!data && !loading && !fetchPending && !error && !(newShell && page === 'agent-activity') && page !== 'logistics' && page !== 'customer-support' && page !== 'inventory' && page !== 'documents' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'profile' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'ads' && page !== 'packaging-bom' && page !== 'ask' && (
+          {!data && !loading && !fetchPending && !mainNotYetAsked && !error && !(newShell && page === 'agent-activity') && page !== 'logistics' && page !== 'customer-support' && page !== 'inventory' && page !== 'documents' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'profile' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'ads' && page !== 'packaging-bom' && page !== 'ask' && (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
               <div style={{ width: 64, height: 64, borderRadius: 18, background: C.acl, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>📊</div>
               <div style={{ textAlign: 'center' }}>
                 <div style={{ fontWeight: 600, fontSize: 14, color: C.t1, marginBottom: 4 }}>Frido Intelligence Suite</div>
                 <div style={{ fontSize: 12, color: C.t3, marginBottom: 16 }}>Select a date range to load data</div>
-                <button onClick={() => fetchData(filters.start, filters.end)} style={{ fontSize: 13, padding: '10px 22px', borderRadius: 10, background: C.acc, color: C.onAcc, border: 'none', cursor: 'pointer', fontFamily: 'var(--font)', fontWeight: 600 }}>
+                <button onClick={() => refetchMain(false)} style={{ fontSize: 13, padding: '10px 22px', borderRadius: 10, background: C.acc, color: C.onAcc, border: 'none', cursor: 'pointer', fontFamily: 'var(--font)', fontWeight: 600 }}>
                   Load {filters.start} → {filters.end}
                 </button>
               </div>
@@ -22578,12 +22637,12 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           )}
           {/* Detail-group status for this page's <DetailGate> sections (staged /api/bq loading). */}
           {/* New layout: while the page's one payload is on its way every card shows its own skeleton (never a blank page); a failed load is one card with Try again. */}
-          {newShell && !data && ['overview', 'sales', 'pnl', 'ads'].includes(page) && !(page === 'pnl' && pnlActiveTab === 'product-cost') && !(page === 'ads' && adsCache) && (loading || fetchPending || error) && (
-            <PageSkeleton layout={page} error={error && !loading && !fetchPending ? error : null} retry={() => fetchData(filters.start, filters.end, {}, false, true)} label={`Loading ${page}`} />
+          {newShell && !data && ['overview', 'sales', 'pnl', 'ads'].includes(page) && !(page === 'pnl' && pnlActiveTab === 'product-cost') && !(page === 'ads' && adsCache) && (loading || fetchPending || mainNotYetAsked || error) && (
+            <PageSkeleton layout={page} error={error && !loading && !fetchPending && !mainNotYetAsked ? error : null} retry={() => refetchMain(true)} label={`Loading ${page}`} />
           )}
           {/* Phone / tablet: the same per-card skeletons in their phone shapes (2-column tiles, 5 ranked rows); header, tabs and the date picker are already on screen. */}
-          {!bpShell.isDesktop && !data && ['overview', 'sales', 'pnl', 'ads'].includes(page) && !(page === 'pnl' && pnlActiveTab === 'product-cost') && !(page === 'ads' && adsCache) && (loading || fetchPending || error) && (
-            <MPageSkeleton kind="dash" errorExtra={(Date.parse(filters.end) - Date.parse(filters.start)) / 86400000 > 90 ? <button onClick={() => { const end = filters.end; const d = new Date(end); d.setDate(d.getDate() - 90); setFilters(f => ({ ...f, start: d.toISOString().slice(0, 10), end })) }} style={{ width: '100%', minHeight: 44, fontSize: 13, borderRadius: 12, border: `1px solid ${C.border}`, background: '#fff', color: C.acc, cursor: 'pointer', fontFamily: 'var(--font)' }}>Show last 90 days</button> : null} error={error && !loading && !fetchPending ? error : null} retry={() => fetchData(filters.start, filters.end, {}, false, true)} label={`Loading ${page}`} />
+          {!bpShell.isDesktop && !data && ['overview', 'sales', 'pnl', 'ads'].includes(page) && !(page === 'pnl' && pnlActiveTab === 'product-cost') && !(page === 'ads' && adsCache) && (loading || fetchPending || mainNotYetAsked || error) && (
+            <MPageSkeleton kind="dash" errorExtra={(Date.parse(filters.end) - Date.parse(filters.start)) / 86400000 > 90 ? <button onClick={() => { const end = filters.end; const d = new Date(end); d.setDate(d.getDate() - 90); setFilters(f => ({ ...f, start: d.toISOString().slice(0, 10), end })) }} style={{ width: '100%', minHeight: 44, fontSize: 13, borderRadius: 12, border: `1px solid ${C.border}`, background: '#fff', color: C.acc, cursor: 'pointer', fontFamily: 'var(--font)' }}>Show last 90 days</button> : null} error={error && !loading && !fetchPending && !mainNotYetAsked ? error : null} retry={() => refetchMain(true)} label={`Loading ${page}`} />
           )}
           <DetailPhaseContext.Provider value={detailCtx}>
           {page === 'overview' && data && (!allowedTabs || allowedTabs.includes('overview')) && (
