@@ -103,6 +103,7 @@ Match the user's word here first (case and punctuation ignored: "fasr%", "FASR",
 | ROAS (P&L) | P&L ROAS | gross ex GST ÷ marketing spend | `roas` |
 | Returns (P&L card) | Return revenue | cancel + RTO + CIR + return revenue, % ÷ gross (Offline: credit notes) | `returns_rev`, `returns_pct_of_gross` |
 | BE ROAS, breakeven ROAS | Breakeven ROAS | gross ex GST ÷ CM1 (Financial View / Ads tooltip). The Breakeven ROAS calculator works on typed numbers NavAI cannot see | — |
+| Product / category ROAS, ad spend, CM1, CM2, returns %, ASP (one month / range / MTD) | P&L → channel → Financial View row (product drawer) | the product's row; a category or several products = the page's Total-row formula over those rows. Never the rolling 90-day ads file (only for "last 90 days") and never a channel / company total in a product table | `pnl {channel, product}` |
 | EBITDA (store) | Store EBITDA (EBO Store-wise P&L) | CM2 − known store fixed costs (rent, utilities, employee, CAM, software); partial | not in the tool: say so |
 
 ### Ads (`bq` block `ads.*`, file `ads-data` = rolling 90 days; 6-month table `bq {adsMonthly:true,from,to}`; one period's ad spend = `bq {start,end}` block `ads.*`, not adsMonthly)

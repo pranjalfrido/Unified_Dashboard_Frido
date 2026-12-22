@@ -6,6 +6,7 @@ import { runSupabase } from './supabase.js';
 import { formatRupees, indianInt, cogsSentence } from './format.js';
 import { istDates } from './dates.js';
 import { pnlCacheGet, pnlCachePut } from './pnlCache.js';
+import { rowsFor, valuesOf, channelValues, LINES, productToolLines, periodName } from './pnlProduct.js';
 
 // Channel name -> P&L tab id. Overall P&L is deliberately not available.
 export const TABS = {
@@ -86,6 +87,45 @@ export function productMarginLines(margins) {
   return lines;
 }
 
+// The page's summary for one channel tab and range: the cache (pre-warmed hourly, or an earlier live run) or one live run.
+// → { summary, asOf, source: 'warm' | 'live' | 'cache' }
+export async function getPnlSummary(tab, start, end, { run = runPnl } = {}) {
+  const hit = pnlCacheGet(tab, start, end);
+  if (hit) return { summary: hit.summary, asOf: hit.asOf || null, source: hit.source === 'warm' ? 'warm' : 'cache' };
+  const summary = await run({ tab, start, end });
+  const asOf = new Date().toISOString();
+  pnlCachePut(tab, start, end, { summary, asOf, source: 'live' });
+  return { summary, asOf, source: 'live' };
+}
+
+// "Orthotics Posture Corrector Pro" | "a|b" | "category:Footwear" → an entity for lib/pnlProduct.js rowsFor
+export function entityFromArg(product) {
+  const p = String(product || '').trim();
+  if (!p) return null;
+  if (/^category:/i.test(p)) { const name = p.replace(/^category:\s*/i, ''); return { level: 'category', name, names: [name] }; }
+  const names = p.split('|').map(x => x.trim()).filter(Boolean);
+  return { level: 'product', name: names[0], names };
+}
+// A product name as the person wrote it ("posture corrector pro") → the P&L row names that contain every word.
+function resolveNames(summary, entity) {
+  if (entity.level === 'category' || rowsFor(summary, entity).length) return entity;
+  const words = entity.name.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 1);
+  const hits = (summary?.fvRows || []).filter(r => words.every(w => r.sc.toLowerCase().includes(w))).map(r => r.sc);
+  return hits.length ? { ...entity, names: hits, name: hits[0] } : entity;
+}
+
+function compareLines(cur, prev, curLabel, prevLabel) {
+  const out = ['', `PERIOD COMPARE (like for like: ${curLabel} vs ${prevLabel}; change = % change, pp for percentages)`, `metric\t${curLabel}\t${prevLabel}\tchange`];
+  for (const [k, label, f, kind] of LINES) {
+    const a = cur?.[k], b = prev?.[k];
+    if (a == null && b == null) continue;
+    let ch = 'n/a';
+    if (a != null && b != null && Number.isFinite(a) && Number.isFinite(b)) ch = kind === 'pct' ? `${a - b >= 0 ? '▲' : '▼'} ${Math.abs(a - b).toFixed(1)} pp` : b ? `${a - b >= 0 ? '▲' : '▼'} ${Math.abs((a - b) / Math.abs(b) * 100).toFixed(1)}%` : 'n/a';
+    out.push(`${label}\t${f(a)}\t${f(b)}\t${ch}`);
+  }
+  return out;
+}
+
 export async function runPnlTool(args = {}, seen) {
   const key = String(args.channel || '').trim().toLowerCase();
   if (!key || key === 'all' || key === 'overall') return { text: 'Overall P&L is not available yet. Ask for one channel (D2C, Amazon, Flipkart, EBO, Offline, Blinkit, Zepto, Instamart, CRED, Firstcry, Myntra).' };
@@ -93,9 +133,9 @@ export async function runPnlTool(args = {}, seen) {
   if (!tab) return { text: `Unknown P&L channel "${args.channel}". Available: ${Object.keys(LABEL).map(t => LABEL[t]).join(', ')}.` };
   const { start, end } = resolvePeriod(args);
   // the page's summary from the cache (pre-warmed hourly from the snapshot's pnl-data files, or an earlier live run)
-  const hit = pnlCacheGet(tab, start, end);
-  const s = hit ? hit.summary : await runPnl({ tab, start, end });
-  if (!hit) pnlCachePut(tab, start, end, { summary: s, asOf: new Date().toISOString(), source: 'live' });
+  const got = await getPnlSummary(tab, start, end);
+  const s = got.summary;
+  const hit = got.source === 'live' ? null : got;
   const k = s.kpi || {};
   const exact = verified().has(tab) || verified().has(key);
   const cogsLines = await cogsMonths(start, end);
@@ -117,5 +157,18 @@ export async function runPnlTool(args = {}, seen) {
     `orders\t${s.orders == null ? 'n/a' : indianInt(s.orders)}`, `units\t${s.units == null ? 'n/a' : indianInt(s.units)}`,
   ];
   if (args.breakdown) lines.push(...productMarginLines(s.margins));
+  // product / category rows (the drawer): every product number of the answer comes from here (lib/metricRegistry.js)
+  let entity = entityFromArg(args.product);
+  if (entity) {
+    entity = resolveNames(s, entity);
+    lines.push(...productToolLines(s, entity, `${LABEL[tab]} · ${periodName(start, end)}`));
+  }
+  // like-for-like compare: the same lines for the previous range (cache or one live run)
+  if (args.previous_start && args.previous_end) {
+    const p = await getPnlSummary(tab, args.previous_start, args.previous_end);
+    const curV = entity ? valuesOf(rowsFor(s, entity)) : channelValues(s);
+    const prevV = entity ? valuesOf(rowsFor(p.summary, resolveNames(p.summary, entity))) : channelValues(p.summary);
+    lines.push(...compareLines(curV, prevV, periodName(start, end), periodName(args.previous_start, args.previous_end)));
+  }
   return { text: lines.join('\n') };
 }

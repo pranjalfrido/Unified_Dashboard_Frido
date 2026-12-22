@@ -205,7 +205,11 @@ export function headlineFirst(text) {
   const data = body.filter(r => !isTotalCell(r[0]));
   const total = body.find(r => isTotalCell(r[0]));
   let headline = null;
-  const pcol = head.findIndex((h, j) => j > 0 && (/%|share|pct|percent/i.test(h) || data.every(r => pctOf(r[j] || '') !== null)));
+  // a metric-row table (P&L lines, KPI vs KPI) is never ranked: each row is a different metric, and a Change / Variance column
+  // is not a share (22 Dec 2026: "▼ 13% — Returns, the largest of 13").
+  const metricRows = /^(?:metric|metrics|kpi|kpis|line|line item|particulars?|measure)$/i.test(head[0] || '');
+  const changeCol = h => /^(?:change|variance|var|diff|difference|delta|Δ|growth|mom|yoy|wow|vs\b.*|% ?change|change ?%)$/i.test(h);
+  const pcol = metricRows ? -1 : head.findIndex((h, j) => j > 0 && !changeCol(h) && (/%|share|pct|percent/i.test(h) || data.every(r => pctOf(r[j] || '') !== null)));
   if (pcol > 0 && data.length) {
     const best = data.reduce((a, r) => ((pctOf(r[pcol]) ?? -Infinity) > (pctOf(a[pcol]) ?? -Infinity) ? r : a), data[0]);
     headline = `**${plainCell(best[pcol])}** — ${plainCell(best[0])}, the largest of ${data.length}.`;
@@ -214,7 +218,10 @@ export function headlineFirst(text) {
     if (j > 0) headline = `**${plainCell(total[j])}** total ${head[j] ? head[j].toLowerCase() : ''} across ${data.length} rows.`.replace(/\s+across/, ' across');
   } else if (data.length) {
     const j = data[0].findIndex((c, i) => i > 0 && /\d/.test(c));
-    if (j > 0) headline = `**${plainCell(data[0][j])}** — ${plainCell(data[0][0])} (${head[j] ? head[j].toLowerCase() : 'top row'}), top of ${data.length}.`;
+    // "top of N" only on a ranked list; a P&L / metric table's first row is not "the top" of anything (22 Dec 2026). The
+    // column name keeps its case (month names: "Gross Revenue (Nov 2026)", never "(nov 2026)").
+    const col = head[j] ? head[j].replace(/^[A-Z][a-z]+(?=\s|$)/, w => (/^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*$/i.test(w) ? w : w.toLowerCase())) : 'top row';
+    if (j > 0) headline = !metricRows && isRankedList(head, data) ? `**${plainCell(data[0][j])}** — ${plainCell(data[0][0])} (${col}), top of ${data.length}.` : `**${plainCell(data[0][j])}** — ${plainCell(data[0][0])} (${col}).`;
   }
   if (!headline) return String(text);
   return [headline, '', ...lines.slice(first)].join('\n').replace(/\n{3,}/g, '\n\n').trim();

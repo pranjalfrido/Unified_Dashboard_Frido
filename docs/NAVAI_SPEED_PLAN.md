@@ -486,3 +486,35 @@ Decision after ~1 day live: build line-checked streaming if the prefix rate is h
 Read it (counts only):
 `gcloud logging read 'resource.labels.service_name="frido-data-connector" AND jsonPayload.target="chat_timing" AND jsonPayload.draft_shadow.eligible=true' --project frido-429506 --freshness 2d --format=json`
 Tests: `scripts/test-draft-shadow.mjs` (14), `scripts/smoke-chat-local.mjs` (7 new, a streamed period_compare answer), `scripts/smoke-stream-budget.mjs` (3 new).
+
+## P2.16 General question rules (22 Dec 2026 live phone issues; branch navai/phase2, local commits only)
+
+Two live phone answers failed: (a) "Posture corrector pro D2C ROAS last month" → 1.09× from the rolling 90-day ads file,
+a gross-revenue headline and a company ₹9.01 Cr Total row (the drawer says 2.67×); (b) "Last month and current month D2C P&L
+variance" → stopped to ask permission, then full Nov (30 days) vs Dec MTD (22 days), headline "Gross Revenue (nov 2026), top
+of 12", phone showed only the METRIC column. Fixed as rules for every metric, level and period:
+1. **Parse in code** (`lib/intent.js`): metrics, entity (product / category / SKU / courier / warehouse, "words in order" beat
+   a word-set match), channel, period, like-for-like comparison, breakdown; follow-ups and "Do it" merge with the earlier
+   question. Given to the model as a block and logged (`chat_timing.intent`, no answer text).
+2. **Metric registry** (`lib/metricRegistry.js`): metric × level × period → source, page, formula, path. Enforced on tool
+   calls: `ads-data` only for "last 90 days"; a product / category P&L call carries the product; a previous period that is a
+   whole month is cut to the same days unless the user asked for the full month or a projection.
+3. **P&L lane** (`lib/pnlLane.js`, `lib/pnlProduct.js`): product / category / channel P&L answered in code from the page's own
+   Financial View rows (the P&L bundle now also reports `fvRows`), ~1–2 s from the warm cache; family tables for several
+   matching products; months tables; a no-row message. The like-for-like previous range is warmed once a day (one extra live
+   `/api/bq` read per warm channel per day).
+4. **Never ask permission** (`lib/promiseCheck.js` continueReason): a stop that asks to fetch or says data is needed without a
+   number sends the model back once with a nudge (max 2 per question).
+5. **Like for like** (`lib/dateRange.js`): "this month vs last month", "MoM", "variance", "Nov vs Dec" with Dec partial →
+   same days; compare cards carry a Change column (pp for %) and a labelled straight-line projection for P&L / net revenue.
+6. **Headline fixer**: no "top of N" / "largest of N" on a metric table; month names capitalised; rebuilt from the answer's own
+   table when the first line is about another metric (`headlineGuard`).
+7. **Phone**: the connector sends `{key, show:[current, Change]}` for comparison tables; the dashboard (branch
+   `fix/pulse-compare-columns`) also treats "—" / "n/a" as empty in number detection and falls back to Metric · current ·
+   Change without a hint.
+
+Tests: `scripts/test-intent.mjs` (fixes 1, 4, 5, 6, 7; 85 checks), `scripts/test-pnl-lane.mjs` (both regressions + 8 more cases
+on the page bundle run offline on saved files; 48 checks), `scripts/test-metric-registry.mjs` (307 generated questions, prints
+the coverage matrix), `smoke-chat-local` (permission nudge through the server). Offline Breakeven ROAS for Posture Corrector
+Pro Nov 2026 is 2.18× on the 19 Dec file vs 2.19× on the live drawer (data moved since 19 Dec); every other drawer value
+matches at display rounding.

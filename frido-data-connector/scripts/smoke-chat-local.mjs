@@ -45,6 +45,11 @@ const mock = http.createServer((req, res) => {
       const head = `D2C gross this month is ${amt}.\n\nThe mix moved towards bigger orders.`;
       msg.content = [{ type: 'text', text: /not in the tool results/.test(all) ? head : `${head}\n\nA one-off order added ₹987.65 Cr.` }];
     }
+    // PERMQ (22 Dec 2026 live (b)): the model first stops with "I need to fetch … as well" (no numbers); after the server's
+    // permission nudge it answers
+    if (/PERMQ/.test(all) && msg.stop_reason === 'end_turn' && !/Do not ask the user for permission/.test(all)) {
+      msg.content = [{ type: 'text', text: 'I need to fetch the November 2026 RTO data as well to compare. Shall I go ahead?' }];
+    }
     if (!body.stream) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(msg)); return; }
     // the SDK's messages.stream(): server-sent events
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
@@ -163,6 +168,16 @@ check('shadow: prefix / kept / same are numbers', [0, 1].includes(sh?.prefix) &&
 const logLine = s.log().split('\n').find(l => /"target":"chat_timing"/.test(l) && /draft_shadow/.test(l)) || '';
 check('shadow: chat_timing log line has draft_shadow and no answer text', /"draft_shadow":\{"eligible":true/.test(logLine) && !/one-off|bigger orders|D2C gross this month/.test(logLine), logLine.slice(0, 300));
 check('shadow: counter draft_shadow_prefix_* recorded', Object.keys(a.body?.timing?.counters || {}).some(k => /^draft_shadow_prefix_[01]$/.test(k)), JSON.stringify(a.body?.timing?.counters));
+await s.stop();
+
+// Fix 4 (22 Dec 2026): never stop to ask permission to fetch. The server nudges once and sends the real answer.
+s = await runServer({ ...fastEnv });
+for (let i = 0; i < 300 && !/navai_snapshot_built/.test(s.log()); i++) await new Promise(r => setTimeout(r, 100));
+calls.length = 0;
+a = await s.ask('PERMQ Bluedart RTO % this month vs last month', { debugTiming: true });
+check('permission: the stop text is not the answer', !/Shall I go ahead|need to fetch/i.test(a.body?.text || '') && /MOCK ANSWER/.test(a.body?.text || ''), (a.body?.text || '').slice(0, 300));
+check('permission: nudged once (permission_check_fired = 1)', (a.body?.timing?.counters?.permission_check_fired || 0) === 1, JSON.stringify(a.body?.timing?.counters));
+check('permission: the parse is logged (intent, no answer text)', /"target":"chat_timing"[^\n]*"intent":\{[^}]*"m":\["rto_pct"\]/.test(s.log()) || /"intent":\{"m":\["rto_pct"\]/.test(s.log()), s.log().split('\n').filter(l => /intent/.test(l)).join(' ').slice(0, 300));
 await s.stop();
 
 mock.close();

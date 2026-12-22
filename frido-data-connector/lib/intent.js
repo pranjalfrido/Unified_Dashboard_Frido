@@ -1,0 +1,268 @@
+// Question understanding in code (22 Dec 2026, fix 1): every question → { metrics, entity, channel, period, comparison,
+// breakdown } BEFORE any tool call. The parse goes to the model (intentBlock), to the source checks (lib/metricRegistry.js
+// checkToolSource), to the product P&L card (lib/pnlProduct.js) and to the answer checks (headlineGuard below). It is logged
+// as counts / ids, never with answer text. Follow-ups ("and CM2?", "Amazon?", "last 3 months", "Do it") take the chat's
+// earlier metric, entity, channel and period. Pure: no I/O.
+//
+//   parseIntent(text, { now, history, names }) → intent
+//     history: earlier user messages of this chat, oldest first (strings)
+//     names:   { products: [{ sub, category }], categories: [name] } — the P&L / SKU-master product names; without it
+//              product and category entities are not recognised (the agent's own product match still runs)
+//   intentBlock(intent) → the text put in front of the question for the model
+//   intentLog(intent)   → a small object for chat_timing (ids and kinds only)
+//   headlineGuard(text, intent, opts) → { text, fixed: reason | null }
+import { resolveDateRange, rangeLabel } from './dateRange.js';
+import { METRICS, PNL_CHANNELS, periodType, sourcesFor } from './metricRegistry.js';
+import { buildCatalog, matchProducts, tokens } from './productMatch.js';
+import { nowInstant } from './dates.js';
+
+const lower = s => ' ' + String(s || '').toLowerCase().replace(/[’']/g, "'").replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim() + ' ';
+
+// metric phrases, longest match wins where two overlap ("net revenue" is not "net" + "revenue")
+const PHRASES = Object.entries(METRICS).map(([id, m]) => [id, new RegExp(`(?<![\\w-])(?:${m.words})(?![\\w])`, 'g')]);
+export function findMetrics(text) {
+  const t = lower(text);
+  const found = [];
+  for (const [id, re] of PHRASES) { re.lastIndex = 0; let m; while ((m = re.exec(t))) { found.push({ id, i: m.index, n: m[0].length }); if (!m[0].length) re.lastIndex++; } }
+  found.sort((a, b) => b.n - a.n || a.i - b.i);
+  const taken = [];
+  for (const f of found) if (!taken.some(g => f.i < g.i + g.n && g.i < f.i + f.n)) taken.push(f);
+  taken.sort((a, b) => a.i - b.i);
+  const ids = [...new Set(taken.map(f => f.id))];
+  // "P&L" with named P&L lines keeps only the named lines; "sales" next to a more specific sales metric is dropped
+  const out = ids.length > 1 ? ids.filter(id => !(id === 'gross_revenue' && taken.find(f => f.id === id && /^ ?sales ?$/.test(t.slice(f.i, f.i + f.n))) && ids.some(x => x !== id && METRICS[x].family !== 'inventory'))) : ids;
+  return { ids: out, spans: taken };
+}
+
+export const CHANNELS = [['d2c', /\bd2c\b|\bwebsite\b|\bshopify\b|\bmyfrido\b|\bown site\b/], ['amazon', /\bamazon\b|\bamz\b/], ['flipkart', /\bflipkart\b|\bfk\b/], ['myntra', /\bmyntra\b/], ['blinkit', /\bblinkit\b/], ['zepto', /\bzepto\b/], ['instamart', /\binstamart\b/], ['ebo', /\bebo\b|\bexperience stores?\b|\bretail\b/], ['cred', /\bcred\b/], ['firstcry', /\bfirstcry\b/], ['offline', /\boffline\b/], ['international', /\binternational\b/]];
+export const CHANNEL_LABEL = { d2c: 'D2C', amazon: 'Amazon', flipkart: 'Flipkart', myntra: 'Myntra', blinkit: 'Blinkit', zepto: 'Zepto', instamart: 'Instamart', ebo: 'EBO', cred: 'CRED', firstcry: 'Firstcry', offline: 'Offline', international: 'International' };
+const COURIERS = [['Bluedart', /\bblue ?dart\b|\bbludart\b/], ['Delhivery', /\bdelhivery\b/], ['Shadowfax', /\bshadowfax\b/], ['Xpressbees', /\bxpress ?bees\b/], ['Ekart', /\bekart\b/], ['DTDC', /\bdtdc\b/], ['ElasticRun', /\belastic ?run\b/], ['Safexpress', /\bsafexpress\b/]];
+const WAREHOUSES = [['BLR', /\bblr\b|\bbangalore\b|\bbengaluru\b/], ['GGN', /\bggn\b|\bgurgaon\b|\bgurugram\b/], ['PNQ', /\bpnq\b|\bpune\b/], ['MUM', /\bmum\b|\bmumbai\b|\bbhiwandi\b/], ['KOL', /\bkol\b|\bkolkata\b/], ['HYD', /\bhyd\b|\bhyderabad\b/], ['CHN', /\bchn\b|\bchennai\b/]];
+const SKU_CODE = /\b(fr-[a-z0-9]+(?:-[a-z0-9]+)+)\b/i;
+const BREAKDOWN = /\b(?:by|per|across)\s+(channels?|couriers?|categor(?:y|ies)|products?|sub-?categor(?:y|ies)|skus?|warehouses?|locations?|platforms?|days?|weeks?|months?|states?)\b|\b(channel|courier|category|product|sku|warehouse|location|platform|day|week|month|state)[- ]?wise\b|\b(breakdown|break ?down|split|top \d+|bottom \d+)\b/;
+
+// A follow-up that only changes one thing ("and CM2?", "Amazon?", "last 3 months", "for Nov") or asks to go on ("Do it").
+const GO_ON = /^\s*(?:(?:yes|yeah|yep|ok(?:ay)?|sure|please|pls)[\s,.!]*)*(?:do it|do that|go ahead|proceed|continue|fetch it|fetch (?:it|that|them|the data)|get it|pull it|run it|please do|yes please|go on|carry on|try again|retry)?[\s.!]*$/i;
+const FOLLOW_START = /^\s*(?:and|also|what about|how about|same for|same|now|then|ok(?:ay)?,?|for|in|on|plus|only|vs\.?|versus|compared? (?:to|with))\b/i;
+
+function catalogOf(names) {
+  if (!names?.products?.length) return null;
+  if (names._catalog) return names._catalog;
+  const rows = names.products.map((p, i) => ({ Sub_category: p.sub, Category_Name: p.category || '', Product_Code: `X${i}`, Name: '' }));
+  const cat = buildCatalog(rows);
+  Object.defineProperty(names, '_catalog', { value: cat, enumerable: false });
+  return cat;
+}
+
+function findEntity(text, names) {
+  const t = lower(text);
+  const sku = SKU_CODE.exec(t);
+  if (sku) return { level: 'sku', name: sku[1].toUpperCase(), names: [sku[1].toUpperCase()] };
+  const wh = WAREHOUSES.find(([, re]) => re.test(t));
+  const cour = COURIERS.filter(([, re]) => re.test(t));
+  const cat = catalogOf(names);
+  if (cat) {
+    // a category named on its own ("orthotics roas", "footwear CM2") is the category, not every product with that word
+    const cats = [...new Set((names.categories?.length ? names.categories : names.products.map(p => p.category)).filter(Boolean))];
+    const r = matchProducts(cat, text);
+    const m = r.mentions.find(x => x.kind !== 'sku');
+    if (m) {
+      const words = tokens(m.text).join(' ');
+      const asCat = cats.find(c => tokens(c).join(' ') === words);
+      if (asCat) return { level: 'category', name: asCat, names: [asCat] };
+      // the words in the order asked win over a word-set match: "posture corrector pro" is Orthotics Posture Corrector Pro,
+      // not also Ultimate Pro Posture Corrector (22 Dec 2026). "posture corrector" is still all four (each has it in order).
+      const phrase = ` ${words} `;
+      const all = m.matches;
+      const inOrder = all.filter(x => ` ${tokens(x.sub).join(' ')} `.includes(phrase));
+      const picked = inOrder.length && inOrder.length < all.length ? inOrder : all;
+      const subs = picked.map(x => x.sub);
+      return { level: 'product', name: subs[0], names: subs, category: picked[0].category, several: subs.length > 1, text: m.text };
+    }
+    const bare = cats.find(c => new RegExp(`(?<![a-z])${c.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z])`).test(t));
+    if (bare) return { level: 'category', name: bare, names: [bare] };
+  }
+  if (cour.length === 1) return { level: 'courier', name: cour[0][0], names: [cour[0][0]] };
+  if (wh) return { level: 'warehouse', name: wh[0], names: [wh[0]] };
+  return null;
+}
+
+function parseOne(text, { now, names }) {
+  const t = lower(text);
+  const { ids } = findMetrics(text);
+  const chans = CHANNELS.filter(([, re]) => re.test(t)).map(([c]) => c);
+  const entity = findEntity(text, names);
+  const range = resolveDateRange(text, now);
+  let period = null, comparison = null;
+  if (range && range.kind !== 'all') {
+    period = { kind: range.base_kind || range.kind, start: range.start, end: range.end, label: range.label, ...(range.days ? { days: range.days } : {}), ...(range.months ? { months: range.months } : {}), ...(range.empty ? { empty: true } : {}) };
+    if (range.kind === 'compare' && range.compare) {
+      const d = (s, e) => Math.round((Date.parse(e) - Date.parse(s)) / 864e5) + 1;
+      comparison = { current: { start: range.start, end: range.end, label: range.label }, previous: { start: range.compare.start, end: range.compare.end, label: range.compare.label }, days: d(range.start, range.end), previousDays: d(range.compare.start, range.compare.end) };
+      comparison.likeForLike = comparison.days === comparison.previousDays || (period.kind === 'month' && range.compare.kind === 'month');
+    }
+  }
+  const b = BREAKDOWN.exec(t);
+  const breakdown = b ? (b[1] || b[2] || b[3]).replace(/ies$/, 'y').replace(/s$/, '').replace(/^sub-?category$/, 'product') : null;
+  return { metrics: ids, entity, channel: chans.length === 1 ? chans[0] : chans.length > 1 ? null : null, channels: chans, period, comparison, breakdown };
+}
+
+const isEmpty = p => !p.metrics.length && !p.entity && !p.channels.length && !p.period;
+export function isFollowUp(text, cur) {
+  const s = String(text || '').trim();
+  if (!s) return false;
+  if (GO_ON.test(s)) return true;
+  const words = s.split(/\s+/).length;
+  if (FOLLOW_START.test(s) && words <= 10) return true;
+  // a short message that names only some of metric / entity / channel / period ("Amazon?", "last 3 months", "CM2?")
+  return words <= 5 && !isEmpty(cur) && !(cur.metrics.length && cur.entity && cur.period);
+}
+
+function merge(prior, cur) {
+  if (!prior) return cur;
+  return {
+    metrics: cur.metrics.length ? cur.metrics : prior.metrics,
+    entity: cur.entity || (cur.channels.length && prior.entity && ['courier', 'warehouse'].includes(prior.entity.level) ? null : prior.entity),
+    channel: cur.channels.length ? cur.channel : prior.channel,
+    channels: cur.channels.length ? cur.channels : prior.channels,
+    period: cur.period || prior.period,
+    comparison: cur.period ? cur.comparison : prior.comparison,
+    breakdown: cur.breakdown || (cur.metrics.length || cur.entity ? null : prior.breakdown),
+  };
+}
+
+export function parseIntent(text, { now = nowInstant(), history = [], names = null } = {}) {
+  let prior = null;
+  for (const h of history.slice(-4)) {
+    const p = parseOne(h, { now, names });
+    prior = prior && isFollowUp(h, p) ? merge(prior, p) : (isEmpty(p) ? prior : p);
+  }
+  const cur = parseOne(text, { now, names });
+  const followUp = !!prior && isFollowUp(text, cur);
+  const out = followUp ? merge(prior, cur) : cur;
+  const level = out.entity?.level || (out.channel ? 'channel' : 'company');
+  const pt = periodType(out);
+  const sources = [...new Set(out.metrics.flatMap(m => sourcesFor(m, level, pt).map(r => `${r.source} (${r.page})`)))];
+  return { ...out, level, periodType: pt, followUp, goOn: followUp && GO_ON.test(String(text || '').trim()), sources };
+}
+
+const fmtMetrics = ms => ms.map(m => METRICS[m]?.label || m).join(', ');
+export function intentLabel(intent) {
+  const parts = [];
+  if (intent.metrics.length) parts.push(fmtMetrics(intent.metrics));
+  if (intent.entity) parts.push(intent.entity.level === 'category' ? `${intent.entity.name} (category)` : intent.entity.several ? `${intent.entity.names.length} products matching "${intent.entity.text}"` : intent.entity.name);
+  if (intent.channel) parts.push(CHANNEL_LABEL[intent.channel] || intent.channel);
+  if (intent.comparison) parts.push(`${intent.comparison.current.label} vs ${intent.comparison.previous.label}`);
+  else if (intent.period) parts.push(intent.period.label);
+  return parts.join(' · ');
+}
+
+// The block for the model: what was asked, where each number must come from, what the headline must say.
+export function intentBlock(intent) {
+  if (!intent || (!intent.metrics.length && !intent.entity)) return '';
+  const L = ['QUESTION (parsed in code; answer exactly this):'];
+  L.push(`- metric: ${intent.metrics.length ? fmtMetrics(intent.metrics) : 'not named (use the topic of the chat)'}`);
+  L.push(`- entity: ${intent.entity ? `${intent.entity.level} ${intent.entity.several ? intent.entity.names.slice(0, 10).join(' | ') : intent.entity.name}${intent.entity.category ? ` (category ${intent.entity.category})` : ''}` : intent.channel ? `channel ${CHANNEL_LABEL[intent.channel]}` : 'company (all channels)'}`);
+  if (intent.channel) L.push(`- channel: ${CHANNEL_LABEL[intent.channel] || intent.channel}`);
+  if (intent.comparison) {
+    const c = intent.comparison;
+    L.push(`- comparison: ${c.current.label} (start=${c.current.start} end=${c.current.end}) vs ${c.previous.label} (start=${c.previous.start} end=${c.previous.end}) — ${c.likeForLike ? `like for like, ${c.days} complete days each` : 'different lengths'}. Use exactly these two ranges for every source; never compare a full period with a partial one. Show a % change column (pp for percentages).`);
+  } else if (intent.period) L.push(`- period: ${intent.period.label} (start=${intent.period.start} end=${intent.period.end})`);
+  if (intent.breakdown) L.push(`- breakdown: by ${intent.breakdown}`);
+  if (intent.sources.length) L.push(`- source (metric registry, the only allowed one): ${intent.sources.slice(0, 3).join('; ')}`);
+  if ((intent.level === 'product' || intent.level === 'category') && intent.metrics.some(m => METRICS[m]?.family === 'pnl' || ['units', 'asp', 'returns_pct', 'net_revenue'].includes(m))) {
+    L.push(`- product / category P&L numbers (ROAS, ad spend, CM1, CM2, returns, ASP) come ONLY from the pnl tool with product=${JSON.stringify(intent.entity.level === 'category' ? `category:${intent.entity.name}` : intent.entity.names.join('|'))} (the P&L drawer rows). Never use the 90-day ads file or a channel / company total for them, and never put a company or channel total in a product table's Total row.`);
+  }
+  L.push('- headline (first line): the asked metric for the asked entity and period, as a sentence with the number. Fetch any data you still need in this turn; never ask permission to fetch.');
+  return L.join('\n');
+}
+
+// What the question asked for, as one RegExp (lib/promiseCheck.js): the months / ranges of its periods, "compare", its
+// channel, its product's words and its metrics. A "Shall I fetch …?" that names one of them is an unfinished answer.
+const MON_FULL = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+export function askedRe(intent) {
+  if (!intent) return null;
+  const alt = [];
+  const monthsOf = p => { if (!p?.start) return; for (const d of [p.start, p.end]) { const m = Number(d.slice(5, 7)) - 1; alt.push(MON_FULL[m], MON[m]); } };
+  if (intent.comparison) { monthsOf(intent.comparison.current); monthsOf(intent.comparison.previous); alt.push('compar\\w*', 'variance', 'previous', 'last month', 'last week', 'same days'); }
+  else monthsOf(intent.period);
+  // (channel and metric words are left out: "Shall I break the same D2C P&L down by product?" is an offer, not a gap)
+  if (intent.entity?.name && !intent.entity.several) alt.push(...tokens(intent.entity.name).filter(w => w.length >= 4 && w !== 'orthotic'));
+  return alt.length ? new RegExp(`(?<![\\w])(?:${[...new Set(alt)].join('|')})(?![\\w])`, 'i') : null;
+}
+
+export const intentLog = intent => intent ? {
+  m: intent.metrics.slice(0, 4), lvl: intent.level, ch: intent.channel || null, ent: intent.entity ? (intent.entity.several ? `${intent.entity.names.length} products` : intent.entity.name).slice(0, 60) : null,
+  per: intent.periodType, cmp: intent.comparison ? `${intent.comparison.days}v${intent.comparison.previousDays}` : null, br: intent.breakdown, fu: intent.followUp || undefined,
+} : null;
+
+// ── answer guard (fixes 1 + 6): the first line states the asked metric for the asked entity and period ─────────────────
+const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MON_T = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// "nov 2026", "november 2026" → "Nov 2026"; lower-case month words are never right in a headline
+export const fixMonthNames = s => String(s).replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?(?=\s*(?:'|’)?\d{2,4}\b|\s*\(|\s+mtd\b)/g, (m, a) => MON_T[MON.indexOf(a.slice(0, 3))]);
+const plain = s => String(s || '').replace(/\*\*|__|`/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+const isSep = l => /^\s*\|?\s*:?-{2,}/.test(l);
+const metricRe = id => new RegExp(`(?<![\\w-])(?:${METRICS[id]?.words || id})(?![\\w])`, 'i');
+const entityRe = e => { const w = tokens(e.name).filter(x => x.length >= 3 && !['orthotic', 'frido'].includes(x)); return w.length ? new RegExp(w.slice(-2).map(x => x.replace(/y$/, '(?:y|ie)')).join('[\\s\\S]{0,40}'), 'i') : null; };
+
+// Where the answer itself states the asked metric: a metric-per-row table (Metric | Current | … ) or a column named like it.
+function valueFromTables(text, intent) {
+  const lines = String(text).split('\n');
+  for (const id of intent.metrics) {
+    if (id === 'pnl') continue;
+    const re = metricRe(id);
+    for (let i = 0; i + 2 < lines.length; i++) {
+      if (!/^\s*\|/.test(lines[i]) || !isSep(lines[i + 1])) continue;
+      const head = cells(lines[i]).map(plain);
+      let j = i + 2;
+      const body = [];
+      while (j < lines.length && /^\s*\|/.test(lines[j])) body.push(cells(lines[j++]));
+      // metric rows
+      const row = body.find(r => re.test(plain(r[0])) && !/breakeven|break-even/i.test(plain(r[0])) === !/breakeven/.test(id));
+      if (row && row[1] && /\d/.test(row[1])) return { id, value: plain(row[1]), col: head[1], change: head.length > 3 ? plain(row[head.length - 1]) : null, prev: head.length > 3 ? plain(row[2]) : null, prevCol: head[2] };
+      // metric column, entity row
+      const k = head.findIndex((h, n) => n > 0 && re.test(h));
+      if (k > 0 && body.length) {
+        const er = intent.entity ? entityRe(intent.entity) : null;
+        const r = er ? body.find(x => er.test(plain(x[0]))) : null;
+        if (r && /\d/.test(r[k] || '')) return { id, value: plain(r[k]), col: head[k] };
+      }
+    }
+  }
+  return null;
+}
+
+export function headlineGuard(text, intent, { hasRanked = false } = {}) {
+  if (!text || !intent || !intent.metrics.length || intent.metrics.includes('pnl') && intent.metrics.length === 1) return { text, fixed: null };
+  const lines = String(text).split('\n');
+  const i = lines.findIndex(l => l.trim());
+  if (i < 0 || /^\s*\|/.test(lines[i])) return { text, fixed: null };
+  let head = lines[i];
+  let fixed = null;
+  const months = fixMonthNames(head);
+  if (months !== head) { head = months; fixed = 'month_names'; }
+  // a table template ("— X (col), top of 12.") on a table that is not a ranked list
+  if (!hasRanked && /,\s*top of \d+\.\s*$/.test(plain(head))) { head = head.replace(/,\s*top of \d+\.\s*$/, '.'); fixed = 'top_of_n'; }
+  const p = plain(head);
+  const hasMetric = intent.metrics.some(id => metricRe(id).test(p)) || (intent.metrics.includes('cm2') && /cm2|profit after ads/i.test(p));
+  const er = intent.entity && !intent.entity.several && ['product', 'category', 'sku'].includes(intent.entity.level) ? entityRe(intent.entity) : null;
+  const hasEntity = !er || er.test(p);
+  if (hasMetric && hasEntity && /\d/.test(p)) { lines[i] = head; return { text: lines.join('\n'), fixed }; }
+  // rebuild the headline from the answer's own table (the numbers there passed the number check)
+  const v = valueFromTables(text, intent);
+  if (!v) { lines[i] = head; return { text: lines.join('\n'), fixed: fixed || 'headline_unfixed' }; }
+  const who = intent.entity && !intent.entity.several ? intent.entity.name : intent.channel ? CHANNEL_LABEL[intent.channel] : null;
+  const when = intent.comparison ? `${intent.comparison.current.label}` : intent.period ? intent.period.label : '';
+  const label = METRICS[v.id]?.label || v.id;
+  const tail = v.change && /\d/.test(v.change) ? ` vs ${v.prev} (${intent.comparison?.previous?.label || v.prevCol}), ${v.change}` : '';
+  const line = `**${label} ${v.value}**${who ? ` · ${who}` : ''}${intent.channel && who !== CHANNEL_LABEL[intent.channel] ? ` · ${CHANNEL_LABEL[intent.channel]}` : ''}${when ? ` · ${when}` : ''}${tail}.`;
+  // the old first line stays under the new headline only when it says something besides a number template
+  const keep = !/^\*\*[^*]+\*\*\s*[—-]/.test(head.trim()) && !/top of \d+/.test(head);
+  lines.splice(i, 1, line, ...(keep ? ['', head] : []));
+  return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n'), fixed: 'headline_rebuilt' };
+}
+
+export const P_CHANNELS = PNL_CHANNELS;
+export { rangeLabel };

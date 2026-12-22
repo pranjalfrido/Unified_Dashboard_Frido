@@ -46,7 +46,7 @@ function accessFor(metric) {
 }
 
 // → null (go to the agent) or { text, meta }. Never throws.
-export async function tryFastLane({ text, messages = null, user, attachments = [], anthropic, T, now = nowInstant() }) {
+export async function tryFastLane({ text, messages = null, user, attachments = [], anthropic, T, now = nowInstant(), noRouter = false }) {
   if (!fastLaneOn() || attachments.length || !text || text.length > 300) return null;
   try {
     const snap = await loadSnapshot();
@@ -82,7 +82,7 @@ export async function tryFastLane({ text, messages = null, user, attachments = [
     }
     let a = fastAnswer(snap, text, { now });
     let routed = null;
-    if (!a.ok && routerOn() && anthropic && /^(no known metric|unrecognised words)/.test(a.reason)) {
+    if (!a.ok && routerOn() && !noRouter && anthropic && /^(no known metric|unrecognised words)/.test(a.reason)) {
       T?.label('router');
       const r = await routeWithHaiku(anthropic, text);
       T?.mark('router');

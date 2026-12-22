@@ -30,7 +30,7 @@ const P = [
   ['cancel_pct', String.raw`cancel %|cancelled shipment rate|shipment cancel(?:lation)? rate`],
   ['cir_value', String.raw`cir value|customer[- ]initiated return value`],
   ['cir_pct_d2c', String.raw`cir %|customer[- ]initiated return rate(?: on d2c)?`],
-  ['return_pct_d2c', String.raw`overall return rate(?: \(rto \+ cir \+ cancellations\))?|return %|return rate|returns?(?= (?:breakdown|break down|split))`],
+  ['return_pct_d2c', String.raw`overall return rate(?: \(rto \+ cir \+ cancellations\))?|returns? %|returns? rate|returns? percentage|returns?(?= (?:breakdown|break down|split))`],
   ['ltv_cac_d2c', String.raw`ltv ?: ?cac|ltv to cac(?: ratio)?|(?:12-month )?lifetime value to acquisition cost ratio`],
   ['roas_d2c', String.raw`roas|return on ad spend`],
   ['cac_d2c', String.raw`cac|customer acquisition cost`],
@@ -44,6 +44,8 @@ const P = [
   ['asp', String.raw`asp|average selling price(?: per unit)?`],
   ['orders', String.raw`orders|order count|number of orders`],
   ['units', String.raw`units(?: sold)?`],
+  // 22 Dec 2026 (registry test): "shipments this month", "Delhivery shipments" (Logistics > Performance, forward)
+  ['shipments', String.raw`shipments|shipment count|number of shipments|total shipments`],
   ['new_customers_d2c', String.raw`new customers|new customer count`],
   ['doi', String.raw`doi|days of inventory(?: do we have)?|days of stock`],
   ['critical_low_skus', String.raw`skus are critically low|critically low skus|critical (?:and |& )?low skus`],

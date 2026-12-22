@@ -28,6 +28,8 @@ export async function loadCatalog() {
   return catalog;
 }
 export function resetCatalogCache() { cache = null; }
+// Sub-category + category of every SKU-master product, if the catalog is loaded (never waits for BigQuery; lib/intent.js).
+export const cachedCatalogProducts = () => (cache ? cache.catalog.products.map(p => ({ sub: p.sub, category: p.category })) : []);
 // SKU code → SKU master name, from the hourly catalog cache if it is loaded (never waits for BigQuery). Used for colour words.
 let namesMemo = { at: 0, map: null };
 export function cachedSkuNames() {
@@ -61,7 +63,9 @@ const STOP = new Set(('a an and any are as at be by can could did do does for fr
   'driver drivers explain where does did done being been had having plan planning target targets goal goals forecast estimate expected actual ' +
   'against among rank ranking ranked basis based bucket buckets band bands range ranges cm cm1 cm2 gm nr snd tat positive negative ' +
   // 20 Dec 2026 live: "Need arch support sleepers inventory"
-  'need needs needed want wants wanted kindly pls plz please check available availability remaining position level levels').split(/\s+/));
+  'need needs needed want wants wanted kindly pls plz please check available availability remaining position level levels ' +
+  // 22 Dec 2026: "… full month projection" fuzzy-matched "Protector". Comparison / projection words never name a product.
+  'projection projections projected project pace runrate run variance variances delta mom yoy wow qoq breakeven contribution').split(/\s+/));
 
 // Short names and common misspellings people type for product words (20 Dec 2026). Applied word by word, before matching.
 const ALIASES = { sleeper: 'slipper', sliper: 'slipper', slipr: 'slipper', chappal: 'slipper', insol: 'insole', inosle: 'insole', insloe: 'insole', cusion: 'cushion', cushon: 'cushion', corector: 'corrector', posure: 'posture' };

@@ -29,7 +29,7 @@ const mock = http.createServer((req, res) => {
     const last = body.messages?.at(-1);
     const sawTool = Array.isArray(last?.content) && last.content.some(b => b.type === 'tool_result');
     const timeNote = Array.isArray(last?.content) && last.content.some(b => b.type === 'text' && /Time limit/.test(b.text || ''));
-    calls.push({ q: first.slice(0, 400), tool_choice: body.tool_choice?.type, sawTool, timeNote, stream: !!body.stream });
+    calls.push({ q: first.slice(0, 3000), tool_choice: body.tool_choice?.type, sawTool, timeNote, stream: !!body.stream });   // 3000: the parsed-question block (lib/intent.js) now comes first
     const usage = { input_tokens: 12, output_tokens: 30, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 };
     const delay = /SLOWWRITE/.test(first) && sawTool ? 9000 : /SLOW/.test(first) && !sawTool ? 1500 : 50;
     await sleep(delay);

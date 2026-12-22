@@ -32,6 +32,13 @@ else throw new Error('PnLPage.jsx onSummary call changed — update scripts/buil
 const mOld = '[r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1 }]';
 if (!page.includes(mOld)) throw new Error('PnLPage.jsx margins line changed — update scripts/build-pnl-bundle.mjs');
 page = page.replace(mOld, '[r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1, spend: r.spend, cm2: r.cm2 }]');
+// third patch (22 Dec 2026): every Financial View row as the table and the product drawer show it (units, ASP, gross, net,
+// returns %, COGS %, GM %, SnD %, CM1 %, spend, ROAS, CM2 %), so a product / category answer (lib/pnlProduct.js) prints
+// the drawer's own numbers. Same buildFinancialRows call as the margins line above; nothing is recomputed in the connector.
+const rOld = 'rows, daily: Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date)), margins,';
+if (!page.includes(rOld)) throw new Error('PnLPage.jsx onSummary rows line changed — update scripts/build-pnl-bundle.mjs');
+const FV = ['cat', 'sc', 'gross', 'excRev', 'net', 'units', 'netUnits', 'totalReturnRev', 'spend', 'cogs', 'netCovered', 'anyCosted', 'gm', 'snd', 'sndNetCovered', 'anySnd', 'cm1', 'cm1Covered', 'cm2', 'cm2Covered', 'returnPct', 'spendPct', 'roas', 'asp', 'cogsPct', 'gmPct', 'sndPct', 'cm1Pct', 'cm2Pct', 'cogsEstimated'];
+page = page.replace(rOld, `${rOld}\n      fvRows: withMargins ? buildFinancialRows({ subCatData: activeData.subCatData, skuData: activeData.skuData, adSpendMap: activeAdSpendMap || {}, sndBySku: activeSndBySku, mobilityNetBySubCat: activeMobilityNetBySubCat, netScale: activeNetScale, cogsMonthlyMap, startDate: filters.start, endDate: filters.end }).allRows.map(r => ({ ${FV.map(k => `${k}: r.${k}`).join(', ')} })) : null,`);
 writeFileSync(pagePath, page);
 writeFileSync(path.join(work, 'entry.jsx'), "export { default } from './src/pnl/PnLPage.jsx';\n");
 

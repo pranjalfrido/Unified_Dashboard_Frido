@@ -103,6 +103,7 @@ check('loop continues once on a promise, never twice, never when forced final or
   !shouldContinue({ stopReason: 'tool_use', finalText: canary[0], nudged: false, forceFinal: false }) &&
   !shouldContinue({ stopReason: 'end_turn', finalText: fine[1], nudged: false, forceFinal: false }));
 const server = readFileSync(path.join(here, '..', 'server.js'), 'utf8');
-check('server.js tool loop uses shouldContinue + CONTINUE_NUDGE and gives one extra step', /shouldContinue\(\{ stopReason: response\.stop_reason/.test(server) && /CONTINUE_NUDGE/.test(server) && /iterations < MAX_STEPS \+ extraSteps/.test(server) && /extraSteps = 1/.test(server));
+// 22 Dec 2026: continueReason (promise or permission ask), at most two nudges, one extra step per nudge
+check('server.js tool loop uses continueReason + CONTINUE_NUDGE / PERMISSION_NUDGE and gives an extra step per nudge', /continueReason\(\{ stopReason: response\.stop_reason/.test(server) && /CONTINUE_NUDGE/.test(server) && /PERMISSION_NUDGE/.test(server) && /iterations < MAX_STEPS \+ extraSteps/.test(server) && /extraSteps = nudges/.test(server));
 
 console.log(bad ? `\n${bad} failed` : '\nAll checks passed'); process.exit(bad ? 1 : 0);

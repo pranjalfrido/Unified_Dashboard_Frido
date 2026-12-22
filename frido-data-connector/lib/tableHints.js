@@ -37,10 +37,42 @@ export function findTables(answer) {
   return { lines, tables: out };
 }
 
+// A comparison table (Metric | Nov 2026 | Dec MTD | Change …): on the phone, Metric · current · Change (22 Dec 2026, fix 7);
+// the rest is behind "View full table". → { key, show } for PulseTable (src/ask/phoneColumns.js) or null.
+const CHANGE_HEAD = /^(?:change|chg|variance|var\.?|δ|delta|diff(?:erence)?|growth|mom|wow|% change|change %|change \(%\)|vs\.?.*|▲\s?\/\s?▼)$|\bchange\b|\bvariance\b/i;
+const MON3 = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const CURRENT_HEAD = /\b(?:current|this|mtd|latest|now|to date)\b/i;
+const PREVIOUS_HEAD = /\b(?:previous|prev|last|prior|earlier|before)\b/i;
+function periodRank(h) {
+  const t = plain(h).toLowerCase();
+  const y = /\b(20\d\d)\b/.exec(t);
+  const m = MON3.findIndex(x => new RegExp(`\\b${x}`).test(t));
+  const d = /\b(\d{1,2})\s*[–-]\s*(\d{1,2})\b/.exec(t);
+  if (m < 0 && !y) return null;
+  return (y ? Number(y[1]) : 0) * 400 + (m >= 0 ? m : 0) * 32 + (d ? Number(d[2]) : 31);
+}
+export function compareHint(headers) {
+  if (headers.length < 4) return null;
+  const hs = headers.map(plain);
+  const chg = hs.findIndex((h, j) => j > 1 && CHANGE_HEAD.test(h));
+  if (chg < 0) return null;
+  const vals = hs.map((h, j) => j).filter(j => j > 0 && j !== chg && !CHANGE_HEAD.test(hs[j]));
+  if (vals.length < 2) return null;
+  let cur = vals.find(j => CURRENT_HEAD.test(hs[j]) && !PREVIOUS_HEAD.test(hs[j]));
+  if (cur === undefined) {
+    const ranked = vals.map(j => ({ j, r: periodRank(hs[j]) })).filter(x => x.r != null);
+    if (ranked.length >= 2) cur = ranked.sort((a, b) => b.r - a.r)[0].j;
+  }
+  if (cur === undefined) { const notPrev = vals.filter(j => !PREVIOUS_HEAD.test(hs[j])); cur = notPrev[0] ?? vals[0]; }
+  return { key: hs[cur], show: [hs[cur], hs[chg]] };
+}
+
 export function keyColumns(question, answer) {
   const q = String(question || '');
   const metric = METRICS.find(m => m.when.test(q));
   return findTables(answer).tables.map(t => {
+    const cmp = compareHint(t.headers);
+    if (cmp) return cmp;
     const cand = t.headers.map((h, j) => ({ h: plain(h), j })).filter(x => x.j > 0 && x.h);
     const order = metric ? metric.keys : [];
     for (const re of order) { const hit = cand.find(x => re.test(x.h)); if (hit) return hit.h; }
@@ -78,7 +110,9 @@ function toolTables(toolTexts) {
 const clean = c => String(c).replace(/ \(raw [-\d.]+\)/g, '').trim();
 const sameHeader = (a, b) => { const x = norm(a), y = norm(b); return x && y && (x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x)))); };
 
-export function fillTotals(answer, toolTexts = [], question = '') {
+// opts.entityLevel 'product' | 'category' | 'sku': the table is about products, so a Total cell is only ever the sum of its own
+// rows (never the connector's channel / company TOTAL: 22 Dec 2026, a product ad-spend table showed company spend ₹9.01 Cr).
+export function fillTotals(answer, toolTexts = [], question = '', opts = {}) {
   const { lines, tables } = findTables(answer);
   if (!tables.length) return answer;
   const tools = toolTables(toolTexts);
@@ -98,7 +132,7 @@ export function fillTotals(answer, toolTexts = [], question = '') {
       if (NOT_TOTALLED.test(h)) continue;
       // 1. the connector's own TOTAL for this column
       let val = null;
-      for (const tt of tools) {
+      for (const tt of (['product', 'category', 'sku'].includes(opts.entityLevel) ? [] : tools)) {
         const k = tt.headers.findIndex(x => sameHeader(x, h));
         if (k > 0 && tt.total[k] && clean(tt.total[k])) { val = clean(tt.total[k]); break; }
       }

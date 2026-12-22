@@ -70,6 +70,13 @@ export function previousPeriod(r) {
   return mk('range', addDays(s, -len), addDays(s, -1), 'previous period');
 }
 
+// The same days of another month as a month-to-date range: 1–21 Dec → 1–21 Nov (capped at that month's last day).
+function sameDaysOf(month, mtd) {
+  const s = new Date(month.start + 'T00:00:00Z'), e = new Date(mtd.end + 'T00:00:00Z');
+  const y = s.getUTCFullYear(), m = s.getUTCMonth();
+  return mk('range', ymd(y, m, 1), ymd(y, m, Math.min(e.getUTCDate(), monthEnd(y, m).getUTCDate())), 'same days');
+}
+
 function fyStartYear(d) { return d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; }
 function fyQuarterStart(d) {
   const m = d.getUTCMonth();
@@ -132,15 +139,21 @@ export function resolveDateRange(text, now = nowInstant()) {
     const yearA = m[2] || m[4] || null;
     const a = namedMonth(monthIdx(m[1]), yearA, today);
     let b = namedMonth(monthIdx(m[3]), m[4] || null, today);
-    if (!m[4]) { // the second month: the latest one not after the first
-      b = { y: a.y, m: monthIdx(m[3]) };
-      if (b.m > a.m) b.y -= 1;
+    if (!m[4]) {
+      // the second month as the latest one not after the first ("Jan vs Dec" = Jan 2026 vs Dec 2025) …
+      const before = { y: a.y - (monthIdx(m[3]) > a.m ? 1 : 0), m: monthIdx(m[3]) };
+      // … unless, with no year at all, the two latest months are closer ("Nov vs Dec" in Dec 2026 = Nov 2026 vs Dec 2026)
+      const gap = x => Math.abs((a.y * 12 + a.m) - (x.y * 12 + x.m));
+      b = !m[2] && gap(b) < gap(before) ? b : before;
     }
-    const ra = monthRange(a.y, a.m, today, m[0].trim());
-    const rb = monthRange(b.y, b.m, today, m[0].trim());
-    // MTD vs a full month compares the same days, like the dashboard's previous-period view.
-    const cmp = ra.kind === 'mtd' ? { ...previousPeriod(ra), phrase: m[0].trim() } : rb;
-    return { ...ra, kind: 'compare', compare: { kind: cmp.kind, start: cmp.start, end: cmp.end, label: cmp.label } };
+    let ra = monthRange(a.y, a.m, today, m[0].trim());
+    let rb = monthRange(b.y, b.m, today, m[0].trim());
+    // The current period is the later month, whichever order the question names them in ("Nov vs Dec" = Dec vs Nov).
+    if (ra.start < rb.start) [ra, rb] = [rb, ra];
+    // A month still in progress (MTD) is compared with the SAME days of the other month (22 Dec 2026: never a full month
+    // against a partial one). Two closed months compare whole months.
+    const cmp = ra.kind === 'mtd' ? sameDaysOf(rb, ra) : rb;
+    return { ...ra, kind: 'compare', base_kind: ra.kind, compare: { kind: cmp.kind, start: cmp.start, end: cmp.end, label: cmp.label } };
   }
 
   // 5. Relative phrases.
@@ -150,6 +163,8 @@ export function resolveDateRange(text, now = nowInstant()) {
     [/\bday before yesterday\b/, () => mk('day', addDays(today, -2), addDays(today, -2), 'day before yesterday')],
     [/\byesterday(?:'s)?\b/, () => mk('yesterday', yest, yest, 'yesterday')],
     [/\blast (\d{1,3}) days\b|\bpast (\d{1,3}) days\b|\bprevious (\d{1,3}) days\b/, mm => { const n = Number(mm[1] || mm[2] || mm[3]); return mk('last_n_days', addDays(today, -(n - 1)), today, `last ${n} days`, { days: n }); }],
+    // "last 3 months" = the 3 whole calendar months before this one (22 Dec 2026: product P&L trend follow-ups)
+    [/\b(?:last|past|previous) (\d{1,2}|two|three|four|five|six) months\b/, mm => { const w = { two: 2, three: 3, four: 4, five: 5, six: 6 }; const n = Number(w[mm[1]] || mm[1]); const y = today.getUTCFullYear(), mo = today.getUTCMonth(); return mk('last_n_months', ymd(y, mo - n, 1), monthEnd(y, mo - 1), `last ${n} months`, { months: n }); }],
     // Item 17: "last week" = the last full Mon–Sun; "week on week" alone = last week vs the week before.
     [/\blast (?:one |1 )?week\b|\bprevious week\b|\blast wk\b|\bweek (?:on|over) week\b|\bwow\b/, () => { const dow = (today.getUTCDay() + 6) % 7; const ws = addDays(today, -dow); return mk('last_week', addDays(ws, -7), addDays(ws, -1), 'last week'); }],
     // "This week" = Monday till yesterday (complete days, like MTD); compared with the same weekdays of last week.
@@ -186,7 +201,8 @@ export function resolveDateRange(text, now = nowInstant()) {
     return mk(curQ ? 'qtd' : 'quarter', s, curQ ? yest : e, `Q${q} FY${String(fy + 1).slice(2)}`);
   }
   // Same-month comparisons phrased relatively: "this month vs last month", "vs previous period".
-  const wantsPrev = /\b(?:vs\.?|versus|compared? (?:to|with)|change|growth|against|than)\b[^.?]*\b(?:previous period|last period|prior period|last month|previous month|same period|(?:the )?week before|previous week|prior week|last week|week earlier)\b|\bvs\.? (?:pp|previous)\b|\bmom\b|\bmonth on month\b|\bwow\b|\bweek (?:on|over) week\b/.test(t);
+  const bothMonths = /\b(?:last|previous|past) month\b/.test(t) && /\b(?:this|current) month\b|\bmtd\b|\bmonth to date\b/.test(t);
+  const wantsPrev = bothMonths || /\b(?:vs\.?|versus|compared? (?:to|with)|change|growth|against|than|variance|difference|diff|delta)\b[^.?]*\b(?:previous period|last period|prior period|last month|previous month|same period|(?:the )?week before|previous week|prior week|last week|week earlier)\b|\bvs\.? (?:pp|previous)\b|\bmom\b|\bm-o-m\b|\bmonth (?:on|over) month\b|\bwow\b|\bweek (?:on|over) week\b/.test(t);
   for (const [re, fn] of rel) {
     const mm = t.match(re);
     if (!mm) continue;
@@ -196,8 +212,18 @@ export function resolveDateRange(text, now = nowInstant()) {
       const p = previousPeriod(r);
       return { ...r, kind: 'compare', base_kind: r.kind, compare: { kind: p.kind, start: p.start, end: p.end, label: p.label } };
     }
-    if (wantsPrev && r.kind === 'last_month' && /\bthis month\b|\bmtd\b/.test(t)) continue; // "this month vs last month" handled by mtd
+    if (wantsPrev && r.kind === 'last_month' && (bothMonths || /\bthis month\b|\bcurrent month\b|\bmtd\b/.test(t))) continue; // "this month vs last month" handled by mtd
+    // "… vs last month" with no current period named: this month (complete days) vs the same days of last month
+    if (wantsPrev && r.kind === 'last_month' && /\b(?:vs\.?|versus|compared? (?:to|with)|against|than|over|from)\s+(?:the\s+)?(?:last|previous|past) month\b/.test(t)) {
+      const cur = mk('mtd', ymd(today.getUTCFullYear(), today.getUTCMonth(), 1), yest, 'this month till yesterday');
+      if (!cur.empty) { const p = previousPeriod(cur); return { ...cur, kind: 'compare', base_kind: 'mtd', compare: { kind: p.kind, start: p.start, end: p.end, label: p.label } }; }
+    }
     return r;
+  }
+  // "MoM" / "month on month" with no period named: this month (complete days) vs the same days of last month.
+  if (wantsPrev && /\bmom\b|\bm-o-m\b|\bmonth (?:on|over) month\b/.test(t)) {
+    const r = mk('mtd', ymd(today.getUTCFullYear(), today.getUTCMonth(), 1), yest, 'this month till yesterday');
+    if (!r.empty) { const p = previousPeriod(r); return { ...r, kind: 'compare', base_kind: 'mtd', compare: { kind: p.kind, start: p.start, end: p.end, label: p.label } }; }
   }
 
   // 6. A single day: "27 Oct 2026", "on 1 Nov", "Nov 27", "1 March 2023".

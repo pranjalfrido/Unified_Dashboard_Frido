@@ -19,7 +19,7 @@ import { writeAuditLog } from './lib/audit.js';
 import { checkBudget, trackUsage, sendLimitEmail, getStats } from './lib/costTracker.js';
 import { formatTsv, unformattedNumbers } from './lib/format.js';
 import { runOosPage } from './lib/oosPage.js';
-import { runPnlTool, TABS as PNL_TAB } from './lib/pnlTool.js';
+import { runPnlTool, TABS as PNL_TAB, getPnlSummary } from './lib/pnlTool.js';
 import { runCnTool } from './lib/cnTool.js';
 import { runDashboardApi, ENDPOINTS as DASH_ENDPOINTS } from './lib/dashboardApi.js';
 import { isBillingError, alertBilling, UNAVAILABLE_MESSAGE } from './lib/billingAlert.js';
@@ -48,14 +48,17 @@ import { chooseModel, OPUS, SONNET, allowsForcedTool } from './lib/modelChoice.j
 const FLOW_MODEL = 'claude-sonnet-4-6';
 import { detectFlow, preflightDenial, planMarkdown, resultMarkdown, parseSettingChange, classifyFollowUp, answerQuestion, phoneHints, isLiquidationTopic, ASK_LINE, ACK_LINE } from './lib/liquidationFlow.js';
 import { buildKnowledge, sectionsForTopics, TOPICS } from './lib/knowledgeSections.js';
-import { shouldContinue, CONTINUE_NUDGE } from './lib/promiseCheck.js';
+import { continueReason, CONTINUE_NUDGE, PERMISSION_NUDGE } from './lib/promiseCheck.js';
+import { parseIntent, intentBlock, intentLog, headlineGuard, askedRe } from './lib/intent.js';
+import { checkToolSource } from './lib/metricRegistry.js';
+import { names as pnlNames, pnlLaneAnswer, pnlComparePrerun } from './lib/pnlLane.js';
 import { fetchEndpoint } from './lib/dashboardApi.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
 import { getBQ, guardSql } from './lib/bigquery.js';
 import { startTiming } from './lib/timing.js';
 import { tryFastLane, fastLaneOn } from './lib/fastPath.js';
 import { startSnapshotSchedule, setPayloadHook } from './lib/snapshotLive.js';
-import { warmFromPayload, warmTabs } from './lib/pnlCache.js';
+import { warmFromPayload, warmTabs, warmLikeForLike } from './lib/pnlCache.js';
 import { runPnl } from './lib/pnlHeadless.js';
 import { HAIKU } from './lib/router.js';
 import { runInventoryOpportunity, defaultSettings, mergeSettings, flowMessageFromChat, parseHidden, settingsFromChat, planText, resultText, buildWorkbook, SALES_SQL } from './lib/inventoryOpportunity.js';
@@ -424,7 +427,7 @@ async function executeDashboardApi(user, args, seen) {
 
 const DASHBOARD_API_DESCRIPTION = `Read the numbers a dashboard page shows by calling the page's own /api endpoint (same params the page sends). USE THIS FIRST for any dashboard question (read knowledge ENDPOINT_MAP.md for which endpoint, params and paths answer which question). endpoint: one of ${Object.keys(DASH_ENDPOINTS).join(', ')}. params: the request body the page sends (e.g. {start,end} or {months:['2026-09']}). paths: dot-paths into the response ("a.b", "rows.*.sku"); describe:true returns the response structure instead. For arrays of rows you can add groupBy (field), sum (fields to add up), sortBy, limit (default 20, max 50: longer lists are cut and the TOTAL covers all rows). First call for given params can take up to ~60-90 s, repeats are cached 30 min. Read-only. For logistics, logistics-data-*, bq, pnl-data*, customer the result STARTS with "PAGE METRICS": every percentage the page shows (FASR, RASR, Z-RTO, RTO, delivered, SLA/EDD breach, NDR, NDR resolved, SLA-met, TAT averages and buckets; Overview return %s; customer rates), computed with the page's own formulas: quote those values, never divide counts yourself. Logistics scope is locked: default = Logistics → Performance (forward shipments, as the page); pass scope "overview" only when the user asks about the Overview page's Logistics strip (every direction). Pass params.shipmentType only when the user asks for reverse or all directions.`;
 
-const PNL_TOOL_DESCRIPTION = 'P&L for ONE channel and period exactly as the dashboard P&L page computes it: gross, net revenue, COGS (and which COGS month is used), COGS %, gross margin, SnD, CM1, CM1 %, marketing %, CM2. Use for ANY P&L, COGS total, CM1, margin or marketing-% question. Arguments: channel (d2c, amazon, flipkart, ebo, offline, blinkit, zepto, instamart, cred, firstcry, myntra), month "YYYY-MM" OR start and end dates (IST), breakdown (true = also top/bottom product margins). Overall P&L is not available. Takes up to ~90 seconds on the first call for a period.';
+const PNL_TOOL_DESCRIPTION = 'P&L for ONE channel and period exactly as the dashboard P&L page computes it: gross, net revenue, COGS (and which COGS month is used), COGS %, gross margin, SnD, CM1, CM1 %, marketing %, CM2. Use for ANY P&L, COGS total, CM1, margin or marketing-% question. Arguments: channel (d2c, amazon, flipkart, ebo, offline, blinkit, zepto, instamart, cred, firstcry, myntra), month "YYYY-MM" OR start and end dates (IST), breakdown (true = also top/bottom product margins), product (one product = SKU-master sub-category, several joined with "|", or "category:<name>": returns that product\'s Financial View row = the product drawer: units, ASP, gross, net, returns %, COGS %, GM %, SnD %, CM1, ad spend, ROAS, breakeven ROAS, CM2 — the ONLY source for a product\'s or category\'s ROAS / ad spend / CM1 / CM2 / returns / ASP), previous_start + previous_end (a like-for-like comparison period: adds a current | previous | change table). Overall P&L is not available. Takes up to ~90 seconds on the first call for a period.';
 
 const INVENTORY_COST_DESCRIPTION = 'Inventory valued at cost, exactly as the Inventory Health > "Inventory cost detail" card shows it (needs the Inventory Cost Detail permission). Use for: inventory value (₹) by product, SKU or category, units, DOI and status, which SKUs have no COGS (and what they are valued at), and which COGS month is used. Rule of the card: SKU value = own COGS x units; if the SKU has no COGS, the average COGS of its sub-category x units; if neither, not valued. Counts are SKUs with stock > 0 only. Every total, count and subtotal is calculated by the tool: copy them, never add rows yourself. Say which COGS month the rates come from (the tool states it, e.g. "Sep 2026, carried forward") and that stock is the Regular facilities of the Inventory Health page. Read-only.';
 
@@ -617,10 +620,37 @@ const httpServer = http.createServer(async (req, res) => {
       out.send(200, { text: denial, sql: null, model: null, tableKeys: [], monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
       return;
     }
+    // Question understanding (22 Dec 2026, fix 1): metric, entity, channel, period, comparison, breakdown parsed in code before any
+    // tool call; follow-ups take the chat's earlier ones. Logged as ids only (chat_timing.intent), never answer text.
+    const priorUserTexts = messages.slice(0, -1).filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? ''));
+    let intent = null;
+    let intentNames = pnlNames();
+    if (!intentNames && !flow) { const c = await withDeadline(loadCatalog().catch(() => null), 3000); if (c && c !== TIMED_OUT) intentNames = pnlNames(); }
+    try { intent = flow || isAcknowledgement(lastUserMsg) ? null : parseIntent(lastUserMsg, { history: priorUserTexts, names: intentNames }); } catch (e) { console.error('Intent parse skipped:', String(e?.message || e).slice(0, 120)); }
+    if (intent) T.set('intent', intentLog(intent));
+    // P&L lane (fixes 3 + 5): a product / category / channel P&L question answered in code from the P&L page's own rows (the
+    // drawer's numbers), with no model call. Anything it does not cover returns null and the agent answers below.
+    const pnlDeps = {
+      getSummary: (tab, start, end) => getPnlSummary(tab, start, end),
+      access: tab => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkPnl(user, tab); },
+      status: label => out.status(label),
+    };
+    if (intent && !flow) {
+      let lane = null;
+      try { lane = await withDeadline(pnlLaneAnswer(intent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('pnl_lane', `error: ${String(e?.message || e).slice(0, 80)}`); }
+      if (lane === TIMED_OUT) { lane = null; T.count('pnl_lane_timeout'); }
+      if (lane?.text) {
+        const laneTiming = T.finish({ path: 'pnl_lane', kind: lane.meta?.kind || (lane.denied ? 'denied' : null), ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_pnl_lane', allowed: !lane.denied, kind: lane.meta?.kind || null, tab: lane.meta?.tab || null, source: lane.meta?.source || lane.meta?.sources || null, intent: intentLog(intent) });
+        if (laneTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...laneTiming });
+        out.send(200, { text: lane.text, sql: null, model: null, tableKeys: lane.tableKeys || [], fast: true, ...(laneTiming && body?.debugTiming === true ? { timing: laneTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
     // Fast lane (NAVAI_FAST=1 only; lib/fastPath.js): a single simple metric question answered from the hourly snapshot,
     // no model call. Anything it is unsure of returns null / declined and goes on to the agent below unchanged.
     if (!flow) {
-      const fast = await tryFastLane({ text: lastUserMsg, messages, user, attachments: lastAttached, anthropic, T });
+      const fast = await tryFastLane({ text: lastUserMsg, messages, user, attachments: lastAttached, anthropic, T, noRouter: !!intent?.entity && ['product', 'category', 'sku'].includes(intent.entity.level) });
       const ru = fast?.routed?.usage;
       if (ru) await trackUsage({ model: HAIKU, inputTokens: ru.input_tokens || 0, outputTokens: ru.output_tokens || 0, user }).catch(() => {});
       if (fast?.text) {
@@ -752,6 +782,9 @@ const httpServer = http.createServer(async (req, res) => {
           start: { type: 'string', description: 'Start date YYYY-MM-DD (instead of month)' },
           end: { type: 'string', description: 'End date YYYY-MM-DD (instead of month)' },
           breakdown: { type: 'boolean', description: 'Also return top/bottom product margins' },
+          product: { type: 'string', description: 'One product (sub-category) name, several joined with |, or category:<name>: the product drawer rows' },
+          previous_start: { type: 'string', description: 'Comparison period start YYYY-MM-DD (like for like: the same days)' },
+          previous_end: { type: 'string', description: 'Comparison period end YYYY-MM-DD' },
         },
         required: ['channel'],
       },
@@ -849,7 +882,16 @@ const httpServer = http.createServer(async (req, res) => {
         if (r.ok) { preCompare = r; toolTexts.push(r.text); T.count('category_totals_prerun'); }
         else T.count('category_totals_not_covered');
       }
-      const preBlock = [periodNote, preCompare ? `${preCompare.text.startsWith('category_totals') ? 'CATEGORY TOTALS' : 'PERIOD COMPARE'} (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
+      // P&L like-for-like compare (fix 5) for a P&L question the lane left to the model (a "why"): both periods computed here.
+      let pnlPre = null;
+      if (intent?.comparison && !preCompare) {
+        const doneP = out.status('Comparing the two P&L periods');
+        try { pnlPre = await withDeadline(pnlComparePrerun(intent, lastUserMsg, pnlDeps), B.left() - 20000); } catch { pnlPre = null; }
+        doneP();
+        if (pnlPre === TIMED_OUT) pnlPre = null;
+        if (pnlPre?.text) { toolTexts.push(pnlPre.text); T.count('pnl_compare_prerun'); }
+      }
+      const preBlock = [intentBlock(intent), periodNote, pnlPre?.text ? `P&L PERIOD COMPARE (computed by the connector from the P&L page for this question, like for like: write the answer from it):\n${pnlPre.text}` : '', preCompare ? `${preCompare.text.startsWith('category_totals') ? 'CATEGORY TOTALS' : 'PERIOD COMPARE'} (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
       if (preBlock && loopMessages.length && loopMessages[loopMessages.length - 1].role === 'user') {
         const last = loopMessages[loopMessages.length - 1];
         last.content = Array.isArray(last.content) ? [{ type: 'text', text: preBlock }, ...last.content] : `${preBlock}
@@ -882,6 +924,8 @@ ${last.content}`;
       const pendingTools = new Set();
       let extraSteps = 0;      // +1 once when an answer ends with a promise instead of a number (see lib/promiseCheck.js)
       let promiseNudged = false;
+      let nudges = 0;           // continue nudges sent (promise / permission ask), at most 2 per question
+      const asked = askedRe(intent);
       const failures = [];      // "tool: reason" for every tool call that failed, shown when nothing could be computed
       let lastStop = '';
       const reuse = new Map();
@@ -901,7 +945,7 @@ ${last.content}`;
           max_tokens: wantOpus ? 16000 : 8192,
           system: systemBlocks,
           tools,
-          tool_choice: forceFinal ? { type: 'none' } : (iterations === 1 && !preCompare && allowsForcedTool(model) ? { type: 'any' } : { type: 'auto' }),
+          tool_choice: forceFinal ? { type: 'none' } : (iterations === 1 && !preCompare && !pnlPre?.text && allowsForcedTool(model) ? { type: 'any' } : { type: 'auto' }),
           messages: withCache(loopMessages),
         };
         if (wantOpus) reqParams.thinking = { type: 'adaptive' };
@@ -926,11 +970,15 @@ ${last.content}`;
         if (response.stop_reason !== 'tool_use') {
           // An answer that ends by announcing a next step ("Let me fetch it.") or by sending the user to the page is not an
           // answer: run the loop once more with tools, once per question.
-          if (shouldContinue({ stopReason: response.stop_reason, finalText, nudged: promiseNudged, forceFinal })) {
+          // Fix 4 (22 Dec 2026): asking permission to fetch ("Shall I fetch Nov?"), or saying data is needed with no number, is
+          // not an answer either: fetch it in the same turn (at most two nudges per question).
+          const why = continueReason({ stopReason: response.stop_reason, finalText, nudges, forceFinal, asked });
+          if (why) {
             promiseNudged = true;
-            T.count('promise_check_fired');
-            extraSteps = 1;
-            loopMessages = [...loopMessages, { role: 'assistant', content: response.content }, { role: 'user', content: [{ type: 'text', text: CONTINUE_NUDGE }] }];
+            nudges++;
+            T.count(why === 'permission' ? 'permission_check_fired' : 'promise_check_fired');
+            extraSteps = nudges;
+            loopMessages = [...loopMessages, { role: 'assistant', content: response.content }, { role: 'user', content: [{ type: 'text', text: why === 'permission' ? PERMISSION_NUDGE : CONTINUE_NUDGE }] }];
             finalText = '';
             continue;
           }
@@ -941,7 +989,8 @@ ${last.content}`;
         // Execute tool calls using the same executeTool() as MCP. All tool calls of one turn run at the same time (plan P2.8:
         // tool time becomes the longest call, not the sum); their results are applied below in the order the model asked.
         const toolResults = [];
-        const runTool = async (block, reuseKey, reusedHit, sqlStop) => {
+        const runTool = async (block0, reuseKey, reusedHit, sqlStop, inputOverride) => {
+          const block = inputOverride ? { ...block0, input: inputOverride } : block0;
           const { command, target } = block.input;
           const label = toolLabel(block.name, block.input);
           const doneTool = reusedHit || sqlStop ? () => {} : out.status(label);
@@ -980,11 +1029,16 @@ ${last.content}`;
           const reuseKey = block.name === 'find_product' || block.name === 'load_knowledge' ? null : `${block.name}:${JSON.stringify(block.input)}`;
           const reusedHit = !!(reuseKey && reuse.has(reuseKey));
           // ad-hoc SQL: page numbers first (returns), at most MAX_SQL queries per question (lib/sqlGuard.js)
-          const sqlStop = block.name === 'run_command' && target === 'bigquery' && !reusedHit ? sqlGuard(command, { question: chatQuestion, sqlCount }) : null;
+          let sqlStop = block.name === 'run_command' && target === 'bigquery' && !reusedHit ? sqlGuard(command, { question: chatQuestion, sqlCount }) : null;
+          // the metric registry (fix 2): a source the question's metric / level / period may not use is refused with the right one;
+          // a like-for-like range or the product of the question is put into the call (lib/metricRegistry.js checkToolSource)
+          const src = sqlStop ? null : checkToolSource(intent, block.name, block.input || {}, { question: chatQuestion });
+          if (src?.block) { sqlStop = src.block; T.count('registry_blocked'); }
+          if (src?.input) T.count(`registry_${src.note}`);
           if (block.name === 'run_command' && target === 'bigquery' && !reusedHit && !sqlStop) sqlCount++;
           if (sqlStop) T.count('sql_guard_stopped');
           const toolStart = Date.now();
-          jobs.push({ block, reuseKey, reusedHit, toolStart, promise: runTool(block, reuseKey, reusedHit, sqlStop) });
+          jobs.push({ block, reuseKey, reusedHit, toolStart, promise: runTool(block, reuseKey, reusedHit, sqlStop, src?.input || null).then(r => (src?.input && r?.ok && typeof r.text === 'string' ? { ...r, text: `(Run with ${JSON.stringify(src.input).slice(0, 240)}: ${src.note === 'like_for_like_range' ? 'the like-for-like range of the question' : "the question's product"}.)\n${r.text}` } : r)) });
         }
         if (jobs.length > 1) T.count('tools_parallel');
         const settled = await Promise.all(jobs.map(j => j.promise.catch(e => ({ ok: false, error: String(e?.message || e), text: '' }))));
@@ -1234,7 +1288,18 @@ ${last.content}`;
       if (syncNotes.size && !/still syncing/i.test(finalText)) finalText += `\n\n${[...syncNotes].join(' ')}`;
 
       // A Total row is never empty (the connector's own totals fill it) and each table's key column is marked for the phone view.
-      finalText = fillTotals(finalText, toolTexts, lastUserMsg);
+      // Fixes 1, 2, 6: a product answer never carries a channel / company total; a single product's table has no Total row; the
+      // headline states the asked metric for the asked entity and period (rebuilt from the answer's own table if it does not).
+      if (intent && finalText && !hardStop) {
+        if (intent.entity?.level === 'product' && !intent.entity.several) {
+          const noTot = finalText.split('\n').filter(l => !/^\s*\|\s*\**\s*(?:grand\s+)?total\b/i.test(l)).join('\n');
+          if (noTot !== finalText) { T.count('answer_fix_product_total_dropped'); finalText = noTot; }
+        }
+        const hg = headlineGuard(finalText, intent, { hasRanked: /\btop\s*\d+|\bbest\b|\bworst\b|\brank/i.test(lastUserMsg) });
+        if (hg.fixed) T.count(`answer_fix_${hg.fixed}`);
+        finalText = hg.text;
+      }
+      finalText = fillTotals(finalText, toolTexts, lastUserMsg, { entityLevel: intent?.level });
       const tableKeys = keyColumns(lastUserMsg, finalText);
 
       doneChecking();
@@ -1290,6 +1355,11 @@ httpServer.listen(PORT, () => {
   setPayloadHook(async (name, data) => {
     const daily = captureSalesDaily(name, data);
     const warm = warmTabs().length ? await warmFromPayload(name, data, runPnl) : null;
+    // like-for-like previous range (same days of last month), once per day, in the background (lib/pnlCache.js)
+    if (name === 'pnl-data' && warmTabs().length) {
+      const mtd = { mtdStart: data?.mtdStart, mtdEnd: data?.mtdEnd };
+      setTimeout(() => { warmLikeForLike('pnl-data', mtd, runPnl).then(r => { if (r && !r.skipped) log({ user: 'system', role: 'system', target: 'pnl_warm_lfl', allowed: true, ...r }); }).catch(() => {}); }, 90000);   // after the build: one big payload in memory at a time
+    }
     return daily || warm ? { ...(warm || {}), ...(daily ? { sales_daily: daily } : {}) } : null;
   });
   if (fastLaneOn() && !process.env.NAVAI_SNAPSHOT_URL) startSnapshotSchedule(); // fast-lane snapshot: build now, then hourly
