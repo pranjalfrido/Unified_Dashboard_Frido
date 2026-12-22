@@ -7,14 +7,15 @@
 //   wantsLane(intent, question)               → null | { kind: 'product' | 'family' | 'category' | 'channel' | 'months', … }
 //   pnlLaneAnswer(intent, question, deps)     → null | { text, tableKeys, meta }
 //   pnlComparePrerun(intent, question, deps)  → null | { text } (the compare table for the agent's "why" answers)
-// deps: { getSummary(tab, start, end) → { summary, asOf, source }, access(tab) → { ok, text } , status(label) → done() }
+// deps: { getSummary(tab, start, end) → { summary, asOf, source }, access(tab) → { ok, text } , status(label) → done(), cogsNote(start, end) → the COGS basis sentence (optional) }
 import { PNL_ROW_METRICS, PNL_CHANNELS } from './metricRegistry.js';
 import { TABS } from './pnlTool.js';
-import { rowsFor, valuesOf, channelValues, productCard, compareCard, familyTable, monthsTable, projectionLine, periodName } from './pnlProduct.js';
+import { rowsFor, valuesOf, channelValues, productCard, compareCard, familyTable, monthsTable, projectionLine, periodName, fullPnlCard, altRows } from './pnlProduct.js';
 import { cachedPnlNames } from './pnlCache.js';
 import { cachedCatalogProducts } from './productMatch.js';
-import { CHANNEL_LABEL } from './intent.js';
+import { CHANNEL_LABEL, LIST_Q } from './intent.js';
 import { istDates } from './dates.js';
+import { formatRupees } from './format.js';
 
 export function names() {
   const seen = new Map();
@@ -29,6 +30,10 @@ const CHANNEL_PNL = new Set(['pnl', 'cm1', 'cm2', 'cogs', 'gross_margin', 'snd']
 
 export function wantsLane(intent, question) {
   if (!intent || AGENT_WORDS.test(String(question || ''))) return null;
+  // a list / ranking ("Which D2C products have negative CM2") → the product list path, never one card (canary 22 Dec)
+  if (intent.list || LIST_Q.test(String(question || ''))) return null;
+  // a sub-channel (MyFrido, Mobility, Amazon SC / VC, quick commerce): the P&L tabs here are whole channels
+  if (intent.subChannel) return null;
   if (intent.breakdown && intent.breakdown !== 'month') return null;
   const metrics = intent.metrics.length ? intent.metrics : (intent.entity && ['product', 'category'].includes(intent.entity.level) && intent.followUp ? ['pnl'] : []);
   if (!metrics.length || !metrics.every(m => PNL_ROW_METRICS.includes(m))) return null;
@@ -81,7 +86,17 @@ export async function pnlLaneAnswer(intent, question, deps) {
   const done = deps.status?.(intent.comparison ? 'Comparing the two P&L periods' : 'Reading the P&L');
   try {
     const entity = intent.entity && ['product', 'category'].includes(intent.entity.level) ? intent.entity : null;
-    const valuesFor = (summary, ent) => (ent ? valuesOf(rowsFor(summary, ent)) : channelValues(summary));
+    const aliases = [];
+    const valuesFor = (summary, ent) => {
+      if (!ent) return channelValues(summary);
+      const rows = rowsFor(summary, ent);
+      if (rows.length) return valuesOf(rows);
+      const alt = altRows(summary, ent);   // listed under another name on this tab
+      if (alt.alias) { if (!aliases.includes(alt.alias)) aliases.push(alt.alias); return valuesOf(alt.rows); }
+      return null;
+    };
+    const aliasNote = () => aliases.map(a => `${CHANNEL_LABEL[want.channel]} lists this product as "${a}".`);
+    const missing = async (period) => noRow(entity, want.channel, period, notes, altRows((await deps.getSummary(tab, period.start, period.end)).summary, entity).related);
     if (want.kind === 'months') {
       const ranges = monthRanges(period);
       const months = [];
@@ -93,9 +108,9 @@ export async function pnlLaneAnswer(intent, question, deps) {
       const { current, previous } = intent.comparison;
       const [a, b] = await Promise.all([deps.getSummary(tab, current.start, current.end), deps.getSummary(tab, previous.start, previous.end)]);
       const cur = valuesFor(a.summary, entity), prev = valuesFor(b.summary, entity);
-      if (!cur || !prev) return noRow(entity, want.channel, !cur ? current : previous, notes);
+      if (!cur || !prev) return missing(!cur ? current : previous);
       const projection = intent.metrics.includes('pnl') || intent.metrics.includes('net_revenue') ? projectionLine(cur, current) : null;
-      const c = compareCard({ cur, prev, entity, channel: want.channel, current: { ...current, days: intent.comparison.days }, previous: { ...previous, days: intent.comparison.previousDays }, metrics: want.metrics, asOf: a.asOf, prevAsOf: b.asOf, projection, notes });
+      const c = compareCard({ cur, prev, entity, channel: want.channel, current: { ...current, days: intent.comparison.days }, previous: { ...previous, days: intent.comparison.previousDays }, metrics: want.metrics, asOf: a.asOf, prevAsOf: b.asOf, projection, notes: [...aliasNote(), ...notes] });
       return { ...c, meta: { kind: `pnl_compare_${entity ? entity.level : 'channel'}`, tab, sources: `${a.source}+${b.source}` } };
     }
     const g = await deps.getSummary(tab, period.start, period.end);
@@ -104,20 +119,31 @@ export async function pnlLaneAnswer(intent, question, deps) {
       return f ? { ...f, meta: { kind: 'pnl_family', tab, source: g.source } } : noRow(entity, want.channel, period, notes);
     }
     const values = valuesFor(g.summary, entity);
-    if (!values) return noRow(entity, want.channel, period, notes);
-    const card = productCard({ values, entity, channel: want.channel, start: period.start, end: period.end, metrics: want.metrics, asOf: g.asOf, notes });
+    if (!values) return missing(period);
+    // a whole P&L ("Full D2C P&L for last month", "posture corrector pro P&L"): the waterfall card with the COGS basis
+    if (want.metrics.includes('pnl')) {
+      let cogsNote = null;
+      try { cogsNote = deps.cogsNote ? await deps.cogsNote(period.start, period.end) : null; } catch { cogsNote = null; }
+      const f = fullPnlCard({ values, entity, channel: want.channel, start: period.start, end: period.end, asOf: g.asOf, cogsNote, notes: [...aliasNote(), ...notes] });
+      return { ...f, meta: { kind: `pnl_full_${entity ? entity.level : 'channel'}`, tab, source: g.source } };
+    }
+    const card = productCard({ values, entity, channel: want.channel, start: period.start, end: period.end, metrics: want.metrics, asOf: g.asOf, notes: [...aliasNote(), ...notes] });
     return { ...card, meta: { kind: `pnl_${entity ? entity.level : 'channel'}`, tab, source: g.source } };
   } finally { done?.(); }
 }
 
-function noRow(entity, channel, period, notes) {
+// Checked against the tab's own rows: no row under the asked name, none containing its words in order (another name on
+// this tab). Related rows of the tab are listed so a differently named product is visible (canary 22 Dec, Amazon PCP).
+function noRow(entity, channel, period, notes, related = []) {
   const who = entity ? (entity.level === 'category' ? `the ${entity.name} category` : entity.name) : CHANNEL_LABEL[channel];
-  return { text: [`**No ${CHANNEL_LABEL[channel]} P&L row for ${who} in ${periodName(period.start, period.end)}** — it had no ${CHANNEL_LABEL[channel]} sales in that period, so the P&L page shows no numbers for it.`, ...notes, '', `Source: P&L → ${CHANNEL_LABEL[channel]} → Financial View.`].join('\n'), tableKeys: [], meta: { kind: 'pnl_no_row' } };
+  const ch = CHANNEL_LABEL[channel];
+  const rel = related.length ? [`Related ${ch} rows in ${periodName(period.start, period.end)}: ${related.map(r => `${r.sc} (${formatRupees(r.gross)} gross)`).join(' · ')}. Ask for one of them by name for its P&L.`] : [];
+  return { text: [`**No ${ch} P&L row for ${who} in ${periodName(period.start, period.end)}** — the P&L page's ${ch} tab shows no sales mapped to it in that period (no row under this name or another name containing it), so there are no numbers for it.`, ...rel, ...notes, '', `Source: P&L → ${ch} → Financial View.`].join('\n'), tableKeys: [], meta: { kind: 'pnl_no_row' } };
 }
 
 // For a "why did D2C CM2 fall vs last month" the agent answers, with the like-for-like compare table already computed.
 export async function pnlComparePrerun(intent, question, deps) {
-  if (!intent?.comparison) return null;
+  if (!intent?.comparison || intent.subChannel) return null;
   const metrics = intent.metrics.filter(m => PNL_ROW_METRICS.includes(m));
   if (!metrics.length) return null;
   const channel = intent.channel || (intent.entity && ['product', 'category'].includes(intent.entity.level) ? 'd2c' : null);

@@ -17,9 +17,9 @@ import { buildContent, checkAttachments, describeAttachments, FILE_SAFETY_PROMPT
 import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost } from './lib/pageAccess.js';
 import { writeAuditLog } from './lib/audit.js';
 import { checkBudget, trackUsage, sendLimitEmail, getStats } from './lib/costTracker.js';
-import { formatTsv, unformattedNumbers } from './lib/format.js';
+import { formatTsv, unformattedNumbers, cogsSentence } from './lib/format.js';
 import { runOosPage } from './lib/oosPage.js';
-import { runPnlTool, TABS as PNL_TAB, getPnlSummary } from './lib/pnlTool.js';
+import { runPnlTool, TABS as PNL_TAB, getPnlSummary, cogsMonths } from './lib/pnlTool.js';
 import { runCnTool } from './lib/cnTool.js';
 import { runDashboardApi, ENDPOINTS as DASH_ENDPOINTS } from './lib/dashboardApi.js';
 import { isBillingError, alertBilling, UNAVAILABLE_MESSAGE } from './lib/billingAlert.js';
@@ -634,6 +634,8 @@ const httpServer = http.createServer(async (req, res) => {
       getSummary: (tab, start, end) => getPnlSummary(tab, start, end),
       access: tab => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkPnl(user, tab); },
       status: label => out.status(label),
+      // the COGS basis sentence of a full P&L card ("Nov 2026 uses its own per-SKU cost (actual)"), memoised 1 h in pnlTool
+      cogsNote: async (start, end) => { const l = await withDeadline(cogsMonths(start, end), 4000); return Array.isArray(l) && l.length ? cogsSentence(l.join('; ')) : null; },
     };
     if (intent && !flow) {
       let lane = null;
@@ -649,7 +651,8 @@ const httpServer = http.createServer(async (req, res) => {
     }
     // Fast lane (NAVAI_FAST=1 only; lib/fastPath.js): a single simple metric question answered from the hourly snapshot,
     // no model call. Anything it is unsure of returns null / declined and goes on to the agent below unchanged.
-    if (!flow) {
+    // a sub-channel question (MyFrido, Mobility, Amazon SC / VC, quick commerce) skips it: the snapshot holds whole channels
+    if (!flow && !intent?.subChannel) {
       const fast = await tryFastLane({ text: lastUserMsg, messages, user, attachments: lastAttached, anthropic, T, noRouter: !!intent?.entity && ['product', 'category', 'sku'].includes(intent.entity.level) });
       const ru = fast?.routed?.usage;
       if (ru) await trackUsage({ model: HAIKU, inputTokens: ru.input_tokens || 0, outputTokens: ru.output_tokens || 0, user }).catch(() => {});

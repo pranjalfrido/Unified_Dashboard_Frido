@@ -16,7 +16,7 @@
 // last N days, a custom range), last_90_days (the rolling 90-day ads file only), compare (two like-for-like periods),
 // now (stock: point in time).
 
-export const LEVELS = ['company', 'channel', 'category', 'product', 'sku', 'warehouse', 'courier'];
+export const LEVELS = ['company', 'channel', 'sub_channel', 'category', 'product', 'sku', 'warehouse', 'courier'];
 export const PERIOD_TYPES = ['closed_month', 'mtd', 'range', 'compare', 'now'];
 
 // words: regex sources matched on the lower-cased question (most specific first in lib/intent.js). unit: inr | pct | x | count | days.
@@ -95,6 +95,14 @@ export const REGISTRY = [
     R(m, 'company', ['compare'], 'period_compare', 'Sales (daily data)', 'same complete days, % change', 'prerun:period_compare'),
     R(m, 'channel', ['compare'], 'period_compare', 'Sales (daily data)', 'same complete days, % change', 'prerun:period_compare'),
   ]),
+  // ── sub-channel (22 Dec 2026 canary: MyFrido was answered for D2C). MyFrido / Mobility: period_compare holds the D2C daily
+  //    data split by sub-channel (scope myfrido | mobility); one period, or Amazon SC / VC and quick commerce: /api/bq with the
+  //    sub-channel filter. No sub-channel P&L (the P&L tabs are whole channels): those questions say the P&L is for the channel.
+  ...['gross_revenue', 'orders', 'units'].flatMap(m => [
+    R(m, 'sub_channel', ['compare'], 'period_compare', 'Sales → D2C → MyFrido / Mobility (daily data)', 'same complete days, scope myfrido | mobility', 'prerun:period_compare'),
+    R(m, 'sub_channel', ['closed_month', 'mtd', 'range'], 'bq.sales', 'Sales → channel → sub-channel', '/api/bq {start,end} with the sub-channel filter', 'tool:dashboard_api'),
+  ]),
+  ...['net_revenue', 'aov', 'asp'].map(m => R(m, 'sub_channel', ['closed_month', 'mtd', 'range'], 'bq.sales', 'Sales → channel → sub-channel', '/api/bq {start,end} with the sub-channel filter', 'tool:dashboard_api')),
   // ── P&L, channel level (one channel tab) ──
   ...['pnl', 'net_revenue', 'cogs', 'gross_margin', 'snd', 'cm1', 'cm2', 'ad_spend', 'roas', 'returns_pct'].map(m =>
     R(m, 'channel', ALL_P, 'pnl.summary', 'P&L → channel tab KPIs', 'the P&L page kpiSummary (CM1 = GM − SnD, CM2 = CM1 − ad spend; % of net)', m === 'pnl' || m === 'cm1' || m === 'cm2' || m === 'cogs' || m === 'gross_margin' || m === 'snd' ? 'code:pnl_channel' : 'tool:pnl')),

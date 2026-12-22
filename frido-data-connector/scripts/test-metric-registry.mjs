@@ -23,6 +23,8 @@ const { formatRupees, indianInt } = await import('../lib/format.js');
 const { fastAnswer, fmtValue } = await import('../lib/fastLane.js');
 const { buildSnapshot, METRICS: SNAP_METRICS } = await import('../lib/snapshot.js');
 const { readFiles } = await import('./build-navai-snapshot.mjs');
+const { planCompare } = await import('../lib/periodCompare.js');
+const { resolveDateRange, previousPeriod } = await import('../lib/dateRange.js');
 
 const SHOW = process.argv.includes('--show');
 const now = new Date(process.env.PULSE_NOW);
@@ -49,7 +51,7 @@ function question(row, pt) {
   const w = WORD[row.metric], p = PERIOD[pt];
   const src = row.source;
   const ch = (row.metric === 'asp' && src.startsWith('snapshot')) ? 'D2C' : src.startsWith('snapshot:customer') || src.startsWith('snapshot:return') || src === 'pnl.summary' || src.startsWith('pnl.row') ? 'D2C' : 'Amazon';
-  const who = { company: '', channel: ch, category: CATEGORY, product: PRODUCT, sku: 'FR-ORTH-PCP-M', warehouse: 'in BLR', courier: 'Delhivery' }[row.level];
+  const who = { company: '', channel: ch, sub_channel: 'MyFrido', category: CATEGORY, product: PRODUCT, sku: 'FR-ORTH-PCP-M', warehouse: 'in BLR', courier: 'Delhivery' }[row.level];
   // a product / category P&L line names the channel (the P&L is per channel); all-channel sales by product does not
   const chan = (row.level === 'product' || row.level === 'category') && src.startsWith('pnl.') ? ' D2C' : '';
   return `${row.level === 'warehouse' ? `${w} ${who}` : `${who} ${w}`}${chan} ${p}`.replace(/\s+/g, ' ').trim();
@@ -83,7 +85,7 @@ for (const row of REGISTRY) for (const pt of row.periods) {
   const why = [];
   // 1. the parse: metric, level, period type
   if (!intent.metrics.includes(row.metric)) why.push(`metric ${JSON.stringify(intent.metrics)}`);
-  const lvl = intent.entity?.level || (intent.channel ? 'channel' : 'company');
+  const lvl = intent.level;
   if (lvl !== row.level) why.push(`level ${lvl}`);
   if (periodType(intent) !== pt) why.push(`period ${periodType(intent)}`);
   let status = 'R';
@@ -127,6 +129,12 @@ for (const row of REGISTRY) for (const pt of row.periods) {
     } else {
       // 2c. live at question time: not hijacked by a lane built for another source, and the source rules hold
       if (lane && !row.source.startsWith('pnl')) why.push(`taken by the P&L lane (${lane.kind}) instead of ${row.source}`);
+      // a sub-channel keeps its scope: period_compare runs for MyFrido, not D2C; nothing falls back to a D2C lane
+      if (row.level === 'sub_channel') {
+        if (intent.subChannel !== 'myfrido') why.push(`sub-channel ${intent.subChannel}`);
+        if (row.path === 'prerun:period_compare' && planCompare(q, x => resolveDateRange(x, now), previousPeriod)?.scope !== 'myfrido') why.push('period_compare scope is not myfrido');
+        if (fastAnswer(snap, q, { now }).ok) why.push('the fast lane would answer it for the whole channel');
+      }
       if (row.metric === 'ad_spend' || row.metric === 'roas') {
         const blocked = checkToolSource(intent, 'dashboard_api', { endpoint: 'ads-data' }, { question: q })?.block;
         if (pt === 'last_90_days' ? blocked : !blocked) why.push(`ads-data ${blocked ? 'blocked' : 'allowed'} for ${pt}`);
@@ -142,9 +150,9 @@ const cellOf = (m, l, p) => { const rs = results.filter(r => r.metric === m && r
 const SHORT = { closed_month: 'month', mtd: 'mtd', range: 'range', compare: 'cmp', now: 'now', last_90_days: '90d' };
 const lines = ['COVERAGE MATRIX  (V covered & passing, value = dashboard number from saved files · R covered & passing, routing only (live data) · F covered & failing · · not covered)', ''];
 const levelsUsed = LEVELS.filter(l => results.some(r => r.level === l));
-lines.push(`${'metric'.padEnd(22)}${levelsUsed.map(l => l.padEnd(P_ALL.length + 3)).join('')}`);
-lines.push(`${''.padEnd(22)}${levelsUsed.map(() => `${P_ALL.map(p => SHORT[p][0]).join('')}   `).join('')}   (periods: ${P_ALL.map(p => `${SHORT[p][0]}=${SHORT[p]}`).join(' ')})`);
-for (const m of Object.keys(METRICS)) lines.push(`${m.padEnd(22)}${levelsUsed.map(l => `${P_ALL.map(p => cellOf(m, l, p)).join('')}   `).join('')}`);
+lines.push(`${'metric'.padEnd(22)}${levelsUsed.map(l => l.padEnd(P_ALL.length + 6)).join('')}`);
+lines.push(`${''.padEnd(22)}${levelsUsed.map(() => `${P_ALL.map(p => SHORT[p][0]).join('')}      `).join('')}   (periods: ${P_ALL.map(p => `${SHORT[p][0]}=${SHORT[p]}`).join(' ')})`);
+for (const m of Object.keys(METRICS)) lines.push(`${m.padEnd(22)}${levelsUsed.map(l => `${P_ALL.map(p => cellOf(m, l, p)).join('')}      `).join('')}`);
 const count = s => results.filter(r => r.status === s).length;
 const cells = coverage();
 const cellStatus = cells.map(c => cellOf(c.metric, c.level, c.period));

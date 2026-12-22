@@ -67,7 +67,7 @@ const qa = 'Posture corrector pro D2C ROAS last month';
     for (const [mon, s, e] of [['Sep 2026', '2026-09-01', '2026-09-30'], ['Oct 2026', '2026-10-01', '2026-10-31'], ['Nov 2026', '2026-11-01', '2026-11-30']]) {
       const x = await row('shopify', s, e, 'Orthotics Posture Corrector Pro');
       const c = cell(m3.text, mon);
-      ok(c && c[1] === R(x.cm2) && c[0] === (x.cm2Pct == null ? 'n/a' : PC(x.cm2Pct)), `"last 3 months" ${mon} = page row (${c})`);
+      ok(c && c[1] === R(x.cm2) && c[0] === (x.cm2Pct == null ? '—' : PC(x.cm2Pct)), `"last 3 months" ${mon} = page row (${c})`);
     }
   }
 }

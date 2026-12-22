@@ -36,6 +36,20 @@ export function findMetrics(text) {
 
 export const CHANNELS = [['d2c', /\bd2c\b|\bwebsite\b|\bshopify\b|\bmyfrido\b|\bown site\b/], ['amazon', /\bamazon\b|\bamz\b/], ['flipkart', /\bflipkart\b|\bfk\b/], ['myntra', /\bmyntra\b/], ['blinkit', /\bblinkit\b/], ['zepto', /\bzepto\b/], ['instamart', /\binstamart\b/], ['ebo', /\bebo\b|\bexperience stores?\b|\bretail\b/], ['cred', /\bcred\b/], ['firstcry', /\bfirstcry\b/], ['offline', /\boffline\b/], ['international', /\binternational\b/]];
 export const CHANNEL_LABEL = { d2c: 'D2C', amazon: 'Amazon', flipkart: 'Flipkart', myntra: 'Myntra', blinkit: 'Blinkit', zepto: 'Zepto', instamart: 'Instamart', ebo: 'EBO', cred: 'CRED', firstcry: 'Firstcry', offline: 'Offline', international: 'International' };
+// Sub-channels (22 Dec 2026 canary: "How did MyFrido revenue change …" was answered for D2C = MyFrido + Mobility). Kept in
+// the parse; they scope the answer (period_compare scope, labels) and keep the question off the channel-level lanes.
+// [id, words, parent channel, label]
+export const SUBCHANNELS = [
+  ['myfrido', /\bmy\s?frido\b/, 'd2c', 'MyFrido'],
+  ['mobility', /\bmobility\b/, 'd2c', 'Mobility'],
+  ['amazon_sc', /\bseller central\b|\bamazon\s+sc\b|\bsc\b(?=[^.?]*\bamazon\b)/, 'amazon', 'Amazon SC (Seller Central)'],
+  ['amazon_vc', /\bvendor central\b|\bamazon\s+vc\b|\bvc\b(?=[^.?]*\bamazon\b)/, 'amazon', 'Amazon VC (Vendor Central)'],
+  ['quick_commerce', /\bquick[- ]?comm?(?:erce)?\b|\bq-?comm?\b/, null, 'Quick commerce (Blinkit + Zepto + Instamart)'],
+];
+export const SUBCHANNEL_LABEL = Object.fromEntries(SUBCHANNELS.map(x => [x[0], x[3]]));
+// A list / ranking question ("Which D2C products have negative CM2", "top 10 …", "products with ROAS below 2"): never a
+// single-entity card (22 Dec 2026 canary: answered with the D2C channel card).
+export const LIST_Q = /\b(?:which|what)\b(?:\s+[\w&-]+){0,4}?\s+(?:products?|skus?|items?|categor(?:y|ies)|sub-?categor(?:y|ies)|channels?|couriers?|warehouses?|campaigns?|states?|cities)\b|\b(?:top|bottom)\b|\b(?:negative|loss[- ]making|losing|unprofitable)\b|\b(?:below|above|under|over|less than|more than|greater than)\s+(?:₹|rs\.?|\d|zero|breakeven|break-even)|\b(?:worst|best|highest|lowest|least)\b|\bmost\s+(?!recent\b)\w|\blist\b|\b(?:products?|skus?|items?)\s+(?:with|that|where|having|whose)\b|\bhow many (?:products?|skus?)\b|\brank(?:ing|ed)?\b/i;
 const COURIERS = [['Bluedart', /\bblue ?dart\b|\bbludart\b/], ['Delhivery', /\bdelhivery\b/], ['Shadowfax', /\bshadowfax\b/], ['Xpressbees', /\bxpress ?bees\b/], ['Ekart', /\bekart\b/], ['DTDC', /\bdtdc\b/], ['ElasticRun', /\belastic ?run\b/], ['Safexpress', /\bsafexpress\b/]];
 const WAREHOUSES = [['BLR', /\bblr\b|\bbangalore\b|\bbengaluru\b/], ['GGN', /\bggn\b|\bgurgaon\b|\bgurugram\b/], ['PNQ', /\bpnq\b|\bpune\b/], ['MUM', /\bmum\b|\bmumbai\b|\bbhiwandi\b/], ['KOL', /\bkol\b|\bkolkata\b/], ['HYD', /\bhyd\b|\bhyderabad\b/], ['CHN', /\bchn\b|\bchennai\b/]];
 const SKU_CODE = /\b(fr-[a-z0-9]+(?:-[a-z0-9]+)+)\b/i;
@@ -91,7 +105,11 @@ function parseOne(text, { now, names }) {
   const t = lower(text);
   const { ids } = findMetrics(text);
   const chans = CHANNELS.filter(([, re]) => re.test(t)).map(([c]) => c);
-  const entity = findEntity(text, names);
+  let entity = findEntity(text, names);
+  let sub = SUBCHANNELS.find(([, re]) => re.test(t)) || null;
+  // "Mobility" is also an Amazon / P&L category: it is the D2C sub-channel unless another channel or the word category is named
+  if (sub?.[0] === 'mobility' && (/\bcategor(?:y|ies)\b/.test(t) || CHANNELS.some(([c, re]) => c !== 'd2c' && re.test(t)))) sub = null;
+  if (sub && entity?.level === 'category' && new RegExp(`\\b${sub[0]}\\b`, 'i').test(entity.name)) entity = null;
   const range = resolveDateRange(text, now);
   let period = null, comparison = null;
   if (range && range.kind !== 'all') {
@@ -104,10 +122,13 @@ function parseOne(text, { now, names }) {
   }
   const b = BREAKDOWN.exec(t);
   const breakdown = b ? (b[1] || b[2] || b[3]).replace(/ies$/, 'y').replace(/s$/, '').replace(/^sub-?category$/, 'product') : null;
-  return { metrics: ids, entity, channel: chans.length === 1 ? chans[0] : chans.length > 1 ? null : null, channels: chans, period, comparison, breakdown };
+  let channels = chans;
+  if (sub?.[2] && !channels.includes(sub[2])) channels = [...channels, sub[2]];
+  if (sub?.[0] === 'quick_commerce' && !channels.length) channels = ['blinkit', 'zepto', 'instamart'];
+  return { metrics: ids, entity, channel: channels.length === 1 ? channels[0] : null, channels, subChannel: sub ? sub[0] : null, period, comparison, breakdown, list: LIST_Q.test(t) };
 }
 
-const isEmpty = p => !p.metrics.length && !p.entity && !p.channels.length && !p.period;
+const isEmpty = p => !p.metrics.length && !p.entity && !p.channels.length && !p.period && !p.subChannel;
 export function isFollowUp(text, cur) {
   const s = String(text || '').trim();
   if (!s) return false;
@@ -125,6 +146,8 @@ function merge(prior, cur) {
     entity: cur.entity || (cur.channels.length && prior.entity && ['courier', 'warehouse'].includes(prior.entity.level) ? null : prior.entity),
     channel: cur.channels.length ? cur.channel : prior.channel,
     channels: cur.channels.length ? cur.channels : prior.channels,
+    subChannel: cur.channels.length || cur.subChannel ? cur.subChannel : prior.subChannel,
+    list: cur.list || (!cur.entity && prior.list),
     period: cur.period || prior.period,
     comparison: cur.period ? cur.comparison : prior.comparison,
     breakdown: cur.breakdown || (cur.metrics.length || cur.entity ? null : prior.breakdown),
@@ -140,7 +163,7 @@ export function parseIntent(text, { now = nowInstant(), history = [], names = nu
   const cur = parseOne(text, { now, names });
   const followUp = !!prior && isFollowUp(text, cur);
   const out = followUp ? merge(prior, cur) : cur;
-  const level = out.entity?.level || (out.channel ? 'channel' : 'company');
+  const level = out.entity?.level || (out.subChannel ? 'sub_channel' : out.channel ? 'channel' : 'company');
   const pt = periodType(out);
   const sources = [...new Set(out.metrics.flatMap(m => sourcesFor(m, level, pt).map(r => `${r.source} (${r.page})`)))];
   return { ...out, level, periodType: pt, followUp, goOn: followUp && GO_ON.test(String(text || '').trim()), sources };
@@ -162,8 +185,10 @@ export function intentBlock(intent) {
   if (!intent || (!intent.metrics.length && !intent.entity)) return '';
   const L = ['QUESTION (parsed in code; answer exactly this):'];
   L.push(`- metric: ${intent.metrics.length ? fmtMetrics(intent.metrics) : 'not named (use the topic of the chat)'}`);
-  L.push(`- entity: ${intent.entity ? `${intent.entity.level} ${intent.entity.several ? intent.entity.names.slice(0, 10).join(' | ') : intent.entity.name}${intent.entity.category ? ` (category ${intent.entity.category})` : ''}` : intent.channel ? `channel ${CHANNEL_LABEL[intent.channel]}` : 'company (all channels)'}`);
+  L.push(`- entity: ${intent.entity ? `${intent.entity.level} ${intent.entity.several ? intent.entity.names.slice(0, 10).join(' | ') : intent.entity.name}${intent.entity.category ? ` (category ${intent.entity.category})` : ''}` : intent.subChannel ? `sub-channel ${SUBCHANNEL_LABEL[intent.subChannel]}` : intent.channel ? `channel ${CHANNEL_LABEL[intent.channel]}` : 'company (all channels)'}`);
   if (intent.channel) L.push(`- channel: ${CHANNEL_LABEL[intent.channel] || intent.channel}`);
+  if (intent.subChannel) L.push(`- sub-channel: ${SUBCHANNEL_LABEL[intent.subChannel]} ONLY — every number and label is for ${SUBCHANNEL_LABEL[intent.subChannel]}, never the whole channel (D2C = MyFrido + Mobility; Amazon = SC + VC). ${['myfrido', 'mobility'].includes(intent.subChannel) ? `period_compare / category_totals scope "${intent.subChannel}"; the P&L tool has no ${SUBCHANNEL_LABEL[intent.subChannel]}-only P&L: say P&L numbers are for D2C (MyFrido + Mobility).` : ''}`.trim());
+  if (intent.list) L.push('- answer shape: a LIST / ranking across the products (or items) that match, never one channel total: how many match out of how many (e.g. "52 of 234 products"), the top 10 with their numbers, then "N more — ask for the full list". For product P&L lists use the pnl tool with breakdown.');
   if (intent.comparison) {
     const c = intent.comparison;
     L.push(`- comparison: ${c.current.label} (start=${c.current.start} end=${c.current.end}) vs ${c.previous.label} (start=${c.previous.start} end=${c.previous.end}) — ${c.likeForLike ? `like for like, ${c.days} complete days each` : 'different lengths'}. Use exactly these two ranges for every source; never compare a full period with a partial one. Show a % change column (pp for percentages).`);
@@ -193,6 +218,7 @@ export function askedRe(intent) {
 
 export const intentLog = intent => intent ? {
   m: intent.metrics.slice(0, 4), lvl: intent.level, ch: intent.channel || null, ent: intent.entity ? (intent.entity.several ? `${intent.entity.names.length} products` : intent.entity.name).slice(0, 60) : null,
+  ...(intent.subChannel ? { sub: intent.subChannel } : {}), ...(intent.list ? { list: true } : {}),
   per: intent.periodType, cmp: intent.comparison ? `${intent.comparison.days}v${intent.comparison.previousDays}` : null, br: intent.breakdown, fu: intent.followUp || undefined,
 } : null;
 
@@ -207,6 +233,7 @@ const isSep = l => /^\s*\|?\s*:?-{2,}/.test(l);
 const metricRe = id => new RegExp(`(?<![\\w-])(?:${METRICS[id]?.words || id})(?![\\w])`, 'i');
 const entityRe = e => { const w = tokens(e.name).filter(x => x.length >= 3 && !['orthotic', 'frido'].includes(x)); return w.length ? new RegExp(w.slice(-2).map(x => x.replace(/y$/, '(?:y|ie)')).join('[\\s\\S]{0,40}'), 'i') : null; };
 
+const COL_ALIAS = { ad_spend: /\bspend\b/i, gross_revenue: /\b(?:gross|revenue|sales|gmv)\b/i, net_revenue: /\bnet\b/i, orders: /\borders\b/i, units: /\bunits\b/i, shipments: /\bshipments\b/i };
 // Where the answer itself states the asked metric: a metric-per-row table (Metric | Current | … ) or a column named like it.
 function valueFromTables(text, intent) {
   const lines = String(text).split('\n');
@@ -223,18 +250,37 @@ function valueFromTables(text, intent) {
       const row = body.find(r => re.test(plain(r[0])) && !/breakeven|break-even/i.test(plain(r[0])) === !/breakeven/.test(id));
       if (row && row[1] && /\d/.test(row[1])) return { id, value: plain(row[1]), col: head[1], change: head.length > 3 ? plain(row[head.length - 1]) : null, prev: head.length > 3 ? plain(row[2]) : null, prevCol: head[2] };
       // metric column, entity row
-      const k = head.findIndex((h, n) => n > 0 && re.test(h));
+      const k = head.findIndex((h, n) => n > 0 && (re.test(h) || COL_ALIAS[id]?.test(h)));
       if (k > 0 && body.length) {
         const er = intent.entity ? entityRe(intent.entity) : null;
         const r = er ? body.find(x => er.test(plain(x[0]))) : null;
         if (r && /\d/.test(r[k] || '')) return { id, value: plain(r[k]), col: head[k] };
+        // no entity asked: the table's own Total row ("Total ad spend last 90 days" → the platform table's Total)
+        const tot = !intent.entity ? body.find(x => /^total\b/i.test(plain(x[0]))) : null;
+        if (tot && /\d/.test(tot[k] || '')) return { id, value: plain(tot[k]), col: head[k], total: true };
       }
     }
   }
   return null;
 }
 
-export function headlineGuard(text, intent, { hasRanked = false } = {}) {
+export function headlineGuard(text, intent, opts = {}) {
+  const sc = subChannelFix(text, intent);
+  const r = headlineGuard0(sc.text, intent, opts);
+  return sc.fixed && !r.fixed ? { text: r.text, fixed: sc.fixed } : r;
+}
+// A MyFrido / Mobility question answered "D2C …" (the whole channel): the labels name the sub-channel the numbers are for.
+function subChannelFix(text, intent) {
+  if (!text || !['myfrido', 'mobility'].includes(intent?.subChannel)) return { text, fixed: null };
+  const L = SUBCHANNEL_LABEL[intent.subChannel];
+  const lines = String(text).split('\n');
+  const i = lines.findIndex(l => l.trim());
+  let fixed = null;
+  if (i >= 0 && !new RegExp(L, 'i').test(lines[i]) && /\bD2C\b/.test(lines[i])) { lines[i] = lines[i].replace(/\bD2C\b/, L); fixed = 'sub_channel_label'; }
+  for (let k = 0; k < lines.length; k++) if (/^\s*_?Sources?:/i.test(lines[k]) && /D2C \(MyFrido \+ Mobility\)/.test(lines[k])) { lines[k] = lines[k].replace(/D2C \(MyFrido \+ Mobility\)/, `${L} (D2C)`); fixed = 'sub_channel_label'; }
+  return { text: lines.join('\n'), fixed };
+}
+function headlineGuard0(text, intent, { hasRanked = false } = {}) {
   if (!text || !intent || !intent.metrics.length || intent.metrics.includes('pnl') && intent.metrics.length === 1) return { text, fixed: null };
   const lines = String(text).split('\n');
   const i = lines.findIndex(l => l.trim());
@@ -253,11 +299,12 @@ export function headlineGuard(text, intent, { hasRanked = false } = {}) {
   // rebuild the headline from the answer's own table (the numbers there passed the number check)
   const v = valueFromTables(text, intent);
   if (!v) { lines[i] = head; return { text: lines.join('\n'), fixed: fixed || 'headline_unfixed' }; }
-  const who = intent.entity && !intent.entity.several ? intent.entity.name : intent.channel ? CHANNEL_LABEL[intent.channel] : null;
-  const when = intent.comparison ? `${intent.comparison.current.label}` : intent.period ? intent.period.label : '';
+  const who = intent.entity && !intent.entity.several ? intent.entity.name : intent.subChannel ? SUBCHANNEL_LABEL[intent.subChannel] : intent.channel ? CHANNEL_LABEL[intent.channel] : v.total && intent.metrics.includes('ad_spend') ? 'all platforms' : null;
+  // "last 90 days": the rolling file's own window may end a day earlier than the parsed range, so the words, not dates
+  const when = intent.comparison ? `${intent.comparison.current.label}` : intent.periodType === 'last_90_days' ? 'last 90 days' : intent.period ? intent.period.label : '';
   const label = METRICS[v.id]?.label || v.id;
   const tail = v.change && /\d/.test(v.change) ? ` vs ${v.prev} (${intent.comparison?.previous?.label || v.prevCol}), ${v.change}` : '';
-  const line = `**${label} ${v.value}**${who ? ` · ${who}` : ''}${intent.channel && who !== CHANNEL_LABEL[intent.channel] ? ` · ${CHANNEL_LABEL[intent.channel]}` : ''}${when ? ` · ${when}` : ''}${tail}.`;
+  const line = `**${label} ${v.value}**${who ? ` · ${who}` : ''}${intent.channel && who !== CHANNEL_LABEL[intent.channel] && !intent.subChannel ? ` · ${CHANNEL_LABEL[intent.channel]}` : ''}${when ? ` · ${when}` : ''}${tail}.`;
   // the old first line stays under the new headline only when it says something besides a number template
   const keep = !/^\*\*[^*]+\*\*\s*[—-]/.test(head.trim()) && !/top of \d+/.test(head);
   lines.splice(i, 1, line, ...(keep ? ['', head] : []));

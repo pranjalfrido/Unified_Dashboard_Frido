@@ -518,3 +518,11 @@ on the page bundle run offline on saved files; 48 checks), `scripts/test-metric-
 the coverage matrix), `smoke-chat-local` (permission nudge through the server). Offline Breakeven ROAS for Posture Corrector
 Pro Nov 2026 is 2.18× on the 19 Dec file vs 2.19× on the live drawer (data moved since 19 Dec); every other drawer value
 matches at display rounding.
+
+**Canary fixes (22 Dec 2026, canary5 + canary8 on d2214a8b):** list / ranking questions stay off the lane (`LIST_Q`); sub-channels
+are parsed (`intent.subChannel`, level `sub_channel` in the registry) and skip the fast lane and the D2C P&L lane, with labels
+fixed in code when an answer says "D2C" for MyFrido; a full P&L is the waterfall card with the COGS basis (`fullPnlCard`); no
+"n/a" in cards; channel breakeven ROAS from the page's ROAS × spend ÷ CM1; family headline = family total; a product missing
+from a tab is matched by the tab's own name (words in order) before "no row", which lists related rows (verified on the
+saved Nov file: the Amazon tab has no Orthotics Posture Corrector Pro row and no FR-OPPC SKU in Amazon SKU rows, SC or VC);
+the 90-day ad spend headline is the table's ₹ Total. Tests: `scripts/test-canary-regressions.mjs` (all 20 canary chats).

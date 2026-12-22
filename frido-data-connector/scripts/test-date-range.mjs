@@ -244,6 +244,10 @@ const EXPECT = {
   208: "compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14",
   209: "last_n_days 2026-09-17..2026-12-15",
   210: "compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14",
+  // 22 Dec 2026 canary fixes (sub-channel, list, the tab's own product name)
+  211: "last_month 2026-11-01..2026-11-30",
+  212: "last_month 2026-11-01..2026-11-30",
+  213: "last_month 2026-11-01..2026-11-30",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

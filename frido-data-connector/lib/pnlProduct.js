@@ -14,6 +14,7 @@
 import { formatRupees, indianInt } from './format.js';
 import { istTime } from './dates.js';
 import { CHANNEL_LABEL } from './intent.js';
+import { tokens } from './productMatch.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // "Nov 2026" for a whole month, "1–21 Dec 2026" for part of one, else "1 Nov – 15 Dec 2026"
@@ -41,7 +42,7 @@ export function valuesOf(rows) {
   if (!rows?.length) return null;
   if (rows.length === 1) {
     const r = rows[0];
-    return { units: r.units, asp: r.asp, gross: r.gross, excRev: r.excRev, net: r.net, returnPct: r.returnPct, cogs: r.anyCosted ? r.cogs : null, cogsPct: r.cogsPct, gm: r.gm, gmPct: r.gmPct, snd: r.anySnd ? r.snd : null, sndPct: r.sndPct, cm1: r.cm1, cm1Pct: r.cm1Pct, spend: r.spend, roas: r.roas, beRoas: r.cm1 > 0 ? r.excRev / r.cm1 : null, cm2: r.cm2, cm2Pct: r.cm2Pct, cogsEstimated: !!r.cogsEstimated };
+    return { units: r.units, asp: r.asp, gross: r.gross, excRev: r.excRev, net: r.net, returnRev: r.totalReturnRev, returnPct: r.returnPct, cogs: r.anyCosted ? r.cogs : null, cogsPct: r.cogsPct, gm: r.gm, gmPct: r.gmPct, snd: r.anySnd ? r.snd : null, sndPct: r.sndPct, cm1: r.cm1, cm1Pct: r.cm1Pct, spend: r.spend, roas: r.roas, beRoas: r.cm1 > 0 ? r.excRev / r.cm1 : null, cm2: r.cm2, cm2Pct: r.cm2Pct, cogsEstimated: !!r.cogsEstimated };
   }
   const t = rows.reduce((s, r) => ({
     gross: s.gross + r.gross, excRev: s.excRev + r.excRev, net: s.net + r.net, units: s.units + r.units, totalReturnRev: s.totalReturnRev + r.totalReturnRev, spend: s.spend + (r.spend || 0),
@@ -53,7 +54,7 @@ export function valuesOf(rows) {
   const cm1 = t.anyCm1 ? t.cm1 : null;
   const cm2 = cm1 != null ? cm1 - t.spend : null;
   return {
-    units: t.units, asp: t.units > 0 ? t.gross / t.units : 0, gross: t.gross, excRev: t.excRev, net: t.net, returnPct: t.gross > 0 ? t.totalReturnRev / t.gross * 100 : 0,
+    units: t.units, asp: t.units > 0 ? t.gross / t.units : 0, gross: t.gross, excRev: t.excRev, net: t.net, returnRev: t.totalReturnRev, returnPct: t.gross > 0 ? t.totalReturnRev / t.gross * 100 : 0,
     cogs: t.anyCosted ? t.cogs : null, cogsPct: t.netCovered > MIN_REV ? t.cogs / t.netCovered * 100 : null, gm, gmPct: t.netCovered > MIN_REV && gm != null ? gm / t.netCovered * 100 : null,
     snd: t.anySnd ? t.snd : null, sndPct: t.sndNetCovered > MIN_REV ? t.snd / t.sndNetCovered * 100 : null, cm1, cm1Pct: cm1 != null && t.cm1NetCovered > MIN_REV ? cm1 / t.cm1NetCovered * 100 : null,
     spend: t.spend, roas: t.spend > 0 ? t.excRev / t.spend : null, beRoas: cm1 > 0 ? t.excRev / cm1 : null, cm2, cm2Pct: cm2 != null && t.cm1NetCovered > MIN_REV ? cm2 / t.cm1NetCovered * 100 : null,
@@ -64,19 +65,24 @@ export function valuesOf(rows) {
 export function channelValues(s) {
   if (!s) return null;
   const k = s.kpi || {};
-  const excRev = s.cm1ExcRev ?? k.cm1ExcRev ?? null;
+  // gross ex GST is not in the channel summary: the page's ROAS × ad spend gives it back (ROAS = gross ex GST ÷ ad spend)
+  const roas = k.roas ?? s.roas ?? null;
+  const excRev = s.cm1ExcRev ?? k.cm1ExcRev ?? (roas != null && s.spend > 0 ? roas * s.spend : null);
   return {
-    units: s.units, orders: s.orders, asp: s.units > 0 ? s.gross / s.units : null, gross: s.gross, net: s.net, returnPct: s.returnRev != null && s.gross ? s.returnRev / s.gross * 100 : null,
+    units: s.units, orders: s.orders, asp: s.units > 0 ? s.gross / s.units : null, gross: s.gross, excRev, net: s.net, returnRev: s.returnRev, returnPct: s.returnRev != null && s.gross ? s.returnRev / s.gross * 100 : null,
     cogs: s.cogs, cogsPct: k.cogsPct ?? s.cogsPct, gm: s.gm, gmPct: k.gmPct ?? s.gmPct, snd: s.snd, sndPct: k.sndPct ?? s.sndPct, cm1: s.cm1, cm1Pct: k.cm1Pct ?? s.cm1Pct,
-    spend: s.spend, spendPct: k.spendPct ?? s.spendPct, roas: k.roas ?? s.roas ?? null, beRoas: excRev != null && s.cm1 > 0 ? excRev / s.cm1 : null, cm2: s.cm2, cm2Pct: k.cm2Pct ?? s.cm2Pct,
+    spend: s.spend, spendPct: k.spendPct ?? s.spendPct, roas, beRoas: excRev != null && s.cm1 > 0 ? excRev / s.cm1 : null, cm2: s.cm2, cm2Pct: k.cm2Pct ?? s.cm2Pct,
   };
 }
 
 // ── formatting ──
-const rs = (n, per = false) => (n == null || !Number.isFinite(n) ? 'n/a' : formatRupees(n, { perUnit: per }));
-const pc = n => (n == null || !Number.isFinite(n) ? 'n/a' : `${n.toFixed(1)}%`);
-const xx = n => (n == null || !Number.isFinite(n) ? 'n/a' : `${n.toFixed(2)}x`);
-const ct = n => (n == null || !Number.isFinite(n) ? 'n/a' : indianInt(n));
+// No value → "—" (22 Dec 2026 canary: "Breakeven ROAS n/a" in a card). Card lines without a value are left out (has()).
+const NA = '—';
+const rs = (n, per = false) => (n == null || !Number.isFinite(n) ? NA : formatRupees(n, { perUnit: per }));
+const pc = n => (n == null || !Number.isFinite(n) ? NA : `${n.toFixed(1)}%`);
+const xx = n => (n == null || !Number.isFinite(n) ? NA : `${n.toFixed(2)}x`);
+const ct = n => (n == null || !Number.isFinite(n) ? NA : indianInt(n));
+const has = (v, k) => v?.[k] != null && Number.isFinite(v[k]);
 // [key, label, formatter, kind]  kind: money | pct | x | count (the change column: % change, or pp for percentages)
 export const LINES = [
   ['units', 'Units', ct, 'count'], ['orders', 'Orders', ct, 'count'], ['asp', 'ASP', n => rs(n, true), 'money'], ['gross', 'Gross revenue', rs, 'money'], ['net', 'Net revenue', rs, 'money'],
@@ -94,11 +100,11 @@ const fmtLine = (key, v) => LINE[key][2](v?.[key]);
 
 function change(key, cur, prev) {
   const a = cur?.[key], b = prev?.[key];
-  if (a == null || b == null || !Number.isFinite(a) || !Number.isFinite(b)) return 'n/a';
+  if (a == null || b == null || !Number.isFinite(a) || !Number.isFinite(b)) return NA;
   const kind = LINE[key][3];
   // pp from the values as shown (9.8% vs 8.0% reads ▲ 1.8 pp, never the unrounded 1.9)
   if (kind === 'pct') { const d = Math.round(a * 10) / 10 - Math.round(b * 10) / 10; return `${d >= 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(1)} pp`; }
-  if (!b) return 'n/a';
+  if (!b) return NA;
   const p = (a - b) / Math.abs(b) * 100;
   return `${p >= 0 ? '▲' : '▼'} ${Math.abs(p).toFixed(1)}%`;
 }
@@ -111,10 +117,10 @@ const headValue = (key, v) => `${LINE[key][1]} ${fmtLine(key, v)}`;
 // The asked metric first (bold), the related ones next, then the full drawer table.
 export function productCard({ values, entity, channel, start, end, metrics = [], asOf, notes = [] }) {
   const keys = [...new Set(metrics.flatMap(m => METRIC_LINES[m] || []))];
-  const main = keys[0] || 'net';
-  const extra = keys.slice(1, 3).filter(k => k !== main).map(k => headValue(k, values));
+  const main = keys.find(k => has(values, k)) || 'net';
+  const extra = keys.slice(1, 3).filter(k => k !== main && has(values, k)).map(k => headValue(k, values));
   const head = `**${headValue(main, values)}** · ${whoOf(entity, channel)} · ${periodName(start, end)}${extra.length ? ` — ${extra.join(', ')}` : ''}.`;
-  const show = LINES.filter(([k]) => values[k] !== undefined && !(entity && k === 'orders'));
+  const show = LINES.filter(([k]) => has(values, k) && !(entity && k === 'orders'));
   const body = show.map(([k, label]) => `| ${keys.includes(k) ? `**${label}**` : label} | ${keys.includes(k) ? `**${fmtLine(k, values)}**` : fmtLine(k, values)} |`);
   const text = [head, ...notes.filter(Boolean), '', '| Metric | Value |', '| --- | ---: |', ...body, '',
     `${values.cogsEstimated ? 'COGS is partly estimated from ASP for this product (no cost entry). ' : ''}ROAS = gross ex GST ÷ ad spend; breakeven ROAS = gross ex GST ÷ CM1 (CM2 turns negative below it); % columns are of net revenue.`,
@@ -126,7 +132,7 @@ export function productCard({ values, entity, channel, start, end, metrics = [],
 export function compareCard({ cur, prev, entity, channel, current, previous, metrics = [], asOf, prevAsOf, projection = null, notes = [] }) {
   const keys = [...new Set(metrics.flatMap(m => METRIC_LINES[m] || []))];
   const cl = periodName(current.start, current.end), pl = periodName(previous.start, previous.end);
-  const show = LINES.filter(([k]) => cur[k] !== undefined && cur[k] !== null && !(entity && k === 'orders'));
+  const show = LINES.filter(([k]) => (has(cur, k) || has(prev, k)) && !(entity && k === 'orders'));
   // headline: the asked metric; for a whole P&L, the CM2 % change plus net revenue (the most important two)
   const main = keys.length && !(metrics.length === 1 && metrics[0] === 'pnl') ? keys[0] : (cur.cm2Pct != null ? 'cm2Pct' : 'cm1Pct');
   const second = main === 'net' ? (cur.cm2Pct != null ? 'cm2Pct' : null) : 'net';
@@ -149,7 +155,9 @@ export function familyTable({ summary, entity, channel, start, end, metrics = []
   const list = rows.map(r => ({ name: r.sc, v: valuesOf([r]) })).sort((a, b) => (b.v.gross || 0) - (a.v.gross || 0));
   const tot = valuesOf(rows);
   const main = keys[0];
-  const head = `**${list[0].name}: ${headValue(main, list[0].v)}** · ${CHANNEL_LABEL[channel] || channel} · ${periodName(start, end)} — ${list.length} products match "${entity.text || entity.name}".`;
+  // the asked metric for the whole family (the page's Total-row formula over these rows: ROAS = Σ gross ex GST ÷ Σ ad spend)
+  const how = { roas: 'Σ gross ex GST ÷ Σ ad spend', beRoas: 'Σ gross ex GST ÷ Σ CM1', cm2Pct: 'Σ CM2 ÷ Σ net revenue', cm1Pct: 'Σ CM1 ÷ Σ net revenue' }[main];
+  const head = `**${headValue(main, tot)}** · ${list.length} products matching "${entity.text || entity.name}" · ${CHANNEL_LABEL[channel] || channel} · ${periodName(start, end)}${how ? ` (${how})` : ''}.`;
   const t = [`| Product | ${keys.map(k => LINE[k][1]).join(' | ')} |`, `| --- |${keys.map(() => ' ---: |').join('')}`, ...list.slice(0, 10).map(r => `| ${r.name} | ${keys.map(k => fmtLine(k, r.v)).join(' | ')} |`), `| **Total** | ${keys.map(k => `**${fmtLine(k, tot)}**`).join(' | ')} |`];
   return { text: [head, '', ...t, '', 'Ask for one product by name for its full P&L card.', '', `Source: ${SOURCE(channel, entity)}${asOfLine(asOf)}.`].join('\n'), tableKeys: [main ? LINE[main][1] : null] };
 }
@@ -163,7 +171,7 @@ export function monthsTable({ months, entity, channel, metrics = [] }) {
   const has = ok.filter(m => m.values[main] != null && Number.isFinite(m.values[main]));
   const first = has[0] || ok[0], last = has.at(-1) || ok.at(-1);
   const head = `**${LINE[main][1]} ${fmtLine(main, last.values)}** in ${periodName(last.start, last.end)} vs ${fmtLine(main, first.values)} in ${periodName(first.start, first.end)} · ${whoOf(entity, channel)}.`;
-  const t = [`| Month | ${keys.map(k => LINE[k][1]).join(' | ')} |`, `| --- |${keys.map(() => ' ---: |').join('')}`, ...months.map(m => `| ${periodName(m.start, m.end)} | ${keys.map(k => (m.values ? fmtLine(k, m.values) : 'n/a')).join(' | ')} |`)];
+  const t = [`| Month | ${keys.map(k => LINE[k][1]).join(' | ')} |`, `| --- |${keys.map(() => ' ---: |').join('')}`, ...months.map(m => `| ${periodName(m.start, m.end)} | ${keys.map(k => (m.values ? fmtLine(k, m.values) : NA)).join(' | ')} |`)];
   return { text: [head, '', ...t, '', `Source: ${SOURCE(channel, entity)}.`].join('\n'), tableKeys: [LINE[main][1]] };
 }
 
@@ -184,4 +192,45 @@ export function productToolLines(summary, entity, label) {
   const v = valuesOf(rows);
   return ['', `${entity.level === 'category' ? 'category' : 'product'} P&L (the Financial View row = the product drawer${rows.length > 1 ? `; ${rows.length} products, the page's Total-row formula` : ''}): ${label}`, 'metric\tvalue',
     ...LINES.filter(([k]) => k !== 'orders' && v[k] !== undefined).map(([k, l]) => `${l}\t${fmtLine(k, v)}`)];
+}
+
+// "Full D2C P&L for last month" (22 Dec 2026 canary: the lane's metric card lost the waterfall and the COGS note). Headline
+// "Net Revenue · CM1 · CM2" (answer rule 17), the waterfall from gross revenue to CM2, the key ratios, the COGS basis.
+export function fullPnlCard({ values: v, entity, channel, start, end, asOf, cogsNote = null, notes = [] }) {
+  const p = n => (has(v, 'net') && v.net && n != null && Number.isFinite(n) ? `${(n / v.net * 100).toFixed(1)}%` : NA);
+  const withPct = (k, pk) => `${rs(v[k])}${has(v, pk) ? ` (${pc(v[pk])})` : ''}`;
+  const head = `**Net Revenue ${rs(v.net)} · CM1 ${withPct('cm1', 'cm1Pct')} · CM2 ${withPct('cm2', 'cm2Pct')}** · ${whoOf(entity, channel)} · ${periodName(start, end)}.`;
+  const gst = has(v, 'gross') && has(v, 'returnRev') && has(v, 'net') ? v.gross - v.returnRev - v.net : null;
+  const rows = [
+    ['Gross revenue (incl. GST)', v.gross, NA], ['Returns, RTO & cancellations (−)', v.returnRev, has(v, 'returnPct') ? `${pc(v.returnPct)} of gross` : NA],
+    ['GST (−)', gst != null && gst > 0 ? gst : null, NA], ['**Net revenue**', v.net, '100%'],
+    ['COGS (−)', v.cogs, has(v, 'cogsPct') ? pc(v.cogsPct) : p(v.cogs)], ['Gross margin', v.gm, has(v, 'gmPct') ? pc(v.gmPct) : p(v.gm)],
+    ['SnD (−)', v.snd, has(v, 'sndPct') ? pc(v.sndPct) : p(v.snd)], ['**CM1**', v.cm1, has(v, 'cm1Pct') ? pc(v.cm1Pct) : p(v.cm1)],
+    ['Marketing / ad spend (−)', v.spend, has(v, 'spendPct') ? pc(v.spendPct) : p(v.spend)], ['**CM2**', v.cm2, has(v, 'cm2Pct') ? pc(v.cm2Pct) : p(v.cm2)],
+  ].filter(([, n]) => n != null && Number.isFinite(n));
+  const ratios = [has(v, 'roas') && `ROAS ${xx(v.roas)}`, has(v, 'beRoas') && `breakeven ROAS ${xx(v.beRoas)}`, has(v, 'units') && `${ct(v.units)} units`,
+    has(v, 'orders') && !entity && `${ct(v.orders)} orders`, has(v, 'asp') && `ASP ${rs(v.asp, true)}`].filter(Boolean);
+  const text = [head, ...notes.filter(Boolean), '', '**Waterfall: gross revenue to CM2**', '', '| Line | Amount | % of net revenue |', '| --- | ---: | ---: |',
+    ...rows.map(([l, n, q]) => `| ${l} | ${l.startsWith('**') ? `**${rs(n)}**` : rs(n)} | ${q} |`), '',
+    ratios.length ? `${ratios.join(' · ')}.` : '', `COGS basis: ${cogsNote ? String(cogsNote).replace(/\.$/, '') : 'per-SKU cost as on the P&L page (month basis not available right now)'}.`,
+    'ROAS = gross ex GST ÷ ad spend; breakeven ROAS = gross ex GST ÷ CM1; % of net revenue unless marked.', '',
+    `Source: ${SOURCE(channel, entity)}${asOfLine(asOf)}.`].filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n');
+  return { text, tableKeys: ['Amount'] };
+}
+
+// A product the channel tab lists under another name (words of the asked name, in order, inside one row's name), else
+// null; and the channel's rows that share words with it, for the "no row" message.
+const sig = name => tokens(name).filter(w => w.length > 2);
+export function altRows(summary, entity) {
+  if (!entity || entity.level !== 'product' || entity.several) return { rows: [], alias: null, related: [] };
+  const rows = summary?.fvRows || [];
+  const cat = new Set(tokens(entity.category || ''));
+  const want = sig(entity.name).filter(w => !cat.has(w));
+  if (!want.length) return { rows: [], alias: null, related: [] };
+  const phrase = ` ${want.join(' ')} `;
+  const inOrder = rows.filter(r => ` ${tokens(r.sc).join(' ')} `.includes(phrase));
+  if (inOrder.length === 1) return { rows: inOrder, alias: inOrder[0].sc, related: [] };
+  const related = rows.map(r => ({ r, n: sig(r.sc).filter(w => want.includes(w)).length })).filter(x => x.n >= 2)
+    .sort((a, b) => b.n - a.n || b.r.gross - a.r.gross).slice(0, 3).map(x => x.r);
+  return { rows: [], alias: null, related };
 }

@@ -38,7 +38,7 @@ function resolvePeriod(args) {
 }
 
 const cogsMemo = new Map();   // `${start}|${end}` -> { at, lines } (1 h): the COGS-month note needs no Supabase call on a cache hit
-async function cogsMonths(start, end) {
+export async function cogsMonths(start, end) {
   const k = `${start}|${end}`;
   const m = cogsMemo.get(k);
   if (m && Date.now() - m.at < 3600000) return m.lines;
