@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-22T12:22:00.678Z",
+  "generatedAt": "2026-12-22T14:38:10.412Z",
   "logistics": {
     "windowStart": "2026-12-01",
     "windowEnd": "2026-12-07",
     "rangeLabel": "Orders 1–7 Dec",
     "total": 73276,
-    "delivered": 63818,
-    "rto": 6206,
-    "deliveryPct": 87.09,
-    "rtoPct": 8.47,
+    "delivered": 63825,
+    "rto": 6250,
+    "deliveryPct": 87.1,
+    "rtoPct": 8.53,
     "slaBreachPct": 29.11,
     "slaBreachAvailable": true
   },
@@ -16,19 +16,19 @@
     "windowStart": "2026-12-02",
     "windowEnd": "2026-12-08",
     "rangeLabel": "Orders 2–8 Dec",
-    "gross": 86633648.8300004,
+    "gross": 86633648.83000039,
     "cancelPct": 5.92,
-    "rtoPct": 7.6,
+    "rtoPct": 7.8,
     "cirPct": 6.72,
-    "exchangePct": 6.28,
-    "totalReturnPct": 20.24
+    "exchangePct": 6.29,
+    "totalReturnPct": 20.45
   },
   "zeroOrders": {
     "date": "2026-12-21",
     "ordersByChannel": {
       "Shopify": {
         "date": "2026-12-22",
-        "orders": 3722
+        "orders": 6617
       },
       "Amazon": {
         "date": "2026-12-22",
@@ -61,9 +61,9 @@
     "windowStart": "2026-12-02",
     "windowEnd": "2026-12-08",
     "rangeLabel": "Orders 2–8 Dec",
-    "netRevenue": 61737353,
+    "netRevenue": 61587487,
     "cogsPct": null,
-    "sndPct": 19.62,
+    "sndPct": 19.68,
     "cm1Pct": null
   }
 }
