@@ -1,0 +1,185 @@
+// NavAI on WhatsApp (Meta WhatsApp Cloud API), v1. Same answers as NavAI in the dashboard: every question goes through the
+// connector's own /chat pipeline in-process (server.js handleChat: P&L lane, fast lane, intent parse, metric registry, tools,
+// number checks), as the person the phone number belongs to, with that person's dashboard page access. Only the layout of
+// the reply changes (lib/waFormat.js). No separate model, prompt or data.
+//
+//   GET  /whatsapp/webhook   Meta's verify call: hub.verify_token must equal WA_VERIFY_TOKEN → echo hub.challenge.
+//   POST /whatsapp/webhook   X-Hub-Signature-256 checked against WA_APP_SECRET over the raw body; 200 at once, then the
+//                            messages are handled in the background (duplicates by message id and status callbacks ignored).
+//
+// Secrets (Secret Manager, mounted as env vars by the deploy; never logged): WA_ACCESS_TOKEN, WA_APP_SECRET,
+// WA_VERIFY_TOKEN, WA_PHONE_NUMBER_ID. Optional: WA_GRAPH_VERSION (default v21.0), WA_RATE_PER_HOUR (30),
+// WA_CHECKING_MS (1200: "⏳ Checking…" goes out when the answer is not ready by then), NAVIGATOR_URL (deep links).
+// Logs: masked number, question, timing, lane, status — never the answer text or any token.
+import { createHmac, timingSafeEqual } from 'crypto';
+import { toWhatsApp, menuMessage, QUICK } from './waFormat.js';
+import { toE164, maskPhone, personFrom, asksPnl, hasPnl, NOT_AUTHORISED, NO_PNL } from './waAccess.js';
+import { createStore } from './waState.js';
+
+export const CHECKING = '⏳ Checking…';
+export const NON_TEXT = 'Please send your question as text.';
+export const FAILED = "NavAI couldn't answer that right now. Please try again in a minute.";
+export const LOOKUP_DOWN = "NavAI can't check your access right now. Please try again in a few minutes.";
+export const RESET_DONE = 'Started a new chat. Ask your question.';
+const GREETING = /^\s*(?:hi+|hello|hey|menu|help|start|options|\/start)\s*[!.]*\s*$/i;
+const RESET = /^\s*(?:reset|new chat|new|clear|start over)\s*[!.]*\s*$/i;
+const STALE_MS = 15 * 60 * 1000;   // a message older than this (Meta re-delivering after downtime) is not answered
+const MAX_BODY = 1024 * 1024;
+
+const same = (a, b) => {
+  const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || ''));
+  return x.length > 0 && x.length === y.length && timingSafeEqual(x, y);
+};
+export function signatureOk(raw, header, appSecret) {
+  if (!appSecret || !header || !/^sha256=[0-9a-f]{64}$/i.test(header)) return false;
+  const want = `sha256=${createHmac('sha256', appSecret).update(raw).digest('hex')}`;
+  return same(want, header.toLowerCase());
+}
+function readRaw(req) {
+  return new Promise((resolve) => {
+    const chunks = []; let n = 0; let over = false;
+    req.on('data', c => { n += c.length; if (n > MAX_BODY) over = true; else chunks.push(c); });
+    req.on('end', () => resolve(over ? null : Buffer.concat(chunks)));
+    req.on('error', () => resolve(null));
+  });
+}
+
+// One inbound message → { id, from, text, kind } or null (status callbacks, other phone numbers).
+export function inboundMessages(payload, phoneNumberId) {
+  const out = [];
+  for (const e of payload?.entry || []) for (const ch of e?.changes || []) {
+    const v = ch?.value || {};
+    if (ch?.field && ch.field !== 'messages') continue;
+    if (phoneNumberId && v.metadata?.phone_number_id && String(v.metadata.phone_number_id) !== String(phoneNumberId)) continue;
+    for (const m of v.messages || []) {
+      let text = null, kind = m.type;
+      if (m.type === 'text') text = m.text?.body ?? null;
+      else if (m.type === 'interactive') { const id = m.interactive?.list_reply?.id || m.interactive?.button_reply?.id; text = QUICK[id]?.question || m.interactive?.list_reply?.title || m.interactive?.button_reply?.title || null; kind = QUICK[id] ? `quick:${id}` : 'interactive'; }
+      else if (m.type === 'button') { const p = m.button?.payload; text = QUICK[p]?.question || m.button?.text || null; kind = QUICK[p] ? `quick:${p}` : 'button'; }
+      out.push({ id: m.id, from: m.from, ts: Number(m.timestamp) * 1000 || null, text: text == null ? null : String(text).slice(0, 2000), kind });
+    }
+  }
+  return out;
+}
+
+// Meta Graph API client. fetchImpl is injected in tests; the token is only ever put in the Authorization header.
+export function metaClient({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  const ver = env.WA_GRAPH_VERSION || 'v21.0';
+  const send = async (to, message) => {
+    if (!env.WA_ACCESS_TOKEN || !env.WA_PHONE_NUMBER_ID) return { ok: false, status: 0, error: 'not_configured' };
+    try {
+      const r = await fetchImpl(`https://graph.facebook.com/${ver}/${encodeURIComponent(env.WA_PHONE_NUMBER_ID)}/messages`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${env.WA_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to, ...message }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (r.ok) return { ok: true, status: r.status };
+      let code = null; try { code = (await r.json())?.error?.code ?? null; } catch { /* body not needed */ }
+      return { ok: false, status: r.status, code };
+    } catch (e) { return { ok: false, status: 0, error: String(e?.name || 'error') }; }
+  };
+  return {
+    text: (to, body) => send(to, { type: 'text', text: { body, preview_url: false } }),
+    interactive: (to, interactive) => send(to, { type: 'interactive', interactive }),
+  };
+}
+
+// deps: { env, lookup(e164) → row, answer({ user, access, messages }) → { text, fast, model, error }, meta, store, log, now }
+export function createWhatsApp(deps = {}) {
+  const env = deps.env || process.env;
+  const store = deps.store || createStore({ perHour: Number(env.WA_RATE_PER_HOUR) || 30, now: deps.now });
+  const meta = deps.meta || metaClient({ env });
+  const log = deps.log || (() => {});
+  const now = deps.now || (() => Date.now());
+  const baseUrl = env.NAVIGATOR_URL || env.DASHBOARD_URL || 'https://frido-navigator.vercel.app';
+  const checkingMs = Number(env.WA_CHECKING_MS) || 1200;
+
+  async function handleOne(m) {
+    const t0 = now();
+    const e164 = toE164(m.from);
+    const masked = maskPhone(e164 || m.from);
+    const L = extra => log({ user: extra.email || 'whatsapp', role: 'whatsapp', target: 'whatsapp', allowed: !!extra.allowed, phone: masked, kind: m.kind, ms: now() - t0, ...extra });
+    if (!e164) return L({ status: 'bad_number' });
+    let row;
+    try { row = await deps.lookup(e164); } catch { await meta.text(m.from, LOOKUP_DOWN); return L({ status: 'lookup_error' }); }
+    const who = personFrom(row);
+    if (!who.ok) { await meta.text(m.from, who.reply); return L({ status: who.reason }); }
+    const email = who.user.email;
+    if (m.text == null || !String(m.text).trim()) { await meta.text(m.from, NON_TEXT); return L({ email, allowed: true, status: 'non_text' }); }
+    const q = String(m.text).trim();
+    if (RESET.test(q)) { store.reset(e164); await meta.text(m.from, RESET_DONE); return L({ email, allowed: true, status: 'reset' }); }
+    if (GREETING.test(q)) { await meta.interactive(m.from, menuMessage({ pnl: hasPnl(who.access) })); return L({ email, allowed: true, status: 'menu' }); }
+    const rate = store.take(e164);
+    if (!rate.ok) { await meta.text(m.from, `You've reached ${Number(env.WA_RATE_PER_HOUR) || 30} questions this hour. Try again in ${rate.retryMin} min.`); return L({ email, allowed: true, status: 'rate_limited', question: q.slice(0, 300) }); }
+    const prior = store.history(e164);
+    const priorUser = prior.filter(x => x.role === 'user').map(x => x.content);
+    if (!hasPnl(who.access) && asksPnl(q, priorUser)) { await meta.text(m.from, NO_PNL); return L({ email, allowed: false, status: 'no_pnl', question: q.slice(0, 300) }); }
+    // "⏳ Checking…" only when the answer is not back quickly (the fast lane and the P&L lane answer within it)
+    let checkingSent = false;
+    const timer = setTimeout(() => { checkingSent = true; meta.text(m.from, CHECKING).catch(() => {}); }, checkingMs);
+    let r;
+    try { r = await deps.answer({ user: who.user, access: who.access, messages: [...prior, { role: 'user', content: q }] }); } catch { r = { error: 'exception' }; }
+    clearTimeout(timer);
+    const lane = r?.fast ? (r.model ? 'fast_lane_router' : 'lane') : r?.error ? 'error' : 'agent';
+    if (!r?.text) { await meta.text(m.from, r?.error && /budget|limit/i.test(String(r.error)) ? String(r.error).slice(0, 300) : FAILED); return L({ email, allowed: true, status: 'failed', lane, question: q.slice(0, 300), checking: checkingSent }); }
+    const wa = toWhatsApp(r.text, { baseUrl });
+    const sent = await meta.text(m.from, wa.text);
+    store.push(e164, { role: 'user', content: q }, { role: 'assistant', content: r.text });
+    return L({ email, allowed: true, status: sent.ok ? 'answered' : 'send_failed', send_status: sent.ok ? undefined : sent.status, lane, question: q.slice(0, 300), checking: checkingSent, chars: wa.text.length, table: wa.hadTable });
+  }
+
+  // POST body already verified → handle each new message, one at a time per number. Returns when all are done (tests await it).
+  async function processPayload(payload) {
+    const msgs = inboundMessages(payload, env.WA_PHONE_NUMBER_ID);
+    const work = [];
+    for (const m of msgs) {
+      if (!m.id || store.seen(m.id)) { log({ user: 'whatsapp', role: 'whatsapp', target: 'whatsapp', allowed: true, phone: maskPhone(m.from), status: 'duplicate' }); continue; }
+      if (m.ts && now() - m.ts > STALE_MS) { log({ user: 'whatsapp', role: 'whatsapp', target: 'whatsapp', allowed: true, phone: maskPhone(m.from), status: 'stale' }); continue; }
+      const e164 = toE164(m.from) || m.from;
+      work.push(store.serial(e164, () => handleOne(m).catch(() => {})));
+    }
+    await Promise.all(work);
+    return msgs.length;
+  }
+
+  // HTTP entry. Returns { status, work } — work = the background promise (undefined when nothing is processed).
+  async function handle(req, res) {
+    const url = new URL(req.url, 'http://local');
+    if (req.method === 'GET') {
+      const mode = url.searchParams.get('hub.mode'), token = url.searchParams.get('hub.verify_token'), challenge = url.searchParams.get('hub.challenge') || '';
+      if (mode === 'subscribe' && env.WA_VERIFY_TOKEN && same(token, env.WA_VERIFY_TOKEN) && /^[\w-]{1,200}$/.test(challenge)) {
+        res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end(challenge); return { status: 200 };
+      }
+      res.writeHead(403); res.end(); return { status: 403 };
+    }
+    if (req.method !== 'POST') { res.writeHead(405); res.end(); return { status: 405 }; }
+    if (!env.WA_APP_SECRET) { res.writeHead(503); res.end(); return { status: 503 }; }
+    const raw = await readRaw(req);
+    if (!raw || !signatureOk(raw, req.headers['x-hub-signature-256'], env.WA_APP_SECRET)) {
+      log({ user: 'whatsapp', role: 'whatsapp', target: 'whatsapp_webhook', allowed: false, status: raw ? 'bad_signature' : 'body_too_large' });
+      res.writeHead(401); res.end(); return { status: 401 };
+    }
+    let payload = null;
+    try { payload = JSON.parse(raw.toString('utf8')); } catch { /* acknowledged anyway: Meta would only retry it */ }
+    res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('EVENT_RECEIVED');
+    const work = payload ? processPayload(payload).catch(() => 0) : undefined;
+    return { status: 200, work };
+  }
+
+  return { handle, processPayload, store };
+}
+
+// The /chat pipeline in-process: a minimal res that collects what handleChat writes (a non-streamed JSON body).
+export function captureRes() {
+  let status = 200, body = '';
+  let done; const finished = new Promise(r => { done = r; });
+  const res = {
+    headersSent: false, writableEnded: false,
+    setHeader() {}, getHeader() {}, flushHeaders() {}, on() {}, once() {},
+    writeHead(s) { status = s; this.headersSent = true; return this; },
+    write(c) { body += String(c); return true; },
+    end(c) { if (c != null) body += String(c); this.writableEnded = true; done(); },
+  };
+  return { res, finished, result: () => { let j = null; try { j = JSON.parse(body); } catch { /* not JSON */ } return { status, json: j }; } };
+}

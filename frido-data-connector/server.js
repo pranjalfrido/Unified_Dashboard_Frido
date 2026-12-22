@@ -60,6 +60,8 @@ import { tryFastLane, fastLaneOn } from './lib/fastPath.js';
 import { startSnapshotSchedule, setPayloadHook } from './lib/snapshotLive.js';
 import { warmFromPayload, warmTabs, warmLikeForLike } from './lib/pnlCache.js';
 import { runPnl } from './lib/pnlHeadless.js';
+import { createWhatsApp, captureRes } from './lib/whatsapp.js';
+import { lookupNumber } from './lib/waAccess.js';
 import { HAIKU } from './lib/router.js';
 import { runInventoryOpportunity, defaultSettings, mergeSettings, flowMessageFromChat, parseHidden, settingsFromChat, planText, resultText, buildWorkbook, SALES_SQL } from './lib/inventoryOpportunity.js';
 
@@ -541,11 +543,43 @@ const httpServer = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && req.url === '/chat') {
-    setCors(req, res);
+    await handleChat(req, res);
+    return;
+  }
+
+  // WhatsApp (lib/whatsapp.js): Meta webhook verify + messages; answers go through handleChat below, unchanged.
+  if (req.url === '/whatsapp/webhook' || req.url.startsWith('/whatsapp/webhook?')) {
+    await whatsappWebhook(req, res);
+    return;
+  }
+
+  res.writeHead(404);
+  res.end('Not found');
+});
+
+// NavAI on WhatsApp (lib/whatsapp.js): the number → its Navigator user (read-only lookup), then the question goes through
+// handleChat below exactly as a dashboard question would, with that user's page access. Only the reply layout differs.
+export async function chatInProcess({ user, access, messages }) {
+  const cap = captureRes();
+  await handleChat(null, cap.res, { user, body: { messages, access } });
+  if (!cap.res.writableEnded) return { error: 'no_reply' };
+  const { status, json } = cap.result();
+  if (status >= 400 || !json || json.error) return { error: json?.error || `status ${status}` };
+  return { text: json.text, fast: json.fast === true, model: json.model || null };
+}
+const whatsapp = createWhatsApp({ lookup: e164 => lookupNumber(e164, queryRows), answer: chatInProcess, log });
+async function whatsappWebhook(req, res) { await whatsapp.handle(req, res); }
+
+// POST /chat. `inject` = { user, body } from an in-process caller (WhatsApp, lib/whatsapp.js): the caller has already
+// authenticated the person and read their page access from the database, so the API-key / token check and the request body
+// are skipped; everything after them — fast lane, P&L lane, intent parse, metric registry, tools, checks — is the same code.
+async function handleChat(req, res, inject = null) {
+  {
+    if (!inject) setCors(req, res);
     const T = startTiming(); // no-op unless NAVAI_TIMING=1 (lib/timing.js)
     const chatStart = Date.now();
 
-    const authResult = await validateRequest(req).catch(() => ({
+    const authResult = inject ? { ok: true, user: inject.user } : await validateRequest(req).catch(() => ({
       ok: false, status: 500, message: 'Auth check failed.'
     }));
     if (!authResult.ok) {
@@ -554,7 +588,7 @@ const httpServer = http.createServer(async (req, res) => {
       return;
     }
 
-    const body = await getBody(req);
+    const body = inject ? inject.body : await getBody(req);
     T.mark('auth_and_body');
     const messages = body?.messages;
     if (!Array.isArray(messages) || messages.length === 0) {
@@ -1338,10 +1372,7 @@ ${last.content}`;
     }
     return;
   }
-
-  res.writeHead(404);
-  res.end('Not found');
-});
+}
 
 function getBody(req) {
   return new Promise((resolve) => {
