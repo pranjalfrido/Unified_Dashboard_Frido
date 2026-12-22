@@ -107,7 +107,7 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
     <div className="sv2 page">
       <style>{SV2_CSS}{CSS}</style>
       <SubRow subTabs={subTabs} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} nl={mobNL} />
-      <HeadlineCard data={view} filters={filters} prevState={chPrev} cfg={cfg} label={`${c.name} · gross revenue incl. GST`} />
+      <HeadlineCard data={view} filters={filters} prevState={chPrev} cfg={cfg} label={scoped ? `Amazon ${amzView === 'vc' ? 'Vendor' : 'Seller'} Central · Gross revenue incl. GST` : `${c.name} · gross revenue incl. GST`} />
       {id === 'offline' && <OfflineBreakdownCard data={data} sub={offlineSub} />}
       <EntityTable emptyNote={ent.allUnmapped ? 'Store mapping not available yet: all EBO sales are untagged.' : ''} partialLabel="SC only" title={ent.title} rows={entRows} hasType={ent.hasType} returnLabel={ent.returnLabel} returnTip={ent.returnTip} netTip={id === 'amazon' && amzView === 'vc' ? '' : ent.netTip} netLabel={id === 'amazon' && amzView === 'vc' ? 'Ordered ex GST' : ''} recon={recon} status={retStatus} sub={id === 'ebo' ? 'stores come from the store master' : ''} />
       <MoversCard data={view} prevState={chPrev} />

@@ -42,7 +42,7 @@ export function buildParity({ id, data, prevState, filters, today = todayIST(), 
   let view = data, prevCh = prevState?.prev || null, ret = null, cfg = {}, extras = {}, name = NAMES.all
   if (id !== 'all') {
     const c = CHANNELS[id]
-    name = d2cSub ? `${c.name} · ${d2cSub}` : c.name
+    name = d2cSub ? `${c.name} · ${d2cSub}` : id === 'amazon' && (amzView === 'sc' || amzView === 'vc') ? `Amazon ${amzView === 'vc' ? 'Vendor' : 'Seller'} Central` : c.name
     const offSub = id === 'offline' && offlineSub && offlineSub !== 'all' ? offlineSub : null
     const base = channelView(data, id, { sub: offlineSub, d2cSub })
     view = id === 'amazon' ? amazonScope(base, data, amzView) : base
