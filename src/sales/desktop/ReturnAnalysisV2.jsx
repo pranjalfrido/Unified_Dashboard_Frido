@@ -2,7 +2,6 @@ import ViewAllModal from '../../shell/ViewAllModal.jsx'
 import { useViewAll } from '../../shell/useViewAll.js'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LabelList, LineChart, Line, CartesianGrid, Legend } from 'recharts'
-import Info from '../../overview/desktop/InfoTip.jsx'
 import { fmt, fmtN } from '../../overview/desktop/money.js'
 import { exportCSV, PROVISIONAL_MATURITY_CUTOFF_DAYS } from '../../utils.js'
 import { fmtDateRangeHuman } from '../../responsive/format.js'
@@ -15,7 +14,7 @@ import {
 } from '../returnAnalysisData.js'
 import {
   enrich, totalsOf, headlineNumbers, prevRange, settledCutoff, groupTrend, groupReasons, ownerTotals, reasonLabel, reasonByCategory, reasonTakeaways,
-  actFirstRows, paymentTakeaways, cancelShares, BUCKETS, alignPrev, reasonShareChange, reasonsForProducts, pickBySub,
+  actFirstRows, paymentTakeaways, heatInk, cancelShares, BUCKETS, alignPrev, reasonShareChange, reasonsForProducts, pickBySub,
 } from './returnAnalysisAgg.js'
 import ReturnChartV2 from './ReturnChartV2.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
@@ -66,7 +65,7 @@ const CSS = `
 .ra .own{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}.ra .own>div{border:1px solid #e6ebe8;border-radius:10px;padding:10px 12px;min-width:0}
 .ra .own .ovl{font-size:clamp(16px,1.5vw,20px);font-weight:600;color:#2b3430}
 .ra .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;background:#eef2f0;color:#42504a;font-weight:500}.ra .tag.un{background:#f6f1e6;color:#9a6a12}
-.ra .tb{height:6px;background:#edf1ef;border-radius:3px;min-width:50px}.ra .tb span{display:block;height:6px;border-radius:3px;background:#1f5a3d}
+.ra .tb{height:6px;background:#edf1ef;border-radius:3px;min-width:30px}.ra .tb span{display:block;height:6px;border-radius:3px;background:#1f5a3d}
 .ra .hm td.c{text-align:center;font-size:12px;padding:6px 4px}.ra .hm th{text-align:center}.ra .hm th.tl,.ra .hm td.tl{text-align:left}
 .ra .ins{display:flex;gap:10px;margin-top:10px}.ra .ins>div{flex:1;min-width:0;background:#f6f8f7;border-radius:8px;padding:8px 10px;font-size:12px;color:#42504a;line-height:1.45}.ra .ins b{color:#18221d}
 .ra .ph{font-size:11.5px;color:#9aa39e;font-style:italic}
@@ -85,7 +84,20 @@ const CSS = `
 .ra .exs td.f1,.ra .exs th.f1{position:sticky;left:0;background:#fff;z-index:2;box-shadow:1px 0 0 #eef1ef}.ra .exs td.nm.f1{max-width:none;overflow:visible}.ra .exs td.nm.sw1,.ra .exs td.nm.sw2,.ra .exs td.nm.sw3{max-width:none;overflow:visible;font-size:12px}
 .ra .exs .red{color:#c0392b;font-weight:700}.ra .exs .amb{color:#9a6a12;font-weight:700}
 .ra .exs .tw{max-height:425px}
-@media (min-width:1024px) and (max-width:1439px){.ra .big{font-size:36px}.ra .kp .v{font-size:17px}.ra .t th,.ra .t td{padding-left:4px;padding-right:4px}.ra .t td.nm span.t1{max-width:270px}.ra .why .t td.nm{min-width:84px}.ra .why .tb{min-width:30px}.ra .kp .sm{font-size:11px}.ra .kp .vrow{flex-wrap:nowrap;gap:5px}.ra .kp>div{padding:0 10px}.ra .ins>div{font-size:11.5px}}`
+.ra .ri{display:inline-flex;vertical-align:middle;margin-left:4px;flex:none;text-transform:none;letter-spacing:0}.ra .ri>button{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;padding:0;border:0;background:none;color:#8a948f;cursor:help;border-radius:50%}.ra .ri>button:hover,.ra .ri>button:focus-visible{color:#1f5a3d}
+.ra .ri .tip{position:fixed;width:250px;background:#17211c;color:#fff;font-size:11.5px;font-weight:400;line-height:1.45;border-radius:10px;padding:9px 11px;z-index:2000;box-shadow:0 8px 20px rgba(0,0,0,.2);pointer-events:none;text-transform:none;letter-spacing:0;text-align:left;white-space:normal}
+.ra .sc{overflow:auto;scrollbar-gutter:stable}@supports not selector(::-webkit-scrollbar){.ra .sc{scrollbar-width:thin;scrollbar-color:#9fc3ae #eef3f0}}
+.ra .sc::-webkit-scrollbar{width:7px;height:7px}.ra .sc::-webkit-scrollbar-track{background:#eef3f0;border-radius:4px}.ra .sc::-webkit-scrollbar-thumb{background:#9fc3ae;border-radius:4px}.ra .sc::-webkit-scrollbar-thumb:hover{background:#2f7a55}
+.ra .sc th{position:sticky;top:0;z-index:3;border-bottom:0;box-shadow:inset 0 -1px 0 #e6ebe8}
+.ra .sc tr.tot td{position:sticky;bottom:0;z-index:2;border-top:0;box-shadow:inset 0 1px 0 #e6ebe8}
+.ra .wc{display:flex;flex-direction:column;min-width:0;min-height:0;height:var(--wh,500px)}.ra .wc>.sc{flex:1;min-height:0}.ra .wc .t thead tr{height:30px}.ra .wc .t tr.tot{height:34px}
+.ra .wc .sub1{font-size:11.5px;color:#76807b;margin:0 0 6px;text-transform:none;letter-spacing:0;font-weight:400}
+.ra .hm th .cn{display:block;font-size:10.5px;font-weight:400;color:#76807b;margin-top:1px}.ra .hm td.c{font-weight:500}.ra .hm tr.tot td.c{font-weight:700}
+.ra .hl{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#5d6762;margin:8px 0 0;white-space:nowrap;flex:none}.ra .hl .gr{display:inline-flex;border-radius:3px;overflow:hidden;border:1px solid #e0e6e2}.ra .hl .gr i{width:22px;height:10px;margin:0;border-radius:0}
+.ra .wc .ins{margin-top:10px;flex:none}.ra .wc .ins>div,.ra .own>div{padding:10px 12px;min-height:76px}.ra .wc .ins>div{display:block;border-radius:10px}
+.ra .own>div{display:flex;flex-direction:column;gap:2px}.ra .own .vrow{flex-wrap:nowrap}.ra .own .vrow .mu2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ra .pc.fh{height:var(--fh,480px);overflow:hidden}.ra .pc .cbox{flex:1;min-height:230px;position:relative}.ra .pc .cbox>div{position:absolute;inset:0}
+@media (min-width:1024px) and (max-width:1439px){.ra .big{font-size:36px}.ra .kp .v{font-size:17px}.ra .t th,.ra .t td{padding-left:4px;padding-right:4px}.ra .t td.nm span.t1{max-width:270px}.ra .why .t td.nm{min-width:84px}.ra .why .tb{min-width:24px}.ra .kp .sm{font-size:11px}.ra .kp .vrow{flex-wrap:nowrap;gap:5px}.ra .kp>div{padding:0 10px}.ra .ins>div{font-size:11.5px}}`
 
 const p1 = v => (v == null || isNaN(v) ? '—' : `${v.toFixed(1)}%`)
 const monthLabel = (m, star) => { const [y, mo] = (m || '').split('-'); const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return (y && mo ? `${M[parseInt(mo, 10) - 1]} ${y.slice(2)}` : m) + (star ? '*' : '') }
@@ -100,6 +112,20 @@ const Placeholder = ({ children, title }) => <span className="ph" title={title}>
 const NEEDS = {
   prevReasons: 'Needs data: return reasons for the previous period (same /api/return-analysis query run for the previous date range, or a prev block in the response).',
   trend6: 'Needs data: per-product monthly total return % for the last 6 months (grain: sub-category x month; columns revenue, cancel/rto/cir value).',
+}
+
+// ⓘ with a definition: a drawn icon (no letter), tip is position:fixed so a card's overflow never clips it and it never affects layout
+function Info({ text, label }) {
+  const [pos, setPos] = useState(null)
+  const show = e => { const r = e.currentTarget.getBoundingClientRect(); setPos({ left: Math.max(8, Math.min(r.left - 8, window.innerWidth - 262)), bottom: window.innerHeight - r.top + 8 }) }
+  return (
+    <span className="ri">
+      <button type="button" aria-label={label} onMouseEnter={show} onFocus={show} onMouseLeave={() => setPos(null)} onBlur={() => setPos(null)}>
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" strokeWidth="1.4" /><circle cx="8" cy="4.9" r="1" fill="currentColor" /><rect x="7.25" y="7" width="1.5" height="4.6" rx=".75" fill="currentColor" /></svg>
+      </button>
+      {pos && <span className="tip" role="tooltip" style={{ left: pos.left, bottom: pos.bottom }}>{text}</span>}
+    </span>
+  )
 }
 
 function Dd({ children, onClose }) {
@@ -205,7 +231,7 @@ function Headline({ data, filters, expectedPct }) {
 }
 
 // ── Generic sortable table: cols = [{ key, label, left, name, v(row), f(value,row), bold }]; the totals row uses the same v() on the totals object ──
-function RTable({ cols, rows, total, defaultSort, defaultDir = 'desc', getSub, limitRows = 0, minW = 0, maxH = 480, foot = null, title = 'All rows' }) {
+function RTable({ cols, rows, total, defaultSort, defaultDir = 'desc', getSub, limitRows = 0, scrollH = 0, minW = 0, maxH = 480, foot = null, title = 'All rows' }) {
   const [sort, setSort] = useState({ key: defaultSort, dir: defaultDir })
   const [open, setOpen] = useState({})
   const va = useViewAll()   // "Show all N" opens the shared modal; the card keeps its height
@@ -214,11 +240,11 @@ function RTable({ cols, rows, total, defaultSort, defaultDir = 'desc', getSub, l
     const av = sc.v(a), bv = sc.v(b), s = sort.dir === 'asc' ? 1 : -1
     return typeof av === 'string' ? s * av.localeCompare(bv || '') : s * ((av ?? -Infinity) - (bv ?? -Infinity))
   }), [rows, sc, sort.dir])
-  const shown = limitRows ? sorted.slice(0, limitRows) : sorted
+  const shown = limitRows && !scrollH ? sorted.slice(0, limitRows) : sorted   // scrollH: every row is in the card and scrolls inside (fixed height); limitRows is then the 'Show all' threshold
   const nameCol = cols.findIndex(c => c.name)
   return (
     <>
-      <div className="tw" style={!limitRows ? { maxHeight: maxH } : null}>
+      <div className={scrollH ? 'tw sc' : 'tw'} style={scrollH ? { height: scrollH } : !limitRows ? { maxHeight: maxH } : null}>
         <table className="t" style={minW ? { minWidth: minW } : null}>
           <thead><tr>{cols.map(c => (
             <th key={c.key} className={`s ${c.left ? 'tl' : ''}`} aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
@@ -284,6 +310,8 @@ const rateCols = () => [
 ]
 
 // ── 2. By product ──
+// Exception to the no-inner-scroll rule (owner request): all rows scroll inside a fixed-height table, sticky header + Total; ~12 rows visible.
+const BYP_H = 466
 function ByProduct({ data }) {
   const [basis, setBasis] = useState('revenue')
   const [q, setQ] = useState('')
@@ -310,7 +338,7 @@ function ByProduct({ data }) {
       <div className="ct"><div><h3>By product</h3><span className="s">expand a product for its SKUs</span></div>
         <div className="tools" style={{ margin: 0 }}><Search value={q} onChange={setQ} placeholder="Search products…" /><Basis value={basis} onChange={setBasis} />
           <button type="button" className="btn ghost" onClick={csv}>↓ CSV</button></div></div>
-      <RTable title="By product" cols={cols} rows={rows} total={total} defaultSort="revenue" limitRows={8} minW={0}
+      <RTable title="By product" cols={cols} rows={rows} total={total} defaultSort="revenue" limitRows={12} scrollH={BYP_H} minW={0}
         foot={<>{hasOrders ? 'An order is counted once under every product it contains, so product rows can add up to more orders than the total. ' : ''}Total return = cancel + RTO + CIR · total row weighted by {basis === 'qty' ? 'units' : 'gross revenue'} · <span className="ha">amber</span> near the limit, <span className="hb">red</span> over it (Cancel 3 / 4, RTO 9 / 12, CIR 9 / 12, Exchange 6 / 8, Total 23 / 25 %)</>}
         getSub={r => (data.skuVariants?.[r._id] || []).map(v => ({ ...enrich(v, basis), sku: v.sku }))} />
     </section>
@@ -345,17 +373,18 @@ function Why({ data }) {
         <div key={o.owner}><div className="l">{OWNERS[o.owner].title}</div><div className="vrow"><span className="ovl">{o.share.toFixed(1)}%</span><span className="mu2">{fmtN(o.count)} orders · {fmt(o.revenueImpact)}</span></div><div className="mu2" style={{ fontSize: 11.5 }}>{OWNERS[o.owner].note}</div></div>
       ))}</div>
       <div className="g2" style={{ gap: 24 }}>
-        <div style={{ minWidth: 0 }}>
+        <div className="wc">
           <div className="l" style={{ marginBottom: 4 }}>Reasons</div>
-          <div className="tw" style={{ maxHeight: 380 }}>
-            <table className="t"><thead><tr><th className="tl">Reason</th><th className="tl">Owner</th><th /><th>Orders</th><th>Share</th><th>Revenue impact</th><th>vs prev <Info label="vs previous period" text={hasPrev ? 'Change in this reason\'s share of all reason orders against the previous period of the same length, in points. Not shown when products are selected: the previous period has no per-product reasons.' : NEEDS.prevReasons} /></th></tr></thead>
+          <p className="sub1">click a reason for its sub-reasons</p>
+          <div className="tw sc">
+            <table className="t" style={{ minHeight: '100%' }}><thead><tr><th className="tl">Reason</th><th className="tl">Owner</th><th /><th>Orders</th><th>Share</th><th>Revenue impact</th><th>vs prev <Info label="vs previous period" text={hasPrev ? 'Change in this reason\'s share of all reason orders against the previous period of the same length, in points. Not shown when products are selected: the previous period has no per-product reasons.' : NEEDS.prevReasons} /></th></tr></thead>
               <tbody>
                 {groups.map(g => (
                   <Fragment key={g.reason}>
                     <tr>
                       <td className="tl nm" style={{ whiteSpace: 'normal' }}><span style={{ cursor: 'pointer' }} role="button" tabIndex={0} aria-expanded={!!open[g.reason]} onClick={() => setOpen(o => ({ ...o, [g.reason]: !o[g.reason] }))} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(o => ({ ...o, [g.reason]: !o[g.reason] })) } }}><span className={`chev ${open[g.reason] ? 'o' : ''}`}>▶</span>{reasonLabel(g.reason)}</span></td>
                       <td className="tl"><OwnerTag owner={g.owner} /></td>
-                      <td style={{ width: '14%', minWidth: 44 }}><div className="tb"><span style={{ width: `${Math.max(1, g.count / max * 100)}%` }} /></div></td>
+                      <td style={{ width: '10%', minWidth: 30 }}><div className="tb"><span style={{ width: `${Math.max(1, g.count / max * 100)}%` }} /></div></td>
                       <td>{fmtN(g.count)}</td><td>{total ? (g.count / total * 100).toFixed(1) : 0}%</td><td>{fmt(g.revenueImpact)}</td><td>{change && change[g.reason] != null ? (Math.abs(change[g.reason]) < 0.05 ? <span className="pp nu">0.0 pt</span> : <span className={`pp ${change[g.reason] > 0 ? 'dn' : 'nu'}`}>{change[g.reason] > 0 ? '+' : '−'}{Math.abs(change[g.reason]).toFixed(1)} pt</span>) : <Placeholder title={!hasPrev ? NEEDS.prevReasons : 'Previous-period reasons are not split by product'}>—</Placeholder>}</td>
                     </tr>
                     {open[g.reason] && [...g.subs].sort((a, b) => b.count - a.count).map((s, si) => (
@@ -368,14 +397,19 @@ function Why({ data }) {
               </tbody></table>
           </div>
         </div>
-        <div style={{ minWidth: 0 }}>
-          <div className="l" style={{ marginBottom: 4 }}>Reason mix by category · share of each category's returns <Info label="Reason mix" text="Each column adds to 100% of that category's reason rows. Counts come from the per-sub-category reason list (an order with items in two sub-categories counts in both), so use the shares, not the counts. Follows the product selection." /></div>
-          {grid.cats.length === 0 ? <div className="empty">No reason data</div> : (
-            <table className="t hm"><thead><tr><th className="tl">Reason</th>{grid.cats.map(c => <th key={c}>{c}</th>)}</tr></thead>
-              <tbody>{grid.reasons.map(re => (
-                <tr key={re}><td className="tl" style={{ whiteSpace: 'normal' }}>{reasonLabel(re)}</td>{grid.cats.map(c => { const s = grid.share(c, re), a = Math.min(0.85, 0.06 + s / 100 * 1.4); return <td key={c} className="c" style={{ background: `rgba(31,90,61,${a.toFixed(2)})`, color: a > 0.5 ? '#fff' : '#18221d' }}>{s.toFixed(0)}%</td> })}</tr>
-              ))}</tbody></table>
+        <div className="wc">
+          <div className="l" style={{ marginBottom: 4 }}>Reason mix by category <Info label="Reason mix" text="Each column adds to 100% of that category's reason rows. The order counts under each category come from the per-sub-category reason list (an order with items in two sub-categories counts in both), so use the shares, not the counts. Follows the product selection." /></div>
+          <p className="sub1">each column = 100% of that category's returns</p>
+          {grid.cats.length === 0 ? <div className="empty" style={{ flex: 1 }}>No reason data</div> : (
+            <div className="tw sc">
+              <table className="t hm" style={{ minHeight: '100%' }}><thead><tr><th className="tl">Reason</th>{grid.cats.map(c => <th key={c}>{c}<span className="cn">{fmtN(grid.totals[c])} orders</span></th>)}</tr></thead>
+                <tbody>{grid.reasons.map(re => (
+                  <tr key={re}><td className="tl" style={{ whiteSpace: 'normal' }}>{reasonLabel(re)}</td>{grid.cats.map(c => { const n = grid.pct(c, re), k = heatInk(grid.share(c, re)); return <td key={c} className="c" style={{ background: k.bg, color: k.color }}>{grid.share(c, re) > 0 ? `${n}%` : '–'}</td> })}</tr>
+                ))}
+                <tr className="tot"><td className="tl">Total</td>{grid.cats.map(c => <td key={c} className="c">100%</td>)}</tr></tbody></table>
+            </div>
           )}
+          <div className="hl"><span>Share of the category's returns:</span><span className="gr" aria-hidden="true">{[5, 15, 30, 45, 60].map(v => <i key={v} style={{ background: heatInk(v).bg }} />)}</span><span>darker = larger share</span></div>
           <div className="ins">{tk.length ? tk.map((t, i) => <div key={i}><b>{t.head}</b> {t.text}</div>) : <div className="mu2">Not enough reason data for takeaways.</div>}</div>
         </div>
       </div>
@@ -440,7 +474,7 @@ function ByPayment({ data }) {
   const tk = useMemo(() => paymentTakeaways(data.paymentTypeTable || [], basis), [data.paymentTypeTable, basis])
   const bar = r => <div className="bb s" style={{ margin: 0 }}>{[['retained', r.retainedPct], ['cancel', r.cancel], ['rto', r.rto], ['cir', r.cir]].map(([k, v]) => <span key={k} style={{ width: `${Math.max(0, v || 0)}%`, background: BAR[k] }} />)}</div>
   return (
-    <section className="card pc" aria-label="By payment type">
+    <section className="card pc fh" aria-label="By payment type">
       <div className="ct"><div><h3>By payment type</h3><span className="s">where every ₹100 ordered ends up</span></div><Basis value={basis} onChange={setBasis} /></div>
       <div className="grow"><table className="t" style={{ height: '100%' }}>
         <thead><tr><th className="tl">Payment</th><th className="tl">Where ₹100 goes</th><th>Cancel</th><th>RTO</th><th>CIR</th><th>Total</th><th>Retained</th></tr></thead>
@@ -484,12 +518,12 @@ function Cancels({ rows, available: CANCEL_TIMING_AVAILABLE = false }) {
   const sh = useMemo(() => cancelShares(rows, subs), [rows, subs])
   const pc = v => (v == null ? '—' : `${v.toFixed(0)}%`)
   return (
-    <section className="card pc" aria-label="Cancellations by days after order">
+    <section className="card pc fh" aria-label="Cancellations by days after order">
       <div className="ct"><div><h3>Cancellations by days after order</h3><span className="s">last 6 months · hover for counts</span></div>
         <MultiPick options={options} value={subs} onChange={setSubs} allLabel="All sub-categories" noun="sub-categories" />
 </div>
       {chart.length === 0 ? <div className="empty grow">No cancellation data</div> : (
-        <div className="grow" style={{ minHeight: 230 }}>
+        <div className="cbox"><div>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chart} margin={{ top: 18, right: 4, bottom: 0, left: 0 }} barCategoryGap={12}>
               <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#76807b' }} axisLine={false} tickLine={false} />
@@ -506,7 +540,7 @@ function Cancels({ rows, available: CANCEL_TIMING_AVAILABLE = false }) {
               ))}
             </BarChart>
           </ResponsiveContainer>
-        </div>
+        </div></div>
       )}
       <div className="bot">
         {CANCEL_TIMING_AVAILABLE

@@ -112,6 +112,28 @@ export function ownerTotals(groups) {
 }
 
 // Reason × category from reasonsBySubCategory (sub-category → category through the product table). Cells = share of that category's reasons.
+// Largest-remainder rounding: counts -> whole-number percentages that add to exactly 100 (all zeros stay 0 when the total is 0).
+export function pctColumn(counts) {
+  const tot = counts.reduce((a, b) => a + (b || 0), 0)
+  if (!(tot > 0)) return counts.map(() => 0)
+  const raw = counts.map(n => (n || 0) / tot * 100)
+  const out = raw.map(Math.floor)
+  let left = 100 - out.reduce((a, b) => a + b, 0)
+  raw.map((r, i) => [r - out[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, left).forEach(([, i]) => { out[i] += 1 })
+  return out
+}
+
+// Heat-map cell colour for a share (0-100): green overlay strength and the text colour with the better contrast against that shade
+// (dark text on light shades, white only on the darkest).
+export function heatInk(share) {
+  const a = Math.min(0.9, 0.08 + share / 100 * 1.5)
+  const bg = [31, 90, 61].map(v => v * a + 255 * (1 - a))
+  const lum = rgb => { const f = rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2] }
+  const L = lum(bg), cr = o => (Math.max(L, o) + 0.05) / (Math.min(L, o) + 0.05)
+  const white = cr(1), dark = cr(lum([24, 34, 29]))
+  return { bg: `rgba(31,90,61,${a.toFixed(2)})`, color: white > dark ? '#fff' : '#18221d' }
+}
+
 export function reasonByCategory(bySub, kind, catOfSub, maxCats = 6) {
   const cat = {}, tot = {}, own = {}
   bySub.filter(r => kind === 'all' || r.kind === kind).forEach(r => {
@@ -126,7 +148,11 @@ export function reasonByCategory(bySub, kind, catOfSub, maxCats = 6) {
   cats.forEach(c => Object.entries(cat[c]).forEach(([re, n]) => { rs[re] = (rs[re] || 0) + n }))
   const reasons = Object.keys(rs).sort((a, b) => rs[b] - rs[a])
   const share = (c, re) => (tot[c] ? (cat[c][re] || 0) / tot[c] * 100 : 0)
-  return { cats, reasons, share, totals: tot, ownerShare: (c, o) => (tot[c] ? ((own[c] || {})[o] || 0) / tot[c] * 100 : 0) }
+  // whole-number % per cell that adds to exactly 100 down each column (largest remainder), for display
+  const col = {}
+  cats.forEach(c => { col[c] = pctColumn(reasons.map(re => cat[c][re] || 0)) })
+  const pct = (c, re) => (col[c] ? col[c][reasons.indexOf(re)] : 0)
+  return { cats, reasons, share, pct, totals: tot, ownerShare: (c, o) => (tot[c] ? ((own[c] || {})[o] || 0) / tot[c] * 100 : 0) }
 }
 
 // 2-3 plain sentences from the grid (ignores categories with fewer than minN reason rows).
