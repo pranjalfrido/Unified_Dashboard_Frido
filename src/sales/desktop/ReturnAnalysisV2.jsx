@@ -65,7 +65,7 @@ const CSS = `
 .ra .own{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}.ra .own>div{border:1px solid #e6ebe8;border-radius:10px;padding:10px 12px;min-width:0}
 .ra .own .ovl{font-size:clamp(16px,1.5vw,20px);font-weight:600;color:#2b3430}
 .ra .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;background:#eef2f0;color:#42504a;font-weight:500}.ra .tag.un{background:#f6f1e6;color:#9a6a12}
-.ra .tb{height:6px;background:#edf1ef;border-radius:3px;min-width:50px}.ra .tb span{display:block;height:6px;border-radius:3px;background:#1f5a3d}
+.ra .tb{height:6px;background:#edf1ef;border-radius:3px;min-width:30px}.ra .tb span{display:block;height:6px;border-radius:3px;background:#1f5a3d}
 .ra .hm td.c{text-align:center;font-size:12px;padding:6px 4px}.ra .hm th{text-align:center}.ra .hm th.tl,.ra .hm td.tl{text-align:left}
 .ra .ins{display:flex;gap:10px;margin-top:10px}.ra .ins>div{flex:1;min-width:0;background:#f6f8f7;border-radius:8px;padding:8px 10px;font-size:12px;color:#42504a;line-height:1.45}.ra .ins b{color:#18221d}
 .ra .ph{font-size:11.5px;color:#9aa39e;font-style:italic}
@@ -90,14 +90,14 @@ const CSS = `
 .ra .sc::-webkit-scrollbar{width:7px;height:7px}.ra .sc::-webkit-scrollbar-track{background:#eef3f0;border-radius:4px}.ra .sc::-webkit-scrollbar-thumb{background:#9fc3ae;border-radius:4px}.ra .sc::-webkit-scrollbar-thumb:hover{background:#2f7a55}
 .ra .sc th{position:sticky;top:0;z-index:3;border-bottom:0;box-shadow:inset 0 -1px 0 #e6ebe8}
 .ra .sc tr.tot td{position:sticky;bottom:0;z-index:2;border-top:0;box-shadow:inset 0 1px 0 #e6ebe8}
-.ra .wc{display:flex;flex-direction:column;min-width:0;min-height:0;height:var(--wh,470px)}.ra .wc>.sc{flex:1;min-height:0}.ra .wc .t thead tr{height:30px}.ra .wc .t tr.tot{height:34px}
+.ra .wc{display:flex;flex-direction:column;min-width:0;min-height:0;height:var(--wh,500px)}.ra .wc>.sc{flex:1;min-height:0}.ra .wc .t thead tr{height:30px}.ra .wc .t tr.tot{height:34px}
 .ra .wc .sub1{font-size:11.5px;color:#76807b;margin:0 0 6px;text-transform:none;letter-spacing:0;font-weight:400}
 .ra .hm th .cn{display:block;font-size:10.5px;font-weight:400;color:#76807b;margin-top:1px}.ra .hm td.c{font-weight:500}.ra .hm tr.tot td.c{font-weight:700}
 .ra .hl{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#5d6762;margin:8px 0 0;white-space:nowrap;flex:none}.ra .hl .gr{display:inline-flex;border-radius:3px;overflow:hidden;border:1px solid #e0e6e2}.ra .hl .gr i{width:22px;height:10px;margin:0;border-radius:0}
 .ra .wc .ins{margin-top:10px;flex:none}.ra .wc .ins>div,.ra .own>div{padding:10px 12px;min-height:76px}.ra .wc .ins>div{display:block;border-radius:10px}
 .ra .own>div{display:flex;flex-direction:column;gap:2px}.ra .own .vrow{flex-wrap:nowrap}.ra .own .vrow .mu2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ra .pc.fh{height:var(--fh,480px);overflow:hidden}.ra .pc .cbox{flex:1;min-height:230px;position:relative}.ra .pc .cbox>div{position:absolute;inset:0}
-@media (min-width:1024px) and (max-width:1439px){.ra .big{font-size:36px}.ra .kp .v{font-size:17px}.ra .t th,.ra .t td{padding-left:4px;padding-right:4px}.ra .t td.nm span.t1{max-width:270px}.ra .why .t td.nm{min-width:84px}.ra .why .tb{min-width:30px}.ra .kp .sm{font-size:11px}.ra .kp .vrow{flex-wrap:nowrap;gap:5px}.ra .kp>div{padding:0 10px}.ra .ins>div{font-size:11.5px}}`
+@media (min-width:1024px) and (max-width:1439px){.ra .big{font-size:36px}.ra .kp .v{font-size:17px}.ra .t th,.ra .t td{padding-left:4px;padding-right:4px}.ra .t td.nm span.t1{max-width:270px}.ra .why .t td.nm{min-width:84px}.ra .why .tb{min-width:24px}.ra .kp .sm{font-size:11px}.ra .kp .vrow{flex-wrap:nowrap;gap:5px}.ra .kp>div{padding:0 10px}.ra .ins>div{font-size:11.5px}}`
 
 const p1 = v => (v == null || isNaN(v) ? '—' : `${v.toFixed(1)}%`)
 const monthLabel = (m, star) => { const [y, mo] = (m || '').split('-'); const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return (y && mo ? `${M[parseInt(mo, 10) - 1]} ${y.slice(2)}` : m) + (star ? '*' : '') }
@@ -384,7 +384,7 @@ function Why({ data }) {
                     <tr>
                       <td className="tl nm" style={{ whiteSpace: 'normal' }}><span style={{ cursor: 'pointer' }} role="button" tabIndex={0} aria-expanded={!!open[g.reason]} onClick={() => setOpen(o => ({ ...o, [g.reason]: !o[g.reason] }))} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(o => ({ ...o, [g.reason]: !o[g.reason] })) } }}><span className={`chev ${open[g.reason] ? 'o' : ''}`}>▶</span>{reasonLabel(g.reason)}</span></td>
                       <td className="tl"><OwnerTag owner={g.owner} /></td>
-                      <td style={{ width: '14%', minWidth: 44 }}><div className="tb"><span style={{ width: `${Math.max(1, g.count / max * 100)}%` }} /></div></td>
+                      <td style={{ width: '10%', minWidth: 30 }}><div className="tb"><span style={{ width: `${Math.max(1, g.count / max * 100)}%` }} /></div></td>
                       <td>{fmtN(g.count)}</td><td>{total ? (g.count / total * 100).toFixed(1) : 0}%</td><td>{fmt(g.revenueImpact)}</td><td>{change && change[g.reason] != null ? (Math.abs(change[g.reason]) < 0.05 ? <span className="pp nu">0.0 pt</span> : <span className={`pp ${change[g.reason] > 0 ? 'dn' : 'nu'}`}>{change[g.reason] > 0 ? '+' : '−'}{Math.abs(change[g.reason]).toFixed(1)} pt</span>) : <Placeholder title={!hasPrev ? NEEDS.prevReasons : 'Previous-period reasons are not split by product'}>—</Placeholder>}</td>
                     </tr>
                     {open[g.reason] && [...g.subs].sort((a, b) => b.count - a.count).map((s, si) => (
