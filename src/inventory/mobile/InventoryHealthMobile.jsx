@@ -14,6 +14,7 @@ import StockExplorer from './StockExplorer.jsx'
 import AgeingCard from './AgeingCard.jsx'
 import OosLossMobile from './OosLossMobile.jsx'
 import Skeleton from '../../responsive/Skeleton.jsx'
+import { CardState } from '../../shell/Skeleton.jsx'
 import { useOosData, stockedSkus, oosSummary } from '../oosData.js'
 import InventoryCostTable from '../InventoryCostTable.jsx'
 
@@ -45,15 +46,16 @@ function SummaryCard({ summary, regular, lastSalesDate, layout }) {
 
 // Entry to the Out-of-stock loss view (mockups/oos_mockup.html): one row under the summary card with
 // the headline loss and SKU count (the same totals as that view), › opens it full screen.
-function OosEntryRow({ data, error, onOpen }) {
+function OosEntryRow({ data, error, retry, onOpen }) {
   const s = data ? oosSummary(stockedSkus(data)) : null
+  if (error && !data) return <CardState m error={error} retry={retry} shape="tiles" />   // only this row says "Couldn't load this card" + Try again
   return (
     <button type="button" onClick={onOpen} disabled={!data}
       style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 52, padding: '10px 14px', borderRadius: 14, border: `1px solid ${M.line}`, background: M.card, boxShadow: M.cardShadow, textAlign: 'left', fontFamily: 'var(--font)', color: M.ink, cursor: data ? 'pointer' : 'default' }}>
       <span style={{ flex: 1, minWidth: 0 }}>
         <b style={{ display: 'block', fontSize: 13.5 }}>Out-of-stock loss</b>
         <span style={{ display: 'block', fontSize: 12, color: M.muted, marginTop: 1 }}>
-          {s ? <><b style={{ color: M.down }}>₹{fmtNum(s.loss)}</b> lost so far · {fmtInt(s.skus) || 0} SKUs out</> : error ? 'Could not load' : <Skeleton width={150} height={12} />}
+          {s ? <><b style={{ color: M.down }}>₹{fmtNum(s.loss)}</b> lost so far · {fmtInt(s.skus) || 0} SKUs out</> : <Skeleton width={150} height={12} />}
         </span>
       </span>
       <span aria-hidden="true" style={{ fontWeight: 700, color: M.green, fontSize: 18 }}>›</span>
@@ -123,13 +125,13 @@ export default function InventoryHealthMobile({ data, regular, locations, lastSa
   return (
     <div className="inv-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, flex: 1, background: M.bg, padding: '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' }}>
       {!showDetailOnly && <SummaryCard summary={data.summary} regular={regular} lastSalesDate={lastSalesDate} layout={layout} />}
-      {!showDetailOnly && <OosEntryRow data={oos.data} error={oos.error} onOpen={() => setOosOpen(true)} />}
+      {!showDetailOnly && <OosEntryRow data={oos.data} error={oos.error} retry={oos.retry} onOpen={() => setOosOpen(true)} />}
       {!showDetailOnly && <WarehouseCard locations={locations} onSeeStock={seeStock} />}
       <StockExplorer skus={skus} pivot={pivot} regularLocations={regularLocations} loc={loc} setLoc={setLoc} resetKey={filterKey} rtdLevel={rtdLevel} setRtdLevel={setRtdLevel} rtdOptions={rtdOptions} />
       {!showDetailOnly && <AgeingCard slow={slow} dead={dead} />}
       {history}
       {(allowedTabs == null || allowedTabs?.includes('inventory:cost')) && <InventoryCostTable phoneLayout skus={detailSkus || []} isAdmin={allowedTabs == null} slowSkus={slowSkus} deadSkus={deadSkus} />}
-      <OosLossMobile open={oosOpen} onClose={() => setOosOpen(false)} data={oos.data} error={oos.error} />
+      <OosLossMobile open={oosOpen} onClose={() => setOosOpen(false)} data={oos.data} error={oos.error} onRetry={oos.retry} />
     </div>
   )
 }

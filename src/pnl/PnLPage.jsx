@@ -2248,7 +2248,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
         )}
         {phoneHeader && activeTool && <UndoToast toast={toolStore.toast} onDone={clearPnlToast} />}
         {!pnlDetailReady ? (
-          <DetailGate label="Loading P&L detail (costs, SnD, margins)" height={420} />
+          <DetailGate stack="pnl" label="Loading P&L detail (costs, SnD, margins)" height={420} />
         ) : activeTool === 'priceSimulator' ? (
           <div className={phoneHeader ? 'pnl-tool-phone' : undefined}><PriceSimulator key={toolProduct || 'none'} variantProducts={d2cProductList} productGroups={d2cProductGroups} initialProductKey={toolProduct} phone={phoneHeader} /></div>
         ) : activeTool === 'breakevenRoas' ? (
@@ -2258,7 +2258,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
         ) : activeTool === 'poApproval' ? (
           <div className={phoneHeader ? 'pnl-tool-phone' : undefined}><POApprovalChecker productGroups={offlineProductGroups} phone={phoneHeader} offlineCm1={offlineCm1ByProduct} /></div>
         ) : newFrame && activeTab === 'all' ? (
-          channelKpis ? <PnLOverallV2 model={overallModel} /> : <DetailGate label="Loading channel margins" height={420} />
+          channelKpis ? <PnLOverallV2 model={overallModel} /> : <DetailGate stack="pnl" label="Loading channel margins" height={420} />
         ) : (
         <TabComp
           exportsRef={exportsRef}

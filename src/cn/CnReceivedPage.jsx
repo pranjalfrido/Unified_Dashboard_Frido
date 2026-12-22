@@ -465,7 +465,7 @@ export default function CnReceivedPage({ onBack, onOpenUploads, onMobileCtrl }) 
   if (phone) {
     return (
       <>
-        <CnReceivedMobile view={view} loading={loading} error={error} monthsCount={months.length} onChangeRange={() => setRangeOpen(true)}
+        <CnReceivedMobile view={view} loading={loading} error={error} onRetry={() => { setError(null); setTries((n) => n + 1); }} monthsCount={months.length} onChangeRange={() => setRangeOpen(true)}
           layout={bp.isPhoneLandscape ? "landscape" : "phone"} />
         {allMonths.length > 0 && <MonthRangePicker variant="sheet" open={rangeOpen} onClose={() => setRangeOpen(false)} months={allMonths} value={rangeValue} onApply={setPicked} title="Invoice months" />}
       </>

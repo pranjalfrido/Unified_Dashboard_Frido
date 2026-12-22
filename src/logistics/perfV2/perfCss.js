@@ -30,6 +30,7 @@ export const PERF_CSS = `
 .xg-call{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:12.5px;color:#2b3631;line-height:1.5;min-height:40px;margin:6px 0 10px;align-content:flex-start}
 .xg-call i{font-style:normal;font-weight:700;margin-right:7px}.xg-call i.bad{color:#b5483b}.xg-call i.good{color:#1f5a3d}.xg-call i.watch{color:#5d6762}
 .xg-foot{font-size:11.5px;color:#76807b;margin-top:10px}
+.xg-tcard .xg-foot{margin-top:auto;padding-top:10px}
 .xg-tr{display:grid;grid-template-columns:minmax(104px,1.25fr) minmax(70px,1.3fr) repeat(4,52px);gap:8px;align-items:center;min-height:32px;border-bottom:1px solid #f0f3f1;font-size:12.5px}
 .xg-ttab .xg-tr{grid-template-columns:minmax(104px,1.2fr) repeat(4,minmax(0,1fr)) 60px}
 .xg-tr.xg-th{min-height:26px;font-size:11px;color:#76807b;font-weight:600;border-bottom:0}
@@ -51,7 +52,7 @@ export const PERF_CSS = `
 .xg-sh{display:inline-flex;align-items:center;gap:8px;justify-content:flex-end;width:100%}.xg-sh i{display:inline-block;height:6px;border-radius:4px;background:#1f5a3d;max-width:56px;min-width:2px}
 .xg-why{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr);gap:24px;margin-top:10px;align-items:stretch}
 .xg-wl{display:flex;flex-direction:column;min-width:0}
-.xg-wr{position:relative;min-width:0;min-height:260px}.xg-wrin{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0}
+.xg-wr{position:relative;min-width:0}.xg-wrin{display:flex;flex-direction:column}.xg-wfoot{display:flex;justify-content:space-between;align-items:center;padding:8px 4px 0;font-size:11.5px;color:#76807b}.xg-wfoot button{border:0;background:none;color:#1f5a3d;font:700 12px var(--font,inherit);cursor:pointer;padding:2px 0}
 .xg-sidebar{display:flex;height:22px;border-radius:7px;overflow:hidden;gap:2px}.xg-sidebar i{display:block;height:100%;min-width:3px}
 .xg-sides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 0}
 .xg-side{display:flex;flex-direction:column;gap:1px;min-width:0}
@@ -61,7 +62,7 @@ export const PERF_CSS = `
 .xg-tr8h{font-size:11.5px;font-weight:700;color:#18221d}.xg-tr8h span{font-weight:500;color:#76807b;margin-left:8px}
 .xg-tr8c{position:relative;flex:1 1 auto;min-height:120px}.xg-tr8c>.recharts-responsive-container{position:absolute!important;inset:0}
 .xg-rl-h{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 54px 54px;gap:10px;font-size:11px;color:#76807b;font-weight:600;padding:0 4px 6px;border-bottom:1px solid #e3e9e5}.xg-rl-h span:nth-child(n+2){text-align:right}.xg-rl-h span:nth-child(2){text-align:left}
-.xg-rl{flex:1 1 0;min-height:0;overflow:auto}
+.xg-rl{flex:none}
 .xg-rr{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 54px 54px;gap:10px;align-items:center;min-height:35px;border-bottom:1px solid #f0f3f1;padding:0 4px;font-size:12.5px}
 .xg-rr .xg-rn{display:flex;flex-direction:column;font-weight:500;min-width:0}.xg-rr .xg-rn small{font-size:10.5px;color:#76807b;display:flex;align-items:center;gap:5px}.xg-rr .xg-rn small i{width:7px;height:7px;border-radius:2px;flex:none}
 .xg-rr b{text-align:right}.xg-rr .xg-mu{text-align:right;color:#76807b}

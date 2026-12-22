@@ -9,8 +9,8 @@
 // do the same) and it stays honest in the one way that matters: it never shows
 // 100% while the app is still waiting.
 import { useEffect, useRef, useState } from 'react'
-import { isDesktopNL } from './shell/seriesPalette.js'
-import { ReloadVeil } from './shell/Skeleton.jsx'
+import { isDesktopNL, isPhoneShell } from './shell/seriesPalette.js'
+import { ReloadVeil, MReloadVeil } from './shell/Skeleton.jsx'
 
 // A short delay before showing: most cached responses land in well under this, and
 // flashing a loader for 80ms reads as a glitch rather than as feedback. Nothing is
@@ -123,6 +123,8 @@ export default function LoadingOverlay({ loading, label = 'Loading' }) {
   if (!visible) return null
   // Desktop / new layout: no ring. The cards already on screen keep their height under a soft sweep (Round 5 item 5).
   if (isDesktopNL()) return <ReloadVeil label={label} />
+  // Phone / tablet: no ring and no blur either; a soft sweep below the header (header, tabs, filters and the date picker stay sharp).
+  if (isPhoneShell()) return <MReloadVeil label={label} />
 
   return (
     <div className="load-veil" role="status" aria-live="polite" aria-label={label}>

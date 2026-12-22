@@ -19,6 +19,7 @@ import FilterPicker from '../responsive/FilterPicker.jsx'
 import FullScreenTable from '../responsive/FullScreenTable.jsx'
 import FullScreenList from '../responsive/FullScreenList.jsx'
 import MasterTrendCard from '../responsive/MasterTrendCard.jsx'
+import { CardState } from '../shell/Skeleton.jsx'
 import {
   SOURCE_TYPES, SOURCE_COLORS, autoGrain, rollup, fmtBucket, fmtDayYear, fmtRange, pctChange,
   stockIndex, attachStock, toTsv, toCsv, fmtUnits, fmtRatio, fmtPct,
@@ -774,7 +775,7 @@ export default function InwardPage(props) {
   return props.v2 ? <Suspense fallback={null}><InwardDesktopV2 {...props} /></Suspense> : <InwardPageLegacy {...props} />
 }
 
-function InwardPageLegacy({ data, loading, error, status, invData, invLoading, filters, setFilters, sidebarTop, sheetOpen, setSheetOpen }) {
+function InwardPageLegacy({ data, loading, error, status, invData, invLoading, filters, setFilters, sidebarTop, sheetOpen, setSheetOpen, onRetry }) {
   const { isPhone, width } = usePhone()
   const [grainSel, setGrainSel] = useState('auto')
   const [drill, setDrill] = useState(null)
@@ -938,7 +939,8 @@ function InwardPageLegacy({ data, loading, error, status, invData, invLoading, f
   const vendorMasterSearchFn = (r, q) => r.vendor.toLowerCase().includes(q) || String(r.sourceType || '').toLowerCase().includes(q)
 
   const loadingFirst = !data && !error
-  const skel = hgt => <div aria-busy="true" style={{ height: hgt, borderRadius: isPhone ? M.radius.card : 16, background: isPhone ? '#ebe8e1' : IC.surface, opacity: 0.7, pointerEvents: 'none' }} />
+  // Phone / tablet: the shared skeleton (phone shapes, shimmer, 8 s note); laptop keeps its grey block.
+  const skel = hgt => (isPhone ? <CardState m loading shape={hgt >= 280 ? 'hero' : 'chart'} height={hgt} label="Loading inward" /> : <div aria-busy="true" style={{ height: hgt, borderRadius: 16, background: IC.surface, opacity: 0.7, pointerEvents: 'none' }} />)
 
   // Full GRN-level export (every raw line, not aggregated) for the Data quality panel — fetched on
   // click, not held in page state, since it can be thousands of rows across the whole selected range.
@@ -984,7 +986,8 @@ function InwardPageLegacy({ data, loading, error, status, invData, invLoading, f
       <FilterChips filters={filters} setFilters={setFilters} isPhone={isPhone} />
       {isPhone && sheetOpen && <InwardFilterSheet open onClose={() => setSheetOpen(false)} opts={opts} filters={filters} setFilters={setFilters} />}
 
-      {error && !data && <div role="alert" style={{ padding: '12px 14px', borderRadius: 12, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12.5 }}>⚠ {error}</div>}
+      {error && !data && isPhone && <CardState m error={error} retry={onRetry} shape="chart" />}
+      {error && !data && !isPhone && <div role="alert" style={{ padding: '12px 14px', borderRadius: 12, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12.5 }}>⚠ {error}</div>}
       {error && data && <div role="alert" style={{ fontSize: 12, color: C.red.tx }}>⚠ Couldn't refresh: {error} (showing the last result)</div>}
 
       {/* 1. KPI tiles (desktop/laptop) OR 1+2. Phone master card (INWARD_MOBILE_PROMPT.md §2):

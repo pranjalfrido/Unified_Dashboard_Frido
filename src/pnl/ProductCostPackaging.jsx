@@ -9,6 +9,7 @@ import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import { SecondBar, DeskSkeleton, DeskMessage, DCard, DRow, Seg, KpiTiles, DataHealth, StackBars, DLegend, AttentionCard, ListRow, ProgList, VendorSavings } from './pcDesk.jsx'
 import { sc, isDesktopNL } from '../shell/seriesPalette.js'
 import { FilterPills } from '../shell/FilterPills.jsx'
+import TopRows from '../shell/TopRows.jsx'
 import { ReviewBar, SignoffBox, AdjustmentLog } from './pcReviewDesk.jsx'
 import { unmappedText, checkWhyText, packagingTiles, componentsText, pkgAttention, PKG_QUICK, typeGroups, movementByType, coverText, covOfMonth, rangeLabelOf, rangeShortOf, prevOf, buGroup, BU_GROUPS } from './packagingViews.js'
 import { PkgDetail, SrcPill } from './pkgShared.jsx'
@@ -319,7 +320,16 @@ function ByProduct({ p }) {
     <>
       <DCard id="pkg-products" title="Packaging cost by product" note={`${monthLabel(d.endMonth)} packaging ₹ / unit (as Overall / Domestic / Import) · % of goods · ${over} SKUs over 30% · weighted by units sold in the last 60 days`}
         action={<Seg value={p.view} onChange={p.setView} options={[['sub', 'Sub-category'], ['sku', 'SKU']]} />}>
-        <ProgList className="pc-list pkg-products" items={rows} render={line} resetKey={`${p.view}|${rows.length}`} empty="No product with a packaging BOM matches." />
+        {isDesktopNL() ? (rows.length ? <div style={{ marginTop: 8 }}><TopRows key={p.view} items={rows} render={line} topN={10} title={`Packaging cost by ${sub ? 'sub-category' : 'SKU'}`} sub={`${monthLabel(d.endMonth)} · packaging ₹ / unit · % of goods · sorted as in the card`} noun={sub ? 'sub-categories' : 'SKUs'} fileName={sub ? 'packaging_by_subcategory' : 'packaging_by_sku'} rowKey={r => (sub ? r.k : r.key)} onRowClick={r => setOpen(r)} columns={[
+          { key: 'name', label: sub ? 'Sub-category' : 'SKU', value: r => (sub ? r.sub : r.k), render: r => (sub ? r.sub : r.k) },
+          ...(sub ? [] : [{ key: 'sub', label: 'Sub-category', value: r => r.sub || '', render: r => r.sub || '—' }]),
+          { key: 'cat', label: 'Category', value: r => r.cat || '', render: r => r.cat || '—' },
+          ...(sub ? [{ key: 'n', label: 'SKUs', num: true, value: r => r.n }] : []),
+          { key: 'u60', label: 'Sold 60d', num: true, value: r => r.u60, render: r => fmtQty(r.u60), text: r => fmtQty(r.u60) },
+          { key: 'share', label: '% of goods', num: true, value: r => r.share, render: r => pc(r.share), text: r => pc(r.share) },
+          { key: 'pack', label: 'Packaging / unit', num: true, value: r => r.pack, render: r => unit(r.pack), text: r => unit(r.pack) },
+        ]} /></div> : <div style={{ fontSize: 12.5, color: TK.muted, paddingTop: 10 }}>No product with a packaging BOM matches.</div>)
+          : <ProgList className="pc-list pkg-products" items={rows} render={line} resetKey={`${p.view}|${rows.length}`} empty="No product with a packaging BOM matches." />}
       </DCard>
       <Drawer open={!!open} onClose={() => setOpen(null)} title={open ? (sub ? open.sub : open.k) : ''} sub={open ? [open.cat, sub ? `${open.n} SKUs` : open.sub].filter(Boolean).join(' · ') : ''}>
         {open && <Components set={open.set != null ? d.bomSets[open.set] : null} matBy={x.matBy} row={open} onPick={k => { setOpen(null); p.setSel(k) }} />}

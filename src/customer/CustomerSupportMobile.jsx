@@ -20,6 +20,7 @@ import {
   ttrColumns, AGE_BUCKETS, pendencyRows, driverRows, DOW, MAIN, per100, reasonLink,
 } from './supportModel.js'
 import { yesterdayStillLoading, SUPPORT_LOAD_NOTE } from './supportModel.js'
+import { CardState, MReloadVeil } from '../shell/Skeleton.jsx'
 
 // Customer Support below 1024px (CUSTOMER_MASTER_PLAN.md Part B §B4 / B4a / B4b, mockups/customer_mockup.html).
 // Display only. Everything is read from the laptop's own model (supportModel.js): the Detailed KPI sheets
@@ -102,7 +103,8 @@ export default function CustomerSupportMobile(p) {
   const g = GRAINS.find(x => x.id === grain)
 
   return (
-    <div className="cs-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24, color: M.ink }}>
+    <div className="cs-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24, color: M.ink, position: 'relative' }}>
+      {loading && <MReloadVeil label="Loading support data" />}
       <SegmentToggle options={GRAINS.map(x => ({ id: x.id, label: x.label }))} value={grain} onChange={setGrain} label="Support view" full />
       {dayLoading && <InfoStrip icon="◔" text={SUPPORT_LOAD_NOTE} detail="The support table rebuilds at 11:00 IST; until then yesterday's numbers are partial, so their changes are shown in grey." />}
       <div style={dim}>
@@ -245,7 +247,7 @@ function Pending({ data, kind, onAll }) {
 }
 
 // ── Detailed KPIs (B4a): the laptop's sections() as they are, one sheet per section ──
-function Detailed({ dData, dModel, dGrain, setDGrain, dHidden, dBack, secs, dLoading, dError }) {
+function Detailed({ dData, dModel, dGrain, setDGrain, dHidden, dBack, secs, dLoading, dError, onRetryDetail }) {
   const [open, setOpen] = useState(null)
   const [mode, setMode] = useState('count')
   const [group, setGroup] = useState(null)
@@ -307,8 +309,8 @@ function Detailed({ dData, dModel, dGrain, setDGrain, dHidden, dBack, secs, dLoa
     <section id="csm-detailed" style={{ scrollMarginTop: 12 }}>
       <Card title="Detailed KPIs" sub={dGrain === 'day' ? 'Every KPI from the CC sheet, last 7 days' : `${gd.label}: the latest ${dGrain} may be partial`}>
         <SegmentToggle options={[{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }]} value={dGrain} onChange={setDGrain} label="Detailed KPIs view" full />
-        {dError && <div style={{ fontSize: 13, color: M.down, marginTop: 8 }}>Couldn't load the detailed tables: {dError}</div>}
-        {!dData && dLoading && <div aria-busy="true" style={{ height: 200, borderRadius: 12, background: M.soft, marginTop: 8 }} />}
+        {dError && <div style={{ marginTop: 8 }}><CardState m error={dError} retry={onRetryDetail} shape="list" rows={3} /></div>}
+        {!dData && dLoading && <div style={{ marginTop: 8 }}><CardState m loading shape="list" rows={4} label="Loading detailed tables" /></div>}
         {dData && <div style={{ opacity: dLoading ? 0.6 : 1, marginTop: 6 }}>
           {list.map((s, i) => (
             <button key={s.id} type="button" onClick={() => openSec(s.id, s.hasPct)} className="csm-section"

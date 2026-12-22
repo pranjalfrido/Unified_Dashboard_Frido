@@ -3,7 +3,7 @@ import { useIsMobile, useBreakpoint } from './responsive/useBreakpoint.js'
 import { createPortal } from 'react-dom'
 import { IC, getDefaultDates } from './inventory/theme.jsx'
 import LoadingOverlay from './LoadingOverlay.jsx'
-import { SkeletonStack, CardError } from './shell/Skeleton.jsx'
+import { SkeletonStack, CardError, MSkeletonStack } from './shell/Skeleton.jsx'
 import InventoryHealthPage from './inventory/InventoryHealthPage.jsx'
 import { HealthFilterSidebar } from './inventory/InventoryHealthPage.jsx'
 import { SalesFilterSidebar } from './inventory/SalesAllocationPage.jsx'
@@ -772,10 +772,14 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
       )}
       {/* No horizontal padding here — each sub-page applies its own paddingLeft to content. */}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
-        <LoadingOverlay loading={tab === 'inward' ? (inward.loading && !inward.data) : active.loading} label={tab === 'inward' ? 'Loading inward' : 'Loading inventory'} />
-        {v2on && tab !== 'inward' && !active.data && !active.error && <SkeletonStack label="Loading inventory" />}
+        <LoadingOverlay loading={tab === 'inward' ? (invMobile ? inward.loading && !!inward.data : inward.loading && !inward.data) : active.loading && !(invMobile && !active.data)} label={tab === 'inward' ? 'Loading inward' : 'Loading inventory'} />
+        {/* Phone / tablet: first load = one skeleton per card (phone shapes); a failed load = one card with Try again. */}
+        {invMobile && tab !== 'inward' && !active.data && (active.error
+          ? <div style={{ padding: 12 }}><MSkeletonStack error={active.error} retry={() => active.fetchData?.()} /></div>
+          : <div style={{ padding: 12 }}><MSkeletonStack kind="dash" label="Loading inventory" /></div>)}
+        {v2on && tab !== 'inward' && !active.data && !active.error && <SkeletonStack layout="inventory" label="Loading inventory" />}
         {v2on && tab !== 'inward' && active.error && !active.data && <CardError retry={() => active.fetchData?.()} detail={active.error} />}
-        {!v2on && tab !== 'inward' && active.error && !active.data && (
+        {!v2on && !invMobile && tab !== 'inward' && active.error && !active.data && (
           <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(208,59,59,0.12)', border: '1px solid rgba(208,59,59,0.35)', color: '#ff8b8b', fontSize: 12.5, margin: '0 24px' }}>
             ⚠ {active.error}
           </div>
@@ -784,7 +788,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
         <div style={{ display: tab === 'health' ? 'contents' : 'none' }}><InventoryHealthPage data={invData} filters={healthFilters} setFilters={setHealthFilters} sidebarTop={sidebarTop} asOf={inv.data?.asOf || null} lastSalesDate={invLastSales} allowedTabs={allowedTabs} isAdmin={isAdmin} invMobile={invMobile} onMenu={setHealthMenu} v2={v2on ? { active: tab === 'health', oosOpen, setOosOpen, loading: !!inv.loading, rawSkus: inv.data?.skus || null } : null} /></div>
         <div style={{ display: tab === 'sales' ? 'contents' : 'none' }}><SalesAllocationPage data={sales.data} filters={salesFilters} setFilters={setSalesFilters} sidebarTop={sidebarTop} dateFilters={sales.dateFilters} asOf={sales.data?.asOf || null} lastSalesDate={sales.data?.lastSalesDateConsidered || null} invMobile={invMobile} onMenu={setSalesMenu} v2={v2on ? { active: tab === 'sales', setDateFilters: sales.setDateFilters, refresh: () => sales.fetchData({ ...sales.dateFilters, ...salesFilterBody }), loading: !!sales.loading, invData: inv.data } : null} /></div>
         {tab === 'inward' && (hasInward
-          ? <InwardPage data={inward.data} loading={inward.loading} error={inward.error} status={inward.status}
+          ? <InwardPage data={inward.data} loading={inward.loading} error={inward.error} status={inward.status} onRetry={inward.refresh}
               invData={inv.data} invLoading={inv.loading} filters={inwardFilters} setFilters={setInwardFilters} sidebarTop={sidebarTop}
               sheetOpen={inwardSheetOpen} setSheetOpen={setInwardSheetOpen} v2={v2on ? { active: true, dates: inwardDates, setDates: setInwardDates, refresh: inward.refresh, loading: !!inward.loading } : null} />
           : <div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>You don't have access to Inventory → Inward.</div>)}

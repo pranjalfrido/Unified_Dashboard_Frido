@@ -19,6 +19,7 @@ import CompactRankRow from '../responsive/CompactRankRow.jsx'
 import MixBar from '../responsive/MixBar.jsx'
 import { monthlyTable } from './adsData.js'
 import { DetailGate } from '../DetailGate.jsx'
+import { CardState } from '../shell/Skeleton.jsx'
 import { useDetailReady } from '../detailPhase.js'
 
 // Ads below 1024px (ADS_MASTER_PLAN.md Part B §3, mockups/ads_mockup.html phone). Display only: AdsTab
@@ -85,7 +86,7 @@ export default function AdsMobileView({
       )}
 
       <Card title="Last 6 months" right={<span style={{ fontSize: 12, color: M.muted }}>tap a month</span>}>
-        {!t ? <div aria-busy={monthly?.status !== 'error'} style={{ height: monthly?.status === 'error' ? 'auto' : 200, borderRadius: 12, background: monthly?.status === 'error' ? 'none' : M.soft, fontSize: 13, color: M.muted }}>{monthly?.status === 'error' ? "Couldn't load the monthly data." : ''}</div>
+        {!t ? <CardState m loading={monthly?.status !== 'error'} error={monthly?.status === 'error' ? true : null} retry={monthly?.retry} shape="list" rows={4} label="Loading last 6 months" />
           : <MonthRows onSelect={setMonthSel} months={[...t.months].reverse().map(m => ({
             key: m.key, label: `${m.label} ${m.key.slice(0, 4)}`, partial: m.partial ? `${m.partial}, partial` : null, value: fmt(t.total[m.key].spend),
             sub: `Rev ${fmt(t.total[m.key].rev)} · ROAS ${x2(t.total[m.key].spend > 0 ? t.total[m.key].rev / t.total[m.key].spend : null)}`,

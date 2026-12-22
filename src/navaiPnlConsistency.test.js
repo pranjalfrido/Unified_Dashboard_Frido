@@ -11,14 +11,26 @@ import { offlineNet } from './offlineNet.js'
 
 const have = fs.existsSync('public/pnl-data.json')
 const load = () => JSON.parse(fs.readFileSync('public/pnl-data.json', 'utf8'))
+// The nightly job now writes the cache already split (chMap.International, chMapSplit). To keep testing the legacy path,
+// turn the cache back into the old shape: International inside chMap.Shopify, no chMapSplit marker.
+function legacy() {
+  const raw = load(); const t = raw.international?.totals
+  if (t?.chMapSplit) {
+    const put = (m, i) => { if (!m?.Shopify || !i) return; for (const k of ['rev', 'excRev', 'netRev']) m.Shopify[k] = (Number(m.Shopify[k]) || 0) + (Number(i[k]) || 0); delete m.International }
+    put(raw.chMap, raw.chMap?.International); put(raw.prevChMap, raw.prevChMap?.International)
+    delete t.chMapSplit
+  }
+  return raw
+}
 const bundleOk = fs.existsSync('frido-data-connector/vendor/pnl/pnl-bundle.mjs')
 
 describe('NavAI payload normalisation', () => {
   it.skipIf(!have)('splits International out of D2C exactly like the dashboard, and twice is a no-op', () => {
-    const a = page(load()), b = navai(load())
+    const a = page(legacy()), b = navai(legacy())
     expect(b.chMap).toEqual(a.chMap); expect(b.prevChMap).toEqual(a.prevChMap)
-    expect(navai(navai(load())).chMap).toEqual(a.chMap)
-    const raw = load()
+    expect(navai(navai(legacy())).chMap).toEqual(a.chMap)
+    expect(navai(load()).chMap).toEqual(load().chMap) // an already-split cache is left alone
+    const raw = legacy()
     expect(b.chMap.Shopify.netRev).toBeLessThan(raw.chMap.Shopify.netRev)
   })
 })

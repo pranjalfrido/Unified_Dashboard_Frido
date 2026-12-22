@@ -77,6 +77,7 @@ export const COST_V2_CSS = `
 .xgc-flow .card-hoverable .overflow-x-auto{border:1px solid #e3e9e5;border-radius:12px;box-sizing:border-box}
 .xgc-flow .card-hoverable tbody td{padding-top:8px!important;padding-bottom:8px!important}
 .xgc-flow .card-hoverable tbody td:first-child{font-weight:600}
+.xgc-flow .card-hoverable .ftl-inv tbody td:first-child{font-weight:400;color:inherit}
 .xgc-flow .card-hoverable table:has(th:nth-child(11)) td{white-space:normal!important}
 .xgc-flow .xgc-sechdr{margin:10px 0 0!important}
 .xgc-flow .card-hoverable{border:1px solid #e3e9e5!important;border-radius:18px!important;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04)!important;height:auto!important}

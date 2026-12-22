@@ -12,6 +12,7 @@ import StackedBarChart from '../responsive/StackedBarChart.jsx'
 import MixBar, { MixLegend } from '../responsive/MixBar.jsx'
 import { Card, Chips, KV, ShowAllButton, RowText } from '../responsive/CardKit.jsx'
 import { useRaBasis, setRaBasis, exportExchangeCsv, groupReturnTrend, immatureSince, maturityText, isRed, exchTone, sizeSwapPct, isSizeSwap, REASON_KINDS, reasonsFor, reasonProducts } from './returnAnalysisData.js'
+import { CardState, MSkeletonStack, MReloadVeil } from '../shell/Skeleton.jsx'
 
 // Sales → D2C → Return Analysis below 1024px (docs/responsive/RETURN_ANALYSIS_MOBILE_PROMPT_1.md,
 // RETURN_ANALYSIS_PLAN.md). Display only: every number is the desktop page's own field from
@@ -369,7 +370,7 @@ function ExchangeCard({ rows = [], period }) {
   )
 }
 
-export default function ReturnAnalysisMobile({ data, loading, error, filters, onMenuExtra, topProductsPaymentType, setTopProductsPaymentType }) {
+export default function ReturnAnalysisMobile({ data, loading, error, onRetry, filters, onMenuExtra, topProductsPaymentType, setTopProductsPaymentType }) {
   const bp = useBreakpoint()
   const basis = useRaBasis()
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
@@ -390,8 +391,9 @@ export default function ReturnAnalysisMobile({ data, loading, error, filters, on
   useEffect(() => () => onMenuExtra?.(null), [onMenuExtra])
 
   return (
-    <div className="sales-mobile ra-mobile" data-layout={layout} style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24 }}>
-      {error && <div role="alert" style={{ padding: '10px 13px', borderRadius: 12, background: '#fff', border: `1px solid ${M.down}`, color: M.down, fontSize: 13 }}>Couldn't load return analysis: {error}</div>}
+    <div className="sales-mobile ra-mobile" data-layout={layout} style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24, position: 'relative' }}>
+      {loading && data && <MReloadVeil label="Loading return analysis" />}
+      {error && <CardState m error={error} retry={onRetry} shape="hero" />}
       {data && <MasterCard data={data} filters={filters} layout={layout} />}
       {data && <PaymentCard rows={data.paymentTypeTable} basis={basis} />}
       {data && <TopProductsCard data={data} basis={basis} paymentType={topProductsPaymentType} setPaymentType={setTopProductsPaymentType} period={period} />}
@@ -400,7 +402,7 @@ export default function ReturnAnalysisMobile({ data, loading, error, filters, on
       {data && <CancelCard rows={data.cancelByBucket} />}
       {data && <MonthsCard rows={data.monthlyTable} basis={basis} end={filters.end} />}
       {data && <ExchangeCard rows={data.exchangeSkuDetail} period={period} />}
-      {!data && loading && <div className="skel" style={{ height: 420, borderRadius: M.radius.card, background: M.card, boxShadow: M.cardShadow }} aria-label="Loading return analysis" />}
+      {!data && loading && !error && <MSkeletonStack kind="detail" label="Loading return analysis" />}
     </div>
   )
 }

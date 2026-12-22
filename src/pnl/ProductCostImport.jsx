@@ -14,6 +14,8 @@ import { PcFrameV2, PcSkeletonV2, PcMessageV2 } from './pcV2/PcTopV2.jsx'
 import { ImportHeadline } from './pcV2/PcHeadlines.jsx'
 import { downloadGaps, downloadShipments } from './pcV2/pcExports.js'
 import PcStatusV2 from './pcV2/PcStatusV2.jsx'
+import TopRows from '../shell/TopRows.jsx'
+import { rsTotalCol } from '../shell/rupees.js'
 
 // P&L → Product Cost Analysis → Import (layout per docs/PRODUCT_COST_UI_PROMPT.md, same skeleton as Overall). Landed cost
 // per SKU from the import ledger: each Import of Goods invoice is a shipment, charge vouchers are linked to it (L1 same
@@ -37,6 +39,7 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo, v
   if (!d) return null
 
   const { ships, fRows, lbmList, j, tiles, att, cards, atStake, endM, rangeL } = sm
+  const goodsFmt = rsTotalCol((ships || []).map(s => s.goods)) // totals in Cr / L / K, one unit per column
 
   const sheetRow = (r, sk) => {
     const s = sk[r.k] || {}
@@ -55,7 +58,7 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo, v
     ['Goods', x.mappedGoods ?? x.goods ?? 0, sc(0, TK.green)], ['Duty', x.duty || 0, sc(1, TK.green2)], ['Freight', x.freight || 0, sc(2, TK.green3)], ['CHA', x.cha || 0, sc(3, TK.green4)], ['Goods not mapped to a SKU', x.unmappedGoods || 0, TK.beige],
   ] }))
   const statusChip = s => { const x = STATUS[s.status] || STATUS.complete; return <span style={{ fontSize: 11.5, fontWeight: 600, color: x[0], background: x[1], borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>{x[2]}</span> }
-  const shipLine = s => <ListRow key={s.id} title={`${s.voucher} · ${s.vendor}`} titleAttr={`${s.voucher} · ${s.vendor}`} sub={`${fmtDate(s.date)} · landed ÷ goods ${s.mult ? `${s.mult.toFixed(3)}×` : '—'}`} mid={statusChip(s)} value={total(s.goods)} onClick={() => { setAllShip(false); setShip(s) }} />
+  const shipLine = s => <ListRow key={s.id} title={`${s.voucher} · ${s.vendor}`} titleAttr={`${s.voucher} · ${s.vendor}`} sub={`${fmtDate(s.date)} · landed ÷ goods ${s.mult ? `${s.mult.toFixed(3)}×` : '—'}`} mid={statusChip(s)} value={v2 ? goodsFmt(s.goods) : total(s.goods)} onClick={() => { setAllShip(false); setShip(s) }} />
   const q = (p.f.search || '').trim().toLowerCase()
   const subRows = (d.bySub || []).filter(x => x.sub && !x.sub.startsWith('(')) // '(unmapped names)' is in Data health
     .filter(x => (!asList(p.f.category).length || asList(p.f.category).includes(x.cat)) && (!asList(p.f.sub).length || asList(p.f.sub).includes(x.sub)) && (!q || `${x.sub} ${x.cat}`.toLowerCase().includes(q)))
@@ -103,8 +106,16 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo, v
         exportRef={exportRef} exportName="import_cost" exporting={p.exporting} onExportAll={() => p.exportAll(sheetRow, `import_cost_${d.startMonth}_${d.endMonth}`)} hideMonth={v2} />
       <DRow>
         <DCard title="Shipments" note={`${ships.length} Import of Goods invoices · newest first · click for the linked vouchers`}>
+          {v2 ? (ships.length ? <div style={{ marginTop: 8 }}><TopRows items={ships} render={shipLine} topN={6} title="Shipments" sub={`${ships.length} Import of Goods invoices · ${rangeL} · newest first`} noun="shipments" fileName="import_shipments" rowKey={s => s.id} onRowClick={s => setShip(s)} columns={[
+            { key: 'voucher', label: 'Invoice', value: s => s.voucher, render: s => s.voucher },
+            { key: 'vendor', label: 'Supplier', value: s => s.vendor, render: s => s.vendor },
+            { key: 'date', label: 'Date', value: s => s.date, render: s => fmtDate(s.date), text: s => fmtDate(s.date) },
+            { key: 'status', label: 'Status', value: s => (STATUS[s.status] || STATUS.complete)[2], render: s => statusChip(s), text: s => (STATUS[s.status] || STATUS.complete)[2] },
+            { key: 'mult', label: 'Landed ÷ goods', num: true, value: s => s.mult || null, render: s => (s.mult ? `${s.mult.toFixed(3)}×` : '—'), text: s => (s.mult ? `${s.mult.toFixed(3)}×` : '') },
+            { key: 'goods', label: 'Goods value', num: true, value: s => s.goods, render: s => goodsFmt(s.goods), text: s => goodsFmt(s.goods) },
+          ]} /></div> : <div style={{ fontSize: 12.5, color: TK.muted, paddingTop: 10 }}>No shipment matches the filters.</div>) : <>
           <ProgList className="pc-list pc-ships" items={ships} render={shipLine} resetKey={`ships|${ships.length}`} empty="No shipment matches the filters." />
-          {ships.length > 0 && <button type="button" onClick={() => setAllShip(true)} style={allLink}>Show all {ships.length}</button>}
+          {ships.length > 0 && <button type="button" onClick={() => setAllShip(true)} style={allLink}>Show all {ships.length}</button>}</>}
         </DCard>
         <DCard title="Duty and charges by sub-category" note={`${rangeL} · duty % and freight + CHA % of goods`}>
           <ProgList className="pc-list pc-subs" items={subRows} resetKey={`subs|${subRows.length}`} empty="No sub-category matches the filters." render={x => <ListRow key={x.sub} title={x.sub} titleAttr={`${x.sub} · ${x.cat || ''}`} sub={`Goods ${total(x.goods)} · ${x.skus} SKUs · ${x.cat || '—'}`}

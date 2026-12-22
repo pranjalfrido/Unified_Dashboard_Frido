@@ -11,6 +11,7 @@ import { usePcSources } from '../pcAccess.js'
 import { StackBars, DLegend, PcDrawers } from '../pcDesk.jsx'
 import { asList } from '../productCostViews.js'
 import { PC_V2_CSS } from './pcV2Css.js'
+import { useWidth } from '../../ads/desktop/adsFmt.js'
 
 // Product Cost Analysis, new desktop layout: the strip (source pills, search, Filters, Export), the headline + KPI row + trend chart,
 // and the loading / error / In-house states. Display only: every number comes from useCostSummary / useImportSummary as before.
@@ -24,19 +25,23 @@ function niceTicks(lo, hi, n = 4) {
 }
 
 // One point per month. points: [{ m, label, v, partial }]; fmt formats the value. The last point is bold, a partial month is hollow.
+// Drawn at the card's real pixel width (no viewBox scaling), so the plot fills the card: y labels on the left, then the line, nothing
+// empty on the right. The first point is inset so its value label clears the y-axis labels, the last has room for its own label.
 function LineChart({ points, fmt, tickFmt = fmt }) {
-  const W = 1200, H = 175, L = 64, R = 24, T = 26, B = 34
+  const [wrap, cw] = useWidth()
+  const W = Math.max(320, cw || 1000), H = 175, L = 52, R = 26, T = 26, B = 34, IN_L = 26
   const vals = points.map(p => p.v).filter(v => v != null && Number.isFinite(v))
   if (vals.length < 1) return <div className="xc-ctx" style={{ padding: '30px 0' }}>No months to chart yet.</div>
   const ticks = niceTicks(Math.min(...vals), Math.max(...vals))
   const lo = ticks[0], hi = ticks.at(-1), span = hi - lo || 1
-  const x = i => L + (points.length === 1 ? (W - L - R) / 2 : (i / (points.length - 1)) * (W - L - R))
+  const x = i => L + IN_L + (points.length === 1 ? (W - L - IN_L - R) / 2 : (i / (points.length - 1)) * (W - L - IN_L - R))
   const y = v => T + (1 - (v - lo) / span) * (H - T - B)
   const pts = points.map((p, i) => (p.v == null ? null : [x(i), y(p.v), p])).filter(Boolean)
   const path = pts.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' ')
   const area = pts.length > 1 ? `${path} L${pts.at(-1)[0].toFixed(1)},${H - B} L${pts[0][0].toFixed(1)},${H - B} Z` : ''
   return (
-    <svg className="xc-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Trend by month">
+    <div ref={wrap} style={{ width: '100%' }}>
+    <svg className="xc-chart" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Trend by month">
       {ticks.map(t => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#eef2f0" /><text x={L - 10} y={y(t) + 4} textAnchor="end" fontSize="12" fill="#76807b">{tickFmt(t)}</text></g>)}
       {area && <path d={area} fill="#e9f1ed" opacity=".75" />}
       <path d={path} fill="none" stroke="#1f5a3d" strokeWidth="2.2" />
@@ -47,6 +52,7 @@ function LineChart({ points, fmt, tickFmt = fmt }) {
         </g>) })}
       {points.map((p, i) => <text key={p.m} x={x(i)} y={H - 10} textAnchor="middle" fontSize="12.5" fontWeight={i === points.length - 1 ? 700 : 400} fill={i === points.length - 1 ? '#18221d' : '#76807b'}>{p.label}</text>)}
     </svg>
+    </div>
   )
 }
 

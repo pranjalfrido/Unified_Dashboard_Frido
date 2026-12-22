@@ -1,6 +1,6 @@
 // Customer Intelligence "What stands out" lines. Every line is computed from the loaded response by the rules and thresholds in
 // ../customerInsightRules.js; a line hides when its data is missing or its base is under INTEL_RULES.minBase. Nothing is hand-written.
-import { fmt, fmtN } from '../../utils.js'
+import { fmt, fmtN, fmtUnit } from '../../utils.js'
 import { INTEL_RULES as R, INTEL_TEXT as T, fill, makeDedupe } from '../customerInsightRules.js'
 import { latestCohortM1 } from '../customerRules.js'
 import { ltvCacOnMargin, paybackMonthsOf, paybackMargin } from '../customerDerive.js'
@@ -43,8 +43,8 @@ export function overviewInsights(ctx) {
   // 2. spend moved faster than sales
   const sC = p.totalSpend > 0 ? chg(k.totalSpend, p.totalSpend) : null
   if (g != null && sC != null && p.roas > 0 && k.roas > 0) {
-    if (sC < 0 && sC < g && k.roas > p.roas) out.push(line('spend', 'good', `Ad spend fell faster than sales (${B('▼' + P1(sC))}), so ROAS rose to ${B(k.roas.toFixed(2) + 'x')} and CAC ${up(k.cac - p.cac, 'rose', 'fell')} to ${B(fmt(k.cac))}.`, 'spend'))
-    else if (sC > 0 && sC > g && k.roas < p.roas) out.push(line('spend', 'bad', `Ad spend rose faster than sales (${B('▲' + P1(sC))}), so ROAS fell to ${B(k.roas.toFixed(2) + 'x')} and CAC ${up(k.cac - p.cac, 'rose', 'fell')} to ${B(fmt(k.cac))}.`, 'spend'))
+    if (sC < 0 && sC < g && k.roas > p.roas) out.push(line('spend', 'good', `Ad spend fell faster than sales (${B('▼' + P1(sC))}), so ROAS rose to ${B(k.roas.toFixed(2) + 'x')} and CAC ${up(k.cac - p.cac, 'rose', 'fell')} to ${B(fmtUnit(k.cac))}.`, 'spend'))
+    else if (sC > 0 && sC > g && k.roas < p.roas) out.push(line('spend', 'bad', `Ad spend rose faster than sales (${B('▲' + P1(sC))}), so ROAS fell to ${B(k.roas.toFixed(2) + 'x')} and CAC ${up(k.cac - p.cac, 'rose', 'fell')} to ${B(fmtUnit(k.cac))}.`, 'spend'))
   }
   // 3. channel concentration
   if (k.totalSpend > 0 && k.metaSpend / k.totalSpend * 100 >= O.spendConcentrationPct) {
@@ -69,7 +69,7 @@ export function acquisitionInsights(ctx) {
     const cac = rows => rows.reduce((s, r) => s + r.spend, 0) / rows.reduce((s, r) => s + r.newC, 0)
     const c1 = cac(days.slice(0, h)), c2 = cac(days.slice(-h))
     const d = chg(c2, c1)
-    if (d != null && Math.abs(d) > A.cacStepPct) out.push(line('cacstep', d > 0 ? 'bad' : 'good', `CAC ${up(d)} ${B(P1(d))} from the first half of the range to the second (${fmt(c1)} → ${B(fmt(c2))}).`, 'cacstep'))
+    if (d != null && Math.abs(d) > A.cacStepPct) out.push(line('cacstep', d > 0 ? 'bad' : 'good', `CAC ${up(d)} ${B(P1(d))} from the first half of the range to the second (${fmtUnit(c1)} → ${B(fmtUnit(c2))}).`, 'cacstep'))
   }
   const pb = paybackMonthsOf(k, paybackMargin().margin)
   if (pb != null && pb > 0) out.push(line('payback', pb > A.paybackWatchMonths ? 'watch' : 'good', `Payback is ${B(pb.toFixed(1) + ' months')} at a ${Math.round(paybackMargin().margin * 100)}% margin${pb > A.paybackWatchMonths ? `, longer than ${A.paybackWatchMonths} months` : ''}.`, 'payback'))
@@ -184,7 +184,7 @@ export function spendInsights(ctx) {
     if (dm.dOrders >= R.minBase && dm.nOrders >= R.minBase) {
       const rd = dm.repD?.repeatRate, rn = dm.repN?.repeatRate
       const repText = rd != null && rn != null ? `; ${up(rd - rn, 'repeat rate is higher', 'repeat rate is lower')} for discounted first orders (${B(rd + '%')} vs ${B(rn + '%')})` : ''
-      out.push(line('gap', rd != null && rn != null && rn - rd > S.repeatGapPts ? 'bad' : 'watch', `Discounted orders average ${B(fmt(dm.dAov))} against ${B(fmt(dm.nAov))} at full price${repText}.`, 'gap'))
+      out.push(line('gap', rd != null && rn != null && rn - rd > S.repeatGapPts ? 'bad' : 'watch', `Discounted orders average ${B(fmtUnit(dm.dAov))} against ${B(fmtUnit(dm.nAov))} at full price${repText}.`, 'gap'))
     }
   }
   const cats = (data.categoryDiscountAnalysis || []).filter(r => (r.totalOrders || 0) >= R.minBase).sort((a, b) => b.discountedOrderPct - a.discountedOrderPct).slice(0, S.topCategories)
@@ -193,7 +193,7 @@ export function spendInsights(ctx) {
   if (bands.length > 1) {
     const top = [...bands].sort((a, b) => b.aovExc - a.aovExc)[0]
     const full = dm.rows.find(r => r.bucket === '0%')
-    if (full && top.bucket !== '0%' && (top.aovExc / full.aovExc - 1) * 100 > S.bandAovMinGapPct) out.push(line('band', 'good', `AOV is highest in the ${B(top.bucket)} discount band (${B(fmt(top.aovExc))}).`, 'band'))
+    if (full && top.bucket !== '0%' && (top.aovExc / full.aovExc - 1) * 100 > S.bandAovMinGapPct) out.push(line('band', 'good', `AOV is highest in the ${B(top.bucket)} discount band (${B(fmtUnit(top.aovExc))}).`, 'band'))
   }
   const pl = partialLine(ctx)
   if (pl) out.push(pl)
@@ -245,7 +245,7 @@ export function acquisitionExtras(ctx) {
   const out = []
   if (k.cac > 0 && p.cac > 0) {
     const c = chg(k.cac, p.cac)
-    out.push(line('cac', c <= 0 ? 'good' : 'watch', `CAC is ${B(fmt(k.cac))}, ${up(c, 'up', 'down')} ${B(P1(c))} on the previous period (${fmt(p.cac)}).`, 'cac'))
+    out.push(line('cac', c <= 0 ? 'good' : 'watch', `CAC is ${B(fmtUnit(k.cac))}, ${up(c, 'up', 'down')} ${B(P1(c))} on the previous period (${fmtUnit(p.cac)}).`, 'cac'))
   }
   if (k.totalCustomers >= R.minBase && p.newCustomers > 0) {
     const c = chg(k.newCustomers, p.newCustomers)
@@ -293,7 +293,7 @@ export function spendExtras(ctx) {
   const { data } = ctx
   const dm = discountModel(data.discountDist, data.discountRepeatRateByFirst)
   const out = []
-  if (dm.all >= R.minBase && dm.nOrders >= R.minBase) out.push(line('fullprice', 'watch', `${B((dm.nOrders / dm.all * 100).toFixed(1) + '%')} of orders were at full price (${fmtN(dm.nOrders)}), averaging ${B(fmt(dm.nAov))}.`, 'fullprice'))
+  if (dm.all >= R.minBase && dm.nOrders >= R.minBase) out.push(line('fullprice', 'watch', `${B((dm.nOrders / dm.all * 100).toFixed(1) + '%')} of orders were at full price (${fmtN(dm.nOrders)}), averaging ${B(fmtUnit(dm.nAov))}.`, 'fullprice'))
   return out
 }
 

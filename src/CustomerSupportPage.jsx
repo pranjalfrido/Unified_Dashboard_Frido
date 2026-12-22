@@ -15,7 +15,7 @@ import InfoStrip from './responsive/InfoStrip.jsx'
 import { authFetch } from './authFetch.js'
 
 // New desktop layout (admin "Use new layout"): loaded on demand so the old layout's bundle is unchanged.
-import { SkeletonStack } from './shell/Skeleton.jsx'
+import { SkeletonStack, MSkeletonStack } from './shell/Skeleton.jsx'
 const SupportDesktopV2 = lazy(() => import('./customer/support/SupportDesktopV2.jsx'))
 
 // Customer Support (CC dashboard): Freshdesk tickets + Ozonetel calls + Shopify D2C orders,
@@ -765,6 +765,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
   const [dData, setDData] = useState(null)
   const [dLoading, setDLoading] = useState(false)
   const [dError, setDError] = useState(null)
+  const [dRetry, setDRetry] = useState(0)   // phone "Try again" on the detailed-tables card
   useEffect(() => {
     const ctl = new AbortController()
     const end = dateRange?.end
@@ -786,7 +787,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
       .catch(e => { if (e.name !== 'AbortError') setDError(e.message) })
       .finally(() => setDLoading(false))
     return () => ctl.abort()
-  }, [dGrain, dateRange?.end, refreshTick])
+  }, [dGrain, dateRange?.end, refreshTick, dRetry])
   const dModel = useMemo(() => (dData ? buildModel(dData) : []), [dData])
   const secs = useMemo(() => (dModel.length ? sections(dModel) : []), [dModel])
   const gd = GRAINS.find(x => x.id === dGrain)
@@ -877,12 +878,13 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
 
   // Below 1024px: the phone view (CUSTOMER_MASTER_PLAN.md Part B §B4), same data and model
   if (vw < 1024) {
-    if (error) return <div style={{ margin: 12, background: C.red.bg, color: C.red.tx, padding: '10px 14px', borderRadius: 10, fontSize: 13 }}>Couldn't load support data: {error}</div>
-    if (!data || !latest) return <div aria-busy="true" style={{ margin: 12, height: 360, borderRadius: 18, background: C.m.soft }} />
+    // Phone / tablet: one skeleton per card while loading; a failed load is one card with Try again.
+    if (error) return <div style={{ padding: 12 }}><MSkeletonStack error={error} retry={() => setRetry(n => n + 1)} /></div>
+    if (!data || !latest) return <div style={{ padding: 12 }}><MSkeletonStack kind="dash" label="Loading support data" /></div>
     return (
       <div style={{ padding: '12px 12px 0' }}>
         <CustomerSupportMobile data={data} grain={grain} setGrain={setGrain} latest={latest} prev={prev} trendModel={trendModel} watch={watch} orders7={orders7} onNavigate={onNavigate} loading={loading}
-          dData={dData} dModel={dModel} dGrain={dGrain} setDGrain={setDGrain} dHidden={dHidden} dBack={dBack} secs={secs} dLoading={dLoading} dError={dError} />
+          dData={dData} dModel={dModel} dGrain={dGrain} setDGrain={setDGrain} dHidden={dHidden} dBack={dBack} secs={secs} dLoading={dLoading} dError={dError} onRetryDetail={() => setDRetry(n => n + 1)} />
       </div>
     )
   }
@@ -894,7 +896,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
       { id: 'pend-parent', title: 'Pending ageing · parent (CSV)' }, { id: 'pend-child', title: 'Pending ageing · child (CSV)' },
     ] : []
     return (
-      <Suspense fallback={<SkeletonStack label="Loading support data" />}>
+      <Suspense fallback={<SkeletonStack layout="support" label="Loading support data" />}>
         <SupportDesktopV2 data={data} model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading || todayPartial} partialToday={todayPartial}
           watch={watch} orders7={orders7} onNavigate={onNavigate} loading={loading} error={error} onRetry={() => setRetry(n => n + 1)} Tables={Tables} exportItems={exportItems} runExport={runExport}
           dData={dData} dModel={dModel} dGrain={dGrain} setDGrain={setDGrain} dHidden={dHidden} dBack={dBack} secs={secs} dLoading={dLoading} dError={dError} gd={gd} />

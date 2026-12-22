@@ -202,7 +202,7 @@ export function CostPartnerTable({ title, sub, cols, rows, total, onRow, shareKe
 export function CostSkeleton() {
   return (
     <div className="xgc-body" aria-busy="true" data-testid="cost-skeleton">
-      <SkeletonStack label="Loading cost analytics" />
+      <SkeletonStack layout="cost" label="Loading cost analytics" />
     </div>
   )
 }

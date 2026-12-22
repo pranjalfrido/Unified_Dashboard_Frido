@@ -3,7 +3,7 @@ import { C } from '../../utils.js'
 import { Card, ShowAllButton, KV } from '../../responsive/CardKit.jsx'
 import FullScreenList from '../../responsive/FullScreenList.jsx'
 import BottomSheet from '../../responsive/BottomSheet.jsx'
-import Skeleton from '../../responsive/Skeleton.jsx'
+import { CardState } from '../../shell/Skeleton.jsx'
 import { fmtCompact } from '../../responsive/format.js'
 import { fmtDays, exportCsv } from '../theme.jsx'
 import Seg from '../Seg.jsx'
@@ -115,7 +115,7 @@ const sortsFor = product => [
   ...(product ? [] : [{ key: 'cogs', label: 'COGS/unit', value: r => r.cogs }]),
 ].map(s => ({ ...s, format: () => '' }))
 
-export default function InventoryCostMobile({ cogs, err, skus, allRows, slowSkus, deadSkus, isAdmin }) {
+export default function InventoryCostMobile({ cogs, err, skus, allRows, slowSkus, deadSkus, isAdmin, onRetry }) {
   const [mode, setMode] = useState(() => { try { return localStorage.getItem(VIEW_KEY) === 'sku' ? 'sku' : 'product' } catch { return 'product' } })
   const [status, setStatus] = useState('All')
   const [cats, setCats] = useState([]) // selected product categories; empty = all
@@ -152,8 +152,8 @@ export default function InventoryCostMobile({ cogs, err, skus, allRows, slowSkus
   }, [base, products, slowSkus, deadSkus])
   const catCount = useMemo(() => { const m = {}; for (const r of base) m[r.category] = (m[r.category] || 0) + 1; return m }, [base])
 
-  if (err) return <Card title="Inventory cost"><div style={{ fontSize: 13, color: M.down }}>Could not load COGS ({err}). Cost values need the COGS table.</div></Card>
-  if (!cogs) return <Card title="Inventory cost"><Skeleton width="60%" height={14} /><div style={{ height: 8 }} /><Skeleton width="100%" height={64} /></Card>
+  if (err) return <CardState m error={err} retry={onRetry} shape="list" rows={3} />
+  if (!cogs) return <CardState m loading shape="list" rows={3} label="Loading inventory cost" />
 
   const rate = cogsRateLabel(cogs)
   const items = product ? prodRows : skuRows

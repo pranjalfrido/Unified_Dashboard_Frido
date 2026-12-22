@@ -57,9 +57,9 @@ var init_define_import_meta_env = __esm({
   }
 });
 
-// ../node_modules/clsx/dist/clsx.js
+// ../wt-revamp/node_modules/clsx/dist/clsx.js
 var require_clsx = __commonJS({
-  "../node_modules/clsx/dist/clsx.js"(exports, module) {
+  "../wt-revamp/node_modules/clsx/dist/clsx.js"(exports, module) {
     init_define_import_meta_env();
     function r(e2) {
       var o, t, f = "";
@@ -78,9 +78,9 @@ var require_clsx = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/excludeEventProps.js
+// ../wt-revamp/node_modules/recharts/lib/util/excludeEventProps.js
 var require_excludeEventProps = __commonJS({
-  "../node_modules/recharts/lib/util/excludeEventProps.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/excludeEventProps.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -98,9 +98,9 @@ var require_excludeEventProps = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/svgPropertiesNoEvents.js
+// ../wt-revamp/node_modules/recharts/lib/util/svgPropertiesNoEvents.js
 var require_svgPropertiesNoEvents = __commonJS({
-  "../node_modules/recharts/lib/util/svgPropertiesNoEvents.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/svgPropertiesNoEvents.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -461,9 +461,9 @@ var require_svgPropertiesNoEvents = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/svgPropertiesAndEvents.js
+// ../wt-revamp/node_modules/recharts/lib/util/svgPropertiesAndEvents.js
 var require_svgPropertiesAndEvents = __commonJS({
-  "../node_modules/recharts/lib/util/svgPropertiesAndEvents.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/svgPropertiesAndEvents.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -500,9 +500,9 @@ var require_svgPropertiesAndEvents = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/container/Surface.js
+// ../wt-revamp/node_modules/recharts/lib/container/Surface.js
 var require_Surface = __commonJS({
-  "../node_modules/recharts/lib/container/Surface.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/container/Surface.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -585,9 +585,9 @@ var require_Surface = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/container/Layer.js
+// ../wt-revamp/node_modules/recharts/lib/container/Layer.js
 var require_Layer = __commonJS({
-  "../node_modules/recharts/lib/container/Layer.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/container/Layer.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -654,9 +654,9 @@ var require_Layer = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/context/legendPortalContext.js
+// ../wt-revamp/node_modules/recharts/lib/context/legendPortalContext.js
 var require_legendPortalContext = __commonJS({
-  "../node_modules/recharts/lib/context/legendPortalContext.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/context/legendPortalContext.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -670,9 +670,9 @@ var require_legendPortalContext = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-path/src/path.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-path/src/path.js
 var require_path = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-path/src/path.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-path/src/path.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -756,9 +756,9 @@ var require_path = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-path/src/index.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-path/src/index.js
 var require_src = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-path/src/index.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-path/src/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -777,9 +777,9 @@ var require_src = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/constant.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/constant.js
 var require_constant = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/constant.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/constant.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -794,9 +794,9 @@ var require_constant = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/math.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/math.js
 var require_math = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/math.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/math.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -826,9 +826,9 @@ var require_math = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/arc.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/arc.js
 var require_arc = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/arc.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/arc.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -967,9 +967,9 @@ var require_arc = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/array.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/array.js
 var require_array = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/array.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/array.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -984,9 +984,9 @@ var require_array = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/linear.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/linear.js
 var require_linear = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/linear.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/linear.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1032,9 +1032,9 @@ var require_linear = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/point.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/point.js
 var require_point = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/point.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/point.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1051,9 +1051,9 @@ var require_point = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/line.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/line.js
 var require_line = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/line.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/line.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1104,9 +1104,9 @@ var require_line = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/area.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/area.js
 var require_area = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/area.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/area.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1197,9 +1197,9 @@ var require_area = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/descending.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/descending.js
 var require_descending = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/descending.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/descending.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1212,9 +1212,9 @@ var require_descending = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/identity.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/identity.js
 var require_identity = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/identity.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/identity.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1227,9 +1227,9 @@ var require_identity = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/pie.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/pie.js
 var require_pie = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/pie.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/pie.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1294,9 +1294,9 @@ var require_pie = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/radial.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/radial.js
 var require_radial = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/radial.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/radial.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1339,9 +1339,9 @@ var require_radial = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/lineRadial.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/lineRadial.js
 var require_lineRadial = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/lineRadial.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/lineRadial.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1388,9 +1388,9 @@ var require_lineRadial = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/areaRadial.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/areaRadial.js
 var require_areaRadial = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/areaRadial.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/areaRadial.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1450,9 +1450,9 @@ var require_areaRadial = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/pointRadial.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/pointRadial.js
 var require_pointRadial = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/pointRadial.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/pointRadial.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1465,9 +1465,9 @@ var require_pointRadial = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/bump.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/bump.js
 var require_bump = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/bump.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/bump.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1554,9 +1554,9 @@ var require_bump = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/link.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/link.js
 var require_link = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/link.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/link.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1631,9 +1631,9 @@ var require_link = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/asterisk.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/asterisk.js
 var require_asterisk = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/asterisk.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/asterisk.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1658,9 +1658,9 @@ var require_asterisk = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/circle.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/circle.js
 var require_circle = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/circle.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/circle.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1678,9 +1678,9 @@ var require_circle = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/cross.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/cross.js
 var require_cross = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/cross.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/cross.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1709,9 +1709,9 @@ var require_cross = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/diamond.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/diamond.js
 var require_diamond = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/diamond.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/diamond.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1735,9 +1735,9 @@ var require_diamond = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/diamond2.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/diamond2.js
 var require_diamond2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/diamond2.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/diamond2.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1758,9 +1758,9 @@ var require_diamond2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/plus.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/plus.js
 var require_plus = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/plus.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/plus.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1780,9 +1780,9 @@ var require_plus = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/square.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/square.js
 var require_square = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/square.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/square.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1800,9 +1800,9 @@ var require_square = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/square2.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/square2.js
 var require_square2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/square2.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/square2.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1823,9 +1823,9 @@ var require_square2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/star.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/star.js
 var require_star = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/star.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/star.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1857,9 +1857,9 @@ var require_star = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/triangle.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/triangle.js
 var require_triangle = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/triangle.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/triangle.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1880,9 +1880,9 @@ var require_triangle = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/triangle2.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/triangle2.js
 var require_triangle2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/triangle2.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/triangle2.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1905,9 +1905,9 @@ var require_triangle2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/wye.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/wye.js
 var require_wye = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/wye.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/wye.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1940,9 +1940,9 @@ var require_wye = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/x.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/x.js
 var require_x = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/x.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol/x.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -1962,9 +1962,9 @@ var require_x = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol.js
 var require_symbol = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/symbol.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -2016,9 +2016,9 @@ var require_symbol = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/noop.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/noop.js
 var require_noop = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/noop.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/noop.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -2030,9 +2030,9 @@ var require_noop = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/basis.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/basis.js
 var require_basis = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/basis.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/basis.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -2098,9 +2098,9 @@ var require_basis = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/basisClosed.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/basisClosed.js
 var require_basisClosed = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/basisClosed.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/basisClosed.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -2173,9 +2173,9 @@ var require_basisClosed = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/basisOpen.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/basisOpen.js
 var require_basisOpen = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/basisOpen.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/basisOpen.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -2232,9 +2232,9 @@ var require_basisOpen = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/bundle.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/bundle.js
 var require_bundle = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/bundle.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/bundle.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -2281,9 +2281,9 @@ var require_bundle = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/cardinal.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/cardinal.js
 var require_cardinal = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/cardinal.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/cardinal.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -2356,9 +2356,9 @@ var require_cardinal = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/cardinalClosed.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/cardinalClosed.js
 var require_cardinalClosed = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/cardinalClosed.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/cardinalClosed.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -2437,9 +2437,9 @@ var require_cardinalClosed = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/cardinalOpen.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/cardinalOpen.js
 var require_cardinalOpen = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/cardinalOpen.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/cardinalOpen.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -2503,9 +2503,9 @@ var require_cardinalOpen = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/catmullRom.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/catmullRom.js
 var require_catmullRom = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/catmullRom.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/catmullRom.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -2595,9 +2595,9 @@ var require_catmullRom = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/catmullRomClosed.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/catmullRomClosed.js
 var require_catmullRomClosed = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/catmullRomClosed.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/catmullRomClosed.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -2682,9 +2682,9 @@ var require_catmullRomClosed = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/catmullRomOpen.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/catmullRomOpen.js
 var require_catmullRomOpen = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/catmullRomOpen.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/catmullRomOpen.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -2754,9 +2754,9 @@ var require_catmullRomOpen = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/linearClosed.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/linearClosed.js
 var require_linearClosed = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/linearClosed.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/linearClosed.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -2791,9 +2791,9 @@ var require_linearClosed = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/monotone.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/monotone.js
 var require_monotone = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/monotone.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/monotone.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -2899,9 +2899,9 @@ var require_monotone = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/natural.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/natural.js
 var require_natural = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/natural.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/natural.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -2962,9 +2962,9 @@ var require_natural = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/step.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/step.js
 var require_step = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/step.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/curve/step.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -3030,9 +3030,9 @@ var require_step = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/none.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/none.js
 var require_none = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/none.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/none.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -3051,9 +3051,9 @@ var require_none = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/order/none.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/order/none.js
 var require_none2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/order/none.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/order/none.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -3068,9 +3068,9 @@ var require_none2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/stack.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/stack.js
 var require_stack = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/stack.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/stack.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -3124,9 +3124,9 @@ var require_stack = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/expand.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/expand.js
 var require_expand = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/expand.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/expand.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -3148,9 +3148,9 @@ var require_expand = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/diverging.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/diverging.js
 var require_diverging = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/diverging.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/diverging.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -3174,9 +3174,9 @@ var require_diverging = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/silhouette.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/silhouette.js
 var require_silhouette = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/silhouette.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/silhouette.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -3198,9 +3198,9 @@ var require_silhouette = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/wiggle.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/wiggle.js
 var require_wiggle = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/wiggle.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/offset/wiggle.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -3231,9 +3231,9 @@ var require_wiggle = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/order/appearance.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/order/appearance.js
 var require_appearance = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/order/appearance.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/order/appearance.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -3258,9 +3258,9 @@ var require_appearance = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/order/ascending.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/order/ascending.js
 var require_ascending = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/order/ascending.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/order/ascending.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -3286,9 +3286,9 @@ var require_ascending = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/order/descending.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/order/descending.js
 var require_descending2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/order/descending.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/order/descending.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -3305,9 +3305,9 @@ var require_descending2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/order/insideOut.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/order/insideOut.js
 var require_insideOut = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/order/insideOut.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/order/insideOut.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -3336,9 +3336,9 @@ var require_insideOut = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/order/reverse.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/order/reverse.js
 var require_reverse = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/order/reverse.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/order/reverse.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -3355,9 +3355,9 @@ var require_reverse = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-shape/src/index.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/index.js
 var require_src2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-shape/src/index.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-shape/src/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -3810,17 +3810,17 @@ var require_src2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib/d3-shape.js
+// ../wt-revamp/node_modules/victory-vendor/lib/d3-shape.js
 var require_d3_shape = __commonJS({
-  "../node_modules/victory-vendor/lib/d3-shape.js"(exports, module) {
+  "../wt-revamp/node_modules/victory-vendor/lib/d3-shape.js"(exports, module) {
     init_define_import_meta_env();
     module.exports = require_src2();
   }
 });
 
-// ../node_modules/es-toolkit/dist/_internal/isUnsafeProperty.js
+// ../wt-revamp/node_modules/es-toolkit/dist/_internal/isUnsafeProperty.js
 var require_isUnsafeProperty = __commonJS({
-  "../node_modules/es-toolkit/dist/_internal/isUnsafeProperty.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/_internal/isUnsafeProperty.js"(exports) {
     init_define_import_meta_env();
     function isUnsafeProperty(key) {
       return key === "__proto__";
@@ -3829,9 +3829,9 @@ var require_isUnsafeProperty = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/_internal/isDeepKey.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/isDeepKey.js
 var require_isDeepKey = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/_internal/isDeepKey.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/isDeepKey.js"(exports) {
     init_define_import_meta_env();
     function isDeepKey(key) {
       switch (typeof key) {
@@ -3846,9 +3846,9 @@ var require_isDeepKey = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/_internal/toKey.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/toKey.js
 var require_toKey = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/_internal/toKey.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/toKey.js"(exports) {
     init_define_import_meta_env();
     function toKey(value) {
       if (typeof value === "string" || typeof value === "symbol") return value;
@@ -3859,9 +3859,9 @@ var require_toKey = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/util/toString.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/util/toString.js
 var require_toString = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/util/toString.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/util/toString.js"(exports) {
     init_define_import_meta_env();
     function toString(value) {
       if (value == null) return "";
@@ -3875,9 +3875,9 @@ var require_toString = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/util/toPath.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/util/toPath.js
 var require_toPath = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/util/toPath.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/util/toPath.js"(exports) {
     init_define_import_meta_env();
     var require_toKey2 = require_toKey();
     var require_toString2 = require_toString();
@@ -3930,9 +3930,9 @@ var require_toPath = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/object/get.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/object/get.js
 var require_get = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/object/get.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/object/get.js"(exports) {
     init_define_import_meta_env();
     var require_isUnsafeProperty2 = require_isUnsafeProperty();
     var require_isDeepKey2 = require_isDeepKey();
@@ -3981,17 +3981,17 @@ var require_get = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/compat/get.js
+// ../wt-revamp/node_modules/es-toolkit/compat/get.js
 var require_get2 = __commonJS({
-  "../node_modules/es-toolkit/compat/get.js"(exports, module) {
+  "../wt-revamp/node_modules/es-toolkit/compat/get.js"(exports, module) {
     init_define_import_meta_env();
     module.exports = require_get().get;
   }
 });
 
-// ../node_modules/recharts/lib/util/round.js
+// ../wt-revamp/node_modules/recharts/lib/util/round.js
 var require_round = __commonJS({
-  "../node_modules/recharts/lib/util/round.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/round.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -4000,10 +4000,10 @@ var require_round = __commonJS({
     exports.round = round;
     exports.roundTemplateLiteral = roundTemplateLiteral;
     var defaultRoundPrecision = 4;
-    function round(num2) {
+    function round(num3) {
       var roundPrecision = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : defaultRoundPrecision;
       var factor = 10 ** roundPrecision;
-      var rounded = Math.round(num2 * factor) / factor;
+      var rounded = Math.round(num3 * factor) / factor;
       if (Object.is(rounded, -0)) {
         return 0;
       }
@@ -4027,9 +4027,9 @@ var require_round = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/DataUtils.js
+// ../wt-revamp/node_modules/recharts/lib/util/DataUtils.js
 var require_DataUtils = __commonJS({
-  "../node_modules/recharts/lib/util/DataUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/DataUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -4175,9 +4175,9 @@ var require_DataUtils = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/shape/Symbols.js
+// ../wt-revamp/node_modules/recharts/lib/shape/Symbols.js
 var require_Symbols = __commonJS({
-  "../node_modules/recharts/lib/shape/Symbols.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/shape/Symbols.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -4353,9 +4353,9 @@ var require_Symbols = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/types.js
+// ../wt-revamp/node_modules/recharts/lib/util/types.js
 var require_types = __commonJS({
-  "../node_modules/recharts/lib/util/types.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/types.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -4414,9 +4414,9 @@ var require_types = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/resolveDefaultProps.js
+// ../wt-revamp/node_modules/recharts/lib/util/resolveDefaultProps.js
 var require_resolveDefaultProps = __commonJS({
-  "../node_modules/recharts/lib/util/resolveDefaultProps.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/resolveDefaultProps.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -4476,9 +4476,9 @@ var require_resolveDefaultProps = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/component/DefaultLegendContent.js
+// ../wt-revamp/node_modules/recharts/lib/component/DefaultLegendContent.js
 var require_DefaultLegendContent = __commonJS({
-  "../node_modules/recharts/lib/component/DefaultLegendContent.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/component/DefaultLegendContent.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -4709,9 +4709,9 @@ var require_DefaultLegendContent = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/array/uniqBy.js
+// ../wt-revamp/node_modules/es-toolkit/dist/array/uniqBy.js
 var require_uniqBy = __commonJS({
-  "../node_modules/es-toolkit/dist/array/uniqBy.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/array/uniqBy.js"(exports) {
     init_define_import_meta_env();
     function uniqBy(arr, mapper) {
       const map = /* @__PURE__ */ new Map();
@@ -4726,9 +4726,9 @@ var require_uniqBy = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/function/ary.js
+// ../wt-revamp/node_modules/es-toolkit/dist/function/ary.js
 var require_ary = __commonJS({
-  "../node_modules/es-toolkit/dist/function/ary.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/function/ary.js"(exports) {
     init_define_import_meta_env();
     function ary(func, n2) {
       return function(...args) {
@@ -4739,9 +4739,9 @@ var require_ary = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/function/identity.js
+// ../wt-revamp/node_modules/es-toolkit/dist/function/identity.js
 var require_identity2 = __commonJS({
-  "../node_modules/es-toolkit/dist/function/identity.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/function/identity.js"(exports) {
     init_define_import_meta_env();
     function identity(x) {
       return x;
@@ -4750,9 +4750,9 @@ var require_identity2 = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/object/property.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/object/property.js
 var require_property = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/object/property.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/object/property.js"(exports) {
     init_define_import_meta_env();
     var require_get3 = require_get();
     function property(path) {
@@ -4764,9 +4764,9 @@ var require_property = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/predicate/isPrimitive.js
+// ../wt-revamp/node_modules/es-toolkit/dist/predicate/isPrimitive.js
 var require_isPrimitive = __commonJS({
-  "../node_modules/es-toolkit/dist/predicate/isPrimitive.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/predicate/isPrimitive.js"(exports) {
     init_define_import_meta_env();
     function isPrimitive(value) {
       return value == null || typeof value !== "object" && typeof value !== "function";
@@ -4775,9 +4775,9 @@ var require_isPrimitive = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/predicate/isTypedArray.js
+// ../wt-revamp/node_modules/es-toolkit/dist/predicate/isTypedArray.js
 var require_isTypedArray = __commonJS({
-  "../node_modules/es-toolkit/dist/predicate/isTypedArray.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/predicate/isTypedArray.js"(exports) {
     init_define_import_meta_env();
     function isTypedArray(x) {
       return ArrayBuffer.isView(x) && !(x instanceof DataView);
@@ -4786,9 +4786,9 @@ var require_isTypedArray = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/_internal/getSymbols.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/getSymbols.js
 var require_getSymbols = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/_internal/getSymbols.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/getSymbols.js"(exports) {
     init_define_import_meta_env();
     function getSymbols(object) {
       return Object.getOwnPropertySymbols(object).filter((symbol) => Object.prototype.propertyIsEnumerable.call(object, symbol));
@@ -4797,9 +4797,9 @@ var require_getSymbols = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/_internal/getTag.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/getTag.js
 var require_getTag = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/_internal/getTag.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/getTag.js"(exports) {
     init_define_import_meta_env();
     function getTag(value) {
       if (value == null) return value === void 0 ? "[object Undefined]" : "[object Null]";
@@ -4809,9 +4809,9 @@ var require_getTag = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/_internal/tags.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/tags.js
 var require_tags = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/_internal/tags.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/tags.js"(exports) {
     init_define_import_meta_env();
     var regexpTag = "[object RegExp]";
     var stringTag = "[object String]";
@@ -4868,9 +4868,9 @@ var require_tags = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/_internal/globalThis.js
+// ../wt-revamp/node_modules/es-toolkit/dist/_internal/globalThis.js
 var require_globalThis = __commonJS({
-  "../node_modules/es-toolkit/dist/_internal/globalThis.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/_internal/globalThis.js"(exports) {
     init_define_import_meta_env();
     var globalThis_ = typeof globalThis === "object" && globalThis || typeof window === "object" && window || typeof self === "object" && self || typeof global === "object" && global || /* @__PURE__ */ (function() {
       return this;
@@ -4879,9 +4879,9 @@ var require_globalThis = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/predicate/isBuffer.js
+// ../wt-revamp/node_modules/es-toolkit/dist/predicate/isBuffer.js
 var require_isBuffer = __commonJS({
-  "../node_modules/es-toolkit/dist/predicate/isBuffer.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/predicate/isBuffer.js"(exports) {
     init_define_import_meta_env();
     var require_globalThis2 = require_globalThis();
     function isBuffer(x) {
@@ -4891,9 +4891,9 @@ var require_isBuffer = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/object/cloneDeepWith.js
+// ../wt-revamp/node_modules/es-toolkit/dist/object/cloneDeepWith.js
 var require_cloneDeepWith = __commonJS({
-  "../node_modules/es-toolkit/dist/object/cloneDeepWith.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/object/cloneDeepWith.js"(exports) {
     init_define_import_meta_env();
     var require_isPrimitive2 = require_isPrimitive();
     var require_isTypedArray3 = require_isTypedArray();
@@ -5041,9 +5041,9 @@ var require_cloneDeepWith = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/object/cloneDeep.js
+// ../wt-revamp/node_modules/es-toolkit/dist/object/cloneDeep.js
 var require_cloneDeep = __commonJS({
-  "../node_modules/es-toolkit/dist/object/cloneDeep.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/object/cloneDeep.js"(exports) {
     init_define_import_meta_env();
     var require_cloneDeepWith3 = require_cloneDeepWith();
     function cloneDeep(obj) {
@@ -5053,9 +5053,9 @@ var require_cloneDeep = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/_internal/isEqualsSameValueZero.js
+// ../wt-revamp/node_modules/es-toolkit/dist/_internal/isEqualsSameValueZero.js
 var require_isEqualsSameValueZero = __commonJS({
-  "../node_modules/es-toolkit/dist/_internal/isEqualsSameValueZero.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/_internal/isEqualsSameValueZero.js"(exports) {
     init_define_import_meta_env();
     function isEqualsSameValueZero(value, other) {
       return value === other || Number.isNaN(value) && Number.isNaN(other);
@@ -5064,17 +5064,17 @@ var require_isEqualsSameValueZero = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/util/eq.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/util/eq.js
 var require_eq = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/util/eq.js"() {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/util/eq.js"() {
     init_define_import_meta_env();
     require_isEqualsSameValueZero();
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/predicate/isObject.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isObject.js
 var require_isObject = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/predicate/isObject.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isObject.js"(exports) {
     init_define_import_meta_env();
     function isObject(value) {
       return value !== null && (typeof value === "object" || typeof value === "function");
@@ -5083,9 +5083,9 @@ var require_isObject = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/predicate/isMatchWith.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isMatchWith.js
 var require_isMatchWith = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/predicate/isMatchWith.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isMatchWith.js"(exports) {
     init_define_import_meta_env();
     var require_isPrimitive2 = require_isPrimitive();
     var require_isEqualsSameValueZero2 = require_isEqualsSameValueZero();
@@ -5173,9 +5173,9 @@ var require_isMatchWith = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/predicate/isMatch.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isMatch.js
 var require_isMatch = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/predicate/isMatch.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isMatch.js"(exports) {
     init_define_import_meta_env();
     var require_isMatchWith2 = require_isMatchWith();
     function isMatch(target, source) {
@@ -5185,9 +5185,9 @@ var require_isMatch = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/predicate/matches.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/matches.js
 var require_matches = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/predicate/matches.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/matches.js"(exports) {
     init_define_import_meta_env();
     var require_cloneDeep3 = require_cloneDeep();
     var require_isMatch2 = require_isMatch();
@@ -5201,9 +5201,9 @@ var require_matches = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/object/cloneDeepWith.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/object/cloneDeepWith.js
 var require_cloneDeepWith2 = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/object/cloneDeepWith.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/object/cloneDeepWith.js"(exports) {
     init_define_import_meta_env();
     var require_getTag2 = require_getTag();
     var require_tags2 = require_tags();
@@ -5243,9 +5243,9 @@ var require_cloneDeepWith2 = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/object/cloneDeep.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/object/cloneDeep.js
 var require_cloneDeep2 = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/object/cloneDeep.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/object/cloneDeep.js"(exports) {
     init_define_import_meta_env();
     var require_cloneDeepWith3 = require_cloneDeepWith2();
     function cloneDeep(obj) {
@@ -5255,9 +5255,9 @@ var require_cloneDeep2 = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/_internal/isIndex.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/isIndex.js
 var require_isIndex = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/_internal/isIndex.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/isIndex.js"(exports) {
     init_define_import_meta_env();
     var IS_UNSIGNED_INTEGER = /^(?:0|[1-9]\d*)$/;
     function isIndex(value, length = Number.MAX_SAFE_INTEGER) {
@@ -5274,9 +5274,9 @@ var require_isIndex = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/predicate/isArguments.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isArguments.js
 var require_isArguments = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/predicate/isArguments.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isArguments.js"(exports) {
     init_define_import_meta_env();
     var require_getTag2 = require_getTag();
     function isArguments(value) {
@@ -5286,9 +5286,9 @@ var require_isArguments = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/object/has.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/object/has.js
 var require_has = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/object/has.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/object/has.js"(exports) {
     init_define_import_meta_env();
     var require_isDeepKey2 = require_isDeepKey();
     var require_toPath2 = require_toPath();
@@ -5314,9 +5314,9 @@ var require_has = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/predicate/matchesProperty.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/matchesProperty.js
 var require_matchesProperty = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/predicate/matchesProperty.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/matchesProperty.js"(exports) {
     init_define_import_meta_env();
     var require_toKey2 = require_toKey();
     var require_get3 = require_get();
@@ -5344,9 +5344,9 @@ var require_matchesProperty = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/util/iteratee.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/util/iteratee.js
 var require_iteratee = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/util/iteratee.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/util/iteratee.js"(exports) {
     init_define_import_meta_env();
     var require_identity6 = require_identity2();
     var require_property2 = require_property();
@@ -5370,9 +5370,9 @@ var require_iteratee = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/predicate/isLength.js
+// ../wt-revamp/node_modules/es-toolkit/dist/predicate/isLength.js
 var require_isLength = __commonJS({
-  "../node_modules/es-toolkit/dist/predicate/isLength.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/predicate/isLength.js"(exports) {
     init_define_import_meta_env();
     function isLength(value) {
       return Number.isSafeInteger(value) && value >= 0;
@@ -5381,9 +5381,9 @@ var require_isLength = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/predicate/isArrayLike.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isArrayLike.js
 var require_isArrayLike = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/predicate/isArrayLike.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isArrayLike.js"(exports) {
     init_define_import_meta_env();
     var require_isLength2 = require_isLength();
     function isArrayLike(value) {
@@ -5393,9 +5393,9 @@ var require_isArrayLike = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/predicate/isObjectLike.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isObjectLike.js
 var require_isObjectLike = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/predicate/isObjectLike.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isObjectLike.js"(exports) {
     init_define_import_meta_env();
     function isObjectLike(value) {
       return typeof value === "object" && value !== null;
@@ -5404,9 +5404,9 @@ var require_isObjectLike = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/predicate/isArrayLikeObject.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isArrayLikeObject.js
 var require_isArrayLikeObject = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/predicate/isArrayLikeObject.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isArrayLikeObject.js"(exports) {
     init_define_import_meta_env();
     var require_isArrayLike2 = require_isArrayLike();
     var require_isObjectLike2 = require_isObjectLike();
@@ -5417,9 +5417,9 @@ var require_isArrayLikeObject = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/array/uniqBy.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/array/uniqBy.js
 var require_uniqBy2 = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/array/uniqBy.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/array/uniqBy.js"(exports) {
     init_define_import_meta_env();
     var require_uniqBy4 = require_uniqBy();
     var require_ary2 = require_ary();
@@ -5434,17 +5434,17 @@ var require_uniqBy2 = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/compat/uniqBy.js
+// ../wt-revamp/node_modules/es-toolkit/compat/uniqBy.js
 var require_uniqBy3 = __commonJS({
-  "../node_modules/es-toolkit/compat/uniqBy.js"(exports, module) {
+  "../wt-revamp/node_modules/es-toolkit/compat/uniqBy.js"(exports, module) {
     init_define_import_meta_env();
     module.exports = require_uniqBy2().uniqBy;
   }
 });
 
-// ../node_modules/recharts/lib/util/payload/getUniqPayload.js
+// ../wt-revamp/node_modules/recharts/lib/util/payload/getUniqPayload.js
 var require_getUniqPayload = __commonJS({
-  "../node_modules/recharts/lib/util/payload/getUniqPayload.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/payload/getUniqPayload.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -5467,9 +5467,9 @@ var require_getUniqPayload = __commonJS({
   }
 });
 
-// ../node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.production.js
+// ../wt-revamp/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.production.js
 var require_use_sync_external_store_shim_production = __commonJS({
-  "../node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.production.js"(exports) {
+  "../wt-revamp/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.production.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     var React = __require("react");
@@ -5477,12 +5477,12 @@ var require_use_sync_external_store_shim_production = __commonJS({
       return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
     }
     var objectIs = "function" === typeof Object.is ? Object.is : is2;
-    var useState29 = React.useState;
-    var useEffect24 = React.useEffect;
+    var useState31 = React.useState;
+    var useEffect25 = React.useEffect;
     var useLayoutEffect2 = React.useLayoutEffect;
     var useDebugValue = React.useDebugValue;
     function useSyncExternalStore$2(subscribe3, getSnapshot2) {
-      var value = getSnapshot2(), _useState = useState29({ inst: { value, getSnapshot: getSnapshot2 } }), inst = _useState[0].inst, forceUpdate = _useState[1];
+      var value = getSnapshot2(), _useState = useState31({ inst: { value, getSnapshot: getSnapshot2 } }), inst = _useState[0].inst, forceUpdate = _useState[1];
       useLayoutEffect2(
         function() {
           inst.value = value;
@@ -5491,7 +5491,7 @@ var require_use_sync_external_store_shim_production = __commonJS({
         },
         [subscribe3, value, getSnapshot2]
       );
-      useEffect24(
+      useEffect25(
         function() {
           checkIfSnapshotChanged(inst) && forceUpdate({ inst });
           return subscribe3(function() {
@@ -5521,9 +5521,9 @@ var require_use_sync_external_store_shim_production = __commonJS({
   }
 });
 
-// ../node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.development.js
+// ../wt-revamp/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.development.js
 var require_use_sync_external_store_shim_development = __commonJS({
-  "../node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.development.js"(exports) {
+  "../wt-revamp/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.development.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     "production" !== process.env.NODE_ENV && (function() {
@@ -5541,7 +5541,7 @@ var require_use_sync_external_store_shim_development = __commonJS({
             "The result of getSnapshot should be cached to avoid an infinite loop"
           ), didWarnUncachedGetSnapshot = true);
         }
-        cachedValue = useState29({
+        cachedValue = useState31({
           inst: { value, getSnapshot: getSnapshot2 }
         });
         var inst = cachedValue[0].inst, forceUpdate = cachedValue[1];
@@ -5553,7 +5553,7 @@ var require_use_sync_external_store_shim_development = __commonJS({
           },
           [subscribe3, value, getSnapshot2]
         );
-        useEffect24(
+        useEffect25(
           function() {
             checkIfSnapshotChanged(inst) && forceUpdate({ inst });
             return subscribe3(function() {
@@ -5579,16 +5579,16 @@ var require_use_sync_external_store_shim_development = __commonJS({
         return getSnapshot2();
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React = __require("react"), objectIs = "function" === typeof Object.is ? Object.is : is2, useState29 = React.useState, useEffect24 = React.useEffect, useLayoutEffect2 = React.useLayoutEffect, useDebugValue = React.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
+      var React = __require("react"), objectIs = "function" === typeof Object.is ? Object.is : is2, useState31 = React.useState, useEffect25 = React.useEffect, useLayoutEffect2 = React.useLayoutEffect, useDebugValue = React.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
       exports.useSyncExternalStore = void 0 !== React.useSyncExternalStore ? React.useSyncExternalStore : shim;
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(Error());
     })();
   }
 });
 
-// ../node_modules/use-sync-external-store/shim/index.js
+// ../wt-revamp/node_modules/use-sync-external-store/shim/index.js
 var require_shim = __commonJS({
-  "../node_modules/use-sync-external-store/shim/index.js"(exports, module) {
+  "../wt-revamp/node_modules/use-sync-external-store/shim/index.js"(exports, module) {
     "use strict";
     init_define_import_meta_env();
     if (process.env.NODE_ENV === "production") {
@@ -5599,9 +5599,9 @@ var require_shim = __commonJS({
   }
 });
 
-// ../node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.production.js
+// ../wt-revamp/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.production.js
 var require_with_selector_production = __commonJS({
-  "../node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.production.js"(exports) {
+  "../wt-revamp/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.production.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     var React = __require("react");
@@ -5611,12 +5611,12 @@ var require_with_selector_production = __commonJS({
     }
     var objectIs = "function" === typeof Object.is ? Object.is : is2;
     var useSyncExternalStore3 = shim.useSyncExternalStore;
-    var useRef19 = React.useRef;
-    var useEffect24 = React.useEffect;
+    var useRef20 = React.useRef;
+    var useEffect25 = React.useEffect;
     var useMemo15 = React.useMemo;
     var useDebugValue = React.useDebugValue;
     exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot2, getServerSnapshot, selector, isEqual) {
-      var instRef = useRef19(null);
+      var instRef = useRef20(null);
       if (null === instRef.current) {
         var inst = { hasValue: false, value: null };
         instRef.current = inst;
@@ -5656,7 +5656,7 @@ var require_with_selector_production = __commonJS({
         [getSnapshot2, getServerSnapshot, selector, isEqual]
       );
       var value = useSyncExternalStore3(subscribe3, instRef[0], instRef[1]);
-      useEffect24(
+      useEffect25(
         function() {
           inst.hasValue = true;
           inst.value = value;
@@ -5669,9 +5669,9 @@ var require_with_selector_production = __commonJS({
   }
 });
 
-// ../node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.development.js
+// ../wt-revamp/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.development.js
 var require_with_selector_development = __commonJS({
-  "../node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.development.js"(exports) {
+  "../wt-revamp/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.development.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     "production" !== process.env.NODE_ENV && (function() {
@@ -5679,9 +5679,9 @@ var require_with_selector_development = __commonJS({
         return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React = __require("react"), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore3 = shim.useSyncExternalStore, useRef19 = React.useRef, useEffect24 = React.useEffect, useMemo15 = React.useMemo, useDebugValue = React.useDebugValue;
+      var React = __require("react"), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore3 = shim.useSyncExternalStore, useRef20 = React.useRef, useEffect25 = React.useEffect, useMemo15 = React.useMemo, useDebugValue = React.useDebugValue;
       exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot2, getServerSnapshot, selector, isEqual) {
-        var instRef = useRef19(null);
+        var instRef = useRef20(null);
         if (null === instRef.current) {
           var inst = { hasValue: false, value: null };
           instRef.current = inst;
@@ -5722,7 +5722,7 @@ var require_with_selector_development = __commonJS({
           [getSnapshot2, getServerSnapshot, selector, isEqual]
         );
         var value = useSyncExternalStore3(subscribe3, instRef[0], instRef[1]);
-        useEffect24(
+        useEffect25(
           function() {
             inst.hasValue = true;
             inst.value = value;
@@ -5737,9 +5737,9 @@ var require_with_selector_development = __commonJS({
   }
 });
 
-// ../node_modules/use-sync-external-store/shim/with-selector.js
+// ../wt-revamp/node_modules/use-sync-external-store/shim/with-selector.js
 var require_with_selector = __commonJS({
-  "../node_modules/use-sync-external-store/shim/with-selector.js"(exports, module) {
+  "../wt-revamp/node_modules/use-sync-external-store/shim/with-selector.js"(exports, module) {
     "use strict";
     init_define_import_meta_env();
     if (process.env.NODE_ENV === "production") {
@@ -5750,9 +5750,9 @@ var require_with_selector = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/RechartsReduxContext.js
+// ../wt-revamp/node_modules/recharts/lib/state/RechartsReduxContext.js
 var require_RechartsReduxContext = __commonJS({
-  "../node_modules/recharts/lib/state/RechartsReduxContext.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/RechartsReduxContext.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -5764,9 +5764,9 @@ var require_RechartsReduxContext = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/hooks.js
+// ../wt-revamp/node_modules/recharts/lib/state/hooks.js
 var require_hooks = __commonJS({
-  "../node_modules/recharts/lib/state/hooks.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/hooks.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -5808,9 +5808,9 @@ var require_hooks = __commonJS({
   }
 });
 
-// ../node_modules/reselect/dist/cjs/reselect.cjs
+// ../wt-revamp/node_modules/reselect/dist/cjs/reselect.cjs
 var require_reselect = __commonJS({
-  "../node_modules/reselect/dist/cjs/reselect.cjs"(exports, module) {
+  "../wt-revamp/node_modules/reselect/dist/cjs/reselect.cjs"(exports, module) {
     "use strict";
     init_define_import_meta_env();
     var __defProp2 = Object.defineProperty;
@@ -6553,9 +6553,9 @@ var require_reselect = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/array/flatten.js
+// ../wt-revamp/node_modules/es-toolkit/dist/array/flatten.js
 var require_flatten = __commonJS({
-  "../node_modules/es-toolkit/dist/array/flatten.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/array/flatten.js"(exports) {
     init_define_import_meta_env();
     function flatten(arr, depth = 1) {
       const result = [];
@@ -6574,9 +6574,9 @@ var require_flatten = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/_internal/isIterateeCall.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/isIterateeCall.js
 var require_isIterateeCall = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/_internal/isIterateeCall.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/isIterateeCall.js"(exports) {
     init_define_import_meta_env();
     var require_isEqualsSameValueZero2 = require_isEqualsSameValueZero();
     require_eq();
@@ -6592,9 +6592,9 @@ var require_isIterateeCall = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/_internal/compareValues.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/compareValues.js
 var require_compareValues = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/_internal/compareValues.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/compareValues.js"(exports) {
     init_define_import_meta_env();
     function getPriority(a) {
       if (typeof a === "symbol") return 1;
@@ -6619,9 +6619,9 @@ var require_compareValues = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/predicate/isSymbol.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isSymbol.js
 var require_isSymbol = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/predicate/isSymbol.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isSymbol.js"(exports) {
     init_define_import_meta_env();
     function isSymbol(value) {
       return typeof value === "symbol" || value instanceof Symbol;
@@ -6630,9 +6630,9 @@ var require_isSymbol = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/_internal/isKey.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/isKey.js
 var require_isKey = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/_internal/isKey.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/isKey.js"(exports) {
     init_define_import_meta_env();
     var require_isSymbol2 = require_isSymbol();
     var regexIsDeepProp = /\.|\[(?:[^[\]]*|(["'])(?:(?!\1)[^\\]|\\.)*?\1)\]/;
@@ -6646,9 +6646,9 @@ var require_isKey = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/array/orderBy.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/array/orderBy.js
 var require_orderBy = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/array/orderBy.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/array/orderBy.js"(exports) {
     init_define_import_meta_env();
     var require_toPath2 = require_toPath();
     var require_compareValues2 = require_compareValues();
@@ -6700,9 +6700,9 @@ var require_orderBy = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/array/sortBy.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/array/sortBy.js
 var require_sortBy = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/array/sortBy.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/array/sortBy.js"(exports) {
     init_define_import_meta_env();
     var require_flatten3 = require_flatten();
     var require_isIterateeCall2 = require_isIterateeCall();
@@ -6717,17 +6717,17 @@ var require_sortBy = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/compat/sortBy.js
+// ../wt-revamp/node_modules/es-toolkit/compat/sortBy.js
 var require_sortBy2 = __commonJS({
-  "../node_modules/es-toolkit/compat/sortBy.js"(exports, module) {
+  "../wt-revamp/node_modules/es-toolkit/compat/sortBy.js"(exports, module) {
     init_define_import_meta_env();
     module.exports = require_sortBy().sortBy;
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/legendSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/legendSelectors.js
 var require_legendSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/legendSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/legendSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -6754,9 +6754,9 @@ var require_legendSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/context/legendPayloadContext.js
+// ../wt-revamp/node_modules/recharts/lib/context/legendPayloadContext.js
 var require_legendPayloadContext = __commonJS({
-  "../node_modules/recharts/lib/context/legendPayloadContext.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/context/legendPayloadContext.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -6771,9 +6771,9 @@ var require_legendPayloadContext = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/useElementOffset.js
+// ../wt-revamp/node_modules/recharts/lib/util/useElementOffset.js
 var require_useElementOffset = __commonJS({
-  "../node_modules/recharts/lib/util/useElementOffset.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/useElementOffset.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -6818,7 +6818,7 @@ var require_useElementOffset = __commonJS({
   }
 });
 
-// ../node_modules/redux/dist/redux.mjs
+// ../wt-revamp/node_modules/redux/dist/redux.mjs
 function formatProdErrorMessage(code) {
   return `Minified Redux error #${code}; visit https://redux.js.org/Errors?code=${code} for the full message or use the non-minified dev environment for full errors. `;
 }
@@ -7174,7 +7174,7 @@ function isAction(action) {
 }
 var $$observable, symbol_observable_default, randomString, ActionTypes, actionTypes_default;
 var init_redux = __esm({
-  "../node_modules/redux/dist/redux.mjs"() {
+  "../wt-revamp/node_modules/redux/dist/redux.mjs"() {
     init_define_import_meta_env();
     $$observable = /* @__PURE__ */ (() => typeof Symbol === "function" && Symbol.observable || "@@observable")();
     symbol_observable_default = $$observable;
@@ -7188,7 +7188,7 @@ var init_redux = __esm({
   }
 });
 
-// ../node_modules/@reduxjs/toolkit/node_modules/immer/dist/immer.mjs
+// ../wt-revamp/node_modules/@reduxjs/toolkit/node_modules/immer/dist/immer.mjs
 function die(error, ...args) {
   if (process.env.NODE_ENV !== "production") {
     const e = errors[error];
@@ -7657,7 +7657,7 @@ function currentImpl(value) {
 }
 var NOTHING, DRAFTABLE, DRAFT_STATE, errors, O, getPrototypeOf, CONSTRUCTOR, PROTOTYPE, CONFIGURABLE, ENUMERABLE, WRITABLE, VALUE, isDraft2, objectCtorString, cachedCtorStrings, has, get, set, isArray, isMap, isSet, isObjectish, isFunction, isBoolean, latest, getFinalValue, dontMutateMethodOverride, PluginMapSet, PluginPatches, PluginArrayMethods, plugins, isPluginLoaded, currentScope, getCurrentScope, createScope, enterScope, isSameScope, EMPTY_LOCATIONS_RESULT, objectTraps, arrayTraps, Immer2, immer, produce2;
 var init_immer = __esm({
-  "../node_modules/@reduxjs/toolkit/node_modules/immer/dist/immer.mjs"() {
+  "../wt-revamp/node_modules/@reduxjs/toolkit/node_modules/immer/dist/immer.mjs"() {
     init_define_import_meta_env();
     NOTHING = /* @__PURE__ */ Symbol.for("immer-nothing");
     DRAFTABLE = /* @__PURE__ */ Symbol.for("immer-draftable");
@@ -8019,7 +8019,7 @@ var init_immer = __esm({
   }
 });
 
-// ../node_modules/reselect/dist/reselect.mjs
+// ../wt-revamp/node_modules/reselect/dist/reselect.mjs
 function assertIsFunction(func, errorMessage = `expected a function, instead received ${typeof func}`) {
   if (typeof func !== "function") {
     throw new TypeError(errorMessage);
@@ -8329,7 +8329,7 @@ function createSelectorCreator(memoizeOrOptions, ...memoizeOptionsFromArgs) {
 }
 var runIdentityFunctionCheck, runInputStabilityCheck, globalDevModeChecks, NOT_FOUND, ensureIsArray, getDevModeChecksExecutionInfo, proto, referenceEqualityCheck, StrongRef, Ref, UNTERMINATED, TERMINATED, createSelector, createStructuredSelector;
 var init_reselect = __esm({
-  "../node_modules/reselect/dist/reselect.mjs"() {
+  "../wt-revamp/node_modules/reselect/dist/reselect.mjs"() {
     init_define_import_meta_env();
     runIdentityFunctionCheck = (resultFunc, inputSelectorsResults, outputSelectorResult) => {
       if (inputSelectorsResults.length === 1 && inputSelectorsResults[0] === outputSelectorResult) {
@@ -8443,7 +8443,7 @@ var init_reselect = __esm({
   }
 });
 
-// ../node_modules/redux-thunk/dist/redux-thunk.mjs
+// ../wt-revamp/node_modules/redux-thunk/dist/redux-thunk.mjs
 function createThunkMiddleware(extraArgument) {
   const middleware = ({ dispatch, getState }) => (next) => (action) => {
     if (typeof action === "function") {
@@ -8455,14 +8455,14 @@ function createThunkMiddleware(extraArgument) {
 }
 var thunk, withExtraArgument;
 var init_redux_thunk = __esm({
-  "../node_modules/redux-thunk/dist/redux-thunk.mjs"() {
+  "../wt-revamp/node_modules/redux-thunk/dist/redux-thunk.mjs"() {
     init_define_import_meta_env();
     thunk = createThunkMiddleware();
     withExtraArgument = createThunkMiddleware;
   }
 });
 
-// ../node_modules/@reduxjs/toolkit/dist/redux-toolkit.modern.mjs
+// ../wt-revamp/node_modules/@reduxjs/toolkit/dist/redux-toolkit.modern.mjs
 var redux_toolkit_modern_exports = {};
 __export(redux_toolkit_modern_exports, {
   ReducerType: () => ReducerType,
@@ -9239,11 +9239,11 @@ function buildCreateSlice({
       if (!_reducer) _reducer = buildReducer();
       return _reducer.getInitialState();
     }
-    function makeSelectorProps(reducerPath2, injected2 = false) {
+    function makeSelectorProps(reducerPath2, injected3 = false) {
       function selectSlice(state2) {
         let sliceState = state2[reducerPath2];
         if (typeof sliceState === "undefined") {
-          if (injected2) {
+          if (injected3) {
             sliceState = getOrInsertComputed(injectedStateCache, selectSlice, getInitialState);
           } else if (process.env.NODE_ENV !== "production") {
             throw new Error(process.env.NODE_ENV === "production" ? formatProdErrorMessage2(15) : "selectSlice returned undefined for an uninjected slice reducer");
@@ -9252,11 +9252,11 @@ function buildCreateSlice({
         return sliceState;
       }
       function getSelectors(selectState = selectSelf) {
-        const selectorCache = getOrInsertComputed(injectedSelectorCache, injected2, () => /* @__PURE__ */ new WeakMap());
+        const selectorCache = getOrInsertComputed(injectedSelectorCache, injected3, () => /* @__PURE__ */ new WeakMap());
         return getOrInsertComputed(selectorCache, selectState, () => {
           const map = {};
           for (const [name2, selector] of Object.entries(options.selectors ?? {})) {
-            map[name2] = wrapSelector(selector, selectState, () => getOrInsertComputed(injectedStateCache, selectState, getInitialState), injected2);
+            map[name2] = wrapSelector(selector, selectState, () => getOrInsertComputed(injectedStateCache, selectState, getInitialState), injected3);
           }
           return map;
         });
@@ -9295,11 +9295,11 @@ function buildCreateSlice({
     return slice;
   };
 }
-function wrapSelector(selector, selectState, getInitialState, injected2) {
+function wrapSelector(selector, selectState, getInitialState, injected3) {
   function wrapper(rootState, ...args) {
     let sliceState = selectState(rootState);
     if (typeof sliceState === "undefined") {
-      if (injected2) {
+      if (injected3) {
         sliceState = getInitialState();
       } else if (process.env.NODE_ENV !== "production") {
         throw new Error(process.env.NODE_ENV === "production" ? formatProdErrorMessage2(16) : "selectState returned undefined for an uninjected slice reducer");
@@ -9878,7 +9878,7 @@ function formatProdErrorMessage2(code) {
 }
 var createDraftSafeSelectorCreator, createDraftSafeSelector, composeWithDevTools, devToolsEnhancer, hasMatchFunction, Tuple, buildGetDefaultMiddleware, SHOULD_AUTOBATCH, prepareAutoBatched, createQueueWithTimer, createRafWithFallbackTimer, autoBatchEnhancer, buildGetDefaultEnhancers, matches, urlAlphabet, nanoid, commonProperties, RejectWithValue, FulfillWithMeta, miniSerializeError, externalAbortMessage, createAsyncThunk, asyncThunkSymbol, asyncThunkCreator, ReducerType, createSlice, isDraftTyped, task, listener, completed, cancelled, taskCancelled, taskCompleted, listenerCancelled, listenerCompleted, TaskAbortError, assertFunction, noop2, catchRejection, addAbortSignalListener, validateActive, runTask, createPause, createDelay, assign, INTERNAL_NIL_TOKEN, alm, createFork, createTakePattern, getListenerEntryPropsFrom, createListenerEntry, findListenerEntry, cancelActiveListeners, createClearListenerMiddleware, safelyNotifyError, addListener, clearAllListeners, removeListener, defaultErrorHandler, createListenerMiddleware, createMiddlewareEntry, matchInstance, createDynamicMiddleware, isSliceLike, getReducers, ORIGINAL_STATE, isStateProxy, stateProxyMap, createStateProxy, original3, emptyObject, noopReducer;
 var init_redux_toolkit_modern = __esm({
-  "../node_modules/@reduxjs/toolkit/dist/redux-toolkit.modern.mjs"() {
+  "../wt-revamp/node_modules/@reduxjs/toolkit/dist/redux-toolkit.modern.mjs"() {
     init_define_import_meta_env();
     init_redux();
     init_immer();
@@ -10735,9 +10735,9 @@ var init_redux_toolkit_modern = __esm({
   }
 });
 
-// ../node_modules/recharts/lib/state/layoutSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/layoutSlice.js
 var require_layoutSlice = __commonJS({
-  "../node_modules/recharts/lib/state/layoutSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/layoutSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -10794,9 +10794,9 @@ var require_layoutSlice = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/getSliced.js
+// ../wt-revamp/node_modules/recharts/lib/util/getSliced.js
 var require_getSliced = __commonJS({
-  "../node_modules/recharts/lib/util/getSliced.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/getSliced.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -10815,9 +10815,9 @@ var require_getSliced = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/isWellBehavedNumber.js
+// ../wt-revamp/node_modules/recharts/lib/util/isWellBehavedNumber.js
 var require_isWellBehavedNumber = __commonJS({
-  "../node_modules/recharts/lib/util/isWellBehavedNumber.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/isWellBehavedNumber.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -10834,9 +10834,9 @@ var require_isWellBehavedNumber = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/ChartUtils.js
+// ../wt-revamp/node_modules/recharts/lib/util/ChartUtils.js
 var require_ChartUtils = __commonJS({
-  "../node_modules/recharts/lib/util/ChartUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/ChartUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -11328,9 +11328,9 @@ var require_ChartUtils = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/containerSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/containerSelectors.js
 var require_containerSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/containerSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/containerSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -11348,9 +11348,9 @@ var require_containerSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/selectAllAxes.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/selectAllAxes.js
 var require_selectAllAxes = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/selectAllAxes.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/selectAllAxes.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -11367,9 +11367,9 @@ var require_selectAllAxes = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/Constants.js
+// ../wt-revamp/node_modules/recharts/lib/util/Constants.js
 var require_Constants = __commonJS({
-  "../node_modules/recharts/lib/util/Constants.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/Constants.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -11383,9 +11383,9 @@ var require_Constants = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/selectChartOffsetInternal.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/selectChartOffsetInternal.js
 var require_selectChartOffsetInternal = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/selectChartOffsetInternal.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/selectChartOffsetInternal.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -11514,9 +11514,9 @@ var require_selectChartOffsetInternal = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/context/PanoramaContext.js
+// ../wt-revamp/node_modules/recharts/lib/context/PanoramaContext.js
 var require_PanoramaContext = __commonJS({
-  "../node_modules/recharts/lib/context/PanoramaContext.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/context/PanoramaContext.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -11554,9 +11554,9 @@ var require_PanoramaContext = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/brushSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/brushSelectors.js
 var require_brushSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/brushSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/brushSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -11578,9 +11578,9 @@ var require_brushSelectors = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/function/debounce.js
+// ../wt-revamp/node_modules/es-toolkit/dist/function/debounce.js
 var require_debounce = __commonJS({
-  "../node_modules/es-toolkit/dist/function/debounce.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/function/debounce.js"(exports) {
     init_define_import_meta_env();
     function debounce(func, debounceMs, { signal, edges } = {}) {
       let pendingThis = void 0;
@@ -11638,9 +11638,9 @@ var require_debounce = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/function/debounce.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/function/debounce.js
 var require_debounce2 = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/function/debounce.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/function/debounce.js"(exports) {
     init_define_import_meta_env();
     var require_debounce3 = require_debounce();
     function debounce(func, debounceMs = 0, options = {}) {
@@ -11681,9 +11681,9 @@ var require_debounce2 = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/function/throttle.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/function/throttle.js
 var require_throttle = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/function/throttle.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/function/throttle.js"(exports) {
     init_define_import_meta_env();
     var require_debounce3 = require_debounce2();
     function throttle(func, throttleMs = 0, options = {}) {
@@ -11698,17 +11698,17 @@ var require_throttle = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/compat/throttle.js
+// ../wt-revamp/node_modules/es-toolkit/compat/throttle.js
 var require_throttle2 = __commonJS({
-  "../node_modules/es-toolkit/compat/throttle.js"(exports, module) {
+  "../wt-revamp/node_modules/es-toolkit/compat/throttle.js"(exports, module) {
     init_define_import_meta_env();
     module.exports = require_throttle().throttle;
   }
 });
 
-// ../node_modules/recharts/lib/util/LogUtils.js
+// ../wt-revamp/node_modules/recharts/lib/util/LogUtils.js
 var require_LogUtils = __commonJS({
-  "../node_modules/recharts/lib/util/LogUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/LogUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -11737,9 +11737,9 @@ var require_LogUtils = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/component/responsiveContainerUtils.js
+// ../wt-revamp/node_modules/recharts/lib/component/responsiveContainerUtils.js
 var require_responsiveContainerUtils = __commonJS({
-  "../node_modules/recharts/lib/component/responsiveContainerUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/component/responsiveContainerUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -11841,9 +11841,9 @@ var require_responsiveContainerUtils = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/component/ResponsiveContainer.js
+// ../wt-revamp/node_modules/recharts/lib/component/ResponsiveContainer.js
 var require_ResponsiveContainer = __commonJS({
-  "../node_modules/recharts/lib/component/ResponsiveContainer.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/component/ResponsiveContainer.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -12093,9 +12093,9 @@ var require_ResponsiveContainer = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/context/chartLayoutContext.js
+// ../wt-revamp/node_modules/recharts/lib/context/chartLayoutContext.js
 var require_chartLayoutContext = __commonJS({
-  "../node_modules/recharts/lib/context/chartLayoutContext.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/context/chartLayoutContext.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -12237,9 +12237,9 @@ var require_chartLayoutContext = __commonJS({
   }
 });
 
-// ../node_modules/immer/dist/cjs/immer.cjs.production.js
+// ../wt-revamp/node_modules/immer/dist/cjs/immer.cjs.production.js
 var require_immer_cjs_production = __commonJS({
-  "../node_modules/immer/dist/cjs/immer.cjs.production.js"(exports, module) {
+  "../wt-revamp/node_modules/immer/dist/cjs/immer.cjs.production.js"(exports, module) {
     "use strict";
     init_define_import_meta_env();
     var ae = Object.defineProperty;
@@ -12847,9 +12847,9 @@ var require_immer_cjs_production = __commonJS({
   }
 });
 
-// ../node_modules/immer/dist/cjs/immer.cjs.development.js
+// ../wt-revamp/node_modules/immer/dist/cjs/immer.cjs.development.js
 var require_immer_cjs_development = __commonJS({
-  "../node_modules/immer/dist/cjs/immer.cjs.development.js"(exports, module) {
+  "../wt-revamp/node_modules/immer/dist/cjs/immer.cjs.development.js"(exports, module) {
     "use strict";
     init_define_import_meta_env();
     var __defProp2 = Object.defineProperty;
@@ -14131,9 +14131,9 @@ var require_immer_cjs_development = __commonJS({
   }
 });
 
-// ../node_modules/immer/dist/cjs/index.js
+// ../wt-revamp/node_modules/immer/dist/cjs/index.js
 var require_cjs = __commonJS({
-  "../node_modules/immer/dist/cjs/index.js"(exports, module) {
+  "../wt-revamp/node_modules/immer/dist/cjs/index.js"(exports, module) {
     "use strict";
     init_define_import_meta_env();
     if (process.env.NODE_ENV === "production") {
@@ -14144,9 +14144,9 @@ var require_cjs = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/legendSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/legendSlice.js
 var require_legendSlice = __commonJS({
-  "../node_modules/recharts/lib/state/legendSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/legendSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -14228,9 +14228,9 @@ var require_legendSlice = __commonJS({
   }
 });
 
-// ../node_modules/use-sync-external-store/cjs/use-sync-external-store-with-selector.production.js
+// ../wt-revamp/node_modules/use-sync-external-store/cjs/use-sync-external-store-with-selector.production.js
 var require_use_sync_external_store_with_selector_production = __commonJS({
-  "../node_modules/use-sync-external-store/cjs/use-sync-external-store-with-selector.production.js"(exports) {
+  "../wt-revamp/node_modules/use-sync-external-store/cjs/use-sync-external-store-with-selector.production.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     var React = __require("react");
@@ -14239,12 +14239,12 @@ var require_use_sync_external_store_with_selector_production = __commonJS({
     }
     var objectIs = "function" === typeof Object.is ? Object.is : is2;
     var useSyncExternalStore3 = React.useSyncExternalStore;
-    var useRef19 = React.useRef;
-    var useEffect24 = React.useEffect;
+    var useRef20 = React.useRef;
+    var useEffect25 = React.useEffect;
     var useMemo15 = React.useMemo;
     var useDebugValue = React.useDebugValue;
     exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot2, getServerSnapshot, selector, isEqual) {
-      var instRef = useRef19(null);
+      var instRef = useRef20(null);
       if (null === instRef.current) {
         var inst = { hasValue: false, value: null };
         instRef.current = inst;
@@ -14284,7 +14284,7 @@ var require_use_sync_external_store_with_selector_production = __commonJS({
         [getSnapshot2, getServerSnapshot, selector, isEqual]
       );
       var value = useSyncExternalStore3(subscribe3, instRef[0], instRef[1]);
-      useEffect24(
+      useEffect25(
         function() {
           inst.hasValue = true;
           inst.value = value;
@@ -14297,9 +14297,9 @@ var require_use_sync_external_store_with_selector_production = __commonJS({
   }
 });
 
-// ../node_modules/use-sync-external-store/cjs/use-sync-external-store-with-selector.development.js
+// ../wt-revamp/node_modules/use-sync-external-store/cjs/use-sync-external-store-with-selector.development.js
 var require_use_sync_external_store_with_selector_development = __commonJS({
-  "../node_modules/use-sync-external-store/cjs/use-sync-external-store-with-selector.development.js"(exports) {
+  "../wt-revamp/node_modules/use-sync-external-store/cjs/use-sync-external-store-with-selector.development.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     "production" !== process.env.NODE_ENV && (function() {
@@ -14307,9 +14307,9 @@ var require_use_sync_external_store_with_selector_development = __commonJS({
         return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React = __require("react"), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore3 = React.useSyncExternalStore, useRef19 = React.useRef, useEffect24 = React.useEffect, useMemo15 = React.useMemo, useDebugValue = React.useDebugValue;
+      var React = __require("react"), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore3 = React.useSyncExternalStore, useRef20 = React.useRef, useEffect25 = React.useEffect, useMemo15 = React.useMemo, useDebugValue = React.useDebugValue;
       exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot2, getServerSnapshot, selector, isEqual) {
-        var instRef = useRef19(null);
+        var instRef = useRef20(null);
         if (null === instRef.current) {
           var inst = { hasValue: false, value: null };
           instRef.current = inst;
@@ -14350,7 +14350,7 @@ var require_use_sync_external_store_with_selector_development = __commonJS({
           [getSnapshot2, getServerSnapshot, selector, isEqual]
         );
         var value = useSyncExternalStore3(subscribe3, instRef[0], instRef[1]);
-        useEffect24(
+        useEffect25(
           function() {
             inst.hasValue = true;
             inst.value = value;
@@ -14365,9 +14365,9 @@ var require_use_sync_external_store_with_selector_development = __commonJS({
   }
 });
 
-// ../node_modules/use-sync-external-store/with-selector.js
+// ../wt-revamp/node_modules/use-sync-external-store/with-selector.js
 var require_with_selector2 = __commonJS({
-  "../node_modules/use-sync-external-store/with-selector.js"(exports, module) {
+  "../wt-revamp/node_modules/use-sync-external-store/with-selector.js"(exports, module) {
     "use strict";
     init_define_import_meta_env();
     if (process.env.NODE_ENV === "production") {
@@ -14378,9 +14378,9 @@ var require_with_selector2 = __commonJS({
   }
 });
 
-// ../node_modules/react-redux/dist/cjs/react-redux.production.min.cjs
+// ../wt-revamp/node_modules/react-redux/dist/cjs/react-redux.production.min.cjs
 var require_react_redux_production_min = __commonJS({
-  "../node_modules/react-redux/dist/cjs/react-redux.production.min.cjs"(exports, module) {
+  "../wt-revamp/node_modules/react-redux/dist/cjs/react-redux.production.min.cjs"(exports, module) {
     "use strict";
     init_define_import_meta_env();
     var Ve = Object.create;
@@ -14779,9 +14779,9 @@ ${te.current.stack}
   }
 });
 
-// ../node_modules/react-redux/dist/cjs/react-redux.development.cjs
+// ../wt-revamp/node_modules/react-redux/dist/cjs/react-redux.development.cjs
 var require_react_redux_development = __commonJS({
-  "../node_modules/react-redux/dist/cjs/react-redux.development.cjs"(exports, module) {
+  "../wt-revamp/node_modules/react-redux/dist/cjs/react-redux.development.cjs"(exports, module) {
     "use strict";
     init_define_import_meta_env();
     var __create2 = Object.create;
@@ -15835,9 +15835,9 @@ ${latestSubscriptionCallbackError.current.stack}
   }
 });
 
-// ../node_modules/react-redux/dist/cjs/index.js
+// ../wt-revamp/node_modules/react-redux/dist/cjs/index.js
 var require_cjs2 = __commonJS({
-  "../node_modules/react-redux/dist/cjs/index.js"(exports, module) {
+  "../wt-revamp/node_modules/react-redux/dist/cjs/index.js"(exports, module) {
     "use strict";
     init_define_import_meta_env();
     if (process.env.NODE_ENV === "production") {
@@ -15848,9 +15848,9 @@ var require_cjs2 = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/propsAreEqual.js
+// ../wt-revamp/node_modules/recharts/lib/util/propsAreEqual.js
 var require_propsAreEqual = __commonJS({
-  "../node_modules/recharts/lib/util/propsAreEqual.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/propsAreEqual.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -15910,9 +15910,9 @@ var require_propsAreEqual = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/component/Legend.js
+// ../wt-revamp/node_modules/recharts/lib/component/Legend.js
 var require_Legend = __commonJS({
-  "../node_modules/recharts/lib/component/Legend.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/component/Legend.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -16160,9 +16160,9 @@ var require_Legend = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/component/DefaultTooltipContent.js
+// ../wt-revamp/node_modules/recharts/lib/component/DefaultTooltipContent.js
 var require_DefaultTooltipContent = __commonJS({
-  "../node_modules/recharts/lib/component/DefaultTooltipContent.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/component/DefaultTooltipContent.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -16358,9 +16358,9 @@ var require_DefaultTooltipContent = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/tooltip/translate.js
+// ../wt-revamp/node_modules/recharts/lib/util/tooltip/translate.js
 var require_translate = __commonJS({
-  "../node_modules/recharts/lib/util/tooltip/translate.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/tooltip/translate.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -16497,9 +16497,9 @@ var require_translate = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/Global.js
+// ../wt-revamp/node_modules/recharts/lib/util/Global.js
 var require_Global = __commonJS({
-  "../node_modules/recharts/lib/util/Global.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/Global.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -16514,9 +16514,9 @@ var require_Global = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/usePrefersReducedMotion.js
+// ../wt-revamp/node_modules/recharts/lib/util/usePrefersReducedMotion.js
 var require_usePrefersReducedMotion = __commonJS({
-  "../node_modules/recharts/lib/util/usePrefersReducedMotion.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/usePrefersReducedMotion.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -16553,9 +16553,9 @@ var require_usePrefersReducedMotion = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/component/TooltipBoundingBox.js
+// ../wt-revamp/node_modules/recharts/lib/component/TooltipBoundingBox.js
 var require_TooltipBoundingBox = __commonJS({
-  "../node_modules/recharts/lib/component/TooltipBoundingBox.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/component/TooltipBoundingBox.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -16706,9 +16706,9 @@ var require_TooltipBoundingBox = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/context/accessibilityContext.js
+// ../wt-revamp/node_modules/recharts/lib/context/accessibilityContext.js
 var require_accessibilityContext = __commonJS({
-  "../node_modules/recharts/lib/context/accessibilityContext.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/context/accessibilityContext.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -16724,9 +16724,9 @@ var require_accessibilityContext = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/shape/Curve.js
+// ../wt-revamp/node_modules/recharts/lib/shape/Curve.js
 var require_Curve = __commonJS({
-  "../node_modules/recharts/lib/shape/Curve.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/shape/Curve.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -16903,9 +16903,9 @@ var require_Curve = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/shape/Cross.js
+// ../wt-revamp/node_modules/recharts/lib/shape/Cross.js
 var require_Cross = __commonJS({
-  "../node_modules/recharts/lib/shape/Cross.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/shape/Cross.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -17029,9 +17029,9 @@ var require_Cross = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/cursor/getCursorRectangle.js
+// ../wt-revamp/node_modules/recharts/lib/util/cursor/getCursorRectangle.js
 var require_getCursorRectangle = __commonJS({
-  "../node_modules/recharts/lib/util/cursor/getCursorRectangle.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/cursor/getCursorRectangle.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -17052,9 +17052,9 @@ var require_getCursorRectangle = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/animation/util.js
+// ../wt-revamp/node_modules/recharts/lib/animation/util.js
 var require_util = __commonJS({
-  "../node_modules/recharts/lib/animation/util.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/animation/util.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -17112,9 +17112,9 @@ var require_util = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/animation/configUpdate.js
+// ../wt-revamp/node_modules/recharts/lib/animation/configUpdate.js
 var require_configUpdate = __commonJS({
-  "../node_modules/recharts/lib/animation/configUpdate.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/animation/configUpdate.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -17276,9 +17276,9 @@ var require_configUpdate = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/animation/easing.js
+// ../wt-revamp/node_modules/recharts/lib/animation/easing.js
 var require_easing = __commonJS({
-  "../node_modules/recharts/lib/animation/easing.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/animation/easing.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -17418,9 +17418,9 @@ var require_easing = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/animation/AnimationManager.js
+// ../wt-revamp/node_modules/recharts/lib/animation/AnimationManager.js
 var require_AnimationManager = __commonJS({
-  "../node_modules/recharts/lib/animation/AnimationManager.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/animation/AnimationManager.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -17486,9 +17486,9 @@ var require_AnimationManager = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/animation/timeoutController.js
+// ../wt-revamp/node_modules/recharts/lib/animation/timeoutController.js
 var require_timeoutController = __commonJS({
-  "../node_modules/recharts/lib/animation/timeoutController.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/animation/timeoutController.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -17519,9 +17519,9 @@ var require_timeoutController = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/animation/createDefaultAnimationManager.js
+// ../wt-revamp/node_modules/recharts/lib/animation/createDefaultAnimationManager.js
 var require_createDefaultAnimationManager = __commonJS({
-  "../node_modules/recharts/lib/animation/createDefaultAnimationManager.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/animation/createDefaultAnimationManager.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -17536,9 +17536,9 @@ var require_createDefaultAnimationManager = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/animation/useAnimationManager.js
+// ../wt-revamp/node_modules/recharts/lib/animation/useAnimationManager.js
 var require_useAnimationManager = __commonJS({
-  "../node_modules/recharts/lib/animation/useAnimationManager.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/animation/useAnimationManager.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -17556,9 +17556,9 @@ var require_useAnimationManager = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/animation/JavascriptAnimate.js
+// ../wt-revamp/node_modules/recharts/lib/animation/JavascriptAnimate.js
 var require_JavascriptAnimate = __commonJS({
-  "../node_modules/recharts/lib/animation/JavascriptAnimate.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/animation/JavascriptAnimate.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -17637,9 +17637,9 @@ var require_JavascriptAnimate = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/useAnimationId.js
+// ../wt-revamp/node_modules/recharts/lib/util/useAnimationId.js
 var require_useAnimationId = __commonJS({
-  "../node_modules/recharts/lib/util/useAnimationId.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/useAnimationId.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -17661,9 +17661,9 @@ var require_useAnimationId = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/shape/Rectangle.js
+// ../wt-revamp/node_modules/recharts/lib/shape/Rectangle.js
 var require_Rectangle = __commonJS({
-  "../node_modules/recharts/lib/shape/Rectangle.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/shape/Rectangle.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -17943,9 +17943,9 @@ var require_Rectangle = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/PolarUtils.js
+// ../wt-revamp/node_modules/recharts/lib/util/PolarUtils.js
 var require_PolarUtils = __commonJS({
-  "../node_modules/recharts/lib/util/PolarUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/PolarUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -18136,9 +18136,9 @@ var require_PolarUtils = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/cursor/getRadialCursorPoints.js
+// ../wt-revamp/node_modules/recharts/lib/util/cursor/getRadialCursorPoints.js
 var require_getRadialCursorPoints = __commonJS({
-  "../node_modules/recharts/lib/util/cursor/getRadialCursorPoints.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/cursor/getRadialCursorPoints.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -18168,9 +18168,9 @@ var require_getRadialCursorPoints = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/shape/Sector.js
+// ../wt-revamp/node_modules/recharts/lib/shape/Sector.js
 var require_Sector = __commonJS({
-  "../node_modules/recharts/lib/shape/Sector.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/shape/Sector.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -18426,9 +18426,9 @@ var require_Sector = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/cursor/getCursorPoints.js
+// ../wt-revamp/node_modules/recharts/lib/util/cursor/getCursorPoints.js
 var require_getCursorPoints = __commonJS({
-  "../node_modules/recharts/lib/util/cursor/getCursorPoints.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/cursor/getCursorPoints.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -18483,9 +18483,9 @@ var require_getCursorPoints = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/util/toNumber.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/util/toNumber.js
 var require_toNumber = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/util/toNumber.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/util/toNumber.js"(exports) {
     init_define_import_meta_env();
     var require_isSymbol2 = require_isSymbol();
     function toNumber(value) {
@@ -18496,9 +18496,9 @@ var require_toNumber = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/util/toFinite.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/util/toFinite.js
 var require_toFinite = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/util/toFinite.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/util/toFinite.js"(exports) {
     init_define_import_meta_env();
     var require_toNumber2 = require_toNumber();
     function toFinite(value) {
@@ -18511,9 +18511,9 @@ var require_toFinite = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/math/range.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/math/range.js
 var require_range = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/math/range.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/math/range.js"(exports) {
     init_define_import_meta_env();
     var require_toFinite2 = require_toFinite();
     var require_isIterateeCall2 = require_isIterateeCall();
@@ -18537,17 +18537,17 @@ var require_range = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/compat/range.js
+// ../wt-revamp/node_modules/es-toolkit/compat/range.js
 var require_range2 = __commonJS({
-  "../node_modules/es-toolkit/compat/range.js"(exports, module) {
+  "../wt-revamp/node_modules/es-toolkit/compat/range.js"(exports, module) {
     init_define_import_meta_env();
     module.exports = require_range().range;
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/dataSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/dataSelectors.js
 var require_dataSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/dataSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/dataSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -18607,9 +18607,9 @@ var require_dataSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/isDomainSpecifiedByUser.js
+// ../wt-revamp/node_modules/recharts/lib/util/isDomainSpecifiedByUser.js
 var require_isDomainSpecifiedByUser = __commonJS({
-  "../node_modules/recharts/lib/util/isDomainSpecifiedByUser.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/isDomainSpecifiedByUser.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -18741,9 +18741,9 @@ var require_isDomainSpecifiedByUser = __commonJS({
   }
 });
 
-// ../node_modules/decimal.js-light/decimal.js
+// ../wt-revamp/node_modules/decimal.js-light/decimal.js
 var require_decimal = __commonJS({
-  "../node_modules/decimal.js-light/decimal.js"(exports, module) {
+  "../wt-revamp/node_modules/decimal.js-light/decimal.js"(exports, module) {
     init_define_import_meta_env();
     (function(globalScope) {
       "use strict";
@@ -19728,9 +19728,9 @@ var require_decimal = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/scale/util/arithmetic.js
+// ../wt-revamp/node_modules/recharts/lib/util/scale/util/arithmetic.js
 var require_arithmetic = __commonJS({
-  "../node_modules/recharts/lib/util/scale/util/arithmetic.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/scale/util/arithmetic.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -19752,12 +19752,12 @@ var require_arithmetic = __commonJS({
       return result;
     }
     function rangeStep(start, end, step) {
-      var num2 = new _decimal.default(start);
+      var num3 = new _decimal.default(start);
       var i = 0;
       var result = [];
-      while (num2.lt(end) && i < 1e5) {
-        result.push(num2.toNumber());
-        num2 = num2.add(step);
+      while (num3.lt(end) && i < 1e5) {
+        result.push(num3.toNumber());
+        num3 = num3.add(step);
         i++;
       }
       return result;
@@ -19765,9 +19765,9 @@ var require_arithmetic = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/scale/getNiceTickValues.js
+// ../wt-revamp/node_modules/recharts/lib/util/scale/getNiceTickValues.js
 var require_getNiceTickValues = __commonJS({
-  "../node_modules/recharts/lib/util/scale/getNiceTickValues.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/scale/getNiceTickValues.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -19931,9 +19931,9 @@ var require_getNiceTickValues = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/scale/index.js
+// ../wt-revamp/node_modules/recharts/lib/util/scale/index.js
 var require_scale = __commonJS({
-  "../node_modules/recharts/lib/util/scale/index.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/scale/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -19955,9 +19955,9 @@ var require_scale = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/rootPropsSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/rootPropsSelectors.js
 var require_rootPropsSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/rootPropsSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/rootPropsSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -19989,9 +19989,9 @@ var require_rootPropsSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/zIndex/DefaultZIndexes.js
+// ../wt-revamp/node_modules/recharts/lib/zIndex/DefaultZIndexes.js
 var require_DefaultZIndexes = __commonJS({
-  "../node_modules/recharts/lib/zIndex/DefaultZIndexes.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/zIndex/DefaultZIndexes.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20068,9 +20068,9 @@ var require_DefaultZIndexes = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/polar/defaultPolarAngleAxisProps.js
+// ../wt-revamp/node_modules/recharts/lib/polar/defaultPolarAngleAxisProps.js
 var require_defaultPolarAngleAxisProps = __commonJS({
-  "../node_modules/recharts/lib/polar/defaultPolarAngleAxisProps.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/polar/defaultPolarAngleAxisProps.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20105,9 +20105,9 @@ var require_defaultPolarAngleAxisProps = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/polar/defaultPolarRadiusAxisProps.js
+// ../wt-revamp/node_modules/recharts/lib/polar/defaultPolarRadiusAxisProps.js
 var require_defaultPolarRadiusAxisProps = __commonJS({
-  "../node_modules/recharts/lib/polar/defaultPolarRadiusAxisProps.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/polar/defaultPolarRadiusAxisProps.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20139,9 +20139,9 @@ var require_defaultPolarRadiusAxisProps = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineAxisRangeWithReverse.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineAxisRangeWithReverse.js
 var require_combineAxisRangeWithReverse = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineAxisRangeWithReverse.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineAxisRangeWithReverse.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20161,9 +20161,9 @@ var require_combineAxisRangeWithReverse = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/getAxisTypeBasedOnLayout.js
+// ../wt-revamp/node_modules/recharts/lib/util/getAxisTypeBasedOnLayout.js
 var require_getAxisTypeBasedOnLayout = __commonJS({
-  "../node_modules/recharts/lib/util/getAxisTypeBasedOnLayout.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/getAxisTypeBasedOnLayout.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20183,9 +20183,9 @@ var require_getAxisTypeBasedOnLayout = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/polarAxisSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/polarAxisSelectors.js
 var require_polarAxisSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/polarAxisSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/polarAxisSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20364,9 +20364,9 @@ var require_polarAxisSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/pickAxisType.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/pickAxisType.js
 var require_pickAxisType = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/pickAxisType.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/pickAxisType.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20378,9 +20378,9 @@ var require_pickAxisType = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/pickAxisId.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/pickAxisId.js
 var require_pickAxisId = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/pickAxisId.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/pickAxisId.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20392,9 +20392,9 @@ var require_pickAxisId = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/stacks/getStackSeriesIdentifier.js
+// ../wt-revamp/node_modules/recharts/lib/util/stacks/getStackSeriesIdentifier.js
 var require_getStackSeriesIdentifier = __commonJS({
-  "../node_modules/recharts/lib/util/stacks/getStackSeriesIdentifier.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/stacks/getStackSeriesIdentifier.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20407,9 +20407,9 @@ var require_getStackSeriesIdentifier = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineDisplayedStackedData.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineDisplayedStackedData.js
 var require_combineDisplayedStackedData = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineDisplayedStackedData.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineDisplayedStackedData.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20454,9 +20454,9 @@ var require_combineDisplayedStackedData = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/types/StackedGraphicalItem.js
+// ../wt-revamp/node_modules/recharts/lib/state/types/StackedGraphicalItem.js
 var require_StackedGraphicalItem = __commonJS({
-  "../node_modules/recharts/lib/state/types/StackedGraphicalItem.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/types/StackedGraphicalItem.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20469,9 +20469,9 @@ var require_StackedGraphicalItem = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/numberDomainEqualityCheck.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/numberDomainEqualityCheck.js
 var require_numberDomainEqualityCheck = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/numberDomainEqualityCheck.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/numberDomainEqualityCheck.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20491,9 +20491,9 @@ var require_numberDomainEqualityCheck = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/arrayEqualityCheck.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/arrayEqualityCheck.js
 var require_arrayEqualityCheck = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/arrayEqualityCheck.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/arrayEqualityCheck.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20521,9 +20521,9 @@ var require_arrayEqualityCheck = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/selectTooltipAxisType.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/selectTooltipAxisType.js
 var require_selectTooltipAxisType = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/selectTooltipAxisType.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/selectTooltipAxisType.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20548,9 +20548,9 @@ var require_selectTooltipAxisType = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/selectTooltipAxisId.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/selectTooltipAxisId.js
 var require_selectTooltipAxisId = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/selectTooltipAxisId.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/selectTooltipAxisId.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20562,9 +20562,9 @@ var require_selectTooltipAxisId = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/scale/RechartsScale.js
+// ../wt-revamp/node_modules/recharts/lib/util/scale/RechartsScale.js
 var require_RechartsScale = __commonJS({
-  "../node_modules/recharts/lib/util/scale/RechartsScale.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/scale/RechartsScale.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20624,9 +20624,9 @@ var require_RechartsScale = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineCheckedDomain.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineCheckedDomain.js
 var require_combineCheckedDomain = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineCheckedDomain.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineCheckedDomain.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20670,9 +20670,9 @@ var require_combineCheckedDomain = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/ascending.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/ascending.js
 var require_ascending2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/ascending.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/ascending.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20685,9 +20685,9 @@ var require_ascending2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/descending.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/descending.js
 var require_descending3 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/descending.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/descending.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20700,9 +20700,9 @@ var require_descending3 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/bisector.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/bisector.js
 var require_bisector = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/bisector.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/bisector.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20763,9 +20763,9 @@ var require_bisector = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/number.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/number.js
 var require_number = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/number.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/number.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20795,9 +20795,9 @@ var require_number = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/bisect.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/bisect.js
 var require_bisect = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/bisect.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/bisect.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20818,9 +20818,9 @@ var require_bisect = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/count.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/count.js
 var require_count = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/count.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/count.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20848,9 +20848,9 @@ var require_count = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/cross.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/cross.js
 var require_cross2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/cross.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/cross.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20889,9 +20889,9 @@ var require_cross2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/cumsum.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/cumsum.js
 var require_cumsum = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/cumsum.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/cumsum.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20905,9 +20905,9 @@ var require_cumsum = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/variance.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/variance.js
 var require_variance = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/variance.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/variance.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20942,9 +20942,9 @@ var require_variance = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/deviation.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/deviation.js
 var require_deviation = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/deviation.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/deviation.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -20962,9 +20962,9 @@ var require_deviation = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/extent.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/extent.js
 var require_extent = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/extent.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/extent.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21003,9 +21003,9 @@ var require_extent = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/fsum.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/fsum.js
 var require_fsum = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/fsum.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/fsum.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21079,9 +21079,9 @@ var require_fsum = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/internmap/src/index.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/internmap/src/index.js
 var require_src3 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/internmap/src/index.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/internmap/src/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21172,9 +21172,9 @@ var require_src3 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/identity.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/identity.js
 var require_identity3 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/identity.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/identity.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21187,9 +21187,9 @@ var require_identity3 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/group.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/group.js
 var require_group = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/group.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/group.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21263,9 +21263,9 @@ var require_group = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/permute.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/permute.js
 var require_permute = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/permute.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/permute.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21278,9 +21278,9 @@ var require_permute = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/sort.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/sort.js
 var require_sort = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/sort.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/sort.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21331,9 +21331,9 @@ var require_sort = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/groupSort.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/groupSort.js
 var require_groupSort = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/groupSort.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/groupSort.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21371,9 +21371,9 @@ var require_groupSort = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/array.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/array.js
 var require_array2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/array.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/array.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21386,9 +21386,9 @@ var require_array2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/constant.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/constant.js
 var require_constant2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/constant.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/constant.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21401,9 +21401,9 @@ var require_constant2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/ticks.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/ticks.js
 var require_ticks = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/ticks.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/ticks.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21452,9 +21452,9 @@ var require_ticks = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/nice.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/nice.js
 var require_nice = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/nice.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/nice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21481,9 +21481,9 @@ var require_nice = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/threshold/sturges.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/threshold/sturges.js
 var require_sturges = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/threshold/sturges.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/threshold/sturges.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21500,9 +21500,9 @@ var require_sturges = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/bin.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/bin.js
 var require_bin = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/bin.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/bin.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21615,9 +21615,9 @@ var require_bin = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/max.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/max.js
 var require_max = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/max.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/max.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21645,9 +21645,9 @@ var require_max = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/min.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/min.js
 var require_min = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/min.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/min.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21675,9 +21675,9 @@ var require_min = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/quickselect.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/quickselect.js
 var require_quickselect = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/quickselect.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/quickselect.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21723,9 +21723,9 @@ var require_quickselect = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/quantile.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/quantile.js
 var require_quantile = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/quantile.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/quantile.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21777,9 +21777,9 @@ var require_quantile = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/threshold/freedmanDiaconis.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/threshold/freedmanDiaconis.js
 var require_freedmanDiaconis = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/threshold/freedmanDiaconis.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/threshold/freedmanDiaconis.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21797,9 +21797,9 @@ var require_freedmanDiaconis = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/threshold/scott.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/threshold/scott.js
 var require_scott = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/threshold/scott.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/threshold/scott.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21817,9 +21817,9 @@ var require_scott = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/maxIndex.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/maxIndex.js
 var require_maxIndex = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/maxIndex.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/maxIndex.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21849,9 +21849,9 @@ var require_maxIndex = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/mean.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/mean.js
 var require_mean = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/mean.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/mean.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21880,9 +21880,9 @@ var require_mean = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/median.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/median.js
 var require_median = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/median.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/median.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21899,9 +21899,9 @@ var require_median = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/merge.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/merge.js
 var require_merge = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/merge.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/merge.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21919,9 +21919,9 @@ var require_merge = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/minIndex.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/minIndex.js
 var require_minIndex = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/minIndex.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/minIndex.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21951,9 +21951,9 @@ var require_minIndex = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/mode.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/mode.js
 var require_mode = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/mode.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/mode.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -21990,9 +21990,9 @@ var require_mode = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/pairs.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/pairs.js
 var require_pairs = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/pairs.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/pairs.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22017,9 +22017,9 @@ var require_pairs = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/range.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/range.js
 var require_range3 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/range.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/range.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22037,9 +22037,9 @@ var require_range3 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/rank.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/rank.js
 var require_rank = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/rank.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/rank.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22072,9 +22072,9 @@ var require_rank = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/least.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/least.js
 var require_least = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/least.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/least.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22111,9 +22111,9 @@ var require_least = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/leastIndex.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/leastIndex.js
 var require_leastIndex = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/leastIndex.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/leastIndex.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22142,9 +22142,9 @@ var require_leastIndex = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/greatest.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/greatest.js
 var require_greatest = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/greatest.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/greatest.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22181,9 +22181,9 @@ var require_greatest = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/greatestIndex.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/greatestIndex.js
 var require_greatestIndex = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/greatestIndex.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/greatestIndex.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22212,9 +22212,9 @@ var require_greatestIndex = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/scan.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/scan.js
 var require_scan = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/scan.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/scan.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22232,9 +22232,9 @@ var require_scan = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/shuffle.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/shuffle.js
 var require_shuffle = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/shuffle.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/shuffle.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22257,9 +22257,9 @@ var require_shuffle = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/sum.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/sum.js
 var require_sum = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/sum.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/sum.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22287,9 +22287,9 @@ var require_sum = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/transpose.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/transpose.js
 var require_transpose = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/transpose.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/transpose.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22315,9 +22315,9 @@ var require_transpose = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/zip.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/zip.js
 var require_zip = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/zip.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/zip.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22334,9 +22334,9 @@ var require_zip = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/every.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/every.js
 var require_every = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/every.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/every.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22356,9 +22356,9 @@ var require_every = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/some.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/some.js
 var require_some = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/some.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/some.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22378,9 +22378,9 @@ var require_some = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/filter.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/filter.js
 var require_filter = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/filter.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/filter.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22401,9 +22401,9 @@ var require_filter = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/map.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/map.js
 var require_map = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/map.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/map.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22418,9 +22418,9 @@ var require_map = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/reduce.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/reduce.js
 var require_reduce = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/reduce.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/reduce.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22450,9 +22450,9 @@ var require_reduce = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/reverse.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/reverse.js
 var require_reverse2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/reverse.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/reverse.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22466,9 +22466,9 @@ var require_reverse2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/difference.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/difference.js
 var require_difference = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/difference.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/difference.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22488,9 +22488,9 @@ var require_difference = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/disjoint.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/disjoint.js
 var require_disjoint = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/disjoint.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/disjoint.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22517,9 +22517,9 @@ var require_disjoint = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/intersection.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/intersection.js
 var require_intersection = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/intersection.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/intersection.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22546,9 +22546,9 @@ var require_intersection = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/superset.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/superset.js
 var require_superset = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/superset.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/superset.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22579,9 +22579,9 @@ var require_superset = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/subset.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/subset.js
 var require_subset = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/subset.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/subset.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22598,9 +22598,9 @@ var require_subset = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/union.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/union.js
 var require_union = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/union.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/union.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -22620,9 +22620,9 @@ var require_union = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-array/src/index.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/index.js
 var require_src4 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-array/src/index.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-array/src/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -23153,9 +23153,9 @@ var require_src4 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/init.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/init.js
 var require_init = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/init.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/init.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -23197,9 +23197,9 @@ var require_init = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/ordinal.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/ordinal.js
 var require_ordinal = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/ordinal.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/ordinal.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -23244,9 +23244,9 @@ var require_ordinal = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/band.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/band.js
 var require_band = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/band.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/band.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -23326,9 +23326,9 @@ var require_band = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-color/src/define.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-color/src/define.js
 var require_define = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-color/src/define.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-color/src/define.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -23348,9 +23348,9 @@ var require_define = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-color/src/color.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-color/src/color.js
 var require_color = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-color/src/color.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-color/src/color.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -23717,9 +23717,9 @@ var require_color = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-color/src/math.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-color/src/math.js
 var require_math2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-color/src/math.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-color/src/math.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -23731,9 +23731,9 @@ var require_math2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-color/src/lab.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-color/src/lab.js
 var require_lab = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-color/src/lab.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-color/src/lab.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -23864,9 +23864,9 @@ var require_lab = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-color/src/cubehelix.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-color/src/cubehelix.js
 var require_cubehelix = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-color/src/cubehelix.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-color/src/cubehelix.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -23936,9 +23936,9 @@ var require_cubehelix = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-color/src/index.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-color/src/index.js
 var require_src5 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-color/src/index.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-color/src/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24020,9 +24020,9 @@ var require_src5 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/basis.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/basis.js
 var require_basis2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/basis.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/basis.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24044,9 +24044,9 @@ var require_basis2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/basisClosed.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/basisClosed.js
 var require_basisClosed2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/basisClosed.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/basisClosed.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24064,9 +24064,9 @@ var require_basisClosed2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/constant.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/constant.js
 var require_constant3 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/constant.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/constant.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24078,9 +24078,9 @@ var require_constant3 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/color.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/color.js
 var require_color2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/color.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/color.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24119,9 +24119,9 @@ var require_color2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/rgb.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/rgb.js
 var require_rgb = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/rgb.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/rgb.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24195,9 +24195,9 @@ var require_rgb = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/numberArray.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/numberArray.js
 var require_numberArray = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/numberArray.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/numberArray.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24219,9 +24219,9 @@ var require_numberArray = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/array.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/array.js
 var require_array3 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/array.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/array.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24268,9 +24268,9 @@ var require_array3 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/date.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/date.js
 var require_date = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/date.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/date.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24286,9 +24286,9 @@ var require_date = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/number.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/number.js
 var require_number2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/number.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/number.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24303,9 +24303,9 @@ var require_number2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/object.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/object.js
 var require_object = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/object.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/object.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24335,9 +24335,9 @@ var require_object = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/string.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/string.js
 var require_string = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/string.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/string.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24394,9 +24394,9 @@ var require_string = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/value.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/value.js
 var require_value = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/value.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/value.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24441,9 +24441,9 @@ var require_value = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/discrete.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/discrete.js
 var require_discrete = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/discrete.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/discrete.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24459,9 +24459,9 @@ var require_discrete = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/hue.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/hue.js
 var require_hue = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/hue.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/hue.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24479,9 +24479,9 @@ var require_hue = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/round.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/round.js
 var require_round2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/round.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/round.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24496,9 +24496,9 @@ var require_round2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/transform/decompose.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/transform/decompose.js
 var require_decompose = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/transform/decompose.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/transform/decompose.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24533,9 +24533,9 @@ var require_decompose = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/transform/parse.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/transform/parse.js
 var require_parse = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/transform/parse.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/transform/parse.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24579,9 +24579,9 @@ var require_parse = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/transform/index.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/transform/index.js
 var require_transform = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/transform/index.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/transform/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24667,9 +24667,9 @@ var require_transform = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/zoom.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/zoom.js
 var require_zoom = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/zoom.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/zoom.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24714,9 +24714,9 @@ var require_zoom = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/hsl.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/hsl.js
 var require_hsl = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/hsl.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/hsl.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24761,9 +24761,9 @@ var require_hsl = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/lab.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/lab.js
 var require_lab2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/lab.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/lab.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24788,9 +24788,9 @@ var require_lab2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/hcl.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/hcl.js
 var require_hcl = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/hcl.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/hcl.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24835,9 +24835,9 @@ var require_hcl = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/cubehelix.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/cubehelix.js
 var require_cubehelix2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/cubehelix.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/cubehelix.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24887,9 +24887,9 @@ var require_cubehelix2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/piecewise.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/piecewise.js
 var require_piecewise = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/piecewise.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/piecewise.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24912,9 +24912,9 @@ var require_piecewise = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/quantize.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/quantize.js
 var require_quantize = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/quantize.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/quantize.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -24929,9 +24929,9 @@ var require_quantize = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/index.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/index.js
 var require_src6 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-interpolate/src/index.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-interpolate/src/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25145,9 +25145,9 @@ var require_src6 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/constant.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/constant.js
 var require_constant4 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/constant.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/constant.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25162,9 +25162,9 @@ var require_constant4 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/number.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/number.js
 var require_number3 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/number.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/number.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25177,9 +25177,9 @@ var require_number3 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/continuous.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/continuous.js
 var require_continuous = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/continuous.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/continuous.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25282,9 +25282,9 @@ var require_continuous = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/formatDecimal.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatDecimal.js
 var require_formatDecimal = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/formatDecimal.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatDecimal.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25303,9 +25303,9 @@ var require_formatDecimal = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/exponent.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/exponent.js
 var require_exponent = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/exponent.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/exponent.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25319,9 +25319,9 @@ var require_exponent = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/formatGroup.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatGroup.js
 var require_formatGroup = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/formatGroup.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatGroup.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25343,9 +25343,9 @@ var require_formatGroup = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/formatNumerals.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatNumerals.js
 var require_formatNumerals = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/formatNumerals.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatNumerals.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25362,9 +25362,9 @@ var require_formatNumerals = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/formatSpecifier.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatSpecifier.js
 var require_formatSpecifier = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/formatSpecifier.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatSpecifier.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25408,9 +25408,9 @@ var require_formatSpecifier = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/formatTrim.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatTrim.js
 var require_formatTrim = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/formatTrim.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatTrim.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25438,9 +25438,9 @@ var require_formatTrim = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/formatPrefixAuto.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatPrefixAuto.js
 var require_formatPrefixAuto = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/formatPrefixAuto.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatPrefixAuto.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25459,9 +25459,9 @@ var require_formatPrefixAuto = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/formatRounded.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatRounded.js
 var require_formatRounded = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/formatRounded.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatRounded.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25478,9 +25478,9 @@ var require_formatRounded = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/formatTypes.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatTypes.js
 var require_formatTypes = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/formatTypes.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/formatTypes.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25511,9 +25511,9 @@ var require_formatTypes = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/identity.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/identity.js
 var require_identity4 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/identity.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/identity.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25526,9 +25526,9 @@ var require_identity4 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/locale.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/locale.js
 var require_locale = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/locale.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/locale.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25621,9 +25621,9 @@ var require_locale = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/defaultLocale.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/defaultLocale.js
 var require_defaultLocale = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/defaultLocale.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/defaultLocale.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25652,9 +25652,9 @@ var require_defaultLocale = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/precisionFixed.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/precisionFixed.js
 var require_precisionFixed = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/precisionFixed.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/precisionFixed.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25671,9 +25671,9 @@ var require_precisionFixed = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/precisionPrefix.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/precisionPrefix.js
 var require_precisionPrefix = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/precisionPrefix.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/precisionPrefix.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25690,9 +25690,9 @@ var require_precisionPrefix = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/precisionRound.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/precisionRound.js
 var require_precisionRound = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/precisionRound.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/precisionRound.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25710,9 +25710,9 @@ var require_precisionRound = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-format/src/index.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/index.js
 var require_src7 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-format/src/index.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-format/src/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25803,9 +25803,9 @@ var require_src7 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/tickFormat.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/tickFormat.js
 var require_tickFormat = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/tickFormat.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/tickFormat.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25842,9 +25842,9 @@ var require_tickFormat = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/linear.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/linear.js
 var require_linear2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/linear.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/linear.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25934,9 +25934,9 @@ var require_linear2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/identity.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/identity.js
 var require_identity5 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/identity.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/identity.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25969,9 +25969,9 @@ var require_identity5 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/nice.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/nice.js
 var require_nice2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/nice.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/nice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -25992,9 +25992,9 @@ var require_nice2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/log.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/log.js
 var require_log = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/log.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/log.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26124,9 +26124,9 @@ var require_log = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/symlog.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/symlog.js
 var require_symlog = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/symlog.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/symlog.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26164,9 +26164,9 @@ var require_symlog = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/pow.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/pow.js
 var require_pow = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/pow.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/pow.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26213,9 +26213,9 @@ var require_pow = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/radial.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/radial.js
 var require_radial2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/radial.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/radial.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26271,9 +26271,9 @@ var require_radial2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/quantile.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/quantile.js
 var require_quantile2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/quantile.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/quantile.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26321,9 +26321,9 @@ var require_quantile2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/quantize.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/quantize.js
 var require_quantize2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/quantize.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/quantize.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26368,9 +26368,9 @@ var require_quantize2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/threshold.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/threshold.js
 var require_threshold = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/threshold.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/threshold.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26405,9 +26405,9 @@ var require_threshold = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/interval.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/interval.js
 var require_interval = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/interval.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/interval.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26479,9 +26479,9 @@ var require_interval = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/millisecond.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/millisecond.js
 var require_millisecond = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/millisecond.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/millisecond.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26515,9 +26515,9 @@ var require_millisecond = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/duration.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/duration.js
 var require_duration = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/duration.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/duration.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26534,9 +26534,9 @@ var require_duration = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/second.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/second.js
 var require_second = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/second.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/second.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26562,9 +26562,9 @@ var require_second = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/minute.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/minute.js
 var require_minute = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/minute.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/minute.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26590,9 +26590,9 @@ var require_minute = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/hour.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/hour.js
 var require_hour = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/hour.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/hour.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26618,9 +26618,9 @@ var require_hour = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/day.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/day.js
 var require_day = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/day.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/day.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26638,9 +26638,9 @@ var require_day = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/week.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/week.js
 var require_week = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/week.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/week.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26679,9 +26679,9 @@ var require_week = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/month.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/month.js
 var require_month = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/month.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/month.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26707,9 +26707,9 @@ var require_month = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/year.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/year.js
 var require_year = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/year.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/year.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26744,9 +26744,9 @@ var require_year = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/utcMinute.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/utcMinute.js
 var require_utcMinute = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/utcMinute.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/utcMinute.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26772,9 +26772,9 @@ var require_utcMinute = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/utcHour.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/utcHour.js
 var require_utcHour = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/utcHour.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/utcHour.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26800,9 +26800,9 @@ var require_utcHour = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/utcDay.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/utcDay.js
 var require_utcDay = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/utcDay.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/utcDay.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26828,9 +26828,9 @@ var require_utcDay = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/utcWeek.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/utcWeek.js
 var require_utcWeek = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/utcWeek.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/utcWeek.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26869,9 +26869,9 @@ var require_utcWeek = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/utcMonth.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/utcMonth.js
 var require_utcMonth = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/utcMonth.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/utcMonth.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26897,9 +26897,9 @@ var require_utcMonth = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/utcYear.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/utcYear.js
 var require_utcYear = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/utcYear.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/utcYear.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26934,9 +26934,9 @@ var require_utcYear = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/ticks.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/ticks.js
 var require_ticks2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/ticks.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/ticks.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -26990,9 +26990,9 @@ var require_ticks2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time/src/index.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/index.js
 var require_src8 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time/src/index.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time/src/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -27429,9 +27429,9 @@ var require_src8 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time-format/src/locale.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time-format/src/locale.js
 var require_locale2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time-format/src/locale.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time-format/src/locale.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -27993,9 +27993,9 @@ var require_locale2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time-format/src/defaultLocale.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time-format/src/defaultLocale.js
 var require_defaultLocale2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time-format/src/defaultLocale.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time-format/src/defaultLocale.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -28033,9 +28033,9 @@ var require_defaultLocale2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time-format/src/isoFormat.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time-format/src/isoFormat.js
 var require_isoFormat = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time-format/src/isoFormat.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time-format/src/isoFormat.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -28052,9 +28052,9 @@ var require_isoFormat = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time-format/src/isoParse.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time-format/src/isoParse.js
 var require_isoParse = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time-format/src/isoParse.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time-format/src/isoParse.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -28072,9 +28072,9 @@ var require_isoParse = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-time-format/src/index.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time-format/src/index.js
 var require_src9 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-time-format/src/index.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-time-format/src/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -28157,9 +28157,9 @@ var require_src9 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/time.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/time.js
 var require_time = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/time.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/time.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -28235,9 +28235,9 @@ var require_time = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/utcTime.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/utcTime.js
 var require_utcTime = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/utcTime.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/utcTime.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -28254,9 +28254,9 @@ var require_utcTime = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/sequential.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/sequential.js
 var require_sequential = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/sequential.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/sequential.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -28342,9 +28342,9 @@ var require_sequential = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/sequentialQuantile.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/sequentialQuantile.js
 var require_sequentialQuantile = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/sequentialQuantile.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/sequentialQuantile.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -28385,9 +28385,9 @@ var require_sequentialQuantile = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/diverging.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/diverging.js
 var require_diverging2 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/diverging.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/diverging.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -28470,9 +28470,9 @@ var require_diverging2 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib-vendor/d3-scale/src/index.js
+// ../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/index.js
 var require_src10 = __commonJS({
-  "../node_modules/victory-vendor/lib-vendor/d3-scale/src/index.js"(exports) {
+  "../wt-revamp/node_modules/victory-vendor/lib-vendor/d3-scale/src/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -28688,17 +28688,17 @@ var require_src10 = __commonJS({
   }
 });
 
-// ../node_modules/victory-vendor/lib/d3-scale.js
+// ../wt-revamp/node_modules/victory-vendor/lib/d3-scale.js
 var require_d3_scale = __commonJS({
-  "../node_modules/victory-vendor/lib/d3-scale.js"(exports, module) {
+  "../wt-revamp/node_modules/victory-vendor/lib/d3-scale.js"(exports, module) {
     init_define_import_meta_env();
     module.exports = require_src10();
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineConfiguredScale.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineConfiguredScale.js
 var require_combineConfiguredScale = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineConfiguredScale.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineConfiguredScale.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -28759,9 +28759,9 @@ var require_combineConfiguredScale = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineRealScaleType.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineRealScaleType.js
 var require_combineRealScaleType = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineRealScaleType.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineRealScaleType.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -28816,9 +28816,9 @@ var require_combineRealScaleType = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/scale/createCategoricalInverse.js
+// ../wt-revamp/node_modules/recharts/lib/util/scale/createCategoricalInverse.js
 var require_createCategoricalInverse = __commonJS({
-  "../node_modules/recharts/lib/util/scale/createCategoricalInverse.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/scale/createCategoricalInverse.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -28873,9 +28873,9 @@ var require_createCategoricalInverse = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineInverseScaleFunction.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineInverseScaleFunction.js
 var require_combineInverseScaleFunction = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineInverseScaleFunction.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineInverseScaleFunction.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -28895,9 +28895,9 @@ var require_combineInverseScaleFunction = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/axisSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/axisSelectors.js
 var require_axisSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/axisSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/axisSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -30206,9 +30206,9 @@ var require_axisSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/selectTooltipEventType.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/selectTooltipEventType.js
 var require_selectTooltipEventType = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/selectTooltipEventType.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/selectTooltipEventType.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -30245,9 +30245,9 @@ var require_selectTooltipEventType = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineActiveLabel.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineActiveLabel.js
 var require_combineActiveLabel = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineActiveLabel.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineActiveLabel.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -30267,9 +30267,9 @@ var require_combineActiveLabel = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/selectTooltipSettings.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/selectTooltipSettings.js
 var require_selectTooltipSettings = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/selectTooltipSettings.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/selectTooltipSettings.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -30281,9 +30281,9 @@ var require_selectTooltipSettings = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/tooltipSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/tooltipSlice.js
 var require_tooltipSlice = __commonJS({
-  "../node_modules/recharts/lib/state/tooltipSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/tooltipSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -30447,9 +30447,9 @@ var require_tooltipSlice = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineTooltipInteractionState.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineTooltipInteractionState.js
 var require_combineTooltipInteractionState = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineTooltipInteractionState.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineTooltipInteractionState.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -30551,9 +30551,9 @@ var require_combineTooltipInteractionState = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineActiveTooltipIndex.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineActiveTooltipIndex.js
 var require_combineActiveTooltipIndex = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineActiveTooltipIndex.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineActiveTooltipIndex.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -30626,9 +30626,9 @@ var require_combineActiveTooltipIndex = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineCoordinateForDefaultIndex.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineCoordinateForDefaultIndex.js
 var require_combineCoordinateForDefaultIndex = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineCoordinateForDefaultIndex.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineCoordinateForDefaultIndex.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -30667,9 +30667,9 @@ var require_combineCoordinateForDefaultIndex = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineTooltipPayloadConfigurations.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineTooltipPayloadConfigurations.js
 var require_combineTooltipPayloadConfigurations = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineTooltipPayloadConfigurations.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineTooltipPayloadConfigurations.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -30708,9 +30708,9 @@ var require_combineTooltipPayloadConfigurations = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/selectTooltipPayloadSearcher.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/selectTooltipPayloadSearcher.js
 var require_selectTooltipPayloadSearcher = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/selectTooltipPayloadSearcher.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/selectTooltipPayloadSearcher.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -30722,9 +30722,9 @@ var require_selectTooltipPayloadSearcher = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/selectTooltipState.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/selectTooltipState.js
 var require_selectTooltipState = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/selectTooltipState.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/selectTooltipState.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -30736,9 +30736,9 @@ var require_selectTooltipState = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineTooltipPayload.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineTooltipPayload.js
 var require_combineTooltipPayload = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineTooltipPayload.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineTooltipPayload.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -30927,9 +30927,9 @@ var require_combineTooltipPayload = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/tooltipSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/tooltipSelectors.js
 var require_tooltipSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/tooltipSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/tooltipSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -31103,9 +31103,9 @@ var require_tooltipSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/context/useTooltipAxis.js
+// ../wt-revamp/node_modules/recharts/lib/context/useTooltipAxis.js
 var require_useTooltipAxis = __commonJS({
-  "../node_modules/recharts/lib/context/useTooltipAxis.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/context/useTooltipAxis.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -31171,9 +31171,9 @@ var require_useTooltipAxis = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/getActiveCoordinate.js
+// ../wt-revamp/node_modules/recharts/lib/util/getActiveCoordinate.js
 var require_getActiveCoordinate = __commonJS({
-  "../node_modules/recharts/lib/util/getActiveCoordinate.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/getActiveCoordinate.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -31355,9 +31355,9 @@ var require_getActiveCoordinate = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/selectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/selectors.js
 var require_selectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/selectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/selectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -31473,9 +31473,9 @@ var require_selectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/zIndex/zIndexSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/zIndex/zIndexSelectors.js
 var require_zIndexSelectors = __commonJS({
-  "../node_modules/recharts/lib/zIndex/zIndexSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/zIndex/zIndexSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -31510,9 +31510,9 @@ var require_zIndexSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/zIndexSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/zIndexSlice.js
 var require_zIndexSlice = __commonJS({
-  "../node_modules/recharts/lib/state/zIndexSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/zIndexSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -31663,9 +31663,9 @@ var require_zIndexSlice = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/zIndex/ZIndexLayer.js
+// ../wt-revamp/node_modules/recharts/lib/zIndex/ZIndexLayer.js
 var require_ZIndexLayer = __commonJS({
-  "../node_modules/recharts/lib/zIndex/ZIndexLayer.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/zIndex/ZIndexLayer.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -31745,9 +31745,9 @@ var require_ZIndexLayer = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/component/Cursor.js
+// ../wt-revamp/node_modules/recharts/lib/component/Cursor.js
 var require_Cursor = __commonJS({
-  "../node_modules/recharts/lib/component/Cursor.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/component/Cursor.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -31932,9 +31932,9 @@ var require_Cursor = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/context/tooltipPortalContext.js
+// ../wt-revamp/node_modules/recharts/lib/context/tooltipPortalContext.js
 var require_tooltipPortalContext = __commonJS({
-  "../node_modules/recharts/lib/context/tooltipPortalContext.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/context/tooltipPortalContext.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -31948,9 +31948,9 @@ var require_tooltipPortalContext = __commonJS({
   }
 });
 
-// ../node_modules/eventemitter3/index.js
+// ../wt-revamp/node_modules/eventemitter3/index.js
 var require_eventemitter3 = __commonJS({
-  "../node_modules/eventemitter3/index.js"(exports, module) {
+  "../wt-revamp/node_modules/eventemitter3/index.js"(exports, module) {
     "use strict";
     init_define_import_meta_env();
     var has3 = Object.prototype.hasOwnProperty;
@@ -32111,9 +32111,9 @@ var require_eventemitter3 = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/Events.js
+// ../wt-revamp/node_modules/recharts/lib/util/Events.js
 var require_Events = __commonJS({
-  "../node_modules/recharts/lib/util/Events.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/Events.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -32130,9 +32130,9 @@ var require_Events = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/optionsSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/optionsSlice.js
 var require_optionsSlice = __commonJS({
-  "../node_modules/recharts/lib/state/optionsSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/optionsSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -32176,9 +32176,9 @@ var require_optionsSlice = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/synchronisation/syncSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/synchronisation/syncSelectors.js
 var require_syncSelectors = __commonJS({
-  "../node_modules/recharts/lib/synchronisation/syncSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/synchronisation/syncSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -32191,9 +32191,9 @@ var require_syncSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/chartDataSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/chartDataSlice.js
 var require_chartDataSlice = __commonJS({
-  "../node_modules/recharts/lib/state/chartDataSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/chartDataSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -32252,9 +32252,9 @@ var require_chartDataSlice = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/synchronisation/useChartSynchronisation.js
+// ../wt-revamp/node_modules/recharts/lib/synchronisation/useChartSynchronisation.js
 var require_useChartSynchronisation = __commonJS({
-  "../node_modules/recharts/lib/synchronisation/useChartSynchronisation.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/synchronisation/useChartSynchronisation.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -32543,9 +32543,9 @@ var require_useChartSynchronisation = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/component/Tooltip.js
+// ../wt-revamp/node_modules/recharts/lib/component/Tooltip.js
 var require_Tooltip = __commonJS({
-  "../node_modules/recharts/lib/component/Tooltip.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/component/Tooltip.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -32761,9 +32761,9 @@ var require_Tooltip = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/component/Cell.js
+// ../wt-revamp/node_modules/recharts/lib/component/Cell.js
 var require_Cell = __commonJS({
-  "../node_modules/recharts/lib/component/Cell.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/component/Cell.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -32776,9 +32776,9 @@ var require_Cell = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/LRUCache.js
+// ../wt-revamp/node_modules/recharts/lib/util/LRUCache.js
 var require_LRUCache = __commonJS({
-  "../node_modules/recharts/lib/util/LRUCache.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/LRUCache.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -32837,9 +32837,9 @@ var require_LRUCache = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/DOMUtils.js
+// ../wt-revamp/node_modules/recharts/lib/util/DOMUtils.js
 var require_DOMUtils = __commonJS({
-  "../node_modules/recharts/lib/util/DOMUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/DOMUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -32976,9 +32976,9 @@ var require_DOMUtils = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/ReduceCSSCalc.js
+// ../wt-revamp/node_modules/recharts/lib/util/ReduceCSSCalc.js
 var require_ReduceCSSCalc = __commonJS({
-  "../node_modules/recharts/lib/util/ReduceCSSCalc.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/ReduceCSSCalc.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -33035,12 +33035,12 @@ var require_ReduceCSSCalc = __commonJS({
         }
         return new _DecimalCSS2(parseFloat(numStr), unit !== null && unit !== void 0 ? unit : "");
       }
-      constructor(num2, unit) {
-        this.num = num2;
+      constructor(num3, unit) {
+        this.num = num3;
         this.unit = unit;
-        this.num = num2;
+        this.num = num3;
         this.unit = unit;
-        if ((0, _DataUtils.isNan)(num2)) {
+        if ((0, _DataUtils.isNan)(num3)) {
           this.unit = "";
         }
         if (unit !== "" && !CSS_LENGTH_UNIT_REGEX.test(unit)) {
@@ -33048,7 +33048,7 @@ var require_ReduceCSSCalc = __commonJS({
           this.unit = "";
         }
         if (isSupportedUnit(unit)) {
-          this.num = convertToPx(num2, unit);
+          this.num = convertToPx(num3, unit);
           this.unit = "px";
         }
       }
@@ -33147,9 +33147,9 @@ var require_ReduceCSSCalc = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/component/Text.js
+// ../wt-revamp/node_modules/recharts/lib/component/Text.js
 var require_Text = __commonJS({
-  "../node_modules/recharts/lib/component/Text.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/component/Text.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -33465,9 +33465,9 @@ var require_Text = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/getCartesianPosition.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/getCartesianPosition.js
 var require_getCartesianPosition = __commonJS({
-  "../node_modules/recharts/lib/cartesian/getCartesianPosition.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/getCartesianPosition.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -33682,9 +33682,9 @@ var require_getCartesianPosition = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/component/Label.js
+// ../wt-revamp/node_modules/recharts/lib/component/Label.js
 var require_Label = __commonJS({
-  "../node_modules/recharts/lib/component/Label.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/component/Label.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -34158,9 +34158,9 @@ var require_Label = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/component/LabelList.js
+// ../wt-revamp/node_modules/recharts/lib/component/LabelList.js
 var require_LabelList = __commonJS({
-  "../node_modules/recharts/lib/component/LabelList.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/component/LabelList.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -34317,9 +34317,9 @@ var require_LabelList = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/component/Customized.js
+// ../wt-revamp/node_modules/recharts/lib/component/Customized.js
 var require_Customized = __commonJS({
-  "../node_modules/recharts/lib/component/Customized.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/component/Customized.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -34383,9 +34383,9 @@ var require_Customized = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/shape/Polygon.js
+// ../wt-revamp/node_modules/recharts/lib/shape/Polygon.js
 var require_Polygon = __commonJS({
-  "../node_modules/recharts/lib/shape/Polygon.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/shape/Polygon.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -34526,9 +34526,9 @@ var require_Polygon = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/shape/Dot.js
+// ../wt-revamp/node_modules/recharts/lib/shape/Dot.js
 var require_Dot = __commonJS({
-  "../node_modules/recharts/lib/shape/Dot.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/shape/Dot.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -34585,9 +34585,9 @@ var require_Dot = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/polarSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/polarSelectors.js
 var require_polarSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/polarSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/polarSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -34645,9 +34645,9 @@ var require_polarSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/polarScaleSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/polarScaleSelectors.js
 var require_polarScaleSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/polarScaleSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/polarScaleSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -34710,9 +34710,9 @@ var require_polarScaleSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/polarGridSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/polarGridSelectors.js
 var require_polarGridSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/polarGridSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/polarGridSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -34738,9 +34738,9 @@ var require_polarGridSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/polar/PolarGrid.js
+// ../wt-revamp/node_modules/recharts/lib/polar/PolarGrid.js
 var require_PolarGrid = __commonJS({
-  "../node_modules/recharts/lib/polar/PolarGrid.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/polar/PolarGrid.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -35010,9 +35010,9 @@ var require_PolarGrid = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/array/maxBy.js
+// ../wt-revamp/node_modules/es-toolkit/dist/array/maxBy.js
 var require_maxBy = __commonJS({
-  "../node_modules/es-toolkit/dist/array/maxBy.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/array/maxBy.js"(exports) {
     init_define_import_meta_env();
     function maxBy(items, getValue) {
       if (items.length === 0) return;
@@ -35033,9 +35033,9 @@ var require_maxBy = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/math/maxBy.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/math/maxBy.js
 var require_maxBy2 = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/math/maxBy.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/math/maxBy.js"(exports) {
     init_define_import_meta_env();
     var require_maxBy4 = require_maxBy();
     var require_identity6 = require_identity2();
@@ -35048,17 +35048,17 @@ var require_maxBy2 = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/compat/maxBy.js
+// ../wt-revamp/node_modules/es-toolkit/compat/maxBy.js
 var require_maxBy3 = __commonJS({
-  "../node_modules/es-toolkit/compat/maxBy.js"(exports, module) {
+  "../wt-revamp/node_modules/es-toolkit/compat/maxBy.js"(exports, module) {
     init_define_import_meta_env();
     module.exports = require_maxBy2().maxBy;
   }
 });
 
-// ../node_modules/es-toolkit/dist/array/minBy.js
+// ../wt-revamp/node_modules/es-toolkit/dist/array/minBy.js
 var require_minBy = __commonJS({
-  "../node_modules/es-toolkit/dist/array/minBy.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/array/minBy.js"(exports) {
     init_define_import_meta_env();
     function minBy(items, getValue) {
       if (items.length === 0) return;
@@ -35079,9 +35079,9 @@ var require_minBy = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/math/minBy.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/math/minBy.js
 var require_minBy2 = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/math/minBy.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/math/minBy.js"(exports) {
     init_define_import_meta_env();
     var require_minBy4 = require_minBy();
     var require_identity6 = require_identity2();
@@ -35094,17 +35094,17 @@ var require_minBy2 = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/compat/minBy.js
+// ../wt-revamp/node_modules/es-toolkit/compat/minBy.js
 var require_minBy3 = __commonJS({
-  "../node_modules/es-toolkit/compat/minBy.js"(exports, module) {
+  "../wt-revamp/node_modules/es-toolkit/compat/minBy.js"(exports, module) {
     init_define_import_meta_env();
     module.exports = require_minBy2().minBy;
   }
 });
 
-// ../node_modules/recharts/lib/state/polarAxisSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/polarAxisSlice.js
 var require_polarAxisSlice = __commonJS({
-  "../node_modules/recharts/lib/state/polarAxisSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/polarAxisSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -35149,9 +35149,9 @@ var require_polarAxisSlice = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/getClassNameFromUnknown.js
+// ../wt-revamp/node_modules/recharts/lib/util/getClassNameFromUnknown.js
 var require_getClassNameFromUnknown = __commonJS({
-  "../node_modules/recharts/lib/util/getClassNameFromUnknown.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/getClassNameFromUnknown.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -35167,9 +35167,9 @@ var require_getClassNameFromUnknown = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/polar/PolarRadiusAxis.js
+// ../wt-revamp/node_modules/recharts/lib/polar/PolarRadiusAxis.js
 var require_PolarRadiusAxis = __commonJS({
-  "../node_modules/recharts/lib/polar/PolarRadiusAxis.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/polar/PolarRadiusAxis.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -35464,9 +35464,9 @@ var require_PolarRadiusAxis = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/polar/PolarAngleAxis.js
+// ../wt-revamp/node_modules/recharts/lib/polar/PolarAngleAxis.js
 var require_PolarAngleAxis = __commonJS({
-  "../node_modules/recharts/lib/polar/PolarAngleAxis.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/polar/PolarAngleAxis.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -35796,9 +35796,9 @@ var require_PolarAngleAxis = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/pieSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/pieSelectors.js
 var require_pieSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/pieSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/pieSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -35917,9 +35917,9 @@ var require_pieSelectors = __commonJS({
   }
 });
 
-// ../node_modules/react-is/cjs/react-is.production.js
+// ../wt-revamp/node_modules/react-is/cjs/react-is.production.js
 var require_react_is_production = __commonJS({
-  "../node_modules/react-is/cjs/react-is.production.js"(exports) {
+  "../wt-revamp/node_modules/react-is/cjs/react-is.production.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     var REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element");
@@ -36022,9 +36022,9 @@ var require_react_is_production = __commonJS({
   }
 });
 
-// ../node_modules/react-is/cjs/react-is.development.js
+// ../wt-revamp/node_modules/react-is/cjs/react-is.development.js
 var require_react_is_development = __commonJS({
-  "../node_modules/react-is/cjs/react-is.development.js"(exports) {
+  "../wt-revamp/node_modules/react-is/cjs/react-is.development.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     "production" !== process.env.NODE_ENV && (function() {
@@ -36116,9 +36116,9 @@ var require_react_is_development = __commonJS({
   }
 });
 
-// ../node_modules/react-is/index.js
+// ../wt-revamp/node_modules/react-is/index.js
 var require_react_is = __commonJS({
-  "../node_modules/react-is/index.js"(exports, module) {
+  "../wt-revamp/node_modules/react-is/index.js"(exports, module) {
     "use strict";
     init_define_import_meta_env();
     if (process.env.NODE_ENV === "production") {
@@ -36129,9 +36129,9 @@ var require_react_is = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/ReactUtils.js
+// ../wt-revamp/node_modules/recharts/lib/util/ReactUtils.js
 var require_ReactUtils = __commonJS({
-  "../node_modules/recharts/lib/util/ReactUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/ReactUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -36204,9 +36204,9 @@ var require_ReactUtils = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/predicate/isPlainObject.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isPlainObject.js
 var require_isPlainObject = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/predicate/isPlainObject.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isPlainObject.js"(exports) {
     init_define_import_meta_env();
     function isPlainObject4(object) {
       if (typeof object !== "object") return false;
@@ -36226,17 +36226,17 @@ var require_isPlainObject = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/compat/isPlainObject.js
+// ../wt-revamp/node_modules/es-toolkit/compat/isPlainObject.js
 var require_isPlainObject2 = __commonJS({
-  "../node_modules/es-toolkit/compat/isPlainObject.js"(exports, module) {
+  "../wt-revamp/node_modules/es-toolkit/compat/isPlainObject.js"(exports, module) {
     init_define_import_meta_env();
     module.exports = require_isPlainObject().isPlainObject;
   }
 });
 
-// ../node_modules/recharts/lib/shape/Trapezoid.js
+// ../wt-revamp/node_modules/recharts/lib/shape/Trapezoid.js
 var require_Trapezoid = __commonJS({
-  "../node_modules/recharts/lib/shape/Trapezoid.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/shape/Trapezoid.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -36435,9 +36435,9 @@ var require_Trapezoid = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/ActiveShapeUtils.js
+// ../wt-revamp/node_modules/recharts/lib/util/ActiveShapeUtils.js
 var require_ActiveShapeUtils = __commonJS({
-  "../node_modules/recharts/lib/util/ActiveShapeUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/ActiveShapeUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -36600,9 +36600,9 @@ var require_ActiveShapeUtils = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/context/tooltipContext.js
+// ../wt-revamp/node_modules/recharts/lib/context/tooltipContext.js
 var require_tooltipContext = __commonJS({
-  "../node_modules/recharts/lib/context/tooltipContext.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/context/tooltipContext.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -36648,9 +36648,9 @@ var require_tooltipContext = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/SetTooltipEntrySettings.js
+// ../wt-revamp/node_modules/recharts/lib/state/SetTooltipEntrySettings.js
 var require_SetTooltipEntrySettings = __commonJS({
-  "../node_modules/recharts/lib/state/SetTooltipEntrySettings.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/SetTooltipEntrySettings.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -36695,9 +36695,9 @@ var require_SetTooltipEntrySettings = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/SetLegendPayload.js
+// ../wt-revamp/node_modules/recharts/lib/state/SetLegendPayload.js
 var require_SetLegendPayload = __commonJS({
-  "../node_modules/recharts/lib/state/SetLegendPayload.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/SetLegendPayload.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -36775,9 +36775,9 @@ var require_SetLegendPayload = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/useId.js
+// ../wt-revamp/node_modules/recharts/lib/util/useId.js
 var require_useId = __commonJS({
-  "../node_modules/recharts/lib/util/useId.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/useId.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -36810,9 +36810,9 @@ var require_useId = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/useUniqueId.js
+// ../wt-revamp/node_modules/recharts/lib/util/useUniqueId.js
 var require_useUniqueId = __commonJS({
-  "../node_modules/recharts/lib/util/useUniqueId.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/useUniqueId.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -36830,9 +36830,9 @@ var require_useUniqueId = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/context/RegisterGraphicalItemId.js
+// ../wt-revamp/node_modules/recharts/lib/context/RegisterGraphicalItemId.js
 var require_RegisterGraphicalItemId = __commonJS({
-  "../node_modules/recharts/lib/context/RegisterGraphicalItemId.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/context/RegisterGraphicalItemId.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -36876,9 +36876,9 @@ var require_RegisterGraphicalItemId = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/graphicalItemsSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/graphicalItemsSlice.js
 var require_graphicalItemsSlice = __commonJS({
-  "../node_modules/recharts/lib/state/graphicalItemsSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/graphicalItemsSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -36971,9 +36971,9 @@ var require_graphicalItemsSlice = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/SetGraphicalItem.js
+// ../wt-revamp/node_modules/recharts/lib/state/SetGraphicalItem.js
 var require_SetGraphicalItem = __commonJS({
-  "../node_modules/recharts/lib/state/SetGraphicalItem.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/SetGraphicalItem.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -37036,9 +37036,9 @@ var require_SetGraphicalItem = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/polar/Pie.js
+// ../wt-revamp/node_modules/recharts/lib/polar/Pie.js
 var require_Pie = __commonJS({
-  "../node_modules/recharts/lib/polar/Pie.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/polar/Pie.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -37747,9 +37747,9 @@ var require_Pie = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/array/last.js
+// ../wt-revamp/node_modules/es-toolkit/dist/array/last.js
 var require_last = __commonJS({
-  "../node_modules/es-toolkit/dist/array/last.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/array/last.js"(exports) {
     init_define_import_meta_env();
     function last(arr) {
       return arr[arr.length - 1];
@@ -37758,9 +37758,9 @@ var require_last = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/_internal/toArray.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/toArray.js
 var require_toArray = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/_internal/toArray.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/toArray.js"(exports) {
     init_define_import_meta_env();
     function toArray(value) {
       return Array.isArray(value) ? value : Array.from(value);
@@ -37769,9 +37769,9 @@ var require_toArray = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/array/last.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/array/last.js
 var require_last2 = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/array/last.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/array/last.js"(exports) {
     init_define_import_meta_env();
     var require_last4 = require_last();
     var require_toArray2 = require_toArray();
@@ -37784,17 +37784,17 @@ var require_last2 = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/compat/last.js
+// ../wt-revamp/node_modules/es-toolkit/compat/last.js
 var require_last3 = __commonJS({
-  "../node_modules/es-toolkit/compat/last.js"(exports, module) {
+  "../wt-revamp/node_modules/es-toolkit/compat/last.js"(exports, module) {
     init_define_import_meta_env();
     module.exports = require_last2().last;
   }
 });
 
-// ../node_modules/recharts/lib/component/Dots.js
+// ../wt-revamp/node_modules/recharts/lib/component/Dots.js
 var require_Dots = __commonJS({
-  "../node_modules/recharts/lib/component/Dots.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/component/Dots.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -37969,9 +37969,9 @@ var require_Dots = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/cartesianAxisSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/cartesianAxisSlice.js
 var require_cartesianAxisSlice = __commonJS({
-  "../node_modules/recharts/lib/state/cartesianAxisSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/cartesianAxisSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -38156,9 +38156,9 @@ var require_cartesianAxisSlice = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/selectChartOffset.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/selectChartOffset.js
 var require_selectChartOffset = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/selectChartOffset.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/selectChartOffset.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -38178,9 +38178,9 @@ var require_selectChartOffset = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/selectPlotArea.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/selectPlotArea.js
 var require_selectPlotArea = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/selectPlotArea.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/selectPlotArea.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -38204,9 +38204,9 @@ var require_selectPlotArea = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/hooks.js
+// ../wt-revamp/node_modules/recharts/lib/hooks.js
 var require_hooks2 = __commonJS({
-  "../node_modules/recharts/lib/hooks.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/hooks.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -38341,9 +38341,9 @@ var require_hooks2 = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/component/ActivePoints.js
+// ../wt-revamp/node_modules/recharts/lib/component/ActivePoints.js
 var require_ActivePoints = __commonJS({
-  "../node_modules/recharts/lib/component/ActivePoints.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/component/ActivePoints.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -38484,9 +38484,9 @@ var require_ActivePoints = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/radarSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/radarSelectors.js
 var require_radarSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/radarSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/radarSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -38619,9 +38619,9 @@ var require_radarSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/polar/Radar.js
+// ../wt-revamp/node_modules/recharts/lib/polar/Radar.js
 var require_Radar = __commonJS({
-  "../node_modules/recharts/lib/polar/Radar.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/polar/Radar.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -39127,9 +39127,9 @@ var require_Radar = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/RadialBarUtils.js
+// ../wt-revamp/node_modules/recharts/lib/util/RadialBarUtils.js
 var require_RadialBarUtils = __commonJS({
-  "../node_modules/recharts/lib/util/RadialBarUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/RadialBarUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -39176,9 +39176,9 @@ var require_RadialBarUtils = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineBarSizeList.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineBarSizeList.js
 var require_combineBarSizeList = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineBarSizeList.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineBarSizeList.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -39233,9 +39233,9 @@ var require_combineBarSizeList = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineAllBarPositions.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineAllBarPositions.js
 var require_combineAllBarPositions = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineAllBarPositions.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineAllBarPositions.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -39361,9 +39361,9 @@ var require_combineAllBarPositions = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineStackedData.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineStackedData.js
 var require_combineStackedData = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineStackedData.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineStackedData.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -39398,9 +39398,9 @@ var require_combineStackedData = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/combiners/combineBarPosition.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineBarPosition.js
 var require_combineBarPosition = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/combiners/combineBarPosition.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/combiners/combineBarPosition.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -39421,9 +39421,9 @@ var require_combineBarPosition = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/radialBarSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/radialBarSelectors.js
 var require_radialBarSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/radialBarSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/radialBarSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -39644,9 +39644,9 @@ var require_radialBarSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/zIndex/getZIndexFromUnknown.js
+// ../wt-revamp/node_modules/recharts/lib/zIndex/getZIndexFromUnknown.js
 var require_getZIndexFromUnknown = __commonJS({
-  "../node_modules/recharts/lib/zIndex/getZIndexFromUnknown.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/zIndex/getZIndexFromUnknown.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -39663,9 +39663,9 @@ var require_getZIndexFromUnknown = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/polar/RadialBar.js
+// ../wt-revamp/node_modules/recharts/lib/polar/RadialBar.js
 var require_RadialBar = __commonJS({
-  "../node_modules/recharts/lib/polar/RadialBar.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/polar/RadialBar.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -40212,9 +40212,9 @@ var require_RadialBar = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/CssPrefixUtils.js
+// ../wt-revamp/node_modules/recharts/lib/util/CssPrefixUtils.js
 var require_CssPrefixUtils = __commonJS({
-  "../node_modules/recharts/lib/util/CssPrefixUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/CssPrefixUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -40275,9 +40275,9 @@ var require_CssPrefixUtils = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/context/chartDataContext.js
+// ../wt-revamp/node_modules/recharts/lib/context/chartDataContext.js
 var require_chartDataContext = __commonJS({
-  "../node_modules/recharts/lib/context/chartDataContext.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/context/chartDataContext.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -40341,9 +40341,9 @@ var require_chartDataContext = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/context/brushUpdateContext.js
+// ../wt-revamp/node_modules/recharts/lib/context/brushUpdateContext.js
 var require_brushUpdateContext = __commonJS({
-  "../node_modules/recharts/lib/context/brushUpdateContext.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/context/brushUpdateContext.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -40356,9 +40356,9 @@ var require_brushUpdateContext = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/brushSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/brushSlice.js
 var require_brushSlice = __commonJS({
-  "../node_modules/recharts/lib/state/brushSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/brushSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -40398,9 +40398,9 @@ var require_brushSlice = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/Brush.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/Brush.js
 var require_Brush = __commonJS({
-  "../node_modules/recharts/lib/cartesian/Brush.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/Brush.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -41339,9 +41339,9 @@ var require_Brush = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/CartesianUtils.js
+// ../wt-revamp/node_modules/recharts/lib/util/CartesianUtils.js
 var require_CartesianUtils = __commonJS({
-  "../node_modules/recharts/lib/util/CartesianUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/CartesianUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -41401,9 +41401,9 @@ var require_CartesianUtils = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/referenceElementsSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/referenceElementsSlice.js
 var require_referenceElementsSlice = __commonJS({
-  "../node_modules/recharts/lib/state/referenceElementsSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/referenceElementsSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -41468,9 +41468,9 @@ var require_referenceElementsSlice = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/container/ClipPathProvider.js
+// ../wt-revamp/node_modules/recharts/lib/container/ClipPathProvider.js
 var require_ClipPathProvider = __commonJS({
-  "../node_modules/recharts/lib/container/ClipPathProvider.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/container/ClipPathProvider.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -41530,9 +41530,9 @@ var require_ClipPathProvider = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/scale/CartesianScaleHelper.js
+// ../wt-revamp/node_modules/recharts/lib/util/scale/CartesianScaleHelper.js
 var require_CartesianScaleHelper = __commonJS({
-  "../node_modules/recharts/lib/util/scale/CartesianScaleHelper.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/scale/CartesianScaleHelper.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -41606,9 +41606,9 @@ var require_CartesianScaleHelper = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/ReferenceLine.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/ReferenceLine.js
 var require_ReferenceLine = __commonJS({
-  "../node_modules/recharts/lib/cartesian/ReferenceLine.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/ReferenceLine.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -41893,9 +41893,9 @@ var require_ReferenceLine = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/ReferenceDot.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/ReferenceDot.js
 var require_ReferenceDot = __commonJS({
-  "../node_modules/recharts/lib/cartesian/ReferenceDot.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/ReferenceDot.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -42107,9 +42107,9 @@ var require_ReferenceDot = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/ReferenceArea.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/ReferenceArea.js
 var require_ReferenceArea = __commonJS({
-  "../node_modules/recharts/lib/cartesian/ReferenceArea.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/ReferenceArea.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -42327,9 +42327,9 @@ var require_ReferenceArea = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/getEveryNth.js
+// ../wt-revamp/node_modules/recharts/lib/util/getEveryNth.js
 var require_getEveryNth = __commonJS({
-  "../node_modules/recharts/lib/util/getEveryNth.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/getEveryNth.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -42355,9 +42355,9 @@ var require_getEveryNth = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/TickUtils.js
+// ../wt-revamp/node_modules/recharts/lib/util/TickUtils.js
 var require_TickUtils = __commonJS({
-  "../node_modules/recharts/lib/util/TickUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/TickUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -42408,9 +42408,9 @@ var require_TickUtils = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/getEquidistantTicks.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/getEquidistantTicks.js
 var require_getEquidistantTicks = __commonJS({
-  "../node_modules/recharts/lib/cartesian/getEquidistantTicks.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/getEquidistantTicks.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -42520,9 +42520,9 @@ var require_getEquidistantTicks = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/getTicks.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/getTicks.js
 var require_getTicks = __commonJS({
-  "../node_modules/recharts/lib/cartesian/getTicks.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/getTicks.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -42742,9 +42742,9 @@ var require_getTicks = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/YAxisUtils.js
+// ../wt-revamp/node_modules/recharts/lib/util/YAxisUtils.js
 var require_YAxisUtils = __commonJS({
-  "../node_modules/recharts/lib/util/YAxisUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/YAxisUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -42781,9 +42781,9 @@ var require_YAxisUtils = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/renderedTicksSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/renderedTicksSlice.js
 var require_renderedTicksSlice = __commonJS({
-  "../node_modules/recharts/lib/state/renderedTicksSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/renderedTicksSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -42827,9 +42827,9 @@ var require_renderedTicksSlice = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/CartesianAxis.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/CartesianAxis.js
 var require_CartesianAxis = __commonJS({
-  "../node_modules/recharts/lib/cartesian/CartesianAxis.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/CartesianAxis.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -43336,9 +43336,9 @@ var require_CartesianAxis = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/CartesianGrid.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/CartesianGrid.js
 var require_CartesianGrid = __commonJS({
-  "../node_modules/recharts/lib/cartesian/CartesianGrid.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/CartesianGrid.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -43800,9 +43800,9 @@ var require_CartesianGrid = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/errorBarSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/errorBarSlice.js
 var require_errorBarSlice = __commonJS({
-  "../node_modules/recharts/lib/state/errorBarSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/errorBarSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -43858,9 +43858,9 @@ var require_errorBarSlice = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/context/ErrorBarContext.js
+// ../wt-revamp/node_modules/recharts/lib/context/ErrorBarContext.js
 var require_ErrorBarContext = __commonJS({
-  "../node_modules/recharts/lib/context/ErrorBarContext.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/context/ErrorBarContext.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -43967,9 +43967,9 @@ var require_ErrorBarContext = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/GraphicalItemClipPath.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/GraphicalItemClipPath.js
 var require_GraphicalItemClipPath = __commonJS({
-  "../node_modules/recharts/lib/cartesian/GraphicalItemClipPath.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/GraphicalItemClipPath.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -44041,9 +44041,9 @@ var require_GraphicalItemClipPath = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/lineSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/lineSelectors.js
 var require_lineSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/lineSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/lineSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -44107,9 +44107,9 @@ var require_lineSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/getRadiusAndStrokeWidthFromDot.js
+// ../wt-revamp/node_modules/recharts/lib/util/getRadiusAndStrokeWidthFromDot.js
 var require_getRadiusAndStrokeWidthFromDot = __commonJS({
-  "../node_modules/recharts/lib/util/getRadiusAndStrokeWidthFromDot.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/getRadiusAndStrokeWidthFromDot.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -44147,9 +44147,9 @@ var require_getRadiusAndStrokeWidthFromDot = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/Line.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/Line.js
 var require_Line = __commonJS({
-  "../node_modules/recharts/lib/cartesian/Line.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/Line.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -44518,7 +44518,7 @@ var require_Line = __commonJS({
         var currentStrokeDasharray;
         if (isAnimationActive) {
           if (strokeDasharray) {
-            var lines = "".concat(strokeDasharray).split(/[,\s]+/gim).map((num2) => parseFloat(num2));
+            var lines = "".concat(strokeDasharray).split(/[,\s]+/gim).map((num3) => parseFloat(num3));
             currentStrokeDasharray = getStrokeDasharray(curLength, totalLength, lines);
           } else {
             currentStrokeDasharray = generateSimpleStrokeDasharray(totalLength, curLength);
@@ -44823,9 +44823,9 @@ var require_Line = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/graphicalItemSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/graphicalItemSelectors.js
 var require_graphicalItemSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/graphicalItemSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/graphicalItemSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -44845,9 +44845,9 @@ var require_graphicalItemSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/areaSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/areaSelectors.js
 var require_areaSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/areaSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/areaSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -44945,9 +44945,9 @@ var require_areaSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/Area.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/Area.js
 var require_Area = __commonJS({
-  "../node_modules/recharts/lib/cartesian/Area.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/Area.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -45776,9 +45776,9 @@ var require_Area = __commonJS({
   }
 });
 
-// ../node_modules/tiny-invariant/dist/tiny-invariant.cjs.js
+// ../wt-revamp/node_modules/tiny-invariant/dist/tiny-invariant.cjs.js
 var require_tiny_invariant_cjs = __commonJS({
-  "../node_modules/tiny-invariant/dist/tiny-invariant.cjs.js"(exports, module) {
+  "../wt-revamp/node_modules/tiny-invariant/dist/tiny-invariant.cjs.js"(exports, module) {
     "use strict";
     init_define_import_meta_env();
     var isProduction = process.env.NODE_ENV === "production";
@@ -45798,9 +45798,9 @@ var require_tiny_invariant_cjs = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/BarUtils.js
+// ../wt-revamp/node_modules/recharts/lib/util/BarUtils.js
 var require_BarUtils = __commonJS({
-  "../node_modules/recharts/lib/util/BarUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/BarUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -45860,9 +45860,9 @@ var require_BarUtils = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/barSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/barSelectors.js
 var require_barSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/barSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/barSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -46038,9 +46038,9 @@ var require_barSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/barStackSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/barStackSelectors.js
 var require_barStackSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/barStackSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/barStackSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -46095,9 +46095,9 @@ var require_barStackSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/BarStack.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/BarStack.js
 var require_BarStack = __commonJS({
-  "../node_modules/recharts/lib/cartesian/BarStack.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/BarStack.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -46247,9 +46247,9 @@ var require_BarStack = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/Bar.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/Bar.js
 var require_Bar = __commonJS({
-  "../node_modules/recharts/lib/cartesian/Bar.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/Bar.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -47010,14 +47010,14 @@ var require_Bar = __commonJS({
         id
       })))));
     }
-    var Bar2 = exports.Bar = /* @__PURE__ */ React.memo(BarFn, _propsAreEqual.propsAreEqual);
-    Bar2.displayName = "Bar";
+    var Bar3 = exports.Bar = /* @__PURE__ */ React.memo(BarFn, _propsAreEqual.propsAreEqual);
+    Bar3.displayName = "Bar";
   }
 });
 
-// ../node_modules/recharts/lib/util/ScatterUtils.js
+// ../wt-revamp/node_modules/recharts/lib/util/ScatterUtils.js
 var require_ScatterUtils = __commonJS({
-  "../node_modules/recharts/lib/util/ScatterUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/ScatterUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -47093,9 +47093,9 @@ var require_ScatterUtils = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/scatterSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/scatterSelectors.js
 var require_scatterSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/scatterSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/scatterSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -47149,9 +47149,9 @@ var require_scatterSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/Scatter.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/Scatter.js
 var require_Scatter = __commonJS({
-  "../node_modules/recharts/lib/cartesian/Scatter.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/Scatter.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -47792,9 +47792,9 @@ var require_Scatter = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/axisPropsAreEqual.js
+// ../wt-revamp/node_modules/recharts/lib/util/axisPropsAreEqual.js
 var require_axisPropsAreEqual = __commonJS({
-  "../node_modules/recharts/lib/util/axisPropsAreEqual.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/axisPropsAreEqual.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -47854,9 +47854,9 @@ var require_axisPropsAreEqual = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/XAxis.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/XAxis.js
 var require_XAxis = __commonJS({
-  "../node_modules/recharts/lib/cartesian/XAxis.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/XAxis.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -48094,9 +48094,9 @@ var require_XAxis = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/YAxis.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/YAxis.js
 var require_YAxis = __commonJS({
-  "../node_modules/recharts/lib/cartesian/YAxis.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/YAxis.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -48374,9 +48374,9 @@ var require_YAxis = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/ZAxis.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/ZAxis.js
 var require_ZAxis = __commonJS({
-  "../node_modules/recharts/lib/cartesian/ZAxis.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/ZAxis.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -48455,9 +48455,9 @@ var require_ZAxis = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/animation/CSSTransitionAnimate.js
+// ../wt-revamp/node_modules/recharts/lib/animation/CSSTransitionAnimate.js
 var require_CSSTransitionAnimate = __commonJS({
-  "../node_modules/recharts/lib/animation/CSSTransitionAnimate.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/animation/CSSTransitionAnimate.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -48551,9 +48551,9 @@ var require_CSSTransitionAnimate = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/ErrorBar.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/ErrorBar.js
 var require_ErrorBar = __commonJS({
-  "../node_modules/recharts/lib/cartesian/ErrorBar.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/ErrorBar.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -48836,9 +48836,9 @@ var require_ErrorBar = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/selectActivePropsFromChartPointer.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/selectActivePropsFromChartPointer.js
 var require_selectActivePropsFromChartPointer = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/selectActivePropsFromChartPointer.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/selectActivePropsFromChartPointer.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -48857,9 +48857,9 @@ var require_selectActivePropsFromChartPointer = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/getRelativeCoordinate.js
+// ../wt-revamp/node_modules/recharts/lib/util/getRelativeCoordinate.js
 var require_getRelativeCoordinate = __commonJS({
-  "../node_modules/recharts/lib/util/getRelativeCoordinate.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/getRelativeCoordinate.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -48903,9 +48903,9 @@ var require_getRelativeCoordinate = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/mouseEventsMiddleware.js
+// ../wt-revamp/node_modules/recharts/lib/state/mouseEventsMiddleware.js
 var require_mouseEventsMiddleware = __commonJS({
-  "../node_modules/recharts/lib/state/mouseEventsMiddleware.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/mouseEventsMiddleware.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -48996,9 +48996,9 @@ var require_mouseEventsMiddleware = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/reduxDevtoolsJsonStringifyReplacer.js
+// ../wt-revamp/node_modules/recharts/lib/state/reduxDevtoolsJsonStringifyReplacer.js
 var require_reduxDevtoolsJsonStringifyReplacer = __commonJS({
-  "../node_modules/recharts/lib/state/reduxDevtoolsJsonStringifyReplacer.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/reduxDevtoolsJsonStringifyReplacer.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -49020,9 +49020,9 @@ var require_reduxDevtoolsJsonStringifyReplacer = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/rootPropsSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/rootPropsSlice.js
 var require_rootPropsSlice = __commonJS({
-  "../node_modules/recharts/lib/state/rootPropsSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/rootPropsSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -49071,9 +49071,9 @@ var require_rootPropsSlice = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/polarOptionsSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/polarOptionsSlice.js
 var require_polarOptionsSlice = __commonJS({
-  "../node_modules/recharts/lib/state/polarOptionsSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/polarOptionsSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -49109,9 +49109,9 @@ var require_polarOptionsSlice = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/keyboardEventsMiddleware.js
+// ../wt-revamp/node_modules/recharts/lib/state/keyboardEventsMiddleware.js
 var require_keyboardEventsMiddleware = __commonJS({
-  "../node_modules/recharts/lib/state/keyboardEventsMiddleware.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/keyboardEventsMiddleware.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -49305,9 +49305,9 @@ var require_keyboardEventsMiddleware = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/createEventProxy.js
+// ../wt-revamp/node_modules/recharts/lib/util/createEventProxy.js
 var require_createEventProxy = __commonJS({
-  "../node_modules/recharts/lib/util/createEventProxy.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/createEventProxy.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -49335,9 +49335,9 @@ var require_createEventProxy = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/externalEventsMiddleware.js
+// ../wt-revamp/node_modules/recharts/lib/state/externalEventsMiddleware.js
 var require_externalEventsMiddleware = __commonJS({
-  "../node_modules/recharts/lib/state/externalEventsMiddleware.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/externalEventsMiddleware.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -49434,9 +49434,9 @@ var require_externalEventsMiddleware = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/touchSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/touchSelectors.js
 var require_touchSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/touchSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/touchSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -49467,9 +49467,9 @@ var require_touchSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/touchEventsMiddleware.js
+// ../wt-revamp/node_modules/recharts/lib/state/touchEventsMiddleware.js
 var require_touchEventsMiddleware = __commonJS({
-  "../node_modules/recharts/lib/state/touchEventsMiddleware.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/touchEventsMiddleware.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -49595,9 +49595,9 @@ var require_touchEventsMiddleware = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/eventSettingsSlice.js
+// ../wt-revamp/node_modules/recharts/lib/state/eventSettingsSlice.js
 var require_eventSettingsSlice = __commonJS({
-  "../node_modules/recharts/lib/state/eventSettingsSlice.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/eventSettingsSlice.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -49632,9 +49632,9 @@ var require_eventSettingsSlice = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/store.js
+// ../wt-revamp/node_modules/recharts/lib/state/store.js
 var require_store = __commonJS({
-  "../node_modules/recharts/lib/state/store.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/store.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -49724,9 +49724,9 @@ var require_store = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/RechartsStoreProvider.js
+// ../wt-revamp/node_modules/recharts/lib/state/RechartsStoreProvider.js
 var require_RechartsStoreProvider = __commonJS({
-  "../node_modules/recharts/lib/state/RechartsStoreProvider.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/RechartsStoreProvider.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -49776,9 +49776,9 @@ var require_RechartsStoreProvider = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/ReportMainChartProps.js
+// ../wt-revamp/node_modules/recharts/lib/state/ReportMainChartProps.js
 var require_ReportMainChartProps = __commonJS({
-  "../node_modules/recharts/lib/state/ReportMainChartProps.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/ReportMainChartProps.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -49809,9 +49809,9 @@ var require_ReportMainChartProps = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/ReportChartProps.js
+// ../wt-revamp/node_modules/recharts/lib/state/ReportChartProps.js
 var require_ReportChartProps = __commonJS({
-  "../node_modules/recharts/lib/state/ReportChartProps.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/ReportChartProps.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -49831,9 +49831,9 @@ var require_ReportChartProps = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/ReportEventSettings.js
+// ../wt-revamp/node_modules/recharts/lib/state/ReportEventSettings.js
 var require_ReportEventSettings = __commonJS({
-  "../node_modules/recharts/lib/state/ReportEventSettings.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/ReportEventSettings.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -49855,9 +49855,9 @@ var require_ReportEventSettings = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/zIndex/ZIndexPortal.js
+// ../wt-revamp/node_modules/recharts/lib/zIndex/ZIndexPortal.js
 var require_ZIndexPortal = __commonJS({
-  "../node_modules/recharts/lib/zIndex/ZIndexPortal.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/zIndex/ZIndexPortal.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -49935,9 +49935,9 @@ var require_ZIndexPortal = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/container/RootSurface.js
+// ../wt-revamp/node_modules/recharts/lib/container/RootSurface.js
 var require_RootSurface = __commonJS({
-  "../node_modules/recharts/lib/container/RootSurface.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/container/RootSurface.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -50087,9 +50087,9 @@ var require_RootSurface = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/useReportScale.js
+// ../wt-revamp/node_modules/recharts/lib/util/useReportScale.js
 var require_useReportScale = __commonJS({
-  "../node_modules/recharts/lib/util/useReportScale.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/useReportScale.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -50120,9 +50120,9 @@ var require_useReportScale = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/chart/RechartsWrapper.js
+// ../wt-revamp/node_modules/recharts/lib/chart/RechartsWrapper.js
 var require_RechartsWrapper = __commonJS({
-  "../node_modules/recharts/lib/chart/RechartsWrapper.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/RechartsWrapper.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -50523,9 +50523,9 @@ var require_RechartsWrapper = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/chart/CategoricalChart.js
+// ../wt-revamp/node_modules/recharts/lib/chart/CategoricalChart.js
 var require_CategoricalChart = __commonJS({
-  "../node_modules/recharts/lib/chart/CategoricalChart.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/CategoricalChart.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -50622,9 +50622,9 @@ var require_CategoricalChart = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/chart/CartesianChart.js
+// ../wt-revamp/node_modules/recharts/lib/chart/CartesianChart.js
 var require_CartesianChart = __commonJS({
-  "../node_modules/recharts/lib/chart/CartesianChart.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/CartesianChart.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -50768,9 +50768,9 @@ var require_CartesianChart = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/chart/LineChart.js
+// ../wt-revamp/node_modules/recharts/lib/chart/LineChart.js
 var require_LineChart = __commonJS({
-  "../node_modules/recharts/lib/chart/LineChart.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/LineChart.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -50809,9 +50809,9 @@ var require_LineChart = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/chart/BarChart.js
+// ../wt-revamp/node_modules/recharts/lib/chart/BarChart.js
 var require_BarChart = __commonJS({
-  "../node_modules/recharts/lib/chart/BarChart.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/BarChart.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -50850,9 +50850,9 @@ var require_BarChart = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/ReportPolarOptions.js
+// ../wt-revamp/node_modules/recharts/lib/state/ReportPolarOptions.js
 var require_ReportPolarOptions = __commonJS({
-  "../node_modules/recharts/lib/state/ReportPolarOptions.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/ReportPolarOptions.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -50872,9 +50872,9 @@ var require_ReportPolarOptions = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/chart/PolarChart.js
+// ../wt-revamp/node_modules/recharts/lib/chart/PolarChart.js
 var require_PolarChart = __commonJS({
-  "../node_modules/recharts/lib/chart/PolarChart.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/PolarChart.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -51051,9 +51051,9 @@ var require_PolarChart = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/chart/PieChart.js
+// ../wt-revamp/node_modules/recharts/lib/chart/PieChart.js
 var require_PieChart = __commonJS({
-  "../node_modules/recharts/lib/chart/PieChart.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/PieChart.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -51137,9 +51137,9 @@ var require_PieChart = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/array/flatten.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/array/flatten.js
 var require_flatten2 = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/array/flatten.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/array/flatten.js"(exports) {
     init_define_import_meta_env();
     var require_isArrayLike2 = require_isArrayLike();
     function flatten(value, depth = 1) {
@@ -51161,9 +51161,9 @@ var require_flatten2 = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/object/unset.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/object/unset.js
 var require_unset = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/object/unset.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/object/unset.js"(exports) {
     init_define_import_meta_env();
     var require_isUnsafeProperty2 = require_isUnsafeProperty();
     var require_isDeepKey2 = require_isDeepKey();
@@ -51215,9 +51215,9 @@ var require_unset = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/_internal/isPrototype.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/isPrototype.js
 var require_isPrototype = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/_internal/isPrototype.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/isPrototype.js"(exports) {
     init_define_import_meta_env();
     function isPrototype(value) {
       const constructor = value?.constructor;
@@ -51227,9 +51227,9 @@ var require_isPrototype = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/predicate/isTypedArray.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isTypedArray.js
 var require_isTypedArray2 = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/predicate/isTypedArray.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/predicate/isTypedArray.js"(exports) {
     init_define_import_meta_env();
     var require_isTypedArray3 = require_isTypedArray();
     function isTypedArray(x) {
@@ -51239,9 +51239,9 @@ var require_isTypedArray2 = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/util/toInteger.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/util/toInteger.js
 var require_toInteger = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/util/toInteger.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/util/toInteger.js"(exports) {
     init_define_import_meta_env();
     var require_toFinite2 = require_toFinite();
     function toInteger(value) {
@@ -51253,9 +51253,9 @@ var require_toInteger = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/util/times.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/util/times.js
 var require_times = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/util/times.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/util/times.js"(exports) {
     init_define_import_meta_env();
     var require_toInteger2 = require_toInteger();
     function times(n2, getValue) {
@@ -51269,9 +51269,9 @@ var require_times = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/object/keysIn.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/object/keysIn.js
 var require_keysIn = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/object/keysIn.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/object/keysIn.js"(exports) {
     init_define_import_meta_env();
     var require_isBuffer2 = require_isBuffer();
     var require_isArrayLike2 = require_isArrayLike();
@@ -51318,9 +51318,9 @@ var require_keysIn = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/_internal/getSymbolsIn.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/getSymbolsIn.js
 var require_getSymbolsIn = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/_internal/getSymbolsIn.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/_internal/getSymbolsIn.js"(exports) {
     init_define_import_meta_env();
     var require_getSymbols2 = require_getSymbols();
     function getSymbolsIn(object) {
@@ -51335,9 +51335,9 @@ var require_getSymbolsIn = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/object/omit.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/object/omit.js
 var require_omit = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/object/omit.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/object/omit.js"(exports) {
     init_define_import_meta_env();
     var require_isPlainObject3 = require_isPlainObject();
     var require_isDeepKey2 = require_isDeepKey();
@@ -51398,17 +51398,17 @@ var require_omit = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/compat/omit.js
+// ../wt-revamp/node_modules/es-toolkit/compat/omit.js
 var require_omit2 = __commonJS({
-  "../node_modules/es-toolkit/compat/omit.js"(exports, module) {
+  "../wt-revamp/node_modules/es-toolkit/compat/omit.js"(exports, module) {
     init_define_import_meta_env();
     module.exports = require_omit().omit;
   }
 });
 
-// ../node_modules/recharts/lib/chart/Treemap.js
+// ../wt-revamp/node_modules/recharts/lib/chart/Treemap.js
 var require_Treemap = __commonJS({
-  "../node_modules/recharts/lib/chart/Treemap.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/Treemap.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -52284,9 +52284,9 @@ var require_Treemap = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/dist/compat/math/sumBy.js
+// ../wt-revamp/node_modules/es-toolkit/dist/compat/math/sumBy.js
 var require_sumBy = __commonJS({
-  "../node_modules/es-toolkit/dist/compat/math/sumBy.js"(exports) {
+  "../wt-revamp/node_modules/es-toolkit/dist/compat/math/sumBy.js"(exports) {
     init_define_import_meta_env();
     var require_iteratee2 = require_iteratee();
     function sumBy(array, iteratee$1) {
@@ -52304,17 +52304,17 @@ var require_sumBy = __commonJS({
   }
 });
 
-// ../node_modules/es-toolkit/compat/sumBy.js
+// ../wt-revamp/node_modules/es-toolkit/compat/sumBy.js
 var require_sumBy2 = __commonJS({
-  "../node_modules/es-toolkit/compat/sumBy.js"(exports, module) {
+  "../wt-revamp/node_modules/es-toolkit/compat/sumBy.js"(exports, module) {
     init_define_import_meta_env();
     module.exports = require_sumBy().sumBy;
   }
 });
 
-// ../node_modules/recharts/lib/chart/Sankey.js
+// ../wt-revamp/node_modules/recharts/lib/chart/Sankey.js
 var require_Sankey = __commonJS({
-  "../node_modules/recharts/lib/chart/Sankey.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/Sankey.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -53320,9 +53320,9 @@ var require_Sankey = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/chart/RadarChart.js
+// ../wt-revamp/node_modules/recharts/lib/chart/RadarChart.js
 var require_RadarChart = __commonJS({
-  "../node_modules/recharts/lib/chart/RadarChart.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/RadarChart.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -53406,9 +53406,9 @@ var require_RadarChart = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/chart/ScatterChart.js
+// ../wt-revamp/node_modules/recharts/lib/chart/ScatterChart.js
 var require_ScatterChart = __commonJS({
-  "../node_modules/recharts/lib/chart/ScatterChart.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/ScatterChart.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -53447,9 +53447,9 @@ var require_ScatterChart = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/chart/AreaChart.js
+// ../wt-revamp/node_modules/recharts/lib/chart/AreaChart.js
 var require_AreaChart = __commonJS({
-  "../node_modules/recharts/lib/chart/AreaChart.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/AreaChart.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -53488,9 +53488,9 @@ var require_AreaChart = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/chart/RadialBarChart.js
+// ../wt-revamp/node_modules/recharts/lib/chart/RadialBarChart.js
 var require_RadialBarChart = __commonJS({
-  "../node_modules/recharts/lib/chart/RadialBarChart.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/RadialBarChart.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -53574,9 +53574,9 @@ var require_RadialBarChart = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/chart/ComposedChart.js
+// ../wt-revamp/node_modules/recharts/lib/chart/ComposedChart.js
 var require_ComposedChart = __commonJS({
-  "../node_modules/recharts/lib/chart/ComposedChart.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/ComposedChart.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -53615,9 +53615,9 @@ var require_ComposedChart = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/chart/SunburstChart.js
+// ../wt-revamp/node_modules/recharts/lib/chart/SunburstChart.js
 var require_SunburstChart = __commonJS({
-  "../node_modules/recharts/lib/chart/SunburstChart.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/SunburstChart.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -53996,9 +53996,9 @@ var require_SunburstChart = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/FunnelUtils.js
+// ../wt-revamp/node_modules/recharts/lib/util/FunnelUtils.js
 var require_FunnelUtils = __commonJS({
-  "../node_modules/recharts/lib/util/FunnelUtils.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/FunnelUtils.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -54038,9 +54038,9 @@ var require_FunnelUtils = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/state/selectors/funnelSelectors.js
+// ../wt-revamp/node_modules/recharts/lib/state/selectors/funnelSelectors.js
 var require_funnelSelectors = __commonJS({
-  "../node_modules/recharts/lib/state/selectors/funnelSelectors.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/state/selectors/funnelSelectors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -54136,9 +54136,9 @@ var require_funnelSelectors = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/cartesian/Funnel.js
+// ../wt-revamp/node_modules/recharts/lib/cartesian/Funnel.js
 var require_Funnel = __commonJS({
-  "../node_modules/recharts/lib/cartesian/Funnel.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/cartesian/Funnel.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -54666,9 +54666,9 @@ var require_Funnel = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/chart/FunnelChart.js
+// ../wt-revamp/node_modules/recharts/lib/chart/FunnelChart.js
 var require_FunnelChart = __commonJS({
-  "../node_modules/recharts/lib/chart/FunnelChart.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/chart/FunnelChart.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -54707,9 +54707,9 @@ var require_FunnelChart = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/createCartesianCharts.js
+// ../wt-revamp/node_modules/recharts/lib/util/createCartesianCharts.js
 var require_createCartesianCharts = __commonJS({
-  "../node_modules/recharts/lib/util/createCartesianCharts.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/createCartesianCharts.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -54819,9 +54819,9 @@ var require_createCartesianCharts = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/util/createPolarCharts.js
+// ../wt-revamp/node_modules/recharts/lib/util/createPolarCharts.js
 var require_createPolarCharts = __commonJS({
-  "../node_modules/recharts/lib/util/createPolarCharts.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/util/createPolarCharts.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -54918,9 +54918,9 @@ var require_createPolarCharts = __commonJS({
   }
 });
 
-// ../node_modules/recharts/lib/index.js
+// ../wt-revamp/node_modules/recharts/lib/index.js
 var require_lib = __commonJS({
-  "../node_modules/recharts/lib/index.js"(exports) {
+  "../wt-revamp/node_modules/recharts/lib/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", {
@@ -55502,9 +55502,9 @@ var require_lib = __commonJS({
   }
 });
 
-// ../node_modules/xlsx/dist/cpexcel.js
+// ../wt-revamp/node_modules/xlsx/dist/cpexcel.js
 var require_cpexcel = __commonJS({
-  "../node_modules/xlsx/dist/cpexcel.js"(exports, module) {
+  "../wt-revamp/node_modules/xlsx/dist/cpexcel.js"(exports, module) {
     init_define_import_meta_env();
     var cptable2 = { version: "1.15.0" };
     cptable2[437] = (function() {
@@ -58757,9 +58757,9 @@ var require_cpexcel = __commonJS({
   }
 });
 
-// ../node_modules/xlsx/xlsx.js
+// ../wt-revamp/node_modules/xlsx/xlsx.js
 var require_xlsx = __commonJS({
-  "../node_modules/xlsx/xlsx.js"(exports, module) {
+  "../wt-revamp/node_modules/xlsx/xlsx.js"(exports, module) {
     init_define_import_meta_env();
     var XLSX2 = {};
     function make_xlsx_lib(XLSX3) {
@@ -66729,9 +66729,9 @@ var require_xlsx = __commonJS({
       function parse_BIFF2NUM(blob) {
         var cell = parse_XLSCell(blob, 6);
         ++blob.l;
-        var num2 = parse_Xnum(blob, 8);
+        var num3 = parse_Xnum(blob, 8);
         cell.t = "n";
-        cell.val = num2;
+        cell.val = num3;
         return cell;
       }
       function write_BIFF2NUM(r, c, val) {
@@ -66743,9 +66743,9 @@ var require_xlsx = __commonJS({
       function parse_BIFF2INT(blob) {
         var cell = parse_XLSCell(blob, 6);
         ++blob.l;
-        var num2 = blob.read_shift(2);
+        var num3 = blob.read_shift(2);
         cell.t = "n";
-        cell.val = num2;
+        cell.val = num3;
         return cell;
       }
       function write_BIFF2INT(r, c, val) {
@@ -76243,12 +76243,12 @@ var require_xlsx = __commonJS({
       }
       function parse_Cache(data) {
         var col = [];
-        var num2 = data.match(/^<c:numCache>/);
+        var num3 = data.match(/^<c:numCache>/);
         var f;
         (data.match(/<c:pt idx="(\d*)">(.*?)<\/c:pt>/mg) || []).forEach(function(pt) {
           var q = pt.match(/<c:pt idx="(\d*?)"><c:v>(.*)<\/c:v><\/c:pt>/);
           if (!q) return;
-          col[+q[1]] = num2 ? +q[2] : q[2];
+          col[+q[1]] = num3 ? +q[2] : q[2];
         });
         var nf = unescapexml((data.match(/<c:formatCode>([\s\S]*?)<\/c:formatCode>/) || ["", "General"])[1]);
         (data.match(/<c:f>(.*?)<\/c:f>/mg) || []).forEach(function(F) {
@@ -86121,12 +86121,12 @@ var require_xlsx = __commonJS({
         var out = [], ptr = [0];
         while (ptr[0] < buf.length) {
           var off = ptr[0];
-          var num2 = parse_varint49(buf, ptr);
-          var type = num2 & 7;
-          num2 = Math.floor(num2 / 8);
+          var num3 = parse_varint49(buf, ptr);
+          var type = num3 & 7;
+          num3 = Math.floor(num3 / 8);
           var len = 0;
           var res;
-          if (num2 == 0)
+          if (num3 == 0)
             break;
           switch (type) {
             case 0:
@@ -86155,13 +86155,13 @@ var require_xlsx = __commonJS({
             case 3:
             case 4:
             default:
-              throw new Error("PB Type ".concat(type, " for Field ").concat(num2, " at offset ").concat(off));
+              throw new Error("PB Type ".concat(type, " for Field ").concat(num3, " at offset ").concat(off));
           }
           var v = { data: res, type };
-          if (out[num2] == null)
-            out[num2] = [v];
+          if (out[num3] == null)
+            out[num3] = [v];
           else
-            out[num2].push(v);
+            out[num3].push(v);
         }
         return out;
       }
@@ -88726,7 +88726,7 @@ var require_xlsx = __commonJS({
   }
 });
 
-// ../node_modules/tslib/tslib.es6.mjs
+// ../wt-revamp/node_modules/tslib/tslib.es6.mjs
 var tslib_es6_exports = {};
 __export(tslib_es6_exports, {
   __addDisposableResource: () => __addDisposableResource,
@@ -89165,7 +89165,7 @@ function __rewriteRelativeImportExtension(path, preserveJsx) {
 }
 var extendStatics, __assign, __createBinding, __setModuleDefault, ownKeys, _SuppressedError, tslib_es6_default;
 var init_tslib_es6 = __esm({
-  "../node_modules/tslib/tslib.es6.mjs"() {
+  "../wt-revamp/node_modules/tslib/tslib.es6.mjs"() {
     init_define_import_meta_env();
     extendStatics = function(d, b) {
       extendStatics = Object.setPrototypeOf || { __proto__: [] } instanceof Array && function(d2, b2) {
@@ -89252,9 +89252,9 @@ var init_tslib_es6 = __esm({
   }
 });
 
-// ../node_modules/@supabase/functions-js/dist/main/helper.js
+// ../wt-revamp/node_modules/@supabase/functions-js/dist/main/helper.js
 var require_helper = __commonJS({
-  "../node_modules/@supabase/functions-js/dist/main/helper.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/functions-js/dist/main/helper.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -89269,9 +89269,9 @@ var require_helper = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/functions-js/dist/main/types.js
+// ../wt-revamp/node_modules/@supabase/functions-js/dist/main/types.js
 var require_types2 = __commonJS({
-  "../node_modules/@supabase/functions-js/dist/main/types.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/functions-js/dist/main/types.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -89330,9 +89330,9 @@ var require_types2 = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/functions-js/dist/main/FunctionsClient.js
+// ../wt-revamp/node_modules/@supabase/functions-js/dist/main/FunctionsClient.js
 var require_FunctionsClient = __commonJS({
-  "../node_modules/@supabase/functions-js/dist/main/FunctionsClient.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/functions-js/dist/main/FunctionsClient.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -89617,9 +89617,9 @@ var require_FunctionsClient = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/functions-js/dist/main/index.js
+// ../wt-revamp/node_modules/@supabase/functions-js/dist/main/index.js
 var require_main = __commonJS({
-  "../node_modules/@supabase/functions-js/dist/main/index.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/functions-js/dist/main/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -89647,7 +89647,7 @@ var require_main = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/postgrest-js/dist/index.mjs
+// ../wt-revamp/node_modules/@supabase/postgrest-js/dist/index.mjs
 function sleep(ms, signal) {
   return new Promise((resolve) => {
     if (signal === null || signal === void 0 ? void 0 : signal.aborted) {
@@ -89724,7 +89724,7 @@ function _objectSpread2(e) {
 }
 var DEFAULT_MAX_RETRIES, getRetryDelay, RETRYABLE_STATUS_CODES, RETRYABLE_METHODS, PostgrestError, PostgrestBuilder, PostgrestTransformBuilder, PostgrestReservedCharsRegexp, PostgrestFilterBuilder, PostgrestQueryBuilder, PostgrestClient;
 var init_dist = __esm({
-  "../node_modules/@supabase/postgrest-js/dist/index.mjs"() {
+  "../wt-revamp/node_modules/@supabase/postgrest-js/dist/index.mjs"() {
     init_define_import_meta_env();
     DEFAULT_MAX_RETRIES = 3;
     getRetryDelay = (attemptIndex) => Math.min(1e3 * 2 ** attemptIndex, 3e4);
@@ -93431,9 +93431,9 @@ ${cause.stack}`;
   }
 });
 
-// ../node_modules/@supabase/realtime-js/dist/main/lib/websocket-factory.js
+// ../wt-revamp/node_modules/@supabase/realtime-js/dist/main/lib/websocket-factory.js
 var require_websocket_factory = __commonJS({
-  "../node_modules/@supabase/realtime-js/dist/main/lib/websocket-factory.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/realtime-js/dist/main/lib/websocket-factory.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -93543,9 +93543,9 @@ Suggested solution: ${env.workaround}`;
   }
 });
 
-// ../node_modules/@supabase/realtime-js/dist/main/lib/version.js
+// ../wt-revamp/node_modules/@supabase/realtime-js/dist/main/lib/version.js
 var require_version = __commonJS({
-  "../node_modules/@supabase/realtime-js/dist/main/lib/version.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/realtime-js/dist/main/lib/version.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -93554,9 +93554,9 @@ var require_version = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/realtime-js/dist/main/lib/constants.js
+// ../wt-revamp/node_modules/@supabase/realtime-js/dist/main/lib/constants.js
 var require_constants = __commonJS({
-  "../node_modules/@supabase/realtime-js/dist/main/lib/constants.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/realtime-js/dist/main/lib/constants.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -93603,9 +93603,9 @@ var require_constants = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/realtime-js/dist/main/lib/serializer.js
+// ../wt-revamp/node_modules/@supabase/realtime-js/dist/main/lib/serializer.js
 var require_serializer = __commonJS({
-  "../node_modules/@supabase/realtime-js/dist/main/lib/serializer.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/realtime-js/dist/main/lib/serializer.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -93758,9 +93758,9 @@ var require_serializer = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/realtime-js/dist/main/lib/transformers.js
+// ../wt-revamp/node_modules/@supabase/realtime-js/dist/main/lib/transformers.js
 var require_transformers = __commonJS({
-  "../node_modules/@supabase/realtime-js/dist/main/lib/transformers.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/realtime-js/dist/main/lib/transformers.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -93938,9 +93938,9 @@ var require_transformers = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/phoenix/priv/static/phoenix.cjs.js
+// ../wt-revamp/node_modules/@supabase/phoenix/priv/static/phoenix.cjs.js
 var require_phoenix_cjs = __commonJS({
-  "../node_modules/@supabase/phoenix/priv/static/phoenix.cjs.js"(exports, module) {
+  "../wt-revamp/node_modules/@supabase/phoenix/priv/static/phoenix.cjs.js"(exports, module) {
     "use strict";
     init_define_import_meta_env();
     var __defProp2 = Object.defineProperty;
@@ -95791,9 +95791,9 @@ var require_phoenix_cjs = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/realtime-js/dist/main/phoenix/presenceAdapter.js
+// ../wt-revamp/node_modules/@supabase/realtime-js/dist/main/phoenix/presenceAdapter.js
 var require_presenceAdapter = __commonJS({
-  "../node_modules/@supabase/realtime-js/dist/main/phoenix/presenceAdapter.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/realtime-js/dist/main/phoenix/presenceAdapter.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -95892,9 +95892,9 @@ var require_presenceAdapter = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/realtime-js/dist/main/RealtimePresence.js
+// ../wt-revamp/node_modules/@supabase/realtime-js/dist/main/RealtimePresence.js
 var require_RealtimePresence = __commonJS({
-  "../node_modules/@supabase/realtime-js/dist/main/RealtimePresence.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/realtime-js/dist/main/RealtimePresence.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -95937,9 +95937,9 @@ var require_RealtimePresence = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/realtime-js/dist/main/lib/normalizeChannelError.js
+// ../wt-revamp/node_modules/@supabase/realtime-js/dist/main/lib/normalizeChannelError.js
 var require_normalizeChannelError = __commonJS({
-  "../node_modules/@supabase/realtime-js/dist/main/lib/normalizeChannelError.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/realtime-js/dist/main/lib/normalizeChannelError.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -95964,9 +95964,9 @@ var require_normalizeChannelError = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/realtime-js/dist/main/phoenix/channelAdapter.js
+// ../wt-revamp/node_modules/@supabase/realtime-js/dist/main/phoenix/channelAdapter.js
 var require_channelAdapter = __commonJS({
-  "../node_modules/@supabase/realtime-js/dist/main/phoenix/channelAdapter.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/realtime-js/dist/main/phoenix/channelAdapter.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -96072,9 +96072,9 @@ var require_channelAdapter = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/realtime-js/dist/main/RealtimePostgresFilterBuilder.js
+// ../wt-revamp/node_modules/@supabase/realtime-js/dist/main/RealtimePostgresFilterBuilder.js
 var require_RealtimePostgresFilterBuilder = __commonJS({
-  "../node_modules/@supabase/realtime-js/dist/main/RealtimePostgresFilterBuilder.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/realtime-js/dist/main/RealtimePostgresFilterBuilder.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -96197,9 +96197,9 @@ var require_RealtimePostgresFilterBuilder = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/realtime-js/dist/main/RealtimeChannel.js
+// ../wt-revamp/node_modules/@supabase/realtime-js/dist/main/RealtimeChannel.js
 var require_RealtimeChannel = __commonJS({
-  "../node_modules/@supabase/realtime-js/dist/main/RealtimeChannel.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/realtime-js/dist/main/RealtimeChannel.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -96929,9 +96929,9 @@ var require_RealtimeChannel = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/realtime-js/dist/main/phoenix/socketAdapter.js
+// ../wt-revamp/node_modules/@supabase/realtime-js/dist/main/phoenix/socketAdapter.js
 var require_socketAdapter = __commonJS({
-  "../node_modules/@supabase/realtime-js/dist/main/phoenix/socketAdapter.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/realtime-js/dist/main/phoenix/socketAdapter.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -97048,9 +97048,9 @@ var require_socketAdapter = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/realtime-js/dist/main/RealtimeClient.js
+// ../wt-revamp/node_modules/@supabase/realtime-js/dist/main/RealtimeClient.js
 var require_RealtimeClient = __commonJS({
-  "../node_modules/@supabase/realtime-js/dist/main/RealtimeClient.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/realtime-js/dist/main/RealtimeClient.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -97703,9 +97703,9 @@ var require_RealtimeClient = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/realtime-js/dist/main/index.js
+// ../wt-revamp/node_modules/@supabase/realtime-js/dist/main/index.js
 var require_main2 = __commonJS({
-  "../node_modules/@supabase/realtime-js/dist/main/index.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/realtime-js/dist/main/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -97743,7 +97743,7 @@ var require_main2 = __commonJS({
   }
 });
 
-// ../node_modules/iceberg-js/dist/index.mjs
+// ../wt-revamp/node_modules/iceberg-js/dist/index.mjs
 function buildUrl(baseUrl, path, query) {
   const url = new URL(path, baseUrl);
   if (query) {
@@ -97819,7 +97819,7 @@ function namespaceToPath2(namespace) {
 }
 var IcebergError, NamespaceOperations, TableOperations, IcebergRestCatalog;
 var init_dist2 = __esm({
-  "../node_modules/iceberg-js/dist/index.mjs"() {
+  "../wt-revamp/node_modules/iceberg-js/dist/index.mjs"() {
     init_define_import_meta_env();
     IcebergError = class extends Error {
       constructor(message, opts) {
@@ -98282,7 +98282,7 @@ var init_dist2 = __esm({
   }
 });
 
-// ../node_modules/@supabase/storage-js/dist/index.mjs
+// ../wt-revamp/node_modules/@supabase/storage-js/dist/index.mjs
 function _typeof2(o) {
   "@babel/helpers - typeof";
   return _typeof2 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o$1) {
@@ -98384,7 +98384,7 @@ function createFetchApi(namespace = "storage") {
 }
 var StorageError, StorageApiError, StorageUnknownError, resolveFetch, isPlainObject3, recursiveToCamel, isValidBucketName, encodeStoragePath, _getErrorMessage, handleError, _getRequestParams, defaultApi, get2, post, put, head, remove, vectorsApi, BaseApiClient, _Symbol$toStringTag$1, StreamDownloadBuilder, _Symbol$toStringTag, BlobDownloadBuilder, DEFAULT_SEARCH_OPTIONS, DEFAULT_FILE_OPTIONS, StorageFileApi, version, DEFAULT_HEADERS, StorageBucketApi, StorageAnalyticsClient, VectorIndexApi, VectorDataApi, VectorBucketApi, StorageVectorsClient, VectorBucketScope, VectorIndexScope, StorageClient;
 var init_dist3 = __esm({
-  "../node_modules/@supabase/storage-js/dist/index.mjs"() {
+  "../wt-revamp/node_modules/@supabase/storage-js/dist/index.mjs"() {
     init_define_import_meta_env();
     init_dist2();
     StorageError = class extends Error {
@@ -101079,9 +101079,9 @@ var init_dist3 = __esm({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/lib/version.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/version.js
 var require_version2 = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/lib/version.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/version.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -101090,9 +101090,9 @@ var require_version2 = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/lib/constants.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/constants.js
 var require_constants2 = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/lib/constants.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/constants.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -101125,9 +101125,9 @@ var require_constants2 = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/lib/errors.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/errors.js
 var require_errors = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/lib/errors.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/errors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -101284,9 +101284,9 @@ var require_errors = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/lib/base64url.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/base64url.js
 var require_base64url = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/lib/base64url.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/base64url.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -101475,9 +101475,9 @@ var require_base64url = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/lib/helpers.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/helpers.js
 var require_helpers = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/lib/helpers.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/helpers.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -101892,9 +101892,9 @@ var require_helpers = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/lib/fetch.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/fetch.js
 var require_fetch = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/lib/fetch.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/fetch.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -102077,9 +102077,9 @@ var require_fetch = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/lib/types.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/types.js
 var require_types3 = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/lib/types.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/types.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -102088,9 +102088,9 @@ var require_types3 = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/GoTrueAdminApi.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/GoTrueAdminApi.js
 var require_GoTrueAdminApi = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/GoTrueAdminApi.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/GoTrueAdminApi.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -103175,9 +103175,9 @@ var require_GoTrueAdminApi = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/lib/local-storage.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/local-storage.js
 var require_local_storage = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/lib/local-storage.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/local-storage.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -103198,9 +103198,9 @@ var require_local_storage = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/lib/locks.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/locks.js
 var require_locks = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/lib/locks.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/locks.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -103377,9 +103377,9 @@ var require_locks = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/lib/polyfills.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/polyfills.js
 var require_polyfills = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/lib/polyfills.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/polyfills.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -103405,9 +103405,9 @@ var require_polyfills = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/lib/web3/ethereum.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/web3/ethereum.js
 var require_ethereum = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/lib/web3/ethereum.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/web3/ethereum.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -103484,9 +103484,9 @@ ${suffix}`;
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/lib/webauthn.errors.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/webauthn.errors.js
 var require_webauthn_errors = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/lib/webauthn.errors.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/webauthn.errors.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -103676,9 +103676,9 @@ var require_webauthn_errors = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/lib/webauthn.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/webauthn.js
 var require_webauthn = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/lib/webauthn.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/lib/webauthn.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -104236,9 +104236,9 @@ var require_webauthn = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/GoTrueClient.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/GoTrueClient.js
 var require_GoTrueClient = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/GoTrueClient.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/GoTrueClient.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -109446,9 +109446,9 @@ var require_GoTrueClient = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/AuthAdminApi.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/AuthAdminApi.js
 var require_AuthAdminApi = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/AuthAdminApi.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/AuthAdminApi.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -109459,9 +109459,9 @@ var require_AuthAdminApi = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/AuthClient.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/AuthClient.js
 var require_AuthClient = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/AuthClient.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/AuthClient.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -109472,9 +109472,9 @@ var require_AuthClient = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/auth-js/dist/main/index.js
+// ../wt-revamp/node_modules/@supabase/auth-js/dist/main/index.js
 var require_main3 = __commonJS({
-  "../node_modules/@supabase/auth-js/dist/main/index.js"(exports) {
+  "../wt-revamp/node_modules/@supabase/auth-js/dist/main/index.js"(exports) {
     "use strict";
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -109506,7 +109506,7 @@ var require_main3 = __commonJS({
   }
 });
 
-// ../node_modules/@supabase/supabase-js/dist/index.mjs
+// ../wt-revamp/node_modules/@supabase/supabase-js/dist/index.mjs
 var dist_exports = {};
 __export(dist_exports, {
   FunctionRegion: () => import_functions_js.FunctionRegion,
@@ -109745,7 +109745,7 @@ function shouldShowDeprecationWarning() {
 }
 var import_functions_js, import_realtime_js, import_auth_js, version2, JS_ENV, JS_RUNTIME_VERSION, _Deno$version, _process$version, _runtimeMeta, DEFAULT_HEADERS2, DEFAULT_GLOBAL_OPTIONS, DEFAULT_DB_OPTIONS, DEFAULT_AUTH_OPTIONS, DEFAULT_REALTIME_OPTIONS, DEFAULT_TRACE_PROPAGATION_OPTIONS, otelModulePromise, OTEL_PKG, resolveFetch2, resolveHeadersConstructor, isNewApiKey, TEMP_KEY_PREFIX, warnedKeySubtypes, checkApiKeyFormat, fetchWithAuth, SupabaseAuthClient, SupabaseClient, createClient;
 var init_dist4 = __esm({
-  "../node_modules/@supabase/supabase-js/dist/index.mjs"() {
+  "../wt-revamp/node_modules/@supabase/supabase-js/dist/index.mjs"() {
     init_define_import_meta_env();
     import_functions_js = __toESM(require_main(), 1);
     init_dist();
@@ -110281,14 +110281,14 @@ var init_dist4 = __esm({
   }
 });
 
-// .pnl-src/src/intlSplit.js
+// frido-data-connector/.pnl-src/src/intlSplit.js
 var init_intlSplit = __esm({
-  ".pnl-src/src/intlSplit.js"() {
+  "frido-data-connector/.pnl-src/src/intlSplit.js"() {
     init_define_import_meta_env();
   }
 });
 
-// .pnl-src/src/dataCache.js
+// frido-data-connector/.pnl-src/src/dataCache.js
 function idbStore() {
   let dbp = null;
   const open = () => dbp ||= new Promise((resolve, reject) => {
@@ -110337,7 +110337,7 @@ async function clearDataCache() {
 }
 var MAX_BYTES, DB_NAME, FILES, store, backend;
 var init_dataCache = __esm({
-  ".pnl-src/src/dataCache.js"() {
+  "frido-data-connector/.pnl-src/src/dataCache.js"() {
     init_define_import_meta_env();
     init_authFetch();
     init_intlSplit();
@@ -110349,14 +110349,14 @@ var init_dataCache = __esm({
   }
 });
 
-// .pnl-src/src/supabase.js
+// frido-data-connector/.pnl-src/src/supabase.js
 var supabase_exports = {};
 __export(supabase_exports, {
   supabase: () => supabase
 });
 var supabaseUrl, supabaseAnonKey, supabase;
 var init_supabase = __esm({
-  ".pnl-src/src/supabase.js"() {
+  "frido-data-connector/.pnl-src/src/supabase.js"() {
     init_define_import_meta_env();
     init_dist4();
     init_dataCache();
@@ -110369,7 +110369,7 @@ var init_supabase = __esm({
   }
 });
 
-// .pnl-src/src/authFetch.js
+// frido-data-connector/.pnl-src/src/authFetch.js
 async function client() {
   return (await Promise.resolve().then(() => (init_supabase(), supabase_exports))).supabase;
 }
@@ -110388,26 +110388,26 @@ async function authFetch(url, options = {}) {
   return fetch(url, { ...options, headers: withToken(options.headers, refreshed.session.access_token) });
 }
 var init_authFetch = __esm({
-  ".pnl-src/src/authFetch.js"() {
+  "frido-data-connector/.pnl-src/src/authFetch.js"() {
     init_define_import_meta_env();
   }
 });
 
-// .pnl-src/entry.jsx
+// frido-data-connector/.pnl-src/entry.jsx
 init_define_import_meta_env();
 
-// .pnl-src/src/pnl/PnLPage.jsx
+// frido-data-connector/.pnl-src/src/pnl/PnLPage.jsx
 init_define_import_meta_env();
-import { useState as useState28, useMemo as useMemo14, useEffect as useEffect23, useRef as useRef18 } from "react";
+import { useState as useState30, useMemo as useMemo14, useEffect as useEffect24, useRef as useRef19 } from "react";
 
-// .pnl-src/src/pnl/PnLChannelTab.jsx
+// frido-data-connector/.pnl-src/src/pnl/PnLChannelTab.jsx
 init_define_import_meta_env();
 import { useState as useState12, useRef as useRef9, useEffect as useEffect10, useMemo as useMemo6 } from "react";
 
-// .pnl-src/src/utils.js
+// frido-data-connector/.pnl-src/src/utils.js
 init_define_import_meta_env();
 
-// .pnl-src/src/theme.js
+// frido-data-connector/.pnl-src/src/theme.js
 init_define_import_meta_env();
 var DEFAULT_THEME = "forest";
 var tokenCache = /* @__PURE__ */ new Map();
@@ -110425,7 +110425,7 @@ function cssVar(name, fallback = "") {
   return v;
 }
 
-// .pnl-src/src/config/metricTargets.js
+// frido-data-connector/.pnl-src/src/config/metricTargets.js
 init_define_import_meta_env();
 var PNL_RULE_BARS = {
   d2c: { label: "D2C", cm1: 30, cogs: 50, gm: null, ret: 25, cm2Target: 15, aspDrop: 10, retUp: 3 },
@@ -110467,8 +110467,21 @@ var SUPPORT_RULES = {
   per100UpPct: 10
   // 'Contacts per 100 orders up': ▲ at least this %
 };
+var returnPctByChannel = {
+  Shopify: { amber: 23, red: 25 },
+  Amazon: { amber: 18, red: 20 },
+  Flipkart: { amber: 13, red: 15 },
+  Myntra: { amber: 13, red: 15 },
+  Blinkit: { amber: 3, red: 5 },
+  Instamart: { amber: 3, red: 5 },
+  Zepto: { amber: 3, red: 5 },
+  CRED: { amber: 8, red: 10 },
+  Firstcry: { amber: 8, red: 10 },
+  EBO: { amber: 8, red: 10 },
+  offline_sales: { amber: 8, red: 10 }
+};
 
-// .pnl-src/src/utils.js
+// frido-data-connector/.pnl-src/src/utils.js
 var tok = (name, fallback) => cssVar(name, fallback);
 var C = {
   get acc() {
@@ -110669,7 +110682,7 @@ function exportCSV(rows, filename = "frido_export.csv") {
   URL.revokeObjectURL(url);
 }
 
-// .pnl-src/src/pnl/pnlUtils.js
+// frido-data-connector/.pnl-src/src/pnl/pnlUtils.js
 init_define_import_meta_env();
 var fmtSigned = (v) => v < 0 ? `\u2212${fmt(-v)}` : fmt(v);
 var isMobilityWhitelistCategory = (catName) => catName === void 0 || catName === "Mobility" || /^sparepart/i.test(catName || "");
@@ -110852,7 +110865,7 @@ function perUnitWaterfall({ sellingPriceIncGst, gstRate, cogsPerUnit, weightGm, 
   return { grossIncGst, excGst, netRev, cogs, gm, logistics, fulfilment, paymentGw, softwareFee, snd, cm1 };
 }
 
-// .pnl-src/src/responsive/useBreakpoint.js
+// frido-data-connector/.pnl-src/src/responsive/useBreakpoint.js
 init_define_import_meta_env();
 import { useSyncExternalStore } from "react";
 var BREAKPOINTS = { xs: 0, sm: 480, md: 768, lg: 1024, xl: 1280, "2xl": 1536 };
@@ -110908,9 +110921,18 @@ function useViewportWidth() {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot).width;
 }
 
-// .pnl-src/src/components.jsx
+// frido-data-connector/.pnl-src/src/components.jsx
 init_define_import_meta_env();
 import { useState, useRef, Fragment, useEffect } from "react";
+
+// frido-data-connector/.pnl-src/src/shell/seriesPalette.js
+init_define_import_meta_env();
+var SERIES = ["#1f5a3d", "#2f7a55", "#5e9a78", "#8fb8a0", "#c4dccd", "#6b7c86", "#95a3ab", "#3f4d55"];
+var desktopNL = false;
+var isDesktopNL = () => desktopNL;
+var THEME = /* @__PURE__ */ new Set([...SERIES, "#e3e8e5", "#b9d0c1", "#6f9f84", "#8fb8a0"]);
+
+// frido-data-connector/.pnl-src/src/components.jsx
 var import_recharts = __toESM(require_lib(), 1);
 import { Fragment as Fragment2, jsx, jsxs } from "react/jsx-runtime";
 function KPICard({ label, icon, value, sub, accent, center, badge, style, valueSize, gap, plain, spark, sparkKey, sparkColor, onClick }) {
@@ -111098,11 +111120,11 @@ function useSortableTable(defaultKey = null, defaultDir = "desc") {
   return { sort, onSort, sortRows, Th };
 }
 
-// .pnl-src/src/pnl/PnLFinancialTable.jsx
+// frido-data-connector/.pnl-src/src/pnl/PnLFinancialTable.jsx
 init_define_import_meta_env();
 import { useState as useState3, useEffect as useEffect3, useRef as useRef3, Fragment as Fragment4 } from "react";
 
-// .pnl-src/src/responsive/InfoPopover.jsx
+// frido-data-connector/.pnl-src/src/responsive/InfoPopover.jsx
 init_define_import_meta_env();
 import { useEffect as useEffect2, useLayoutEffect, useRef as useRef2, useState as useState2 } from "react";
 import { createPortal } from "react-dom";
@@ -111202,10 +111224,10 @@ function InfoPopover({ text, title, asChild = false, children, label = "Show def
   ] });
 }
 
-// .pnl-src/src/responsive/FlagChips.jsx
+// frido-data-connector/.pnl-src/src/responsive/FlagChips.jsx
 init_define_import_meta_env();
 
-// .pnl-src/src/responsive/useMarginRules.js
+// frido-data-connector/.pnl-src/src/responsive/useMarginRules.js
 init_define_import_meta_env();
 import { useMemo } from "react";
 var AD_GRAIN = "Ad spend is attributed at sub-category grain (the product rows here), so this flag works at that grain too.";
@@ -111336,7 +111358,7 @@ function useMarginRules({ rows, tab, avail = {}, prevRows }) {
   return useMemo(() => computeMarginRules({ rows, tab, avail: { cm1, cogs, ret, spend }, prevRows }), [rows, tab, cm1, cogs, ret, spend, prevRows]);
 }
 
-// .pnl-src/src/responsive/FlagChips.jsx
+// frido-data-connector/.pnl-src/src/responsive/FlagChips.jsx
 import { jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
 var M = C.m;
 var CHIP_LABEL = Object.fromEntries(RULES.map((r) => [r.id, r.chip]));
@@ -111364,7 +111386,7 @@ function FlagChips({ ids = [], names = {}, variant = "laptop", max = 2, labels =
   ] });
 }
 
-// .pnl-src/src/pnl/financialRows.js
+// frido-data-connector/.pnl-src/src/pnl/financialRows.js
 init_define_import_meta_env();
 var MIN_REV_FOR_RATIOS = 100;
 function buildFinancialRows({ subCatData, skuData, adSpendMap = {}, sndBySku, mobilityNetBySubCat = {}, netScale = 1, cogsMonthlyMap, startDate, endDate }) {
@@ -111455,7 +111477,7 @@ function buildFinancialRows({ subCatData, skuData, adSpendMap = {}, sndBySku, mo
   return { allRows, mapRow, pctOf: pctOf4 };
 }
 
-// .pnl-src/src/pnl/PnLFinancialTable.jsx
+// frido-data-connector/.pnl-src/src/pnl/PnLFinancialTable.jsx
 import { jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
 var COL_ORDER = ["units", "asp", "gross", "excRev", "net", "returnPct", "cogsPct", "gmPct", "sndPct", "cm1Pct", "spendPct", "roas", "beRoas", "cm2Pct", "flags"];
 function PnLFinancialTable({ subCatData, skuData, adSpendMap = {}, sndBySku, title = "Financial View", showMarketing = true, includeUnmatched = false, mobilityNetBySubCat = {}, netScale = 1, cogsMonthlyMap, startDate, endDate, hasReturnBreakdown = true, spendAllocated = false, headerInfo = null, margin = null, flagFilter = null, onClearFlag, onSimulate, simulateLabel = "Simulate", highlightKey = null }) {
@@ -111933,7 +111955,7 @@ function PnLFinancialTable({ subCatData, skuData, adSpendMap = {}, sndBySku, tit
   ] });
 }
 
-// .pnl-src/src/responsive/WatchlistCard.jsx
+// frido-data-connector/.pnl-src/src/responsive/WatchlistCard.jsx
 init_define_import_meta_env();
 import { useState as useState4, useRef as useRef4, useEffect as useEffect4 } from "react";
 import { jsx as jsx5, jsxs as jsxs5 } from "react/jsx-runtime";
@@ -112118,10 +112140,10 @@ function WatchlistMobile({ title = "Margin watchlist", rules, header, needs, nee
   ] });
 }
 
-// .pnl-src/src/responsive/MarginMatrix.jsx
+// frido-data-connector/.pnl-src/src/responsive/MarginMatrix.jsx
 init_define_import_meta_env();
 
-// .pnl-src/src/responsive/marginMatrixPoints.js
+// frido-data-connector/.pnl-src/src/responsive/marginMatrixPoints.js
 init_define_import_meta_env();
 var QUADRANTS = [
   { id: "stars", label: "Stars", hint: "High revenue, CM1 at or above the bar" },
@@ -112139,7 +112161,7 @@ function matrixPoints(rows, bar) {
   return { pts, median };
 }
 
-// .pnl-src/src/responsive/MarginMatrix.jsx
+// frido-data-connector/.pnl-src/src/responsive/MarginMatrix.jsx
 import { Fragment as Fragment5, jsx as jsx6, jsxs as jsxs6 } from "react/jsx-runtime";
 var M3 = C.m;
 var dot = (y, bar) => y < bar ? M3.down : y < 40 ? M3.g2 : M3.green;
@@ -112220,7 +112242,7 @@ function MarginMatrix({ rows, bar, variant = "laptop", onSelect, onQuadrant, hei
   ] });
 }
 
-// .pnl-src/src/responsive/BiggestFixes.jsx
+// frido-data-connector/.pnl-src/src/responsive/BiggestFixes.jsx
 init_define_import_meta_env();
 import { jsx as jsx7, jsxs as jsxs7 } from "react/jsx-runtime";
 var M4 = C.m;
@@ -112253,22 +112275,22 @@ function BiggestFixes({ items = [], bar, variant = "laptop", onSimulate, onAll, 
   ] });
 }
 
-// .pnl-src/src/pnl/PnLMobileView.jsx
+// frido-data-connector/.pnl-src/src/pnl/PnLMobileView.jsx
 init_define_import_meta_env();
 import { useEffect as useEffect9, useMemo as useMemo5, useState as useState11 } from "react";
 
-// .pnl-src/src/responsive/MasterTrendCard.jsx
+// frido-data-connector/.pnl-src/src/responsive/MasterTrendCard.jsx
 init_define_import_meta_env();
 import { useEffect as useEffect5, useMemo as useMemo2, useRef as useRef5, useState as useState5 } from "react";
 
-// .pnl-src/src/responsive/DeltaBadge.jsx
+// frido-data-connector/.pnl-src/src/responsive/DeltaBadge.jsx
 init_define_import_meta_env();
 
-// .pnl-src/src/config/flags.js
+// frido-data-connector/.pnl-src/src/config/flags.js
 init_define_import_meta_env();
 var SHOW_PERIOD_DELTAS = true;
 
-// .pnl-src/src/responsive/Skeleton.jsx
+// frido-data-connector/.pnl-src/src/responsive/Skeleton.jsx
 init_define_import_meta_env();
 import { jsx as jsx8 } from "react/jsx-runtime";
 function Skeleton({ width = "60%", height = 14, radius = 6, round = false, label = "Loading", className = "", style }) {
@@ -112283,7 +112305,7 @@ function Skeleton({ width = "60%", height = 14, radius = 6, round = false, label
   );
 }
 
-// .pnl-src/src/responsive/DeltaBadge.jsx
+// frido-data-connector/.pnl-src/src/responsive/DeltaBadge.jsx
 import { jsx as jsx9, jsxs as jsxs8 } from "react/jsx-runtime";
 function DeltaBadge({ delta, lowerIsBetter = false, loading = false, hidden = false, size = 12, pts = false, neutral = false }) {
   if (!SHOW_PERIOD_DELTAS || hidden) return null;
@@ -112312,7 +112334,7 @@ function DeltaBadge({ delta, lowerIsBetter = false, loading = false, hidden = fa
   );
 }
 
-// .pnl-src/src/responsive/KpiTile.jsx
+// frido-data-connector/.pnl-src/src/responsive/KpiTile.jsx
 init_define_import_meta_env();
 import { Fragment as Fragment6, jsx as jsx10, jsxs as jsxs9 } from "react/jsx-runtime";
 function KpiTile({ label, value, valueColor, loading = false, delta, deltaLoading, deltaHidden, deltaPts, deltaNeutral, deltaText, deltaColor, lowerIsBetter, selected, onSelect, def, status, onGradient = false }) {
@@ -112349,7 +112371,7 @@ function KpiTile({ label, value, valueColor, loading = false, delta, deltaLoadin
   return /* @__PURE__ */ jsx10(InfoPopover, { asChild: true, title: label, text: def, style, children: body });
 }
 
-// .pnl-src/src/responsive/MasterTrendCard.jsx
+// frido-data-connector/.pnl-src/src/responsive/MasterTrendCard.jsx
 import { Fragment as Fragment7, jsx as jsx11, jsxs as jsxs10 } from "react/jsx-runtime";
 function autoGranularity(start, end) {
   if (!start || !end) return "daily";
@@ -112641,7 +112663,7 @@ function ScrubChart({ rows, point, prevPoint, scrub, setScrub, label }) {
   );
 }
 
-// .pnl-src/src/responsive/trend.js
+// frido-data-connector/.pnl-src/src/responsive/trend.js
 init_define_import_meta_env();
 function weekStart(date) {
   const dt = /* @__PURE__ */ new Date(`${date}T00:00:00`);
@@ -112667,7 +112689,7 @@ function groupSumTrend(rows, gran) {
   return [...buckets.values()];
 }
 
-// .pnl-src/src/responsive/CardKit.jsx
+// frido-data-connector/.pnl-src/src/responsive/CardKit.jsx
 init_define_import_meta_env();
 import { jsx as jsx12, jsxs as jsxs11 } from "react/jsx-runtime";
 var M5 = C.m;
@@ -112699,7 +112721,7 @@ function KV({ items }) {
   ] }, d.label)) });
 }
 
-// .pnl-src/src/responsive/InfoStrip.jsx
+// frido-data-connector/.pnl-src/src/responsive/InfoStrip.jsx
 init_define_import_meta_env();
 import { useState as useState6 } from "react";
 import { jsx as jsx13, jsxs as jsxs12 } from "react/jsx-runtime";
@@ -112741,7 +112763,7 @@ function InfoStrip({ text, detail, icon = "\u24D8", style }) {
   );
 }
 
-// .pnl-src/src/responsive/SegmentToggle.jsx
+// frido-data-connector/.pnl-src/src/responsive/SegmentToggle.jsx
 init_define_import_meta_env();
 import { jsx as jsx14 } from "react/jsx-runtime";
 function SegmentToggle({ options, value, onChange: onChange2, label, full = false, style, tall = false }) {
@@ -112778,11 +112800,11 @@ function SegmentToggle({ options, value, onChange: onChange2, label, full = fals
   }) });
 }
 
-// .pnl-src/src/responsive/MobileRankedList.jsx
+// frido-data-connector/.pnl-src/src/responsive/MobileRankedList.jsx
 init_define_import_meta_env();
 import { useMemo as useMemo4, useState as useState10 } from "react";
 
-// .pnl-src/src/responsive/BottomSheet.jsx
+// frido-data-connector/.pnl-src/src/responsive/BottomSheet.jsx
 init_define_import_meta_env();
 import { useEffect as useEffect6, useRef as useRef6 } from "react";
 import { createPortal as createPortal2 } from "react-dom";
@@ -112883,7 +112905,7 @@ function BottomSheet({ open, onClose, title, subtitle, children }) {
   );
 }
 
-// .pnl-src/src/responsive/RankedRow.jsx
+// frido-data-connector/.pnl-src/src/responsive/RankedRow.jsx
 init_define_import_meta_env();
 import { jsx as jsx16, jsxs as jsxs14 } from "react/jsx-runtime";
 function RankedRow({ rank, name, sub, value, secondary, barPct, barTone, onClick, compact = false, badge = null, subBadge = null, valueColor, layout }) {
@@ -112972,17 +112994,17 @@ function RankedRow({ rank, name, sub, value, secondary, barPct, barTone, onClick
   );
 }
 
-// .pnl-src/src/responsive/FullScreenList.jsx
+// frido-data-connector/.pnl-src/src/responsive/FullScreenList.jsx
 init_define_import_meta_env();
 import { useEffect as useEffect8, useMemo as useMemo3, useRef as useRef8, useState as useState9 } from "react";
 import { createPortal as createPortal4 } from "react-dom";
 
-// .pnl-src/src/responsive/MobilePageHeader.jsx
+// frido-data-connector/.pnl-src/src/responsive/MobilePageHeader.jsx
 init_define_import_meta_env();
 import { useEffect as useEffect7, useRef as useRef7, useState as useState8 } from "react";
 import { createPortal as createPortal3 } from "react-dom";
 
-// .pnl-src/src/responsive/FilteredStrip.jsx
+// frido-data-connector/.pnl-src/src/responsive/FilteredStrip.jsx
 init_define_import_meta_env();
 import { jsx as jsx17, jsxs as jsxs15 } from "react/jsx-runtime";
 function FilteredStrip({ items, onRemove, onClear, tone = "dark" }) {
@@ -113057,7 +113079,7 @@ function FilteredStrip({ items, onRemove, onClear, tone = "dark" }) {
   );
 }
 
-// .pnl-src/src/responsive/ActionMenu.jsx
+// frido-data-connector/.pnl-src/src/responsive/ActionMenu.jsx
 init_define_import_meta_env();
 import { useState as useState7 } from "react";
 import { Fragment as Fragment8, jsx as jsx18, jsxs as jsxs16 } from "react/jsx-runtime";
@@ -113139,7 +113161,7 @@ function ActionMenu({ items, title = "Actions", tone = "dark", label = "More act
   ] });
 }
 
-// .pnl-src/src/feedback/feedbackCtx.js
+// frido-data-connector/.pnl-src/src/feedback/feedbackCtx.js
 init_define_import_meta_env();
 import { createContext, useContext } from "react";
 var FeedbackCtx = createContext(null);
@@ -113154,7 +113176,7 @@ var NOOP = { open() {
 }, getView: () => ({}) };
 var useFeedback = () => useContext(FeedbackCtx) || NOOP;
 
-// .pnl-src/src/responsive/MobilePageHeader.jsx
+// frido-data-connector/.pnl-src/src/responsive/MobilePageHeader.jsx
 import { jsx as jsx19, jsxs as jsxs17 } from "react/jsx-runtime";
 var BackIcon = /* @__PURE__ */ jsx19("svg", { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ jsx19("path", { d: "M15 18l-6-6 6-6" }) });
 function MobilePageHeader({ onBack, backLabel, lead, tag, title, sub, caption, stacked = false, switcher, date, filter, menu, notifications, right, chips, activeChip, onChip, subTabs, activeSub, onSub, subTabs2, activeSub2, onSub2, subTabs2Scroll = false, strip, chipsClear = false }) {
@@ -113230,7 +113252,7 @@ function TitleSwitcher({ title, context, switcher }) {
     menu.current?.querySelector("[role=menuitem]")?.focus();
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
-  const pick2 = (it) => {
+  const pick3 = (it) => {
     setAt(null);
     if (!it.current) it.onSelect?.();
   };
@@ -113245,7 +113267,7 @@ function TitleSwitcher({ title, context, switcher }) {
         /* @__PURE__ */ jsx19("div", { className: "mph-swmenu-back", onClick: close }),
         /* @__PURE__ */ jsxs17("div", { ref: menu, role: "menu", "aria-label": switcher.label || "Switch to", className: "mph-swmenu", style: { top: at.top, left: at.left }, children: [
           /* @__PURE__ */ jsx19("div", { className: "mph-swmenu-h", children: "Switch to" }),
-          switcher.items.map((it) => /* @__PURE__ */ jsxs17("button", { type: "button", role: "menuitem", "aria-current": it.current ? "page" : void 0, className: `mph-switem${it.current ? " mph-swcur" : ""}`, onClick: () => pick2(it), children: [
+          switcher.items.map((it) => /* @__PURE__ */ jsxs17("button", { type: "button", role: "menuitem", "aria-current": it.current ? "page" : void 0, className: `mph-switem${it.current ? " mph-swcur" : ""}`, onClick: () => pick3(it), children: [
             /* @__PURE__ */ jsx19("span", { className: "mph-swicon", "aria-hidden": "true", children: it.icon }),
             /* @__PURE__ */ jsxs17("span", { className: "mph-swtext", children: [
               /* @__PURE__ */ jsx19("b", { children: it.label }),
@@ -113260,7 +113282,7 @@ function TitleSwitcher({ title, context, switcher }) {
   ] });
 }
 
-// .pnl-src/src/responsive/rankSort.js
+// frido-data-connector/.pnl-src/src/responsive/rankSort.js
 init_define_import_meta_env();
 function rankItems(items, value, dir = "desc") {
   const sign = dir === "asc" ? -1 : 1;
@@ -113275,7 +113297,7 @@ function rankItems(items, value, dir = "desc") {
 var barMax = (rows, value) => Math.max(...rows.map((it) => Math.abs(value(it) || 0)), 0) || 1;
 var barPctOf = (it, value, max) => Math.abs(value(it) || 0) / max * 100;
 
-// .pnl-src/src/responsive/FullScreenList.jsx
+// frido-data-connector/.pnl-src/src/responsive/FullScreenList.jsx
 import { Fragment as Fragment9, jsx as jsx20, jsxs as jsxs18 } from "react/jsx-runtime";
 var PAGE = 20;
 function FullScreenList({ open, onClose, title, noun = "items", items, sorts, initialSort, name, sub, secondary, searchText, groupOf, onSelect, badge, subBadge, valueColor, flipOnRetap = false, initialDir = "desc", scopeFor, initialScopeAll = false, rowLayout, autoFocusSearch = false, renderRow, extraControls, footer, tallChips = false, menu, initialGroup = "All" }) {
@@ -113464,7 +113486,7 @@ function FullScreenList({ open, onClose, title, noun = "items", items, sorts, in
   );
 }
 
-// .pnl-src/src/responsive/MobileRankedList.jsx
+// frido-data-connector/.pnl-src/src/responsive/MobileRankedList.jsx
 import { Fragment as Fragment10, jsx as jsx21, jsxs as jsxs19 } from "react/jsx-runtime";
 function MobileRankedList({ title, noun = "items", items, itemKey, sorts, defaultSort, name, sub, secondary, details, searchText, groupOf, topN = 10, sheetSubtitle, emptyText = "No data for this period", compact = false, badge, subBadge, valueColor, renderSheet, onSelect, flipOnRetap = false, scopeFor, rowLayout }) {
   const M8 = C.m;
@@ -113607,7 +113629,7 @@ function MobileRankedList({ title, noun = "items", items, itemKey, sorts, defaul
   ] });
 }
 
-// .pnl-src/src/pnl/PnLMobileView.jsx
+// frido-data-connector/.pnl-src/src/pnl/PnLMobileView.jsx
 import { Fragment as Fragment11, jsx as jsx22, jsxs as jsxs20 } from "react/jsx-runtime";
 var M6 = C.m;
 var pctTxt = (v) => v != null && isFinite(v) ? `${v.toFixed(1)}%` : "\u2014";
@@ -114195,7 +114217,7 @@ function cap(s) {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
-// .pnl-src/src/pnl/PnLChannelTab.jsx
+// frido-data-connector/.pnl-src/src/pnl/PnLChannelTab.jsx
 import { Fragment as Fragment12, jsx as jsx23, jsxs as jsxs21 } from "react/jsx-runtime";
 var NOT_AVAILABLE = "Not available";
 function PnLSparkKpiCard({ label, value, sparkData = [], accent }) {
@@ -114733,11 +114755,11 @@ function PnLChannelTab({ title, note, gross, net, units, orders, returnRev, prev
   ] });
 }
 
-// .pnl-src/src/pnl/desktop/PnLChannelTabV2.jsx
+// frido-data-connector/.pnl-src/src/pnl/desktop/PnLChannelTabV2.jsx
 init_define_import_meta_env();
-import { useEffect as useEffect15, useMemo as useMemo8, useRef as useRef13, useState as useState19 } from "react";
+import { useEffect as useEffect15, useMemo as useMemo8, useRef as useRef14, useState as useState20 } from "react";
 
-// .pnl-src/src/overview/desktop/money.js
+// frido-data-connector/.pnl-src/src/overview/desktop/money.js
 init_define_import_meta_env();
 var fmt2 = (v) => {
   if (v == null || isNaN(v)) return "\u20B90";
@@ -114746,7 +114768,7 @@ var fmt2 = (v) => {
   return v < 0 && Math.round(a) !== 0 ? `\u2212${s}` : s;
 };
 
-// .pnl-src/src/responsive/format.js
+// frido-data-connector/.pnl-src/src/responsive/format.js
 init_define_import_meta_env();
 function pctChange(cur, prev) {
   if (cur == null || prev == null || !isFinite(cur) || !isFinite(prev) || prev === 0) return null;
@@ -114772,7 +114794,7 @@ function fmtDateRangeHuman(start, end, { withYear = true } = {}) {
   return `${a.d} ${MONTHS2[a.m - 1]} \u2013 ${b.d} ${MONTHS2[b.m - 1]}${y}`;
 }
 
-// .pnl-src/src/overview/usePrevPeriod.js
+// frido-data-connector/.pnl-src/src/overview/usePrevPeriod.js
 init_define_import_meta_env();
 import { useEffect as useEffect11, useState as useState13 } from "react";
 function prevRange(start, end) {
@@ -114786,12 +114808,23 @@ function prevRange(start, end) {
   return { start: ps.toISOString().slice(0, 10), end: pe.toISOString().slice(0, 10) };
 }
 
-// .pnl-src/src/pnl/desktop/PnLHeadlineV2.jsx
+// frido-data-connector/.pnl-src/src/pnl/desktop/PnLHeadlineV2.jsx
 init_define_import_meta_env();
-import { useMemo as useMemo7, useState as useState16 } from "react";
+import { useMemo as useMemo7, useState as useState17 } from "react";
 
-// .pnl-src/src/overview/overviewMetrics.js
+// frido-data-connector/.pnl-src/src/overview/overviewMetrics.js
 init_define_import_meta_env();
+function salesMetrics(data) {
+  const { totalRev = 0, totalExcRev = 0, nOrders = 0, totalQty = 0, aspQty, blendedAOV = 0, rtoRevDirect, returnRev, cirRev, exchangeRev, netRevenueCalc = 0 } = data || {};
+  const blendedASP = (aspQty || totalQty) > 0 ? totalRev / (aspQty || totalQty) : 0;
+  const cancelRev = data?.cancellRev || 0;
+  const cancelPct = totalRev > 0 ? cancelRev / totalRev * 100 : 0;
+  const rtoPct = totalRev > 0 ? ((rtoRevDirect || 0) + (returnRev || 0)) / totalRev * 100 : 0;
+  const cirPct = totalRev > 0 ? (cirRev || 0) / totalRev * 100 : 0;
+  const exchPct = totalRev > 0 ? (exchangeRev || 0) / totalRev * 100 : 0;
+  const totalReturnPct = cancelPct + rtoPct + cirPct;
+  return { totalRev, totalExcRev, nOrders, totalQty, blendedAOV, blendedASP, netRevenueCalc, cancelRev, cancelPct, rtoPct, cirPct, exchPct, totalReturnPct };
+}
 function groupHeroTrend(rows, groupBy) {
   if (groupBy === "daily") return rows;
   const buckets = {};
@@ -114814,14 +114847,37 @@ function groupHeroTrend(rows, groupBy) {
   return Object.values(buckets).sort((a, b) => a.date.localeCompare(b.date));
 }
 
-// .pnl-src/src/overview/desktop/SalesTrend.jsx
+// frido-data-connector/.pnl-src/src/shell/partialDay.js
+init_define_import_meta_env();
+var istTodayStr = (now = /* @__PURE__ */ new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(now);
+
+// frido-data-connector/.pnl-src/src/overview/desktop/SalesTrend.jsx
 init_define_import_meta_env();
 import { useEffect as useEffect12, useRef as useRef10, useState as useState14 } from "react";
 
-// .pnl-src/src/shell/Seg.jsx
+// frido-data-connector/.pnl-src/src/shell/estimates.js
+init_define_import_meta_env();
+var EST = {
+  word: "estimated",
+  // chart label for a day that is filled with an estimate
+  comingIn: "still coming in",
+  // chart label for a recent day whose data is not complete yet
+  fillOpacity: 0.4,
+  // bars / areas for estimated days (lighter than reported days)
+  dash: "4 3",
+  // dashed line / divider for estimated stretches
+  amber: "#d99a1c",
+  amberSoft: "#fbf0d9",
+  amberText: "#9a6a12",
+  grey: "#76807b"
+};
+var plural = (n2, w) => `${n2} ${w}${n2 === 1 ? "" : "s"}`;
+var estimatedPillText = (n2) => `incl. ${plural(n2, "estimated day")}`;
+
+// frido-data-connector/.pnl-src/src/shell/Seg.jsx
 init_define_import_meta_env();
 
-// .pnl-src/src/shell/segCss.js
+// frido-data-connector/.pnl-src/src/shell/segCss.js
 init_define_import_meta_env();
 var SEG_CSS = `
 .nseg{display:inline-flex;align-items:center;background:#f1f4f2;border-radius:9px;padding:3px;gap:2px;max-width:100%;flex:none;vertical-align:middle}
@@ -114855,7 +114911,7 @@ function ensureSegCss() {
   document.head.appendChild(s);
 }
 
-// .pnl-src/src/shell/Seg.jsx
+// frido-data-connector/.pnl-src/src/shell/Seg.jsx
 import { jsx as jsx24, jsxs as jsxs22 } from "react/jsx-runtime";
 var norm = (o) => Array.isArray(o) ? { v: o[0], label: o[1], ...o[2] || {} } : { v: o.id !== void 0 ? o.id : o.value, label: o.label, title: o.title, dot: o.dot, count: o.count, disabled: o.disabled };
 function Seg({ value, options, onChange: onChange2, label, className = "", style, as: As = "span", wrap = false }) {
@@ -114871,7 +114927,7 @@ function Seg({ value, options, onChange: onChange2, label, className = "", style
   }) });
 }
 
-// .pnl-src/src/overview/desktop/delta.js
+// frido-data-connector/.pnl-src/src/overview/desktop/delta.js
 init_define_import_meta_env();
 var ZERO_BAND = 0.05;
 function deltaView(value, { lowerIsBetter = false, unit = "%" } = {}) {
@@ -114883,32 +114939,32 @@ function deltaView(value, { lowerIsBetter = false, unit = "%" } = {}) {
   return { zero: false, up, good: lowerIsBetter ? !up : up, arrow: up ? "\u25B2" : "\u25BC", text };
 }
 
-// .pnl-src/src/overview/desktop/Spark.jsx
+// frido-data-connector/.pnl-src/src/overview/desktop/Spark.jsx
 init_define_import_meta_env();
 import { jsx as jsx25, jsxs as jsxs23 } from "react/jsx-runtime";
 
-// .pnl-src/src/overview/desktop/useSalesPrev.js
+// frido-data-connector/.pnl-src/src/overview/desktop/useSalesPrev.js
 init_define_import_meta_env();
 
-// .pnl-src/src/overview/desktop/salesTrendData.js
+// frido-data-connector/.pnl-src/src/overview/desktop/salesTrendData.js
 init_define_import_meta_env();
 
-// .pnl-src/src/sales/desktop/channelView.js
+// frido-data-connector/.pnl-src/src/sales/desktop/channelView.js
 init_define_import_meta_env();
 
-// .pnl-src/src/overview/desktop/overviewDesktopData.js
+// frido-data-connector/.pnl-src/src/overview/desktop/overviewDesktopData.js
 init_define_import_meta_env();
 
-// .pnl-src/src/sales/desktop/overallV2Data.js
+// frido-data-connector/.pnl-src/src/sales/desktop/overallV2Data.js
 init_define_import_meta_env();
 
-// .pnl-src/src/overview/desktop/productsStatesData.js
+// frido-data-connector/.pnl-src/src/overview/desktop/productsStatesData.js
 init_define_import_meta_env();
 
-// .pnl-src/src/overview/desktop/channelsData.js
+// frido-data-connector/.pnl-src/src/overview/desktop/channelsData.js
 init_define_import_meta_env();
 
-// .pnl-src/src/offlineNet.js
+// frido-data-connector/.pnl-src/src/offlineNet.js
 init_define_import_meta_env();
 var n = (v) => Number.isFinite(+v) ? +v : 0;
 function offlineNet(rows, filter) {
@@ -114921,36 +114977,136 @@ function offlineNet(rows, filter) {
   return { revSales, excRevSales, cnRev, cnExcRev, netRev: excRevSales - cnExcRev, orders: sum("orders"), units: sum("units") };
 }
 
-// .pnl-src/src/sales/desktop/channelView.js
+// frido-data-connector/.pnl-src/api/_resolvedAgg.js
+init_define_import_meta_env();
+var comp = (r, k) => r.components?.[k]?.rev || 0;
+function computeResolvedAgg(rows, { notIntl = false, bySku = false } = {}) {
+  const a = { n: 0, gross: 0, totalReturnRev: 0, rto: 0, cir: 0, cancel: 0, exchange: 0, return: 0, byDate: {} };
+  const ni = notIntl ? { n: 0, gross: 0, totalReturnRev: 0 } : null;
+  const sk = bySku ? {} : null;
+  for (const r of rows || []) {
+    a.n++;
+    a.gross += r.gross;
+    a.totalReturnRev += r.totalReturnRev;
+    a.rto += comp(r, "rto");
+    a.cir += comp(r, "cir");
+    a.cancel += comp(r, "cancel");
+    a.exchange += comp(r, "exchange");
+    a.return += comp(r, "return");
+    const d = a.byDate[r.date] || (a.byDate[r.date] = { gross: 0, totalReturnRev: 0, rtoRev: 0, rtoRetRev: 0, cirRev: 0, cancelRev: 0, exchRev: 0 });
+    d.gross += r.gross;
+    d.totalReturnRev += r.totalReturnRev;
+    d.rtoRev += comp(r, "rto");
+    d.rtoRetRev += comp(r, "rto") + comp(r, "return");
+    d.cirRev += comp(r, "cir");
+    d.cancelRev += comp(r, "cancel");
+    d.exchRev += comp(r, "exchange");
+    if (ni && r.subChannel !== "shopify international") {
+      ni.n++;
+      ni.gross += r.gross || 0;
+      ni.totalReturnRev += r.totalReturnRev || 0;
+    }
+    if (sk) {
+      const s = sk[r.sku] || (sk[r.sku] = { totalReturnRev: 0, rtoRev: 0, rtoRetRev: 0, cirRev: 0, cancelRev: 0, exchRev: 0, returnRev: 0 });
+      s.totalReturnRev += r.totalReturnRev;
+      s.rtoRev += comp(r, "rto");
+      s.rtoRetRev += comp(r, "rto") + comp(r, "return");
+      s.cirRev += comp(r, "cir");
+      s.cancelRev += comp(r, "cancel");
+      s.exchRev += comp(r, "exchange");
+      s.returnRev += comp(r, "return");
+    }
+  }
+  if (ni) a.notIntl = ni;
+  if (sk) a.bySku = sk;
+  return a;
+}
+var hasRows = (ch) => !!ch?.resolvedDailySKU?.length;
+function resolvedAggWhere(ch, filter, group, opts) {
+  if (hasRows(ch)) return computeResolvedAgg(ch.resolvedDailySKU.filter(filter), opts);
+  return ch?.resolvedAggDetail?.[group[0]]?.[group[1]] || computeResolvedAgg([], opts);
+}
+
+// frido-data-connector/.pnl-src/api/_d2cNet.js
+init_define_import_meta_env();
+var num = (v) => parseFloat(v) || 0;
+function d2cSubNet(shopify, sub, sm = {}, aggFn) {
+  const want = String(sub).toLowerCase();
+  const agg = aggFn ? aggFn(want) : resolvedAggWhere(shopify || {}, (r) => r.subChannel === want, ["bySubChannel", want]);
+  let net, reliable = true;
+  if (sub === "Mobility" && sm.netRev != null) net = num(sm.netRev);
+  else if (agg.gross > 0) net = (agg.gross - agg.totalReturnRev) * (num(sm.excRev) / agg.gross);
+  else {
+    net = num(sm.netCalc?.netRev);
+    reliable = false;
+  }
+  return { net, agg, reliable };
+}
+function d2cChannelNet(shopify, subChannelMap, aggFn) {
+  const keys = Object.keys(subChannelMap || {});
+  if (!keys.length) return null;
+  const bySub = {};
+  let net = 0, reliable = true;
+  for (const k of keys) {
+    const r = d2cSubNet(shopify, k, subChannelMap[k], aggFn);
+    bySub[k] = r.net;
+    net += r.net;
+    if (!r.reliable) reliable = false;
+  }
+  return { net, bySub, reliable };
+}
+var MOBILITY_NOT_LISTED_LABEL = "Not on Mobility list";
+var MOBILITY_NOT_LISTED_TIP = "Net is 0 until the product is added to the Mobility list";
+var mobilityNotListedPill = (n2) => `${n2} ${n2 === 1 ? "product" : "products"} not on Mobility list`;
+function mobilityNotListed(shopify) {
+  const wl = shopify?.mobilityNetBySubCat, skuMap = shopify?.skuMap;
+  if (!wl || typeof wl !== "object" || !skuMap || typeof skuMap !== "object") return { items: [], count: 0, gross: 0, reliable: false };
+  const acc = {};
+  for (const [cat, scMap] of Object.entries(skuMap)) for (const [sc, skus] of Object.entries(scMap || {})) {
+    if (Object.prototype.hasOwnProperty.call(wl, sc)) continue;
+    for (const e of Object.values(skus || {})) {
+      const rev = num(e?.subChannelRows?.mobility?.rev);
+      if (rev <= 0) continue;
+      const key = `${cat}::${sc}`;
+      acc[key] = acc[key] || { key, category: cat, subCategory: sc, gross: 0 };
+      acc[key].gross += rev;
+    }
+  }
+  const items = Object.values(acc).filter((i) => i.gross > 0).sort((a, b) => b.gross - a.gross);
+  return { items, count: items.length, gross: items.reduce((s, i) => s + i.gross, 0), reliable: true };
+}
+var mobilityNotListedMap = (r) => Object.fromEntries((r?.items || []).map((i) => [i.key, i.gross]));
+
+// frido-data-connector/.pnl-src/src/sales/desktop/channelView.js
 var CHANNELS = {
   shopify: { id: "shopify", name: "D2C", key: "Shopify", dailyKeys: ["Shopify"], skuCh: ["Shopify"], obj: "shopify", catDaily: "shopify", rich: true, entity: "Sub-channels", kpis: ["net", "orders", "aov", "asp", "returns"] },
   ebo: { id: "ebo", name: "EBO", key: "EBO", dailyKeys: ["EBO"], skuCh: ["Retail"], obj: "ebo", catDaily: "ebo", rich: true, entity: "Stores", kpis: ["net", "orders", "aov", "asp", "returns"] },
-  amazon: { id: "amazon", name: "Amazon", key: "Amazon", dailyKeys: ["Amazon"], skuCh: ["Amazon"], obj: "amzSC", catDaily: "amazon", entity: "Accounts", kpis: ["net", "scGross", "vcGross", "orders", "aov"] },
-  flipkart: { id: "flipkart", name: "Flipkart", key: "Flipkart", dailyKeys: ["Flipkart"], skuCh: ["Flipkart"], obj: "flipkart", catDaily: "flipkart", entity: "Categories", kpis: ["net", "orders", "aov", "asp", "delivered"], estimate: true },
-  myntra: { id: "myntra", name: "Myntra", key: "Myntra", dailyKeys: ["Myntra"], skuCh: ["Myntra"], obj: "myntra", catDaily: "myntra", entity: "Categories", kpis: ["net", "orders", "aov", "asp", "active"], estimate: true },
-  blinkit: { id: "blinkit", name: "Blinkit", key: "Blinkit", dailyKeys: ["Blinkit"], skuCh: ["Blinkit"], obj: "blinkit", catDaily: "blinkit", entity: "Categories", kpis: ["net", "orders", "aov", "asp"] },
-  instamart: { id: "instamart", name: "Instamart", key: "Instamart", dailyKeys: ["Instamart"], skuCh: ["Instamart"], obj: "instamart", catDaily: "instamart", entity: "Categories", kpis: ["net", "orders", "aov", "asp"] },
-  zepto: { id: "zepto", name: "Zepto", key: "Zepto", dailyKeys: ["Zepto"], skuCh: ["Zepto"], obj: "zepto", catDaily: "zepto", entity: "Categories", kpis: ["net", "orders", "aov", "asp"] },
+  amazon: { id: "amazon", name: "Amazon", key: "Amazon", dailyKeys: ["Amazon"], skuCh: ["Amazon"], obj: "amzSC", catDaily: "amazon", entity: "Accounts", kpis: ["net", "scGross", "vcGross", "orders", "aov", "returns"] },
+  flipkart: { id: "flipkart", name: "Flipkart", key: "Flipkart", dailyKeys: ["Flipkart"], skuCh: ["Flipkart"], obj: "flipkart", catDaily: "flipkart", entity: "Categories", kpis: ["net", "orders", "aov", "asp", "delivered", "returns"], estimate: true },
+  myntra: { id: "myntra", name: "Myntra", key: "Myntra", dailyKeys: ["Myntra"], skuCh: ["Myntra"], obj: "myntra", catDaily: "myntra", entity: "Categories", kpis: ["net", "orders", "aov", "asp", "active", "returns"], estimate: true },
+  blinkit: { id: "blinkit", name: "Blinkit", key: "Blinkit", dailyKeys: ["Blinkit"], skuCh: ["Blinkit"], obj: "blinkit", catDaily: "blinkit", entity: "Categories", kpis: ["net", "orders", "aov", "asp", "returns"] },
+  instamart: { id: "instamart", name: "Instamart", key: "Instamart", dailyKeys: ["Instamart"], skuCh: ["Instamart"], obj: "instamart", catDaily: "instamart", entity: "Categories", kpis: ["net", "orders", "aov", "asp", "returns"] },
+  zepto: { id: "zepto", name: "Zepto", key: "Zepto", dailyKeys: ["Zepto"], skuCh: ["Zepto"], obj: "zepto", catDaily: "zepto", entity: "Categories", kpis: ["net", "orders", "aov", "asp", "returns"] },
   cred: { id: "cred", name: "CRED", key: "CRED", dailyKeys: ["CRED"], skuCh: ["CRED"], obj: "cred", catDaily: "cred", entity: "Categories", kpis: ["net", "orders", "aov", "asp", "returns"] },
   firstcry: { id: "firstcry", name: "Firstcry", key: "Firstcry", dailyKeys: ["Firstcry"], skuCh: ["Firstcry"], obj: "firstcry", catDaily: "firstcry", entity: "Categories", kpis: ["net", "orders", "aov", "asp", "returns"] },
-  offline: { id: "offline", name: "Offline", key: "offline_sales", dailyKeys: ["offline_sales"], skuCh: ["offline_sales"], obj: "offline", catDaily: "offline", entity: "Sub-channels", kpis: ["net", "orders", "aov", "asp", "upo"], noDaily: true },
+  offline: { id: "offline", name: "Offline", key: "offline_sales", dailyKeys: ["offline_sales"], skuCh: ["offline_sales"], obj: "offline", catDaily: "offline", entity: "Sub-channels", kpis: ["net", "orders", "aov", "asp", "upo", "credit", "returns"], noDaily: true },
   international: { id: "international", name: "International", key: "International", dailyKeys: ["International"], skuCh: ["International"], obj: "international", entity: "Categories", kpis: [], pending: true }
 };
 var CHANNEL_IDS = Object.keys(CHANNELS);
 
-// .pnl-src/src/overview/desktop/paceData.js
+// frido-data-connector/.pnl-src/src/overview/desktop/paceData.js
 init_define_import_meta_env();
 
-// .pnl-src/src/overview/desktop/salesTrendData.js
+// frido-data-connector/.pnl-src/src/overview/desktop/salesTrendData.js
 var isWeekend = (date) => {
   const g = (/* @__PURE__ */ new Date(`${date}T00:00:00Z`)).getUTCDay();
   return g === 0 || g === 6;
 };
 
-// .pnl-src/src/unitsAsOrders.js
+// frido-data-connector/.pnl-src/src/unitsAsOrders.js
 init_define_import_meta_env();
 
-// .pnl-src/src/overview/desktop/SalesTrend.jsx
+// frido-data-connector/.pnl-src/src/overview/desktop/SalesTrend.jsx
 import { Fragment as Fragment13, jsx as jsx26, jsxs as jsxs24 } from "react/jsx-runtime";
 var G = "#1f5a3d";
 var CSS2 = `
@@ -114997,7 +115153,7 @@ var axisLabel = (date, groupBy) => {
   const x = /* @__PURE__ */ new Date(`${date}T00:00:00Z`);
   return groupBy === "monthly" ? x.toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" }) : x.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 };
-function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 280, shade = true, marks = null, limit = null }) {
+function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 280, shade = true, marks = null, limit = null, estFrom = null }) {
   const ref = useRef10(null);
   const [w, setW] = useState14(900);
   const [hover, setHover] = useState14(null);
@@ -115017,7 +115173,10 @@ function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 280, sh
   const step = n2 > 1 ? iw / (n2 - 1) : iw;
   const line = (vals, upto = vals.length) => vals.slice(0, upto).map((v, i) => v == null ? null : [x(i), y(v)]).filter(Boolean);
   const doneN = partialLast ? n2 - 1 : n2;
-  const main = line(cur, doneN), prevPts = line(prv);
+  const prevPts = line(prv);
+  const est = estFrom != null && groupBy === "daily" && estFrom > 0 && estFrom < doneN ? estFrom : null;
+  const main = line(cur, est != null ? est : doneN);
+  const estPts = est != null ? line(cur, doneN).slice(-(doneN - est) - 1) : [];
   const ticks = [0, 1, 2, 3, 4].map((t) => top * t / 4);
   const labelEvery = Math.max(1, Math.ceil(n2 / Math.max(2, Math.floor(iw / 62))));
   const onMove = (e) => {
@@ -115053,9 +115212,15 @@ function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 280, sh
       prevPts.length > 1 && /* @__PURE__ */ jsx26("polyline", { points: prevPts.map((p) => p.join(",")).join(" "), fill: "none", stroke: "#9aa39e", strokeWidth: "1.6", strokeDasharray: "5 4" }),
       main.length > 1 && /* @__PURE__ */ jsx26("polygon", { points: `${main[0][0]},${y(0)} ${main.map((p) => p.join(",")).join(" ")} ${main[main.length - 1][0]},${y(0)}`, fill: G, opacity: ".07" }),
       main.length > 1 && /* @__PURE__ */ jsx26("polyline", { points: main.map((p) => p.join(",")).join(" "), fill: "none", stroke: G, strokeWidth: "2.6", strokeLinejoin: "round" }),
+      est != null && estPts.length > 1 && /* @__PURE__ */ jsxs24(Fragment13, { children: [
+        /* @__PURE__ */ jsx26("polyline", { points: estPts.map((p) => p.join(",")).join(" "), fill: "none", stroke: G, strokeWidth: "2.6", strokeLinejoin: "round", strokeOpacity: EST.fillOpacity, strokeDasharray: EST.dash }),
+        /* @__PURE__ */ jsx26("line", { x1: x(est), x2: x(est), y1: T, y2: T + ih, stroke: "#b9c2bd", strokeDasharray: EST.dash }),
+        /* @__PURE__ */ jsx26("text", { x: x(est) + 5, y: T + 10, fontSize: "10.5", fill: "#76807b", children: EST.word })
+      ] }),
       main.length === 1 && /* @__PURE__ */ jsx26("circle", { cx: main[0][0], cy: main[0][1], r: "3.5", fill: G }),
       partialLast && main.length > 0 && cur[n2 - 1] != null && /* @__PURE__ */ jsxs24(Fragment13, { children: [
-        /* @__PURE__ */ jsx26("line", { x1: main[main.length - 1][0], y1: main[main.length - 1][1], x2: x(n2 - 1), y2: y(cur[n2 - 1]), stroke: G, strokeWidth: "2.2", strokeDasharray: "3 4" }),
+        /* @__PURE__ */ jsx26("line", { x1: main[main.length - 1][0], y1: main[main.length - 1][1], x2: x(n2 - 1), y2: y(cur[n2 - 1]), stroke: G, strokeWidth: "2.2", strokeDasharray: EST.dash, strokeOpacity: EST.fillOpacity }),
+        /* @__PURE__ */ jsx26("line", { x1: x(n2 - 2), x2: x(n2 - 2), y1: T, y2: T + ih, stroke: "#b9c2bd", strokeDasharray: EST.dash }),
         /* @__PURE__ */ jsx26("circle", { cx: x(n2 - 1), cy: y(cur[n2 - 1]), r: "4", fill: "#fff", stroke: G, strokeWidth: "2" }),
         /* @__PURE__ */ jsxs24("g", { transform: `translate(${Math.min(x(n2 - 1) - 33, w - R - 70)},${Math.min(y(cur[n2 - 1]) + 10, H - B - 22)})`, children: [
           /* @__PURE__ */ jsx26("rect", { width: "68", height: "20", rx: "6", fill: "#fff", stroke: "#e3e7e4" }),
@@ -115093,30 +115258,68 @@ function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 280, sh
   ] });
 }
 
-// .pnl-src/src/overview/desktop/InfoTip.jsx
+// frido-data-connector/.pnl-src/src/shell/EstimatePieces.jsx
 init_define_import_meta_env();
-import { useState as useState15 } from "react";
+import { useRef as useRef11, useState as useState15 } from "react";
 import { jsx as jsx27, jsxs as jsxs25 } from "react/jsx-runtime";
+var EST_CSS = `
+.estp{position:relative;display:inline-flex;vertical-align:middle}
+.estp>button{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:999px;background:${EST.amberSoft};color:${EST.amberText};font:600 11.5px var(--font,inherit);padding:2px 9px;line-height:18px;cursor:help}
+.estp>button i{font-style:normal;font-size:10px;width:13px;height:13px;border-radius:50%;border:1px solid currentColor;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.estp>button.grey{background:#eef1ef;color:#4a5550}
+.estp .estpop{position:fixed;z-index:200;width:300px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #d6e3db;border-radius:10px;box-shadow:0 8px 24px rgba(24,34,29,.14);padding:10px 12px;font:400 12px/1.5 var(--font,inherit);color:#2b3430;white-space:normal;text-align:left;pointer-events:none}
+.cfn{font-size:11.5px;color:#76807b;margin:8px 0 0;line-height:1.4}
+.cfn b{font-weight:600;color:#4a5550}
+`;
+function EstimatedPill({ days, note, label }) {
+  if (!(days > 0)) return null;
+  return /* @__PURE__ */ jsx27(NotePill, { label: label || estimatedPillText(days), note });
+}
+function NotePill({ label, note, tone = "amber" }) {
+  const ref = useRef11(null);
+  const [pos, setPos] = useState15(null);
+  const show = () => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const w = Math.min(300, window.innerWidth - 24);
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
+    const below = r.bottom + 8 + 140 < window.innerHeight;
+    setPos({ left, top: below ? r.bottom + 8 : void 0, bottom: below ? void 0 : window.innerHeight - r.top + 8 });
+  };
+  return /* @__PURE__ */ jsxs25("span", { className: "estp", children: [
+    /* @__PURE__ */ jsx27("style", { children: EST_CSS }),
+    /* @__PURE__ */ jsxs25("button", { type: "button", ref, className: tone === "grey" ? "grey" : void 0, onMouseEnter: show, onMouseLeave: () => setPos(null), onFocus: show, onBlur: () => setPos(null), "aria-label": note ? `${label}. ${note}` : label, children: [
+      label,
+      /* @__PURE__ */ jsx27("i", { "aria-hidden": "true", children: "i" })
+    ] }),
+    pos && note && /* @__PURE__ */ jsx27("span", { className: "estpop", role: "tooltip", style: pos, children: note })
+  ] });
+}
+
+// frido-data-connector/.pnl-src/src/overview/desktop/InfoTip.jsx
+init_define_import_meta_env();
+import { useState as useState16 } from "react";
+import { jsx as jsx28, jsxs as jsxs26 } from "react/jsx-runtime";
 var INFO_CSS = `
 .rc-info{display:inline-flex;flex:none}
 .rc-info>button{width:15px;height:15px;border-radius:50%;border:1px solid #b9c2bd;background:#fff;color:#76807b;font:inherit;font-size:10px;font-weight:700;line-height:1;cursor:help;padding:0;display:flex;align-items:center;justify-content:center}
 .rc-tip{position:fixed;width:250px;background:#17211c;color:#fff;font-size:11.5px;font-weight:400;line-height:1.45;border-radius:10px;padding:9px 11px;z-index:2000;box-shadow:0 8px 20px rgba(0,0,0,.2);pointer-events:none;text-transform:none;letter-spacing:0;text-align:left}
 `;
 function Info({ text, label }) {
-  const [pos, setPos] = useState15(null);
+  const [pos, setPos] = useState16(null);
   const show = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     setPos({ left: Math.max(8, Math.min(r.left - 8, window.innerWidth - 262)), bottom: window.innerHeight - r.top + 8 });
   };
-  return /* @__PURE__ */ jsxs25("span", { className: "rc-info", children: [
-    /* @__PURE__ */ jsx27("button", { type: "button", "aria-label": label, onMouseEnter: show, onFocus: show, onMouseLeave: () => setPos(null), onBlur: () => setPos(null), children: "i" }),
-    pos && /* @__PURE__ */ jsx27("span", { className: "rc-tip", role: "tooltip", style: { left: pos.left, bottom: pos.bottom }, children: text })
+  return /* @__PURE__ */ jsxs26("span", { className: "rc-info", children: [
+    /* @__PURE__ */ jsx28("button", { type: "button", "aria-label": label, onMouseEnter: show, onFocus: show, onMouseLeave: () => setPos(null), onBlur: () => setPos(null), children: "i" }),
+    pos && /* @__PURE__ */ jsx28("span", { className: "rc-tip", role: "tooltip", style: { left: pos.left, bottom: pos.bottom }, children: text })
   ] });
 }
 
-// .pnl-src/src/sales/desktop/ui.jsx
+// frido-data-connector/.pnl-src/src/sales/desktop/ui.jsx
 init_define_import_meta_env();
-import { jsx as jsx28, jsxs as jsxs26 } from "react/jsx-runtime";
+import { jsx as jsx29, jsxs as jsxs27 } from "react/jsx-runtime";
 var SV2_CSS = `
 .sv2{--g:#1f5a3d;--gl:#e6f0ea;--ln:#e6ebe8;--ln2:#f0f3f1;--tx:#18221d;--mu:#76807b;--up:#1f8a4c;--dn:#c0392b;--am:#b7791f;font-variant-numeric:tabular-nums;color:var(--tx);font-size:13px}
 .sv2 *{box-sizing:border-box}
@@ -115156,15 +115359,15 @@ var SV2_CSS = `
 `;
 function Delta({ value, lowerIsBetter, unit, neutral }) {
   const v = deltaView(value, { lowerIsBetter, unit });
-  if (!v) return /* @__PURE__ */ jsx28("span", { className: "dl nu", children: "\u2014" });
-  return /* @__PURE__ */ jsxs26("span", { className: `dl ${v.zero || neutral ? "nu" : v.good ? "up" : "dn"}`, children: [
+  if (!v) return /* @__PURE__ */ jsx29("span", { className: "dl nu", children: "\u2014" });
+  return /* @__PURE__ */ jsxs27("span", { className: `dl ${v.zero || neutral ? "nu" : v.good ? "up" : "dn"}`, children: [
     v.arrow && `${v.arrow} `,
     v.text
   ] });
 }
 
-// .pnl-src/src/pnl/desktop/PnLHeadlineV2.jsx
-import { Fragment as Fragment14, jsx as jsx29, jsxs as jsxs27 } from "react/jsx-runtime";
+// frido-data-connector/.pnl-src/src/pnl/desktop/PnLHeadlineV2.jsx
+import { Fragment as Fragment14, jsx as jsx30, jsxs as jsxs28 } from "react/jsx-runtime";
 var CSS3 = `
 .pv2 .hc{display:flex;flex-direction:column;gap:0}
 .pv2 .hc .top{display:flex;justify-content:space-between;gap:24px;align-items:flex-start;flex-wrap:wrap}
@@ -115191,7 +115394,6 @@ var CSS3 = `
 .pv2 .hc .kpi .vr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:4px}.pv2 .hc .kpi .vr .v{margin-top:0}
 .pv2 .hc .kpi .f{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:4px;font-size:12px;color:#76807b}.pv2 .hc .kpi .f:empty{display:none}.pv2 .hc .kpi .f>span:not(.dl){white-space:normal;min-width:0}
 .pv2 .hc .kpi[aria-pressed=true] .l{color:#1f5a3d}.pv2 .hc .kpi[aria-pressed=true]:after{content:'';position:absolute;left:18px;bottom:0;width:34px;height:3px;border-radius:3px;background:#1f5a3d}.pv2 .hc .kpi:first-child[aria-pressed=true]:after{left:0}
-.pv2 .hc .estchip{font-size:10.5px;font-weight:600;color:#b7791f;background:#fbf3e3;border-radius:999px;padding:1px 7px;letter-spacing:0;text-transform:none}
 .pv2 .hc .cl{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px;font-size:12px;color:#76807b}.pv2 .hc .cl b{color:#1f5a3d}
 .pv2 .hc .cl select{font:inherit;font-size:12.5px;font-weight:600;color:#18221d;border:0;background:none;cursor:pointer}
 .pv2 .hc .leg{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:#76807b;margin-top:4px}
@@ -115220,47 +115422,47 @@ function RoomBox({ room, note }) {
   if (room.mode === "ads") {
     const hr = room.headroom;
     const fill = Math.max(0, Math.min(100, room.roas / (room.breakeven * 2) * 100));
-    head2 = /* @__PURE__ */ jsx29("b", { children: hr < 0 ? `${Math.abs(Math.round(hr))}% below breakeven` : `${Math.round(hr)}% headroom` });
-    body = /* @__PURE__ */ jsxs27(Fragment14, { children: [
-      /* @__PURE__ */ jsxs27("div", { className: "rbar", role: "img", "aria-label": `ROAS ${room.roas.toFixed(2)}x against breakeven ${room.breakeven.toFixed(2)}x`, children: [
-        /* @__PURE__ */ jsx29("i", { style: { width: `${fill}%` } }),
-        /* @__PURE__ */ jsx29("u", { style: { left: "50%" } })
+    head2 = /* @__PURE__ */ jsx30("b", { children: hr < 0 ? `${Math.abs(Math.round(hr))}% below breakeven` : `${Math.round(hr)}% headroom` });
+    body = /* @__PURE__ */ jsxs28(Fragment14, { children: [
+      /* @__PURE__ */ jsxs28("div", { className: "rbar", role: "img", "aria-label": `ROAS ${room.roas.toFixed(2)}x against breakeven ${room.breakeven.toFixed(2)}x`, children: [
+        /* @__PURE__ */ jsx30("i", { style: { width: `${fill}%` } }),
+        /* @__PURE__ */ jsx30("u", { style: { left: "50%" } })
       ] }),
-      /* @__PURE__ */ jsxs27("div", { className: "pl", children: [
-        /* @__PURE__ */ jsx29("span", { children: `ROAS ${room.roas.toFixed(2)}x` }),
-        /* @__PURE__ */ jsx29("span", { children: `breakeven ${room.breakeven.toFixed(2)}x` })
+      /* @__PURE__ */ jsxs28("div", { className: "pl", children: [
+        /* @__PURE__ */ jsx30("span", { children: `ROAS ${room.roas.toFixed(2)}x` }),
+        /* @__PURE__ */ jsx30("span", { children: `breakeven ${room.breakeven.toFixed(2)}x` })
       ] }),
-      /* @__PURE__ */ jsx29("div", { className: "sn", children: `Ads use ${Math.round(room.adsUse)}% of CM1. If ROAS falls below ${room.breakeven.toFixed(2)}x, CM2 turns negative.` })
+      /* @__PURE__ */ jsx30("div", { className: "sn", children: `Ads use ${Math.round(room.adsUse)}% of CM1. If ROAS falls below ${room.breakeven.toFixed(2)}x, CM2 turns negative.` })
     ] });
   } else if (room.mode === "nobe") {
-    head2 = /* @__PURE__ */ jsx29("b", { children: "No breakeven" });
-    body = /* @__PURE__ */ jsx29("div", { className: "sn", children: room.text });
+    head2 = /* @__PURE__ */ jsx30("b", { children: "No breakeven" });
+    body = /* @__PURE__ */ jsx30("div", { className: "sn", children: room.text });
   } else if (room.mode === "cm1") {
-    head2 = /* @__PURE__ */ jsx29("b", { children: `${room.gap >= 0 ? "+" : "\u2212"}${Math.abs(room.gap).toFixed(1)} pt` });
+    head2 = /* @__PURE__ */ jsx30("b", { children: `${room.gap >= 0 ? "+" : "\u2212"}${Math.abs(room.gap).toFixed(1)} pt` });
     const fill = Math.max(0, Math.min(100, room.cm1Pct / (room.bar * 2 || 1) * 100));
-    body = /* @__PURE__ */ jsxs27(Fragment14, { children: [
-      /* @__PURE__ */ jsxs27("div", { className: "rbar", children: [
-        /* @__PURE__ */ jsx29("i", { style: { width: `${fill}%` } }),
-        /* @__PURE__ */ jsx29("u", { style: { left: "50%" } })
+    body = /* @__PURE__ */ jsxs28(Fragment14, { children: [
+      /* @__PURE__ */ jsxs28("div", { className: "rbar", children: [
+        /* @__PURE__ */ jsx30("i", { style: { width: `${fill}%` } }),
+        /* @__PURE__ */ jsx30("u", { style: { left: "50%" } })
       ] }),
-      /* @__PURE__ */ jsx29("div", { className: "sn", children: `CM1 ${room.cm1Pct.toFixed(1)}% vs ${room.bar}% bar` })
+      /* @__PURE__ */ jsx30("div", { className: "sn", children: `CM1 ${room.cm1Pct.toFixed(1)}% vs ${room.bar}% bar` })
     ] });
   }
-  return /* @__PURE__ */ jsxs27("div", { className: `room ${tone}`, children: [
-    /* @__PURE__ */ jsxs27("div", { className: "h", children: [
-      /* @__PURE__ */ jsxs27("span", { children: [
+  return /* @__PURE__ */ jsxs28("div", { className: `room ${tone}`, children: [
+    /* @__PURE__ */ jsxs28("div", { className: "h", children: [
+      /* @__PURE__ */ jsxs28("span", { children: [
         "Room for ads ",
-        /* @__PURE__ */ jsx29(Info, { label: "What is Room for ads?", text: "How far ROAS can fall before CM2 (profit after ads) turns negative. Breakeven ROAS = gross ex GST of the products with a cost \xF7 their CM1." })
+        /* @__PURE__ */ jsx30(Info, { label: "What is Room for ads?", text: "How far ROAS can fall before CM2 (profit after ads) turns negative. Breakeven ROAS = gross ex GST of the products with a cost \xF7 their CM1." })
       ] }),
       head2
     ] }),
     body,
-    note && /* @__PURE__ */ jsx29("div", { className: "rn", children: note })
+    note && /* @__PURE__ */ jsx30("div", { className: "rn", children: note })
   ] });
 }
 function PnLHeadlineV2({ h }) {
-  const [sel, setSel] = useState16("gross");
-  const [grp, setGrp] = useState16("daily");
+  const [sel, setSel] = useState17("gross");
+  const [grp, setGrp] = useState17("daily");
   const vw = useViewportWidth();
   const crows = h.chart?.rows;
   const series = useMemo7(() => groupHeroTrend((crows || []).map((r) => ({
@@ -115274,7 +115476,8 @@ function PnLHeadlineV2({ h }) {
   })), grp), [crows, grp]);
   const metric = sel === "net" ? { key: "net", label: "Net revenue", cur: (r) => r.netRevenue, prev: (r) => r.prevNetRevenue ?? null, fmt: fmt2, axis: fmt2 } : { key: "gross", label: "Gross revenue", cur: (r) => r.revenue, prev: (r) => r.prevRevenue, fmt: fmt2, axis: fmt2 };
   const curVals = series.map(metric.cur);
-  const valid = curVals.map((v, i) => [v, i]).filter(([v]) => v != null);
+  const partialLast = grp === "daily" && series.length > 1 && series.at(-1)?.date === istTodayStr();
+  const valid = (partialLast ? curVals.slice(0, -1) : curVals).map((v, i) => [v, i]).filter(([v]) => v != null);
   const avg = valid.length ? valid.reduce((s, [v]) => s + v, 0) / valid.length : 0;
   const best = grp === "daily" && valid.length > 2 ? valid.reduce((a, b) => b[0] > a[0] ? b : a) : null;
   const low = grp === "daily" && valid.length > 2 ? valid.reduce((a, b) => b[0] < a[0] ? b : a) : null;
@@ -115285,87 +115488,76 @@ function PnLHeadlineV2({ h }) {
   };
   const signed = (p) => `${p >= 0 ? "+" : "\u2212"}${Math.abs(Math.round(p))}%`;
   const kpis = h.kpis || [];
-  return /* @__PURE__ */ jsxs27("section", { className: "card hc", "aria-label": "P&L headline", children: [
-    /* @__PURE__ */ jsx29("style", { children: `${INFO_CSS}${CSS3}` }),
-    h.banner && /* @__PURE__ */ jsx29("div", { className: "banner", role: "status", children: h.banner }),
-    /* @__PURE__ */ jsxs27("div", { className: "top", children: [
-      /* @__PURE__ */ jsxs27("div", { style: { minWidth: 0 }, children: [
-        /* @__PURE__ */ jsxs27("div", { className: "lab", children: [
+  return /* @__PURE__ */ jsxs28("section", { className: "card hc", "aria-label": "P&L headline", children: [
+    /* @__PURE__ */ jsx30("style", { children: `${INFO_CSS}${CSS3}` }),
+    h.banner && /* @__PURE__ */ jsx30("div", { className: "banner", role: "status", children: h.banner }),
+    /* @__PURE__ */ jsxs28("div", { className: "top", children: [
+      /* @__PURE__ */ jsxs28("div", { style: { minWidth: 0 }, children: [
+        /* @__PURE__ */ jsxs28("div", { className: "lab", children: [
           h.label,
           " ",
-          h.tip && /* @__PURE__ */ jsx29(Info, { label: `What is ${h.label}?`, text: h.tip })
+          h.tip && /* @__PURE__ */ jsx30(Info, { label: `What is ${h.label}?`, text: h.tip })
         ] }),
-        /* @__PURE__ */ jsxs27("div", { className: "big", children: [
-          /* @__PURE__ */ jsx29("b", { children: fmt2(h.gross) }),
-          /* @__PURE__ */ jsx29(Delta, { value: signedNum(h.grossChange), neutral: !!h.grossNeutral || h.estDays > 0 }),
-          h.estDays > 0 && /* @__PURE__ */ jsxs27(Fragment14, { children: [
-            /* @__PURE__ */ jsxs27("span", { className: "estd", title: h.estTip, children: [
-              "incl. ",
-              h.estDays,
-              " estimated day",
-              h.estDays === 1 ? "" : "s"
-            ] }),
-            /* @__PURE__ */ jsx29(Info, { label: `Change includes ${h.estDays} estimated day${h.estDays === 1 ? "" : "s"}`, text: h.estTip })
-          ] })
+        /* @__PURE__ */ jsxs28("div", { className: "big", children: [
+          /* @__PURE__ */ jsx30("b", { children: fmt2(h.gross) }),
+          /* @__PURE__ */ jsx30(Delta, { value: signedNum(h.grossChange), neutral: !!h.grossNeutral || h.estDays > 0 }),
+          h.estDays > 0 && /* @__PURE__ */ jsx30(Fragment14, { children: /* @__PURE__ */ jsx30(EstimatedPill, { days: h.estDays, note: h.estTip }) })
         ] }),
-        h.ctx && /* @__PURE__ */ jsx29("div", { className: "ctx", children: h.ctx })
+        h.ctx && /* @__PURE__ */ jsx30("div", { className: "ctx", children: h.ctx })
       ] }),
-      /* @__PURE__ */ jsx29(RoomBox, { room: h.room, note: h.roomNote })
+      /* @__PURE__ */ jsx30(RoomBox, { room: h.room, note: h.roomNote })
     ] }),
-    /* @__PURE__ */ jsx29("div", { className: "kpis", role: "group", "aria-label": "Click Net revenue to chart it", style: { gridTemplateColumns: `repeat(${Math.max(1, kpis.length)},minmax(0,1fr))` }, children: kpis.map((q) => {
-      const body = /* @__PURE__ */ jsxs27(Fragment14, { children: [
-        /* @__PURE__ */ jsxs27("span", { className: "l", children: [
+    /* @__PURE__ */ jsx30("div", { className: "kpis", role: "group", "aria-label": "Click Net revenue to chart it", style: { gridTemplateColumns: `repeat(${Math.max(1, kpis.length)},minmax(0,1fr))` }, children: kpis.map((q) => {
+      const body = /* @__PURE__ */ jsxs28(Fragment14, { children: [
+        /* @__PURE__ */ jsxs28("span", { className: "l", children: [
           q.label,
-          q.tip && /* @__PURE__ */ jsx29(Info, { label: `What is ${q.label}?`, text: q.tip })
+          q.tip && /* @__PURE__ */ jsx30(Info, { label: `What is ${q.label}?`, text: q.tip })
         ] }),
-        q.na ? /* @__PURE__ */ jsx29("span", { className: "v na", children: "Not available" }) : /* @__PURE__ */ jsxs27("span", { className: "vr", children: [
-          /* @__PURE__ */ jsxs27("span", { className: "v", children: [
-            q.value,
-            q.est && /* @__PURE__ */ jsx29("span", { className: "estchip", title: "Uses an estimate from ASP where the cost sheet has no price", children: "est." })
-          ] }),
-          q.change != null && /* @__PURE__ */ jsx29(Delta, { value: q.change, lowerIsBetter: !!q.inverse, unit: q.unit === "pt" ? "pts" : void 0, neutral: !!q.neutral })
+        q.na ? /* @__PURE__ */ jsx30("span", { className: "v na", children: q.naText || "Not available" }) : /* @__PURE__ */ jsxs28("span", { className: "vr", children: [
+          /* @__PURE__ */ jsx30("span", { className: "v", children: q.value }),
+          q.change != null && /* @__PURE__ */ jsx30(Delta, { value: q.change, lowerIsBetter: !!q.inverse, unit: q.unit === "pt" ? "pts" : void 0, neutral: !!q.neutral })
         ] }),
-        /* @__PURE__ */ jsx29("span", { className: "f", children: q.subNode || (q.sub ? /* @__PURE__ */ jsx29("span", { children: q.sub }) : null) })
+        /* @__PURE__ */ jsx30("span", { className: "f", children: q.subNode || (q.sub ? /* @__PURE__ */ jsx30("span", { children: q.sub }) : null) })
       ] });
-      return q.key === "net" && q.chartable !== false ? /* @__PURE__ */ jsx29("div", { role: "button", tabIndex: 0, className: "kpi", "aria-pressed": sel === "net", onClick: () => setSel(sel === "net" ? "gross" : "net"), onKeyDown: (ev) => {
+      return q.key === "net" && q.chartable !== false ? /* @__PURE__ */ jsx30("div", { role: "button", tabIndex: 0, className: "kpi", "aria-pressed": sel === "net", onClick: () => setSel(sel === "net" ? "gross" : "net"), onKeyDown: (ev) => {
         if (ev.key === "Enter" || ev.key === " ") {
           ev.preventDefault();
           setSel(sel === "net" ? "gross" : "net");
         }
-      }, children: body }, q.key) : /* @__PURE__ */ jsx29("div", { className: "kpi static", title: "Shown for the whole range", children: body }, q.key);
+      }, children: body }, q.key) : /* @__PURE__ */ jsx30("div", { className: "kpi static", title: "Shown for the whole range", children: body }, q.key);
     }) }),
-    /* @__PURE__ */ jsxs27("div", { className: "cl", children: [
-      /* @__PURE__ */ jsxs27("span", { children: [
+    /* @__PURE__ */ jsxs28("div", { className: "cl", children: [
+      /* @__PURE__ */ jsxs28("span", { children: [
         "Charting ",
-        /* @__PURE__ */ jsx29("b", { children: sel === "net" ? "net revenue" : "gross revenue incl. GST" }),
+        /* @__PURE__ */ jsx30("b", { children: sel === "net" ? "net revenue" : "gross revenue incl. GST" }),
         " \xB7 click Net revenue above to chart it"
       ] }),
-      /* @__PURE__ */ jsxs27("select", { "aria-label": "Group the chart by", value: grp, onChange: (e) => setGrp(e.target.value), children: [
-        /* @__PURE__ */ jsx29("option", { value: "daily", children: "Daily" }),
-        /* @__PURE__ */ jsx29("option", { value: "weekly", children: "Weekly" }),
-        /* @__PURE__ */ jsx29("option", { value: "monthly", children: "Monthly" })
+      /* @__PURE__ */ jsxs28("select", { "aria-label": "Group the chart by", value: grp, onChange: (e) => setGrp(e.target.value), children: [
+        /* @__PURE__ */ jsx30("option", { value: "daily", children: "Daily" }),
+        /* @__PURE__ */ jsx30("option", { value: "weekly", children: "Weekly" }),
+        /* @__PURE__ */ jsx30("option", { value: "monthly", children: "Monthly" })
       ] })
     ] }),
-    /* @__PURE__ */ jsx29(Chart, { rows: series, metric, groupBy: grp, partialLast: false, height: vw >= 1440 ? 230 : 156, shade: false, marks }),
-    /* @__PURE__ */ jsxs27("div", { className: "leg", children: [
-      /* @__PURE__ */ jsxs27("span", { children: [
-        /* @__PURE__ */ jsx29("i", {}),
+    /* @__PURE__ */ jsx30(Chart, { rows: series, metric, groupBy: grp, partialLast, height: vw >= 1440 ? 230 : 156, shade: false, marks, estFrom: h.estDays > 0 ? series.length - h.estDays : null }),
+    /* @__PURE__ */ jsxs28("div", { className: "leg", children: [
+      /* @__PURE__ */ jsxs28("span", { children: [
+        /* @__PURE__ */ jsx30("i", {}),
         h.chart?.curLabel
       ] }),
-      /* @__PURE__ */ jsxs27("span", { children: [
-        /* @__PURE__ */ jsx29("i", { className: "p" }),
+      /* @__PURE__ */ jsxs28("span", { children: [
+        /* @__PURE__ */ jsx30("i", { className: "p" }),
         h.chart?.prevLabel
       ] }),
-      /* @__PURE__ */ jsx29("span", { className: "sp" }),
-      marks.best && /* @__PURE__ */ jsxs27("span", { children: [
-        /* @__PURE__ */ jsx29("span", { className: "dot", style: { background: "#1f8a4c" } }),
+      /* @__PURE__ */ jsx30("span", { className: "sp" }),
+      marks.best && /* @__PURE__ */ jsxs28("span", { children: [
+        /* @__PURE__ */ jsx30("span", { className: "dot", style: { background: "#1f8a4c" } }),
         dayName(marks.best.i),
         " best day \xB7 ",
         signed(marks.best.pct),
         " vs average"
       ] }),
-      marks.low && /* @__PURE__ */ jsxs27("span", { children: [
-        /* @__PURE__ */ jsx29("span", { className: "dot", style: { background: "#c0392b" } }),
+      marks.low && /* @__PURE__ */ jsxs28("span", { children: [
+        /* @__PURE__ */ jsx30("span", { className: "dot", style: { background: "#c0392b" } }),
         dayName(marks.low.i),
         " lowest \xB7 ",
         signed(marks.low.pct),
@@ -115382,7 +115574,7 @@ var TIPS = {
 };
 function PnLBridgeV2({ steps, prevLabel, estDays = 0 }) {
   const EST_KEYS = ["gross", "returns", "gst", "net", "actualNet"];
-  const [mode, setMode] = useState16("rupees");
+  const [mode, setMode] = useState17("rupees");
   const list = steps || [];
   const net = list.find((s) => s.key === "net")?.value;
   const levels = list.flatMap((s) => [s.from ?? 0, s.to ?? s.value ?? 0]);
@@ -115390,45 +115582,45 @@ function PnLBridgeV2({ steps, prevLabel, estDays = 0 }) {
   const pos = (v) => (mx - v) / span * 100;
   const label = (s) => mode === "pct" ? net > 0 ? `${s.value < 0 ? "\u2212" : ""}${Math.abs(s.value / net * 100).toFixed(1)}%` : "\u2014" : s.value < 0 ? `\u2212${fmt2(Math.abs(s.value))}` : fmt2(s.value);
   const cls = (s) => s.kind === "cost" ? "cost" : s.key === "cm2" ? s.value < 0 ? "neg" : "cm2" : s.key === "gm" || s.key === "cm1" ? "mid" : "total";
-  return /* @__PURE__ */ jsxs27("section", { className: "card br", "aria-label": "Where each rupee goes", children: [
-    /* @__PURE__ */ jsx29("style", { children: `${INFO_CSS}${CSS3}` }),
-    /* @__PURE__ */ jsxs27("div", { className: "ct", children: [
-      /* @__PURE__ */ jsxs27("div", { children: [
-        /* @__PURE__ */ jsx29("h3", { children: "Where each rupee goes" }),
-        /* @__PURE__ */ jsxs27("span", { className: "s", children: [
+  return /* @__PURE__ */ jsxs28("section", { className: "card br", "aria-label": "Where each rupee goes", children: [
+    /* @__PURE__ */ jsx30("style", { children: `${INFO_CSS}${CSS3}` }),
+    /* @__PURE__ */ jsxs28("div", { className: "ct", children: [
+      /* @__PURE__ */ jsxs28("div", { children: [
+        /* @__PURE__ */ jsx30("h3", { children: "Where each rupee goes" }),
+        /* @__PURE__ */ jsxs28("span", { className: "s", children: [
           "gross to profit after ads \xB7 \u25B2/\u25BC vs ",
           prevLabel || "previous period",
           estDays > 0 ? ` \xB7 revenue changes in grey include ${estDays} estimated day${estDays === 1 ? "" : "s"}` : ""
         ] })
       ] }),
-      /* @__PURE__ */ jsx29(Seg, { value: mode, onChange: setMode, label: "Show as", options: [["rupees", "\u20B9"], ["pct", "% of net"]] })
+      /* @__PURE__ */ jsx30(Seg, { value: mode, onChange: setMode, label: "Show as", options: [["rupees", "\u20B9"], ["pct", "% of net"]] })
     ] }),
-    /* @__PURE__ */ jsx29("div", { className: "cols", children: list.map((s) => {
+    /* @__PURE__ */ jsx30("div", { className: "cols", children: list.map((s) => {
       const a = Math.max(s.from ?? 0, s.to ?? s.value ?? 0), b = Math.min(s.from ?? 0, s.to ?? s.value ?? 0);
       const topPct = pos(a), hPct = Math.max(0.8, pos(b) - pos(a));
-      return /* @__PURE__ */ jsxs27("div", { className: `col${s.minor ? " minor" : ""}`, children: [
-        /* @__PURE__ */ jsxs27("div", { className: "plot", children: [
-          /* @__PURE__ */ jsx29("div", { className: `bar ${cls(s)}`, style: { top: `${topPct}%`, height: `${hPct}%` } }),
-          /* @__PURE__ */ jsx29("div", { className: "val", style: { top: `${topPct}%` }, children: label(s) })
+      return /* @__PURE__ */ jsxs28("div", { className: `col${s.minor ? " minor" : ""}`, children: [
+        /* @__PURE__ */ jsxs28("div", { className: "plot", children: [
+          /* @__PURE__ */ jsx30("div", { className: `bar ${cls(s)}`, style: { top: `${topPct}%`, height: `${hPct}%` } }),
+          /* @__PURE__ */ jsx30("div", { className: "val", style: { top: `${topPct}%` }, children: label(s) })
         ] }),
-        /* @__PURE__ */ jsxs27("div", { className: "lb", children: [
-          /* @__PURE__ */ jsxs27("div", { className: "nm", children: [
+        /* @__PURE__ */ jsxs28("div", { className: "lb", children: [
+          /* @__PURE__ */ jsxs28("div", { className: "nm", children: [
             s.label,
-            tipFor(s) && /* @__PURE__ */ jsx29(Info, { label: `What is ${s.label}?`, text: tipFor(s) })
+            tipFor(s) && /* @__PURE__ */ jsx30(Info, { label: `What is ${s.label}?`, text: tipFor(s) })
           ] }),
-          /* @__PURE__ */ jsx29("div", { className: "sb", children: s.sub }),
-          /* @__PURE__ */ jsx29("div", { className: "ch", children: s.change != null && /* @__PURE__ */ jsx29(Delta, { value: s.change, lowerIsBetter: !!s.inverse, neutral: estDays > 0 && EST_KEYS.includes(s.key) }) })
+          /* @__PURE__ */ jsx30("div", { className: "sb", children: s.sub }),
+          /* @__PURE__ */ jsx30("div", { className: "ch", children: s.change != null && /* @__PURE__ */ jsx30(Delta, { value: s.change, lowerIsBetter: !!s.inverse, neutral: estDays > 0 && EST_KEYS.includes(s.key) }) })
         ] })
       ] }, s.key);
     }) }),
-    /* @__PURE__ */ jsx29("div", { className: "fn", children: "Returns, COGS, S&D and ad spend: \u25BC is good. S&D = shipping, fulfilment, payment gateway and software per unit (rate-card model)." })
+    /* @__PURE__ */ jsx30("div", { className: "fn", children: "Returns, COGS, S&D and ad spend: \u25BC is good. S&D = shipping, fulfilment, payment gateway and software per unit (rate-card model)." })
   ] });
 }
 
-// .pnl-src/src/pnl/desktop/PnLWatchV2.jsx
+// frido-data-connector/.pnl-src/src/pnl/desktop/PnLWatchV2.jsx
 init_define_import_meta_env();
-import { useState as useState17, useRef as useRef11, useEffect as useEffect13 } from "react";
-import { jsx as jsx30, jsxs as jsxs28 } from "react/jsx-runtime";
+import { useState as useState18, useRef as useRef12, useEffect as useEffect13 } from "react";
+import { jsx as jsx31, jsxs as jsxs29 } from "react/jsx-runtime";
 var M7 = C.m;
 var CSS4 = `
 .pv2 .wl-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
@@ -115468,8 +115660,8 @@ var barLine = (id, b, prevLabel) => ({
   retup: `Returns up > ${b.retUp} pts${prevLabel ? ` vs ${prevLabel}` : ""}`
 })[id] || "";
 function RulesPop({ bars, title }) {
-  const [open, setOpen] = useState17(false);
-  const ref = useRef11(null);
+  const [open, setOpen] = useState18(false);
+  const ref = useRef12(null);
   useEffect13(() => {
     if (!open) return void 0;
     const close = (e) => {
@@ -115489,22 +115681,22 @@ function RulesPop({ bars, title }) {
     `Products with < ${PNL_MATERIALITY.minShareOfGross * 100}% of gross and < ${PNL_MATERIALITY.minUnits} units aren't checked`,
     `"Others" isn't checked (not a product)`
   ].filter(Boolean);
-  return /* @__PURE__ */ jsxs28("span", { ref, style: { position: "relative" }, children: [
-    /* @__PURE__ */ jsxs28("button", { type: "button", className: "rl-btn", "aria-expanded": open, onClick: () => setOpen((o) => !o), children: [
+  return /* @__PURE__ */ jsxs29("span", { ref, style: { position: "relative" }, children: [
+    /* @__PURE__ */ jsxs29("button", { type: "button", className: "rl-btn", "aria-expanded": open, onClick: () => setOpen((o) => !o), children: [
       "Rules for ",
       title,
       " \u25BE"
     ] }),
-    open && /* @__PURE__ */ jsxs28("div", { role: "dialog", "aria-label": `Rules for ${title}`, className: "rl-pop", children: [
-      /* @__PURE__ */ jsxs28("b", { children: [
+    open && /* @__PURE__ */ jsxs29("div", { role: "dialog", "aria-label": `Rules for ${title}`, className: "rl-pop", children: [
+      /* @__PURE__ */ jsxs29("b", { children: [
         "Bars for ",
         bars.label || title
       ] }),
-      lines.map((l) => /* @__PURE__ */ jsxs28("div", { children: [
+      lines.map((l) => /* @__PURE__ */ jsxs29("div", { children: [
         "\xB7 ",
         l
       ] }, l)),
-      /* @__PURE__ */ jsx30("div", { style: { marginTop: 6, color: "var(--mu)" }, children: "Set in src/config/metricTargets.js" })
+      /* @__PURE__ */ jsx31("div", { style: { marginTop: 6, color: "var(--mu)" }, children: "Set in src/config/metricTargets.js" })
     ] })
   ] });
 }
@@ -115515,17 +115707,17 @@ function WatchlistV2({ m }) {
   const pending = m.pendingPrev || [];
   const needs = mg.needsAction?.length || 0;
   const maxImp = Math.max(1, ...rules.map((r) => Math.abs(r.impact || 0)));
-  return /* @__PURE__ */ jsxs28("section", { className: "sv2 pv2", children: [
-    /* @__PURE__ */ jsxs28("style", { children: [
+  return /* @__PURE__ */ jsxs29("section", { className: "sv2 pv2", children: [
+    /* @__PURE__ */ jsxs29("style", { children: [
       SV2_CSS,
       INFO_CSS,
       CSS4
     ] }),
-    /* @__PURE__ */ jsxs28("div", { className: "card", "data-testid": "watchlist-v2", children: [
-      /* @__PURE__ */ jsxs28("div", { className: "wl-head", children: [
-        /* @__PURE__ */ jsxs28("div", { children: [
-          /* @__PURE__ */ jsx30("h3", { children: "Margin watchlist" }),
-          /* @__PURE__ */ jsxs28("span", { className: "s", children: [
+    /* @__PURE__ */ jsxs29("div", { className: "card", "data-testid": "watchlist-v2", children: [
+      /* @__PURE__ */ jsxs29("div", { className: "wl-head", children: [
+        /* @__PURE__ */ jsxs29("div", { children: [
+          /* @__PURE__ */ jsx31("h3", { children: "Margin watchlist" }),
+          /* @__PURE__ */ jsxs29("span", { className: "s", children: [
             needs,
             " product",
             needs === 1 ? "" : "s",
@@ -115536,46 +115728,46 @@ function WatchlistV2({ m }) {
             " checked"
           ] })
         ] }),
-        /* @__PURE__ */ jsx30(RulesPop, { bars: mg.bars, title: m.title })
+        /* @__PURE__ */ jsx31(RulesPop, { bars: mg.bars, title: m.title })
       ] }),
-      /* @__PURE__ */ jsxs28("table", { className: "wl", children: [
-        /* @__PURE__ */ jsx30("thead", { children: /* @__PURE__ */ jsxs28("tr", { children: [
-          /* @__PURE__ */ jsx30("th", { children: "Rule" }),
-          /* @__PURE__ */ jsx30("th", { children: "Bar" }),
-          /* @__PURE__ */ jsx30("th", { className: "r", children: "Products" }),
-          /* @__PURE__ */ jsx30("th", { children: "Impact" }),
-          /* @__PURE__ */ jsx30("th", { children: "\u20B9 at stake" }),
-          /* @__PURE__ */ jsx30("th", { className: "r", children: "Revenue" }),
-          /* @__PURE__ */ jsx30("th", {})
+      /* @__PURE__ */ jsxs29("table", { className: "wl", children: [
+        /* @__PURE__ */ jsx31("thead", { children: /* @__PURE__ */ jsxs29("tr", { children: [
+          /* @__PURE__ */ jsx31("th", { children: "Rule" }),
+          /* @__PURE__ */ jsx31("th", { children: "Bar" }),
+          /* @__PURE__ */ jsx31("th", { className: "r", children: "Products" }),
+          /* @__PURE__ */ jsx31("th", { children: "Impact" }),
+          /* @__PURE__ */ jsx31("th", { children: "\u20B9 at stake" }),
+          /* @__PURE__ */ jsx31("th", { className: "r", children: "Revenue" }),
+          /* @__PURE__ */ jsx31("th", {})
         ] }) }),
-        /* @__PURE__ */ jsxs28("tbody", { children: [
+        /* @__PURE__ */ jsxs29("tbody", { children: [
           rules.map((r) => {
             const on = m.activeRule === r.id;
-            return /* @__PURE__ */ jsxs28("tr", { className: on ? "on" : void 0, "aria-selected": on, children: [
-              /* @__PURE__ */ jsxs28("td", { className: "nw", children: [
-                /* @__PURE__ */ jsx30("span", { className: "dot", "aria-hidden": "true", style: { background: r.count ? r.red ? "var(--dn)" : "var(--am)" : "#cfd8d3" } }),
-                /* @__PURE__ */ jsx30("span", { className: "b", children: r.name }),
+            return /* @__PURE__ */ jsxs29("tr", { className: on ? "on" : void 0, "aria-selected": on, children: [
+              /* @__PURE__ */ jsxs29("td", { className: "nw", children: [
+                /* @__PURE__ */ jsx31("span", { className: "dot", "aria-hidden": "true", style: { background: r.count ? r.red ? "var(--dn)" : "var(--am)" : "#cfd8d3" } }),
+                /* @__PURE__ */ jsx31("span", { className: "b", children: r.name }),
                 " ",
-                r.info && /* @__PURE__ */ jsx30(Info, { text: r.info, label: `About ${r.name}` })
+                r.info && /* @__PURE__ */ jsx31(Info, { text: r.info, label: `About ${r.name}` })
               ] }),
-              /* @__PURE__ */ jsx30("td", { className: "m nw", children: barLine(r.id, mg.bars, m.prevLabel) }),
-              /* @__PURE__ */ jsx30("td", { className: "r b", children: r.count }),
-              /* @__PURE__ */ jsx30("td", { children: r.count > 0 && /* @__PURE__ */ jsx30("span", { className: "imp", children: /* @__PURE__ */ jsx30("i", { style: { width: `${Math.max(4, Math.round(Math.abs(r.impact) / maxImp * 100))}%` } }) }) }),
-              /* @__PURE__ */ jsx30("td", { className: "nw", style: { color: r.count ? "var(--dn)" : "var(--mu)", fontWeight: r.count ? 700 : 500 }, children: r.count ? `${fmt2(r.impact)} ${r.what}` : "All clear" }),
-              /* @__PURE__ */ jsx30("td", { className: "r", children: r.count ? fmt2(r.revenue) : "\u2014" }),
-              /* @__PURE__ */ jsx30("td", { className: "r", children: r.count > 0 && /* @__PURE__ */ jsx30("button", { type: "button", className: "lk", onClick: () => m.onPickRule?.(r.id), children: "Show in table \u203A" }) })
+              /* @__PURE__ */ jsx31("td", { className: "m nw", children: barLine(r.id, mg.bars, m.prevLabel) }),
+              /* @__PURE__ */ jsx31("td", { className: "r b", children: r.count }),
+              /* @__PURE__ */ jsx31("td", { children: r.count > 0 && /* @__PURE__ */ jsx31("span", { className: "imp", children: /* @__PURE__ */ jsx31("i", { style: { width: `${Math.max(4, Math.round(Math.abs(r.impact) / maxImp * 100))}%` } }) }) }),
+              /* @__PURE__ */ jsx31("td", { className: "nw", style: { color: r.count ? "var(--dn)" : "var(--mu)", fontWeight: r.count ? 700 : 500 }, children: r.count ? `${fmt2(r.impact)} ${r.what}` : "All clear" }),
+              /* @__PURE__ */ jsx31("td", { className: "r", children: r.count ? fmt2(r.revenue) : "\u2014" }),
+              /* @__PURE__ */ jsx31("td", { className: "r", children: r.count > 0 && /* @__PURE__ */ jsx31("button", { type: "button", className: "lk", onClick: () => m.onPickRule?.(r.id), children: "Show in table \u203A" }) })
             ] }, r.id);
           }),
-          pending.map((name) => /* @__PURE__ */ jsxs28("tr", { "aria-busy": "true", children: [
-            /* @__PURE__ */ jsxs28("td", { className: "b", style: { color: "var(--mu)" }, children: [
-              /* @__PURE__ */ jsx30("span", { className: "dot", "aria-hidden": "true", style: { background: "#cfd8d3" } }),
+          pending.map((name) => /* @__PURE__ */ jsxs29("tr", { "aria-busy": "true", children: [
+            /* @__PURE__ */ jsxs29("td", { className: "b", style: { color: "var(--mu)" }, children: [
+              /* @__PURE__ */ jsx31("span", { className: "dot", "aria-hidden": "true", style: { background: "#cfd8d3" } }),
               name
             ] }),
-            /* @__PURE__ */ jsx30("td", { className: "m", colSpan: 6, children: "waiting for the previous period\u2026" })
+            /* @__PURE__ */ jsx31("td", { className: "m", colSpan: 6, children: "waiting for the previous period\u2026" })
           ] }, name))
         ] })
       ] }),
-      /* @__PURE__ */ jsxs28("p", { className: "foot", children: [
+      /* @__PURE__ */ jsxs29("p", { className: "foot", children: [
         "Click a rule to jump to the product table, filtered to those products",
         m.flags?.returnsNotCaptured ? ". Returns are not captured on this channel, so the returns rules are not checked." : ""
       ] })
@@ -115584,7 +115776,7 @@ function WatchlistV2({ m }) {
 }
 function MatrixSvg({ rows, bar, onSelect }) {
   const { pts, median } = matrixPoints(rows, bar);
-  if (!pts.length) return /* @__PURE__ */ jsx30("div", { className: "empty", children: "No product has enough data to plot." });
+  if (!pts.length) return /* @__PURE__ */ jsx31("div", { className: "empty", children: "No product has enough data to plot." });
   const maxX = Math.sqrt(Math.max(...pts.map((p) => p.x)) * 1.05);
   const ys = pts.map((p) => p.y);
   const minY = Math.min(bar - 10, Math.floor(Math.min(...ys) / 10) * 10);
@@ -115596,30 +115788,30 @@ function MatrixSvg({ rows, bar, onSelect }) {
   for (let t = Math.ceil(minY / 10) * 10; t <= maxY; t += 10) ticks.push(t);
   const maxG = Math.max(...pts.map((p) => p.x));
   const dotCol = (y) => y < bar ? M7.down : y < 40 ? M7.g2 : M7.green;
-  return /* @__PURE__ */ jsxs28("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": `Margin matrix: ${pts.length} products, revenue against CM1 %`, style: { display: "block" }, children: [
-    ticks.map((t) => /* @__PURE__ */ jsxs28("g", { children: [
-      /* @__PURE__ */ jsx30("line", { x1: padL, x2: W - padR, y1: sy(t), y2: sy(t), stroke: C.border, strokeWidth: "1" }),
-      /* @__PURE__ */ jsxs28("text", { x: padL - 6, y: sy(t) + 4, textAnchor: "end", fontSize: "11", fill: C.t3, children: [
+  return /* @__PURE__ */ jsxs29("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": `Margin matrix: ${pts.length} products, revenue against CM1 %`, style: { display: "block" }, children: [
+    ticks.map((t) => /* @__PURE__ */ jsxs29("g", { children: [
+      /* @__PURE__ */ jsx31("line", { x1: padL, x2: W - padR, y1: sy(t), y2: sy(t), stroke: C.border, strokeWidth: "1" }),
+      /* @__PURE__ */ jsxs29("text", { x: padL - 6, y: sy(t) + 4, textAnchor: "end", fontSize: "11", fill: C.t3, children: [
         t,
         "%"
       ] })
     ] }, t)),
-    /* @__PURE__ */ jsx30("line", { x1: padL, x2: W - padR, y1: sy(bar), y2: sy(bar), stroke: M7.ink, strokeWidth: "1.2", strokeDasharray: "5 4" }),
-    /* @__PURE__ */ jsxs28("text", { x: W - padR - 4, y: sy(bar) - 4, textAnchor: "end", fontSize: "11", fill: M7.muted, children: [
+    /* @__PURE__ */ jsx31("line", { x1: padL, x2: W - padR, y1: sy(bar), y2: sy(bar), stroke: M7.ink, strokeWidth: "1.2", strokeDasharray: "5 4" }),
+    /* @__PURE__ */ jsxs29("text", { x: W - padR - 4, y: sy(bar) - 4, textAnchor: "end", fontSize: "11", fill: M7.muted, children: [
       bar,
       "% CM1 bar"
     ] }),
-    /* @__PURE__ */ jsx30("line", { x1: sx(median), x2: sx(median), y1: padT, y2: H - padB, stroke: C.border2, strokeWidth: "1", strokeDasharray: "2 3" }),
-    /* @__PURE__ */ jsx30("text", { x: padL + 6, y: padT + 14, fontSize: "11", fontWeight: "700", fill: C.t3, children: "GROW" }),
-    /* @__PURE__ */ jsx30("text", { x: W - padR - 6, y: padT + 14, textAnchor: "end", fontSize: "11", fontWeight: "700", fill: C.t3, children: "STARS" }),
-    /* @__PURE__ */ jsx30("text", { x: padL + 6, y: H - padB - 6, fontSize: "11", fontWeight: "700", fill: C.t3, children: "REVIEW" }),
-    /* @__PURE__ */ jsx30("text", { x: W - padR - 6, y: H - padB - 6, textAnchor: "end", fontSize: "11", fontWeight: "700", fill: C.t3, children: "FIX FIRST" }),
-    /* @__PURE__ */ jsxs28("text", { x: (W + padL) / 2, y: H - 4, textAnchor: "middle", fontSize: "11", fill: C.t3, children: [
+    /* @__PURE__ */ jsx31("line", { x1: sx(median), x2: sx(median), y1: padT, y2: H - padB, stroke: C.border2, strokeWidth: "1", strokeDasharray: "2 3" }),
+    /* @__PURE__ */ jsx31("text", { x: padL + 6, y: padT + 14, fontSize: "11", fontWeight: "700", fill: C.t3, children: "GROW" }),
+    /* @__PURE__ */ jsx31("text", { x: W - padR - 6, y: padT + 14, textAnchor: "end", fontSize: "11", fontWeight: "700", fill: C.t3, children: "STARS" }),
+    /* @__PURE__ */ jsx31("text", { x: padL + 6, y: H - padB - 6, fontSize: "11", fontWeight: "700", fill: C.t3, children: "REVIEW" }),
+    /* @__PURE__ */ jsx31("text", { x: W - padR - 6, y: H - padB - 6, textAnchor: "end", fontSize: "11", fontWeight: "700", fill: C.t3, children: "FIX FIRST" }),
+    /* @__PURE__ */ jsxs29("text", { x: (W + padL) / 2, y: H - 4, textAnchor: "middle", fontSize: "11", fill: C.t3, children: [
       "Gross revenue, square-root scale \u2192 (dotted line: median ",
       fmt2(median),
       ")"
     ] }),
-    pts.map((p) => /* @__PURE__ */ jsx30(
+    pts.map((p) => /* @__PURE__ */ jsx31(
       "circle",
       {
         cx: sx(p.x),
@@ -115629,7 +115821,7 @@ function MatrixSvg({ rows, bar, onSelect }) {
         fillOpacity: "0.8",
         style: { cursor: onSelect ? "pointer" : "default" },
         onClick: onSelect ? () => onSelect(p.key) : void 0,
-        children: /* @__PURE__ */ jsx30("title", { children: `${p.row.sc}: ${fmt2(p.x)} \xB7 CM1 ${p.y.toFixed(1)}%` })
+        children: /* @__PURE__ */ jsx31("title", { children: `${p.row.sc}: ${fmt2(p.x)} \xB7 CM1 ${p.y.toFixed(1)}%` })
       },
       p.key
     ))
@@ -115645,24 +115837,24 @@ function MatrixFixesV2({ m }) {
   const rows = (m.fvRows || []).filter((r) => mg.derived[`${r.cat}::${r.sc}`]?.material);
   const items = cm1Rule.items;
   const simTitle = m.simulateLabel || "Simulate";
-  return /* @__PURE__ */ jsxs28("section", { className: "sv2 pv2", children: [
-    /* @__PURE__ */ jsxs28("style", { children: [
+  return /* @__PURE__ */ jsxs29("section", { className: "sv2 pv2", children: [
+    /* @__PURE__ */ jsxs29("style", { children: [
       SV2_CSS,
       INFO_CSS,
       CSS4
     ] }),
-    /* @__PURE__ */ jsxs28("div", { className: "mf", "data-testid": "matrix-fixes-v2", children: [
-      /* @__PURE__ */ jsxs28("div", { className: "card", children: [
-        /* @__PURE__ */ jsx30("div", { className: "ct", children: /* @__PURE__ */ jsxs28("div", { children: [
-          /* @__PURE__ */ jsx30("h3", { children: "Margin matrix" }),
-          /* @__PURE__ */ jsx30("span", { className: "s", children: "each product: revenue vs CM1 % \xB7 click a dot to find it in the table" })
+    /* @__PURE__ */ jsxs29("div", { className: "mf", "data-testid": "matrix-fixes-v2", children: [
+      /* @__PURE__ */ jsxs29("div", { className: "card", children: [
+        /* @__PURE__ */ jsx31("div", { className: "ct", children: /* @__PURE__ */ jsxs29("div", { children: [
+          /* @__PURE__ */ jsx31("h3", { children: "Margin matrix" }),
+          /* @__PURE__ */ jsx31("span", { className: "s", children: "each product: revenue vs CM1 % \xB7 click a dot to find it in the table" })
         ] }) }),
-        /* @__PURE__ */ jsx30(MatrixSvg, { rows, bar, onSelect: m.selectProduct })
+        /* @__PURE__ */ jsx31(MatrixSvg, { rows, bar, onSelect: m.selectProduct })
       ] }),
-      /* @__PURE__ */ jsxs28("div", { className: "card", style: { position: "relative" }, children: [
-        /* @__PURE__ */ jsx30("div", { className: "ct", children: /* @__PURE__ */ jsxs28("div", { children: [
-          /* @__PURE__ */ jsx30("h3", { children: "Biggest fixes" }),
-          /* @__PURE__ */ jsxs28("span", { className: "s", children: [
+      /* @__PURE__ */ jsxs29("div", { className: "card", style: { position: "relative" }, children: [
+        /* @__PURE__ */ jsx31("div", { className: "ct", children: /* @__PURE__ */ jsxs29("div", { children: [
+          /* @__PURE__ */ jsx31("h3", { children: "Biggest fixes" }),
+          /* @__PURE__ */ jsxs29("span", { className: "s", children: [
             "all ",
             items.length,
             " below the ",
@@ -115670,13 +115862,13 @@ function MatrixFixesV2({ m }) {
             "% CM1 bar \xB7 biggest \u20B9 gap first"
           ] })
         ] }) }),
-        /* @__PURE__ */ jsx30("div", { className: "fx-scroll", style: { position: "relative" }, children: /* @__PURE__ */ jsxs28("div", { style: { position: "absolute", inset: 0, overflow: "auto" }, className: "scr", children: [
-          !items.length && /* @__PURE__ */ jsx30("div", { className: "empty", children: "All clear for this period" }),
-          items.map((x, i) => /* @__PURE__ */ jsxs28("div", { className: "fx-row", children: [
-            /* @__PURE__ */ jsx30("span", { className: "fx-n", children: i + 1 }),
-            /* @__PURE__ */ jsxs28("div", { style: { minWidth: 0 }, children: [
-              /* @__PURE__ */ jsx30("div", { className: "fx-nm", title: x.row.sc, children: x.row.sc }),
-              /* @__PURE__ */ jsxs28("div", { className: "fx-sub", title: `CM1 ${pc(x.row.cm1Pct)} \xB7 S&D ${pc(x.row.sndPct)} \xB7 COGS ${pc(x.row.cogsPct)}`, children: [
+        /* @__PURE__ */ jsx31("div", { className: "fx-scroll", style: { position: "relative" }, children: /* @__PURE__ */ jsxs29("div", { style: { position: "absolute", inset: 0, overflow: "auto" }, className: "scr", children: [
+          !items.length && /* @__PURE__ */ jsx31("div", { className: "empty", children: "All clear for this period" }),
+          items.map((x, i) => /* @__PURE__ */ jsxs29("div", { className: "fx-row", children: [
+            /* @__PURE__ */ jsx31("span", { className: "fx-n", children: i + 1 }),
+            /* @__PURE__ */ jsxs29("div", { style: { minWidth: 0 }, children: [
+              /* @__PURE__ */ jsx31("div", { className: "fx-nm", title: x.row.sc, children: x.row.sc }),
+              /* @__PURE__ */ jsxs29("div", { className: "fx-sub", title: `CM1 ${pc(x.row.cm1Pct)} \xB7 S&D ${pc(x.row.sndPct)} \xB7 COGS ${pc(x.row.cogsPct)}`, children: [
                 "CM1 ",
                 pc(x.row.cm1Pct),
                 " \xB7 S&D ",
@@ -115685,12 +115877,12 @@ function MatrixFixesV2({ m }) {
                 pc(x.row.cogsPct)
               ] })
             ] }),
-            /* @__PURE__ */ jsx30("span", { className: "fx-tag", style: { margin: 0 }, children: dragTag(x.row) }),
-            /* @__PURE__ */ jsx30("span", { className: "fx-amt", title: `\u20B9 CM1 below the ${bar}% bar`, children: fmt2(x.impact) }),
-            m.onSimulate ? /* @__PURE__ */ jsx30("button", { type: "button", className: "fx-sim", title: `${simTitle}: ${x.row.sc}`, onClick: () => m.onSimulate(x.key), children: "Simulate" }) : /* @__PURE__ */ jsx30("span", {})
+            /* @__PURE__ */ jsx31("span", { className: "fx-tag", style: { margin: 0 }, children: dragTag(x.row) }),
+            /* @__PURE__ */ jsx31("span", { className: "fx-amt", title: `\u20B9 CM1 below the ${bar}% bar`, children: fmt2(x.impact) }),
+            m.onSimulate ? /* @__PURE__ */ jsx31("button", { type: "button", className: "fx-sim", title: `${simTitle}: ${x.row.sc}`, onClick: () => m.onSimulate(x.key), children: "Simulate" }) : /* @__PURE__ */ jsx31("span", {})
           ] }, x.key))
         ] }) }),
-        /* @__PURE__ */ jsxs28("p", { className: "foot", children: [
+        /* @__PURE__ */ jsxs29("p", { className: "foot", children: [
           "Orange tag = the cost line dragging CM1 down most.",
           m.onSimulate ? ` Simulate opens ${simTitle === "Simulate" ? "the simulator" : `the ${simTitle}`} on that product.` : ""
         ] })
@@ -115699,11 +115891,11 @@ function MatrixFixesV2({ m }) {
   ] });
 }
 
-// .pnl-src/src/pnl/desktop/PnLProductTableV2.jsx
+// frido-data-connector/.pnl-src/src/pnl/desktop/PnLProductTableV2.jsx
 init_define_import_meta_env();
-import { useState as useState18, useEffect as useEffect14, useRef as useRef12, Fragment as Fragment15 } from "react";
+import { useState as useState19, useEffect as useEffect14, useRef as useRef13, Fragment as Fragment15 } from "react";
 
-// .pnl-src/src/pnl/desktop/sndPill.js
+// frido-data-connector/.pnl-src/src/pnl/desktop/sndPill.js
 init_define_import_meta_env();
 function sndPillThreshold(totalSndPct) {
   const v = Number(totalSndPct);
@@ -115713,8 +115905,8 @@ function sndPillThreshold(totalSndPct) {
 }
 var sndOverRows = (rows, x) => rows.filter((r) => r.sndPct != null && r.sndPct > x);
 
-// .pnl-src/src/pnl/desktop/PnLProductTableV2.jsx
-import { Fragment as Fragment16, jsx as jsx31, jsxs as jsxs29 } from "react/jsx-runtime";
+// frido-data-connector/.pnl-src/src/pnl/desktop/PnLProductTableV2.jsx
+import { Fragment as Fragment16, jsx as jsx32, jsxs as jsxs30 } from "react/jsx-runtime";
 var OPTIONAL_DEFAULT_OFF = ["units", "asp", "excRev"];
 var MARGIN_IDS = /* @__PURE__ */ new Set(["cogsPct", "gmPct", "sndPct", "cm1Pct", "spendPct", "roas", "cm2Pct", "flags"]);
 var RULE_PILLS = ["loss", "thin", "cm1", "ret", "cogs", "gm"];
@@ -115772,6 +115964,9 @@ var PT_CSS = `
 .ptv2 .dim{opacity:.35}
 .ptv2 .ft{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--mu)}
 .ptv2 .lg{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.ptv2 .lg i{display:inline-block;width:10px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.ptv2 .pl.am{background:#fdf3dc;border-color:#ecc77a;color:#8a5a00;cursor:default}.ptv2 .pl.am:hover{background:#fdf3dc}
+.ptv2 tr.pr.nl td{color:var(--mu)}.ptv2 tr.pr.nl td .t{font-weight:500}
+.ptv2 .nlr{display:flex;align-items:center;gap:4px;margin:-4px 0 0 0;line-height:1}.ptv2 .nlt{flex-shrink:0;font-size:10.5px;font-weight:600;color:#8a5a00;background:#fdf3dc;border-radius:999px;padding:0 7px;line-height:15px;white-space:nowrap}
 .ptv2 .empty{padding:26px;text-align:center;color:var(--mu);font-size:12.5px}
 `;
 var pctOf = (n2, d) => d > 0 ? n2 / d * 100 : 0;
@@ -115787,22 +115982,28 @@ function readCols(tab) {
 function ProductTableV2({ m: model, rowsRef }) {
   const { tableRef: outerRef, ...m } = model;
   const { fvRows: allRows = [], margin = null, flags = {}, cogs = {}, src = {}, tab } = m;
-  const { subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat = {}, netScale = 1, cogsMonthlyMap, startDate, endDate, includeUnmatched = false, headerInfo = null } = src;
+  const { subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat = {}, netScale = 1, cogsMonthlyMap, startDate, endDate, includeUnmatched = false, headerInfo = null, mobNotListed = null } = src;
+  const nlMap = mobNotListed?.count > 0 ? mobilityNotListedMap(mobNotListed) : null;
+  const nlMuted = (r) => {
+    const g = nlOf(r);
+    return g != null && r.gross <= g + 1;
+  };
+  const nlOf = (r) => nlMap && nlMap[`${r.cat}::${r.sc}`] != null ? nlMap[`${r.cat}::${r.sc}`] : null;
   const showMarketing = !!flags.showMarketing, spendAllocated = !!flags.spendAllocated;
   const loading = !!cogs.loading, failed = !!cogs.failed;
   const bars = margin?.bars || {};
-  const [open, setOpen] = useState18(null);
-  const [search, setSearch] = useState18("");
-  const [cats, setCats] = useState18(() => /* @__PURE__ */ new Set());
-  const [estOnly, setEstOnly] = useState18(false);
-  const [sndOnly, setSndOnly] = useState18(false);
-  const [expanded, setExpanded] = useState18({});
-  const [visible, setVisible] = useState18(() => readCols(tab));
+  const [open, setOpen] = useState19(null);
+  const [search, setSearch] = useState19("");
+  const [cats, setCats] = useState19(() => /* @__PURE__ */ new Set());
+  const [estOnly, setEstOnly] = useState19(false);
+  const [sndOnly, setSndOnly] = useState19(false);
+  const [expanded, setExpanded] = useState19({});
+  const [visible, setVisible] = useState19(() => readCols(tab));
   const table = useSortableTable("gross");
   const { Th } = table;
-  const rootRef = useRef12(null);
-  const scrollRef = useRef12(null);
-  const [availW, setAvailW] = useState18(0);
+  const rootRef = useRef13(null);
+  const scrollRef = useRef13(null);
+  const [availW, setAvailW] = useState19(0);
   useEffect14(() => {
     const el = scrollRef.current;
     if (!el || typeof ResizeObserver === "undefined") return void 0;
@@ -115922,13 +116123,13 @@ function ProductTableV2({ m: model, rowsRef }) {
   void totCogsPct;
   void totGmPct;
   void totSndPct;
-  const dash = /* @__PURE__ */ jsx31("span", { style: { color: C.t3 }, children: "\u2014" });
-  const noCost = /* @__PURE__ */ jsx31("span", { style: { color: C.t3 }, title: "No cost entry for this SKU/product yet", children: "\u2014" });
+  const dash = /* @__PURE__ */ jsx32("span", { style: { color: C.t3 }, children: "\u2014" });
+  const noCost = /* @__PURE__ */ jsx32("span", { style: { color: C.t3 }, title: "No cost entry for this SKU/product yet", children: "\u2014" });
   const pctCellOf = (val, base) => base > 0 ? `${pctOf(val, base).toFixed(1)}%` : noCost;
-  const tone = (kind, text) => kind === "red" ? /* @__PURE__ */ jsx31("span", { style: { color: RED, fontWeight: 700 }, children: text }) : kind === "amber" ? /* @__PURE__ */ jsx31("span", { style: { color: AMBER, fontWeight: 600 }, children: text }) : text;
-  const dimTd = (id, node) => loading && MARGIN_IDS.has(id) ? /* @__PURE__ */ jsx31("span", { className: "dim", title: "Cost sheet is loading", children: "\u2026" }) : node;
-  const hdr = (short, full) => /* @__PURE__ */ jsx31("span", { title: full, children: short });
-  const estMark = (r) => r.cogs != null && (failed || r.cogsEstimated) ? /* @__PURE__ */ jsx31("span", { title: "COGS estimated from ASP", style: { color: AMBER }, children: "~" }) : null;
+  const tone = (kind, text) => kind === "red" ? /* @__PURE__ */ jsx32("span", { style: { color: RED, fontWeight: 700 }, children: text }) : kind === "amber" ? /* @__PURE__ */ jsx32("span", { style: { color: AMBER, fontWeight: 600 }, children: text }) : text;
+  const dimTd = (id, node) => loading && MARGIN_IDS.has(id) ? /* @__PURE__ */ jsx32("span", { className: "dim", title: "Cost sheet is loading", children: "\u2026" }) : node;
+  const hdr = (short, full) => /* @__PURE__ */ jsx32("span", { title: full, children: short });
+  const estMark = (r) => r.cogs != null && (failed || r.cogsEstimated) ? /* @__PURE__ */ jsx32("span", { title: "COGS estimated from ASP", style: { color: AMBER }, children: "~" }) : null;
   const ALL = [
     {
       id: "units",
@@ -115989,13 +116190,13 @@ function ProductTableV2({ m: model, rowsRef }) {
       w: 64,
       label: hdr("COGS", "COGS % of net revenue"),
       sortKey: "cogsPct",
-      row: (r) => r.cogsPct != null ? /* @__PURE__ */ jsxs29(Fragment16, { children: [
+      row: (r) => r.cogsPct != null ? /* @__PURE__ */ jsxs30(Fragment16, { children: [
         estMark(r),
         tone(breaks(r, "cogs") ? "amber" : null, `${r.cogsPct.toFixed(1)}%`)
       ] }) : noCost,
       sku: (sk) => sk._costed && sk.net > MIN_REV_FOR_RATIOS ? `${pctOf(sk._cogs, sk.net).toFixed(1)}%` : noCost,
-      total: () => /* @__PURE__ */ jsxs29(Fragment16, { children: [
-        failed && tot.cogs > 0 && /* @__PURE__ */ jsx31("span", { title: "COGS estimated from ASP", style: { color: AMBER }, children: "~" }),
+      total: () => /* @__PURE__ */ jsxs30(Fragment16, { children: [
+        failed && tot.cogs > 0 && /* @__PURE__ */ jsx32("span", { title: "COGS estimated from ASP", style: { color: AMBER }, children: "~" }),
         pctCellOf(tot.cogs, tot.netCovered)
       ] })
     },
@@ -116034,19 +116235,19 @@ function ProductTableV2({ m: model, rowsRef }) {
         sortKey: "spendPct",
         row: (r) => r.spend > 0 ? `${r.spendPct.toFixed(1)}%` : dash,
         sku: () => dash,
-        total: () => /* @__PURE__ */ jsx31("span", { title: unmatchedSpend > 0 ? `includes \u20B9${Math.round(unmatchedSpend).toLocaleString("en-IN")} ad spend not matched to a product` : void 0, children: totSpend > 0 ? `${totSpendPct.toFixed(1)}%` : "\u2014" })
+        total: () => /* @__PURE__ */ jsx32("span", { title: unmatchedSpend > 0 ? `includes \u20B9${Math.round(unmatchedSpend).toLocaleString("en-IN")} ad spend not matched to a product` : void 0, children: totSpend > 0 ? `${totSpendPct.toFixed(1)}%` : "\u2014" })
       },
       ...!spendAllocated ? [{
         id: "roas",
         w: 64,
         label: hdr("ROAS", "Return on ad spend (gross ex GST \xF7 spend)"),
         sortKey: "roas",
-        row: (r) => r.roas != null ? /* @__PURE__ */ jsxs29(Fragment16, { children: [
+        row: (r) => r.roas != null ? /* @__PURE__ */ jsxs30(Fragment16, { children: [
           tone(breaks(r, "loss") ? "red" : breaks(r, "thin") ? "amber" : null, `${r.roas.toFixed(2)}x`),
-          showBe && /* @__PURE__ */ jsx31("span", { className: "be", children: beOf(r) != null ? `BE ${beOf(r).toFixed(2)}` : "BE \u2014" })
-        ] }) : /* @__PURE__ */ jsxs29(Fragment16, { children: [
+          showBe && /* @__PURE__ */ jsx32("span", { className: "be", children: beOf(r) != null ? `BE ${beOf(r).toFixed(2)}` : "BE \u2014" })
+        ] }) : /* @__PURE__ */ jsxs30(Fragment16, { children: [
           dash,
-          showBe && beOf(r) != null && /* @__PURE__ */ jsx31("span", { className: "be", children: `BE ${beOf(r).toFixed(2)}` })
+          showBe && beOf(r) != null && /* @__PURE__ */ jsx32("span", { className: "be", children: `BE ${beOf(r).toFixed(2)}` })
         ] }),
         sku: () => dash,
         total: () => totRoas != null ? `${totRoas.toFixed(2)}x` : "\u2014"
@@ -116057,7 +116258,7 @@ function ProductTableV2({ m: model, rowsRef }) {
         label: hdr("CM2", "Contribution margin 2 (after ad spend) % of net revenue"),
         sortKey: "cm2Pct",
         row: (r) => r.cm2Pct != null ? tone(breaks(r, "loss") ? "red" : breaks(r, "thin") ? "amber" : null, `${r.cm2Pct.toFixed(1)}%`) : noCost,
-        sku: () => /* @__PURE__ */ jsx31("span", { style: { color: C.t3 }, title: "Pending data \u2014 see PNL_TAB_ROADMAP.md", children: "\u2014" }),
+        sku: () => /* @__PURE__ */ jsx32("span", { style: { color: C.t3 }, title: "Pending data \u2014 see PNL_TAB_ROADMAP.md", children: "\u2014" }),
         total: () => totCm2 != null ? `${totCm2Pct.toFixed(1)}%` : noCost
       }
     ] : [],
@@ -116067,7 +116268,7 @@ function ProductTableV2({ m: model, rowsRef }) {
       left: true,
       label: hdr("Flags", "Margin watchlist rules this product breaks"),
       sortKey: "flags",
-      row: (r) => /* @__PURE__ */ jsx31(FlagChips, { ids: flagsOf(r), names: margin.ruleName, max: 1 }),
+      row: (r) => /* @__PURE__ */ jsx32(FlagChips, { ids: flagsOf(r), names: margin.ruleName, max: 1 }),
       sku: () => null,
       total: () => margin.flaggedProducts ? `${margin.flaggedProducts} flagged` : ""
     }] : []
@@ -116131,10 +116332,11 @@ function ProductTableV2({ m: model, rowsRef }) {
       return {
         Category: category,
         Product: product,
+        ...nlMap && nlMap[`${category}::${product}`] != null ? { Note: MOBILITY_NOT_LISTED_LABEL } : {},
         "Gross Rev (Inc GST)": ri(gross),
         "Gross Rev (Ex GST)": ri(sk.excRev),
         Units: sk.units,
-        "Net Units": sk.netUnits,
+        "Net Units": ri(sk.netUnits),
         ASP: sk.units > 0 ? ri(gross / sk.units) : "",
         ...hasReturnBreakdown ? {
           "Cancel Rev": ri(cancelRev),
@@ -116211,31 +116413,31 @@ function ProductTableV2({ m: model, rowsRef }) {
   const scale = availW > 0 ? Math.max(1, (availW - catW - prodW) / baseSum) : 1;
   const colW = (c) => Math.floor(c.w * scale);
   const tableMin = catW + PROD_MIN + baseSum;
-  return /* @__PURE__ */ jsxs29("div", { className: "ptv2", ref: setRoot, "data-testid": "product-table-v2", children: [
-    /* @__PURE__ */ jsx31("style", { children: PT_CSS }),
-    /* @__PURE__ */ jsxs29("div", { className: "hd", children: [
-      /* @__PURE__ */ jsxs29("div", { children: [
-        /* @__PURE__ */ jsxs29("div", { className: "ttl", style: { display: "inline-flex", alignItems: "center", gap: 4 }, children: [
+  return /* @__PURE__ */ jsxs30("div", { className: "ptv2", ref: setRoot, "data-testid": "product-table-v2", children: [
+    /* @__PURE__ */ jsx32("style", { children: PT_CSS }),
+    /* @__PURE__ */ jsxs30("div", { className: "hd", children: [
+      /* @__PURE__ */ jsxs30("div", { children: [
+        /* @__PURE__ */ jsxs30("div", { className: "ttl", style: { display: "inline-flex", alignItems: "center", gap: 4 }, children: [
           title,
-          headerInfo && /* @__PURE__ */ jsx31(InfoPopover, { title: "GM % / CM1 % and credit notes", text: headerInfo, style: { width: 20, height: 20, margin: "-4px 0" } })
+          headerInfo && /* @__PURE__ */ jsx32(InfoPopover, { title: "GM % / CM1 % and credit notes", text: headerInfo, style: { width: 20, height: 20, margin: "-4px 0" } })
         ] }),
-        /* @__PURE__ */ jsx31("div", { className: "sub", children: subtitle })
+        /* @__PURE__ */ jsx32("div", { className: "sub", children: subtitle })
       ] }),
-      /* @__PURE__ */ jsxs29("div", { className: "ctl", children: [
-        /* @__PURE__ */ jsxs29("button", { type: "button", className: "btn", onClick: () => setOpen(open === "cat" ? null : "cat"), children: [
+      /* @__PURE__ */ jsxs30("div", { className: "ctl", children: [
+        /* @__PURE__ */ jsxs30("button", { type: "button", className: "btn", onClick: () => setOpen(open === "cat" ? null : "cat"), children: [
           "Category: ",
           cats.size === 0 ? "All" : cats.size === 1 ? [...cats][0] : `${cats.size} selected`,
           " \u25BE"
         ] }),
-        /* @__PURE__ */ jsx31("input", { className: "srch", value: search, onChange: (e) => setSearch(e.target.value), placeholder: "Search product or SKU\u2026", "aria-label": "Search products" }),
-        /* @__PURE__ */ jsx31("button", { type: "button", className: "btn", onClick: () => setOpen(open === "cols" ? null : "cols"), children: "Columns \u25BE" }),
-        open === "cat" && /* @__PURE__ */ jsxs29("div", { className: "pop", role: "menu", children: [
-          /* @__PURE__ */ jsxs29("div", { className: "it", onClick: () => setCats(/* @__PURE__ */ new Set()), children: [
-            /* @__PURE__ */ jsx31("span", { children: "All categories" }),
-            cats.size === 0 && /* @__PURE__ */ jsx31("span", { children: "\u2713" })
+        /* @__PURE__ */ jsx32("input", { className: "srch", value: search, onChange: (e) => setSearch(e.target.value), placeholder: "Search product or SKU\u2026", "aria-label": "Search products" }),
+        /* @__PURE__ */ jsx32("button", { type: "button", className: "btn", onClick: () => setOpen(open === "cols" ? null : "cols"), children: "Columns \u25BE" }),
+        open === "cat" && /* @__PURE__ */ jsxs30("div", { className: "pop", role: "menu", children: [
+          /* @__PURE__ */ jsxs30("div", { className: "it", onClick: () => setCats(/* @__PURE__ */ new Set()), children: [
+            /* @__PURE__ */ jsx32("span", { children: "All categories" }),
+            cats.size === 0 && /* @__PURE__ */ jsx32("span", { children: "\u2713" })
           ] }),
-          catList.map((c) => /* @__PURE__ */ jsxs29("label", { children: [
-            /* @__PURE__ */ jsx31("input", { type: "checkbox", checked: cats.has(c), onChange: () => setCats((prev) => {
+          catList.map((c) => /* @__PURE__ */ jsxs30("label", { children: [
+            /* @__PURE__ */ jsx32("input", { type: "checkbox", checked: cats.has(c), onChange: () => setCats((prev) => {
               const nx = new Set(prev);
               if (nx.has(c)) nx.delete(c);
               else nx.add(c);
@@ -116244,37 +116446,38 @@ function ProductTableV2({ m: model, rowsRef }) {
             c
           ] }, c))
         ] }),
-        open === "cols" && /* @__PURE__ */ jsx31("div", { className: "pop", role: "menu", children: chooserList.map((c) => /* @__PURE__ */ jsxs29("label", { children: [
-          /* @__PURE__ */ jsx31("input", { type: "checkbox", checked: vis.has(c.id), onChange: () => toggleCol(c.id) }),
+        open === "cols" && /* @__PURE__ */ jsx32("div", { className: "pop", role: "menu", children: chooserList.map((c) => /* @__PURE__ */ jsxs30("label", { children: [
+          /* @__PURE__ */ jsx32("input", { type: "checkbox", checked: vis.has(c.id), onChange: () => toggleCol(c.id) }),
           c.label
         ] }, c.id)) })
       ] })
     ] }),
-    /* @__PURE__ */ jsxs29("div", { className: "pills", children: [
-      /* @__PURE__ */ jsxs29("button", { type: "button", className: `pl${noFilter ? " on" : ""}`, onClick: clearAll, children: [
+    /* @__PURE__ */ jsxs30("div", { className: "pills", children: [
+      /* @__PURE__ */ jsxs30("button", { type: "button", className: `pl${noFilter ? " on" : ""}`, onClick: clearAll, children: [
         "All ",
-        /* @__PURE__ */ jsx31("b", { children: allRows.length })
+        /* @__PURE__ */ jsx32("b", { children: allRows.length })
       ] }),
-      rulePills.map((r) => /* @__PURE__ */ jsxs29("button", { type: "button", className: `pl${activeRule === r.id && !estActive ? " on" : ""}`, onClick: () => pickRule(activeRule === r.id ? null : r.id), children: [
+      rulePills.map((r) => /* @__PURE__ */ jsxs30("button", { type: "button", className: `pl${activeRule === r.id && !estActive ? " on" : ""}`, onClick: () => pickRule(activeRule === r.id ? null : r.id), children: [
         ruleLabel(r.id),
         " ",
-        /* @__PURE__ */ jsx31("b", { children: r.count })
+        /* @__PURE__ */ jsx32("b", { children: r.count })
       ] }, r.id)),
-      /* @__PURE__ */ jsxs29("button", { type: "button", className: `pl${estActive ? " on" : ""}`, onClick: pickEst, title: "Products where more than half of the COGS is estimated from ASP", children: [
+      /* @__PURE__ */ jsxs30("button", { type: "button", className: `pl${estActive ? " on" : ""}`, onClick: pickEst, title: "Products where more than half of the COGS is estimated from ASP", children: [
         "COGS estimated ",
-        /* @__PURE__ */ jsx31("b", { children: estCount })
+        /* @__PURE__ */ jsx32("b", { children: estCount })
       ] }),
-      /* @__PURE__ */ jsxs29("button", { type: "button", className: `pl${sndActive ? " on" : ""}`, onClick: pickSnd, title: `Products whose S&D % of net revenue is above ${sndX}% (this tab's total S&D rounded up to the next 5, plus 5)`, children: [
+      /* @__PURE__ */ jsxs30("button", { type: "button", className: `pl${sndActive ? " on" : ""}`, onClick: pickSnd, title: `Products whose S&D % of net revenue is above ${sndX}% (this tab's total S&D rounded up to the next 5, plus 5)`, children: [
         "S&D > ",
         sndX,
         "% ",
-        /* @__PURE__ */ jsx31("b", { children: sndCount })
+        /* @__PURE__ */ jsx32("b", { children: sndCount })
       ] }),
-      activeRule === "needs" && /* @__PURE__ */ jsxs29("button", { type: "button", className: "pl on", onClick: clearAll, children: [
+      activeRule === "needs" && /* @__PURE__ */ jsxs30("button", { type: "button", className: "pl on", onClick: clearAll, children: [
         "Needs action ",
-        /* @__PURE__ */ jsx31("b", { children: margin?.needsAction?.length ?? 0 })
+        /* @__PURE__ */ jsx32("b", { children: margin?.needsAction?.length ?? 0 })
       ] }),
-      hasVs && /* @__PURE__ */ jsxs29(
+      nlMap && /* @__PURE__ */ jsx32("span", { className: "pl am", role: "note", title: MOBILITY_NOT_LISTED_TIP, "data-testid": "mob-not-listed-pill", children: mobilityNotListedPill(mobNotListed.count) }),
+      hasVs && /* @__PURE__ */ jsxs30(
         "button",
         {
           type: "button",
@@ -116284,50 +116487,56 @@ function ProductTableV2({ m: model, rowsRef }) {
           onClick: () => setOpen(open === "vs" ? null : "vs"),
           children: [
             vsActive ? `${vsActive.name} ` : "vs last period ",
-            /* @__PURE__ */ jsx31("b", { children: vsActive ? vsActive.count : "\u25BE" })
+            /* @__PURE__ */ jsx32("b", { children: vsActive ? vsActive.count : "\u25BE" })
           ]
         }
       ),
-      open === "vs" && m.prevReady && /* @__PURE__ */ jsxs29("div", { className: "pop", style: { left: 0, right: "auto", top: "100%" }, role: "menu", children: [
-        vsRules.length === 0 && /* @__PURE__ */ jsx31("div", { className: "it off", children: "No comparison rules on this tab" }),
-        vsRules.map((r) => /* @__PURE__ */ jsxs29("div", { className: "it", onClick: () => pickRule(activeRule === r.id ? null : r.id), children: [
-          /* @__PURE__ */ jsx31("span", { children: r.name }),
-          /* @__PURE__ */ jsx31("b", { children: r.count })
+      open === "vs" && m.prevReady && /* @__PURE__ */ jsxs30("div", { className: "pop", style: { left: 0, right: "auto", top: "100%" }, role: "menu", children: [
+        vsRules.length === 0 && /* @__PURE__ */ jsx32("div", { className: "it off", children: "No comparison rules on this tab" }),
+        vsRules.map((r) => /* @__PURE__ */ jsxs30("div", { className: "it", onClick: () => pickRule(activeRule === r.id ? null : r.id), children: [
+          /* @__PURE__ */ jsx32("span", { children: r.name }),
+          /* @__PURE__ */ jsx32("b", { children: r.count })
         ] }, r.id))
       ] })
     ] }),
-    /* @__PURE__ */ jsx31("div", { className: "sc", ref: scrollRef, children: /* @__PURE__ */ jsxs29("table", { className: showCat ? "hcat" : void 0, style: { minWidth: tableMin, "--cw": `${CAT_W}px` }, children: [
-      /* @__PURE__ */ jsxs29("colgroup", { children: [
-        showCat && /* @__PURE__ */ jsx31("col", { style: { width: CAT_W } }),
-        /* @__PURE__ */ jsx31("col", { style: { width: prodW } }),
-        cols.map((c) => /* @__PURE__ */ jsx31("col", { style: { width: colW(c) } }, c.id))
+    /* @__PURE__ */ jsx32("div", { className: "sc", ref: scrollRef, children: /* @__PURE__ */ jsxs30("table", { className: showCat ? "hcat" : void 0, style: { minWidth: tableMin, "--cw": `${CAT_W}px` }, children: [
+      /* @__PURE__ */ jsxs30("colgroup", { children: [
+        showCat && /* @__PURE__ */ jsx32("col", { style: { width: CAT_W } }),
+        /* @__PURE__ */ jsx32("col", { style: { width: prodW } }),
+        cols.map((c) => /* @__PURE__ */ jsx32("col", { style: { width: colW(c) } }, c.id))
       ] }),
-      /* @__PURE__ */ jsx31("thead", { children: /* @__PURE__ */ jsxs29("tr", { children: [
-        showCat && /* @__PURE__ */ jsx31(Th, { label: "Category", sortKey: "cat", style: { textAlign: "left", paddingLeft: 12 }, align: "left" }),
-        /* @__PURE__ */ jsx31(Th, { label: "Product", sortKey: "sc", style: { textAlign: "left", paddingLeft: showCat ? 6 : 12 }, align: "left" }),
-        cols.map((c) => /* @__PURE__ */ jsx31(Th, { label: c.label, sortKey: c.sortKey, style: { textAlign: c.left ? "left" : "right" }, align: c.left ? "left" : "right" }, c.id))
+      /* @__PURE__ */ jsx32("thead", { children: /* @__PURE__ */ jsxs30("tr", { children: [
+        showCat && /* @__PURE__ */ jsx32(Th, { label: "Category", sortKey: "cat", style: { textAlign: "left", paddingLeft: 12 }, align: "left" }),
+        /* @__PURE__ */ jsx32(Th, { label: "Product", sortKey: "sc", style: { textAlign: "left", paddingLeft: showCat ? 6 : 12 }, align: "left" }),
+        cols.map((c) => /* @__PURE__ */ jsx32(Th, { label: c.label, sortKey: c.sortKey, style: { textAlign: c.left ? "left" : "right" }, align: c.left ? "left" : "right" }, c.id))
       ] }) }),
-      /* @__PURE__ */ jsxs29("tbody", { children: [
-        rows.length === 0 && /* @__PURE__ */ jsx31("tr", { children: /* @__PURE__ */ jsx31("td", { colSpan: cols.length + 1 + (showCat ? 1 : 0), className: "empty", style: { textAlign: "center" }, children: "No products match these filters." }) }),
+      /* @__PURE__ */ jsxs30("tbody", { children: [
+        rows.length === 0 && /* @__PURE__ */ jsx32("tr", { children: /* @__PURE__ */ jsx32("td", { colSpan: cols.length + 1 + (showCat ? 1 : 0), className: "empty", style: { textAlign: "center" }, children: "No products match these filters." }) }),
         rows.map((r) => {
           const key = `${r.cat}::${r.sc}`;
           const isOpen = !!expanded[key];
           const allSkus = Object.entries(skuData?.[r.cat]?.[r.sc] || {}).map(([sku, d]) => ({ sku, ...mapRow(d) })).sort((a, b) => b.gross - a.gross);
           const skus = q ? allSkus.filter((sk) => r.cat.toLowerCase().includes(q) || r.sc.toLowerCase().includes(q) || sk.sku.toLowerCase().includes(q)) : allSkus;
           const hasSkus = allSkus.length > 0;
-          return /* @__PURE__ */ jsxs29(Fragment15, { children: [
-            /* @__PURE__ */ jsxs29("tr", { className: `pr${m.highlightKey === key ? " hl" : ""}`, "data-key": key, onClick: () => hasSkus && setExpanded((p) => ({ ...p, [key]: !p[key] })), children: [
-              showCat && /* @__PURE__ */ jsx31("td", { className: "l", style: { paddingLeft: 12 }, title: r.cat, children: r.cat }),
-              /* @__PURE__ */ jsx31("td", { className: "l", style: { paddingLeft: showCat ? 6 : 12 }, title: `${r.sc} \xB7 ${fmtN(r.units)} units \xB7 ASP ${r.asp > 0 ? "\u20B9" + Math.round(r.asp).toLocaleString("en-IN") : "\u2014"}`, children: /* @__PURE__ */ jsxs29("div", { className: "nm", children: [
-                hasSkus && /* @__PURE__ */ jsx31("span", { className: "car", style: { transform: isOpen ? "rotate(90deg)" : "none" }, children: "\u25B6" }),
-                /* @__PURE__ */ jsx31("span", { className: "t", children: r.sc }),
-                PNL_WATCHLIST_EXCLUDE.has(r.sc) && /* @__PURE__ */ jsx31(InfoPopover, { title: r.sc, text: PNL_OTHERS_INFO, style: { width: 20, height: 20, margin: "-4px 0", flexShrink: 0 } }),
-                m.onSimulate && /* @__PURE__ */ jsx31("button", { type: "button", className: "sim", onClick: (e) => {
-                  e.stopPropagation();
-                  m.onSimulate(key);
-                }, title: `${m.simulateLabel || "Simulate"}: ${r.sc}`, children: "Simulate \u203A" })
-              ] }) }),
-              cols.map((c) => /* @__PURE__ */ jsx31("td", { className: c.left ? "l" : void 0, children: dimTd(c.id, c.row(r)) }, c.id))
+          return /* @__PURE__ */ jsxs30(Fragment15, { children: [
+            /* @__PURE__ */ jsxs30("tr", { className: `pr${m.highlightKey === key ? " hl" : ""}${nlMuted(r) ? " nl" : ""}`, "data-key": key, onClick: () => hasSkus && setExpanded((p) => ({ ...p, [key]: !p[key] })), children: [
+              showCat && /* @__PURE__ */ jsx32("td", { className: "l", style: { paddingLeft: 12 }, title: r.cat, children: r.cat }),
+              /* @__PURE__ */ jsxs30("td", { className: "l", style: { paddingLeft: showCat ? 6 : 12 }, title: `${r.sc} \xB7 ${fmtN(r.units)} units \xB7 ASP ${r.asp > 0 ? "\u20B9" + Math.round(r.asp).toLocaleString("en-IN") : "\u2014"}`, children: [
+                /* @__PURE__ */ jsxs30("div", { className: "nm", children: [
+                  hasSkus && /* @__PURE__ */ jsx32("span", { className: "car", style: { transform: isOpen ? "rotate(90deg)" : "none" }, children: "\u25B6" }),
+                  /* @__PURE__ */ jsx32("span", { className: "t", children: r.sc }),
+                  PNL_WATCHLIST_EXCLUDE.has(r.sc) && /* @__PURE__ */ jsx32(InfoPopover, { title: r.sc, text: PNL_OTHERS_INFO, style: { width: 20, height: 20, margin: "-4px 0", flexShrink: 0 } }),
+                  m.onSimulate && /* @__PURE__ */ jsx32("button", { type: "button", className: "sim", onClick: (e) => {
+                    e.stopPropagation();
+                    m.onSimulate(key);
+                  }, title: `${m.simulateLabel || "Simulate"}: ${r.sc}`, children: "Simulate \u203A" })
+                ] }),
+                nlOf(r) != null && /* @__PURE__ */ jsxs30("div", { className: "nlr", style: { marginLeft: hasSkus ? 15 : 0 }, children: [
+                  /* @__PURE__ */ jsx32("span", { className: "nlt", children: MOBILITY_NOT_LISTED_LABEL }),
+                  /* @__PURE__ */ jsx32(InfoPopover, { title: `${r.sc} \xB7 ${MOBILITY_NOT_LISTED_LABEL}`, text: `${MOBILITY_NOT_LISTED_TIP}. Mobility gross: ${fmtSigned(nlOf(r))}.`, style: { width: 16, height: 16, margin: 0, flexShrink: 0 } })
+                ] })
+              ] }),
+              cols.map((c) => /* @__PURE__ */ jsx32("td", { className: c.left ? "l" : void 0, children: dimTd(c.id, c.row(r)) }, c.id))
             ] }),
             isOpen && skus.map((sk_) => {
               const skAsp = sk_.units > 0 ? sk_.gross / sk_.units : 0;
@@ -116338,34 +116547,34 @@ function ProductTableV2({ m: model, rowsRef }) {
               const skSnd = sndBySku?.[sk_.sku];
               const skCm1 = costed && skSnd != null ? skGm - skSnd : null;
               const sk = { ...sk_, _costed: costed, _cogs: skCogs, _gm: skGm, _snd: skSnd, _cm1: skCm1 };
-              return /* @__PURE__ */ jsxs29("tr", { className: "sk", children: [
-                showCat && /* @__PURE__ */ jsx31("td", {}),
-                /* @__PURE__ */ jsxs29("td", { className: "l", style: { paddingLeft: 26, fontFamily: "var(--font)" }, title: sk.sku, children: [
+              return /* @__PURE__ */ jsxs30("tr", { className: "sk", children: [
+                showCat && /* @__PURE__ */ jsx32("td", {}),
+                /* @__PURE__ */ jsxs30("td", { className: "l", style: { paddingLeft: 26, fontFamily: "var(--font)" }, title: sk.sku, children: [
                   "\u2514 ",
                   sk.sku
                 ] }),
-                cols.map((c) => /* @__PURE__ */ jsx31("td", { className: c.left ? "l" : void 0, children: dimTd(c.id, c.sku(sk)) }, c.id))
+                cols.map((c) => /* @__PURE__ */ jsx32("td", { className: c.left ? "l" : void 0, children: dimTd(c.id, c.sku(sk)) }, c.id))
               ] }, sk.sku);
             })
           ] }, key);
         })
       ] }),
-      /* @__PURE__ */ jsx31("tfoot", { children: /* @__PURE__ */ jsxs29("tr", { children: [
-        showCat && /* @__PURE__ */ jsx31("td", { className: "l", style: { paddingLeft: 12 }, children: "Total" }),
-        /* @__PURE__ */ jsx31("td", { className: "l", style: { paddingLeft: showCat ? 6 : 12 }, children: showCat ? "" : "Total" }),
-        cols.map((c) => /* @__PURE__ */ jsx31("td", { className: c.left ? "l" : void 0, children: dimTd(c.id, c.total()) }, c.id))
+      /* @__PURE__ */ jsx32("tfoot", { children: /* @__PURE__ */ jsxs30("tr", { children: [
+        showCat && /* @__PURE__ */ jsx32("td", { className: "l", style: { paddingLeft: 12 }, children: "Total" }),
+        /* @__PURE__ */ jsx32("td", { className: "l", style: { paddingLeft: showCat ? 6 : 12 }, children: showCat ? "" : "Total" }),
+        cols.map((c) => /* @__PURE__ */ jsx32("td", { className: c.left ? "l" : void 0, children: dimTd(c.id, c.total()) }, c.id))
       ] }) })
     ] }) }),
-    /* @__PURE__ */ jsxs29("div", { className: "ft", children: [
-      /* @__PURE__ */ jsx31("div", { className: "lg", children: /* @__PURE__ */ jsx31("span", { children: "~ = COGS estimated from ASP" }) }),
-      /* @__PURE__ */ jsx31("button", { type: "button", className: "btn", "data-pv2-export": "product", onClick: handleExport, children: "Export CSV \u2193" })
+    /* @__PURE__ */ jsxs30("div", { className: "ft", children: [
+      /* @__PURE__ */ jsx32("div", { className: "lg", children: /* @__PURE__ */ jsx32("span", { children: "~ = COGS estimated from ASP" }) }),
+      /* @__PURE__ */ jsx32("button", { type: "button", className: "btn", "data-pv2-export": "product", onClick: handleExport, children: "Export CSV \u2193" })
     ] })
   ] });
 }
 
-// .pnl-src/src/pnl/desktop/pnlV2Data.js
+// frido-data-connector/.pnl-src/src/pnl/desktop/pnlV2Data.js
 init_define_import_meta_env();
-var num = (v) => typeof v === "number" && Number.isFinite(v) ? v : 0;
+var num2 = (v) => typeof v === "number" && Number.isFinite(v) ? v : 0;
 var has2 = (v) => typeof v === "number" && Number.isFinite(v);
 var pctChange2 = (cur, prev) => has2(cur) && has2(prev) && prev > 0 ? (cur - prev) / prev * 100 : null;
 var pctOf2 = (n2, d) => has2(n2) && has2(d) && d > 0 ? n2 / d * 100 : null;
@@ -116430,10 +116639,10 @@ function overallRoom(entries) {
   return { mode: "ads", roas, breakeven, headroom, adsUse: spend / cm1 * 100, tone: headroom < 0 ? "bad" : headroom < 10 ? "warn" : "good", channels: set2.map((e) => e.label) };
 }
 function comparisonTotals(entries) {
-  const sum = (f) => entries.reduce((s, e) => s + num(f(e)), 0);
+  const sum = (f) => entries.reduce((s, e) => s + num2(f(e)), 0);
   const having = (f) => entries.filter((e) => has2(f(e)));
   const gm = having((e) => e.kpi?.gm), cm1 = having((e) => e.kpi?.cm1), cm2 = having((e) => e.kpi?.cm2), spend = having((e) => e.allocated ? null : e.kpi?.spend);
-  const cm1Net = cm1.reduce((s, e) => s + num(e.kpi.cm1NetCovered), 0), cm2Net = cm2.reduce((s, e) => s + num(e.kpi.cm2NetCovered), 0), gmNet = gm.reduce((s, e) => s + num(e.kpi.actualNet), 0);
+  const cm1Net = cm1.reduce((s, e) => s + num2(e.kpi.cm1NetCovered), 0), cm2Net = cm2.reduce((s, e) => s + num2(e.kpi.cm2NetCovered), 0), gmNet = gm.reduce((s, e) => s + num2(e.kpi.actualNet), 0);
   const cm1Sum = cm1.reduce((s, e) => s + e.kpi.cm1, 0), cm2Sum = cm2.reduce((s, e) => s + e.kpi.cm2, 0), gmSum = gm.reduce((s, e) => s + e.kpi.gm, 0);
   return {
     gross: sum((e) => e.gross),
@@ -116461,10 +116670,11 @@ function chartRowsOf({ daily, prevDaily, net }) {
   return cur.map((d, i) => ({ date: d.date, gross: d.rev, net: d.excRev * scale, prevGross: prv[i] ? prv[i].rev : null, prevExc: prv[i] ? prv[i].excRev : null }));
 }
 
-// .pnl-src/src/pnl/desktop/PnLChannelTabV2.jsx
-import { jsx as jsx32, jsxs as jsxs30 } from "react/jsx-runtime";
+// frido-data-connector/.pnl-src/src/pnl/desktop/PnLChannelTabV2.jsx
+import { jsx as jsx33, jsxs as jsxs31 } from "react/jsx-runtime";
 var ptChange = (cur, prev) => typeof cur === "number" && typeof prev === "number" ? cur - prev : null;
 var f1 = (v) => v == null ? null : `${v.toFixed(1)}%`;
+var PNL_RET_KEY = { shopify: "Shopify", amazon: "Amazon", flipkart: "Flipkart", myntra: "Myntra", ebo: "EBO", cred: "CRED", firstcry: "Firstcry", blinkit: "Blinkit", instamart: "Instamart", zepto: "Zepto", offline: "offline_sales" };
 var NOTE_CSS = `.pv2-note{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;background:#fff;border:1px solid #e3e9e5;font-size:13px;color:#4a5750}.pv2-note b{font-size:11px;color:#b45309;border:1px solid #b45309;border-radius:999px;padding:1px 8px}.pv2-warn{border-color:#c0392b;color:#7a1a1a}`;
 function PnLChannelTabV2(p) {
   const {
@@ -116497,15 +116707,17 @@ function PnLChannelTabV2(p) {
     simulateLabel,
     includeUnmatched,
     mobilityNetBySubCat,
+    mobNotListed,
     netScale,
     cogsMonthlyMap,
     hasReturnBreakdown,
+    creditNote = null,
     cogs = { loading: false, failed: false }
   } = p;
-  const tableRef = useRef13(null);
-  const productRowsRef = useRef13(null);
-  const [activeRule, setActiveRule] = useState19(null);
-  const [highlightKey, setHighlightKey] = useState19(null);
+  const tableRef = useRef14(null);
+  const productRowsRef = useRef14(null);
+  const [activeRule, setActiveRule] = useState20(null);
+  const [highlightKey, setHighlightKey] = useState20(null);
   const fvRows = useMemo8(
     () => buildFinancialRows({ subCatData, skuData, adSpendMap: adSpendMap || {}, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate }).allRows,
     [subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate]
@@ -116526,8 +116738,13 @@ function PnLChannelTabV2(p) {
   const actualNet = estimatedDays > 0 && kpi?.actualNet != null && kpi.actualNet < net ? kpi.actualNet : null;
   const allocated = !!spendAllocated;
   const est = !!cogs.failed;
+  const retPct = !returnsNotCaptured && tab !== "international" && gross > 0 ? returnRev / gross * 100 : null;
+  const prevRetPct = prevReady && pv("returnRev") != null && prevGross > 0 ? pv("returnRev") / prevGross * 100 : null;
+  const retLimit = returnPctByChannel[PNL_RET_KEY[tab]]?.red ?? null;
   const kpis = [
     { key: "net", neutral: estimatedDays > 0, label: "Net revenue", tip: "Gross revenue minus returns and GST. The same Net revenue as the Sales page.", value: fmt2(net), change: prevReady ? pctChange2(net, pv("net")) : null, unit: "%", inverse: false, sub: gross > 0 ? `${(net / gross * 100).toFixed(1)}% of gross` : "", chartable: true },
+    { key: "returns", label: creditNotesStep ? "Return %" : "Expected return %", tip: creditNotesStep ? "Credit notes (incl. GST) as % of gross. Offline has no cancellations or RTO: credit notes are its returns." : "Cancellations + RTO + customer returns as % of gross. The last 15 days use each SKU's own 30-day rate, because returns take about 2 weeks to post. Same basis as Expected return % on Sales.", value: retPct != null ? `${retPct.toFixed(1)}%` : null, na: retPct == null, naText: `Not available for ${title}`, change: prevReady && retPct != null && prevRetPct != null ? retPct - prevRetPct : null, unit: "pt", inverse: true, sub: retLimit != null && retPct != null ? `limit ${retLimit}%` : "" },
+    ...creditNote ? [{ key: "cn", label: "Credit notes", tip: "Offline credit notes ex GST, booked on the credit-note date. Net revenue is ex-GST sales minus these. The line under it is credit notes (incl. GST) as % of gross.", value: fmt2(creditNote.cnExc), change: prevReady && creditNote.prevCnExc > 0 ? pctChange2(creditNote.cnExc, creditNote.prevCnExc) : null, unit: "%", inverse: true, sub: gross > 0 ? `${(creditNote.cnRev / gross * 100).toFixed(1)}% of gross` : "" }] : [],
     { key: "gm", label: "Gross margin", tip: "Net revenue minus COGS, as % of net revenue that has a cost.", value: f1(kpi?.gmPct), na: kpi?.gm == null, change: prevReady ? ptChange(kpi?.gmPct, pv("gmPct")) : null, unit: "pt", inverse: false, sub: kpi?.gm != null ? fmt2(kpi.gm) : "", est },
     { key: "cm1", label: "CM1", tip: "Gross margin minus shipping, fulfilment, payment gateway and software costs (S&D).", value: f1(kpi?.cm1Pct), na: kpi?.cm1 == null, change: prevReady ? ptChange(kpi?.cm1Pct, pv("cm1Pct")) : null, unit: "pt", inverse: false, sub: kpi?.cm1 != null ? fmt2(kpi.cm1) : "", est },
     ...showMarketing ? [
@@ -116566,13 +116783,13 @@ function PnLChannelTabV2(p) {
     grossChange: pctChange2(gross, prevGross),
     grossNeutral: false,
     estDays: estimatedDays,
-    estTip: `The last ${estimatedDays} day${estimatedDays === 1 ? " is" : "s are"} 7-day rolling estimates (the report has not arrived yet), so the change vs the previous period is not like-for-like. It is shown in grey, not as \u25B2/\u25BC.`,
-    ctx: `${fmtN(units)} units${orders > 0 ? ` \xB7 ${fmtN(orders)} orders` : ""} \xB7 ${curLabel}${note ? ` \xB7 ${note}` : ""}`,
+    estTip: `The last ${estimatedDays} day${estimatedDays === 1 ? " is" : "s are"} 7-day rolling estimates (the report has not arrived yet), so the change vs the previous period is not like-for-like. It is shown in grey, not as \u25B2/\u25BC.${actualNet != null ? ` Net revenue includes ${fmt2(net - actualNet)} estimated (no product detail); margins are on actual net.` : ""}`,
+    ctx: `${fmtN(units)} units${orders > 0 ? ` \xB7 ${fmtN(orders)} orders` : ""}${retPct != null ? ` \xB7 return ${retPct.toFixed(1)}%` : ""} \xB7 ${curLabel}${note ? ` \xB7 ${note}` : ""}`,
     room,
     roomNote: null,
     kpis,
     chart: { rows: chartRows, curLabel, prevLabel },
-    banner: [showBanner ? "Cost sheet couldn\u2019t be loaded: COGS and margins are estimates from ASP. Refresh to retry." : null, actualNet != null ? `Net revenue includes ${fmt2(net - actualNet)} estimated (${estimatedDays} day${estimatedDays === 1 ? "" : "s"}, no product detail). Margins are on actual net.` : null].filter(Boolean).join(" ") || null
+    banner: showBanner ? "Cost sheet couldn\u2019t be loaded: COGS and margins are estimates from ASP. Refresh to retry." : null
   };
   const m = {
     tab,
@@ -116596,7 +116813,7 @@ function PnLChannelTabV2(p) {
     simulateLabel,
     cogs,
     flags: { showMarketing, spendAllocated, returnsNotCaptured, creditNotes: creditNotesStep, hasReturnBreakdown },
-    src: { subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate, includeUnmatched, headerInfo: marginInfo }
+    src: { subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, mobNotListed, netScale, cogsMonthlyMap, startDate, endDate, includeUnmatched, headerInfo: marginInfo }
   };
   const slug = String(title).toLowerCase().replace(/[^a-z0-9]+/g, "_");
   const watchRows = () => {
@@ -116635,28 +116852,28 @@ function PnLChannelTabV2(p) {
       exportsRef.current = {};
     };
   });
-  return /* @__PURE__ */ jsxs30("div", { className: "sv2 pv2", style: { display: "flex", flexDirection: "column", gap: 16 }, children: [
-    /* @__PURE__ */ jsxs30("style", { children: [
+  return /* @__PURE__ */ jsxs31("div", { className: "sv2 pv2", style: { display: "flex", flexDirection: "column", gap: 16 }, children: [
+    /* @__PURE__ */ jsxs31("style", { children: [
       SV2_CSS,
       NOTE_CSS
     ] }),
-    inProgress && /* @__PURE__ */ jsxs30("div", { role: "note", className: "pv2-note", children: [
-      /* @__PURE__ */ jsx32("b", { children: "In progress" }),
+    inProgress && /* @__PURE__ */ jsxs31("div", { role: "note", className: "pv2-note", children: [
+      /* @__PURE__ */ jsx33("b", { children: "In progress" }),
       " ",
       inProgress
     ] }),
-    /* @__PURE__ */ jsx32(PnLHeadlineV2, { h }),
-    /* @__PURE__ */ jsx32(PnLBridgeV2, { steps, prevLabel, estDays: estimatedDays }),
-    margin && !inProgress && /* @__PURE__ */ jsx32(WatchlistV2, { m: { ...m, flags: { returnsNotCaptured } } }),
-    margin && !inProgress && /* @__PURE__ */ jsx32(MatrixFixesV2, { m }),
-    /* @__PURE__ */ jsx32(ProductTableV2, { m, rowsRef: productRowsRef }, tab)
+    /* @__PURE__ */ jsx33(PnLHeadlineV2, { h }),
+    /* @__PURE__ */ jsx33(PnLBridgeV2, { steps, prevLabel, estDays: estimatedDays }),
+    margin && !inProgress && /* @__PURE__ */ jsx33(WatchlistV2, { m: { ...m, flags: { returnsNotCaptured } } }),
+    margin && !inProgress && /* @__PURE__ */ jsx33(MatrixFixesV2, { m }),
+    /* @__PURE__ */ jsx33(ProductTableV2, { m, rowsRef: productRowsRef }, tab)
   ] });
 }
 
-// .pnl-src/src/pnl/desktop/PnLOverallV2.jsx
+// frido-data-connector/.pnl-src/src/pnl/desktop/PnLOverallV2.jsx
 init_define_import_meta_env();
-import { useMemo as useMemo9, useState as useState20 } from "react";
-import { jsx as jsx33, jsxs as jsxs31 } from "react/jsx-runtime";
+import { useMemo as useMemo9, useState as useState21 } from "react";
+import { jsx as jsx34, jsxs as jsxs32 } from "react/jsx-runtime";
 var CSS5 = `
 .pvo{display:flex;flex-direction:column;gap:16px}
 .pvo .dottip{position:absolute;z-index:5;pointer-events:none;background:#17211c;color:#fff;border-radius:10px;padding:7px 11px;font-size:11px;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.2);display:flex;flex-direction:column;gap:1px}.pvo .dottip b{font-size:12.5px}.pvo .dottip span{color:#b9c2bd}
@@ -116687,11 +116904,11 @@ var f12 = (v) => v == null ? null : `${v.toFixed(1)}%`;
 var NET_REASON = {};
 var NET_REASON_DEFAULT = "The returns total that scales net revenue is read from the P&L detail data, which can be a little older or newer than the figure Sales uses.";
 var NET_TOL = 100;
-var Cell2 = ({ v, why, neg }) => v == null ? /* @__PURE__ */ jsx33("td", { className: "na", title: why || "Not available", children: "\u2014" }) : /* @__PURE__ */ jsx33("td", { className: neg ? "neg" : "", children: v });
+var Cell2 = ({ v, why, neg }) => v == null ? /* @__PURE__ */ jsx34("td", { className: "na", title: why || "Not available", children: "\u2014" }) : /* @__PURE__ */ jsx34("td", { className: neg ? "neg" : "", children: v });
 function PnLOverallV2({ model }) {
-  const { entries, gross, net, units, orders, daily, prevDaily, prevGrossAll, prevSummary: prevSummary2, startDate, endDate, estimatedNote, cogs, onPickTab } = model;
-  const [mode, setMode] = useState20("profit");
-  const [dotTip, setDotTip] = useState20(null);
+  const { returnPct, entries, gross, net, units, orders, daily, prevDaily, prevGrossAll, prevSummary: prevSummary2, startDate, endDate, cogs, onPickTab } = model;
+  const [mode, setMode] = useState21("profit");
+  const [dotTip, setDotTip] = useState21(null);
   const prevReady = prevSummary2?.status === "ready";
   const pr = prevRange(startDate, endDate);
   const prevLabel = pr ? fmtDateRangeHuman(pr.start, pr.end, { withYear: false }) : "last period";
@@ -116717,16 +116934,17 @@ function PnLOverallV2({ model }) {
     gross,
     grossChange: pctChange2(gross, prevGrossAll),
     grossNeutral: false,
-    ctx: `${fmtN(units)} units \xB7 ${fmtN(orders)} orders \xB7 ${curLabel}`,
+    ctx: `${fmtN(units)} units \xB7 ${fmtN(orders)} orders${returnPct != null ? ` \xB7 return ${returnPct.toFixed(1)}%` : ""} \xB7 ${curLabel}`,
     room,
     roomNote: room.mode === "ads" && room.channels?.length ? `ROAS and breakeven are over ${room.channels.join(", ")} (the channels with real ad spend).` : null,
     kpis: [
       { key: "net", label: "Net revenue", tip: "Gross revenue minus returns and GST.", value: fmt2(net), change: prevReady ? pctChange2(net, prevSummary2.net) : null, unit: "%", inverse: false, sub: gross > 0 ? `${(net / gross * 100).toFixed(1)}% of gross` : "", chartable: true },
-      { key: "gm", label: "Gross margin", tip: `Over the ${tot.gm.n} channels that have COGS.`, value: M8(f12(tot.gm.pct)), na: !loadingCogs && tot.gm.value == null, change: null, unit: "pt", sub: tot.gm.value != null ? fmt2(tot.gm.value) : "", est: !!cogs?.failed },
-      { key: "cm1", label: "CM1", tip: `Over the ${tot.cm1.n} channels that have CM1.`, value: M8(f12(tot.cm1.pct)), na: !loadingCogs && tot.cm1.value == null, change: null, unit: "pt", sub: tot.cm1.value != null ? fmt2(tot.cm1.value) : "", est: !!cogs?.failed },
-      { key: "spend", label: "Ad spend", tip: "Real ad spend on the 6 channels with ad data. EBO\u2019s allocated marketing is shown separately.", value: tot.spend.value != null ? fmt2(tot.spend.value) : null, na: tot.spend.value == null, change: null, unit: "%", inverse: true, sub: `${tot.spend.n} channels` },
+      { key: "returns", label: "Expected return %", tip: "Cancellations + RTO + customer returns as % of gross, all channels. Same as Expected return % on the Sales Overview. Last 15 days use each SKU's own 30-day rate, because returns take about 2 weeks to post.", value: returnPct != null ? `${returnPct.toFixed(1)}%` : null, na: returnPct == null, naText: "Not available", change: null, unit: "pt", inverse: true, sub: "" },
+      { key: "gm", label: "Gross margin", tip: `Over the ${tot.gm.n} channels that have COGS.`, value: M8(f12(tot.gm.pct)), na: !loadingCogs && tot.gm.value == null, change: null, unit: "pt", sub: tot.gm.value != null ? fmt2(tot.gm.value) : "" },
+      { key: "cm1", label: "CM1", tip: `Over the ${tot.cm1.n} channels that have CM1.`, value: M8(f12(tot.cm1.pct)), na: !loadingCogs && tot.cm1.value == null, change: null, unit: "pt", sub: tot.cm1.value != null ? fmt2(tot.cm1.value) : "" },
+      { key: "spend", label: "Ad spend", tip: "Real ad spend on the 6 channels with ad data and a CM1. Myntra\u2019s ad spend is not included here (Myntra has no CM1), so the Ads page total, which includes Myntra, is a little higher. EBO\u2019s allocated marketing is shown separately.", value: tot.spend.value != null ? fmt2(tot.spend.value) : null, na: tot.spend.value == null, change: null, unit: "%", inverse: true, sub: `${tot.spend.n} channels, excl. Myntra` },
       { key: "roas", label: "ROAS", tip: "Gross revenue ex GST \xF7 ad spend over the channels with real ad spend.", value: loadingCogs ? "\u2026" : room.mode === "ads" ? `${room.roas.toFixed(2)}x` : null, na: !loadingCogs && room.mode !== "ads", change: null, unit: "%", sub: "" },
-      { key: "cm2", label: "CM2", tip: `Over the ${tot.cm2.n} channels that have CM2 (incl. EBO\u2019s allocated marketing).`, value: M8(f12(tot.cm2.pct)), na: !loadingCogs && tot.cm2.value == null, change: null, unit: "pt", sub: tot.cm2.value != null ? fmt2(tot.cm2.value) : "", est: !!cogs?.failed }
+      { key: "cm2", label: "CM2", tip: `Over the ${tot.cm2.n} channels that have CM2 (incl. EBO\u2019s allocated marketing).`, value: M8(f12(tot.cm2.pct)), na: !loadingCogs && tot.cm2.value == null, change: null, unit: "pt", sub: tot.cm2.value != null ? fmt2(tot.cm2.value) : "" }
     ],
     chart: { rows: chartRows, curLabel, prevLabel },
     banner: cogs?.failed ? "Cost sheet couldn\u2019t be loaded: COGS and margins are estimates from ASP. Refresh to retry." : null
@@ -116735,39 +116953,38 @@ function PnLOverallV2({ model }) {
   const maxProfit = Math.max(1, ...withCost.map((e) => Math.abs(mode === "profit" ? e.kpi.cm2 ?? e.kpi.cm1 : e.gross)));
   const sizeMax = Math.max(1, ...withCost.map((e) => e.gross));
   const bigThree = new Set([...withCost].sort((p, q) => q.gross - p.gross).slice(0, 3).map((e) => e.id));
-  return /* @__PURE__ */ jsxs31("div", { className: "sv2 pv2 pvo", style: { display: "flex", flexDirection: "column", gap: 16 }, children: [
-    /* @__PURE__ */ jsxs31("style", { children: [
+  return /* @__PURE__ */ jsxs32("div", { className: "sv2 pv2 pvo", style: { display: "flex", flexDirection: "column", gap: 16 }, children: [
+    /* @__PURE__ */ jsxs32("style", { children: [
       SV2_CSS,
       CSS5
     ] }),
-    estimatedNote && /* @__PURE__ */ jsx33("div", { className: "note", role: "note", children: /* @__PURE__ */ jsx33("span", { children: estimatedNote }) }),
-    /* @__PURE__ */ jsx33(PnLHeadlineV2, { h }),
-    /* @__PURE__ */ jsx33(PnLBridgeV2, { steps, prevLabel }),
-    /* @__PURE__ */ jsxs31("section", { className: "card", "aria-label": "Channels", children: [
-      /* @__PURE__ */ jsx33("h3", { children: "Channels" }),
-      /* @__PURE__ */ jsx33("div", { className: "sub", children: "gross and net are each channel\u2019s own; margins only where costs exist \xB7 click a channel to open its tab" }),
-      /* @__PURE__ */ jsx33("div", { className: "wrap", children: /* @__PURE__ */ jsxs31("table", { children: [
-        /* @__PURE__ */ jsx33("thead", { children: /* @__PURE__ */ jsxs31("tr", { children: [
-          /* @__PURE__ */ jsx33("th", { children: "Channel" }),
-          /* @__PURE__ */ jsx33("th", { children: "Gross" }),
-          /* @__PURE__ */ jsx33("th", { children: "Net" }),
-          /* @__PURE__ */ jsx33("th", { children: "GM %" }),
-          /* @__PURE__ */ jsx33("th", { children: "CM1 %" }),
-          /* @__PURE__ */ jsx33("th", { children: "Ad spend" }),
-          /* @__PURE__ */ jsx33("th", { children: "ROAS" }),
-          /* @__PURE__ */ jsx33("th", { children: "CM2" }),
-          /* @__PURE__ */ jsx33("th", { children: "CM2 %" })
+    /* @__PURE__ */ jsx34(PnLHeadlineV2, { h }),
+    /* @__PURE__ */ jsx34(PnLBridgeV2, { steps, prevLabel }),
+    /* @__PURE__ */ jsxs32("section", { className: "card", "aria-label": "Channels", children: [
+      /* @__PURE__ */ jsx34("h3", { children: "Channels" }),
+      /* @__PURE__ */ jsx34("div", { className: "sub", children: "gross and net are each channel\u2019s own; margins only where costs exist \xB7 click a channel to open its tab" }),
+      /* @__PURE__ */ jsx34("div", { className: "wrap", children: /* @__PURE__ */ jsxs32("table", { children: [
+        /* @__PURE__ */ jsx34("thead", { children: /* @__PURE__ */ jsxs32("tr", { children: [
+          /* @__PURE__ */ jsx34("th", { children: "Channel" }),
+          /* @__PURE__ */ jsx34("th", { children: "Gross" }),
+          /* @__PURE__ */ jsx34("th", { children: "Net" }),
+          /* @__PURE__ */ jsx34("th", { children: "GM %" }),
+          /* @__PURE__ */ jsx34("th", { children: "CM1 %" }),
+          /* @__PURE__ */ jsx34("th", { children: "Ad spend" }),
+          /* @__PURE__ */ jsx34("th", { children: "ROAS" }),
+          /* @__PURE__ */ jsx34("th", { children: "CM2" }),
+          /* @__PURE__ */ jsx34("th", { children: "CM2 %" })
         ] }) }),
-        /* @__PURE__ */ jsxs31("tbody", { children: [
+        /* @__PURE__ */ jsxs32("tbody", { children: [
           inTable.map((e) => {
             const k = e.kpi;
-            return /* @__PURE__ */ jsxs31("tr", { children: [
-              /* @__PURE__ */ jsx33("td", { className: "nm", children: /* @__PURE__ */ jsx33("button", { type: "button", onClick: () => onPickTab(e.id), style: { all: "unset", cursor: "pointer", color: "#1f5a3d", fontWeight: 700 }, children: e.label }) }),
-              /* @__PURE__ */ jsxs31("td", { children: [
+            return /* @__PURE__ */ jsxs32("tr", { children: [
+              /* @__PURE__ */ jsx34("td", { className: "nm", children: /* @__PURE__ */ jsx34("button", { type: "button", onClick: () => onPickTab(e.id), style: { all: "unset", cursor: "pointer", color: "#1f5a3d", fontWeight: 700 }, children: e.label }) }),
+              /* @__PURE__ */ jsxs32("td", { children: [
                 fmt2(e.gross),
                 e.prevGross > 0 && (() => {
                   const c = pctChange2(e.gross, e.prevGross);
-                  return c == null ? null : /* @__PURE__ */ jsxs31("span", { className: `chg ${c >= 0 ? "up" : "dn"}`, children: [
+                  return c == null ? null : /* @__PURE__ */ jsxs32("span", { className: `chg ${c >= 0 ? "up" : "dn"}`, children: [
                     c >= 0 ? "\u25B2" : "\u25BC",
                     " ",
                     Math.abs(c).toFixed(1),
@@ -116775,30 +116992,30 @@ function PnLOverallV2({ model }) {
                   ] });
                 })()
               ] }),
-              /* @__PURE__ */ jsxs31("td", { children: [
+              /* @__PURE__ */ jsxs32("td", { children: [
                 fmt2(e.net),
-                e.salesNet != null && Math.abs(e.net - e.salesNet) > NET_TOL && /* @__PURE__ */ jsx33("sup", { title: `Differs from Sales by ${fmt2(Math.abs(e.net - e.salesNet))}: ${NET_REASON[e.id] || NET_REASON_DEFAULT}`, style: { color: "#b7791f", marginLeft: 3, cursor: "help" }, children: "\u2020" })
+                e.salesNet != null && Math.abs(e.net - e.salesNet) > NET_TOL && /* @__PURE__ */ jsx34("sup", { title: `Differs from Sales by ${fmt2(Math.abs(e.net - e.salesNet))}: ${NET_REASON[e.id] || NET_REASON_DEFAULT}`, style: { color: "#b7791f", marginLeft: 3, cursor: "help" }, children: "\u2020" })
               ] }),
-              /* @__PURE__ */ jsx33(Cell2, { v: M8(f12(k.gmPct)), why: e.why?.gm }),
-              /* @__PURE__ */ jsx33(Cell2, { v: M8(f12(k.cm1Pct)), why: e.why?.cm1, neg: k.cm1 < 0 }),
-              /* @__PURE__ */ jsx33(Cell2, { v: e.allocated ? null : k.spend != null ? fmt2(k.spend) : null, why: e.allocated ? "EBO\u2019s marketing is a flat 1.5% allocation, not ad spend" : e.why?.spend }),
-              /* @__PURE__ */ jsx33(Cell2, { v: e.allocated || k.roas == null ? null : M8(`${k.roas.toFixed(2)}x`), why: e.why?.spend }),
-              /* @__PURE__ */ jsx33(Cell2, { v: k.cm2 != null ? M8(fmt2(k.cm2)) : null, why: e.why?.cm2, neg: k.cm2 < 0 }),
-              /* @__PURE__ */ jsx33(Cell2, { v: M8(f12(k.cm2Pct)), why: e.why?.cm2, neg: k.cm2 < 0 })
+              /* @__PURE__ */ jsx34(Cell2, { v: M8(f12(k.gmPct)), why: e.why?.gm }),
+              /* @__PURE__ */ jsx34(Cell2, { v: M8(f12(k.cm1Pct)), why: e.why?.cm1, neg: k.cm1 < 0 }),
+              /* @__PURE__ */ jsx34(Cell2, { v: e.allocated ? null : k.spend != null ? fmt2(k.spend) : null, why: e.allocated ? "EBO\u2019s marketing is a flat 1.5% allocation, not ad spend" : e.why?.spend }),
+              /* @__PURE__ */ jsx34(Cell2, { v: e.allocated || k.roas == null ? null : M8(`${k.roas.toFixed(2)}x`), why: e.why?.spend }),
+              /* @__PURE__ */ jsx34(Cell2, { v: k.cm2 != null ? M8(fmt2(k.cm2)) : null, why: e.why?.cm2, neg: k.cm2 < 0 }),
+              /* @__PURE__ */ jsx34(Cell2, { v: M8(f12(k.cm2Pct)), why: e.why?.cm2, neg: k.cm2 < 0 })
             ] }, e.id);
           }),
-          /* @__PURE__ */ jsxs31("tr", { className: "tot", children: [
-            /* @__PURE__ */ jsx33("td", { children: "Total" }),
-            /* @__PURE__ */ jsx33("td", { children: fmt2(gross) }),
-            /* @__PURE__ */ jsx33("td", { children: fmt2(net) }),
-            /* @__PURE__ */ jsx33("td", { children: M8(f12(tot.gm.pct) || "\u2014") }),
-            /* @__PURE__ */ jsx33("td", { children: M8(f12(tot.cm1.pct) || "\u2014") }),
-            /* @__PURE__ */ jsx33("td", { children: tot.spend.value != null ? fmt2(tot.spend.value) : "\u2014" }),
-            /* @__PURE__ */ jsx33("td", { children: loadingCogs ? "\u2026" : room.mode === "ads" ? `${room.roas.toFixed(2)}x` : "\u2014" }),
-            /* @__PURE__ */ jsx33("td", { children: M8(tot.cm2.value != null ? fmt2(tot.cm2.value) : "\u2014") }),
-            /* @__PURE__ */ jsx33("td", { children: M8(f12(tot.cm2.pct) || "\u2014") })
+          /* @__PURE__ */ jsxs32("tr", { className: "tot", children: [
+            /* @__PURE__ */ jsx34("td", { children: "Total" }),
+            /* @__PURE__ */ jsx34("td", { children: fmt2(gross) }),
+            /* @__PURE__ */ jsx34("td", { children: fmt2(net) }),
+            /* @__PURE__ */ jsx34("td", { children: M8(f12(tot.gm.pct) || "\u2014") }),
+            /* @__PURE__ */ jsx34("td", { children: M8(f12(tot.cm1.pct) || "\u2014") }),
+            /* @__PURE__ */ jsx34("td", { children: tot.spend.value != null ? fmt2(tot.spend.value) : "\u2014" }),
+            /* @__PURE__ */ jsx34("td", { children: loadingCogs ? "\u2026" : room.mode === "ads" ? `${room.roas.toFixed(2)}x` : "\u2014" }),
+            /* @__PURE__ */ jsx34("td", { children: M8(tot.cm2.value != null ? fmt2(tot.cm2.value) : "\u2014") }),
+            /* @__PURE__ */ jsx34("td", { children: M8(f12(tot.cm2.pct) || "\u2014") })
           ] }),
-          Math.abs(tot.gross - gross) > 0.5 && /* @__PURE__ */ jsx33("tr", { className: "sep", children: /* @__PURE__ */ jsxs31("td", { colSpan: 9, title: "Channels' own gross adds to a slightly different figure than the Sales total", children: [
+          Math.abs(tot.gross - gross) > 0.5 && /* @__PURE__ */ jsx34("tr", { className: "sep", children: /* @__PURE__ */ jsxs32("td", { colSpan: 9, title: "Channels' own gross adds to a slightly different figure than the Sales total", children: [
             "Not in the page total: ",
             fmt2(tot.gross - gross),
             " gross, ",
@@ -116809,16 +117026,16 @@ function PnLOverallV2({ model }) {
             fmt2(tot.net),
             ")"
           ] }) }),
-          without.length > 0 && /* @__PURE__ */ jsx33("tr", { className: "sep", children: /* @__PURE__ */ jsx33("td", { colSpan: 9, children: "Not in the margin totals (no cost data yet)" }) }),
-          without.map((e) => /* @__PURE__ */ jsxs31("tr", { children: [
-            /* @__PURE__ */ jsx33("td", { className: "nm", children: /* @__PURE__ */ jsx33("button", { type: "button", onClick: () => onPickTab(e.id), style: { all: "unset", cursor: "pointer", color: "#1f5a3d", fontWeight: 700 }, children: e.label }) }),
-            /* @__PURE__ */ jsx33("td", { children: fmt2(e.gross) }),
-            /* @__PURE__ */ jsx33("td", { children: fmt2(e.net) }),
-            /* @__PURE__ */ jsx33("td", { className: "na", colSpan: 6, style: { textAlign: "left" }, children: e.why?.gm || "No cost data for this channel yet" })
+          without.length > 0 && /* @__PURE__ */ jsx34("tr", { className: "sep", children: /* @__PURE__ */ jsx34("td", { colSpan: 9, children: "Not in the margin totals (no cost data yet)" }) }),
+          without.map((e) => /* @__PURE__ */ jsxs32("tr", { children: [
+            /* @__PURE__ */ jsx34("td", { className: "nm", children: /* @__PURE__ */ jsx34("button", { type: "button", onClick: () => onPickTab(e.id), style: { all: "unset", cursor: "pointer", color: "#1f5a3d", fontWeight: 700 }, children: e.label }) }),
+            /* @__PURE__ */ jsx34("td", { children: fmt2(e.gross) }),
+            /* @__PURE__ */ jsx34("td", { children: fmt2(e.net) }),
+            /* @__PURE__ */ jsx34("td", { className: "na", colSpan: 6, style: { textAlign: "left" }, children: e.why?.gm || "No cost data for this channel yet" })
           ] }, e.id))
         ] })
       ] }) }),
-      inTable.concat(without).filter((e) => e.salesNet != null && Math.abs(e.net - e.salesNet) > NET_TOL).map((e) => /* @__PURE__ */ jsxs31("div", { className: "foot", children: [
+      inTable.concat(without).filter((e) => e.salesNet != null && Math.abs(e.net - e.salesNet) > NET_TOL).map((e) => /* @__PURE__ */ jsxs32("div", { className: "foot", children: [
         "\u2020 ",
         e.label,
         ": Differs from Sales by ",
@@ -116828,7 +117045,7 @@ function PnLOverallV2({ model }) {
         "): ",
         NET_REASON[e.id] || NET_REASON_DEFAULT
       ] }, "fn" + e.id)),
-      /* @__PURE__ */ jsxs31("div", { className: "foot", children: [
+      /* @__PURE__ */ jsxs32("div", { className: "foot", children: [
         "Total gross and net add every channel; margin figures add only the channels that have them (GM ",
         tot.gm.n,
         ", CM1 ",
@@ -116838,33 +117055,33 @@ function PnLOverallV2({ model }) {
         " channels; EBO\u2019s allocated marketing is inside its CM2 only."
       ] })
     ] }),
-    /* @__PURE__ */ jsxs31("div", { className: "two", children: [
-      /* @__PURE__ */ jsxs31("section", { className: "card", "aria-label": "Where the profit comes from", children: [
-        /* @__PURE__ */ jsx33("h3", { children: "Where the profit comes from" }),
-        /* @__PURE__ */ jsxs31("div", { className: "sub", children: [
+    /* @__PURE__ */ jsxs32("div", { className: "two", children: [
+      /* @__PURE__ */ jsxs32("section", { className: "card", "aria-label": "Where the profit comes from", children: [
+        /* @__PURE__ */ jsx34("h3", { children: "Where the profit comes from" }),
+        /* @__PURE__ */ jsxs32("div", { className: "sub", children: [
           "each channel\u2019s ",
           mode === "profit" ? "CM2 (CM1 when it has no ad cost)" : "gross revenue"
         ] }),
-        /* @__PURE__ */ jsx33("div", { style: { marginBottom: 10 }, children: /* @__PURE__ */ jsx33(Seg, { label: "Basis", value: mode, onChange: setMode, options: [["profit", "Profit"], ["size", "Size"]] }) }),
-        /* @__PURE__ */ jsx33("div", { className: "bars", children: [...withCost].sort((a, b) => mode === "profit" ? (b.kpi.cm2 ?? b.kpi.cm1) - (a.kpi.cm2 ?? a.kpi.cm1) : b.gross - a.gross).map((e) => {
+        /* @__PURE__ */ jsx34("div", { style: { marginBottom: 10 }, children: /* @__PURE__ */ jsx34(Seg, { label: "Basis", value: mode, onChange: setMode, options: [["profit", "Profit"], ["size", "Size"]] }) }),
+        /* @__PURE__ */ jsx34("div", { className: "bars", children: [...withCost].sort((a, b) => mode === "profit" ? (b.kpi.cm2 ?? b.kpi.cm1) - (a.kpi.cm2 ?? a.kpi.cm1) : b.gross - a.gross).map((e) => {
           const v = mode === "profit" ? e.kpi.cm2 ?? e.kpi.cm1 : e.gross;
-          return /* @__PURE__ */ jsxs31("div", { className: "pbr", children: [
-            /* @__PURE__ */ jsx33("span", { children: e.label }),
-            /* @__PURE__ */ jsx33("div", { className: "tr", children: /* @__PURE__ */ jsx33("div", { className: `fl${v < 0 ? " neg" : ""}`, style: { width: `${Math.max(2, Math.abs(v) / maxProfit * 100)}%` } }) }),
-            /* @__PURE__ */ jsx33("span", { style: { textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmt2(v) })
+          return /* @__PURE__ */ jsxs32("div", { className: "pbr", children: [
+            /* @__PURE__ */ jsx34("span", { children: e.label }),
+            /* @__PURE__ */ jsx34("div", { className: "tr", children: /* @__PURE__ */ jsx34("div", { className: `fl${v < 0 ? " neg" : ""}`, style: { width: `${Math.max(2, Math.abs(v) / maxProfit * 100)}%` } }) }),
+            /* @__PURE__ */ jsx34("span", { style: { textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmt2(v) })
           ] }, e.id);
         }) })
       ] }),
-      /* @__PURE__ */ jsxs31("section", { className: "card", "aria-label": "Margin vs size", children: [
-        /* @__PURE__ */ jsx33("h3", { children: "Margin vs size" }),
-        /* @__PURE__ */ jsx33("div", { className: "sub", children: "each dot is a channel \xB7 the three biggest are named, hover any dot for its figures" }),
-        /* @__PURE__ */ jsxs31("div", { style: { position: "relative" }, onMouseLeave: () => setDotTip(null), children: [
-          /* @__PURE__ */ jsxs31("svg", { viewBox: "0 0 460 270", width: "100%", role: "img", "aria-label": "Margin vs size: CM1 % against gross revenue, one dot per channel", children: [
+      /* @__PURE__ */ jsxs32("section", { className: "card", "aria-label": "Margin vs size", children: [
+        /* @__PURE__ */ jsx34("h3", { children: "Margin vs size" }),
+        /* @__PURE__ */ jsx34("div", { className: "sub", children: "each dot is a channel \xB7 the three biggest are named, hover any dot for its figures" }),
+        /* @__PURE__ */ jsxs32("div", { style: { position: "relative" }, onMouseLeave: () => setDotTip(null), children: [
+          /* @__PURE__ */ jsxs32("svg", { viewBox: "0 0 460 270", width: "100%", role: "img", "aria-label": "Margin vs size: CM1 % against gross revenue, one dot per channel", children: [
             [0, 10, 20, 30, 40, 50].map((t) => {
               const y = 220 - (t + 10) / 60 * 200;
-              return /* @__PURE__ */ jsxs31("g", { children: [
-                /* @__PURE__ */ jsx33("line", { x1: "46", y1: y, x2: "450", y2: y, stroke: t === 0 ? "#c9d3ce" : "#eef2f0" }),
-                /* @__PURE__ */ jsxs31("text", { x: "40", y: y + 3.5, fontSize: "10.5", fill: "#76807b", textAnchor: "end", children: [
+              return /* @__PURE__ */ jsxs32("g", { children: [
+                /* @__PURE__ */ jsx34("line", { x1: "46", y1: y, x2: "450", y2: y, stroke: t === 0 ? "#c9d3ce" : "#eef2f0" }),
+                /* @__PURE__ */ jsxs32("text", { x: "40", y: y + 3.5, fontSize: "10.5", fill: "#76807b", textAnchor: "end", children: [
                   t,
                   "%"
                 ] })
@@ -116872,22 +117089,22 @@ function PnLOverallV2({ model }) {
             }),
             [0.1, 0.25, 0.5, 1].map((f) => {
               const x = 46 + Math.sqrt(f) * 390;
-              return /* @__PURE__ */ jsxs31("g", { children: [
-                /* @__PURE__ */ jsx33("line", { x1: x, y1: "20", x2: x, y2: "220", stroke: "#f3f6f4" }),
-                /* @__PURE__ */ jsx33("text", { x, y: "236", fontSize: "10.5", fill: "#76807b", textAnchor: "middle", children: fmt2(sizeMax * f) })
+              return /* @__PURE__ */ jsxs32("g", { children: [
+                /* @__PURE__ */ jsx34("line", { x1: x, y1: "20", x2: x, y2: "220", stroke: "#f3f6f4" }),
+                /* @__PURE__ */ jsx34("text", { x, y: "236", fontSize: "10.5", fill: "#76807b", textAnchor: "middle", children: fmt2(sizeMax * f) })
               ] }, f);
             }),
-            /* @__PURE__ */ jsx33("text", { x: "248", y: "262", fontSize: "10.5", fill: "#76807b", textAnchor: "middle", children: "Gross revenue (spacing is square-root scale) \u2192" }),
-            /* @__PURE__ */ jsx33("text", { x: "10", y: "120", fontSize: "10.5", fill: "#76807b", textAnchor: "middle", transform: "rotate(-90 10 120)", children: "CM1 % \u2192" }),
+            /* @__PURE__ */ jsx34("text", { x: "248", y: "262", fontSize: "10.5", fill: "#76807b", textAnchor: "middle", children: "Gross revenue (spacing is square-root scale) \u2192" }),
+            /* @__PURE__ */ jsx34("text", { x: "10", y: "120", fontSize: "10.5", fill: "#76807b", textAnchor: "middle", transform: "rotate(-90 10 120)", children: "CM1 % \u2192" }),
             withCost.filter((e) => e.kpi.cm1Pct != null).map((e) => {
               const x = 46 + Math.sqrt(e.gross / sizeMax) * 390, y = 220 - Math.max(0, Math.min(1, (e.kpi.cm1Pct + 10) / 60)) * 200;
               const labelled = bigThree.has(e.id), right = x > 330;
-              return /* @__PURE__ */ jsxs31("g", { onMouseMove: (ev) => {
+              return /* @__PURE__ */ jsxs32("g", { onMouseMove: (ev) => {
                 const b = ev.currentTarget.closest("div").getBoundingClientRect();
                 setDotTip({ x: Math.min(Math.max(ev.clientX - b.left + 12, 4), Math.max(4, b.width - 200)), y: Math.max(ev.clientY - b.top - 48, 2), head: e.label, val: `gross ${fmt2(e.gross)}, CM1 ${e.kpi.cm1Pct.toFixed(1)}%` });
               }, children: [
-                /* @__PURE__ */ jsx33("circle", { cx: x, cy: y, r: labelled ? 7 : 5, fill: e.kpi.cm1Pct < 0 ? "#c0392b" : "#1f5a3d", fillOpacity: ".75" }),
-                labelled && /* @__PURE__ */ jsxs31("text", { x: right ? x - 11 : x + 11, y: y + 4, fontSize: "11.5", fontWeight: "700", fill: "#18221d", textAnchor: right ? "end" : "start", children: [
+                /* @__PURE__ */ jsx34("circle", { cx: x, cy: y, r: labelled ? 7 : 5, fill: e.kpi.cm1Pct < 0 ? "#c0392b" : "#1f5a3d", fillOpacity: ".75" }),
+                labelled && /* @__PURE__ */ jsxs32("text", { x: right ? x - 11 : x + 11, y: y + 4, fontSize: "11.5", fontWeight: "700", fill: "#18221d", textAnchor: right ? "end" : "start", children: [
                   e.label,
                   " ",
                   e.kpi.cm1Pct.toFixed(1),
@@ -116896,9 +117113,9 @@ function PnLOverallV2({ model }) {
               ] }, e.id);
             })
           ] }),
-          dotTip && /* @__PURE__ */ jsxs31("div", { className: "dottip", style: { left: dotTip.x, top: dotTip.y }, children: [
-            /* @__PURE__ */ jsx33("b", { children: dotTip.head }),
-            /* @__PURE__ */ jsx33("span", { children: dotTip.val })
+          dotTip && /* @__PURE__ */ jsxs32("div", { className: "dottip", style: { left: dotTip.x, top: dotTip.y }, children: [
+            /* @__PURE__ */ jsx34("b", { children: dotTip.head }),
+            /* @__PURE__ */ jsx34("span", { children: dotTip.val })
           ] })
         ] })
       ] })
@@ -116906,10 +117123,10 @@ function PnLOverallV2({ model }) {
   ] });
 }
 
-// .pnl-src/src/pnl/desktop/PnLFrameV2.jsx
+// frido-data-connector/.pnl-src/src/pnl/desktop/PnLFrameV2.jsx
 init_define_import_meta_env();
-import { useEffect as useEffect16, useRef as useRef14, useState as useState21 } from "react";
-import { jsx as jsx34, jsxs as jsxs32 } from "react/jsx-runtime";
+import { useEffect as useEffect16, useRef as useRef15, useState as useState22 } from "react";
+import { jsx as jsx35, jsxs as jsxs33 } from "react/jsx-runtime";
 var PNL_V2_CSS = `
 .pv2-ctl{display:flex;align-items:center;gap:10px}
 .pv2-ctl .pv2-btn{height:34px;padding:0 14px;border:1px solid #e1e8e4;border-radius:999px;background:#fff;font-size:13px;font-weight:600;color:#18221d;display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-family:var(--font)}
@@ -116933,8 +117150,8 @@ var PNL_V2_CSS = `
 .pv2-sr .tlh{font-size:11px;font-weight:700;color:#76807b;letter-spacing:.04em;text-transform:uppercase;margin-right:4px}
 `;
 function PnLStripControls({ exportItems, filtersNode = null }) {
-  const [open, setOpen] = useState21(false);
-  const ref = useRef14(null);
+  const [open, setOpen] = useState22(false);
+  const ref = useRef15(null);
   useEffect16(() => {
     if (!open) return;
     const on = (e) => {
@@ -116943,16 +117160,16 @@ function PnLStripControls({ exportItems, filtersNode = null }) {
     document.addEventListener("mousedown", on);
     return () => document.removeEventListener("mousedown", on);
   }, [open]);
-  return /* @__PURE__ */ jsxs32("div", { className: "pv2-ctl", children: [
-    filtersNode || /* @__PURE__ */ jsxs32("button", { type: "button", className: "pv2-btn", disabled: true, title: "Filters for P&L come in the next step", "aria-label": "Filters (coming in the next step)", children: [
-      /* @__PURE__ */ jsx34("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: /* @__PURE__ */ jsx34("path", { d: "M3 5h18l-7 8v6l-4 2v-8z" }) }),
+  return /* @__PURE__ */ jsxs33("div", { className: "pv2-ctl", children: [
+    filtersNode || /* @__PURE__ */ jsxs33("button", { type: "button", className: "pv2-btn", disabled: true, title: "Filters for P&L come in the next step", "aria-label": "Filters (coming in the next step)", children: [
+      /* @__PURE__ */ jsx35("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: /* @__PURE__ */ jsx35("path", { d: "M3 5h18l-7 8v6l-4 2v-8z" }) }),
       "Filters"
     ] }),
-    /* @__PURE__ */ jsxs32("div", { ref, style: { position: "relative" }, children: [
-      /* @__PURE__ */ jsx34("button", { type: "button", className: "pv2-btn", "aria-haspopup": "menu", "aria-expanded": open, onClick: () => setOpen((o) => !o), children: "Export \u25BE" }),
-      open && /* @__PURE__ */ jsxs32("div", { className: "pv2-menu", role: "menu", children: [
-        exportItems.length === 0 && /* @__PURE__ */ jsx34("div", { style: { padding: "8px 10px", fontSize: 12.5, color: "#76807b" }, children: "Nothing to export on this tab" }),
-        exportItems.map((it) => /* @__PURE__ */ jsx34("button", { type: "button", role: "menuitem", onClick: () => {
+    /* @__PURE__ */ jsxs33("div", { ref, style: { position: "relative" }, children: [
+      /* @__PURE__ */ jsx35("button", { type: "button", className: "pv2-btn", "aria-haspopup": "menu", "aria-expanded": open, onClick: () => setOpen((o) => !o), children: "Export \u25BE" }),
+      open && /* @__PURE__ */ jsxs33("div", { className: "pv2-menu", role: "menu", children: [
+        exportItems.length === 0 && /* @__PURE__ */ jsx35("div", { style: { padding: "8px 10px", fontSize: 12.5, color: "#76807b" }, children: "Nothing to export on this tab" }),
+        exportItems.map((it) => /* @__PURE__ */ jsx35("button", { type: "button", role: "menuitem", onClick: () => {
           setOpen(false);
           it.onClick();
         }, children: it.label }, it.label))
@@ -116962,26 +117179,26 @@ function PnLStripControls({ exportItems, filtersNode = null }) {
 }
 function PnLSubRow({ opts, tools }) {
   if (!opts?.length && !tools?.length) return null;
-  return /* @__PURE__ */ jsxs32("div", { className: "pv2-sr", role: "tablist", "aria-label": "Sub-view", children: [
-    opts?.map((o) => /* @__PURE__ */ jsx34("button", { type: "button", role: "tab", className: "tb", "aria-pressed": !!o.active, "aria-selected": !!o.active, onClick: o.onPick, children: o.label }, o.id)),
-    /* @__PURE__ */ jsx34("span", { className: "sp" }),
-    tools?.length > 0 && /* @__PURE__ */ jsx34("span", { className: "tlh", children: "Planning tools" }),
-    tools?.map((t) => /* @__PURE__ */ jsx34("button", { type: "button", className: "tl", "aria-pressed": !!t.active, onClick: t.onPick, children: t.label }, t.id))
+  return /* @__PURE__ */ jsxs33("div", { className: "pv2-sr", role: "tablist", "aria-label": "Sub-view", children: [
+    opts?.map((o) => /* @__PURE__ */ jsx35("button", { type: "button", role: "tab", className: "tb", "aria-pressed": !!o.active, "aria-selected": !!o.active, onClick: o.onPick, children: o.label }, o.id)),
+    /* @__PURE__ */ jsx35("span", { className: "sp" }),
+    tools?.length > 0 && /* @__PURE__ */ jsx35("span", { className: "tlh", children: "Planning tools" }),
+    tools?.map((t) => /* @__PURE__ */ jsx35("button", { type: "button", className: "tl", "aria-pressed": !!t.active, onClick: t.onPick, children: t.label }, t.id))
   ] });
 }
 
-// .pnl-src/src/sales/desktop/ScrollTabs.jsx
+// frido-data-connector/.pnl-src/src/sales/desktop/ScrollTabs.jsx
 init_define_import_meta_env();
-import { useEffect as useEffect17, useRef as useRef15, useState as useState22 } from "react";
+import { useEffect as useEffect17, useRef as useRef16, useState as useState23 } from "react";
 
-// .pnl-src/src/shell/filterKit.js
+// frido-data-connector/.pnl-src/src/shell/filterKit.js
 init_define_import_meta_env();
 import { createContext as createContext2, useContext as useContext2 } from "react";
 var ChipSlotCtx = createContext2(null);
 var InlineFlyoutCtx = createContext2(false);
 
-// .pnl-src/src/sales/desktop/ScrollTabs.jsx
-import { Fragment as Fragment17, jsx as jsx35, jsxs as jsxs33 } from "react/jsx-runtime";
+// frido-data-connector/.pnl-src/src/sales/desktop/ScrollTabs.jsx
+import { Fragment as Fragment17, jsx as jsx36, jsxs as jsxs34 } from "react/jsx-runtime";
 var CSS6 = `
 .st2-strip{display:flex;align-items:center;gap:12px;box-sizing:content-box;height:40px;padding:8px var(--gut,24px) 0;background:#eef2f0;flex:none;position:relative;z-index:20}
 .st2-wrap{position:relative;flex:1 1 auto;min-width:0}
@@ -116999,9 +117216,9 @@ var CSS6 = `
 .st2-ctl .tool-btn,.st2-ctl button{font-family:var(--font)}
 `;
 function ScrollTabs({ children, activeKey, right }) {
-  const ref = useRef15(null);
-  const [edge, setEdge] = useState22({ l: false, r: false });
-  const [chipSlot, setChipSlot] = useState22(null);
+  const ref = useRef16(null);
+  const [edge, setEdge] = useState23({ l: false, r: false });
+  const [chipSlot, setChipSlot] = useState23(null);
   const measure = () => {
     const el = ref.current;
     if (!el) return;
@@ -117023,25 +117240,25 @@ function ScrollTabs({ children, activeKey, right }) {
     }
     measure();
   }, [activeKey]);
-  return /* @__PURE__ */ jsxs33(Fragment17, { children: [
-    /* @__PURE__ */ jsxs33("div", { className: "st2-strip", children: [
-      /* @__PURE__ */ jsx35("style", { children: CSS6 }),
-      /* @__PURE__ */ jsx35("div", { className: `st2-wrap${edge.l ? " more-l" : ""}${edge.r ? " more-r" : ""}`, children: /* @__PURE__ */ jsx35("div", { className: "sales-tabs st2", ref, onScroll: measure, role: "tablist", children }) }),
-      right && /* @__PURE__ */ jsx35("div", { className: "st2-ctl", children: /* @__PURE__ */ jsx35(ChipSlotCtx.Provider, { value: chipSlot, children: right }) })
+  return /* @__PURE__ */ jsxs34(Fragment17, { children: [
+    /* @__PURE__ */ jsxs34("div", { className: "st2-strip", children: [
+      /* @__PURE__ */ jsx36("style", { children: CSS6 }),
+      /* @__PURE__ */ jsx36("div", { className: `st2-wrap${edge.l ? " more-l" : ""}${edge.r ? " more-r" : ""}`, children: /* @__PURE__ */ jsx36("div", { className: "sales-tabs st2", ref, onScroll: measure, role: "tablist", children }) }),
+      right && /* @__PURE__ */ jsx36("div", { className: "st2-ctl", children: /* @__PURE__ */ jsx36(ChipSlotCtx.Provider, { value: chipSlot, children: right }) })
     ] }),
-    /* @__PURE__ */ jsx35("div", { className: "fd-chips", ref: setChipSlot })
+    /* @__PURE__ */ jsx36("div", { className: "fd-chips", ref: setChipSlot })
   ] });
 }
 
-// .pnl-src/src/pnl/StorePnLTable.jsx
+// frido-data-connector/.pnl-src/src/pnl/StorePnLTable.jsx
 init_define_import_meta_env();
-import { jsx as jsx36, jsxs as jsxs34 } from "react/jsx-runtime";
+import { jsx as jsx37, jsxs as jsxs35 } from "react/jsx-runtime";
 var CELL = {
   get noCost() {
-    return /* @__PURE__ */ jsx36("span", { style: { color: C.t3 }, children: "\u2014" });
+    return /* @__PURE__ */ jsx37("span", { style: { color: C.t3 }, children: "\u2014" });
   },
   get notAvailable() {
-    return /* @__PURE__ */ jsx36("span", { style: { color: C.t3 }, title: "No row in the store cost sheet for this period", children: "Not available" });
+    return /* @__PURE__ */ jsx37("span", { style: { color: C.t3 }, title: "No row in the store cost sheet for this period", children: "Not available" });
   }
 };
 var FIXED_KEYS = ["rent", "utilities", "employeeCost", "cam", "software", "volumetricRent"];
@@ -117142,115 +117359,115 @@ function StorePnLTable({ rows = [], stickyFirst = false }) {
   const tdStyle = { fontSize: 11, padding: "4px 7px", textAlign: "right", color: C.t1, borderBottom: `1px solid ${C.border}`, fontFamily: "var(--mono)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
   const tdStyleL = { ...tdStyle, textAlign: "left", fontFamily: "inherit" };
   const totalTdStyle = { ...tdStyle, padding: "6px 7px", fontWeight: 700, color: C.t1, borderBottom: "none", position: "sticky", bottom: 0, background: C.bg, borderTop: `1.5px solid ${C.border}`, zIndex: 1 };
-  return /* @__PURE__ */ jsxs34("div", { className: "kpi-card", style: { padding: "14px 16px", display: "flex", flexDirection: "column", marginTop: 16, minWidth: 0 }, children: [
-    /* @__PURE__ */ jsxs34("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }, children: [
-      /* @__PURE__ */ jsxs34("div", { style: { minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx36("div", { style: { fontWeight: 700, fontSize: 13, color: C.t1 }, children: "Store-wise P&L \xB7 EBO" }),
-        /* @__PURE__ */ jsxs34("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 2 }, children: [
+  return /* @__PURE__ */ jsxs35("div", { className: "kpi-card", style: { padding: "14px 16px", display: "flex", flexDirection: "column", marginTop: 16, minWidth: 0 }, children: [
+    /* @__PURE__ */ jsxs35("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }, children: [
+      /* @__PURE__ */ jsxs35("div", { style: { minWidth: 0 }, children: [
+        /* @__PURE__ */ jsx37("div", { style: { fontWeight: 700, fontSize: 13, color: C.t1 }, children: "Store-wise P&L \xB7 EBO" }),
+        /* @__PURE__ */ jsxs35("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 2 }, children: [
           "EBITDA is partial (rent + utilities only)",
           proRated ? "; rent and utilities pro-rated to the selected days" : "",
           ". Employee cost, CAM, software and volumetric rent: not available yet."
         ] })
       ] }),
-      /* @__PURE__ */ jsx36("button", { onClick: handleExport, style: { fontSize: 10, color: C.t2, background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: "3px 8px", cursor: "pointer" }, children: "\u2B73 Export" })
+      /* @__PURE__ */ jsx37("button", { onClick: handleExport, style: { fontSize: 10, color: C.t2, background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: "3px 8px", cursor: "pointer" }, children: "\u2B73 Export" })
     ] }),
-    /* @__PURE__ */ jsx36("div", { style: { overflowX: "auto", overflowY: "auto", maxHeight: 560, maxWidth: "100%" }, children: /* @__PURE__ */ jsxs34("table", { style: { width: "100%", borderCollapse: "collapse", tableLayout: "fixed", minWidth: 2280 }, children: [
-      /* @__PURE__ */ jsxs34("colgroup", { children: [
-        /* @__PURE__ */ jsx36("col", { style: { width: stickyFirst ? 150 : "10%" } }),
-        Array.from({ length: 23 }).map((_, i) => /* @__PURE__ */ jsx36("col", { style: { width: `${90 / 23}%` } }, i))
+    /* @__PURE__ */ jsx37("div", { style: { overflowX: "auto", overflowY: "auto", maxHeight: 560, maxWidth: "100%" }, children: /* @__PURE__ */ jsxs35("table", { style: { width: "100%", borderCollapse: "collapse", tableLayout: "fixed", minWidth: 2280 }, children: [
+      /* @__PURE__ */ jsxs35("colgroup", { children: [
+        /* @__PURE__ */ jsx37("col", { style: { width: stickyFirst ? 150 : "10%" } }),
+        Array.from({ length: 23 }).map((_, i) => /* @__PURE__ */ jsx37("col", { style: { width: `${90 / 23}%` } }, i))
       ] }),
-      /* @__PURE__ */ jsx36("thead", { className: "tbl-head", children: /* @__PURE__ */ jsxs34("tr", { children: [
-        /* @__PURE__ */ jsx36(Th, { label: "Store", sortKey: "storeName", style: { ...thStyleL, position: "sticky", top: 0, background: C.ach, zIndex: 3, ...stickyFirst ? { left: 0, zIndex: 5, background: C.ach } : {} }, align: "left" }),
-        /* @__PURE__ */ jsx36(Th, { label: "Gross (Inc GST)", sortKey: "gross", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "Units", sortKey: "units", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "Net Rev", sortKey: "netRev", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "COGS", sortKey: "cogs", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "GM %", sortKey: "gmPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "SnD %", sortKey: "sndPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "CM1 %", sortKey: "cm1Pct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "Mktg % (allocated)", sortKey: "spendPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "CM2", sortKey: "cm2", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "CM2 %", sortKey: "cm2Pct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: proRated ? "Rent (pro-rated)" : "Rent", sortKey: "rent", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: proRated ? "Utilities (pro-rated)" : "Utilities", sortKey: "utilities", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "Employee Cost", sortKey: "employeeCost", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "CAM", sortKey: "cam", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "Software", sortKey: "software", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "Volumetric Rent", sortKey: "volumetricRent", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "Fixed Costs", sortKey: "totalFixedCosts", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "EBITDA (partial)", sortKey: "ebitda", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx36(Th, { label: "EBITDA % (partial)", sortKey: "ebitdaPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } })
+      /* @__PURE__ */ jsx37("thead", { className: "tbl-head", children: /* @__PURE__ */ jsxs35("tr", { children: [
+        /* @__PURE__ */ jsx37(Th, { label: "Store", sortKey: "storeName", style: { ...thStyleL, position: "sticky", top: 0, background: C.ach, zIndex: 3, ...stickyFirst ? { left: 0, zIndex: 5, background: C.ach } : {} }, align: "left" }),
+        /* @__PURE__ */ jsx37(Th, { label: "Gross (Inc GST)", sortKey: "gross", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "Units", sortKey: "units", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "Net Rev", sortKey: "netRev", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "COGS", sortKey: "cogs", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "GM %", sortKey: "gmPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "SnD %", sortKey: "sndPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "CM1 %", sortKey: "cm1Pct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "Mktg % (allocated)", sortKey: "spendPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "CM2", sortKey: "cm2", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "CM2 %", sortKey: "cm2Pct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: proRated ? "Rent (pro-rated)" : "Rent", sortKey: "rent", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: proRated ? "Utilities (pro-rated)" : "Utilities", sortKey: "utilities", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "Employee Cost", sortKey: "employeeCost", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "CAM", sortKey: "cam", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "Software", sortKey: "software", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "Volumetric Rent", sortKey: "volumetricRent", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "Fixed Costs", sortKey: "totalFixedCosts", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "EBITDA (partial)", sortKey: "ebitda", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx37(Th, { label: "EBITDA % (partial)", sortKey: "ebitdaPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } })
       ] }) }),
-      /* @__PURE__ */ jsx36("tbody", { children: sorted.map((r) => {
+      /* @__PURE__ */ jsx37("tbody", { children: sorted.map((r) => {
         const gmPct = pctOf3(r.gm, r.netRev);
         const sndPct = pctOf3(r.snd, r.netRev);
         const cm1Pct = pctOf3(r.cm1, r.netRev);
         const spendPct = pctOf3(r.spend, r.netRev);
         const cm2Pct = pctOf3(r.cm2, r.netRev);
         const ebitdaPct = r.ebitda != null ? pctOf3(r.ebitda, r.netRev) : null;
-        return /* @__PURE__ */ jsxs34("tr", { className: "tbl-row", style: { cursor: "default" }, children: [
-          /* @__PURE__ */ jsx36("td", { style: { ...tdStyleL, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...r.isBucket ? { fontStyle: "italic", color: C.t2 } : {}, ...stick(2) }, title: r.isBucket ? `${r.storeName}: EBO sales from POS ids not mapped to a store` : r.storeName, children: r.storeName }),
-          /* @__PURE__ */ jsx36("td", { style: tdStyle, children: fmtSigned(r.gross) }),
-          /* @__PURE__ */ jsx36("td", { style: tdStyle, children: r.units.toLocaleString("en-IN") }),
-          /* @__PURE__ */ jsx36("td", { style: tdStyle, children: fmtSigned(r.netRev) }),
-          /* @__PURE__ */ jsx36("td", { style: tdStyle, children: r.cogs != null ? fmtSigned(r.cogs) : CELL.noCost }),
-          /* @__PURE__ */ jsx36("td", { style: tdStyle, children: gmPct != null ? `${gmPct.toFixed(1)}%` : CELL.noCost }),
-          /* @__PURE__ */ jsx36("td", { style: tdStyle, children: sndPct != null ? `${sndPct.toFixed(1)}%` : CELL.noCost }),
-          /* @__PURE__ */ jsx36("td", { style: tdStyle, children: cm1Pct != null ? `${cm1Pct.toFixed(1)}%` : CELL.noCost }),
-          /* @__PURE__ */ jsx36("td", { style: tdStyle, children: spendPct != null ? `${spendPct.toFixed(2)}%` : CELL.noCost }),
-          /* @__PURE__ */ jsx36("td", { style: tdStyle, children: r.cm2 != null ? fmtSigned(r.cm2) : CELL.noCost }),
-          /* @__PURE__ */ jsx36("td", { style: tdStyle, children: cm2Pct != null ? `${cm2Pct.toFixed(1)}%` : CELL.noCost }),
-          FIXED_KEYS.map((k) => /* @__PURE__ */ jsx36("td", { style: tdStyle, children: r.isBucket ? CELL.noCost : r.fixedCosts[k] != null ? fmtSigned(r.fixedCosts[k]) : CELL.notAvailable }, k)),
-          /* @__PURE__ */ jsx36("td", { style: tdStyle, children: r.isBucket ? CELL.noCost : r.totalFixedCosts != null ? fmtSigned(r.totalFixedCosts) : CELL.notAvailable }),
-          /* @__PURE__ */ jsx36("td", { style: { ...tdStyle, fontWeight: 700 }, children: r.ebitda != null ? fmtSigned(r.ebitda) : CELL.noCost }),
-          /* @__PURE__ */ jsx36("td", { style: tdStyle, children: ebitdaPct != null ? `${ebitdaPct.toFixed(1)}%` : CELL.noCost })
+        return /* @__PURE__ */ jsxs35("tr", { className: "tbl-row", style: { cursor: "default" }, children: [
+          /* @__PURE__ */ jsx37("td", { style: { ...tdStyleL, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...r.isBucket ? { fontStyle: "italic", color: C.t2 } : {}, ...stick(2) }, title: r.isBucket ? `${r.storeName}: EBO sales from POS ids not mapped to a store` : r.storeName, children: r.storeName }),
+          /* @__PURE__ */ jsx37("td", { style: tdStyle, children: fmtSigned(r.gross) }),
+          /* @__PURE__ */ jsx37("td", { style: tdStyle, children: r.units.toLocaleString("en-IN") }),
+          /* @__PURE__ */ jsx37("td", { style: tdStyle, children: fmtSigned(r.netRev) }),
+          /* @__PURE__ */ jsx37("td", { style: tdStyle, children: r.cogs != null ? fmtSigned(r.cogs) : CELL.noCost }),
+          /* @__PURE__ */ jsx37("td", { style: tdStyle, children: gmPct != null ? `${gmPct.toFixed(1)}%` : CELL.noCost }),
+          /* @__PURE__ */ jsx37("td", { style: tdStyle, children: sndPct != null ? `${sndPct.toFixed(1)}%` : CELL.noCost }),
+          /* @__PURE__ */ jsx37("td", { style: tdStyle, children: cm1Pct != null ? `${cm1Pct.toFixed(1)}%` : CELL.noCost }),
+          /* @__PURE__ */ jsx37("td", { style: tdStyle, children: spendPct != null ? `${spendPct.toFixed(2)}%` : CELL.noCost }),
+          /* @__PURE__ */ jsx37("td", { style: tdStyle, children: r.cm2 != null ? fmtSigned(r.cm2) : CELL.noCost }),
+          /* @__PURE__ */ jsx37("td", { style: tdStyle, children: cm2Pct != null ? `${cm2Pct.toFixed(1)}%` : CELL.noCost }),
+          FIXED_KEYS.map((k) => /* @__PURE__ */ jsx37("td", { style: tdStyle, children: r.isBucket ? CELL.noCost : r.fixedCosts[k] != null ? fmtSigned(r.fixedCosts[k]) : CELL.notAvailable }, k)),
+          /* @__PURE__ */ jsx37("td", { style: tdStyle, children: r.isBucket ? CELL.noCost : r.totalFixedCosts != null ? fmtSigned(r.totalFixedCosts) : CELL.notAvailable }),
+          /* @__PURE__ */ jsx37("td", { style: { ...tdStyle, fontWeight: 700 }, children: r.ebitda != null ? fmtSigned(r.ebitda) : CELL.noCost }),
+          /* @__PURE__ */ jsx37("td", { style: tdStyle, children: ebitdaPct != null ? `${ebitdaPct.toFixed(1)}%` : CELL.noCost })
         ] }, r.storeName);
       }) }),
-      /* @__PURE__ */ jsx36("tfoot", { className: "tbl-foot", children: /* @__PURE__ */ jsxs34("tr", { children: [
-        /* @__PURE__ */ jsx36("td", { style: { ...totalTdStyle, textAlign: "left", ...stickyFirst ? { left: 0, zIndex: 4 } : {} }, children: "Total" }),
-        /* @__PURE__ */ jsx36("td", { style: totalTdStyle, children: fmtSigned(tot.gross) }),
-        /* @__PURE__ */ jsx36("td", { style: totalTdStyle, children: tot.units.toLocaleString("en-IN") }),
-        /* @__PURE__ */ jsx36("td", { style: totalTdStyle, children: fmtSigned(tot.netRev) }),
-        /* @__PURE__ */ jsx36("td", { style: totalTdStyle, children: tot.anyCogs ? fmtSigned(tot.cogs) : CELL.noCost }),
-        /* @__PURE__ */ jsx36("td", { style: totalTdStyle, children: tot.anyGm ? `${pctOf3(tot.gm, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
-        /* @__PURE__ */ jsx36("td", { style: totalTdStyle, children: tot.anySnd ? `${pctOf3(tot.snd, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
-        /* @__PURE__ */ jsx36("td", { style: totalTdStyle, children: tot.anyCm1 ? `${pctOf3(tot.cm1, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
-        /* @__PURE__ */ jsx36("td", { style: totalTdStyle, children: `${pctOf3(tot.spend, tot.netRev)?.toFixed(2) ?? "0.00"}%` }),
-        /* @__PURE__ */ jsx36("td", { style: totalTdStyle, children: tot.anyCm2 ? fmtSigned(tot.cm2) : CELL.noCost }),
-        /* @__PURE__ */ jsx36("td", { style: totalTdStyle, children: tot.anyCm2 ? `${pctOf3(tot.cm2, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
-        FIXED_KEYS.map((k) => /* @__PURE__ */ jsx36("td", { style: totalTdStyle, children: tot[k] != null ? fmtSigned(tot[k]) : CELL.notAvailable }, k)),
-        /* @__PURE__ */ jsx36("td", { style: totalTdStyle, children: tot.totalFixedCosts != null ? fmtSigned(tot.totalFixedCosts) : CELL.notAvailable }),
-        /* @__PURE__ */ jsx36("td", { style: { ...totalTdStyle, fontWeight: 700 }, children: tot.anyEbitda ? fmtSigned(tot.ebitda) : CELL.noCost }),
-        /* @__PURE__ */ jsx36("td", { style: totalTdStyle, children: tot.anyEbitda ? `${pctOf3(tot.ebitda, tot.ebitdaNet)?.toFixed(1) ?? "0.0"}%` : CELL.noCost })
+      /* @__PURE__ */ jsx37("tfoot", { className: "tbl-foot", children: /* @__PURE__ */ jsxs35("tr", { children: [
+        /* @__PURE__ */ jsx37("td", { style: { ...totalTdStyle, textAlign: "left", ...stickyFirst ? { left: 0, zIndex: 4 } : {} }, children: "Total" }),
+        /* @__PURE__ */ jsx37("td", { style: totalTdStyle, children: fmtSigned(tot.gross) }),
+        /* @__PURE__ */ jsx37("td", { style: totalTdStyle, children: tot.units.toLocaleString("en-IN") }),
+        /* @__PURE__ */ jsx37("td", { style: totalTdStyle, children: fmtSigned(tot.netRev) }),
+        /* @__PURE__ */ jsx37("td", { style: totalTdStyle, children: tot.anyCogs ? fmtSigned(tot.cogs) : CELL.noCost }),
+        /* @__PURE__ */ jsx37("td", { style: totalTdStyle, children: tot.anyGm ? `${pctOf3(tot.gm, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
+        /* @__PURE__ */ jsx37("td", { style: totalTdStyle, children: tot.anySnd ? `${pctOf3(tot.snd, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
+        /* @__PURE__ */ jsx37("td", { style: totalTdStyle, children: tot.anyCm1 ? `${pctOf3(tot.cm1, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
+        /* @__PURE__ */ jsx37("td", { style: totalTdStyle, children: `${pctOf3(tot.spend, tot.netRev)?.toFixed(2) ?? "0.00"}%` }),
+        /* @__PURE__ */ jsx37("td", { style: totalTdStyle, children: tot.anyCm2 ? fmtSigned(tot.cm2) : CELL.noCost }),
+        /* @__PURE__ */ jsx37("td", { style: totalTdStyle, children: tot.anyCm2 ? `${pctOf3(tot.cm2, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
+        FIXED_KEYS.map((k) => /* @__PURE__ */ jsx37("td", { style: totalTdStyle, children: tot[k] != null ? fmtSigned(tot[k]) : CELL.notAvailable }, k)),
+        /* @__PURE__ */ jsx37("td", { style: totalTdStyle, children: tot.totalFixedCosts != null ? fmtSigned(tot.totalFixedCosts) : CELL.notAvailable }),
+        /* @__PURE__ */ jsx37("td", { style: { ...totalTdStyle, fontWeight: 700 }, children: tot.anyEbitda ? fmtSigned(tot.ebitda) : CELL.noCost }),
+        /* @__PURE__ */ jsx37("td", { style: totalTdStyle, children: tot.anyEbitda ? `${pctOf3(tot.ebitda, tot.ebitdaNet)?.toFixed(1) ?? "0.0"}%` : CELL.noCost })
       ] }) })
     ] }) })
   ] });
 }
 
-// .pnl-src/src/pnl/PriceSimulator.jsx
+// frido-data-connector/.pnl-src/src/pnl/PriceSimulator.jsx
 init_define_import_meta_env();
-import { useState as useState24, useMemo as useMemo10, useEffect as useEffect19, useRef as useRef16 } from "react";
+import { useState as useState25, useMemo as useMemo10, useEffect as useEffect19, useRef as useRef17 } from "react";
 
-// .pnl-src/src/pnl/ToolIntro.jsx
+// frido-data-connector/.pnl-src/src/pnl/ToolIntro.jsx
 init_define_import_meta_env();
-import { jsx as jsx37, jsxs as jsxs35 } from "react/jsx-runtime";
+import { jsx as jsx38, jsxs as jsxs36 } from "react/jsx-runtime";
 function ToolIntro({ title, short, long }) {
   const M8 = C.m;
-  return /* @__PURE__ */ jsxs35("div", { style: { display: "flex", alignItems: "flex-start", gap: 6, margin: "2px 0 4px" }, children: [
-    /* @__PURE__ */ jsx37("span", { style: { flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: "17px", color: M8.muted, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }, children: short }),
-    long && /* @__PURE__ */ jsx37(InfoPopover, { title, text: long, style: { width: 22, height: 22, flexShrink: 0, marginTop: -2 } })
+  return /* @__PURE__ */ jsxs36("div", { style: { display: "flex", alignItems: "flex-start", gap: 6, margin: "2px 0 4px" }, children: [
+    /* @__PURE__ */ jsx38("span", { style: { flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: "17px", color: M8.muted, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }, children: short }),
+    long && /* @__PURE__ */ jsx38(InfoPopover, { title, text: long, style: { width: 22, height: 22, flexShrink: 0, marginTop: -2 } })
   ] });
 }
 
-// .pnl-src/src/responsive/ToolResultBar.jsx
+// frido-data-connector/.pnl-src/src/responsive/ToolResultBar.jsx
 init_define_import_meta_env();
-import { useEffect as useEffect18, useState as useState23 } from "react";
+import { useEffect as useEffect18, useState as useState24 } from "react";
 import { createPortal as createPortal5 } from "react-dom";
-import { jsx as jsx38 } from "react/jsx-runtime";
+import { jsx as jsx39 } from "react/jsx-runtime";
 var isField = (el) => !!el && (el.tagName === "INPUT" && !["range", "checkbox", "radio", "button"].includes(el.type) || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
 function ToolResultBar({ children, tone }) {
   const M8 = C.m;
-  const [typing, setTyping] = useState23(() => isField(document.activeElement));
+  const [typing, setTyping] = useState24(() => isField(document.activeElement));
   useEffect18(() => {
     const on = (e) => setTyping(isField(e.target));
     const off = () => setTimeout(() => setTyping(isField(document.activeElement)), 0);
@@ -117263,7 +117480,7 @@ function ToolResultBar({ children, tone }) {
   }, []);
   if (typing || !children) return null;
   return createPortal5(
-    /* @__PURE__ */ jsx38(
+    /* @__PURE__ */ jsx39(
       "div",
       {
         role: "status",
@@ -117289,14 +117506,14 @@ function ToolResultBar({ children, tone }) {
           fontVariantNumeric: "tabular-nums",
           fontFamily: "var(--font)"
         },
-        children: /* @__PURE__ */ jsx38("div", { style: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children })
+        children: /* @__PURE__ */ jsx39("div", { style: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children })
       }
     ),
     document.body
   );
 }
 
-// .pnl-src/src/pnl/pnlToolStore.js
+// frido-data-connector/.pnl-src/src/pnl/pnlToolStore.js
 init_define_import_meta_env();
 import { useSyncExternalStore as useSyncExternalStore2 } from "react";
 var state = { tool: null, reset: null, toast: null };
@@ -117322,9 +117539,9 @@ function usePnlTool() {
   return useSyncExternalStore2(subscribe2, () => state);
 }
 
-// .pnl-src/src/pnl/PriceSimulator.jsx
+// frido-data-connector/.pnl-src/src/pnl/PriceSimulator.jsx
 init_authFetch();
-import { jsx as jsx39, jsxs as jsxs36 } from "react/jsx-runtime";
+import { jsx as jsx40, jsxs as jsxs37 } from "react/jsx-runtime";
 var fmtPrice = (v) => v == null || isNaN(v) ? "\u20B90" : `\u20B9${Math.round(v).toLocaleString("en-IN")}`;
 var sndRatesPromise = null;
 function loadSndRates() {
@@ -117337,14 +117554,14 @@ var PICK_MODES = [
   { id: "variant", label: "Product Variant" }
 ];
 function Card3({ children, style }) {
-  return /* @__PURE__ */ jsx39("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
+  return /* @__PURE__ */ jsx40("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
 }
 function SectionLabel({ children }) {
-  return /* @__PURE__ */ jsx39("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
+  return /* @__PURE__ */ jsx40("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
 }
 function NumberInputField({ label, value, onChange: onChange2, min, max, step, prefix, suffix, accent }) {
-  const [text, setText] = useState24(value == null ? "" : String(value));
-  const inputRef = useRef16(null);
+  const [text, setText] = useState25(value == null ? "" : String(value));
+  const inputRef = useRef17(null);
   useEffect19(() => {
     setText(value == null ? "" : String(value));
   }, [value]);
@@ -117358,9 +117575,9 @@ function NumberInputField({ label, value, onChange: onChange2, min, max, step, p
     onChange2(clamped);
     setText(String(clamped));
   };
-  return /* @__PURE__ */ jsxs36("div", { children: [
-    /* @__PURE__ */ jsx39("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: label }),
-    /* @__PURE__ */ jsxs36(
+  return /* @__PURE__ */ jsxs37("div", { children: [
+    /* @__PURE__ */ jsx40("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: label }),
+    /* @__PURE__ */ jsxs37(
       "div",
       {
         onClick: (e) => {
@@ -117385,8 +117602,8 @@ function NumberInputField({ label, value, onChange: onChange2, min, max, step, p
           cursor: "text"
         },
         children: [
-          prefix && /* @__PURE__ */ jsx39("span", { style: { fontSize: 13, fontWeight: 700, color: accent || C.acd }, children: prefix }),
-          /* @__PURE__ */ jsx39(
+          prefix && /* @__PURE__ */ jsx40("span", { style: { fontSize: 13, fontWeight: 700, color: accent || C.acd }, children: prefix }),
+          /* @__PURE__ */ jsx40(
             "input",
             {
               ref: inputRef,
@@ -117416,8 +117633,8 @@ function NumberInputField({ label, value, onChange: onChange2, min, max, step, p
               }
             }
           ),
-          suffix && /* @__PURE__ */ jsx39("span", { style: { fontSize: 13, fontWeight: 700, color: accent || C.acd }, children: suffix }),
-          /* @__PURE__ */ jsx39("span", { style: { flex: 1 } })
+          suffix && /* @__PURE__ */ jsx40("span", { style: { fontSize: 13, fontWeight: 700, color: accent || C.acd }, children: suffix }),
+          /* @__PURE__ */ jsx40("span", { style: { flex: 1 } })
         ]
       }
     )
@@ -117425,14 +117642,14 @@ function NumberInputField({ label, value, onChange: onChange2, min, max, step, p
 }
 function SliderField({ label, value, onChange: onChange2, min, max, step, formatValue, accent, valueColor }) {
   const pctOfTrack = (value - min) / (max - min) * 100;
-  return /* @__PURE__ */ jsxs36("div", { children: [
-    /* @__PURE__ */ jsxs36("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }, children: [
-      /* @__PURE__ */ jsx39("span", { style: { fontSize: 12.5, fontWeight: 600, color: C.t2 }, children: label }),
-      /* @__PURE__ */ jsx39("span", { style: { fontSize: 16, fontWeight: 800, color: valueColor || accent || C.acd, fontVariantNumeric: "tabular-nums" }, children: formatValue(value) })
+  return /* @__PURE__ */ jsxs37("div", { children: [
+    /* @__PURE__ */ jsxs37("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }, children: [
+      /* @__PURE__ */ jsx40("span", { style: { fontSize: 12.5, fontWeight: 600, color: C.t2 }, children: label }),
+      /* @__PURE__ */ jsx40("span", { style: { fontSize: 16, fontWeight: 800, color: valueColor || accent || C.acd, fontVariantNumeric: "tabular-nums" }, children: formatValue(value) })
     ] }),
-    /* @__PURE__ */ jsxs36("div", { style: { position: "relative", height: 6, borderRadius: 4, background: C.border2 }, children: [
-      /* @__PURE__ */ jsx39("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${pctOfTrack}%`, borderRadius: 4, background: accent || C.acc, transition: "width 60ms linear" } }),
-      /* @__PURE__ */ jsx39(
+    /* @__PURE__ */ jsxs37("div", { style: { position: "relative", height: 6, borderRadius: 4, background: C.border2 }, children: [
+      /* @__PURE__ */ jsx40("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${pctOfTrack}%`, borderRadius: 4, background: accent || C.acc, transition: "width 60ms linear" } }),
+      /* @__PURE__ */ jsx40(
         "input",
         {
           type: "range",
@@ -117444,7 +117661,7 @@ function SliderField({ label, value, onChange: onChange2, min, max, step, format
           style: { position: "absolute", inset: 0, width: "100%", height: "100%", margin: 0, opacity: 0, cursor: "pointer" }
         }
       ),
-      /* @__PURE__ */ jsx39("div", { style: { position: "absolute", left: `calc(${pctOfTrack}% - 8px)`, top: -5, width: 16, height: 16, borderRadius: "50%", background: "#fff", border: `2.5px solid ${accent || C.acc}`, boxShadow: "0 1px 3px rgba(0,0,0,0.25)", pointerEvents: "none" } })
+      /* @__PURE__ */ jsx40("div", { style: { position: "absolute", left: `calc(${pctOfTrack}% - 8px)`, top: -5, width: 16, height: 16, borderRadius: "50%", background: "#fff", border: `2.5px solid ${accent || C.acc}`, boxShadow: "0 1px 3px rgba(0,0,0,0.25)", pointerEvents: "none" } })
     ] })
   ] });
 }
@@ -117470,50 +117687,50 @@ function WaterfallChart({ before, after, hideGross, phone = false }) {
   if (phone) {
     const M8 = C.m;
     const w = (v) => `${v !== 0 ? Math.max(2, barLen(v)) : 0}%`;
-    return /* @__PURE__ */ jsxs36("div", { children: [
-      minVal < 0 && /* @__PURE__ */ jsx39("div", { style: { fontSize: 12, fontWeight: 600, color: M8.down, marginBottom: 6 }, children: "Bars left of the line are a loss" }),
+    return /* @__PURE__ */ jsxs37("div", { children: [
+      minVal < 0 && /* @__PURE__ */ jsx40("div", { style: { fontSize: 12, fontWeight: 600, color: M8.down, marginBottom: 6 }, children: "Bars left of the line are a loss" }),
       stages.map((stage) => {
         const b = before[stage.key], a = after[stage.key];
-        return /* @__PURE__ */ jsxs36("div", { style: { padding: "6px 0" }, children: [
-          /* @__PURE__ */ jsxs36("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, fontSize: 13 }, children: [
-            /* @__PURE__ */ jsx39("b", { style: { color: M8.ink }, children: stage.label }),
-            /* @__PURE__ */ jsxs36("span", { style: { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }, children: [
-              /* @__PURE__ */ jsx39("b", { style: { color: a < 0 ? M8.down : M8.ink }, children: fmtSigned(a) }),
-              /* @__PURE__ */ jsxs36("span", { style: { fontSize: 12, color: M8.muted }, children: [
+        return /* @__PURE__ */ jsxs37("div", { style: { padding: "6px 0" }, children: [
+          /* @__PURE__ */ jsxs37("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, fontSize: 13 }, children: [
+            /* @__PURE__ */ jsx40("b", { style: { color: M8.ink }, children: stage.label }),
+            /* @__PURE__ */ jsxs37("span", { style: { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }, children: [
+              /* @__PURE__ */ jsx40("b", { style: { color: a < 0 ? M8.down : M8.ink }, children: fmtSigned(a) }),
+              /* @__PURE__ */ jsxs37("span", { style: { fontSize: 12, color: M8.muted }, children: [
                 " from ",
                 fmtSigned(b)
               ] })
             ] })
           ] }),
-          [[b, M8.g4 || C.border2], [a, a < 0 ? M8.down : M8.green]].map(([v, color], i) => /* @__PURE__ */ jsxs36("div", { style: { position: "relative", height: 8, marginTop: i ? 3 : 5 }, children: [
-            /* @__PURE__ */ jsx39("div", { style: { position: "absolute", left: `${zeroPct}%`, top: -2, bottom: -2, width: 1, background: C.border2 } }),
-            /* @__PURE__ */ jsx39("div", { style: { position: "absolute", left: `${barLeft(v)}%`, width: w(v), top: 0, bottom: 0, background: color, borderRadius: 4 } })
+          [[b, M8.g4 || C.border2], [a, a < 0 ? M8.down : M8.green]].map(([v, color], i) => /* @__PURE__ */ jsxs37("div", { style: { position: "relative", height: 8, marginTop: i ? 3 : 5 }, children: [
+            /* @__PURE__ */ jsx40("div", { style: { position: "absolute", left: `${zeroPct}%`, top: -2, bottom: -2, width: 1, background: C.border2 } }),
+            /* @__PURE__ */ jsx40("div", { style: { position: "absolute", left: `${barLeft(v)}%`, width: w(v), top: 0, bottom: 0, background: color, borderRadius: 4 } })
           ] }, i))
         ] }, stage.key);
       }),
-      /* @__PURE__ */ jsxs36("div", { style: { display: "flex", gap: 14, justifyContent: "center", marginTop: 10, fontSize: 12, color: M8.muted }, children: [
-        /* @__PURE__ */ jsxs36("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
-          /* @__PURE__ */ jsx39("i", { style: { width: 10, height: 10, borderRadius: 3, background: M8.g4 || C.border2, display: "inline-block" } }),
+      /* @__PURE__ */ jsxs37("div", { style: { display: "flex", gap: 14, justifyContent: "center", marginTop: 10, fontSize: 12, color: M8.muted }, children: [
+        /* @__PURE__ */ jsxs37("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
+          /* @__PURE__ */ jsx40("i", { style: { width: 10, height: 10, borderRadius: 3, background: M8.g4 || C.border2, display: "inline-block" } }),
           "Current (mature-normalised)"
         ] }),
-        /* @__PURE__ */ jsxs36("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
-          /* @__PURE__ */ jsx39("i", { style: { width: 10, height: 10, borderRadius: 3, background: M8.green, display: "inline-block" } }),
+        /* @__PURE__ */ jsxs37("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
+          /* @__PURE__ */ jsx40("i", { style: { width: 10, height: 10, borderRadius: 3, background: M8.green, display: "inline-block" } }),
           "Planned"
         ] })
       ] })
     ] });
   }
-  return /* @__PURE__ */ jsxs36("div", { children: [
-    minVal < 0 && /* @__PURE__ */ jsx39("div", { style: { fontSize: 10.5, fontWeight: 700, color: C.red.tx, marginBottom: 8, textAlign: "right" }, children: "\u25C0 loss zone left of the line" }),
-    /* @__PURE__ */ jsx39("div", { style: { display: "flex", flexDirection: "column", gap: ROW_GAP }, children: stages.map((stage) => {
+  return /* @__PURE__ */ jsxs37("div", { children: [
+    minVal < 0 && /* @__PURE__ */ jsx40("div", { style: { fontSize: 10.5, fontWeight: 700, color: C.red.tx, marginBottom: 8, textAlign: "right" }, children: "\u25C0 loss zone left of the line" }),
+    /* @__PURE__ */ jsx40("div", { style: { display: "flex", flexDirection: "column", gap: ROW_GAP }, children: stages.map((stage) => {
       const b = before[stage.key], a = after[stage.key];
       const aNegative = a < 0;
-      return /* @__PURE__ */ jsxs36("div", { style: { display: "flex", alignItems: "center", gap: 14 }, children: [
-        /* @__PURE__ */ jsx39("div", { style: { flex: "0 0 100px", fontSize: 11.5, fontWeight: 700, color: C.t2 }, children: stage.label }),
-        /* @__PURE__ */ jsxs36("div", { style: { flex: 1, position: "relative" }, children: [
-          /* @__PURE__ */ jsx39("div", { style: { position: "absolute", left: `${zeroPct}%`, top: 0, bottom: 0, width: 1, background: C.border2, zIndex: 0 } }),
-          /* @__PURE__ */ jsxs36("div", { style: { display: "flex", flexDirection: "column", gap: BAR_GAP }, children: [
-            /* @__PURE__ */ jsx39("div", { style: { position: "relative", height: BAR_H }, title: `Current ${stage.label}: ${fmtSigned(b)}`, children: /* @__PURE__ */ jsx39("div", { style: {
+      return /* @__PURE__ */ jsxs37("div", { style: { display: "flex", alignItems: "center", gap: 14 }, children: [
+        /* @__PURE__ */ jsx40("div", { style: { flex: "0 0 100px", fontSize: 11.5, fontWeight: 700, color: C.t2 }, children: stage.label }),
+        /* @__PURE__ */ jsxs37("div", { style: { flex: 1, position: "relative" }, children: [
+          /* @__PURE__ */ jsx40("div", { style: { position: "absolute", left: `${zeroPct}%`, top: 0, bottom: 0, width: 1, background: C.border2, zIndex: 0 } }),
+          /* @__PURE__ */ jsxs37("div", { style: { display: "flex", flexDirection: "column", gap: BAR_GAP }, children: [
+            /* @__PURE__ */ jsx40("div", { style: { position: "relative", height: BAR_H }, title: `Current ${stage.label}: ${fmtSigned(b)}`, children: /* @__PURE__ */ jsx40("div", { style: {
               position: "absolute",
               left: `${barLeft(b)}%`,
               width: `${Math.max(barLen(b), b !== 0 ? 0.6 : 0)}%`,
@@ -117522,7 +117739,7 @@ function WaterfallChart({ before, after, hideGross, phone = false }) {
               background: C.border2,
               borderRadius: 4
             } }) }),
-            /* @__PURE__ */ jsx39("div", { style: { position: "relative", height: BAR_H }, title: `Planned ${stage.label}: ${fmtSigned(a)}`, children: /* @__PURE__ */ jsx39("div", { style: {
+            /* @__PURE__ */ jsx40("div", { style: { position: "relative", height: BAR_H }, title: `Planned ${stage.label}: ${fmtSigned(a)}`, children: /* @__PURE__ */ jsx40("div", { style: {
               position: "absolute",
               left: `${barLeft(a)}%`,
               width: `${Math.max(barLen(a), a !== 0 ? 0.6 : 0)}%`,
@@ -117535,22 +117752,22 @@ function WaterfallChart({ before, after, hideGross, phone = false }) {
             } }) })
           ] })
         ] }),
-        /* @__PURE__ */ jsxs36("div", { style: { flex: "0 0 128px", textAlign: "right" }, children: [
-          /* @__PURE__ */ jsx39("div", { style: { fontSize: 13.5, fontWeight: 800, color: aNegative ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums" }, children: fmtSigned(a) }),
-          /* @__PURE__ */ jsxs36("div", { style: { fontSize: 10.5, color: C.t3, marginTop: 1 }, children: [
+        /* @__PURE__ */ jsxs37("div", { style: { flex: "0 0 128px", textAlign: "right" }, children: [
+          /* @__PURE__ */ jsx40("div", { style: { fontSize: 13.5, fontWeight: 800, color: aNegative ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums" }, children: fmtSigned(a) }),
+          /* @__PURE__ */ jsxs37("div", { style: { fontSize: 10.5, color: C.t3, marginTop: 1 }, children: [
             "from ",
             fmtSigned(b)
           ] })
         ] })
       ] }, stage.key);
     }) }),
-    /* @__PURE__ */ jsxs36("div", { style: { display: "flex", gap: 16, justifyContent: "center", marginTop: 16, fontSize: 11, color: C.t3 }, children: [
-      /* @__PURE__ */ jsxs36("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
-        /* @__PURE__ */ jsx39("span", { style: { width: 10, height: 10, borderRadius: 3, background: C.border2, display: "inline-block" } }),
+    /* @__PURE__ */ jsxs37("div", { style: { display: "flex", gap: 16, justifyContent: "center", marginTop: 16, fontSize: 11, color: C.t3 }, children: [
+      /* @__PURE__ */ jsxs37("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
+        /* @__PURE__ */ jsx40("span", { style: { width: 10, height: 10, borderRadius: 3, background: C.border2, display: "inline-block" } }),
         "Current (mature-normalised)"
       ] }),
-      /* @__PURE__ */ jsxs36("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
-        /* @__PURE__ */ jsx39("span", { style: { width: 10, height: 10, borderRadius: 3, background: C.acc, display: "inline-block" } }),
+      /* @__PURE__ */ jsxs37("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
+        /* @__PURE__ */ jsx40("span", { style: { width: 10, height: 10, borderRadius: 3, background: C.acc, display: "inline-block" } }),
         "Planned"
       ] })
     ] })
@@ -117561,12 +117778,12 @@ function MiniStatCard({ label, from, to, format, higherIsBetter }) {
   const delta = from != null && to != null ? to - from : null;
   const improved = higherIsBetter == null || delta == null || Math.abs(delta) < 1e-9 ? null : higherIsBetter ? delta > 0 : delta < 0;
   const tone = improved == null ? C.t1 : improved ? C.green.tx : C.red.tx;
-  return /* @__PURE__ */ jsxs36("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }, children: [
-    /* @__PURE__ */ jsx39("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
-    /* @__PURE__ */ jsxs36("div", { style: { display: "flex", gap: 6, alignItems: "baseline", marginTop: 4, flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsx39("span", { style: { fontSize: 12, color: C.t3 }, children: format(from) }),
-      /* @__PURE__ */ jsx39("span", { style: { fontSize: 12, color: improved == null ? C.t3 : tone }, children: "\u2192" }),
-      /* @__PURE__ */ jsx39("span", { style: { fontSize: 16, fontWeight: 800, color: tone }, children: format(to) })
+  return /* @__PURE__ */ jsxs37("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }, children: [
+    /* @__PURE__ */ jsx40("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
+    /* @__PURE__ */ jsxs37("div", { style: { display: "flex", gap: 6, alignItems: "baseline", marginTop: 4, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx40("span", { style: { fontSize: 12, color: C.t3 }, children: format(from) }),
+      /* @__PURE__ */ jsx40("span", { style: { fontSize: 12, color: improved == null ? C.t3 : tone }, children: "\u2192" }),
+      /* @__PURE__ */ jsx40("span", { style: { fontSize: 16, fontWeight: 800, color: tone }, children: format(to) })
     ] })
   ] });
 }
@@ -117577,7 +117794,7 @@ function Cm2HeroCard({ before, after, beforePct, afterPct }) {
   const improved = delta > 0.5;
   const declined = delta < -0.5;
   const trendPalette = declined ? C.red : improved ? C.green : null;
-  return /* @__PURE__ */ jsxs36("div", { style: {
+  return /* @__PURE__ */ jsxs37("div", { style: {
     background: negative ? "linear-gradient(135deg, #fff 55%, #fef2f2 100%)" : "linear-gradient(135deg, #fff 55%, #f0fdf4 100%)",
     border: `1px solid ${C.border}`,
     borderRadius: 14,
@@ -117588,34 +117805,34 @@ function Cm2HeroCard({ before, after, beforePct, afterPct }) {
     flexWrap: "wrap",
     gap: 16
   }, children: [
-    /* @__PURE__ */ jsxs36("div", { children: [
-      /* @__PURE__ */ jsxs36("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: [
+    /* @__PURE__ */ jsxs37("div", { children: [
+      /* @__PURE__ */ jsxs37("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: [
         "Planned Contribution Margin 2 (CM2) ",
-        negative && /* @__PURE__ */ jsx39("span", { style: { color: statePalette.tx }, children: "\u2014 LOSS" })
+        negative && /* @__PURE__ */ jsx40("span", { style: { color: statePalette.tx }, children: "\u2014 LOSS" })
       ] }),
-      /* @__PURE__ */ jsxs36("div", { style: { display: "flex", alignItems: "baseline", gap: 12, marginTop: 4 }, children: [
-        /* @__PURE__ */ jsx39("span", { style: { fontSize: 28, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: C.t1 }, children: fmtSigned(after) }),
-        /* @__PURE__ */ jsx39("span", { style: { fontSize: 14, fontWeight: 600, color: statePalette.tx }, children: afterPct != null ? `${afterPct.toFixed(1)}%` : "\u2014" })
+      /* @__PURE__ */ jsxs37("div", { style: { display: "flex", alignItems: "baseline", gap: 12, marginTop: 4 }, children: [
+        /* @__PURE__ */ jsx40("span", { style: { fontSize: 28, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: C.t1 }, children: fmtSigned(after) }),
+        /* @__PURE__ */ jsx40("span", { style: { fontSize: 14, fontWeight: 600, color: statePalette.tx }, children: afterPct != null ? `${afterPct.toFixed(1)}%` : "\u2014" })
       ] })
     ] }),
-    /* @__PURE__ */ jsxs36("div", { style: { textAlign: "right" }, children: [
-      /* @__PURE__ */ jsxs36("div", { style: { fontSize: 11, color: C.t3 }, title: "Current is rebuilt on the product's mature (settled) return rates, so it can differ slightly from the Financial View for a recent range", children: [
+    /* @__PURE__ */ jsxs37("div", { style: { textAlign: "right" }, children: [
+      /* @__PURE__ */ jsxs37("div", { style: { fontSize: 11, color: C.t3 }, title: "Current is rebuilt on the product's mature (settled) return rates, so it can differ slightly from the Financial View for a recent range", children: [
         "Current CM2 (mature-normalised): ",
         fmtSigned(before),
         " (",
         beforePct != null ? `${beforePct.toFixed(1)}%` : "\u2014",
         ")"
       ] }),
-      /* @__PURE__ */ jsxs36("div", { style: { fontSize: 14, fontWeight: 700, color: trendPalette ? trendPalette.tx : C.t2, marginTop: 2 }, children: [
+      /* @__PURE__ */ jsxs37("div", { style: { fontSize: 14, fontWeight: 700, color: trendPalette ? trendPalette.tx : C.t2, marginTop: 2 }, children: [
         trendPalette ? `${improved ? "\u25B2" : "\u25BC"} ${fmtSigned(Math.abs(delta))}` : `${delta >= 0 ? "+" : ""}${fmtSigned(delta)}`,
         " ",
-        trendPalette && /* @__PURE__ */ jsx39("span", { style: { fontWeight: 500 }, children: improved ? "improvement" : "decline" })
+        trendPalette && /* @__PURE__ */ jsx40("span", { style: { fontWeight: 500 }, children: improved ? "improvement" : "decline" })
       ] })
     ] })
   ] });
 }
 function BaselineStat({ label, value, sub, accent, divider = true }) {
-  return /* @__PURE__ */ jsxs36("div", { style: {
+  return /* @__PURE__ */ jsxs37("div", { style: {
     minWidth: 0,
     whiteSpace: "nowrap",
     overflow: "hidden",
@@ -117623,26 +117840,26 @@ function BaselineStat({ label, value, sub, accent, divider = true }) {
     paddingRight: divider ? 14 : 0,
     borderRight: divider ? `1px solid ${C.border}` : "none"
   }, children: [
-    /* @__PURE__ */ jsx39("div", { style: { fontSize: 10, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.3 }, children: label }),
-    /* @__PURE__ */ jsx39("div", { style: { fontSize: 15, fontWeight: 800, color: accent || C.t1, marginTop: 2, fontVariantNumeric: "tabular-nums" }, children: value }),
-    sub && /* @__PURE__ */ jsx39("div", { style: { fontSize: 10, color: C.t3, marginTop: 1 }, children: sub })
+    /* @__PURE__ */ jsx40("div", { style: { fontSize: 10, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.3 }, children: label }),
+    /* @__PURE__ */ jsx40("div", { style: { fontSize: 15, fontWeight: 800, color: accent || C.t1, marginTop: 2, fontVariantNumeric: "tabular-nums" }, children: value }),
+    sub && /* @__PURE__ */ jsx40("div", { style: { fontSize: 10, color: C.t3, marginTop: 1 }, children: sub })
   ] });
 }
 function PriceSimulator({ variantProducts = [], productGroups = [], initialProductKey = null, phone = false }) {
-  const [pickMode, setPickMode] = useState24("product");
-  const [selectedSku, setSelectedSku] = useState24(() => initialProductKey && productGroups.some((p) => p.sku === initialProductKey) ? initialProductKey : null);
-  const [search, setSearch] = useState24(() => productGroups.find((p) => p.sku === initialProductKey)?.name || "");
-  const [suggestOpen, setSuggestOpen] = useState24(false);
-  const [highlightIdx, setHighlightIdx] = useState24(0);
-  const [listingPriceOverride, setListingPriceOverride] = useState24(null);
-  const [discountPct, setDiscountPct] = useState24(10);
-  const [discountPctIsDefault, setDiscountPctIsDefault] = useState24(true);
-  const [volumeDeltaPct, setVolumeDeltaPct] = useState24(0);
-  const [targetRoas, setTargetRoas] = useState24(4);
-  const [targetRoasIsDefault, setTargetRoasIsDefault] = useState24(true);
-  const [returnRatePct, setReturnRatePct] = useState24(0);
-  const [returnRatePctIsDefault, setReturnRatePctIsDefault] = useState24(true);
-  const [sndRateSlabs, setSndRateSlabs] = useState24(null);
+  const [pickMode, setPickMode] = useState25("product");
+  const [selectedSku, setSelectedSku] = useState25(() => initialProductKey && productGroups.some((p) => p.sku === initialProductKey) ? initialProductKey : null);
+  const [search, setSearch] = useState25(() => productGroups.find((p) => p.sku === initialProductKey)?.name || "");
+  const [suggestOpen, setSuggestOpen] = useState25(false);
+  const [highlightIdx, setHighlightIdx] = useState25(0);
+  const [listingPriceOverride, setListingPriceOverride] = useState25(null);
+  const [discountPct, setDiscountPct] = useState25(10);
+  const [discountPctIsDefault, setDiscountPctIsDefault] = useState25(true);
+  const [volumeDeltaPct, setVolumeDeltaPct] = useState25(0);
+  const [targetRoas, setTargetRoas] = useState25(4);
+  const [targetRoasIsDefault, setTargetRoasIsDefault] = useState25(true);
+  const [returnRatePct, setReturnRatePct] = useState25(0);
+  const [returnRatePctIsDefault, setReturnRatePctIsDefault] = useState25(true);
+  const [sndRateSlabs, setSndRateSlabs] = useState25(null);
   useEffect19(() => {
     loadSndRates().then(setSndRateSlabs);
   }, []);
@@ -117823,28 +118040,28 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
   const cm1PctAfter = simulated && simulated.net > 0 ? simulated.cm1 / simulated.net * 100 : null;
   const cm2PctBefore = hasBaseline && baseline.net > 0 ? baseline.cm2 / baseline.net * 100 : null;
   const cm2PctAfter = simulated && simulated.net > 0 ? simulated.cm2 / simulated.net * 100 : null;
-  return /* @__PURE__ */ jsxs36("div", { style: { display: "flex", flexDirection: "column", gap: 12, maxWidth: 1220 }, children: [
-    /* @__PURE__ */ jsx39("style", { children: `
+  return /* @__PURE__ */ jsxs37("div", { style: { display: "flex", flexDirection: "column", gap: 12, maxWidth: 1220 }, children: [
+    /* @__PURE__ */ jsx40("style", { children: `
         input.pnl-no-spinner::-webkit-outer-spin-button,
         input.pnl-no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         input.pnl-no-spinner { -moz-appearance: textfield; }
       ` }),
-    phone ? /* @__PURE__ */ jsx39(
+    phone ? /* @__PURE__ */ jsx40(
       ToolIntro,
       {
         title: "Price Simulator",
         short: "Change price, discount, volume or ROAS and see CM1 / CM2 update.",
         long: "Pick a product and adjust its price, discount, volume, and ROAS to see CM1 and CM2 update instantly, all against its real listing price and cost data. Current is rebuilt on the product's mature (settled) return rates."
       }
-    ) : /* @__PURE__ */ jsxs36("div", { children: [
-      /* @__PURE__ */ jsx39("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "Price Simulator" }),
-      /* @__PURE__ */ jsx39("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: "Pick a product and adjust its price, discount, volume, and ROAS to see CM1 and CM2 update instantly \u2014 all against its real listing price and cost data." })
+    ) : /* @__PURE__ */ jsxs37("div", { children: [
+      /* @__PURE__ */ jsx40("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "Price Simulator" }),
+      /* @__PURE__ */ jsx40("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: "Pick a product and adjust its price, discount, volume, and ROAS to see CM1 and CM2 update instantly \u2014 all against its real listing price and cost data." })
     ] }),
-    /* @__PURE__ */ jsxs36(Card3, { style: { padding: "16px 22px", gap: 10 }, children: [
-      /* @__PURE__ */ jsxs36("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }, children: [
-        phone ? /* @__PURE__ */ jsx39(SegmentToggle, { options: PICK_MODES, value: pickMode, onChange: handlePickModeChange, label: "Pick by", full: true, style: { width: "100%" } }) : /* @__PURE__ */ jsx39("div", { style: { display: "flex", gap: 4 }, children: PICK_MODES.map((m, i) => /* @__PURE__ */ jsxs36("div", { style: { display: "flex", alignItems: "center" }, children: [
-          i > 0 && /* @__PURE__ */ jsx39("div", { style: { width: 1, height: 14, background: C.border2, margin: "0 4px" } }),
-          /* @__PURE__ */ jsx39(
+    /* @__PURE__ */ jsxs37(Card3, { style: { padding: "16px 22px", gap: 10 }, children: [
+      /* @__PURE__ */ jsxs37("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }, children: [
+        phone ? /* @__PURE__ */ jsx40(SegmentToggle, { options: PICK_MODES, value: pickMode, onChange: handlePickModeChange, label: "Pick by", full: true, style: { width: "100%" } }) : /* @__PURE__ */ jsx40("div", { style: { display: "flex", gap: 4 }, children: PICK_MODES.map((m, i) => /* @__PURE__ */ jsxs37("div", { style: { display: "flex", alignItems: "center" }, children: [
+          i > 0 && /* @__PURE__ */ jsx40("div", { style: { width: 1, height: 14, background: C.border2, margin: "0 4px" } }),
+          /* @__PURE__ */ jsx40(
             "button",
             {
               onClick: () => handlePickModeChange(m.id),
@@ -117863,12 +118080,12 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
             }
           )
         ] }, m.id)) }),
-        /* @__PURE__ */ jsx39("div", { style: { fontSize: 11.5, color: C.t3 }, children: pickMode === "product" ? "A Product blends all its color/size variants, weighted by units sold." : "A Variant is one exact SKU / product-id from the item master." })
+        /* @__PURE__ */ jsx40("div", { style: { fontSize: 11.5, color: C.t3 }, children: pickMode === "product" ? "A Product blends all its color/size variants, weighted by units sold." : "A Variant is one exact SKU / product-id from the item master." })
       ] }),
-      /* @__PURE__ */ jsx39("div", { style: { display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-end" }, children: /* @__PURE__ */ jsxs36("div", { style: { position: "relative", flex: "1 1 340px" }, children: [
-        /* @__PURE__ */ jsxs36("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-          /* @__PURE__ */ jsx39("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: pickMode === "product" ? "Product" : "Product Variant (SKU)" }),
-          /* @__PURE__ */ jsx39(
+      /* @__PURE__ */ jsx40("div", { style: { display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-end" }, children: /* @__PURE__ */ jsxs37("div", { style: { position: "relative", flex: "1 1 340px" }, children: [
+        /* @__PURE__ */ jsxs37("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+          /* @__PURE__ */ jsx40("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: pickMode === "product" ? "Product" : "Product Variant (SKU)" }),
+          /* @__PURE__ */ jsx40(
             "input",
             {
               value: search,
@@ -117889,10 +118106,10 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
                   setHighlightIdx((i) => Math.max(i - 1, 0));
                 } else if (e.key === "Enter") {
                   e.preventDefault();
-                  const pick2 = suggestions[highlightIdx];
-                  if (pick2) {
-                    setSelectedSku(pick2.sku);
-                    setSearch(labelFor(pick2));
+                  const pick3 = suggestions[highlightIdx];
+                  if (pick3) {
+                    setSelectedSku(pick3.sku);
+                    setSearch(labelFor(pick3));
                     setSuggestOpen(false);
                   }
                 } else if (e.key === "Escape") {
@@ -117904,7 +118121,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
             }
           )
         ] }),
-        suggestOpen && suggestions.length > 0 && /* @__PURE__ */ jsx39("div", { style: {
+        suggestOpen && suggestions.length > 0 && /* @__PURE__ */ jsx40("div", { style: {
           position: "absolute",
           top: "100%",
           left: 0,
@@ -117917,7 +118134,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
           boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
           maxHeight: 260,
           overflowY: "auto"
-        }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs36(
+        }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs37(
           "div",
           {
             onMouseDown: () => {
@@ -117934,8 +118151,8 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
               borderBottom: i < suggestions.length - 1 ? `1px solid ${C.border}` : "none"
             },
             children: [
-              /* @__PURE__ */ jsx39("div", { style: { fontWeight: 700, color: C.t1 }, children: pickMode === "product" ? p.name : p.sku }),
-              /* @__PURE__ */ jsxs36("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 1 }, children: [
+              /* @__PURE__ */ jsx40("div", { style: { fontWeight: 700, color: C.t1 }, children: pickMode === "product" ? p.name : p.sku }),
+              /* @__PURE__ */ jsxs37("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 1 }, children: [
                 pickMode === "product" ? `${p.variantCount} variant${p.variantCount === 1 ? "" : "s"}` : p.name,
                 " \xB7 ",
                 fmtN(p.units),
@@ -117948,7 +118165,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
         )) })
       ] }) }),
       hasBaseline && phone && // Phone (PNL_REVIEW_FIXES.md §3): 3 × 3 in P&L order, full values, nothing cut
-      /* @__PURE__ */ jsx39("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: "10px 8px", paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
+      /* @__PURE__ */ jsx40("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: "10px 8px", paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
         ["Gross", fmtSigned(baseline.gross)],
         ["Units", fmtN(baseline.units)],
         ["ASP", fmtPrice(baseline.prepaidAsp ?? baseline.asp)],
@@ -117958,27 +118175,27 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
         ["CM1 %", pct(baseline.cm1, baseline.net)],
         ["CM2 %", pct(baseline.cm2, baseline.net)],
         ["DRR", `${fmtN(Math.round(baseline.drr))}/day`]
-      ].map(([label, value]) => /* @__PURE__ */ jsxs36("div", { style: { minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx39("div", { style: { fontSize: 12, fontWeight: 600, color: C.m.muted }, children: label }),
-        /* @__PURE__ */ jsx39("div", { style: { fontSize: 15, fontWeight: 700, color: C.m.ink, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }, children: value })
+      ].map(([label, value]) => /* @__PURE__ */ jsxs37("div", { style: { minWidth: 0 }, children: [
+        /* @__PURE__ */ jsx40("div", { style: { fontSize: 12, fontWeight: 600, color: C.m.muted }, children: label }),
+        /* @__PURE__ */ jsx40("div", { style: { fontSize: 15, fontWeight: 700, color: C.m.ink, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }, children: value })
       ] }, label)) }),
-      hasBaseline && !phone && /* @__PURE__ */ jsxs36("div", { style: { display: "grid", gridTemplateColumns: `repeat(${baseline.gross != null ? 9 : 8}, 1fr)`, gap: 10, overflowX: "auto", paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-        baseline.gross != null && /* @__PURE__ */ jsx39(BaselineStat, { label: "Gross Revenue", value: fmtSigned(baseline.gross) }),
-        /* @__PURE__ */ jsx39(BaselineStat, { label: "Units Sold", value: fmtN(baseline.units) }),
-        /* @__PURE__ */ jsx39(BaselineStat, { label: "DRR (Units/Day)", value: fmtN(Math.round(baseline.drr)) }),
-        /* @__PURE__ */ jsx39(BaselineStat, { label: "ASP", value: fmtPrice(baseline.prepaidAsp ?? baseline.asp) }),
-        /* @__PURE__ */ jsx39(BaselineStat, { label: "Net Revenue", value: fmtSigned(baseline.net) }),
-        /* @__PURE__ */ jsx39(BaselineStat, { label: "COGS / Unit", value: fmtPrice(selectedProduct.cogsPerUnit) }),
-        /* @__PURE__ */ jsx39(BaselineStat, { label: "GM %", value: pct(baseline.gm, baseline.net) }),
-        /* @__PURE__ */ jsx39(BaselineStat, { label: "CM1 %", value: pct(baseline.cm1, baseline.net) }),
-        /* @__PURE__ */ jsx39(BaselineStat, { label: "CM2 %", value: pct(baseline.cm2, baseline.net), divider: false })
+      hasBaseline && !phone && /* @__PURE__ */ jsxs37("div", { style: { display: "grid", gridTemplateColumns: `repeat(${baseline.gross != null ? 9 : 8}, 1fr)`, gap: 10, overflowX: "auto", paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
+        baseline.gross != null && /* @__PURE__ */ jsx40(BaselineStat, { label: "Gross Revenue", value: fmtSigned(baseline.gross) }),
+        /* @__PURE__ */ jsx40(BaselineStat, { label: "Units Sold", value: fmtN(baseline.units) }),
+        /* @__PURE__ */ jsx40(BaselineStat, { label: "DRR (Units/Day)", value: fmtN(Math.round(baseline.drr)) }),
+        /* @__PURE__ */ jsx40(BaselineStat, { label: "ASP", value: fmtPrice(baseline.prepaidAsp ?? baseline.asp) }),
+        /* @__PURE__ */ jsx40(BaselineStat, { label: "Net Revenue", value: fmtSigned(baseline.net) }),
+        /* @__PURE__ */ jsx40(BaselineStat, { label: "COGS / Unit", value: fmtPrice(selectedProduct.cogsPerUnit) }),
+        /* @__PURE__ */ jsx40(BaselineStat, { label: "GM %", value: pct(baseline.gm, baseline.net) }),
+        /* @__PURE__ */ jsx40(BaselineStat, { label: "CM1 %", value: pct(baseline.cm1, baseline.net) }),
+        /* @__PURE__ */ jsx40(BaselineStat, { label: "CM2 %", value: pct(baseline.cm2, baseline.net), divider: false })
       ] })
     ] }),
-    !selectedProduct ? /* @__PURE__ */ jsx39("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Search for a product or variant above to start simulating a discount, volume, and ROAS scenario against its real numbers." }) : !hasBaseline ? /* @__PURE__ */ jsx39("div", { style: { background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 12, padding: "16px 18px", fontSize: 13, fontWeight: 600, color: C.amber.tx }, children: "This product has no S&D coverage for the selected date range, so it can't be simulated yet \u2014 try a different product or widen the date range." }) : /* @__PURE__ */ jsxs36("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
-      /* @__PURE__ */ jsx39("div", { style: { flex: "1 1 340px", display: "flex" }, children: /* @__PURE__ */ jsxs36(Card3, { style: { flex: 1, gap: 12, padding: 16 }, children: [
-        /* @__PURE__ */ jsxs36("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-          /* @__PURE__ */ jsx39(SectionLabel, { children: "Promo Levers" }),
-          !phone && /* @__PURE__ */ jsx39(
+    !selectedProduct ? /* @__PURE__ */ jsx40("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Search for a product or variant above to start simulating a discount, volume, and ROAS scenario against its real numbers." }) : !hasBaseline ? /* @__PURE__ */ jsx40("div", { style: { background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 12, padding: "16px 18px", fontSize: 13, fontWeight: 600, color: C.amber.tx }, children: "This product has no S&D coverage for the selected date range, so it can't be simulated yet \u2014 try a different product or widen the date range." }) : /* @__PURE__ */ jsxs37("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
+      /* @__PURE__ */ jsx40("div", { style: { flex: "1 1 340px", display: "flex" }, children: /* @__PURE__ */ jsxs37(Card3, { style: { flex: 1, gap: 12, padding: 16 }, children: [
+        /* @__PURE__ */ jsxs37("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+          /* @__PURE__ */ jsx40(SectionLabel, { children: "Promo Levers" }),
+          !phone && /* @__PURE__ */ jsx40(
             "button",
             {
               onClick: () => resetLevers(selectedProduct),
@@ -118011,15 +118228,15 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
               onMouseUp: (e) => {
                 e.currentTarget.style.transform = "rotate(0deg)";
               },
-              children: /* @__PURE__ */ jsxs36("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
-                /* @__PURE__ */ jsx39("path", { d: "M3 12a9 9 0 1 1 2.64 6.36" }),
-                /* @__PURE__ */ jsx39("path", { d: "M3 21v-6h6" })
+              children: /* @__PURE__ */ jsxs37("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
+                /* @__PURE__ */ jsx40("path", { d: "M3 12a9 9 0 1 1 2.64 6.36" }),
+                /* @__PURE__ */ jsx40("path", { d: "M3 21v-6h6" })
               ] })
             }
           )
         ] }),
-        /* @__PURE__ */ jsxs36("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
-          /* @__PURE__ */ jsx39(
+        /* @__PURE__ */ jsxs37("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
+          /* @__PURE__ */ jsx40(
             NumberInputField,
             {
               label: "Listing Price",
@@ -118031,46 +118248,46 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
               prefix: "\u20B9"
             }
           ),
-          /* @__PURE__ */ jsx39(NumberInputField, { label: "Discount", value: discountPct, onChange: (v) => {
+          /* @__PURE__ */ jsx40(NumberInputField, { label: "Discount", value: discountPct, onChange: (v) => {
             setDiscountPct(Math.round(v * 100) / 100);
             setDiscountPctIsDefault(false);
           }, min: 0, max: 70, step: 0.01, suffix: "%" })
         ] }),
-        referencePrice == null && /* @__PURE__ */ jsxs36("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 14px" }, children: [
+        referencePrice == null && /* @__PURE__ */ jsxs37("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 14px" }, children: [
           "No Listing Price on record for this ",
           pickMode === "product" ? "product" : "variant",
           " in the selected range \u2014 enter one above, or Discount% will apply directly to its current ASP (",
           fmtPrice(baseline?.asp || 0),
           ") instead."
         ] }),
-        currentDiscountPct != null && /* @__PURE__ */ jsxs36("div", { style: { display: "flex", gap: 18, fontSize: 12 }, children: [
-          /* @__PURE__ */ jsxs36("span", { style: { color: C.t3 }, children: [
+        currentDiscountPct != null && /* @__PURE__ */ jsxs37("div", { style: { display: "flex", gap: 18, fontSize: 12 }, children: [
+          /* @__PURE__ */ jsxs37("span", { style: { color: C.t3 }, children: [
             "Current discount ",
-            /* @__PURE__ */ jsxs36("b", { style: { color: C.t1 }, children: [
+            /* @__PURE__ */ jsxs37("b", { style: { color: C.t1 }, children: [
               currentDiscountPct.toFixed(2),
               "%"
             ] })
           ] }),
-          /* @__PURE__ */ jsxs36("span", { style: { color: C.t3 }, children: [
+          /* @__PURE__ */ jsxs37("span", { style: { color: C.t3 }, children: [
             "Planned discount ",
-            /* @__PURE__ */ jsxs36("b", { style: { color: C.acd }, children: [
+            /* @__PURE__ */ jsxs37("b", { style: { color: C.acd }, children: [
               discountPct.toFixed(2),
               "%"
             ] })
           ] })
         ] }),
-        /* @__PURE__ */ jsxs36("div", { style: { display: "flex", alignItems: "center", gap: 10, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 14px" }, children: [
-          /* @__PURE__ */ jsxs36("div", { style: { flex: 1 }, children: [
-            /* @__PURE__ */ jsx39("div", { style: { fontSize: 10, fontWeight: 700, color: C.t3, textTransform: "uppercase" }, children: "Current Selling Price" }),
-            /* @__PURE__ */ jsx39("div", { style: { fontSize: 15, fontWeight: 700, color: C.t3 }, children: fmtPrice(Math.min(baseline?.prepaidAsp ?? baseline?.asp ?? 0, referencePrice ?? Infinity)) })
+        /* @__PURE__ */ jsxs37("div", { style: { display: "flex", alignItems: "center", gap: 10, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 14px" }, children: [
+          /* @__PURE__ */ jsxs37("div", { style: { flex: 1 }, children: [
+            /* @__PURE__ */ jsx40("div", { style: { fontSize: 10, fontWeight: 700, color: C.t3, textTransform: "uppercase" }, children: "Current Selling Price" }),
+            /* @__PURE__ */ jsx40("div", { style: { fontSize: 15, fontWeight: 700, color: C.t3 }, children: fmtPrice(Math.min(baseline?.prepaidAsp ?? baseline?.asp ?? 0, referencePrice ?? Infinity)) })
           ] }),
-          /* @__PURE__ */ jsx39("div", { style: { fontSize: 16, color: C.t3 }, children: "\u2192" }),
-          /* @__PURE__ */ jsxs36("div", { style: { flex: 1, textAlign: "right" }, children: [
-            /* @__PURE__ */ jsx39("div", { style: { fontSize: 10, fontWeight: 700, color: C.acd, textTransform: "uppercase" }, children: "New Selling Price" }),
-            /* @__PURE__ */ jsx39("div", { style: { fontSize: 17, fontWeight: 800, color: C.acd }, children: fmtPrice(plannedSellingPrice ?? baseline?.prepaidAsp ?? baseline?.asp ?? 0) })
+          /* @__PURE__ */ jsx40("div", { style: { fontSize: 16, color: C.t3 }, children: "\u2192" }),
+          /* @__PURE__ */ jsxs37("div", { style: { flex: 1, textAlign: "right" }, children: [
+            /* @__PURE__ */ jsx40("div", { style: { fontSize: 10, fontWeight: 700, color: C.acd, textTransform: "uppercase" }, children: "New Selling Price" }),
+            /* @__PURE__ */ jsx40("div", { style: { fontSize: 17, fontWeight: 800, color: C.acd }, children: fmtPrice(plannedSellingPrice ?? baseline?.prepaidAsp ?? baseline?.asp ?? 0) })
           ] })
         ] }),
-        /* @__PURE__ */ jsx39(
+        /* @__PURE__ */ jsx40(
           SliderField,
           {
             label: "Volume Change",
@@ -118084,7 +118301,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
             valueColor: phone ? C.m.ink : void 0
           }
         ),
-        /* @__PURE__ */ jsx39(
+        /* @__PURE__ */ jsx40(
           SliderField,
           {
             label: "Target ROAS (Gross ex GST \xF7 spend)",
@@ -118101,8 +118318,8 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
             valueColor: phone ? C.m.ink : void 0
           }
         ),
-        selectedProduct && baseline?.returnRevRate != null && /* @__PURE__ */ jsxs36("div", { children: [
-          /* @__PURE__ */ jsx39(
+        selectedProduct && baseline?.returnRevRate != null && /* @__PURE__ */ jsxs37("div", { children: [
+          /* @__PURE__ */ jsx40(
             SliderField,
             {
               label: "Return Rate",
@@ -118119,9 +118336,9 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
               valueColor: phone ? C.m.ink : void 0
             }
           ),
-          /* @__PURE__ */ jsxs36("div", { style: { fontSize: 11, color: C.t3, marginTop: 6 }, children: [
+          /* @__PURE__ */ jsxs37("div", { style: { fontSize: 11, color: C.t3, marginTop: 6 }, children: [
             "Current (mature) Return% ",
-            /* @__PURE__ */ jsxs36("b", { style: { color: C.t1 }, children: [
+            /* @__PURE__ */ jsxs37("b", { style: { color: C.t1 }, children: [
               (baseline.returnRevRate * 100).toFixed(1),
               "%"
             ] }),
@@ -118131,20 +118348,20 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
             "\u2014 heavier discounts often pull in more low-intent, higher-return buyers."
           ] })
         ] }),
-        /* @__PURE__ */ jsxs36("div", { style: { background: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acl : C.red.bg, border: `1px solid ${breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.border2 : C.red.bd}`, borderRadius: 10, padding: "12px 14px" }, children: [
-          /* @__PURE__ */ jsx39("div", { style: { fontSize: 11.5, fontWeight: 700, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, textTransform: "uppercase", letterSpacing: 0.3 }, children: "Breakeven Discount" }),
-          /* @__PURE__ */ jsx39("div", { style: { fontSize: 24, fontWeight: 800, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, marginTop: 2 }, children: breakevenDiscountPct == null ? "\u2014" : `${breakevenDiscountPct.toFixed(1)}%` }),
-          /* @__PURE__ */ jsx39("div", { style: { fontSize: 11.5, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, opacity: 0.85, marginTop: 2 }, children: breakevenDiscountPct == null ? "CM2 cannot reach zero at this Volume Change / Target ROAS combination" : breakevenDiscountPct < 0 ? `Already unprofitable at 0% discount, ${volumeDeltaPct > 0 ? "+" : ""}${volumeDeltaPct}% volume and ${targetRoas.toFixed(1)}x ROAS \u2014 a ${Math.abs(breakevenDiscountPct).toFixed(1)}% price INCREASE would be needed just to break even` : `Max discount before CM2 turns negative, at ${volumeDeltaPct > 0 ? "+" : ""}${volumeDeltaPct}% volume and ${targetRoas.toFixed(1)}x ROAS` })
+        /* @__PURE__ */ jsxs37("div", { style: { background: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acl : C.red.bg, border: `1px solid ${breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.border2 : C.red.bd}`, borderRadius: 10, padding: "12px 14px" }, children: [
+          /* @__PURE__ */ jsx40("div", { style: { fontSize: 11.5, fontWeight: 700, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, textTransform: "uppercase", letterSpacing: 0.3 }, children: "Breakeven Discount" }),
+          /* @__PURE__ */ jsx40("div", { style: { fontSize: 24, fontWeight: 800, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, marginTop: 2 }, children: breakevenDiscountPct == null ? "\u2014" : `${breakevenDiscountPct.toFixed(1)}%` }),
+          /* @__PURE__ */ jsx40("div", { style: { fontSize: 11.5, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, opacity: 0.85, marginTop: 2 }, children: breakevenDiscountPct == null ? "CM2 cannot reach zero at this Volume Change / Target ROAS combination" : breakevenDiscountPct < 0 ? `Already unprofitable at 0% discount, ${volumeDeltaPct > 0 ? "+" : ""}${volumeDeltaPct}% volume and ${targetRoas.toFixed(1)}x ROAS \u2014 a ${Math.abs(breakevenDiscountPct).toFixed(1)}% price INCREASE would be needed just to break even` : `Max discount before CM2 turns negative, at ${volumeDeltaPct > 0 ? "+" : ""}${volumeDeltaPct}% volume and ${targetRoas.toFixed(1)}x ROAS` })
         ] })
       ] }) }),
-      /* @__PURE__ */ jsxs36("div", { style: { flex: "1 1 460px", display: "flex", flexDirection: "column", gap: 12 }, children: [
-        /* @__PURE__ */ jsx39(Cm2HeroCard, { before: baseline.cm2, after: simulated.cm2, beforePct: cm2PctBefore, afterPct: cm2PctAfter }),
-        /* @__PURE__ */ jsxs36(Card3, { style: { gap: 12, padding: 16 }, children: [
-          /* @__PURE__ */ jsxs36("div", { children: [
-            /* @__PURE__ */ jsx39(SectionLabel, { children: "Contribution Waterfall" }),
-            /* @__PURE__ */ jsx39("div", { style: { fontSize: 15, fontWeight: 700, color: C.t1, marginTop: 2 }, children: pickMode === "product" ? selectedProduct.name : selectedProduct.sku })
+      /* @__PURE__ */ jsxs37("div", { style: { flex: "1 1 460px", display: "flex", flexDirection: "column", gap: 12 }, children: [
+        /* @__PURE__ */ jsx40(Cm2HeroCard, { before: baseline.cm2, after: simulated.cm2, beforePct: cm2PctBefore, afterPct: cm2PctAfter }),
+        /* @__PURE__ */ jsxs37(Card3, { style: { gap: 12, padding: 16 }, children: [
+          /* @__PURE__ */ jsxs37("div", { children: [
+            /* @__PURE__ */ jsx40(SectionLabel, { children: "Contribution Waterfall" }),
+            /* @__PURE__ */ jsx40("div", { style: { fontSize: 15, fontWeight: 700, color: C.t1, marginTop: 2 }, children: pickMode === "product" ? selectedProduct.name : selectedProduct.sku })
           ] }),
-          /* @__PURE__ */ jsx39(
+          /* @__PURE__ */ jsx40(
             WaterfallChart,
             {
               before: { gross: baseline.gross || 0, net: baseline.net, gm: baseline.gm, cm1: baseline.cm1, cm2: baseline.cm2 },
@@ -118153,16 +118370,16 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
               phone
             }
           ),
-          /* @__PURE__ */ jsxs36("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx39(MiniStatCard, { label: "GM %", from: gmPctBefore, to: gmPctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true }),
-            /* @__PURE__ */ jsx39(MiniStatCard, { label: "S&D %", from: pctNum(baseline.snd, baseline.net), to: pctNum(simulated.snd, simulated.net), format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: false }),
-            /* @__PURE__ */ jsx39(MiniStatCard, { label: "CM1 %", from: cm1PctBefore, to: cm1PctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true }),
-            /* @__PURE__ */ jsx39(MiniStatCard, { label: "CM2 %", from: cm2PctBefore, to: cm2PctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true })
+          /* @__PURE__ */ jsxs37("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
+            /* @__PURE__ */ jsx40(MiniStatCard, { label: "GM %", from: gmPctBefore, to: gmPctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true }),
+            /* @__PURE__ */ jsx40(MiniStatCard, { label: "S&D %", from: pctNum(baseline.snd, baseline.net), to: pctNum(simulated.snd, simulated.net), format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: false }),
+            /* @__PURE__ */ jsx40(MiniStatCard, { label: "CM1 %", from: cm1PctBefore, to: cm1PctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true }),
+            /* @__PURE__ */ jsx40(MiniStatCard, { label: "CM2 %", from: cm2PctBefore, to: cm2PctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true })
           ] })
         ] })
       ] })
     ] }),
-    phone && hasBaseline && simulated && /* @__PURE__ */ jsxs36(ToolResultBar, { tone: simulated.cm2 < 0 ? "bad" : void 0, children: [
+    phone && hasBaseline && simulated && /* @__PURE__ */ jsxs37(ToolResultBar, { tone: simulated.cm2 < 0 ? "bad" : void 0, children: [
       "Planned CM2 ",
       fmtSigned(simulated.cm2),
       " (",
@@ -118173,11 +118390,11 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
   ] });
 }
 
-// .pnl-src/src/pnl/BreakevenRoasCalculator.jsx
+// frido-data-connector/.pnl-src/src/pnl/BreakevenRoasCalculator.jsx
 init_define_import_meta_env();
-import { useState as useState25, useMemo as useMemo11, useEffect as useEffect20, Fragment as Fragment18 } from "react";
+import { useState as useState26, useMemo as useMemo11, useEffect as useEffect20, Fragment as Fragment18 } from "react";
 init_authFetch();
-import { Fragment as Fragment19, jsx as jsx40, jsxs as jsxs37 } from "react/jsx-runtime";
+import { Fragment as Fragment19, jsx as jsx41, jsxs as jsxs38 } from "react/jsx-runtime";
 var sndRatesPromise2 = null;
 function loadSndRates2() {
   if (!sndRatesPromise2) sndRatesPromise2 = authFetch("/snd-rates.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : []).catch(() => []);
@@ -118186,25 +118403,25 @@ function loadSndRates2() {
 var GST_PRESETS = [0, 5, 18];
 var LAUNCH_DISCOUNT_DEFAULT = 7;
 function Card4({ children, style }) {
-  return /* @__PURE__ */ jsx40("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 18, ...style }, children });
+  return /* @__PURE__ */ jsx41("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 18, ...style }, children });
 }
 function SectionLabel2({ children }) {
-  return /* @__PURE__ */ jsx40("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
+  return /* @__PURE__ */ jsx41("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
 }
 function KpiTile2({ label, value, amount, negative }) {
-  return /* @__PURE__ */ jsxs37("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", minWidth: 0 }, children: [
-    /* @__PURE__ */ jsx40("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
-    /* @__PURE__ */ jsxs37("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 6, marginTop: 4 }, children: [
-      /* @__PURE__ */ jsx40("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1 }, children: value }),
-      amount != null && /* @__PURE__ */ jsx40("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: amount })
+  return /* @__PURE__ */ jsxs38("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", minWidth: 0 }, children: [
+    /* @__PURE__ */ jsx41("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
+    /* @__PURE__ */ jsxs38("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 6, marginTop: 4 }, children: [
+      /* @__PURE__ */ jsx41("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1 }, children: value }),
+      amount != null && /* @__PURE__ */ jsx41("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: amount })
     ] })
   ] });
 }
 function NumField({ label, value, onChange: onChange2, suffix, placeholder, min = 0, step = "any", width, onBlurResolve }) {
   const text = value === "" || value == null ? "" : String(value);
-  return /* @__PURE__ */ jsxs37("label", { style: { display: "flex", flexDirection: "column", gap: 4, width }, children: [
-    /* @__PURE__ */ jsx40("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
-    /* @__PURE__ */ jsxs37("div", { style: {
+  return /* @__PURE__ */ jsxs38("label", { style: { display: "flex", flexDirection: "column", gap: 4, width }, children: [
+    /* @__PURE__ */ jsx41("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
+    /* @__PURE__ */ jsxs38("div", { style: {
       display: "flex",
       alignItems: "center",
       gap: 4,
@@ -118215,7 +118432,7 @@ function NumField({ label, value, onChange: onChange2, suffix, placeholder, min 
       border: `1px solid ${C.border2}`,
       background: "#fff"
     }, children: [
-      /* @__PURE__ */ jsx40(
+      /* @__PURE__ */ jsx41(
         "input",
         {
           type: "number",
@@ -118245,16 +118462,16 @@ function NumField({ label, value, onChange: onChange2, suffix, placeholder, min 
           }
         }
       ),
-      suffix && /* @__PURE__ */ jsx40("span", { style: { fontSize: 12, fontWeight: 600, color: C.t3 }, children: suffix }),
-      /* @__PURE__ */ jsx40("span", { style: { flex: 1 } })
+      suffix && /* @__PURE__ */ jsx41("span", { style: { fontSize: 12, fontWeight: 600, color: C.t3 }, children: suffix }),
+      /* @__PURE__ */ jsx41("span", { style: { flex: 1 } })
     ] })
   ] });
 }
 function PctField({ label, value, onChange: onChange2, accent }) {
   const text = value === "" || value == null ? "" : String(value);
-  return /* @__PURE__ */ jsxs37("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-    /* @__PURE__ */ jsx40("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
-    /* @__PURE__ */ jsxs37("div", { style: {
+  return /* @__PURE__ */ jsxs38("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+    /* @__PURE__ */ jsx41("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
+    /* @__PURE__ */ jsxs38("div", { style: {
       display: "flex",
       alignItems: "center",
       gap: 4,
@@ -118265,7 +118482,7 @@ function PctField({ label, value, onChange: onChange2, accent }) {
       border: `1px solid ${C.border2}`,
       background: "#fff"
     }, children: [
-      /* @__PURE__ */ jsx40(
+      /* @__PURE__ */ jsx41(
         "input",
         {
           type: "number",
@@ -118292,8 +118509,8 @@ function PctField({ label, value, onChange: onChange2, accent }) {
           }
         }
       ),
-      /* @__PURE__ */ jsx40("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: "%" }),
-      /* @__PURE__ */ jsx40("span", { style: { flex: 1 } })
+      /* @__PURE__ */ jsx41("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: "%" }),
+      /* @__PURE__ */ jsx41("span", { style: { flex: 1 } })
     ] })
   ] });
 }
@@ -118302,37 +118519,37 @@ function WaterfallBar({ label, value, scaleMax, tone, color: colorOverride }) {
   const barPct = value !== 0 ? Math.max(rawPct, 3) : 0;
   const negative = value < 0;
   const color = colorOverride || (negative ? C.red.tx : tone === "total" ? C.acc : C.t3);
-  return /* @__PURE__ */ jsxs37("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-    /* @__PURE__ */ jsxs37("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, fontSize: tone === "total" ? 13 : 12.5, fontWeight: tone === "total" ? 700 : 500, color: tone === "total" ? C.t1 : C.t2 }, children: [
-      /* @__PURE__ */ jsx40("span", { children: label }),
-      /* @__PURE__ */ jsxs37("span", { style: { fontVariantNumeric: "tabular-nums", fontWeight: tone === "total" ? 800 : 600, color: negative ? C.red.tx : C.t1, whiteSpace: "nowrap" }, children: [
+  return /* @__PURE__ */ jsxs38("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+    /* @__PURE__ */ jsxs38("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, fontSize: tone === "total" ? 13 : 12.5, fontWeight: tone === "total" ? 700 : 500, color: tone === "total" ? C.t1 : C.t2 }, children: [
+      /* @__PURE__ */ jsx41("span", { children: label }),
+      /* @__PURE__ */ jsxs38("span", { style: { fontVariantNumeric: "tabular-nums", fontWeight: tone === "total" ? 800 : 600, color: negative ? C.red.tx : C.t1, whiteSpace: "nowrap" }, children: [
         negative ? "\u2212" : "",
         fmtSigned(Math.abs(value))
       ] })
     ] }),
-    /* @__PURE__ */ jsx40("div", { style: { position: "relative", height: 12, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx40("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
+    /* @__PURE__ */ jsx41("div", { style: { position: "relative", height: 12, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx41("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
   ] });
 }
 function ReferenceProductPicker({ productGroups, onApply }) {
-  const [search, setSearch] = useState25("");
-  const [open, setOpen] = useState25(false);
-  const [highlightIdx, setHighlightIdx] = useState25(0);
+  const [search, setSearch] = useState26("");
+  const [open, setOpen] = useState26(false);
+  const [highlightIdx, setHighlightIdx] = useState26(0);
   const suggestions = useMemo11(() => {
     const q = search.trim().toLowerCase();
     if (!q) return [];
     return productGroups.filter((p) => p.sku.toLowerCase().includes(q) || (p.name || "").toLowerCase().includes(q) || (p.subCategory || "").toLowerCase().includes(q)).slice(0, 8);
   }, [productGroups, search]);
-  const pick2 = (p) => {
+  const pick3 = (p) => {
     onApply(p);
     setSearch(p.name);
     setOpen(false);
   };
   if (!productGroups.length) return null;
-  return /* @__PURE__ */ jsxs37("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 6 }, children: [
-    /* @__PURE__ */ jsx40("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t2 }, children: "Check an already-launched product" }),
-    /* @__PURE__ */ jsx40("div", { style: { fontSize: 10.5, color: C.t3, marginTop: -4 }, children: "Fills Listing Price, Discount, COGS, Weight, and all 4 outcome %s from this product's real figures." }),
-    /* @__PURE__ */ jsxs37("div", { style: { position: "relative" }, children: [
-      /* @__PURE__ */ jsx40(
+  return /* @__PURE__ */ jsxs38("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 6 }, children: [
+    /* @__PURE__ */ jsx41("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t2 }, children: "Check an already-launched product" }),
+    /* @__PURE__ */ jsx41("div", { style: { fontSize: 10.5, color: C.t3, marginTop: -4 }, children: "Fills Listing Price, Discount, COGS, Weight, and all 4 outcome %s from this product's real figures." }),
+    /* @__PURE__ */ jsxs38("div", { style: { position: "relative" }, children: [
+      /* @__PURE__ */ jsx41(
         "input",
         {
           value: search,
@@ -118354,7 +118571,7 @@ function ReferenceProductPicker({ productGroups, onApply }) {
             } else if (e.key === "Enter") {
               e.preventDefault();
               const p = suggestions[highlightIdx];
-              if (p) pick2(p);
+              if (p) pick3(p);
             } else if (e.key === "Escape") {
               setOpen(false);
             }
@@ -118363,22 +118580,22 @@ function ReferenceProductPicker({ productGroups, onApply }) {
           style: { width: "100%", boxSizing: "border-box", padding: "6px 10px", borderRadius: 8, border: `1px solid ${C.border2}`, fontSize: 13, fontWeight: 600, color: C.t1, background: "#fff", outline: "none" }
         }
       ),
-      open && suggestions.length > 0 && /* @__PURE__ */ jsx40("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 220, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs37(
+      open && suggestions.length > 0 && /* @__PURE__ */ jsx41("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 220, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs38(
         "div",
         {
-          onMouseDown: () => pick2(p),
+          onMouseDown: () => pick3(p),
           onMouseEnter: () => setHighlightIdx(i),
           style: { padding: "8px 12px", cursor: "pointer", fontSize: 12.5, borderBottom: `1px solid ${C.border}`, background: i === highlightIdx ? C.acl : "transparent" },
           children: [
-            /* @__PURE__ */ jsx40("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
-            /* @__PURE__ */ jsxs37("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
+            /* @__PURE__ */ jsx41("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
+            /* @__PURE__ */ jsxs38("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
               p.listingPrice != null ? `\u20B9${Math.round(p.listingPrice).toLocaleString("en-IN")} listing` : "no listing price on record",
               " \xB7 COGS \u20B9",
               Math.round(p.cogsPerUnit).toLocaleString("en-IN"),
               " \xB7 ",
               p.weightGm != null ? `${Math.round(p.weightGm).toLocaleString("en-IN")}g` : "no weight on record"
             ] }),
-            /* @__PURE__ */ jsxs37("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
+            /* @__PURE__ */ jsxs38("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
               "Canc ",
               ((p.cancelPct || 0) * 100).toFixed(1),
               "% \xB7 RTO ",
@@ -118397,22 +118614,22 @@ function ReferenceProductPicker({ productGroups, onApply }) {
   ] });
 }
 function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
-  const [slabs, setSlabs] = useState25(null);
+  const [slabs, setSlabs] = useState26(null);
   useEffect20(() => {
     loadSndRates2().then(setSlabs);
   }, []);
-  const [mode, setMode] = useState25("new");
-  const [productName, setProductName] = useState25("");
-  const [resetSignal, setResetSignal] = useState25(0);
-  const [listingPrice, setListingPrice] = useState25(1999);
-  const [discountPct, setDiscountPct] = useState25(LAUNCH_DISCOUNT_DEFAULT);
-  const [cogs, setCogs] = useState25(600);
-  const [weightGm, setWeightGm] = useState25(500);
-  const [gstPct, setGstPct] = useState25(18);
-  const [rtoPct, setRtoPct] = useState25(0);
-  const [cancelPct, setCancelPct] = useState25(0);
-  const [cirPct, setCirPct] = useState25(0);
-  const [exchangePct, setExchangePct] = useState25(0);
+  const [mode, setMode] = useState26("new");
+  const [productName, setProductName] = useState26("");
+  const [resetSignal, setResetSignal] = useState26(0);
+  const [listingPrice, setListingPrice] = useState26(1999);
+  const [discountPct, setDiscountPct] = useState26(LAUNCH_DISCOUNT_DEFAULT);
+  const [cogs, setCogs] = useState26(600);
+  const [weightGm, setWeightGm] = useState26(500);
+  const [gstPct, setGstPct] = useState26(18);
+  const [rtoPct, setRtoPct] = useState26(0);
+  const [cancelPct, setCancelPct] = useState26(0);
+  const [cirPct, setCirPct] = useState26(0);
+  const [exchangePct, setExchangePct] = useState26(0);
   const applyReferenceRates = (product) => {
     if (!product) return;
     setProductName(product.name || "");
@@ -118465,7 +118682,7 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
   const totalLossPct = (rtoPct || 0) + (cancelPct || 0) + (cirPct || 0) + (exchangePct || 0);
   const lossOver100 = totalLossPct > 100;
   const waterfallScaleMax = waterfall ? Math.max(waterfall.grossIncGst, 1) : 1;
-  const [savedScenarios, setSavedScenarios] = useState25([]);
+  const [savedScenarios, setSavedScenarios] = useState26([]);
   const saveScenario = () => {
     if (!waterfall) return;
     const netRev = waterfall.netRev;
@@ -118538,25 +118755,25 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
   }, [phone, savedScenarios, productName, listingPrice, discountPct, cogs, weightGm, gstPct, rtoPct, cancelPct, cirPct, exchangePct]);
   return (
     // UI: wider max width on desktop so the tool uses the screen instead of leaving the right half empty.
-    /* @__PURE__ */ jsxs37("div", { style: { display: "flex", flexDirection: "column", gap: phone ? 12 : 20 }, children: [
-      /* @__PURE__ */ jsx40("style", { children: `
+    /* @__PURE__ */ jsxs38("div", { style: { display: "flex", flexDirection: "column", gap: phone ? 12 : 20 }, children: [
+      /* @__PURE__ */ jsx41("style", { children: `
         input.pnl-no-spinner::-webkit-outer-spin-button,
         input.pnl-no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         input.pnl-no-spinner { -moz-appearance: textfield; }
       ` }),
-      phone ? /* @__PURE__ */ jsx40(
+      phone ? /* @__PURE__ */ jsx41(
         ToolIntro,
         {
           title: "Breakeven ROAS",
           short: "Find the ROAS a product needs to break even, and to reach 15% CM2.",
           long: "Model a new product's per-unit economics before launch, or check an already-launched product's real breakeven ROAS: the ad efficiency it needs to break even, and the efficiency it needs to hit a healthy 15% CM2."
         }
-      ) : /* @__PURE__ */ jsxs37("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }, children: [
-        /* @__PURE__ */ jsxs37("div", { children: [
-          /* @__PURE__ */ jsx40("div", { style: { fontSize: 20, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "Breakeven ROAS Calculator" }),
-          /* @__PURE__ */ jsx40("div", { style: { fontSize: 13, color: C.t3, marginTop: 3 }, children: "Model a new product's per-unit economics before launch, or check an already-launched product's real breakeven ROAS \u2014 find the ad efficiency it needs to break even, and the efficiency it needs to hit a healthy 15% CM2." })
+      ) : /* @__PURE__ */ jsxs38("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }, children: [
+        /* @__PURE__ */ jsxs38("div", { children: [
+          /* @__PURE__ */ jsx41("div", { style: { fontSize: 20, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "Breakeven ROAS Calculator" }),
+          /* @__PURE__ */ jsx41("div", { style: { fontSize: 13, color: C.t3, marginTop: 3 }, children: "Model a new product's per-unit economics before launch, or check an already-launched product's real breakeven ROAS \u2014 find the ad efficiency it needs to break even, and the efficiency it needs to hit a healthy 15% CM2." })
         ] }),
-        /* @__PURE__ */ jsx40(
+        /* @__PURE__ */ jsx41(
           "button",
           {
             onClick: resetAll,
@@ -118565,9 +118782,9 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
           }
         )
       ] }),
-      /* @__PURE__ */ jsxs37("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
-        /* @__PURE__ */ jsx40("div", { style: { width: phone ? "100%" : 600, flexShrink: 0, display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs37(Card4, { style: { flex: 1, gap: 10, padding: 16, minWidth: 0 }, children: [
-          phone ? /* @__PURE__ */ jsx40(SegmentToggle, { options: [{ id: "new", label: "New product" }, { id: "launched", label: "Already launched" }], value: mode, onChange: setMode, label: "Product", full: true }) : /* @__PURE__ */ jsx40("div", { style: { display: "flex", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 9, padding: 3, gap: 3 }, children: [{ id: "new", label: "New Product" }, { id: "launched", label: "Already Launched" }].map((opt) => /* @__PURE__ */ jsx40(
+      /* @__PURE__ */ jsxs38("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
+        /* @__PURE__ */ jsx41("div", { style: { width: phone ? "100%" : 600, flexShrink: 0, display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs38(Card4, { style: { flex: 1, gap: 10, padding: 16, minWidth: 0 }, children: [
+          phone ? /* @__PURE__ */ jsx41(SegmentToggle, { options: [{ id: "new", label: "New product" }, { id: "launched", label: "Already launched" }], value: mode, onChange: setMode, label: "Product", full: true }) : /* @__PURE__ */ jsx41("div", { style: { display: "flex", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 9, padding: 3, gap: 3 }, children: [{ id: "new", label: "New Product" }, { id: "launched", label: "Already Launched" }].map((opt) => /* @__PURE__ */ jsx41(
             "button",
             {
               onClick: () => setMode(opt.id),
@@ -118588,9 +118805,9 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
             },
             opt.id
           )) }),
-          mode === "launched" ? /* @__PURE__ */ jsx40(ReferenceProductPicker, { productGroups, onApply: applyReferenceRates }, resetSignal) : /* @__PURE__ */ jsxs37("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-            /* @__PURE__ */ jsx40("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product Name" }),
-            /* @__PURE__ */ jsx40(
+          mode === "launched" ? /* @__PURE__ */ jsx41(ReferenceProductPicker, { productGroups, onApply: applyReferenceRates }, resetSignal) : /* @__PURE__ */ jsxs38("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+            /* @__PURE__ */ jsx41("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product Name" }),
+            /* @__PURE__ */ jsx41(
               "input",
               {
                 value: productName,
@@ -118600,18 +118817,18 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
               }
             )
           ] }),
-          /* @__PURE__ */ jsxs37("div", { style: { display: "flex", flexDirection: "column", gap: 6, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx40(SectionLabel2, { children: "Pricing" }),
-            /* @__PURE__ */ jsxs37("div", { style: { display: "flex", gap: 10 }, children: [
-              /* @__PURE__ */ jsx40(NumField, { label: "Listing Price", value: listingPrice, onChange: setListingPrice, suffix: "\u20B9", width: "100%" }),
-              /* @__PURE__ */ jsx40(NumField, { label: "Launch Discount", value: discountPct, onChange: setDiscountPct, suffix: "%", width: "100%" })
+          /* @__PURE__ */ jsxs38("div", { style: { display: "flex", flexDirection: "column", gap: 6, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
+            /* @__PURE__ */ jsx41(SectionLabel2, { children: "Pricing" }),
+            /* @__PURE__ */ jsxs38("div", { style: { display: "flex", gap: 10 }, children: [
+              /* @__PURE__ */ jsx41(NumField, { label: "Listing Price", value: listingPrice, onChange: setListingPrice, suffix: "\u20B9", width: "100%" }),
+              /* @__PURE__ */ jsx41(NumField, { label: "Launch Discount", value: discountPct, onChange: setDiscountPct, suffix: "%", width: "100%" })
             ] })
           ] }),
-          /* @__PURE__ */ jsxs37("div", { style: { display: "flex", flexDirection: "column", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx40(SectionLabel2, { children: "Cost Basis" }),
-            /* @__PURE__ */ jsxs37("div", { style: { display: "flex", gap: 10 }, children: [
-              /* @__PURE__ */ jsx40(NumField, { label: "COGS / Unit", value: cogs, onChange: setCogs, suffix: "\u20B9", width: "100%", placeholder: "auto if blank" }),
-              /* @__PURE__ */ jsx40(
+          /* @__PURE__ */ jsxs38("div", { style: { display: "flex", flexDirection: "column", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
+            /* @__PURE__ */ jsx41(SectionLabel2, { children: "Cost Basis" }),
+            /* @__PURE__ */ jsxs38("div", { style: { display: "flex", gap: 10 }, children: [
+              /* @__PURE__ */ jsx41(NumField, { label: "COGS / Unit", value: cogs, onChange: setCogs, suffix: "\u20B9", width: "100%", placeholder: "auto if blank" }),
+              /* @__PURE__ */ jsx41(
                 NumField,
                 {
                   label: "Weight",
@@ -118623,11 +118840,11 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
                 }
               )
             ] }),
-            /* @__PURE__ */ jsxs37("div", { children: [
-              /* @__PURE__ */ jsx40("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "GST Rate" }),
-              phone ? /* @__PURE__ */ jsx40(SegmentToggle, { options: GST_PRESETS.map((g) => ({ id: g, label: `${g}%` })), value: gstPct, onChange: setGstPct, label: "GST rate", full: true, style: { marginTop: 4 } }) : /* @__PURE__ */ jsx40("div", { style: { display: "flex", gap: 4, marginTop: 4 }, children: GST_PRESETS.map((g, i) => /* @__PURE__ */ jsxs37("div", { style: { display: "flex", alignItems: "center" }, children: [
-                i > 0 && /* @__PURE__ */ jsx40("div", { style: { width: 1, height: 14, background: C.border2, margin: "0 4px" } }),
-                /* @__PURE__ */ jsxs37(
+            /* @__PURE__ */ jsxs38("div", { children: [
+              /* @__PURE__ */ jsx41("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "GST Rate" }),
+              phone ? /* @__PURE__ */ jsx41(SegmentToggle, { options: GST_PRESETS.map((g) => ({ id: g, label: `${g}%` })), value: gstPct, onChange: setGstPct, label: "GST rate", full: true, style: { marginTop: 4 } }) : /* @__PURE__ */ jsx41("div", { style: { display: "flex", gap: 4, marginTop: 4 }, children: GST_PRESETS.map((g, i) => /* @__PURE__ */ jsxs38("div", { style: { display: "flex", alignItems: "center" }, children: [
+                i > 0 && /* @__PURE__ */ jsx41("div", { style: { width: 1, height: 14, background: C.border2, margin: "0 4px" } }),
+                /* @__PURE__ */ jsxs38(
                   "button",
                   {
                     onClick: () => setGstPct(g),
@@ -118651,72 +118868,72 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
               ] }, g)) })
             ] })
           ] }),
-          /* @__PURE__ */ jsxs37("div", { style: { display: "flex", flexDirection: "column", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx40(SectionLabel2, { children: "Expected Order Outcomes" }),
-            /* @__PURE__ */ jsxs37("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
-              /* @__PURE__ */ jsx40(PctField, { label: "Cancellation %", value: cancelPct, onChange: setCancelPct, accent: C.blue.tx }),
-              /* @__PURE__ */ jsx40(PctField, { label: "RTO %", value: rtoPct, onChange: setRtoPct, accent: C.amber.tx }),
-              /* @__PURE__ */ jsx40(PctField, { label: "CIR %", value: cirPct, onChange: setCirPct, accent: C.t2 }),
-              /* @__PURE__ */ jsx40(PctField, { label: "Exchange %", value: exchangePct, onChange: setExchangePct, accent: C.t2 })
+          /* @__PURE__ */ jsxs38("div", { style: { display: "flex", flexDirection: "column", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
+            /* @__PURE__ */ jsx41(SectionLabel2, { children: "Expected Order Outcomes" }),
+            /* @__PURE__ */ jsxs38("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
+              /* @__PURE__ */ jsx41(PctField, { label: "Cancellation %", value: cancelPct, onChange: setCancelPct, accent: C.blue.tx }),
+              /* @__PURE__ */ jsx41(PctField, { label: "RTO %", value: rtoPct, onChange: setRtoPct, accent: C.amber.tx }),
+              /* @__PURE__ */ jsx41(PctField, { label: "CIR %", value: cirPct, onChange: setCirPct, accent: C.t2 }),
+              /* @__PURE__ */ jsx41(PctField, { label: "Exchange %", value: exchangePct, onChange: setExchangePct, accent: C.t2 })
             ] })
           ] }),
-          lossOver100 && /* @__PURE__ */ jsxs37("div", { style: { fontSize: 12, fontWeight: 600, color: C.red.tx, background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 8, padding: "8px 12px" }, children: [
+          lossOver100 && /* @__PURE__ */ jsxs38("div", { style: { fontSize: 12, fontWeight: 600, color: C.red.tx, background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 8, padding: "8px 12px" }, children: [
             "Cancellation + RTO + CIR + Exchange adds up to ",
             totalLossPct.toFixed(0),
             "%, over 100% \u2014 lower one so the outcomes stay realistic."
           ] })
         ] }) }),
-        /* @__PURE__ */ jsxs37("div", { style: { width: phone ? "100%" : 600, flexShrink: 0, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: [
-          /* @__PURE__ */ jsxs37(Card4, { style: phone ? { padding: 16, minWidth: 0 } : { flex: 1, minWidth: 0, gap: 0 }, children: [
-            waterfall && /* @__PURE__ */ jsxs37("div", { style: { marginBottom: phone ? 16 : 18 }, children: [
-              /* @__PURE__ */ jsx40("div", { style: { fontSize: 16, fontWeight: 700, color: C.t1, marginBottom: 8 }, children: productName || "Your product" }),
-              /* @__PURE__ */ jsx40("div", { style: { height: 3, marginBottom: 10, borderRadius: 2, background: "linear-gradient(90deg, rgba(27,94,32,0.22) 0%, rgba(27,94,32,0.05) 60%, rgba(27,94,32,0) 100%)" } }),
+        /* @__PURE__ */ jsxs38("div", { style: { width: phone ? "100%" : 600, flexShrink: 0, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: [
+          /* @__PURE__ */ jsxs38(Card4, { style: phone ? { padding: 16, minWidth: 0 } : { flex: 1, minWidth: 0, gap: 0 }, children: [
+            waterfall && /* @__PURE__ */ jsxs38("div", { style: { marginBottom: phone ? 16 : 18 }, children: [
+              /* @__PURE__ */ jsx41("div", { style: { fontSize: 16, fontWeight: 700, color: C.t1, marginBottom: 8 }, children: productName || "Your product" }),
+              /* @__PURE__ */ jsx41("div", { style: { height: 3, marginBottom: 10, borderRadius: 2, background: "linear-gradient(90deg, rgba(27,94,32,0.22) 0%, rgba(27,94,32,0.05) 60%, rgba(27,94,32,0) 100%)" } }),
               phone ? (
                 // Phone (PNL_REVIEW_FIXES.md §4): the four summary values as 2 × 2 chips
-                /* @__PURE__ */ jsx40("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }, children: [
+                /* @__PURE__ */ jsx41("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }, children: [
                   ["MRP", mrp != null ? `\u20B9${mrp.toLocaleString("en-IN")}` : "\u2014", false],
                   ["Listing", listingPrice !== "" ? `\u20B9${Math.round(listingPrice).toLocaleString("en-IN")}` : "\u2014", false],
                   ["COGS", cogs !== "" ? `\u20B9${Math.round(cogs).toLocaleString("en-IN")}` : "\u2014", false],
                   ["GST", `${gstPct}%`, false],
                   ["Return %", `${((rtoPct || 0) + (cancelPct || 0) + (cirPct || 0)).toFixed(1)}%`, true]
-                ].map(([label, value, wide]) => /* @__PURE__ */ jsxs37("div", { style: { background: C.m.soft, borderRadius: 10, padding: "8px 10px", minWidth: 0, ...wide ? { gridColumn: "span 2" } : {} }, children: [
-                  /* @__PURE__ */ jsx40("div", { style: { fontSize: 12, color: C.m.muted }, children: label }),
-                  /* @__PURE__ */ jsx40("div", { style: { fontSize: 15, fontWeight: 700, color: C.m.ink, fontVariantNumeric: "tabular-nums" }, children: value })
+                ].map(([label, value, wide]) => /* @__PURE__ */ jsxs38("div", { style: { background: C.m.soft, borderRadius: 10, padding: "8px 10px", minWidth: 0, ...wide ? { gridColumn: "span 2" } : {} }, children: [
+                  /* @__PURE__ */ jsx41("div", { style: { fontSize: 12, color: C.m.muted }, children: label }),
+                  /* @__PURE__ */ jsx41("div", { style: { fontSize: 15, fontWeight: 700, color: C.m.ink, fontVariantNumeric: "tabular-nums" }, children: value })
                 ] }, label)) })
               ) : (
                 // UI: wraps onto a second line instead of being cut off / scrolling sideways.
-                /* @__PURE__ */ jsx40("div", { style: { display: "flex", flexWrap: "nowrap", alignItems: "baseline", columnGap: 8, rowGap: 6, paddingTop: 4, overflow: "hidden" }, children: [
+                /* @__PURE__ */ jsx41("div", { style: { display: "flex", flexWrap: "nowrap", alignItems: "baseline", columnGap: 8, rowGap: 6, paddingTop: 4, overflow: "hidden" }, children: [
                   ["MRP", mrp != null ? `\u20B9${mrp.toLocaleString("en-IN")}` : "\u2014", false],
                   ["Listing", listingPrice !== "" ? `\u20B9${Math.round(listingPrice).toLocaleString("en-IN")}` : "\u2014", true],
                   ["COGS", cogs !== "" ? `\u20B9${Math.round(cogs).toLocaleString("en-IN")}` : "\u2014", false],
                   ["GST", `${gstPct}%`, false],
                   ["Return %", `${((rtoPct || 0) + (cancelPct || 0) + (cirPct || 0)).toFixed(1)}%`, false]
-                ].map(([label, value, isHero], i) => /* @__PURE__ */ jsxs37(Fragment18, { children: [
-                  i > 0 && /* @__PURE__ */ jsx40("span", { style: { display: "inline-flex", alignItems: "center", height: "1em", flexShrink: 0 }, children: /* @__PURE__ */ jsx40("span", { style: { width: 2, height: 16, background: "#d8dce1", borderRadius: 1, display: "inline-block" } }) }),
-                  /* @__PURE__ */ jsxs37("span", { style: { display: "inline-flex", alignItems: "baseline", gap: 3, whiteSpace: "nowrap", flexShrink: 0 }, children: [
-                    /* @__PURE__ */ jsx40("span", { style: { fontSize: 15, fontWeight: 800, color: C.t1, fontVariantNumeric: "tabular-nums" }, children: value }),
-                    /* @__PURE__ */ jsx40("span", { style: { fontSize: 11, fontWeight: 500, color: C.t3 }, children: label })
+                ].map(([label, value, isHero], i) => /* @__PURE__ */ jsxs38(Fragment18, { children: [
+                  i > 0 && /* @__PURE__ */ jsx41("span", { style: { display: "inline-flex", alignItems: "center", height: "1em", flexShrink: 0 }, children: /* @__PURE__ */ jsx41("span", { style: { width: 2, height: 16, background: "#d8dce1", borderRadius: 1, display: "inline-block" } }) }),
+                  /* @__PURE__ */ jsxs38("span", { style: { display: "inline-flex", alignItems: "baseline", gap: 3, whiteSpace: "nowrap", flexShrink: 0 }, children: [
+                    /* @__PURE__ */ jsx41("span", { style: { fontSize: 15, fontWeight: 800, color: C.t1, fontVariantNumeric: "tabular-nums" }, children: value }),
+                    /* @__PURE__ */ jsx41("span", { style: { fontSize: 11, fontWeight: 500, color: C.t3 }, children: label })
                   ] })
                 ] }, label)) })
               )
             ] }),
-            !waterfall ? /* @__PURE__ */ jsx40("div", { style: { fontSize: 13, color: C.t3, padding: "20px 0" }, children: "Enter a listing price to see the breakdown." }) : /* @__PURE__ */ jsxs37(Fragment19, { children: [
-              /* @__PURE__ */ jsxs37("div", { style: { display: "flex", flexDirection: "column", gap: phone ? 14 : 18, marginTop: 4, marginBottom: 18 }, children: [
-                /* @__PURE__ */ jsx40(WaterfallBar, { label: "Selling Price (Inc. GST, after discount)", value: waterfall.grossIncGst, scaleMax: waterfallScaleMax, tone: "total", color: C.acc }),
-                /* @__PURE__ */ jsx40(WaterfallBar, { label: "Net Revenue (Ex. GST, after returns)", value: waterfall.netRev, scaleMax: waterfallScaleMax, tone: "total", color: C.acm }),
-                /* @__PURE__ */ jsx40(WaterfallBar, { label: "Gross Margin (GM)", value: waterfall.gm, scaleMax: waterfallScaleMax, tone: "total", color: waterfall.gm >= 0 ? C.acd : void 0 }),
-                /* @__PURE__ */ jsx40(WaterfallBar, { label: "Contribution Margin 1 (CM1)", value: waterfall.cm1, scaleMax: waterfallScaleMax, tone: "total", color: waterfall.cm1 >= 0 ? C.t1 : void 0 })
+            !waterfall ? /* @__PURE__ */ jsx41("div", { style: { fontSize: 13, color: C.t3, padding: "20px 0" }, children: "Enter a listing price to see the breakdown." }) : /* @__PURE__ */ jsxs38(Fragment19, { children: [
+              /* @__PURE__ */ jsxs38("div", { style: { display: "flex", flexDirection: "column", gap: phone ? 14 : 18, marginTop: 4, marginBottom: 18 }, children: [
+                /* @__PURE__ */ jsx41(WaterfallBar, { label: "Selling Price (Inc. GST, after discount)", value: waterfall.grossIncGst, scaleMax: waterfallScaleMax, tone: "total", color: C.acc }),
+                /* @__PURE__ */ jsx41(WaterfallBar, { label: "Net Revenue (Ex. GST, after returns)", value: waterfall.netRev, scaleMax: waterfallScaleMax, tone: "total", color: C.acm }),
+                /* @__PURE__ */ jsx41(WaterfallBar, { label: "Gross Margin (GM)", value: waterfall.gm, scaleMax: waterfallScaleMax, tone: "total", color: waterfall.gm >= 0 ? C.acd : void 0 }),
+                /* @__PURE__ */ jsx41(WaterfallBar, { label: "Contribution Margin 1 (CM1)", value: waterfall.cm1, scaleMax: waterfallScaleMax, tone: "total", color: waterfall.cm1 >= 0 ? C.t1 : void 0 })
               ] }),
-              /* @__PURE__ */ jsxs37("div", { style: { display: "grid", gridTemplateColumns: phone ? "repeat(2, minmax(0,1fr))" : "repeat(4, minmax(0,1fr))", gap: phone ? 8 : 10, paddingTop: 16, borderTop: `1px solid ${C.border}`, marginTop: phone ? 0 : "auto" }, children: [
-                /* @__PURE__ */ jsx40(KpiTile2, { label: "COGS %", value: waterfall.netRev > 0 ? `${(waterfall.cogs / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.cogs) }),
-                /* @__PURE__ */ jsx40(KpiTile2, { label: "GM %", value: waterfall.netRev > 0 ? `${(waterfall.gm / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.gm) }),
-                /* @__PURE__ */ jsx40(KpiTile2, { label: "S&D %", value: waterfall.netRev > 0 ? `${(waterfall.snd / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.snd) }),
-                /* @__PURE__ */ jsx40(KpiTile2, { label: "CM1 %", value: waterfall.netRev > 0 ? `${(waterfall.cm1 / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: `${waterfall.cm1 < 0 ? "\u2212" : ""}${fmtSigned(Math.abs(waterfall.cm1))}`, negative: waterfall.cm1 < 0 })
+              /* @__PURE__ */ jsxs38("div", { style: { display: "grid", gridTemplateColumns: phone ? "repeat(2, minmax(0,1fr))" : "repeat(4, minmax(0,1fr))", gap: phone ? 8 : 10, paddingTop: 16, borderTop: `1px solid ${C.border}`, marginTop: phone ? 0 : "auto" }, children: [
+                /* @__PURE__ */ jsx41(KpiTile2, { label: "COGS %", value: waterfall.netRev > 0 ? `${(waterfall.cogs / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.cogs) }),
+                /* @__PURE__ */ jsx41(KpiTile2, { label: "GM %", value: waterfall.netRev > 0 ? `${(waterfall.gm / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.gm) }),
+                /* @__PURE__ */ jsx41(KpiTile2, { label: "S&D %", value: waterfall.netRev > 0 ? `${(waterfall.snd / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.snd) }),
+                /* @__PURE__ */ jsx41(KpiTile2, { label: "CM1 %", value: waterfall.netRev > 0 ? `${(waterfall.cm1 / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: `${waterfall.cm1 < 0 ? "\u2212" : ""}${fmtSigned(Math.abs(waterfall.cm1))}`, negative: waterfall.cm1 < 0 })
               ] })
             ] })
           ] }),
-          waterfall && /* @__PURE__ */ jsxs37("div", { style: { display: "flex", gap: phone ? 8 : 12, flexWrap: "wrap" }, children: [
-            /* @__PURE__ */ jsxs37("div", { style: {
+          waterfall && /* @__PURE__ */ jsxs38("div", { style: { display: "flex", gap: phone ? 8 : 12, flexWrap: "wrap" }, children: [
+            /* @__PURE__ */ jsxs38("div", { style: {
               flex: phone ? "1 1 0" : "1 1 240px",
               minWidth: 0,
               background: breakevenRoas2 == null ? C.red.bg : "#fff",
@@ -118724,11 +118941,11 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
               borderRadius: 16,
               padding: phone ? "12px 12px" : "14px 22px"
             }, children: [
-              /* @__PURE__ */ jsx40("div", { style: { fontSize: phone ? 12 : 12.5, fontWeight: 700, color: C.t1, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Breakeven ROAS" }),
-              /* @__PURE__ */ jsx40("div", { style: { fontSize: phone ? 28 : 34, fontWeight: 700, color: breakevenRoas2 == null ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums", marginTop: 6 }, children: breakevenRoas2 != null ? `${breakevenRoas2.toFixed(2)}x` : "\u2014" }),
-              /* @__PURE__ */ jsx40("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: breakevenRoas2 != null ? "Minimum ROAS to not lose money" : "Unprofitable even with zero ad spend" })
+              /* @__PURE__ */ jsx41("div", { style: { fontSize: phone ? 12 : 12.5, fontWeight: 700, color: C.t1, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Breakeven ROAS" }),
+              /* @__PURE__ */ jsx41("div", { style: { fontSize: phone ? 28 : 34, fontWeight: 700, color: breakevenRoas2 == null ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums", marginTop: 6 }, children: breakevenRoas2 != null ? `${breakevenRoas2.toFixed(2)}x` : "\u2014" }),
+              /* @__PURE__ */ jsx41("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: breakevenRoas2 != null ? "Minimum ROAS to not lose money" : "Unprofitable even with zero ad spend" })
             ] }),
-            /* @__PURE__ */ jsxs37("div", { style: {
+            /* @__PURE__ */ jsxs38("div", { style: {
               flex: phone ? "1 1 0" : "1 1 240px",
               minWidth: 0,
               background: breakevenRoas15 == null ? C.red.bg : "#fff",
@@ -118736,14 +118953,14 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
               borderRadius: 16,
               padding: phone ? "12px 12px" : "14px 22px"
             }, children: [
-              /* @__PURE__ */ jsx40("div", { style: { fontSize: phone ? 12 : 12.5, fontWeight: 700, color: C.t1, textTransform: "uppercase", letterSpacing: 0.4 }, children: "CM2 @ 15%" }),
-              /* @__PURE__ */ jsx40("div", { style: { fontSize: phone ? 28 : 34, fontWeight: 700, color: breakevenRoas15 == null ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums", marginTop: 6 }, children: breakevenRoas15 != null ? `${breakevenRoas15.toFixed(2)}x` : "\u2014" }),
-              /* @__PURE__ */ jsx40("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: breakevenRoas15 != null ? "ROAS needed for a healthy 15% CM2" : "Can't hit 15% CM2 even with zero ad spend" })
+              /* @__PURE__ */ jsx41("div", { style: { fontSize: phone ? 12 : 12.5, fontWeight: 700, color: C.t1, textTransform: "uppercase", letterSpacing: 0.4 }, children: "CM2 @ 15%" }),
+              /* @__PURE__ */ jsx41("div", { style: { fontSize: phone ? 28 : 34, fontWeight: 700, color: breakevenRoas15 == null ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums", marginTop: 6 }, children: breakevenRoas15 != null ? `${breakevenRoas15.toFixed(2)}x` : "\u2014" }),
+              /* @__PURE__ */ jsx41("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: breakevenRoas15 != null ? "ROAS needed for a healthy 15% CM2" : "Can't hit 15% CM2 even with zero ad spend" })
             ] })
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ jsx40(
+      /* @__PURE__ */ jsx41(
         "button",
         {
           onClick: saveScenario,
@@ -118763,13 +118980,13 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
           children: "+ Save This Scenario"
         }
       ),
-      savedScenarios.length > 0 && /* @__PURE__ */ jsx40(SavedScenariosTable, { scenarios: savedScenarios, onRemove: removeScenario, onReset: resetAll, phone }),
-      phone && waterfall && /* @__PURE__ */ jsx40(ToolResultBar, { tone: breakevenRoas2 == null ? "bad" : void 0, children: breakevenRoas2 != null ? `Breakeven ${breakevenRoas2.toFixed(2)}x \xB7 Healthy ${breakevenRoas15 != null ? `${breakevenRoas15.toFixed(2)}x` : "\u2014"}` : "Unprofitable even with zero ad spend" })
+      savedScenarios.length > 0 && /* @__PURE__ */ jsx41(SavedScenariosTable, { scenarios: savedScenarios, onRemove: removeScenario, onReset: resetAll, phone }),
+      phone && waterfall && /* @__PURE__ */ jsx41(ToolResultBar, { tone: breakevenRoas2 == null ? "bad" : void 0, children: breakevenRoas2 != null ? `Breakeven ${breakevenRoas2.toFixed(2)}x \xB7 Healthy ${breakevenRoas15 != null ? `${breakevenRoas15.toFixed(2)}x` : "\u2014"}` : "Unprofitable even with zero ad spend" })
     ] })
   );
 }
 function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
-  const [openId, setOpenId] = useState25(null);
+  const [openId, setOpenId] = useState26(null);
   const sheetOpen = phone && scenarios.some((x) => x.id === openId);
   useEffect20(() => {
     if (!sheetOpen) return;
@@ -118788,9 +119005,9 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
     if (abs >= 1e3) return `${v < 0 ? "\u2212" : ""}\u20B9${(abs / 1e3).toFixed(2)}K`;
     return `${v < 0 ? "\u2212" : ""}\u20B9${Math.round(abs).toLocaleString("en-IN")}`;
   };
-  const ValPct = ({ val, pct: pct3, highlight }) => /* @__PURE__ */ jsxs37("span", { style: { display: "inline-flex", alignItems: "baseline", gap: 6, fontVariantNumeric: "tabular-nums" }, children: [
-    /* @__PURE__ */ jsx40("span", { style: { fontWeight: 800, color: highlight ? C.acd : C.t1 }, children: val }),
-    /* @__PURE__ */ jsx40("span", { style: { fontWeight: 700, color: C.acc, fontSize: 11 }, children: pct3 })
+  const ValPct = ({ val, pct: pct3, highlight }) => /* @__PURE__ */ jsxs38("span", { style: { display: "inline-flex", alignItems: "baseline", gap: 6, fontVariantNumeric: "tabular-nums" }, children: [
+    /* @__PURE__ */ jsx41("span", { style: { fontWeight: 800, color: highlight ? C.acd : C.t1 }, children: val }),
+    /* @__PURE__ */ jsx41("span", { style: { fontWeight: 700, color: C.acc, fontSize: 11 }, children: pct3 })
   ] });
   const enriched = scenarios.map((s) => ({
     ...s,
@@ -118813,23 +119030,23 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
     { section: "UNIT ECONOMICS (PER UNIT)" },
     { key: "sellingPrice", label: "Selling price (inc. GST, after discount)", render: (s) => kFmt(s.sellingPrice) },
     { key: "netRev", bold: true, label: "Net revenue (ex. GST, after returns)", render: (s) => kFmt(s.netRev) },
-    { key: "cogsRow", label: "COGS  \u20B9 \xB7 % of net revenue", render: (s) => /* @__PURE__ */ jsx40(ValPct, { val: kFmt(s.cogs), pct: pct1(s.netRev > 0 ? s.cogs / s.netRev * 100 : null) }) },
-    { key: "gm", bold: true, highlight: true, label: "Gross margin (GM)  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx40(ValPct, { val: kFmt(s.gm), pct: pct1(s.gmPct), highlight: true }) },
-    { key: "snd", label: "S&D  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx40(ValPct, { val: kFmt(s.snd), pct: pct1(s.sndPct) }) },
-    { key: "cm1", bold: true, highlight: true, label: "Contribution margin 1 (CM1)  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx40(ValPct, { val: kFmt(s.cm1), pct: pct1(s.cm1Pct), highlight: true }) },
+    { key: "cogsRow", label: "COGS  \u20B9 \xB7 % of net revenue", render: (s) => /* @__PURE__ */ jsx41(ValPct, { val: kFmt(s.cogs), pct: pct1(s.netRev > 0 ? s.cogs / s.netRev * 100 : null) }) },
+    { key: "gm", bold: true, highlight: true, label: "Gross margin (GM)  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx41(ValPct, { val: kFmt(s.gm), pct: pct1(s.gmPct), highlight: true }) },
+    { key: "snd", label: "S&D  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx41(ValPct, { val: kFmt(s.snd), pct: pct1(s.sndPct) }) },
+    { key: "cm1", bold: true, highlight: true, label: "Contribution margin 1 (CM1)  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx41(ValPct, { val: kFmt(s.cm1), pct: pct1(s.cm1Pct), highlight: true }) },
     { section: "ROAS" },
     { key: "breakevenRoas", label: "Breakeven ROAS", valueBold: true, render: (s) => roasFmt(s.breakevenRoas) },
     { key: "breakevenRoas15", label: "ROAS for 15% CM2", valueBold: true, render: (s) => roasFmt(s.breakevenRoas15) }
   ];
   if (phone) {
     const openScenario = enriched.find((x) => x.id === openId) ?? null;
-    return /* @__PURE__ */ jsxs37("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14, display: "flex", flexDirection: "column", gap: 12 }, children: [
-      /* @__PURE__ */ jsxs37("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }, children: [
-        /* @__PURE__ */ jsxs37("div", { style: { minWidth: 0 }, children: [
-          /* @__PURE__ */ jsx40("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1 }, children: "Saved Scenarios" }),
-          /* @__PURE__ */ jsx40("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 3 }, children: gmSubtitle })
+    return /* @__PURE__ */ jsxs38("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14, display: "flex", flexDirection: "column", gap: 12 }, children: [
+      /* @__PURE__ */ jsxs38("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }, children: [
+        /* @__PURE__ */ jsxs38("div", { style: { minWidth: 0 }, children: [
+          /* @__PURE__ */ jsx41("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1 }, children: "Saved Scenarios" }),
+          /* @__PURE__ */ jsx41("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 3 }, children: gmSubtitle })
         ] }),
-        /* @__PURE__ */ jsx40(
+        /* @__PURE__ */ jsx41(
           "button",
           {
             onClick: onReset,
@@ -118838,34 +119055,34 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
           }
         )
       ] }),
-      /* @__PURE__ */ jsx40("div", { style: { borderTop: `1px solid ${C.border}`, marginTop: 4 }, children: enriched.map((s) => /* @__PURE__ */ jsxs37(
+      /* @__PURE__ */ jsx41("div", { style: { borderTop: `1px solid ${C.border}`, marginTop: 4 }, children: enriched.map((s) => /* @__PURE__ */ jsxs38(
         "button",
         {
           onClick: () => setOpenId(s.id),
           style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "13px 0", borderTop: "none", borderLeft: "none", borderRight: "none", borderBottom: `1px solid ${C.border}`, background: "transparent", cursor: "pointer", textAlign: "left", width: "100%" },
           children: [
-            /* @__PURE__ */ jsxs37("div", { style: { minWidth: 0, flex: 1 }, children: [
-              /* @__PURE__ */ jsx40("div", { style: { fontSize: 13, fontWeight: 700, color: C.t1, marginBottom: 3 }, children: s.productName }),
-              /* @__PURE__ */ jsxs37("div", { style: { fontSize: 11.5, color: C.t3, display: "flex", gap: 10 }, children: [
-                /* @__PURE__ */ jsxs37("span", { children: [
+            /* @__PURE__ */ jsxs38("div", { style: { minWidth: 0, flex: 1 }, children: [
+              /* @__PURE__ */ jsx41("div", { style: { fontSize: 13, fontWeight: 700, color: C.t1, marginBottom: 3 }, children: s.productName }),
+              /* @__PURE__ */ jsxs38("div", { style: { fontSize: 11.5, color: C.t3, display: "flex", gap: 10 }, children: [
+                /* @__PURE__ */ jsxs38("span", { children: [
                   "LP ",
                   rupee(s.listingPrice)
                 ] }),
-                /* @__PURE__ */ jsxs37("span", { children: [
+                /* @__PURE__ */ jsxs38("span", { children: [
                   "GM ",
                   kFmt(s.gm),
                   " ",
                   pct1(s.gmPct)
                 ] })
               ] }),
-              /* @__PURE__ */ jsxs37("div", { style: { fontSize: 11.5, color: C.t3, display: "flex", gap: 10 }, children: [
-                /* @__PURE__ */ jsxs37("span", { children: [
+              /* @__PURE__ */ jsxs38("div", { style: { fontSize: 11.5, color: C.t3, display: "flex", gap: 10 }, children: [
+                /* @__PURE__ */ jsxs38("span", { children: [
                   "S&D ",
                   kFmt(s.snd),
                   " ",
                   pct1(s.sndPct)
                 ] }),
-                /* @__PURE__ */ jsxs37("span", { children: [
+                /* @__PURE__ */ jsxs38("span", { children: [
                   "CM1 ",
                   kFmt(s.cm1),
                   " ",
@@ -118873,22 +119090,22 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
                 ] })
               ] })
             ] }),
-            /* @__PURE__ */ jsxs37("div", { style: { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 5, flexShrink: 0 }, children: [
-              /* @__PURE__ */ jsx40("span", { style: { fontSize: 15, fontWeight: 700, color: C.t1 }, children: roasFmt(s.breakevenRoas) }),
-              /* @__PURE__ */ jsx40("div", { style: { background: C.acl, borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 700, color: C.acd }, children: "BE ROAS" })
+            /* @__PURE__ */ jsxs38("div", { style: { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 5, flexShrink: 0 }, children: [
+              /* @__PURE__ */ jsx41("span", { style: { fontSize: 15, fontWeight: 700, color: C.t1 }, children: roasFmt(s.breakevenRoas) }),
+              /* @__PURE__ */ jsx41("div", { style: { background: C.acl, borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 700, color: C.acd }, children: "BE ROAS" })
             ] })
           ]
         },
         s.id
       )) }),
-      sheetOpen && openScenario && /* @__PURE__ */ jsxs37("div", { style: { position: "fixed", inset: 0, zIndex: 1e3 }, children: [
-        /* @__PURE__ */ jsx40("div", { onClick: () => setOpenId(null), style: { position: "absolute", inset: 0, background: "rgba(0,0,0,0.45)" } }),
-        /* @__PURE__ */ jsxs37("div", { style: { position: "absolute", bottom: 0, left: 0, right: 0, background: C.card, borderRadius: "20px 20px 0 0", maxHeight: "82vh", display: "flex", flexDirection: "column", overflow: "hidden" }, children: [
-          /* @__PURE__ */ jsxs37("div", { style: { padding: "12px 16px 10px", borderBottom: `1px solid ${C.border}`, flexShrink: 0 }, children: [
-            /* @__PURE__ */ jsx40("div", { style: { width: 36, height: 4, borderRadius: 2, background: C.border2, margin: "0 auto 12px" } }),
-            /* @__PURE__ */ jsxs37("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-              /* @__PURE__ */ jsx40("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: openScenario.productName }),
-              /* @__PURE__ */ jsx40(
+      sheetOpen && openScenario && /* @__PURE__ */ jsxs38("div", { style: { position: "fixed", inset: 0, zIndex: 1e3 }, children: [
+        /* @__PURE__ */ jsx41("div", { onClick: () => setOpenId(null), style: { position: "absolute", inset: 0, background: "rgba(0,0,0,0.45)" } }),
+        /* @__PURE__ */ jsxs38("div", { style: { position: "absolute", bottom: 0, left: 0, right: 0, background: C.card, borderRadius: "20px 20px 0 0", maxHeight: "82vh", display: "flex", flexDirection: "column", overflow: "hidden" }, children: [
+          /* @__PURE__ */ jsxs38("div", { style: { padding: "12px 16px 10px", borderBottom: `1px solid ${C.border}`, flexShrink: 0 }, children: [
+            /* @__PURE__ */ jsx41("div", { style: { width: 36, height: 4, borderRadius: 2, background: C.border2, margin: "0 auto 12px" } }),
+            /* @__PURE__ */ jsxs38("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+              /* @__PURE__ */ jsx41("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: openScenario.productName }),
+              /* @__PURE__ */ jsx41(
                 "button",
                 {
                   onClick: () => setOpenId(null),
@@ -118898,18 +119115,18 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
               )
             ] })
           ] }),
-          /* @__PURE__ */ jsxs37("div", { style: { overflowY: "auto", flex: 1, padding: "10px 0" }, children: [
+          /* @__PURE__ */ jsxs38("div", { style: { overflowY: "auto", flex: 1, padding: "10px 0" }, children: [
             ROWS.map((row) => {
               if (row.section) {
-                return /* @__PURE__ */ jsx40("div", { style: { padding: "8px 16px 4px", fontSize: 10.5, fontWeight: 700, color: C.acc, textTransform: "uppercase", letterSpacing: 0.6 }, children: row.section }, row.section);
+                return /* @__PURE__ */ jsx41("div", { style: { padding: "8px 16px 4px", fontSize: 10.5, fontWeight: 700, color: C.acc, textTransform: "uppercase", letterSpacing: 0.6 }, children: row.section }, row.section);
               }
               const rowBg = row.highlight ? "#edf7f0" : "transparent";
-              return /* @__PURE__ */ jsxs37("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 16px", background: rowBg, borderBottom: `1px solid ${C.border}` }, children: [
-                /* @__PURE__ */ jsx40("div", { style: { fontSize: 12.5, color: row.bold ? C.t1 : C.t2, fontWeight: row.bold ? 700 : 500, flex: 1, minWidth: 0, paddingRight: 12 }, children: row.label }),
-                /* @__PURE__ */ jsx40("div", { style: { fontSize: 12.5, fontWeight: row.valueBold ? 700 : row.bold ? 700 : 500, color: C.t1, flexShrink: 0, fontVariantNumeric: "tabular-nums" }, children: row.render(openScenario) })
+              return /* @__PURE__ */ jsxs38("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 16px", background: rowBg, borderBottom: `1px solid ${C.border}` }, children: [
+                /* @__PURE__ */ jsx41("div", { style: { fontSize: 12.5, color: row.bold ? C.t1 : C.t2, fontWeight: row.bold ? 700 : 500, flex: 1, minWidth: 0, paddingRight: 12 }, children: row.label }),
+                /* @__PURE__ */ jsx41("div", { style: { fontSize: 12.5, fontWeight: row.valueBold ? 700 : row.bold ? 700 : 500, color: C.t1, flexShrink: 0, fontVariantNumeric: "tabular-nums" }, children: row.render(openScenario) })
               ] }, row.key);
             }),
-            /* @__PURE__ */ jsx40("div", { style: { fontSize: 11, color: C.t3, padding: "10px 16px" }, children: "\u20B9 values in K are rounded as per the pricing calculator. Net revenue, COGS, GM, S&D and CM1 are after returns; % are on net revenue." })
+            /* @__PURE__ */ jsx41("div", { style: { fontSize: 11, color: C.t3, padding: "10px 16px" }, children: "\u20B9 values in K are rounded as per the pricing calculator. Net revenue, COGS, GM, S&D and CM1 are after returns; % are on net revenue." })
           ] })
         ] })
       ] })
@@ -118918,13 +119135,13 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
   const thSt = { padding: "11px 16px", fontWeight: 700, fontSize: 12.5, color: "#fff", background: C.acd, whiteSpace: "nowrap", borderRight: `1px solid rgba(255,255,255,0.1)`, boxSizing: "border-box" };
   const tdSt = { padding: "9px 16px", fontSize: 12.5, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", borderBottom: `1px solid ${C.border}`, borderRight: `1px solid ${C.border}`, boxSizing: "border-box" };
   const stickyCol = { position: "sticky", left: 0, boxShadow: `inset -1px 0 0 ${C.border}` };
-  return /* @__PURE__ */ jsxs37("div", { style: { width: "fit-content", alignSelf: "flex-start", background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 20, display: "flex", flexDirection: "column", gap: 14, boxSizing: "border-box" }, children: [
-    /* @__PURE__ */ jsxs37("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }, children: [
-      /* @__PURE__ */ jsxs37("div", { style: { minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx40("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1 }, children: "Saved Scenarios \u2014 MRP, Selling Price & Unit Economics" }),
-        /* @__PURE__ */ jsx40("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 3 }, children: gmSubtitle })
+  return /* @__PURE__ */ jsxs38("div", { style: { width: "fit-content", alignSelf: "flex-start", background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 20, display: "flex", flexDirection: "column", gap: 14, boxSizing: "border-box" }, children: [
+    /* @__PURE__ */ jsxs38("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }, children: [
+      /* @__PURE__ */ jsxs38("div", { style: { minWidth: 0 }, children: [
+        /* @__PURE__ */ jsx41("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1 }, children: "Saved Scenarios \u2014 MRP, Selling Price & Unit Economics" }),
+        /* @__PURE__ */ jsx41("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 3 }, children: gmSubtitle })
       ] }),
-      /* @__PURE__ */ jsx40(
+      /* @__PURE__ */ jsx41(
         "button",
         {
           onClick: onReset,
@@ -118933,16 +119150,16 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
         }
       )
     ] }),
-    /* @__PURE__ */ jsx40("div", { style: { borderRadius: 10, border: `1px solid ${C.border}` }, children: /* @__PURE__ */ jsxs37("table", { style: { borderCollapse: "collapse", tableLayout: "fixed", width: 230 + scenarios.length * 220, minWidth: "100%" }, children: [
-      /* @__PURE__ */ jsxs37("colgroup", { children: [
-        /* @__PURE__ */ jsx40("col", { style: { width: 230 } }),
-        enriched.map((s) => /* @__PURE__ */ jsx40("col", { style: { width: 220 } }, s.id))
+    /* @__PURE__ */ jsx41("div", { style: { borderRadius: 10, border: `1px solid ${C.border}` }, children: /* @__PURE__ */ jsxs38("table", { style: { borderCollapse: "collapse", tableLayout: "fixed", width: 230 + scenarios.length * 220, minWidth: "100%" }, children: [
+      /* @__PURE__ */ jsxs38("colgroup", { children: [
+        /* @__PURE__ */ jsx41("col", { style: { width: 230 } }),
+        enriched.map((s) => /* @__PURE__ */ jsx41("col", { style: { width: 220 } }, s.id))
       ] }),
-      /* @__PURE__ */ jsx40("thead", { children: /* @__PURE__ */ jsxs37("tr", { children: [
-        /* @__PURE__ */ jsx40("th", { style: { ...thSt, ...stickyCol, background: C.acd, zIndex: 2, textAlign: "left", verticalAlign: "top" }, children: "Line item" }),
-        enriched.map((s) => /* @__PURE__ */ jsx40("th", { style: { ...thSt, textAlign: "right", whiteSpace: "normal", verticalAlign: "top" }, children: /* @__PURE__ */ jsxs37("div", { style: { display: "flex", alignItems: "flex-start", justifyContent: "flex-end", gap: 6, minWidth: 0 }, children: [
-          /* @__PURE__ */ jsx40("span", { style: { minWidth: 0, flex: "0 1 auto", overflowWrap: "anywhere", wordBreak: "break-word", whiteSpace: "normal", lineHeight: 1.35, textAlign: "left" }, children: s.productName }),
-          /* @__PURE__ */ jsx40(
+      /* @__PURE__ */ jsx41("thead", { children: /* @__PURE__ */ jsxs38("tr", { children: [
+        /* @__PURE__ */ jsx41("th", { style: { ...thSt, ...stickyCol, background: C.acd, zIndex: 2, textAlign: "left", verticalAlign: "top" }, children: "Line item" }),
+        enriched.map((s) => /* @__PURE__ */ jsx41("th", { style: { ...thSt, textAlign: "right", whiteSpace: "normal", verticalAlign: "top" }, children: /* @__PURE__ */ jsxs38("div", { style: { display: "flex", alignItems: "flex-start", justifyContent: "flex-end", gap: 6, minWidth: 0 }, children: [
+          /* @__PURE__ */ jsx41("span", { style: { minWidth: 0, flex: "0 1 auto", overflowWrap: "anywhere", wordBreak: "break-word", whiteSpace: "normal", lineHeight: 1.35, textAlign: "left" }, children: s.productName }),
+          /* @__PURE__ */ jsx41(
             "button",
             {
               onClick: () => onRemove(s.id),
@@ -118953,25 +119170,25 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
           )
         ] }) }, s.id))
       ] }) }),
-      /* @__PURE__ */ jsx40("tbody", { children: ROWS.map((row) => {
+      /* @__PURE__ */ jsx41("tbody", { children: ROWS.map((row) => {
         if (row.section) {
-          return /* @__PURE__ */ jsx40("tr", { children: /* @__PURE__ */ jsx40("td", { colSpan: enriched.length + 1, style: { padding: "6px 16px", fontSize: 10.5, fontWeight: 700, color: C.acc, textTransform: "uppercase", letterSpacing: 0.6, background: C.acl, borderBottom: `1px solid ${C.border}` }, children: row.section }) }, row.section);
+          return /* @__PURE__ */ jsx41("tr", { children: /* @__PURE__ */ jsx41("td", { colSpan: enriched.length + 1, style: { padding: "6px 16px", fontSize: 10.5, fontWeight: 700, color: C.acc, textTransform: "uppercase", letterSpacing: 0.6, background: C.acl, borderBottom: `1px solid ${C.border}` }, children: row.section }) }, row.section);
         }
         const rowBg = row.highlight ? "#edf7f0" : "#fff";
-        return /* @__PURE__ */ jsxs37("tr", { style: { background: rowBg }, children: [
-          /* @__PURE__ */ jsx40("td", { style: { ...tdSt, ...stickyCol, color: row.bold ? C.t1 : C.t2, fontWeight: row.bold ? 700 : 500, background: rowBg, overflow: "hidden", textOverflow: "ellipsis" }, children: row.label }),
-          enriched.map((s) => /* @__PURE__ */ jsx40("td", { style: { ...tdSt, textAlign: "right", fontWeight: row.valueBold ? 700 : row.bold ? 700 : 500, color: C.t1, background: rowBg, overflow: "hidden", textOverflow: "ellipsis" }, children: row.render(s) }, s.id))
+        return /* @__PURE__ */ jsxs38("tr", { style: { background: rowBg }, children: [
+          /* @__PURE__ */ jsx41("td", { style: { ...tdSt, ...stickyCol, color: row.bold ? C.t1 : C.t2, fontWeight: row.bold ? 700 : 500, background: rowBg, overflow: "hidden", textOverflow: "ellipsis" }, children: row.label }),
+          enriched.map((s) => /* @__PURE__ */ jsx41("td", { style: { ...tdSt, textAlign: "right", fontWeight: row.valueBold ? 700 : row.bold ? 700 : 500, color: C.t1, background: rowBg, overflow: "hidden", textOverflow: "ellipsis" }, children: row.render(s) }, s.id))
         ] }, row.key);
       }) })
     ] }) }),
-    /* @__PURE__ */ jsx40("div", { style: { fontSize: 11, color: C.t3, width: 0, minWidth: "100%" }, children: "\u20B9 values in K are rounded as per the pricing calculator. Net revenue, COGS, GM, S&D and CM1 are after returns; % are on net revenue." })
+    /* @__PURE__ */ jsx41("div", { style: { fontSize: 11, color: C.t3, width: 0, minWidth: "100%" }, children: "\u20B9 values in K are rounded as per the pricing calculator. Net revenue, COGS, GM, S&D and CM1 are after returns; % are on net revenue." })
   ] });
 }
 
-// .pnl-src/src/pnl/B2BCostingCalculator.jsx
+// frido-data-connector/.pnl-src/src/pnl/B2BCostingCalculator.jsx
 init_define_import_meta_env();
-import { useState as useState26, useMemo as useMemo12 } from "react";
-import { Fragment as Fragment20, jsx as jsx41, jsxs as jsxs38 } from "react/jsx-runtime";
+import { useState as useState27, useMemo as useMemo12 } from "react";
+import { Fragment as Fragment20, jsx as jsx42, jsxs as jsxs39 } from "react/jsx-runtime";
 var DEFAULT_ASSUMPTIONS = {
   inboundRatePct: 10,
   // % of COGS
@@ -118996,16 +119213,16 @@ var MODES = [
   { id: "profit", label: "Solve for Profit", sub: "A buyer named a price \u2192 calculate my real profit" }
 ];
 function Card5({ children, style }) {
-  return /* @__PURE__ */ jsx41("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
+  return /* @__PURE__ */ jsx42("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
 }
 function SectionLabel3({ children }) {
-  return /* @__PURE__ */ jsx41("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
+  return /* @__PURE__ */ jsx42("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
 }
 function NumField2({ label, value, onChange: onChange2, suffix, prefix, min = 0, step = "any", width }) {
   const text = value === "" || value == null ? "" : String(value);
-  return /* @__PURE__ */ jsxs38("label", { style: { display: "flex", flexDirection: "column", gap: 4, width }, children: [
-    /* @__PURE__ */ jsx41("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
-    /* @__PURE__ */ jsxs38("div", { style: {
+  return /* @__PURE__ */ jsxs39("label", { style: { display: "flex", flexDirection: "column", gap: 4, width }, children: [
+    /* @__PURE__ */ jsx42("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
+    /* @__PURE__ */ jsxs39("div", { style: {
       display: "flex",
       alignItems: "center",
       gap: 4,
@@ -119016,8 +119233,8 @@ function NumField2({ label, value, onChange: onChange2, suffix, prefix, min = 0,
       border: `1px solid ${C.border2}`,
       background: "#fff"
     }, children: [
-      prefix && /* @__PURE__ */ jsx41("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: prefix }),
-      /* @__PURE__ */ jsx41(
+      prefix && /* @__PURE__ */ jsx42("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: prefix }),
+      /* @__PURE__ */ jsx42(
         "input",
         {
           type: "number",
@@ -119043,47 +119260,47 @@ function NumField2({ label, value, onChange: onChange2, suffix, prefix, min = 0,
           }
         }
       ),
-      suffix && /* @__PURE__ */ jsx41("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: suffix }),
-      /* @__PURE__ */ jsx41("span", { style: { flex: 1 } })
+      suffix && /* @__PURE__ */ jsx42("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: suffix }),
+      /* @__PURE__ */ jsx42("span", { style: { flex: 1 } })
     ] })
   ] });
 }
 function KpiTile3({ label, value, sub, negative }) {
-  return /* @__PURE__ */ jsxs38("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }, children: [
-    /* @__PURE__ */ jsx41("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
-    /* @__PURE__ */ jsx41("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1, marginTop: 4 }, children: value }),
-    sub && /* @__PURE__ */ jsx41("div", { style: { fontSize: 11, color: C.t3, marginTop: 2 }, children: sub })
+  return /* @__PURE__ */ jsxs39("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }, children: [
+    /* @__PURE__ */ jsx42("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
+    /* @__PURE__ */ jsx42("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1, marginTop: 4 }, children: value }),
+    sub && /* @__PURE__ */ jsx42("div", { style: { fontSize: 11, color: C.t3, marginTop: 2 }, children: sub })
   ] });
 }
 function CostBar({ label, value, scaleMax, tone }) {
   const barPct = scaleMax > 0 ? Math.max(value !== 0 ? 3 : 0, Math.min(100, value / scaleMax * 100)) : 0;
   const color = tone === "total" ? C.acc : C.t3;
-  return /* @__PURE__ */ jsxs38("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-    /* @__PURE__ */ jsxs38("div", { style: { display: "flex", justifyContent: "space-between", fontSize: tone === "total" ? 13 : 12.5, fontWeight: tone === "total" ? 700 : 500, color: tone === "total" ? C.t1 : C.t2 }, children: [
-      /* @__PURE__ */ jsx41("span", { children: label }),
-      /* @__PURE__ */ jsx41("span", { style: { fontVariantNumeric: "tabular-nums", fontWeight: tone === "total" ? 800 : 600, color: C.t1 }, children: fmtSigned(value) })
+  return /* @__PURE__ */ jsxs39("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+    /* @__PURE__ */ jsxs39("div", { style: { display: "flex", justifyContent: "space-between", fontSize: tone === "total" ? 13 : 12.5, fontWeight: tone === "total" ? 700 : 500, color: tone === "total" ? C.t1 : C.t2 }, children: [
+      /* @__PURE__ */ jsx42("span", { children: label }),
+      /* @__PURE__ */ jsx42("span", { style: { fontVariantNumeric: "tabular-nums", fontWeight: tone === "total" ? 800 : 600, color: C.t1 }, children: fmtSigned(value) })
     ] }),
-    /* @__PURE__ */ jsx41("div", { style: { position: "relative", height: 12, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx41("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
+    /* @__PURE__ */ jsx42("div", { style: { position: "relative", height: 12, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx42("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
   ] });
 }
 function ProductPicker({ productGroups, onApply, initialName = "" }) {
-  const [search, setSearch] = useState26(initialName);
-  const [open, setOpen] = useState26(false);
-  const [highlightIdx, setHighlightIdx] = useState26(0);
+  const [search, setSearch] = useState27(initialName);
+  const [open, setOpen] = useState27(false);
+  const [highlightIdx, setHighlightIdx] = useState27(0);
   const suggestions = useMemo12(() => {
     const q = search.trim().toLowerCase();
     if (!q) return [];
     return productGroups.filter((p) => p.sku.toLowerCase().includes(q) || (p.name || "").toLowerCase().includes(q) || (p.subCategory || "").toLowerCase().includes(q)).slice(0, 8);
   }, [productGroups, search]);
-  const pick2 = (p) => {
+  const pick3 = (p) => {
     onApply(p);
     setSearch(p.name);
     setOpen(false);
   };
-  return /* @__PURE__ */ jsxs38("div", { style: { position: "relative" }, children: [
-    /* @__PURE__ */ jsxs38("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-      /* @__PURE__ */ jsx41("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product (optional \u2014 auto-fills COGS & Weight)" }),
-      /* @__PURE__ */ jsx41(
+  return /* @__PURE__ */ jsxs39("div", { style: { position: "relative" }, children: [
+    /* @__PURE__ */ jsxs39("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+      /* @__PURE__ */ jsx42("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product (optional \u2014 auto-fills COGS & Weight)" }),
+      /* @__PURE__ */ jsx42(
         "input",
         {
           value: search,
@@ -119105,7 +119322,7 @@ function ProductPicker({ productGroups, onApply, initialName = "" }) {
             } else if (e.key === "Enter") {
               e.preventDefault();
               const p = suggestions[highlightIdx];
-              if (p) pick2(p);
+              if (p) pick3(p);
             } else if (e.key === "Escape") {
               setOpen(false);
             }
@@ -119115,15 +119332,15 @@ function ProductPicker({ productGroups, onApply, initialName = "" }) {
         }
       )
     ] }),
-    open && suggestions.length > 0 && /* @__PURE__ */ jsx41("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 240, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs38(
+    open && suggestions.length > 0 && /* @__PURE__ */ jsx42("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 240, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs39(
       "div",
       {
-        onMouseDown: () => pick2(p),
+        onMouseDown: () => pick3(p),
         onMouseEnter: () => setHighlightIdx(i),
         style: { padding: "8px 12px", cursor: "pointer", fontSize: 12.5, borderBottom: `1px solid ${C.border}`, background: i === highlightIdx ? C.acl : "transparent" },
         children: [
-          /* @__PURE__ */ jsx41("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
-          /* @__PURE__ */ jsxs38("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
+          /* @__PURE__ */ jsx42("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
+          /* @__PURE__ */ jsxs39("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
             "COGS \u20B9",
             Math.round(p.cogsPerUnit),
             " \xB7 ",
@@ -119145,8 +119362,8 @@ function newExtraCostRow() {
   return { id: extraCostIdCounter, label: "", value: "", unit: "flat" };
 }
 function ExtraCostRow({ row, onChange: onChange2, onRemove }) {
-  return /* @__PURE__ */ jsxs38("div", { style: { display: "flex", gap: 8, alignItems: "center" }, children: [
-    /* @__PURE__ */ jsx41(
+  return /* @__PURE__ */ jsxs39("div", { style: { display: "flex", gap: 8, alignItems: "center" }, children: [
+    /* @__PURE__ */ jsx42(
       "input",
       {
         value: row.label,
@@ -119155,9 +119372,9 @@ function ExtraCostRow({ row, onChange: onChange2, onRemove }) {
         style: { flex: "1 1 140px", minWidth: 0, boxSizing: "border-box", padding: "6px 10px", borderRadius: 8, border: `1px solid ${C.border2}`, fontSize: 12.5, fontWeight: 600, color: C.t1, background: "#fff", outline: "none" }
       }
     ),
-    /* @__PURE__ */ jsxs38("div", { style: { display: "flex", alignItems: "center", gap: 4, flex: "0 0 auto", border: `1px solid ${C.border2}`, borderRadius: 8, padding: "4px 8px", background: "#fff" }, children: [
-      row.unit === "flat" && /* @__PURE__ */ jsx41("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: "\u20B9" }),
-      /* @__PURE__ */ jsx41(
+    /* @__PURE__ */ jsxs39("div", { style: { display: "flex", alignItems: "center", gap: 4, flex: "0 0 auto", border: `1px solid ${C.border2}`, borderRadius: 8, padding: "4px 8px", background: "#fff" }, children: [
+      row.unit === "flat" && /* @__PURE__ */ jsx42("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: "\u20B9" }),
+      /* @__PURE__ */ jsx42(
         "input",
         {
           type: "number",
@@ -119172,9 +119389,9 @@ function ExtraCostRow({ row, onChange: onChange2, onRemove }) {
           style: { width: `${Math.max(2, String(row.value ?? "").length)}ch`, border: "none", outline: "none", fontSize: 12.5, fontWeight: 700, color: C.t1, background: "transparent" }
         }
       ),
-      row.unit === "pctOfSp" && /* @__PURE__ */ jsx41("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: "%" })
+      row.unit === "pctOfSp" && /* @__PURE__ */ jsx42("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: "%" })
     ] }),
-    /* @__PURE__ */ jsx41(
+    /* @__PURE__ */ jsx42(
       "button",
       {
         onClick: () => onChange2({ ...row, unit: row.unit === "flat" ? "pctOfSp" : "flat" }),
@@ -119183,7 +119400,7 @@ function ExtraCostRow({ row, onChange: onChange2, onRemove }) {
         children: row.unit === "flat" ? "\u20B9/unit" : "% of SP"
       }
     ),
-    /* @__PURE__ */ jsx41(
+    /* @__PURE__ */ jsx42(
       "button",
       {
         onClick: onRemove,
@@ -119196,33 +119413,33 @@ function ExtraCostRow({ row, onChange: onChange2, onRemove }) {
 }
 function B2BCostingCalculator({ productGroups = [], initialProductKey = null, phone = false }) {
   const initProduct = initialProductKey ? productGroups.find((p) => p.sku === initialProductKey) || null : null;
-  const [mode, setMode] = useState26("price");
-  const [assumptions, setAssumptions] = useState26(DEFAULT_ASSUMPTIONS);
+  const [mode, setMode] = useState27("price");
+  const [assumptions, setAssumptions] = useState27(DEFAULT_ASSUMPTIONS);
   const setAssumption = (key, v) => setAssumptions((prev) => ({ ...prev, [key]: v }));
-  const [productName, setProductName] = useState26(initProduct?.name || "");
-  const [cogsPerUnit, setCogsPerUnit] = useState26(initProduct ? Math.round(initProduct.cogsPerUnit * 100) / 100 : "");
-  const [listingPrice, setListingPrice] = useState26("");
-  const [gstPct, setGstPct] = useState26(5);
-  const [volWeightKg, setVolWeightKg] = useState26(initProduct?.weightKg != null ? Math.round(initProduct.weightKg * 100) / 100 : "");
-  const [ebitdaTargetPct, setEbitdaTargetPct] = useState26(DEFAULT_EBITDA_TARGET_PCT);
-  const [givenSellingPriceExGst, setGivenSellingPriceExGst] = useState26("");
-  const [qty, setQty] = useState26(1);
-  const [extraCosts, setExtraCosts] = useState26([]);
+  const [productName, setProductName] = useState27(initProduct?.name || "");
+  const [cogsPerUnit, setCogsPerUnit] = useState27(initProduct ? Math.round(initProduct.cogsPerUnit * 100) / 100 : "");
+  const [listingPrice, setListingPrice] = useState27("");
+  const [gstPct, setGstPct] = useState27(5);
+  const [volWeightKg, setVolWeightKg] = useState27(initProduct?.weightKg != null ? Math.round(initProduct.weightKg * 100) / 100 : "");
+  const [ebitdaTargetPct, setEbitdaTargetPct] = useState27(DEFAULT_EBITDA_TARGET_PCT);
+  const [givenSellingPriceExGst, setGivenSellingPriceExGst] = useState27("");
+  const [qty, setQty] = useState27(1);
+  const [extraCosts, setExtraCosts] = useState27([]);
   const applyProduct = (p) => {
     setProductName(p.name);
     setCogsPerUnit(Math.round(p.cogsPerUnit * 100) / 100);
     setVolWeightKg(p.weightKg != null ? Math.round(p.weightKg * 100) / 100 : "");
   };
-  const [assumptionsOpen, setAssumptionsOpen] = useState26(false);
+  const [assumptionsOpen, setAssumptionsOpen] = useState27(false);
   const assumptionSummary = `Inbound ${assumptions.inboundRatePct}% \xB7 Fwd \u20B9${assumptions.forwardRatePerKg}/kg \xB7 Incentive ${assumptions.sellingIncentivesPct}% \xB7 T&E ${assumptions.travelEventsPct}% \xB7 Employee ${assumptions.employeeCostPct}% \xB7 Office ${assumptions.officeOverheadsPct}% \xB7 PG ${assumptions.pgFinanceCostPct}%`;
-  const assumptionFields = /* @__PURE__ */ jsxs38(Fragment20, { children: [
-    /* @__PURE__ */ jsx41(NumField2, { label: "Inbound Logistics Rate", value: assumptions.inboundRatePct, onChange: (v) => setAssumption("inboundRatePct", v), suffix: "% of COGS", step: 0.1 }),
-    /* @__PURE__ */ jsx41(NumField2, { label: "Forward Logistics Rate", value: assumptions.forwardRatePerKg, onChange: (v) => setAssumption("forwardRatePerKg", v), prefix: "\u20B9", suffix: "/ kg", step: 0.5 }),
-    /* @__PURE__ */ jsx41(NumField2, { label: "Selling Incentives", value: assumptions.sellingIncentivesPct, onChange: (v) => setAssumption("sellingIncentivesPct", v), suffix: "% of SP", step: 0.1 }),
-    /* @__PURE__ */ jsx41(NumField2, { label: "Travelling & Events", value: assumptions.travelEventsPct, onChange: (v) => setAssumption("travelEventsPct", v), suffix: "% of SP", step: 0.1 }),
-    /* @__PURE__ */ jsx41(NumField2, { label: "Employee Cost", value: assumptions.employeeCostPct, onChange: (v) => setAssumption("employeeCostPct", v), suffix: "% of SP", step: 0.1 }),
-    /* @__PURE__ */ jsx41(NumField2, { label: "Office Overheads", value: assumptions.officeOverheadsPct, onChange: (v) => setAssumption("officeOverheadsPct", v), suffix: "% of SP", step: 0.1 }),
-    /* @__PURE__ */ jsx41(NumField2, { label: "PG / Finance Cost", value: assumptions.pgFinanceCostPct, onChange: (v) => setAssumption("pgFinanceCostPct", v), suffix: "% of SP", step: 0.1 })
+  const assumptionFields = /* @__PURE__ */ jsxs39(Fragment20, { children: [
+    /* @__PURE__ */ jsx42(NumField2, { label: "Inbound Logistics Rate", value: assumptions.inboundRatePct, onChange: (v) => setAssumption("inboundRatePct", v), suffix: "% of COGS", step: 0.1 }),
+    /* @__PURE__ */ jsx42(NumField2, { label: "Forward Logistics Rate", value: assumptions.forwardRatePerKg, onChange: (v) => setAssumption("forwardRatePerKg", v), prefix: "\u20B9", suffix: "/ kg", step: 0.5 }),
+    /* @__PURE__ */ jsx42(NumField2, { label: "Selling Incentives", value: assumptions.sellingIncentivesPct, onChange: (v) => setAssumption("sellingIncentivesPct", v), suffix: "% of SP", step: 0.1 }),
+    /* @__PURE__ */ jsx42(NumField2, { label: "Travelling & Events", value: assumptions.travelEventsPct, onChange: (v) => setAssumption("travelEventsPct", v), suffix: "% of SP", step: 0.1 }),
+    /* @__PURE__ */ jsx42(NumField2, { label: "Employee Cost", value: assumptions.employeeCostPct, onChange: (v) => setAssumption("employeeCostPct", v), suffix: "% of SP", step: 0.1 }),
+    /* @__PURE__ */ jsx42(NumField2, { label: "Office Overheads", value: assumptions.officeOverheadsPct, onChange: (v) => setAssumption("officeOverheadsPct", v), suffix: "% of SP", step: 0.1 }),
+    /* @__PURE__ */ jsx42(NumField2, { label: "PG / Finance Cost", value: assumptions.pgFinanceCostPct, onChange: (v) => setAssumption("pgFinanceCostPct", v), suffix: "% of SP", step: 0.1 })
   ] });
   const addExtraCost = () => setExtraCosts((prev) => [...prev, newExtraCostRow()]);
   const updateExtraCost = (id, next) => setExtraCosts((prev) => prev.map((r) => r.id === id ? next : r));
@@ -119284,14 +119501,14 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
       qty: q
     };
   }, [cogsPerUnit, volWeightKg, listingPrice, gstPct, ebitdaTargetPct, givenSellingPriceExGst, qty, assumptions, extraCosts, mode]);
-  return /* @__PURE__ */ jsxs38("div", { style: { display: "flex", flexDirection: "column", gap: 12, maxWidth: 1220 }, children: [
-    /* @__PURE__ */ jsx41("style", { children: `
+  return /* @__PURE__ */ jsxs39("div", { style: { display: "flex", flexDirection: "column", gap: 12, maxWidth: 1220 }, children: [
+    /* @__PURE__ */ jsx42("style", { children: `
         input.pnl-no-spinner::-webkit-outer-spin-button,
         input.pnl-no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         input.pnl-no-spinner { -moz-appearance: textfield; }
       ` }),
-    phone ? /* @__PURE__ */ jsxs38(Fragment20, { children: [
-      /* @__PURE__ */ jsx41(
+    phone ? /* @__PURE__ */ jsxs39(Fragment20, { children: [
+      /* @__PURE__ */ jsx42(
         ToolIntro,
         {
           title: "B2B Costing",
@@ -119299,13 +119516,13 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
           long: "Cost-plus pricing from the business's B2B costing sheet: COGS, inbound and forward logistics, then selling incentives, travel, employee, office and PG / finance costs as % of the selling price. Solve for Price: the price that meets the EBITDA target. Solve for Profit: the EBITDA a named price leaves."
         }
       ),
-      /* @__PURE__ */ jsx41(SegmentToggle, { options: MODES, value: mode, onChange: setMode, label: "Calculation", full: true })
-    ] }) : /* @__PURE__ */ jsxs38("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }, children: [
-      /* @__PURE__ */ jsxs38("div", { children: [
-        /* @__PURE__ */ jsx41("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "B2B Costing Calculator" }),
-        /* @__PURE__ */ jsx41("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: mode === "price" ? "Enter a product's cost and target EBITDA% to work out the Selling Price to quote a B2B/Stockist buyer." : "Enter the Selling Price a buyer has named to see the real EBITDA%/profit it leaves you." })
+      /* @__PURE__ */ jsx42(SegmentToggle, { options: MODES, value: mode, onChange: setMode, label: "Calculation", full: true })
+    ] }) : /* @__PURE__ */ jsxs39("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }, children: [
+      /* @__PURE__ */ jsxs39("div", { children: [
+        /* @__PURE__ */ jsx42("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "B2B Costing Calculator" }),
+        /* @__PURE__ */ jsx42("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: mode === "price" ? "Enter a product's cost and target EBITDA% to work out the Selling Price to quote a B2B/Stockist buyer." : "Enter the Selling Price a buyer has named to see the real EBITDA%/profit it leaves you." })
       ] }),
-      /* @__PURE__ */ jsx41("div", { style: { display: "flex", gap: 4, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: 4 }, children: MODES.map((m) => /* @__PURE__ */ jsx41(
+      /* @__PURE__ */ jsx42("div", { style: { display: "flex", gap: 4, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: 4 }, children: MODES.map((m) => /* @__PURE__ */ jsx42(
         "button",
         {
           onClick: () => setMode(m.id),
@@ -119326,49 +119543,49 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
         m.id
       )) })
     ] }),
-    phone && /* @__PURE__ */ jsxs38(
+    phone && /* @__PURE__ */ jsxs39(
       "button",
       {
         type: "button",
         onClick: () => setAssumptionsOpen(true),
         style: { display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 56, padding: "10px 14px", border: `1px solid ${C.border}`, borderRadius: 14, background: C.card, textAlign: "left", fontFamily: "var(--font)", cursor: "pointer" },
         children: [
-          /* @__PURE__ */ jsxs38("span", { style: { flex: 1, minWidth: 0 }, children: [
-            /* @__PURE__ */ jsx41("b", { style: { display: "block", fontSize: 13.5, color: C.m.ink }, children: "Assumptions \xB7 7 set" }),
-            /* @__PURE__ */ jsx41("span", { style: { display: "block", fontSize: 12, color: C.m.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, children: assumptionSummary })
+          /* @__PURE__ */ jsxs39("span", { style: { flex: 1, minWidth: 0 }, children: [
+            /* @__PURE__ */ jsx42("b", { style: { display: "block", fontSize: 13.5, color: C.m.ink }, children: "Assumptions \xB7 7 set" }),
+            /* @__PURE__ */ jsx42("span", { style: { display: "block", fontSize: 12, color: C.m.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, children: assumptionSummary })
           ] }),
-          /* @__PURE__ */ jsx41("span", { "aria-hidden": "true", style: { color: C.m.muted, fontSize: 16 }, children: "\u203A" })
+          /* @__PURE__ */ jsx42("span", { "aria-hidden": "true", style: { color: C.m.muted, fontSize: 16 }, children: "\u203A" })
         ]
       }
     ),
-    /* @__PURE__ */ jsx41(BottomSheet, { open: phone && assumptionsOpen, onClose: () => setAssumptionsOpen(false), title: "Assumptions", children: /* @__PURE__ */ jsx41("div", { className: "pnl-tool-phone", style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 12, paddingBottom: 8 }, children: assumptionFields }) }),
-    !phone && /* @__PURE__ */ jsxs38(Card5, { style: { padding: "16px 22px", gap: 12 }, children: [
-      /* @__PURE__ */ jsx41(SectionLabel3, { children: "Shared Assumptions \u2014 adjust to match your business" }),
-      /* @__PURE__ */ jsx41("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }, children: assumptionFields })
+    /* @__PURE__ */ jsx42(BottomSheet, { open: phone && assumptionsOpen, onClose: () => setAssumptionsOpen(false), title: "Assumptions", children: /* @__PURE__ */ jsx42("div", { className: "pnl-tool-phone", style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 12, paddingBottom: 8 }, children: assumptionFields }) }),
+    !phone && /* @__PURE__ */ jsxs39(Card5, { style: { padding: "16px 22px", gap: 12 }, children: [
+      /* @__PURE__ */ jsx42(SectionLabel3, { children: "Shared Assumptions \u2014 adjust to match your business" }),
+      /* @__PURE__ */ jsx42("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }, children: assumptionFields })
     ] }),
-    /* @__PURE__ */ jsxs38("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
-      /* @__PURE__ */ jsx41("div", { style: { flex: phone ? "1 1 100%" : "1 1 340px", display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs38(Card5, { style: { flex: 1, gap: 14, padding: 16, minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx41(SectionLabel3, { children: "Product Inputs" }),
-        /* @__PURE__ */ jsx41(ProductPicker, { productGroups, onApply: applyProduct, initialName: initProduct?.name || "" }),
-        productName && /* @__PURE__ */ jsx41("div", { style: { fontSize: 12.5, fontWeight: 700, color: C.t1 }, children: productName }),
-        /* @__PURE__ */ jsxs38("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
-          /* @__PURE__ */ jsx41(NumField2, { label: "COGS / Unit", value: cogsPerUnit, onChange: setCogsPerUnit, prefix: "\u20B9", step: 0.01 }),
-          /* @__PURE__ */ jsx41(NumField2, { label: "Vol. Weight", value: volWeightKg, onChange: setVolWeightKg, suffix: "kg/unit", step: 0.01 })
+    /* @__PURE__ */ jsxs39("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
+      /* @__PURE__ */ jsx42("div", { style: { flex: phone ? "1 1 100%" : "1 1 340px", display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs39(Card5, { style: { flex: 1, gap: 14, padding: 16, minWidth: 0 }, children: [
+        /* @__PURE__ */ jsx42(SectionLabel3, { children: "Product Inputs" }),
+        /* @__PURE__ */ jsx42(ProductPicker, { productGroups, onApply: applyProduct, initialName: initProduct?.name || "" }),
+        productName && /* @__PURE__ */ jsx42("div", { style: { fontSize: 12.5, fontWeight: 700, color: C.t1 }, children: productName }),
+        /* @__PURE__ */ jsxs39("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
+          /* @__PURE__ */ jsx42(NumField2, { label: "COGS / Unit", value: cogsPerUnit, onChange: setCogsPerUnit, prefix: "\u20B9", step: 0.01 }),
+          /* @__PURE__ */ jsx42(NumField2, { label: "Vol. Weight", value: volWeightKg, onChange: setVolWeightKg, suffix: "kg/unit", step: 0.01 })
         ] }),
         phone ? (
           // Phone (§5): Listing Price, then GST as its own full-width segmented row
-          /* @__PURE__ */ jsxs38(Fragment20, { children: [
-            /* @__PURE__ */ jsx41(NumField2, { label: "Listing Price (MRP)", value: listingPrice, onChange: setListingPrice, prefix: "\u20B9", step: 1 }),
-            /* @__PURE__ */ jsxs38("div", { children: [
-              /* @__PURE__ */ jsx41("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: "GST %" }),
-              /* @__PURE__ */ jsx41(SegmentToggle, { options: GST_PRESETS2.map((g) => ({ id: g, label: `${g}%` })), value: gstPct, onChange: setGstPct, label: "GST", full: true })
+          /* @__PURE__ */ jsxs39(Fragment20, { children: [
+            /* @__PURE__ */ jsx42(NumField2, { label: "Listing Price (MRP)", value: listingPrice, onChange: setListingPrice, prefix: "\u20B9", step: 1 }),
+            /* @__PURE__ */ jsxs39("div", { children: [
+              /* @__PURE__ */ jsx42("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: "GST %" }),
+              /* @__PURE__ */ jsx42(SegmentToggle, { options: GST_PRESETS2.map((g) => ({ id: g, label: `${g}%` })), value: gstPct, onChange: setGstPct, label: "GST", full: true })
             ] })
           ] })
-        ) : /* @__PURE__ */ jsxs38("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
-          /* @__PURE__ */ jsx41(NumField2, { label: "Listing Price (MRP)", value: listingPrice, onChange: setListingPrice, prefix: "\u20B9", step: 1 }),
-          /* @__PURE__ */ jsxs38("div", { children: [
-            /* @__PURE__ */ jsx41("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: "GST %" }),
-            /* @__PURE__ */ jsx41("div", { style: { display: "flex", gap: 4 }, children: GST_PRESETS2.map((g) => /* @__PURE__ */ jsxs38(
+        ) : /* @__PURE__ */ jsxs39("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
+          /* @__PURE__ */ jsx42(NumField2, { label: "Listing Price (MRP)", value: listingPrice, onChange: setListingPrice, prefix: "\u20B9", step: 1 }),
+          /* @__PURE__ */ jsxs39("div", { children: [
+            /* @__PURE__ */ jsx42("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: "GST %" }),
+            /* @__PURE__ */ jsx42("div", { style: { display: "flex", gap: 4 }, children: GST_PRESETS2.map((g) => /* @__PURE__ */ jsxs39(
               "button",
               {
                 onClick: () => setGstPct(g),
@@ -119393,12 +119610,12 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
             )) })
           ] })
         ] }),
-        mode === "price" ? /* @__PURE__ */ jsx41(NumField2, { label: "EBITDA Target", value: ebitdaTargetPct, onChange: setEbitdaTargetPct, suffix: "% of SP", step: 0.5 }) : /* @__PURE__ */ jsx41(NumField2, { label: "Selling Price (ex-GST, as named by buyer)", value: givenSellingPriceExGst, onChange: setGivenSellingPriceExGst, prefix: "\u20B9", step: 1 }),
-        /* @__PURE__ */ jsx41(NumField2, { label: "Qty", value: qty, onChange: setQty, min: 1, step: 1 }),
-        /* @__PURE__ */ jsxs38("div", { style: { display: "flex", flexDirection: "column", gap: 8, paddingTop: 6, borderTop: `1px solid ${C.border}` }, children: [
-          /* @__PURE__ */ jsxs38("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-            /* @__PURE__ */ jsx41(SectionLabel3, { children: "Additional Costs" }),
-            /* @__PURE__ */ jsx41(
+        mode === "price" ? /* @__PURE__ */ jsx42(NumField2, { label: "EBITDA Target", value: ebitdaTargetPct, onChange: setEbitdaTargetPct, suffix: "% of SP", step: 0.5 }) : /* @__PURE__ */ jsx42(NumField2, { label: "Selling Price (ex-GST, as named by buyer)", value: givenSellingPriceExGst, onChange: setGivenSellingPriceExGst, prefix: "\u20B9", step: 1 }),
+        /* @__PURE__ */ jsx42(NumField2, { label: "Qty", value: qty, onChange: setQty, min: 1, step: 1 }),
+        /* @__PURE__ */ jsxs39("div", { style: { display: "flex", flexDirection: "column", gap: 8, paddingTop: 6, borderTop: `1px solid ${C.border}` }, children: [
+          /* @__PURE__ */ jsxs39("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+            /* @__PURE__ */ jsx42(SectionLabel3, { children: "Additional Costs" }),
+            /* @__PURE__ */ jsx42(
               "button",
               {
                 onClick: addExtraCost,
@@ -119407,17 +119624,17 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
               }
             )
           ] }),
-          extraCosts.length === 0 && /* @__PURE__ */ jsx41("div", { style: { fontSize: 11.5, color: C.t3 }, children: 'No additional costs added \u2014 click "+ Add Cost" for anything not covered above (e.g. Insurance, Special Packaging).' }),
-          extraCosts.map((row) => /* @__PURE__ */ jsx41(ExtraCostRow, { row, onChange: (next) => updateExtraCost(row.id, next), onRemove: () => removeExtraCost(row.id) }, row.id))
+          extraCosts.length === 0 && /* @__PURE__ */ jsx42("div", { style: { fontSize: 11.5, color: C.t3 }, children: 'No additional costs added \u2014 click "+ Add Cost" for anything not covered above (e.g. Insurance, Special Packaging).' }),
+          extraCosts.map((row) => /* @__PURE__ */ jsx42(ExtraCostRow, { row, onChange: (next) => updateExtraCost(row.id, next), onRemove: () => removeExtraCost(row.id) }, row.id))
         ] }),
-        !(parseFloat(cogsPerUnit) > 0) && /* @__PURE__ */ jsxs38("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 14px" }, children: [
+        !(parseFloat(cogsPerUnit) > 0) && /* @__PURE__ */ jsxs39("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 14px" }, children: [
           "Enter COGS/Unit (or pick a product above) to see the calculated ",
           mode === "price" ? "Selling Price" : "Profit",
           "."
         ] })
       ] }) }),
-      /* @__PURE__ */ jsx41("div", { style: { flex: phone ? "1 1 100%" : "1 1 460px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: result && !result.invalid && !result.needsPrice ? /* @__PURE__ */ jsxs38(Fragment20, { children: [
-        /* @__PURE__ */ jsxs38("div", { style: {
+      /* @__PURE__ */ jsx42("div", { style: { flex: phone ? "1 1 100%" : "1 1 460px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: result && !result.invalid && !result.needsPrice ? /* @__PURE__ */ jsxs39(Fragment20, { children: [
+        /* @__PURE__ */ jsxs39("div", { style: {
           background: result.statusOk ? "linear-gradient(135deg, #fff 55%, #f0fdf4 100%)" : "linear-gradient(135deg, #fff 55%, #fef2f2 100%)",
           border: `1px solid ${C.border}`,
           borderRadius: 14,
@@ -119428,50 +119645,50 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
           flexWrap: "wrap",
           gap: 16
         }, children: [
-          /* @__PURE__ */ jsxs38("div", { children: [
-            /* @__PURE__ */ jsxs38("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: [
+          /* @__PURE__ */ jsxs39("div", { children: [
+            /* @__PURE__ */ jsxs39("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: [
               mode === "price" ? "Selling Price incl. GST" : "Resulting EBITDA %",
               " ",
-              !result.statusOk && /* @__PURE__ */ jsx41("span", { style: { color: C.red.tx }, children: "\u2014 EXCEEDS MRP" })
+              !result.statusOk && /* @__PURE__ */ jsx42("span", { style: { color: C.red.tx }, children: "\u2014 EXCEEDS MRP" })
             ] }),
-            /* @__PURE__ */ jsx41("div", { style: { fontSize: 28, fontWeight: 800, color: mode === "profit" && result.ebitdaPct < 0 ? C.red.tx : C.t1, marginTop: 4 }, children: mode === "price" ? fmtSigned(result.spInclGst) : result.ebitdaPct != null ? `${result.ebitdaPct.toFixed(1)}%` : "\u2014" })
+            /* @__PURE__ */ jsx42("div", { style: { fontSize: 28, fontWeight: 800, color: mode === "profit" && result.ebitdaPct < 0 ? C.red.tx : C.t1, marginTop: 4 }, children: mode === "price" ? fmtSigned(result.spInclGst) : result.ebitdaPct != null ? `${result.ebitdaPct.toFixed(1)}%` : "\u2014" })
           ] }),
-          /* @__PURE__ */ jsxs38("div", { style: { textAlign: phone ? "left" : "right", ...phone ? { flexBasis: "100%", marginTop: -8 } : {} }, children: [
-            mode === "price" ? /* @__PURE__ */ jsxs38("div", { style: { fontSize: phone ? 12.5 : 11, color: C.t3 }, children: [
+          /* @__PURE__ */ jsxs39("div", { style: { textAlign: phone ? "left" : "right", ...phone ? { flexBasis: "100%", marginTop: -8 } : {} }, children: [
+            mode === "price" ? /* @__PURE__ */ jsxs39("div", { style: { fontSize: phone ? 12.5 : 11, color: C.t3 }, children: [
               "SP ex-GST: ",
               fmtPrice2(result.sellingPriceExGst),
               " exact \xB7 ",
               fmtPrice2(result.roundedSp),
               " quoted"
-            ] }) : /* @__PURE__ */ jsxs38("div", { style: { fontSize: phone ? 12.5 : 11, color: C.t3 }, children: [
+            ] }) : /* @__PURE__ */ jsxs39("div", { style: { fontSize: phone ? 12.5 : 11, color: C.t3 }, children: [
               "SP incl. GST: ",
               fmtSigned(result.spInclGst),
               " \xB7 EBITDA/unit: ",
               fmtSigned(result.ebitdaAmount)
             ] }),
-            /* @__PURE__ */ jsx41("div", { style: { fontSize: 14, fontWeight: 700, color: !result.hasListing ? C.t3 : result.statusOk ? C.green.tx : C.red.tx, marginTop: 2 }, children: !result.hasListing ? "Enter listing price to check" : result.statusOk ? "\u2713 OK \u2014 within Listing Price" : "\u26A0 SP exceeds Listing Price" })
+            /* @__PURE__ */ jsx42("div", { style: { fontSize: 14, fontWeight: 700, color: !result.hasListing ? C.t3 : result.statusOk ? C.green.tx : C.red.tx, marginTop: 2 }, children: !result.hasListing ? "Enter listing price to check" : result.statusOk ? "\u2713 OK \u2014 within Listing Price" : "\u26A0 SP exceeds Listing Price" })
           ] })
         ] }),
-        result.qty > 1 && /* @__PURE__ */ jsxs38("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
-          /* @__PURE__ */ jsx41(KpiTile3, { label: `Total Order Value (\xD7${result.qty})`, value: fmtSigned(result.totalOrderValue) }),
-          /* @__PURE__ */ jsx41(KpiTile3, { label: `Total Profit (\xD7${result.qty})`, value: fmtSigned(result.totalProfit), negative: result.totalProfit < 0 })
+        result.qty > 1 && /* @__PURE__ */ jsxs39("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
+          /* @__PURE__ */ jsx42(KpiTile3, { label: `Total Order Value (\xD7${result.qty})`, value: fmtSigned(result.totalOrderValue) }),
+          /* @__PURE__ */ jsx42(KpiTile3, { label: `Total Profit (\xD7${result.qty})`, value: fmtSigned(result.totalProfit), negative: result.totalProfit < 0 })
         ] }),
-        /* @__PURE__ */ jsxs38(Card5, { style: { gap: 12, padding: 16 }, children: [
-          /* @__PURE__ */ jsx41(SectionLabel3, { children: "Cost Build-Up" }),
-          /* @__PURE__ */ jsx41(CostBar, { label: "COGS", value: parseFloat(cogsPerUnit) || 0, scaleMax: result.totalCostCm1 }),
-          /* @__PURE__ */ jsx41(CostBar, { label: "Inbound Logistics", value: result.inboundCost, scaleMax: result.totalCostCm1 }),
-          /* @__PURE__ */ jsx41(CostBar, { label: "Forward Logistics", value: result.forwardLogistics, scaleMax: result.totalCostCm1 }),
-          result.activeExtraCosts.filter((r) => r.unit === "flat").map((r) => /* @__PURE__ */ jsx41(CostBar, { label: r.label || "Additional cost", value: parseFloat(r.value) || 0, scaleMax: result.totalCostCm1 }, r.id)),
-          /* @__PURE__ */ jsx41(CostBar, { label: "Total Cost (CM1 basis)", value: result.totalCostCm1, scaleMax: result.totalCostCm1, tone: "total" }),
-          result.activeExtraCosts.filter((r) => r.unit === "pctOfSp").length > 0 && /* @__PURE__ */ jsxs38("div", { style: { fontSize: 11, color: C.t3 }, children: [
+        /* @__PURE__ */ jsxs39(Card5, { style: { gap: 12, padding: 16 }, children: [
+          /* @__PURE__ */ jsx42(SectionLabel3, { children: "Cost Build-Up" }),
+          /* @__PURE__ */ jsx42(CostBar, { label: "COGS", value: parseFloat(cogsPerUnit) || 0, scaleMax: result.totalCostCm1 }),
+          /* @__PURE__ */ jsx42(CostBar, { label: "Inbound Logistics", value: result.inboundCost, scaleMax: result.totalCostCm1 }),
+          /* @__PURE__ */ jsx42(CostBar, { label: "Forward Logistics", value: result.forwardLogistics, scaleMax: result.totalCostCm1 }),
+          result.activeExtraCosts.filter((r) => r.unit === "flat").map((r) => /* @__PURE__ */ jsx42(CostBar, { label: r.label || "Additional cost", value: parseFloat(r.value) || 0, scaleMax: result.totalCostCm1 }, r.id)),
+          /* @__PURE__ */ jsx42(CostBar, { label: "Total Cost (CM1 basis)", value: result.totalCostCm1, scaleMax: result.totalCostCm1, tone: "total" }),
+          result.activeExtraCosts.filter((r) => r.unit === "pctOfSp").length > 0 && /* @__PURE__ */ jsxs39("div", { style: { fontSize: 11, color: C.t3 }, children: [
             "Plus ",
             result.activeExtraCosts.filter((r) => r.unit === "pctOfSp").map((r) => `${r.label || "Additional cost"} (${r.value}% of SP)`).join(", "),
             " \u2014 applied as a % of Selling Price, not shown to scale above."
           ] }),
-          /* @__PURE__ */ jsxs38("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx41(KpiTile3, { label: "Gross Margin %", value: result.grossMarginPct != null ? `${(result.grossMarginPct * 100).toFixed(1)}%` : "\u2014" }),
-            /* @__PURE__ */ jsx41(KpiTile3, { label: "EBITDA / Unit", value: fmtSigned(result.ebitdaAmount), negative: result.ebitdaAmount < 0, sub: mode === "price" ? `${ebitdaTargetPct}% target` : `${result.ebitdaPct?.toFixed(1)}% of SP` }),
-            /* @__PURE__ */ jsx41(
+          /* @__PURE__ */ jsxs39("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
+            /* @__PURE__ */ jsx42(KpiTile3, { label: "Gross Margin %", value: result.grossMarginPct != null ? `${(result.grossMarginPct * 100).toFixed(1)}%` : "\u2014" }),
+            /* @__PURE__ */ jsx42(KpiTile3, { label: "EBITDA / Unit", value: fmtSigned(result.ebitdaAmount), negative: result.ebitdaAmount < 0, sub: mode === "price" ? `${ebitdaTargetPct}% target` : `${result.ebitdaPct?.toFixed(1)}% of SP` }),
+            /* @__PURE__ */ jsx42(
               KpiTile3,
               {
                 label: "Discount on Listing",
@@ -119480,21 +119697,21 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
                 negative: result.discountOnListingPct != null && result.discountOnListingPct < 0
               }
             ),
-            /* @__PURE__ */ jsx41(KpiTile3, { label: "Selling Price (ex-GST)", value: fmtSigned(result.sellingPriceExGst), sub: mode === "price" ? "exact, before rounding up to \u20B910" : "as given" })
+            /* @__PURE__ */ jsx42(KpiTile3, { label: "Selling Price (ex-GST)", value: fmtSigned(result.sellingPriceExGst), sub: mode === "price" ? "exact, before rounding up to \u20B910" : "as given" })
           ] })
         ] })
-      ] }) : result?.invalid ? /* @__PURE__ */ jsx41("div", { style: { background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 12, padding: "16px 18px", fontSize: 13, fontWeight: 600, color: C.red.tx }, children: "Selling Incentives% + Travel&Events% + Employee% + Office% + PG% + any % Additional Costs + EBITDA Target% add up to 100% or more \u2014 no Selling Price can cover all of these. Lower one of the rates above or the EBITDA Target." }) : result?.needsPrice ? /* @__PURE__ */ jsx41("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter the Selling Price a buyer has named (ex-GST) to see the resulting profit." }) : /* @__PURE__ */ jsx41("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter a product's COGS and Vol. Weight (or pick a real product) to calculate." }) })
+      ] }) : result?.invalid ? /* @__PURE__ */ jsx42("div", { style: { background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 12, padding: "16px 18px", fontSize: 13, fontWeight: 600, color: C.red.tx }, children: "Selling Incentives% + Travel&Events% + Employee% + Office% + PG% + any % Additional Costs + EBITDA Target% add up to 100% or more \u2014 no Selling Price can cover all of these. Lower one of the rates above or the EBITDA Target." }) : result?.needsPrice ? /* @__PURE__ */ jsx42("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter the Selling Price a buyer has named (ex-GST) to see the resulting profit." }) : /* @__PURE__ */ jsx42("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter a product's COGS and Vol. Weight (or pick a real product) to calculate." }) })
     ] }),
-    phone && result && !result.invalid && !result.needsPrice && /* @__PURE__ */ jsx41(ToolResultBar, { tone: mode === "profit" && result.ebitdaAmount < 0 ? "bad" : void 0, children: mode === "price" ? `Quote ${fmtSigned(result.spInclGst)} incl. GST (${fmtSigned(result.roundedSp)} ex)` : `Profit ${fmtSigned(result.ebitdaAmount)} \xB7 ${result.ebitdaPct != null ? `${result.ebitdaPct.toFixed(1)}%` : "\u2014"}` })
+    phone && result && !result.invalid && !result.needsPrice && /* @__PURE__ */ jsx42(ToolResultBar, { tone: mode === "profit" && result.ebitdaAmount < 0 ? "bad" : void 0, children: mode === "price" ? `Quote ${fmtSigned(result.spInclGst)} incl. GST (${fmtSigned(result.roundedSp)} ex)` : `Profit ${fmtSigned(result.ebitdaAmount)} \xB7 ${result.ebitdaPct != null ? `${result.ebitdaPct.toFixed(1)}%` : "\u2014"}` })
   ] });
 }
 
-// .pnl-src/src/pnl/POApprovalChecker.jsx
+// frido-data-connector/.pnl-src/src/pnl/POApprovalChecker.jsx
 init_define_import_meta_env();
 var XLSX = __toESM(require_xlsx(), 1);
-import { useState as useState27, useMemo as useMemo13, useEffect as useEffect21, useRef as useRef17 } from "react";
+import { useState as useState28, useMemo as useMemo13, useEffect as useEffect21, useRef as useRef18 } from "react";
 init_authFetch();
-import { Fragment as Fragment21, jsx as jsx42, jsxs as jsxs39 } from "react/jsx-runtime";
+import { Fragment as Fragment21, jsx as jsx43, jsxs as jsxs40 } from "react/jsx-runtime";
 var sndRatesPromise3 = null;
 function loadSndRates3() {
   if (!sndRatesPromise3) sndRatesPromise3 = authFetch("/snd-rates.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : []).catch(() => []);
@@ -119699,16 +119916,16 @@ function parseBulkPOFile(arrayBuffer) {
   return { good, bad, headerLine: hIdx + 1 };
 }
 function Card6({ children, style }) {
-  return /* @__PURE__ */ jsx42("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
+  return /* @__PURE__ */ jsx43("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
 }
 function SectionLabel4({ children }) {
-  return /* @__PURE__ */ jsx42("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
+  return /* @__PURE__ */ jsx43("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
 }
 function NumField3({ label, value, onChange: onChange2, suffix, prefix, min = 0, step = "any", width }) {
   const text = value === "" || value == null ? "" : String(value);
-  return /* @__PURE__ */ jsxs39("label", { style: { display: "flex", flexDirection: "column", gap: 4, width }, children: [
-    /* @__PURE__ */ jsx42("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
-    /* @__PURE__ */ jsxs39("div", { style: {
+  return /* @__PURE__ */ jsxs40("label", { style: { display: "flex", flexDirection: "column", gap: 4, width }, children: [
+    /* @__PURE__ */ jsx43("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
+    /* @__PURE__ */ jsxs40("div", { style: {
       display: "flex",
       alignItems: "center",
       gap: 4,
@@ -119719,8 +119936,8 @@ function NumField3({ label, value, onChange: onChange2, suffix, prefix, min = 0,
       border: `1px solid ${C.border2}`,
       background: "#fff"
     }, children: [
-      prefix && /* @__PURE__ */ jsx42("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: prefix }),
-      /* @__PURE__ */ jsx42(
+      prefix && /* @__PURE__ */ jsx43("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: prefix }),
+      /* @__PURE__ */ jsx43(
         "input",
         {
           type: "number",
@@ -119746,59 +119963,59 @@ function NumField3({ label, value, onChange: onChange2, suffix, prefix, min = 0,
           }
         }
       ),
-      suffix && /* @__PURE__ */ jsx42("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: suffix }),
-      /* @__PURE__ */ jsx42("span", { style: { flex: 1 } })
+      suffix && /* @__PURE__ */ jsx43("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: suffix }),
+      /* @__PURE__ */ jsx43("span", { style: { flex: 1 } })
     ] })
   ] });
 }
 function KpiTile4({ label, value, sub, negative }) {
-  return /* @__PURE__ */ jsxs39("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }, children: [
-    /* @__PURE__ */ jsx42("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
-    /* @__PURE__ */ jsx42("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1, marginTop: 4 }, children: value }),
-    sub && /* @__PURE__ */ jsx42("div", { style: { fontSize: 11, color: C.t3, marginTop: 2 }, children: sub })
+  return /* @__PURE__ */ jsxs40("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }, children: [
+    /* @__PURE__ */ jsx43("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
+    /* @__PURE__ */ jsx43("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1, marginTop: 4 }, children: value }),
+    sub && /* @__PURE__ */ jsx43("div", { style: { fontSize: 11, color: C.t3, marginTop: 2 }, children: sub })
   ] });
 }
 function CostBar2({ label, sub, value, scaleMax, tone, negative }) {
   const barPct = scaleMax > 0 ? Math.max(value !== 0 ? 3 : 0, Math.min(100, Math.abs(value) / scaleMax * 100)) : 0;
   const pctOfBase = scaleMax > 0 && tone !== "sale" ? Math.abs(value) / scaleMax * 100 : null;
   const color = tone === "total" ? negative ? C.red.tx : C.green.tx : tone === "sale" ? C.acc : C.t3;
-  return /* @__PURE__ */ jsxs39("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-    /* @__PURE__ */ jsxs39("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", fontSize: tone ? 13.5 : 12.5, fontWeight: tone ? 800 : 600, color: tone ? C.t1 : C.t2 }, children: [
-      /* @__PURE__ */ jsx42("span", { children: label }),
-      /* @__PURE__ */ jsxs39("span", { style: { display: "flex", alignItems: "baseline", gap: 6 }, children: [
-        pctOfBase != null && /* @__PURE__ */ jsxs39("span", { style: { fontSize: 11, fontWeight: 700, color: negative ? C.red.tx : C.t3, fontVariantNumeric: "tabular-nums" }, children: [
+  return /* @__PURE__ */ jsxs40("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+    /* @__PURE__ */ jsxs40("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", fontSize: tone ? 13.5 : 12.5, fontWeight: tone ? 800 : 600, color: tone ? C.t1 : C.t2 }, children: [
+      /* @__PURE__ */ jsx43("span", { children: label }),
+      /* @__PURE__ */ jsxs40("span", { style: { display: "flex", alignItems: "baseline", gap: 6 }, children: [
+        pctOfBase != null && /* @__PURE__ */ jsxs40("span", { style: { fontSize: 11, fontWeight: 700, color: negative ? C.red.tx : C.t3, fontVariantNumeric: "tabular-nums" }, children: [
           negative ? "\u2212" : "",
           pctOfBase.toFixed(1),
           "%"
         ] }),
-        /* @__PURE__ */ jsxs39("span", { style: { fontVariantNumeric: "tabular-nums", fontWeight: tone ? 800 : 700, color: negative ? C.red.tx : C.t1 }, children: [
+        /* @__PURE__ */ jsxs40("span", { style: { fontVariantNumeric: "tabular-nums", fontWeight: tone ? 800 : 700, color: negative ? C.red.tx : C.t1 }, children: [
           value < 0 ? "\u2212" : "",
           fmtSigned(Math.abs(value))
         ] })
       ] })
     ] }),
-    sub && /* @__PURE__ */ jsx42("div", { style: { fontSize: 10.5, color: C.t3 }, children: sub }),
-    /* @__PURE__ */ jsx42("div", { style: { position: "relative", height: 10, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx42("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
+    sub && /* @__PURE__ */ jsx43("div", { style: { fontSize: 10.5, color: C.t3 }, children: sub }),
+    /* @__PURE__ */ jsx43("div", { style: { position: "relative", height: 10, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx43("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
   ] });
 }
 function ProductPicker2({ productGroups, onApply }) {
-  const [search, setSearch] = useState27("");
-  const [open, setOpen] = useState27(false);
-  const [highlightIdx, setHighlightIdx] = useState27(0);
+  const [search, setSearch] = useState28("");
+  const [open, setOpen] = useState28(false);
+  const [highlightIdx, setHighlightIdx] = useState28(0);
   const suggestions = useMemo13(() => {
     const q = search.trim().toLowerCase();
     if (!q) return [];
     return productGroups.filter((p) => p.sku.toLowerCase().includes(q) || (p.name || "").toLowerCase().includes(q) || (p.subCategory || "").toLowerCase().includes(q)).slice(0, 8);
   }, [productGroups, search]);
-  const pick2 = (p) => {
+  const pick3 = (p) => {
     onApply(p);
     setSearch(p.name);
     setOpen(false);
   };
-  return /* @__PURE__ */ jsxs39("div", { style: { position: "relative" }, children: [
-    /* @__PURE__ */ jsxs39("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-      /* @__PURE__ */ jsx42("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product (optional \u2014 auto-fills COGS & Weight)" }),
-      /* @__PURE__ */ jsx42(
+  return /* @__PURE__ */ jsxs40("div", { style: { position: "relative" }, children: [
+    /* @__PURE__ */ jsxs40("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+      /* @__PURE__ */ jsx43("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product (optional \u2014 auto-fills COGS & Weight)" }),
+      /* @__PURE__ */ jsx43(
         "input",
         {
           value: search,
@@ -119820,7 +120037,7 @@ function ProductPicker2({ productGroups, onApply }) {
             } else if (e.key === "Enter") {
               e.preventDefault();
               const p = suggestions[highlightIdx];
-              if (p) pick2(p);
+              if (p) pick3(p);
             } else if (e.key === "Escape") {
               setOpen(false);
             }
@@ -119830,15 +120047,15 @@ function ProductPicker2({ productGroups, onApply }) {
         }
       )
     ] }),
-    open && suggestions.length > 0 && /* @__PURE__ */ jsx42("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 240, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs39(
+    open && suggestions.length > 0 && /* @__PURE__ */ jsx43("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 240, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs40(
       "div",
       {
-        onMouseDown: () => pick2(p),
+        onMouseDown: () => pick3(p),
         onMouseEnter: () => setHighlightIdx(i),
         style: { padding: "8px 12px", cursor: "pointer", fontSize: 12.5, borderBottom: `1px solid ${C.border}`, background: i === highlightIdx ? C.acl : "transparent" },
         children: [
-          /* @__PURE__ */ jsx42("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
-          /* @__PURE__ */ jsxs39("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
+          /* @__PURE__ */ jsx43("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
+          /* @__PURE__ */ jsxs40("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
             "COGS \u20B9",
             Math.round(p.cogsPerUnit),
             " \xB7 ",
@@ -119876,30 +120093,30 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
   const approvedCount = rows.filter((r) => r._result?.approved).length;
   const reviewCount = rows.filter((r) => r._result && !r._result.approved).length;
   const incompleteCount = rows.filter((r) => !r._result).length;
-  return /* @__PURE__ */ jsxs39(Card6, { style: { gap: 12, padding: 16 }, children: [
-    /* @__PURE__ */ jsxs39("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }, children: [
-      /* @__PURE__ */ jsxs39("div", { children: [
-        /* @__PURE__ */ jsx42(SectionLabel4, { children: "Bulk Results" }),
-        /* @__PURE__ */ jsxs39("div", { style: { fontSize: 12, color: C.t3, marginTop: 2 }, children: [
+  return /* @__PURE__ */ jsxs40(Card6, { style: { gap: 12, padding: 16 }, children: [
+    /* @__PURE__ */ jsxs40("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }, children: [
+      /* @__PURE__ */ jsxs40("div", { children: [
+        /* @__PURE__ */ jsx43(SectionLabel4, { children: "Bulk Results" }),
+        /* @__PURE__ */ jsxs40("div", { style: { fontSize: 12, color: C.t3, marginTop: 2 }, children: [
           rows.length,
           " PO",
           rows.length === 1 ? "" : "s",
           " checked \u2014 ",
-          /* @__PURE__ */ jsxs39("span", { style: { color: C.green.tx, fontWeight: 700 }, children: [
+          /* @__PURE__ */ jsxs40("span", { style: { color: C.green.tx, fontWeight: 700 }, children: [
             approvedCount,
             " approve"
           ] }),
           ", ",
-          /* @__PURE__ */ jsxs39("span", { style: { color: C.red.tx, fontWeight: 700 }, children: [
+          /* @__PURE__ */ jsxs40("span", { style: { color: C.red.tx, fontWeight: 700 }, children: [
             reviewCount,
             " review"
           ] }),
-          incompleteCount > 0 && /* @__PURE__ */ jsxs39("span", { children: [
+          incompleteCount > 0 && /* @__PURE__ */ jsxs40("span", { children: [
             ", ",
             incompleteCount,
             " incomplete"
           ] }),
-          skipped.length > 0 && /* @__PURE__ */ jsxs39("span", { children: [
+          skipped.length > 0 && /* @__PURE__ */ jsxs40("span", { children: [
             " \xB7 ",
             skipped.length,
             " row",
@@ -119908,8 +120125,8 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ jsxs39("div", { style: { display: "flex", gap: 6 }, children: [
-        /* @__PURE__ */ jsx42(
+      /* @__PURE__ */ jsxs40("div", { style: { display: "flex", gap: 6 }, children: [
+        /* @__PURE__ */ jsx43(
           "button",
           {
             onClick: onExport,
@@ -119917,7 +120134,7 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
             children: "\u2B07 Export Results"
           }
         ),
-        /* @__PURE__ */ jsx42(
+        /* @__PURE__ */ jsx43(
           "button",
           {
             onClick: onClear,
@@ -119927,68 +120144,68 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
         )
       ] })
     ] }),
-    /* @__PURE__ */ jsx42("div", { style: { overflowX: "auto" }, children: /* @__PURE__ */ jsxs39("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12 }, children: [
-      /* @__PURE__ */ jsx42("thead", { children: /* @__PURE__ */ jsx42("tr", { style: { borderBottom: `2px solid ${C.border}` }, children: BULK_RESULT_COLUMNS.map((c) => /* @__PURE__ */ jsx42("th", { style: { textAlign: c.align || "right", padding: "6px 8px", fontWeight: 700, color: C.t3, fontSize: 10.5, textTransform: "uppercase", letterSpacing: 0.3, whiteSpace: "nowrap", minWidth: c.key === "customer" ? 160 : c.key === "product" ? 170 : void 0 }, children: c.label }, c.key)) }) }),
-      /* @__PURE__ */ jsx42("tbody", { children: rows.map((r) => {
+    /* @__PURE__ */ jsx43("div", { style: { overflowX: "auto" }, children: /* @__PURE__ */ jsxs40("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12 }, children: [
+      /* @__PURE__ */ jsx43("thead", { children: /* @__PURE__ */ jsx43("tr", { style: { borderBottom: `2px solid ${C.border}` }, children: BULK_RESULT_COLUMNS.map((c) => /* @__PURE__ */ jsx43("th", { style: { textAlign: c.align || "right", padding: "6px 8px", fontWeight: 700, color: C.t3, fontSize: 10.5, textTransform: "uppercase", letterSpacing: 0.3, whiteSpace: "nowrap", minWidth: c.key === "customer" ? 160 : c.key === "product" ? 170 : void 0 }, children: c.label }, c.key)) }) }),
+      /* @__PURE__ */ jsx43("tbody", { children: rows.map((r) => {
         const res = r._result;
-        return /* @__PURE__ */ jsxs39("tr", { style: { borderBottom: `1px solid ${C.border}` }, children: [
-          /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", color: C.t1, fontWeight: 600, minWidth: 160, maxWidth: 220 }, children: r.customerName || "\u2014" }),
-          /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", color: C.t2, minWidth: 170, maxWidth: 240 }, children: r.productName || "\u2014" }),
-          res ? /* @__PURE__ */ jsxs39(Fragment21, { children: [
-            /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: res.q }),
-            /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.sp) }),
-            /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.cogs) }),
-            /* @__PURE__ */ jsxs39("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
+        return /* @__PURE__ */ jsxs40("tr", { style: { borderBottom: `1px solid ${C.border}` }, children: [
+          /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", color: C.t1, fontWeight: 600, minWidth: 160, maxWidth: 220 }, children: r.customerName || "\u2014" }),
+          /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", color: C.t2, minWidth: 170, maxWidth: 240 }, children: r.productName || "\u2014" }),
+          res ? /* @__PURE__ */ jsxs40(Fragment21, { children: [
+            /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: res.q }),
+            /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.sp) }),
+            /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.cogs) }),
+            /* @__PURE__ */ jsxs40("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
               "\u2212",
               fmtSigned(res.totalLogistics)
             ] }),
-            /* @__PURE__ */ jsxs39("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
+            /* @__PURE__ */ jsxs40("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
               "\u2212",
               fmtSigned(res.totalSoftware)
             ] }),
-            /* @__PURE__ */ jsxs39("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
+            /* @__PURE__ */ jsxs40("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
               "\u2212",
               fmtSigned(res.totalSellingIncentive)
             ] }),
-            /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: res.asset > 0 ? `\u2212${fmtSigned(res.asset)}` : "\u2014" }),
-            /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.totalSale) }),
-            /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: res.profit < 0 ? C.red.tx : C.t1 }, children: fmtSigned(res.profit) }),
-            /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.profit / res.q) }),
-            /* @__PURE__ */ jsxs39("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: res.profitPct < 0 ? C.red.tx : C.t1 }, children: [
+            /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: res.asset > 0 ? `\u2212${fmtSigned(res.asset)}` : "\u2014" }),
+            /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.totalSale) }),
+            /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: res.profit < 0 ? C.red.tx : C.t1 }, children: fmtSigned(res.profit) }),
+            /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.profit / res.q) }),
+            /* @__PURE__ */ jsxs40("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: res.profitPct < 0 ? C.red.tx : C.t1 }, children: [
               res.profitPct.toFixed(1),
               "%"
             ] }),
-            /* @__PURE__ */ jsxs39("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
+            /* @__PURE__ */ jsxs40("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
               (parseFloat(r.minProfitPct) || DEFAULT_MIN_PROFIT_PCT).toFixed(0),
               "%"
             ] }),
-            /* @__PURE__ */ jsxs39("td", { style: { padding: "7px 8px", textAlign: "right", color: C.t3, fontSize: 11 }, children: [
+            /* @__PURE__ */ jsxs40("td", { style: { padding: "7px 8px", textAlign: "right", color: C.t3, fontSize: 11 }, children: [
               r.logisticsMode === "ftlPtl" ? "FTL/PTL" : "Courier",
               res.weight != null && !isNaN(res.weight) ? ` \xB7 ${res.weight}kg` : ""
             ] }),
-            /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", textAlign: "right" }, children: /* @__PURE__ */ jsx42("span", { style: { fontSize: 10.5, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: res.approved ? C.green.bg : C.red.bg, color: res.approved ? C.green.tx : C.red.tx, whiteSpace: "nowrap" }, children: res.approved ? "\u2713 APPROVE" : "\u26A0 REVIEW" }) })
-          ] }) : /* @__PURE__ */ jsx42("td", { colSpan: BULK_RESULT_COLUMNS.length - 2, style: { padding: "7px 8px", textAlign: "right", color: C.amber.tx, fontStyle: "italic" }, children: "Incomplete inputs \u2014 check Qty/SP/COGS" })
+            /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", textAlign: "right" }, children: /* @__PURE__ */ jsx43("span", { style: { fontSize: 10.5, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: res.approved ? C.green.bg : C.red.bg, color: res.approved ? C.green.tx : C.red.tx, whiteSpace: "nowrap" }, children: res.approved ? "\u2713 APPROVE" : "\u26A0 REVIEW" }) })
+          ] }) : /* @__PURE__ */ jsx43("td", { colSpan: BULK_RESULT_COLUMNS.length - 2, style: { padding: "7px 8px", textAlign: "right", color: C.amber.tx, fontStyle: "italic" }, children: "Incomplete inputs \u2014 check Qty/SP/COGS" })
         ] }, r._line);
       }) })
     ] }) }),
-    /* @__PURE__ */ jsx42("div", { style: { fontSize: 10.5, color: C.t3 }, children: `Decision checked against each row's own Minimum Acceptable Profit % (the "Min %" column) \u2014 different rows in the same file can carry different bars.` })
+    /* @__PURE__ */ jsx43("div", { style: { fontSize: 10.5, color: C.t3 }, children: `Decision checked against each row's own Minimum Acceptable Profit % (the "Min %" column) \u2014 different rows in the same file can carry different bars.` })
   ] });
 }
 function POApprovalChecker({ productGroups = [], phone = false, offlineCm1 = null }) {
-  const [sndRateSlabs, setSndRateSlabs] = useState27(null);
+  const [sndRateSlabs, setSndRateSlabs] = useState28(null);
   useEffect21(() => {
     loadSndRates3().then(setSndRateSlabs);
   }, []);
-  const [customerName, setCustomerName] = useState27("");
+  const [customerName, setCustomerName] = useState28("");
   const emptyLine = () => ({ _key: Math.random().toString(36).slice(2), productName: "", productKey: null, qty: "", sellingPrice: "", cogsPerUnit: "", weightKg: "" });
-  const [lines, setLines] = useState27([emptyLine()]);
+  const [lines, setLines] = useState28([emptyLine()]);
   const updateLine = (key, patch) => setLines((ls) => ls.map((l) => l._key === key ? { ...l, ...patch } : l));
   const addLine = () => {
     const l = emptyLine();
     setLines((ls) => [...ls, l]);
     setOpenLine(l._key);
   };
-  const [openLine, setOpenLine] = useState27(null);
+  const [openLine, setOpenLine] = useState28(null);
   const removeLine = (key) => setLines((ls) => ls.length > 1 ? ls.filter((l) => l._key !== key) : ls);
   const applyProductToLine = (key, p) => updateLine(key, {
     productName: p.name,
@@ -119996,12 +120213,12 @@ function POApprovalChecker({ productGroups = [], phone = false, offlineCm1 = nul
     cogsPerUnit: Math.round(p.cogsPerUnit * 100) / 100,
     weightKg: p.weightKg != null ? Math.round(p.weightKg * 100) / 100 : ""
   });
-  const [softwareCostPerUnit, setSoftwareCostPerUnit] = useState27(DEFAULT_SOFTWARE_COST_PER_UNIT);
-  const [sellingIncentivePct, setSellingIncentivePct] = useState27(DEFAULT_SELLING_INCENTIVE_PCT);
-  const [assetCost, setAssetCost] = useState27("");
-  const [minProfitPct, setMinProfitPct] = useState27(DEFAULT_MIN_PROFIT_PCT);
-  const [logisticsMode, setLogisticsMode] = useState27("courier");
-  const [ftlPtlTotalCost, setFtlPtlTotalCost] = useState27("");
+  const [softwareCostPerUnit, setSoftwareCostPerUnit] = useState28(DEFAULT_SOFTWARE_COST_PER_UNIT);
+  const [sellingIncentivePct, setSellingIncentivePct] = useState28(DEFAULT_SELLING_INCENTIVE_PCT);
+  const [assetCost, setAssetCost] = useState28("");
+  const [minProfitPct, setMinProfitPct] = useState28(DEFAULT_MIN_PROFIT_PCT);
+  const [logisticsMode, setLogisticsMode] = useState28("courier");
+  const [ftlPtlTotalCost, setFtlPtlTotalCost] = useState28("");
   const resetForm = () => {
     setCustomerName("");
     setLines([emptyLine()]);
@@ -120031,10 +120248,10 @@ function POApprovalChecker({ productGroups = [], phone = false, offlineCm1 = nul
     return () => setPnlToolReset(null);
   }, [phone, customerName, lines, softwareCostPerUnit, sellingIncentivePct, assetCost, minProfitPct, logisticsMode, ftlPtlTotalCost]);
   const isFormDirty = customerName !== "" || lines.length > 1 || lines.some((l) => l.productName || l.qty || l.sellingPrice || l.cogsPerUnit || l.weightKg) || softwareCostPerUnit !== DEFAULT_SOFTWARE_COST_PER_UNIT || sellingIncentivePct !== DEFAULT_SELLING_INCENTIVE_PCT || assetCost !== "" || minProfitPct !== DEFAULT_MIN_PROFIT_PCT || logisticsMode !== "courier" || ftlPtlTotalCost !== "";
-  const bulkFileInput = useRef17(null);
-  const [bulkRows, setBulkRows] = useState27(null);
-  const [bulkSkipped, setBulkSkipped] = useState27([]);
-  const [bulkError, setBulkError] = useState27(null);
+  const bulkFileInput = useRef18(null);
+  const [bulkRows, setBulkRows] = useState28(null);
+  const [bulkSkipped, setBulkSkipped] = useState28([]);
+  const [bulkError, setBulkError] = useState28(null);
   const handleBulkUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -120106,26 +120323,26 @@ Process the other ${good.length} row(s)?`)) return;
     { lines, softwareCostPerUnit, sellingIncentivePct, assetCost, minProfitPct, logisticsMode, ftlPtlTotalCost },
     sndRateSlabs
   ), [lines, softwareCostPerUnit, sellingIncentivePct, assetCost, sndRateSlabs, minProfitPct, logisticsMode, ftlPtlTotalCost]);
-  return /* @__PURE__ */ jsxs39("div", { style: { display: "flex", flexDirection: "column", gap: 12 }, children: [
-    /* @__PURE__ */ jsx42("style", { children: `
+  return /* @__PURE__ */ jsxs40("div", { style: { display: "flex", flexDirection: "column", gap: 12 }, children: [
+    /* @__PURE__ */ jsx43("style", { children: `
         input.pnl-no-spinner::-webkit-outer-spin-button,
         input.pnl-no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         input.pnl-no-spinner { -moz-appearance: textfield; }
       ` }),
-    phone ? /* @__PURE__ */ jsx42(
+    phone ? /* @__PURE__ */ jsx43(
       ToolIntro,
       {
         title: "PO Approval",
         short: "Enter the PO's products and costs to check its profit % against your minimum.",
         long: "Enter a PO's Qty, Selling Price, and costs to check whether its profit % clears your minimum bar before approving. Freight and fulfilment come from each product's weight slab, or one truck cost (FTL / PTL) split by weight."
       }
-    ) : /* @__PURE__ */ jsxs39("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10, maxWidth: 1220 }, children: [
-      /* @__PURE__ */ jsxs39("div", { children: [
-        /* @__PURE__ */ jsx42("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "PO Approval Checker" }),
-        /* @__PURE__ */ jsx42("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: "Enter a PO's Qty, Selling Price, and costs to check whether its profit% clears your minimum bar before approving." })
+    ) : /* @__PURE__ */ jsxs40("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10, maxWidth: 1220 }, children: [
+      /* @__PURE__ */ jsxs40("div", { children: [
+        /* @__PURE__ */ jsx43("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "PO Approval Checker" }),
+        /* @__PURE__ */ jsx43("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: "Enter a PO's Qty, Selling Price, and costs to check whether its profit% clears your minimum bar before approving." })
       ] }),
-      /* @__PURE__ */ jsxs39("div", { style: { display: "flex", gap: 6 }, children: [
-        /* @__PURE__ */ jsx42(
+      /* @__PURE__ */ jsxs40("div", { style: { display: "flex", gap: 6 }, children: [
+        /* @__PURE__ */ jsx43(
           "button",
           {
             onClick: downloadBulkPOTemplate,
@@ -120133,7 +120350,7 @@ Process the other ${good.length} row(s)?`)) return;
             children: "\u2B07 Download Bulk Template"
           }
         ),
-        /* @__PURE__ */ jsx42(
+        /* @__PURE__ */ jsx43(
           "button",
           {
             onClick: () => bulkFileInput.current?.click(),
@@ -120141,23 +120358,23 @@ Process the other ${good.length} row(s)?`)) return;
             children: "\u2B06 Upload Bulk POs"
           }
         ),
-        /* @__PURE__ */ jsx42("input", { ref: bulkFileInput, type: "file", accept: ".xlsx,.xls,.csv", onChange: handleBulkUpload, style: { display: "none" } })
+        /* @__PURE__ */ jsx43("input", { ref: bulkFileInput, type: "file", accept: ".xlsx,.xls,.csv", onChange: handleBulkUpload, style: { display: "none" } })
       ] })
     ] }),
-    phone && /* @__PURE__ */ jsx42("div", { style: { fontSize: 12.5, color: C.m.muted }, children: "Bulk upload is available on laptop." }),
-    bulkError && /* @__PURE__ */ jsxs39("div", { style: { fontSize: 12.5, color: C.red.tx, background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 10, padding: "10px 14px" }, children: [
+    phone && /* @__PURE__ */ jsx43("div", { style: { fontSize: 12.5, color: C.m.muted }, children: "Bulk upload is available on laptop." }),
+    bulkError && /* @__PURE__ */ jsxs40("div", { style: { fontSize: 12.5, color: C.red.tx, background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 10, padding: "10px 14px" }, children: [
       "Upload failed: ",
       bulkError
     ] }),
-    bulkRows && /* @__PURE__ */ jsx42(BulkResultsCard, { rows: bulkRows, skipped: bulkSkipped, onExport: exportBulkResults, onClear: () => {
+    bulkRows && /* @__PURE__ */ jsx43(BulkResultsCard, { rows: bulkRows, skipped: bulkSkipped, onExport: exportBulkResults, onClear: () => {
       setBulkRows(null);
       setBulkSkipped([]);
     } }),
-    /* @__PURE__ */ jsxs39("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch", maxWidth: 1220 }, children: [
-      /* @__PURE__ */ jsx42("div", { style: { flex: phone ? "1 1 100%" : "1 1 340px", display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs39(Card6, { style: { flex: 1, gap: 14, padding: 16, minWidth: 0 }, children: [
-        /* @__PURE__ */ jsxs39("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-          /* @__PURE__ */ jsx42(SectionLabel4, { children: "PO Details" }),
-          isFormDirty && !phone && /* @__PURE__ */ jsx42(
+    /* @__PURE__ */ jsxs40("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch", maxWidth: 1220 }, children: [
+      /* @__PURE__ */ jsx43("div", { style: { flex: phone ? "1 1 100%" : "1 1 340px", display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs40(Card6, { style: { flex: 1, gap: 14, padding: 16, minWidth: 0 }, children: [
+        /* @__PURE__ */ jsxs40("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+          /* @__PURE__ */ jsx43(SectionLabel4, { children: "PO Details" }),
+          isFormDirty && !phone && /* @__PURE__ */ jsx43(
             "button",
             {
               onClick: () => {
@@ -120168,9 +120385,9 @@ Process the other ${good.length} row(s)?`)) return;
             }
           )
         ] }),
-        /* @__PURE__ */ jsxs39("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-          /* @__PURE__ */ jsx42("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Customer / Party" }),
-          /* @__PURE__ */ jsx42(
+        /* @__PURE__ */ jsxs40("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+          /* @__PURE__ */ jsx43("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Customer / Party" }),
+          /* @__PURE__ */ jsx43(
             "input",
             {
               value: customerName,
@@ -120180,48 +120397,48 @@ Process the other ${good.length} row(s)?`)) return;
             }
           )
         ] }),
-        /* @__PURE__ */ jsxs39("div", { style: { display: "flex", flexDirection: "column", gap: 10 }, children: [
-          /* @__PURE__ */ jsxs39("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-            /* @__PURE__ */ jsxs39("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: [
+        /* @__PURE__ */ jsxs40("div", { style: { display: "flex", flexDirection: "column", gap: 10 }, children: [
+          /* @__PURE__ */ jsxs40("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+            /* @__PURE__ */ jsxs40("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: [
               "Products ",
               lines.length > 1 ? `(${lines.length} \u2014 sharing one Freight/Asset Cost below)` : ""
             ] }),
-            !phone && /* @__PURE__ */ jsx42("button", { onClick: addLine, style: { fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 6, border: `1px solid ${C.border2}`, background: "#fff", color: C.acd, cursor: "pointer" }, children: "+ Add Product" })
+            !phone && /* @__PURE__ */ jsx43("button", { onClick: addLine, style: { fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 6, border: `1px solid ${C.border2}`, background: "#fff", color: C.acd, cursor: "pointer" }, children: "+ Add Product" })
           ] }),
           lines.map((line, i) => {
             const isOpen = !phone || (openLine ?? lines[lines.length - 1]._key) === line._key;
             const summary = [`Product ${i + 1}`, line.productName || null, line.qty && line.sellingPrice ? `${line.qty} \xD7 \u20B9${Number(line.sellingPrice).toLocaleString("en-IN")}` : null].filter(Boolean).join(" \xB7 ");
-            if (!isOpen) return /* @__PURE__ */ jsxs39(
+            if (!isOpen) return /* @__PURE__ */ jsxs40(
               "button",
               {
                 type: "button",
                 onClick: () => setOpenLine(line._key),
                 style: { display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 48, padding: "0 12px", borderRadius: 10, border: `1px solid ${C.border}`, background: C.bg, color: C.m.ink, fontSize: 13.5, fontWeight: 600, fontFamily: "var(--font)", textAlign: "left", cursor: "pointer" },
                 children: [
-                  /* @__PURE__ */ jsx42("span", { style: { flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, children: summary }),
-                  /* @__PURE__ */ jsx42("span", { "aria-hidden": "true", style: { color: C.m.muted }, children: "\u25BE" })
+                  /* @__PURE__ */ jsx43("span", { style: { flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, children: summary }),
+                  /* @__PURE__ */ jsx43("span", { "aria-hidden": "true", style: { color: C.m.muted }, children: "\u25BE" })
                 ]
               },
               line._key
             );
-            return /* @__PURE__ */ jsxs39("div", { style: { display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 10, border: `1px solid ${C.border}`, background: C.bg }, children: [
-              /* @__PURE__ */ jsxs39("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-                /* @__PURE__ */ jsx42("span", { style: { fontSize: phone ? 12 : 10.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: phone ? summary : `Product ${i + 1}` }),
-                lines.length > 1 && /* @__PURE__ */ jsx42("button", { onClick: () => removeLine(line._key), style: { fontSize: 10.5, fontWeight: 700, color: C.red.tx, background: "none", border: "none", cursor: "pointer", padding: "2px 4px" }, children: "\u2715 Remove" })
+            return /* @__PURE__ */ jsxs40("div", { style: { display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 10, border: `1px solid ${C.border}`, background: C.bg }, children: [
+              /* @__PURE__ */ jsxs40("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+                /* @__PURE__ */ jsx43("span", { style: { fontSize: phone ? 12 : 10.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: phone ? summary : `Product ${i + 1}` }),
+                lines.length > 1 && /* @__PURE__ */ jsx43("button", { onClick: () => removeLine(line._key), style: { fontSize: 10.5, fontWeight: 700, color: C.red.tx, background: "none", border: "none", cursor: "pointer", padding: "2px 4px" }, children: "\u2715 Remove" })
               ] }),
-              /* @__PURE__ */ jsx42(ProductPicker2, { productGroups, onApply: (p) => applyProductToLine(line._key, p) }),
-              line.productName && /* @__PURE__ */ jsx42("div", { style: { fontSize: 12, fontWeight: 700, color: C.t1 }, children: line.productName }),
-              /* @__PURE__ */ jsxs39("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
-                /* @__PURE__ */ jsx42(NumField3, { label: "Qty", value: line.qty, onChange: (v) => updateLine(line._key, { qty: v }), min: 1, step: 1 }),
-                /* @__PURE__ */ jsx42(NumField3, { label: "Selling Price", value: line.sellingPrice, onChange: (v) => updateLine(line._key, { sellingPrice: v }), prefix: "\u20B9", step: 1 })
+              /* @__PURE__ */ jsx43(ProductPicker2, { productGroups, onApply: (p) => applyProductToLine(line._key, p) }),
+              line.productName && /* @__PURE__ */ jsx43("div", { style: { fontSize: 12, fontWeight: 700, color: C.t1 }, children: line.productName }),
+              /* @__PURE__ */ jsxs40("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
+                /* @__PURE__ */ jsx43(NumField3, { label: "Qty", value: line.qty, onChange: (v) => updateLine(line._key, { qty: v }), min: 1, step: 1 }),
+                /* @__PURE__ */ jsx43(NumField3, { label: "Selling Price", value: line.sellingPrice, onChange: (v) => updateLine(line._key, { sellingPrice: v }), prefix: "\u20B9", step: 1 })
               ] }),
-              /* @__PURE__ */ jsxs39("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
-                /* @__PURE__ */ jsx42(NumField3, { label: "COGS / Unit", value: line.cogsPerUnit, onChange: (v) => updateLine(line._key, { cogsPerUnit: v }), prefix: "\u20B9", step: 0.01 }),
-                /* @__PURE__ */ jsx42(NumField3, { label: "Weight Slab", value: line.weightKg, onChange: (v) => updateLine(line._key, { weightKg: v }), suffix: "kg/unit", step: 0.1 })
+              /* @__PURE__ */ jsxs40("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
+                /* @__PURE__ */ jsx43(NumField3, { label: "COGS / Unit", value: line.cogsPerUnit, onChange: (v) => updateLine(line._key, { cogsPerUnit: v }), prefix: "\u20B9", step: 0.01 }),
+                /* @__PURE__ */ jsx43(NumField3, { label: "Weight Slab", value: line.weightKg, onChange: (v) => updateLine(line._key, { weightKg: v }), suffix: "kg/unit", step: 0.1 })
               ] })
             ] }, line._key);
           }),
-          phone && /* @__PURE__ */ jsx42(
+          phone && /* @__PURE__ */ jsx43(
             "button",
             {
               type: "button",
@@ -120231,14 +120448,14 @@ Process the other ${good.length} row(s)?`)) return;
             }
           )
         ] }),
-        /* @__PURE__ */ jsxs39("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: [
-          /* @__PURE__ */ jsxs39("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-            /* @__PURE__ */ jsxs39("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: [
+        /* @__PURE__ */ jsxs40("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: [
+          /* @__PURE__ */ jsxs40("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+            /* @__PURE__ */ jsxs40("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: [
               "Freight ",
               lines.length > 1 ? "(shared across all products)" : ""
             ] }),
-            !phone && /* @__PURE__ */ jsxs39("div", { style: { display: "flex", gap: 4, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, padding: 3 }, children: [
-              /* @__PURE__ */ jsx42(
+            !phone && /* @__PURE__ */ jsxs40("div", { style: { display: "flex", gap: 4, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, padding: 3 }, children: [
+              /* @__PURE__ */ jsx43(
                 "button",
                 {
                   onClick: () => setLogisticsMode("courier"),
@@ -120246,7 +120463,7 @@ Process the other ${good.length} row(s)?`)) return;
                   children: "Per-Unit Courier"
                 }
               ),
-              /* @__PURE__ */ jsx42(
+              /* @__PURE__ */ jsx43(
                 "button",
                 {
                   onClick: () => setLogisticsMode("ftlPtl"),
@@ -120256,25 +120473,25 @@ Process the other ${good.length} row(s)?`)) return;
               )
             ] })
           ] }),
-          phone && /* @__PURE__ */ jsx42(SegmentToggle, { options: [{ id: "courier", label: "Per-unit courier" }, { id: "ftlPtl", label: "FTL / PTL" }], value: logisticsMode, onChange: setLogisticsMode, label: "Freight", full: true }),
-          logisticsMode === "ftlPtl" ? /* @__PURE__ */ jsxs39(Fragment21, { children: [
-            /* @__PURE__ */ jsx42(NumField3, { label: "Truck Cost (whole shipment, one-time)", value: ftlPtlTotalCost, onChange: setFtlPtlTotalCost, prefix: "\u20B9", step: 100 }),
-            /* @__PURE__ */ jsx42("div", { style: { fontSize: 11, color: C.t3 }, children: lines.length > 1 ? "Split across products by weight share (qty \xD7 weight \xF7 total shipment weight), then divided by each product's own qty for an effective per-unit freight. Fulfilment is still added separately, per product, from the weight-slab rate card." : "Divided evenly across Qty for an effective per-unit freight cost. Fulfilment is still added separately from the weight-slab rate card above." })
-          ] }) : /* @__PURE__ */ jsx42("div", { style: { fontSize: 11, color: C.t3 }, children: "Forward freight + Fulfilment looked up automatically from each product's own Weight Slab." })
+          phone && /* @__PURE__ */ jsx43(SegmentToggle, { options: [{ id: "courier", label: "Per-unit courier" }, { id: "ftlPtl", label: "FTL / PTL" }], value: logisticsMode, onChange: setLogisticsMode, label: "Freight", full: true }),
+          logisticsMode === "ftlPtl" ? /* @__PURE__ */ jsxs40(Fragment21, { children: [
+            /* @__PURE__ */ jsx43(NumField3, { label: "Truck Cost (whole shipment, one-time)", value: ftlPtlTotalCost, onChange: setFtlPtlTotalCost, prefix: "\u20B9", step: 100 }),
+            /* @__PURE__ */ jsx43("div", { style: { fontSize: 11, color: C.t3 }, children: lines.length > 1 ? "Split across products by weight share (qty \xD7 weight \xF7 total shipment weight), then divided by each product's own qty for an effective per-unit freight. Fulfilment is still added separately, per product, from the weight-slab rate card." : "Divided evenly across Qty for an effective per-unit freight cost. Fulfilment is still added separately from the weight-slab rate card above." })
+          ] }) : /* @__PURE__ */ jsx43("div", { style: { fontSize: 11, color: C.t3 }, children: "Forward freight + Fulfilment looked up automatically from each product's own Weight Slab." })
         ] }),
-        /* @__PURE__ */ jsx42(NumField3, { label: "Software Cost", value: softwareCostPerUnit, onChange: setSoftwareCostPerUnit, prefix: "\u20B9", suffix: "/ unit", step: 0.5 }),
-        /* @__PURE__ */ jsxs39("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
-          /* @__PURE__ */ jsx42(NumField3, { label: "Selling Incentive", value: sellingIncentivePct, onChange: setSellingIncentivePct, suffix: "% of SP", step: 0.5 }),
-          /* @__PURE__ */ jsx42(NumField3, { label: "Asset Cost (one-time)", value: assetCost, onChange: setAssetCost, prefix: "\u20B9", step: 1 })
+        /* @__PURE__ */ jsx43(NumField3, { label: "Software Cost", value: softwareCostPerUnit, onChange: setSoftwareCostPerUnit, prefix: "\u20B9", suffix: "/ unit", step: 0.5 }),
+        /* @__PURE__ */ jsxs40("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
+          /* @__PURE__ */ jsx43(NumField3, { label: "Selling Incentive", value: sellingIncentivePct, onChange: setSellingIncentivePct, suffix: "% of SP", step: 0.5 }),
+          /* @__PURE__ */ jsx43(NumField3, { label: "Asset Cost (one-time)", value: assetCost, onChange: setAssetCost, prefix: "\u20B9", step: 1 })
         ] }),
-        /* @__PURE__ */ jsx42(NumField3, { label: "Minimum Acceptable Profit %", value: minProfitPct, onChange: setMinProfitPct, suffix: "%", step: 0.5 }),
-        !result ? /* @__PURE__ */ jsx42("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 14px" }, children: "Enter Qty, Selling Price, and COGS/Unit for at least one product to check this PO." }) : null
+        /* @__PURE__ */ jsx43(NumField3, { label: "Minimum Acceptable Profit %", value: minProfitPct, onChange: setMinProfitPct, suffix: "%", step: 0.5 }),
+        !result ? /* @__PURE__ */ jsx43("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 14px" }, children: "Enter Qty, Selling Price, and COGS/Unit for at least one product to check this PO." }) : null
       ] }) }),
-      /* @__PURE__ */ jsx42("div", { style: { flex: phone ? "1 1 100%" : "1 1 460px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: result ? /* @__PURE__ */ jsxs39(Fragment21, { children: [
-        phone ? /* @__PURE__ */ jsxs39("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16 }, children: [
-          /* @__PURE__ */ jsx42("div", { style: { fontSize: 12, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Profit %" }),
-          /* @__PURE__ */ jsx42("div", { style: { fontSize: 30, fontWeight: 800, color: result.profitPct < 0 ? C.m.down : C.m.ink, fontVariantNumeric: "tabular-nums" }, children: result.profitPct != null ? `${result.profitPct.toFixed(1)}%` : "\u2014" }),
-          /* @__PURE__ */ jsxs39("div", { role: "status", style: {
+      /* @__PURE__ */ jsx43("div", { style: { flex: phone ? "1 1 100%" : "1 1 460px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: result ? /* @__PURE__ */ jsxs40(Fragment21, { children: [
+        phone ? /* @__PURE__ */ jsxs40("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16 }, children: [
+          /* @__PURE__ */ jsx43("div", { style: { fontSize: 12, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Profit %" }),
+          /* @__PURE__ */ jsx43("div", { style: { fontSize: 30, fontWeight: 800, color: result.profitPct < 0 ? C.m.down : C.m.ink, fontVariantNumeric: "tabular-nums" }, children: result.profitPct != null ? `${result.profitPct.toFixed(1)}%` : "\u2014" }),
+          /* @__PURE__ */ jsxs40("div", { role: "status", style: {
             display: "flex",
             alignItems: "center",
             gap: 8,
@@ -120286,35 +120503,35 @@ Process the other ${good.length} row(s)?`)) return;
             fontSize: 14,
             fontWeight: 700
           }, children: [
-            /* @__PURE__ */ jsx42("span", { "aria-hidden": "true", children: result.approved ? "\u2713" : "\u26A0" }),
-            /* @__PURE__ */ jsx42("span", { children: result.approved ? `APPROVE \xB7 clears ${minProfitPct}% minimum` : `REVIEW \xB7 below ${minProfitPct}% minimum` })
+            /* @__PURE__ */ jsx43("span", { "aria-hidden": "true", children: result.approved ? "\u2713" : "\u26A0" }),
+            /* @__PURE__ */ jsx43("span", { children: result.approved ? `APPROVE \xB7 clears ${minProfitPct}% minimum` : `REVIEW \xB7 below ${minProfitPct}% minimum` })
           ] }),
-          /* @__PURE__ */ jsxs39("div", { style: { fontSize: 13, color: C.m.muted, marginTop: 8, fontVariantNumeric: "tabular-nums" }, children: [
+          /* @__PURE__ */ jsxs40("div", { style: { fontSize: 13, color: C.m.muted, marginTop: 8, fontVariantNumeric: "tabular-nums" }, children: [
             "Profit ",
             fmtSigned(result.profit),
             " on ",
             fmtSigned(result.totalSale),
             " sale"
           ] }),
-          usualCm1.length > 0 && /* @__PURE__ */ jsx42("div", { style: { fontSize: 12.5, color: C.m.muted, marginTop: 4 }, children: usualCm1.length === 1 && lines.length === 1 ? /* @__PURE__ */ jsxs39(Fragment21, { children: [
+          usualCm1.length > 0 && /* @__PURE__ */ jsx43("div", { style: { fontSize: 12.5, color: C.m.muted, marginTop: 4 }, children: usualCm1.length === 1 && lines.length === 1 ? /* @__PURE__ */ jsxs40(Fragment21, { children: [
             "This product's usual CM1 on Offline: ",
-            /* @__PURE__ */ jsxs39("b", { style: { color: C.m.ink }, children: [
+            /* @__PURE__ */ jsxs40("b", { style: { color: C.m.ink }, children: [
               usualCm1[0].pct.toFixed(1),
               "%"
             ] })
-          ] }) : /* @__PURE__ */ jsxs39(Fragment21, { children: [
+          ] }) : /* @__PURE__ */ jsxs40(Fragment21, { children: [
             "Usual CM1 on Offline: ",
-            usualCm1.map((u, i) => /* @__PURE__ */ jsxs39("span", { children: [
+            usualCm1.map((u, i) => /* @__PURE__ */ jsxs40("span", { children: [
               i ? " \xB7 " : "",
               u.name,
               " ",
-              /* @__PURE__ */ jsxs39("b", { style: { color: C.m.ink }, children: [
+              /* @__PURE__ */ jsxs40("b", { style: { color: C.m.ink }, children: [
                 u.pct.toFixed(1),
                 "%"
               ] })
             ] }, u.name))
           ] }) })
-        ] }) : /* @__PURE__ */ jsxs39("div", { style: {
+        ] }) : /* @__PURE__ */ jsxs40("div", { style: {
           background: result.approved ? "linear-gradient(135deg, #fff 55%, #f0fdf4 100%)" : "linear-gradient(135deg, #fff 55%, #fef2f2 100%)",
           border: `1px solid ${C.border}`,
           borderRadius: 14,
@@ -120325,32 +120542,32 @@ Process the other ${good.length} row(s)?`)) return;
           flexWrap: "wrap",
           gap: 16
         }, children: [
-          /* @__PURE__ */ jsxs39("div", { children: [
-            /* @__PURE__ */ jsx42("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Profit %" }),
-            /* @__PURE__ */ jsx42("div", { style: { fontSize: 28, fontWeight: 800, color: result.profitPct < 0 ? C.red.tx : C.t1, marginTop: 4 }, children: result.profitPct != null ? `${result.profitPct.toFixed(1)}%` : "\u2014" })
+          /* @__PURE__ */ jsxs40("div", { children: [
+            /* @__PURE__ */ jsx43("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Profit %" }),
+            /* @__PURE__ */ jsx43("div", { style: { fontSize: 28, fontWeight: 800, color: result.profitPct < 0 ? C.red.tx : C.t1, marginTop: 4 }, children: result.profitPct != null ? `${result.profitPct.toFixed(1)}%` : "\u2014" })
           ] }),
-          /* @__PURE__ */ jsxs39("div", { style: { textAlign: "right" }, children: [
-            /* @__PURE__ */ jsxs39("div", { style: { fontSize: 11, color: C.t3 }, children: [
+          /* @__PURE__ */ jsxs40("div", { style: { textAlign: "right" }, children: [
+            /* @__PURE__ */ jsxs40("div", { style: { fontSize: 11, color: C.t3 }, children: [
               "Profit: ",
               fmtSigned(result.profit),
               " on Total Sale ",
               fmtSigned(result.totalSale)
             ] }),
-            /* @__PURE__ */ jsx42("div", { style: { fontSize: 15, fontWeight: 800, color: result.approved ? C.green.tx : C.red.tx, marginTop: 2 }, children: result.approved ? `\u2713 APPROVE \u2014 clears ${minProfitPct}% minimum` : `\u26A0 REVIEW \u2014 below ${minProfitPct}% minimum` })
+            /* @__PURE__ */ jsx43("div", { style: { fontSize: 15, fontWeight: 800, color: result.approved ? C.green.tx : C.red.tx, marginTop: 2 }, children: result.approved ? `\u2713 APPROVE \u2014 clears ${minProfitPct}% minimum` : `\u26A0 REVIEW \u2014 below ${minProfitPct}% minimum` })
           ] })
         ] }),
-        /* @__PURE__ */ jsxs39(Card6, { style: { gap: 14, padding: 18 }, children: [
-          /* @__PURE__ */ jsxs39("div", { children: [
-            /* @__PURE__ */ jsxs39(SectionLabel4, { children: [
+        /* @__PURE__ */ jsxs40(Card6, { style: { gap: 14, padding: 18 }, children: [
+          /* @__PURE__ */ jsxs40("div", { children: [
+            /* @__PURE__ */ jsxs40(SectionLabel4, { children: [
               "PO Breakdown",
               result.lines.length > 1 ? ` \u2014 ${result.lines.length} products` : ""
             ] }),
-            customerName && /* @__PURE__ */ jsx42("div", { style: { fontSize: 13.5, fontWeight: 700, color: C.t1, marginTop: 4 }, children: customerName })
+            customerName && /* @__PURE__ */ jsx43("div", { style: { fontSize: 13.5, fontWeight: 700, color: C.t1, marginTop: 4 }, children: customerName })
           ] }),
-          /* @__PURE__ */ jsx42(CostBar2, { label: "Total Sale", sub: `${result.q} units across ${result.lines.length} product${result.lines.length === 1 ? "" : "s"}`, value: result.totalSale, scaleMax: result.totalSale, tone: "sale" }),
-          /* @__PURE__ */ jsxs39("div", { style: { display: "flex", flexDirection: "column", gap: 10, ...phone ? {} : { paddingLeft: 2, borderLeft: `2px solid ${C.border}`, marginLeft: 2 } }, children: [
-            /* @__PURE__ */ jsx42(CostBar2, { label: "COGS", sub: `Across ${result.lines.length} product${result.lines.length === 1 ? "" : "s"}`, value: -result.totalCogs, scaleMax: result.totalSale }),
-            /* @__PURE__ */ jsx42(
+          /* @__PURE__ */ jsx43(CostBar2, { label: "Total Sale", sub: `${result.q} units across ${result.lines.length} product${result.lines.length === 1 ? "" : "s"}`, value: result.totalSale, scaleMax: result.totalSale, tone: "sale" }),
+          /* @__PURE__ */ jsxs40("div", { style: { display: "flex", flexDirection: "column", gap: 10, ...phone ? {} : { paddingLeft: 2, borderLeft: `2px solid ${C.border}`, marginLeft: 2 } }, children: [
+            /* @__PURE__ */ jsx43(CostBar2, { label: "COGS", sub: `Across ${result.lines.length} product${result.lines.length === 1 ? "" : "s"}`, value: -result.totalCogs, scaleMax: result.totalSale }),
+            /* @__PURE__ */ jsx43(
               CostBar2,
               {
                 label: "Logistics & Fulfilment",
@@ -120359,42 +120576,42 @@ Process the other ${good.length} row(s)?`)) return;
                 scaleMax: result.totalSale
               }
             ),
-            /* @__PURE__ */ jsx42(CostBar2, { label: "Software Cost", sub: `${result.q} units \xD7 ${fmtSigned(softwareCostPerUnit)}`, value: -result.totalSoftware, scaleMax: result.totalSale }),
-            /* @__PURE__ */ jsx42(CostBar2, { label: "Selling Incentive", sub: `${sellingIncentivePct}% of SP, per product`, value: -result.totalSellingIncentive, scaleMax: result.totalSale }),
-            result.asset > 0 && /* @__PURE__ */ jsx42(CostBar2, { label: "Asset Cost", sub: "one-time, shared across the whole PO", value: -result.asset, scaleMax: result.totalSale })
+            /* @__PURE__ */ jsx43(CostBar2, { label: "Software Cost", sub: `${result.q} units \xD7 ${fmtSigned(softwareCostPerUnit)}`, value: -result.totalSoftware, scaleMax: result.totalSale }),
+            /* @__PURE__ */ jsx43(CostBar2, { label: "Selling Incentive", sub: `${sellingIncentivePct}% of SP, per product`, value: -result.totalSellingIncentive, scaleMax: result.totalSale }),
+            result.asset > 0 && /* @__PURE__ */ jsx43(CostBar2, { label: "Asset Cost", sub: "one-time, shared across the whole PO", value: -result.asset, scaleMax: result.totalSale })
           ] }),
-          /* @__PURE__ */ jsx42(CostBar2, { label: "Profit", value: result.profit, scaleMax: result.totalSale, tone: "total", negative: result.profit < 0 }),
-          !result.hasWeightRate && /* @__PURE__ */ jsx42("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 12px" }, children: logisticsMode === "ftlPtl" ? "Enter the Truck Cost above to include freight \u2014 fulfilment still needs a matching Weight Slab on every product too. Profit shown above excludes logistics until all are entered." : "No weight slab matched on one or more products \u2014 enter Weight (kg/unit) above to include real logistics/fulfilment cost. Profit shown above excludes logistics until then." }),
-          /* @__PURE__ */ jsxs39("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8, paddingTop: 12, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx42(KpiTile4, { label: "Profit / Unit", value: fmtSigned(result.profit / result.q), negative: result.profit < 0 }),
-            /* @__PURE__ */ jsx42(KpiTile4, { label: "Total Cost", value: fmtSigned(result.totalCost) }),
-            /* @__PURE__ */ jsx42(KpiTile4, { label: "Total Sale", value: fmtSigned(result.totalSale) }),
-            /* @__PURE__ */ jsx42(KpiTile4, { label: "Total Units", value: result.q })
+          /* @__PURE__ */ jsx43(CostBar2, { label: "Profit", value: result.profit, scaleMax: result.totalSale, tone: "total", negative: result.profit < 0 }),
+          !result.hasWeightRate && /* @__PURE__ */ jsx43("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 12px" }, children: logisticsMode === "ftlPtl" ? "Enter the Truck Cost above to include freight \u2014 fulfilment still needs a matching Weight Slab on every product too. Profit shown above excludes logistics until all are entered." : "No weight slab matched on one or more products \u2014 enter Weight (kg/unit) above to include real logistics/fulfilment cost. Profit shown above excludes logistics until then." }),
+          /* @__PURE__ */ jsxs40("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8, paddingTop: 12, borderTop: `1px solid ${C.border}` }, children: [
+            /* @__PURE__ */ jsx43(KpiTile4, { label: "Profit / Unit", value: fmtSigned(result.profit / result.q), negative: result.profit < 0 }),
+            /* @__PURE__ */ jsx43(KpiTile4, { label: "Total Cost", value: fmtSigned(result.totalCost) }),
+            /* @__PURE__ */ jsx43(KpiTile4, { label: "Total Sale", value: fmtSigned(result.totalSale) }),
+            /* @__PURE__ */ jsx43(KpiTile4, { label: "Total Units", value: result.q })
           ] }),
-          result.lines.length > 1 && /* @__PURE__ */ jsxs39("div", { style: { paddingTop: 12, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx42(SectionLabel4, { children: "Per-Product Breakdown" }),
-            /* @__PURE__ */ jsx42("div", { style: { overflowX: "auto", marginTop: 8 }, children: /* @__PURE__ */ jsxs39("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 11.5 }, children: [
-              /* @__PURE__ */ jsx42("thead", { children: /* @__PURE__ */ jsx42("tr", { style: { borderBottom: `2px solid ${C.border}` }, children: ["Product", "Qty", "SP", "COGS/Unit", logisticsMode === "ftlPtl" ? "Weight Share" : "Weight", "Logistics", "Profit", "Profit %"].map((h) => /* @__PURE__ */ jsx42("th", { style: { textAlign: h === "Product" ? "left" : "right", padding: "6px 8px", fontWeight: 700, color: C.t3, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.3, whiteSpace: "nowrap" }, children: h }, h)) }) }),
-              /* @__PURE__ */ jsx42("tbody", { children: result.lines.map((l, i) => /* @__PURE__ */ jsxs39("tr", { style: { borderBottom: `1px solid ${C.border}` }, children: [
-                /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", color: C.t1, fontWeight: 600 }, children: l.productName || `Product ${i + 1}` }),
-                /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: l.q }),
-                /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(l.sp) }),
-                /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(l.cogs) }),
-                /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: logisticsMode === "ftlPtl" ? l.weightShare != null ? `${(l.weightShare * 100).toFixed(1)}%` : "\u2014" : `${l.weight}kg` }),
-                /* @__PURE__ */ jsxs39("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
+          result.lines.length > 1 && /* @__PURE__ */ jsxs40("div", { style: { paddingTop: 12, borderTop: `1px solid ${C.border}` }, children: [
+            /* @__PURE__ */ jsx43(SectionLabel4, { children: "Per-Product Breakdown" }),
+            /* @__PURE__ */ jsx43("div", { style: { overflowX: "auto", marginTop: 8 }, children: /* @__PURE__ */ jsxs40("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 11.5 }, children: [
+              /* @__PURE__ */ jsx43("thead", { children: /* @__PURE__ */ jsx43("tr", { style: { borderBottom: `2px solid ${C.border}` }, children: ["Product", "Qty", "SP", "COGS/Unit", logisticsMode === "ftlPtl" ? "Weight Share" : "Weight", "Logistics", "Profit", "Profit %"].map((h) => /* @__PURE__ */ jsx43("th", { style: { textAlign: h === "Product" ? "left" : "right", padding: "6px 8px", fontWeight: 700, color: C.t3, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.3, whiteSpace: "nowrap" }, children: h }, h)) }) }),
+              /* @__PURE__ */ jsx43("tbody", { children: result.lines.map((l, i) => /* @__PURE__ */ jsxs40("tr", { style: { borderBottom: `1px solid ${C.border}` }, children: [
+                /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", color: C.t1, fontWeight: 600 }, children: l.productName || `Product ${i + 1}` }),
+                /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: l.q }),
+                /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(l.sp) }),
+                /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(l.cogs) }),
+                /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: logisticsMode === "ftlPtl" ? l.weightShare != null ? `${(l.weightShare * 100).toFixed(1)}%` : "\u2014" : `${l.weight}kg` }),
+                /* @__PURE__ */ jsxs40("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
                   "\u2212",
                   fmtSigned(l.totalLogistics)
                 ] }),
-                /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: l.lineProfit < 0 ? C.red.tx : C.t1 }, children: fmtSigned(l.lineProfit) }),
-                /* @__PURE__ */ jsx42("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: l.lineProfitPct < 0 ? C.red.tx : C.t1 }, children: l.lineProfitPct != null ? `${l.lineProfitPct.toFixed(1)}%` : "\u2014" })
+                /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: l.lineProfit < 0 ? C.red.tx : C.t1 }, children: fmtSigned(l.lineProfit) }),
+                /* @__PURE__ */ jsx43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: l.lineProfitPct < 0 ? C.red.tx : C.t1 }, children: l.lineProfitPct != null ? `${l.lineProfitPct.toFixed(1)}%` : "\u2014" })
               ] }, i)) })
             ] }) }),
-            /* @__PURE__ */ jsx42("div", { style: { fontSize: 10.5, color: C.t3, marginTop: 6 }, children: "Per-product Profit/Profit% excludes the shared Asset Cost (deducted once at the PO level above, not per product)." })
+            /* @__PURE__ */ jsx43("div", { style: { fontSize: 10.5, color: C.t3, marginTop: 6 }, children: "Per-product Profit/Profit% excludes the shared Asset Cost (deducted once at the PO level above, not per product)." })
           ] })
         ] })
-      ] }) : /* @__PURE__ */ jsx42("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter the PO's Qty, Selling Price, and COGS/Unit to check whether it clears your minimum profit bar." }) })
+      ] }) : /* @__PURE__ */ jsx43("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter the PO's Qty, Selling Price, and COGS/Unit to check whether it clears your minimum profit bar." }) })
     ] }),
-    phone && result && /* @__PURE__ */ jsxs39(ToolResultBar, { tone: result.approved ? void 0 : "bad", children: [
+    phone && result && /* @__PURE__ */ jsxs40(ToolResultBar, { tone: result.approved ? void 0 : "bad", children: [
       result.approved ? "APPROVE" : "REVIEW",
       " \xB7 ",
       result.profitPct != null ? `${result.profitPct.toFixed(1)}%` : "\u2014",
@@ -120405,7 +120622,7 @@ Process the other ${good.length} row(s)?`)) return;
   ] });
 }
 
-// .pnl-src/src/pnl/cogsLoad.js
+// frido-data-connector/.pnl-src/src/pnl/cogsLoad.js
 init_define_import_meta_env();
 init_authFetch();
 var cogsRetry = { ms: globalThis.__COGS_RETRY_MS ?? 2e3 };
@@ -120466,7 +120683,7 @@ async function loadCogsMonthly(startDate, endDate) {
   return { map: cogsMonthlyMapOf(parts.flatMap((x) => x.rows)), failed: false };
 }
 
-// .pnl-src/src/pnl/kpiSummary.js
+// frido-data-connector/.pnl-src/src/pnl/kpiSummary.js
 init_define_import_meta_env();
 function kpiSummaryOf({ inProgress, activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale, filters }) {
   if (inProgress) {
@@ -120565,185 +120782,10 @@ function kpiSummaryOf({ inProgress, activeData, activeSndBySku, activeAdSpendMap
   };
 }
 
-// .pnl-src/src/responsive/UndoToast.jsx
-init_define_import_meta_env();
-import { useEffect as useEffect22 } from "react";
-import { createPortal as createPortal6 } from "react-dom";
-import { jsx as jsx43, jsxs as jsxs40 } from "react/jsx-runtime";
-function UndoToast({ toast, onDone }) {
-  const M8 = C.m;
-  useEffect22(() => {
-    if (!toast) return;
-    const t = setTimeout(onDone, 5e3);
-    return () => clearTimeout(t);
-  }, [toast, onDone]);
-  if (!toast) return null;
-  return createPortal6(
-    /* @__PURE__ */ jsxs40(
-      "div",
-      {
-        role: "status",
-        "aria-live": "polite",
-        style: {
-          position: "fixed",
-          left: 16,
-          right: 16,
-          bottom: "calc(var(--bot) + var(--safe-bottom) + 68px)",
-          zIndex: C.z.toast,
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          minHeight: 48,
-          padding: "0 8px 0 16px",
-          borderRadius: 12,
-          background: M8.ink,
-          color: "#fff",
-          fontSize: 14,
-          fontFamily: "var(--font)",
-          boxShadow: "0 6px 20px rgba(0,0,0,.2)"
-        },
-        children: [
-          /* @__PURE__ */ jsx43("span", { style: { flex: 1 }, children: toast.text }),
-          toast.undo && /* @__PURE__ */ jsx43(
-            "button",
-            {
-              type: "button",
-              onClick: () => {
-                toast.undo();
-                onDone();
-              },
-              style: { minHeight: 40, padding: "0 12px", border: "none", background: "transparent", color: "#fff", fontWeight: 700, fontSize: 14, fontFamily: "var(--font)", cursor: "pointer", textDecoration: "underline" },
-              children: toast.actionLabel || "Undo"
-            }
-          )
-        ]
-      }
-    ),
-    document.body
-  );
-}
-
-// .pnl-src/src/pnl/toolPhoneCss.js
-init_define_import_meta_env();
-var rgb = (hex) => {
-  const h = hex.replace("#", "");
-  return `rgb(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)})`;
-};
-function toolPhoneCss() {
-  const M8 = C.m;
-  const S = ".pnl-tool-phone";
-  const map = [
-    [C.t1, M8.ink, M8.ink, M8.ink],
-    [C.t2, M8.ink, M8.muted, M8.g4],
-    [C.t3, M8.muted, M8.muted, M8.g4],
-    [C.acc, M8.green, M8.green, M8.green],
-    [C.acm, M8.green, M8.g2, M8.g2],
-    [C.acd, M8.green, M8.greenDark, M8.green],
-    [C.acs, M8.green, M8.g3, M8.g3],
-    [C.acl, M8.green, M8.soft, M8.line],
-    [C.bg, M8.ink, M8.soft, M8.line],
-    [C.hov, M8.ink, M8.soft, M8.line],
-    [C.border, M8.muted, M8.line, M8.line],
-    [C.border2, M8.muted, M8.g4, M8.g4],
-    [C.red.tx, M8.down, M8.down, M8.down],
-    [C.red.bg, M8.down, "rgba(192,57,43,.08)", "rgba(192,57,43,.08)"],
-    [C.red.bd, M8.down, M8.down, "rgba(192,57,43,.35)"],
-    [C.amber.tx, M8.amber, M8.amber, M8.amber],
-    [C.amber.bg, M8.amber, "rgba(200,134,10,.10)", "rgba(200,134,10,.10)"],
-    [C.amber.bd, M8.amber, M8.amber, "rgba(200,134,10,.40)"],
-    [C.green.tx, M8.up, M8.up, M8.up],
-    [C.green.bg, M8.up, "rgba(31,90,61,.08)", "rgba(31,90,61,.08)"],
-    [C.green.bd, M8.up, M8.g3, M8.g3],
-    [C.blue.tx, M8.ink, M8.ink, M8.ink],
-    [C.blue.bg, M8.ink, M8.soft, M8.line],
-    [C.blue.bd, M8.ink, M8.g4, M8.g4]
-  ].filter(([hex]) => /^#[0-9a-f]{6}$/i.test(hex || ""));
-  const rules = map.map(([hex, tx, bg, bd]) => {
-    const v = rgb(hex);
-    return [
-      `${S} [style^="color: ${v}"],${S} [style*="; color: ${v}"]{color:${tx}!important}`,
-      `${S} [style*="background: ${v}"],${S} [style*="background-color: ${v}"]{background:${bg}!important}`,
-      `${S} [style*="solid ${v}"],${S} [style*="dashed ${v}"]{border-color:${bd}!important}`,
-      `${S} svg [fill="${hex}"],${S} svg [fill="${hex.toLowerCase()}"]{fill:${tx}}`
-    ].join("");
-  });
-  const small = ["10px", "10.5px", "11px", "11.5px"].map((px) => `${S} [style*="font-size: ${px}"]`).join(",");
-  return `${S}{color:${M8.ink}}${rules.join("")}${small}{font-size:12px!important}`;
-}
-
-// .pnl-src/src/DetailGate.jsx
+// frido-data-connector/.pnl-src/src/pnl/d2cNetPnl.js
 init_define_import_meta_env();
 
-// .pnl-src/src/detailPhase.js
-init_define_import_meta_env();
-import { createContext as createContext3, useContext as useContext3 } from "react";
-var DetailPhaseContext = createContext3(null);
-var READY = { status: "ready", error: null, retry: null };
-function useDetailPhase(phase) {
-  const ctx = useContext3(DetailPhaseContext);
-  if (!ctx) return READY;
-  if (phase) return ctx.byPhase?.[phase] || READY;
-  return ctx;
-}
-function useDetailReady(phase) {
-  return useDetailPhase(phase).status === "ready";
-}
-
-// .pnl-src/src/DetailGate.jsx
-import { Fragment as Fragment22, jsx as jsx44, jsxs as jsxs41 } from "react/jsx-runtime";
-function DetailGate({ label = "Loading details", height = 140, children, style, compact = false, phase }) {
-  const { status, error, retry } = useDetailPhase(phase);
-  if (status === "ready") return children ?? null;
-  const box = {
-    background: C.card,
-    border: `1px solid ${C.border}`,
-    borderRadius: 12,
-    padding: compact ? "10px 12px" : "14px 16px",
-    minHeight: compact ? void 0 : height,
-    display: "flex",
-    flexDirection: "column",
-    gap: 10,
-    boxSizing: "border-box",
-    ...style
-  };
-  if (status === "error") {
-    return /* @__PURE__ */ jsx44("div", { role: "alert", style: { ...box, minHeight: compact ? void 0 : Math.min(height, 96), justifyContent: "center" }, children: /* @__PURE__ */ jsxs41("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12, color: C.red.tx }, children: [
-      /* @__PURE__ */ jsxs41("span", { children: [
-        "\u26A0 Couldn't load this section",
-        error ? ` (${String(error).slice(0, 120)})` : "",
-        "."
-      ] }),
-      retry && /* @__PURE__ */ jsx44(
-        "button",
-        {
-          type: "button",
-          onClick: retry,
-          style: { marginLeft: "auto", fontSize: 11, padding: "3px 10px", borderRadius: 5, border: `1px solid ${C.red.bd}`, background: "transparent", color: C.red.tx, cursor: "pointer", fontFamily: "var(--font)" },
-          children: "Retry"
-        }
-      )
-    ] }) });
-  }
-  return /* @__PURE__ */ jsxs41("div", { style: box, "aria-busy": "true", children: [
-    /* @__PURE__ */ jsxs41("div", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: C.t3 }, children: [
-      /* @__PURE__ */ jsx44("span", { style: { width: 12, height: 12, borderRadius: "50%", border: `2px solid ${C.border}`, borderTopColor: C.acc, animation: "spin 0.9s linear infinite", flexShrink: 0 } }),
-      /* @__PURE__ */ jsxs41("span", { children: [
-        label,
-        "\u2026"
-      ] })
-    ] }),
-    !compact && /* @__PURE__ */ jsxs41(Fragment22, { children: [
-      /* @__PURE__ */ jsx44(Skeleton, { width: "100%", height: 14, label }),
-      /* @__PURE__ */ jsx44(Skeleton, { width: "85%", height: 14, label }),
-      /* @__PURE__ */ jsx44(Skeleton, { width: "70%", height: 14, label })
-    ] })
-  ] });
-}
-
-// .pnl-src/src/pnl/PnLPage.jsx
-init_authFetch();
-
-// .pnl-src/api/_pnlAgg.js
+// frido-data-connector/.pnl-src/api/_pnlAgg.js
 init_define_import_meta_env();
 var SH_VARIANTS = {
   notIntl: (r) => r.subChannel !== "shopify international",
@@ -120851,8 +120893,394 @@ function adsDailyRows(ads) {
   return p ? unpackRows(p) : ads?.adsDailyByCategory || [];
 }
 
-// .pnl-src/src/pnl/PnLPage.jsx
-import { Fragment as Fragment23, jsx as jsx45, jsxs as jsxs42 } from "react/jsx-runtime";
+// frido-data-connector/.pnl-src/src/pnl/d2cNetPnl.js
+var pick = (v) => ({ rev: v.rev || 0, excRev: v.excRev || 0, units: v.units || v.aspUnits || 0, returnUnits: v.returnUnits || 0, cancelRev: v.cancelRev || 0, codCancelRev: v.codCancelRev || 0, rtoRev: v.rtoRev || 0, cirRev: v.cirRev || 0, exchRev: v.exchRev || 0, returnRev: v.returnRev || 0 });
+var pnlAgg = (sh) => (want) => shopifyNetScaleSums(sh, want);
+function withD2cChannelNet(data) {
+  const sh = data?.shopify, cm = data?.chMap?.Shopify;
+  if (!sh || !cm) return data;
+  const d = d2cChannelNet(sh, data.subChannelMap, pnlAgg(sh));
+  if (!d || !d.reliable || !(d.net > 0)) return data;
+  const delta = d.net - (parseFloat(cm.netRev) || 0);
+  if (Math.abs(delta) < 0.5) return data;
+  return { ...data, chMap: { ...data.chMap, Shopify: { ...cm, netRev: d.net } }, netRevenueCalc: (parseFloat(data.netRevenueCalc) || 0) + delta, d2cNetShift: delta };
+}
+function accumSubCat(sh, subChKey) {
+  const out = {};
+  Object.entries(sh.skuMap || {}).forEach(([cat, scMap]) => Object.entries(scMap).forEach(([sc, skuMap]) => Object.values(skuMap).forEach((v) => {
+    const rows = v.subChannelRows || {};
+    const keys = subChKey ? rows[subChKey] ? [subChKey] : [] : Object.keys(rows).filter((k) => k !== "shopify international");
+    if (!keys.length) return;
+    if (!out[cat]) out[cat] = {};
+    if (!out[cat][sc]) out[cat][sc] = { rev: 0, excRev: 0, units: 0, returnUnits: 0, cancelRev: 0, codCancelRev: 0, rtoRev: 0, cirRev: 0, exchRev: 0, returnRev: 0 };
+    const acc = out[cat][sc];
+    keys.forEach((k) => {
+      const r = rows[k];
+      acc.rev += r.rev || 0;
+      acc.excRev += r.excRev || 0;
+      acc.units += r.units || 0;
+      acc.returnUnits += r.returnUnits || 0;
+      acc.cancelRev += r.cancelRev || 0;
+      acc.codCancelRev += r.codCancelRev || 0;
+      acc.rtoRev += r.rtoRev || 0;
+      acc.cirRev += r.cirRev || 0;
+      acc.exchRev += r.exchRev || 0;
+    });
+  })));
+  Object.keys(out).forEach((c) => Object.keys(out[c]).forEach((s) => {
+    out[c][s] = pick(out[c][s]);
+  }));
+  return out;
+}
+function netOfRows(subCatData, netScale = 1, map = {}) {
+  let gross = 0, excRev = 0, net = 0, returnRev = 0, units = 0;
+  Object.entries(subCatData || {}).forEach(([cat, scMap]) => Object.entries(scMap).forEach(([sc, d]) => {
+    const r = netRevenueOf(d, sc, map, cat, netScale);
+    gross += r.gross;
+    excRev += r.excRev;
+    units += r.units;
+    returnRev += r.totalReturnRev;
+    net += r.net;
+  }));
+  return { gross, excRev, net, units, returnRev };
+}
+function sub1Scale(sh, subCatData, variant, subChannelMap) {
+  const raw = netOfRows(subCatData).net;
+  if (!(raw > 0)) return 1;
+  const sm = subChannelMap?.MyFrido;
+  if (sm) {
+    const r = d2cSubNet(sh, "MyFrido", sm, pnlAgg(sh));
+    if (r.reliable && r.net > 0) return r.net / raw;
+  }
+  const { gross, totalReturnRev } = shopifyNetScaleSums(sh, variant);
+  const gstRatio = gross > 0 ? 1 - netOfRows(subCatData).excRev / gross : 0;
+  return (gross - totalReturnRev) * (1 - gstRatio) / raw;
+}
+function reconcileMobilityNet(mobilityNetBySubCat, subCatData) {
+  const out = {};
+  const scToCats = /* @__PURE__ */ new Map();
+  Object.entries(subCatData).forEach(([cat, scMap]) => Object.keys(scMap).forEach((sc) => {
+    if (!scToCats.has(sc)) scToCats.set(sc, []);
+    scToCats.get(sc).push(cat);
+  }));
+  Object.entries(mobilityNetBySubCat || {}).forEach(([sc, val]) => {
+    const cats = scToCats.get(sc);
+    if (!cats || !cats.length) {
+      const othersCat = Object.keys(subCatData).find((cat) => subCatData[cat]?.Others) || "Others";
+      out[`${othersCat}::Others`] = (out[`${othersCat}::Others`] || 0) + val;
+    } else if (cats.length === 1) out[`${cats[0]}::${sc}`] = (out[`${cats[0]}::${sc}`] || 0) + val;
+    else {
+      const g = cats.map((cat) => subCatData[cat]?.[sc]?.rev || 0), tot = g.reduce((s, x) => s + x, 0);
+      cats.forEach((cat, i) => {
+        out[`${cat}::${sc}`] = (out[`${cat}::${sc}`] || 0) + (tot > 0 ? val * (g[i] / tot) : val / cats.length);
+      });
+    }
+  });
+  return out;
+}
+function d2cOverallRows(sh, subCatDataAll, subChannelMap) {
+  const my = accumSubCat(sh, "myfrido"), mob = accumSubCat(sh, "mobility");
+  const netScale = sub1Scale(sh, my, "myfrido", subChannelMap);
+  const wl = reconcileMobilityNet(sh.mobilityNetBySubCat, mob);
+  const override = {};
+  Object.entries(mob).forEach(([cat, scMap]) => Object.entries(scMap).forEach(([sc]) => {
+    const key = `${cat}::${sc}`;
+    const mobPart = wl[key] != null ? wl[key] : 0;
+    const myRow = my[cat]?.[sc];
+    override[key] = mobPart + (myRow ? netRevenueOf(myRow, sc, {}, cat, netScale).net : 0);
+  }));
+  const orphan = Object.entries(wl).filter(([k]) => override[k] == null).reduce((s, [, v]) => s + v, 0);
+  const n2 = netOfRows(subCatDataAll, netScale, override);
+  return { netScale, override, orphan, ...n2 };
+}
+
+// frido-data-connector/.pnl-src/src/responsive/UndoToast.jsx
+init_define_import_meta_env();
+import { useEffect as useEffect22 } from "react";
+import { createPortal as createPortal6 } from "react-dom";
+import { jsx as jsx44, jsxs as jsxs41 } from "react/jsx-runtime";
+function UndoToast({ toast, onDone }) {
+  const M8 = C.m;
+  useEffect22(() => {
+    if (!toast) return;
+    const t = setTimeout(onDone, 5e3);
+    return () => clearTimeout(t);
+  }, [toast, onDone]);
+  if (!toast) return null;
+  return createPortal6(
+    /* @__PURE__ */ jsxs41(
+      "div",
+      {
+        role: "status",
+        "aria-live": "polite",
+        style: {
+          position: "fixed",
+          left: 16,
+          right: 16,
+          bottom: "calc(var(--bot) + var(--safe-bottom) + 68px)",
+          zIndex: C.z.toast,
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          minHeight: 48,
+          padding: "0 8px 0 16px",
+          borderRadius: 12,
+          background: M8.ink,
+          color: "#fff",
+          fontSize: 14,
+          fontFamily: "var(--font)",
+          boxShadow: "0 6px 20px rgba(0,0,0,.2)"
+        },
+        children: [
+          /* @__PURE__ */ jsx44("span", { style: { flex: 1 }, children: toast.text }),
+          toast.undo && /* @__PURE__ */ jsx44(
+            "button",
+            {
+              type: "button",
+              onClick: () => {
+                toast.undo();
+                onDone();
+              },
+              style: { minHeight: 40, padding: "0 12px", border: "none", background: "transparent", color: "#fff", fontWeight: 700, fontSize: 14, fontFamily: "var(--font)", cursor: "pointer", textDecoration: "underline" },
+              children: toast.actionLabel || "Undo"
+            }
+          )
+        ]
+      }
+    ),
+    document.body
+  );
+}
+
+// frido-data-connector/.pnl-src/src/pnl/toolPhoneCss.js
+init_define_import_meta_env();
+var rgb = (hex) => {
+  const h = hex.replace("#", "");
+  return `rgb(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)})`;
+};
+function toolPhoneCss() {
+  const M8 = C.m;
+  const S = ".pnl-tool-phone";
+  const map = [
+    [C.t1, M8.ink, M8.ink, M8.ink],
+    [C.t2, M8.ink, M8.muted, M8.g4],
+    [C.t3, M8.muted, M8.muted, M8.g4],
+    [C.acc, M8.green, M8.green, M8.green],
+    [C.acm, M8.green, M8.g2, M8.g2],
+    [C.acd, M8.green, M8.greenDark, M8.green],
+    [C.acs, M8.green, M8.g3, M8.g3],
+    [C.acl, M8.green, M8.soft, M8.line],
+    [C.bg, M8.ink, M8.soft, M8.line],
+    [C.hov, M8.ink, M8.soft, M8.line],
+    [C.border, M8.muted, M8.line, M8.line],
+    [C.border2, M8.muted, M8.g4, M8.g4],
+    [C.red.tx, M8.down, M8.down, M8.down],
+    [C.red.bg, M8.down, "rgba(192,57,43,.08)", "rgba(192,57,43,.08)"],
+    [C.red.bd, M8.down, M8.down, "rgba(192,57,43,.35)"],
+    [C.amber.tx, M8.amber, M8.amber, M8.amber],
+    [C.amber.bg, M8.amber, "rgba(200,134,10,.10)", "rgba(200,134,10,.10)"],
+    [C.amber.bd, M8.amber, M8.amber, "rgba(200,134,10,.40)"],
+    [C.green.tx, M8.up, M8.up, M8.up],
+    [C.green.bg, M8.up, "rgba(31,90,61,.08)", "rgba(31,90,61,.08)"],
+    [C.green.bd, M8.up, M8.g3, M8.g3],
+    [C.blue.tx, M8.ink, M8.ink, M8.ink],
+    [C.blue.bg, M8.ink, M8.soft, M8.line],
+    [C.blue.bd, M8.ink, M8.g4, M8.g4]
+  ].filter(([hex]) => /^#[0-9a-f]{6}$/i.test(hex || ""));
+  const rules = map.map(([hex, tx, bg, bd]) => {
+    const v = rgb(hex);
+    return [
+      `${S} [style^="color: ${v}"],${S} [style*="; color: ${v}"]{color:${tx}!important}`,
+      `${S} [style*="background: ${v}"],${S} [style*="background-color: ${v}"]{background:${bg}!important}`,
+      `${S} [style*="solid ${v}"],${S} [style*="dashed ${v}"]{border-color:${bd}!important}`,
+      `${S} svg [fill="${hex}"],${S} svg [fill="${hex.toLowerCase()}"]{fill:${tx}}`
+    ].join("");
+  });
+  const small = ["10px", "10.5px", "11px", "11.5px"].map((px) => `${S} [style*="font-size: ${px}"]`).join(",");
+  return `${S}{color:${M8.ink}}${rules.join("")}${small}{font-size:12px!important}`;
+}
+
+// frido-data-connector/.pnl-src/src/DetailGate.jsx
+init_define_import_meta_env();
+
+// frido-data-connector/.pnl-src/src/detailPhase.js
+init_define_import_meta_env();
+import { createContext as createContext3, useContext as useContext3 } from "react";
+var DetailPhaseContext = createContext3(null);
+var READY = { status: "ready", error: null, retry: null };
+function useDetailPhase(phase) {
+  const ctx = useContext3(DetailPhaseContext);
+  if (!ctx) return READY;
+  if (phase) return ctx.byPhase?.[phase] || READY;
+  return ctx;
+}
+function useDetailReady(phase) {
+  return useDetailPhase(phase).status === "ready";
+}
+
+// frido-data-connector/.pnl-src/src/shell/Skeleton.jsx
+init_define_import_meta_env();
+
+// frido-data-connector/.pnl-src/src/shell/skeletonCss.js
+init_define_import_meta_env();
+var SKELETON_CSS = `
+.nsk{display:flex;flex-direction:column;gap:12px;box-sizing:border-box;width:100%}
+.nsk-b{display:block;border-radius:8px;background:linear-gradient(90deg,#e2e9e5 0%,#eef2f0 50%,#e2e9e5 100%);background-size:200% 100%;animation:nskShim 1.6s ease-in-out infinite;pointer-events:none}
+@keyframes nskShim{0%{background-position:100% 0}100%{background-position:-100% 0}}
+.nsk-tiles{display:grid;gap:12px}
+.nsk-tile{border:1px solid #e6ebe8;border-radius:12px;background:#fff;padding:14px 16px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box}
+.nsk-chart{border:1px solid #e6ebe8;border-radius:12px;background:#fff;padding:14px 16px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px}
+.nsk-bars{flex:1;display:flex;align-items:flex-end;gap:12px;min-height:170px}
+.nsk-bars .nsk-b{flex:1;max-width:34px;border-radius:6px 6px 2px 2px}
+.nsk-table{border:1px solid #e6ebe8;border-radius:12px;background:#fff;padding:12px 16px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px}
+.nsk-still{font-size:12px;color:#76807b;padding:2px 4px}
+.nsk-keep{box-sizing:border-box}
+.nsk-err{border:1px solid #e6ebe8;border-radius:12px;background:#fff;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}
+.nsk-err b{font-size:13px;font-weight:600;color:#18221d}
+.nsk-err span{font-size:12px;color:#76807b}
+.nsk-err button{font:600 12px var(--font),system-ui,sans-serif;border:1px solid #1f5a3d;background:#fff;color:#1f5a3d;border-radius:8px;padding:6px 14px;cursor:pointer}
+.nsk-err button:hover{background:#f1f6f3}
+.nsk-page{display:flex;flex-direction:column;gap:16px;padding:0}
+.nsk-veil{position:absolute;inset:0;z-index:20;pointer-events:none;overflow:hidden;background:rgba(246,248,247,.5)}
+.nsk-veil-note{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid #e6ebe8;border-radius:999px;padding:4px 12px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.nsk-veil::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.7) 50%,transparent 70%);background-size:250% 100%;animation:nskSweep 1.6s ease-in-out infinite}
+@keyframes nskSweep{0%{background-position:150% 0}100%{background-position:-50% 0}}
+@media (prefers-reduced-motion:reduce){.nsk-b{animation:none}.nsk-veil::after{animation:none;display:none}}
+`;
+var injected2 = false;
+function ensureSkeletonCss() {
+  if (injected2 || typeof document === "undefined") return;
+  injected2 = true;
+  const s = document.createElement("style");
+  s.setAttribute("data-nsk", "");
+  s.textContent = SKELETON_CSS;
+  document.head.appendChild(s);
+}
+
+// frido-data-connector/.pnl-src/src/shell/skeletonKit.js
+init_define_import_meta_env();
+import { useEffect as useEffect23, useState as useState29 } from "react";
+var STILL_LOADING_MS = 8e3;
+var STILL_LOADING_TEXT = "Still loading. Large range";
+var ERROR_TEXT = "Couldn't load this card";
+var SK_HEIGHT = { tiles: 96, chart: 260, table: 262 };
+function useStillLoading(active, ms = STILL_LOADING_MS) {
+  const [still, setStill] = useState29(false);
+  useEffect23(() => {
+    if (!active) {
+      setStill(false);
+      return void 0;
+    }
+    const t = setTimeout(() => setStill(true), ms);
+    return () => clearTimeout(t);
+  }, [active, ms]);
+  return active && still;
+}
+
+// frido-data-connector/.pnl-src/src/shell/Skeleton.jsx
+import { jsx as jsx45, jsxs as jsxs42 } from "react/jsx-runtime";
+var Bar2 = ({ w = "100%", h = 12, style }) => /* @__PURE__ */ jsx45("span", { className: "nsk-b", style: { width: w, height: h, ...style } });
+function Skeleton2({ shape = "chart", height, rows = 5, tiles = 4, label = "Loading", className = "" }) {
+  ensureSkeletonCss();
+  const h = height ?? SK_HEIGHT[shape] ?? SK_HEIGHT.chart;
+  const common = { role: "status", "aria-busy": "true", "aria-label": label, "data-shape": shape };
+  if (shape === "tiles") {
+    return /* @__PURE__ */ jsx45("div", { className: `nsk nsk-tiles ${className}`.trim(), ...common, style: { gridTemplateColumns: `repeat(${tiles},minmax(0,1fr))`, minHeight: h }, children: Array.from({ length: tiles }, (_, i) => /* @__PURE__ */ jsxs42("div", { className: "nsk-tile", style: { minHeight: h }, children: [
+      /* @__PURE__ */ jsx45(Bar2, { w: "45%", h: 11 }),
+      /* @__PURE__ */ jsx45(Bar2, { w: "70%", h: 22 }),
+      /* @__PURE__ */ jsx45(Bar2, { w: "35%", h: 10 })
+    ] }, i)) });
+  }
+  if (shape === "table") {
+    return /* @__PURE__ */ jsxs42("div", { className: `nsk nsk-table ${className}`.trim(), ...common, style: { minHeight: h }, children: [
+      /* @__PURE__ */ jsx45(Bar2, { w: "100%", h: 14, style: { opacity: 0.8 } }),
+      Array.from({ length: rows }, (_, i) => /* @__PURE__ */ jsx45(Bar2, { w: "100%", h: 28 }, i))
+    ] });
+  }
+  const bars = [46, 62, 38, 74, 55, 82, 49, 68, 58, 90, 64, 52];
+  return /* @__PURE__ */ jsxs42("div", { className: `nsk nsk-chart ${className}`.trim(), ...common, style: { minHeight: h }, children: [
+    /* @__PURE__ */ jsx45(Bar2, { w: "30%", h: 12 }),
+    /* @__PURE__ */ jsx45("div", { className: "nsk-bars", "aria-hidden": "true", children: bars.map((p, i) => /* @__PURE__ */ jsx45("span", { className: "nsk-b", style: { height: Math.round(p * 1.7) } }, i)) })
+  ] });
+}
+function CardError({ retry, height, detail, className = "" }) {
+  ensureSkeletonCss();
+  return /* @__PURE__ */ jsxs42("div", { className: `nsk-err ${className}`.trim(), role: "alert", style: height ? { minHeight: Math.min(height, 140) } : void 0, title: detail ? String(detail).slice(0, 200) : void 0, children: [
+    /* @__PURE__ */ jsx45("b", { children: ERROR_TEXT }),
+    retry && /* @__PURE__ */ jsx45("button", { type: "button", onClick: retry, children: "Try again" })
+  ] });
+}
+function CardState({ loading, error, retry, shape = "chart", height, rows, tiles, label, keepHeight = true, children, className = "" }) {
+  const h = height ?? SK_HEIGHT[shape] ?? SK_HEIGHT.chart;
+  const still = useStillLoading(!!loading && !error);
+  if (error && !loading) return /* @__PURE__ */ jsx45(CardError, { retry, height: h, detail: typeof error === "string" ? error : error?.message, className });
+  if (loading) {
+    return /* @__PURE__ */ jsxs42("div", { className: className || void 0, "aria-busy": "true", children: [
+      /* @__PURE__ */ jsx45(Skeleton2, { shape, height: h, rows, tiles, label }),
+      still && /* @__PURE__ */ jsx45("div", { className: "nsk-still", role: "status", children: STILL_LOADING_TEXT })
+    ] });
+  }
+  return keepHeight ? /* @__PURE__ */ jsx45("div", { className: `nsk-keep ${className}`.trim(), style: { minHeight: h }, children }) : children ?? null;
+}
+
+// frido-data-connector/.pnl-src/src/DetailGate.jsx
+import { Fragment as Fragment22, jsx as jsx46, jsxs as jsxs43 } from "react/jsx-runtime";
+function DetailGate({ label = "Loading details", height = 140, children, style, compact = false, phase, shape: shapeProp }) {
+  const { status, error, retry } = useDetailPhase(phase);
+  if (status === "ready") return children ?? null;
+  if (isDesktopNL()) {
+    const shape = shapeProp || (compact || height <= 120 ? "tiles" : /matrix|states|cities|reasons|campaign|watch|table/i.test(label) ? "table" : "chart");
+    return /* @__PURE__ */ jsx46(CardState, { loading: status !== "error", error: status === "error" ? error || true : null, retry, shape, height, label, keepHeight: false });
+  }
+  const box = {
+    background: C.card,
+    border: `1px solid ${C.border}`,
+    borderRadius: 12,
+    padding: compact ? "10px 12px" : "14px 16px",
+    minHeight: compact ? void 0 : height,
+    display: "flex",
+    flexDirection: "column",
+    gap: 10,
+    boxSizing: "border-box",
+    ...style
+  };
+  if (status === "error") {
+    return /* @__PURE__ */ jsx46("div", { role: "alert", style: { ...box, minHeight: compact ? void 0 : Math.min(height, 96), justifyContent: "center" }, children: /* @__PURE__ */ jsxs43("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12, color: C.red.tx }, children: [
+      /* @__PURE__ */ jsxs43("span", { children: [
+        "\u26A0 Couldn't load this section",
+        error ? ` (${String(error).slice(0, 120)})` : "",
+        "."
+      ] }),
+      retry && /* @__PURE__ */ jsx46(
+        "button",
+        {
+          type: "button",
+          onClick: retry,
+          style: { marginLeft: "auto", fontSize: 11, padding: "3px 10px", borderRadius: 5, border: `1px solid ${C.red.bd}`, background: "transparent", color: C.red.tx, cursor: "pointer", fontFamily: "var(--font)" },
+          children: "Retry"
+        }
+      )
+    ] }) });
+  }
+  return /* @__PURE__ */ jsxs43("div", { style: box, "aria-busy": "true", children: [
+    /* @__PURE__ */ jsxs43("div", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: C.t3 }, children: [
+      /* @__PURE__ */ jsx46("span", { style: { width: 12, height: 12, borderRadius: "50%", border: `2px solid ${C.border}`, borderTopColor: C.acc, animation: "spin 0.9s linear infinite", flexShrink: 0 } }),
+      /* @__PURE__ */ jsxs43("span", { children: [
+        label,
+        "\u2026"
+      ] })
+    ] }),
+    !compact && /* @__PURE__ */ jsxs43(Fragment22, { children: [
+      /* @__PURE__ */ jsx46(Skeleton, { width: "100%", height: 14, label }),
+      /* @__PURE__ */ jsx46(Skeleton, { width: "85%", height: 14, label }),
+      /* @__PURE__ */ jsx46(Skeleton, { width: "70%", height: 14, label })
+    ] })
+  ] });
+}
+
+// frido-data-connector/.pnl-src/src/pnl/PnLPage.jsx
+init_authFetch();
+import { Fragment as Fragment23, jsx as jsx47, jsxs as jsxs44 } from "react/jsx-runtime";
 var PNL_TOOLS = [
   { id: "priceSimulator", label: "Price Simulator" },
   { id: "breakevenRoas", label: "Breakeven ROAS" }
@@ -120896,7 +121324,7 @@ var PNL_TABS = [
   { id: "international", label: "International" },
   { id: "offline", label: "Offline Sales", logo: "/offline-sales.png" }
 ];
-var pick = (v) => ({ rev: v.rev || 0, excRev: v.excRev || 0, units: v.units || v.aspUnits || 0, returnUnits: v.returnUnits || 0, cancelRev: v.cancelRev || 0, codCancelRev: v.codCancelRev || 0, rtoRev: v.rtoRev || 0, cirRev: v.cirRev || 0, exchRev: v.exchRev || 0, returnRev: v.returnRev || 0 });
+var pick2 = (v) => ({ rev: v.rev || 0, excRev: v.excRev || 0, units: v.units || v.aspUnits || 0, returnUnits: v.returnUnits || 0, cancelRev: v.cancelRev || 0, codCancelRev: v.codCancelRev || 0, rtoRev: v.rtoRev || 0, cirRev: v.cirRev || 0, exchRev: v.exchRev || 0, returnRev: v.returnRev || 0 });
 function netOf(subCatData, netScale = 1) {
   let gross = 0, excRev = 0, net = 0, returnRev = 0, units = 0;
   Object.values(subCatData || {}).forEach((scMap) => {
@@ -120978,16 +121406,17 @@ var writePrevSummary = (sig, v) => {
   } catch {
   }
 };
-function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, amzChannelView: amzChannelViewProp, setAmzChannelView: setAmzChannelViewProp, offlineSub: offlineSubProp, setOfflineSub: setOfflineSubProp, d2cSubCh: d2cSubChProp, setD2cSubCh: setD2cSubChProp, allowedTabs, loadPeriod, summaryOnly = false, onSummary, withMargins = false, withChannelBE = false, onChannelBE, desktopV2 = false, filtersSlot = null }) {
+function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, amzChannelView: amzChannelViewProp, setAmzChannelView: setAmzChannelViewProp, offlineSub: offlineSubProp, setOfflineSub: setOfflineSubProp, d2cSubCh: d2cSubChProp, setD2cSubCh: setD2cSubChProp, allowedTabs, loadPeriod, summaryOnly = false, onSummary, withMargins = false, withChannelBE = false, onChannelBE, desktopV2 = false, filtersSlot = null }) {
+  const data = useMemo14(() => withD2cChannelNet(dataIn), [dataIn]);
   const PNL_KEY_MAP = { "all": "pnl:all", "shopify": "pnl:shopify", "ebo": "pnl:ebo", "amazon": "pnl:amazon", "flipkart": "pnl:flipkart", "blinkit": "pnl:blinkit", "cred": "pnl:cred", "firstcry": "pnl:firstcry", "instamart": "pnl:instamart", "zepto": "pnl:zepto", "myntra": "pnl:myntra", "international": "pnl:international", "offline": "pnl:offline" };
   const allowedPnlTabs = PNL_TABS.filter((t) => !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[t.id]));
-  const [activeTabLocal, setActiveTabLocal] = useState28("all");
-  const [amzChannelViewLocal, setAmzChannelViewLocal] = useState28("all");
-  const [offlineSubLocal, setOfflineSubLocal] = useState28("all");
-  const [d2cSubChLocal, setD2cSubChLocal] = useState28("all");
-  const [activeTool, setActiveTool] = useState28(null);
-  const exportsRef = useRef18({});
-  const [toolProduct, setToolProduct] = useState28(null);
+  const [activeTabLocal, setActiveTabLocal] = useState30("all");
+  const [amzChannelViewLocal, setAmzChannelViewLocal] = useState30("all");
+  const [offlineSubLocal, setOfflineSubLocal] = useState30("all");
+  const [d2cSubChLocal, setD2cSubChLocal] = useState30("all");
+  const [activeTool, setActiveTool] = useState30(null);
+  const exportsRef = useRef19({});
+  const [toolProduct, setToolProduct] = useState30(null);
   const bp = useBreakpoint();
   const phoneHeader = bp.width <= 768 || bp.isPhoneLandscape;
   const mobileLayout = bp.width < 1024 || bp.isPhoneLandscape;
@@ -121000,7 +121429,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
   const setOfflineSub = setOfflineSubProp || setOfflineSubLocal;
   const d2cSubCh = d2cSubChProp !== void 0 ? d2cSubChProp : d2cSubChLocal;
   const navSig = `${activeTab}|${d2cSubCh}|${offlineSub}|${amzChannelView}`;
-  const [lastNavSig, setLastNavSig] = useState28(navSig);
+  const [lastNavSig, setLastNavSig] = useState30(navSig);
   if (navSig !== lastNavSig) {
     setLastNavSig(navSig);
     if (activeTool) setActiveTool(null);
@@ -121008,27 +121437,27 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
   const setD2cSubCh = setD2cSubChProp || setD2cSubChLocal;
   const toolStore = usePnlTool();
   const pnlDetailReady = useDetailReady();
-  useEffect23(() => {
+  useEffect24(() => {
     if (summaryOnly) return;
     const backLabel = activeTab === "offline" ? "Offline" : PNL_TABS.find((t) => t.id === activeTab)?.label || "P&L";
     setPnlTool(phoneHeader && activeTool ? { id: activeTool, title: TOOL_TITLES[activeTool], backLabel, onBack: () => setActiveTool(null) } : null);
   }, [summaryOnly, phoneHeader, activeTool, activeTab]);
-  useEffect23(() => () => {
+  useEffect24(() => () => {
     if (!summaryOnly) setPnlTool(null);
   }, [summaryOnly]);
-  const [sndRates, setSndRates] = useState28(null);
-  const [cogsState, setCogsState] = useState28({ map: null, failed: false });
+  const [sndRates, setSndRates] = useState30(null);
+  const [cogsState, setCogsState] = useState30({ map: null, failed: false });
   const cogsMonthlyMap = cogsState.map;
-  useEffect23(() => {
+  useEffect24(() => {
     loadSndRates4().then(setSndRates);
   }, []);
   const prevPeriodRange = useMemo14(() => prevRange(filters?.start, filters?.end), [filters?.start, filters?.end]);
   const prevKey = !summaryOnly && loadPeriod && prevPeriodRange ? `${prevPeriodRange.start}:${prevPeriodRange.end}:${JSON.stringify({ ...filters, start: void 0, end: void 0 })}` : null;
-  const [prevPayload, setPrevPayload] = useState28({ key: null, data: null, status: "loading" });
+  const [prevPayload, setPrevPayload] = useState30({ key: null, data: null, status: "loading" });
   const viewSig = `${prevKey}|${activeTab}|${amzChannelView}|${offlineSub}|${d2cSubCh}`;
   const cachedPrevSummary = prevKey ? readPrevSummary(viewSig) : null;
   const needPrevPayload = !!prevKey && !cachedPrevSummary;
-  useEffect23(() => {
+  useEffect24(() => {
     if (!needPrevPayload) return;
     let cancelled2 = false;
     loadPnlPrev(loadPeriod, prevKey, prevPeriodRange.start, prevPeriodRange.end).then((d) => {
@@ -121041,9 +121470,9 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
     };
   }, [prevKey, needPrevPayload]);
   const prevView = prevPayload.key === prevKey ? prevPayload : { status: "loading", data: null };
-  const [prevSummaryRaw, setPrevSummaryRaw] = useState28(null);
+  const [prevSummaryRaw, setPrevSummaryRaw] = useState30(null);
   const prevSummary2 = !prevKey ? { status: "off" } : cachedPrevSummary ? { status: "ready", ...cachedPrevSummary } : prevView.status === "error" ? { status: "error" } : prevSummaryRaw?.sig === viewSig ? { status: "ready", ...prevSummaryRaw.values } : { status: "loading" };
-  useEffect23(() => {
+  useEffect24(() => {
     if (!filters?.start || !filters?.end) return;
     let off = false;
     loadCogsMonthly(filters.start, filters.end).then((r) => {
@@ -121495,7 +121924,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
     Object.entries(data.subCatMap || {}).forEach(([k, v]) => {
       const [cat, sc] = k.split("::");
       if (!allSubCatData[cat]) allSubCatData[cat] = {};
-      allSubCatData[cat][sc || "Others"] = pick(v);
+      allSubCatData[cat][sc || "Others"] = pick2(v);
     });
     const allSkuData = {};
     (data.skuRows || []).forEach((x) => {
@@ -121535,10 +121964,13 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
       });
     });
     Object.keys(shSubCatData).forEach((cat) => Object.keys(shSubCatData[cat]).forEach((sc) => {
-      shSubCatData[cat][sc] = pick(shSubCatData[cat][sc]);
+      shSubCatData[cat][sc] = pick2(shSubCatData[cat][sc]);
     }));
+    const d2cC = d2cSubCh === "all" && sh.skuMap && data.subChannelMap?.MyFrido && data.subChannelMap?.Mobility ? d2cOverallRows(sh, shSubCatData, data.subChannelMap) : null;
     const shNetScale = (() => {
       if (d2cSubCh === "Mobility") return 1;
+      if (d2cC) return d2cC.netScale;
+      if (d2cSubCh === "MyFrido" && data.subChannelMap?.MyFrido) return sub1Scale(sh, shSubCatData, "myfrido", data.subChannelMap);
       const rawNet = netOf(shSubCatData).net;
       const { gross: resolvedGross, totalReturnRev: resolvedReturnRev } = shopifyNetScaleSums(sh, subChKeyForSubCat || "notIntl");
       const excRevTarget = netOf(shSubCatData).excRev;
@@ -121546,6 +121978,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
       const target = (resolvedGross - resolvedReturnRev) * (1 - gstRatio);
       return target != null && rawNet > 0 ? target / rawNet : 1;
     })();
+    const shOverallMobMap = d2cC ? d2cC.override : {};
     const shSkuData = {};
     const subChKey = d2cSubCh === "MyFrido" ? "myfrido" : d2cSubCh === "Mobility" ? "mobility" : null;
     Object.entries(sh.skuMap || {}).forEach(([cat, scMap]) => {
@@ -121563,7 +121996,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
               agg[f] = (agg[f] || 0) + (r[f] || 0);
             });
           });
-          shSkuData[cat][sc][sku] = pick(agg);
+          shSkuData[cat][sc][sku] = pick2(agg);
         });
       });
     });
@@ -121572,7 +122005,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
     Object.entries(ebo.subCatMap || {}).forEach(([k, v]) => {
       const [cat, sc] = k.split("::");
       if (!eboSubCatData[cat]) eboSubCatData[cat] = {};
-      eboSubCatData[cat][sc || "Others"] = pick(v);
+      eboSubCatData[cat][sc || "Others"] = pick2(v);
     });
     const EBO_SPEND_RATE = 0.015;
     const eboAdSpendMap = {};
@@ -121588,7 +122021,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
       Object.entries(scMap).forEach(([sc, skMap]) => {
         eboSkuData[cat][sc] = {};
         Object.entries(skMap).forEach(([sku, v]) => {
-          eboSkuData[cat][sc][sku] = pick(v);
+          eboSkuData[cat][sc][sku] = pick2(v);
         });
       });
     });
@@ -121747,7 +122180,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
       rows.forEach((x) => {
         if (!byDate[x.date]) byDate[x.date] = { date: x.date, gross: 0, excRev: 0, net: 0, totalReturnRev: 0, snd: 0, sndNetCovered: 0, anySnd: false, cogs: 0, netCovered: 0, anyCosted: false, cm1NetCovered: 0, cm2NetCovered: 0 };
         const d = byDate[x.date];
-        const r = netRevenueOf(x, void 0, {}, void 0, shNetScale);
+        const r = netRevenueOf(x, void 0, {}, void 0, d2cC && x.subChannel === "mobility" ? 1 : shNetScale);
         d.gross += r.gross;
         d.excRev += r.excRev;
         d.net += r.net;
@@ -121815,7 +122248,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
     });
     Object.keys(fkSubCatData).forEach((cat) => {
       Object.keys(fkSubCatData[cat]).forEach((sc) => {
-        fkSubCatData[cat][sc] = pick(fkSubCatData[cat][sc]);
+        fkSubCatData[cat][sc] = pick2(fkSubCatData[cat][sc]);
       });
     });
     const { returnRev: fkReturnRevBySku, returnedUnits: fkReturnedUnitsBySku } = flipkartReturnsBySku(fk);
@@ -121885,7 +122318,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
       const m = {};
       (qc.subCategories || []).forEach((x) => {
         if (!m[x.category]) m[x.category] = {};
-        m[x.category][x.subcategory] = pick({ rev: x.rev, excRev: x.excRev || 0, units: x.units });
+        m[x.category][x.subcategory] = pick2({ rev: x.rev, excRev: x.excRev || 0, units: x.units });
       });
       return m;
     };
@@ -121896,7 +122329,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
       const m = {};
       rows.forEach((x) => {
         if (!m[x.category]) m[x.category] = {};
-        m[x.category][x.subcategory] = pick({
+        m[x.category][x.subcategory] = pick2({
           rev: x.rev,
           excRev: x.excRev || 0,
           units: x.units,
@@ -121934,7 +122367,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
       offSubCatData[x.category][x.subCategory].returnRev += Math.abs(x.cnRev || 0);
     });
     Object.keys(offSubCatData).forEach((cat) => Object.keys(offSubCatData[cat]).forEach((sc) => {
-      offSubCatData[cat][sc] = pick(offSubCatData[cat][sc]);
+      offSubCatData[cat][sc] = pick2(offSubCatData[cat][sc]);
     }));
     const offSubTabOf = (sc) => isOffB2B(sc) ? "b2b" : isOffStockist(sc) ? "Stockist" : sc === "MTGT" ? "MTGT" : "misc";
     const offSkuAgg = {};
@@ -121993,7 +122426,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
     return {
       all: { subCatData: allSubCatData, skuData: allSkuData, daily: allDailyFlat, gross: data.totalRev || 0, excRev: data.totalExcRev || 0, net: data.netRevenueCalc || 0, units: data.totalQty || 0, orders: data.nOrders || 0, returnRev: data.returnRev || 0, prevGross: data.prevRev || 0, prevExcRev: data.prevExcRev || 0, prevReturnRev: (data.prevRtoRev || 0) + (data.prevCirRev || 0), prevOrders: data.prevOrders || 0 },
       shopify: (() => {
-        const n2 = netOf(shSubCatData, shNetScale);
+        const n2 = d2cC ? netOfRows(shSubCatData, shNetScale, shOverallMobMap) : netOf(shSubCatData, shNetScale);
         if (d2cSubCh === "Mobility") {
           const mobilityNet = data.subChannelMap?.Mobility?.netRev;
           if (mobilityNet != null && mobilityNet > 0) n2.net = mobilityNet;
@@ -122025,11 +122458,14 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
             }
           });
         }
+        if (newFrame && d2cSubCh === "Mobility" && sh.mobilityNetBySubCat) mobilityNotListed(sh).items.forEach((i) => {
+          if (shSubCatData[i.category]?.[i.subCategory] && reconciledMobilityNetBySubCat[i.key] == null) reconciledMobilityNetBySubCat[i.key] = 0;
+        });
         const shTotalRev = sh.totals?.rev || 0;
         const isSubChFiltered = d2cSubCh === "MyFrido" || d2cSubCh === "Mobility";
         const subChRatio = isSubChFiltered && shTotalRev > 0 ? n2.gross / shTotalRev : 1;
         const daily = subChRatio === 1 ? sh.daily || [] : (sh.daily || []).map((d) => ({ ...d, rev: (d.rev || 0) * subChRatio, excRev: (d.excRev || 0) * subChRatio }));
-        return { subCatData: shSubCatData, skuData: shSkuData, daily, dailyPnL: shDailyPnL, ...n2, netScale: shNetScale, mobilityNetBySubCat: reconciledMobilityNetBySubCat, orders: d2cSubCh === "all" ? sh.totals?.orders || 0 : data.subChannelMap?.[d2cSubCh]?.orders || 0, prevGross: (sh.prevRev || 0) * subChRatio, prevExcRev: (sh.prevExcRev || 0) * subChRatio, prevOrders: d2cSubCh === "all" ? sh.prevOrders || 0 : Math.round((sh.prevOrders || 0) * subChRatio) };
+        return { subCatData: shSubCatData, skuData: shSkuData, daily, dailyPnL: shDailyPnL, ...n2, netScale: shNetScale, mobilityNetBySubCat: d2cC ? shOverallMobMap : reconciledMobilityNetBySubCat, orders: d2cSubCh === "all" ? sh.totals?.orders || 0 : data.subChannelMap?.[d2cSubCh]?.orders || 0, prevGross: (sh.prevRev || 0) * subChRatio, prevExcRev: (sh.prevExcRev || 0) * subChRatio, prevOrders: d2cSubCh === "all" ? sh.prevOrders || 0 : Math.round((sh.prevOrders || 0) * subChRatio) };
       })(),
       ebo: (() => {
         const n2 = netOf(eboSubCatData, eboNetScale);
@@ -122103,10 +122539,12 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
         const prevExcRev = prevRows.reduce((s, r) => s + (r.excRev || 0), 0);
         const prevOrders = prevRows.reduce((s, r) => s + (r.orders || 0), 0);
         const cnUnallocated = Object.values(offCnPool).reduce((a, b) => a + b, 0);
-        return { subCatData: offSubCatData, skuData: offSkuData, daily: offDaily, ...n2, netScale: offNetScale, prevGross, prevExcRev, prevOrders, cnUnallocated };
+        const cnCur = offlineNet(filterOffSub(off.totalsBySub || [])), cnPrev = offlineNet(filterOffSub(off.prevBySub || []));
+        const creditNote = { cnExc: cnCur.cnExcRev, cnRev: cnCur.cnRev, prevCnExc: (off.prevBySub || []).length ? cnPrev.cnExcRev : null };
+        return { subCatData: offSubCatData, skuData: offSkuData, daily: offDaily, ...n2, netScale: offNetScale, prevGross, prevExcRev, prevOrders, cnUnallocated, creditNote };
       })()
     };
-  }, [data, amzChannelView, offlineSub, d2cSubCh, cogsMonthlyMap, sndRates]);
+  }, [data, amzChannelView, offlineSub, d2cSubCh, cogsMonthlyMap, sndRates, newFrame]);
   const activeData = channelData ? channelData[activeTab] || channelData.all : null;
   const activeTabMeta = PNL_TABS.find((t) => t.id === activeTab);
   const activeSndBySku = activeTab === "shopify" ? shSndBySku : activeTab === "ebo" ? eboSndBySku : activeTab === "offline" ? offSndBySku : activeTab === "amazon" && amzChannelView === "sc" ? amzSndBySku : activeTab === "amazon" && amzChannelView === "vc" ? amzVCSndBySku : activeTab === "amazon" && amzChannelView === "all" ? amzAllSndBySku : activeTab === "flipkart" ? data?.flipkart?.sndBySku : activeTab === "blinkit" ? data?.blinkit?.sndBySku : activeTab === "instamart" ? data?.instamart?.sndBySku : activeTab === "zepto" ? data?.zepto?.sndBySku : void 0;
@@ -122339,7 +122777,8 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
       variantCount: g.variantCount
     })).sort((a, b) => b.gross - a.gross);
   }, [data, cogsMonthlyMap, offlineSkuWeightGm]);
-  const activeMobilityNetBySubCat = activeTab === "shopify" && d2cSubCh === "Mobility" ? activeData?.mobilityNetBySubCat || {} : {};
+  const activeMobilityNetBySubCat = activeTab === "shopify" && (d2cSubCh === "Mobility" || d2cSubCh === "all") ? activeData?.mobilityNetBySubCat || {} : {};
+  const activeMobNotListed = newFrame && activeTab === "shopify" && (d2cSubCh === "Mobility" || d2cSubCh === "all") ? mobilityNotListed(data?.shopify) : null;
   const activeNetScale = activeData?.netScale ?? 1;
   const kpiSummary = useMemo14(() => kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[activeTab], activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale, filters }), [activeTab, activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale]);
   const channelKpis = useMemo14(() => {
@@ -122360,8 +122799,8 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
     };
     return PNL_TABS.filter((t) => t.id !== "all" && channelData[t.id]).map((t) => {
       const cd = channelData[t.id], inp = inputs[t.id] || {};
-      const kpi = kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[t.id], activeData: cd, activeSndBySku: inp.snd, activeAdSpendMap: inp.ad, cogsMonthlyMap, activeMobilityNetBySubCat: {}, activeNetScale: cd.netScale ?? 1, filters });
-      const margins = withChannelBE && cogsMonthlyMap ? buildFinancialRows({ subCatData: cd.subCatData, skuData: cd.skuData, adSpendMap: inp.ad || {}, sndBySku: inp.snd, mobilityNetBySubCat: {}, netScale: cd.netScale ?? 1, cogsMonthlyMap, startDate: filters.start, endDate: filters.end }).allRows.filter((r) => r.cm1 != null).map((r) => [r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1 }]) : null;
+      const kpi = kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[t.id], activeData: cd, activeSndBySku: inp.snd, activeAdSpendMap: inp.ad, cogsMonthlyMap, activeMobilityNetBySubCat: cd.mobilityNetBySubCat || {}, activeNetScale: cd.netScale ?? 1, filters });
+      const margins = withChannelBE && cogsMonthlyMap ? buildFinancialRows({ subCatData: cd.subCatData, skuData: cd.skuData, adSpendMap: inp.ad || {}, sndBySku: inp.snd, mobilityNetBySubCat: cd.mobilityNetBySubCat || {}, netScale: cd.netScale ?? 1, cogsMonthlyMap, startDate: filters.start, endDate: filters.end }).allRows.filter((r) => r.cm1 != null).map((r) => [r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1 }]) : null;
       const salesKey = { shopify: "Shopify", ebo: "EBO", amazon: "Amazon", flipkart: "Flipkart", blinkit: "Blinkit", cred: "CRED", firstcry: "Firstcry", instamart: "Instamart", zepto: "Zepto", myntra: "Myntra", offline: "offline_sales" }[t.id];
       const salesNet = salesKey ? data?.chMap?.[salesKey]?.netRev ?? null : null;
       return {
@@ -122379,7 +122818,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
     });
   }, [newFrame, withChannelBE, activeTab, channelData, cogsMonthlyMap, data, shSndBySku, eboSndBySku, amzAllSndBySku, amzAdSpendMap, fkAdSpendMap, qcAdSpendMap, offSndBySku, filters.start, filters.end]);
   const chBeSig = withChannelBE && channelKpis && cogsMonthlyMap && sndRates ? JSON.stringify(channelKpis.map((c) => [c.id, c.kpi.cm1, c.kpi.cm1ExcRev, c.margins?.length])) : null;
-  useEffect23(() => {
+  useEffect24(() => {
     if (!chBeSig || !onChannelBE) return;
     onChannelBE({
       channels: Object.fromEntries(channelKpis.map((c) => [c.id, { cm1: c.kpi.cm1 ?? null, cm1ExcRev: c.kpi.cm1ExcRev ?? null }])),
@@ -122393,7 +122832,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
       }, {})
     });
   }, [chBeSig]);
-  useEffect23(() => {
+  useEffect24(() => {
     if (!newFrame || activeTab !== "all") return;
     if (d2cSubCh !== "all") setD2cSubCh("all");
     if (amzChannelView !== "all") setAmzChannelView("all");
@@ -122401,7 +122840,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
   }, [newFrame, activeTab]);
   const summaryReady = summaryOnly && !!channelData && !!cogsMonthlyMap && !!sndRates && !!activeData;
   const summarySig = summaryReady ? JSON.stringify([activeData.gross, activeData.net, kpiSummary.cogs, kpiSummary.snd, kpiSummary.spend, kpiSummary.cm2]) : null;
-  useEffect23(() => {
+  useEffect24(() => {
     if (!summaryReady || !onSummary) return;
     const rows = {};
     Object.entries(activeData.subCatData || {}).forEach(([cat, scMap]) => Object.entries(scMap).forEach(([sc, d]) => {
@@ -122461,16 +122900,16 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
     setActiveTool(activeTool === t.id ? null : t.id);
   } }));
   const TabComp = newFrame ? PnLChannelTabV2 : PnLChannelTab;
-  const overallModel = channelKpis && activeData ? { entries: channelKpis, gross: activeData.gross, net: activeData.net, units: activeData.units, orders: activeData.orders, returnRev: activeData.returnRev, daily: activeData.daily, prevDaily: prevSummary2.daily, prevGrossAll: activeData.prevGross, prevSummary: prevSummary2, startDate: filters.start, endDate: filters.end, cogs: { failed: cogsState.failed, loading: cogsMonthlyMap == null }, onPickTab: (id) => {
+  const overallModel = channelKpis && activeData ? { returnPct: salesMetrics(data).totalReturnPct, entries: channelKpis, gross: activeData.gross, net: activeData.net, units: activeData.units, orders: activeData.orders, returnRev: activeData.returnRev, daily: activeData.daily, prevDaily: prevSummary2.daily, prevGrossAll: activeData.prevGross, prevSummary: prevSummary2, startDate: filters.start, endDate: filters.end, cogs: { failed: cogsState.failed, loading: cogsMonthlyMap == null }, onPickTab: (id) => {
     setActiveTool(null);
     setActiveTab(id);
   } } : null;
-  return /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", height: "100%", minWidth: 0 }, children: [
-    newFrame && /* @__PURE__ */ jsx45("style", { children: PNL_V2_CSS }),
-    newFrame && /* @__PURE__ */ jsx45(ScrollTabs, { activeKey: activeTab, right: /* @__PURE__ */ jsx45(PnLStripControls, { filtersNode: filtersSlot, exportItems: activeTab === "all" ? [] : [{ label: "Product P&L (CSV)", onClick: () => exportsRef.current.product?.() }, { label: "Watchlist (CSV)", onClick: () => exportsRef.current.watchlist?.() }, { label: "Full P&L (Excel, 3 sheets)", onClick: () => exportsRef.current.full?.() }] }), children: PNL_TABS.map((tab) => {
+  return /* @__PURE__ */ jsxs44("div", { style: { display: "flex", flexDirection: "column", height: "100%", minWidth: 0 }, children: [
+    newFrame && /* @__PURE__ */ jsx47("style", { children: PNL_V2_CSS }),
+    newFrame && /* @__PURE__ */ jsx47(ScrollTabs, { activeKey: activeTab, right: /* @__PURE__ */ jsx47(PnLStripControls, { filtersNode: filtersSlot, exportItems: activeTab === "all" ? [] : [{ label: "Product P&L (CSV)", onClick: () => exportsRef.current.product?.() }, { label: "Watchlist (CSV)", onClick: () => exportsRef.current.watchlist?.() }, { label: "Full P&L (Excel, 3 sheets)", onClick: () => exportsRef.current.full?.() }] }), children: PNL_TABS.map((tab) => {
       const allowed = !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[tab.id]);
       const isActive = !activeTool && activeTab === tab.id;
-      return /* @__PURE__ */ jsxs42("button", { type: "button", onClick: () => {
+      return /* @__PURE__ */ jsxs44("button", { type: "button", onClick: () => {
         if (!allowed) return;
         setActiveTool(null);
         if (tab.id === "all") {
@@ -122480,34 +122919,34 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
         }
         setActiveTab(tab.id);
       }, className: `stab${isActive ? " active" : ""}`, "aria-selected": isActive, role: "tab", title: allowed ? void 0 : "No access to this tab", style: !allowed ? { opacity: 0.35, cursor: "not-allowed", pointerEvents: "auto" } : void 0, children: [
-        tab.logo && /* @__PURE__ */ jsx45("img", { src: tab.logo, alt: "", style: { width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: "contain", filter: tab.id === "cred" ? "invert(1)" : "none" } }),
+        tab.logo && /* @__PURE__ */ jsx47("img", { src: tab.logo, alt: "", style: { width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: "contain", filter: tab.id === "cred" ? "invert(1)" : "none" } }),
         tab.label
       ] }, tab.id);
     }) }),
-    newFrame && /* @__PURE__ */ jsx45(PnLSubRow, { opts: subOpts, tools: activeTool ? null : subTools }),
-    !phoneHeader && !newFrame && /* @__PURE__ */ jsx45("div", { className: "sales-tabs", children: PNL_TABS.map((tab) => {
+    newFrame && /* @__PURE__ */ jsx47(PnLSubRow, { opts: subOpts, tools: activeTool ? null : subTools }),
+    !phoneHeader && !newFrame && /* @__PURE__ */ jsx47("div", { className: "sales-tabs", children: PNL_TABS.map((tab) => {
       const allowed = !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[tab.id]);
       const isActive = !activeTool && activeTab === tab.id;
-      return /* @__PURE__ */ jsxs42("button", { onClick: () => {
+      return /* @__PURE__ */ jsxs44("button", { onClick: () => {
         if (!allowed) return;
         setActiveTool(null);
         setActiveTab(tab.id);
       }, className: `stab${isActive ? " active" : ""}`, style: { ...tab.id === "all" ? { fontWeight: isActive ? 800 : 700, fontSize: 13 } : {}, ...!allowed ? { opacity: 0.35, cursor: "not-allowed", pointerEvents: "auto" } : {} }, children: [
-        tab.logo && /* @__PURE__ */ jsx45("img", { src: tab.logo, alt: "", style: { width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: "contain", filter: tab.id === "cred" ? "invert(1)" : "none" } }),
+        tab.logo && /* @__PURE__ */ jsx47("img", { src: tab.logo, alt: "", style: { width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: "contain", filter: tab.id === "cred" ? "invert(1)" : "none" } }),
         tab.label
       ] }, tab.id);
     }) }),
-    !phoneHeader && !newFrame && (!activeTool || activeTab === "shopify") && /* @__PURE__ */ jsx45("div", { className: "fbar", children: /* @__PURE__ */ jsxs42("div", { className: "fbar-inner", children: [
-      activeTab === "shopify" && [{ id: "all", label: "Overall" }, { id: "MyFrido", label: "MyFrido" }, { id: "Mobility", label: "Mobility" }].map((opt, i) => /* @__PURE__ */ jsxs42("div", { style: { display: "flex", alignItems: "center" }, children: [
-        i > 0 && /* @__PURE__ */ jsx45("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
-        /* @__PURE__ */ jsx45("button", { onClick: () => {
+    !phoneHeader && !newFrame && (!activeTool || activeTab === "shopify") && /* @__PURE__ */ jsx47("div", { className: "fbar", children: /* @__PURE__ */ jsxs44("div", { className: "fbar-inner", children: [
+      activeTab === "shopify" && [{ id: "all", label: "Overall" }, { id: "MyFrido", label: "MyFrido" }, { id: "Mobility", label: "Mobility" }].map((opt, i) => /* @__PURE__ */ jsxs44("div", { style: { display: "flex", alignItems: "center" }, children: [
+        i > 0 && /* @__PURE__ */ jsx47("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
+        /* @__PURE__ */ jsx47("button", { onClick: () => {
           setActiveTool(null);
           setD2cSubCh(opt.id);
         }, style: { fontSize: 12, fontWeight: !activeTool && d2cSubCh === opt.id ? 700 : 500, padding: "5px 14px", borderRadius: 7, border: "none", background: !activeTool && d2cSubCh === opt.id ? C.acs : "transparent", color: C.t1, cursor: "pointer" }, children: opt.label })
       ] }, opt.id)),
-      activeTab === "shopify" && /* @__PURE__ */ jsx45("div", { style: { display: "flex", alignItems: "center", marginLeft: "auto", paddingLeft: 10, borderLeft: `1px solid ${C.border}`, gap: 4 }, children: PNL_TOOLS.map((tool) => {
+      activeTab === "shopify" && /* @__PURE__ */ jsx47("div", { style: { display: "flex", alignItems: "center", marginLeft: "auto", paddingLeft: 10, borderLeft: `1px solid ${C.border}`, gap: 4 }, children: PNL_TOOLS.map((tool) => {
         const isActive = activeTool === tool.id;
-        return /* @__PURE__ */ jsxs42(
+        return /* @__PURE__ */ jsxs44(
           "button",
           {
             onClick: () => {
@@ -122517,20 +122956,20 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
             className: `tool-btn${isActive ? " is-active" : ""}`,
             "aria-pressed": isActive,
             children: [
-              tool.id === "priceSimulator" ? /* @__PURE__ */ jsxs42("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
-                /* @__PURE__ */ jsx45("line", { x1: "4", y1: "21", x2: "4", y2: "14" }),
-                /* @__PURE__ */ jsx45("line", { x1: "4", y1: "10", x2: "4", y2: "3" }),
-                /* @__PURE__ */ jsx45("line", { x1: "12", y1: "21", x2: "12", y2: "12" }),
-                /* @__PURE__ */ jsx45("line", { x1: "12", y1: "8", x2: "12", y2: "3" }),
-                /* @__PURE__ */ jsx45("line", { x1: "20", y1: "21", x2: "20", y2: "16" }),
-                /* @__PURE__ */ jsx45("line", { x1: "20", y1: "12", x2: "20", y2: "3" }),
-                /* @__PURE__ */ jsx45("line", { x1: "1", y1: "14", x2: "7", y2: "14" }),
-                /* @__PURE__ */ jsx45("line", { x1: "9", y1: "8", x2: "15", y2: "8" }),
-                /* @__PURE__ */ jsx45("line", { x1: "17", y1: "16", x2: "23", y2: "16" })
-              ] }) : /* @__PURE__ */ jsxs42("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
-                /* @__PURE__ */ jsx45("circle", { cx: "12", cy: "12", r: "9" }),
-                /* @__PURE__ */ jsx45("circle", { cx: "12", cy: "12", r: "5" }),
-                /* @__PURE__ */ jsx45("circle", { cx: "12", cy: "12", r: "1" })
+              tool.id === "priceSimulator" ? /* @__PURE__ */ jsxs44("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
+                /* @__PURE__ */ jsx47("line", { x1: "4", y1: "21", x2: "4", y2: "14" }),
+                /* @__PURE__ */ jsx47("line", { x1: "4", y1: "10", x2: "4", y2: "3" }),
+                /* @__PURE__ */ jsx47("line", { x1: "12", y1: "21", x2: "12", y2: "12" }),
+                /* @__PURE__ */ jsx47("line", { x1: "12", y1: "8", x2: "12", y2: "3" }),
+                /* @__PURE__ */ jsx47("line", { x1: "20", y1: "21", x2: "20", y2: "16" }),
+                /* @__PURE__ */ jsx47("line", { x1: "20", y1: "12", x2: "20", y2: "3" }),
+                /* @__PURE__ */ jsx47("line", { x1: "1", y1: "14", x2: "7", y2: "14" }),
+                /* @__PURE__ */ jsx47("line", { x1: "9", y1: "8", x2: "15", y2: "8" }),
+                /* @__PURE__ */ jsx47("line", { x1: "17", y1: "16", x2: "23", y2: "16" })
+              ] }) : /* @__PURE__ */ jsxs44("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
+                /* @__PURE__ */ jsx47("circle", { cx: "12", cy: "12", r: "9" }),
+                /* @__PURE__ */ jsx47("circle", { cx: "12", cy: "12", r: "5" }),
+                /* @__PURE__ */ jsx47("circle", { cx: "12", cy: "12", r: "1" })
               ] }),
               tool.label
             ]
@@ -122538,21 +122977,21 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
           tool.id
         );
       }) }),
-      activeTab === "amazon" && [{ id: "all", label: "Overall" }, { id: "sc", label: "Seller Central" }, { id: "vc", label: "Vendor Central" }].map((opt, i) => /* @__PURE__ */ jsxs42("div", { style: { display: "flex", alignItems: "center" }, children: [
-        i > 0 && /* @__PURE__ */ jsx45("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
-        /* @__PURE__ */ jsx45("button", { onClick: () => setAmzChannelView(opt.id), style: { fontSize: 12, fontWeight: amzChannelView === opt.id ? 700 : 500, padding: "5px 14px", borderRadius: 7, border: "none", background: amzChannelView === opt.id ? C.acs : "transparent", color: C.t1, cursor: "pointer" }, children: opt.label })
+      activeTab === "amazon" && [{ id: "all", label: "Overall" }, { id: "sc", label: "Seller Central" }, { id: "vc", label: "Vendor Central" }].map((opt, i) => /* @__PURE__ */ jsxs44("div", { style: { display: "flex", alignItems: "center" }, children: [
+        i > 0 && /* @__PURE__ */ jsx47("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
+        /* @__PURE__ */ jsx47("button", { onClick: () => setAmzChannelView(opt.id), style: { fontSize: 12, fontWeight: amzChannelView === opt.id ? 700 : 500, padding: "5px 14px", borderRadius: 7, border: "none", background: amzChannelView === opt.id ? C.acs : "transparent", color: C.t1, cursor: "pointer" }, children: opt.label })
       ] }, opt.id)),
-      activeTab === "offline" && /* @__PURE__ */ jsxs42(Fragment23, { children: [
-        [{ id: "all", label: "Overall" }, { id: "b2b", label: "B2B" }, { id: "Stockist", label: "Stockist" }, { id: "MTGT", label: "MT GT" }, { id: "misc", label: "Miscellaneous" }].map((opt, i) => /* @__PURE__ */ jsxs42("div", { style: { display: "flex", alignItems: "center" }, children: [
-          i > 0 && /* @__PURE__ */ jsx45("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
-          /* @__PURE__ */ jsx45("button", { onClick: () => {
+      activeTab === "offline" && /* @__PURE__ */ jsxs44(Fragment23, { children: [
+        [{ id: "all", label: "Overall" }, { id: "b2b", label: "B2B" }, { id: "Stockist", label: "Stockist" }, { id: "MTGT", label: "MT GT" }, { id: "misc", label: "Miscellaneous" }].map((opt, i) => /* @__PURE__ */ jsxs44("div", { style: { display: "flex", alignItems: "center" }, children: [
+          i > 0 && /* @__PURE__ */ jsx47("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
+          /* @__PURE__ */ jsx47("button", { onClick: () => {
             setActiveTool(null);
             setOfflineSub(opt.id);
           }, style: { fontSize: 12, fontWeight: !activeTool && offlineSub === opt.id ? 700 : 500, padding: "5px 14px", borderRadius: 7, border: "none", background: !activeTool && offlineSub === opt.id ? C.acs : "transparent", color: C.t1, cursor: "pointer" }, children: opt.label })
         ] }, opt.id)),
-        /* @__PURE__ */ jsx45("div", { style: { display: "flex", alignItems: "center", marginLeft: "auto", paddingLeft: 10, borderLeft: `1px solid ${C.border}`, gap: 4 }, children: OFFLINE_TOOLS.map((tool) => {
+        /* @__PURE__ */ jsx47("div", { style: { display: "flex", alignItems: "center", marginLeft: "auto", paddingLeft: 10, borderLeft: `1px solid ${C.border}`, gap: 4 }, children: OFFLINE_TOOLS.map((tool) => {
           const isActive = activeTool === tool.id;
-          return /* @__PURE__ */ jsxs42(
+          return /* @__PURE__ */ jsxs44(
             "button",
             {
               onClick: () => {
@@ -122562,14 +123001,14 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
               className: `tool-btn${isActive ? " is-active" : ""}`,
               "aria-pressed": isActive,
               children: [
-                tool.id === "b2bCosting" ? /* @__PURE__ */ jsxs42("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
-                  /* @__PURE__ */ jsx45("rect", { x: "3", y: "3", width: "7", height: "7", rx: "1" }),
-                  /* @__PURE__ */ jsx45("rect", { x: "14", y: "3", width: "7", height: "7", rx: "1" }),
-                  /* @__PURE__ */ jsx45("rect", { x: "3", y: "14", width: "7", height: "7", rx: "1" }),
-                  /* @__PURE__ */ jsx45("rect", { x: "14", y: "14", width: "7", height: "7", rx: "1" })
-                ] }) : /* @__PURE__ */ jsxs42("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
-                  /* @__PURE__ */ jsx45("path", { d: "M9 11l3 3L22 4" }),
-                  /* @__PURE__ */ jsx45("path", { d: "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" })
+                tool.id === "b2bCosting" ? /* @__PURE__ */ jsxs44("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
+                  /* @__PURE__ */ jsx47("rect", { x: "3", y: "3", width: "7", height: "7", rx: "1" }),
+                  /* @__PURE__ */ jsx47("rect", { x: "14", y: "3", width: "7", height: "7", rx: "1" }),
+                  /* @__PURE__ */ jsx47("rect", { x: "3", y: "14", width: "7", height: "7", rx: "1" }),
+                  /* @__PURE__ */ jsx47("rect", { x: "14", y: "14", width: "7", height: "7", rx: "1" })
+                ] }) : /* @__PURE__ */ jsxs44("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
+                  /* @__PURE__ */ jsx47("path", { d: "M9 11l3 3L22 4" }),
+                  /* @__PURE__ */ jsx47("path", { d: "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" })
                 ] }),
                 tool.label
               ]
@@ -122578,24 +123017,24 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
           );
         }) })
       ] }),
-      !["shopify", "amazon", "offline"].includes(activeTab) && /* @__PURE__ */ jsx45("span", { style: { fontSize: 12, fontWeight: 700, padding: "5px 14px", borderRadius: 7, background: C.acs, color: C.t1, display: "inline-block" }, children: activeTabMeta?.label || "" })
+      !["shopify", "amazon", "offline"].includes(activeTab) && /* @__PURE__ */ jsx47("span", { style: { fontSize: 12, fontWeight: 700, padding: "5px 14px", borderRadius: 7, background: C.acs, color: C.t1, display: "inline-block" }, children: activeTabMeta?.label || "" })
     ] }) }),
-    /* @__PURE__ */ jsxs42("div", { className: newFrame ? "page-scroll pg-strip" : "page-scroll", children: [
+    /* @__PURE__ */ jsxs44("div", { className: newFrame ? "page-scroll pg-strip" : "page-scroll", children: [
       phoneHeader && activeTool && // Phone tools: inputs 16px (no iOS zoom) and in ink (not blue / amber); room for the sticky result bar
-      /* @__PURE__ */ jsx45("style", { children: `${toolPhoneCss()}.pnl-tool-phone input,.pnl-tool-phone select,.pnl-tool-phone textarea{font-size:16px!important;color:${C.m.ink}!important}.pnl-tool-phone{padding-bottom:72px}` }),
-      newFrame && activeTool && /* @__PURE__ */ jsxs42("div", { className: "pv2-ts", role: "tablist", "aria-label": "Planning tools", children: [
-        /* @__PURE__ */ jsxs42("button", { type: "button", className: "bk", onClick: () => setActiveTool(null), children: [
+      /* @__PURE__ */ jsx47("style", { children: `${toolPhoneCss()}.pnl-tool-phone input,.pnl-tool-phone select,.pnl-tool-phone textarea{font-size:16px!important;color:${C.m.ink}!important}.pnl-tool-phone{padding-bottom:72px}` }),
+      newFrame && activeTool && /* @__PURE__ */ jsxs44("div", { className: "pv2-ts", role: "tablist", "aria-label": "Planning tools", children: [
+        /* @__PURE__ */ jsxs44("button", { type: "button", className: "bk", onClick: () => setActiveTool(null), children: [
           "\u2039 Back to ",
           activeTabMeta?.label
         ] }),
-        /* @__PURE__ */ jsx45("span", { className: "sp" }),
-        subTools.map((t) => /* @__PURE__ */ jsx45("button", { type: "button", role: "tab", "aria-selected": t.active, "aria-pressed": t.active, className: "tt", onClick: () => {
+        /* @__PURE__ */ jsx47("span", { className: "sp" }),
+        subTools.map((t) => /* @__PURE__ */ jsx47("button", { type: "button", role: "tab", "aria-selected": t.active, "aria-pressed": t.active, className: "tt", onClick: () => {
           setToolProduct(null);
           setActiveTool(t.id);
         }, children: t.label }, t.id))
       ] }),
-      phoneHeader && activeTool && /* @__PURE__ */ jsx45(UndoToast, { toast: toolStore.toast, onDone: clearPnlToast }),
-      !pnlDetailReady ? /* @__PURE__ */ jsx45(DetailGate, { label: "Loading P&L detail (costs, SnD, margins)", height: 420 }) : activeTool === "priceSimulator" ? /* @__PURE__ */ jsx45("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx45(PriceSimulator, { variantProducts: d2cProductList, productGroups: d2cProductGroups, initialProductKey: toolProduct, phone: phoneHeader }, toolProduct || "none") }) : activeTool === "breakevenRoas" ? /* @__PURE__ */ jsx45("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx45(BreakevenRoasCalculator, { productGroups: d2cProductGroups, variantProducts: d2cProductList, phone: phoneHeader }) }) : activeTool === "b2bCosting" ? /* @__PURE__ */ jsx45("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx45(B2BCostingCalculator, { productGroups: offlineProductGroups, initialProductKey: toolProduct, phone: phoneHeader }, toolProduct || "none") }) : activeTool === "poApproval" ? /* @__PURE__ */ jsx45("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx45(POApprovalChecker, { productGroups: offlineProductGroups, phone: phoneHeader, offlineCm1: offlineCm1ByProduct }) }) : newFrame && activeTab === "all" ? channelKpis ? /* @__PURE__ */ jsx45(PnLOverallV2, { model: overallModel }) : /* @__PURE__ */ jsx45(DetailGate, { label: "Loading channel margins", height: 420 }) : /* @__PURE__ */ jsx45(
+      phoneHeader && activeTool && /* @__PURE__ */ jsx47(UndoToast, { toast: toolStore.toast, onDone: clearPnlToast }),
+      !pnlDetailReady ? /* @__PURE__ */ jsx47(DetailGate, { label: "Loading P&L detail (costs, SnD, margins)", height: 420 }) : activeTool === "priceSimulator" ? /* @__PURE__ */ jsx47("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx47(PriceSimulator, { variantProducts: d2cProductList, productGroups: d2cProductGroups, initialProductKey: toolProduct, phone: phoneHeader }, toolProduct || "none") }) : activeTool === "breakevenRoas" ? /* @__PURE__ */ jsx47("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx47(BreakevenRoasCalculator, { productGroups: d2cProductGroups, variantProducts: d2cProductList, phone: phoneHeader }) }) : activeTool === "b2bCosting" ? /* @__PURE__ */ jsx47("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx47(B2BCostingCalculator, { productGroups: offlineProductGroups, initialProductKey: toolProduct, phone: phoneHeader }, toolProduct || "none") }) : activeTool === "poApproval" ? /* @__PURE__ */ jsx47("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx47(POApprovalChecker, { productGroups: offlineProductGroups, phone: phoneHeader, offlineCm1: offlineCm1ByProduct }) }) : newFrame && activeTab === "all" ? channelKpis ? /* @__PURE__ */ jsx47(PnLOverallV2, { model: overallModel }) : /* @__PURE__ */ jsx47(DetailGate, { label: "Loading channel margins", height: 420 }) : /* @__PURE__ */ jsx47(
         TabComp,
         {
           exportsRef,
@@ -122628,6 +123067,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
           hasReturnBreakdown: ["shopify", "amazon", "ebo"].includes(activeTab),
           includeUnmatched: activeIncludeUnmatched,
           mobilityNetBySubCat: activeMobilityNetBySubCat,
+          mobNotListed: activeMobNotListed,
           netScale: activeData?.netScale ?? 1,
           hideTrendUnits: activeTab === "amazon" || activeTab === "shopify",
           cogsMonthlyMap: PNL_IN_PROGRESS[activeTab] ? null : cogsMonthlyMap,
@@ -122635,6 +123075,7 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
           returnsNotCaptured: ["blinkit", "instamart", "zepto"].includes(activeTab),
           spendAllocated: activeTab === "ebo",
           creditNotesStep: activeTab === "offline",
+          creditNote: activeTab === "offline" ? activeData.creditNote : null,
           marginInfo: activeTab === "offline" ? `Credit notes allocated by revenue share within sub-tab and sub-category; ${fmtSigned(activeData.cnUnallocated || 0)} had no sub-category and is spread across the sub-tab.` : null,
           estimatedDays: activeTab === "flipkart" ? data.flipkart?.estimatedDays || 0 : activeTab === "myntra" ? data.myntra?.estimatedDays || 0 : 0,
           startDate: filters.start,
@@ -122657,12 +123098,12 @@ function PnLPage({ data, filters, setFilters, activeTab: activeTabProp, setActiv
               window.scrollTo({ top: 0 });
             },
             storeRows: activeTab === "ebo" ? storePnLRows : null,
-            renderStoreTable: () => /* @__PURE__ */ jsx45(StorePnLTable, { rows: storePnLRows, stickyFirst: true })
+            renderStoreTable: () => /* @__PURE__ */ jsx47(StorePnLTable, { rows: storePnLRows, stickyFirst: true })
           } : null
         }
       ),
-      pnlDetailReady && !activeTool && activeTab === "ebo" && !mobileLayout && /* @__PURE__ */ jsx45(StorePnLTable, { rows: storePnLRows }),
-      needPrevPayload && prevView.data && prevPeriodRange && /* @__PURE__ */ jsx45(
+      pnlDetailReady && !activeTool && activeTab === "ebo" && !mobileLayout && /* @__PURE__ */ jsx47(StorePnLTable, { rows: storePnLRows }),
+      needPrevPayload && prevView.data && prevPeriodRange && /* @__PURE__ */ jsx47(
         PnLPage,
         {
           data: prevView.data,

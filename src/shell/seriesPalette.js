@@ -22,6 +22,12 @@ let desktopNL = false
 export function setDesktopNL(on) { desktopNL = !!on }
 export const isDesktopNL = () => desktopNL
 
+// Phone / tablet shell (< 1024 px, or a phone turned sideways). App sets this on every render, like desktopNL; the loading
+// states of the shared skeleton kit read it so the phone-shaped placeholders never appear on a laptop (old or new layout).
+let phoneShell = false
+export function setPhoneShell(on) { phoneShell = !!on }
+export const isPhoneShell = () => phoneShell
+
 // maxBarSize for legacy charts shared with phone: capped at 34 on desktop NL, unchanged elsewhere.
 export const dBar = legacy => (desktopNL ? Math.min(legacy ?? BAR_MAX, BAR_MAX) : legacy)
 // barCategoryGap: 12 px gap on desktop NL while the chart has up to 40 categories, else a percentage that never goes negative.

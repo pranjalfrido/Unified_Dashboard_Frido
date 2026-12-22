@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback, Children, lazy, Suspense } from 'react'
+import CapView from '../shell/CapView.jsx'
 import { useIsMobile } from '../responsive/useBreakpoint.js'
 import InventoryHealthMobile from './mobile/InventoryHealthMobile.jsx'
 import {
@@ -431,7 +432,7 @@ function WebsiteStatusBadge({ status, stockStatus }) {
 
 // Sub-category rollup table for Slow-Moving / Dead Stock — click a sub-category row
 // to expand into its SKUs.
-function SubCatStockTable({ rows, emptyLabel, search = '', v2 = false }) {
+function SubCatStockTable({ rows, emptyLabel, search = '', v2 = false, title }) {
   const [expanded, setExpanded] = useState(new Set())
   const toggle = key => setExpanded(prev => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n })
   const [sort, setSort] = useState(null)
@@ -458,60 +459,62 @@ function SubCatStockTable({ rows, emptyLabel, search = '', v2 = false }) {
     </th>
   )
 
-  return (
-    <div style={{ maxHeight: 460, overflowY: 'auto', paddingRight: 10 }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, tableLayout: 'fixed' }}>
-        <colgroup>
-          <col style={{ width: 190 }} />
-          <col style={{ width: 72 }} />
-          <col style={{ width: 64 }} />
-          <col style={{ width: 52 }} />
-        </colgroup>
-        <thead style={{ position: 'sticky', top: 0, background: IC.surface, zIndex: 1 }}>
-          <tr>
-            {th('Sub-category', 'subCategory', 'left')}
-            {th('Total Invt', 'totalInvt')}
-            {th('Avg Sale', 'avgSale')}
-            {th('DOI', 'doi')}
-          </tr>
-          {/* Divider as a real filler row (genuine table content, 1px tall) — border/box-shadow
-              on this sticky <thead> proved unreliable across several tables on this page. */}
-          <tr style={{ height: 1 }}><td colSpan={4} style={{ padding: 0, height: 1, background: IC.border }} /></tr>
-        </thead>
-        <tbody>
-          {sortedRows.map((r, i) => {
-            const key = `${r.category}|${r.subCategory}`
-            const isOpen = expanded.has(key)
-            return (
-              <React.Fragment key={key + i}>
-                <tr onClick={() => toggle(key)}
-                  style={{ borderBottom: `1px solid ${IC.border}`, cursor: 'pointer', height: 30 }}
-                  onMouseEnter={e => e.currentTarget.style.background = 'rgba(0,0,0,0.025)'}
-                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                  <td style={{ padding: '8px 12px', fontWeight: 600, color: IC.t1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    <span style={{ color: IC.t3, marginRight: 6, display: 'inline-block', transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>›</span>
-                    {r.subCategory}
-                    <span style={{ marginLeft: 6, fontSize: 10.5, color: IC.t3, fontWeight: 500 }}>({r.category})</span>
-                  </td>
-                  <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}>{fmtInt(r.totalInvt)}</td>
-                  <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: IC.t2 }}>{fmtNum(r.avgSale)}</td>
-                  <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: IC.t1 }}>{v2 && !(r.avgSale > 0) ? <span style={{ color: IC.t3, fontWeight: 600 }} title="No sale in the window, so days of inventory don't apply">no sale</span> : `${fmtDays(r.doi)}d`}</td>
-                </tr>
-                {isOpen && r.skus.map((s, j) => (
-                  <tr key={key + '-' + j} style={{ background: 'rgba(0,0,0,0.02)', borderBottom: `1px solid ${IC.border}`, height: 28 }}>
-                    <td style={{ padding: '5px 8px 5px 26px', color: IC.t3, fontSize: 11.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>↳ {s.sku}</td>
-                    <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontSize: 11.5, color: IC.t2 }}>{fmtInt(s.totalInvt)}</td>
-                    <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontSize: 11.5, color: IC.t2 }}>{fmtNum(s.avgSale)}</td>
-                    <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontSize: 11.5, color: IC.t1 }}>{v2 && !(s.avgSale > 0) ? <span style={{ color: IC.t3 }} title="No sale in the window">no sale</span> : `${fmtDays(s.doi)}d`}</td>
+  const tbl = limited => (
+      <div style={v2 ? { paddingRight: 10 } : { maxHeight: 460, overflowY: 'auto', paddingRight: 10 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, tableLayout: 'fixed' }}>
+          <colgroup>
+            <col style={{ width: 190 }} />
+            <col style={{ width: 72 }} />
+            <col style={{ width: 64 }} />
+            <col style={{ width: 52 }} />
+          </colgroup>
+          <thead style={{ position: 'sticky', top: 0, background: IC.surface, zIndex: 1 }}>
+            <tr>
+              {th('Sub-category', 'subCategory', 'left')}
+              {th('Total Invt', 'totalInvt')}
+              {th('Avg Sale', 'avgSale')}
+              {th('DOI', 'doi')}
+            </tr>
+            {/* Divider as a real filler row (genuine table content, 1px tall) — border/box-shadow
+                on this sticky <thead> proved unreliable across several tables on this page. */}
+            <tr style={{ height: 1 }}><td colSpan={4} style={{ padding: 0, height: 1, background: IC.border }} /></tr>
+          </thead>
+          <tbody>
+            {(limited ? sortedRows.slice(0, 10) : sortedRows).map((r, i) => {
+              const key = `${r.category}|${r.subCategory}`
+              const isOpen = expanded.has(key)
+              return (
+                <React.Fragment key={key + i}>
+                  <tr onClick={() => toggle(key)}
+                    style={{ borderBottom: `1px solid ${IC.border}`, cursor: 'pointer', height: 30 }}
+                    onMouseEnter={e => e.currentTarget.style.background = 'rgba(0,0,0,0.025)'}
+                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
+                    <td style={{ padding: '8px 12px', fontWeight: 600, color: IC.t1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <span style={{ color: IC.t3, marginRight: 6, display: 'inline-block', transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>›</span>
+                      {r.subCategory}
+                      <span style={{ marginLeft: 6, fontSize: 10.5, color: IC.t3, fontWeight: 500 }}>({r.category})</span>
+                    </td>
+                    <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}>{fmtInt(r.totalInvt)}</td>
+                    <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: IC.t2 }}>{fmtNum(r.avgSale)}</td>
+                    <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: IC.t1 }}>{v2 && !(r.avgSale > 0) ? <span style={{ color: IC.t3, fontWeight: 600 }} title="No sale in the window, so days of inventory don't apply">no sale</span> : `${fmtDays(r.doi)}d`}</td>
                   </tr>
-                ))}
-              </React.Fragment>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+                  {isOpen && r.skus.map((s, j) => (
+                    <tr key={key + '-' + j} style={{ background: 'rgba(0,0,0,0.02)', borderBottom: `1px solid ${IC.border}`, height: 28 }}>
+                      <td style={{ padding: '5px 8px 5px 26px', color: IC.t3, fontSize: 11.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>↳ {s.sku}</td>
+                      <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontSize: 11.5, color: IC.t2 }}>{fmtInt(s.totalInvt)}</td>
+                      <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontSize: 11.5, color: IC.t2 }}>{fmtNum(s.avgSale)}</td>
+                      <td style={{ padding: '8px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontSize: 11.5, color: IC.t1 }}>{v2 && !(s.avgSale > 0) ? <span style={{ color: IC.t3 }} title="No sale in the window">no sale</span> : `${fmtDays(s.doi)}d`}</td>
+                    </tr>
+                  ))}
+                </React.Fragment>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
   )
+  // New desktop layout: first 10 sub-categories in the card, every one in the View all window (SKU rows still open there)
+  return v2 ? <CapView total={sortedRows.length} topN={10} noun="sub-categories" title={title || 'Sub-categories'} sub="Click a sub-category to see its SKUs" width={760} render={tbl} /> : tbl(false)
 }
 
 function WarehouseCard({ loc, selected }) {

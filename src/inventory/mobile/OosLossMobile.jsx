@@ -10,7 +10,7 @@ import BottomSheet from '../../responsive/BottomSheet.jsx'
 import FullScreenList from '../../responsive/FullScreenList.jsx'
 import FilterSheet from '../../responsive/FilterSheet.jsx'
 import CollapsibleSection from '../../responsive/CollapsibleSection.jsx'
-import Skeleton from '../../responsive/Skeleton.jsx'
+import { CardState } from '../../shell/Skeleton.jsx'
 import { useBreakpoint } from '../../responsive/useBreakpoint.js'
 import { Card, KV, ShowAllButton } from '../../responsive/CardKit.jsx'
 import { stockedSkus, AGE_BUCKETS, ageOf, oosSummary, lossByCategory, lossByAge, OOS_EXPORT_COLS } from '../oosData.js'
@@ -89,7 +89,7 @@ function SkuSheet({ r, onClose }) {
   )
 }
 
-export default function OosLossMobile({ open, onClose, data, error }) {
+export default function OosLossMobile({ open, onClose, data, error, onRetry }) {
   const bp = useBreakpoint()
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
   const [cats, setCats] = useState([])
@@ -182,10 +182,11 @@ export default function OosLossMobile({ open, onClose, data, error }) {
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: `10px max(12px, var(--safe-right)) calc(20px + var(--safe-bottom)) max(12px, var(--safe-left))` }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {error && <Card><div style={{ fontSize: 13, color: M.down }}>Could not load: {error}</div></Card>}
+        {error && <CardState m error={error} retry={onRetry} shape="hero" />}
         {!data && !error && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, pointerEvents: 'none' }} aria-busy="true" aria-label="Loading out-of-stock loss">
-            <Skeleton width="100%" height={232} radius={M.radius.card} /><Skeleton width="100%" height={56} radius={14} /><Skeleton width="100%" height={300} radius={M.radius.card} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <CardState m loading shape="hero" tiles={0} height={232} label="Loading out-of-stock loss" />
+            <CardState m loading shape="list" rows={5} label="Loading out-of-stock loss" />
           </div>
         )}
 

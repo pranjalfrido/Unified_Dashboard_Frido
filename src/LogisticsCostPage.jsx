@@ -1,6 +1,9 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, Children } from 'react'
-import { C as BASE_C, fmt, fmtN, fmtBig, exportCSV, COURIER_COLORS, COURIER_LOGOS } from './utils.js'
+import { rsTotalCol } from './shell/rupees.js'
+import CapView from './shell/CapView.jsx'
+import { C as BASE_C, fmt, fmtUnit, fmtRate, fmtN, fmtBig, exportCSV, COURIER_COLORS, COURIER_LOGOS } from './utils.js'
 import LoadingOverlay from './LoadingOverlay.jsx'
+import { MSkeletonStack } from './shell/Skeleton.jsx'
 import { Seg } from './shell/Seg.jsx'
 import { useBreakpoint } from './responsive/useBreakpoint.js'
 import MonthRangePicker from './responsive/MonthRangePicker.jsx'
@@ -23,6 +26,9 @@ import { COST_RULES } from './logistics/costV2/costInsightRules.js'
 import { normalizeLocation } from '../scripts/b2b-locations.mjs'
 import { ovB2cLines, ovFtlLines, ftlTrendLines, ftlTransTrendLines, ftlRateLines, ftlVehicleLines, ftlLaneLines, ftlTypeLines, ftlSpreadLines, ftlInvoiceLines, makeDedupe, percentile, upTo, ovChange, driftOf, trendLines, slabDetailLines, recoverLines, tplPartnerLines, tplSiteLines, tplTrendLines, tplRateLines, tplVolumeLines, tplWhTrendLines, courierLines, slabLines, zoneLines, legLines, driftLines, lflLines, overviewLines, freightLines, tplLines } from './logistics/costV2/costInsights.js'
 import { niceTicks } from './logistics/costV2/costTicks.js'
+import { vehicleDisplayLabel, mergeOtherVehicles } from './logistics/costV2/vehicleType.js'
+import { VehicleName, VehicleBars } from './logistics/costV2/VehicleBits.jsx'
+import { chartRowsTopN } from './shell/topNOther.js'
 import { lastFullMonth, isPartialMonth, fullMonthsOnly } from './logistics/costV2/costPartial.js'
 import { partialMonthAreas } from './logistics/costV2/costHatch.js'
 import { FlatBar, CostHeadline, CostSay, CostCallout, CostPartnerTable, CostSkeleton, CostError, CostStrip } from './logistics/costV2/CostV2Bits.jsx'
@@ -124,7 +130,7 @@ const DRIFT = {
 // Per-unit rates, to one decimal. fmt() compacts to lakhs/crores, which is right for spend
 // but wrong for a 45-rupee-per-parcel figure — it would render as "₹45" and lose the
 // precision the whole comparison turns on.
-const money1 = v => (v == null || !isFinite(v) ? '—' : '₹' + Number(v).toFixed(1))
+const money1 = v => (v == null || !isFinite(v) ? '—' : fmtUnit(v))  // per-unit: whole rupees
 
 const VIZ = {
   grid: '#e1e0d9',
@@ -200,6 +206,10 @@ function CourierCell({ name, size = 18 }) {
 // Mirrors vehicleKey() in scripts/b2b-rate-card.mjs — duplicated rather than imported because
 // that module pulls in xlsx and pg, which have no business in a browser bundle. If the rule
 // changes, change it in both places.
+// Whole-rupee amount in one style (₹10,500) for columns that must not mix 10.5 K / 1.04 L / 10,500.
+// Totals in Cr / L / K with ONE unit for the whole column (cached per rows array + key); per-unit values use fmtUnit (whole rupees).
+const colTot = (() => { const m = new WeakMap(); return (rows, key) => { let o = m.get(rows); if (!o) { o = {}; m.set(rows, o) } return o[key] || (o[key] = rsTotalCol((rows || []).map(r => r[key]))) } })()
+
 function vehicleKeyOf(vt) {
   const s = String(vt || '').toUpperCase().replace(/\s+/g, '')
   // Pickup BEFORE the footage pattern: "Pickup/10 Ft" is a pickup, and the digits inside it
@@ -3216,10 +3226,12 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   // counts across transporters would double-count a lane both of them serve.
   const b2bVehicleRows = useMemo(() => {
     if (!b2b) return []
+    // New desktop layout: registration numbers / "0" / blank typed in the vehicle-type field are ONE group (see vehicleType.js).
+    const vk = v2 && !costMobile ? vehicleDisplayLabel : x => x
     const by = new Map()
     for (const v of b2b.vehicles || []) {
       if (b2bPick && !b2bPick(v)) continue
-      const k = v.vehicle || NOVEH
+      const k = vk(v.vehicle || NOVEH)
       if (!by.has(k)) by.set(k, { vehicle: k, trips: 0, cost: 0, lanes: new Set(), carriers: new Set(), priced: 0, variance: 0 })
       const a = by.get(k)
       a.trips += num(v.trips); a.cost += num(v.billed)
@@ -3229,7 +3241,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
     // Count distinct lanes per vehicle from the lane-detail rows (same filter applied).
     for (const r of b2b.laneVeh || []) {
       if (b2bPick && !b2bPick(r)) continue
-      const a = by.get(r.vehicle || NOVEH)
+      const a = by.get(vk(r.vehicle || NOVEH))
       if (a) a.lanes.add(r.lane)
     }
     const rows = [...by.values()]
@@ -3241,18 +3253,23 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       variance: r.priced ? r.variance : null,
       share: total ? (r.cost / total) * 100 : 0,
     })).sort((a, b2) => b2.cost - a.cost)
-  }, [b2b, b2bPick, NOVEH])
+  }, [b2b, b2bPick, NOVEH, v2, costMobile])
+
+  // Charts: the 10 vehicle types with the most trips, everything else as one "Other" bar (last), the bars sorted by the plotted value.
+  const b2bVehChartSpend = useMemo(() => chartRowsTopN(b2bVehicleRows, 10, { by: r => r.trips, merge: mergeOtherVehicles, sortBy: r => r.cost }), [b2bVehicleRows])
+  const b2bVehChartRate = useMemo(() => chartRowsTopN(b2bVehicleRows, 10, { by: r => r.trips, merge: mergeOtherVehicles, sortBy: r => r.avgCost }), [b2bVehicleRows])
 
   // Lane x vehicle, re-aggregated. min/max are true extremes across the selected carriers,
   // so they still answer "what is the cheapest and dearest this lane was billed at".
   const b2bLaneVehRows = useMemo(() => {
     if (!b2b) return []
+    const vk = v2 && !costMobile ? vehicleDisplayLabel : x => x
     const by = new Map()
     for (const r of b2b.laneVeh || []) {
       if (b2bPick && !b2bPick(r)) continue
-      const k = r.lane + '|' + (r.vehicle || NOVEH)
+      const k = r.lane + '|' + vk(r.vehicle || NOVEH)
       if (!by.has(k)) by.set(k, {
-        lane: r.lane, origin: r.origin, dest: r.dest, vehicle: r.vehicle || NOVEH,
+        lane: r.lane, origin: r.origin, dest: r.dest, vehicle: vk(r.vehicle || NOVEH),
         trips: 0, cost: 0, minCost: Infinity, maxCost: 0,
         carriers: new Set(), priced: 0, card: 0, variance: 0,
       })
@@ -3273,7 +3290,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       card: a.priced ? a.card : null,
       variance: a.priced ? a.variance : null,
     })).sort((a, b2) => b2.cost - a.cost)
-  }, [b2b, b2bPick, NOVEH])
+  }, [b2b, b2bPick, NOVEH, v2, costMobile])
 
   // Single-sourcing: share of spend on lanes served by exactly one transporter. A commercial
   // risk rather than a cost — there is no fallback and no competitive reference price.
@@ -4630,8 +4647,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               { label: 'B2C Courier Spend', value: fmt(overall.b2cCost), sub: overall.total > 0 ? `${(overall.b2cCost / overall.total * 100).toFixed(1)}% of total` : '' },
               { label: 'B2B Freight Spend', value: fmt(overall.b2bCost), sub: overall.total > 0 ? `${(overall.b2bCost / overall.total * 100).toFixed(1)}% of total` : '' },
               { label: '3PL Warehousing', value: fmt(overall.tplCost), sub: overall.total > 0 ? `${(overall.tplCost / overall.total * 100).toFixed(1)}% of total` : '' },
-              { label: 'B2C Shipments', value: fmtBig(overall.b2cUnits), sub: 'avg ₹' + (overall.b2cCost / (overall.b2cUnits || 1)).toFixed(2) + ' / parcel' },
-              { label: 'B2B Trips', value: fmtN(overall.b2bUnits), sub: 'avg ' + fmt(overall.b2bCost / (overall.b2bUnits || 1)) + ' / trip' },
+              { label: 'B2C Shipments', value: fmtBig(overall.b2cUnits), sub: 'avg ' + fmtUnit(overall.b2cCost / (overall.b2cUnits || 1)) + ' / parcel' },
+              { label: 'B2B Trips', value: fmtN(overall.b2bUnits), sub: 'avg ' + fmtUnit(overall.b2bCost / (overall.b2bUnits || 1)) + ' / trip' },
               { label: 'Recoverable (B2C)', value: fmt(kpis.overbilledCost), sub: 'weight overbilling', accent: C.red.tx },
               { label: 'Freight as % of GMV', value: kpis.costPctValue != null ? kpis.costPctValue.toFixed(2) + '%' : '—', sub: 'B2C declared value' },
               { label: 'B2B Lanes', value: fmtN(overall.b2bLanes), sub: `${overall.b2bTransporters} transporters` },
@@ -4762,11 +4779,11 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             cols={[
               { key: 'cost', group: 'Volume', label: 'Cost', render: r => fmt(r.cost) },
               { key: 'n', group: 'Volume', label: 'Shipments', render: r => fmtN(r.shipments) },
-              { key: 'per', group: 'Rate', label: '₹ / shpmt', title: 'Cost per shipment', render: r => '₹' + r.avgCost.toFixed(2) },
-              { key: 'kg', group: 'Rate', label: '₹ / kg', title: 'Cost per billed kg', render: r => (r.cpk != null ? '₹' + r.cpk.toFixed(2) : '—') },
+              { key: 'per', group: 'Rate', label: '₹ / shpmt', title: 'Cost per shipment', render: r => fmtUnit(r.avgCost) },
+              { key: 'kg', group: 'Rate', label: '₹ / kg', title: 'Cost per billed kg', render: r => (r.cpk != null ? fmtRate(r.cpk, 2) : '—') },
               { key: 'val', group: 'Rate', label: '% value', title: 'Freight as a share of shipment value', render: r => (r.pctValue != null ? r.pctValue.toFixed(2) + '%' : '—') },
             ]}
-            total={{ cost: fmt(overall.b2cCost), n: fmtN(overall.b2cUnits), per: '₹' + (overall.b2cUnits ? overall.b2cCost / overall.b2cUnits : 0).toFixed(2), kg: kpis?.cpk != null ? '₹' + kpis.cpk.toFixed(2) : '—', val: overall.b2cLogisticsPct != null ? overall.b2cLogisticsPct.toFixed(2) + '%' : '—' }} />
+            total={{ cost: fmt(overall.b2cCost), n: fmtN(overall.b2cUnits), per: fmtUnit((overall.b2cUnits ? overall.b2cCost / overall.b2cUnits : 0)), kg: kpis?.cpk != null ? fmtRate(kpis.cpk, 2) : '—', val: overall.b2cLogisticsPct != null ? overall.b2cLogisticsPct.toFixed(2) + '%' : '—' }} />
         )}
         <div className={v2on ? 'xgc-old' : undefined} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(232px,1fr))', gap: 12 , ...(secHid['ov-b2c-cards'] ? { display: 'none' } : {}) }}>
           {overviewB2cCards.map(c => (
@@ -4780,8 +4797,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               <div style={{ fontSize: 17, fontWeight: 800, color: C.t1, letterSpacing: '-.01em' }}>{fmt(c.cost)}</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px 8px', fontSize: 10.5, color: C.t2 }}>
                 <span>{fmtBig(c.shipments)} shipments</span>
-                <span style={{ textAlign: 'right' }}>₹{c.avgCost.toFixed(0)} / shpmt</span>
-                <span>{c.cpk != null ? '₹' + c.cpk.toFixed(1) + ' / kg' : '—'}</span>
+                <span style={{ textAlign: 'right' }}>{fmtUnit(c.avgCost)} / shpmt</span>
+                <span>{c.cpk != null ? fmtRate(c.cpk, 1) + ' / kg' : '—'}</span>
                 <span style={{ textAlign: 'right' }}>
                   {c.pctValue != null ? c.pctValue.toFixed(2) + '% of value' : '—'}
                 </span>
@@ -4916,9 +4933,9 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     { key: 'sites', group: 'Volume', label: 'Sites', render: r => fmtN(r.warehouses) },
                     { key: 'mo', group: 'Rate', label: '₹ / month', title: 'Cost per month', render: r => (r.months > 0 ? fmt(r.cost / r.months) : '—') },
                     { key: 'unit', group: 'Rate', label: '₹ / unit', title: 'Cost per dispatched unit', render: r => (r.shipments > 0 ? money1(r.cost / r.shipments) : '—') },
-                    { key: 'kg', group: 'Rate', label: '₹ / kg', title: 'Cost per kg handled', render: r => (r.weight_kg > 0 ? money1(r.cost / r.weight_kg) : '—') },
+                    { key: 'kg', group: 'Rate', label: '₹ / kg', title: 'Cost per kg handled', render: r => (r.weight_kg > 0 ? fmtRate(r.cost / r.weight_kg, 2) : '—') },
                   ]}
-                  total={{ cost: fmt(overall.tplCost), sites: fmtN(overall.tplSites), mo: tm > 0 ? fmt(overall.tplCost / tm) : '—', unit: ships > 0 ? money1(costS / ships) : '—', kg: kgs > 0 ? money1(costK / kgs) : '—' }} />
+                  total={{ cost: fmt(overall.tplCost), sites: fmtN(overall.tplSites), mo: tm > 0 ? fmt(overall.tplCost / tm) : '—', unit: ships > 0 ? money1(costS / ships) : '—', kg: kgs > 0 ? fmtRate(costK / kgs, 2) : '—' }} />
               )
             })()}
             <div className={v2on ? 'xgc-old' : undefined} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(232px,1fr))', gap: 12,
@@ -4945,7 +4962,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                           never a zero, which would read as "free" rather than "unknown". */}
                       <span>{pp.shipments > 0 ? `${money1(pp.cost / pp.shipments)} / unit` : '— / unit'}</span>
                       <span style={{ textAlign: 'right' }}>
-                        {pp.weight_kg > 0 ? `${money1(pp.cost / pp.weight_kg)} / kg` : '— / kg'}
+                        {pp.weight_kg > 0 ? `${fmtRate(pp.cost / pp.weight_kg, 2)} / kg` : '— / kg'}
                       </span>
                     </div>
                   </div>
@@ -5218,7 +5235,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             <DataTable
               columns={[
                 { key: 'month', label: 'Period' },
-                { key: 'billed', label: 'Freight Cost', align: 'center', render: (_, r) => fmt(r.billed) },
+                { key: 'billed', label: 'Freight Cost', align: 'center', colTotal: v2on, render: (_, r) => fmt(r.billed) },
                 { key: 'trips', label: 'Trips', align: 'center', render: (_, r) => fmtN(r.trips) },
                 { key: 'perTrip', label: 'Avg Cost / Trip', align: 'center', render: (_, r) => '₹' + Math.round(r.perTrip).toLocaleString('en-IN') },
                 { key: 'ftlShare', label: 'FTL Share', align: 'center', render: (_, r) => r.ftlShare.toFixed(1) + '%' },
@@ -5275,7 +5292,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               columns={[
                 { key: 'key', label: 'Transporter' },
                 { key: 'trips', label: 'Trips', align: 'center', render: (_, r) => fmtN(r.trips) },
-                { key: 'cost', label: 'Total Spend', align: 'center', render: (_, r) => fmt(r.cost) },
+                { key: 'cost', label: 'Total Spend', align: 'center', colTotal: v2on, render: (_, r) => fmt(r.cost) },
                 { key: 'avgCost', label: 'Avg Cost / Trip', align: 'center', render: (_, r) => '₹' + Math.round(r.avgCost).toLocaleString('en-IN') },
                 { key: 'share', label: 'Share', align: 'center', render: (_, r) => <ShareBar pct={r.share}>{r.share.toFixed(1) + '%'}</ShareBar> },
               ]}
@@ -5296,6 +5313,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Spend by vehicle type"
             note="total freight per vehicle">
             {v2on && <CostCallout pair lines={dd(ftlVehicleLines(b2bVehicleRows, 'spend'))} />}
+            {v2on ? <VehicleBars rows={b2bVehChartSpend} dataKey="cost" /> : (
             <div style={{ flex: 1, minHeight: 210 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={b2bVehicleRows} margin={{ top: 10, right: 14, left: 4, bottom: 4 }}>
@@ -5328,11 +5346,13 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 </BarChart>
               </ResponsiveContainer>
             </div>
+            )}
           </Card>
 
           <Card style={{ display: 'flex', flexDirection: 'column' }} title="Cost per trip by vehicle"
             note="cost per trip, by vehicle type">
             {v2on && <CostCallout pair lines={dd(ftlVehicleLines(b2bVehicleRows, 'rate'))} />}
+            {v2on ? <VehicleBars rows={b2bVehChartRate} dataKey="avgCost" /> : (
             <div style={{ flex: 1, minHeight: 210 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={b2bVehicleRows} layout="vertical"
@@ -5358,12 +5378,13 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     }} />
                   <Bar dataKey="avgCost" name="Avg cost / trip" fill={v2on ? BAR_ONE : 'url(#gVehRate)'} className={v2on ? 'bar-hv' : undefined}
                     radius={[0, 4, 4, 0]} maxBarSize={16}>
-                    <LabelList dataKey="avgCost" position="right" formatter={v => fmt(v)}
+                    <LabelList dataKey="avgCost" position="right" formatter={v => fmtUnit(v)}
                       style={{ fontSize: 9.5, fill: C.t2, fontWeight: 700 }} />
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
+            )}
           </Card>
         </div>
 
@@ -5372,15 +5393,16 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             {v2on && <CostCallout lines={dd(ftlVehicleLines(b2bVehicleRows))} />}
             <DataTable
               columns={[
-                { key: 'vehicle', label: 'Vehicle' },
-                { key: 'trips', label: 'Trips', align: 'center', render: (_, r) => fmtN(r.trips) },
-                { key: 'cost', label: 'Total Spend', align: 'center', render: (_, r) => fmt(r.cost) },
-                { key: 'avgCost', label: 'Avg Cost / Trip', align: 'center', render: (_, r) => '₹' + Math.round(r.avgCost).toLocaleString('en-IN') },
-                { key: 'lanes', label: 'Lanes', align: 'center', render: (_, r) => fmtN(r.lanes) },
-                { key: 'transporters', label: 'Transporters', align: 'center', render: (_, r) => fmtN(r.transporters) },
-                { key: 'share', label: 'Share', align: 'center', render: (_, r) => <ShareBar pct={r.share}>{r.share.toFixed(1) + '%'}</ShareBar> },
+                { key: 'vehicle', label: 'Vehicle', render: (_, r) => (v2on ? <VehicleName name={r.vehicle} /> : r.vehicle), exportText: (_, r) => r.vehicle },
+                { key: 'trips', label: 'Trips', align: 'center', width: v2on ? 110 : undefined, render: (_, r) => fmtN(r.trips) },
+                { key: 'cost', label: 'Total Spend', align: 'center', width: v2on ? 140 : undefined, render: (_, r) => (v2on ? colTot(b2bVehicleRows, 'cost')(r.cost) : fmt(r.cost)) },
+                { key: 'avgCost', label: 'Avg Cost / Trip', align: 'center', width: v2on ? 140 : undefined, render: (_, r) => '₹' + Math.round(r.avgCost).toLocaleString('en-IN') },
+                { key: 'lanes', label: 'Lanes', align: 'center', width: v2on ? 90 : undefined, render: (_, r) => fmtN(r.lanes) },
+                { key: 'transporters', label: 'Transporters', align: 'center', width: v2on ? 130 : undefined, render: (_, r) => fmtN(r.transporters) },
+                { key: 'share', label: 'Share', align: 'center', width: v2on ? 170 : undefined, render: (_, r) => <ShareBar pct={r.share}>{r.share.toFixed(1) + '%'}</ShareBar>, exportText: (_, r) => r.share.toFixed(1) + '%' },
               ]}
               rows={b2bVehicleRows}
+              {...(v2on ? { topN: 10, viewAllTitle: 'Vehicle types', viewAllNoun: 'vehicle types', viewAllSub: 'FTL/PTL freight by vehicle type, sorted by spend', viewAllFile: 'ftl_ptl_vehicle_types' } : {})}
             />
           </Card>
         </div>
@@ -5392,18 +5414,18 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             <DataTable
               columns={[
                 { key: 'lane', label: 'Lane' },
-                { key: 'vehicle', label: 'Vehicle', align: v2on ? undefined : 'center' },
+                { key: 'vehicle', label: 'Vehicle', align: v2on ? undefined : 'center', render: (_, r) => (v2on ? <VehicleName name={r.vehicle} /> : r.vehicle), exportText: (_, r) => r.vehicle },
                 { key: 'trips', label: 'Trips', align: 'center', render: (_, r) => fmtN(r.trips) },
-                { key: 'cost', label: 'Total', align: 'center', render: (_, r) => fmt(r.cost) },
+                { key: 'cost', label: 'Total', align: 'center', render: (_, r) => (v2on ? colTot(b2bLaneVehRows, 'cost')(r.cost) : fmt(r.cost)) },
                 { key: 'avgCost', label: 'Avg Cost / Trip', align: 'center', render: (_, r) => '₹' + Math.round(r.avgCost).toLocaleString('en-IN') },
-                { key: 'minCost', label: 'Min', align: 'center', render: (_, r) => fmt(r.minCost) },
-                { key: 'maxCost', label: 'Max', align: 'center', render: (_, r) => fmt(r.maxCost) },
+                { key: 'minCost', label: 'Min', align: 'center', render: (_, r) => fmtUnit(r.minCost) },
+                { key: 'maxCost', label: 'Max', align: 'center', render: (_, r) => fmtUnit(r.maxCost) },
                 { key: 'transporters', label: 'Carriers', align: 'center', render: (_, r2) => fmtN(r2.transporters) },
               ]}
               rows={b2bLaneVehRows}
-              search searchKeys={['lane', 'vehicle']} searchPlaceholder="Find a lane or vehicle…"
-              maxRows={120}
-              maxHeight={420}
+              {...(v2on
+                ? { topN: 10, viewAllTitle: 'Lane detail', viewAllNoun: 'lanes', viewAllSub: 'One row per lane and vehicle size, sorted by total spend', viewAllFile: 'ftl_ptl_lanes' }
+                : { search: true, searchKeys: ['lane', 'vehicle'], searchPlaceholder: 'Find a lane or vehicle…', maxRows: 120, maxHeight: 420 })}
             />
           </Card>
         </div>
@@ -5466,7 +5488,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               columns={[
                 { key: 'key', label: 'Type' },
                 { key: 'trips', label: 'Trips', align: 'center', render: (_, r) => fmtN(r.trips) },
-                { key: 'cost', label: 'Cost', align: 'center', render: (_, r) => fmt(r.cost) },
+                { key: 'cost', label: 'Cost', align: 'center', colTotal: v2on, render: (_, r) => fmt(r.cost) },
                 { key: 'avgCost', label: 'Avg Cost / Trip', align: 'center', render: (_, r) => '₹' + Math.round(r.avgCost).toLocaleString('en-IN') },
               ]}
               rows={b2bTypeRows}
@@ -5517,7 +5539,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                                 <span>{v2on ? 'P10 (cheaper trips)' : 'Cheapest'}</span><span>{fmt(r.lo)}</span>
                               </div>
                               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, fontSize: 11.5, color: C.t2 }}>
-                                <span>Average</span><span>{fmt(r.avg)}</span>
+                                <span>Average</span><span>{fmtUnit(r.avg)}</span>
                               </div>
                               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, fontSize: 11.5, color: C.t2, marginBottom: 5 }}>
                                 <span>{v2on ? 'P90 (dearer trips)' : 'Dearest'}</span><span>{fmt(r.hi)}</span>
@@ -5569,7 +5591,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         <Card style={secHid['ftl-invoices'] ? { display: 'none' } : undefined}>
           {v2on && <CostCallout lines={dd(ftlInvoiceLines(b2bRowsLane))} />}
           {b2bRows && b2bRows.length ? (
-            <DataTable
+            <div className="ftl-inv"><DataTable
               columns={[
                 { key: 'month_year', label: 'Period', render: (_, r) => monthLabel(r.month_year) },
                 { key: 'transporter_name', label: 'Transporter' },
@@ -5579,15 +5601,17 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 { key: 'vehicle_type', label: 'Vehicle', align: v2on ? undefined : 'center',
                   // Normalised to the same key the charts group on, so "20 FT", "20FT" and
                   // "20 Ft" read as one vehicle here too rather than three.
-                  render: (_, r) => { const v = vehicleKeyOf(r.vehicle_type); return v2on && v === '—' ? 'Not specified' : v } },
+                  render: (_, r) => { const v = vehicleKeyOf(r.vehicle_type); return v2on ? <VehicleName name={vehicleDisplayLabel(v === '—' ? '' : v)} /> : v },
+                  exportText: (_, r) => vehicleDisplayLabel(vehicleKeyOf(r.vehicle_type) === '—' ? '' : vehicleKeyOf(r.vehicle_type)) },
                 { key: 'vehicle_number', label: 'Vehicle No.', align: v2on ? undefined : 'center' },
                 { key: 'freight_type', label: 'Type', align: v2on ? undefined : 'center' },
-                { key: 'total_cost', label: 'Total', align: 'center', render: (_, r) => fmt(r.total_cost) },
+                { key: 'total_cost', label: 'Total', align: v2on ? 'right' : 'center', render: (_, r) => (v2on ? fmtUnit(r.total_cost) : fmt(r.total_cost)) },  // one bill: whole rupees (a column unit of L showed small bills as ₹0.0 L)
               ]}
               rows={v2on ? b2bRowsLane : b2bRows}
-              maxRows={500}
-              maxHeight={382}
-            />
+              {...(v2on
+                ? { topN: 10, viewAllTitle: 'Transporter invoices', viewAllNoun: 'invoices', viewAllSub: 'Most recent 500 bills, newest first', viewAllFile: 'ftl_ptl_invoices' }
+                : { maxRows: 500, maxHeight: 382 })}
+            /></div>
           ) : (
             <div style={{ fontSize: 12.5, color: C.t2 }}>No transporter invoices to show.</div>
           )}
@@ -5686,8 +5710,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 parts={parts}
                 chart={{ rows: rowsM, series: [{ key: 'cost', label: 'Warehousing', color: COST_COLORS.b2c }], mode: 'bar', fmtVal: v => fmt(v), caption: 'Warehousing spend, per month' }}
                 kpis={[
-                  { id: 'unit', label: 'Cost / unit', value: perShip != null ? money1(perShip) : '—', sub: perShip != null ? `across ${fmtN(totalShip)} units` : 'no volume matched', chart: { rows: rowsM, series: [{ key: 'perUnit', label: 'Cost per unit', color: COST_COLORS.b2c }], mode: 'line', fmtVal: v => '₹' + v.toFixed(0), caption: 'Cost per unit, per month' } },
-                  { id: 'kg', label: 'Cost / kg', value: perKg != null ? money1(perKg) : '—', sub: perKg != null ? `${fmtN(Math.round(totalKg))} kg handled` : 'no weight matched' },
+                  { id: 'unit', label: 'Cost / unit', value: perShip != null ? money1(perShip) : '—', sub: perShip != null ? `across ${fmtN(totalShip)} units` : 'no volume matched', chart: { rows: rowsM, series: [{ key: 'perUnit', label: 'Cost per unit', color: COST_COLORS.b2c }], mode: 'line', fmtVal: v => fmtUnit(v), caption: 'Cost per unit, per month' } },
+                  { id: 'kg', label: 'Cost / kg', value: perKg != null ? fmtRate(perKg, 2) : '—', sub: perKg != null ? `${fmtN(Math.round(totalKg))} kg handled` : 'no weight matched' },
                   { id: 'site', label: 'Cost / site / month', value: t.warehouses > 0 && t.months > 0 ? fmt(t.cost / t.warehouses / t.months) : '—', sub: `${fmtN(t.warehouses)} sites · ${fmtN(t.months)} month${t.months === 1 ? '' : 's'}` },
                   { id: 'ops', label: 'Operations', value: fmt(t.operation_fee), sub: `${share(t.operation_fee).toFixed(1)}% of spend` },
                   { id: 'rent', label: 'Rental', value: t.rental_fee > 0 ? fmt(t.rental_fee) : '—', sub: t.rental_fee > 0 ? `${share(t.rental_fee).toFixed(1)}% · fixed, volume-blind` : 'nothing billed' },
@@ -5735,7 +5759,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             <Tile label="Cost / Unit" value={perShip != null ? money1(perShip) : '—'}
               accent={C.acc}
               sub={perShip != null ? `across ${fmtN(totalShip)} units` : 'no volume matched'} />
-            <Tile label="Cost / kg" value={perKg != null ? money1(perKg) : '—'}
+            <Tile label="Cost / kg" value={perKg != null ? fmtRate(perKg, 2) : '—'}
               sub={perKg != null ? `${fmtN(Math.round(totalKg))} kg handled` : 'no weight matched'} />
             <Tile label="Avg Unit Weight" value={avgWt != null ? `${avgWt.toFixed(2)} kg` : '—'}
               sub="dispatched weight ÷ units" />
@@ -5785,10 +5809,10 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 { key: 'sites', label: 'Sites', title: 'Warehouses billed', render: r => fmtN(r.sites) },
                 { key: 'perMonth', label: '₹ / month', title: 'Cost per billed month', render: r => (r.perMonth != null ? fmt(r.perMonth) : '—') },
                 { key: 'perUnit', label: '₹ / unit', title: 'Cost per unit handled', render: r => unit(r.perUnit, blend > 0 && r.perUnit != null && r.perUnit >= blend * COST_RULES.tplPartner.gapMult) },
-                { key: 'perKg', label: '₹ / kg', title: 'Cost per kg handled', render: r => (r.perKg != null ? money1(r.perKg) : '—') },
+                { key: 'perKg', label: '₹ / kg', title: 'Cost per kg handled', render: r => (r.perKg != null ? fmtRate(r.perKg, 2) : '—') },
               ]}
               rows={rows}
-              total={{ cost: fmt(t.cost), sites: fmtN(t.warehouses), perMonth: fmt(perMonth), perUnit: perShip != null ? money1(perShip) : '—', perKg: perKg != null ? money1(perKg) : '—' }}
+              total={{ cost: fmt(t.cost), sites: fmtN(t.warehouses), perMonth: fmt(perMonth), perUnit: perShip != null ? money1(perShip) : '—', perKg: perKg != null ? fmtRate(perKg, 2) : '—' }}
             />
           )
         })()}
@@ -5823,7 +5847,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 </span>
                 <span>{pp.shipments > 0 ? `${money1(pp.cost / pp.shipments)} / unit` : '— / unit'}</span>
                 <span style={{ textAlign: 'right' }}>
-                  {pp.weight_kg > 0 ? `${money1(pp.cost / pp.weight_kg)} / kg` : '— / kg'}
+                  {pp.weight_kg > 0 ? `${fmtRate(pp.cost / pp.weight_kg, 2)} / kg` : '— / kg'}
                 </span>
               </div>
             </div>
@@ -5938,7 +5962,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 render: (_, r) => (r.shipments > 0 ? fmtN(r.shipments) : '—') },
               { key: 'weight_kg', label: 'Weight', align: 'center',
                 render: (_, r) => (r.weight_kg > 0 ? fmtN(Math.round(r.weight_kg)) + ' kg' : '—') },
-              { key: 'cost', label: 'Total', align: 'center', render: (_, r) => fmt(r.cost) },
+              { key: 'cost', label: 'Total', align: 'center', colTotal: v2on, render: (_, r) => fmt(r.cost) },
               // The two figures this tab exists to produce. Shown as a dash, never as zero
               // or infinity, where the site billed a month that has no shipment data.
               { key: 'per_ship', label: '₹ / Unit', align: 'center',
@@ -5946,12 +5970,12 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   ? <span title={`Under ${COST_RULES.data.minSiteUnits.toLocaleString('en-IN')} units in the period: the unit count is incomplete, so no per-unit rate is shown`} style={{ color: C.t3, fontStyle: 'italic' }}>units incomplete</span>
                   : (r.shipments > 0 ? money1(r.cost / r.shipments) : (v2on ? <span style={{ color: C.t3, fontStyle: 'italic' }}>units incomplete</span> : '—'))) },
               { key: 'per_kg', label: '₹ / kg', align: 'center',
-                render: (_, r) => (v2on && !(r.shipments >= COST_RULES.data.minSiteUnits) ? <span style={{ color: C.t3, fontStyle: 'italic' }}>units incomplete</span> : (r.weight_kg > 0 ? money1(r.cost / r.weight_kg) : '—')) },
+                render: (_, r) => (v2on && !(r.shipments >= COST_RULES.data.minSiteUnits) ? <span style={{ color: C.t3, fontStyle: 'italic' }}>units incomplete</span> : (r.weight_kg > 0 ? fmtRate(r.cost / r.weight_kg, 2) : '—')) },
             ]}
-            footer={v2on ? { key: `Total · ${fmtN(tpl.warehouses.length)} sites`, shipments: fmtN(totalShip), weight_kg: fmtN(Math.round(totalKg)) + ' kg', cost: fmt(t.cost), per_ship: perShip != null ? money1(perShip) : '—', per_kg: perKg != null ? money1(perKg) : '—' } : undefined}
-            search searchKeys={['key', 'pincode', 'location', 'partner']} searchPlaceholder="Find a facility, pincode or partner…"
-            maxRows={120}
-            maxHeight={420}
+            footer={v2on ? { key: `Total · ${fmtN(tpl.warehouses.length)} sites`, shipments: fmtN(totalShip), weight_kg: fmtN(Math.round(totalKg)) + ' kg', cost: fmt(t.cost), per_ship: perShip != null ? money1(perShip) : '—', per_kg: perKg != null ? fmtRate(perKg, 2) : '—' } : undefined}
+            {...(v2on
+              ? { topN: 10, viewAllTitle: '3PL facilities', viewAllNoun: 'facilities', viewAllSub: 'Warehousing spend per facility, sorted by spend', viewAllFile: '3pl_facilities' }
+              : { search: true, searchKeys: ['key', 'pincode', 'location', 'partner'], searchPlaceholder: 'Find a facility, pincode or partner…', maxRows: 120, maxHeight: 420 })}
           />
           {tpl.warehouses.some(w => !(w.shipments > 0)) && (
             <div style={{ marginTop: 10, fontSize: 11, color: C.t3, lineHeight: 1.5 }}>
@@ -6085,8 +6109,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               parts={legs.map(r => ({ label: r.mode, value: r.cost, color: legCol(r.mode), text: `${fmt(r.cost)} · ${r.share.toFixed(0)}%` }))}
               chart={cost}
               kpis={[
-                { id: 'avg', label: 'Cost per shipment', value: kpis.avgCost != null ? '₹' + kpis.avgCost.toFixed(2) : '—', sub: 'freight ÷ invoices', chart: { rows: trendRows, series: [{ key: 'avgCost', label: 'Cost per shipment', color: COST_COLORS.b2c }], mode: 'line', fmtVal: v => '₹' + v.toFixed(0), caption: 'Cost per shipment, per month' } },
-                { id: 'cpk', label: 'Cost per kg', value: kpis.cpk != null ? '₹' + kpis.cpk.toFixed(2) : '—', sub: `${fmtKg(kpis.chargedWt)} billed`, chart: { rows: trendRows, series: [{ key: 'cpk', label: 'Cost per kg', color: COST_COLORS.b2c }], mode: 'line', fmtVal: v => '₹' + v.toFixed(0), caption: 'Cost per kg, per month' } },
+                { id: 'avg', label: 'Cost per shipment', value: kpis.avgCost != null ? fmtUnit(kpis.avgCost) : '—', sub: 'freight ÷ invoices', chart: { rows: trendRows, series: [{ key: 'avgCost', label: 'Cost per shipment', color: COST_COLORS.b2c }], mode: 'line', fmtVal: v => fmtUnit(v), caption: 'Cost per shipment, per month' } },
+                { id: 'cpk', label: 'Cost per kg', value: kpis.cpk != null ? fmtRate(kpis.cpk, 2) : '—', sub: `${fmtKg(kpis.chargedWt)} billed`, chart: { rows: trendRows, series: [{ key: 'cpk', label: 'Cost per kg', color: COST_COLORS.b2c }], mode: 'line', fmtVal: v => fmtUnit(v), caption: 'Cost per kg, per month' } },
                 { id: 'sv', label: 'Shipment value', value: fmt(agg.shipValue), sub: 'goods shipped' },
                 { id: 'sc', label: 'Surcharge % of freight', value: kpis.surchargePct != null ? kpis.surchargePct.toFixed(1) + '%' : '—', sub: `${fmt(agg.surcharge)} of ${fmt(agg.cost)} billed` },
                 { id: 'wf', label: 'Wasted freight', value: fmt(reverseBurden.cost), sub: `${fmtN(reverseBurden.n)} legs · ${reverseBurden.pct.toFixed(1)}% of spend`, info: 'Reverse and RTO legs: cost with no sale against it.' },
@@ -6110,8 +6134,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             { label: 'Total Invoices', value: fmtBig(kpis.shipments), spark: trendRows.map(d => d.shipments || 0) },
             { label: 'Billed Weight', value: fmtKg(kpis.chargedWt), spark: trendRows.map(d => d.wt || 0), invertColor: true },
             { label: 'Total Shipment Value', value: fmt(agg.shipValue), spark: trendRows.map(d => d.cost || 0) },
-            { label: 'Cost per Kg', value: kpis.cpk != null ? '₹' + kpis.cpk.toFixed(2) : '—', spark: trendRows.map(d => d.cpk || 0), invertColor: true },
-            { label: 'Avg Cost / Shipment', value: '₹' + kpis.avgCost.toFixed(2), spark: trendRows.map(d => d.avgCost || 0), invertColor: true },
+            { label: 'Cost per Kg', value: kpis.cpk != null ? fmtRate(kpis.cpk, 2) : '—', spark: trendRows.map(d => d.cpk || 0), invertColor: true },
+            { label: 'Avg Cost / Shipment', value: fmtUnit(kpis.avgCost), spark: trendRows.map(d => d.avgCost || 0), invertColor: true },
             { label: 'Surcharge %', value: kpis.surchargePct.toFixed(2) + '%', spark: trendRows.map(d => d.cpk || 0), invertColor: true },
             // All-time, unlike the rest of this strip — lc_billing_summary has no month
             // column. The label carries the caveat since these compact tiles have no sub-line.
@@ -6182,9 +6206,9 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, alignItems: 'stretch' }}>
           <Tile label="Total Shipment Value" value={fmt(agg.shipValue)}
             sub="goods shipped" />
-          <Tile label="Cost per Kg" value={kpis.cpk != null ? '₹' + kpis.cpk.toFixed(2) : '—'}
+          <Tile label="Cost per Kg" value={kpis.cpk != null ? fmtRate(kpis.cpk, 2) : '—'}
             sub={`${fmtKg(kpis.chargedWt)} billed`} />
-          <Tile label="Avg Cost / Shipment" value={kpis.avgCost != null ? '₹' + kpis.avgCost.toFixed(2) : '—'}
+          <Tile label="Avg Cost / Shipment" value={kpis.avgCost != null ? fmtUnit(kpis.avgCost) : '—'}
             sub="freight ÷ invoices" />
           <Tile label="Surcharge % of Freight" value={kpis.surchargePct != null ? kpis.surchargePct.toFixed(1) + '%' : '—'}
             sub={`${fmt(agg.surcharge)} of ${fmt(agg.cost)} billed`} />
@@ -6268,7 +6292,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               <YAxis yAxisId="spend" tick={{ fontSize: 11, fill: VIZ.muted }}
                 axisLine={false} tickLine={false} tickFormatter={v => fmt(v)} />
               <YAxis yAxisId="unit" orientation="right" tick={{ fontSize: 11, fill: VIZ.muted }}
-                axisLine={false} tickLine={false} tickFormatter={v => '₹' + v.toFixed(0)} />
+                axisLine={false} tickLine={false} tickFormatter={v => fmtUnit(v)} />
               <Tooltip cursor={{ fill: 'rgba(0,0,0,.04)' }}
                 content={({ active, payload, label }) => {
                   if (!active || !payload?.length) return null
@@ -6282,10 +6306,10 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                         {fmtN(r.shipments)} shipments · {fmtKg(r.wt)} billed
                       </div>
                       <div style={{ fontSize: 11.5, color: C.acm, marginTop: 5, fontWeight: 600 }}>
-                        {r.avgCost != null ? '₹' + r.avgCost.toFixed(2) : '—'} / shipment
+                        {r.avgCost != null ? fmtUnit(r.avgCost) : '—'} / shipment
                       </div>
                       <div style={{ fontSize: 11.5, color: v2on ? LINE_TWO : S2.aqua, fontWeight: 600 }}>
-                        {r.cpk != null ? '₹' + r.cpk.toFixed(2) : '—'} / kg
+                        {r.cpk != null ? fmtRate(r.cpk, 2) : '—'} / kg
                       </div>
                     </div>
                   )
@@ -6329,8 +6353,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       <td style={{ position: 'sticky', left: 0, background: i % 2 === 0 ? C.card : C.bg, zIndex: 1, padding: '8px 12px', fontWeight: 600, color: C.t1, whiteSpace: 'nowrap' }}>{r.month}</td>
                       <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmt(r.cost)}</td>
                       <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtN(r.shipments)}</td>
-                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{'₹' + r.avgCost.toFixed(2)}</td>
-                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{'₹' + r.cpk.toFixed(2)}</td>
+                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtUnit(r.avgCost)}</td>
+                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtRate(r.cpk, 2)}</td>
                       <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtKg(r.wt)}</td>
                       <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.pctGmv != null ? r.pctGmv.toFixed(2) + '%' : '—'}</td>
                       <td style={{ padding: '8px 12px', textAlign: 'center' }}>{r.claim > 0 ? <span style={{ color: C.red.tx, fontWeight: 700 }}>{fmt(r.claim)}</span> : <span style={{ color: C.t3 }}>—</span>}</td>
@@ -6343,10 +6367,10 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           <DataTable
             columns={[
               { key: 'month', label: 'Period' },
-              { key: 'cost', label: 'Freight cost', align: 'center', render: (_, r) => fmt(r.cost) },
+              { key: 'cost', label: 'Freight cost', align: 'center', colTotal: v2on, render: (_, r) => fmt(r.cost) },
               { key: 'shipments', label: 'Shipments', align: 'center', render: (_, r) => fmtN(r.shipments) },
-              { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
-              { key: 'cpk', label: 'Cost / kg', align: 'center', render: (_, r) => '₹' + r.cpk.toFixed(2) },
+              { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => fmtUnit(r.avgCost) },
+              { key: 'cpk', label: 'Cost / kg', align: 'center', render: (_, r) => fmtRate(r.cpk, 2) },
               { key: 'wt', label: 'Billed wt', align: 'center', render: (_, r) => fmtKg(r.wt) },
               { key: 'pctGmv', label: '% of GMV', align: 'center', render: (_, r) => (
                 r.pctGmv != null ? r.pctGmv.toFixed(2) + '%' : '—'
@@ -6392,8 +6416,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     <td style={{ position: 'sticky', left: 0, background: C.card, zIndex: 1, padding: '8px 12px', fontWeight: 700, color: C.t1, whiteSpace: 'nowrap', borderRight: `1px solid ${C.border}` }}><CourierCell name={r.courier} /></td>
                     <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtBig(r.shipments)}</td>
                     <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmt(r.cost)}</td>
-                    <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>₹{r.avgCost.toFixed(2)}</td>
-                    <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.cpk != null ? '₹' + r.cpk.toFixed(2) : '—'}</td>
+                    <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtUnit(r.avgCost)}</td>
+                    <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.cpk != null ? fmtRate(r.cpk, 2) : '—'}</td>
                     <td style={{ padding: '8px 12px', textAlign: 'center' }}>
                       <span style={{ color: r.overPct > 40 ? C.red.tx : C.t1, fontWeight: r.overPct > 40 ? 700 : undefined }}>{r.overPct.toFixed(1)}%</span>
                     </td>
@@ -6410,9 +6434,9 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           columns={[
             { key: 'courier', label: 'Courier', render: v => <CourierCell name={v} /> },
             { key: 'shipments', label: 'Shipments', align: 'center', render: (_, r) => fmtN(r.shipments) },
-            { key: 'cost', label: 'Cost', align: 'center', render: (_, r) => fmt(r.cost) },
-            { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
-            { key: 'cpk', label: 'Cost / kg', align: 'center', render: (_, r) => (r.cpk != null ? '₹' + r.cpk.toFixed(2) : '—') },
+            { key: 'cost', label: 'Cost', align: 'center', colTotal: v2on, render: (_, r) => fmt(r.cost) },
+            { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => fmtUnit(r.avgCost) },
+            { key: 'cpk', label: 'Cost / kg', align: 'center', render: (_, r) => (r.cpk != null ? fmtRate(r.cpk, 2) : '—') },
             // Replaces the old single '% Wrong Weight'. That column counted mis-weighed
             // shipments without saying which WAY, so a courier we under-declare to looked
             // identical to one over-billing us. Split by direction, Ekart (10.7% over /
@@ -6440,7 +6464,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             } },
           ]}
           rows={courierRows}
-          footer={v2on ? { courier: `Total · ${courierRows.length} couriers`, shipments: fmtN(agg.n), cost: fmt(agg.cost), avgCost: '₹' + (agg.n ? agg.cost / agg.n : 0).toFixed(2), cpk: kpis?.cpk != null ? '₹' + kpis.cpk.toFixed(2) : '—', overPct: `${fmtN(courierRows.reduce((s, r) => s + (r.overN || 0), 0))} (${(agg.n ? courierRows.reduce((s, r) => s + (r.overN || 0), 0) / agg.n * 100 : 0).toFixed(1)}%)`, underPct: `${fmtN(courierRows.reduce((s, r) => s + (r.underN || 0), 0))} (${(agg.n ? courierRows.reduce((s, r) => s + (r.underN || 0), 0) / agg.n * 100 : 0).toFixed(1)}%)`, shareSpend: '100%' } : undefined}
+          footer={v2on ? { courier: `Total · ${courierRows.length} couriers`, shipments: fmtN(agg.n), cost: fmt(agg.cost), avgCost: fmtUnit((agg.n ? agg.cost / agg.n : 0)), cpk: kpis?.cpk != null ? fmtRate(kpis.cpk, 2) : '—', overPct: `${fmtN(courierRows.reduce((s, r) => s + (r.overN || 0), 0))} (${(agg.n ? courierRows.reduce((s, r) => s + (r.overN || 0), 0) / agg.n * 100 : 0).toFixed(1)}%)`, underPct: `${fmtN(courierRows.reduce((s, r) => s + (r.underN || 0), 0))} (${(agg.n ? courierRows.reduce((s, r) => s + (r.underN || 0), 0) / agg.n * 100 : 0).toFixed(1)}%)`, shareSpend: '100%' } : undefined}
         />
         )}
         {courierRows.length === 1 && (
@@ -6458,7 +6482,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       <div style={{ marginTop: 14 , ...(secHid['courier'] ? { display: 'none' } : {}) }}>
         <Card title="Weight slab detail"
           note={isMobile ? "" : "spend, unit cost and leg split per billable slab"}
-          action={
+          action={v2on ? undefined :
             <input
               value={slabSearch} onChange={e => setSlabSearch(e.target.value)}
               placeholder="Find a weight slab…"
@@ -6492,11 +6516,11 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                         <td style={{ position: 'sticky', left: 0, background: C.card, zIndex: 1, padding: '8px 12px', fontWeight: 700, color: C.t1, whiteSpace: 'nowrap', borderRight: `1px solid ${C.border}` }}>{r.slab} kg</td>
                         <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtBig(r.n)}</td>
                         <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmt(r.cost)}</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>₹{r.avgCost.toFixed(0)}</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>₹{r.cpk.toFixed(1)}</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.fwdAvg ? '₹' + r.fwdAvg.toFixed(0) : '—'}</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.revAvg ? '₹' + r.revAvg.toFixed(0) : '—'}</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.rtoAvg ? '₹' + r.rtoAvg.toFixed(0) : '—'}</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtUnit(r.avgCost)}</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtRate(r.cpk, 1)}</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.fwdAvg ? fmtUnit(r.fwdAvg) : '—'}</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.revAvg ? fmtUnit(r.revAvg) : '—'}</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.rtoAvg ? fmtUnit(r.rtoAvg) : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -6510,12 +6534,12 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 <span style={{ fontWeight: 700 }}>{r.slab} kg</span>
               ) },
               { key: 'n', label: 'Shipments', align: 'center', render: (_, r) => fmtN(r.n) },
-              { key: 'cost', label: 'Total Spend', align: 'center', render: (_, r) => fmt(r.cost) },
-              { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(0) },
-              { key: 'cpk', label: 'Cost / kg', align: 'center', render: (_, r) => '₹' + r.cpk.toFixed(1) },
-              { key: 'fwdAvg', label: 'Forward', align: 'center', render: (_, r) => (r.fwdAvg ? '₹' + r.fwdAvg.toFixed(0) : '—') },
-              { key: 'revAvg', label: 'Reverse', align: 'center', render: (_, r) => (r.revAvg ? '₹' + r.revAvg.toFixed(0) : '—') },
-              { key: 'rtoAvg', label: 'RTO', align: 'center', render: (_, r) => (r.rtoAvg ? '₹' + r.rtoAvg.toFixed(0) : '—') },
+              { key: 'cost', label: 'Total Spend', align: 'center', colTotal: v2on, render: (_, r) => fmt(r.cost) },
+              { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => fmtUnit(r.avgCost) },
+              { key: 'cpk', label: 'Cost / kg', align: 'center', render: (_, r) => fmtRate(r.cpk, 1) },
+              { key: 'fwdAvg', label: 'Forward', align: 'center', render: (_, r) => (r.fwdAvg ? fmtUnit(r.fwdAvg) : '—') },
+              { key: 'revAvg', label: 'Reverse', align: 'center', render: (_, r) => (r.revAvg ? fmtUnit(r.revAvg) : '—') },
+              { key: 'rtoAvg', label: 'RTO', align: 'center', render: (_, r) => (r.rtoAvg ? fmtUnit(r.rtoAvg) : '—') },
               // Share of the spend this table accounts for. Fills the dead space the
               // numeric columns left, and answers a question the table could not: the
               // 0.5/1/2 kg slabs are together ~42% of all freight spend, which no
@@ -6531,9 +6555,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               ) },
             ]}
             rows={slabSearch.trim() ? slabRows.filter(r => String(r.slab ?? '').toLowerCase().includes(slabSearch.trim().toLowerCase())) : slabRows}
-            maxRows={200}
-            maxHeight={420}
-            footer={v2on ? { slab: `Total · ${slabRows.length} slabs`, n: fmtN(slabRows.reduce((s, r) => s + r.n, 0)), cost: fmt(slabRows.reduce((s, r) => s + r.cost, 0)), avgCost: '₹' + (slabRows.reduce((s, r) => s + r.n, 0) ? slabRows.reduce((s, r) => s + r.cost, 0) / slabRows.reduce((s, r) => s + r.n, 0) : 0).toFixed(0), share: '100%' } : undefined}
+            {...(v2on ? { topN: 10, viewAllTitle: 'Weight slab detail', viewAllNoun: 'weight slabs', viewAllSub: 'Spend, unit cost and leg split per billable slab, sorted by spend', viewAllFile: 'b2c_weight_slabs' } : { maxRows: 200, maxHeight: 420 })}
+            footer={v2on ? { slab: `Total · ${slabRows.length} slabs`, n: fmtN(slabRows.reduce((s, r) => s + r.n, 0)), cost: fmt(slabRows.reduce((s, r) => s + r.cost, 0)), avgCost: fmtUnit(slabRows.reduce((s, r) => s + r.n, 0) ? slabRows.reduce((s, r) => s + r.cost, 0) / slabRows.reduce((s, r) => s + r.n, 0) : 0), share: '100%' } : undefined}
           />
           )}
         </Card>
@@ -6577,7 +6600,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                           {r.share.toFixed(1)}% of total freight
                         </div>
                         <div style={{ fontSize: 11, color: C.t3, marginTop: 2 }}>
-                          {fmtN(r.shipments)} shipments · ₹{r.avgCost.toFixed(2)} per shipment
+                          {fmtN(r.shipments)} shipments · {fmtUnit(r.avgCost)} per shipment
                         </div>
                       </div>
                     )
@@ -6614,8 +6637,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     <tr key={r.zone} style={{ borderBottom: `1px solid ${C.border}`, background: i % 2 === 0 ? C.card : C.bg }}>
                       <td style={{ position: 'sticky', left: 0, background: i % 2 === 0 ? C.card : C.bg, zIndex: 1, padding: '8px 12px', fontWeight: 600, color: C.t1, whiteSpace: 'nowrap' }}>Zone {r.zone}</td>
                       <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtBig(r.shipments)}</td>
-                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{'₹' + r.avgCost.toFixed(2)}</td>
-                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.cpk != null ? '₹' + r.cpk.toFixed(2) : '—'}</td>
+                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtUnit(r.avgCost)}</td>
+                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.cpk != null ? fmtRate(r.cpk, 2) : '—'}</td>
                       <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.share.toFixed(1) + '%'}</td>
                     </tr>
                   ))}
@@ -6627,12 +6650,12 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             columns={[
               { key: 'zone', label: 'Zone', render: v => `Zone ${v}` },
               { key: 'shipments', label: 'Shipments', align: 'center', render: (_, r) => fmtN(r.shipments) },
-              { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
-              { key: 'cpk', label: 'Cost / kg', align: 'center', render: (_, r) => (r.cpk != null ? '₹' + r.cpk.toFixed(2) : '—') },
+              { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => fmtUnit(r.avgCost) },
+              { key: 'cpk', label: 'Cost / kg', align: 'center', render: (_, r) => (r.cpk != null ? fmtRate(r.cpk, 2) : '—') },
               { key: 'share', label: 'Share', align: 'center', render: (_, r) => <ShareBar pct={r.share}>{r.share.toFixed(1) + '%'}</ShareBar> },
             ]}
             rows={zoneRowsShown}
-            footer={v2on ? { zone: 'Total', shipments: fmtN(zoneRowsShown.reduce((s, r) => s + r.shipments, 0)), avgCost: '₹' + (zoneRowsShown.reduce((s, r) => s + r.shipments, 0) ? zoneRowsShown.reduce((s, r) => s + r.cost, 0) / zoneRowsShown.reduce((s, r) => s + r.shipments, 0) : 0).toFixed(2), cpk: !zoneSub && kpis?.cpk != null ? '₹' + kpis.cpk.toFixed(2) : '—', share: '100%' } : undefined}
+            footer={v2on ? { zone: 'Total', shipments: fmtN(zoneRowsShown.reduce((s, r) => s + r.shipments, 0)), avgCost: fmtUnit(zoneRowsShown.reduce((s, r) => s + r.shipments, 0) ? zoneRowsShown.reduce((s, r) => s + r.cost, 0) / zoneRowsShown.reduce((s, r) => s + r.shipments, 0) : 0), cpk: !zoneSub && kpis?.cpk != null ? fmtRate(kpis.cpk, 2) : '—', share: '100%' } : undefined}
           />
           )}
           </ZW>
@@ -6707,7 +6730,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                           </div>
                           <div style={{ fontSize: 15, fontWeight: 800, color: C.t1 }}>{fmt(r.cost)}</div>
                           <div style={{ fontSize: 11, color: C.t3, marginTop: 3 }}>
-                            {fmtN(r.shipments)} shipments · ₹{r.avgCost.toFixed(2)} avg · {r.share.toFixed(1)}% of spend
+                            {fmtN(r.shipments)} shipments · {fmtUnit(r.avgCost)} avg · {r.share.toFixed(1)}% of spend
                           </div>
                         </div>
                       )
@@ -6760,7 +6783,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       <td style={{ position: 'sticky', left: 0, background: C.card, zIndex: 1, padding: '8px 12px', fontWeight: 600, color: C.t1, whiteSpace: 'nowrap', borderRight: `1px solid ${C.border}` }}>{r.mode}</td>
                       <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtBig(r.shipments)}</td>
                       <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmt(r.cost)}</td>
-                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>₹{r.avgCost.toFixed(2)}</td>
+                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtUnit(r.avgCost)}</td>
                       <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.share.toFixed(1)}%</td>
                     </tr>
                   ))}
@@ -6772,12 +6795,12 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             columns={[
               { key: 'mode', label: 'Mode' },
               { key: 'shipments', label: 'Shipments', align: 'center', render: (_, r) => fmtN(r.shipments) },
-              { key: 'cost', label: 'Cost', align: 'center', render: (_, r) => fmt(r.cost) },
-              { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
+              { key: 'cost', label: 'Cost', align: 'center', colTotal: v2on, render: (_, r) => fmt(r.cost) },
+              { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => fmtUnit(r.avgCost) },
               { key: 'share', label: 'Share', align: 'center', render: (_, r) => <ShareBar pct={r.share}>{r.share.toFixed(1) + '%'}</ShareBar> },
             ]}
             rows={modeRows}
-            footer={v2on ? { mode: 'Total', shipments: fmtN(modeRows.reduce((s, r) => s + r.shipments, 0)), cost: fmt(modeRows.reduce((s, r) => s + r.cost, 0)), avgCost: '₹' + (modeRows.reduce((s, r) => s + r.shipments, 0) ? modeRows.reduce((s, r) => s + r.cost, 0) / modeRows.reduce((s, r) => s + r.shipments, 0) : 0).toFixed(2), share: '100%' } : undefined}
+            footer={v2on ? { mode: 'Total', shipments: fmtN(modeRows.reduce((s, r) => s + r.shipments, 0)), cost: fmt(modeRows.reduce((s, r) => s + r.cost, 0)), avgCost: fmtUnit(modeRows.reduce((s, r) => s + r.shipments, 0) ? modeRows.reduce((s, r) => s + r.cost, 0) / modeRows.reduce((s, r) => s + r.shipments, 0) : 0), share: '100%' } : undefined}
           />
           )}
           </ZW>
@@ -6804,7 +6827,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 <CartesianGrid stroke={VIZ.grid} vertical={false} />
                 <XAxis dataKey="band" tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={{ stroke: VIZ.axis }} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={false} tickLine={false}
-                  tickFormatter={v => '₹' + v.toFixed(0)}
+                  tickFormatter={v => fmtUnit(v)}
                   {...(v2on ? (() => { const tk = niceTicks(Math.max(1, ...bandRows.map(z => Math.max(z.avgCost || 0, z.cpk || 0)))); return { ticks: tk, domain: [0, tk[tk.length - 1]] } })() : {})} />
                 <Tooltip cursor={{ fill: 'rgba(11,11,11,0.04)' }}
                   content={({ active, payload, label }) => {
@@ -6815,12 +6838,12 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                         <div style={{ fontSize: 11.5, fontWeight: 700, color: C.t1, marginBottom: 6 }}>{label}</div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                           <span style={{ width: 9, height: 9, borderRadius: 2, background: S2.blue, flexShrink: 0 }} />
-                          <span style={{ fontSize: 13, fontWeight: 800, color: C.t1 }}>₹{r.avgCost.toFixed(2)}</span>
+                          <span style={{ fontSize: 13, fontWeight: 800, color: C.t1 }}>{fmtUnit(r.avgCost)}</span>
                           <span style={{ fontSize: 11, color: C.t3 }}>per shipment</span>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 3 }}>
                           <span style={{ width: 9, height: 9, borderRadius: 2, background: S2.orange, flexShrink: 0 }} />
-                          <span style={{ fontSize: 13, fontWeight: 800, color: C.t1 }}>₹{r.cpk != null ? r.cpk.toFixed(2) : '—'}</span>
+                          <span style={{ fontSize: 13, fontWeight: 800, color: C.t1 }}>{r.cpk != null ? fmtRate(r.cpk, 2) : '—'}</span>
                           <span style={{ fontSize: 11, color: C.t3 }}>per kg</span>
                         </div>
                         <div style={{ fontSize: 11, color: C.t3, marginTop: 5, paddingTop: 5, borderTop: `1px solid ${C.border}` }}>
@@ -6856,8 +6879,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtBig(r.shipments)}</td>
                       <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmt(r.cost)}</td>
                       <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.share.toFixed(1)}%</td>
-                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>₹{r.avgCost.toFixed(2)}</td>
-                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.cpk != null ? '₹' + r.cpk.toFixed(2) : '—'}</td>
+                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtUnit(r.avgCost)}</td>
+                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.cpk != null ? fmtRate(r.cpk, 2) : '—'}</td>
                       <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{r.overPct.toFixed(1)}%</td>
                     </tr>
                   ))}
@@ -6869,15 +6892,15 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
             columns={[
               { key: 'band', label: 'Slab' },
               { key: 'shipments', label: 'Shipments', align: 'center', render: (_, r) => fmtN(r.shipments) },
-              { key: 'cost', label: isMobile ? 'Cost' : 'Total Cost', align: 'center', render: (_, r) => fmt(r.cost) },
+              { key: 'cost', label: isMobile ? 'Cost' : 'Total Cost', align: 'center', colTotal: v2on, render: (_, r) => fmt(r.cost) },
               { key: 'share', label: 'Share', align: 'center', render: (_, r) => <ShareBar pct={r.share}>{r.share.toFixed(1) + '%'}</ShareBar> },
-              { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
-              { key: 'cpk', label: 'Cost / kg', align: 'center', render: (_, r) => (r.cpk != null ? '₹' + r.cpk.toFixed(2) : '—') },
+              { key: 'avgCost', label: v2on ? 'Avg ₹ / shpmt' : 'Avg Cost / Shipment', title: 'Average cost per shipment', align: 'center', render: (_, r) => fmtUnit(r.avgCost) },
+              { key: 'cpk', label: 'Cost / kg', align: 'center', render: (_, r) => (r.cpk != null ? fmtRate(r.cpk, 2) : '—') },
               { key: 'overPct', label: 'Overbilled', align: 'center', render: (_, r) => r.overPct.toFixed(1) + '%' },
             ]}
             rows={bandRows}
-            maxHeight={220}
-            footer={v2on ? { band: 'Total', shipments: fmtN(bandRows.reduce((s, r) => s + r.shipments, 0)), cost: fmt(bandRows.reduce((s, r) => s + r.cost, 0)), avgCost: '₹' + (bandRows.reduce((s, r) => s + r.shipments, 0) ? bandRows.reduce((s, r) => s + r.cost, 0) / bandRows.reduce((s, r) => s + r.shipments, 0) : 0).toFixed(2), share: '100%' } : undefined}
+            {...(v2on ? { topN: 10, viewAllTitle: 'Slab bands', viewAllNoun: 'bands', viewAllFile: 'b2c_slab_bands' } : { maxHeight: 220 })}
+            footer={v2on ? { band: 'Total', shipments: fmtN(bandRows.reduce((s, r) => s + r.shipments, 0)), cost: fmt(bandRows.reduce((s, r) => s + r.cost, 0)), avgCost: fmtUnit(bandRows.reduce((s, r) => s + r.shipments, 0) ? bandRows.reduce((s, r) => s + r.cost, 0) / bandRows.reduce((s, r) => s + r.shipments, 0) : 0), share: '100%' } : undefined}
           />
           )}
         </Card>
@@ -6904,7 +6927,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 <CartesianGrid stroke={VIZ.grid} vertical={false} />
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={{ stroke: VIZ.axis }} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={false} tickLine={false}
-                  tickFormatter={v => '₹' + v.toFixed(0)} />
+                  tickFormatter={v => fmtUnit(v)} />
                 {/* sortByValue: ten lines cross over each other month to month, so listing
                     them in series order forced the reader to match name to line by colour.
                     Sorted high-to-low, the rows mirror the lines' vertical order at the
@@ -6914,7 +6937,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 <Tooltip cursor={{ stroke: VIZ.axis, strokeWidth: 1 }}
                   wrapperStyle={{ zIndex: 60 }}
                   content={<ChartTooltip sortByValue maxHeight={240}
-                    formatter={v => '₹' + num(v).toFixed(2) + ' / kg'} />} />
+                    formatter={v => fmtRate(num(v), 2) + ' / kg'} />} />
                 {/* Ten courier names have to fit one row, so this legend runs smaller and
                     tighter than the shared default: 9.5px with a 7px icon and reduced
                     item spacing. At the standard 11px/10px it wrapped, and the band is a
@@ -6955,8 +6978,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                   {driftRows.map((r, i) => (
                     <tr key={r.courier} style={{ borderBottom: i < driftRows.length - 1 ? `1px solid ${C.border2}` : 'none', background: i % 2 === 0 ? 'transparent' : 'rgba(0,0,0,0.02)' }}>
                       <td style={{ position: 'sticky', left: 0, background: i % 2 === 0 ? C.card : 'rgba(0,0,0,0.02)', zIndex: 1, padding: '8px 12px', fontWeight: 700, color: C.t1, whiteSpace: 'nowrap' }}><CourierCell name={r.courier} /></td>
-                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>₹{r.first.toFixed(2)}</td>
-                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>₹{r.last.toFixed(2)}</td>
+                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtRate(r.first, 2)}</td>
+                      <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtUnit(r.last)}</td>
                       <td style={{ padding: '8px 12px', textAlign: 'center' }}>
                         {r.months < 2 ? <span style={{ color: C.t3 }}>—</span>
                           : <span style={{ color: r.drift > 5 ? C.red.tx : r.drift < -5 ? C.green.tx : C.t1, fontWeight: Math.abs(r.drift) > 5 ? 700 : undefined }}>
@@ -6973,8 +6996,8 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           <DataTable
             columns={[
               { key: 'courier', label: 'Courier', render: v => <CourierCell name={v} size={14} /> },
-              { key: 'first', label: 'First', align: 'center', render: (_, r) => '₹' + r.first.toFixed(2) },
-              { key: 'last', label: 'Latest', align: 'center', render: (_, r) => '₹' + r.last.toFixed(2) },
+              { key: 'first', label: 'First', align: 'center', render: (_, r) => fmtRate(r.first, 2) },
+              { key: 'last', label: 'Latest', align: 'center', render: (_, r) => fmtUnit(r.last) },
               { key: 'drift', label: 'Drift', align: 'center', render: (_, r) => (
                 r.months < 2 ? <span style={{ color: C.t3 }}>—</span>
                   : <span style={{ color: r.drift > 5 ? C.red.tx : r.drift < -5 ? C.green.tx : undefined, fontWeight: Math.abs(r.drift) > 5 ? 700 : undefined }}>
@@ -6984,7 +7007,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               { key: 'months', label: 'Months', align: 'center', render: (_, r) => fmtN(r.months) },
             ]}
             rows={driftRows}
-            maxHeight={220}
+            {...(v2on ? { topN: 10, viewAllTitle: 'Rate drift by courier', viewAllNoun: 'couriers', viewAllFile: 'b2c_rate_drift' } : { maxHeight: 220 })}
           />
           )}
           {/* Caption removed at the user's request — it was costing two lines of height
@@ -7080,7 +7103,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                     </span>
                   ) },
                   { key: 'recPerShipment', label: 'Avg per Affected', align: 'center', render: (_, r) => (
-                    <span style={{ color: C.t2 }}>₹{r.recPerShipment.toFixed(0)}</span>
+                    <span style={{ color: C.t2 }}>{fmtUnit(r.recPerShipment)}</span>
                   ) },
                   // Intensity: over-billing as a share of what we pay that courier. Ranks by
                   // how wrong the billing is rather than by partner size.
@@ -7125,112 +7148,120 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               )}
             </div>
           }>
-          <DataTable
-            columns={[
-              // Left-aligned so the indented sub-category names still read as a hierarchy.
-              { key: 'label', label: isMobile ? 'Category' : 'Category / Sub-category', width: isMobile ? 129 : undefined, sticky: isMobile ? true : undefined, render: (_, r) => (
-                isMobile && r.isSub ? null :
-                r.isSub
-                  ? <span onClick={e => { e.stopPropagation(); setCatTooltip(r.label) }} style={{ paddingLeft: 16, color: VIZ.muted, display: 'block', maxWidth: isMobile ? 129 : undefined, overflow: isMobile ? 'hidden' : 'visible', textOverflow: isMobile ? 'ellipsis' : 'unset', whiteSpace: isMobile ? 'nowrap' : 'normal' }}>{r.label}</span>
-                  : <span style={{ fontWeight: 700, cursor: 'pointer', display: 'block', maxWidth: isMobile ? 129 : undefined, overflow: isMobile ? 'hidden' : 'visible', textOverflow: isMobile ? 'ellipsis' : 'unset', whiteSpace: isMobile ? 'nowrap' : 'normal' }}
-                      onClick={() => toggleCat(r.label)}>
-                      {!isMobile && <span style={{ display: 'inline-block', width: 12, color: VIZ.muted }}>
-                        {r.hasKids ? (r.open ? '−' : '+') : ''}
-                      </span>}{r.label}
+          {(() => {
+            // New layout: first 10 categories (with any that are expanded) in the card, every category in the View all window (expand rows keep working there)
+            const catCost = rsTotalCol((productRowsV2 || []).map(r => r.cost)) // totals in Cr / L / K, one unit for the column (categories, sub-categories and Total)
+            const capCats = (rows, limited) => { if (!limited) return rows; let n = 0; const out = []; for (const r of rows) { if (!r.isSub) { n += 1; if (n > 10) break } out.push(r) } return out }
+            const tbl = limited => (
+            <DataTable
+              columns={[
+                // Left-aligned so the indented sub-category names still read as a hierarchy.
+                { key: 'label', label: isMobile ? 'Category' : 'Category / Sub-category', width: isMobile ? 129 : undefined, sticky: isMobile ? true : undefined, render: (_, r) => (
+                  isMobile && r.isSub ? null :
+                  r.isSub
+                    ? <span onClick={e => { e.stopPropagation(); setCatTooltip(r.label) }} style={{ paddingLeft: 16, color: VIZ.muted, display: 'block', maxWidth: isMobile ? 129 : undefined, overflow: isMobile ? 'hidden' : 'visible', textOverflow: isMobile ? 'ellipsis' : 'unset', whiteSpace: isMobile ? 'nowrap' : 'normal' }}>{r.label}</span>
+                    : <span style={{ fontWeight: 700, cursor: 'pointer', display: 'block', maxWidth: isMobile ? 129 : undefined, overflow: isMobile ? 'hidden' : 'visible', textOverflow: isMobile ? 'ellipsis' : 'unset', whiteSpace: isMobile ? 'nowrap' : 'normal' }}
+                        onClick={() => toggleCat(r.label)}>
+                        {!isMobile && <span style={{ display: 'inline-block', width: 12, color: VIZ.muted }}>
+                          {r.hasKids ? (r.open ? '−' : '+') : ''}
+                        </span>}{r.label}
+                      </span>
+                ) },
+                // W: one shared width for every measure column. These were auto-sizing, so a
+                // long header like 'Charged Underweight' stole width from its neighbours and the
+                // row read as a ragged grid. The label column stays auto.
+                { key: 'n', label: 'Shipments', align: 'center', width: v2on ? 80 : W, render: (_, r) => fmtN(r.n) },
+                { key: 'cost', label: 'Spend', align: 'center', width: v2on ? 80 : W, render: (_, r) => (v2on ? catCost(r.cost) : fmt(r.cost)) },
+                { key: 'fwd', label: 'Forward', align: 'center', width: v2on ? 80 : W, render: (_, r) => r.fwd ? fmtUnit(r.fwd) : '—' },
+                { key: 'rev', label: 'Reverse', align: 'center', width: v2on ? 80 : W, render: (_, r) => r.rev ? fmtUnit(r.rev) : '—' },
+                // Label carries a native-title tooltip rather than a longer header: at the
+                // shared 104px width 'RTO (net of fwd)' wraps to three lines, and the caveat
+                // needs more words than a header can hold anyway. The dotted underline is the
+                // affordance — without it nobody discovers the explanation.
+                { key: 'rto', align: 'center', width: v2on ? 80 : W,
+                  label: (
+                    <span title={RTO_NOTE} style={{ borderBottom: `1px dotted ${C.t3}`, cursor: 'help' }}>
+                      RTO<span style={{ fontWeight: 400, color: C.t3 }}> net</span>
                     </span>
-              ) },
-              // W: one shared width for every measure column. These were auto-sizing, so a
-              // long header like 'Charged Underweight' stole width from its neighbours and the
-              // row read as a ragged grid. The label column stays auto.
-              { key: 'n', label: 'Shipments', align: 'center', width: v2on ? 80 : W, render: (_, r) => fmtN(r.n) },
-              { key: 'cost', label: 'Spend', align: 'center', width: v2on ? 80 : W, render: (_, r) => fmt(r.cost) },
-              { key: 'fwd', label: 'Forward', align: 'center', width: v2on ? 80 : W, render: (_, r) => r.fwd ? fmt(r.fwd) : '—' },
-              { key: 'rev', label: 'Reverse', align: 'center', width: v2on ? 80 : W, render: (_, r) => r.rev ? fmt(r.rev) : '—' },
-              // Label carries a native-title tooltip rather than a longer header: at the
-              // shared 104px width 'RTO (net of fwd)' wraps to three lines, and the caveat
-              // needs more words than a header can hold anyway. The dotted underline is the
-              // affordance — without it nobody discovers the explanation.
-              { key: 'rto', align: 'center', width: v2on ? 80 : W,
-                label: (
-                  <span title={RTO_NOTE} style={{ borderBottom: `1px dotted ${C.t3}`, cursor: 'help' }}>
-                    RTO<span style={{ fontWeight: 400, color: C.t3 }}> net</span>
-                  </span>
-                ),
-                render: (_, r) => r.rto ? fmt(r.rto) : '—' },
-              // Cost to serve one order: forward + reverse + RTO, each scaled by how often it
-              // actually happens (return count ÷ forward count). Forward is the denominator
-              // because every order has one; returns are the exception at 3-21%. A raw sum of
-              // the three averages would assume every shipment goes out, is picked up AND is
-              // RTO'd — overstating Footwear by ~2.5x (₹264 vs ₹103).
-              { key: 'ctsReal', label: 'Cost / Order', align: 'center', width: v2on ? 80 : W, render: (_, r) => (
-                r.ctsReal ? <span style={{ fontWeight: 700 }}>{fmt(r.ctsReal)}</span> : '—'
-              ) },
-              // Weight Slab: one real billable slab on sub-category rows, the
-              // shipment-weighted average across the category on category rows.
-              { key: 'slab', label: 'Billed Slab', align: 'center', width: v2on ? 80 : W, render: (_, r) => {
-                // Sub-category rows: the ONE billable slab from the item master — a real
-                // value the courier charges on.
-                if (r.masterSlab > 0) return <strong>{r.masterSlab} kg</strong>
-                // Category rows: the shipment-weighted AVERAGE billed slab across the
-                // category (AVG(cw_slab) server-side — verified equal to a manual
-                // shipment-weighted average of the children). Shown with a ~ and one
-                // decimal so it never reads as a real slab: a category spans products of
-                // different weights, so no single slab is true for all of them.
+                  ),
+                  render: (_, r) => r.rto ? fmtUnit(r.rto) : '—' },
+                // Cost to serve one order: forward + reverse + RTO, each scaled by how often it
+                // actually happens (return count ÷ forward count). Forward is the denominator
+                // because every order has one; returns are the exception at 3-21%. A raw sum of
+                // the three averages would assume every shipment goes out, is picked up AND is
+                // RTO'd — overstating Footwear by ~2.5x (₹264 vs ₹103).
+                { key: 'ctsReal', label: 'Cost / Order', align: 'center', width: v2on ? 80 : W, render: (_, r) => (
+                  r.ctsReal ? <span style={{ fontWeight: 700 }}>{fmtUnit(r.ctsReal)}</span> : '—'
+                ) },
+                // Weight Slab: one real billable slab on sub-category rows, the
+                // shipment-weighted average across the category on category rows.
+                { key: 'slab', label: 'Billed Slab', align: 'center', width: v2on ? 80 : W, render: (_, r) => {
+                  // Sub-category rows: the ONE billable slab from the item master — a real
+                  // value the courier charges on.
+                  if (r.masterSlab > 0) return <strong>{r.masterSlab} kg</strong>
+                  // Category rows: the shipment-weighted AVERAGE billed slab across the
+                  // category (AVG(cw_slab) server-side — verified equal to a manual
+                  // shipment-weighted average of the children). Shown with a ~ and one
+                  // decimal so it never reads as a real slab: a category spans products of
+                  // different weights, so no single slab is true for all of them.
+                  //
+                  // Deliberately NOT masterKg, which is the actual product weight and now
+                  // has its own column — repeating it here said nothing new.
+                  if (r.cw > 0) return <span style={{ color: C.t2 }}>~{r.cw.toFixed(1)} kg</span>
+                  return '—'
+                } },
+                // Actual product weight from the item master (Weight_gms / 1000 at sync), not
+                // the volumetric figure this column used to show. That one came from
+                // BigQuery's `total_weight`, which despite the name is L*B*H/5000 —
+                // dimensional weight, not what the product weighs. Coverage is 87.8%;
+                // an em-dash where the item master has no entry for that sub-category.
                 //
-                // Deliberately NOT masterKg, which is the actual product weight and now
-                // has its own column — repeating it here said nothing new.
-                if (r.cw > 0) return <span style={{ color: C.t2 }}>~{r.cw.toFixed(1)} kg</span>
-                return '—'
-              } },
-              // Actual product weight from the item master (Weight_gms / 1000 at sync), not
-              // the volumetric figure this column used to show. That one came from
-              // BigQuery's `total_weight`, which despite the name is L*B*H/5000 —
-              // dimensional weight, not what the product weighs. Coverage is 87.8%;
-              // an em-dash where the item master has no entry for that sub-category.
-              //
-              // Distinct from the Weight Slab column beside it: that shows the BILLABLE
-              // slab the courier charges on, this shows the true weight.
-              { key: 'masterKg', label: 'Actual Wt', align: 'center', width: v2on ? 80 : W, render: (_, r) => (
-                r.masterKg > 0 ? r.masterKg.toFixed(2) + ' kg' : '—'
-              ) },
-              // Average BILLABLE weight: every shipment is slabbed first (0.5 kg floor, then
-              // CEIL to the next whole kg) and the slabs are averaged — not the raw charged
-              // weights averaged and then slabbed, which would round the mean instead of
-              // reflecting what was billed. Orthotics: 0.64 kg slabbed vs 0.59 kg raw.
-              //
-              // Reads from the same cw_slab_avg the Weight Slab column falls back to, so the
-              // two never disagree. Distinct from Weight Slab beside it: that names the slab
-              // the group is charged at, this is the mean across a mixed group.
-              { key: 'cw', label: 'Avg Billed Wt', align: 'center', width: v2on ? 80 : W, render: (_, r) => (
-                r.cw > 0 ? r.cw.toFixed(2) + ' kg' : '—'
-              ) },
-              // Shipments whose CHARGED slab sits above / below the slab the product's true
-              // weight earns. The % denominator is cmpN, not n: rows with no master weight
-              // can be neither over nor under, so dividing by all shipments would understate
-              // both rates on exactly the products where coverage is worst.
-              { key: 'overSlabN', label: 'Over Wt', align: 'center', width: v2on ? 80 : W, render: (_, r) => (
-                r.cmpN > 0
-                  ? <span style={{ fontWeight: r.overSlabN > 0 ? 700 : 400, color: r.overSlabN > 0 ? C.red.tx : C.t3 }}>
-                      {fmtN(r.overSlabN)}{' '}
-                      <span style={{ fontWeight: 400, color: C.t3 }}>({(r.overSlabN / r.cmpN * 100).toFixed(1)}%)</span>
-                    </span>
-                  : '—'
-              ) },
-              { key: 'underSlabN', label: 'Under Wt', align: 'center', width: v2on ? 80 : W, render: (_, r) => (
-                r.cmpN > 0
-                  ? <span style={{ color: C.t2 }}>
-                      {fmtN(r.underSlabN)}{' '}
-                      <span style={{ color: C.t3 }}>({(r.underSlabN / r.cmpN * 100).toFixed(1)}%)</span>
-                    </span>
-                  : '—'
-              ) },
-            ]}
-            rows={v2on ? productRowsV2 : productRows}
-            footer={v2on ? { label: subQuery.trim() ? 'Total (matching)' : 'Total', n: fmtN(productRowsV2.filter(r => !r.isSub).reduce((s, r) => s + r.n, 0)), cost: fmt(productRowsV2.filter(r => !r.isSub).reduce((s, r) => s + r.cost, 0)) } : undefined}
-            maxHeight={480}
-            maxRows={200}
-            style={isMobile ? { marginLeft: -8, marginRight: -8 } : undefined}
-          />
+                // Distinct from the Weight Slab column beside it: that shows the BILLABLE
+                // slab the courier charges on, this shows the true weight.
+                { key: 'masterKg', label: 'Actual Wt', align: 'center', width: v2on ? 80 : W, render: (_, r) => (
+                  r.masterKg > 0 ? r.masterKg.toFixed(2) + ' kg' : '—'
+                ) },
+                // Average BILLABLE weight: every shipment is slabbed first (0.5 kg floor, then
+                // CEIL to the next whole kg) and the slabs are averaged — not the raw charged
+                // weights averaged and then slabbed, which would round the mean instead of
+                // reflecting what was billed. Orthotics: 0.64 kg slabbed vs 0.59 kg raw.
+                //
+                // Reads from the same cw_slab_avg the Weight Slab column falls back to, so the
+                // two never disagree. Distinct from Weight Slab beside it: that names the slab
+                // the group is charged at, this is the mean across a mixed group.
+                { key: 'cw', label: 'Avg Billed Wt', align: 'center', width: v2on ? 80 : W, render: (_, r) => (
+                  r.cw > 0 ? r.cw.toFixed(2) + ' kg' : '—'
+                ) },
+                // Shipments whose CHARGED slab sits above / below the slab the product's true
+                // weight earns. The % denominator is cmpN, not n: rows with no master weight
+                // can be neither over nor under, so dividing by all shipments would understate
+                // both rates on exactly the products where coverage is worst.
+                { key: 'overSlabN', label: 'Over Wt', align: 'center', width: v2on ? 80 : W, render: (_, r) => (
+                  r.cmpN > 0
+                    ? <span style={{ fontWeight: r.overSlabN > 0 ? 700 : 400, color: r.overSlabN > 0 ? C.red.tx : C.t3 }}>
+                        {fmtN(r.overSlabN)}{' '}
+                        <span style={{ fontWeight: 400, color: C.t3 }}>({(r.overSlabN / r.cmpN * 100).toFixed(1)}%)</span>
+                      </span>
+                    : '—'
+                ) },
+                { key: 'underSlabN', label: 'Under Wt', align: 'center', width: v2on ? 80 : W, render: (_, r) => (
+                  r.cmpN > 0
+                    ? <span style={{ color: C.t2 }}>
+                        {fmtN(r.underSlabN)}{' '}
+                        <span style={{ color: C.t3 }}>({(r.underSlabN / r.cmpN * 100).toFixed(1)}%)</span>
+                      </span>
+                    : '—'
+                ) },
+              ]}
+              rows={v2on ? capCats(productRowsV2, limited) : productRows}
+              footer={v2on ? { label: subQuery.trim() ? 'Total (matching)' : 'Total', n: fmtN(productRowsV2.filter(r => !r.isSub).reduce((s, r) => s + r.n, 0)), cost: catCost(productRowsV2.filter(r => !r.isSub).reduce((s, r) => s + r.cost, 0)) } : undefined}
+              {...(v2on ? { maxRows: 5000 } : { maxHeight: 480, maxRows: 200 })}
+              style={isMobile ? { marginLeft: -8, marginRight: -8 } : undefined}
+            />
+            )
+            const nCats = productRowsV2.filter(r => !r.isSub).length
+            return v2on ? <CapView total={nCats} topN={10} noun="categories" title="Category detail" sub="Category → sub-category, per shipment by leg. Click a category to open its sub-categories" render={tbl} width={1250} /> : tbl(false)
+          })()}
           {isMobile && catTooltip ? (
             <div onClick={() => setCatTooltip('')}
               style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -7353,7 +7384,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                 <BarChart {...(v2on ? { barCategoryGap: 12 } : {})} data={activeCell.rows} layout="vertical" margin={{ top: 10, right: 46, left: 8, bottom: 4 }}>
                   <CartesianGrid stroke={VIZ.grid} horizontal={false} />
                   <XAxis type="number" tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={false} tickLine={false}
-                    tickFormatter={v => '₹' + v.toFixed(0)} />
+                    tickFormatter={v => fmtUnit(v)} />
                   <YAxis type="category" dataKey="courier" width={82} interval={0} tick={{ fontSize: 11, fill: VIZ.muted }} axisLine={false} tickLine={false} />
                   <Tooltip cursor={{ fill: 'rgba(11,11,11,0.04)' }}
                     content={({ active, payload }) => {
@@ -7364,10 +7395,10 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                       return (
                         <div style={{ background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, padding: '9px 11px', boxShadow: '0 6px 20px rgba(0,0,0,.12)' }}>
                           <div style={{ fontSize: 11.5, fontWeight: 700, color: C.t1, marginBottom: 5 }}>{r.courier}</div>
-                          <div style={{ fontSize: 15, fontWeight: 800, color: C.t1 }}>₹{r.avgCost.toFixed(2)}</div>
+                          <div style={{ fontSize: 15, fontWeight: 800, color: C.t1 }}>{fmtUnit(r.avgCost)}</div>
                           <div style={{ fontSize: 11, color: C.t3, marginTop: 3 }}>
-                            {fmtN(r.n)} shipments · ₹{r.cpk.toFixed(2)}/kg
-                            {delta > 0.01 && <><br />₹{delta.toFixed(2)} above {best.courier}</>}
+                            {fmtN(r.n)} shipments · {fmtRate(r.cpk, 2)}/kg
+                            {delta > 0.01 && <><br />{fmtUnit(delta)} above {best.courier}</>}
                           </div>
                         </div>
                       )
@@ -7402,9 +7433,9 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
                         <tr key={r.courier} style={{ borderBottom: i < activeCell.rows.length - 1 ? `1px solid ${C.border2}` : 'none' }}>
                           <td style={{ position: 'sticky', left: 0, background: C.card, zIndex: 1, padding: '8px 12px', fontWeight: 600, color: C.t1, whiteSpace: 'nowrap', borderRight: `1px solid ${C.border}` }}><CourierCell name={r.courier} /></td>
                           <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtBig(r.n)}</td>
-                          <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>₹{r.avgCost.toFixed(2)}</td>
-                          <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>₹{r.cpk.toFixed(2)}</td>
-                          <td style={{ padding: '8px 12px', textAlign: 'center' }}>{d < 0.01 ? <span style={{ color: C.green.tx, fontWeight: 700 }}>cheap</span> : <span style={{ color: C.red.tx }}>{'+₹' + d.toFixed(2)}</span>}</td>
+                          <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtUnit(r.avgCost)}</td>
+                          <td style={{ padding: '8px 12px', textAlign: 'center', color: C.t1 }}>{fmtRate(r.cpk, 2)}</td>
+                          <td style={{ padding: '8px 12px', textAlign: 'center' }}>{d < 0.01 ? <span style={{ color: C.green.tx, fontWeight: 700 }}>cheap</span> : <span style={{ color: C.red.tx }}>{'+' + fmtUnit(d)}</span>}</td>
                         </tr>
                       )
                     })}
@@ -7416,13 +7447,13 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
               columns={[
                 { key: 'courier', label: 'Courier', render: v => <CourierCell name={v} /> },
                 { key: 'n', label: 'Shipments', align: 'center', render: (_, r) => fmtN(r.n) },
-                { key: 'avgCost', label: 'Avg ₹', align: 'center', render: (_, r) => '₹' + r.avgCost.toFixed(2) },
-                { key: 'cpk', label: '₹/kg', align: 'center', render: (_, r) => '₹' + r.cpk.toFixed(2) },
+                { key: 'avgCost', label: 'Avg ₹', align: 'center', render: (_, r) => fmtUnit(r.avgCost) },
+                { key: 'cpk', label: '₹/kg', align: 'center', render: (_, r) => fmtRate(r.cpk, 2) },
                 { key: 'vs', label: 'vs cheapest', align: 'center', render: (_, r) => {
                   const d = r.avgCost - activeCell.rows[0].avgCost
                   return d < 0.01
                     ? <span style={{ color: C.green.tx, fontWeight: 700 }}>cheapest</span>
-                    : <span style={{ color: C.red.tx }}>{'+₹' + d.toFixed(2)}</span>
+                    : <span style={{ color: C.red.tx }}>{'+' + fmtUnit(d)}</span>
                 } },
               ]}
               rows={activeCell.rows}
@@ -7476,12 +7507,15 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       mob = <Cost3plMobile tpl={tpl} agg={agg} tplTrend={tplTrend} shareBySite={tplShareBySite} whTrend={tplWhTrend} whNames={tplWhNames} layout={mobileLayout} />
     }
     if (mob) content = <div className="log-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, background: BASE_C.m.bg, color: BASE_C.m.ink, padding: phoneHeader ? '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' : '4px 0 24px' }}>{mob}</div>
+    // Phone / tablet loading: one skeleton per card (phone shapes) instead of the old "Loading ..." cards; a failed load is one card with Try again.
+    else if (error) content = <div style={{ padding: 12 }}><MSkeletonStack error={error} retry={() => { setError(null); setReloadKey(k => k + 1) }} /></div>
+    else if (scope === 'all' ? !overall : scope === 'b2c' ? (loading && !agg) : scope === 'b2b' ? !b2b : scope === 'tpl' ? !tpl : false) content = <div style={{ padding: 12 }}><MSkeletonStack kind={scope === 'all' ? 'dash' : 'list'} label="Loading costs" /></div>
   }
 
   return (
     <div className={v2on ? 'lc-page xgc-root' : 'lc-page'} style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
       {v2on && <style>{PNL_V2_CSS}{COST_V2_CSS}</style>}
-      <LoadingOverlay loading={v2on ? loading && !!agg : loading} label="Loading costs" />
+      <LoadingOverlay loading={v2on || costMobile ? loading && !!agg : loading} label="Loading costs" />
       {v2on && (
         <CostStrip scopes={scopes} scope={scope} onScope={setScope} filterCount={activeCount} loading={loading && !!agg}
           filters={scope !== 'all' && costHasFilters(scope) ? <FilterDrawer count={activeCount} onClear={() => { clearDeskFilters(); setDrill(null) }}>{slicerPanel}</FilterDrawer> : null}

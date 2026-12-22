@@ -140,7 +140,7 @@ export default function SupportDesktopV2(p) {
       </ScrollTabs>
       <div className="xc-body xu-body" ref={bodyRef}>
         {error && <CardError retry={onRetry} height={140} detail={error} />}
-        {!data && loading && !error && <SkeletonStack label="Loading support data" />}
+        {!data && loading && !error && <SkeletonStack layout="support" label="Loading support data" />}
         {data && latest && (
           <div className={loading ? 'xu-load' : ''} style={{ display: 'flex', flexDirection: 'column', gap: 16, position: 'relative' }}>
             {loading && <ReloadVeil label="Loading support data" />}

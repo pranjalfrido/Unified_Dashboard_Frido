@@ -642,7 +642,7 @@ export default function ReturnAnalysisV2({ filters, setFilters, subCatFirstOrder
         <Seg label="View" value={view} onChange={setView} options={[['returns', 'Returns'], ['exchange', 'Exchange analysis']]} />
       </div>
       {error && !loading && <CardError retry={retry} height={120} detail={error} />}
-      {!data && loading && <SkeletonStack label="Loading return analysis" />}
+      {!data && loading && <SkeletonStack layout="sales" label="Loading return analysis" />}
       {data && (
         <>
           {view === 'returns' ? (

@@ -13,16 +13,23 @@
 import Skeleton from './responsive/Skeleton.jsx'
 import { C } from './utils.js'
 import { useDetailPhase } from './detailPhase.js'
-import { isDesktopNL } from './shell/seriesPalette.js'
-import { CardState } from './shell/Skeleton.jsx'
+import { isDesktopNL, isPhoneShell } from './shell/seriesPalette.js'
+import { CardState, SkeletonStack } from './shell/Skeleton.jsx'
+import { mShapeFor } from './shell/skeletonKit.js'
 
-export function DetailGate({ label = 'Loading details', height = 140, children, style, compact = false, phase, shape: shapeProp }) {
+// `stack` (desktop): a whole page body (tile row + chart + table, see PAGE_LAYOUTS) instead of one card, for a gate that stands in for the whole page.
+export function DetailGate({ label = 'Loading details', height = 140, children, style, compact = false, phase, shape: shapeProp, stack }) {
   const { status, error, retry } = useDetailPhase(phase)
   if (status === 'ready') return children ?? null
   // Desktop / new layout: the shared card states (skeleton shaped like the card, "Still loading" after 8 s, per-card Try again).
   if (isDesktopNL()) {
+    if (stack && status !== 'error') return <SkeletonStack layout={stack} label={label} />
     const shape = shapeProp || (compact || height <= 120 ? 'tiles' : /matrix|states|cities|reasons|campaign|watch|table/i.test(label) ? 'table' : 'chart')
     return <CardState loading={status !== 'error'} error={status === 'error' ? (error || true) : null} retry={retry} shape={shape} height={height} label={label} keepHeight={false} />
+  }
+  // Phone / tablet: the same card states in their phone shapes (skeleton, "Still loading" after 8 s, only this section says "Couldn't load this card" + Try again).
+  if (isPhoneShell()) {
+    return <CardState m loading={status !== 'error'} error={status === 'error' ? (error || true) : null} retry={retry} shape={shapeProp || mShapeFor(label, height, compact)} height={compact ? undefined : height} label={label} keepHeight={false} />
   }
   const box = {
     background: C.card, border: `1px solid ${C.border}`, borderRadius: 12,

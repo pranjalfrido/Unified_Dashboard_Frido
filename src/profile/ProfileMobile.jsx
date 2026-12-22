@@ -13,6 +13,7 @@ import { normalizeTabs } from '../permissionTree.js'
 import { useLivePresence, presenceOf } from '../presence.js'
 import { LiveDot } from '../responsive/LiveUsers.jsx'
 import { CreateUserForm } from './CreateUser.jsx'
+import { SkeletonLine, MListLoading } from '../shell/Skeleton.jsx'
 import { adminCall, fmtDate, useActivity, useMyProfile, accessSections, sectionKeys, allTabKeys, PULSE_WHITELIST, permMapOf } from './profileShared.js'
 
 // Profile & Settings below 1024px (PROFILE_MOBILE_PROMPT.md, mockups/profile_mockup.html). Layout only:
@@ -98,7 +99,7 @@ function ActivitySheet({ open, onClose, userId, name }) {
 }
 function ActivityList({ userId }) {
   const { loading, logs } = useActivity(userId)
-  if (loading) return <div style={{ fontSize: 13, color: M.muted, padding: '8px 0' }}>Loading…</div>
+  if (loading) return <MListLoading rows={3} label="Loading activity" />
   if (!logs.length) return <div style={{ fontSize: 13, color: M.muted, padding: '8px 0' }}>No activity recorded yet.</div>
   return logs.map(log => (
     <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '10px 0', borderBottom: `1px solid ${M.line}`, fontSize: 13 }}>
@@ -168,7 +169,7 @@ export default function ProfileMobile({ session, profile, onProfileUpdated, them
 
       {isAdmin && (
         <section style={{ ...cardStyle, paddingTop: 4, paddingBottom: 4 }}>
-          <Row title="Team members" sub={team.loading ? 'Loading…' : `${people} people · ${active} active · ${people - active} revoked`} onClick={() => setTeamOpen(true)} last />
+          <Row title="Team members" sub={team.loading ? <SkeletonLine w={150} h={10} style={{ marginTop: 3 }} /> : `${people} people · ${active} active · ${people - active} revoked`} onClick={() => setTeamOpen(true)} last />
         </section>
       )}
       <section style={{ ...cardStyle, paddingTop: 4, paddingBottom: 4 }}>
@@ -245,7 +246,7 @@ function MyAccess({ session }) {
   return (
     <section style={cardStyle} aria-label="My access">
       <h2 style={{ margin: 0, fontSize: M.type.cardTitle, fontWeight: 700 }}>My access</h2>
-      <div style={{ fontSize: 12, color: M.muted, margin: '2px 0 8px' }}>{tabs ? `${tabs.length} tab${tabs.length === 1 ? '' : 's'}` : 'Loading…'}</div>
+      <div style={{ fontSize: 12, color: M.muted, margin: '2px 0 8px' }}>{tabs ? `${tabs.length} tab${tabs.length === 1 ? '' : 's'}` : <SkeletonLine w={90} h={10} style={{ marginTop: 3 }} />}</div>
       {granted.map(({ sec, leaves }) => (
         <div key={sec.key} style={{ padding: '8px 0', borderTop: `1px solid ${M.line}` }}>
           <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{sec.label}</div>
@@ -286,7 +287,7 @@ function TeamScreen({ team, total, session, onClose, onOpen, setToast }) {
         {chip('all', 'All')}{chip('active', 'Active')}{chip('revoked', 'Revoked')}{chip('none', 'No access')}
       </div>
       <section style={{ ...cardStyle, padding: '4px 14px' }}>
-        {team.loading && <div style={{ padding: 16, fontSize: 13, color: M.muted }}>Loading…</div>}
+        {team.loading && <div style={{ padding: 12 }}><MListLoading rows={5} label="Loading team members" /></div>}
         {!team.loading && !list.length && <div style={{ padding: 16, fontSize: 13, color: M.muted, textAlign: 'center' }}>No one matches.</div>}
         {list.slice(0, shown).map((u, i, arr) => {
           const self = u.user_id === team.selfId
