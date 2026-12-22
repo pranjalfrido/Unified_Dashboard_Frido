@@ -120,3 +120,24 @@ Per-customer values inside sentences were still in the total format (₹2.28 K).
 | Customer LTV / CAC rows in the "Revenue and lifetime value" tables (desktop and phone), legacy Customer page LTV tile and row, Overview "LTV (12 mo)" tile | ₹2.3 K | ₹2,281 | `customer/customerDerive.js`, `IntelTabsA.jsx`, `CustomerMobileView.jsx`, `App.jsx`, `overview/desktop/MarketingCustomers.jsx` |
 
 Checked and left: P&L watchlist / rule sentences (`responsive/useMarginRules.js`, `pnl/desktop/PnLWatchV2.jsx`) carry only totals (impact, revenue) and ASP already in whole rupees; Ads rule text keeps CPC decimals (owner OK) and totals in K; support insights are counts.
+
+## Visual QA round 2 (final skeletons head)
+
+Captured loaded screens (cached API, fake clock 12 Dec 2026) at 1366 (DPR 1.5, new layout), 768 and 360, then looked at every shot. Automated check at 360 and 768: no page-level horizontal scroll on any route (document scrollWidth = viewport). The only elements wider than the viewport are the phone chip rows, which scroll sideways on purpose. Shots: `docs/responsive/format_viewall_shots2/`.
+
+| Screen | 1366 | 768 | 360 |
+|---|---|---|---|
+| Ads: Overall, D2C, Amazon, Flipkart, Myntra, Blinkit, Zepto, Instamart | OK | OK | OK |
+| Ads: CRED | OK | left: legacy phone CRED view (By category headers clipped, By product list scrolls inside); same as before this work | left (same) |
+| Overview (channels table + whole page) | OK | OK (phone) | fixed: phone "LTV 12-month avg" tile showed ₹2.3 K, now ₹2,281 (`overview/BusinessStateMobile.jsx`) |
+| P&L: Overall, D2C, EBO, Amazon, Flipkart, Blinkit, CRED, Myntra, International (desktop); product table card with View all | OK | left: phone KPI tiles with "₹ + %" (Returns, COGS, GM, SnD, CM1, CM2) cut the % with an ellipsis; `PnLMobileView.jsx` and `KpiTile.jsx` are not changed by this work, phone left as it was | left (same, stronger at 360) |
+| Logistics Cost Overview | OK | OK | OK |
+| Logistics Cost B2C (incl. desktop cost-per-kg view) | OK (₹/kg keeps decimals) | OK | OK |
+| Logistics Cost FTL/PTL | fixed: "Transporter invoices" Total column showed single bills as ₹0.0 L (one column unit L); now whole rupees per bill (`LogisticsCostPage.jsx`) | OK | OK |
+| Logistics Cost 3PL | fixed: ₹/kg was whole rupees (₹15) in the KPI tile, partner table, site table and totals; now ₹15.34 style (`LogisticsCostPage.jsx`) | OK (phone keeps its 1 decimal) | OK |
+| Customer: Overview, Acquisition, Retention (desktop) | OK; note: "Efficiency" group caption sits tight above the CAC label (shared Intel group component, not touched) | OK | OK |
+| Customer: Purchase behaviour, Segments and RFM, Spend and discounts | OK on desktop (seen in the earlier run) | phone has different tabs | phone has different tabs |
+
+Not a defect: at 1366 the sticky header measures 1821 px wide in the full-page capture (off-screen controls); the document itself is 1366 wide.
+
+Fixed in this round: phone Overview LTV tile (whole rupees), FTL/PTL invoice totals (whole rupees per bill), 3PL ₹/kg (decimals kept). Tests 870 passed / 9 skipped; build passes; ESLint on the two changed files shows only errors that were already there.
