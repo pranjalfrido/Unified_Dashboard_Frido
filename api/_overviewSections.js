@@ -69,3 +69,19 @@ export function stripAdsPayload(payload) {
   out.adsWithheld = true
   return out
 }
+
+// Why this caller got the trimmed answer. admin = is_admin on the profile, but the check failed (profile_missing and
+// profile_read_error cannot know, so those are reported as they are). Failure reasons also affect the Customers section
+// (its route is gated by the same admin check in middleware.js).
+export const ADMIN_CHECK_FAILURES = ['profile_missing', 'inactive', 'profile_read_error']
+export function accessMarker(who) {
+  const reason = who?.reason || 'not_admin_no_key'
+  const failed = ADMIN_CHECK_FAILURES.includes(reason)
+  return { stripped: failed ? ['ads', 'customers'] : ['ads'], reason }
+}
+// A copy of the answer with the marker added (additive: no other field changes). Always set from THIS caller's access, so a
+// shared cache entry written for another caller never carries their reason.
+export function withAccessMarker(body, who) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return body
+  return { ...body, _access: accessMarker(who) }
+}

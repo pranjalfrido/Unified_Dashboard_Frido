@@ -8,7 +8,8 @@
 // the asking person's rights itself), and a server with no Supabase settings (local development only).
 // A caller that cannot be identified, or whose rights cannot be read, gets the trimmed answer: fail closed.
 import { getAdminClient } from './_auth.js'
-import { mayReadAdsData, stripAdsPayload } from './_overviewSections.js'
+import { mayReadAdsData, stripAdsPayload, withAccessMarker } from './_overviewSections.js'
+export { accessMarker, withAccessMarker, ADMIN_CHECK_FAILURES } from './_overviewSections.js'
 
 const header = (req, name) => String(req.headers?.[name] || req.headers?.[name.toLowerCase()] || '')
 const same = (a, b) => !!a && !!b && a.length === b.length && a === b
@@ -26,16 +27,25 @@ export async function callerAccess(req, admin) {
     const db = admin || getAdminClient()
     const { data, error } = await db.auth.getUser(token)
     const uid = data?.user?.id
-    if (error || !uid) return { admin: false, tabs: [] }
-    const [{ data: prof }, { data: perms, error: pe }] = await Promise.all([
+    if (error || !uid) return { admin: false, tabs: [], reason: 'no_session' }
+    const [{ data: prof, error: profErr }, { data: perms, error: pe }] = await Promise.all([
       db.from('user_profiles').select('is_admin, is_active').eq('user_id', uid).maybeSingle(),
       db.from('user_permissions').select('tab').eq('user_id', uid),
     ])
-    if (pe || !prof) return { admin: false, tabs: [] }
-    return { admin: prof.is_active === true && prof.is_admin === true, tabs: (perms || []).map(r => r.tab) }
+    if (profErr || pe) { warnAccess('profile_read_error', uid); return { admin: false, tabs: [], reason: 'profile_read_error' } }
+    if (!prof) { warnAccess('profile_missing', uid); return { admin: false, tabs: [], reason: 'profile_missing' } }
+    const tabs = (perms || []).map(r => r.tab)
+    if (prof.is_admin === true && prof.is_active !== true) { warnAccess('inactive', uid); return { admin: false, tabs, reason: 'inactive' } }
+    return { admin: prof.is_active === true && prof.is_admin === true, tabs }
   } catch {
-    return { admin: false, tabs: [] }
+    warnAccess('profile_read_error')
+    return { admin: false, tabs: [], reason: 'profile_read_error' }
   }
+}
+
+// One log line per failed admin check: reason and user id only (no email, no token), same prefix style as middleware.js.
+export function warnAccess(reason, uid) {
+  console.warn(`[permission] admin check failed reason=${reason}${uid ? ` uid=${uid}` : ''} route=overview-ads`)
 }
 
 // Wraps res.json so every answer of this request leaves without the ad-spend fields when the caller may not read them.
@@ -43,5 +53,5 @@ export async function gateAdsPayload(req, res, admin) {
   const who = await callerAccess(req, admin)
   if (who.everything || mayReadAdsData(who)) return
   const json = res.json.bind(res)
-  res.json = body => json(stripAdsPayload(body))
+  res.json = body => json(withAccessMarker(stripAdsPayload(body), who))
 }

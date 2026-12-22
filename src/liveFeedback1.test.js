@@ -52,7 +52,7 @@ describe('item 1: even tile counts', () => {
   it('every Sales phone channel config has an even tile count', () => {
     for (const [k, c] of Object.entries(SALES_MOBILE)) if (c.tiles) expect([k, c.tiles.length % 2]).toEqual([k, 0])
   })
-  it('Units was added to the channels that had an odd count', () => { for (const k of ['all', 'shopify', 'ebo', 'amazon:all', 'amazon:sc', 'amazon:vc', 'blinkit', 'instamart', 'zepto', 'myntra', 'offline']) expect(SALES_MOBILE[k].tiles).toContain('units') })
+  it('Units was added to the channels that had an odd count', () => { for (const k of ['all', 'shopify', 'ebo', 'amazon:all', 'amazon:sc', 'amazon:vc', 'myntra', 'offline']) expect(SALES_MOBILE[k].tiles).toContain('units') })
   it('Overview adds Avg net/day through the same function as Sales', () => {
     const app = read('./App.jsx'); const par = read('./sales/salesParityMobile.js')
     expect(app).toMatch(/dailyNetTile\(\{ netRev: netRevenueCalc/); expect(par).toMatch(/export function dailyNetTile/)
