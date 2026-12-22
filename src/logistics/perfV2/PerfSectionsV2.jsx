@@ -6,6 +6,8 @@ import { Seg } from '../../shell/Seg.jsx'
 import { SERIES, BAR_ONE, BAR_UNDER } from '../../shell/seriesPalette.js'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import { PERF_RULES as R } from './perfInsightRules.js'
+import { BrandName, ExpandAll } from './BrandUi.jsx'
+import { groupByBrand, mergeRows, ndrMerge } from '../brandList.js'
 import { tatCallouts, tatRed, weightCallouts, ageingCallouts, reasonSplit, reasonActions, ndrCallouts } from './perfInsights.js'
 
 // Logistics › Performance, new layout: the designed analysis cards (TAT buckets, weight slabs, RTO ageing, why RTO, NDR). Display only: every
@@ -36,11 +38,11 @@ const Toggle = ({ opts, value, onChange, label }) => <Seg className="xg-seg" opt
 // Fixed semantic bucket colours (not the series palette): fastest -> slowest.
 // Fastest % = first bucket's share; slow tail % = last two buckets' share (mockup I). Both from the same bucket counts as the table.
 const BUCKET = ['#1f5a3d', '#6f9f84', '#b9d0c1', '#e3e8e5'] // one calm green ramp, fastest -> slowest (no amber / red segments)
-function StkRow({ r, labels, bands, tot }) {
+function StkRow({ r, labels, bands, tot, lvl, open, onToggle }) {
   const p = r.p, fast = p[0], tail = p[2] == null && p[3] == null ? null : (p[2] || 0) + (p[3] || 0)
   return (
-    <div className={`xg-tr${tot ? ' xg-tot' : ''}`}>
-      <span className="xg-nm" title={r.name}>{r.name}</span>
+    <div className={`xg-tr${tot ? ' xg-tot' : ''}${lvl === 'brand' ? ' xg-bnd' : lvl === 'acc' ? ' xg-acc' : ''}`}>
+      <span className="xg-nm" title={r.name}>{lvl === 'brand' ? <BrandName name={r.name} many={r.many} open={open} onToggle={onToggle} count={r.kids?.length} /> : r.name}</span>
       <span className="xg-stkbar">{p.map((x, i) => <span key={i} title={`${labels[i]}: ${f1(x)}`} style={{ width: `${Math.max(0, x || 0)}%`, background: BUCKET[i] }} />)}</span>
       <span className="xg-n"><b className="g1" style={{ color: DARK }}>{f1(fast)}</b></span>
       <span className="xg-n"><b style={{ fontWeight: tot ? 700 : 500, color: p[3] != null && tatRed(p[3], bands, 3) ? RED : DARK }}>{f1(tail)}</b></span>
@@ -51,22 +53,26 @@ function TatCard({ spec }) {
   const [mode, setMode] = useState('bars')
   const { rows, total, bands, labels } = spec
   const withPct = r => ({ ...r, p: r.v.map(x => pcn(x, r.tot)) })
+  const grouped = rows.some(r => r.kids)   // courier cards: brand rows that open into their courier groups
+  const [open, setOpen] = useState({})
   const rs = rows.map(withPct), tt = withPct(total)
+  const flat = grouped ? rs.flatMap(r => [{ ...r, lvl: 'brand' }, ...(r.many && open[r.name] ? r.kids.map(k => ({ ...withPct(k), lvl: 'acc' })) : [])]) : rs.map(r => ({ ...r, lvl: null }))
+  const tg = r => () => setOpen(o => ({ ...o, [r.name]: !o[r.name] }))
   return (
     <div className="xg-tcard">
-      <div className="xg-ch"><div><h3>{spec.title}</h3><span>{spec.by} · {spec.flow}</span></div><Toggle label={`${spec.title} view`} opts={[['bars', 'Bars'], ['table', 'Table']]} value={mode} onChange={setMode} /></div>
+      <div className="xg-ch"><div><h3>{spec.title}</h3><span>{spec.by} · {spec.flow}</span></div><div className="xg-chr">{grouped && <ExpandAll brands={rs.map(r => ({ brand: r.name, many: r.many }))} open={open} setOpen={setOpen} />}<Toggle label={`${spec.title} view`} opts={[['bars', 'Bars'], ['table', 'Table']]} value={mode} onChange={setMode} /></div></div>
       <Callout items={spec.callouts} />
       {mode === 'bars' ? (
         <div className="xg-tat xg-stk">
           <div className="xg-lg">{labels.map((l, i) => <span key={l}><i style={{ background: BUCKET[i] }} />{l}</span>)}</div>
           <div className="xg-tr xg-th"><span>{spec.entity}</span><span>Share by bucket</span><span className="xg-n">Fastest</span><span className="xg-n">Slow tail</span></div>
-          {rs.map((r, ri) => <StkRow key={`${r.name}-${ri}`} r={r} labels={labels} bands={bands} />)}
+          {flat.map((r, ri) => <StkRow key={`${r.lvl}-${r.name}-${ri}`} r={r} labels={labels} bands={bands} lvl={r.lvl} open={!!open[r.name]} onToggle={tg(r)} />)}
           <StkRow r={{ name: 'Total', p: tt.p }} labels={labels} bands={bands} tot />
         </div>
       ) : (
         <div className="xg-tat xg-ttab">
           <div className="xg-tr xg-th"><span>{spec.entity}</span>{labels.map(l => <span key={l} className="xg-n">{l}</span>)}<span className="xg-n">Total</span></div>
-          {rs.map((r, ri) => <div className="xg-tr" key={`${r.name}-${ri}`}><span className="xg-nm">{r.name}</span>{r.p.map((p, i) => <span key={i} className="xg-n"><b style={{ color: p != null && tatRed(p, bands, i) ? RED : undefined, fontWeight: 500 }}>{f1(p)} <small>{nIN(r.v[i])}</small></b></span>)}<span className="xg-n">{nIN(r.tot)}</span></div>)}
+          {flat.map((r, ri) => <div className={`xg-tr${r.lvl === 'brand' ? ' xg-bnd' : r.lvl === 'acc' ? ' xg-acc' : ''}`} key={`${r.lvl}-${r.name}-${ri}`}><span className="xg-nm">{r.lvl === 'brand' ? <BrandName name={r.name} many={r.many} open={!!open[r.name]} onToggle={tg(r)} count={r.kids?.length} /> : r.name}</span>{r.p.map((p, i) => <span key={i} className="xg-n"><b style={{ color: p != null && tatRed(p, bands, i) ? RED : undefined, fontWeight: 500 }}>{f1(p)} <small>{nIN(r.v[i])}</small></b></span>)}<span className="xg-n">{nIN(r.tot)}</span></div>)}
           <div className="xg-tr xg-tot"><span className="xg-nm">Total</span>{tt.p.map((p, i) => <span key={i} className="xg-n"><b style={{ fontWeight: 700 }}>{f1(p)} <small>{nIN(total.v[i])}</small></b></span>)}<span className="xg-n">{nIN(total.tot)}</span></div>
         </div>
       )}
@@ -77,7 +83,7 @@ function TatCard({ spec }) {
 
 export function TatSectionV2({ data, tatBands }) {
   const fac = (data.tatByFacility || []).filter(r => r.facility && r.facility.trim())
-  const cg = data.tatByCourierGrouped || [], tc = data.tatByCourier || []
+  const cg = data.tatByCourierGrouped || [], tc = data.tatByCourierAcc?.length ? data.tatByCourierAcc : data.tatByCourier || []
   const sum = (rows, keys) => keys.map(k => rows.reduce((t, r) => t + (r[k] || 0), 0))
   const vOf = (r, keys) => keys.map(k => r[k] || 0)
   const mkRows = (rows, nameKey, keys, totOf) => rows.map(r => ({ name: r[nameKey], v: vOf(r, keys), tot: totOf ? totOf(r) : vOf(r, keys).reduce((a, b) => a + b, 0) }))
@@ -86,10 +92,15 @@ export function TatSectionV2({ data, tatBands }) {
   const cfg = R.tat
   const make = (id, title, by, entity, flow, rows, totV, totT, slowBy, noun) => ({ id, title, by, entity, flow, rows, total: { v: totV, tot: totT }, bands: cfg[id].bands, labels: cfg[id].labels, callouts: tatCallouts(rows, cfg[id].bands, slowBy, noun) })
   const opT = sum(fac, kOp), prT = sum(fac, kPr), orT = sum(fac, kOr), btT = sum(tc, kBk), delT = tc.reduce((t, r) => t + (r.delivered || 0), 0)
+  // courier cards: brand rows (all courier groups of a brand added up) with the groups as accounts
+  const mkBrand = (rows, nameKey, keys, totOf, weight) => groupByBrand(rows, { nameOf: r => r[nameKey], merge: rs => mergeRows(rs), weight }).map(b => {
+    const mk = r => ({ v: vOf(r, keys), tot: totOf ? totOf(r) : vOf(r, keys).reduce((x, y) => x + y, 0) })
+    return { name: b.brand, ...mk(b.row), many: b.many, kids: b.accounts.map(a => ({ name: a._label, ...mk(a) })) }
+  })
   const specs = [
     make('proc', 'Order processing time', 'by facility', 'Facility', 'order → shipment created', mkRows(fac, 'facility', kOp), opT, tot4(opT), 'first'),
-    make('pick', 'Order pickup time', 'by courier', 'Courier', 'shipment created → pickup', mkRows(cg, 'label', kPr), prT, tot4(prT), 'first'),
-    make('trans', 'In-transit time', 'by courier', 'Courier', 'pickup → delivery', mkRows(tc, 'courier_group', kBk, r => r.delivered || 0), btT, delT, 'last', '5+ days'),
+    make('pick', 'Order pickup time', 'by courier', 'Courier', 'shipment created → pickup', mkBrand(cg, 'label', kPr, null, r => r.total), prT, tot4(prT), 'first'),
+    make('trans', 'In-transit time', 'by courier', 'Courier', 'pickup → delivery', mkBrand(tc, 'courier_group', kBk, r => r.delivered || 0, r => r.total), btT, delT, 'last', '5+ days'),
     make('fulf', 'Fulfilment time', 'by facility', 'Facility', 'order created → delivery', mkRows(fac, 'facility', kOr), orT, tot4(orT), 'last', '5+ days'),
   ]
   if (!specs.some(s => s.rows.length)) return null
@@ -159,24 +170,29 @@ export function WeightSectionV2({ data, metric, setMetric }) {
 
 // ───────── RTO ageing + delivery ageing ─────────
 export function AgeingSectionV2({ data, base, setBase }) {
-  const rows = (data.rtoAgeing || []).filter(r => r.total_rto > 0)
+  const [open, setOpen] = useState({})
+  const rows = (data.rtoAgeingAcc?.length ? data.rtoAgeingAcc : data.rtoAgeing || []).filter(r => r.total_rto > 0)
   if (!rows.length) return null
   const B = [['0_1'], ['2_4'], ['5_7'], ['8_10', '10plus']]
   const sumB = (r, pfx) => B.map(ks => ks.reduce((t, k) => t + (r[`${pfx}_${k}`] || 0), 0))
-  const rtoR = rows.map(r => { const v = sumB(r, base); return { name: r.courier_group, tot: r.total_rto || 0, v } })
-  const delR = rows.map(r => { const v = sumB(r, 'rtodel'); return { name: r.courier_group, tot: v.reduce((a, b) => a + b, 0), v } })
+  // brand rows (courier groups of a brand added up) that open into the courier groups
+  const brands = groupByBrand(rows, { weight: r => r.total_rto })
+  const mkR = (fn) => brands.map(b => ({ ...fn(b.row, b.brand), many: b.many, kids: b.accounts.map(a => fn(a, a._label)) }))
+  const rtoR = mkR((r, name) => { const v = sumB(r, base); return { name, tot: r.total_rto || 0, v } })
+  const delR = mkR((r, name) => { const v = sumB(r, 'rtodel'); return { name, tot: v.reduce((a, b) => a + b, 0), v } })
   const totOf = list => { const v = [0, 1, 2, 3].map(i => list.reduce((t, r) => t + r.v[i], 0)); return { name: 'Total', v, tot: list.reduce((t, r) => t + r.tot, 0) } }
   const COLS = ['0–1D', '2–4D', '5–7D', '8D+']
   const OPT = [['order', 'Order'], ['shipment', 'Shipment'], ['pickup', 'Pickup']]
   const sub = { order: 'order created', shipment: 'shipment created', pickup: 'pickup' }[base]
   const renderT = (list, kind) => {
     const th = R.ageing[kind], t = totOf(list)
+    const flat = list.flatMap(r => [{ ...r, lvl: 'brand' }, ...(r.many && open[r.name] ? r.kids.map(k => ({ ...k, lvl: 'acc' })) : [])])
     const red = (p, i) => p != null && ((i === 2 && p > th.mid) || (i === 3 && p > th.late))
     const cells = r => r.v.map((x, i) => { const p = r.tot ? pcn(x, r.tot) : null; return <td key={i} className={red(p, i) ? 'r' : ''}>{p == null ? '—' : f1(p)}</td> })
     return (
       <table className="xg-tbl">
         <thead><tr className="xg-gh"><th colSpan={2} /><th colSpan={4}>share of RTO, by days</th></tr><tr><th className="l">Courier</th><th>RTO</th>{COLS.map(c => <th key={c}>{c}</th>)}</tr></thead>
-        <tbody>{list.map(r => <tr key={r.name}><td className="l">{r.name}</td><td>{nIN(r.tot)}</td>{cells(r)}</tr>)}</tbody>
+        <tbody>{flat.map(r => <tr key={`${r.lvl}-${r.name}`} className={r.lvl === 'brand' ? 'xg-bnd' : 'xg-acc'}><td className="l">{r.lvl === 'brand' ? <BrandName name={r.name} many={r.many} open={!!open[r.name]} onToggle={() => setOpen(o => ({ ...o, [r.name]: !o[r.name] }))} count={r.kids.length} /> : r.name}</td><td>{nIN(r.tot)}</td>{cells(r)}</tr>)}</tbody>
         <tfoot><tr><td className="l">Total</td><td>{nIN(t.tot)}</td>{t.v.map((x, i) => <td key={i}>{t.tot ? f1(pcn(x, t.tot)) : '—'}</td>)}</tr></tfoot>
       </table>
     )
@@ -184,12 +200,12 @@ export function AgeingSectionV2({ data, base, setBase }) {
   return (
     <div className="xg-grid2">
       <div className="xg-tcard">
-        <div className="xg-ch"><div><h3>RTO ageing</h3><span>{sub} → RTO marked</span></div><Toggle label="Ageing date basis" opts={OPT} value={base} onChange={setBase} /></div>
+        <div className="xg-ch"><div><h3>RTO ageing</h3><span>{sub} → RTO marked</span></div><div className="xg-chr"><ExpandAll brands={rtoR.map(r => ({ brand: r.name, many: r.many }))} open={open} setOpen={setOpen} /><Toggle label="Ageing date basis" opts={OPT} value={base} onChange={setBase} /></div></div>
         <Callout items={ageingCallouts(rtoR, 'rto')} />
         {renderT(rtoR, 'rto')}
       </div>
       <div className="xg-tcard">
-        <div className="xg-ch"><div><h3>RTO delivery ageing</h3><span>RTO marked → delivered back</span></div><span className="xg-hint">same couriers as RTO ageing</span></div>
+        <div className="xg-ch"><div><h3>RTO delivery ageing</h3><span>RTO marked → delivered back</span></div><span className="xg-hint">same couriers as RTO ageing · opens with it</span></div>
         <Callout items={ageingCallouts(delR, 'del')} />
         {renderT(delR, 'del')}
       </div>
@@ -271,8 +287,13 @@ export function ReasonsSectionV2({ data }) {
 
 const FUN_COL = [SERIES[2], SERIES[0], SERIES[1], '#b5483b', SERIES[3]]
 // ───────── NDR ─────────  rows / totals: the page's own per-courier aggregate (payment filter applied)
-export function NdrSectionV2({ rows, totals, pay, setPay }) {
+export function NdrSectionV2({ rows: flatRows, totals, pay, setPay }) {
+  const [bOpen, setBOpen] = useState({})
+  // brand rows (courier groups of a brand added up; rates from the summed counts) that open into the courier groups
+  const brands = groupByBrand(flatRows, { nameOf: r => r.courier, merge: ndrMerge, weight: r => r.ndr_count })
+  const rows = brands.map(b => ({ ...b.row, courier: b.brand }))
   const callouts = ndrCallouts(rows, totals)
+  const flat = brands.flatMap(b => [{ r: { ...b.row, courier: b.brand }, lvl: 'brand', b }, ...(b.many && bOpen[b.brand] ? b.accounts.map(a => ({ r: { ...a, courier: a._label }, lvl: 'acc', b })) : [])])
   const p = (a, b) => (b ? f1(pcn(a, b)) : '—')
   const nd = totals.ndr_count || 0
   const open = Math.max(0, nd - (totals.ndr_del || 0) - (totals.ndr_rto || 0))
@@ -285,7 +306,7 @@ export function NdrSectionV2({ rows, totals, pay, setPay }) {
   const pill = (bad, txt) => (bad ? <span className="xg-pill">{txt}</span> : txt)
   return (
     <div className="xg-card">
-      <div className="xg-ch"><div><h3>NDR: courier-wise breakdown</h3><span>non-delivery reports · what happened next</span></div><Toggle label="Payment mode" opts={[['All', 'All'], ['COD', 'COD'], ['PREPAID', 'Prepaid']]} value={pay} onChange={setPay} /></div>
+      <div className="xg-ch"><div><h3>NDR: courier-wise breakdown</h3><span>non-delivery reports · what happened next</span></div><div className="xg-chr"><ExpandAll brands={brands} open={bOpen} setOpen={setBOpen} /><Toggle label="Payment mode" opts={[['All', 'All'], ['COD', 'COD'], ['PREPAID', 'Prepaid']]} value={pay} onChange={setPay} /></div></div>
       <div className="xg-fun" role="img" aria-label={flow.map(([l, v, sh]) => `${l} ${nIN(v)}${sh ? ` (${sh} ${l === 'Hit an NDR' ? 'of shipments' : 'of NDRs'})` : ''}`).join(', ')}>
         {flow.map(([l, v, sh], i) => {
           const w = fw(v), nx = flow[i + 1] ? fw(flow[i + 1][1]) : null
@@ -308,11 +329,11 @@ export function NdrSectionV2({ rows, totals, pay, setPay }) {
           <tr><th className="l">Courier</th><th title="Shipments">Shipments</th><th className="g1" title="Shipments with an NDR">NDR</th><th className="g1" title="NDR ÷ shipments">NDR %</th><th className="g2" title="Delivered after the NDR (recovered)">Delivered</th><th className="g2" title="Share of NDRs recovered">Recovered</th><th className="g2" title="Went RTO after the NDR">RTO</th><th className="g1" title="Delivered on the 2nd attempt">2nd</th><th className="g1" title="Delivered on the 3rd attempt">3rd</th><th className="g1" title="Delivered on the 4th attempt or later">3+</th><th className="g2" title="Average attempts">Attempts</th><th className="g2" title="Average days shipped → delivered">S2D</th><th className="g2" title="Average days order → delivered">O2D</th></tr>
         </thead>
         <tbody>
-          {rows.map(r => {
+          {flat.map(({ r, lvl, b }) => {
             const nr = pv(r.ndr_count, r.total_shipments), dl = pv(r.ndr_del, r.ndr_count), rt = pv(r.ndr_rto, r.ndr_count)
             return (
-              <tr key={r.courier}>
-                <td className="l">{r.courier}</td><td>{nIN(r.total_shipments)}</td><td className="g1">{nIN(r.ndr_count)}</td>
+              <tr key={`${lvl}-${r.courier}`} className={lvl === 'brand' ? 'xg-bnd' : 'xg-acc'}>
+                <td className="l">{lvl === 'brand' ? <BrandName name={r.courier} many={b.many} open={!!bOpen[b.brand]} onToggle={() => setBOpen(o => ({ ...o, [b.brand]: !o[b.brand] }))} count={b.accounts.length} /> : r.courier}</td><td>{nIN(r.total_shipments)}</td><td className="g1">{nIN(r.ndr_count)}</td>
                 <td className="g1">{pill(worse(nr, pv(tN.ndr_count, tN.total_shipments), true), p(r.ndr_count, r.total_shipments))}</td>
                 <td className="g2">{pill(worse(dl, pv(tN.ndr_del, tN.ndr_count), false), p(r.ndr_del, r.ndr_count))}</td>
                 <td className="g2 xg-rec"><span className="xg-rb" title={dl == null ? '' : `${dl.toFixed(1)}% of NDRs delivered later`}><i style={{ width: `${Math.min(100, dl || 0)}%` }} /></span></td>

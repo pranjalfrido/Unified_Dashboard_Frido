@@ -106,7 +106,7 @@ export function Legend({ items: itemsIn }) {
 }
 
 // Bars + lines on one chart (rounded tops, green only, values on the bars when there are 8 bars or fewer). A bucket flagged `partial` is faded.
-export function XChart({ data, bars: barsIn = [], lines: linesIn = [], xKey = 'label', height = 260, leftFmt, rightFmt, tipFmt, stacked = false, values = true, dots = true, rightDomain, leftDomain }) {
+export function XChart({ data, bars: barsIn = [], lines: linesIn = [], xKey = 'label', height = 260, leftFmt, rightFmt, tipFmt, stacked = false, values = true, dots = true, rightDomain, leftDomain, rightPad = 4 }) {
   const { bars, lines } = themeSeries(barsIn, linesIn, stacked)
   const showVals = values && data.length <= 8 && bars.length === 1
   const hasRight = lines.some(l => l.axis === 'r')
@@ -115,7 +115,7 @@ export function XChart({ data, bars: barsIn = [], lines: linesIn = [], xKey = 'l
   return (
     <div className="xu-chart" style={{ height }}>
       <ResponsiveContainer width="100%" height="100%" onResize={w => setCw(Math.round(w))}>
-        <ComposedChart data={data} margin={{ top: showVals ? 18 : 6, right: 4, left: 0, bottom: 0 }} barCategoryGap={kGap(data.length, cw)}>
+        <ComposedChart data={data} margin={{ top: showVals ? 18 : 6, right: rightPad, left: 0, bottom: 0 }} barCategoryGap={kGap(data.length, cw)}>
           <CartesianGrid stroke="#eef2f0" vertical={false} />
           <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} interval={data.length > 16 ? 'preserveStartEnd' : 0} minTickGap={12} />
           <YAxis yAxisId="l" tick={{ fontSize: 11, fill: '#76807b' }} tickLine={false} axisLine={false} width={54} tickFormatter={leftFmt} domain={leftDomain} />

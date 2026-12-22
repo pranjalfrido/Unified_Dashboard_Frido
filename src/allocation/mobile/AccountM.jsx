@@ -1,5 +1,6 @@
 // Courier allocation phone view: one courier account (full screen, ‹ back).
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
+import { serviceLabelOf } from '../../logistics/courierMap.js'
 import { pct, pct0, days, monYear, nameOf } from '../allocData.js'
 import { accountBars, fmtCount, fmtUnit, accountCost, accountDelta, awayRules } from '../allocMobileModel.js'
 import { Card, ShowAllButton } from '../../responsive/CardKit.jsx'
@@ -29,7 +30,7 @@ function Master({ acc, cost, ov, meta, layout }) {
   const metrics = [
     { key: 'pm', label: 'Parcels a month', value: fmtCount(a.last_month),
       deltaText: dl ? `${dl.delta < 0 ? '▼' : '▲'} ${Math.abs(dl.delta).toFixed(1)}%` : undefined, deltaColor: dl ? (dl.delta < 0 ? M.down : M.up) : undefined, deltaTextSuffix: dl ? ` vs ${monYear(dl.prev).slice(0, 3)}` : undefined,
-      sub: `${share != null ? `${pct0(share)} of forward parcels` : `${a.service_class}`}${first ? ` · tracked from ${monYear(first[0])}` : ''}`, def: `Forward B2C AWBs in ${monYear(meta.window.last_month)}` },
+      sub: `${share != null ? `${pct0(share)} of forward parcels` : `${serviceLabelOf(a.account_code, a.display)}`}${first ? ` · tracked from ${monYear(first[0])}` : ''}`, def: `Forward B2C AWBs in ${monYear(meta.window.last_month)}` },
     { key: 'cod', label: 'COD returns', value: a.COD_resolved > 300 ? pct(a.COD_rto_pct) : '—', def: `Observed vs expected for its own zone × weight mix${a.COD_resolved > 300 ? `: expected ${pct(a.COD_rto_expected_for_its_mix)}` : ''}` },
     { key: 'dt', label: 'Delivery time', value: days(a.Prepaid_speed_p50), def: 'AWB created → delivered, median, prepaid' },
     { key: 'sdp', label: 'Same-day pickup', value: pct0(a.Prepaid_same_day_pickup_am_pct), def: 'Picked up on the AWB date, AWBs created before noon' },

@@ -1590,10 +1590,15 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
     [filters.tplPartners, filters.tplSites, filters.tplLocations],
   )
   const scanRef = useRef(0)
+  // The filter key the payload in `agg` answers. While a server filter (or the scope) has changed and the new answer is on its way, the page
+  // shows the skeleton instead of the previous numbers (stale-number rule); page-level selections (filters, tabs, drill) are not touched,
+  // so every selection stays and only the numbers wait.
+  const [aggKey, setAggKey] = useState(null)
 
   useEffect(() => {
     const ctl = new AbortController()
     const myRun = ++scanRef.current
+    const setAggK = v => { setAgg(v); setAggKey(filterKey) }
     // filterKey has the 3PL slicers stripped out, so they are added back here. Everything
     // downstream reads `f`, including the client-side 3PL narrowing — without this it would
     // see tplPartners as undefined and filter nothing even when the effect does re-run.
@@ -1632,7 +1637,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           baseData.subCube, f, masterIndexFromByProduct(baseData.byProduct),
         ) || baseData.byProduct,
       }
-      setAgg(shapeResponse(merged))
+      setAggK(shapeResponse(merged))
       // Recalculate b2b / tpl totals from the month rows for the current selection so the
       // Overview tiles stay consistent with what FTL/PTL and 3PL tabs show. Also for "All"
       // (months = []): skipping that case left the previous selection's cost in place, e.g.
@@ -1804,7 +1809,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
         other_fee: (acc.other_fee || 0) + (r.other_fee || 0),
       }), { rows: 0, partners: baseData.tplTotals?.partners || 0, warehouses: baseData.tplTotals?.warehouses || 0, months: filteredTplMonths.length, cost: 0, operation_fee: 0, rental_fee: 0, other_fee: 0 })
 
-      setAgg(shapeResponse(baseData))
+      setAggK(shapeResponse(baseData))
       setB2bRows(filteredB2b)
       setB2b({
         lanes: filteredB2bLanes,
@@ -1912,9 +1917,9 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           const byProduct = cubeToByProduct(
             j.subCube, f, masterIndexFromByProduct(j.byProduct),
           ) || j.byProduct
-          setAgg(shapeResponse({ ...j, totals, byProduct }))
+          setAggK(shapeResponse({ ...j, totals, byProduct }))
         } else {
-          setAgg(shapeResponse(j))
+          setAggK(shapeResponse(j))
         }
         setB2bRows(j.b2b || [])
         const initB2bTotals = (() => {
@@ -4465,10 +4470,12 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   })()
   const clearDeskFilters = () => setFilters(f => ({ ...costClear(scope)(f), ...(scope === 'b2b' ? { transporters: [] } : {}) }))
   const allDrilled = drill && drill.scope === scope && deskChips.some(c => c.key === drill.key) ? () => { setFilters(f => ({ ...f, [drill.key]: [] })); setDrill(null) } : null
+  // refetching = a different server filter / scope than the one `agg` answers is loading; a plain reload keeps the numbers dimmed
+  const refetching = loading && !!agg && aggKey !== filterKey
   let content
   if (v2on && error) {
     content = <CostError message={error} onRetry={() => { setError(null); setReloadKey(k => k + 1) }} />
-  } else if (v2on && loading && !agg) {
+  } else if (v2on && loading && (!agg || refetching)) {
     content = <CostSkeleton />
   } else if (error) {
     content = (
@@ -7514,13 +7521,13 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
     if (mob) content = <div className="log-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, background: BASE_C.m.bg, color: BASE_C.m.ink, padding: phoneHeader ? '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' : '4px 0 24px' }}>{mob}</div>
     // Phone / tablet loading: one skeleton per card (phone shapes) instead of the old "Loading ..." cards; a failed load is one card with Try again.
     else if (error) content = <div style={{ padding: 12 }}><MSkeletonStack error={error} retry={() => { setError(null); setReloadKey(k => k + 1) }} /></div>
-    else if (scope === 'all' ? !overall : scope === 'b2c' ? (loading && !agg) : scope === 'b2b' ? !b2b : scope === 'tpl' ? !tpl : false) content = <div style={{ padding: 12 }}><MSkeletonStack kind={scope === 'all' ? 'dash' : 'list'} label="Loading costs" /></div>
+    else if (scope === 'all' ? !overall : scope === 'b2c' ? (loading && (!agg || refetching)) : scope === 'b2b' ? !b2b : scope === 'tpl' ? !tpl : false) content = <div style={{ padding: 12 }}><MSkeletonStack kind={scope === 'all' ? 'dash' : 'list'} label="Loading costs" /></div>
   }
 
   return (
     <div className={v2on ? 'lc-page xgc-root' : 'lc-page'} style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
       {v2on && <style>{PNL_V2_CSS}{COST_V2_CSS}</style>}
-      <LoadingOverlay loading={v2on || costMobile ? loading && !!agg : loading} label="Loading costs" />
+      <LoadingOverlay loading={v2on || costMobile ? loading && !!agg && !refetching : loading} label="Loading costs" />
       {v2on && (
         <CostStrip scopes={scopes} scope={scope} onScope={setScope} filterCount={activeCount} loading={loading && !!agg}
           filters={scope !== 'all' && costHasFilters(scope) ? <FilterDrawer count={activeCount} onClear={() => { clearDeskFilters(); setDrill(null) }}>{slicerPanel}</FilterDrawer> : null}
@@ -7673,7 +7680,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           )}
           {/* Refetch holds the previous render at reduced opacity — no skeleton flash,
               no layout jump, per the interaction rules. */}
-          <div className={v2on ? 'xgc-flow' : undefined} style={{ opacity: loading && agg ? 0.55 : 1, transition: 'opacity .18s ease' }}>
+          <div className={v2on ? 'xgc-flow' : undefined} style={{ opacity: loading && agg && !refetching ? 0.55 : 1, transition: 'opacity .18s ease' }}>
             {content}
           </div>
         </div>

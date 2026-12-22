@@ -142,7 +142,7 @@ export const XU_CSS = `
 @media (min-width:1340px){.xu-hero ~ .xu-chartbar + .xu-leg{margin:-32px 197px 0 auto;height:32px;width:max-content;max-width:calc(100% - 760px);align-items:center;justify-content:flex-end;flex-wrap:nowrap;pointer-events:none;position:relative}}
 /* fix l: a chart bar with two switches (Spend and discounts) keeps its legend on its own row, under the switches */
 @media (min-width:1340px){.xu-hero ~ .xu-chartbar:has(.xu-seg ~ .xu-seg) + .xu-leg{margin:2px 0 0;height:auto;width:auto;max-width:none;position:static;justify-content:flex-start;flex-wrap:wrap;pointer-events:auto}}
-@media (min-width:1024px){.xu-hero ~ .xu-grp{position:relative;height:0;margin:25px 0 2px;border-top:1px solid #eef1ef}.xu-hero ~ .xu-grp span{position:absolute;top:-8px;left:0;background:#fff;padding-right:10px;line-height:14px}
+@media (min-width:1024px){.xu-hero ~ .xu-grp{position:relative;height:0;margin:25px 0 10px;border-top:1px solid #eef1ef}.xu-hero ~ .xu-grp span{position:absolute;top:-8px;left:0;background:#fff;padding-right:10px;line-height:14px}
 .xu-hero ~ .xu-krow .xu-kpi{gap:2px}.xu-hero ~ .xu-krow .xu-kv{line-height:1.15}.xu-hero ~ .xu-krow .xu-kl{height:18px;line-height:16px}.xu-hero ~ .xu-krow .xu-kl button{height:20px!important;margin:-1px -3px!important}.xu-hero ~ .xu-krow .xu-kf .xu-delta{padding:1px 6px}.xu-hero ~ .xu-leg{margin:2px 0 0}}
 @media (min-width:1024px){.xu-hero .xu-split{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:10px 14px}.xu-hero .xu-split .t,.xu-hero .xu-split .xu-sbar{flex:1 1 100%}.xu-hero .xu-split .r{flex:0 0 auto;gap:6px}}
 /* fix b: the first group label follows the headline block, not a tile row, so it keeps the old 16 px; the chart caption sits tighter */

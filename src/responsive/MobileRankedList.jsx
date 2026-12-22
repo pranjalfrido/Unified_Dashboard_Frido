@@ -45,14 +45,14 @@ export default function MobileRankedList({ title, noun = 'items', items, itemKey
   return (
     <div className="ranked-list">
       {title && <div style={{ fontSize: M.type.cardTitle, fontWeight: 700, color: M.ink }}>{title}</div>}
-      <div className="ranked-list-line" style={{ fontSize: 12, color: M.muted, marginTop: 2 }}>
+      {items.length > 0 && <div className="ranked-list-line" style={{ fontSize: 12, color: M.muted, marginTop: 2 }}>
         {`Top ${Math.min(topN, ranked.length)} of ${ranked.length} ${noun} · by ${sort.label}${flipOnRetap ? (dir === 'desc' ? ' · highest first' : ' · lowest first') : ''}`}
         {scope && (scopeAll
           ? <> · all {noun} · <button type="button" onClick={() => setScopeAll(false)} style={linkStyle}>{scope.label} only</button></>
           : <> · {scope.label} · <button type="button" onClick={() => setScopeAll(true)} style={linkStyle}>Show all</button></>)}
-      </div>
+      </div>}
 
-      <div role="group" aria-label="Sort by" style={{ display: 'flex', gap: 6, overflowX: 'auto', margin: '10px -16px 2px', padding: '2px 16px', scrollbarWidth: 'none' }}>
+      {items.length > 0 && <div role="group" aria-label="Sort by" style={{ display: 'flex', gap: 6, overflowX: 'auto', margin: '10px -16px 2px', padding: '2px 16px', scrollbarWidth: 'none' }}>
         {chipSorts.map(s => {
           const on = s.key === sortKey
           return (
@@ -61,7 +61,7 @@ export default function MobileRankedList({ title, noun = 'items', items, itemKey
                 fontSize: compact ? 12 : 12.5, fontWeight: on ? 700 : 500, fontFamily: 'var(--font)', cursor: 'pointer' }}>{s.label}</button>
           )
         })}
-      </div>
+      </div>}
 
       {!visible.length && <div style={{ padding: '16px 0', textAlign: 'center', color: M.muted, fontSize: 13 }}>{emptyText}</div>}
       <div>

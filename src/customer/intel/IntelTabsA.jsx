@@ -233,7 +233,7 @@ export function Acquisition({ ctx }) {
         <Card title="CAC efficiency" sub={`${eff} ${unit} efficient · ${costly} ${unit} costly`}>
           <div className="xu-call">Average CAC <b>{fmtUnit(avgCac)}</b>; efficient below {fmtUnit(Math.max(0, avgCac - std))}, costly above {fmtUnit(avgCac + std)}.</div>
           <Legend items={[{ name: 'CAC', color: G.g, type: 'line' }, { name: 'Average', color: G.g3, type: 'dash' }]} />
-          <XChart data={cacBand.map(r => ({ ...r, avg: Math.round(avgCac) }))} lines={[{ key: 'cac', name: 'CAC', color: G.g }, { key: 'avg', name: 'Average CAC', color: G.g3, dash: true }]} leftFmt={axisInr} dots={false} tipFmt={(v, n) => [fmt(v), n]} />
+          <XChart data={cacBand.map(r => ({ ...r, avg: Math.round(avgCac) }))} lines={[{ key: 'cac', name: 'CAC', color: G.g }, { key: 'avg', name: 'Average CAC', color: G.g3, dash: true }]} leftFmt={axisInr} dots={false} rightPad={18} tipFmt={(v, n) => [fmt(v), n]} />
         </Card>
       </div>
     </>

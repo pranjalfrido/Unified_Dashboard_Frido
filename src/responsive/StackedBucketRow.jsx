@@ -12,7 +12,8 @@ import BottomSheet from './BottomSheet.jsx'
 import { SERIES } from '../shell/seriesPalette.js'
 const SHADES = SERIES.slice(0, 5) // N1: the same 5-shade green ramp as the desktop charts
 
-export default function StackedBucketRow({ name, sub, right, rightSub, pcts, labels, flags = [], soft = false, onClick }) {
+// brand grouping (Logistics lists): chev = 'open' | 'closed' puts a ▶ before the name (brand row, bold); indent = an account row under it (regular weight, lighter, smaller)
+export default function StackedBucketRow({ name, sub, right, rightSub, pcts, labels, flags = [], soft = false, onClick, chev, indent = false }) {
   const M = C.m
   const [open, setOpen] = useState(false)
   const segs = pcts.map((p, i) => ({ p: p || 0, c: SHADES[i] || SHADES.at(-1) })).filter(s => s.p > 0)
@@ -22,11 +23,14 @@ export default function StackedBucketRow({ name, sub, right, rightSub, pcts, lab
     <>
       <Tag type={tap ? 'button' : undefined} onClick={tap || undefined} className="sbr-row" aria-haspopup={labels && !onClick ? 'dialog' : undefined}
         style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', fontFamily: 'var(--font)', color: M.ink, cursor: tap ? 'pointer' : 'default',
-          background: soft ? M.soft : 'transparent', borderRadius: soft ? 12 : 0, padding: soft ? '10px 12px' : '12px 0', borderTop: soft ? 'none' : `1px solid ${M.line}` }}>
+          background: soft ? M.soft : 'transparent', borderRadius: soft ? 12 : 0, padding: soft ? '10px 12px' : indent ? '9px 0 9px 18px' : '12px 0', borderTop: soft ? 'none' : `1px solid ${M.line}` }}>
         <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
           <span style={{ minWidth: 0 }}>
-            <span style={{ display: 'block', fontSize: M.type.listValue, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
-            {sub && <span style={{ display: 'block', fontSize: 12, color: M.muted }}>{sub}</span>}
+            <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: indent ? 13 : M.type.listValue, fontWeight: indent ? 500 : 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {chev && <span aria-hidden="true" style={{ fontSize: 10, color: M.muted, transform: chev === 'open' ? 'rotate(90deg)' : 'none', transition: 'transform .15s', flexShrink: 0 }}>▶</span>}
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
+            </span>
+            {sub && <span style={{ display: 'block', fontSize: 12, color: M.muted, paddingLeft: chev ? 17 : 0 }}>{sub}</span>}
           </span>
           <span style={{ flexShrink: 0, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
             <b style={{ fontSize: M.type.listValue }}>{right}</b>{rightSub && <span style={{ fontSize: 12, color: M.muted }}> {rightSub}</span>}

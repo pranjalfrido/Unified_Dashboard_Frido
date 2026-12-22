@@ -60,6 +60,8 @@ export function dataTimeText(s) {
   const [d, t] = String(s).split(' ')
   return `${dayMon(d)}${t ? ` ${t.slice(0, 5)}` : ''}`
 }
+// "12 months to Nov 2026 · updated 21 Dec": the window end month and the day the data files were built (both from meta.json)
+export const windowChipText = meta => `12 months to ${monYear(String(meta.window.end).slice(0, 7))} · updated ${dayMon(String(meta.generated_at || '').slice(0, 10))}`
 export const daysBetween = (a, b) => Math.round((parseD(b) - parseD(a)) / 864e5)
 
 // ── names ────────────────────────────────────────────────────────────────────

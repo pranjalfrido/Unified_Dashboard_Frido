@@ -277,8 +277,8 @@ export default function PnLMobileView({
     all.cm2 = { label: 'CM2', def: `Over the ${tot.cm2.n} channels that have CM2 (incl. EBO’s allocated marketing).`, ...money2(tot.cm2.value, tot.cm2.pct), sub: `${pctTxt(tot.cm2.pct)} of net · ${tot.cm2.n} channels` }
   }
   const wanted = tileKeys({ tab, amzView, showMarketing, spendAllocated, returnsNotCaptured, inProgress, overall: !!overall })
-  // a tile with a ▲/▼ has no room for the % beside the ₹ (it was cut off): the % is in the hero line when the tile is selected
-  let tiles = wanted.filter(k => all[k]).map(k => ({ key: k, ...all[k], ...(all[k].deltasHidden ? {} : { tileValue: undefined }) }))
+  // the tile shows the ₹ and the % (KpiTile drops the % to its own line when the tile is narrow, never cuts either)
+  let tiles = wanted.filter(k => all[k]).map(k => ({ key: k, ...all[k] }))
   // Even grid: drop the last tile if a missing value left an odd count (the strip names what's missing)
   if (tiles.length % 2 && tiles.length > 1) tiles = tiles.slice(0, -1)
   // The laptop cards that say "Not available" on this tab are left out here; one strip names them.
@@ -481,7 +481,7 @@ export default function PnLMobileView({
 
 function Pct({ v }) {
   if (v == null || !isFinite(v)) return null
-  return <small style={{ marginLeft: 5, fontSize: 12, fontWeight: 600, color: M.muted }}>{v.toFixed(1)}%</small>
+  return <small style={{ whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, color: M.muted }}>{v.toFixed(1)}%</small>
 }
 function listJoin(a) {
   const s = [...new Set(a)]

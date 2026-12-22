@@ -4,6 +4,7 @@ import { istTodayStr, dayMonLabel } from '../../shell/partialDay.js'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
 import InfoPopover from '../../responsive/InfoPopover.jsx'
 import ScrollTabs from '../../sales/desktop/ScrollTabs.jsx'
+import { Seg } from '../../shell/Seg.jsx'
 import FilterDrawer from '../../shell/FilterDrawer.jsx'
 import { prevRange } from '../../overview/usePrevPeriod.js'
 import { rangeShort } from './perfFmt.js'
@@ -52,7 +53,7 @@ function Tile({ t, sel, onClick }) {
   )
 }
 
-export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, end }) {
+export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, end, service = 'all' }) {
   const [mode, setMode] = useState('main')
   const P = pk || {}
   const tot = k.total_shipments
@@ -81,6 +82,11 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, e
     spd('Avg fulfilment', 'avg_fulfilment', 'Order → delivery', 'Days from order to delivery.', 'avg_fulfilment_days'),
     spd('Avg RTO TAT', 'avg_rto_tat', 'RTO marked → RTO delivered', 'Days from the RTO mark to the parcel reaching us.'),
   ]
+  // SDD/NDD only (no SDD/NDD reverse, and Standard / All mix in surface parcels where "same day" has no meaning): delivered on the order date / the day after, over delivered shipments
+  const sddTiles = service === 'SDD/NDD' && !rev ? [
+    { label: 'Delivered same day %', value: p1(k.delivered_same_day, k.delivered), sub: `${n(k.delivered_same_day)} of ${n(k.delivered)} delivered`, chg: chgOf(rt(k.delivered_same_day, k.delivered), rt(P.delivered_same_day, P.delivered)), info: 'SDD/NDD shipments delivered on the order date ÷ delivered shipments. Order date and delivery date are the same fields Avg fulfilment uses; shipments with no delivery date are not counted as delivered here.' },
+    { label: 'Delivered next day %', value: p1(k.delivered_next_day, k.delivered), sub: `${n(k.delivered_next_day)} of ${n(k.delivered)} delivered`, chg: chgOf(rt(k.delivered_next_day, k.delivered), rt(P.delivered_next_day, P.delivered)), info: 'SDD/NDD shipments delivered the calendar day after the order date (not same day, not later) ÷ delivered shipments.' },
+  ] : []
   const speedMode = mode !== 'main'
   const pr = prevRange(start, end)
   const chartData = trendData
@@ -103,6 +109,12 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, e
         <div className="xg-kh">Delivery</div>
         <div className="xc-kpis">{tiles1.map(t => <Tile key={t.label} t={t} />)}</div>
       </div>
+      {sddTiles.length > 0 && (
+        <div className="xg-kgrp">
+          <div className="xg-kh">Same / next-day delivery<span>SDD/NDD only · of delivered shipments</span></div>
+          <div className="xc-kpis">{sddTiles.map(t => <Tile key={t.label} t={t} />)}</div>
+        </div>
+      )}
       <div className="xg-kgrp">
         <div className="xg-kh">Speed<span>days, lower is better · click a tile to chart it</span></div>
         <div className="xc-kpis">{tiles2.map(t => <Tile key={t.label} t={t} sel={t.mode && mode === t.mode} onClick={t.mode ? () => setMode(m => (m === t.mode ? 'main' : t.mode)) : undefined} />)}</div>
@@ -137,7 +149,8 @@ export function PerfHeadV2({ k, pk, trendData, gran, setGran, dirLabel, start, e
 }
 
 // The strip: Forward / Reverse pills on the left; Filters and Export on the right.
-export function PerfStripV2({ dir, onDir, filterContent, activeCount, chips, onClear, exportItems }) {
+const SERVICE_OPTS = [['all', 'All'], ['Standard', 'Standard'], ['SDD/NDD', 'SDD/NDD']]
+export function PerfStripV2({ dir, onDir, service = 'all', onService, filterContent, activeCount, chips, onClear, exportItems }) {
   const [eo, setEo] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
@@ -148,6 +161,7 @@ export function PerfStripV2({ dir, onDir, filterContent, activeCount, chips, onC
   }, [eo])
   const right = (
     <div className="pv2-ctl xc-strip-r" ref={ref}>
+      {onService && <Seg options={SERVICE_OPTS} value={service === 'Regular' ? 'Standard' : service} onChange={onService} label="Service type: Standard or SDD/NDD" />}
       <FilterDrawer count={activeCount} chips={chips} onClear={onClear}>{filterContent}</FilterDrawer>
       {exportItems?.length > 0 && (
         <div style={{ position: 'relative' }}>

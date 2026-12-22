@@ -9,7 +9,7 @@ import BottomSheet from '../responsive/BottomSheet.jsx'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import { MSkeletonStack } from '../shell/Skeleton.jsx'
 import { C } from '../utils.js'
-import { loadAlloc, downloadCSV, dataTimeText, dowDayMon, monYear, dayMonYear, BANDS, nameOf, daysBetween } from './allocData.js'
+import { loadAlloc, downloadCSV, dataTimeText, dowDayMon, monYear, dayMonYear, windowChipText, BANDS, nameOf, daysBetween } from './allocData.js'
 import { ruleStatus, changeText } from './allocInsightRules.js'
 import { NO_FILTERS, winLabel } from './allocMobileModel.js'
 import { AllocCtx, M } from './mobile/ctx.js'
@@ -139,8 +139,7 @@ export default function CourierAllocMobile() {
   const header = acct
     ? <MobilePageHeader onBack={() => backFromAccount(() => { setAcct(null); toTop() })} backLabel="Courier allocation" title={acc?.row?.display || nameOf(meta, acct)} sub={`Account · Forward · 12 months`} stacked
         notifications={extras?.notifications} menu={{ title: 'Account', items: [...(extras?.liveItem ? [extras.liveItem] : []), { id: 'cells', group: 'Export', label: 'Account data (CSV)', onSelect: () => accData && downloadCSV(`account_${acct}_cells.csv`, accData.cells || []) }] }} />
-    : <MobilePageHeader title="Courier allocation" sub="B2C · ClickPost · 12 months" stacked
-        date={<button type="button" className="mrp-pill mph-pill" aria-haspopup="dialog" aria-label={`Data window: ${winLabel(meta)}`} onClick={() => setWinOpen(true)}>{winLabel(meta)}</button>}
+    : <MobilePageHeader title="Courier allocation" sub={windowChipText(meta)} stacked
         filter={<HeaderFilterButton count={nFilters} onClick={() => setFilterOpen(true)} label="Filters" />}
         notifications={extras?.notifications} menu={{ title: 'Courier allocation', note: statusLine, items: [...baseMenu, ...(extras?.liveItem ? [extras.liveItem] : [])] }}
         chips={CHIPS} activeChip={dir} onChip={id => { setDir(id); toTop() }}
