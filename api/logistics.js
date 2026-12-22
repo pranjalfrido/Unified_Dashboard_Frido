@@ -24,6 +24,15 @@ const respCache = new Map()
 // Stable key: JSON.stringify is order-sensitive, so sort the entries first (same convention as
 // logistics-cost.js's cacheKey) or the same filter set arriving in a different key order would
 // miss the cache.
+// SDD/NDD by the owner's courier-map rules (src/logistics/courierMap.js is the same rule set in JS): the account/courier name has the whole word Air, Express,
+// SDD, NDD or Hyperlocal (or Same day / Next day), or the courier is ElasticRun, Urban Bolt, Skye Air or Blitz. "Safexpress" is not "Express". Everything else is Standard.
+const SDD_NDD_SQL = `(
+      REGEXP_CONTAINS(LOWER(CONCAT(IFNULL(c.account_code,''),' ',IFNULL(c.courier_partner,''))), r'(^|[^a-z])(air|express|sdd|ndd|hyperlocal)([^a-z]|$)|same[ _-]?day|next[ _-]?day')
+      OR LOWER(IFNULL(c.account_code,'')) = 'delhivery_hld'
+      OR REGEXP_CONTAINS(LOWER(IFNULL(c.courier_partner,'')), r'elastic|urban ?e? ?bolt|sk(y|ye) ?air|blitz')
+      OR (LOWER(c.courier_partner) LIKE '%delhivery%' AND LEFT(c.awb, 4) = '5448')
+    )`
+
 function cacheKey(f) {
   const pick = {}
   for (const k of Object.keys(f).sort()) {
@@ -79,16 +88,9 @@ export default async function handler(req, res) {
   }
   if (shipmentType && shipmentType !== 'all') filters.push(`LOWER(TRIM(c.shipment_type)) = '${shipmentType.toLowerCase()}'`)
   if (sddNdd && sddNdd !== 'all') {
-    // committed_sla is always NULL — identify NDD by courier/AWB instead
-    const nddClause = `(
-      (LOWER(c.courier_partner) LIKE '%delhivery%' AND LEFT(c.awb, 4) = '5448')
-      OR LOWER(c.courier_partner) LIKE '%skye air%'
-      OR LOWER(c.courier_partner) LIKE '%urbane bolt%'
-      OR LOWER(c.courier_partner) LIKE '%urbanbolt%'
-      OR LOWER(c.courier_partner) LIKE '%elastic%'
-    )`
-    if (sddNdd === 'SDD/NDD') filters.push(nddClause)
-    else filters.push(`NOT ${nddClause}`)
+    // committed_sla is always NULL: service type comes from the account / courier name (SDD_NDD_SQL), not from SLA
+    if (sddNdd === 'SDD/NDD') filters.push(SDD_NDD_SQL)
+    else filters.push(`NOT ${SDD_NDD_SQL}`)   // 'Standard' (and the old 'Regular')
   }
   if (paymentMode) filters.push(`LOWER(c.payment_mode) = '${paymentMode.toLowerCase()}'`)
   const toArr = v => Array.isArray(v) ? v : (v ? [v] : [])
@@ -121,6 +123,8 @@ WITH base AS (
   SELECT
     c.awb,
     c.courier_partner,
+    COALESCE(NULLIF(TRIM(c.account_code), ''), '(none)') AS account,
+    IF(${SDD_NDD_SQL}, 'sdd_ndd', 'standard') AS service_type,
     c.shipment_type,
     c.payment_mode,
     c.zone,
@@ -317,6 +321,49 @@ by_courier AS (
     ROUND(AVG(IF(clickpost_unified_status='RTO-Delivered' AND rto_mark_date IS NOT NULL AND latest_ts_date IS NOT NULL AND DATE_DIFF(latest_ts_date, rto_mark_date, DAY) BETWEEN 0 AND 20, DATE_DIFF(latest_ts_date, rto_mark_date, DAY), NULL)), 2) AS avg_rto_tat_days,
     ROUND(AVG(committed_sla), 1) AS avg_sla
   FROM base GROUP BY 1
+),
+by_account AS (
+  SELECT
+    account,
+    courier_group,
+    service_type,
+    COUNT(awb) AS total,
+    SUM(invoice_value) AS total_value,
+    COUNTIF(unified_status='Delivered') AS delivered,
+    COUNTIF(unified_status='RTO') AS rto,
+    COUNTIF(unified_status='Intransit') AS in_transit,
+    COUNTIF(unified_status='Pickup Pending') AS pickup_pending,
+    COUNTIF(unified_status='Cancelled') AS cancelled,
+    COUNTIF(unified_status IN ('Lost','Damaged')) AS lost_damaged,
+    COUNTIF(unified_status='RTO' AND COALESCE(ofd_attempts,0)=0) AS z_rto,
+    COUNTIF(ofd_attempts=1 AND unified_status='Delivered') AS d1,
+    COUNTIF(ofd_attempts=1 AND unified_status='Delivered') AS delivered_1attempt,
+    COUNTIF(ofd_attempts > 1 AND unified_status='Delivered') AS rasr_num,
+    COUNTIF(ofd_attempts > 1 AND unified_status='Delivered') AS delivered_multi,
+    COUNTIF(ofd_attempts IS NOT NULL AND ofd_attempts != 0) AS ofd_total,
+    COUNTIF(ofd_attempts IS NOT NULL AND ofd_attempts != 0) AS total_ofd_attempts,
+    COUNTIF(unified_status='RTO' AND clickpost_unified_status NOT IN ('RTO-Delivered')) AS rto_undelivered,
+    COUNTIF(ofd_attempts > 1 AND unified_status='RTO') AS delivered_2attempt_rto,
+    COUNTIF(delivery_date IS NOT NULL AND edd IS NOT NULL AND delivery_date <= edd) AS on_time,
+    COUNTIF(delivery_date IS NOT NULL AND edd IS NOT NULL AND delivery_date > edd) AS sla_breach,
+    COUNTIF(edd IS NOT NULL AND edd < DATE_SUB(CURRENT_DATE(), INTERVAL 5 DAY) AND delivery_date IS NULL AND unified_status = 'Intransit') AS critical_stuck,
+    COUNTIF(rto_mark_date IS NOT NULL AND clickpost_unified_status NOT IN ('RTO-Delivered','Delivered') AND DATE_DIFF(CURRENT_DATE(), rto_mark_date, DAY) > 10) AS rto_10plus,
+    COUNTIF(clickpost_unified_status NOT IN ('Delivered','RTO-Delivered') AND pickup_date IS NOT NULL AND edd IS NOT NULL AND CURRENT_DATE() > edd) AS edd_breached,
+    ROUND(AVG(IF(pickup_ts IS NOT NULL AND delivery_ts IS NOT NULL AND TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) BETWEEN 0 AND 28800, TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) / 1440.0, NULL)), 2) AS avg_tat,
+    ROUND(AVG(IF(pickup_ts IS NOT NULL AND delivery_ts IS NOT NULL AND TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) BETWEEN 0 AND 28800, TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) / 1440.0, NULL)), 2) AS avg_intransit,
+    ROUND(AVG(IF(pickup_ts IS NOT NULL AND delivery_ts IS NOT NULL AND TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) BETWEEN 0 AND 28800, TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) / 1440.0, NULL)), 2) AS avg_intransit_days,
+    ROUND(AVG(IF(delivery_date IS NOT NULL AND order_date IS NOT NULL AND DATE_DIFF(delivery_date, order_date, DAY) BETWEEN 0 AND 20, DATE_DIFF(delivery_date, order_date, DAY), NULL)), 2) AS avg_fulfilment,
+    ROUND(AVG(IF(delivery_date IS NOT NULL AND order_date IS NOT NULL AND DATE_DIFF(delivery_date, order_date, DAY) BETWEEN 0 AND 20, DATE_DIFF(delivery_date, order_date, DAY), NULL)), 2) AS avg_fulfilment_days,
+    ROUND(AVG(IF(pickup_ts IS NOT NULL AND created_ts IS NOT NULL AND TIMESTAMP_DIFF(pickup_ts, created_ts, MINUTE) BETWEEN 0 AND 14400, TIMESTAMP_DIFF(pickup_ts, created_ts, MINUTE) / 1440.0, NULL)), 2) AS avg_pickup,
+    ROUND(AVG(IF(pickup_ts IS NOT NULL AND created_ts IS NOT NULL AND TIMESTAMP_DIFF(pickup_ts, created_ts, MINUTE) BETWEEN 0 AND 14400, TIMESTAMP_DIFF(pickup_ts, created_ts, MINUTE) / 1440.0, NULL)), 2) AS avg_pickup_days,
+    ROUND(AVG(IF(created_date IS NOT NULL AND order_date IS NOT NULL AND DATE_DIFF(created_date, order_date, DAY) BETWEEN 0 AND 10, DATE_DIFF(created_date, order_date, DAY), NULL)), 2) AS avg_processing,
+    ROUND(AVG(IF(created_date IS NOT NULL AND order_date IS NOT NULL AND DATE_DIFF(created_date, order_date, DAY) BETWEEN 0 AND 10, DATE_DIFF(created_date, order_date, DAY), NULL)), 2) AS avg_processing_days,
+    ROUND(AVG(IF(ofd1_date IS NOT NULL AND pickup_date IS NOT NULL, DATE_DIFF(ofd1_date, pickup_date, DAY), NULL)), 2) AS avg_s2a,
+    ROUND(AVG(IF(ofd1_date IS NOT NULL AND pickup_date IS NOT NULL, DATE_DIFF(ofd1_date, pickup_date, DAY), NULL)), 2) AS avg_s2a_days,
+    ROUND(AVG(IF(clickpost_unified_status='RTO-Delivered' AND rto_mark_date IS NOT NULL AND latest_ts_date IS NOT NULL AND DATE_DIFF(latest_ts_date, rto_mark_date, DAY) BETWEEN 0 AND 20, DATE_DIFF(latest_ts_date, rto_mark_date, DAY), NULL)), 2) AS avg_rto_tat,
+    ROUND(AVG(IF(clickpost_unified_status='RTO-Delivered' AND rto_mark_date IS NOT NULL AND latest_ts_date IS NOT NULL AND DATE_DIFF(latest_ts_date, rto_mark_date, DAY) BETWEEN 0 AND 20, DATE_DIFF(latest_ts_date, rto_mark_date, DAY), NULL)), 2) AS avg_rto_tat_days,
+    ROUND(AVG(committed_sla), 1) AS avg_sla
+  FROM base GROUP BY 1, 2, 3
 ),
 by_facility AS (
   SELECT
@@ -1103,6 +1150,7 @@ filter_opts AS (
 SELECT
   TO_JSON_STRING((SELECT AS STRUCT * FROM kpis)) AS kpis,
   TO_JSON_STRING(ARRAY(SELECT AS STRUCT * FROM by_courier ORDER BY total DESC)) AS by_courier,
+  TO_JSON_STRING(ARRAY(SELECT AS STRUCT * FROM by_account ORDER BY total DESC)) AS by_account,
   TO_JSON_STRING(ARRAY(SELECT AS STRUCT * FROM by_status)) AS by_status,
   TO_JSON_STRING(ARRAY(SELECT AS STRUCT * FROM by_zone ORDER BY total DESC)) AS by_zone,
   TO_JSON_STRING(ARRAY(SELECT AS STRUCT * FROM by_day)) AS by_day,
@@ -1158,6 +1206,8 @@ SELECT
     const body = {
       kpis: JSON.parse(r.kpis),
       byCourier: JSON.parse(r.by_courier),
+      byAccount: JSON.parse(r.by_account),   // additive: one row per ClickPost account (courier map: src/logistics/courierMap.js)
+      serviceFilter: sddNdd && sddNdd !== 'all' ? (sddNdd === 'SDD/NDD' ? 'SDD/NDD' : 'Standard') : 'all',
       byStatus: JSON.parse(r.by_status),
       byZone: JSON.parse(r.by_zone),
       byDay: JSON.parse(r.by_day),
