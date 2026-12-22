@@ -1,30 +1,30 @@
 {
-  "generatedAt": "2026-12-21T17:22:52.221Z",
+  "generatedAt": "2026-12-22T05:22:03.460Z",
   "logistics": {
-    "windowStart": "2026-11-30",
-    "windowEnd": "2026-12-06",
-    "rangeLabel": "Orders 30–6 Dec",
-    "total": 83467,
-    "delivered": 72368,
-    "rto": 7018,
-    "deliveryPct": 86.7,
-    "rtoPct": 8.41,
-    "slaBreachPct": 31.58,
-    "slaBreachAvailable": true
-  },
-  "returns": {
     "windowStart": "2026-12-01",
     "windowEnd": "2026-12-07",
     "rangeLabel": "Orders 1–7 Dec",
-    "gross": 95850837.00000049,
-    "cancelPct": 5.67,
-    "rtoPct": 7.22,
-    "cirPct": 6.82,
-    "exchangePct": 6.45,
-    "totalReturnPct": 19.71
+    "total": 73276,
+    "delivered": 63817,
+    "rto": 6183,
+    "deliveryPct": 87.09,
+    "rtoPct": 8.44,
+    "slaBreachPct": 29.11,
+    "slaBreachAvailable": true
+  },
+  "returns": {
+    "windowStart": "2026-12-02",
+    "windowEnd": "2026-12-08",
+    "rangeLabel": "Orders 2–8 Dec",
+    "gross": 86633648.83000037,
+    "cancelPct": 5.92,
+    "rtoPct": 7,
+    "cirPct": 6.66,
+    "exchangePct": 6.25,
+    "totalReturnPct": 19.57
   },
   "zeroOrders": {
-    "date": "2026-12-20",
+    "date": "2026-12-21",
     "ordersByChannel": {
       "Shopify": {
         "date": "2026-12-21",
@@ -33,10 +33,6 @@
       "Amazon": {
         "date": "2026-12-21",
         "orders": 175
-      },
-      "Flipkart": {
-        "date": "2026-12-18",
-        "orders": 356
       },
       "Blinkit": {
         "date": "2026-12-20",
@@ -49,21 +45,17 @@
       "Instamart": {
         "date": "2026-12-20",
         "orders": 66
-      },
-      "Myntra": {
-        "date": "2026-12-18",
-        "orders": 252
       }
     },
     "zeroChannels": []
   },
   "d2cPnl": {
-    "windowStart": "2026-12-01",
-    "windowEnd": "2026-12-07",
-    "rangeLabel": "Orders 1–7 Dec",
-    "netRevenue": 68663292,
+    "windowStart": "2026-12-02",
+    "windowEnd": "2026-12-08",
+    "rangeLabel": "Orders 2–8 Dec",
+    "netRevenue": 62238993,
     "cogsPct": null,
-    "sndPct": 19.88,
+    "sndPct": 19.41,
     "cm1Pct": null
   }
 }
