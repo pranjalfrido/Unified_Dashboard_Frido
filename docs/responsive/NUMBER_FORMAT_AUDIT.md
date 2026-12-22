@@ -34,21 +34,22 @@ NavAI / API payloads: unchanged (display only).
 | Ads (desktop) | `money()` (tiles, tooltips, pacing) | no K under ₹1 L | Cr / L / K | `ads/desktop/adsFmt.js` |
 | Customer (desktop and phone) | AOV (tile sub-lines, per order-number list, band chart), CAC tiles / chart axes / tooltips / call-outs, Avg discount per order, "avg ± std" CAC line | ₹1.2K / ₹45.2K style | whole rupees | `App.jsx`, `customer/CustomerMobileView.jsx`, `customer/intel/IntelTabsA.jsx`, `IntelTabsB.jsx` |
 | CRED tab (Sales) | ASP, AOV, Cost per order tiles | adaptive | whole rupees | `App.jsx` |
-| Logistics / Cost (B2C, desktop) | Cost per shipment, per kg, Forward / Reverse / RTO per shipment, min / max trip, rate drift first / latest, cheapest-vs-others gap, 2-decimal "₹87.42" | 1 to 2 decimals or K | whole rupees | `LogisticsCostPage.jsx` |
+| Logistics / Cost (B2C, desktop) | Cost per shipment (cost per kg is NOT in this list: it keeps its decimals), Forward / Reverse / RTO per shipment, min / max trip, cheapest-vs-others gap, 2-decimal "₹87.42" | 1 to 2 decimals or K | whole rupees | `LogisticsCostPage.jsx` |
 | Logistics / Cost (B2C, desktop) | Category detail: Spend column (+ Total) | Cr / L / K mixed | one unit per column | `LogisticsCostPage.jsx` |
 | Logistics / Cost (all tabs, desktop) | Spend / Total / Freight cost columns of the couriers, zones, modes, bands, 3PL, FTL vehicle / lane / invoice tables | Cr / L / K mixed (or whole rupees in the D-round tables) | one unit per column (`colTotal`) | `LogisticsCostPage.jsx`, `components.jsx` |
 | Logistics / Cost (FTL/PTL, desktop) | Avg cost per trip, Min, Max, Average, B2B avg per trip | whole rupees or adaptive | whole rupees | `LogisticsCostPage.jsx` |
-| Logistics / Cost (3PL) | Cost per unit, per kg (1 decimal) | ₹12.4 | ₹12 | `LogisticsCostPage.jsx`, `logistics/mobile/Cost3plMobile.jsx`, `CostOverviewMobile.jsx` |
-| Logistics / Cost (phone: Overview, B2C, 3PL) | Cost per shipment, per kg, per order, forward / reverse legs, per unit | 0 to 2 decimals | whole rupees | `logistics/mobile/CostB2CMobile.jsx`, `CostOverviewMobile.jsx`, `Cost3plMobile.jsx` |
+| Logistics / Cost (3PL) | Cost per unit | ₹12.4 | ₹12 | `LogisticsCostPage.jsx`, `logistics/mobile/Cost3plMobile.jsx`, `CostOverviewMobile.jsx` (cost per kg keeps 1 decimal) |
+| Logistics / Cost (phone: Overview, B2C, 3PL) | Cost per shipment, per order, forward / reverse legs, per unit | 0 to 2 decimals | whole rupees | `logistics/mobile/CostB2CMobile.jsx`, `CostOverviewMobile.jsx`, `Cost3plMobile.jsx` |
 | Inventory / Cost detail (desktop) | Total Inv Value column and Total row | full rupees ₹71,78,813 | one Cr / L / K unit | `inventory/InventoryCostTable.jsx` |
 
 ## Deliberately left, and why
 
 | Place | Reason |
 |---|---|
-| CPC (Ads, Sales tiles, campaigns table) | per-click price is under ₹10; whole rupees would hide a ±30% move. Stays 2 decimals. Owner call if you want whole rupees anyway |
+| CPC (Ads, Sales tiles, campaigns table) | per-click price is under ₹10; whole rupees would hide a ±30% move. Stays 2 decimals. Owner OK (Dec 2026): kept |
 | Product cost rates (landed cost per unit, purchase rate, packaging rate, `unit()` / `rate()` in `pnl/productCostFmt.js`, `pcPhone*`) | cost-accounting rates where paise matter (labels at ₹0.35); kept at 2 decimals under ₹1,000 |
 | Courier allocation rate card (₹/shipment, 1 decimal) | rate card lines compare to the paisa; owned by the Courier allocation round |
+| Cost per kg (₹/kg: Logistics Cost B2C and 3PL tables, tiles, tooltips, rate drift first / latest, phone lines and slabs) | owner OK (Dec 2026): kept on purpose with the decimals it had before the number-format commit (2 decimals, 1 in the 3PL columns and slab / overview phone lines). Helper `fmtRate(v, dp)` in `utils.js` |
 | Day-by-day matrices (Sales revenue by channel / category, Customer cohort grids, Ads month matrix) | a column is a day or month shared by channels of very different size; one unit per column would show ₹0.01 Cr for small channels. Cells stay adaptive Cr / L / K |
 | Impact / "₹ at stake" / return-impact columns that carry different kinds of amounts in one list | not one measure per column |
 | Mixed Cr / L / K inside Overview cards other than Channels (Top sub-categories, Top states, Marketing), Customer tables, Return analysis tables | same rule applies by design (`fmt`), but each is a ranked list where rows are the units; column-level units not added in this pass |
@@ -105,3 +106,17 @@ No change needed. The shared formatters only change what the browser prints. No 
 ## Waiting for OK
 
 Nothing reverted. Columns that mix units on purpose are listed under "deliberately left" above.
+
+## Sentence text built in shared modules (Dec 2026 follow-up)
+
+Per-customer values inside sentences were still in the total format (₹2.28 K). Now whole rupees (`fmtUnit`); totals in the same sentences keep Cr / L / K.
+
+| Place | Before | After | File |
+|---|---|---|---|
+| Customer watchlist "Acquisition getting expensive" line | CAC ₹1.2 K vs ₹1.1 K | CAC ₹1,214 vs ₹1,102 | `customer/customerRules.js` |
+| Customer watchlist "LTV:CAC" line | LTV ₹2.28 K (12-mo revenue) ÷ CAC ₹1.2 K | LTV ₹2,280 ÷ CAC ₹1,214 | `customer/customerRules.js` |
+| Customer insight sentences (CAC, CAC first vs second half, discounted vs full-price AOV, AOV in best discount band) | ₹ K style | whole rupees | `customer/intel/intelInsights.js` |
+| Customer LTV tile, AOV tooltip in Customer intel, CAC avg ± std (phone), AOV in discount-band chart (phone) | ₹ K style | whole rupees | `IntelTabsA.jsx`, `IntelTabsB.jsx`, `CustomerMobileView.jsx` |
+| Customer LTV / CAC rows in the "Revenue and lifetime value" tables (desktop and phone), legacy Customer page LTV tile and row, Overview "LTV (12 mo)" tile | ₹2.3 K | ₹2,281 | `customer/customerDerive.js`, `IntelTabsA.jsx`, `CustomerMobileView.jsx`, `App.jsx`, `overview/desktop/MarketingCustomers.jsx` |
+
+Checked and left: P&L watchlist / rule sentences (`responsive/useMarginRules.js`, `pnl/desktop/PnLWatchV2.jsx`) carry only totals (impact, revenue) and ASP already in whole rupees; Ads rule text keeps CPC decimals (owner OK) and totals in K; support insights are counts.

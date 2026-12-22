@@ -244,7 +244,7 @@ export function Spend({ ctx }) {
   const pbm = ctx.payback
   const discRevTot = cats.reduce((t, r) => t + (r.totalOrders || 0) * (r.discountedOrderPct || 0) * (r.aov || 0), 0)
   const catTable = [...cats].sort((a, b) => (b[cw] || 0) - (a[cw] || 0)).map(r => ({ ...r, shareDisc: discRevTot > 0 ? ((r.totalOrders || 0) * (r.discountedOrderPct || 0) * (r.aov || 0)) / discRevTot * 100 : 0 }))
-  const ddMap = { aov: ['aovExc', 'AOV (ex GST)', v => fmt(v)], disc: ['avgDiscPct', 'Avg discount %', v => `${v}%`], rev: ['revPct', 'Revenue %', v => `${v}%`], repeat: ['repeatPct', 'Repeat customer %', v => `${v}%`] }
+  const ddMap = { aov: ['aovExc', 'AOV (ex GST)', v => fmtUnit(v)], disc: ['avgDiscPct', 'Avg discount %', v => `${v}%`], rev: ['revPct', 'Revenue %', v => `${v}%`], repeat: ['repeatPct', 'Repeat customer %', v => `${v}%`] }
   const [dk, dn, df] = ddMap[dd]
   const lineKey = line === 'gross' ? 'grossExc' : line === 'net' ? 'net' : 'discount'
   const lineName = { gross: 'Gross sales ex GST', net: 'Net revenue', disc: 'Discount given' }[line === 'disc' ? 'disc' : line] || 'Gross sales ex GST'

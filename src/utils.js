@@ -152,6 +152,8 @@ export const fmt = v => {
 }
 // Per-unit values (AOV, ASP, CAC, cost per order / trip / shipment, per-unit rates): whole rupees. Totals use fmt() above (Cr / L / K).
 export const fmtUnit = v => (v == null || isNaN(v) ? '₹0' : `${v < 0 ? '−' : ''}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}`)
+// Rate per kg / per click: KEEPS its decimals (owner decision, Dec 2026): ₹31.40/kg, CPC ₹4.25. Not part of the whole-rupee rule.
+export const fmtRate = (v, dp = 2) => (v == null || isNaN(v) ? '₹0' : `${v < 0 ? '−' : ''}₹${Math.abs(v).toFixed(dp)}`)
 export const fmtN = v => (v || 0).toLocaleString('en-IN')
 export const fmtBig = v => {
   if (v == null || isNaN(v)) return '0'

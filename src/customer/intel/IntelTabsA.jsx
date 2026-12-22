@@ -98,7 +98,7 @@ export function Overview({ ctx, go }) {
           <Group title="Value" n={4}>
             <Tile label="Net revenue" info="Mature orders: revenue minus RTO, cancelled and returned; the last 14 days use a rolling return-rate estimate. Ex GST." value={fmt(k.netRevenue)} delta={<Delta cur={k.netRevenue} prev={p.netRevenue} />} sub="after RTO and returns" />
             <Tile label="Repeat revenue" info="Revenue of customers whose first order was before the period, as a % of gross sales." value={`${((k.repeatRevenueRate || 0) * 100).toFixed(1)}%`} delta={<Delta cur={(k.repeatRevenueRate || 0) * 100} prev={(p.repeatRevenueRate || 0) * 100} pts />} sub={`${fmt(k.repeatRevenue || 0)} of gross sales`} />
-            <Tile label="LTV (12-month revenue)" info="Revenue per customer over the last 12 months to the end date. Revenue, not margin." value={fmt(k.ltv12 || 0)} sub="per customer, 12 months" />
+            <Tile label="LTV (12-month revenue)" info="Revenue per customer over the last 12 months to the end date. Revenue, not margin." value={fmtUnit(k.ltv12 || 0)} sub="per customer, 12 months" />
             <Tile label="LTV : CAC" info="LTV (12-month revenue) ÷ CAC. The 3x bar is read on margin as well." value={`${(k.ltvCac || 0).toFixed(2)}x`} delta={<span className="xu-delta nu">target 3x</span>} sub={lm != null ? `${lm.toFixed(2)}x on margin` : ''} />
           </Group>
         </>}>
@@ -122,7 +122,7 @@ export function Overview({ ctx, go }) {
           { label: 'Gross revenue (ex GST)', prev: p.grossExcGst || 0, cur: k.grossExcGst || 0, f: fmt },
           { label: 'Net revenue (ex GST)', prev: p.netRevenue || 0, cur: k.netRevenue || 0, f: fmt },
           { label: 'Repeat revenue %', prev: (p.repeatRevenueRate || 0) * 100, cur: (k.repeatRevenueRate || 0) * 100, f: v => `${v.toFixed(1)}%`, pts: true },
-          { label: 'LTV (12-month revenue)', cur: k.ltv12 || 0, f: fmt, prevText: 'not kept', chip: <span className="xu-mu">—</span> },
+          { label: 'LTV (12-month revenue)', cur: k.ltv12 || 0, f: fmtUnit, prevText: 'not kept', chip: <span className="xu-mu">—</span> },
           { label: 'LTV : CAC', cur: k.ltvCac || 0, f: v => `${v.toFixed(2)}x`, prevText: 'not kept', chip: <span className="xu-mu">target 3x</span> },
         ]} />
       </div>
