@@ -28,7 +28,7 @@ export default function ChannelScorecardMobile({ channels, cols, dense = false }
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))`, gap: dense ? 8 : 10 }}>
         {channels.map(c => {
-          const dot = DOT[metricStatus('returnPct', c.returnPct)]
+          const dot = DOT[metricStatus('returnPct', c.returnPct, { channel: c.key })]
           const logo = c.logo
             ? <img src={c.logo} alt="" style={{ width: 20, height: 20, objectFit: 'contain', borderRadius: 5, flexShrink: 0, background: c.key === 'CRED' ? '#1a1a1a' : '#fff' }} />
             : <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: 5, background: M.green, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>{c.name.charAt(0)}</span>
@@ -62,7 +62,7 @@ export default function ChannelScorecardMobile({ channels, cols, dense = false }
                   <div key={k} style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, minWidth: 0 }}>
                     <span style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.03em', color: M.muted, whiteSpace: 'nowrap' }}>{k}</span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, fontSize: 14, fontWeight: 600, color: M.ink, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden' }}>
-                      {d && <span aria-label={`status ${metricStatus('returnPct', c.returnPct)}`} style={{ width: 7, height: 7, borderRadius: '50%', background: d, flexShrink: 0 }} />}
+                      {d && <span aria-label={`status ${metricStatus('returnPct', c.returnPct, { channel: c.key })}`} style={{ width: 7, height: 7, borderRadius: '50%', background: d, flexShrink: 0 }} />}
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{v}</span>
                     </span>
                   </div>

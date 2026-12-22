@@ -81,6 +81,7 @@ export function buildParity({ id, data, prevState, filters, today = todayIST(), 
       rupees(m.blendedASP), d?.asp, { sub: hm.prevOf.asp != null ? `was ${rupees(hm.prevOf.asp)}` : '', deltaNeutral: neutral }),
     // Avg net/day: net ÷ days, compared with the previous NET (never the previous gross)
     dailyNet: t('Daily avg net revenue', 'Avg net/day', `Net revenue ÷ ${nd} days. Change is the change in net revenue vs the previous period.`, fmt(m.netRevenueCalc / nd), d?.net, { deltaNeutral: neutral }),
+    units: t('Units', 'Units', id === 'all' ? 'Units sold, all channels, in the period.' : `Units sold by ${name} in the period.`, count(m.totalQty), d?.units, { sub: hm.prevOf.units != null ? `was ${count(hm.prevOf.units)}` : '', deltaNeutral: neutral }),
     returnPct: { ...returnTile({ ret: ret || { label: 'Expected return %', tip: RET_TIP }, hm, name, d, loading: loading && !failed }), ...(id === 'all' ? { def: RET_TIP } : {}) },
   }
   if (id === 'amazon' && extras.aovSC) metrics.aov = t('AOV (SC)', 'AOV (SC)', 'Seller Central gross revenue ÷ Seller Central orders. Vendor Central has no order count.', rupees(extras.aovSC.value), extras.aovSC.prev > 0 ? pctChange(extras.aovSC.value, extras.aovSC.prev) : null, { sub: extras.aovSC.prev != null ? `was ${rupees(extras.aovSC.prev)}` : '' })
@@ -143,6 +144,12 @@ export function useSalesParity({ enabled, id, data, filters, offlineSub = null, 
 }
 
 // Replace the tab's own headline tiles with the desktop ones (keys the tab keeps, e.g. rto % / cir %, stay as they were).
+// Avg net/day tile: net revenue ÷ days, change = change in net revenue. ONE function for Sales and Overview (live feedback 1, item 1).
+export function dailyNetTile({ netRev, start, end, delta, neutral = false, loading = false }) {
+  const nd = Math.max(1, daysIn(start, end))
+  return { label: 'Daily avg net revenue', tileLabel: 'Avg net/day', def: `Net revenue ÷ ${nd} days. Change is the change in net revenue vs the previous period.`, value: fmt(netRev / nd), delta, deltaNeutral: neutral, deltaLoading: loading && delta == null }
+}
+
 export function applyParity(base, par, keys = null) {
   if (!par) return base
   const out = { ...base }

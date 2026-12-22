@@ -95,13 +95,14 @@ export default function CourierAllocMobile() {
   // Back from the Account view returns to the screen it was opened from (history entry pushed on open).
   useEffect(() => { if (!hasAcct) return undefined; return watchAccount(() => { setAcct(null); scroller.current?.scrollTo?.({ top: 0 }) }) }, [hasAcct])
   const extras = usePhoneHeaderExtras()
+  const logiTabs = extras?.logisticsTabs?.tabs
   const openList = useCallback((kind, arg) => setList({ kind, arg }), [])
 
   const warehouses = useMemo(() => (ov ? [...new Set((ov.sdp || []).map(s => s.facility))].filter(w => w && w !== 'Other').sort() : []), [ov])
   const actives = useMemo(() => (ov?.account_health || []).filter(a => a.active), [ov])
   const nFilters = Object.values(F).filter(Boolean).length
 
-  const head = { title: 'Courier allocation' }
+  const head = { title: 'Courier allocation', ...(logiTabs?.length > 1 ? { subTabs: logiTabs, activeSub: 'courier-allocation', onSub: extras.logisticsTabs.onSub } : {}) }
   if (err && !meta) {
     return <div className="ca-m" style={rootStyle}><MobilePageHeader {...head} sub="B2C · ClickPost · 12 months" /><div style={{ padding: 12 }}><MSkeletonStack error={err} retry={() => { setErr(null); setTick(t => t + 1) }} /></div></div>
   }
@@ -143,7 +144,9 @@ export default function CourierAllocMobile() {
         filter={<HeaderFilterButton count={nFilters} onClick={() => setFilterOpen(true)} label="Filters" />}
         notifications={extras?.notifications} menu={{ title: 'Courier allocation', note: statusLine, items: [...baseMenu, ...(extras?.liveItem ? [extras.liveItem] : [])] }}
         chips={CHIPS} activeChip={dir} onChip={id => { setDir(id); toTop() }}
-        subTabs={TABS} activeSub={tab} onSub={goTab} strip={strip} />
+        {...(logiTabs?.length > 1
+          ? { subTabs: logiTabs, activeSub: 'courier-allocation', onSub: extras.logisticsTabs.onSub, subTabs2: TABS, activeSub2: tab, onSub2: goTab }
+          : { subTabs: TABS, activeSub: tab, onSub: goTab })} strip={strip} />
 
   return (
     <AllocCtx.Provider value={ctx}>

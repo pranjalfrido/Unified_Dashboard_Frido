@@ -218,13 +218,24 @@ export const ALERT_RULES = {
   supportEscMinInteractions: 200, supportPer100MinOrders: 200,
 }
 
-// 'good' | 'warn' | 'bad' | null (null = no target, show neutral)
-export function metricStatus(key, value) {
-  const t = METRIC_TARGETS[key]
-  if (!t || value == null || !isFinite(value)) return null
+// ONE status rule for every page, phone and desktop (live feedback 1, item 2): statusFor(key, value, ctx) ->
+// 'good' | 'warn' | 'bad' | null (null = no target, neutral).
+//   ctx.channel   an Overview channel key (Shopify, Amazon, ...): Return % then uses that channel's own limit
+//                 (returnPctByChannel, the P&L returns bars), as the desktop channel cards do.
+// Otherwise the approved desktop targets (DESKTOP_METRIC_TARGETS, 12 Dec 2026) win, falling back to
+// METRIC_TARGETS for keys the desktop table does not define. Direction-aware (lowerIsBetter).
+export function statusFor(key, value, ctx = {}) {
+  if (value == null || !isFinite(value)) return null
+  if (key === 'returnPct' && ctx.channel != null && returnPctByChannel[ctx.channel]) {
+    const c = returnPctByChannel[ctx.channel]
+    return value > c.red ? 'bad' : value > c.amber ? 'warn' : 'good'
+  }
+  const t = key in DESKTOP_METRIC_TARGETS ? DESKTOP_METRIC_TARGETS[key] : METRIC_TARGETS[key]
+  if (!t) return null
   if (t.lowerIsBetter) return value > t.red ? 'bad' : value > t.amber ? 'warn' : 'good'
   return value < t.red ? 'bad' : value < t.amber ? 'warn' : 'good'
 }
+export const metricStatus = statusFor
 
 // Text colour for a status (null = default ink).
 export function statusColor(status) {
@@ -266,14 +277,5 @@ export const returnPctByChannel = {
 }
 
 // Status ('good' | 'warn' | 'bad' | null) for the desktop keys above; null target or value = neutral.
-export function desktopStatus(key, value) {
-  const t = DESKTOP_METRIC_TARGETS[key]
-  if (!t || value == null || !isFinite(value)) return null
-  if (t.lowerIsBetter) return value > t.red ? 'bad' : value > t.amber ? 'warn' : 'good'
-  return value < t.red ? 'bad' : value < t.amber ? 'warn' : 'good'
-}
-export function channelReturnStatus(channelKey, value) {
-  const t = returnPctByChannel[channelKey]
-  if (!t || value == null || !isFinite(value)) return null
-  return value > t.red ? 'bad' : value > t.amber ? 'warn' : 'good'
-}
+export const desktopStatus = statusFor
+export const channelReturnStatus = (channelKey, value) => (returnPctByChannel[channelKey] ? statusFor('returnPct', value, { channel: channelKey }) : null)
