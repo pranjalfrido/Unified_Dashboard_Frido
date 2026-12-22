@@ -1,5 +1,6 @@
-import { useState, useRef, Fragment, useEffect } from 'react'
+import { useState, useRef, Fragment, useEffect, useMemo } from 'react'
 import { C, fmt, fmtN, pct } from './utils.js'
+import { rsTotalCol } from './shell/rupees.js'
 import { useIsMobile } from './responsive/useBreakpoint.js'
 import { isDesktopNL } from './shell/seriesPalette.js'
 import ViewAllModal from './shell/ViewAllModal.jsx'
@@ -224,6 +225,9 @@ export function DataTable({ columns, rows, maxRows: maxRowsProp = 50, storageKey
   const matched = !needle ? rows : rows.filter(r =>
     keys.some(k => String(r?.[k] ?? '').toLowerCase().includes(needle)))
   const visible = matched.slice(0, maxRows)
+  // columns flagged colTotal show money TOTALS in Cr / L / K with ONE unit for the whole column (src/shell/rupees.js)
+  const colFmts = useMemo(() => Object.fromEntries(columns.filter(c => c.colTotal).map(c => [c.key, rsTotalCol(rows.map(r => r[c.key]))])), [columns, rows])
+  const cellOf = (c, r) => (c.colTotal && colFmts[c.key] ? colFmts[c.key](r[c.key]) : c.render ? c.render(r[c.key], r) : r[c.key])
   const key = storageKey || `datatable-cols:${columns.map(c => c.key).join(',')}`
   const idColumns = columns.map(c => ({ id: c.key, ...c }))
   const reorder = useReorderableColumns(key, idColumns)
@@ -264,7 +268,7 @@ export function DataTable({ columns, rows, maxRows: maxRowsProp = 50, storageKey
             <tr key={i} style={{ borderBottom: i < visible.length - 1 ? `1px solid ${C.border}` : 'none', background: zebra, transition: 'box-shadow .12s, background .12s' }} onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 0 0 1px ${C.acc}40, 0 0 12px 2px ${C.acc}26` }} onMouseLeave={e => { e.currentTarget.style.background = zebra; e.currentTarget.style.boxShadow = 'none' }}>
               {reorder.orderedColumns.map(c => (
                 <td key={c.key + c.label} style={{ padding: i < visible.length - 1 ? '5.5px 5px' : '5.5px 5px 14px', color: c.align === 'right' || c.align === 'center' ? C.t1 : C.t2, textAlign: c.align === 'right' ? 'right' : c.align === 'center' ? 'center' : 'left', fontFamily: c.mono ? 'var(--mono)' : 'inherit', fontSize: c.mono ? 11.5 : 12, whiteSpace: 'nowrap', ...(c.sticky ? { position: 'sticky', left: 0, background: zebra, zIndex: 1, borderRight: `1px solid ${C.border}` } : {}) }}>
-                  {c.render ? c.render(r[c.key], r) : r[c.key]}
+                  {cellOf(c, r)}
                 </td>
               ))}
             </tr>
@@ -291,8 +295,8 @@ export function DataTable({ columns, rows, maxRows: maxRowsProp = 50, storageKey
       {limited && va.open && <ViewAllModal title={viewAllTitle || 'All rows'} sub={viewAllSub} noun={viewAllNoun} rows={rows} fileName={viewAllFile || viewAllTitle} onClose={va.close}
         columns={columns.map(c => ({ key: c.key, label: typeof c.label === 'string' ? c.label : c.title || c.key, num: c.align === 'center' || c.align === 'right',
           value: r => r[c.key],
-          render: r => (c.render ? c.render(r[c.key], r) : r[c.key]),
-          text: r => { const o = c.render ? c.render(r[c.key], r) : r[c.key]; return typeof o === 'string' || typeof o === 'number' ? String(o) : c.exportText ? c.exportText(r[c.key], r) : String(r[c.key] ?? '') } }))} />}
+          render: r => cellOf(c, r),
+          text: r => { const o = cellOf(c, r); return typeof o === 'string' || typeof o === 'number' ? String(o) : c.exportText ? c.exportText(r[c.key], r) : String(r[c.key] ?? '') } }))} />}
       {!limited && matched.length > maxRows && <div className="text-xs text-center py-2" style={{ color: C.t3, paddingBottom: 14 }}>Showing {maxRows} of {matched.length}</div>}
       {needle && !matched.length && <div className="text-xs text-center py-2" style={{ color: C.t3, paddingBottom: 14 }}>No rows match “{q}”</div>}
     </div>

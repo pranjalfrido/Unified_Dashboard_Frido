@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, Fragment } from 'react'
+import { createPortal } from 'react-dom'
+import { useViewAll } from '../../shell/useViewAll.js'
 import { C, fmtN, exportCSV } from '../../utils.js'
 import { fmtSigned as fmt, getCogsForRange, netRevenueOf } from '../pnlUtils.js'
 import { MIN_REV_FOR_RATIOS } from '../financialRows.js'
@@ -42,6 +44,12 @@ const PT_CSS = `
 .ptv2 .pl:hover{background:#f6f8f7}
 .ptv2 .pl.on{background:var(--g);border-color:var(--g);color:#fff}.ptv2 .pl.on b{color:#d6e6dc}
 .ptv2 .pl[disabled]{opacity:.5;cursor:not-allowed}
+.ptv2 .nsc{max-height:none;overflow-y:visible}
+.ptv2 .nsc th{position:static!important}
+.ptm-ov{position:fixed;inset:0;z-index:1000;background:rgba(24,34,29,.42)!important;border:none!important;border-radius:0!important;display:flex;align-items:center;justify-content:center;padding:24px!important}
+.ptm{background:#fff;border-radius:16px;box-shadow:0 18px 60px rgba(24,34,29,.28);width:min(1400px,96vw);height:min(86vh,820px);display:flex;flex-direction:column;overflow:hidden;padding:16px 18px}
+.ptm-h{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px}
+.ptm-ov .ptm .sc{--rh:38px;flex:1;min-height:0;max-height:none}
 .ptv2 .sc{--rh:38px;overflow:auto;max-height:calc(var(--rh)*11 + 40px);border:1px solid var(--ln);border-radius:10px}
 @media (min-width:1024px) and (max-width:1439px){.ptv2 .sc{--rh:34px}}
 .ptv2 table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
@@ -177,6 +185,10 @@ export default function ProductTableV2({ m: model, rowsRef }) {
     flags: r => flagsOf(r).length,
   }
   const rows = table.sortRows(filteredRows, getters)
+  const TOP = 10
+  const hiIdx = m.highlightKey ? rows.findIndex(r => `${r.cat}::${r.sc}` === m.highlightKey) : -1
+  const shownRows = hiIdx >= TOP ? [...rows.slice(0, TOP), rows[hiIdx]] : rows.slice(0, TOP) // a product opened from "Biggest fixes" always shows
+  const va = useViewAll()
 
   // ---- Total row: copied from PnLFinancialTable.jsx (same sums over the visible products) -----------
   const tot = filteredRows.reduce((s, r) => ({
@@ -381,6 +393,76 @@ export default function ProductTableV2({ m: model, rowsRef }) {
   const colW = c => Math.floor(c.w * scale)
   const tableMin = catW + PROD_MIN + baseSum
 
+  const scBlock = (limit, ref) => (
+        <div className={limit ? 'sc nsc' : 'sc'} ref={ref}>
+          <table className={showCat ? 'hcat' : undefined} style={{ minWidth: tableMin, '--cw': `${CAT_W}px` }}>
+            <colgroup>
+              {showCat && <col style={{ width: CAT_W }} />}
+              <col style={{ width: prodW }} />
+              {cols.map(c => <col key={c.id} style={{ width: colW(c) }} />)}
+            </colgroup>
+            <thead>
+              <tr>
+                {showCat && <Th label="Category" sortKey="cat" style={{ textAlign: 'left', paddingLeft: 12 }} align="left" />}
+                <Th label="Product" sortKey="sc" style={{ textAlign: 'left', paddingLeft: showCat ? 6 : 12 }} align="left" />
+                {cols.map(c => <Th key={c.id} label={c.label} sortKey={c.sortKey} style={{ textAlign: c.left ? 'left' : 'right' }} align={c.left ? 'left' : 'right'} />)}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 && <tr><td colSpan={cols.length + 1 + (showCat ? 1 : 0)} className="empty" style={{ textAlign: 'center' }}>No products match these filters.</td></tr>}
+              {(limit ? shownRows : rows).map(r => {
+                const key = `${r.cat}::${r.sc}`
+                const isOpen = !!expanded[key]
+                const allSkus = Object.entries(skuData?.[r.cat]?.[r.sc] || {}).map(([sku, d]) => ({ sku, ...mapRow(d) })).sort((a, b) => b.gross - a.gross)
+                const skus = q ? allSkus.filter(sk => r.cat.toLowerCase().includes(q) || r.sc.toLowerCase().includes(q) || sk.sku.toLowerCase().includes(q)) : allSkus
+                const hasSkus = allSkus.length > 0
+                return (
+                  <Fragment key={key}>
+                    <tr className={`pr${m.highlightKey === key ? ' hl' : ''}${nlMuted(r) ? ' nl' : ''}`} data-key={key} onClick={() => hasSkus && setExpanded(p => ({ ...p, [key]: !p[key] }))}>
+                      {showCat && <td className="l" style={{ paddingLeft: 12 }} title={r.cat}>{r.cat}</td>}
+                      <td className="l" style={{ paddingLeft: showCat ? 6 : 12 }} title={`${r.sc} · ${fmtN(r.units)} units · ASP ${r.asp > 0 ? '₹' + Math.round(r.asp).toLocaleString('en-IN') : '—'}`}>
+                        <div className="nm">
+                          {hasSkus && <span className="car" style={{ transform: isOpen ? 'rotate(90deg)' : 'none' }}>▶</span>}
+                          <span className="t">{r.sc}</span>
+                          {PNL_WATCHLIST_EXCLUDE.has(r.sc) && <InfoPopover title={r.sc} text={PNL_OTHERS_INFO} style={{ width: 20, height: 20, margin: '-4px 0', flexShrink: 0 }} />}
+                          {m.onSimulate && <button type="button" className="sim" onClick={e => { e.stopPropagation(); m.onSimulate(key) }} title={`${m.simulateLabel || 'Simulate'}: ${r.sc}`}>Simulate ›</button>}
+                        </div>
+                        {nlOf(r) != null && <div className="nlr" style={{ marginLeft: hasSkus ? 15 : 0 }}><span className="nlt">{MOBILITY_NOT_LISTED_LABEL}</span><InfoPopover title={`${r.sc} · ${MOBILITY_NOT_LISTED_LABEL}`} text={`${MOBILITY_NOT_LISTED_TIP}. Mobility gross: ${fmt(nlOf(r))}.`} style={{ width: 16, height: 16, margin: 0, flexShrink: 0 }} /></div>}
+                      </td>
+                      {cols.map(c => <td key={c.id} className={c.left ? 'l' : undefined}>{dimTd(c.id, c.row(r))}</td>)}
+                    </tr>
+                    {isOpen && skus.map(sk_ => {
+                      const skAsp = sk_.units > 0 ? sk_.gross / sk_.units : 0
+                      const skPerUnitCogs = getCogsForRange({ sku: sk_.sku, units: sk_.units, startDate, endDate, cogsMonthlyMap, asp: skAsp }).perUnitBlended
+                      const costed = skPerUnitCogs > 0 || sk_.netUnits > 0
+                      const skCogs = costed ? skPerUnitCogs * sk_.netUnits : 0
+                      const skGm = costed ? sk_.net - skCogs : null
+                      const skSnd = sndBySku?.[sk_.sku]
+                      const skCm1 = costed && skSnd != null ? skGm - skSnd : null
+                      const sk = { ...sk_, _costed: costed, _cogs: skCogs, _gm: skGm, _snd: skSnd, _cm1: skCm1 }
+                      return (
+                        <tr key={sk.sku} className="sk">
+                          {showCat && <td />}
+                          <td className="l" style={{ paddingLeft: 26, fontFamily: 'var(--font)' }} title={sk.sku}>└ {sk.sku}</td>
+                          {cols.map(c => <td key={c.id} className={c.left ? 'l' : undefined}>{dimTd(c.id, c.sku(sk))}</td>)}
+                        </tr>
+                      )
+                    })}
+                  </Fragment>
+                )
+              })}
+            </tbody>
+            <tfoot>
+              <tr>
+                {showCat && <td className="l" style={{ paddingLeft: 12 }}>Total</td>}
+                <td className="l" style={{ paddingLeft: showCat ? 6 : 12 }}>{showCat ? '' : 'Total'}</td>
+                {cols.map(c => <td key={c.id} className={c.left ? 'l' : undefined}>{dimTd(c.id, c.total())}</td>)}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+  )
+
   return (
     <div className="ptv2" ref={setRoot} data-testid="product-table-v2">
       <style>{PT_CSS}</style>
@@ -432,73 +514,21 @@ export default function ProductTableV2({ m: model, rowsRef }) {
         )}
       </div>
 
-      <div className="sc" ref={scrollRef}>
-        <table className={showCat ? 'hcat' : undefined} style={{ minWidth: tableMin, '--cw': `${CAT_W}px` }}>
-          <colgroup>
-            {showCat && <col style={{ width: CAT_W }} />}
-            <col style={{ width: prodW }} />
-            {cols.map(c => <col key={c.id} style={{ width: colW(c) }} />)}
-          </colgroup>
-          <thead>
-            <tr>
-              {showCat && <Th label="Category" sortKey="cat" style={{ textAlign: 'left', paddingLeft: 12 }} align="left" />}
-              <Th label="Product" sortKey="sc" style={{ textAlign: 'left', paddingLeft: showCat ? 6 : 12 }} align="left" />
-              {cols.map(c => <Th key={c.id} label={c.label} sortKey={c.sortKey} style={{ textAlign: c.left ? 'left' : 'right' }} align={c.left ? 'left' : 'right'} />)}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && <tr><td colSpan={cols.length + 1 + (showCat ? 1 : 0)} className="empty" style={{ textAlign: 'center' }}>No products match these filters.</td></tr>}
-            {rows.map(r => {
-              const key = `${r.cat}::${r.sc}`
-              const isOpen = !!expanded[key]
-              const allSkus = Object.entries(skuData?.[r.cat]?.[r.sc] || {}).map(([sku, d]) => ({ sku, ...mapRow(d) })).sort((a, b) => b.gross - a.gross)
-              const skus = q ? allSkus.filter(sk => r.cat.toLowerCase().includes(q) || r.sc.toLowerCase().includes(q) || sk.sku.toLowerCase().includes(q)) : allSkus
-              const hasSkus = allSkus.length > 0
-              return (
-                <Fragment key={key}>
-                  <tr className={`pr${m.highlightKey === key ? ' hl' : ''}${nlMuted(r) ? ' nl' : ''}`} data-key={key} onClick={() => hasSkus && setExpanded(p => ({ ...p, [key]: !p[key] }))}>
-                    {showCat && <td className="l" style={{ paddingLeft: 12 }} title={r.cat}>{r.cat}</td>}
-                    <td className="l" style={{ paddingLeft: showCat ? 6 : 12 }} title={`${r.sc} · ${fmtN(r.units)} units · ASP ${r.asp > 0 ? '₹' + Math.round(r.asp).toLocaleString('en-IN') : '—'}`}>
-                      <div className="nm">
-                        {hasSkus && <span className="car" style={{ transform: isOpen ? 'rotate(90deg)' : 'none' }}>▶</span>}
-                        <span className="t">{r.sc}</span>
-                        {PNL_WATCHLIST_EXCLUDE.has(r.sc) && <InfoPopover title={r.sc} text={PNL_OTHERS_INFO} style={{ width: 20, height: 20, margin: '-4px 0', flexShrink: 0 }} />}
-                        {m.onSimulate && <button type="button" className="sim" onClick={e => { e.stopPropagation(); m.onSimulate(key) }} title={`${m.simulateLabel || 'Simulate'}: ${r.sc}`}>Simulate ›</button>}
-                      </div>
-                      {nlOf(r) != null && <div className="nlr" style={{ marginLeft: hasSkus ? 15 : 0 }}><span className="nlt">{MOBILITY_NOT_LISTED_LABEL}</span><InfoPopover title={`${r.sc} · ${MOBILITY_NOT_LISTED_LABEL}`} text={`${MOBILITY_NOT_LISTED_TIP}. Mobility gross: ${fmt(nlOf(r))}.`} style={{ width: 16, height: 16, margin: 0, flexShrink: 0 }} /></div>}
-                    </td>
-                    {cols.map(c => <td key={c.id} className={c.left ? 'l' : undefined}>{dimTd(c.id, c.row(r))}</td>)}
-                  </tr>
-                  {isOpen && skus.map(sk_ => {
-                    const skAsp = sk_.units > 0 ? sk_.gross / sk_.units : 0
-                    const skPerUnitCogs = getCogsForRange({ sku: sk_.sku, units: sk_.units, startDate, endDate, cogsMonthlyMap, asp: skAsp }).perUnitBlended
-                    const costed = skPerUnitCogs > 0 || sk_.netUnits > 0
-                    const skCogs = costed ? skPerUnitCogs * sk_.netUnits : 0
-                    const skGm = costed ? sk_.net - skCogs : null
-                    const skSnd = sndBySku?.[sk_.sku]
-                    const skCm1 = costed && skSnd != null ? skGm - skSnd : null
-                    const sk = { ...sk_, _costed: costed, _cogs: skCogs, _gm: skGm, _snd: skSnd, _cm1: skCm1 }
-                    return (
-                      <tr key={sk.sku} className="sk">
-                        {showCat && <td />}
-                        <td className="l" style={{ paddingLeft: 26, fontFamily: 'var(--font)' }} title={sk.sku}>└ {sk.sku}</td>
-                        {cols.map(c => <td key={c.id} className={c.left ? 'l' : undefined}>{dimTd(c.id, c.sku(sk))}</td>)}
-                      </tr>
-                    )
-                  })}
-                </Fragment>
-              )
-            })}
-          </tbody>
-          <tfoot>
-            <tr>
-              {showCat && <td className="l" style={{ paddingLeft: 12 }}>Total</td>}
-              <td className="l" style={{ paddingLeft: showCat ? 6 : 12 }}>{showCat ? '' : 'Total'}</td>
-              {cols.map(c => <td key={c.id} className={c.left ? 'l' : undefined}>{dimTd(c.id, c.total())}</td>)}
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+      {scBlock(TOP, scrollRef)}
+      {rows.length > TOP && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, fontSize: 12, color: 'var(--mu)' }}>
+          <span>Top {TOP} of {rows.length.toLocaleString('en-IN')} products, in the order above · the Total row covers all of them</span>
+          <button type="button" className="btn" onClick={va.show} style={{ color: 'var(--g)', border: 'none', background: 'none', fontWeight: 700, fontSize: 12.5, padding: '2px 0' }}>View all {rows.length.toLocaleString('en-IN')} →</button>
+        </div>
+      )}
+      {va.open && createPortal(
+        <div className="ptv2 ptm-ov" onMouseDown={e => { if (e.target === e.currentTarget) va.close() }}>
+          <div className="ptm" role="dialog" aria-modal="true" aria-label="All products">
+            <div className="ptm-h"><div><div className="ttl">{title}</div><div className="sub">All {rows.length.toLocaleString('en-IN')} products · same filters and order as the card · click a product to open its SKUs</div></div>
+              <div style={{ display: 'flex', gap: 8 }}><button type="button" className="btn" onClick={handleExport}>Export CSV ↓</button><button type="button" className="btn" onClick={va.close} aria-label="Close">✕</button></div></div>
+            {scBlock(0, null)}
+          </div>
+        </div>, document.body)}
 
       <div className="ft">
         <div className="lg">

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { fmt, fmtN } from '../../utils.js'
+import { fmt, fmtUnit, fmtN } from '../../utils.js'
 import { SEG_META } from '../customerDefs.js'
 import { Card, Delta, Seg, Tile, Group, SplitBox, Stands, Legend, XChart, HBars, Tiles, Info, G } from './intelKit.jsx'
 import { Hero } from './IntelTabsA.jsx'
@@ -256,8 +256,8 @@ export function Spend({ ctx }) {
         groups={<Group title="Spend and discount" n={5}>
           <Tile label="Ad spend" info="Meta + Google + offline, prorated by days." value={fmt(k.totalSpend || 0)} delta={<Delta cur={k.totalSpend} prev={p.totalSpend} low />} sub={`Meta ${fmt(k.metaSpend || 0)} · Google ${fmt(k.googleSpend || 0)}`} />
           <Tile label="ROAS" info="Gross revenue (ex GST) ÷ total ad spend." value={`${(k.roas || 0).toFixed(2)}x`} delta={<Delta cur={k.roas} prev={p.roas} />} sub="gross ex GST ÷ spend" />
-          <Tile label="CAC" info="Total spend ÷ new customers. Lower is better." value={fmt(k.cac || 0)} delta={<Delta cur={k.cac} prev={p.cac} low />} sub="spend ÷ new customers" />
-          <Tile label="Avg discount / order" info="Average ₹ discount on discounted orders." value={dm.discValuePerOrder != null ? fmt(dm.discValuePerOrder) : '—'} sub={dm.avgDiscPct != null ? `${dm.avgDiscPct.toFixed(1)}% off on discounted orders` : ''} />
+          <Tile label="CAC" info="Total spend ÷ new customers. Lower is better." value={fmtUnit(k.cac || 0)} delta={<Delta cur={k.cac} prev={p.cac} low />} sub="spend ÷ new customers" />
+          <Tile label="Avg discount / order" info="Average ₹ discount on discounted orders." value={dm.discValuePerOrder != null ? fmtUnit(dm.discValuePerOrder) : '—'} sub={dm.avgDiscPct != null ? `${dm.avgDiscPct.toFixed(1)}% off on discounted orders` : ''} />
           <Tile label="Payback" info="Months of customer margin needed to recover CAC." value={pbm != null ? `${pbm.toFixed(1)} mo` : '—'} sub={ctx.paybackLabel ? `at ${ctx.paybackLabel}` : ''} />
         </Group>}>
         <div className="xu-chartbar"><span>Charting <b>ad spend and {lineName.toLowerCase()}</b> · {cl}</span><span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}><Seg value={line} onChange={setLine} label="Sales measure" options={[['gross', 'Gross sales'], ['net', 'Net revenue'], ['disc', 'Discount given']]} /><GranSeg value={gran} onChange={g => setGs({ rk, g })} /></span></div>
