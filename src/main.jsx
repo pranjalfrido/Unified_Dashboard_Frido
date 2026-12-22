@@ -3,9 +3,12 @@ import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import './pwa.js'
 import App from './App.jsx'
+import { ToastProvider } from './toast.jsx'
 
 createRoot(document.getElementById('root')).render(
   <BrowserRouter>
-    <App />
+    <ToastProvider>
+      <App />
+    </ToastProvider>
   </BrowserRouter>
 )

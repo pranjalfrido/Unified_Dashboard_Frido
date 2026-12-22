@@ -14,6 +14,7 @@
 //    is not shown: the page waits for the server, exactly as it did before this cache existed.
 //  - No IndexedDB (private window, blocked storage) or any storage error: plain network load, as before.
 import { authFetch } from './authFetch.js'
+import { logError } from './errorLogger.js'
 
 // Bump when the shape of a data file changes in a way old code cannot read, to drop every saved copy.
 export const DATA_CACHE_VERSION = 'v1'
@@ -188,7 +189,8 @@ async function run(url, key, uid, accept, onFresh, fetcher) {
     if (!res.ok) return { failed: true }
     const text = await res.text()
     if (saved && text === saved.text) { return { same: true } }
-    const data = JSON.parse(text)
+    let data
+    try { data = JSON.parse(text) } catch (e) { logError('dataCache.network JSON.parse', e, { url }); return { failed: true } }
     save(key, uid, url, res, text)
     return { data }
   }

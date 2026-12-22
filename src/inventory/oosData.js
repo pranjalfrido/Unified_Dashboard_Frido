@@ -47,15 +47,15 @@ export const ageOf = d => AGE_BUCKETS.find(b => d >= b.lo && d <= b.hi)?.k
 
 // The KPI tiles: totals and averages over the given rows.
 export function oosSummary(rows) {
-  const sum = f => rows.reduce((s, r) => s + (r[f] || 0), 0)
-  const withAsp = rows.filter(r => r.asp != null)
+  const safe = Array.isArray(rows) ? rows : []
+  const sum = f => safe.reduce((s, r) => s + (r[f] || 0), 0)
+  const withAsp = safe.filter(r => r.asp != null)
   return {
-    skus: rows.length,
+    skus: safe.length,
     loss: sum('lossToDate'),
     daily: sum('dailyLoss'),
-    avgDays: rows.length ? sum('daysOos') / rows.length : 0,
-    maxDays: rows.length ? Math.max(...rows.map(r => r.daysOos)) : 0,
-    // simple average of the SKUs' ASPs (SKUs without an ASP left out)
+    avgDays: safe.length ? sum('daysOos') / safe.length : 0,
+    maxDays: safe.length ? Math.max(...safe.map(r => r.daysOos ?? 0)) : 0,
     avgAsp: withAsp.length ? withAsp.reduce((s, r) => s + r.asp, 0) / withAsp.length : null,
     aspSkus: withAsp.length,
   }
@@ -63,15 +63,17 @@ export function oosSummary(rows) {
 
 // Loss so far by category, largest first ([category, loss] pairs, top `limit`).
 export function lossByCategory(rows, limit = 8) {
+  const safe = Array.isArray(rows) ? rows : []
   const m = new Map()
-  for (const r of rows) m.set(r.category, (m.get(r.category) || 0) + (r.lossToDate || 0))
+  for (const r of safe) m.set(r.category, (m.get(r.category) || 0) + (r.lossToDate || 0))
   return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit)
 }
 
 // Loss so far and SKU count per ageing bucket, in bucket order.
 export function lossByAge(rows) {
+  const safe = Array.isArray(rows) ? rows : []
   const out = AGE_BUCKETS.map(b => ({ k: b.k, loss: 0, skus: 0 }))
-  for (const r of rows) {
+  for (const r of safe) {
     const b = out.find(x => x.k === ageOf(r.daysOos))
     if (!b) continue
     b.skus++
