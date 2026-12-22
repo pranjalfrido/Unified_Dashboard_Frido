@@ -140,6 +140,10 @@ export const CA_CSS = `
 .ca-root .xu-mb .xc-sbar{margin:8px 0 6px}
 .ca-root .xu-mb .m{display:block;font-size:11px;margin-top:4px;line-height:1.35}
 .ca-root .card .xu-mb{margin-bottom:4px}
+.ca-root .ca-win{position:relative;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#5d6762;white-space:nowrap;padding:0 2px}
+.ca-root .ca-win-i{all:unset;box-sizing:border-box;width:16px;height:16px;border-radius:50%;border:1px solid #b9c4be;color:#76807b;font-size:10px;font-weight:700;font-style:italic;font-family:Georgia,serif;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.ca-root .ca-win-i:hover,.ca-root .ca-win-i:focus-visible{border-color:#17211c;color:#17211c}
+.ca-root .ca-win.open .pop{display:flex}
 .ca-root .xu-rp{width:330px;flex-direction:column;gap:6px}
 .ca-root .open>.xu-rp{display:flex}
 .ca-root .xu-rp span{font-size:12px}

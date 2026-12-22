@@ -11,7 +11,7 @@ import FilterDrawer from '../shell/FilterDrawer.jsx'
 import { ChipSlotCtx } from '../shell/filterKit.js'
 import ViewAllModal from '../shell/ViewAllModal.jsx'
 import {
-  loadAlloc, loadPinShard, int, pct, pct0, days, short, rs, rsSigned, signedInt, rupee1, dayMonYear, dowDayMon, dataTimeText, monYear, monShort,
+  loadAlloc, loadPinShard, int, pct, pct0, days, short, rs, rsSigned, signedInt, rupee1, dayMonYear, dowDayMon, dataTimeText, monYear, monShort, windowChipText,
   nameOf, accountLabel, shortName, courierOf, zoneText, BANDS, bandOfRule, downloadCSV, download, copyText, daysBetween,
 } from './allocData.js'
 import {
@@ -219,11 +219,17 @@ export default function CourierAllocDesktop({ onStatus }) {
   const ruleOk = r => (!F.wh || r.warehouse === F.wh) && (!F.zone || String(r.zones || '').includes(F.zone)) && (!F.band || bandOfRule(r) === F.band)
     && (!F.acct || r.new_account === F.acct || r.from_account === F.acct) && (!F.sure || r.sure === F.sure) && (!F.pay || !r.set_pay || r.set_pay === F.pay)
 
+  // Plain label (not a picker): the window text, with a small (i) that opens the explanation.
   const windowPop = (
-    <Pop id="win" open={open} setOpen={setOpen} icon="cal" label="Last 12 months" cls="xu-rp" title="Window">
-      <span>Rates use the last 12 full months ({monYear(meta.window.start.slice(0, 7))} – {monYear(meta.window.end.slice(0, 7))}). "Today" = {meta.window.today.map(m => monShort(m)).join('–').replace(/–.*–/, '–')}. Active = shipped since {dayMonYear(meta.window.active_since)}.</span>
-      <span className="m">Data: {meta.data_label} · built {dataTimeText(meta.generated_at.replace('T', ' '))} · new rules are published every Monday.</span>
-    </Pop>
+    <span className={`ca-win${open === 'win' ? ' open' : ''}`} data-pop="win">
+      <span className="ca-win-t">{windowChipText(meta)}</span>
+      <button type="button" className="ca-win-i" aria-label="About the data window" aria-haspopup="true" aria-expanded={open === 'win'} onClick={() => setOpen(open === 'win' ? null : 'win')}>i</button>
+      <div className="pop xu-rp" onClick={e => e.stopPropagation()}>
+        <b>Window</b>
+        <span>Rates use the last 12 full months ({monYear(meta.window.start.slice(0, 7))} – {monYear(meta.window.end.slice(0, 7))}). "Today" = {meta.window.today.map(m => monShort(m)).join('–').replace(/–.*–/, '–')}. Active = shipped since {dayMonYear(meta.window.active_since)}.</span>
+        <span className="m">Data: {meta.data_label} · built {dataTimeText(meta.generated_at.replace('T', ' '))} · new rules are published every Monday.</span>
+      </div>
+    </span>
   )
   const FLABEL = { wh: 'Warehouse', pay: 'Payment', zone: 'Zone', band: 'Weight', acct: 'Account', sure: 'How sure' }
   const fshow = (k, v) => (k === 'zone' ? (meta.zone_names[v] || v) : k === 'band' ? (BANDS.find(b => b[0] === v)?.[1] || v) : k === 'acct' ? (actives.find(a => a.account_code === v)?.display || v) : v)
