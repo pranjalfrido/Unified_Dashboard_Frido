@@ -18,9 +18,9 @@ export function enrichRow(r, totalAll) {
 const METRICS = [['Vol %', '_volPct'], ['Total', 'total'], ['Del %', '_delPct'], ['RTO %', '_rtoPct'], ['Canc %', '_cancPct'], ['FASR %', '_fasrPct'], ['RASR %', '_rasrPct'], ['EDD Breach %', '_eddBreachPct'],
   ['Avg Processing (d)', 'avg_processing_days'], ['Avg Pickup (d)', 'avg_pickup_days'], ['Avg S2D (d)', 'avg_intransit_days'], ['Avg O2D (d)', 'avg_fulfilment_days'], ['Avg RTO TAT (d)', 'avg_rto_tat_days']]
 export function groupTable(groups, rowOf, serviceName, order = 'export') {
-  // export: plain numbers; modal: shown like the table (60,292 · 84.8% · 0.8d)
+  // export: plain numbers; modal: shown like the table (60,292, 84.8%, 0.8d)
   const val = (x, k) => {
-    const v = x[k]; if (v == null || !Number.isFinite(+v)) return order === 'export' ? '' : '—'
+    const v = x[k]; if (v == null || !Number.isFinite(+v)) return order === 'export' ? '' : '\u2014'
     if (order === 'export') return k === 'total' ? +v : +(+v).toFixed(2)
     return k === 'total' ? (+v).toLocaleString('en-IN') : k.startsWith('avg_') ? `${(+v).toFixed(1)}d` : `${(+v).toFixed(1)}%`
   }
@@ -29,7 +29,7 @@ export function groupTable(groups, rowOf, serviceName, order = 'export') {
   for (const b of groups.brands) {
     const mix = [...new Set(b.accounts.map(a => a._service))]
     rows.push([...lead('Brand', b.brand, mix.length === 1 ? serviceName(mix[0]) : 'Mixed'), ...METRICS.map(([, k]) => val(rowOf(b.row), k))])
-    for (const a of b.accounts) rows.push([...lead('Account', `${b.brand} â€º ${a._label}`, serviceName(a._service)), ...METRICS.map(([, k]) => val(rowOf(a), k))])
+    for (const a of b.accounts) rows.push([...lead('Account', `${b.brand} \u203a ${a._label}`, serviceName(a._service)), ...METRICS.map(([, k]) => val(rowOf(a), k))])
   }
   rows.push([...lead('Total', 'Total', ''), ...METRICS.map(([, k]) => val(rowOf(groups.total), k))])
   const head = order === 'export' ? ['Level', 'Courier', 'Service type'] : ['Courier', 'Service type', 'Level']
