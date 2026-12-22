@@ -34,10 +34,12 @@ describe('D2C sub-tabs', () => {
     expect(my.totalRev).toBeLessThan(all.totalRev)
   })
   it('previous-period fields that are not derivable are empty, never the whole-D2C figure', () => {
-    const v = channelView(d, 'shopify', { d2cSub: 'Mobility' })
+    // the cache now carries the per-sub-channel previous period; strip it to test the "not derivable" case
+    const bare = { ...d, shopify: Object.fromEntries(Object.entries(d.shopify || {}).filter(([k]) => !/BySub$/.test(k))) }
+    const v = channelView(bare, 'shopify', { d2cSub: 'Mobility' })
     expect(v.noPrev).toBe(true); expect(v.prevOrders).toBeUndefined(); expect(v.prevDailyArr).toEqual([])
     expect(v.catPrevMap).toEqual({}); expect(v.subCatPrevMap).toEqual({})
-    const p = d2cSubPrevSummary(chSummary(d, 'shopify'), 'Mobility')
+    const p = d2cSubPrevSummary(chSummary(bare, 'shopify'), 'Mobility')
     expect(p.nOrders).toBeNull(); expect(p.netRevenueCalc).toBeNull(); expect(p.daily).toEqual([]); expect(p.skuRev).toBeNull()
     expect(p.totalRev).toBe(chSummary(d, 'shopify').subRev.Mobility)
   })
