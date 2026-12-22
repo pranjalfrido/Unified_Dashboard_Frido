@@ -27,7 +27,7 @@ import { rtdCoverDays } from './healthParity.js'
 const M = C.m
 const SPLIT = [{ key: 'rtd', label: 'RTD', color: M.green }, { key: 'raw', label: 'RAW', color: M.g3 }, { key: 'blk', label: 'Blocked', color: M.g4 }]
 
-function SummaryCard({ summary, regular, lastSalesDate, layout }) {
+function SummaryCard({ summary, regular, lastSalesDate, layout, dead = [] }) {
   const doi = summary.doi
   const rtdCover = rtdCoverDays(regular.rtdInvt, summary.totalAvgSale)
   const metrics = [
@@ -41,6 +41,7 @@ function SummaryCard({ summary, regular, lastSalesDate, layout }) {
     { key: 'tot', label: 'Total avg sale', value: `${fmtNum(summary.totalAvgSale)}/day`, def: 'Average units sold per day across all sales types (B2C + B2B + PO).' },
     { key: 'doi', label: 'Days of inventory', value: `${fmtDays(doi)} days`, status: doi <= 15 ? 'bad' : undefined, def: 'Total units ÷ average units sold per day (or order allocation, if higher).' },
     { key: 'cover', label: 'Ready-to-ship cover', value: rtdCover == null ? '—' : `${fmtInt(rtdCover)} days`, def: 'Ready-to-dispatch units ÷ total avg sale: how many days the stock that can ship today would last.' },
+    { key: 'dead', label: 'Dead stock', value: `${fmtNum(dead.reduce((a, r) => a + (r.totalInvt || 0), 0))} units`, def: 'Units in the sub-categories listed under Dead stock below (more than 200 days of inventory, or no sale with over 200 units). Same list as the desktop Dead stock table.' },
   ]
   const parts = [{ ...SPLIT[0], value: regular.rtdInvt }, { ...SPLIT[1], value: regular.rawInvt }, { ...SPLIT[2], value: regular.rawBlockedInvt }]
   return (
@@ -129,7 +130,7 @@ export default function InventoryHealthMobile({ data, regular, locations, lastSa
   const [oosOpen, setOosOpen] = useState(false)
   return (
     <div className="inv-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, flex: 1, background: M.bg, padding: '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' }}>
-      {!showDetailOnly && <SummaryCard summary={data.summary} regular={regular} lastSalesDate={lastSalesDate} layout={layout} />}
+      {!showDetailOnly && <SummaryCard summary={data.summary} regular={regular} lastSalesDate={lastSalesDate} layout={layout} dead={dead} />}
       {!showDetailOnly && <OosEntryRow data={oos.data} error={oos.error} retry={oos.retry} onOpen={() => setOosOpen(true)} />}
       {!showDetailOnly && <WarehouseCard locations={locations} onSeeStock={seeStock} />}
       {!showDetailOnly && webSkus && <WebsiteVsWarehouse skus={webSkus} />}
