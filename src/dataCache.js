@@ -15,6 +15,7 @@
 //  - No IndexedDB (private window, blocked storage) or any storage error: plain network load, as before.
 import { authFetch } from './authFetch.js'
 import { splitLegacyIntl } from './intlSplit.js' // B1: old cache files still carry International inside chMap.Shopify
+import { logError } from './errorLogger.js'
 
 // Bump when the shape of a data file changes in a way old code cannot read, to drop every saved copy.
 export const DATA_CACHE_VERSION = 'v2' // v2: inv-data-*.json gained per-SKU d2cUnits365 + d2cUnits365AsOf (21 Dec 2026)
@@ -189,7 +190,8 @@ async function run(url, key, uid, accept, onFresh, fetcher) {
     if (!res.ok) return { failed: true }
     const text = await res.text()
     if (saved && text === saved.text) { return { same: true } }
-    const data = splitLegacyIntl(JSON.parse(text))
+    let data
+    try { data = splitLegacyIntl(JSON.parse(text)) } catch (e) { logError('dataCache.network JSON.parse', e, { url }); return { failed: true } }
     save(key, uid, url, res, text)
     return { data }
   }

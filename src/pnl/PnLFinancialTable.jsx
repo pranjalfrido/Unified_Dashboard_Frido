@@ -51,7 +51,7 @@ import { buildFinancialRows, MIN_REV_FOR_RATIOS } from './financialRows.js'
 // sndBySku: {sku: totalSndCost} — real SnD cost per SKU. Shopify/D2C: summed 4-component cost
 // breakdown (logistics/fulfilment/paymentGw/softwareFee, computed in PnLPage.jsx's shSndBySku from
 // public/snd-rates.json) collapsed to one number per SKU — no consumer here needs the individual
-// components. Amazon SC/VC/All: settlement-report / margin-slab based (see amzSC/amzVCMatrix in
+// components. Amazon SC/VC/All: settlement-report / stock-movement (₹10/kg) based (see amzSC/amzVCMatrix in
 // api/bq.js). Other channels don't have per-SKU cost data wired yet.
 // showMarketing: whether to render the Mktg Spend/Spend %/CM2 % columns at all — Amazon's
 // Seller Central and Vendor Central views stop at CM1 % (marketing spend is only mapped on the

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { authFetch } from '../authFetch.js'
+import { logError } from '../errorLogger.js'
 
 // Product Cost Analysis data for one sub-tab (source). The summary carries the end month only; other
 // months' SKU rows are fetched when picked (or for the Excel export), the Gaps lists when Gaps is opened. Keeps every
@@ -45,12 +46,18 @@ export function useProductCost(source, range) {
   // Every month's rows (Excel "all months"): returns the rows once they are all here.
   const loadAll = useCallback(async () => {
     if (!d0) return { rows: [], skus: {} }
-    const got = await Promise.all(d0.range.filter(m => !loadedMonths.has(m)).map(m => post({ ...base, action: 'rows', month: m })))
-    const rows = [...d0.rows, ...Object.values(months).flatMap(x => x.rows), ...got.flatMap(x => x.rows)]
-    const skus = Object.assign({}, d0.skus, ...Object.values(months).map(x => x.skus), ...got.map(x => x.skus))
+    let got
+    try {
+      got = await Promise.all(d0.range.filter(m => !loadedMonths.has(m)).map(m => post({ ...base, action: 'rows', month: m })))
+    } catch (e) {
+      logError('useProductCost.loadAll', e, { source, range })
+      return { rows: [], skus: {}, error: e.message }
+    }
+    const rows = [...(d0.rows || []), ...Object.values(months).flatMap(x => x.rows || []), ...got.flatMap(x => x.rows || [])]
+    const skus = Object.assign({}, d0.skus, ...Object.values(months).map(x => x.skus || {}), ...got.map(x => x.skus || {}))
     const seen = new Set()
     return { rows: rows.filter(r => { const k = `${r.k}|${r.m}`; if (seen.has(k)) return false; seen.add(k); return true }).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.m < b.m ? -1 : 1)), skus }
-  }, [d0, base, loadedMonths, months])
+  }, [d0, base, loadedMonths, months, source, range])
 
   const loadGaps = useCallback(() => {
     if (!base || d0?.gaps || (gaps.key === dataKey && gaps.data) || inflight.current.has(`${dataKey}|gaps`)) return
