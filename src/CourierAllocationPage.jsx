@@ -1,9 +1,12 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react'
+import { useBreakpoint } from './responsive/useBreakpoint.js'
 import { C as BASE_C, fmt, fmtN, exportCSV } from './utils.js'
 import { Card, Delta } from './components.jsx'
 import { authFetch } from './authFetch.js'
 import { MSkeletonStack } from './shell/Skeleton.jsx'
 import { isPhoneShell } from './shell/seriesPalette.js'
+
+const CourierAllocMobile = lazy(() => import('./allocation/CourierAllocMobile.jsx'))
 
 // Same t3 darkening as the Logistics Cost tabs this page opens from — #94939F is 3.03:1 on
 // a white card and fails WCAG AA at the 9.5-11px these labels run at.
@@ -33,7 +36,13 @@ const METRICS = [
   { k: 'transitDays', label: 'Transit', fmt: v => `${v.toFixed(1)}d` },
 ]
 
-export default function CourierAllocationPage({ onBack }) {
+// Below 1024 px (phone, tablet, phone landscape) the page is the read-only phone view; the old layout below is unchanged.
+export default function CourierAllocationPage(props) {
+  const bp = useBreakpoint()
+  return bp.width < 1024 || bp.isPhoneLandscape ? <Suspense fallback={<MSkeletonStack kind="dash" label="Loading courier allocation" />}><CourierAllocMobile /></Suspense> : <CourierAllocationOld {...props} />
+}
+
+function CourierAllocationOld({ onBack }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState(null)

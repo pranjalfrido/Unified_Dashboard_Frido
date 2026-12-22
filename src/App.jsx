@@ -45,6 +45,7 @@ import AgentActivityPage from './AgentActivityPage.jsx'
 import PurchaseLedgerPage from './PurchaseLedgerPage.jsx'
 import PackagingBomPage from './PackagingBomPage.jsx'
 import CourierAllocationPage from './CourierAllocationPage.jsx'
+import { publishPhoneHeaderExtras } from './shell/phoneHeaderExtras.js'
 import CnReceivedPage from './cn/CnReceivedPage.jsx'
 import { supabase } from './supabase.js'
 import { overviewSectionsFor, OVERVIEW_ALL_SECTIONS } from './overview/sectionAccess.js'
@@ -5205,8 +5206,26 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
   // first ⋯ item, a red dot on ⋯ while there are any), optional chips / sub-tabs / "Filtered:" strip,
   // and it folds to one 42px bar while scrolling down. Laptop and tablet keep the bar further below.
   const phone = bp.width <= 768 || bp.isPhoneLandscape
+  const ownsHeader = page === 'courier-allocation' && (bp.width < 1024 || bp.isPhoneLandscape)
+  const nAlerts = combinedAlerts.length
+  useEffect(() => {
+    if (!ownsHeader) return undefined
+    publishPhoneHeaderExtras({
+      notifications: { count: nAlerts, onOpen: () => setTimeout(() => setAlertsOpen(true), 350) },
+      liveItem: isAdmin ? { id: 'live-users', label: liveCount == null ? 'Live users' : `Live users (${liveCount})`, onSelect: () => setTimeout(() => setLiveOpen(true), 350) } : null,
+    })
+    return () => publishPhoneHeaderExtras(null)
+  }, [ownsHeader, nAlerts, isAdmin, liveCount])
   // Pulse draws its own header on phones too (history · conversation title · new question · ⋯).
   if (page === 'ask') return null
+  // Courier allocation draws its own header below 1024 px (like Pulse); App only keeps the sheets and hands over what the header
+  // needs (Notifications, Live users) through shell/phoneHeaderExtras.js.
+  if (ownsHeader) return (
+    <>
+      <AlertsSheet open={alertsOpen} onClose={() => setAlertsOpen(false)} alerts={combinedAlerts} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={userId} onNav={onAlertNav} onOpenNotifSettings={() => setPage('notifications')} />
+      <LiveSheet isAdmin={isAdmin} open={liveOpen} onClose={() => setLiveOpen(false)} />
+    </>
+  )
   if (phone) {
     const notifications = { count: combinedAlerts.length, onOpen: () => setTimeout(() => setAlertsOpen(true), 350) }
     const datePill = (f, setF, refresh, busy) => <div className="tnav-right"><DateRangePicker filters={f} setFilters={setF} onRefresh={refresh} loading={busy} /></div>
