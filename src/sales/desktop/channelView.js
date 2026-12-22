@@ -39,8 +39,7 @@ export const offlineSubMatch = sub => r => {
   if (!sub || sub === 'all') return true
   if (sub === 'b2b') return isB2B(sc)
   if (sub === 'Stockist') return isStockist(sc)
-  if (sub === 'MTGT') return sc === 'MTGT'
-  if (sub === 'misc') return !isB2B(sc) && !isStockist(sc) && sc !== 'MTGT'
+  if (sub === 'misc') return !isB2B(sc) && !isStockist(sc)
   return sc === sub
 }
 
@@ -386,7 +385,7 @@ export function entityRows(data, id, { sub, prevSub = null, d2cSub = null } = {}
   }
   if (id === 'offline') {
     const prev = Object.fromEntries((o.prevBySub || []).map(r => [r.subChannel, r]))
-    const rows = (o.totalsBySub || []).filter(offlineSubMatch(sub)).map(r => ({ key: r.subChannel, name: r.subChannel.replace(/^(Offline_B2B_|Stockist_)/, ''), type: isB2B(r.subChannel) ? 'B2B' : isStockist(r.subChannel) ? 'Stockist' : r.subChannel === 'MTGT' ? 'MT / GT' : 'Other',
+    const rows = (o.totalsBySub || []).filter(offlineSubMatch(sub)).map(r => ({ key: r.subChannel, name: r.subChannel.replace(/^(Offline_B2B_|Stockist_)/, ''), type: isB2B(r.subChannel) ? 'B2B' : isStockist(r.subChannel) ? 'Stockist' : 'Other',
       value: num(r.revSales), net: offlineNet([r]).netRev, orders: num(r.orders), units: num(r.units), returnPct: num(r.revSales) > 0 ? Math.abs(num(r.cnRev)) / num(r.revSales) * 100 : null, prev: prev[r.subChannel] ? num(prev[r.subChannel].revSales) : null }))
     return { title: 'Sub-channels', rows, hasType: true, returnLabel: 'Credit notes %' }
   }

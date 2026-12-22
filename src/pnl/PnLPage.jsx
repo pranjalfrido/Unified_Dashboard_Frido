@@ -217,7 +217,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   const allowedPnlTabs = PNL_TABS.filter(t => !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[t.id]))
   const [activeTabLocal, setActiveTabLocal] = useState('all')
   const [amzChannelViewLocal, setAmzChannelViewLocal] = useState('all') // 'all' | 'sc' | 'vc'
-  const [offlineSubLocal, setOfflineSubLocal] = useState('all') // 'all' | 'b2b' | 'Stockist' | 'MTGT' | 'misc'
+  const [offlineSubLocal, setOfflineSubLocal] = useState('all') // 'all' | 'b2b' | 'Stockist' | 'misc'
   // D2C is India-only permanently (International orders live under their own top-level
   // "International" PnL tab) — no region toggle/state needed here anymore.
   const [d2cSubChLocal, setD2cSubChLocal] = useState('all') // 'all' | 'MyFrido' | 'Mobility'
@@ -755,13 +755,13 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   // how many units it actually covered). fulfilmentForWeight brackets to the highest slab <= the
   // given weight (D2C/EBO's rateForSlab does an exact match instead, since they always have a
   // real discrete weightSlab value per order-line; offline's item-master weight is continuous).
-  // Scoped to the selected offlineSub (all/b2b/Stockist/MTGT/misc) the same way offSkuData/
+  // Scoped to the selected offlineSub (all/b2b/Stockist/misc) the same way offSkuData/
   // offSubCatData above are; "all" combines every sub-channel's units/weight per SKU first, so a
   // SKU sold across multiple sub-channels is costed once on its true combined total.
   const OFFLINE_TRANSPORT_PER_KG = 8
   // Payment gateway fee = 1.1% of (gross, exc-GST) Sales revenue — confirmed 2026-08-20, applies
   // only to sub-channels that actually take card/UPI payment at point of sale (B2B, Stockist);
-  // MT GT and Miscellaneous settle by other means (credit terms / cash-and-carry) so no gateway
+  // Miscellaneous settles by other means (credit terms / cash-and-carry) so no gateway
   // fee applies there. Must be computed per (subChannel, sku) row BEFORE the cross-sub-channel
   // aggregation below — collapsing rows into one bySku total first would lose which sub-channel
   // each unit of revenue came from, silently applying (or skipping) the fee for the wrong rows
@@ -780,8 +780,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     const filtered = offlineSub === 'all' ? rows
       : offlineSub === 'b2b' ? rows.filter(r => isB2B(r.subChannel))
       : offlineSub === 'Stockist' ? rows.filter(r => isStockist(r.subChannel))
-      : offlineSub === 'MTGT' ? rows.filter(r => r.subChannel === 'MTGT')
-      : offlineSub === 'misc' ? rows.filter(r => !isB2B(r.subChannel) && !isStockist(r.subChannel) && r.subChannel !== 'MTGT')
+      : offlineSub === 'misc' ? rows.filter(r => !isB2B(r.subChannel) && !isStockist(r.subChannel))
       : rows.filter(r => r.subChannel === offlineSub)
     const bySku = {}
     filtered.forEach(row => {
@@ -1510,10 +1509,9 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
       if (offlineSub === 'all') return rows
       if (offlineSub === 'b2b') return rows.filter(r => isOffB2B(r.subChannel))
       if (offlineSub === 'Stockist') return rows.filter(r => isOffStockist(r.subChannel))
-      if (offlineSub === 'MTGT') return rows.filter(r => r.subChannel === 'MTGT')
-      // Miscellaneous: catch-all for any offline SubChannel that isn't B2B/Stockist/MTGT — picks
+      // Miscellaneous: catch-all for any offline SubChannel that isn't B2B/Stockist (MT GT is excluded at the source) — picks
       // up new SubChannel values (e.g. a future BQ sync) automatically with no code change needed.
-      if (offlineSub === 'misc') return rows.filter(r => !isOffB2B(r.subChannel) && !isOffStockist(r.subChannel) && r.subChannel !== 'MTGT')
+      if (offlineSub === 'misc') return rows.filter(r => !isOffB2B(r.subChannel) && !isOffStockist(r.subChannel))
       return rows.filter(r => r.subChannel === offlineSub)
     }
     // Offline has no Cancel/RTO/Return/CIR order-status concept — its equivalent of a "return" is
@@ -1537,7 +1535,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     // sub-category (blank or the server's 'Others' fallback, or none of its SKUs sold) are spread over
     // the whole sub-tab by revenue share.
     // COGS stays on gross units — credit notes carry no unit count.
-    const offSubTabOf = sc => (isOffB2B(sc) ? 'b2b' : isOffStockist(sc) ? 'Stockist' : sc === 'MTGT' ? 'MTGT' : 'misc')
+    const offSubTabOf = sc => (isOffB2B(sc) ? 'b2b' : isOffStockist(sc) ? 'Stockist' : 'misc')
     const offSkuAgg = {}
     filterOffSub(off.skuRows || []).forEach(x => {
       const tab = offSubTabOf(x.subChannel)
@@ -2109,7 +2107,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   if (!data || !channelData) return null
   const subOpts = activeTab === 'shopify' ? [{ id: 'all', label: 'Overall' }, { id: 'MyFrido', label: 'MyFrido' }, { id: 'Mobility', label: 'Mobility' }].map(o => ({ ...o, active: !activeTool && d2cSubCh === o.id, onPick: () => { setActiveTool(null); setD2cSubCh(o.id) } }))
     : activeTab === 'amazon' ? [{ id: 'all', label: 'Overall' }, { id: 'sc', label: 'Seller Central' }, { id: 'vc', label: 'Vendor Central' }].map(o => ({ ...o, active: amzChannelView === o.id, onPick: () => setAmzChannelView(o.id) }))
-    : activeTab === 'offline' ? [{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'MTGT', label: 'MT GT' }, { id: 'misc', label: 'Miscellaneous' }].map(o => ({ ...o, active: !activeTool && offlineSub === o.id, onPick: () => { setActiveTool(null); setOfflineSub(o.id) } }))
+    : activeTab === 'offline' ? [{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'misc', label: 'Miscellaneous' }].map(o => ({ ...o, active: !activeTool && offlineSub === o.id, onPick: () => { setActiveTool(null); setOfflineSub(o.id) } }))
     : null
   const toolList = activeTab === 'shopify' ? PNL_TOOLS : activeTab === 'offline' ? OFFLINE_TOOLS : []
   const subTools = toolList.map(t => ({ id: t.id, label: t.label, active: activeTool === t.id, onPick: () => { setToolProduct(null); setActiveTool(activeTool === t.id ? null : t.id) } }))
@@ -2197,7 +2195,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
           )}
           {activeTab === 'offline' && (
             <>
-              {[{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'MTGT', label: 'MT GT' }, { id: 'misc', label: 'Miscellaneous' }].map((opt, i) => (
+              {[{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'misc', label: 'Miscellaneous' }].map((opt, i) => (
                 <div key={opt.id} style={{ display: 'flex', alignItems: 'center' }}>
                   {i > 0 && <div style={{ width: 1, height: 14, background: '#E3E0D8', margin: '0 2px' }} />}
                   <button onClick={() => { setActiveTool(null); setOfflineSub(opt.id) }} style={{ fontSize: 12, fontWeight: !activeTool && offlineSub === opt.id ? 700 : 500, padding: '5px 14px', borderRadius: 7, border: 'none', background: !activeTool && offlineSub === opt.id ? C.acs : 'transparent', color: C.t1, cursor: 'pointer' }}>{opt.label}</button>
@@ -2205,7 +2203,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
               ))}
               {/* Offline's own planning tool — same gold-brown pill treatment as D2C's tools,
                   pushed to the right (marginLeft: auto) since it's a forward pricing calculator
-                  unrelated to the B2B/Stockist/MT GT/Misc sub-channel toggle to its left. */}
+                  unrelated to the B2B/Stockist/Misc sub-channel toggle to its left. */}
               <div style={{ display: 'flex', alignItems: 'center', marginLeft: 'auto', paddingLeft: 10, borderLeft: `1px solid ${C.border}`, gap: 4 }}>
                 {OFFLINE_TOOLS.map(tool => {
                   const isActive = activeTool === tool.id

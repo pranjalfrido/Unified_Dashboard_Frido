@@ -90,7 +90,7 @@ const VIEWS = [
   { tab: 'ebo' },
   ...['all', 'sc', 'vc'].map(amz => ({ tab: 'amazon', amz })),
   ...['flipkart', 'blinkit', 'cred', 'firstcry', 'instamart', 'zepto', 'myntra', 'international'].map(tab => ({ tab })),
-  ...['all', 'b2b', 'Stockist', 'MTGT', 'misc'].map(off => ({ tab: 'offline', off })),
+  ...['all', 'b2b', 'Stockist', 'misc'].map(off => ({ tab: 'offline', off })),
 ]
 const TOOLS = [['shopify', 'priceSimulator', 'PriceSimulator'], ['shopify', 'breakevenRoas', 'BreakevenRoasCalculator'], ['offline', 'b2bCosting', 'B2BCostingCalculator'], ['offline', 'poApproval', 'POApprovalChecker']]
 const ADS_TABS = ['shopify', 'amazon', 'flipkart', 'blinkit', 'zepto', 'instamart']

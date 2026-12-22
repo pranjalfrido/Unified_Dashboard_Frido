@@ -1521,7 +1521,7 @@ async function handlerCore(req, res) {
     offCitiesPrev: `WITH q AS (${prevBase}) SELECT SubChannel, INITCAP(TRIM(City)) AS city, ROUND(SUM(CASE WHEN Order_Status='Sales' THEN SellingPrice_Inc_GST ELSE 0 END),0) AS rev FROM q WHERE Channel='offline_sales' AND City IS NOT NULL AND TRIM(City) != '' AND Order_Status='Sales' GROUP BY SubChannel, city`,
     // offStateTotal removed — derived from offlineState rows in payload
     // offCityTotal removed — derived from offlineCity rows in payload
-    // Region/City_Tier columns are unpopulated for Stockist/MTGT distributor records, so derive
+    // Region/City_Tier columns are unpopulated for Stockist (and former MT GT) distributor records, so derive
     // from State via pincode_city_master (same pattern as CRED/Firstcry's crRegion/crTier) instead
     // of relying on the raw Region/City_Tier columns which only exist for Shopify B2B rows.
     offlineRegion: `WITH q AS (${baseWithCN}), sm AS (SELECT DISTINCT State, Region FROM \`frido-429506.production.pincode_city_master\` WHERE State IS NOT NULL AND Region IS NOT NULL) SELECT q.SubChannel, sm.Region AS region, COUNT(DISTINCT CASE WHEN q.Order_Status='Sales' THEN q.OrderId END) AS orders, SUM(CASE WHEN q.Order_Status='Sales' THEN q.SellingPrice_Inc_GST ELSE 0 END) AS rev, SUM(CASE WHEN q.Order_Status='Sales' THEN q.ItemQty WHEN q.Order_Status='Credit Note' THEN -q.ItemQty ELSE 0 END) AS units FROM q JOIN sm ON UPPER(TRIM(q.State)) = UPPER(TRIM(sm.State)) WHERE q.Channel='offline_sales' AND q.Order_Status IN ('Sales','Credit Note') GROUP BY q.SubChannel, region ORDER BY rev DESC`,
