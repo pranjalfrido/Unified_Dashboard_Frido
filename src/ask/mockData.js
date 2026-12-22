@@ -9,7 +9,9 @@ export const CATEGORY_COLORS = {
   Customer: { bg: '#E0F2FE', text: '#0C4A6E' },
 };
 
-export async function sendMessage(conversationMessages, callerToken) {
+// onStatus (optional): called with each status line ({ id, text, state: 'start' | 'done', ms }) while NavAI works. With it the
+// request asks for the NDJSON stream; a server that answers with plain JSON (old connector, streaming off) works as before.
+export async function sendMessage(conversationMessages, callerToken, onStatus) {
   // Only the message being sent carries file contents (m.attachments, in memory for this request). Saved chats keep
   // just the file names (m.files), so a follow-up needs the file attached again.
   const hasFiles = conversationMessages.some(m => m.attachments?.length);
@@ -20,6 +22,7 @@ export async function sendMessage(conversationMessages, callerToken) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         callerToken,
+        ...(onStatus ? { stream: true } : {}),
         messages: conversationMessages
           .filter(m => m.text && m.text.trim())
           .map(m => ({
@@ -38,7 +41,9 @@ export async function sendMessage(conversationMessages, callerToken) {
     throw new Error(sendFailureMessage(res.status, err.error, hasFiles));
   }
 
-  const data = await res.json();
+  const data = /application\/x-ndjson/.test(res.headers.get('content-type') || '') && res.body
+    ? await readStream(res, onStatus, hasFiles)
+    : await res.json();
   return {
     id: 'r' + Date.now(),
     role: 'assistant',
@@ -62,4 +67,31 @@ export function sendFailureMessage(status, serverMsg = '', hasFiles = false) {
     return hasFiles ? "NavAI couldn't answer with this file. Try again, or try a screenshot." : "NavAI couldn't answer this time. Try again.";
   }
   return serverMsg || `Server error ${status}`;
+}
+
+// The NDJSON reply: status lines go to onStatus, pings are ignored, the one "answer" line is the result, an "error" line throws.
+export async function readStream(res, onStatus, hasFiles = false) {
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  let answer = null;
+  const handle = line => {
+    if (!line.trim()) return;
+    let ev;
+    try { ev = JSON.parse(line); } catch { return; }
+    if (ev.type === 'status') { if (onStatus) onStatus(ev); }
+    else if (ev.type === 'answer') answer = ev;
+    else if (ev.type === 'error') throw new Error(sendFailureMessage(ev.status || 500, ev.error, hasFiles));
+  };
+  for (;;) {
+    let chunk;
+    try { chunk = await reader.read(); } catch { throw new Error(sendFailureMessage(0, '', hasFiles)); }
+    if (chunk.done) break;
+    buf += dec.decode(chunk.value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, i)); buf = buf.slice(i + 1); }
+  }
+  handle(buf);
+  if (!answer) throw new Error(sendFailureMessage(502, '', hasFiles));
+  return answer;
 }

@@ -7,9 +7,11 @@ export const QUADRANTS = [
 ]
 
 export function matrixPoints(rows, bar) {
-  const pts = rows.filter(r => r.cm1Pct != null && r.gross > 0).map(r => ({ key: `${r.cat}::${r.sc}`, row: r, x: r.gross, y: r.cm1Pct }))
+  const safe = Array.isArray(rows) ? rows : []
+  const pts = safe.filter(r => r.cm1Pct != null && r.gross > 0).map(r => ({ key: `${r.cat}::${r.sc}`, row: r, x: r.gross, y: r.cm1Pct }))
+  if (!pts.length) return { pts: [], median: 0 }
   const xs = pts.map(p => p.x).sort((a, b) => a - b)
-  const median = xs.length ? (xs.length % 2 ? xs[(xs.length - 1) / 2] : (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2) : 0
+  const median = xs.length % 2 ? xs[(xs.length - 1) / 2] : (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2
   pts.forEach(p => { p.q = p.x >= median ? (p.y >= bar ? 'stars' : 'fix') : (p.y >= bar ? 'grow' : 'review') })
   return { pts, median }
 }

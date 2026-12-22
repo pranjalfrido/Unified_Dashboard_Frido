@@ -6,7 +6,7 @@
 //   desktop ≥ 1280: 6 KPI tiles in a row, trend + source mix side by side
 // Data: POST /api/inward (one call per filter change, cached server-side) + Inventory Health's own
 // feed for current stock / Avg Sale / DOI (passed in as invData), so those match Health exactly.
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react'
 import { createPortal } from 'react-dom'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { IC, SearchableMultiSelect, ExportButton } from './theme.jsx'
@@ -19,6 +19,9 @@ import FilterPicker from '../responsive/FilterPicker.jsx'
 import FullScreenTable from '../responsive/FullScreenTable.jsx'
 import FullScreenList from '../responsive/FullScreenList.jsx'
 import MasterTrendCard from '../responsive/MasterTrendCard.jsx'
+import { CardState } from '../shell/Skeleton.jsx'
+import { SERIES } from '../shell/seriesPalette.js'
+import { istToday, agoText, ageDays, ACTIVE_DAYS } from './desktop/inward/inwardModel.js'
 import {
   SOURCE_TYPES, SOURCE_COLORS, autoGrain, rollup, fmtBucket, fmtDayYear, fmtRange, pctChange,
   stockIndex, attachStock, toTsv, toCsv, fmtUnits, fmtRatio, fmtPct,
@@ -259,10 +262,12 @@ export function Legend({ items, isPhone }) {
 // "View all N →" link that opens the shared FullScreenList (search + sort + Total row). No table,
 // no nested scroll container anywhere on the base phone card — only the full-screen view scrolls.
 // Source tag colours: reused verbatim from the mockup's .dom/.imp/.inh/.unm CSS classes.
+// Phone: the chart-theme greens (5-shade ramp from shell/seriesPalette.js, spread like barTheme.js), not the blue / amber source colours.
+const PHONE_SOURCE_COLORS = { Domestic: SERIES[0], Import: SERIES[2], Inhouse: SERIES[3], Unmapped: SERIES[4] }
 const SOURCE_TAG_STYLE = {
-  Domestic: { bg: '#e3efe8', fg: '#1f5a3d' },
-  Import: { bg: '#e3ecf6', fg: '#2c5a86' },
-  Inhouse: { bg: '#fbeedd', fg: '#9a5a12' },
+  Domestic: { bg: '#d5e6db', fg: '#1f5a3d' },
+  Import: { bg: '#e3efe8', fg: '#2f7a55' },
+  Inhouse: { bg: '#eef5f0', fg: '#3f6b52' },
   Unmapped: { bg: '#eee', fg: '#555' },
 }
 function SourceTag({ sourceType }) {
@@ -444,6 +449,9 @@ function VendorMasterPhoneCard({ rows, onDrill }) {
   const [selected, setSelected] = useState(null)
   const [product, setProduct] = useState(null) // the tapped sub-category, within `selected` — one level deeper
   const name = r => r.vendor
+  // Desktop Vendor master: Status (Active = a GRN in the last 30 days) and the age of the last GRN
+  const today = istToday()
+  const vStatus = r => { const a = ageDays(r.lastGrn, today); return a != null && a <= ACTIVE_DAYS ? 'Active' : 'Inactive' }
   const sorts = [
     { key: 'lastGrn', label: 'Last GRN', value: r => r.lastGrn || '', format: r => fmtDayYear(r.lastGrn) },
     { key: 'rangeUnits', label: 'Units (range)', value: r => r.rangeUnits, format: r => fmtUnits(r.rangeUnits) },
@@ -456,7 +464,7 @@ function VendorMasterPhoneCard({ rows, onDrill }) {
         padding: '10px 12px', fontSize: 13, color: M.muted, fontFamily: 'var(--font)', cursor: 'pointer', textAlign: 'left',
       }}>⌕ Search any vendor, even if not inwarded in this range</button>
       <FullScreenList open={full} onClose={() => setFull(false)} title="Vendor master" noun="vendors" items={rows} sorts={sorts} initialSort="lastGrn"
-        name={name} sub={r => `${r.sourceType} · Lifetime ${fmtUnits(r.lifetimeGrns)} GRNs · ${fmtUnits(r.lifetimeUnits)} units · ${fmtUnits(r.skuCount)} SKUs`}
+        name={name} sub={r => `${r.sourceType} · ${vStatus(r)} · last GRN ${agoText(r.lastGrn, today) || '—'} · ${fmtUnits(r.lifetimeUnits)} units`}
         searchText={r => `${r.vendor} ${r.sourceType || ''}`} rowLayout="line"
         onSelect={setSelected} />
       <BottomSheet open={!!selected} onClose={() => setSelected(null)} title={selected?.vendor || ''} subtitle={selected?.sourceType || ''}>
@@ -468,6 +476,8 @@ function VendorMasterPhoneCard({ rows, onDrill }) {
               <MasterDetailTile label="Lifetime GRNs" value={fmtUnits(selected.lifetimeGrns)} />
               <MasterDetailTile label="Lifetime units" value={fmtUnits(selected.lifetimeUnits)} />
               <MasterDetailTile label="SKUs supplied" value={fmtUnits(selected.skuCount)} />
+              <MasterDetailTile label="Status" value={vStatus(selected)} />
+              <MasterDetailTile label="Units / GRN" value={selected.lifetimeGrns > 0 ? fmtUnits(Math.round(selected.lifetimeUnits / selected.lifetimeGrns)) : '—'} />
             </div>
             {!!(selected.productsSupplied || []).length && (
               <div style={{ marginTop: 14 }}>
@@ -547,7 +557,7 @@ function InwardFilterSheet({ open, onClose, opts, filters, setFilters }) {
 }
 
 // ── Desktop filter panel body (shared by the popover below) ─────────────────────────────
-function DesktopFilterFields({ opts, filters, setFilters }) {
+export function DesktopFilterFields({ opts, filters, setFilters }) {
   const [sku, setSku] = useState(filters.sku || '')
   // A chip removal / Clear all changes filters.sku from outside: follow it (adjusting during render).
   const [seenSku, setSeenSku] = useState(filters.sku || '')
@@ -569,7 +579,7 @@ function DesktopFilterFields({ opts, filters, setFilters }) {
       <SearchableMultiSelect label="Category" options={opts.categories || []} selected={filters.category || []} onChange={set('category')} width="100%" />
       <SearchableMultiSelect label="Sub-category" options={[...new Set(subOpts)]} selected={filters.subCategory || []} onChange={set('subCategory')} width="100%" />
       {inwardFilterCount(filters) > 0 && (
-        <button type="button" onClick={() => setFilters({})} style={{ ...btnStyle(false), height: 34, color: IC.negative, width: '100%' }}>Clear all</button>
+        <button type="button" className="fd-dup" onClick={() => setFilters({})} style={{ ...btnStyle(false), height: 34, color: IC.negative, width: '100%' }}>Clear all</button>
       )}
     </div>
   )
@@ -653,7 +663,7 @@ function FilterChips({ filters, setFilters, isPhone }) {
 // Drill-down for a SKU or vendor row: its last 10 distinct GRN days (full history, not bound by
 // the page's date filter), each with that day's total units and GRN count. Same shape for both —
 // mode: 'sku' (id = SKU code) or 'vendor' (id = unified vendor name).
-function LastGrnDrill({ mode, id, subtitle, isPhone, onClose, range }) {
+export function LastGrnDrill({ mode, id, subtitle, isPhone, onClose, range }) {
   const { data, loading, error } = useLastGrnDays(mode, id, range)
   useEffect(() => {
     if (isPhone) return
@@ -768,7 +778,13 @@ function PhoneMasterCard({ k, delta, trend, grain, meta, layout }) {
 }
 
 // ── The page ──────────────────────────────────────────────────────────────────────────────
-export default function InwardPage({ data, loading, error, status, invData, invLoading, filters, setFilters, sidebarTop, sheetOpen, setSheetOpen }) {
+// New desktop layout (admin "Use new layout", ≥ 1024 px): the page is rebuilt in src/inventory/desktop/inward. Phone / tablet / old layout: the page below, unchanged.
+const InwardDesktopV2 = lazy(() => import('./desktop/inward/InwardDesktopV2.jsx'))
+export default function InwardPage(props) {
+  return props.v2 ? <Suspense fallback={null}><InwardDesktopV2 {...props} /></Suspense> : <InwardPageLegacy {...props} />
+}
+
+function InwardPageLegacy({ data, loading, error, status, invData, invLoading, filters, setFilters, sidebarTop, sheetOpen, setSheetOpen, onRetry }) {
   const { isPhone, width } = usePhone()
   const [grainSel, setGrainSel] = useState('auto')
   const [drill, setDrill] = useState(null)
@@ -932,7 +948,8 @@ export default function InwardPage({ data, loading, error, status, invData, invL
   const vendorMasterSearchFn = (r, q) => r.vendor.toLowerCase().includes(q) || String(r.sourceType || '').toLowerCase().includes(q)
 
   const loadingFirst = !data && !error
-  const skel = hgt => <div aria-busy="true" style={{ height: hgt, borderRadius: isPhone ? M.radius.card : 16, background: isPhone ? '#ebe8e1' : IC.surface, opacity: 0.7, pointerEvents: 'none' }} />
+  // Phone / tablet: the shared skeleton (phone shapes, shimmer, 8 s note); laptop keeps its grey block.
+  const skel = hgt => (isPhone ? <CardState m loading shape={hgt >= 280 ? 'hero' : 'chart'} height={hgt} label="Loading inward" /> : <div aria-busy="true" style={{ height: hgt, borderRadius: 16, background: IC.surface, opacity: 0.7, pointerEvents: 'none' }} />)
 
   // Full GRN-level export (every raw line, not aggregated) for the Data quality panel — fetched on
   // click, not held in page state, since it can be thousands of rows across the whole selected range.
@@ -978,7 +995,8 @@ export default function InwardPage({ data, loading, error, status, invData, invL
       <FilterChips filters={filters} setFilters={setFilters} isPhone={isPhone} />
       {isPhone && sheetOpen && <InwardFilterSheet open onClose={() => setSheetOpen(false)} opts={opts} filters={filters} setFilters={setFilters} />}
 
-      {error && !data && <div role="alert" style={{ padding: '12px 14px', borderRadius: 12, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12.5 }}>⚠ {error}</div>}
+      {error && !data && isPhone && <CardState m error={error} retry={onRetry} shape="chart" />}
+      {error && !data && !isPhone && <div role="alert" style={{ padding: '12px 14px', borderRadius: 12, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12.5 }}>⚠ {error}</div>}
       {error && data && <div role="alert" style={{ fontSize: 12, color: C.red.tx }}>⚠ Couldn't refresh: {error} (showing the last result)</div>}
 
       {/* 1. KPI tiles (desktop/laptop) OR 1+2. Phone master card (INWARD_MOBILE_PROMPT.md §2):
@@ -1031,7 +1049,7 @@ export default function InwardPage({ data, loading, error, status, invData, invL
                     style={{ textAlign: 'left', minHeight: 44, padding: '8px 10px', borderRadius: 10, cursor: 'pointer', fontFamily: 'var(--font)',
                       border: `1px solid ${on ? IC.accBorder : (isPhone ? M.line : IC.border)}`, background: on ? (isPhone ? '#e9f3ed' : IC.accDim) : 'transparent' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ width: 10, height: 10, borderRadius: 3, background: SOURCE_COLORS[s.sourceType] || '#6f7d75', flexShrink: 0 }} />
+                      <span style={{ width: 10, height: 10, borderRadius: 3, background: (isPhone ? PHONE_SOURCE_COLORS : SOURCE_COLORS)[s.sourceType] || '#6f7d75', flexShrink: 0 }} />
                       <span style={{ fontSize: 13, fontWeight: 700, color: ink }}>{s.sourceType}</span>
                       <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 700, color: ink, fontVariantNumeric: 'tabular-nums' }}>{fmtUnits(s.units)}</span>
                       <span style={{ width: 46, textAlign: 'right', fontSize: 12, color: muted, fontVariantNumeric: 'tabular-nums' }}>{fmtPct(s.share * 100, 0)}</span>

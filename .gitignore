@@ -58,6 +58,10 @@ parity/
 # Feedback feature: local-mode store (FEEDBACK_LOCAL=1) — test data and screenshots, never commit.
 .feedback-local/
 
+# courier allocation job scratch (scripts/alloc/run_alloc.py)
+.alloc_work/
+.alloc_cache/
+
 # Ad-hoc debug/investigation scripts — one-off, not production code.
 scripts/
 

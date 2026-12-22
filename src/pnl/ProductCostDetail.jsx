@@ -1,4 +1,5 @@
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
+import { sc, dBar, dGap } from '../shell/seriesPalette.js'
 import { useApi, RULE } from './pcDetailApi.js'
 import { C } from '../utils.js'
 import { monthLabel, basisOf, packBasisLabel, bandLabel, aspInfo } from './productCostViews.js'
@@ -132,16 +133,16 @@ export function Trend({ trend }) {
     <div>
       <div style={H}>6-month COGS trend</div>
       <ResponsiveContainer width="100%" height={180}>
-        <BarChart data={trend.map(t => ({ ...t, label: monthLabel(t.m) }))} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <BarChart data={trend.map(t => ({ ...t, label: monthLabel(t.m) }))} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap={dGap(trend.length, undefined)}>
           <CartesianGrid vertical={false} stroke={C.border} />
           <XAxis dataKey="label" tick={{ fontSize: 12, fill: C.t3 }} />
           <YAxis tick={{ fontSize: 12, fill: C.t3 }} width={60} tickFormatter={v => unit(v)} />
           <Tooltip formatter={v => unit(v)} />
           <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Bar dataKey="product" name="Product" stackId="t" fill={C.acc} isAnimationActive={false} />
-          <Bar dataKey="extras" name="Import extras" stackId="t" fill={C.blue.bd} isAnimationActive={false} />
-          <Bar dataKey="packaging" name="Packaging" stackId="t" fill={C.acs} isAnimationActive={false} />
-          <Bar dataKey="dexp" name="Direct exp" stackId="t" fill={C.amber.bd} isAnimationActive={false} />
+          <Bar dataKey="product" name="Product" stackId="t" fill={sc(0, C.acc)} maxBarSize={dBar()} isAnimationActive={false} />
+          <Bar dataKey="extras" name="Import extras" stackId="t" fill={sc(1, C.blue.bd)} maxBarSize={dBar()} isAnimationActive={false} />
+          <Bar dataKey="packaging" name="Packaging" stackId="t" fill={sc(2, C.acs)} maxBarSize={dBar()} isAnimationActive={false} />
+          <Bar dataKey="dexp" name="Direct exp" stackId="t" fill={sc(3, C.amber.bd)} maxBarSize={dBar()} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </div>

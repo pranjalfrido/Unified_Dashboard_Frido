@@ -802,7 +802,7 @@ export default function D2CReturnAnalysisTab({ filters, subCatFirstOrderMap = {}
   const [monthBasis, setMonthBasis] = useState('revenue')
   const [payBasis, setPayBasis] = useState('revenue')
 
-  const { data, loading, error } = useReturnAnalysis({ filters, subCatFirstOrderMap, topProductsPaymentType })
+  const { data, loading, error, retry } = useReturnAnalysis({ filters, subCatFirstOrderMap, topProductsPaymentType })
   // Below 1024px (and phones in landscape): the mobile layout of the same data.
   const bp = useBreakpoint()
   const mobile = bp.width < 1024 || bp.isPhoneLandscape
@@ -810,7 +810,7 @@ export default function D2CReturnAnalysisTab({ filters, subCatFirstOrderMap = {}
   const paymentTypeOpts = useMemo(() => (data?.paymentTypeTable || []).map(r => r.paymentType).filter(Boolean), [data])
 
   if (mobile) {
-    return <ReturnAnalysisMobile data={data} loading={loading} error={error} filters={filters} onMenuExtra={onMenuExtra}
+    return <ReturnAnalysisMobile data={data} loading={loading} error={error} onRetry={retry} filters={filters} onMenuExtra={onMenuExtra}
       topProductsPaymentType={topProductsPaymentType} setTopProductsPaymentType={setTopProductsPaymentType} />
   }
 

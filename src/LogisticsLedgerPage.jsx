@@ -1,4 +1,5 @@
-import { useState, useMemo, useRef, useEffect, useCallback } from "react";
+import { useState, useMemo, useRef, useEffect, useCallback } from "react";
+import { LoadingLine } from './shell/Skeleton.jsx'
 import * as XLSX from "xlsx";
 import * as XLSXStyle from "xlsx-js-style";
 import { Plus, Trash2, Download, Search, FileSpreadsheet, Upload, Truck, Package, Warehouse, RefreshCw, Save, AlertCircle, ArrowLeft } from "lucide-react";
@@ -1049,7 +1050,7 @@ export default function LogisticsLedgerPage({ onBack }) {
           <tbody>
             {filtered.length === 0 && (
               <tr><td colSpan={fmt.fields.length + 1} style={{ padding: '32px 16px', textAlign: 'center', color: C.t3, fontSize: 13 }}>
-                {busy ? 'Loading…' : rows.length === 0 ? 'No invoice lines yet. Download the template, fill it in, and upload — or add a line manually.' : 'No lines match your filter.'}
+                {busy ? <LoadingLine rows={4} label="Loading invoice lines">Loading…</LoadingLine> : rows.length === 0 ? 'No invoice lines yet. Download the template, fill it in, and upload — or add a line manually.' : 'No lines match your filter.'}
               </td></tr>
             )}
             {filtered.map((r) => (

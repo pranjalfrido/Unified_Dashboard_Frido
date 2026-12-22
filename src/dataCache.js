@@ -14,9 +14,11 @@
 //    is not shown: the page waits for the server, exactly as it did before this cache existed.
 //  - No IndexedDB (private window, blocked storage) or any storage error: plain network load, as before.
 import { authFetch } from './authFetch.js'
+import { splitLegacyIntl } from './intlSplit.js' // B1: old cache files still carry International inside chMap.Shopify
+import { logError } from './errorLogger.js'
 
 // Bump when the shape of a data file changes in a way old code cannot read, to drop every saved copy.
-export const DATA_CACHE_VERSION = 'v1'
+export const DATA_CACHE_VERSION = 'v2' // v2: inv-data-*.json gained per-SKU d2cUnits365 + d2cUnits365AsOf (21 Dec 2026)
 export const MAX_BYTES = 300 * 1024 * 1024
 
 const DB_NAME = 'frido-data-cache'
@@ -170,7 +172,7 @@ export async function loadDataFile(url, { accept = () => true, onFresh, fetcher 
 async function plain(url, fetcher) {
   const res = await fetcher(url)
   if (res.status === 401 || res.status === 403) { accessDenied(); return null }
-  return res.ok ? res.json() : null
+  return res.ok ? splitLegacyIntl(await res.json()) : null
 }
 
 async function run(url, key, uid, accept, onFresh, fetcher) {
@@ -178,7 +180,7 @@ async function run(url, key, uid, accept, onFresh, fetcher) {
   let saved = null
   try { saved = await backend().get(key) } catch { saved = null }
   let parsed = null
-  if (saved?.text) { try { parsed = JSON.parse(saved.text) } catch { saved = null; dropKey(key) } }
+  if (saved?.text) { try { parsed = splitLegacyIntl(JSON.parse(saved.text)) } catch { saved = null; dropKey(key) } }
   if (saved && !parsed) saved = null
 
   const network = async () => {
@@ -188,7 +190,8 @@ async function run(url, key, uid, accept, onFresh, fetcher) {
     if (!res.ok) return { failed: true }
     const text = await res.text()
     if (saved && text === saved.text) { return { same: true } }
-    const data = JSON.parse(text)
+    let data
+    try { data = splitLegacyIntl(JSON.parse(text)) } catch (e) { logError('dataCache.network JSON.parse', e, { url }); return { failed: true } }
     save(key, uid, url, res, text)
     return { data }
   }

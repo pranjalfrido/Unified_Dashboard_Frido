@@ -97,3 +97,13 @@ export function salesMatrixExport({ filteredData, data, dateFilters, filters }) 
     rows,
   }
 }
+
+// M33 (parity): Sales type split B2C / PO / B2B by UNITS with one decimal, as the desktop "Sales type · units" box
+// (SalesDesktopV2: pct1 of each type's units over the typed total). channelTypeSales: [{ type, qty }].
+export function salesTypeUnits(channelTypeSales) {
+  const rows = channelTypeSales || []
+  const total = rows.reduce((s, t) => s + (t.qty || 0), 0)
+  if (!(total > 0)) return null
+  const p = type => Math.round(((rows.find(t => t.type === type)?.qty || 0) / total) * 1000) / 10
+  return { b2c: p('B2C Order'), po: p('Purchase Order'), b2b: p('B2B Order'), total }
+}

@@ -10,6 +10,7 @@ import { renderMarkdown } from './markdown.js'
 import { chatTime, displayTitle, groupByDate, QUICK_QUESTIONS } from './pulseShared.js'
 import PulseTable from './PulseTable.jsx'
 import AnswerFiles from './AnswerFiles.jsx'
+import ThinkingSteps from './ThinkingSteps.jsx'
 import ExcelButton from './ExcelButton.jsx'
 import { answerBlocks } from './answerTables.js'
 import { AttachButton, AttachChips } from './ComposerExtras.jsx'
@@ -71,7 +72,7 @@ function Answer({ msg, question, isAdmin }) {
   const showSql = isAdmin && ranQuery(msg.sql) // admins only, and only when a query really ran
   const blocks = useMemo(() => (msg.text ? answerBlocks(msg.text) : []), [msg.text])
   const tables = useMemo(() => blocks.filter(b => b.type === 'table'), [blocks])
-  if (msg.thinking) return <div className="pm-ai"><Who /><div className="af-thinking"><span /><span /><span /></div></div>
+  if (msg.thinking) return <div className="pm-ai"><Who /><ThinkingSteps steps={msg.steps} startedAt={msg.startedAt} /></div>
   if (isError(msg)) return <div className="pm-ai"><Who /><div className="pm-err" role="alert">{msg.text}</div></div>
   return (
     <div className="pm-ai">

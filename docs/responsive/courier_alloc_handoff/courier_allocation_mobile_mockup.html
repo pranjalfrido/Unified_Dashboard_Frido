@@ -1,0 +1,347 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Courier allocation — phone mockup</title><style>
+:root{--bg:#efebe4;--ink:#1c2420;--muted:#7b847f;--line:#eeebe4;--green:#1f5a3d;--soft:#f4f2ed;--up:#1f8a4c;--dn:#c0392b;--amber:#c8860a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;color:var(--ink);display:flex;gap:40px;justify-content:center;align-items:flex-start;padding:32px 16px;flex-wrap:wrap}
+.phone{width:375px;height:760px;background:#f4f2ed;border-radius:36px;box-shadow:0 20px 50px rgba(0,0,0,.18);border:10px solid #111;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.top{background:linear-gradient(180deg,#0f2a1d,#1c4630);color:#fff}
+.tb{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px;gap:8px}
+.tb h1{font-size:17px;margin:0;font-weight:700}
+.sub1{font-size:11.5px;color:rgba(255,255,255,.7);margin-top:2px}
+.pill{font-size:12px;border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:6px 9px;background:rgba(255,255,255,.08);color:#fff;white-space:nowrap}
+.fbtn{position:relative;width:34px;height:31px;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;font-size:15px;cursor:pointer;flex:0 0 auto}
+.fbtn b{position:absolute;top:-6px;right:-6px;background:#fff;color:#0f2a1d;border-radius:9px;padding:0 5px;font-size:10.5px;line-height:16px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 14px 0;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.ch{outline:none;-webkit-tap-highlight-color:transparent;flex:0 0 auto;font-size:12.5px;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.14);color:#e9f1ec;cursor:pointer}
+.ch.on{background:#fff;color:#0f2a1d;font-weight:700}
+.subrow{display:flex;gap:18px;padding:6px 14px 0}
+.subrow button{outline:none;-webkit-tap-highlight-color:transparent;border:none;background:none;color:rgba(255,255,255,.65);font-size:13.5px;font-weight:600;padding:2px 0 8px;cursor:pointer;border-bottom:2px solid transparent}
+.subrow button.on{color:#fff;border-bottom-color:#fff}
+.scroll{flex:1;overflow:auto;padding:12px;font-variant-numeric:tabular-nums}
+.card{background:#fff;border-radius:18px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:12px}
+.master{background:linear-gradient(180deg,#dcebe2 0px,#e9f3ed 140px,#f4f9f6 300px,#fff 460px);border:1px solid #dbe8df}
+.ct{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px}
+.ct h2{font-size:15.5px;margin:0;font-weight:700;white-space:nowrap}
+.cnt{font-size:12px;color:var(--muted);white-space:nowrap}
+.lbl{font-size:11.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.hero{font-size:28px;font-weight:700;letter-spacing:-.02em;margin-top:2px;display:flex;align-items:baseline;gap:8px}
+.hero .d{font-size:12.5px}
+.sub{font-size:12.5px;color:var(--muted);line-height:18px;height:36px;overflow:hidden}
+.split{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:6px 0 4px}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;background:var(--c)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}
+.tile{background:rgba(255,255,255,.9);border:1px solid rgba(31,90,61,.08);border-radius:12px;padding:8px 10px;cursor:pointer;transition:.2s}
+.tile.on{border-color:rgba(31,90,61,.22);box-shadow:0 0 10px 1px rgba(31,90,61,.10)}
+.tile .r1{display:flex;justify-content:space-between;align-items:center;gap:4px;min-width:0}.tile .d{flex:0 0 auto}
+.tile .k{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .v{font-size:15.5px;font-weight:700;margin-top:3px}
+.d{font-size:11.5px;font-weight:600;white-space:nowrap}.up{color:var(--up)}.dn{color:var(--dn)}
+svg.chart{display:block;width:calc(100% + 28px);margin:6px -14px 0;height:110px;touch-action:none}
+.seg{display:flex;background:var(--soft);border-radius:10px;padding:3px;flex:0 0 auto;max-width:100%}.segw{display:flex;width:100%;overflow:hidden}.segw button{flex:1 1 0;min-width:0;text-align:center;padding:7px 2px;font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+.seg button{outline:none;-webkit-tap-highlight-color:transparent;border:none;background:none;font-size:12px;font-weight:600;color:var(--muted);padding:5px 9px;border-radius:7px;cursor:pointer;white-space:nowrap}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.segw{margin-bottom:8px}
+.chipsc{display:flex;gap:6px;overflow-x:auto;margin:0 -14px 8px;padding:0 14px;scrollbar-width:none}.chipsc::-webkit-scrollbar{display:none}
+.s{flex:0 0 auto;font-size:12px;padding:5px 10px;border-radius:999px;background:var(--soft);border:1px solid transparent;cursor:pointer;color:var(--ink)}
+.s.on{background:var(--green);color:#fff}
+.more3{border:1px solid #eeebe4;background:#fff;border-radius:9px;height:28px;min-width:30px;padding:0 8px;font-size:13px;font-weight:700;color:#7b847f;cursor:pointer;white-space:nowrap}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.row:last-child{border-bottom:none}
+.row .n{font-size:13.5px;font-weight:600;line-height:17px}
+.row .n small{display:block;font-size:11.5px;color:var(--muted);font-weight:500}
+.row .v{font-size:13.5px;font-weight:700;text-align:right;white-space:nowrap}
+.row .m{font-size:11.5px;color:var(--muted);text-align:right;white-space:nowrap}
+.row .bar{grid-column:1/-1;height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:3px}
+.row .bar i{display:block;height:100%;background:var(--green)}
+.row.tot{background:var(--soft);border-radius:10px;padding:8px 10px;margin-bottom:4px;border:none;cursor:default}
+.stack{grid-column:1/-1;display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:4px;background:var(--line)}
+.more{margin-top:10px;width:100%;padding:10px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:13.5px;font-weight:600;color:var(--green);cursor:pointer}
+.sec{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:16px 4px 8px}
+.nav{display:flex;justify-content:space-around;background:#fff;border-top:1px solid var(--line);padding:6px 0 14px}
+.nav div{display:flex;flex-direction:column;align-items:center;font-size:10.5px;color:var(--muted);gap:3px;min-width:56px}.nav div.on{color:var(--green);font-weight:700}.nav span{font-size:18px}
+.shade{position:absolute;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:.2s;z-index:5}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:10px 18px 22px;transform:translateY(100%);transition:.25s;z-index:6;max-height:82%;overflow:auto}
+.open .shade{opacity:1;pointer-events:auto}.open .sheet{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:#ddd;margin:0 auto 12px}
+.sheet h3{font-size:16px;margin:0 0 2px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.kv div{background:var(--soft);border-radius:12px;padding:9px 11px}.kv .k{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase}.kv .v{font-size:15px;font-weight:700;margin-top:3px}
+.frow{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid #eeebe4;font-size:14px;font-weight:600}
+.frow small{display:block;color:#7b847f;font-weight:600;font-size:12px}
+.notes{max-width:440px;font-size:14px;line-height:1.55}.notes h2{font-size:18px;margin:4px 0 10px}.notes h3{font-size:15px;margin:14px 0 6px}.notes li{margin-bottom:6px}
+.warn{font-size:12px;background:#fff3d6;border:1px solid #f1d99a;border-radius:8px;padding:8px 10px;margin-top:14px;color:#6b5414}
+.hide{display:none}
+.ctl{display:flex;align-items:stretch;background:var(--soft);border-radius:12px;padding:3px;margin:2px 0 10px;height:38px}
+.cb{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;border:none;background:transparent;border-radius:9px;padding:0 8px;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--ink);position:relative}.cb+.cb::before{content:'';position:absolute;left:0;top:9px;bottom:9px;width:1px;background:#dcd8cf}.cb.act+.cb::before,.cb.act::before{display:none}
+.cb svg{flex:0 0 auto;width:15px;height:15px;stroke:#5f6b65;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cb .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cb .car{color:#9aa39e;font-size:9px;flex:0 0 auto}
+#cbV{flex:1.55 1 0}#cbF{flex:1.15 1 0}#cbS{flex:1 1 0}.cb{font-size:12px!important}.cb{gap:5px!important;padding:0 6px!important}.cb.act{background:#fff;box-shadow:0 1px 3px rgba(15,42,29,.10);color:var(--green)}.cb.act svg{stroke:var(--green)}.cb .badge{background:var(--green);color:#fff;border-radius:8px;font-size:10px;font-weight:700;padding:0 5px;line-height:15px;flex:0 0 auto}
+.cnum{background:var(--green);color:#fff;border-radius:8px;font-size:10px;padding:0 5px;line-height:15px}
+.opt{display:flex;justify-content:space-between;align-items:center;padding:12px 2px;border-top:1px solid #eeebe4;font-size:14px;font-weight:600;cursor:pointer}
+.opt .tick{width:22px;height:22px;border-radius:7px;border:1.5px solid #cfd6d2;display:grid;place-items:center;font-size:12px;color:#fff}
+.opt.on .tick{background:var(--green);border-color:var(--green)}
+.opt .ord{width:22px;height:22px;border-radius:50%;border:1.5px solid #cfd6d2;display:grid;place-items:center;font-size:11.5px;font-weight:800;color:#fff}
+.opt.on .ord{background:var(--green);border-color:var(--green)}
+.grp{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:12px 0 2px}
+.sbtns2{display:flex;gap:8px;margin-top:14px}.sbtns2 button{flex:1;padding:12px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer}
+.hint{font-size:12px;color:var(--muted);margin:2px 0 6px}
+
+.lblr{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:6px 0 6px}.lblr small{text-transform:none;letter-spacing:0;font-weight:500;margin-left:4px}
+.gby{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:4px}
+.gby button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 0;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;position:relative}
+.gby button.on{background:var(--green);color:#fff;border-color:var(--green)}
+.gby button b{position:absolute;top:-6px;right:-5px;background:#fff;color:var(--green);border:1px solid var(--green);border-radius:8px;font-size:10px;line-height:14px;padding:0 4px}
+.fc{flex:0 0 auto;font-size:12px;padding:5px 10px;border-radius:999px;background:#fff;border:1px solid var(--line);cursor:pointer}
+.fc.on{background:#e7f0ea;border-color:rgba(31,90,61,.35);color:var(--green);font-weight:600}
+.fc.sep{border:none;padding:5px 2px;color:#c9cfcb;cursor:default}
+.child{background:var(--soft);border-radius:10px;padding:2px 10px;margin:4px 0 6px}
+.child .row{padding:6px 0}.child .row .n{font-size:12.5px}
+.caret{display:inline-block;width:14px;color:#9aa39e;font-size:11px}
+.tatrow{padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.tatrow .h{display:flex;justify-content:space-between;align-items:baseline}
+.tatrow .h b{font-size:14px}.tatrow .h span{font-size:12px;color:var(--muted)}
+.tatrow .h span strong{font-size:14px;color:var(--ink)}
+.tatbar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0 6px;background:var(--line);gap:2px}
+.tatbar i{display:block;height:100%}
+.tatnums{display:grid;grid-template-columns:repeat(4,1fr);font-size:11.5px;color:var(--muted)}
+.tatnums span{text-align:center}.tatnums span:first-child{text-align:left}.tatnums span:last-child{text-align:right}
+.tatnums b{color:var(--ink);font-weight:600}
+.tatrow.tot{background:var(--soft);border-radius:12px;padding:12px;border:none;margin-bottom:4px}
+.ndrsum{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;background:var(--soft);border-radius:12px;padding:12px;margin-bottom:6px}
+.ndrsum div{display:flex;flex-direction:column;gap:2px}.ndrsum .k{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase}.ndrsum .v{font-size:16px;font-weight:700}
+.ndrsum .full{grid-column:1/-1;font-size:12px;color:var(--muted);flex-direction:row;justify-content:space-between;border-top:1px solid #e3e0d8;padding-top:8px}
+
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:rgba(31,90,61,.28) transparent}}*::-webkit-scrollbar{width:3px;height:3px}*::-webkit-scrollbar-track{background:transparent}*::-webkit-scrollbar-thumb{background:rgba(31,90,61,.28);border-radius:3px}*::-webkit-scrollbar-button{display:none;height:0;width:0}
+#costChips{display:flex;gap:4px;padding:4px 10px 4px;border-top:1px solid rgba(255,255,255,.08);justify-content:space-between}
+#costChips.hide{display:none}
+#costChips .ch{flex:1 1 0;text-align:center;padding:4px 0 7px;font-size:12px;font-weight:600;background:transparent;border:none;color:rgba(255,255,255,.62);border-radius:0;position:relative}
+#costChips .ch.on{color:#fff;font-weight:700;background:transparent;box-shadow:none}#costChips .ch.on::after{content:'';position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:24px;height:2px;border-radius:2px;background:#fff}
+
+
+.phone{height:auto;min-height:760px}
+.scroll{overflow:visible}
+.cap{width:375px;font-size:13px;color:#5f6b65;margin:0 0 8px;font-weight:600}
+.col{display:flex;flex-direction:column}
+.sv{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.sv.h{background:#fbe9e7;color:#a8321f}.sv.m{background:#fff3d6;color:#7a5a0c}.sv.l{background:#eef3f0;color:#45594d}.sv.g{background:#e3f1e8;color:#1f6b3e}.sv.w{background:#fff3d6;color:#7a5a0c}.sv.r{background:#fbe9e7;color:#a8321f}
+.mline{display:flex;align-items:flex-end;gap:4px;height:34px;margin:8px 0 2px}.mline i{flex:1;background:#9cc4ad;border-radius:2px 2px 0 0}.mline i.on{background:#1f5a3d}
+.mlab{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted)}
+.stand{display:flex;gap:8px;font-size:13px;line-height:18px;padding:6px 0}.stand i{width:7px;height:7px;border-radius:50%;background:var(--green);margin-top:6px;flex:0 0 auto}.stand i.bad{background:var(--dn)}
+.inp{width:100%;height:44px;border:1px solid #dcd8cf;border-radius:12px;padding:0 12px;font-size:16px;background:#fff;color:var(--ink);font-family:inherit}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.cmp>div{border-radius:12px;padding:9px 11px;background:var(--soft)}.cmp>div.best{background:#e7f0ea;border:1px solid rgba(31,90,61,.22)}
+.cmp .k{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase}.cmp .v{font-size:14.5px;font-weight:700;margin-top:3px}.cmp .s2{font-size:11.5px;color:var(--muted);margin-top:2px}
+.code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:var(--soft);border-radius:10px;padding:10px;line-height:17px;color:#2d3a33;margin-top:8px;white-space:pre-wrap}
+.btn2{display:flex;gap:8px;margin-top:12px}.btn2 button{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:13.5px;font-weight:700;color:var(--green);font-family:inherit}
+.btn2 button.pri{background:var(--green);color:#fff;border-color:var(--green)}
+.note{font-size:12px;color:var(--muted);background:var(--soft);border-radius:10px;padding:8px 10px;margin-top:10px}
+.bar2{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:5px}
+.prog{position:relative;height:8px;border-radius:4px;background:var(--line);margin:6px 0 4px}.prog i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--green)}.prog b{position:absolute;top:-3px;width:2px;height:14px;background:#1c2420}
+.fake-sheet{position:relative;margin:-12px -12px 0;background:rgba(0,0,0,.35);padding:120px 0 0}
+.fake-sheet .sh{background:#fff;border-radius:22px 22px 0 0;padding:10px 18px 22px}
+.hdr2{display:flex;align-items:center;gap:8px;padding:12px 14px 10px}.hdr2 .bk{font-size:20px;line-height:1;color:#fff}
+
+.row .bar2{grid-column:1/-1}.row .m.dn{color:var(--dn)}
+</style></head><body><div class="col"><p class="cap">1 · Overview (Forward) — opens here</p>
+<div class="phone">
+<div class="top">
+ <div class="tb"><div><h1>Courier allocation</h1><div class="sub1">B2C · ClickPost · 12 months</div></div>
+ <div style="display:flex;gap:6px;align-items:center"><span class="pill">Sep–Nov</span><button class="fbtn">⚲<b>1</b></button><button class="fbtn">⋯</button></div></div>
+ <div class="chips"><button class="ch on">Forward</button><button class="ch">Return pickups</button></div>
+ <div class="subrow"><button class="on">Overview</button><button>Rules</button><button>Pincodes</button><button>Standards</button></div>
+</div>
+<div class="scroll">
+ <div class="card master">
+  <div class="lbl">Forward parcels a month ⓘ</div>
+  <div class="hero">1.38 L</div>
+  <div class="sub">Sep–Nov average · 6 warehouses · 11 active courier accounts</div>
+  <div class="mline"><i style="height:55%"></i><i style="height:60%"></i><i style="height:58%"></i><i style="height:66%"></i><i style="height:70%"></i><i style="height:64%"></i><i style="height:72%"></i><i style="height:78%"></i><i style="height:74%"></i><i class="on" style="height:88%"></i><i class="on" style="height:92%"></i><i class="on" style="height:84%"></i></div>
+  <div class="mlab"><span>Dec</span><span>Jun</span><span>Nov</span></div>
+  <div class="lbl" style="margin-top:12px;display:flex;justify-content:space-between">Account mix <span style="text-transform:none;letter-spacing:0;color:var(--ink)">11 active</span></div>
+  <div class="split"><i style="width:48%;background:#1f5a3d"></i><i style="width:16%;background:#2f7a55"></i><i style="width:12%;background:#5e9a78"></i><i style="width:9%;background:#8fb8a0"></i><i style="width:7%;background:#c4dccd"></i><i style="width:8%;background:#d5dbd7"></i></div>
+  <div class="legend"><span style="--c:#1f5a3d">Bluedart 48%</span><span style="--c:#2f7a55">ElasticRun 16%</span><span style="--c:#5e9a78">Delhivery NDD 12%</span><span style="--c:#8fb8a0">Shadowfax 9%</span><span style="--c:#d5dbd7">Others (7) 15%</span></div>
+  <div class="grid">
+   <div class="tile"><div class="r1"><span class="k">COD returns</span></div><div class="v">11.8%</div></div>
+   <div class="tile"><div class="r1"><span class="k">Prepaid returns</span></div><div class="v">3.4%</div></div>
+   <div class="tile"><div class="r1"><span class="k">Same-day pickup</span></div><div class="v">71%</div></div>
+   <div class="tile"><div class="r1"><span class="k">Local share</span></div><div class="v">64%</div></div>
+  </div>
+ </div>
+
+ <div class="card"><div class="ct"><h2>What stands out</h2><span class="cnt">Sep–Nov 2026</span></div>
+  <div class="stand"><i class="bad"></i><span>Bluedart COD returns are 14.2%, 2.4 pts above the rest.</span></div>
+  <div class="stand"><i></i><span>12 rule changes would cut about 410 returns a month.</span></div>
+  <div class="stand"><i class="bad"></i><span>8% of parcels left from a far warehouse while the near one had stock.</span></div>
+  <div class="stand"><i></i><span>ElasticRun delivers Pune in 2.3 days, fastest of all accounts.</span></div>
+ </div>
+
+ <div class="card"><div class="ct"><h2>What to change this week</h2><span class="cnt">12 changes</span></div>
+  <div class="row tot"><div class="n">Per month if all go live<small>1,840 parcels a day move</small></div><div><div class="v up">−410 returns</div><div class="m">−₹1.2 L cost</div></div></div>
+  <div class="row"><div class="n">Pune 411 · COD · 0.5–1 kg<small>Bluedart → ElasticRun</small></div><div><div class="v">−96 returns</div><div class="m"><span class="sv g">Sure</span></div></div></div>
+  <div class="row"><div class="n">Lucknow 226 · Prepaid<small>Delhivery → Bluedart</small></div><div><div class="v">−1.1 days</div><div class="m"><span class="sv m">Likely</span></div></div></div>
+  <div class="row"><div class="n">Jaipur 302 · COD · 1–2 kg<small>Shadowfax → Delhivery NDD</small></div><div><div class="v">−58 returns</div><div class="m"><span class="sv m">Likely</span></div></div></div>
+  <button class="more">See all 12 in Rules →</button>
+ </div>
+
+ <div class="card"><div class="ct"><h2>Alerts</h2><span class="cnt">7 open</span></div>
+  <div class="chipsc"><span class="s on">All 7</span><span class="s">High 2</span><span class="s">Medium 3</span><span class="s">Low 2</span></div>
+  <div class="row"><div class="n">Bluedart COD returns rising 3 months<small>Next: review Bluedart COD pincodes in Rules</small></div><div><div class="m"><span class="sv h">High</span></div></div></div>
+  <div class="row"><div class="n">312 parcels shipped from a far warehouse<small>Next: keep stock at Bhiwandi for 41 pincodes</small></div><div><div class="m"><span class="sv h">High</span></div></div></div>
+  <div class="row"><div class="n">Swift invoice 6% above rate card<small>Next: raise with Swift, see Standards</small></div><div><div class="m"><span class="sv m">Medium</span></div></div></div>
+  <button class="more">Show all 7 →</button>
+ </div>
+
+ <div class="card"><div class="ct"><h2>Account health</h2><span class="cnt">11 active · tap for its view</span></div>
+  <div class="row"><div class="n">Bluedart Surface<small>48% of parcels · COD returns 14.2%</small></div><div><div class="v">66.1 K</div><div class="m"><span class="sv w">Watch</span></div></div><div class="bar"><i style="width:100%"></i></div></div>
+  <div class="row"><div class="n">ElasticRun<small>16% · 2.3 days to deliver</small></div><div><div class="v">22.1 K</div><div class="m"><span class="sv g">Good</span></div></div><div class="bar"><i style="width:33%"></i></div></div>
+  <div class="row"><div class="n">Delhivery NDD<small>12% · COD returns 9.6%</small></div><div><div class="v">16.6 K</div><div class="m"><span class="sv g">Good</span></div></div><div class="bar"><i style="width:25%"></i></div></div>
+  <button class="more">Show all 11 accounts →</button>
+ </div>
+</div>
+<div class="nav"><div><span>▦</span>Overview</div><div><span>▤</span>Sales</div><div class="on"><span>⛟</span>Logistics</div><div><span>▣</span>Inventory</div><div><span>⋯</span>More</div></div>
+</div></div>
+
+<div class="col"><p class="cap">2 · Rules — tap a rule → explanation sheet</p>
+<div class="phone">
+<div class="top">
+ <div class="tb"><div><h1>Courier allocation</h1><div class="sub1">B2C · ClickPost · 12 months</div></div>
+ <div style="display:flex;gap:6px;align-items:center"><span class="pill">Sep–Nov</span><button class="fbtn">⚲</button><button class="fbtn">⋯</button></div></div>
+ <div class="chips"><button class="ch on">Forward</button><button class="ch">Return pickups</button></div>
+ <div class="subrow"><button>Overview</button><button class="on">Rules</button><button>Pincodes</button><button>Standards</button></div>
+</div>
+<div class="scroll">
+ <div class="card"><div class="ct"><h2>Proposed rules</h2><span class="cnt">12 rules</span></div>
+  <div class="chipsc"><span class="s on">All</span><span class="s">Sure 5</span><span class="s">Likely 7</span><span class="s">COD</span><span class="s">Prepaid</span></div>
+  <div class="row"><div class="n">Pune 411 · COD · 0.5–1 kg<small>Bluedart → ElasticRun · 1,240 parcels/mo</small></div><div><div class="v up">−96 returns</div><div class="m">−₹14 K</div></div></div>
+  <div class="row"><div class="n">Lucknow 226 · Prepaid · all<small>Delhivery → Bluedart · 860 parcels/mo</small></div><div><div class="v up">−1.1 days</div><div class="m">+₹3 K</div></div></div>
+  <div class="row"><div class="n">Jaipur 302 · COD · 1–2 kg<small>Shadowfax → Delhivery NDD · 610/mo</small></div><div><div class="v up">−58 returns</div><div class="m">−₹6 K</div></div></div>
+  <div class="row"><div class="n">Kolkata 700 · COD · 0–0.5 kg<small>Bluedart → Ekart · 540/mo</small></div><div><div class="v up">−41 returns</div><div class="m">−₹9 K</div></div></div>
+  <button class="more">Show all 12 rules →</button>
+ </div>
+ <div class="card"><div class="ct"><h2>Needs a courier OK first</h2><span class="cnt">3</span></div>
+  <div class="row"><div class="n">Hyderabad 500 · COD<small>Ekart must pick up at Gurgaon</small></div><div><div class="v up">−72 returns</div><div class="m"><span class="sv l">Waiting</span></div></div></div>
+ </div>
+ <div class="fake-sheet"><div class="sh">
+  <div class="grab"></div>
+  <h3>Pune 411 · COD · 0.5–1 kg</h3>
+  <div class="hint">Bluedart → ElasticRun · from Pune warehouse · Sure</div>
+  <div class="cmp"><div><div class="k">Today · Bluedart</div><div class="v">14.6% returns</div><div class="s2">4.1 days · ₹58 / parcel</div></div><div class="best"><div class="k">Suggested · ElasticRun</div><div class="v">6.9% returns</div><div class="s2">2.3 days · ₹47 / parcel</div></div></div>
+  <div class="kv"><div><div class="k">Parcels a month</div><div class="v">1,240</div></div><div><div class="k">Returns a month</div><div class="v" style="color:var(--up)">−96</div></div><div><div class="k">Cost a month</div><div class="v" style="color:var(--up)">−₹14 K</div></div><div><div class="k">Days faster</div><div class="v">1.8</div></div></div>
+  <div style="font-size:13px;line-height:19px;margin-top:12px"><b>Why:</b> same warehouse, so the courier is the difference. ElasticRun held lower returns on these 38 pincodes every month this year.</div>
+  <div class="lbl" style="margin-top:12px">ClickPost rule</div>
+  <div class="code">IF pincode IN [411001…411062] (38)
+AND payment = COD AND weight 0.5–1 kg
+THEN courier = ElasticRun (Pune)</div>
+  <div class="btn2"><button>Copy pincodes</button><button class="pri">Copy rule</button></div>
+  <div class="note">Read-only on phone. Rules are set in ClickPost; this page only proposes them.</div>
+ </div></div>
+</div>
+</div></div>
+
+<div class="col"><p class="cap">3 · Pincodes — check one, see problem groups</p>
+<div class="phone">
+<div class="top">
+ <div class="tb"><div><h1>Courier allocation</h1><div class="sub1">B2C · ClickPost · 12 months</div></div>
+ <div style="display:flex;gap:6px;align-items:center"><span class="pill">Sep–Nov</span><button class="fbtn">⚲</button><button class="fbtn">⋯</button></div></div>
+ <div class="chips"><button class="ch on">Forward</button><button class="ch">Return pickups</button></div>
+ <div class="subrow"><button>Overview</button><button>Rules</button><button class="on">Pincodes</button><button>Standards</button></div>
+</div>
+<div class="scroll">
+ <div class="card"><div class="ct"><h2>Check a pincode</h2></div>
+  <input class="inp" value="411014" inputmode="numeric" aria-label="Pincode">
+  <div style="display:flex;gap:8px;margin-top:8px"><div class="seg" style="flex:1"><button class="on" style="flex:1">COD</button><button style="flex:1">Prepaid</button></div><div class="seg"><button>0.5</button><button class="on">1 kg</button><button>2</button><button>5+</button></div></div>
+  <div class="hint" style="margin-top:10px">Viman Nagar, Pune · Zone A · from Pune warehouse</div>
+  <div class="cmp"><div><div class="k">Goes with today</div><div class="v">Bluedart</div><div class="s2">14.6% returns · 4.1 d</div></div><div class="best"><div class="k">We suggest</div><div class="v">ElasticRun</div><div class="s2">6.9% returns · 2.3 d</div></div></div>
+  <div class="row"><div class="n">Against the standard<small>Zone A COD: good ≤ 9% returns</small></div><div><div class="m"><span class="sv r">Replace</span></div></div></div>
+  <div class="row"><div class="n">Why: part of rule "Pune 411 · COD"<small>Open the rule for the ClickPost text</small></div><div><div class="v" style="color:var(--green)">›</div></div></div>
+ </div>
+ <div class="card"><div class="ct"><h2>Better with another courier</h2></div>
+  <div class="hint" style="margin-top:-4px">27 groups · same warehouse, so the courier is the difference</div>
+  <div class="row"><div class="n">Pune 411 · 38 pincodes<small>Bluedart → ElasticRun · COD</small></div><div><div class="v up">−96</div><div class="m">returns/mo</div></div></div>
+  <div class="row"><div class="n">Jaipur 302 · 22 pincodes<small>Shadowfax → Delhivery NDD</small></div><div><div class="v up">−58</div><div class="m">returns/mo</div></div></div>
+  <button class="more">Show all 27 →</button>
+ </div>
+ <div class="card"><div class="ct"><h2>Why parcels come back</h2><span class="cnt">problem pincodes</span></div>
+  <div class="seg segw"><button class="on">More returns</button><button>Slower delivery</button></div>
+  <div class="row"><div class="n">Customer refused<small>COD · 412 pincodes</small></div><div><div class="v">46%</div></div><div class="bar"><i style="width:92%"></i></div></div>
+  <div class="row"><div class="n">Not reachable / door locked</div><div><div class="v">28%</div></div><div class="bar"><i style="width:56%"></i></div></div>
+  <div class="row"><div class="n">Address problem</div><div><div class="v">15%</div></div><div class="bar"><i style="width:30%"></i></div></div>
+  <div class="row"><div class="n">Courier delay</div><div><div class="v">11%</div></div><div class="bar"><i style="width:22%"></i></div></div>
+ </div>
+ <div class="card"><div class="ct"><h2>Shipped from the wrong warehouse</h2></div>
+  <div class="row"><div class="n">41 pincodes near Bhiwandi<small>sent from Gurgaon · COD · more returns</small></div><div><div class="v">312/mo</div><div class="m dn">+38 returns/yr</div></div></div>
+  <div class="row"><div class="n">18 pincodes near Bangalore<small>sent from Pune · Prepaid · slower</small></div><div><div class="v">140/mo</div><div class="m dn">+1.4 days</div></div></div>
+  <div class="note">What to do: keep stock at the nearest warehouse for these pincodes.</div>
+ </div>
+</div>
+</div></div>
+
+<div class="col"><p class="cap">4 · Standards — couriers, rates, contracts</p>
+<div class="phone">
+<div class="top">
+ <div class="tb"><div><h1>Courier allocation</h1><div class="sub1">B2C · ClickPost · 12 months</div></div>
+ <div style="display:flex;gap:6px;align-items:center"><span class="pill">Sep–Nov</span><button class="fbtn">⚲</button><button class="fbtn">⋯</button></div></div>
+ <div class="chips"><button class="ch on">Forward</button><button class="ch">Return pickups</button></div>
+ <div class="subrow"><button>Overview</button><button>Rules</button><button>Pincodes</button><button class="on">Standards</button></div>
+</div>
+<div class="scroll">
+ <div class="card"><div class="ct"><h2>How each courier measures up</h2></div>
+  <div class="seg segw"><button class="on">COD returns</button><button>Delivery time</button><button>Pickup</button></div>
+  <div class="hint">Share of its volume rated good / acceptable / replace</div>
+  <div class="row"><div class="n">ElasticRun<small>2.3 days · FASR 85%</small></div><div><div class="m"><span class="sv g">Good</span></div></div><div class="bar2"><i style="width:78%;background:#1f5a3d"></i><i style="width:16%;background:#9cc4ad"></i><i style="width:6%;background:#c0392b"></i></div></div>
+  <div class="row"><div class="n">Delhivery NDD<small>3.4 days · FASR 83%</small></div><div><div class="m"><span class="sv g">Good</span></div></div><div class="bar2"><i style="width:66%;background:#1f5a3d"></i><i style="width:22%;background:#9cc4ad"></i><i style="width:12%;background:#c0392b"></i></div></div>
+  <div class="row"><div class="n">Bluedart Surface<small>4.9 days · EDD miss 28.8%</small></div><div><div class="m"><span class="sv w">Watch</span></div></div><div class="bar2"><i style="width:41%;background:#1f5a3d"></i><i style="width:31%;background:#9cc4ad"></i><i style="width:28%;background:#c0392b"></i></div></div>
+  <div class="legend" style="margin-top:8px"><span style="--c:#1f5a3d">Good</span><span style="--c:#9cc4ad">Acceptable</span><span style="--c:#c0392b">Replace</span></div>
+ </div>
+ <div class="card"><div class="ct"><h2>Rate card vs courier invoices</h2><span class="cnt">last 3 months</span></div>
+  <div class="row"><div class="n">Swift<small>rate card ₹39 · invoiced ₹41.4</small></div><div><div class="v dn">+6.2%</div><div class="m">per parcel</div></div></div>
+  <div class="row"><div class="n">Bluedart Surface<small>₹52 · invoiced ₹53.1</small></div><div><div class="v dn">+2.1%</div><div class="m">per parcel</div></div></div>
+  <div class="row"><div class="n">ElasticRun<small>₹44 · invoiced ₹43.8</small></div><div><div class="v">−0.5%</div><div class="m">per parcel</div></div></div>
+ </div>
+ <div class="card"><div class="ct"><h2>Volume discounts</h2><span class="cnt">Nov</span></div>
+  <div class="row" style="cursor:default"><div class="n">Delhivery NDD<small>next step at 20 K parcels · 3% off</small></div><div><div class="v">16.6 K</div></div><div style="grid-column:1/-1"><div class="prog"><i style="width:83%"></i><b style="left:83%"></b></div></div></div>
+  <div class="row" style="cursor:default"><div class="n">ElasticRun<small>next step at 25 K · 2% off</small></div><div><div class="v">22.1 K</div></div><div style="grid-column:1/-1"><div class="prog"><i style="width:88%"></i></div></div></div>
+ </div>
+ <div class="card"><div class="ct"><h2>Contracts</h2></div>
+  <div class="row"><div class="n">Bluedart<small>ends 31 Mar 2027 · COD fee 1.5%</small></div><div><div class="v" style="color:var(--green)">›</div></div></div>
+  <div class="row"><div class="n">ElasticRun<small>ends 30 Jun 2027 · no COD fee</small></div><div><div class="v" style="color:var(--green)">›</div></div></div>
+ </div>
+</div>
+</div></div>
+
+<div class="col"><p class="cap">5 · Account view (tap an account) — full screen with back</p>
+<div class="phone">
+<div class="top">
+ <div class="hdr2"><span class="bk">‹</span><div><h1 style="font-size:17px;margin:0">Bluedart Surface</h1><div class="sub1">Account · Forward · 12 months</div></div><span style="margin-left:auto" class="fbtn" >⋯</span></div>
+</div>
+<div class="scroll">
+ <div class="card master">
+  <div class="lbl">Parcels a month</div>
+  <div class="hero">66.1 K <span class="d dn">▼ 4.2%</span></div>
+  <div class="sub">48% of forward parcels · tracked from Jan 2026</div>
+  <div class="mline"><i style="height:80%"></i><i style="height:84%"></i><i style="height:82%"></i><i style="height:86%"></i><i style="height:90%"></i><i style="height:88%"></i><i style="height:92%"></i><i style="height:94%"></i><i style="height:90%"></i><i class="on" style="height:86%"></i><i class="on" style="height:84%"></i><i class="on" style="height:80%"></i></div>
+  <div class="grid">
+   <div class="tile"><div class="r1"><span class="k">COD returns</span></div><div class="v">14.2% <span class="d dn">▲ 1.2 pt</span></div></div>
+   <div class="tile"><div class="r1"><span class="k">Delivery time</span></div><div class="v">4.9 d</div></div>
+   <div class="tile"><div class="r1"><span class="k">Same-day pickup</span></div><div class="v">68%</div></div>
+   <div class="tile"><div class="r1"><span class="k">Cost / parcel</span></div><div class="v">₹53</div></div>
+  </div>
+ </div>
+ <div class="card"><div class="ct"><h2>Could get more parcels</h2></div>
+  <div class="row"><div class="n">Nagpur 440 · Prepaid<small>Delhivery → Bluedart · 420/mo</small></div><div><div class="v up">−0.8 days</div></div></div>
+  <div class="row"><div class="n">Indore 452 · Prepaid<small>Shadowfax → Bluedart · 310/mo</small></div><div><div class="v up">−0.6 days</div></div></div>
+ </div>
+ <div class="card"><div class="ct"><h2>Rules that move parcels away</h2><span class="cnt">5</span></div>
+  <div class="row"><div class="n">Pune 411 · COD · 0.5–1 kg<small>→ ElasticRun · 1,240/mo</small></div><div><div class="v up">−96 returns</div></div></div>
+ </div>
+</div>
+</div></div>
+
+<div class="notes">
+<h2>Courier allocation — phone design</h2>
+<p>Same four views as the laptop (Overview · Rules · Pincodes · Standards), same data and numbers, built only from the shared phone kit in <code>MOBILE_DESIGN_SYSTEM.md</code>.</p>
+<h3>Header</h3><ul><li>Green <code>MobilePageHeader</code>: title, data window pill, filter icon (count), ⋯ (Export, Window).</li><li>Chips row: Forward / Return pickups (laptop Forward/Reverse toggle).</li><li>Underline sub-tabs: the four laptop tabs.</li></ul>
+<h3>Mapping</h3><ul><li>Headline card → <code>MasterTrendCard</code>: parcels a month + 12-month bars + account mix + 4 tiles (laptop's 5th, Proposals, lives in "What to change this week").</li><li>Tables (rules, groups, accounts, alerts) → <code>MobileRankedList</code> rows, top 3–4 + "Show all" full-screen list with search and sort.</li><li>Row tap → <code>BottomSheet</code> (rule explanation with Today vs Suggested, ClickPost rule, Copy rule / Copy pincodes).</li><li>Account → full-screen view with ‹ back.</li><li>Severity / sure-likely / payment → filter chips inside the card.</li><li>Good / Watch / Replace → small status pills; red only for bad.</li></ul>
+<h3>Rules</h3><ul><li>Read-only. No rule edits on phone.</li><li>No horizontal scroll at 360 px; no inner scroll; skeleton per card; per-card error.</li><li>Return pickups: same structure with reverse metrics (pickup success, time back to warehouse).</li></ul>
+<p class="warn">Example numbers for layout only.</p>
+</div>
+</body></html>

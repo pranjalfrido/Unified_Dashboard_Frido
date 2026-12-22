@@ -2,7 +2,18 @@
 // Entries with isGroup:true act as group headers — only their children keys are stored in user_permissions.
 // Entries with children[] that are themselves groups allow nesting (e.g. logistics:cost sub-tabs).
 export const PERMISSION_TREE = [
-  { key: 'overview', label: 'Overview', children: [] },
+  {
+    // The Overview page and its sections (defaults in api/_overviewSections.js: with the page, Sales and Logistics show;
+    // Ad spend and Customers need their own chip; the Inventory snapshot shows for anyone with an Inventory page, or with its chip).
+    key: 'overview', label: 'Overview', isGroup: true, children: [
+      { key: 'overview',           label: 'Overview page' },
+      { key: 'overview:sales',     label: 'Overview: Sales' },
+      { key: 'overview:ads',       label: 'Overview: Ad spend' },
+      { key: 'overview:customers', label: 'Overview: Customers' },
+      { key: 'overview:inventory', label: 'Overview: Inventory snapshot' },
+      { key: 'overview:logistics', label: 'Overview: Logistics' },
+    ],
+  },
   {
     key: 'sales', label: 'Sales & Ads', isGroup: true, children: [
       {
@@ -104,8 +115,9 @@ export const PERMISSION_TREE = [
   },
   {
     key: 'customer', label: 'Customer', isGroup: true, children: [
-      { key: 'customer',         label: 'Customer Intelligence' },
-      { key: 'customer:support', label: 'Customer Support' },
+      { key: 'customer',                label: 'Customer Intelligence' },
+      { key: 'customer:support',        label: 'Customer Support' },
+      { key: 'customer:agent-activity', label: 'Agent Activity' },
     ],
   },
   {

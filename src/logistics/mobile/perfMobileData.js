@@ -1,3 +1,4 @@
+import { rsTotal } from '../../responsive/phoneMoney.js'
 // Logistics → Performance on phones: the desktop LogisticsPage calculations, unchanged, as plain
 // functions for the mobile cards. Every formula below is copied from the desktop JSX it names, so the
 // numbers match the desktop tables cell for cell (scripts/responsive/check-log-perf-numbers.mjs).
@@ -10,11 +11,18 @@ export function kpiDelta(cur, prev) {
   const chg = ((cur - prev) / prev) * 100
   return Math.abs(chg) < 999 ? chg : null
 }
-// RTO % change: the existing mobile SparkKpiCard formula (relative change of the RTO share).
-export function rtoPctDelta(k, pk) {
-  if (!(k.rto && pk.rto)) return null
-  const chg = ((k.rto / k.total_shipments - pk.rto / pk.total_shipments) / (pk.rto / pk.total_shipments)) * 100
-  return Math.abs(chg) < 999 ? chg : null
+// A rate (a / b as %), so a tile change is the change of the RATE, as the desktop headline tiles do (PerfHeadV2 rt() / chgOf()).
+export const rateOf = (a, b) => (b ? (a / b) * 100 : null)
+export function rateDelta(num, den, pnum, pden) { return kpiDelta(rateOf(num, den), rateOf(pnum, pden)) }
+// RTO % change: change of the RTO rate (same as desktop, which also shows a fall to 0 as ▼100%).
+export function rtoPctDelta(k, pk) { return rateDelta(k.rto, k.total_shipments, pk.rto, pk.total_shipments) }
+// Reverse view: the first Delivery tile is "Failed pickup %" (cancelled / reverse shipments) in place of RTO % (desktop PerfHeadV2, rev).
+export function failedPickupDelta(k, pk) { return rateDelta(k.cancelled, k.total_shipments, pk.cancelled, pk.total_shipments) }
+export const isReverseDir = lFilters => lFilters?.shipmentType === 'reverse'
+// Columns whose every row is a dash are left out (desktop courier table, Part B item 3).
+export function visibleCols(cols, rows) {
+  if (!rows || !rows.length) return cols
+  return cols.filter(c => rows.some(r => r[c.key] != null))
 }
 
 // ── Courier-wise breakdown (App.jsx "Courier-wise Breakdown") ──
@@ -177,7 +185,7 @@ export function weightRows(data, metric) {
     rto_pct: r.rto_pct, avg_tat: r.avg_tat, total: r.total, total_value: r.total_value,
   })).sort((a, b) => b.value - a.value)
 }
-export const fmtSlabValue = v => (v >= 10000000 ? '₹' + (v / 10000000).toFixed(1) + 'Cr' : v >= 100000 ? '₹' + (v / 100000).toFixed(1) + 'L' : v >= 1000 ? '₹' + (v / 1000).toFixed(0) + 'K' : '₹' + v)
+export const fmtSlabValue = v => rsTotal(v)
 
 // ── Geography: top 10 merged by name (all shipment types), % of those rows ──
 export const GEO_VIEWS = [{ id: 'dropCity', label: 'Drop city', src: 'topDropCities', key: 'city' }, { id: 'pickupCity', label: 'Pickup city', src: 'topPickupCities', key: 'city' }, { id: 'dropState', label: 'Drop state', src: 'topDropStates', key: 'state' }]

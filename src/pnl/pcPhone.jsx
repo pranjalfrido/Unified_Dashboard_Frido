@@ -7,7 +7,7 @@ import FilterSheet from '../responsive/FilterSheet.jsx'
 import InfoStrip from '../responsive/InfoStrip.jsx'
 import SegmentToggle from '../responsive/SegmentToggle.jsx'
 import FilteredStrip from '../responsive/FilteredStrip.jsx'
-import Skeleton from '../responsive/Skeleton.jsx'
+import { Skeleton as KitSkeleton, CardState, MListLoading } from '../shell/Skeleton.jsx'
 import { Card } from '../responsive/CardKit.jsx'
 import { rankItems } from '../responsive/rankSort.js'
 import { groupSumTrend } from '../responsive/trend.js'
@@ -92,21 +92,15 @@ function TabletBar({ source, onSub, filterCount = 0, onFilters, strip }) {
   )
 }
 function PhoneSkeleton({ tablet }) {
-  const card = { background: M.card, borderRadius: M.radius.card, padding: 16, display: 'grid', gap: 10 }
+  // The shared loading kit in its phone shapes: segment pills, the trend card (value, chart, 6 tiles), a ranked list. Same 8 s note and reduced-motion rule as desktop.
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
       {tablet && <TabletBar {...tablet} />}
       <div className="page-scroll pc-scroll pcm" style={{ padding: 0, background: M.bg }}>
         <div role="status" aria-label="Loading product costs" className="pc-skeleton" style={{ padding: '12px 12px 84px', display: 'grid', gap: 12, pointerEvents: 'none' }}>
-          <Skeleton width="100%" height={32} radius={12} label="" />
-          <div style={{ ...card, height: 470, alignContent: 'start' }}>
-            <Skeleton width="45%" height={12} label="" /><Skeleton width="55%" height={26} label="" /><Skeleton width="100%" height={120} radius={10} label="" />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} width="100%" height={56} radius={12} label="" />)}</div>
-          </div>
-          <div style={{ ...card, height: 300, alignContent: 'start' }}>
-            <Skeleton width="40%" height={16} label="" />
-            {Array.from({ length: 4 }, (_, i) => <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><Skeleton width="62%" height={34} label="" /><Skeleton width={56} height={14} label="" /></div>)}
-          </div>
+          <KitSkeleton m shape="pills" label="Loading product costs" />
+          <CardState m loading shape="hero" height={470} label="Loading product costs" />
+          <KitSkeleton m shape="list" rows={4} label="Loading product costs" />
         </div>
       </div>
     </div>
@@ -164,7 +158,7 @@ function CostPhone({ source, range, onEnd, filtersOpen, setFiltersOpen, onHeader
   const sm = useCostSummary(p, source, sh.act)
   const tablet = tabletBar ? { source, onSub, filterCount: sh.filterCount, onFilters: () => setFiltersOpen(true), strip: sh.strip } : null
   if (p.loading && !p.d) return <PhoneSkeleton tablet={tablet} />
-  if (p.error && !p.d) return <Frame tablet={tablet}><Card title="Product cost"><div style={{ color: BAD, fontSize: 13 }}>Couldn't load Product Cost Analysis: {p.error}</div></Card></Frame>
+  if (p.error && !p.d) return <Frame tablet={tablet}><CardState m error={p.error} retry={p.reload} shape="hero" /></Frame>
   if (!p.d || !sm) return null
   const { d } = p
   const nf = p.filtered
@@ -206,7 +200,7 @@ function ImportPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, onSu
   const sm = useImportSummary(p, sh.act)
   const tablet = tabletBar ? { source, onSub, filterCount: sh.filterCount, onFilters: () => setFiltersOpen(true), strip: sh.strip } : null
   if (p.loading && !p.d) return <PhoneSkeleton tablet={tablet} />
-  if (p.error && !p.d) return <Frame tablet={tablet}><Card title="Import"><div style={{ color: BAD, fontSize: 13 }}>Couldn't load the Import view: {p.error}</div></Card></Frame>
+  if (p.error && !p.d) return <Frame tablet={tablet}><CardState m error={p.error} retry={p.reload} shape="hero" /></Frame>
   if (!p.d || !sm) return null
   const { d } = p
   const t = Object.fromEntries(sm.tiles.map(x => [x.key, x]))
@@ -354,7 +348,7 @@ function SkuCost({ ctx }) {
         <Tile label="Gross profit" value={totals.units ? signedTotal(totals.gp) : '—'} color={totals.gp < 0 ? BAD : undefined} />
       </div>
       <div style={{ margin: '0 -16px', padding: '0 13px' }}>{chips}</div>
-      {p.monthLoading && !rowsF.length ? <div style={{ padding: '16px 0', fontSize: 13, color: M.muted }}>Loading {monthLabel(p.month)}…</div>
+      {p.monthLoading && !rowsF.length ? <MListLoading rows={5} label={`Loading ${monthLabel(p.month)}`} />
         : !items.length ? <div style={{ padding: '16px 0', fontSize: 13, color: M.muted }}>No {noun} match.</div>
           : items.slice(0, TOP_SKU).map((it, i) => row(it, i === Math.min(items.length, TOP_SKU) - 1))}
       {items.length > TOP_SKU && <ShowAll onClick={() => sh.setFull('skus')}>Show all {items.length.toLocaleString('en-IN')} {noun}</ShowAll>}
@@ -495,11 +489,11 @@ function Shell({ ctx, filtersOpen, setFiltersOpen }) {
   else if (s?.type === 'sku') ({ title, subtitle, body } = skuSheet(ctx, s.row, s.back))
   else if (s?.type === 'rvlog') {
     title = 'Adjustment log'; subtitle = `Exclusions and overrides · ${monthLabel(p.rv.month)}`
-    body = !p.rv.data ? <div style={{ fontSize: 13, color: M.muted }}>{p.rv.error ? `Couldn't load: ${p.rv.error}` : 'Loading…'}</div> : <AdjustmentLog rv={p.rv} list={p.rv.data.adjustments || []} phone />
+    body = !p.rv.data ? <MListLoading rows={3} label="Loading the adjustment log" error={p.rv.error} retry={p.rv.retry} /> : <AdjustmentLog rv={p.rv} list={p.rv.data.adjustments || []} phone />
   } else if (s?.type === 'rvchanged') {
     title = 'Changed since sign-off'; subtitle = monthLabel(p.rv.month)
     const list = p.rv.data?.changed || []
-    body = !p.rv.data ? <div style={{ fontSize: 13, color: M.muted }}>Loading…</div> : !list.length ? <div style={{ fontSize: 13, color: M.muted }}>Nothing changed.</div>
+    body = !p.rv.data ? <MListLoading rows={3} label="Loading changes since sign-off" /> : !list.length ? <div style={{ fontSize: 13, color: M.muted }}>Nothing changed.</div>
       : <>{list.map((x, i) => <Row key={x.k} name={x.k} line1={`At sign-off ${x.was == null ? '—' : unit(x.was)} → now ${x.now == null ? '—' : unit(x.now)}`} value={x.was > 0 && x.now != null ? signedPct(x.now / x.was - 1) : 'new / gone'}
         onClick={() => sh.setSheet({ type: 'sku', row: p.freshRow({ k: x.k, m: p.rv.month }), back: s })} last={i === list.length - 1} />)}</>
   }
@@ -541,12 +535,12 @@ function Shell({ ctx, filtersOpen, setFiltersOpen }) {
         sub={x => [x.status === 'approved' ? `✓ ${String(x.approvedBy || '').split('@')[0]}` : x.adjusted ? '✎ adjusted' : null, x.reasons[0]?.text, x.reasons.length > 1 ? `+${x.reasons.length - 1}` : null].filter(Boolean).join(' · ')}
         searchText={x => `${x.k} ${x.sub || ''} ${x.cat || ''}`}
         onSelect={x => sh.setSheet({ type: 'sku', row: p.freshRow({ k: x.k, m: p.rv.month }), review: true })}
-        footer={() => (!p.rv.data ? <div style={{ padding: 12, fontSize: 13, color: p.rv.error ? BAD : M.muted }}>{p.rv.error ? `Couldn't load: ${p.rv.error}` : 'Loading the review list…'}</div>
+        footer={() => (!p.rv.data ? <div style={{ padding: 12 }}><MListLoading rows={3} label="Loading the review list" error={p.rv.error} retry={p.rv.retry} /></div>
           : !p.rv.items.some(x => x.status === 'open' && x.tier !== 'info') ? <div style={{ padding: 12, fontSize: 13, color: GOOD, fontWeight: 600 }}>✓ Nothing left to review — sign the month off from the Review card.</div> : null)} />}
       <FullScreenList open={!!gap} onClose={() => sh.setGapOpen(null)} title={gap?.title || ''} noun="items" items={gl}
         sorts={[{ key: 'v', label: gap?.kind === 'revenue' ? 'Revenue 60d' : '₹', value: gv, format: x => total(gv(x)) }]} initialSort="v"
         name={gapName} sub={gapSub} searchText={x => `${gapName(x)} ${gapSub(x)}`}
-        footer={() => (!d.gaps ? <div style={{ padding: 12, fontSize: 13, color: M.muted }}>Loading the list…</div> : null)} />
+        footer={() => (!d.gaps ? <div style={{ padding: 12 }}><MListLoading rows={4} label="Loading the list" /></div> : null)} />
     </>
   )
 }
@@ -625,7 +619,7 @@ function PackagingPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, o
   useEffect(() => () => onHeader?.(null), [onHeader])
   const tablet = tabletBar ? { source: 'packaging', onSub, filterCount: items.length, onFilters: () => setFiltersOpen(true), strip } : null
   if (p.loading && !d) return <PhoneSkeleton tablet={tablet} />
-  if (p.error && !d) return <Frame tablet={tablet}><Card title="Packaging"><div style={{ color: BAD, fontSize: 13 }}>Couldn't load the Packaging view: {p.error}</div></Card></Frame>
+  if (p.error && !d) return <Frame tablet={tablet}><CardState m error={p.error} retry={p.reload} shape="hero" /></Frame>
   if (!d || !x) return null
   const filterRows = [['type', 'Packaging type', 'types', d.filters.types], ['vendor', 'Vendor', 'vendors', d.filters.vendors]].map(([key, label, noun, opts]) => {
     const sel = p.f[key]
@@ -703,7 +697,7 @@ function PackagingPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, o
       sorts={[{ key: 'v', label: gapOpen?.kind === 'revenue' ? 'Revenue 60d' : '₹', value: gv, format: it => total(gv(it)) }]} initialSort="v"
       name={gapName} sub={gapSub} searchText={it => `${gapName(it)} ${gapSub(it)}`}
       renderRow={it => <PRow name={gapName(it)} right={gv(it) ? total(gv(it)) : null} mid={[it.vendor, it.ledger, it.date && fmtDate(it.date), [it.sub, it.cat].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')} low={it.reason} />}
-      footer={() => (!d.gaps ? <div style={{ padding: 12, fontSize: 13, color: p.gapsError ? BAD : M.muted }}>{p.gapsError ? `Couldn't load: ${p.gapsError}` : 'Loading the list…'}</div> : null)} />
+      footer={() => (!d.gaps ? <div style={{ padding: 12 }}><MListLoading rows={4} label="Loading the list" error={p.gapsError} retry={p.loadGaps} /></div> : null)} />
     {rv.can && <FullScreenList open={reviewOpen} onClose={() => { setReviewOpen(false); rv.setOpen(false) }} title={`Review · ${monthLabel(rv.month)}`} noun="SKUs"
       items={rv.items} sorts={[{ key: 'value', label: 'Value bought', value: it => it.value || 0, format: it => total(it.value) }, { key: 'rate', label: 'Rate', value: it => it.rate || 0, format: it => unit(it.rate) }]}
       name={it => it.sku} sub={it => it.reasons.map(r => r.text).slice(0, 2).join(' · ') || 'Adjusted'} searchText={it => `${it.sku} ${it.name || ''}`}

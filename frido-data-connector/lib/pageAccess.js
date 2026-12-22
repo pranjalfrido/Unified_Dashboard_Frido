@@ -28,20 +28,31 @@ export function normaliseAccess(a) {
 // 'pnl:*' = Channel-wise P&L only: the Product Cost keys ('pnl:product-cost:<source>', and the older single
 // 'pnl:product-cost') open P&L → Product Cost Analysis, never the channel P&L data (same rule as the dashboard's
 // 'pnl-channel' in api/_permissionMap.js). NavAI has no Product Cost tool, so those keys open nothing here.
+// Overview sections (dashboard: api/_overviewSections.js, 21 Dec 2026). Five keys; Sales and Logistics come with the bare
+// 'overview' key, the other three need their own key: overview:ads (ad spend), overview:customers, overview:inventory
+// (Inventory snapshot; also open to anyone with an Inventory page key). They only ever ADD access to the Overview section's
+// data files (ads-data, customer, inv-data-7d, sales-alloc-data) and to the ad-spend fields of bq; they never open a page.
+export const OVERVIEW_SECTION_KEYS = {
+  sales: 'overview:sales', ads: 'overview:ads', customers: 'overview:customers', inventory: 'overview:inventory', logistics: 'overview:logistics',
+};
+const OV = OVERVIEW_SECTION_KEYS;
+// Ad-spend fields of the bq payload: ads.*, pnlAdSpendMap, pnlRawAdSpend (the dashboard drops them for callers without ad rights;
+// a call with NavAI's secret is not trimmed there, so the check is here). `cred` is left (it also carries CRED sales).
+const ADS_BQ_PATH = /^(ads|pnlAdSpendMap|pnlRawAdSpend)/;
 const ENDPOINT_TABS = {
   'bq': ['overview', 'sales:*', 'ads:*', 'pnl:*'],
   'pnl-data': ['pnl:*'], 'pnl-data-lastmonth': ['pnl:*'],
-  'ads-data': ['ads:*'],
+  'ads-data': ['ads:*', OV.ads],
   'return-analysis': ['sales:*'], 'returns': ['sales:*'], 'cat-daily': ['sales:*'],
   'cogs-monthly': ['pnl:*', 'inventory:inward', 'inventory:cost'],
   'logistics': ['logistics'], 'logistics-data': ['logistics'], 'logistics-data-forward': ['logistics'],
   'logistics-data-forward-cod': ['logistics'], 'logistics-data-forward-prepaid': ['logistics'], 'logistics-data-reverse': ['logistics'],
   'logistics-cost-data': ['logistics:cost:*'], 'courier-allocation': ['logistics:cost:*'],
   'inventory': ['inventory', 'inventory:detail'], 'inventory-oos': ['inventory'],
-  'inv-data-7d': ['inventory', 'inventory:detail'], 'inv-data-15d': ['inventory', 'inventory:detail'], 'inv-data-30d': ['inventory', 'inventory:detail'],
-  'sales-allocation': ['inventory:sales'], 'sales-alloc-data': ['inventory:sales'],
+  'inv-data-7d': ['inventory', 'inventory:detail', OV.inventory], 'inv-data-15d': ['inventory', 'inventory:detail'], 'inv-data-30d': ['inventory', 'inventory:detail'],
+  'sales-allocation': ['inventory:sales'], 'sales-alloc-data': ['inventory:sales', OV.inventory],
   'inward': ['inventory:inward'], 'inward-data': ['inventory:inward'],
-  'customer': ['customer'], 'customer-support': ['customer:support'],
+  'customer': ['customer', OV.customers], 'customer-support': ['customer:support'],
 };
 
 const PRODUCT_COST = 'pnl:product-cost';
@@ -63,7 +74,8 @@ export function checkEndpoint(user, endpoint, args = {}) {
   if (!keys) return acc.isAdmin ? { ok: true } : refuse(`the "${endpoint}" data`);
   if (endpoint === 'bq') {
     const paths = args.paths || [];
-    if (args.params?.adsMonthly || paths.some(p => /^ads/.test(p))) keys = ['ads:*'];
+    // Same rule as the dashboard (api/_overviewSections.js mayReadAdsData): an Ads page, a P&L channel key or overview:ads.
+    if (args.params?.adsMonthly || paths.some(p => ADS_BQ_PATH.test(p))) keys = ['ads:*', 'pnl:*', OV.ads];
     else if (paths.some(p => /^(pnl|flipkart|myntra|ebo|blinkit|zepto|instamart|cred|firstcry|offline|international)/.test(p))) keys = ['pnl:*', 'sales:*'];
   }
   return anyOf(acc, keys) ? { ok: true } : refuse(`the page for "${endpoint}"`);

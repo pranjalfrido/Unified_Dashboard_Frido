@@ -1,6 +1,8 @@
 import { publishNavStat } from '../../responsive/navStats.js'
 import { useCallback, useMemo, useState } from 'react'
 import { C, fmtBig, COURIER_LOGOS } from '../../utils.js'
+import { rsTotal } from '../../responsive/phoneMoney.js'
+import { SERIES, BAR_ONE } from '../../shell/seriesPalette.js'
 import { useBreakpoint } from '../../responsive/useBreakpoint.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import SegmentToggle from '../../responsive/SegmentToggle.jsx'
@@ -11,7 +13,7 @@ import BottomSheet from '../../responsive/BottomSheet.jsx'
 import ActionMenu from '../../responsive/ActionMenu.jsx'
 import { Card, ShowAllButton, KV } from '../../responsive/CardKit.jsx'
 import {
-  kpiDelta, rtoPctDelta, SCORE_VIEWS, scoreCols, fmtCol, scoreRows, drillRows, monthTone,
+  kpiDelta, rateDelta, rtoPctDelta, failedPickupDelta, isReverseDir, visibleCols, SCORE_VIEWS, scoreCols, fmtCol, scoreRows, drillRows, monthTone,
   TAT_VIEWS, tatTable, weightRows, fmtSlabValue, GEO_VIEWS, geoRows, rtoAgeingRows, rtoReasonRows, ndrTable, ndrPct,
 } from './perfMobileData.js'
 
@@ -23,13 +25,12 @@ const M = C.m
 const n = v => (v || 0).toLocaleString('en-IN')
 const pct2 = (a, b) => (b ? ((a / b) * 100).toFixed(1) + '%' : '—')
 const d1 = v => (v != null ? (+v).toFixed(1) + 'd' : '—')
-const fmtGMV = v => (v == null ? '—' : v >= 1e7 ? (v / 1e7).toFixed(2) + ' Cr' : v >= 1e5 ? (v / 1e5).toFixed(1) + ' L' : v.toLocaleString('en-IN'))
 
 // ── 2a Master card ─────────────────────────────────────────────────────────
-function PerfMaster({ data, prevData, start, end, layout }) {
+function PerfMaster({ data, prevData, start, end, layout, rev }) {
   const k = data?.kpis || {}, pk = prevData?.kpis || {}
-  // Phone launcher's live number for Logistics (navStats): the RTO % tile's own value
-  if (k.total_shipments) publishNavStat('logistics', { value: pct2(k.rto, k.total_shipments), label: 'RTO' })
+  // Phone launcher's live number for Logistics (navStats): the RTO % tile's own value (not in the Reverse view, which has no RTO)
+  if (k.total_shipments && !rev) publishNavStat('logistics', { value: pct2(k.rto, k.total_shipments), label: 'RTO' })
   // Daily / weekly / monthly rows are the page's own byDay / byWeek / byMonth (TATs are weighted
   // averages, so they are not re-summed here); the previous period is matched by position.
   const groupTrend = useCallback((d, gran) => {
@@ -38,23 +39,31 @@ function PerfMaster({ data, prevData, start, end, layout }) {
     return pick(d).map((r, i) => ({ ...r, date: r.dt, _prev: prev[i] || null }))
   }, [prevData])
   const rtoShare = r => (r?.total ? (r.rto / r.total) * 100 : null)
+  const failShare = r => (r?.total ? ((r.cancelled || 0) / r.total) * 100 : null)
   const tat = key => ({ point: r => r[key] ?? null, prevPoint: r => r._prev?.[key] ?? null, fmtPoint: v => `${(+v).toFixed(1)}d` })
+  const tot = k.total_shipments
+  // Same tiles, order, sub-lines and definitions as the desktop Delivery row (PerfHeadV2): RTO % (Failed pickup % in Reverse),
+  // FASR %, RASR %, Multi-attempt, Total attempted. FASR / RASR changes are the change of the RATE, not of the count.
+  const first = rev
+    ? { key: 'rto', label: 'Failed pickup %', value: pct2(k.cancelled, tot), delta: failedPickupDelta(k, pk), lowerIsBetter: true, sub: `${n(k.cancelled)} of ${n(tot)} pickups`,
+        def: 'Reverse pickups that were cancelled (the customer return never got collected) ÷ all reverse shipments created in the period. Reverse shipments are not returned to origin, so this is the Reverse equivalent of RTO %. A rise is bad (red).',
+        point: failShare, prevPoint: r => failShare(r._prev), fmtPoint: v => `${(+v).toFixed(1)}%` }
+    : { key: 'rto', label: 'RTO %', value: pct2(k.rto, tot), delta: rtoPctDelta(k, pk), lowerIsBetter: true, sub: `${n(k.rto)} of ${n(tot)} shipments`,
+        def: 'Shipments returned to origin (RTO) ÷ all shipments created in the period. A rise is bad (red).', point: rtoShare, prevPoint: r => rtoShare(r._prev), fmtPoint: v => `${(+v).toFixed(1)}%` }
   const metrics = [
-    { key: 'ship', label: 'Total shipments', tileLabel: 'Shipments', value: n(k.total_shipments), delta: kpiDelta(k.total_shipments, pk.total_shipments),
-      sub: `GMV ₹${fmtGMV(k.total_value)} · ${pct2(k.delivered, k.total_shipments)} delivered · ${pct2(k.rto, k.total_shipments)} RTO`,
-      def: `Shipments created in the selected dates. Total attempted: ${n(k.total_ofd_attempts)} (${pct2(k.total_ofd_attempts, k.total_shipments)} of shipments).`,
+    { key: 'ship', label: 'Total shipments', tileLabel: 'Shipments', value: n(tot), delta: kpiDelta(tot, pk.total_shipments),
+      sub: `GMV ${rsTotal(k.total_value)} · ${pct2(k.delivered, tot)} delivered · ${rev ? `${pct2(k.cancelled, tot)} failed pickup` : `${pct2(k.rto, tot)} RTO`}`,
+      def: `Every ${rev ? 'reverse ' : ''}shipment created in the selected period, after the page filters. Total attempted: ${n(k.total_ofd_attempts)} (${pct2(k.total_ofd_attempts, tot)} of shipments).`,
       point: r => r.total, prevPoint: r => r._prev?.total ?? null, fmtPoint: n },
-    { key: 'rto', label: 'RTO %', value: pct2(k.rto, k.total_shipments), delta: rtoPctDelta(k, pk), lowerIsBetter: true,
-      valueColor: (k.rto / (k.total_shipments || 1)) * 100 > 15 ? M.down : undefined, sub: `${n(k.rto)} RTO shipments`,
-      def: 'Returned to origin ÷ shipments. Red above 15%.', point: rtoShare, prevPoint: r => rtoShare(r._prev), fmtPoint: v => `${(+v).toFixed(1)}%` },
-    { key: 'zrto', label: 'Z-RTO', value: fmtBig(k.z_rto), delta: kpiDelta(k.z_rto, pk.z_rto), lowerIsBetter: true, sub: `${pct2(k.z_rto, k.total_shipments)} of shipments`,
-      def: 'Zero-attempt RTO: returned without any delivery attempt.' },
-    { key: 'fasr', label: 'FASR % (of attempted)', tileLabel: 'FASR', value: pct2(k.delivered_1attempt, k.total_ofd_attempts), delta: kpiDelta(k.delivered_1attempt, pk.delivered_1attempt),
-      sub: `${pct2(k.delivered_1attempt, k.total_shipments)} of shipments`, def: 'First-attempt success rate: delivered on the 1st attempt ÷ attempted. ▲/▼ as on desktop (change in first-attempt deliveries).' },
-    { key: 'rasr', label: 'RASR % (of attempted)', tileLabel: 'RASR', value: pct2(k.delivered_multi, k.total_ofd_attempts), delta: kpiDelta(k.delivered_multi, pk.delivered_multi),
-      sub: `${pct2(k.delivered_multi, k.total_shipments)} of shipments`, def: 'Re-attempt success rate: delivered after more than one attempt ÷ attempted.' },
-    { key: 'multi', label: 'Multi-attempt deliveries', tileLabel: 'Multi-att', value: fmtBig(k.delivered_multi), delta: kpiDelta(k.delivered_multi, pk.delivered_multi),
-      sub: `${pct2(k.delivered_multi, k.total_shipments)} of shipments`, def: 'Shipments delivered after more than one attempt.' },
+    first,
+    { key: 'fasr', label: 'FASR % (of attempted)', tileLabel: 'FASR', value: pct2(k.delivered_1attempt, k.total_ofd_attempts), delta: rateDelta(k.delivered_1attempt, k.total_ofd_attempts, pk.delivered_1attempt, pk.total_ofd_attempts),
+      sub: `${pct2(k.delivered_1attempt, tot)} of total`, def: rev ? 'First-attempt success rate: reverse pickups completed on the first attempt ÷ reverse pickups attempted. ▲/▼ is the change of this rate.' : 'First-attempt success rate: delivered on the first attempt ÷ shipments attempted. ▲/▼ is the change of this rate.' },
+    { key: 'rasr', label: 'RASR % (of attempted)', tileLabel: 'RASR', value: pct2(k.delivered_multi, k.total_ofd_attempts), delta: rateDelta(k.delivered_multi, k.total_ofd_attempts, pk.delivered_multi, pk.total_ofd_attempts),
+      sub: `${pct2(k.delivered_multi, tot)} of total`, def: rev ? 'Re-attempt success rate: reverse pickups completed after more than one attempt ÷ reverse pickups attempted. ▲/▼ is the change of this rate.' : 'Re-attempt success rate: delivered after more than one attempt ÷ shipments attempted. ▲/▼ is the change of this rate.' },
+    { key: 'multi', label: 'Multi-attempt deliveries', tileLabel: 'Multi-att del', value: fmtBig(k.delivered_multi), delta: kpiDelta(k.delivered_multi, pk.delivered_multi),
+      sub: `${pct2(k.delivered_multi, tot)} of total`, def: rev ? 'Reverse pickups completed on the second attempt or later.' : 'Delivered on the second attempt or later.' },
+    { key: 'att', label: 'Total attempted', value: fmtBig(k.total_ofd_attempts), delta: kpiDelta(k.total_ofd_attempts, pk.total_ofd_attempts),
+      sub: `${pct2(k.total_ofd_attempts, tot)} of total`, def: rev ? 'Reverse pickups the courier attempted at least once.' : 'Shipments that went out for delivery at least once.' },
     { key: 'proc', label: 'Avg processing', tileLabel: 'Order→AWB', value: d1(k.avg_processing), delta: kpiDelta(k.avg_processing, pk.avg_processing), lowerIsBetter: true, sub: 'Order → AWB', def: 'Average days from order date to AWB (shipment) creation.', ...tat('avg_processing_days') },
     { key: 'pick', label: 'Avg pickup TAT', tileLabel: 'AWB→Pickup', value: d1(k.avg_pickup), delta: kpiDelta(k.avg_pickup, pk.avg_pickup), lowerIsBetter: true, sub: 'AWB → pickup', def: 'Average days from AWB (shipment) creation to pickup.', ...tat('avg_pickup_days') },
     { key: 'transit', label: 'Avg in-transit', tileLabel: 'Pickup→Del', value: d1(k.avg_intransit), delta: kpiDelta(k.avg_intransit, pk.avg_intransit), lowerIsBetter: true, sub: 'Pickup → delivery', def: 'Average days from pickup to delivery.', ...tat('avg_intransit_days') },
@@ -68,15 +77,15 @@ const TIERS = [{ id: 'Tier 1', label: 'Tier I' }, { id: 'Tier 2', label: 'Tier I
 const DEFAULT_SORT = { courier: { col: 'total', dir: 'desc' }, zone: { col: '_name', dir: 'asc' }, facility: { col: 'total', dir: 'desc' }, month: { col: '_name', dir: 'asc' } }
 const toneColor = t => (t === 'bad' ? M.down : t === 'watch' ? M.amber : t === 'good' ? M.up : undefined)
 
-function Scorecard({ data, breakdownSrc, lFilters, sc }) {
+function Scorecard({ data, breakdownSrc, lFilters, sc, rev }) {
   const { cSelected, setCSelected, setCPrimary, cView, cDrill, cTier, setCTier, cPayment, setCPayment } = sc
   const [sheet, setSheet] = useState(null) // 'view' | 'filter' | 'sort' | { row }
   const [sorts, setSorts] = useState(DEFAULT_SORT)
   const [open, setOpen] = useState({})
   const [draft, setDraft] = useState({ tier: null, pay: null })
   const sort = sorts[cView] || DEFAULT_SORT.courier
-  const cols = scoreCols(cView)
   const { rows, avgRtoPct } = useMemo(() => scoreRows(cView, data, breakdownSrc), [cView, data, breakdownSrc])
+  const cols = useMemo(() => visibleCols(scoreCols(cView), rows), [cView, rows])
   const sorted = useMemo(() => {
     const c = sort.col
     return [...rows].sort((a, b) => {
@@ -109,6 +118,7 @@ function Scorecard({ data, breakdownSrc, lFilters, sc }) {
     setOpen({})
   }
   const rowSub = (r, isDrill) => {
+    if (rev) return <>{n(r.total)} · del {r._delPct.toFixed(2)}% · failed pickup {r._cancPct.toFixed(2)}%</>
     const tone = rtoTone(r, isDrill)
     return <>{n(r.total)} · del {r._delPct.toFixed(2)}% · RTO <span style={{ color: toneColor(tone) }}>{r._rtoPct.toFixed(2)}%</span></>
   }
@@ -129,7 +139,7 @@ function Scorecard({ data, breakdownSrc, lFilters, sc }) {
           <span style={{ fontSize: 12, color: M.muted }}>{sortCol.label}</span>
         </span>
       </span>
-      {!isDrill && <span aria-hidden="true" style={{ display: 'block', height: 3, marginTop: 6, borderRadius: 2, background: M.line }}><i style={{ display: 'block', height: '100%', width: `${Math.max(1, ((+r[sortCol.key] || 0) / maxVal) * 100)}%`, background: M.green, borderRadius: 2 }} /></span>}
+      {!isDrill && <span aria-hidden="true" style={{ display: 'block', height: 3, marginTop: 6, borderRadius: 2, background: M.line }}><i style={{ display: 'block', height: '100%', width: `${Math.max(1, ((+r[sortCol.key] || 0) / maxVal) * 100)}%`, background: BAR_ONE, borderRadius: 2 }} /></span>}
     </button>
   )
   const detail = sheet && typeof sheet === 'object' ? sheet.row : null
@@ -287,7 +297,7 @@ function RtoCard({ data, kpis, base, setBase }) {
       {ageing && (
         <>
           <div aria-hidden="true" style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 10px', fontSize: 12, color: M.muted, margin: '2px 0 8px' }}>
-            {BUCKET_LABELS.map((l, i) => <span key={l}><i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, marginRight: 4, background: ['#1f5a3d', '#5f8f75', '#9cc4ad', '#d5dbd7', '#eeebe4'][i] }} />{l}</span>)}
+            {BUCKET_LABELS.map((l, i) => <span key={l}><i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, marginRight: 4, background: SERIES[i] }} />{l}</span>)}
           </div>
           <StackedBucketRow soft name="Total" sub={`${n(ageing.total.total)} RTO${mode === 'ageing' ? ` · avg RTO TAT ${d1(kpis.avg_rto_tat)}` : ''}`} right={share8(ageing.total)} rightSub="8d+" pcts={ageing.total.pcts} onClick={() => setPick(ageing.total)} />
           {ageing.rows.map(r => <StackedBucketRow key={r.name} name={r.name} sub={`${n(r.total)} RTO`} right={share8(r)} rightSub="8d+" pcts={r.pcts} onClick={() => setPick(r)} />)}
@@ -360,12 +370,12 @@ export default function PerfMobile({ data, prevData, breakdownSrc, filters, lFil
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
   return (
     <div className="log-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, flex: 1, background: M.bg, color: M.ink, padding: '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' }}>
-      <PerfMaster data={data} prevData={prevData} start={filters.start} end={filters.end} layout={layout} />
-      <Scorecard data={data} breakdownSrc={breakdownSrc} lFilters={lFilters} sc={sc} />
+      <PerfMaster data={data} prevData={prevData} start={filters.start} end={filters.end} layout={layout} rev={isReverseDir(lFilters)} />
+      <Scorecard data={data} breakdownSrc={breakdownSrc} lFilters={lFilters} sc={sc} rev={isReverseDir(lFilters)} />
       <SpeedCard data={data} />
       <WeightCard data={data} />
       <GeoCard data={data} />
-      <RtoCard data={data} kpis={data?.kpis || {}} base={rtoAgeingBase} setBase={setRtoAgeingBase} />
+      {!(isReverseDir(lFilters) && !(data?.kpis?.rto > 0)) && <RtoCard data={data} kpis={data?.kpis || {}} base={rtoAgeingBase} setBase={setRtoAgeingBase} />}
       <NdrCard data={data} pay={ndrPayFilter} setPay={setNdrPayFilter} />
     </div>
   )

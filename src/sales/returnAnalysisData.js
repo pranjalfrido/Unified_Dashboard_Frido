@@ -16,6 +16,7 @@ export function useReturnAnalysis({ filters, subCatFirstOrderMap = NO_AGE_MAP, t
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const reqIdRef = useRef(0)
+  const [tries, setTries] = useState(0)   // Try again on the failed card
   useEffect(() => {
     if (!filters.start || !filters.end) return
     const reqId = ++reqIdRef.current
@@ -49,8 +50,8 @@ export function useReturnAnalysis({ filters, subCatFirstOrderMap = NO_AGE_MAP, t
         .catch(e => { if (reqId === reqIdRef.current) setError(e.message) })
         .finally(() => { if (reqId === reqIdRef.current) setLoading(false) })
     })
-  }, [API, filters.start, filters.end, filters.subChannel, filters.category, filters.subCategory, filters.productAge, subCatFirstOrderMap, topProductsPaymentType])
-  return { data, loading, error }
+  }, [API, filters.start, filters.end, filters.subChannel, filters.category, filters.subCategory, filters.productAge, subCatFirstOrderMap, topProductsPaymentType, tries])
+  return { data, loading, error, retry: () => setTries(n => n + 1) }
 }
 
 // Return Metrics Trend grouping, moved here unchanged from ReturnTrendChart: weekly / monthly

@@ -3,7 +3,7 @@ import { C } from '../utils.js'
 import BottomSheet from './BottomSheet.jsx'
 import RankedRow from './RankedRow.jsx'
 import FullScreenList from './FullScreenList.jsx'
-import { rankItems, barMax, barPctOf } from './rankSort.js'
+import { rankItems, barMax, barPctOf, liveSorts } from './rankSort.js'
 
 // Ranked list for record-style tables on phones (mockups/sales_mobile_mockup.html "Categories &
 // products"). Reusable:
@@ -33,6 +33,7 @@ export default function MobileRankedList({ title, noun = 'items', items, itemKey
   const [selected, setSelected] = useState(null)
 
   const sort = sorts.find(s => s.key === sortKey) || sorts[0]
+  const chipSorts = useMemo(() => liveSorts(items, sorts, sortKey), [items, sorts, sortKey])
   const scope = scopeFor?.(sort.key) || null
   const pool = useMemo(() => (scope && !scopeAll ? items.filter(scope.keep) : items), [items, scope, scopeAll])
   const ranked = useMemo(() => rankItems(pool, sort.value, dir), [pool, sort, dir])
@@ -52,7 +53,7 @@ export default function MobileRankedList({ title, noun = 'items', items, itemKey
       </div>
 
       <div role="group" aria-label="Sort by" style={{ display: 'flex', gap: 6, overflowX: 'auto', margin: '10px -16px 2px', padding: '2px 16px', scrollbarWidth: 'none' }}>
-        {sorts.map(s => {
+        {chipSorts.map(s => {
           const on = s.key === sortKey
           return (
             <button key={s.key} type="button" aria-pressed={on} onClick={() => pickSort(s.key)}

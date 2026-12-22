@@ -5,7 +5,8 @@
   "regions": ["bom1"],
   "functions": {
     "api/*.js": {
-      "maxDuration": 300
+      "maxDuration": 300,
+      "excludeFiles": "{public/*-data*.json,dist/**}"
     }
   },
   "crons": [
@@ -93,6 +94,15 @@
     },
     {
       "source": "/(.*)-data.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/sales-data(.*).json",
       "headers": [
         {
           "key": "Cache-Control",

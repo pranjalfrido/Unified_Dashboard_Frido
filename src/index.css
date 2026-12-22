@@ -1188,6 +1188,16 @@ svg text, svg tspan{
   40% { transform: scale(1); opacity: 1; }
 }
 
+/* ── Status steps while NavAI works (streamed) ── */
+.af-steps { display: flex; flex-direction: column; gap: 4px; padding: 2px 0; font-size: 12.5px; color: var(--t2); }
+.af-step { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+.af-step-done { color: var(--t3, var(--t2)); }
+.af-step-tick { color: var(--acc); font-weight: 700; width: 14px; text-align: center; }
+.af-step-now strong { color: var(--t1); font-weight: 600; }
+.af-step-now .af-thinking { padding: 0; gap: 3px; }
+.af-step-now .af-thinking span { width: 5px; height: 5px; }
+.af-step-ms { color: var(--t3, var(--t2)); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+
 /* ── Markdown rendering ──────────────────────── */
 .af-md-h2 { font-size: 14px; font-weight: 700; color: var(--t1); margin: 10px 0 4px; }
 .af-md-h3 { font-size: 13px; font-weight: 700; color: var(--t1); margin: 8px 0 4px; }
@@ -1889,3 +1899,174 @@ span.pm-act{ cursor:default; color:#1f8a4c }
 .nx-files { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 2px; }
 .nx-xl-file { min-height: 36px; padding: 0 12px; font-size: 13px; }
 .pm-files .nx-xl-file { min-height: 44px; }
+
+/* ---- New desktop layout frame (laptop polish phase 1). One gutter, one page padding, 16 px card gaps. Desktop only. ---- */
+@media (min-width:1024px){
+  /* G8: the one section heading (src/shell/SectionHeading.jsx). 20 px above, 10 px below (the 16 px page gap is part of both). */
+  .app-shell.nl .nl-sh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:4px 0 -6px;scroll-margin-top:12px}
+  .app-shell.nl .nl-sh h2,.app-shell.nl .nl-sh h3{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em;line-height:1.3;color:#17211c}
+  .app-shell.nl .nl-sh .nl-sh-n{font-size:12.5px;font-weight:500;color:#76807b;letter-spacing:0}
+  .app-shell.nl .nl-sh.nl-sh-b{margin:20px 0 10px}
+  .app-shell.nl .nl-sh-tg{cursor:pointer;user-select:none}
+  .app-shell.nl .nl-sh-car{font-size:9px;color:#76807b;display:inline-block;transition:transform .2s}
+}
+@media (min-width:1024px){
+  .app-shell.nl .app-main{--gut:24px;--gap:16px;--card-pad:16px 18px;--pad-card:16px 18px}
+  /* A4 one green theme: legacy chart pieces inside new-layout pages that still draw the old teal accent (legend squares, in-cell bars) take the palette's dark green. */
+  .app-shell.nl [style*="background: rgb(31, 111, 92)"],.app-shell.nl [style*="background: rgb(23, 90, 74)"]{background:#1f5a3d!important}
+  /* A5 one font: the Product cost pages carry a display face (Plus Jakarta Sans) in inline styles; the new layout uses the app font everywhere. */
+  .app-shell.nl [style*="Plus Jakarta Sans"]{font-family:'Inter',sans-serif!important}
+  .app-shell.nl [style*="var(--mono)"],.app-shell.nl [style*="var(--num)"]{font-family:'Inter',sans-serif!important}
+  /* A4: margin-matrix dots (shared with the phone view) take the palette green in the new layout. */
+  .app-shell.nl circle[fill="#5f8f75"]{fill:#5e9a78}
+  .app-shell.nl .page-scroll{padding:16px var(--gut) 40px}
+  /* pages with a tab/channel strip above the scroller: first card 12 px under the strip (strip = 8 px under header + 40 px) */
+  .app-shell.nl .page-scroll.pg-strip{padding:12px var(--gut) 40px}
+  /* the 22 px stack gap of the old layout (rule above) is 16 px in the new layout */
+  .app-shell.nl .page-scroll > div[style*="flex-direction:column"],
+  .app-shell.nl .page-scroll > div[style*="flex-direction: column"]{ gap:16px !important }
+  /* Cogs page carries its own inline 24px 32px: the page-scroll frame is the only padding now */
+  .app-shell.nl .cogs-pg{padding:0!important;min-height:0!important}
+}
+@media (min-width:1440px){
+  .app-shell.nl .app-main{--gut:32px;--card-pad:18px 20px;--pad-card:18px 20px}
+}
+
+/* ---- Laptop polish phase 2: 34 px table rows below 1440 px, new desktop layout only ---- */
+@media (min-width:1024px) and (max-width:1439px){
+  .app-shell.nl .sv2 td,.app-shell.nl .av2 table.atbl td,.app-shell.nl .av2 .ctab td,.app-shell.nl .pvo td,
+  .app-shell.nl .iv-tbl td,.app-shell.nl .xu-tbl td,.app-shell.nl .xg-tbl td,.app-shell.nl .xgc-pt td,.app-shell.nl .ct2 td{padding-top:0;padding-bottom:0;height:34px}
+}
+
+/* ---- Laptop polish sweep: the in-card "What this says" callouts on Logistics are plain text, not a grey box inside the card (new desktop layout only) ---- */
+@media (min-width:1024px){
+  .app-shell.nl .xgc-ins,.app-shell.nl .xg-insight{background:none;border-radius:0;padding:0}
+}
+
+/* ---- Laptop polish sweep: Product cost > Packaging has its own old-style tab bar and page padding. In the new layout it gets the same chip strip (8 px under the header, 40 px high) and the one page gutter as the other four tabs ---- */
+@media (min-width:1024px){
+  .app-shell.nl .pc-bar2{background:transparent!important;border-bottom:0!important;padding:8px var(--gut) 0!important;height:40px;box-sizing:content-box;gap:8px!important;align-items:center!important;flex-wrap:nowrap!important}
+  .app-shell.nl .pc-bar2 [role=tablist]{gap:8px!important;align-items:center!important}
+  .app-shell.nl .pc-bar2 [role=tab]{height:32px;padding:0 14px!important;border:1px solid #e1e8e4!important;border-radius:999px!important;background:#fff!important;color:#18221d!important;font-size:13px!important;font-weight:600!important;display:inline-flex;align-items:center}
+  .app-shell.nl .pc-bar2 [role=tab][aria-selected=true]{background:#1f5a3d!important;border-color:#1f5a3d!important;color:#fff!important}
+  .app-shell.nl .pc-bar2 [role=tab][aria-selected=true] span{color:rgba(255,255,255,.8)!important}
+  .app-shell.nl .pc-bar2 .pc-filters{padding:0!important}
+  .app-shell.nl .pc-bar2 [role=tab]{padding:0 12px!important}.app-shell.nl .pc-bar2 .pc-filters{flex-wrap:nowrap!important;min-width:0}.app-shell.nl .pc-bar2 .pc-filters>div{width:128px!important}.app-shell.nl .pc-bar2 .pc-filters label{flex:0 1 auto;min-width:0}.app-shell.nl .pc-bar2 .pc-filters label input{width:92px!important}
+  .app-shell.nl .pkg-page{padding:12px var(--gut) 40px!important}
+}
+
+/* ---- Laptop polish sweep: Sales category matrix, the Return % pill of the last column is wider than its cell at laptop widths (14 px sideways scroll) ---- */
+@media (min-width:1024px) and (max-width:1679px){
+  .app-shell.nl .sv2 .cm2 td:last-child,.app-shell.nl .sv2 .cm2 th:last-child{padding-left:2px!important;padding-right:4px!important}.app-shell.nl .sv2 .cm2 td:last-child .pl{padding:1px 3px!important}
+}
+
+/* ---- Preview round 2 A5: thin scrollbars in the new desktop layout (html[data-nl], set by useDisplayScale; phone and tablet never get it).
+   About 4 px, light grey, rounded; stronger only while the area is hovered. `scrollbar-width: thin` anywhere would switch Chrome to its own ~8 px bar and
+   ignore the ::-webkit-scrollbar rules, so it is reset to auto here (hidden bars, scrollbar-width: none, stay hidden). ---- */
+@supports selector(::-webkit-scrollbar){
+  html[data-nl] *{scrollbar-width:auto!important}
+  html[data-nl] [style*="scrollbar-width: none"],html[data-nl] [style*="scrollbar-width:none"]{scrollbar-width:none!important}
+  html[data-nl] ::-webkit-scrollbar{width:4px;height:4px}
+  html[data-nl] ::-webkit-scrollbar-track,html[data-nl] ::-webkit-scrollbar-corner{background:transparent}
+  html[data-nl] ::-webkit-scrollbar-thumb{background:#d3dbd6;border-radius:999px}
+  html[data-nl] *:hover::-webkit-scrollbar-thumb{background:#a9b8af}
+  html[data-nl] *::-webkit-scrollbar-thumb:hover{background:#8fa397}
+  html[data-nl] ::-webkit-scrollbar-button{display:none;width:0;height:0}
+}
+
+/* ---- Preview round 2 A2: every hero and KPI number is weight 600 in dark grey #2b3430 (sizes unchanged); state colours (red / amber / green) stay. New desktop layout only. ---- */
+.app-shell.nl .hc .big b,
+.app-shell.nl .hc .kpi:not(.bad):not(.warn) .v,
+.app-shell.nl .hc .pace .h b,
+.app-shell.nl .pv2 .hc .room:not(.good):not(.warn):not(.bad) .h b,
+.app-shell.nl .av2 .bigv,
+.app-shell.nl .av2 .kv,
+.app-shell.nl .av2 .pace .pv,
+.app-shell.nl .xc-kv,
+.app-shell.nl .xc-big,
+.app-shell.nl .xc-box .xc-tot,
+.app-shell.nl .rtile:not(.bad):not(.warn) .v,
+.app-shell.nl .sb2 .t:not(.bad):not(.warn) .v,
+.app-shell.nl .lo2 .t:not(.bad):not(.warn) .v,
+.app-shell.nl .lo2 .hero .big:not(.bad):not(.warn),
+.app-shell.nl .mc2 .t .v,
+.app-shell.nl .st-v,
+.app-shell.nl .rc-big,
+.app-shell.nl .xu-big,
+.app-shell.nl .xu-kv,
+.app-shell.nl .xu-split .t b,
+.app-shell.nl .xu-tl b,
+.app-shell.nl .iv-big,
+.app-shell.nl .iv-kv,
+.app-shell.nl .iv-fbig:not(.bad),
+.app-shell.nl .iv-whc .u,
+.app-shell.nl .iv-split .t b,
+.app-shell.nl .iv-tl b,
+.app-shell.nl .iv-h-k b,
+.app-shell.nl .xgc-kv,
+.app-shell.nl .xgc-big,
+.app-shell.nl .xgc-big span,
+.app-shell.nl .xgc-box .xgc-tot,
+.app-shell.nl .xg-side .xg-sv,
+.app-shell.nl .xg-fl b,
+.app-shell.nl .ca-root .bigv,
+.app-shell.nl .ca-root .k9:not(.bad) .k9v b,
+.app-shell.nl .ca-root .pc6h b,
+.app-shell.nl .ca-root .ca-st>b,
+.app-shell.nl .pc-kpi-value{font-weight:600;color:#2b3430}
+.app-shell.nl .xu-w b,.app-shell.nl .xu-w b.v,.app-shell.nl .iv-w b.v,
+.app-shell.nl .pv2 .hc .room.good .h b,.app-shell.nl .pv2 .hc .room.warn .h b,.app-shell.nl .pv2 .hc .room.bad .h b,
+.app-shell.nl .rtile.bad .v,.app-shell.nl .rtile.warn .v,.app-shell.nl .hc .kpi.bad .v,.app-shell.nl .hc .kpi.warn .v,
+.app-shell.nl .sb2 .t.bad .v,.app-shell.nl .sb2 .t.warn .v,.app-shell.nl .lo2 .t.bad .v,.app-shell.nl .lo2 .t.warn .v,
+.app-shell.nl .lo2 .hero .big.bad,.app-shell.nl .lo2 .hero .big.warn,.app-shell.nl .iv-fbig.bad,.app-shell.nl .ca-root .k9.bad .k9v b{font-weight:600}
+/* Product cost tile values carry their weight and colour inline (pcDesk.jsx); the new layout overrides them */
+.app-shell.nl .pc-kpi-value{font-weight:600!important}
+.app-shell.nl .pc-kpi-value[style*="color: rgb(28, 36, 32)"]{color:#2b3430!important}
+
+/* ---- Preview round 2 A3: the delta pill sits right beside its number on one line in every KPI tile (src/shell/fitNumbers.js steps the number down a size when a row is too narrow). ---- */
+.app-shell.nl .hc .kpi .vr{flex-wrap:nowrap}
+.app-shell.nl .hc .kpi .vr>*{flex:none}
+.app-shell.nl .rtile{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:8px}
+.app-shell.nl .rtile .l{grid-column:1/-1}
+.app-shell.nl .rtile .f{display:contents}
+.app-shell.nl .rtile .f>*:not(:first-child){grid-column:1/-1}
+.app-shell.nl .rtile .v{white-space:nowrap}
+
+
+/* ---- Preview round 3 (agent G) ---- */
+/* A2: a scrollbar never touches content. Scrolling lists get 12 px of right padding, scrolling tables 12 px on the last column. */
+@media (min-width:1024px){
+  .app-shell.nl [style*="overflow-y: auto"][style*="padding-right: 10px"]{padding-right:12px!important}
+  .app-shell.nl .xg-rl,.app-shell.nl .scr,.app-shell.nl .pc-list.pc-ships,.app-shell.nl .pc-list.pkg-products,.app-shell.nl .ws .stk{padding-right:12px}
+  .app-shell.nl .tw.tall th:last-child,.app-shell.nl .tw.tall td:last-child,.app-shell.nl .iv-dscroll th:last-child,.app-shell.nl .iv-dscroll td:last-child,.app-shell.nl .ptv2 .sc th:last-child,.app-shell.nl .ptv2 .sc td:last-child,.app-shell.nl .ct2sc th:last-child,.app-shell.nl .ct2sc td:last-child,.app-shell.nl .iv-capbody th:last-child,.app-shell.nl .iv-capbody td:last-child{padding-right:12px}
+}
+/* A5: every dark-green primary button has white text (dropdown "Apply" buttons carried the dark-green text colour). */
+.app-shell.nl [data-fd-apply],.app-shell.nl [style*="background: rgb(31, 111, 92)"],.app-shell.nl [style*="background: rgb(31, 90, 61)"]{color:#fff!important}
+
+/* ---- Round 4 (agent S1) ---- */
+/* 9: no black/UA focus box on anything clickable. Desktop (>= 1024 px) with the new layout only; phone and tablet keep their own rules.
+   A mouse or touch click never draws a ring (the selected state is the control's own style: green underline, green fill); keyboard
+   focus (:focus-visible) draws one green ring. The ring rule is :where() = zero specificity, so every component's own ring still wins. */
+@media (min-width:1024px){
+  :where(:root:has(.app-shell.nl)) *{-webkit-tap-highlight-color:transparent}
+  :where(:root:has(.app-shell.nl)) :where(button,a,summary,[role=button],[role=tab],[role=menuitem],[role=option],[role=switch],[role=checkbox],[role=radio],[tabindex]):focus:not(:focus-visible){outline:none}
+  :where(:root:has(.app-shell.nl)) :where(:not(input):not(textarea)):focus-visible{outline:2px solid #1f5a3d;outline-offset:2px}
+  /* keyboard-focusable scrolling regions (tables, lists): the ring sits inside so a clipped parent does not cut it */
+  :where(:root:has(.app-shell.nl)) :where(div,section,table,ul,ol,pre,aside,main):focus-visible{outline-offset:-2px}
+  /* older components set outline:none inline on their buttons / selects: the inline style would hide the keyboard ring */
+  :root:has(.app-shell.nl) [style*="outline: none"]:is(button,a,select,summary,[role=button],[role=tab],[tabindex]):focus-visible{outline:2px solid #1f5a3d!important;outline-offset:2px!important}
+  :where(:root:has(.app-shell.nl)) :where([tabindex="-1"]):focus{outline:none}
+  /* Round 5 item 7: keyboard-only ring at the root. src/focusModality.js sets <html data-kbd> on a key press and removes it on any
+     mouse / touch / pen press. Without it no component ring (own outline rule, inline outline, window re-focus after Alt-Tab, focus
+     moved by script after a click) is drawn. Text fields keep their own field focus style. */
+  :root:has(.app-shell.nl):not([data-kbd]) :focus:not(input):not(textarea),
+  :root:has(.app-shell.nl):not([data-kbd]) :focus-visible:not(input):not(textarea){outline:none!important}
+}
+
+/* Chart theme: a single-series bar darkens to the deepest green on hover (new layout; class set by themeSeries / the chart). */
+.app-shell.nl .bar-hv .recharts-bar-rectangle:hover path,
+.app-shell.nl .bar-hv .recharts-bar-rectangle:hover rect{fill:#1f5a3d}
+.app-shell.nl .bar-hv-svg:hover{fill:#1f5a3d}
+
+/* Phone ranked-list bars: theme green (#2f7a55), deepest green on hover when the device has a pointer (CompactRankRow / RankedRow). */
+@media (hover:hover){ button:hover .rk-bar{ background:#1f5a3d !important } }

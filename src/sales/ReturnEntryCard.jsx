@@ -12,7 +12,7 @@ const p1 = v => `${(v || 0).toFixed(1)}%`
 export default function ReturnEntryCard({ filters, subCatFirstOrderMap, onOpen, subTab }) {
   const { data, error } = useReturnAnalysis({ filters: { ...filters, subChannel: '' }, subCatFirstOrderMap })
   const k = data?.kpis
-  const delta = k && k.prevReturnPct ? (k.returnPct - k.prevReturnPct) / k.prevReturnPct * 100 : null
+  const delta = k && k.prevReturnPct ? k.returnPct - k.prevReturnPct : null // change in points, as the Return analysis page and the desktop
   return (
     <button type="button" onClick={onOpen} className="ra-entry" aria-label="Open return analysis"
       style={{ display: 'block', width: '100%', textAlign: 'left', background: M.card, borderRadius: M.radius.card, padding: 16, boxShadow: M.cardShadow, border: 'none', fontFamily: 'var(--font)', color: M.ink, cursor: 'pointer', minHeight: 104 }}>
@@ -26,7 +26,7 @@ export default function ReturnEntryCard({ filters, subCatFirstOrderMap, onOpen, 
         {k ? (
           <>
             <span>Return <b style={{ color: M.ink }}>{p1(k.returnPct)}</b></span>
-            <DeltaBadge delta={delta} lowerIsBetter size={12} />
+            <DeltaBadge delta={delta} lowerIsBetter pts size={12} />
             <span style={{ flexBasis: '100%' }}>Cancel <b style={{ color: M.ink }}>{p1(k.cancelPct)}</b> · RTO <b style={{ color: M.ink }}>{p1(k.rtoPct)}</b> · CIR <b style={{ color: M.ink }}>{p1(k.cirPct)}</b></span>
           </>
         ) : error ? <span>Couldn't load return numbers</span>

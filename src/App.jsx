@@ -1,8 +1,8 @@
-﻿import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef, Fragment, Component } from 'react'
+﻿import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef, Fragment, Component, lazy, Suspense } from 'react'
 import { createPortal } from 'react-dom'
 import * as XLSX from 'xlsx'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { SquaresFour, ChartBar, TrendUp, PlayCircle, Cube, Truck, Users, FileText, Receipt, Coins, Path, ShoppingCart, Package, Tray, Bell } from '@phosphor-icons/react'
+import { SquaresFour, ChartBar, TrendUp, PlayCircle, Cube, Truck, Users, FileText, Receipt, Coins, Path, ShoppingCart, Package, Tray, Bell, Calculator, EnvelopeSimple } from '@phosphor-icons/react'
 import NavAIIcon from './ask/NavAIIcon.jsx'
 import FeedbackProvider from './feedback/FeedbackProvider.jsx'
 import { useFeedback } from './feedback/feedbackCtx.js'
@@ -12,10 +12,15 @@ import { LOCAL_MODE } from './feedback/feedbackApi.js'
 import { localSession, isLocalSession, localProfileFor } from './feedback/localAuth.js'
 import LocalPicker from './feedback/LocalPicker.jsx'
 import { NAV_PAGES } from './responsive/navConfig.js'
+import { logisticsPhoneTabs, hasCostAccess as costAccess } from './responsive/logisticsTabs.js'
 import { publishNavStat } from './responsive/navStats.js'
 import { geoMercator, geoPath } from 'd3-geo'
 import { feature as topojsonFeature } from 'topojson-client'
-import { C, fmt, fmtN, fmtBig, pct, processData, detectAlerts, computeCombinedAlerts, exportCSV, getDefaultDates, getMaturityAdjustedRange, rangeTouchesImmatureWindow, COURIER_COLORS, COURIER_LOGOS, daysInRange, loadAlertsCache} from './utils.js'
+import { emptyParts, addParts, netRevenueOf, netRoas, NET_PENDING_TIP } from './adsNetRevenue.js'
+import { offlineNet, offlineNetFromParts } from './offlineNet.js'
+import CapView from './shell/CapView.jsx'
+import { rsTotalCol } from './shell/rupees.js'
+import { C, fmt, fmtUnit, fmtN, fmtBig, pct, processData, detectAlerts, computeCombinedAlerts, exportCSV, getDefaultDates, getMaturityAdjustedRange, rangeTouchesImmatureWindow, COURIER_COLORS, COURIER_LOGOS, daysInRange, loadAlertsCache} from './utils.js'
 import { loadAlertsPhase2, getAlertsPhase2, computePhase2Alerts } from './alerts/phase2Rules.js'
 import PushPrompt from './push/PushPrompt.jsx'
 import NotificationSettingsPage from './push/NotificationSettingsPage.jsx'
@@ -24,6 +29,7 @@ import { ChartTooltip, KPICard, AlertCard, DataTable, Card, Badge, Dropdown, Sma
 import InventoryPage from './InventoryPage.jsx'
 import { IC } from './inventory/theme.jsx'
 import LoadingOverlay, { LoadingScreen, BrandMark } from './LoadingOverlay.jsx'
+import { PageSkeleton, SkeletonStack, CardError, Skeleton as NlSkeleton, MPageSkeleton, MSkeletonStack, MCardState, MListLoading } from './shell/Skeleton.jsx'
 import { THEMES, applyTheme, readStoredTheme, storeTheme, invalidateTokenCache } from './theme.js'
 import { usePresenceHeartbeat, useLiveCount } from './presence.js'
 import { LivePill, LiveSheet } from './responsive/LiveUsers.jsx'
@@ -36,17 +42,24 @@ import LogisticsLedgerPage from './LogisticsLedgerPage.jsx'
 import CnModulePage from './cn/CnModulePage.jsx'
 import LogisticsCostPage from './LogisticsCostPage.jsx'
 import CustomerSupportPage, { ExportMenu as CsExportMenu } from './CustomerSupportPage.jsx'
+import AgentActivityPage from './AgentActivityPage.jsx'
 import PurchaseLedgerPage from './PurchaseLedgerPage.jsx'
 import PackagingBomPage from './PackagingBomPage.jsx'
 import CourierAllocationPage from './CourierAllocationPage.jsx'
+import { publishPhoneHeaderExtras } from './shell/phoneHeaderExtras.js'
 import CnReceivedPage from './cn/CnReceivedPage.jsx'
 import { supabase } from './supabase.js'
+import { overviewSectionsFor, OVERVIEW_ALL_SECTIONS } from './overview/sectionAccess.js'
 import { hasPermission, normalizeTabs, productCostSources, PC_KEYS } from './permissionTree.js'
 import { wantsSalesData, wantsAlerts, isRefused } from './fetchGate.js'
 import PnLPage from './pnl/PnLPage.jsx'
+import { resetCogsFailures } from './pnl/cogsLoad.js'
 import ProductCostPage from './pnl/ProductCostPage.jsx'
 import { pnlPagesFor } from './pnl/pnlPages.js'
 import { PcCrumb, PcCalculated } from './pnl/pcDesk.jsx'
+import { PcPreviewChip, PcCalcText, PcCostedMonth } from './pnl/pcV2/PcHeaderBits.jsx'
+import { CostInvoicesText, CostVsPrev } from './logistics/costV2/CostHeaderBits.jsx'
+import { COST_V2_CSS } from './logistics/costV2/costV2Css.js'
 import MonthRangePicker from './responsive/MonthRangePicker.jsx'
 import { monthsLabel } from './responsive/monthRange.js'
 import { usePnlTool, runPnlToolReset } from './pnl/pnlToolStore.js'
@@ -60,6 +73,55 @@ import MobileBottomNav from './responsive/MobileBottomNav.jsx'
 import AppBanner from './responsive/AppBanner.jsx'
 import { onPageSwitch, registerSnapshot, takeSnapshot, isChunkError, reloadOnceForChunkError } from './silentUpdate.js'
 import { OverviewFilterButton, OverviewFilterStrip } from './overview/OverviewFilters.jsx'
+import { desktopStatus } from './config/metricTargets.js'
+import DesktopSidebar from './shell/DesktopSidebar.jsx'
+import { useDisplayScale } from './shell/displayScale.js'
+import DesktopHeaderV2 from './shell/DesktopHeaderV2.jsx'
+import ExportButton from './shell/ExportButton.jsx'
+import TableExportAuto from './shell/TableExportAuto.jsx'
+import { salesEstimateInfo } from './sales/desktop/estimateStatus.js'
+import { exportFileName } from './shell/exportTable.js'
+import { CustomerSwitch, intelStatusText, SUPPORT_STATUS_TEXT, AGENT_STATUS_TEXT } from './customer/frame/CustomerFrameV2.jsx'
+const loadCustomerIntelV2 = () => import('./customer/intel/CustomerIntelV2.jsx')
+const CustomerIntelV2 = lazy(loadCustomerIntelV2)
+// Courier allocation desktop page (new layout only): its own chunk, reads public/alloc/*.json.
+const CourierAllocDesktop = lazy(() => import('./allocation/CourierAllocDesktop.jsx'))
+// New layout on + opening the Customer page: start fetching the page's chunk now, in parallel with the data request, instead of after it renders.
+try {
+  if (typeof window !== 'undefined' && /^\/customer(\/|$)/.test(window.location.pathname) && NEW_LAYOUT_DEFAULT) loadCustomerIntelV2()
+} catch { /* storage blocked: the chunk loads when the page renders, as before */ }
+import { PerfHeadV2, PerfStripV2 } from './logistics/perfV2/PerfHeadV2.jsx'
+import { Callout, Bullets, TatSectionV2, WeightSectionV2, AgeingSectionV2, ReasonsSectionV2, NdrSectionV2 } from './logistics/perfV2/PerfSectionsV2.jsx'
+import { headlineBullets, courierCallouts } from './logistics/perfV2/perfInsights.js'
+import { PERF_SHORT } from './logistics/perfV2/perfShort.js'
+import { rangeShort } from './logistics/perfV2/perfFmt.js'
+import ColGroupRow from './logistics/perfV2/ColGroupRow.jsx'
+import { CWT_CSS, CwtBox } from './logistics/perfV2/CourierTableStyle.jsx'
+import InfoPopover from './responsive/InfoPopover.jsx'
+import ViewAllModal from './shell/ViewAllModal.jsx'
+import { useViewAll } from './shell/useViewAll.js'
+import { readDomTable } from './shell/exportTable.js'
+import { PERF_CSS } from './logistics/perfV2/perfCss.js'
+import { PC_V2_CSS } from './pnl/pcV2/pcV2Css.js'
+import { PNL_V2_CSS } from './pnl/desktop/PnLFrameV2.jsx'
+import { buildNavModel } from './shell/navModel.js'
+import { pathForNav } from './shell/navPaths.js'
+import { useSalesPrev } from './overview/desktop/useSalesPrev.js'
+import ScrollTabs from './sales/desktop/ScrollTabs.jsx'
+import FilterDrawer from './shell/FilterDrawer.jsx'
+import { chipsFor, useInlineFlyout } from './shell/filterKit.js'
+import AdsDesktopV2 from './ads/desktop/AdsDesktopV2.jsx'
+import { breakevenOf, PNL_ID, ADS_V2_TABS, AD_CHANNELS } from './ads/desktop/adsV2Data.js'
+import SalesOverallV2 from './sales/desktop/SalesOverallV2.jsx'
+import ReturnAnalysisV2 from './sales/desktop/ReturnAnalysisV2.jsx'
+import ChannelTabV2 from './sales/desktop/ChannelTabV2.jsx'
+import { mobilityNotListed, mobilityNotListedMap, MOBILITY_NOT_LISTED_LABEL, MOBILITY_NOT_LISTED_TIP } from '../api/_d2cNet.js'
+import { CHANNELS as V2_CHANNELS, channelView as v2ChannelView, entityRows as v2EntityRows, d2cExpectedReturn } from './sales/desktop/channelView.js'
+import { setDesktopNL, isDesktopNL, setPhoneShell, isPhoneShell } from './shell/seriesPalette.js'
+import SectionHeading from './shell/SectionHeading.jsx'
+import { plainTitle } from './shell/plainTitle.js'
+import { useSidebarPrefs, useSidebarShortcut, useNewLayout, NEW_LAYOUT_DEFAULT } from './shell/layoutPrefs.js'
+import OverviewDesktopV2 from './overview/desktop/OverviewDesktopV2.jsx'
 import SalesMobileView from './sales/SalesMobileView.jsx'
 import { mergePhase, DETAIL_PHASES, PAGE_DETAIL_PHASES, PHASE_COVERED_BY } from './bqPhaseMerge.js'
 import { resolvedAggOf, resolvedAggWhere, resolvedBySkuOf } from '../api/_resolvedAgg.js'
@@ -68,6 +130,18 @@ import { DetailPhaseContext, useDetailReady } from './detailPhase.js'
 import ReturnEntryCard from './sales/ReturnEntryCard.jsx'
 import { rememberSalesSpot, peekSalesSpot, takeSalesSpot, useRaBasis } from './sales/returnAnalysisData.js'
 import { chg, mobileMatrix, matrixRows, geoRows, regionList, tierList, reasonList, eboStoreRows } from './sales/salesMobileData.js'
+import { SalesPrevContext } from './sales/salesPrevContext.js'
+import { headlineModel } from './sales/desktop/headlineData.js'
+import { dailyRows as ovDailyRows } from './overview/desktop/salesTrendData.js'
+import { monthPace } from './overview/desktop/paceData.js'
+import { useForwardLogistics, useReverseLogistics } from './overview/desktop/useForwardLogistics.js'
+import { deliveryHealth } from './overview/desktop/logisticsData.js'
+import PaceCardMobile from './sales/PaceCardMobile.jsx'
+import InfoStrip from './responsive/InfoStrip.jsx'
+import GrossFlowMobile from './sales/GrossFlowMobile.jsx'
+import MarketingMobile from './overview/MarketingMobile.jsx'
+import { rsTotal, rsUnit } from './responsive/phoneMoney.js'
+import { useSalesParity, applyParity, flowCard, dailyNetTile } from './sales/salesParityMobile.js'
 import TopStatesMobile from './overview/TopStatesMobile.jsx'
 import MobilePageHeader from './responsive/MobilePageHeader.jsx'
 import ActionMenu from './responsive/ActionMenu.jsx'
@@ -81,7 +155,10 @@ import { paybackMargin, paybackMonthsOf as paybackMonthsOfShared, ltvCacOnMargin
 import AdsLaptopSections from './ads/AdsSections.jsx'
 import AdsMobileView from './ads/AdsMobileView.jsx'
 import { useAdsMonthly } from './ads/useAdsMonthly.js'
+import { useAdsCampaigns } from './ads/useAdsCampaigns.js'
+import { readAdsBe, writeAdsBe } from './ads/desktop/adsBeCache.js'
 import { seriesFor, buildDailyByChannel, computeAdsRules, OVERALL_CHANNELS, TOTAL_SALES_ROAS_INFO } from './ads/adsData.js'
+import { adsOrders, tabBreakeven, channelBreakevens, overallBeByProd, beLine, credView, pctChange as adsPctChange } from './ads/adsParityMobile.js'
 import { SalesFilterButton } from './sales/SalesFilters.jsx'
 import { InvFilterButton } from './inventory/mobile/InvFilters.jsx'
 import { invStripItems, invRemoveFilter, invClearFilters } from './inventory/mobile/invFilterState.js'
@@ -90,16 +167,18 @@ import LogPerfFilterButton from './logistics/mobile/LogPerfFilters.jsx'
 import PerfMobile from './logistics/mobile/PerfMobile.jsx'
 import { HeaderFilterIcon, HeaderMonthPill } from './logistics/mobile/LogHeaderBits.jsx'
 import { perfStripItems, perfRemove, perfClear } from './logistics/mobile/logPerfFilterState.js'
-import { activeSalesFilters, setSalesFilter, clearAllSalesFilters } from './overview/salesFilters.js'
+import { activeSalesFilters, setSalesFilter, clearAllSalesFilters, SALES_FILTERS } from './overview/salesFilters.js'
 import ChannelScorecardMobile from './overview/ChannelScorecardMobile.jsx'
 import LogisticsOpsMobile from './overview/LogisticsOpsMobile.jsx'
 import BusinessStateMobile from './overview/BusinessStateMobile.jsx'
 import { salesMetrics, trendRows, groupHeroTrend, logisticsMetrics, customerMetrics } from './overview/overviewMetrics.js'
-import { usePrevPeriod, prevRange } from './overview/usePrevPeriod.js'
+import { prevRange } from './overview/usePrevPeriod.js'
+import { useStickyOptions } from './sales/desktop/useStickyOptions.js'
+import { unitsAsOrders } from './unitsAsOrders.js'
 import { METRICS } from './overview/metricLabels.js'
-import { pctChange, fmtDateRange, fmtUpdated } from './responsive/format.js'
+import { fmtDateRange, fmtDateRangeHuman, fmtUpdated } from './responsive/format.js'
 import MobileRankedList from './responsive/MobileRankedList.jsx'
-import { metricStatus } from './config/metricTargets.js'
+import { metricStatus, statusColor } from './config/metricTargets.js'
 
 // Maps the Inventory dashboard's dark IC palette onto the {t1,t2,t3,acc,acl,border,border2,
 // bg,card} shape DateRangePicker expects (that shape mirrors the light C theme it was built
@@ -112,8 +191,15 @@ const INVENTORY_DATE_THEME = {
 }
 import { ReferenceLine, LabelList, ScatterChart, Scatter } from 'recharts'
 import { authFetch } from './authFetch.js'
+import { staleKey, staleMatches } from './logisticsStale.js'
 import { loadDataFile } from './dataCache.js'
-import { loadView } from './apiViews.js'
+import { paceApplies, prevMonthOf } from './overview/desktop/paceData.js'
+import { todayIST } from './overview/desktop/salesTrendData.js'
+import { mtdDefaultRange } from './shell/partialDay.js'
+import { prefetchLastMonth, useLastMonth } from './overview/desktop/useLastMonth.js'
+import { salesCutFiles, setSalesCutFiles } from './salesCutFile.js'
+import { loadView, loadViewMeta } from './apiViews.js'
+import { runTileFetch, customerTileFetcher, fileTileFetcher, tileError } from './overview/tileFetch.js'
 import { startPreload } from './preload.js'
 
 // ── Logistics Page ────────────────────────────────────────────
@@ -245,6 +331,7 @@ function LDropdown({ label, options, value, onChange, flex }) {
 }
 
 function LMultiDropdown({ label, options, value, onChange, flex }) {
+  const inl = useInlineFlyout()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [staged, setStaged] = useState([])
@@ -276,12 +363,13 @@ function LMultiDropdown({ label, options, value, onChange, flex }) {
         <span style={{ fontSize: 9, flexShrink: 0 }}>{open ? '▲' : '▼'}</span>
       </button>
       {open && (
-        <div style={{ position: 'fixed', zIndex: 400, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: '0 8px 28px rgba(0,0,0,.18)', width: 240, maxHeight: 320, display: 'flex', flexDirection: 'column',
+        <div className="fd-fly" style={{ position: 'fixed', zIndex: 400, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: '0 8px 28px rgba(0,0,0,.18)', width: 240, maxHeight: 320, display: 'flex', flexDirection: 'column',
           ...(() => { try { const r = ref.current?.getBoundingClientRect(); const spaceBelow = window.innerHeight - r.bottom; return spaceBelow < 340 ? { bottom: (window.innerHeight - r.top + 4) + 'px', left: (r.right + 4) + 'px' } : { top: (r.bottom + 4) + 'px', left: (r.right + 4) + 'px' } } catch { return { top: 0, left: 0 } } })()
         }}>
           <div style={{ padding: '7px 8px', borderBottom: `1px solid ${C.border}` }}>
             <input autoFocus value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${label.toLowerCase()}...`} style={{ width: '100%', fontSize: 11.5, padding: '5px 8px', border: `1px solid ${C.border2}`, borderRadius: 6, outline: 'none', fontFamily: 'var(--font)', background: C.bg, boxSizing: 'border-box' }} />
           </div>
+          {inl && <div className="fd-cnt">{staged.length} selected</div>}
           {filtered.length > 0 && (
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 14px 7px', cursor: 'pointer', fontSize: 12, fontWeight: 700, color: C.t1, borderBottom: `1px solid ${C.border}` }}>
               <input type="checkbox" checked={allSelected} onChange={toggleAll} style={{ accentColor: C.acm }} />
@@ -299,7 +387,7 @@ function LMultiDropdown({ label, options, value, onChange, flex }) {
           </div>
           <div style={{ display: 'flex', gap: 6, padding: '8px 10px', borderTop: `1px solid ${C.border}` }}>
             <button onClick={handleClear} style={{ flex: 1, fontSize: 11, padding: '5px 0', borderRadius: 5, border: `1px solid ${C.border2}`, background: C.card, color: C.t2, cursor: 'pointer', fontFamily: 'var(--font)' }}>Clear</button>
-            <button onClick={handleApply} style={{ flex: 1, fontSize: 11, padding: '5px 0', borderRadius: 5, border: 'none', background: C.acm, color: '#1a1a1a', cursor: 'pointer', fontWeight: 700, fontFamily: 'var(--font)' }}>Apply</button>
+            <button data-fd-apply onClick={handleApply} style={{ flex: 1, fontSize: 11, padding: '5px 0', borderRadius: 5, border: 'none', background: C.acm, color: '#1a1a1a', cursor: 'pointer', fontWeight: 700, fontFamily: 'var(--font)' }}>Apply</button>
           </div>
         </div>
       )}
@@ -339,10 +427,11 @@ function LKpiCard({ label, value, badgeText, badgeVariant, subValue, subLabel, c
 
 function LSectionTitle({ title, collapsed, onToggle }) {
   const clickable = typeof onToggle === 'function'
+  if (isDesktopNL()) return <SectionHeading title={plainTitle(title)} collapsed={collapsed} onToggle={clickable ? onToggle : undefined} />   // new layout: the one shared heading
   return (
-    <div onClick={clickable ? onToggle : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '6px 0 2px', cursor: clickable ? 'pointer' : 'default', userSelect: 'none' }}>
+    <div className="lsec" onClick={clickable ? onToggle : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '6px 0 2px', cursor: clickable ? 'pointer' : 'default', userSelect: 'none' }}>
       {clickable && <span style={{ fontSize: 9, color: C.t3, display: 'inline-block', transform: collapsed ? 'rotate(-90deg)' : 'rotate(0deg)', transition: 'transform .2s' }}>▼</span>}
-      <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: C.t1 }}>{title}</span>
+      <span className="lsec-t" style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: C.t1 }}>{title}</span>
       <div style={{ flex: 1, height: 1, background: C.border }} />
     </div>
   )
@@ -434,7 +523,9 @@ function LogKpiCarousel({ slides }) {
   )
 }
 
-function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFilters: setLFiltersProp, onFilterOptsChange, onFilterUI }) {
+// Stable empty object: a fresh {} each render (while data is null) re-fired the filter-UI effect forever
+const NO_FILTER_OPTS = {}
+function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFilters: setLFiltersProp, onFilterOptsChange, onFilterUI, v2 }) {
   const API = import.meta.env.VITE_API_URL || ''
   const [logisticsView, setLogisticsView] = useState('Logistics')
   const [lopsTab, setLopsTab] = useState('overview') // kept for compat but toggle removed
@@ -453,6 +544,9 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   const [trendMetric, setTrendMetric] = useState('Qty')
   const [courierTatGran, setCourierTatGran] = useState('Daily')
   const [cSort, setCSort] = useState({ col: 'total', dir: 'desc' })
+  const cwtRef = useRef(null)   // the rendered Courier-wise breakdown table (Export + View all read it)
+  const cwtAll = useViewAll()
+  const [cwtSnap, setCwtSnap] = useState(null)   // rows of the breakdown table as shown when View all was pressed
   // Every row-per-entity table in Courier-wise Breakdown (Courier/Facility/Month) must be
   // independently sortable by clicking its headers — Courier view's own sort state (cSort)
   // is scoped to byCourierData only, so Facility/Month each need their own state rather than
@@ -491,6 +585,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   const [rawPrevData, setRawPrevData] = useState(null)
   const [rawCodData, setRawCodData] = useState(null)   // cached COD BQ response for current date range
   const [rawPrepaidData, setRawPrepaidData] = useState(null) // cached Prepaid BQ response
+  const lastDirRef = useRef(null) // shipment type of the previous Logistics request
   const logisticsGenRef = useRef(0) // which Logistics request is on screen: a changed static file only swaps in for the latest
   const paymentPrefetchActive = useRef(false) // true while background COD/Prepaid fetch is in flight
   const [data, setData] = useState(null)
@@ -505,6 +600,10 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   // tries static CDN file first if date range matches, falls back to live BQ API
   const fetchLogistics = useCallback(async () => {
     if (!filters.start || !filters.end) return
+    // direction changed: the cached COD / Prepaid answers belong to the other direction
+    const dirNow = lFilters.shipmentType || 'all'
+    if (lastDirRef.current !== null && lastDirRef.current !== dirNow) { setRawCodData(null); setRawPrepaidData(null) }
+    lastDirRef.current = dirNow
     setLoading(true); setError(null)
     try {
       // Try static file first — served from Vercel CDN in ~14ms
@@ -536,7 +635,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
           const applyMain = j => {
             setRawData(j.current)
             setRawPrevData(j.previous || null)
-            try { localStorage.setItem('logistics_stale_v3', JSON.stringify({ current: j.current, previous: j.previous || null, dateRange: j.dateRange, savedAt: Date.now() })) } catch {}
+            try { localStorage.setItem('logistics_stale_v3', JSON.stringify({ current: j.current, previous: j.previous || null, dateRange: j.dateRange, ...staleKey(lFilters), savedAt: Date.now() })) } catch {}
           }
           const live = () => gen === logisticsGenRef.current
           // Fetch main + COD + Prepaid files in parallel — single loading bar
@@ -582,7 +681,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         const [cur, prev] = await Promise.all([r.json(), rPrev.ok ? rPrev.json() : Promise.resolve(null)])
         setRawData(cur)
         setRawPrevData(prev)
-        try { localStorage.setItem('logistics_stale_v3', JSON.stringify({ current: cur, previous: prev, dateRange: { start: filters.start, end: filters.end }, savedAt: Date.now() })) } catch {}
+        try { localStorage.setItem('logistics_stale_v3', JSON.stringify({ current: cur, previous: prev, dateRange: { start: filters.start, end: filters.end }, ...staleKey(lFilters), savedAt: Date.now() })) } catch {}
       }
     } catch (e) {
       // API failed — try localStorage stale data before showing error
@@ -590,8 +689,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         const stale = localStorage.getItem('logistics_stale_v3')
         if (stale) {
           const parsed = JSON.parse(stale)
-          const staleMatches = parsed.dateRange && parsed.dateRange.start === filters.start && parsed.dateRange.end === filters.end
-          if (parsed.current && staleMatches) { setRawData(parsed.current); setRawPrevData(parsed.previous || null); return }
+          if (staleMatches(parsed, filters, lFilters)) { setRawData(parsed.current); setRawPrevData(parsed.previous || null); return }
         }
       } catch {}
       setError(e.message)
@@ -911,7 +1009,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     if (flags.length === 0) flags.push({ level: 'ok', icon: '🟢', title: 'All metrics within range', msg: 'No critical issues detected for the selected period.' })
     return flags
   }, [data, k])
-  const opts = data?.filterOpts || {}
+  const opts = data?.filterOpts || NO_FILTER_OPTS
   useEffect(() => { if (onFilterOptsChange && data?.filterOpts) onFilterOptsChange(data.filterOpts) }, [data?.filterOpts])
   const toggleCourier = c => setLFilters(f => ({ ...f, couriers: f.couriers.includes(c) ? f.couriers.filter(x => x !== c) : [...f.couriers, c] }))
 
@@ -931,7 +1029,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     }
     return acc
   }, {}))
-  const trendData = trendDeduped.map(d => ({ ...d, rto_pct: d.total ? +((d.rto / d.total) * 100).toFixed(1) : 0, del_pct: d.total ? +((d.delivered / d.total) * 100).toFixed(1) : 0, del_value_pct: d.del_value_pct ?? (d.total_value ? +((d.total_value - (d.rto_value||0)) / d.total_value * 100).toFixed(1) : 0), rto_value_pct: d.rto_value_pct ?? (d.total_value ? +((d.rto_value||0) / d.total_value * 100).toFixed(1) : 0), rto_value: d.rto_value ?? 0 }))
+  const trendData = trendDeduped.map(d => ({ ...d, rto_pct: d.total ? +((d.rto / d.total) * 100).toFixed(1) : (isDesktopNL() ? null : 0), del_pct: d.total ? +((d.delivered / d.total) * 100).toFixed(1) : (isDesktopNL() ? null : 0), del_value_pct: d.del_value_pct ?? (d.total_value ? +((d.total_value - (d.rto_value||0)) / d.total_value * 100).toFixed(1) : 0), rto_value_pct: d.rto_value_pct ?? (d.total_value ? +((d.rto_value||0) / d.total_value * 100).toFixed(1) : 0), rto_value: d.rto_value ?? 0 }))
   const tierFilteredData = cTier ? (() => {
     const src = cPaymentData || data
     if (!src) return null
@@ -959,6 +1057,21 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
       return n + (Array.isArray(v) ? v.length : (v ? 1 : 0))
     }, 0)
   }, [lFilters])
+
+  // Applied filters as chips under the tabs (new layout). Forward/Reverse is the tab itself, so it is not a chip.
+  const setL = (key, extra) => v => setLFilters(f => ({ ...f, [key]: v, ...(extra || {}) }))
+  const lChips = [
+    ...chipsFor('Courier', lFilters.couriers, setL('couriers'), 'couriers'),
+    ...(lFilters.sddNdd && lFilters.sddNdd !== 'all' ? [{ key: 'sddNdd', label: `Shipment type: ${lFilters.sddNdd}`, onRemove: () => setLFilters(f => ({ ...f, sddNdd: 'all' })) }] : []),
+    ...chipsFor('Pickup state', lFilters.pickupState, setL('pickupState'), 'pickupState'),
+    ...chipsFor('Drop state', lFilters.dropState, setL('dropState'), 'dropState'),
+    ...chipsFor('Drop city', lFilters.dropCity, setL('dropCity'), 'dropCity'),
+    ...chipsFor('Payment', lFilters.paymentMode, setL('paymentMode'), 'paymentMode'),
+    ...chipsFor('Category', lFilters.category, setL('category', { subCategory: [] }), 'category'),
+    ...chipsFor('Sub-category', lFilters.subCategory, setL('subCategory'), 'subCategory'),
+    ...chipsFor('Weight slab', lFilters.weightSlabs, setL('weightSlabs'), 'weightSlabs'),
+  ]
+  const lClearAll = () => setLFilters(f => ({ ...f, couriers: [], sddNdd: 'all', pickupState: [], dropState: [], dropCity: [], paymentMode: [], category: [], subCategory: [], weightSlabs: [] }))
 
   const filterSidebarContent = (
     <div style={{ width: 220, margin: '8px 12px 12px 0', padding: '14px 12px', paddingRight: 8, display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto', height: 'auto', flex: 1, minHeight: 0, background: C.card, borderRadius: 16, boxShadow: '0 2px 4px rgba(26,28,35,.04),0 4px 12px rgba(26,28,35,.06)', boxSizing: 'border-box' }}>
@@ -1029,13 +1142,11 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
       // mobile view is its own scroll container. The loading veil sits on a non-scrolling wrapper around
       // it: inside the scroll box it only covered the first screen-height and scrolled away with the cards.
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, position: 'relative' }}>
-      <LoadingOverlay loading={loading} label="Loading logistics" />
+      <LoadingOverlay loading={loading && !!data} label="Loading logistics" />
       <div className="log-mobile-scroll" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
-        {error && !rawData && !staleData && (
-          <div role="alert" style={{ margin: 12, padding: '10px 14px', borderRadius: 12, background: '#fff', border: `1px solid ${C.m.line}`, color: C.m.down, fontSize: 13 }}>
-            Could not load logistics data. <button type="button" onClick={fetchLogistics} style={{ border: 'none', background: 'none', color: C.m.green, fontWeight: 700, fontFamily: 'var(--font)', cursor: 'pointer' }}>Retry</button>
-          </div>
-        )}
+        {/* Phone / tablet: one skeleton per card while the page waits for its data; a failed load is one card with Try again. */}
+        {!data && !(error && !rawData && !staleData) && <div style={{ padding: 12 }}><MSkeletonStack kind="dash" label="Loading logistics" /></div>}
+        {error && !rawData && !staleData && <div style={{ padding: 12 }}><MSkeletonStack error={error} retry={fetchLogistics} /></div>}
         {data && (
           <PerfMobile data={data} prevData={prevData} breakdownSrc={breakdownSrc} filters={filters} lFilters={lFilters}
             sc={{ cSelected, setCSelected, cPrimary, setCPrimary, cView, cDrill, cTier, setCTier, cPayment, setCPayment }}
@@ -1046,9 +1157,23 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     )
   }
 
+  // New desktop layout (LOGI_DESKTOP_BUILD_PROMPT.md): same data, same filters; only the frame, headline and KPI rows are rebuilt.
+  const v2on = !!v2
+  const DP = v2on ? 1 : 2   // new layout: one decimal on % and days in the breakdown tables
+  const stands = v2on && data ? headlineBullets(data, prevData?.kpis) : []   // never drop a line; an odd last item spans the row (CSS)
+  const courierCall = v2on && data ? courierCallouts(data) : []
+  const hs = l => (v2on && PERF_SHORT[l]) || l
+  const exportItems = v2on && data ? [
+    { label: 'Courier breakdown (CSV)', onClick: () => exportCSV((data.byCourier || []).map(r => ({ courier: r.courier_group, shipments: r.total, delivered: r.delivered, rto: r.rto, in_transit: r.in_transit, cancelled: r.cancelled, avg_in_transit_days: r.avg_intransit_days, avg_fulfilment_days: r.avg_fulfilment_days })), 'logistics_courier_breakdown.csv') },
+    { label: 'TAT buckets (CSV)', onClick: () => exportCSV((data.tatByCourier || []).map(r => ({ courier: r.courier_group, delivered: r.delivered, d0_1: r.bucket_0_1, d2_3: r.bucket_2_3, d4_5: r.bucket_4_5, d5_plus: r.bucket_5plus })), 'logistics_tat_buckets.csv') },
+    { label: 'RTO reasons (CSV)', onClick: () => exportCSV((data.rtoReasons || []).map(r => ({ courier: r.courier_group, reason: r.reason, shipments: r.total })), 'logistics_rto_reasons.csv') },
+    { label: 'NDR by courier (CSV)', onClick: () => exportCSV((data.ndrByCourier || []).map(r => ({ ...r })), 'logistics_ndr.csv') },
+  ] : null
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
-      <LoadingOverlay loading={loading} label="Loading logistics" />
+    <div className={v2on ? 'xc-root' : undefined} style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
+      {v2on && <style>{PNL_V2_CSS}{PC_V2_CSS}{PERF_CSS}{CWT_CSS}</style>}
+      {v2on && <PerfStripV2 dir={lFilters.shipmentType === 'reverse' ? 'reverse' : lFilters.shipmentType === 'forward' ? 'forward' : ''} onDir={d => setLFilters(f => ({ ...f, shipmentType: d }))} filterContent={filterSidebarContent} activeCount={lActiveCount} chips={lChips} onClear={lClearAll} exportItems={exportItems} />}
+      <LoadingOverlay loading={v2on ? loading && !!data : loading} label="Loading logistics" />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
 
         {/* ── Filter Sidebar: overlay drawer on mobile, inline panel on desktop ── */}
@@ -1085,15 +1210,16 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         ) : null}
 
         {/* ── Main Content ── */}
-        <div style={{ flex: 1, overflow: 'auto', padding: isMobile ? '8px 12px 16px' : '16px 20px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className={v2on ? 'xc-body xg-body' : undefined} style={v2on ? undefined : { flex: 1, overflow: 'auto', padding: isMobile ? '8px 12px 16px' : '16px 20px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
 
 
-      {error && !rawData && !staleData && <div style={{ padding: '10px 14px', borderRadius: 9, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12 }}>⚠ {error} <button onClick={fetchLogistics} style={{ marginLeft: 8, fontSize: 11, cursor: 'pointer' }}>Retry</button></div>}
+      {error && !rawData && !staleData && (v2on ? <CardError retry={fetchLogistics} detail={error} /> : <div style={{ padding: '10px 14px', borderRadius: 9, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12 }}>⚠ {error} <button onClick={fetchLogistics} style={{ marginLeft: 8, fontSize: 11, cursor: 'pointer' }}>Retry</button></div>)}
+      {v2on && !data && !error && <SkeletonStack layout="logistics" label="Loading logistics" />}
 
       {data && <>
 
         {/* ── KPI Hero + Grid ── */}
-        {isMobile ? (
+        {v2on ? <PerfHeadV2 k={k} pk={pk} trendData={trendData} gran={trendGranularity} setGran={setTrendGranularity} dirLabel={lFilters.shipmentType === 'reverse' ? 'Reverse' : lFilters.shipmentType === 'forward' ? 'Forward' : 'All directions'} start={filters.start} end={filters.end} /> : isMobile ? (
           // Mobile: vertical list of SparkKpiCards
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             {[
@@ -1152,9 +1278,10 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
           </div>
         )}
 
+        {v2on && stands.length > 0 && <div className="xg-stcard"><h3>What stands out<span>{rangeShort(filters.start, filters.end)} vs the previous period</span></h3><Bullets items={stands} title="Highlights" /></div>}
         {/* ── Monthly Trend + Courier TAT ── */}
-        <LSectionTitle title="Monthly Trend" collapsed={secCollapsed['trend']} onToggle={() => toggleSec('trend')} />
-        <div style={{ display: secCollapsed['trend'] ? 'none' : 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
+        {!v2on && <LSectionTitle title="Monthly Trend" collapsed={secCollapsed['trend']} onToggle={() => toggleSec('trend')} />}
+        <div style={{ display: v2on || secCollapsed['trend'] ? 'none' : 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
           <div className="card-hoverable" style={{ ...cardStyle, padding: isMobile ? '14px 8px' : '16px 18px', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 0, flexShrink: 0, padding: isMobile ? '0 6px' : 0 }}>
               <div>
@@ -1308,13 +1435,13 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         </div>
 
         {/* ── Courier Performance Table ── */}
-        <LSectionTitle title="Courier Performance" collapsed={secCollapsed['courier']} onToggle={() => toggleSec('courier')} />
+        {v2 ? <SectionHeading title="Courier performance" collapsed={secCollapsed['courier']} onToggle={() => toggleSec('courier')} /> : <LSectionTitle title="Courier Performance" collapsed={secCollapsed['courier']} onToggle={() => toggleSec('courier')} />}
 
 <div style={{ display: secCollapsed['courier'] ? 'none' : 'grid', gridTemplateColumns: '1fr', gap: 14, minWidth: 0 }}>
           <div className="card-hoverable" style={{ ...cardStyle, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <div style={chartTitle}>Courier-wise Breakdown</div>
-            <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+            <div style={{ ...chartTitle, ...(v2on ? { display: 'flex', alignItems: 'center', gap: 6, marginBottom: 0 } : null) }}>Courier-wise Breakdown{v2on && <InfoPopover label="About the courier-wise breakdown" text="One row per courier, tier, zone, facility or month (pick above), with the same columns everywhere: volume, outcome % and average days. Numbers use one decimal. The only colour is red on an RTO % that is above the table's Total row. Tier I-III and COD / Prepaid narrow the table to that group; Zone, Facility and Month are off while a courier or category filter is on. View all opens every row; Export saves what is shown." />}</div>
+            <div className={v2on ? 'xg-pvh' : undefined} style={v2on ? undefined : { display: 'flex', gap: 4, alignItems: 'center' }}>
               {(() => {
                 const hasActiveFilter = (lFilters.couriers?.length > 0) || (lFilters.category?.length > 0) || (lFilters.subCategory?.length > 0)
                 const unfilteredViews = ['Zone','Facility','Month']
@@ -1327,7 +1454,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                   const cantDeselect = isActive && cSelected.size === 1
                   return (
                     <div key={v} style={{ display: 'flex', alignItems: 'center' }}>
-                      {i > 0 && <div style={{ width: 1, height: 14, background: C.border2, margin: '0 4px' }} />}
+                      {i > 0 && !v2on && <div style={{ width: 1, height: 14, background: C.border2, margin: '0 4px' }} />}
                       <button
                         onClick={() => {
                           if (isDisabled || cantDeselect) return
@@ -1350,7 +1477,8 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                           setCExpanded({}); setZExpanded({}); setFExpanded({})
                         }}
                         title={isDisabled ? 'Clear courier/category filters to use this view' : undefined}
-                        style={{
+                        className={v2on ? `fpill${isActive ? ' on' : ''}` : undefined} aria-pressed={v2on ? isActive : undefined} aria-disabled={v2on && isDisabled ? true : undefined}
+                        style={v2on ? (isDisabled ? { opacity: 0.45, cursor: 'not-allowed' } : undefined) : {
                           fontSize: 11, fontWeight: isActive ? 700 : 500, padding: '3px 9px', borderRadius: 6,
                           border: 'none', outline: 'none',
                           background: isPrimary ? C.acs : isDrill ? C.ach : 'transparent',
@@ -1367,10 +1495,11 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                   const isActive = cPayment === p
                   return (
                     <div key={p} style={{ display: 'flex', alignItems: 'center' }}>
-                      {i > 0 && <div style={{ width: 1, height: 14, background: C.border2, margin: '0 4px' }} />}
+                      {i > 0 && !v2on && <div style={{ width: 1, height: 14, background: C.border2, margin: '0 4px' }} />}
                       <button
                         onClick={() => setCPayment(isActive ? null : p)}
-                        style={{
+                        className={v2on ? `fpill${isActive ? ' on' : ''}` : undefined} aria-pressed={v2on ? isActive : undefined}
+                        style={v2on ? undefined : {
                           fontSize: 11, fontWeight: isActive ? 700 : 500, padding: '3px 9px', borderRadius: 6,
                           border: 'none', outline: 'none',
                           background: isActive ? C.acs : 'transparent',
@@ -1386,10 +1515,11 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                   const isActive = cTier === tierMap[t]
                   return (
                     <div key={t} style={{ display: 'flex', alignItems: 'center' }}>
-                      {i > 0 && <div style={{ width: 1, height: 14, background: C.border2, margin: '0 4px' }} />}
+                      {i > 0 && !v2on && <div style={{ width: 1, height: 14, background: C.border2, margin: '0 4px' }} />}
                       <button
                         onClick={() => setCTier(isActive ? null : tierMap[t])}
-                        style={{
+                        className={v2on ? `fpill${isActive ? ' on' : ''}` : undefined} aria-pressed={v2on ? isActive : undefined}
+                        style={v2on ? undefined : {
                           fontSize: 11, fontWeight: isActive ? 700 : 500, padding: '3px 9px', borderRadius: 6,
                           border: 'none', outline: 'none',
                           background: isActive ? C.acs : 'transparent',
@@ -1400,15 +1530,16 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                     </div>
                   )
                 })
-                return [...tierToggles, <div key="sep-tier" style={{ width: 16 }} />, ...payToggles, <div key="sep" style={{ width: 20 }} />, ...viewToggles]
+                return [...tierToggles, <div key="sep-tier" className={v2on ? 'xg-pvs' : undefined} style={v2on ? undefined : { width: 16 }} />, ...payToggles, <div key="sep" className={v2on ? 'xg-pvs' : undefined} style={v2on ? undefined : { width: 20 }} />, ...viewToggles, ...(v2on ? [<div key="sep-x" className="xg-pvs" />, <button key="va" type="button" className="fpill" onClick={() => { setCwtSnap(readDomTable(cwtRef.current?.querySelector('table'))); cwtAll.show() }}>View all</button>, <ExportButton key="ex" tableRef={cwtRef} fileName={() => exportFileName('logistics_courier_breakdown', [cView, filters.start, filters.end])} sheet="Courier breakdown" />] : [])]
               })()}
             </div>
           </div>
+          {v2on && courierCall.length > 0 && <Callout items={courierCall} line />}
           {/* 720, not 450: the courier list is 9 rows plus a total, and logo rows run
               ~53px, so 450 clipped it and the table always showed a scrollbar despite
               having few rows. The cap stays so a long Month view still scrolls rather
               than running off the page; overflowY:auto hides the bar when it fits. */}
-          <div style={{ overflowX: 'auto', overflowY: 'auto', paddingRight: 10, maxHeight: 720 }}>
+          <CwtBox ref={cwtRef} on={v2on} style={{ overflowX: 'auto', overflowY: 'auto', paddingRight: 10, maxHeight: 720 }}>
             {(() => {
               const totalAll = byCourierData.reduce((s, r) => s + (r.total || 0), 0) || 1
               const COLS = [
@@ -1446,7 +1577,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                 if (typeof av === 'string') return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av)
                 return sortDir === 'asc' ? av - bv : bv - av
               }) : enriched
-              const d = (v) => v != null ? (+v).toFixed(2) + 'd' : '—'
+              const d = (v) => v != null ? (+v).toFixed(DP) + 'd' : '—'
               // ── Month view ──────────────────────────────────
               const byMonthAll = (data?.byMonthAll || [])
               const monthTotalAll = byMonthAll.reduce((s,r) => s + (r.total||0), 0) || 1
@@ -1558,9 +1689,10 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                 return (
                   <table style={{ width:'100%', borderCollapse:'collapse', fontSize:12 }}>
                     <thead>
+                      {v2on && <ColGroupRow cols={ZONE_COLS} />}
                       <tr style={{ borderBottom:`1.5px solid ${C.border}`, background: C.acl }}>
                         {ZONE_COLS.map((col,i) => (
-                          <th key={col.key} onClick={() => setZoneSort(s => ({ col: col.key, dir: s?.col === col.key && s?.dir === 'desc' ? 'asc' : 'desc' }))} style={{ padding:'9px 10px', textAlign:i===0?'left':'center', color:C.t1, fontWeight:700, fontSize:11, letterSpacing:'.05em', textTransform:'uppercase', whiteSpace:'nowrap', cursor:'pointer', userSelect:'none' }}>{col.label}{zoneSortCol === col.key ? (zoneSortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>
+                          <th key={col.key} onClick={() => setZoneSort(s => ({ col: col.key, dir: s?.col === col.key && s?.dir === 'desc' ? 'asc' : 'desc' }))} style={{ padding:'9px 10px', textAlign:i===0?'left':'center', color:C.t1, fontWeight:700, fontSize:11, letterSpacing:'.05em', textTransform:'uppercase', whiteSpace:'nowrap', cursor:'pointer', userSelect:'none' }} title={col.label}>{hs(col.label)}{zoneSortCol === col.key ? (zoneSortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>
                         ))}
                       </tr>
                     </thead>
@@ -1574,14 +1706,14 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                             {cDrill && <span onClick={() => setZExpanded(e => ({ ...e, [r.zone_group]: !e[r.zone_group] }))} style={{ fontSize:9, color:C.t3, display:'inline-block', transform:zExpanded[r.zone_group]?'rotate(90deg)':'rotate(0deg)', transition:'transform .15s', cursor:'pointer', flexShrink:0 }}>▶</span>}
                             Zone {r.zone_group}
                           </td>
-                          <td style={td9z}>{r._volPct.toFixed(2)}%</td>
+                          <td style={td9z}>{r._volPct.toFixed(DP)}%</td>
                           <td style={{ ...td9z, color:C.t1, fontWeight:600 }}>{n(r.total)}</td>
-                          <td style={td9z}>{r._delPct.toFixed(2)}%</td>
-                          <td style={td9z}>{r._rtoPct.toFixed(2)}%</td>
-                          <td style={td9z}>{r._cancPct.toFixed(2)}%</td>
-                          <td style={td9z}>{r._fasrPct!=null?r._fasrPct.toFixed(2)+'%':'—'}</td>
-                          <td style={td9z}>{r._rasrPct!=null?r._rasrPct.toFixed(2)+'%':'—'}</td>
-                          <td style={td9z}>{r._eddBreachPct!=null?r._eddBreachPct.toFixed(2)+'%':'—'}</td>
+                          <td style={td9z}>{r._delPct.toFixed(DP)}%</td>
+                          <td style={td9z}>{r._rtoPct.toFixed(DP)}%</td>
+                          <td style={td9z}>{r._cancPct.toFixed(DP)}%</td>
+                          <td style={td9z}>{r._fasrPct!=null?r._fasrPct.toFixed(DP)+'%':'—'}</td>
+                          <td style={td9z}>{r._rasrPct!=null?r._rasrPct.toFixed(DP)+'%':'—'}</td>
+                          <td style={td9z}>{r._eddBreachPct!=null?r._eddBreachPct.toFixed(DP)+'%':'—'}</td>
                           <td style={td9z}>{d(r.avg_processing_days)}</td>
                           <td style={td9z}>{d(r.avg_pickup_days)}</td>
                           <td style={td9z}>{d(r.avg_intransit_days)}</td>
@@ -1607,13 +1739,13 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                                 onMouseEnter={e => { e.currentTarget.style.background='#FDF8ED' }}
                                 onMouseLeave={e => { e.currentTarget.style.background='#FAFAF8' }}>
                                 <td style={{ padding:'4px 7px 4px 32px', color:C.t2, fontSize:11, whiteSpace:'nowrap' }}>{drillKey}</td>
-                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zvp.toFixed(2)}%</td>
+                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zvp.toFixed(DP)}%</td>
                                 <td style={{ ...td9z, padding:'4px 7px', fontSize:11, color:C.t1, fontWeight:600 }}>{n(z.total)}</td>
-                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zd.toFixed(2)}%</td>
-                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zr.toFixed(2)}%</td>
-                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zc.toFixed(2)}%</td>
-                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zf!=null?_zf.toFixed(2)+'%':'—'}</td>
-                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zra!=null?_zra.toFixed(2)+'%':'—'}</td>
+                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zd.toFixed(DP)}%</td>
+                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zr.toFixed(DP)}%</td>
+                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zc.toFixed(DP)}%</td>
+                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zf!=null?_zf.toFixed(DP)+'%':'—'}</td>
+                                <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{_zra!=null?_zra.toFixed(DP)+'%':'—'}</td>
                                 <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{(z.on_time||z.sla_breach)?((z.sla_breach||0)/((z.on_time||0)+(z.sla_breach||0))*100).toFixed(2)+'%':'—'}</td>
                                 <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{d(z.avg_processing_days)}</td>
                                 <td style={{ ...td9z, padding:'4px 7px', fontSize:11 }}>{d(z.avg_pickup_days)}</td>
@@ -1630,14 +1762,14 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                     <tfoot>
                       <tr style={{ borderTop:`2px solid ${C.border}`, background:C.acl, fontWeight:700 }}>
                         <td style={{ padding:'9px 10px', color:C.t1, fontWeight:700 }}>Total</td>
-                        <td style={{ ...td9z, fontWeight:700 }}>100.00%</td>
+                        <td style={{ ...td9z, fontWeight:700 }}>{(100).toFixed(DP)}%</td>
                         <td style={{ ...td9z, color:C.t1, fontWeight:700 }}>{n(zoneTotalAll)}</td>
-                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZD/zoneTotalAll*100).toFixed(2)}%</td>
-                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZR/zoneTotalAll*100).toFixed(2)}%</td>
-                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZC/zoneTotalAll*100).toFixed(2)}%</td>
-                        <td style={{ ...td9z, fontWeight:700 }}>{sumZOfd?(sumZD1/sumZOfd*100).toFixed(2)+'%':'—'}</td>
-                        <td style={{ ...td9z, fontWeight:700 }}>{sumZOfd?(sumZRN/sumZOfd*100).toFixed(2)+'%':'—'}</td>
-                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZOnTime+sumZSlaBreach)?(sumZSlaBreach/(sumZOnTime+sumZSlaBreach)*100).toFixed(2)+'%':'—'}</td>
+                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZD/zoneTotalAll*100).toFixed(DP)}%</td>
+                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZR/zoneTotalAll*100).toFixed(DP)}%</td>
+                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZC/zoneTotalAll*100).toFixed(DP)}%</td>
+                        <td style={{ ...td9z, fontWeight:700 }}>{sumZOfd?(sumZD1/sumZOfd*100).toFixed(DP)+'%':'—'}</td>
+                        <td style={{ ...td9z, fontWeight:700 }}>{sumZOfd?(sumZRN/sumZOfd*100).toFixed(DP)+'%':'—'}</td>
+                        <td style={{ ...td9z, fontWeight:700 }}>{(sumZOnTime+sumZSlaBreach)?(sumZSlaBreach/(sumZOnTime+sumZSlaBreach)*100).toFixed(DP)+'%':'—'}</td>
                         <td style={{ ...td9z, fontWeight:700 }}>{d(wavgZ('avg_processing_days'))}</td>
                         <td style={{ ...td9z, fontWeight:700 }}>{d(wavgZ('avg_pickup_days'))}</td>
                         <td style={{ ...td9z, fontWeight:700 }}>{d(wavgZ('avg_intransit_days'))}</td>
@@ -1699,9 +1831,10 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                       {Array(15).fill('6.67%').map((w,i) => <col key={i} style={{ width:w }} />)}
                     </colgroup>
                     <thead>
+                      {v2on && <ColGroupRow cols={FAC_COLS} />}
                       <tr style={{ borderBottom:`1.5px solid ${C.border}`, background: C.acl }}>
                         {FAC_COLS.map((col,i) => (
-                          <th key={col.key} onClick={() => setFacSort(s => ({ col: col.key, dir: s?.col === col.key && s?.dir === 'desc' ? 'asc' : 'desc' }))} style={{ padding:'9px 10px', textAlign:i===0?'left':'center', color:C.t1, fontWeight:700, fontSize:11, letterSpacing:'.05em', textTransform:'uppercase', whiteSpace:'nowrap', cursor: 'pointer', userSelect: 'none' }}>{col.label}{facSortCol === col.key ? (facSortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>
+                          <th key={col.key} onClick={() => setFacSort(s => ({ col: col.key, dir: s?.col === col.key && s?.dir === 'desc' ? 'asc' : 'desc' }))} style={{ padding:'9px 10px', textAlign:i===0?'left':'center', color:C.t1, fontWeight:700, fontSize:11, letterSpacing:'.05em', textTransform:'uppercase', whiteSpace:'nowrap', cursor: 'pointer', userSelect: 'none' }} title={col.label}>{hs(col.label)}{facSortCol === col.key ? (facSortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>
                         ))}
                       </tr>
                     </thead>
@@ -1717,15 +1850,15 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                               <span style={{ overflow:'hidden', textOverflow:'ellipsis' }}>{r.facility}</span>
                             </span>
                           </td>
-                          <td style={td9}>{r._volPct.toFixed(2)}%</td>
+                          <td style={td9}>{r._volPct.toFixed(DP)}%</td>
                           <td style={{ ...td9, color:C.t1, fontWeight:600 }}>{n(r.total)}</td>
-                          <td style={td9}>{r._delPct.toFixed(2)}%</td>
-                          <td style={td9}>{r._rtoPct.toFixed(2)}%</td>
-                          <td style={td9}>{r._zrtoPct.toFixed(2)}%</td>
-                          <td style={td9}>{r._cancPct.toFixed(2)}%</td>
-                          <td style={td9}>{r._fasrPct!=null?r._fasrPct.toFixed(2)+'%':'—'}</td>
-                          <td style={td9}>{r._rasrPct!=null?r._rasrPct.toFixed(2)+'%':'—'}</td>
-                          <td style={td9}>{r._eddBreachPct!=null?r._eddBreachPct.toFixed(2)+'%':'—'}</td>
+                          <td style={td9}>{r._delPct.toFixed(DP)}%</td>
+                          <td style={td9}>{r._rtoPct.toFixed(DP)}%</td>
+                          <td style={td9}>{r._zrtoPct.toFixed(DP)}%</td>
+                          <td style={td9}>{r._cancPct.toFixed(DP)}%</td>
+                          <td style={td9}>{r._fasrPct!=null?r._fasrPct.toFixed(DP)+'%':'—'}</td>
+                          <td style={td9}>{r._rasrPct!=null?r._rasrPct.toFixed(DP)+'%':'—'}</td>
+                          <td style={td9}>{r._eddBreachPct!=null?r._eddBreachPct.toFixed(DP)+'%':'—'}</td>
                           <td style={td9}>{d(r.avg_processing_days)}</td>
                           <td style={td9}>{d(r.avg_pickup_days)}</td>
                           <td style={td9}>{d(r.avg_intransit_days)}</td>
@@ -1753,14 +1886,14 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                                 onMouseEnter={e => { e.currentTarget.style.background='#FDF8ED' }}
                                 onMouseLeave={e => { e.currentTarget.style.background='#FAFAF8' }}>
                                 <td style={{ padding:'4px 7px 4px 32px', color:C.t2, fontSize:11, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', maxWidth:0 }}>{drillKey}</td>
-                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fvp.toFixed(2)}%</td>
+                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fvp.toFixed(DP)}%</td>
                                 <td style={{ ...td9, padding:'4px 7px', fontSize:11, color:C.t1, fontWeight:600 }}>{n(f.total)}</td>
-                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fd.toFixed(2)}%</td>
-                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fr.toFixed(2)}%</td>
-                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fzr.toFixed(2)}%</td>
-                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fc.toFixed(2)}%</td>
-                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_ff!=null?_ff.toFixed(2)+'%':'—'}</td>
-                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fra!=null?_fra.toFixed(2)+'%':'—'}</td>
+                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fd.toFixed(DP)}%</td>
+                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fr.toFixed(DP)}%</td>
+                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fzr.toFixed(DP)}%</td>
+                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fc.toFixed(DP)}%</td>
+                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_ff!=null?_ff.toFixed(DP)+'%':'—'}</td>
+                                <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{_fra!=null?_fra.toFixed(DP)+'%':'—'}</td>
                                 <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{'—'}</td>
                                 <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{d(f.avg_processing_days)}</td>
                                 <td style={{ ...td9, padding:'4px 7px', fontSize:11 }}>{d(f.avg_pickup_days)}</td>
@@ -1778,15 +1911,15 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                     <tfoot>
                       <tr style={{ borderTop:`2px solid ${C.border}`, background:C.acl, fontWeight:700 }}>
                         <td style={{ padding:'9px 10px', color:C.t1, fontWeight:700, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', maxWidth:0 }}>Total</td>
-                        <td style={{ ...td9 }}>100.00%</td>
+                        <td style={{ ...td9 }}>{(100).toFixed(DP)}%</td>
                         <td style={{ ...td9, color:C.t1, fontWeight:700 }}>{n(facTotalAll)}</td>
-                        <td style={{ ...td9, fontWeight:700 }}>{(sumD/facTotalAll*100).toFixed(2)}%</td>
-                        <td style={{ ...td9, fontWeight:700 }}>{(sumR/facTotalAll*100).toFixed(2)}%</td>
-                        <td style={td9}>{(sumZ/facTotalAll*100).toFixed(2)}%</td>
-                        <td style={td9}>{(sumC/facTotalAll*100).toFixed(2)}%</td>
-                        <td style={{ ...td9, fontWeight:700 }}>{sumOfd?(sumD1/sumOfd*100).toFixed(2)+'%':'—'}</td>
-                        <td style={{ ...td9, fontWeight:700 }}>{sumOfd?(sumRN/sumOfd*100).toFixed(2)+'%':'—'}</td>
-                        <td style={td9}>{(sumFacOnTime+sumFacSlaBreach)?(sumFacSlaBreach/(sumFacOnTime+sumFacSlaBreach)*100).toFixed(2)+'%':'—'}</td>
+                        <td style={{ ...td9, fontWeight:700 }}>{(sumD/facTotalAll*100).toFixed(DP)}%</td>
+                        <td style={{ ...td9, fontWeight:700 }}>{(sumR/facTotalAll*100).toFixed(DP)}%</td>
+                        <td style={td9}>{(sumZ/facTotalAll*100).toFixed(DP)}%</td>
+                        <td style={td9}>{(sumC/facTotalAll*100).toFixed(DP)}%</td>
+                        <td style={{ ...td9, fontWeight:700 }}>{sumOfd?(sumD1/sumOfd*100).toFixed(DP)+'%':'—'}</td>
+                        <td style={{ ...td9, fontWeight:700 }}>{sumOfd?(sumRN/sumOfd*100).toFixed(DP)+'%':'—'}</td>
+                        <td style={td9}>{(sumFacOnTime+sumFacSlaBreach)?(sumFacSlaBreach/(sumFacOnTime+sumFacSlaBreach)*100).toFixed(DP)+'%':'—'}</td>
                         <td style={td9}>{d(wavg('avg_processing_days'))}</td>
                         <td style={td9}>{d(wavg('avg_pickup_days'))}</td>
                         <td style={td9}>{d(wavg('avg_intransit_days'))}</td>
@@ -1833,26 +1966,26 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                           onMouseEnter={e => { e.currentTarget.style.background='#FDF8ED' }}
                           onMouseLeave={e => { e.currentTarget.style.background='' }}>
                           <td style={{ padding:'9px 10px', color:C.t1, fontWeight:600, whiteSpace:'nowrap' }}>{ {'Tier 1':'Tier I','Tier 2':'Tier II','Tier 3':'Tier III'}[r.tier] || r.tier }</td>
-                          <td style={tdT}>{r._volPct.toFixed(2)}%</td>
+                          <td style={tdT}>{r._volPct.toFixed(DP)}%</td>
                           <td style={{ ...tdT, color:C.t1, fontWeight:600 }}>{n(r.total)}</td>
-                          <td style={tdT}>{r._delPct.toFixed(2)}%</td>
-                          <td style={tdT}>{r._rtoPct.toFixed(2)}%</td>
-                          <td style={tdT}>{r._cancPct.toFixed(2)}%</td>
-                          <td style={tdT}>{r.avg_intransit_days!=null?r.avg_intransit_days.toFixed(2)+'d':'—'}</td>
-                          <td style={tdT}>{r.avg_fulfilment_days!=null?r.avg_fulfilment_days.toFixed(2)+'d':'—'}</td>
+                          <td style={tdT}>{r._delPct.toFixed(DP)}%</td>
+                          <td style={tdT}>{r._rtoPct.toFixed(DP)}%</td>
+                          <td style={tdT}>{r._cancPct.toFixed(DP)}%</td>
+                          <td style={tdT}>{r.avg_intransit_days!=null?r.avg_intransit_days.toFixed(DP)+'d':'—'}</td>
+                          <td style={tdT}>{r.avg_fulfilment_days!=null?r.avg_fulfilment_days.toFixed(DP)+'d':'—'}</td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
                       <tr style={{ borderTop:`2px solid ${C.border}`, background:C.acl, fontWeight:700 }}>
                         <td style={{ padding:'9px 10px', color:C.t1, fontWeight:700 }}>Total</td>
-                        <td style={{ ...tdT, fontWeight:700 }}>100.00%</td>
+                        <td style={{ ...tdT, fontWeight:700 }}>{(100).toFixed(DP)}%</td>
                         <td style={{ ...tdT, color:C.t1, fontWeight:700 }}>{n(tierTotalAll)}</td>
-                        <td style={{ ...tdT, fontWeight:700 }}>{(sumTD/tierTotalAll*100).toFixed(2)}%</td>
-                        <td style={{ ...tdT, fontWeight:700 }}>{(sumTR/tierTotalAll*100).toFixed(2)}%</td>
-                        <td style={{ ...tdT, fontWeight:700 }}>{(sumTC/tierTotalAll*100).toFixed(2)}%</td>
-                        <td style={tdT}>{wavgT('avg_intransit_days')!=null?wavgT('avg_intransit_days').toFixed(2)+'d':'—'}</td>
-                        <td style={tdT}>{wavgT('avg_fulfilment_days')!=null?wavgT('avg_fulfilment_days').toFixed(2)+'d':'—'}</td>
+                        <td style={{ ...tdT, fontWeight:700 }}>{(sumTD/tierTotalAll*100).toFixed(DP)}%</td>
+                        <td style={{ ...tdT, fontWeight:700 }}>{(sumTR/tierTotalAll*100).toFixed(DP)}%</td>
+                        <td style={{ ...tdT, fontWeight:700 }}>{(sumTC/tierTotalAll*100).toFixed(DP)}%</td>
+                        <td style={tdT}>{wavgT('avg_intransit_days')!=null?wavgT('avg_intransit_days').toFixed(DP)+'d':'—'}</td>
+                        <td style={tdT}>{wavgT('avg_fulfilment_days')!=null?wavgT('avg_fulfilment_days').toFixed(DP)+'d':'—'}</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -1892,9 +2025,10 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                 return (
                   <table style={{ width:'100%', borderCollapse:'collapse', fontSize:12 }}>
                     <thead>
+                      {v2on && <ColGroupRow cols={MONTH_COLS} />}
                       <tr style={{ borderBottom:`1.5px solid ${C.border}`, background: C.acl }}>
                         {MONTH_COLS.map((col,i) => (
-                          <th key={col.key} onClick={() => setMonthSort(s => ({ col: col.key, dir: s?.col === col.key && s?.dir === 'desc' ? 'asc' : 'desc' }))} style={{ padding:'9px 10px', textAlign:i===0?'left':'center', color:C.t1, fontWeight:700, fontSize:11, letterSpacing:'.05em', textTransform:'uppercase', whiteSpace:'nowrap', cursor: 'pointer', userSelect: 'none' }}>{col.label}{monthSortCol === col.key ? (monthSortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>
+                          <th key={col.key} onClick={() => setMonthSort(s => ({ col: col.key, dir: s?.col === col.key && s?.dir === 'desc' ? 'asc' : 'desc' }))} style={{ padding:'9px 10px', textAlign:i===0?'left':'center', color:C.t1, fontWeight:700, fontSize:11, letterSpacing:'.05em', textTransform:'uppercase', whiteSpace:'nowrap', cursor: 'pointer', userSelect: 'none' }} title={col.label}>{hs(col.label)}{monthSortCol === col.key ? (monthSortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>
                         ))}
                       </tr>
                     </thead>
@@ -1908,15 +2042,15 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                             onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 1px 0 0 ${C.acm}55, inset 0 -1px 0 0 ${C.acm}55, 0 0 8px 0 ${C.acc}33` }}
                             onMouseLeave={e => { e.currentTarget.style.background = ri % 2 === 1 ? C.hov : 'transparent'; e.currentTarget.style.boxShadow = 'none' }}>
                             <td style={{ padding:'9px 10px', color:C.t1, fontWeight:600, whiteSpace:'nowrap' }}>{r.month_label}</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{r._volPct.toFixed(2)}%</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{r._volPct.toFixed(DP)}%</td>
                             <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontWeight:600 }}>{n(r.total)}</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:delColor, fontSize:11 }}>{r._delPct.toFixed(2)}%</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:rtoColor, fontSize:11 }}>{r._rtoPct.toFixed(2)}%</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{r._zrtoPct.toFixed(2)}%</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{r._cancPct.toFixed(2)}%</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:C.t1, fontSize:11 }}>{r._fasrPct!=null?r._fasrPct.toFixed(2)+'%':'—'}</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:C.t1, fontSize:11 }}>{r._rasrPct!=null?r._rasrPct.toFixed(2)+'%':'—'}</td>
-                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontSize:11 }}>{r._eddBreachPct!=null?r._eddBreachPct.toFixed(2)+'%':'—'}</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:delColor, fontSize:11 }}>{r._delPct.toFixed(DP)}%</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:rtoColor, fontSize:11 }}>{r._rtoPct.toFixed(DP)}%</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{r._zrtoPct.toFixed(DP)}%</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{r._cancPct.toFixed(DP)}%</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:C.t1, fontSize:11 }}>{r._fasrPct!=null?r._fasrPct.toFixed(DP)+'%':'—'}</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', fontWeight:700, color:C.t1, fontSize:11 }}>{r._rasrPct!=null?r._rasrPct.toFixed(DP)+'%':'—'}</td>
+                            <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontSize:11 }}>{r._eddBreachPct!=null?r._eddBreachPct.toFixed(DP)+'%':'—'}</td>
                             <td style={{ padding:'9px 10px', textAlign:'center', color:tatColor(r.avg_processing_days,2,1), fontSize:11 }}>{d(r.avg_processing_days)}</td>
                             <td style={{ padding:'9px 10px', textAlign:'center', color:tatColor(r.avg_pickup_days,1,0.5), fontSize:11 }}>{d(r.avg_pickup_days)}</td>
                             <td style={{ padding:'9px 10px', textAlign:'center', color:tatColor(r.avg_intransit_days,4,2), fontSize:11 }}>{d(r.avg_intransit_days)}</td>
@@ -1930,21 +2064,21 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                     <tfoot>
                       <tr style={{ borderTop:`2px solid ${C.border}`, background:C.acl, fontWeight:700 }}>
                         <td style={{ padding:'9px 10px', color:C.t1, fontWeight:700 }}>Total</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>100.00%</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{(100).toFixed(DP)}%</td>
                         <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontWeight:700 }}>{n(tot)}</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.green.tx, fontWeight:700, fontSize:11 }}>{(sumD/tot*100).toFixed(2)}%</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.red.tx, fontWeight:700, fontSize:11 }}>{(sumR/tot*100).toFixed(2)}%</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{(sumZ/tot*100).toFixed(2)}%</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{(sumC/tot*100).toFixed(2)}%</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontWeight:700, fontSize:11 }}>{sumOfd?(sumD1/sumOfd*100).toFixed(2)+'%':'—'}</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontWeight:700, fontSize:11 }}>{sumOfd?(sumRN/sumOfd*100).toFixed(2)+'%':'—'}</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{(sumMOnTime+sumMSlaBreach)?(sumMSlaBreach/(sumMOnTime+sumMSlaBreach)*100).toFixed(2)+'%':'—'}</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_processing_days').toFixed(2)}d</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_pickup_days').toFixed(2)}d</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_intransit_days').toFixed(2)}d</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_fulfilment_days').toFixed(2)}d</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_rto_tat_days').toFixed(2)}d</td>
-                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_s2a_days').toFixed(2)}d</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.green.tx, fontWeight:700, fontSize:11 }}>{(sumD/tot*100).toFixed(DP)}%</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.red.tx, fontWeight:700, fontSize:11 }}>{(sumR/tot*100).toFixed(DP)}%</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{(sumZ/tot*100).toFixed(DP)}%</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{(sumC/tot*100).toFixed(DP)}%</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontWeight:700, fontSize:11 }}>{sumOfd?(sumD1/sumOfd*100).toFixed(DP)+'%':'—'}</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t1, fontWeight:700, fontSize:11 }}>{sumOfd?(sumRN/sumOfd*100).toFixed(DP)+'%':'—'}</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{(sumMOnTime+sumMSlaBreach)?(sumMSlaBreach/(sumMOnTime+sumMSlaBreach)*100).toFixed(DP)+'%':'—'}</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_processing_days').toFixed(DP)}d</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_pickup_days').toFixed(DP)}d</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_intransit_days').toFixed(DP)}d</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_fulfilment_days').toFixed(DP)}d</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_rto_tat_days').toFixed(DP)}d</td>
+                        <td style={{ padding:'9px 10px', textAlign:'center', color:C.t2, fontSize:11 }}>{wavgM('avg_s2a_days').toFixed(DP)}d</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -1956,10 +2090,11 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                     {[<col key={0} style={{ width:'10%' }} />, ...Array(13).fill(0).map((_,i) => <col key={i+1} style={{ width:'7%' }} />)]}
                   </colgroup>
                   <thead style={{ position: 'sticky', top: 0, zIndex: 4 }}>
+                    {v2on && <ColGroupRow cols={COLS} />}
                     <tr style={{ borderBottom: `1.5px solid ${C.border}`, background: C.acl }}>
                       {COLS.map((col, ci) => (
-                        <th key={col.key} onClick={() => setSortCol(col.key)} style={{ padding: '6px 7px', textAlign: col.left ? 'left' : 'center', color: C.t1, fontWeight: 700, fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: col.truncate ? 'hidden' : undefined, textOverflow: col.truncate ? 'ellipsis' : undefined, maxWidth: col.truncate ? 0 : undefined, cursor: 'pointer', userSelect: 'none', borderBottom: `1.5px solid ${C.border}`, background: C.acl, ...(ci === 0 ? { position: 'sticky', left: 0, zIndex: 5 } : {}) }}>
-                          {col.label}{sortCol === col.key ? (sortDir === 'desc' ? ' ↓' : ' ↑') : ''}
+                        <th key={col.key} title={col.label} onClick={() => setSortCol(col.key)} style={{ padding: '6px 7px', textAlign: col.left ? 'left' : 'center', color: C.t1, fontWeight: 700, fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: v2on ? undefined : col.truncate ? 'hidden' : undefined, textOverflow: v2on ? undefined : col.truncate ? 'ellipsis' : undefined, maxWidth: v2on ? undefined : col.truncate ? 0 : undefined, cursor: 'pointer', userSelect: 'none', borderBottom: `1.5px solid ${C.border}`, background: C.acl, ...(ci === 0 ? { position: 'sticky', left: 0, zIndex: 5 } : {}) }}>
+                          {hs(col.label)}{sortCol === col.key ? (sortDir === 'desc' ? ' ↓' : ' ↑') : ''}
                         </th>
                       ))}
                     </tr>
@@ -1990,14 +2125,14 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                               <span style={{ color: C.t1, fontWeight: 600, fontSize: 11 }}>{r.courier_group}</span>
                             </div>
                           </td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._volPct.toFixed(2)}%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._volPct.toFixed(DP)}%</td>
                           <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1 }}>{n(r.total)}</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._delPct.toFixed(2)}%</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: rtoColor, fontSize: 11 }}>{r._rtoPct.toFixed(2)}%</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._cancPct.toFixed(2)}%</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._fasrPct != null ? r._fasrPct.toFixed(2) + '%' : '—'}</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._rasrPct != null ? r._rasrPct.toFixed(2) + '%' : '—'}</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._eddBreachPct != null ? r._eddBreachPct.toFixed(2) + '%' : '—'}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._delPct.toFixed(DP)}%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: rtoColor, fontSize: 11 }}>{r._rtoPct.toFixed(DP)}%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._cancPct.toFixed(DP)}%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._fasrPct != null ? r._fasrPct.toFixed(DP) + '%' : '—'}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._rasrPct != null ? r._rasrPct.toFixed(DP) + '%' : '—'}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{r._eddBreachPct != null ? r._eddBreachPct.toFixed(DP) + '%' : '—'}</td>
                           <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{d(r.avg_processing_days)}</td>
                           <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{d(r.avg_pickup_days)}</td>
                           <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{d(r.avg_intransit_days)}</td>
@@ -2027,13 +2162,13 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                                 onMouseEnter={e => { e.currentTarget.style.background='#FDF8ED'; e.currentTarget.style.boxShadow=`inset 0 1px 0 0 ${C.acm}55, inset 0 -1px 0 0 ${C.acm}55, 0 0 8px 0 ${C.acc}33`; e.currentTarget.querySelectorAll('td[data-sticky]').forEach(td => { td.style.background='#FDF8ED' }) }}
                                 onMouseLeave={e => { e.currentTarget.style.background='#FAFAF8'; e.currentTarget.style.boxShadow='none'; e.currentTarget.querySelectorAll('td[data-sticky]').forEach(td => { td.style.background='#FAFAF8' }) }}>
                                 <td data-sticky style={{ padding:'4px 7px 4px 46px', color:C.t2, fontSize:11, whiteSpace:'nowrap', position:'sticky', left:0, background:'#FAFAF8', zIndex:1 }}>{drillLabel}</td>
-                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_vp.toFixed(2)}%</td>
+                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_vp.toFixed(DP)}%</td>
                                 <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{n(z.total)}</td>
-                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_dp.toFixed(2)}%</td>
-                                <td style={{ padding:'4px 7px', textAlign:'center', color:_rc, fontSize:11 }}>{_rp.toFixed(2)}%</td>
-                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_cp.toFixed(2)}%</td>
-                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_fp!=null?_fp.toFixed(2)+'%':'—'}</td>
-                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_rap!=null?_rap.toFixed(2)+'%':'—'}</td>
+                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_dp.toFixed(DP)}%</td>
+                                <td style={{ padding:'4px 7px', textAlign:'center', color:_rc, fontSize:11 }}>{_rp.toFixed(DP)}%</td>
+                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_cp.toFixed(DP)}%</td>
+                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_fp!=null?_fp.toFixed(DP)+'%':'—'}</td>
+                                <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{_rap!=null?_rap.toFixed(DP)+'%':'—'}</td>
                                 <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{'—'}</td>
                                 <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{d(z.avg_processing_days)}</td>
                                 <td style={{ padding:'4px 7px', textAlign:'center', color:C.t1, fontSize:11 }}>{d(z.avg_pickup_days)}</td>
@@ -2061,22 +2196,23 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                       const sumSlaBreach = enriched.reduce((s,r) => s + (r.sla_breach||0), 0)
                       const sumOnTime = enriched.reduce((s,r) => s + (r.on_time||0), 0)
                       const wavg = (key) => { const w = enriched.reduce((s,r) => s + (r[key]!=null ? r[key]*r.total : 0),0); return w/tot }
+                      const wv = k => (enriched.some(r => r[k] != null) ? wavg(k).toFixed(DP) + 'd' : '—')   // no row has the figure (e.g. Reverse has no order-to-AWB): a dash, not 0.0d
                       return (
                         <tr style={{ borderTop: `2px solid ${C.border}`, background: C.acl, fontWeight: 700 }}>
                           <td style={{ padding: '7px 10px', color: C.t1, fontWeight: 700, position: 'sticky', left: 0, background: C.acl, zIndex: 1 }}>Total</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>100.00%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(100).toFixed(DP)}%</td>
                           <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1 }}>{n(tot)}</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumD/tot*100).toFixed(2)}%</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumR/tot*100).toFixed(2)}%</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumC/tot*100).toFixed(2)}%</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{sumOfd ? (sumD1/sumOfd*100).toFixed(2)+'%' : '—'}</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{sumOfd ? (sumRN/sumOfd*100).toFixed(2)+'%' : '—'}</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumOnTime+sumSlaBreach) ? (sumSlaBreach/(sumOnTime+sumSlaBreach)*100).toFixed(2)+'%' : '—'}</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wavg('avg_processing_days').toFixed(2)}d</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wavg('avg_pickup_days').toFixed(2)}d</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wavg('avg_intransit_days').toFixed(2)}d</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wavg('avg_fulfilment_days').toFixed(2)}d</td>
-                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wavg('avg_rto_tat_days').toFixed(2)}d</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumD/tot*100).toFixed(DP)}%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumR/tot*100).toFixed(DP)}%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumC/tot*100).toFixed(DP)}%</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{sumOfd ? (sumD1/sumOfd*100).toFixed(DP)+'%' : '—'}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{sumOfd ? (sumRN/sumOfd*100).toFixed(DP)+'%' : '—'}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{(sumOnTime+sumSlaBreach) ? (sumSlaBreach/(sumOnTime+sumSlaBreach)*100).toFixed(DP)+'%' : '—'}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wv('avg_processing_days')}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wv('avg_pickup_days')}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wv('avg_intransit_days')}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wv('avg_fulfilment_days')}</td>
+                          <td style={{ padding: '7px 7px', textAlign: 'center', color: C.t1, fontSize: 11 }}>{wv('avg_rto_tat_days')}</td>
                         </tr>
                       )
                     })()}
@@ -2084,7 +2220,8 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                 </table>
               )
             })()}
-          </div>
+          </CwtBox>
+          {v2on && cwtAll.open && cwtSnap && (() => { const t = cwtSnap; const pv = x => { const m = /^\s*(-?[\d,]*\.?\d+)\s*(%|d)?\s*$/.exec(String(x)); return m ? parseFloat(m[1].replace(/,/g, '')) : String(x) }; return <ViewAllModal title="Courier-wise breakdown" sub={`${cView.charAt(0).toUpperCase() + cView.slice(1)} view · RTO % above the Total row is red`} noun="rows" rows={t.rows.filter(r => r[0] !== 'Total').map((r, i) => ({ i, r }))} note={(() => { const tr = t.rows.find(r => r[0] === 'Total'); return tr ? `Total: ${tr.slice(1).filter(x => x !== '').join(' · ')}` : undefined })()} columns={t.headers.map((h, ci) => ({ key: `c${ci}`, label: h, num: ci > 0, value: o => (ci === 0 ? o.r[0] : pv(o.r[ci])), render: o => o.r[ci], text: o => o.r[ci] }))} fileName="courier_wise_breakdown" onClose={cwtAll.close} /> })()}
         </div>
         </div>
 
@@ -2386,6 +2523,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                 return { ...tdS }
               }
 
+              if (v2on) return (<><LSectionTitle title="TAT Bucket Analysis" collapsed={secCollapsed['tatbucket']} onToggle={() => toggleSec('tatbucket')} />{!secCollapsed['tatbucket'] && <TatSectionV2 data={data} />}</>)
               return (
                 <>
                   <LSectionTitle title="TAT Bucket Analysis" collapsed={secCollapsed['tatbucket']} onToggle={() => toggleSec('tatbucket')} />
@@ -2755,6 +2893,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
             raw: r,
           })).sort((a,b) => b.value - a.value)
           const maxBarValue = barData[0]?.value || 1
+          if (v2on) return secCollapsed['weight'] ? null : <WeightSectionV2 data={data} metric={wMetric} setMetric={setWMetric} />
           const fmtVal = v => v >= 10000000 ? '₹'+(v/10000000).toFixed(1)+'Cr' : v >= 100000 ? '₹'+(v/100000).toFixed(1)+'L' : v >= 1000 ? '₹'+(v/1000).toFixed(0)+'K' : '₹'+v
           return (
             <div style={{ display: secCollapsed['weight'] ? 'none' : 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14, alignItems: 'start' }}>
@@ -2840,7 +2979,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
           const geoBar = (rows, labelKey, color) => {
             const grandTotal = rows.reduce((s,r) => s + (r.total||0), 0) || 1
             return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={v2 ? { display: 'flex', flexDirection: 'column', gap: rows.length < 6 ? 22 : 10, justifyContent: rows.length >= 6 ? 'space-between' : 'flex-start', height: '100%' } : { display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {rows.map(r => {
                   const pct = ((r.total / grandTotal) * 100).toFixed(1)
                   const w = ((r.total / rows[0].total) * 100).toFixed(1)
@@ -2860,7 +2999,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
             )
           }
           return (
-            <div style={{ display: secCollapsed['geo'] ? 'none' : 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr 1fr', gap: 14 }}>
+            <div className={v2 ? 'xg-geo' : undefined} style={{ display: secCollapsed['geo'] ? 'none' : 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr 1fr', gap: 14 }}>
               {[
                 { title: 'Total Shipments by Drop City', sub: 'Top 10 destination cities', rawRows: data.topDropCities || [], key: 'city', color: C.acc, h: 340, stateKey: 'dropCity' },
                 { title: 'Total Shipments by Pickup City', sub: 'Top 10 origin cities', rawRows: data.topPickupCities || [], key: 'city', color: C.acc, h: 343, stateKey: 'pickupCity' },
@@ -2870,12 +3009,12 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                 const filtered = cardGeoType === 'all' ? rawRows : rawRows.filter(r => r.shipment_type?.toLowerCase() === cardGeoType.toLowerCase())
                 const merged = Object.values(filtered.reduce((m, r) => { const k = r[key]; m[k] = { [key]: k, total: (m[k]?.total || 0) + r.total }; return m }, {})).sort((a,b) => b.total - a.total).slice(0, 10)
                 return (
-                <div key={title} className="card-hoverable" style={{ ...cardStyle, display: 'flex', flexDirection: 'column', height: h }}>
+                <div key={title} className="card-hoverable" style={{ ...cardStyle, display: 'flex', flexDirection: 'column', ...(v2 ? { height: 'auto' } : { height: h }) }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
                     <div style={chartTitle}>{title}</div>
                   </div>
                   <div style={{ fontSize: 11, color: C.t3, marginBottom: 12, marginTop: 2 }}>{sub}</div>
-                  <div style={{ overflowY: 'auto', flex: 1, paddingRight: 8 }}>{geoBar(merged, key, color)}</div>
+                  <div style={v2 ? { paddingRight: 8, flex: 1, minHeight: 0 } : { overflowY: 'auto', flex: 1, paddingRight: 8 }}>{geoBar(merged, key, color)}</div>
                 </div>
                 )
               })}
@@ -2911,6 +3050,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
             s.rtodel_total = (s.rtodel_total || 0) + (r.rtodel_0_1||0) + (r.rtodel_2_4||0) + (r.rtodel_5_7||0) + (r.rtodel_8_10||0) + (r.rtodel_10plus||0)
             return s
           }, {})
+          if (v2on) return <AgeingSectionV2 data={data} base={rtoAgeingBase} setBase={setRtoAgeingBase} />
           const tot = totals(rtoAgeingBase)
           return (
             <div style={{ display: 'flex', gap: 14, marginBottom: 14, flexWrap: 'wrap' }}>
@@ -2996,6 +3136,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         })()}
         {(() => {
           const reasons = (data.rtoReasons || []).filter(r => r.reason && r.total > 0).sort((a, b) => b.total - a.total)
+          if (v2on) return secCollapsed['rto'] ? null : <ReasonsSectionV2 data={data} />
           const totalRto = reasons.reduce((s, r) => s + r.total, 0) || 1
           if (!reasons.length) return <div style={{ color: C.t3, fontSize: 12 }}>No RTO reason data available.</div>
           return (
@@ -3089,6 +3230,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
             })
             return { ...s, avg_att: s._att_n ? +(s._att_sum / s._att_n).toFixed(2) : null, avg_intransit_days: s._tat_n ? +(s._tat_sum / s._tat_n).toFixed(2) : null, avg_o2d: s._o2d_n ? +(s._o2d_sum / s._o2d_n).toFixed(2) : null }
           })()
+          if (v2on) return secCollapsed['ndr'] ? null : <NdrSectionV2 rows={ndrRows} totals={totals} pay={ndrPayFilter} setPay={setNdrPayFilter} />
           const thStyle = { padding: '10px 12px', textAlign: 'right', fontWeight: 700, fontSize: 11, color: C.t1, whiteSpace: 'nowrap', background: C.acl, position: 'sticky', top: 0, zIndex: 1 }
           const thL = { ...thStyle, textAlign: 'left' }
           const td = { padding: '9px 10px', textAlign: 'right', fontSize: 11, color: C.t1, borderTop: `1px solid ${C.border}` }
@@ -3613,12 +3755,14 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Chan
           // Customer Support (Freshdesk / Ozonetel). Each is gated by its own permission key.
           const hasIntel = !allowedTabs || allowedTabs.includes('customer')
           const hasSupport = !allowedTabs || allowedTabs.includes('customer:support')
+          const hasAgentAct = !allowedTabs || allowedTabs.includes('customer:agent-activity')
           const cusSubTabs = [
             ...(hasIntel ? [{ id: 'customer', label: 'Customer Intelligence' }] : []),
             ...(hasSupport ? [{ id: 'customer-support', label: 'Customer Support' }] : []),
+            ...(hasAgentAct ? [{ id: 'agent-activity', label: 'Agent Activity' }] : []),
           ]
           const defaultCusPage = hasIntel ? 'customer' : 'customer-support'
-          const cusActive = page === 'customer' || page === 'customer-support'
+          const cusActive = page === 'customer' || page === 'customer-support' || page === 'agent-activity'
           const showPopup = cusSubTabs.length > 1
           return (
             <Fragment key="customer">
@@ -3713,7 +3857,7 @@ function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, the
   }
   const pages = NAV_PAGES.filter(p => can(p.id)).map(p => ({ ...p, Icon: NAV_ICONS[p.id] }))
   // Sub-pages light up their parent; Logistics / Customer open the sub-page this user may see.
-  const active = page === 'logistics-cost' || page === 'cn-received' ? 'logistics' : page === 'customer-support' ? 'customer' : page
+  const active = page === 'logistics-cost' || page === 'cn-received' || page === 'courier-allocation' ? 'logistics' : page === 'customer-support' || page === 'agent-activity' ? 'customer' : page
   const onSelect = id => {
     if (id === 'logistics' && allowedTabs && !allowedTabs.includes('logistics')) return setPage('logistics-cost')
     if (id === 'customer' && allowedTabs && !allowedTabs.includes('customer')) return setPage('customer-support')
@@ -3752,7 +3896,7 @@ function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, the
 // Phone sheet colours (docs/responsive/MOBILE_DESIGN_SYSTEM.md §1): one mobile palette whatever
 // desktop theme is stored. Keys are the subset of C that this picker reads.
 const DRP_MOBILE_THEME = { acc: C.m.green, acl: '#e9f3ed', bg: C.m.soft, border: C.m.line, border2: C.m.g4, card: '#fff', onAcc: '#fff', t1: C.m.ink, t2: C.m.ink, t3: C.m.muted }
-function DateRangePicker({ filters, setFilters, theme: themeProp = C, onRefresh, loading }) {
+function DateRangePicker({ filters, setFilters, theme: themeProp = C, onRefresh, loading, humanLabel = false }) {
   const isMobile = useIsMobile()
   const T = isMobile && themeProp === C ? DRP_MOBILE_THEME : themeProp
   const [open, setOpen] = useState(false)
@@ -3823,7 +3967,7 @@ function DateRangePicker({ filters, setFilters, theme: themeProp = C, onRefresh,
         setLeftMonth(new Date(startDate.getFullYear(), startDate.getMonth(), 1))
         setRightMonth(new Date(startDate.getFullYear(), startDate.getMonth() + 1, 1))
       }
-      setFilters(f => ({ ...f, start, end })); setOpen(false)
+      setFilters(f => ({ ...f, start, end })); setOpen(false); onRefresh?.()
     }
   }
 
@@ -3890,7 +4034,7 @@ function DateRangePicker({ filters, setFilters, theme: themeProp = C, onRefresh,
 
   const fmtShort = s => { if (!s) return '—'; const d = parseD(s); if (!d) return s; return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) }
   const displayLabel = filters.start && filters.end
-    ? (isMobile ? `${fmtShort(filters.start)} – ${fmtShort(filters.end)}` : `${fmtDisplay(filters.start)}  →  ${fmtDisplay(filters.end)}`)
+    ? (isMobile ? `${fmtShort(filters.start)} – ${fmtShort(filters.end)}` : humanLabel ? fmtDateRangeHuman(filters.start, filters.end) : `${fmtDisplay(filters.start)}  →  ${fmtDisplay(filters.end)}`)
     : 'Date range'
   // Phone page header (HEADER_MOBILE_PROMPT.md §3): short form in the mint pill: "Sep 2026" (a whole
   // month), "1–26 Oct" (one month), "28 Sep – 26 Oct", "Dec 25 – Jan 26". index.css shows it only there.
@@ -4497,7 +4641,7 @@ function MobileInvFilterPanel({ invTab, setInvTab, inventoryDateControl, onClose
         {invTab === 'inward' || invTab === 'incoming' ? (
           <div style={{ padding: 24, fontSize: 13, color: PV.sub, textAlign: 'center' }}>No filters for {invTab === 'incoming' ? 'Incoming' : 'Inward'}</div>
         ) : currentSlicers.length === 0 ? (
-          <div style={{ padding: 24, fontSize: 13, color: PV.sub, textAlign: 'center' }}>Loading…</div>
+          <div style={{ padding: isPhoneShell() ? 12 : 24, fontSize: 13, color: PV.sub, textAlign: 'center' }}>{isPhoneShell() ? <MListLoading rows={4} label="Loading filters" /> : 'Loading…'}</div>
         ) : currentSlicers.map((slicer, si) => {
           const isExpanded = expandedKey === slicer.key
           const selCount = slicer.isRadio ? 0 : (Array.isArray(slicer.selected) ? slicer.selected.length : 0)
@@ -5064,8 +5208,27 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
   // first ⋯ item, a red dot on ⋯ while there are any), optional chips / sub-tabs / "Filtered:" strip,
   // and it folds to one 42px bar while scrolling down. Laptop and tablet keep the bar further below.
   const phone = bp.width <= 768 || bp.isPhoneLandscape
+  const ownsHeader = page === 'courier-allocation' && (bp.width < 1024 || bp.isPhoneLandscape)
+  const nAlerts = combinedAlerts.length
+  useEffect(() => {
+    if (!ownsHeader) return undefined
+    publishPhoneHeaderExtras({
+      logisticsTabs: { tabs: logisticsPhoneTabs(allowedTabs), onSub: setPage },
+      notifications: { count: nAlerts, onOpen: () => setTimeout(() => setAlertsOpen(true), 350) },
+      liveItem: isAdmin ? { id: 'live-users', label: liveCount == null ? 'Live users' : `Live users (${liveCount})`, onSelect: () => setTimeout(() => setLiveOpen(true), 350) } : null,
+    })
+    return () => publishPhoneHeaderExtras(null)
+  }, [ownsHeader, nAlerts, isAdmin, liveCount, allowedTabs]) // eslint-disable-line react-hooks/exhaustive-deps -- setPage is stable (the same call as before this change)
   // Pulse draws its own header on phones too (history · conversation title · new question · ⋯).
   if (page === 'ask') return null
+  // Courier allocation draws its own header below 1024 px (like Pulse); App only keeps the sheets and hands over what the header
+  // needs (Notifications, Live users) through shell/phoneHeaderExtras.js.
+  if (ownsHeader) return (
+    <>
+      <AlertsSheet open={alertsOpen} onClose={() => setAlertsOpen(false)} alerts={combinedAlerts} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={userId} onNav={onAlertNav} onOpenNotifSettings={() => setPage('notifications')} />
+      <LiveSheet isAdmin={isAdmin} open={liveOpen} onClose={() => setLiveOpen(false)} />
+    </>
+  )
   if (phone) {
     const notifications = { count: combinedAlerts.length, onOpen: () => setTimeout(() => setAlertsOpen(true), 350) }
     const datePill = (f, setF, refresh, busy) => <div className="tnav-right"><DateRangePicker filters={f} setFilters={setF} onRefresh={refresh} loading={busy} /></div>
@@ -5116,9 +5279,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       // LOGISTICS_MOBILE_REDESIGN_PROMPT.md §1: Performance / Cost underline tabs; Cost adds the slim
       // Overview · B2C · FTL/PTL · 3PL row and the billing-month pill (its sheet and the filter sheet live
       // in LogisticsCostPage, reached through logCostCtrl). Refresh / Export / info → "⋯".
-      const hasPerf = !allowedTabs || allowedTabs.includes('logistics')
-      const hasCost = hasCostAccess(allowedTabs)
-      const subTabs = [hasPerf && { id: 'logistics', label: 'Performance' }, hasCost && { id: 'logistics-cost', label: 'Cost' }].filter(Boolean)
+      const subTabs = logisticsPhoneTabs(allowedTabs)
       const tabs = { subTabs: subTabs.length > 1 ? subTabs : null, activeSub: page, onSub: setPage }
       if (page === 'logistics') {
         return H({ title: 'Logistics', ...tabs,
@@ -5135,20 +5296,24 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
         subTabs2: cc?.scopes?.length > 1 ? cc.scopes : null, activeSub2: cc?.scope, onSub2: id => cc?.setScope(id),
         strip: cc?.strip })
     }
-    if (page === 'customer' || page === 'customer-support') {
+    if (page === 'customer' || page === 'customer-support' || page === 'agent-activity') {
       // CUSTOMER_MASTER_PLAN.md Part B §B3: Intelligence | Support underline tabs and, on Intelligence,
       // the slim second row of sub-tabs. Date range as a pill; Refresh / Export in "⋯".
       const hasIntel = !allowedTabs || allowedTabs.includes('customer')
       const hasSupport = !allowedTabs || allowedTabs.includes('customer:support')
-      const subTabs = [hasIntel && { id: 'customer', label: 'Intelligence' }, hasSupport && { id: 'customer-support', label: 'Support' }].filter(Boolean)
+      const hasAgentAct = !allowedTabs || allowedTabs.includes('customer:agent-activity')
+      const subTabs = [hasIntel && { id: 'customer', label: 'Intelligence' }, hasSupport && { id: 'customer-support', label: 'Support' }, hasAgentAct && { id: 'agent-activity', label: 'Agent Activity' }].filter(Boolean)
       const intel = page === 'customer'
-      const sub2 = [{ id: 'overview', label: 'Overview' }, { id: 'trends', label: 'Acquisition' }, { id: 'cohort', label: 'Retention' }, { id: 'purchase', label: 'Behaviour' }, { id: 'rfm', label: 'Segments' }, { id: 'spend', label: 'Discounts' }]
+      const agentAct = page === 'agent-activity'
+      const sub2 = [{ id: 'overview', label: 'Overview' }, { id: 'trends', label: 'Acquisition' }, { id: 'cohort', label: 'Retention' }, { id: 'purchase', label: 'Purchase behaviour' }, { id: 'rfm', label: 'Segments & RFM' }, { id: 'spend', label: 'Spend & discounts' }]
       const items = intel ? [{ id: 'refresh', label: 'Refresh data', onSelect: onCustRefresh }]
+        : agentAct ? [{ id: 'refresh', label: 'Refresh data', onSelect: onCsRefresh }]
         : [{ id: 'refresh', label: 'Refresh data', onSelect: onCsRefresh },
           ...(csExport && !csExport.busy && csExport.items?.length ? [{ id: 'exp-all', label: 'Export all detailed KPIs (CSV)', onSelect: () => csExport.run('all') }] : [])]
+      const pageTitle = intel ? 'Customers · Intelligence' : agentAct ? 'Customers · Agent Activity' : 'Customers · Support'
       return H({ title: 'Customers',
-        date: intel ? datePill(filters, setFilters, onCustRefresh, loading) : csRange && datePill(csRange, setCsRange, onCsRefresh),
-        menu: { items, title: intel ? 'Customers · Intelligence' : 'Customers · Support' },
+        date: intel ? datePill(filters, setFilters, onCustRefresh, loading) : agentAct ? null : csRange && datePill(csRange, setCsRange, onCsRefresh),
+        menu: { items, title: pageTitle },
         subTabs: subTabs.length > 1 ? subTabs : null, activeSub: page, onSub: setPage,
         subTabs2: intel ? sub2 : null, activeSub2: customerTab, onSub2: setCustomerTab, subTabs2Scroll: true })
     }
@@ -5315,7 +5480,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       <LivePill isAdmin={isAdmin} />
       <FeedbackHeaderButtons />
       <AlertsBell alerts={combinedAlerts} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={userId} onNav={onAlertNav} onOpenNotifSettings={() => setPage('notifications')} />
-      {page !== 'inventory' && page !== 'cogs' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && !(page === 'pnl' && pnlActiveTab === 'product-cost') /* Product Cost Analysis has its own month range */ && (
+      {page !== 'inventory' && page !== 'cogs' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && !(page === 'pnl' && pnlActiveTab === 'product-cost') /* Product Cost Analysis has its own month range */ && (
         <div className="tnav-right">
           <div style={{ opacity: dateBlurred ? 0.35 : 1, pointerEvents: dateBlurred ? 'none' : 'auto', transition: 'opacity 0.2s', position: 'relative' }} title={dateBlurred ? 'Segments & RFM: the 12 months up to the end date (the start date is not used)' : undefined}>
             <DateRangePicker filters={filters} setFilters={setFilters}
@@ -5435,7 +5600,7 @@ function AlertsSheet({ open, onClose, alerts, targets = [], targetsAt, computedA
 // Bell icon + unread-style count badge (WhatsApp/notification-icon pattern) — click opens a
 // popover listing every alert. Lives in Topnav so it's visible on every page (Phase 1, approved
 // 2026-10-31: removed the inventory/logistics page exclusion so the bell always renders).
-function AlertsBell({ alerts, targets = [], targetsAt, computedAt, userId, onNav, onOpenNotifSettings }) {
+function AlertsBell({ alerts, targets = [], targetsAt, computedAt, userId, onNav, onOpenNotifSettings, explain = false }) {
   const [open, setOpen] = useState(false)
   const btnRef = useRef(null)
   const popRef = useRef(null)
@@ -5468,6 +5633,7 @@ function AlertsBell({ alerts, targets = [], targetsAt, computedAt, userId, onNav
         ref={btnRef}
         onClick={() => setOpen(v => !v)}
         aria-label="Alerts"
+        title={explain ? `${unreadCount} unread of ${alerts.length} alert${alerts.length === 1 ? '' : 's'}. The count is new or worsened alerts since you last opened the bell. It is a separate list from the Needs attention cards on Overview.` : undefined}
         className="alerts-bell-btn"
         style={{
           position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -5545,7 +5711,8 @@ const INDIA_TOPOJSON = '/india-states.json'
 // out of frame regardless of container size.
 // mobile: the mobile Overview draws the map in the mobile palette (C.m) and lists the states under
 // it (TopStatesMobile), so the Top-5 overlay is dropped and the legend is 12px. Default = desktop.
-function IndiaChoropleth({ stateMap, totalRev, cityRows = [], mobile = false }) {
+function IndiaChoropleth({ stateMap, totalRev, cityRows = [], mobile = false, desktop = false }) {  // desktop: no in-map top-5 box (the Overview lists the states beside the map) and no monospace numbers
+  const numFont = desktop ? 'inherit' : 'var(--mono)'
   const tint = mobile ? C.m.green : C.acc
   const [hovered, setHovered] = useState(null)
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
@@ -5575,6 +5742,8 @@ function IndiaChoropleth({ stateMap, totalRev, cityRows = [], mobile = false }) 
     const rect = containerRef.current?.getBoundingClientRect()
     if (rect) setMousePos({ x: e.clientX - rect.left, y: e.clientY - rect.top })
   }
+  if (!geoData && isDesktopNL()) return <NlSkeleton shape="chart" height={260} label="Loading map" />
+  if (!geoData && isPhoneShell()) return <NlSkeleton m shape="chart" height={300} label="Loading map" />
   if (!geoData) return <div style={{ width: '100%', aspectRatio: '1', display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.t3, fontSize: 11 }}>Loading map…</div>
   return (
     <div ref={containerRef} style={{ position: 'relative', width: '100%' }} onMouseMove={onMove}>
@@ -5607,14 +5776,14 @@ function IndiaChoropleth({ stateMap, totalRev, cityRows = [], mobile = false }) 
           fontSize: 11, boxShadow: '0 6px 18px -6px rgba(0,0,0,0.2)', pointerEvents: 'none', minWidth: 140, zIndex: 5,
         }}>
           <div style={{ fontWeight: 700, color: C.t1, marginBottom: 2 }}>{hovered.name}</div>
-          <div style={{ color: C.t2, fontFamily: 'var(--mono)', marginBottom: hovered.cities.length ? 6 : 0 }}>{hovered.rev > 0 ? fmt(hovered.rev) : 'No revenue'}</div>
+          <div style={{ color: C.t2, fontFamily: numFont, marginBottom: hovered.cities.length ? 6 : 0 }}>{hovered.rev > 0 ? fmt(hovered.rev) : 'No revenue'}</div>
           {hovered.cities.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingTop: 5, borderTop: `1px solid ${C.border}` }}>
               <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: C.t3, marginBottom: 1 }}>Top Cities</div>
               {hovered.cities.map(c => (
                 <div key={c.city} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 10.5 }}>
                   <span style={{ color: C.t2 }}>{c.city.charAt(0) + c.city.slice(1).toLowerCase()}</span>
-                  <span style={{ fontFamily: 'var(--mono)', color: C.t1, fontWeight: 600 }}>{fmt(c.rev)}</span>
+                  <span style={{ fontFamily: numFont, color: C.t1, fontWeight: 600 }}>{fmt(c.rev)}</span>
                 </div>
               ))}
             </div>
@@ -5623,12 +5792,12 @@ function IndiaChoropleth({ stateMap, totalRev, cityRows = [], mobile = false }) 
       )}
       {/* Static top-5 legend, bottom-right — fills otherwise-empty space south of the peninsula
           and stays visible without needing to hover each state one at a time. */}
-      {!mobile && <div style={{ position: 'absolute', bottom: 26, right: 4, background: `${C.card}F2`, border: `1px solid ${C.border}`, borderRadius: 7, padding: '6px 9px', fontSize: 10, pointerEvents: 'none' }}>
+      {!mobile && !desktop && <div style={{ position: 'absolute', bottom: 26, right: 4, background: `${C.card}F2`, border: `1px solid ${C.border}`, borderRadius: 7, padding: '6px 9px', fontSize: 10, pointerEvents: 'none' }}>
         <div style={{ fontSize: 8.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: C.t3, marginBottom: 3 }}>Top 5 States</div>
         {top5States.map(([name, v], i) => (
           <div key={name} style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
             <span style={{ color: C.t2 }}>{i + 1}. {name.charAt(0) + name.slice(1).toLowerCase()}</span>
-            <span style={{ fontFamily: 'var(--mono)', color: C.t1, fontWeight: 600 }}>{fmt(v.rev)}</span>
+            <span style={{ fontFamily: numFont, color: C.t1, fontWeight: 600 }}>{fmt(v.rev)}</span>
           </div>
         ))}
       </div>}
@@ -5755,7 +5924,9 @@ const WideCard = ({ span = 12, children, style }) => (
   </div>
 )
 
-function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory }) {
+function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, hideInventory = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory, onOpenAds, logisticsError = null, onRetryLogistics, custError = null, onRetryCust, invError = null, onRetryInv }) {
+  // Which Overview sections this person may see (api/_overviewSections.js; the server holds back the data too).
+  const sec = sections || OVERVIEW_ALL_SECTIONS
   const [productSearch, setProductSearch] = useState('')
   // Product Performance / Top States read the sales_detail group (staged /api/bq loading).
   const overviewDetailReady = useDetailReady()
@@ -5842,7 +6013,8 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
 
   // ── Revenue deltas ──
   const revDelta = prevRev > 0 ? ((totalRev - prevRev) / prevRev * 100) : null
-  const ordDelta = (data.prevOrders || 0) > 0 ? ((nOrders - data.prevOrders) / data.prevOrders * 100) : null
+  // data.ordersBasisChanged: orders now count units for Vendor Central / quick commerce; the previous period's total was counted the old way, so it is not compared
+  const ordDelta = !data.ordersBasisChanged && (data.prevOrders || 0) > 0 ? ((nOrders - data.prevOrders) / data.prevOrders * 100) : null
 
   // Trend chart data — mirrors Return Analysis's ReturnTrendChart shape ({date, revenue, ...}),
   // grouped daily/weekly/monthly. dailyArr only carries per-channel revenue/net keys (Shopify_net,
@@ -6067,21 +6239,9 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
   // ── Previous period for the mobile ▲/▼ (deferred, cached; see overview/usePrevPeriod.js) ──
   // Same request the page made for this range, for the equal-length range before it, run through
   // the same salesMetrics()/trendRows() code. Only the small derived result is kept.
-  const prevSalesRange = prevRange(filters?.start, filters?.end)
-  const filterSig = Object.fromEntries(Object.entries(filters || {}).filter(([k]) => k !== 'start' && k !== 'end'))
-  const salesPrev = usePrevPeriod(
-    ovMobile && prevLoaders && prevSalesRange ? `sales:${prevSalesRange.start}:${prevSalesRange.end}:${JSON.stringify(filterSig)}` : null,
-    async () => {
-      const d = await prevLoaders.sales(prevSalesRange.start, prevSalesRange.end)
-      const m = salesMetrics(d)
-      return {
-        range: prevSalesRange, totalRev: m.totalRev, nOrders: m.nOrders, netRevenueCalc: m.netRevenueCalc, totalQty: m.totalQty,
-        blendedAOV: m.blendedAOV, blendedASP: m.blendedASP, totalReturnPct: m.totalReturnPct,
-        daily: trendRows(d.dailyArr).map(r => ({ netRevenue: r.netRevenue, units: r.units, orders: r.orders })),
-      }
-    },
-    { ready: !!data },
-  )
+  // Same previous-period summary and headline model the desktop Overview card reads (useSalesPrev, headlineModel): one set of changes.
+  const salesPrevD = useSalesPrev(data, filters, ovMobile ? prevLoaders : null)
+  const salesPrev = { value: salesPrevD.prev, status: salesPrevD.failed ? 'error' : salesPrevD.loading ? 'loading' : 'ok' }
   const sp = salesPrev.value
   const spLoading = salesPrev.status === 'loading'
   // All or none per card: if the previous period could not be loaded, the whole Sales Trend card
@@ -6091,23 +6251,41 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
     ? heroTrendRaw.map((r, i) => ({ ...r, prevNetRevenue: sp.daily[i]?.netRevenue ?? null, prevUnits: sp.daily[i]?.units ?? null, prevOrders: sp.daily[i]?.orders ?? null }))
     : heroTrendRaw
   const rupees = v => `₹${Math.round(v).toLocaleString('en-IN')}`
+  // Phone / tablet Overview: totals in Cr / L / K (₹12.4 L), per-unit values in whole rupees (docs/responsive/NUMBER_FORMAT_PHONE.md); desktop keeps its own formatter.
+  const fmtOv = ovMobile ? rsTotal : fmt
+  // Headline changes = the desktop headline model (net, orders, AOV, ASP in %, Return % in points; a partial current day is compared like for like).
+  const ovHm = ovMobile ? headlineModel({ data, prev: sp, failed: spHidden, filters, today: todayIST() }) : null
+  const ovD = ovHm?.deltas
   const trendMetrics = [
-    { key: 'gross', label: METRICS.gross.label, tileLabel: 'Gross rev', def: METRICS.gross.def, value: fmt(totalRev), delta: revDelta, deltasHidden: spHidden,
+    { key: 'gross', label: METRICS.gross.label, tileLabel: 'Gross rev', def: METRICS.gross.def, value: fmtOv(totalRev), delta: ovD?.gross ?? revDelta, deltasHidden: spHidden,
       sub: `${fmtN(nOrders)} orders · ${fmtN(totalQty)} units`,
-      point: r => r.revenue, prevPoint: r => r.prevRevenue, fmtPoint: fmt },
-    { key: 'net', label: METRICS.net.label, tileLabel: 'Net rev', def: METRICS.net.def, value: fmt(netRevenueCalc), delta: pctChange(netRevenueCalc, sp?.netRevenueCalc), deltaLoading: spLoading, deltasHidden: spHidden,
-      point: r => r.netRevenue, prevPoint: r => r.prevNetRevenue ?? null, fmtPoint: fmt },
-    { key: 'orders', label: METRICS.orders.label, def: METRICS.orders.def, value: fmtN(nOrders), delta: ordDelta, deltasHidden: spHidden,
+      point: r => r.revenue, prevPoint: r => r.prevRevenue, fmtPoint: fmtOv },
+    { key: 'net', label: METRICS.net.label, tileLabel: 'Net rev', def: METRICS.net.def, value: fmtOv(netRevenueCalc), delta: ovD?.net, deltaLoading: spLoading, deltasHidden: spHidden,
+      point: r => r.netRevenue, prevPoint: r => r.prevNetRevenue ?? null, fmtPoint: fmtOv },
+    { key: 'orders', label: METRICS.orders.label, def: METRICS.orders.def, value: fmtN(nOrders), delta: ovD?.orders ?? ordDelta, deltaLoading: spLoading && ovD?.orders == null, deltasHidden: spHidden,
       point: r => r.orders, prevPoint: r => r.prevOrders ?? null, fmtPoint: fmtN },
-    { key: 'units', label: METRICS.units.label, def: METRICS.units.def, value: fmtN(totalQty), delta: pctChange(totalQty, sp?.totalQty), deltaLoading: spLoading, deltasHidden: spHidden,
+    { key: 'units', label: METRICS.units.label, def: METRICS.units.def, value: fmtN(totalQty), delta: ovD?.units, deltaLoading: spLoading, deltasHidden: spHidden,
       point: r => r.units, prevPoint: r => r.prevUnits ?? null, fmtPoint: fmtN },
-    { key: 'aov', label: METRICS.aov.label, tileLabel: 'AOV', def: METRICS.aov.def, value: rupees(blendedAOV), delta: pctChange(blendedAOV, sp?.blendedAOV), deltaLoading: spLoading, deltasHidden: spHidden,
+    { key: 'aov', label: METRICS.aov.label, tileLabel: 'AOV', def: METRICS.aov.def, value: rupees(blendedAOV), delta: ovD?.aov, deltaLoading: spLoading, deltasHidden: spHidden,
       point: r => (r.orders ? r.revenue / r.orders : null), prevPoint: r => (r.prevOrders && r.prevRevenue != null ? r.prevRevenue / r.prevOrders : null), fmtPoint: rupees },
-    // ASP is left out on mobile to keep the tile grid even (6); it stays on the desktop card.
-    // No daily Return % series exists in this data (heroTrendRaw's note): value + "No daily breakdown".
-    { key: 'returns', label: METRICS.returnPct.label, def: METRICS.returnPct.def, value: `${totalReturnPct.toFixed(1)}%`, delta: pctChange(totalReturnPct, sp?.totalReturnPct), deltaLoading: spLoading, deltasHidden: spHidden, lowerIsBetter: true,
+    { key: 'asp', label: 'ASP', tileLabel: 'ASP', def: 'Average selling price, all channels: gross revenue ÷ units.', value: rupees(blendedASP), delta: ovD?.asp, deltaLoading: spLoading, deltasHidden: spHidden,
+      point: r => (r.units ? r.revenue / r.units : null), prevPoint: r => (r.prevUnits && r.prevRevenue != null ? r.prevRevenue / r.prevUnits : null), fmtPoint: rupees },
+    // Avg net/day: the same function as Sales (dailyNetTile). No daily series of its own: the chart falls back to "No daily breakdown".
+    { key: 'dailyNet', ...dailyNetTile({ netRev: netRevenueCalc, start: filters?.start, end: filters?.end, delta: ovD?.net, loading: spLoading }), deltasHidden: spHidden },
+    // No daily Return % series exists in this data (heroTrendRaw's note): value + "No daily breakdown". Change in points, like the desktop.
+    { key: 'returns', label: METRICS.returnPct.label, def: METRICS.returnPct.def, value: `${totalReturnPct.toFixed(1)}%`, delta: ovD?.returns, deltaPts: true, deltaLoading: spLoading, deltasHidden: spHidden, lowerIsBetter: true,
       status: metricStatus('returnPct', totalReturnPct) },
   ]
+  // December pace + where gross revenue goes (the desktop right column): same functions, phone cards.
+  const ovToday = todayIST()
+  const ovPaceOn = ovMobile && sec.sales && paceApplies(filters?.start, filters?.end, ovToday)
+  const ovPm = ovPaceOn ? prevMonthOf(filters.start) : null
+  const ovLast = useLastMonth(ovPaceOn, ovPm?.start, ovPm?.end)
+  const ovPace = ovPaceOn ? monthPace({ start: filters.start, end: filters.end, rows: ovDailyRows(data.dailyArr, data.chMap, data.netRevenueCalc, data.totalRev), today: ovToday, totalRev: data.totalRev, momRev: data.momRev, lastTotal: ovLast?.total, lastDaily: ovLast?.daily }) : null
+  // Delivery and operations: forward shipments in the matured window, like the desktop (useForwardLogistics, deliveryHealth).
+  const ovLRange = getMaturityAdjustedRange({ start: filters?.start, end: filters?.end })
+  const fwdM = useForwardLogistics(ovLRange, ovMobile && !!sec.logistics)
+  const revM = useReverseLogistics(ovLRange, ovMobile && !!sec.logistics)
 
   // Channel Scorecard, mobile: the desktop cards' own per-channel figures, pre-formatted.
   const scorecardChannels = sortedCh.map(([ch, v]) => {
@@ -6117,17 +6295,22 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
     return {
       key: ch, name: ch === 'offline_sales' ? 'Offline Sales' : ch === 'Shopify' ? 'D2C' : ch,
       logo: CHANNEL_LOGOS[ch], color: C.ch[ch] || C.acc,
-      value: fmt(v.rev), delta: prevChRev > 0 ? (v.rev - prevChRev) / prevChRev * 100 : null,
+      value: fmtOv(v.rev), delta: prevChRev > 0 ? (v.rev - prevChRev) / prevChRev * 100 : null,
       sharePct, shareText: `${sharePct.toFixed(1)}% of revenue · ${fmtN(v.orders)} orders`,
-      netRev: v.netRev != null ? fmt(v.netRev) : '—', aov: v.orders ? `₹${Math.round(aov).toLocaleString('en-IN')}` : '—',
+      netRev: v.netRev != null ? fmtOv(v.netRev) : '—', aov: v.orders ? `₹${Math.round(aov).toLocaleString('en-IN')}` : '—',
       returnPct: chReturnPctMap[ch] ?? null,
     }
   })
 
   // Logistics & Ops, mobile. Badge: same maturity logic as the logistics fetch, friendlier wording.
   const logM = logisticsMetrics(logisticsData)
-  const logRangeM = filters?.start && filters?.end ? getMaturityAdjustedRange(filters) : null
-  const logBadge = logRangeM ? `Showing ${fmtDateRange(logRangeM.start, logRangeM.end)}${logRangeM.isFallback ? ' · latest complete data' : ''}` : ''
+  const fwdH = fwdM.data ? deliveryHealth(fwdM.data) : null
+  const rvK = revM.data?.kpis ? logisticsMetrics(revM.data) : null
+  const logMp = fwdH ? { ...fwdH.m, lNdrPct: fwdH.tiles.ndrPct, lNdrResolvedPct: fwdH.tiles.ndrResolvedPct, lSlaPct: fwdH.tiles.slaBreachPct,
+    lAvgRvpCreatedToPickup: rvK?.lAvgRvpCreatedToPickup ?? null, lAvgRvpPickupToDelivery: rvK?.lAvgRvpPickupToDelivery ?? null, lAvgRvpTat: rvK?.lAvgRvpTat ?? null,
+    lRvpDoneWithin2dPct: rvK?.lRvpDoneWithin2dPct ?? null, lRvpDoneWithin2d: rvK?.lRvpDoneWithin2d ?? 0, lRvpCreated: rvK?.lRvpCreated ?? 0,
+    lRvpDeliveredWithin5dPct: rvK?.lRvpDeliveredWithin5dPct ?? null, lRvpDeliveredWithin5d: rvK?.lRvpDeliveredWithin5d ?? 0, lRvpDone: rvK?.lRvpDone ?? 0 } : logM
+  const logBadge = fwdM.shown ? `${fwdM.matured ? 'Matured window' : 'Matured data not available · showing cached'} · ${fmtDateRange(fwdM.shown.start, fwdM.shown.end)}${fwdM.matured ? '' : ' · not matured yet'}` : ''
 
   // ▲/▼ are limited to the master card (one previous-period request); the Logistics and Customer
   // cards show none for now (backlog: pre-computed previous-period values).
@@ -6155,21 +6338,21 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
           name={g => g.subCategory} sub={g => g.category} groupOf={g => g.category} searchText={g => `${g.subCategory} ${g.category}`}
           sheetSubtitle={fmtDateRange(filters?.start, filters?.end)}
           sorts={[
-            { key: 'rev', label: 'Gross rev', value: g => g.rev, format: g => fmt(g.rev) },
-            { key: 'netRev', label: 'Net rev', value: g => g.netRev, format: g => (g.netRev != null ? fmt(g.netRev) : '—') },
+            { key: 'rev', label: 'Gross rev', value: g => g.rev, format: g => fmtOv(g.rev) },
+            { key: 'netRev', label: 'Net rev', value: g => g.netRev, format: g => (g.netRev != null ? fmtOv(g.netRev) : '—') },
             { key: 'units', label: 'Units', value: g => g.units, format: g => fmtN(g.units) },
             { key: 'asp', label: 'ASP', value: asp, format: g => rupees(asp(g)) },
             { key: 'returnPct', label: 'Return %', value: g => g.returnPct, format: pctText, bar: 'bad' },
           ]}
-          secondary={(g, k) => (k === 'rev' ? `${share(g)}% · Net ${g.netRev != null ? fmt(g.netRev) : '—'}` : `Gross ${fmt(g.rev)}`)}
+          secondary={(g, k) => (k === 'rev' ? `${share(g)}% · Net ${g.netRev != null ? fmtOv(g.netRev) : '—'}` : `Gross ${fmtOv(g.rev)}`)}
           details={[
             { label: 'Category', value: g => g.category },
-            { label: 'Revenue (Inc. GST)', value: g => fmt(g.rev) },
+            { label: 'Revenue (Inc. GST)', value: g => fmtOv(g.rev) },
             { label: 'Share', value: g => `${share(g)}%` },
             { label: 'Units', value: g => fmtN(g.units) },
             { label: 'ASP', value: g => rupees(asp(g)) },
             { label: 'Return %', value: pctText },
-            { label: 'Net Revenue', value: g => (g.netRev != null ? fmt(g.netRev) : '—') },
+            { label: 'Net Revenue', value: g => (g.netRev != null ? fmtOv(g.netRev) : '—') },
           ]} />
       </div>
     )
@@ -6180,11 +6363,14 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
     // Plain section labels (not collapsible): every section is always shown.
     return (
       <div className="ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 24 }}>
-        <MasterTrendCard rawRows={mobileTrendRows} groupTrend={groupHeroTrend} start={filters?.start} end={filters?.end}
-          layout={bp.isPhoneLandscape ? 'landscape' : bp.isTablet ? 'tablet' : 'phone'} metrics={trendMetrics} />
+        {sec.sales && <MasterTrendCard rawRows={mobileTrendRows} groupTrend={groupHeroTrend} start={filters?.start} end={filters?.end}
+          layout={bp.isPhoneLandscape ? 'landscape' : bp.isTablet ? 'tablet' : 'phone'} metrics={trendMetrics} fillLast
+          note={ovHm?.partial ? <InfoStrip text={`Today is partial: ▲/▼ compare ${ovHm.k} complete day${ovHm.k === 1 ? '' : 's'} with the first ${ovHm.k} of the previous period, and today is left out of the pace.`} /> : null} />}
+        {sec.sales && ovPace && <PaceCardMobile pace={ovPace} loadingLast={!ovLast} />}
+        {sec.sales && <GrossFlowMobile flow={flowCard({ id: 'all', data, prevParts: sp?.parts })} />}
 
-        {mobileSectionLabel('Where Revenue Came From')}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 12 }}>
+        {sec.sales && mobileSectionLabel('Where Revenue Came From')}
+        {sec.sales && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 12 }}>
           <ChannelScorecardMobile channels={scorecardChannels} cols={scorecardCols} dense={bp.width < 400} />
           {/* Product Performance and Top States come from the sales_detail group (skuRows /
               subCatMap / stateMap / cityRows) — a loader until it lands (src/DetailGate.jsx). */}
@@ -6195,18 +6381,23 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
             <TopStatesMobile stateMap={stateMap} cityRows={data.cityRows || []} totalRev={totalRev} period={fmtDateRange(filters?.start, filters?.end)}
               map={<IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={data.cityRows || []} mobile />} />
           </DetailGate>
-        </div>
+        </div>}
 
         {/* One title for this section: the card's own "Logistics & Ops" heading. */}
-        <LogisticsOpsMobile m={logM} prev={null} prevStatus="off" badgeText={logBadge} dataLoading={!logisticsData}
-          info="Whole-business shipment data, not D2C-only. Auto-shifts to a mature 30-day window if the range is too recent." twoCol={bp.isPhoneLandscape} />
+        {sec.ads && <MarketingMobile data={data} custKpis={custKpis} custPrev={overviewCustData?.prevKpis || {}} partial={!!filters?.end && filters.end >= ovToday} onOpenAds={onOpenAds} />}
 
-        {mobileSectionLabel('State of the Business')}
-        <BusinessStateMobile cust={{ custNewRev, custRepeatRev, custLtv, custTotalCustomers, custNewCustomers, custKpis, loaded: !!overviewCustData }}
+        {sec.logistics && (fwdM.failed || (logisticsError && !fwdH)) && <MCardState error={fwdM.failed ? true : logisticsError} retry={fwdM.failed ? fwdM.retry : onRetryLogistics} shape="hero" />}
+        {sec.logistics && !(fwdM.failed || (logisticsError && !fwdH)) && <LogisticsOpsMobile m={logMp} prev={null} prevStatus="off" badgeText={logBadge} dataLoading={!fwdH} immature={!!fwdH && !fwdM.matured}
+          info="Forward shipments of the whole business (not D2C-only), in a matured window old enough to be complete: the same numbers as the Logistics page and the desktop Overview." twoCol={bp.isPhoneLandscape} />}
+
+        {(sec.customers || sec.inventory) && mobileSectionLabel('State of the Business')}
+        {sec.customers && custError && <MCardState error={custError} retry={onRetryCust} shape="tiles" />}
+        {sec.inventory && invError && <MCardState error={invError} retry={onRetryInv} shape="tiles" />}
+        {((sec.customers && !custError) || (sec.inventory && !invError)) && <BusinessStateMobile showCust={sec.customers && !custError} showInv={sec.inventory && !invError} cust={{ custNewRev, custRepeatRev, custLtv, custTotalCustomers, custNewCustomers, custKpis, loaded: !!overviewCustData }}
           custPrevKpis={null} ltvPrev={null} ltvPrevStatus="off"
           inv={{ loaded: !!invSnapshotData, criticalLowCount: invSummary.criticalLowCount || 0, deadStockUnits: invSummary.deadStockUnits || 0, deadStockCount: invSummary.deadStockCount || 0,
             totalInvt: invSummary.totalInvt || 0, skuCount: invSummary.skuCount || 0, doi: invSummary.doi ?? null, top20Doi: top30SkuDoi?.doi ?? null, top20Matched: top30SkuDoi?.matched ?? null }}
-          invUpdated={invSnapshotData?.asOf ? fmtUpdated(invSnapshotData.asOf) : ''} onOpenInventory={onOpenInventory} twoCol={twoUp} />
+          invUpdated={invSnapshotData?.asOf ? fmtUpdated(invSnapshotData.asOf) : ''} onOpenInventory={onOpenInventory} twoCol={twoUp} />}
       </div>
     )
   }
@@ -6222,7 +6413,7 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
           section-label rule instead of just spacing. ═══════════════════════ */}
       <div style={deckGrid}>
 
-        <div style={{ gridColumn: 'span 12' }}>
+        {!hideSalesTrend && sec.sales && <div style={{ gridColumn: 'span 12' }}>
           {/* Matches Return Analysis's "Return Metrics Trend" card exactly: TrendStatTile row
               (color bar + label + value + badge) above a dual-axis ComposedChart, with the same
               daily/weekly/monthly grouping dropdown. Only Revenue + Net Revenue are plotted (both
@@ -6250,7 +6441,7 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
               <TrendStatTile label="Units" value={fmtN(totalQty)} color={C.border2} />
               <TrendStatTile label="AOV (Inc. GST)" value={`₹${Math.round(blendedAOV).toLocaleString('en-IN')}`} color={C.border2} />
               <TrendStatTile label="ASP (Inc. GST)" value={`₹${Math.round(blendedASP).toLocaleString('en-IN')}`} color={C.border2} />
-              <TrendStatTile label="Return %" value={`${totalReturnPct.toFixed(1)}%`} color={totalReturnPct > 15 ? C.red.tx : totalReturnPct > 8 ? C.amber.tx : C.green.tx} />
+              <TrendStatTile label="Return %" value={`${totalReturnPct.toFixed(1)}%`} color={statusColor(metricStatus('returnPct', totalReturnPct)) || C.green.tx} />
             </div>
             <ChartFrame title="Sales Trend" height={{ mobile: 240, tablet: 260, desktop: 240 }} loading={!heroTrendGrouped.length}
               series={[{ key: 'revenue', name: 'Gross Revenue', color: C.acc }, { key: 'prevRevenue', name: 'Prev Period', color: C.t3, dashed: true }]}>
@@ -6279,8 +6470,9 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
               )}
             </ChartFrame>
           </Card>
-        </div>
+        </div>}
 
+        {!hideChannels && sec.sales && <>
         {deckSectionLabel('Where Revenue Came From')}
         {/* One consistent soft gold glow on every card (not per-delta red/green — that read as a
             wall of traffic lights) — the deck itself reads as a unified "channel" identity, while
@@ -6326,7 +6518,7 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
                     {[
                       { label: 'Net Rev', value: v.netRev != null ? fmt(v.netRev) : '—', style: { color: C.t2, fontFamily: 'var(--mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
                       { label: 'AOV', value: v.orders ? `₹${Math.round(aov).toLocaleString('en-IN')}` : '—', style: { color: C.t2, fontFamily: 'var(--mono)' } },
-                      { label: 'Return %', value: chReturnPct !== null ? `${chReturnPct.toFixed(1)}%` : '—', right: true, style: { color: chReturnPct !== null ? (chReturnPct > 15 ? '#C97A72' : chReturnPct > 8 ? '#C99A4E' : '#4C9A6A') : C.t3 } },
+                      { label: 'Return %', value: chReturnPct !== null ? `${chReturnPct.toFixed(1)}%` : '—', right: true, style: { color: chReturnPct !== null ? ({ bad: '#C97A72', warn: '#C99A4E', good: '#4C9A6A' }[metricStatus('returnPct', chReturnPct, { channel: ch })] || C.t3) : C.t3 } },
                     ].map(s => (
                       <div key={s.label} style={phonePortrait ? { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, minWidth: 0 } : { textAlign: s.right ? 'right' : undefined }}>
                         <div style={{ fontSize: phonePortrait ? 9.5 : 8.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.05em', color: C.t3, marginBottom: phonePortrait ? 0 : 2, whiteSpace: 'nowrap' }}>{s.label}</div>
@@ -6339,7 +6531,9 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
             })}
           </div>
         </WideCard>
+        </>}
 
+        {!hideProductsStates && sec.sales && <>
         {/* Product Performance + Top States: sales_detail fields (skuRows, subCatMap, stateMap,
             cityRows) — a per-section loader / error until that group lands. */}
         {!overviewDetailReady && (
@@ -6416,7 +6610,7 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
                 { key: 'asp', label: 'ASP', align: 'right', priority: 3, mono: true, cellStyle: { color: C.t2 },
                   render: (_, g) => g.units > 0 ? `₹${Math.round(g.rev / g.units).toLocaleString('en-IN')}` : '—' },
                 { key: 'returnPct', label: 'Return %', align: 'right', priority: 2,
-                  render: v => <span style={{ fontWeight: 600, color: v !== null ? (v > 15 ? C.red.tx : v > 8 ? C.amber.tx : C.green.tx) : C.t3 }}>{v !== null ? `${v.toFixed(1)}%` : '—'}</span> },
+                  render: v => <span style={{ fontWeight: 600, color: v !== null ? (statusColor(metricStatus('returnPct', v)) || C.green.tx) : C.t3 }}>{v !== null ? `${v.toFixed(1)}%` : '—'}</span> },
                 { key: 'netRev', label: phonePortrait ? 'Net Rev' : 'Net Revenue', align: 'right', priority: 1, mono: true, cellStyle: { color: C.t2 },
                   render: v => v != null ? fmt(v) : '—' },
               ]} />
@@ -6430,7 +6624,9 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
             <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={data.cityRows || []} />
           </DetailGate>
         </WideCard>
+        </>}
 
+        {!hideLogistics && sec.logistics && <>
         {deckSectionLabel('Logistics & Ops Performance')}
 
         {/* One consolidated card for Ops + Logistics Performance — both are facets of the same
@@ -6584,20 +6780,25 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
         {/* Marketing/ads spend & ROAS (headline tiles + platform breakdown table) were both
             deliberately removed from Overview — that detail belongs on the dedicated Ads tab
             (ads:all/d2c/amazon/etc. permission keys), which already has it in full. */}
+        </>}
 
+        {!hideInventory && (sec.customers || sec.inventory) && <>
         {deckSectionLabel('State of the Business')}
         {/* 2 columns on a phone, 3 on a tablet / phone in landscape.
             Local 5-column grid (rather than the shared 12-col deck grid used by span={n} elsewhere
             on this page) — 5 tiles per group needs its own column count to lay out evenly instead
             of wrapping a 5th tile onto its own half-empty row. */}
         <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: `repeat(${phonePortrait ? 2 : (phone || bp.isTablet) ? 3 : 5}, minmax(0,1fr))`, gap: phonePortrait ? 10 : 14 }}>
+          {!hideCustomers && sec.customers && <>
           <div style={{ gridColumn: '1 / -1', fontSize: 10.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.06em', color: C.t2, marginBottom: -6, paddingLeft: 10, borderLeft: `2.5px solid ${C.acc}` }}>Customer (D2C)</div>
           <StatTile span={1} compact={phonePortrait} label="New Customer Revenue" value={overviewCustData ? fmt(custNewRev) : '—'} />
           <StatTile span={1} compact={phonePortrait} label="Repeat Customer Revenue" value={overviewCustData ? fmt(custRepeatRev) : '—'} />
           <StatTile span={1} compact={phonePortrait} label="LTV (lifetime avg)" value={overviewCustData ? fmt(custLtv) : '—'} />
           <StatTile span={1} compact={phonePortrait} label="Repeat Rate" value={overviewCustData && custKpis.repeatRate != null ? `${(custKpis.repeatRate * 100).toFixed(1)}%` : '—'} sub={!overviewCustData ? 'Loading customer data...' : 'D2C (Shopify) only'} />
           <StatTile span={1} compact={phonePortrait} label="Total Customers" value={overviewCustData ? fmtN(custTotalCustomers) : '—'} sub={overviewCustData ? `${fmtN(custNewCustomers)} new this period` : ''} />
+          </>}
 
+          {sec.inventory && <>
           {/* Stockout-Risk SKUs previously carried a lone red/green accent bar that no sibling tile
               in this grid had — it read as visually isolated rather than as one consistent deck.
               Colour now lives only in the number itself (same treatment as every other tile here),
@@ -6624,8 +6825,9 @@ function OverviewPage({ data, combinedAlerts, logisticsData, logisticsRangeLabel
           <StatTile span={1} compact={phonePortrait} label="DOI — Top 20 SKUs" value={top30SkuDoi ? `${top30SkuDoi.doi}d` : '—'}
             color={top30SkuDoi ? (top30SkuDoi.doi <= 2 ? C.red.tx : top30SkuDoi.doi <= 15 ? C.amber.tx : C.green.tx) : C.t1}
             sub={top30SkuDoi ? `Weighted by units, ${top30SkuDoi.matched} of 20 matched` : (invSnapshotData ? 'No match' : 'Loading...')} />
+          </>}
         </div>
-
+        </>}
       </div>
 
     </div>
@@ -6685,6 +6887,7 @@ function PaginatedCard({ title, rows, columns, pageSize = 10 }) {
 
 // ── Multi-select Voucher Dropdown ────────────────────────────
 function VoucherDropdown({ voucherList, selected, onChange }) {
+  const inl = useInlineFlyout()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [pending, setPending] = useState(null)
@@ -6725,10 +6928,11 @@ function VoucherDropdown({ voucherList, selected, onChange }) {
         <span style={{ fontSize: 8, color: C.t3, flexShrink: 0 }}>▼</span>
       </div>
       {open && flyoutPos && (
-        <div style={{ position: 'fixed', top: flyoutPos.top, left: flyoutPos.left, zIndex: 500, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.14)', width: 240 }}>
+        <div className="fd-fly" style={{ position: 'fixed', top: flyoutPos.top, left: flyoutPos.left, zIndex: 500, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.14)', width: 240 }}>
           <div style={{ padding: '7px 8px', borderBottom: `1px solid ${C.border}` }}>
             <input ref={searchInputRef} value={search} onChange={e => setSearch(e.target.value)} onMouseDown={e => e.stopPropagation()} placeholder="Search voucher…" style={{ width: '100%', fontSize: 11.5, padding: '4px 8px', border: `1.5px solid ${search ? C.acm : C.border2}`, borderRadius: 6, outline: 'none', fontFamily: 'var(--font)', background: search ? C.acl : C.bg }} />
           </div>
+          {inl && <div className="fd-cnt">{staged.length} selected</div>}
           <div style={{ maxHeight: 260, overflowY: 'auto', paddingRight: 10 }}>
             {filtered.map(({ code }) => {
               const checked = staged.includes(code)
@@ -6743,7 +6947,7 @@ function VoucherDropdown({ voucherList, selected, onChange }) {
           </div>
           <div style={{ display: 'flex', gap: 6, padding: '8px', borderTop: `1px solid ${C.border}` }}>
             <button onMouseDown={e => e.stopPropagation()} onClick={clear} style={{ flex: 1, fontSize: 11.5, fontWeight: 600, padding: '5px 0', borderRadius: 6, border: `1.5px solid ${C.border2}`, background: 'transparent', color: C.t2, cursor: 'pointer', fontFamily: 'var(--font)' }}>Clear</button>
-            <button onMouseDown={e => e.stopPropagation()} onClick={apply} style={{ flex: 1, fontSize: 11.5, fontWeight: 700, padding: '5px 0', borderRadius: 6, border: 'none', background: C.acc, color: C.acd, cursor: 'pointer', fontFamily: 'var(--font)' }}>Apply</button>
+            <button data-fd-apply onMouseDown={e => e.stopPropagation()} onClick={apply} style={{ flex: 1, fontSize: 11.5, fontWeight: 700, padding: '5px 0', borderRadius: 6, border: 'none', background: C.acc, color: C.acd, cursor: 'pointer', fontFamily: 'var(--font)' }}>Apply</button>
           </div>
         </div>
       )}
@@ -6786,6 +6990,7 @@ function useFlyoutPosition(open, triggerRef, flyoutWidth) {
 
 // ── Searchable single-select dropdown ────────────────────────
 function SearchableSelect({ options, value, onChange, placeholder, dropdownWidth, multi }) {
+  const inl = useInlineFlyout()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [pending, setPending] = useState(null) // staged selection before Apply (multi only)
@@ -6835,10 +7040,11 @@ function SearchableSelect({ options, value, onChange, placeholder, dropdownWidth
         <span style={{ fontSize: 8, color: C.t3, flexShrink: 0 }}>▼</span>
       </div>
       {open && flyoutPos && (
-        <div style={{ position: 'fixed', top: flyoutPos.top, left: flyoutPos.left, zIndex: 500, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.14)', width: dropdownWidth || 220 }}>
+        <div className="fd-fly" style={{ position: 'fixed', top: flyoutPos.top, left: flyoutPos.left, zIndex: 500, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.14)', width: dropdownWidth || 220 }}>
           <div style={{ padding: '7px 8px', borderBottom: `1px solid ${C.border}` }}>
             <input ref={searchInputRef} value={search} onChange={e => setSearch(e.target.value)} onMouseDown={e => e.stopPropagation()} placeholder={`Search ${placeholder?.toLowerCase() || ''}…`} style={{ width: '100%', fontSize: 11.5, padding: '4px 8px', border: `1.5px solid ${search ? C.acm : C.border2}`, borderRadius: 6, outline: 'none', fontFamily: 'var(--font)', background: search ? C.acl : C.bg }} />
           </div>
+          {multi && inl && <div className="fd-cnt">{staged.length} selected</div>}
           <div style={{ maxHeight: 240, overflowY: 'auto', paddingRight: 10 }}>
             {filtered.map(opt => {
               const active = multi ? staged.includes(opt) : staged === opt
@@ -6855,7 +7061,7 @@ function SearchableSelect({ options, value, onChange, placeholder, dropdownWidth
             <div style={{ display: 'flex', gap: 6, padding: '8px', borderTop: `1px solid ${C.border}` }}>
               <button onMouseDown={e => e.stopPropagation()} onClick={clear} style={{ flex: 1, fontSize: 11.5, fontWeight: 600, padding: '5px 0', borderRadius: 6, border: `1.5px solid ${C.border2}`, background: 'transparent', color: C.t2, cursor: 'pointer', fontFamily: 'var(--font)' }}>Clear</button>
               <button onMouseDown={e => e.stopPropagation()} onClick={() => setPending(filtered)} style={{ flex: 1, fontSize: 11.5, fontWeight: 600, padding: '5px 0', borderRadius: 6, border: `1.5px solid ${C.border2}`, background: 'transparent', color: C.t2, cursor: 'pointer', fontFamily: 'var(--font)' }}>Select All</button>
-              <button onMouseDown={e => e.stopPropagation()} onClick={apply} style={{ flex: 1, fontSize: 11.5, fontWeight: 700, padding: '5px 0', borderRadius: 6, border: 'none', background: C.acc, color: C.acd, cursor: 'pointer', fontFamily: 'var(--font)' }}>Apply</button>
+              <button data-fd-apply onMouseDown={e => e.stopPropagation()} onClick={apply} style={{ flex: 1, fontSize: 11.5, fontWeight: 700, padding: '5px 0', borderRadius: 6, border: 'none', background: C.acc, color: C.acd, cursor: 'pointer', fontFamily: 'var(--font)' }}>Apply</button>
             </div>
           )}
         </div>
@@ -7532,7 +7738,7 @@ function AmazonCategoryMatrix({ channels, catChannel, subCatChannel, skuChannel,
 // background for a plain sticky-white band with lighter header-label ink, matching
 // ReturnBreakdownTable's calmer look — every other call site (EBO, Amazon, Flipkart, etc.) keeps
 // today's C.acl header unchanged since they weren't asked to match.
-function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPrevMap = {}, subCatPrevMap = {}, skuPrevMap = {}, simpleReturns = false, detailedReturns = false, noReturns = false, showReturnPct = false, mobilityNetBySubCat = {}, plainHeader = false, rangeStart, rangeEnd, subCatDateMap: subCatDateMapProp = {}, channel = null, netScale = 1 }) {
+function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPrevMap = {}, subCatPrevMap = {}, skuPrevMap = {}, simpleReturns = false, detailedReturns = false, noReturns = false, showReturnPct = false, mobilityNetBySubCat = {}, mobNotListed = null, plainHeader = false, v2 = false, hideEmpty = false, rangeStart, rangeEnd, subCatDateMap: subCatDateMapProp = {}, channel = null, netScale = 1 }) {
   // Daily run rate divides by every day in the selected range, so each row uses the
   // same divisor and rows stay comparable. Without a range the column is hidden
   // rather than shown with a wrong or invented divisor.
@@ -7564,6 +7770,7 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
   const [search, setSearch] = useState('')
   const toggleSku = key => setExpandedSku(prev => ({ ...prev, [key]: !prev[key] }))
   const table = useSortableTable('gross')
+  const tblRef = useRef(null)
 
   if (!catData || Object.keys(catData).length === 0) {
     return (
@@ -7578,7 +7785,13 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
 
   // Rows (and mapRow for the SKU rows / CSV) come from the shared builder in src/sales/salesMobileData.js -
   // moved there unchanged so the mobile Sales view lists exactly the same rows and numbers.
-  const { mapRow, netShrink, allRows } = matrixRows({ subCatData, subCatPrevMap, simpleReturns, mobilityNetBySubCat, netScale })
+  const { mapRow, netShrink, allRows: allRowsMx } = matrixRows({ subCatData, subCatPrevMap, simpleReturns, mobilityNetBySubCat, netScale })
+  // Mobility whitelist guard (new desktop layout, D2C Mobility sub-tab only): products with Mobility gross that are not on the whitelist stay in the
+  // table, labelled. Their net is 0 (d2cMatrixInputs puts a 0 override for them, the same mechanism as the whitelist net), so the net adds up to the headline.
+  const nlOn = !!(v2 && !isMob && mobNotListed && Object.keys(mobNotListed).length)
+  const allRowsRaw = allRowsMx
+  // new desktop layout, Amazon Vendor Central: the payload has no per-product detail for it, so products with nothing in the period are left out (a negative net row stays: returns booked now against earlier sales)
+  const allRows = hideEmpty ? allRowsRaw.filter(r => !(r.gross === 0 && r.units === 0 && r.net === 0 && !(r.prevGross > 0) && !(r.prevNet > 0))) : allRowsRaw
   const pctOf = (n, d) => d > 0 ? (n / d * 100) : 0
 
   const filteredRows = q ? allRows.filter(r => r.cat.toLowerCase().includes(q) || r.sc.toLowerCase().includes(q) || Object.keys(skuData?.[r.cat]?.[r.sc] || {}).some(sku => sku.toLowerCase().includes(q))) : allRows
@@ -7666,16 +7879,19 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
   // just 1 column (Total Return%) — both keyed 'totalReturnPct' plus the extra 4 when detailed,
   // so a saved order from one variant degrades gracefully if the variant later changes for this
   // exact title (falls back to default per useReorderableColumns' validation).
+  // new desktop layout: totals in Cr / L / K with ONE unit per column (rows, SKU lines and the Total row)
+  const colU = !isMob && isDesktopNL()
+  const fG = colU ? rsTotalCol([...rows.map(r => r.gross), tot.gross]) : fmt, fNt = colU ? rsTotalCol([...rows.map(r => r.net), tot.net]) : fmt
   const MOB_HIDDEN_COLS = new Set(['prevGross'])
   const ALL_COLUMNS_RAW = [
     { id: 'gross', label: isMob ? 'Gross Rev' : 'Gross Rev / Share', sortKey: 'gross', width: 13,
-      row: r => <td style={tdStyle}>{fmt(r.gross)}{!isMob && tot.gross > 0 && <span style={{ fontSize: 10, color: C.t3, marginLeft: 4 }}>({(r.gross / tot.gross * 100).toFixed(1)}%)</span>}</td>,
-      sku: sk => <td style={{ ...tdStyle, fontSize: 11 }}>{fmt(sk.gross)}{tot.gross > 0 && <span style={{ fontSize: 9, color: C.t3, marginLeft: 4 }}>({(sk.gross / tot.gross * 100).toFixed(1)}%)</span>}</td>,
-      total: () => <td style={totalTdStyle}>{fmt(tot.gross)} <span style={{ color: C.t3, fontWeight: 400 }}>(100%)</span></td> },
+      row: r => <td style={tdStyle}>{fG(r.gross)}{!isMob && tot.gross > 0 && <span style={{ fontSize: 10, color: C.t3, marginLeft: 4 }}>({(r.gross / tot.gross * 100).toFixed(1)}%)</span>}</td>,
+      sku: sk => <td style={{ ...tdStyle, fontSize: 11 }}>{fG(sk.gross)}{tot.gross > 0 && <span style={{ fontSize: 9, color: C.t3, marginLeft: 4 }}>({(sk.gross / tot.gross * 100).toFixed(1)}%)</span>}</td>,
+      total: () => <td style={totalTdStyle}>{fG(tot.gross)} <span style={{ color: C.t3, fontWeight: 400 }}>(100%)</span></td> },
     { id: 'net', label: 'Net Rev', sortKey: 'net', width: 9,
-      row: r => <td style={tdStyle}>{fmt(r.net)}</td>,
-      sku: sk => <td style={{ ...tdStyle, fontSize: 11 }}>{fmt(sk.net)}</td>,
-      total: () => <td style={totalTdStyle}>{fmt(tot.net)}</td> },
+      row: r => <td style={tdStyle}>{fNt(r.net)}{v2 && r.net < 0 && r.gross === 0 && <span title="Returns booked in this period against sales of an earlier period" style={{ marginLeft: 4, color: '#76807b', cursor: 'help' }}>ⓘ</span>}</td>,
+      sku: sk => <td style={{ ...tdStyle, fontSize: 11 }}>{fNt(sk.net)}</td>,
+      total: () => <td style={totalTdStyle}>{fNt(tot.net)}</td> },
     { id: 'prevGross', label: 'vs Prev', sortKey: 'prevGross', width: 9,
       row: r => <td style={tdStyle}>{vsPrevCell(r.net, r.prevNet)}</td>,
       sku: sk => <td style={{ ...tdStyle, fontSize: 11 }}>{sk.prevGross > 0 ? vsPrevCell(sk.net, sk.prevGross * netShrink) : <span style={{ color: C.t3 }}>—</span>}</td>,
@@ -7720,12 +7936,24 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
         total: () => <td style={totalTdStyle}>{tot.gross > 0 ? <span style={{ color: pctOf(tot.cancelRev + tot.rtoRev + tot.cirRev + tot.returnRev, tot.gross) > 20 ? C.red.tx : 'inherit' }}>{pctOf(tot.cancelRev + tot.rtoRev + tot.cirRev + tot.returnRev, tot.gross).toFixed(2)}%</span> : '—'}</td> },
     ] : []),
   ]
-  const ALL_COLUMNS = isMob ? ALL_COLUMNS_RAW.filter(c => !MOB_HIDDEN_COLS.has(c.id)) : ALL_COLUMNS_RAW
+  // New desktop layout (opt-in `v2`): short headers, and Return % as a pill coloured only against the limit (same rule as the Channels table).
+  const rpPill = v => { const st = desktopStatus('returnPct', v); return <span className={`pl ${st === 'bad' ? 'bad' : st === 'warn' ? 'warn' : 'good'}`}>{v.toFixed(1)}%</span> }
+  const v2Col = c => {
+    if (c.id === 'totalReturnPct') return { ...c, label: 'Return %',
+      row: r => <td style={tdStyle}>{r.totalReturnPct > 0 ? rpPill(r.totalReturnPct) : <span style={{ color: C.t3 }}>—</span>}</td>,
+      sku: sk => { const x = simpleReturns ? sk.returnRev : sk.cancelRev + sk.rtoRev + sk.cirRev + sk.returnRev; return <td style={{ ...tdStyle, fontSize: 11 }}>{x > 0 ? rpPill(pctOf(x, sk.gross)) : <span style={{ color: C.t3 }}>—</span>}</td> },
+      total: () => <td style={totalTdStyle}>{tot.gross > 0 ? rpPill(pctOf(tot.cancelRev + tot.rtoRev + tot.cirRev + tot.returnRev, tot.gross)) : '—'}</td> }
+    if (c.id === 'gross') return { ...c, label: 'Gross' }
+    if (c.id === 'exchPct') return { ...c, label: 'Exch %' }
+    return c
+  }
+  const ALL_COLUMNS = (isMob ? ALL_COLUMNS_RAW.filter(c => !MOB_HIDDEN_COLS.has(c.id)) : ALL_COLUMNS_RAW).map(c => (v2 && !isMob ? v2Col(c) : c))
 
   const handleExport = () => {
     const csvRows = rows.flatMap(r => {
       const main = {
         Category: r.cat, Product: r.sc,
+        ...(nlOn && mobNotListed[`${r.cat}::${r.sc}`] != null ? { Note: MOBILITY_NOT_LISTED_LABEL } : {}),
         'Gross Rev': Math.round(r.gross), 'Share %': tot.gross > 0 ? +(r.gross / tot.gross * 100).toFixed(1) : 0,
         'vs Prev %': r.prevGross > 0 ? +((r.gross - r.prevGross) / r.prevGross * 100).toFixed(1) : null,
         Units: r.units, ...(showDrr ? { DRR: r.units ? Math.max(1, Math.round(r.units / drrDays)) : 0 } : {}), ASP: Math.round(r.asp),
@@ -7746,10 +7974,202 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
     exportCSV(csvRows, `${(title || 'category_revenue_matrix').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`)
   }
 
+  const capOn = !isMob && isDesktopNL() && rows.length > 10 // new desktop layout: first 10 rows + View all window (no inner scroll)
+  const matrixTbl = (limited, ref) => (
+        <div ref={ref} style={capOn ? (limited ? { overflowX: 'auto', paddingRight: 10 } : { paddingRight: 10 }) : { overflowX: 'auto', overflowY: 'auto', paddingRight: 10, maxHeight: 440 }}>
+          {/* border-collapse:separate (only for the plainHeader variant) — collapse mode was
+              silently failing to repaint the sticky header/footer's own border once scrolled (a
+              known browser quirk with sticky <th>/<tr> + collapsed table borders); separate mode
+              gives every cell an independent border so the sticky divider renders reliably. */}
+          <table style={{ width: '100%', borderCollapse: plainHeader ? 'separate' : 'collapse', borderSpacing: plainHeader ? 0 : undefined, tableLayout: 'fixed', minWidth: isMob ? 0 : 760 }}>
+            <colgroup>
+              {/* Category holds short labels (Pillows, Orthotics) so 16% left a wide gap
+                  before Product; the 5% it gives up goes to Product, which holds the long
+                  names and was the column actually running out of room. */}
+              <col style={{ width: v2 ? '9%' : '11%' }} /><col style={{ width: v2 ? '30%' : '25%' }} />
+              {ALL_COLUMNS.map(c => <col key={c.id} style={{ width: `${c.width}%` }} />)}
+            </colgroup>
+            {!isMob && <thead>
+              <tr style={{ background: headerBg }}>
+                <Th label="Category" sortKey="cat" style={{ ...thStyleL, position: 'sticky', top: 0, background: headerBg, zIndex: 1 }} align="left" />
+                <Th label="Product" sortKey="sc" style={{ ...thStyleL, position: 'sticky', top: 0, background: headerBg, zIndex: 1 }} align="left" />
+                {ALL_COLUMNS.map(c => (
+                  <Th key={c.id} label={c.label} sortKey={c.sortKey} style={{ ...thStyle, position: 'sticky', top: 0, background: headerBg, zIndex: 1 }}
+                     />
+                ))}
+              </tr>
+            </thead>}
+            <tbody>
+              {(limited ? rows.slice(0, 10) : rows).map((r, i) => {
+                const skuKey = `${r.cat}::${r.sc}`
+                const isOpen = expandedSku[skuKey]
+                const isFirstOfCat = i === 0 || rows[i - 1].cat !== r.cat
+                const isLastOfCat = i === rows.length - 1 || rows[i + 1].cat !== r.cat
+                const isDateExpanded = expandedDateCat[r.cat]
+                const allSkus = Object.entries(skuData?.[r.cat]?.[r.sc] || {}).map(([sku, d]) => { const prevGross = skuPrevMap?.[r.cat]?.[r.sc]?.[sku] || 0; return { sku, ...mapRow(d), prevGross } }).sort((a, b) => b.gross - a.gross)
+                const skus = q ? allSkus.filter(sk => r.cat.toLowerCase().includes(q) || r.sc.toLowerCase().includes(q) || sk.sku.toLowerCase().includes(q)) : allSkus
+                const hasSkus = allSkus.length > 0
+                if (isMob) {
+                  const mobZebra = i % 2 === 1 ? C.hov : 'transparent'
+                  return (
+                    <tr key={skuKey} style={{ cursor: 'default', background: mobZebra, transition: 'box-shadow .12s, background .12s' }}
+                      onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 0 0 1px ${C.acc}40, 0 0 12px 2px ${C.acc}26` }}
+                      onMouseLeave={e => { e.currentTarget.style.background = mobZebra; e.currentTarget.style.boxShadow = 'none' }}>
+                      <td colSpan={ALL_COLUMNS.length + 2} style={{ padding: '8px 12px', borderBottom: `1px solid ${C.border}` }}>
+                        <div style={{ fontWeight: 700, fontSize: 12, color: C.t1, marginBottom: 1 }}>{r.sc}</div>
+                        <div style={{ fontSize: 11, color: C.t3, marginBottom: 3 }}>{r.cat}</div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
+                          {ALL_COLUMNS.map(c => {
+                            const tdEl = c.row(r)
+                            const rawVal = tdEl?.props?.children
+                            return (
+                              <span key={c.id} style={{ fontSize: 11, color: C.t2 }}>
+                                <span style={{ fontWeight: 600, color: C.t3, textTransform: 'uppercase', fontSize: 9.5, letterSpacing: 0.3 }}>{c.label} </span>
+                                <span style={{ fontWeight: 700, color: C.t1, fontFamily: 'var(--num)' }}>{rawVal}</span>
+                              </span>
+                            )
+                          })}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                }
+                const zebra = i % 2 === 1 ? C.hov : 'transparent'
+                const isScDateExpanded = expandedDateSc[skuKey]
+                const renderDateRows = (dateRows, indentDate = false) => {
+                  if (!dateRows.length) return null
+                  const colCount = ALL_COLUMNS.length + 2
+                  const dateTdStyle = { fontSize: 11, padding: '5px 12px', textAlign: 'right', color: C.t2, borderBottom: `1px solid ${C.border}`, fontFamily: 'var(--num)', whiteSpace: 'nowrap' }
+                  const dateTdStyleL = { ...dateTdStyle, fontFamily: 'inherit', textAlign: 'left' }
+                  return (
+                    <tr>
+                      <td colSpan={colCount} style={{ padding: 0, borderBottom: `1px solid ${C.border}` }}>
+                        <div style={{ maxHeight: 160, overflowY: 'auto', background: indentDate ? C.bg : `${C.acl}55` }}>
+                          <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+                            <colgroup>
+                              <col style={{ width: v2 ? '9%' : '11%' }} /><col style={{ width: v2 ? '30%' : '25%' }} />
+                              {ALL_COLUMNS.map(c => <col key={c.id} style={{ width: `${c.width}%` }} />)}
+                            </colgroup>
+                            <tbody>
+                              {dateRows.map((d, di) => {
+                                const gross = d.rev
+                                const excRev = d.excRev
+                                const net = gross > 0 ? (gross - d.cancelRev - d.rtoRev - d.cirRev) * (excRev / gross) : 0
+                                const prevGross = di > 0 ? dateRows[di - 1].rev : null
+                                const asp = d.units > 0 ? gross / d.units : 0
+                                const cancelPct = gross > 0 ? d.cancelRev / gross * 100 : 0
+                                const rtoPct = gross > 0 ? d.rtoRev / gross * 100 : 0
+                                const cirPct = gross > 0 ? d.cirRev / gross * 100 : 0
+                                const exchPct = gross > 0 ? d.exchRev / gross * 100 : 0
+                                const totalReturnPct = gross > 0 ? (d.cancelRev + d.rtoRev + d.cirRev) / gross * 100 : 0
+                                return (
+                                  <tr key={d.date} style={{ background: di % 2 === 0 ? 'transparent' : `${C.border}55` }}>
+                                    <td style={{ ...dateTdStyleL, fontStyle: 'italic', color: C.t3, paddingLeft: indentDate ? 24 : 12 }}>{fmtDate(d.date)}</td>
+                                    <td style={dateTdStyleL}></td>
+                                    {ALL_COLUMNS.map(c => {
+                                      if (c.id === 'gross') return <td key={c.id} style={dateTdStyle}>{fmt(gross)}</td>
+                                      if (c.id === 'net') return <td key={c.id} style={dateTdStyle}>{fmt(net)}</td>
+                                      if (c.id === 'prevGross') {
+                                        if (!prevGross || Math.abs(prevGross) < 1) return <td key={c.id} style={dateTdStyle}><span style={{ color: C.t3 }}>—</span></td>
+                                        const p = (gross - prevGross) / prevGross * 100
+                                        const pos = p >= 0
+                                        return <td key={c.id} style={dateTdStyle}><span style={{ fontSize: 10.5, color: pos ? C.green.tx : C.red.tx }}>{pos ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%</span></td>
+                                      }
+                                      if (c.id === 'units') return <td key={c.id} style={dateTdStyle}>{fmtN(d.units)}</td>
+                                      if (c.id === 'drr') return <td key={c.id} style={dateTdStyle}>{fmtN(d.units)}</td>
+                                      if (c.id === 'asp') return <td key={c.id} style={dateTdStyle}>₹{Math.round(asp).toLocaleString('en-IN')}</td>
+                                      if (c.id === 'cancelPct') return <td key={c.id} style={dateTdStyle}>{cancelPct > 0 ? `${cancelPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
+                                      if (c.id === 'rtoPct') return <td key={c.id} style={dateTdStyle}>{rtoPct > 0 ? `${rtoPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
+                                      if (c.id === 'cirPct') return <td key={c.id} style={dateTdStyle}>{cirPct > 0 ? `${cirPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
+                                      if (c.id === 'exchPct') return <td key={c.id} style={dateTdStyle}>{exchPct > 0 ? `${exchPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
+                                      if (c.id === 'totalReturnPct') return <td key={c.id} style={dateTdStyle}>{totalReturnPct > 0 ? <span style={{ color: totalReturnPct > 20 ? C.red.tx : 'inherit' }}>{totalReturnPct.toFixed(2)}%</span> : <span style={{ color: C.t3 }}>—</span>}</td>
+                                      return <td key={c.id} style={dateTdStyle}><span style={{ color: C.t3 }}>—</span></td>
+                                    })}
+                                  </tr>
+                                )
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                }
+                return (
+                  <Fragment key={skuKey}>
+                    <tr style={{ cursor: 'default', background: zebra, transition: 'background .16s ease, box-shadow .16s ease', ...(nlOn && mobNotListed[skuKey] != null ? { opacity: 0.7 } : {}) }}
+                      onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 0 0 1px ${C.acc}40, 0 0 12px 2px ${C.acc}26` }}
+                      onMouseLeave={e => { e.currentTarget.style.background = zebra; e.currentTarget.style.boxShadow = 'none' }}>
+                      <td style={{ ...tdStyleL, color: C.t1 }} title={v2 ? r.cat : undefined}>
+                        {showDateExpand
+                          ? <span onClick={() => toggleDateSc(skuKey)} style={{ cursor: 'pointer', userSelect: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <span style={{ fontSize: 9, color: C.acm, display: 'inline-block', transform: isScDateExpanded ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform .15s' }}>▶</span>
+                              {r.cat}
+                            </span>
+                          : r.cat}
+                      </td>
+                      <td style={{ ...tdStyleL, fontWeight: 600, ...(nlOn && mobNotListed[skuKey] != null ? { color: C.t3 } : {}) }} title={v2 ? r.sc : undefined}>
+                        <span onClick={() => { if (hasSkus) { if (!isOpen) setExpandedDateSc(prev => ({ ...prev, [skuKey]: false })); toggleSku(skuKey) } }} style={{ cursor: hasSkus ? 'pointer' : 'default', userSelect: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          {hasSkus && <span style={{ fontSize: 9, color: plainHeader ? C.t3 : C.acm, display: 'inline-block', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform .15s' }}>▶</span>}
+                          {r.sc}
+                        </span>
+                        {nlOn && mobNotListed[skuKey] != null && <span style={{ display: 'block', width: 'fit-content', marginTop: 2, fontSize: 10.5, fontWeight: 600, color: '#8a5a00', background: '#fdf3dc', borderRadius: 999, padding: '1px 7px', whiteSpace: 'nowrap' }}>{MOBILITY_NOT_LISTED_LABEL} <span title={`${MOBILITY_NOT_LISTED_TIP}. Mobility gross: ${fmt(mobNotListed[skuKey])}.`} style={{ cursor: 'help' }}>ⓘ</span></span>}
+                      </td>
+                      {ALL_COLUMNS.map(c => <Fragment key={c.id}>{c.row(r)}</Fragment>)}
+                    </tr>
+                    {isScDateExpanded && (dateMapLoading
+                      ? <tr><td colSpan={ALL_COLUMNS.length + 2} style={{ padding: '10px 16px', fontSize: 11, color: C.t3, borderBottom: `1px solid ${C.border}` }}>{isDesktopNL() ? <NlSkeleton shape="table" rows={2} height={110} label="Loading date data" /> : 'Loading date data…'}</td></tr>
+                      : renderDateRows(getScDateRows(r.cat, r.sc), true))}
+                    {isOpen && skus.map(sk => (
+                      <tr key={sk.sku} style={{ background: C.bg, cursor: 'default', transition: 'box-shadow .12s, background .12s' }}
+                        onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 0 0 1px ${C.acc}40, 0 0 12px 2px ${C.acc}26` }}
+                        onMouseLeave={e => { e.currentTarget.style.background = C.bg; e.currentTarget.style.boxShadow = 'none' }}>
+                        <td style={{ ...tdStyleL, borderBottom: `1px solid ${C.border}` }}></td>
+                        <td style={{ ...tdStyleL, borderBottom: `1px solid ${C.border}`, fontFamily: 'var(--num)', fontSize: 11, color: C.t2, paddingLeft: 22 }}>└ {sk.sku}</td>
+                        {ALL_COLUMNS.map(c => <Fragment key={c.id}>{c.sku(sk)}</Fragment>)}
+                      </tr>
+                    ))}
+                  </Fragment>
+                )
+              })}
+            </tbody>
+            {!isMob && <tfoot>
+              {/* Plain border-top on each cell, not box-shadow — box-shadow on table cells is not
+                  rendered at all under border-collapse:collapse (confirmed: the header's line went
+                  missing entirely with boxShadow). A real border works correctly here since
+                  border-collapse de-dupes the shared edge between this sticky row and the last body
+                  row into one clean line, rather than doubling or hiding it. */}
+              <tr style={{ background: headerBg, position: 'sticky', bottom: 0 }}>
+                <td style={{ ...totalTdStyle, textAlign: 'left', background: headerBg }} colSpan={2}>Total</td>
+                {ALL_COLUMNS.map(c => <Fragment key={c.id}>{c.total()}</Fragment>)}
+              </tr>
+            </tfoot>}
+          </table>
+        </div>
+  )
+
   return (
-    <div className={plainHeader ? 'card-hoverable' : 'kpi-card'} style={plainHeader
+    <div className={v2 ? 'cm2' : plainHeader ? 'card-hoverable' : 'kpi-card'} style={v2 ? { display: 'flex', flexDirection: 'column' } : plainHeader
       ? { background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: isMob ? '12px 4px' : '16px 18px', display: 'flex', flexDirection: 'column' }
       : { padding: isMob ? '12px 4px' : '14px 16px', display: 'flex', flexDirection: 'column' }}>
+      {v2 && <style>{`
+.cm2 table{min-width:1040px!important;table-layout:fixed}
+.cm2 th{white-space:nowrap!important}
+.cm2 tr:not([style*="sticky"]) td:nth-child(1),.cm2 tr:not([style*="sticky"]) td:nth-child(2){overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+.cm2 tr:not([style*="sticky"]) td:nth-child(1)>span,.cm2 tr:not([style*="sticky"]) td:nth-child(2)>span{display:block!important;overflow:hidden;text-overflow:ellipsis}
+.cm2 tr[style*="sticky"] td{white-space:nowrap}
+.cm2 th:first-child,.cm2 td:first-child{position:sticky;left:0;z-index:2;background:#fff!important;box-shadow:1px 0 0 #eef1ef}.cm2 th:first-child{z-index:4}
+.cm2 tr[style*="sticky"] td{position:sticky!important;bottom:0;background:#f3f6f4!important;color:#18221d!important;z-index:3;border-top:1px solid #d6e3db!important;box-shadow:0 2px 0 #f3f6f4}
+.cm2 tr[style*="sticky"] td:first-child{left:0;z-index:5}
+.cm2 tr[style*="sticky"]{z-index:6!important}
+.cm2 th,.cm2 td{font-family:var(--font)!important;font-variant-numeric:tabular-nums;overflow:visible!important;text-overflow:clip!important;background:transparent!important;border-bottom:1px solid #f0f3f1!important;color:#2b3430}
+.cm2 th{font-size:10.5px!important;font-weight:700!important;letter-spacing:.06em!important;text-transform:uppercase;color:#76807b!important;background:#fff!important;border-bottom:1px solid #e6ebe8!important;padding:8px 10px!important}
+.cm2 td{font-size:12.5px!important;padding:9px 10px!important}
+.cm2 tr{box-shadow:none!important;background:transparent!important}.cm2 tbody tr:hover td{background:#f8faf9!important}
+.cm2 tfoot td,.cm2 tr[style*="sticky"] td{background:#f3f6f4!important;font-weight:700}
+.cm2 .pl{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;line-height:18px}
+.cm2 .pl.good{background:#e3f3ea;color:#1f8a4c}.cm2 .pl.warn{background:#fbf0d9;color:#9a6a12}.cm2 .pl.bad{background:#fbe5e2;color:#c0392b}
+`}</style>}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
         <div style={{ fontWeight: 700, fontSize: 13, color: C.t1 }}>{isMob ? 'Category Rev Matrix' : (title || 'Category Revenue Matrix')}</div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -7757,177 +8177,15 @@ function FlatCategoryProductMatrix({ catData, subCatData, skuData, title, catPre
             style={plainHeader
               ? { fontSize: 12, padding: '5px 10px', borderRadius: 6, border: `1px solid ${C.border2}`, background: '#fff', color: C.t1, outline: 'none', fontFamily: 'var(--font)', width: isMob ? 120 : 150 }
               : { fontSize: 11.5, padding: '4px 9px', borderRadius: 6, border: `1px solid ${C.border}`, background: C.card, color: C.t1, width: isMob ? 120 : 200, outline: 'none' }} />
+          {!isMob && isDesktopNL() && <ExportButton tableRef={tblRef} sheet="Category matrix" fileName={() => exportFileName('sales_category_matrix', [title || 'category revenue matrix', rangeStart && rangeEnd ? `${rangeStart}_to_${rangeEnd}` : '', q ? `search ${q}` : ''])} />}
         </div>
       </div>
-      <div style={{ overflowX: 'auto', overflowY: 'auto', paddingRight: 10, maxHeight: 440 }}>
-        {/* border-collapse:separate (only for the plainHeader variant) — collapse mode was
-            silently failing to repaint the sticky header/footer's own border once scrolled (a
-            known browser quirk with sticky <th>/<tr> + collapsed table borders); separate mode
-            gives every cell an independent border so the sticky divider renders reliably. */}
-        <table style={{ width: '100%', borderCollapse: plainHeader ? 'separate' : 'collapse', borderSpacing: plainHeader ? 0 : undefined, tableLayout: 'fixed', minWidth: isMob ? 0 : 760 }}>
-          <colgroup>
-            {/* Category holds short labels (Pillows, Orthotics) so 16% left a wide gap
-                before Product; the 5% it gives up goes to Product, which holds the long
-                names and was the column actually running out of room. */}
-            <col style={{ width: '11%' }} /><col style={{ width: '25%' }} />
-            {ALL_COLUMNS.map(c => <col key={c.id} style={{ width: `${c.width}%` }} />)}
-          </colgroup>
-          {!isMob && <thead>
-            <tr style={{ background: headerBg }}>
-              <Th label="Category" sortKey="cat" style={{ ...thStyleL, position: 'sticky', top: 0, background: headerBg, zIndex: 1 }} align="left" />
-              <Th label="Product" sortKey="sc" style={{ ...thStyleL, position: 'sticky', top: 0, background: headerBg, zIndex: 1 }} align="left" />
-              {ALL_COLUMNS.map(c => (
-                <Th key={c.id} label={c.label} sortKey={c.sortKey} style={{ ...thStyle, position: 'sticky', top: 0, background: headerBg, zIndex: 1 }}
-                   />
-              ))}
-            </tr>
-          </thead>}
-          <tbody>
-            {rows.map((r, i) => {
-              const skuKey = `${r.cat}::${r.sc}`
-              const isOpen = expandedSku[skuKey]
-              const isFirstOfCat = i === 0 || rows[i - 1].cat !== r.cat
-              const isLastOfCat = i === rows.length - 1 || rows[i + 1].cat !== r.cat
-              const isDateExpanded = expandedDateCat[r.cat]
-              const allSkus = Object.entries(skuData?.[r.cat]?.[r.sc] || {}).map(([sku, d]) => { const prevGross = skuPrevMap?.[r.cat]?.[r.sc]?.[sku] || 0; return { sku, ...mapRow(d), prevGross } }).sort((a, b) => b.gross - a.gross)
-              const skus = q ? allSkus.filter(sk => r.cat.toLowerCase().includes(q) || r.sc.toLowerCase().includes(q) || sk.sku.toLowerCase().includes(q)) : allSkus
-              const hasSkus = allSkus.length > 0
-              if (isMob) {
-                const mobZebra = i % 2 === 1 ? C.hov : 'transparent'
-                return (
-                  <tr key={skuKey} style={{ cursor: 'default', background: mobZebra, transition: 'box-shadow .12s, background .12s' }}
-                    onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 0 0 1px ${C.acc}40, 0 0 12px 2px ${C.acc}26` }}
-                    onMouseLeave={e => { e.currentTarget.style.background = mobZebra; e.currentTarget.style.boxShadow = 'none' }}>
-                    <td colSpan={ALL_COLUMNS.length + 2} style={{ padding: '8px 12px', borderBottom: `1px solid ${C.border}` }}>
-                      <div style={{ fontWeight: 700, fontSize: 12, color: C.t1, marginBottom: 1 }}>{r.sc}</div>
-                      <div style={{ fontSize: 11, color: C.t3, marginBottom: 3 }}>{r.cat}</div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
-                        {ALL_COLUMNS.map(c => {
-                          const tdEl = c.row(r)
-                          const rawVal = tdEl?.props?.children
-                          return (
-                            <span key={c.id} style={{ fontSize: 11, color: C.t2 }}>
-                              <span style={{ fontWeight: 600, color: C.t3, textTransform: 'uppercase', fontSize: 9.5, letterSpacing: 0.3 }}>{c.label} </span>
-                              <span style={{ fontWeight: 700, color: C.t1, fontFamily: 'var(--num)' }}>{rawVal}</span>
-                            </span>
-                          )
-                        })}
-                      </div>
-                    </td>
-                  </tr>
-                )
-              }
-              const zebra = i % 2 === 1 ? C.hov : 'transparent'
-              const isScDateExpanded = expandedDateSc[skuKey]
-              const renderDateRows = (dateRows, indentDate = false) => {
-                if (!dateRows.length) return null
-                const colCount = ALL_COLUMNS.length + 2
-                const dateTdStyle = { fontSize: 11, padding: '5px 12px', textAlign: 'right', color: C.t2, borderBottom: `1px solid ${C.border}`, fontFamily: 'var(--num)', whiteSpace: 'nowrap' }
-                const dateTdStyleL = { ...dateTdStyle, fontFamily: 'inherit', textAlign: 'left' }
-                return (
-                  <tr>
-                    <td colSpan={colCount} style={{ padding: 0, borderBottom: `1px solid ${C.border}` }}>
-                      <div style={{ maxHeight: 160, overflowY: 'auto', background: indentDate ? C.bg : `${C.acl}55` }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
-                          <colgroup>
-                            <col style={{ width: '11%' }} /><col style={{ width: '25%' }} />
-                            {ALL_COLUMNS.map(c => <col key={c.id} style={{ width: `${c.width}%` }} />)}
-                          </colgroup>
-                          <tbody>
-                            {dateRows.map((d, di) => {
-                              const gross = d.rev
-                              const excRev = d.excRev
-                              const net = gross > 0 ? (gross - d.cancelRev - d.rtoRev - d.cirRev) * (excRev / gross) : 0
-                              const prevGross = di > 0 ? dateRows[di - 1].rev : null
-                              const asp = d.units > 0 ? gross / d.units : 0
-                              const cancelPct = gross > 0 ? d.cancelRev / gross * 100 : 0
-                              const rtoPct = gross > 0 ? d.rtoRev / gross * 100 : 0
-                              const cirPct = gross > 0 ? d.cirRev / gross * 100 : 0
-                              const exchPct = gross > 0 ? d.exchRev / gross * 100 : 0
-                              const totalReturnPct = gross > 0 ? (d.cancelRev + d.rtoRev + d.cirRev) / gross * 100 : 0
-                              return (
-                                <tr key={d.date} style={{ background: di % 2 === 0 ? 'transparent' : `${C.border}55` }}>
-                                  <td style={{ ...dateTdStyleL, fontStyle: 'italic', color: C.t3, paddingLeft: indentDate ? 24 : 12 }}>{fmtDate(d.date)}</td>
-                                  <td style={dateTdStyleL}></td>
-                                  {ALL_COLUMNS.map(c => {
-                                    if (c.id === 'gross') return <td key={c.id} style={dateTdStyle}>{fmt(gross)}</td>
-                                    if (c.id === 'net') return <td key={c.id} style={dateTdStyle}>{fmt(net)}</td>
-                                    if (c.id === 'prevGross') {
-                                      if (!prevGross || Math.abs(prevGross) < 1) return <td key={c.id} style={dateTdStyle}><span style={{ color: C.t3 }}>—</span></td>
-                                      const p = (gross - prevGross) / prevGross * 100
-                                      const pos = p >= 0
-                                      return <td key={c.id} style={dateTdStyle}><span style={{ fontSize: 10.5, color: pos ? C.green.tx : C.red.tx }}>{pos ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%</span></td>
-                                    }
-                                    if (c.id === 'units') return <td key={c.id} style={dateTdStyle}>{fmtN(d.units)}</td>
-                                    if (c.id === 'drr') return <td key={c.id} style={dateTdStyle}>{fmtN(d.units)}</td>
-                                    if (c.id === 'asp') return <td key={c.id} style={dateTdStyle}>₹{Math.round(asp).toLocaleString('en-IN')}</td>
-                                    if (c.id === 'cancelPct') return <td key={c.id} style={dateTdStyle}>{cancelPct > 0 ? `${cancelPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
-                                    if (c.id === 'rtoPct') return <td key={c.id} style={dateTdStyle}>{rtoPct > 0 ? `${rtoPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
-                                    if (c.id === 'cirPct') return <td key={c.id} style={dateTdStyle}>{cirPct > 0 ? `${cirPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
-                                    if (c.id === 'exchPct') return <td key={c.id} style={dateTdStyle}>{exchPct > 0 ? `${exchPct.toFixed(2)}%` : <span style={{ color: C.t3 }}>—</span>}</td>
-                                    if (c.id === 'totalReturnPct') return <td key={c.id} style={dateTdStyle}>{totalReturnPct > 0 ? <span style={{ color: totalReturnPct > 20 ? C.red.tx : 'inherit' }}>{totalReturnPct.toFixed(2)}%</span> : <span style={{ color: C.t3 }}>—</span>}</td>
-                                    return <td key={c.id} style={dateTdStyle}><span style={{ color: C.t3 }}>—</span></td>
-                                  })}
-                                </tr>
-                              )
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              }
-              return (
-                <Fragment key={skuKey}>
-                  <tr style={{ cursor: 'default', background: zebra, transition: 'background .16s ease, box-shadow .16s ease' }}
-                    onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 0 0 1px ${C.acc}40, 0 0 12px 2px ${C.acc}26` }}
-                    onMouseLeave={e => { e.currentTarget.style.background = zebra; e.currentTarget.style.boxShadow = 'none' }}>
-                    <td style={{ ...tdStyleL, color: C.t1 }}>
-                      {showDateExpand
-                        ? <span onClick={() => toggleDateSc(skuKey)} style={{ cursor: 'pointer', userSelect: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            <span style={{ fontSize: 9, color: C.acm, display: 'inline-block', transform: isScDateExpanded ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform .15s' }}>▶</span>
-                            {r.cat}
-                          </span>
-                        : r.cat}
-                    </td>
-                    <td style={{ ...tdStyleL, fontWeight: 600 }}>
-                      <span onClick={() => { if (hasSkus) { if (!isOpen) setExpandedDateSc(prev => ({ ...prev, [skuKey]: false })); toggleSku(skuKey) } }} style={{ cursor: hasSkus ? 'pointer' : 'default', userSelect: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                        {hasSkus && <span style={{ fontSize: 9, color: plainHeader ? C.t3 : C.acm, display: 'inline-block', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform .15s' }}>▶</span>}
-                        {r.sc}
-                      </span>
-                    </td>
-                    {ALL_COLUMNS.map(c => <Fragment key={c.id}>{c.row(r)}</Fragment>)}
-                  </tr>
-                  {isScDateExpanded && (dateMapLoading
-                    ? <tr><td colSpan={ALL_COLUMNS.length + 2} style={{ padding: '10px 16px', fontSize: 11, color: C.t3, borderBottom: `1px solid ${C.border}` }}>Loading date data…</td></tr>
-                    : renderDateRows(getScDateRows(r.cat, r.sc), true))}
-                  {isOpen && skus.map(sk => (
-                    <tr key={sk.sku} style={{ background: C.bg, cursor: 'default', transition: 'box-shadow .12s, background .12s' }}
-                      onMouseEnter={e => { e.currentTarget.style.background = C.acl; e.currentTarget.style.boxShadow = `inset 0 0 0 1px ${C.acc}40, 0 0 12px 2px ${C.acc}26` }}
-                      onMouseLeave={e => { e.currentTarget.style.background = C.bg; e.currentTarget.style.boxShadow = 'none' }}>
-                      <td style={{ ...tdStyleL, borderBottom: `1px solid ${C.border}` }}></td>
-                      <td style={{ ...tdStyleL, borderBottom: `1px solid ${C.border}`, fontFamily: 'var(--num)', fontSize: 11, color: C.t2, paddingLeft: 22 }}>└ {sk.sku}</td>
-                      {ALL_COLUMNS.map(c => <Fragment key={c.id}>{c.sku(sk)}</Fragment>)}
-                    </tr>
-                  ))}
-                </Fragment>
-              )
-            })}
-          </tbody>
-          {!isMob && <tfoot>
-            {/* Plain border-top on each cell, not box-shadow — box-shadow on table cells is not
-                rendered at all under border-collapse:collapse (confirmed: the header's line went
-                missing entirely with boxShadow). A real border works correctly here since
-                border-collapse de-dupes the shared edge between this sticky row and the last body
-                row into one clean line, rather than doubling or hiding it. */}
-            <tr style={{ background: headerBg, position: 'sticky', bottom: 0 }}>
-              <td style={{ ...totalTdStyle, textAlign: 'left', background: headerBg }} colSpan={2}>Total</td>
-              {ALL_COLUMNS.map(c => <Fragment key={c.id}>{c.total()}</Fragment>)}
-            </tr>
-          </tfoot>}
-        </table>
-      </div>
+      {capOn ? (
+        <>
+          <CapView total={rows.length} topN={10} noun="products" title={title || 'Category Revenue Matrix'} sub="Category → product → SKU · click a product to open its SKUs" width={1250} render={limited => matrixTbl(limited, null)} />
+          <div style={{ position: 'absolute', left: -99999, top: 0, width: 1300, height: 0, overflow: 'hidden', pointerEvents: 'none' }} inert>{matrixTbl(false, tblRef)}</div>
+        </>
+      ) : matrixTbl(false, tblRef)}
     </div>
   )
 }
@@ -8421,10 +8679,11 @@ function ChannelShareTable({ sortedCh, prevChMap = {}, boxHeight }) {
   )
 }
 
-function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChannel }) {
+function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChannel, v2 = false, prevState = null }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'all', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const { totalRev, totalExcRev, gstCollected, nOrders, totalQty, blendedAOV, scopedAOV = 0, scopedASP = 0, prevScopedAOV = 0, prevScopedASP = 0, nDays, dailyArr, chMap, catMap, subCatMap, catPrevMap = {}, subCatPrevMap = {}, stateMap, statePrevMap = {}, stateTotal = 0, cityRows = [], cityPrevMap = {}, cityTotal = 0, regionRows = [], tierRows = [], buckets, bucketRev, rows, orders, orderStatusRevMap = {}, orderStatusMap = {}, catChannelMap = {}, subCatChannelMap: serverSubCatChannelMap = {}, skuRows: allSkuRows = [], prevRev = 0, prevExcRev = 0, prevOrders = 0, prevQty = 0, prevDailyArr = [], prevChMap = {}, nCusts = 0, repeatCusts = 0, prevNCusts = 0, prevRepeatCusts = 0, rtoRev = 0, cirRev = 0, cancellRev = 0, momRev = 0, yoyRev = 0, momPeriod = '', yoyPeriod = '', prevRtoOrders = 0, prevCirOrders = 0, netRevenueCalc = 0 } = data
   const channels = Object.keys(chMap).filter(ch => chMap[ch]?.rev > 0).sort((a, b) => {
     if (a === 'offline_sales') return 1
@@ -8530,11 +8789,12 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
   const repeatRate = nCusts ? (repeatCusts / nCusts * 100).toFixed(1) : '0'
 
   // prev period derived values
-  const prevAOV = prevOrders > 0 ? prevRev / prevOrders : 0
+  const prevOrdersCmp = data.ordersBasisChanged ? 0 : prevOrders // previous total counted the old way: no order / AOV / UPO comparison
+  const prevAOV = prevOrdersCmp > 0 ? prevRev / prevOrdersCmp : 0
   const prevDailyAvg = prevRev > 0 ? prevRev / nDays : 0
   const prevASP = prevQty > 0 ? prevRev / prevQty : 0
   const prevGST = prevRev - prevExcRev
-  const prevUPO = prevOrders > 0 && prevQty > 0 ? prevQty / prevOrders : 0
+  const prevUPO = prevOrdersCmp > 0 && prevQty > 0 ? prevQty / prevOrdersCmp : 0
   const prevAtRisk = 0 // not tracked in prev period
   const chgBadge = (cur, prev) => {
     if (!prev || Math.abs(prev) < 1) return null
@@ -8544,7 +8804,7 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
   }
 
   const revChg = prevRev > 0 ? ((totalRev - prevRev) / prevRev * 100) : null
-  const ordChg = prevOrders > 0 ? ((nOrders - prevOrders) / prevOrders * 100) : null
+  const ordChg = prevOrdersCmp > 0 ? ((nOrders - prevOrdersCmp) / prevOrdersCmp * 100) : null
   // Sparkline: normalise both periods to index 0..n-1 for comparison
   const sparkData = Array.from({ length: Math.max(dailyArr.length, prevDailyArr.length) }, (_, i) => {
     const cur = dailyArr[i]
@@ -8566,7 +8826,6 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
   const mobGstSpark = mobRevSpark.map(r => r * (totalRev > 0 ? gstCollected / totalRev : 0))
   const mobAtRiskSpark = mobRevSpark.map(r => r * (totalRev > 0 ? atRiskRev / totalRev : 0))
 
-  const fmtShort = v => v >= 1e7 ? `₹${(v/1e7).toFixed(2)}Cr` : v >= 1e5 ? `₹${(v/1e5).toFixed(2)}L` : v >= 1e3 ? `₹${(v/1e3).toFixed(2)}K` : `₹${Math.round(v)}`
   const fmtNShort = v => v >= 1e5 ? `${(v/1e5).toFixed(2)}L` : v >= 1e3 ? `${(v/1e3).toFixed(2)}K` : `${v}`
 
   const mobKpis = [
@@ -8575,8 +8834,8 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
     { label: 'Revenue at Risk', value: fmt(atRiskRev), spark: mobAtRiskSpark, accent: atRiskRev > 0 ? '#7A4000' : undefined },
     { label: 'Orders', value: fmtNShort(nOrders), chg: ordChg, spark: mobOrdersSpark },
     { label: 'Units', value: fmtNShort(aspQtyAll), spark: mobUnitsSpark },
-    { label: 'AOV', value: fmtShort(scopedAOV), spark: mobAovSpark },
-    { label: 'ASP', value: fmtShort(scopedASP), spark: mobAspSpark },
+    { label: 'AOV', value: fmtUnit(scopedAOV), spark: mobAovSpark },
+    { label: 'ASP', value: fmtUnit(scopedASP), spark: mobAspSpark },
     { label: 'Daily Avg Net Rev', value: fmt(netRevenueCalc / nDays), spark: mobRevSpark },
     { label: 'GST', value: fmt(gstCollected), spark: mobGstSpark },
     { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, spark: mobReturnSpark, accent: returnPct > 10 ? '#7A1A1A' : undefined },
@@ -8690,6 +8949,14 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
   }
   // Mobile + tablet (< 1024px, phone landscape): the shared Sales mobile view (src/sales/), fed with
   // the values computed above exactly as the desktop tiles below use them.
+  // Opt-in desktop layout (admin "Use new layout"): same numbers, new presentation. Never computed on phone/tablet or for the old layout.
+  if (v2 && !salesMobile) {
+    return <SalesOverallV2 data={data} filters={{ start: rangeStart, end: rangeEnd }} prevState={prevState} logos={CHANNEL_LOGOS} onOpenChannel={key => { const t = TABS.find(x => x.ch === key); if (t) onOpenChannel(t.id) }}
+      geoFull={kind => { const { enrichedStates, enrichedCities } = allGeoInputs(); return kind === 'cities'
+        ? <ShopifyGeoRichTable title="All cities" rows={enrichedCities} firstKey="city" firstLabel="City" formatFirst={v => v ? v.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') : v} showRTO={false} showAOV={false} showASP={false} hideExport />
+        : <ShopifyGeoRichTable title="All states" rows={enrichedStates} firstKey="state" firstLabel="State" formatFirst={v => v ? v.charAt(0).toUpperCase() + v.slice(1).toLowerCase() : v} showRTO={false} showAOV={false} showASP={false} hideExport /> }}
+      renderMatrix={() => <FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixDataAll} subCatData={subCatMatrixDataAll} skuData={skuChannelMapBySku} title="Category revenue matrix · All channels" catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} showReturnPct={true} v2 />} />
+  }
   if (salesMobile) {
     const prevAtRiskEst = prevOrders > 0 ? (prevRtoOrders + prevCirOrders) / prevOrders * prevRev : 0
     const prevRetPct = prevRev > 0 ? ((data.prevRtoRev || 0) + (data.prevCirRev || 0)) / prevRev * 100 : 0
@@ -8712,7 +8979,7 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
     const mCat = mobileMatrix({ subCatData: subCatMatrixDataAll, skuData: skuChannelMapBySku, subCatPrevMap, drrDays: daysInRange(rangeStart, rangeEnd) })
     const gx = allGeoInputs()
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), channels: sortedCh.map(([ch, v]) => ({ key: ch, id: TABS.find(t => t.ch === ch)?.id, name: ch === 'offline_sales' ? 'Offline Sales' : ch === 'Shopify' ? 'D2C' : ch, gross: v.rev ?? v.netRev ?? 0, net: v.netRev ?? v.excRev ?? 0 })), regions: regionList(regionRows), tiers: tierList(tierRows), states: geoRows(gx.enrichedStates, 'state'), cities: geoRows(gx.enrichedCities, 'city'), categories: allCatRows, totalRev: totalRev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="all" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} onOpenChannel={onOpenChannel} />
+    return <SalesMobileView channel="all" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} onOpenChannel={onOpenChannel} />
   }
 
   return (
@@ -9284,7 +9551,7 @@ function ShopifyReturnReasonsTable({ reasons = [] }) {
           <thead style={{ position: 'sticky', top: 0, zIndex: 2 }}>
             <tr>
               <th style={thL}>Reason / Sub-reason</th>
-              {cats.map(cat => <th key={cat} style={thStyle}>{cat}</th>)}
+              {cats.map(cat => <th key={cat} style={thStyle} title={cat}>{cat}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -9357,10 +9624,11 @@ function D2CSubChannelToggle({ data, filters, setFilters }) {
   )
 }
 
-function ShopifyTab({ data, filters, setFilters, rangeStart, rangeEnd, onOpenReturns, subCatFirstOrderMap }) {
+function ShopifyTab({ data, filters, setFilters, rangeStart, rangeEnd, onOpenReturns, subCatFirstOrderMap, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'shopify', data, filters: { start: rangeStart, end: rangeEnd }, d2cSub: filters.subChannel === 'MyFrido' || filters.subChannel === 'Mobility' ? filters.subChannel : null }) // phone: the desktop headline numbers
   const isMob = useIsMobile()
   const shDetailReady = useDetailReady()
   const [catRevView, setCatRevView] = useState('category') // 'category' | 'product'
@@ -9744,6 +10012,8 @@ function ShopifyTab({ data, filters, setFilters, rangeStart, rangeEnd, onOpenRet
             }
           })
         }
+        // Mobility whitelist guard: a product with Mobility gross but no whitelist entry gets a 0 override (net 0, as the sub-tab headline net has none for it)
+        if (matrixOnly && filters.subChannel === 'Mobility' && sh.mobilityNetBySubCat) mobilityNotListed(sh).items.forEach(i => { if (subCatData[i.category]?.[i.subCategory] && reconciledMobilityNetBySubCat[i.key] == null) reconciledMobilityNetBySubCat[i.key] = 0 })
         // Reconciliation scale (confirmed 2026-10-22, same pattern as pnlUtils.js's netScale) —
         // the table's own row-level-GST-ratio Net Revenue sum lands a hair apart from the KPI
         // card's single whole-channel blended-GST-ratio Net Revenue (both correct, different
@@ -9761,7 +10031,7 @@ function ShopifyTab({ data, filters, setFilters, rangeStart, rangeEnd, onOpenRet
           })
           return rawTotal > 0 ? netRev / rawTotal : 1
         })()
-    return { catData: (catData), subCatData: (subCatData), skuData: (skuData), catPrevMap: (sh.catPrevMap || {}), subCatPrevMap: (sh.subCatPrevMap || {}), skuPrevMap: (sh.skuPrevMap || {}), mobilityNetBySubCat: (reconciledMobilityNetBySubCat), netScale: (d2cMatrixNetScale) }
+    return { catData: (catData), subCatData: (subCatData), skuData: (skuData), catPrevMap: (sh.catPrevMap || {}), subCatPrevMap: (sh.subCatPrevMap || {}), skuPrevMap: (sh.skuPrevMap || {}), mobilityNetBySubCat: (reconciledMobilityNetBySubCat), mobNotListed: (filters.subChannel === 'Mobility' ? mobilityNotListedMap(mobilityNotListed(sh)) : null), netScale: (d2cMatrixNetScale) }
   }
   // MyFrido / Mobility: the daily series, sparklines and "per day" tiles are rebuilt from
   // sh.dailySKU, which arrives with the sales_detail group (staged /api/bq loading) — until then
@@ -9792,7 +10062,7 @@ function ShopifyTab({ data, filters, setFilters, rangeStart, rangeEnd, onOpenRet
       dailyNet: { label: 'Daily avg net revenue', tileLabel: 'Avg net/day', def: `Net revenue ÷ ${nDays} days.`, value: fmt(netRev / nDays), delta: chg(netRev / nDays, prevRev > 0 ? prevRev / nDays : 0) },
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(aov).toLocaleString('en-IN')}`, delta: chg(aov, prevOrders > 0 ? prevRev / prevOrders : 0) },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units sold.', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, delta: chg(asp, prevUnits > 0 ? prevRev / prevUnits : 0) },
-      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `RTO + CIR + cancelled revenue ÷ gross revenue (${fmt(shResolvedReturnRev)}).`, value: `${returnRevPct.toFixed(1)}%`, delta: chg(returnRevPct, prevReturnRevPct), lowerIsBetter: true, status: metricStatus('returnPct', returnRevPct), point: pctPoint('retNum'), fmtPoint: pctFmt },
+      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `RTO + CIR + cancelled revenue ÷ gross revenue (${fmt(shResolvedReturnRev)}).`, value: `${returnRevPct.toFixed(1)}%`, delta: chg(returnRevPct, prevReturnRevPct), lowerIsBetter: true, status: metricStatus('returnPct', returnRevPct, { channel: 'Shopify' }), point: pctPoint('retNum'), fmtPoint: pctFmt },
       rtoPct: { label: 'RTO %', def: `RTO revenue ÷ gross revenue (${fmt(shResolvedRtoRev)}).`, value: `${rtoPct.toFixed(1)}%`, delta: chg(rtoPct, prevOrders > 0 ? prevRtoOrders / prevOrders * 100 : 0), lowerIsBetter: true, point: pctPoint('rtoNum'), fmtPoint: pctFmt },
       cirPct: { label: 'CIR %', def: `Customer-initiated return revenue ÷ gross revenue (${fmt(shResolvedCirRevSum)}).`, value: `${shCirPct.toFixed(1)}%`, delta: chg(shCirPct, prevOrders > 0 ? prevCirOrders / prevOrders * 100 : 0), lowerIsBetter: true, point: pctPoint('cirNum'), fmtPoint: pctFmt },
       cancelPct: { label: 'Cancellation %', tileLabel: 'Cancel %', def: `Cancelled revenue ÷ gross revenue (${fmt(shResolvedCancelRev)}).`, value: `${shResolvedCancelPct.toFixed(1)}%`, delta: chg(shResolvedCancelPct, prevCancelPct), lowerIsBetter: true, point: pctPoint('cancelNum'), fmtPoint: pctFmt },
@@ -9802,10 +10072,11 @@ function ShopifyTab({ data, filters, setFilters, rangeStart, rangeEnd, onOpenRet
     const mCat = mobileMatrix({ ...mx, drrDays: daysInRange(rangeStart, rangeEnd) })
     const rr = isD2CSubChFiltered ? { rows: [] } : reasonList(sh.returnReasons || [])
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), reasons: rr.rows, reasonsSub: rr.sub, regions: regionList(sh.regionRows), tiers: tierList(sh.tierRows), states: geoRows(stateRows, 'state'), cities: geoRows(enrichedCityRows, 'city'), geoNote: isD2CSubChFiltered ? 'All D2C · sub-channel breakdown unavailable' : null, categories: catRows, totalRev: totalRev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="shopify" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData}
+    return <SalesMobileView channel="shopify" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData}
       footer={onOpenReturns ? <ReturnEntryCard filters={filters} subCatFirstOrderMap={subCatFirstOrderMap} onOpen={onOpenReturns} subTab={filters.subChannel === 'MyFrido' || filters.subChannel === 'Mobility'} /> : null} />
   }
 
+  if (matrixOnly) { const __mx = d2cMatrixInputs(); return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={__mx.catData} subCatData={__mx.subCatData} skuData={__mx.skuData} title="Category Revenue Matrix · D2C India" catPrevMap={__mx.catPrevMap} subCatPrevMap={__mx.subCatPrevMap} skuPrevMap={__mx.skuPrevMap} mobilityNetBySubCat={__mx.mobilityNetBySubCat} mobNotListed={__mx.mobNotListed} showReturnPct={true} detailedReturns channel="shopify" netScale={__mx.netScale}  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {(filters.category?.length > 0 || filters.subCategory?.length > 0) && (
@@ -10136,10 +10407,11 @@ const EBO_TREND_GROUP_OPTS = [
   { id: 'monthly', label: 'Monthly' },
 ]
 
-function EBOTab({ data, rangeStart, rangeEnd }) {
+function EBOTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'ebo', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const isMob = useIsMobile()
   // The theme's own accent, not a literal. This was '#8B5E3C', a hardcoded brown, which
   // left the EBO sparkline and toggle reading as a different product from every other
@@ -10419,7 +10691,7 @@ function EBOTab({ data, rangeStart, rangeEnd }) {
       dailyNet: { label: 'Daily avg net revenue', tileLabel: 'Avg net/day', def: `Net revenue ÷ ${nDays} days.`, value: fmt(netRev / nDays), delta: deskChg(netRev / nDays, prevRev > 0 ? prevRev / nDays : 0) },
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(aov).toLocaleString('en-IN')}`, delta: deskChg(aov, prevOrders > 0 ? prevRev / prevOrders : 0) },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, delta: deskChg(asp, prevUnits > 0 ? prevRev / prevUnits : 0) },
-      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `RTO + return + CIR + cancelled revenue ÷ gross revenue (${fmt(eboResolvedTotalReturnRev)}).`, value: `${returnRevPct.toFixed(1)}%`, delta: deskChg(returnRevPct, prevReturnRevPct), lowerIsBetter: true, status: metricStatus('returnPct', returnRevPct), point: pctPoint('retNum'), fmtPoint: pctFmt },
+      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `RTO + return + CIR + cancelled revenue ÷ gross revenue (${fmt(eboResolvedTotalReturnRev)}).`, value: `${returnRevPct.toFixed(1)}%`, delta: deskChg(returnRevPct, prevReturnRevPct), lowerIsBetter: true, status: metricStatus('returnPct', returnRevPct, { channel: 'EBO' }), point: pctPoint('retNum'), fmtPoint: pctFmt },
       rtoPct: { label: 'RTO %', def: `RTO + in-store return revenue ÷ gross revenue (${fmt(rtoRev + returnRev)}).`, value: `${rtoPct.toFixed(1)}%`, delta: deskChg(rtoPct, prevOrders > 0 ? prevRtoOrders / prevOrders * 100 : 0), lowerIsBetter: true, point: pctPoint('rtoNum'), fmtPoint: pctFmt },
       cirPct: { label: 'CIR %', def: `Customer-initiated return revenue ÷ gross revenue (${fmt(cirRev)}).`, value: `${cirPct.toFixed(1)}%`, delta: deskChg(cirPct, prevOrders > 0 ? prevCirOrders / prevOrders * 100 : 0), lowerIsBetter: true, point: pctPoint('cirNum'), fmtPoint: pctFmt },
       cancelPct: { label: 'Cancellation %', tileLabel: 'Cancel %', def: `Cancelled revenue ÷ gross revenue (${fmt(cancelRev)}).`, value: `${cancelPct.toFixed(1)}%`, delta: deskChg(cancelPct, prevCancelPct), lowerIsBetter: true, point: pctPoint('cancelNum'), fmtPoint: pctFmt },
@@ -10431,9 +10703,10 @@ function EBOTab({ data, rangeStart, rangeEnd }) {
     const st = eboStoreRows(ebo.storeRows || [])
     const stores = st.rows.map(r => ({ name: r.storeName, gross: r.gross, net: r.netRev, orders: r.orders, units: r.units, aov: r.orders ? r.gross / r.orders : 0, sharePct: st.tot.gross > 0 ? r.gross / st.tot.gross * 100 : 0, cancelPct: r.gross > 0 ? r.cancelRev / r.gross * 100 : null, cirPct: r.gross > 0 ? r.cirRev / r.gross * 100 : null, returnPct: r.gross > 0 ? (r.cancelRev + r.rtoRev + r.returnRev + r.cirRev) / r.gross * 100 : null }))
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), reasons: rr.rows, reasonsSub: rr.sub, stores, storeTotal: `${st.rows.length} stores · ${fmt(st.tot.gross)} gross · ${fmt(st.tot.netRev)} net`, regions: regionList(regionRows), tiers: tierList(tierRows), states: geoRows(stateRows, 'state'), cities: geoRows(enrichedCityRows, 'city'), categories: catRows, totalRev: totalRev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="ebo" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="ebo" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { const __mx = eboMatrixInputs(); return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={__mx.catData} subCatData={__mx.subCatData} skuData={__mx.skuData} title="Category Revenue Matrix · EBO" catPrevMap={__mx.catPrevMap} subCatPrevMap={__mx.subCatPrevMap} skuPrevMap={__mx.skuPrevMap} showReturnPct={true} detailedReturns channel="ebo" netScale={__mx.netScale}  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Mobile KPI list */}
@@ -10659,10 +10932,11 @@ function AmazonChannelViewToggle({ channelView, setChannelView }) {
   )
 }
 
-function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd }) {
+function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'amazon', data, filters: { start: rangeStart, end: rangeEnd }, amzView: channelView }) // phone: the desktop headline numbers
   const isMob = useIsMobile()
   const [selectedCat, setSelectedCat] = useState(null)
   const [selectedSubCat, setSelectedSubCat] = useState(null)
@@ -10754,8 +11028,8 @@ function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd }) 
   const scCatUnits = scDailyCatFiltered ? scDailyCatFiltered.reduce((s, x) => s + x.units, 0) : scTotalUnits
   const vcCatRev = vcDailyCatFiltered ? vcDailyCatFiltered.reduce((s, x) => s + x.rev, 0) : vcTotalOrdered
   const vcCatExcRev = vcDailyCatFiltered ? vcDailyCatFiltered.reduce((s, x) => s + x.excRev, 0) : vcTotalOrderedExcRev
-  const vcCatOrders = vcDailyCatFiltered ? vcDailyCatFiltered.reduce((s, x) => s + x.orders, 0) : 0
   const vcCatUnits = vcDailyCatFiltered ? vcDailyCatFiltered.reduce((s, x) => s + x.units, 0) : vcTotalOrderedUnits
+  const vcCatOrders = vcCatUnits // Vendor Central reports units, not orders: units count as orders (src/unitsAsOrders.js)
   const scDailyCatArr = scDailyCatFiltered
     ? (() => { const m = {}; scDailyCatFiltered.forEach(x => { if (!m[x.date]) m[x.date] = { date: x.date, FBA: 0, MFN: 0, FBA_orders: 0, MFN_orders: 0, FBA_units: 0, MFN_units: 0 }; m[x.date][(x.ch||'FBA')] = (m[x.date][(x.ch||'FBA')]||0) + x.rev; m[x.date][(x.ch||'FBA')+'_orders'] = (m[x.date][(x.ch||'FBA')+'_orders']||0) + x.orders; m[x.date][(x.ch||'FBA')+'_units'] = (m[x.date][(x.ch||'FBA')+'_units']||0) + x.units }); return Object.values(m).sort((a,b) => a.date.localeCompare(b.date)) })()
     : scDailyArr
@@ -11027,22 +11301,23 @@ function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd }) 
       gst: { label: 'GST', def: `${channelView === 'all' ? 'SC + VC' : channelView === 'sc' ? 'SC' : 'VC'} GST.`, value: fmt((chScCatRev - chScTotalExcRevRaw) + (chVcCatRev - chVcCatExcRev)) },
       dailyNet: { label: 'Daily avg net revenue', tileLabel: 'Avg net/day', def: 'As desktop: gross revenue per day (see backlog).', value: fmt((chScCatRev + chVcCatRev) / (data.nDays || 1)) },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${(chScCatUnits + chVcCatUnits) ? Math.round((chScCatRev + chVcCatRev) / (chScCatUnits + chVcCatUnits)).toLocaleString('en-IN') : 0}` },
-      aov: { label: 'AOV', def: 'Seller Central gross revenue ÷ orders (VC has no orders).', value: `₹${chScCatOrders ? Math.round(chScCatRev / chScCatOrders).toLocaleString('en-IN') : 0}`, point: r => (r.orders > 0 ? r.sc / r.orders : null), fmtPoint: v => `₹${Math.round(v).toLocaleString('en-IN')}` },
+      aov: { label: 'AOV', def: 'Seller Central gross revenue ÷ Seller Central orders.', value: `₹${chScCatOrders ? Math.round(chScCatRev / chScCatOrders).toLocaleString('en-IN') : 0}`, point: r => (r.orders > 0 ? r.sc / r.orders : null), fmtPoint: v => `₹${Math.round(v).toLocaleString('en-IN')}` },
       cancelPct: { label: 'Cancellation rate', tileLabel: 'Cancel rate', def: `${fmtN(scCancelOrders)} cancelled orders (SC).`, value: `${scCancelRate.toFixed(1)}%`, lowerIsBetter: true },
       returnPct: channelView === 'vc'
-        ? { label: 'Returns % (VC)', tileLabel: 'Returns', def: `${fmt(vcTotalReturnRev)} returned of ${fmt(vcTotalOrdered)} gross revenue.`, value: `${vcReturnRate.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', vcReturnRate) }
+        ? { label: 'Returns % (VC)', tileLabel: 'Returns', def: `${fmt(vcTotalReturnRev)} returned of ${fmt(vcTotalOrdered)} gross revenue.`, value: `${vcReturnRate.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', vcReturnRate, { channel: 'Amazon' }) }
         : channelView === 'sc'
-        ? { label: 'Returns % (SC)', tileLabel: 'Returns', def: returnRateReliable ? `${fmt(amzSCResolvedReturnRev)} returned of ${fmt(amzSCResolvedGross)} SC revenue.` : 'No reliable data.', value: returnRateReliable ? `${amzSCResolvedReturnPct.toFixed(1)}%` : 'N/A', lowerIsBetter: true, status: returnRateReliable ? metricStatus('returnPct', amzSCResolvedReturnPct) : null }
-        : { label: 'Returns %', tileLabel: 'Returns', def: returnRateReliable ? `${fmt(amzCombinedReturnedRev)} returned of ${fmt(amzCombinedGrossRev)} SC + VC revenue.` : 'No reliable data.', value: returnRateReliable ? `${amzCombinedReturnPct.toFixed(1)}%` : 'N/A', lowerIsBetter: true, status: returnRateReliable ? metricStatus('returnPct', amzCombinedReturnPct) : null },
+        ? { label: 'Returns % (SC)', tileLabel: 'Returns', def: returnRateReliable ? `${fmt(amzSCResolvedReturnRev)} returned of ${fmt(amzSCResolvedGross)} SC revenue.` : 'No reliable data.', value: returnRateReliable ? `${amzSCResolvedReturnPct.toFixed(1)}%` : 'N/A', lowerIsBetter: true, status: returnRateReliable ? metricStatus('returnPct', amzSCResolvedReturnPct, { channel: 'Amazon' }) : null }
+        : { label: 'Returns %', tileLabel: 'Returns', def: returnRateReliable ? `${fmt(amzCombinedReturnedRev)} returned of ${fmt(amzCombinedGrossRev)} SC + VC revenue.` : 'No reliable data.', value: returnRateReliable ? `${amzCombinedReturnPct.toFixed(1)}%` : 'N/A', lowerIsBetter: true, status: returnRateReliable ? metricStatus('returnPct', amzCombinedReturnPct, { channel: 'Amazon' }) : null },
     }
     const cx = amzCategoryInputs(), mx = amzMatrixInputs()
     const mCat = mobileMatrix({ ...mx, simpleReturns: true, drrDays: daysInRange(rangeStart, rangeEnd) })
     const gx = channelView === 'vc' ? null : amzGeoInputs()
     const ax = channelView === 'sc' ? null : amzAccountInputs()
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), accounts: ax ? ax.rows.map(r => ({ name: r.name, rev: r.rev, units: r.units })) : [], accountsNote: ax?.chNote, regions: regionList(amzSC.regionRows), tiers: tierList(amzSC.tierRows), regionNote: 'Seller Central only', ...(gx ? { states: geoRows(gx.enrichedStates, 'state'), cities: geoRows(gx.enrichedCities, 'city'), geoNote: 'Seller Central only' } : { geoUnavailable: 'Not available for Vendor Central: VC data has no state- or city-level granularity.' }), categories: cx.catRows, totalRev: cx.totalRev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel={`amazon:${channelView}`} metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel={`amazon:${channelView}`} metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { const __mx = amzMatrixInputs(); return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={__mx.catData} subCatData={__mx.subCatData} skuData={__mx.skuData} title={`Category Revenue Matrix · Amazon India${channelView !== 'all' ? ` · ${channelView === 'sc' ? 'Seller Central' : 'Vendor Central'}` : ''}`} catPrevMap={__mx.catPrevMap} subCatPrevMap={__mx.subCatPrevMap} skuPrevMap={__mx.skuPrevMap} simpleReturns showReturnPct channel="amazon" netScale={__mx.netScale}  v2 hideEmpty={channelView === 'vc'} /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Mobile KPI list */}
@@ -11094,7 +11369,7 @@ function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd }) 
                     { label: 'GST', value: fmt((chScCatRev - chScTotalExcRevRaw) + (chVcCatRev - chVcCatExcRev)), sub: channelView === 'all' ? 'SC + VC GST' : channelView === 'sc' ? 'SC GST' : 'VC GST', badge: selectedCat || channelView !== 'all' ? null : amzChgBadge((scTotalRev - scTotalExcRevRaw) + (vcTotalOrdered - vcTotalOrderedExcRev), ((amzSC.prevRev || 0) - (amzSC.prevExcRev || 0)) + ((amzVC.prevRev || 0) - (amzVC.prevExcRev || 0))) },
                     { label: 'Daily Avg Net Rev', value: fmt((chScCatRev + chVcCatRev) / (data.nDays || 1)), sub: channelView === 'all' ? 'SC + VC per day' : 'Per day', badge: selectedCat || channelView !== 'all' ? null : amzChgBadge((scTotalRev + vcTotalOrdered) / (data.nDays || 1), amzPrevDailyAvg) },
                     { label: 'ASP', value: `₹${(chScCatUnits + chVcCatUnits) ? Math.round((chScCatRev + chVcCatRev) / (chScCatUnits + chVcCatUnits)).toLocaleString('en-IN') : 0}`, sub: channelView === 'all' ? 'Gross rev ÷ units (SC+VC)' : 'Gross rev ÷ units', badge: selectedCat || channelView !== 'all' ? null : amzChgBadge((scTotalUnits + vcTotalOrderedUnits) ? (scTotalRev + vcTotalOrdered) / (scTotalUnits + vcTotalOrderedUnits) : 0, amzPrevASP) },
-                    ...(channelView !== 'vc' ? [{ label: 'AOV', value: `₹${chScCatOrders ? Math.round(chScCatRev / chScCatOrders).toLocaleString('en-IN') : 0}`, sub: 'SC gross rev ÷ orders (VC has no order)', badge: selectedCat ? null : amzChgBadge(scAOV, amzPrevAOV) }] : []),
+                    ...(channelView !== 'vc' ? [{ label: 'AOV', value: `₹${chScCatOrders ? Math.round(chScCatRev / chScCatOrders).toLocaleString('en-IN') : 0}`, sub: 'SC gross rev ÷ SC orders', badge: selectedCat ? null : amzChgBadge(scAOV, amzPrevAOV) }] : []),
                     ...(channelView === 'sc' ? [{ label: 'Cancellation Rate', value: `${scCancelRate.toFixed(1)}%`, sub: `${fmtN(scCancelOrders)} cancelled (SC)`, accent: scCancelRate > 10 ? '#7A1A1A' : undefined, badge: amzPrevCancelRate ? (() => { const p = (scCancelRate - amzPrevCancelRate) / amzPrevCancelRate * 100; return <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: p > 0 ? C.red.bg : C.green.bg, color: p > 0 ? C.red.tx : C.green.tx, flexShrink: 0 }}>{p > 0 ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%</span> })() : null }] : []),
                     ...(channelView === 'all' ? [{ label: 'Returns %', value: returnRateReliable ? `${amzCombinedReturnPct.toFixed(1)}%` : 'N/A', sub: returnRateReliable ? `${fmt(amzCombinedReturnedRev)} returned of ${fmt(amzCombinedGrossRev)} SC+VC rev` : 'No reliable data', accent: returnRateReliable && amzCombinedReturnPct > 18 ? '#7A1A1A' : undefined }] : []),
                     ...(channelView === 'sc' ? [{ label: 'Returns % (SC)', value: returnRateReliable ? `${amzSCResolvedReturnPct.toFixed(1)}%` : 'N/A', sub: returnRateReliable ? `${fmt(amzSCResolvedReturnRev)} returned of ${fmt(amzSCResolvedGross)} SC rev` : 'No reliable data', accent: returnRateReliable && amzSCResolvedReturnPct > 18 ? '#7A1A1A' : undefined }] : []),
@@ -11325,10 +11600,11 @@ function AmazonTab({ data, channelView, setChannelView, rangeStart, rangeEnd }) 
   )
 }
 
-function FlipkartTab({ data, rangeStart, rangeEnd }) {
+function FlipkartTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'flipkart', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const isMob = useIsMobile()
   const [fkTrendGroup, setFkTrendGroup] = useState('daily')
   const [fkTrendMetric, setFkTrendMetric] = useState('rev')
@@ -11594,7 +11870,7 @@ function FlipkartTab({ data, rangeStart, rangeEnd }) {
       gst: { label: 'GST', def: 'Inc GST − Exc GST.', value: fmt(rev - excRev), delta: chg(rev - excRev, fkPrevGST) },
       cancelPct: { label: 'Cancellation %', tileLabel: 'Cancel %', def: `${fmtN(cancelOrders)} cancelled orders · ${fmt(cancelRev)} revenue.`, value: `${nOrders > 0 ? (cancelOrders / nOrders * 100).toFixed(1) : 0}%`, delta: fkPrevCancelPct > 0 ? chg(curCancelPct, fkPrevCancelPct) : null, lowerIsBetter: true },
       returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(fkReturnCur.returnRev)} returned of ${fmt(fkReturnCur.deliveredRev)} gross.${totalReturns > 0 ? ` Returns: ${fmtN(totalReturns)}${nOrders > 0 ? ` (${(totalReturns / nOrders * 100).toFixed(1)}% of orders)` : ''}.` : ''} Delivered: ${fkDeliveredPct.pct.toFixed(1)}% (${fmtN(fkDeliveredPct.deliveredOrders)} of ${fmtN(fkDeliveredPct.nonCancelledOrders)} non-cancelled orders).`,
-        value: `${fkReturnCur.pct.toFixed(1)}%`, delta: fkPrevReturnPct > 0 ? chg(fkReturnCur.pct, fkPrevReturnPct) : null, lowerIsBetter: true, status: metricStatus('returnPct', fkReturnCur.pct),
+        value: `${fkReturnCur.pct.toFixed(1)}%`, delta: fkPrevReturnPct > 0 ? chg(fkReturnCur.pct, fkPrevReturnPct) : null, lowerIsBetter: true, status: metricStatus('returnPct', fkReturnCur.pct, { channel: 'Flipkart' }),
         point: r => (r.gross > 0 ? r.retNum / r.gross * 100 : null), fmtPoint: v => `${v.toFixed(1)}%` },
     }
     const cx = fkCategoryInputs(), mx = fkMatrixInputs()
@@ -11602,9 +11878,10 @@ function FlipkartTab({ data, rangeStart, rangeEnd }) {
     const gx = fkGeoInputs(), rx = fkRegionInputs()
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(rx.regionRows), tiers: tierList([]), states: geoRows(gx.enrichedStates, 'state'), cities: geoRows(gx.enrichedCities, 'city'), categories: cx.catRows, totalRev: cx.totalRev, products: mCat.products, skus: mCat.skus,
       note: fkEstimatedDays > 0 ? `⏳ Data available till ${fkLatestReal} · Last ${fkEstimatedDays} day${fkEstimatedDays > 1 ? 's' : ''} shown as 7-day rolling avg estimate` : null }
-    return <SalesMobileView channel="flipkart" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="flipkart" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { const __mx = fkMatrixInputs(); return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={__mx.catData} subCatData={__mx.subCatData} skuData={__mx.skuData} title="Category Revenue Matrix · Flipkart" catPrevMap={__mx.catPrevMap} subCatPrevMap={__mx.subCatPrevMap} skuPrevMap={__mx.skuPrevMap} simpleReturns showReturnPct channel="flipkart" netScale={__mx.netScale}  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Mobile KPI list */}
@@ -11940,7 +12217,7 @@ function AdsMobCatDropdown({ catOptions, subCatOptions, selCat, selSubCat, setSe
 }
 
 const ADS_KEY_MAP = { 'All': 'ads:all', 'D2C': 'ads:d2c', 'Amazon': 'ads:amazon', 'Blinkit': 'ads:blinkit', 'Zepto': 'ads:zepto', 'Instamart': 'ads:instamart', 'Flipkart': 'ads:flipkart', 'Myntra': 'ads:myntra', 'CRED': 'ads:cred' }
-function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }) {
+function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, desktopV2 = false, chMapLive = false, adsFromCache = false, probeSnap = null, requestProbeSnap = null, probeDetailReady = false }) {
   const allowedAdsPlatforms = ADS_PLATFORMS.filter(p => !allowedTabs || allowedTabs.includes(ADS_KEY_MAP[p.id]))
   const isMob = useIsMobile()
   const ads = data.ads || {}
@@ -11974,22 +12251,43 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
   // over render-local totals) are built there and just looked up by id against this order.
   const platformColumnOrder = useReorderableColumns('datatable-cols:ads-platform-overview', [{ id: 'spend' }, { id: 'rev' }, { id: 'roas' }])
   const adsCatColumnOrder = useReorderableColumns('datatable-cols:ads-by-category', [{ id: 'spend' }, { id: 'revenue' }, { id: 'roas' }])
-  const adsProdColumnOrder = useReorderableColumns('datatable-cols:ads-by-product', [{ id: 'spend' }, { id: 'revenue' }, { id: 'roas' }])
+  const adsProdColumnOrder = useReorderableColumns('datatable-cols:ads-by-product', isDesktopNL() ? [{ id: 'spend' }, { id: 'revenue' }, { id: 'netRevenue' }, { id: 'roas' }, { id: 'netRoas' }] : [{ id: 'spend' }, { id: 'revenue' }, { id: 'roas' }])   // Net revenue / Net ROAS (E2) are new-layout only; flag off = main's three columns
   const [selAdType, setSelAdType] = useState({})
   const [allCatSearch, setAllCatSearch] = useState('')
   const [allProdSearch, setAllProdSearch] = useState('')
   // Ads Phase 2: watchlist rule filtering the By product table; the last-6-months data (session-cached)
   const [adsFlagRule, setAdsFlagRule] = useState(null)
   const [adsMargins, setAdsMargins] = useState(null) // { key: tab|range, margins } from the hidden P&L probe
+  const nearBE = useCallback(() => setAdsBeWanted(true), [])
+  const [adsBeWanted, setAdsBeWanted] = useState(false) // Overall: the hidden P&L pass starts when the breakeven section nears the screen
+  const [adsChBE, setAdsChBE] = useState(null) // new layout, Overall: { key: range, channels, margins } from the hidden Overall P&L pass
   // Staged /api/bq loading: the daily-by-channel revenue, watchlist and category / product spend
   // read the ads_detail group (or the ads-data.json cache); the hidden P&L probe below reads
   // pnl_margin (or pnl_detail, when P&L already loaded it) — each waits for its own group
   // (src/DetailGate.jsx).
   const adsDetailReady = useDetailReady('ads_detail')
   const adsPnlReady = useDetailReady('pnl_margin')
+  // P&L people: bring the P&L snapshot for this range once a breakeven pass is wanted (see probeData below)
+  const probeNeeded = !!(requestProbeSnap && data && desktopV2 && (adsBeWanted || ADS_PNL_TAB[selPlatform]))
+  useEffect(() => {
+    if (!probeNeeded || !requestProbeSnap) return
+    // after the page's own numbers are on screen, when the browser is idle (the snapshot is a large file)
+    const run = () => requestProbeSnap(filters.start, filters.end, ['category', 'subCategory', 'sku', 'subChannel', 'region', 'state', 'city', 'paymentType', 'channelGroup'].some(k => [].concat(filters[k] || '').join(',')))
+    if (typeof requestIdleCallback === 'function') { const h = requestIdleCallback(run, { timeout: 2500 }); return () => cancelIdleCallback(h) }
+    const h = setTimeout(run, 800); return () => clearTimeout(h)
+  }, [probeNeeded, requestProbeSnap, filters.start, filters.end]) // eslint-disable-line react-hooks/exhaustive-deps -- the other filters only matter through the range
   const adsMonthly = useAdsMonthly(selPlatform !== 'CRED')
+  const adsCampaignsState = useAdsCampaigns(filters.start, filters.end, desktopV2 && selPlatform !== 'CRED')
   const adsBp = useBreakpoint()
   const adsMobileLayout = adsBp.width < 1024 || adsBp.isPhoneLandscape
+  // Phone / tablet Overall: the per-channel breakeven pass (hidden P&L Overall) starts once the page has painted, as on desktop
+  useEffect(() => {
+    if (!adsMobileLayout || selPlatform) return undefined
+    const ric = typeof requestIdleCallback === 'function' ? requestIdleCallback : cb => setTimeout(cb, 200)
+    const cic = typeof cancelIdleCallback === 'function' ? cancelIdleCallback : clearTimeout
+    const id = ric(() => setAdsBeWanted(true), { timeout: 1500 })
+    return () => cic(id)
+  }, [adsMobileLayout, selPlatform])
 
   // B2: ROAS is plain text; red only where it's below 1x (the product rows use the product's
   // breakeven ROAS where P&L has it). The old green / amber chips were decorative.
@@ -12113,7 +12411,9 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
   const prevCpm = prevImpressions > 0 ? (prevSpend / prevImpressions) * 1000 : 0
   const prevOrders = (() => {
     if (isD2C) return data.shopify?.prevOrders || 0
-    if (!selPlatform) return data.prevOrders || 0
+    // All channels: the server's previous-period order count was made the old way (VC / quick commerce lines), the current one counts units (src/unitsAsOrders.js);
+    // comparing the two would show a false change, so the ▲/▼ is hidden (same rule as the Sales All view)
+    if (!selPlatform) return data.ordersBasisChanged ? 0 : (data.prevOrders || 0)
     if (selPlatform === 'Amazon') return data.amzSC?.prevOrders || 0
     if (selPlatform === 'Flipkart') return data.flipkart?.prevOrders || 0
     if (selPlatform === 'Myntra') return data.myntra?.prevOrders || 0
@@ -12287,7 +12587,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
     if (!selPlatform && (chMap['CRED']?.excRev || 0) > 0) out.push({ category: 'CRED', label: 'CRED (not in categories)', spend: credAdditionalSpend, revenue: Math.round(chMap['CRED'].excRev) })
     const estRev = (!selPlatform || selPlatform === 'Flipkart' ? data.flipkart?.estTotalExcRev || 0 : 0) + (!selPlatform || selPlatform === 'Myntra' ? data.myntra?.estTotalExcRev || 0 : 0)
     if (estRev > 0) out.push({ category: 'Flipkart / Myntra', label: 'Flipkart / Myntra estimate (no product detail)', spend: 0, revenue: Math.round(estRev) })
-    return out.map(r => ({ ...r, netRevenue: r.revenue, orders: 0, returns: 0, cancellations: 0, roas: r.spend > 0 ? r.revenue / r.spend : 0 }))
+    return out.map(r => ({ ...r, netRevenue: null, orders: 0, returns: 0, cancellations: 0, roas: r.spend > 0 ? r.revenue / r.spend : 0 }))
   })()
   const adsPrevByProd = (() => {
     // previous equal-length window's product spend / sales (cached path only; see injectAdsFromCache)
@@ -12303,8 +12603,10 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
   // CM1 ≤ 0 means no ROAS breaks even (any spend is a loss): Infinity.
   const adsPnlTab = ADS_PNL_TAB[selPlatform] || null
   const adsProbeKey = adsPnlTab ? `${adsPnlTab}|${filters.start}|${filters.end}` : null
-  const adsBeRoas = adsPnlTab && adsMargins?.key === adsProbeKey && adsMargins.margins
-    ? Object.fromEntries(Object.entries(adsMargins.margins).map(([sc, m]) => [sc, m.cm1 > 0 ? m.excRev / m.cm1 : Infinity]))
+  // a channel tab's per-product margins: this session's result, else the saved copy (6 h) or the one from ads-be-data.json
+  const adsMargHit = adsPnlTab ? (adsMargins?.key === adsProbeKey ? adsMargins : readAdsBe(`m|${adsProbeKey}`)) : null
+  const adsBeRoas = adsPnlTab && adsMargHit?.margins
+    ? Object.fromEntries(Object.entries(adsMargHit.margins).map(([sc, m]) => [sc, m.cm1 > 0 ? m.excRev / m.cm1 : Infinity]))
     : null
   const adsWatch = selPlatform === 'CRED' ? null : computeAdsRules({
     rows: adsProductRows, prevByProd: adsPrevByProd, beRoasByProd: adsBeRoas, unattributed: adsUnattributed, totalSpend,
@@ -12320,11 +12622,22 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
   }
 
   // ── Below 1024px: the mobile layout (ADS_MASTER_PLAN.md Part B §3), same values as the laptop cards ──
-  if (adsMobileLayout && selPlatform !== 'CRED') {
+  if (adsMobileLayout) {
+    const fmt = rsTotal // phone: totals in Cr / L / K; per-unit values (cost / order, CPM, CAC, AOV) in whole rupees
     const chg = (cur, prev) => (prev > 0 && cur != null ? (cur - prev) / prev * 100 : null)
+    // Desktop parity (MOBILE_PARITY M22 / M23 / N7): orders and cost / order from the Sales order counts (Overall = ad channels only),
+    // breakeven ROAS from P&L (channel tabs: their own pass; Overall: the hidden Overall pass), CRED on its own phone cards.
+    const isCredM = selPlatform === 'CRED'
+    const beKeyM = [filters.start, filters.end, ...['category', 'subCategory', 'sku', 'subChannel', 'region', 'state', 'city', 'paymentType', 'channelGroup'].map(k => [].concat(filters[k] || '').join(','))].join('|')
+    const beHitM = !selPlatform ? (adsChBE && adsChBE.key === beKeyM ? adsChBE : readAdsBe(beKeyM)) : null
+    const chBeM = channelBreakevens(beHitM)
+    const tabBeM = selPlatform && adsPnlTab && adsMargHit?.margins ? tabBreakeven(adsMargHit.margins) : null
+    const overallBeProdM = overallBeByProd(beHitM)
     const metaSp = filtTotals.find(t => t.platform === 'Meta')?.spend || 0
     const googleSp = filtTotals.find(t => t.platform === 'Google')?.spend || 0
     const heroSpend = isD2C ? (isCatFiltered ? totalSpend : totalSpend + (additionalSpend || 0)) : totalSpend
+    const ordM = adsOrders({ tab: selPlatform, data, totals, prevTotals, netRev: platformNetRev, prevNetRev: prevPlatformNetRev, credSpend: credAdditionalSpend, channelBE: chBeM, ordersReady: chMapLive, filtered: isCatFiltered, heroSpend, prevSpend })
+    const roasBe = !isCatFiltered && tabBeM != null && tabBeM !== Infinity ? beLine(overallRoas, tabBeM) : null
     // daily rows: spend / revenue (dailyArr, as the laptop trend) + clicks / impressions; previous period by day index
     const clk = {}
     filtDaily.forEach(d => { const o = clk[d.date] || (clk[d.date] = { clicks: 0, impressions: 0, meta: 0, google: 0 }); o.clicks += d.clicks || 0; o.impressions += d.impressions || 0; if (d.platform === 'Meta') o.meta += d.spend || 0; if (d.platform === 'Google') o.google += d.spend || 0 })
@@ -12344,9 +12657,10 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
       spend: { label: 'Total spend', tileLabel: 'Spend', value: fmt(heroSpend), delta: chg(heroSpend, prevSpend), lowerIsBetter: true, def: 'Ad spend in the period.',
         sub: `Ad rev ${fmt(totalRevenue)} · ROAS ${overallRoas.toFixed(2)}x`, point: r => r.spend, prevPoint: r => r.pSpend, fmtPoint: money },
       revenue: { label: 'Ad revenue (total sales)', tileLabel: 'Ad revenue', value: fmt(totalRevenue), delta: chg(totalRevenue, prevRevenue), def: TOTAL_SALES_ROAS_INFO, point: r => r.revenue, fmtPoint: money },
-      roas: { label: 'Total-sales ROAS', tileLabel: 'ROAS', value: `${overallRoas.toFixed(2)}x`, delta: chg(overallRoas, prevRoas), def: TOTAL_SALES_ROAS_INFO, point: r => (r.spend > 0 ? r.revenue / r.spend : null), fmtPoint: v => `${v.toFixed(2)}x` },
-      orders: { label: 'Orders', value: fmtN(currentOrders), delta: chg(currentOrders, prevOrders), def: 'Distinct orders in the channel.' },
-      cpo: { label: 'Cost per order', tileLabel: 'Cost / order', value: costPerOrder > 0 ? `₹${Math.round(costPerOrder).toLocaleString('en-IN')}` : '—', delta: chg(costPerOrder, prevCpo), lowerIsBetter: true, def: 'Spend ÷ orders.' },
+      roas: { label: 'Total-sales ROAS', tileLabel: 'ROAS', value: `${overallRoas.toFixed(2)}x`, delta: chg(overallRoas, prevRoas), def: `${TOTAL_SALES_ROAS_INFO} BE = breakeven ROAS from P&L (gross ex GST ÷ CM1): the ROAS at which profit after ads is zero.`, sub: roasBe?.text, point: r => (r.spend > 0 ? r.revenue / r.spend : null), fmtPoint: v => `${v.toFixed(2)}x` },
+      orders: { label: 'Orders', value: ordM.cur != null ? fmtN(Math.round(ordM.cur)) : '—', delta: adsPctChange(ordM.cur, ordM.prev), deltasHidden: isCatFiltered, sub: isCatFiltered ? 'not by category' : !selPlatform ? 'ad channels only' : isD2C ? 'Shopify orders' : undefined,
+        def: isCatFiltered ? 'Not available by category.' : !selPlatform ? 'Orders of the ad channels only (EBO and offline are left out). Vendor Central and quick commerce report units, counted as orders. Same figure as the Sales page per channel.' : 'Same order count as the Sales page for this channel (Amazon: Seller Central orders + Vendor Central units, Flipkart: with its estimated days, quick commerce: units).' },
+      cpo: { label: 'Cost per order', tileLabel: 'Cost / order', value: ordM.cpo != null ? `₹${Math.round(ordM.cpo).toLocaleString('en-IN')}` : '—', delta: adsPctChange(ordM.cpo, ordM.prevCpo), deltasHidden: isCatFiltered, lowerIsBetter: true, sub: isCatFiltered ? 'not by category' : 'spend ÷ orders', def: isCatFiltered ? 'Not available by category.' : 'Ad spend ÷ orders.' },
       ctr: { label: 'CTR', value: `${overallCtr.toFixed(2)}%`, delta: chg(overallCtr, prevCtr), def: 'Clicks ÷ impressions.', point: r => (r.impressions > 0 ? r.clicks / r.impressions * 100 : null), prevPoint: r => (r.pImpr > 0 ? r.pClicks / r.pImpr * 100 : null), fmtPoint: v => `${v.toFixed(2)}%` },
       cpc: { label: 'CPC', value: `₹${overallCpc.toFixed(2)}`, delta: chg(overallCpc, prevCpc), lowerIsBetter: true, def: 'Spend ÷ clicks.', point: r => (r.clicks > 0 ? r.spend / r.clicks : null), prevPoint: r => (r.pClicks > 0 ? r.pSpend / r.pClicks : null), fmtPoint: v => `₹${v.toFixed(2)}` },
       cpm: { label: 'CPM', value: overallCpm > 0 ? `₹${Math.round(overallCpm).toLocaleString('en-IN')}` : '—', delta: chg(overallCpm, prevCpm), lowerIsBetter: true, def: 'Cost per 1,000 impressions.', point: r => (r.impressions > 0 ? r.spend / r.impressions * 1000 : null), prevPoint: r => (r.pImpr > 0 ? r.pSpend / r.pImpr * 1000 : null), fmtPoint: v => `₹${Math.round(v)}` },
@@ -12355,21 +12669,47 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
       cac: { label: 'CAC (D2C)', tileLabel: 'CAC', value: cac > 0 ? `₹${Math.round(cac).toLocaleString('en-IN')}` : '—', delta: null, deltasHidden: true, def: `Meta + Google spend ÷ ${fmtN(shopifyNewCustomers)} new customers. No previous new-customer count, so no ▲/▼.` },
     }
     const keys = isD2C ? ['spend', 'meta', 'google', 'revenue', 'roas', 'orders', 'cac', 'ctr'] : ['spend', 'revenue', 'roas', 'orders', 'cpo', 'ctr', 'cpc', 'cpm']
-    const metrics = keys.map(k => ({ key: k, ...all[k] }))
+    // CRED (desktop `cred` block): one monthly manual spend figure, no ad platform, no daily series: its own tiles
+    const cv = isCredM ? credView(data.cred) : null
+    const credAll = isCredM ? {
+      spend: { label: 'CRED ad spend', tileLabel: 'Spend', value: cv.spend != null ? fmt(cv.spend) : '—', deltasHidden: true, def: 'One monthly manual figure entered by the team, not read from an ad platform. Overall adds it to the total.', sub: cv.spend > 0 ? 'one monthly manual figure' : 'no spend entered this month' },
+      revenue: { label: 'Revenue ex GST', tileLabel: 'Revenue', value: fmt(totalRevenue), deltasHidden: true, sub: 'CRED sales ex GST', def: `${TOTAL_SALES_ROAS_INFO}` },
+      roas: { label: 'ROAS', value: cv.spend > 0 ? `${(totalRevenue / cv.spend).toFixed(2)}x` : '—', deltasHidden: true, sub: 'revenue ÷ spend', def: TOTAL_SALES_ROAS_INFO },
+      orders: { label: 'Orders', value: fmtN(Math.round(cv.orders || 0)), deltasHidden: true, def: 'Orders on CRED in the period.' },
+      cpo: { label: 'Cost per order', tileLabel: 'Cost / order', value: cv.spend > 0 && cv.orders > 0 ? rsUnit(cv.spend / cv.orders) : '—', deltasHidden: true, def: 'The monthly CRED figure ÷ orders.', sub: 'spend ÷ orders' },
+      units: { label: 'Units', value: fmtN(Math.round(cv.units || 0)), deltasHidden: true, def: 'Items sold on CRED in the period.' },
+      aov: { label: 'AOV', value: cv.aov != null ? rsUnit(cv.aov) : '—', deltasHidden: true, def: 'Average order value, gross inc GST.' },
+    } : null
+    const metrics = isCredM ? ['revenue', 'spend', 'roas', 'orders', 'cpo', 'units', 'aov'].map(k => ({ key: k, ...credAll[k] })) : keys.map(k => ({ key: k, ...all[k] }))
     const chLabel = ADS_PLATFORMS.find(p => p.id === (selPlatform || 'All'))?.label || 'Overall'
+    // Platform overview: spend, total-sales ROAS and the channel's breakeven ROAS from P&L (CRED's monthly figure is a row too, as the desktop Channels table)
     const overview = !selPlatform ? (() => {
-      const rows = OVERALL_CHANNELS.map(c => ({ key: c.key, label: c.label, spend: filtTotals.filter(t => c.platforms.includes(t.platform)).reduce((s2, t) => s2 + (t.spend || 0), 0), rev: platformNetRev[c.key] || 0 })).filter(r2 => r2.spend > 0)
+      const rows = [...OVERALL_CHANNELS.map(c => ({ key: c.key, label: c.label, spend: filtTotals.filter(t => c.platforms.includes(t.platform)).reduce((s2, t) => s2 + (t.spend || 0), 0), rev: platformNetRev[c.key] || 0 })),
+        { key: 'CRED', label: 'CRED', spend: credAdditionalSpend || 0, rev: platformNetRev.CRED || 0 }].filter(r2 => r2.spend > 0)
       const top = Math.max(1, ...rows.map(r2 => r2.spend))
-      return rows.sort((p, q) => q.spend - p.spend).map(r2 => ({ ...r2, roas: r2.spend > 0 ? r2.rev / r2.spend : null, share: r2.spend / top * 100 }))
+      return rows.sort((p, q) => q.spend - p.spend).map(r2 => {
+        const roas = r2.spend > 0 ? r2.rev / r2.spend : null, be = chBeM[r2.key]
+        return { ...r2, roas, share: r2.spend / top * 100, be: beLine(roas, be), noBe: r2.key === 'Myntra' || r2.key === 'CRED' }
+      })
     })() : null
     const amazonSplit = selPlatform === 'Amazon' ? ['Sponsored Products', 'Sponsored Brands', 'Sponsored Display'].map((n2, i) => ({ key: n2, label: n2.replace('Sponsored ', ''), value: (ads.byAdType || []).filter(r2 => r2.platform === 'Amazon' && r2.adType === n2).reduce((s2, r2) => s2 + (r2.spend || 0), 0), color: [C.m.green, C.m.g2, C.m.g3][i] })).filter(p => p.value > 0) : null
-    const catRowsM = (() => {
+    const catRowsM = isCredM ? cv.cats.map(r2 => ({ isCat: true, category: r2.name, spend: r2.spend, revenue: r2.rev, n: cv.prods.filter(x => x.cat === r2.name).length })) : (() => {
       const m = {}
       adsProductRows.forEach(r2 => { const o = m[r2.category] || (m[r2.category] = { isCat: true, category: r2.category, spend: 0, revenue: 0, n: 0 }); o.spend += r2.spend || 0; o.revenue += r2.revenue || 0; o.n++ })
       // D3 labelled rows, the same as the laptop table
       adsExtraRows.forEach(r2 => { m[r2.label] = { isCat: true, category: r2.label, spend: r2.spend, revenue: r2.revenue, n: 1 } })
       return Object.values(m)
     })()
+    // Overall: the spending-at-a-loss rule needs each product's breakeven from the hidden Overall P&L pass (same rule as the desktop v2Watch)
+    // Always built here (not reused from adsWatch) so its text lines use the phone rupee format (fmt = rsTotal above).
+    const watchM = isCredM ? null : computeAdsRules({
+      rows: adsProductRows, prevByProd: adsPrevByProd, beRoasByProd: selPlatform || !overallBeProdM ? adsBeRoas : overallBeProdM, unattributed: adsUnattributed, totalSpend,
+      cpc: totalClicks > 0 ? totalSpend / totalClicks : null, prevCpc: prevClicks > 0 ? prevSpend / prevClicks : null,
+      channel: selPlatform ? (ADS_PLATFORMS.find(p => p.id === selPlatform)?.label || 'Overall') : chLabel, fmt,
+    })
+    const lastAdsDateM = dailyArr.length ? dailyArr[dailyArr.length - 1].date : null
+    const dayMsM = 86400000, ddM = x => Date.parse(`${x}T00:00:00Z`)
+    const dataMatchesRangeM = dailyArr.length > 0 && Math.abs(ddM(dailyArr[0].date) - ddM(filters.start)) <= 3 * dayMsM && Math.abs(ddM(filters.end) - ddM(lastAdsDateM)) <= 3 * dayMsM
     return (
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
         {adsPnlTab && data && adsPnlReady && (
@@ -12377,12 +12717,132 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
             offlineSub="all" setOfflineSub={() => {}} d2cSubCh="all" setD2cSubCh={() => {}} summaryOnly withMargins
             onSummary={sm => setAdsMargins({ key: adsProbeKey, margins: sm.margins })} />
         )}
+        {!selPlatform && data && adsPnlReady && adsBeWanted && !beHitM && (
+          <PnLPage data={data} filters={filters} activeTab="all" setActiveTab={() => {}} amzChannelView="all" setAmzChannelView={() => {}}
+            offlineSub="all" setOfflineSub={() => {}} d2cSubCh="all" setD2cSubCh={() => {}} summaryOnly withChannelBE
+            onChannelBE={v => { const o = { key: beKeyM, ...v }; if (dataMatchesRangeM && Object.values(v.channels || {}).some(x => x && x.cm1 != null)) writeAdsBe(beKeyM, o); setAdsChBE(o) }} />
+        )}
         <div className="page-scroll" style={{ padding: '12px 12px 0' }}>
-          <AdsMobileView channel={chLabel} metrics={metrics} trendRows={trendRows} start={filters.start} end={filters.end} fmt={fmt}
-            watch={adsWatch} dayRows={adsDayRows} series={adsSeries} monthly={adsMonthly} shareRows={adsShareRows} pacing={adsPacing}
-            overview={overview} amazonSplit={amazonSplit} unattributed={adsUnattributed} totalSpend={totalSpend}
-            catRows={catRowsM} prodRows={[...adsProductRows, ...adsExtraRows.map(r2 => ({ ...r2, subCategory: r2.label }))]} beRoas={adsBeRoas} pendingNote={adsPendingNote} />
+          <AdsMobileView channel={chLabel} metrics={metrics} trendRows={isCredM ? [] : trendRows} start={filters.start} end={filters.end} fmt={fmt} credMode={isCredM}
+            watch={watchM} dayRows={isCredM ? [] : adsDayRows} series={adsSeries} monthly={adsMonthly} shareRows={adsShareRows} pacing={adsPacing}
+            overview={overview} amazonSplit={amazonSplit} unattributed={isCredM ? 0 : adsUnattributed} totalSpend={totalSpend}
+            catRows={catRowsM} prodRows={isCredM ? cv.prods.map(r2 => ({ category: r2.cat, subCategory: r2.name, spend: r2.spend, revenue: r2.rev })) : [...adsProductRows, ...adsExtraRows.map(r2 => ({ ...r2, subCategory: r2.label }))]}
+            beRoas={selPlatform ? adsBeRoas : overallBeProdM} pendingNote={adsPendingNote} beNote={roasBe ? { text: roasBe.text.replace(/^BE /, ''), color: roasBe.color } : null} />
         </div>
+      </div>
+    )
+  }
+
+  // ── New desktop layout (behind the admin switch): the same numbers computed above, a new frame (src/ads/desktop) ──
+  if (desktopV2 && !adsMobileLayout && ADS_V2_TABS.includes(selPlatform || 'All')) {
+    const tabId = selPlatform || 'All'
+    const tabLabel = ADS_PLATFORMS.find(p => p.id === tabId)?.label || 'Overall'
+    const heroSpend = isD2C ? (isCatFiltered ? totalSpend : totalSpend + (additionalSpend || 0)) : totalSpend
+    const plats = !selPlatform ? null : isD2C ? d2cPlatforms : [selPlatform]
+    const prevDailyTab = ads.prevDaily ? ads.prevDaily.filter(d => !plats || plats.includes(d.platform)) : null
+    // breakeven ROAS: a channel tab reads its own P&L pass (per product); Overall reads the one hidden Overall pass (per channel and product)
+    const sumBE = margins => { const v = Object.values(margins || {}); const cm1 = v.reduce((t, x) => t + (x.cm1 || 0), 0), ex = v.reduce((t, x) => t + (x.excRev || 0), 0); return v.length ? breakevenOf(cm1, ex) : null }
+    const beKey = [filters.start, filters.end, ...['category', 'subCategory', 'sku', 'subChannel', 'region', 'state', 'city', 'paymentType', 'channelGroup'].map(k => [].concat(filters[k] || '').join(','))].join('|')
+    const beHit = adsChBE && adsChBE.key === beKey ? adsChBE : readAdsBe(beKey)
+    const chBeReady = !!beHit
+    const channelBE = {}
+    AD_CHANNELS.forEach(c => { const id = PNL_ID[c.id]; const x = chBeReady ? beHit.channels?.[id] : null; channelBE[c.id] = x ? breakevenOf(x.cm1, x.cm1ExcRev) : null })
+    const tabBE = selPlatform ? (adsPnlTab && adsMargHit?.margins ? sumBE(adsMargHit.margins) : null) : null
+    const overallBeByProd = chBeReady ? Object.fromEntries(Object.entries(beHit.margins || {}).map(([sc, v]) => [sc, v.cm1 > 0 ? v.excRev / v.cm1 : Infinity])) : null
+    const beByProd = selPlatform ? adsBeRoas : overallBeByProd
+    const v2Watch = selPlatform === 'CRED' ? null : (selPlatform ? adsWatch : computeAdsRules({
+      rows: adsProductRows, prevByProd: adsPrevByProd, beRoasByProd: overallBeByProd, unattributed: adsUnattributed, totalSpend,
+      cpc: totalClicks > 0 ? totalSpend / totalClicks : null, prevCpc: prevClicks > 0 ? prevSpend / prevClicks : null, channel: tabLabel, fmt,
+    }))
+    const prevByCat = (() => {
+      if (!ads.prevAdsDailyByCategory) return null
+      const salesCh = !selPlatform ? null : isD2C ? ['Shopify'] : [selPlatform]
+      const o = {}
+      ads.prevAdsDailyByCategory.filter(x => x.category && (!plats || plats.includes(x.platform))).forEach(x => { const r = o[x.category] || (o[x.category] = { spend: 0, revenue: 0 }); r.spend += x.spend || 0 })
+      ;(ads.prevSalesDailyByCategory || []).filter(x => x.category && (!salesCh || salesCh.includes(x.platform))).forEach(x => { const r = o[x.category] || (o[x.category] = { spend: 0, revenue: 0 }); r.revenue += x.revenue || 0 })
+      return o
+    })()
+    const pv = prevRange(filters.start, filters.end)
+    const lastAdsDate = dailyArr.length ? dailyArr[dailyArr.length - 1].date : null
+    // only a result computed on data that spans this very range is kept for later visits (the page can still hold the previous range's rows for a moment after a change)
+    const dayMs = 86400000, dd = x => Date.parse(`${x}T00:00:00Z`)
+    const dataMatchesRange = dailyArr.length > 0 && Math.abs(dd(dailyArr[0].date) - dd(filters.start)) <= 3 * dayMs && Math.abs(dd(filters.end) - dd(lastAdsDate)) <= 3 * dayMs
+    // Breakeven reads exactly what the P&L page reads: for a pre-computed window the same pnl-data*.json snapshot (P&L people),
+    // otherwise the live fast + margin groups (identical rows to P&L's). Ads-only people keep the sales cut they already hold.
+    const probeRk = `${filters.start}|${filters.end}`
+    const probeFull = !!requestProbeSnap
+    const probeSnapOk = probeFull && probeSnap && probeSnap.key === probeRk
+    const probeData = !probeFull ? data : (probeSnapOk ? (probeSnap.payload || data) : null)
+    const probeReady = !probeFull ? adsPnlReady : (probeSnapOk ? (probeSnap.payload ? true : adsPnlReady) : false)
+    // Overall needs every channel's cost detail: for a range with no pre-computed file that is the same pnl_detail group the P&L page reads
+    const probeOverallReady = !probeFull ? adsPnlReady : (probeSnapOk ? (probeSnap.payload ? true : probeDetailReady) : false)
+    const probeNode = (
+      <>
+        {!selPlatform && probeData && probeOverallReady && adsBeWanted && !chBeReady && (
+          <PnLPage data={probeData} filters={filters} activeTab="all" setActiveTab={() => {}} amzChannelView="all" setAmzChannelView={() => {}}
+            offlineSub="all" setOfflineSub={() => {}} d2cSubCh="all" setD2cSubCh={() => {}} summaryOnly withChannelBE
+            onChannelBE={v => { const o = { key: beKey, ...v }; if (dataMatchesRange && Object.values(v.channels || {}).some(x => x && x.cm1 != null)) writeAdsBe(beKey, o); setAdsChBE(o) }} />
+        )}
+        {adsPnlTab && probeData && probeReady && !adsMargHit && (
+          <PnLPage data={probeData} filters={filters} activeTab={adsPnlTab} setActiveTab={() => {}} amzChannelView="all" setAmzChannelView={() => {}}
+            offlineSub="all" setOfflineSub={() => {}} d2cSubCh="all" setD2cSubCh={() => {}} summaryOnly withMargins
+            onSummary={sm => { setAdsMargins({ key: adsProbeKey, margins: sm.margins }); if ((probeSnap?.payload || probeDetailReady) && Object.values(sm.margins || {}).some(x => x && x.cm1 != null)) writeAdsBe(`m|${adsProbeKey}`, { key: adsProbeKey, margins: sm.margins }) }} />
+        )}
+      </>
+    )
+    const beState = selPlatform === 'Myntra' || selPlatform === 'CRED' ? 'none' : (selPlatform ? (adsBeRoas ? 'ready' : 'loading') : (chBeReady ? 'ready' : 'loading'))
+    // Category / sub-category filter (A3): rebuild the chart's daily series from the category feeds and take the previous period from the
+    // category feeds too; where those are not loaded the previous-period changes are left out (no false ▲/▼).
+    const v2Match = r => (!selCat.length || selCat.includes(r.category)) && (!selSubCat.length || selSubCat.includes(r.subCategory))
+    const v2Filt = (() => {
+      if (!isCatFiltered) return null
+      const map = {}
+      const put = (d, k, v) => { (map[d] || (map[d] = { date: d, spend: 0, revenue: 0 }))[k] += v || 0 }
+      ;(ads.adsDailyByCategory || []).filter(r => trendAdsPlatFilter(r) && v2Match(r)).forEach(r => put(r.date, 'spend', r.spend))
+      ;(ads.salesDailyByCategory || []).filter(r => trendSalesPlatFilterForKpis(r) && v2Match(r)).forEach(r => put(r.date, 'revenue', r.revenue))
+      if (isD2C) {
+        const matched = new Set((ads.adsDailyByCategory || []).filter(r => trendAdsPlatFilter(r) && v2Match(r)).map(r => r.subCategory).filter(Boolean))
+        for (const [sc, dayMap] of Object.entries(additionalSpendByProduct)) {
+          if (!matched.size || matched.has(sc)) for (const [date, v] of Object.entries(dayMap)) { if (date >= _addlStart && date <= _addlEnd) put(date, 'spend', v) }
+        }
+      }
+      const daily = Object.values(map).sort((x, y) => x.date.localeCompare(y.date))
+      const hasPrev = !!ads.prevAdsDailyByCategory
+      const prevAds = hasPrev ? ads.prevAdsDailyByCategory.filter(r => trendAdsPlatFilter(r) && v2Match(r)) : []
+      const prevSales = hasPrev ? (ads.prevSalesDailyByCategory || []).filter(r => trendSalesPlatFilterForKpis(r) && v2Match(r)) : []
+      const pSpend = prevAds.reduce((t, r) => t + (r.spend || 0), 0), pRev = prevSales.reduce((t, r) => t + (r.revenue || 0), 0)
+      const pd = {}; prevAds.forEach(r => { (pd[r.date] || (pd[r.date] = { date: r.date, spend: 0, revenue: 0 })).spend += r.spend || 0 })
+      return { daily, hasPrev, pSpend, pRev, prevDaily: hasPrev ? Object.values(pd).sort((x, y) => x.date.localeCompare(y.date)) : null }
+    })()
+    const v2 = {
+      tab: selPlatform, tabLabel, platforms: ADS_PLATFORMS.map(p => p.id === 'D2C' ? { ...p, logo: '/logo-shopify.png' } : p), keyMap: ADS_KEY_MAP, allowedTabs, setTab: p => { setSelCat([]); setSelSubCat([]); setSelPlatform(p) },
+      start: filters.start, end: filters.end, prevLabel: pv ? fmtDateRangeHuman(pv.start, pv.end, { withYear: false }) : 'the previous period',
+      ads, data, ordersReady: chMapLive, totals, prevTotals, netRev: platformNetRev, prevNetRev: prevPlatformNetRev, credSpend: credAdditionalSpend, additionalSpend: isD2C ? additionalSpend : null,
+      heroLabel: !selPlatform ? 'Total ad spend' : isD2C ? 'D2C ad spend (Meta + Google)' : `${tabLabel} ad spend`, revLabel: isD2C ? 'Shopify sales ex GST' : 'sales ex GST',
+      heroSpend, prevSpend: v2Filt ? (v2Filt.hasPrev ? v2Filt.pSpend : 0) : prevSpend, revenue: totalRevenue, prevRevenue: v2Filt ? (v2Filt.hasPrev ? v2Filt.pRev : 0) : prevRevenue, roas: overallRoas, prevRoas: v2Filt ? (v2Filt.hasPrev && v2Filt.pSpend > 0 ? v2Filt.pRev / v2Filt.pSpend : 0) : prevRoas, clicks: totalClicks, prevClicks: v2Filt ? 0 : prevClicks, impressions: totalImpressions, prevImpressions: v2Filt ? 0 : prevImpressions,
+      ctr: overallCtr, prevCtr: v2Filt ? 0 : prevCtr, cpc: overallCpc, prevCpc: v2Filt ? 0 : prevCpc, cpm: overallCpm, cac, newCustomers: shopifyNewCustomers,
+      dailyArr: v2Filt ? v2Filt.daily : dailyArr, prevDaily: v2Filt ? v2Filt.prevDaily : prevDailyTab, pendingAfter: selPlatform === 'Flipkart' || selPlatform === 'Myntra' ? adsPendingAfter[selPlatform] : null,
+      pacing: adsPacing, series: adsSeries, dayRows: adsDayRows, pendingNote: adsPendingNote, monthly: adsMonthly,
+      channelBE, channelBEAll: null, tabBE, beByProd, beState,
+      watch: v2Watch, productRows: adsProductRows, categoryRows: (adsDetail.categoryRows || []).filter(r => r.category !== 'Unattributed'), extraRows: adsExtraRows,
+      unattributed: adsUnattributed, totalSpendForShare: totalSpend, prevByProd: adsPrevByProd, prevByCat,
+      hasCampaigns: selPlatform !== 'CRED', campaignPlatforms: plats, campaigns: adsCampaignsState.campaigns, campaignsStatus: adsCampaignsState.status, campaignsRetry: adsCampaignsState.retry,
+      lagNote: ['Blinkit', 'Zepto', 'Instamart'].includes(selPlatform) ? `${tabLabel}'s ad report can arrive about a day late, so the latest day's spend may still change.` : null,
+      filter: { enabled: true, active: isCatFiltered, selCat, selSubCat, setSelCat, setSelSubCat, catOptions: trendCatOptions, subCatOptions: trendSubCatOptions },
+      salesUpdated: data?.asOf ? `updated ${fmtUpdated(data.asOf)}` : 'loading…', adsSource: adsFromCache ? `from the hourly ads file${lastAdsDate ? ` (to ${fmtDateRangeHuman(lastAdsDate, lastAdsDate, { withYear: false })})` : ''}` : 'read live from BigQuery',
+      cred: selPlatform === 'CRED' ? (() => {
+        const c = data.cred || {}, bc = c.byCategory || [], bp = c.byProduct || [], t = c.totals || {}
+        const rev = t.rev || bp.reduce((x, r) => x + (r.rev || 0), 0), orders = t.orders || bc.reduce((x, r) => x + (r.orders || 0), 0), units = t.units || bp.reduce((x, r) => x + (r.units || 0), 0)
+        const spend = c.additionalSpend ?? null, totalRevCat = bc.reduce((x, r) => x + (r.excRev || 0), 0)
+        const alloc = r => (spend > 0 && totalRevCat > 0 ? spend * (r.excRev || 0) / totalRevCat : 0)
+        return { spend, orders, units, aov: orders > 0 ? rev / orders : null, cats: bc.map(r => ({ name: r.category, spend: alloc(r), rev: r.excRev || 0 })), prods: bp.map(r => ({ cat: r.category, name: r.subCategory, spend: alloc(r), rev: r.excRev || 0 })) }
+      })() : null,
+      exportFull: null,
+    }
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
+        {probeNode}
+        <AdsDesktopV2 key={tabId} m={v2} onNearBE={selPlatform ? undefined : nearBE} />
       </div>
     )
   }
@@ -12944,7 +13404,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
           const totalTdStyle = { ...tdStyle, padding: isMob ? '7px 4px' : '10px 12px', fontWeight: 700, color: C.t1, borderBottom: 'none' }
 
           const catGetters = { category: r => r.category, spend: r => r.spend, revenue: r => r.revenue, roas: r => r.roas, addlSpend: r => { const scs = slicedProdRows.filter(p => p.category === r.category).map(p => p.subCategory); return hasAddlSpendData ? scs.reduce((s, sc) => s + (getProductAddlSpend(sc) || 0), 0) : 0 } }
-          const prodGetters = { category: r => r.category, subCategory: r => r.subCategory, spend: r => r.spend, revenue: r => r.revenue, roas: r => r.roas, addlSpend: r => hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0 }
+          const prodGetters = { category: r => r.category, subCategory: r => r.subCategory, spend: r => r.spend, revenue: r => r.revenue, netRevenue: r => r.netRevenue ?? -1, netRoas: r => netRoas(r.netRevenue, r.spend + (hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0)) ?? -1, roas: r => r.roas, addlSpend: r => hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0 }
           const catQ = allCatSearch.trim().toLowerCase()
           const prodQ = allProdSearch.trim().toLowerCase()
           const filteredCatRows = catQ ? slicedCatRows.filter(r => r.category.toLowerCase().includes(catQ)) : slicedCatRows
@@ -12965,6 +13425,14 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
           // Sum addl spend from actual product rows (not KPI card) so total matches row sum
           const catAddlTotal = hasAddlSpendData ? filteredProdRows.reduce((s, r) => s + (getProductAddlSpend(r.subCategory) || 0), 0) : 0
           const prodAddlTotal = catAddlTotal
+          // E2: Net revenue total = sum of rows that have a net figure; the CRED / estimate rows have none, so the
+          // total says so and Net ROAS divides by the spend of the rows that are in the net total
+          const prodNetRows = filteredProdRows.filter(r => r.netRevenue != null)
+          const prodNetMissing = filteredProdRows.filter(r => r.netRevenue == null && (r.revenue > 0 || r.spend > 0))
+          const prodNetTotal = prodNetRows.length && !prodNetMissing.some(r => !adsExtraRows.some(e => e.label === r.subCategory)) ? prodNetRows.reduce((s, r) => s + r.netRevenue, 0) : null
+          const prodNetExcluded = prodNetMissing.map(r => r.subCategory)
+          const prodNetSpend = prodTotalAll.spend + catAddlTotal - prodNetMissing.reduce((s, r) => s + r.spend + (hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0), 0)
+          const prodNetRoasAll = netRoas(prodNetTotal, prodNetSpend)
 
           // red only below this product's P&L breakeven ROAS (be), else below 1x (roasColor)
           const roasCell = (r, be) => r > 0
@@ -13005,9 +13473,10 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
           ]
           const orderedCatCols = adsCatColumnOrder.orderedColumns.map(oc => catColumnDefs.find(c => c.id === oc.id) || oc)
 
+          const adsNetCols = isDesktopNL()
           const prodColumnDefs = [
             {
-              id: 'spend', label: 'Spend', sortKey: 'spend', width: '28%', style: thStyle,
+              id: 'spend', label: 'Spend', sortKey: 'spend', width: adsNetCols ? '16%' : '28%', style: thStyle,
               row: r => {
                 const prodAddlSpend = hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0
                 const totalProdSpend = r.spend + prodAddlSpend
@@ -13020,12 +13489,17 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
               total: () => <td style={{ ...totalTdStyle, position: 'sticky', bottom: 0, background: C.acl }}>{fmt(prodTotalAll.spend + catAddlTotal)}</td>,
             },
             {
-              id: 'revenue', label: 'Revenue (Ex GST)', sortKey: 'revenue', width: '26%', style: thStyle,
+              id: 'revenue', label: 'Revenue (Ex GST)', sortKey: 'revenue', width: adsNetCols ? '16%' : '26%', style: thStyle,
               row: r => <td style={tdStyle}>{r.revenue > 0 ? fmt(r.revenue) : '—'}</td>,
               total: () => <td style={{ ...totalTdStyle, position: 'sticky', bottom: 0, background: C.acl }}>{prodTotalAll.revenue > 0 ? fmt(prodTotalAll.revenue) : '—'}</td>,
             },
             {
-              id: 'roas', label: <span title={TOTAL_SALES_ROAS_INFO}>ROAS (total sales)</span>, sortKey: 'roas', width: '18%', style: thStyle,
+              id: 'netRevenue', label: <span title="Revenue (Ex GST) after cancellations, returns/RTO and CIR">Net revenue</span>, sortKey: 'netRevenue', width: '14%', style: thStyle,
+              row: r => <td style={tdStyle} title={r.netRevenue == null ? NET_PENDING_TIP : undefined}>{r.netRevenue != null && r.netRevenue > 0 ? fmt(r.netRevenue) : '—'}</td>,
+              total: () => <td style={{ ...totalTdStyle, position: 'sticky', bottom: 0, background: C.acl }} title={prodNetTotal == null ? NET_PENDING_TIP : prodNetExcluded.length ? `Excludes ${prodNetExcluded.join(', ')} (no net figure)` : undefined}>{prodNetTotal != null && prodNetTotal > 0 ? fmt(prodNetTotal) : '—'}</td>,
+            },
+            {
+              id: 'roas', label: <span title={TOTAL_SALES_ROAS_INFO}>ROAS (total sales)</span>, sortKey: 'roas', width: adsNetCols ? '14%' : '18%', style: thStyle,
               row: r => {
                 const prodAddlSpend = hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0
                 const totalProdSpend = r.spend + prodAddlSpend
@@ -13034,8 +13508,18 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
               },
               total: () => <td style={{ ...totalTdStyle, position: 'sticky', bottom: 0, background: C.acl }}>{roasCell(prodRoasAll)}</td>,
             },
+            {
+              // plain text, not coloured: net revenue is already after returns, so the gross ROAS thresholds (1x / breakeven) do not apply
+              id: 'netRoas', label: <span title="Net revenue ÷ spend">Net ROAS</span>, sortKey: 'netRoas', width: '10%', style: thStyle,
+              row: r => {
+                const spendAll = r.spend + (hasAddlSpendData ? (getProductAddlSpend(r.subCategory) || 0) : 0)
+                const v = netRoas(r.netRevenue, spendAll)
+                return <td style={tdStyle} title={r.netRevenue == null ? NET_PENDING_TIP : undefined}>{v != null ? `${v.toFixed(2)}x` : '—'}</td>
+              },
+              total: () => <td style={{ ...totalTdStyle, position: 'sticky', bottom: 0, background: C.acl }} title={prodNetRoasAll == null ? NET_PENDING_TIP : undefined}>{prodNetRoasAll != null ? `${prodNetRoasAll.toFixed(2)}x` : '—'}</td>,
+            },
           ]
-          const orderedProdCols = adsProdColumnOrder.orderedColumns.map(oc => prodColumnDefs.find(c => c.id === oc.id) || oc)
+          const orderedProdCols = adsProdColumnOrder.orderedColumns.map(oc => prodColumnDefs.find(c => c.id === oc.id) || oc).filter(c => adsNetCols || (c.id !== 'netRevenue' && c.id !== 'netRoas'))
 
           return (
             <div style={{ marginBottom: 16 }}>
@@ -13115,7 +13599,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <input value={allProdSearch} onChange={e => setAllProdSearch(e.target.value)} placeholder="Search…"
                       style={{ fontSize: 11.5, padding: '4px 9px', borderRadius: 6, border: `1px solid ${C.border}`, background: C.card, color: C.t1, width: isMob ? 110 : 180, outline: 'none' }} />
-                    <button className="mob-hidden" onClick={() => exportCSV(filteredProdRows.map(r => ({ Category: r.category, Product: r.subCategory, Spend: r.spend, Revenue: r.revenue, ROAS: r.roas })), 'ads_all_by_product.csv')}
+                    <button className="mob-hidden" onClick={() => exportCSV(filteredProdRows.map(r => ({ Category: r.category, Product: r.subCategory, Spend: r.spend, Revenue: r.revenue, ROAS: r.roas, ...(adsNetCols ? { NetRevenue: r.netRevenue ?? '', NetROAS: netRoas(r.netRevenue, r.spend) ?? '' } : {}) })), 'ads_all_by_product.csv')}
                       style={{ fontSize: 10, color: C.t2, background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: '3px 8px', cursor: 'pointer' }}>
                       ⭳ Export
                     </button>
@@ -13174,7 +13658,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs }
                   <div className="kpi-inner-scroll" style={{ overflowX: 'auto', overflowY: 'auto', paddingRight: 10, flex: 1, width: '100%' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
                       <colgroup>
-                        <col style={{ width: '14%' }} /><col style={{ width: '26%' }} />
+                        <col style={{ width: adsNetCols ? '11%' : '14%' }} /><col style={{ width: adsNetCols ? '19%' : '26%' }} />
                         {orderedProdCols.map(c => <col key={c.id} style={{ width: c.width }} />)}
                       </colgroup>
                       <thead>
@@ -13278,9 +13762,9 @@ function AdsCredView({ data, filters = {} }) {
     { label: 'ROAS', value: roas > 0 ? `${roas.toFixed(2)}x` : '—', sub: 'Rev (Ex GST) / Spend', roasVal: roas, spark: credRoasSpark },
     { label: 'Orders', value: fmtN(totalOrders), sub: 'Distinct orders', spark: credOrdersSpark },
     { label: 'Units', value: fmtN(totalUnits), sub: 'Items sold', spark: credUnitsSpark },
-    { label: 'ASP', value: fmt(asp), sub: 'Avg selling price', spark: credAspSpark },
-    { label: 'AOV', value: fmt(aov), sub: 'Avg order value', spark: credAovSpark },
-    { label: 'Cost Per Order', value: (additionalSpend && totalOrders > 0) ? fmt(additionalSpend / totalOrders) : '—', sub: 'Spend / Orders', spark: credCpoSpark },
+    { label: 'ASP', value: fmtUnit(asp), sub: 'Avg selling price', spark: credAspSpark },
+    { label: 'AOV', value: fmtUnit(aov), sub: 'Avg order value', spark: credAovSpark },
+    { label: 'Cost Per Order', value: (additionalSpend && totalOrders > 0) ? fmtUnit(additionalSpend / totalOrders) : '—', sub: 'Spend / Orders', spark: credCpoSpark },
   ]
 
   const thStyle = { fontSize: 12, fontWeight: 600, color: C.t1, letterSpacing: 0.2, padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap', borderBottom: `1px solid ${C.border}` }
@@ -13644,10 +14128,11 @@ function AdsCredView({ data, filters = {} }) {
   )
 }
 
-function BlinkitTab({ data, rangeStart, rangeEnd }) {
+function BlinkitTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'blinkit', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const bl = data.blinkit || {}
   const t = bl.totals || {}
   const nDays = t.days || 1
@@ -13752,9 +14237,10 @@ function BlinkitTab({ data, rangeStart, rangeEnd }) {
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: {}, subCatPrevMap: bl.subCatPrevMap || {}, drrDays: daysInRange(rangeStart, rangeEnd) })
     const gx = blGeoInputs(), rx = blRegionInputs()
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(rx.regionRows), tiers: tierList(rx.tierRows), states: geoRows(gx.enrichedStates, 'state'), cities: geoRows(gx.enrichedCities, 'city'), categories: catRowsForCatSubCat, totalRev: rev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="blinkit" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="blinkit" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={{}} title="Category Revenue Matrix · Blinkit" catPrevMap={bl.catPrevMap || {}} subCatPrevMap={bl.subCatPrevMap || {}} noReturns channel="blinkit"  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {selectedCat && (
@@ -13848,10 +14334,11 @@ function BlinkitTab({ data, rangeStart, rangeEnd }) {
   )
 }
 
-function InstaTab({ data, rangeStart, rangeEnd }) {
+function InstaTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'instamart', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const ins = data.instamart || {}
   const t = ins.totals || {}
   const nDays = t.days || 1
@@ -13956,9 +14443,10 @@ function InstaTab({ data, rangeStart, rangeEnd }) {
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: {}, subCatPrevMap: ins.subCatPrevMap || {}, drrDays: daysInRange(rangeStart, rangeEnd) })
     const gx = insGeoInputs(), rx = insRegionInputs()
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(rx.regionRows), tiers: tierList(rx.tierRows), states: geoRows(gx.enrichedStates, 'state'), cities: geoRows(gx.enrichedCities, 'city'), categories: catRowsForCatSubCat, totalRev: rev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="instamart" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="instamart" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={{}} title="Category Revenue Matrix · Instamart" catPrevMap={ins.catPrevMap || {}} subCatPrevMap={ins.subCatPrevMap || {}} noReturns channel="instamart"  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {selectedCat && (
@@ -14048,10 +14536,11 @@ function InstaTab({ data, rangeStart, rangeEnd }) {
   )
 }
 
-function ZeptoTab({ data, rangeStart, rangeEnd }) {
+function ZeptoTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'zepto', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const zp = data.zepto || {}
   const t = zp.totals || {}
   const nDays = t.days || 1
@@ -14156,9 +14645,10 @@ function ZeptoTab({ data, rangeStart, rangeEnd }) {
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: {}, subCatPrevMap: zp.subCatPrevMap || {}, drrDays: daysInRange(rangeStart, rangeEnd) })
     const gx = zpGeoInputs(), rx = zpRegionInputs()
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(rx.regionRows), tiers: tierList(rx.tierRows), states: geoRows(gx.enrichedStates, 'state'), cities: geoRows(gx.enrichedCities, 'city'), categories: catRowsForCatSubCat, totalRev: (t.rev || 0), products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="zepto" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="zepto" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={{}} title="Category Revenue Matrix · Zepto" catPrevMap={zp.catPrevMap || {}} subCatPrevMap={zp.subCatPrevMap || {}} noReturns channel="zepto"  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {selectedCat && (
@@ -14248,10 +14738,11 @@ function ZeptoTab({ data, rangeStart, rangeEnd }) {
   )
 }
 
-function CredTab({ data, rangeStart, rangeEnd }) {
+function CredTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'cred', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const cr = data.cred || {}
   const t = cr.totals || {}
   const nDays = t.days || 1
@@ -14376,7 +14867,7 @@ function CredTab({ data, rangeStart, rangeEnd }) {
     { label: 'AOV', value: crFmtS(orders ? rev / orders : 0), spark: daily.map(d => (d.orders || 0) > 0 ? (d.rev || 0) / d.orders : null) },
     { label: 'ASP', value: crFmtS(asp), spark: daily.map(d => (d.units || 0) > 0 ? (d.rev || 0) / d.units : null) },
     { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, spark: cancelPct > 0 ? daily.map(d => (d.rev || 0) * (rev > 0 ? cancelPct / 100 : 0)) : daily.map(d => d.rev || 0) },
-    { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, spark: returnPct > 0 ? daily.map(d => (d.rev || 0) * (rev > 0 ? returnPct / 100 : 0)) : daily.map(d => d.rev || 0), accent: returnPct > 20 ? '#7A1A1A' : undefined },
+    { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, spark: returnPct > 0 ? daily.map(d => (d.rev || 0) * (rev > 0 ? returnPct / 100 : 0)) : daily.map(d => d.rev || 0), accent: metricStatus('returnPct', returnPct, { channel: 'CRED' }) === 'bad' ? '#7A1A1A' : undefined },
   ]
 
   // Mobile + tablet (< 1024px, phone landscape): the shared Sales mobile view, same values as the tiles
@@ -14390,14 +14881,15 @@ function CredTab({ data, rangeStart, rangeEnd }) {
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(orders ? rev / orders : 0).toLocaleString('en-IN')}` },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}` },
       orders: { label: 'Orders', def: `${fmtN(units)} units.`, value: fmtN(orders), point: r => r.orders, fmtPoint: fmtN },
-      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(totalReturnRev)} returned revenue.`, value: `${returnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', returnPct) },
+      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(totalReturnRev)} returned revenue.`, value: `${returnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', returnPct, { channel: 'CRED' }) },
       cancelPct: { label: 'Cancellation %', tileLabel: 'Cancel %', def: `${fmt(cancelRev)} cancelled revenue.`, value: `${cancelPct.toFixed(1)}%`, lowerIsBetter: true },
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: crSkuMatrixResolved, subCatPrevMap, skuPrevMap: cr.skuPrevMap || {}, simpleReturns: true, netScale: crMatrixNetScale, drrDays: daysInRange(rangeStart, rangeEnd) })
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(cr.regionRows), tiers: tierList(cr.tierRows), states: geoRows(enrichedStates, 'state'), cities: geoRows(enrichedCities, 'city'), categories: catRows, totalRev: rev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="cred" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="cred" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={crSkuMatrixResolved} title="Category Revenue Matrix · CRED" catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} skuPrevMap={cr.skuPrevMap || {}} simpleReturns showReturnPct channel="cred" netScale={crMatrixNetScale}  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Mobile KPI list */}
@@ -14434,7 +14926,7 @@ function CredTab({ data, rangeStart, rangeEnd }) {
             { label: 'AOV', value: `₹${Math.round(orders ? rev / orders : 0).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ orders', badge: crChgBadge(orders ? rev / orders : 0, crPrevOrders > 0 ? crPrevRev / crPrevOrders : 0) },
             { label: 'ASP', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ units', badge: crChgBadge(asp, crPrevUnits > 0 ? crPrevRev / crPrevUnits : 0) },
             { label: 'Orders', value: fmtN(orders), sub: `${fmtN(units)} units`, badge: crChgBadge(orders, crPrevOrders) },
-            { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, sub: `${fmt(totalReturnRev)} rev`, accent: returnPct > 20 ? '#7A1A1A' : undefined },
+            { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, sub: `${fmt(totalReturnRev)} rev`, accent: metricStatus('returnPct', returnPct, { channel: 'CRED' }) === 'bad' ? '#7A1A1A' : undefined },
             { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, sub: `${fmt(cancelRev)} rev`, accent: cancelPct > 10 ? '#7A1A1A' : undefined },
           ].map(k => (
             <div key={k.label} className="kpi-card" style={{ padding: '10px 13px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
@@ -14569,10 +15061,11 @@ function CredTab({ data, rangeStart, rangeEnd }) {
   )
 }
 
-function FirstcryTab({ data, rangeStart, rangeEnd }) {
+function FirstcryTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'firstcry', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const fc = data.firstcry || {}
   const t = fc.totals || {}
   const nDays = t.days || 1
@@ -14692,7 +15185,7 @@ function FirstcryTab({ data, rangeStart, rangeEnd }) {
     { label: 'AOV', value: fcFmtS(orders ? rev / orders : 0), spark: daily.map(d => (d.orders || 0) > 0 ? (d.rev || 0) / d.orders : null) },
     { label: 'ASP', value: fcFmtS(asp), spark: daily.map(d => (d.units || 0) > 0 ? (d.rev || 0) / d.units : null) },
     { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, spark: cancelPct > 0 ? daily.map(d => (d.rev || 0) * (rev > 0 ? cancelPct / 100 : 0)) : daily.map(d => d.rev || 0) },
-    { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, spark: returnPct > 0 ? daily.map(d => (d.rev || 0) * (rev > 0 ? returnPct / 100 : 0)) : daily.map(d => d.rev || 0), accent: returnPct > 20 ? '#7A1A1A' : undefined },
+    { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, spark: returnPct > 0 ? daily.map(d => (d.rev || 0) * (rev > 0 ? returnPct / 100 : 0)) : daily.map(d => d.rev || 0), accent: metricStatus('returnPct', returnPct, { channel: 'Firstcry' }) === 'bad' ? '#7A1A1A' : undefined },
   ]
 
   // Mobile + tablet (< 1024px, phone landscape): the shared Sales mobile view, same values as the tiles
@@ -14706,14 +15199,15 @@ function FirstcryTab({ data, rangeStart, rangeEnd }) {
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(orders ? rev / orders : 0).toLocaleString('en-IN')}` },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}` },
       orders: { label: 'Orders', def: `${fmtN(units)} units.`, value: fmtN(orders), point: r => r.orders, fmtPoint: fmtN },
-      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(totalReturnRev)} returned revenue.`, value: `${returnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', returnPct) },
+      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(totalReturnRev)} returned revenue.`, value: `${returnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', returnPct, { channel: 'Firstcry' }) },
       cancelPct: { label: 'Cancellation %', tileLabel: 'Cancel %', def: `${fmt(cancelRev)} cancelled revenue.`, value: `${cancelPct.toFixed(1)}%`, lowerIsBetter: true },
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: fcSkuMatrixResolved, subCatPrevMap, skuPrevMap: fc.skuPrevMap || {}, simpleReturns: true, netScale: fcMatrixNetScale, drrDays: daysInRange(rangeStart, rangeEnd) })
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(fc.regionRows), tiers: tierList(fc.tierRows), states: geoRows(enrichedStates, 'state'), cities: geoRows(enrichedCities, 'city'), categories: catRows, totalRev: rev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="firstcry" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="firstcry" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={fcSkuMatrixResolved} title="Category Revenue Matrix · Firstcry" catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} skuPrevMap={fc.skuPrevMap || {}} simpleReturns showReturnPct channel="firstcry" netScale={fcMatrixNetScale}  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="mob-only ads-kpi-list" style={{ flexDirection: 'column', gap: 8 }}>
@@ -14748,7 +15242,7 @@ function FirstcryTab({ data, rangeStart, rangeEnd }) {
             { label: 'AOV', value: `₹${Math.round(orders ? rev / orders : 0).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ orders', badge: fcChgBadge(orders ? rev / orders : 0, fcPrevOrders > 0 ? fcPrevRev / fcPrevOrders : 0) },
             { label: 'ASP', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ units', badge: fcChgBadge(asp, fcPrevUnits > 0 ? fcPrevRev / fcPrevUnits : 0) },
             { label: 'Orders', value: fmtN(orders), sub: `${fmtN(units)} units`, badge: fcChgBadge(orders, fcPrevOrders) },
-            { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, sub: `${fmt(totalReturnRev)} rev`, accent: returnPct > 20 ? '#7A1A1A' : undefined },
+            { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, sub: `${fmt(totalReturnRev)} rev`, accent: metricStatus('returnPct', returnPct, { channel: 'Firstcry' }) === 'bad' ? '#7A1A1A' : undefined },
             { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, sub: `${fmt(cancelRev)} rev`, accent: cancelPct > 10 ? '#7A1A1A' : undefined },
           ].map(k => (
             <div key={k.label} className="kpi-card" style={{ padding: '10px 13px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
@@ -14877,21 +15371,19 @@ function FirstcryTab({ data, rangeStart, rangeEnd }) {
   )
 }
 
-function MyntraTab({ data, rangeStart, rangeEnd }) {
+function MyntraTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'myntra', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
   const mn = data.myntra || {}
   const totals = mn.totals || {}
   const nDays = totals.days || data.nDays || 1
   const rev = totals.rev || 0
   const gstCollected = mn.netCalc?.gstCollected || 0
-  const cancelRev = mn.netCalc?.cancelRev || 0
-  const cancelPct = rev > 0 ? cancelRev / rev * 100 : 0
   const nOrders = totals.orders || 0
   const qty = totals.units || 0
   const asp = qty ? rev / qty : 0
-  const mnReturnOrders = totals.returnOrders || 0
   // Returns %/Net Revenue — resolved per-component engine (confirmed 2026-10-22), same engine as
   // D2C/Amazon/Flipkart: mature days use real RTO+Return+CIR+Cancelled revenue, immature days
   // (last 15) substitute this SKU's own rolling 30-day-window rate per component. Replaces the
@@ -14900,6 +15392,11 @@ function MyntraTab({ data, rangeStart, rangeEnd }) {
   const mnResolvedGross = mnAgg.gross
   const mnReturnRev = mnAgg.totalReturnRev
   const mnReturnPct = mnResolvedGross > 0 ? (mnReturnRev / mnResolvedGross * 100) : 0
+  // Cancellation % uses the same resolved engine (and the same resolved gross) as Returns %, like
+  // Cred/Firstcry. Raw cancelled revenue ÷ headline gross understated it: Myntra cancellations keep
+  // landing after the order date and the headline gross includes estimated days with none booked.
+  const cancelRev = mnAgg.cancel
+  const cancelPct = mnResolvedGross > 0 ? (cancelRev / mnResolvedGross * 100) : 0
   const mnGstRatio = mnResolvedGross > 0 ? (mnResolvedGross - (totals.excRev || 0)) / mnResolvedGross : 0
   const netRev = Math.max(mnResolvedGross - mnReturnRev, 0) * (1 - mnGstRatio)
 
@@ -15006,7 +15503,7 @@ function MyntraTab({ data, rangeStart, rangeEnd }) {
     { label: 'ASP', value: mnFmtS(asp), spark: dailyArr.map(d => (d.units || 0) > 0 ? (d.rev || 0) / d.units : null) },
     { label: 'Active Products', value: String(totals.skus || 0), spark: dailyArr.map(d => d.rev || 0) },
     { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, spark: cancelPct > 0 ? dailyArr.map(d => (d.rev || 0) * (rev > 0 ? cancelPct / 100 : 0)) : dailyArr.map(d => d.rev || 0) },
-    { label: 'Returns %', value: `${mnReturnPct.toFixed(1)}%`, spark: mnReturnPct > 0 ? dailyArr.map(d => (d.rev || 0) * (rev > 0 ? mnReturnPct / 100 : 0)) : dailyArr.map(d => d.rev || 0), accent: mnReturnPct > 15 ? '#7A1A1A' : undefined },
+    { label: 'Returns %', value: `${mnReturnPct.toFixed(1)}%`, spark: mnReturnPct > 0 ? dailyArr.map(d => (d.rev || 0) * (rev > 0 ? mnReturnPct / 100 : 0)) : dailyArr.map(d => d.rev || 0), accent: metricStatus('returnPct', mnReturnPct, { channel: 'Myntra' }) === 'bad' ? '#7A1A1A' : undefined },
   ]
 
   // Inputs of this tab's block (moved unchanged from the render so the mobile view can reuse them).
@@ -15029,16 +15526,17 @@ function MyntraTab({ data, rangeStart, rangeEnd }) {
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(nOrders ? rev / nOrders : 0).toLocaleString('en-IN')}` },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}` },
       activeProducts: { label: 'Active products', def: 'Product types sold.', value: fmtN(totals.skus) },
-      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(mnReturnRev)} returned · ${fmtN(mnReturnOrders)} orders.`, value: `${mnReturnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', mnReturnPct) },
+      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(mnReturnRev)} cancelled + returned (recent days estimated from each SKU's last 30 settled days).`, value: `${mnReturnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', mnReturnPct, { channel: 'Myntra' }) },
       cancelPct: { label: 'Cancellation %', tileLabel: 'Cancel %', def: `${fmt(cancelRev)} cancelled revenue.`, value: `${cancelPct.toFixed(1)}%`, lowerIsBetter: true },
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: mnSkuMatrixResolved, subCatPrevMap: mnSubCatPrevMap, skuPrevMap: mn.skuPrevMap || {}, simpleReturns: true, netScale: mnMatrixNetScale, drrDays: daysInRange(rangeStart, rangeEnd) })
     const rx = mnRegionInputs()
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(rx.regionRows), tiers: tierList(rx.tierRows), states: geoRows(mnEnrichedStates, 'state'), cities: geoRows(mnEnrichedCities, 'city'), categories: catRowsForCatSubCat, totalRev: rev, products: mCat.products, skus: mCat.skus,
       note: mnEstimatedDays > 0 ? `⏳ Data available till ${mnLatestReal} · Last ${mnEstimatedDays} day${mnEstimatedDays > 1 ? 's' : ''} shown as 7-day rolling avg estimate` : null }
-    return <SalesMobileView channel="myntra" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel="myntra" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={mnSkuMatrixResolved} title="Category Revenue Matrix · Myntra" catPrevMap={mnCatPrevMap} subCatPrevMap={mnSubCatPrevMap} skuPrevMap={mn.skuPrevMap || {}} simpleReturns showReturnPct channel="myntra" netScale={mnMatrixNetScale}  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Mobile KPI list */}
@@ -15076,7 +15574,7 @@ function MyntraTab({ data, rangeStart, rangeEnd }) {
             { label: 'AOV', value: `₹${Math.round(nOrders ? rev / nOrders : 0).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ orders', badge: chgBadge(nOrders ? rev / nOrders : 0, mn.prevOrders > 0 ? prevRev / mn.prevOrders : 0) },
             { label: 'ASP', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ units', badge: chgBadge(asp, mn.prevUnits > 0 ? prevRev / mn.prevUnits : 0) },
             { label: 'Active Products', value: fmtN(totals.skus), sub: 'Product types sold' },
-            { label: 'Returns %', value: `${mnReturnPct.toFixed(1)}%`, sub: `${fmt(mnReturnRev)} ret · ${fmtN(mnReturnOrders)} orders`, accent: mnReturnPct > 15 ? '#7A1A1A' : undefined },
+            { label: 'Returns %', value: `${mnReturnPct.toFixed(1)}%`, sub: `${fmt(mnReturnRev)} ret + cancelled (incl. est.)`, accent: metricStatus('returnPct', mnReturnPct, { channel: 'Myntra' }) === 'bad' ? '#7A1A1A' : undefined },
             { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, sub: `${fmt(cancelRev)} rev`, accent: cancelPct > 10 ? '#7A1A1A' : undefined },
           ].map(k => (
             <div key={k.label} className="kpi-card" style={{ padding: '10px 13px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
@@ -15217,10 +15715,11 @@ function OfflineSubToggle({ sub, setSub }) {
   )
 }
 
-function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd }) {
+function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = false }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
+  const par = useSalesParity({ enabled: salesMobile, id: 'offline', data, filters: { start: rangeStart, end: rangeEnd }, offlineSub: sub }) // phone: the desktop headline numbers
   const off = data.offline || {}
   const [catRevView, setCatRevView] = useState('category')
   const [selectedCat, setSelectedCat] = useState(null)
@@ -15248,12 +15747,10 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd }) {
   const cnRev = filteredTotals.reduce((s, r) => s + (r.cnRev || 0), 0)                  // Credit notes (Inc. GST)
   const cnRevAbs = Math.abs(cnRev)                                                       // absolute credit note amount
   const grossAfterCN = grossRev - cnRevAbs                                              // gross minus credit notes
-  const cnExcRev = filteredTotals.reduce((s, r) => s + (r.cnExcRev || 0), 0)
   const cnOrders = filteredTotals.reduce((s, r) => s + (r.cnOrders || 0), 0)
   const cnUnits = Math.abs(filteredTotals.reduce((s, r) => s + (r.cnUnits || 0), 0))
-  const excRevSales = filteredTotals.reduce((s, r) => s + (r.excRevSales || 0), 0)
   // Net Revenue = (Gross − Credit Notes) excluding GST
-  const netRev = excRevSales - Math.abs(cnExcRev)
+  const netRev = offlineNet(filteredTotals).netRev
   const gstCollected = grossAfterCN - netRev
   const nOrders = filteredTotals.reduce((s, r) => s + (r.orders || 0), 0)
   const qty = filteredTotals.reduce((s, r) => s + (r.units || 0), 0)
@@ -15264,9 +15761,7 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd }) {
   const filteredPrev = filterSub(prevBySub)
   const prevGrossRev = filteredPrev.reduce((s, r) => s + (r.revSales || 0), 0)
   const prevCnRev = Math.abs(filteredPrev.reduce((s, r) => s + (r.cnRev || 0), 0))
-  const prevCnExcRev = Math.abs(filteredPrev.reduce((s, r) => s + (r.cnExcRev || 0), 0))
-  const prevExcRevSales = filteredPrev.reduce((s, r) => s + (r.excRevSales || 0), 0)
-  const prevNetRev = prevExcRevSales - prevCnExcRev
+  const prevNetRev = offlineNet(filteredPrev).netRev
   const prevOrders = filteredPrev.reduce((s, r) => s + (r.orders || 0), 0)
   const prevUnits = filteredPrev.reduce((s, r) => s + (r.units || 0), 0)
   const revChg = prevGrossRev > 0 ? ((grossRev - prevGrossRev) / prevGrossRev * 100) : null
@@ -15290,7 +15785,7 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd }) {
       m[d.date].orders += d.orders || 0
       m[d.date].units += d.units || 0
     })
-    Object.values(m).forEach(d => { d.net = (d.excRev || 0) - (d.cnExcRev || 0) })
+    Object.values(m).forEach(d => { d.net = offlineNetFromParts(d.excRev, d.cnExcRev) })
     return Object.values(m).sort((a, b) => a.date.localeCompare(b.date))
   }
   const dailyArr = aggByDate(off.daily || [])
@@ -15299,7 +15794,7 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd }) {
     i, cur: dailyArr[i]?.rev ?? null, prev: prevDailyArr[i]?.rev ?? null
   }))
 
-  const chgBadge = (cur, prev) => { if (!prev) return null; const p = (cur - prev) / prev * 100; return <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: p >= 0 ? C.green.bg : C.red.bg, color: p >= 0 ? C.green.tx : C.red.tx, flexShrink: 0 }}>{p >= 0 ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%</span> }
+  const chgBadge = (cur, prev, invert = false) => { if (!prev) return null; const p = (cur - prev) / prev * 100; const good = invert ? p <= 0 : p >= 0; return <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: good ? C.green.bg : C.red.bg, color: good ? C.green.tx : C.red.tx, flexShrink: 0 }}>{p >= 0 ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%</span> }
 
   // Category aggregation — sum across selected sub-channel(s)
   const aggCat = rows => {
@@ -15406,6 +15901,8 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd }) {
   // return for me") — cnPct is now shown as-is everywhere, no separate "Provisional" estimate
   // alongside it, same convention as every other channel's Return% (no more provisional labeling).
   const cnPct = grossRev > 0 ? cnRevAbs / grossRev * 100 : 0
+  // Credit notes % badge: compare the rate (not the ₹ amount) with the previous period; a rise is worse (red), a fall better (green).
+  const prevCnPct = prevGrossRev > 0 ? prevCnRev / prevGrossRev * 100 : 0
 
   const subLabel = sub !== 'all' ? ` · ${SUB_OPTIONS.find(o => o.id === sub)?.label || sub}` : ''
 
@@ -15440,13 +15937,14 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd }) {
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, delta: chg(asp, prevUnits > 0 ? prevGrossRev / prevUnits : 0) },
       orders: { label: 'Orders', def: `${fmtN(qty)} units.`, value: fmtN(nOrders), delta: chg(nOrders, prevOrders), point: r => r.orders, fmtPoint: fmtN },
       upo: { label: 'Units per order', tileLabel: 'Units / order', def: 'Average units per order.', value: nOrders ? Math.round(qty / nOrders).toLocaleString('en-IN') : '0', delta: chg(nOrders ? qty / nOrders : 0, prevOrders ? prevUnits / prevOrders : 0) },
-      creditNotesPct: { label: 'Credit notes %', tileLabel: 'Credit notes %', def: `${fmt(cnRevAbs)} · ${fmtN(cnOrders)} orders. ▲/▼ compares the credit-note amount, as desktop.`, value: `${cnPct.toFixed(1)}%`, delta: chg(cnRevAbs, prevCnRev) },
+      creditNotesPct: { label: 'Credit notes %', tileLabel: 'Credit notes %', def: `${fmt(cnRevAbs)} · ${fmtN(cnOrders)} orders. ▲/▼ compares the rate with the previous period; lower is better.`, value: `${cnPct.toFixed(1)}%`, delta: chg(cnPct, prevCnPct), lowerIsBetter: true },
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: skuMatrixData, subCatPrevMap, drrDays: daysInRange(rangeStart, rangeEnd) })
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(regionRows), tiers: tierList(tierRows), states: geoRows(stateRows, 'state'), cities: geoRows(cityRows, 'city'), categories: catRows, totalRev: totalRev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView key={sub} channel="offline" metrics={mMetrics} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView key={sub} channel="offline" metrics={applyParity(mMetrics, par)} par={par} flow={flowCard({ id: 'offline', data, sub })} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
+  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={skuMatrixData} title={`Category Revenue Matrix · Offline${subLabel}`} catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} noReturns  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Mobile KPI list */}
@@ -15484,7 +15982,7 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd }) {
             { label: 'ASP', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ units', badge: chgBadge(asp, prevUnits > 0 ? prevGrossRev / prevUnits : 0) },
             { label: 'Orders', value: fmtN(nOrders), sub: `${fmtN(qty)} units`, badge: chgBadge(nOrders, prevOrders) },
             { label: 'Units / Order', value: nOrders ? Math.round(qty / nOrders).toLocaleString('en-IN') : '0', sub: 'Avg units per order', badge: chgBadge(nOrders ? qty / nOrders : 0, prevOrders ? prevUnits / prevOrders : 0) },
-            { label: 'Credit Notes %', value: `${cnPct.toFixed(1)}%`, sub: `${fmt(cnRevAbs)} · ${fmtN(cnOrders)} orders`, accent: cnPct > 10 ? '#7A1A1A' : undefined, badge: chgBadge(cnRevAbs, prevCnRev) },
+            { label: 'Credit Notes %', value: `${cnPct.toFixed(1)}%`, sub: `${fmt(cnRevAbs)} · ${fmtN(cnOrders)} orders`, accent: cnPct > 10 ? '#7A1A1A' : undefined, badge: chgBadge(cnPct, prevCnPct, true) },
           ].map(k => (
             <div key={k.label} className="kpi-card" style={{ padding: '10px 13px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
               <div className="kpi-label">{k.label}</div>
@@ -15629,21 +16127,21 @@ function InternationalPlaceholderTab() {
   )
 }
 
-function ChannelTab({ data, channel, filters, setFilters, channelView, setChannelView, shopifyView, subCatFirstOrderMap, rangeStart, rangeEnd, onOpenReturns, onRaMenu }) {
+function ChannelTab({ matrixOnly = false, data, channel, filters, setFilters, channelView, setChannelView, shopifyView, subCatFirstOrderMap, rangeStart, rangeEnd, onOpenReturns, onRaMenu }) {
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
   if (channel === 'Shopify') return shopifyView === 'returns'
     ? <D2CReturnAnalysisTab filters={filters} subCatFirstOrderMap={subCatFirstOrderMap} onMenuExtra={onRaMenu} />
-    : <ShopifyTab data={data} filters={filters} setFilters={setFilters} rangeStart={rangeStart} rangeEnd={rangeEnd} onOpenReturns={onOpenReturns} subCatFirstOrderMap={subCatFirstOrderMap} />
-  if (channel === 'Amazon') return <AmazonTab data={data} channelView={channelView} setChannelView={setChannelView} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'Flipkart') return <FlipkartTab data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'Blinkit') return <BlinkitTab data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'Instamart') return <InstaTab data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'Zepto') return <ZeptoTab data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'CRED') return <CredTab data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'Firstcry') return <FirstcryTab data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'Myntra') return <MyntraTab data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'International') return salesMobile ? <SalesMobileView channel="international" /> : <InternationalPlaceholderTab />
+    : <ShopifyTab matrixOnly={matrixOnly} data={data} filters={filters} setFilters={setFilters} rangeStart={rangeStart} rangeEnd={rangeEnd} onOpenReturns={onOpenReturns} subCatFirstOrderMap={subCatFirstOrderMap} />
+  if (channel === 'Amazon') return <AmazonTab matrixOnly={matrixOnly} data={data} channelView={channelView} setChannelView={setChannelView} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  if (channel === 'Flipkart') return <FlipkartTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  if (channel === 'Blinkit') return <BlinkitTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  if (channel === 'Instamart') return <InstaTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  if (channel === 'Zepto') return <ZeptoTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  if (channel === 'CRED') return <CredTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  if (channel === 'Firstcry') return <FirstcryTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  if (channel === 'Myntra') return <MyntraTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  if (channel === 'International') return salesMobile ? <SalesMobileView channel="international" data={{ intl: { rev: data.international?.totals?.rev || 0, orders: data.international?.totals?.orders || 0 } }} /> : <InternationalPlaceholderTab />
   const chOrders = data.orders.filter(o => o.channel === channel)
   const chRows = data.rows.filter(r => r.Channel === channel)
   const rev = chOrders.reduce((s, o) => s + o.rev, 0)
@@ -15832,7 +16330,7 @@ function LaunchDropdown({ value, onChange }) {
         <span style={{ fontSize: 8, color: C.t3, flexShrink: 0 }}>▼</span>
       </div>
       {open && flyoutPos && (
-        <div style={{ position: 'fixed', top: flyoutPos.top, left: flyoutPos.left, zIndex: 500, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.14)', width: 220, overflow: 'hidden' }}>
+        <div className="fd-fly" style={{ position: 'fixed', top: flyoutPos.top, left: flyoutPos.left, zIndex: 500, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 9, boxShadow: '0 8px 28px rgba(0,0,0,.14)', width: 220, overflow: 'hidden' }}>
           {selected && <div onClick={() => { onChange(''); setOpen(false) }} style={{ padding: '9px 14px', fontSize: 12, color: C.t3, cursor: 'pointer', borderBottom: `1px solid ${C.border}` }}>All Product Launch</div>}
           {LAUNCH_OPTS.map(opt => (
             <div key={opt.id} onClick={() => { onChange(opt.id); setOpen(false) }}
@@ -15849,7 +16347,7 @@ function LaunchDropdown({ value, onChange }) {
 // same set of filters in a floating box. `children` are the filter controls to render inside —
 // callers (SalesPage) decide which controls apply per active channel (e.g. Payment Types/Vouchers
 // only render for Shopify), same conditional logic the old always-visible row already used.
-function FilterIconPopover({ children, activeCount }) {
+function FilterIconPopover({ children, activeCount, drawer = false, chips = null, onClear = null }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
 
@@ -15859,6 +16357,8 @@ function FilterIconPopover({ children, activeCount }) {
     return () => document.removeEventListener('mousedown', handler)
   }, [])
 
+  // New desktop layout: the shared right-hand drawer (preview round 2, A8). Same controls, same state, same results.
+  if (drawer) return <FilterDrawer count={activeCount} chips={chips} onClear={onClear}>{children}</FilterDrawer>
   return (
     <div ref={ref} style={{ position: 'relative', flexShrink: 0, marginLeft: 'auto' }}>
       <button onClick={() => setOpen(o => !o)} title="Filters" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, padding: '4px 10px', borderRadius: 7, border: `1px solid ${activeCount > 0 ? C.acm : C.border}`, background: activeCount > 0 ? C.acl : C.card, color: C.t1, cursor: 'pointer' }}>
@@ -15876,11 +16376,28 @@ function FilterIconPopover({ children, activeCount }) {
 }
 
 const SALES_KEY_MAP = { 'all': 'sales:all', 'shopify': 'sales:shopify', 'ebo': 'sales:ebo', 'amazon': 'sales:amazon', 'flipkart': 'sales:flipkart', 'blinkit': 'sales:blinkit', 'cred': 'sales:cred', 'firstcry': 'sales:firstcry', 'instamart': 'sales:instamart', 'zepto': 'sales:zepto', 'myntra': 'sales:myntra', 'international': 'sales:international', 'offline': 'sales:offline' }
-function SalesPage({ data, filters, setFilters, activeTab, setActiveTab, fetchData, channelView, setChannelView, offlineSub, setOfflineSub, shopifyView, setShopifyView, d2cSubChannelFromUrl, onD2cSubChange, allowedTabs, subCatFirstOrderMap = {}, setPage, onMenu }) {
+const SALES_PREV_DETAILS = ['sales_detail']
+function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFilters, activeTab, setActiveTab, fetchData, channelView, setChannelView, offlineSub, setOfflineSub, shopifyView, setShopifyView, d2cSubChannelFromUrl, onD2cSubChange, allowedTabs, subCatFirstOrderMap = {}, setPage, onMenu }) {
   const allowedSalesTabs = TABS.filter(t => !allowedTabs || allowedTabs.includes(SALES_KEY_MAP[t.id]))
   // Exports read the sales_detail group of /api/bq (staged loading) — disabled until it has loaded.
   const salesDetailReady = useDetailReady()
   const filteredData = data
+  // Geography option lists: kept while the next response loads, so the controls never vanish mid-load
+  const regionOpts = useStickyOptions((data?.regionRows || []).map(r => r.region).filter(Boolean), activeTab)
+  const tierOpts = useStickyOptions((data?.tierRows || []).map(r => r.tier).filter(Boolean), activeTab)
+  const geoStateOpts = useStickyOptions(Object.keys(data?.stateMap || {}).filter(k => k.length > 3 && (data.stateMap[k]?.rev || 0) > 0).sort(), activeTab)
+  const cityOpts = useStickyOptions([...new Set((data?.cityRows || []).map(r => r.city).filter(Boolean))].sort(), activeTab)
+  const salesBpP = useBreakpoint()
+  const phoneSales = salesBpP.width < 1024 || salesBpP.isPhoneLandscape // phone / tablet read the same headline changes (SalesPrevContext)
+  const prevFast = useSalesPrev(desktopV2 || phoneSales ? data : null, filters, desktopV2 || phoneSales ? prevLoaders : null) // same request as the Overview: headline changes
+  // + region / tier / SKU rows of the previous period: ~8 MB, read only by the cards below the fold, so it is requested
+  // when one of them nears the screen (useNeedPrevDetail) and not on page load.
+  const [wantPrevDet, setWantPrevDet] = useState(false)
+  const needPrevDet = useCallback(() => setWantPrevDet(true), [])
+  const prevDet = useSalesPrev(desktopV2 ? data : null, filters, desktopV2 ? prevLoaders : null, SALES_PREV_DETAILS, wantPrevDet)
+  const prevState = useMemo(() => ({ ...(prevFast.prev && prevDet.prev ? { ...prevFast, prev: { ...prevFast.prev, regionRows: prevDet.prev.regionRows, tierRows: prevDet.prev.tierRows, skuRev: prevDet.prev.skuRev,
+    // channel tabs: each channel's own region / tier / SKU rows come from the detail phase too
+    ch: Object.fromEntries(Object.entries(prevFast.prev.ch || {}).map(([k, v]) => { const dv = prevDet.prev.ch?.[k]; return [k, v && dv ? { ...v, regionRows: dv.regionRows, tierRows: dv.tierRows, skuRev: dv.skuRev, ...(dv.off ? { off: { ...(v.off || {}), ...dv.off } } : {}) } : v] })) } } : prevFast), needDetail: needPrevDet }), [prevFast, prevDet, needPrevDet])
 
   // Return Analysis opened from Sales → D2C (the phone entry card or "⋯"): remember the D2C sub-tab
   // and scroll position so the page's back arrow (or Back) returns to the same spot.
@@ -15910,6 +16427,7 @@ function SalesPage({ data, filters, setFilters, activeTab, setActiveTab, fetchDa
   const [amzExportOpen, setAmzExportOpen] = useState(false)
   const [fkExportOpen, setFkExportOpen] = useState(false)
   const [blExportOpen, setBlExportOpen] = useState(false)
+  const [eboExportOpen, setEboExportOpen] = useState(false)
   const [insExportOpen, setInsExportOpen] = useState(false)
   const [ztExportOpen, setZtExportOpen] = useState(false)
   const [crExportOpen, setCrExportOpen] = useState(false)
@@ -16272,6 +16790,24 @@ function SalesPage({ data, filters, setFilters, activeTab, setActiveTab, fetchDa
   }
 
   // ── Blinkit ──────────────────────────────────────────────────────────────
+  // EBO (new desktop layout): Day-wise & SKU, Top states & cities, Full export — all from the data already on the page
+  const handleEBOExport = (type) => {
+    setEboExportOpen(false)
+    const v = v2ChannelView(filteredData || {}, 'ebo'), dateTag = `${filters.start}_${filters.end}`
+    const dayRows = v.dailyArr.map(d => ({ Date: d.date, 'Gross Rev': Math.round(d.EBO), 'Net Rev (est.)': Math.round(d.EBO_net), Orders: d.EBO_o, Units: d.EBO_u }))
+    const skuRows = v.skuRows.slice().sort((a, b) => b.rev - a.rev).map(r => ({ Category: r.category, Product: r.subCategory, SKU: r.sku, Units: r.units, 'Gross Rev': Math.round(r.rev), 'Net Rev': Math.round(r.exc_rev) }))
+    const stTot = Object.values(v.stateMap).reduce((t, x) => t + x.rev, 0), ctTot = v.cityRows.reduce((t, x) => t + (x.rev || 0), 0)
+    const stSheet = Object.entries(v.stateMap).sort((a, b) => b[1].rev - a[1].rev).map(([k, x]) => ({ State: k, 'Gross Rev': Math.round(x.rev), Orders: x.orders, 'Share %': stTot > 0 ? +(x.rev / stTot * 100).toFixed(1) : 0 }))
+    const ctSheet = v.cityRows.slice().sort((a, b) => b.rev - a.rev).map(c => ({ City: c.city, State: c.state, Region: c.region, 'Gross Rev': Math.round(c.rev), Orders: c.orders, 'Share %': ctTot > 0 ? +(c.rev / ctTot * 100).toFixed(1) : 0 }))
+    const stores = v2EntityRows(filteredData || {}, 'ebo').rows.map(r => ({ Store: r.name, 'Gross Rev': Math.round(r.value), 'Net Rev': Math.round(r.net || 0), Orders: r.orders, Units: r.units }))
+    const wb = XLSX.utils.book_new()
+    if (type === 'sku') { XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dayRows), 'Day-wise'); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(skuRows), 'Category SKU'); XLSX.writeFile(wb, `ebo_sku_${dateTag}.xlsx`) }
+    else if (type === 'states') { XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stSheet), 'Top States'); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ctSheet), 'Top Cities'); XLSX.writeFile(wb, `ebo_geo_${dateTag}.xlsx`) }
+    else if (type === 'all') {
+      for (const [n, r] of [['Day-wise', dayRows], ['Stores', stores], ['Category SKU', skuRows], ['Top States', stSheet], ['Top Cities', ctSheet]]) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(r), n)
+      XLSX.writeFile(wb, `ebo_full_export_${dateTag}.xlsx`)
+    }
+  }
   const handleBlExport = (type) => {
     setBlExportOpen(false)
     const bl = (filteredData || {}).blinkit || {}
@@ -16476,8 +17012,8 @@ function SalesPage({ data, filters, setFilters, activeTab, setActiveTab, fetchDa
       })
       return Object.values(m).sort((a,b) => a.date.localeCompare(b.date)).map(r => ({
         'Date': r.date, 'Orders': r.orders, 'Units': r.units,
-        'Gross Revenue': Math.round(r.rev), 'Credit Notes': Math.round(r.cnRev),
-        'Net Revenue': Math.round((r.excRev || 0) - (r.cnExcRev || 0)),
+        'Gross Revenue': Math.round(r.rev), 'Credit Notes (incl. GST)': Math.round(r.cnRev),
+        'Net Revenue': Math.round(offlineNetFromParts(r.excRev, r.cnExcRev)),
       }))
     }
 
@@ -16565,6 +17101,7 @@ function SalesPage({ data, filters, setFilters, activeTab, setActiveTab, fetchDa
     })
     const stateRows = Object.entries(stateMap).map(([k, v]) => ({ state: k, rev: v.rev, orders: v.orders, cities: v.cities?.size ?? 0 })).sort((a, b) => b.rev - a.rev)
 
+    let totalRows = [], dayRows = [], catRows = [] // declared here: the 'all' export also reads them after the block below (was a ReferenceError)
     if (type === 'channel' || type === 'all') {
       const { dailyArr: dArr = [] } = d
       const knownChannels = sortedCh.map(([ch]) => ch)
@@ -16575,7 +17112,6 @@ function SalesPage({ data, filters, setFilters, activeTab, setActiveTab, fetchDa
           chUnitsMap[ch] = (chUnitsMap[ch] || 0) + (day[`${ch}_u`] || 0)
         })
       })
-      const totalRows = []
       sortedCh.forEach(([ch, v]) => {
         const chLabel = ch === 'offline_sales' ? 'Offline Sales' : ch === 'Shopify' ? 'D2C' : ch
         const chOrders = v.orders?.size ?? v.orders ?? 0
@@ -16590,7 +17126,6 @@ function SalesPage({ data, filters, setFilters, activeTab, setActiveTab, fetchDa
         })
       })
       // Sheet 2: Day-wise (date × channel)
-      const dayRows = []
       ;[...dArr].sort((a, b) => (a.date || '').localeCompare(b.date || '')).forEach(day => {
         knownChannels.forEach(ch => {
           const rev = day[ch] || 0
@@ -16608,7 +17143,6 @@ function SalesPage({ data, filters, setFilters, activeTab, setActiveTab, fetchDa
         })
       })
       // Sheet 3: Category Breakdown (channel × category × sub-category)
-      const catRows = []
       const chCatMap = {}
       allSkuRows.forEach(x => {
         const ch = x.channel === 'Shopify' ? 'D2C' : x.channel === 'offline_sales' ? 'Offline Sales' : (x.channel || 'Unknown')
@@ -16741,12 +17275,14 @@ function SalesPage({ data, filters, setFilters, activeTab, setActiveTab, fetchDa
   // Sync D2C subChannel from URL into filters
   useEffect(() => {
     if (activeTab !== 'shopify' || d2cSubChannelFromUrl === null) return
+    // new layout: Return analysis opens on the D2C sub-tab it was opened from (MyFrido / Mobility / Overall) and keeps it
+    if (desktopV2 && shopifyView === 'returns') return
     setFilters(f => {
       const cur = f.subChannel || ''
       if (cur === d2cSubChannelFromUrl) return f
       return { ...f, subChannel: d2cSubChannelFromUrl }
     })
-  }, [d2cSubChannelFromUrl, activeTab])
+  }, [d2cSubChannelFromUrl, activeTab, desktopV2, shopifyView])
 
   // Intercept setFilters to detect D2C subChannel changes and update URL
   const setFiltersWrapped = useCallback((updater) => {
@@ -16785,7 +17321,36 @@ function SalesPage({ data, filters, setFilters, activeTab, setActiveTab, fetchDa
     : activeTab === 'shopify' ? <D2CSubChannelToggle data={data} filters={filters} setFilters={setFiltersWrapped} />
     : activeTab === 'amazon' ? <AmazonChannelViewToggle channelView={channelView} setChannelView={setChannelView} />
     : activeTab === 'offline' ? <OfflineSubToggle sub={offlineSub} setSub={setOfflineSub} />
+    : desktopV2 ? null
     : <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 14px', borderRadius: 7, background: C.acs, color: C.acd, display: 'inline-block' }}>{TABS.find(t => t.id === activeTab)?.label || ''}</span>
+
+  // New desktop layout (admin "Use new layout"): every channel tab uses the Overall template (ChannelTabV2). Phone/tablet and the old layout
+  // never take this path. D2C's Return analysis page stays the existing view for now.
+  const v2Chan = desktopV2 && !!V2_CHANNELS[activeTab] && !(activeTab === 'shopify' && shopifyView === 'returns')
+  const v2Ret = desktopV2 && activeTab === 'shopify' && shopifyView === 'returns' // new layout: D2C Return analysis page
+  const v2SubTabs = (() => {
+    if (!v2Chan) return null
+    if (activeTab === 'shopify') {
+      const keys = data?.allSubChannels?.length ? data.allSubChannels : Object.keys(data?.subChannelMap || {}).filter(k => !['International', 'Shopify B2B', 'Shopify International', 'Unknown', 'Retail Store'].includes(k))
+      if (!keys.length) return null
+      const sel = (filters.subChannel || '').split(',').map(x => x.trim()).filter(v => v && v !== 'ShopifyIndia' && v !== 'International')
+      const active = sel[0] || null
+      return { opts: [{ id: null, label: 'Overall', active: !active }, ...keys.map(k => ({ id: k, label: k, active: active === k }))], onPick: id => setFiltersWrapped(f => ({ ...f, subChannel: id == null ? 'ShopifyIndia' : (active === id ? 'ShopifyIndia' : id) })) }
+    }
+    if (activeTab === 'amazon') return { opts: [['all', 'Overall'], ['sc', 'Seller Central'], ['vc', 'Vendor Central']].map(([id, label]) => ({ id, label, active: channelView === id })), onPick: setChannelView }
+    if (activeTab === 'offline') return { opts: OFFLINE_SUB_OPTIONS.map(o => ({ id: o.id, label: o.label, active: offlineSub === o.id })), onPick: setOfflineSub }
+    return null
+  })()
+  const v2CatDaily = useCallback((channel, subChannel) => authFetch(`${import.meta.env.VITE_API_URL || ''}/api/cat-daily`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start: filters.start, end: filters.end, channel, ...(subChannel ? { subChannel } : {}) }) }).then(r => { if (!r.ok) throw new Error('cat-daily'); return r.json() }).then(j => j.subCatDateMap || {}), [filters.start, filters.end])
+  const v2Matrix = () => {
+    const common = { rangeStart: filters.start, rangeEnd: filters.end, data: filteredData, matrixOnly: true }
+    if (activeTab === 'shopify') return <ChannelTab {...common} channel="Shopify" filters={filters} setFilters={setFilters} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} onOpenReturns={openReturns} onRaMenu={setRaMenu} />
+    if (activeTab === 'ebo') return <EBOTab {...common} />
+    if (activeTab === 'offline') return <OfflineTab {...common} sub={offlineSub} setSub={setOfflineSub} />
+    if (activeTab === 'amazon') return <ChannelTab {...common} channel="Amazon" channelView={channelView} setChannelView={setChannelView} />
+    const name = { flipkart: 'Flipkart', blinkit: 'Blinkit', cred: 'CRED', firstcry: 'Firstcry', instamart: 'Instamart', zepto: 'Zepto', myntra: 'Myntra' }[activeTab]
+    return name ? <ChannelTab {...common} channel={name} /> : null
+  }
 
   // Phone header "⋯" menu: the desktop Export menu's options and handlers for this tab, plus D2C's
   // Return Analysis view (the desktop's "Return Analysis" button); on that view, "Back to D2C".
@@ -16811,32 +17376,17 @@ function SalesPage({ data, filters, setFilters, activeTab, setActiveTab, fetchDa
     + (filters.paymentType ? filters.paymentType.split(',').filter(Boolean).length : 0)
     + (filters.voucher ? filters.voucher.split(',').filter(Boolean).length : 0)
     + (filters.productAge ? 1 : 0)
+    + (desktopV2 ? (filters.region?.length || 0) + (filters.tier?.length || 0) + (filters.state?.length || 0) + (filters.city ? 1 : 0) : 0)
 
-  if (!filteredData) return null
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {/* Tab bar */}
-      <div className="sales-tabs">
-        {TABS.map(tab => {
-          const allowed = !allowedTabs || allowedTabs.includes(SALES_KEY_MAP[tab.id])
-          const isActive = activeTab === tab.id
-          return (
-            <button key={tab.id}
-              onClick={() => { if (!allowed) return; setActiveTab(tab.id); setFilters(f => ({ ...f, subChannel: '', voucher: '', channelGroup: [], category: [], subCategory: [], sku: [], paymentType: '', productAge: '' })) }}
-              className={`stab${isActive ? ' active' : ''}`}
-              style={{ ...(tab.id === 'all' ? { fontWeight: isActive ? 800 : 700, fontSize: 13 } : {}), ...(!allowed ? { opacity: 0.35, cursor: 'not-allowed', pointerEvents: 'auto' } : {}) }}>
-              {tab.logo && <img src={tab.logo} alt="" style={{ width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: 'contain', filter: tab.id === 'cred' ? 'invert(1)' : 'none' }} />}
-              {tab.label}
-            </button>
-          )
-        })}
-      </div>
-      {/* Fixed bar: per-channel toggle on the left, filter icon on the right */}
-      <div className="fbar">
-        <div className="fbar-inner" style={{ width: '100%', justifyContent: 'space-between' }}>
-          <div>{channelToggle}</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
-            {activeTab === 'shopify' && (
+  // Applied filters as chips under the tabs (new layout): one per value, "Category: Footwear ×"; the sub-channel is the D2C sub-tab, not a filter.
+  const salesDrawerChips = activeSalesFilters(filters).filter(i => i.key !== 'subChannel').flatMap(i => {
+    const d = SALES_FILTERS.find(x => x.key === i.key)
+    return chipsFor(i.label, i.values.map(v => (d?.show ? d.show(v) : v)), rest => setFilters(setSalesFilter(i.key, i.values.filter(v => rest.includes(d?.show ? d.show(v) : v)))), i.key)
+  })
+
+  const rightCtl = (
+    <div className={desktopV2 ? 'rc2' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
+            {activeTab === 'shopify' && !v2Chan && !v2Ret && (
               <button onClick={() => setShopifyView(shopifyView === 'returns' ? 'overview' : 'returns')}
                 className={`tool-btn${shopifyView === 'returns' ? ' is-active' : ''}`} aria-pressed={shopifyView === 'returns'}>
                 {shopifyView === 'returns' ? '← Back to Overview' : 'Return Analysis'}
@@ -16916,6 +17466,27 @@ function SalesPage({ data, filters, setFilters, activeTab, setActiveTab, fetchDa
                     <div style={{ position: 'absolute', top: 30, right: 0, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 8, boxShadow: '0 4px 14px rgba(0,0,0,.10)', zIndex: 999, minWidth: 190, padding: '4px 0' }}>
                       {[['sku','Category SKU'],['states','Top States & Cities'],['all','Full Export']].map(([key, label]) => (
                         <div key={key} onClick={() => handleBlExport(key)}
+                          style={{ padding: '5px 14px', fontSize: 12, color: C.t1, fontWeight: key === 'all' ? 700 : 500, cursor: 'pointer', borderTop: key === 'all' ? `1px solid ${C.border}` : 'none' }}
+                          onMouseEnter={e => e.currentTarget.style.background = C.bg}
+                          onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                        >{label}</div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+            {activeTab === 'ebo' && isDesktopNL() && (
+              <div style={{ position: 'relative' }}>
+                <button disabled={!salesDetailReady} title={salesDetailReady ? undefined : 'Available once the detail data has loaded'} onClick={() => setEboExportOpen(o => !o)} style={{ opacity: salesDetailReady ? 1 : 0.5,  fontSize: 12, fontWeight: 600, padding: '5px 12px', borderRadius: 8, border: `1px solid ${C.border2}`, background: C.card, color: C.t1, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}>
+                  ↓ Export <span style={{ fontSize: 10, color: C.t3 }}>▾</span>
+                </button>
+                {eboExportOpen && (
+                  <>
+                    <div onClick={() => setEboExportOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 998 }} />
+                    <div style={{ position: 'absolute', top: 30, right: 0, background: C.card, border: `1px solid ${C.border2}`, borderRadius: 8, boxShadow: '0 4px 14px rgba(0,0,0,.10)', zIndex: 999, minWidth: 190, padding: '4px 0' }}>
+                      {[['sku','Day-wise & SKU'],['states','Top States & Cities'],['all','Full Export']].map(([key, label]) => (
+                        <div key={key} onClick={() => handleEBOExport(key)}
                           style={{ padding: '5px 14px', fontSize: 12, color: C.t1, fontWeight: key === 'all' ? 700 : 500, cursor: 'pointer', borderTop: key === 'all' ? `1px solid ${C.border}` : 'none' }}
                           onMouseEnter={e => e.currentTarget.style.background = C.bg}
                           onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
@@ -17073,10 +17644,22 @@ function SalesPage({ data, filters, setFilters, activeTab, setActiveTab, fetchDa
                 )}
               </div>
             )}
-            <FilterIconPopover activeCount={activeFilterCount}>
+            <FilterIconPopover activeCount={activeFilterCount} drawer={desktopV2} chips={desktopV2 ? salesDrawerChips : null} onClear={() => setFilters(clearAllSalesFilters)}>
             <SearchableSelect multi options={cats} value={filters.category || []} onChange={v => setFilters(f => ({ ...f, category: v, subCategory: [] }))} placeholder="All Categories" />
             <SearchableSelect multi options={subCats} value={filters.subCategory || []} onChange={v => setFilters(f => ({ ...f, subCategory: v }))} placeholder="All Sub-categories" dropdownWidth={320} />
             <SearchableSelect multi options={skuOpts} value={filters.sku || []} onChange={v => setFilters(f => ({ ...f, sku: v }))} placeholder="All SKUs" dropdownWidth={280} />
+            {desktopV2 && (
+              <SearchableSelect multi options={regionOpts} value={filters.region || []} onChange={v => setFilters(f => ({ ...f, region: v }))} placeholder="All Regions" />
+            )}
+            {desktopV2 && (
+              <SearchableSelect multi options={tierOpts} value={filters.tier || []} onChange={v => setFilters(f => ({ ...f, tier: v }))} placeholder="All City tiers" />
+            )}
+            {desktopV2 && (
+              <SearchableSelect multi options={geoStateOpts} value={filters.state || []} onChange={v => setFilters(f => ({ ...f, state: v }))} placeholder="All States" dropdownWidth={260} />
+            )}
+            {desktopV2 && (
+              <SearchableSelect options={cityOpts} value={filters.city || ''} onChange={v => setFilters(f => ({ ...f, city: v }))} placeholder="All Cities" dropdownWidth={260} />
+            )}
             {activeTab === 'shopify' && paymentTypeOpts.length > 0 && (
               <SearchableSelect multi options={paymentTypeOpts} value={(filters.paymentType ? filters.paymentType.split(',').map(x => x.trim()).filter(Boolean) : [])} onChange={v => setFilters(f => ({ ...f, paymentType: v.join(',') }))} placeholder="All Payment Types" dropdownWidth={220} />
             )}
@@ -17087,29 +17670,61 @@ function SalesPage({ data, filters, setFilters, activeTab, setActiveTab, fetchDa
             <button onClick={() => setFilters(f => ({ ...f, category: [], subCategory: [], sku: [], subChannel: '', voucher: '', region: [], tier: [], state: [], city: '', channelGroup: [], productAge: '' }))} className="fclr">✕ Clear</button>
             </FilterIconPopover>
           </div>
+  )
+  if (!filteredData) return null
+  return (
+    <SalesPrevContext.Provider value={prevState}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      {/* Tab bar */}
+      {(desktopV2 ? ch => <ScrollTabs activeKey={activeTab} right={rightCtl}>{ch}</ScrollTabs> : ch => <div className="sales-tabs">{ch}</div>)(
+        TABS.map(tab => {
+          const allowed = !allowedTabs || allowedTabs.includes(SALES_KEY_MAP[tab.id])
+          const isActive = activeTab === tab.id
+          return (
+            <button key={tab.id}
+              onClick={() => { if (!allowed) return; setActiveTab(tab.id); setFilters(f => ({ ...f, subChannel: '', voucher: '', channelGroup: [], category: [], subCategory: [], sku: [], paymentType: '', productAge: '' })) }}
+              className={`stab${isActive ? ' active' : ''}`}
+              style={{ ...(tab.id === 'all' ? { fontWeight: isActive ? 800 : 700, fontSize: 13 } : {}), ...(!allowed ? { opacity: 0.35, cursor: 'not-allowed', pointerEvents: 'auto' } : {}) }}>
+              {tab.logo && <img src={tab.logo} alt="" style={{ width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: 'contain', filter: tab.id === 'cred' ? 'invert(1)' : 'none' }} />}
+              {tab.label}
+            </button>
+          )
+        }))}
+      {/* Fixed bar: per-channel toggle on the left, filter icon on the right (new layout: the right side lives in the pill strip above) */}
+      {desktopV2 ? ((channelToggle && !v2Chan && !v2Ret) ? <div className="fbar"><div className="fbar-inner" style={{ width: '100%' }}><div>{channelToggle}</div></div></div> : null) : (
+      <div className="fbar">
+        <div className="fbar-inner" style={{ width: '100%', justifyContent: 'space-between' }}>
+          <div>{channelToggle}</div>
+          {rightCtl}
         </div>
       </div>
+      )}
       {/* Content */}
-      <div className="page-scroll" ref={salesScrollRef}>
-        {activeTab === 'all' && <AllTab data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} setPage={setPage} allowedTabs={allowedTabs}
+      <div className={desktopV2 ? 'page-scroll pg-strip' : 'page-scroll'} ref={salesScrollRef}>
+        {activeTab === 'all' && <AllTab v2={desktopV2} prevState={prevState} data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} setPage={setPage} allowedTabs={allowedTabs}
           onOpenChannel={id => { if (allowedTabs && !allowedTabs.includes(SALES_KEY_MAP[id])) return; setActiveTab(id); setFilters(f => ({ ...f, subChannel: '', voucher: '', channelGroup: [], category: [], subCategory: [], sku: [], paymentType: '', productAge: '' })) }} />}
-        {activeTab === 'shopify' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Shopify" filters={filters} setFilters={setFilters} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} onOpenReturns={openReturns} onRaMenu={setRaMenu} />}
-        {activeTab === 'ebo' && <EBOTab data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} />}
-        {activeTab === 'amazon' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Amazon" channelView={channelView} setChannelView={setChannelView} />}
-        {activeTab === 'flipkart' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Flipkart" />}
-        {activeTab === 'blinkit' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Blinkit" />}
-        {activeTab === 'cred' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="CRED" />}
-        {activeTab === 'firstcry' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Firstcry" />}
-        {activeTab === 'instamart' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Instamart" />}
-        {activeTab === 'zepto' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Zepto" />}
-        {activeTab === 'myntra' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Myntra" />}
-        {activeTab === 'international' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="International" />}
-        {activeTab === 'offline' && <OfflineTab data={filteredData} sub={offlineSub} setSub={setOfflineSub} rangeStart={filters.start} rangeEnd={filters.end} />}
+        {v2Chan && <ChannelTabV2 id={activeTab} data={filteredData} filters={filters} prevState={prevState} logos={CHANNEL_LOGOS} subTabs={v2SubTabs} offlineSub={offlineSub} amzView={channelView}
+          onOpenAnalysis={activeTab === 'shopify' ? openReturns : null} renderMatrix={activeTab === 'international' ? null : v2Matrix} catDailyFetch={v2CatDaily}
+          reasonsNode={activeTab === 'shopify' ? <div className="rr2"><DetailGate label="Loading return reasons" height={220}><ShopifyReturnReasonsTable reasons={filteredData?.shopify?.returnReasons || []} /></DetailGate></div> : activeTab === 'ebo' ? <div className="rr2"><DetailGate label="Loading return reasons" height={220}><ShopifyReturnReasonsTable reasons={filteredData?.ebo?.returnReasons || []} /></DetailGate></div> : null} />}
+        {v2Ret && <ReturnAnalysisV2 expectedPct={d2cExpectedReturn(filteredData, filters.subChannel)} filters={filters} setFilters={setFilters} subCatFirstOrderMap={subCatFirstOrderMap} onBack={() => (onD2cSubChange ? onD2cSubChange(peekSalesSpot()?.sub || 'overall') : setShopifyView('overview'))} onMenuExtra={setRaMenu} />}
+        {!v2Chan && !v2Ret && activeTab === 'shopify' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Shopify" filters={filters} setFilters={setFilters} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} onOpenReturns={openReturns} onRaMenu={setRaMenu} />}
+        {!v2Chan && activeTab === 'ebo' && <EBOTab data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} />}
+        {!v2Chan && activeTab === 'amazon' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Amazon" channelView={channelView} setChannelView={setChannelView} />}
+        {!v2Chan && activeTab === 'flipkart' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Flipkart" />}
+        {!v2Chan && activeTab === 'blinkit' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Blinkit" />}
+        {!v2Chan && activeTab === 'cred' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="CRED" />}
+        {!v2Chan && activeTab === 'firstcry' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Firstcry" />}
+        {!v2Chan && activeTab === 'instamart' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Instamart" />}
+        {!v2Chan && activeTab === 'zepto' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Zepto" />}
+        {!v2Chan && activeTab === 'myntra' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Myntra" />}
+        {!v2Chan && activeTab === 'international' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="International" />}
+        {!v2Chan && activeTab === 'offline' && <OfflineTab data={filteredData} sub={offlineSub} setSub={setOfflineSub} rangeStart={filters.start} rangeEnd={filters.end} />}
         {activeTab === 'qc' && <QCTab data={filteredData} />}
         {activeTab === 'ops' && <OpsTab data={filteredData} />}
         {activeTab === 'cx' && <CXTab data={filteredData} />}
       </div>
     </div>
+    </SalesPrevContext.Provider>
   )
 }
 
@@ -17466,15 +18081,18 @@ function HeroSparkCard({ c }) {
   )
 }
 
-function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, refreshTick = 0 }) {
+function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, refreshTick = 0, v2 = false, onStatus }) {
   // C2 (Suraj 27 Oct): one payback, in months, on margin, shown the same on Acquisition and Spend &
   // Discounts (laptop and phone: customerDerive paybackMargin / paybackMonthsOf). Fixed 35% for now;
   // using the P&L D2C CM1 % is in docs/BACKLOG.md.
   const { margin: payMargin, label: payMarginLabel } = paybackMargin()
   const paybackMonthsOf = k => paybackMonthsOfShared(k, payMargin)
   const [custData, setCustData] = useState(null)
+  const [custRange, setCustRange] = useState(null)
   const [custError, setCustError] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [loadedAt, setLoadedAt] = useState(null)
+  useEffect(() => { if (onStatus) onStatus({ loading, at: loadedAt?.t ?? null, file: !!loadedAt?.file }) }, [onStatus, loading, loadedAt])
   const [crossFilter, setCrossFilter] = useState('Category')
   const [granularity, setGranularity] = useState('daily')
   const [spendGranularity, setSpendGranularity] = useState('daily')
@@ -17507,7 +18125,8 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
   const custMobile = bpCust.width < 1024
   const custPhoneHeader = bpCust.width <= 768 || bpCust.isPhoneLandscape
 
-  const custFetchKey = `${filters?.start}|${filters?.end}|${refreshTick}`
+  const [custRetryN, setCustRetryN] = useState(0)   // Try again on the failed card
+  const custFetchKey = `${filters?.start}|${filters?.end}|${refreshTick}|${custRetryN}`
   const prevCustFetchKey = useRef(null)
   useEffect(() => {
     if (!filters?.start || !filters?.end) return
@@ -17516,13 +18135,15 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
     setLoading(true)
     setCustError(null)
     // The hourly pre-built answer (public/customer-data.json) when it holds exactly this range, else the route, as before.
-    loadView('customer', { start: filters.start, end: filters.end })
+    let fileAsOf = null // set when the answer came from the prebuilt file
+    loadViewMeta('customer', { start: filters.start, end: filters.end })
+      .then(m => { fileAsOf = m ? m.asOf : null; return m ? m.view : null })
       .then(v => v || authFetch(`${API}/api/customer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ start: filters.start, end: filters.end }),
       }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() }))
-      .then(d => { setCustData(d); setLoading(false) })
+      .then(d => { setCustData(d); setCustRange({ start: filters.start, end: filters.end }); setLoadedAt({ t: fileAsOf ? new Date(fileAsOf).getTime() : Date.now(), file: !!fileAsOf }); setLoading(false) })
       .catch(e => { setCustError(e.message); setLoading(false) })
   }, [custFetchKey])
 
@@ -17543,6 +18164,19 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
     </div>
   )
 
+  if (v2 && !custMobile) return (
+    <Suspense fallback={isDesktopNL() ? <PageSkeleton layout="customer" label="Loading customer data" /> : <div style={{ padding: 40, textAlign: 'center', color: '#76807b', fontSize: 13 }}>Loading customer data…</div>}>
+      <CustomerIntelV2 data={custData} range={custRange} loading={loading} error={custError} onRetry={() => setCustRetryN(n => n + 1)} filters={filters} tab={activeTab} setTab={setActiveTab} />
+    </Suspense>
+  )
+
+  // Phone / tablet: tabs stay on screen, every card shows its phone-shaped skeleton (first load and every date / refresh reload); a failure is one card with Try again.
+  if (custMobile && (loading || custError)) return (
+    <div style={{ background: CP.bg, fontFamily: 'Space Grotesk, var(--font)' }}>
+      {tabBar}
+      <div style={{ padding: 12 }}><MSkeletonStack kind="dash" error={!loading && custError ? custError : null} retry={() => setCustRetryN(n => n + 1)} label="Loading customer data" /></div>
+    </div>
+  )
   if (loading) return (
     <div style={{ background: CP.bg, fontFamily: 'Space Grotesk, var(--font)' }}>
       {tabBar}
@@ -17778,7 +18412,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
             { label: 'Gross Rev (ex GST)',   cur: kpis.grossExcGst || 0,           prev: prevKpis.grossExcGst || 0,           f: fmt },
             { label: 'Net Rev (ex GST)',     cur: kpis.netRevenue || 0,             prev: prevKpis.netRevenue || 0,            f: fmt },
             { label: 'Repeat Rev %',         cur: (kpis.repeatRevenueRate||0)*100,  prev: (prevKpis.repeatRevenueRate||0)*100, f: v => `${v.toFixed(1)}%` },
-            { label: 'LTV (12-mo revenue)',  cur: kpis.ltv12 || 0,                 prev: pLtv12,                              f: fmt, maturing: !pLtv12 },
+            { label: 'LTV (12-mo revenue)',  cur: kpis.ltv12 || 0,                 prev: pLtv12,                              f: fmtUnit, maturing: !pLtv12 },
             { label: 'LTV : CAC',            cur: kpis.ltvCac || 0,                prev: pLtvCac,                             f: v => `${v.toFixed(2)}×`, maturing: !pLtvCac, ltvCacRow: true },
           ]
 
@@ -17898,12 +18532,12 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                   return gs > 0 ? (r.repeatRevenue || 0) / gs * 100 : 0
                 })
                 const heroCards = [
-                  { label: 'GROSS SALES', value: fmt(kpis.grossSales), sub: `${fmtN(kpis.totalOrders||0)} orders · AOV ${fmt(kpis.aov)}`, badge: chgBadgeCp(kpis.grossSales, prevKpis.grossSales), accent: C.acc, valColor: C.t1, sparkVals: dailyVals, sparkColor: C.acm, fmt: v => fmt(v) },
+                  { label: 'GROSS SALES', value: fmt(kpis.grossSales), sub: `${fmtN(kpis.totalOrders||0)} orders · AOV ${fmtUnit(kpis.aov)}`, badge: chgBadgeCp(kpis.grossSales, prevKpis.grossSales), accent: C.acc, valColor: C.t1, sparkVals: dailyVals, sparkColor: C.acm, fmt: v => fmt(v) },
                   { label: 'TOTAL CUSTOMERS', value: fmtN(kpis.totalCustomers), sub: `${fmtN(kpis.newCustomers||0)} new · ${fmtN(kpis.returningCustomers||0)} returning`, badge: chgBadgeCp(kpis.totalCustomers, prevKpis.totalCustomers), accent: C.acc, valColor: C.t1, sparkVals: newCustVals, sparkColor: C.acm, fmt: v => fmtN(v) },
                   { label: 'TOTAL AD SPEND', value: fmt(kpis.totalSpend), sub: `Meta ${fmt(kpis.metaSpend)} · Google ${fmt(kpis.googleSpend)} · Add. ${fmt(kpis.additionalSpend || 0)}`, badge: chgBadgeCp(kpis.totalSpend, prevKpis.totalSpend), accent: C.acc, valColor: C.t1, sparkVals: spendVals, sparkColor: C.acm, fmt: v => fmt(v) },
                   { label: 'ROAS', value: `${(kpis.roas||0).toFixed(2)}x`, sub: 'Gross Rev (Ex GST) / Ad Spend', badge: chgBadgeCp(kpis.roas, prevKpis.roas), accent: C.acc, valColor: C.acm, sparkVals: roasVals, sparkColor: C.acm, fmt: v => `${v.toFixed(2)}x` },
-                  { label: 'CAC', value: fmt(kpis.cac), sub: 'Total Spend (incl. offline) / New Customers', badge: chgBadgeCp(kpis.cac, prevKpis.cac, true), accent: C.acc, valColor: C.t1, sparkVals: cacVals, sparkColor: C.acm, fmt: v => fmt(v) },
-                  { label: 'LTV (12-MO REVENUE)', value: fmt(kpis.ltv12 || 0), sub: 'Revenue per customer, last 12 months', badge: null, accent: C.acc, valColor: C.t1, sparkVals: dailyVals, sparkColor: C.acm, fmt: v => fmt(v) },
+                  { label: 'CAC', value: fmtUnit(kpis.cac), sub: 'Total Spend (incl. offline) / New Customers', badge: chgBadgeCp(kpis.cac, prevKpis.cac, true), accent: C.acc, valColor: C.t1, sparkVals: cacVals, sparkColor: C.acm, fmt: v => fmt(v) },
+                  { label: 'LTV (12-MO REVENUE)', value: fmtUnit(kpis.ltv12 || 0), sub: 'Revenue per customer, last 12 months', badge: null, accent: C.acc, valColor: C.t1, sparkVals: dailyVals, sparkColor: C.acm, fmt: v => fmtUnit(v) },
                   { label: 'LTV : CAC', value: (kpis.ltvCac||0).toFixed(2)+'x', sub: ltvCacOnMargin(kpis) != null ? `On revenue · on 35% margin ${ltvCacOnMargin(kpis).toFixed(2)}x (P&L CM1 link later)` : 'On revenue (12-mo revenue ÷ CAC)', badge: null, accent: C.acc, valColor: C.t1, sparkVals: roasVals, sparkColor: C.acm, fmt: v => `${v.toFixed(2)}x` },
                   { label: 'REPEAT REVENUE %', value: `${((kpis.repeatRevenueRate||0)*100).toFixed(1)}%`, sub: `${fmt(kpis.repeatRevenue||0)} of Gross Sales`, badge: chgBadgeCp(kpis.repeatRevenueRate, prevKpis.repeatRevenueRate), accent: C.acc, valColor: C.t1, sparkVals: repeatRevPctVals, sparkColor: C.acm, fmt: v => `${v.toFixed(1)}%` },
                 ]
@@ -18015,8 +18649,8 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                             <CartesianGrid stroke={C.border} />
                             <XAxis dataKey="label" tick={{ fontSize: 10, fill: C.t3 }} />
                             <YAxis yAxisId="cust" tick={{ fontSize: 10, fill: C.t3 }} tickFormatter={v => fmtN(v)} />
-                            <YAxis yAxisId="cac" orientation="right" tick={{ fontSize: 10, fill: C.t3 }} tickFormatter={v => fmt(v)} />
-                            <Tooltip contentStyle={ttStyle} itemStyle={{ color: C.t1 }} labelStyle={{ color: C.t1, fontWeight: 700 }} formatter={(v, name) => name === 'CAC' ? [fmt(v), name] : [fmtN(v), name]} />
+                            <YAxis yAxisId="cac" orientation="right" tick={{ fontSize: 10, fill: C.t3 }} tickFormatter={v => fmtUnit(v)} />
+                            <Tooltip contentStyle={ttStyle} itemStyle={{ color: C.t1 }} labelStyle={{ color: C.t1, fontWeight: 700 }} formatter={(v, name) => name === 'CAC' ? [fmtUnit(v), name] : [fmtN(v), name]} />
                             <Legend {...chartLegendProps({ fontSize: 10 })} />
                             <BarGradient id="gNewCust" />
                             <Bar yAxisId="cust" dataKey="newCustomers"    name="New Customers"    fill="url(#gNewCust)" maxBarSize={32} radius={[3,3,0,0]} />
@@ -18027,7 +18661,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                           <ComposedChart data={chartData} margin={{ top: 4, right: 6, bottom: 4, left: 10 }}>
                             <CartesianGrid stroke={C.border} />
                             <XAxis dataKey="label" tick={{ fontSize: 10, fill: C.t3 }} />
-                            <YAxis yAxisId="aov" tick={{ fontSize: 10, fill: C.t3 }} tickFormatter={v => fmt(v)} />
+                            <YAxis yAxisId="aov" tick={{ fontSize: 10, fill: C.t3 }} tickFormatter={v => fmtUnit(v)} />
                             <YAxis yAxisId="rr" orientation="right" tick={{ fontSize: 10, fill: C.t3 }} tickFormatter={v => `${v.toFixed(1)}×`} />
                             <Tooltip contentStyle={ttStyle} itemStyle={{ color: C.t1 }} labelStyle={{ color: C.t1, fontWeight: 700 }} formatter={(v, name) => name === 'RoAS' ? [`${v.toFixed(2)}×`, name] : [fmt(v), name]} />
                             <Legend {...chartLegendProps({ fontSize: 10 })} />
@@ -18179,7 +18813,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
 
           const kpiCards = [
             { label: 'New Customers', val: fmtN(kpis.newCustomers), sub: `${fmtN(kpis.returningCustomers || 0)} returning`, spark: newCustVals, cur: kpis.newCustomers, prev: prevKpis.newCustomers },
-            { label: 'CAC', val: fmt(kpis.cac), sub: 'Total Spend (incl. offline) / New Customers', spark: cacVals, cur: kpis.cac, prev: prevKpis.cac, lowerBetter: true },
+            { label: 'CAC', val: fmtUnit(kpis.cac), sub: 'Total Spend (incl. offline) / New Customers', spark: cacVals, cur: kpis.cac, prev: prevKpis.cac, lowerBetter: true },
             { label: 'RoAS', val: `${(kpis.roas||0).toFixed(2)}×`, sub: 'Gross Rev (ex GST) / Spend', spark: roasVals, cur: kpis.roas, prev: prevKpis.roas },
             { label: 'Acquisition Rate', val: `${(acqRate*100).toFixed(1)}%`, sub: 'New / Total Customers', spark: acqRateVals, cur: acqRate, prev: pAcqRate },
             {
@@ -18368,7 +19002,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                     <ComposedChart data={cacRoasData} margin={{ top: 4, right: 8, bottom: 4, left: 0 }}>
                       <CartesianGrid stroke={T.borderSoft} />
                       <XAxis dataKey="label" tick={{ fontSize: 9, fill: T.t3 }} />
-                      <YAxis yAxisId="cac" orientation="left" tick={{ fontSize: 9, fill: T.t3 }} tickFormatter={v => fmt(v)} />
+                      <YAxis yAxisId="cac" orientation="left" tick={{ fontSize: 9, fill: T.t3 }} tickFormatter={v => fmtUnit(v)} />
                       <YAxis yAxisId="roas" orientation="right" tick={{ fontSize: 9, fill: T.t3 }} tickFormatter={v => `${v.toFixed(1)}×`} />
                       <Tooltip contentStyle={ttS} itemStyle={ttItemStyle} labelStyle={{ color: '#1a1a1a' }} />
                       <Legend {...chartLegendProps({ fontSize: 10 })} />
@@ -18465,9 +19099,9 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                       <CartesianGrid stroke={T.borderSoft} />
                       <XAxis dataKey="date" tick={{ fontSize: 9, fill: T.t3 }} />
                       <YAxis yAxisId="spend" orientation="left" tick={{ fontSize: 9, fill: T.t3 }} tickFormatter={v => fmtBig(v)} />
-                      <YAxis yAxisId="cac" orientation="right" tick={{ fontSize: 9, fill: T.t3 }} tickFormatter={v => fmt(v)} />
+                      <YAxis yAxisId="cac" orientation="right" tick={{ fontSize: 9, fill: T.t3 }} tickFormatter={v => fmtUnit(v)} />
                       <Tooltip contentStyle={ttS} itemStyle={ttItemStyle} labelStyle={{ color: '#1a1a1a' }}
-                        formatter={(v, n) => n === 'CAC' ? [fmt(v), n] : [fmt(v), n]} />
+                        formatter={(v, n) => n === 'CAC' ? [fmtUnit(v), n] : [fmtUnit(v), n]} />
                       <Legend {...chartLegendProps({ fontSize: 10 })} />
                       <Bar yAxisId="spend" dataKey="spend" fill={C.acc} maxBarSize={14} name="Ad Spend" radius={[3,3,0,0]} />
                       <Line yAxisId="cac" dataKey="cac" stroke={C.acd} strokeWidth={2.5} dot={false} name="CAC" />
@@ -18500,7 +19134,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                           <XAxis dataKey="date" tick={{ fontSize: 9, fill: T.t3 }} />
                           <YAxis tick={{ fontSize: 9, fill: T.t3 }} tickFormatter={v => fmt(v)} />
                           <Tooltip contentStyle={ttS} itemStyle={ttItemStyle} labelStyle={{ color: '#1a1a1a' }}
-                            formatter={(v, n) => n === 'CAC' ? [fmt(v), n] : [fmt(v), n]} />
+                            formatter={(v, n) => n === 'CAC' ? [fmtUnit(v), n] : [fmtUnit(v), n]} />
                           <Legend {...chartLegendProps({ fontSize: 10 })} />
                           <Line dataKey="avg" stroke={T.amberLine} strokeWidth={1.5} dot={false} strokeDasharray="6 3" name="Avg CAC" legendType="plainline" />
                           <Line dataKey="cac" stroke={C.acd} strokeWidth={2.5} dot={false} name="CAC" connectNulls />
@@ -19204,7 +19838,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                           <ComposedChart data={custData.aovByOrderNumber} margin={{ top: 4, right: 16, bottom: 4, left: 0 }}>
                             <CartesianGrid stroke={CP.lineSoft} />
                             <XAxis dataKey="orderLabel" tick={{ fontSize: 8.5, fill: CP.ink3 }} interval={0} tickFormatter={v => `${v} time`} />
-                            <YAxis yAxisId="aov" tick={{ fontSize: 9, fill: CP.ink3 }} tickFormatter={v => fmt(v)} />
+                            <YAxis yAxisId="aov" tick={{ fontSize: 9, fill: CP.ink3 }} tickFormatter={v => fmtUnit(v)} />
                             <YAxis yAxisId="cust" orientation="right" tick={{ fontSize: 9, fill: CP.ink3 }} tickFormatter={v => fmtBig(v)} />
                             <Tooltip contentStyle={ttStyle} itemStyle={{ color: CP.ink }} labelStyle={{ color: CP.ink, fontWeight: 700 }} labelFormatter={v => `${v} time`} formatter={(v, name) => name === 'Customers' ? [fmtN(v), name] : [fmt(v), name]} />
                             <Legend {...chartLegendProps({ fontSize: 9 })} />
@@ -19935,10 +20569,10 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                   return [
                     { label: 'Total Spend', value: fmt(kpis.totalSpend || 0), sub: `Meta ${fmt(kpis.metaSpend || 0)} · Google ${fmt(kpis.googleSpend || 0)}${kpis.additionalSpend > 0 ? ` · Add. ${fmt(kpis.additionalSpend)}` : ''}` },
                     { label: 'Blended RoAS', value: `${blendedRoAS.toFixed(2)}×`, sub: 'Gross Rev (ex GST) / Spend' },
-                    { label: 'Blended CAC', value: fmt(blendedCAC), sub: 'Total Spend / New Customers' },
+                    { label: 'Blended CAC', value: fmtUnit(blendedCAC), sub: 'Total Spend / New Customers' },
                     { label: 'Payback Period', value: paybackMonths != null ? `${paybackMonths.toFixed(1)} mo` : '—', sub: `CAC ÷ monthly margin per customer, at ${payMarginLabel}` },
                     { label: 'Discounted Order Share', value: totalAllOrders > 0 ? `${(totalFirstOrders / totalAllOrders * 100).toFixed(1)}%` : '—', sub: totalAllOrders > 0 ? `${fmtN(totalFirstOrders)} of ${fmtN(totalAllOrders)} orders` : 'No data' },
-                    { label: 'Avg Discount / Order', value: discValuePerOrder != null ? fmt(discValuePerOrder) : '—', sub: avgDiscPctOverall != null ? `${avgDiscPctOverall.toFixed(1)}% avg discount on discounted orders` : 'Avg ₹ discount on discounted orders' },
+                    { label: 'Avg Discount / Order', value: discValuePerOrder != null ? fmtUnit(discValuePerOrder) : '—', sub: avgDiscPctOverall != null ? `${avgDiscPctOverall.toFixed(1)}% avg discount on discounted orders` : 'Avg ₹ discount on discounted orders' },
                   ]
                 })().map((k, i) => (
                   <div key={i} style={{ background: SD.card, borderRadius: 12, padding: '12px 14px', border: `1px solid ${SD.border}` }}>
@@ -20017,9 +20651,9 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                           <CartesianGrid stroke={SD.borderSoft} />
                           <XAxis dataKey="bucket" tick={{ fontSize: 9.5, fill: SD.t3 }} />
                           <YAxis yAxisId="orders" tick={{ fontSize: 10, fill: SD.t3 }} tickFormatter={v => fmtBig(v)} />
-                          <YAxis yAxisId="aov" orientation="right" tick={{ fontSize: 10, fill: SD.t3 }} tickFormatter={v => fmt(v)} />
+                          <YAxis yAxisId="aov" orientation="right" tick={{ fontSize: 10, fill: SD.t3 }} tickFormatter={v => fmtUnit(v)} />
                           <YAxis yAxisId="pct" orientation="right" hide />
-                          <Tooltip contentStyle={{ background: '#fff', border: `1px solid ${SD.border}`, borderRadius: 7, fontSize: 11, color: SD.t1 }} formatter={(v, name) => [name === 'AOV (ex GST)' ? fmt(v) : (name === 'Avg Disc %' || name === 'Revenue %' || name === 'Repeat Customer %') ? `${v}%` : fmtN(v), name]} labelStyle={{ color: SD.t1, fontWeight: 700 }} itemStyle={{ color: SD.t1 }} />
+                          <Tooltip contentStyle={{ background: '#fff', border: `1px solid ${SD.border}`, borderRadius: 7, fontSize: 11, color: SD.t1 }} formatter={(v, name) => [name === 'AOV (ex GST)' ? fmtUnit(v) : (name === 'Avg Disc %' || name === 'Revenue %' || name === 'Repeat Customer %') ? `${v}%` : fmtN(v), name]} labelStyle={{ color: SD.t1, fontWeight: 700 }} itemStyle={{ color: SD.t1 }} />
                           <Legend {...chartLegendProps({ fontSize: 11 })} />
                           <Bar yAxisId="orders" dataKey="totalOrders" fill={SD.amberDeep} name="Total Orders" radius={[3,3,0,0]} />
                           {ddLine === 'aov' && <Line yAxisId="aov" type="monotone" dataKey="aovExc" stroke={C.acd} strokeWidth={2} dot={{ r: 3, fill: C.acd }} name="AOV (ex GST)" />}
@@ -20125,7 +20759,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
                           itemStyle={{ color: SD.t1 }}
                           formatter={(v, name) => {
                             if (name === 'Total Orders') return [fmtN(v), name]
-                            if (name === 'AOV') return [fmt(v), name]
+                            if (name === 'AOV') return [fmtUnit(v), name]
                             return [`${v}%`, name]
                           }}
                         />
@@ -20400,7 +21034,7 @@ function AppInner() {
   const hasPulse = PULSE_WHITELIST.includes(userEmail) || (allowedTabs || []).includes('ask');
   // Admins get null (all tabs) but pulse is added/removed based on whitelist
   const effectiveTabs = isAdmin
-    ? (hasPulse ? null : ['overview','sales','sales:all','sales:shopify','sales:ebo','sales:amazon','sales:flipkart','sales:blinkit','sales:cred','sales:firstcry','sales:instamart','sales:zepto','sales:myntra','sales:international','sales:offline','ads','ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ads:instamart','ads:flipkart','ads:myntra','ads:cred','pnl','pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline','logistics','logistics:cost','logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b','logistics:cost:tpl','inventory','inventory:detail','inventory:sales','inventory:inward','customer','customer:support','documents'])
+    ? (hasPulse ? null : ['overview','sales','sales:all','sales:shopify','sales:ebo','sales:amazon','sales:flipkart','sales:blinkit','sales:cred','sales:firstcry','sales:instamart','sales:zepto','sales:myntra','sales:international','sales:offline','ads','ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ads:instamart','ads:flipkart','ads:myntra','ads:cred','pnl','pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline','logistics','logistics:cost','logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b','logistics:cost:tpl','inventory','inventory:detail','inventory:sales','inventory:inward','customer','customer:support','customer:agent-activity','documents'])
     : normalizeTabs(allowedTabs) // the old single Product Cost key reads as the four source keys
 
   return <FeedbackProvider session={session} profile={profile}><Dashboard session={session} profile={profile} allowedTabs={effectiveTabs} onSignOut={() => setSession(null)} onProfileUpdated={() => supabase.from('user_profiles').select('*').eq('user_id', session.user.id).single().then(({ data }) => { if (data) setProfile(data) })} /></FeedbackProvider>
@@ -20504,7 +21138,9 @@ function ScheduledEmailsPage({ onBack }) {
   )
 }
 
-function DocumentsPage({ setPage, isAdmin, allowedTabs }) {
+// v2 (new desktop layout): line icons like the sidebar and a three-column grid; phone / tablet / old layout keep the emoji cards.
+const DOC_LINE_ICONS = { cogs: Coins, 'logistics-ledger': Truck, 'logistics-cn': Calculator, 'purchase-ledger': Receipt, 'packaging-bom': Package, 'scheduled-emails': EnvelopeSimple, notifications: Bell }
+function DocumentsPage({ setPage, isAdmin, allowedTabs, v2 = false }) {
   const docs = [
     {
       id: 'cogs',
@@ -20552,9 +21188,9 @@ function DocumentsPage({ setPage, isAdmin, allowedTabs }) {
     },
   ]
   return (
-    <div style={{ padding: '32px 40px', maxWidth: 900 }}>
+    <div style={{ padding: '32px 40px', maxWidth: v2 ? 'none' : 900 }}>
       <div style={{ fontSize: 13, fontWeight: 600, color: C.t3, letterSpacing: '.06em', textTransform: 'uppercase', marginBottom: 8 }}>Documents</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 20, marginTop: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: v2 ? 'repeat(3, minmax(0, 1fr))' : 'repeat(auto-fill, minmax(220px, 1fr))', gap: 20, marginTop: 24 }}>
         {docs.filter(doc => {
           if (doc.adminOnly && !isAdmin) return false
           if (doc.everyone) return true
@@ -20565,7 +21201,7 @@ function DocumentsPage({ setPage, isAdmin, allowedTabs }) {
             onMouseEnter={e => { e.currentTarget.style.boxShadow = `inset 0 3px 0 0 ${C.acc}, 0 4px 20px rgba(0,0,0,0.08)`; e.currentTarget.style.borderColor = C.acm }}
             onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = C.border }}
           >
-            <div style={{ fontSize: 32 }}>{doc.icon}</div>
+            {v2 && DOC_LINE_ICONS[doc.id] ? (() => { const I = DOC_LINE_ICONS[doc.id]; return <span style={{ color: C.acc, lineHeight: 0 }}><I size={30} weight="regular" /></span> })() : <div style={{ fontSize: 32 }}>{doc.icon}</div>}
             <div>
               <div style={{ fontWeight: 700, fontSize: 15, color: C.t1, marginBottom: 4 }}>{doc.title}</div>
               <div style={{ fontSize: 12.5, color: C.t3, lineHeight: 1.5 }}>{doc.description}</div>
@@ -20582,12 +21218,13 @@ const ADS_KEYS = ['ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ad
 const PNL_KEYS = ['pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline']
 const COST_KEYS = ['logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b']
 const DOCS_KEYS = ['documents:cogs', 'documents:logistics-ledger', 'documents:logistics-cn', 'documents:purchase-ledger', 'documents:packaging-bom']
-const TAB_PRIORITY = ['overview', ...SALES_KEYS, ...ADS_KEYS, ...PNL_KEYS, ...PC_KEYS, 'logistics', ...COST_KEYS, 'inventory', 'inventory:detail', 'inventory:sales', 'inventory:inward', 'customer', 'customer:support', 'documents', ...DOCS_KEYS]
+const TAB_PRIORITY = ['overview', ...SALES_KEYS, ...ADS_KEYS, ...PNL_KEYS, ...PC_KEYS, 'logistics', ...COST_KEYS, 'inventory', 'inventory:detail', 'inventory:sales', 'inventory:inward', 'customer', 'customer:support', 'customer:agent-activity', 'documents', ...DOCS_KEYS]
 const permKeyToPage = {
   'logistics': 'logistics',
   'logistics:cost:all': 'logistics-cost', 'logistics:cost:b2c': 'logistics-cost', 'logistics:cost:b2b': 'logistics-cost',
   'inventory': 'inventory', 'inventory:detail': 'inventory', 'inventory:sales': 'inventory', 'inventory:inward': 'inventory',
   'customer:support': 'customer-support',
+  'customer:agent-activity': 'agent-activity',
   'documents:cogs': 'cogs', 'documents:logistics-ledger': 'logistics-ledger', 'documents:logistics-cn': 'logistics-cn',
   'documents:purchase-ledger': 'purchase-ledger', 'documents:packaging-bom': 'packaging-bom',
   ...Object.fromEntries(SALES_KEYS.map(k => [k, 'sales'])),
@@ -20598,7 +21235,7 @@ const permKeyToPage = {
 function hasSalesAccess(allowedTabs) { return !allowedTabs || SALES_KEYS.some(k => allowedTabs.includes(k)) }
 function hasAdsAccess(allowedTabs) { return !allowedTabs || ADS_KEYS.some(k => allowedTabs.includes(k)) }
 function hasPnlAccess(allowedTabs) { return !allowedTabs || PNL_KEYS.some(k => allowedTabs.includes(k)) }
-function hasCostAccess(allowedTabs) { return !allowedTabs || allowedTabs.includes('logistics:cost') || COST_KEYS.some(k => allowedTabs.includes(k)) }
+function hasCostAccess(allowedTabs) { return costAccess(allowedTabs) }
 // Full 'documents' key grants all; individual keys grant specific sub-tabs
 function hasDocsAccess(allowedTabs) { return !allowedTabs || allowedTabs.includes('documents') || DOCS_KEYS.some(k => allowedTabs.includes(k)) }
 function hasDocSubAccess(allowedTabs, subKey) { return !allowedTabs || allowedTabs.includes('documents') || allowedTabs.includes(`documents:${subKey}`) }
@@ -20659,6 +21296,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // first paint, so this only mirrors it into React state for the picker.
   const [logisticsFilterUI, setLogisticsFilterUI] = useState(null)
   const [logCostCtrl, setLogCostCtrl] = useState(null) // Cost page → phone header (sub-tabs, month pill, sheets, "⋯")
+  const [costDesk, setCostDesk] = useState(null) // Cost page → new-layout page header (month control, invoices-to line)
   const [cnCtrl, setCnCtrl] = useState(null) // CN received → phone header (range pill, caption, "⋯")
   const [pcCtrl, setPcCtrl] = useState(null) // Product Cost Analysis → top bar month-range picker
   // Alerts Phase 1: title of the bell alert that navigated here, for the "From alert ✕" chip.
@@ -20714,16 +21352,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const openInventoryHealth = preset => { invPresetSeq.current += 1; setInvPreset({ ...preset, nonce: invPresetSeq.current }); goTo('inventory', 'health') }
   const goTo = (page, sub, sub2, _fromAlertNav) => {
     if (!_fromAlertNav) setFromAlert(null)
-    let path
-    if (page === 'courier-allocation') path = '/logistics/courier_allocation'
-    else if (page === 'cn-received') path = '/logistics/cn_received'
-    else if (page === 'logistics-cost') path = '/logistics/cost_analytics'
-    else if (page === 'logistics') path = '/logistics/performance_analytics'
-    else if (page === 'inventory') path = `/inventory/${sub === 'health' ? 'inventory_health' : sub === 'sales' ? 'sales_allocation' : (sub || 'inventory_health')}`
-    else if (page === 'sales') path = sub2 ? `/sales/${sub || 'all'}/${sub2}` : `/sales/${sub || 'all'}`
-    else if (page === 'pnl') path = sub === 'product-cost' && sub2 ? `/pnl/product-cost/${sub2}` : `/pnl/${sub || 'all'}`
-    else if (page === 'ads') path = sub ? `/ads/${sub}` : '/ads'
-    else path = `/${page}`
+    const path = pathForNav(page, sub, sub2)
     navigate(path)
   }
 
@@ -20748,6 +21377,10 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // P&L: Channel-wise P&L needs a channel key; Product Cost needs admin or a pnl:product-cost:<source> key (only those
   // sources show). Someone with Product Cost only always lands on Product Cost.
   const pcSources = productCostSources({ isAdmin: !!profile?.is_admin, tabs: allowedTabs })
+  // Overview sections this person may see (defaults in api/_overviewSections.js). Sections that are off are neither fetched nor drawn.
+  const ovSections = overviewSectionsFor({ isAdmin: !!profile?.is_admin, tabs: allowedTabs })
+  const ovSectionsRef = useRef(ovSections)
+  useEffect(() => { ovSectionsRef.current = ovSections }, [ovSections.sales, ovSections.ads, ovSections.customers, ovSections.inventory, ovSections.logistics]) // eslint-disable-line react-hooks/exhaustive-deps -- ovSections is rebuilt each render; its five flags are the real inputs
   const canProductCost = pcSources.length > 0
   const canPnlChannel = hasPnlAccess(allowedTabs)
   const defaultPnlTab = !canPnlChannel && canProductCost ? 'product-cost' : (() => {
@@ -20806,14 +21439,18 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
 
   const [customerTab, setCustomerTab] = useState('overview')
   const [custRefresh, setCustRefresh] = useState(0) // phone header Refresh (Customer Intelligence)
-  // Customer Support date range — shared by the top-bar picker and the page. Defaults to the
-  // last day (yesterday): today's tickets and calls are still arriving.
+  // Customer Support + Agent Activity date range — shared by the top-bar picker and the pages. Defaults to
+  // month-to-date ending yesterday (today's tickets and calls are still arriving).
   const [csRange, setCsRange] = useState(() => {
-    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    const y = new Date(); y.setDate(y.getDate() - 1)
-    return { start: iso(y), end: iso(y) }
+    return mtdDefaultRange() // month-to-date ending yesterday (IST); on the 1st: the previous full month
   })
   const [csRefresh, setCsRefresh] = useState(0)
+  const [custStatus, setCustStatus] = useState({}) // Customer page -> new header: { loading, at }
+  const [invStatus, setInvStatus] = useState(null) // Inventory page -> new header: { text, loading, refresh }
+  const [caWarn, setCaWarn] = useState(false)
+  const [caStatus, setCaStatus] = useState(null) // Courier allocation desktop page -> new header status line
+  const [csStatus, setCsStatus] = useState({}) // Support page -> new header: { loading, vs }
+  const [aaStatus, setAaStatus] = useState({}) // Agent Activity page -> new header: { loading }
   // Export list + download function registered by the Customer Support page for the top bar's Export menu.
   const [csExport, setCsExport] = useState(null)
   // "⋯" actions of the Sales page (exports, …) for the phone header; set by SalesPage.
@@ -20841,6 +21478,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       page === 'cn-received' ? hasCostAccess(allowedTabs) :
       page === 'logistics-cost' ? hasCostAccess(allowedTabs) :
       page === 'customer-support' ? (!allowedTabs || allowedTabs.includes('customer:support')) :
+      page === 'agent-activity' ? (!allowedTabs || allowedTabs.includes('customer:agent-activity')) :
       page === 'inventory' ? hasInventoryAccess(allowedTabs) :
       page === 'sales' ? hasSalesAccess(allowedTabs) :
       page === 'ads' ? hasAdsAccess(allowedTabs) :
@@ -20879,6 +21517,14 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // just re-fetched here for Overview's own summary tiles.
   const [salesAllocData, setSalesAllocData] = useState(null)
   const [invSnapshotData, setInvSnapshotData] = useState(null)
+  // Failed Overview tile fetches (desktop cards show "Couldn't load this card" + Try again; phone / tablet ignore these).
+  const [invSnapshotError, setInvSnapshotError] = useState(null)
+  const [logisticsError, setLogisticsError] = useState(null)   // phone Overview: the Logistics card says "Couldn't load this card" + Try again (it used to stay on its skeleton)
+  const [overviewCustError, setOverviewCustError] = useState(null)
+  const tileRetryRef = useRef({})
+  const retryCust = useCallback(() => tileRetryRef.current.cust?.(), [])
+  const retryInv = useCallback(() => tileRetryRef.current.inv?.(), [])
+  const retryLogistics = useCallback(() => tileRetryRef.current.log?.(), [])
   // Fixed-window alerts (#3/#4/#6/#11) read public/alerts-data.json, produced hourly by
   // scripts/generate-alerts-cache.mjs — never the viewer's own selected date range. Fetched once on
   // mount; _alertsTick just forces computeCombinedAlerts' useMemo to re-run once it resolves.
@@ -20906,7 +21552,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // Sales and Ads, without the P&L detail). Someone with none of those pages reads neither.
   const salesCacheFiles = hasPnlAccess(allowedTabs)
     ? { cur: '/pnl-data.json', last: '/pnl-data-lastmonth.json', full: true }
-    : { cur: '/sales-data.json', last: '/sales-data-lastmonth.json', full: false }
+    : { ...salesCutFiles({ isAdmin: !!profile?.is_admin, tabs: allowedTabs }), full: false }
+  setSalesCutFiles(salesCutFiles({ isAdmin: !!profile?.is_admin, tabs: allowedTabs }))
   const salesCacheWanted = !allowedTabs || allowedTabs.includes('overview') || hasSalesAccess(allowedTabs) || hasAdsAccess(allowedTabs) || hasPnlAccess(allowedTabs)
   const salesCacheFilesRef = useRef(salesCacheFiles)
   salesCacheFilesRef.current = salesCacheFiles
@@ -20998,6 +21645,13 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // Bumped by a forced refresh so a detail response requested before it is never merged after it.
   const forceGenRef = useRef(new Map())
 
+  // The live /api/bq requests of the request on screen share one AbortController: a different date range / filter /
+  // channel aborts the older one's requests still in flight, so the latest request always wins and nothing stale
+  // keeps downloading. (A response that was already complete is cached as before.)
+  const bqAbortRef = useRef(null)
+  const periodInflight = useRef(new Map()) // previous-period /api/bq requests by body: { p, ctl } (see loadSalesPeriod)
+  const periodScopeRef = useRef(null)
+  const isAbort = e => e?.name === 'AbortError'
   const fetchDetailPhase = useCallback(async (req, phase) => {
     const k = req.keyFor(phase)
     const merge = part => {
@@ -21013,7 +21667,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     setPhaseStatus(s => ({ ...s, [k]: { status: 'loading' } }))
     try {
       const body = { start: req.start, end: req.end, ...req.extraFilters, ...(req.ch ? { channel: req.ch } : {}), phase }
-      const res = await authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const res = await authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: req.signal })
       if (!res.ok) throw new Error(`API error ${res.status}: ${(await res.text()).slice(0, 200)}`)
       const json = await res.json()
       if ((forceGenRef.current.get(req.reqKey) || 0) !== gen) return
@@ -21021,7 +21675,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       merge(json)
       setPhaseStatus(s => { const n = { ...s }; delete n[k]; return n })
     } catch (e) {
-      setPhaseStatus(s => ({ ...s, [k]: { status: 'error', error: e.message } }))
+      if (isAbort(e)) setPhaseStatus(s => { const n = { ...s }; delete n[k]; return n }) // superseded by a newer request: not an error
+      else setPhaseStatus(s => ({ ...s, [k]: { status: 'error', error: e.message } }))
     } finally {
       detailInflightRef.current.delete(k)
     }
@@ -21031,7 +21686,17 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     const ch = TAB_TO_CHANNEL[activeTabRef.current] || null
     const keyFor = phase => JSON.stringify({ start, end, ...extraFilters, channel: ch, phase })
     const reqKey = keyFor(null)
-    const req = { start, end, extraFilters, ch, keyFor, reqKey }
+    if (bqAbortRef.current && bqAbortRef.current.key !== reqKey) bqAbortRef.current.ctl.abort()
+    // previous-period requests depend on the range + filters only (not the channel tab): drop them only when those change
+    const scopeKey = JSON.stringify({ start, end, ...extraFilters })
+    if (periodScopeRef.current !== null && periodScopeRef.current !== scopeKey) {
+      // the previous period of the NEW range may already be on its way (the P&L page asks for it as soon as the range changes): keep that one
+      const keep = prevRange(start, end)
+      for (const [k, e] of [...periodInflight.current.entries()]) { if (keep && e.start === keep.start && e.end === keep.end) continue; e.ctl.abort(); periodInflight.current.delete(k) }
+    }
+    periodScopeRef.current = scopeKey
+    if (!bqAbortRef.current || bqAbortRef.current.key !== reqKey || bqAbortRef.current.ctl.signal.aborted) bqAbortRef.current = { key: reqKey, ctl: new AbortController() }
+    const req = { start, end, extraFilters, ch, keyFor, reqKey, signal: bqAbortRef.current.ctl.signal }
     lastReqRef.current = req
     const details = PAGE_DETAIL_PHASES[pageRef.current] || []
     const reqId = ++reqIdRef.current
@@ -21144,7 +21809,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     const fastGen = forceGenRef.current.get(reqKey) || 0
 
     try {
-      const res = await authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const res = await authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: req.signal })
       if (!res.ok) throw Object.assign(new Error(`API error ${res.status}: ${await res.text()}`), { status: res.status })
       const json = await res.json()
       const next = json.source === 'postgres-aggregated' ? json : (json.totalRev !== undefined ? json : (json.rows || []))
@@ -21160,6 +21825,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       // Fast is on screen: now the detail group(s) this page needs, in parallel with each other.
       loadDetails()
     } catch (e) {
+      if (isAbort(e)) return // superseded by a newer request
       if (reqId === reqIdRef.current) {
         // Real error always goes to the console for debugging (e.g. "Failed to fetch" from a
         // Hobby-plan 60s function timeout on a long date range looks identical to any other
@@ -21258,7 +21924,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       // Gated to page==='overview' (confirmed 2026-10-19) — this feeds ONLY Overview's logistics
       // tile (setLogisticsData), so it was previously firing on every filter change on every OTHER
       // tab too, for a result nothing there ever reads — same waste as the main fetchData gate above.
-      if (page === 'overview') {
+      if (page === 'overview' && ovSectionsRef.current.logistics) {
         const logRange = getMaturityAdjustedRange({ start, end })
         setLogisticsRangeLabel(logRange.label || `· ${logRange.start} – ${logRange.end}`)
         // Try static CDN file first (same file the Logistics tab uses) — instant load.
@@ -21279,26 +21945,33 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           } catch {}
           return false
         }
-        tryStatic().then(hit => {
-          if (!hit) {
-            authFetch(`${API}/api/logistics`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start: logRange.start, end: logRange.end }) })
-              .then(r => r.ok ? r.json() : null)
-              .then(j => { if (j) setLogisticsData(j) })
-              .catch(() => {})
-          }
-        })
+        const runLog = () => {
+          setLogisticsError(null)
+          return authFetch(`${API}/api/logistics`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start: logRange.start, end: logRange.end }) })
+            .then(r => { if (!r.ok) throw new Error(`logistics ${r.status}`); return r.json() })
+            .then(j => { if (j) setLogisticsData(j) })
+            .catch(e => { setLogisticsError(e instanceof Error ? e : new Error(String(e || 'Request failed'))) })
+        }
+        tileRetryRef.current.log = runLog
+        tryStatic().then(hit => { if (!hit) runLog() })
       }
 
       // Overview-only fetches — all fired in parallel, gated behind page==='overview' so
       // filter changes on other tabs don't waste BQ quota on /api/customer.
       if (page === 'overview') {
-        loadView('customer', { start, end }).then(v => v || authFetch(`${API}/api/customer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start, end }) }).then(r => r.ok ? r.json() : null)).catch(() => null)
-          .then(custData => { if (custData) setOverviewCustData(custData) })
+        // Errors are passed through (tileFetch.js): the desktop Customers card shows "Couldn't load this card" + Try again.
+        const secs = ovSectionsRef.current
+        const runCust = () => runTileFetch(customerTileFetcher({ loadView, authFetch, API, start, end }), { setData: setOverviewCustData, setError: setOverviewCustError })
+        tileRetryRef.current.cust = runCust
+        if (secs.customers) runCust()
         // The 45 MB allocation file and the inventory snapshot only feed secondary tiles: read them once the main
         // numbers (sales-data, fetched above) are on screen and the browser is idle, so they never compete with them.
+        const runInv = () => runTileFetch(fileTileFetcher(loadDataFile, '/inv-data-7d.json', j => setInvSnapshotData(j)), { setData: setInvSnapshotData, setError: setInvSnapshotError })
+        tileRetryRef.current.inv = runInv
         const loadTiles = () => {
+          if (!secs.inventory) return
           loadDataFile('/sales-alloc-data.json', { onFresh: j => setSalesAllocData(j) }).then(j => { if (j) setSalesAllocData(j) }).catch(() => {})
-          loadDataFile('/inv-data-7d.json', { onFresh: j => setInvSnapshotData(j) }).then(j => { if (j) setInvSnapshotData(j) }).catch(() => {})
+          runInv()
         }
         if (typeof requestIdleCallback === 'function') requestIdleCallback(loadTiles, { timeout: 3000 })
         else setTimeout(loadTiles, 1000)
@@ -21321,20 +21994,63 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     const hasFilters = Object.keys(extra).some(k => k !== 'subChannel') || (extra.subChannel && extra.subChannel !== 'ShopifyIndia')
     if (!hasFilters) {
       for (const c of [pnlCacheRef.current, pnlCacheRef.lastMonth]) {
-        if (c && c.mtdStart === start && c.mtdEnd === end) return c
+        if (c && c.mtdStart === start && c.mtdEnd === end) return unitsAsOrders(c)
       }
     }
-    const post = async phase => {
-      const res = await authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start, end, ...extra, phase }) })
-      if (!res.ok) throw new Error(`API error ${res.status}`)
-      return res.json()
+    // One request per exact body (kept for the session like usePrevPeriod's own copy, last 8): the Sales page asks for
+    // 'fast' for the headline and again with its detail group when a card below the fold needs it; both share this
+    // single call. Each caller still gets its own parsed copy of the response.
+    const post = phase => {
+      const body = JSON.stringify({ start, end, ...extra, phase })
+      let ent = periodInflight.current.get(body)
+      if (!ent) {
+        const ctl = new AbortController()
+        const p = authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: ctl.signal }).then(async res => {
+          if (!res.ok) throw new Error(`API error ${res.status}`)
+          return res.text()
+        })
+        ent = { p, ctl, start, end }
+        periodInflight.current.set(body, ent)
+        p.catch(() => { if (periodInflight.current.get(body) === ent) periodInflight.current.delete(body) }) // a failure is retried next time
+        if (periodInflight.current.size > 8) periodInflight.current.delete(periodInflight.current.keys().next().value)
+      }
+      return ent.p.then(t => JSON.parse(t))
     }
     const [json, ...parts] = await Promise.all(['fast', ...details].map(post))
     // Same response handling as the page's own `data`.
     const base = json.source === 'postgres-aggregated' || json.totalRev !== undefined ? json : processData(json.rows || [])
-    return parts.reduce((d, p) => mergePhase(d, p), base)
+    return unitsAsOrders(parts.reduce((d, p) => mergePhase(d, p), base))
   }, [API, subCatFirstOrderMap])
   const loadPnlPeriod = useCallback((start, end) => loadSalesPeriod(start, end, ['pnl_detail']), [loadSalesPeriod])
+  // Ads breakeven reads the P&L page's own snapshot (pnl-data.json / pnl-data-lastmonth.json) when the range is one of those windows.
+  const [pnlSnap, setPnlSnap] = useState(null)
+  const requestPnlSnap = useCallback(async (start, end, hasFilters) => {
+    if (!salesCacheFilesRef.current.full) return
+    // The small breakeven file written beside the snapshot (ads-be-data.json: the same Overall and per-channel results the hidden P&L pass
+    // would give on that snapshot): for an unfiltered pre-computed window it replaces loading the snapshot altogether.
+    if (!hasFilters) {
+      const w = await loadDataFile('/ads-be-data.json', { accept: x => !!x && Array.isArray(x.windows) && x.windows.some(v => v.start === start && v.end === end) })
+        .then(f => f?.windows?.find(v => v.start === start && v.end === end) || null).catch(() => null)
+      if (w?.overall && Object.values(w.overall.channels || {}).some(x => x && x.cm1 != null)) {
+        const k0 = [start, end, ...Array(9).fill('')].join('|')
+        writeAdsBe(k0, { key: k0, ...w.overall })
+        Object.entries(w.tabs || {}).forEach(([tab, margins]) => { const k = `${tab}|${start}|${end}`; writeAdsBe(`m|${k}`, { key: k, margins }) })
+        setPnlSnap({ key: `${start}|${end}`, payload: null, beFile: true })
+        return
+      }
+    }
+    const hit = c => !!c && c.mtdStart === start && c.mtdEnd === end
+    let c = hit(pnlCacheRef.current) ? pnlCacheRef.current : hit(pnlCacheRef.lastMonth) ? pnlCacheRef.lastMonth : null
+    if (!c) {
+      const y = new Date(Date.now() - 86400000 + 19800000).toISOString().slice(0, 7)
+      const cur = start.slice(0, 7) === y
+      const j = await loadDataFile(cur ? '/pnl-data.json' : '/pnl-data-lastmonth.json', { accept: x => !!x && x.mtdStart === start && x.mtdEnd === end }).catch(() => null)
+      if (hit(j)) { c = j; if (cur) pnlCacheRef.current = j; else pnlCacheRef.lastMonth = j }
+    }
+    // no pre-computed window: the live P&L detail group, requested for the range on screen (the P&L page asks for the same one)
+    if (!c) { const req = lastReqRef.current; if (req && req.start === start && req.end === end) fetchDetailPhase(req, 'pnl_detail') }
+    setPnlSnap({ key: `${start}|${end}`, payload: c })
+  }, [fetchDetailPhase])
   const loadLogisticsPeriod = useCallback(async (start, end) => {
     const res = await authFetch(`${API}/api/logistics`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start, end }) })
     if (!res.ok) throw new Error(`API error ${res.status}`)
@@ -21466,6 +22182,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       })
       // Aggregate revenue by category and by subCategory from sales daily
       const salCatMap = {}; const salProdMap = {}
+      // E2: net revenue inputs per category / product (null net when the cache predates the field)
+      const salCatParts = {}; const salProdParts = {}
       slicedSalDBC.filter(x => !salChans || salChans.includes(x.platform)).forEach(x => {
         const cat = (x.category || 'Others').trim()
         const sub = (x.subCategory || 'Unspecified').trim()
@@ -21474,18 +22192,22 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         const key = `${cat}||${sub}`
         if (!salProdMap[key]) salProdMap[key] = 0
         salProdMap[key] += (x.revenue || 0)
+        addParts(salCatParts[cat] || (salCatParts[cat] = emptyParts()), x)
+        addParts(salProdParts[key] || (salProdParts[key] = emptyParts()), x)
       })
+      const salHasNet = slicedSalDBC.length > 0 && slicedSalDBC.every(x => x.grossInc != null)
+      const netFor = parts => parts ? netRevenueOf(parts) : (salHasNet ? 0 : null)
       // Category rows
       const categoryRowsAll = Object.entries(salCatMap).map(([cat, rev]) => ({
-        category: cat, spend: adCatMap[cat] || 0, revenue: Math.round(rev), netRevenue: Math.round(rev),
+        category: cat, spend: adCatMap[cat] || 0, revenue: Math.round(rev), netRevenue: netFor(salCatParts[cat]),
         orders: 0, returns: 0, cancellations: 0, roas: adCatMap[cat] > 0 ? rev / adCatMap[cat] : 0,
       }))
       // Dec 2026: a category with ad spend but no sales in the range keeps its own row (₹0 revenue) instead of
       // being folded into "Others", so product rows always sit under the same category as their spend and
       // the result does not depend on how far a channel's sales have reported (Flipkart/Myntra lag).
       Object.entries(adCatMap).filter(([c, v]) => !salCatMap[c] && v > 0)
-        .forEach(([c, v]) => categoryRowsAll.push({ category: c, spend: v, revenue: 0, netRevenue: 0, orders: 0, returns: 0, cancellations: 0, roas: 0 }))
-      if (unmatchedProdSpend > 0) categoryRowsAll.push({ category: 'Unattributed', spend: unmatchedProdSpend, revenue: 0, netRevenue: 0, orders: 0, returns: 0, cancellations: 0, roas: 0 })
+        .forEach(([c, v]) => categoryRowsAll.push({ category: c, spend: v, revenue: 0, netRevenue: netFor(null), orders: 0, returns: 0, cancellations: 0, roas: 0 }))
+      if (unmatchedProdSpend > 0) categoryRowsAll.push({ category: 'Unattributed', spend: unmatchedProdSpend, revenue: 0, netRevenue: netFor(null), orders: 0, returns: 0, cancellations: 0, roas: 0 })
       // Sub-category (product) rows — driven from ad spend
       const usedKeys = new Set()
       const adKeys = Object.keys(adProdMap)
@@ -21503,14 +22225,14 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         const prod = k.slice(k.indexOf('||') + 2)
         const cat = k.slice(0, k.indexOf('||'))
         const rev = salesKeyFor[k] ? salProdMap[salesKeyFor[k]] : 0
-        return { category: cat, subCategory: prod, spend, revenue: Math.round(rev), netRevenue: Math.round(rev), orders: 0, returns: 0, cancellations: 0, roas: spend > 0 && rev > 0 ? rev / spend : 0 }
+        return { category: cat, subCategory: prod, spend, revenue: Math.round(rev), netRevenue: netFor(salesKeyFor[k] ? salProdParts[salesKeyFor[k]] : null), orders: 0, returns: 0, cancellations: 0, roas: spend > 0 && rev > 0 ? rev / spend : 0 }
       })
       const unspentRows = Object.entries(salProdMap).filter(([k]) => !usedKeys.has(k)).map(([k, rev]) => {
         const [cat, sub] = k.split('||')
-        return { category: cat, subCategory: sub, spend: 0, revenue: Math.round(rev), netRevenue: Math.round(rev), orders: 0, returns: 0, cancellations: 0, roas: 0 }
+        return { category: cat, subCategory: sub, spend: 0, revenue: Math.round(rev), netRevenue: netFor(salProdParts[k]), orders: 0, returns: 0, cancellations: 0, roas: 0 }
       })
       const otherRows = unmatchedProdSpend > 0
-        ? [{ category: 'Others', subCategory: 'Unattributed', spend: unmatchedProdSpend, revenue: 0, netRevenue: 0, orders: 0, returns: 0, cancellations: 0, roas: 0 }]
+        ? [{ category: 'Others', subCategory: 'Unattributed', spend: unmatchedProdSpend, revenue: 0, netRevenue: netFor(null), orders: 0, returns: 0, cancellations: 0, roas: 0 }]
         : []
       const subCategoryRowsAll = [...spendMatchedRows, ...unspentRows, ...otherRows]
       // Reconcile to channel exc rev
@@ -21522,13 +22244,15 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         const res = Math.round(trueRev - tot)
         if (Math.abs(res) < 1) return rows
         const oth = rows.find(x => x.category === 'Others' && (isCat || x.subCategory === 'Unspecified'))
-        if (oth) { oth.revenue += res; oth.netRevenue += res }
+        // the residual carries the rows' own net/gross ratio (null stays null: no net inputs in the cache)
+        const resNet = salHasNet ? Math.round(res * (tot > 0 ? rows.reduce((s, x) => s + (x.netRevenue || 0), 0) / tot : 1)) : null
+        if (oth) { oth.revenue += res; if (oth.netRevenue != null && resNet != null) oth.netRevenue += resNet }
         // A residual under ₹100 is per-row rounding (channel totals vs category rows are rounded
         // separately): no new 'Others' row for it (A8: Zepto 'Others' ₹2, Instamart ₹4).
         else if (Math.abs(res) < 100) return rows
         else rows.push(isCat
-          ? { category: 'Others', spend: 0, revenue: res, netRevenue: res, orders: 0, returns: 0, cancellations: 0, roas: 0 }
-          : { category: 'Others', subCategory: 'Unspecified', spend: 0, revenue: res, netRevenue: res, orders: 0, returns: 0, cancellations: 0, roas: 0 })
+          ? { category: 'Others', spend: 0, revenue: res, netRevenue: resNet, orders: 0, returns: 0, cancellations: 0, roas: 0 }
+          : { category: 'Others', subCategory: 'Unspecified', spend: 0, revenue: res, netRevenue: resNet, orders: 0, returns: 0, cancellations: 0, roas: 0 })
         return rows
       }
       reconcile(categoryRowsAll, true); reconcile(subCategoryRowsAll, false)
@@ -21648,7 +22372,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     setAdsCache(slicedAds)
   }
 
-  const data = useMemo(() => { if (!rawRows) return null; if (rawRows.source === 'postgres-aggregated' || rawRows.totalRev !== undefined) return rawRows; return processData(rawRows) }, [rawRows])
+  // unitsAsOrders: Vendor Central and quick commerce give units, not orders - those channels count units as orders (src/unitsAsOrders.js)
+  const data = useMemo(() => { if (!rawRows) return null; if (rawRows.source === 'postgres-aggregated' || rawRows.totalRev !== undefined) return unitsAsOrders(rawRows); return unitsAsOrders(processData(rawRows)) }, [rawRows])
   // D5 (Suraj 27 Oct): the Ads CRED tab follows the global dates. The live data.cred is used only when
   // its days fall inside the selected range; otherwise (a previous range's payload while a fetch is
   // pending, or after one failed) the cache sliced to the selected dates wins.
@@ -21743,12 +22468,70 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     }
   }, [])
 
+  // Desktop shell (>= 1024 px, new layout on): grouped sidebar + Overview header. Below 1024 px nothing here is used.
+  const bpShell = useBreakpoint()
+  const newLayoutOn = useNewLayout()
+  const newShell = bpShell.isDesktop && newLayoutOn
+  useDisplayScale(newShell, session?.user?.id)   // preview round 2 A1: the 75% look at 100% zoom (desktop new layout only)
+  setPhoneShell(!bpShell.isDesktop)   // phone / tablet shell: the shared loading kit uses its phone-shaped placeholders (no effect on any desktop layout)
+  setDesktopNL(newShell)   // chart helpers (bar width / gap) read this; phone and tablet never turn it on
+  // Month-pace card (Overview / Sales, new layout): last month's file is requested with the page's own data instead of after it,
+  // so it is already in by the time the numbers are on screen (useLastMonth reads the same in-flight request).
+  const paceWanted = newShell && (page === 'sales' || page === 'overview') && paceApplies(filters.start, filters.end, todayIST())
+  useEffect(() => {
+    if (!paceWanted) return
+    const pm = prevMonthOf(filters.start)
+    prefetchLastMonth(pm.start, pm.end)
+  }, [paceWanted, filters.start])
+  // Previous-period 'fast' (the ▲/▼ on Overview and Sales, new layout) is asked with the page's own data, not after it:
+  // loadSalesPeriod keeps one request per body, so the hook's later ask joins this one.
+  const prevWanted = newShell && (page === 'sales' || page === 'overview')
+  useEffect(() => {
+    if (!prevWanted) return
+    const pr = prevRange(filters.start, filters.end)
+    if (pr) loadSalesPeriod(pr.start, pr.end).catch(() => {})
+  }, [prevWanted, filters.start, filters.end, loadSalesPeriod])
+  const sbPrefs = useSidebarPrefs(bpShell.width)
+  useSidebarShortcut(newShell ? sbPrefs.toggleRail : null)
+  const navGroups = !newShell ? null : buildNavModel({
+    allowedTabs, canProductCost, page, invTab, pnlSub: page === 'pnl' ? pnlActiveTab : null,
+    access: { sales: hasSalesAccess, ads: hasAdsAccess, pnl: hasPnlAccess, cost: hasCostAccess, docs: hasDocsAccess, inward: hasInwardAccess, inventory: hasInventoryAccess },
+    pnlPagesFor,
+    go: { setPage, setInvTab, pnlSub: id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab) },
+    defaults: { sales: defaultSalesTab, pnl: defaultPnlTab, ads: defaultAdsPlatform },
+    badges: { inventory: (invSnapshotData?.summary?.criticalLowCount || 0) > 0 ? { text: String(invSnapshotData.summary.criticalLowCount) } : null },
+  })
+  const pcHeaderV2 = newShell && page === 'pnl' && pnlActiveTab === 'product-cost'
+  const costHeaderV2 = newShell && (page === 'logistics-cost' || page === 'courier-allocation' || page === 'cn-received')
+  const custHeaderV2 = newShell && (page === 'customer' || page === 'customer-support' || page === 'agent-activity')
+  const invHeaderV2 = newShell && page === 'inventory'
+  const showDesktopHeader = newShell && (page === 'overview' || page === 'sales' || page === 'ads' || page === 'pnl' || page === 'logistics' || costHeaderV2)
+
+  const onRefreshMain = () =>  { resetCogsFailures(); const { start, end, category, subCategory, sku, subChannel, voucher, region, tier, state, city, country } = filters; const e = {}; if (category?.length) e.category = category.join(','); if (subCategory?.length) e.subCategory = subCategory.join(','); if (sku?.length) e.sku = sku.join(','); if (subChannel) e.subChannel = subChannel; if (voucher) e.voucher = voucher; if (region?.length) e.region = region.join(','); if (tier?.length) e.tier = tier.join(','); if (state?.length) e.state = state.join(','); if (city) e.city = city; if (country) e.country = country; fetchData(start, end, e, false, true) }
+
   return (
-    <div className="app-shell">
-      <Sidebar page={page} setPage={setPage} invTab={invTab} setInvTab={setInvTab} allowedTabs={allowedTabs} profile={profile} theme={theme} setTheme={setTheme}
-        pnlSub={page === 'pnl' ? pnlActiveTab : null} canProductCost={canProductCost} onPnlSub={id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab)} />
+    <div className={newShell ? 'app-shell nl' : 'app-shell'}>
+      {newShell && <TableExportAuto root=".app-shell" skip={['/overview']} />}
+      {newShell ? <DesktopSidebar groups={navGroups} icons={NAV_ICONS} width={sbPrefs.width} rail={sbPrefs.rail} setWidth={sbPrefs.setWidth} resetWidth={sbPrefs.resetWidth} toggleRail={sbPrefs.toggleRail} brand={<BrandMark size={32} />} profile={{ name: profile?.name, avatar_url: profile?.avatar_url, email: session?.user?.email, is_admin: !!profile?.is_admin }} onProfile={() => setPage('profile')} onFeedback={() => fbk.open()} onSignOut={onSignOut} /> : <Sidebar page={page} setPage={setPage} invTab={invTab} setInvTab={setInvTab} allowedTabs={allowedTabs} profile={profile} theme={theme} setTheme={setTheme}
+        pnlSub={page === 'pnl' ? pnlActiveTab : null} canProductCost={canProductCost} onPnlSub={id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab)} />}
       <div className="app-main">
-        {<Topnav logCostCtrl={logCostCtrl} cnCtrl={cnCtrl} pcCtrl={pcCtrl} allowedTabs={allowedTabs} salesMenu={salesMenu} goToSalesSub={goToSalesSub} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} logisticsFilterUI={logisticsFilterUI} page={page} setPage={setPage} customerTab={customerTab} setCustomerTab={setCustomerTab} onCustRefresh={() => setCustRefresh(t => t + 1)} csRange={csRange} setCsRange={setCsRange} csExport={csExport} onCsRefresh={() => setCsRefresh(t => t + 1)} invTab={invTab} setInvTab={setInvTab} combinedAlerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} lFilters={lFilters} setLFilters={setLFilters} logisticsFilterOpts={logisticsFilterOpts} costFilters={costFilters} setCostFilters={setCostFilters} onRefresh={() => { const { start, end, category, subCategory, sku, subChannel, voucher, region, tier, state, city, country } = filters; const e = {}; if (category?.length) e.category = category.join(','); if (subCategory?.length) e.subCategory = subCategory.join(','); if (sku?.length) e.sku = sku.join(','); if (subChannel) e.subChannel = subChannel; if (voucher) e.voucher = voucher; if (region?.length) e.region = region.join(','); if (tier?.length) e.tier = tier.join(','); if (state?.length) e.state = state.join(','); if (city) e.city = city; if (country) e.country = country; fetchData(start, end, e, false, true) }} loading={loading} filters={filters} setFilters={setFilters} rawRows={rawRows} inventoryDateControl={inventoryDateControl} salesActiveTab={activeTab} setSalesActiveTab={setActiveTab} salesData={data} salesChannelView={salesChannelView} setSalesChannelView={setSalesChannelView} salesOfflineSub={salesOfflineSub} setSalesOfflineSub={setSalesOfflineSub} adsSelPlatform={adsSelPlatform} setAdsSelPlatform={setAdsSelPlatform} pnlActiveTab={pnlActiveTab} setPnlActiveTab={setPnlActiveTab} pnlAmzView={pnlAmzView} setPnlAmzView={setPnlAmzView} pnlOfflineSub={pnlOfflineSub} setPnlOfflineSub={setPnlOfflineSub} pnlD2cSubCh={pnlD2cSubCh} setPnlD2cSubCh={setPnlD2cSubCh} isAdmin={!!profile?.is_admin} canProductCost={canProductCost} alertsComputedAt={alertsComputedAt} onAlertNav={navAlert} userId={session?.user?.id} targetAlerts={targetAlerts} targetsAt={targetsAt} forceAlertsOpen={alertsOpenFromSW} onForceAlertsHandled={() => setAlertsOpenFromSW(false)} />}
+        {invHeaderV2 ? (
+          <DesktopHeaderV2 title="Inventory" noDate status={invStatus?.text || 'Inventory'} statusWarn={!!invStatus?.warn} onRefresh={invStatus?.refresh} loading={!!invStatus?.loading}
+            bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
+        ) : custHeaderV2 ? (
+          <DesktopHeaderV2 title="Customer"
+            badge={<CustomerSwitch page={page} onGo={setPage} hasIntel={!allowedTabs || allowedTabs.includes('customer')} hasSupport={!allowedTabs || allowedTabs.includes('customer:support')} hasAgent={!allowedTabs || allowedTabs.includes('customer:agent-activity')} />}
+            status={page === 'customer' ? intelStatusText(filters.end, custStatus.at, custStatus.file) : page === 'agent-activity' ? AGENT_STATUS_TEXT : SUPPORT_STATUS_TEXT}
+            prev={page === 'customer' ? prevRange(filters.start, filters.end) : null} right={page === 'customer-support' && csStatus.vs ? <div className="r" title="What every change arrow on this page compares with">vs <b>{csStatus.vs}</b></div> : page === 'customer-support' ? <span /> : null}
+            onRefresh={() => (page === 'customer' ? setCustRefresh(t => t + 1) : setCsRefresh(t => t + 1))} loading={page === 'customer' ? !!custStatus.loading : page === 'agent-activity' ? !!aaStatus.loading : !!csStatus.loading}
+            datePicker={page === 'customer' ? <DateRangePicker filters={filters} setFilters={setFilters} humanLabel /> : page === 'agent-activity' ? null /* as on main: no global date picker on Agent Activity */ : csRange ? <DateRangePicker filters={csRange} setFilters={setCsRange} humanLabel /> : null}
+            bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
+        ) : showDesktopHeader ? (
+          <DesktopHeaderV2 title={costHeaderV2 ? (page === 'courier-allocation' ? 'Courier allocation' : page === 'cn-received' ? 'CN received' : 'Cost analytics') : pcHeaderV2 ? 'Product cost analysis' : page === 'logistics' ? 'Performance analytics' : page === 'sales' ? 'Sales' : page === 'pnl' ? 'P&L' : page === 'ads' ? 'Ads' : 'Overview'} asOf={page === 'logistics' || costHeaderV2 ? null : data?.asOf} prev={pcHeaderV2 || costHeaderV2 ? null : prevRange(filters.start, filters.end)} onRefresh={costHeaderV2 ? (page === 'logistics-cost' ? costDesk?.onReload : null) : pcHeaderV2 ? pcCtrl?.reload : page === 'logistics' ? logisticsFilterUI?.onRefresh : onRefreshMain} loading={costHeaderV2 ? (page === 'logistics-cost' && !!costDesk?.loading) : pcHeaderV2 ? false : page === 'logistics' ? !!logisticsFilterUI?.loading : loading}
+            crumb={costHeaderV2 ? (page === 'logistics-cost' || page === 'courier-allocation' ? 'Logistics' : 'Logistics › Cost analytics') : pcHeaderV2 ? 'P&L' : page === 'logistics' ? 'Logistics' : null} badge={pcHeaderV2 ? <PcPreviewChip /> : null} noDate={page === 'courier-allocation'} estimates={page === 'sales' ? salesEstimateInfo(data, activeTab) : page === 'pnl' ? salesEstimateInfo(data, pnlActiveTab) : page === 'ads' && ['Blinkit', 'Zepto', 'Instamart'].includes(adsSelPlatform) ? { comingIn: 1, note: `${adsSelPlatform}'s ad report can arrive about a day late, so the latest day's spend may still change.` } : null} statusWarn={page === 'courier-allocation' && caWarn} status={page === 'courier-allocation' ? (caStatus || 'Courier allocation') : costHeaderV2 && page === 'logistics-cost' && costDesk?.invoicesTo ? <CostInvoicesText invoicesTo={costDesk.invoicesTo} asOf={costDesk.asOf} /> : pcHeaderV2 && pcCtrl?.calculatedAt ? <PcCalcText at={pcCtrl.calculatedAt} /> : null} right={costHeaderV2 ? (page === 'logistics-cost' ? <CostVsPrev prev={costDesk?.prev} /> : <span />) : pcHeaderV2 ? <PcCostedMonth value={pcCtrl?.value} /> : null}
+            datePicker={costHeaderV2 ? (page === 'logistics-cost' && costDesk?.months?.length > 0 ? <MonthRangePicker months={costDesk.months} value={costDesk.value} onApply={costDesk.onApply} title="Billing months" /> : null) : pcHeaderV2 ? (pcCtrl?.months?.length > 0 ? <MonthRangePicker months={pcCtrl.months} value={pcCtrl.value} onApply={pcCtrl.onApply} title="Purchase months" /> : null) : <DateRangePicker filters={filters} setFilters={setFilters} humanLabel />}
+            bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
+        ) : <Topnav logCostCtrl={logCostCtrl} cnCtrl={cnCtrl} pcCtrl={pcCtrl} allowedTabs={allowedTabs} salesMenu={salesMenu} goToSalesSub={goToSalesSub} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} logisticsFilterUI={logisticsFilterUI} page={page} setPage={setPage} customerTab={customerTab} setCustomerTab={setCustomerTab} onCustRefresh={() => setCustRefresh(t => t + 1)} csRange={csRange} setCsRange={setCsRange} csExport={csExport} onCsRefresh={() => setCsRefresh(t => t + 1)} invTab={invTab} setInvTab={setInvTab} combinedAlerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} lFilters={lFilters} setLFilters={setLFilters} logisticsFilterOpts={logisticsFilterOpts} costFilters={costFilters} setCostFilters={setCostFilters} onRefresh={onRefreshMain} loading={loading} filters={filters} setFilters={setFilters} rawRows={rawRows} inventoryDateControl={inventoryDateControl} salesActiveTab={activeTab} setSalesActiveTab={setActiveTab} salesData={data} salesChannelView={salesChannelView} setSalesChannelView={setSalesChannelView} salesOfflineSub={salesOfflineSub} setSalesOfflineSub={setSalesOfflineSub} adsSelPlatform={adsSelPlatform} setAdsSelPlatform={setAdsSelPlatform} pnlActiveTab={pnlActiveTab} setPnlActiveTab={setPnlActiveTab} pnlAmzView={pnlAmzView} setPnlAmzView={setPnlAmzView} pnlOfflineSub={pnlOfflineSub} setPnlOfflineSub={setPnlOfflineSub} pnlD2cSubCh={pnlD2cSubCh} setPnlD2cSubCh={setPnlD2cSubCh} isAdmin={!!profile?.is_admin} canProductCost={canProductCost} alertsComputedAt={alertsComputedAt} onAlertNav={navAlert} userId={session?.user?.id} targetAlerts={targetAlerts} targetsAt={targetsAt} forceAlertsOpen={alertsOpenFromSW} onForceAlertsHandled={() => setAlertsOpenFromSW(false)} />}
         {fromAlert && (
           <div className="from-alert-chip" style={{
             display: 'flex', alignItems: 'center', gap: 6, margin: '8px 16px 0', padding: '5px 10px',
@@ -21764,8 +22547,18 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           </div>
         )}
         {page === 'overview' && <OverviewFilterStrip filters={filters} setFilters={setFilters} />}
-        <LoadingOverlay loading={(loading || fetchPending) && page !== 'inventory' && page !== 'logistics' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'customer' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'ask' && page !== 'scheduled-emails' && page !== 'notifications'} />
-        {error && (
+        <LoadingOverlay loading={(loading || fetchPending) && !((newShell || !bpShell.isDesktop) && !data) && page !== 'inventory' && page !== 'logistics' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'customer' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && page !== 'ask' && page !== 'scheduled-emails' && page !== 'notifications'} />
+        {error && newShell && data && <div style={{ margin: '12px var(--gut, 16px) 0' }}><CardError retry={() => fetchData(filters.start, filters.end, {}, false, true)} detail={error} /></div>}
+        {error && !bpShell.isDesktop && data && (
+          <div style={{ margin: '12px 12px 0' }}>
+            <CardError m retry={() => fetchData(filters.start, filters.end, {}, false, true)} detail={error} />
+            {(Date.parse(filters.end) - Date.parse(filters.start)) / 86400000 > 90 && (
+              <button onClick={() => { const end = filters.end; const d = new Date(end); d.setDate(d.getDate() - 90); setFilters(f => ({ ...f, start: d.toISOString().slice(0, 10), end })) }}
+                style={{ marginTop: 8, width: '100%', minHeight: 44, fontSize: 13, borderRadius: 12, border: `1px solid ${C.border}`, background: '#fff', color: C.acc, cursor: 'pointer', fontFamily: 'var(--font)' }}>Show last 90 days</button>
+            )}
+          </div>
+        )}
+        {error && bpShell.isDesktop && !newShell && (
           <div style={{ margin: '12px 16px 0', padding: '10px 13px', borderRadius: 9, background: C.red.bg, border: `1px solid ${C.red.bd}`, color: C.red.tx, fontSize: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
             <span>⚠ {error}</span>
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
@@ -21782,7 +22575,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           </div>
         )}
         <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-          {!data && !loading && !fetchPending && !error && page !== 'logistics' && page !== 'customer-support' && page !== 'inventory' && page !== 'documents' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'profile' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'ads' && page !== 'packaging-bom' && page !== 'ask' && (
+          {!data && !loading && !fetchPending && !error && !(newShell && page === 'agent-activity') && page !== 'logistics' && page !== 'customer-support' && page !== 'inventory' && page !== 'documents' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'profile' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'ads' && page !== 'packaging-bom' && page !== 'ask' && (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
               <div style={{ width: 64, height: 64, borderRadius: 18, background: C.acl, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>📊</div>
               <div style={{ textAlign: 'center' }}>
@@ -21795,17 +22588,28 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
             </div>
           )}
           {/* Detail-group status for this page's <DetailGate> sections (staged /api/bq loading). */}
+          {/* New layout: while the page's one payload is on its way every card shows its own skeleton (never a blank page); a failed load is one card with Try again. */}
+          {newShell && !data && ['overview', 'sales', 'pnl', 'ads'].includes(page) && !(page === 'pnl' && pnlActiveTab === 'product-cost') && !(page === 'ads' && adsCache) && (loading || fetchPending || error) && (
+            <PageSkeleton layout={page} error={error && !loading && !fetchPending ? error : null} retry={() => fetchData(filters.start, filters.end, {}, false, true)} label={`Loading ${page}`} />
+          )}
+          {/* Phone / tablet: the same per-card skeletons in their phone shapes (2-column tiles, 5 ranked rows); header, tabs and the date picker are already on screen. */}
+          {!bpShell.isDesktop && !data && ['overview', 'sales', 'pnl', 'ads'].includes(page) && !(page === 'pnl' && pnlActiveTab === 'product-cost') && !(page === 'ads' && adsCache) && (loading || fetchPending || error) && (
+            <MPageSkeleton kind="dash" errorExtra={(Date.parse(filters.end) - Date.parse(filters.start)) / 86400000 > 90 ? <button onClick={() => { const end = filters.end; const d = new Date(end); d.setDate(d.getDate() - 90); setFilters(f => ({ ...f, start: d.toISOString().slice(0, 10), end })) }} style={{ width: '100%', minHeight: 44, fontSize: 13, borderRadius: 12, border: `1px solid ${C.border}`, background: '#fff', color: C.acc, cursor: 'pointer', fontFamily: 'var(--font)' }}>Show last 90 days</button> : null} error={error && !loading && !fetchPending ? error : null} retry={() => fetchData(filters.start, filters.end, {}, false, true)} label={`Loading ${page}`} />
+          )}
           <DetailPhaseContext.Provider value={detailCtx}>
           {page === 'overview' && data && (!allowedTabs || allowedTabs.includes('overview')) && (
             <div className="page-scroll">
-              <OverviewPage data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />
+              {newShell
+                ? <OverviewDesktopV2 sections={ovSections} data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} customerData={overviewCustData} customerError={tileError(overviewCustData, overviewCustError)} onRetryCustomer={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} canSeeAds={ovSections.ads} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
+                    legacy={<OverviewPage sections={ovSections} hideSalesTrend hideChannels hideProductsStates hideCustomers hideLogistics hideInventory data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
+                : <OverviewPage sections={ovSections} data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} onOpenAds={hasAdsAccess(allowedTabs) ? () => goTo('ads') : undefined} logisticsError={tileError(logisticsData, logisticsError)} onRetryLogistics={retryLogistics} custError={tileError(overviewCustData, overviewCustError)} onRetryCust={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} />}
             </div>
           )}
-          {page === 'sales' && data && hasSalesAccess(allowedTabs) && <SalesPage data={data} filters={filters} setFilters={setFilters} activeTab={activeTab} setActiveTab={setActiveTab} fetchData={fetchData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} shopifyView={shopifyView} setShopifyView={setShopifyView} d2cSubChannelFromUrl={d2cSubChannelFromUrl} onD2cSubChange={goToSalesSub} allowedTabs={allowedTabs} subCatFirstOrderMap={subCatFirstOrderMap} setPage={setPage} onMenu={setSalesMenu} />}
-          {page === 'pnl' && pnlActiveTab === 'product-cost' && <ProductCostPage sub={urlSub2} sources={pcSources} onSub={s => goTo('pnl', 'product-cost', s)} onCtrl={setPcCtrl} />}
-          {page === 'pnl' && pnlActiveTab !== 'product-cost' && data && hasPnlAccess(allowedTabs) && <PnLPage data={data} filters={filters} setFilters={setFilters} activeTab={pnlActiveTab} setActiveTab={setPnlActiveTab} amzChannelView={pnlAmzView} setAmzChannelView={setPnlAmzView} offlineSub={pnlOfflineSub} setOfflineSub={setPnlOfflineSub} d2cSubCh={pnlD2cSubCh} setD2cSubCh={setPnlD2cSubCh} allowedTabs={allowedTabs} loadPeriod={loadPnlPeriod} />}
+          {page === 'sales' && data && hasSalesAccess(allowedTabs) && <SalesPage desktopV2={newShell} prevLoaders={prevLoaders} data={data} filters={filters} setFilters={setFilters} activeTab={activeTab} setActiveTab={setActiveTab} fetchData={fetchData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} shopifyView={shopifyView} setShopifyView={setShopifyView} d2cSubChannelFromUrl={d2cSubChannelFromUrl} onD2cSubChange={goToSalesSub} allowedTabs={allowedTabs} subCatFirstOrderMap={subCatFirstOrderMap} setPage={setPage} onMenu={setSalesMenu} />}
+          {page === 'pnl' && pnlActiveTab === 'product-cost' && <ProductCostPage v2={newShell} sub={urlSub2} sources={pcSources} onSub={s => goTo('pnl', 'product-cost', s)} onCtrl={setPcCtrl} />}
+          {page === 'pnl' && pnlActiveTab !== 'product-cost' && data && hasPnlAccess(allowedTabs) && <PnLPage desktopV2={newShell} filtersSlot={newShell ? (() => { const pc = Object.keys(data?.catMap || {}).filter(Boolean).sort(); const sel = filters.category?.length > 0 ? filters.category : null; const psc = [...new Set(Object.keys(data?.subCatMap || {}).filter(k => !sel || sel.includes(k.split('::')[0])).map(k => k.split('::')[1]).filter(Boolean))].sort(); return (<FilterIconPopover drawer chips={[...chipsFor('Category', filters.category, v => setFilters(f => ({ ...f, category: v, subCategory: [] })), 'category'), ...chipsFor('Sub-category', filters.subCategory, v => setFilters(f => ({ ...f, subCategory: v })), 'subCategory')]} onClear={() => setFilters(f => ({ ...f, category: [], subCategory: [] }))} activeCount={(filters.category?.length || 0) + (filters.subCategory?.length || 0)}><SearchableSelect multi options={pc} value={filters.category || []} onChange={v => setFilters(f => ({ ...f, category: v, subCategory: [] }))} placeholder="All Categories" /><SearchableSelect multi options={psc} value={filters.subCategory || []} onChange={v => setFilters(f => ({ ...f, subCategory: v }))} placeholder="All Sub-categories" dropdownWidth={320} /><button onClick={() => setFilters(f => ({ ...f, category: [], subCategory: [] }))} className="fclr">✕ Clear</button></FilterIconPopover>) })() : null} data={data} filters={filters} setFilters={setFilters} activeTab={pnlActiveTab} setActiveTab={setPnlActiveTab} amzChannelView={pnlAmzView} setAmzChannelView={setPnlAmzView} offlineSub={pnlOfflineSub} setOfflineSub={setPnlOfflineSub} d2cSubCh={pnlD2cSubCh} setD2cSubCh={setPnlD2cSubCh} allowedTabs={allowedTabs} loadPeriod={loadPnlPeriod} />}
           {page === 'ads' && (adsCache || data) && hasAdsAccess(allowedTabs) && (
-            <AdsTab data={adsCache ? { ...(data || {}), cred: (credIsCurrent ? data.cred : null) ?? (adsCachedMeta?.credCache?.byCategory?.length ? adsCachedMeta.credCache : null) ?? data?.cred ?? {}, chMap: data?.chMap || adsCachedChMap || {}, nOrders: data?.nOrders ?? adsCachedMeta?.nOrders ?? 0, nCusts: data?.nCusts ?? adsCachedMeta?.nCusts ?? 0, repeatCusts: data?.repeatCusts ?? adsCachedMeta?.repeatCusts ?? 0, shopify: data?.shopify || { totals: { orders: adsCachedMeta?.shopifyOrders || 0 } }, ads: { ...adsCache, byAdType: data?.ads?.byAdType || [], nCusts: data?.ads?.nCusts, repeatCusts: data?.ads?.repeatCusts } } : data} filters={filters} selPlatform={adsSelPlatform} setSelPlatform={setAdsSelPlatform} allowedTabs={allowedTabs} />
+            <AdsTab data={adsCache ? { ...(data || {}), cred: (credIsCurrent ? data.cred : null) ?? (adsCachedMeta?.credCache?.byCategory?.length ? adsCachedMeta.credCache : null) ?? data?.cred ?? {}, chMap: data?.chMap || adsCachedChMap || {}, nOrders: data?.nOrders ?? adsCachedMeta?.nOrders ?? 0, nCusts: data?.nCusts ?? adsCachedMeta?.nCusts ?? 0, repeatCusts: data?.repeatCusts ?? adsCachedMeta?.repeatCusts ?? 0, shopify: data?.shopify || { totals: { orders: adsCachedMeta?.shopifyOrders || 0 } }, ads: { ...adsCache, byAdType: data?.ads?.byAdType || [], ...(newShell ? { campaigns: data?.ads?.campaigns || [] } : {}), nCusts: data?.ads?.nCusts, repeatCusts: data?.ads?.repeatCusts } } : data} filters={filters} selPlatform={adsSelPlatform} setSelPlatform={setAdsSelPlatform} allowedTabs={allowedTabs} desktopV2={newShell} chMapLive={!!data?.chMap} adsFromCache={!!adsCache} probeSnap={pnlSnap} requestProbeSnap={salesCacheFiles.full ? requestPnlSnap : null} probeDetailReady={rawPhases.includes('pnl_detail') || rawPhases.includes('full')} />
           )}
           </DetailPhaseContext.Provider>
           {page === 'intelligence' && (
@@ -21815,48 +22619,62 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           )}
           {page === 'logistics' && (!allowedTabs || allowedTabs.includes('logistics')) && (
             <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              <LogisticsPage filters={filters} page={page} setPage={setPage} lFilters={lFilters} setLFilters={setLFilters} onFilterOptsChange={setLogisticsFilterOpts} onFilterUI={setLogisticsFilterUI} />
+              <LogisticsPage filters={filters} page={page} setPage={setPage} lFilters={lFilters} setLFilters={setLFilters} onFilterOptsChange={setLogisticsFilterOpts} onFilterUI={setLogisticsFilterUI} v2={newShell} />
             </div>
           )}
           {page === 'logistics-cost' && hasCostAccess(allowedTabs) && (
             <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              <LogisticsCostPage onMobileCtrl={setLogCostCtrl} externalFilters={costFilters} setExternalFilters={setCostFilters} allowedTabs={allowedTabs}
+              <LogisticsCostPage onMobileCtrl={setLogCostCtrl} v2={newShell} onDeskCtrl={setCostDesk} externalFilters={costFilters} setExternalFilters={setCostFilters} allowedTabs={allowedTabs}
                 onOpenAllocation={() => goTo('courier-allocation')} onOpenCreditNotes={() => goTo('cn-received')} />
             </div>
           )}
           {/* Gated behind the same permission as Cost Analytics: it is built from the same
               invoice ledger and opens only from that tab. */}
           {page === 'courier-allocation' && hasCostAccess(allowedTabs) && (
-            <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              <CourierAllocationPage onBack={() => goTo('logistics-cost')} />
-            </div>
+            newShell ? (
+              <div className="ca-scroll" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                <Suspense fallback={<PageSkeleton layout="alloc" label="Loading courier allocation" />}>
+                  <CourierAllocDesktop onStatus={(t, w) => { setCaStatus(t); setCaWarn(!!w) }} />
+                </Suspense>
+              </div>
+            ) : (
+              <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                <CourierAllocationPage onBack={() => goTo('logistics-cost')} />
+              </div>
+            )
           )}
           {/* Credit notes received, opened from Cost Analytics → Overview. Totals only, through
               cn_received_summary(), which admits Cost Analytics users as well as Documents users. */}
           {page === 'cn-received' && hasCostAccess(allowedTabs) && (
-            <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            <div className={newShell ? 'xgc-root xgc-l3' : undefined} style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+              {newShell && <style>{COST_V2_CSS}</style>}
               <CnReceivedPage onBack={() => goTo('logistics-cost')} onMobileCtrl={setCnCtrl}
                 onOpenUploads={hasDocSubAccess(allowedTabs, 'logistics-cn') ? () => goTo('logistics-cn') : undefined} />
             </div>
           )}
           {page === 'inventory' && hasInventoryAccess(allowedTabs) && (
             <div className="page-scroll" style={{ padding: 0 }}>
-              <InventoryPage onTopbarDateControl={setInventoryDateControl} tab={invTab} setTab={setInvTab} allowedTabs={allowedTabs} preset={invPreset} isAdmin={!!profile?.is_admin} />
+              <InventoryPage onTopbarDateControl={setInventoryDateControl} tab={invTab} setTab={setInvTab} allowedTabs={allowedTabs} preset={invPreset} v2={newShell} onStatus={setInvStatus} isAdmin={!!profile?.is_admin} />
             </div>
           )}
           {page === 'customer' && (!allowedTabs || allowedTabs.includes('customer')) && (
             <div className="page-scroll" style={{ padding: 0 }}>
-              <CustomerPage filters={filters} activeTab={customerTab} setActiveTab={setCustomerTab} refreshTick={custRefresh} />
+              <CustomerPage filters={filters} activeTab={customerTab} setActiveTab={setCustomerTab} refreshTick={custRefresh} v2={newShell} onStatus={setCustStatus} />
             </div>
           )}
           {page === 'customer-support' && (!allowedTabs || allowedTabs.includes('customer:support')) && (
             <div className="page-scroll" style={{ padding: 0 }}>
-              <CustomerSupportPage dateRange={csRange} refreshTick={csRefresh} onExportReady={setCsExport} onNavigate={dest => (dest === 'returns' ? goTo('sales', 'shopify', 'return_analysis') : setPage('logistics'))} />
+              <CustomerSupportPage dateRange={csRange} refreshTick={csRefresh} onExportReady={setCsExport} onStatus={setCsStatus} onNavigate={dest => (dest === 'returns' ? goTo('sales', 'shopify', 'return_analysis') : setPage('logistics'))} onAgentActivity={() => setPage('agent-activity')} v2={newShell} />
+            </div>
+          )}
+          {page === 'agent-activity' && (!allowedTabs || allowedTabs.includes('customer:agent-activity')) && (
+            <div className="page-scroll" style={{ position: 'relative' }}>
+              <AgentActivityPage dateRange={csRange} refreshTick={csRefresh} onLoadingChange={v => { if (page === 'agent-activity') setLoading(v) }} v2={newShell} onStatus={setAaStatus} />
             </div>
           )}
           {page === 'documents' && (
             <div className="page-scroll">
-              <DocumentsPage setPage={setPage} isAdmin={!!profile?.is_admin} allowedTabs={allowedTabs} />
+              <DocumentsPage setPage={setPage} isAdmin={!!profile?.is_admin} allowedTabs={allowedTabs} v2={newShell} />
             </div>
           )}
           {page === 'cogs' && (

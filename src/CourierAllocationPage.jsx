@@ -1,7 +1,12 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react'
+import { useBreakpoint } from './responsive/useBreakpoint.js'
 import { C as BASE_C, fmt, fmtN, exportCSV } from './utils.js'
 import { Card, Delta } from './components.jsx'
 import { authFetch } from './authFetch.js'
+import { MSkeletonStack } from './shell/Skeleton.jsx'
+import { isPhoneShell } from './shell/seriesPalette.js'
+
+const CourierAllocMobile = lazy(() => import('./allocation/CourierAllocMobile.jsx'))
 
 // Same t3 darkening as the Logistics Cost tabs this page opens from — #94939F is 3.03:1 on
 // a white card and fails WCAG AA at the 9.5-11px these labels run at.
@@ -31,7 +36,13 @@ const METRICS = [
   { k: 'transitDays', label: 'Transit', fmt: v => `${v.toFixed(1)}d` },
 ]
 
-export default function CourierAllocationPage({ onBack }) {
+// Below 1024 px (phone, tablet, phone landscape) the page is the read-only phone view; the old layout below is unchanged.
+export default function CourierAllocationPage(props) {
+  const bp = useBreakpoint()
+  return bp.width < 1024 || bp.isPhoneLandscape ? <Suspense fallback={<MSkeletonStack kind="dash" label="Loading courier allocation" />}><CourierAllocMobile /></Suspense> : <CourierAllocationOld {...props} />
+}
+
+function CourierAllocationOld({ onBack }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState(null)
@@ -40,6 +51,7 @@ export default function CourierAllocationPage({ onBack }) {
   const [w, setW] = useState(DEFAULT_W)
   const [openBand, setOpenBand] = useState(null)
   const [zoneMetric, setZoneMetric] = useState('landedCost')
+  const [tries, setTries] = useState(0)   // phone / tablet "Try again"
 
   const API = import.meta.env.VITE_API_URL || ''
 
@@ -65,7 +77,7 @@ export default function CourierAllocationPage({ onBack }) {
       }
     })()
     return () => ctl.abort()
-  }, [API, lookback])
+  }, [API, lookback, tries])
 
   // Re-score client-side so the sliders are instant; the server ships a cost-anchored baseline.
   const slabs = useMemo(() => {
@@ -232,6 +244,9 @@ export default function CourierAllocationPage({ onBack }) {
     exportCSV(rows, `courier_allocation_${pay.toLowerCase()}_${lookback}d.csv`)
   }
 
+  // Phone / tablet: one skeleton per card (and "Still loading" after 8 s) instead of the spinner; a failed load is one card with Try again.
+  if (loading && isPhoneShell()) return <Shell onBack={onBack}><div style={{ padding: 12 }}><MSkeletonStack kind="dash" label="Loading courier allocation" note="First load can take 30 to 60 seconds; cached for 10 minutes after." /></div></Shell>
+  if (err && isPhoneShell()) return <Shell onBack={onBack}><div style={{ padding: 12 }}><MSkeletonStack error={err} retry={() => setTries(n => n + 1)} /></div></Shell>
   if (loading) return <Shell onBack={onBack}><LoadingPanel lookback={lookback} /></Shell>
   if (err) return <Shell onBack={onBack}><div style={{ padding: 40, textAlign: 'center', color: T.LOSS }}>Could not load: {err}</div></Shell>
   if (!data) return <Shell onBack={onBack}><div style={{ padding: 40 }} /></Shell>

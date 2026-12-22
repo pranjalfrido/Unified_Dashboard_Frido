@@ -11,7 +11,7 @@ const gapSkus = x => (Array.isArray(x.skus) ? x.skus : x.sku ? [x.sku] : [])
 
 // Shared page state for a sub-tab: data, month, filters, quick-filter chip, drawer.
 export function usePcPage(source, range, onEnd) {
-  const { d, loading, error, loadedMonths, loadMonth, loadAll, loadGaps, gapsError, reload, nonce } = useProductCost(source, range)
+  const { d, loading, error, loadedMonths, loadMonth, loadAll, loadGaps, fetchGaps, gapsError, reload, nonce } = useProductCost(source, range)
   const rv = usePcReview({ source, d, reload }) // Review & sign-off (reviewers only; rv.can)
   const [f, setF] = useState({ category: [], sub: [], vendor: [], basis: '', search: '' })
   const [monthPick, setMonth] = useState(null)
@@ -82,7 +82,7 @@ export function usePcPage(source, range, onEnd) {
   const scrollTo = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   // The drawer / sheet keeps the row it was opened with; after an adjustment the same SKU-month's new row is shown.
   const freshRow = r => (r && d ? d.rows.find(x => x.k === r.k && x.m === r.m) || r : r)
-  return { rv, freshRow, d, loading, error, loadedMonths, loadGaps, monthLoading: !!month && !loadedMonths.has(month), f, setFilter, clearFilters, filtered, keepSku, everyRows, gapList, gapCardsOf, month, setMonth, chip, setChip, drawer, setDrawer, exporting, exportAll, skus, rowsAll, monthRows, cats, subs, vendors, cov, openGap, gapsError, monthOptions, scrollTo }
+  return { rv, freshRow, reload, fetchGaps, d, loading, error, loadedMonths, loadGaps, monthLoading: !!month && !loadedMonths.has(month), f, setFilter, clearFilters, filtered, keepSku, everyRows, gapList, gapCardsOf, month, setMonth, chip, setChip, drawer, setDrawer, exporting, exportAll, skus, rowsAll, monthRows, cats, subs, vendors, cov, openGap, gapsError, monthOptions, scrollTo }
 }
 
 

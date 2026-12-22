@@ -218,15 +218,64 @@ export const ALERT_RULES = {
   supportEscMinInteractions: 200, supportPer100MinOrders: 200,
 }
 
-// 'good' | 'warn' | 'bad' | null (null = no target, show neutral)
-export function metricStatus(key, value) {
-  const t = METRIC_TARGETS[key]
-  if (!t || value == null || !isFinite(value)) return null
+// ONE status rule for every page, phone and desktop (live feedback 1, item 2): statusFor(key, value, ctx) ->
+// 'good' | 'warn' | 'bad' | null (null = no target, neutral).
+//   ctx.channel   an Overview channel key (Shopify, Amazon, ...): Return % then uses that channel's own limit
+//                 (returnPctByChannel, the P&L returns bars), as the desktop channel cards do.
+// Otherwise the approved desktop targets (DESKTOP_METRIC_TARGETS, 12 Dec 2026) win, falling back to
+// METRIC_TARGETS for keys the desktop table does not define. Direction-aware (lowerIsBetter).
+export function statusFor(key, value, ctx = {}) {
+  if (value == null || !isFinite(value)) return null
+  if (key === 'returnPct' && ctx.channel != null && returnPctByChannel[ctx.channel]) {
+    const c = returnPctByChannel[ctx.channel]
+    return value > c.red ? 'bad' : value > c.amber ? 'warn' : 'good'
+  }
+  const t = key in DESKTOP_METRIC_TARGETS ? DESKTOP_METRIC_TARGETS[key] : METRIC_TARGETS[key]
+  if (!t) return null
   if (t.lowerIsBetter) return value > t.red ? 'bad' : value > t.amber ? 'warn' : 'good'
   return value < t.red ? 'bad' : value < t.amber ? 'warn' : 'good'
 }
+export const metricStatus = statusFor
 
 // Text colour for a status (null = default ink).
 export function statusColor(status) {
   return status === 'bad' ? C.red.tx : status === 'warn' ? C.amber.tx : status === 'good' ? C.green.tx : null
 }
+
+// ── Desktop revamp targets (docs/responsive/METRIC_TARGETS_PROPOSAL.md, approved by Suraj 12 Dec 2026) ──
+// NEW keys, read ONLY by src/overview/desktop/. Nothing above changed: METRIC_TARGETS (and its
+// returnPct 8 / 15 that the mobile tiles read) stays exactly as it was until a separate approval.
+// Same shape as METRIC_TARGETS. Rule behind the numbers: baseline of the last matured months,
+// amber 10 % worse, red 25 % worse (on the failure share for rates near 100), rounded to 0.5 pt;
+// where ALERT_RULES already had an approved bar, that bar is the red value.
+export const DESKTOP_METRIC_TARGETS = {
+  returnPct: { lowerIsBetter: true, amber: 19.5, red: 22 },
+  delPct: { lowerIsBetter: false, amber: 90, red: 89 },
+  rtoPct: { lowerIsBetter: true, amber: 8, red: 9.5 },
+  slaBreachPct: { lowerIsBetter: true, amber: 11.5, red: 13 },
+  zRtoPct: { lowerIsBetter: true, amber: 0.8, red: 0.9 },
+  fasr: { lowerIsBetter: false, amber: 83.5, red: 81 },
+  rasr: null, // no clear "good" direction
+  // NDR uses the Logistics page's definition (NDR shipments / total shipments; resolved = NDR shipments later delivered).
+  // Sep-Oct 2026 (matured months, like the other logistics targets) mean 16.36 % and 53.51 %; amber 10 % / red 25 % worse
+  // (failure share for resolved), rounded to 0.5.
+  ndrPct: { lowerIsBetter: true, amber: 18, red: 20.5 },
+  ndrResolvedPct: { lowerIsBetter: false, amber: 49, red: 42 },
+  repeatRate: { lowerIsBetter: false, amber: 28, red: 23.5 },
+  stockoutRiskSkus: { lowerIsBetter: true, amber: 200, red: 250 }, // red = ALERT_RULES.fleetStockoutSkus
+  deadStockUnits: null, // no history and no approved rule yet
+}
+
+// Channel Return % limits (red) from the P&L returns bars (PNL_RULE_BARS / PNL_RULE_BAR_OVERRIDES, 27 Oct);
+// amber is 2 points below. Keys are the Overview channel keys (chMap). Channels with no return data in the
+// payload (Blinkit, Zepto, Instamart, International) are in the table so a limit exists if data arrives, but the
+// Overview shows "—" for them today.
+export const returnPctByChannel = {
+  Shopify: { amber: 23, red: 25 }, Amazon: { amber: 18, red: 20 }, Flipkart: { amber: 13, red: 15 }, Myntra: { amber: 13, red: 15 },
+  Blinkit: { amber: 3, red: 5 }, Instamart: { amber: 3, red: 5 }, Zepto: { amber: 3, red: 5 },
+  CRED: { amber: 8, red: 10 }, Firstcry: { amber: 8, red: 10 }, EBO: { amber: 8, red: 10 }, offline_sales: { amber: 8, red: 10 },
+}
+
+// Status ('good' | 'warn' | 'bad' | null) for the desktop keys above; null target or value = neutral.
+export const desktopStatus = statusFor
+export const channelReturnStatus = (channelKey, value) => (returnPctByChannel[channelKey] ? statusFor('returnPct', value, { channel: channelKey }) : null)
