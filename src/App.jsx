@@ -140,6 +140,7 @@ import PaceCardMobile from './sales/PaceCardMobile.jsx'
 import InfoStrip from './responsive/InfoStrip.jsx'
 import GrossFlowMobile from './sales/GrossFlowMobile.jsx'
 import MarketingMobile from './overview/MarketingMobile.jsx'
+import { accessFailedFor, ACCESS_FAILED_TEXT } from './overview/accessFailure.js'
 import { rsTotal, rsUnit } from './responsive/phoneMoney.js'
 import { useSalesParity, applyParity, flowCard, dailyNetTile } from './sales/salesParityMobile.js'
 import TopStatesMobile from './overview/TopStatesMobile.jsx'
@@ -178,7 +179,7 @@ import { unitsAsOrders } from './unitsAsOrders.js'
 import { METRICS } from './overview/metricLabels.js'
 import { fmtDateRange, fmtDateRangeHuman, fmtUpdated } from './responsive/format.js'
 import MobileRankedList from './responsive/MobileRankedList.jsx'
-import { metricStatus, statusColor } from './config/metricTargets.js'
+import { metricStatus, statusColor, statusFor } from './config/metricTargets.js'
 
 // Maps the Inventory dashboard's dark IC palette onto the {t1,t2,t3,acc,acl,border,border2,
 // bg,card} shape DateRangePicker expects (that shape mirrors the light C theme it was built
@@ -1225,7 +1226,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
             {[
               { label: 'Shipments', value: k.total_shipments >= 1e7 ? (k.total_shipments/1e7).toFixed(2)+' Cr' : k.total_shipments >= 1e5 ? (k.total_shipments/1e5).toFixed(2)+' L' : k.total_shipments >= 1000 ? (k.total_shipments/1000).toFixed(2)+'K' : String(k.total_shipments), chg: k.total_shipments && pk.total_shipments ? (k.total_shipments - pk.total_shipments) / pk.total_shipments * 100 : null, spark: trendData.map(d => d.total) },
               { label: 'GMV', value: fmtGMV(k.total_value), chg: k.total_value && pk.total_value ? (k.total_value - pk.total_value) / pk.total_value * 100 : null, spark: trendData.map(d => d.total_value || 0) },
-              { label: 'RTO %', value: k.rto && k.total_shipments ? ((k.rto/k.total_shipments)*100).toFixed(2)+'%' : '—', chg: k.rto && pk.rto ? (k.rto/k.total_shipments - pk.rto/pk.total_shipments) / (pk.rto/pk.total_shipments) * 100 : null, spark: trendData.map(d => d.rto_pct), accent: (k.rto / (k.total_shipments || 1) * 100) > 15 ? C.red.tx : undefined, invertColor: true },
+              { label: 'RTO %', value: k.rto && k.total_shipments ? ((k.rto/k.total_shipments)*100).toFixed(2)+'%' : '—', chg: k.rto && pk.rto ? (k.rto/k.total_shipments - pk.rto/pk.total_shipments) / (pk.rto/pk.total_shipments) * 100 : null, spark: trendData.map(d => d.rto_pct), accent: statusFor('rtoPctAllShipments', k.rto / (k.total_shipments || 1) * 100) === 'bad' ? C.red.tx : undefined, invertColor: true },
               { label: 'FASR %', value: k.delivered_1attempt && k.total_ofd_attempts ? ((k.delivered_1attempt/k.total_ofd_attempts)*100).toFixed(2)+'%' : '—', chg: k.delivered_1attempt && pk.delivered_1attempt ? (k.delivered_1attempt/k.total_ofd_attempts - pk.delivered_1attempt/pk.total_ofd_attempts) / (pk.delivered_1attempt/pk.total_ofd_attempts) * 100 : null, spark: trendData.map(d => d.del_pct) },
               { label: 'RASR %', value: k.delivered_multi && k.total_ofd_attempts ? ((k.delivered_multi/k.total_ofd_attempts)*100).toFixed(2)+'%' : '—', chg: k.delivered_multi && pk.delivered_multi ? (k.delivered_multi/k.total_ofd_attempts - pk.delivered_multi/pk.total_ofd_attempts) / (pk.delivered_multi/pk.total_ofd_attempts) * 100 : null, spark: trendData.map(d => d.del_pct) },
               { label: 'Multi-Att Del', value: k.delivered_multi && k.total_ofd_attempts ? ((k.delivered_multi/k.total_ofd_attempts)*100).toFixed(2)+'%' : '—', chg: k.delivered_multi && pk.delivered_multi ? (k.delivered_multi/k.total_ofd_attempts - pk.delivered_multi/pk.total_ofd_attempts) / (pk.delivered_multi/pk.total_ofd_attempts) * 100 : null, spark: trendData.map(d => d.delivered || 0) },
@@ -1250,7 +1251,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
               </div>
               <div className="kpi-sub" style={{ fontSize: 13 }}>GMV: <strong>{fmtGMV(k.total_value)}</strong></div>
               <div className="kpi-sub" style={{ fontSize: 11, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                <span style={{ color: C.green.tx, fontWeight: 700 }}>{pct2(k.delivered, k.total_shipments)}</span> Delivered · <span style={{ color: (k.rto / (k.total_shipments || 1) * 100) > 15 ? C.red.tx : C.t2, fontWeight: 700 }}>{pct2(k.rto, k.total_shipments)}</span> RTO
+                <span style={{ color: C.green.tx, fontWeight: 700 }}>{pct2(k.delivered, k.total_shipments)}</span> Delivered · <span style={{ color: statusFor('rtoPctAllShipments', k.rto / (k.total_shipments || 1) * 100) === 'bad' ? C.red.tx : C.t2, fontWeight: 700 }}>{pct2(k.rto, k.total_shipments)}</span> RTO
               </div>
               <div style={{ height: 22, flexShrink: 0 }}>
                 <ResponsiveContainer width="100%" height="100%">
@@ -5916,7 +5917,7 @@ const WideCard = ({ span = 12, children, style }) => (
   </div>
 )
 
-function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, hideInventory = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory, onOpenAds, logisticsError = null, onRetryLogistics, custError = null, onRetryCust, invError = null, onRetryInv }) {
+function OverviewPage({ sections, accessFailed, hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, hideInventory = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory, onOpenAds, logisticsError = null, onRetryLogistics, custError = null, onRetryCust, invError = null, onRetryInv }) {
   // Which Overview sections this person may see (api/_overviewSections.js; the server holds back the data too).
   const sec = sections || OVERVIEW_ALL_SECTIONS
   const [productSearch, setProductSearch] = useState('')
@@ -6376,16 +6377,18 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
         </div>}
 
         {/* One title for this section: the card's own "Logistics & Ops" heading. */}
-        {sec.ads && <MarketingMobile data={data} custKpis={custKpis} custPrev={overviewCustData?.prevKpis || {}} partial={!!filters?.end && filters.end >= ovToday} onOpenAds={onOpenAds} />}
+        {sec.ads && accessFailed?.ads && <section aria-label="Marketing"><CardError m text={ACCESS_FAILED_TEXT} /></section>}
+        {sec.ads && !accessFailed?.ads && <MarketingMobile data={data} custKpis={custKpis} custPrev={overviewCustData?.prevKpis || {}} partial={!!filters?.end && filters.end >= ovToday} onOpenAds={onOpenAds} />}
 
         {sec.logistics && (fwdM.failed || (logisticsError && !fwdH)) && <MCardState error={fwdM.failed ? true : logisticsError} retry={fwdM.failed ? fwdM.retry : onRetryLogistics} shape="hero" />}
         {sec.logistics && !(fwdM.failed || (logisticsError && !fwdH)) && <LogisticsOpsMobile m={logMp} prev={null} prevStatus="off" badgeText={logBadge} dataLoading={!fwdH} immature={!!fwdH && !fwdM.matured}
           info="Forward shipments of the whole business (not D2C-only), in a matured window old enough to be complete: the same numbers as the Logistics page and the desktop Overview." twoCol={bp.isPhoneLandscape} />}
 
         {(sec.customers || sec.inventory) && mobileSectionLabel('State of the Business')}
-        {sec.customers && custError && <MCardState error={custError} retry={onRetryCust} shape="tiles" />}
+        {sec.customers && accessFailed?.customers && <section aria-label="Customers"><CardError m text={ACCESS_FAILED_TEXT} /></section>}
+        {sec.customers && !accessFailed?.customers && custError && <MCardState error={custError} retry={onRetryCust} shape="tiles" />}
         {sec.inventory && invError && <MCardState error={invError} retry={onRetryInv} shape="tiles" />}
-        {((sec.customers && !custError) || (sec.inventory && !invError)) && <BusinessStateMobile showCust={sec.customers && !custError} showInv={sec.inventory && !invError} cust={{ custNewRev, custRepeatRev, custLtv, custTotalCustomers, custNewCustomers, custKpis, loaded: !!overviewCustData }}
+        {((sec.customers && !custError && !accessFailed?.customers) || (sec.inventory && !invError)) && <BusinessStateMobile showCust={sec.customers && !custError && !accessFailed?.customers} showInv={sec.inventory && !invError} cust={{ custNewRev, custRepeatRev, custLtv, custTotalCustomers, custNewCustomers, custKpis, loaded: !!overviewCustData }}
           custPrevKpis={null} ltvPrev={null} ltvPrevStatus="off"
           inv={{ loaded: !!invSnapshotData, criticalLowCount: invSummary.criticalLowCount || 0, deadStockUnits: invSummary.deadStockUnits || 0, deadStockCount: invSummary.deadStockCount || 0,
             totalInvt: invSummary.totalInvt || 0, skuCount: invSummary.skuCount || 0, doi: invSummary.doi ?? null, top20Doi: top30SkuDoi?.doi ?? null, top20Matched: top30SkuDoi?.matched ?? null }}
@@ -6815,7 +6818,7 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
               costs far more than the same status on a long-tail SKU, so this is a sharper read on
               inventory health than the blanket all-SKU aggregate DOI tile above. */}
           <StatTile span={1} compact={phonePortrait} label="DOI — Top 20 SKUs" value={top30SkuDoi ? `${top30SkuDoi.doi}d` : '—'}
-            color={top30SkuDoi ? (top30SkuDoi.doi <= 2 ? C.red.tx : top30SkuDoi.doi <= 15 ? C.amber.tx : C.green.tx) : C.t1}
+            color={top30SkuDoi ? (statusColor(statusFor('doiBand', top30SkuDoi.doi))) : C.t1}
             sub={top30SkuDoi ? `Weighted by units, ${top30SkuDoi.matched} of 20 matched` : (invSnapshotData ? 'No match' : 'Loading...')} />
           </>}
         </div>
@@ -14224,6 +14227,7 @@ function BlinkitTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
       dailyNet: { label: 'Daily avg net revenue', tileLabel: 'Avg net/day', def: `Net revenue ÷ ${nDays} days.`, value: fmt(excRev / nDays), delta: chg(excRev / nDays, blPrevRev > 0 ? blPrevRev / nDays : 0) },
       orders: { label: 'Orders', def: `${fmtN(cities)} cities.`, value: fmtN(orders), delta: chg(orders, blPrevOrders) },
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(aov).toLocaleString('en-IN')}`, delta: chg(aov, blPrevOrders > 0 ? blPrevRev / blPrevOrders : 0) },
+      gst: { label: 'GST', def: 'Gross revenue minus net revenue (GST collected).', value: fmt(gst) },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, delta: chg(asp, blPrevUnits > 0 ? blPrevRev / blPrevUnits : 0) },
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: {}, subCatPrevMap: bl.subCatPrevMap || {}, drrDays: daysInRange(rangeStart, rangeEnd) })
@@ -14430,6 +14434,7 @@ function InstaTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
       dailyNet: { label: 'Daily avg net revenue', tileLabel: 'Avg net/day', def: `Net revenue ÷ ${nDays} days.`, value: fmt(excRev / nDays), delta: chg(excRev / nDays, insPrevRev > 0 ? insPrevRev / nDays : 0) },
       orders: { label: 'Orders', def: `${fmtN(cities)} cities.`, value: fmtN(orders), delta: chg(orders, insPrevOrders) },
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(aov).toLocaleString('en-IN')}`, delta: chg(aov, insPrevOrders > 0 ? insPrevRev / insPrevOrders : 0) },
+      gst: { label: 'GST', def: 'Gross revenue minus net revenue (GST collected).', value: fmt(gst) },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, delta: chg(asp, insPrevUnits > 0 ? insPrevRev / insPrevUnits : 0) },
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: {}, subCatPrevMap: ins.subCatPrevMap || {}, drrDays: daysInRange(rangeStart, rangeEnd) })
@@ -14632,6 +14637,7 @@ function ZeptoTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
       dailyNet: { label: 'Daily avg net revenue', tileLabel: 'Avg net/day', def: `Net revenue ÷ ${nDays} days.`, value: fmt(excRev / nDays), delta: chg(excRev / nDays, zpPrevRev > 0 ? zpPrevRev / nDays : 0) },
       orders: { label: 'Orders', def: `${fmtN(cities)} cities.`, value: fmtN(orders), delta: chg(orders, zpPrevOrders) },
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(aov).toLocaleString('en-IN')}`, delta: chg(aov, zpPrevOrders > 0 ? zpPrevRev / zpPrevOrders : 0) },
+      gst: { label: 'GST', def: 'Gross revenue minus net revenue (GST collected).', value: fmt(gst) },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, delta: chg(asp, zpPrevUnits > 0 ? zpPrevRev / zpPrevUnits : 0) },
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: {}, subCatPrevMap: zp.subCatPrevMap || {}, drrDays: daysInRange(rangeStart, rangeEnd) })
@@ -22366,6 +22372,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
 
   // unitsAsOrders: Vendor Central and quick commerce give units, not orders - those channels count units as orders (src/unitsAsOrders.js)
   const data = useMemo(() => { if (!rawRows) return null; if (rawRows.source === 'postgres-aggregated' || rawRows.totalRev !== undefined) return unitsAsOrders(rawRows); return unitsAsOrders(processData(rawRows)) }, [rawRows])
+  // Admin check failed on the server (ad / customer fields stripped): the section cards say so instead of drawing empty (api/_overviewGate.js marker)
+  const ovAccessFailed = { ads: accessFailedFor('ads', { marker: data?._access, isAdmin: !!profile?.is_admin, sections: ovSections }), customers: accessFailedFor('customers', { marker: data?._access, isAdmin: !!profile?.is_admin, sections: ovSections }) }
   // D5 (Suraj 27 Oct): the Ads CRED tab follows the global dates. The live data.cred is used only when
   // its days fall inside the selected range; otherwise (a previous range's payload while a fetch is
   // pending, or after one failed) the cache sliced to the selected dates wins.
@@ -22592,9 +22600,9 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'overview' && data && (!allowedTabs || allowedTabs.includes('overview')) && (
             <div className="page-scroll">
               {newShell
-                ? <OverviewDesktopV2 sections={ovSections} data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} customerData={overviewCustData} customerError={tileError(overviewCustData, overviewCustError)} onRetryCustomer={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} canSeeAds={ovSections.ads} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
-                    legacy={<OverviewPage sections={ovSections} hideSalesTrend hideChannels hideProductsStates hideCustomers hideLogistics hideInventory data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
-                : <OverviewPage sections={ovSections} data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} onOpenAds={hasAdsAccess(allowedTabs) ? () => goTo('ads') : undefined} logisticsError={tileError(logisticsData, logisticsError)} onRetryLogistics={retryLogistics} custError={tileError(overviewCustData, overviewCustError)} onRetryCust={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} />}
+                ? <OverviewDesktopV2 sections={ovSections} accessFailed={ovAccessFailed} data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} customerData={overviewCustData} customerError={tileError(overviewCustData, overviewCustError)} onRetryCustomer={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} canSeeAds={ovSections.ads} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
+                    legacy={<OverviewPage sections={ovSections} accessFailed={ovAccessFailed} hideSalesTrend hideChannels hideProductsStates hideCustomers hideLogistics hideInventory data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
+                : <OverviewPage sections={ovSections} accessFailed={ovAccessFailed} data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} onOpenAds={hasAdsAccess(allowedTabs) ? () => goTo('ads') : undefined} logisticsError={tileError(logisticsData, logisticsError)} onRetryLogistics={retryLogistics} custError={tileError(overviewCustData, overviewCustError)} onRetryCust={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} />}
             </div>
           )}
           {page === 'sales' && data && hasSalesAccess(allowedTabs) && <SalesPage desktopV2={newShell} prevLoaders={prevLoaders} data={data} filters={filters} setFilters={setFilters} activeTab={activeTab} setActiveTab={setActiveTab} fetchData={fetchData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} shopifyView={shopifyView} setShopifyView={setShopifyView} d2cSubChannelFromUrl={d2cSubChannelFromUrl} onD2cSubChange={goToSalesSub} allowedTabs={allowedTabs} subCatFirstOrderMap={subCatFirstOrderMap} setPage={setPage} onMenu={setSalesMenu} />}

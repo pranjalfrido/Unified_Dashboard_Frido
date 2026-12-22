@@ -35,7 +35,7 @@ const SIMPLE = [...BASE, 'returnPct']
 // Parity with the desktop headline (docs/responsive/MOBILE_PARITY.md M1 M2 M5 M15): Orders on every channel, the return tile on every
 // channel ("Expected return %", booked "Return %" for Offline and Vendor Central, "Not available" where the desktop says so), a ▲/▼ on
 // every headline tile, Credit notes (ex GST) on Offline, Delivered % on Flipkart. An odd last tile stretches over its row (fillLast).
-const QUICK = { tiles: ['gross', 'net', 'orders', 'units', 'dailyNet', 'aov', 'asp', 'returnPct'], deltas: true, sections: ['categories', 'regionTier', 'geo'], productSorts: BASE, sku: false }
+const QUICK = { tiles: ['gross', 'net', 'orders', 'gst', 'dailyNet', 'aov', 'asp', 'returnPct'], deltas: true, sections: ['categories', 'regionTier', 'geo'], productSorts: BASE, sku: false }
 const MARKET = { tiles: ['gross', 'net', 'orders', 'dailyNet', 'aov', 'asp', 'returnPct', 'cancelPct'], deltas: true, sections: ['categories', 'regionTier', 'geo'], productSorts: SIMPLE, sku: true }
 
 export const SALES_MOBILE = {

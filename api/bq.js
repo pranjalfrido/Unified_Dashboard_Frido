@@ -11,7 +11,7 @@ import { addLegacyIntlToChMap } from './_intlSplit.js'
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { gateAdsPayload, callerAccess } from './_overviewGate.js'
+import { gateAdsPayload, callerAccess, withAccessMarker } from './_overviewGate.js'
 import { mayReadAdsData } from './_overviewSections.js'
 import { createRangeCache, rangeKey, isLiveRange } from './_liveRangeCache.js'
 
@@ -180,7 +180,9 @@ export default async function handler(req, res) {
     return { status: cap.code, body: cap.body }
   }, { bypass })
   res.setHeader('X-Cache-Live', out.source.toUpperCase())
-  return res.status(out.status).json(out.body)
+  // Trimmed answers carry this caller's marker (the cached body may hold another caller's reason, so it is set again here).
+  const trimmed = !(who.everything || mayReadAdsData(who)) && out.status === 200
+  return res.status(out.status).json(trimmed ? withAccessMarker(out.body, who) : out.body)
 }
 
 async function handlerCore(req, res) {

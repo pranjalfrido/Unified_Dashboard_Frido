@@ -20,6 +20,7 @@ import { useOosData, stockedSkus, oosSummary } from '../oosData.js'
 import InventoryCostTable from '../InventoryCostTable.jsx'
 import WebsiteVsWarehouse from './WebsiteVsWarehouse.jsx'
 import { rtdCoverDays } from './healthParity.js'
+import { statusFor } from '../../config/metricTargets.js'
 
 // Inventory Health below 1024px (docs/responsive/INVENTORY_MOBILE_REDESIGN_PROMPT.md §2). Display
 // only: every value comes from InventoryHealthPage's own memos (Regular facilities - mobile is
@@ -39,8 +40,8 @@ function SummaryCard({ summary, regular, lastSalesDate, layout, dead = [] }) {
     { key: 'blk', label: 'Blocked RAW', value: fmtNum(regular.rawBlockedInvt), def: 'RAW units blocked (on hold) in the warehouse.' },
     { key: 'b2c', label: 'Avg sale (B2C)', value: `${fmtNum(summary.avgSaleB2C)}/day`, def: 'Average B2C units sold per day over the avg sale window.' },
     { key: 'tot', label: 'Total avg sale', value: `${fmtNum(summary.totalAvgSale)}/day`, def: 'Average units sold per day across all sales types (B2C + B2B + PO).' },
-    { key: 'doi', label: 'Days of inventory', value: `${fmtDays(doi)} days`, status: doi <= 15 ? 'bad' : undefined, def: 'Total units ÷ average units sold per day (or order allocation, if higher).' },
-    { key: 'cover', label: 'Ready-to-ship cover', value: rtdCover == null ? '—' : `${fmtInt(rtdCover)} days`, def: 'Ready-to-dispatch units ÷ total avg sale: how many days the stock that can ship today would last.' },
+    { key: 'doi', label: 'Days of inventory', value: `${fmtDays(doi)} days`, status: statusFor('doiTile', doi) === 'bad' ? 'bad' : undefined, def: 'Total units ÷ average units sold per day (or order allocation, if higher).' },
+    { key: 'cover', label: 'Ship-ready cover', value: rtdCover == null ? '—' : `${fmtInt(rtdCover)} days`, def: 'Ready-to-dispatch units ÷ total avg sale: how many days the stock that can ship today would last.' },
     { key: 'dead', label: 'Dead stock', value: `${fmtNum(dead.reduce((a, r) => a + (r.totalInvt || 0), 0))} units`, def: 'Units in the sub-categories listed under Dead stock below (more than 200 days of inventory, or no sale with over 200 units). Same list as the desktop Dead stock table.' },
   ]
   const parts = [{ ...SPLIT[0], value: regular.rtdInvt }, { ...SPLIT[1], value: regular.rawInvt }, { ...SPLIT[2], value: regular.rawBlockedInvt }]
