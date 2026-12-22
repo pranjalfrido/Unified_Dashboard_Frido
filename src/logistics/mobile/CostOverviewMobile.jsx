@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { C, fmt, fmtUnit, fmtN, fmtBig } from '../../utils.js'
+import { C, fmt, fmtUnit, fmtRate, fmtN, fmtBig } from '../../utils.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import MixBar, { MixLegend } from '../../responsive/MixBar.jsx'
 import SegmentToggle from '../../responsive/SegmentToggle.jsx'
@@ -72,9 +72,9 @@ function Partners({ overall, b2cCards, b2bCards, fixedVeh, fixedVehMonths, tplPa
   if (view === 'b2c') {
     rows = b2cCards.map(c => ({
       key: c.key, name: c.key, value: fmt(c.cost), valueSub: `${c.share.toFixed(1)}%`, bar: c.share,
-      sub: `${fmtBig(c.shipments)} shpmt · ${fmtUnit(c.avgCost)}/shpmt${c.cpk != null ? ` · ${fmtUnit(c.cpk)}/kg` : ''}`,
+      sub: `${fmtBig(c.shipments)} shpmt · ${fmtUnit(c.avgCost)}/shpmt${c.cpk != null ? ` · ${fmtRate(c.cpk, 1)}/kg` : ''}`,
       kv: [{ label: 'Cost', value: fmt(c.cost) }, { label: 'Share', value: `${c.share.toFixed(1)}%` }, { label: 'Shipments', value: fmtBig(c.shipments) }, { label: '₹ / shipment', value: `${fmtUnit(c.avgCost)}` },
-        { label: '₹ / kg', value: c.cpk != null ? `${fmtUnit(c.cpk)}` : '—' }, { label: '% of value', value: c.pctValue != null ? c.pctValue.toFixed(2) + '%' : '—' }],
+        { label: '₹ / kg', value: c.cpk != null ? `${fmtRate(c.cpk, 1)}` : '—' }, { label: '% of value', value: c.pctValue != null ? c.pctValue.toFixed(2) + '%' : '—' }],
     }))
   } else if (view === 'b2b') {
     rows = b2bCards.map(c => ({

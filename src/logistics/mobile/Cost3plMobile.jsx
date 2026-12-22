@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { C, fmt, fmtUnit, fmtN } from '../../utils.js'
+import { C, fmt, fmtUnit, fmtRate, fmtN } from '../../utils.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import BottomSheet from '../../responsive/BottomSheet.jsx'
 import FullScreenList from '../../responsive/FullScreenList.jsx'
@@ -13,6 +13,7 @@ import { PartnerRow, SplitTop } from './CostOverviewMobile.jsx'
 const M = C.m
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const monShort = raw => MON[parseInt(String(raw).split('-')[1], 10) - 1] || raw
+const moneyKg = v => (v == null || !isFinite(v) ? '—' : fmtRate(v, 1))  // per kg keeps its decimal (owner OK)
 const money1 = v => (v == null || !isFinite(v) ? '—' : fmtUnit(v))  // per-unit: whole rupees
 
 // Desktop 3PL block (LogisticsCostPage "scope === 'tpl'") figures.
@@ -46,7 +47,7 @@ function TplMaster({ f, tplTrend, layout }) {
       sub: `${fmt(f.perMonth)} per month · ${fmtN(t.partners)} partners · ${fmtN(t.warehouses)} sites`,
       def: '3PL warehousing for the selected billing months. ▲/▼: change in cost per unit between the latest two months with volume.', point: r => r.cost, fmtPoint: fmt },
     { key: 'parcel', label: 'Cost / unit', value: f.perShip != null ? money1(f.perShip) : '—', sub: f.perShip != null ? `across ${fmtN(f.totalShip)} units` : 'no volume matched', deltasHidden: true, point: r => r.per_ship, fmtPoint: money1 },
-    { key: 'kg', label: 'Cost / kg', value: f.perKg != null ? money1(f.perKg) : '—', sub: f.perKg != null ? `${fmtN(Math.round(f.totalKg))} kg handled` : 'no weight matched', deltasHidden: true },
+    { key: 'kg', label: 'Cost / kg', value: f.perKg != null ? moneyKg(f.perKg) : '—', sub: f.perKg != null ? `${fmtN(Math.round(f.totalKg))} kg handled` : 'no weight matched', deltasHidden: true },
     { key: 'wt', label: 'Avg unit weight', value: f.avgWt != null ? `${f.avgWt.toFixed(2)} kg` : '—', sub: 'dispatched weight ÷ units', deltasHidden: true },
     { key: 'site', label: 'Cost / site / month', value: t.warehouses > 0 && t.months > 0 ? fmt(t.cost / t.warehouses / t.months) : '—', sub: `${fmtN(t.warehouses)} sites · ${fmtN(t.months)} months`, deltasHidden: true },
     { key: 'ops', label: 'Operations', value: fmt(t.operation_fee), sub: `${share(t.operation_fee).toFixed(1)}% of spend`, deltasHidden: true, point: r => r.operation_fee, fmtPoint: fmt },
@@ -89,8 +90,8 @@ function Partners({ partners, shareBySite }) {
       <Chips label="Sort by" options={[{ id: 'spend', label: 'Spend' }, { id: 'parcel', label: '₹ / unit' }, { id: 'kg', label: '₹ / kg' }]} value={sort} onChange={setSort} />
       {rows.map(p => {
         const s = shareOf.get(p.key)
-        return <DualRow key={p.key} name={p.key} sub={`${fmtN(p.warehouses)} site${p.warehouses === 1 ? '' : 's'} · ${money1(p.perShip)}/unit · ${money1(p.perKg)}/kg`}
-          value={sort === 'parcel' ? money1(p.perShip) : sort === 'kg' ? money1(p.perKg) : fmt(p.cost)}
+        return <DualRow key={p.key} name={p.key} sub={`${fmtN(p.warehouses)} site${p.warehouses === 1 ? '' : 's'} · ${money1(p.perShip)}/unit · ${moneyKg(p.perKg)}/kg`}
+          value={sort === 'parcel' ? money1(p.perShip) : sort === 'kg' ? moneyKg(p.perKg) : fmt(p.cost)}
           valueSub={s ? `${s.cost_pct.toFixed(1)}% spend · ${s.ship_pct.toFixed(0)}% units` : 'no units matched'} costPct={s?.cost_pct ?? null} shipPct={s?.ship_pct ?? 0} onClick={() => setPick(p)} />
       })}
       <div style={{ display: 'flex', gap: 14, marginTop: 8, fontSize: 12, color: M.muted, flexWrap: 'wrap' }}>
@@ -100,7 +101,7 @@ function Partners({ partners, shareBySite }) {
       </div>
       <BottomSheet open={!!pick} onClose={() => setPick(null)} title={pick?.key || ''} subtitle="3PL partner">
         {pick && <KV items={[{ label: 'Spend', value: fmt(pick.cost) }, { label: 'Sites', value: fmtN(pick.warehouses) }, { label: 'Per month', value: pick.months > 0 ? fmt(pick.cost / pick.months) : '—' },
-          { label: '₹ / unit', value: money1(pick.perShip) }, { label: '₹ / kg', value: money1(pick.perKg) }, { label: 'Units', value: pick.shipments > 0 ? fmtN(pick.shipments) : '—' }]} />}
+          { label: '₹ / unit', value: money1(pick.perShip) }, { label: '₹ / kg', value: moneyKg(pick.perKg) }, { label: 'Units', value: pick.shipments > 0 ? fmtN(pick.shipments) : '—' }]} />}
       </BottomSheet>
     </Card>
   )
@@ -110,7 +111,7 @@ function Warehouses({ warehouses }) {
   const [full, setFull] = useState(false)
   const [pick, setPick] = useState(null)
   const sub = w => `${w.partner || '—'} · ${w.location || w.pincode || '—'} · ${w.shipments > 0 ? `${fmtN(w.shipments)} units` : 'no units matched'}`
-  const right = w => (w.shipments > 0 ? `${money1(w.cost / w.shipments)}/unit · ${w.weight_kg > 0 ? money1(w.cost / w.weight_kg) : '—'}/kg` : '—')
+  const right = w => (w.shipments > 0 ? `${money1(w.cost / w.shipments)}/unit · ${w.weight_kg > 0 ? moneyKg(w.cost / w.weight_kg) : '—'}/kg` : '—')
   return (
     <Card title="Warehouses (sites)">
       {warehouses.slice(0, 6).map(w => <PartnerRow key={w.key} name={w.key} sub={sub(w)} value={fmt(w.cost)} valueSub={right(w)} bar={null} onClick={() => setPick(w)} />)}
@@ -121,7 +122,7 @@ function Warehouses({ warehouses }) {
       <BottomSheet open={!!pick} onClose={() => setPick(null)} title={pick?.key || ''} subtitle={pick?.partner}>
         {pick && <KV items={[{ label: 'Pincode', value: pick.pincode || '—' }, { label: 'Location', value: pick.location || '—' }, { label: 'Units', value: pick.shipments > 0 ? fmtN(pick.shipments) : '—' },
           { label: 'Weight', value: pick.weight_kg > 0 ? `${fmtN(Math.round(pick.weight_kg))} kg` : '—' }, { label: 'Total', value: fmt(pick.cost) },
-          { label: '₹ / unit', value: pick.shipments > 0 ? money1(pick.cost / pick.shipments) : '—' }, { label: '₹ / kg', value: pick.weight_kg > 0 ? money1(pick.cost / pick.weight_kg) : '—' }]} />}
+          { label: '₹ / unit', value: pick.shipments > 0 ? money1(pick.cost / pick.shipments) : '—' }, { label: '₹ / kg', value: pick.weight_kg > 0 ? moneyKg(pick.cost / pick.weight_kg) : '—' }]} />}
       </BottomSheet>
     </Card>
   )

@@ -27,7 +27,7 @@ const DAY = d => { const [, m, dd] = String(d).split('-').map(Number); return dd
 const COH = c => { const [y, m] = String(c).split('-').map(Number); return m ? `${MON[m - 1]} ${String(y).slice(2)}` : c }
 const x2 = v => (v != null && isFinite(v) ? `${v.toFixed(2)}x` : '—')
 const p1 = v => (v != null && isFinite(v) ? `${v.toFixed(1)}%` : '—')
-const FMT = { money: fmt, int: fmtN, x: v => `${(v || 0).toFixed(2)}×`, pct: v => `${(v || 0).toFixed(1)}%` }
+const FMT = { money: fmt, unit: fmtUnit, int: fmtN, x: v => `${(v || 0).toFixed(2)}×`, pct: v => `${(v || 0).toFixed(1)}%` }
 const Muted = ({ children, style }) => <div style={{ fontSize: 12, color: M.muted, ...style }}>{children}</div>
 
 const asOf = end => (end ? new Date(`${end}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'the end date')
@@ -145,7 +145,7 @@ function Acquisition({ cd, rows, start, end, layout, pay }) {
         <div style={{ height: 6 }} />
         {a.dow.map((d, i) => <CompactRankRow key={d.day} name={d.day} value={dowMode === 'revenue' ? fmt(d[dowKey]) : fmtN(d[dowKey])} pct={dowTot > 0 ? `${(d[dowKey] / dowTot * 100).toFixed(1)}%` : ''} barPct={d[dowKey] / dowMax * 100} last={i === 6} />)}
       </Card>
-      <Card title="Spend vs sales · CAC" sub={`CAC efficiency: ${a.efficient} days efficient · ${a.costly} costly (avg ${fmt(a.cacAvg)} ± ${fmt(a.cacStd)})`}>
+      <Card title="Spend vs sales · CAC" sub={`CAC efficiency: ${a.efficient} days efficient · ${a.costly} costly (avg ${fmtUnit(a.cacAvg)} ± ${fmtUnit(a.cacStd)})`}>
         <SegmentToggle options={[{ id: 'spend', label: 'Spend' }, { id: 'sales', label: 'Sales' }, { id: 'cac', label: 'CAC' }]} value={spMode} onChange={setSpMode} label="Spend view" full />
         <div style={{ height: 8 }} />
         <StackedDailyBars variant="mobile" fmt={fmt} ariaLabel={`${spMode} per day`}
@@ -365,7 +365,7 @@ function Discounts({ cd, layout, pay }) {
     { key: 'dpo', label: 'Avg discount / order', value: d.discPerOrder != null ? fmtUnit(d.discPerOrder) : '—', def: d.avgDiscPct != null ? `${d.avgDiscPct.toFixed(1)}% avg discount on discounted orders` : '' },
   ]
   const bandKey = { totalOrders: 'totalOrders', aov: 'aovExc', repeat: 'repeatPct', disc: 'avgDiscPct' }[bMode]
-  const bandFmt = v => (bMode === 'totalOrders' ? fmtN(v) : bMode === 'aov' ? fmt(v) : `${v}%`)
+  const bandFmt = v => (bMode === 'totalOrders' ? fmtN(v) : bMode === 'aov' ? fmtUnit(v) : `${v}%`)
   const bMax = Math.max(...d.bands.map(x => x[bandKey] || 0), 1)
   const cats = [...d.cats].sort((a, b) => (b[cMode] || 0) - (a[cMode] || 0))
   const cMax = Math.max(...cats.map(x => x[cMode] || 0), 1)
