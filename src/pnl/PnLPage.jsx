@@ -823,13 +823,13 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   // is intentionally not applied when amzChannelView is 'all' or 'vc' (would silently attribute
   // an SC-only cost to VC's share of a combined SKU row).
   const amzSndBySku = data?.amzSC?.sndBySku
-  // Amazon Vendor Central S&D: margin-slab based (VC has no settlement report), see
-  // amzVCMatrix.sndBySku in api/bq.js — totally different mechanism from SC's real settlement
-  // cost, per user directive that SC/VC S&D need separate approaches. Only meaningful for the
+  // Amazon Vendor Central S&D: stock movement only, ₹10/kg (VC selling price is the PO rate since
+  // 2026-12-21, so no margin%), see amzVCMatrix.sndBySku in api/bq.js — different from SC's real
+  // settlement cost, per user directive that SC/VC S&D need separate approaches. Only meaningful for the
   // "Vendor Central" view, same isolation logic as amzSndBySku above.
   const amzVCSndBySku = data?.amzVCMatrix?.sndBySku
   // Amazon "All" (SC+VC combined) S&D: sum of both channels' own SnD per SKU — a SKU sold
-  // through BOTH SC and VC gets both its real settlement cost AND its VC margin-based cost
+  // through BOTH SC and VC gets both its real settlement cost AND its VC stock-movement cost
   // added together, matching how gross/units/etc already combine SC+VC on this view (see
   // pickAmz below). Without this, "All" would show blank SnD/CM1 and marketing-spend/CM2
   // (added here) would have nothing to subtract from.
@@ -1164,7 +1164,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     const amzDaily = Object.values(amzDailyMap).sort((a, b) => a.date.localeCompare(b.date))
 
     // Amazon day-wise SnD%/GM%/CM1%/CM2% trend — built from amzSC/amzVCMatrix's dailyPnLBySku
-    // (see api/bq.js: same per-SKU day-wise settlement gross-up / margin-slab logic that feeds
+    // (see api/bq.js: same per-SKU day-wise settlement gross-up / VC stock-movement logic that feeds
     // the whole-range sndBySku, just also keyed by date). Scoped to the selected amzChannelView
     // the same way subCatData/skuData above are (SC only / VC only / SC+VC summed), so switching
     // the toggle changes the trend the same way it changes every other number on the page. COGS

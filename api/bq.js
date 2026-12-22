@@ -27,29 +27,29 @@ function loadSubCatFirstOrder() {
   return subCatFirstOrderStatic
 }
 
+// Stock-movement rate for Vendor Central and quick commerce (Blinkit/Zepto/Instamart): ₹10/kg.
+// Seller Central and D2C keep their own ₹4/kg (separate constants, unchanged).
+const PO_CHANNEL_STOCK_MOVEMENT_PER_KG = 10
+
 // Q-commerce (Blinkit/Zepto/Instamart) SnD — identical formula across all three, per user:
-// SnD = (Gross Ex GST × platform_margin%) + stock-movement cost (₹10/kg, same weight-slab
-// mechanism as Amazon VC's ₹4/kg: SUM(ItemQty*Weight_gms) for the row, rounded up to the nearest
-// slab via rateForWeight(), then (slab.weightGm/1000)*10). No returns for these 3 channels, so
-// unlike Amazon VC there's no sales-vs-returned-units split — gross/units here are already the
-// full (only) sale. margin_pct comes from the row's own LEFT JOIN to
-// Frido_Item_Master__productid_sku_mapping.platform_margin (a decimal fraction, e.g. 0.29), done
-// in the query itself since it's a flat per-product lookup, not an ASP-slab lookup like VC.
+// SnD = stock-movement cost only: SUM(ItemQty*Weight_gms) for the row, rounded up to the nearest
+// slab via rateForWeight(), then (slab.weightGm/1000) × ₹10. Changed 2026-12-21 (Suraj): the
+// fact table's selling price for these channels is now the PO rate (what Frido is paid), so the
+// platform margin is already out of revenue — the old platform_margin% component is removed so
+// it isn't deducted twice. No returns for these 3 channels, so gross/units are the full sale.
 function computeQcSnd(rows) {
   const weightSlabs = loadSndRateSlabs()
-  const STOCK_MOVEMENT_RATE_PER_KG = 10
+  const STOCK_MOVEMENT_RATE_PER_KG = PO_CHANNEL_STOCK_MOVEMENT_PER_KG
   const sndBySku = {}
   const dailyPnLBySku = []
   ;(rows || []).forEach(x => {
     const units = parseFloat(x.units) || 0
     const gross = parseFloat(x.gross) || 0
     const excRev = parseFloat(x.exc_rev) || 0
-    const marginPct = parseFloat(x.margin_pct) || 0
     const net = excRev
 
     let snd = 0
     if (excRev > 0) {
-      snd = excRev * marginPct
       const weightGm = parseFloat(x.total_weight) || 0
       if (weightGm > 0) {
         const wRate = rateForWeight(weightSlabs, weightGm)
@@ -62,43 +62,6 @@ function computeQcSnd(rows) {
     }
   })
   return { sndBySku, dailyPnLBySku }
-}
-
-// Vendor Central margin-slab card (public/vc-margin-rates.json) — VC has NO settlement report at
-// all, so unlike Seller Central's settlement-based S&D, VC's S&D is a flat margin% of Gross
-// Revenue per ASP price-slab, ANDed with a margin PERIOD: Old (through oldMarginEndDate), BAU
-// Proposed (after), or Event (any date inside vc-event-calendar.json's ranges, which wins over
-// both Old and BAU for that date regardless of which period it'd otherwise fall in).
-let vcMarginCard = null
-function loadVcMarginCard() {
-  if (vcMarginCard) return vcMarginCard
-  try {
-    const p = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'vc-margin-rates.json')
-    vcMarginCard = JSON.parse(readFileSync(p, 'utf8'))
-  } catch { vcMarginCard = { oldMarginEndDate: null, slabs: [] } }
-  return vcMarginCard
-}
-let vcEventCalendar = null
-function loadVcEventCalendar() {
-  if (vcEventCalendar) return vcEventCalendar
-  try {
-    const p = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'vc-event-calendar.json')
-    vcEventCalendar = JSON.parse(readFileSync(p, 'utf8'))
-  } catch { vcEventCalendar = [] }
-  return vcEventCalendar
-}
-// Slab convention: (minAsp, maxAsp] — lower bound EXCLUSIVE, upper bound INCLUSIVE (an ASP of
-// exactly ₹1000 falls in the 0-1000 slab, not 1000-2000). maxAsp: null means "3000 and above".
-function slabForAsp(slabs, asp) {
-  for (const s of slabs) if (asp > s.minAsp && (s.maxAsp == null || asp <= s.maxAsp)) return s
-  return slabs[slabs.length - 1] || null
-}
-// Which margin period a given OrderDate (a 'YYYY-MM-DD' string) falls into: Event wins outright
-// if the date is inside any event range; otherwise Old vs BAU is a straight date-cutoff compare.
-function vcMarginPeriodFor(orderDate, oldMarginEndDate, events) {
-  for (const ev of events) if (orderDate >= ev.start && orderDate <= ev.end) return 'event'
-  if (oldMarginEndDate && orderDate <= oldMarginEndDate) return 'old'
-  return 'bau'
 }
 
 // Server-side in-memory cache with 5-minute TTL
@@ -1205,8 +1168,7 @@ async function handlerCore(req, res) {
     // Shopify/Amazon SC/Flipkart already use. return_rev/returned_units feed Net Revenue/
     // Returns%/COGS the same way as every other channel now: Net Revenue = (gross −
     // totalReturnRev) × (1 − gstRatio), Returns% = totalReturnRev/gross, COGS uses net units
-    // (gross units − returned units). Margin-slab SnD stays on GROSS regardless (confirmed with
-    // user — no change there, unlike COGS). Some 'Sales' rows carry a NEGATIVE ItemQty with
+    // (gross units − returned units). Some 'Sales' rows carry a NEGATIVE ItemQty with
     // positive revenue (~10-20/day, every day, confirmed with user this is just how Amazon's VC
     // feed arrives, not a data quality issue to special-case) — units/rev are summed as plain
     // SUM(), no ABS()/filtering, so those rows net out naturally within the total exactly like
@@ -1217,16 +1179,9 @@ async function handlerCore(req, res) {
     amzVCCatPrev: `WITH q AS (${prevBase}) SELECT Category, ROUND(SUM(SellingPrice_Inc_GST),0) AS rev FROM q WHERE SubChannel = 'Amazon Vendor Central' AND Category IS NOT NULL GROUP BY Category`,
     amzVCSubCatPrev: `WITH q AS (${prevBase}) SELECT Category, SubCategory, ROUND(SUM(SellingPrice_Inc_GST),0) AS rev FROM q WHERE SubChannel = 'Amazon Vendor Central' AND Category IS NOT NULL GROUP BY Category, SubCategory`,
     amzVCSKUPrev: `WITH q AS (${prevBase}) SELECT Category, SubCategory, MasterSKU AS sku, ROUND(SUM(SellingPrice_Inc_GST),0) AS rev FROM q WHERE SubChannel = 'Amazon Vendor Central' AND MasterSKU IS NOT NULL GROUP BY Category, SubCategory, sku`,
-    // Vendor Central S&D — margin-slab based (VC has no settlement report at all, unlike Seller
-    // Central, so this is a completely different mechanism, not the FBA/MFN settlement approach).
-    // Day-wise + SKU-wise so each day's revenue gets costed against that day's own ASP (for the
-    // price slab) and that day's own margin-period (Old vs BAU vs Event, keyed off OrderDate).
-    // A day-range aggregate would blur both — a SKU whose ASP happens to average out near a slab
-    // boundary across a mixed date range would get one wrong slab for its whole range, and orders
-    // spanning the Old/BAU cutover would silently be costed at whichever rate happened to apply
-    // to the LAST day in range. gross (inc-GST) is the SnD cost base per user directive — margin%
-    // is applied to Gross, not Net Revenue (SnD% for the P&L display is still SnD ÷ Net Revenue,
-    // matching Seller Central's convention — only the cost CALCULATION differs, not the ratio).
+    // Vendor Central S&D — stock movement only (₹10/kg on the day's weight slab), day-wise +
+    // SKU-wise. The fact table's VC selling price is now the PO rate, so the old ASP-slab margin%
+    // is removed (2026-12-21, Suraj). SnD% is still SnD ÷ Net Revenue.
     // returned_units/return_rev feed dailyPnLBySku's Net Revenue/Returns% (see comment above
     // amzVCCat) — no ItemQty > 0 filter here (removed): a negative-ItemQty 'Sales' row is a real
     // row that should net into the day's totals via plain SUM(), not be silently dropped.
@@ -1310,29 +1265,28 @@ async function handlerCore(req, res) {
     // Q-commerce (Blinkit/Zepto/Instamart) SnD — same shape as amzVCDailySKU above: one row per
     // (OrderDate, Category, SubCategory, SKU), carrying total_weight (SUM(ItemQty * Weight_gms),
     // im.Weight_gms already joined into every channel's base query) for the ₹10/kg stock-movement
-    // cost, plus platform_margin (per-product %, from Frido_Item_Master__productid_sku_mapping,
-    // joined on ChannelSKUCode=productid + channelname) for the margin-on-gross component. No
-    // returns exist for these 3 channels (confirmed with user), so unlike Amazon VC there's no
-    // returned_units/return_rev split — gross IS sales gross here, full stop.
-    blDailySKU: `WITH q AS (${base}), m AS (SELECT productid, SAFE_CAST(platform_margin AS FLOAT64) AS margin_pct FROM \`frido-429506.sharepoint_to_gcp.Frido_Item_Master__productid_sku_mapping\` WHERE channelname = 'Blinkit')
+    // cost — the only SnD component since 2026-12-21 (selling price = PO rate; platform_margin
+    // join removed). No returns exist for these 3 channels (confirmed with user), so unlike
+    // Amazon VC there's no returned_units/return_rev split — gross IS sales gross here, full stop.
+    blDailySKU: `WITH q AS (${base})
       SELECT CAST(q.OrderDate AS STRING) AS order_date, q.Category AS category, q.SubCategory AS subcategory, q.MasterSKU AS sku,
         SUM(q.ItemQty) AS units, SUM(q.SellingPrice_Inc_GST) AS gross, SUM(q.SellingPrice_Exc_GST) AS exc_rev,
-        SUM(q.ItemQty * q.Weight_gms) AS total_weight, ANY_VALUE(m.margin_pct) AS margin_pct
-      FROM q LEFT JOIN m ON TRIM(q.ChannelSKUCode) = TRIM(m.productid)
+        SUM(q.ItemQty * q.Weight_gms) AS total_weight
+      FROM q
       WHERE q.Channel = 'Blinkit' AND q.MasterSKU IS NOT NULL
       GROUP BY order_date, category, subcategory, sku`,
-    zpDailySKU: `WITH q AS (${base}), m AS (SELECT productid, SAFE_CAST(platform_margin AS FLOAT64) AS margin_pct FROM \`frido-429506.sharepoint_to_gcp.Frido_Item_Master__productid_sku_mapping\` WHERE channelname = 'Zepto')
+    zpDailySKU: `WITH q AS (${base})
       SELECT CAST(q.OrderDate AS STRING) AS order_date, q.Category AS category, q.SubCategory AS subcategory, q.MasterSKU AS sku,
         SUM(q.ItemQty) AS units, SUM(q.SellingPrice_Inc_GST) AS gross, SUM(q.SellingPrice_Exc_GST) AS exc_rev,
-        SUM(q.ItemQty * q.Weight_gms) AS total_weight, ANY_VALUE(m.margin_pct) AS margin_pct
-      FROM q LEFT JOIN m ON TRIM(q.ChannelSKUCode) = TRIM(m.productid)
+        SUM(q.ItemQty * q.Weight_gms) AS total_weight
+      FROM q
       WHERE q.Channel = 'Zepto' AND q.MasterSKU IS NOT NULL
       GROUP BY order_date, category, subcategory, sku`,
-    inDailySKU: `WITH q AS (${base}), m AS (SELECT productid, SAFE_CAST(platform_margin AS FLOAT64) AS margin_pct FROM \`frido-429506.sharepoint_to_gcp.Frido_Item_Master__productid_sku_mapping\` WHERE channelname = 'Instamart')
+    inDailySKU: `WITH q AS (${base})
       SELECT CAST(q.OrderDate AS STRING) AS order_date, q.Category AS category, q.SubCategory AS subcategory, q.MasterSKU AS sku,
         SUM(q.ItemQty) AS units, SUM(q.SellingPrice_Inc_GST) AS gross, SUM(q.SellingPrice_Exc_GST) AS exc_rev,
-        SUM(q.ItemQty * q.Weight_gms) AS total_weight, ANY_VALUE(m.margin_pct) AS margin_pct
-      FROM q LEFT JOIN m ON TRIM(q.ChannelSKUCode) = TRIM(m.productid)
+        SUM(q.ItemQty * q.Weight_gms) AS total_weight
+      FROM q
       WHERE q.Channel = 'Instamart' AND q.MasterSKU IS NOT NULL
       GROUP BY order_date, category, subcategory, sku`,
     blTotals: `WITH q AS (${base}) SELECT SUM(ItemQty) AS units, ROUND(SUM(SellingPrice_Inc_GST),0) AS rev, ROUND(SUM(SellingPrice_Exc_GST),0) AS exc_rev, COUNT(DISTINCT SubCategory) AS skus, COUNT(DISTINCT City) AS cities, COUNT(DISTINCT OrderDate) AS days, COUNT(DISTINCT OrderId) AS orders FROM q WHERE Channel='Blinkit'`,
@@ -3666,27 +3620,21 @@ async function handlerCore(req, res) {
         catPrevMap: Object.fromEntries((r.amzVCCatPrev||[]).map(x => [x.Category, parseFloat(x.rev)||0])),
         subCatPrevMap: (r.amzVCSubCatPrev||[]).reduce((m,x) => { m[`${x.Category}::${x.SubCategory}`] = parseFloat(x.rev)||0; return m }, {}),
         skuPrevMap: (r.amzVCSKUPrev||[]).reduce((m,x) => { if (!m[x.Category]) m[x.Category] = {}; if (!m[x.Category][x.SubCategory]) m[x.Category][x.SubCategory] = {}; m[x.Category][x.SubCategory][x.sku] = parseFloat(x.rev)||0; return m }, {}),
-        // Vendor Central S&D — see loadVcMarginCard/vcMarginPeriodFor/slabForAsp above. Computed
-        // day-wise (each row here is one (OrderDate, Category, SubCategory, SKU) bucket) so a
-        // selected range spanning the Old→BAU cutover (or an Event date) costs each day at its
-        // own correct margin period, rather than one blended rate for the whole range. Per row:
-        // (1) ASP = that day's own gross ÷ units for this SKU (picks the slab), (2) margin period
-        // from the row's own OrderDate, (3) SnD = Gross × margin% + stock-movement (₹4/kg,
-        // same rate/weight-slab table as Seller Central, applied to the row's total weight).
+        // Vendor Central S&D — stock movement only: ₹10/kg on the row's total weight, rounded up
+        // to the weight slab (rateForWeight). Each row is one (OrderDate, Category, SubCategory,
+        // SKU) bucket. The ASP-slab margin% (Old/BAU/Event) was removed 2026-12-21 (Suraj): the
+        // fact table's VC selling price is now the PO rate, so the margin is already out of
+        // revenue. Rows with no sales units/gross still get no SnD, as before.
         // Computed once as {sndBySku, dailyPnLBySku} and destructured into both response fields
         // — sndBySku (whole-range) and dailyPnLBySku (date-keyed, for the trend chart's day-wise
         // SnD%/CM1% lines, same purpose as Seller Central's dailyPnLBySku above). Net Revenue now
         // subtracts real returns (totalReturnRev, from Order_Status='Return' rows) the same way
         // every other channel does — (gross − totalReturnRev) × (1 − gstRatio) — no longer just
-        // gross-ex-GST. Margin-slab SnD only applies to the SKU's own SUM of Sales-row gross
-        // (confirmed with user: Return rows get zero SnD — the sale that would have incurred the
-        // fee didn't ultimately happen), so ASP/slab lookup keys off sales-only gross/units, not
-        // the day's raw combined SUM.
+        // gross-ex-GST. SnD only applies when the row has real sales (Return rows get zero SnD —
+        // confirmed with user: the sale that would have incurred the cost didn't happen).
         ...(() => {
-          const marginCard = loadVcMarginCard()
-          const events = loadVcEventCalendar()
           const weightSlabs = loadSndRateSlabs()
-          const STOCK_MOVEMENT_RATE_PER_KG = 4
+          const STOCK_MOVEMENT_RATE_PER_KG = PO_CHANNEL_STOCK_MOVEMENT_PER_KG
           const sndBySku = {}
           const dailyPnLBySku = []
           // returnRev below now comes from amzVCResolvedForMaps (the SAME per-(sku,day) resolved
@@ -3708,27 +3656,16 @@ async function handlerCore(req, res) {
             const net = Math.max(gross - returnRev, 0) * (1 - gstRatio)
 
             let snd = 0
-            // A row can have real sales units but a null/zero sales gross (e.g.
-            // SellingPrice_Inc_GST missing for that line) — the ASP/margin-slab lookup can't run
-            // without a valid gross, but that's no reason to drop the row's units/revenue from
-            // the trend chart's other lines entirely (verified against a real case: SKU
-            // FR-UCWSC-MB1 on 2026-07-04, 1 unit, gross=NULL — previously silently dropped this
-            // unit, causing a Units KPI/trend mismatch).
+            // Same gate as before (sales units AND sales gross > 0). A row with units but a
+            // null gross (e.g. FR-UCWSC-MB1 on 2026-07-04) still stays in dailyPnLBySku below so
+            // Units KPI and trend agree; it just carries no SnD.
             if (salesUnits > 0 && salesGross > 0) {
-              const asp = salesGross / salesUnits
-              const slab = slabForAsp(marginCard.slabs, asp)
-              if (slab) {
-                const period = vcMarginPeriodFor(x.order_date, marginCard.oldMarginEndDate, events)
-                const marginPct = period === 'event' ? slab.eventPct : period === 'old' ? slab.oldPct : slab.bauPct
-                snd = salesGross * (marginPct / 100)
-
-                const weightGm = parseFloat(x.total_weight) || 0
-                if (weightGm > 0) {
-                  const wRate = rateForWeight(weightSlabs, weightGm)
-                  if (wRate) snd += (wRate.weightGm / 1000) * STOCK_MOVEMENT_RATE_PER_KG
-                }
-                sndBySku[x.sku] = (sndBySku[x.sku] || 0) + snd
+              const weightGm = parseFloat(x.total_weight) || 0
+              if (weightGm > 0) {
+                const wRate = rateForWeight(weightSlabs, weightGm)
+                if (wRate) snd += (wRate.weightGm / 1000) * STOCK_MOVEMENT_RATE_PER_KG
               }
+              sndBySku[x.sku] = (sndBySku[x.sku] || 0) + snd
             }
             if (units > 0 || gross > 0) {
               dailyPnLBySku.push({ date: x.order_date, sku: x.sku, gross, excRev, net, totalReturnRev: returnRev, units, returnedUnits, snd })
