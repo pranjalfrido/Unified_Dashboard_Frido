@@ -2,11 +2,11 @@
 import { useMemo, useState } from 'react'
 import BottomSheet from '../../responsive/BottomSheet.jsx'
 import {
-  ruleOk, ruleTitle, ruleFromTo, ruleEffect, chipCounts, chipFilter, fmtRsSigned, fmtRs, fmtCount, listTiles, revBetter, revWorse, revTitle, sureTone,
+  ruleOk, ruleTitle, ruleFromTo, ruleEffect, chipCounts, chipFilter, fmtRsSigned, fmtRs, fmtCount, listTiles, revBetter, revWorse, revTitle, sureToneOf,
 } from '../allocMobileModel.js'
 import { Card, ShowAllButton } from '../../responsive/CardKit.jsx'
 import { Slot, Row, Pill, ChipsRow, CardCount, Empty, Note } from './Parts.jsx'
-import { M, PILL_TONE, useAlloc } from './ctx.js'
+import { M, useAlloc } from './ctx.js'
 
 const TOP = 4
 export function RuleRow({ r, last, onClick }) {
@@ -33,7 +33,7 @@ function RulesBody() {
   return (
     <>
       <Card title="Proposed rules" right={<CardCount>{ready.length} rules</CardCount>}>
-        <ChipsRow label="Filter rules" value={chip} onChange={setChip} options={[{ id: 'all', label: 'All' }, { id: 'sure', label: 'Sure', n: cnt.sure }, { id: 'likely', label: 'Likely', n: cnt.likely }, { id: 'COD', label: 'COD' }, { id: 'Prepaid', label: 'Prepaid' }]} />
+        <ChipsRow label="Filter rules" value={chip} onChange={setChip} options={[{ id: 'all', label: 'All' }, { id: 'High', label: 'High', n: cnt.High }, { id: 'Medium', label: 'Medium', n: cnt.Medium }, { id: 'Low', label: 'Low', n: cnt.Low }, { id: 'COD', label: 'COD' }, { id: 'Prepaid', label: 'Prepaid' }]} />
         {rows.slice(0, TOP).map((r, i, a) => <RuleRow key={r.id} r={r} last={i === a.length - 1} onClick={() => openRule(r)} />)}
         {!rows.length && <Empty>No rule matches with these filters.</Empty>}
         {rows.length > TOP && <ShowAllButton onClick={() => openList('rules', { src: 'a', chip })}>Show all {rows.length} rules →</ShowAllButton>}
@@ -79,12 +79,12 @@ export function RevRuleRow({ r, last, onClick }) {
   const { meta } = useAlloc()
   const worse = revWorse(r.worse_metrics)
   return <Row title={revTitle(r, meta)} sub={`${r.today_name} → ${r.new_name} · ${revBetter(r.reason)}${worse ? `, but ${worse}` : ''}`}
-    right={<Pill tone={PILL_TONE[sureTone(r.sure)]}>{sureTone(r.sure)}</Pill>} onClick={onClick} last={last} minH={72} />
+    right={<Pill tone={sureToneOf(r.sure)}>{r.sure}</Pill>} onClick={onClick} last={last} minH={72} />
 }
 export function RevRuleSheet({ r, meta, onClose }) {
   const worse = revWorse(r.worse_metrics)
   return (
-    <BottomSheet open onClose={onClose} title={revTitle(r, meta)} subtitle={`${r.today_name} → ${r.new_name} · ${r.warehouse} warehouse · ${sureTone(r.sure)}`}>
+    <BottomSheet open onClose={onClose} title={revTitle(r, meta)} subtitle={`${r.today_name} → ${r.new_name} · ${r.warehouse} warehouse · ${r.sure}`}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 8 }}>
         <div style={{ background: M.soft, borderRadius: 12, padding: '9px 11px', height: 78, boxSizing: 'border-box' }}><div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', color: M.muted }}>Today</div><div style={{ fontSize: 14.5, fontWeight: 700, marginTop: 3 }}>{r.today_name}</div></div>
         <div style={{ background: '#e7f0ea', border: '1px solid rgba(31,90,61,.22)', borderRadius: 12, padding: '9px 11px', height: 78, boxSizing: 'border-box' }}><div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', color: M.muted }}>Suggested</div><div style={{ fontSize: 14.5, fontWeight: 700, marginTop: 3 }}>{r.new_name}</div></div>

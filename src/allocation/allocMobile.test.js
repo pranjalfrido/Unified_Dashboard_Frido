@@ -2,10 +2,11 @@ import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import {
-  fmtCount, fmtRs, fmtRsSigned, fmtUnit, fmtSigned, phoneText, overviewHead, chipCounts, chipFilter, ruleEffect, ruleCompare, weekRows, weekTotals, accountStatus, accountRows,
+  fmtCount, fmtRs, fmtRsSigned, fmtUnit, fmtSigned, phoneText, overviewHead, chipCounts, chipFilter, ruleEffect, ruleCompare, weekRows, weekTotals, accountFlags, accountRows, stdRow, alertRows, ALERT_LABEL, sureText, sureToneOf,
   pinResult, accountDelta, accountCost, awayRules, contractEnds, listTiles, monthBars, NO_FILTERS, ruleOk, KG_OPTS, rateRows,
 } from './allocMobileModel.js'
 import { short, rs } from './allocData.js'
+import { rtoRed, pickupRed, replaceRed, sureClass, SEV, overviewAlerts } from './allocInsightRules.js'
 
 const dir = path.resolve(globalThis.process.cwd(), 'public/alloc')
 const j = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))
@@ -66,23 +67,38 @@ describe.runIf(have)('overview model = the desktop numbers', () => {
     expect(f.n).toBe(ov.week12.filter(r => r.warehouse === wh).length)
     expect(weekRows(ov, NO_FILTERS)).toHaveLength(ov.week12.length)
   })
-  it('account rows and Good / Watch / Replace use the desktop red lines', () => {
+  it('account rows: only the desktop red lines (no phone-only Good / Watch / Replace)', () => {
     const rows = accountRows(ov, NO_FILTERS)
     expect(rows).toHaveLength(ov.account_health.filter(a => a.active).length)
     expect(rows.reduce((t, r) => t + r.share, 0)).toBeCloseTo(1, 5)
-    expect(accountStatus({ std: { rto_pct: { replace: 0.25 } } })).toBe('Replace')
-    expect(accountStatus({ std: { rto_pct: { replace: 0.12 } } })).toBe('Watch')
-    expect(accountStatus({ std: { rto_pct: { replace: 0.01 } }, COD_rto_vs_expected_pts: 0 })).toBe('Good')
-    expect(accountStatus({ std: {}, COD_rto_vs_expected_pts: 0.05 })).toBe('Watch')
+    expect(accountFlags({ std: { rto_pct: { replace: 0.25 } } }).replace).toBe(0.25)
+    expect(accountFlags({ std: { rto_pct: { replace: 0.12 } } }).replace).toBeNull()
+    expect(accountFlags({ std: {}, COD_rto_vs_expected_pts: 0.05 }).codRed).toBe(rtoRed({ COD_rto_vs_expected_pts: 0.05 }))
+  })
+  it('phone and desktop flag the same accounts, same labels (desktop functions)', () => {
+    for (const a of ov.account_health.filter(x => x.active)) {
+      const f = accountFlags(a)
+      expect(f.codRed).toBe(!!rtoRed(a))
+      expect(f.pickupRed).toBe(!!pickupRed(a.Prepaid_same_day_pickup_am_pct))
+      const s = a.std || {}
+      expect(f.replace != null).toBe(replaceRed(s.rto_pct?.replace) || replaceRed(s.speed_p50?.replace))
+      expect(accountRows(ov, NO_FILTERS).find(r => r.a === a).flags).toEqual(f)
+      expect(!!stdRow(a, 'cod').flags?.replace || stdRow(a, 'cod').flags == null).toBe(replaceRed(s.rto_pct?.replace) || stdRow(a, 'cod').flags == null)
+    }
+    // How sure = the desktop's High / Medium / Low, tone from sureClass; alert severity = the desktop's Critical / Watch / Info
+    for (const r of rf.rules) { expect(sureText(r)).toBe(r.sure); expect(sureToneOf(r.sure)).toBe({ g: 'good', m: 'neutral', n: 'neutral' }[sureClass(r.sure)]) }
+    expect(ALERT_LABEL).toEqual(SEV)
+    expect(ALERT_LABEL).toEqual({ r: 'Critical', w: 'Watch', n: 'Info' })
+    expect(alertRows(ov, meta, rf)).toEqual(overviewAlerts(ov, meta, rf.rules))
   })
 })
 
 describe.runIf(have)('rules model', () => {
-  it('Sure + Likely always add up to All; COD / Prepaid are explicit', () => {
+  it('High + Medium + Low always add up to All (desktop How sure); COD / Prepaid are explicit', () => {
     const rows = rf.rules.filter(r => r.list === 'a')
     const c = chipCounts(rows)
-    expect(c.sure + c.likely).toBe(c.all)
-    expect(chipFilter(rows, 'sure')).toHaveLength(c.sure)
+    expect(c.High + c.Medium + c.Low).toBe(c.all)
+    expect(chipFilter(rows, 'High')).toHaveLength(c.High)
     expect(chipFilter(rows, 'COD').every(r => r.set_pay === 'COD')).toBe(true)
   })
   it('rule filters are the desktop predicates', () => {

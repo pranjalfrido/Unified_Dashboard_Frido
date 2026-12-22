@@ -2,7 +2,7 @@
 // Every figure comes from the same files and the same rules as CourierAllocDesktop.jsx / allocInsightRules.js;
 // only the wording of numbers differs (owner rule: totals in Cr / L / K, per-unit values in whole rupees).
 import { int, pct, pct0, days, nameOf, shortName, courierOf, zoneText, bandOfRule, monShort, monYear, daysBetween } from './allocData.js'
-import { ALLOC_RULES, rtoRed, pickupRed, ruleStatus, changeText, overviewAlerts } from './allocInsightRules.js'
+import { ALLOC_RULES, rtoRed, pickupRed, replaceRed, sureClass, SEV, ruleStatus, changeText, overviewAlerts } from './allocInsightRules.js'
 
 // ── number format ────────────────────────────────────────────────────────────
 // Counts and rupee totals: 1.38 L · 66.1 K · 1.86 Cr · ₹12.4 L · ₹14 K. One format per column.
@@ -101,8 +101,10 @@ export function weekTotals(ov, F) {
 }
 
 // ── rules ────────────────────────────────────────────────────────────────────
-export const isSure = r => r.sure === 'High'
-export const sureText = r => (isSure(r) ? 'Sure' : 'Likely')
+// "How sure": the desktop's own High / Medium / Low (sureClass g / m / n), no phone-only wording.
+export const sureText = r => r.sure
+export const SURE_TONE = { g: 'good', m: 'neutral', n: 'neutral' }
+export const sureToneOf = sure => SURE_TONE[sureClass(sure)]
 export function ruleWhere(r, meta) {
   if (r.kind === 'set') return `${int(r.pincode_count)} problem pincodes from ${r.warehouse}`
   return `${r.warehouse} → ${zoneText(meta, r.zones) || 'these pincodes'}`
@@ -151,12 +153,12 @@ export function ruleLines(r) {
   return parts
 }
 export function chipCounts(rows) {
-  const c = { all: rows.length, sure: 0, likely: 0, COD: 0, Prepaid: 0 }
-  for (const r of rows) { if (isSure(r)) c.sure++; else c.likely++; if (r.set_pay === 'COD') c.COD++; if (r.set_pay === 'Prepaid') c.Prepaid++ }
+  const c = { all: rows.length, High: 0, Medium: 0, Low: 0, COD: 0, Prepaid: 0 }
+  for (const r of rows) { if (c[r.sure] != null) c[r.sure]++; if (r.set_pay === 'COD') c.COD++; if (r.set_pay === 'Prepaid') c.Prepaid++ }
   return c
 }
 export function chipFilter(rows, chip) {
-  return chip === 'sure' ? rows.filter(isSure) : chip === 'likely' ? rows.filter(r => !isSure(r)) : chip === 'COD' || chip === 'Prepaid' ? rows.filter(r => r.set_pay === chip) : rows
+  return chip === 'High' || chip === 'Medium' || chip === 'Low' ? rows.filter(r => r.sure === chip) : chip === 'COD' || chip === 'Prepaid' ? rows.filter(r => r.set_pay === chip) : rows
 }
 export function ruleSearchText(r, meta) {
   return [ruleTitle(r, meta), ruleFromTo(r, meta), r.new_account, courierOf(meta, r.new_account), (r.drop_pincodes || []).slice(0, 400).join(' ')].join(' ').toLowerCase()
@@ -165,35 +167,35 @@ export const weekTitle = (r, meta) => ruleTitle(r, meta)
 export { changeText }
 
 // ── alerts ───────────────────────────────────────────────────────────────────
-export const ALERT_LABEL = { r: 'High', w: 'Medium', n: 'Low' }
+// Alert severity: the desktop's Critical / Watch / Info.
+export const ALERT_LABEL = SEV
 
 // ── accounts ─────────────────────────────────────────────────────────────────
-// Good / Watch / Replace for a courier account. Replace uses the desktop's own red line (20% of its volume rated "replace");
-// Watch = the desktop's other red rules (COD returns above its mix, same-day pickup below 60%) or half that share.
-export function accountStatus(a, metric = 'all') {
+// Account flags: only the desktop's own red lines (no phone-only Good / Watch / Replace). The desktop shows the share of volume rated
+// "replace" in red from stdReplaceRed (20%), COD returns above its mix in red (rtoRed) and same-day pickup below 60% in red (pickupRed).
+// `replace` = the largest share rated replace among the metrics asked for, only when the desktop would draw it red (else null).
+export function accountFlags(a, metric = 'all') {
   const s = a.std || {}
-  const rep = metric === 'cod' ? s.rto_pct?.replace : metric === 'speed' ? s.speed_p50?.replace : Math.max(s.rto_pct?.replace || 0, s.speed_p50?.replace || 0)
-  if ((rep || 0) >= ALLOC_RULES.stdReplaceRed) return 'Replace'
-  const red = metric === 'cod' ? rtoRed(a) : metric === 'speed' ? false : metric === 'pickup' ? pickupRed(a.Prepaid_same_day_pickup_am_pct) : rtoRed(a) || pickupRed(a.Prepaid_same_day_pickup_am_pct)
-  if (red || (rep || 0) >= ALLOC_RULES.stdReplaceRed / 2) return 'Watch'
-  return 'Good'
+  const shares = metric === 'cod' ? [s.rto_pct?.replace] : metric === 'speed' ? [s.speed_p50?.replace] : [s.rto_pct?.replace, s.speed_p50?.replace]
+  const top = Math.max(0, ...shares.filter(v => v != null))
+  return { replace: shares.some(replaceRed) ? top : null, codRed: !!rtoRed(a), pickupRed: !!pickupRed(a.Prepaid_same_day_pickup_am_pct) }
 }
 export function accountRows(ov, F) {
   const acc = (ov.account_health || []).filter(a => a.active && (!F.acct || a.account_code === F.acct))
   const tot = acc.reduce((t, a) => t + (a.last_month || 0), 0) || 1
-  return acc.map(a => ({ a, share: (a.last_month || 0) / tot, status: accountStatus(a) }))
+  return acc.map(a => ({ a, share: (a.last_month || 0) / tot, flags: accountFlags(a) }))
 }
 export function stdRow(a, metric) {
   if (metric === 'cod') {
     const ok = a.COD_resolved > 300
-    return { std: a.std?.rto_pct, sub: ok ? `${pct(a.COD_rto_pct)} returns · normal ${pct(a.COD_rto_expected_for_its_mix)}` : 'too few COD parcels to judge', status: ok ? accountStatus(a, 'cod') : null }
+    return { std: a.std?.rto_pct, sub: ok ? `${pct(a.COD_rto_pct)} returns · normal ${pct(a.COD_rto_expected_for_its_mix)}` : 'too few COD parcels to judge', flags: ok ? accountFlags(a, 'cod') : null }
   }
   if (metric === 'speed') {
     const ok = a.Prepaid_resolved > 300
-    return { std: a.std?.speed_p50, sub: ok ? `${days(a.Prepaid_speed_p50)} median · first attempt ${pct0(a.Prepaid_fasr)}` : 'too few prepaid parcels to judge', status: ok ? accountStatus(a, 'speed') : null }
+    return { std: a.std?.speed_p50, sub: ok ? `${days(a.Prepaid_speed_p50)} median · first attempt ${pct0(a.Prepaid_fasr)}` : 'too few prepaid parcels to judge', flags: ok ? accountFlags(a, 'speed') : null }
   }
   const v = a.Prepaid_same_day_pickup_am_pct
-  return { std: null, pickup: v, sub: `${pct0(v)} picked up the same day (orders before 12:00)`, status: v == null ? null : pickupRed(v) ? 'Replace' : 'Good' }
+  return { std: null, pickup: v, sub: `${pct0(v)} picked up the same day (orders before 12:00)`, flags: v == null ? null : { replace: null, pickupRed: !!pickupRed(v) } }
 }
 
 // ── cost: rate card vs invoices, volume discounts, contracts ─────────────────
@@ -257,7 +259,6 @@ export const revBetter = reason => {
 }
 export const revWorse = w => (w ? String(w).split(';').map(s => s.trim().replace(/ by up to /, ' by ').replace(/delivered <=5d of pickup/, 'back at the warehouse within 5 days').replace(/speed \(AWB->delivered\)/, 'time to reach the warehouse').replace(/pickup <=2d/, 'picked up within 2 days').replace(/ pt\b/, ' points')).join('; ') : null)
 export const revTitle = (r, meta) => `Returns from ${zoneText(meta, r.zones)} to ${r.warehouse}, ${r.weight_label}`
-export const sureTone = s => (s === 'High' ? 'Sure' : 'Likely')
 
 // "Recommended courier changes": the four list totals (desktop tiles)
 export function listTiles(ov) {

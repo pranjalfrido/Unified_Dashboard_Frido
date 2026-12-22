@@ -20,13 +20,14 @@ import { StandardsFwd, StandardsRev, ContractSheet } from './mobile/StandardsM.j
 import AccountView from './mobile/AccountM.jsx'
 import RuleSheet from './mobile/RuleSheet.jsx'
 import AllocList from './mobile/Lists.jsx'
+import { watchAccount, backFromAccount, afterListClosed } from './allocHistory.js'
+import { usePhoneHeaderExtras } from '../shell/phoneHeaderExtras.js'
 
 const VIEW_KEY = 'ca.mview'
 const readView = () => { try { return JSON.parse(sessionStorage.getItem(VIEW_KEY) || '{}') } catch { return {} } }
 const TABS = [{ id: 'overview', label: 'Overview' }, { id: 'rules', label: 'Rules' }, { id: 'pincodes', label: 'Pincodes' }, { id: 'standards', label: 'Standards' }]
 const CHIPS = [{ id: 'fwd', label: 'Forward' }, { id: 'rev', label: 'Return pickups' }]
 const FLABEL = { wh: 'Warehouse', pay: 'Payment', zone: 'Zone', band: 'Weight', acct: 'Account', sure: 'How sure' }
-const HIDE_APP_BAR = '.topnav[data-page="courier-allocation"]{display:none !important}'
 
 const flatAcct = a => { const o = { ...a }; delete o.months; delete o.std; Object.entries(a.std_raw || {}).forEach(([k, v]) => { o[`std_${k}`] = v }); delete o.std_raw; Object.entries(a.months || {}).forEach(([m, v]) => { o[`m_${m}`] = v }); return o }
 async function exportAll(d, meta) {
@@ -89,7 +90,11 @@ export default function CourierAllocMobile() {
   const meta = d.meta, ov = d.ov
   const toTop = () => scroller.current?.scrollTo?.({ top: 0 })
   const goTab = useCallback(t => { setTab(t); setAcct(null); toTop() }, [])
-  const openAcct = useCallback(code => { setAcct(code); toTop() }, [])
+  const openAcct = useCallback(code => afterListClosed(() => { setAcct(code); toTop() }), [])
+  const hasAcct = !!acct
+  // Back from the Account view returns to the screen it was opened from (history entry pushed on open).
+  useEffect(() => { if (!hasAcct) return undefined; return watchAccount(() => { setAcct(null); scroller.current?.scrollTo?.({ top: 0 }) }) }, [hasAcct])
+  const extras = usePhoneHeaderExtras()
   const openList = useCallback((kind, arg) => setList({ kind, arg }), [])
 
   const warehouses = useMemo(() => (ov ? [...new Set((ov.sdp || []).map(s => s.facility))].filter(w => w && w !== 'Other').sort() : []), [ov])
@@ -98,10 +103,10 @@ export default function CourierAllocMobile() {
 
   const head = { title: 'Courier allocation' }
   if (err && !meta) {
-    return <div className="ca-m" style={rootStyle}><style>{HIDE_APP_BAR}</style><MobilePageHeader {...head} sub="B2C · ClickPost · 12 months" /><div style={{ padding: 12 }}><MSkeletonStack error={err} retry={() => { setErr(null); setTick(t => t + 1) }} /></div></div>
+    return <div className="ca-m" style={rootStyle}><MobilePageHeader {...head} sub="B2C · ClickPost · 12 months" /><div style={{ padding: 12 }}><MSkeletonStack error={err} retry={() => { setErr(null); setTick(t => t + 1) }} /></div></div>
   }
   if (!meta || !ov) {
-    return <div className="ca-m" style={rootStyle}><style>{HIDE_APP_BAR}</style><MobilePageHeader {...head} sub="B2C · ClickPost · 12 months" /><div style={{ padding: 12 }}><MSkeletonStack kind="dash" label="Loading courier allocation" /></div></div>
+    return <div className="ca-m" style={rootStyle}><MobilePageHeader {...head} sub="B2C · ClickPost · 12 months" /><div style={{ padding: 12 }}><MSkeletonStack kind="dash" label="Loading courier allocation" /></div></div>
   }
 
   const fshow = (k, v) => (k === 'zone' ? (meta.zone_names[v] || v) : k === 'band' ? (BANDS.find(b => b[0] === v)?.[1] || v) : k === 'acct' ? (actives.find(a => a.account_code === v)?.display || v) : v)
@@ -131,19 +136,19 @@ export default function CourierAllocMobile() {
   }
 
   const header = acct
-    ? <MobilePageHeader onBack={() => { setAcct(null); toTop() }} backLabel="Courier allocation" title={acc?.row?.display || nameOf(meta, acct)} sub={`Account · Forward · 12 months`} stacked
-        menu={{ title: 'Account', items: [{ id: 'cells', group: 'Export', label: 'Account data (CSV)', onSelect: () => accData && downloadCSV(`account_${acct}_cells.csv`, accData.cells || []) }] }} />
+    ? <MobilePageHeader onBack={() => backFromAccount(() => { setAcct(null); toTop() })} backLabel="Courier allocation" title={acc?.row?.display || nameOf(meta, acct)} sub={`Account · Forward · 12 months`} stacked
+        notifications={extras?.notifications} menu={{ title: 'Account', items: [...(extras?.liveItem ? [extras.liveItem] : []), { id: 'cells', group: 'Export', label: 'Account data (CSV)', onSelect: () => accData && downloadCSV(`account_${acct}_cells.csv`, accData.cells || []) }] }} />
     : <MobilePageHeader title="Courier allocation" sub="B2C · ClickPost · 12 months" stacked
         date={<button type="button" className="mrp-pill mph-pill" aria-haspopup="dialog" aria-label={`Data window: ${winLabel(meta)}`} onClick={() => setWinOpen(true)}>{winLabel(meta)}</button>}
         filter={<HeaderFilterButton count={nFilters} onClick={() => setFilterOpen(true)} label="Filters" />}
-        menu={{ title: 'Courier allocation', note: statusLine, items: baseMenu }}
+        notifications={extras?.notifications} menu={{ title: 'Courier allocation', note: statusLine, items: [...baseMenu, ...(extras?.liveItem ? [extras.liveItem] : [])] }}
         chips={CHIPS} activeChip={dir} onChip={id => { setDir(id); toTop() }}
         subTabs={TABS} activeSub={tab} onSub={goTab} strip={strip} />
 
   return (
     <AllocCtx.Provider value={ctx}>
       <div className="ca-m" style={rootStyle}>
-        <style>{HIDE_APP_BAR}</style>
+        
         {header}
         <div ref={scroller} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain', padding: '10px max(12px, var(--safe-right)) calc(20px + var(--safe-bottom)) max(12px, var(--safe-left))' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

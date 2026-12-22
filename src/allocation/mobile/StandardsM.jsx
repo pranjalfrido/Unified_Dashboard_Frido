@@ -8,7 +8,7 @@ import { ALLOC_RULES, contractTerms } from '../allocInsightRules.js'
 import { accountRows, stdRow, rateRows, gapRed, tierRows, contractEnds, fmtCount, fmtUnit, sortedContracts, contractTodo } from '../allocMobileModel.js'
 import { Card, ShowAllButton } from '../../responsive/CardKit.jsx'
 import { Slot, Row, Pill, StdBar, StdLegend, CardCount, Empty, Note } from './Parts.jsx'
-import { M, PILL_TONE, useAlloc } from './ctx.js'
+import { M, useAlloc } from './ctx.js'
 
 const METRICS = [{ id: 'cod', label: 'COD returns' }, { id: 'speed', label: 'Delivery time' }, { id: 'pickup', label: 'Pickup' }]
 
@@ -18,11 +18,11 @@ export function MeasureRow({ r, metric, last }) {
     <div style={{ padding: '8px 0', borderBottom: last ? 'none' : `1px solid ${M.line}`, minHeight: 64, boxSizing: 'border-box' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: M.type.listValue, fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.a.display}</span>
-        {s.status && <Pill tone={PILL_TONE[s.status]}>{s.status}</Pill>}
+        {s.flags?.replace != null && <Pill tone="bad">{pct0(s.flags.replace)} replace</Pill>}
       </div>
       <div style={{ fontSize: 12, color: M.muted, lineHeight: '16px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.sub}</div>
       {metric === 'pickup'
-        ? <div style={{ height: 8, borderRadius: 4, background: M.line, marginTop: 5, overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${Math.round((s.pickup || 0) * 100)}%`, background: s.status === 'Replace' ? M.down : M.green }} /></div>
+        ? <div style={{ height: 8, borderRadius: 4, background: M.line, marginTop: 5, overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${Math.round((s.pickup || 0) * 100)}%`, background: s.flags?.pickupRed ? M.down : M.green }} /></div>
         : <StdBar s={s.std} />}
     </div>
   )

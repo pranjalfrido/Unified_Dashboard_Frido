@@ -1,10 +1,10 @@
-// Rule explanation sheet (phone): title, from → to · warehouse · Sure/Likely, Today vs Suggested, 2×2 effects, Why, the ClickPost rule,
+// Rule explanation sheet (phone): title, from → to · warehouse · High / Medium / Low, Today vs Suggested, 2×2 effects, Why, the ClickPost rule,
 // Copy pincodes / Copy rule. Read-only: the rules are set in ClickPost.
 import { useState } from 'react'
 import BottomSheet from '../../responsive/BottomSheet.jsx'
 import { copyText } from '../allocData.js'
 import { ourTake, ruleCopyText, ruleStatus } from '../allocInsightRules.js'
-import { ruleTitle, ruleFromTo, ruleCompare, ruleEffects, ruleLines, sureText, isSure, plain, phoneText } from '../allocMobileModel.js'
+import { ruleTitle, ruleFromTo, ruleCompare, ruleEffects, ruleLines, sureText, sureToneOf, plain, phoneText } from '../allocMobileModel.js'
 import { Note } from './Parts.jsx'
 import { M } from './ctx.js'
 
@@ -25,7 +25,8 @@ export default function RuleSheet({ r, meta, onClose }) {
   const copy = async (what, text) => { const ok = await copyText(text); setDone(ok ? what : 'fail'); setTimeout(() => setDone(null), 1800) }
   const lines = can ? ruleLines(r) : []
   return (
-    <BottomSheet open onClose={onClose} title={ruleTitle(r, meta)} subtitle={<>{ruleFromTo(r, meta)} · {r.warehouse} warehouse · <b style={{ color: isSure(r) ? M.up : '#7a5a0c' }}>{sureText(r)}</b> · {st.t}</>}>
+    <BottomSheet open onClose={onClose} title={ruleTitle(r, meta)} subtitle={<>{ruleFromTo(r, meta)} · {r.warehouse} warehouse · <b style={{ color: sureToneOf(r.sure) === 'good' ? M.up : M.muted }}>{sureText(r)}</b> · {st.t}</>}>
+      <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', color: M.muted, margin: '0 0 6px' }}>Change per parcel moved</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 8 }}>
         {tile(false, 'Today', cmp.today.name, cmp.today.sub)}
         {tile(true, 'Suggested', cmp.next.name, cmp.next.sub)}

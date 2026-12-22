@@ -24,7 +24,7 @@ export default function AllocList({ list, onClose, ctx }) {
     const items = accountRows(ov, F)
     return <FullScreenList {...base} title="Account health" noun="accounts" items={items} name={r => r.a.account_code} searchText={r => r.a.display}
       sorts={[S('p', 'Parcels', r => r.a.last_month, r => fmtCount(r.a.last_month)), S('c', 'COD returns', r => r.a.COD_rto_pct, r => (r.a.COD_resolved > 300 ? `${(r.a.COD_rto_pct * 100).toFixed(1)}%` : '—'))]}
-      renderRow={row(r => <HealthRow r={r} max={Math.max(...items.map(x => x.share))} last={false} onOpen={ov.account_files?.[r.a.account_code] ? () => { onClose(); openAcct(r.a.account_code) } : undefined} />)} />
+      renderRow={row(r => <HealthRow r={r} max={Math.max(...items.map(x => x.share))} last={false} onOpen={ov.account_files?.[r.a.account_code] ? () => { openAcct(r.a.account_code) } : undefined} />)} />
   }
   if (k === 'rules') {
     const ok = ruleOk(F)

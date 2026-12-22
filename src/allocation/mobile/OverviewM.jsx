@@ -4,11 +4,11 @@ import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import { pct, pct0, days } from '../allocData.js'
 import { overviewLines } from '../allocInsightRules.js'
 import {
-  overviewHead, weekRows, weekTotals, ruleTitle, ruleFromTo, ruleEffect, sureText, fmtCount, fmtRsSigned, fmtSigned, phoneText, winLabel, accountRows, ALERT_LABEL, monthBars, alertRows,
+  overviewHead, weekRows, weekTotals, ruleTitle, ruleFromTo, ruleEffect, sureToneOf, fmtCount, fmtRsSigned, fmtSigned, phoneText, winLabel, accountRows, ALERT_LABEL, monthBars, alertRows,
 } from '../allocMobileModel.js'
 import { Card, ShowAllButton } from '../../responsive/CardKit.jsx'
 import { Slot, Row, Pill, ChipsRow, MonthBars, SplitBar, Note, CardCount, Empty } from './Parts.jsx'
-import { M, PILL_TONE, useAlloc } from './ctx.js'
+import { M, useAlloc } from './ctx.js'
 
 const SEV_TONE = { r: 'bad', w: 'watch', n: 'neutral' }
 
@@ -70,7 +70,7 @@ function WeekCard() {
         </div>
         {wk.slice(0, 3).map((r, i, a) => {
           const e = ruleEffect(r), full = rf?.rules?.find(x => x.id === r.id) || r
-          return <Row key={r.id} title={ruleTitle(r, meta)} sub={ruleFromTo(r, meta)} value={e.text} valueColor={e.good ? M.up : M.ink} pill={<Pill tone={PILL_TONE[sureText(r)]}>{sureText(r)}</Pill>} onClick={() => openRule(full)} last={i === a.length - 1} minH={64} />
+          return <Row key={r.id} title={ruleTitle(r, meta)} sub={ruleFromTo(r, meta)} value={e.text} valueColor={e.good ? M.up : M.ink} pill={<Pill tone={sureToneOf(r.sure)}>{r.sure}</Pill>} onClick={() => openRule(full)} last={i === a.length - 1} minH={64} />
         })}
         <ShowAllButton onClick={() => goTab('rules')}>See all {tot.n ?? wk.length} in Rules →</ShowAllButton>
       </>}
@@ -112,7 +112,7 @@ function HealthCard() {
 }
 export function HealthRow({ r, max, onOpen, last }) {
   const a = r.a
-  return <Row title={a.display} sub={`${pct0(r.share)} of parcels · COD returns ${a.COD_resolved > 300 ? pct(a.COD_rto_pct) : '—'}`} value={fmtCount(a.last_month)} pill={<Pill tone={PILL_TONE[r.status]}>{r.status}</Pill>} bar={(r.share / max) * 100} onClick={onOpen} last={last} minH={64} />
+  return <Row title={a.display} sub={<>{pct0(r.share)} of parcels · COD returns <span style={r.flags.codRed ? { color: M.down, fontWeight: 600 } : undefined}>{a.COD_resolved > 300 ? pct(a.COD_rto_pct) : '—'}</span></>} value={fmtCount(a.last_month)} pill={r.flags.replace != null ? <Pill tone="bad">{pct0(r.flags.replace)} replace</Pill> : null} bar={(r.share / max) * 100} onClick={onOpen} last={last} minH={64} />
 }
 
 // ── return pickups ───────────────────────────────────────────────────────────

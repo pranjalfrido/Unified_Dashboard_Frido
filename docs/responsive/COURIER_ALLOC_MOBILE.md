@@ -10,20 +10,22 @@ Built from `courier_alloc_handoff/COURIER_ALLOC_MOBILE_PROMPT.md` and the mockup
 2. All five views (Overview, Rules, Pincodes, Standards, Account full screen), each for Forward and Return pickups; header, chips, underline sub-tabs, filter sheet, ⋯ menu, rule sheet (Copy pincodes / Copy rule), contract sheet, "Show all" lists with search and sort.
 3. Read-only. Same files as desktop (`public/alloc/*.json`), same filters, same numbers (table below). Same access gate as desktop (App's `hasCostAccess`); the desktop has no finer keys, so none are added.
 4. Per-card skeleton and per-card "Couldn't load this card" + Try again; the existing phone skeleton kit is used for the first load.
-5. Number format: totals in Cr / L / K (₹12.4 L, ₹1.86 Cr, 66.1 K), per-unit values in whole rupees (₹98 a parcel), one format per column.
-6. One routing change in `src/CourierAllocationPage.jsx`: the default export is a small wrapper that renders the phone view below 1024 px and the unchanged old page otherwise (the old page body is renamed `CourierAllocationOld`; a plain early return would break the hook order). Desktop new layout does not go through this file. 1366 px: full-page screenshot of `/logistics/courier_allocation` pixel-identical (0 differing pixels) against a throwaway worktree of 8c73d737.
+5. Labels are the desktop's own: How sure = High / Medium / Low (`sureClass`), alert severity = Critical / Watch / Info (`SEV`), account flags = the desktop's red lines only (`rtoRed`, `pickupRed`, `replaceRed`). No phone-only Good / Watch / Replace, Sure / Likely or High / Medium / Low-for-severity.
+6. Number format: totals in Cr / L / K (₹12.4 L, ₹1.86 Cr, 66.1 K), per-unit values in whole rupees (₹98 a parcel), one format per column.
+7. One routing change in `src/CourierAllocationPage.jsx`: the default export is a small wrapper that renders the phone view below 1024 px and the unchanged old page otherwise (the old page body is renamed `CourierAllocationOld`; a plain early return would break the hook order). Desktop new layout does not go through this file. 1366 px: full-page screenshot of `/logistics/courier_allocation` pixel-identical (0 differing pixels) against a throwaway worktree of 8c73d737 (re-run 22 Dec after the changes below: still 0, two runs).
+8. The page draws its own phone header below 1024 px (no style hack): see "App.jsx change". Android / browser Back closes the Account view (and a sheet or Show-all list above it) before leaving the page.
 
 ## Mockup vs build (compact shots in `courier_alloc_shots/`, mockup left, build at 390 right)
 | Screen | File | Matches | Differs |
 |---|---|---|---|
-| 1 Overview | `1_overview_mockup_vs_build.jpg` | header, chips, sub-tabs, master card (hero, 12 bars, account mix, 4 tiles), What stands out, What to change this week, Alerts, Account health | window average line is the real sentence; no bottom-nav tile highlight difference |
-| 2 Rules | `2_rules_mockup_vs_build.jpg` | Proposed rules with chips, Needs a courier OK first, row effect + cost | extra card "Recommended courier changes" (in the prompt, not drawn in the mockup) |
-| 2b Rule sheet | `2b_rule_sheet_mockup_vs_build.jpg` | title, from → to · warehouse · Sure/Likely, Today vs Suggested, 2×2 effects, Why, ClickPost rule, buttons, read-only note | Today/Suggested show today's share and the change, not absolute returns % / days / ₹ (not in the data); sheet scrolls on a short screen |
-| 3 Pincodes | `3_pincodes_mockup_vs_build.jpg` | check box, toggles, tiles, rule link, Better with another courier, Why parcels come back, wrong warehouse + "What to do" | "Against the standard" row is "Against normal returns" (Problem / Normal pill) |
-| 4 Standards | `4_standards_mockup_vs_build.jpg` | segment toggle, good/acceptable/replace bars + legend, Rate card, Volume discounts with marker, Contracts | Pickup tab has no bands in the data |
+| 1 Overview | `1_overview_mockup_vs_build.jpg` | header, chips, sub-tabs, master card (hero, 12 bars, account mix, 4 tiles), What stands out, What to change this week, Alerts (Critical / Watch / Info), Account health (red "N% replace" pill only where the desktop draws it red) | window average line is the real sentence; no bottom-nav tile highlight difference |
+| 2 Rules | `2_rules_mockup_vs_build.jpg` | Proposed rules with chips (All / High / Medium / Low / COD / Prepaid), Needs a courier OK first, row effect + cost | extra card "Recommended courier changes" (in the prompt, not drawn in the mockup) |
+| 2b Rule sheet | `2b_rule_sheet_mockup_vs_build.jpg` | title, from → to · warehouse · High / Medium / Low, Today vs Suggested (caption "Change per parcel moved"), 2×2 effects, Why, ClickPost rule, buttons, read-only note | Today/Suggested show today's share and the change per parcel moved, not absolute returns % / days / ₹ (not in the data; owner approved 22 Dec); sheet scrolls on a short screen |
+| 3 Pincodes | `3_pincodes_mockup_vs_build.jpg` | check box, toggles, tiles, rule link, Better with another courier, Why parcels come back, wrong warehouse + "What to do" | "Against the standard" row is "Against normal returns" (Problem / Normal pill; owner approved) |
+| 4 Standards | `4_standards_mockup_vs_build.jpg` | segment toggle, good/acceptable/replace bars + legend, Rate card, Volume discounts with marker, Contracts | Pickup tab has no bands in the data (owner approved: measure without bands, red only below the desktop's 60% line) |
 | 5 Account | `5_account_mockup_vs_build.jpg` | back, hero + change, 12 bars (hatched part month), 4 tiles, Could get more parcels, Rules that move parcels away | change shown in the sub-line (kit summary mode has no ▲▼ slot) |
 
-Other shots: `rev_390.jpg` (Return pickups, 4 tabs), `fwd_360.jpg`, `fwd_768.jpg`, `sheets_lists_360.jpg` (rule, filter, contract sheets, Alerts and Rules lists), `first_load_390.jpg`, `tab_loading_and_error_390.jpg`. Every screen, sheet and list was also captured at 390, 360 and 768 (loaded; loading for first load and per tab; error for rules, pincodes, standards); no horizontal scroll at any width.
+Shots refreshed 22 Dec (390 / 360 / 768 loaded; loading re-captured for Overview, Rules, Standards, Account; per-tab loading / error shots `tab_loading_and_error_390.jpg` and `first_load_390.jpg` are from the earlier run, their header and cards did not change). Other shots: `rev_390.jpg` (Return pickups, 4 tabs), `fwd_360.jpg`, `fwd_768.jpg`, `sheets_lists_360.jpg` (rule, filter, contract sheets, Alerts and Rules lists), `first_load_390.jpg`, `tab_loading_and_error_390.jpg`. Every screen, sheet and list was also captured at 390, 360 and 768 (loaded; loading for first load and per tab; error for rules, pincodes, standards); no horizontal scroll at any width.
 
 ## Number check (phone 390 vs desktop 1366, same data, no filters)
 | Item | Desktop | Phone | Same? |
@@ -55,32 +57,35 @@ Two decimals of L / one of K are the only rounding changes (owner format rule); 
 | No inner scroll (page body) | yes | yes | yes |
 
 ## MOBILE_DESIGN_SYSTEM §5 checklist
-- [x] Uses MobilePageHeader (App's bottom bar stays; App's own page bar is hidden for this page, see kit gaps)
+- [x] Uses MobilePageHeader (App's bottom bar stays; App no longer draws its own page bar for this page, see App.jsx change)
 - [x] All filters through FilterSheet
 - [x] Top of page = MasterTrendCard (summary mode: Overview, Return pickups overview, Account)
 - [x] Lists mapped per §3; no donuts, no wide tables
-- [x] Palette, type scale, glow, borders per §1 (greens; red only for bad; amber only for Watch / Likely / Medium / Waiting)
+- [x] Palette, type scale, glow, borders per §1 (greens; red only for bad; amber only for Watch alerts and Waiting)
 - [x] No resize on touch; no horizontal page scroll (chip rows scroll sideways inside a card, like the kit)
 - [x] Numbers identical to desktop
 - [x] Laptop 1366 unchanged (0 differing pixels)
 - [x] Screenshots at 390 / 360 / 768 (SE and Pixel are covered by 360 / 390; phone landscape not captured)
 
 ## Tests, build, lint
-`npx vitest run`: 101 files, 856 passed, 9 skipped (one earlier run showed 4 unhandled "errors" with no failing test while other servers were busy; the re-run was clean). `npm run build` passes. ESLint on `src/allocation` and `CourierAllocationPage.jsx`: no errors.
+`npx vitest run`: 102 files, 919 passed, 9 skipped (22 Dec). `npm run build` passes. ESLint on `src/allocation`, `CourierAllocationPage.jsx`, `src/shell/phoneHeaderExtras.js`: 0 errors, 0 warnings; `src/App.jsx` unchanged at 349 errors / 29 warnings (all pre-existing).
 
-## Kit gaps for after
-1. App draws its own phone bar for this page (title "Courier Allocation" + back). The view hides it with a style rule for `.topnav[data-page="courier-allocation"]`. Proper fix: App returns null for this page on phone (like Pulse) or feeds the header through a control object; that also brings back Notifications and Live users in ⋯.
-2. MasterTrendCard summary mode has no ▲/▼ slot (Account view uses `deltaText`).
-3. No shared Good / Watch / Replace pill, good-acceptable-replace stacked bar, progress bar with marker, or hatched month bars; local versions are in `allocation/mobile/Parts.jsx`.
-4. HeaderMonthPill has a "Billing months" label, so the window pill is a local button with its own label.
-5. Account view is not on the browser history stack (sheets and full-screen lists are); Android Back leaves the page.
+## App.jsx change (the only shared-file edit)
+- `src/App.jsx`, `Topnav`: `ownsHeader = page === 'courier-allocation' && (width < 1024 || phone landscape)`. When true, Topnav returns only the Alerts and Live-users sheets (no header), the same way `page === 'ask'` (Pulse) returns null. A small effect publishes Notifications (count, open) and, for admins, "Live users (N)" through the new `src/shell/phoneHeaderExtras.js` (tiny external store); the page reads them with `usePhoneHeaderExtras()` and puts them in its own ⋯ menu (Notifications first, Live users after the page items, Send feedback is built into MobilePageHeader). Checked in the browser at 390 and 768: ⋯ shows Notifications (0), Data window, Live users, Export, Send feedback.
+- The injected `.topnav[data-page="courier-allocation"]` style is gone. Diff: +19 lines in App.jsx (import, `ownsHeader` + effect, one early return), eslint count unchanged (349 errors / 29 warnings before and after, all pre-existing).
 
-## Waiting for OK
-- Today vs Suggested tiles: the data has no absolute returns % / days / ₹ per parcel for a rule, only today's courier share and the change per moved parcel. Built that way instead of inventing values.
-- "Against the standard" on Pincodes: no per-pincode standard band exists; shown as "Against normal returns" with Problem / Normal.
-- Pickup tab of "How each courier measures up": no good/replace bands in the data; bar plus Replace only below 60% (the desktop's red line).
-- Good / Watch / Replace for an account: Replace at 20% of volume rated replace (desktop's red line), Watch at half of that or on the desktop's other red rules. Confirm these lines.
-- Sure / Likely: Sure = How sure High, Likely = Medium and Low. The filter sheet keeps High / Medium / Low like desktop. Alert chips High / Medium / Low stand for desktop Critical / Watch / Info.
+## Back button
+- `src/allocation/allocHistory.js`: opening the Account view pushes a history entry (`caAccount`); popstate closes it; the ‹ button calls `history.back()` so the stack stays consistent; closing any other way drops the entry. Sheets (BottomSheet) and Show-all lists (FullScreenList) already push their own entries and stack above it, so Back closes the top layer first. Opening an account from a Show-all list first pops the list's entry (`afterListClosed`), so the list's entry is not left behind.
+- Tests: `allocHistory.test.js` (jsdom, 5 cases: Back closes account and stays on the page; ‹ goes through history; other close drops the entry; sheet on top closes first, then the account; account from a list). Browser script (390, Playwright `page.goBack()`): Overview, open account, Back: back on Overview, still `/logistics/courier_allocation`. ‹: same. Rules tab, open rule sheet, Back: sheet closed, still on Rules. Account, open rule sheet inside it, Back: sheet closes, account stays; Back again: account closes. Show all accounts list, tap an account, Back: account closes, page stays (the list does not come back; Back goes to the screen under it, Overview). All 13 checks PASS.
+
+## Kit gaps for after (also in RELEASE_CHECKLIST.md, "After release")
+1. Move the local pill, good/acceptable/replace stacked bar, progress bar with marker and hatched month bars (`src/allocation/mobile/Parts.jsx`) into the shared phone kit (`src/responsive`).
+2. Add a delta slot (▲/▼) to MasterTrendCard summary mode (Account view uses `deltaText`) and a multi-line sub clamp to CompactRankRow.
+3. HeaderMonthPill has a "Billing months" label, so the window pill is a local button with its own label.
+
+## Owner decisions (22 Dec) and what remains
+- Approved as built: per-parcel Today vs Suggested tiles (now captioned "Change per parcel moved"), "Against normal returns" with Problem / Normal, Pickup measure without bands.
+- Good / Watch / Replace, Sure / Likely, alert chips: removed as phone-only; now the desktop's own labels and functions (see Summary 5). Tests: `phone and desktop flag the same accounts, same labels` runs every active account through the phone model and the desktop's `rtoRed` / `pickupRed` / `replaceRed`, checks `How sure` labels / tones against `sureClass`, `ALERT_LABEL` equals `SEV`, and `alertRows` equals the desktop's `overviewAlerts`.
 - Left out of the phone view (not in the mockup or prompt): desktop's "What stands out" on Pincodes and Standards, the zone × weight standards grid, the "If proposals go live" volume-discount note, per-card exports.
 - Return pickups: accounts are not tappable and reverse rules have no Copy buttons (same as desktop).
-- Not changed (outside scope): App.jsx, shared kit files.
+- Mockup mismatches left: none beyond the table above (all approved). Phone landscape not captured.
