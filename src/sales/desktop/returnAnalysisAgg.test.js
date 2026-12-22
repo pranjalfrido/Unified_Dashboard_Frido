@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
-import { enrich, totalsOf, headlineNumbers, prevRange, settledCutoff, groupTrend, canonReason, ownerOf, reasonLabel, groupReasons, ownerTotals, reasonByCategory, actFirstRows, paymentTakeaways, cancelShares, alignPrev, reasonShareChange, reasonsForProducts, pickBySub } from './returnAnalysisAgg.js'
+import { pctColumn, heatInk, enrich, totalsOf, headlineNumbers, prevRange, settledCutoff, groupTrend, canonReason, ownerOf, reasonLabel, groupReasons, ownerTotals, reasonByCategory, actFirstRows, paymentTakeaways, cancelShares, alignPrev, reasonShareChange, reasonsForProducts, pickBySub } from './returnAnalysisAgg.js'
 
 const row = (o = {}) => ({ revenue: 1000, qty: 10, cancelRev: 50, rtoRev: 100, cirRev: 50, cancelPct: 5, rtoPct: 10, cirPct: 5, exchangePct: 3, totalReturnPct: 20, cancelPctQty: 10, rtoPctQty: 10, cirPctQty: 0, exchangePctQty: 0, totalReturnPctQty: 20, ...o })
 
@@ -54,6 +54,26 @@ describe('reasons', () => {
   it('reason by category shares add to 100 per category', () => {
     const grid = reasonByCategory([{ kind: 'cir', subCategory: 'a', reason: 'Comfort Issue', count: 3 }, { kind: 'cir', subCategory: 'a', reason: 'Missing Item/ Part', count: 1 }], 'all', { a: 'X' })
     expect(grid.share('X', 'Comfort Issue') + grid.share('X', 'Missing Item/ Part')).toBeCloseTo(100)
+  })
+})
+
+describe('reason mix display rounding', () => {
+  it('pctColumn adds to exactly 100 (largest remainder)', () => {
+    expect(pctColumn([1, 1, 1]).reduce((a, b) => a + b, 0)).toBe(100)
+    expect(pctColumn([1, 1, 1])).toEqual([34, 33, 33])
+    expect(pctColumn([50, 25, 25])).toEqual([50, 25, 25])
+    expect(pctColumn([0, 0])).toEqual([0, 0])
+    expect(pctColumn([6, 6, 6, 6, 6, 6, 6]).reduce((a, b) => a + b, 0)).toBe(100)
+  })
+  it('every category column of the grid sums to 100 and a zero count stays 0', () => {
+    const rows = [{ kind: 'cir', subCategory: 'a', reason: 'Comfort Issue', count: 333 }, { kind: 'cir', subCategory: 'a', reason: 'Not as expected', count: 333 }, { kind: 'cir', subCategory: 'a', reason: 'Damage / Quality Issue', count: 334 },
+      { kind: 'cir', subCategory: 'b', reason: 'Comfort Issue', count: 7 }, { kind: 'cir', subCategory: 'b', reason: 'Not as expected', count: 2 }, { kind: 'cir', subCategory: 'b', reason: 'Damage / Quality Issue', count: 1 }, { kind: 'cir', subCategory: 'b', reason: 'Missing Item/ Part', count: 0 }]
+    const g = reasonByCategory(rows, 'all', { a: 'X', b: 'Y' })
+    g.cats.forEach(c => expect(g.reasons.reduce((s, re) => s + g.pct(c, re), 0)).toBe(100))
+    expect(g.pct('Y', 'Missing Item/ Part')).toBe(0)
+  })
+  it('heatInk: dark text on light shades, white only on the darkest', () => {
+    expect(heatInk(2).color).toBe('#18221d'); expect(heatInk(25).color).toBe('#18221d'); expect(heatInk(60).color).toBe('#fff')
   })
 })
 
