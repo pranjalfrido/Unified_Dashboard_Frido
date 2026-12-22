@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, createContext, useContext } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, createContext, useContext } from 'react'
+import { requestKey, gate, createSessionCache } from './staleGate.js'
 import { C } from './utils.js'
 import { useIsMobile } from './responsive/useBreakpoint.js'
 import SegmentToggle from './responsive/SegmentToggle.jsx'
@@ -292,9 +293,16 @@ const CHANNELS = ['Voice', 'Chat', 'ORM', 'Email']
 
 // v2 = the new desktop layout (App passes newShell): same fetch and numbers, laid out by customer/agent/AgentActivityV2.jsx. onStatus feeds its header.
 export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadingChange, v2 = false, onStatus }) {
-  const [data, setData]       = useState(null)
-  const [loading, setLoading] = useState(false)
+  // Stale-number rule (src/staleGate.js): the answer carries the range it was fetched for; shown only while that is the range asked for now.
+  const [dataBox, setDataBox] = useState({ d: null, k: null })
+  const [loadingRaw, setLoading] = useState(false)
   const [error, setError]     = useState(null)
+  const rangeKey = requestKey(dateRange?.start, dateRange?.end)
+  const data = gate(dataBox.d, dataBox.k, rangeKey)
+  const loading = loadingRaw || (dataBox.k !== rangeKey && !error)
+  const sess = useRef(null)
+  if (!sess.current) sess.current = createSessionCache(12)
+  useLayoutEffect(() => { const hit = sess.current.get(rangeKey); if (hit) setDataBox(b => (b.k === rangeKey ? b : { d: hit, k: rangeKey })) }, [rangeKey])
   const [activeTab, setActiveTab] = useState('Voice')
   const isMobile = useIsMobile()
 
@@ -302,6 +310,7 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
 
   const load = useCallback(() => {
     const ctl = new AbortController()
+    const myKey = requestKey(dateRange?.start, dateRange?.end)
     setLoadingState(true); setError(null)
     authFetch(`${API}/api/agent-activity`, {
       method: 'POST',
@@ -316,7 +325,7 @@ export default function AgentActivityPage({ dateRange, refreshTick = 0, onLoadin
         if (!r.ok || !j) throw new Error(j?.error || `API returned ${r.status}`)
         return j
       })
-      .then(j => setData(j))
+      .then(j => { sess.current.set(myKey, j); setDataBox({ d: j, k: myKey }) })
       .catch(e => { if (e.name !== 'AbortError') setError(e.message) })
       .finally(() => setLoadingState(false))
     return () => ctl.abort()

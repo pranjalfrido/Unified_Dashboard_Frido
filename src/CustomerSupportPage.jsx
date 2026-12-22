@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { requestKey, gate, createSessionCache } from './staleGate.js'
 import {
   Card, ChartTooltip, chartLegendProps, ResponsiveContainer, BarChart, Bar, LineChart, Line, AreaChart, Area,
   ComposedChart, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
@@ -723,10 +724,17 @@ const row2 = (a, b) => ({ display: 'grid', gridTemplateColumns: `minmax(0, ${a}f
 // v2 = the new desktop layout (App passes newShell): same data, model and exports, laid out by customer/support/SupportDesktopV2.jsx. The phone view is unchanged.
 export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExportReady, onNavigate, onAgentActivity, v2 = false, onStatus }) {
   const [grain, setGrain] = useState('day')
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(false)
+  // Stale-number rule (src/staleGate.js): each answer carries the key it was fetched for; the page uses it only while that is the key asked for now.
+  const [dataBox, setDataBox] = useState({ d: null, k: null })
+  const [loadingRaw, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [retry, setRetry] = useState(0)
+  const mainKey = requestKey(grain, dateRange?.start, dateRange?.end)
+  const data = gate(dataBox.d, dataBox.k, mainKey)
+  const loading = loadingRaw || (dataBox.k !== mainKey && !error)
+  const sessRef = useRef(null)
+  if (!sessRef.current) sessRef.current = createSessionCache(16)
+  useLayoutEffect(() => { const hit = sessRef.current.get(mainKey); if (hit) setDataBox(b => (b.k === mainKey ? b : { d: hit, k: mainKey })) }, [mainKey])
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 1100)
   const [vw, setVw] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1600))
 
@@ -738,6 +746,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
 
   useEffect(() => {
     const ctl = new AbortController()
+    const myKey = requestKey(grain, dateRange?.start, dateRange?.end)
     setLoading(true); setError(null)
     authFetch(`${API}/api/customer-support`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
@@ -750,7 +759,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
         if (!r.ok || !j) throw new Error(j?.error || `the API returned ${r.status}${text ? '' : ' with an empty body'} — is the backend running with the customer-support route?`)
         return j
       })
-      .then(j => setData(j))
+      .then(j => { sessRef.current.set(myKey, j); setDataBox({ d: j, k: myKey }) })
       .catch(e => { if (e.name !== 'AbortError') setError(e.message) })
       .finally(() => setLoading(false))
     return () => ctl.abort()
@@ -762,13 +771,20 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
   // The detailed KPI tables have their own view: last 7 days (default), week-on-week or
   // month-on-month, all ending on the chosen end date. Fetched separately from the page above.
   const [dGrain, setDGrain] = useState('day')
-  const [dData, setDData] = useState(null)
-  const [dLoading, setDLoading] = useState(false)
+  const [dBox, setDBox] = useState({ d: null, k: null })
+  const [dLoadingRaw, setDLoading] = useState(false)
+  const dKey = requestKey(dGrain, dateRange?.end)
+  const dData = gate(dBox.d, dBox.k, dKey)
+  const dSessRef = useRef(null)
+  if (!dSessRef.current) dSessRef.current = createSessionCache(16)
+  useLayoutEffect(() => { const hit = dSessRef.current.get(dKey); if (hit) setDBox(b => (b.k === dKey ? b : { d: hit, k: dKey })) }, [dKey])
   const [dError, setDError] = useState(null)
   const [dRetry, setDRetry] = useState(0)   // phone "Try again" on the detailed-tables card
+  const dLoading = dLoadingRaw || (dBox.k !== dKey && !dError)
   useEffect(() => {
     const ctl = new AbortController()
     const end = dateRange?.end
+    const myKey = requestKey(dGrain, end)
     const body = dGrain === 'day' && end ? { grain: 'day', start: shiftDay(end, -7), end }
       : { grain: dGrain, end, periods: dGrain === 'week' ? 4 : 3 }
     setDLoading(true); setDError(null)
@@ -783,7 +799,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
         if (!r.ok || !j) throw new Error(j?.error || `the API returned ${r.status}`)
         return j
       })
-      .then(setDData)
+      .then(j => { dSessRef.current.set(myKey, j); setDBox({ d: j, k: myKey }) })
       .catch(e => { if (e.name !== 'AbortError') setDError(e.message) })
       .finally(() => setDLoading(false))
     return () => ctl.abort()

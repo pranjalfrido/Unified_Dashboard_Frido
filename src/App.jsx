@@ -18138,6 +18138,14 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
   const [custRetryN, setCustRetryN] = useState(0)   // Try again on the failed card
   const custFetchKey = `${filters?.start}|${filters?.end}|${refreshTick}|${custRetryN}`
   const prevCustFetchKey = useRef(null)
+  // Stale-number rule (src/staleGate.js): custRange is the range custData answers; it is shown only while that is the range asked for now.
+  const custCacheRef = useRef({ tick: 0, m: createSessionCache(12) })
+  const custFresh = !!custRange && custRange.start === filters?.start && custRange.end === filters?.end
+  useLayoutEffect(() => {
+    if (custCacheRef.current.tick !== refreshTick) custCacheRef.current = { tick: refreshTick, m: createSessionCache(12) }
+    const hit = custCacheRef.current.m.get(`${filters?.start}|${filters?.end}`)
+    if (hit && !custFresh) { setCustData(hit.d); setCustRange({ start: filters.start, end: filters.end }); setCustError(null); prevCustFetchKey.current = custFetchKey }
+  }, [filters?.start, filters?.end, refreshTick]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!filters?.start || !filters?.end) return
     if (custFetchKey === prevCustFetchKey.current) return
@@ -18153,7 +18161,7 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ start: filters.start, end: filters.end }),
       }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() }))
-      .then(d => { setCustData(d); setCustRange({ start: filters.start, end: filters.end }); setLoadedAt({ t: fileAsOf ? new Date(fileAsOf).getTime() : Date.now(), file: !!fileAsOf }); setLoading(false) })
+      .then(d => { custCacheRef.current.m.set(`${filters.start}|${filters.end}`, { d }); setCustData(d); setCustRange({ start: filters.start, end: filters.end }); setLoadedAt({ t: fileAsOf ? new Date(fileAsOf).getTime() : Date.now(), file: !!fileAsOf }); setLoading(false) })
       .catch(e => { setCustError(e.message); setLoading(false) })
   }, [custFetchKey])
 
@@ -18176,18 +18184,19 @@ function CustomerPage({ filters, activeTab: activeTabProp, setActiveTab: setActi
 
   if (v2 && !custMobile) return (
     <Suspense fallback={isDesktopNL() ? <PageSkeleton layout="customer" label="Loading customer data" /> : <div style={{ padding: 40, textAlign: 'center', color: '#76807b', fontSize: 13 }}>Loading customer data…</div>}>
-      <CustomerIntelV2 data={custData} range={custRange} loading={loading} error={custError} onRetry={() => setCustRetryN(n => n + 1)} filters={filters} tab={activeTab} setTab={setActiveTab} />
+      <CustomerIntelV2 data={custFresh ? custData : null} range={custFresh ? custRange : null} loading={loading || (!custFresh && !custError)} error={custError} onRetry={() => setCustRetryN(n => n + 1)} filters={filters} tab={activeTab} setTab={setActiveTab} />
     </Suspense>
   )
 
   // Phone / tablet: tabs stay on screen, every card shows its phone-shaped skeleton (first load and every date / refresh reload); a failure is one card with Try again.
-  if (custMobile && (loading || custError)) return (
+  const custBusy = loading || (!custFresh && !custError && !!filters?.start)
+  if (custMobile && (custBusy || custError)) return (
     <div style={{ background: CP.bg, fontFamily: 'Space Grotesk, var(--font)' }}>
       {tabBar}
-      <div style={{ padding: 12 }}><MSkeletonStack kind="dash" error={!loading && custError ? custError : null} retry={() => setCustRetryN(n => n + 1)} label="Loading customer data" /></div>
+      <div style={{ padding: 12 }}><MSkeletonStack kind="dash" error={!custBusy && custError ? custError : null} retry={() => setCustRetryN(n => n + 1)} label="Loading customer data" /></div>
     </div>
   )
-  if (loading) return (
+  if (custBusy) return (
     <div style={{ background: CP.bg, fontFamily: 'Space Grotesk, var(--font)' }}>
       {tabBar}
       <div style={{ padding: 40, textAlign: 'center', color: CP.ink3, fontSize: 13 }}>Loading customer data…</div>
@@ -21523,7 +21532,10 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const [fetchPending, setFetchPending] = useState(true)
   const [loadingSlow, setLoadingSlow] = useState(false)
   const [error, setError] = useState(null)
-  const [logisticsData, setLogisticsData] = useState(null)
+  // Overview tiles that load their own range (stale-number rule, src/staleGate.js): each answer carries the range it was fetched for.
+  const [logBox, setLogBox] = useState({ d: null, k: null })
+  const logNowRange = getMaturityAdjustedRange({ start: filters.start, end: filters.end })
+  const logisticsData = gate(logBox.d, logBox.k, `${logNowRange.start}|${logNowRange.end}`)
   const [logisticsRangeLabel, setLogisticsRangeLabel] = useState('')
   // Overview-tab-only static fetches — same minimal fire-and-forget pattern as logisticsData
   // above (no staleness check, no live-API fallback): these are cheap CDN-served precomputed
@@ -21546,8 +21558,11 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // Not for someone whose only keys are Product Cost keys: no alert covers that page (src/fetchGate.js).
   const alertsWanted = wantsAlerts({ isAdmin: !!profile?.is_admin, tabs: allowedTabs })
   useEffect(() => { if (!alertsWanted) return; Promise.all([loadAlertsCache(), loadAlertsPhase2()]).finally(() => _setAlertsTick(t => t + 1)) }, [alertsWanted])
-  const [overviewCustData, setOverviewCustData] = useState(null)
-  const [adsCache, setAdsCache] = useState(null)
+  const [custBox, setCustBox] = useState({ d: null, k: null })
+  const overviewCustData = gate(custBox.d, custBox.k, `${filters.start}|${filters.end}`)
+  const [adsCacheRaw, setAdsCache] = useState(null)
+  const [adsCacheKey, setAdsCacheKey] = useState(null)   // the range adsCacheRaw was sliced for (stale-number rule, src/staleGate.js)
+  const adsCache = adsCacheKey === `${filters.start}|${filters.end}` ? adsCacheRaw : null
   const [adsCachedChMap, setAdsCachedChMap] = useState(null)
   const [adsCachedMeta, setAdsCachedMeta] = useState(null)
   const adsCacheRef = useRef(null)
@@ -21981,9 +21996,9 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
               const dateMatches = json.dateRange && json.dateRange.start === logRange.start && json.dateRange.end === logRange.end
               return ageMs <= 7 * 60 * 60 * 1000 && dateMatches && !json._placeholder && !!json.current
             }
-            const json = await loadDataFile('/logistics-data.json', { accept: usable, onFresh: j => { if (usable(j)) setLogisticsData(j.current) } })
+            const json = await loadDataFile('/logistics-data.json', { accept: usable, onFresh: j => { if (usable(j)) setLogBox({ d: j.current, k: `${logRange.start}|${logRange.end}` }) } })
             if (usable(json)) {
-              setLogisticsData(json.current)
+              setLogBox({ d: json.current, k: `${logRange.start}|${logRange.end}` })
               return true
             }
           } catch {}
@@ -21993,7 +22008,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           setLogisticsError(null)
           return authFetch(`${API}/api/logistics`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start: logRange.start, end: logRange.end }) })
             .then(r => { if (!r.ok) throw new Error(`logistics ${r.status}`); return r.json() })
-            .then(j => { if (j) setLogisticsData(j) })
+            .then(j => { if (j) setLogBox({ d: j, k: `${logRange.start}|${logRange.end}` }) })
             .catch(e => { setLogisticsError(e instanceof Error ? e : new Error(String(e || 'Request failed'))) })
         }
         tileRetryRef.current.log = runLog
@@ -22005,7 +22020,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       if (page === 'overview') {
         // Errors are passed through (tileFetch.js): the desktop Customers card shows "Couldn't load this card" + Try again.
         const secs = ovSectionsRef.current
-        const runCust = () => runTileFetch(customerTileFetcher({ loadView, authFetch, API, start, end }), { setData: setOverviewCustData, setError: setOverviewCustError })
+        const runCust = () => runTileFetch(customerTileFetcher({ loadView, authFetch, API, start, end }), { setData: d => setCustBox({ d, k: `${start}|${end}` }), setError: setOverviewCustError })
         tileRetryRef.current.cust = runCust
         if (secs.customers) runCust()
         // The 45 MB allocation file and the inventory snapshot only feed secondary tiles: read them once the main
@@ -22109,7 +22124,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
 
   const adsLoadGenRef = useRef(0)
   // Load ads static cache when user navigates to Ads tab — independent of main fetchData
-  useEffect(() => {
+  // layout effect: a range already in the loaded ads file is sliced and shown before the next paint (no skeleton flash, no old numbers)
+  useLayoutEffect(() => {
     if (page !== 'ads') return
     const { start, end } = filters
     if (!start || !end) return
@@ -22414,6 +22430,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     setAdsCachedChMap(cachedChMap)
     setAdsCachedMeta({ nOrders: totalOrders, nCusts, repeatCusts, shopifyOrders: chOrdersMap['Shopify'] || 0, credCache: slicedCredCache })
     setAdsCache(slicedAds)
+    setAdsCacheKey(`${start}|${end}`)
   }
 
   // unitsAsOrders: Vendor Central and quick commerce give units, not orders - those channels count units as orders (src/unitsAsOrders.js)
