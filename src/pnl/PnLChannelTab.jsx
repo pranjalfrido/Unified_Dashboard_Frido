@@ -192,7 +192,7 @@ function PnLWaterfallCard({ gross, net, gm, cm1, cm2, showMarketing, actualNet =
 // (deliberately NOT extending that component: it's shared with the Sales tab, and adding %-based
 // margin lines there would risk changing Sales tab charts too) plus a metric slicer letting the
 // user pick any combination of Gross/Net/Returns%/COGS%/GM%/SnD%/CM1%/CM2%/Units to plot, auto-
-// split across ₹/units/% axes by metric type. dailyPnL (day-wise settlement/margin-slab
+// split across ₹/units/% axes by metric type. dailyPnL (day-wise settlement/stock-movement
 // attribution — see amzSC.dailyPnLBySku / amzVCMatrix.dailyPnLBySku in api/bq.js) supplies the
 // %-based metrics; only Amazon populates it today, so the %-metric checkboxes are simply absent
 // (not shown, not just disabled) for any channel without it — nothing to slice that doesn't exist.
