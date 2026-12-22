@@ -3,6 +3,7 @@
 // Reads only public/alloc/*.json (written by scripts/alloc/run_alloc.py); no API calls.
 // Phone / tablet and the old layout keep CourierAllocationPage.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { serviceLabelOf } from '../logistics/courierMap.js'
 import { CA_CSS } from './caCss.js'
 import { CardState, SkeletonStack } from '../shell/Skeleton.jsx'
 import { Seg as SharedSeg } from '../shell/Seg.jsx'
@@ -363,7 +364,7 @@ function Overview({ ov, meta, rf, F, open, setOpen, openAcct, goTab }) {
       <Table cols={[{ h: 'Account', w: '18%' }, { h: monShort(meta.window.last_month), w: '7%', r: 1, title: `Parcels in ${monYear(meta.window.last_month)}` }, { h: 'COD', w: '6%', r: 1, title: 'COD share of parcels' }, { h: 'COD returns', w: '9%', r: 1, title: 'Observed vs expected for its own zone × weight mix' }, { h: 'Prepaid returns', w: '9%', r: 1 }, { h: 'Speed', w: '7%', r: 1, title: 'AWB created → delivered, median' }, { h: 'Pickup', w: '7%', r: 1, title: 'Same-day pickup, AWBs created before 12:00' }, { h: 'FASR', w: '6%', r: 1, title: 'First-attempt success' }, { h: 'Returns vs standard', w: '15%', title: 'Share of its volume rated good / acceptable / replace' }, { h: 'Speed vs standard', w: '16%' }]}>
         {acc.map(a => (
           <tr key={a.account_code}>
-            <td>{ov.account_files?.[a.account_code] ? <a className="lk" role="button" tabIndex={0} onClick={() => openAcct(a.account_code)}>{a.display}</a> : <b>{a.display}</b>}<span className="iv-sub">{a.service_class} · {int(a.pincodes_delivered)} pincodes</span></td>
+            <td>{ov.account_files?.[a.account_code] ? <a className="lk" role="button" tabIndex={0} onClick={() => openAcct(a.account_code)}>{a.display}</a> : <b>{a.display}</b>}<span className="iv-sub">{serviceLabelOf(a.account_code, a.display)} · {int(a.pincodes_delivered)} pincodes</span></td>
             <td className="r">{int(a.last_month)}</td>
             <td className="r">{pct0(a.COD_share)}</td>
             <td className="r">{a.COD_resolved > 300 ? <><b className={rtoRed(a) ? 'xg-red' : ''}>{pct(a.COD_rto_pct)}</b><span className="iv-sub">exp. {pct(a.COD_rto_expected_for_its_mix)}</span></> : <Dash a={a} pay="COD" />}</td>
@@ -772,7 +773,7 @@ function Account({ acc, acct, ov, meta, rf }) {
     <div className="card how9">
       <div className="h9">
         <div className="g9 on"><span className="hl">Parcels a month <Tip t={`Forward B2C AWBs in ${monYear(meta.window.last_month)}`} /></span><div className="bigv">{int(a.last_month)}</div>
-          <span className="m">{monShort(meta.window.last_month)} · {a.service_class} · {int(a.pincodes_delivered)} pincodes delivered · picks up at {pw.filter(p => p.share >= 0.01).map(p => p.warehouse).join(', ')}</span></div>
+          <span className="m">{monShort(meta.window.last_month)} · {serviceLabelOf(a.account_code, a.display)} · {int(a.pincodes_delivered)} pincodes delivered · picks up at {pw.filter(p => p.share >= 0.01).map(p => p.warehouse).join(', ')}</span></div>
         <div className="pc9 xu-mb">
           <div className="pc6h"><span className="hl">Pickups by warehouse · {meta.window.today.map(monShort).join('–').replace(/–.*–/, '–')}</span><b>{pw.length}</b></div>
           <div className="xc-sbar">{pw.map((p, i) => <i key={p.warehouse} style={{ width: `${(p.share * 100).toFixed(2)}%`, background: MIX_COL[i] }} title={p.warehouse} />)}</div>
