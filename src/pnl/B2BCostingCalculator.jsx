@@ -6,7 +6,7 @@ import ToolResultBar from '../responsive/ToolResultBar.jsx'
 import SegmentToggle from '../responsive/SegmentToggle.jsx'
 import BottomSheet from '../responsive/BottomSheet.jsx'
 
-// Forward cost-plus pricing calculator for Offline (B2B/Stockist/MT GT) products — ported
+// Forward cost-plus pricing calculator for Offline (B2B/Stockist) products — ported
 // directly from the business's own "B2B Costing Calculator" reference spreadsheet (shared
 // 2026-10-10), then extended (2026-10-10) with a second calculation mode, Qty, and ad-hoc extra
 // cost lines per user request.

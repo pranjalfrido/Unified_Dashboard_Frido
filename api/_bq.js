@@ -613,6 +613,9 @@ WHERE u.OrderDate BETWEEN '${s}' AND '${e}'
   -- (not the 'S02-' OrderId prefix) since that's the actual, reliable signal — some RTV rows
   -- may not follow the S02- naming convention.
   AND NOT (u.Channel = 'Amazon' AND COALESCE(u.Order_Status, '') = 'RTV (Return to vendor)')
+  -- MT GT (Offline SubChannel 'MTGT') is removed from the dashboard (Dec 2026): its parties are now booked under Stockist
+  -- (no MTGT rows since 15 Sep 2026), and the older MTGT rows are left out everywhere rather than moved.
+  AND NOT (u.Channel = 'offline_sales' AND COALESCE(u.SubChannel, '') = 'MTGT')
   -- Exchange process (confirmed 2026-08-19): when a Shopify order gets exchanged, Frido's ops
   -- team recreates a NEW OrderId with an '_EX...' suffix (e.g. '#MF0223023108_EX160'), copies over
   -- the original order's details, and ships the replacement product under that new ID. Both the

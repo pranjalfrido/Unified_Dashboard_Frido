@@ -64,7 +64,7 @@ const VIEWS = [
   { tab: 'ebo' },
   ...['all', 'sc', 'vc'].map(amz => ({ tab: 'amazon', amz })),
   ...['flipkart', 'blinkit', 'cred', 'firstcry', 'instamart', 'zepto', 'myntra', 'international'].map(tab => ({ tab })),
-  ...['all', 'b2b', 'Stockist', 'MTGT', 'misc'].map(off => ({ tab: 'offline', off })),
+  ...['all', 'b2b', 'Stockist', 'misc'].map(off => ({ tab: 'offline', off })),
 ]
 const TOOLS = [
   { tab: 'shopify', tool: 'Price Simulator' }, { tab: 'shopify', tool: 'Breakeven ROAS' },

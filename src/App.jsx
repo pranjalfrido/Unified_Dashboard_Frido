@@ -5194,7 +5194,7 @@ function MobilePnLPanel({ activeTab, setActiveTab, amzView, setAmzView, offlineS
           <div style={{ marginTop: 4, padding: '10px 14px', background: PV.canvas, borderRadius: 10 }}>
             <div style={{ fontSize: 12, fontWeight: 600, color: PV.ink2, marginBottom: 8 }}>Offline Sub-Channel</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {[{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'MTGT', label: 'MT GT' }].map(opt => (
+              {[{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'misc', label: 'Miscellaneous' }].map(opt => (
                 <button key={opt.id} onClick={() => setOfflineSub(opt.id)} style={{ fontSize: 12, fontWeight: offlineSub === opt.id ? 700 : 500, padding: '5px 12px', borderRadius: 7, border: 'none', background: offlineSub === opt.id ? C.acc : PV.border, color: C.t1, cursor: 'pointer' }}>{opt.label}</button>
               ))}
             </div>
@@ -5388,7 +5388,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       }))
       const subTabs = pnlActiveTab === 'shopify' ? [{ id: 'all', label: 'Overall' }, { id: 'MyFrido', label: 'MyFrido' }, { id: 'Mobility', label: 'Mobility' }]
         : pnlActiveTab === 'amazon' ? [{ id: 'all', label: 'Overall' }, { id: 'sc', label: 'Seller Central' }, { id: 'vc', label: 'Vendor Central' }]
-        : pnlActiveTab === 'offline' ? [{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'MTGT', label: 'MT GT' }, { id: 'misc', label: 'Misc' }]
+        : pnlActiveTab === 'offline' ? [{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'misc', label: 'Misc' }]
         : null
       const activeSub = pnlActiveTab === 'shopify' ? pnlD2cSubCh : pnlActiveTab === 'amazon' ? pnlAmzView : pnlActiveTab === 'offline' ? pnlOfflineSub : null
       const onSub = id => { if (pnlActiveTab === 'shopify') setPnlD2cSubCh(id); else if (pnlActiveTab === 'amazon') setPnlAmzView(id); else if (pnlActiveTab === 'offline') setPnlOfflineSub(id) }
@@ -6877,7 +6877,6 @@ const OFFLINE_SUB_OPTIONS = [
   { id: 'all', label: 'Overall' },
   { id: 'b2b', label: 'B2B' },
   { id: 'Stockist', label: 'Stockist' },
-  { id: 'MTGT', label: 'MT GT' },
   { id: 'misc', label: 'Miscellaneous' },
 ]
 
@@ -15719,7 +15718,7 @@ function MyntraTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   )
 }
 
-// Offline's Overall/B2B/Stockist/MT GT toggle — extracted so SalesPage can render it on the
+// Offline's Overall/B2B/Stockist/Miscellaneous toggle — extracted so SalesPage can render it on the
 // shared filter-bar row, same pattern as D2CSubChannelToggle/AmazonChannelViewToggle. sub/setSub
 // are lifted to SalesPage (was local useState inside OfflineTab before).
 function OfflineSubToggle({ sub, setSub }) {
@@ -15754,10 +15753,9 @@ function OfflineTab({ data, sub, setSub, rangeStart, rangeEnd, matrixOnly = fals
     if (sub === 'all') return rows
     if (sub === 'b2b') return rows.filter(r => isB2B(r.subChannel))
     if (sub === 'Stockist') return rows.filter(r => isStockist(r.subChannel))
-    if (sub === 'MTGT') return rows.filter(r => r.subChannel === 'MTGT')
-    // Miscellaneous: catch-all for any offline SubChannel outside B2B/Stockist/MTGT — picks up
+    // Miscellaneous: catch-all for any offline SubChannel outside B2B/Stockist (MT GT is excluded at the source) — picks up
     // new SubChannel values (e.g. once synced to BQ) automatically with no code change needed.
-    if (sub === 'misc') return rows.filter(r => !isB2B(r.subChannel) && !isStockist(r.subChannel) && r.subChannel !== 'MTGT')
+    if (sub === 'misc') return rows.filter(r => !isB2B(r.subChannel) && !isStockist(r.subChannel))
     return rows.filter(r => r.subChannel === sub)
   }
 
@@ -17018,8 +17016,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
       if (offlineSub === 'all') return rows
       if (offlineSub === 'b2b') return rows.filter(r => isB2B(r.subChannel))
       if (offlineSub === 'Stockist') return rows.filter(r => isStockist(r.subChannel))
-      if (offlineSub === 'MTGT') return rows.filter(r => r.subChannel === 'MTGT')
-      if (offlineSub === 'misc') return rows.filter(r => !isB2B(r.subChannel) && !isStockist(r.subChannel) && r.subChannel !== 'MTGT')
+      if (offlineSub === 'misc') return rows.filter(r => !isB2B(r.subChannel) && !isStockist(r.subChannel))
       return rows.filter(r => r.subChannel === offlineSub)
     }
 

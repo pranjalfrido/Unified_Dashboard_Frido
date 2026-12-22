@@ -31,8 +31,7 @@ export default async function handler(req, res) {
     offline: {
       b2b: `(SubChannel='Shopify B2B' OR STARTS_WITH(SubChannel,'Offline_B2B'))`,
       Stockist: `STARTS_WITH(SubChannel,'Stockist')`,
-      MTGT: `SubChannel='MTGT'`,
-      misc: `NOT (SubChannel='Shopify B2B' OR STARTS_WITH(SubChannel,'Offline_B2B') OR STARTS_WITH(SubChannel,'Stockist') OR SubChannel='MTGT')`,
+      misc: `NOT (SubChannel='Shopify B2B' OR STARTS_WITH(SubChannel,'Offline_B2B') OR STARTS_WITH(SubChannel,'Stockist'))`,
     },
   }
   const baseWhere = CHANNEL_FILTER[channel]

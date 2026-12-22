@@ -6,7 +6,7 @@ import { offlineNet } from '../../offlineNet.js'
 
 const d = splitLegacyIntl(JSON.parse(readFileSync('public/sales-data.json', 'utf8')))
 const near = (a, b, tol = 1) => expect(Math.abs(a - b)).toBeLessThanOrEqual(tol)
-const D2C = ['MyFrido', 'Mobility'], OFF = ['b2b', 'Stockist', 'MTGT', 'misc']
+const D2C = ['MyFrido', 'Mobility'], OFF = ['b2b', 'Stockist', 'misc']
 
 describe('D2C sub-tabs', () => {
   it('each sub-tab headline gross equals its row in the Sub-channels table, and both add up to the sub-channel total', () => {
