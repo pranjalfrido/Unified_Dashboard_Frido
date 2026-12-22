@@ -4,7 +4,32 @@ Branch `fix/mobile-parity` (from `fix/mobile-skeletons` 46cc7f45). Phone and tab
 
 ## MORNING REPORT
 
-_(placeholder: the coordinator fills this in. Branch 1 `fix/mobile-skeletons`: compare link, preview link, 8-line summary, D4 vehicle-data count, C3 Blinkit P&L finding, waiting for OK. Branch 2 `fix/mobile-parity`: compare link (base `fix/mobile-skeletons`), preview link, 6-line summary, the 20-number table (section 6 below, "After" column), waiting for OK. Merge order: branch 1, then branch 2, normal merges only.)_
+**Merge order:** branch 1 first, then branch 2 (retarget branch 2 to main after branch 1 merges; merge main into it first if needed, normal merge only). Nothing was merged or pushed to main.
+
+### Branch 1: `fix/mobile-skeletons` (pushed, HEAD 46cc7f45, Vercel check green)
+- Compare: https://github.com/pranjalfrido/Unified_Dashboard_Frido/compare/main...fix/mobile-skeletons
+- Preview: https://vercel.com/pranjal-tripathi-s-projects/frido-navigator/DqmjL6eHiyjfg8zf5t3inQ3y6Qe1
+1. Phone loading skeletons on every page, shared Skeleton kit; loaded phone/tablet identical to main (coverage table in MOBILE_SKELETON_REPORT.md: 31 yes, 6 no with reasons).
+2. Inventory "Website vs warehouse" alignment fixed.
+3. Desktop skeletons now match their pages; "Still loading. Large range" sits inside the card.
+4. D1-D6 chart/table fixes: Product cost trend margins, Ads Channels one-line table, FTL/PTL vehicle top 10 + Other, Lane detail / Transporter invoices top 10 + View all.
+5. Universal rules applied: no inner scroll, top 10 + View all, one number format per column.
+6. **D4 vehicle data:** 12 unmapped aggregate rows, **132 trips, Rs 14,10,100 (Rs 14.10 L)** = 3.5% of 3,735 trips, 2.5% of Rs 5.73 Cr (Apr-Nov). 9 rows (9 trips, Rs 5,59,200) have a registration number where the size should be (fields swapped); 1 row "0" (Rs 6,000); 2 blank rows (122 trips, Rs 8,44,900). No data written.
+7. **C3 Blinkit P&L (1-21 Dec vs 10-30 Nov):** completes locally, no errors, about 3 s plus 0.7 s. Not a client bug: neither range matches a static file, so 4 `/api/bq` calls (`pnl_detail` ~9.9 MB each), each a live BigQuery query in production.
+8. Tests 855 pass, 3 known failures; build OK; eslint no worse than main.
+- **Waiting for OK:** unit per column app-wide (Cr/L/K vs rupees); Biggest fixes and Import Shipments show 6 rows (not 10); long tables that expand in place (P&L product, Inventory tables, B2C Category, Sales matrices); fix the 12 vehicle rows at source; Blinkit options (A) short server cache in `api/bq.js`, (B) rolling-window files from the nightly job, (C) split `pnl_detail`; CN received loading skeleton not browser-checked. Note: a stash slip by an agent was reverted; the 4 modified files in the main folder are your own earlier changes.
+
+### Branch 2: `fix/mobile-parity` (base `fix/mobile-skeletons`)
+- Compare: https://github.com/pranjalfrido/Unified_Dashboard_Frido/compare/fix/mobile-skeletons...fix/mobile-parity
+- Preview: see the Vercel check on the branch head (link in my final message).
+1. Phone/tablet only; desktop 1366 pixel-identical on 77 of 77 screens.
+2. Phone vs desktop numbers: 33 of 70 matched before; **87 of 87 match now**.
+3. Built all MUST items (39) and NICE chart colours: rate changes in points, Return % tiles, Orders tiles, Offline credit notes, Logistics Reverse/Cost tiles and notes, P&L Overall GM/CM1/CM2, Ads tiles and colours, Inventory/Customer/Support fixes.
+4. Marketing card on Overview phone follows `overview:ads`.
+5. QA fixes: Return analysis card shows points, P&L Overall strip hidden, CRED gap, Win-back tile, Customer tab strip.
+6. Tests 895 pass, 3 known failures; build OK; eslint identical per file (no new errors).
+- **43 of the 87 numbers (range 1-11 Dec vs 20-30 Nov, admin, phone 390):** see section 6 below. Phone prints "pts" where desktop prints "pt"; all values equal.
+- **Waiting for OK (16, details in section 9):** Courier allocation phone page; Top movers; Needs attention; Reverse as its own phone tab; Main vendor on Inward; Ads category filter chips; Ads CRED last-6-months chart; Marketing "open Ads" link; hatched part-invoiced bars on Cost trend; ranked-list bar colours via CompactRankRow; reconciling-difference row on D2C Sub-channels; partial-day check on live data; Inventory cost / Historical / Agent Activity numbers (not served by cached API); Inward source colours; two cut tile labels at 360 (same in base); Z-RTO tile dropped (as on desktop).
 
 ## 0. How this audit was done
 
