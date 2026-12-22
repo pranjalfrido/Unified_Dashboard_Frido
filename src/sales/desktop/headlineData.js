@@ -19,7 +19,7 @@ export function headlineModel({ data, prev, failed = false, filters, today, ret 
   return {
     m, rows, partial, k, totals, deltas,
     prevGross: prev?.totalRev ?? data.prevRev,
-    prevOf: { net: prev?.netRevenueCalc, orders: prev ? prev.nOrders : data.prevOrders, aov: prev?.blendedAOV, asp: prev?.blendedASP },
+    prevOf: { net: prev?.netRevenueCalc, units: prev?.totalQty, orders: prev ? prev.nOrders : data.prevOrders, aov: prev?.blendedAOV, asp: prev?.blendedASP },
     returns: { value: m.totalReturnPct, status: ret ? ret.status : desktopStatus('returnPct', m.totalReturnPct), limit: ret ? ret.limit : limit?.amber ?? null,
       parts: { cancel: m.cancelRev, rto: (data.rtoRevDirect || 0) + (data.returnRev || 0), cir: data.cirRev || 0 } },
   }

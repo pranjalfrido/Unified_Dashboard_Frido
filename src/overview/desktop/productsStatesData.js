@@ -1,15 +1,11 @@
 // Pure data for the desktop Products + States row.
 // Basis: gross revenue INCLUDING GST (same as the Gross tile), so the rows plus the "not mapped" line add up to the tile.
-import { DESKTOP_METRIC_TARGETS } from '../../config/metricTargets.js'
+import { statusFor } from '../../config/metricTargets.js'
 
 export const TOP_N = 10
 const PLACEHOLDER = s => !s || s === '—' || s === 'Others'
 
-export const returnStatus = v => {
-  const t = DESKTOP_METRIC_TARGETS.returnPct // 19.5 / 22 (approved 12 Dec 2026; was the old 8 / 15)
-  if (!t || v == null || !isFinite(v)) return null
-  return v > t.red ? 'bad' : v > t.amber ? 'warn' : 'good'
-}
+export const returnStatus = v => statusFor('returnPct', v)
 
 // One row per Category::SubCategory. The category of a SKU is the one that carries most of its revenue (as on the existing page).
 // Rows with no sub-category / "Others" are not listed; they fall into `unmapped` together with revenue outside skuRows,
